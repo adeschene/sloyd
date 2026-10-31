@@ -59,7 +59,8 @@ import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../un
  *
  * A CURVED part (AI-curves spec §2.1, §2.2) is measured on its real bodies too (`realBodied`): its overlap and weight read
  * the wood its curves leave, and its contacts lose each curve's waste bounding box, over the true arcs and through its
- * whole depth (`contactRegions`), so neither a curved face nor the air an arch leaves is ever a contact. A curve-free
+ * whole depth (`contactRegions`), so neither a curved face nor the air an arch leaves is ever a contact. Its floor test reads
+ * the same flat wood (`stands`, B3): a bow or a full-length arch on its bottom edge is not on the floor. A curve-free
  * document takes every path above unchanged.
  */
 export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault';
@@ -196,7 +197,8 @@ function tipsMessage(boxes: Box[], grounded: Set<number>, onFloor: (i: number) =
  * grounding walk (inv 39): with a `lean` view, a pair with a leaning part is joined only when one RESTS on the other and a
  * leaning part starts the walk only from a level foot on the floor (splayed legs §7.2); every other pair and part is
  * judged exactly as without it. `joint` adds the seated-tenon pairs (round tenons §5.2); `stands`, when given, is each
- * part's floor test on its tenon-trimmed wood (a built tenon is never a contact), replacing the box's.
+ * part's floor test on its tenon-trimmed wood (a built tenon is never a contact) or, for a curved part, its flat wood (AI-curves
+ * spec B3), replacing the box's.
  */
 function groundedSet(boxes: Box[], touching: Box[][], tapered: boolean[], skip: number | null = null, lean: LeanView | null = null, joint: ((i: number, j: number) => boolean) | null = null, stands: readonly boolean[] | null = null): Set<number> {
   const plain = (i: number, j: number) => (tapered[i] || tapered[j]
@@ -798,8 +800,17 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   // A leaning part touches through its level faces only (§7.2), never its pre-lean solids.
   const touching = doc.boards.map((b, i) => (leanAt(i) ? [] : tapered[i] ? contactSolids(b) : solids[i]));
   // Ruling T7f: an unleaned part with a built tenon stands on its TRIMMED wood (`touching`, cut at the shoulders), never on a
-  // tip, so grounding agrees with the footprint. No tenon: null, and every floor test is the box's, as before.
-  const stands = anyTenon ? boxes.map((b, k) => (builtTenons(doc.boards[k]!).length > 0 ? touching[k]!.some((s) => s.min[1] <= TOUCH) : b.min[1] <= TOUCH)) : null;
+  // tip, so grounding agrees with the footprint. A curved one (AI-curves spec B3) likewise stands only where its flat wood
+  // (`touching`, each curve's waste box given up) meets the floor: a bow or a full-length arch on its bottom edge is not on
+  // the floor, a bracket-foot cut-out stands on its feet. No tenon and no curve: null, and every floor test is the box's,
+  // as before.
+  const anyCurve = doc.boards.some((b) => b.curves.length > 0);
+  const stands = anyTenon || anyCurve
+    ? boxes.map((b, k) => {
+      const p = doc.boards[k]!;
+      return builtTenons(p).length > 0 || p.curves.length > 0 ? touching[k]!.some((s) => s.min[1] <= TOUCH) : b.min[1] <= TOUCH;
+    })
+    : null;
   const lean = anyLean ? leanView(doc, boxes, touching, leaning, stands) : null;
   const grounded = groundedSet(boxes, touching, tapered, null, lean, joint, stands);
   boxes.forEach((b, i) => {

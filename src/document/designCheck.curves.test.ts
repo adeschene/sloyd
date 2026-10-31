@@ -3,7 +3,7 @@ import { checkDesign, contactSolids, faceContacts, partMass, TOUCH } from './des
 import type { DesignLimits } from './designCheck';
 import { createBoard, createDocument, flatDocument } from './document';
 import { boardExtents } from './geometry';
-import { arcChords, archCurve, cornerCurve, curveFaults, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, localSegments } from './curves';
+import { arcChords, archCurve, bowCurve, cornerCurve, curveFaults, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, localSegments } from './curves';
 import { designToDocument, parseDesign } from './generated';
 import { SHAKER_TABLE_JSON } from './shakerTableFixture';
 import type { Board, FlatDocument } from './types';
@@ -68,8 +68,15 @@ describe('a curved part is read on its real bodies (AI-curves spec §2.1, §2.2)
   });
 
   it('a block resting on the crown is not held by the apron: it hangs', () => {
-    // Its top at the crown's height, 21.5; Z (¾) its thinnest side, so its top is not a broad face (inv 39 (c)).
-    const block = box('Block', [14, 20.5, 0], [2, 1, 0.75]);
+    // Z (¾) its thinnest side, so its top is not a broad face (inv 39 (c)). Its top sits where the arched wood really is
+    // over its span: the arc falls from the crown (21.5 at x = 15) to its lowest over x 14..16 at the block's ends, and the
+    // bodies' inscribed chords sit up to CURVE_TOLERANCE below the arc, so the top is that low and no lower. It then meets
+    // the wood at its ends without passing into it, within TOUCH of the crown's plane (the contact box's underside).
+    const R = (12 * 12 + 1.5 * 1.5) / (2 * 1.5);
+    const atEnds = 21.5 - (R - Math.sqrt(R * R - 1));
+    const top = atEnds - CURVE_TOLERANCE;
+    expect(21.5 - top).toBeLessThan(TOUCH);
+    const block = box('Block', [14, top - 1, 0], [2, 1, 0.75]);
     expect(sharedSpans(block, apron()).every((s) => s > TOUCH)).toBe(true);
     expect(kinds(docOf(apron(), ...legs(), block))).toEqual(['hangs']);
   });
@@ -148,5 +155,42 @@ describe('a curved part is read on its real bodies (AI-curves spec §2.1, §2.2)
     const { v } = partMass(apron());
     expect(v - exact).toBeGreaterThanOrEqual(-1e-9);
     expect(v - exact).toBeLessThanOrEqual(slack + 1e-9);
+  });
+});
+
+describe('the floor test reads a curved part\'s flat wood (AI-curves spec B3)', () => {
+  // A rail 30 × 5 × ¾ on edge (length on X, width on Y, thickness on Z), its lower edge on the floor. Nothing else holds it,
+  // so whether it is grounded is the floor test alone.
+  const rail = (curve: ReturnType<typeof archCurve>): Board => createBoard({ name: 'Rail', position: [0, 0, 0], length: 30,
+    width: 5, thickness: 0.75, posture: 'on-edge', rotation: 0, curves: [{ id: 'c1', ...curve }] });
+  const unsupported = (doc: FlatDocument) => checkDesign(doc, NO_LIMITS).filter((v) => v.kind === 'unsupported').map((v) => v.parts);
+
+  it('a bowed bottom edge is not on the floor', () => {
+    // The bow's waste runs the whole length, 0.5 deep at its ends: no flat wood is left at y 0.
+    const r = rail(bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 30, rise: 0.5 }));
+    expect(curveFaults(r, r.curves[0]!)).toEqual([]);
+    expect(unsupported(docOf(r))).toEqual([['Rail']]);
+  });
+
+  it('a plinth with a bracket-foot cut-out stands on its feet, and a part resting on its top is held', () => {
+    // Arched from 3 to 27 on its lower edge: two 3in feet of flat wood on the floor.
+    const r = rail(archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3, span: 24, rise: 1.5 }));
+    expect(curveFaults(r, r.curves[0]!)).toEqual([]);
+    // A shelf 30 × ½ × ¾ on its top (y 5): Y its thinnest side, so it rests by its broad underside.
+    const shelf = box('Shelf', [0, 5, 0], [30, 0.5, 0.75]);
+    expect(kinds(docOf(r))).toEqual([]);
+    expect(kinds(docOf(r, shelf))).toEqual([]);
+  });
+
+  it('a full-length arch\'s part is not on the floor', () => {
+    const r = rail(archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 0, span: 30, rise: 1.5 }));
+    expect(curveFaults(r, r.curves[0]!)).toEqual([]);
+    expect(unsupported(docOf(r))).toEqual([['Rail']]);
+  });
+
+  it('a curve-free, tenon-free document builds no stands: the shaker table is both, and its pinned checks (above) match', () => {
+    // The pin itself is the snapshot test above, recorded before curves joined the checks; this states its premise.
+    const doc = flatDocument(designToDocument(parseDesign(SHAKER_TABLE_JSON)!, { centre: false }).doc);
+    expect(doc.boards.every((b) => b.curves.length === 0 && (b.tenons ?? []).length === 0)).toBe(true);
   });
 });
