@@ -11,7 +11,7 @@ const base: GenerateSettings = {
 describe('prompt', () => {
   it('teaches tapers in the fixed prefix (AI-tapers spec §6)', () => {
     expect(SYSTEM_PROMPT).toContain('Each part is an axis-aligned box, optionally tapered, mitered, beveled, chamfered or drilled.');
-    expect(SYSTEM_PROMPT).toContain('Use "angles": [] for every part without tapers, miters, bevels or chamfers.');
+    expect(SYSTEM_PROMPT).toContain('Use "angles": [] for every part without tapers, miters, bevels, chamfers or curves.');
     expect(SYSTEM_PROMPT).toContain('start every taper at or below the lowest part that meets the tapered part');
     expect(SYSTEM_PROMPT).toContain('Legs tapered on their inside faces go under "parts", not in a repeated assembly; give them the same role ("leg"): Sloyd links legs that are the same leg turned.');
     expect(SYSTEM_PROMPT).not.toMatch(/\d{4}-\d{2}-\d{2}/);
@@ -30,10 +30,25 @@ describe('prompt', () => {
       'Two mitered parts meeting at a corner overlap as boxes there',
       'A miter does not hold a part',
       'Never cut an angle where a part joins another',
-      'Use "angles": [] for every part without tapers, miters, bevels or chamfers.',
+      'Use "angles": [] for every part without tapers, miters, bevels, chamfers or curves.',
     ]) expect(SYSTEM_PROMPT).toContain(s);
     expect(SYSTEM_PROMPT).not.toMatch(/^- *$/m);
     for (const old of ['"tapers"', '"miters"', '"bevels"', '"chamfers"']) expect(SYSTEM_PROMPT).not.toContain(old);
+  });
+
+  it('describes arches, bows and rounded corners in "angles" (AI-curves spec §6)', () => {
+    for (const s of [
+      'Three more kinds in "angles" cut a curve clean through a part.',
+      '"arch": "dirs" is [the edge face the arch is cut into, the axis it cuts through], "values" is [start, end, rise]',
+      'A half-round notch is an arch whose rise is half its width.',
+      '{ "kind": "arch", "dirs": ["-y", "+z"], "toward": "-y", "values": [3, 27, 1.5] }',
+      '"bow": the whole edge curves: its middle stays and its ends come in by "rise".',
+      '{ "kind": "bow", "dirs": ["+z", "+y"], "toward": "+z", "values": [0.75] }',
+      '"corner": a rounded corner. "dirs" names the two faces that meet there, "values" is [radius].',
+      '{ "kind": "corner", "dirs": ["+x", "-z"], "toward": "+x", "values": [2] }',
+      'start an apron\'s arch at least 2in from each end, and never curve an edge or corner another part rests on or meets.',
+      'Keep edging and edge profiles off curved edges. When you change a part\'s size, re-place its arches; a bow always runs the whole edge.',
+    ]) expect(SYSTEM_PROMPT).toContain(s);
   });
 
 
