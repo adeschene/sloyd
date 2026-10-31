@@ -230,8 +230,10 @@ this plan, and any difference is reported.
     - `lip` is null unless lipped.
     - Lipped forces a lap: Auto, or a typed or kept one.
     - It applies Global Constraints' lip rules.
-    - Refusals, in order, after the lap's: a typed lip ≤ 1e-9 or NaN gives the lip parse sentence; then the Swap refusal,
-      which applies when the corner's stored PINS entry has a `lip` and the new tails side is that part.
+    - **The Swap refusal runs FIRST, before the kind branch, for EVERY joint choice** (`through`, `half-blind`, `lipped`,
+      `keep`). It applies when the corner's stored PINS entry has a `lip` and the new tails side is that part. Otherwise
+      Half-blind+Swap would strip the lips and leave a chunk-2 front taller than its sides with nothing stored.
+    - Then, for lipped only, after the lap's refusals: a typed lip ≤ 1e-9 or NaN gives the lip parse sentence.
   - The kind:
     - `inset` is unchanged: the tails end gets `lap`.
     - `outset` returns the style's `lip` for the PINS side, else 0.
@@ -263,7 +265,8 @@ this plan, and any difference is reported.
   - **`half-blind` on a lipped drawer:** the front shortens by exactly `2 × 0.25`. No `lip` key is left. `lipped` again
     restores the sizes (Review Focus 2).
   - **A front placed overhanging by hand** (no stored lip), with `keep`: not a corner (the existing no-corner sentence).
-  - **Swap on a lipped corner** refuses with the Swap sentence naming the front. Swap on a NEW corner with `lipped` lips the
+  - **Swap on a lipped corner** refuses with the Swap sentence naming the front, under `lipped`, `through`, `half-blind`
+    and `keep` alike, with the document unchanged each time. Swap on a NEW corner with `lipped` lips the
     side (the new pins part) with Auto values.
   - **Disagreeing lips:** select front + left side only with a typed `lip: 0.375` on a drawer already lipped 0.25 on both
     ends. This refuses with the disagree sentence naming the front.
@@ -423,6 +426,13 @@ it (grep `cornerJointed`, `changedDovetailed`), and the stretch tests for `dovet
     `dovetailCutRefusal` refuses any cut meeting a J strip, with NO `cutRunsThrough` exemption.
   - `dovetailContacts`: the `behind` regions also leave out each J rabbet's air. Split each region so no piece meets
     `[J strip] × [inside face … lap plane]`.
+  - `dovetailCorners` with J lips (inv 16: drawn wood edges only). The Task 1 rabbet corners stay at a J end only where
+    that J face is NOT lipped. At a lipped J face `F` (the J rabbet spans `[F ∓ L, F]`):
+    - the end rabbet's corners sit at `J = F` (the lip's outer face) for `(E, lap plane)`, and at `J = F ∓ L` (where the J
+      rabbet's cheek meets the end rabbet) for `(E − σL, inside face)` and `(E − σL, lap plane)`;
+    - each J rabbet contributes its drawn corners at both run ends (0 and `b[dim]`, unless an end rabbet is there):
+      `(J = F, lap plane)`, `(J = F ∓ L, inside face)`, `(J = F ∓ L, lap plane)`;
+    - never a corner of any rabbet's removed box that lies in air.
   - Load: `lipEdges` must be `'min'`, `'max'` or `'both'`, on a pins entry with a valid `lip`; otherwise the entry is
     dropped.
   - `mirrorOne` along J flips `lipEdges` (Global Constraints).
@@ -440,6 +450,8 @@ it (grep `cornerJointed`, `changedDovetailed`), and the stretch tests for `dovet
     (the `chiralPart` equivariance pattern).
   - **Load:** `lipEdges: 'top'`, on a tails entry, or without `lip`: each drops the entry. A v34 part with `'both'` loads
     kept.
+  - **Snap points and edges, for each `edges` value:** no snap point in any rabbet's air (probe each with `stockProbe`).
+    Edge lines run along each J rabbet's drawn edges, with no facet lines.
   - **Contacts:** no contact region in a J rabbet's air.
   - **Zones:** a groove along the front's length inside the top lip strip refuses.
 - [ ] **Step 2: Run.** Expected: FAIL.
@@ -463,7 +475,8 @@ it (grep `cornerJointed`, `changedDovetailed`), and the stretch tests for `dovet
     (1e-9).
   - `JointKind.jLips?(c: Corner, doc, nameOf): { side: 0 | 1; below: number; above: number } | null | string`.
     - It is called per corner in step 3a. A string refuses.
-    - Non-null gives step 4b: after every run end has moved, side `side`'s clone has its world J faces moved EXACTLY to
+    - Non-null gives step 4b, ONCE per P part (from its first corner in corner order; a second corner's `jLips` must agree,
+      else the disagree refusal). After every run end has moved, side `side`'s clone has its world J faces moved EXACTLY to
       `[T0 − below, T1 + above]`. `T0`/`T1` are the other part's J span. It moves through `resizeEnd` on axis `J`, with its
       rebase, and its refusal reads `cutInTheWay`. A face whose target equals its current position (`===`) is not moved.
     - `null` (no stored and no new J lips) moves nothing.
@@ -499,6 +512,7 @@ it (grep `cornerJointed`, `changedDovetailed`), and the stretch tests for `dovet
     - Mutate step 4b's `===` skip into "always move": an existing half-blind fixture's sizes must stay byte-identical (a
       zero `resizeEnd`). If they do not, the skip is load-bearing; say which.
   - **Refusals, each with the document unchanged:**
+    - `half-blind`+Swap and `through`+Swap on a top-lipped drawer refuse with the Swap sentence;
     - `ends-top` on a corner whose J is world X refuses with the top sentence;
     - a J-lipped front whose other end is half-blind refuses with the mixing sentence;
     - edges differing between the two corners refuse with the disagree sentence.
