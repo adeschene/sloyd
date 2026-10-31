@@ -400,8 +400,62 @@ into `twoSideRun(b)` (a stored-board test, unchanged meaning) and the carried de
 
 ## Amended (build)
 
+**For the user's review (not approved).** A1 is Task 3's; A2–A16 are the controller's rulings made during the build (the SDD
+ledger's `Ruling:` lines, in order). Each: what was decided — why — the cost if it is wrong.
+
 - **A1 (B5's scope; the plan's ruling, Task 3).** Only `checkedLevelFaces` (local to the checks) skips a face tagged `curve`;
   `levelFaces` is unchanged, because Bore leg sockets also finds legs through it (`legsUnder`, `staleSocketOf`) and this round
   does not own that feature. To make the tag reachable, `worldBodyFaces` now carries a body face's `curve` tag (no other tag;
   a curve-free part's faces are exactly as before). The tag marks every cap a curve's clip makes, an arc chord or a line of a
   waste outline lying inside the face, so the skip is conservative for a non-preset waste's straight edge.
+- **A2 (Task 1; B9).** One existing test was re-pinned early: `run.test.ts` "sends a turned featured part back" lengthened its
+  Side from 20" to 30". — The shared test arch (3" to 27") ran off the 20" part, leaving a single 3" foot; once the checks weighed the
+  real wood the part tipped, so the repair loop ran 4 calls instead of 2 — the behaviour §2.3 describes, not a regression. The test's
+  subject (a turned featured part) is unchanged; the reason is in the commit. — Cost if wrong: none.
+- **A3 (Task 1; §2.2).** The waste-bounding-box contact rule has a known over-claim, kept: the region above an arch's waste box
+  starts at the crown's height, so a part flush with that plane under the arch counts as touching the arched part across the box's
+  face, when it really meets only the crown line. — It is inherent to a box rule (angle cuts have the same plane at a chamfer's depth)
+  and no realistic furniture design meets it; the exact cover is follow-up 630. — Cost if wrong: a part wedged flush under an arch's
+  crown passes as held.
+- **A4 (Task 5).** Until Task 7 wired curves through Refine, `refineDesign.ts`' writer put `curves: []` on every part (outside
+  Task 5's files). — It kept the Refine wire round-trip test green in between; Task 7 replaced it with the part's world curves. —
+  Cost if wrong: none (it is gone).
+- **A5 (Task 5).** A second pin of the design schema, `document.v28.test.ts`' sha256 of `DESIGN_SCHEMA` (inv 49: "Generate's schema
+  stays byte-identical"), was skipped with the fixture pin, not updated. — The schema changes by design (§3.3); both pins are
+  re-captured together after the live compile, so a hash is never written for a form the API has not accepted. — Cost if wrong: none;
+  until then that test's material-labels pin is suspended too (fu 636).
+- **A6 (Task 5).** The build went on with Tasks 6 onward while the paid compile probes waited for your Chrome tunnel. — Nothing
+  downstream depends on the compile result except the deploy. — Cost if wrong: if the form is refused, chunk 2 stops (§3.3) and the
+  built tasks wait.
+- **A7 (Tasks 7, 9; §4.3).** The exact-value hints (`known`) for an arch hold its stored start, its arc's end, and the part's length
+  minus each — not the start alone, as the plan said. — On a part whose axis runs backwards in the world, the far end otherwise came
+  back an ulp off after a turn or an echo (shown by tests and a brute-force search). — Cost if wrong: none (more exact).
+- **A8 (Task 6).** `curvesFor` refuses (a shape fault, reason `curve`) any curve the loader would turn into an edge profile — a
+  rounded "corner" through the length or width is a full-length roundover — telling the model to use a profile. — The loader would
+  otherwise silently move it into `profiles` on the next load. — Cost if wrong: the model cannot write an end-grain rounded corner as
+  a curve (it is a profile, and it can write it as one).
+- **A9 (Task 6).** A model arch whose rise is within 1e-9 of half its OWN written span is stored as a Half-round notch (rise = half
+  the stored chord). — Decimals such as [1.496, 3.496, 1] snap their two ends to the grid separately, so the stored span is no longer
+  exactly twice the rise and the notch was lost. — Cost if wrong: none.
+- **A10 (Task 7; §5.1).** `carryText.carriedView` lists curves as carried only when the part's carried kinds include them (outside
+  Task 7's files). — It is §5.1's own rule; without it, an authored arch beside carried edging made the note say "its curve and
+  edging are on the wrong faces", naming a curve Sloyd no longer carries. — Cost if wrong: none.
+- **A11 (Task 8).** A curve fault's model-facing message names every edge in WORLD directions, the end an arch runs past included
+  (e.g. `Apron's arch on +y from 3 to 35 runs past its +x end.`); the message you see keeps bench words. — The model reads only world
+  words; length/width words in its feedback named nothing it can see. — Cost if wrong: none.
+- **A12 (Task 8).** That message also carries the curve's world values (an arch's from and to, a bow's rise, a corner's radius), as
+  a stopped profile's message carries its span. — Two faulted curves of one kind on one edge otherwise read, key and dedupe as one. —
+  Cost if wrong: none (an arch's rise is still not in it, so two arches of one span differing only in rise on one edge, with one
+  fault, still merge: fu 636).
+- **A13 (Task 8).** `carriedView` gained an optional `kinds` argument; `carriedSummary` passes the ORIGINAL part's carried kinds. —
+  Otherwise a curved original whose arch the model removed would print its carried-edging line with an empty noun ("its  stays
+  measured…"). — Cost if wrong: none.
+- **A14 (Task 9; B4).** An arch stored measured from its FARTHER end cannot link through a turn, because the re-store always
+  measures from the nearer end; this is recorded as follow-up 635, not fixed. — It is no regression: curved parts never turned
+  before, and generated arches are always stored from the nearer end; such an arch comes from the Curves panel or a kept original. —
+  Cost if wrong: such parts stay separate parts, as before.
+- **A15 (Task 10; §5.1).** A change line for a Half-round notch that stays a notch omits its rise (`… notch on the bottom edge now
+  from 12" to 18"`). — A notch's rise is always half its span, so printing both is noise. — Cost if wrong: none.
+- **A16 (Task 11; §6).** The prompt line "Besides tapers, a part may carry three more kinds of angle cut. All four are entries…"
+  stays as it is; curves come in on their own "Three more kinds in "angles" cut a curve…" line. — It counts the four ANGLE cuts,
+  which is still true. — Cost if wrong: none.

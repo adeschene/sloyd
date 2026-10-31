@@ -9,9 +9,9 @@ Ordered by what I would actually do first.
 
 ## Open, per round (index)
 
-Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions round). The entries below are authoritative; this is the triage's open set by round.
+Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning).
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636.
 
 ## Worth doing before v2 touches the same code
 
@@ -5948,6 +5948,12 @@ chars (the shipped AI-bands form: 2,911); Generate's built-in form is 2,727. The
 3,003 chars) was measured on R1's 2,805-char probe form, not re-probed on the final schema. `src/document/fixtures/design-schema-builtin.json`
 re-captured (`docs/browser-verification-ai-profiles.md`). The rule this leaves (inv 48): a new design-form feature joins an existing item
 shape where it can; each new SHAPE costs grammar.
+**Status:** AI-curves (2026-10-31, branch `ai-curves`, fu 363; spec §3.1, §3.3): the form is BUILT — three enum values (`arch`, `bow`,
+`corner`) added to the `angles` item's `kind` (`ANGLE_KINDS`), no new field, shape or `$def`. Its live compile is PENDING: the probes
+(`max_tokens` 16; the Refine form with 2 custom materials and 1 custom band type, and the upper bound, 6 and 4) are the controller's,
+in the user's Chrome, and their result, the form's size and the request ids are appended here when run. Until then
+`src/document/fixtures/design-schema-builtin.json` is not re-captured, and its pin (`generated.test.ts`) and `document.v28.test.ts`'
+sha256 pin of `DESIGN_SCHEMA` are `it.skip`.
 
 **323. AI angles chunk 2 minors (record-only; final review M2–M6).** (M2) The `angle-joint` design fault's advice is generic
 ("move it off that end or face, or remove it") — the spec wanted the tenon-clearance rule's numbers carried back; it
@@ -6317,6 +6323,12 @@ fu 322), and the design checks (overlap, held, tip, contact) reading curved bodi
 **Status:** open (feature; needs a spec). (triaged 2026-10-16)
 **Status:** first piece CLOSED (joinery and Repair accept curved and profiled projects, joinery-features chunk 2, 2026-10-22; inv 41); Generate/Refine reading curves and the design checks reading curved bodies stay open (feature; needs a spec).
 **Status:** Refine's reading CLOSED (refine-features, 2026-10-22: Refine carries curves and profiles, inv 56; `curvedRefusal` deleted). Authoring curves in Generate/Refine (`DESIGN_SCHEMA`, fu 329-style) and the design checks reading curved bodies stay open (feature; needs a spec).
+**Status:** CLOSED (AI curves, spec `2026-10-31-sloyd-ai-curves-design.md`; built 2026-10-31 on branch `ai-curves`, the deploy recorded
+when it ships). The design checks read curved bodies (inv 38: a curved part is `realBodied`, its contacts lose each curve's waste
+bounding box, it stands only where its flat wood meets the floor, and a leaning one never rests on an arc chord), and Generate and Refine
+author curves in world words (`arch`, `bow` and `corner` kinds of the `angles` item, inv 48; `curveWorld.ts` and `curveDesignFaults.ts`,
+inv 53; profiles and bands carried by a decision made once on the ORIGINAL, `carriedFeatures`, invs 53, 56; arched parts link and turn).
+The compile of the new form is fu 322's. Residue: fu 630–636.
 
 **364. Splines and free curves.** A new segment type; no schema bump, because every build from 17 on refuses a document
 holding a segment type it cannot draw (spec §2.4). **Status:** open (spec §12).
@@ -8808,3 +8820,73 @@ the extension line at the outline, start it at the outline, or leave it is a dra
 part; a shelf-to-side or part-to-guide dimension keeps its world axis when either part turns (no one part owns it; Claude's call, 2026-10-31).
 Turning it with its first end's part is a rule change, cheap (one condition in `turnDimensions`) but a choice the user has not made.
 **Status:** open (ask first).
+
+## From the AI curves round (fu 363) — 2026-10-31
+
+**630. An exact contact cover for curved parts.** A curved part's contacts lose each curve's waste BOUNDING BOX through its whole
+depth (`contactRegions`' curve step, `curves.ts` `wasteBounds`; AI-curves spec §2.2, inv 38). The box costs two ways. (1) The flat
+wood inside the box is never a contact, so a top resting on something across a bow's strip (`rise` deep along the bowed edge), or
+on a post inside a rounded corner's r × r square, reads less coverage, never more. (2) The region above an arch's waste box starts
+at the crown's height, so a part flush with that plane under the arch is connected to the arched part, and HELD when that face is
+its broad face, although it really touches only the crown line (Task 1; the controller's ruling: a known over-claim of the box,
+recorded here, not fixed; the crown test makes Z thinnest to stay off it; angle cuts' `splitRegion` has the same plane at a
+chamfer's deepest depth). The remedy for both is an exact cover: rectangles inscribed in the kept wood. Cost if left: (1) a false
+`unsupported` or `hangs` on an unusual design; (2) a part wedged flush under an arch's crown passes as held (no realistic
+furniture case).
+**Status:** open (feature; ask first).
+
+**631. Profiles and bands shown on already-curved parts.** Refine carries the profiles and bands of a part whose ORIGINAL had curves
+(`carriedFeatures`, AI-curves spec B1, B10): the model is shown `profiles: []` and `bands: []` for it, so it cannot round over an
+arched apron's edge or edge a top that was already rounded; a part the model curves in the same response keeps them authored. The
+stored deciders already judge profiles and bands against `b.curves`; showing them would re-argue the carry and `keptFrame`'s bands
+clause (B2). Spec §11 question 3 ("a later round").
+**Status:** open (feature; ask first).
+
+**632. Carried non-preset curves can still raise check faults the model cannot see.** The design checks read curved bodies (inv 38),
+but a part with a curve no world form expresses (`worldCurves` null: an imported non-preset waste, or a bow a later resize left
+shorter or longer than its edge, P2) keeps EVERY curve carried and invisible to the model. A `hangs`, `overlap` or `tips` such a
+curve causes is still fed back, and costs repair rounds the model cannot win (AI-curves spec B7). Rare: Refine's `preexisting` set
+keeps a fault the original already had from being blamed, and the part's carried note names the curve. A remedy would show such a
+curve to the model as its outline, or name it in the fault. Cost if left: a wasted repair round on a rare part.
+**Status:** open (record-only).
+
+**633. `levelFaces` (Bore leg sockets) still reads arc chords.** AI-curves spec B5 had `levelFaces` (`leanContacts.ts`) skip a face
+tagged `curve`. The build skipped it only in `checkedLevelFaces`, the checks' own reader, because Bore leg sockets also finds legs
+through `levelFaces` (`legsUnder`, `staleSocketOf`) and the round did not own that feature (the plan's scope ruling, Task 3; spec
+Amended (build) A1). So a leaning leg's level arc chord (a rounded corner at its top or foot) can still count as a level face there.
+The fix is the same skip in `levelFaces`, with Bore leg sockets' tests re-argued.
+**Status:** open (ask first).
+
+**634. A curved part with profiles or bands takes no turn in linking.** `turnCandidates` (`roleLinks.ts`) re-stores an arched-only
+part's curves per turn (AI-curves spec B4, B11), but a part with curves AND any profile or band, or with carried curves, still takes
+no turn (B4, B10). So two equal edged and arched aprons written at different turns stay separate parts. Not a regression: curved
+parts never turned before this round.
+**Status:** open (ask first).
+
+**635. An arch stored measured from its FARTHER end cannot link through a turn.** `curvesFor` always measures an arch from its
+NEARER end (ties `min`), so a turn candidate re-stores such an arch from the other end, its 180° twin never equals it by
+`sameShared`, and a turn and back does not return it (found by a brute-force search, Task 9; the controller's ruling). Such an arch
+comes from the Curves panel (it stores the `from` the user chose) or from an original Refine keeps verbatim; generated parts are
+always canonical. Not a regression: such parts stay separate parts, as before. A fix would compare a canonical form in `sameShared`,
+or keep the original's `from` through the turn.
+**Status:** open (record-only).
+
+**636. AI curves: the build's deferred minors (the SDD ledger, by task).**
+- **Task 1.** `wasteBounds` returns ±Infinity for a curve with no segments (unreachable: the loader drops one).
+- **Task 3.** The spec's Amended (build) block (A1, and A2 onward from the build's rulings) awaits the user's review.
+- **Task 4.** The perf guard (`designCheckPerf.test.ts`) does not assert the hall table's curves are present, so a silently inert
+  curve path would still pass fast; `hallTableFixture.ts`' arch ids are all `arch` (per-board scope, fine).
+- **Task 5.** `document.v28.test.ts`' skipped test also suspends its material labels pin; un-skipping it after fu 322's compile
+  restores both.
+- **Task 6.** Shape-fault texts interpolate raw doubles (e.g. `5.999999999999999`); model-facing only.
+- **Task 7.** `archKnown` takes `L` from the original box, so a changed far-end arch on a resized part gets no `L′ − s` entry
+  (narrow; ruled).
+- **Task 8.** An arch's `curve-fault` message omits its rise, so two arches of one span and different rises on one edge, with one
+  fault, dedupe (nearly unreachable); `curveDesignFaults`' no-design-form fallback is untested (an unreachable guard);
+  `run.test.ts`' `not.toContain('runs past')` (~line 801) is weak alone.
+- **Task 9.** `roleLinks.ts`' `archStations` duplicates `generated.ts`' `archKnown` (kept local to dodge an import cycle): move ONE
+  helper into `curveWorld.ts`, a leaf both import; `archStations` assumes the arc is `segments[0]` (true for `archFields` arches;
+  comment it); the turn tests compare `worldCurves`, not an independent outline.
+- **Task 10.** No test removes one of two arches on one edge (the in-order pairing).
+- **Task 11.** The prompt pins are substring-only (no ordering).
+**Status:** open (record-only).
