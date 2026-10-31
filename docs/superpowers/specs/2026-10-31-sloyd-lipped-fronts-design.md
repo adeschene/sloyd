@@ -1,6 +1,6 @@
 # Lipped and overlay drawer fronts (fu 516) — design
 
-Status: DRAFT, for the user's approval. Builder check taken 2026-10-31: one question (Swap on a lipped corner) settled as my call (§4); one claim the code contradicted (PartDiagram reads no zone) corrected in §3.4; five gaps settled in §3.1, §3.4, §3.5, §4 and §6. The user chose this follow-up ("Lipped/overlay fronts (516)") and then said "Skip the
+Status: DRAFT, for the user's approval. Builder check taken 2026-10-31: one question (Swap on a lipped corner) settled as my call (§4); one claim the code contradicted (PartDiagram reads no zone) corrected in §3.4; five gaps settled in §3.1, §3.4, §3.5 and §4. The user chose this follow-up ("Lipped/overlay fronts (516)") and then said "Skip the
 questions, write the spec" (2026-10-31). **Every decision here is my call** unless it is quoted from an earlier round's ruling;
 the ones that matter most are collected in §9. Builds on through dovetails (`2026-10-27-sloyd-dovetails-design.md`, schema
 26) and half-blind dovetails (`2026-10-27-sloyd-half-blind-dovetails-design.md`, schema 27), inv 62, and both specs'
@@ -33,7 +33,7 @@ depth of `tP − lap`. Two more things make it lipped:
 - (chunk 2) the front also stands `L` above the sides, rabbeted along its top, and optionally below them.
 
 **Overlay needs nothing new.** It was checked on `c96a1985` with a throwaway test (deleted). A half-blind drawer with a
-separate 13⅞ × 7 × ¾ false front, broad face to broad face on its front, checks clean both standing on the floor and raised
+separate 14 × 7 × ¾ false front (over a 13"-wide box, ½" past each side), broad face to broad face on its front, checks clean both standing on the floor and raised
 1/4". The false front is held by inv 39 (c) (lapped, a broad face), and the cut list lists it as a part. §7 pins this with a
 committed test, and fu 516's overlay half closes on that.
 
@@ -290,8 +290,9 @@ every project saved at 34; export first. fu 556's note ("schema 34 now") becomes
   callouts) byte for byte unchanged; box joints untouched.
 - **Snap points:** none in the rabbet's air or on the outside face behind the sockets.
 - **Checks:** a lipped drawer (lipped front, through back) on the floor passes, with each edge choice. `All round` on a
-  drawer standing on the floor puts the bottom lip below the floor. Whatever the checks say there, pin it. If it reads as
-  unsupported or worse, STOP and bring it to the user.
+  drawer standing on the floor puts the bottom lip below the floor, and the checks still pass (the floor test is
+  `min[1] <= TOUCH`; builder check). Pin that outcome: checks pass, bottom lip below y = 0. It is accepted as is, and is why
+  `Ends and top` is the default.
 - **Refusals:** each new sentence, decided before any mutation. That includes the J-not-vertical top, the mixed J-lipped part,
   and disagreeing corners.
 - **Migration:** 33→34 loads with no change; each malformed case drops the entry; a faulted one is kept.
