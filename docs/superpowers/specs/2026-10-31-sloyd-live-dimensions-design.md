@@ -159,7 +159,7 @@ the line, if the midpoint label covers the line badly.
 
 ## Amended (build)
 
-These are Claude's calls, made in the plan and in the browser check. They await the user's approval.
+These are Claude's calls, made in the plan and in the browser check. **The user approved A1–A4 on 2026-10-31, and kept world sizes (§3).**
 
 - **A1. No ticks** (plan). Each extension line runs `EXT_OVER` past its dimension line, which marks the end.
 - **A2. Square-on views push OUTWARD from the piece** (browser). In the Front view, the camera stood left of the
