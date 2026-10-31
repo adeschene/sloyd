@@ -40,7 +40,7 @@ export function profileFaultKinds(b: Board, p: ProfileCut): string[] {
  * kind, fault kind), the edge in world words (`message`: the broad face and the side, as the design writes `edge`) and in
  * the bench's words (`shown`). A faulted profile is stored, never rejected (inv 53: KEPT and noted). A part whose profiles
  * are CARRIED is skipped (R6.3; AI-curves spec B1, B10), so the model sees none: one in `carried.profiles` (Refine's
- * ORIGINAL had curves or a run on two sides, decided once there) or with a run on two sides now. A part the model has just
+ * ORIGINAL had curves or a run on two sides; an attempt's set from `carriedInResult`, the original's from `carriedFeatures`) or with a run on two sides now. A part the model has just
  * curved keeps its authored profiles judged and fed back (`profileFaults` reads its curves). Not part of
  * checkDesign: evaluateDesign adds it (Task 5). A stopped run's span reaches `message` in decimal inches (model-facing); `shown` prints the size in `display`'s units.
  */

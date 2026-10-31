@@ -455,7 +455,8 @@ changes.
     ANY profile. **Generate and Refine AUTHOR profiles through `profileWorld.ts`, the ONE converter**, except on a two-side run.
     **Generate and Refine AUTHOR curves through `curveWorld.ts`, the ONE converter** (untouched curves return EXACTLY;
     a strict fault is KEPT and fed back); a part with a curve no world form expresses keeps every curve carried; a part that
-    already had curves keeps its profiles and bands carried, decided once on the ORIGINAL (`carriedFeatures`, B1, B10).
+    already had curves keeps its profiles and bands carried, decided once on the ORIGINAL (`carriedFeatures`, B1, B10); an
+    attempt's faults skip what IT carries (`carriedInResult`, by stored id, kept parts on their own records; final review I1).
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band
     adds nothing.** Authoring refuses an ADDED fault; a later one is KEPT. **Generate and Refine AUTHOR bands
@@ -572,7 +573,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–629). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–636). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 

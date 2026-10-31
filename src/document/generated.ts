@@ -17,7 +17,7 @@ import { archFields, copyCurve, deriveCurveKind, uvDims } from './curves';
 import { curvesFor, sameWorldCurve, sortCurves } from './curveWorld';
 import { PROFILE_KINDS, copyProfile } from './profiles';
 import { profilesFor, sameWorldProfile, sortProfiles } from './profileWorld';
-import { twoSideRun } from './featureCarry';
+import { bandsCarriedBy, curvesCarriedBy, profilesCarriedBy } from './featureCarry';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID, copyBand } from './bandModel';
 import { bandsFor, mintBandTypes } from './bandWorld';
 import { copyHardwareUse } from './hardwareModel';
@@ -439,7 +439,9 @@ export function frameFor(size: [number, number, number], frame: { posture: Postu
   return out;
 }
 
-export interface AuthoredPart { label: string; assembly: string | null; placement: string | null }
+/** `carry`: the design part's carry, when it had one (Refine), matched by the stored id it was minted with, so `carriedInResult`
+ *  reads what was carried under the RESULT's flat name (AI-curves spec B10; final review I1). */
+export interface AuthoredPart { label: string; assembly: string | null; placement: string | null; carry?: PartCarry }
 /** What the model wrote, for naming violations back to it (spec §5.3). */
 export interface Authored {
   /** Flat display name (as flatDocument names it) → what the model wrote. */
@@ -529,7 +531,7 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
   // exactly through the exact-entry map, only in a kept frame; `known` (the original's stored arch distances, kept frame
   // only) keeps an exact station from drifting by an ulp.
   let curves: CurveCut[];
-  if (c && c.curves.length > 0) curves = c.curves.map(copyCurve);
+  if (curvesCarriedBy(c)) curves = c!.curves.map(copyCurve);
   else {
     const made = curvesFor({ ...board, angleCuts }, p.curves ?? [], exact, original ? archKnown(original, c!.originalCurves) : undefined);
     if ('fault' in made) {
@@ -575,12 +577,10 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
   };
 }
 
-/** A part whose bands are CARRIED, not authored (AI-bands spec §3.2; AI-curves spec B1): its ORIGINAL had curves (whether
- *  or not they are carried, and whatever the model did with them: it was never shown the bands). */
-const bandsCarried = (p: GeneratedPart) => p.carry?.hadCurves === true;
-/** A part whose profiles are CARRIED, not authored (AI-profiles spec R6.3; AI-curves spec B1): its ORIGINAL had curves or a
- *  run on two sides (`carriesProfiles`' rule, read on the original's record). */
-const profilesCarried = (p: GeneratedPart) => p.carry !== undefined && (p.carry.hadCurves || twoSideRun({ profiles: p.carry.originalProfiles }));
+/** A part whose bands or profiles are CARRIED, not authored: featureCarry.ts' predicates, the ONE home (`carriedInResult`,
+ *  which tells the design faults what was carried, reads them too; final review I1). */
+const bandsCarried = (p: GeneratedPart) => bandsCarriedBy(p.carry);
+const profilesCarried = (p: GeneratedPart) => profilesCarriedBy(p.carry);
 
 /**
  * The frame a returned part is encoded in (refine-features spec §3.2; final review C1, residual R1; AI-bands spec §4.1;
@@ -746,10 +746,13 @@ export function designToDocument(design: GeneratedDesign, opts: { centre?: boole
     .filter((p) => !bandsCarried(p)).flatMap((p) => (p.bands ?? []).map((b) => b.edging));
   const minted = mintBandTypes(keys, opts.bandTypes ?? [BUILT_IN_BAND], catalogOf({ materials: opts.materials ?? [] }));
   const roles = new Map<string, string>();
+  // Stored part id → the design part's carry (Refine), for `authored` (final review I1): the id survives the load gate, the name may not.
+  const carries = new Map<string, PartCarry>();
   const mint = (p: GeneratedPart, board: Omit<Board, 'id'>): Board => {
     const b: Board = { id: nextId(), ...board };
     const role = (p.role ?? '').trim().toLowerCase();
     if (role) roles.set(b.id, role);
+    if (p.carry) carries.set(b.id, p.carry);
     return b;
   };
 
@@ -828,7 +831,7 @@ export function designToDocument(design: GeneratedDesign, opts: { centre?: boole
     bandTypes: minted.types.map((t) => ({ ...t })),
     ...(opts.hardwareTypes ? { hardwareTypes: opts.hardwareTypes.map((t) => ({ ...t })) } : {}),
   }), roles);
-  return { doc, rejected, authored: authoredIndex(doc, labelOf), replaced };
+  return { doc, rejected, authored: authoredIndex(doc, labelOf, carries), replaced };
 }
 
 /**
@@ -836,10 +839,11 @@ export function designToDocument(design: GeneratedDesign, opts: { centre?: boole
  * (deduped) names with flatDocument's naming rule (`Instance › Part`, one level),
  * so it agrees with displayNames — a test pins the agreement.
  */
-function authoredIndex(doc: SloydDocument, labelOf: ReadonlyMap<string, string>): Authored {
+function authoredIndex(doc: SloydDocument, labelOf: ReadonlyMap<string, string>, carries: ReadonlyMap<string, PartCarry>): Authored {
   const parts = new Map<string, AuthoredPart>();
   const placements = new Map<string, string[]>();
-  for (const b of doc.boards) parts.set(b.name, { label: b.name, assembly: null, placement: null });
+  const carry = (id: string) => { const c = carries.get(id); return c ? { carry: c } : {}; };
+  for (const b of doc.boards) parts.set(b.name, { label: b.name, assembly: null, placement: null, ...carry(b.id) });
   const defs = new Map(doc.definitions.map((d) => [d.id, d]));
   for (const inst of doc.instances) {
     const d = defs.get(inst.definition);
@@ -847,7 +851,7 @@ function authoredIndex(doc: SloydDocument, labelOf: ReadonlyMap<string, string>)
     if (!d || label === undefined) continue;
     placements.set(label, [...(placements.get(label) ?? []), inst.name]);
     for (const b of d.boards) {
-      parts.set(`${inst.name}${NAME_SEPARATOR}${b.name}`, { label: `${label}${NAME_SEPARATOR}${b.name}`, assembly: label, placement: inst.name });
+      parts.set(`${inst.name}${NAME_SEPARATOR}${b.name}`, { label: `${label}${NAME_SEPARATOR}${b.name}`, assembly: label, placement: inst.name, ...carry(b.id) });
     }
   }
   return { parts, placements };

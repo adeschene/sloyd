@@ -29,7 +29,7 @@ import type { Concept, GenerateSettings, LimitSettings } from './prompt';
 import { REFINE_MAX, plainForRefine, refineMessage } from './refine';
 import type { RefineBase, RefineSettings } from './refine';
 import { designValues, documentToDesign } from '../document/refineDesign';
-import { NONE_CARRIED, carriedFeatures, carryFromOriginal, featureTurned, type CarriedFeatures } from '../document/featureCarry';
+import { carriedAmong, carriedFeatures, carriedInResult, carryFromOriginal, featureTurned, type CarriedFeatures } from '../document/featureCarry';
 import type { RefineRefusal } from '../document/refineDesign';
 import { carriedSummary } from '../document/carryText';
 import { assemblyKind, hasHeads, headJoinChanged, keptParts, keptWhole, keptWhy, kindHasBoxJoints, kindHasDovetails, kindHasHeads } from '../document/leanKeep';
@@ -187,9 +187,10 @@ interface EvaluateOpts {
   extraFaults?: (flat: FlatDocument) => Violation[];
   /** Refine: the original's kept parts (leaning, or with a tilted hole row), kept as stored (splayed legs spec §8), put in by the converter. */
   kept?: KeptParts;
-  /** Refine: the parts whose curves, profiles and bands are CARRIED, decided once on the original (AI-curves spec B10), so
-   *  the design faults never feed back what the model was not shown. Generate: none (`NONE_CARRIED`). */
-  carried?: CarriedFeatures;
+  /** Refine: which of the KEPT parts' curves, profiles and bands are carried (`carriedAmong` on their stored records), joined
+   *  with the converted design's own carry (`carriedInResult`, AI-curves spec B10; final review I1), so the design faults never
+   *  feed back what the model was not shown. Generate: none, and its design carries nothing. */
+  keptCarried?: CarriedFeatures;
 }
 
 /**
@@ -212,7 +213,8 @@ function evaluateDesign(res: LlmResult, s: LimitSettings, opts: EvaluateOpts = {
   if (flat.boards.length === 0) return { value: null, feedback: repairMessage(rejectedViolations(converted.rejected)) };
   const distinct = distinctPartsViolation(converted.doc, DETAIL_CAPS[s.detail]);
   const display = opts.units ?? flat.units;
-  const carried = opts.carried ?? NONE_CARRIED;
+  // Read off THIS attempt's result (final review I1): a placement the model added, or a name the gate deduped, is covered.
+  const carried = carriedInResult(converted.authored, opts.keptCarried);
   const raw = [...checkDesign(flat, limitsOf(s), display), ...jointFaults(flat, display), ...holeDesignFaults(flat, display), ...bandDesignFaults(flat, display, carried),
     ...profileDesignFaults(flat, display, carried), ...curveDesignFaults(flat, display, carried), ...(opts.extraFaults?.(flat) ?? [])];
   const old = opts.preexisting;
@@ -305,7 +307,7 @@ export async function runRefine(
   // The original's own taper conflicts are preexisting too (spec 5.3, amended): a taper the person drew is not
   // pushed back at the model as new; nor are its own faulted hole rows (AI-holes spec §4), bands (AI-bands spec §4.1),
   // profiles (AI-profiles spec §4.1) or curves (AI-curves spec §5.1). What is carried is decided ONCE, here, on the
-  // original (AI-curves spec B10), and judges both the original's faults and every attempt's.
+  // original (AI-curves spec B10) for the original's faults; an attempt's are judged on its own result (`carriedInResult`).
   const plainFlat0 = flatDocument(base.plain);
   const carried0 = carriedFeatures(base.plain);
   const preexisting = new Set([...checkDesign(plainFlat0, limitsOf(settings)), ...jointFaults(plainFlat0), ...holeDesignFaults(plainFlat0, plainFlat0.units),
@@ -316,11 +318,21 @@ export async function runRefine(
   // The leaning parts, kept exactly as stored (splayed legs spec §8): documentToDesign left them out of the design, the
   // message names them with their real bounds, and the converter puts them back (with their Shapes) before its load gate.
   const kept = keptParts(base.plain);
+  // The kept parts by flat name: the kept root parts (the flat name is the stored name) and every part of a kept assembly's
+  // placements (`Placement › Part`; box-joints spec §7, Amended). The whole assembly is the kept unit, so (b) and (c) below
+  // cover its parts with no finger set too. They never pass through the design, so their carry is decided on their own
+  // stored records (final review I1).
+  const keptPlacements = new Set(kept.instances.map((i) => i.id));
+  const keptFlat = plainFlat0.boards.filter((b) => {
+    const at = parentPath(b.id);
+    return at === null ? kept.names.includes(b.name) : keptPlacements.has(at);
+  });
+  const keptCarried = carriedAmong(keptFlat);
   const out = await runRepairLoop(client, {
     system: SYSTEM_PROMPT,
     schema: designSchema(catalog, doc.bandTypes),
     first: refineMessage(from.design, settings, catalog, base.plain),
-    evaluate: (res) => evaluateDesign(res, settings, { prepare: (d) => carryFromOriginal(d, base.plain), centre: false, preexisting, exact: designValues(from.design), exactAngles: angleRatiosOf(plainFlat0.boards), materials: doc.materials, bandTypes: doc.bandTypes, hardwareTypes: doc.hardwareTypes, units: doc.units, extraFaults: (f) => featureTurned(f, plainFlat0), kept, carried: carried0 }),
+    evaluate: (res) => evaluateDesign(res, settings, { prepare: (d) => carryFromOriginal(d, base.plain), centre: false, preexisting, exact: designValues(from.design), exactAngles: angleRatiosOf(plainFlat0.boards), materials: doc.materials, bandTypes: doc.bandTypes, hardwareTypes: doc.hardwareTypes, units: doc.units, extraFaults: (f) => featureTurned(f, plainFlat0), kept, keptCarried }),
   }, signal, onProgress);
   // Document-level facts the model never sees travel with the result (hardware types and the project's own hardware too:
   // nothing in them names a part, hardware spec §6, refine-features spec §3.3); custom materials the result no longer uses
@@ -333,14 +345,6 @@ export async function runRefine(
   let present = out.present;
   let usage = out.usage;
   let joints: JointsSummary | null = null;
-  // The kept parts by flat name: the kept root parts (the flat name is the stored name) and every part of a kept assembly's
-  // placements (`Placement › Part`; box-joints spec §7, Amended). The whole assembly is the kept unit, so (b) and (c) below
-  // cover its parts with no finger set too.
-  const keptPlacements = new Set(kept.instances.map((i) => i.id));
-  const keptFlat = flatDocument(base.plain).boards.filter((b) => {
-    const at = parentPath(b.id);
-    return at === null ? kept.names.includes(b.name) : keptPlacements.has(at);
-  });
   // The re-join guard's names (inv 61 (c)): every part of a kept assembly, and each kept root part that is `keptWhole` (a
   // corner joint or a head, counterbores spec §9).
   const guardedKept = keptFlat.filter((b) => parentPath(b.id) !== null || keptWhole(b)).map((b) => b.name);

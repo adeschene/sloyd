@@ -459,3 +459,16 @@ ledger's `Ruling:` lines, in order). Each: what was decided — why — the cost
 - **A16 (Task 11; §6).** The prompt line "Besides tapers, a part may carry three more kinds of angle cut. All four are entries…"
   stays as it is; curves come in on their own "Three more kinds in "angles" cut a curve…" line. — It counts the four ANGLE cuts,
   which is still true. — Cost if wrong: none.
+- **A17 (final review I1; B10).** An ATTEMPT's carried set is no longer `carriedFeatures(original)` by the original's flat names:
+  `featureCarry.ts` `carriedInResult(authored, kept)` reads it off the converted design's own per-part `carry` (curves when
+  `carry.curves` is non-empty, profiles when the original had curves or a two-side run, bands when it had curves and bands — the
+  same predicates `convertPart` stores by, now in `featureCarry.ts` as the one home), resolved to the RESULT's flat names through
+  `designToDocument`'s `authored` index, which now carries each part's `carry` keyed by the STORED ID it was minted with (not by
+  label: the load gate dedupes names, ids survive). Refine's KEPT parts never pass through the design, so they are judged on their
+  own stored records (`carriedAmong`, the original-side decision, over the kept flat parts). `carriedFeatures(original)` stays for
+  `preexisting`, the change list and the done view. — `carryFromOriginal` gives a definition's part its carry through ANY
+  placement name, so a placement the model added ("Side 2 › Apron"), or a second part it gave a carrying part's name ("Apron (1)"),
+  held carried features whose faults were fed back: up to three wasted calls on a round the model cannot win (§1's anti-goal).
+  — Cost if wrong: a carried feature's fault on such a part is never sent to the model; it is still stored and noted on the part
+  (a part with no original of its name gets no `carriedSummary` line). Were an AUTHORED feature wrongly named carried, its fault
+  would go unrepaired.

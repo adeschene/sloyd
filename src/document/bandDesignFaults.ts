@@ -20,7 +20,7 @@ const PHRASE: Record<BandFaultKind, string> = {
  * `bandFaults`' side order. A faulted band is stored, never rejected (inv 54: a faulted band is KEPT and noted); this
  * feeds it back to the model, the edge in world words (`message`), and to a person, the edge as the bench names it
  * (`shown`, the band line's side words). Not part of checkDesign: evaluateDesign adds it, and Refine's `preexisting`
- * reads the original's (with `carried`, decided once on the ORIGINAL, AI-curves spec B10). No length is printed, so `display` changes nothing yet (taken as holeDesignFaults takes it).
+ * reads the original's (with `carried`: an attempt's from `carriedInResult`, the original's from `carriedFeatures`; AI-curves spec B10). No length is printed, so `display` changes nothing yet (taken as holeDesignFaults takes it).
  */
 export function bandDesignFaults(flat: FlatDocument, _display: Units, carried: CarriedFeatures = NONE_CARRIED): Violation[] {
   const out: Violation[] = [];

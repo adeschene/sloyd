@@ -41,7 +41,7 @@ const worldFaultText = (b: Board, f: CurveFault): string =>
  * The STRICT curve faults of a converted design (AI-curves spec §4.1): one `'curve-fault'` per (part, curve, fault kind), in
  * `curveFaults`' order, the curve named by its kind and edge in world words (`message`, as the design writes `dirs`) and in
  * the bench's words (`shown`). A faulted curve is stored, never rejected (inv 53: a later fault is KEPT and noted); this
- * feeds it back to the model. A part whose curves are CARRIED (`carried.curves`, decided once on Refine's ORIGINAL, B10) is
+ * feeds it back to the model. A part whose curves are CARRIED (`carried.curves`: an attempt's from `carriedInResult`, the original's from `carriedFeatures`; B10) is
  * skipped: the model never saw them, so a fault there is a round it cannot win (§1's anti-goal). Not part of checkDesign:
  * evaluateDesign adds it, and Refine's `preexisting` reads the original's. No length is printed, so `display` changes
  * nothing yet (taken as holeDesignFaults takes it). Every edge in `message` is a world direction, and the curve's world

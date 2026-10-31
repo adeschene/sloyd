@@ -1,6 +1,9 @@
-import { CARRIED_ARCH } from '../document/curveFixtures';
+import { ARCH, CARRIED_ARCH } from '../document/curveFixtures';
+import { apronArch, endToEnd } from '../document/sweepFixtures';
+import { BUILT_IN_BAND_ID } from '../document/bandModel';
+import { bandDesignFaults } from '../document/bandDesignFaults';
+import { profileDesignFaults } from '../document/profileDesignFaults';
 import { archCurve, curveFaults } from '../document/curves';
-import { apronArch } from '../document/sweepFixtures';
 import { worldParts } from '../document/tree';
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_REPAIRS, RunFailed, problemKey, refineEstimateUsd, runGeneration, runJoinery, runRefine, runRepairLoop } from './run';
@@ -1500,6 +1503,98 @@ describe('curves from the model: strict faults fed back, carried ones never (AI-
     expect(curveFaultsOf(out.violations)).toEqual([]);
     expect(curveFaultsOf(out.present)).toHaveLength(1);
     expect(flatDocument(out.doc).boards[0]!.curves).toEqual(o.curves);
+  });
+});
+
+describe('a carrying part under a NEW name: its carried faults never reach the model (AI-curves spec B10; final review I1)', () => {
+  const RS = { instruction: 'add another side', width: null, depth: null, height: null, detail: 'simple' as const };
+  const go = (client: LlmClient, doc: SloydDocument) => runRefine(client, doc, RS, new AbortController().signal, () => {});
+  const echo = (doc: SloydDocument) => { const r = documentToDesign(doc, REFINE_MAX); if ('refused' in r) throw new Error(r.refused.message); return r.design; };
+  const faultsOf = (vs: { kind: string; message: string }[], kind: string) => vs.filter((x) => x.kind === kind).map((x) => x.message);
+  /** An assembly "Side" holding one part, placed once as "Side 1" (a definition with one instance). */
+  const inAssembly = (board: Board): SloydDocument => migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('A'),
+    definitions: [{ id: 'd1', boards: [board], instances: [], hardware: [] }],
+    instances: [{ id: 'i1', name: 'Side 1', definition: 'd1', position: [0, 0, 0], rotation: 0 }] })));
+  /** The echo with a second placement of the assembly, "Side 2", 20in along z. */
+  const placedTwice = (doc: SloydDocument) => {
+    const e = echo(doc);
+    return { ...e, assemblies: (e.assemblies ?? []).map((a) => ({ ...a, placements: [...a.placements, { name: 'Side 2', at: { x: 0, y: 0, z: 20 } }] })) };
+  };
+  /** A 30 x 1-1/2 x 5 apron with a preset arch (authored, shown) on its width-min side. */
+  const arched = (more: Partial<Board>) => createBoard({ name: 'Apron', length: 30, width: 5, thickness: 1.5, curves: [{ ...ARCH }], ...more });
+
+  it('bands: an arched part\'s carried veneer, tape-narrow, on a new placement is not fed back', async () => {
+    // Iron-on veneer (7/8in) on the straight width-max side of a 1-1/2in part: tape-narrow, carried (the original had curves).
+    const original = inAssembly(arched({ bands: [{ side: { across: 'width', from: 'max' }, type: BUILT_IN_BAND_ID }] }));
+    expect(faultsOf(bandDesignFaults(flatDocument(original), original.units), 'band-fault')).toHaveLength(1);
+    const { client, seen } = fakeClient([placedTwice(original)]);
+    const out = await go(client, original);
+    if ('refused' in out) throw new Error(out.refused.message);
+    // The premise: the new placement holds the carried, faulted band.
+    expect(flatDocument(out.doc).boards.map((b) => [b.name, b.bands.length])).toEqual([['Side 1 › Apron', 1], ['Side 2 › Apron', 1]]);
+    expect(client.complete).toHaveBeenCalledTimes(1);
+    expect(faultsOf(out.violations, 'band-fault')).toEqual([]);
+    expect(JSON.stringify(seen)).not.toContain('narrower than the part is thick');
+  });
+
+  it('profiles: an arched part\'s carried, oversized roundover on a new placement is not fed back', async () => {
+    // A 2in roundover on the straight width-max edge of a 1-1/2in part: bigger than the edge; carried (the original had curves).
+    const original = inAssembly(arched({ profiles: [endToEnd('p1', { across: 'width', from: 'max' }, 2)] }));
+    expect(faultsOf(profileDesignFaults(flatDocument(original), original.units), 'profile-fault')).toHaveLength(1);
+    const { client, seen } = fakeClient([placedTwice(original)]);
+    const out = await go(client, original);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(flatDocument(out.doc).boards.map((b) => [b.name, b.profiles.length])).toEqual([['Side 1 › Apron', 1], ['Side 2 › Apron', 1]]);
+    expect(client.complete).toHaveBeenCalledTimes(1);
+    expect(faultsOf(out.violations, 'profile-fault')).toEqual([]);
+    expect(JSON.stringify(seen)).not.toContain('bigger than the edge');
+  });
+
+  it('curves: a carried (non-preset) arch that runs off a 20in part, on a new placement, is not fed back (§1 anti-goal)', async () => {
+    const original = inAssembly(createBoard({ name: 'Apron', length: 20, width: 5, thickness: 0.75, curves: [{ ...CARRIED_ARCH }] }));
+    const o = flatDocument(original).boards[0]!;
+    expect(curveFaults(o, o.curves[0]!).length).toBeGreaterThan(0);
+    const { client, seen } = fakeClient([placedTwice(original)]);
+    const out = await go(client, original);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(flatDocument(out.doc).boards.map((b) => [b.name, b.curves.length])).toEqual([['Side 1 › Apron', 1], ['Side 2 › Apron', 1]]);
+    expect(client.complete).toHaveBeenCalledTimes(1);
+    expect(faultsOf(out.violations, 'curve-fault')).toEqual([]);
+    expect(JSON.stringify(seen)).not.toContain('runs past');
+  });
+
+  it('a second loose part the model gives the carrying part\'s name is renamed by the load gate, and still not fed back', async () => {
+    const original = migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('A'),
+      boards: [createBoard({ name: 'Apron', length: 20, width: 5, thickness: 0.75, curves: [{ ...CARRIED_ARCH }] })] })));
+    const e = echo(original);
+    const twice = { ...e, parts: [...e.parts, ...e.parts.map((x) => ({ ...x, at: { ...x.at, z: x.at.z + 20 } }))] };
+    const { client, seen } = fakeClient([twice]);
+    const out = await go(client, original);
+    if ('refused' in out) throw new Error(out.refused.message);
+    // The premise: both carry the faulted arch, the second under the gate's deduped name.
+    expect(flatDocument(out.doc).boards.map((b) => [b.name, b.curves.length])).toEqual([['Apron', 1], ['Apron (1)', 1]]);
+    expect(client.complete).toHaveBeenCalledTimes(1);
+    expect(faultsOf(out.violations, 'curve-fault')).toEqual([]);
+    expect(JSON.stringify(seen)).not.toContain('runs past');
+  });
+
+  it('a KEPT (leaning) part never passes through the design: its carried curve is judged on its stored record, not fed back', async () => {
+    // Every stool leg's Shape carries a non-preset arch that runs off its 16in length: carried, and faulted.
+    const stool = stoolDocument();
+    const original = migrateDocument({ ...stool, shapes: stool.shapes.map((sh) => ({ ...sh, curves: [{ ...CARRIED_ARCH }] })) });
+    const legs = flatDocument(original).boards.filter((b) => b.name !== 'Seat');
+    expect(legs.length).toBe(4);
+    expect(legs.every((b) => b.curves.length === 1 && curveFaults(b, b.curves[0]!).length > 0)).toBe(true);
+    const e = echo(original);
+    const { client, seen } = fakeClient([e]);
+    const out = await go(client, original);
+    if ('refused' in out) throw new Error(out.refused.message);
+    // The premise: the legs are kept, as stored, with their arches.
+    expect(out.leaning!.kept.length).toBe(4);
+    expect(flatDocument(out.doc).boards.filter((b) => b.name !== 'Seat').every((b) => b.curves.length === 1)).toBe(true);
+    expect(client.complete).toHaveBeenCalledTimes(1);
+    expect(faultsOf(out.violations, 'curve-fault')).toEqual([]);
+    expect(JSON.stringify(seen)).not.toContain('runs past');
   });
 });
 
