@@ -482,6 +482,8 @@ Rectangular cuts and angle cuts combine with curves freely through the bodies; n
 - `turnCandidates` returns none for a curved part.
 - **The design checks never see a curve** this round: `checkDesign` (overlap, held, tip, contact) runs only inside
   Generate and Refine, both of which refuse or never write curves. Making them curve-aware is a follow-up (§12).
+  *(2026-10-31: done — AI curves, fu 363, `2026-10-31-sloyd-ai-curves-design.md`, deployed `63354e04`: the checks read curved
+  bodies and Generate/Refine author arches, notches, bows and rounded corners.)*
 - Tests assert no mutation and no call, never message text.
 
 ## 8. Authoring (Properties)

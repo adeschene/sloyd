@@ -25,7 +25,7 @@ parts and profile the edges of tops; Refine can add, change and remove both on i
 comes back stored **exactly** as it was.
 
 **Non-goals:**
-- **Curves stay carried** (fu 363, its own round). **A part with curves keeps its profiles AND bands carried** (my call,
+- **Curves stay carried** (fu 363, its own round). *(2026-10-31: superseded by the AI-curves spec, B1: carried only when the ORIGINAL had curves.)* **A part with curves keeps its profiles AND bands carried** (my call,
   builder check B5): the model sees only a box, so a station on an arched side or a band on a curved stretch would fault
   for a reason it cannot see. Such a part shows `profiles: []` and `bands: []`, as a two-side run does (§4.2).
 - **Two-side profile runs (profile runs b2) are not in the design form** (§2.1): a part that has one keeps ALL its

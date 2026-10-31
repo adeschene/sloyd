@@ -7753,3 +7753,52 @@ Two process notes for the next browser check. The page's store must be imported 
 `?t=` HMR stamp, from `performance.getEntriesByType('resource')`); a bare `/src/store/store.ts` import is a second, unwired instance.
 And restoring a mutation with `git checkout -- <file>` reverted the whole uncommitted feature in that file; commit first, or undo
 the mutation by hand.
+
+## Live sizes in the viewport (fu 258, 2026-10-31, no schema change; deployed `534eb37c`, `index-DwAX22kc.js`)
+
+The user picked fu 258 and said "just start, use your best judgement". It was built natively (Claude inline), with a builder check
+and one final review. Selecting parts or an assembly draws its overall WORLD width, height and depth as three lines on its box,
+live through a drag (`viewport/liveDims.ts`, pure and tested; `LiveDims.tsx`). The **Sizes** toggle is on by default, and the
+dimension drawing contract moved to `dimDraw.ts`. The browser check found two placement bugs no unit test saw. A square-on view
+pushed the lines into the piece (fixed: outward). The final review then found the view-axis push (A4: width and depth drop
+below, height goes out along Z, never along the view axis). A1–A4, world sizes and the colour were approved by the user by eye.
+(Written at the AI-curves close-out; the live-sizes session closed without a history entry.)
+
+## AI curves (fu 363, 2026-10-31, merge `63354e04`, no schema change; deployed `63354e04`, `index-u1WGoxcq.js`)
+
+Every `feature-gaps.md` row had shipped, so the user picked fu 363 from the residue and skipped the questions ("go with your
+calls"). Two halves shipped in one deploy. **The design checks read curved parts on their real bodies:** overlap, weight,
+contact (each curve's waste bounding box is cut out of the contact regions), the floor test, and a leaning part that never rests
+on an arc chord. **Generate and Refine author arches, half-round notches, bows and rounded corners in world words.** The three
+new kinds sit on the existing `angles` item rather than a new shape, because of fu 322's grammar budget, and convert through
+`curveWorld.ts`. The spec was builder-checked before it was handed over. The fresh reviewer found the round's most important
+design point: the old rule "a part with curves carries its profiles and bands" would have silently dropped the edging when a
+user asked Claude to round an edged top's corners. B1 decides what is carried from what the model was SHOWN (the ORIGINAL part),
+and B10 lists every reader that sees only the result.
+
+Built subagent-driven, 13 tasks, every task reviewed. Things only the build found:
+- **Task 3:** `worldBodyFaces` dropped the `curve` face tag, so no reader of it could ever skip an arc face; it now carries the
+  tag. The check's skip stays local to the checks (`levelFaces`, which Bore leg sockets reads, is unchanged; A1, fu 633).
+- **Task 6:** the loader moves any profile-shaped curve into `profiles` on every load, so a model-written corner through a part's
+  length would have silently become a roundover; `curvesFor` refuses one through the loader's own `profileOf`. A notch's stored
+  rise differs by an ulp between its from-min and from-max encodings, so world matching compares rises within 1e-9 (89
+  reproductions). The half-circle slack was shared with the loader (`halfCircleSlack`), not copied.
+- **Task 9:** the brief's `known` ("start and length − start") drifted the far end of short arches on a reversed axis; the arc's
+  `to` joined it.
+- **Final review I1:** the attempt-side carried set was keyed by the ORIGINAL's flat names, so a new placement of an assembly
+  ("Side 2 › Apron") fed carried faults back for up to three wasted calls (probed). This regressed shipped edging behaviour. It is
+  now read off each converted part by stored id (`carriedInResult`), and kept parts are judged on their own records (A17).
+
+The live compile waited half a session on the user's MobaXterm tunnel, then on the API key, which this Chrome profile did not
+have. Both probes compiled on the first try (2,822 and 2,963 chars). Six live runs passed. Run 3 showed B1 working as intended:
+rounding the front corners of a shelf with ¼" solid walnut edging made the edging `needs-straight`; the fault went back to the
+model, which dropped the edging, and the change list said so. A1–A17 were approved by the user.
+
+Process notes for the next live session:
+- **A frozen first tab is a cold load.** The first app tab froze on a cold dev-server load over the tunnel. A fresh tab worked.
+  Running the probes from a plain module URL on the same origin (`/src/document/curveWorld.ts`) avoids booting the app at all.
+- **The store import pitfall bites again.** A bare `/src/store/store.ts` import is again a second, unwired store (see placed
+  dimensions); read the stored project from `sloyd.project.<id>` instead.
+- **One unexplained loader throw.** A read-only `migrateDocument` sweep threw a `TypeError` on 3 of 15 stored projects on its first
+  run only. Three later sweeps (one after the live runs) loaded all 15, and nothing was writing. It was never reproduced; watch
+  for it.

@@ -1,5 +1,7 @@
 # AI Curves (fu 363) Implementation Plan
 
+**Status:** COMPLETE — all 13 tasks built and reviewed, final review's fix wave in; merged and DEPLOYED 2026-10-31 (`63354e04`, `index-u1WGoxcq.js`). Rulings made while executing are the spec's Amended (build) A1–A17 (approved).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** The design checks measure curved parts on their real wood, and Generate and Refine read and write arches, bows and rounded corners in world words. An untouched curve comes back exactly.
