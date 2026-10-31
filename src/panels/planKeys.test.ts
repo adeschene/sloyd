@@ -175,9 +175,9 @@ describe('a tenoned leg with a mitered tip (round tenons spec §8; ruling T6a)',
     alongFrom: 'min' as const, points: [[0, 0.25], [2, 0.75]] as [[number, number], [number, number]] });
   const leg = createBoard({ id: 'L', name: 'Leg', length: 20, width: 2, thickness: 2, posture: 'upright', position: [0, 0, 0],
     angleCuts: [miter('min'), miter('max')], tenons: [{ id: 't', end: 'max', diameter: 1, length: 3 }] });
-  it('keys both miters, the tip\'s included: nothing is listed as not shown, and the tenon has no key', () => {
+  it('keys both miters, the tip\'s included, and the tenon (joint callouts spec §3): nothing is listed as not shown', () => {
     const fs = partFeatures(leg, IMPERIAL);
-    expect(fs.map((f) => f.key)).toEqual(['L:angle:mmin', 'L:angle:mmax']);
+    expect(fs.map((f) => f.key)).toEqual(['L:angle:mmin', 'L:angle:mmax', 'L:tenon:t']);
     const kv = views(drawView([leg], TOP), drawView([leg], FRONT), drawView([leg], SIDE));
     for (const f of fs) expect(chooseView(f, kv), f.key).not.toBeNull();
     expect(planKeys(fs, kv, 10, { width: 1000, height: 1000 }).notShown).toEqual([]);

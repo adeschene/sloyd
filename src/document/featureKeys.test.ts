@@ -10,6 +10,14 @@ import { FAULT_SUFFIX, featureTag, partFeatures } from './featureKeys';
 import type { BandType, Board } from './types';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID } from './banding';
 import { squareStoolLegs } from './stoolFixture';
+import { boxJointedDrawer, dovetailedDrawer, tenonedLeg } from './jointCalloutFixtures';
+import { worldParts } from './tree';
+import { toWorld } from './snapPoints';
+import { dovetailsOf } from './dovetailModel';
+import { dovetailFaults } from './dovetails';
+import { fingerSets } from './boxJoints';
+import { tenonFaults } from './roundTenons';
+import type { SloydDocument } from './types';
 
 const MM = { display: 'metric-mm' as const, precision: 16 };
 const side = createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75 });
@@ -265,15 +273,118 @@ describe('partFeatures: band keys (edge banding chunk 2, Q6)', () => {
   });
 });
 
-describe('a round tenon has no Plans feature key (round tenons spec §8; out of scope, spec §2)', () => {
+describe('a round tenon is keyed as a tenon, never as curves (joint callouts spec §3, superseding round tenons spec §8)', () => {
   const tenon = { id: 't', end: 'max' as const, diameter: 1, length: 3 };
   const leg = createBoard({ id: 'L', name: 'Leg', length: 20, width: 2, thickness: 2, tenons: [tenon] });
-  it('its view curves are no curve feature', () => {
-    expect(partFeatures(leg, IMPERIAL)).toEqual([]);
+  it('its view curves are no curve feature: the tenon\'s own key is the only one', () => {
+    expect(partFeatures(leg, IMPERIAL).map((f) => f.key)).toEqual(['L:tenon:t']);
   });
   it('a real curve on the tenoned part keeps its key', () => {
     // A corner round at the length max / width max corner of the far (min-end) tenon's part: outside the tenon's zone.
     const b = { ...leg, tenons: [{ ...tenon, end: 'min' as const }], curves: [{ id: 'k', ...cornerCurve({ through: 'thickness', uFrom: 'max', vFrom: 'max', radius: 0.5 }) }] };
-    expect(partFeatures(b, IMPERIAL).map((f) => f.key)).toEqual(['L:curve:k']);
+    expect(partFeatures(b, IMPERIAL).map((f) => f.key)).toEqual(['L:curve:k', 'L:tenon:t']);
+  });
+});
+
+describe('joint key lines (joint callouts spec §3, §4, §6)', () => {
+  const joint = (b: Board, kind: string, u = IMPERIAL) => partFeatures(b, u).filter((f) => f.key.includes(`:${kind}:`));
+  const jointTexts = (b: Board, kind: string, u = IMPERIAL) => joint(b, kind, u).map((f) => f.text);
+  const partsOf = (doc: SloydDocument) => worldParts(doc);
+  /** The unit world direction of a part-local axis, by hand off `toWorld` (no featureKeys helper). */
+  const worldAxis = (b: Board, dim: 'length' | 'width' | 'thickness') => {
+    const o = toWorld(b, { length: 0, width: 0, thickness: 0 });
+    const p = toWorld(b, { length: dim === 'length' ? 1 : 0, width: dim === 'width' ? 1 : 0, thickness: dim === 'thickness' ? 1 : 0 });
+    return [p[0] - o[0], p[1] - o[1], p[2] - o[2]];
+  };
+  const expectAxis = (got: readonly number[] | null, want: number[]) => {
+    expect(got).not.toBeNull();
+    for (let i = 0; i < 3; i += 1) expect(got![i]).toBeCloseTo(want[i]!, 12);
+  };
+  const ROLE_OR_PLACE = /\b(end|edge|shoulder|from|tails on|pins on|finger at|notch|this part)\b/;
+
+  it('round tenon key lines', () => {
+    expect(jointTexts(tenonedLeg(), 'tenon')).toEqual(['Round tenon 1" dia × 3" long']);
+    expect(jointTexts(tenonedLeg(), 'tenon', MM)).toEqual(['Round tenon 25.4 mm dia × 76 mm long']);
+  });
+
+  it('a faulted tenon keys with the suffix', () => {
+    const leg = tenonedLeg({ diameter: 3 });
+    expect(tenonFaults(leg, leg.tenons![0]!).length).toBeGreaterThan(0);
+    expect(jointTexts(leg, 'tenon')).toEqual([`Round tenon 3" dia × 3" long${FAULT_SUFFIX}`]);
+  });
+
+  it('dovetail key lines; a corner\'s two parts print one string', () => {
+    const texts = (doc: SloydDocument, u = IMPERIAL) => partsOf(doc).flatMap((b) => jointTexts(b, 'dovetail', u));
+    const through = texts(dovetailedDrawer());
+    expect(through.length).toBe(8);
+    expect(new Set(through)).toEqual(new Set(['Through dovetails, 3 tails, 1:8']));
+    const half = dovetailedDrawer({ joint: 'half-blind', lap: 0.25 });
+    expect(new Set(texts(half))).toEqual(new Set(['Half-blind dovetails, 3 tails, 1:8, 1/4" lap']));
+    expect(new Set(texts(half, MM))).toEqual(new Set(['Half-blind dovetails, 3 tails, 1:8, 6 mm lap']));
+    expect(new Set(texts(dovetailedDrawer({ count: 1 })))).toEqual(new Set(['Through dovetails, 1 tail, 1:8']));
+  });
+
+  it('a faulted dovetail keys with the suffix', () => {
+    const f = partsOf(dovetailedDrawer()).find((b) => b.id === 'f')!;
+    const ds = dovetailsOf(f);
+    const bad = { ...f, dovetails: [{ ...ds[0]!, count: 100 }, ...ds.slice(1)] };
+    expect(dovetailFaults(bad, bad.dovetails[0]!).length).toBeGreaterThan(0);
+    expect(jointTexts(bad, 'dovetail')[0]).toBe(`Through dovetails, 100 tails, 1:8${FAULT_SUFFIX}`);
+  });
+
+  it('box joint key lines', () => {
+    const texts = (doc: SloydDocument) => partsOf(doc).flatMap((b) => jointTexts(b, 'box'));
+    const even = texts(boxJointedDrawer(4));
+    expect(even.length).toBe(8);
+    // fingerLayout(4, 0.5): 8 fingers of 1/2", no odd one (checked against the layout, 2026-10-31).
+    expect(new Set(even)).toEqual(new Set(['Box joint, 8 fingers 1/2" wide']));
+    // fingerLayout(4.25, 0.5): 9 fingers, one odd 1/4".
+    expect(new Set(texts(boxJointedDrawer(4.25)))).toEqual(new Set(['Box joint, 9 fingers 1/2" wide (one odd finger 1/4")']));
+  });
+
+  it('joint keys: identities, order, true directions', () => {
+    const [t] = joint(tenonedLeg(), 'tenon');
+    expect(t!.key).toBe('L:tenon:t');
+    expect(t!.tags).toEqual(['L:tenon:t']);
+    expect(t!.trueAxis).toBeNull();
+    expectAxis(t!.trueNormal, [0, 1, 0]);
+    const f = partsOf(boxJointedDrawer()).find((b) => b.id === 'f')!;
+    const boxes = joint(f, 'box');
+    expect(boxes.map((x) => x.key)).toEqual(fingerSets(f).map((s) => `f:box:${s.dim}-${s.end}`));
+    for (const x of boxes) { expectAxis(x.trueAxis, worldAxis(f, 'thickness')); expect(x.trueNormal).toBeNull(); }
+    const roles = new Set<string>();
+    for (const b of partsOf(dovetailedDrawer())) {
+      const ds = dovetailsOf(b);
+      const fs = joint(b, 'dovetail');
+      expect(fs.map((x) => x.key)).toEqual(ds.map((d) => `${b.id}:dovetail:${d.id}`));
+      fs.forEach((x, i) => {
+        const d = ds[i]!;
+        roles.add(d.role);
+        expectAxis(x.trueAxis, worldAxis(b, d.role === 'tails' ? 'thickness' : d.dim));
+        expect(x.trueNormal).toBeNull();
+      });
+    }
+    expect(roles).toEqual(new Set(['tails', 'pins']));
+  });
+
+  it('no joint key line names a position or a role', () => {
+    const all = [
+      ...jointTexts(tenonedLeg(), 'tenon'),
+      ...partsOf(dovetailedDrawer()).flatMap((b) => jointTexts(b, 'dovetail')),
+      ...partsOf(dovetailedDrawer({ joint: 'half-blind', lap: 0.25 })).flatMap((b) => jointTexts(b, 'dovetail')),
+      ...partsOf(boxJointedDrawer(4.25)).flatMap((b) => jointTexts(b, 'box')),
+    ];
+    expect(all.length).toBeGreaterThan(0);
+    for (const s of all) expect(s).not.toMatch(ROLE_OR_PLACE);
+  });
+
+  it('a joint-free part\'s features are unchanged', () => {
+    // Captured at the round's base commit (69fbc8ba): the plain side keys nothing; the arched apron one arch; the square-set
+    // stool leg its two compound miters (ids are minted per run, so compared by kind and text).
+    const shape = (b: Board) => partFeatures(b, IMPERIAL).map((x) => [x.key.split(':')[1], x.text, x.tags.length]);
+    expect(partFeatures(side, IMPERIAL)).toEqual([]);
+    const apron = { ...createBoard({ id: 'a', name: 'Apron', length: 30, width: 5, thickness: 0.75 }), curves: [ARCH] };
+    expect(partFeatures(apron, IMPERIAL)).toEqual([{ key: 'a:curve:c1', tags: ['a:curve:c1'], part: 'a', text: 'Arch, 24" span, 1-1/2" rise (radius 48-3/4")', trueAxis: [0, 1, 0], trueNormal: null }]);
+    expect(shape(squareStoolLegs()[0]!)).toEqual([['angle', 'Compound miter 12.0° × 8.0°', 1], ['angle', 'Compound miter 12.0° × 8.0°', 1]]);
   });
 });
