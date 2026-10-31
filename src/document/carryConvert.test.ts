@@ -19,8 +19,11 @@ import { worldBands as designBands } from './bandWorld';
 import { localToDir } from './taperWorld';
 import { profilesFor, sortProfiles, worldProfiles as designProfiles } from './profileWorld';
 import { apronArch, twoSide } from './sweepFixtures';
-import type { WorldProfile } from './generated';
-import type { Band, BandType, Board, Definition, HoleRow, Posture, ProfileCut, ProfileEnd, ProfileSide, Rotation, SloydDocument } from './types';
+import type { WorldCurve, WorldProfile } from './generated';
+import { archCurve, archFields, bowCurve, bowFields, cornerCurve, cornerFields } from './curves';
+import { curvesFor, sortCurves, worldCurves } from './curveWorld';
+import { CARRIED_ARCH } from './curveFixtures';
+import type { Band, BandType, Board, CurveCut, Definition, HoleRow, Posture, ProfileCut, ProfileEnd, ProfileSide, Rotation, SloydDocument } from './types';
 
 const POSTURES: Posture[] = ['flat', 'on-edge', 'upright'];
 const TURNS: Rotation[] = [0, 90, 180, 270];
@@ -529,10 +532,14 @@ describe('a holes-only part the model turned (final review C1) and the stored ro
     }
   });
 
-  it('…while a curved part the model turned still keeps the frame (curves, profiles and bands keep it always)', () => {
-    const curved = { ...chiralCurved('upright'), name: 'Side', cuts: [] };
+  // AI-curves spec §5.1, B2: CARRIED curves keep the frame always; an authored arch alone follows the rank rule (its own test
+  // is in the curves describe below). chiralCurved's arch and corner both have a design form, so its curves are swapped for
+  // CARRIED_ARCH's outline (no preset reads it) to keep this test about carried curves.
+  it('…while a part with CARRIED curves the model turned still keeps the frame (carried curves, profiles and bands keep it always)', () => {
+    const curved = { ...chiralCurved('upright'), name: 'Side', cuts: [], curves: [CARRIED_ARCH] };
     const original = project([curved]);
     const o = byName(original).get('Side')!;
+    expect(o.curves).toEqual([CARRIED_ARCH]);
     const k = axisDimensions(o).indexOf('thickness');
     const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => {
       const e = [p.size.x, p.size.y, p.size.z];
@@ -854,5 +861,242 @@ describe('profiles through Refine conversion (AI-profiles spec §3.4, §4)', () 
     const o = byName(original).get('Top')!;
     expect(o.profiles).toHaveLength(1);
     expect(byName(refineThrough(original).doc).get('Top')!.profiles).toEqual(o.profiles);
+  });
+});
+
+// --- curves authored by the model (AI-curves spec §4.3, §5.1, B1, B2, B6; fu 363) ---
+describe('curves through Refine conversion (AI-curves spec §4.3, §5.1)', () => {
+  /** Flat, turn 0: length 30 on +x, thickness 0.75 on +y, width 5 on +z; the width-min edge is -z. */
+  const APRON_DIMS = { length: 30, width: 5, thickness: 0.75 };
+  const arch = (id: string, from: 'min' | 'max', start: number, span: number, rise: number): CurveCut =>
+    ({ id, ...archCurve({ through: 'thickness', along: 'length', side: 'min', from, start, span, rise }) });
+  const apron = (curves: CurveCut[], over: Partial<Board> = {}) => createBoard({ name: 'Apron', ...APRON_DIMS, curves, ...over });
+  const pick = (b: Board) => [b.posture, b.rotation, b.length, b.width, b.thickness];
+  const ids = (b: Board) => b.curves.map((c) => c.id);
+  const design = (doc: SloydDocument) => { const r = documentToDesign(doc, MAX); if ('refused' in r) throw new Error(r.refused.message); return r.design; };
+  const resize = (x: number) => (d: GeneratedDesign): GeneratedDesign => ({ ...d, parts: d.parts.map((p) => ({ ...p, size: { ...p.size, x } })) });
+  const inPlan = (d: GeneratedDesign): GeneratedDesign => ({ ...d, parts: d.parts.map((p) => ({ ...p, size: { x: p.size.z, y: p.size.y, z: p.size.x } })) });
+  /** A curve no preset reads (a triangle of lines): it has no design form, so it is CARRIED. */
+  const TRIANGLE: CurveCut = { id: 't1', through: 'thickness', uFrom: 'min', vFrom: 'min', start: [0, 0],
+    segments: [{ type: 'line', to: [3, 0] }, { type: 'line', to: [0, 2] }, { type: 'line', to: [0, 0] }] };
+
+  it('the design shows an authored part\'s curves in world words, and a carried part\'s not at all', () => {
+    const original = project([apron([arch('a1', 'min', 3, 24, 1.25)]), apron([TRIANGLE], { name: 'Odd', position: [0, 0, 20] })]);
+    const d = design(original);
+    expect(d.parts.find((p) => p.name === 'Apron')!.curves).toEqual([{ kind: 'arch', dirs: ['-z', '+y'], values: [3, 27, 1.25] }]);
+    expect(d.parts.find((p) => p.name === 'Odd')!.curves).toEqual([]);
+  });
+
+  it('an untouched arch measured from its max end comes back with its stored fields and id', () => {
+    // From max at 20, span 7: the arch lies 3 to 10 from min, so the converter alone would measure it from min.
+    const stored = arch('a1', 'max', 20, 7, 1);
+    const original = project([apron([stored])]);
+    const o = byName(original).get('Apron')!;
+    const made = curvesFor(o, worldCurves(o)!, designValues(design(original)));
+    if ('fault' in made) throw new Error(made.fault);
+    expect(archFields(made.curves[0]!)!.from).toBe('min');
+    const out = refineThrough(original);
+    expect(out.rejected).toEqual([]);
+    expect(byName(out.doc).get('Apron')!.curves).toEqual(o.curves);
+    expect(byName(out.doc).get('Apron')!.curves[0]!.id).toBe('a1');
+  });
+
+  it('…and on a part that only moved', () => {
+    const original = project([apron([arch('a1', 'max', 20, 7, 1)])]);
+    const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, at: { x: p.at.x + 5, y: p.at.y, z: p.at.z + 3 } })) }));
+    expect(byName(out.doc).get('Apron')!.curves).toEqual(byName(original).get('Apron')!.curves);
+  });
+
+  it('an echoed arch on a resized part stays measured from its stored end: 30 → 34 long, from min at 3 is unchanged', () => {
+    const original = project([apron([arch('a1', 'min', 3, 24, 1.25)])]);
+    const out = refineThrough(original, resize(34));
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Apron')!;
+    expect(r.length).toBe(34);
+    expect(r.curves).toEqual(byName(original).get('Apron')!.curves);
+  });
+
+  it('…and one measured from max stays 3in from the GROWN end (matched on the original part, Ruling 10)', () => {
+    const original = project([apron([arch('a1', 'max', 3, 10, 1)])]);
+    const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => {
+      // The echo really is the old numbers: the arch at its old world place.
+      expect(p.curves!.map((c) => c.values)).toEqual([[17, 27, 1]]);
+      return { ...p, size: { ...p.size, x: 34 } };
+    }) }));
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Apron')!;
+    expect(r.curves).toEqual(byName(original).get('Apron')!.curves);
+    expect(worldCurves(r)!.map((c) => c.values)).toEqual([[21, 31, 1]]);
+  });
+
+  it('…but an arch the model MOVED on the resized part is the model\'s: a fresh id', () => {
+    const original = project([apron([arch('a1', 'max', 3, 10, 1)])]);
+    const out = refineThrough(original, (d) => ({ ...resize(34)(d), parts: resize(34)(d).parts.map((p) => ({ ...p,
+      curves: p.curves!.map((c) => ({ ...c, values: [12, 22, 1] })) })) }));
+    const r = byName(out.doc).get('Apron')!;
+    expect(ids(r)).not.toContain('a1');
+    expect(worldCurves(r)!.map((c) => c.values)).toEqual([[12, 22, 1]]);
+  });
+
+  it('a bow on a lengthened part follows the length (B6: never matched on the original part)', () => {
+    const bow: CurveCut = { id: 'b1', ...bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 30, rise: 0.5 }) };
+    const original = project([apron([bow])]);
+    expect(design(original).parts[0]!.curves).toEqual([{ kind: 'bow', dirs: ['-z', '+y'], values: [0.5] }]);
+    // Untouched, it comes back exactly.
+    expect(byName(refineThrough(original).doc).get('Apron')!.curves).toEqual([bow]);
+    const out = refineThrough(original, resize(34));
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Apron')!;
+    expect(r.length).toBe(34);
+    expect(r.curves).toHaveLength(1);
+    expect(bowFields(r.curves[0]!)).toEqual({ through: 'thickness', along: 'length', side: 'min', span: 34, rise: 0.5 });
+  });
+
+  /** A 36 × 20 top's four 2in corners, stored NOT in canonical order. */
+  const corner = (u: 'min' | 'max', v: 'min' | 'max'): CurveCut => ({ id: `c${u}${v}`, ...cornerCurve({ through: 'thickness', uFrom: u, vFrom: v, radius: 2 }) });
+  const CORNERS: CurveCut[] = [corner('min', 'max'), corner('max', 'min'), corner('min', 'min'), corner('max', 'max')];
+  const top = () => createBoard({ name: 'Top', length: 36, width: 20, thickness: 0.75, curves: CORNERS });
+
+  it('four untouched rounded corners come back in the original\'s order', () => {
+    expect(sortCurves(CORNERS).map((c) => c.id)).not.toEqual(CORNERS.map((c) => c.id));
+    const original = project([top()]);
+    expect(byName(original).get('Top')!.curves).toEqual(CORNERS);
+    const out = refineThrough(original);
+    expect(out.rejected).toEqual([]);
+    expect(byName(out.doc).get('Top')!.curves).toEqual(CORNERS);
+  });
+
+  it('one changed corner re-sorts canonically; the three untouched keep their ids', () => {
+    const original = project([top()]);
+    let changed = false;
+    const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, curves: p.curves!.map((c) => {
+      if (changed) return c;
+      changed = true;
+      return { ...c, values: [3] };
+    }) })) }));
+    const r = byName(out.doc).get('Top')!;
+    expect(r.curves).toHaveLength(4);
+    expect(r.curves).toEqual(sortCurves(r.curves));
+    expect(ids(r).filter((id) => CORNERS.some((c) => c.id === id))).toHaveLength(3);
+    expect(r.curves.filter((c) => !CORNERS.some((o) => o.id === c.id)).map((c) => cornerFields(c)!.radius)).toEqual([3]);
+  });
+
+  it('an arched apron in an assembly used twice round-trips exactly and keeps one Shape', () => {
+    const a = arch('a1', 'max', 20, 7, 1);
+    const shape = { id: 'S1', ...APRON_DIMS, posture: 'flat' as const, grain: 'length' as const, material: 'oak', cuts: [], angleCuts: [], holes: [], curves: [a],
+      profiles: [], bands: [], cornerRule: 'long' as const, hardware: [] };
+    const def = { id: 'D1', boards: [{ id: 'f', name: 'Front', position: [0, 0, 0], rotation: 0, shape: 'S1' }, { id: 'b', name: 'Back', position: [0, 0, 10], rotation: 0, shape: 'S1' }],
+      instances: [], hardware: [] } as unknown as Definition;
+    const original = project([], { shapes: [shape], definitions: [def], instances: [
+      { id: 'I1', name: 'Left', definition: 'D1', position: [0, 0, 0], rotation: 0 }, { id: 'I2', name: 'Right', definition: 'D1', position: [40, 0, 0], rotation: 0 }] });
+    expect(original.shapes).toHaveLength(1);
+    expect(flatDocument(original).boards.map((b) => b.curves)).toEqual([[a], [a], [a], [a]]);
+    const out = refineThrough(original);
+    expect(out.rejected).toEqual([]);
+    expect(out.doc.shapes).toHaveLength(1);
+    expect(out.doc.shapes[0]!.curves).toEqual([a]);
+    expect(flatDocument(out.doc).boards.map((b) => b.curves)).toEqual([[a], [a], [a], [a]]);
+  });
+
+  it('a carried non-preset curve stands, its part keeps its frame, and returned curves for it are ignored', () => {
+    const odd = apron([TRIANGLE, arch('a1', 'min', 3, 24, 1.25)]);
+    const original = project([odd]);
+    const o = byName(original).get('Apron')!;
+    expect(o.curves).toEqual([TRIANGLE, arch('a1', 'min', 3, 24, 1.25)]);
+    expect(worldCurves(o)).toBeNull();
+    const junk: WorldCurve[] = [{ kind: 'arch', dirs: ['-z', '-z'], values: [1, 2, 3] }];
+    const out = refineThrough(original, (d) => inPlan({ ...d, parts: d.parts.map((p) => ({ ...p, curves: junk })) }));
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Apron')!;
+    expect([r.posture, r.rotation]).toEqual([o.posture, o.rotation]);
+    expect(r.curves).toEqual(o.curves);
+  });
+
+  it('an arched-only part turned in plan is oriented like its plain twin, its arch from the model\'s world words', () => {
+    const original = project([apron([arch('a1', 'min', 3, 24, 1.25)]), createBoard({ name: 'Twin', ...APRON_DIMS, position: [0, 0, 20] })]);
+    const turned = { kind: 'arch' as const, dirs: ['-x', '+y'] as ['-x', '+y'], values: [3, 27, 1.25] };
+    const out = refineThrough(original, (d) => ({ ...inPlan(d), parts: inPlan(d).parts.map((p) => ({ ...p, curves: p.name === 'Apron' ? [turned] : [] })) }));
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Apron')!;
+    const t = byName(out.doc).get('Twin')!;
+    expect(pick(t)).toEqual(['flat', 90, 30, 5, 0.75]);
+    expect(pick(r)).toEqual(pick(t));
+    expect(worldCurves(r)).toEqual([turned]);
+    expect(ids(r)).not.toContain('a1');
+  });
+
+  it('an arched part with carried bands keeps its frame (B2: the carried-bands clause)', () => {
+    // A preset arch (authored) and a band, no profiles: only the bands clause can keep the frame.
+    const original = project([apron([arch('a1', 'min', 3, 24, 1.25)], { bands: [END_BAND] })]);
+    const o = byName(original).get('Apron')!;
+    expect(o.profiles).toEqual([]);
+    const out = refineThrough(original, inPlan);
+    const r = byName(out.doc).get('Apron')!;
+    expect([r.posture, r.rotation]).toEqual([o.posture, o.rotation]);
+    expect(r.bands).toEqual(o.bands);
+  });
+
+  it('rounding a banded top\'s corners keeps its edging authored (B1): both are stored', () => {
+    const band: Band = { side: { across: 'width', from: 'min' }, type: BUILT_IN_BAND.id };
+    const original = project([createBoard({ name: 'Top', length: 36, width: 20, thickness: 0.75, bands: [band] })]);
+    const corners = (['-x', '+x'] as const).flatMap((p) => (['-z', '+z'] as const).map((q) => ({ kind: 'corner' as const, dirs: [p, q], values: [2] })));
+    const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => {
+      expect(p.bands).toEqual([{ edge: '-z', edging: 'veneer' }]);
+      return { ...p, curves: corners };
+    }) }));
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Top')!;
+    expect(r.curves).toHaveLength(4);
+    expect(r.bands).toEqual([band]);
+    // …and the model's bands are what is stored (authored): dropping it in the same response drops it.
+    const dropped = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, curves: corners, bands: [] })) }));
+    expect(byName(dropped.doc).get('Top')!.bands).toEqual([]);
+    expect(byName(dropped.doc).get('Top')!.curves).toHaveLength(4);
+  });
+
+  it('an original with curves and a band: removing every arch keeps the band carried', () => {
+    const original = project([apron([arch('a1', 'min', 3, 24, 1.25)], { bands: [END_BAND] })]);
+    const o = byName(original).get('Apron')!;
+    expect(design(original).parts[0]!.bands).toEqual([]);
+    const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, curves: [], bands: [] })) }));
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Apron')!;
+    expect(r.curves).toEqual([]);
+    expect(r.bands).toEqual(o.bands);
+  });
+
+  it('a curve shape fault rejects the part with reason curve, in the converter\'s words', () => {
+    const original = project([apron([arch('a1', 'min', 3, 24, 1.25)])]);
+    const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, curves: [{ kind: 'arch', dirs: ['-z', '+y'], values: [10, 4, 1] }] })) }));
+    expect(out.rejected).toEqual([{ name: 'Apron', reason: 'curve', detail: 'Apron has an arch whose end 4 is not past its start 10.' }]);
+  });
+
+  it('designValues holds every curve number, so an echo keeps them unsnapped', () => {
+    const odd = arch('o1', 'min', 3.3, 7.1, 0.77);
+    const original = project([apron([odd])]);
+    const d = design(original);
+    const vals = designValues(d);
+    const w = d.parts[0]!.curves![0]!;
+    expect(w.values.length).toBe(3);
+    for (const n of w.values) expect(vals.has(n), String(n)).toBe(true);
+    // An assembly part's too.
+    const def: Definition = { id: 'D1', boards: [{ ...apron([odd]), position: [0, 0, 0] }], instances: [], hardware: [] };
+    const inDef = design(project([], { definitions: [def], instances: [{ id: 'I1', name: 'Unit', definition: 'D1', position: [0, 0, 0], rotation: 0 }] }));
+    for (const n of inDef.assemblies![0]!.parts[0]!.curves![0]!.values) expect(designValues(inDef).has(n), String(n)).toBe(true);
+    // A changed rise (no exact entry): the stations still come back unsnapped.
+    const out = refineThrough(original, (x) => ({ ...x, parts: x.parts.map((p) => ({ ...p, curves: p.curves!.map((c) => ({ ...c, values: [c.values[0]!, c.values[1]!, 0.5] })) })) }));
+    const { id: _id, ...back } = byName(out.doc).get('Apron')!.curves[0]!;
+    expect(back).toEqual(archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3.3, span: 7.1, rise: 0.5 }));
+  });
+
+  // `known` (controller ruling, task 7): on a reversed axis an off-grid station drifts by an ulp through world and back;
+  // the original's stored distances pin it. The rise changes, so no exact entry restores the arch.
+  it.each([1 / 3, 2 + 1 / 3, 2.0123456].flatMap((at) => [5 + 1 / 7, 1 / 3, 3.1].map((sp) => [at, sp])))('an off-grid arch at %s, span %s on a part turned 180 keeps its stored start and span exactly when only its rise changes', (AT, SPAN) => {
+    const original = project([apron([arch('a1', 'min', AT, SPAN, 0.1)], { length: 20, rotation: 180 })]);
+    const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => ({ ...p, curves: p.curves!.map((c) => ({ ...c, values: [c.values[0]!, c.values[1]!, 0.125] })) })) }));
+    expect(out.rejected).toEqual([]);
+    const { id: _id, ...back } = byName(out.doc).get('Apron')!.curves[0]!;
+    // Every stored number exactly: the start and the arc's end (`toEqual` compares numbers with Object.is).
+    expect(back).toEqual(archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: AT, span: SPAN, rise: 0.125 }));
   });
 });

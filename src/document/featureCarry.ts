@@ -6,6 +6,7 @@ import { copyProfile, oneSide } from './profiles';
 import { copyBand } from './bandModel';
 import { copyHardwareUse } from './hardwareModel';
 import { NAME_SEPARATOR, flatDocument } from './tree';
+import { curvesCarried } from './curveWorld';
 import { axisDimensions, boardExtents } from './geometry';
 import { carriedView, kindsText, nounsText } from './carryText';
 import type { Violation } from './designCheck';
@@ -24,25 +25,52 @@ export function featuredKinds(b: Board): FeatureKind[] {
   return out;
 }
 
+/** A stored run on two sides (neither a loop nor a one-side run): a fact of the board (AI-curves spec B10). */
+export function twoSideRun(b: Pick<Board, 'profiles'>): boolean {
+  return b.profiles.some((p) => !('loop' in p.run) && !oneSide(p.run));
+}
+
 /**
- * A part whose profiles are CARRIED, never authored (AI-profiles spec §4.2, R6.3): one with curves, or with any run on two
- * sides (a loop and a one-side run are authored in world words). The ONE predicate: `carryOf`, `carriedKinds`,
- * `carryText`'s `faultKeys`, `profileDesignFaults` and `convertPart` all read it.
+ * A part whose profiles are CARRIED, never authored (AI-profiles spec §4.2, R6.3; AI-curves spec B1): one with curves, or
+ * with any run on two sides (`twoSideRun`; a loop and a one-side run are authored in world words). Read on an ORIGINAL board
+ * only (AI-curves spec B10): a result board keeps no record of whether its curves were there before, so a reader of the
+ * result takes `carriedFeatures(original)` instead. `carryOf` and `carriedKinds` read it.
  */
 export function carriesProfiles(b: Pick<Board, 'curves' | 'profiles'>): boolean {
-  return b.curves.length > 0 || b.profiles.some((p) => !('loop' in p.run) && !oneSide(p.run));
+  return b.curves.length > 0 || twoSideRun(b);
+}
+
+/** The flat names of a Refine's ORIGINAL parts whose curves, profiles and bands are carried (AI-curves spec B10). */
+export interface CarriedFeatures { curves: ReadonlySet<string>; profiles: ReadonlySet<string>; bands: ReadonlySet<string> }
+/** Nothing carried: Generate, which has no original (AI-curves spec B10). */
+export const NONE_CARRIED: CarriedFeatures = { curves: new Set(), profiles: new Set(), bands: new Set() };
+
+/**
+ * The ONE carried decision for readers that see only the result (AI-curves spec B1, B10), made once per Refine on the
+ * ORIGINAL: a part's curves are carried when one has no design form (`curvesCarried`), its profiles when it had curves or a
+ * run on two sides (`carriesProfiles`), its bands when it had curves and bands. By flat name, as `carryFromOriginal` matches.
+ */
+export function carriedFeatures(original: SloydDocument): CarriedFeatures {
+  const boards = flatDocument(original).boards;
+  const names = (pred: (b: Board) => boolean) => new Set(boards.filter(pred).map((b) => b.name));
+  return {
+    curves: names(curvesCarried),
+    profiles: names(carriesProfiles),
+    bands: names((b) => b.curves.length > 0 && b.bands.length > 0),
+  };
 }
 
 /**
  * The kinds the model never sees and Sloyd carries over by name (AI-holes spec §4; AI-bands spec §4.1; AI-profiles spec
- * R6.3): curves, the profiles of a part with curves or a run on two sides (`carriesProfiles`), the bands of a CURVED part,
- * hardware. Holes are excluded (the design shows them and the converter returns them), and so are a plain part's bands and
- * its authored profiles (the design shows them too; a change to them is in the change list). The ONE source for the
- * note, `featureTurned` and `carriedSummary`; `featuredKinds` (holes and every band and profile included) stays for the
- * carry gate, so a banded part still carries its `cornerRule`, and a profiled one its originals for the exact-entry map.
+ * R6.3; AI-curves spec §5.1): curves only when one has no design form (`curvesCarried`), the profiles of a part with curves
+ * or a run on two sides (`carriesProfiles`), the bands of a CURVED part, hardware. Holes are excluded (the design shows them
+ * and the converter returns them), and so are authored curves, a plain part's bands and its authored profiles (the design
+ * shows them too; a change to them is in the change list). The ONE source for the note, `featureTurned` and
+ * `carriedSummary`; `featuredKinds` (holes and every curve, band and profile included) stays for the carry gate, so a
+ * banded part still carries its `cornerRule`, and a featured one its originals for the exact-entry maps.
  */
 export function carriedKinds(b: Board): FeatureKind[] {
-  return featuredKinds(b).filter((k) => k !== 'holes' && (k !== 'bands' || b.curves.length > 0) && (k !== 'profiles' || carriesProfiles(b)));
+  return featuredKinds(b).filter((k) => k !== 'holes' && (k !== 'curves' || curvesCarried(b)) && (k !== 'bands' || b.curves.length > 0) && (k !== 'profiles' || carriesProfiles(b)));
 }
 
 /** Board-local features, which need the original's frame (refine-features spec §3.2). Hardware has none. */
@@ -52,7 +80,9 @@ export function hasFrameFeatures(b: Board): boolean {
 
 const carryOf = (b: Board): PartCarry => ({
   ...(hasFrameFeatures(b) ? { frame: { posture: b.posture, rotation: b.rotation, extents: boardExtents(b) } } : {}),
-  originalHoles: b.holes.map(copyHoleRow), originalProfiles: b.profiles.map(copyProfile), curves: b.curves.map(copyCurve),
+  originalHoles: b.holes.map(copyHoleRow), originalProfiles: b.profiles.map(copyProfile),
+  // Every stored curve for the exact-entry map; only CARRIED ones (no design form) stand as they were (AI-curves spec §5.1).
+  originalCurves: b.curves.map(copyCurve), curves: curvesCarried(b) ? b.curves.map(copyCurve) : [], hadCurves: b.curves.length > 0,
   // Only carried profiles (curves or a run on two sides; AI-profiles spec R6.3); an authored part's are in the design.
   profiles: carriesProfiles(b) ? b.profiles.map(copyProfile) : [],
   // Only a curved part's bands are carried (AI-bands spec §4.1); a plain part's are in the design. `cornerRule` always.

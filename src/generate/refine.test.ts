@@ -18,7 +18,7 @@ import { axisFrame, endFacing } from '../document/geometry';
 import type { AngleCut, BandType } from '../document/types';
 import { BUILT_IN_BAND } from '../document/bandModel';
 import { builtInCatalog, catalogOf } from '../document/materials';
-import { ARCH } from '../document/curveFixtures';
+import { CARRIED_ARCH } from '../document/curveFixtures';
 import type { StoredBoard } from '../document/types';
 import { clearedSquareStoolDocument, stoolDocument, stoolLegs, stoolSeat, stoolWithCut } from '../document/stoolFixture';
 import { keepsExactly, keptParts, keptNote } from '../document/leanKeep';
@@ -89,7 +89,8 @@ describe('refine', () => {
     const PROFILE = { id: 'p1', face: 'max', kind: 'roundover', size: 0.25, facing: 'face', run: { start: { side: { across: 'width', from: 'min' }, through: 'min' }, end: { side: { across: 'width', from: 'min' }, through: 'max' } } } as const;
     /** A run on two sides: carried, so named (AI-profiles spec §4.2, R6.3); the one-side PROFILE is authored, so not. */
     const TWO_SIDE = { id: 'p2', face: 'max', kind: 'roundover', size: 0.25, facing: 'face', run: { start: { side: { across: 'width', from: 'min' }, from: 'min', at: 5 }, end: { side: { across: 'length', from: 'max' }, from: 'min', at: 1 } } } as const;
-    const CURVE = ARCH;
+    /** A curve no preset reads: CARRIED, so named (AI-curves spec §5.1; an authored arch is shown in the design instead). */
+    const CURVE = CARRIED_ARCH;
     const feat = (doc: SloydDocument, name: string, extra: Record<string, unknown>): SloydDocument =>
       ({ ...doc, boards: doc.boards.map((b) => (b.name === name ? ({ ...b, ...extra } as StoredBoard) : b)) });
     const clean = designToDocument({ name: 'T', parts: ['Side', 'Apron', 'Top', 'Door'].map((n, i) => p(n, i)), assemblies: [] }, { centre: false }).doc;

@@ -13,10 +13,11 @@ import { boardBodies } from './bodies';
 import { builtInCatalog, catalogOf } from './materials';
 import type { MaterialCatalog } from './materials';
 import { holeRowsFor, sameHoles, sortHoleRows } from './holeWorld';
-import { copyCurve } from './curves';
+import { archFields, copyCurve, deriveCurveKind, uvDims } from './curves';
+import { curvesFor, sameWorldCurve, sortCurves } from './curveWorld';
 import { PROFILE_KINDS, copyProfile } from './profiles';
 import { profilesFor, sameWorldProfile, sortProfiles } from './profileWorld';
-import { carriesProfiles } from './featureCarry';
+import { twoSideRun } from './featureCarry';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID, copyBand } from './bandModel';
 import { bandsFor, mintBandTypes } from './bandWorld';
 import { copyHardwareUse } from './hardwareModel';
@@ -43,8 +44,14 @@ export interface PartCarry {
   /** The original's stored profiles, for the exact-entry map only (AI-profiles spec §3.4), as `originalHoles`: a returned
    *  profile whose world form on the new part IS one of these is restored as it was (id and stored ends). */
   originalProfiles: ProfileCut[];
-  /** `profiles` holds the original's profiles only when they are CARRIED (curves or any run on two sides; AI-profiles spec
-   *  R6.3), else []; `bands` only for a part with curves (AI-bands spec §4.1). */
+  /** The original's stored curves, for the exact-entry map only (AI-curves spec §4.3), as `originalProfiles`. */
+  originalCurves: CurveCut[];
+  /** The ORIGINAL had curves (AI-curves spec B1): its profiles and bands are then carried, whatever the model does with its
+   *  curves, because the model was never shown them. */
+  hadCurves: boolean;
+  /** `curves` holds the original's curves only when they are CARRIED (one has no design form, `curvesCarried`; AI-curves
+   *  spec §5.1), else []; `profiles` only when they are CARRIED (curves or any run on two sides; AI-profiles spec R6.3);
+   *  `bands` only for a part with curves (AI-bands spec §4.1). */
   curves: CurveCut[]; profiles: ProfileCut[]; bands: Band[]; cornerRule: CornerRule; hardware: HardwareUse[];
 }
 /** One edge band in world words (AI-bands spec §2.2): the side face banded and an edging key (`edgingKeys`). */
@@ -91,10 +98,10 @@ export interface GeneratedPart {
    *  R6.4), worded for the model; set by parseDesign only when there is one. convertPart rejects the part. */
   angleFaults?: string[];
   /** Required from the model (parseDesign checks it); optional here like `holes` (AI-profiles spec §2.1). Ignored for a part
-   *  with carried curves or carried profiles (its carried profiles stand, spec R6.3). */
+   *  whose original had curves or a run on two sides (its carried profiles stand, spec R6.3; AI-curves spec B1). */
   profiles?: WorldProfile[];
   /** Required from the model (parseDesign checks it); optional here like `holes` (AI-bands spec §2.2). Ignored for a part
-   *  with carried curves (its carried bands stand). */
+   *  whose original had curves (its carried bands stand; AI-curves spec B1). */
   bands?: WorldBand[];
   /** Required from the model (parseDesign checks it); optional here like `tapers` (AI-holes spec §2.1). */
   holes?: WorldHoleRow[];
@@ -513,13 +520,30 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
     return null;
   }
   const holes = restoreHoles({ ...board, angleCuts }, derived.rows, frame ? p.carry!.originalHoles : []);
-  // Bands (AI-bands spec §3.2): from the model's world words on the part as encoded, unless the part carries curves — then
-  // its carried bands stand and the model's are ignored (its design showed none). A SHAPE fault rejects the part; a
-  // band fault (bandFaults) does not — the band is stored and bandDesignFaults flags it. No exact-band map: the canonical
-  // bands of the same sides and types ARE the stored ones (controller ruling 2).
   const c = p.carry;
+  // The original part in the kept frame (its box), for the exact-entry maps' match on the ORIGINAL part (Ruling 10).
+  const original = frame ? { ...board, angleCuts, ...frameFor(frame.extents, frame) } : undefined;
+  // Curves (AI-curves spec §4.1, §4.3, §5.1): from the model's world words on the part as encoded, unless the original's
+  // are CARRIED (one has no design form) — then the carried ones stand and the model's are ignored, silently (its design
+  // showed none). A SHAPE fault rejects the part; a strict fault (`curveFaults`) does not. Untouched curves come back
+  // exactly through the exact-entry map, only in a kept frame; `known` (the original's stored arch distances, kept frame
+  // only) keeps an exact station from drifting by an ulp.
+  let curves: CurveCut[];
+  if (c && c.curves.length > 0) curves = c.curves.map(copyCurve);
+  else {
+    const made = curvesFor({ ...board, angleCuts }, p.curves ?? [], exact, original ? archKnown(original, c!.originalCurves) : undefined);
+    if ('fault' in made) {
+      rejected.push({ name: label, reason: 'curve', detail: `${label} ${made.fault}.` });
+      return null;
+    }
+    curves = restoreCurves({ ...board, angleCuts }, made.curves, frame ? c!.originalCurves : [], original);
+  }
+  // Bands (AI-bands spec §3.2; AI-curves spec B1): from the model's world words on the part as encoded, unless the ORIGINAL
+  // had curves — then its carried bands stand and the model's are ignored (its design showed none). A SHAPE fault rejects
+  // the part; a band fault (bandFaults) does not — the band is stored and bandDesignFaults flags it. No exact-band map: the
+  // canonical bands of the same sides and types ARE the stored ones (controller ruling 2).
   let bands: Band[];
-  if (carriesCurves(p)) bands = c!.bands.map(copyBand);
+  if (bandsCarried(p)) bands = c!.bands.map(copyBand);
   else {
     const made = bandsFor({ ...board, angleCuts }, p.bands ?? [], idOf);
     if ('fault' in made) {
@@ -528,10 +552,10 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
     }
     bands = made.bands;
   }
-  // Profiles (AI-profiles spec §3.2, §3.4, R6.3): from the model's world words on the part as encoded, unless the part's
-  // profiles are CARRIED (it has curves, or a run on two sides) — then the carried ones stand and the model's are ignored,
-  // silently (its design showed none). A SHAPE fault rejects the part; a strict fault does not (profileDesignFaults flags
-  // it). Untouched entries come back exactly through the exact-entry map, only in a kept frame.
+  // Profiles (AI-profiles spec §3.2, §3.4, R6.3; AI-curves spec B1): from the model's world words on the part as encoded,
+  // unless the part's profiles are CARRIED (its ORIGINAL had curves, or a run on two sides) — then the carried ones stand
+  // and the model's are ignored, silently (its design showed none). A SHAPE fault rejects the part; a strict fault does not
+  // (profileDesignFaults flags it). Untouched entries come back exactly through the exact-entry map, only in a kept frame.
   let profiles: ProfileCut[];
   if (profilesCarried(p)) profiles = c!.profiles.map(copyProfile);
   else {
@@ -540,38 +564,39 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
       rejected.push({ name: label, reason: 'profile', detail: `${label} ${made.fault}.` });
       return null;
     }
-    profiles = restoreProfiles({ ...board, angleCuts }, made.profiles, frame ? c!.originalProfiles : [],
-      frame ? { ...board, angleCuts, ...frameFor(frame.extents, frame) } : undefined);
+    profiles = restoreProfiles({ ...board, angleCuts }, made.profiles, frame ? c!.originalProfiles : [], original);
   }
   // The carried features, copied again (ids kept, numbers never snapped): on the part BEFORE migrateDocument and
   // linkByRole, so the load gate and sameShared judge the real values (spec §3.3).
   return {
     ...fields, angleCuts,
-    holes, curves: c ? c.curves.map(copyCurve) : [], profiles,
+    holes, curves, profiles,
     bands, cornerRule: c?.cornerRule ?? 'long', hardware: c ? c.hardware.map(copyHardwareUse) : [],
   };
 }
 
-/** A part whose bands are CARRIED, not authored (AI-bands spec §3.2): one with carried curves. */
-const carriesCurves = (p: GeneratedPart) => (p.carry?.curves.length ?? 0) > 0;
-/** A part whose profiles are CARRIED, not authored (AI-profiles spec R6.3): the ONE predicate (`carriesProfiles`) read on the
- *  original's curves and profiles as carried. */
-const profilesCarried = (p: GeneratedPart) => p.carry !== undefined && carriesProfiles({ curves: p.carry.curves, profiles: p.carry.originalProfiles });
+/** A part whose bands are CARRIED, not authored (AI-bands spec §3.2; AI-curves spec B1): its ORIGINAL had curves (whether
+ *  or not they are carried, and whatever the model did with them: it was never shown the bands). */
+const bandsCarried = (p: GeneratedPart) => p.carry?.hadCurves === true;
+/** A part whose profiles are CARRIED, not authored (AI-profiles spec R6.3; AI-curves spec B1): its ORIGINAL had curves or a
+ *  run on two sides (`carriesProfiles`' rule, read on the original's record). */
+const profilesCarried = (p: GeneratedPart) => p.carry !== undefined && (p.carry.hadCurves || twoSideRun({ profiles: p.carry.originalProfiles }));
 
 /**
- * The frame a returned part is encoded in (refine-features spec §3.2; final review C1, residual R1; AI-bands spec §4.1),
- * the ONE decision: the original's (`carry.frame`) for a part with carried curves or CARRIED profiles (a run on two sides;
- * AI-profiles spec R6.3), always (a turn of one is `featureTurned`'s fault); for a part whose ONLY frame features are holes,
- * bands and/or authored profiles (all three authored in world words), only while (1) EVERY world extent keeps its rank against the
- * original's — no pair of world axes strictly ordered one way in the original and strictly the other way in the result
+ * The frame a returned part is encoded in (refine-features spec §3.2; final review C1, residual R1; AI-bands spec §4.1;
+ * AI-curves spec §5.1, B2), the ONE decision: the original's (`carry.frame`) for a part with CARRIED curves (one has no
+ * design form), CARRIED profiles (the original had curves or a run on two sides; AI-profiles spec R6.3) or CARRIED bands
+ * (the original had curves and bands), always (a turn of one is `featureTurned`'s fault); for a part whose ONLY frame
+ * features are holes, authored curves, and authored profiles and bands (all authored in world words), only while (1) EVERY
+ * world extent keeps its rank against the original's — no pair of world axes strictly ordered one way in the original and strictly the other way in the result
  * (a tie on either side may stay or swap) — and (2) the world axis carrying `thickness` is still a smallest extent of the
  * result (ties ok), or the original's thickness was not a smallest extent of the original. Otherwise the model turned it (onto another face, or about its thickness
- * axis in plan), and its holes, bands and profiles, written in world words, convert in the frame `orient` gives (the
- * exact-row and exact-entry swaps skipped, their stored fields meaning nothing there). Undefined: `orient`.
+ * axis in plan), and its holes, curves, bands and profiles, written in world words, convert in the frame `orient` gives
+ * (the exact-row and exact-entry swaps skipped, their stored fields meaning nothing there). Undefined: `orient`.
  */
 function keptFrame(carry: PartCarry | undefined, size: [number, number, number]): PartCarry['frame'] {
   const frame = carry?.frame;
-  if (!frame || carry!.curves.length > 0 || carry!.profiles.length > 0) return frame;
+  if (!frame || carry!.curves.length > 0 || carry!.profiles.length > 0 || carry!.bands.length > 0) return frame;
   const e = frame.extents;
   // (1) The rank rule (residual R1): no pair of world axes strictly inverted; ties allowed both ways.
   if ([0, 1, 2].some((i) => [0, 1, 2].some((j) => e[i]! < e[j]! && size[i]! > size[j]!))) return undefined;
@@ -628,6 +653,47 @@ function restoreProfiles(board: Board, made: readonly Omit<ProfileCut, 'id'>[], 
 }
 
 /**
+ * The exact-entry map for curves (AI-curves spec §4.3, B6), as `restoreProfiles`: each converted curve is swapped for the
+ * first UNUSED original of the same part whose WORLD form is the same (`sameWorldCurve`; never `sameCurve` on the stored
+ * fields — an arch's `from` is not in the design form), on the NEW part or on the ORIGINAL part (`original`, the kept
+ * frame's box; Ruling 10), kept as it was — its id and its stored `uFrom`/`vFrom` — so an untouched arch on a part that
+ * only moved comes back exactly, and an echoed arch on a resized part stays measured from its stored end. A BOW is matched
+ * on the new part only (B6): its world form has no span, so an echoed bow on a lengthened part is re-derived at the new
+ * length. `originals` is empty unless the part kept the original's frame (`keptFrame`). Every other curve gets a fresh id.
+ * When EVERY curve is restored and none is added or dropped, the ORIGINAL stored order is kept (holes M3); otherwise the
+ * list is sorted canonically (`sortCurves`).
+ */
+function restoreCurves(board: Board, made: readonly Omit<CurveCut, 'id'>[], originals: readonly CurveCut[], original?: Board): CurveCut[] {
+  const used = new Set<number>();
+  const out = made.map((r): CurveCut => {
+    const i = originals.findIndex((o, k) => !used.has(k) && (sameWorldCurve(o, r, board) ||
+      (original !== undefined && deriveCurveKind(o) !== 'bow' && sameWorldCurve(o, r, board, original))));
+    if (i < 0) return { id: nextId(), ...r };
+    used.add(i);
+    return copyCurve(originals[i]!);
+  });
+  if (originals.length > 0 && used.size === made.length && made.length === originals.length) return originals.map(copyCurve);
+  return sortCurves(out);
+}
+
+/**
+ * The stored distances `curvesFor`'s `known` takes (AI-curves spec §4.1; controller ruling, task 7): each original ARCH's
+ * stored `start` and its arc's `to` along `along`, and `dim − ` each, on the ORIGINAL part (`original`, the kept frame's
+ * box) — both ends, or a reversed axis drifts the span by an ulp. A bow and a corner store no distance.
+ */
+function archKnown(original: Board, originals: readonly CurveCut[]): number[] {
+  return originals.flatMap((c) => {
+    const f = archFields(c);
+    if (!f) return [];
+    const k = uvDims(f.through)[0] === f.along ? 0 : 1;
+    const s = c.start[k]!;
+    const t = c.segments[0]!.to[k]!;
+    const L = original[f.along];
+    return [s, t, L - s, L - t];
+  });
+}
+
+/**
  * Model output → a trusted TREE document (spec §3). Round first (invariant 25:
  * model output is a FREE value, like a drag), then encode, then build one
  * Definition per assembly and one unturned Instance per placement, then
@@ -673,10 +739,11 @@ export function designToDocument(design: GeneratedDesign, opts: { centre?: boole
   const replaced = [...new Set([...looseNames.filter(echoes).map((n) => (keptNames.has(n) ? n : n.trim() || 'Board')),
     ...(design.assemblies ?? []).flatMap((a) => a.placements.map((pl) => clean(pl.name)).filter((n) => keptPlacementNames.has(n)))])];
   // Every edging key the design names, minted once design-wide BEFORE any part converts (AI-bands spec §3.1, builder check
-  // B4), against the catalog parseDesign judged the keys by (controller ruling 1). A part with carried curves is skipped:
-  // its bands are ignored, and an edging it names must not leave an orphan type in the project's list.
+  // B4), against the catalog parseDesign judged the keys by (controller ruling 1). A part whose bands are carried (its
+  // original had curves, AI-curves spec B1) is skipped: its bands are ignored, and an edging it names must not leave an
+  // orphan type in the project's list.
   const keys = [...looseParts, ...assembliesIn.flatMap((a) => a.parts)]
-    .filter((p) => !carriesCurves(p)).flatMap((p) => (p.bands ?? []).map((b) => b.edging));
+    .filter((p) => !bandsCarried(p)).flatMap((p) => (p.bands ?? []).map((b) => b.edging));
   const minted = mintBandTypes(keys, opts.bandTypes ?? [BUILT_IN_BAND], catalogOf({ materials: opts.materials ?? [] }));
   const roles = new Map<string, string>();
   const mint = (p: GeneratedPart, board: Omit<Board, 'id'>): Board => {

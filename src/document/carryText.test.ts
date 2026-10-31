@@ -4,7 +4,7 @@ import { BUILT_IN_BAND, BUILT_IN_BAND_ID } from './bandModel';
 import { bandDesignFaults } from './bandDesignFaults';
 import { flatDocument } from './document';
 import { bandFaults } from './banding';
-import { ARCH } from './curveFixtures';
+import { ARCH, CARRIED_ARCH } from './curveFixtures';
 import { designToDocument } from './generated';
 import type { GeneratedPart } from './generated';
 import type { Board, BandType, ProfileCut, HoleRow, SloydDocument, StoredBoard } from './types';
@@ -35,7 +35,7 @@ const withExtra = (d: SloydDocument, extra: Partial<Board>): SloydDocument =>
 describe('carriedSummary: a resize that causes a new fault, per kind', () => {
   // [kind, features, original size, resized size that causes the fault, still-broken size, words]
   const cases: [string, Partial<Board>, [number, number, number], [number, number, number], [number, number, number], string][] = [
-    ['curve', { curves: [ARCH] }, [30, 5, 1], [20, 5, 1], [21, 5, 1], 'curve'],
+    ['curve', { curves: [CARRIED_ARCH] }, [30, 5, 1], [20, 5, 1], [21, 5, 1], 'curve'],
     ['edge profile', { profiles: [PROFILE] }, [20, 4, 1], [10, 4, 1], [11, 4, 1], 'edge profile'],
   ];
   for (const [kind, extra, a, b, c, noun] of cases) {
@@ -53,18 +53,21 @@ describe('carriedSummary: person-facing nouns', () => {
   const resized = (extra: Partial<Board>) => carriedSummary(
     withExtra(docOf([part('Apron', [0, 0, 0], [30, 5, 1])]), extra), withExtra(docOf([part('Apron', [0, 0, 0], [30, 6, 1])]), extra)).check[0];
   const gone = (extra: Partial<Board>) => carriedSummary(withExtra(docOf([part('Apron', [0, 0, 0], [30, 5, 1])]), extra), docOf([])).notKept[0];
-  const two = { curves: [ARCH, { ...ARCH, id: 'c9' }] };
+  const two = { curves: [CARRIED_ARCH, { ...CARRIED_ARCH, id: 'c9' }] };
   it('a single curve, a single edge profile and edging alone are singular', () => {
-    expect(resized({ curves: [ARCH] })).toBe('Apron was resized — its curve stays measured from where it was placed; check it.');
+    expect(resized({ curves: [CARRIED_ARCH] })).toBe('Apron was resized — its curve stays measured from where it was placed; check it.');
     expect(resized({ profiles: [PROFILE] })).toBe('Apron was resized — its edge profile stays measured from where it was placed; check it.');
-    expect(resized({ curves: [ARCH], bands: [BANDS[0]] as Board['bands'] })).toBe('Apron was resized — its curve and edging stay measured from where they were placed; check them.');
-    expect(gone({ curves: [ARCH] })).toBe("Apron's curve — no part named Apron in the result.");
+    expect(resized({ curves: [CARRIED_ARCH], bands: [BANDS[0]] as Board['bands'] })).toBe('Apron was resized — its curve and edging stay measured from where they were placed; check them.');
+    expect(gone({ curves: [CARRIED_ARCH] })).toBe("Apron's curve — no part named Apron in the result.");
+    // An AUTHORED curve is not carried (AI-curves spec §5.1), so it is not named; a carried band beside it still is.
+    expect(resized({ curves: [ARCH] })).toBeUndefined();
+    expect(resized({ curves: [ARCH], bands: [BANDS[0]] as Board['bands'] })).toBe('Apron was resized — its edging stays measured from where it was placed; check it.');
   });
   it('several curves, or two or three kinds, are plural with "and" before the last', () => {
     expect(resized(two)).toBe('Apron was resized — its curves stay measured from where they were placed; check them.');
-    expect(resized({ curves: [ARCH], profiles: [PROFILE] })).toBe('Apron was resized — its curve and edge profile stay measured from where they were placed; check them.');
-    expect(resized({ holes: [HOLE], curves: [ARCH], profiles: [PROFILE] })).toBe('Apron was resized — its curve and edge profile stay measured from where they were placed; check them.');
-    expect(gone({ curves: [ARCH], profiles: [PROFILE], bands: [BANDS[0]] as Board['bands'] })).toBe("Apron's curve, edge profile and edging — no part named Apron in the result.");
+    expect(resized({ curves: [CARRIED_ARCH], profiles: [PROFILE] })).toBe('Apron was resized — its curve and edge profile stay measured from where they were placed; check them.');
+    expect(resized({ holes: [HOLE], curves: [CARRIED_ARCH], profiles: [PROFILE] })).toBe('Apron was resized — its curve and edge profile stay measured from where they were placed; check them.');
+    expect(gone({ curves: [CARRIED_ARCH], profiles: [PROFILE], bands: [BANDS[0]] as Board['bands'] })).toBe("Apron's curve, edge profile and edging — no part named Apron in the result.");
   });
 });
 
@@ -153,7 +156,8 @@ describe('a curved part\'s carried bands (AI-bands final review)', () => {
   const o = withVeneer(0.75);
   const r = withVeneer(1);
   it('a resize that faults the carried edging reads "no longer fits" (faultKeys judges bands on a curved part)', () => {
-    expect(carriedSummary(o, r).check).toEqual(['Apron was resized — its curve and edging no longer fit; see Properties.']);
+    // The arch is authored (AI-curves spec §5.1), so only the carried edging is named.
+    expect(carriedSummary(o, r).check).toEqual(['Apron was resized — its edging no longer fits; see Properties.']);
   });
   it('the same faulted band is NOT fed back to the model as a band-fault (carriedSummary reports it instead)', () => {
     const flat = flatDocument(r);

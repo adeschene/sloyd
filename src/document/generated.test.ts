@@ -15,6 +15,8 @@ import { worldTapers } from './taperWorld';
 import { checkDesign, rejectedViolations } from './designCheck';
 import { worldAngles } from './angleWorld';
 import { miterRatio } from './angleCuts';
+import { archCurve } from './curves';
+import { worldCurves } from './curveWorld';
 import type { Board } from './types';
 
 /** DESIGN_SCHEMA with its local `$ref`s expanded: what the model is held to. */
@@ -819,7 +821,7 @@ describe('the merged angles form and profiles (AI-profiles spec R2, R6.4)', () =
   it('toWireDesign drops the TS-only fields, writes a chamfer toward as its first face, and defaults absent arrays', () => {
     const p: GeneratedPart = { ...part('Top', [0, 0, 0], [20, 0.75, 10]), grain: 'width', angleFaults: ['has a miter with 2 directions; a miter takes 1'],
       chamfers: [{ edge: ['+y', '+z'], legs: [0.125, 0.125] }],
-      carry: { originalHoles: [], originalProfiles: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [] } };
+      carry: { originalHoles: [], originalProfiles: [], originalCurves: [], hadCurves: false, curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [] } };
     const { tapers: _t, miters: _m, bevels: _b, chamfers: _c, holes: _h, bands: _bd, profiles: _p, ...bare } = p;
     const out = toWireDesign({ name: 'T', parts: [p, { ...bare, name: 'Bare' }], assemblies: [{ name: 'A', parts: [], placements: [], carry: { hardware: [] } }] }) as any;
     expect(out.parts[0]).toEqual({ name: 'Top', role: '', material: 'pine', at: v(0, 0, 0), size: v(20, 0.75, 10),
@@ -957,11 +959,18 @@ describe('curves join the angles item (AI-curves spec §3.1, §3.2)', () => {
     expect(d.parts[0]!.angleFaults).toEqual(['has a bevel with 0 values; a bevel takes 1']);
   });
 
-  it('a part with valid curves converts as before (transitional: convertPart does not store them yet, AI-curves Task 7)', () => {
-    const withCurves = designToDocument(parseDesign(wire(part0({ angles: [ARCH] })))!);
-    const without = designToDocument(parseDesign(wire(part0()))!);
-    expect(withCurves.rejected).toEqual([]);
-    const bare = (d: typeof without.doc) => d.boards.map((b) => ({ ...b, id: '' }));
-    expect(bare(withCurves.doc)).toEqual(bare(without.doc));
+  it('Generate: a part\'s curves are converted and stored (AI-curves spec §4.1); its design form reads them back', () => {
+    const { doc, rejected } = designToDocument(parseDesign(wire(part0({ angles: [ARCH] })))!);
+    expect(rejected).toEqual([]);
+    const b = doc.boards[0] as Board;
+    expect([b.length, b.width, b.thickness]).toEqual([30, 5, 0.75]);
+    expect(b.curves.map(({ id: _id, ...c }) => c)).toEqual([archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3, span: 24, rise: 1.5 })]);
+    expect(worldCurves(b)).toEqual([curveOf(ARCH)]);
+  });
+
+  it('Generate: a curve shape fault rejects the part with reason curve, in the converter\'s words', () => {
+    const { doc, rejected } = designToDocument(parseDesign(wire(part0({ angles: [{ ...ARCH, values: [10, 4, 1] }] }), { ...part0(), name: 'Other' }))!);
+    expect(rejected).toEqual([{ name: 'Apron', reason: 'curve', detail: 'Apron has an arch whose end 4 is not past its start 10.' }]);
+    expect(doc.boards.map((b) => (b as Board).name)).toEqual(['Other']);
   });
 });

@@ -1,4 +1,4 @@
-import { ARCH } from '../document/curveFixtures';
+import { CARRIED_ARCH } from '../document/curveFixtures';
 import { apronArch } from '../document/sweepFixtures';
 import { worldParts } from '../document/tree';
 import { describe, expect, it, vi } from 'vitest';
@@ -453,12 +453,13 @@ describe('runRefine', () => {
   });
 
   it('sends a turned featured part back, and the fix clears the fault (refine-features spec §4)', async () => {
-    // 30 long, so the shared ARCH (length 3 to 27) fits: on a 20in Side it ran off the end and left one 3in foot, which the
+    // 30 long, so the shared arch outline (length 3 to 27) fits: on a 20in Side it ran off the end and left one 3in foot, which the
     // checks now weigh on its real wood and report as `tips` (AI-curves spec §2.1, §2.3, B9) — a fault no repair could clear.
     const base = orig([bp('Side', [0, 0, 0], [30, 4, 1])]);
     const HOLE = { id: 'h1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 2, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.5 } as const;
-    // Holes are no longer carried (AI-holes spec §4); a curve is the carried feature that makes the turn a fault.
-    const doc = { ...base, boards: base.boards.map((b) => ({ ...b, holes: [HOLE], curves: [ARCH] })) } as typeof base;
+    // Holes are no longer carried (AI-holes spec §4), nor an authored arch (AI-curves spec §5.1); a CARRIED curve (no preset
+    // reads it) is the feature that makes the turn a fault.
+    const doc = { ...base, boards: base.boards.map((b) => ({ ...b, holes: [HOLE], curves: [CARRIED_ARCH] })) } as typeof base;
     const kept = echo(doc);
     const turned = { ...kept, parts: [{ ...kept.parts[0]!, size: v3(30, 1, 4) }] };
     const { client, seen } = fakeClient([turned, kept]);

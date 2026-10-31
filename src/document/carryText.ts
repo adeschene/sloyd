@@ -15,10 +15,11 @@ export interface CarriedKinds {
 }
 
 /** A part's counts as `carriedKinds` sees them: the bands of a plain part are not carried, so they are not named (AI-bands spec
- *  §4.1); nor are the profiles of a part with no curves and no run on two sides (authored, AI-profiles spec R6.3). */
+ *  §4.1); nor are the profiles of a part with no curves and no run on two sides (authored, AI-profiles spec R6.3), nor curves
+ *  that all have a design form (authored, AI-curves spec §5.1). */
 export function carriedView(b: Board): CarriedKinds {
   const kinds = carriedKinds(b);
-  return { curves: b.curves, profiles: kinds.includes('profiles') ? b.profiles : [], bands: kinds.includes('bands') ? b.bands : [], hardware: b.hardware };
+  return { curves: kinds.includes('curves') ? b.curves : [], profiles: kinds.includes('profiles') ? b.profiles : [], bands: kinds.includes('bands') ? b.bands : [], hardware: b.hardware };
 }
 
 /**
