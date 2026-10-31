@@ -4,7 +4,7 @@ import type { Board } from '../document/document';
 import { dovetailFaults, dovetailPlan } from '../document/dovetails';
 import { DOVETAIL_COUNT_MAX, dovetailsOf } from '../document/dovetailModel';
 import {
-  DOVETAIL_BUTTON, DOVETAIL_COUNT_WHOLE, DOVETAIL_FIELD_JOINT, DOVETAIL_FIELD_LAP, DOVETAIL_FIELD_SLOPE, DOVETAIL_FIELD_TAILS, DOVETAIL_HEADING, DOVETAIL_JOINT_HALF_BLIND, DOVETAIL_JOINT_KEEP, DOVETAIL_JOINT_THROUGH, DOVETAIL_LAP_PARSE, DOVETAIL_REMOVE,
+  DOVETAIL_BUTTON, DOVETAIL_COUNT_WHOLE, DOVETAIL_FIELD_JOINT, DOVETAIL_FIELD_LAP, DOVETAIL_FIELD_LIP, DOVETAIL_JOINT_LIPPED, DOVETAIL_LIP_PARSE, DOVETAIL_FIELD_SLOPE, DOVETAIL_FIELD_TAILS, DOVETAIL_HEADING, DOVETAIL_JOINT_HALF_BLIND, DOVETAIL_JOINT_KEEP, DOVETAIL_JOINT_THROUGH, DOVETAIL_LAP_PARSE, DOVETAIL_REMOVE,
   DOVETAIL_SLOPE_PREFIX, DOVETAIL_SLOPE_RANGE, DOVETAIL_SWAP, DOVETAIL_TAILS_PLACEHOLDER, dovetailFaultText, dovetailLine,
 } from '../document/dovetailText';
 import { IMPERIAL, formatLength, parseLength } from '../units/length';
@@ -76,12 +76,12 @@ function TailsField({ value, onCommit, onErrorChange }: {
 }
 
 /**
- * The Lap field (half-blind spec §4), as TailsField: blank is Auto (null), else a length in the document's units
+ * The Lap and Lip fields (half-blind spec §4; lipped fronts spec §4), as TailsField: blank is Auto (null), else a length in the document's units
  * (`parseLength`) more than 0; anything else is the parse sentence as the field's own error (the section disables its button).
  * Disabled while every corner will be through.
  */
-function LapField({ value, units, disabled, onCommit, onErrorChange }: {
-  value: number | null; units: Units; disabled: boolean; onCommit: (n: number | null) => void; onErrorChange: (refused: boolean) => void;
+function LengthField({ label, parseError, value, units, disabled, onCommit, onErrorChange }: {
+  label: string; parseError: string; value: number | null; units: Units; disabled: boolean; onCommit: (n: number | null) => void; onErrorChange: (refused: boolean) => void;
 }) {
   const id = useId();
   const show = (v: number | null) => (v === null ? '' : formatLength(v, units));
@@ -93,8 +93,8 @@ function LapField({ value, units, disabled, onCommit, onErrorChange }: {
   const commit = (): boolean => {
     const t = text.trim();
     const n = t === '' ? null : parseLength(t, units);
-    if (n !== null && !(n > 0)) { setError(DOVETAIL_LAP_PARSE); return false; }
-    if (t !== '' && n === null) { setError(DOVETAIL_LAP_PARSE); return false; }
+    if (n !== null && !(n > 0)) { setError(parseError); return false; }
+    if (t !== '' && n === null) { setError(parseError); return false; }
     setError(null);
     setText(show(n));
     dirty.current = false;
@@ -103,7 +103,7 @@ function LapField({ value, units, disabled, onCommit, onErrorChange }: {
   };
   return (
     <div className="field">
-      <label htmlFor={id}>{DOVETAIL_FIELD_LAP}</label>
+      <label htmlFor={id}>{label}</label>
       <input id={id} className={error ? 'input invalid' : 'input'} value={text} placeholder={DOVETAIL_TAILS_PLACEHOLDER}
         disabled={disabled} aria-invalid={error ? 'true' : 'false'}
         onChange={(e) => { dirty.current = true; setText(e.target.value); }}
@@ -130,7 +130,7 @@ function LapField({ value, units, disabled, onCommit, onErrorChange }: {
   );
 }
 
-type JointChoice = 'keep' | 'through' | 'half-blind';
+type JointChoice = 'keep' | 'through' | 'half-blind' | 'lipped';
 
 /**
  * The Dovetails section (dovetails spec §4), in the multi-selection panel beside Box joints when two or more parts are
@@ -150,6 +150,8 @@ export function DovetailsSection({ ids }: { ids: string[] }) {
   const [joint, setJoint] = useState<JointChoice>('keep');
   const [lap, setLap] = useState<number | null>(null);
   const [lapBad, setLapBad] = useState(false);
+  const [lip, setLip] = useState<number | null>(null);
+  const [lipBad, setLipBad] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const [slopeBad, setSlopeBad] = useState(false);
@@ -157,8 +159,8 @@ export function DovetailsSection({ ids }: { ids: string[] }) {
   const clear = () => { setError(null); setNotes([]); };
   const run = () => {
     const before = useStore.getState().doc;
-    const plan = dovetailPlan(before, ids, { slope, count, swap, joint, lap });
-    const r = dovetailCorners(ids, slope, count, swap, joint, lap);
+    const plan = dovetailPlan(before, ids, { slope, count, swap, joint, lap, lip });
+    const r = dovetailCorners(ids, slope, count, swap, joint, lap, lip);
     setError(r);
     setNotes(r === null && typeof plan !== 'string' && useStore.getState().doc !== before ? plan.notes : []);
   };
@@ -179,15 +181,19 @@ export function DovetailsSection({ ids }: { ids: string[] }) {
             <option value="keep">{DOVETAIL_JOINT_KEEP}</option>
             <option value="through">{DOVETAIL_JOINT_THROUGH}</option>
             <option value="half-blind">{DOVETAIL_JOINT_HALF_BLIND}</option>
+            <option value="lipped">{DOVETAIL_JOINT_LIPPED}</option>
           </select>
         </div>
-        <LapField value={lap} units={units} disabled={joint === 'through'} onCommit={(n) => { setLap(n); clear(); }} onErrorChange={setLapBad} />
+        <LengthField label={DOVETAIL_FIELD_LAP} parseError={DOVETAIL_LAP_PARSE} value={lap} units={units} disabled={joint === 'through'} onCommit={(n) => { setLap(n); clear(); }} onErrorChange={setLapBad} />
+      </div>
+      <div className="field-grid field-grid-2">
+        <LengthField label={DOVETAIL_FIELD_LIP} parseError={DOVETAIL_LIP_PARSE} value={lip} units={units} disabled={joint !== 'lipped' && joint !== 'keep'} onCommit={(n) => { setLip(n); clear(); }} onErrorChange={setLipBad} />
       </div>
       <label className="checkbox">
         <input type="checkbox" checked={swap} onChange={(e) => { setSwap(e.target.checked); clear(); }} />
         {DOVETAIL_SWAP}
       </label>
-      <button className="add-cut" disabled={slopeBad || tailsBad || (lapBad && joint !== 'through')} onClick={run}>{DOVETAIL_BUTTON}</button>
+      <button className="add-cut" disabled={slopeBad || tailsBad || (lapBad && joint !== 'through') || (lipBad && (joint === 'lipped' || joint === 'keep'))} onClick={run}>{DOVETAIL_BUTTON}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
       {notes.map((n, i) => <p key={i} className="link-note">{n}</p>)}
     </>

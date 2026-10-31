@@ -697,7 +697,7 @@ interface StoreState {
    * done while exploded (inv 47) or gesturing, and for a stale id.
    */
   dovetailCorners: (
-    ids: string[], slope: number, count: number | null, swap: boolean, joint?: 'keep' | 'through' | 'half-blind', lap?: number | null,
+    ids: string[], slope: number, count: number | null, swap: boolean, joint?: 'keep' | 'through' | 'half-blind' | 'lipped', lap?: number | null, lip?: number | null,
   ) => string | null;
   /** Hardware spec §4: set (or, `null`, remove) `count` of hardware `type` on a part, an assembly's definition or the project. Refused while exploded, for an unknown type, or a count not whole in 1..HARDWARE_COUNT_MAX. */
   setHardware: (target: HardwareTarget, type: string, count: number | null) => void;
@@ -2786,12 +2786,12 @@ export const useStore = create<StoreState>((set, get) => {
       return null;
     },
 
-    dovetailCorners: (ids, slope, count, swap, joint = 'keep', lap = null) => {
+    dovetailCorners: (ids, slope, count, swap, joint = 'keep', lap = null, lip = null) => {
       if (readOnly() || get().gesturing) return null;
       const doc0 = get().doc;
       const world0 = worldParts(doc0);
       if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
-      const plan = dovetailPlan(doc0, ids, { slope, count, swap, joint, lap });
+      const plan = dovetailPlan(doc0, ids, { slope, count, swap, joint, lap, lip });
       if (typeof plan === 'string') return plan;
       edit((doc) => applyDovetails(doc, plan));
       // Inv 24: ends moved and the joint's waste is air; judged on the written document, not on the plan's keys.

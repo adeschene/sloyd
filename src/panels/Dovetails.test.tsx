@@ -5,7 +5,7 @@ import { createBoard, createDocument, worldParts } from '../document/document';
 import type { Board, Dovetail, SloydDocument } from '../document/document';
 import { applyDovetails, dovetailPlan } from '../document/dovetails';
 import {
-  DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailMoveClear, dovetailRemoveFirst,
+  DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailMoveClear, dovetailRemoveFirst,
 } from '../document/dovetailText';
 import { Properties } from './Properties';
 
@@ -51,12 +51,12 @@ describe('the Dovetails section (spec §4)', () => {
     expect((button() as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('Joint (three options) and Lap (placeholder Auto); Through disables Lap; a lap of 0 is the parse error and disables the button; a half-blind run notes it', async () => {
+  it('Joint (four options) and Lap (placeholder Auto); Through disables Lap; a lap of 0 is the parse error and disables the button; a half-blind run notes it', async () => {
     const user = userEvent.setup();
     open(drawer(), ...ALL);
     const joint = screen.getByLabelText('Joint') as HTMLSelectElement;
     expect(joint.value).toBe('keep');
-    expect([...joint.options].map((o) => o.textContent)).toEqual(['As they are', 'Through', 'Half-blind']);
+    expect([...joint.options].map((o) => o.textContent)).toEqual(['As they are', 'Through', 'Half-blind', 'Lipped']);
     const lap = screen.getByLabelText('Lap') as HTMLInputElement;
     expect(lap.placeholder).toBe('Auto');
     await user.selectOptions(joint, 'through');
@@ -72,6 +72,32 @@ describe('the Dovetails section (spec §4)', () => {
     expect((button() as HTMLButtonElement).disabled).toBe(false);
     await user.click(button());
     expect(screen.getByText(/^Dovetailed 4 corners, half-blind: /).tagName).toBe('P');
+    expect(s().past.length).toBe(1);
+  });
+
+  it('Lip (placeholder Auto) is off under Through and Half-blind; a lip of 0 is the parse error and disables the button; a lipped run notes it', async () => {
+    const user = userEvent.setup();
+    open(drawer(), ...ALL);
+    const joint = screen.getByLabelText('Joint') as HTMLSelectElement;
+    const lip = screen.getByLabelText('Lip') as HTMLInputElement;
+    expect(lip.placeholder).toBe('Auto');
+    expect(lip.disabled).toBe(false); // As they are
+    await user.selectOptions(joint, 'through');
+    expect(lip.disabled).toBe(true);
+    await user.selectOptions(joint, 'half-blind');
+    expect(lip.disabled).toBe(true);
+    await user.selectOptions(joint, 'lipped');
+    expect(lip.disabled).toBe(false);
+    expect((screen.getByLabelText('Lap') as HTMLInputElement).disabled).toBe(false);
+    await user.type(lip, '0');
+    await user.tab();
+    expect(screen.getByRole('alert').textContent).toBe(DOVETAIL_LIP_PARSE);
+    expect((button() as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(lip);
+    await user.tab();
+    expect((button() as HTMLButtonElement).disabled).toBe(false);
+    await user.click(button());
+    expect(screen.getByText(/^Dovetailed 4 corners, lipped half-blind: /).tagName).toBe('P');
     expect(s().past.length).toBe(1);
   });
 

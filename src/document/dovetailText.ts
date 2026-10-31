@@ -155,7 +155,9 @@ export const DOVETAIL_FIELD_JOINT = 'Joint';
 export const DOVETAIL_JOINT_KEEP = 'As they are';
 export const DOVETAIL_JOINT_THROUGH = 'Through';
 export const DOVETAIL_JOINT_HALF_BLIND = 'Half-blind';
+export const DOVETAIL_JOINT_LIPPED = 'Lipped';
 export const DOVETAIL_FIELD_LAP = 'Lap';
+export const DOVETAIL_FIELD_LIP = 'Lip';
 /** A typed lap that is not a length more than 0 (half-blind spec §4): the Lap field's parse error, and the planner's answer
  *  to a typed lap of 0, below 0 or NaN (a lap at or past the pin part's thickness is `dovetailTooThin`). */
 export const DOVETAIL_LAP_PARSE = 'A lap must be a length more than 0.';
