@@ -903,7 +903,7 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
-`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves).
+`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).

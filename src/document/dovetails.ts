@@ -119,11 +119,14 @@ export function dovetailCutRefusal(b: Board, cut: Cut, name: string = b.name): s
 /** Each stored dovetail's zone (part-local): `[b[dim] − depth, b[dim]]` (max end) or `[0, depth]` (min end) on its `dim`,
  *  the whole of the other two dimensions. */
 export function dovetailZones(b: Board): Region[] {
-  return dovetailsOf(b).map((d) => {
-    const r: Region = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] };
-    r[d.dim] = d.end === 'min' ? [0, d.depth] : [b[d.dim] - d.depth, b[d.dim]];
-    return r;
-  });
+  return dovetailsOf(b).map((d) => dovetailZone(b, d));
+}
+
+/** One dovetail's zone (`dovetailZones`' rule); the drawing tags a built dovetail's edges by it (joint callouts spec §5). */
+export function dovetailZone(b: Pick<Board, Dimension>, d: Dovetail): Region {
+  const r: Region = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] };
+  r[d.dim] = d.end === 'min' ? [0, d.depth] : [b[d.dim] - d.depth, b[d.dim]];
+  return r;
 }
 
 const NONE: readonly Dovetail[] = [];

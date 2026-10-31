@@ -762,7 +762,7 @@ describe('drawView: a round tenon (round tenons spec §7, §8)', () => {
   });
 });
 
-describe('drawView: a round tenon adds no tags; a mitered tip keeps its miter\'s (round tenons spec §8; ruling T6a)', () => {
+describe('drawView: a round tenon is tagged as itself; a mitered tip keeps its miter\'s (joint callouts spec §5, superseding round tenons spec §8; ruling T6a)', () => {
   const miter = (from: 'min' | 'max') => ({ id: `m${from}`, kind: 'miter' as const, face: 'length' as const, from, along: 'width' as const,
     alongFrom: 'min' as const, points: [[0, 0.25], [2, 0.75]] as [[number, number], [number, number]] });
   // Upright 2 x 2 x 20 (length on Y, width on X), both ends mitered (centre depth 0.5): the tip's shoulder at 20 − 0.5 − 3 = 16.5.
@@ -781,12 +781,13 @@ describe('drawView: a round tenon adds no tags; a mitered tip keeps its miter\'s
     const d = drawView([leg], view);
     for (const s of all(d)) expect(s.feature ?? '', `${s.a} → ${s.b}`).not.toMatch(/:curve:/);
     expect(all(d).filter((s) => s.feature === 'L:angle:mmax').length).toBeGreaterThan(0);
+    expect(all(d).some((s) => s.feature === 'L:tenon:t')).toBe(true);
     const foot = (x: ReturnType<typeof drawView>) => all(x).filter((s) => s.feature === 'L:angle:mmin').map(pos).sort();
     expect(foot(d).length).toBeGreaterThan(0);
     expect(foot(d)).toEqual(foot(drawView([plain], view)));
   });
 
-  it('front: on the tenon, the tip ring (in the miter plane) is the miter\'s, everything else (sides, silhouettes) has NO key', () => {
+  it('front: the tip ring (in the miter plane) is the miter\'s; every other tenon segment, silhouettes included, is the tenon\'s', () => {
     // By midpoint: a silhouette's on-wood interval starts ~5e-7 above the shoulder.
     const segs = all(drawView([leg], FRONT)).filter((s) => (s.a[1] + s.b[1]) / 2 > 16.5 + 1e-6);
     const ring = segs.filter((s) => onTipPlane(s.a) && onTipPlane(s.b));
@@ -794,24 +795,31 @@ describe('drawView: a round tenon adds no tags; a mitered tip keeps its miter\'s
     for (const s of ring) expect(s.feature, `${s.a} → ${s.b}`).toBe('L:angle:mmax');
     const rest = segs.filter((s) => !ring.includes(s));
     expect(rest.length).toBeGreaterThan(0);
-    for (const s of rest) expect('feature' in s, `${s.a} → ${s.b}`).toBe(false);
+    for (const s of rest) expect(s.feature, `${s.a} → ${s.b}`).toBe('L:tenon:t');
   });
 
-  it.each([['front', FRONT], ['side', SIDE]] as const)('%s: the shoulder ring carries no key (review Minor 3)', (_n, view) => {
+  it.each([['front', FRONT, 1], ['side', SIDE, -1]] as const)('%s: the shoulder ring is the tenon\'s; the leg\'s square shoulder edge is not', (_n, view, c) => {
+    // Seen edge-on, the ring spans the diameter about the axis (x = 1 in front, −1 in side); the leg's own square shoulder edge
+    // spans the full 2" width, on no tenon surface, and keeps no tag (spec §5 tags `tenonUntagged`'s edges only).
     const shoulder = all(drawView([leg], view)).filter(at(16.5));
-    expect(shoulder.length).toBeGreaterThan(0);
-    for (const s of shoulder) expect('feature' in s, `${s.a} → ${s.b}`).toBe(false);
+    const onRing = (s: Seg2) => Math.abs(s.a[0] - c) <= 0.5 + 1e-9 && Math.abs(s.b[0] - c) <= 0.5 + 1e-9;
+    const ring = shoulder.filter(onRing);
+    expect(ring.length).toBeGreaterThan(0);
+    for (const s of ring) expect(s.feature, `${s.a} → ${s.b}`).toBe('L:tenon:t');
+    const square = shoulder.filter((s) => !onRing(s));
+    expect(square.length).toBeGreaterThan(0);
+    for (const s of square) expect('feature' in s, `${s.a} → ${s.b}`).toBe(false);
   });
 
-  it.each([['front', FRONT], ['side', SIDE], ['top', TOP], ['iso', ISO]] as const)('%s: a SQUARE tip\'s ring has no key: no cut owns it', (_n, view) => {
+  it.each([['front', FRONT], ['side', SIDE], ['top', TOP], ['iso', ISO]] as const)('%s: a SQUARE tip\'s ring is the tenon\'s', (_n, view) => {
     const square = { ...createBoard({ id: 'L', name: 'Leg', length: 20, width: 2, thickness: 2, posture: 'upright', position: [0, 0, 0],
       angleCuts: [miter('min')] }), tenons: [tenon] };
     const d = all(drawView([square], view));
-    for (const s of d) expect([undefined, 'L:angle:mmin'], `${s.a} → ${s.b} ${s.feature}`).toContain(s.feature);
+    for (const s of d) expect([undefined, 'L:angle:mmin', 'L:tenon:t'], `${s.a} → ${s.b} ${s.feature}`).toContain(s.feature);
     if (view !== FRONT && view !== SIDE) return;
     const tip = d.filter(above(17));
     expect(tip.filter(at(20)).length).toBeGreaterThan(0);
-    for (const s of tip) expect('feature' in s, `${s.a} → ${s.b}`).toBe(false);
+    for (const s of tip) expect(s.feature, `${s.a} → ${s.b}`).toBe('L:tenon:t');
   });
 
   it.each([

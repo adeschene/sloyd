@@ -235,11 +235,27 @@ export function builtTenons(b: Board): readonly RoundTenon[] {
  *  it; a reader that offers edge endpoints (snapPoints' sloped-face corners) asks this so a tenon's ring is never mistaken
  *  for a sloped face's corners (ruling T4b). */
 export function onTenonSurface(b: Board, p: { length: number; width: number; thickness: number }): boolean {
-  return builtTenons(b).some((t) => {
-    const s = shoulderAt(b, t);
-    const inZone = t.end === 'max' ? p.length >= s - EPS : p.length <= s + EPS;
-    return inZone && Math.abs(Math.hypot(p.width - b.width / 2, p.thickness - b.thickness / 2) - t.diameter / 2) <= EPS;
-  });
+  return builtTenons(b).some((t) => onSurfaceOf(b, t, p));
+}
+
+function onSurfaceOf(b: Board, t: RoundTenon, p: { length: number; width: number; thickness: number }): boolean {
+  const s = shoulderAt(b, t);
+  const inZone = t.end === 'max' ? p.length >= s - EPS : p.length <= s + EPS;
+  return inZone && Math.abs(Math.hypot(p.width - b.width / 2, p.thickness - b.thickness / 2) - t.diameter / 2) <= EPS;
+}
+
+/** The BUILT tenon whose round surface (`onTenonSurface`'s test) holds both board-local ends `p` and `q`, or null: the tenon a
+ *  drawn edge belongs to (joint callouts spec §5). At most one tenon per end, so at most one holds an edge. */
+export function tenonHolding(b: Board, p: readonly number[], q: readonly number[]): RoundTenon | null {
+  const at = (x: readonly number[]) => ({ length: x[0]!, width: x[1]!, thickness: x[2]! });
+  return builtTenons(b).find((t) => onSurfaceOf(b, t, at(p)) && onSurfaceOf(b, t, at(q))) ?? null;
+}
+
+/** The tenon id a view curve of `tenonViewCurves` was built for (`tenon/<id>/a|b`), else null: THE one reader of that id
+ *  format (joint callouts spec §5). Ids never hold `/` (inv 33 re-mints one). */
+export function tenonOfViewCurve(id: string): string | null {
+  const m = /^tenon\/([^/]+)\/[ab]$/.exec(id);
+  return m ? m[1]! : null;
 }
 
 const faultKey = (f: TenonFault) => `${f.kind}|${f.feature ?? ''}`;
