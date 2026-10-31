@@ -1,6 +1,6 @@
 # Lipped and overlay drawer fronts (fu 516) — design
 
-Status: DRAFT, for the user's approval. The user chose this follow-up ("Lipped/overlay fronts (516)") and then said "Skip the
+Status: DRAFT, for the user's approval. Builder check taken 2026-10-31: one question (Swap on a lipped corner) settled as my call (§4); one claim the code contradicted (PartDiagram reads no zone) corrected in §3.4; five gaps settled in §3.1, §3.4, §3.5, §4 and §6. The user chose this follow-up ("Lipped/overlay fronts (516)") and then said "Skip the
 questions, write the spec" (2026-10-31). **Every decision here is my call** unless it is quoted from an earlier round's ruling;
 the ones that matter most are collected in §9. Builds on through dovetails (`2026-10-27-sloyd-dovetails-design.md`, schema
 26) and half-blind dovetails (`2026-10-27-sloyd-half-blind-dovetails-design.md`, schema 27), inv 62, and both specs'
@@ -61,8 +61,8 @@ committed test, and fu 516's overlay half closes on that.
 - A rabbet depth different from `tP − lap` (tails shorter than the rabbet is deep). One number, the lap, describes both.
 - Different lips on the ends and the top, or on the two ends.
 - Clearance between the rabbet and an opening. Sloyd models the parts, and the cabinet's opening is the user's own.
-- The sides taking the lip (a lipped TAIL part). A lip goes only on the pin part. Swap moves which part is the pin part, and
-  the lip goes with it.
+- The sides taking the lip (a lipped TAIL part). A lip goes only on the pin part, and a Swap that would put a STORED lip on
+  the tails side refuses (§4).
 - An "Add false front" action for overlay drawers, and screws as hardware.
 - Lipped fronts on box joints or through dovetails. A lipped corner is always half-blind.
 
@@ -92,7 +92,9 @@ stored. **The shoulder plane** is the plane of T's outside face on P's run axis,
 The shared planner gains this as one optional `JointKind` capability, alongside `inset`. Box joints do not implement it. The
 dovetail kind reads it from the ONE corner-style answer (`dovetailCornerStyle`, which gains `lip`), so the inset and the
 outset can never disagree. The hook's name and shape are the builder's (§12). What it does is fixed: P's `far`, its size, and
-its region length `tT + L`.
+its region length `tT + L`. **Builder check:** `op.depth` alone feeds the stored `depth` (`addAt`), `cornerRegion`,
+`cutInTheWay`'s `cutRunsThrough` and the linked signature, so the outset is a SECOND length on `EndOp` (the lip), read by
+the region code. It is neither a negative `inset` nor a kind-only hook.
 
 **Re-plan.** A lipped P's end lies `L` outside T's thickness slab, so `reach` would not find the corner. **The candidate
 test subtracts P's STORED lip at that end** (read from the stored pins entry facing that way), and nothing else. The heights
@@ -156,9 +158,9 @@ The list is built from today's code (every non-test file reading a dovetail's `l
 |---|---|
 | `dovetailViewCurves` | §3.2: sockets shifted `L`; the end rabbet; the J rabbets (chunk 2) |
 | `dovetailCorners` (snap points, inv 16) | sockets' corners on the lap plane at the shoulder plane and the baseline, never on the outside face. The rabbets' drawn corners are snap points like any drawn feature's. Nothing goes in the rabbet's air. Placed dimensions anchor to them as LOCAL points (inv 65), unchanged |
-| `dovetailZone` / `dovetailZones` | a lipped pins entry's zone is `depth + L` back from its end. Chunk 2 adds each lipped J face's strip, `L` wide, the whole length and thickness. A cut or hole meeting a J strip refuses with **no** run-through exemption (a groove along it would breach the lip). Readers of zones follow: the cut/hole refusals, joinery's pocket skip, `PartDiagram`, `stretchPart`'s `dovetailsAcross`, the drawing's callout tagging (joint callouts) |
+| `dovetailZone` / `dovetailZones` | a lipped pins entry's zone is `depth + L` back from its end. Chunk 2 adds each lipped J face's strip, `L` wide, the whole length and thickness. A cut or hole meeting a J strip refuses with **no** run-through exemption (a groove along it would breach the lip). Readers of zones follow: the store's cut/hole refusals, joinery's pocket skip (`recipes.ts`), `stretchPart`'s `dovetailsAcross`, the drawing's callout tagging (joint callouts). (The draft listed `PartDiagram`; it reads no zone, builder check) |
 | `dovetailFaults` | `depth` on `depth + L`; `lip` (chunk 2, §3.5) |
-| `dovetailContacts` (inv 38) | as half-blind, with the run boxes shifted `L`. The lap-slab box runs from the baseline to the END face (the lip's wood is real wood, so nothing is over-claimed). No new kind of support |
+| `dovetailContacts` (inv 38) | as half-blind, with the run boxes shifted `L`. The lap-slab box runs from the baseline to the END face (the lip's wood is real wood, so nothing is over-claimed). Chunk 2: the baseline ("behind") box spans all of J today, so on a J-lipped part it must leave out each J rabbet's air (builder check). No new kind of support |
 | `cutlist.ts` / `dovetailText.ts` | the line (§5.1); `DOVETAIL_FIELDS` grouping |
 | `featureKeys.ts` (Plans callouts) | the head names the kind and gives the lip (§5.3) |
 | `dovetailBench.ts` / `DovetailBench.tsx` | §5.2; `layoutKey` gains `lip` |
@@ -171,8 +173,9 @@ The list is built from today's code (every non-test file reading a dovetail's `l
 
 - **Planner.** After the run ends move (step 4), each chosen J edge of P moves exactly to T's face on J plus `L` outward. Each
   unchosen edge moves exactly to T's face. Features keep their world places (`resizeEnd` on J, with its rebase and its one
-  refusal reading the cut-in-the-way sentence). The planner has never moved a face along J before. This happens ONLY on a
-  lipped corner's P. The Shape's own board replays it through `flips.j`.
+  refusal reading the cut-in-the-way sentence). The planner has never moved a face along J before. It happens only to P, on a
+  lipped corner or on a corner converted FROM lipped (L4: the J faces return to T's). The Shape's own board replays it
+  through `flips.j`, and the linked signature gains P's final J size (it compares only the run size today; builder check).
 - **Heights test (step 3).** P's J span **less its stored J lips** (read from its stored lipped pins entries) must equal T's,
   to 1e-9. Otherwise the heights sentence applies, as now. A front with no stored J lip is judged exactly as now.
 - **Layout span.** A part with J lips lays its dovetails out over the SHARED span, `[lipMin, P[J] − lipMax]`, which is the
@@ -201,7 +204,12 @@ The multi-selection Dovetails section (copy review owed on every word):
   they are` keeps each corner's stored edges.
 - **One part, two corners.** A lipped P whose corners would end up disagreeing refuses before any change: `<P>'s lipped
   corners must share one lip and lap; select both its corners.` This covers a typed lip on one corner while the other,
-  unselected, keeps its own.
+  unselected, keeps its own, and also disagreeing Lip edges (the `lip` fault's cases, which the planner never produces).
+- **Swap on a lipped corner (builder check, my call).** When Swap would make a part with a STORED lip the tails part,
+  the action refuses before any change: `<P> has the lip, and Swap would put it on the tails; choose Half-blind first.`
+  (Converting first returns its ends and J faces to the box, L4. A swapped plain corner can then be lipped on its new pin
+  part.) A NEW corner with Swap is lipped on whichever part takes the pins, with a blank Lip meaning Auto, as half-blind's
+  blank Lap on Swap. This keeps chunk 2 from ever needing a J move on T.
 - **Success note:** `Dovetailed 2 corners, lipped half-blind: 4 tails, 1:8, 1/4" lap, 1/4" lip on the ends and top.` (the
   edges words: `on the ends`, `on the ends and top`, `all round`). When corners differ it uses the per-corner form, as now.
 
