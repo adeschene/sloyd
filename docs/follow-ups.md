@@ -5954,6 +5954,13 @@ shape where it can; each new SHAPE costs grammar.
 in the user's Chrome, and their result, the form's size and the request ids are appended here when run. Until then
 `src/document/fixtures/design-schema-builtin.json` is not re-captured, and its pin (`generated.test.ts`) and `document.v28.test.ts`'
 sha256 pin of `DESIGN_SCHEMA` are `it.skip`.
+**Status:** AI-curves COMPILED (2026-10-31, the controller, in the user's Chrome on the dev server; `max_tokens` 16, the stored model
+`claude-opus-5-5`, the `AnthropicClient.complete` body shape; the key read in page JS, never returned): (a) Refine's form, a custom
+solid, a custom sheet and a custom solid band type (8 `edging` keys), 2,822 chars — HTTP 200, stop `max_tokens`,
+`req_011CgasZizY9hCFmnzx9bw7d`; (b) the upper bound, 6 custom materials and 4 custom band types (14 keys), 2,963 chars — HTTP 200,
+`req_011Cgasacn1amWZzWvekwpy5`. Generate's built-in form is 2,749 chars (2,727 before). Both on the first probe, no fallback.
+`design-schema-builtin.json` re-captured (verified: the old bytes with only the `kind` enum's three values added) and both pins
+un-skipped (`document.v28.test.ts`' sha256 now `de90c315…`). The probes exercised the grammar only, not the model's curve output.
 
 **323. AI angles chunk 2 minors (record-only; final review M2–M6).** (M2) The `angle-joint` design fault's advice is generic
 ("move it off that end or face, or remove it") — the spec wanted the tenon-clearance rule's numbers carried back; it

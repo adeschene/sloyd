@@ -472,3 +472,6 @@ ledger's `Ruling:` lines, in order). Each: what was decided — why — the cost
   — Cost if wrong: a carried feature's fault on such a part is never sent to the model; it is still stored and noted on the part
   (a part with no original of its name gets no `carriedSummary` line). Were an AUTHORED feature wrongly named carried, its fault
   would go unrepaired.
+- **The live compile (§3.3; fu 322).** Both probes COMPILED on the first try: Refine's form (2 custom materials, 1 custom band type;
+  2,822 chars) `req_011CgasZizY9hCFmnzx9bw7d`, and the upper bound (6 and 4; 2,963 chars) `req_011Cgasacn1amWZzWvekwpy5`. The fixture
+  is re-captured and both schema pins are live again. 2 of the 10 paid runs.

@@ -534,15 +534,17 @@ describe('the design schema per catalog (custom materials spec §6)', () => {
   const ash = { id: 'm-s-ash1', label: 'Ash', color: '#d8c8a8', kind: 'solid' as const };
   const ashPart = { name: 'A', role: 'top', material: 'm-s-ash1', at: { x: 0, y: 0, z: 0 }, size: { x: 10, y: 1, z: 10 }, tapers: [], miters: [], bevels: [], chamfers: [], holes: [], bands: [], profiles: [] };
   const ashWire = toWireDesign({ name: 'X', parts: [ashPart] }) as { parts: unknown[] };
-  // controller re-captures after the live compile (AI-curves plan Task 5 Step 6)
-  it.skip("Generate's schema is byte-identical to the last live-compiled schema", () => {
+  it("Generate's schema is byte-identical to the last live-compiled schema", () => {
     // The API's compiled-grammar cap (fu 322) is checked live on these bytes. Re-captured 2026-10-23 with the holes array
     // (AI-holes spec §2.2): the old bytes plus `holes` exactly; Refine's form of it (two custom materials, 2,952 chars)
     // compiled, req_011CgJGkuYyCJ51nxdbdHDTn. Re-captured 2026-10-23 with `bands` (AI-bands spec §2.2) and `vec3` moved into
     // `$defs`: the first form (vec3 inline) was refused, req_011CgJpd3fNoqKzSmffAtj5M; Refine's form of this one (a custom
     // solid, a custom sheet, a custom solid band type; 2,911 chars) compiled, req_011CgJpkiPjQyZQA8DGccLtW. Re-captured
     // 2026-10-23 with the four angle arrays merged into `angles` and `profiles` added (AI-profiles spec R1, R2): Refine's
-    // form (the same customs; 2,800 chars) compiled, req_011CgK3FpwL6Fshe5BsSWfuC.
+    // form (the same customs; 2,800 chars) compiled, req_011CgK3FpwL6Fshe5BsSWfuC. Re-captured 2026-10-31 with `arch`, `bow`,
+    // `corner` added to `angles`' kind enum (AI-curves spec §3.1, §3.3): Refine's form (the same customs; 2,822 chars)
+    // compiled, req_011CgasZizY9hCFmnzx9bw7d; the upper bound (6 custom materials, 4 band types; 2,963 chars) compiled,
+    // req_011Cgasacn1amWZzWvekwpy5.
     // Change it only after a new live compile.
     expect(JSON.stringify(DESIGN_SCHEMA)).toBe(builtinSchemaRaw.trim());
     expect(JSON.stringify(designSchema(builtInCatalog()))).toBe(builtinSchemaRaw.trim());
