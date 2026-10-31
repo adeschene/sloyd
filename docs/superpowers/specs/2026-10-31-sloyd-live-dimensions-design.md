@@ -168,3 +168,11 @@ These are Claude's calls, made in the plan and in the browser check. They await 
   (`sideFor`). A tie, such as the whole piece selected, keeps the camera's side.
 - **A3. Height stands on the near Z edge when depth is edge-on** (browser). With no depth line, there is no corner to
   avoid, and in perspective the far edge projects inward over the part.
+- **A4. No push along the view axis** (final review). In orthographic, a line pushed along the axis you look down
+  lands exactly on the part, with no gap. In the Side view, depth and height were both pushed along X, and in the Front
+  view, width was pushed along Z. Now, when a line's push axis is edge-on, width and depth push **down** below the box,
+  and height pushes out along Z from the near Z face. Checked live: a Shelf in orthographic Side and Front.
+- **Test note.** `liveBox` takes no hidden input, so "hidden parts count" holds by construction, not by a test: nothing
+  passes `hiddenIds`. The agreement with `itemExtents` is the test (spec §8's line is narrowed to that).
+- **Cost note (record-only).** `LiveDims` recomputes the whole piece's box on each document change for `sideFor`. On a
+  project with leaning parts that is a cached-bodies vertex walk. It is not measured as a problem.

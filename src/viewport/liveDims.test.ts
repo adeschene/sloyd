@@ -61,6 +61,27 @@ describe('liveDimLines (live dimensions spec §4)', () => {
     expect(liveDimLines(box, [1, 1, -1], [0, 0, 1])[1]!.line[0][2]).toBe(-3.125);
   });
 
+  it('Front view (A4): width pushes DOWN below the box on the near Z face, not along the view axis', () => {
+    const g = liveGap(box);
+    const [x, y] = liveDimLines(box, [1, 1, 1], [0, 0, -1]);
+    expect(x!.line.map((p) => p[1])).toEqual([0.5 - g, 0.5 - g]);
+    expect(x!.line[0][2]).toBe(15.5);
+    expect(x!.ext[0]).toEqual([[1.25, 0.5, 15.5], [1.25, 0.5 - g - 0.25, 15.5]]);
+    expect(y!.line[0][0]).toBe(24.75 + g);
+  });
+
+  it('Side view (A4): depth pushes DOWN; height pushes out along Z off the near Z face', () => {
+    const g = liveGap(box);
+    const [y, z] = liveDimLines(box, [1, 1, 1], [-1, 0, 0]);
+    expect(y!.axis).toBe('y');
+    expect(y!.line.map((p) => p[2])).toEqual([15.5 + g, 15.5 + g]);
+    expect(y!.line[0][0]).toBe(24.75);
+    expect(z!.line.map((p) => p[1])).toEqual([0.5 - g, 0.5 - g]);
+    expect(z!.line[0][0]).toBe(24.75);
+    const back = liveDimLines(box, [-1, 1, -1], [1, 0, 0]);
+    expect(back[0]!.line[0][2]).toBe(-3.125 - g);
+  });
+
   it('drops an edge-on axis', () => {
     expect(liveDimLines(box, [1, 1, 1], [0, 0, -1]).map((l) => l.axis)).toEqual(['x', 'y']);
     expect(liveDimLines(box, [1, 1, 1], [0, -1, 0]).map((l) => l.axis)).toEqual(['x', 'z']);
@@ -139,7 +160,7 @@ describe('liveBox (spec §3)', () => {
     expect(b.max[1] - b.min[1]).not.toBe(18);
   });
 
-  it('a selection is the union of its items\' extents, as Stretch and Align read them (hidden parts count)', () => {
+  it('a selection is the union of its items\' extents, as Stretch and Align read them', () => {
     const ids = ['leg', 'i1'];
     const items = itemExtents(doc, ids);
     const want = {

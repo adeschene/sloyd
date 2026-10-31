@@ -82,7 +82,9 @@ export function liveGap(box: Bounds): number {
 /**
  * The three lines on the box's near, lower edges (spec §4): width along X at the bottom of the near Z face, pushed toward
  * the camera in Z; depth along Z at the bottom of the near X face, pushed out in X; height up the near X face at the FAR Z
- * edge (off the corner where the other two meet; the near one when Z is edge-on), pushed out in X. In x, y, z order, edge-on axes dropped.
+ * edge (off the corner where the other two meet; the near one when Z is edge-on), pushed out in X. A push along the VIEW
+ * axis would project to nothing (A4): when it is edge-on, width and depth push DOWN below the box instead, and height
+ * pushes out along Z from the near Z face. In x, y, z order, edge-on axes dropped.
  */
 export function liveDimLines(box: Bounds, side: Side, viewDir: readonly number[]): LiveDimLine[] {
   const { min, max } = box;
@@ -90,28 +92,34 @@ export function liveDimLines(box: Bounds, side: Side, viewDir: readonly number[]
   const [sx, , sz] = side;
   const xN = sx > 0 ? max[0] : min[0];
   const zN = sz > 0 ? max[2] : min[2];
+  const xOn = edgeOn('x', viewDir);
+  const zOn = edgeOn('z', viewDir);
   // Height stands on the FAR Z edge, off the corner the depth line starts from; with no depth line (Z edge-on) it takes
   // the near edge, which in perspective is the one that projects OUTSIDE the part (the back edge falls inward over it).
-  const zF = edgeOn('z', viewDir) ? zN : sz > 0 ? min[2] : max[2];
-  const y0 = min[1];
-  const mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-  const make = (axis: Axis, line: [P, P], ext: [[P, P], [P, P]]): LiveDimLine => ({
-    axis, value: max[INDEX[axis]]! - min[INDEX[axis]]!, line, ext, mid: mid(line[0], line[1]),
-  });
+  const zF = zOn ? zN : sz > 0 ? min[2] : max[2];
+
+  /** A line along `axis` through `base`, pushed along axis `k` by `sign`·g off the face at `face`, with its extension lines. */
+  const make = (axis: Axis, base: P, k: number, sign: number, face: number): LiveDimLine => {
+    const a = INDEX[axis];
+    const at = (t: number, push: number): P => {
+      const p: P = [base[0], base[1], base[2]];
+      p[a] = t;
+      p[k] = push;
+      return p;
+    };
+    const on = face + sign * g;
+    const over = face + sign * (g + EXT_OVER);
+    const line: [P, P] = [at(min[a]!, on), at(max[a]!, on)];
+    const mid = at((min[a]! + max[a]!) / 2, on);
+    return {
+      axis, value: max[a]! - min[a]!, line, mid,
+      ext: [[at(min[a]!, face), at(min[a]!, over)], [at(max[a]!, face), at(max[a]!, over)]],
+    };
+  };
 
   const out: LiveDimLine[] = [];
-  if (!edgeOn('x', viewDir)) {
-    const z = zN + sz * g;
-    const zE = zN + sz * (g + EXT_OVER);
-    out.push(make('x', [[min[0], y0, z], [max[0], y0, z]], [[[min[0], y0, zN], [min[0], y0, zE]], [[max[0], y0, zN], [max[0], y0, zE]]]));
-  }
-  const x = xN + sx * g;
-  const xE = xN + sx * (g + EXT_OVER);
-  if (!edgeOn('y', viewDir)) {
-    out.push(make('y', [[x, min[1], zF], [x, max[1], zF]], [[[xN, min[1], zF], [xE, min[1], zF]], [[xN, max[1], zF], [xE, max[1], zF]]]));
-  }
-  if (!edgeOn('z', viewDir)) {
-    out.push(make('z', [[x, y0, min[2]], [x, y0, max[2]]], [[[xN, y0, min[2]], [xE, y0, min[2]]], [[xN, y0, max[2]], [xE, y0, max[2]]]]));
-  }
+  if (!xOn) out.push(zOn ? make('x', [0, 0, zN], 1, -1, min[1]) : make('x', [0, min[1], 0], 2, sz, zN));
+  if (!edgeOn('y', viewDir)) out.push(xOn ? make('y', [xN, 0, 0], 2, sz, zN) : make('y', [0, 0, zF], 0, sx, xN));
+  if (!zOn) out.push(xOn ? make('z', [xN, 0, 0], 1, -1, min[1]) : make('z', [0, min[1], 0], 0, sx, xN));
   return out;
 }
