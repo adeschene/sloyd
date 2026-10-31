@@ -53,6 +53,8 @@
 
   /* Placed dimensions in the viewport (fu 253): a starting value, the user picks it by eye. */
   --dim-placed: #e0793a;
+  /* Live sizes of the selection in the viewport (fu 258): a starting value, the user picks it by eye. */
+  --dim-live: #7fb2c8;
 
   /* The dim behind a modal sheet or dialog: one value for every overlay (fu 57). */
   --scrim: rgba(20, 15, 11, 0.72);
@@ -1844,4 +1846,5 @@ select.input { cursor: pointer; }
   font: 600 12px/1.3 var(--font-num); color: var(--dim-placed);
   background: var(--surface); border: 1px solid var(--dim-placed); border-radius: var(--radius); }
 .dim-label-hover { background: var(--dim-placed); color: var(--on-accent); }
+.dim-label-live { color: var(--dim-live); border-color: var(--dim-live); }
 .dimension-span, .dimension-state { color: var(--ink-faint); }

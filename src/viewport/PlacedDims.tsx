@@ -4,26 +4,11 @@ import { useStore } from '../store/store';
 import { isCovered, worldParts } from '../document/document';
 import { DIM_EPS, dimensionValue, resolveAnchor } from '../document/placedDims';
 import { formatLength } from '../units/length';
+import { COMMON, LABEL_Z, TICK, tokenColor } from './dimDraw';
 
-/** The colour is the CSS token `--dim-placed` (styles.css), read once; the fallback only serves a DOM without styles. */
-function placedColor(): string {
-  try {
-    const v = getComputedStyle(document.documentElement).getPropertyValue('--dim-placed').trim();
-    return v || '#d9822b';
-  } catch {
-    return '#d9822b';
-  }
-}
+/** The colour is the CSS token `--dim-placed` (styles.css), read once. */
+const placedColor = () => tokenColor('--dim-placed', '#d9822b');
 
-const TICK = 0.5;
-// Hoisted: nothing allocated per render may reach drei (its Line rebuilds geometry on a new `points`).
-const noRaycast = () => null;
-const COMMON = { depthTest: false, depthWrite: false, transparent: true, toneMapped: false, renderOrder: 9, raycast: noRaycast } as const;
-/** The labels' z-index range. drei's default (`[16777271, 0]`) puts every label above the whole app, and the viewport makes
- *  no stacking context to hold it, so the labels showed over the Plans sheet and any dialog or menu (browser check 8). Kept
- *  at the bottom of the root context: the viewport's own controls (z-index 2) and every overlay sit above them. Hoisted, as
- *  COMMON is. */
-const LABEL_Z: [number, number] = [1, 0];
 type P = [number, number, number];
 
 interface Drawn {

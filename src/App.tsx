@@ -81,6 +81,8 @@ export default function App() {
   const [showGrid, setShowGrid] = useState(true);
   const [showAxes, setShowAxes] = useState(true);
   const [showGuides, setShowGuides] = useState(true);
+  // The selection's live overall sizes (fu 258): view state, like the three above.
+  const [showSizes, setShowSizes] = useState(true);
   // Also view state, and also deliberately outside the document and the undo
   // stack: the cut list is a way of looking at a project, not part of one.
   const [cutListOpen, setCutListOpen] = useState(false);
@@ -1029,6 +1031,7 @@ export default function App() {
               showGrid={showGrid}
               showAxes={showAxes}
               showGuides={showGuides}
+              showSizes={showSizes}
               shortcutsSuspended={modalOpen}
               handleRef={viewportRef}
             />
@@ -1045,6 +1048,8 @@ export default function App() {
                 if (showGuides) useStore.getState().selectGuides([]);
                 setShowGuides((v) => !v);
               }}
+              showSizes={showSizes}
+              onToggleSizes={() => setShowSizes((v) => !v)}
               onView={(v) => viewportRef.current?.showView(v)}
               onSaveImage={saveImage}
             />

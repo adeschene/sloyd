@@ -12,7 +12,7 @@ const noop = () => {};
 function renderControls(overrides: Partial<Parameters<typeof ViewportControls>[0]> = {}) {
   return render(
     <ViewportControls orthographic={false} onToggleProjection={noop} showGrid onToggleGrid={noop}
-      showAxes onToggleAxes={noop} showGuides onToggleGuides={noop}
+      showAxes onToggleAxes={noop} showGuides onToggleGuides={noop} showSizes onToggleSizes={noop}
       onView={noop} onSaveImage={() => Promise.resolve()} {...overrides} />,
   );
 }
@@ -95,6 +95,11 @@ describe('ViewportControls construction-line copy', () => {
     renderControls();
     expect(btn('Guides')).toHaveAttribute('title', 'Show guide points and lines');
   });
+
+  it('titles the Sizes toggle (live dimensions spec §7)', () => {
+    renderControls();
+    expect(btn('Sizes')).toHaveAttribute('title', "Show the selection's overall width, height and depth");
+  });
 });
 
 describe('ViewportControls view toggles', () => {
@@ -102,6 +107,7 @@ describe('ViewportControls view toggles', () => {
     ['Grid', 'showGrid', 'onToggleGrid'],
     ['Origin', 'showAxes', 'onToggleAxes'],
     ['Guides', 'showGuides', 'onToggleGuides'],
+    ['Sizes', 'showSizes', 'onToggleSizes'],
   ] as const)('%s reflects its state with aria-pressed and asks its parent to toggle', async (name, flag, cb) => {
     const { unmount } = renderControls({ [flag]: false });
     expect(btn(name)).toHaveAttribute('aria-pressed', 'false');
@@ -264,7 +270,7 @@ describe('ViewportControls section', () => {
     render(
       <Profiler id="vc" onRender={() => { commits += 1; }}>
         <ViewportControls orthographic={false} onToggleProjection={noop} showGrid onToggleGrid={noop}
-          showAxes onToggleAxes={noop} showGuides onToggleGuides={noop}
+          showAxes onToggleAxes={noop} showGuides onToggleGuides={noop} showSizes onToggleSizes={noop}
           onView={noop} onSaveImage={() => Promise.resolve()} />
       </Profiler>,
     );

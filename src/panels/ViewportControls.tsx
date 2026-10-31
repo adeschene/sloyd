@@ -50,6 +50,9 @@ interface Props {
    */
   showGuides: boolean;
   onToggleGuides: () => void;
+  /** True when the selection's live overall sizes are drawn (fu 258): view state, like the three above. */
+  showSizes: boolean;
+  onToggleSizes: () => void;
   /** Look at the piece from a standard view (standard-views spec §2). An action, not a mode: no button shows pressed. */
   onView: (view: StandardView) => void;
   /** Save a clean PNG of the view (spec §3). Rejects when nothing could be saved. */
@@ -66,7 +69,7 @@ interface Props {
  */
 export function ViewportControls({
   orthographic, onToggleProjection, showGrid, onToggleGrid,
-  showAxes, onToggleAxes, showGuides, onToggleGuides, onView, onSaveImage,
+  showAxes, onToggleAxes, showGuides, onToggleGuides, showSizes, onToggleSizes, onView, onSaveImage,
 }: Props) {
   const tool = useStore((s) => s.tool);
   const setTool = useStore((s) => s.setTool);
@@ -144,6 +147,8 @@ export function ViewportControls({
           <button aria-pressed={showGrid} onClick={onToggleGrid} title="Show the ground grid">Grid</button>
           <button aria-pressed={showAxes} onClick={onToggleAxes} title="Show the origin axes">Origin</button>
           <button aria-pressed={showGuides} onClick={onToggleGuides} title="Show guide points and lines">Guides</button>
+          <button aria-pressed={showSizes} onClick={onToggleSizes}
+            title="Show the selection's overall width, height and depth">Sizes</button>
         </div>
         <button aria-pressed={section !== null} onClick={toggleSection}
           disabled={section === null && !anyShown}

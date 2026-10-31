@@ -15,6 +15,7 @@ import { Gizmo } from './Gizmo';
 import { GuideMarkers } from './GuideMarkers';
 import { GuideLines } from './GuideLines';
 import { PlacedDims } from './PlacedDims';
+import { LiveDims } from './LiveDims';
 import { GuidePicker } from './GuidePicker';
 import { MoveTool } from './MoveTool';
 import { OriginAxes } from './OriginAxes';
@@ -462,6 +463,8 @@ interface ViewportProps {
    * save one prop would move it into the app's shared state for no gain.
    */
   shortcutsSuspended?: boolean;
+  /** True when the selection's live overall sizes are drawn (fu 258): App view state, like `showGuides`. */
+  showSizes?: boolean;
   /**
    * Filled with the viewport's imperative handle (standard-views spec §2.5). The buttons live outside the
    * Canvas and the camera inside it; a view is an event, so a handle rather than a request counter in props
@@ -490,6 +493,7 @@ export function Viewport({
   showAxes = true,
   showGuides = true,
   shortcutsSuspended = false,
+  showSizes = true,
   handleRef,
 }: ViewportProps) {
   const boards = useStore((s) => worldParts(s.doc));
@@ -635,6 +639,8 @@ export function Viewport({
       {showGuides && explode === 0 && <GuideLines emphasise={!clean} />}
       {/* Placed dimensions (fu 253) do not follow the Guides toggle; exploded, their anchors would sit on unexploded parts. Not in Save image's clean frame: drei Html labels never reach toDataURL (follow-up). */}
       {explode === 0 && !clean && <PlacedDims />}
+      {/* Live sizes (fu 258): the Select tool's selection only, as the Gizmo; exploded or clean for PlacedDims' reasons. */}
+      {showSizes && tool === 'select' && explode === 0 && !clean && <LiveDims />}
       {/* The guide selection's click (selectable-guides spec §4): Select tool only, under the guides' own condition. */}
       {showGuides && explode === 0 && <GuidePicker enabled={tool === 'select'} />}
       <StretchGuide />
