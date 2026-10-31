@@ -32,7 +32,7 @@
 ## Review Focus
 
 1. **A dovetailed corner reads as one letter.** The two parts' entries print equal strings, so they share a letter and coincident marks merge. Pinned in Task 2 (equal strings) and Task 3 (one letter per drawer corner in `planKeys`).
-2. **A tenon hidden in its socket is still keyed.** It is keyed on dashed lines in a side-on view, and the socket's hole row gets its own letter. Pinned in Task 3 (the stool).
+2. **A tenon hidden inside another part is still keyed**, on dashed lines in a side-on view. Pinned in Task 3 (the buried tenon).
 3. **A box-jointed part's other features are left alone.** A hole or dado outside the finger zone keeps its own tag or none, never the box tag. Pinned in Task 1 (a hole row on a box-jointed side keeps `:hole:` tags).
 4. **Metric projects.** Every key line is pinned in metric as well as imperial in Task 2.
 5. **Faulted joints.** A faulted tenon or dovetail builds nothing, so it appears in `notShown` with the suffix, not as a stray tag. Pinned in Task 3.
@@ -46,6 +46,7 @@
 - Modify: `src/document/roundTenons.ts` (two exports beside `tenonViewCurves` / `onTenonSurface`)
 - Modify: `src/document/dovetails.ts` (one export beside `dovetailViewCurves`)
 - Modify: `src/document/drawing.ts` (`tenonUntagged`/`tenonEdgeTag` region ~249–276, `partSegments` ~278–315, the segment list ~406–419)
+- Modify: `src/document/featureKeys.ts` (the `FeatureKind` type ONLY)
 - Test: `src/document/drawing.test.ts` (REWRITE the describe at ~765, *"a round tenon adds no tags…"*; spec §5 supersedes round tenons spec §8)
 - Create test: `src/document/drawingJoints.test.ts`
 
@@ -58,7 +59,7 @@
   - `dovetailedDrawer(opts?: Partial<DovetailOptions>): SloydDocument`. It is the dovetails planner fixture's butt drawer (`dovetailPlan.test.ts` `drawerParts`, defaults h 6, tS 0.5, tFB 0.75, inside 12 × 16, ids `f b l r`) run through `dovetailPlan` + `applyDovetails` with `{ slope: 8, count: 3, swap: false, ...opts }`. It throws on a refusal.
   - `boxJointedDrawer(h?: number): SloydDocument`. It is the box-joint planner fixture's butt drawer (`boxJoints.test.ts` `drawerParts('butt', { h })`, t 0.5, default h 4) run through `boxJointPlan` + `applyBoxJoints` with `{ width: 0.5, swap: false }`. It throws on a refusal.
   - `tenonedLeg(o?: { mitered?: boolean; diameter?: number }): Board`. It is the drawing.test leg: id `L`, upright 2 × 2 × 20 at the origin, tenon `{ id: 't', end: 'max', diameter: 1, length: 3 }`. With `mitered`, both ends carry the existing test's `miter('min')`/`miter('max')`.
-- Consumes: `featureTag` (`featureKeys.ts`). Its `FeatureKind` widens in Task 2. Until then, call it with a cast-free literal by widening the type in THIS task: `'hole' | 'angle' | 'curve' | 'band' | 'tenon' | 'dovetail' | 'box'`.
+- Produces, in `featureKeys.ts`: `FeatureKind = 'hole' | 'angle' | 'curve' | 'band' | 'tenon' | 'dovetail' | 'box'`. This task owns the widening; `featureTag` is then called with the new kinds, cast-free.
 
 - [ ] **Step 1: Write the fixtures module.** Copy the two drawer builders without editing the originals (no existing test is edited for a fixture). Add the module's name to the test-only list in `docs/module-map.md` in this task's commit.
 
@@ -79,7 +80,7 @@
     - at least one segment of part `l` with an endpoint outside every zone has no `feature` key.
     - *Mutant:* tag every edge of a part with a set. The second assertion fails.
   - `'a hole row on a box-jointed side keeps its hole tags'`. Add `{ id: 'r1', ...defaultShelfPinRow(l) }` to side `l` of `boxJointedDrawer(6)`. In SIDE, some segment has feature `'l:hole:r1'` and none of those segments is retagged `:box:`.
-  - `'a joint-free scene is byte for byte, tags included'`. Reuse the existing hash test's scene and hashes, and add `drawingIdentity`'s promise as a reason in the test's comment. *Mutant:* tag every untagged edge `x`. It fails.
+  - The joint-free guarantee is the existing hash test, kept unedited. Do not duplicate it.
 
 - [ ] **Step 4: Run both files; they fail.**
   Run: `npx vitest run src/document/drawing.test.ts src/document/drawingJoints.test.ts`
@@ -93,7 +94,7 @@
     4. otherwise today's curve → angle → band chain;
     5. then box (below).
   - Silhouettes: a curve id with a `tenonOfViewCurve` hit takes that tenon's tag, one with a `dovetailOfViewCurve` hit takes the dovetail's, and others stay as today. The `views` set and its strip go away.
-  - Box: compute `fingerSets` once per part on the STORED board, before `partSegments`' `geometryBoard` reassignment. An edge with NO tag from the chain above whose two board-local ends both lie in one set's zone takes that set's tag. The zone is `dim ∈ [end === 'max' ? b[dim] − depth : 0, end === 'max' ? b[dim] : depth]` within `DRAW_EPS`, with any other coordinates. Apply it on both the box path and the shaped path. A part with no set skips this step.
+  - Box: compute `fingerSets` once per part on the STORED board, before `partSegments`' `geometryBoard` reassignment. An edge with NO tag from the chain above whose two board-local ends both lie in one set's zone takes that set's tag. The zone is `dim ∈ [end === 'max' ? b[dim] − depth : 0, end === 'max' ? b[dim] : depth]` within `DRAW_EPS`, with any other coordinates. Apply it on both the box path and the shaped path. A part with no set skips this step, and a part with no stored `cuts` skips `fingerSets` altogether, so a plain cabinet's cost is unchanged. The perf guards run in Task 3's `npm test`.
   - Update `tenonUntagged`'s doc comment: it now marks "the tenon's own edges", and the spec §5 reference replaces "adds no tags".
 
 - [ ] **Step 6: Run both files, then the drawing family; all pass.**
@@ -104,7 +105,7 @@
 
 - [ ] **Step 8: Commit.**
   ```bash
-  git add src/document/jointCalloutFixtures.ts src/document/roundTenons.ts src/document/dovetails.ts src/document/drawing.ts src/document/drawing.test.ts src/document/drawingJoints.test.ts docs/module-map.md
+  git add src/document/jointCalloutFixtures.ts src/document/roundTenons.ts src/document/dovetails.ts src/document/drawing.ts src/document/featureKeys.ts src/document/drawing.test.ts src/document/drawingJoints.test.ts docs/module-map.md
   git commit -m "feat: drawView tags round tenons, dovetails and box joints as their own features (joint callouts §5)"
   ```
 
@@ -116,7 +117,8 @@
 
 **Interfaces:**
 - Consumes: Task 1's fixtures, plus `tenonFaults`, `builtTenons` (`roundTenons.ts`), `dovetailFaults`, `dovetailsOf`, `tailWord`, `slopeText`, `fingerSets`, `holeLengthText`.
-- Produces: `FeatureKind = 'hole' | 'angle' | 'curve' | 'band' | 'tenon' | 'dovetail' | 'box'`. `partFeatures` emits, after the curve entries and before bands, in this order:
+- Consumes: Task 1's widened `FeatureKind`.
+- Produces: `partFeatures` emits, after the curve entries and before bands, in this order:
   1. one entry per stored tenon (order of `b.tenons`);
   2. one per stored dovetail (`dovetailsOf` order);
   3. one per finger set (`fingerSets` order).
@@ -167,21 +169,24 @@
 - Modify: `src/panels/planKeys.ts` / `PlanFigure.tsx` ONLY if a test exposes a kind-specific branch. Report it before widening it (spec §7).
 
 **Interfaces:**
-- Consumes: Task 1's fixtures and tags, Task 2's features, `trioDrawings`, `planKeys`, `chooseView`, the file's `views` helper, and `socketRow` (`legSockets.ts`).
+- Consumes: Task 1's fixtures and tags, Task 2's features, `trioDrawings`, `planKeys`, `chooseView`, the file's `views` helper.
 
 - [ ] **Step 1: Write the failing-or-pinning tests.**
   - `planKeys.test`: `'a dovetailed drawer keys one letter for its dovetails'`. Use the drawer's world parts through `trioDrawings` and `planKeys`. Every dovetail feature's mark letter is the same single letter, and there are at most 4 placed dovetail tags after merging, one per corner. *Mutant:* make the key line role-dependent. Two letters appear.
   - Same test for `boxJointedDrawer()`: one letter for every box feature.
-  - `'a tenon in its socket is keyed on hidden lines side-on; its socket separately'`. Build it by hand:
-    - `leg = tenonedLeg()`;
-    - `seat = createBoard({ id: 'S', name: 'Seat', length: 14, width: 14, thickness: 3, posture: 'flat', position: [-6, 17, -6] })`, carrying `holes: [{ id: 's1', ...socketRow(seat, leg, 1) }]` (`legSockets.ts`).
+  - `'a tenon buried in a seat is keyed on hidden lines, in FRONT'`. Build it by hand:
+    - `leg = tenonedLeg()` (tenon y 17–20);
+    - `seat = createBoard({ id: 'S', name: 'Seat', length: 14, width: 14, thickness: 4, posture: 'flat', position: [-6, 17, -6] })` (top at y 21, so the tenon is hidden in EVERY view, the tip included).
+
+    No socket hole: `socketRow` needs a leaning leg and bores through, and a hole row keying separately is already pinned by the callouts round.
 
     Assertions:
-    - `'L:tenon:t'`'s chosen view is FRONT or SIDE (its true views; the tenon is hidden in every view), and its mark's anchor sits on a hidden segment;
-    - `'S:hole:s1'` is keyed with a different letter.
+    - the seat really covers the tenon: no VISIBLE segment in any trio view carries `'L:tenon:t'`;
+    - `'L:tenon:t'`'s chosen view is exactly FRONT (callouts §2.3 step 3: true and hidden, ties Front first);
+    - its mark's anchor is an endpoint of a hidden segment.
 
-    *Mutant:* set the tenon's `trueNormal` to null. The chosen-view assertion changes to the step-3 fallback and fails.
-  - `'a faulted tenon is listed as not shown, with the suffix'`. Use `tenonedLeg({ diameter: 3 })`: `planKeys(...).notShown` contains `'Round tenon 3" dia × 3" long — check the cut list'`.
+    *Mutant:* set the tenon's `trueNormal` to null. There is then no true view, so it lands in `notShown` and the test fails.
+  - `'a faulted tenon is listed as not shown, with the suffix'`. Use `tenonedLeg({ diameter: 3 })`: `planKeys(...).notShown` (a `string[]` of key-line texts, `planKeys.ts:80`) contains `'Round tenon 3" dia × 3" long — check the cut list'`.
   - `'a joint-free trio's key plan is unchanged'`. Deep-equal the key plan of `topCorners` and a shelf-pin side against a literal captured at this round's base commit. Use `git worktree add $CLAUDE_JOB_DIR/tmp/base <base>`, run the same expression there, and paste the JSON in. Remove the worktree afterwards.
   - `PlansSheet.test`: `'a dovetailed drawer keys its dovetails under its trio'`. With `replaceDocument(dovetailedDrawer())`, the `Drawer` section's key list contains exactly one line starting with a letter and `' Through dovetails, 3 tails, 1:8'`. The exploded view has no `.plans-key-mark`.
 
@@ -203,7 +208,11 @@
 
 **Files:**
 - Modify: `docs/module-map.md` (the `featureKeys.ts` and `drawing.ts` entries, and the feature-callouts per-file rule: joints are tagged too, T6a kept)
-- Modify: `CLAUDE.md` (only the test count under Commands; no rule or invariant changes this round)
+- Modify: `docs/invariants.md`. Two passages say the opposite of this round, so rewrite both in full:
+  - inv 58 (~line 1484): "only the segments that are the tenon's alone (the sides, silhouettes, the shoulder ring) carry no feature tag … No Plans feature callout for a tenon (fu 457)" becomes: they carry the tenon's tag `<part>:tenon:<id>`, the mitered tip KEEPS the miter's (T6a), and the tenon is keyed on the Plans sheet (joint callouts spec).
+  - inv 62 (~line 1849): "the drawings tag no dovetail segment as a curve" becomes: every dovetail view-curve segment carries `<part>:dovetail:<id>` (`dovetailOfViewCurve`), never a curve tag. Add that a recognised finger set's in-zone edges carry `<part>:box:<dim>-<end>` to inv 61's full text.
+  - CLAUDE.md's condensed invs 58, 61 and 62 say nothing about tags, so they stay as they are. Re-read them to confirm.
+- Modify: `CLAUDE.md` (the test count under Commands)
 - Modify: `docs/follow-ups.md` (457 and 502: a dated `**Status:**` line; residue as 637+)
 - Create: `docs/browser-verification-joint-callouts.md`
 
