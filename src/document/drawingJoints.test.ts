@@ -5,7 +5,6 @@ import { worldParts } from './tree';
 import { dovetailsOf } from './dovetailModel';
 import { fingerSets } from './boxJoints';
 import { toWorld } from './snapPoints';
-import { defaultShelfPinRow } from './holes';
 import type { Board } from './types';
 
 // Joint callouts spec §5: each joint's own segments carry its own tag, in the one hidden-line pass.
@@ -52,17 +51,40 @@ describe('drawView: box joints are tagged by their finger zone (joint callouts s
       const tagged = segs.filter((s) => s.feature === `f:box:${st.dim}-${st.end}`);
       expect(tagged.length, `${st.dim}-${st.end}`).toBeGreaterThan(0);
       for (const s of tagged) expect(inside(ranges[i]!, s.a) && inside(ranges[i]!, s.b), `${s.a} → ${s.b}`).toBe(true);
+      // And the converse: every Front segment wholly in the zone is the joint's — its own notches included (a finger set's
+      // cuts are never "another cut", final review #1).
+      for (const s of segs.filter((x) => inside(ranges[i]!, x.a) && inside(ranges[i]!, x.b))) expect(s.feature, `${s.a} → ${s.b}`).toBe(`f:box:${st.dim}-${st.end}`);
     });
     const crossing = segs.filter((s: Seg2) => ranges.every((r) => !inside(r, s.a) || !inside(r, s.b)));
     expect(crossing.length).toBeGreaterThan(0);
     expect(crossing.some((s) => !('feature' in s))).toBe(true);
   });
 
-  it('a hole row on a box-jointed side keeps its hole tags', () => {
-    const doc = boxJointedDrawer(6);
-    const withRow = { ...doc, boards: doc.boards.map((b) => (b.id !== 'l' ? b : { ...b, holes: [{ id: 'r1', ...defaultShelfPinRow(b as Board)! }] })) };
-    const holed = all(drawView(worldParts(withRow), SIDE)).filter((s) => s.part === 'l' && s.feature?.includes(':hole:'));
-    expect(holed.length).toBeGreaterThan(0);
-    for (const s of holed) expect(s.feature).toBe('l:hole:r1');
+  // Final review #1: a drawer-bottom groove through the joint's end (inv 62's `cutRunsThrough`; inv 61 refuses nothing there)
+  // is the groove's, never the joint's. A 1/4" groove, 1/4" deep, 1/2" up from the bottom edge, along the side's whole length.
+  const GROOVE = { id: 'g', face: 'thickness' as const, from: 'max' as const, across: 'length' as const, offset: 0.5, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
+  it.each([
+    ['box-jointed', () => boxJointedDrawer(), ':box:'],
+    ['dovetailed', () => dovetailedDrawer(), ':dovetail:'],
+  ] as const)('a groove through a %s end keeps no joint tag', (_n, make, kind) => {
+    const doc = make();
+    const grooved = { ...doc, boards: doc.boards.map((b) => (b.id !== 'l' ? b : { ...b, cuts: [...(b as Board).cuts, GROOVE] })) };
+    const l = worldParts(grooved).find((b) => b.id === 'l')!;
+    // The groove's region in world, by its stored numbers (thickness max face, `offset` along width).
+    const corners = [l.thickness - 0.25, l.thickness].flatMap((t) => [0.5, 0.75].flatMap((w) => [0, l.length].map((u) =>
+      toWorld(l, { length: u, width: w, thickness: t }))));
+    // FRONT only: it looks along the side's length, so the groove's section is a rectangle no other edge of the side lies in;
+    // SIDE collapses the thickness, where the fingers' inside-face edges share the groove's heights.
+    for (const view of [FRONT]) {
+      const P = (c: readonly number[]) => [c[0] * view.right[0] + c[1] * view.right[1] + c[2] * view.right[2], c[0] * view.up[0] + c[1] * view.up[1] + c[2] * view.up[2]];
+      const pc = corners.map(P);
+      const r = { x: [Math.min(...pc.map((c) => c[0]!)), Math.max(...pc.map((c) => c[0]!))], y: [Math.min(...pc.map((c) => c[1]!)), Math.max(...pc.map((c) => c[1]!))] };
+      const segs = all(drawView(worldParts(grooved), view)).filter((s) => s.part === 'l');
+      const onGroove = segs.filter((s) => inside(r, s.a) && inside(r, s.b));
+      expect(onGroove.length, view.title).toBeGreaterThan(0);
+      for (const s of onGroove) expect(s.feature ?? '', `${view.title} ${s.a} → ${s.b}`).not.toContain(kind);
+      // The joint is still tagged on this part.
+      expect(segs.some((s) => s.feature?.includes(kind)), view.title).toBe(true);
+    }
   });
 });

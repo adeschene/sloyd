@@ -1730,7 +1730,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       comes first in Z, X, Y takes a FINGER in the start-edge segment (with an even `N` it then has a notch at the other edge;
       `fingerAtMaxOf` is the parity); **Swap fingers** inverts it for every corner.
     - **On paper (joint callouts spec, 2026-10-31):** every edge of a recognised set's zone (`fingerSetZone`) that no angle cut or band
-      tags carries `<part>:box:<dim>-<end>`, and the set is keyed (`Box joint, <N> fingers <w> wide`, the odd finger only when
+      tags, and that lies on no OTHER stock-removing cut's region (the set's own notches are its `cutIds`), carries `<part>:box:<dim>-<end>`, and the set is keyed (`Box joint, <N> fingers <w> wide`, the odd finger only when
       `oddEnd !== null` — a recognised set's numbers are printed, never compared). A part with no stored cuts skips the recogniser.
     - **The recogniser reads SHAPE, never stored fields** (`fingerSets(board)`, `fingerSetAt`): per length/width end, the
       stock-removing cuts open at that end and spanning the thickness, all the same depth, sorted along `P` with no overlap or gap,
@@ -1854,7 +1854,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       skips it as a curve (the cut list's curve lines and signature, the diagram's curve layers, feature keys, `holeFaults`'
       `intoCurve`); the drawings tag no dovetail segment as a curve because every outline is straight (`curveDrawEdges` gives ids to
       ARC chords only; a future arc-bearing joint view would need the exclusion). Instead every edge of a BUILT dovetail's zone
-      (`dovetailZone`, closed within DRAW_EPS) that no angle cut or band tags carries `<part>:dovetail:<id>`, and the dovetail is keyed on
+      (`dovetailZone`, closed within DRAW_EPS) that no angle cut or band tags, and that lies on no rectangular cut's region (a
+      through groove's edges stay the groove's), carries `<part>:dovetail:<id>`, and the dovetail is keyed on
       the Plans sheet (`Through dovetails, <N> tails, 1:<s>` / `Half-blind …, <lap> lap`, no role words so a corner's two parts share
       a letter; joint callouts spec, 2026-10-31, closing fu 502). **One layout per corner, an exact partition**: the two parts'
       world kept pieces inside the corner square fill it exactly and share no volume (to 1e-9: `dovetailGeometry.test.ts`

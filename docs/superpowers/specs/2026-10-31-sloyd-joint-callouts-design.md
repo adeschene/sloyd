@@ -170,7 +170,11 @@ One chunk: key lines (§4), then tagging (§5), then the view directions (§6), 
   outline is all straight lines, so no edge carries `dovetail/<id>/<k>` (inv 62's full text already said the drawings tag no dovetail
   segment as a curve). A built dovetail's edges are tagged as box joints are: every edge with both ends in its zone (`dovetailZone`,
   the rule `dovetailZones` already used, closed within `DRAW_EPS`) that no angle cut or band tags. The planned `dovetailOfViewCurve`
-  helper is not built (nothing would call it). A faulted dovetail builds nothing and tags nothing.
+  helper is not built (nothing would call it). A faulted dovetail builds nothing and tags nothing. **An edge on another
+  rectangular cut's region is that cut's, never the joint's** (final review #1): a dovetailed end allows a cut running straight
+  through (`cutRunsThrough`: the drawer-bottom groove) and a finger set's zone refuses no cut, so `zoneTag` declines an edge both
+  of whose ends lie in the clipped region of a stock-removing cut that is not the joint's own (a finger set's own notches are its
+  `cutIds`; no rectangular cut is a dovetail's).
 - **A2 The leg's square shoulder edge is not the tenon's (§5).** Seen side-on, the shoulder line is two things: the ring (on the
   tenon's round surface, tagged) and the leg's own square edge across its full width (on no tenon surface, untagged).
 - **A3 A part with no stored cuts skips the finger-set recogniser** in both the drawing and the keys, so a plain part costs what it did.

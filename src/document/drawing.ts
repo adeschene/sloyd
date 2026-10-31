@@ -17,6 +17,7 @@ import { builtTenons, endCutOf, hasTenons, onTenonSurface, tenonHolding, tenonOf
 import { builtDovetails, dovetailZone } from './dovetails';
 import { fingerSets, fingerSetZone } from './boxJoints';
 import type { Region } from './types';
+import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { partBounds } from './worldBounds';
 
 /**
@@ -227,20 +228,34 @@ function bandTag(planes: readonly BandPlane[], p: readonly number[], q: readonly
   return undefined;
 }
 
-/** A joint's zone on paper (joint callouts spec §5): a BUILT dovetail's or a recognised finger set's part-local zone and its
- *  tag. Read off the STORED part (`builtDovetails`, `fingerSets` judge it); a part with no stored cuts has no finger set, so
- *  it skips the recogniser and a plain part costs what it did. Dovetails first, then finger sets, in their own orders. */
-interface JointZone { zone: Region; tag: string }
+/** A joint's zone on paper (joint callouts spec §5): a BUILT dovetail's or a recognised finger set's part-local zone, its
+ *  tag, and the stock-removing rectangular cuts that are NOT the joint's (a finger set's own notches are `cutIds`; no cut is a
+ *  dovetail's): an edge on one of those is that cut's (a drawer-bottom groove through the joint, inv 62's `cutRunsThrough`),
+ *  never the joint's (final review #1). Read off the STORED part (`builtDovetails`, `fingerSets` judge it); a part with no
+ *  stored cuts has no finger set, so it skips the recogniser. Dovetails first, then finger sets, in their own orders. */
+interface JointZone { zone: Region; tag: string; others: Region[] }
 function jointZones(b: Board): JointZone[] {
-  const out: JointZone[] = builtDovetails(b).map((d) => ({ zone: dovetailZone(b, d), tag: featureTag(b.id, 'dovetail', d.id) }));
-  if (b.cuts.length > 0) for (const set of fingerSets(b)) out.push({ zone: fingerSetZone(b, set), tag: featureTag(b.id, 'box', `${set.dim}-${set.end}`) });
+  const built = builtDovetails(b);
+  if (built.length === 0 && b.cuts.length === 0) return [];
+  const cuts = cutsThatRemoveStock(b);
+  const othersThan = (own: ReadonlySet<string>) => cuts.filter((c) => !own.has(c.id)).map((c) => clippedRegion(b, c));
+  const out: JointZone[] = built.length ? (() => {
+    const others = othersThan(new Set());
+    return built.map((d) => ({ zone: dovetailZone(b, d), tag: featureTag(b.id, 'dovetail', d.id), others }));
+  })() : [];
+  if (b.cuts.length > 0) {
+    for (const set of fingerSets(b)) {
+      out.push({ zone: fingerSetZone(b, set), tag: featureTag(b.id, 'box', `${set.dim}-${set.end}`), others: othersThan(new Set(set.cutIds)) });
+    }
+  }
   return out;
 }
-/** The tag of the first zone holding both board-local ends (closed, within DRAW_EPS), or undefined. */
+const inRegion = (z: Region, x: readonly number[]) => [z.length, z.width, z.thickness]
+  .every(([lo, hi], i) => x[i]! >= lo - DRAW_EPS && x[i]! <= hi + DRAW_EPS);
+/** The tag of the first zone holding both board-local ends (closed, within DRAW_EPS) when no other cut's region holds both,
+ *  or undefined. */
 function zoneTag(zones: readonly JointZone[], p: readonly number[], q: readonly number[]): string | undefined {
-  const inZone = (z: Region, x: readonly number[]) => [z.length, z.width, z.thickness]
-    .every(([lo, hi], i) => x[i]! >= lo - DRAW_EPS && x[i]! <= hi + DRAW_EPS);
-  return zones.find((z) => inZone(z.zone, p) && inZone(z.zone, q))?.tag;
+  return zones.find((z) => inRegion(z.zone, p) && inRegion(z.zone, q) && !z.others.some((r) => inRegion(r, p) && inRegion(r, q)))?.tag;
 }
 
 /**
