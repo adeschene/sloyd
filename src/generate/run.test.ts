@@ -1438,7 +1438,7 @@ describe('curves from the model: strict faults fed back, carried ones never (AI-
   const curveFaultsOf = (vs: { kind: string; message: string }[]) => vs.filter((x) => x.kind === 'curve-fault').map((x) => x.message);
   /** A 30 x 5 x 3/4 apron on its long edge; an arch on its top edge running 5in past the +x end (strict: kept, fed back). */
   const APRON = { ...bp('Apron', [0, 0, 0], [30, 5, 0.75]), profiles: [], curves: [{ kind: 'arch' as const, dirs: ['+y', '+z'] as ('+y' | '+z')[], values: [3, 35, 1.5] }] };
-  const past = "Apron's arch on +y runs past the length max end.";
+  const past = "Apron's arch on +y from 3 to 35 runs past its +x end.";
 
   it('Generate: an arch that runs off is KEPT and reported as curve-fault, fed back', async () => {
     const { client, seen } = fakeClient([{ name: 'S', parts: [APRON], assemblies: [] }]);

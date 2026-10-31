@@ -28,7 +28,7 @@ describe('curveDesignFaults (AI-curves spec §4.1)', () => {
     expect(b.curves).toHaveLength(1);
     expect(curveFaults(b, b.curves[0]!)).toEqual([{ kind: 'runs-off', edge: { dim: 'length', side: 'max' } }]);
     expect(curveDesignFaults(flat, flat.units)).toEqual([{ kind: 'curve-fault', parts: ['Apron'],
-      message: "Apron's arch on +y runs past the length max end.",
+      message: "Apron's arch on +y from 3 to 35 runs past its +x end.",
       shown: "Apron's arch on the width max side runs past the length max end." }]);
   });
 
@@ -37,8 +37,8 @@ describe('curveDesignFaults (AI-curves spec §4.1)', () => {
     expect(out.rejected).toEqual([]);
     const flat = flatDocument(out.doc);
     expect(curveDesignFaults(flat, flat.units).map((x) => [x.message, x.shown])).toEqual([
-      ["Apron's corner on +x/+y runs past the width min side.", "Apron's corner on the length max end and the width max side runs past the width min side."],
-      ["Apron's bow on -y runs past the width max side.", "Apron's bow on the width min side runs past the width max side."],
+      ["Apron's corner on +x/+y of radius 6 runs past its -y side.", "Apron's corner on the length max end and the width max side runs past the width min side."],
+      ["Apron's bow on -y rising 6 runs past its +y side.", "Apron's bow on the width min side runs past the width max side."],
     ]);
   });
 
@@ -71,8 +71,34 @@ describe('curveDesignFaults (AI-curves spec §4.1)', () => {
     expect(raw).toHaveLength(4);
     expect(new Set(raw.map(problemKey)).size).toBe(4);
     expect(collapseViolations(raw, out.authored).map((x) => x.message)).toEqual([
-      "U1 › Apron's arch on -y runs past the length min end. (in U1, U2)",
-      "U1 › Apron's arch on +y runs past the length max end. (in U1, U2)",
+      "U1 › Apron's arch on -y from -5 to 20 runs past its -x end. (in U1, U2)",
+      "U1 › Apron's arch on +y from 3 to 35 runs past its +x end. (in U1, U2)",
     ]);
+  });
+
+  it('two runs-off arches on ONE edge are two violations (their world values in the message); collapseViolations keeps both', () => {
+    const later: WorldCurve = { kind: 'arch', dirs: ['+y', '+z'], values: [20, 40, 1] };
+    const out = designToDocument({ name: 'A', parts: [], assemblies: [{ name: 'U', parts: [apron([PAST, later])],
+      placements: [{ name: 'U1', at: v(0, 0, 0) }, { name: 'U2', at: v(0, 0, 10) }] }] });
+    expect(out.rejected).toEqual([]);
+    const flat = flatDocument(out.doc);
+    const raw = curveDesignFaults(flat, flat.units);
+    expect(raw).toHaveLength(4);
+    expect(collapseViolations(raw, out.authored).map((x) => x.message)).toEqual([
+      "U1 › Apron's arch on +y from 20 to 40 runs past its +x end. (in U1, U2)",
+      "U1 › Apron's arch on +y from 3 to 35 runs past its +x end. (in U1, U2)",
+    ]);
+  });
+
+  it('on a TURNED part every edge in the message is a world direction; the shown text keeps the bench words', () => {
+    // The apron's length runs along z here, its min end facing +z: the part's "length min end" is the world +z end.
+    const turned: GeneratedPart = { ...apron([{ kind: 'arch', dirs: ['+y', '+x'], values: [3, 35, 1.5] }]), size: v(0.75, 5, 30) };
+    const out = designToDocument({ name: 'T', parts: [turned] });
+    expect(out.rejected).toEqual([]);
+    const flat = flatDocument(out.doc);
+    expect(curveDesignFaults(flat, flat.units).map((x) => [x.message, x.shown])).toEqual([[
+      "Apron's arch on +y from 3 to 35 runs past its +z end.",
+      "Apron's arch on the width max side runs past the length min end.",
+    ]]);
   });
 });
