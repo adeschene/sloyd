@@ -13,6 +13,16 @@ Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-c
 
 splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636.
 
+## Feature-sized set (moved from CLAUDE.md)
+
+Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-line summary), with the by-eye list that followed the "Owed to the user" bullet.
+
+- **Feature-sized (need a spec):** 253 and 265 (schema bumps); 257, 268, 270, 271, 274; 404–407 (hardware); angle cuts
+  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 457, 458, 460; square-set legs 470, 471; box joints 485 (and both dovetail kinds), 486–490, 492;
+  dovetails 498–503; half-blind 516 (rabbeted and overlay fronts); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 34 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
+
+By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial).
+
 ## Worth doing before v2 touches the same code
 
 **1. `loadAutoSaved` rejection has no regression test.** `src/App.tsx`'s restore effect
@@ -6336,6 +6346,7 @@ bounding box, it stands only where its flat wood meets the floor, and a leaning 
 author curves in world words (`arch`, `bow` and `corner` kinds of the `angles` item, inv 48; `curveWorld.ts` and `curveDesignFaults.ts`,
 inv 53; profiles and bands carried by a decision made once on the ORIGINAL, `carriedFeatures`, invs 53, 56; arched parts link and turn).
 The compile of the new form is fu 322's. Residue: fu 630–636.
+**Status:** DEPLOYED 2026-10-31 (`63354e04`, `index-u1WGoxcq.js`, no schema change); live check `docs/browser-verification-ai-curves.md`.
 
 **364. Splines and free curves.** A new segment type; no schema bump, because every build from 17 on refuses a document
 holding a segment type it cannot draw (spec §2.4). **Status:** open (spec §12).

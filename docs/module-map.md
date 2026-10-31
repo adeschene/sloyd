@@ -426,7 +426,7 @@ src/
 │   ├── bandDesignFaults.ts bandDesignFaults: a band fault on a model-authored band → 'band-fault' violations, one per (part, side, kind)
 │   │                     (`message` the edge in world words, `shown` in bench words via holeText's edgeName); SKIPS a curved part (its
 │   │                     bands are carried: carriedSummary reports them, never the model; final review I1) — since AI-curves, a name in
-│   │                     `carried.bands` (the ORIGINAL had curves, B10; Generate passes NONE_CARRIED), so a part the model just curved is judged
+│   │                     `carried.bands` (an attempt's set is `carriedInResult`; Refine's `preexisting` uses `carriedFeatures(original)`; Generate's set is empty, B10), so a part the model just curved is judged
 │   ├── profileWorld.ts   THE world-words profile converter (inv 53; AI-profiles, fu 430 chunk 2; model-facing, no → units edge): profilesFor
 │   │                     (WorldProfile[] → stored, canonical: edge = one broad face + one side, allRound → loop; an end exactly 0 or the extent
 │   │                     is THROUGH, within 1/32in only when not exact, else a station from the NEARER end on the hole grid (holeSnap) unless
@@ -445,7 +445,7 @@ src/
 │   ├── profileDesignFaults.ts profileFaultKinds (THE design-path fault kinds: profileFaults + a straight run's curveFaults runs-off/cuts-through,
 │   │                     R6.1; also read by carryText.faultKeys), profileDesignFaults ('profile-fault' violations, one per part, edge, kind and
 │   │                     fault; a stopped run's span in `message` (decimal inches) and `shown` (display units); SKIPS a name in `carried.profiles` or a
-│   │                     twoSideRun — the ORIGINAL decides, AI-curves B10)
+│   │                     twoSideRun — an attempt's set is `carriedInResult`, `preexisting` uses `carriedFeatures(original)`, Generate's set is empty; AI-curves B10)
 │   ├── curveDesignFaults.ts curveDesignFaults(flat, display, carried): a strict curve fault (curveFaults) on a model-authored curve →
 │   │                     'curve-fault' violations, one per (part, curve, fault kind); `message` in WORLD words throughout (the edge, the run-past
 │   │                     end via localToDir, the curve's world values in decimal inches), `shown` in bench words (edgeName, curveFaultText); SKIPS a
