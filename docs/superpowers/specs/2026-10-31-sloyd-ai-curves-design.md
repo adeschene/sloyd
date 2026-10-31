@@ -1,6 +1,6 @@
 # Sloyd: the design checks read curves, and Generate and Refine author them
 
-**Date:** 2026-10-31 · **Status:** DRAFT, builder-checked (§B wins over §1–§10), for the user's review.
+**Date:** 2026-10-31 · **Status:** APPROVED 2026-10-31 (builder-checked; §B wins over §1–§10; the user accepted every call, "go with your calls").
 **Builds on:** the curves spec (`2026-10-15-sloyd-curves-design.md`: the stored `CurveCut`, its canonical forms, `curveFaults`,
 inv 53), the AI-profiles/bands spec (`2026-10-23-sloyd-ai-profiles-bands-design.md`: the pattern this copies, which is world
 words in the design form, one converter module, an exact-entry map for Refine, and faults kept and fed back; its R2 `angles`
