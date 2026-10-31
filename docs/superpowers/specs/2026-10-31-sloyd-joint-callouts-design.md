@@ -74,7 +74,7 @@ the document's units (inv 52).
 | Round tenon | `Round tenon 3/4" dia × 1-1/2" long` · metric `Round tenon 19.1 mm dia × 38 mm long` | `holeLengthText(t.diameter, units, 'diameter')`, `formatLength(t.length, units)` — the diameter at a hole's precision, so tenon and socket read the same number (as `tenonLine`) |
 | Through dovetail | `Through dovetails, 3 tails, 1:8` | `d.lap === undefined`, `d.count`, `tailWord`, `slopeText` |
 | Half-blind dovetail | `Half-blind dovetails, 3 tails, 1:8, 1/4" lap` | as above, `formatLength(d.lap, units)` |
-| Box joint | `Box joint, 7 fingers 1/2" wide` · odd `Box joint, 7 fingers 1/2" wide (one odd finger 3/8")` | the set's `layout` (`count`, `width`, `odd`), the parenthesis dropped when `odd === width` (`fingerSetLine`'s rule) |
+| Box joint | `Box joint, 7 fingers 1/2" wide` · odd `Box joint, 7 fingers 1/2" wide (one odd finger 3/8")` | the set's `layout` (`count`, `width`, `odd`), the parenthesis dropped when `set.oddEnd === null` (`fingerSetLine`'s rule — NOT `layoutWords`' `odd === width`, which holds only on a PLANNED layout) |
 
 - **No role words** (tails/pins, finger/notch) and **no end words**: the two parts of a corner must print the same string to
   share a letter, and the tag is the where. The cut list's line and the part diagram keep both.
@@ -83,6 +83,10 @@ the document's units (inv 52).
   existing `Not shown in these views:` note, suffix included. A finger set is recognised from shape and has no fault.
 - **Mixed corners.** A dovetail whose two entries disagree (a later edit to one part; a faulted one) prints two strings, two
   letters. That is accepted: the sheet should not hide a disagreement.
+- **A recognised set's numbers are only ever PRINTED** (through `formatLength`), never compared: recognised parameters can be an
+  ulp off (inv 61: compare planned parameters, never recognised ones), and an exact comparison could split a corner's letter.
+- **Read off the STORED part.** `fingerSets`, `tenonFaults` and `dovetailFaults` run on the part as passed to `partFeatures`,
+  BEFORE its `b = geometryBoard(b)` reassignment (the reason `bandFeatures` already runs first).
 - Imperial uses the straight `"` of `formatLength` (callouts spec P1).
 
 ## 5. Tagging — `document/drawing.ts`
@@ -92,7 +96,8 @@ Tags ride the one hidden-line pass as today (`Seg3.feature` → `Seg2.feature`);
 - **Round tenon.** An edge `tenonUntagged` marks (both ends on a built tenon's round surface) takes the tag of THE tenon whose
   surface holds both ends (at most one tenon per end, so a per-tenon `onTenonSurface` test decides it), EXCEPT where
   `tenonEdgeTag` returns the mitered tip's miter tag (T6a), which wins. The round side's silhouettes (`silhouetteLines` of a
-  tenon's view curves, today stripped of their tag) take the tenon's tag. The rename of `tenonUntagged` to fit is the
+  tenon's view curves, today stripped of their tag) take the tenon's tag; a view curve's id is `tenon/<tenon id>/a|b`
+  (`tenonViewCurves`), read through ONE helper exported beside it in `roundTenons.ts`, never re-parsed at the call site. The rename of `tenonUntagged` to fit is the
   builder's.
 - **Dovetail.** An edge from a dovetail's view curve (`e.curve` is `dovetail/<id>/<k>`, `dovetailViewCurves`) takes
   `<part>:dovetail:<id>` in place of the curve tag. The ids' format is read through ONE helper exported beside
