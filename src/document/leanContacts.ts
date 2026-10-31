@@ -27,17 +27,23 @@ type P3 = [number, number, number];
  * pinned against worldBox in every posture and turn by test) — the same crossing as worldBox (position + toWorldOffset on
  * the dimension each axis shows; a reversed axis flips the normal), THEN the lean for a leaning part (§6.1 R1: vertices
  * through `apply`, normals through `applyDir`, one map per part — `toWorld`'s and `worldBodies`' composition). The checks
- * read it only for an angled or leaning part (fu 302, 303; §7.1).
+ * read it only for an angled or leaning part (fu 302, 303; §7.1). A face's `curve` tag is kept (AI-curves spec B5), no other.
  */
 export function worldBodyFaces(b: Board): BodyFace[][] {
   const frame = axisFrame(b);
   const lean = leanMap(b);
   const placed = (p: readonly number[]): P3 => [0, 1, 2].map((i) => b.position[i]! + toWorldOffset(b, i, p[DIM_INDEX[frame[i]!.dim]]!)) as P3;
   const placedDir = (n: readonly number[]): P3 => [0, 1, 2].map((i) => n[DIM_INDEX[frame[i]!.dim]]! * (frame[i]!.reversed ? -1 : 1)) as P3;
-  return partGeometry(b).bodies.map((body) => body.faces.map((f) => ({
-    n: lean ? lean.applyDir(placedDir(f.n)) : placedDir(f.n),
-    verts: f.verts.map(lean ? (p) => lean.apply(placed(p)) : placed),
-  })));
+  return partGeometry(b).bodies.map((body) => body.faces.map((f) => {
+    const w: BodyFace = {
+      n: lean ? lean.applyDir(placedDir(f.n)) : placedDir(f.n),
+      verts: f.verts.map(lean ? (p) => lean.apply(placed(p)) : placed),
+    };
+    // A face a curve cut (an arc chord, or a line of its waste inside the face) keeps the curve's id (AI-curves spec B5):
+    // the checks never trust one as a level face. Only that tag crosses; a curve-free part's faces are exactly as before.
+    if (f.curve !== undefined) w.curve = f.curve;
+    return w;
+  }));
 }
 
 /** A level face of a part: its world height (the mean of its vertices' y), whether it faces up, and its plan (x, z). */

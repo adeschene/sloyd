@@ -397,3 +397,11 @@ into `twoSideRun(b)` (a stored-board test, unchanged meaning) and the carried de
    Acceptable?
 4. **Generate's default (§6):** curves only when asked or when the named style plainly has them?
 5. **Chunks (B7):** built checks-first, deployed together?
+
+## Amended (build)
+
+- **A1 (B5's scope; the plan's ruling, Task 3).** Only `checkedLevelFaces` (local to the checks) skips a face tagged `curve`;
+  `levelFaces` is unchanged, because Bore leg sockets also finds legs through it (`legsUnder`, `staleSocketOf`) and this round
+  does not own that feature. To make the tag reachable, `worldBodyFaces` now carries a body face's `curve` tag (no other tag;
+  a curve-free part's faces are exactly as before). The tag marks every cap a curve's clip makes, an arc chord or a line of a
+  waste outline lying inside the face, so the skip is conservative for a non-preset waste's straight edge.

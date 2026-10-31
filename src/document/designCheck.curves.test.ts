@@ -7,6 +7,9 @@ import { arcChords, archCurve, bowCurve, cornerCurve, curveFaults, CURVE_SEGMENT
 import { designToDocument, parseDesign } from './generated';
 import { SHAKER_TABLE_JSON } from './shakerTableFixture';
 import type { Board, FlatDocument } from './types';
+import { chooseFace } from './lean';
+import { levelPlan } from './levelEnds';
+import { LEVEL_EPS, levelFaces, worldBodyFaces } from './leanContacts';
 
 const NO_LIMITS: DesignLimits = { width: null, depth: null, height: null, maxParts: 100 };
 
@@ -192,5 +195,53 @@ describe('the floor test reads a curved part\'s flat wood (AI-curves spec B3)', 
     // The pin itself is the snapshot test above, recorded before curves joined the checks; this states its premise.
     const doc = flatDocument(designToDocument(parseDesign(SHAKER_TABLE_JSON)!, { centre: false }).doc);
     expect(doc.boards.every((b) => b.curves.length === 0 && (b.tenons ?? []).length === 0)).toBe(true);
+  });
+});
+
+describe('a leaning curved part never rests on an arc chord (AI-curves spec B5)', () => {
+  // An upright leg 16 × 1.5 × 1.5 (turn 0: width on X, length on Y, thickness on Z), its foot's −X corner rounded r = 1
+  // through its thickness (the arc centred at local (length 1, width 1)). The bodies cut the quarter arc as n equal chords,
+  // chord k's outward normal (k + ½)·90°/n from −Y toward −X. A square-set lean of slope s toward +X turns −Y toward +X by
+  // atan(s), so s = tan(45°/n) brings chord 0's normal to −Y: that chord comes out level, the leg's only level down face.
+  const R = 1;
+  const corner = cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: R });
+  const plain = createBoard({ name: 'Leg', length: 16, width: 1.5, thickness: 1.5, posture: 'upright', rotation: 0,
+    position: [0, 0, 0], curves: [{ id: 'c1', ...corner }] });
+  const arc = localSegments(plain, plain.curves[0]!).find((x) => x.kind === 'arc')!;
+  const n = arcChords(arc as Parameters<typeof arcChords>[0], CURVE_TOLERANCE, CURVE_SEGMENTS_MAX);
+  const s = Math.tan(Math.PI / 4 / n);
+  const leaned = { ...plain, lean: { x: s, z: 0, face: chooseFace(plain, s, 0), square: true as const } };
+  // Dropped so the chord sits on the floor.
+  const chordY = levelFaces(leaned).filter((f) => !f.up)[0]?.y ?? NaN;
+  const leg: Board = { ...leaned, position: [0, -chordY, 0] };
+
+  it('the premise: the leg\'s only level down face is chord 0 of its arc, on the floor', () => {
+    expect(curveFaults(plain, plain.curves[0]!)).toEqual([]);
+    expect(n).toBeGreaterThan(1);
+    const down = worldBodyFaces(leg).flat().filter((f) => {
+      const len = Math.hypot(...f.n);
+      return Math.abs(f.n[0] / len) <= LEVEL_EPS && Math.abs(f.n[2] / len) <= LEVEL_EPS && f.n[1] < 0;
+    });
+    expect(down.length).toBe(1);
+    expect(down[0]!.curve).toBe('c1');
+    expect(Math.abs(down[0]!.verts.reduce((a, v) => a + v[1], 0) / down[0]!.verts.length)).toBeLessThanOrEqual(1e-9);
+    // Nothing of the leg is below the floor: the chord is its lowest wood.
+    expect(Math.min(...worldBodyFaces(leg).flat().flatMap((f) => f.verts.map((v) => v[1])))).toBeGreaterThan(-1e-9);
+  });
+
+  it('a leaning leg does not rest on its rounded foot\'s chord', () => {
+    const v = checkDesign(docOf(leg), NO_LIMITS).filter((x) => x.kind === 'unsupported');
+    expect(v.map((x) => x.parts)).toEqual([['Leg']]);
+    expect(v[0]!.message).toBe('Leg is not connected to the floor through touching parts; it leans, and its foot is not level: Level the ends.');
+  });
+
+  it('a levelled leaning leg with a rounded corner still stands on its flat foot (only curve faces are skipped)', () => {
+    // The same lean, the rounded corner moved to the top end, both ends levelled: its foot cut is flat wood.
+    const top = { ...leaned, curves: [{ id: 'c1', ...cornerCurve({ through: 'thickness', uFrom: 'max', vFrom: 'min', radius: R }) }] };
+    const p = levelPlan(top, { display: 'imperial-fractional', precision: 16 });
+    if (typeof p === 'string') throw new Error(p);
+    const levelled: Board = { ...top, length: p.length, position: p.position, angleCuts: p.angleCuts };
+    expect(levelFaces(levelled).some((f) => !f.up && Math.abs(f.y) <= 1e-9)).toBe(true);
+    expect(kinds(docOf(levelled)).includes('unsupported')).toBe(false);
   });
 });

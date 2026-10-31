@@ -620,16 +620,20 @@ interface LeanView {
  * reads its bodies cut at every shoulder (`withoutTenon`), so a tip disc never rests, stands or makes a footprint. Local
  * to the checks: `levelFaces` itself keeps the tips, which Bore leg sockets finds legs by (`legsUnder`, `staleSocketOf`).
  * The face rule is `levelFaces`' own (unit normal within LEVEL_EPS of ±Y, height the vertices' mean); a shoulder is square
- * to a leaning axis, so it is never level.
+ * to a leaning axis, so it is never level. A CURVED part (AI-curves spec B5) takes the same body path and skips every face
+ * tagged with a curve (`BodyFace.curve`): an arc chord that comes out level is a facet of a round, never flat wood, so it
+ * never rests or stands. `levelFaces` keeps them (Bore leg sockets reads it; the plan's scope ruling). A part with neither
+ * tenons nor curves reads `levelFaces` unchanged.
  */
 function checkedLevelFaces(b: Board): LevelFace[] {
   const ts = builtTenons(b);
-  if (ts.length === 0) return levelFaces(b);
+  if (ts.length === 0 && b.curves.length === 0) return levelFaces(b);
   let bodies = worldBodyFaces(b);
   for (const t of ts) bodies = withoutTenon(bodies, b, t);
   const out: LevelFace[] = [];
   for (const body of bodies) {
     for (const f of body) {
+      if (f.curve !== undefined) continue;
       const len = Math.hypot(f.n[0], f.n[1], f.n[2]);
       if (!(len > 0) || f.verts.length < 3) continue;
       if (Math.abs(f.n[0] / len) > LEVEL_EPS || Math.abs(f.n[2] / len) > LEVEL_EPS) continue;
