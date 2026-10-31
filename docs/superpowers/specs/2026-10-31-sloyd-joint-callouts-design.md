@@ -163,3 +163,14 @@ Every new test fails before its code exists or is mutated (house rule; fu 155).
 
 One chunk: key lines (§4), then tagging (§5), then the view directions (§6), then the sheet tests and the live pass. Closes fu
 457 and 502 or leaves residue in new follow-ups (637 on).
+
+## Amended (build), 2026-10-31 — awaiting the user's approval
+
+- **A1 Dovetails are tagged by ZONE, not by curve id (§5).** `curveDrawEdges` gives an id to ARC chords only, and a dovetail's
+  outline is all straight lines, so no edge carries `dovetail/<id>/<k>` (inv 62's full text already said the drawings tag no dovetail
+  segment as a curve). A built dovetail's edges are tagged as box joints are: every edge with both ends in its zone (`dovetailZone`,
+  the rule `dovetailZones` already used, closed within `DRAW_EPS`) that no angle cut or band tags. The planned `dovetailOfViewCurve`
+  helper is not built (nothing would call it). A faulted dovetail builds nothing and tags nothing.
+- **A2 The leg's square shoulder edge is not the tenon's (§5).** Seen side-on, the shoulder line is two things: the ring (on the
+  tenon's round surface, tagged) and the leg's own square edge across its full width (on no tenon surface, untagged).
+- **A3 A part with no stored cuts skips the finger-set recogniser** in both the drawing and the keys, so a plain part costs what it did.
