@@ -212,3 +212,18 @@ export function lippedCorner(
     tails: addLip(hb.tails, tOld), pins: addLip(grown, pOld), box: hb.box, slab: hb.slab, rabbet: swapRun(hb.box), lipBox: swapRun(hb.slab),
   };
 }
+
+/** The end rabbet and the lip of a lipped corner (lipped fronts spec §3.2; `lippedCorner`'s `rabbet` and `lipBox`, or the
+ *  same boxes read off a planner test's INPUT fixture, inv 23): the rabbet is neither part's wood (1e-9 relative), and the
+ *  lip is the pin part's wood, whole. */
+export function expectLipRabbet(tails: Board, pins: Board, rabbet: WorldBox, lipBox: WorldBox) {
+  const boxVolume = (box: WorldBox) => [0, 1, 2].reduce((v, i) => v * (box.max[i]! - box.min[i]!), 1);
+  const woodIn = (b: Board, box: WorldBox) => worldFaces(b).map((f) => clipAll(f, boxPlanes(box))).reduce((sum, f) => sum + vol(f), 0);
+  const R = boxVolume(rabbet);
+  expect(R).toBeGreaterThan(0);
+  expect(woodIn(pins, rabbet) / R).toBeLessThanOrEqual(1e-9);
+  expect(woodIn(tails, rabbet) / R).toBeLessThanOrEqual(1e-9);
+  const V = boxVolume(lipBox);
+  expect(V).toBeGreaterThan(0);
+  expect(Math.abs(woodIn(pins, lipBox) - V) / V).toBeLessThanOrEqual(1e-9);
+}
