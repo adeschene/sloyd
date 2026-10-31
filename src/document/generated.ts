@@ -50,14 +50,21 @@ export interface PartCarry {
 /** One edge band in world words (AI-bands spec §2.2): the side face banded and an edging key (`edgingKeys`). */
 export interface WorldBand { edge: Dir; edging: string }
 /**
- * One angle cut as the model writes it (AI-profiles spec R2): the four angle kinds share ONE item shape, because the API's
- * compiled grammar pays per distinct object shape (fu 322). `parseDesign` splits it into the internal `tapers`, `miters`,
- * `bevels` and `chamfers`; `toWireDesign` merges them back. Per kind: a taper's `dirs` are its sloping faces (1–4),
- * `toward` the thin end, `values` [start, amount]; a miter's `dirs` [end], a bevel's [face], `toward` the long point,
- * `values` [angle]; a chamfer's `dirs` the edge's two faces, `values` its legs in that order, `toward` ignored (written
- * as `dirs[0]`).
+ * One angle cut or curve as the model writes it (AI-profiles spec R2; AI-curves spec §3.1): the four angle kinds and the
+ * three curve kinds share ONE item shape, because the API's compiled grammar pays per distinct object shape (fu 322).
+ * `parseDesign` splits it into the internal `tapers`, `miters`, `bevels`, `chamfers` and `curves`; `toWireDesign` merges
+ * them back. Per kind: a taper's `dirs` are its sloping faces (1–4), `toward` the thin end, `values` [start, amount]; a
+ * miter's `dirs` [end], a bevel's [face], `toward` the long point, `values` [angle]; a chamfer's `dirs` the edge's two
+ * faces, `values` its legs in that order, `toward` ignored (written as `dirs[0]`). An arch's or a bow's `dirs` are [edge,
+ * through], a corner's its two faces; `values` an arch's [start, end, rise], a bow's [rise], a corner's [radius]; `toward`
+ * ignored on all three (written as `dirs[0]`).
  */
-export interface WorldAngle { kind: 'taper' | 'miter' | 'bevel' | 'chamfer'; dirs: Dir[]; toward: Dir; values: number[] }
+export interface WorldAngle { kind: 'taper' | 'miter' | 'bevel' | 'chamfer' | WorldCurve['kind']; dirs: Dir[]; toward: Dir; values: number[] }
+/**
+ * One curve in world words (AI-curves spec §3.1, §3.2): an `angles` entry of kind `arch`, `bow` or `corner`, its `toward`
+ * dropped. Parsed here; converted by curveWorld.ts.
+ */
+export interface WorldCurve { kind: 'arch' | 'bow' | 'corner'; dirs: Dir[]; values: number[] }
 /**
  * One edge profile in world words (AI-profiles spec §2.1): `edge` the two faces meeting at the routed edge (one broad face,
  * one side), `start`/`end` along the edge from the part's `at`. Parsed here; converted by profileWorld.ts.
@@ -78,6 +85,8 @@ export interface GeneratedPart {
   miters?: WorldMiter[];
   bevels?: WorldBevel[];
   chamfers?: WorldChamfer[];
+  /** Split from `angles` likewise (AI-curves spec §3.2), in array order; optional here like `tapers`. */
+  curves?: WorldCurve[];
   /** TS-only, never in the schema: an `angles` entry with the wrong count of `dirs` or `values` for its kind (spec R2,
    *  R6.4), worded for the model; set by parseDesign only when there is one. convertPart rejects the part. */
   angleFaults?: string[];
@@ -104,8 +113,8 @@ export interface AssemblyCarry { hardware: HardwareUse[] }
 export interface GeneratedAssembly { name: string; parts: GeneratedPart[]; placements: GeneratedPlacement[]; carry?: AssemblyCarry }
 /** `assemblies` is REQUIRED from the model; optional here for the same reason as `role`. */
 export interface GeneratedDesign { name: string; parts: GeneratedPart[]; assemblies?: GeneratedAssembly[] }
-/** `detail` is the whole message, set for `'taper'`, `'angle'`, `'hole'`, `'band'` and `'profile'`. */
-export interface RejectedPart { name: string; reason: 'not-finite' | 'too-small' | 'unplaced' | 'empty' | 'taper' | 'angle' | 'hole' | 'band' | 'profile'; detail?: string }
+/** `detail` is the whole message, set for `'taper'`, `'angle'`, `'curve'`, `'hole'`, `'band'` and `'profile'`. */
+export interface RejectedPart { name: string; reason: 'not-finite' | 'too-small' | 'unplaced' | 'empty' | 'taper' | 'angle' | 'curve' | 'hole' | 'band' | 'profile'; detail?: string }
 
 /** A world point/extent: defined ONCE in `$defs.vec3` and referenced (fu 322: the compiled-grammar cap, AI-bands probe 2). */
 const vec3Def = {
@@ -118,8 +127,9 @@ const vec3Def = {
 /** A world direction: defined ONCE in `$defs` and referenced (see DESIGN_SCHEMA). */
 const dirSchema = { $ref: '#/$defs/dir' };
 const vec3Schema = { $ref: '#/$defs/vec3' };
-const ANGLE_KINDS = ['taper', 'miter', 'bevel', 'chamfer'] as const;
-/** One taper, miter, bevel or chamfer in world words, all four in ONE item shape (`WorldAngle`; AI-profiles spec R2).
+const ANGLE_KINDS = ['taper', 'miter', 'bevel', 'chamfer', 'arch', 'bow', 'corner'] as const;
+/** One taper, miter, bevel, chamfer, arch, bow or corner in world words, all seven in ONE item shape (`WorldAngle`;
+ *  AI-profiles spec R2; AI-curves spec §3.1: the curves are three enum values, no new shape).
  *  Counts are parseDesign's to check (a wrong count rejects the part, `angleFaults`); the rest is the converters'. */
 const angleSchema = {
   type: 'object',
@@ -246,20 +256,27 @@ const isProfile = (p: unknown): boolean => isObj(p) && Array.isArray(p.edge) && 
   (PROFILE_KINDS as readonly unknown[]).includes(p.kind) && (p.facing === 'face' || p.facing === 'edge') && typeof p.allRound === 'boolean' &&
   (['size', 'fillet', 'depth', 'start', 'end'] as const).every((k) => typeof p[k] === 'number');
 
-/** How many `dirs` and `values` each kind takes (spec R2's table): the counts the old four-array form accepted. */
+/** How many `dirs` and `values` each kind takes (spec R2's table): the counts the old four-array form accepted; the
+ *  curves' from AI-curves spec §3.1. */
 const ANGLE_COUNTS: Record<WorldAngle['kind'], { dirs: [number, number]; values: number }> = {
   taper: { dirs: [1, 4], values: 2 }, miter: { dirs: [1, 1], values: 1 }, bevel: { dirs: [1, 1], values: 1 }, chamfer: { dirs: [2, 2], values: 2 },
+  arch: { dirs: [2, 2], values: 3 }, bow: { dirs: [2, 2], values: 1 }, corner: { dirs: [2, 2], values: 1 },
 };
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-/** The shape fault of a wrong count for its kind, worded for the model (`has a miter with 2 directions; a miter takes 1`), or null. */
+/** The shape fault of a wrong count for its kind, worded for the model (`has a miter with 2 directions; a miter takes 1`;
+ *  `an arch`), or null. */
 function angleFaultOf(a: WorldAngle): string | null {
   const { dirs: [lo, hi], values } = ANGLE_COUNTS[a.kind];
-  if (a.dirs.length < lo || a.dirs.length > hi) return `has a ${a.kind} with ${plural(a.dirs.length, 'direction')}; a ${a.kind} takes ${lo === hi ? lo : `${lo} to ${hi}`}`;
-  if (a.values.length !== values) return `has a ${a.kind} with ${plural(a.values.length, 'value')}; a ${a.kind} takes ${values}`;
+  const an = a.kind === 'arch' ? 'an' : 'a';
+  if (a.dirs.length < lo || a.dirs.length > hi) return `has ${an} ${a.kind} with ${plural(a.dirs.length, 'direction')}; ${an} ${a.kind} takes ${lo === hi ? lo : `${lo} to ${hi}`}`;
+  if (a.values.length !== values) return `has ${an} ${a.kind} with ${plural(a.values.length, 'value')}; ${an} ${a.kind} takes ${values}`;
   return null;
 }
-/** A fault `angleFaultOf` wrote for a taper entry: its reason is `'taper'`, every other kind's `'angle'`. */
+/** A fault `angleFaultOf` wrote for a taper entry: its reason is `'taper'`. */
 const isTaperFault = (f: string) => f.startsWith('has a taper ');
+/** A fault `angleFaultOf` wrote for a curve entry: its reason is `'curve'` (AI-curves spec §3.2), every other kind's `'angle'`. */
+const isCurveFault = (f: string) => f.startsWith('has an arch ') || f.startsWith('has a bow ') || f.startsWith('has a corner ');
+const isCurveKind = (k: WorldAngle['kind']): k is WorldCurve['kind'] => k === 'arch' || k === 'bow' || k === 'corner';
 const isHole = (h: unknown): boolean => isObj(h) && isDir(h.face) && isDir(h.toward) && typeof h.through === 'boolean' &&
   isVec3(h.offset) && (['diameter', 'depth', 'count', 'pitch'] as const).every((k) => typeof h[k] === 'number');
 
@@ -277,22 +294,25 @@ const isAssembly = (a: unknown, catalog: MaterialCatalog, edgings: ReadonlySet<s
 
 const vec = (o: unknown): Vec3 => { const v = o as Vec3; return { x: v.x, y: v.y, z: v.z }; };
 /** A part as the model writes it: `angles` merged (spec R2); `profiles` required. */
-type WirePart = Omit<GeneratedPart, 'tapers' | 'miters' | 'bevels' | 'chamfers' | 'angleFaults' | 'grain' | 'carry'> & { angles: WorldAngle[] };
+type WirePart = Omit<GeneratedPart, 'tapers' | 'miters' | 'bevels' | 'chamfers' | 'curves' | 'angleFaults' | 'grain' | 'carry'> & { angles: WorldAngle[] };
 const partOf = (o: unknown): GeneratedPart => {
   const p = o as WirePart;
-  // Split `angles` by kind, in array order (spec R2); an entry with the wrong count for its kind goes to angleFaults only.
-  const tapers: WorldTaper[] = [], miters: WorldMiter[] = [], bevels: WorldBevel[] = [], chamfers: WorldChamfer[] = [], angleFaults: string[] = [];
+  // Split `angles` by kind, in array order (spec R2; AI-curves spec §3.2); an entry with the wrong count for its kind goes
+  // to angleFaults only.
+  const tapers: WorldTaper[] = [], miters: WorldMiter[] = [], bevels: WorldBevel[] = [], chamfers: WorldChamfer[] = [], curves: WorldCurve[] = [];
+  const angleFaults: string[] = [];
   for (const a of p.angles) {
     const fault = angleFaultOf(a);
     if (fault) { angleFaults.push(fault); continue; }
     const [d0, d1] = a.dirs as [Dir, Dir];
-    if (a.kind === 'taper') tapers.push({ faces: [...a.dirs], toward: a.toward, start: a.values[0]!, amount: a.values[1]! });
+    if (isCurveKind(a.kind)) curves.push({ kind: a.kind, dirs: [...a.dirs], values: [...a.values] });
+    else if (a.kind === 'taper') tapers.push({ faces: [...a.dirs], toward: a.toward, start: a.values[0]!, amount: a.values[1]! });
     else if (a.kind === 'miter') miters.push({ end: d0, longPoint: a.toward, angle: a.values[0]! });
     else if (a.kind === 'bevel') bevels.push({ face: d0, longPoint: a.toward, angle: a.values[0]! });
     else chamfers.push({ edge: [d0, d1], legs: [a.values[0]!, a.values[1]!] });
   }
   return { name: p.name, role: p.role, material: p.material, at: vec(p.at), size: vec(p.size),
-    tapers, miters, bevels, chamfers, ...(angleFaults.length > 0 ? { angleFaults } : {}),
+    tapers, miters, bevels, chamfers, curves, ...(angleFaults.length > 0 ? { angleFaults } : {}),
     holes: (p.holes ?? []).map((h) => ({ face: h.face, diameter: h.diameter, depth: h.depth, through: h.through, offset: vec(h.offset),
       toward: h.toward, count: h.count, pitch: h.pitch })),
     bands: (p.bands ?? []).map((b) => ({ edge: b.edge, edging: b.edging })),
@@ -300,7 +320,8 @@ const partOf = (o: unknown): GeneratedPart => {
       allRound: f.allRound, start: f.start, end: f.end })) };
 };
 
-/** The wire form of one internal part (spec R6.4): schema key order; `angles` merged tapers, miters, bevels, chamfers. */
+/** The wire form of one internal part (spec R6.4): schema key order; `angles` merged tapers, miters, bevels, chamfers,
+ *  then curves (AI-curves spec §3.2), a curve's `toward` written as `dirs[0]`. */
 const wirePart = (p: GeneratedPart): WirePart => ({
   name: p.name, role: p.role ?? '', material: p.material, at: vec(p.at), size: vec(p.size),
   angles: [
@@ -308,6 +329,7 @@ const wirePart = (p: GeneratedPart): WirePart => ({
     ...(p.miters ?? []).map((m): WorldAngle => ({ kind: 'miter', dirs: [m.end], toward: m.longPoint, values: [m.angle] })),
     ...(p.bevels ?? []).map((m): WorldAngle => ({ kind: 'bevel', dirs: [m.face], toward: m.longPoint, values: [m.angle] })),
     ...(p.chamfers ?? []).map((c): WorldAngle => ({ kind: 'chamfer', dirs: [c.edge[0], c.edge[1]], toward: c.edge[0], values: [c.legs[0], c.legs[1]] })),
+    ...(p.curves ?? []).map((c): WorldAngle => ({ kind: c.kind, dirs: [...c.dirs], toward: c.dirs[0]!, values: [...c.values] })),
   ],
   holes: (p.holes ?? []).map((h) => ({ face: h.face, diameter: h.diameter, depth: h.depth, through: h.through, offset: vec(h.offset),
     toward: h.toward, count: h.count, pitch: h.pitch })),
@@ -318,9 +340,10 @@ const wirePart = (p: GeneratedPart): WirePart => ({
 
 /**
  * The design as the model reads and writes it (AI-profiles spec R6.4), the ONE serialiser for `refineMessage` and the
- * estimate: the four angle arrays merged into `angles` (in the order tapers, miters, bevels, chamfers — each array's own
- * order kept, so an echo round-trips), every required array present, and the TS-only fields (`grain`, `carry`,
- * `angleFaults`, an assembly's `carry`) dropped. `parseDesign(toWireDesign(d))` gives `d`'s parts back.
+ * estimate: the four angle arrays and `curves` merged into `angles` (in the order tapers, miters, bevels, chamfers, curves —
+ * each array's own order kept, so an echo round-trips; a curve's `toward` written as `dirs[0]`, AI-curves spec §3.2), every
+ * required array present, and the TS-only fields (`grain`, `carry`, `angleFaults`, an assembly's `carry`) dropped.
+ * `parseDesign(toWireDesign(d))` gives `d`'s parts back.
  */
 export function toWireDesign(d: GeneratedDesign): unknown {
   return {
@@ -441,11 +464,11 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
     rejected.push({ name: label, reason: 'too-small' });
     return null;
   }
-  // A wrong count for its kind in `angles` (AI-profiles spec R2, R6.4): a shape fault, the part rejected and fed back. A taper
-  // fault decides the reason first, as tapers are converted first below.
+  // A wrong count for its kind in `angles` (AI-profiles spec R2, R6.4; AI-curves spec §3.2): a shape fault, the part rejected
+  // and fed back. A taper fault decides the reason first, as tapers are converted first below; then a curve fault.
   if (p.angleFaults && p.angleFaults.length > 0) {
-    const fault = p.angleFaults.find(isTaperFault) ?? p.angleFaults[0]!;
-    rejected.push({ name: label, reason: isTaperFault(fault) ? 'taper' : 'angle', detail: `${label} ${fault}.` });
+    const fault = p.angleFaults.find(isTaperFault) ?? p.angleFaults.find(isCurveFault) ?? p.angleFaults[0]!;
+    rejected.push({ name: label, reason: isTaperFault(fault) ? 'taper' : isCurveFault(fault) ? 'curve' : 'angle', detail: `${label} ${fault}.` });
     return null;
   }
   // A part carrying a board-local feature keeps the original's frame (spec §3.2); everything else is encoded by orient.

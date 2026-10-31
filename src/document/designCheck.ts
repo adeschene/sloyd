@@ -879,6 +879,7 @@ export function rejectedViolations(rejected: RejectedPart[]): Violation[] {
     empty: (n) => `${n} is an assembly with no usable parts.`,
     taper: (n) => `${n} has a taper that cannot be built.`,
     angle: (n) => `${n} has a miter, bevel or chamfer that cannot be built.`,
+    curve: (n) => `${n} has an arch, bow or rounded corner that cannot be built.`,
     hole: (n) => `${n} has a hole row that cannot be built.`,
     band: (n) => `${n} has edging that cannot be built.`,
     profile: (n) => `${n} has an edge profile that cannot be built.`,

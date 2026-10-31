@@ -49,7 +49,9 @@ const refuse = (reason: RefusalReason, message: string) => ({ refused: { reason,
 type V3 = [number, number, number];
 const box = (b: Board, name: string, role: string, shift: V3 = [0, 0, 0]): GeneratedPart => {
   const [x, y, z] = boardExtents(b);
-  return { name, role, material: b.material, at: { x: b.position[0] - shift[0], y: b.position[1] - shift[1], z: b.position[2] - shift[2] }, size: { x, y, z }, tapers: worldTapers(b) ?? [], ...(worldAngles(b) ?? noAngles()), holes: worldHoles(b),
+  return { name, role, material: b.material, at: { x: b.position[0] - shift[0], y: b.position[1] - shift[1], z: b.position[2] - shift[2] }, size: { x, y, z }, tapers: worldTapers(b) ?? [], ...(worldAngles(b) ?? noAngles()),
+    // Curves stay carried for now (the design shows none; AI-curves spec §5.1 makes them authored), as `parseDesign` reads `[]`.
+    curves: [], holes: worldHoles(b),
     // A curved part's bands stay carried (AI-bands spec §3.2): the design shows none, and any the model returns are ignored.
     bands: b.curves.length > 0 ? [] : worldBands(b),
     // Likewise its profiles, and a part with a run on two sides shows none (worldProfiles: null; AI-profiles spec §4.2, R6.3).
