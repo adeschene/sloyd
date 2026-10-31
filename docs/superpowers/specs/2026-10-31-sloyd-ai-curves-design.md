@@ -1,6 +1,6 @@
 # Sloyd: the design checks read curves, and Generate and Refine author them
 
-**Date:** 2026-10-31 · **Status:** DRAFT, for the user's review.
+**Date:** 2026-10-31 · **Status:** DRAFT, builder-checked (§B wins over §1–§10), for the user's review.
 **Builds on:** the curves spec (`2026-10-15-sloyd-curves-design.md`: the stored `CurveCut`, its canonical forms, `curveFaults`,
 inv 53), the AI-profiles/bands spec (`2026-10-23-sloyd-ai-profiles-bands-design.md`: the pattern this copies, which is world
 words in the design form, one converter module, an exact-entry map for Refine, and faults kept and fed back; its R2 `angles`
@@ -64,7 +64,7 @@ nothing, filter exactly as `builtTenons` does). That one change routes a curved 
   pocket-cell boxes meeting (unchanged).
 - **Weight / the tip check's centre of mass:** `partMass` sums the real bodies. A curve's waste no longer counts as wood.
 - **Contact, grounding's `connected`, the floor test (`stands`) and the tip footprint** read `contactSolids` → `contactRegions`,
-  which gains the curve step (§2.2).
+  which gains the curve step (§2.2). (The floor test does not read it today; B3 widens it.)
 
 A leaning curved part already reads its leaned bodies and level faces. That path is unchanged and gets one test (§9).
 
@@ -199,8 +199,8 @@ none: `deriveCurveKind` is null, or a bow's stored span is not exactly `board[al
   `carriesProfiles` and the band rule (`b.curves.length > 0`) are unchanged. The note, `featureTurned` and `carriedSummary` read
   `carriedKinds` and follow it.
 - **`convertPart`:** curves come from the model's world words unless carried (then the carried ones stand and the model's are
-  ignored silently, R6.3). Profiles and bands on a part with ANY curves, authored or carried, take the carried ones (Refine)
-  or none (Generate), and the model's are ignored.
+  ignored silently, R6.3). Profiles and bands follow B1 and B10: carried only when the ORIGINAL had curves (the model's then ignored),
+  otherwise authored.
 - **The frame rule (inv 56) narrows again.** `keptFrame` keeps the original's frame unconditionally when the part carries
   curves, carried profiles **or carried bands**. The last clause is new, and is needed now that a curved part's bands can be
   carried while its curves are not. A part whose frame features are only holes, authored curves, and authored profiles and
@@ -232,7 +232,7 @@ plain defaults:
 - **Keep curves off where parts join.** An arch on an apron starts and ends at least 2in from each end, so the tenon or joint
   there stays in straight wood. Never curve an edge or corner another part rests on or meets. Joinery refuses a joint a curve
   runs into, and the checks no longer count a curved face as support.
-- **A part with curves takes no profiles or edging** (they are ignored; §1).
+- **Keep edging and profiles off curved edges** (B1: on a part you curve they are authored and judged).
 - **When you change a part's size, re-place its arches.** An echoed arch keeps its distance from its end. A bow always runs
   the whole edge.
 
@@ -249,8 +249,8 @@ chunk 1, measure them.
   (§2.2). Full text in `docs/invariants.md`, condensed in CLAUDE.md.
 - **Inv 48:** the design schema's clause gains "curves (`arch`, `bow`, `corner`) are kinds of the `angles` item".
 - **Inv 53:** "Generate and Refine AUTHOR curves through `curveWorld.ts`, the ONE converter (untouched curves return EXACTLY;
-  a strict fault is KEPT and fed back); a part with a curve no world form expresses keeps every curve carried; the profiles
-  and bands of a curved part stay carried."
+  a strict fault is KEPT and fed back); a part with a curve no world form expresses keeps every curve carried; a part that
+  already had curves keeps its profiles and bands carried, decided once on the ORIGINAL (`carriedFeatures`, B1, B10)."
 - **Inv 56:** the PROHIBITION rewritten per §5.1, verbatim in both files.
 - `docs/module-map.md` gains `curveWorld.ts` and `curveDesignFaults.ts`. CLAUDE.md's "Where things live" curves row gains
   `curveWorld.ts`. `docs/versioning.md` is unchanged.
@@ -284,7 +284,8 @@ chunk 1, measure them.
   away, and the tests fail.
 - **Frame rule:** an arched-only part turned in plan is oriented like its plain twin. An arched part with carried bands keeps
   its frame (mutate the new `carry.bands` clause).
-- **Profiles and bands on a curved part:** the model's are ignored in Generate and in Refine.
+- **Profiles and bands on a curved part:** per B1 and B10 (carried only when the original had curves; authored, judged and
+  change-listed on a part the model curves).
 - **Change list** lines per §5.1.
 - **Schema and prompt pins** updated; the `$defs` form pinned; the fixture re-captured.
 - **Live, paid** (≤ 10 per feature, the user's ruling 2026-10-22), on the dev server with stored-curve readouts: the compile
@@ -295,9 +296,9 @@ chunk 1, measure them.
 
 ## 10. Chunks (my call)
 
-1. **The checks read curved bodies** (§2). No schema or grammar change, no paid run; ships alone. It goes first so that the
+1. **The checks read curved bodies** (§2). No schema or grammar change, no paid run; deployed WITH chunk 2 (B7). It goes first so that the
    curves Claude writes in chunk 2 are judged on their real wood from the first attempt.
-2. **Authoring** (§3–§7). Its compile gates it, and it ships alone.
+2. **Authoring** (§3–§7). Its compile gates the one deploy.
 
 If chunk 2's form never compiles, chunk 2 stops and comes back to the user. Chunk 1 stands on its own.
 
@@ -357,6 +358,32 @@ an inner cut-out it under-counts contact, which is safe. No new box subtraction 
 **B9. Existing tests that change:** `refine.test.ts`, `run.test.ts` and `repair.test.ts` use the `ARCH` fixture, and their
 expectations shift where the carry changes (§5.1, B1) or a check now reads the arch. The plan re-pins each with its reason
 stated in the commit. "Every existing test passes unedited" holds for `designCheck`'s tests only.
+
+**B10. Where B1's "carried" is read (every caller of today's rule).** B1 decides on the ORIGINAL, but some readers see only the
+result board, which keeps no record of it. So the decision is made ONCE in Refine and passed down. `carriesProfiles` splits
+into `twoSideRun(b)` (a stored-board test, unchanged meaning) and the carried decision below. Generate passes an empty set.
+- **`carriedFeatures(original)`** (featureCarry.ts, the ONE decider): it returns the flat names whose profiles are carried
+  (the original had curves or a two-side run) and whose bands are carried (the original had curves). `run.ts` computes it
+  once per Refine and passes it to:
+  - `profileDesignFaults(flat, display, carried)` (today `carriesProfiles(b)`, line 48);
+  - `bandDesignFaults(flat, display, carried)` (today `b.curves.length > 0`, line 28);
+  - `carryText.faultKeys` (lines 79, 81);
+  - `diffDesigns`' profile and band lines (today `carriesProfiles(b)`, designDiff.ts:186). This prevents a newly arched part's
+    authored profile changes being dropped from the change list.
+- **Readers that see the original, and so need no set:** `carryOf` (featureCarry.ts:57, 59) and Refine's writer
+  (`refineDesign.ts:54, 56`, which shows `[]` for a curved original's bands and profiles) read the original's own
+  `b.curves.length > 0`. That is B1's predicate as written. `convertPart`'s `carriesCurves`/`profilesCarried` read
+  `PartCarry.hadCurves` (B1).
+- **`turnCandidates` (roleLinks.ts:44)** sees only the result. It takes no turn for a part with cuts, a two-side run, `keepsExactly`,
+  carried curves (a `worldCurves` null), or curves together with any profile or band (B4). An arched-only part turns.
+- **Unchanged:** `featuredKinds`, `hasFrameFeatures`, the joinery/box-joint/dovetail/stretch refusals (`boxJoints.ts:201`,
+  `dovetails.ts:289`, `stretchPart.ts:140`, `featureZones.ts:23`) and `profiles.ts:698` all read whether the board HAS curves,
+  which is a fact of the board and not a carry question.
+- Tests: each set reader is pinned with a part the model just arched while it keeps an authored band and profile (judged,
+  fed back, change-listed). Mutate it to read `b.curves.length > 0` and the tests fail.
+
+**B11. Turn test (for B4).** Two linked aprons at turns 0 and 180 stay linked once both are arched. Mutate the curve re-store in
+`turnCandidates` and they split.
 
 ## 11. Questions for the user
 
