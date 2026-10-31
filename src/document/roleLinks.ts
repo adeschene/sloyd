@@ -1,4 +1,4 @@
-import type { Board, Rotation, SloydDocument, StoredBoard } from './types';
+import type { Board, CurveCut, Rotation, SloydDocument, StoredBoard } from './types';
 import { sameShared } from './links';
 import { linksToShapes } from './linksToShapes';
 import { dissolveShapes, isShaped, pruneShapes, shapeUsers } from './shapes';
@@ -16,9 +16,10 @@ import { hasDovetails, sameDovetail } from './dovetailModel';
 import { BUILT_IN_BAND_ID } from './bandModel';
 import { bandsFor, worldBands } from './bandWorld';
 import { profilesFor, sortProfiles, worldProfiles } from './profileWorld';
-import { carriesProfiles } from './featureCarry';
+import { twoSideRun } from './featureCarry';
 import { keepsExactly } from './leanKeep';
-import { sameCurve } from './curves';
+import { archFields, sameCurve, uvDims } from './curves';
+import { curvesFor, sortCurves, worldCurves } from './curveWorld';
 import { runDim, sameProfile } from './profiles';
 
 const TURNS: readonly Rotation[] = [0, 90, 180, 270];
@@ -31,17 +32,27 @@ const TURNS: readonly Rotation[] = [0, 90, 180, 270];
  * the hole grid), each row taking an id by index from the part's own rows sorted canonically — POSITIONAL only: the turned
  * frame's canonical order can differ from the original's, so an id may land on another row; harmless, because `alignedTo`
  * overwrites every hole id with the representative's before the candidate is used (final review M4). None for a part with
- * rectangular cuts, curves, carried profiles or a lean (final review M1) (AI-profiles spec §5: a one-side run or a loop turns, re-stored through
+ * rectangular cuts, a two-side profile run or a lean (final review M1) (AI-profiles spec §5: a one-side run or a loop turns, re-stored through
  * worldProfiles and profilesFor with an exact set, ids by index; a two-side run never). Bands (AI-bands spec §5) are re-stored on the same world edges through worldBands
- * and bandsFor (inv 44; bands carry no ids, so alignedTo needs no alignment for them). No candidate at a turn where a
- * cut, hole row or band has no stored form.
+ * and bandsFor (inv 44; bands carry no ids, so alignedTo needs no alignment for them). Curves (AI-curves spec B4, B10) are
+ * re-stored through worldCurves and curvesFor with the exact set (every world value) and `known` (`archStations`), so a
+ * turn cannot move an arch; ids by index from the part's own curves sorted canonically. None for a part with CARRIED curves
+ * (a `worldCurves` null) or with curves AND any profile or band: an arched-only part turns. No candidate at a turn where a
+ * cut, hole row, band, profile or curve has no stored form.
  */
 export function turnCandidates(b: Board): Board[] {
   // A leaning part has none (final review M1): its lean is stored in the turn-0 frame, so `{ ...b, rotation }` would
   // re-aim the leg; it links by its own form and its mirror only (splayed legs §3.4).
   // A tenoned part has none, through `keepsExactly` (round tenons spec §3.1; plan Task 10): its tenons name ends of the stored length, so a turn
   // that reverses the length in the world (a flat part's 180°) would carry each tenon to the other world end.
-  if (b.cuts.length > 0 || carriesProfiles(b) || keepsExactly(b)) return [];
+  // A result board keeps no record of whether its curves were carried, so this reads the result itself (AI-curves spec
+  // B10): carried curves are the ones with no world form, and curves beside a profile or band stay unturned (B4).
+  const shownCurves = worldCurves(b);
+  if (b.cuts.length > 0 || twoSideRun(b) || keepsExactly(b)
+    || (b.curves.length > 0 && (shownCurves === null || b.profiles.length > 0 || b.bands.length > 0))) return [];
+  const curveExact = new Set(shownCurves!.flatMap((w) => w.values));
+  const curveKnown = archStations(b, b.curves);
+  const curveIds = sortCurves(b.curves).map((c) => c.id);
   const shown = worldProfiles(b);
   if (shown === null) return [];
   const profileExact = new Set(shown.flatMap((p) => [p.size, p.fillet, p.depth, p.start, p.end]));
@@ -74,8 +85,28 @@ export function turnCandidates(b: Board): Board[] {
     if ('fault' in edged) return [];
     const made2 = profilesFor(t, shown, profileExact, known);
     if ('fault' in made2) return [];
-    return [{ ...t, bands: edged.bands, profiles: made2.profiles.map((p, i) => ({ id: profileIds[i] ?? nextId(), ...p })), angleCuts: [...made.cuts, ...more.cuts].map((c, i) => ({ id: b.angleCuts[i]?.id ?? nextId(), ...c })),
+    const arcs = curvesFor(t, shownCurves!, curveExact, curveKnown);
+    if ('fault' in arcs) return [];
+    return [{ ...t, curves: arcs.curves.map((c, i) => ({ id: curveIds[i] ?? nextId(), ...c })), bands: edged.bands, profiles: made2.profiles.map((p, i) => ({ id: profileIds[i] ?? nextId(), ...p })), angleCuts: [...made.cuts, ...more.cuts].map((c, i) => ({ id: b.angleCuts[i]?.id ?? nextId(), ...c })),
       holes: rows.rows.map((r, i) => ({ id: holeIds[i] ?? nextId(), ...r })) }];
+  });
+}
+
+/**
+ * The stored distances a turn's `curvesFor` takes as `known` (AI-curves spec B4; controller ruling, task 9): each ARCH's
+ * stored `start` and its arc's `to` along `along`, and `dim − ` each, on `b` itself — both ends, or a reversed axis drifts
+ * the far end by an ulp. A bow and a corner store no distance. Refine's twin is `generated.ts`' `archKnown` (on the
+ * ORIGINAL part); not imported, as generated.ts imports this module.
+ */
+function archStations(b: Board, curves: readonly CurveCut[]): number[] {
+  return curves.flatMap((c) => {
+    const f = archFields(c);
+    if (!f) return [];
+    const k = uvDims(f.through)[0] === f.along ? 0 : 1;
+    const s = c.start[k]!;
+    const t = c.segments[0]!.to[k]!;
+    const L = b[f.along];
+    return [s, t, L - s, L - t];
   });
 }
 
@@ -84,7 +115,8 @@ export function turnCandidates(b: Board): Board[] {
  * each of its turn candidates, its features reflected along `mirrorDim` (flag flips, `mirrorFeatures`) and flagged. A
  * flagged part at turn r' draws R(r')·M·S; with S = M·(t's features) that is R(r')·t, the turn candidate's world, which is
  * `b`'s own world. So a candidate that `alignedTo` a representative makes `b` a mirrored user of its Shape with nothing in
- * the world moved. A curved or carried-profile part has no turns, so only its unturned candidate. A part whose rectangular
+ * the world moved. A part `turnCandidates` refuses (carried curves, curves beside a profile or band, a two-side run) has
+ * only its unturned candidate. A part whose rectangular
  * cuts do not come back EXACTLY through two mirrors (`mirrorCut` is size-based) has none: the round trip would move wood.
  */
 export function mirrorCandidates(b: Board): Board[] {
@@ -119,15 +151,16 @@ function inOrderOf(rep: Board, c: Board): Board {
 
 /**
  * `b` judged against a class representative (spec §2.3, amended; AI-holes spec §5): ids are not geometry, so a part whose
- * angle cuts (sameAngleCut) and hole rows (sameHoleRow, HOLE_FIELDS without `id`) equal the representative's, index by
- * index, takes its ids first. Null when `sameShared` still says no. A part with no angle cuts and no hole rows is judged
- * as it is: the same object, so plain linking is unchanged.
+ * angle cuts (sameAngleCut), hole rows (sameHoleRow, HOLE_FIELDS without `id`), profiles, curves (sameCurve, CURVE_FIELDS;
+ * AI-curves spec B4), tenons and dovetails equal the representative's, index by index, takes its ids first. Null when
+ * `sameShared` still says no. A part with none of them is judged as it is: the same object, so plain linking is unchanged.
  */
 export function alignedTo(rep: Board, b: Board): Board | null {
-  if (b.angleCuts.length === 0 && b.holes.length === 0 && b.profiles.length === 0 && !hasTenons(b) && !hasDovetails(b)) return sameShared(rep, b) ? b : null;
+  if (b.angleCuts.length === 0 && b.holes.length === 0 && b.profiles.length === 0 && b.curves.length === 0 && !hasTenons(b) && !hasDovetails(b)) return sameShared(rep, b) ? b : null;
   if (b.angleCuts.length !== rep.angleCuts.length || !b.angleCuts.every((c, i) => sameAngleCut(c, rep.angleCuts[i]!))) return null;
   if (b.holes.length !== rep.holes.length || !b.holes.every((r, i) => sameHoleRow(r, rep.holes[i]!))) return null;
   if (b.profiles.length !== rep.profiles.length || !b.profiles.every((p, i) => sameProfile(p, rep.profiles[i]!))) return null;
+  if (b.curves.length !== rep.curves.length || !b.curves.every((c, i) => sameCurve(c, rep.curves[i]!))) return null;
   // Tenons (round tenons spec §3.1) in canonical order, so index pairing is end pairing.
   const bt = b.tenons ?? [];
   const rt = rep.tenons ?? [];
@@ -136,7 +169,8 @@ export function alignedTo(rep: Board, b: Board): Board | null {
   const bd = b.dovetails ?? [];
   const rd = rep.dovetails ?? [];
   if (bd.length !== rd.length || !bd.every((d, i) => sameDovetail(d, rd[i]!))) return null;
-  const a: Board = { ...b, ...(bt.length > 0 ? { tenons: bt.map((t, i) => ({ ...t, id: rt[i]!.id })) } : {}), ...(bd.length > 0 ? { dovetails: bd.map((d, i) => ({ ...d, id: rd[i]!.id })) } : {}), profiles: b.profiles.map((p, i) => ({ ...p, id: rep.profiles[i]!.id })), angleCuts: b.angleCuts.map((c, i) => ({ ...c, id: rep.angleCuts[i]!.id })),
+  const a: Board = { ...b, ...(bt.length > 0 ? { tenons: bt.map((t, i) => ({ ...t, id: rt[i]!.id })) } : {}), ...(bd.length > 0 ? { dovetails: bd.map((d, i) => ({ ...d, id: rd[i]!.id })) } : {}), profiles: b.profiles.map((p, i) => ({ ...p, id: rep.profiles[i]!.id })),
+    curves: b.curves.map((c, i) => ({ ...c, id: rep.curves[i]!.id })), angleCuts: b.angleCuts.map((c, i) => ({ ...c, id: rep.angleCuts[i]!.id })),
     holes: b.holes.map((r, i) => ({ ...r, id: rep.holes[i]!.id })) };
   return sameShared(rep, a) ? a : null;
 }
