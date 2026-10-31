@@ -13,6 +13,7 @@ import { IMPERIAL } from '../units/length';
 import type { PlacedDimension } from '../document/types';
 import { boardsBounds } from '../document/geometry';
 import { worldParts } from '../document/tree';
+import { dovetailedDrawer } from '../document/jointCalloutFixtures';
 
 beforeEach(() => useStore.getState().replaceDocument(createDocument('Test')));
 
@@ -154,6 +155,19 @@ describe('PlansSheet: feature keys (feature callouts spec §2.1, §4.5)', () => 
     const { container } = render(<PlansSheet onClose={() => {}} />);
     const keyed = sections(container).filter(([, lines]) => (lines as string[]).length > 0);
     expect(keyed.map(([h]) => h)).toEqual(['Cabinet › Drawer × 4']);
+  });
+});
+
+describe('PlansSheet: joint callouts (joint callouts spec §3, §4)', () => {
+  const sections = (c: HTMLElement) => [...c.querySelectorAll('section.plans-section')]
+    .map((sec) => [sec.querySelector('h3')!.textContent, [...sec.querySelectorAll('.plans-key li')].map((li) => li.textContent)]);
+
+  it('a dovetailed drawer keys its dovetails under its trio, once; the exploded view carries no tags', () => {
+    act(() => useStore.getState().replaceDocument(dovetailedDrawer()));
+    const { container } = render(<PlansSheet onClose={() => {}} />);
+    const drawer = sections(container).find(([h]) => h === 'Drawer')!;
+    expect((drawer[1] as string[]).filter((l) => / Through dovetails, 3 tails, 1:8/.test(l))).toHaveLength(1);
+    expect(container.querySelector('[aria-label="Exploded view"] .plans-key-mark')).toBeNull();
   });
 });
 

@@ -630,13 +630,17 @@ src/
 │   │                     four-corner collapse through curveLineEntries —, fault suffix, true axis/normal), featureTag, FAULT_SUFFIX; b2: every stopped
 │   │                     run, swept or straight, one side or two, keys `<name><fillet>, stopped` (Q22); leanNote / leanNotes
 │   │                     (the Plans sheet's lean note from WORLD slopes, once per keyed part; inv 47, 57); a compound miter keys
-│   │                     `Compound miter <a>° × <b>°` (inv 59), and overruns (exported) reads deepestCorner
+│   │                     `Compound miter <a>° × <b>°` (inv 59), and overruns (exported) reads deepestCorner; joints (joint callouts,
+│   │                     jointFeatures, off the STORED part before geometryBoard): one key per stored tenon, stored dovetail and
+│   │                     recognised finger set (`<part>:tenon:<id>`, `:dovetail:<id>`, `:box:<dim>-<end>`), no role or position words
 │   ├── drawing.ts        drawView: exact hidden-line vector drawing; every segment TAGGED with its feature (`Seg2.feature`); edges from boardEdges (inv 16) plus hole lines from
 │   │                     holeDrawingSegments, occluders from worldBodies (the bodies, angle cuts included, holes not), via partGeometry;
 │   │                     a curved part's edges come through `curveDrawEdges`, plus `silhouetteLines`; `opts.section` clips lines and occluders to
 │   │                     the kept side and returns `caps` (from sectionCaps; absent without a section); a leaning part never
 │   │                     takes the box path, its normals turned by the lean, its edges lifted (leanLifts → curveDrawing's
-│   │                     ownWoodLift), boardBox from partBounds (inv 47, 57)
+│   │                     ownWoodLift), boardBox from partBounds (inv 47, 57); joint tags (joint callouts §5): a tenon's own edges
+│   │                     `tenonHolding`'s tenon (T6a's miter tag wins), its silhouettes `tenonOfViewCurve`'s; a built dovetail's and a
+│   │                     finger set's edges by zone (`jointZones`/`zoneTag`: `dovetailZone`, `fingerSetZone`), after angle cut and band
 │   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted), EXPLODE_SPREAD/INNER
 │   ├── sectionView.ts    section views on the Plans sheet (fu 256): sectionViewOf (flipped = the proper opposite view), markedView,
 │   │                     sectionTitle (→ units; from the piece's own min), cuttingLine (null off the piece), hatchPatterns (touching
@@ -903,7 +907,7 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
-`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves).
+`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).
@@ -947,7 +951,8 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
   the user's ruling: no duplicate labels) — only assembly trios can share one.
 - **`featureKeys.ts` / `planKeys.ts`** (feature callouts): a key line is built only in `partFeatures` (its sources: the tree), never in the panel. A tag sits only on a segment `drawView` tagged for its feature (inv 16); tagging never changes a segment, its order
   or the visible/hidden split (`drawingIdentity.test` hashes the drawing with tags stripped). Angle cuts are tagged by
-  plane membership (`keptHalfSpace`'s plane is `n·x + d = 0`), so `bodyEdges` is untouched. A part's features are keyed by the innermost
+  plane membership (`keptHalfSpace`'s plane is `n·x + d = 0`), so `bodyEdges` is untouched. Joints (joint callouts) are tagged too: a
+  tenon by its round surface, a dovetail and a box joint by their zone — never by a curve id (dovetail outlines are straight). A part's features are keyed by the innermost
   LISTED assembly's trio (`keyed`), so each feature once per sheet (view order, merging and pushing: the tree).
 - **`pocket.ts`**: `pocketFor` stores each of its OWN numbers within EPS of a 1/64" or 0.1 mm grid point AS that point's float
   (`onGrid`, dyadic first; fu 216; why: the tree). A `storedAsShape` re-store after it is off-grid but deterministic (fu 382); never snap after it, and

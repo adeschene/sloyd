@@ -1,4 +1,4 @@
-import type { Board, Cut, CutFrom, Dimension, SloydDocument } from './types';
+import type { Board, Cut, CutFrom, Dimension, Region, SloydDocument } from './types';
 import type { Units } from '../units/length';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { boardExtents, endFacing, positionAxisOf, snapStep } from './geometry';
@@ -97,6 +97,14 @@ export interface FingerSet {
 }
 
 const ENDS: [Dimension, CutFrom][] = [['length', 'min'], ['length', 'max'], ['width', 'min'], ['width', 'max']];
+
+/** A finger set's zone (part-local): `[b[dim] − depth, b[dim]]` (max end) or `[0, depth]` (min end) on its `dim`, the whole
+ *  of the other two dimensions; the drawing tags the set's edges by it (joint callouts spec §5). */
+export function fingerSetZone(b: Pick<Board, Dimension>, set: Pick<FingerSet, 'dim' | 'end' | 'depth'>): Region {
+  const r: Region = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] };
+  r[set.dim] = set.end === 'min' ? [0, set.depth] : [b[set.dim] - set.depth, b[set.dim]];
+  return r;
+}
 
 /** Every finger set on the board, in the order length min, length max, width min, width max. */
 export function fingerSets(board: Board): FingerSet[] {

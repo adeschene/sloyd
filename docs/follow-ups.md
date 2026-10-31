@@ -7468,6 +7468,7 @@ it. A callout would need a `partFeatures` entry (a key line through `tenonLine`'
 segments in `drawView`, and `drawingIdentity` kept green (tags never change a segment). A mitered tip already shows the MITER's
 letter (ruling T6a).
 **Status:** open (feature; ask first).
+**Status:** built 2026-10-31 on branch `joint-callouts` (joint callouts spec `2026-10-31-sloyd-joint-callouts-design.md`): a tenon's own edges and silhouettes carry `<part>:tenon:<id>` (a mitered tip keeps its miter's, T6a) and it keys `Round tenon <d> dia × <L> long`, true across its axis; a buried tenon keys on its hidden lines. Closes when the live pass and deploy land.
 
 **458. Wedges, wedge kerfs and pins through a round tenon (spec §2 non-goal).** Staked work wedges the tenon in a kerf from the top
 (the wedge across the grain of the seat) and some joints are pinned or drawbored. None is modelled: a tenon is a plain cylinder, and
@@ -7923,6 +7924,7 @@ needs the recipe, `choose.ts` and the design form's words (fu 322: a new design-
 **502. Dovetail callouts on the Plans sheet (spec §2, §11).** The joint draws on the Plans sheet as geometry, unlabelled (no feature key,
 no tag: `drawView` tags no dovetail segment). A callout would name the slope and count beside the corner.
 **Status:** open (feature-sized).
+**Status:** built 2026-10-31 on branch `joint-callouts` (joint callouts spec): a built dovetail's edges carry `<part>:dovetail:<id>` by its zone, and it keys `Through dovetails, <N> tails, 1:<s>` / `Half-blind dovetails, …, <lap> lap` — no role words, so a corner's two parts share one letter; box joints the same (`Box joint, <N> fingers <w> wide`). Closes when the live pass and deploy land.
 
 **503. A box joint and a dovetail on one part (spec §3.6, §11).** A part with box joints refuses dovetails and a dovetailed part refuses Box
 joint the corners (the plain-stock sentences). A drawer whose back is box-jointed and front dovetailed would need the two planners to share

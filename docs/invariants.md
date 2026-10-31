@@ -1481,8 +1481,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       fills the seat's subtracted bore, so a cut shows two solids). **Snap points**: the tip's centre and the shoulder ring's centre
       ('face-center', on the axis; the shoulder centre sits in wood, inv 16's ring-centre exception), and no sloped-face corners on a
       tenon's round surface (`onTenonSurface`). **Drawings**: lines from the part's edges; only the segments that are the tenon's
-      alone (the sides, silhouettes, the shoulder ring) carry no feature tag; the mitered tip's outline lies in the miter's plane and
-      KEEPS the miter's tag (ruling T6a). No Plans feature callout for a tenon (fu 457). **Part diagrams** (`DiagramTenon`: `end`,
+      alone (the sides, silhouettes, the shoulder ring) carry the TENON's tag, `<part>:tenon:<id>` (`tenonHolding`; silhouettes through
+      `tenonOfViewCurve`, the ONE reader of `tenon/<id>/a|b`); the mitered tip's outline lies in the miter's plane and KEEPS the
+      miter's tag (ruling T6a), which wins. The leg's own square shoulder edge is on no tenon surface and carries none. The tenon is
+      keyed on the Plans sheet (`partFeatures`: `Round tenon <d> dia × <L> long`, true across its axis; joint callouts spec, 2026-10-31,
+      closing fu 457). **Part diagrams** (`DiagramTenon`: `end`,
       `diameter`, `shoulder`, and on a mitered end's side views `tip`, each side's station where its generator meets the miter plane,
       ruling T5d): the end view draws the tenon as a circle at the section's centre; every side view the shoulder line and the two
       sides; a tenoned part with no side view opens the thickness view. **The cut list**: the row's length is the blank, tenon
@@ -1726,6 +1729,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the ONE planned layout over the one shared J span, so they never overlap and leave no gap. Phase: the part whose run axis
       comes first in Z, X, Y takes a FINGER in the start-edge segment (with an even `N` it then has a notch at the other edge;
       `fingerAtMaxOf` is the parity); **Swap fingers** inverts it for every corner.
+    - **On paper (joint callouts spec, 2026-10-31):** every edge of a recognised set's zone (`fingerSetZone`) that no angle cut or band
+      tags, and that lies on no OTHER stock-removing cut's region (the set's own notches are its `cutIds`), carries `<part>:box:<dim>-<end>`, and the set is keyed (`Box joint, <N> fingers <w> wide`, the odd finger only when
+      `oddEnd !== null` — a recognised set's numbers are printed, never compared). A part with no stored cuts skips the recogniser.
     - **The recogniser reads SHAPE, never stored fields** (`fingerSets(board)`, `fingerSetAt`): per length/width end, the
       stock-removing cuts open at that end and spanning the thickness, all the same depth, sorted along `P` with no overlap or gap,
       `N ≥ 5` alternating segments, every one the same width `w` (1e-9) except at most ONE END segment, any width in `(0, 1.25w)`
@@ -1846,8 +1852,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the proof: no fallback was needed). Both describe the same prism. So bodies stay convex, the mesh is WATERTIGHT
       (`dovetailGeometry.test.ts`), `geometryKey` and `boardUVSignature` read the dovetail (inv 15), and every `squareSpan` reader
       skips it as a curve (the cut list's curve lines and signature, the diagram's curve layers, feature keys, `holeFaults`'
-      `intoCurve`); the drawings tag no dovetail segment as a curve because every outline is straight (drawing.ts unchanged, a build
-      ruling: a future arc-bearing joint view would need the exclusion). **One layout per corner, an exact partition**: the two parts'
+      `intoCurve`); the drawings tag no dovetail segment as a curve because every outline is straight (`curveDrawEdges` gives ids to
+      ARC chords only; a future arc-bearing joint view would need the exclusion). Instead every edge of a BUILT dovetail's zone
+      (`dovetailZone`, closed within DRAW_EPS) that no angle cut or band tags, and that lies on no rectangular cut's region (a
+      through groove's edges stay the groove's), carries `<part>:dovetail:<id>`, and the dovetail is keyed on
+      the Plans sheet (`Through dovetails, <N> tails, 1:<s>` / `Half-blind …, <lap> lap`, no role words so a corner's two parts share
+      a letter; joint callouts spec, 2026-10-31, closing fu 502). **One layout per corner, an exact partition**: the two parts'
       world kept pieces inside the corner square fill it exactly and share no volume (to 1e-9: `dovetailGeometry.test.ts`
       across H, N, s, metric and imperial `p`, turned parts, swapped roles and both run dimensions, mutated; half-blind across laps
       too, with the lap slab the pin part's alone, `expectLapSlab`; the planner's tests through

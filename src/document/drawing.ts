@@ -13,8 +13,11 @@ import { geometryBoard, shapedPart } from './profiles';
 import { BAND_SIDES, bandFaults, glueLines, sameSide } from './banding';
 import { faceOutline, sideStretch } from './profilePath';
 import { leanMap, leans } from './lean';
-import { squareSpan } from './curves';
-import { builtTenons, endCutOf, hasTenons, onTenonSurface } from './roundTenons';
+import { builtTenons, endCutOf, hasTenons, onTenonSurface, tenonHolding, tenonOfViewCurve } from './roundTenons';
+import { builtDovetails, dovetailZone } from './dovetails';
+import { fingerSets, fingerSetZone } from './boxJoints';
+import type { Region } from './types';
+import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { partBounds } from './worldBounds';
 
 /**
@@ -225,6 +228,36 @@ function bandTag(planes: readonly BandPlane[], p: readonly number[], q: readonly
   return undefined;
 }
 
+/** A joint's zone on paper (joint callouts spec §5): a BUILT dovetail's or a recognised finger set's part-local zone, its
+ *  tag, and the stock-removing rectangular cuts that are NOT the joint's (a finger set's own notches are `cutIds`; no cut is a
+ *  dovetail's): an edge on one of those is that cut's (a drawer-bottom groove through the joint, inv 62's `cutRunsThrough`),
+ *  never the joint's (final review #1). Read off the STORED part (`builtDovetails`, `fingerSets` judge it); a part with no
+ *  stored cuts has no finger set, so it skips the recogniser. Dovetails first, then finger sets, in their own orders. */
+interface JointZone { zone: Region; tag: string; others: Region[] }
+function jointZones(b: Board): JointZone[] {
+  const built = builtDovetails(b);
+  if (built.length === 0 && b.cuts.length === 0) return [];
+  const cuts = cutsThatRemoveStock(b);
+  const othersThan = (own: ReadonlySet<string>) => cuts.filter((c) => !own.has(c.id)).map((c) => clippedRegion(b, c));
+  const out: JointZone[] = built.length ? (() => {
+    const others = othersThan(new Set());
+    return built.map((d) => ({ zone: dovetailZone(b, d), tag: featureTag(b.id, 'dovetail', d.id), others }));
+  })() : [];
+  if (b.cuts.length > 0) {
+    for (const set of fingerSets(b)) {
+      out.push({ zone: fingerSetZone(b, set), tag: featureTag(b.id, 'box', `${set.dim}-${set.end}`), others: othersThan(new Set(set.cutIds)) });
+    }
+  }
+  return out;
+}
+const inRegion = (z: Region, x: readonly number[]) => [z.length, z.width, z.thickness]
+  .every(([lo, hi], i) => x[i]! >= lo - DRAW_EPS && x[i]! <= hi + DRAW_EPS);
+/** The tag of the first zone holding both board-local ends (closed, within DRAW_EPS) when no other cut's region holds both,
+ *  or undefined. */
+function zoneTag(zones: readonly JointZone[], p: readonly number[], q: readonly number[]): string | undefined {
+  return zones.find((z) => inRegion(z.zone, p) && inRegion(z.zone, q) && !z.others.some((r) => inRegion(r, p) && inRegion(r, q)))?.tag;
+}
+
 /**
  * Splayed legs §6.2: each edge of a LEANING part, board-local (p, q), with its own-wood probe lift (`ownWoodLift`): the
  * faces holding it are those of its bodies whose plane holds both ends (judged board-local, free of the lean's round-trip
@@ -247,7 +280,7 @@ function leanLifts(b: Board, toward: readonly number[]): ((p: readonly number[],
 }
 
 /**
- * Which of a TENONED part's edges are the tenon's (round tenons spec §8: a tenon adds no tags; its callouts are out of scope):
+ * Which of a TENONED part's edges are the tenon's own (joint callouts spec §5: they carry the tenon's tag, `tenonHolding`):
  * one whose two ends lie on a built tenon's round surface (`onTenonSurface`: the shoulder ring, the round side, the tip's
  * ring). That covers every edge of a tenon's view curves (`squareSpan`): a view-curve-only test adds nothing (fix round 1,
  * mutant D2/D3). Null for a tenon-free part, which keeps its path exactly. `b` is the geometry view.
@@ -277,6 +310,7 @@ function tenonEdgeTag(b: Board, p: readonly number[], q: readonly number[]): str
 
 function partSegments(b: Board, toward: readonly number[], bandTypes?: readonly BandType[]): Seg3[] {
   const planes = bandPlanes(b, bandTypes);
+  const zones = jointZones(b);
   b = geometryBoard(b);
   const leanLift = leanLifts(b, toward);
   if (!shapedPart(b)) {
@@ -285,7 +319,7 @@ function partSegments(b: Board, toward: readonly number[], bandTypes?: readonly 
       const lq = local(q);
       const lift = leanLift?.(lp, lq);
       return withTag(lift ? { A: toWorld(b, p), E: toWorld(b, q), lift } : { A: toWorld(b, p), E: toWorld(b, q) },
-        angleTag(b, lp, lq) ?? (planes.length ? bandTag(planes, lp, lq) : undefined));
+        angleTag(b, lp, lq) ?? (planes.length ? bandTag(planes, lp, lq) : undefined) ?? (zones.length ? zoneTag(zones, lp, lq) : undefined));
     });
   }
   const W = (p: readonly number[]) => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
@@ -296,10 +330,12 @@ function partSegments(b: Board, toward: readonly number[], bandTypes?: readonly 
   return curveDrawEdges(b).map((e, i) => {
     const A = W(e.p);
     const E = W(e.q);
-    // A round tenon's edges carry no tag of their own (round tenons spec §8: no callouts), decided BEFORE the curve tag;
-    // only a mitered tip's ring keeps its miter's (ruling T6a).
-    const tag = untagged?.(e.p, e.q) ? tenonEdgeTag(b, e.p, e.q)
-      : e.curve ? featureTag(b.id, 'curve', e.curve) : angleTag(b, e.p, e.q) ?? (planes.length ? bandTag(planes, e.p, e.q) : undefined);
+    // A round tenon's own edges carry its tag (joint callouts spec §5), decided BEFORE the curve tag; a mitered tip's ring
+    // keeps its miter's (ruling T6a). Any other edge: curve, angle cut, band, then a joint's zone (dovetail, box joint).
+    const tenon = untagged?.(e.p, e.q) ? tenonHolding(b, e.p, e.q) : null;
+    const tag = untagged?.(e.p, e.q) ? tenonEdgeTag(b, e.p, e.q) ?? (tenon ? featureTag(b.id, 'tenon', tenon.id) : undefined)
+      : e.curve ? featureTag(b.id, 'curve', e.curve)
+        : angleTag(b, e.p, e.q) ?? (planes.length ? bandTag(planes, e.p, e.q) : undefined) ?? (zones.length ? zoneTag(zones, e.p, e.q) : undefined);
     // A leaning part's edge no outline face lifts (a level cut's face) takes its own-wood lift (splayed legs §6.2).
     const lift = lifts[i] ?? leanLift?.(e.p, e.q);
     if (!e.path) return withTag(lift ? { A, E, lift } : { A, E }, tag);
@@ -405,12 +441,14 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
     if (section && !keptBox(boardBox(b, off), section)) continue;
     // Board edges (invariant 16) and hole lines (holes spec §3.4): one list, one hidden-line pass, the same occluders —
     // the hole-free bodies, so a through-bore's far rim seen down its axis is hidden (spec §3.4, pinned by test).
-    const views = hasTenons(b) ? new Set(geometryBoard(b).curves.filter(squareSpan).map((c) => c.id)) : null;
     const segments: Seg3[] = [
       ...partSegments(b, view.toward, bandTypes),
       ...holeDrawingTagged(b, view.toward, visibleOnly).map(({ A, E, row }) => ({ A, E, feature: featureTag(b.id, 'hole', row) })),
-      // A round tenon's silhouettes (its round side) carry no tag (spec §8), as its edges.
-      ...silhouetteLines(b, view.toward).map(({ curve, ...s }) => (views?.has(curve) ? s : { ...s, feature: featureTag(b.id, 'curve', curve) })),
+      // A round tenon's silhouettes (its round side) carry the tenon's tag, as its edges (joint callouts spec §5).
+      ...silhouetteLines(b, view.toward).map(({ curve, ...s }) => {
+        const tenon = tenonOfViewCurve(curve);
+        return { ...s, feature: tenon !== null ? featureTag(b.id, 'tenon', tenon) : featureTag(b.id, 'curve', curve) };
+      }),
       // Profile runs a2: a stopped profile's run-outs outline themselves by facet-chain silhouettes; b1: so does a swept
       // profile's surface (none on any other part).
       ...profileSilhouettes(b, view.toward).map(({ curve, ...s }) => ({ ...s, feature: featureTag(b.id, 'curve', curve) })),
