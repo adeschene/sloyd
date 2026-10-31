@@ -17,6 +17,11 @@ const NO_LIMITS: DesignLimits = { width: null, depth: null, height: null, maxPar
 const BOUND_MS = 40;
 
 describe('design checks on a curved table', () => {
+  it('the fixture is curved as it claims (final review M2): an inert curve path cannot pass fast', () => {
+    const curves = Object.fromEntries(hallTable().boards.map((b) => [b.name, b.curves.length]));
+    expect(curves).toEqual({ 'Leg FL': 0, 'Leg FR': 0, 'Leg BL': 0, 'Leg BR': 0, 'Apron F': 1, 'Apron B': 0, 'Apron L': 1, 'Apron R': 0, Top: 4 });
+  });
+
   it(`take under ${BOUND_MS} ms (minimum of 9)`, () => {
     const times: number[] = [];
     for (let i = 0; i < 9; i++) {
