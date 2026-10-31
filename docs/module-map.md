@@ -96,7 +96,7 @@ src/
 │   │                     spans, the parts as WORLD parts, link post-condition) and applyBoxJoints (writeBackParts, keepWorld); boxJoints.test.ts.
 │   │                     Since dovetails: the box-joint KIND (`JointKind`) of cornerPlan.ts's shared planner (the corner finding, run-out,
 │   │                     region refusals and linked-Shape planning moved there unchanged); featureOf refuses a dovetailed part (`dovetails`,
-│   │                     read from the leaf dovetailModel.ts)
+│   │                     read from the leaf dovetailModel.ts); fingerSetZone (a set's part-local zone: the drawing's box-joint tag, joint callouts)
 │   ├── fingerParity.ts   Box joints' even-N parity (fingerAtMaxOf), a leaf importing nothing, read by boxJoints.ts and boxJointText.ts
 │   ├── boxJointText.ts   THE box joints words (→ units: it produces strings), verbatim: the refusals (boxCutInTheWay … boxLinkSplit), the
 │   │                     success lines (boxJointedLines, boxLengthLine), fingerSetLine (the cut list's and the diagram's), the joinery
@@ -130,7 +130,8 @@ src/
 │   │                     builtDovetails (THE "which build" list, memoised per board object, frozen), mirrorDovetails / lowerDovetails (inv
 │   │                     44: flag flips), dovetailViewCurves (the waste as square-span view curves, ids `dovetail/<id>/<k>`; appended by
 │   │                     profiles.ts' geometryBoard; a half-blind pins outline runs from the LAP PLANE to the inside face), dovetailCorners (snap corners at
-│   │                     the outside plane; a half-blind pin's on the lap plane), dovetailZones / dovetailZoneRefusal
+│   │                     the outside plane; a half-blind pin's on the lap plane), dovetailZones (over dovetailZone, one entry's zone; the
+│   │                     drawing tags a BUILT dovetail's edges by it, joint callouts) / dovetailZoneRefusal
 │   │                     / dovetailCutRefusal (spec §3.6: a cut or hole reaching a dovetailed end; a through groove exempt by
 │   │                     cutRunsThrough), and the dovetail KIND of cornerPlan.ts: dovetailPlan (every refusal in order; Auto, re-plan G3,
 │   │                     Swap; DovetailOptions `joint` 'keep' | 'through' | 'half-blind' and `lap`, both optional; `corners[].lap`) and
@@ -247,7 +248,8 @@ src/
 │   │                     addedTenonFaults (the edit rule), defaultTenon (spec §4; a `metric` boolean, not Units), builtTenons (THE list
 │   │                     of tenons that build: fault-free, memoised per board object, frozen), onTenonSurface (snapPoints: no sloped-face
 │   │                     corners on the round side), tenonViewCurves (the waste as two overlapping square-span view curves, ids
-│   │                     `tenon/<id>/a|b`; appended by profiles.ts' geometryBoard)
+│   │                     `tenon/<id>/a|b`; appended by profiles.ts' geometryBoard); joint callouts: tenonHolding (the built tenon whose
+│   │                     round surface holds an edge: the drawing's tenon tag) and tenonOfViewCurve (THE one reader of the view-curve id)
 │   ├── tenonJoints.ts    THE tenon joint (round tenons §5, invs 38, 39): seatedIn (builds, single bore, same diameter, boreAlongAxis,
 │   │                     enters by > TOUCH, a blind bottom not passed by the tip's FURTHEST point, tipFarthest — exported; a compound tip's
 │   │                     max(0, centre − r·hypot(k, rise)), inv 59), tenonJoints (every seated
@@ -640,7 +642,8 @@ src/
 │   │                     takes the box path, its normals turned by the lean, its edges lifted (leanLifts → curveDrawing's
 │   │                     ownWoodLift), boardBox from partBounds (inv 47, 57); joint tags (joint callouts §5): a tenon's own edges
 │   │                     `tenonHolding`'s tenon (T6a's miter tag wins), its silhouettes `tenonOfViewCurve`'s; a built dovetail's and a
-│   │                     finger set's edges by zone (`jointZones`/`zoneTag`: `dovetailZone`, `fingerSetZone`), after angle cut and band
+│   │                     finger set's edges by zone (`jointZones`/`zoneTag`: `dovetailZone`, `fingerSetZone`), after angle cut and band, never an
+│   │                     edge on another stock-removing cut's clipped region (a through groove stays the groove's; a set's own `cutIds` excepted)
 │   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted), EXPLODE_SPREAD/INNER
 │   ├── sectionView.ts    section views on the Plans sheet (fu 256): sectionViewOf (flipped = the proper opposite view), markedView,
 │   │                     sectionTitle (→ units; from the piece's own min), cuttingLine (null off the piece), hatchPatterns (touching
@@ -952,7 +955,7 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
 - **`featureKeys.ts` / `planKeys.ts`** (feature callouts): a key line is built only in `partFeatures` (its sources: the tree), never in the panel. A tag sits only on a segment `drawView` tagged for its feature (inv 16); tagging never changes a segment, its order
   or the visible/hidden split (`drawingIdentity.test` hashes the drawing with tags stripped). Angle cuts are tagged by
   plane membership (`keptHalfSpace`'s plane is `n·x + d = 0`), so `bodyEdges` is untouched. Joints (joint callouts) are tagged too: a
-  tenon by its round surface, a dovetail and a box joint by their zone — never by a curve id (dovetail outlines are straight). A part's features are keyed by the innermost
+  tenon by its round surface, a dovetail and a box joint by their zone — never by a curve id (dovetail outlines are straight), and never an edge on another cut's region (a through groove stays the groove's). A part's features are keyed by the innermost
   LISTED assembly's trio (`keyed`), so each feature once per sheet (view order, merging and pushing: the tree).
 - **`pocket.ts`**: `pocketFor` stores each of its OWN numbers within EPS of a 1/64" or 0.1 mm grid point AS that point's float
   (`onGrid`, dyadic first; fu 216; why: the tree). A `storedAsShape` re-store after it is off-grid but deterministic (fu 382); never snap after it, and

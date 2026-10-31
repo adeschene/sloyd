@@ -8,7 +8,13 @@
 
 **Tech Stack:** TypeScript, Vitest, React (PlansSheet), the existing `drawView` pipeline.
 
-**Spec:** `docs/superpowers/specs/2026-10-31-sloyd-joint-callouts-design.md` (approved 2026-10-31). Base commit: the commit that adds this plan. Read it, and the callouts spec it extends (`2026-10-16-sloyd-feature-callouts-design.md`), before Task 1.
+**Spec:** `docs/superpowers/specs/2026-10-31-sloyd-joint-callouts-design.md` (approved 2026-10-31). Base commit: the commit that adds this plan.
+
+**Status (close-out, 2026-10-31):** executed inline (Native); all four tasks done; MERGED `c96a1985` and DEPLOYED (`index-DzHegPcG.js`).
+Where the build departed from this plan (the spec's Amended (build) A1–A3, approved): dovetails are tagged by ZONE (`dovetailZone`), not by
+a `dovetailOfViewCurve` id, which is not built; the shoulder test covers the RING only (A2); the Task 1 hole-row test was replaced by groove
+tests after the final review (a rectangular cut's edges in a joint's zone stay the cut's); Task 3's buried tenon gained a rung-along-Z twin, and
+its joint-free key-plan literal was skipped (covered by the hash-pinned drawings). Deferred minors: fu 637. Read it, and the callouts spec it extends (`2026-10-16-sloyd-feature-callouts-design.md`), before Task 1.
 
 ## Global Constraints
 

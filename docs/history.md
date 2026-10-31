@@ -7822,3 +7822,4 @@ the Not-shown note, and the end face's outline counted in a box joint's zone. Bu
   Front. A rung along Z, true in Side, does.
 - **Live**, in the user's Chrome over four projects made through the storage seam (`activate: false`): every check passed. Each
   drawer corner shows two same-letter tags close together (fu 638, the user's eye).
+- **Closed out:** the user approved Amended (build) A1–A3 the same day; deployed `c96a1985`, `index-DzHegPcG.js`.

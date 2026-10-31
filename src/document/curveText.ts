@@ -274,7 +274,8 @@ export function curveLineEntries(board: Board, units: Units): { ids: string[]; t
   // Q7: curves, then straight profiles (the view's curves, in that order), then swept profiles, each in stored order.
   return [
     // A round tenon's view curves (`squareSpan`) are its drawing, not curve cuts: no line (its own `tenonLine` is the bench
-    // line), so no cut-list line, Plans feature key or diagram note either (round tenons spec §8; rulings T4b, T5a). Judged
+    // line), so no cut-list line, curve key on the Plans sheet or diagram note either (round tenons spec §8; rulings T4b, T5a;
+    // the tenon keys itself as a tenon, `featureKeys.ts` `jointFeatures`, joint callouts spec §3). Judged
     // here, not by removing them from `board`: every other line is read off the whole view, as before.
     ...board.curves.flatMap((c) => (skip.has(c) || squareSpan(c) ? [] : [collapsed.get(c) ?? { ids: [c.id], text: curveLine(board, c, units) }])),
     ...(board.profiles ?? []).map((p) => ({ ids: [p.id], text: sweptLine(board, p, units) })),

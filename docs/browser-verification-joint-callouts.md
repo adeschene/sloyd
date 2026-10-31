@@ -21,6 +21,10 @@ Screenshots are in the job scratchpad, which is not durable: `/home/alec/.claude
 | 6 | Console | PASS: 0 errors (reload, then the Plans sheet) |
 | 7 | A joint-free sheet is unchanged | PASS by test, not live: `drawing.test`'s hash test (tags included) is unedited and green, and `featureKeys.test` pins joint-free features |
 
+**After this pass**, the final review's fix (`0dd77a0f`: a groove through a joint's end keeps the groove's tag, never the joint's) landed.
+It is pinned by unit tests (`drawingJoints.test.ts`) and was not re-checked live. None of the four test projects carries a groove, so
+nothing above changes.
+
 ## Owed to the user's eye
 
 - **Corner crowding.** The two parts at a corner key separately: the anchors come from different part centres, so they
