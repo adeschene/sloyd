@@ -7,6 +7,8 @@ import { trioDrawings } from './PlanFigure';
 import { createBoard } from '../document/document';
 import type { BandType, Board } from '../document/types';
 import { KEY_LEADER, chooseView, letterOf, planKeys, type KeyView } from './planKeys';
+import { boxJointedDrawer, dovetailedDrawer, tenonedLeg } from '../document/jointCalloutFixtures';
+import { worldParts } from '../document/tree';
 
 const seg = (a: [number, number], b: [number, number], part: string, feature?: string): Seg2 => (feature ? { a, b, part, feature } : { a, b, part });
 const drawing = (visible: Seg2[], hidden: Seg2[] = []): Drawing => ({ visible, hidden, bounds: { min: [0, 0], max: [10, 10] } });
@@ -181,5 +183,64 @@ describe('a tenoned leg with a mitered tip (round tenons spec §8; ruling T6a)',
     const kv = views(drawView([leg], TOP), drawView([leg], FRONT), drawView([leg], SIDE));
     for (const f of fs) expect(chooseView(f, kv), f.key).not.toBeNull();
     expect(planKeys(fs, kv, 10, { width: 1000, height: 1000 }).notShown).toEqual([]);
+  });
+});
+
+describe('joint callouts on the trio (joint callouts spec §3, §6, §9)', () => {
+  const NO_BANDS: BandType[] = [];
+  const trio = (parts: readonly Board[]) => {
+    const [front, side, plan] = trioDrawings(parts, NO_BANDS);
+    return views(plan, front, side);
+  };
+  const keyOf = (parts: readonly Board[]) => {
+    const fs = parts.flatMap((b) => partFeatures(b, IMPERIAL));
+    return { fs, kv: trio(parts), plan: planKeys(fs, trio(parts), 10, { width: 2000, height: 2000 }) };
+  };
+
+  it('a dovetailed drawer keys its dovetails under one letter', () => {
+    const { plan } = keyOf(worldParts(dovetailedDrawer()));
+    const lines = plan.lines.filter((l) => l.text.startsWith('Through dovetails'));
+    expect(lines.map((l) => [l.text, l.count])).toEqual([['Through dovetails, 3 tails, 1:8', 8]]);
+    expect(plan.tags.filter((t) => t.letter === lines[0]!.letter).length).toBeGreaterThan(0);
+    expect(plan.notShown).toEqual([]);
+  });
+
+  it('a box-jointed drawer keys its box joints under one letter', () => {
+    const { plan } = keyOf(worldParts(boxJointedDrawer()));
+    const lines = plan.lines.filter((l) => l.text.startsWith('Box joint'));
+    expect(lines.map((l) => [l.text, l.count])).toEqual([['Box joint, 8 fingers 1/2" wide', 8]]);
+    expect(plan.notShown).toEqual([]);
+  });
+
+  it('a tenon buried in a seat is keyed on hidden lines, in FRONT', () => {
+    // The tenon runs y 17–20; the seat's top is at y 21, so the tenon is hidden in every view, the tip included.
+    const leg = tenonedLeg();
+    const seat = createBoard({ id: 'S', name: 'Seat', length: 14, width: 14, thickness: 4, posture: 'flat', position: [-6, 17, -6] });
+    const { fs, kv, plan } = keyOf([leg, seat]);
+    const tenon = fs.find((f) => f.key === 'L:tenon:t')!;
+    for (const v of kv) expect(v.d.visible.some((s) => s.feature === 'L:tenon:t'), v.view.title).toBe(false);
+    expect(kv.some((v) => v.d.hidden.some((s) => s.feature === 'L:tenon:t'))).toBe(true);
+    // FRONT is index 1 (views: Plan, Front, Side); true and hidden (callouts §2.3 step 3), ties Front first.
+    expect(chooseView(tenon, kv)).toEqual({ i: 1, hidden: true });
+    expect(plan.lines.map((l) => l.text)).toContain('Round tenon 1" dia × 3" long');
+    expect(plan.notShown).toEqual([]);
+  });
+
+  it('a buried tenon on a rung along Z is keyed in its true view, SIDE, not the fallback Front', () => {
+    // On edge turned 90: length on Z (0..20), reversed, so the max-end tenon sits at z 0..3; a flat block x −6..8, y −6..8,
+    // z −1..3 buries it. The
+    // tenon is true across its axis: SIDE and Plan, never Front; with no true direction step 4 would fall to Front.
+    const rung = { ...createBoard({ id: 'R', name: 'Rung', length: 20, width: 2, thickness: 2, posture: 'on-edge', rotation: 90, position: [0, 0, 0] }),
+      tenons: [{ id: 't', end: 'max' as const, diameter: 1, length: 3 }] };
+    const block = createBoard({ id: 'K', name: 'Block', length: 14, width: 4, thickness: 14, posture: 'flat', position: [-6, -6, -1] });
+    const { fs, kv } = keyOf([rung, block]);
+    for (const v of kv) expect(v.d.visible.some((s) => s.feature === 'R:tenon:t'), v.view.title).toBe(false);
+    expect(chooseView(fs.find((f) => f.key === 'R:tenon:t')!, kv)).toEqual({ i: 2, hidden: true });
+  });
+
+  it('a faulted tenon is listed as not shown, with the suffix', () => {
+    const { plan } = keyOf([tenonedLeg({ diameter: 3 })]);
+    expect(plan.notShown).toEqual(['Round tenon 3" dia × 3" long — check the cut list']);
+    expect(plan.lines.map((l) => l.text)).not.toContain('Round tenon 3" dia × 3" long — check the cut list');
   });
 });
