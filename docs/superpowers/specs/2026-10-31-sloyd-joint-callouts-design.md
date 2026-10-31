@@ -2,7 +2,7 @@
 
 Date: 2026-10-31. Follow-ups 457 (round tenon callouts) and 502 (dovetail callouts), and box joints, which have no follow-up of
 their own (fu 502's twin). Extends the feature callouts round (`2026-10-16-sloyd-feature-callouts-design.md`, "the callouts
-spec" below); every rule there holds unless this document says otherwise. Status: awaiting the user's review of this document.
+spec" below); every rule there holds unless this document says otherwise. Status: approved by the user 2026-10-31; deployed `c96a1985` (`index-DzHegPcG.js`).
 
 The user chose this round from the residue (2026-10-31) and skipped the brainstorm questions: every decision below not quoted
 from an earlier ruling is **Claude's call**, listed in §8 for review.
