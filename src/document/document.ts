@@ -19,7 +19,7 @@ import { withTenons } from './roundTenons';
 import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
 import { PROFILE_KINDS, profileOf, profileAsymmetric, canonicalRun } from './profiles';
-import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, segmentsCross, twiceArea } from './curves';
+import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, halfCircleSlack, segmentsCross, twiceArea } from './curves';
 import { clamp, mirrorCutAlong } from './mirrorCut';
 import { dropUnresolved, repairTree } from './treeRepair';
 import { positionAxisOf, horizontalOf } from './geometry';
@@ -706,8 +706,8 @@ function validateCurveCuts(raw: unknown, seen: Set<string> = new Set()): CurveCu
         // span / 2 against a chord of (start + span) − start) is held to the bound, never dropped; anything further
         // past it is malformed.
         // The rounding is half an ulp of the coordinates (a chord of (start + span) − start), so it scales with them.
-        const scale = Math.max(chord, Math.abs(at[0]), Math.abs(at[1]), Math.abs(to[0]), Math.abs(to[1]));
-        const ulps = (x: number) => x <= 4 * Number.EPSILON * scale;
+        const slack = halfCircleSlack(at, to);
+        const ulps = (x: number) => x <= slack;
         if (hasRise) {
           if (!finite(s.rise) || s.rise <= 0) { ok = false; break; }
           if (s.rise > chord / 2 && !ulps(s.rise - chord / 2)) { ok = false; break; }

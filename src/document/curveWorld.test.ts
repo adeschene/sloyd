@@ -150,6 +150,13 @@ describe('curvesFor: the spec\'s words', () => {
     ]);
   });
 
+  it('turned 180: world stations from the far end, by hand', () => {
+    // A half turn about y reverses x (and z): the arch at length 3..7 from the length's min end sits at x = 30 − 7 .. 30 − 3.
+    // The width stays on y, so its min side is still -y; the through axis is written +z.
+    const b = { ...apron({ rotation: 180 }), curves: withIds([arch({ start: 3, span: 4, rise: 1 })]) };
+    expect(worldCurves(b)).toEqual([{ kind: 'arch', dirs: ['-y', '+z'], values: [23, 27, 1] }]);
+  });
+
   it('the stored start is measured from the NEARER end', () => {
     expect(store(apron(), [ARCH([20, 27, 1])])).toEqual([
       archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'max', start: 3, span: 7, rise: 1 }),
@@ -263,6 +270,16 @@ describe('curvesFor: shape faults (spec §4.1), each the loader\'s drop rule or 
   it('a bow\'s rise over half its length', () => {
     expect(faultOf(b, [{ kind: 'bow', dirs: ['-y', '+z'], values: [16] }])).toBe('has a bow whose rise 16 is more than half its length 30');
   });
+  it('a rise past half the stored chord by the loader\'s slack is kept and held to the bound, as the loader keeps it', () => {
+    // Written span 9 − 3.004 (not a notch by the written-span rule); stored span 9 − 3 = 6, chord 6; rise one ulp over 3.
+    const over = 3 + 2 * Number.EPSILON;
+    expect(over).toBeGreaterThan(3);
+    const [c] = store(b, [ARCH([3.004, 9, over])], new Set([over]));
+    expect(archFields(c!)).toMatchObject({ start: 3, span: 6, rise: 3 });
+    expect(loaded(b, [c!])).toEqual([c]);
+    const bowOver = 15 + 4 * Number.EPSILON;
+    expect(bowFields(store(b, [{ kind: 'bow', dirs: ['-y', '+z'], values: [bowOver] }], new Set([bowOver]))[0]!)).toMatchObject({ span: 30, rise: 15 });
+  });
   it('a rise of exactly half the span is a notch, not a fault', () => {
     expect(curveKindChoice(store(b, [ARCH([3, 9, 3])])[0]!)).toBe('notch');
   });
@@ -325,6 +342,17 @@ describe('sameWorldCurve', () => {
     const span = 5 + 1 / 7;
     const fromMin = arch({ start: 1 / 3, span, rise: 0.3 });
     const fromMax = arch({ from: 'max', start: 20 - (1 / 3 + span), span, rise: 0.3 });
+    for (const p of POSTURES) for (const r of TURNS) expect(sameWorldCurve(fromMin, fromMax, posed(chiralCurved(p), r)), `${p} ${r}`).toBe(true);
+  });
+
+  it.each([2, 3, 39])('a whole-mm notch at %s mm from either end matches in every pose (its rise is half a chord an ulp apart)', (mm) => {
+    const a = mm / 25.4;
+    const fromMin = arch({ start: a, span: 2, rise: 1 });
+    const fromMax = arch({ from: 'max', start: 20 - (a + 2), span: 2, rise: 1 });
+    expect(curveKindChoice(fromMin)).toBe('notch');
+    expect(curveKindChoice(fromMax)).toBe('notch');
+    const riseOf = (c: Curve) => (c.segments[0] as { rise: number }).rise;
+    expect(riseOf(fromMin)).not.toBe(riseOf(fromMax));
     for (const p of POSTURES) for (const r of TURNS) expect(sameWorldCurve(fromMin, fromMax, posed(chiralCurved(p), r)), `${p} ${r}`).toBe(true);
   });
 

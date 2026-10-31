@@ -1,6 +1,6 @@
 import type { Board, CurveCut, CutFrom, Dimension } from './types';
 import { axisDimensions, fromWorldOffset, toWorldOffset } from './geometry';
-import { CURVE_EPS, archCurve, archFields, bowCurve, bowFields, cornerCurve, cornerFields, curveValues, deriveCurveKind, uvDims } from './curves';
+import { CURVE_EPS, archCurve, halfCircleSlack, archFields, bowCurve, bowFields, cornerCurve, cornerFields, curveValues, deriveCurveKind, uvDims } from './curves';
 import { holeSnap } from './holeWorld';
 import { profileOf } from './profiles';
 import { DIRS, dirToLocal, localToDir } from './taperWorld';
@@ -29,11 +29,21 @@ const STATION_EPS = 1e-9;
 const article = (k: WorldCurve['kind']) => (k === 'arch' ? 'an' : 'a');
 /** The dimension of `b` on the world axis neither `p` nor `q` lies on. */
 const thirdDim = (b: Board, p: Dir, q: Dir): Dimension => axisDimensions(b)[3 - axisOf(p) - axisOf(q)]!;
-/** The loader's half-circle rule (`validateCurveCuts`), exact, on a STORED arc from `at`: no chord, or a rise over half it. */
-const pastHalf = (at: readonly [number, number], to: readonly [number, number], rise: number) => {
-  const chord = Math.hypot(to[0] - at[0], to[1] - at[1]);
-  return { chord, zero: chord <= CURVE_EPS, over: rise > chord / 2 };
-};
+/**
+ * The loader's half-circle rule (`validateCurveCuts`) on segment `i` of a STORED curve (an arc with a rise): `zero` (no
+ * chord) and `over` (a rise past half the chord by more than `halfCircleSlack`) drop it; a rise past it by no more is
+ * HELD to the bound, as the loader holds it, so `curve` is what a load would keep.
+ */
+function halfCircle(c: Curve, i: number): { zero: boolean; over: boolean; curve: Curve } {
+  const at = i === 0 ? c.start : c.segments[i - 1]!.to;
+  const a = c.segments[i]!;
+  const rise = a.type === 'arc' ? a.rise! : 0;
+  const chord = Math.hypot(a.to[0] - at[0], a.to[1] - at[1]);
+  const past = rise - chord / 2;
+  const over = past > 0 && past > halfCircleSlack(at, a.to);
+  const held = past > 0 && !over ? { ...c, segments: c.segments.map((s, k) => (k === i ? { ...s, rise: chord / 2 } as typeof s : s)) } : c;
+  return { zero: chord <= CURVE_EPS, over, curve: held };
+}
 
 /**
  * Design curves → stored curves on `b` (oriented), sorted by `sortCurves`; or the first SHAPE fault, as a phrase the caller
@@ -57,7 +67,8 @@ const pastHalf = (at: readonly [number, number], to: readonly [number, number], 
  *   `uvDims(through)`), and it cuts through the third dimension.
  *
  * `rise` and `radius` take the hole grid unless in `exact`. The shape faults are exactly the loader's drop rules
- * (`validateCurveCuts`: a non-finite number, `rise ≤ 0`, a rise over half the STORED chord, `radius ≤ 0`, a zero chord),
+ * (`validateCurveCuts`: a non-finite number, `rise ≤ 0`, a rise over half the STORED chord by more than the loader's
+ * `halfCircleSlack` — a rise within it is held to the bound, as the loader holds it — `radius ≤ 0`, a zero chord),
  * judged on the STORED values, so every stored curve survives an echo; plus the design-form rules: a direction not in
  * DIRS, `edge` and through on one axis, a corner's two faces on one axis, an arch with `end ≤ start`, and any curve the
  * loader would move into `profiles` (`profileOf`: a corner through the length or width is a full-length roundover). A fault quotes the
@@ -114,11 +125,10 @@ export function curvesFor(b: Board, entries: readonly WorldCurve[], exact?: Read
       const rise = snap(e.values[0]!);
       if (!Number.isFinite(rise)) return tooLarge;
       if (!(rise > 0)) return { fault: `${an} whose rise ${rise} is not above 0` };
-      const c = bowCurve({ through, along, side, span: L, rise });
-      const a = c.segments[1]!;
-      // The arc runs from the first line's end; judged on the stored numbers, as the loader does.
-      if (a.type === 'arc' && pastHalf(c.segments[0]!.to, a.to, a.rise!).over) return { fault: `${an} whose rise ${rise} is more than half its length ${L}` };
-      const bad = push(c);
+      // The arc is segment 1, from the first line's end; judged on the stored numbers, as the loader does.
+      const judged = halfCircle(bowCurve({ through, along, side, span: L, rise }), 1);
+      if (judged.over) return { fault: `${an} whose rise ${rise} is more than half its length ${L}` };
+      const bad = push(judged.curve);
       if (bad) return bad;
       continue;
     }
@@ -143,11 +153,10 @@ export function curvesFor(b: Board, entries: readonly WorldCurve[], exact?: Read
     // even when the two stations snapped to different grids (38 mm and 3.5 in).
     const notch = Math.abs(rawRise - (we - ws) / 2) <= NOTCH_NOISE;
     const c = archCurve({ through, along, side, from, start, span, rise: notch ? span / 2 : rise });
-    const a = c.segments[0]!;
-    const judged = pastHalf(c.start, a.to, a.type === 'arc' ? a.rise! : 0);
+    const judged = halfCircle(c, 0);
     if (judged.zero) return { fault: `${an} whose span from ${ws} to ${we} rounds to 0` };
     if (judged.over) return { fault: `${an} whose rise ${rise} is more than half its span ${span}` };
-    const bad = push(c);
+    const bad = push(judged.curve);
     if (bad) return bad;
   }
   return { curves: sortCurves(out) };
@@ -226,7 +235,8 @@ export function worldCurves(b: Board): WorldCurve[] | null {
 
 /**
  * The same curve in WORLD words (spec §4.3): `a`'s design form on `aBoard` equals `c`'s on `board` — kind and directions
- * exactly, an arch's stations within 1e-9, `rise`/`radius` exactly. Never `sameCurve` on the stored fields: an arch's
+ * exactly, an arch's stations and rise within 1e-9 (a notch's rise is half its stored chord), a bow's rise and a corner's
+ * radius exactly. Never `sameCurve` on the stored fields: an arch's
  * `from` is not in the design form. False when either has no design form (carried, never matched). `aBoard` (default
  * `board`) is the part `a` is read on: Refine passes the ORIGINAL part (AI-profiles Ruling 10; a bow is matched on the new
  * part only, B6 — the caller's rule).
@@ -236,7 +246,8 @@ export function sameWorldCurve(a: Curve, c: Curve, board: Board, aBoard: Board =
   const y = worldOf(board, c);
   if (!x || !y || x.kind !== y.kind || x.dirs[0] !== y.dirs[0] || x.dirs[1] !== y.dirs[1]) return false;
   if (x.kind !== 'arch') return x.values[0] === y.values[0];
-  return Math.abs(x.values[0]! - y.values[0]!) <= STATION_EPS && Math.abs(x.values[1]! - y.values[1]!) <= STATION_EPS && x.values[2] === y.values[2];
+  // The rise too: a notch's is half its STORED chord, which differs by an ulp between a from-min and a from-max encoding.
+  return x.values.every((v, i) => Math.abs(v - y.values[i]!) <= STATION_EPS);
 }
 
 /** A part whose curves are CARRIED (spec §4.2): it has curves and at least one has no design form. */

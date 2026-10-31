@@ -62,6 +62,17 @@ export function copyCurve(c: CurveCut): CurveCut {
   return { ...c, start: [c.start[0], c.start[1]], segments: c.segments.map((s) => ({ ...s, to: [s.to[0], s.to[1]] }) as CurveSegment) };
 }
 
+/**
+ * The loader's slack past a half circle (`validateCurveCuts`), for an arc from `at` to `to`: a rise over half its chord
+ * (or a radius under it) by no more than this is HELD to the bound, never dropped. The rounding is half an ulp of the
+ * coordinates (a chord of (start + span) − start), so it scales with them. Shared so the loader and curveWorld's shape
+ * faults cannot disagree.
+ */
+export function halfCircleSlack(at: readonly [number, number], to: readonly [number, number]): number {
+  const chord = Math.hypot(to[0] - at[0], to[1] - at[1]);
+  return 4 * Number.EPSILON * Math.max(chord, Math.abs(at[0]), Math.abs(at[1]), Math.abs(to[0]), Math.abs(to[1]));
+}
+
 /** u and v of a cut through `through`: the other two dimensions, in DIMENSION_ORDER. */
 export function uvDims(through: Dimension): [Dimension, Dimension] {
   return DIMENSION_ORDER.filter((d) => d !== through) as [Dimension, Dimension];
