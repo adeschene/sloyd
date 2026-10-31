@@ -318,7 +318,7 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
     if (!allowTop) return false;
     const o = c.other;
     // `o` never leans here (a leaning part's contacts are rests, filtered out above), so its box is its floor test — its
-    // trimmed wood when it has a built tenon (`stands`, ruling T7f).
+    // trimmed wood when it has a built tenon or a curve (`stands`, ruling T7f and the curved-part floor test).
     return (stands ? stands[o]! : boxes[o].min[1] <= TOUCH) || (groundedWithout(i).has(o) && isHeld(o, boxes, contacts, i, false, groundedWithout, lean, partners, stands));
   });
 }
