@@ -580,7 +580,7 @@ This list is the triage's open set — when an entry's status changes, change it
 - **Feature-sized (need a spec):** the set (schema bumps 253, 265; hardware 404–407; angle cuts, holes, curves 364–366, banding, splayed legs, stretchers, round tenons, square-set legs, box joints, dovetails, half-blind, weight, stretch, glue-ups, cam-and-bolt, counterbores, construction lines, selectable guides) with each number and its ask-first marks: `docs/follow-ups.md`, "Feature-sized set (moved from CLAUDE.md)". Ask first for any marked so.
 - **Owed to the user, not code:** by eye — counterbores (listed in its spec's *Amended (build)* block), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
-  (Brave, metric margin), 402(2), joint callouts; joint callouts' corner tags (638) and spec Amended (build) A1–A3; paid runs 172, 177. 336's grain seam waits for a texture/shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
+  (Brave, metric margin), 402(2), joint callouts; joint callouts' corner tags (638); paid runs 172, 177. 336's grain seam waits for a texture/shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **Open by decision:** 585 (guide points stay delete-and-replace, fu 130), 147, 163's residue (do not re-open unasked), 176, 207, 225,
   232, 241, 295, 315 (needs 232), 349 (ask first), 389 (ask first), 393(2) (left as is 2026-10-19), 396, 397 and 408 (only

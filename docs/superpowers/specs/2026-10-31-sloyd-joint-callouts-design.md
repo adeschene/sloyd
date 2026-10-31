@@ -164,7 +164,7 @@ Every new test fails before its code exists or is mutated (house rule; fu 155).
 One chunk: key lines (§4), then tagging (§5), then the view directions (§6), then the sheet tests and the live pass. Closes fu
 457 and 502 or leaves residue in new follow-ups (637 on).
 
-## Amended (build), 2026-10-31 — awaiting the user's approval
+## Amended (build), 2026-10-31 — APPROVED by the user 2026-10-31 ("approve A1–A3")
 
 - **A1 Dovetails are tagged by ZONE, not by curve id (§5).** `curveDrawEdges` gives an id to ARC chords only, and a dovetail's
   outline is all straight lines, so no edge carries `dovetail/<id>/<k>` (inv 62's full text already said the drawings tag no dovetail
