@@ -5443,6 +5443,7 @@ Tape tool and nothing automatic. Spec §9.
 **Status:** merged 2026-10-31, not deployed (live dimensions spec `2026-10-31-sloyd-live-dimensions-design.md`): the selection's overall world width, height and depth draw live on its box (`viewport/liveDims.ts`, `LiveDims.tsx`), a **Sizes** toggle, no schema change. Chains in the viewport stay out (spec §2). Browser check: `docs/browser-verification-live-dimensions.md`.
 **Status:** DEPLOYED 2026-10-31 (`534eb37c`, `index-DwAX22kc.js`). Closed for the overall sizes; chains in the viewport stay out by the spec (§2), not filed. Owed by eye: the colour, drag feel.
 **Status:** 2026-10-31: the user approved spec amendments A1–A4 and kept world sizes (a turned assembly's width and depth swap against its sheet drawing, by design).
+**Status:** closed 2026-10-31: the user approved the colour (`--dim-live: #7fb2c8`) and the drag feel by eye. Nothing owed.
 
 **259. Small gaps the plans-sheet round judged fine to leave.** Record-only; the task reviews' deferred minors.
 - **T1.** `hiddenSpan`'s positive-test comment says s=1 (it is s=sqrt(3)); `Math.max(0, s0)` / `Math.min(1, s1)` are

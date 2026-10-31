@@ -53,7 +53,7 @@
 
   /* Placed dimensions in the viewport (fu 253): a starting value, the user picks it by eye. */
   --dim-placed: #e0793a;
-  /* Live sizes of the selection in the viewport (fu 258): a starting value, the user picks it by eye. */
+  /* Live sizes of the selection in the viewport (fu 258): approved by eye 2026-10-31. */
   --dim-live: #7fb2c8;
 
   /* The dim behind a modal sheet or dialog: one value for every overlay (fu 57). */
