@@ -592,3 +592,119 @@ describe('joinery leaves a half-blind drawer alone', () => {
     expect(board(out.doc, 'Drawer front').length).toBe(board(doc, 'Drawer front').length);
   });
 });
+
+// ---- Lipped twins (lipped fronts spec §3.4, §7): the same keep and leave-alone rules, on a drawer whose front and back
+// carry a lip past the joint. `cornerJointed` alone decides; the zone is `depth + lip`.
+const LIPPED = { slope: 8, count: null, swap: false, joint: 'lipped' as const, lap: null };
+const lipDrawerBoards = (dx = 0): Board[] => {
+  const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: 4, thickness: 0.5, position: [dx + 0.5, 0, z] });
+  const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 17, width: 4, thickness: 0.5, position: [dx + x, 0, 0] });
+  const doc = { ...createDocument('Drawer'), boards: [fb('df', 'Drawer front', 0), fb('db', 'Drawer back', 16.5), side('dl', 'Drawer left', 0), side('dr', 'Drawer right', 12.5)] };
+  const plan = dovetailPlan(doc, ['df', 'db', 'dl', 'dr'], LIPPED);
+  if (typeof plan === 'string') throw new Error(plan);
+  return applyDovetails(doc, plan).boards as Board[];
+};
+const lipped = (b: Board) => dovetailsOf(b).some((d) => d.lip !== undefined);
+
+describe('lipped drawer: the keep predicate and Refine', () => {
+  it('the fixture: a lip on every part, every part cornerJointed, no cuts', () => {
+    const bs = lipDrawerBoards();
+    for (const b of bs) { expect(lipped(b), b.name).toBe(true); expect(cornerJointed(b), b.name).toBe(true); expect(b.cuts, b.name).toEqual([]); }
+  });
+
+  it('a lipped-only project: every part kept exactly, lip included', async () => {
+    const doc = migrateDocument({ ...createDocument('Drawer'), boards: lipDrawerBoards() });
+    const echo = plainEcho(doc);
+    const { client } = fakeClient([{ ...echo, parts: [...echo.parts, bp('Shelf', [30, 0, 0], [20, 0.75, 10])] }]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    for (const n of DRAWER) expect(out.doc.boards.filter((b) => b.name === n), n).toEqual(doc.boards.filter((b) => b.name === n));
+    for (const b of out.doc.boards.filter((x) => DRAWER.includes(x.name))) expect(dovetailsOf(b as Board).every((d) => d.lip === 0.25), b.name).toBe(true);
+    expect(out.leaning).toMatchObject({ kept: DRAWER });
+  });
+
+  it('a JOINED cabinet plus a lipped ROOT drawer: the drawer exactly, joints re-applied', async () => {
+    const doc = migrateDocument({ ...joinedCase, boards: [...joinedCase.boards, ...lipDrawerBoards(100)] });
+    const { client } = fakeClient([plainEcho(doc)]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    for (const n of DRAWER) expect(out.doc.boards.filter((b) => b.name === n), n).toEqual(doc.boards.filter((b) => b.name === n));
+    expect(out.joints!.notJoined).toBeUndefined();
+  });
+
+  it('the re-join guard names a part whose lip differs', () => {
+    const doc = migrateDocument({ ...createDocument('Drawer'), boards: lipDrawerBoards() });
+    const actual = vi.mocked(fingerClaim.changedBoxJointed);
+    const changed = { ...doc, boards: doc.boards.map((b) => (lipped(b as Board)
+      ? { ...b, dovetails: dovetailsOf(b as Board).map((d): Dovetail => ({ ...d, lip: (d.lip ?? 0.25) + 0.0625 })) } : b)) };
+    expect(actual(doc, changed, DRAWER)).toEqual(expect.any(String));
+  });
+});
+
+describe('lipped drawer: Repair', () => {
+  it('the Repair guard names a lipped part whose lip differs, and not an unchanged one', () => {
+    const drawer = lipDrawerBoards();
+    expect(changedDovetailed(structuredClone(drawer), structuredClone(drawer))).toBeNull();
+    const after = structuredClone(drawer).map((b) => ({ ...b, dovetails: dovetailsOf(b).map((d) => ({ ...d, lip: (d.lip ?? 0.25) + 0.0625 })) }));
+    expect(changedDovetailed(drawer, after)).toEqual(expect.any(String));
+  });
+
+  it('a lipped drawer beside the damage: the repair stands, the drawer exactly as it was', () => {
+    const doc0 = migrateDocument(JSON.parse(f1).damaged);
+    const doc = migrateDocument({ ...doc0, boards: [...doc0.boards, ...lipDrawerBoards(200)] });
+    const r = repairDocument(doc);
+    if (r === null || 'refused' in r) throw new Error(`expected a repair, got ${JSON.stringify(r)}`);
+    for (const n of DRAWER) expect(r.doc.boards.filter((b) => b.name === n), n).toEqual(doc.boards.filter((b) => b.name === n));
+  });
+
+  it('a lipped drawer with no joints: nothing to repair', () => {
+    expect(repairDocument(migrateDocument({ ...createDocument('Drawer'), boards: lipDrawerBoards() }))).toBeNull();
+  });
+});
+
+describe('joinery leaves a lipped drawer alone', () => {
+  const LEFT_ALONE = (n: string) => `${n} has dovetails, so joinery leaves its size and place alone`;
+  // The lipped front runs x -0.25..13.25: its zone is depth + lip = 0.75 back from each end (x < 0.5), its joint alone 0.5.
+  const plate = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'flat', rotation: 90, length: 3, width: 2, thickness: 0.5, position: [x, 1, -3] });
+
+  it('a plate reaching only the rabbet part of the zone (past `depth`, inside `depth + lip`) is skipped; one clear of it joins; sizes and places stay', () => {
+    const boards = lipDrawerBoards();
+    const front = boards.find((b) => b.name === 'Drawer front')!;
+    const d = dovetailsOf(front).find((x) => x.end === 'min')!;
+    const x0 = front.position[0] + d.depth + 0.05;   // past the joint's depth, inside the lip's run
+    expect(x0).toBeLessThan(front.position[0] + d.depth + d.lip!);
+    const doc = flatDocument(migrateDocument({ ...createDocument('D'), boards: [...boards, plate('pn', 'Near plate', x0), plate('pf', 'Far plate', 6)] }));
+    const sites = findSites(doc);
+    const at = (e: string) => sites.find((s) => doc.boards[s.enter]!.name === e && doc.boards[s.receive]!.name === 'Drawer front')!;
+    const [near, far] = [at('Near plate'), at('Far plate')];
+    expect(near).toBeDefined();
+    expect(far).toBeDefined();
+    const out = applyJoints(doc, sites, sites.map((s) => ({ site: s.id, ...(s === near || s === far ? { joint: 'dado' as const, depth: 0.125 } : { joint: 'butt' as const }) })));
+    expect(out.skipped).toEqual([{ site: near.id, reason: LEFT_ALONE('Drawer front') }]);
+    expect(out.applied).toContainEqual({ site: far.id, joint: 'dado' });
+    for (const n of DRAWER) {
+      const [a, b] = [board(doc, n), board(out.doc, n)];
+      expect([b.length, b.width, b.thickness, b.position], n).toEqual([a.length, a.width, a.thickness, a.position]);
+      expect(dovetailsOf(b), n).toEqual(dovetailsOf(a));
+    }
+  });
+
+  it('a tenon or dado that would grow the lipped front into a cap is skipped with the leave-alone sentence; size and place stay', () => {
+    const boards = lipDrawerBoards();
+    // A cap whose inside face lies on the front's min end face (x -0.25): the front is the part that would grow.
+    const cap = createBoard({ id: 'cap', name: 'Cap', posture: 'on-edge', rotation: 90, length: 3, width: 4, thickness: 0.5, position: [-0.75, 0, -1] });
+    const doc = flatDocument(migrateDocument({ ...createDocument('D'), boards: [...boards, cap] }));
+    const sites = findSites(doc);
+    const site = sites.find((s) => doc.boards[s.enter]!.name === 'Drawer front' && doc.boards[s.receive]!.name === 'Cap')!;
+    expect(site).toBeDefined();
+    for (const c of [{ joint: 'mortise-tenon' as const, tenonLength: 0.25 }, { joint: 'dado' as const, depth: 0.125 }]) {
+      const out = applyJoints(doc, sites, sites.map((s) => ({ site: s.id, ...(s === site ? c : { joint: 'butt' as const }) })));
+      expect(out.skipped, c.joint).toEqual([{ site: site.id, reason: LEFT_ALONE('Drawer front') }]);
+      for (const n of DRAWER) {
+        const [a, b] = [board(doc, n), board(out.doc, n)];
+        expect([b.length, b.width, b.thickness, b.position], n).toEqual([a.length, a.width, a.thickness, a.position]);
+        expect(dovetailsOf(b), n).toEqual(dovetailsOf(a));
+      }
+    }
+  });
+});

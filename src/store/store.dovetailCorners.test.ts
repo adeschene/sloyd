@@ -321,3 +321,25 @@ describe('a cut or hole reaching a dovetailed end refuses (spec §3.6): `<part> 
     expect(s().past.length).toBe(1);
   });
 });
+
+describe('a cut in a lipped front\'s rabbet region refuses with the zone sentence (lipped fronts spec §3.4)', () => {
+  /** The drawer lipped by the planner (not by the store under test). The front's pins (and their lip) are read off the part. */
+  const lippedDrawer = (): SloydDocument => {
+    const doc = drawer();
+    const plan = dovetailPlan(doc, IDS, { slope: 8, count: null, swap: false, joint: 'lipped', lap: null });
+    if (typeof plan === 'string') throw new Error(plan);
+    const out = applyDovetails(doc, plan);
+    const front = out.boards.find((b) => b.id === 'f')!;
+    return { ...out, boards: out.boards.map((b) => (b === front ? { ...b, cuts: [dado(5, { width: 0.1 })] } : b)) };
+  };
+  it('updateCut: a dado past the joint\'s depth but inside depth + lip refuses; one past the whole run is taken', () => {
+    setup(lippedDrawer());
+    const pins = part('f').dovetails!.find((d) => d.end === 'min')!;
+    expect(pins.lip).toBeGreaterThan(0);
+    const mid = pins.depth + pins.lip! / 2;
+    expect(mid).toBeGreaterThan(pins.depth);
+    expectRefused(() => s().updateCut('f', 'c1', { offset: mid - 0.05 }), dovetailMoveClear('Front'));
+    expect(s().updateCut('f', 'c1', { offset: pins.depth + pins.lip! + 0.01 })).toBeNull();
+    expect(part('f').cuts[0]!.offset).toBe(pins.depth + pins.lip! + 0.01);
+  });
+});
