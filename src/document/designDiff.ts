@@ -1,16 +1,18 @@
 import { formatLength, formatSize } from '../units/length';
 import { catalogOf } from './materials';
 import { boardExtents } from './geometry';
-import type { Board, Instance, ProfileCut, ProfileEnd, SloydDocument } from './types';
+import type { Board, CurveCut, Instance, ProfileCut, ProfileEnd, SloydDocument } from './types';
 import { DIRS, worldTapers } from './taperWorld';
 import type { Dir, WorldTaper } from './taperWorld';
 import { noAngles, worldAngles } from './angleWorld';
 import type { WorldAngles } from './angleWorld';
 import { worldHoles } from './holeWorld';
-import type { WorldBand, WorldHoleRow, WorldProfile } from './generated';
+import type { WorldBand, WorldCurve, WorldHoleRow, WorldProfile } from './generated';
 import { worldProfiles } from './profileWorld';
 import { PROFILE_KIND_WORD } from './profiles';
-import { carriesProfiles } from './featureCarry';
+import { carriedFeatures } from './featureCarry';
+import { worldCurves } from './curveWorld';
+import { archFields } from './curves';
 import { worldBands } from './bandWorld';
 import { BUILT_IN_BAND } from './bandModel';
 import { definitionCorner } from './refineDesign';
@@ -25,7 +27,7 @@ import { NAME_SEPARATOR, PATH_SEPARATOR, flatDocument } from './tree';
  * shop words (`shopWords.ts`; shop-words spec): cuts and rows are MATCHED on raw
  * directions, never on the words, since two faces can both read "inside".
  */
-export type ChangeKind = 'added' | 'removed' | 'resized' | 'moved' | 'material' | 'angle' | 'holes' | 'bands' | 'profiles' | 'linked' | 'unlinked';
+export type ChangeKind = 'added' | 'removed' | 'resized' | 'moved' | 'material' | 'angle' | 'holes' | 'bands' | 'profiles' | 'curves' | 'linked' | 'unlinked';
 export interface Change { kind: ChangeKind; subject: 'part' | 'placement'; name: string; copies: number; text: string }
 
 interface Entry { b: Board; inst: Instance | null }
@@ -77,6 +79,8 @@ export function diffDesigns(before: SloydDocument, after: SloydDocument): Change
   const delta = (d: number[]) => d.flatMap((n, k) => (len(Math.abs(n)) === len(0) ? [] : [`${'XYZ'[k]} ${n > 0 ? '+' : ''}${len(n)}`])).join(', ');
   const A = sideOf(before);
   const B = sideOf(after);
+  // What Refine carried, decided ONCE on the original (AI-curves spec B1, B10): the result board keeps no record of it.
+  const carried = carriedFeatures(before);
   const out: Change[] = [];
   const merged = new Map<string, Change>();
   const push = (kind: ChangeKind, subject: Change['subject'], name: string, text: string, key: string | null) => {
@@ -127,8 +131,13 @@ export function diffDesigns(before: SloydDocument, after: SloydDocument): Change
     for (const t of lines) push('angle', 'part', n, `${n}: ${t}`, key('angle', `: ${t}`));
     for (const t of angleLines(worldAngles(o.b) ?? noAngles(), worldAngles(e.b) ?? noAngles(), len, wa, wb)) push('angle', 'part', n, `${n}: ${t}`, key('angle', `: ${t}`));
     for (const t of holeLines(worldHoles(o.b), worldHoles(e.b), len, wa, wb)) push('holes', 'part', n, `${n}: ${t}`, key('holes', `: ${t}`));
-    for (const t of bandLines(worldBands(o.b), worldBands(e.b), typeName(after))) push('bands', 'part', n, `${n}: ${t}`, key('bands', `: ${t}`));
-    for (const t of profileLines(shownProfiles(o.b), shownProfiles(e.b), len)) push('profiles', 'part', n, `${n}: ${t}`, key('profiles', `: ${t}`));
+    if (!carried.bands.has(n)) for (const t of bandLines(worldBands(o.b), worldBands(e.b), typeName(after))) push('bands', 'part', n, `${n}: ${t}`, key('bands', `: ${t}`));
+    const cp = carried.profiles.has(n);
+    for (const t of profileLines(shownProfiles(o.b, cp), shownProfiles(e.b, cp), len)) push('profiles', 'part', n, `${n}: ${t}`, key('profiles', `: ${t}`));
+    // Carried curves (no design form on either side) are never shown to the model, so they get no lines.
+    const ca = carried.curves.has(n) ? null : shownCurves(o.b);
+    const cb = ca ? shownCurves(e.b) : null;
+    if (ca && cb) for (const t of curveChangeLines(ca, cb, len)) push('curves', 'part', n, `${n}: ${t}`, key('curves', `: ${t}`));
     if (!o.b.shape !== !e.b.shape) {
       const kind = e.b.shape ? 'linked' : 'unlinked';
       push(kind, 'part', n, e.b.shape ? `${n} is now linked` : `${n} is no longer linked`, key(kind, ''));
@@ -181,9 +190,12 @@ function storedEnds(p: ProfileCut): string {
   return `${end(p.run.start)}|${end(p.run.end)}`;
 }
 
-/** A part's authored profiles in design form; none for a part whose profiles are carried (curves, a two-side run: never shown). */
-function shownProfiles(b: Board): ShownProfile[] {
-  if (carriesProfiles(b)) return [];
+/**
+ * A part's authored profiles in design form; none when its profiles are carried (`carried`: decided on the ORIGINAL by
+ * `carriedFeatures`, AI-curves spec B10 — the original had curves or a two-side run: never shown).
+ */
+function shownProfiles(b: Board, carried: boolean): ShownProfile[] {
+  if (carried) return [];
   const extents = boardExtents(b);
   const sorted = worldProfiles(b) ?? [];
   // Each stored profile's own design form, to hand its stored ends to the sorted list (equal forms are interchangeable).
@@ -246,6 +258,86 @@ function profileLines(before: readonly ShownProfile[], after: readonly ShownProf
   }
   for (const a of rest) items.push({ at: order(a), text: `${len(a.size)} ${kind(a)} added ${place(a)}` });
   for (const b of gone) items.push({ at: order(b), text: `${kind(b)} ${place(b)} removed` });
+  return items.sort((x, y) => x.at - y.at).map((i) => i.text);
+}
+
+/** A curve in design form with what `worldCurves` drops: an arch's STORED ends and its part's extent along them (Ruling 14). */
+interface ShownCurve extends WorldCurve {
+  /** An arch's stored `from`/`start`/span, so an unchanged arch on a resized part reads unchanged; '' for any other kind. */
+  stored: string;
+  /** The part's length along an arch's `along` (a resize moves where a stored end sits even when the world span is kept). */
+  extent: number;
+}
+
+/** A stored arch's ends as one string (`storedEnds`' twin); '' for a bow or a corner, which have none. */
+function storedArch(c: Omit<CurveCut, 'id'>): string {
+  const f = archFields(c);
+  return f ? `${f.from}/${f.start}/${f.span}` : '';
+}
+
+/** A part's curves in design form, each with its stored ends (as `shownProfiles`); null when they are carried (`worldCurves`). */
+function shownCurves(b: Board): ShownCurve[] | null {
+  const sorted = worldCurves(b);
+  if (!sorted) return null;
+  // Each stored curve's own design form, to hand its stored ends to the sorted list (equal forms are interchangeable).
+  const pool = b.curves.map((c) => {
+    const f = archFields(c);
+    return { key: JSON.stringify(worldCurves({ ...b, curves: [c] })![0]), stored: storedArch(c), extent: f ? b[f.along] : 0 };
+  });
+  return sorted.map((w) => {
+    const at = pool.findIndex((x) => x.key === JSON.stringify(w));
+    const hit = at >= 0 ? pool.splice(at, 1)[0]! : { stored: '', extent: 0 };
+    return { ...w, stored: hit.stored, extent: hit.extent };
+  });
+}
+
+/** A corner's vertical word first, then front/back, then left/right (`front left`, `top front`). */
+const CORNER_RANK = { y: 0, z: 1, x: 2 } as const;
+const cornerName = (dirs: readonly string[]) =>
+  [...dirs].sort((p, q) => CORNER_RANK[p[1] as 'x'] - CORNER_RANK[q[1] as 'x']).map((d) => endWord(d as Dir)).join(' ');
+const KIND_ORDER: readonly WorldCurve['kind'][] = ['arch', 'bow', 'corner'];
+
+/**
+ * One part's curve lines (AI-curves spec §5.1), on design forms (`worldCurves`). A curve is matched by its kind and raw
+ * directions (never the words), several on one edge pairing in order: added, removed, or changed (every displayed
+ * difference, joined by `, `: Ruling 11). An edge reads `endWord(dirs[0])`; a corner its two faces (`cornerName`). An arch
+ * whose rise is half its span (within 1e-9) is a `half-round notch`. An arch that was and is the same STORED arch on a
+ * resized part prints no span line (AI-profiles Ruling 14). `len` carries the document's units.
+ */
+function curveChangeLines(before: readonly ShownCurve[], after: readonly ShownCurve[], len: (n: number) => string): string[] {
+  const notch = (w: WorldCurve) => w.kind === 'arch' && Math.abs(w.values[2]! - (w.values[1]! - w.values[0]!) / 2) <= 1e-9;
+  const word = (w: WorldCurve) => (notch(w) ? 'half-round notch' : w.kind);
+  const edge = (w: WorldCurve) => `on the ${endWord(w.dirs[0]!)} edge`;
+  const same = (x: WorldCurve, y: WorldCurve) => x.kind === y.kind && x.dirs[0] === y.dirs[0] && x.dirs[1] === y.dirs[1];
+  const order = (w: WorldCurve) => KIND_ORDER.indexOf(w.kind) * 36 + DIRS.indexOf(w.dirs[0]!) * 6 + DIRS.indexOf(w.dirs[1]!);
+  const rest = [...after];
+  const gone: ShownCurve[] = [];
+  const items: { at: number; text: string }[] = [];
+  for (const b of before) {
+    const i = rest.findIndex((a) => same(b, a));
+    if (i < 0) { gone.push(b); continue; }
+    const a = rest.splice(i, 1)[0]!;
+    if (a.kind === 'corner') {
+      if (len(a.values[0]!) !== len(b.values[0]!)) items.push({ at: order(a), text: `${cornerName(a.dirs)} corner now ${len(a.values[0]!)} radius` });
+      continue;
+    }
+    const now: string[] = [];
+    const rise = a.kind === 'arch' ? 2 : 0;
+    if (len(a.values[rise]!) !== len(b.values[rise]!)) now.push(`${len(a.values[rise]!)} rise`);
+    // An arch's span is judged by its STORED ends (Ruling 14): a resize alone shifts the world stations of an unchanged
+    // arch. A changed stored arch reads its world span when that span, or the part under it, moved.
+    if (a.kind === 'arch' && a.stored !== b.stored && (Math.abs(a.values[0]! - b.values[0]!) > 1e-9
+      || Math.abs(a.values[1]! - b.values[1]!) > 1e-9 || Math.abs(a.extent - b.extent) > 1e-9)) now.push(`from ${len(a.values[0]!)} to ${len(a.values[1]!)}`);
+    if (now.length > 0) items.push({ at: order(a), text: `${word(a)} ${edge(a)} now ${now.join(', ')}` });
+  }
+  for (const a of rest) {
+    const text = a.kind === 'corner' ? `${len(a.values[0]!)} rounded corner added at the ${cornerName(a.dirs)}`
+      : a.kind === 'bow' ? `bow added ${edge(a)} (${len(a.values[0]!)} rise)`
+      : notch(a) ? `half-round notch added ${edge(a)} (${len(a.values[1]! - a.values[0]!)} wide)`
+      : `arch added ${edge(a)} (${len(a.values[1]! - a.values[0]!)} span, ${len(a.values[2]!)} rise)`;
+    items.push({ at: order(a), text });
+  }
+  for (const b of gone) items.push({ at: order(b), text: b.kind === 'corner' ? `rounded corner at the ${cornerName(b.dirs)} removed` : `${word(b)} ${edge(b)} removed` });
   return items.sort((x, y) => x.at - y.at).map((i) => i.text);
 }
 
