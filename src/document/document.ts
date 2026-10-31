@@ -274,8 +274,14 @@ export type { Section, SectionAxis, SectionCap } from './section';
  * `validateDimensions` drops a malformed entry, repairs ids, and never touches a `part` reference. Harm a v32 build would do: it
  * rebuilds the document as a literal of known fields, so `dimensions` is dropped and the next autosave writes the project
  * without them — every placed dimension silently lost. So a v33 file must be refused by a v32 build.
+ *
+ * v34 (lipped-fronts spec §8): `lip?: number` on a dovetail (the wood past the joint on a lipped drawer front). No step: absent
+ * means not lipped. Harm a v33 build would do: it rebuilds each dovetail from its known keys and drops `lip`, so it would load the
+ * front's sockets at the END face rather than the shoulder, cut through the lip, with no rabbets; the next autosave then loses the
+ * lip for good. So a v34 file must be refused by a v33 build. A `lip` that is not finite and > 0, or sits on an entry with no
+ * `lap`, drops the ENTRY (the part is kept); a well-formed faulted one is kept. Chunk 2 adds `lipEdges` inside this same schema.
  */
-export const CURRENT_VERSION = 33;
+export const CURRENT_VERSION = 34;
 
 export class DocumentError extends Error {
   /**
@@ -620,7 +626,7 @@ function validateTenons(raw: unknown): RoundTenon[] | undefined {
 /**
  * A part's dovetails (dovetails spec §3.4, §8), or undefined (no key: a dovetail-free part keeps its bytes). Dropped, never
  * clamped: not an object, `dim` not length | width, `end` not min | max, `role` not tails | pins, `count` not an integer
- * from 1 to DOVETAIL_COUNT_MAX (100: would freeze the view, as HOLE_COUNT_MAX), a non-finite or non-positive `slope`, `pin` or `depth`, a pins entry without `outside` min | max, a present `lap` that is not finite and > 0 (v27), and a second one
+ * from 1 to DOVETAIL_COUNT_MAX (100: would freeze the view, as HOLE_COUNT_MAX), a non-finite or non-positive `slope`, `pin` or `depth`, a pins entry without `outside` min | max, a present `lap` that is not finite and > 0 (v27), a present `lip` that is not finite and > 0 or sits on an entry with no `lap` (v34), and a second one
  * for a `(dim, end)` (the first, in RAW order, wins). A tails entry's `outside` is dropped, the entry kept. A FAULTED but
  * well-formed dovetail (a slope of 1:20) is KEPT. Ids are scoped to this board (invariant 33), like a tenon's. Rebuilt
  * field by field, in canonical order (`withDovetails`).
@@ -640,6 +646,7 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
     if (!positive(d.slope) || !positive(d.pin) || !positive(d.depth)) continue;
     if (d.role === 'pins' && !side(d.outside)) continue;
     if (d.lap !== undefined && !positive(d.lap)) continue;
+    if (d.lip !== undefined && (!positive(d.lip) || d.lap === undefined)) continue;
     const key = `${d.dim}|${d.end}`;
     if (ends.has(key)) continue;
     ends.add(key);
@@ -647,6 +654,7 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
       id: takeId(d.id, seen), dim: d.dim, end: d.end, role: d.role, count: d.count, slope: d.slope, pin: d.pin, depth: d.depth,
       ...(d.role === 'pins' ? { outside: d.outside as 'min' | 'max' } : {}),
       ...(d.lap !== undefined ? { lap: d.lap as number } : {}),
+      ...(d.lip !== undefined ? { lip: d.lip as number } : {}),
     });
   }
   return out.length ? withDovetails({} as Pick<Board, 'dovetails'>, out).dovetails : undefined;
