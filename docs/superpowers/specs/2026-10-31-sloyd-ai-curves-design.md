@@ -400,7 +400,7 @@ into `twoSideRun(b)` (a stored-board test, unchanged meaning) and the carried de
 
 ## Amended (build)
 
-**For the user's review (not approved).** A1 is Task 3's; A2–A16 are the controller's rulings made during the build (the SDD
+**APPROVED by the user 2026-10-31 (A1–A17 and the compile entry).** A1 is Task 3's; A2–A16 are the controller's rulings made during the build (the SDD
 ledger's `Ruling:` lines, in order). Each: what was decided — why — the cost if it is wrong.
 
 - **A1 (B5's scope; the plan's ruling, Task 3).** Only `checkedLevelFaces` (local to the checks) skips a face tagged `curve`;
