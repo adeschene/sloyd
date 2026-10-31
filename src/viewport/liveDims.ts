@@ -37,13 +37,35 @@ export function liveBox(doc: SloydDocument, selectedIds: readonly string[]): Bou
   return partsBounds(worldParts(doc).filter((p) => isCovered(p.id, set)));
 }
 
+const INDEX: Record<Axis, number> = { x: 0, y: 1, z: 2 };
+
 /** Which side of the box's centre the camera is on, per axis; a tie is +1, so a level camera never flickers. */
 export function octantOf(box: Bounds, camera: readonly number[]): Side {
   const s = (k: number): 1 | -1 => (camera[k]! >= (box.min[k]! + box.max[k]!) / 2 ? 1 : -1);
   return [s(0), s(1), s(2)];
 }
 
-const INDEX: Record<Axis, number> = { x: 0, y: 1, z: 2 };
+
+/** Below this, the view is square-on to an axis (within 15° of perpendicular to it): its near face means nothing. */
+const SQUARE_SIN = Math.sin((15 * Math.PI) / 180);
+
+/**
+ * The side each line is pushed to (spec §4, amended in the browser check): the camera's octant, except on an X or Z axis
+ * the view is square-on to (a Front, Side or Top view, or near one), where the camera's side would be an accident of where
+ * the camera stands and could put the line INSIDE the piece. There the line goes OUTWARD from the whole piece — the side
+ * of `piece`'s centre the selection's centre is on — and only a tie (the selection centred on the piece) keeps the camera.
+ */
+export function sideFor(box: Bounds, camera: readonly number[], viewDir: readonly number[], piece: Bounds | null): Side {
+  const side = octantOf(box, camera);
+  if (!piece) return side;
+  const n = Math.hypot(viewDir[0]!, viewDir[1]!, viewDir[2]!);
+  for (const k of [0, 2]) {
+    if (n === 0 || Math.abs(viewDir[k]!) / n >= SQUARE_SIN) continue;
+    const off = (box.min[k]! + box.max[k]!) / 2 - (piece.min[k]! + piece.max[k]!) / 2;
+    if (Math.abs(off) > 1e-9) side[k] = off > 0 ? 1 : -1;
+  }
+  return side;
+}
 
 /** True when `axis` is within 15° of `viewDir` (any length): its line would collapse to a dot under its label. */
 export function edgeOn(axis: Axis, viewDir: readonly number[]): boolean {
@@ -60,7 +82,7 @@ export function liveGap(box: Bounds): number {
 /**
  * The three lines on the box's near, lower edges (spec §4): width along X at the bottom of the near Z face, pushed toward
  * the camera in Z; depth along Z at the bottom of the near X face, pushed out in X; height up the near X face at the FAR Z
- * edge (off the corner where the other two meet), pushed out in X. In x, y, z order, edge-on axes dropped.
+ * edge (off the corner where the other two meet; the near one when Z is edge-on), pushed out in X. In x, y, z order, edge-on axes dropped.
  */
 export function liveDimLines(box: Bounds, side: Side, viewDir: readonly number[]): LiveDimLine[] {
   const { min, max } = box;
@@ -68,7 +90,9 @@ export function liveDimLines(box: Bounds, side: Side, viewDir: readonly number[]
   const [sx, , sz] = side;
   const xN = sx > 0 ? max[0] : min[0];
   const zN = sz > 0 ? max[2] : min[2];
-  const zF = sz > 0 ? min[2] : max[2];
+  // Height stands on the FAR Z edge, off the corner the depth line starts from; with no depth line (Z edge-on) it takes
+  // the near edge, which in perspective is the one that projects OUTSIDE the part (the back edge falls inward over it).
+  const zF = edgeOn('z', viewDir) ? zN : sz > 0 ? min[2] : max[2];
   const y0 = min[1];
   const mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
   const make = (axis: Axis, line: [P, P], ext: [[P, P], [P, P]]): LiveDimLine => ({

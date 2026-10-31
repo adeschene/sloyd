@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeOn, liveBox, liveDimLines, liveGap, octantOf, type Side } from './liveDims';
+import { edgeOn, liveBox, liveDimLines, liveGap, octantOf, sideFor, type Side } from './liveDims';
 import { createBoard, createDocument, partBounds } from '../document/document';
 import { itemExtents } from '../document/align';
 import type { Bounds } from '../document/geometry';
@@ -54,6 +54,13 @@ describe('liveDimLines (live dimensions spec §4)', () => {
     expect(b[2]!.line[0][0]).toBeLessThan(1.25);
   });
 
+  it('height takes the near Z edge when depth is edge-on (no corner to avoid)', () => {
+    const [, y] = liveDimLines(box, [1, 1, 1], [0, 0, -1]);
+    expect(y!.axis).toBe('y');
+    expect(y!.line[0][2]).toBe(15.5);
+    expect(liveDimLines(box, [1, 1, -1], [0, 0, 1])[1]!.line[0][2]).toBe(-3.125);
+  });
+
   it('drops an edge-on axis', () => {
     expect(liveDimLines(box, [1, 1, 1], [0, 0, -1]).map((l) => l.axis)).toEqual(['x', 'y']);
     expect(liveDimLines(box, [1, 1, 1], [0, -1, 0]).map((l) => l.axis)).toEqual(['x', 'z']);
@@ -66,6 +73,36 @@ describe('octantOf', () => {
     expect(octantOf(box, [-100, 100, 100])).toEqual([-1, 1, 1]);
     expect(octantOf(box, [100, -100, -100])).toEqual([1, -1, -1]);
     expect(octantOf(box, [13, 15.4375, 6.1875])).toEqual([1, 1, 1]);
+  });
+});
+
+describe('sideFor (spec §4, amended)', () => {
+  const piece: Bounds = { min: [0, 0, 0], max: [24, 30, 12] };
+  const right: Bounds = { min: [23.25, 0, 0], max: [24, 30, 12] };
+  const left: Bounds = { min: [0, 0, 0], max: [0.75, 30, 12] };
+  const front = [0, 0, -1];
+  const cam = [12, 15, 100];
+
+  it('square-on to X, a part right of the piece pushes right though the camera is left of it', () => {
+    expect(octantOf(right, cam)[0]).toBe(-1);
+    expect(sideFor(right, cam, front, piece)[0]).toBe(1);
+    expect(sideFor(left, cam, front, piece)[0]).toBe(-1);
+  });
+
+  it('the whole piece selected (a tie) keeps the camera; no piece keeps the camera', () => {
+    expect(sideFor(piece, [-50, 15, 100], front, piece)[0]).toBe(-1);
+    expect(sideFor(right, cam, front, null)).toEqual(octantOf(right, cam));
+  });
+
+  it('an oblique view keeps the camera on every axis', () => {
+    const dir = [-1, -0.6, -1];
+    expect(sideFor(right, cam, dir, piece)).toEqual(octantOf(right, cam));
+  });
+
+  it('square-on to Z (a Side view), a part at the back pushes back', () => {
+    const back: Bounds = { min: [0, 0, 11.25], max: [24, 30, 12] };
+    expect(sideFor(back, [100, 15, 6], [-1, 0, 0], piece)[2]).toBe(1);
+    expect(sideFor(back, [100, 15, -50], [-1, 0, 0], piece)[2]).toBe(1);
   });
 });
 

@@ -5,7 +5,8 @@ import { Line, Html } from '@react-three/drei';
 import { useStore } from '../store/store';
 import { formatLength } from '../units/length';
 import { COMMON, LABEL_Z, tokenColor } from './dimDraw';
-import { edgeOn, liveBox, liveDimLines, octantOf, type Side } from './liveDims';
+import { partsBounds, worldParts } from '../document/document';
+import { edgeOn, liveBox, liveDimLines, sideFor, type Side } from './liveDims';
 
 const liveColor = () => tokenColor('--dim-live', '#7fb2c8');
 const scratch = new THREE.Vector3();
@@ -24,14 +25,16 @@ export function LiveDims() {
   const selectedIds = useStore((s) => s.selectedIds);
   const color = useMemo(liveColor, []);
   const box = useMemo(() => liveBox(doc, selectedIds), [doc, selectedIds]);
+  // The whole piece, for the outward push in a square-on view (`sideFor`). Every part, hidden ones too, as `liveBox` counts.
+  const piece = useMemo(() => partsBounds(worldParts(doc)), [doc]);
   const [view, setView] = useState<View | null>(null);
   const key = useRef('');
 
   useFrame(({ camera }) => {
     if (!box) return;
     camera.getWorldDirection(scratch);
-    const side = octantOf(box, camera.position.toArray());
     const dir: [number, number, number] = [scratch.x, scratch.y, scratch.z];
+    const side = sideFor(box, camera.position.toArray(), dir, piece);
     const k = `${side.join()}|${(['x', 'y', 'z'] as const).map((a) => (edgeOn(a, dir) ? 1 : 0)).join('')}`;
     if (k === key.current) return;
     key.current = k;
