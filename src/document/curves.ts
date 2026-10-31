@@ -621,6 +621,23 @@ function arcExtremes(s: LocalArc): P2[] {
 }
 
 /**
+ * The bounding rectangle of a curve's waste in STORED (u, v) — measured from `uFrom`/`vFrom`, as `start` and `to` are —
+ * over the TRUE arcs (an arc's outward extremes count, not only its chord ends), clipped to the face (AI-curves spec §2.2).
+ * The design checks' contact step (`contactRegions`) gives the whole of it up. Built on the stored points as given (a
+ * reflection maps the face rectangle onto itself, so stored arcs keep their stored sides and the clip is the same).
+ */
+export function wasteBounds(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id'>): { lo: [number, number]; hi: [number, number] } {
+  const [u, v] = uvDims(c.through);
+  const segs = localSegments(board, { ...c, uFrom: 'min', vFrom: 'min' });
+  const pts = segs.flatMap((s) => (s.kind === 'arc' ? [s.a, s.b, ...arcExtremes(s)] : [s.a, s.b]));
+  const clip = (x: number, size: number) => Math.min(size, Math.max(0, x));
+  return {
+    lo: [clip(Math.min(...pts.map((p) => p[0])), board[u]), clip(Math.min(...pts.map((p) => p[1])), board[v])],
+    hi: [clip(Math.max(...pts.map((p) => p[0])), board[u]), clip(Math.max(...pts.map((p) => p[1])), board[v])],
+  };
+}
+
+/**
  * THE fault decider (spec §2.5), exact against the true arcs:
  * - `runs-off`: a point of the outline outside the face rectangle (on it is allowed); the edge is the first side passed,
  *   in the order u min, u max, v min, v max (P4);
