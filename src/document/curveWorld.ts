@@ -250,6 +250,25 @@ export function sameWorldCurve(a: Curve, c: Curve, board: Board, aBoard: Board =
   return x.values.every((v, i) => Math.abs(v - y.values[i]!) <= STATION_EPS);
 }
 
+/**
+ * The stored distances `curvesFor`'s `known` takes (AI-curves spec §4.1, B4; controller rulings, tasks 7 and 9): each ARCH's
+ * stored `start` and its arc's `to` along `along`, and `dim − ` each, on `b` — both ends, or a reversed axis drifts the far end
+ * by an ulp. It reads the arches `archFields` recognises, whose arc is `segments[0]`; a bow and a corner store no distance.
+ * The ONE helper for both callers: Refine's convertPart (the ORIGINAL part in the kept frame and its original curves) and
+ * `turnCandidates` (the part itself and its own curves).
+ */
+export function archStations(b: Pick<Board, Dimension>, curves: readonly CurveCut[]): number[] {
+  return curves.flatMap((c) => {
+    const f = archFields(c);
+    if (!f) return [];
+    const k = uvDims(f.through)[0] === f.along ? 0 : 1;
+    const s = c.start[k]!;
+    const t = c.segments[0]!.to[k]!;
+    const L = b[f.along];
+    return [s, t, L - s, L - t];
+  });
+}
+
 /** A part whose curves are CARRIED (spec §4.2): it has curves and at least one has no design form. */
 export function curvesCarried(b: Board): boolean {
   return b.curves.length > 0 && worldCurves(b) === null;

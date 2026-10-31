@@ -436,8 +436,8 @@ src/
 │   │                     ORIGINAL part, Ruling 10)
 │   ├── curveWorld.ts     THE world-words curve converter (inv 53; AI-curves, fu 363; model-facing, no → units edge): curvesFor
 │   │                     (`arch`/`bow`/`corner` WorldCurves → stored through archCurve/bowCurve/cornerCurve, sorted; an arch's stations through
-│   │                     fromWorldOffset, from the NEARER end, on the hole grid unless exact; `known` = each arch's start, its arc's `to`, and dim −
-│   │                     each; a rise within 1e-9 of half its written span → a notch; shape faults = the loader's drop rules on the STORED values
+│   │                     fromWorldOffset, from the NEARER end, on the hole grid unless exact; `known` = archStations (THE one helper, also turnCandidates': each arch's start, its arc's `to`, and dim −
+│   │                     each, arches archFields recognises, arc = segments[0]); a rise within 1e-9 of half its written span → a notch; shape faults = the loader's drop rules on the STORED values
 │   │                     (halfCircleSlack, a rise within it held) + the direction rules + a curve profileOf would move into profiles), worldCurves
 │   │                     (stored → design form, canonical; null for a curve no preset reads or a bow shorter or longer than its edge), sortCurves,
 │   │                     sameWorldCurve (THE exact-entry match: an arch within 1e-9, a bow's rise and a corner's radius exact; `aBoard` reads an
@@ -578,7 +578,7 @@ src/
 │   │                     AI-curves (fu 363): WorldCurve (`arch`/`bow`/`corner` kinds of `angles`, ANGLE_COUNTS; a wrong count → isCurveFault, reason
 │   │                     `'curve'`, after a taper fault, before `'angle'`), GeneratedPart.curves (TS-only), toWireDesign writes them after the
 │   │                     chamfers; convertPart converts them through curveWorld (after holes, before bands; carried ones copied, the model's
-│   │                     ignored), archKnown, restoreCurves (the exact-entry swap, only in a kept frame; an original-part match too, never for a
+│   │                     ignored), restoreCurves (the exact-entry swap, only in a kept frame; an original-part match too, never for a
 │   │                     bow, B6); PartCarry.originalCurves / hadCurves
 │   ├── roleLinks.ts      linkByRole: role + sameShared classes → linksToShapes (inv 45); tries the part, its turns, then
 │   │                     mirrorCandidates (the part and each turn candidate through mirrorFeatures, turn kept, flagged; none when

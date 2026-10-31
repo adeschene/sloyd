@@ -13,8 +13,8 @@ import { boardBodies } from './bodies';
 import { builtInCatalog, catalogOf } from './materials';
 import type { MaterialCatalog } from './materials';
 import { holeRowsFor, sameHoles, sortHoleRows } from './holeWorld';
-import { archFields, copyCurve, deriveCurveKind, uvDims } from './curves';
-import { curvesFor, sameWorldCurve, sortCurves } from './curveWorld';
+import { copyCurve, deriveCurveKind } from './curves';
+import { archStations, curvesFor, sameWorldCurve, sortCurves } from './curveWorld';
 import { PROFILE_KINDS, copyProfile } from './profiles';
 import { profilesFor, sameWorldProfile, sortProfiles } from './profileWorld';
 import { bandsCarriedBy, curvesCarriedBy, profilesCarriedBy } from './featureCarry';
@@ -533,7 +533,7 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
   let curves: CurveCut[];
   if (curvesCarriedBy(c)) curves = c!.curves.map(copyCurve);
   else {
-    const made = curvesFor({ ...board, angleCuts }, p.curves ?? [], exact, original ? archKnown(original, c!.originalCurves) : undefined);
+    const made = curvesFor({ ...board, angleCuts }, p.curves ?? [], exact, original ? archStations(original, c!.originalCurves) : undefined);
     if ('fault' in made) {
       rejected.push({ name: label, reason: 'curve', detail: `${label} ${made.fault}.` });
       return null;
@@ -674,23 +674,6 @@ function restoreCurves(board: Board, made: readonly Omit<CurveCut, 'id'>[], orig
   });
   if (originals.length > 0 && used.size === made.length && made.length === originals.length) return originals.map(copyCurve);
   return sortCurves(out);
-}
-
-/**
- * The stored distances `curvesFor`'s `known` takes (AI-curves spec §4.1; controller ruling, task 7): each original ARCH's
- * stored `start` and its arc's `to` along `along`, and `dim − ` each, on the ORIGINAL part (`original`, the kept frame's
- * box) — both ends, or a reversed axis drifts the span by an ulp. A bow and a corner store no distance.
- */
-function archKnown(original: Board, originals: readonly CurveCut[]): number[] {
-  return originals.flatMap((c) => {
-    const f = archFields(c);
-    if (!f) return [];
-    const k = uvDims(f.through)[0] === f.along ? 0 : 1;
-    const s = c.start[k]!;
-    const t = c.segments[0]!.to[k]!;
-    const L = original[f.along];
-    return [s, t, L - s, L - t];
-  });
 }
 
 /**

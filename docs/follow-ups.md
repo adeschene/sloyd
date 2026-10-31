@@ -8879,14 +8879,15 @@ or keep the original's `from` through the turn.
 - **Task 5.** `document.v28.test.ts`' skipped test also suspends its material labels pin; un-skipping it after fu 322's compile
   restores both.
 - **Task 6.** Shape-fault texts interpolate raw doubles (e.g. `5.999999999999999`); model-facing only.
-- **Task 7.** `archKnown` takes `L` from the original box, so a changed far-end arch on a resized part gets no `L′ − s` entry
+- **Task 7.** `archKnown` (now `curveWorld.ts` `archStations`) takes `L` from the original box, so a changed far-end arch on a resized part gets no `L′ − s` entry
   (narrow; ruled).
 - **Task 8.** An arch's `curve-fault` message omits its rise, so two arches of one span and different rises on one edge, with one
   fault, dedupe (nearly unreachable); `curveDesignFaults`' no-design-form fallback is untested (an unreachable guard);
   `run.test.ts`' `not.toContain('runs past')` (~line 801) is weak alone.
 - **Task 9.** `roleLinks.ts`' `archStations` duplicates `generated.ts`' `archKnown` (kept local to dodge an import cycle): move ONE
   helper into `curveWorld.ts`, a leaf both import; `archStations` assumes the arc is `segments[0]` (true for `archFields` arches;
-  comment it); the turn tests compare `worldCurves`, not an independent outline.
+  comment it) — DONE (final review M1: one `archStations` in `curveWorld.ts`, commented); the turn tests compare `worldCurves`,
+  not an independent outline.
 - **Task 10.** No test removes one of two arches on one edge (the in-order pairing).
 - **Task 11.** The prompt pins are substring-only (no ordering).
 **Status:** open (record-only).

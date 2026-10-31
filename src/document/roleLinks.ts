@@ -1,4 +1,4 @@
-import type { Board, CurveCut, Rotation, SloydDocument, StoredBoard } from './types';
+import type { Board, Rotation, SloydDocument, StoredBoard } from './types';
 import { sameShared } from './links';
 import { linksToShapes } from './linksToShapes';
 import { dissolveShapes, isShaped, pruneShapes, shapeUsers } from './shapes';
@@ -18,8 +18,8 @@ import { bandsFor, worldBands } from './bandWorld';
 import { profilesFor, sortProfiles, worldProfiles } from './profileWorld';
 import { twoSideRun } from './featureCarry';
 import { keepsExactly } from './leanKeep';
-import { archFields, sameCurve, uvDims } from './curves';
-import { curvesFor, sortCurves, worldCurves } from './curveWorld';
+import { sameCurve } from './curves';
+import { archStations, curvesFor, sortCurves, worldCurves } from './curveWorld';
 import { runDim, sameProfile } from './profiles';
 
 const TURNS: readonly Rotation[] = [0, 90, 180, 270];
@@ -89,24 +89,6 @@ export function turnCandidates(b: Board): Board[] {
     if ('fault' in arcs) return [];
     return [{ ...t, curves: arcs.curves.map((c, i) => ({ id: curveIds[i] ?? nextId(), ...c })), bands: edged.bands, profiles: made2.profiles.map((p, i) => ({ id: profileIds[i] ?? nextId(), ...p })), angleCuts: [...made.cuts, ...more.cuts].map((c, i) => ({ id: b.angleCuts[i]?.id ?? nextId(), ...c })),
       holes: rows.rows.map((r, i) => ({ id: holeIds[i] ?? nextId(), ...r })) }];
-  });
-}
-
-/**
- * The stored distances a turn's `curvesFor` takes as `known` (AI-curves spec B4; controller ruling, task 9): each ARCH's
- * stored `start` and its arc's `to` along `along`, and `dim − ` each, on `b` itself — both ends, or a reversed axis drifts
- * the far end by an ulp. A bow and a corner store no distance. Refine's twin is `generated.ts`' `archKnown` (on the
- * ORIGINAL part); not imported, as generated.ts imports this module.
- */
-function archStations(b: Board, curves: readonly CurveCut[]): number[] {
-  return curves.flatMap((c) => {
-    const f = archFields(c);
-    if (!f) return [];
-    const k = uvDims(f.through)[0] === f.along ? 0 : 1;
-    const s = c.start[k]!;
-    const t = c.segments[0]!.to[k]!;
-    const L = b[f.along];
-    return [s, t, L - s, L - t];
   });
 }
 
