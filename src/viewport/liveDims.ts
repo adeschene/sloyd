@@ -1,0 +1,93 @@
+import { isCovered, partsBounds, worldParts } from '../document/document';
+import type { Bounds } from '../document/geometry';
+import type { SloydDocument } from '../document/types';
+
+/**
+ * Live dimensions (fu 258; live dimensions spec §3–§4): the selection's overall world width, height and depth as three
+ * dimension lines on its box. Numbers only — the component formats the labels (the `→ units` edge is `LiveDims.tsx`'s).
+ * Nothing here is stored; the box is derived from the document on every change, so a drag shows the size live.
+ */
+
+export type Axis = 'x' | 'y' | 'z';
+export type P = [number, number, number];
+/** The camera's side of the box per axis: +1 is the max face. */
+export type Side = [1 | -1, 1 | -1, 1 | -1];
+
+export interface LiveDimLine {
+  axis: Axis;
+  value: number;
+  line: [P, P];
+  /** One extension line per end, from the box face to `EXT_OVER` past the line (they mark the ends; no ticks). */
+  ext: [[P, P], [P, P]];
+  mid: P;
+}
+
+/** How far an extension line runs past its dimension line, in inches. */
+export const EXT_OVER = 0.25;
+/** An axis within this angle of the view direction is edge-on and not drawn. */
+const EDGE_ON_COS = Math.cos((15 * Math.PI) / 180);
+
+/**
+ * The selection's world box: `partsBounds` over the world parts it covers (inv 57 R2 — a leaning part leaned, an assembly
+ * whole), or null when it covers none. Hidden parts COUNT, as in Stretch's `itemExtents` and the Plans sheet (spec §3).
+ */
+export function liveBox(doc: SloydDocument, selectedIds: readonly string[]): Bounds | null {
+  if (selectedIds.length === 0) return null;
+  const set = new Set(selectedIds);
+  return partsBounds(worldParts(doc).filter((p) => isCovered(p.id, set)));
+}
+
+/** Which side of the box's centre the camera is on, per axis; a tie is +1, so a level camera never flickers. */
+export function octantOf(box: Bounds, camera: readonly number[]): Side {
+  const s = (k: number): 1 | -1 => (camera[k]! >= (box.min[k]! + box.max[k]!) / 2 ? 1 : -1);
+  return [s(0), s(1), s(2)];
+}
+
+const INDEX: Record<Axis, number> = { x: 0, y: 1, z: 2 };
+
+/** True when `axis` is within 15° of `viewDir` (any length): its line would collapse to a dot under its label. */
+export function edgeOn(axis: Axis, viewDir: readonly number[]): boolean {
+  const n = Math.hypot(viewDir[0]!, viewDir[1]!, viewDir[2]!);
+  return n > 0 && Math.abs(viewDir[INDEX[axis]]!) / n > EDGE_ON_COS;
+}
+
+/** The gap between the box and its dimension lines: 6% of the diagonal, between 1/2" and 3". */
+export function liveGap(box: Bounds): number {
+  const d = Math.hypot(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]);
+  return Math.min(3, Math.max(0.5, 0.06 * d));
+}
+
+/**
+ * The three lines on the box's near, lower edges (spec §4): width along X at the bottom of the near Z face, pushed toward
+ * the camera in Z; depth along Z at the bottom of the near X face, pushed out in X; height up the near X face at the FAR Z
+ * edge (off the corner where the other two meet), pushed out in X. In x, y, z order, edge-on axes dropped.
+ */
+export function liveDimLines(box: Bounds, side: Side, viewDir: readonly number[]): LiveDimLine[] {
+  const { min, max } = box;
+  const g = liveGap(box);
+  const [sx, , sz] = side;
+  const xN = sx > 0 ? max[0] : min[0];
+  const zN = sz > 0 ? max[2] : min[2];
+  const zF = sz > 0 ? min[2] : max[2];
+  const y0 = min[1];
+  const mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  const make = (axis: Axis, line: [P, P], ext: [[P, P], [P, P]]): LiveDimLine => ({
+    axis, value: max[INDEX[axis]]! - min[INDEX[axis]]!, line, ext, mid: mid(line[0], line[1]),
+  });
+
+  const out: LiveDimLine[] = [];
+  if (!edgeOn('x', viewDir)) {
+    const z = zN + sz * g;
+    const zE = zN + sz * (g + EXT_OVER);
+    out.push(make('x', [[min[0], y0, z], [max[0], y0, z]], [[[min[0], y0, zN], [min[0], y0, zE]], [[max[0], y0, zN], [max[0], y0, zE]]]));
+  }
+  const x = xN + sx * g;
+  const xE = xN + sx * (g + EXT_OVER);
+  if (!edgeOn('y', viewDir)) {
+    out.push(make('y', [[x, min[1], zF], [x, max[1], zF]], [[[xN, min[1], zF], [xE, min[1], zF]], [[xN, max[1], zF], [xE, max[1], zF]]]));
+  }
+  if (!edgeOn('z', viewDir)) {
+    out.push(make('z', [[x, y0, min[2]], [x, y0, max[2]]], [[[xN, y0, min[2]], [xE, y0, min[2]]], [[xN, y0, max[2]], [xE, y0, max[2]]]]));
+  }
+  return out;
+}
