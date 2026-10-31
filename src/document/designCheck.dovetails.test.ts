@@ -3,6 +3,7 @@ import { createBoard, createDocument, flatDocument, type FlatDocument } from './
 import { checkDesign, contactRegions, contactSolids, realBodied, type DesignLimits } from './designCheck';
 import { applyDovetails, builtDovetails, dovetailFaults, dovetailPlan, type DovetailPlan } from './dovetails';
 import { dovetailsOf, withDovetails } from './dovetailModel';
+import { buildCutList } from './cutlist';
 import { boardExtents } from './geometry';
 import { worldParts } from './tree';
 import type { Board, Dovetail, SloydDocument } from './types';
@@ -229,3 +230,91 @@ describe('the design check reads the lap (half-blind spec §3.4, §10)', () => {
   });
 });
 
+describe('the design check reads the lip (lipped fronts spec §3.4, §7)', () => {
+  const rawDrawer = (): SloydDocument => {
+    const h = 6, tS = 0.5, tFB = 0.75, iw = 12, id = 16;
+    const fb = (id_: string, name: string, z: number) => createBoard({
+      id: id_, name, posture: 'on-edge', rotation: 0, length: iw, width: h, thickness: tFB, position: [tS, 0, z],
+    });
+    const side = (id_: string, name: string, x: number) => createBoard({
+      id: id_, name, posture: 'on-edge', rotation: 90, length: id + 2 * tFB, width: h, thickness: tS, position: [x, 0, 0],
+    });
+    return docOf([fb('f', 'Front', 0), fb('b', 'Back', id + tFB), side('l', 'Side left', 0), side('r', 'Side right', iw + tS)]);
+  };
+  const build = (joint: 'lipped' | 'half-blind'): SloydDocument => {
+    const doc = rawDrawer();
+    const a = applyDovetails(doc, ok(dovetailPlan(doc, ['f', 'l', 'r'], { slope: 8, count: null, swap: false, joint })));
+    return applyDovetails(a, ok(dovetailPlan(a, ['b', 'l', 'r'], { slope: 8, count: null, swap: false, joint: 'through' })));
+  };
+  const lippedDrawer = () => build('lipped');
+  const pinsOf = (b: Board) => dovetailsOf(b).filter((d) => d.role === 'pins' && (d.lip ?? 0) > 0);
+
+  it('a drawer with a lipped front, a through back and the sides as tails checks clean', () => {
+    const doc = lippedDrawer();
+    expect(pinsOf(part(doc, 'f')).length).toBe(2);
+    expect(builtDovetails(part(doc, 'f')).length).toBe(2);
+    expect(checkDesign(flat(doc), NO_LIMITS)).toEqual([]);
+  });
+
+  it('no contact region of the lipped front meets the end rabbet\'s air; the joint boxes sit behind the shoulder', () => {
+    const f = part(lippedDrawer(), 'f');
+    const regions = contactRegions(f);
+    for (const d of pinsOf(f)) {
+      const E = d.end === 'max' ? f[d.dim] : 0;
+      const sigma = d.end === 'max' ? -1 : 1;
+      const run: [number, number] = [Math.min(E, E + sigma * d.lip!), Math.max(E, E + sigma * d.lip!)];
+      const J = d.dim === 'length' ? 'width' : 'length';
+      // The rabbet: the run [E − σL, E] × the inside face .. the lap plane × all of J.
+      const th: [number, number] = d.outside === 'max' ? [0, f.thickness - d.lap!] : [d.lap!, f.thickness];
+      const rabbet = { [d.dim]: run, thickness: th, [J]: [0, f[J]] } as Record<string, [number, number]>;
+      for (const r of regions) {
+        const m = (['length', 'width', 'thickness'] as const).map((k) =>
+          Math.min(r[k][1], rabbet[k]![1]) - Math.max(r[k][0], rabbet[k]![0]));
+        expect(m.every((v) => v > 1e-9)).toBe(false);
+      }
+      // The wood behind starts exactly at the baseline `depth + lip` from the end: no region straddles it (the trim reads `dovetailRun`).
+      const baseline = d.end === 'max' ? f[d.dim] - d.depth - d.lip! : d.depth + d.lip!;
+      expect(regions.some((r) => r[d.dim][0] < baseline - 1e-9 && r[d.dim][1] > baseline + 1e-9)).toBe(false);
+      // Nothing but the lap slab reaches the shoulder-to-end strip.
+      expect(regions.some((r) => r[d.dim][0] === run[0] && r[d.dim][1] === run[1])).toBe(false);
+    }
+  });
+
+  it('the lap slab of a lipped front runs from the baseline to the END face, outside face to lap plane, all of J', () => {
+    const f = part(lippedDrawer(), 'f');
+    for (const d of pinsOf(f)) {
+      const J = d.dim === 'length' ? 'width' : 'length';
+      const run = d.end === 'max' ? [f[d.dim] - d.depth - d.lip!, f[d.dim]] : [0, d.depth + d.lip!];
+      const th = d.outside === 'max' ? [f.thickness - d.lap!, f.thickness] : [0, d.lap!];
+      const hit = contactRegions(f).filter((r) => r[d.dim][0] === run[0] && r[d.dim][1] === run[1]
+        && r.thickness[0] === th[0] && r.thickness[1] === th[1] && r[J][0] === 0 && r[J][1] === f[J]);
+      expect(hit.length).toBe(1);
+    }
+  });
+
+  it('a faulted lipped front checks as its plain twin', () => {
+    const doc = withPart(lippedDrawer(), 'f', (b) => ({ ...b, dovetails: b.dovetails!.map((d) => ({ ...d, lap: b.thickness })) }));
+    const f = part(doc, 'f');
+    expect(dovetailFaults(f, dovetailsOf(f)[0]!).length).toBeGreaterThan(0);
+    expect(builtDovetails(f).length).toBe(0);
+    expect(contactRegions(f)).toEqual(contactRegions({ ...f, dovetails: undefined } as Board));
+  });
+
+  describe('overlay (spec §7): a false front 14 × 7 × 3/4 over the half-blind drawer, 1/2" past each side', () => {
+    for (const y of [0, 0.25]) {
+      it(`checks clean at y = ${y}, and has its own cut list row`, () => {
+        const base = build('half-blind');
+        const ff = createBoard({
+          id: 'ff', name: 'False front', posture: 'on-edge', rotation: 0, length: 14, width: 7, thickness: 0.75, position: [-0.5, y, -0.75],
+        });
+        const doc = { ...base, boards: [...base.boards, ff] };
+        expect(checkDesign(flat(doc), NO_LIMITS)).toEqual([]);
+        const rows = buildCutList(flat(doc)).groups.flatMap((g) => g.rows);
+        const row = rows.find((r) => r.boardIds.includes('ff'));
+        expect(row).toBeDefined();
+        expect(row!.boardIds).toEqual(['ff']);
+        expect(row!.qty).toBe(1);
+      });
+    }
+  });
+});

@@ -13,7 +13,7 @@ import { partBounds } from './worldBounds';
 import { LEVEL_EPS, levelFaces, overlapArea, worldBodyFaces, type LevelFace } from './leanContacts';
 import { REST_AREA, TOUCH } from './checkTolerances';
 import { builtTenons, shoulderAt } from './roundTenons';
-import { builtDovetails, dovetailLayout, jointLineOf } from './dovetails';
+import { builtDovetails, dovetailLayout, dovetailRun, jointLineOf } from './dovetails';
 import { uvDims, wasteBounds } from './curves';
 import { tenonJoints, tenonMeetsBore, withoutTenon, type TenonJoint } from './tenonJoints';
 import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../units/length';
@@ -490,13 +490,18 @@ function dovetailContacts(b: Board, dovetails: readonly Dovetail[], regions: Reg
   const behind: Partial<Region> = {};
   for (const d of dovetails) {
     const [lo, hi] = behind[d.dim] ?? [0, b[d.dim]];
-    behind[d.dim] = d.end === 'min' ? [Math.max(lo, d.depth), hi] : [lo, Math.min(hi, b[d.dim] - d.depth)];
+    // A lipped pins entry's joint starts `lip` in from the end: the wood behind it is `depth + lip` from the end (`dovetailRun`).
+    const run = dovetailRun(d);
+    behind[d.dim] = d.end === 'min' ? [Math.max(lo, run), hi] : [lo, Math.min(hi, b[d.dim] - run)];
   }
   const out = regions.flatMap((r) => meet(r, behind) ?? []);
   for (const d of dovetails) {
     const J = jointLineOf(d.dim);
     const { bounds, N } = dovetailLayout(b[J], d.count, d.slope, d.pin);
-    const run: [number, number] = d.end === 'min' ? [0, d.depth] : [b[d.dim] - d.depth, b[d.dim]];
+    // The joint's span along `dim`: from the end (lip 0), or from the shoulder `lip` in (a lipped pins entry: `[E − σ(L + depth),
+    // E − σL]`); the lap slab below runs on to the END face over the rabbet's outside strip (lipped fronts spec §3.4).
+    const lip = dovetailRun(d) - d.depth;
+    const run: [number, number] = d.end === 'min' ? [lip, lip + d.depth] : [b[d.dim] - lip - d.depth, b[d.dim] - lip];
     const w = d.depth / d.slope;
     // Tail k: [bounds[2k+1], bounds[2k+2]] at the end face, narrowest at the baseline. Pin k (half pins k = 0, N):
     // [bounds[2k], bounds[2k+1]], narrowest on the outside face.
@@ -514,7 +519,7 @@ function dovetailContacts(b: Board, dovetails: readonly Dovetail[], regions: Reg
     // face to the lap plane. A faulted dovetail never reaches here (builtDovetails), so the lap is inside the thickness.
     if (d.role === 'pins' && d.lap !== undefined) {
       const slab: Partial<Region> = {
-        [d.dim]: run,
+        [d.dim]: d.end === 'min' ? [0, run[1]] : [run[0], b[d.dim]],
         thickness: d.outside === 'max' ? [b.thickness - d.lap, b.thickness] : [0, d.lap],
       };
       for (const r of regions) {
