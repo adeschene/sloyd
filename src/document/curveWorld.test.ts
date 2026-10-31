@@ -92,18 +92,6 @@ describe('worldCurves / curvesFor round trip (AI-curves spec §4.1–4.2), every
     }
   });
 
-  it('a corner through the length round-trips in memory, but the LOADER reads it as a roundover profile (pinned as found)', () => {
-    // profileFields recognises a quarter circle through the length or width (an edge of the broad face) as a full-length
-    // roundover, so migrateDocument moves it into `profiles`. Reported (task 6): curvesFor does not refuse it.
-    const k = cornerCurve({ through: 'length', uFrom: 'max', vFrom: 'min', radius: 0.5 });
-    for (const p of POSTURES) for (const r of TURNS) {
-      const t = posed(variant(p, [k]), r);
-      expect(store(t, worldCurves(t)!, exactOf(t), knownOf(t)), `${p} ${r}`).toEqual([k]);
-    }
-    const t = variant('flat', [k]);
-    expect(loaded(t, [k])).toEqual([]);
-  });
-
   it.each(VARIANTS.filter(([n]) => !n.includes('metric')))('%s comes back exactly with the exact set and NO known (a computed distance within 1e-9 of the grid takes it)', (_name, cs) => {
     for (const p of POSTURES) for (const r of TURNS) {
       const t = posed(variant(p, cs), r);
@@ -176,12 +164,16 @@ describe('curvesFor: the spec\'s words', () => {
     expect(store(apron(), [ARCH([3, 27, 1.5], ['-y', '-z'])])).toEqual(store(apron(), [ARCH([3, 27, 1.5])]));
   });
 
-  it('a metric notch with no exact set (decimals, as the model writes them) stores an ARCH: its end snaps to 3.5', () => {
-    // Pinned as found (report: the per-station grid splits a metric start and an imperial span's end). 1.496 → 38 mm,
-    // 3.496 → 3.5 in, so the span is 3.5 − 38/25.4 and the rise 1 is under half of it.
+  it('a metric notch written as decimals (rise half its span as written) stores a NOTCH, though its ends snap to two grids', () => {
+    // 1.496 → 38 mm, 3.496 → 3.5 in: the stored span is 3.5 − 38/25.4, and the rise is held to half its chord.
     const [c] = store(apron(), [ARCH([1.496, 3.496, 1])]);
-    expect(archFields(c!)).toMatchObject({ start: 38 / 25.4, span: 3.5 - 38 / 25.4, rise: 1 });
-    expect(curveKindChoice(c!)).toBe('arch');
+    expect(curveKindChoice(c!)).toBe('notch');
+    expect(archFields(c!)).toMatchObject({ start: 38 / 25.4, span: 3.5 - 38 / 25.4 });
+    expect(loaded(apron(), [c!])).toEqual([c]);
+  });
+
+  it('a rise near but not within 1e-9 of half the written span stays an arch', () => {
+    expect(curveKindChoice(store(apron(), [ARCH([3, 9, 3 - 1e-6])], new Set([3 - 1e-6]))[0]!)).toBe('arch');
   });
 
   it('the bow follows the length: its world form has no span, and it stores at the new part\'s length', () => {
@@ -294,6 +286,12 @@ describe('curvesFor: shape faults (spec §4.1), each the loader\'s drop rule or 
   });
   it('a direction that is not in DIRS', () => {
     expect(faultOf(b, [ARCH([3, 27, 1], ['-q', '+z'] as unknown as WorldCurve['dirs'])])).toBe('has an arch on -q/+z, which is not a pair of directions');
+  });
+  it.each([['the length', ['-y', '+z']], ['the width', ['+x', '+z']]] as const)('a corner through %s runs the whole edge: the loader would read it as a profile', (_n, dirs) => {
+    // The on-edge apron has length on x, width on y, thickness on z: -y/+z meet along x (through the length), +x/+z along y
+    // (through the width).
+    expect(faultOf(b, [{ kind: 'corner', dirs: [...dirs], values: [0.25] }]))
+      .toBe(`has a corner on ${dirs[0]}/${dirs[1]} that runs the whole edge; round an edge with a profile (a roundover) instead`);
   });
   it('the first fault wins, and a fault rejects the whole list', () => {
     expect(faultOf(b, [ARCH([3, 27, 1]), ARCH([3, 27, 0]), ARCH([3, 27, 1], ['-y', '+y'])])).toBe('has an arch whose rise 0 is not above 0');

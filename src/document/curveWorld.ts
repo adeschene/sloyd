@@ -2,6 +2,7 @@ import type { Board, CurveCut, CutFrom, Dimension } from './types';
 import { axisDimensions, fromWorldOffset, toWorldOffset } from './geometry';
 import { CURVE_EPS, archCurve, archFields, bowCurve, bowFields, cornerCurve, cornerFields, curveValues, deriveCurveKind, uvDims } from './curves';
 import { holeSnap } from './holeWorld';
+import { profileOf } from './profiles';
 import { DIRS, dirToLocal, localToDir } from './taperWorld';
 import type { Dir } from './taperWorld';
 import type { WorldCurve } from './generated';
@@ -20,6 +21,8 @@ const axisOf = (d: Dir) => AXES.indexOf(d[1]!);
 const KINDS: readonly WorldCurve['kind'][] = ['arch', 'bow', 'corner'];
 /** How near a hole-grid value a COMPUTED stored distance must be to be float noise: it takes the grid value (as profileWorld). */
 const GRID_NOISE = 1e-9;
+/** How near half its OWN span (end − start as written) a model arch's rise must be to be a Half-round notch. */
+const NOTCH_NOISE = 1e-9;
 /** World stations compared by `sameWorldCurve`: the world → part → `L − d` chain drifts by an ulp or so. */
 const STATION_EPS = 1e-9;
 
@@ -45,8 +48,9 @@ const pastHalf = (at: readonly [number, number], to: readonly [number, number], 
  *   `exact`. A COMPUTED distance within 1e-9 of its grid value takes it even then. `known` (optional) lists stored
  *   distances (each arch's stored `start` and end — its arc's `to` — and their `dim − d` counterparts: BOTH ends are
  *   needed, or a reversed axis drifts the span by an ulp): an exact station computed within 1e-9 of one takes it exactly,
- *   so a turn and its turn back cannot drift. Written through `archCurve`, which holds a notch's rise to half the STORED
- *   chord.
+ *   so a turn and its turn back cannot drift. A rise within 1e-9 of half the span AS WRITTEN (`(end − start) / 2`, before
+ *   the grid) is a Half-round notch: it is written at half the stored span, and `archCurve` holds it to half the STORED
+ *   chord, so a metric start with an imperial end still reads as a notch.
  * - **bow** `dirs: [edge, through]`, `values: [rise]`: written through `bowCurve` at `span = b[along]` (it follows the
  *   edge's current length, B6).
  * - **corner** `dirs: [face, face]`, `values: [radius]`: the two faces' stored sides are `uFrom`/`vFrom` (ordered by
@@ -55,7 +59,8 @@ const pastHalf = (at: readonly [number, number], to: readonly [number, number], 
  * `rise` and `radius` take the hole grid unless in `exact`. The shape faults are exactly the loader's drop rules
  * (`validateCurveCuts`: a non-finite number, `rise ≤ 0`, a rise over half the STORED chord, `radius ≤ 0`, a zero chord),
  * judged on the STORED values, so every stored curve survives an echo; plus the design-form rules: a direction not in
- * DIRS, `edge` and through on one axis, a corner's two faces on one axis, an arch with `end ≤ start`. A fault quotes the
+ * DIRS, `edge` and through on one axis, a corner's two faces on one axis, an arch with `end ≤ start`, and any curve the
+ * loader would move into `profiles` (`profileOf`: a corner through the length or width is a full-length roundover). A fault quotes the
  * value judged (after the grid). Strict faults (`curveFaults`: `runs-off`, `cuts-through`) are not judged here.
  */
 export function curvesFor(b: Board, entries: readonly WorldCurve[], exact?: ReadonlySet<number>, known?: readonly number[]): { curves: Curve[] } | { fault: string } {
@@ -82,6 +87,13 @@ export function curvesFor(b: Board, entries: readonly WorldCurve[], exact?: Read
         : `${on}, but its edge (${d0}) and its through axis (${d1}) are on one axis` };
     }
     const tooLarge = { fault: `${on} with a number too large to store` };
+    /** The loader's own predicate (`validateBoard` moves every curve `profileOf` reads into `profiles`): a stored curve it
+     *  would move is refused, so an authored curve is always still a curve after a load. */
+    const push = (c: Curve): { fault: string } | null => {
+      if (profileOf(c)) return { fault: `${on} that runs the whole edge; round an edge with a profile (a roundover) instead` };
+      out.push(c);
+      return null;
+    };
     if (e.kind === 'corner') {
       const through = thirdDim(b, d0, d1);
       const [u] = uvDims(through);
@@ -90,7 +102,8 @@ export function curvesFor(b: Board, entries: readonly WorldCurve[], exact?: Read
       const radius = snap(e.values[0]!);
       if (!Number.isFinite(radius)) return tooLarge;
       if (!(radius > 0)) return { fault: `${an} whose radius ${radius} is not above 0` };
-      out.push(cornerCurve({ through, uFrom: fu.from, vFrom: fv.from, radius }));
+      const bad = push(cornerCurve({ through, uFrom: fu.from, vFrom: fv.from, radius }));
+      if (bad) return bad;
       continue;
     }
     const { from: side } = dirToLocal(b, d0);
@@ -105,7 +118,8 @@ export function curvesFor(b: Board, entries: readonly WorldCurve[], exact?: Read
       const a = c.segments[1]!;
       // The arc runs from the first line's end; judged on the stored numbers, as the loader does.
       if (a.type === 'arc' && pastHalf(c.segments[0]!.to, a.to, a.rise!).over) return { fault: `${an} whose rise ${rise} is more than half its length ${L}` };
-      out.push(c);
+      const bad = push(c);
+      if (bad) return bad;
       continue;
     }
     const [ws, we, rawRise] = e.values as [number, number, number];
@@ -124,12 +138,17 @@ export function curvesFor(b: Board, entries: readonly WorldCurve[], exact?: Read
     if (![start, far, rise].every(Number.isFinite)) return tooLarge;
     const span = far - start;
     if (!(rise > 0)) return { fault: `${an} whose rise ${rise} is not above 0` };
-    const c = archCurve({ through, along, side, from, start, span, rise });
+    // A rise within NOTCH_NOISE of half the arch's own span AS WRITTEN is a Half-round notch (controller ruling, task 6): it is
+    // passed as half the STORED span, which `archCurve` holds to half the stored chord, so `curveKindChoice` reads 'notch'
+    // even when the two stations snapped to different grids (38 mm and 3.5 in).
+    const notch = Math.abs(rawRise - (we - ws) / 2) <= NOTCH_NOISE;
+    const c = archCurve({ through, along, side, from, start, span, rise: notch ? span / 2 : rise });
     const a = c.segments[0]!;
     const judged = pastHalf(c.start, a.to, a.type === 'arc' ? a.rise! : 0);
     if (judged.zero) return { fault: `${an} whose span from ${ws} to ${we} rounds to 0` };
     if (judged.over) return { fault: `${an} whose rise ${rise} is more than half its span ${span}` };
-    out.push(c);
+    const bad = push(c);
+    if (bad) return bad;
   }
   return { curves: sortCurves(out) };
 }
