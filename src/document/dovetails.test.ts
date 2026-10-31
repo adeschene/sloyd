@@ -11,6 +11,9 @@ import {
   autoTailCount, builtDovetails, dovetailFaults, dovetailLayout, lowerDovetails, mirrorDovetails, pinWidth,
 } from './dovetails';
 import { dovetailFaultText, dovetailTooNarrow, dovetailedLines, slopeText } from './dovetailText';
+import { dovetailCutRefusal, dovetailZone } from './dovetails';
+import { dovetailMoveClear } from './dovetailText';
+import type { Cut } from './types';
 
 const METRIC: Units = { display: 'metric-mm', precision: 1 };
 
@@ -122,7 +125,7 @@ describe('dovetails: dovetailFaults (spec §3.2, the ONE decider)', () => {
 
 describe('dovetails: the stored model (spec §3.4)', () => {
   it('DOVETAIL_FIELDS is every field but id', () => {
-    expect(Object.keys(DOVETAIL_FIELDS).sort()).toEqual(['count', 'depth', 'dim', 'end', 'lap', 'outside', 'pin', 'role', 'slope']);
+    expect(Object.keys(DOVETAIL_FIELDS).sort()).toEqual(['count', 'depth', 'dim', 'end', 'lap', 'lip', 'outside', 'pin', 'role', 'slope']);
   });
   it('sameDovetail is exact on every field, ids ignored; outside present vs absent differs', () => {
     expect(sameDovetail(tails(), tails({ id: 'x' }))).toBe(true);
@@ -284,5 +287,79 @@ describe('half-blind: the stored model (half-blind spec §3.3)', () => {
   it('mirrors leave the lap alone (it flips under nothing)', () => {
     const d = pins({ lap: 0.25 });
     for (const m of ['length', 'width', 'thickness'] as Dimension[]) expect(mirrorDovetails([d], m)[0]!.lap).toBe(0.25);
+  });
+});
+
+// ---- Lipped (lipped fronts spec §3.2–§3.4, Task 1) -----------------------------------------------------------------
+
+describe('lipped: the stored model (spec §3.3)', () => {
+  it('a through and a half-blind entry\'s values are byte for byte the strings they were (captured before lip existed)', () => {
+    expect(dovetailValues({ dim: 'width', end: 'max', role: 'tails', count: 5, slope: 7, pin: 6 / 25.4, depth: 0.75 - 3 / 16 }))
+      .toBe('width|max|tails|5|7|0.2362204724409449|0.5625|undefined');
+    expect(dovetailValues({ dim: 'length', end: 'min', role: 'pins', count: 3, slope: 6, pin: 0.25, depth: 0.5, outside: 'max', lap: 3 / 16 }))
+      .toBe('length|min|pins|3|6|0.25|0.5|max|lap=0.1875');
+    expect(dovetailValues({ dim: 'length', end: 'max', role: 'tails', count: 3, slope: 6, pin: 0.25, depth: 0.5625, lap: 3 / 16 }))
+      .toBe('length|max|tails|3|6|0.25|0.5625|undefined|lap=0.1875');
+  });
+  it('a present lip appends `|lip=<value>` after the lap; a lip tells two entries apart', () => {
+    expect(dovetailValues(pins({ lap: 0.25, lip: 0.25 }))).toBe('length|min|pins|4|8|0.25|0.75|min|lap=0.25|lip=0.25');
+    expect(dovetailValues(tails({ lap: 0.25, lip: 6 / 25.4 }))).toBe('length|max|tails|4|8|0.25|0.75|undefined|lap=0.25|lip=0.2362204724409449');
+    expect(sameDovetail(pins({ lap: 0.25 }), pins({ lap: 0.25, lip: 0.25 }))).toBe(false);
+    expect(sameDovetail(pins({ lap: 0.25, lip: 0.25 }), pins({ lap: 0.25, lip: 5 / 16 }))).toBe(false);
+    expect(sameDovetail(pins({ lap: 0.25, lip: 0.25 }), pins({ id: 'z', lap: 0.25, lip: 0.25 }))).toBe(true);
+  });
+  it('mirrors leave the lip alone (it flips under nothing)', () => {
+    const d = pins({ lap: 0.25, lip: 0.25 });
+    for (const m of ['length', 'width', 'thickness'] as Dimension[]) expect(mirrorDovetails([d], m)[0]!.lip).toBe(0.25);
+  });
+});
+
+describe('lipped: the depth fault is judged on depth + lip (spec §3.2)', () => {
+  const L = 0.25;
+  it('a lipped pins entry faults `depth` when depth + lip reaches the part\'s size (to 1e-9), not just below', () => {
+    // side length 20.
+    expect(dovetailFaults(side(), pins({ lap: 0.25, lip: L, depth: 20 - L }))).toContain('depth');
+    expect(dovetailFaults(side(), pins({ lap: 0.25, lip: L, depth: 20 - L - 0.5e-9 }))).toContain('depth');
+    expect(dovetailFaults(side(), pins({ lap: 0.25, lip: L, depth: 20 - L - 2e-9 }))).toEqual([]);
+    expect(dovetailFaults(side(), pins({ lap: 0.25, lip: L, depth: 20 - L - 1 / 64 }))).toEqual([]);
+    // Not vacuous: without the lip the same depth does not fault.
+    expect(dovetailFaults(side(), pins({ lap: 0.25, depth: 20 - L }))).toEqual([]);
+  });
+  it('with the part\'s other dovetail on the same dim, both runs together (each depth + its lip)', () => {
+    const b = side({ length: 1.5, dovetails: [
+      pins({ id: 'a', end: 'min', depth: 0.5, lap: 0.25, lip: L }), pins({ id: 'b', end: 'max', depth: 0.5, lap: 0.25, lip: L })] });
+    expect(b.dovetails!.map((d) => dovetailFaults(b, d))).toEqual([['depth'], ['depth']]);
+    const ok = side({ length: 1.5 + 1 / 64, dovetails: b.dovetails });
+    expect(ok.dovetails!.map((d) => dovetailFaults(ok, d))).toEqual([[], []]);
+  });
+  it('a tails entry\'s lip is a record: its depth fault reads depth alone', () => {
+    expect(dovetailFaults(side(), tails({ lap: 0.25, lip: L, depth: 20 - L }))).not.toContain('depth');
+    expect(dovetailFaults(side(), tails({ lap: 0.25, lip: L, depth: 20 }))).toContain('depth');
+  });
+  it('nothing produces the `lip` fault yet (Task 8); its reason reads as Global Constraints', () => {
+    expect(dovetailFaults(side(), pins({ lap: 0.25, lip: 100 }))).not.toContain('lip');
+    expect(dovetailFaultText('lip')).toBe("This dovetail no longer fits: the lips don't fit the part.");
+  });
+});
+
+describe('lipped: the zone spans depth + lip (spec §3.4; Ruling A)', () => {
+  const b = side();
+  it('a lipped pins entry\'s zone runs depth + lip back from its end; a tails entry\'s, depth', () => {
+    expect(dovetailZone(b, pins({ lap: 0.25, lip: 0.25, depth: 0.5 })).length).toEqual([0, 0.75]);
+    expect(dovetailZone(b, pins({ end: 'max', lap: 0.25, lip: 0.25, depth: 0.5 })).length).toEqual([20 - 0.75, 20]);
+    expect(dovetailZone(b, tails({ lap: 0.25, lip: 0.25, depth: 0.5 })).length).toEqual([19.5, 20]);
+    expect(dovetailZone(b, pins({ lap: 0.25, depth: 0.5 })).length).toEqual([0, 0.5]);
+  });
+  it('the cut refusal\'s run-through exemption covers the same span: a groove through the end stopped inside depth + lip refuses', () => {
+    const lipped = side({ dovetails: [pins({ end: 'max', lap: 0.25, lip: 0.25, depth: 0.5 })] });
+    const cut = (over: Partial<Cut>): Cut => ({ id: 'c', face: 'thickness', from: 'max', across: 'length', offset: 2, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0, ...over });
+    // Runs the whole length: exempt.
+    expect(dovetailCutRefusal(lipped, cut({}))).toBeNull();
+    // Through the end face, stopped 0.625 back: past `depth` (0.5) but inside `depth + lip` (0.75).
+    expect(dovetailCutRefusal(lipped, cut({ stopMin: 20 - 0.625 }))).toBe(dovetailMoveClear('Side'));
+    // Stopped 1 back: past the whole run, exempt.
+    expect(dovetailCutRefusal(lipped, cut({ stopMin: 19 }))).toBeNull();
+    // Lying only in the last lip of the run (not through): refuses.
+    expect(dovetailCutRefusal(lipped, cut({ across: 'width', offset: 19.85, width: 0.1, stopMin: 0 }))).toBe(dovetailMoveClear('Side'));
   });
 });

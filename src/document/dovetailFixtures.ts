@@ -160,3 +160,55 @@ export function expectLapSlab(tails: Board, pins: Board, slab: WorldBox) {
   expect(Math.abs(inP - V) / V).toBeLessThanOrEqual(1e-9);
   expect(inT / V).toBeLessThanOrEqual(1e-12);
 }
+
+// ---- Lipped (lipped fronts spec §3.2, Task 1) ---------------------------------------------------------------------
+
+/** A lipped corner: `halfBlindCorner`'s, the pin part grown by the lip; `rabbet` the end rabbet's air (world: the last `lip`
+ *  of the pin part's run, from its inside face to the lap plane, all of J) and `lipBox` the lip's wood (the same run, from the
+ *  outside face to the lap plane). */
+export type LippedCorner = HalfBlindCorner & { rabbet: WorldBox; lipBox: WorldBox };
+
+/**
+ * Lip one corner BY HAND (`halfBlindCorner`'s twin, lipped fronts spec §3.2): the half-blind corner, then the PIN part grown
+ * by `lip` at its corner end, in WORLD terms (its far end's world face stays put, so a corner end at the world min moves the
+ * min corner, inv 2), and `lip` added to BOTH entries. Asserted off the INPUT parts (inv 23): the grown end face lies exactly
+ * `lip` past the tail part's outside face (outside its thickness slab), and the far end has not moved. `rabbet` and `lipBox`
+ * are the half-blind `box` and `slab` with the pin part's run axis replaced by `[end − lip, end]`, its end read off the
+ * INPUT pin part's end face (the tail part's outside face) moved `lip` outward.
+ */
+export function lippedCorner(
+  tail: Board, tailDim: Dovetail['dim'], pin: Board, pinDim: Dovetail['dim'], N: number, s: number, p: number, lap: number, lip: number,
+): LippedCorner {
+  const hb = halfBlindCorner(tail, tailDim, pin, pinDim, N, s, p, lap);
+  const J = (dim: Dovetail['dim']) => (dim === 'length' ? 'width' : 'length');
+  const oldIds = (b: Board) => new Set((b.dovetails ?? []).map((d) => d.id));
+  const tOld = oldIds(tail), pOld = oldIds(pin);
+  const q = hb.pins.dovetails!.find((d) => !pOld.has(d.id))!;
+  const pEnd = q.end;
+  const faceAt = (b: Board, end: Dovetail['end']) =>
+    toWorld(b, { [pinDim]: end === 'max' ? b[pinDim] : 0, [J(pinDim)]: b[J(pinDim)] / 2, thickness: b.thickness / 2 } as Record<Dimension, number>);
+  const k = axisFrame(pin).findIndex((a) => a.dim === pinDim);
+  // The INPUT pin part's end face: on the tail part's outside face (halfBlindCorner asserted it).
+  const endW = faceAt(pin, pEnd)[k]!;
+  const pb = worldBoxOf(pin);
+  const atWorldMin = near(endW, pb.min[k]!);
+  expect(atWorldMin || near(endW, pb.max[k]!)).toBe(true);
+  const position = [...hb.pins.position] as Vec;
+  if (atWorldMin) position[k] -= lip;
+  const grown: Board = { ...hb.pins, [pinDim]: hb.pins[pinDim] + lip, position };
+  // The grown end face lies `lip` past the tail part's outside face; the far end has not moved.
+  const onTail = localOf(hb.tails, faceAt(grown, pEnd)).thickness;
+  expect(near(onTail, -lip) || near(onTail, hb.tails.thickness + lip)).toBe(true);
+  const farEnd = pEnd === 'max' ? 'min' : 'max';
+  expect(near(faceAt(grown, farEnd)[k]!, faceAt(pin, farEnd)[k]!)).toBe(true);
+  const run: [number, number] = atWorldMin ? [endW - lip, endW] : [endW, endW + lip];
+  const swapRun = (b: WorldBox): WorldBox => {
+    const out: WorldBox = { min: [...b.min] as Vec, max: [...b.max] as Vec };
+    out.min[k] = run[0]; out.max[k] = run[1];
+    return out;
+  };
+  const addLip = (b: Board, old: Set<string>) => withDovetails(b, (b.dovetails ?? []).map((d) => (old.has(d.id) ? d : { ...d, lip })));
+  return {
+    tails: addLip(hb.tails, tOld), pins: addLip(grown, pOld), box: hb.box, slab: hb.slab, rabbet: swapRun(hb.box), lipBox: swapRun(hb.slab),
+  };
+}

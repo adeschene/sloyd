@@ -55,11 +55,22 @@ export function autoLap(t: number, units: Units): number {
  *  an import cycle through this module's copy table); re-exported here, their documented home. */
 export { dovetailLayout, jointLineOf, type DovetailLayout } from './dovetailModel';
 
-/** What makes a stored dovetail build nothing (spec §3.2, §3.5), in this order. */
-export type DovetailFault = 'count' | 'slope' | 'lap' | 'depth' | 'narrow';
+/** What makes a stored dovetail build nothing (spec §3.2, §3.5), in this order. `lip` (lipped fronts spec §3.5, chunk 2)
+ *  is produced by nothing yet. */
+export type DovetailFault = 'count' | 'slope' | 'lap' | 'lip' | 'depth' | 'narrow';
 
 /** Float noise: a tail exactly as wide as a pin passes (spec §3.2, judged at 1e-9). */
 const EPS = 1e-9;
+
+/** A PINS entry's lip (lipped fronts spec §3.2), the ONE reading of it: the stored `lip` on a lipped pins entry (one that
+ *  also carries its `lap`: a lip exists only alongside a lap, spec §3.3), else 0 — a tails entry's lip is a record, and a
+ *  through or half-blind entry has none. */
+const lipOf = (d: Dovetail): number => (d.role === 'pins' && d.lap !== undefined ? d.lip ?? 0 : 0);
+
+/** How far back from its end a dovetail reaches along `dim` (lipped fronts spec §3.2, Ruling A): `depth`, plus the lip on a
+ *  lipped pins entry (the sockets sit behind the shoulder, `lip` in from the end). `depth + 0` is `depth` exactly, so every
+ *  through and half-blind reader is unchanged. */
+export const dovetailRun = (d: Dovetail): number => d.depth + lipOf(d);
 
 /**
  * The ONE fault decider (spec §3.2), on the part's OWN sizes: `H = b[J]`; the angled extent `X` is `d.depth` for tails
@@ -77,8 +88,13 @@ export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
   if (d.role === 'pins' && d.lap !== undefined && !(d.lap > EPS && d.lap < b.thickness - EPS)) out.push('lap');
   // Also when it meets or crosses the part's OTHER dovetail on the same dim (Task 4 fix ruling): the two depths together
   // reaching the part's size (to 1e-9) leave no wood between the two joints.
+  // A lipped pins entry is judged on its RUN, `depth + lip` (lipped fronts spec §3.2): a computed sum, so to 1e-9 (inv 22),
+  // as the paired clause; a through or half-blind entry keeps its exact `depth >= size` test. The paired clause sums the
+  // two runs (each `depth` alone unless lipped: `depth + 0` is `depth`).
   const other = dovetailsOf(b).find((x) => x.dim === d.dim && x.end !== d.end);
-  if (d.depth >= b[d.dim] || (other !== undefined && d.depth + other.depth >= b[d.dim] - EPS)) out.push('depth');
+  const lip = lipOf(d);
+  if (d.depth >= b[d.dim] || (lip > 0 && d.depth + lip >= b[d.dim] - EPS)
+    || (other !== undefined && dovetailRun(d) + dovetailRun(other) >= b[d.dim] - EPS)) out.push('depth');
   const X = d.role === 'tails' ? d.depth : b.thickness - (d.lap ?? 0);
   const Te = dovetailTailWidth(b[jointLineOf(d.dim)], d.count, d.pin);
   if (Te - (2 * X) / d.slope < d.pin + (2 * X) / d.slope - EPS) out.push('narrow');
@@ -111,7 +127,8 @@ export function dovetailCutRefusal(b: Board, cut: Cut, name: string = b.name): s
   const meets = dovetailsOf(b).some((d, i) => {
     const z = dovetailZones(b)[i]!;
     if (!DIMS.every((x) => Math.min(r[x][1], z[x][1]) - Math.max(r[x][0], z[x][0]) > EPS)) return false;
-    return !cutRunsThrough(probe, cut, d.dim, d.end, d.depth);
+    // The exemption covers the zone's own span (Ruling A): `depth + lip` on a lipped pins entry.
+    return !cutRunsThrough(probe, cut, d.dim, d.end, dovetailRun(d));
   });
   return meets ? dovetailMoveClear(name) : null;
 }
@@ -122,10 +139,12 @@ export function dovetailZones(b: Board): Region[] {
   return dovetailsOf(b).map((d) => dovetailZone(b, d));
 }
 
-/** One dovetail's zone (`dovetailZones`' rule); the drawing tags a built dovetail's edges by it (joint callouts spec §5). */
+/** One dovetail's zone (`dovetailZones`' rule); the drawing tags a built dovetail's edges by it (joint callouts spec §5).
+ *  A lipped pins entry's runs `depth + lip` back (`dovetailRun`, lipped fronts spec §3.4): the joint and the end rabbet. */
 export function dovetailZone(b: Pick<Board, Dimension>, d: Dovetail): Region {
   const r: Region = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] };
-  r[d.dim] = d.end === 'min' ? [0, d.depth] : [b[d.dim] - d.depth, b[d.dim]];
+  const run = dovetailRun(d);
+  r[d.dim] = d.end === 'min' ? [0, run] : [b[d.dim] - run, b[d.dim]];
   return r;
 }
 
@@ -195,6 +214,11 @@ export function lowerDovetails(stored: Dovetail[] | undefined, draft: Pick<Board
  *   HALF-BLIND (a `lap`, half-blind spec §3.4): the outline starts at the LAP PLANE `vl = vo ± lap` (toward the inside face)
  *   with the tail's outside-plane bounds, and each side moves `(thickness − lap) / s` in by the inside face; it touches the
  *   inside face and the end face only, the lap slab uncut.
+ *   LIPPED (a `lip` with the lap, lipped fronts spec §3.2): the same outline, its run span SHIFTED `lip` in from the end —
+ *   from the baseline `E ∓ (lip + depth)` to the SHOULDER plane `E ∓ lip`, a square stop at both — and one more curve, the
+ *   END RABBET (id `dovetail/<id>/rabbet`): through J over the part's whole J extent (no stops), its outline in `uvDims(J)`
+ *   = (dim, thickness) the rectangle `[shoulder, E] × [inside face, lap plane]`. It abuts the sockets at the shoulder plane
+ *   (the sockets' outline lies inside its face there), and leaves the lip, the outside face to the lap plane, uncut.
  *
  * Both describe the same prism: x runs from the outside plane (the tail part's end face = the pin part's outside face)
  * into the corner in both. Ids `dovetail/<dovetail id>/<k>` (the loader re-mints a stored id holding `/`, inv 33);
@@ -228,13 +252,28 @@ export function dovetailViewCurves(b: Pick<Board, Dimension>, d: Dovetail): View
   // Half-blind (half-blind spec §3.4): the socket starts at the LAP PLANE `vl`, `lap` in from the outside face, and narrows
   // over `T − lap` to the inside face; the lap slab in front of it is uncut wood. Through: from the outside face, over `T`.
   const [v0, w] = d.lap === undefined ? [vo, T / d.slope] : [vo + (vi > vo ? d.lap : -d.lap), (T - d.lap) / d.slope];
-  const span: CurveSpan = d.end === 'max'
-    ? { lo: b[d.dim] - d.depth, hi: b[d.dim], stopLo: true, stopHi: false, square: true }
-    : { lo: 0, hi: d.depth, stopLo: false, stopHi: true, square: true };
+  // Lipped (lipped fronts spec §3.2): the shoulder `E ∓ L` and the baseline `E ∓ (L + depth)`, each computed ONCE here and
+  // read by the sockets and the rabbet alike (`dovetailRun` is `depth + L`, the zone's span).
+  const L = lipOf(d);
+  const E = d.end === 'max' ? b[d.dim] : 0;
+  const shoulder = d.end === 'max' ? E - L : L;
+  const baseline = d.end === 'max' ? E - dovetailRun(d) : dovetailRun(d);
+  const span: CurveSpan = L > 0
+    ? { lo: Math.min(shoulder, baseline), hi: Math.max(shoulder, baseline), stopLo: true, stopHi: true, square: true }
+    : d.end === 'max'
+      ? { lo: b[d.dim] - d.depth, hi: b[d.dim], stopLo: true, stopHi: false, square: true }
+      : { lo: 0, hi: d.depth, stopLo: false, stopHi: true, square: true };
   for (let k = 0; k < N; k += 1) {
     const a = bounds[2 * k + 1]!, c = bounds[2 * k + 2]!;
     const pts: [number, number][] = [[a, v0], [c, v0], [c - w, vi], [a + w, vi]];
     out.push({ ...base, id: `dovetail/${d.id}/${k}`, through: d.dim, span, start: pts[0]!, segments: [...pts.slice(1), pts[0]!].map(line) });
+  }
+  if (L > 0) {
+    // The end rabbet: (dim, thickness) = `uvDims(J)`, from the shoulder to the end face, from the inside face to the lap plane.
+    const J0 = Math.min(shoulder, E), J1 = Math.max(shoulder, E);
+    const pts: [number, number][] = [[J0, vi], [J1, vi], [J1, v0], [J0, v0]];
+    const all: CurveSpan = { lo: 0, hi: b[J], stopLo: false, stopHi: false, square: true };
+    out.push({ ...base, id: `dovetail/${d.id}/rabbet`, through: J, span: all, start: pts[0]!, segments: [...pts.slice(1), pts[0]!].map(line) });
   }
   return out;
 }
@@ -245,6 +284,9 @@ export function dovetailViewCurves(b: Pick<Board, Dimension>, d: Dovetail): View
  * - tails: on the END face (the outside plane), at both thickness faces — each tail's four end corners;
  * - pins: on the `outside` thickness face (the outside plane), at the end and at the baseline — each pin's narrow corners;
  *   HALF-BLIND, on the LAP PLANE instead (the sockets' narrow edges; the outside face is unbroken lap wood).
+ *   LIPPED (lipped fronts spec §3.4): on the lap plane at the SHOULDER and the baseline (the sockets' run span), and, at
+ *   `J = 0` and `J = b[J]`, the end rabbet's three drawn corners — (end, lap plane), (shoulder, inside face), (shoulder, lap
+ *   plane) — never its air corner (end, inside face).
  * Each lies on wood (the edge of a tail's or a pin's outside-plane face), never in a socket.
  */
 export function dovetailCorners(b: Pick<Board, Dimension>, d: Dovetail): Record<Dimension, number>[] {
@@ -258,7 +300,16 @@ export function dovetailCorners(b: Pick<Board, Dimension>, d: Dovetail): Record<
   const vo = d.outside === 'max' ? b.thickness : 0;
   // Half-blind (half-blind spec §3.4): on the LAP PLANE, never the outside face (unbroken lap wood, nothing drawn there).
   const v = d.lap === undefined ? vo : vo + (d.outside === 'max' ? -d.lap : d.lap);
-  return edges.flatMap((j) => [pt(e, j, v), pt(r, j, v)]);
+  // Lipped: the sockets' span is the view curves' — shoulder `e ∓ L`, baseline `e ∓ (L + depth)` (`L = 0`: `e` and `r`).
+  const L = lipOf(d);
+  if (L === 0) return edges.flatMap((j) => [pt(e, j, v), pt(r, j, v)]);
+  const shoulder = d.end === 'max' ? e - L : L;
+  const baseline = d.end === 'max' ? e - dovetailRun(d) : dovetailRun(d);
+  const vi = d.outside === 'max' ? 0 : b.thickness;
+  return [
+    ...edges.flatMap((j) => [pt(shoulder, j, v), pt(baseline, j, v)]),
+    ...[0, b[J]].flatMap((j) => [pt(e, j, v), pt(shoulder, j, vi), pt(shoulder, j, v)]),
+  ];
 }
 
 // ---- The planner (dovetails spec §3.1–§3.3, §6, G3): the dovetail kind over the shared corner planner ---------------

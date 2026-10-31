@@ -329,6 +329,11 @@ export interface Dovetail {
    *  part's lap, inches, > 0 — the solid wood kept in front of its sockets, from its `outside` face. ABSENT on a through
    *  dovetail (never 0, never undefined). Pins: read by the geometry and the fault (`X = thickness − lap`); tails: a record. */
   lap?: number;
+  /** Lipped only (lipped fronts spec §3.3, schema 34), on BOTH entries of the corner, the same value, alongside `lap`: how
+   *  far the pin part's end runs past the tail part's outside face, inches, > 0 — also the end rabbet's width. ABSENT on a
+   *  through or half-blind dovetail (never 0, never undefined). Pins: read by the geometry, the faults and the zone (the run
+   *  is `depth + lip`); tails: a record. */
+  lip?: number;
 }
 
 /**
