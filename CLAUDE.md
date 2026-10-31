@@ -140,7 +140,7 @@ or its role changes. Where a file's own doc comment is the stated single source 
 | rectangular cuts | `cuts.ts` (inv 40) |
 | angle cuts | `angleCuts.ts`; AI `angleWorld.ts` / `taperWorld.ts` (inv 48, 59) |
 | holes | `holes.ts`, `holeFaults.ts`, tilt `holeTilt.ts`, `holeRebase.ts`, `legSockets.ts`, stretchers `stretchers.ts`; cam pairs `camBolt.ts` `camPartners`, `holes.ts` `camLoop`; joint `camJoint.ts`; AI `holeWorld.ts` (inv 50, 60) |
-| curves | `curves.ts`, `curveDrawing.ts` (inv 53) |
+| curves | `curves.ts`, `curveDrawing.ts`; AI `curveWorld.ts`, `curveDesignFaults.ts` (inv 53) |
 | edge profiles | `profiles.ts`, `profilePath.ts`, `sweep.ts` and kin; AI `profileWorld.ts` (inv 48, 53) |
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
@@ -324,7 +324,8 @@ changes.
     "clean" them.
 38. **`overlap` and joinery's blockers/trims are measured between SOLIDS via `worldSolids`**
     (pocket-cell BOXES), never `solidWorldBox`. A tapered pair is measured on real bodies (`clipConvex`, `partMass`); contact,
-    grounding's `connected` and the tip footprint read `contactSolids` for any ANGLED part (flat wood only — a sloped face is never a contact). Untapered results are
+    grounding's `connected` and the tip footprint read `contactSolids` for any ANGLED part (flat wood only — a sloped face is never a contact). A CURVED part is `realBodied`; its contacts lose each curve's
+    waste bounding box through its whole depth, and it stands only where that wood meets the floor (fu 630). Untapered results are
     byte-for-byte unchanged. Do not raise `TOUCH` to make joints pass; do not drop the check. **Holes are ignored** by every
     check: a hole never decides support — THE ONE EXCEPTION: a bore a SEATED tenon fills makes a joint (inv 58). **A built tenon's wood, tip included, is
     never a contact** (`stands`, `checkedLevelFaces`). A part with a BUILT dovetail is `realBodied` too, its contacts
@@ -407,7 +408,7 @@ changes.
     curve's waste is CLIPPED when the kept wood is convex, else SPLIT into convex pieces. **A SWEPT profile's
     kept wood is BUILT, never its waste subtracted** (`sweep.ts`). A BUILT tenon's waste is two square-span VIEW curves
     (`geometryBoard`; `squareSpan`: no run-out), never shown as curves. **The design schema defines part, direction
-    and `vec3` ONCE in `$defs`; the four angle kinds share ONE item shape (`angles`). A new design-form feature joins
+    and `vec3` ONCE in `$defs`; the four angle kinds share ONE item shape (`angles`); curves (`arch`, `bow`, `corner`) are kinds of the `angles` item. A new design-form feature joins
     an existing item shape where it can — each new SHAPE costs grammar (fu 322).** The wire form is not the
     internal form (`toWireDesign`).
 49. **A custom material's KIND is in its id** (`m-s-…`, `m-v-…`, `m-p-…`); a stored `kind` that
@@ -451,12 +452,15 @@ changes.
     `type` refuses the document. **Edge profiles are stored as `ProfileCut`s and every reader goes through
     `geometryBoard`**; `profileFaults` is the ONE profile fault decider, `profilePath.ts` the ONE path home;
     **the straight fallback** is ONE decision in `geometryBoard`. Curves and Profiles refuse an edit that ADDS a fault to
-    ANY profile. **Generate and Refine AUTHOR profiles through `profileWorld.ts`, the ONE converter**, except on a part
-    `carriesProfiles` flags (curves or a two-side run), whose profiles stay carried and are never fed to the model.
+    ANY profile. **Generate and Refine AUTHOR profiles through `profileWorld.ts`, the ONE converter**, except on a two-side run.
+    **Generate and Refine AUTHOR curves through `curveWorld.ts`, the ONE converter** (untouched curves return EXACTLY;
+    a strict fault is KEPT and fed back); a part with a curve no world form expresses keeps every curve carried; a part that
+    already had curves keeps its profiles and bands carried, decided once on the ORIGINAL (`carriedFeatures`, B1, B10); an
+    attempt's faults skip what IT carries (`carriedInResult`, by stored id, kept parts on their own records; final review I1).
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band
     adds nothing.** Authoring refuses an ADDED fault; a later one is KEPT. **Generate and Refine AUTHOR bands
-    through `bandWorld.ts`, the ONE converter**, except on a part with curves, whose bands stay carried (inv 56); `cornerRule`
+    through `bandWorld.ts`, the ONE converter**, except on a part whose ORIGINAL had curves (invs 53, 56); `cornerRule`
     is always carried. A strip, tape run and glue line count only the VISIBLE run (`visibleRun`). Every reader of a row's parts
     handles an empty list (a strip row has no `boardIds`). A band-free document is byte for byte as before. The viewport paints
     a band by MOVING triangles, never by recolouring a slot; `glueLines` is the ONE glue-line geometry.
@@ -464,7 +468,7 @@ changes.
     parts count). **Hardware never groups the cut list, never touches geometry, and every Definition copy carries
     it**; `hardware` is SHARED (inv 45). **`holderHardware` returns STORED arrays, never `resolveBoard`'s copy** (a
     selector returning a fresh array crashes React). Hardware is typed, never derived from holes.
-56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame` (the prohibition below).** The carry (`featureCarry.ts`, by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. A resize keeps features at their stored stations (faults KEPT, noted); the turn rules: the full text. **PROHIBITION: do not `orient` a part with carried curves or carried profiles (a run on two sides, `carriesProfiles`), nor a part whose only frame features are holes, bands and/or authored profiles whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
+56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame` (the prohibition below).** The carry (`featureCarry.ts`, by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. A resize keeps features at their stored stations (faults KEPT, noted); the turn rules: the full text. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
     A LEANING part, one with a TILTED hole row, a round tenon, a compound end cut, a BOX JOINT or a DOVETAIL is KEPT exactly (`keepsExactly`,
     `keptParts`; corner joints through `cornerJointed`); one in an assembly refuses Refine (a box-jointed or dovetailed one's ASSEMBLY
     is kept whole instead), as does a joined Refine (unless only box joints, dovetails and/or headed parts are kept; invs 57–59, 61, 62).
@@ -560,7 +564,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 11006 tests (2 todo) across 320 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 11211 tests (2 todo) across 324 files (timing guards can fail under load; re-run quiet before claiming a regression)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -569,13 +573,12 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–629). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–636). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 
 - **Feature-sized (need a spec):** 253 and 265 (schema bumps); 257, 268, 270, 271, 274; 404–407 (hardware); angle cuts
-  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 363 (authoring; design checks reading curved bodies),
-  364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 457, 458, 460; square-set legs 470, 471; box joints 485 (and both dovetail kinds), 486–490, 492;
+  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 457, 458, 460; square-set legs 470, 471; box joints 485 (and both dovetail kinds), 486–490, 492;
   dovetails 498–503; half-blind 516 (rabbeted and overlay fronts); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 34 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
 - **Owed to the user, not code:** by eye — counterbores (listed in its spec's *Amended (build)* block), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
@@ -584,7 +587,7 @@ This list is the triage's open set — when an entry's status changes, change it
 - **Open by decision:** 585 (guide points stay delete-and-replace, fu 130), 147, 163's residue (do not re-open unasked), 176, 207, 225,
   232, 241, 295, 315 (needs 232), 349 (ask first), 389 (ask first), 393(2) (left as is 2026-10-19), 396, 397 and 408 (only
   when a real project needs it), 417 (ask first), 431 (left as is 2026-10-23; do not re-open unasked). Record-only: 401, 403, 409, 413 (ask first), 414, 418, 420–428, 429 (ask first), 433 (ask first), 434, 435.
-- **Open, per round:** the triage by round (splayed legs through cam-and-bolt, and placed dimensions 615–629: 615–624 and 629 ask first) moved to `docs/follow-ups.md`, "Open, per round (index)", 2026-10-31.
+- **Open, per round:** the triage by round (splayed legs through AI curves; ask first: placed dimensions 615–624 and 629, AI curves 630, 631, 633, 634) moved to `docs/follow-ups.md`, "Open, per round (index)", 2026-10-31.
 - **Read before touching:** 26a before the viewport (software GL hides shader behaviour); invs 38, 41 and fu 180–206
   before `generate/joints/`; 322 before any `DESIGN_SCHEMA` change (one live compile); 76 (hatch vs cross-hatch: the
   legend carries it).

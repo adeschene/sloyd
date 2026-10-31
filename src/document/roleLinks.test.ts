@@ -17,7 +17,10 @@ import { chiralCurved } from './turnFixtures';
 import type { SloydDocument } from './types';
 import { sameShared } from './links';
 import type { Board } from './types';
-import { ARCH } from './curveFixtures';
+import { ARCH, CARRIED_ARCH } from './curveFixtures';
+import { curvesFor, worldCurves } from './curveWorld';
+import { archCurve } from './curves';
+import type { WorldCurve } from './generated';
 import { BUILT_IN_BAND_ID } from './bandModel';
 import { worldProfiles } from './profileWorld';
 
@@ -320,10 +323,11 @@ describe('turned candidates and holes', () => {
     }
   });
 
-  it('offers no turned candidates for a curved part (curves spec §7)', () => {
+  it('offers turned candidates for an arched-only part, its arch on the same world edge (AI-curves spec B4; was: none, curves spec §7)', () => {
     const leg: Board = { ...createBoard({ length: 28, width: 1.75, thickness: 1.75, posture: 'upright' }), curves: [{ ...ARCH, start: [3, 0], segments: [{ type: 'arc', to: [6, 0], side: 'left', rise: 0.5 }, { type: 'line', to: [3, 0] }] }] };
-    expect(turnCandidates({ ...leg, curves: [] }).length).toBeGreaterThan(0);   // the guard refuses, not the box
-    expect(turnCandidates(leg)).toEqual([]);
+    const cs = turnCandidates(leg);
+    expect(cs.length).toBeGreaterThan(0);
+    for (const c of cs) expect(worldCurves(c)).toEqual(worldCurves(leg));
   });
 
   it('still offers none for a part with a rectangular cut beside its bands (AI-bands spec §5)', () => {
@@ -647,5 +651,95 @@ describe('round tenons in linkByRole (round tenons spec §3.1)', () => {
     const before: SloydDocument = { ...createDocument('T'), boards: [left, turned] };
     const doc = linkByRole(before, new Map([['L', 'rung'], ['R', 'rung']]));
     expect(world(doc)).toEqual(world(before));
+  });
+});
+
+describe('linking arched parts (AI-curves spec B4, B11)', () => {
+  // An arch's stations are world offsets from the part's own `at` (curvesFor).
+  const apron = (name: string, x: number, role = 'apron', curves: WorldCurve[] = [{ kind: 'arch', dirs: ['-y', '+z'], values: [3, 27, 1.5] }]): GeneratedPart =>
+    ({ ...part(name, role, [x, 0, 0], [30, 5, 0.75]), curves });
+  /** An on-edge 30 × 5 apron at `rotation`, its arch (world stations `ws`..`we` from its min corner) stored through curvesFor. */
+  const turnedApron = (id: string, rotation: 0 | 180, x: number, ws: number, we: number): Board => {
+    const b: Board = { ...createBoard({ id, name: id, length: 30, width: 5, thickness: 0.75, posture: 'on-edge', rotation, position: [x, 0, 0] }) };
+    const made = curvesFor(b, [{ kind: 'arch', dirs: ['-y', '+z'], values: [ws, we, 1.5] }]);
+    if ('fault' in made) throw new Error(made.fault);
+    return { ...b, curves: made.curves.map((c, i) => ({ id: `${id}-c${i}`, ...c })) };
+  };
+
+  it('two equal arched aprons link (alignedTo re-keys the curve ids)', () => {
+    const { doc } = designToDocument(d([apron('Apron A', 0), apron('Apron B', 40)]));
+    expect(doc.shapes).toHaveLength(1);
+    expect(shapedNames(doc)).toEqual(['Apron A', 'Apron B']);
+    expect(flatDocument(doc).boards.map((b) => b.curves.length)).toEqual([1, 1]);
+  });
+
+  it('alignedTo takes the representative\'s curve ids only when the curves match field for field', () => {
+    const a = turnedApron('A', 0, 0, 3, 27);
+    const b = { ...turnedApron('B', 0, 40, 3, 27) };
+    expect(b.curves[0]!.id).not.toBe(a.curves[0]!.id);
+    expect(alignedTo(a, b)!.curves.map((c) => c.id)).toEqual(a.curves.map((c) => c.id));
+    expect(alignedTo(a, turnedApron('C', 0, 40, 3, 26))).toBeNull();
+    expect(alignedTo(a, { ...b, curves: [] })).toBeNull();
+  });
+
+  it('aprons whose arches differ do not link', () => {
+    const { doc } = designToDocument(d([apron('Apron A', 0), apron('Apron B', 40, 'apron', [{ kind: 'arch', dirs: ['-y', '+z'], values: [3, 27, 1.25] }])]));
+    expect(doc.shapes).toHaveLength(0);
+  });
+
+  it('linked aprons at turns 0 and 180 stay linked once both are arched (B11)', () => {
+    // An arch off-centre (2..25 on 30): stored from MIN at 0, from MAX at 180, so only the turn's re-store can pair them.
+    const a = turnedApron('A', 0, 0, 2, 25);
+    const b = turnedApron('B', 180, 40, 2, 25);
+    expect(worldCurves(b)).toEqual(worldCurves(a));
+    expect(alignedTo(a, b)).toBeNull();
+    const before: SloydDocument = { ...createDocument('T'), boards: [a, b] };
+    const doc = linkByRole(before, new Map([['A', 'apron'], ['B', 'apron']]));
+    expect(doc.shapes).toHaveLength(1);
+    expect(doc.boards.map((x) => [x.id, isShaped(x), x.mirrored === true])).toEqual([['A', true, false], ['B', true, false]]);
+    // Each world part keeps its arch where it was.
+    for (const [p, q] of worldParts(doc).map((w, i) => [w, worldParts(before)[i]!] as const)) {
+      expect(boardExtents(p)).toEqual(boardExtents(q));
+      expect(worldCurves(p)).toEqual(worldCurves(q));
+    }
+  });
+
+  // A SHORT arch near one end (its far station under half the length) is the case `known`'s far-end entries exist for:
+  // L − (L − t) is then inexact, and with only `start` and `dim − start` in `known` the turn back drifts (controller ruling).
+  it.each([
+    [2.0123456, 22.7 - 2.0123456 / 7], [1 / 3, 22.7 - 1 / 21], [2 + 1 / 3, 22.7 - 1 / 3], [0.1, 22.7 - 0.1 / 7],
+    [0.1047, 0.55159], [1 / 3, 5 / 7], [0.0261, 0.50737],
+  ])('a turn and back never moves an off-grid arch (the exact set and `known`), at %s over %s', (S, span) => {
+    const base = createBoard({ id: 'A', length: 30, width: 5, thickness: 0.75, posture: 'on-edge', position: [3, 0, 4] });
+    const a: Board = { ...base, curves: [{ id: 'ka', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: S, span, rise: Math.min(1.5, span / 3) }) }] };
+    const w = worldCurves(a)!;
+    const cs = turnCandidates(a);
+    expect(cs.map((c) => c.rotation)).toEqual([180]);
+    expect(cs[0]!.curves.map((c) => c.id)).toEqual(['ka']);
+    // The world reading crosses L − d once more, so it may differ by an ulp (sameWorldCurve's 1e-9); the STORED round trip is exact.
+    worldCurves(cs[0]!)!.forEach((x, i) => x.values.forEach((y, j) => expect(Math.abs(y - w[i]!.values[j]!)).toBeLessThanOrEqual(1e-9)));
+    const back = turnCandidates({ ...cs[0]!, id: 'twin', curves: cs[0]!.curves.map((c) => ({ ...c, id: 'zz' })) })
+      .map((c) => alignedTo(a, c)).find((x) => x !== null);
+    expect(back).toBeDefined();
+    expect(back!.curves).toEqual(a.curves);
+  });
+
+  it('a part with a carried curve takes no turn', () => {
+    const b: Board = { ...createBoard({ length: 30, width: 5, thickness: 0.75, posture: 'on-edge' }), curves: [CARRIED_ARCH] };
+    expect(turnCandidates({ ...b, curves: [ARCH] }).length).toBeGreaterThan(0);   // the guard refuses, not the box
+    expect(worldCurves(b)).toBeNull();
+    expect(turnCandidates(b)).toEqual([]);
+  });
+
+  it.each([
+    ['a band', { bands: [{ side: { across: 'width', from: 'max' }, type: BUILT_IN_BAND_ID }] }],
+    ['a profile', { profiles: [{ id: 'p', face: 'max', kind: 'roundover', size: 0.25, fillet: 0, facing: 'face',
+      run: { start: { side: { across: 'width', from: 'max' }, from: 'min', at: 2 }, end: { side: { across: 'width', from: 'max' }, from: 'max', at: 2 } } }] }],
+  ] as const)('a part with curves and %s takes no turn', (_what, extra) => {
+    const plain = createBoard({ length: 30, width: 5, thickness: 0.75, posture: 'on-edge' });
+    const b = { ...plain, ...(extra as unknown as Partial<Board>) } as Board;
+    expect(turnCandidates(b).length).toBeGreaterThan(0);                            // the feature alone turns
+    expect(turnCandidates({ ...plain, curves: [ARCH] }).length).toBeGreaterThan(0);  // the arch alone turns
+    expect(turnCandidates({ ...b, curves: [ARCH] })).toEqual([]);
   });
 });

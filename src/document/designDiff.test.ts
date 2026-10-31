@@ -10,7 +10,8 @@ import { bandsFor } from './bandWorld';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID } from './bandModel';
 import type { Dir } from './taperWorld';
 import { profilesFor } from './profileWorld';
-import type { WorldProfile } from './generated';
+import type { WorldCurve, WorldProfile } from './generated';
+import { curvesFor } from './curveWorld';
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
 const part = (name: string, at: [number, number, number], size: [number, number, number], material = 'oak', role = ''): GeneratedPart =>
@@ -485,5 +486,88 @@ describe('diffDesigns — edge profiles (AI-profiles spec §4.1)', () => {
   it('a part with curves has its profiles carried: no lines', () => {
     const c = { ...mk([]), curves: [{ id: 'c', face: 'thickness' as const, from: 'min' as const, start: [3, 0] as [number, number], segments: [] }] } as unknown as Board;
     expect(lines(c, { ...c, profiles: mk([W()]).profiles })).toEqual([]);
+  });
+});
+
+describe('diffDesigns — curves (AI-curves spec §5.1)', () => {
+  const apron = (length = 30): Board => ({ ...doc([part('Apron', [0, 0, 0], [30, 4, 0.75])]).boards[0] as Board, length });
+  const top = (): Board => createBoard({ name: 'Top', length: 40, width: 20, thickness: 1 });
+  const mk = (b: Board, ws: WorldCurve[]): Board => {
+    const made = curvesFor(b, ws);
+    if ('fault' in made) throw new Error(made.fault);
+    return { ...b, curves: made.curves.map((c, i) => ({ id: `c${i}`, ...c })) };
+  };
+  const A = (start: number, end: number, rise: number): WorldCurve => ({ kind: 'arch', dirs: ['-y', '+z'], values: [start, end, rise] });
+  const BOW = (rise: number): WorldCurve => ({ kind: 'bow', dirs: ['+z', '+y'], values: [rise] });
+  const C = (r: number, faces: Dir[] = ['-x', '+z']): WorldCurve => ({ kind: 'corner', dirs: faces, values: [r] });
+  const D = (b: Board, units?: SloydDocument['units']): SloydDocument => ({ ...createDocument('T'), boards: [b], ...(units ? { units } : {}) });
+  const all = (a: Board, b: Board, units?: SloydDocument['units']) => diffDesigns(D(a, units), D(b, units));
+  const lines = (a: Board, b: Board, units?: SloydDocument['units']) => all(a, b, units).filter((c) => c.kind === 'curves').map((c) => c.text);
+
+  it('an arch added, removed and changed, the edge in absolute words', () => {
+    expect(lines(apron(), mk(apron(), [A(3, 27, 1.5)]))).toEqual(['Apron: arch added on the bottom edge (24" span, 1-1/2" rise)']);
+    expect(lines(mk(apron(), [A(3, 27, 1.5)]), apron())).toEqual(['Apron: arch on the bottom edge removed']);
+    expect(lines(mk(apron(), [A(3, 27, 1.5)]), mk(apron(), [A(3, 27, 2)]))).toEqual(['Apron: arch on the bottom edge now 2" rise']);
+    expect(lines(mk(apron(), [A(3, 27, 1.5)]), mk(apron(), [A(4, 26, 1.5)]))).toEqual(['Apron: arch on the bottom edge now from 4" to 26"']);
+    expect(lines(mk(apron(), [A(3, 27, 1.5)]), mk(apron(), [A(3, 25, 1.5)]))).toEqual(['Apron: arch on the bottom edge now from 3" to 25"']);
+    expect(lines(mk(apron(), [A(3, 27, 1.5)]), mk(apron(), [A(4, 26, 2)]))).toEqual(['Apron: arch on the bottom edge now 2" rise, from 4" to 26"']);
+    expect(lines(mk(apron(), [A(3, 27, 1.5)]), mk(apron(), [A(3, 27, 1.5)]))).toEqual([]);
+  });
+  it('a half-round notch reads as one: added with its width, removed by name', () => {
+    expect(lines(apron(), mk(apron(), [A(13, 17, 2)]))).toEqual(['Apron: half-round notch added on the bottom edge (4" wide)']);
+    expect(lines(mk(apron(), [A(13, 17, 2)]), apron())).toEqual(['Apron: half-round notch on the bottom edge removed']);
+    // A notch widened from 4" to 6": its rise follows its span, so only the span reads (controller ruling).
+    expect(lines(mk(apron(), [A(13, 17, 2)]), mk(apron(), [A(12, 18, 3)]))).toEqual(['Apron: half-round notch on the bottom edge now from 12" to 18"']);
+  });
+  it('a bow added, removed and changed', () => {
+    expect(lines(apron(), mk(apron(), [BOW(0.75)]))).toEqual(['Apron: bow added on the front edge (3/4" rise)']);
+    expect(lines(mk(apron(), [BOW(0.75)]), apron())).toEqual(['Apron: bow on the front edge removed']);
+    expect(lines(mk(apron(), [BOW(0.75)]), mk(apron(), [BOW(0.5)]))).toEqual(['Apron: bow on the front edge now 1/2" rise']);
+  });
+  it('a rounded corner added, removed and changed, named vertical first, then front/back, then left/right', () => {
+    expect(lines(top(), mk(top(), [C(2)]))).toEqual(['Top: 2" rounded corner added at the front left']);
+    expect(lines(mk(top(), [C(2, ['+x', '-z'])]), top())).toEqual(['Top: rounded corner at the back right removed']);
+    expect(lines(mk(top(), [C(2)]), mk(top(), [C(3)]))).toEqual(['Top: front left corner now 3" radius']);
+    // A corner through the thickness of a standing part: a vertical face and an end, the vertical word first.
+    expect(lines(apron(), mk(apron(), [C(1, ['-x', '+y'])]))).toEqual(['Apron: 1" rounded corner added at the top left']);
+    // A side panel (its thickness along x): a corner of the top and front faces.
+    const panel = doc([part('Side', [0, 0, 0], [0.75, 20, 12])]).boards[0] as Board;
+    expect(lines(panel, mk(panel, [C(1, ['+y', '+z'])]))).toEqual(['Side: 1" rounded corner added at the top front']);
+  });
+  it('matches by kind and raw directions: an untouched curve beside a changed one gets no line', () => {
+    expect(lines(mk(top(), [C(2), C(2, ['+x', '+z'])]), mk(top(), [C(2), C(3, ['+x', '+z'])]))).toEqual(['Top: front right corner now 3" radius']);
+  });
+  it('an arch whose stored ends are unchanged on a resized part prints no line (Ruling 14)', () => {
+    // Measured from the max end (3" from it): a 30 -> 36 resize moves its world stations by 6" with nothing stored changed.
+    const before = mk(apron(), [A(20, 27, 1.5)]);
+    const out = all(before, { ...before, length: 36 });
+    expect(out.filter((c) => c.kind === 'curves')).toEqual([]);
+    expect(out.map((c) => c.kind)).toEqual(['resized']);
+    // Kept at the same world place on the resized part: it moved relative to its end, so it reads.
+    expect(lines(before, mk(apron(36), [A(20, 27, 1.5)]))).toEqual(['Apron: arch on the bottom edge now from 20" to 27"']);
+  });
+  it('a metric project reads whole mm (Review Focus 1)', () => {
+    const mm = { display: 'metric-mm' as const, precision: 16 };
+    expect(lines(apron(), mk(apron(), [A(3, 27, 1.5)]), mm)).toEqual(['Apron: arch added on the bottom edge (610 mm span, 38 mm rise)']);
+  });
+  it('a part whose curves are carried gets no curve lines', () => {
+    // A bow whose stored span is not the edge's full length has no design form (worldCurves null): carried.
+    const bowed = mk(apron(), [BOW(0.75)]);
+    const odd = { ...bowed, length: 32 };
+    expect(lines(odd, { ...odd, curves: mk(apron(32), [BOW(0.5)]).curves })).toEqual([]);
+    expect(lines(apron(32), odd)).toEqual([]);
+  });
+  it('profiles and bands are gated on what the ORIGINAL carried (spec B10)', () => {
+    // The model arches a plain part and adds a profile and edging: the original had no curves, so neither is carried.
+    const b = createBoard({ name: 'Top', length: 20, width: 4, thickness: 1 });
+    const prof = profilesFor(b, [{ edge: ['+y', '+z'], kind: 'roundover', size: 0.25, fillet: 0, depth: 0, facing: 'face', allRound: false, start: 0, end: 20 }]);
+    if ('fault' in prof) throw new Error(prof.fault);
+    const after: Board = { ...mk(b, [C(1, ['-x', '-z'])]), profiles: prof.profiles.map((p, i) => ({ id: `p${i}`, ...p })),
+      bands: [{ side: { across: 'width', from: 'max' }, type: 'veneer' }] };
+    const kinds = diffDesigns(D(b), D(after)).map((c) => c.kind);
+    expect(kinds).toEqual(['bands', 'profiles', 'curves']);
+    // The ORIGINAL had curves and edging: both carried, so the result's profiles and bands print nothing.
+    const curved: Board = { ...mk(b, [C(1, ['-x', '-z'])]), bands: [{ side: { across: 'width', from: 'min' }, type: 'veneer' }] };
+    expect(diffDesigns(D(curved), D({ ...after, curves: curved.curves })).map((c) => c.kind)).toEqual([]);
   });
 });

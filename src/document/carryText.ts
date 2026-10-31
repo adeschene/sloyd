@@ -7,7 +7,7 @@ import { faultKey } from './holeText';
 import { curveFaults } from './curves';
 import { profileFaultKinds } from './profileDesignFaults';
 import { bandFaults } from './banding';
-import { carriedKinds, carriesProfiles } from './featureCarry';
+import { carriedKinds, type FeatureKind } from './featureCarry';
 
 /** What a part carries, by count: a `PartCarry`, an `AssemblyCarry` (hardware only) or a resolved `Board` all fit. */
 export interface CarriedKinds {
@@ -15,10 +15,11 @@ export interface CarriedKinds {
 }
 
 /** A part's counts as `carriedKinds` sees them: the bands of a plain part are not carried, so they are not named (AI-bands spec
- *  §4.1); nor are the profiles of a part with no curves and no run on two sides (authored, AI-profiles spec R6.3). */
-export function carriedView(b: Board): CarriedKinds {
-  const kinds = carriedKinds(b);
-  return { curves: b.curves, profiles: kinds.includes('profiles') ? b.profiles : [], bands: kinds.includes('bands') ? b.bands : [], hardware: b.hardware };
+ *  §4.1); nor are the profiles of a part with no curves and no run on two sides (authored, AI-profiles spec R6.3), nor curves
+ *  that all have a design form (authored, AI-curves spec §5.1). `kinds` (default the board's own) lets a reader of a RESULT
+ *  board name what its ORIGINAL carried (AI-curves spec B10: a result keeps no record of it). */
+export function carriedView(b: Board, kinds: readonly FeatureKind[] = carriedKinds(b)): CarriedKinds {
+  return { curves: kinds.includes('curves') ? b.curves : [], profiles: kinds.includes('profiles') ? b.profiles : [], bands: kinds.includes('bands') ? b.bands : [], hardware: b.hardware };
 }
 
 /**
@@ -70,15 +71,18 @@ export function featuredNote(design: GeneratedDesign): string | null {
   return items.length === 0 ? null : `${NOTE}${items.join(', ')}.`;
 }
 
-/** Fault keys of a part's carried features, per feature id (refine-features spec §5): a key the refined part has and the original did not is NEW. */
-function faultKeys(b: Board, doc: Pick<SloydDocument, 'bandTypes'>): Set<string> {
+/**
+ * Fault keys of a part's carried features, per feature id (refine-features spec §5): a key the refined part has and the
+ * original did not is NEW. `kinds` is the ORIGINAL's `carriedKinds` for both sides (AI-curves spec B10: a result board keeps
+ * no record of what was carried): authored curves, profiles and bands are in the design, and their faults go back to the
+ * model ('curve-fault', 'profile-fault', 'band-fault'), never here.
+ */
+function faultKeys(b: Board, doc: Pick<SloydDocument, 'bandTypes'>, kinds: readonly FeatureKind[]): Set<string> {
   const out = new Set<string>();
   for (const r of b.holes) for (const f of holeFaults(b, r)) out.add(`h:${r.id}:${faultKey(f)}`);
-  for (const c of b.curves) for (const f of curveFaults(b, c)) out.add(`c:${c.id}:${f.kind}:${f.edge?.dim}${f.edge?.side}`);
-  // An authored part's profiles are in the design, not carried; their faults go back to the model as 'profile-fault' (AI-profiles spec R6.3).
-  if (carriesProfiles(b)) for (const p of b.profiles) for (const k of profileFaultKinds(b, p)) out.add(`p:${p.id}:${k}`);
-  // A plain part's bands are authored in the design, not carried; their faults are Properties' to show (AI-bands spec §4.1).
-  if (b.curves.length > 0) for (const f of bandFaults(b, doc.bandTypes)) out.add(`b:${f.side.across}${f.side.from}:${f.kind}`);
+  if (kinds.includes('curves')) for (const c of b.curves) for (const f of curveFaults(b, c)) out.add(`c:${c.id}:${f.kind}:${f.edge?.dim}${f.edge?.side}`);
+  if (kinds.includes('profiles')) for (const p of b.profiles) for (const k of profileFaultKinds(b, p)) out.add(`p:${p.id}:${k}`);
+  if (kinds.includes('bands')) for (const f of bandFaults(b, doc.bandTypes)) out.add(`b:${f.side.across}${f.side.from}:${f.kind}`);
   return out;
 }
 
@@ -86,7 +90,9 @@ function faultKeys(b: Board, doc: Pick<SloydDocument, 'bandTypes'>): Set<string>
  * The done view's two lists (refine-features spec §5), judged plain to plain by flat name. `notKept`: an original part (or
  * assembly, by its first placement's name) with features and no part of that name in the result. `check`: a returned part
  * that carries holes, curves, profiles or edging and whose extents changed; "no longer fit" when the resize caused a fault
- * the original part did not already have. Hardware has no size dependence, so it never makes a part a `check` line.
+ * the original part did not already have. Hardware has no size dependence, so it never makes a part a `check` line. What
+ * is carried is the ORIGINAL's `carriedKinds`, on both sides (AI-curves spec B10): an authored arch on a resized part makes
+ * no line (its faults went back to the model), a carried curve does.
  */
 export function carriedSummary(original: SloydDocument, refined: SloydDocument): { notKept: string[]; check: string[] } {
   const oFlat = flatDocument(original);
@@ -100,13 +106,14 @@ export function carriedSummary(original: SloydDocument, refined: SloydDocument):
       if (carriedKinds(o).length > 0) notKept.push(`${o.name}'s ${nounsText(carriedView(o)).text} — no part named ${o.name} in the result.`);
       continue;
     }
-    if (!carriedKinds(r).some((k) => k !== 'hardware')) continue;
+    const carried = carriedKinds(o);
+    if (!carried.some((k) => k !== 'hardware')) continue;
     const eo = boardExtents(o);
     const er = boardExtents(r);
     if (eo.every((x, i) => x === er[i])) continue;
-    const { text: kinds, plural } = nounsText({ ...carriedView(r), hardware: [] });
-    const before = faultKeys(o, original);
-    const fresh = [...faultKeys(r, refined)].some((k) => !before.has(k));
+    const { text: kinds, plural } = nounsText({ ...carriedView(r, carried), hardware: [] });
+    const before = faultKeys(o, original, carried);
+    const fresh = [...faultKeys(r, refined, carried)].some((k) => !before.has(k));
     check.push(fresh
       ? `${o.name} was resized — its ${kinds} no longer ${plural ? 'fit' : 'fits'}; see Properties.`
       : plural

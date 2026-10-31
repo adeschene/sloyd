@@ -15,6 +15,8 @@ import { worldTapers } from './taperWorld';
 import { checkDesign, rejectedViolations } from './designCheck';
 import { worldAngles } from './angleWorld';
 import { miterRatio } from './angleCuts';
+import { archCurve } from './curves';
+import { worldCurves } from './curveWorld';
 import type { Board } from './types';
 
 /** DESIGN_SCHEMA with its local `$ref`s expanded: what the model is held to. */
@@ -34,7 +36,7 @@ const SCHEMA = deref(DESIGN_SCHEMA);
 const localToSide = (b: Board, d: Parameters<typeof dirToLocal>[1]) => { const l = dirToLocal(b, d); return { across: l.dim, from: l.from }; };
 
 const part = (name: string, at: [number, number, number], size: [number, number, number], material = 'pine', role = ''): GeneratedPart => ({
-  name, role, material, miters: [], bevels: [], chamfers: [], holes: [], bands: [], tapers: [], profiles: [],
+  name, role, material, miters: [], bevels: [], chamfers: [], curves: [], holes: [], bands: [], tapers: [], profiles: [],
   at: { x: at[0], y: at[1], z: at[2] },
   size: { x: size[0], y: size[1], z: size[2] },
 });
@@ -366,8 +368,8 @@ describe('parseDesign — normalised copy', () => {
     const d = parseDesign(raw)!;
     expect(d).toEqual({
       name: 'x',
-      parts: [{ name: 'A', role: '', miters: [], bevels: [], chamfers: [], holes: [], bands: [], tapers: [], profiles: [], material: 'pine', at: v(0, 0, 0), size: v(1, 1, 1) }],
-      assemblies: [{ name: 'D', parts: [{ name: 'F', role: '', miters: [], bevels: [], chamfers: [], holes: [], bands: [], tapers: [], profiles: [], material: 'pine', at: v(0, 0, 0), size: v(1, 1, 1) }], placements: [{ name: 'P', at: v(0, 0, 0) }] }],
+      parts: [{ name: 'A', role: '', miters: [], bevels: [], chamfers: [], curves: [], holes: [], bands: [], tapers: [], profiles: [], material: 'pine', at: v(0, 0, 0), size: v(1, 1, 1) }],
+      assemblies: [{ name: 'D', parts: [{ name: 'F', role: '', miters: [], bevels: [], chamfers: [], curves: [], holes: [], bands: [], tapers: [], profiles: [], material: 'pine', at: v(0, 0, 0), size: v(1, 1, 1) }], placements: [{ name: 'P', at: v(0, 0, 0) }] }],
     });
     expect(d).not.toBe(raw);
   });
@@ -464,7 +466,7 @@ describe('miters, bevels and chamfers in the design (AI-angles spec §5)', () =>
   const base = { role: '', material: 'oak', tapers: [], miters: [], bevels: [], chamfers: [], holes: [], bands: [] };
   it('the schema: one strict angles array carries every kind (AI-profiles spec R2)', () => {
     const part = (SCHEMA as any).properties.parts.items;
-    expect(part.properties.angles.items.properties.kind.enum).toEqual(['taper', 'miter', 'bevel', 'chamfer']);
+    expect(part.properties.angles.items.properties.kind.enum).toEqual(['taper', 'miter', 'bevel', 'chamfer', 'arch', 'bow', 'corner']);
     expect(part.properties.angles.items.additionalProperties).toBe(false);
     for (const k of ['miters', 'bevels', 'chamfers']) expect(part.properties).not.toHaveProperty(k);
   });
@@ -539,7 +541,10 @@ describe('the design schema per catalog (custom materials spec §6)', () => {
     // `$defs`: the first form (vec3 inline) was refused, req_011CgJpd3fNoqKzSmffAtj5M; Refine's form of this one (a custom
     // solid, a custom sheet, a custom solid band type; 2,911 chars) compiled, req_011CgJpkiPjQyZQA8DGccLtW. Re-captured
     // 2026-10-23 with the four angle arrays merged into `angles` and `profiles` added (AI-profiles spec R1, R2): Refine's
-    // form (the same customs; 2,800 chars) compiled, req_011CgK3FpwL6Fshe5BsSWfuC.
+    // form (the same customs; 2,800 chars) compiled, req_011CgK3FpwL6Fshe5BsSWfuC. Re-captured 2026-10-31 with `arch`, `bow`,
+    // `corner` added to `angles`' kind enum (AI-curves spec §3.1, §3.3): Refine's form (the same customs; 2,822 chars)
+    // compiled, req_011CgasZizY9hCFmnzx9bw7d; the upper bound (6 custom materials, 4 band types; 2,963 chars) compiled,
+    // req_011Cgasacn1amWZzWvekwpy5.
     // Change it only after a new live compile.
     expect(JSON.stringify(DESIGN_SCHEMA)).toBe(builtinSchemaRaw.trim());
     expect(JSON.stringify(designSchema(builtInCatalog()))).toBe(builtinSchemaRaw.trim());
@@ -763,7 +768,7 @@ describe('the merged angles form and profiles (AI-profiles spec R2, R6.4)', () =
     const a = raw.properties.angles.items;
     expect(a).toEqual({
       type: 'object',
-      properties: { kind: { type: 'string', enum: ['taper', 'miter', 'bevel', 'chamfer'] }, dirs: { type: 'array', items: { $ref: '#/$defs/dir' } },
+      properties: { kind: { type: 'string', enum: ['taper', 'miter', 'bevel', 'chamfer', 'arch', 'bow', 'corner'] }, dirs: { type: 'array', items: { $ref: '#/$defs/dir' } },
         toward: { $ref: '#/$defs/dir' }, values: { type: 'array', items: { type: 'number' } } },
       required: ['kind', 'dirs', 'toward', 'values'],
       additionalProperties: false,
@@ -818,7 +823,7 @@ describe('the merged angles form and profiles (AI-profiles spec R2, R6.4)', () =
   it('toWireDesign drops the TS-only fields, writes a chamfer toward as its first face, and defaults absent arrays', () => {
     const p: GeneratedPart = { ...part('Top', [0, 0, 0], [20, 0.75, 10]), grain: 'width', angleFaults: ['has a miter with 2 directions; a miter takes 1'],
       chamfers: [{ edge: ['+y', '+z'], legs: [0.125, 0.125] }],
-      carry: { originalHoles: [], originalProfiles: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [] } };
+      carry: { originalHoles: [], originalProfiles: [], originalCurves: [], hadCurves: false, curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [] } };
     const { tapers: _t, miters: _m, bevels: _b, chamfers: _c, holes: _h, bands: _bd, profiles: _p, ...bare } = p;
     const out = toWireDesign({ name: 'T', parts: [p, { ...bare, name: 'Bare' }], assemblies: [{ name: 'A', parts: [], placements: [], carry: { hardware: [] } }] }) as any;
     expect(out.parts[0]).toEqual({ name: 'Top', role: '', material: 'pine', at: v(0, 0, 0), size: v(20, 0.75, 10),
@@ -873,5 +878,101 @@ describe('the merged angles form and profiles (AI-profiles spec R2, R6.4)', () =
     const d = parseDesign({ name: 'T', parts: [], assemblies: [{ name: 'Bay', parts: [part0({ name: 'Slat', angles: [{ ...CHAMFER, values: [0.125] }] }), part0({ name: 'Side' })],
       placements: [{ name: 'Bay 1', at: v(0, 0, 0) }] }] })!;
     expect(designToDocument(d).rejected).toEqual([{ name: 'Slat (in assembly Bay)', reason: 'angle', detail: 'Slat (in assembly Bay) has a chamfer with 1 value; a chamfer takes 2.' }]);
+  });
+});
+
+describe('curves join the angles item (AI-curves spec §3.1, §3.2)', () => {
+  const part0 = (over: Record<string, unknown> = {}) => ({ name: 'Apron', role: 'apron', material: 'oak', at: v(0, 0, 0), size: v(30, 5, 0.75),
+    angles: [], holes: [], bands: [], profiles: [], ...over });
+  const wire = (...parts: Record<string, unknown>[]) => ({ name: 'T', parts, assemblies: [] });
+  const TAPER = { kind: 'taper', dirs: ['+x'], toward: '-y', values: [22, 0.375] };
+  const ARCH = { kind: 'arch', dirs: ['-y', '+z'], toward: '-y', values: [3, 27, 1.5] };
+  const BOW = { kind: 'bow', dirs: ['+y', '+z'], toward: '+y', values: [0.5] };
+  const CORNER = { kind: 'corner', dirs: ['+x', '+y'], toward: '+x', values: [1] };
+  const curveOf = (a: { kind: string; dirs: string[]; values: number[] }) => ({ kind: a.kind, dirs: a.dirs, values: a.values });
+
+  it("the schema: kind's enum is exactly the four angle kinds then arch, bow, corner; nothing else changed", () => {
+    expect((DESIGN_SCHEMA as any).$defs.part.properties.angles.items.properties.kind.enum).toEqual(['taper', 'miter', 'bevel', 'chamfer', 'arch', 'bow', 'corner']);
+    // The last live-compiled schema with ONLY that enum edited is today's schema (fu 322: three enum values, nothing else).
+    const fixture = JSON.parse(builtinSchemaRaw);
+    fixture.$defs.part.properties.angles.items.properties.kind.enum = ['taper', 'miter', 'bevel', 'chamfer', 'arch', 'bow', 'corner'];
+    expect(JSON.stringify(DESIGN_SCHEMA)).toBe(JSON.stringify(fixture));
+  });
+
+  it('angles splits curves in order: a taper, an arch, a corner and a bow', () => {
+    const d = parseDesign(wire(part0({ angles: [TAPER, ARCH, CORNER, BOW] })))!;
+    const p = d.parts[0]!;
+    expect(p.tapers).toEqual([{ faces: ['+x'], toward: '-y', start: 22, amount: 0.375 }]);
+    expect(p.curves).toEqual([curveOf(ARCH), curveOf(CORNER), curveOf(BOW)]);
+    expect([...p.miters!, ...p.bevels!, ...p.chamfers!]).toEqual([]);
+    expect(p).not.toHaveProperty('angleFaults');
+    // `toward` is ignored on all three (spec §3.1): any direction parses to the same curves.
+    expect(parseDesign(wire(part0({ angles: [{ ...ARCH, toward: '+x' }, { ...CORNER, toward: '-z' }, { ...BOW, toward: '-x' }] })))!.parts[0]!.curves).toEqual(p.curves);
+    // A curve-free part parses an empty `curves`, as the other kinds.
+    expect(parseDesign(wire(part0()))!.parts[0]!.curves).toEqual([]);
+  });
+
+  it('toWireDesign writes curves after the angle kinds, toward = dirs[0]; parseDesign(toWireDesign(d)) gives the curves back', () => {
+    const d = parseDesign(wire(part0({ angles: [BOW, ARCH, TAPER, CORNER] })))!;
+    const out = toWireDesign(d) as any;
+    // After the angle kinds, the curves in their own order (spec §3.2's canonical order is worldCurves', Task 6).
+    expect(out.parts[0].angles).toEqual([TAPER, BOW, ARCH, CORNER]);
+    expect(parseDesign(out)!.parts[0]!.curves).toEqual(d.parts[0]!.curves);
+    // An internal curve with no toward is written with toward = dirs[0], loose and in an assembly.
+    const p: GeneratedPart = { ...part('Top', [0, 0, 0], [20, 0.75, 10]), curves: [{ kind: 'corner', dirs: ['-x', '+z'], values: [2] }] };
+    const w = toWireDesign({ name: 'T', parts: [p], assemblies: [{ name: 'A', parts: [p], placements: [] }] }) as any;
+    expect(w.parts[0].angles).toEqual([{ kind: 'corner', dirs: ['-x', '+z'], toward: '-x', values: [2] }]);
+    expect(w.assemblies[0].parts[0].angles).toEqual(w.parts[0].angles);
+    expect(toWireDesign(parseDesign(w)!)).toEqual(w);
+  });
+
+  // §3.2: a wrong count for its kind is a shape fault, reason 'curve'; "an" before arch.
+  it.each([
+    ['arch', ['-y'], [3, 27, 1.5], 'has an arch with 1 direction; an arch takes 2'],
+    ['arch', ['-y', '+z', '+x'], [3, 27, 1.5], 'has an arch with 3 directions; an arch takes 2'],
+    ['arch', ['-y', '+z'], [3, 27], 'has an arch with 2 values; an arch takes 3'],
+    ['bow', ['+y'], [0.5], 'has a bow with 1 direction; a bow takes 2'],
+    ['bow', ['+y', '+z'], [0.5, 1, 2], 'has a bow with 3 values; a bow takes 1'],
+    ['corner', ['+x', '+y'], [1, 1], 'has a corner with 2 values; a corner takes 1'],
+    ['corner', [], [1], 'has a corner with 0 directions; a corner takes 2'],
+  ])('a curve count fault rejects the part with reason curve: %s %j %j', (kind, dirs, values, fault) => {
+    const d = parseDesign(wire(part0({ angles: [{ kind, dirs, toward: '+x', values }] }), { ...part0(), name: 'Other' }))!;
+    expect(d.parts[0]!.angleFaults).toEqual([fault]);
+    expect(d.parts[0]!.curves).toEqual([]);
+    const { doc, rejected } = designToDocument(d);
+    expect(rejected).toEqual([{ name: 'Apron', reason: 'curve', detail: `Apron ${fault}.` }]);
+    expect(doc.boards.map((b) => (b as Board).name)).toEqual(['Other']);
+    expect(rejectedViolations(rejected)[0]!.message).toBe(`Apron ${fault}.`);
+  });
+
+  it('a curve count fault rejects the part with reason curve, over an angle fault; a taper fault still decides first', () => {
+    const curveBad = { ...ARCH, values: [3, 27] }, miterBad = { kind: 'miter', dirs: [], toward: '+x', values: [45] }, taperBad = { ...TAPER, values: [1] };
+    const one = parseDesign(wire(part0({ angles: [miterBad, curveBad] })))!;
+    expect(designToDocument(one).rejected).toEqual([{ name: 'Apron', reason: 'curve', detail: 'Apron has an arch with 2 values; an arch takes 3.' }]);
+    const two = parseDesign(wire(part0({ angles: [curveBad, miterBad, taperBad] })))!;
+    expect(two.parts[0]!.angleFaults).toEqual(['has an arch with 2 values; an arch takes 3', 'has a miter with 0 directions; a miter takes 1', 'has a taper with 1 value; a taper takes 2']);
+    expect(designToDocument(two).rejected).toEqual([{ name: 'Apron', reason: 'taper', detail: 'Apron has a taper with 1 value; a taper takes 2.' }]);
+    // The voice for a 'curve' rejection with no detail.
+    expect(rejectedViolations([{ name: 'Apron', reason: 'curve' }])[0]!.message).toBe('Apron has an arch, bow or rounded corner that cannot be built.');
+  });
+
+  it('the existing kinds\' fault texts are unchanged', () => {
+    const d = parseDesign(wire(part0({ angles: [{ kind: 'bevel', dirs: ['+x'], toward: '+y', values: [] }] })))!;
+    expect(d.parts[0]!.angleFaults).toEqual(['has a bevel with 0 values; a bevel takes 1']);
+  });
+
+  it('Generate: a part\'s curves are converted and stored (AI-curves spec §4.1); its design form reads them back', () => {
+    const { doc, rejected } = designToDocument(parseDesign(wire(part0({ angles: [ARCH] })))!);
+    expect(rejected).toEqual([]);
+    const b = doc.boards[0] as Board;
+    expect([b.length, b.width, b.thickness]).toEqual([30, 5, 0.75]);
+    expect(b.curves.map(({ id: _id, ...c }) => c)).toEqual([archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3, span: 24, rise: 1.5 })]);
+    expect(worldCurves(b)).toEqual([curveOf(ARCH)]);
+  });
+
+  it('Generate: a curve shape fault rejects the part with reason curve, in the converter\'s words', () => {
+    const { doc, rejected } = designToDocument(parseDesign(wire(part0({ angles: [{ ...ARCH, values: [10, 4, 1] }] }), { ...part0(), name: 'Other' }))!);
+    expect(rejected).toEqual([{ name: 'Apron', reason: 'curve', detail: 'Apron has an arch whose end 4 is not past its start 10.' }]);
+    expect(doc.boards.map((b) => (b as Board).name)).toEqual(['Other']);
   });
 });

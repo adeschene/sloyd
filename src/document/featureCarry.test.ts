@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { carriedKinds, carryFromOriginal, featureTurned, featuredKinds, hasFrameFeatures } from './featureCarry';
+import { NONE_CARRIED, carriedFeatures, carriedKinds, carryFromOriginal, featureTurned, featuredKinds, hasFrameFeatures, twoSideRun } from './featureCarry';
 import { flatDocument } from './tree';
 import { designToDocument, parseDesign } from './generated';
 import type { GeneratedDesign, GeneratedPart } from './generated';
 import { SHAKER_TABLE_JSON } from './shakerTableFixture';
 import { createBoard } from './document';
 import { linksToShapes } from './linksToShapes';
-import { ARCH } from './curveFixtures';
+import { ARCH, CARRIED_ARCH } from './curveFixtures';
+import { deriveCurveKind } from './curves';
+import { worldCurves } from './curveWorld';
 import type { Board, HoleRow, ProfileCut, SloydDocument, StoredBoard } from './types';
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
@@ -49,7 +51,10 @@ describe('carryFromOriginal', () => {
     expect(c.frame).toEqual({ posture: 'on-edge', rotation: 180, extents: [20, 4, 1] });
     const o = doc.boards[0] as Board;
     expect(c.originalHoles).toEqual(o.holes); expect(c.originalHoles).not.toBe(o.holes); expect(c.originalHoles[0]).not.toBe(o.holes[0]);
-    expect(c.curves).toEqual(o.curves); expect(c.curves[0]).not.toBe(o.curves[0]);
+    // ARCH has a design form, so it is AUTHORED (AI-curves spec §5.1): kept only for the exact-entry map, never carried.
+    expect(c.originalCurves).toEqual(o.curves); expect(c.originalCurves[0]).not.toBe(o.curves[0]);
+    expect(c.curves).toEqual([]);
+    expect(c.hadCurves).toBe(true);
     expect(c.profiles).toEqual(o.profiles); expect(c.profiles[0]).not.toBe(o.profiles[0]);
     expect(c.bands).toEqual(o.bands); expect(c.bands[0]).not.toBe(o.bands[0]);
     expect(c.cornerRule).toBe('ends');
@@ -69,7 +74,8 @@ describe('carryFromOriginal', () => {
     const [plainB, curvedB] = flatDocument(banded).boards;
     expect(carriedKinds(plainB!)).toEqual([]);
     expect(featuredKinds(plainB!)).toEqual(['bands']);
-    expect(carriedKinds(curvedB!)).toEqual(['curves', 'bands']);
+    // The arch itself is authored (AI-curves spec §5.1); its bands stay carried (B1).
+    expect(carriedKinds(curvedB!)).toEqual(['bands']);
   });
 
   it('profiles are carried only for a part with curves or a run on two sides; every part keeps its originals for the exact-entry map (AI-profiles spec §3.4, R6.3)', () => {
@@ -95,7 +101,7 @@ describe('carryFromOriginal', () => {
     const out = carryFromOriginal({ name: 'G', parts: [part('Side', [0, 0, 0], [20, 4, 1])], assemblies: [] }, shaped);
     const c = out.parts[0]!.carry!;
     expect(c.originalHoles).toEqual(shaped.shapes[0]!.holes);
-    expect(c.curves).toEqual(shaped.shapes[0]!.curves);
+    expect(c.originalCurves).toEqual(shaped.shapes[0]!.curves);
     expect(c.profiles).toEqual(shaped.shapes[0]!.profiles);
     expect(c.bands).toEqual(shaped.shapes[0]!.bands);
     expect(c.hardware).toEqual(shaped.shapes[0]!.hardware);
@@ -157,12 +163,17 @@ describe('carryFromOriginal', () => {
     const f = { ...b, ...FEATURES } as Board;
     expect(featuredKinds(f)).toEqual(['holes', 'curves', 'profiles', 'bands', 'hardware']);
     expect(hasFrameFeatures(f)).toBe(true);
-    expect(carriedKinds(f)).toEqual(['curves', 'profiles', 'bands', 'hardware']);
+    // ARCH has a design form: authored, not carried (AI-curves spec §5.1); its part's profiles and bands still are (B1).
+    expect(carriedKinds(f)).toEqual(['profiles', 'bands', 'hardware']);
+    expect(carriedKinds({ ...f, curves: [CARRIED_ARCH] })).toEqual(['curves', 'profiles', 'bands', 'hardware']);
     expect(carriedKinds({ ...b, holes: [HOLE] })).toEqual([]);
     // Profiles are carried only with curves or a run on two sides (AI-profiles spec R6.3); a one-side run or a loop is authored.
     expect(carriedKinds({ ...b, profiles: [PROFILE, { ...PROFILE, id: 'pl', run: { loop: true } }] })).toEqual([]);
     expect(carriedKinds({ ...b, profiles: [PROFILE, TWO_SIDE] })).toEqual(['profiles']);
-    expect(carriedKinds({ ...b, curves: [ARCH], profiles: [PROFILE] })).toEqual(['curves', 'profiles']);
+    expect(carriedKinds({ ...b, curves: [ARCH], profiles: [PROFILE] })).toEqual(['profiles']);
+    expect(carriedKinds({ ...b, curves: [CARRIED_ARCH], profiles: [PROFILE] })).toEqual(['curves', 'profiles']);
+    // One carried curve carries them all (`curvesCarried`: worldCurves is null for the part).
+    expect(carriedKinds({ ...b, curves: [ARCH, { ...CARRIED_ARCH, id: 'c9' }] })).toEqual(['curves']);
     expect(hasFrameFeatures({ ...b, holes: [HOLE] })).toBe(true);
     expect(featuredKinds({ ...b, hardware: [{ type: 'h', count: 1 }] })).toEqual(['hardware']);
     expect(hasFrameFeatures({ ...b, hardware: [{ type: 'h', count: 1 }] })).toBe(false);
@@ -177,6 +188,58 @@ describe('carryFromOriginal', () => {
     const out = parseDesign(withCarry)!;
     expect(out.parts.every((p) => !('carry' in p))).toBe(true);
     expect(out.assemblies!.every((a) => !('carry' in a) && a.parts.every((p) => !('carry' in p)))).toBe(true);
+  });
+});
+
+describe('carried curves, and the carried decision for result readers (AI-curves spec §4.2, §5.1, B1, B10)', () => {
+  it('the fixtures are what they claim: ARCH has a design form, CARRIED_ARCH (the same waste) has none', () => {
+    const b = createBoard({ name: 'B', length: 30, width: 5, thickness: 1 });
+    expect(deriveCurveKind(ARCH)).toBe('arch');
+    expect(worldCurves({ ...b, curves: [ARCH] })).not.toBeNull();
+    expect(deriveCurveKind(CARRIED_ARCH)).toBeNull();
+    expect(worldCurves({ ...b, curves: [CARRIED_ARCH] })).toBeNull();
+  });
+
+  it('carryOf: curves are carried only when one has no design form; every part keeps its originals and whether it had curves', () => {
+    const base = designToDocument({ name: 'G', parts: [part('Authored', [0, 0, 0], [30, 5, 1]), part('Carried', [0, 6, 0], [30, 5, 1])] }).doc;
+    const doc = withFeatures(withFeatures(base, base.boards[0]!.id, { curves: [ARCH] }), base.boards[1]!.id, { curves: [CARRIED_ARCH, { ...ARCH, id: 'c2' }] });
+    const out = carryFromOriginal({ name: 'G', parts: [part('Authored', [0, 0, 0], [30, 5, 1]), part('Carried', [0, 6, 0], [30, 5, 1])], assemblies: [] }, doc);
+    const [a, c] = out.parts.map((q) => q.carry!);
+    expect(a!.curves).toEqual([]);
+    expect(a!.originalCurves).toEqual([ARCH]);
+    expect(a!.hadCurves).toBe(true);
+    expect(a!.frame).toBeDefined();
+    expect(c!.curves).toEqual([CARRIED_ARCH, { ...ARCH, id: 'c2' }]);
+    expect(c!.curves[0]).not.toBe(CARRIED_ARCH);
+    expect(c!.originalCurves).toEqual(c!.curves);
+    expect(c!.hadCurves).toBe(true);
+  });
+
+  it('twoSideRun is a fact of the board: a run on two sides, never a loop or a one-side run', () => {
+    expect(twoSideRun({ profiles: [] })).toBe(false);
+    expect(twoSideRun({ profiles: [PROFILE, { ...PROFILE, id: 'pl', run: { loop: true } }] })).toBe(false);
+    expect(twoSideRun({ profiles: [PROFILE, TWO_SIDE] })).toBe(true);
+  });
+
+  it('carriedFeatures names, by flat name, the parts whose curves, profiles and bands the ORIGINAL carries', () => {
+    const band = FEATURES.bands!;
+    const base = designToDocument({ name: 'G', parts: ['Plain', 'Arched', 'Odd', 'TwoSide', 'EdgedArch', 'Edged'].map((n, i) => part(n, [0, 6 * i, 0], [30, 5, 1])),
+      assemblies: [{ name: 'D', parts: [part('Front', [0, 0, 0], [30, 5, 1])], placements: [{ name: 'Left', at: v(0, 60, 0) }, { name: 'Right', at: v(0, 70, 0) }] }] }).doc;
+    const by = new Map(base.boards.map((b) => [b.name, b.id] as const));
+    let doc = base;
+    const set = (n: string, extra: Partial<Board>) => { doc = withFeatures(doc, by.get(n)!, extra); };
+    set('Plain', { profiles: [PROFILE], holes: [HOLE] });
+    set('Arched', { curves: [ARCH], profiles: [PROFILE] });
+    set('Odd', { curves: [CARRIED_ARCH] });
+    set('TwoSide', { profiles: [TWO_SIDE] });
+    set('EdgedArch', { curves: [ARCH], bands: band });
+    set('Edged', { bands: band });
+    doc = { ...doc, definitions: doc.definitions.map((d) => ({ ...d, boards: d.boards.map((b) => ({ ...b, curves: [CARRIED_ARCH], bands: band }) as StoredBoard) })) };
+    const out = carriedFeatures(doc);
+    expect([...out.curves].sort()).toEqual(['Left › Front', 'Odd', 'Right › Front']);
+    expect([...out.profiles].sort()).toEqual(['Arched', 'EdgedArch', 'Left › Front', 'Odd', 'Right › Front', 'TwoSide']);
+    expect([...out.bands].sort()).toEqual(['EdgedArch', 'Left › Front', 'Right › Front']);
+    expect([NONE_CARRIED.curves.size, NONE_CARRIED.profiles.size, NONE_CARRIED.bands.size]).toEqual([0, 0, 0]);
   });
 });
 
@@ -198,15 +261,15 @@ describe('featureTurned', () => {
     const bandsOnly = flat([20, 4, 1], { bands: FEATURES.bands });
     expect(featureTurned(flat([20, 1, 4]), bandsOnly)).toEqual([]);
     // …but the same part with a curve is, and its words do not name the plain edging; a curved banded part names both.
-    expect(featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { curves: [ARCH], bands: FEATURES.bands }))[0]!.shown)
+    expect(featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { curves: [CARRIED_ARCH], bands: FEATURES.bands }))[0]!.shown)
       .toBe('Side was turned onto another face; its curve and edging are now on the wrong faces.');
     expect(featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { profiles: [TWO_SIDE], bands: FEATURES.bands }))[0]!.shown)
       .toBe('Side was turned onto another face; its edge profile is now on the wrong faces.');
   });
   it('the person-facing words agree in number: one curve or one profile is singular, a count above one plural', () => {
-    expect(featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { curves: [ARCH] }))[0]!.shown).toBe('Side was turned onto another face; its curve is now on the wrong faces.');
+    expect(featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { curves: [CARRIED_ARCH] }))[0]!.shown).toBe('Side was turned onto another face; its curve is now on the wrong faces.');
     expect(featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { profiles: [TWO_SIDE] }))[0]!.shown).toBe('Side was turned onto another face; its edge profile is now on the wrong faces.');
-    expect(featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { curves: [ARCH, { ...ARCH, id: 'c2' }] }))[0]!.shown).toBe('Side was turned onto another face; its curves are now on the wrong faces.');
+    expect(featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { curves: [CARRIED_ARCH, { ...CARRIED_ARCH, id: 'c2' }] }))[0]!.shown).toBe('Side was turned onto another face; its curves are now on the wrong faces.');
   });
   it('a part whose profiles are all one-side runs or loops is not judged (authored, AI-profiles spec R6.3: keptFrame re-orients it); a two-side run still is', () => {
     const LOOP: ProfileCut = { ...PROFILE, id: 'pl', run: { loop: true } };
@@ -215,7 +278,7 @@ describe('featureTurned', () => {
       .toBe('Side was turned onto another face; its edge profiles are now on the wrong faces.');
   });
   it('a tied original: only a turn that leaves every smallest axis is a fault (spec §4)', () => {
-    const leg = flat([30, 1.5, 1.5], { holes: [HOLE], curves: [ARCH] });
+    const leg = flat([30, 1.5, 1.5], { holes: [HOLE], curves: [CARRIED_ARCH] });
     // thickened along the thickness axis only (z), then only along the width axis (y): a smallest axis remains
     expect(featureTurned(flat([30, 1.5, 2]), leg)).toEqual([]);
     expect(featureTurned(flat([30, 2, 1.5]), leg)).toEqual([]);
@@ -225,19 +288,24 @@ describe('featureTurned', () => {
     expect(featureTurned(flat([1, 30, 30]), leg)).toHaveLength(1);
   });
   it('a flat 20 x 1 x 6 board returned on edge still faults', () => {
-    expect(featureTurned(flat([20, 1, 6]), flat([20, 6, 1], { holes: [HOLE], curves: [ARCH] }))).toHaveLength(1);
+    expect(featureTurned(flat([20, 1, 6]), flat([20, 6, 1], { holes: [HOLE], curves: [CARRIED_ARCH] }))).toHaveLength(1);
   });
   it('a holes-only part is not judged; holes plus a curve still is, naming only the curve', () => {
     expect(featureTurned(flat([20, 1, 4]), holed)).toEqual([]);
-    const out = featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { holes: [HOLE], curves: [ARCH] }));
+    // An AUTHORED curve is not carried (AI-curves spec §5.1): the turn is a re-orient, not a fault, and a carried band beside
+    // it is named alone.
+    expect(featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { holes: [HOLE], curves: [ARCH] }))).toEqual([]);
+    expect(featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { curves: [ARCH], bands: FEATURES.bands }))[0]!.shown)
+      .toBe('Side was turned onto another face; its edging is now on the wrong faces.');
+    const out = featureTurned(flat([20, 1, 4]), flat([20, 4, 1], { holes: [HOLE], curves: [CARRIED_ARCH] }));
     expect(out).toHaveLength(1);
     expect(out[0]!.message).toContain('Side carries a curve Sloyd');
     expect(out[0]!.shown).toBe('Side was turned onto another face; its curve is now on the wrong faces.');
   });
   it('counts curves and profiles by how many the part has', () => {
-    const two = flat([20, 4, 1], { curves: [ARCH, { ...ARCH, id: 'c2' }], profiles: [PROFILE, { ...PROFILE, id: 'p2' }] });
+    const two = flat([20, 4, 1], { curves: [CARRIED_ARCH, { ...CARRIED_ARCH, id: 'c2' }], profiles: [PROFILE, { ...PROFILE, id: 'p2' }] });
     expect(featureTurned(flat([20, 1, 4]), two)[0]!.message).toContain('Side carries curves, edge profiles Sloyd');
-    const one = flat([20, 4, 1], { curves: [ARCH] });
+    const one = flat([20, 4, 1], { curves: [CARRIED_ARCH] });
     expect(featureTurned(flat([20, 1, 4]), one)[0]!.message).toContain('Side carries a curve Sloyd');
   });
   it('is silent for the same box on an unfeatured part, a hardware-only part, and an unturned result', () => {
@@ -267,7 +335,7 @@ describe('featureTurned', () => {
 describe('featureTurned message floats', () => {
   it('rounds a computed extent to three places, as designCheck does', () => {
     const base = designToDocument({ name: 'G', parts: [part('Side', [0, 0, 0], [20, 4, 0.1 + 0.2])] }).doc;
-    const orig = flatDocument(withFeatures(base, base.boards[0]!.id, { holes: [HOLE], curves: [ARCH], thickness: 0.1 + 0.2 }));
+    const orig = flatDocument(withFeatures(base, base.boards[0]!.id, { holes: [HOLE], curves: [CARRIED_ARCH], thickness: 0.1 + 0.2 }));
     const back = flatDocument(designToDocument({ name: 'G', parts: [part('Side', [0, 0, 0], [20, 0.1 + 0.2, 4])] }).doc);
     const out = featureTurned(back, orig);
     expect(out[0]!.message).toContain('keep it the same way round, 0.3in along z.');

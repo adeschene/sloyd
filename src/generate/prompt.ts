@@ -74,7 +74,12 @@ Angles:
 - Two mitered parts meeting at a corner overlap as boxes there: give each part its full outside length; the miters remove the overlap.
 - A miter does not hold a part: miter only where the parts rest on something else, such as a frame lying flat or box sides standing on a bottom. Never use miters alone to hold a part up.
 - Never cut an angle where a part joins another: joinery refuses it. A small chamfer or bevel running along a rail's length may pass through its joined ends if it stays clear of the tenon: about a third of the thickness from a broad face, and the smaller of 1/2in and a quarter of the width from an edge.
-- Use "angles": [] for every part without tapers, miters, bevels or chamfers.
+- Three more kinds in "angles" cut a curve clean through a part. Use them only when the request asks for curves (arched aprons, rounded corners, a bow front, bracket feet, a cut-out base) or the named style plainly has them.
+- "arch": "dirs" is [the edge face the arch is cut into, the axis it cuts through], "values" is [start, end, rise]: where it starts and ends along the edge, measured from the part's "at", and how far it reaches into the part. A half-round notch is an arch whose rise is half its width. Example, an apron's lower edge: { "kind": "arch", "dirs": ["-y", "+z"], "toward": "-y", "values": [3, 27, 1.5] }.
+- "bow": the whole edge curves: its middle stays and its ends come in by "rise". "dirs" as an arch, "values" is [rise]. Example: { "kind": "bow", "dirs": ["+z", "+y"], "toward": "+z", "values": [0.75] }.
+- "corner": a rounded corner. "dirs" names the two faces that meet there, "values" is [radius]. Example, a top's front right corner: { "kind": "corner", "dirs": ["+x", "-z"], "toward": "+x", "values": [2] }.
+- Keep curves clear of joints: start an apron's arch at least 2in from each end, and never curve an edge or corner another part rests on or meets. Keep edging and edge profiles off curved edges. When you change a part's size, re-place its arches; a bow always runs the whole edge.
+- Use "angles": [] for every part without tapers, miters, bevels, chamfers or curves.
 
 Holes:
 - A part may carry rows of round holes, in "holes". "face" is the side drilled into (any of the six, like "+x"); the drill runs inward from it. "diameter" is in inches, "depth" is inches from the face, and "through": true drills right through (depth is then ignored; give the part's thickness).

@@ -13,10 +13,11 @@ import { boardBodies } from './bodies';
 import { builtInCatalog, catalogOf } from './materials';
 import type { MaterialCatalog } from './materials';
 import { holeRowsFor, sameHoles, sortHoleRows } from './holeWorld';
-import { copyCurve } from './curves';
+import { copyCurve, deriveCurveKind } from './curves';
+import { archStations, curvesFor, sameWorldCurve, sortCurves } from './curveWorld';
 import { PROFILE_KINDS, copyProfile } from './profiles';
 import { profilesFor, sameWorldProfile, sortProfiles } from './profileWorld';
-import { carriesProfiles } from './featureCarry';
+import { bandsCarriedBy, curvesCarriedBy, profilesCarriedBy } from './featureCarry';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID, copyBand } from './bandModel';
 import { bandsFor, mintBandTypes } from './bandWorld';
 import { copyHardwareUse } from './hardwareModel';
@@ -43,21 +44,34 @@ export interface PartCarry {
   /** The original's stored profiles, for the exact-entry map only (AI-profiles spec §3.4), as `originalHoles`: a returned
    *  profile whose world form on the new part IS one of these is restored as it was (id and stored ends). */
   originalProfiles: ProfileCut[];
-  /** `profiles` holds the original's profiles only when they are CARRIED (curves or any run on two sides; AI-profiles spec
-   *  R6.3), else []; `bands` only for a part with curves (AI-bands spec §4.1). */
+  /** The original's stored curves, for the exact-entry map only (AI-curves spec §4.3), as `originalProfiles`. */
+  originalCurves: CurveCut[];
+  /** The ORIGINAL had curves (AI-curves spec B1): its profiles and bands are then carried, whatever the model does with its
+   *  curves, because the model was never shown them. */
+  hadCurves: boolean;
+  /** `curves` holds the original's curves only when they are CARRIED (one has no design form, `curvesCarried`; AI-curves
+   *  spec §5.1), else []; `profiles` only when they are CARRIED (curves or any run on two sides; AI-profiles spec R6.3);
+   *  `bands` only for a part with curves (AI-bands spec §4.1). */
   curves: CurveCut[]; profiles: ProfileCut[]; bands: Band[]; cornerRule: CornerRule; hardware: HardwareUse[];
 }
 /** One edge band in world words (AI-bands spec §2.2): the side face banded and an edging key (`edgingKeys`). */
 export interface WorldBand { edge: Dir; edging: string }
 /**
- * One angle cut as the model writes it (AI-profiles spec R2): the four angle kinds share ONE item shape, because the API's
- * compiled grammar pays per distinct object shape (fu 322). `parseDesign` splits it into the internal `tapers`, `miters`,
- * `bevels` and `chamfers`; `toWireDesign` merges them back. Per kind: a taper's `dirs` are its sloping faces (1–4),
- * `toward` the thin end, `values` [start, amount]; a miter's `dirs` [end], a bevel's [face], `toward` the long point,
- * `values` [angle]; a chamfer's `dirs` the edge's two faces, `values` its legs in that order, `toward` ignored (written
- * as `dirs[0]`).
+ * One angle cut or curve as the model writes it (AI-profiles spec R2; AI-curves spec §3.1): the four angle kinds and the
+ * three curve kinds share ONE item shape, because the API's compiled grammar pays per distinct object shape (fu 322).
+ * `parseDesign` splits it into the internal `tapers`, `miters`, `bevels`, `chamfers` and `curves`; `toWireDesign` merges
+ * them back. Per kind: a taper's `dirs` are its sloping faces (1–4), `toward` the thin end, `values` [start, amount]; a
+ * miter's `dirs` [end], a bevel's [face], `toward` the long point, `values` [angle]; a chamfer's `dirs` the edge's two
+ * faces, `values` its legs in that order, `toward` ignored (written as `dirs[0]`). An arch's or a bow's `dirs` are [edge,
+ * through], a corner's its two faces; `values` an arch's [start, end, rise], a bow's [rise], a corner's [radius]; `toward`
+ * ignored on all three (written as `dirs[0]`).
  */
-export interface WorldAngle { kind: 'taper' | 'miter' | 'bevel' | 'chamfer'; dirs: Dir[]; toward: Dir; values: number[] }
+export interface WorldAngle { kind: 'taper' | 'miter' | 'bevel' | 'chamfer' | WorldCurve['kind']; dirs: Dir[]; toward: Dir; values: number[] }
+/**
+ * One curve in world words (AI-curves spec §3.1, §3.2): an `angles` entry of kind `arch`, `bow` or `corner`, its `toward`
+ * dropped. Parsed here; converted by curveWorld.ts.
+ */
+export interface WorldCurve { kind: 'arch' | 'bow' | 'corner'; dirs: Dir[]; values: number[] }
 /**
  * One edge profile in world words (AI-profiles spec §2.1): `edge` the two faces meeting at the routed edge (one broad face,
  * one side), `start`/`end` along the edge from the part's `at`. Parsed here; converted by profileWorld.ts.
@@ -78,14 +92,16 @@ export interface GeneratedPart {
   miters?: WorldMiter[];
   bevels?: WorldBevel[];
   chamfers?: WorldChamfer[];
+  /** Split from `angles` likewise (AI-curves spec §3.2), in array order; optional here like `tapers`. */
+  curves?: WorldCurve[];
   /** TS-only, never in the schema: an `angles` entry with the wrong count of `dirs` or `values` for its kind (spec R2,
    *  R6.4), worded for the model; set by parseDesign only when there is one. convertPart rejects the part. */
   angleFaults?: string[];
   /** Required from the model (parseDesign checks it); optional here like `holes` (AI-profiles spec §2.1). Ignored for a part
-   *  with carried curves or carried profiles (its carried profiles stand, spec R6.3). */
+   *  whose original had curves or a run on two sides (its carried profiles stand, spec R6.3; AI-curves spec B1). */
   profiles?: WorldProfile[];
   /** Required from the model (parseDesign checks it); optional here like `holes` (AI-bands spec §2.2). Ignored for a part
-   *  with carried curves (its carried bands stand). */
+   *  whose original had curves (its carried bands stand; AI-curves spec B1). */
   bands?: WorldBand[];
   /** Required from the model (parseDesign checks it); optional here like `tapers` (AI-holes spec §2.1). */
   holes?: WorldHoleRow[];
@@ -104,8 +120,8 @@ export interface AssemblyCarry { hardware: HardwareUse[] }
 export interface GeneratedAssembly { name: string; parts: GeneratedPart[]; placements: GeneratedPlacement[]; carry?: AssemblyCarry }
 /** `assemblies` is REQUIRED from the model; optional here for the same reason as `role`. */
 export interface GeneratedDesign { name: string; parts: GeneratedPart[]; assemblies?: GeneratedAssembly[] }
-/** `detail` is the whole message, set for `'taper'`, `'angle'`, `'hole'`, `'band'` and `'profile'`. */
-export interface RejectedPart { name: string; reason: 'not-finite' | 'too-small' | 'unplaced' | 'empty' | 'taper' | 'angle' | 'hole' | 'band' | 'profile'; detail?: string }
+/** `detail` is the whole message, set for `'taper'`, `'angle'`, `'curve'`, `'hole'`, `'band'` and `'profile'`. */
+export interface RejectedPart { name: string; reason: 'not-finite' | 'too-small' | 'unplaced' | 'empty' | 'taper' | 'angle' | 'curve' | 'hole' | 'band' | 'profile'; detail?: string }
 
 /** A world point/extent: defined ONCE in `$defs.vec3` and referenced (fu 322: the compiled-grammar cap, AI-bands probe 2). */
 const vec3Def = {
@@ -118,8 +134,9 @@ const vec3Def = {
 /** A world direction: defined ONCE in `$defs` and referenced (see DESIGN_SCHEMA). */
 const dirSchema = { $ref: '#/$defs/dir' };
 const vec3Schema = { $ref: '#/$defs/vec3' };
-const ANGLE_KINDS = ['taper', 'miter', 'bevel', 'chamfer'] as const;
-/** One taper, miter, bevel or chamfer in world words, all four in ONE item shape (`WorldAngle`; AI-profiles spec R2).
+const ANGLE_KINDS = ['taper', 'miter', 'bevel', 'chamfer', 'arch', 'bow', 'corner'] as const;
+/** One taper, miter, bevel, chamfer, arch, bow or corner in world words, all seven in ONE item shape (`WorldAngle`;
+ *  AI-profiles spec R2; AI-curves spec §3.1: the curves are three enum values, no new shape).
  *  Counts are parseDesign's to check (a wrong count rejects the part, `angleFaults`); the rest is the converters'. */
 const angleSchema = {
   type: 'object',
@@ -246,20 +263,27 @@ const isProfile = (p: unknown): boolean => isObj(p) && Array.isArray(p.edge) && 
   (PROFILE_KINDS as readonly unknown[]).includes(p.kind) && (p.facing === 'face' || p.facing === 'edge') && typeof p.allRound === 'boolean' &&
   (['size', 'fillet', 'depth', 'start', 'end'] as const).every((k) => typeof p[k] === 'number');
 
-/** How many `dirs` and `values` each kind takes (spec R2's table): the counts the old four-array form accepted. */
+/** How many `dirs` and `values` each kind takes (spec R2's table): the counts the old four-array form accepted; the
+ *  curves' from AI-curves spec §3.1. */
 const ANGLE_COUNTS: Record<WorldAngle['kind'], { dirs: [number, number]; values: number }> = {
   taper: { dirs: [1, 4], values: 2 }, miter: { dirs: [1, 1], values: 1 }, bevel: { dirs: [1, 1], values: 1 }, chamfer: { dirs: [2, 2], values: 2 },
+  arch: { dirs: [2, 2], values: 3 }, bow: { dirs: [2, 2], values: 1 }, corner: { dirs: [2, 2], values: 1 },
 };
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-/** The shape fault of a wrong count for its kind, worded for the model (`has a miter with 2 directions; a miter takes 1`), or null. */
+/** The shape fault of a wrong count for its kind, worded for the model (`has a miter with 2 directions; a miter takes 1`;
+ *  `an arch`), or null. */
 function angleFaultOf(a: WorldAngle): string | null {
   const { dirs: [lo, hi], values } = ANGLE_COUNTS[a.kind];
-  if (a.dirs.length < lo || a.dirs.length > hi) return `has a ${a.kind} with ${plural(a.dirs.length, 'direction')}; a ${a.kind} takes ${lo === hi ? lo : `${lo} to ${hi}`}`;
-  if (a.values.length !== values) return `has a ${a.kind} with ${plural(a.values.length, 'value')}; a ${a.kind} takes ${values}`;
+  const an = a.kind === 'arch' ? 'an' : 'a';
+  if (a.dirs.length < lo || a.dirs.length > hi) return `has ${an} ${a.kind} with ${plural(a.dirs.length, 'direction')}; ${an} ${a.kind} takes ${lo === hi ? lo : `${lo} to ${hi}`}`;
+  if (a.values.length !== values) return `has ${an} ${a.kind} with ${plural(a.values.length, 'value')}; ${an} ${a.kind} takes ${values}`;
   return null;
 }
-/** A fault `angleFaultOf` wrote for a taper entry: its reason is `'taper'`, every other kind's `'angle'`. */
+/** A fault `angleFaultOf` wrote for a taper entry: its reason is `'taper'`. */
 const isTaperFault = (f: string) => f.startsWith('has a taper ');
+/** A fault `angleFaultOf` wrote for a curve entry: its reason is `'curve'` (AI-curves spec §3.2), every other kind's `'angle'`. */
+const isCurveFault = (f: string) => f.startsWith('has an arch ') || f.startsWith('has a bow ') || f.startsWith('has a corner ');
+const isCurveKind = (k: WorldAngle['kind']): k is WorldCurve['kind'] => k === 'arch' || k === 'bow' || k === 'corner';
 const isHole = (h: unknown): boolean => isObj(h) && isDir(h.face) && isDir(h.toward) && typeof h.through === 'boolean' &&
   isVec3(h.offset) && (['diameter', 'depth', 'count', 'pitch'] as const).every((k) => typeof h[k] === 'number');
 
@@ -277,22 +301,25 @@ const isAssembly = (a: unknown, catalog: MaterialCatalog, edgings: ReadonlySet<s
 
 const vec = (o: unknown): Vec3 => { const v = o as Vec3; return { x: v.x, y: v.y, z: v.z }; };
 /** A part as the model writes it: `angles` merged (spec R2); `profiles` required. */
-type WirePart = Omit<GeneratedPart, 'tapers' | 'miters' | 'bevels' | 'chamfers' | 'angleFaults' | 'grain' | 'carry'> & { angles: WorldAngle[] };
+type WirePart = Omit<GeneratedPart, 'tapers' | 'miters' | 'bevels' | 'chamfers' | 'curves' | 'angleFaults' | 'grain' | 'carry'> & { angles: WorldAngle[] };
 const partOf = (o: unknown): GeneratedPart => {
   const p = o as WirePart;
-  // Split `angles` by kind, in array order (spec R2); an entry with the wrong count for its kind goes to angleFaults only.
-  const tapers: WorldTaper[] = [], miters: WorldMiter[] = [], bevels: WorldBevel[] = [], chamfers: WorldChamfer[] = [], angleFaults: string[] = [];
+  // Split `angles` by kind, in array order (spec R2; AI-curves spec §3.2); an entry with the wrong count for its kind goes
+  // to angleFaults only.
+  const tapers: WorldTaper[] = [], miters: WorldMiter[] = [], bevels: WorldBevel[] = [], chamfers: WorldChamfer[] = [], curves: WorldCurve[] = [];
+  const angleFaults: string[] = [];
   for (const a of p.angles) {
     const fault = angleFaultOf(a);
     if (fault) { angleFaults.push(fault); continue; }
     const [d0, d1] = a.dirs as [Dir, Dir];
-    if (a.kind === 'taper') tapers.push({ faces: [...a.dirs], toward: a.toward, start: a.values[0]!, amount: a.values[1]! });
+    if (isCurveKind(a.kind)) curves.push({ kind: a.kind, dirs: [...a.dirs], values: [...a.values] });
+    else if (a.kind === 'taper') tapers.push({ faces: [...a.dirs], toward: a.toward, start: a.values[0]!, amount: a.values[1]! });
     else if (a.kind === 'miter') miters.push({ end: d0, longPoint: a.toward, angle: a.values[0]! });
     else if (a.kind === 'bevel') bevels.push({ face: d0, longPoint: a.toward, angle: a.values[0]! });
     else chamfers.push({ edge: [d0, d1], legs: [a.values[0]!, a.values[1]!] });
   }
   return { name: p.name, role: p.role, material: p.material, at: vec(p.at), size: vec(p.size),
-    tapers, miters, bevels, chamfers, ...(angleFaults.length > 0 ? { angleFaults } : {}),
+    tapers, miters, bevels, chamfers, curves, ...(angleFaults.length > 0 ? { angleFaults } : {}),
     holes: (p.holes ?? []).map((h) => ({ face: h.face, diameter: h.diameter, depth: h.depth, through: h.through, offset: vec(h.offset),
       toward: h.toward, count: h.count, pitch: h.pitch })),
     bands: (p.bands ?? []).map((b) => ({ edge: b.edge, edging: b.edging })),
@@ -300,7 +327,8 @@ const partOf = (o: unknown): GeneratedPart => {
       allRound: f.allRound, start: f.start, end: f.end })) };
 };
 
-/** The wire form of one internal part (spec R6.4): schema key order; `angles` merged tapers, miters, bevels, chamfers. */
+/** The wire form of one internal part (spec R6.4): schema key order; `angles` merged tapers, miters, bevels, chamfers,
+ *  then curves (AI-curves spec §3.2), a curve's `toward` written as `dirs[0]`. */
 const wirePart = (p: GeneratedPart): WirePart => ({
   name: p.name, role: p.role ?? '', material: p.material, at: vec(p.at), size: vec(p.size),
   angles: [
@@ -308,6 +336,7 @@ const wirePart = (p: GeneratedPart): WirePart => ({
     ...(p.miters ?? []).map((m): WorldAngle => ({ kind: 'miter', dirs: [m.end], toward: m.longPoint, values: [m.angle] })),
     ...(p.bevels ?? []).map((m): WorldAngle => ({ kind: 'bevel', dirs: [m.face], toward: m.longPoint, values: [m.angle] })),
     ...(p.chamfers ?? []).map((c): WorldAngle => ({ kind: 'chamfer', dirs: [c.edge[0], c.edge[1]], toward: c.edge[0], values: [c.legs[0], c.legs[1]] })),
+    ...(p.curves ?? []).map((c): WorldAngle => ({ kind: c.kind, dirs: [...c.dirs], toward: c.dirs[0]!, values: [...c.values] })),
   ],
   holes: (p.holes ?? []).map((h) => ({ face: h.face, diameter: h.diameter, depth: h.depth, through: h.through, offset: vec(h.offset),
     toward: h.toward, count: h.count, pitch: h.pitch })),
@@ -318,9 +347,10 @@ const wirePart = (p: GeneratedPart): WirePart => ({
 
 /**
  * The design as the model reads and writes it (AI-profiles spec R6.4), the ONE serialiser for `refineMessage` and the
- * estimate: the four angle arrays merged into `angles` (in the order tapers, miters, bevels, chamfers — each array's own
- * order kept, so an echo round-trips), every required array present, and the TS-only fields (`grain`, `carry`,
- * `angleFaults`, an assembly's `carry`) dropped. `parseDesign(toWireDesign(d))` gives `d`'s parts back.
+ * estimate: the four angle arrays and `curves` merged into `angles` (in the order tapers, miters, bevels, chamfers, curves —
+ * each array's own order kept, so an echo round-trips; a curve's `toward` written as `dirs[0]`, AI-curves spec §3.2), every
+ * required array present, and the TS-only fields (`grain`, `carry`, `angleFaults`, an assembly's `carry`) dropped.
+ * `parseDesign(toWireDesign(d))` gives `d`'s parts back.
  */
 export function toWireDesign(d: GeneratedDesign): unknown {
   return {
@@ -409,7 +439,9 @@ export function frameFor(size: [number, number, number], frame: { posture: Postu
   return out;
 }
 
-export interface AuthoredPart { label: string; assembly: string | null; placement: string | null }
+/** `carry`: the design part's carry, when it had one (Refine), matched by the stored id it was minted with, so `carriedInResult`
+ *  reads what was carried under the RESULT's flat name (AI-curves spec B10; final review I1). */
+export interface AuthoredPart { label: string; assembly: string | null; placement: string | null; carry?: PartCarry }
 /** What the model wrote, for naming violations back to it (spec §5.3). */
 export interface Authored {
   /** Flat display name (as flatDocument names it) → what the model wrote. */
@@ -441,11 +473,11 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
     rejected.push({ name: label, reason: 'too-small' });
     return null;
   }
-  // A wrong count for its kind in `angles` (AI-profiles spec R2, R6.4): a shape fault, the part rejected and fed back. A taper
-  // fault decides the reason first, as tapers are converted first below.
+  // A wrong count for its kind in `angles` (AI-profiles spec R2, R6.4; AI-curves spec §3.2): a shape fault, the part rejected
+  // and fed back. A taper fault decides the reason first, as tapers are converted first below; then a curve fault.
   if (p.angleFaults && p.angleFaults.length > 0) {
-    const fault = p.angleFaults.find(isTaperFault) ?? p.angleFaults[0]!;
-    rejected.push({ name: label, reason: isTaperFault(fault) ? 'taper' : 'angle', detail: `${label} ${fault}.` });
+    const fault = p.angleFaults.find(isTaperFault) ?? p.angleFaults.find(isCurveFault) ?? p.angleFaults[0]!;
+    rejected.push({ name: label, reason: isTaperFault(fault) ? 'taper' : isCurveFault(fault) ? 'curve' : 'angle', detail: `${label} ${fault}.` });
     return null;
   }
   // A part carrying a board-local feature keeps the original's frame (spec §3.2); everything else is encoded by orient.
@@ -490,13 +522,30 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
     return null;
   }
   const holes = restoreHoles({ ...board, angleCuts }, derived.rows, frame ? p.carry!.originalHoles : []);
-  // Bands (AI-bands spec §3.2): from the model's world words on the part as encoded, unless the part carries curves — then
-  // its carried bands stand and the model's are ignored (its design showed none). A SHAPE fault rejects the part; a
-  // band fault (bandFaults) does not — the band is stored and bandDesignFaults flags it. No exact-band map: the canonical
-  // bands of the same sides and types ARE the stored ones (controller ruling 2).
   const c = p.carry;
+  // The original part in the kept frame (its box), for the exact-entry maps' match on the ORIGINAL part (Ruling 10).
+  const original = frame ? { ...board, angleCuts, ...frameFor(frame.extents, frame) } : undefined;
+  // Curves (AI-curves spec §4.1, §4.3, §5.1): from the model's world words on the part as encoded, unless the original's
+  // are CARRIED (one has no design form) — then the carried ones stand and the model's are ignored, silently (its design
+  // showed none). A SHAPE fault rejects the part; a strict fault (`curveFaults`) does not. Untouched curves come back
+  // exactly through the exact-entry map, only in a kept frame; `known` (the original's stored arch distances, kept frame
+  // only) keeps an exact station from drifting by an ulp.
+  let curves: CurveCut[];
+  if (curvesCarriedBy(c)) curves = c!.curves.map(copyCurve);
+  else {
+    const made = curvesFor({ ...board, angleCuts }, p.curves ?? [], exact, original ? archStations(original, c!.originalCurves) : undefined);
+    if ('fault' in made) {
+      rejected.push({ name: label, reason: 'curve', detail: `${label} ${made.fault}.` });
+      return null;
+    }
+    curves = restoreCurves({ ...board, angleCuts }, made.curves, frame ? c!.originalCurves : [], original);
+  }
+  // Bands (AI-bands spec §3.2; AI-curves spec B1): from the model's world words on the part as encoded, unless the ORIGINAL
+  // had curves — then its carried bands stand and the model's are ignored (its design showed none). A SHAPE fault rejects
+  // the part; a band fault (bandFaults) does not — the band is stored and bandDesignFaults flags it. No exact-band map: the
+  // canonical bands of the same sides and types ARE the stored ones (controller ruling 2).
   let bands: Band[];
-  if (carriesCurves(p)) bands = c!.bands.map(copyBand);
+  if (bandsCarried(p)) bands = c!.bands.map(copyBand);
   else {
     const made = bandsFor({ ...board, angleCuts }, p.bands ?? [], idOf);
     if ('fault' in made) {
@@ -505,10 +554,10 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
     }
     bands = made.bands;
   }
-  // Profiles (AI-profiles spec §3.2, §3.4, R6.3): from the model's world words on the part as encoded, unless the part's
-  // profiles are CARRIED (it has curves, or a run on two sides) — then the carried ones stand and the model's are ignored,
-  // silently (its design showed none). A SHAPE fault rejects the part; a strict fault does not (profileDesignFaults flags
-  // it). Untouched entries come back exactly through the exact-entry map, only in a kept frame.
+  // Profiles (AI-profiles spec §3.2, §3.4, R6.3; AI-curves spec B1): from the model's world words on the part as encoded,
+  // unless the part's profiles are CARRIED (its ORIGINAL had curves, or a run on two sides) — then the carried ones stand
+  // and the model's are ignored, silently (its design showed none). A SHAPE fault rejects the part; a strict fault does not
+  // (profileDesignFaults flags it). Untouched entries come back exactly through the exact-entry map, only in a kept frame.
   let profiles: ProfileCut[];
   if (profilesCarried(p)) profiles = c!.profiles.map(copyProfile);
   else {
@@ -517,38 +566,37 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
       rejected.push({ name: label, reason: 'profile', detail: `${label} ${made.fault}.` });
       return null;
     }
-    profiles = restoreProfiles({ ...board, angleCuts }, made.profiles, frame ? c!.originalProfiles : [],
-      frame ? { ...board, angleCuts, ...frameFor(frame.extents, frame) } : undefined);
+    profiles = restoreProfiles({ ...board, angleCuts }, made.profiles, frame ? c!.originalProfiles : [], original);
   }
   // The carried features, copied again (ids kept, numbers never snapped): on the part BEFORE migrateDocument and
   // linkByRole, so the load gate and sameShared judge the real values (spec §3.3).
   return {
     ...fields, angleCuts,
-    holes, curves: c ? c.curves.map(copyCurve) : [], profiles,
+    holes, curves, profiles,
     bands, cornerRule: c?.cornerRule ?? 'long', hardware: c ? c.hardware.map(copyHardwareUse) : [],
   };
 }
 
-/** A part whose bands are CARRIED, not authored (AI-bands spec §3.2): one with carried curves. */
-const carriesCurves = (p: GeneratedPart) => (p.carry?.curves.length ?? 0) > 0;
-/** A part whose profiles are CARRIED, not authored (AI-profiles spec R6.3): the ONE predicate (`carriesProfiles`) read on the
- *  original's curves and profiles as carried. */
-const profilesCarried = (p: GeneratedPart) => p.carry !== undefined && carriesProfiles({ curves: p.carry.curves, profiles: p.carry.originalProfiles });
+/** A part whose bands or profiles are CARRIED, not authored: featureCarry.ts' predicates, the ONE home (`carriedInResult`,
+ *  which tells the design faults what was carried, reads them too; final review I1). */
+const bandsCarried = (p: GeneratedPart) => bandsCarriedBy(p.carry);
+const profilesCarried = (p: GeneratedPart) => profilesCarriedBy(p.carry);
 
 /**
- * The frame a returned part is encoded in (refine-features spec §3.2; final review C1, residual R1; AI-bands spec §4.1),
- * the ONE decision: the original's (`carry.frame`) for a part with carried curves or CARRIED profiles (a run on two sides;
- * AI-profiles spec R6.3), always (a turn of one is `featureTurned`'s fault); for a part whose ONLY frame features are holes,
- * bands and/or authored profiles (all three authored in world words), only while (1) EVERY world extent keeps its rank against the
- * original's — no pair of world axes strictly ordered one way in the original and strictly the other way in the result
+ * The frame a returned part is encoded in (refine-features spec §3.2; final review C1, residual R1; AI-bands spec §4.1;
+ * AI-curves spec §5.1, B2), the ONE decision: the original's (`carry.frame`) for a part with CARRIED curves (one has no
+ * design form), CARRIED profiles (the original had curves or a run on two sides; AI-profiles spec R6.3) or CARRIED bands
+ * (the original had curves and bands), always (a turn of one is `featureTurned`'s fault); for a part whose ONLY frame
+ * features are holes, authored curves, and authored profiles and bands (all authored in world words), only while (1) EVERY
+ * world extent keeps its rank against the original's — no pair of world axes strictly ordered one way in the original and strictly the other way in the result
  * (a tie on either side may stay or swap) — and (2) the world axis carrying `thickness` is still a smallest extent of the
  * result (ties ok), or the original's thickness was not a smallest extent of the original. Otherwise the model turned it (onto another face, or about its thickness
- * axis in plan), and its holes, bands and profiles, written in world words, convert in the frame `orient` gives (the
- * exact-row and exact-entry swaps skipped, their stored fields meaning nothing there). Undefined: `orient`.
+ * axis in plan), and its holes, curves, bands and profiles, written in world words, convert in the frame `orient` gives
+ * (the exact-row and exact-entry swaps skipped, their stored fields meaning nothing there). Undefined: `orient`.
  */
 function keptFrame(carry: PartCarry | undefined, size: [number, number, number]): PartCarry['frame'] {
   const frame = carry?.frame;
-  if (!frame || carry!.curves.length > 0 || carry!.profiles.length > 0) return frame;
+  if (!frame || carry!.curves.length > 0 || carry!.profiles.length > 0 || carry!.bands.length > 0) return frame;
   const e = frame.extents;
   // (1) The rank rule (residual R1): no pair of world axes strictly inverted; ties allowed both ways.
   if ([0, 1, 2].some((i) => [0, 1, 2].some((j) => e[i]! < e[j]! && size[i]! > size[j]!))) return undefined;
@@ -605,6 +653,30 @@ function restoreProfiles(board: Board, made: readonly Omit<ProfileCut, 'id'>[], 
 }
 
 /**
+ * The exact-entry map for curves (AI-curves spec §4.3, B6), as `restoreProfiles`: each converted curve is swapped for the
+ * first UNUSED original of the same part whose WORLD form is the same (`sameWorldCurve`; never `sameCurve` on the stored
+ * fields — an arch's `from` is not in the design form), on the NEW part or on the ORIGINAL part (`original`, the kept
+ * frame's box; Ruling 10), kept as it was — its id and its stored `uFrom`/`vFrom` — so an untouched arch on a part that
+ * only moved comes back exactly, and an echoed arch on a resized part stays measured from its stored end. A BOW is matched
+ * on the new part only (B6): its world form has no span, so an echoed bow on a lengthened part is re-derived at the new
+ * length. `originals` is empty unless the part kept the original's frame (`keptFrame`). Every other curve gets a fresh id.
+ * When EVERY curve is restored and none is added or dropped, the ORIGINAL stored order is kept (holes M3); otherwise the
+ * list is sorted canonically (`sortCurves`).
+ */
+function restoreCurves(board: Board, made: readonly Omit<CurveCut, 'id'>[], originals: readonly CurveCut[], original?: Board): CurveCut[] {
+  const used = new Set<number>();
+  const out = made.map((r): CurveCut => {
+    const i = originals.findIndex((o, k) => !used.has(k) && (sameWorldCurve(o, r, board) ||
+      (original !== undefined && deriveCurveKind(o) !== 'bow' && sameWorldCurve(o, r, board, original))));
+    if (i < 0) return { id: nextId(), ...r };
+    used.add(i);
+    return copyCurve(originals[i]!);
+  });
+  if (originals.length > 0 && used.size === made.length && made.length === originals.length) return originals.map(copyCurve);
+  return sortCurves(out);
+}
+
+/**
  * Model output → a trusted TREE document (spec §3). Round first (invariant 25:
  * model output is a FREE value, like a drag), then encode, then build one
  * Definition per assembly and one unturned Instance per placement, then
@@ -650,16 +722,20 @@ export function designToDocument(design: GeneratedDesign, opts: { centre?: boole
   const replaced = [...new Set([...looseNames.filter(echoes).map((n) => (keptNames.has(n) ? n : n.trim() || 'Board')),
     ...(design.assemblies ?? []).flatMap((a) => a.placements.map((pl) => clean(pl.name)).filter((n) => keptPlacementNames.has(n)))])];
   // Every edging key the design names, minted once design-wide BEFORE any part converts (AI-bands spec §3.1, builder check
-  // B4), against the catalog parseDesign judged the keys by (controller ruling 1). A part with carried curves is skipped:
-  // its bands are ignored, and an edging it names must not leave an orphan type in the project's list.
+  // B4), against the catalog parseDesign judged the keys by (controller ruling 1). A part whose bands are carried (its
+  // original had curves, AI-curves spec B1) is skipped: its bands are ignored, and an edging it names must not leave an
+  // orphan type in the project's list.
   const keys = [...looseParts, ...assembliesIn.flatMap((a) => a.parts)]
-    .filter((p) => !carriesCurves(p)).flatMap((p) => (p.bands ?? []).map((b) => b.edging));
+    .filter((p) => !bandsCarried(p)).flatMap((p) => (p.bands ?? []).map((b) => b.edging));
   const minted = mintBandTypes(keys, opts.bandTypes ?? [BUILT_IN_BAND], catalogOf({ materials: opts.materials ?? [] }));
   const roles = new Map<string, string>();
+  // Stored part id → the design part's carry (Refine), for `authored` (final review I1): the id survives the load gate, the name may not.
+  const carries = new Map<string, PartCarry>();
   const mint = (p: GeneratedPart, board: Omit<Board, 'id'>): Board => {
     const b: Board = { id: nextId(), ...board };
     const role = (p.role ?? '').trim().toLowerCase();
     if (role) roles.set(b.id, role);
+    if (p.carry) carries.set(b.id, p.carry);
     return b;
   };
 
@@ -738,7 +814,7 @@ export function designToDocument(design: GeneratedDesign, opts: { centre?: boole
     bandTypes: minted.types.map((t) => ({ ...t })),
     ...(opts.hardwareTypes ? { hardwareTypes: opts.hardwareTypes.map((t) => ({ ...t })) } : {}),
   }), roles);
-  return { doc, rejected, authored: authoredIndex(doc, labelOf), replaced };
+  return { doc, rejected, authored: authoredIndex(doc, labelOf, carries), replaced };
 }
 
 /**
@@ -746,10 +822,11 @@ export function designToDocument(design: GeneratedDesign, opts: { centre?: boole
  * (deduped) names with flatDocument's naming rule (`Instance › Part`, one level),
  * so it agrees with displayNames — a test pins the agreement.
  */
-function authoredIndex(doc: SloydDocument, labelOf: ReadonlyMap<string, string>): Authored {
+function authoredIndex(doc: SloydDocument, labelOf: ReadonlyMap<string, string>, carries: ReadonlyMap<string, PartCarry>): Authored {
   const parts = new Map<string, AuthoredPart>();
   const placements = new Map<string, string[]>();
-  for (const b of doc.boards) parts.set(b.name, { label: b.name, assembly: null, placement: null });
+  const carry = (id: string) => { const c = carries.get(id); return c ? { carry: c } : {}; };
+  for (const b of doc.boards) parts.set(b.name, { label: b.name, assembly: null, placement: null, ...carry(b.id) });
   const defs = new Map(doc.definitions.map((d) => [d.id, d]));
   for (const inst of doc.instances) {
     const d = defs.get(inst.definition);
@@ -757,7 +834,7 @@ function authoredIndex(doc: SloydDocument, labelOf: ReadonlyMap<string, string>)
     if (!d || label === undefined) continue;
     placements.set(label, [...(placements.get(label) ?? []), inst.name]);
     for (const b of d.boards) {
-      parts.set(`${inst.name}${NAME_SEPARATOR}${b.name}`, { label: `${label}${NAME_SEPARATOR}${b.name}`, assembly: label, placement: inst.name });
+      parts.set(`${inst.name}${NAME_SEPARATOR}${b.name}`, { label: `${label}${NAME_SEPARATOR}${b.name}`, assembly: label, placement: inst.name, ...carry(b.id) });
     }
   }
   return { parts, placements };

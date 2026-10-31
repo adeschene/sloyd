@@ -5,6 +5,7 @@ import { collapseViolations } from './assemblyChecks';
 import { profileFaults } from './profiles';
 import { problemKey } from '../generate/run';
 import { carriedSummary } from './carryText';
+import { carriedFeatures } from './featureCarry';
 import { ARCH } from './curveFixtures';
 import type { Board, ProfileCut, SloydDocument } from './types';
 
@@ -46,10 +47,12 @@ describe('profileDesignFaults (AI-profiles spec R6.1)', () => {
     expect(profileDesignFaults(flat, flat.units)).toEqual([]);
   });
 
-  it('a curved part\'s profile fault is not reported (carried, never authored)', () => {
-    const flat = flatDocument(project([top([roundover(1)], { curves: [ARCH] })]));
+  it('a curved ORIGINAL\'s profile fault is not reported (carried, never authored); a part the model just curved is judged (B10)', () => {
+    const doc = project([top([roundover(1)], { curves: [ARCH] })]);
+    const flat = flatDocument(doc);
     expect(flat.boards[0]!.curves.length).toBeGreaterThan(0);
-    expect(profileDesignFaults(flat, flat.units)).toEqual([]);
+    expect(profileDesignFaults(flat, flat.units, carriedFeatures(doc))).toEqual([]);
+    expect(profileDesignFaults(flat, flat.units).map((v) => v.message)).toEqual(["Top's roundover on +y/+z is bigger than the edge."]);
   });
 
   it('a part with a two-side run (carried, never authored) raises no profile-fault though its profile is faulted', () => {
@@ -83,8 +86,9 @@ describe('profileDesignFaults (AI-profiles spec R6.1)', () => {
     // Only the straight-run branch sees the bit run off a 0.4in-thick part (profileFaults is empty).
     expect(profileFaults(thin, thin.profiles[0]!)).toEqual([]);
     expect(profileFaultKinds(thin, thin.profiles[0]!)).toEqual(['runs-off']);
-    expect(carriedSummary(mk(0.75), mk(0.4)).check).toEqual(['Apron was resized — its curve and edge profile no longer fit; see Properties.']);
-    expect(carriedSummary(mk(0.75), mk(1)).check[0]).toMatch(/stay measured/);
+    // The arch is authored (AI-curves spec §5.1), so only the carried profile is named.
+    expect(carriedSummary(mk(0.75), mk(0.4)).check).toEqual(['Apron was resized — its edge profile no longer fits; see Properties.']);
+    expect(carriedSummary(mk(0.75), mk(1)).check[0]).toMatch(/stays measured/);
   });
 
   it('shown text: a Roman ogee keeps its capital R and a loop reads "all round" without "on" (Ruling 12)', () => {

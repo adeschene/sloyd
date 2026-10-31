@@ -62,6 +62,17 @@ export function copyCurve(c: CurveCut): CurveCut {
   return { ...c, start: [c.start[0], c.start[1]], segments: c.segments.map((s) => ({ ...s, to: [s.to[0], s.to[1]] }) as CurveSegment) };
 }
 
+/**
+ * The loader's slack past a half circle (`validateCurveCuts`), for an arc from `at` to `to`: a rise over half its chord
+ * (or a radius under it) by no more than this is HELD to the bound, never dropped. The rounding is half an ulp of the
+ * coordinates (a chord of (start + span) − start), so it scales with them. Shared so the loader and curveWorld's shape
+ * faults cannot disagree.
+ */
+export function halfCircleSlack(at: readonly [number, number], to: readonly [number, number]): number {
+  const chord = Math.hypot(to[0] - at[0], to[1] - at[1]);
+  return 4 * Number.EPSILON * Math.max(chord, Math.abs(at[0]), Math.abs(at[1]), Math.abs(to[0]), Math.abs(to[1]));
+}
+
 /** u and v of a cut through `through`: the other two dimensions, in DIMENSION_ORDER. */
 export function uvDims(through: Dimension): [Dimension, Dimension] {
   return DIMENSION_ORDER.filter((d) => d !== through) as [Dimension, Dimension];
@@ -618,6 +629,23 @@ function arcExtremes(s: LocalArc): P2[] {
     if (crownSide(s, q) >= -CURVE_EPS) out.push(q);
   }
   return out;
+}
+
+/**
+ * The bounding rectangle of a curve's waste in STORED (u, v) — measured from `uFrom`/`vFrom`, as `start` and `to` are —
+ * over the TRUE arcs (an arc's outward extremes count, not only its chord ends), clipped to the face (AI-curves spec §2.2).
+ * The design checks' contact step (`contactRegions`) gives the whole of it up. Built on the stored points as given (a
+ * reflection maps the face rectangle onto itself, so stored arcs keep their stored sides and the clip is the same).
+ */
+export function wasteBounds(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id'>): { lo: [number, number]; hi: [number, number] } {
+  const [u, v] = uvDims(c.through);
+  const segs = localSegments(board, { ...c, uFrom: 'min', vFrom: 'min' });
+  const pts = segs.flatMap((s) => (s.kind === 'arc' ? [s.a, s.b, ...arcExtremes(s)] : [s.a, s.b]));
+  const clip = (x: number, size: number) => Math.min(size, Math.max(0, x));
+  return {
+    lo: [clip(Math.min(...pts.map((p) => p[0])), board[u]), clip(Math.min(...pts.map((p) => p[1])), board[v])],
+    hi: [clip(Math.max(...pts.map((p) => p[0])), board[u]), clip(Math.max(...pts.map((p) => p[1])), board[v])],
+  };
 }
 
 /**

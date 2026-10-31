@@ -1,5 +1,5 @@
 import type { Board, FlatDocument } from './document';
-import type { Dovetail, Region } from './types';
+import type { AngleCut, CurveCut, CutFrom, Dimension, Dovetail, Region, Span } from './types';
 import type { RejectedPart } from './generated';
 import { pocketCells } from './cuts';
 import { clipConvex } from './bodies';
@@ -14,6 +14,7 @@ import { LEVEL_EPS, levelFaces, overlapArea, worldBodyFaces, type LevelFace } fr
 import { REST_AREA, TOUCH } from './checkTolerances';
 import { builtTenons, shoulderAt } from './roundTenons';
 import { builtDovetails, dovetailLayout, jointLineOf } from './dovetails';
+import { uvDims, wasteBounds } from './curves';
 import { tenonJoints, tenonMeetsBore, withoutTenon, type TenonJoint } from './tenonJoints';
 import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../units/length';
 
@@ -55,8 +56,14 @@ import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../un
  * shoulders; its floor test too, `stands`), a leaning one `checkedLevelFaces` (its bodies cut at the shoulders). So a part
  * standing only on a foot tenon's tip is not on the floor. A tenon-free document scans for tenons once and takes every path
  * above unchanged.
+ *
+ * A CURVED part (AI-curves spec §2.1, §2.2) is measured on its real bodies too (`realBodied`): its overlap and weight read
+ * the wood its curves leave, and its contacts lose each curve's waste bounding box, over the true arcs and through its
+ * whole depth (`contactRegions`), so neither a curved face nor the air an arch leaves is ever a contact. Its floor test reads
+ * the same flat wood (`stands`, B3): a bow or a full-length arch on its bottom edge is not on the floor. A curve-free
+ * document takes every path above unchanged.
  */
-export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault';
+export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault' | 'curve-fault';
 export interface Violation {
   kind: ViolationKind;
   message: string;
@@ -190,7 +197,8 @@ function tipsMessage(boxes: Box[], grounded: Set<number>, onFloor: (i: number) =
  * grounding walk (inv 39): with a `lean` view, a pair with a leaning part is joined only when one RESTS on the other and a
  * leaning part starts the walk only from a level foot on the floor (splayed legs §7.2); every other pair and part is
  * judged exactly as without it. `joint` adds the seated-tenon pairs (round tenons §5.2); `stands`, when given, is each
- * part's floor test on its tenon-trimmed wood (a built tenon is never a contact), replacing the box's.
+ * part's floor test on its tenon-trimmed wood (a built tenon is never a contact) or, for a curved part, its flat wood (AI-curves
+ * spec B3), replacing the box's.
  */
 function groundedSet(boxes: Box[], touching: Box[][], tapered: boolean[], skip: number | null = null, lean: LeanView | null = null, joint: ((i: number, j: number) => boolean) | null = null, stands: readonly boolean[] | null = null): Set<number> {
   const plain = (i: number, j: number) => (tapered[i] || tapered[j]
@@ -310,7 +318,7 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
     if (!allowTop) return false;
     const o = c.other;
     // `o` never leans here (a leaning part's contacts are rests, filtered out above), so its box is its floor test — its
-    // trimmed wood when it has a built tenon (`stands`, ruling T7f).
+    // trimmed wood when it has a built tenon or a curve (`stands`, ruling T7f and the curved-part floor test).
     return (stands ? stands[o]! : boxes[o].min[1] <= TOUCH) || (groundedWithout(i).has(o) && isHeld(o, boxes, contacts, i, false, groundedWithout, lean, partners, stands));
   });
 }
@@ -363,9 +371,11 @@ export const isAngled = (b: Board): boolean => b.angleCuts.length > 0;
 
 /** A part the checks read on its REAL bodies: angled (fu 302, 303), or with a BUILT round tenon (round tenons spec §5.2: a
  *  box would overstate a tenon as full-section wood and give its shoulder a flat it does not have), or with a BUILT dovetail
- *  (dovetails spec §5.3, the user's ruling: a dovetailed corner's two boxes interpenetrate, its bodies partition it). A part
- *  whose tenons or dovetails are all faulted builds none, so it checks exactly as its plain twin (ruling T7h): `isAngled`. */
-export const realBodied = (b: Board): boolean => isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0;
+ *  (dovetails spec §5.3, the user's ruling: a dovetailed corner's two boxes interpenetrate, its bodies partition it), or
+ *  with any curve (AI-curves spec §2.1: a box would claim the wood an arch or a rounded corner removed; every curve is built,
+ *  faulted or not, inv 48, so no filter). A part whose tenons or dovetails are all faulted builds none, so it checks exactly
+ *  as its plain twin (ruling T7h): `isAngled`. */
+export const realBodied = (b: Board): boolean => isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0 || b.curves.length > 0;
 
 /**
  * A part's solids AS FAR AS CONTACT CAN TRUST THEM (AI-tapers spec §3.2; AI-angles spec §2), board-local regions.
@@ -378,7 +388,10 @@ export const realBodied = (b: Board): boolean => isAngled(b) || builtTenons(b).l
  * box-valued, never over-claiming wood. A part with BUILT round tenons (round tenons spec §5.2) is trimmed to its
  * shoulders as a taper's stations are, so its contacts, its connection in the grounding walk, its floor test (`stands`)
  * and its tip footprint all read the shoulder side: a tenon's round wood and its tip are never a contact. (A leaning part
- * touches through `checkedLevelFaces`, trimmed the same way.) A part with BUILT dovetails (dovetails spec §5.3, the user's
+ * touches through `checkedLevelFaces`, trimmed the same way.) Every curve (AI-curves spec §2.2, B8) then splits out its waste's
+ * bounding box over the TRUE arcs, through the whole `through` dimension (`curveWaste`): every curved face and all the air
+ * are given up, with a little flat wood inside the box, and a waste reaching an edge (every preset) is subtracted exactly. A
+ * part with BUILT dovetails (dovetails spec §5.3, the user's
  * ruling 2026-10-27) last: every region is trimmed on each dovetail's `dim` to the wood behind its baseline, then each
  * tail (tails part) or pin and half pin (pins part) adds the box INSCRIBED at its narrowest span on J — a tail's baseline
  * span, a pin's outside-face span — over the dovetail's whole depth and the region's thickness, intersected with every
@@ -425,9 +438,38 @@ export function contactRegions(b: Board): Region[] {
     const t = touchedRegion(b, c);
     if (t) out = out.flatMap((r) => splitRegion(r, t, c));
   }
+  for (const c of b.curves) {
+    const w = curveWaste(b, c);
+    if (w) out = out.flatMap((r) => splitRegion(r, w.box, w.cut));
+  }
   const dovetails = builtDovetails(b);
   if (dovetails.length > 0) out = dovetailContacts(b, dovetails, out);
   return out;
+}
+
+/**
+ * `contactRegions`' curve step (AI-curves spec §2.2, B8): the curve's waste bounding box (`wasteBounds`, over the TRUE arcs)
+ * in board-local terms — a stored coordinate from `max` is `dim − c` — through the whole `through` dimension, with the
+ * `splitRegion` reading that subtracts it: `face` and `from` name the edge the box reaches (all three presets reach one, and
+ * then the split is exact), `along` the face's other dimension. A box reaching no edge (an inner cut-out, never a preset)
+ * is trimmed from the edge it lies nearest, which gives up the wood between too: less contact, never more (B8). Null when
+ * the box has no area.
+ */
+function curveWaste(b: Board, c: CurveCut): { box: Region; cut: Pick<AngleCut, 'face' | 'from' | 'along'> } | null {
+  const [u, v] = uvDims(c.through);
+  const { lo, hi } = wasteBounds(b, c);
+  const local = (k: 0 | 1, dim: Dimension, from: CutFrom): Span => (from === 'min' ? [lo[k], hi[k]] : [b[dim] - hi[k], b[dim] - lo[k]]);
+  const su = local(0, u, c.uFrom);
+  const sv = local(1, v, c.vFrom);
+  if (!(su[0] < su[1] && sv[0] < sv[1])) return null;
+  const box = { [c.through]: [0, b[c.through]], [u]: su, [v]: sv } as Region;
+  const options = ([[u, v, su], [v, u, sv]] as const).flatMap(([face, along, s]) => [
+    { cut: { face, from: 'min' as const, along }, reaches: s[0] <= 0, depth: s[1] },
+    { cut: { face, from: 'max' as const, along }, reaches: s[1] >= b[face], depth: b[face] - s[0] },
+  ]);
+  // An edge the box reaches first (exact), then the shallowest strip; ties keep u's min edge, then max, then v's.
+  const best = options.reduce((p, q) => ((q.reaches && !p.reaches) || (q.reaches === p.reaches && q.depth < p.depth) ? q : p));
+  return { box, cut: best.cut };
 }
 
 /** `contactRegions`' dovetail step (spec §5.3): `regions` trimmed behind every baseline, plus every inscribed tail or pin box
@@ -484,8 +526,8 @@ function dovetailContacts(b: Board, dovetails: readonly Dovetail[], regions: Reg
   return out;
 }
 
-/** `contactRegions` in world space; exactly `worldSolids` for a part with no angle cut, no built round tenon and no built
- *  dovetail. */
+/** `contactRegions` in world space; exactly `worldSolids` for a part with no angle cut, no built round tenon, no built
+ *  dovetail and no curve. */
 export function contactSolids(b: Board): Box[] {
   if (!realBodied(b)) return worldSolids(b);
   return contactRegions(b).map((s) => worldBox(b, s));
@@ -512,8 +554,9 @@ function bodyOverlap(p: BodyFace[], q: BodyFace[]): number[] | null {
 
 /**
  * A part's volume and world centre for the tip check (fu 303). Unangled and unleaned: its box, by the same arithmetic as before
- * (a notched part still weighs its box). Angled or leaning: its real (leaned) bodies, each split into tetrahedra from an interior point
- * (the mean of its vertices: a convex body contains it), volumes and centroids summed.
+ * (a notched part still weighs its box). Real-bodied (`realBodied`: angled, tenoned, dovetailed or curved) or leaning: its
+ * real (leaned) bodies, each split into tetrahedra from an interior point (the mean of its vertices: a convex body contains
+ * it), volumes and centroids summed.
  */
 export function partMass(b: Board): { v: number; c: P3 } {
   // A leaning part weighs its leaned bodies (splayed legs §7.1): its box is not where its wood is. A tenoned one its real
@@ -577,16 +620,20 @@ interface LeanView {
  * reads its bodies cut at every shoulder (`withoutTenon`), so a tip disc never rests, stands or makes a footprint. Local
  * to the checks: `levelFaces` itself keeps the tips, which Bore leg sockets finds legs by (`legsUnder`, `staleSocketOf`).
  * The face rule is `levelFaces`' own (unit normal within LEVEL_EPS of ±Y, height the vertices' mean); a shoulder is square
- * to a leaning axis, so it is never level.
+ * to a leaning axis, so it is never level. A CURVED part (AI-curves spec B5) takes the same body path and skips every face
+ * tagged with a curve (`BodyFace.curve`): an arc chord that comes out level is a facet of a round, never flat wood, so it
+ * never rests or stands. `levelFaces` keeps them (Bore leg sockets reads it; the plan's scope ruling). A part with neither
+ * tenons nor curves reads `levelFaces` unchanged.
  */
 function checkedLevelFaces(b: Board): LevelFace[] {
   const ts = builtTenons(b);
-  if (ts.length === 0) return levelFaces(b);
+  if (ts.length === 0 && b.curves.length === 0) return levelFaces(b);
   let bodies = worldBodyFaces(b);
   for (const t of ts) bodies = withoutTenon(bodies, b, t);
   const out: LevelFace[] = [];
   for (const body of bodies) {
     for (const f of body) {
+      if (f.curve !== undefined) continue;
       const len = Math.hypot(f.n[0], f.n[1], f.n[2]);
       if (!(len > 0) || f.verts.length < 3) continue;
       if (Math.abs(f.n[0] / len) > LEVEL_EPS || Math.abs(f.n[2] / len) > LEVEL_EPS) continue;
@@ -757,8 +804,17 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   // A leaning part touches through its level faces only (§7.2), never its pre-lean solids.
   const touching = doc.boards.map((b, i) => (leanAt(i) ? [] : tapered[i] ? contactSolids(b) : solids[i]));
   // Ruling T7f: an unleaned part with a built tenon stands on its TRIMMED wood (`touching`, cut at the shoulders), never on a
-  // tip, so grounding agrees with the footprint. No tenon: null, and every floor test is the box's, as before.
-  const stands = anyTenon ? boxes.map((b, k) => (builtTenons(doc.boards[k]!).length > 0 ? touching[k]!.some((s) => s.min[1] <= TOUCH) : b.min[1] <= TOUCH)) : null;
+  // tip, so grounding agrees with the footprint. A curved one (AI-curves spec B3) likewise stands only where its flat wood
+  // (`touching`, each curve's waste box given up) meets the floor: a bow or a full-length arch on its bottom edge is not on
+  // the floor, a bracket-foot cut-out stands on its feet. No tenon and no curve: null, and every floor test is the box's,
+  // as before.
+  const anyCurve = doc.boards.some((b) => b.curves.length > 0);
+  const stands = anyTenon || anyCurve
+    ? boxes.map((b, k) => {
+      const p = doc.boards[k]!;
+      return builtTenons(p).length > 0 || p.curves.length > 0 ? touching[k]!.some((s) => s.min[1] <= TOUCH) : b.min[1] <= TOUCH;
+    })
+    : null;
   const lean = anyLean ? leanView(doc, boxes, touching, leaning, stands) : null;
   const grounded = groundedSet(boxes, touching, tapered, null, lean, joint, stands);
   boxes.forEach((b, i) => {
@@ -823,6 +879,7 @@ export function rejectedViolations(rejected: RejectedPart[]): Violation[] {
     empty: (n) => `${n} is an assembly with no usable parts.`,
     taper: (n) => `${n} has a taper that cannot be built.`,
     angle: (n) => `${n} has a miter, bevel or chamfer that cannot be built.`,
+    curve: (n) => `${n} has an arch, bow or rounded corner that cannot be built.`,
     hole: (n) => `${n} has a hole row that cannot be built.`,
     band: (n) => `${n} has edging that cannot be built.`,
     profile: (n) => `${n} has an edge profile that cannot be built.`,

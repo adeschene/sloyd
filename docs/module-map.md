@@ -170,7 +170,8 @@ src/
 │   │                     isLevelled, levelCutOf (ANY end miter is a level cut), sameLevelLine (compares `across` too)/depthFromMin; the refusals, verbatim;
 │   │                     round tenons: levelPlan's `opts.topAt` (a given top height, Tenon the legs) and roundUp exported (THE rounding rule)
 │   ├── leanContacts.ts   the checks' lean crossing (inv 38, 39, 57): worldBodyFaces (moved here from designCheck.ts, re-exported
-│   │                     there; the lean composed), levelFaces (±Y within LEVEL_EPS 1e-9), overlapArea (plan polygons)
+│   │                     there; the lean composed; a body face's `curve` tag carried, no other tag — AI-curves B5, spec Amended (build) A1), levelFaces (±Y within
+│   │                     LEVEL_EPS 1e-9; still sees arc chords, fu 633), overlapArea (plan polygons)
 │   ├── leanKeep.ts       Refine's keep (inv 56, 57): keepsExactly (THE predicate: leans, a tilted hole row — angled holes §9 —, a
 │   │                     hasHeads / keptWhole (cornerJointed || hasHeads; read ONLY at Refine's keep sites: keepsExactly, keptParts' definitions filter,
 │   │                     run.ts' guardedKept; inv 56), CornerKind is a string (definitionKind lists box joints, dovetails, counterbores or countersinks), headJoinChanged
@@ -332,7 +333,9 @@ src/
 │   │                     clip), curvePlan (CLIP or SPLIT; the strengthened P6), splitPieces; writers/readers archCurve (a notch's rise is half its STORED chord, fu 416)/archFields,
 │   │                     bowCurve/bowFields, cornerCurve/cornerFields, deriveCurveKind, curveKindWord, presets defaultArch/
 │   │                     Notch/Bow/Corner/Corners; CurveSpan / ViewCurve / spanOf (a stopped profile's VIEW-ONLY `span: {lo, hi, stopLo, stopHi}`,
-│   │                     never stored; `curveValues` appends it only when present, P18); runtime imports `geometry` only
+│   │                     never stored; `curveValues` appends it only when present, P18); halfCircleSlack (THE loader's half-circle slack, shared with
+│   │                     curveWorld); wasteBounds (a curve's waste bounding box in stored (u, v) over the TRUE arcs, clipped to the face: the
+│   │                     checks' contact step, inv 38); runtime imports `geometry` only
 │   ├── curveDrawing.ts   curves on paper (inv 47, 53): DRAWING_CURVE_TOLERANCE 0.001 / DRAWING_CURVE_SEGMENTS_MAX 96,
 │   │                     curveDrawEdges (each model chord + a fine path of nodes ON the true arc; ends stay on the chord, Q4;
 │   │                     deep-frozen, memoised), curveSilhouettes / silhouetteLines (Q1; the probe offset); EDGE_ON 1e-9 / facing (THE one
@@ -422,7 +425,8 @@ src/
 │   │                     two edgings on one edge, a non-direction), worldBands (stored → WorldBand, the built-in as `veneer`)
 │   ├── bandDesignFaults.ts bandDesignFaults: a band fault on a model-authored band → 'band-fault' violations, one per (part, side, kind)
 │   │                     (`message` the edge in world words, `shown` in bench words via holeText's edgeName); SKIPS a curved part (its
-│   │                     bands are carried: carriedSummary reports them, never the model; final review I1)
+│   │                     bands are carried: carriedSummary reports them, never the model; final review I1) — since AI-curves, a name in
+│   │                     `carried.bands` (the ORIGINAL had curves, B10; Generate passes NONE_CARRIED), so a part the model just curved is judged
 │   ├── profileWorld.ts   THE world-words profile converter (inv 53; AI-profiles, fu 430 chunk 2; model-facing, no → units edge): profilesFor
 │   │                     (WorldProfile[] → stored, canonical: edge = one broad face + one side, allRound → loop; an end exactly 0 or the extent
 │   │                     is THROUGH, within 1/32in only when not exact, else a station from the NEARER end on the hole grid (holeSnap) unless
@@ -430,9 +434,22 @@ src/
 │   │                     naming the broad faces), sortProfiles (PROFILE_FIELDS order), worldProfiles (stored → design form; null for a run on two
 │   │                     sides), sameWorldProfile (THE exact-entry match: world forms, stations within 1e-9; `aBoard` reads an original on the
 │   │                     ORIGINAL part, Ruling 10)
+│   ├── curveWorld.ts     THE world-words curve converter (inv 53; AI-curves, fu 363; model-facing, no → units edge): curvesFor
+│   │                     (`arch`/`bow`/`corner` WorldCurves → stored through archCurve/bowCurve/cornerCurve, sorted; an arch's stations through
+│   │                     fromWorldOffset, from the NEARER end, on the hole grid unless exact; `known` = archStations (THE one helper, also turnCandidates': each arch's start, its arc's `to`, and dim −
+│   │                     each, arches archFields recognises, arc = segments[0]); a rise within 1e-9 of half its written span → a notch; shape faults = the loader's drop rules on the STORED values
+│   │                     (halfCircleSlack, a rise within it held) + the direction rules + a curve profileOf would move into profiles), worldCurves
+│   │                     (stored → design form, canonical; null for a curve no preset reads or a bow shorter or longer than its edge), sortCurves,
+│   │                     sameWorldCurve (THE exact-entry match: an arch within 1e-9, a bow's rise and a corner's radius exact; `aBoard` reads an
+│   │                     original on the ORIGINAL part), curvesCarried (worldCurves null); imports only a TYPE from generated.ts
 │   ├── profileDesignFaults.ts profileFaultKinds (THE design-path fault kinds: profileFaults + a straight run's curveFaults runs-off/cuts-through,
 │   │                     R6.1; also read by carryText.faultKeys), profileDesignFaults ('profile-fault' violations, one per part, edge, kind and
-│   │                     fault; a stopped run's span in `message` (decimal inches) and `shown` (display units); SKIPS a part carriesProfiles names)
+│   │                     fault; a stopped run's span in `message` (decimal inches) and `shown` (display units); SKIPS a name in `carried.profiles` or a
+│   │                     twoSideRun — the ORIGINAL decides, AI-curves B10)
+│   ├── curveDesignFaults.ts curveDesignFaults(flat, display, carried): a strict curve fault (curveFaults) on a model-authored curve →
+│   │                     'curve-fault' violations, one per (part, curve, fault kind); `message` in WORLD words throughout (the edge, the run-past
+│   │                     end via localToDir, the curve's world values in decimal inches), `shown` in bench words (edgeName, curveFaultText); SKIPS a
+│   │                     name in `carried.curves` (AI-curves §4.1, inv 53)
 │   ├── hardwareModel.ts  hardware's stored model (inv 55; imports only `./types`): HARDWARE_FIELDS (inv 40), HARDWARE_COUNT_MAX (999),
 │   │                     PACK_SIZE_MAX, canonicalHardware, copyHardwareUse/sameHardware/sameHardwareType, withHardwareUse, mergeHardware
 │   │                     (Ungroup); `hardware` is a SHARED field in LINK_FIELDS (inv 45)
@@ -551,32 +568,44 @@ src/
 │   │                     inv 56: curves/carried profiles always keep; holes, bands and/or authored profiles by the rank + thickness rule) and restoreHoles (the exact-row swap; the original order when every row is restored);
 │   │                     AI-bands: `vec3` now in `$defs` too (fu 322), WorldBand, edgingKeys (THE `edging` enum: veneer, type ids, `solid <id>`),
 │   │                     parseDesign checks edging, designToDocument mints band types once (bandWorld) and always sets `bandTypes`;
-│   │                     a curved part's bands are carried, its model bands ignored (carriesCurves); RejectedPart reason `'band'`;
+│   │                     a curved ORIGINAL's bands are carried, its model bands ignored (bandsCarried: PartCarry.hadCurves, AI-curves B1); RejectedPart reason `'band'`;
 │   │                     AI-profiles: WorldAngle (the wire `angles` item), parseDesign splits it into the internal tapers/miters/bevels/chamfers
 │   │                     (a wrong count → TS-only angleFaults, the part rejected 'taper' or 'angle'), toWireDesign (THE serialiser for
 │   │                     refineMessage and the estimate: angles merged, TS-only fields dropped); WorldProfile, profiles converted via profileWorld
-│   │                     (RejectedPart reason `'profile'`) unless carried (profilesCarried → carriesProfiles); restoreProfiles (the exact-entry
+│   │                     (RejectedPart reason `'profile'`) unless carried (profilesCarried: PartCarry.hadCurves or a two-side run, AI-curves B1); restoreProfiles (the exact-entry
 │   │                     swap, only in a kept frame; also matches an echo on the ORIGINAL part, Ruling 10; original order when all restored);
-│   │                     keptFrame keeps unconditionally only for carried curves or carried profiles
+│   │                     keptFrame keeps unconditionally only for carried curves, carried profiles or carried bands (AI-curves B2);
+│   │                     AI-curves (fu 363): WorldCurve (`arch`/`bow`/`corner` kinds of `angles`, ANGLE_COUNTS; a wrong count → isCurveFault, reason
+│   │                     `'curve'`, after a taper fault, before `'angle'`), GeneratedPart.curves (TS-only), toWireDesign writes them after the
+│   │                     chamfers; convertPart converts them through curveWorld (after holes, before bands; carried ones copied, the model's
+│   │                     ignored), restoreCurves (the exact-entry swap, only in a kept frame; an original-part match too, never for a
+│   │                     bow, B6); PartCarry.originalCurves / hadCurves
 │   ├── roleLinks.ts      linkByRole: role + sameShared classes → linksToShapes (inv 45); tries the part, its turns, then
 │   │                     mirrorCandidates (the part and each turn candidate through mirrorFeatures, turn kept, flagged; none when
 │   │                     rect cuts do not survive two mirrors exactly), each put in the representative's order (inOrderOf); a mirror
 │   │                     candidate left in no shared Shape is restored to the original part;
 │                     turnCandidates (other quarter turns keeping the world box and grain axis; every kind re-stored via taperWorld/angleWorld; none
-│                     for rectangular cuts or a cut either cannot describe), alignedTo (adopts the representative's angle-cut, hole-row and profile ids; profiles matched by sameProfile in stored order; tenon and dovetail ids when sameTenon / sameDovetail match in canonical order); a HOLED part is turned too (re-stored via worldHoles/holeRowsFor with an exact set, inv 56), a BANDED part (re-stored on the same world edges via worldBands/bandsFor, AI-bands), and a PROFILED part (re-stored via worldProfiles/profilesFor with an exact set and `known`, AI-profiles); none for curves or carried profiles (carriesProfiles)
+│                     for rectangular cuts or a cut either cannot describe), alignedTo (adopts the representative's angle-cut, hole-row and profile ids; profiles matched by sameProfile in stored order; tenon and dovetail ids when sameTenon / sameDovetail match in canonical order); a HOLED part is turned too (re-stored via worldHoles/holeRowsFor with an exact set, inv 56), a BANDED part (re-stored on the same world edges via worldBands/bandsFor, AI-bands), and a PROFILED part (re-stored via worldProfiles/profilesFor with an exact set and `known`, AI-profiles), and an ARCHED-only part (re-stored via worldCurves/curvesFor with an exact set and `known` from archStations, AI-curves B4; alignedTo re-keys curve ids too); none for a two-side run (twoSideRun), carried curves, or curves with any profile or band (fu 634)
 │   ├── assemblyChecks.ts distinctParts, distinctPartsViolation, collapseViolations (one report
-│   │                     per authored fault; "fix the assembly" only for overlaps; hole-, band- and profile-faults keyed by message)
-│   ├── featureCarry.ts   carryFromOriginal (Refine carries curves, the profiles of a part with curves or a two-side run, a CURVED part's bands, every banded part's cornerRule and hardware onto (holes, a plain part's bands and other profiles are authored, invs 50, 54, 53; originalProfiles feeds the exact-entry map) returned parts by flat name, in the
-│   │                     ORIGINAL frame; replaced carryGrain; inv 56), carriesProfiles (THE carried-profiles predicate: curves or a run on two sides), featuredKinds (the carry gate), carriedKinds (what the model never sees: bands only on a curved part, profiles only when carriesProfiles), hasFrameFeatures, featureTurned ('feature-turned', fed to the
+│   │                     per authored fault; "fix the assembly" only for overlaps; hole-, band-, profile- and curve-faults keyed by message)
+│   ├── featureCarry.ts   carryFromOriginal (Refine carries curves no world form expresses — curvesCarried; originalCurves and hadCurves for every curved part —, the profiles of a part with curves or a two-side run, a CURVED part's bands, every banded part's cornerRule and hardware onto (holes, a plain part's bands and other profiles are authored, invs 50, 54, 53; originalProfiles feeds the exact-entry map) returned parts by flat name, in the
+│   │                     ORIGINAL frame; replaced carryGrain; inv 56), carriesProfiles (the carried-profiles predicate, read on an ORIGINAL board only: curves or a run on two sides), twoSideRun (a stored-board test),
+│   │                     carriedFeatures(original) (the carried decision on the ORIGINAL, AI-curves B10: the flat names whose curves, profiles and bands are carried; run.ts
+│   │                     computes it once per Refine for preexisting; carryText and designDiff read it; CarriedFeatures, NONE_CARRIED), carriedAmong (the same over some flat parts: Refine's kept ones),
+│   │                     curvesCarriedBy/profilesCarriedBy/bandsCarriedBy (the PartCarry predicates convertPart stores by), carriedInResult(authored, kept) (an ATTEMPT's carried set:
+│   │                     the design's carry by stored id through `authored`, so a new placement or a deduped name is covered; final review I1), featuredKinds (the carry gate), carriedKinds (what the model never sees: curves only when curvesCarried, bands only on a curved part, profiles only when carriesProfiles), hasFrameFeatures, featureTurned ('feature-turned', fed to the
 │   │                     repair loop via EvaluateOpts.extraFaults)
-│   ├── carryText.ts      kindsText, carriedView (a part's counts as carriedKinds sees them), featuredNote (the USER-turn note in refineMessage), carriedSummary (RefineOutcome.carried {notKept, check}, computed
-│   │                     plain-to-plain BEFORE runJoinery; shown in full by RefineDialog; faultKeys counts band faults only on a curved part, profile faults (profileFaultKinds) only when carriesProfiles)
+│   ├── carryText.ts      kindsText, carriedView (a part's counts as carriedKinds sees them; an optional `kinds`, carriedSummary passing the ORIGINAL's), featuredNote (the USER-turn note in refineMessage), carriedSummary (RefineOutcome.carried {notKept, check}, computed
+│   │                     plain-to-plain BEFORE runJoinery; shown in full by RefineDialog; faultKeys(b, doc, kinds) counts curve, profile (profileFaultKinds) and band faults only for a kind in `kinds`, the ORIGINAL's carriedKinds)
 │   ├── refineDesign.ts   documentToDesign (Refine's input + refusals, incl. 'taper-form'/'angle-form', 'lean-assembly' — and 'lean-joint' from refine.ts' plainForRefine —; kept leaning parts skipped by boxes() and the pre-checks; designToDocument's `kept` opt drops a reused kept name (`replaced`) and puts the kept records first, no floor shift while kept, inv 56; definitions normalised; pre-checks judge a
-│   │                     featured part in its own frame, inOwnFrame; bands via worldBands, a curved part's shown as []; profiles via worldProfiles, a curved or two-side part's shown as []), designValues (exact values kept, profile numbers included; angles via the exact-angle map), definitionCorner
+│   │                     featured part in its own frame, inOwnFrame; bands via worldBands, a curved part's shown as []; profiles via worldProfiles, a curved or two-side part's shown as []; curves via worldCurves, a carried part's shown as []), designValues (exact values kept, profile and curve numbers included; angles via the exact-angle map), definitionCorner
 │   ├── designDiff.ts     diffDesigns — what a refine changed, by flat display name (→ units); taperLines/angleLines (kind `angle`;
 │   │                     a bevel placed by face AND long point); holeLines (a same-looking add+remove pair is one "moved" line); bandLines (kind `bands`: edging added/removed/now <type> per world edge,
 │   │                     type names from the AFTER document); profileLines (kind `profiles`: added/removed/`now …` for size, fillet, depth, facing
-│   │                     and run, matched on raw edge directions and kind; a stop that stays stopped judged by its STORED ends, Ruling 14);
+│   │                     and run, matched on raw edge directions and kind; a stop that stays stopped judged by its STORED ends, Ruling 14); curveChangeLines
+│   │                     (kind `curves`, AI-curves §5.1: an arch, notch, bow or rounded corner added/removed/`now …`, matched by kind and raw dirs in
+│   │                     order; a span line by Ruling 14's rule; a notch that stays a notch omits its rise; cornerName); band, profile and curve lines gated
+│   │                     on carriedFeatures(before) (B10);
 │   │                     matched on raw directions, worded through shopWords in each side's own frame
 │   ├── shopWords.ts      directions in shop words for a PERSON (no → units): faceWord (top/bottom; inside/outside toward the
 │   │                     frame's centre — a placement's own parts, else the piece; centred → left/right/front/back, +z the
@@ -592,7 +621,10 @@ src/
 │   │                     leanFreeChecks.test.ts pins lean-free results byte for byte; dovetails (§5.3, inv 62): realBodied also for a built
 │   │                     dovetail, contactRegions' last step dovetailContacts (the wood behind each baseline plus each tail's or pin's
 │   │                     INSCRIBED box at its narrowest span; half-blind: one LAP-slab box per built pins dovetail with a lap); designCheck.dovetails.test.ts
-│   │                     (the drawer and the carcass top; the half-blind drawer and carcass)
+│   │                     (the drawer and the carcass top; the half-blind drawer and carcass); curves (AI-curves §2, inv 38): realBodied also for a
+│   │                     part with curves, contactRegions' curve step (each waste's wasteBounds box through `through`, split out by splitRegion),
+│   │                     `stands` built for tenons OR curves (B3), checkedLevelFaces skips a `curve`-tagged face (B5); 'curve-fault' ViolationKind;
+│   │                     designCheck.curves.test.ts (the Shaker table pinned before curves joined), designCheckPerf.test.ts (the hall table, 40 ms)
 │   ├── featureKeys.ts    THE feature keys (feature callouts spec §3): partFeatures (identity, owned segment tags, key line —
 │   │                     a short bench line, no positions; hole sizes through holeSizeText/holePitchText, the bench line's own home; the
 │   │                     four-corner collapse through curveLineEntries —, fault suffix, true axis/normal), featureTag, FAULT_SUFFIX; b2: every stopped
@@ -619,7 +651,10 @@ src/
 │   ├── plans.ts          planAssemblies: what the sheet draws (copies, mirrored parity); `keyed` / pieceKeyed: which trio keys a part
 │   ├── hardwareTree.test.ts  (hardware through the tree: copy, Ungroup merge, Make Unique, repairTree, joinery split)
 │   └── treeFixtures.ts, turnFixtures.ts   TEST-ONLY (assemblyDoc; chiralPart, inv 44; chiralCurved);
-│                         curveFixtures.ts (TEST-ONLY ARCH, CORNER: never import a test module, it re-registers its suite);
+│                         curveFixtures.ts (TEST-ONLY ARCH, CORNER, CARRIED_ARCH — ARCH's waste with its closing line split, so no preset reads it
+│                         and Refine carries it: never import a test module, it re-registers its suite);
+│                         hallTableFixture.ts (TEST-ONLY AI curves: hallTable — four legs, four aprons, the front and left arched, a top with
+│                         four r 2 corners; the checks' perf guard);
 │                         sweepFixtures.ts (TEST-ONLY b1: apronArch, topCorners, notchEdge, frontOnly, plainLoop; b2: twoSide,
 │                         stopOnCorner, stopOnArch, stopOnNotch, bowFront, frontAndEnds, twoSideSharp, chiralTwoSide, zoneStop,
 │                         wrapThree, wrapFour, the station runs stationRightToBack/FrontToBack/FrontToRight, shortEnds, cornerGap,
@@ -685,10 +720,10 @@ src/
 │                     unusable or newer value reads empty with `readFailed`, and the dialog never saves over it);
 │                     exportProject/exportImage share ONE anchor download helper
 ├── llm/              types.ts (LlmClient, opaque LlmMessage, inv 37), anthropic.ts
-├── generate/         prompt.ts (limitLines; SYSTEM_PROMPT teaches the wire `angles` item and the `profiles` array, AI-profiles), concepts.ts (batch planning), estimate.ts (cost ranges: measured
+├── generate/         prompt.ts (limitLines; SYSTEM_PROMPT teaches the wire `angles` item and the `profiles` array, AI-profiles, and the `arch`/`bow`/`corner` curves, AI-curves), concepts.ts (batch planning), estimate.ts (cost ranges: measured
 │                     chars/token, cached prefix, every repair round high; fu 236), refine.ts (refineMessage — names the project's band types
-│                     (`Edging types in this design`), KEEP_LINE names edging and edge profiles, the design sent through toWireDesign —, detailFor), run.ts (runRepairLoop, evaluateDesign — THE design evaluation
-│                     shared by Generate and Refine, hole, band and profile design faults included, runRefine — the result's own band types, plain and joined —, runJoinery; dovetails, inv 62: `RefineOutcome.leaning.why` (each kept name's reasons, `keptWhy`; copy review 2026-10-27, replacing the `boxJoints`/`dovetails` flags), the (c) sentence by kind (joinChangedText), `guardedKept` through cornerJointed),
+│                     (`Edging types in this design`), KEEP_LINE names curves, edging and edge profiles, the design sent through toWireDesign —, detailFor), run.ts (runRepairLoop, evaluateDesign — THE design evaluation
+│                     shared by Generate and Refine, hole, band, profile and curve design faults included — the carried set, carriedInResult per attempt (the kept parts' from carriedAmong, `EvaluateOpts.keptCarried`) —, runRefine — the result's own band types, plain and joined —, runJoinery; dovetails, inv 62: `RefineOutcome.leaning.why` (each kept name's reasons, `keptWhy`; copy review 2026-10-27, replacing the `boxJoints`/`dovetails` flags), the (c) sentence by kind (joinChangedText), `guardedKept` through cornerJointed),
 │                     joints/{pocket,sites,recipes,choose,unjoin,repair,tapers,featureZones,fingerClaim}.ts (fingerClaim.ts: claimFingerSets / restoreFingerSets, the finger sets taken off before readJoints and put back after, and `claimThenDecide`, the ONE claim-then-decide step (`joined` judged on the CLAIMED flat) shared by Refine's gate and Repair, inv 61; recipes.ts skips or refuses a site that would resize, trim or move a box-jointed or dovetailed part (`cornerJointed`; `leftAlone` words it by kind), and — dovetails, inv 62 — a pocket, rabbet or half-lap notch reaching a dovetailed end's zone (`intoDovetails`: a PROBE pocket judged by the store's `dovetailCutRefusal`, a through groove exempt; the tenon, dado and lap boxes read BEFORE the grow, `tenonBoxes` / `dadoBoxes` / `lapNotches`); fingerClaim.ts' `changedBoxJointed` (the (c) guard) compares a kept part's dovetails too; repair.ts' `changedDovetailed` refuses a repair that would change a dovetailed part; pocket.ts: `pocketFor` stores its own numbers on the grid, `onGrid`, because a box arrives through world differences and reflections and the cut list compares stored cuts exactly (an optional `id` for a probe that mints none); featureZones.ts: `featureAllowed` + `RuledOut`, per-site ruling-out of joint kinds by watched trials (inv 41; rabbet and half-lap units; a stopped dado per stop end, `endHits`, narrowing `stopEnds` to the ends that clear — "Offer clear ends", chunk 3; bands judged in the original frame, P9–P11, word `edge band`); recipes' `JoinWatch` (observer of cuts and resizes during a trial) and `rebaseHoles` (from `document/holeRebase.ts`) / `rebaseCurves` / `rebaseProfiles` (re-anchored on resize, undone by `resizeAt`; `sameCurves` / `sameProfiles` in the gate; featureZones judges curves and profiles in the original frame, P5, and exempts a curve or straight profile that only meets a growing end when its waste on an `END_FACE` (1e-6) slab stays out of the tenon section, `meetsOnly`, fu 415; `rebaseCurves` re-stores an arc at the half-circle bound at its new chord's bound, C1; tests: holesOracle / curvesOracle / bandsOracle (the backstops), holesRebase / curvesRebase, featureZones(.curves, .bands), joinWatch); sites.ts `rangesOf`' inset clearance (`bandClearance`, chunk 3 F2: a stop end beside a receiver band raises the smallest inset to clear its strip); `document/ruledOutText.ts` (`FeatureWord`, `profileWord` (`<kind> profile`), `ruledOutLine`: the run-summary notes, one line per ruled-out site, shown in the run's outcome notes; spec §3.5); holes.ts `holeRegion`; tapers.ts: taperConflicts, angleConflicts + clearsTenon, jointFaults (model-facing `angle-joint`, for evaluateDesign), joineryRefusal(entry, …) — the ONE joinery refusal decider, `leaningRefusal` first (JoineryEntry 'joinery' | 'repair' | 'refine', one sentence each; Repair and a joined Refine call it directly, inv 41, 57), then `tenonRefusal` (round tenons §9: a part with any stored tenon, one sentence each; Repair and a joined Refine call it too, after the lean), then `compoundRefusal` (square-set legs §4, inv 59: a part with a compound end cut, `hasCompoundCut`, one sentence each; Repair and a joined Refine call it too, after the tenon); inv 41; recipes' `refaceFromEnd` re-stores an end cut from another face, fu 205, and `rebaseAngleCuts` keeps angle cuts on their wood, fu 307); unjoin + gateUnjoin
 │                     read joints back, proved by an exact (1e-9in) re-join (readJoints = the lenient
 │                     body); runJoinery's `fixed` keeps recorded joints passing validChoice, `alsoPresent`
@@ -868,7 +903,7 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
-`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31).
+`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).
