@@ -5440,6 +5440,7 @@ Tape tool and nothing automatic. Spec §9.
 - **Status:** open.
 **Status:** open (feature; needs a spec). (triaged 2026-10-16)
 **Status:** note 2026-10-31 (placed-dimensions round, fu 253): PLACED dimensions now draw in the viewport (inv 65, `viewport/PlacedDims.tsx`); the AUTOMATIC ones (the sheet's overall and chain dimensions) still do not. Still open.
+**Status:** merged 2026-10-31, not deployed (live dimensions spec `2026-10-31-sloyd-live-dimensions-design.md`): the selection's overall world width, height and depth draw live on its box (`viewport/liveDims.ts`, `LiveDims.tsx`), a **Sizes** toggle, no schema change. Chains in the viewport stay out (spec §2). Browser check: `docs/browser-verification-live-dimensions.md`.
 
 **259. Small gaps the plans-sheet round judged fine to leave.** Record-only; the task reviews' deferred minors.
 - **T1.** `hiddenSpan`'s positive-test comment says s=1 (it is s=sqrt(3)); `Math.max(0, s0)` / `Math.min(1, s1)` are

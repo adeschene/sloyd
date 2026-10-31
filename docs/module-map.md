@@ -698,7 +698,7 @@ src/
 │                     generate/, because they own React state and storage writes (moved from CLAUDE.md's layer order, 2026-10-30)
 ├── viewport/         NO unit tests by design. Viewport (its StretchGuide: the stretch line's translucent plane, inv 64 — no raycast, no depth
 │                     write, no clipping plane), BoardMesh (inv 21), MoveTool +
-│                     moveCandidates, TapeTool, Gizmo (invs 3, 10, 42; dragTarget rounds a leaning part's DELTA, the handle at partBounds' centre, inv 57) + gizmoPatch.ts (the flip fix and size ceiling, tested), GuideMarkers, GuideLines (construction lines), PlacedDims (inv 65: placed dimensions in the viewport — segment A to A′, dashed leg, ticks, a drei `Html` label, `--dim-placed`; mounted under `explode === 0 && !clean`, no raycast, not a snap source, skips detached and hidden-part dimensions; hover from the list; labels at `zIndexRange` `LABEL_Z = [1, 0]`, never drei's default, which drew them over the Plans sheet and every dialog),
+│                     moveCandidates, TapeTool, Gizmo (invs 3, 10, 42; dragTarget rounds a leaning part's DELTA, the handle at partBounds' centre, inv 57) + gizmoPatch.ts (the flip fix and size ceiling, tested), GuideMarkers, GuideLines (construction lines), LiveDims + liveDims.ts (fu 258: the selection's overall world size on its box, live; `liveBox` = `partsBounds` over the covered world parts, hidden ones counted; `sideFor` pushes each line to the camera's side, OUTWARD from the piece on an axis the view is square-on to; an edge-on axis is skipped; mounted under `showSizes && tool === 'select' && explode === 0 && !clean`; the pure helper is tested), dimDraw.ts (the ONE home of the dimension drawing contract — `COMMON`, `LABEL_Z`, `TICK`, `tokenColor` — shared by PlacedDims and LiveDims), PlacedDims (inv 65: placed dimensions in the viewport — segment A to A′, dashed leg, ticks, a drei `Html` label, `--dim-placed`; mounted under `explode === 0 && !clean`, no raycast, not a snap source, skips detached and hidden-part dimensions; hover from the list; labels at `zIndexRange` `LABEL_Z = [1, 0]`, never drei's default, which drew them over the Plans sheet and every dialog),
 │                     GuidePicker (fu 591: the Select tool's guide click, below), projector.ts (`projectorFor`, `ndcDepth`: the ONE
 │                     world→canvas projector of MoveTool, TapeTool and GuidePicker, so their depths share one scale),
 │                     SnapMarker (`SNAP_COLORS`: the colour floors are TESTED, `snapColors.test.ts`; method `docs/snap-hues/`), snapPick (screen-space nearest, on purpose), grain*.ts,
@@ -853,12 +853,12 @@ The rule is `CLAUDE.md`'s ("a module imports `units` when it produces a string a
 this list moved from there on 2026-10-29, its content unchanged (regrouped into three bullets).
 
 - **Take it:** `cutlist.ts`, `diagram.ts`, `nesting.ts` (`formatLength`, so one dimension never reads two ways on one sheet) and
-  `viewport/TapeTool.tsx` (`parseLength`, for the live preview), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
+  `viewport/TapeTool.tsx` (`parseLength`, for the live preview), `viewport/PlacedDims.tsx` and `viewport/LiveDims.tsx` (`formatLength`, their labels), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
   fu 355; its model `message` stays decimal inches), `sectionView.ts` (the section's heading), `dovetailBench.ts` (the bench
   drawings' strings, `formatLengthBare`), and the copy homes `bandText.ts`, `tenonText.ts`, `stretcherText.ts`, `boxJointText.ts`,
   `cornerText.ts`, `dovetailText.ts` and `stretchText.ts`, and `labels.ts` (part labels' strings) (`banding.ts` and
   `roundTenons.ts` stay numbers-only).
-- **Deliberately do not:** `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
+- **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
   `quantity.ts`').
 - **A TYPE-only import of `Units` is not an edge:** `types.ts`, `geometry.ts`' `snapStep`, `roundTenons.ts`' `tenonStep`,
   `stretchers.ts`, `boxJoints.ts`, `cornerPlan.ts`, `dovetails.ts`, `stretchPart.ts`; nor is `gridDensity.ts`' `isMetric` (the

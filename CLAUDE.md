@@ -156,7 +156,7 @@ or its role changes. Where a file's own doc comment is the stated single source 
 | stretch (parametric resize) | `stretch.ts` `stretchPlan`, `stretchPart.ts`, `cuts.ts` `stretchCut`, `stretchText.ts`; `panels/StretchSection.tsx` (inv 64) |
 | part labels | `labels.ts` (strings, sticker geometry), `panels/LabelsSheet.tsx` |
 | construction lines | `lineModel.ts`, `snapPoints.ts` (`lineCrossings`, `heldRoot`/`heldBoard`), `lineFaces.ts`, `snapPick.ts`, `GuideLines.tsx`, `GuidePicker.tsx`, `visibleGuides`, store `moveGuideLine`, `planLines.ts` (invs 24, 25) |
-| placed dimensions | `placedDims.ts`, `PlacedDims.tsx`, `DimensionsList.tsx`, sheet rows `planDims.ts` `packPlaced` (inv 65) |
+| placed dimensions | `placedDims.ts`, `PlacedDims.tsx`, `DimensionsList.tsx`, sheet rows `planDims.ts` `packPlaced` (inv 65); live sizes `viewport/liveDims.ts`, `LiveDims.tsx`, shared drawing `dimDraw.ts` (fu 258) |
 | saved views | `document/views.ts`, `viewCamera.ts`, `ViewsFooter.tsx` (invs 43, 47) |
 | weight | `weight.ts`; density on the catalog (`MATERIALS`, `CustomMaterial.density`); text `units/quantity.ts` (inv 63) |
 | drawings | `drawing.ts` `drawView` (inv 47), `plans.ts`, `section.ts` (inv 51) |
@@ -560,7 +560,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 10987 tests (2 todo) across 319 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 11004 tests (2 todo) across 320 files (timing guards can fail under load; re-run quiet before claiming a regression)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

@@ -1,6 +1,6 @@
 # Sloyd — live dimensions in the viewport (fu 258)
 
-Date 2026-10-31. Status: draft. The user waived the brainstorming questions ("just start, use your best judgement"),
+Date 2026-10-31. Status: built and checked live on the dev server 2026-10-31 (see *Amended (build)*). The user waived the brainstorming questions ("just start, use your best judgement"),
 so every decision below not quoted from an earlier ruling is **Claude's call**, marked *(call)*, for the user to check
 while reading.
 
@@ -156,3 +156,15 @@ Browser (the user's Chrome over the tunnel, dev server, `docs/browser-verificati
 
 Exact gap and over-run values after a browser look. Whether the extension lines are solid or dashed. Label offset off
 the line, if the midpoint label covers the line badly.
+
+## Amended (build)
+
+These are Claude's calls, made in the plan and in the browser check. They await the user's approval.
+
+- **A1. No ticks** (plan). Each extension line runs `EXT_OVER` past its dimension line, which marks the end.
+- **A2. Square-on views push OUTWARD from the piece** (browser). In the Front view, the camera stood left of the
+  right side's centre, so "the near X face" put its height line *inside* the cabinet. On X or Z, when the view is within
+  15° of square-on to that axis, the side is now the side of the whole piece's centre that the selection's centre is on
+  (`sideFor`). A tie, such as the whole piece selected, keeps the camera's side.
+- **A3. Height stands on the near Z edge when depth is edge-on** (browser). With no depth line, there is no corner to
+  avoid, and in perspective the far edge projects inward over the part.
