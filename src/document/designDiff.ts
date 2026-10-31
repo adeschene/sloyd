@@ -135,9 +135,9 @@ export function diffDesigns(before: SloydDocument, after: SloydDocument): Change
     const cp = carried.profiles.has(n);
     for (const t of profileLines(shownProfiles(o.b, cp), shownProfiles(e.b, cp), len)) push('profiles', 'part', n, `${n}: ${t}`, key('profiles', `: ${t}`));
     // Carried curves (no design form on either side) are never shown to the model, so they get no lines.
-    const ca = carried.curves.has(n) ? null : shownCurves(o.b);
-    const cb = ca ? shownCurves(e.b) : null;
-    if (ca && cb) for (const t of curveChangeLines(ca, cb, len)) push('curves', 'part', n, `${n}: ${t}`, key('curves', `: ${t}`));
+    const shownO = carried.curves.has(n) ? null : shownCurves(o.b);
+    const shownE = shownO ? shownCurves(e.b) : null;
+    if (shownO && shownE) for (const t of curveChangeLines(shownO, shownE, len)) push('curves', 'part', n, `${n}: ${t}`, key('curves', `: ${t}`));
     if (!o.b.shape !== !e.b.shape) {
       const kind = e.b.shape ? 'linked' : 'unlinked';
       push(kind, 'part', n, e.b.shape ? `${n} is now linked` : `${n} is no longer linked`, key(kind, ''));
@@ -323,7 +323,8 @@ function curveChangeLines(before: readonly ShownCurve[], after: readonly ShownCu
     }
     const now: string[] = [];
     const rise = a.kind === 'arch' ? 2 : 0;
-    if (len(a.values[rise]!) !== len(b.values[rise]!)) now.push(`${len(a.values[rise]!)} rise`);
+    // A notch that stays a notch omits its rise (controller ruling): it is half the span, so the span change says it all.
+    if (!(notch(a) && notch(b)) && len(a.values[rise]!) !== len(b.values[rise]!)) now.push(`${len(a.values[rise]!)} rise`);
     // An arch's span is judged by its STORED ends (Ruling 14): a resize alone shifts the world stations of an unchanged
     // arch. A changed stored arch reads its world span when that span, or the part under it, moved.
     if (a.kind === 'arch' && a.stored !== b.stored && (Math.abs(a.values[0]! - b.values[0]!) > 1e-9

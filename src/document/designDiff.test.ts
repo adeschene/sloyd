@@ -516,6 +516,8 @@ describe('diffDesigns — curves (AI-curves spec §5.1)', () => {
   it('a half-round notch reads as one: added with its width, removed by name', () => {
     expect(lines(apron(), mk(apron(), [A(13, 17, 2)]))).toEqual(['Apron: half-round notch added on the bottom edge (4" wide)']);
     expect(lines(mk(apron(), [A(13, 17, 2)]), apron())).toEqual(['Apron: half-round notch on the bottom edge removed']);
+    // A notch widened from 4" to 6": its rise follows its span, so only the span reads (controller ruling).
+    expect(lines(mk(apron(), [A(13, 17, 2)]), mk(apron(), [A(12, 18, 3)]))).toEqual(['Apron: half-round notch on the bottom edge now from 12" to 18"']);
   });
   it('a bow added, removed and changed', () => {
     expect(lines(apron(), mk(apron(), [BOW(0.75)]))).toEqual(['Apron: bow added on the front edge (3/4" rise)']);
