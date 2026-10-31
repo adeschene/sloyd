@@ -20,7 +20,7 @@ import { localToDir } from './taperWorld';
 import { profilesFor, sortProfiles, worldProfiles as designProfiles } from './profileWorld';
 import { apronArch, twoSide } from './sweepFixtures';
 import type { WorldCurve, WorldProfile } from './generated';
-import { archCurve, archFields, bowCurve, bowFields, cornerCurve, cornerFields } from './curves';
+import { archCurve, archFields, bowCurve, bowFields, cornerCurve, cornerFields, curveFaults } from './curves';
 import { curvesFor, sortCurves, worldCurves } from './curveWorld';
 import { CARRIED_ARCH } from './curveFixtures';
 import type { Band, BandType, Board, CurveCut, Definition, HoleRow, Posture, ProfileCut, ProfileEnd, ProfileSide, Rotation, SloydDocument } from './types';
@@ -1031,9 +1031,14 @@ describe('curves through Refine conversion (AI-curves spec §4.3, §5.1)', () =>
     const o = byName(original).get('Apron')!;
     expect(o.profiles).toEqual([]);
     const out = refineThrough(original, inPlan);
+    expect(out.rejected).toEqual([]);
     const r = byName(out.doc).get('Apron')!;
     expect([r.posture, r.rotation]).toEqual([o.posture, o.rotation]);
     expect(r.bands).toEqual(o.bands);
+    // The echoed arch (3 to 27 along x) lands on a part now 5 along x: a STRICT fault, so it is stored, and kept faulted.
+    expect(r.length).toBe(5);
+    expect(r.curves).toHaveLength(1);
+    expect(curveFaults(r, r.curves[0]!).map((f) => f.kind)).toContain('runs-off');
   });
 
   it('rounding a banded top\'s corners keeps its edging authored (B1): both are stored', () => {

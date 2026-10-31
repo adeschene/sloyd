@@ -9,7 +9,7 @@ import { worldProfiles } from './profileWorld';
 import { boardExtents } from './geometry';
 import { isSwept } from './profilePath';
 import { localToDir } from './taperWorld';
-import { carriesProfiles } from './featureCarry';
+import { NONE_CARRIED, twoSideRun, type CarriedFeatures } from './featureCarry';
 
 /** The kinds a design profile can fault with: `profileFaults`' and a straight run's prism faults (`curveFaults`). */
 type Kind = 'overlap' | 'runs-off' | 'stop-off' | 'too-tight' | 'cuts-through';
@@ -38,14 +38,16 @@ export function profileFaultKinds(b: Board, p: ProfileCut): string[] {
 /**
  * The STRICT profile faults of a converted design (AI-profiles spec R6.1): one `'profile-fault'` per (part, edge, profile
  * kind, fault kind), the edge in world words (`message`: the broad face and the side, as the design writes `edge`) and in
- * the bench's words (`shown`). A faulted profile is stored, never rejected (inv 53: KEPT and noted). A part with curves or a
- * run on two sides is skipped: its profiles are CARRIED, never authored (R6.3), so the model sees none. Not part of
+ * the bench's words (`shown`). A faulted profile is stored, never rejected (inv 53: KEPT and noted). A part whose profiles
+ * are CARRIED is skipped (R6.3; AI-curves spec B1, B10), so the model sees none: one in `carried.profiles` (Refine's
+ * ORIGINAL had curves or a run on two sides, decided once there) or with a run on two sides now. A part the model has just
+ * curved keeps its authored profiles judged and fed back (`profileFaults` reads its curves). Not part of
  * checkDesign: evaluateDesign adds it (Task 5). A stopped run's span reaches `message` in decimal inches (model-facing); `shown` prints the size in `display`'s units.
  */
-export function profileDesignFaults(flat: FlatDocument, display: Units): Violation[] {
+export function profileDesignFaults(flat: FlatDocument, display: Units, carried: CarriedFeatures = NONE_CARRIED): Violation[] {
   const out: Violation[] = [];
   for (const b of flat.boards) {
-    if (b.profiles.length === 0 || carriesProfiles(b)) continue;
+    if (b.profiles.length === 0 || carried.profiles.has(b.name) || twoSideRun(b)) continue;
     const seen = new Set<string>();
     for (const p of b.profiles) {
       const broad = localToDir(b, 'thickness', p.face);

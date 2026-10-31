@@ -1,4 +1,5 @@
 import { CARRIED_ARCH } from '../document/curveFixtures';
+import { archCurve, curveFaults } from '../document/curves';
 import { apronArch } from '../document/sweepFixtures';
 import { worldParts } from '../document/tree';
 import { describe, expect, it, vi } from 'vitest';
@@ -1426,6 +1427,79 @@ describe('edge profiles from the model (AI-profiles spec §3.2, §4, R6.1, R6.3)
     expect(client.complete).toHaveBeenCalledTimes(1);
     expect(out.violations).toEqual([]);
     expect(flatDocument(out.doc).boards[0]!.profiles).toEqual(o.profiles);
+  });
+});
+
+describe('curves from the model: strict faults fed back, carried ones never (AI-curves spec §4.1, B10)', () => {
+  const RS = { instruction: 'shape the apron', width: null, depth: null, height: null, detail: 'simple' as const };
+  const go = (client: LlmClient, doc: SloydDocument) => runRefine(client, doc, RS, new AbortController().signal, () => {});
+  const echo = (doc: SloydDocument) => { const r = documentToDesign(doc, REFINE_MAX); if ('refused' in r) throw new Error(r.refused.message); return r.design; };
+  const project = (boards: Board[]): SloydDocument => migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('A'), boards })));
+  const curveFaultsOf = (vs: { kind: string; message: string }[]) => vs.filter((x) => x.kind === 'curve-fault').map((x) => x.message);
+  /** A 30 x 5 x 3/4 apron on its long edge; an arch on its top edge running 5in past the +x end (strict: kept, fed back). */
+  const APRON = { ...bp('Apron', [0, 0, 0], [30, 5, 0.75]), profiles: [], curves: [{ kind: 'arch' as const, dirs: ['+y', '+z'] as ('+y' | '+z')[], values: [3, 35, 1.5] }] };
+  const past = "Apron's arch on +y runs past the length max end.";
+
+  it('Generate: an arch that runs off is KEPT and reported as curve-fault, fed back', async () => {
+    const { client, seen } = fakeClient([{ name: 'S', parts: [APRON], assemblies: [] }]);
+    const out = await run(client);
+    expect(flatDocument(out.doc).boards[0]!.curves).toHaveLength(1);
+    expect(out.violations.filter((x) => x.kind === 'curve-fault')).toEqual([{ kind: 'curve-fault', parts: ['Apron'], message: past,
+      shown: "Apron's arch on the width max side runs past the length max end." }]);
+    expect(JSON.stringify(seen[1])).toContain(past);
+  });
+
+  it('Generate (B10): a part the model just arched keeps an authored band and profile that are judged and fed back', async () => {
+    // A 20 x 1 x 10 slab: an arch on its -z edge; veneer on its +x end (tape-narrow); a 1-1/4in roundover on +y/+z (too big).
+    const slab = { ...bp('Slab', [0, 0, 0], [20, 1, 10]), bands: [{ edge: '+x' as const, edging: 'veneer' }],
+      profiles: [{ edge: ['+y', '+z'], kind: 'roundover' as const, size: 1.25, fillet: 0, depth: 0, facing: 'face' as const, allRound: false, start: 0, end: 20 }],
+      curves: [{ kind: 'arch' as const, dirs: ['-z', '+y'], values: [3, 17, 1] }] };
+    const { client, seen } = fakeClient([{ name: 'S', parts: [slab], assemblies: [] }]);
+    const out = await run(client);
+    const b = flatDocument(out.doc).boards[0]!;
+    expect([b.curves.length, b.bands.length, b.profiles.length]).toEqual([1, 1, 1]);
+    const band = "Slab's edging on +x is narrower than the part is thick.";
+    const prof = "Slab's roundover on +y/+z is bigger than the edge.";
+    expect(out.violations.filter((x) => x.kind === 'band-fault').map((x) => x.message)).toEqual([band]);
+    expect(out.violations.filter((x) => x.kind === 'profile-fault').map((x) => x.message)).toContain(prof);
+    expect(JSON.stringify(seen[1])).toContain(band);
+    expect(JSON.stringify(seen[1])).toContain(prof);
+  });
+
+  it("Refine: a carried curve's fault never reaches the model (anti-goal), though the resize makes one", async () => {
+    const original = project([createBoard({ name: 'Apron', length: 30, width: 5, thickness: 0.75, curves: [CARRIED_ARCH] })]);
+    const e = echo(original);
+    expect(e.parts[0]!.curves ?? []).toEqual([]);
+    const short = (n: number) => (n === 30 ? 20 : n);
+    const resized = { ...e, parts: e.parts.map((x) => ({ ...x, size: { x: short(x.size.x), y: short(x.size.y), z: short(x.size.z) } })) };
+    const { client, seen } = fakeClient([resized]);
+    const out = await go(client, original);
+    if ('refused' in out) throw new Error(out.refused.message);
+    // The premise: the carried arch came back and now runs off the shortened part.
+    const r = flatDocument(out.doc).boards[0]!;
+    expect(r.length).toBe(20);
+    expect(r.curves.map((c) => c.segments)).toEqual([CARRIED_ARCH.segments]);
+    expect(curveFaults(r, r.curves[0]!).length).toBeGreaterThan(0);
+    expect(curveFaultsOf(out.violations)).toEqual([]);
+    expect(curveFaultsOf(out.present)).toEqual([]);
+    expect(JSON.stringify(seen)).not.toContain('runs past');
+    // The person is told instead (carriedSummary's check line).
+    expect(out.carried.check).toEqual(['Apron was resized — its curve no longer fits; see Properties.']);
+  });
+
+  it('Refine (Review Focus 4): an original whose arch already runs off — the echo is not blamed, the arch unchanged', async () => {
+    const arch = { id: 'a1', ...archCurve({ through: 'thickness', along: 'length', side: 'max', from: 'min', start: 3, span: 30, rise: 1.5 }) };
+    const original = project([createBoard({ name: 'Apron', length: 30, width: 5, thickness: 0.75, curves: [arch] })]);
+    const o = flatDocument(original).boards[0]!;
+    expect(curveFaults(o, o.curves[0]!)).toEqual([{ kind: 'runs-off', edge: { dim: 'length', side: 'max' } }]);
+    const e = echo(original);
+    expect(e.parts[0]!.curves).toHaveLength(1);
+    const { client } = fakeClient([e]);
+    const out = await go(client, original);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(curveFaultsOf(out.violations)).toEqual([]);
+    expect(curveFaultsOf(out.present)).toHaveLength(1);
+    expect(flatDocument(out.doc).boards[0]!.curves).toEqual(o.curves);
   });
 });
 

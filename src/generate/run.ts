@@ -10,6 +10,7 @@ import { checkDesign, rejectedViolations } from '../document/designCheck';
 import { holeDesignFaults } from '../document/holeDesignFaults';
 import { bandDesignFaults } from '../document/bandDesignFaults';
 import { profileDesignFaults } from '../document/profileDesignFaults';
+import { curveDesignFaults } from '../document/curveDesignFaults';
 import type { Violation } from '../document/designCheck';
 import { LlmError, ZERO_USAGE, addUsage } from '../llm/types';
 import type { LlmClient, LlmMessage, LlmResult, LlmUsage } from '../llm/types';
@@ -28,7 +29,7 @@ import type { Concept, GenerateSettings, LimitSettings } from './prompt';
 import { REFINE_MAX, plainForRefine, refineMessage } from './refine';
 import type { RefineBase, RefineSettings } from './refine';
 import { designValues, documentToDesign } from '../document/refineDesign';
-import { carryFromOriginal, featureTurned } from '../document/featureCarry';
+import { NONE_CARRIED, carriedFeatures, carryFromOriginal, featureTurned, type CarriedFeatures } from '../document/featureCarry';
 import type { RefineRefusal } from '../document/refineDesign';
 import { carriedSummary } from '../document/carryText';
 import { assemblyKind, hasHeads, headJoinChanged, keptParts, keptWhole, keptWhy, kindHasBoxJoints, kindHasDovetails, kindHasHeads } from '../document/leanKeep';
@@ -151,10 +152,10 @@ export async function runRepairLoop<T extends { doc: SloydDocument; violations: 
   return { ...best, usage };
 }
 
-/** A problem's identity across attempts (fu 186): its kind and parts — and, for a hole or band fault, its message (face
- *  or edge, and fault), so an original's fault never hides a NEW one on the same part (AI-holes spec §3.1; AI-bands spec
- *  §4.1). */
-export const problemKey = (v: Violation) => JSON.stringify([v.kind, [...v.parts].sort(), v.kind === 'hole-fault' || v.kind === 'band-fault' || v.kind === 'profile-fault' ? v.message : null]);
+/** A problem's identity across attempts (fu 186): its kind and parts — and, for a hole, band, profile or curve fault, its
+ *  message (face or edge, and fault), so an original's fault never hides a NEW one on the same part (AI-holes spec §3.1;
+ *  AI-bands spec §4.1; AI-curves spec §4.1). */
+export const problemKey = (v: Violation) => JSON.stringify([v.kind, [...v.parts].sort(), v.kind === 'hole-fault' || v.kind === 'band-fault' || v.kind === 'profile-fault' || v.kind === 'curve-fault' ? v.message : null]);
 
 /** What one usable attempt is worth: the tree kept, its NEW problems, and (Refine) the old ones. */
 export interface DesignValue { doc: SloydDocument; violations: Violation[]; present: Violation[];
@@ -186,12 +187,15 @@ interface EvaluateOpts {
   extraFaults?: (flat: FlatDocument) => Violation[];
   /** Refine: the original's kept parts (leaning, or with a tilted hole row), kept as stored (splayed legs spec §8), put in by the converter. */
   kept?: KeptParts;
+  /** Refine: the parts whose curves, profiles and bands are CARRIED, decided once on the original (AI-curves spec B10), so
+   *  the design faults never feed back what the model was not shown. Generate: none (`NONE_CARRIED`). */
+  carried?: CarriedFeatures;
 }
 
 /**
  * THE design evaluation, shared by Generate and Refine so they cannot drift
  * (refine spec §3.1): parse → tree → flatten → zero-board guard → distinct cap
- * → checkDesign + the angle-joint fault + the hole, band and profile faults → collapse. With `preexisting`, a raw violation whose
+ * → checkDesign + the angle-joint fault + the hole, band, profile and curve faults → collapse. With `preexisting`, a raw violation whose
  * problemKey the original already had (and which names parts) is set aside as `present` and neither
  * counts toward "fewest" nor goes back as feedback.
  */
@@ -208,7 +212,9 @@ function evaluateDesign(res: LlmResult, s: LimitSettings, opts: EvaluateOpts = {
   if (flat.boards.length === 0) return { value: null, feedback: repairMessage(rejectedViolations(converted.rejected)) };
   const distinct = distinctPartsViolation(converted.doc, DETAIL_CAPS[s.detail]);
   const display = opts.units ?? flat.units;
-  const raw = [...checkDesign(flat, limitsOf(s), display), ...jointFaults(flat, display), ...holeDesignFaults(flat, display), ...bandDesignFaults(flat, display), ...profileDesignFaults(flat, display), ...(opts.extraFaults?.(flat) ?? [])];
+  const carried = opts.carried ?? NONE_CARRIED;
+  const raw = [...checkDesign(flat, limitsOf(s), display), ...jointFaults(flat, display), ...holeDesignFaults(flat, display), ...bandDesignFaults(flat, display, carried),
+    ...profileDesignFaults(flat, display, carried), ...curveDesignFaults(flat, display, carried), ...(opts.extraFaults?.(flat) ?? [])];
   const old = opts.preexisting;
   // Only a fault naming parts can be "already there"; limits (too-large,
   // too-many-parts, tips) are judged on the result (refine spec §3.2).
@@ -297,10 +303,14 @@ export async function runRefine(
   const from = documentToDesign(base.plain, REFINE_MAX);
   if ('refused' in from) return { refused: from.refused };
   // The original's own taper conflicts are preexisting too (spec 5.3, amended): a taper the person drew is not
-  // pushed back at the model as new; nor are its own faulted hole rows (AI-holes spec §4), bands (AI-bands spec §4.1) or profiles (AI-profiles spec §4.1).
+  // pushed back at the model as new; nor are its own faulted hole rows (AI-holes spec §4), bands (AI-bands spec §4.1),
+  // profiles (AI-profiles spec §4.1) or curves (AI-curves spec §5.1). What is carried is decided ONCE, here, on the
+  // original (AI-curves spec B10), and judges both the original's faults and every attempt's.
   const plainFlat0 = flatDocument(base.plain);
+  const carried0 = carriedFeatures(base.plain);
   const preexisting = new Set([...checkDesign(plainFlat0, limitsOf(settings)), ...jointFaults(plainFlat0), ...holeDesignFaults(plainFlat0, plainFlat0.units),
-    ...bandDesignFaults(plainFlat0, plainFlat0.units), ...profileDesignFaults(plainFlat0, plainFlat0.units)].map(problemKey));
+    ...bandDesignFaults(plainFlat0, plainFlat0.units, carried0), ...profileDesignFaults(plainFlat0, plainFlat0.units, carried0),
+    ...curveDesignFaults(plainFlat0, plainFlat0.units, carried0)].map(problemKey));
   // The project's custom materials are choosable and named (custom materials spec §6); Generate's schema is untouched.
   const catalog = catalogOf(doc);
   // The leaning parts, kept exactly as stored (splayed legs spec §8): documentToDesign left them out of the design, the
@@ -310,7 +320,7 @@ export async function runRefine(
     system: SYSTEM_PROMPT,
     schema: designSchema(catalog, doc.bandTypes),
     first: refineMessage(from.design, settings, catalog, base.plain),
-    evaluate: (res) => evaluateDesign(res, settings, { prepare: (d) => carryFromOriginal(d, base.plain), centre: false, preexisting, exact: designValues(from.design), exactAngles: angleRatiosOf(plainFlat0.boards), materials: doc.materials, bandTypes: doc.bandTypes, hardwareTypes: doc.hardwareTypes, units: doc.units, extraFaults: (f) => featureTurned(f, plainFlat0), kept }),
+    evaluate: (res) => evaluateDesign(res, settings, { prepare: (d) => carryFromOriginal(d, base.plain), centre: false, preexisting, exact: designValues(from.design), exactAngles: angleRatiosOf(plainFlat0.boards), materials: doc.materials, bandTypes: doc.bandTypes, hardwareTypes: doc.hardwareTypes, units: doc.units, extraFaults: (f) => featureTurned(f, plainFlat0), kept, carried: carried0 }),
   }, signal, onProgress);
   // Document-level facts the model never sees travel with the result (hardware types and the project's own hardware too:
   // nothing in them names a part, hardware spec §6, refine-features spec §3.3); custom materials the result no longer uses

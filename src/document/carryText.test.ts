@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { carriedSummary } from './carryText';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID } from './bandModel';
 import { bandDesignFaults } from './bandDesignFaults';
+import { carriedFeatures } from './featureCarry';
 import { flatDocument } from './document';
 import { bandFaults } from './banding';
 import { ARCH, CARRIED_ARCH } from './curveFixtures';
 import { designToDocument } from './generated';
 import type { GeneratedPart } from './generated';
-import type { Board, BandType, ProfileCut, HoleRow, SloydDocument, StoredBoard } from './types';
+import type { Board, BandType, CurveCut, ProfileCut, HoleRow, SloydDocument, StoredBoard } from './types';
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
 const part = (name: string, at: [number, number, number], size: [number, number, number]): GeneratedPart =>
@@ -163,7 +164,10 @@ describe('a curved part\'s carried bands (AI-bands final review)', () => {
     const flat = flatDocument(r);
     expect(flat.boards[0]!.bands).toHaveLength(1);
     expect(bandFaults(flat.boards[0]!, flat.bandTypes).length).toBeGreaterThan(0);   // faulted, so the empty list is the skip's doing
-    expect(bandDesignFaults(flat, flat.units)).toEqual([]);
+    // Carried because the ORIGINAL was curved (AI-curves spec B1, B10), decided on it once; with no original (Generate) the
+    // same band on an arched part is authored and fed back.
+    expect(bandDesignFaults(flat, flat.units, carriedFeatures(o))).toEqual([]);
+    expect(bandDesignFaults(flat, flat.units)).toHaveLength(1);
   });
   it('a plain (uncurved) part\'s newly faulted edging is NOT counted: the profile alone is carried, so it only "stays measured" (faultKeys gate)', () => {
     const plainVeneer = (t: number): SloydDocument => ({ ...withExtra(docOf([part('Apron', [0, 0, 0], [30, 5, t])]),
@@ -188,5 +192,33 @@ describe('carriedSummary: a part\'s authored profiles are not carried (AI-profil
   it('beside a two-side run every profile is carried and named', () => {
     expect(carriedSummary(side([20, 4, 1], { profiles: [ONE_SIDE, PROFILE] }), docOf([])).notKept)
       .toEqual(["Side's edge profiles — no part named Side in the result."]);
+  });
+});
+
+describe('carriedSummary judges by the ORIGINAL\'s carried kinds (AI-curves spec B10)', () => {
+  const apron = (size: [number, number, number], extra: Partial<Board>) =>
+    ({ ...withExtra(docOf([part('Apron', [0, 0, 0], size)]), extra), bandTypes: [BUILT_IN_BAND] });
+  const veneer = [{ side: { across: 'width', from: 'min' }, type: BUILT_IN_BAND_ID }] as Board['bands'];
+  /** An L-shaped notch at the length-min / width-min corner: lines only, no preset reads it, so it is CARRIED. */
+  const L_NOTCH: CurveCut = { id: 'n1', through: 'thickness', uFrom: 'min', vFrom: 'min', start: [0, 0],
+    segments: [{ type: 'line', to: [4, 0] }, { type: 'line', to: [4, 1] }, { type: 'line', to: [2, 1] }, { type: 'line', to: [2, 2] }, { type: 'line', to: [0, 2] }, { type: 'line', to: [0, 0] }] };
+
+  it('an authored arch on a resized part makes no "check" line; a carried L-notch does', () => {
+    expect(flatDocument(apron([30, 5, 1], { curves: [L_NOTCH] })).boards[0]!.curves).toHaveLength(1);
+    expect(carriedSummary(apron([30, 5, 1], { curves: [ARCH] }), apron([30, 6, 1], { curves: [ARCH] })).check).toEqual([]);
+    expect(carriedSummary(apron([30, 5, 1], { curves: [L_NOTCH] }), apron([30, 6, 1], { curves: [L_NOTCH] })).check)
+      .toEqual(['Apron was resized — its curve stays measured from where it was placed; check it.']);
+  });
+
+  it('a plain banded part the model just arched: its edging is authored, so no "check" line, though the resize faults it', () => {
+    const r = apron([30, 5, 1], { curves: [ARCH], bands: veneer });
+    const b = flatDocument(r).boards[0]!;
+    expect(bandFaults(b, [BUILT_IN_BAND]).length).toBeGreaterThan(0);   // the premise: the edging is faulted on the result
+    expect(carriedSummary(apron([30, 5, 0.75], { bands: veneer }), r).check).toEqual([]);
+  });
+
+  it('an arched part\'s carried edging stays carried when the model drops the arch: still checked, and named', () => {
+    expect(carriedSummary(apron([30, 5, 0.75], { curves: [ARCH], bands: veneer }), apron([30, 5, 1], { bands: veneer })).check)
+      .toEqual(['Apron was resized — its edging no longer fits; see Properties.']);
   });
 });

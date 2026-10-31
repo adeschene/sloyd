@@ -49,6 +49,8 @@ export const NONE_CARRIED: CarriedFeatures = { curves: new Set(), profiles: new 
  * The ONE carried decision for readers that see only the result (AI-curves spec B1, B10), made once per Refine on the
  * ORIGINAL: a part's curves are carried when one has no design form (`curvesCarried`), its profiles when it had curves or a
  * run on two sides (`carriesProfiles`), its bands when it had curves and bands. By flat name, as `carryFromOriginal` matches.
+ * `profiles` names every part whose ORIGINAL had curves or a run on two sides, whether or not it has profiles: membership
+ * means "profiles here would be carried" (the model is shown none on that part), not "has carried profiles".
  */
 export function carriedFeatures(original: SloydDocument): CarriedFeatures {
   const boards = flatDocument(original).boards;

@@ -63,7 +63,7 @@ import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../un
  * the same flat wood (`stands`, B3): a bow or a full-length arch on its bottom edge is not on the floor. A curve-free
  * document takes every path above unchanged.
  */
-export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault';
+export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault' | 'curve-fault';
 export interface Violation {
   kind: ViolationKind;
   message: string;
