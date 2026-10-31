@@ -187,3 +187,50 @@ describe('dovetailLine: half-blind (half-blind spec §5.1, Global Constraints, v
       'Half-blind dovetails — 4 tails, 1:8, pins 6 mm at the narrow end, 12 mm deep, at the length max end; this part has the tails, each 30 mm wide at the end.');
   });
 });
+
+describe('dovetailLine: lipped (lipped fronts spec §5, Task 6, Global Constraints verbatim)', () => {
+  const lipped = (doc: SloydDocument = drawer()): SloydDocument => {
+    const plan = dovetailPlan(doc, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false, joint: 'lipped' });
+    if (typeof plan === 'string') throw new Error(plan);
+    return applyDovetails(doc, plan);
+  };
+  const HEAD = 'Lipped half-blind dovetails — 4 tails, 1:8, pins 1/4" at the narrow end, 1/2" deep, at the length max end';
+
+  // By hand (inv 23): the 3/4" front, Auto lap 1/4", Auto lip 1/4"; the rabbet is thickness − lap = 3/4 − 1/4 = 1/2" deep,
+  // on the face opposite `outside` (outside is max, so the rabbet is on the min face); the side's tails are as half-blind's.
+  it('the front has the pins: the lap, then the lip and its rabbet on the inside face; `<edges>` is empty', () => {
+    const front = part(lipped(), 'f');
+    const d = front.dovetails!.find((x) => x.end === 'max')!;
+    expect([d.lap, d.lip, d.outside]).toEqual([0.25, 0.25, 'max']);
+    expect(dovetailLine(front, d, IMPERIAL)).toBe(
+      `${HEAD}; this part has the pins, their narrow ends behind a 1/4" lap on its thickness max face; a 1/4" lip past the joint, rabbeted 1/2" deep on its thickness min face at this end.`);
+  });
+
+  it('the side has the tails: half-blind\'s tails line under the lipped head', () => {
+    const side = part(lipped(), 'l');
+    const d = side.dovetails!.find((x) => x.end === 'max')!;
+    expect(dovetailLine(side, d, IMPERIAL)).toBe(`${HEAD}; this part has the tails, each 1-3/16" wide at the end.`);
+  });
+
+  it('a half-blind entry beside it keeps its line, byte for byte (no lip clause)', () => {
+    const front = part(lipped(), 'f');
+    const { lip: _lip, ...hb } = front.dovetails!.find((x) => x.end === 'max')!;
+    expect(dovetailLine(front, hb, IMPERIAL)).toBe(
+      'Half-blind dovetails — 4 tails, 1:8, pins 1/4" at the narrow end, 1/2" deep, at the length max end; this part has the pins, their narrow ends behind a 1/4" lap on its thickness max face.');
+  });
+
+  it('metric (Review Focus 3): an 18 mm front prints a 6 mm lip, lap and 12 mm rabbet; the success note prints 6 mm', () => {
+    const mm = (v: number) => v / 25.4;
+    const h = mm(150), tS = mm(12), tFB = mm(18), iw = mm(300), id = mm(400);
+    const fb = (i: string, name: string, z: number) => createBoard({ id: i, name, posture: 'on-edge', rotation: 0, length: iw, width: h, thickness: tFB, position: [tS, 0, z] });
+    const sd = (i: string, name: string, x: number) => createBoard({ id: i, name, posture: 'on-edge', rotation: 90, length: id + 2 * tFB, width: h, thickness: tS, position: [x, 0, 0] });
+    const doc0: SloydDocument = { ...createDocument('Drawer'), units: METRIC, boards: [fb('f', 'Front', 0), fb('b', 'Back', id + tFB), sd('l', 'Side left', 0), sd('r', 'Side right', iw + tS)] };
+    const plan = dovetailPlan(doc0, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false, joint: 'lipped' });
+    if (typeof plan === 'string') throw new Error(plan);
+    expect(plan.notes[0]).toBe('Dovetailed 4 corners, lipped half-blind: 4 tails, 1:8, 6 mm lap, 6 mm lip on the ends.');
+    const front = part(applyDovetails(doc0, plan), 'f');
+    const d = front.dovetails!.find((x) => x.end === 'max')!;
+    expect(dovetailLine(front, d, METRIC)).toBe(
+      'Lipped half-blind dovetails — 4 tails, 1:8, pins 6 mm at the narrow end, 12 mm deep, at the length max end; this part has the pins, their narrow ends behind a 6 mm lap on its thickness max face; a 6 mm lip past the joint, rabbeted 12 mm deep on its thickness min face at this end.');
+  });
+});

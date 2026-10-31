@@ -208,3 +208,30 @@ describe('dovetailBenches: half-blind (half-blind spec §5.2)', () => {
     expect(bench!.pin.chain.map((c) => c.text)).toEqual(['6', '30', '6', '30', '6', '30', '6', '30', '6']);
   });
 });
+
+describe('dovetailBenches: lipped (lipped fronts spec §5, Task 6)', () => {
+  // Ruling C: ONE side whose two ends are a lipped end and a half-blind end of EQUAL tails depth (tP − lap = 1/2" both), so
+  // only the lip tells them apart (`layoutKey` keeps lipped and half-blind apart).
+  const lp = tails({ id: 'l', end: 'min', depth: 0.5, lap: 0.25, lip: 0.25 });
+  const hb = tails({ id: 'h', end: 'max', depth: 0.5, lap: 0.25 });
+
+  it('a lipped end and a half-blind end of equal depth are TWO benches', () => {
+    const benches = dovetailBenches(side([lp, hb]), IMPERIAL);
+    expect(benches.map((b) => b.ends)).toEqual(['one', 'one']);
+    expect(new Set(benches.map((b) => b.key)).size).toBe(2);
+  });
+
+  it('a side whose two ends are both lipped is ONE `both ends` bench', () => {
+    const benches = dovetailBenches(side([lp, { ...lp, id: 'l2', end: 'max' }]), IMPERIAL);
+    expect(benches).toHaveLength(1);
+    expect(benches[0]!.ends).toBe('both');
+    expect(benches[0]!.tail.labels.map((l) => l.text)).toContain(BENCH_BOTH_ENDS);
+  });
+
+  it('figure B of a lipped bench equals the half-blind figure B for the same numbers', () => {
+    const [l] = dovetailBenches(side([lp]), IMPERIAL);
+    const [h] = dovetailBenches(side([{ ...hb, end: 'min' }]), IMPERIAL);
+    expect(l!.pin).toEqual(h!.pin);
+    expect(l!.pin.lap).toBe(0.25);
+  });
+});

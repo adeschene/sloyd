@@ -172,20 +172,26 @@ export const DOVETAIL_REMOVE = 'Remove';
  * narrow end, the depth, the end; then the tails part's tail width at the end (`Te` from the ONE layout, on the part's own
  * joint line) or the pins part's narrow thickness face. Lengths through `formatLength` with the document's units (inv 52).
  */
-export function dovetailLine(b: Pick<Board, 'length' | 'width'>, d: Dovetail, units: Units): string {
+export function dovetailLine(b: Pick<Board, 'length' | 'width' | 'thickness'>, d: Dovetail, units: Units): string {
   // Half-blind (half-blind spec §5.1, Global Constraints, verbatim; copy review owed): the same numbers under the
   // `Half-blind` head, and the pins part's clause names the lap. One head, one tails clause for both kinds; an absent `lap`
   // (through) reads byte for byte as before.
-  const kind = d.lap === undefined ? 'Through' : 'Half-blind';
+  // Lipped (lipped fronts spec §5): a `lip` (only ever alongside a `lap`, on BOTH entries) swaps the head; the tails clause
+  // is shared, and the pins part adds the lip and its rabbet (`thickness − lap` deep, derived, on the inside face).
+  const kind = d.lap === undefined ? 'Through' : d.lip === undefined ? 'Half-blind' : 'Lipped half-blind';
   const head = `${kind} dovetails — ${d.count} ${tailWord(d.count)}, ${slopeText(d.slope)}, pins ${formatLength(d.pin, units)} at the narrow end, `
     + `${formatLength(d.depth, units)} deep, at the ${d.dim} ${d.end} end`;
   if (d.role === 'tails') {
     const Te = dovetailTailWidth(b[jointLineOf(d.dim)], d.count, d.pin);
     return `${head}; this part has the tails, each ${formatLength(Te, units)} wide at the end.`;
   }
-  return d.lap === undefined
-    ? `${head}; this part has the pins, their narrow ends on its thickness ${d.outside} face.`
-    : `${head}; this part has the pins, their narrow ends behind a ${formatLength(d.lap, units)} lap on its thickness ${d.outside} face.`;
+  if (d.lap === undefined) return `${head}; this part has the pins, their narrow ends on its thickness ${d.outside} face.`;
+  const lapped = `${head}; this part has the pins, their narrow ends behind a ${formatLength(d.lap, units)} lap on its thickness ${d.outside} face`;
+  if (d.lip === undefined) return `${lapped}.`;
+  const inside = d.outside === 'max' ? 'min' : 'max';
+  // `<edges>` is '' here (ends only): chunk 2's words (Task 10) join the end of this sentence.
+  const edges = '';
+  return `${lapped}; a ${formatLength(d.lip, units)} lip past the joint, rabbeted ${formatLength(b.thickness - d.lap, units)} deep on its thickness ${inside} face at this end${edges}.`;
 }
 
 /** The bench drawings' words (spec §5.2, Global Constraints; built in `dovetailBench.ts`, measured there as labels, inv 19).

@@ -324,6 +324,13 @@ describe('joint key lines (joint callouts spec §3, §4, §6)', () => {
     expect(new Set(texts(dovetailedDrawer({ count: 1 })))).toEqual(new Set(['Through dovetails, 1 tail, 1:8']));
   });
 
+  it('a lipped corner\'s two parts print one head: lipped fronts spec §5 (Global Constraints, verbatim)', () => {
+    const texts = (doc: SloydDocument, u = IMPERIAL) => partsOf(doc).flatMap((b) => jointTexts(b, 'dovetail', u));
+    const lipped = dovetailedDrawer({ joint: 'lipped', lap: 0.25, lip: 0.25 });
+    expect(new Set(texts(lipped))).toEqual(new Set(['Lipped half-blind dovetails, 3 tails, 1:8, 1/4" lap, 1/4" lip']));
+    expect(new Set(texts(lipped, MM))).toEqual(new Set(['Lipped half-blind dovetails, 3 tails, 1:8, 6 mm lap, 6 mm lip']));
+  });
+
   it('a faulted dovetail keys with the suffix', () => {
     const f = partsOf(dovetailedDrawer()).find((b) => b.id === 'f')!;
     const ds = dovetailsOf(f);
