@@ -11,15 +11,15 @@ Ordered by what I would actually do first.
 
 Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636.
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637.
 
 ## Feature-sized set (moved from CLAUDE.md)
 
 Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-line summary), with the by-eye list that followed the "Owed to the user" bullet.
 
 - **Feature-sized (need a spec):** 253 and 265 (schema bumps); 257, 268, 270, 271, 274; 404–407 (hardware); angle cuts
-  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 457, 458, 460; square-set legs 470, 471; box joints 485 (and both dovetail kinds), 486–490, 492;
-  dovetails 498–503; half-blind 516 (rabbeted and overlay fronts); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 34 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
+  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 458, 460; square-set legs 470, 471; box joints 485 (and both dovetail kinds), 486–490, 492;
+  dovetails 498–501, 503; half-blind 516 (rabbeted and overlay fronts); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 34 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
 
 By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial).
 
@@ -7469,6 +7469,7 @@ segments in `drawView`, and `drawingIdentity` kept green (tags never change a se
 letter (ruling T6a).
 **Status:** open (feature; ask first).
 **Status:** built 2026-10-31 on branch `joint-callouts` (joint callouts spec `2026-10-31-sloyd-joint-callouts-design.md`): a tenon's own edges and silhouettes carry `<part>:tenon:<id>` (a mitered tip keeps its miter's, T6a) and it keys `Round tenon <d> dia × <L> long`, true across its axis; a buried tenon keys on its hidden lines. Closes when the live pass and deploy land.
+**Status:** closed 2026-10-31: DEPLOYED as `c96a1985` (`index-DzHegPcG.js`); live check `docs/browser-verification-joint-callouts.md`.
 
 **458. Wedges, wedge kerfs and pins through a round tenon (spec §2 non-goal).** Staked work wedges the tenon in a kerf from the top
 (the wedge across the grain of the seat) and some joints are pinned or drawbored. None is modelled: a tenon is a plain cylinder, and
@@ -7925,6 +7926,7 @@ needs the recipe, `choose.ts` and the design form's words (fu 322: a new design-
 no tag: `drawView` tags no dovetail segment). A callout would name the slope and count beside the corner.
 **Status:** open (feature-sized).
 **Status:** built 2026-10-31 on branch `joint-callouts` (joint callouts spec): a built dovetail's edges carry `<part>:dovetail:<id>` by its zone, and it keys `Through dovetails, <N> tails, 1:<s>` / `Half-blind dovetails, …, <lap> lap` — no role words, so a corner's two parts share one letter; box joints the same (`Box joint, <N> fingers <w> wide`). Closes when the live pass and deploy land.
+**Status:** closed 2026-10-31: DEPLOYED as `c96a1985` (`index-DzHegPcG.js`); live check `docs/browser-verification-joint-callouts.md`.
 
 **503. A box joint and a dovetail on one part (spec §3.6, §11).** A part with box joints refuses dovetails and a dovetailed part refuses Box
 joint the corners (the plain-stock sentences). A drawer whose back is box-jointed and front dovetailed would need the two planners to share
@@ -8911,3 +8913,19 @@ or keep the original's `from` through the turn.
 - **Task 10.** No test removes one of two arches on one edge (the in-order pairing).
 - **Task 11.** The prompt pins are substring-only (no ordering).
 **Status:** open (record-only).
+
+## From the joint callouts round (fu 457, 502) — 2026-10-31
+
+**637. Joint callouts: the build's deferred minors (final review).** (1) The dovetail drawing test does not bound
+dovetail-tagged segments to the joint's zone (over-tagging inside a part is caught only by the box test's bound). (2) No metric
+test for the box-joint key line (`formatLength` throughout; tenon and half-blind are covered in metric). (3) No `planKeys` test
+that a FAULTED dovetail lands in `notShown` (only the tenon's; the same `builtDovetails`/`dovetailFaults` decider). (4) Spec A3
+overstates: a part with ANY stored cut runs `fingerSets` once per view and once in the keys (cheap: cuts × 4 ends), not only a
+box-jointed one.
+**Status:** open (record-only).
+
+**638. Joint callouts: two same-letter tags at each corner (owed by eye).** A dovetailed or box-jointed corner's two parts key
+separately; their anchors come from different part centres, so they rarely fall within a tag's diameter and do not merge. Each
+drawer corner shows two `A` tags close together (Plan's corners nearly touch). Accepted by the spec (§3); whether it reads as
+clutter is the user's call — a remedy would merge same-letter tags of one CORNER, not by distance.
+**Status:** open (by eye, the user's).

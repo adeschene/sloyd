@@ -35,9 +35,9 @@ What it does today is listed round by round in `docs/rounds.md`.
 
 ## Status
 
-- **Production: `63354e04`, bundle `index-u1WGoxcq.js`, CSS `index-CgFrzHxN.css`, SCHEMA 33** (AI curves, fu 363;
+- **Production: `c96a1985`, bundle `index-DzHegPcG.js`, CSS `index-CgFrzHxN.css`, SCHEMA 33** (joint callouts, fu 457 and 502;
   deployed 2026-10-31; earlier rounds: `docs/rounds.md`).
-- **Rollback:** no schema change this round: `534eb37c` (`index-DwAX22kc.js`) is free. The nearest refusing boundary is unchanged, `4635ae34` (`index-SdbOfA5n.js`, schema 32): it refuses every project saved at 33 —
+- **Rollback:** no schema change this round: `63354e04` (`index-u1WGoxcq.js`) is free. The nearest refusing boundary is unchanged, `4635ae34` (`index-SdbOfA5n.js`, schema 32): it refuses every project saved at 33 —
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-10-31):** owed: the list below. Then the feature-sized list, ask first.
 - **The deployed commit always trails `HEAD`**: a deploy's own record is committed after it.
@@ -573,19 +573,19 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–636). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–638). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 
 - **Feature-sized (need a spec):** the set (schema bumps 253, 265; hardware 404–407; angle cuts, holes, curves 364–366, banding, splayed legs, stretchers, round tenons, square-set legs, box joints, dovetails, half-blind, weight, stretch, glue-ups, cam-and-bolt, counterbores, construction lines, selectable guides) with each number and its ask-first marks: `docs/follow-ups.md`, "Feature-sized set (moved from CLAUDE.md)". Ask first for any marked so.
 - **Owed to the user, not code:** by eye — counterbores (listed in its spec's *Amended (build)* block), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
-  (Brave, metric margin), 402(2); paid runs 172, 177. 336's grain seam waits for a texture/shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
+  (Brave, metric margin), 402(2), joint callouts; joint callouts' corner tags (638) and spec Amended (build) A1–A3; paid runs 172, 177. 336's grain seam waits for a texture/shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **Open by decision:** 585 (guide points stay delete-and-replace, fu 130), 147, 163's residue (do not re-open unasked), 176, 207, 225,
   232, 241, 295, 315 (needs 232), 349 (ask first), 389 (ask first), 393(2) (left as is 2026-10-19), 396, 397 and 408 (only
   when a real project needs it), 417 (ask first), 431 (left as is 2026-10-23; do not re-open unasked). Record-only: 401, 403, 409, 413 (ask first), 414, 418, 420–428, 429 (ask first), 433 (ask first), 434, 435.
-- **Open, per round:** the triage by round (splayed legs through AI curves; ask first: placed dimensions 615–624 and 629, AI curves 630, 631, 633, 634) moved to `docs/follow-ups.md`, "Open, per round (index)", 2026-10-31.
+- **Open, per round:** the triage by round (splayed legs through joint callouts; ask first: placed dimensions 615–624 and 629, AI curves 630, 631, 633, 634; by eye: 638) moved to `docs/follow-ups.md`, "Open, per round (index)", 2026-10-31.
 - **Read before touching:** 26a before the viewport (software GL hides shader behaviour); invs 38, 41 and fu 180–206
   before `generate/joints/`; 322 before any `DESIGN_SCHEMA` change (one live compile); 76 (hatch vs cross-hatch: the
   legend carries it).

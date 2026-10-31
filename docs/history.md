@@ -7802,3 +7802,23 @@ Process notes for the next live session:
 - **One unexplained loader throw.** A read-only `migrateDocument` sweep threw a `TypeError` on 3 of 15 stored projects on its first
   run only. Three later sweeps (one after the live runs) loaded all 15, and nothing was writing. It was never reproduced; watch
   for it.
+
+## Joint callouts on the Plans sheet (fu 457, 502, 2026-10-31, merge `c96a1985`, no schema change; deployed `c96a1985`, `index-DzHegPcG.js`)
+
+Chosen from the residue once every feature gap had shipped. The user skipped the brainstorm questions, so the spec's seven calls
+were Claude's: role-free key lines so a corner shares one letter, a box joint keyed by `dim-end`, true directions (tails and box
+joints face-on, pins end-on, tenons side-on), no shoulder distance in the tenon line, the socket keyed separately, faulted joints in
+the Not-shown note, and the end face's outline counted in a box joint's zone. Built inline (executing-plans), four tasks.
+
+- **The spec's dovetail mechanism could not work.** It assumed a dovetail's edges carry their view curve's id; `curveDrawEdges`
+  gives ids only to ARC chords, and a dovetail is all straight lines. Dovetails are tagged by zone instead, like box joints
+  (Amended A1).
+- **The reason given for that ruling was wrong, and the final review caught it.** The ledger said nothing else can sit in a
+  dovetail's zone; `cutRunsThrough` allows exactly the drawer-bottom groove, and a finger zone refuses no cut. A groove's edges
+  took the joint's tag until `zoneTag` declined edges on another cut's region (a finger set's own notches being its `cutIds`).
+  The hole-row test the plan supplied could not fail (hole lines never pass through `zoneTag`); groove tests replaced it.
+- **Two plan-supplied tests were too broad or too weak.** The "shoulder ring" test caught the leg's own square shoulder edge
+  (A2), and the upright buried tenon could not catch a dropped true direction, because the fallback's tie order also lands on
+  Front. A rung along Z, true in Side, does.
+- **Live**, in the user's Chrome over four projects made through the storage seam (`activate: false`): every check passed. Each
+  drawer corner shows two same-letter tags close together (fu 638, the user's eye).
