@@ -8,6 +8,7 @@ import { checkDesign, contactSolids, type Box, type DesignLimits } from './desig
 import { dovetailsOf } from './dovetailModel';
 import { builtDovetails } from './dovetails';
 import { fingerSets } from './boxJoints';
+import { fingerSetLine } from './boxJointText';
 import { boardBodies, bodyVolume, boardEdges } from './bodies';
 import { catalogOf } from './materials';
 import { weightOf } from './weight';
@@ -362,6 +363,36 @@ describe('the readers on kept-overlap case A: drawView and the cut list (spec §
     expect(row.setup).toContain(curves[0]);
     expect(row.setup).toContain(dovetailLine(b, dovetailsOf(b)[0]!, units));
     expect(row.setup).toHaveLength(2);
+  });
+});
+
+/** The box-joint twin of case A (`jointOverlap.test.ts`' case E): case 6 (five hand-cut fingers at length max, ARCH) shortened
+ *  to 27 1/2" by a Properties resize, which brings the arch's sliver into the finger zone (the notch at width [0, 1]). */
+function keptOverlapBox(): Board {
+  setup(docOf([{ ...featuredCases()[5]!.both, id: 'a', name: 'Apron' }]));
+  expect(s().updateBoard('a', { length: 27.5 })).toBeUndefined();
+  const b = part('a');
+  expect(fingerSets(b)).toHaveLength(1);
+  return b;
+}
+
+describe('the readers on the box-joint kept overlap: drawView and the cut list (final review item 3)', () => {
+  it.each([['Front', FRONT], ['Side', SIDE], ['Plan', TOP]] as const)('drawView (%s): no throw; every drawn segment of the part lies on its edges', (_n, view) => {
+    const b = keptOverlapBox();
+    const d = drawView([b], view);
+    const segs = [...d.visible, ...d.hidden].filter((sg) => sg.part === b.id);
+    expect(segs.length).toBeGreaterThan(0);
+    expect(offEdges(segs, edgeLines(b, view))).toEqual([]);
+  });
+
+  it('the cut list row prints the curve\'s line and the finger set\'s line', () => {
+    const b = keptOverlapBox();
+    const units = s().doc.units;
+    const row = buildCutList(flatDocument(s().doc)).groups.flatMap((g) => g.rows).find((r) => r.names.includes('Apron'))!;
+    const curves = curveLines(b, units);
+    expect(curves).toHaveLength(1);
+    expect(row.setup).toContain(curves[0]);
+    expect(row.setup).toContain(fingerSetLine(fingerSets(b)[0]!, units));
   });
 });
 

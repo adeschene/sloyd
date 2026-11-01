@@ -155,3 +155,23 @@ describe('the readers on a kept overlap (spec §4.2 STOP rule; expectKeptOverlap
     expectKeptOverlap(c, box([19.5, 20], [0, 5], [0.375, 0.45]));
   });
 });
+
+/** Box-joint twin of `stripped`: a finger set is ordinary cuts (inv 61), so `joint` is `both` without its curves (the finger
+ *  cuts kept), `feature` is `both` without its cuts (the arch kept), `plain` neither. */
+function strippedBox(name: string, both: Board): FeaturedCase {
+  const joint: Board = { ...both, curves: [] };
+  const feature: Board = { ...both, cuts: [] };
+  return { name, plain: { ...joint, cuts: [] }, joint, feature, both };
+}
+
+describe('the readers on the box-joint kept overlap (spec §4.2 STOP rule; final review item 3)', () => {
+  it('E: case 6 shortened to 27 1/2" (the arch\'s sliver in the notch at width [0, 1])', () => {
+    setup([{ ...featuredCases()[5]!.both, id: 'a', name: 'Apron' }]);
+    s().updateBoard('a', { length: 27.5 });
+    const c = strippedBox('E', part('a'));
+    expect(fingerSets(c.both)).toHaveLength(1);                                       // premise: the fingers still read
+    expect(c.both.cuts.some((k) => k.offset === 0 && k.width === 1)).toBe(true);      // the notch under the arch's sliver
+    expectKeptOverlap(c, box([26.75, 27], [0, 0.07], [0, 0.75]));
+  });
+});
+
