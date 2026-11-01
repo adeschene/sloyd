@@ -13,7 +13,7 @@ import {
 } from './cornerPlan';
 import {
   BOX_NO_CORNER, BOX_WIDTH_POSITIVE, boxContainers, boxCutInTheWay, boxHeights, boxHoleInTheWay, boxIgnored, boxJointedLines,
-  boxLengthLine, boxLinkedDisagree, boxLinkedMate, boxLinkSplit, boxMirrored, boxPlainStock, boxThreeWay, boxTooShort,
+  boxLengthLine, boxLinkedDisagree, boxLinkedMate, boxLinkSplit, boxMirrored, boxPlainStock, boxStaggered, boxThreeWay, boxTooShort,
   boxTwoCorners, type BoxFeature,
 } from './boxJointText';
 
@@ -226,7 +226,7 @@ const BOX_COPY: CornerCopy<BoxFeature> = {
   noCorner: BOX_NO_CORNER, mirrored: boxMirrored, containers: boxContainers, heights: boxHeights, twoCorners: boxTwoCorners,
   threeWay: boxThreeWay, plainStock: boxPlainStock, cutInTheWay: boxCutInTheWay, holeInTheWay: boxHoleInTheWay,
   linkedMate: boxLinkedMate, linkedDisagree: boxLinkedDisagree, linkSplit: boxLinkSplit, ignored: boxIgnored,
-  length: boxLengthLine,
+  length: boxLengthLine, staggered: boxStaggered,
 };
 
 /** Box joints as a corner joint kind (`JointKind`), for the typed width and Swap fingers. */

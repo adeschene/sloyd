@@ -900,6 +900,17 @@ describe('boxJointPlan: refusals (each leaves the document unchanged)', () => {
     refuses(docOf(parts), DRAWER_IDS, 'Front and Side left must be the same height along the joint.');
   });
 
+  it('uneven corners stay refused for box joints until they opt in (uneven corners Task 3 pin): taller, shorter, staggered', () => {
+    // A Front 1" taller above, one 1/2" taller below and above, and a staggered pair (the Front up 1/2", Side left down 1/2"):
+    // the heights sentence byte for byte, for any uneven pair, the document untouched.
+    const sentence = 'Front and Side left must be the same height along the joint.';
+    const patched = (f: Partial<Board>, l: Partial<Board> = {}) =>
+      docOf(drawerParts('butt').map((b) => (b.id === 'f' ? { ...b, ...f } : b.id === 'l' ? { ...b, ...l } : b)));
+    refuses(patched({ width: 5 }), DRAWER_IDS, sentence);
+    refuses(patched({ width: 5.5, position: [T, -0.5, 0] }), DRAWER_IDS, sentence);
+    refuses(patched({ position: [T, 0.5, 0] }, { position: [0, -0.5, 0] }), DRAWER_IDS, sentence);
+  });
+
   it('one end meeting two parts', () => {
     const parts = drawerParts('butt');
     const l2 = { ...parts[2]!, id: 'l2', name: 'Side left 2' };

@@ -26,8 +26,25 @@ const EPS = 1e-9;
 /** One part end in one corner: the world axis `k` it runs along into the corner, the world side its end faces, the
  *  other part's OUTSIDE face on `k` (`far`) and the other part's thickness (the joint's depth). */
 export interface CornerEnd { part: Board; k: number; side: -1 | 1; far: number; depth: number }
-/** A corner: its two ends (in selection order) and the joint line `J`, the third world axis. */
-export interface Corner { ends: [CornerEnd, CornerEnd]; J: number }
+/** A corner: its two ends (in selection order) and the joint line `J`, the third world axis. `uneven` (uneven corners
+ *  spec §3.1): present only on an uneven corner of a kind with `unevenCorners`, set by step 3 before any hook runs. */
+export interface Corner { ends: [CornerEnd, CornerEnd]; J: number; uneven?: Uneven }
+
+/**
+ * An uneven corner (uneven corners spec §3.1, plan Global Constraints), in WORLD terms on the joint line `J`: side `hi`'s J
+ * span (less its stored J lips, as the heights test reads it) contains the other side's, which is the `shared` span the
+ * joint is laid out over; `below` and `above` are how far Hi runs past it at J's world min and max, each exactly `0` when
+ * 1e-9 or less (at least one is more).
+ */
+export interface Uneven { hi: 0 | 1; shared: [number, number]; below: number; above: number }
+
+/** Hi's plain margins part-local (uneven corners spec §3.3, plan Global Constraints): `[below, above]` on the part's own J
+ *  min and max when its J min faces world min (`endFacing`), else swapped; each key present only when more than 1e-9.
+ *  `hi` is Hi's world board (a moved clone turns as its original). Box joints reuse it (Task 8). */
+export function unevenMargins(hi: Board, J: number, u: Uneven): { plainMin?: number; plainMax?: number } {
+  const [mn, mx] = endFacing(hi, J, -1) === 'min' ? [u.below, u.above] : [u.above, u.below];
+  return { ...(mn > EPS ? { plainMin: mn } : {}), ...(mx > EPS ? { plainMax: mx } : {}) };
+}
 
 /** One jointed end's run-out, in part terms: the run dimension `d` and its end, the move (`k`, `side`, the new size,
  *  `far`) and the depth. Kind-free: what a kind adds at the end is the kind's (`JointKind.addAt`). Replayed on a Shape's
@@ -65,6 +82,12 @@ export interface CornerCopy<F extends string> {
   mirrored(part: string): string;
   containers(a: string, b: string): string;
   heights(a: string, b: string): string;
+  /** A candidate corner neither of whose J spans contains the other's (uneven corners spec §3.1): read only for a kind with
+   *  `unevenCorners`, in place of `heights`. */
+  staggered(a: string, b: string): string;
+  /** The success note's line for an uneven corner (uneven corners spec §5.3): `hi` runs `below` / `above` (world, on J;
+   *  each exactly 0 when none) past `lo`; `vertical` when J is world Y. Optional: a kind without it gets no such line. */
+  plain?(hi: string, lo: string, below: number, above: number, units: Units, vertical: boolean): string;
   twoCorners(part: string): string;
   threeWay(part: string): string;
   plainStock(part: string, f: F | 'lean'): string;
@@ -117,6 +140,10 @@ export interface CornerCopy<F extends string> {
  *   `side`'s part: its world J faces end EXACTLY at the other part's J span widened by `below` and `above` (step 4b), or
  *   null (no J lips stored and none new: nothing moves), or a refusal sentence. Every corner of one part gives the same
  *   answer once `agree` has passed (a kind's agreement carries every case where they would differ).
+ * - `unevenCorners` (optional; uneven corners spec §3.1): the kind takes an UNEVEN corner, one part's J span (less its
+ *   stored J lips) containing the other's: step 3 records it on the corner (`Corner.uneven`) instead of refusing, and a
+ *   staggered pair refuses with `copy.staggered`. The kind lays its joint out over `uneven.shared` and leaves Hi's wood past it
+ *   plain (`unevenMargins`). Without it every uneven pair refuses with `copy.heights`, exactly as before.
  */
 export interface JointKind<P, F extends string = string> {
   copy: CornerCopy<F>;
@@ -131,16 +158,20 @@ export interface JointKind<P, F extends string = string> {
   agree?(corners: readonly Corner[], doc: SloydDocument, nameOf: (b: Board) => string): string | null;
   storedJLips?(b: Board, J: number): [number, number];
   jLips?(c: Corner, doc: SloydDocument, nameOf: (b: Board) => string): { side: 0 | 1; below: number; above: number } | null | string;
+  unevenCorners?: true;
 }
 
 /** The planned corners. `parts` maps every jointed WORLD part (its occurrence id) to its full new world board; another
  *  placement of a definition follows through the write-back (inv 46). A Shape's users all carry the Shape's ONE new set
- *  of shared fields, read through their own flags. `lengths` and `ignored` are success-note lines, in part order. */
+ *  of shared fields, read through their own flags. `lengths` and `ignored` are success-note lines, in part order; `plain`
+ *  (uneven corners spec §5.3) one `copy.plain` line per uneven corner, in corner order, which each kind places after its
+ *  jointed line(s) and before `lengths`. */
 export interface CornerPlan<P> {
   parts: Map<string, Board>;
   corners: { a: string; b: string; plan: P }[];
   ignored: string[];
   lengths: string[];
+  plain: string[];
 }
 
 /** The phase order (box-joints spec, Amended 2026-10-27): the part whose run axis comes first in Z, X, Y takes the
@@ -331,8 +362,10 @@ function shapeFields(s: Shape): Omit<Shape, 'id'> {
  * 3. The candidate corners (spec §3.1: thickness axes perpendicular and each end in the other's slab, to `TOUCH`); none
  *    refuses. A leaning candidate refuses with the plain-stock lean sentence. Per candidate: its parts in different
  *    containers, then a different span along `J` (1e-9; each part's span less its STORED J lips, `kind.storedJLips`,
- *    lipped fronts spec §3.5: nothing else, so a flush part taller than the other still refuses). Then one end in two
- *    corners, then a part jointed at ends of two different dimensions (no three-way corners).
+ *    lipped fronts spec §3.5: nothing else, so a flush part taller than the other still refuses). For a kind with
+ *    `unevenCorners` (uneven corners spec §3.1) a span CONTAINING the other (each end inside to 1e-9) is no refusal: the
+ *    corner is uneven (`Corner.uneven`); only a staggered pair refuses (`copy.staggered`). Then one end in two corners, then
+ *    a part jointed at ends of two different dimensions (no three-way corners).
  *    (A candidate end with a stored lip is judged `lip` back from its face: `kind.storedLip`.)
  * 3a. Per corner, then per side (0, 1), the kind's `inset` then its `outset` when it has them (a string refuses); then per
  *    corner the kind's `jLips` (a string refuses); then, once, the kind's `agree` over every corner (a string refuses). All
@@ -384,10 +417,20 @@ export function planCorners<P, F extends string>(
     const leaning = ends.find((e) => leans(e.part));
     if (leaning) return copy.plainStock(nameOf(leaning.part), 'lean');
   }
-  for (const { ends: [ea, eb], J } of corners) {
+  for (const c of corners) {
+    const { ends: [ea, eb], J } = c;
     if (parentPath(ea.part.id) !== parentPath(eb.part.id)) return copy.containers(nameOf(ea.part), nameOf(eb.part));
     const [sa, sb] = [heightOn(ea.part, J, kind), heightOn(eb.part, J, kind)];
-    if (Math.abs(sa[0] - sb[0]) > EPS || Math.abs(sa[1] - sb[1]) > EPS) return copy.heights(nameOf(ea.part), nameOf(eb.part));
+    if (Math.abs(sa[0] - sb[0]) > EPS || Math.abs(sa[1] - sb[1]) > EPS) {
+      if (!kind.unevenCorners) return copy.heights(nameOf(ea.part), nameOf(eb.part));
+      // Uneven corners spec §3.1: one span containing the other (each end inside to 1e-9) is an uneven corner, else staggered.
+      const contains = (h: [number, number], l: [number, number]) => h[0] <= l[0] + EPS && h[1] >= l[1] - EPS;
+      const hi: 0 | 1 | null = contains(sa, sb) ? 0 : contains(sb, sa) ? 1 : null;
+      if (hi === null) return copy.staggered(nameOf(ea.part), nameOf(eb.part));
+      const [h, l] = hi === 0 ? [sa, sb] : [sb, sa];
+      const zeroed = (v: number) => (v <= EPS ? 0 : v);
+      c.uneven = { hi, shared: [l[0], l[1]], below: zeroed(l[0] - h[0]), above: zeroed(h[1] - l[1]) };
+    }
   }
   const endsOf = new Map<string, CornerEnd[]>();   // world id -> its jointed ends, corner order
   for (const c of corners) for (const e of c.ends) endsOf.set(e.part.id, [...(endsOf.get(e.part.id) ?? []), e]);
@@ -590,6 +633,13 @@ export function planCorners<P, F extends string>(
     }
   }
   const ignored = sel.filter((b) => !endsOf.has(b.id)).map((b) => copy.ignored(nameOf(b)));
+  // One plain-wood line per uneven corner (uneven corners spec §5.3), in corner order, naming Hi then Lo.
+  const plain: string[] = [];
+  for (const { ends, J, uneven } of corners) {
+    if (uneven === undefined || !copy.plain) continue;
+    const [hi, lo] = [ends[uneven.hi].part, ends[uneven.hi === 0 ? 1 : 0].part];
+    plain.push(copy.plain(nameOf(hi), nameOf(lo), uneven.below, uneven.above, doc.units, J === 1));
+  }
 
   // The link post-condition (box joints Spec difference 3 revised): every Shape with two or more users keeps them all.
   const after = writeCorners(doc, parts);
@@ -603,7 +653,7 @@ export function planCorners<P, F extends string>(
     }));
     if (now.size > 1) return copy.linkSplit(users.map(nameOf));
   }
-  return { parts, corners: out, ignored, lengths };
+  return { parts, corners: out, ignored, lengths, plain };
 }
 
 /** Write planned corners (box joints Spec difference 3 revised): `writeBackParts`, one `{ before, after }` per planned

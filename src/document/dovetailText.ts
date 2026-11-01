@@ -12,12 +12,13 @@ import { formatLength, type Units } from '../units/length';
  */
 
 /** The corner planner's shared sentences (`cornerText.ts`): no corner, a selected part in no corner, different heights
- *  along the joint, one end in two corners, different containers, a Shape mate not jointed at the matching end, and the
- *  length line. */
+ *  along the joint, one end in two corners, different containers, a Shape mate not jointed at the matching end, the
+ *  length line, the height line, and (uneven corners spec §3.1, §5.3) the staggered sentence and the plain-wood line. */
 export {
   NO_CORNER as DOVETAIL_NO_CORNER, cornerIgnored as dovetailIgnored, cornerHeights as dovetailHeights,
   cornerTwoCorners as dovetailTwoCorners, cornerContainers as dovetailContainers, cornerLinkedMate as dovetailLinkedMate,
-  cornerLengthLine as dovetailLengthLine, cornerHeightLine as dovetailHeightLine,
+  cornerLengthLine as dovetailLengthLine, cornerHeightLine as dovetailHeightLine, cornerStaggered as dovetailStaggered,
+  cornerPlainLine as dovetailPlainLine,
 } from './cornerText';
 
 /** The slope as the user reads it: `1:8`. */

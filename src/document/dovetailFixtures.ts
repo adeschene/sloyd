@@ -68,7 +68,12 @@ export function expectPartition(tails: Board, pins: Board, box: WorldBox) {
   expect(Math.abs(total - V) / V).toBeLessThanOrEqual(1e-9);
   // The tails entry of THIS corner: its depth is the pin part's thickness, less the lap on a half-blind corner (exact: the
   // builder writes `pins.thickness - lap`, and `pins.thickness - 0` is `pins.thickness`).
-  const t = builtDovetails(tails).find((d) => d.role === 'tails' && d.depth === pins.thickness - (d.lap ?? 0))!;
+  // The entry at the box's end of the run (uneven corners Task 3: a side with an even corner at one end and an uneven one at
+  // the other carries two tails entries of the same depth over different spans); on every even caller both read the same.
+  const centre = [0, 1, 2].map((i) => (box.min[i]! + box.max[i]!) / 2);
+  const at = localOf(tails, centre);
+  const t = builtDovetails(tails).find((d) => d.role === 'tails' && d.depth === pins.thickness - (d.lap ?? 0)
+    && (d.end === 'max' ? at[d.dim] > tails[d.dim] / 2 : at[d.dim] < tails[d.dim] / 2))!;
   const [j0, j1] = dovetailSpan(tails, t);
   const { Te } = dovetailLayout(j1 - j0, t.count, t.slope, t.pin);
   const expected = t.count * (Te - t.depth / t.slope) * t.depth * tails.thickness;

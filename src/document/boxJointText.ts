@@ -12,10 +12,12 @@ import { fingerAtMaxOf } from './fingerParity';
 /** The sentences box joints share with every corner joint (moved unchanged to `cornerText.ts`), under their old names:
  *  no corner (spec §3.1), a selected part in no corner, different heights along the joint, one end in two corners,
  *  different containers (spec §6; no selection reaches it, Spec difference 1), a Shape mate not jointed at the matching
- *  end (spec §6), and the length line. */
+ *  end (spec §6), the length line, and the staggered sentence (uneven corners spec §3.1: `CornerCopy` requires it; box
+ *  joints take no uneven corner yet, so the planner never returns it for them). */
 export {
   NO_CORNER as BOX_NO_CORNER, cornerIgnored as boxIgnored, cornerHeights as boxHeights, cornerTwoCorners as boxTwoCorners,
   cornerContainers as boxContainers, cornerLinkedMate as boxLinkedMate, cornerLengthLine as boxLengthLine,
+  cornerStaggered as boxStaggered,
 } from './cornerText';
 
 /** A part jointed at ends of two different dimensions (no three-way corners, spec §3.1; wording for copy review). */
