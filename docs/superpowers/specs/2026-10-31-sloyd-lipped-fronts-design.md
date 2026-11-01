@@ -407,3 +407,6 @@ commit; records in inv 62 (its Lipped clause), inv 38, 40 and 44's dovetail clau
   `'lip'` (Task 1) and `'lipEdges'` (Task 8), HB-R2's precedent; the version-number assertions in 13 files (Task 2: current 33 → 34,
   "newer file" fixtures 34 → 35, the v26 test's expected `"version":33` string); `Dovetails.test.tsx`' Joint select test reads four options
   with `Lipped` (Task 4). Every other existing test passes unedited. *Cost if wrong:* none.
+- **LF-R18 (final review) — the J move is announced:** a part whose size along the J axis changes gets `<part> is now <x> taller.` or
+  `… shorter.` right after its length line (`CornerCopy.height`, `cornerHeightLine`), as every other run-out resize is. *Cost if wrong:* one
+  string (copy review, fu 643).
