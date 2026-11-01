@@ -418,7 +418,7 @@ export function Profiles({ board: stored }: { board: Board }) {
   // and units, not per render (a resize drag renders every frame; up to 8 edges × 5 kinds).
   // On a corner-jointed part (JF-SD14), the first FITTING edge the store would take (`clearPlacement`, the store's own decider,
   // judged on the stored part); none clear, the first fitting edge (refused on Add as before). A plain part: the first fit.
-  const jointed = jointZones(stored).length > 0;
+  const jointed = useMemo(() => jointZones(stored).length > 0, [stored]);   // once per stored part, never per render
   const items = useMemo(() => PROFILE_KINDS.flatMap((kind) => {
     const edges = jointed
       ? [clearPlacement(stored, bandTypes, PRESET_EDGES.filter((e) => { const c = defaultProfile(board, kind, e); return !!profileFields(c) && fits(c); }),
