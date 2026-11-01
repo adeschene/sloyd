@@ -18,6 +18,7 @@ import {
   dovetailHeights, dovetailHoleInTheWay, dovetailIgnored, dovetailLengthLine, dovetailHeightLine, dovetailLinkedDisagree, dovetailLinkedMate,
   dovetailLinkSplit, dovetailMirrored, dovetailMoveClear, dovetailPlainStock, dovetailTailsOn, dovetailThreeWay, dovetailTooNarrow,
   DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, dovetailLipMixing, dovetailLipsDisagree, dovetailSwapLip, dovetailTooShort, dovetailTooThin,
+  dovetailLipsOnTaller, dovetailStoredLipsUneven, dovetailTailsTaller, dovetailTailsTallerLipped,
   dovetailTopNotUp, dovetailTwoCorners, lipWhere, dovetailStaggered, dovetailPlainLine, type DovetailFeature,
 } from './dovetailText';
 
@@ -546,6 +547,11 @@ function storedCorner({ ends }: Corner) {
  *   flips it.
  * - FIRST, for every Joint: a re-plan whose stored PINS entry has a lip, and whose new tails side is that part (Swap),
  *   refuses with the Swap sentence naming it (lipped fronts spec §4: converting first returns its ends to the box).
+ * - Then, on an uneven corner (`c.uneven`; uneven corners spec §3.4, §3.5), before the kind branch: a half-blind or lipped
+ *   corner whose TAILS part is Hi refuses (the tails-taller sentence; its stored-lipped form on a re-plan whose stored pins
+ *   entry has a lip, where Swap itself refuses); then a pin part with STORED J lips refuses whatever the Joint (the
+ *   stored-lips sentence). Last, after the edges are decided, new or kept `lipEdges` refuse (the lips-on-taller sentence).
+ *   So no uneven corner reaches the J move (`jMoveOf` is null there) or the J-lipped `narrow` trial.
  * - The kind: `through`, `half-blind` and `lipped` as asked; `keep` (the default) keeps a re-plan's stored kind, which the
  *   PINS entry decides (a `lap` with a `lip`: lipped; a `lap` alone: half-blind; it shapes the geometry, spec §8), and a new
  *   corner is through.
@@ -574,8 +580,17 @@ export function dovetailCornerStyle(
   const joint = opts.joint ?? 'keep';
   const lipped = joint === 'lipped' || (joint === 'keep' && storedLip > 0);
   const halfBlind = lipped || joint === 'half-blind' || (joint === 'keep' && storedLap !== undefined);
-  if (!halfBlind) return { tails, lap: null, lip: null, lipEdges: null };
   const P = ends[pins].part;
+  // Uneven corners (spec §3.4, §3.5), before the kind branch: a taller TAILS part on a half-blind or lipped corner (its
+  // plain wood would stop `lap` short of the corner; on a STORED lipped corner Swap itself refuses, so through first), then a
+  // pin part with STORED J lips, whatever the Joint (every Joint would give step 4b a move that cuts its overhang off).
+  if (c.uneven !== undefined) {
+    const [T, Pn] = [nameOf(ends[tails].part), nameOf(P)];
+    if (halfBlind && c.uneven.hi === tails) return storedLip > 0 ? dovetailTailsTallerLipped(T, Pn) : dovetailTailsTaller(T, Pn);
+    const [sb, sa] = storedJLipsOf(P, c.J);
+    if (sb !== 0 || sa !== 0) return dovetailStoredLipsUneven(Pn, T);
+  }
+  if (!halfBlind) return { tails, lap: null, lip: null, lipEdges: null };
   const unchanged = current !== null && current === tails;
   const typed = opts.lap ?? null;
   const lap = typed !== null ? typed : unchanged && storedLap !== undefined ? storedLap : autoLap(P.thickness, doc.units);
@@ -587,12 +602,13 @@ export function dovetailCornerStyle(
   const lip = typedLip !== null ? typedLip : unchanged && storedLip > 0 ? storedLip : autoLip(doc.units);
   // The edges: `keep` keeps the stored pins entry's (a lipped `keep` is always a re-plan with its pins end unchanged: the
   // Swap refusal above); `lipped` reads the choice. `ends-top` names P's face at world +Y, through `endFacing`.
-  if (joint === 'keep') return { tails, lap, lip, lipEdges: storedPins?.lipEdges ?? null };
   const want = opts.lipEdges ?? ABSENT_LIP_EDGES;
-  if (want === 'ends') return { tails, lap, lip, lipEdges: null };
-  if (want === 'all') return { tails, lap, lip, lipEdges: 'both' };
-  if (c.J !== 1) return dovetailTopNotUp(nameOf(P));
-  return { tails, lap, lip, lipEdges: endFacing(P, 1, 1) };
+  if (joint !== 'keep' && want !== 'ends' && want !== 'all' && c.J !== 1) return dovetailTopNotUp(nameOf(P));
+  const lipEdges: LipEdges | null = joint === 'keep' ? storedPins?.lipEdges ?? null
+    : want === 'ends' ? null : want === 'all' ? 'both' : endFacing(P, 1, 1);
+  // Lips on the top or bottom of a taller pin part (uneven corners spec §3.5): step 4b would trim its overhang.
+  if (c.uneven !== undefined && lipEdges !== null) return dovetailLipsOnTaller(nameOf(P), nameOf(ends[tails].part));
+  return { tails, lap, lip, lipEdges };
 }
 
 /** The ONE corner answer (`dovetailCornerStyle`). */
@@ -814,8 +830,10 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
  * 2.–4. and 6. The shared corner planner (`planCorners`, `cornerPlan.ts`): a part in a mirrored copy; the corners and their
  *    refusals (a candidate end with a stored lip judged `lip` back from its face); then (3a, the kind's `inset` and
  *    `outset`, before any end moves) per corner `dovetailCornerStyle`'s refusals: Swap on a lipped corner (the Swap
- *    sentence), a half-blind or lipped lap not strictly inside the pin part's thickness (the lap sentence naming the pin
- *    part), a typed lip not more than 0 (the lip parse sentence); then (3a, `agree`) a part whose lipped corners would
+ *    sentence), on an uneven corner a taller tails part on a half-blind or lipped corner and a pin part with stored J lips
+ *    (uneven corners spec §3.4, §3.5), a half-blind or lipped lap not strictly inside the pin part's thickness (the lap
+ *    sentence naming the pin part), a typed lip not more than 0 (the lip parse sentence), lips on the edges of a taller pin
+ *    part; then (3a, `agree`) a part whose lipped corners would
  *    disagree on lip or lap (the disagree sentence); per part end the plain-stock test
  *    (`featureOf`), the old dovetail at that end removed, the exact run-out (a half-blind tails end to the lap plane, a
  *    lipped pins end `lip` past the tail part's outside face) and the corner region (an outset end's: `depth + lip`);

@@ -77,6 +77,22 @@ export const dovetailTopNotUp = (part: string) =>
 export const dovetailLipMixing = (part: string) =>
   `${part} is lipped along its edges, so its dovetailed ends must all be lipped or none; select both of its corners to change them together.`;
 
+/** A half-blind or lipped corner on an uneven corner whose TAILS part is the taller one (uneven corners spec §3.4, Global
+ *  Constraints, verbatim; copy review owed): its plain wood would end `lap` short of the corner. Swap is the fix. */
+export const dovetailTailsTaller = (tails: string, pins: string) =>
+  `${tails} is taller than ${pins}, and a half-blind corner needs the pins on the taller part; try Swap.`;
+/** The same on a re-plan of a STORED lipped corner, where Swap itself refuses (`dovetailSwapLip`): through first. */
+export const dovetailTailsTallerLipped = (tails: string, pins: string) =>
+  `${tails} is taller than ${pins}, and a half-blind corner needs the pins on the taller part; make it Through first, then Swap.`;
+/** New lips on the top or bottom (`lipEdges`) of a pin part taller than the tail part (uneven corners spec §3.5, Global
+ *  Constraints, verbatim; copy review owed): step 4b would trim the overhang. */
+export const dovetailLipsOnTaller = (pins: string, tails: string) =>
+  `${pins} stands past ${tails} along the joint; for lips on its top or bottom, make it the sides' height first, or choose Ends only.`;
+/** A pin part with STORED J lips on an uneven corner, whatever the Joint (uneven corners spec §3.5, the plan's own sentence;
+ *  copy review owed): every Joint would give step 4b a move that cuts the overhang off. */
+export const dovetailStoredLipsUneven = (pins: string, tails: string) =>
+  `${pins} has lips on its top or bottom, so it must stay ${tails}'s height plus its lips; set its height back first.`;
+
 /** Where a lipped corner's lips are, in WORLD terms (+Y is top; lipped fronts spec §4, Global Constraints): `below`/`above`
  *  whether the pin part's world J faces below and above carry a lip, and `vertical` whether the joint line is world Y.
  *  ONE edge on a joint line that is not world Y (a top-lipped part since laid on its side, re-planned with `As they are`)
