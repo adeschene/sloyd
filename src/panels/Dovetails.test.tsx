@@ -5,9 +5,11 @@ import { createBoard, createDocument, worldParts } from '../document/document';
 import type { Board, Dovetail, SloydDocument } from '../document/document';
 import { applyDovetails, dovetailPlan } from '../document/dovetails';
 import {
-  DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailMoveClear, dovetailRemoveFirst,
+  DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailMoveClear,
 } from '../document/dovetailText';
 import { Properties } from './Properties';
+import { BUILT_IN_BAND } from '../document/bandModel';
+import type { BandType } from '../document/types';
 
 /** Dovetails Task 5 (spec §4): the Dovetails section in the multi-selection panel, the single-part section, and the other
  *  sections' alerts on a dovetailed part (spec §3.6). */
@@ -34,6 +36,7 @@ const open = (doc: SloydDocument, ...names: string[]) => {
   for (const n of names.slice(1)) s().toggleSelected(id(n));
   render(<Properties />);
 };
+const SOLID_EDGING: BandType = { id: 'bt-solid', name: 'Maple edging', kind: 'solid', thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
 const button = () => screen.getByRole('button', { name: 'Dovetail the corners' });
 afterEach(() => { act(() => s().setExplode(0)); });
 
@@ -235,7 +238,8 @@ describe('the single-part Dovetails section (spec §4)', () => {
 });
 
 describe('the other sections on a dovetailed part show the store\'s refusal as their alert (spec §3.6)', () => {
-  const REMOVE = dovetailRemoveFirst('Side left');
+  // Joints on featured parts: angle cuts, curves, profiles and bands are judged by the joint-clear predicate now.
+  const CLEAR = dovetailMoveClear('Side left');
   const alertText = () => screen.getAllByRole('alert').map((a) => a.textContent);
 
   it('+ Add cut on a short dovetailed part', async () => {
@@ -264,29 +268,29 @@ describe('the other sections on a dovetailed part show the store\'s refusal as t
     open(dovetailed(), 'Side left');
     await userEvent.click(screen.getByRole('button', { name: '+ Add' }));
     await userEvent.click(screen.getByRole('button', { name: 'Taper' }));
-    expect(alertText()).toContain(REMOVE);
+    expect(alertText()).toContain(CLEAR);
     expect(s().past.length).toBe(0);
   });
 
-  it('Curves: + Add curve, Arch', async () => {
+  it('Curves: + Add curve, Rounded corner', async () => {
     open(dovetailed(), 'Side left');
     await userEvent.click(screen.getByRole('button', { name: '+ Add curve' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Arch' }));
-    expect(alertText()).toContain(REMOVE);
+    await userEvent.click(screen.getByRole('button', { name: 'Rounded corner' }));
+    expect(alertText()).toContain(CLEAR);
   });
 
   it('Profiles: + Add profile, the first kind', async () => {
     open(dovetailed(), 'Side left');
     await userEvent.click(screen.getByRole('button', { name: '+ Add profile' }));
     await userEvent.click(screen.getAllByRole('button').find((b) => /^Round/.test(b.textContent!))!);
-    expect(alertText()).toContain(REMOVE);
+    expect(alertText()).toContain(CLEAR);
   });
 
-  it('Banding: + Add banding, Iron-on veneer: all edges', async () => {
-    open(dovetailed(), 'Side left');
+  it('Banding: + Add banding, solid edging: all edges (iron-on tape is 0 thick and never judged)', async () => {
+    open({ ...dovetailed(), bandTypes: [BUILT_IN_BAND, SOLID_EDGING] }, 'Side left');
     await userEvent.click(screen.getByRole('button', { name: '+ Add banding' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Iron-on veneer: all edges' }));
-    expect(alertText()).toContain(REMOVE);
+    await userEvent.click(screen.getByRole('button', { name: 'Maple edging: all edges' }));
+    expect(alertText()).toContain(CLEAR);
     expect(s().past.length).toBe(0);
   });
 });

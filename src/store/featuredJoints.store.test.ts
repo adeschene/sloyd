@@ -1,0 +1,357 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { useStore } from './store';
+import { createBoard, createDocument } from '../document/document';
+import type { AngleCut, BandType, Board, CurveCut, Dovetail, ProfileCut, ShapedBoard, SloydDocument, StoredBoard } from '../document/types';
+import { worldParts } from '../document/tree';
+import { dovetailsOf, withDovetails } from '../document/dovetailModel';
+import { dovetailFeatureInTheWay, dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
+import { BUILT_IN_BAND } from '../document/bandModel';
+import { archCurve } from '../document/curves';
+import { chamferCut, miterCut } from '../document/angleCuts';
+import { profileView } from '../document/profiles';
+import { sharedOf } from '../document/links';
+import { loop, stopped } from '../document/sweepFixtures';
+import { featuredCases } from '../document/featuredJointFixtures';
+import { builtSwept } from '../document/sweep';
+import { notClear } from '../document/jointClear';
+import { dovetailJointZones } from '../document/dovetails';
+
+/**
+ * Joints on featured parts, Task 4 (spec §4.2): the store lets a DOVETAILED part take angle cuts, curves, edge profiles and
+ * bands clear of its joint (`jointClearRefusal`, the ONE predicate `notClear`; an edit refuses only what it ADDS), in both
+ * orders (feature then joint, joint then feature), also through a Shape-linked or mirrored user. A refusal is decided before
+ * `edit()`: the document is the SAME object and no undo entry is pushed.
+ */
+const s = () => useStore.getState();
+const setup = (doc: SloydDocument) => {
+  useStore.setState({ doc, selectedIds: [], openPath: null, hiddenIds: [], past: [], future: [], tool: 'select', grabbed: null, tapeAnchor: null, tapeHover: null, tapeAxis: null, explode: 0, gesturing: false, gestureSnapshotTaken: false });
+};
+const part = (id: string) => worldParts(s().doc).find((b) => b.id === id)!;
+const docOf = (boards: StoredBoard[], extra: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('T'), boards, ...extra });
+
+function expectRefused(run: () => string | null, sentence: string) {
+  const before = s().doc;
+  const json = JSON.stringify(before);
+  const n = s().past.length;
+  expect(run()).toBe(sentence);
+  expect(s().doc).toBe(before);
+  expect(JSON.stringify(s().doc)).toBe(json);
+  expect(s().past.length).toBe(n);
+}
+const succeeds = (run: () => string | null) => {
+  const n = s().past.length;
+  expect(run()).toBeNull();
+  expect(s().past.length).toBe(n + 1);
+};
+
+const SOLID: BandType = { id: 'bt-solid', name: 'Maple edging', kind: 'solid', thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+const tails = (id: string, end: 'min' | 'max', depth: number): Dovetail =>
+  ({ id, dim: 'length', end, role: 'tails', count: 3, slope: 8, pin: 0.25, depth });
+/** A drawer front as a one-part document: case 1's half-blind pins at length max (lap 0.3, outside max), no features. */
+const halfBlind = (extra: Partial<Board> = {}): Board => ({ ...featuredCases()[0]!.joint, id: 'f', name: 'Front', ...extra });
+/** A 20" side, tails 3/4 deep at length min only (zone length [0, 3/4]); the far end (length max) is free. */
+const side = (extra: Partial<Board> = {}): Board =>
+  withDovetails(createBoard({ id: 'l', name: 'Side left', posture: 'on-edge', length: 20, width: 5, thickness: 0.75, ...extra }), [tails('d1', 'min', 0.75)]);
+
+beforeEach(() => setup(docOf([halfBlind()])));
+
+describe('a half-blind front: the show-face slab (spec §3.2)', () => {
+  it('addProfiles of a show-face loop is stored; the same loop on the inside face refuses', () => {
+    succeeds(() => s().addProfiles('f', [loop('x', 0.25, 'roundover', 'max')]));
+    expect(part('f').profiles).toHaveLength(1);
+    setup(docOf([halfBlind()]));
+    expectRefused(() => s().addProfiles('f', [loop('x', 0.25, 'roundover', 'min')]), dovetailMoveClear('Front'));
+  });
+
+  // A straight stopped roundover on the top edge's INSIDE face (face min), clear of the zone [19.5, 20] until it runs on.
+  const inner = (lo: number, hi: number, size = 0.1): ProfileCut => ({ ...stopped('p1', { across: 'width', from: 'max' }, lo, hi), face: 'min', size });
+
+  it('updateProfile: moving a clear stopped profile into the zone refuses; one staying clear is taken', () => {
+    setup(docOf([halfBlind({ profiles: [inner(2, 10)] })]));
+    expect(profileView(part('f')).profiles).toHaveLength(0);   // a straight stopped profile (not swept), judged as a view curve
+    const cur = part('f').profiles[0]!;
+    const { id: _id, ...rest } = cur;
+    void _id;
+    expectRefused(() => s().updateProfile('f', 'p1', { ...rest, run: inner(2, 19.8).run }), dovetailMoveClear('Front'));
+    succeeds(() => s().updateProfile('f', 'p1', { ...rest, run: inner(2, 12).run }));
+  });
+
+  it('updateProfile: a profile ALREADY in the zone (a kept overlap) can change its size only (only ADDED refuses)', () => {
+    setup(docOf([halfBlind({ profiles: [inner(2, 19.8)] })]));
+    const { id: _id, ...rest } = part('f').profiles[0]!;
+    void _id;
+    succeeds(() => s().updateProfile('f', 'p1', { ...rest, size: 0.12 }));
+    expect(part('f').profiles[0]!.size).toBe(0.12);
+  });
+});
+
+describe('a curve edit that flips a clear straight profile to swept', () => {
+  it('refuses although the curve itself is clear: the profile (same id) becomes not-clear', () => {
+    // A straight stopped roundover (2..15) on the width-min edge, clear of the zone [0, 3/4]; an arch on the OTHER edge
+    // (side max) does not touch its edge, so it stays straight. Moving the arch (clear, start 8) onto the min edge makes the
+    // profile follow the outline: swept, and `sweptWasteMeetsBox` judges it conservatively (closed) against the zone.
+    const p: ProfileCut = { ...stopped('p1', { across: 'width', from: 'min' }, 2, 15), face: 'max' };
+    const arch = (sideOf: 'min' | 'max') => archCurve({ through: 'thickness', along: 'length', side: sideOf, from: 'min', start: 8, span: 6, rise: 1 });
+    setup(docOf([side({ profiles: [p], curves: [{ id: 'c1', ...arch('max') } as CurveCut] })]));
+    expect(profileView(part('l')).profiles).toHaveLength(0);
+    expectRefused(() => s().updateCurve('l', 'c1', arch('min')), dovetailMoveClear('Side left'));
+    // The control: the same arch on the max edge again (a size change) is taken.
+    expect(s().updateCurve('l', 'c1', { ...arch('max'), rise: 1.5 } as Omit<CurveCut, 'id'>)).toBeNull();
+  });
+});
+
+describe('a dovetailed side takes bands and angle cuts clear of its joint', () => {
+  beforeEach(() => setup(docOf([side()], { bandTypes: [BUILT_IN_BAND, SOLID] })));
+
+  it('setBands: solid edging on the long edge (it runs through the zone) refuses; on the far end\'s edge is stored', () => {
+    expectRefused(() => s().setBands(['l'], [{ across: 'width', from: 'max' }], SOLID.id), dovetailMoveClear('Side left'));
+    succeeds(() => s().setBands(['l'], [{ across: 'length', from: 'max' }], SOLID.id));
+    expect(part('l').bands).toHaveLength(1);
+  });
+
+  it('setBands: iron-on tape (0 thick) is never judged', () => {
+    succeeds(() => s().setBands(['l'], [{ across: 'width', from: 'max' }], BUILT_IN_BAND.id));
+  });
+
+  it('setBands: a refusal on a LATER part refuses the whole call; the clear part is not written', () => {
+    setup(docOf([createBoard({ id: 'p', name: 'Plain', length: 20, width: 5, thickness: 0.75, posture: 'on-edge' }), side()], { bandTypes: [BUILT_IN_BAND, SOLID] }));
+    expectRefused(() => s().setBands(['p', 'l'], [{ across: 'width', from: 'max' }], SOLID.id), dovetailMoveClear('Side left'));
+    expect(part('p').bands).toEqual([]);
+  });
+
+  it('addAngleCuts: a miter at the far end is stored; a top-edge chamfer along the joint refuses', () => {
+    const far = miterCut({ end: 'max', across: 'width', longSide: 'max', ratio: 1 }, part('l'));
+    succeeds(() => s().addAngleCuts('l', [far]));
+    setup(docOf([side()]));
+    const chamfer = chamferCut({ face: 'width', from: 'max', along: 'thickness', alongFrom: 'max', legFace: 0.125, legAlong: 0.125 }, part('l'));
+    expectRefused(() => s().addAngleCuts('l', [chamfer]), dovetailMoveClear('Side left'));
+  });
+
+  it('a lean and a round tenon are still "remove the dovetails first"', () => {
+    expectRefused(() => s().setLean(['l'], { rake: 5 }), dovetailRemoveFirst('Side left'));
+    expectRefused(() => s().addTenon('l', 'max', 0.25, 0.5), dovetailRemoveFirst('Side left'));
+  });
+
+  it('updateAngleCut and updateCurve return the refusal (string | null)', () => {
+    const far = miterCut({ end: 'max', across: 'width', longSide: 'max', ratio: 1 }, part('l'));
+    setup(docOf([side({ angleCuts: [{ id: 'a1', ...far } as AngleCut] })]));
+    const moved = miterCut({ end: 'min', across: 'width', longSide: 'max', ratio: 1 }, part('l'));
+    expectRefused(() => s().updateAngleCut('l', 'a1', moved), dovetailMoveClear('Side left'));
+    expect(s().updateAngleCut('l', 'a1', miterCut({ end: 'max', across: 'width', longSide: 'max', ratio: 0.5 }, part('l')))).toBeNull();
+    const arch = (start: number) => archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start, span: 6, rise: 1 });
+    setup(docOf([side({ curves: [{ id: 'c1', ...arch(8) } as CurveCut] })]));
+    expectRefused(() => s().updateCurve('l', 'c1', arch(0.2)), dovetailMoveClear('Side left'));
+    expect(s().updateCurve('l', 'c1', arch(9))).toBeNull();
+  });
+});
+
+// ---- Order independence (G3, Review Focus 5) -------------------------------------------------------------------------------
+
+/** A drawer's corner (spec Task 3's drawer, two parts): the Front (on edge along X, 3/4" thick, 6" tall) meets Side left
+ *  (1/2" thick) at the Front's length MIN end; its max end is free. `frontX` is where the Front starts (Side left is x ∈ [0, 1/2]). */
+function corner(frontX: number, frontLength: number, extra: Partial<Board> = {}): SloydDocument {
+  return docOf([
+    createBoard({ id: 'f', name: 'Front', posture: 'on-edge', rotation: 0, length: frontLength, width: 6, thickness: 0.75, position: [frontX, 0, 0], ...extra }),
+    createBoard({ id: 'l', name: 'Side left', posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [0, 0, 0] }),
+  ], { bandTypes: [BUILT_IN_BAND, SOLID] });
+}
+type Joint = () => string | null;
+const through: Joint = () => s().dovetailCorners(['f', 'l'], 8, null, false, 'through');
+const halfBlindJoint: Joint = () => s().dovetailCorners(['f', 'l'], 8, null, false, 'half-blind', null, null, 'ends');
+
+/** A stored document normalised for comparison: every feature id replaced by its place, numbers rounded to 1e-9 (a rebase is
+ *  not bit-exact against the same station typed in the moved frame). */
+function normal(doc: SloydDocument): unknown {
+  const round = (v: unknown): unknown => (typeof v === 'number' ? Math.round(v * 1e9) / 1e9 + 0
+    : Array.isArray(v) ? v.map(round)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x)])) : v);
+  const ided = (list: readonly { id: string }[] | undefined, tag: string) => list?.map((x, i) => ({ ...x, id: `${tag}${i}` }));
+  return round({
+    ...doc,
+    boards: (doc.boards as Board[]).map((b) => ({
+      ...b, dovetails: ided(b.dovetails, 'd'), curves: ided(b.curves, 'c'), profiles: ided(b.profiles, 'p'), angleCuts: ided(b.angleCuts, 'a'), cuts: ided(b.cuts, 'k'),
+    })),
+  });
+}
+
+/**
+ * Runs the joint over a document that already holds the feature (feature then joint), and the feature added through the store
+ * to the document the joint already changed (joint then feature). `add(g)` adds the feature with every min-based station
+ * moved by `g`, the growth of the Front's min end in the joint-first run (the planner's rebase, typed by hand).
+ */
+function bothOrders(plain: SloydDocument, withFeature: SloydDocument, joint: Joint, add: (g: number) => string | null) {
+  setup(plain);
+  expect(joint()).toBeNull();
+  const g = part('f').length - (plain.boards[0] as Board).length;
+  const jointOnly = s().doc;
+  setup(withFeature);
+  const a = joint();
+  const featureFirst = s().doc;
+  setup(jointOnly);
+  const b = add(g);
+  return { a, b, featureFirst, jointFirst: s().doc, g };
+}
+const archAt = (start: number, span = 6): CurveCut => ({ id: 'x', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start, span, rise: 1 }) } as CurveCut);
+const strip = <T extends { id: string }>(x: T): Omit<T, 'id'> => { const { id: _id, ...rest } = x; void _id; return rest; };
+const FRONT_L = 30;
+
+describe('order independence: feature then joint equals joint then feature (or both refuse naming the same part)', () => {
+  it('case 1: a half-blind front with a show-face roundover loop', () => {
+    const f = loop('p1', 3 / 16, 'roundover', 'max');
+    const r = bothOrders(corner(0.5, FRONT_L), corner(0.5, FRONT_L, { profiles: [f] }), halfBlindJoint, () => s().addProfiles('f', [strip(f)]));
+    expect([r.a, r.b]).toEqual([null, null]);
+    expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+    expect(part('f').profiles).toHaveLength(1);
+  });
+
+  it('case 1 control: the same loop on the INSIDE face refuses both ways, naming Front', () => {
+    const f = loop('p1', 3 / 16, 'roundover', 'min');
+    const r = bothOrders(corner(0.5, FRONT_L), corner(0.5, FRONT_L, { profiles: [f] }), halfBlindJoint, () => s().addProfiles('f', [strip(f)]));
+    expect(r.a).toContain('Front');
+    expect(r.b).toBe(dovetailMoveClear('Front'));
+    expect(normal(r.jointFirst)).not.toEqual(normal(r.featureFirst));   // refused: the feature-first run kept its (joint-free) document
+  });
+
+  it('case 3: an arch and a stopped swept roundover (through dovetails)', () => {
+    const c = archAt(3, 24);
+    const p = stopped('p1', { across: 'width', from: 'min' }, 10, 20);
+    const r = bothOrders(corner(0.5, FRONT_L), corner(0.5, FRONT_L, { curves: [c], profiles: [p] }), through, (g) => {
+      const shifted = stopped('p1', { across: 'width', from: 'min' }, 10 + g, 20 + g);
+      return s().addCurves('f', [strip(archAt(3 + g, 24))]) ?? s().addProfiles('f', [strip(shifted)]);
+    });
+    expect([r.a, r.b]).toEqual([null, null]);
+    expect(builtSweptCount(r.featureFirst)).toBe(1);
+    expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+  });
+
+  it('case 4: a centred arch (through dovetails)', () => {
+    const r = bothOrders(corner(0.5, FRONT_L), corner(0.5, FRONT_L, { curves: [archAt(3, 24)] }), through, (g) => s().addCurves('f', [strip(archAt(3 + g, 24))]));
+    expect([r.a, r.b]).toEqual([null, null]);
+    expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+  });
+
+  it('case 5: an end miter at the free max end', () => {
+    const miter = (b: Board) => miterCut({ end: 'max', across: 'width', longSide: 'max', ratio: 1 }, b);
+    const plain = corner(0.5, FRONT_L);
+    const r = bothOrders(plain, corner(0.5, FRONT_L, { angleCuts: [{ id: 'a1', ...miter(plain.boards[0] as Board) } as AngleCut] }), through,
+      () => s().addAngleCuts('f', [miter(part('f'))]));
+    expect([r.a, r.b]).toEqual([null, null]);
+    expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+  });
+
+  // The Front starts 1/4 inside Side left, so its min end grows by g = 1/4 and the zone is the tails' depth z: an arch
+  // whose rebased start is z ∓ 1e-6 lies 1e-6 inside or outside.
+  describe('an arch near the moved end: its rebased start 1e-6 inside versus outside the zone', () => {
+    const FRONT_X = 0.25;
+    const plain = () => corner(FRONT_X, 12.25);
+    const zoneOf = () => { setup(plain()); expect(through()).toBeNull(); return { g: part('f').length - 12.25, z: dovetailsOf(part('f'))[0]!.depth }; };
+    it.each([['inside', -1e-6, false], ['outside', 1e-6, true]] as const)('%s: %s', (_n, delta, clear) => {
+      const { g, z } = zoneOf();
+      expect(g).toBeCloseTo(0.25, 12);
+      expect(z).toBeGreaterThan(g + 0.01);                       // the unmoved start (z − g ∓ 1e-6) is a legal station
+      const pre = z - g + delta;
+      const r = bothOrders(plain(), corner(FRONT_X, 12.25, { curves: [archAt(pre, 3)] }), through, (gg) => s().addCurves('f', [strip(archAt(pre + gg, 3))]));
+      if (clear) {
+        expect([r.a, r.b]).toEqual([null, null]);
+        expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+      } else {
+        expect(r.a).toContain('Front');
+        expect(r.b).toBe(dovetailMoveClear('Front'));
+      }
+    });
+  });
+});
+
+const builtSweptCount = (doc: SloydDocument): number => builtSwept(profileView(worldParts(doc).find((b) => b.id === 'f')!)).length;
+
+// ---- Shape-linked users (Review Focus 1 and 2) -------------------------------------------------------------------------
+
+/** Users `a` (plain) and `b` (mirrored: its own flag) of one Shape holding `shared`, plus Side left for a corner with `b`. */
+function linked(shared: Board): SloydDocument {
+  const user = (id: string, name: string, position: [number, number, number], mirrored: boolean): ShapedBoard =>
+    ({ id, name, position, rotation: 0, shape: 's1', ...(mirrored ? { mirrored: true as const } : {}) });
+  return {
+    ...docOf([user('a', 'Front A', [0, 0, 0], false), user('b', 'Front B', [0, 0, 20], true)], { bandTypes: [BUILT_IN_BAND, SOLID] }),
+    shapes: [{ id: 's1', ...sharedOf(shared) }],
+  };
+}
+const noZone = (b: Board) => notClear(b, dovetailJointZones(b), s().doc.bandTypes);
+
+describe('Shape-linked users (Review Focus 2): a feature added via one lands on the other, judged equally', () => {
+  const shared = () => ({ ...side(), id: 'x', name: 'X', length: 20 });
+  beforeEach(() => setup(linked(shared())));
+
+  it('premise: the second user is mirrored along J, its jointed end on the other side', () => {
+    expect(dovetailsOf(part('a'))[0]!.end).toBe('min');
+    expect(dovetailsOf(part('b'))[0]!.end).toBe('max');
+  });
+
+  it.each([['a', 'min'], ['b', 'max']] as const)('a curve added via %s reaching the jointed end refuses (the other user\'s end is its mirror)', (via, from) => {
+    const reach = archCurve({ through: 'thickness', along: 'length', side: 'min', from, start: 0.2, span: 6, rise: 1 });
+    expect(dovetailsOf(part(via))[0]!.end).toBe(from);
+    expectRefused(() => s().addCurves(via, [reach]), dovetailMoveClear(via === 'a' ? 'Front A' : 'Front B'));
+  });
+
+  it.each([['a', 'b', 'min'], ['b', 'a', 'max']] as const)('a clear curve added via %s lands on %s, clear there too (no zone hit on either)', (via, other, from) => {
+    const clear = archCurve({ through: 'thickness', along: 'length', side: 'min', from, start: 8, span: 6, rise: 1 });
+    succeeds(() => s().addCurves(via, [clear]));
+    expect(part(other).curves).toHaveLength(1);
+    expect(noZone(part(via))).toEqual([]);
+    expect(noZone(part(other))).toEqual([]);
+  });
+
+  it('an edit that makes the shared curve reach the zone refuses via the OTHER user too', () => {
+    const arch = (start: number) => archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start, span: 6, rise: 1 });
+    succeeds(() => s().addCurves('a', [arch(8)]));
+    const id = part('a').curves[0]!.id;
+    // b's world curve is the mirror: its own stations are from the max end.
+    const bArch = (start: number) => archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'max', start, span: 6, rise: 1 });
+    expectRefusedAfterOne(() => s().updateCurve('b', id, bArch(0.2)), dovetailMoveClear('Front B'));
+  });
+});
+function expectRefusedAfterOne(run: () => string | null, sentence: string) {
+  const before = s().doc;
+  const n = s().past.length;
+  expect(run()).toBe(sentence);
+  expect(s().doc).toBe(before);
+  expect(s().past.length).toBe(n);
+}
+
+describe('a MIRRORED linked half-blind front (Review Focus 1): the show-face slab follows the mirror', () => {
+  const front = () => ({ ...halfBlind(), id: 'x' });
+  beforeEach(() => setup(linked(front())));
+
+  it.each(['a', 'b'] as const)('via %s: the show-face loop is stored; the inside-face loop refuses', (via) => {
+    expect(dovetailsOf(part(via))[0]!.outside).toBe('max');
+    succeeds(() => s().addProfiles(via, [loop('x', 0.25, 'roundover', 'max')]));
+    expect(noZone(part('a'))).toEqual([]);
+    expect(noZone(part('b'))).toEqual([]);
+    setup(linked(front()));
+    expectRefused(() => s().addProfiles(via, [loop('x', 0.25, 'roundover', 'min')]), dovetailMoveClear(via === 'a' ? 'Front A' : 'Front B'));
+  });
+});
+
+describe('the PLANNER on a mirrored linked front (Review Focus 1)', () => {
+  // The Front is a Shape's mirrored user, so the corner it makes is written into the Shape through the mirror.
+  const planned = (face: 'min' | 'max'): SloydDocument => {
+    const shapeBoard = createBoard({ id: 'x', name: 'Front', posture: 'on-edge', rotation: 0, length: 12, width: 6, thickness: 0.75, profiles: [loop('p1', 3 / 16, 'roundover', face)] });
+    const side = createBoard({ id: 'l', name: 'Side left', posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [0, 0, 0] });
+    const b: ShapedBoard = { id: 'b', name: 'Front', position: [0.5, 0, 0], rotation: 0, shape: 's1', mirrored: true };
+    return { ...docOf([b, side]), shapes: [{ id: 's1', ...sharedOf(shapeBoard) }] };
+  };
+  const run = () => s().dovetailCorners(['b', 'l'], 8, null, false, 'half-blind', null, null, 'ends');
+
+  it('the show-face loop: planned, the pins on the show face', () => {
+    setup(planned('max'));
+    succeeds(run);
+    expect(dovetailsOf(part('b')).map((d) => [d.role, d.outside])).toEqual([['pins', 'max']]);
+    expect(part('b').profiles).toHaveLength(1);
+  });
+
+  it('the inside-face loop refuses, naming the Front, with no undo entry', () => {
+    setup(planned('min'));
+    const sentence = run();
+    expect(sentence).toBe(dovetailFeatureInTheWay('Front', 'edge profile'));
+    expect(s().past.length).toBe(0);
+  });
+});

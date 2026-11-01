@@ -48,8 +48,7 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
     const refused = refuse(next, control);
     if (refused) return refused;
     setError(null);
-    updateCurve(board.id, curve.id, next);
-    return null;
+    return updateCurve(board.id, curve.id, next); // the store's joint refusal (spec §4.2), or null
   };
   // Holes chunk 1 R7: a typed field owns its refusal (DimensionField shows the returned text as ITS error, keeps the
   // text and focus). A select shows its refusal on the row (it stays on the stored value).

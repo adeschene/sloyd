@@ -159,8 +159,8 @@ export const dovetailTailsOn = (parts: readonly string[]) => `Tails on ${parts.j
 
 /** Another feature added to a dovetailed part. */
 export const dovetailRemoveFirst = (part: string) => `${part} has dovetails — remove them first.`;
-/** A cut or hole reaching a dovetailed end. */
-export const dovetailMoveClear = (part: string) => `${part} has dovetails at that end — keep cuts and holes clear of the joint.`;
+/** A cut, hole, angle cut, curve, edge profile or band reaching a dovetailed end. */
+export const dovetailMoveClear = (part: string) => `${part} has dovetails at that end — keep other features clear of the joint.`;
 /** Add joinery's skip (or refusal) reason for a site that would resize, trim or move a dovetailed part (spec §7). */
 export const dovetailedLeftAlone = (part: string) => `${part} has dovetails, so joinery leaves its size and place alone`;
 /** Refine's refusal when a kept assembly with dovetails (and no box joints) has a part linked outside it (spec §7; the

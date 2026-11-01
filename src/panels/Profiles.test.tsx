@@ -13,6 +13,8 @@ import { apronArch, endToEnd as endToEndP, frontAndEnds, frontOnly, loop as loop
 import { sweptLine } from '../document/curveText';
 import { formatLength } from '../units/length';
 import { isSwept } from '../document/profilePath';
+import { withDovetails } from '../document/dovetailModel';
+import { dovetailMoveClear } from '../document/dovetailText';
 
 const top = (over: Partial<Board> = {}) => createBoard({ id: 'top', name: 'Top', length: 36, width: 20, thickness: 0.75, ...over });
 const open = (b: Board) => {
@@ -1326,5 +1328,22 @@ describe('the row refuses crossed stations on the corner arc two sides share (b2
     fireEvent.change(inRow('Stop side'), { target: { value: '3' } });   // SIDES[3]: the length max end
     expect(profiles()[0]!.run).toEqual({ start: { side: W_MIN, from: 'min', at: 35 }, end: { side: L_MAX, from: 'min', at: 1 } });
     expect(within(profileRow()).queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('a refused update on a dovetailed part (joints on featured parts, spec §4.2)', () => {
+  it('a stopped roundover\'s Start edited into the joint: the field shows the sentence, and the stored value after blur', async () => {
+    const user = userEvent.setup();
+    // Tails at the min end (zone length [0, 3/4], full width); the inside face is not a slab, so a profile there meets it.
+    const p = { ...stoppedRun('p1', { across: 'width', from: 'min' }, 5, 20), face: 'min' as const };
+    open(withDovetails(top({ profiles: [p] }), [{ id: 'd1', dim: 'length', end: 'min', role: 'tails', count: 3, slope: 8, pin: 0.25, depth: 0.75 }]));
+    const start = screen.getByLabelText(/^Start \(from the/) as HTMLInputElement;
+    const shown = start.value;
+    await user.clear(start); await user.type(start, '0.2{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent(dovetailMoveClear('Top'));
+    await user.keyboard('{Escape}');   // a refused typed entry keeps its text and focus; Escape restores the last good value
+    expect((screen.getByLabelText(/^Start \(from the/) as HTMLInputElement).value).toBe(shown);
+    expect(profiles()[0]).toEqual(p);
+    expect(useStore.getState().past.length).toBe(0);
   });
 });

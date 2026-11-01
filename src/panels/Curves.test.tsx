@@ -7,6 +7,8 @@ import { isSwept } from '../document/profilePath';
 import type { Board, CurveCut, HoleRow } from '../document/document';
 import { Properties } from './Properties';
 import { curveEditRefusal, refusalFor } from './curveRefusal';
+import { withDovetails } from '../document/dovetailModel';
+import { dovetailMoveClear } from '../document/dovetailText';
 
 const apron = (over: Partial<Board> = {}) => createBoard({ id: 'apron', name: 'Apron', length: 30, width: 5, thickness: 0.75, ...over });
 const open = (b: Board) => {
@@ -533,5 +535,23 @@ describe('Curves refuses an edit that breaks a band (edge banding 1)', () => {
     await user.selectOptions(screen.getByLabelText('Side'), 'max');      // would fault the max side's band: ADDED
     expect(archFields(curves()[0]!)!.side).toBe('min');
     expect(screen.getByRole('alert').textContent).toBe('Edging on the width max side needs a straight edge — remove the band first.');
+  });
+});
+
+describe('a refused update on a dovetailed part (joints on featured parts, spec §4.2)', () => {
+  it('an arch\'s Start edited into the joint: the field shows the sentence, and the stored value after blur', async () => {
+    const user = userEvent.setup();
+    // Tails at the min end (zone length [0, 3/4]); the arch from 8" in is clear of it.
+    const arch = { id: 'c1', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 8, span: 6, rise: 1 }) } as CurveCut;
+    open(withDovetails(apron({ curves: [arch] }), [{ id: 'd1', dim: 'length', end: 'min', role: 'tails', count: 3, slope: 8, pin: 0.25, depth: 0.75 }]));
+    const start = screen.getByLabelText('Start') as HTMLInputElement;
+    const shown = start.value;
+    await user.clear(start); await user.type(start, '0.2{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent(dovetailMoveClear('Apron'));
+    expect(start).toHaveFocus();
+    await user.keyboard('{Escape}');   // a refused typed entry keeps its text and focus; Escape restores the last good value
+    expect((screen.getByLabelText('Start') as HTMLInputElement).value).toBe(shown);
+    expect(curves()[0]).toEqual(arch);
+    expect(useStore.getState().past.length).toBe(0);
   });
 });

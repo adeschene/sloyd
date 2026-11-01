@@ -145,8 +145,7 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
     const refused = refuse(next, control);
     if (refused) return refused;
     setError(null);
-    updateProfile(stored_.id, profile.id, next);
-    return null;
+    return updateProfile(stored_.id, profile.id, next); // the store's joint refusal (spec §4.2), or null
   };
   // A typed field owns its refusal (DimensionField shows it as ITS error); a select shows it on the row and stays on the
   // stored value.

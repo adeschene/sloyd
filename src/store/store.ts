@@ -20,7 +20,8 @@ import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan } from '../document/boxJoints';
-import { applyDovetails, dovetailCutRefusal, dovetailPlan, dovetailZones } from '../document/dovetails';
+import { applyDovetails, dovetailCutRefusal, dovetailJointZones, dovetailPlan, dovetailZones } from '../document/dovetails';
+import { notClear } from '../document/jointClear';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
 import { displayNames } from '../document/tree';
@@ -576,7 +577,7 @@ interface StoreState {
   /** Angle cuts (angle-cuts spec §7): several in one call are one undo entry. */
   /** Refused on a dovetailed part (dovetails spec §3.6: `dovetailRemoveFirst`), before `edit()`; null otherwise. */
   addAngleCuts: (boardId: string, cuts: Omit<AngleCut, 'id'>[]) => string | null;
-  updateAngleCut: (boardId: string, cutId: string, next: Omit<AngleCut, 'id'>) => void;
+  updateAngleCut: (boardId: string, cutId: string, next: Omit<AngleCut, 'id'>) => string | null;
   removeAngleCut: (boardId: string, cutId: string) => void;
   /** Hole rows (holes spec §7): several in one call are one undo entry. */
   /** Refused, with `HOLE_TILT_PAST_BOUND`, when a row's tilt is past the bound (angled holes §3.1); null otherwise. A
@@ -612,11 +613,11 @@ interface StoreState {
   removeDovetail: (boardId: string, dovetailId: string) => void;
   /** Curve cuts (curves spec §8): several in one call are one undo entry. */
   addCurves: (boardId: string, curves: Omit<CurveCut, 'id'>[]) => string | null;
-  updateCurve: (boardId: string, curveId: string, next: Omit<CurveCut, 'id'>) => void;
+  updateCurve: (boardId: string, curveId: string, next: Omit<CurveCut, 'id'>) => string | null;
   removeCurve: (boardId: string, curveId: string) => void;
   /** Edge profiles (profile runs a1): as curves. */
   addProfiles: (boardId: string, profiles: Omit<ProfileCut, 'id'>[]) => string | null;
-  updateProfile: (boardId: string, profileId: string, next: Omit<ProfileCut, 'id'>) => void;
+  updateProfile: (boardId: string, profileId: string, next: Omit<ProfileCut, 'id'>) => string | null;
   removeProfile: (boardId: string, profileId: string) => void;
   /** Sets `sides` to band type `type` (null clears) on every named part, one edit, one undo entry; refused while exploded.
    *  Adding a band (`type` not null) to a dovetailed part refuses with `dovetailRemoveFirst` (dovetails spec §3.6); a
@@ -759,6 +760,18 @@ function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[]
   const zones = dovetailZones(b);
   const touches = boardHoles({ ...b, holes: [...rows] }).some((h) => zones.some((z) => holeTouchesBox(h, z)));
   return touches ? dovetailMoveClear(nameOf(doc, b)) : null;
+}
+
+/** Joints on featured parts (spec §4.2): `after` (world part `before` with an angle cut, curve, profile or band added or
+ *  changed) has a feature not clear of its dovetail zones (`notClear`, the ONE predicate) that `before` did not (by kind and
+ *  id: only ADDED, so a kept overlap made by a resize can still be edited): the zone sentence; else null. The ONE store helper
+ *  for these four kinds; `cutZoneRefusal` and `holesZoneRefusal` stay for cuts and holes. */
+function jointClearRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
+  if (!hasDovetails(after)) return null;
+  const was = notClear(before, dovetailJointZones(before), doc.bandTypes);
+  const added = notClear(after, dovetailJointZones(after), doc.bandTypes)
+    .some((n) => !was.some((w) => w.kind === n.kind && w.id === n.id));
+  return added ? dovetailMoveClear(nameOf(doc, after)) : null;
 }
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
@@ -2309,22 +2322,26 @@ export const useStore = create<StoreState>((set, get) => {
       if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board || cuts.length === 0) return null;
-      if (hasDovetails(board)) return dovetailRemoveFirst(nameOf(get().doc, board)); // dovetails spec §3.6
       const added = cuts.map((c) => ({ ...copyAngleCut(c as AngleCut), id: nextId() }));
+      const clear = jointClearRefusal(get().doc, board, { ...board, angleCuts: [...board.angleCuts, ...added] });
+      if (clear) return clear;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, angleCuts: [...b.angleCuts, ...added] } : b))));
       judgeHeld();
       return null;
     },
     updateAngleCut: (boardId, cutId, next) => {
-      if (readOnly()) return;
+      if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       const cur = board?.angleCuts.find((c) => c.id === cutId);
-      if (!board || !cur) return;
+      if (!board || !cur) return null;
       const after: AngleCut = { ...copyAngleCut(next as AngleCut), id: cutId };
-      if (sameAngleCut(cur, after)) return; // a no-op edit pushes no undo entry (invariant 4)
+      if (sameAngleCut(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
+      const clear = jointClearRefusal(get().doc, board, { ...board, angleCuts: board.angleCuts.map((c) => (c.id === cutId ? after : c)) });
+      if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, angleCuts: b.angleCuts.map((c) => (c.id === cutId ? after : c)) } : b)));
       judgeHeld();
+      return null;
     },
     removeAngleCut: (boardId, cutId) => {
       if (readOnly()) return;
@@ -2446,22 +2463,26 @@ export const useStore = create<StoreState>((set, get) => {
       if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board || curves.length === 0) return null;
-      if (hasDovetails(board)) return dovetailRemoveFirst(nameOf(get().doc, board)); // dovetails spec §3.6
       const added = curves.map((c) => ({ ...copyCurve(c as CurveCut), id: nextId() }));
+      const clear = jointClearRefusal(get().doc, board, { ...board, curves: [...board.curves, ...added] });
+      if (clear) return clear;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, curves: [...b.curves, ...added] } : b))));
       judgeHeld();
       return null;
     },
     updateCurve: (boardId, curveId, next) => {
-      if (readOnly()) return;
+      if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       const cur = board?.curves.find((c) => c.id === curveId);
-      if (!board || !cur) return;
+      if (!board || !cur) return null;
       const after: CurveCut = { ...copyCurve(next as CurveCut), id: curveId };
-      if (sameCurve(cur, after)) return; // a no-op edit pushes no undo entry (invariant 4)
+      if (sameCurve(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
+      const clear = jointClearRefusal(get().doc, board, { ...board, curves: board.curves.map((c) => (c.id === curveId ? after : c)) });
+      if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, curves: b.curves.map((c) => (c.id === curveId ? after : c)) } : b)));
       judgeHeld();
+      return null;
     },
     removeCurve: (boardId, curveId) => {
       if (readOnly()) return;
@@ -2476,22 +2497,26 @@ export const useStore = create<StoreState>((set, get) => {
       if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board || profiles.length === 0) return null;
-      if (hasDovetails(board)) return dovetailRemoveFirst(nameOf(get().doc, board)); // dovetails spec §3.6
       const added = profiles.map((p) => ({ ...copyProfile(p as ProfileCut), id: nextId() }));
+      const clear = jointClearRefusal(get().doc, board, { ...board, profiles: [...board.profiles, ...added] });
+      if (clear) return clear;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, profiles: [...b.profiles, ...added] } : b))));
       judgeHeld();
       return null;
     },
     updateProfile: (boardId, profileId, next) => {
-      if (readOnly()) return;
+      if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       const cur = board?.profiles.find((p) => p.id === profileId);
-      if (!board || !cur) return;
+      if (!board || !cur) return null;
       const after: ProfileCut = { ...copyProfile(next as ProfileCut), id: profileId };
-      if (sameProfile(cur, after)) return; // a no-op edit pushes no undo entry (invariant 4)
+      if (sameProfile(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
+      const clear = jointClearRefusal(get().doc, board, { ...board, profiles: board.profiles.map((c) => (c.id === profileId ? after : c)) });
+      if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, profiles: b.profiles.map((p) => (p.id === profileId ? after : p)) } : b)));
       judgeHeld();
+      return null;
     },
     removeProfile: (boardId, profileId) => {
       if (readOnly()) return;
@@ -2504,10 +2529,15 @@ export const useStore = create<StoreState>((set, get) => {
     setBands: (ids, sides, type) => {
       if (readOnly()) return null;
       const world = worldParts(get().doc);
-      // Dovetails spec §3.6: adding a band to a dovetailed part refuses (a clear never does), before edit().
-      if (type !== null) {
-        const dovetailed = ids.flatMap((id) => world.find((b) => b.id === id) ?? []).find(hasDovetails);
-        if (dovetailed && sides.length > 0) return dovetailRemoveFirst(nameOf(get().doc, dovetailed));
+      // Joints on featured parts spec §4.2: a band reaching a dovetailed part's joint refuses (a clear never does; first
+      // refusal wins), before edit().
+      if (type !== null && sides.length > 0) {
+        for (const id of ids) {
+          const b = world.find((x) => x.id === id);
+          if (!b) continue;
+          const clear = jointClearRefusal(get().doc, b, { ...b, bands: withBands(b.bands, sides, type) });
+          if (clear) return clear;
+        }
       }
       const t = oneEditPerTarget(get().doc, ids.filter((id) => world.some((b) => b.id === id)));
       if (t.size === 0) return null;
