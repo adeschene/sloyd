@@ -316,3 +316,94 @@ the J span function, the J move. Also `docs/module-map.md`, `docs/versioning.md`
 - The J span function's name and home (`dovetailModel.ts` beside `dovetailLayout`, unless something forces otherwise).
 - Live-refusal plumbing for Lip and Lip edges, copying the Lap field's.
 - Which existing byte-identity tests take a lipped twin, within §10's list.
+
+## Amended (build)
+
+Rulings and differences from the build (2026-10-31/11-01, branch `lipped`, commits `dbbfd78e..61ca3a5a`; this record follows in its own
+commit; records in inv 62 (its Lipped clause), inv 38, 40 and 44's dovetail clauses, and fu 485, 516, 556, 639–645).
+**Status: awaiting the user's approval** (built, not deployed). Each line says what was built and what it costs if the call is wrong.
+
+**Spec differences**
+- **LF-SD1 — a lipped pins entry's `depth` fault carries an epsilon (§3.2).** §3.2 says `depth` is judged on `depth + L`. The build
+  faults at `depth + lip ≥ size − 1e-9` for a lipped PINS entry only (a computed sum, inv 22, as the existing paired clause); through and
+  half-blind keep the exact `depth ≥ size`, so their judgments are unchanged (Task 1). *Cost if wrong:* a lipped front within 1e-9 of its
+  own run reads as too short.
+- **LF-SD2 — five optional `JointKind` members and one `CornerCopy` member, not "one capability alongside `inset`" (§3.1, §12).** §12
+  left names to the builder; the build has `outset` (with `EndOp.lip`), `storedLip`, `storedJLips`, `jLips`, and a third hook the plan did
+  not list, **`agree(corners, doc, nameOf)`**, run once at the end of step 3a: a per-corner hook cannot see whether a part's other end is
+  re-planned in the same action, and checking after `planCorners` would move the agreement refusal behind steps 4–6 (Task 3 ruling);
+  `CornerCopy.lipsDisagree` is the J-move backstop (LF-R13). Box joints implement none. *Cost if wrong:* extra optional members on
+  `JointKind` (box joints byte for byte as before).
+- **LF-SD3 — the J rabbets, corners and contacts come from the first BUILT J-lipped entry (§3.5).** §3.5 says "from its first lipped pins
+  entry in canonical order". The build uses `dovetailJRabbetSource`, the first BUILT entry carrying J lips, matched by `(dim, end)`: if
+  the first stored entry faulted for its own reason while the second built, a stored source would leave the second end's sockets on a
+  shifted span with no J rabbets. The `lip` fault makes every building J-lipped entry agree with the first stored one, so both sources
+  give the same lips (Task 8 ruling). *Cost if wrong:* none found.
+- **LF-SD4 — the `lip` fault also covers an alien dovetail beside J lips (§3.5).** §3.5's `lip` fault covers disagreeing lipped pins
+  entries and a span ≤ 1e-9, and puts mixing in the planner. The build adds the loader-side twin: an entry carrying J lips faults `lip` when
+  any other entry on the part is not a pins entry on the SAME `dim` sharing its `lip`, `lap` and `lipEdges` (inv 62, "correct or refuses":
+  hand-edited files reach it; the same-`dim` condition because a pins entry on the other `dim` names another axis by `lipEdges`) (Task 8
+  fix round 1 rulings). *Cost if wrong:* a slightly wider fault on hand-edited mixed parts.
+- **LF-SD5 — `dovetailSpan` offsets only an entry that SHARES the part's J lips (§3.5).** §3.5: "A part with J lips lays its dovetails out
+  over the SHARED span". The build gives the shared span only to a pins entry on the source's `dim` with equal `lip`, `lap` and `lipEdges`;
+  any other entry lays out over its whole J. Beside an alien entry the J-lipped entry faults (LF-SD4) and builds nothing, so the alien must
+  not inherit a shrunk span (Task 8 fix round 2 ruling). *Cost if wrong:* an alien entry on a hand-edited part builds over the full height
+  (its partner's fault still notes the part).
+- **LF-SD6 — step 4b judges every J strip like a corner region (§3.5).** §3.5 names only `resizeEnd`'s refusal for the J move. The build
+  also refuses, after the move, a stored cut meeting a J strip by more than 1e-9 (the cut sentence, no run-through exemption) and a hole
+  touching one (the hole sentence): `resizeEnd`'s rebase would otherwise extend a cut running out at the moving J face into the new lip,
+  under the J rabbet, silently (Task 9 ruling, fix round 1). Every strip the move leaves is judged, not only new wood: on a keep re-plan
+  that adds a refusal only for a hand-edited file that already holds a cut in a strip (implementer's choice, ruled). *Cost if wrong:* one
+  more refusal on a vertical dado or groove running to the top of a front, or a hole bored into its top edge.
+- **LF-SD7 — the planner reads an absent `lipEdges` option as `'ends'`; `'ends-top'` is the store's and the select's default (§4,
+  §9.5).** Global Constraints gave `DovetailOptions.lipEdges` the default `'ends-top'`; in the planner that would have edited 8 existing
+  tests and changed chunk 1's behaviour for an API caller without the option. §4 and §9.5 make `Ends and top` the default of the SELECT, so
+  the store's parameter defaults to `'ends-top'` and the user-facing default is unchanged (`ABSENT_LIP_EDGES`; Task 9 ruling). *Cost if
+  wrong:* a one-line flip plus 8 of this round's own tests.
+- **LF-SD8 — a fifth `<where>` phrase, `on the ends and one edge` (§4).** §4 lists `on the ends`, `on the ends and top`, `all round` (and
+  Global Constraints `on the ends and bottom`). A top-lipped part since laid on its side and re-planned with `As they are` keeps one stored
+  edge on a horizontal joint line, which none of them fits (Task 9 ruling; copy review owed, fu 643). *Cost if wrong:* one string.
+- **LF-SD9 — the Swap refusal applies only to a stored re-plan (§4).** §4: "When Swap would make a part with a STORED lip the tails part".
+  The build refuses when the corner is a re-plan (both ends dovetailed, one tails, one pins) whose stored PINS entry has a lip; a hand-made
+  corner where only the front holds a lipped pins entry is not a corner the planner made, and nothing is stranded (`removeAt` drops the
+  entry and the end moves to the lap plane) (Task 3 ruling). *Cost if wrong:* one hand-edited-file case runs Swap without the refusal.
+
+**Build rulings (the ledger's `Ruling:` lines)**
+- **LF-R1 (pre-flight, Ruling A) — every reader of a dovetail's run uses `depth + lip`** (`dovetailRun`): `dovetailZone` and
+  `dovetailCutRefusal`'s `cutRunsThrough` depth, so the zone and its exemption cover the same span (§3.4). *Cost if wrong:* a groove
+  exemption judged on the short span, caught by Task 7's test.
+- **LF-R2 (pre-flight, Ruling B) — chunk 1 left Auto's count reading the part's whole J;** Task 9 added the stored-J-lip subtraction with
+  its hook. *Cost if wrong:* none (byte-identical in chunk 1).
+- **LF-R3 (pre-flight, Ruling C) — the two-bench test is one side with a lipped end and a half-blind end of equal depth** (a side has one
+  front end; `layoutKey` keeps them apart). *Cost if wrong:* none (test intent unchanged).
+- **LF-R4 (pre-flight, Ruling D) — the round ran on branch `lipped` in the main checkout, not a worktree,** each implementer checking
+  `git status` before committing (another `claude` process had its cwd there). *Cost if wrong:* a stray file in a commit, caught by the
+  status check.
+- **LF-R5 (Task 3) — the `agree` hook** (LF-SD2). *Cost if wrong:* one extra optional member on `JointKind`.
+- **LF-R6 (Task 3) — the Swap refusal on a stored re-plan only** (LF-SD9).
+- **LF-R7 (Task 8) — J rabbets, corners and contacts from the first BUILT J-lipped entry** (LF-SD3).
+- **LF-R8 (Task 8) — `dovetailJLips` (and `carriesJLips`) require `lap`**: a J rabbet's outline needs the lap plane, and the loader drops a
+  lip without a lap, so it is a no-op guard. *Cost if wrong:* none.
+- **LF-R9 (Task 8, fix round 1) — the alien-dovetail `lip` fault, the `(dim, end)` match for the J-rabbet source, the drawing's callout
+  tagging of the J strips, and a renamed stale test.** The callout tagging (`drawing.ts` `jointZones`: each J strip under the source's
+  tag) is a §3.4 zone reader no plan task owned (review Important). The stale test "nothing produces the `lip` fault yet (Task 8)"
+  (`dovetails.test.ts`) was renamed, its assertions unchanged. *Cost if wrong:* a slightly wider fault on hand-edited mixed parts; none
+  otherwise.
+- **LF-R10 (Task 8, fix round 1) — the same-`dim` condition on the alien clause** (LF-SD4). *Cost if wrong:* none (hand-edited only).
+- **LF-R11 (Task 8, fix round 2) — `dovetailSpan` offsets only a sharing entry** (LF-SD5); Task 8's own new tests that assumed otherwise
+  were edited (not pre-existing tests).
+- **LF-R12 (Task 9) — the planner's absent `lipEdges` is `'ends'`** (LF-SD7), **and `on the ends and one edge`** (LF-SD8).
+- **LF-R13 (Task 9, fix round 1) — J moves compared at 1e-9.** A part's corners' J moves are compared by `J`, `below`, `above` and the
+  faces' targets to 1e-9 (two sides' J spans an ulp apart had thrown "one part given two J moves"); a real disagreement returns
+  `CornerCopy.lipsDisagree` (the disagree sentence), a backstop past `agree`. *Cost if wrong:* none found (the backstop is unreachable
+  past `agree`; noted untested, fu 645).
+- **LF-R14 (Task 9) — step 4b judges the J strips like the corner region** (LF-SD6), every strip the move leaves.
+- **LF-R15 (Task 9, fix round 1) — the `flips.j` branches pinned** by a Shape mirrored along J (a front laid with one hand-written stored
+  edge on a horizontal J); the one-element loop inlined. *Cost if wrong:* one more test.
+- **LF-R16 (Task 9, noted) — step 4b's `!==` skip is not load-bearing** (an always-move mutation passes; `resizeEnd(…, 0)` changes
+  nothing), kept as a guard; **the pins `narrow` trial at the planned J size cannot be observed** (the tails trial decides first), kept for
+  correctness. *Cost if wrong:* none.
+- **LF-R17 (every task) — existing tests edited, as Global Constraints allow:** `dovetails.test.ts`' exact DOVETAIL_FIELDS list gains
+  `'lip'` (Task 1) and `'lipEdges'` (Task 8), HB-R2's precedent; the version-number assertions in 13 files (Task 2: current 33 → 34,
+  "newer file" fixtures 34 → 35, the v26 test's expected `"version":33` string); `Dovetails.test.tsx`' Joint select test reads four options
+  with `Lipped` (Task 4). Every other existing test passes unedited. *Cost if wrong:* none.

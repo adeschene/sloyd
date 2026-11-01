@@ -289,6 +289,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     thickness from the outside face to the lap plane), where the tails' end faces rest; no tested verdict depends on that box
     (removing it fails only its own presence test; kept as the spec asks, it never over-claims). A half-blind drawer on the floor and a carcass with a
     half-blind top check clean.
+    **Lipped (schema 34, inv 62):** a lipped pin part's tail and pin boxes are shifted `L` in from the end (the run span
+    `[E − σ(L + depth), E − σL]`, at `dovetailSpan`'s offset on J), the behind trim reads `dovetailRun` (`depth + L`), the lap-slab box
+    runs from the baseline to the END face (the lip is real wood), and on a part with J lips the behind regions are SPLIT around each
+    J rabbet's air (the J lip's wood beside it stays a contact). No new kind of support: a lipped drawer checks clean with each edge
+    choice, and `All round` on the floor (its bottom lip below y = 0) is pinned clean.
     **A part with CURVES is measured on its real bodies too** (AI-curves spec §2, B3, B5, B8; fu 363): `realBodied` also holds when
     `b.curves.length > 0` (`boardBodies` builds every curve, faulted or not, inv 48, so no filter), so a pair with a curved part
     takes the real-bodies overlap path, `partMass` weighs the kept wood (a curve's waste is no longer wood), and contact,
@@ -363,8 +368,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     adopts the representative's tenon ids only when `sameTenon` matches end for end (canonical order). `geometryKey` reads a built
     tenon through its view curves (`geometryBoard`, inv 48).
     Dovetails (schema 26, inv 62) have `DOVETAIL_FIELDS` (`dovetailModel.ts`, `satisfies`: every field but `id` — `dim`, `end`,
-    `role`, `count`, `slope`, `pin`, `depth`, `outside`), exact (`dovetailValues`, `-0` told apart from 0, an absent `outside` never
-    equal to a present one): `sameDovetail`; the cut list keys by `dovetailSignature` (exact, order-independent, ids ignored, over
+    `role`, `count`, `slope`, `pin`, `depth`, `outside`, and since `lap` (27), `lip` and `lipEdges` (34)), exact (`dovetailValues`, `-0` told apart from 0, an absent `outside` never
+    equal to a present one; an absent `lap`, `lip` or `lipEdges` omitted, so older row keys are unchanged): `sameDovetail`; the cut list keys by `dovetailSignature` (exact, order-independent, ids ignored, over
     the STORED dovetails, appended to `rowKey` only when the part has one), exactly as tenons; `sameShared` compares in order, ids
     included; `alignedTo` adopts the representative's ids only when `sameDovetail` matches in canonical order. `geometryKey` reads a
     built dovetail through its view curves.
@@ -523,7 +528,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `lower` and `lowerOwnMirror` lower it. Pinned with a chiral leg (a tenon on one end only) inside a mirrored instance: the legs are
     still seated in the world.
     **A dovetail reflects by a FLAG FLIP too** (dovetails spec §3.4, inv 62: `mirrorDovetails`): along its own `dim` its `end` swaps,
-    along the thickness a pins entry's `outside` swaps, along J nothing (the layout is a palindrome); when no entry moves the SAME
+    along the thickness a pins entry's `outside` swaps, along J nothing (the layout is a palindrome) but a lipped pins entry's
+    `lipEdges` (`min` ↔ `max`; `both` or absent: the SAME object; schema 34); when no entry moves the SAME
     array comes back, else it is re-sorted into canonical order. Its own inverse; `lowerDovetails` lowers through one mirror (an
     untouched entry maps back to the stored object, an untouched list to the stored array; a draft with none adds no key).
     `mirrorFeatures`, `lower` and `lowerOwnMirror` apply it as they do tenons.
@@ -1798,15 +1804,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     headed (the box-joint sentence would be false for it). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded
     joint into a kept part butt, and do not drop the (c) guard.** A plain part in a mixed assembly takes the assembly's first kind's sentence.
 
-62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27), and `dovetails.ts` is its ONE fault decider, ONE
-    view-curve source and ONE planner; the ONE layout is `dovetailLayout` in the leaf `dovetailModel.ts`** (dovetails chunk 2,
+62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34), and `dovetails.ts` is its ONE fault decider, ONE
+    view-curve source and ONE planner; the ONE layout is `dovetailLayout` in the leaf `dovetailModel.ts`, laid over the ONE J span `dovetailSpan`** (dovetails chunk 2,
     through dovetails; spec `2026-10-27-sloyd-dovetails-design.md` and its *Amended (build)* block; half-blind dovetails, chunk 3, spec
-    `2026-10-27-sloyd-half-blind-dovetails-design.md` and its *Amended (build)* block). `dovetails.ts` re-exports the
-    layout as its documented home; the leaf exists so the copy home `dovetailText.ts` and `boxJoints.ts` read it without an import
+    `2026-10-27-sloyd-half-blind-dovetails-design.md` and its *Amended (build)* block; lipped fronts, fu 516, spec
+    `2026-10-31-sloyd-lipped-fronts-design.md` and its *Amended (build)* block). `dovetails.ts` re-exports the
+    layout and the span as their documented home; the leaf exists so the copy home `dovetailText.ts` and `boxJoints.ts` read them without an import
     cycle. `Board.dovetails?: Dovetail[]`, `Dovetail = { id, dim: 'length' | 'width', end: 'min' | 'max', role: 'tails' | 'pins',
-    count, slope, pin, depth, outside?, lap? }` (inches; `outside` on pins ONLY: the thickness face the pins are narrow on, the corner's
+    count, slope, pin, depth, outside?, lap?, lip?, lipEdges? }` (inches; `outside` on pins ONLY: the thickness face the pins are narrow on, the corner's
     outside face; `lap` half-blind ONLY, on BOTH entries of the corner, the same value, absent on a through one — never `0`, never
-    `undefined`: below), at most one per `(dim, end)`, canonical order length min, length max, width min, width max (`withDovetails`).
+    `undefined`: below; `lip` lipped ONLY, on BOTH entries, the same value, only alongside `lap`; `lipEdges` (`'min' | 'max' | 'both'`)
+    on a lipped PINS entry ONLY — absent means ends only; neither key ever `0` or `undefined`: the Lipped clause below), at most one per `(dim, end)`, canonical order length min, length max, width min, width max (`withDovetails`).
     The user's numbers are stored, never the outline: the slope `1:s` and the count `N` typed (or Auto), the pin `p` fixed by the
     project's units at planning (1/4", 6 mm: `pinWidth`, never typed), `depth` the OTHER part's thickness. Each part's geometry
     derives from its own feature and its own sizes only, so a part is self-describing.
@@ -1817,22 +1825,27 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `rowKey` appends `dovetailSignature` only when the part has one, a row without a tails dovetail has no `benches` key (never
       `[]`), and every reader, check, drawing, mesh and cut-list line is unchanged (`CutList.dovetailIdentity.test.tsx`, and every
       existing identity test passes unedited).
-    - **The layout** (`dovetailLayout(H, N, s, p)`, spec §3.2, the user's rule: hand-cut, half pins at both edges): `H` is the part's
-      own J size (`jointLineOf(dim)`: the non-thickness dimension other than `dim`); `Te = (H − (N + 1)·p) / N`; along J from J's
-      min at the OUTSIDE plane (the tail part's end face = the pin part's outside face): a half pin `p`, `N` tails `Te` separated by
+    - **The layout** (`dovetailLayout(H, N, s, p)`, spec §3.2, the user's rule: hand-cut, half pins at both edges): `H` is the length
+      of the dovetail's J span (`dovetailSpan(b, d)`, the Lipped clause below: the part's own J size along `jointLineOf(dim)`, the
+      non-thickness dimension other than `dim`, for every entry that does not share the part's J lips); `Te = (H − (N + 1)·p) / N`; along J from the
+      span's start at the OUTSIDE plane (the tail part's end face = the pin part's outside face): a half pin `p`, `N` tails `Te` separated by
       `N − 1` pins `p`, a half pin `p`. Every boundary is computed DIRECTLY (`p + k·(Te + p)` for tail `k`, never a running sum),
       except that the last tail's far edge IS the last half pin's near edge, `H − p` (one boundary, computed one way: a build
       ruling), and the last bound is `H` itself. Moving inward by `x`, every tail–pin boundary moves INTO its tail by `x / s`. **The
       layout is a palindrome along J**, so a turn or a mirror along J moves nothing. Every reader of a boundary (the view curves,
-      the snap corners, the inscribed contact boxes, the bench drawings) takes it from `dovetailLayout`, never recomputed. **`Te`
+      the snap corners, the inscribed contact boxes, the bench drawings) takes it from `dovetailLayout`, never recomputed: the
+      layout's bounds are layout-local (from 0), and every part-local reader offsets each by `dovetailSpan`'s start — exactly `+ 0`
+      for every entry that does not share the part's J lips, so those outputs are byte for byte as before (the reader digests in
+      `dovetailGeometry.test.ts`, captured before the change). **`Te`
       has ONE home, `dovetailTailWidth(H, N, p)`** (O(1), in the leaf), read by `dovetailLayout`, `dovetailFaults` and the cut-list
       line, so judging or printing a dovetail never builds its bounds array (final review, 2026-10-27). **The count is bounded:
       `DOVETAIL_COUNT_MAX` = 100** (as `HOLE_COUNT_MAX`): load drops more, the planner refuses a typed count over it and starts Auto at
       most at it, and the Tails field reads more as a parse error.
     - **`dovetailFaults(b, d)` is the ONE fault decider**, on the part's own sizes, faults in this order: `count` (not an integer
       ≥ 1), `slope` (outside [4, 12]), `lap` (half-blind, schema 27: a PINS entry with a `lap` not strictly inside its own thickness,
-      `!(lap > 1e-9 && lap < thickness − 1e-9)`, NaN included; a tails entry's `lap` is a record only and never faults), `depth` (`depth ≥ b[dim]`, OR with the part's other dovetail on the same `dim` the two depths
-      together reach `b[dim]` to 1e-9: the overlap is folded into `depth`, a build ruling), `narrow` (a tail at its narrowest,
+      `!(lap > 1e-9 && lap < thickness − 1e-9)`, NaN included; a tails entry's `lap` is a record only and never faults), `lip` (lipped fronts, schema 34: the Lipped clause below), `depth` (`depth ≥ b[dim]` — for a
+      lipped PINS entry `depth + lip ≥ b[dim] − 1e-9`, a computed sum, inv 22, while through and half-blind keep the exact test —, OR with the part's other dovetail on the same `dim` the two RUNS
+      (`dovetailRun`: `depth`, plus a lipped pins entry's `lip`) together reach `b[dim]` to 1e-9: the overlap is folded into `depth`, a build ruling), `narrow` (a tail at its narrowest,
       `Te − 2·X/s`, narrower than a pin at its widest, `p + 2·X/s`, by more than 1e-9; `X` = `depth` for tails, the part's own
       `thickness − (lap ?? 0)` for pins — on a half-blind corner both are `tP − lap`; exactly equal passes). Copy lives only in `dovetailText.ts` (`dovetailFaultText`). **Authoring refuses
       ANY fault** (the planner: `narrow` through the count, a `lap` earlier at step 3a with the lap sentences, anything else `<part> is
@@ -1881,12 +1894,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the representative's ids only when `sameDovetail` matches in canonical order; a key present as `[]` or `undefined` is a REMOVAL
       (inv 46). Every mirror is a FLAG FLIP (inv 44, `mirrorDovetails`, its own inverse; `lowerDovetails` lowers through one mirror,
       an untouched entry back to the stored object): along `dim` the `end` swaps, along the thickness a pins entry's `outside`
-      swaps, along J nothing (the SAME array). `DOVETAIL_FIELDS` (inv 40, every field but `id`, `satisfies`) is "same dovetail":
+      swaps, along J nothing but a lipped pins entry's `lipEdges` (`min` ↔ `max`; `both` or absent: the SAME object, and the SAME array
+      when no entry moves). `DOVETAIL_FIELDS` (inv 40, every field but `id`, `satisfies`) is "same dovetail":
       `sameDovetail`, the cut list's `dovetailSignature` (exact, order-independent, ids ignored, over the STORED dovetails). **`lap`
       is in `DOVETAIL_FIELDS`** (after `outside`; a half-blind side and a through side are different rows, and so are two laps), and
       **`dovetailValues` OMITS an absent `lap`** (a present one appends `|lap=<v>`), so every through row's key is byte for byte as
-      before (pinned by literals). **`lap` flips under nothing** (a distance from `outside`, which already flips): `mirrorOne` is
-      unchanged.
+      before (pinned by literals). **`lap` flips under nothing** (a distance from `outside`, which already flips): `mirrorOne` was
+      unchanged by it. `lip` and `lipEdges` follow `lap`'s pattern (in `DOVETAIL_FIELDS` after `lap`; `dovetailValues` appends
+      `|lip=<v>`, then `|lipEdges=<v>`, each only when present), and `lip` flips under nothing.
     - **The planner is the dovetail kind of the shared corner planner** (`dovetailPlan`, `applyDovetails`, the store's
       `dovetailCorners`; `cornerPlan.ts` holds box joints' corner finding, run-out, corner-region refusals, linked-Shape planning and
       `writeCorners`, factored out unchanged, inv 61; the kind supplies `featureOf`, `removeAt`, `planCorner`, `addAt`, `signature`).
@@ -1914,8 +1929,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Half-blind (dovetails chunk 3, schema 27; half-blind spec §3, §4).** The drawer-front joint: the pin part P keeps a LAP of
       solid wood in front of its sockets, measured from its outside face; the tail part T runs out to the LAP PLANE (`lap` inside P's
       outside face), not to that face. Both ends of a corner always carry the same kind (one `lap`, on both entries).
-      - **The inset hook (`cornerPlan.ts`):** `JointKind.inset?(c, side, doc, nameOf)` is the ONE optional hook (box joints do not
-        implement it, so their plans are byte for byte as before). **Step 3a** of `planCorners`: per corner, side 0 then side 1,
+      - **The inset hook (`cornerPlan.ts`):** `JointKind.inset?(c, side, doc, nameOf)` was the first optional hook (box joints do not
+        implement it, so their plans are byte for byte as before; lipped fronts added five more, the Lipped clause below). **Step 3a** of `planCorners`: per corner, side 0 then side 1,
         BEFORE any end moves, the kind gives the inset `L` (a string refuses; only `L > 0` is kept). Step 4 builds an inset end's
         `EndOp` with **`far` moved `L` back into the other part** (`far = e.far − e.side·L`: `moveEnd` lands a moving MIN face exactly
         on `far`, so moving only `size` would be wrong on the min side — mutated), the size computed from that `far` exactly as
@@ -1949,8 +1964,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       tenon or box joint refuses dovetails (`<part> has <…> — dovetails work on plain stock for now.`), and Box joint the corners
       refuses a dovetailed part (`<part> has dovetails — box joints work on plain stock for now.`). On a dovetailed part the Lean,
       Angles, Curves, Profiles, Banding and Round tenons ADDS refuse (`<part> has dovetails — remove them first.`; a clear never
-      does; Bore leg sockets' Tenon the legs too). **A cut or hole reaching a dovetailed end's ZONE** (`dovetailZones`: `depth` back
-      from each STORED dovetail's end, the whole section, a faulted one included) refuses on add or edit (`<part> has dovetails at that end
+      does; Bore leg sockets' Tenon the legs too). **A cut or hole reaching a dovetailed end's ZONE** (`dovetailZones`: `dovetailRun` — `depth`, plus a lipped pins
+      entry's `lip` — back from each STORED dovetail's end, the whole section, a faulted one included; then a J-lipped part's J
+      strips, appended after the per-entry zones, the Lipped clause below) refuses on add or edit (`<part> has dovetails at that end
       — keep cuts and holes clear of the joint.`): `addCut`/`updateCut` (`dovetailCutRefusal`), `addHoleRows`/`updateHoleRow`, Add stretcher and
       Bore leg sockets (`holeTouchesBox`). **A cut running straight THROUGH that end along the dovetail's run is exempt**
       (`cutRunsThrough`, the corner planner's ONE predicate: a drawer bottom's groove). Half-blind changes neither: the zone is
@@ -1969,7 +1985,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       **Half-blind:** the pins' inscribed boxes are unchanged (their narrowest span over the whole thickness; in front of the lap
       plane that is lap wood), plus ONE lap-slab box per built half-blind
       pins dovetail (whole J, run `depth`, outside face to lap plane; inv 38); a half-blind drawer (half-blind front, through back)
-      and the carcass with a half-blind top check clean; a faulted half-blind front checks as its plain twin.
+      and the carcass with a half-blind top check clean; a faulted half-blind front checks as its plain twin. **Lipped:** the
+      Lipped clause below.
     - **Joinery, Refine and Repair** read ONE predicate, `cornerJointed(b)` (`leanKeep.ts`: a recognised finger set OR a stored
       dovetail, faulted or not), at every KEEP and LEAVE-ALONE site; the finger CLAIM sites (`fingerClaim.ts`, `refineDesign.ts`,
       `cutlist.ts`) stay finger-only — a dovetail is not a cut, so `gateUnjoin` never sees it and there is nothing to claim (pinned,
@@ -2000,6 +2017,120 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `formatLengthBare`) shares the outside face's label row; figure A is unchanged in form (its baseline at `tP − lap`); a through
       figure has no `lap` key. No third figure (spec §5.2; fu 517). Follow-ups 497–515 (fu 497 closed for the joint, its heights half
       in fu 485) and 516–521 (half-blind).
+    - **Lipped (lipped fronts, fu 516, schema 34; spec `2026-10-31-sloyd-lipped-fronts-design.md` and its *Amended (build)* block).**
+      The lipped (rabbeted) drawer front: **a lipped corner is a half-blind corner whose LAP is the lip's thickness**, and the pin part
+      P runs on past the tail part T's outside face by the lip `L`, its end rabbeted; with `lipEdges` its J faces (part-local) do too.
+      The rabbet depth is `tP − lap`, derived, never stored (one number describes the tails' length and the rabbet: spec §9.4). Every
+      through, half-blind and dovetail-free document is byte for byte as before (the reader digests; no `lip` or `lipEdges` key
+      anywhere — never `0`, never `undefined`). A lip goes only on the pin part; a lipped corner is always half-blind.
+      - **Stored:** `lip` (> 0, inches) on BOTH entries of a lipped corner, the same value, only alongside `lap` (the tails entry's is
+        a record: its line and the note read it; P's geometry, faults and zone read P's). `lipEdges` on the PINS entry only, part-local
+        on J (`jointLineOf(dim)`): absent ends only, `min`/`max` one J face, `both` both. `lipOf(d)` (private) is the lip only on a
+        PINS entry that also has `lap`, else 0; **`dovetailRun(d)` = `depth + lipOf(d)` is THE run length** every run reader takes (the
+        zone, `dovetailCutRefusal`'s `cutRunsThrough`, the paired `depth` fault, the contacts' behind trim; `+ 0` elsewhere).
+        `carriesJLips(d)` (a pins entry with `lipEdges`, `lip` and `lap`) and `dovetailJLips(b)` (`{ min, max }` from the FIRST stored
+        entry carrying J lips) live in the leaf.
+      - **Geometry** (inv 48's path; Task 1 the proof: no fallback needed, watertight, convex, the partition mutated): **the SHOULDER
+        plane** is at `E − σL` (`E` the end face's run coordinate, `σ = +1` at a max end, `−1` at a min end), the plane of T's outside
+        face. The sockets are half-blind's outline (lap plane to inside face) over the run span from the baseline `E − σ(L + depth)`
+        to the shoulder, both stops square. **The end rabbet** is one more square-span view curve, `dovetail/<id>/rabbet`, through J
+        over P's whole J (no stops), outline `[shoulder, E] × [inside face, lap plane]`. **The J rabbets** (`lipEdges`):
+        `dovetail/<id>/rabbet-<min|max>`, one per lipped J face, through `dim` over the whole run, outline `[J face ∓ L, J face] ×
+        [inside face, lap plane]`, built ONCE per part from **`dovetailJRabbetSource(b)`** (the first BUILT entry carrying J lips,
+        matched by `(dim, end)`, never object identity; a build ruling: the `lip` fault makes every building J-lipped entry agree with
+        the first stored). **`dovetailJStrips(b, dim)` is the ONE strip arithmetic** (each lipped J face's `L`-wide strip), read by the
+        J rabbets, the corners, the zones, the contacts and the drawing. The end and J rabbets overlap at the corner and build convex
+        and watertight as they are. The partition holds over the joint region; each rabbet is air in both parts, each lip P's wood
+        alone (`dovetailFixtures.ts` `lippedCorner`, `expectLipRabbet`).
+      - **The J span (`dovetailSpan(b, d)`, in the leaf, re-exported):** `[lips.min, b[J] − lips.max]` — the SHARED span, T's J extent —
+        ONLY for an entry that itself SHARES the part's J lips (a pins entry on the source's `dim` with equal `lip`, `lap` and
+        `lipEdges`); every other entry gets `[0, b[J]]`, so an alien entry beside a J-lipped one never inherits a shrunk span (fix
+        round 2: the J-lipped entry faults and builds nothing). Every reader lays out over the span's length and offsets every bound by
+        its start (the view curves, the corners' stations, `narrow`'s `Te`, the contacts' boxes, the cut-list `Te`, the bench's `H`
+        through `benchHeight`).
+      - **Faults:** `depth` is judged on `depth + lip` (above). **`lip`** (after `lap`, before `depth`; kept and noted, builds
+        nothing; `the lips don't fit the part`): a lipped PINS entry whose part's other lipped pins entry (found by `(dim, end)`)
+        differs in `lip`, `lap` or `lipEdges`, OR whose span is ≤ 1e-9; and **the alien clause**: an entry carrying J lips faults when
+        any other entry on the part is not a pins entry on the SAME `dim` sharing its `lip`, `lap` and `lipEdges` (a tails, through,
+        half-blind or other-`dim` entry; only the J-lipped entry faults, the alien builds on its whole J). The planner never produces
+        `lip`; hand-edited files reach it. So the order is `count`, `slope`, `lap`, `lip`, `depth`, `narrow`.
+      - **Snap points** (inv 16): a lipped pin's socket corners sit on the lap plane at the shoulder and the baseline, never at `E`
+        and never on the outside face; at each J face the end rabbet's drawn corners (`(E, lap)`, `(shoulder, inside)`,
+        `(shoulder, lap)`; at a lipped J face moved in by `L`); the J-rabbet source adds the J rabbet's drawn corners at a run end with
+        no built end rabbet. Nothing is offered in a rabbet's air.
+      - **Zone:** `dovetailRun` back from the end (the joint and the end rabbet); a J-lipped part appends each J strip (`L` wide,
+        the whole run and thickness) AFTER the per-entry zones (index-by-entry callers, `dovetailCutRefusal` and `stretchPart`, are
+        unaffected), and **a cut or hole meeting a J strip refuses with NO run-through exemption** (a groove along it would breach the
+        lip). Readers follow: the store's cut and hole refusals, joinery's pocket skip (`recipes.ts`, through `dovetailCutRefusal`),
+        `stretchPart`'s `dovetailsAcross`, and the drawing's callout tagging (`drawing.ts` `jointZones`: each J strip under the J-rabbet
+        source's tag).
+      - **The planner** (`cornerPlan.ts`; box joints implement none of these, so their plans are byte for byte as before): the
+        optional `JointKind` members **`outset`** (step 3a, after `inset`: how far P's end runs PAST T's outside face; step 4 builds
+        its `EndOp` with `far = e.far + e.side·L`, the size from that `far` — a moving MIN face lands exactly there, mutated — `depth =
+        e.depth`, and **`EndOp.lip = L`**, present only when > 0; an end both inset and outset throws, a programming error),
+        **`storedLip`** (the candidate test `reach` judges an end at `end − side·storedLip`: a re-plan finds a lipped front only
+        through its STORED lip; a front overhanging by hand is still not a corner), **`agree`** (once over every corner, end of step
+        3a: a per-corner hook cannot see whether a part's other end is re-planned in the same action), **`storedJLips`** (step 3's
+        heights test `heightOn` judges each part's J span LESS its stored J lips, nothing else: a flush front taller than its sides
+        still refuses with the heights sentence, fu 485) and **`jLips`** (per corner in step 3a, after `inset`/`outset`, before
+        `agree`: P's J move, or null, or a refusal). `regionRun(op)` = `op.depth + (op.lip ?? 0)` is the corner region's run (the last
+        `tT + L`: the joint and the rabbet) and `cutInTheWay`'s `cutRunsThrough` depth; `sigOf` appends the op's lip and the final J
+        size. **The J move (step 4b):** after a part's run ends move, `moveJ` moves its world J faces EXACTLY to `[T0 − below, T1 +
+        above]` through `resizeEnd` on J (features keep their world places; `resizeEnd`'s refusal reads the cut-in-the-way sentence;
+        a face already on target is not moved). A part takes ONE J move, from its first corner; the corners' moves compare at 1e-9
+        (`J`, `below`, `above`, `|Δlo|`, `|Δhi|`) and a real disagreement returns **`CornerCopy.lipsDisagree`** (a backstop past
+        `agree`). **Every J strip the move leaves is judged like a corner region** (`jStrips`): a stored cut meeting one by more than
+        1e-9 refuses with the cut sentence (no run-through exemption), a hole touching one with the hole sentence — `resizeEnd`'s
+        rebase would otherwise extend a cut running out at the moving face into the new lip, under the J rabbet. Only P ever moves on
+        J, on a lipped corner or one converted FROM lipped (the faces return to T's). The Shape's own board replays the outset through
+        the same op and the J move with its sides flipped by `flips.j`; linked users compare the run and J sizes at 1e-9.
+      - **`dovetailCornerStyle` gains `lip` and `lipEdges`** (still THE one answer; `inset`, `outset`, `jLips`, `agree` and
+        `planCorner` all read it). In order: **FIRST, for every Joint**, a re-plan whose stored PINS entry has a lip and whose new
+        tails side is that part refuses with `<P> has the lip, and Swap would put it on the tails; choose Half-blind first.` (a stored
+        re-plan only: a hand-made one-entry corner strands nothing); the kind (`joint` `'lipped'`, or `keep` with a stored pins lip);
+        the lap and its refusals unchanged (Auto `autoLap`, a third: 1/2"-deep rabbet on a 3/4" front); the lip — a typed one ≤ 1e-9 or
+        NaN refuses with `A lip must be a length more than 0.` (`DOVETAIL_LIP_PARSE`, also the Lip field's parse error), else typed
+        (stored EXACTLY, inv 25), else kept when the pins end is unchanged, else **`autoLip(units)`** = 1/4" or 6 mm; the edges —
+        `keep` keeps the stored pins entry's, `lipped` reads `lipEdges` (`'ends'` none, `'all'` both, `'ends-top'` P's face at world +Y
+        through `endFacing`, never a branch on `rotation`, refusing with `<P> must stand up for a lip on its top; choose All round or
+        Ends only.` when J is not world Y). **The planner reads an absent `lipEdges` as `'ends'`** (`ABSENT_LIP_EDGES`); the
+        `'ends-top'` default lives in the store and the select (a build ruling). `agree` (`lipsAgree`, over each part's final
+        entries: the planned ones plus stored ones at ends outside the action) refuses `<P>'s lipped corners must share one lip and
+        lap; select both its corners.` when its lipped pins entries differ in `lip`, `lap` or `lipEdges`, then **mixing**: a part that
+        would carry J lips may carry ONLY lipped pins dovetails on that `dim` (`<P> has a lip on its edges, so its other dovetailed end
+        must be lipped too.`; the planner twin of the alien clause). A front lipped at one end and plain or half-blind at the other
+        with no J lips is allowed. Auto's `H` is P's J extent less its stored J lips; the pins `narrow` trial of a J-moving part is
+        judged at its planned J size. `addAt` writes `lip` after `lap` on both entries and `lipEdges` (Shape-local, flipped under
+        `flips.j`) on the pins entry, each only when non-null; the kind's `signature` appends both. **Conversions:** `As they are`
+        keeps every lipped corner lipped with its lip, lap and edges (sizes within 1e-9); `Half-blind` or `Through` returns P's ends
+        and J faces exactly to T's faces, no `lip` or `lipEdges` left (`removeAt` dropped the entry, and the rabbets with it); `Lipped`
+        again restores the sizes exactly. A drawer-bottom groove through the front keeps its world place throughout.
+      - **The checks** (inv 38): the tail and pin inscribed boxes span `[E − σ(L + depth), E − σL]` at the span's offset; the behind
+        trim reads `dovetailRun`; the lap-slab box runs from the baseline to the END face (the lip is real wood); a J-lipped part's
+        behind regions are SPLIT around each J rabbet's air (the J lip's wood stays a contact). No new kind of support: a lipped
+        drawer (lipped front, through back) on the floor checks clean with each edge choice; `All round` on the floor puts the bottom
+        lip below y = 0 and still checks clean (pinned, accepted: why `Ends and top` is the default); a faulted lipped front checks as
+        its plain twin. **Overlay fronts need no code:** a half-blind drawer with a separate false front, broad face to broad face,
+        checks clean on the floor and raised (inv 39 (c)) and has its own cut-list row (pinned in `designCheck.dovetails.test.ts`).
+      - **The words** (`dovetailText.ts`; copy review owed): the Joint select gains `Lipped` (after `Half-blind`), a `Lip` field
+        (blank Auto; enabled for Lipped and As they are) and a `Lip edges` select (`Ends and top` default, `All round`, `Ends only`;
+        enabled for Lipped only). Success: `Dovetailed <n> corners, lipped half-blind: <N> tails, 1:<s>, <lap> lap, <lip> lip <where>.`
+        or per corner `…, lipped half-blind, <lap> lap, <lip> lip <where>.`, `<where>` in WORLD terms (`lipWhere`: `on the ends`, `on
+        the ends and top`, `on the ends and bottom`, `all round`, and `on the ends and one edge` for one edge on a horizontal J, a
+        build ruling owed to the copy review). The pins line: half-blind's with the head `Lipped half-blind dovetails` and `; a <lip>
+        lip past the joint, rabbeted <T − lap> deep on its thickness <inside> face at this end<edges>.` (`<edges>` `''`, ` and along
+        its <J> <min|max> edge` or ` and along both <J> edges`, only for an entry sharing the part's J lips); the tails line takes the
+        head only. The Plans callout head `Lipped half-blind dovetails, <N> tails, 1:<s>, <lap> lap, <lip> lip` (`featureKeys.ts`). The
+        bench: no new figure (figure B is half-blind's, drawn at the shoulder); `layoutKey` appends `lip`, so a lipped end never merges
+        with a half-blind one. The store's `dovetailCorners(ids, slope, count, swap, joint, lap, lip = null, lipEdges = 'ends-top')`:
+        ONE undo entry, refused while exploded or gesturing.
+      - **Load** (v34, `docs/versioning.md`): a present `lip` not finite and > 0, or on an entry with no `lap`, DROPS the ENTRY;
+        `lipEdges` not `min`/`max`/`both`, on a tails entry, or on an entry with no valid `lip`, DROPS the ENTRY; a well-formed faulted
+        one is KEPT and noted; absent stores no key. A schema-33 build refuses a 34 file. No upgrade step.
+      - **Unchanged rules, one lipped case pinned at each:** Refine keeps a lipped part and its assembly whole, joinery leaves its size
+        and place alone and skips a pocket reaching its zone (the rabbet included), Repair never changes it (`cornerJointed`,
+        `changedDovetailed`), stretch refuses a line inside `dovetailRun`; weight, drawings and section caps read the bodies.
+        Follow-ups 516 (built), 485 (re-worded), and 639–645.
 
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,
