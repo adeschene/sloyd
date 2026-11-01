@@ -5,7 +5,7 @@ import { withDovetails } from './dovetailModel';
 import { builtDovetails, dovetailCorners, dovetailFaults, dovetailLayout, jointLineOf, pinWidth } from './dovetails';
 import { geometryBoard } from './profiles';
 import { boardBodies, boardEdges, bodyVolume, clipConvex, geometryKey, partGeometry, type BodyFace } from './bodies';
-import { axisFrame, boardExtents, DIMENSION_ORDER } from './geometry';
+import { axisFrame, DIMENSION_ORDER } from './geometry';
 import { boardSnapPoints, fromWorld, toWorld } from './snapPoints';
 import { drawView, FRONT, ISO, SIDE, TOP, worldBodies } from './drawing';
 import { partFeatures } from './featureKeys';
@@ -46,10 +46,6 @@ import { dovetailBenches } from './dovetailBench';
 const METRIC: Units = { display: 'metric-mm', precision: 1 };
 type Vec = [number, number, number];
 
-const worldBox = (b: Board): { min: Vec; max: Vec } => {
-  const e = boardExtents(b);
-  return { min: [...b.position] as Vec, max: [0, 1, 2].map((i) => b.position[i]! + e[i]!) as Vec };
-};
 const local = (b: Board, w: readonly number[]) => fromWorld(b, w) as Record<Dimension, number>;
 const near = (x: number, y: number) => Math.abs(x - y) <= 1e-9;
 
@@ -63,27 +59,8 @@ interface Corner { tails: Board; pins: Board; box: { min: Vec; max: Vec } }
  * runs out (its end face on the square's far face).
  */
 function dovetail(tail: Board, tailDim: Dovetail['dim'], pin: Board, pinDim: Dovetail['dim'], N: number, s: number, p: number): Corner {
-  const a = worldBox(tail), b = worldBox(pin);
-  const box = { min: [0, 1, 2].map((i) => Math.max(a.min[i]!, b.min[i]!)) as Vec, max: [0, 1, 2].map((i) => Math.min(a.max[i]!, b.max[i]!)) as Vec };
-  const ext = [0, 1, 2].map((i) => box.max[i]! - box.min[i]!);
-  const H = tail[jointLineOf(tailDim)];
-  expect(pin[jointLineOf(pinDim)]).toBe(H);
-  expect(ext[0]! * ext[1]! * ext[2]!).toBeCloseTo(tail.thickness * pin.thickness * H, 12);
-  const centre = [0, 1, 2].map((i) => (box.min[i]! + box.max[i]!) / 2);
-  const endOf = (x: Board, dim: Dovetail['dim']): Dovetail['end'] => (local(x, centre)[dim] > x[dim] / 2 ? 'max' : 'min');
-  const tEnd = endOf(tail, tailDim), pEnd = endOf(pin, pinDim);
-  // The tail part's end face, at its J and thickness middle, in the pin part's own coordinates.
-  const tailEndFace = toWorld(tail, { [tailDim]: tEnd === 'max' ? tail[tailDim] : 0, [jointLineOf(tailDim)]: H / 2, thickness: tail.thickness / 2 } as Record<Dimension, number>);
-  const onPin = local(pin, tailEndFace).thickness;
-  const outside: 'min' | 'max' = near(onPin, 0) ? 'min' : 'max';
-  expect(near(onPin, outside === 'min' ? 0 : pin.thickness)).toBe(true);
-  // And the pin part's end face lies on the tail part's outside face (both run out).
-  const pinEndFace = toWorld(pin, { [pinDim]: pEnd === 'max' ? pin[pinDim] : 0, [jointLineOf(pinDim)]: H / 2, thickness: pin.thickness / 2 } as Record<Dimension, number>);
-  const onTail = local(tail, pinEndFace).thickness;
-  expect(near(onTail, 0) || near(onTail, tail.thickness)).toBe(true);
-  const t: Dovetail = { id: `d${tEnd}`, dim: tailDim, end: tEnd, role: 'tails', count: N, slope: s, pin: p, depth: pin.thickness };
-  const q: Dovetail = { id: `d${pEnd}`, dim: pinDim, end: pEnd, role: 'pins', count: N, slope: s, pin: p, depth: tail.thickness, outside };
-  return { tails: withDovetails(tail, [...(tail.dovetails ?? []), t]), pins: withDovetails(pin, [...(pin.dovetails ?? []), q]), box };
+  // ONE corner builder: `dovetailFixtures.ts`' `throughCorner` (lifted from this helper, uneven corners Task 1).
+  return throughCorner(tail, tailDim, pin, pinDim, N, s, p);
 }
 
 // ---- World bodies --------------------------------------------------------------------------------------------------
