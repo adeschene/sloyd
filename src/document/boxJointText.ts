@@ -47,6 +47,10 @@ export const boxCutInTheWay = (part: string) => `${part} has a cut where the fin
 export const boxHoleInTheWay = (part: string) => `${part} has a hole where the fingers go — move or remove it first.`;
 /** An angle cut, curve, edge profile or band not clear of a fingered end's corner region (joints on featured parts spec
  *  §4.1; `jointClear.ts` `notClear`; copy draft, copy review owed). */
+/** A cut, hole, angle cut, curve, profile or band added or edited into a box-jointed end's zone (the store; copy review owed). */
+export const boxMoveClear = (part: string) => `${part} has box joints at that end — keep other features clear of the joint.`;
+/** A lean or round tenon on a box-jointed part (the store; copy review owed). */
+export const boxRemoveFirst = (part: string) => `${part} has box joints — remove them first.`;
 export const boxFeatureInTheWay = (part: string, f: ClearKind) => `${part} has ${CLEAR_WORDS[f]} where the fingers go — move or remove it first.`;
 /** What a part may not carry yet (spec §3.5; dovetails, dovetails spec §3.6; joints on featured parts spec §4.1: angle cuts,
  *  curves, profiles and bands are judged by `boxFeatureInTheWay` instead), in the order the planner tests them. */

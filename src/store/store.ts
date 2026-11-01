@@ -19,7 +19,10 @@ import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
-import { applyBoxJoints, boxJointPlan } from '../document/boxJoints';
+import { applyBoxJoints, boxJointPlan, fingerJointZones, fingerSets } from '../document/boxJoints';
+import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
+import { cutRunsThrough } from '../document/cornerPlan';
+import { clippedRegion, cutsThatRemoveStock } from '../document/cuts';
 import { applyDovetails, dovetailCutRefusal, dovetailJointZones, dovetailPlan, dovetailZones } from '../document/dovetails';
 import { notClear, type JointZone } from '../document/jointClear';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
@@ -753,21 +756,46 @@ const nameOf = (doc: SloydDocument, b: Board): string => displayNames(doc).get(b
 /** A cut (after the edit) reaching a dovetailed end's zone, a groove running straight through exempt
  *  (`dovetailCutRefusal`): the zone sentence; else null. */
 function cutZoneRefusal(doc: SloydDocument, b: Board, cut: Cut): string | null {
-  return hasDovetails(b) ? dovetailCutRefusal(b, cut, nameOf(doc, b)) : null;
+  if (hasDovetails(b)) return dovetailCutRefusal(b, cut, nameOf(doc, b));
+  return fingerCutRefusal(b, cut) ? boxMoveClear(nameOf(doc, b)) : null;
 }
 
-/** A hole of `rows` (new or edited, on world part `b`) touching a dovetailed end's zone (`holeTouchesBox`): the zone
- *  sentence; else null. */
+/** A cut (after the edit) reaching a finger set's zone: true unless it removes no stock, is one of the set's OWN cuts, or runs
+ *  straight through that end along the set's `dim` (`cutRunsThrough`, as at planning). */
+function fingerCutRefusal(b: Board, cut: Cut): boolean {
+  const sets = fingerSets(b);
+  if (sets.length === 0) return false;
+  const probe = { ...b, cuts: [cut] };
+  if (cutsThatRemoveStock(probe).length === 0) return false;
+  if (sets.some((set) => set.cutIds.includes(cut.id))) return false;
+  const r = clippedRegion(probe, cut);
+  const zones = fingerJointZones(b);
+  return sets.some((set, i) => {
+    const z = zones[i]!.region;
+    const meets = (['length', 'width', 'thickness'] as const).every((x) => Math.min(r[x][1], z[x][1]) - Math.max(r[x][0], z[x][0]) > 1e-9);
+    return meets && !cutRunsThrough(probe, cut, set.dim, set.end, set.depth);
+  });
+}
+
+/** A hole of `rows` (new or edited, on world part `b`) touching a dovetailed end's zone (`holeTouchesBox`) or a finger set's:
+ *  the zone sentence; else null. */
 function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[]): string | null {
-  if (!hasDovetails(b) || rows.length === 0) return null;
-  const zones = dovetailZones(b);
-  const touches = boardHoles({ ...b, holes: [...rows] }).some((h) => zones.some((z) => holeTouchesBox(h, z)));
-  return touches ? dovetailMoveClear(nameOf(doc, b)) : null;
+  if (rows.length === 0) return null;
+  if (hasDovetails(b)) {
+    const zones = dovetailZones(b);
+    const touches = boardHoles({ ...b, holes: [...rows] }).some((h) => zones.some((z) => holeTouchesBox(h, z)));
+    return touches ? dovetailMoveClear(nameOf(doc, b)) : null;
+  }
+  const fz = fingerJointZones(b);
+  if (fz.length === 0) return null;
+  const touches = boardHoles({ ...b, holes: [...rows] }).some((h) => fz.some((z) => holeTouchesBox(h, z.region)));
+  return touches ? boxMoveClear(nameOf(doc, b)) : null;
 }
 
-/** The joint zones a part's other features must stay clear of (joints on featured parts spec §3.1): the ONE extension point
- *  (Task 5 adds the finger sets' here). */
-const jointZones = (b: Board): JointZone[] => dovetailJointZones(b);
+/** The joint zones a part's other features must stay clear of (joints on featured parts spec §3.1): the ONE extension point.
+ *  Each is tagged with its joint kind, which keys the hit and picks the sentence. */
+const jointZones = (b: Board): { z: JointZone; box: boolean }[] =>
+  [...dovetailJointZones(b).map((z) => ({ z, box: false })), ...fingerJointZones(b).map((z) => ({ z, box: true }))];
 
 /** Joints on featured parts (spec §4.2): `after` (world part `before` with an angle cut, curve, profile or band added or
  *  changed) has a feature not clear of one of the joint's zones (`notClear`, the ONE predicate) that `before` did not meet
@@ -776,9 +804,11 @@ const jointZones = (b: Board): JointZone[] => dovetailJointZones(b);
  *  kinds; `cutZoneRefusal` and `holesZoneRefusal` stay for cuts and holes. */
 function jointClearRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
   if (jointZones(after).length === 0) return null;
-  const keys = (b: Board) => new Set(jointZones(b).flatMap((z, i) => notClear(b, [z], doc.bandTypes).map((n) => `${n.kind}|${n.id}|${i}`)));
+  const keys = (b: Board) => new Set(jointZones(b).flatMap(({ z, box }, i) => notClear(b, [z], doc.bandTypes).map((n) => `${box ? 'box' : 'dovetail'}|${n.kind}|${n.id}|${i}`)));
   const was = keys(before);
-  return [...keys(after)].some((k) => !was.has(k)) ? dovetailMoveClear(nameOf(doc, after)) : null;
+  const hit = [...keys(after)].find((k) => !was.has(k));
+  if (!hit) return null;
+  return hit.startsWith('box|') ? boxMoveClear(nameOf(doc, after)) : dovetailMoveClear(nameOf(doc, after));
 }
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
@@ -2420,6 +2450,7 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board) return null; // a stale id: as the hole actions (addHoleRows)
       if (hasDovetails(board)) return dovetailRemoveFirst(nameOf(get().doc, board)); // dovetails spec §3.6
+      if (fingerSets(board).length > 0) return boxRemoveFirst(nameOf(get().doc, board)); // as a dovetailed part
       if (tenonAt(board, end)) return TENON_END_TAKEN;
       if (!tenonSize(diameter) || !tenonSize(length)) return TENON_SIZE_POSITIVE;
       const added: RoundTenon = { id: nextId(), end, diameter, length };
@@ -2567,6 +2598,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (world !== null) {
         const dovetailed = ids.flatMap((id) => byId.get(id) ?? []).find(hasDovetails);
         if (dovetailed) return dovetailRemoveFirst(nameOf(doc0, dovetailed));
+        const boxed = ids.flatMap((id) => byId.get(id) ?? []).find((b) => fingerSets(b).length > 0);
+        if (boxed) return boxRemoveFirst(nameOf(doc0, boxed));
       }
       // ONE write per Shape, through the first selected user (controller ruling 1): a Shape cannot hold "the same
       // world lean" on both sides of a mirror, and the other users follow through it, each in its own hand.
@@ -2696,6 +2729,7 @@ export const useStore = create<StoreState>((set, get) => {
       for (const [id, patch] of legs) {
         const leg = world0.find((b) => b.id === id);
         if (leg && 'tenons' in patch && hasDovetails(leg)) return dovetailRemoveFirst(nameOf(doc0, leg));
+        if (leg && 'tenons' in patch && fingerSets(leg).length > 0) return boxRemoveFirst(nameOf(doc0, leg));
       }
       // inv 4: every leg already has its socket (and, tenoning, its fitted tenon)
       if (!seat || (plan.holes === seat.holes && legs.size === 0)) return plan.note ?? null;
