@@ -56,4 +56,32 @@ describe('schema 34: Dovetail.lip (lipped fronts spec §8)', () => {
   it('a version 35 document is refused', () => {
     expect(() => at(35, [pins])).toThrow(/newer version/);
   });
+
+  // Chunk 2 (lips on the edges, spec §3.3, §3.5): `lipEdges` inside the same schema.
+  it('a v34 lipped pins entry with lipEdges both (and min, max) loads kept, its partner too', () => {
+    const tl = { ...tails, lap: 0.25, lip: 0.25 };
+    for (const lipEdges of ['both', 'min', 'max']) {
+      const pl = { ...pins, lap: 0.25, lip: 0.25, lipEdges };
+      expect(dovetailsOf(at(34, [tl, pl])), lipEdges).toEqual([pl, tl]);
+    }
+  });
+
+  it('drops the entry (the part kept) for lipEdges top, on a tails entry, or without a lip', () => {
+    const tl = { ...tails, lap: 0.25, lip: 0.25 };
+    const pl = { ...pins, lap: 0.25, lip: 0.25 };
+    expect(dovetailsOf(at(34, [tl, { ...pl, lipEdges: 'top' }]))).toEqual([tl]);
+    for (const lipEdges of ['', null, 0, 'MIN']) expect(dovetailsOf(at(34, [tl, { ...pl, lipEdges }])), String(lipEdges)).toEqual([tl]);
+    expect(dovetailsOf(at(34, [{ ...tl, lipEdges: 'both' }, pl]))).toEqual([pl]);
+    expect(dovetailsOf(at(34, [tl, { ...pins, lap: 0.25, lipEdges: 'both' }]))).toEqual([tl]);
+    // A lipEdges whose lip is itself dropped goes with it.
+    expect(dovetailsOf(at(34, [tl, { ...pins, lap: 0.25, lip: 0, lipEdges: 'both' }]))).toEqual([tl]);
+    const doc = at(34, [{ ...pl, lipEdges: 'top' }]);
+    expect(doc.boards).toHaveLength(1);
+    expect('dovetails' in doc.boards[0]!).toBe(false);
+  });
+
+  it('writes no lipEdges key on an entry without one', () => {
+    const doc = at(34, [{ ...tails, lap: 0.25, lip: 0.25 }, { ...pins, lap: 0.25, lip: 0.25 }]);
+    expect(JSON.stringify(doc)).not.toContain('lipEdges');
+  });
 });

@@ -1,6 +1,6 @@
 import type { Board, Dovetail } from './types';
 import { builtDovetails } from './dovetails';
-import { dovetailLayout, jointLineOf } from './dovetailModel';
+import { dovetailLayout, dovetailSpan } from './dovetailModel';
 import { BENCH_BOTH_ENDS, BENCH_INSIDE_FACE, BENCH_OUTSIDE_FACE, benchBaseline, benchEnd, benchLap, slopeText } from './dovetailText';
 import { formatLengthBare, type Units } from '../units/length';
 
@@ -48,13 +48,20 @@ export interface DovetailBench { key: string; ends: 'one' | 'both'; tail: BenchF
  *  is in it (it decides H), `end` is not (two equal ends are one drawing). A half-blind end's `lap` is in it (half-blind
  *  spec §5.2's builder check: else a through and a half-blind end of one depth would merge into one `both ends` bench); a
  *  through end adds nothing. A lipped end's `lip` is in it too (lipped fronts spec §5, Task 6): a lipped and a
- *  half-blind end of one depth and lap are two drawings. */
+ *  half-blind end of one depth and lap are two drawings. The height is the ONE J span's length (`benchHeight`). */
 const layoutKey = (b: Board, d: Dovetail) =>
-  [d.dim, b[jointLineOf(d.dim)], d.count, d.slope, d.pin, d.depth, ...(d.lap === undefined ? [] : [`lap=${d.lap}`]), ...(d.lip === undefined ? [] : [`lip=${d.lip}`])].map(String).join('|');
+  [d.dim, benchHeight(b, d), d.count, d.slope, d.pin, d.depth, ...(d.lap === undefined ? [] : [`lap=${d.lap}`]), ...(d.lip === undefined ? [] : [`lip=${d.lip}`])].map(String).join('|');
+
+/** A figure's height `H`: the ONE J span's length (`dovetailSpan`, lipped fronts spec §3.5) — `b[J]` exactly on a part without
+ *  J lips. The figure's bounds stay figure-local (from 0), never offset by the span's start. */
+const benchHeight = (b: Board, d: Dovetail): number => {
+  const [j0, j1] = dovetailSpan(b, d);
+  return j1 - j0;
+};
 
 function figures(b: Board, d: Dovetail, ends: 'one' | 'both', units: Units): Pick<DovetailBench, 'tail' | 'pin'> {
   const f = (n: number) => formatLengthBare(n, units);
-  const H = b[jointLineOf(d.dim)];
+  const H = benchHeight(b, d);
   const { N, Te, p, bounds } = dovetailLayout(H, d.count, d.slope, d.pin);
   const X = d.depth;
   const run = X / d.slope;

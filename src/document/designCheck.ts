@@ -13,7 +13,8 @@ import { partBounds } from './worldBounds';
 import { LEVEL_EPS, levelFaces, overlapArea, worldBodyFaces, type LevelFace } from './leanContacts';
 import { REST_AREA, TOUCH } from './checkTolerances';
 import { builtTenons, shoulderAt } from './roundTenons';
-import { builtDovetails, dovetailLayout, dovetailRun, jointLineOf } from './dovetails';
+import { builtDovetails, dovetailJStrips, dovetailLayout, dovetailRun, dovetailSpan, jointLineOf } from './dovetails';
+import { carriesJLips } from './dovetailModel';
 import { uvDims, wasteBounds } from './curves';
 import { tenonJoints, tenonMeetsBore, withoutTenon, type TenonJoint } from './tenonJoints';
 import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../units/length';
@@ -473,7 +474,10 @@ function curveWaste(b: Board, c: CurveCut): { box: Region; cut: Pick<AngleCut, '
 }
 
 /** `contactRegions`' dovetail step (spec §5.3): `regions` trimmed behind every baseline, plus every inscribed tail or pin box
- *  intersected with `regions` (the untrimmed list, so one end's trim never cuts the other end's boxes). Empty pieces drop. */
+ *  intersected with `regions` (the untrimmed list, so one end's trim never cuts the other end's boxes). Empty pieces drop.
+ *  Lips on the edges (lipped fronts spec §3.4, §3.5): the J span is `dovetailSpan`'s (every bound `+ span[0]`), and the wood
+ *  behind is SPLIT so no piece meets a J rabbet's air, `[J strip] × [inside face … lap plane]` (the lip's wood beside it is
+ *  real wood and stays). */
 function dovetailContacts(b: Board, dovetails: readonly Dovetail[], regions: Region[]): Region[] {
   const meet = (r: Region, q: Partial<Region>): Region | null => {
     const out = { ...r };
@@ -494,10 +498,34 @@ function dovetailContacts(b: Board, dovetails: readonly Dovetail[], regions: Reg
     const run = dovetailRun(d);
     behind[d.dim] = d.end === 'min' ? [Math.max(lo, run), hi] : [lo, Math.min(hi, b[d.dim] - run)];
   }
-  const out = regions.flatMap((r) => meet(r, behind) ?? []);
+  let out = regions.flatMap((r) => meet(r, behind) ?? []);
+  // The J rabbets' air, from the same entry the geometry builds them from (the first BUILT one carrying J lips).
+  const src = dovetails.find(carriesJLips);
+  if (src) {
+    const J = jointLineOf(src.dim);
+    const air: [number, number] = src.outside === 'max' ? [0, b.thickness - src.lap!] : [src.lap!, b.thickness];
+    for (const [, lo, hi] of dovetailJStrips(b, src.dim)) {
+      const strip: [number, number] = [lo, hi];
+      // `r` less the box `strip × air` (every other dimension whole): the part of `r` off the strip on J, and the part on
+      // it but off the air on the thickness. Each piece a box; empty ones drop.
+      out = out.flatMap((r) => {
+        if (!(Math.min(r[J][1], strip[1]) > Math.max(r[J][0], strip[0]) && Math.min(r.thickness[1], air[1]) > Math.max(r.thickness[0], air[0]))) return [r];
+        const pieces: Region[] = [];
+        if (r[J][0] < strip[0]) pieces.push({ ...r, [J]: [r[J][0], strip[0]] });
+        if (r[J][1] > strip[1]) pieces.push({ ...r, [J]: [strip[1], r[J][1]] });
+        const on: [number, number] = [Math.max(r[J][0], strip[0]), Math.min(r[J][1], strip[1])];
+        if (r.thickness[0] < air[0]) pieces.push({ ...r, [J]: on, thickness: [r.thickness[0], air[0]] });
+        if (r.thickness[1] > air[1]) pieces.push({ ...r, [J]: on, thickness: [air[1], r.thickness[1]] });
+        return pieces;
+      });
+    }
+  }
   for (const d of dovetails) {
     const J = jointLineOf(d.dim);
-    const { bounds, N } = dovetailLayout(b[J], d.count, d.slope, d.pin);
+    const [j0, j1] = dovetailSpan(b, d);
+    const layout = dovetailLayout(j1 - j0, d.count, d.slope, d.pin);
+    const N = layout.N;
+    const bounds = layout.bounds.map((x) => x + j0);
     // The joint's span along `dim`: from the end (lip 0), or from the shoulder `lip` in (a lipped pins entry: `[E − σ(L + depth),
     // E − σL]`); the lap slab below runs on to the END face over the rabbet's outside strip (lipped fronts spec §3.4).
     const lip = dovetailRun(d) - d.depth;

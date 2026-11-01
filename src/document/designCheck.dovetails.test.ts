@@ -7,6 +7,7 @@ import { buildCutList } from './cutlist';
 import { boardExtents } from './geometry';
 import { worldParts } from './tree';
 import type { Board, Dovetail, SloydDocument } from './types';
+import { lippedCorner } from './dovetailFixtures';
 
 /**
  * The design check reads dovetails (dovetails spec §5.3, the user's ruling 2026-10-27; inv 38, 39): a part with a BUILT
@@ -316,5 +317,49 @@ describe('the design check reads the lip (lipped fronts spec §3.4, §7)', () =>
         expect(row!.qty).toBe(1);
       });
     }
+  });
+});
+
+describe('the design check reads lips on the edges (lipped fronts spec §3.4, §3.5)', () => {
+  /** A drawer on the floor, through-cornered (each part run out to the other's outside face), the front lipped BY HAND at both
+   *  ends and on `edges` (`lippedCorner`), the sides the tails. */
+  const jDrawer = (edges: 'min' | 'max' | 'both') => {
+    const h = 6, tS = 0.5, tFB = 0.75, iw = 12, id = 16;
+    let f = createBoard({ id: 'f', name: 'Front', posture: 'on-edge', rotation: 0, length: iw + 2 * tS, width: h, thickness: tFB, position: [0, 0, 0] });
+    let l = createBoard({ id: 'l', name: 'Side left', posture: 'on-edge', rotation: 90, length: id + 2 * tFB, width: h, thickness: tS, position: [0, 0, 0] });
+    let r = createBoard({ id: 'r', name: 'Side right', posture: 'on-edge', rotation: 90, length: id + 2 * tFB, width: h, thickness: tS, position: [iw + tS, 0, 0] });
+    const a = lippedCorner(l, 'length', f, 'length', 4, 8, 0.25, 0.25, 0.25, edges);
+    l = a.tails; f = a.pins;
+    const c = lippedCorner(r, 'length', f, 'length', 4, 8, 0.25, 0.25, 0.25, edges);
+    r = c.tails; f = c.pins;
+    return { f, l, r };
+  };
+  const meets = (r: Record<string, [number, number]>, q: Record<string, [number, number]>) =>
+    (['length', 'width', 'thickness'] as const).every((k) => Math.min(r[k]![1], q[k]![1]) - Math.max(r[k]![0], q[k]![0]) > 1e-9);
+  for (const edges of ['min', 'max', 'both'] as const) {
+    it(`${edges}: no contact region meets a J rabbet's air; the J lip's wood behind the joints is still a contact`, () => {
+      const { f } = jDrawer(edges);
+      const d = f.dovetails![0]!;
+      expect(builtDovetails(f)).toHaveLength(2);
+      expect(d.lipEdges).toBe(edges);
+      const L = 0.25;
+      const strips: [number, number][] = [...(edges !== 'max' ? [[0, L] as [number, number]] : []), ...(edges !== 'min' ? [[f.width - L, f.width] as [number, number]] : [])];
+      const air: [number, number] = d.outside === 'max' ? [0, f.thickness - d.lap!] : [d.lap!, f.thickness];
+      const lipWood: [number, number] = d.outside === 'max' ? [f.thickness - d.lap!, f.thickness] : [0, d.lap!];
+      const behind: [number, number] = [L + d.depth, f.length - L - d.depth];
+      const regions = contactRegions(f);
+      for (const strip of strips) {
+        for (const r of regions) expect(meets(r, { length: [0, f.length], width: strip, thickness: air })).toBe(false);
+        // The lip beside the air, behind the joints: wood, so some region still covers it.
+        expect(regions.some((r) => meets(r, { length: behind, width: strip, thickness: lipWood }))).toBe(true);
+      }
+      // The wood behind off the strips, across the whole thickness, is still a contact.
+      const mid: [number, number] = [strips.length && strips[0]![0] === 0 ? L : 0, edges === 'min' ? f.width : f.width - L];
+      expect(regions.some((r) => meets(r, { length: behind, width: mid, thickness: air }))).toBe(true);
+    });
+  }
+  it('a drawer with a front lipped on its ends and top checks clean (no new kind of support)', () => {
+    const { f, l, r } = jDrawer('max');
+    expect(checkDesign(flat(docOf([f, l, r])), NO_LIMITS)).toEqual([]);
   });
 });

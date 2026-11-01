@@ -1,6 +1,6 @@
 import type { DovetailFault } from './dovetails';
 import type { Board, Dovetail } from './types';
-import { DOVETAIL_COUNT_MAX, dovetailTailWidth, jointLineOf } from './dovetailModel';
+import { DOVETAIL_COUNT_MAX, dovetailSpan, dovetailTailWidth } from './dovetailModel';
 import { formatLength, type Units } from '../units/length';
 
 /**
@@ -172,7 +172,7 @@ export const DOVETAIL_REMOVE = 'Remove';
  * narrow end, the depth, the end; then the tails part's tail width at the end (`Te` from the ONE layout, on the part's own
  * joint line) or the pins part's narrow thickness face. Lengths through `formatLength` with the document's units (inv 52).
  */
-export function dovetailLine(b: Pick<Board, 'length' | 'width' | 'thickness'>, d: Dovetail, units: Units): string {
+export function dovetailLine(b: Pick<Board, 'length' | 'width' | 'thickness' | 'dovetails'>, d: Dovetail, units: Units): string {
   // Half-blind (half-blind spec §5.1, Global Constraints, verbatim; copy review owed): the same numbers under the
   // `Half-blind` head, and the pins part's clause names the lap. One head, one tails clause for both kinds; an absent `lap`
   // (through) reads byte for byte as before.
@@ -182,7 +182,9 @@ export function dovetailLine(b: Pick<Board, 'length' | 'width' | 'thickness'>, d
   const head = `${kind} dovetails — ${d.count} ${tailWord(d.count)}, ${slopeText(d.slope)}, pins ${formatLength(d.pin, units)} at the narrow end, `
     + `${formatLength(d.depth, units)} deep, at the ${d.dim} ${d.end} end`;
   if (d.role === 'tails') {
-    const Te = dovetailTailWidth(b[jointLineOf(d.dim)], d.count, d.pin);
+    // `H` is the ONE J span's length (`dovetailSpan`; `b[J]` exactly on a part without J lips, lipped fronts spec §3.5).
+    const [j0, j1] = dovetailSpan(b, d);
+    const Te = dovetailTailWidth(j1 - j0, d.count, d.pin);
     return `${head}; this part has the tails, each ${formatLength(Te, units)} wide at the end.`;
   }
   if (d.lap === undefined) return `${head}; this part has the pins, their narrow ends on its thickness ${d.outside} face.`;
