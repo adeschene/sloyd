@@ -1262,7 +1262,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **PROHIBITION: never store a linked count's product. `per hole × row.count` is computed only in `hardware.ts`.** `row` is ABSENT on a typed entry, never
     `undefined`. Links exist ONLY on parts (a Board or a Shape): a definition's list and the project's never carry `row` (the loader drops it). `edit()`
     prunes a link whose row is gone (`pruneHardwareLinks`), in the same undo entry as the edit that removed the row. A plain copy's links follow its re-minted
-    hole ids (`copyBoard`, the user's ruling at build, spec §6). Refine keeps a link only on a RESTORED row (the same id) and `carriedSummary` names a dropped one,
+    hole ids (`copyBoard`, a controller ruling at build (spec §6, Amended)). Refine keeps a link only on a RESTORED row (the same id) and `carriedSummary` names a dropped one,
     so a link never vanishes without notice. Hardware is still never derived from hole geometry: the user links, the program multiplies. Generate never writes a link.
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest). Never `orient` either otherwise.**
@@ -1813,7 +1813,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       FIRST (one line per set, `fingerSetLine`), and `findTenons` and the per-cut lines run on the board without those cuts; the
       diagram opens the set's view, skips its cuts and notes the set (`fingerNotes`). Copy lives only in `boxJointText.ts`, which imports
       `units` (the edge rule); `boxJoints.ts` takes a TYPE-only `Units`. The design schema is byte for byte the same (Generate never
-      authors a box joint). Follow-ups 484–496.
+      authors a box joint). Follow-ups 484–496, 646–664.
     - **Since dovetails (inv 62) the corner planner is shared and the keep is wider** (no box-joint behaviour changed; every box-joint
       test passes unedited): corner finding, the run-out, the corner-region refusals, linked-Shape planning and the write-back moved
       unchanged to `cornerPlan.ts` (`planCorners`, `writeCorners`, `cutRunsThrough`; the shared sentences to `cornerText.ts`,

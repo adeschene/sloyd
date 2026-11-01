@@ -508,9 +508,9 @@ changes.
     is `cornerPlan.ts`; every keep/leave-alone site reads `cornerJointed`; the claim sites stay finger-only.
     **Uneven corners (fu 485; the user's ruling 2026-11-01): the taller part is notched at BOTH edges of the shared span, so `N` is ODD**; Swap
     leaves that phase alone. **Pass 2** (only when pass 1 reads nothing) peels every wood end segment; `FingerSet.span` only then. **Inverse, restated:** cut ids, depth, notches exact; layout and span too unless every plain end is finger-shaped.
-        **Featured (fu 486): the joint's kept wood intersects the features'; an angle cut, curve, profile or band is judged by `notClear`, the
+    **Featured (fu 486): the joint's kept wood intersects the features'; an angle cut, curve, profile or band is judged by `notClear`, the
     ONE predicate (no slab); box-jointed ends are protected as dovetailed ones** (a cut, hole or one of those four in a finger zone refuses,
-    the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`); a dovetailed part still refuses box joints (plain stock). Full text: `docs/invariants.md`. Follow-ups 484–496, 646–664.
+    the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`); a dovetailed part still refuses box joints (plain stock). Full text: `docs/invariants.md`.
 
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; `lap` 27; `lip`, `lipEdges` 34; `plainMin`, `plainMax` 35); `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner (the dovetail kind of `cornerPlan.ts`); the ONE layout is `dovetailLayout` in the
@@ -531,7 +531,7 @@ changes.
     pin part refuses before any mutation.
     **Lipped (fu 516): a half-blind corner whose lap is the lip's thickness**; the pin part runs `L` past the tails' outside face; rabbets and `lipEdges`: the full text.
     **Uneven corners (fu 485; `JointKind.unevenCorners`): one J span containing the other's lays the joint over the SHARED span**, the taller part's
-    wood PLAIN; `dovetailSpan` reads margins FIRST; staggered refuses; the TAG zone narrows, the refusal zone stays whole J. Full text: `docs/invariants.md`.
+    wood PLAIN; `dovetailSpan` reads margins FIRST; staggered refuses; half-blind/lipped need the pins on the taller part, lipped `Ends only`; the TAG zone narrows, the refusal zone stays whole J. Full text: `docs/invariants.md`.
 
 63. **`weight.ts` is the ONE place weight is computed** (schema 28 for `CustomMaterial.density`, lb/ft³): the wood the MODEL keeps
     (`boardBodies` volumes through `partGeometry`) times the catalog's density; holes ignored. **Solid edging at its BAND's density**:

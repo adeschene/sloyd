@@ -265,3 +265,20 @@ Production: bundle hash and CSP header only.
 - Exact file for the line and table wording (follow the existing hardware text home).
 - The Takes block's layout within the row (match Head's controls).
 - The §3.5 audit's findings, reported back before the store work starts if any path needs more than "keep the id".
+
+## Amended (build) — awaiting the user's approval
+
+Decisions taken at build (controller and builder rulings, not the user's), each to be approved or reversed:
+
+- **A1 (Task 4):** §6's `copyBoard` remap: a plain part's copy re-mints every hole id, so its links are rewritten through
+  the old→new id map (the copy takes the same hardware; the original is untouched).
+- **A2:** the per-hole count field refuses 0 with the shared field's `Must be at least 1` (as Hardware's existing count
+  field does), not `Enter a whole number, 1 to 999`; that text shows for non-numeric or fractional input.
+- **A3:** `takesText` is one line (already §4.4).
+- **A4:** link lines are shown only for part targets (an assembly or the project holds no link, §3.2).
+- **A5 (final review I1):** Refine's role linking (`linkByRole`) follows a link's ROW through `alignedTo`: a turned
+  candidate's links are moved onto its re-stored form of the same row (`followRows`, by geometry, since its hole ids are
+  positional), and `alignedTo` re-keys them through the same index pairing as the hole ids, re-sorted canonically.
+  `sameShared` is unchanged (inv 45), so twins each linked to their own equal row become one Shape; twins linked to
+  different rows, or with different per-hole counts, do not.
+
