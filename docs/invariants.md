@@ -2203,15 +2203,20 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         box joints; a kind without it is judged exactly as before, the heights sentence for ANY uneven pair). Step 3 reads each part's
         span through `heightOn` (unchanged): both ends within 1e-9 — EVEN, `c.uneven` absent (a front 1e-12 taller is even); one span
         containing the other (each end inside to 1e-9) — `c.uneven = { hi, shared: [Lo0, Lo1], below, above }` (world J; each margin `0`
-        when ≤ 1e-9); else STAGGERED, refused with `cornerStaggered` (`<A> and <B> must line up along the joint: one of them has to cover
+        when ≤ 1e-9; **recorded so identical geometry stores IDENTICAL margins at any height** (the final review: the cut list compares
+        them exactly, inv 40, and world subtractions split identical drawers' rows): one-sided, the non-zero margin is `HiJ − LoJ`, the
+        two parts' STORED J sizes less their stored J lips, never world positions; two-sided, `below` is the world subtraction snapped to
+        1/64" (imperial) or 0.1 mm = `k / 254"` (metric) when within 1e-9 of it, else raw, and `above` = `(HiJ − LoJ) − below`; spec
+        Amended UC-SD4 as corrected, the rule at `Uneven`); else STAGGERED, refused with `cornerStaggered` (`<A> and <B> must line up along the joint: one of them has to cover
         the other's whole height.`). The candidate test (spans overlapping beyond 1e-9) is unchanged. `unevenMargins(hi, J, u)` is the ONE
         world→part-local margin mapping (through `endFacing(hi, J, −1)`; a key only when > 1e-9). **Every kind's `planCorner` takes its
-        layout length from the shared span**, never `ea.part`'s whole J (the Auto count, `fingerLayout`'s `H`), so both selection orders
+        layout length from the shared span**, never `ea.part`'s whole J (the Auto count, `fingerLayout`'s `H`; read as Lo's stored J size
+        less its stored J lips, never the world span's subtraction), so both selection orders
         plan alike to 1e-9. One plain line per uneven corner in the success note (`cornerPlainLine`, both kinds), after the jointed lines,
         immediately before the length lines. **Linked users** compare each end's Shape-local margins (swapped through `flips.j`) in
-        `sigOf`'s TOLERANCED tail at 1e-9, beside the two sizes (margins are world subtractions: compared exactly they false-refused
-        identical linked fronts at another world height); neither kind's own signature carries them, and the Shape stores the
-        representative's (not snapped). The run-out and the corner region are unchanged: Hi's plain wood runs out with its joint, and the
+        `sigOf`'s TOLERANCED tail at 1e-9, beside the two sizes (a two-sided margin off the lattice is still a world subtraction:
+        compared exactly it would false-refuse identical linked fronts at another world height); neither kind's own signature carries
+        them, and the Shape stores the representative's. The run-out and the corner region are unchanged: Hi's plain wood runs out with its joint, and the
         region (the cut and hole refusals) stays the moved end's WHOLE J, plain wood included (conservative; fu 651).
       - **Stored (schema 35):** `plainMin?`, `plainMax?` (inches, > 1e-9, part-local on J = `jointLineOf(dim)`) on Hi's entry ONLY at the
         uneven corner's end, either role; Lo's entry is unchanged (its whole J IS the shared span), so each entry still says where on its

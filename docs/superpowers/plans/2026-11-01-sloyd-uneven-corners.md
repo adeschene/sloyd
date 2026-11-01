@@ -1,6 +1,6 @@
 # Uneven corners (fu 485) Implementation Plan
 
-Status: EXECUTED subagent-driven 2026-11-01 (Tasks 1–10, every code task reviewed; commits `0e0dd9f6..1d7815e1` and the records), on branch `uneven`; NOT yet merged or deployed (Task 11, the browser check, to come). Build rulings: the spec's *Amended (build)* block (UC-SD1–SD10, UC-R1–R17; awaiting the user's approval).
+Status: EXECUTED subagent-driven 2026-11-01 (Tasks 1–10, every code task reviewed; commits `0e0dd9f6..1d7815e1` and the records), on branch `uneven`; NOT yet merged or deployed (Task 11, the browser check, to come). Build rulings: the spec's *Amended (build)* block (UC-SD1–SD10, UC-R1–R17; awaiting the user's approval). Final whole-branch review: ONE fix wave (identical uneven drawers did not group in the cut list; the margins and the dovetail auto count now come from stored sizes, UC-SD4 corrected; plus records), report `.superpowers/sdd/2026-11-01-sloyd-uneven-corners/final-fix-report.md`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

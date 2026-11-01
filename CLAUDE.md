@@ -145,7 +145,7 @@ or its role changes. Where a file's own doc comment is the stated single source 
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
 | box joints | `boxJoints.ts`, `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts` (inv 61) |
 | corner joints (shared) | `cornerPlan.ts`, `cornerText.ts`; keep predicate `leanKeep.ts` `cornerJointed` (inv 61, 62) |
-| dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `dovetailText.ts`, `dovetailBench.ts`, `cornerPlan.ts` (inv 62) |
+| dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `dovetailText.ts`, `dovetailBench.ts`, `cornerPlan.ts` (step 3a's `inset`/`outset`, 4b's J move) (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `leanContacts.ts`, `worldBounds.ts` (inv 57, 59) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
@@ -524,7 +524,7 @@ changes.
     layout is a PALINDROME; along J only `lipEdges` swaps `min` ↔ `max`, and `plainMin` ↔ `plainMax`); `DOVETAIL_FIELDS` (inv 40, `lap`, `lip`, `lipEdges`, `plainMin`, `plainMax` in it).
     **A dovetail-free document is byte for byte as before: no `dovetails` key — never `[]`, never `undefined`**; so is every through and half-blind one (no `lip`/`lipEdges` key), and every even corner (no `plainMin`/`plainMax`). The layout's bounds are
     layout-local; every reader offsets them by `dovetailSpan`'s start (exactly `+ 0` for any entry not sharing the part's J lips and without margins) and takes its bounds from the layout. **One layout per corner, an exact partition** (to 1e-9). Faults in order
-    `count`, `slope`, `lap`, `lip`, `plain`, `depth`, `narrow` (each: the full text; `depth` on `dovetailRun` = `depth + lip`). **Authoring refuses ANY fault; a later one is KEPT and noted; a faulted dovetail builds NOTHING** (`builtDovetails`).
+    `count`, `slope`, `lap`, `lip`, `plain`, `depth`, `narrow` (each, and `depth`'s run: the full text). **Authoring refuses ANY fault; a later one is KEPT and noted; a faulted dovetail builds NOTHING** (`builtDovetails`).
     Geometry is inv 48's path (square-span VIEW curves through `geometryBoard`, never a curve to the user). **Every reader is correct or refuses:**
     a dovetailed part refuses dovetails on featured stock and every other feature's ADD, and any cut or hole reaching a dovetailed end's
     ZONE on add or edit, EXCEPT a cut running straight through along the run (`cutRunsThrough`); the checks read it as `realBodied` (inv 38).
@@ -571,7 +571,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 12211 tests (2 todo) across 329 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 12227 tests (2 todo) across 330 files (timing guards can fail under load; re-run quiet before claiming a regression)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

@@ -29,13 +29,13 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
   (Brave, metric), 402(2), joint callouts; joint callouts' corner tags (638); lipped fronts by eye (644); uneven corners' copy review (653) and by eye (654); paid runs 172, 177. 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
-- **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bumps 253, 265; hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
+- **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bump 265 (253 shipped as placed dimensions, schema 33, closed 2026-10-31); hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
 
 ## Feature-sized set (moved from CLAUDE.md)
 
 Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-line summary), with the by-eye list that followed the "Owed to the user" bullet.
 
-- **Feature-sized (need a spec):** 253 and 265 (schema bumps); 257, 268, 270, 271, 274; 404–407 (hardware); angle cuts
+- **Feature-sized (need a spec):** 265 (schema bump; 253 closed 2026-10-31, shipped as placed dimensions, schema 33); 257, 268, 270, 271, 274; 404–407 (hardware); angle cuts
   275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, not yet deployed), 486–490, 492;
   dovetails 498–501, 503; half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 36 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
 
@@ -9123,6 +9123,8 @@ copy review owed by the spec and the plan):
   box-joint line names the SPAN (`over the width from 1/2" to 5-3/4" (plain wood beyond)`); worth one form for both, or a reason for two.
 - **The pass-1 reading** (spec §4.3, §9 item 2, accepted): when every plain end is finger-shaped (a front 1/2" above 5 1/4" sides at 3/4"
   fingers), the Front's line reads it as an 8-finger set over its whole J, more fingers than its sides' 7, with no plain-wood words.
+- **A sub-display margin** (final review): a front 0.0001" taller than its sides (more than 1e-9, so a real margin) prints `0"` plain in the
+  success note and the cut-list clause (`formatLength` rounds it away); worth a word, or a floor below which the corner reads as even.
 **Status:** open (owed to the user).
 
 **654. Uneven corners: the browser check's by-eye items (owed to the user).** From the plan's Task 11 and the ledger: a LIPPED `Ends only`

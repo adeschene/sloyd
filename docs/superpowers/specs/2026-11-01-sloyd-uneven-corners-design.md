@@ -396,9 +396,18 @@ built and what it costs if the call is wrong.
   false-refuse identical linked fronts at another world height (y = 1.03 against y = 20: 88 of 1999 heights). So `cornerPlan.ts`' `sigOf`
   appends each end's Shape-local margins (from `c.uneven` through `unevenMargins`, swapped under `flips.j`) to its TOLERANCED tail, beside
   the two sizes; neither kind's signature carries them, for every kind (Task 3 fix ruling; the Task 8 pre-dispatch ruling kept them out
-  of the box kind's signature too). A stored margin is not snapped: the Shape takes the representative's, which may be an ulp off its
-  intended value exactly as a planned size may. *Cost if wrong:* an ulp-off stored margin (cosmetic, prints the same), and two linked
-  fronts within 1e-9 that are meant to differ plan alike.
+  of the box kind's signature too). *Cost if wrong:* two linked fronts within 1e-9 that are meant to differ plan alike.
+  **Corrected (final whole-branch review, 2026-11-01):** this item first said a stored margin is not snapped and an ulp-off one is
+  cosmetic. It was NOT cosmetic: the margins are stored (`plainMin`/`plainMax`, a box joint's `base`), the cut list compares them exactly
+  (inv 40), and identical drawers at other world heights split into separate rows (a metric chest of four identical drawers printed four
+  `Front` rows for dovetails, three for box joints; one drawer at 400 heights stored 14 margin pairs). Fixed at the SOURCE, the uneven
+  record in `planCorners` (both kinds, controller ruling): one-sided (one end equal to 1e-9), the non-zero margin is `HiJ − LoJ` from the
+  two parts' STORED J sizes (less stored J lips), never world positions; two-sided, `below` is the world subtraction snapped to the
+  nearest 1/64" (imperial) or 0.1 mm = `k / 254"` (metric, `doc.units`) when within 1e-9 of it, else raw, and `above` = `(HiJ − LoJ) −
+  below`; each then `0` at 1e-9 or less; `shared` stays Lo's world span. The rule is documented at `Uneven` (`cornerPlan.ts`). In the
+  same wave the dovetail kind's AUTO count reads the shared span's length as Lo's stored J size less its stored J lips (the world
+  subtraction flipped `autoTailCount` at 5 1/4", 4 tails against 3, at some heights). The `sigOf` comparison at 1e-9 stays.
+  *Cost if wrong (now):* a two-sided placement OFF the lattice can still store an ulp-different `below` at another height and split rows.
 - **UC-SD5 — the odd-count oracle's predicate (§4.3).** §4.3 says pass 1 reads Hi as a longer set when "every notch and finger exactly `w`
   (no odd segment inside the joint), and each plain end exactly `w` but for at most one in `(0, 1.25w)`". That misses a real case: the
   odd segment at Hi's BOARD edge (that side flush) with the other margin exactly `w` also reads in pass 1 (one differing end). The proof's

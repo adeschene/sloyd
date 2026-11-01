@@ -21,7 +21,9 @@ src/
 ├── document/
 │   ├── types.ts          Board, Cut, Shape, ShapedBoard, StoredBoard, Instance, Definition,
 │   │                     SloydDocument, FlatDocument, MATERIALS, sheet stock, HoleRow (`Board.holes`, `Shape.holes`);
-│   │                     Dovetail (`Board.dovetails?`, schema 26, inv 62; `lap?` after `outside`, schema 27, half-blind only, on both entries)
+│   │                     Dovetail (`Board.dovetails?`, schema 26, inv 62; `lap?` after `outside`, schema 27, half-blind only, on both entries;
+│   │                     `lip?`, `lipEdges?` (schema 34, lipped: `lip` on both entries, `lipEdges` on the pins entry only);
+│   │                     `plainMin?`, `plainMax?` (schema 35, an uneven corner's TALLER part only, each only when > 1e-9))
 │   ├── document.ts       create/validate/migrate (inv 11); takeId (inv 33); trueTurnsToV8 /
 │   │                     mirrorCutAlong (inv 44); validateGuides, validateShapes; the curve validator holds an arc within 4 ulps
 │   │                     of its coordinates past the half-circle bound TO the bound (fu 416), drops one further past;
