@@ -35,9 +35,9 @@ What it does today is listed round by round in `docs/rounds.md`.
 
 ## Status
 
-- **Production: `b3a555fb`, bundle `index-RbEDnbfC.js`, CSS `index-CgFrzHxN.css`, SCHEMA 34** (lipped fronts, fu 516;
+- **Production: `babc4b36`, bundle `index-D9VnyaJE.js`, CSS `index-CgFrzHxN.css`, SCHEMA 34** (lipped fronts copy review, fu 643;
   deployed 2026-11-01; earlier rounds: `docs/rounds.md`).
-- **Rollback:** SCHEMA 34 this round: `c96a1985` (`index-DzHegPcG.js`, schema 33) is the nearest refusing boundary — it refuses every project saved at 34;
+- **Rollback:** no schema change this round: `b3a555fb` (`index-RbEDnbfC.js`) is free. The nearest refusing boundary is `c96a1985` (`index-DzHegPcG.js`, schema 33) — it refuses every project saved at 34;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-01):** owed: the list below. Then the feature-sized list, ask first.
 - **The deployed commit always trails `HEAD`**: a deploy's own record is committed after it.
