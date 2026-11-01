@@ -25,11 +25,11 @@ Both joint runs went through the panel (selection set through the store; the Joi
 | 6 | Metric (140 mm sides, 160 mm front, 18 mm stock, half-blind), computed document | PASS: `M Front runs 20 mm past M Left side above the joint; that wood is left plain.`, `6 mm lap` |
 | 7 | Undo of B's run: one entry, the front back to 12" with no cuts, A's dovetails kept; Redo restores the document exactly | PASS |
 | 8 | Plans: both drawers drawn; callouts `A Box joint, 7 fingers 3/4" wide (4×)`, `B Half-blind dovetails, 4 tails, 1:8, 1/4" lap (4×)` | PASS |
-| 8b | Plans: the callout tags stop at the shared span (spec §3.6, §4.4) | **Owed to the user by eye** (fu 654) |
-| 9 | Half-blind tails seen in the viewport | PARTIAL: hidden from the front by design; the side view at this distance is too small to read. **By eye** (fu 654) |
+| 8b | Plans: the callout tags stop at the shared span (spec §3.6, §4.4) | **Deferred** by the user (2026-11-01) to a Plans refining session (fu 654) |
+| 9 | Half-blind tails seen in the viewport | PASS by the user's eye (2026-11-01, "Everything looks good in the viewport"); Claude's side view at this distance was too small to read |
 | 10 | Console | PASS (no errors) |
 
-**No defects found.**
+**No defects found.** The user then checked the viewport by eye (PASS); the Plans tags are deferred to a Plans refining session (fu 654).
 
 ## Notes, verbatim
 

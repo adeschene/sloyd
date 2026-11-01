@@ -69,7 +69,7 @@ plan gives it its own sentence (Global Constraints). The rule is the spec's; onl
   a set by today's rules whose first AND last segments are notches (an odd count). `FingerSet` gains `span?: [number, number]`
   (part-local J), present only when pass 2 peeled something; `layout.length` is the span's length and `fingerAtMin` is read at
   the span's min.
-- **Copy** (lengths through `formatLength`; copy review owed; every existing string byte for byte unchanged):
+- **Copy** (lengths through `formatLength`; copy review owed — done 2026-11-01, fu 653, six sentences reworded; every existing string byte for byte unchanged):
   - Staggered (`cornerText.ts` `cornerStaggered`): `<A> and <B> must line up along the joint: one of them has to cover the other's whole height.`
   - Tails taller, half-blind or lipped: `<T> is taller than <P>, and a half-blind corner needs the pins on the taller part; try Swap.`
     On a re-plan of a STORED lipped corner: `<T> is taller than <P>, and a half-blind corner needs the pins on the taller part; make it Through first, then Swap.`

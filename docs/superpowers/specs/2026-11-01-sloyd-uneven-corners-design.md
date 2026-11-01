@@ -257,7 +257,7 @@ unchanged, a hand-made peelable pattern read as a set.
 
 ## 5. What the readers see
 
-### 5.1 Cut-list lines (drafts; copy review owed)
+### 5.1 Cut-list lines (drafts; copy reviewed 2026-11-01, fu 653)
 
 - Dovetail, Hi's entry: today's line with `, over the <J> from <x> to <y>; plain wood past it` before the final period, or the
   plain wood's sizes: `; <a> plain at its width min edge and <b> at its width max edge`. Part-local words, like the rest of the

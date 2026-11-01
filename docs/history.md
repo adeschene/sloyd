@@ -7897,3 +7897,9 @@ after chunk 2.
   owed, the by-eye items owed, the deferred minors); the spec's *Amended (build)* (UC-SD1–SD10, UC-R1–R17) awaits the user's approval.
   Still to come: the browser check (Task 11), the merge and the deploy. Rolling back past this round to `babc4b36` (schema 34) will refuse
   every project saved at 35.
+- **Close-out (2026-11-01).** The whole-branch review found one real defect: identical uneven drawers at different heights stored
+  ulp-different margins (world subtractions), so a metric chest of four printed four one-off Front rows. One fix wave made the margins
+  position-independent at the source (UC-SD4 corrected: the earlier "cosmetic" ruling was wrong) and the dovetail Auto count read Lo's
+  stored size. The browser check in the user's Chrome found no defects (`docs/browser-verification-uneven-corners.md`). Merged
+  `1a8d4e83`; the user approved the *Amended (build)* block; Claude's copy review (fu 653) reworded six sentences; DEPLOYED `74269856`
+  (`index-Bw7x_dp3.js`, schema 35). The user passed the viewport by eye and deferred the Plans tags to a Plans refining session (fu 654).
