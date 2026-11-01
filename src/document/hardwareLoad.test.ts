@@ -13,14 +13,14 @@ const types = (list: object[]) => migrateDocument(raw({ hardwareTypes: list })).
 const typesNoJson = (list: object[]) => migrateDocument({ ...raw({}), hardwareTypes: list }).hardwareTypes;
 
 describe('loading schema 20 (hardware spec §2.3)', () => {
-  it('this build writes 34', () => expect(CURRENT_VERSION).toBe(34));
+  it('this build writes 35', () => expect(CURRENT_VERSION).toBe(35));
 
   it('a v19 document with no hardware fields loads empty everywhere', () => {
     const r = raw({ boards: [part(), users('u1'), users('u2')], shapes: [{ ...createBoard({ id: 's1' }) }], instances: [{ id: 'i1', name: 'A', definition: 'd1', position: [0, 0, 0], rotation: 0 }], definitions: [{ id: 'd1', boards: [part({ id: 'x' })], instances: [] }] });
     for (const o of [r, ...r.boards, ...r.shapes, ...r.definitions]) delete o.hardware;
     delete r.hardwareTypes;
     const d = migrateDocument(r);
-    expect(d.version).toBe(34);
+    expect(d.version).toBe(35);
     expect(d.hardwareTypes).toEqual([]);
     expect(d.hardware).toEqual([]);
     expect(board0(d).hardware).toEqual([]);
@@ -79,5 +79,5 @@ describe('loading schema 20 (hardware spec §2.3)', () => {
       expect(board0(migrateDocument(raw({ hardwareTypes: [type({ packSize: 0 })], boards: [part({ hardware: [{ type: 'h1', count: 1 }] })] }))).hardware).toEqual([]));
   });
 
-  it('refuses a document newer than the current version', () => expect(() => migrateDocument(raw({ version: 35 }))).toThrow(DocumentError));
+  it('refuses a document newer than the current version', () => expect(() => migrateDocument(raw({ version: 36 }))).toThrow(DocumentError));
 });

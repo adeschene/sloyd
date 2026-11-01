@@ -151,3 +151,19 @@ describe('dovetails across a mirrored link (inv 44, 46): written back in the Sha
     expect(worldParts(doc).filter((u) => u.name === 'Side' || u.name === 'Side 2').map((u) => u.dovetails!.map((d) => d.lip)).slice(0, 2)).toEqual([[0.25, 0.25], [0.25, 0.25]]);
   });
 });
+
+describe('uneven corners (schema 35): plainMin, plainMax travel with the entry', () => {
+  it('linkBoards keeps both keys on the Shape; Duplicate keeps them with fresh ids', () => {
+    const marg: Dovetail = { ...tails, plainMin: 0.5, plainMax: 1 };
+    setup({ ...createDocument('T'), boards: [side({ dovetails: [pins, marg] }), side({ id: 'b', name: 'Side 2', position: [0, 0, 10] })] });
+    s().duplicateBoards(['a']);
+    const copy = (s().doc.boards as Board[]).find((b) => b.id !== 'a' && b.id !== 'b')!;
+    const cm = copy.dovetails!.find((d) => d.role === 'tails')!;
+    expect([cm.plainMin, cm.plainMax]).toEqual([0.5, 1]);
+    expect(copy.dovetails!.some((d) => d.id === 'd1' || d.id === 'd2')).toBe(false);
+    expect('plainMin' in copy.dovetails!.find((d) => d.role === 'pins')!).toBe(false);
+    s().linkBoards(['a', 'b']);
+    const sh = s().doc.shapes[0]!.dovetails!.find((d) => d.role === 'tails')!;
+    expect([sh.plainMin, sh.plainMax]).toEqual([0.5, 1]);
+  });
+});

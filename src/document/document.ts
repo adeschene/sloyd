@@ -285,8 +285,15 @@ export type { Section, SectionAxis, SectionCap } from './section';
  * — every socket shifted off its tail — and no J rabbet is cut; the next autosave loses which edges were lipped. (A build
  * that knew `lip` but not `lipEdges` would do the same.) A `lipEdges` that is not min | max | both, sits on a tails entry, or
  * on an entry with no `lip` drops the ENTRY (the part kept).
+ *
+ * v35 (uneven-corners spec §6): `plainMin?: number`, `plainMax?: number` on a dovetail (the plain wood a taller part keeps past
+ * the shared span of an uneven corner, part-local on J, inches). No step: absent means no margin. Harm a v34 build would do: it
+ * rebuilds each dovetail from its known keys and drops both, so the taller part's layout runs over its WHOLE J instead of the
+ * shared span — the sockets or tails stretch past the shorter part and no longer meet it — and the next autosave loses the
+ * margins for good. So a v35 file must be refused by a v34 build. A margin that is not finite and > 1e-9 drops the ENTRY (the
+ * part is kept); a well-formed faulted one (beside J lips) is kept.
  */
-export const CURRENT_VERSION = 34;
+export const CURRENT_VERSION = 35;
 
 export class DocumentError extends Error {
   /**
@@ -631,7 +638,7 @@ function validateTenons(raw: unknown): RoundTenon[] | undefined {
 /**
  * A part's dovetails (dovetails spec §3.4, §8), or undefined (no key: a dovetail-free part keeps its bytes). Dropped, never
  * clamped: not an object, `dim` not length | width, `end` not min | max, `role` not tails | pins, `count` not an integer
- * from 1 to DOVETAIL_COUNT_MAX (100: would freeze the view, as HOLE_COUNT_MAX), a non-finite or non-positive `slope`, `pin` or `depth`, a pins entry without `outside` min | max, a present `lap` that is not finite and > 0 (v27), a present `lip` that is not finite and > 0 or sits on an entry with no `lap` (v34), a present `lipEdges` that is not min | max | both or sits on a tails entry or an entry with no (valid) `lip` (v34, chunk 2), and a second one
+ * from 1 to DOVETAIL_COUNT_MAX (100: would freeze the view, as HOLE_COUNT_MAX), a non-finite or non-positive `slope`, `pin` or `depth`, a pins entry without `outside` min | max, a present `lap` that is not finite and > 0 (v27), a present `lip` that is not finite and > 0 or sits on an entry with no `lap` (v34), a present `lipEdges` that is not min | max | both or sits on a tails entry or an entry with no (valid) `lip` (v34, chunk 2), a present `plainMin` or `plainMax` that is not finite and > 1e-9 (v35), and a second one
  * for a `(dim, end)` (the first, in RAW order, wins). A tails entry's `outside` is dropped, the entry kept. A FAULTED but
  * well-formed dovetail (a slope of 1:20) is KEPT. Ids are scoped to this board (invariant 33), like a tenon's. Rebuilt
  * field by field, in canonical order (`withDovetails`).
@@ -642,6 +649,7 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
   const ends = new Set<string>();
   const out: Dovetail[] = [];
   const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const margin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 1e-9;
   const side = (v: unknown): v is 'min' | 'max' => v === 'min' || v === 'max';
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
@@ -653,6 +661,8 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
     if (d.lap !== undefined && !positive(d.lap)) continue;
     if (d.lip !== undefined && (!positive(d.lip) || d.lap === undefined)) continue;
     if (d.lipEdges !== undefined && ((d.lipEdges !== 'min' && d.lipEdges !== 'max' && d.lipEdges !== 'both') || d.role !== 'pins' || d.lip === undefined)) continue;
+    if (d.plainMin !== undefined && !margin(d.plainMin)) continue;
+    if (d.plainMax !== undefined && !margin(d.plainMax)) continue;
     const key = `${d.dim}|${d.end}`;
     if (ends.has(key)) continue;
     ends.add(key);
@@ -662,6 +672,8 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
       ...(d.lap !== undefined ? { lap: d.lap as number } : {}),
       ...(d.lip !== undefined ? { lip: d.lip as number } : {}),
       ...(d.lipEdges !== undefined ? { lipEdges: d.lipEdges as 'min' | 'max' | 'both' } : {}),
+      ...(d.plainMin !== undefined ? { plainMin: d.plainMin as number } : {}),
+      ...(d.plainMax !== undefined ? { plainMax: d.plainMax as number } : {}),
     });
   }
   return out.length ? withDovetails({} as Pick<Board, 'dovetails'>, out).dovetails : undefined;
