@@ -340,7 +340,7 @@ describe('lipped: the depth fault is judged on depth + lip (spec §3.2)', () => 
     expect(dovetailFaults(side(), tails({ lap: 0.25, lip: L, depth: 20 - L }))).not.toContain('depth');
     expect(dovetailFaults(side(), tails({ lap: 0.25, lip: L, depth: 20 }))).toContain('depth');
   });
-  it('nothing produces the `lip` fault yet (Task 8); its reason reads as Global Constraints', () => {
+  it('an ends-only lipped pins entry alone on its part (no J lips, no partner) never faults `lip`, however large its lip; the reason reads as Global Constraints', () => {
     expect(dovetailFaults(side(), pins({ lap: 0.25, lip: 100 }))).not.toContain('lip');
     expect(dovetailFaultText('lip')).toBe("This dovetail no longer fits: the lips don't fit the part.");
   });
@@ -429,8 +429,8 @@ describe('lips on the edges: the `lip` fault (spec §3.5)', () => {
     expect(dovetailFaults(b, trial)).not.toContain('lip');
     expect(dovetailFaults(b, { ...b.dovetails![0]! })).toContain('lip');
   });
-  it('a tails entry and a lip-free pins entry never fault `lip`, and are never the "other" entry', () => {
-    const b = side({ dovetails: [lp(), tails({ lap: 0.25, lip: 0.3 })] });
+  it('beside an ENDS-ONLY lipped pins entry, a tails entry never faults `lip` and is never its "other" entry (a J-lipped one: the alien clause)', () => {
+    const b = side({ dovetails: [lp({ lipEdges: undefined }), tails({ lap: 0.25, lip: 0.3 })] });
     expect(b.dovetails!.map((d) => dovetailFaults(b, d))).toEqual([[], []]);
   });
   it('a span of 1e-9 or less faults `lip`: lip = width / 2 with both edges; just under it does not', () => {
@@ -442,6 +442,24 @@ describe('lips on the edges: the `lip` fault (spec §3.5)', () => {
     const tiny = side({ width: 2e-9, dovetails: [lp({ lip: 1e-9, lipEdges: 'max' })] });
     expect(dovetailSpan(tiny, tiny.dovetails![0]!)[1]).toBe(1e-9);
     expect(dovetailFaults(tiny, tiny.dovetails![0]!)).toContain('lip');
+  });
+  it('a J-lipped entry faults `lip` beside any other dovetail that is not a pins entry on its dim sharing its lip, lap and lipEdges (inv 62: correct or refuses)', () => {
+    const others: [string, Dovetail][] = [
+      ['a tails entry', tails({ id: 'x', end: 'max', depth: 0.5 })],
+      ['a lip-free (through) pins entry', pins({ id: 'x', end: 'max', depth: 0.5 })],
+      ['a half-blind pins entry', pins({ id: 'x', end: 'max', depth: 0.5, lap: 0.25 })],
+      ['a pins entry on the other dim', lp({ id: 'x', dim: 'width', end: 'max' })],
+      ['a tails entry on the other dim', tails({ id: 'x', dim: 'width', end: 'min', depth: 0.5 })],
+    ];
+    for (const [name, x] of others) {
+      const b = side({ dovetails: [lp(), x] });
+      const d = b.dovetails!.find((y) => y.lipEdges !== undefined && y.dim === 'length')!;
+      expect(dovetailFaults(b, d), name).toContain('lip');
+      expect(builtDovetails(b).some((y) => y.id === d.id), name).toBe(false);
+    }
+    // Not vacuous: alone, and beside an agreeing partner, it builds.
+    expect(builtDovetails(side({ dovetails: [lp()] }))).toHaveLength(1);
+    expect(builtDovetails(pair({}, {}))).toHaveLength(2);
   });
   it('the order: count, slope, lap, lip, depth, narrow', () => {
     expect(on(lp({ lip: 3, lap: 0.75, depth: 20 }))).toEqual(['lap', 'lip', 'depth', 'narrow']);

@@ -89,7 +89,9 @@ export const dovetailRun = (d: Dovetail): number => d.depth + lipOf(d);
  * its narrowest, `Te − 2·X/s`, narrower than a pin at its widest, `p + 2·X/s`, by more than 1e-9).
  * `lip` (lipped fronts spec §3.5; after `lap`): a PINS entry with a `lip` whose part's other lipped pins entry differs in
  * `lip`, `lap` or `lipEdges` (each describes the part's J lips and its rabbets: they must agree), or whose J span
- * (`dovetailSpan`) is 1e-9 or less. `H` is that span's length (`b[J]` exactly on a part without J lips).
+ * (`dovetailSpan`) is 1e-9 or less; and an entry carrying J lips beside ANY other dovetail that is not a pins entry on its
+ * `dim` sharing its `lip`, `lap` and `lipEdges` (another `dim`, tails, lip-free or half-blind pins: inv 62's "correct or
+ * refuses"). `H` is that span's length (`b[J]` exactly on a part without J lips).
  */
 export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
   const out: DovetailFault[] = [];
@@ -101,7 +103,11 @@ export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
     // The OTHER entries by `(dim, end)`, as `other` below: `d` may be a trial copy judged against the part's stored entries.
     const disagree = dovetailsOf(b).some((x) => !(x.dim === d.dim && x.end === d.end) && x.role === 'pins' && x.lip !== undefined
       && (x.lip !== d.lip || x.lap !== d.lap || x.lipEdges !== d.lipEdges));
-    if (disagree || span[1] - span[0] <= EPS) out.push('lip');
+    // A J-lipped entry (inv 62, correct or refuses; the controller's ruling): every other dovetail on the part must be a pins
+    // entry on its dim sharing its lip, lap and lipEdges — else that entry would lay out on the shrunk span unasked.
+    const alien = carriesJLips(d) && dovetailsOf(b).some((x) => !(x.dim === d.dim && x.end === d.end)
+      && !(x.role === 'pins' && x.dim === d.dim && x.lip === d.lip && x.lap === d.lap && x.lipEdges === d.lipEdges));
+    if (disagree || alien || span[1] - span[0] <= EPS) out.push('lip');
   }
   // Also when it meets or crosses the part's OTHER dovetail on the same dim (Task 4 fix ruling): the two depths together
   // reaching the part's size (to 1e-9) leave no wood between the two joints.
@@ -255,7 +261,7 @@ export function lowerDovetails(stored: Dovetail[] | undefined, draft: Pick<Board
  *   (the sockets' outline lies inside its face there), and leaves the lip, the outside face to the lap plane, uncut.
  *   LIPS ON THE EDGES (`lipEdges`, spec §3.5): every bound is read off the ONE J span (`dovetailSpan`: the layout over its
  *   length, each bound `+ span[0]`, exact `+ 0` on a part without J lips), and the part's J rabbets come from ONE entry
- *   (`jRabbetSource`): ids `dovetail/<id>/rabbet-<min|max>`, through `dim` over the whole run (no stops), the outline in
+ *   (`dovetailJRabbetSource`): ids `dovetail/<id>/rabbet-<min|max>`, through `dim` over the whole run (no stops), the outline in
  *   `uvDims(dim)` = (J, thickness) `[J face ∓ L, J face] × [inside face, lap plane]`. Each overlaps each end rabbet over an
  *   `L × L` corner; both are waste, so the bodies stay convex and the mesh watertight (Task 8's proof).
  *
@@ -316,7 +322,7 @@ export function dovetailViewCurves(b: Board, d: Dovetail): ViewCurve[] {
     const all: CurveSpan = { lo: 0, hi: b[J], stopLo: false, stopHi: false, square: true };
     out.push({ ...base, id: `dovetail/${d.id}/rabbet`, through: J, span: all, start: pts[0]!, segments: [...pts.slice(1), pts[0]!].map(line) });
   }
-  if (jRabbetSource(b) === d) {
+  if (isJRabbetSource(b, d)) {
     // The J rabbets (lipped fronts spec §3.5), once per part: (J, thickness) = `uvDims(dim)`, through `dim` over the whole run
     // (no stops), the `L` strip inside each lipped J face, from the inside face to the lap plane. They overlap each end
     // rabbet over its `L × L` corner (both waste; `boardBodies` keeps the wood convex).
@@ -333,9 +339,15 @@ export function dovetailViewCurves(b: Board, d: Dovetail): ViewCurve[] {
  *  (`carriesJLips`), else none. Built, not stored: a faulted entry builds nothing, so the rabbets never go missing while
  *  another entry's sockets build; and every lipped pins entry that builds agrees with it on `lip`, `lap` and `lipEdges` (the
  *  `lip` fault), so the J lips the span reads (`dovetailJLips`) are its. */
-function jRabbetSource(b: Board): Dovetail | undefined {
+export function dovetailJRabbetSource(b: Board): Dovetail | undefined {
   return builtDovetails(b).find(carriesJLips);
 }
+/** `d` is the J rabbets' source, matched by `(dim, end)` (the `lip` fault's idiom), never by object identity: a copied entry
+ *  builds the same. */
+const isJRabbetSource = (b: Board, d: Dovetail): boolean => {
+  const src = dovetailJRabbetSource(b);
+  return src !== undefined && src.dim === d.dim && src.end === d.end;
+};
 
 /** Each lipped J face of `b` (`dovetailJLips`) as `[face, lo, hi]`: the strip `L` wide inside it, on J (`jointLineOf(dim)`) —
  *  the J rabbets' and the J zones' span, and the contacts' split (`designCheck.ts`). */
@@ -359,7 +371,7 @@ export function dovetailJStrips(b: Pick<Board, Dimension | 'dovetails'>, dim: Do
  *   plane) — never its air corner (end, inside face).
  *   LIPS ON THE EDGES (spec §3.5; inv 16, drawn wood edges only): at a lipped J face `F`, whose J rabbet spans `[F ∓ L, F]`,
  *   the end rabbet's corners sit at `J = F` for (end, lap plane) and at `J = F ∓ L` — where the J rabbet's cheek meets the
- *   end rabbet — for (shoulder, inside face) and (shoulder, lap plane). The J rabbets' source entry (`jRabbetSource`) adds
+ *   end rabbet — for (shoulder, inside face) and (shoulder, lap plane). The J rabbets' source entry (`dovetailJRabbetSource`) adds
  *   each J rabbet's drawn corners at a run end with no end rabbet: (end, `F`, lap plane), (end, `F ∓ L`, inside face), (end,
  *   `F ∓ L`, lap plane). Never a corner of any rabbet's removed box that lies in air.
  * Each lies on wood (the edge of a tail's or a pin's outside-plane face), never in a socket. Every J station is read off the
@@ -393,7 +405,7 @@ export function dovetailCorners(b: Board, d: Dovetail): Record<Dimension, number
     ...edges.flatMap((j) => [pt(shoulder, j, v), pt(baseline, j, v)]),
     ...faces.flatMap(([face, cheek]) => [pt(e, face, v), pt(shoulder, cheek, vi), pt(shoulder, cheek, v)]),
   ];
-  if (jRabbetSource(b) === d) {
+  if (isJRabbetSource(b, d)) {
     const built = builtDovetails(b);
     for (const end of ['min', 'max'] as const) {
       if (built.some((x) => x.dim === d.dim && x.end === end && lipOf(x) > 0)) continue;

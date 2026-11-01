@@ -14,7 +14,7 @@ import { BAND_SIDES, bandFaults, glueLines, sameSide } from './banding';
 import { faceOutline, sideStretch } from './profilePath';
 import { leanMap, leans } from './lean';
 import { builtTenons, endCutOf, hasTenons, onTenonSurface, tenonHolding, tenonOfViewCurve } from './roundTenons';
-import { builtDovetails, dovetailZone } from './dovetails';
+import { builtDovetails, dovetailJRabbetSource, dovetailJStrips, dovetailZone, jointLineOf } from './dovetails';
 import { fingerSets, fingerSetZone } from './boxJoints';
 import type { Region } from './types';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
@@ -241,7 +241,17 @@ function jointZones(b: Board): JointZone[] {
   const othersThan = (own: ReadonlySet<string>) => cuts.filter((c) => !own.has(c.id)).map((c) => clippedRegion(b, c));
   const out: JointZone[] = built.length ? (() => {
     const others = othersThan(new Set());
-    return built.map((d) => ({ zone: dovetailZone(b, d), tag: featureTag(b.id, 'dovetail', d.id), others }));
+    const zones = built.map((d) => ({ zone: dovetailZone(b, d), tag: featureTag(b.id, 'dovetail', d.id), others }));
+    // Lips on the edges (lipped fronts spec §3.4): each J strip, after the end zones, under the J rabbets' source entry's tag.
+    const src = dovetailJRabbetSource(b);
+    if (src) {
+      for (const [, lo, hi] of dovetailJStrips(b, src.dim)) {
+        const zone: Region = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] };
+        zone[jointLineOf(src.dim)] = [lo, hi];
+        zones.push({ zone, tag: featureTag(b.id, 'dovetail', src.id), others });
+      }
+    }
+    return zones;
   })() : [];
   if (b.cuts.length > 0) {
     for (const set of fingerSets(b)) {

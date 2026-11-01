@@ -28,7 +28,7 @@ import { lippedCorner, type LippedCorner } from './dovetailFixtures';
 import { dovetailZone } from './dovetails';
 import { spanOf } from './curves';
 import { createHash } from 'node:crypto';
-import { dovetailZones, mirrorDovetails } from './dovetails';
+import { dovetailViewCurves, dovetailZones, mirrorDovetails } from './dovetails';
 import { contactRegions } from './designCheck';
 import { dovetailLine } from './dovetailText';
 import { dovetailBenches } from './dovetailBench';
@@ -1379,5 +1379,55 @@ describe('lips on the edges: a mirror along J (inv 44, flag flips)', () => {
     const key = ([a, b]: [Record<Dimension, number>, Record<Dimension, number>]) =>
       [a, b].map((v) => DIMS3.map((k) => fix(v[k])).join(',')).sort().join('|');
     expect(boardEdges(m).map(key).sort()).toEqual(boardEdges(f).map(([a, b]) => key([reflect(a), reflect(b)])).sort());
+  });
+});
+
+describe('lips on the edges: the J-rabbet source is matched by (dim, end), not object identity', () => {
+  it('a COPIED entry still yields the J rabbets and their run-end corners', () => {
+    for (const e of EDGES) {
+      const f = jFront(e);
+      const d = f.dovetails!.find((x) => x.end === 'min')!;
+      const copy = { ...d };
+      const ids = dovetailViewCurves(f, copy).map((c) => c.id).filter((id) => /\/rabbet-(min|max)$/.test(id));
+      expect(ids.sort(), e).toEqual((e === 'both' ? ['min', 'max'] : [e]).map((x) => `dovetail/${d.id}/rabbet-${x}`).sort());
+      // With the max end removed, the copy offers the J rabbets' corners at the plain end.
+      const one = withDovetails(f, [d]);
+      expect(dovetailCorners(one, { ...d }).filter((c) => near(c.length, one.length)).length, e).toBe(3 * (e === 'both' ? 2 : 1));
+    }
+  });
+});
+
+describe('lips on the edges: the Plans callout tags the J rabbets\' edges as the dovetail (joint callouts spec §5, lipped spec §3.4)', () => {
+  /** FRONT view: the front's segments wholly inside a J strip's world y range, outside both end zones on x. */
+  const stripSegs = (parts: Board[], f: Board, L: number, run: number) => {
+    const segs = [...drawView(parts, FRONT).visible, ...drawView(parts, FRONT).hidden].filter((s) => s.part === f.id);
+    const ys = [0, f.width].map((w) => toWorld(f, { length: 0, width: w, thickness: 0 })[1]!);
+    const xs = [run, f.length - run].map((u) => toWorld(f, { length: u, width: 0, thickness: 0 })[0]!).sort((a, b) => a - b);
+    const lo = Math.min(...ys), hi = Math.max(...ys);
+    const strips = [[lo, lo + L], [hi - L, hi]];
+    // Reaching between the end zones on x (a long edge's ends may both lie past them).
+    const reaches = (s: { a: readonly number[]; b: readonly number[] }) => Math.max(s.a[0]!, s.b[0]!) > xs[0]! + 1e-9 && Math.min(s.a[0]!, s.b[0]!) < xs[1]! - 1e-9;
+    return strips.map(([a, c]) => segs.filter((s) => [s.a, s.b].every((p) => p[1]! >= a! - 1e-9 && p[1]! <= c! + 1e-9) && reaches(s)));
+  };
+  it('every segment on a lipped J strip, between the end zones, carries the J-rabbet source entry\'s tag', () => {
+    for (const e of EDGES) {
+      const parts = JLD[e].parts;
+      const f = parts[0]!;
+      const src = builtDovetails(f).find((d) => d.lipEdges !== undefined)!;
+      const d = f.dovetails![0]!;
+      const run = d.depth + LIP;
+      // The strip at J min is world-low (on edge, J = width = world Y up).
+      const [low, high] = stripSegs(parts, f, LIP, run);
+      for (const [lipped, segs] of [[e !== 'max', low!], [e !== 'min', high!]] as const) {
+        if (!lipped) continue;
+        expect(segs.length, e).toBeGreaterThan(0);
+        for (const s of segs) expect(s.feature, `${e} ${s.a} → ${s.b}`).toBe(`${f.id}:dovetail:${src.id}`);
+      }
+    }
+  });
+  it('an ends-only lipped front tags nothing there (the strips are new)', () => {
+    const [low] = stripSegs(LD.parts, ldFront, LIP, ldFront.dovetails![0]!.depth + LIP);
+    expect(low!.length).toBeGreaterThan(0);
+    for (const s of low!) expect(s.feature).toBeUndefined();
   });
 });
