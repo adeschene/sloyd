@@ -100,7 +100,7 @@ would be a second implementation, not a parallel path.
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **35** (uneven corners: a dovetail's `plainMin`, `plainMax`; each earlier step: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **36** (hardware links: a hardware entry's `row`; each earlier step: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table — what each step adds, validates, drops and refuses, and the harm a build one version back
 would do — is `docs/versioning.md`; update it
@@ -165,11 +165,7 @@ or its role changes. Where a file's own doc comment is the stated single source 
 ### Per-file rules not covered by an invariant
 
 **These are rules, kept in full in `docs/module-map.md` ("Per-file rules") — read a file's entry there before
-editing it** (`snapPoints.ts`, `cutlist.ts`/`diagram.ts`, `bodies.ts`, `angleCuts.ts`, `AngleCuts.tsx`, `nesting.ts`,
-`SheetLayout.tsx`, `plans.ts`, `featureKeys.ts`/`planKeys.ts`, `pocket.ts`, `prompt.ts`/`concepts.ts`, `SettingsDialog.tsx`,
-`useGenerations.ts`, `store.ts`, `MoveTool`, `TapeTool.tsx`, `BoardMesh.tsx`, `Viewport.tsx`, `DimensionField.tsx`,
-`ProjectMenu.tsx`, `GuidesList.tsx`/`GuidePicker.tsx`, `Popover.tsx`, `styles.css`, `App.tsx` keys, `labels.ts`/`LabelsSheet.tsx`). A new per-file rule goes there, and
-its file's name here.
+editing it** (the list of files is at the head of that section). A new per-file rule goes there, and its file's name in that list.
 
 ## Invariants — break these and things fail in confusing ways
 
@@ -459,7 +455,10 @@ changes.
 55. **`hardware.ts` is the ONE place hardware is counted** (`placementsOf`, pinned against `worldParts`; hidden
     parts count). **Hardware never groups the cut list, never touches geometry, and every Definition copy carries
     it**; `hardware` is SHARED (inv 45). **`holderHardware` returns STORED arrays, never `resolveBoard`'s copy** (a
-    selector returning a fresh array crashes React). Hardware is typed, never derived from holes.
+    selector returning a fresh array crashes React). **A hole row's hardware is LINKED, never recognised:** a part's entry may name one of its own
+    rows (`row`, schema 36), its `count` then PER HOLE; `hardware.ts` multiplies by the row's `count` at read time and nothing stores the product
+    **PROHIBITION: never store a linked count's product. `per hole × row.count` is computed only in `hardware.ts`.** `edit()` prunes a link whose row is
+    gone; links exist only on parts. Entries are one per (type, row) per holder.
 56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame` (the prohibition below).** The carry (`featureCarry.ts`, by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. A resize keeps features at their stored stations (faults KEPT, noted); the turn rules: the full text. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
     A LEANING part, one with a TILTED hole row, a round tenon, a compound end cut, a BOX JOINT or a DOVETAIL is KEPT exactly (`keepsExactly`,
     `keptParts`; corner joints through `cornerJointed`); one in an assembly refuses Refine (a box-jointed or dovetailed one's ASSEMBLY
@@ -508,9 +507,7 @@ changes.
     kept part butt, and do not drop the (c) guard.** The corner planner
     is `cornerPlan.ts`; every keep/leave-alone site reads `cornerJointed`; the claim sites stay finger-only.
     **Uneven corners (fu 485; the user's ruling 2026-11-01): the taller part is notched at BOTH edges of the shared span, so `N` is ODD**; Swap
-    leaves that phase alone. **Pass 2** (only when today's pass reads nothing) peels every wood end segment; `FingerSet.span` only then. **Inverse,
-    restated:** cut ids, depth and notches exact; layout and span too, unless every plain end is finger-shaped (the same cuts, a longer set).
-    **Featured (fu 486): the joint's kept wood intersects the features'; an angle cut, curve, profile or band is judged by `notClear`, the
+    leaves that phase alone.     **Featured (fu 486): the joint's kept wood intersects the features'; an angle cut, curve, profile or band is judged by `notClear`, the
     ONE predicate (no slab); box-jointed ends are protected as dovetailed ones** (a cut, hole or one of those four in a finger zone refuses,
     the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`); a dovetailed part still refuses box joints (plain stock). Full text: `docs/invariants.md`. Follow-ups 484–496, 646–664.
 
@@ -526,18 +523,14 @@ changes.
     a dovetailed part refuses any feature not clear of its joint (the ONE predicate), the show-face slab exempt; leans, round tenons and
     box joints refuse; a cut or hole reaching a ZONE refuses on add or edit, EXCEPT a cut running straight through along the run (`cutRunsThrough`);
     the checks read it as `realBodied` (inv 38). **Featured (fu 498): the joint's kept wood intersects the features' kept wood; an angle
-    cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate** (the planner after each move, on a fresh object, the slab from
-    the PLAN; the store zone by zone, an edit refused only for an ADDED hit); the slab: a lapped PINS entry's `lap` at its outside face; an overlap a later edit causes is KEPT and noted (`jointOverlap.ts`), a re-plan over it refuses.
+    cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate**; an overlap a later edit causes is KEPT and noted (`jointOverlap.ts`), a re-plan over it refuses.
     Re-plan keeps the stored count, pin width, tail side and kind. Joinery leaves its size and place alone AND skips a pocket reaching its zone; Refine keeps it
     (and its assembly) whole, Repair never changes it (`cornerJointed`, `changedDovetailed`). **Half-blind:** the hook `JointKind.inset`, **step 3a** (before any end moves);
     **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the
     pin part refuses before any mutation.
-    **Lipped (fu 516): a half-blind corner whose lap is the lip's thickness**; the pin part runs `L` past the tails' outside face (the SHOULDER plane), its end rabbeted `thickness − lap` deep;
-    with `lipEdges` its J faces too (J rabbets).
-    A J strip refuses a cut or hole with NO run-through exemption.
+    **Lipped (fu 516): a half-blind corner whose lap is the lip's thickness**; the pin part runs `L` past the tails' outside face; rabbets and `lipEdges`: the full text.
     **Uneven corners (fu 485; `JointKind.unevenCorners`): one J span containing the other's lays the joint over the SHARED span**, the taller part's
-    wood PLAIN; `dovetailSpan` reads margins FIRST; staggered refuses; half-blind/lipped need the pins on the taller part, lipped `Ends only`; the TAG
-    zone narrows (`dovetailTagZone`), the refusal zone stays whole J. Full text: `docs/invariants.md`. Follow-ups 497–521, 639–664.
+    wood PLAIN; `dovetailSpan` reads margins FIRST; staggered refuses. Full text: `docs/invariants.md`. Follow-ups 497–521, 639–664.
 
 63. **`weight.ts` is the ONE place weight is computed** (schema 28 for `CustomMaterial.density`, lb/ft³): the wood the MODEL keeps
     (`boardBodies` volumes through `partGeometry`) times the catalog's density; holes ignored. **Solid edging at its BAND's density**:
@@ -571,7 +564,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 12422 tests (2 todo) across 340 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 12483 tests (2 todo) across 340 files (timing guards can fail under load; re-run quiet before claiming a regression)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

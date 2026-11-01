@@ -11,7 +11,7 @@ Ordered by what I would actually do first.
 
 Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 664 (latent, small; with 508), 659 (copy review owed); record-only 661 (656 is feature-sized; 663 closed by the final fix wave).
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 664 (latent, small; with 508), 659 (copy review owed); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (merged, not yet deployed): 665, 666, 667 (all feature-sized; ask first).
 
 ## Open by decision (index)
 
@@ -35,7 +35,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-line summary), with the by-eye list that followed the "Owed to the user" bullet.
 
-- **Feature-sized (need a spec):** 265 (schema bump; 253 closed 2026-10-31, shipped as placed dimensions, schema 33); 257, 268, 270, 271, 274; 404–407 (hardware); angle cuts
+- **Feature-sized (need a spec):** 265 (schema bump; 253 closed 2026-10-31, shipped as placed dimensions, schema 33); 257, 268, 270, 271, 274; 405, 407 (hardware); 665–667 (hardware links; ask first); angle cuts
   275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
   dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 36 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
 
@@ -6939,12 +6939,14 @@ type keyed under `Not shown in these views`; the strip diagram's distortion live
 **404. Hardware from holes.** Linking a hole row to the hardware it receives: counts derived from holes where a rule exists
 (dowel pairs, hinge cups, shelf-pin rows). Today counts are typed by hand (spec §1, §10 call 2). Also the dowel half of fu 332
 beyond hand counts. **Status:** open (feature; needs a spec) (hardware spec §11).
+**Status:** shipped (hardware links, merged — not yet deployed), 2026-11-01. A hole row is LINKED to a hardware type by the user (`row`, schema 36; inv 55); auto-link rules (hinge cup, cam pair, dowel pairs) are fu 665 and 666.
 
 **405. A browser library of hardware types across projects**, with fu 399's band types. Hardware types live in the document, so a
 new project starts with none. **Status:** open (feature; needs a spec) (hardware spec §11).
 
 **406. Hardware on the Plans sheet** (a table, or keyed balloons). Hardware appears in the cut list and Buying only.
 **Status:** open (feature; needs a spec) (hardware spec §11).
+**Status:** shipped (hardware links, merged — not yet deployed), 2026-11-01. A Hardware table on the Plans sheet (`Hardware | Count | Used by`, no packs or prices: the user's ruling 2026-11-01); keyed balloons are fu 667.
 
 **407. Hardware for a multi-selection** (mixed counts). Properties shows no Hardware section for more than one selected part.
 **Status:** open (feature; needs a spec) (hardware spec §11).
@@ -9274,3 +9276,17 @@ stretcher again re-bores its rows in place without either check, so a re-fit cou
 belongs in the re-fit too, one call to `holesZoneRefusal` per written leg.
 **Status:** open (latent; small).
 
+## From the hardware-links round — 2026-11-01
+
+**665. Auto-link from presets.** The Add presets that make a known fastener (a Hinge cup hole, a cam pair, Add joint's own rows) could
+link their rows to a hardware type themselves (Hinge cup → Hinge; a cam pair → Cam lock + Cam bolt). Needs a type to exist first (types
+are per document and have none built in), so the preset would have to offer or create one.
+**Status:** open (feature; ask first).
+
+**666. One per N holes.** A link counts PER HOLE; a dowel through two parts, or a screw per two holes, wants a fraction (half per hole).
+Today the user links a dowel on one part only, or types the count by hand.
+**Status:** open (feature; ask first).
+
+**667. Keyed Plans balloons for hardware.** The Plans sheet's Hardware table (fu 406) lists counts and where used; balloons keyed from the
+drawings to the table's rows (as the joint callouts key joints) are not built.
+**Status:** open (feature; ask first).

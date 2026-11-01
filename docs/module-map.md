@@ -559,11 +559,13 @@ src/
 │   │                     end via localToDir, the curve's world values in decimal inches), `shown` in bench words (edgeName, curveFaultText); SKIPS a
 │   │                     name in `carried.curves` (AI-curves §4.1, inv 53)
 │   ├── hardwareModel.ts  hardware's stored model (inv 55; imports only `./types`): HARDWARE_FIELDS (inv 40), HARDWARE_COUNT_MAX (999),
-│   │                     PACK_SIZE_MAX, canonicalHardware, copyHardwareUse/sameHardware/sameHardwareType, withHardwareUse, mergeHardware
-│   │                     (Ungroup); `hardware` is a SHARED field in LINK_FIELDS (inv 45)
+│   │                     PACK_SIZE_MAX, canonicalHardware (order: type, typed before linked, then `row`), copyHardwareUse/sameHardware/sameHardwareType, withHardwareUse, withHardwareLink
+│   │                     (a link: `row` ABSENT on a typed entry), pruneHardwareLinks (`edit()` drops a link whose row is gone), mergeHardware
+│   │                     (Ungroup; typed entries only); schema 36's `row` (inv 55); `hardware` is a SHARED field in LINK_FIELDS (inv 45)
 │   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): hardwareTotals (a part per placement, an assembly per placement of
 │   │                     its definition, the project once; hidden parts count; where-used lines per STORED holder), hardwareUsedBy, holderHardware
-│   │                     (STORED arrays, never resolveBoard's copy: live bug c9d5c08), holderPlacements; memoised and deep-frozen
+│   │                     (STORED arrays, never resolveBoard's copy: live bug c9d5c08), holderPlacements; `linkedCount` (per hole × the row's `count`, computed
+│   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); memoised and deep-frozen
 │   ├── outline.ts        unionOutline + SECTION_EPS, moved from section.ts (re-exported there): the caps' and
 │   │                     curvedEdges' boundary of coplanar convex pieces
 │   ├── angleWorld.ts     WorldMiter/WorldBevel/WorldChamfer: design miters, bevels, chamfers in world words; angleCutsFor (design →
@@ -980,7 +982,10 @@ src/
 │                     kept line `Kept exactly as is: <name> (<reasons>), …` through keptLine (each name with its own `why`; copy review 2026-10-27);
 │                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`);
 │                     Hardware (the Hardware section: `+ Add hardware ▾`, a count per type, `New hardware type…`; a part, an assembly or, with
-│                     nothing selected, the project — inv 55; reads `holderHardware`, whose arrays are STORED);
+│                     nothing selected, the project — inv 55; reads `holderHardware`, whose arrays are STORED; READ-ONLY link lines
+│                     `<Type> — <n> per hole × <holes> holes = <total> (row: …)`, edited in Holes); Holes' `Takes` block (a hardware type and `per hole` per
+│                     row, `setHoleHardware`, total `Takes <total> <type> in all`; empty note `Add a hardware type in Hardware first.`); PlansSheet's `Hardware`
+│                     table (`Hardware | Count | Used by`, from `hardwareTotals`; no packs or prices; absent when the project has no hardware);
 │                     Curves (the Curves section: "+ Add curve ▾" — Arch, Half-round notch, Bow, Rounded
 │                     corner, Rounded corners —; rows by derived kind; a Kind select (`curveAs`) whose options are judged ONLY while it has focus — never per render, every edit frame is one; refusalFor: half circle first, then an ADDED curve fault,
 │                     then a hole into the waste) — on curveRefusal.ts (Draft, Control, HALF_CIRCLE, pastHalfCircle, holeRefusal,
@@ -1031,6 +1036,8 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   ground grid's ladder is a display choice of the project's units, not a string).
 
 ## Per-file rules not covered by an invariant
+
+Files with an entry below (moved from `CLAUDE.md` 2026-11-01; add a file's name here with its rule): `snapPoints.ts`, `cutlist.ts`/`diagram.ts`, `bodies.ts`, `angleCuts.ts`, `AngleCuts.tsx`, `nesting.ts`, `SheetLayout.tsx`, `plans.ts`, `featureKeys.ts`/`planKeys.ts`, `pocket.ts`, `prompt.ts`/`concepts.ts`, `SettingsDialog.tsx`, `useGenerations.ts`, `store.ts`, `MoveTool`, `TapeTool.tsx`, `BoardMesh.tsx`, `Viewport.tsx`, `DimensionField.tsx`, `ProjectMenu.tsx`, `GuidesList.tsx`/`GuidePicker.tsx`, `Popover.tsx`, `styles.css`, `App.tsx` keys, `labels.ts`/`LabelsSheet.tsx`.
 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),

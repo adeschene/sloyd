@@ -1238,8 +1238,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     no entries gives today's cut list, Buying, drawings and meshes byte for byte, `hardwareFreeIdentity.test.ts`), and never enters
     `boardUVSignature` (inv 15). `hardware` is a SHARED field in `LINK_FIELDS` (inv 45): stored once on the Shape, so two parts
     that differ only in hardware do not link, and `linkPlan`/`linkByRole` judge by `sameShared` alone. It has no mirror pair (no side,
-    no position) and is absent from the reorient predicate (inv 2). Entries are at most one per type per holder in canonical order
-    (ascending `type` id) and carry no id; counts are whole, 1..`HARDWARE_COUNT_MAX` (999) and fields REFUSE out-of-range input,
+    no position) and is absent from the reorient predicate (inv 2). Entries are at most one per (type, row) per holder in canonical order
+    (ascending `type`, typed before linked, then `row`) and carry no id of their own; counts are whole, 1..`HARDWARE_COUNT_MAX` (999) and fields REFUSE out-of-range input,
     never clamp. **Every `Definition` copy carries `hardware`**: `copyDefinition` (joinery's split of a shared definition),
     `makeUniqueItem`, `repairTree` (runs on every load; losing the field strips assembly hardware after validation),
     `ungroupItem`; `generated.ts` and Group write `[]`. **Ungroup merges the dissolved assembly's hardware into its parent by adding
@@ -1256,6 +1256,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     empties `definitions`; inv 56) and carries types and the project's hardware into the refined project before `migrateDocument`. Generate
     never writes hardware (`DESIGN_SCHEMA` byte-identical, fu 322). Load order: materials, band types, hardware types, parts/shapes/
     definitions, the project's `hardware`, `pruneMaterials`.
+    **A hole row's hardware is LINKED, never recognised (hardware from holes, schema 36; spec `2026-11-01-sloyd-hardware-from-holes-design.md`):** a part's
+    entry may name one of its own rows (`row`, the row's id; a Shape's against the Shape's `holes`), its `count` then PER HOLE (1..999, refused out of range);
+    `hardware.ts` multiplies by the row's `count` at read time (`linkedCount`; the where-used text adds ` (N from holes)`, `fromHoles`) and nothing stores the product.
+    **PROHIBITION: never store a linked count's product. `per hole × row.count` is computed only in `hardware.ts`.** `row` is ABSENT on a typed entry, never
+    `undefined`. Links exist ONLY on parts (a Board or a Shape): a definition's list and the project's never carry `row` (the loader drops it). `edit()`
+    prunes a link whose row is gone (`pruneHardwareLinks`), in the same undo entry as the edit that removed the row. A plain copy's links follow its re-minted
+    hole ids (`copyBoard`, the user's ruling at build, spec §6). Refine keeps a link only on a RESTORED row (the same id) and `carriedSummary` names a dropped one,
+    so a link never vanishes without notice. Hardware is still never derived from hole geometry: the user links, the program multiplies. Generate never writes a link.
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest). Never `orient` either otherwise.**
     The carry (`featureCarry.ts` `carryFromOriginal`, by FLAT NAME, onto the returned part in the ORIGINAL part's frame; refine-features spec
