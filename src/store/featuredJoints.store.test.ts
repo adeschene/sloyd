@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createBoard, createDocument } from '../document/document';
 import type { AngleCut, BandType, Board, CurveCut, Dovetail, ProfileCut, ShapedBoard, SloydDocument, StoredBoard } from '../document/types';
-import { worldParts } from '../document/tree';
+import { displayNames, worldParts } from '../document/tree';
 import { dovetailsOf, withDovetails } from '../document/dovetailModel';
 import { dovetailFeatureInTheWay, dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
 import { BUILT_IN_BAND } from '../document/bandModel';
@@ -97,6 +97,27 @@ describe('a curve edit that flips a clear straight profile to swept', () => {
     expectRefused(() => s().updateCurve('l', 'c1', arch('min')), dovetailMoveClear('Side left'));
     // The control: the same arch on the max edge again (a size change) is taken.
     expect(s().updateCurve('l', 'c1', { ...arch('max'), rise: 1.5 } as Omit<CurveCut, 'id'>)).toBeNull();
+  });
+});
+
+describe('the only-ADDED rule is judged per ZONE (fix round 1)', () => {
+  // A side dovetailed at BOTH ends (zones [0, 3/4] and [19 1/4, 20]); a stopped roundover on the inside face (no slab) kept
+  // overlapping the min-end joint, as a resize would leave it.
+  const both = (p: ProfileCut) => docOf([withDovetails(
+    createBoard({ id: 'l', name: 'Side left', posture: 'on-edge', length: 20, width: 5, thickness: 0.75, profiles: [p] }),
+    [tails('d0', 'min', 0.75), tails('d1', 'max', 0.75)])]);
+  const run = (lo: number, hi: number, size = 0.1): ProfileCut => ({ ...stopped('p1', { across: 'width', from: 'max' }, lo, hi), face: 'min', size });
+  const edit = (p: ProfileCut) => { const { id: _id, ...rest } = p; void _id; return rest; };
+
+  it('stretching a kept overlap at the min end so it also reaches the max end\'s joint refuses', () => {
+    setup(both(run(0.2, 10)));
+    expect(profileView(part('l')).profiles).toHaveLength(0);
+    expectRefused(() => s().updateProfile('l', 'p1', edit(run(0.2, 19.8))), dovetailMoveClear('Side left'));
+  });
+  it('changing only its size, or going deeper into the SAME zone, is taken', () => {
+    setup(both(run(0.2, 10)));
+    succeeds(() => s().updateProfile('l', 'p1', edit(run(0.2, 10, 0.12))));
+    succeeds(() => s().updateProfile('l', 'p1', edit(run(0.1, 10, 0.12))));
   });
 });
 
@@ -355,3 +376,31 @@ describe('the PLANNER on a mirrored linked front (Review Focus 1)', () => {
     expect(s().past.length).toBe(0);
   });
 });
+
+describe('a front in a MIRRORED INSTANCE: the mirror runs across its thickness (Review Focus 1)', () => {
+  // The front stands turned 90, so its thickness runs along X: the instance's mirror reflects that axis and turns the world
+  // part (270), while its stored `outside` stays the part-local show face.
+  const inst = (mirrored: boolean): SloydDocument => ({
+    ...docOf([]),
+    instances: [{ id: 'i1', name: 'Drawer', definition: 'd1', position: [30, 0, 0], rotation: 0, ...(mirrored ? { mirrored: true as const } : {}) }],
+    definitions: [{ id: 'd1', boards: [halfBlind({ rotation: 90 })], instances: [], hardware: [] }],
+  });
+  const path = 'i1/f';
+  const world = (m: boolean) => { setup(inst(m)); return worldParts(s().doc).find((b) => b.id === path)!; };
+
+  it('premise: the mirror turns the world part and keeps the pins\' show face part-local', () => {
+    expect(world(false).rotation).toBe(90);
+    const w = world(true);
+    expect(w.rotation).toBe(270);
+    expect(dovetailsOf(w)[0]!.outside).toBe('max');
+  });
+
+  it.each([false, true])('mirrored %s: the show-face loop is stored; the inside-face loop refuses', (m) => {
+    setup(inst(m));
+    succeeds(() => s().addProfiles(path, [loop('x', 0.25, 'roundover', 'max')]));
+    expect(noZone(worldParts(s().doc).find((b) => b.id === path)!)).toEqual([]);
+    setup(inst(m));
+    expectRefused(() => s().addProfiles(path, [loop('x', 0.25, 'roundover', 'min')]), dovetailMoveClear(nameOf(path)));
+  });
+});
+const nameOf = (id: string) => { const b = worldParts(s().doc).find((x) => x.id === id)!; return displayNames(s().doc).get(id) ?? b.name; };

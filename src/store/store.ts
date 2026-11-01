@@ -21,7 +21,7 @@ import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan } from '../document/boxJoints';
 import { applyDovetails, dovetailCutRefusal, dovetailJointZones, dovetailPlan, dovetailZones } from '../document/dovetails';
-import { notClear } from '../document/jointClear';
+import { notClear, type JointZone } from '../document/jointClear';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
 import { displayNames } from '../document/tree';
@@ -575,8 +575,9 @@ interface StoreState {
   updateCut: (boardId: string, cutId: string, patch: Partial<Cut>) => string | null;
   removeCut: (boardId: string, cutId: string) => void;
   /** Angle cuts (angle-cuts spec §7): several in one call are one undo entry. */
-  /** Refused on a dovetailed part (dovetails spec §3.6: `dovetailRemoveFirst`), before `edit()`; null otherwise. */
+  /** Refused with the zone sentence (`dovetailMoveClear`) when a new angle cut is not clear of a dovetailed part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addAngleCuts: (boardId: string, cuts: Omit<AngleCut, 'id'>[]) => string | null;
+  /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. */
   updateAngleCut: (boardId: string, cutId: string, next: Omit<AngleCut, 'id'>) => string | null;
   removeAngleCut: (boardId: string, cutId: string) => void;
   /** Hole rows (holes spec §7): several in one call are one undo entry. */
@@ -611,17 +612,19 @@ interface StoreState {
   /** Removes that end's dovetail only (dovetails spec §4: the partner keeps its own; no stored partner link); the last one
    *  leaves no `dovetails` key (never `[]`). As removeTenon: nothing done while exploded or gesturing, or for a stale id. */
   removeDovetail: (boardId: string, dovetailId: string) => void;
-  /** Curve cuts (curves spec §8): several in one call are one undo entry. */
+  /** Curve cuts (curves spec §8): several in one call are one undo entry. Refused with the zone sentence (`dovetailMoveClear`) when a new curve is not clear of a dovetailed part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addCurves: (boardId: string, curves: Omit<CurveCut, 'id'>[]) => string | null;
+  /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. A curve edit that turns a profile swept is judged on that profile too. */
   updateCurve: (boardId: string, curveId: string, next: Omit<CurveCut, 'id'>) => string | null;
   removeCurve: (boardId: string, curveId: string) => void;
-  /** Edge profiles (profile runs a1): as curves. */
+  /** Edge profiles (profile runs a1): as curves, including the joint refusal. */
   addProfiles: (boardId: string, profiles: Omit<ProfileCut, 'id'>[]) => string | null;
+  /** As updateCurve. */
   updateProfile: (boardId: string, profileId: string, next: Omit<ProfileCut, 'id'>) => string | null;
   removeProfile: (boardId: string, profileId: string) => void;
   /** Sets `sides` to band type `type` (null clears) on every named part, one edit, one undo entry; refused while exploded.
-   *  Adding a band (`type` not null) to a dovetailed part refuses with `dovetailRemoveFirst` (dovetails spec §3.6); a
-   *  clear never refuses. */
+   *  Adding a band (`type` not null) that reaches a dovetailed part's joint refuses with `dovetailMoveClear`
+   *  (`jointClearRefusal`, first refusal wins, nothing written); a clear never refuses. */
   setBands: (ids: string[], sides: readonly ProfileSide[], type: string | null) => string | null;
   /**
    * The Lean section's write (splayed legs spec §3.1, §3.4, §4): signed WORLD degrees — rake + is the foot toward the
@@ -762,16 +765,20 @@ function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[]
   return touches ? dovetailMoveClear(nameOf(doc, b)) : null;
 }
 
+/** The joint zones a part's other features must stay clear of (joints on featured parts spec §3.1): the ONE extension point
+ *  (Task 5 adds the finger sets' here). */
+const jointZones = (b: Board): JointZone[] => dovetailJointZones(b);
+
 /** Joints on featured parts (spec §4.2): `after` (world part `before` with an angle cut, curve, profile or band added or
- *  changed) has a feature not clear of its dovetail zones (`notClear`, the ONE predicate) that `before` did not (by kind and
- *  id: only ADDED, so a kept overlap made by a resize can still be edited): the zone sentence; else null. The ONE store helper
- *  for these four kinds; `cutZoneRefusal` and `holesZoneRefusal` stay for cuts and holes. */
+ *  changed) has a feature not clear of one of the joint's zones (`notClear`, the ONE predicate) that `before` did not meet
+ *  THERE: judged zone by zone and keyed by kind, id and zone, so a kept overlap at one end can be edited (deeper into the SAME
+ *  zone) but not stretched to reach another end's joint. The zone sentence; else null. The ONE store helper for these four
+ *  kinds; `cutZoneRefusal` and `holesZoneRefusal` stay for cuts and holes. */
 function jointClearRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
-  if (!hasDovetails(after)) return null;
-  const was = notClear(before, dovetailJointZones(before), doc.bandTypes);
-  const added = notClear(after, dovetailJointZones(after), doc.bandTypes)
-    .some((n) => !was.some((w) => w.kind === n.kind && w.id === n.id));
-  return added ? dovetailMoveClear(nameOf(doc, after)) : null;
+  if (jointZones(after).length === 0) return null;
+  const keys = (b: Board) => new Set(jointZones(b).flatMap((z, i) => notClear(b, [z], doc.bandTypes).map((n) => `${n.kind}|${n.id}|${i}`)));
+  const was = keys(before);
+  return [...keys(after)].some((k) => !was.has(k)) ? dovetailMoveClear(nameOf(doc, after)) : null;
 }
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
