@@ -381,7 +381,7 @@ was built and what it costs if the call is wrong.
   (Task 4 review, ruled and fixed). *Cost if wrong:* an edit of a kept-overlap feature that reaches a second joint now refuses.
 - **JF-SD5 — a faulted swept profile with no path counts as MEETING every zone (§3.1: "judged on its STORED box").** `sweptWasteMeetsBox`
   returns false on a null path, which would read clear; so a pathless profile (or a judgement that throws) meets (Task 2 ruling), and
-  the kept-overlap note lists it at EVERY jointed end (Task 6 ruling). A faulted profile WITH a path is judged by its waste, every
+  the kept-overlap note lists it at EVERY jointed end (as built, Task 6). A faulted profile WITH a path is judged by its waste, every
   STORED swept profile (never `builtSwept`'s list, which drops faulted ones). *Cost if wrong:* a faulted profile anywhere on a jointed part
   refuses the joint until fixed, and its note can name an end it is not near (its own fault note says it is faulted).
 - **JF-SD6 — each zone takes its OWN entry's slab (§3.2: "the intersection" when entries disagree).** Two lapped entries on one part

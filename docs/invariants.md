@@ -2321,7 +2321,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       - **The planner** (`cornerPlan.ts`): `featureOf` narrows to lean, round tenon and the other corner kind; step 4, after each end's
         move (`resizeEnd` keeps every feature's world place) and after its cut and hole tests, judges the four kinds against
         `cornerRegion` with the slab of the PLAN (the optional `JointKind.slab`: the pins side of a lapped corner, `{ lap, outside:
-        pinsOutside(c, tails) }` read from `dovetailCornerStyle`; `pinsOutside` is THE outside-face derivation `planCorner` stores);
+        pinsOutside(c, tails) }` read from `dovetailCornerStyle`; `dovetails.ts` `pinsOutside` is THE outside-face derivation the dovetail kind's `planCorner` stores);
         step 4b's J strips likewise, with the slab, `dim` and `end` of the corner end whose `jLips` gave the move. The first not clear
         refuses with the kind's required `CornerCopy.featureInTheWay`: `dovetailFeatureInTheWay` (`<part> has <an angle cut | a curve |
         an edge profile | edge banding> where the dovetails go — move or remove it first.`). A turned front (90, 270) and a mirrored
