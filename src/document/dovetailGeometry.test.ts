@@ -25,6 +25,9 @@ import { IMPERIAL, type Units } from '../units/length';
 import type { V3 } from './angleCuts';
 import { expectLapSlab, expectPartition as expectCornerPartition, halfBlindCorner, type HalfBlindCorner } from './dovetailFixtures';
 import { lippedCorner, type LippedCorner } from './dovetailFixtures';
+import { expectLipRabbet, throughCorner, unevenCorner, type WorldBox } from './dovetailFixtures';
+import { endFacing } from './geometry';
+import { dovetailSpan } from './dovetails';
 import { dovetailZone } from './dovetails';
 import { spanOf } from './curves';
 import { createHash } from 'node:crypto';
@@ -1452,6 +1455,207 @@ describe('lips on the edges: an alien dovetail beside a J-lipped entry lays out 
       const xb = alone.dovetails!.find((d) => d.id === 'x')!;
       expect(dovetailViewCurves(withPartner, xa)).toEqual(dovetailViewCurves(alone, xb));
       expect(dovetailCorners(withPartner, xa)).toEqual(dovetailCorners(alone, xb));
+    });
+  }
+});
+
+// ---- Uneven corners (uneven corners spec §3.3, §3.4; Task 1, the proof) --------------------------------------------
+
+type UKind = 'through' | 'half-blind' | 'lipped';
+/** The lap and the lip of every half-blind and lipped case (lipped: Ends only). */
+const UL = 0.25;
+/** One EVEN corner of two fresh plain parts, by hand: a drawer's front-left corner (both on edge, J world Y) or a carcase
+ *  corner (the tail part a flat top turned 90° about its run axis from the drawer's, J world Z, reversed on the side). */
+function evenCorner(kind: UKind, geom: 'drawer' | 'carcase', H_: number, N_: number, s: number): LippedCorner | HalfBlindCorner | { tails: Board; pins: Board; box: WorldBox } {
+  let tail: Board, pin: Board;
+  if (geom === 'drawer') {
+    const { f, l } = drawer(H_, 0.75, 0.5);
+    tail = l; pin = f;
+  } else {
+    const tTop = 0.75, tSide = 0.625, hSide = 20;
+    tail = createBoard({ id: 'top', name: 'Top', posture: 'flat', rotation: 0, length: 18, width: H_, thickness: tTop, position: [0, hSide - tTop, 0] });
+    pin = createBoard({ id: 'side', name: 'Side', posture: 'upright', rotation: 90, length: hSide, width: H_, thickness: tSide, position: [0, 0, 0] });
+  }
+  if (kind === 'through') return throughCorner(tail, 'length', pin, 'length', N_, s, P);
+  if (kind === 'half-blind') return halfBlindCorner(tail, 'length', pin, 'length', N_, s, P, UL);
+  return lippedCorner(tail, 'length', pin, 'length', N_, s, P, UL, UL);
+}
+/** The world J axis of a corner's part (its entry's joint line through the turn table). */
+const jAxis = (b: Board) => axisFrame(b).findIndex((a) => a.dim === jointLineOf(b.dovetails![0]!.dim));
+/** `box` widened on world axis `k` by `below` and `above` (read off the INPUTS: the lipped fixture's rabbet and lip span Hi's old J). */
+const widen = (box: WorldBox, k: number, below: number, above: number): WorldBox => {
+  const out: WorldBox = { min: [...box.min] as Vec, max: [...box.max] as Vec };
+  out.min[k] -= below; out.max[k] += above;
+  return out;
+};
+
+const U_LAYOUTS: [number, number, number][] = [[6, 4, 8], [4, 3, 6], [152 / 25.4, 4, 7]];
+const MARGINS: [number, number][] = [[0, 1], [0.5, 0], [0.75, 5 / 8]];
+const U_CASES: [UKind, 'tails' | 'pins'][] = [['through', 'pins'], ['half-blind', 'pins'], ['lipped', 'pins'], ['through', 'tails']];
+const GEOMS = ['drawer', 'carcase'] as const;
+
+interface UCase { tag: string; kind: UKind; hi: 'tails' | 'pins'; even: ReturnType<typeof evenCorner>; c: ReturnType<typeof evenCorner> & { plain: WorldBox[] }; below: number; above: number }
+function uCases(layouts = U_LAYOUTS): UCase[] {
+  const out: UCase[] = [];
+  for (const [kind, hi] of U_CASES) for (const geom of GEOMS) for (const [H_, N_, s] of layouts) for (const [below, above] of MARGINS) {
+    const even = evenCorner(kind, geom, H_, N_, s);
+    out.push({ tag: `${kind}, Hi = ${hi}, ${geom}, H ${H_.toFixed(4)}, ${N_} tails, 1:${s}, below ${below}, above ${above}`, kind, hi, even, c: unevenCorner(even, hi, below, above), below, above });
+  }
+  return out;
+}
+const hiOf = (u: UCase) => u.c[u.hi];
+const evenHiOf = (u: UCase) => u.even[u.hi];
+
+describe('uneven: the partition over the SHARED span, the plain wood Hi\'s alone (spec §3.4, §8)', () => {
+  for (const u of uCases()) {
+    it(u.tag, () => {
+      const { c } = u;
+      // The margins were written (Hi's entry only; Lo unchanged).
+      const d = hiOf(u).dovetails![0]!;
+      expect((d.plainMin ?? 0) + (d.plainMax ?? 0)).toBe(u.below + u.above);
+      expect(c[u.hi === 'tails' ? 'pins' : 'tails']).toBe(u.even[u.hi === 'tails' ? 'pins' : 'tails']);
+      expectCornerPartition(c.tails, c.pins, c.box);
+      expect(c.plain).toHaveLength((u.below > 0 ? 1 : 0) + (u.above > 0 ? 1 : 0));
+      const lo = c[u.hi === 'tails' ? 'pins' : 'tails'];
+      for (const box of c.plain) {
+        const V = boxVolume(box);
+        expect(V).toBeGreaterThan(0);
+        expect(Math.abs(woodIn(hiOf(u), box) - V) / V).toBeLessThanOrEqual(1e-9);
+        expect(woodIn(lo, box) / V).toBeLessThanOrEqual(1e-12);
+      }
+      if (u.kind !== 'through') expectLapSlab(c.tails, c.pins, (c as HalfBlindCorner).slab);
+      if (u.kind === 'lipped') {
+        // The end rabbet and the lip run Hi's WHOLE J, the plain wood included: the input's boxes widened by the margins.
+        const lc = u.even as LippedCorner;
+        const k = jAxis(evenHiOf(u));
+        expectLipRabbet(c.tails, c.pins, widen(lc.rabbet, k, u.below, u.above), widen(lc.lipBox, k, u.below, u.above));
+      }
+    });
+  }
+  it('the cases cover both endFacing branches (Hi\'s J min at the world min and at the world max) and both margins alone', () => {
+    const all = uCases([[6, 4, 8]]);
+    expect(new Set(all.map((u) => endFacing(evenHiOf(u), jAxis(evenHiOf(u)), -1)))).toEqual(new Set(['min', 'max']));
+    const ds = all.map((u) => hiOf(u).dovetails![0]!);
+    expect(ds.some((d) => d.plainMin !== undefined && d.plainMax === undefined)).toBe(true);
+    expect(ds.some((d) => d.plainMax !== undefined && d.plainMin === undefined)).toBe(true);
+    expect(ds.some((d) => d.plainMax !== undefined && d.plainMin !== undefined)).toBe(true);
+    // A 0 margin writes no key (Global Constraints: never 0, never undefined).
+    for (const d of ds) for (const key of ['plainMin', 'plainMax'] as const) if (key in d) expect(d[key]).toBeGreaterThan(1e-9);
+  });
+});
+
+/** The representative set for the costlier checks: every kind and Hi, both poses, (3/4, 5/8) and (0, 1). */
+const U_SOME = uCases([[6, 4, 8]]).filter((u) => u.below !== 0.5);
+
+describe('uneven: bodies convex, the mesh watertight (spec §8; curvesWatertight\'s check)', () => {
+  for (const u of U_SOME) {
+    it(u.tag, () => {
+      const b = hiOf(u);
+      const bodies = boardBodies(b);
+      expect(bodies.length).toBeGreaterThan(1);
+      for (const body of bodies) {
+        const verts = body.faces.flatMap((f) => f.verts);
+        for (const f of body.faces) {
+          const v0 = f.verts[0]!;
+          for (const v of verts) expect((v[0]! - v0[0]!) * f.n[0] + (v[1]! - v0[1]!) * f.n[1] + (v[2]! - v0[2]!) * f.n[2]).toBeLessThanOrEqual(1e-9);
+        }
+      }
+      const r = unmatchedEdges(b);
+      expect(r.triangles).toBeGreaterThan(0);
+      expect(r.unmatched).toBe(0);
+    });
+  }
+});
+
+describe('uneven: section caps through the joint and the plain band, each axis, total the bodies\' cross-section', () => {
+  const capArea = (cap: { pieces: V3[][] } | null) => (cap ? cap.pieces.reduce((s, poly) => s + polyArea(poly), 0) : 0);
+  function bodiesSection(b: Board, k: number, at: number): number {
+    const n: V3 = [0, 0, 0]; n[k] = 1;
+    let area = 0;
+    for (const f of worldFaces(b)) {
+      for (const face of clipAll(f, [{ n, d: -at }])) if (face.verts.every((v) => Math.abs(v[k]! - at) <= 1e-9)) area += polyArea(face.verts);
+    }
+    return area;
+  }
+  const AXES: SectionAxis[] = ['side', 'top', 'front'];
+  /** The cap's area at part-local `dim` = `localAt`, checked equal to the bodies' own cross-section there (1e-9). */
+  function capAt(b: Board, dim: Dimension, localAt: number): number {
+    const k = axisFrame(b).findIndex((a) => a.dim === dim);
+    const probe = { length: b.length / 3, width: b.width / 3, thickness: b.thickness / 3, [dim]: localAt } as Record<Dimension, number>;
+    const at = toWorld(b, probe)[k]!;
+    const area = capArea(sectionCaps(b, { axis: AXES[k]!, at, flip: false }));
+    const bodies = bodiesSection(b, k, at);
+    expect(Math.abs(area - bodies)).toBeLessThanOrEqual(1e-9 * Math.max(1, bodies));
+    return area;
+  }
+  for (const u of U_SOME) {
+    it(u.tag, () => {
+      const b = hiOf(u), e = evenHiOf(u);
+      const d = b.dovetails![0]!;
+      const J = jointLineOf(d.dim);
+      const T = b.thickness;
+      const lip = u.kind === 'lipped' && u.hi === 'pins' ? UL : 0;
+      const pMin = d.plainMin ?? 0, pMax = d.plainMax ?? 0;
+      const H_ = e[J];
+      const tol = (x: number) => 1e-9 * Math.max(1, x);
+      // Across the run, inside the joint (behind the shoulder on a lipped part): the even section plus the plain band, T thick.
+      const x = lip + d.depth / 2;
+      const run = d.end === 'max' ? b[d.dim] - x : x;
+      expect(Math.abs(capAt(b, d.dim, run) - (capAt(e, d.dim, run) + T * (pMin + pMax)))).toBeLessThanOrEqual(tol(H_ * T));
+      // Across the thickness, through the joint: the bodies' section (each depth through the plain band too).
+      for (const t of [T / 5, T / 2, (4 * T) / 5]) capAt(b, 'thickness', t);
+      // Across J in each plain band: uncut wood the whole run (less the end rabbet on a lipped part, L × (T − lap)).
+      const plainArea = T * b[d.dim] - lip * (T - (d.lap ?? 0));
+      if (pMin > 0) expect(Math.abs(capAt(b, J, pMin / 2) - plainArea)).toBeLessThanOrEqual(tol(plainArea));
+      if (pMax > 0) expect(Math.abs(capAt(b, J, b[J] - pMax / 3) - plainArea)).toBeLessThanOrEqual(tol(plainArea));
+      // Across J inside the shared span: the even part's section at the same station of the joint.
+      for (const y of [H_ * 0.37, H_ * 0.81]) expect(Math.abs(capAt(b, J, pMin + y) - capAt(e, J, y))).toBeLessThanOrEqual(tol(T * b[d.dim]));
+    });
+  }
+});
+
+describe('uneven: edges and snap points (inv 16: nothing inside the plain wood; the sockets\' corners offset exactly)', () => {
+  const strictlyIn = (box: WorldBox, w: readonly number[]) => [0, 1, 2].every((i) => w[i]! > box.min[i]! + 1e-9 && w[i]! < box.max[i]! - 1e-9);
+  for (const u of uCases()) {
+    it(u.tag, () => {
+      const b = hiOf(u), e = evenHiOf(u);
+      const d = b.dovetails![0]!;
+      const J = jointLineOf(d.dim);
+      const segs = boardEdges(b);
+      const pts = boardSnapPoints(b);
+      for (const box of u.c.plain) {
+        for (const [p0, p1] of segs) {
+          const mid = { length: (p0.length + p1.length) / 2, width: (p0.width + p1.width) / 2, thickness: (p0.thickness + p1.thickness) / 2 };
+          for (const q of [p0, p1, mid]) expect(strictlyIn(box, toWorld(b, q))).toBe(false);
+        }
+        for (const q of pts) expect(strictlyIn(box, q.at)).toBe(false);
+      }
+      // A pins Hi draws NO line where its plain wood meets the joint (the half pin's wood runs on, unbroken), at either end of
+      // the shared span; a tails Hi's half-pin socket wall there is a real face.
+      const [j0, j1] = dovetailSpan(b, d);
+      if (u.hi === 'pins') {
+        for (const j of [j0, j1].filter((v) => v > 1e-9 && v < b[J] - 1e-9)) {
+          expect(segs.filter(([p0, p1]) => near(p0[J], j) && near(p1[J], j))).toEqual([]);
+        }
+      }
+      // The sockets' corners are the even corner's, offset on J by plainMin EXACTLY (the run and thickness untouched); a
+      // lipped part's end-rabbet corners sit at its own J faces, 0 and b[J].
+      const de = e.dovetails![0]!;
+      const ce = dovetailCorners(e, de), cu = dovetailCorners(b, d);
+      expect(cu).toHaveLength(ce.length);
+      const sockets = u.kind === 'lipped' ? ce.length - 6 : ce.length;
+      const pm = d.plainMin ?? 0;
+      for (let i = 0; i < ce.length; i += 1) {
+        expect(cu[i]![d.dim]).toBe(ce[i]![d.dim]);
+        expect(cu[i]!.thickness).toBe(ce[i]!.thickness);
+        if (i < sockets) expect(cu[i]![J]).toBe(ce[i]![J] + pm);
+        else expect(cu[i]![J]).toBe(ce[i]![J] === 0 ? 0 : b[J]);
+      }
+      // Every corner is a snap point.
+      for (const q of cu) {
+        const w = toWorld(b, q);
+        expect(pts.some((p) => p.at.every((v, i) => Math.abs(v - w[i]!) <= 1e-9))).toBe(true);
+      }
     });
   }
 });

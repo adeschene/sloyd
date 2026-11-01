@@ -63,8 +63,9 @@ export function autoLip(units: Units): number {
  *  an import cycle through this module's copy table); re-exported here, their documented home. */
 export { dovetailJLips, dovetailLayout, dovetailSpan, jointLineOf, type DovetailLayout } from './dovetailModel';
 
-/** What makes a stored dovetail build nothing (spec §3.2, §3.5), in this order. `lip`: lipped fronts spec §3.5. */
-export type DovetailFault = 'count' | 'slope' | 'lap' | 'lip' | 'depth' | 'narrow';
+/** What makes a stored dovetail build nothing (spec §3.2, §3.5), in this order. `lip`: lipped fronts spec §3.5; `plain`:
+ *  uneven corners spec §3.4. */
+export type DovetailFault = 'count' | 'slope' | 'lap' | 'lip' | 'plain' | 'depth' | 'narrow';
 
 /** Float noise: a tail exactly as wide as a pin passes (spec §3.2, judged at 1e-9). */
 const EPS = 1e-9;
@@ -91,7 +92,10 @@ export const dovetailRun = (d: Dovetail): number => d.depth + lipOf(d);
  * `lip`, `lap` or `lipEdges` (each describes the part's J lips and its rabbets: they must agree), or whose J span
  * (`dovetailSpan`) is 1e-9 or less; and an entry carrying J lips beside ANY other dovetail that is not a pins entry on its
  * `dim` sharing its `lip`, `lap` and `lipEdges` (another `dim`, tails, lip-free or half-blind pins: inv 62's "correct or
- * refuses"). `H` is that span's length (`b[J]` exactly on a part without J lips).
+ * refuses"). `plain` (uneven corners spec §3.4; after `lip`): an entry with `plainMin` or `plainMax` where a present one is
+ * not both finite and more than 1e-9, or the span they leave is 1e-9 or less, or the part (the entry itself included: `d` may be a
+ * trial copy) carries J lips (`carriesJLips`): one part's J is never shrunk by two sources. `H` is that span's length (`b[J]`
+ * exactly on a part without J lips or margins).
  */
 export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
   const out: DovetailFault[] = [];
@@ -108,6 +112,11 @@ export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
     const alien = carriesJLips(d) && dovetailsOf(b).some((x) => !(x.dim === d.dim && x.end === d.end)
       && !(x.role === 'pins' && x.dim === d.dim && x.lip === d.lip && x.lap === d.lap && x.lipEdges === d.lipEdges));
     if (disagree || alien || span[1] - span[0] <= EPS) out.push('lip');
+  }
+  if (d.plainMin !== undefined || d.plainMax !== undefined) {
+    const bad = (v: number | undefined) => v !== undefined && !(Number.isFinite(v) && v > EPS);
+    const lipped = carriesJLips(d) || dovetailsOf(b).some(carriesJLips);
+    if (bad(d.plainMin) || bad(d.plainMax) || !(span[1] - span[0] > EPS) || lipped) out.push('plain');
   }
   // Also when it meets or crosses the part's OTHER dovetail on the same dim (Task 4 fix ruling): the two depths together
   // reaching the part's size (to 1e-9) leave no wood between the two joints.
@@ -202,14 +211,24 @@ export function builtDovetails(b: Board): readonly Dovetail[] {
 }
 
 /** One dovetail reflected along `m` (inv 44: a FLAG FLIP, never arithmetic), or the SAME object when nothing moves:
- *  along its own `dim` its `end` swaps; along the thickness a pins entry's `outside` swaps; along J only `lipEdges` moves
- *  (lipped fronts spec §3.3): `min` ↔ `max`, `both` and absent stay (the SAME object) — the layout is a palindrome over a
- *  span whose lips swap with it. */
+ *  along its own `dim` its `end` swaps; along the thickness a pins entry's `outside` swaps; along J `lipEdges` (lipped
+ *  fronts spec §3.3: `min` ↔ `max`, `both` and absent stay) and the plain margins (uneven corners spec §3.3: `plainMin` ↔
+ *  `plainMax`, the KEYS swapped, an absent one staying absent) move, both in ONE new object — the layout is a palindrome over
+ *  a span whose lips and margins swap with it. An entry with neither J-lip edges `min`/`max` nor a margin is the SAME object. */
 function mirrorOne(d: Dovetail, m: Dimension): Dovetail {
   if (m === d.dim) return { ...d, end: d.end === 'min' ? 'max' : 'min' };
   if (m === 'thickness' && d.outside) return { ...d, outside: d.outside === 'min' ? 'max' : 'min' };
-  if (m === jointLineOf(d.dim) && (d.lipEdges === 'min' || d.lipEdges === 'max')) return { ...d, lipEdges: d.lipEdges === 'min' ? 'max' : 'min' };
-  return d;
+  if (m !== jointLineOf(d.dim)) return d;
+  const edges = d.lipEdges === 'min' || d.lipEdges === 'max';
+  const margins = d.plainMin !== undefined || d.plainMax !== undefined;
+  if (!edges && !margins) return d;
+  const { plainMin, plainMax, ...rest } = d;
+  return {
+    ...rest,
+    ...(edges ? { lipEdges: d.lipEdges === 'min' ? 'max' as const : 'min' as const } : {}),
+    ...(plainMax !== undefined ? { plainMin: plainMax } : {}),
+    ...(plainMin !== undefined ? { plainMax: plainMin } : {}),
+  };
 }
 
 /** Dovetails reflected along dimension `m` (spec §3.4, inv 44), decided per entry, then re-sorted into canonical order.

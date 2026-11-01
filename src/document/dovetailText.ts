@@ -163,6 +163,7 @@ const FAULT_REASONS: Record<DovetailFault, string> = {
   depth: 'the part is too short for it',
   lap: 'the lap is too thick for the part',
   lip: "the lips disagree with the part's other dovetails or leave no room for the joint",
+  plain: "the plain wood doesn't fit the part",
 };
 export const dovetailFaultText = (f: DovetailFault) => `This dovetail no longer fits: ${FAULT_REASONS[f]}.`;
 
