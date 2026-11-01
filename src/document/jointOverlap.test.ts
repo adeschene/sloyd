@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from './document';
-import type { BandType, Board, Dovetail, SloydDocument } from './types';
+import type { BandType, Board, Dovetail, Region, SloydDocument } from './types';
 import { worldParts } from './tree';
 import { jointOverlapNotes } from './jointOverlap';
 import { notClear } from './jointClear';
@@ -13,7 +13,7 @@ import { profileView } from './profiles';
 import { profilePath } from './profilePath';
 import { loop, stopped, topCorners, twoSide } from './sweepFixtures';
 import { ARCH } from './curveFixtures';
-import { featuredCases } from './featuredJointFixtures';
+import { expectKeptOverlap, featuredCases, type FeaturedCase } from './featuredJointFixtures';
 
 /**
  * Joints on featured parts, Task 6 (spec §4.2): a feature a LATER edit (a Properties resize, a stretch) brings into a joint's
@@ -114,5 +114,44 @@ describe('judged zone by zone: a feature reaching two jointed ends gets a line a
     const zones = dovetailJointZones(lipped);
     expect(zones.filter((z) => notClear(lipped, [z], []).length > 0).length).toBe(2);   // premise: two zones met
     expect(jointOverlapNotes(lipped, [])).toEqual({ dovetails: ['An edge profile reaches the dovetails at the length max end.'], box: [] });
+  });
+});
+
+/** The four parts of a kept overlap, stripped from the stored `both` (nothing re-planned): `joint` without its features,
+ *  `feature` without its dovetails, `plain` without either. */
+function stripped(name: string, both: Board): FeaturedCase {
+  const joint: Board = { ...both, curves: [], profiles: [], angleCuts: [] };
+  const { dovetails: _a, ...feature } = both;
+  const { dovetails: _b, ...plain } = joint;
+  void _a; void _b;
+  return { name, plain, joint, feature, both };
+}
+const box = (length: [number, number], width: [number, number], thickness: [number, number]): Region => ({ length, width, thickness });
+
+describe('the readers on a kept overlap (spec §4.2 STOP rule; expectKeptOverlap)', () => {
+  it('A: the resized arch side (a sliver of the arch, about 0.063" high, in the tails\' half-pin socket)', () => {
+    s().updateBoard('l', { length: 27.5 });
+    expectKeptOverlap(stripped('A', part('l')), box([26.75, 27], [0, 0.07], [0, 0.75]));
+  });
+
+  it('B: the stretched side (a straight stopped profile, a view curve: its run-out in the zone)', () => {
+    setup([withDovetails(createBoard({ id: 'm', name: 'Side', length: 20, width: 5, thickness: 0.75,
+      profiles: [stopped('p1', { across: 'width', from: 'max' }, 2, 18.5)] }), [tails('d1', 'max')])], ['m']);
+    s().stretchItems(0, 19.4, 18.55);
+    const c = stripped('B', part('m'));
+    expect(profileView(c.both).profiles).toEqual([]);                                  // not swept: judged as a view curve
+    expectKeptOverlap(c, box([18.65, 19.4], [4.5, 5], [0, 0.75]));
+  });
+
+  // C and D are reachable only from an EDITED FILE: lap and a profile's depth are absolute, so no Properties edit (thickness
+  // included) makes a show-face profile reach past the slab, and a profile edit that would is refused (only-ADDED).
+  it('C: a lipped front whose show-face thumbnail is deeper (0.3) than its lap (0.25) — hand-built', () => {
+    const c = stripped('C', { ...featuredCases()[1]!.both, profiles: [{ ...loop('p1', 0.375, 'thumbnail'), depth: 0.3 }] });
+    expectKeptOverlap(c, box([19.25, 20], [0, 5], [0.45, 0.5]));
+  });
+
+  it('D: a half-blind front with a 3/8" roundover loop, deeper than its lap (0.3) — hand-built', () => {
+    const c = stripped('D', { ...featuredCases()[0]!.both, profiles: [loop('p1', 0.375)] });
+    expectKeptOverlap(c, box([19.5, 20], [0, 5], [0.375, 0.45]));
   });
 });

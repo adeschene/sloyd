@@ -91,11 +91,11 @@ const outside = (planes: Planes, p: readonly number[]) =>
 
 const volume = (b: Board) => boardBodies(b).reduce((s, body) => s + bodyVolume(body), 0);
 
-/** A 9 × 9 × 9 grid of cell centres over `r` (part-local). */
-function grid(r: Region): number[][] {
+/** An n × n × n grid of cell centres over `r` (part-local); 9 unless asked. */
+function grid(r: Region, n = 9): number[][] {
   const out: number[][] = [];
-  const at = (x: Dimension, i: number) => r[x][0] + ((i + 0.5) / 9) * (r[x][1] - r[x][0]);
-  for (let i = 0; i < 9; i += 1) for (let j = 0; j < 9; j += 1) for (let k = 0; k < 9; k += 1) out.push([at('length', i), at('width', j), at('thickness', k)]);
+  const at = (x: Dimension, i: number) => r[x][0] + ((i + 0.5) / n) * (r[x][1] - r[x][0]);
+  for (let i = 0; i < n; i += 1) for (let j = 0; j < n; j += 1) for (let k = 0; k < n; k += 1) out.push([at('length', i), at('width', j), at('thickness', k)]);
   return out;
 }
 
@@ -175,6 +175,45 @@ export function expectIntersection(c: FeaturedCase) {
   const { triangles, unmatched } = unmatchedEdges(c.both);
   expect(triangles).toBeGreaterThan(0);
   expect(unmatched).toBe(0);
+}
+
+/**
+ * The KEPT-overlap oracle (joints on featured parts spec §4.2, Task 6, the controller's ruling): a feature a later edit (a
+ * resize, a stretch) brought INTO a joint's zone, so the joint's waste and the feature's waste OVERLAP. The definition is the
+ * same as `expectIntersection`'s (`both` = joint ∩ feature), but its volume clause is NOT asserted here: `vb = vj + vf − vp`
+ * is inclusion–exclusion with `vol(joint ∪ feature) = vp`, true only when the two wastes are disjoint (every admitted pairing)
+ * and false BY CONSTRUCTION on a kept overlap (the gap is exactly vol(waste_J ∩ waste_F)). So, instead:
+ * - points on a 41 × 41 × 41 grid AIMED at the overlap (`overlap`, part-local), plus the 9³ whole-part grid, skipping any
+ *   point within 1e-6 of a boundary of any of the four parts' bodies: `inside(both) === inside(joint) && inside(feature)`
+ *   everywhere (0 bad), and the aimed grid must sample points inside BOTH wastes (> 0), or it would be vacuous (the stock 9³
+ *   grids sample none on these cases);
+ * - the mesh `both` draws is watertight (`unmatchedEdges`);
+ * - every `boardEdges(both)` segment lies on the surface (`expectEdgesOnSurface`).
+ * A kept overlap's profile need not be swept (a straight stopped profile's run-out is a view curve), so no swept premise.
+ */
+export function expectKeptOverlap(c: FeaturedCase, overlap: Region) {
+  expect(builtDovetails(c.both)).toHaveLength(c.both.dovetails?.length ?? 0);
+  if (!c.joint.dovetails) expect(fingerSets(c.joint)).toHaveLength(1);
+  const [P, J, F, B] = [c.plain, c.joint, c.feature, c.both].map((b) => planesOf(boardBodies(b)));
+  const inside = (bodies: Planes[], p: number[]) => bodies.some((h) => outside(h, p) < 0);
+  const near = (p: number[]) => [P, J, F, B].some((bodies) => bodies!.some((h) => Math.abs(outside(h, p)) <= 1e-6));
+  const whole: Region = { length: [0, c.plain.length], width: [0, c.plain.width], thickness: [0, c.plain.thickness] };
+  const bad: string[] = [];
+  let inBothWastes = 0;
+  for (const [r, n, aimed] of [[overlap, 41, true], [whole, 9, false]] as const) {
+    for (const p of grid(r, n)) {
+      if (near(p)) continue;
+      const inP = inside(P!, p), inJ = inside(J!, p), inF = inside(F!, p), inB = inside(B!, p);
+      if (aimed && inP && !inJ && !inF) inBothWastes += 1;
+      if (inB !== (inJ && inF)) bad.push(`(${p.join(', ')}): both ${inB}, joint ${inJ}, feature ${inF}`);
+    }
+  }
+  expect(inBothWastes).toBeGreaterThan(0);
+  expect(bad.slice(0, 20)).toEqual([]);
+  const { triangles, unmatched } = unmatchedEdges(c.both);
+  expect(triangles).toBeGreaterThan(0);
+  expect(unmatched).toBe(0);
+  expectEdgesOnSurface(c);
 }
 
 /** curvesWatertight.test.ts's check, restated (a test module is never imported): every DIRECTED edge of every triangle,
