@@ -17,8 +17,8 @@ import {
   DOVETAIL_COUNT_WHOLE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailContainers, dovetailCutInTheWay, dovetailedLines,
   dovetailHeights, dovetailHoleInTheWay, dovetailIgnored, dovetailLengthLine, dovetailLinkedDisagree, dovetailLinkedMate,
   dovetailLinkSplit, dovetailMirrored, dovetailMoveClear, dovetailPlainStock, dovetailTailsOn, dovetailThreeWay, dovetailTooNarrow,
-  DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, dovetailLipsDisagree, dovetailSwapLip, dovetailTooShort, dovetailTooThin, dovetailTwoCorners,
-  type DovetailFeature,
+  DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, dovetailLipMixing, dovetailLipsDisagree, dovetailSwapLip, dovetailTooShort, dovetailTooThin,
+  dovetailTopNotUp, dovetailTwoCorners, lipWhere, type DovetailFeature,
 } from './dovetailText';
 
 /**
@@ -428,8 +428,15 @@ export function dovetailCorners(b: Board, d: Dovetail): Record<Dimension, number
  *  ignored on a corner that is not lipped). */
 export interface DovetailOptions {
   slope: number; count: number | null; swap: boolean; joint?: 'keep' | 'through' | 'half-blind' | 'lipped'; lap?: number | null;
-  lip?: number | null;
+  lip?: number | null; lipEdges?: LipEdgesOption;
 }
+/** The Lip edges choice (lipped fronts spec §3.5, §4): `Ends and top`, `All round`, `Ends only`. Read on a `lipped` Joint only
+ *  (`keep` keeps each corner's stored edges). */
+export type LipEdgesOption = 'ends-top' | 'all' | 'ends';
+/** The planner's answer to an ABSENT `lipEdges` on a `lipped` Joint: `ends` (chunk 1's behaviour, byte for byte). The
+ *  panel and the store default to `ends-top` (spec §4, §9.5: the SELECT's default; Task 10); the plan's Global Constraints
+ *  put that default on `DovetailOptions` itself, which would re-edge every chunk-1 caller (Task 9 report). */
+const ABSENT_LIP_EDGES: LipEdgesOption = 'ends';
 /** The plan. `parts` maps every dovetailed WORLD part (its occurrence id) to its full new world board (another placement of
  *  a definition and every user of a Shape follow through the write-back, inv 46); `corners` names each corner's two world
  *  parts, the one that took the tails, its count and slope, its lap (null: through) and its lip (null: not lipped); `notes`
@@ -443,7 +450,32 @@ export interface DovetailPlan {
 /** One corner's dovetail plan: the count, slope and pin width; which side (0 or 1) takes the tails; the pin side's
  *  `outside`, part-local on the pin part's WORLD board (its thickness face where the tail part's end lands); the lap
  *  (null: through); and the lip (null: not lipped). */
-interface DovetailCornerPlan { N: number; s: number; p: number; tails: 0 | 1; outside: CutFrom; lap: number | null; lip: number | null }
+interface DovetailCornerPlan {
+  N: number; s: number; p: number; tails: 0 | 1; outside: CutFrom; lap: number | null; lip: number | null;
+  /** The pins' `lipEdges`, part-local on the pin part's WORLD board (null: none); `where` the success note's words (null:
+   *  not lipped). */
+  lipEdges: LipEdges | null; where: string | null;
+}
+type LipEdges = NonNullable<Dovetail['lipEdges']>;
+const flipEdges = (e: LipEdges): LipEdges => (e === 'min' ? 'max' : e === 'max' ? 'min' : 'both');
+
+/** Part-local J lips (`{ min, max }` on `b`'s dimension along world axis `J`) as WORLD amounts `[below, above]`, through
+ *  `endFacing` (inv 44: never a branch on `rotation`): the ONE crossing every J-lip reader shares. */
+function worldJLips(b: Board, J: number, lips: { min: number; max: number }): [number, number] {
+  return endFacing(b, J, -1) === 'min' ? [lips.min, lips.max] : [lips.max, lips.min];
+}
+/** The part-local J lips that edges `e` with lip `L` describe (`dovetailJLips`' rule); none for null. */
+const edgeLips = (e: LipEdges | null, L: number) => ({
+  min: e === 'min' || e === 'both' ? L : 0, max: e === 'max' || e === 'both' ? L : 0,
+});
+
+/** `b`'s STORED J lips on world axis `J` as `[below, above]` (`dovetailJLips`, through `worldJLips`); `[0, 0]` when it has
+ *  none, or when its J-lipped entry's joint line is not the dimension along `J`. */
+function storedJLipsOf(b: Board, J: number): [number, number] {
+  const src = dovetailsOf(b).find(carriesJLips);
+  if (!src || axisDimensions(b)[J] !== jointLineOf(src.dim)) return [0, 0];
+  return worldJLips(b, J, dovetailJLips(b));
+}
 
 /** The first feature a part may not carry with dovetails (spec §3.6), in the copy's order, or null: box joints' list,
  *  then box joints themselves (any recognised finger set). */
@@ -493,10 +525,13 @@ function storedCorner({ ends }: Corner) {
  *   inside the pin part's thickness (to 1e-9, as the `lap` fault) refuses with the lap sentence naming the pin part.
  * - `lip` (null unless lipped): after the lap's refusals, a typed one (not more than 1e-9, or NaN: the lip parse
  *   sentence) as typed; else a re-plan whose pins end is unchanged keeps the stored pins `lip`; else `autoLip`.
+ * - `lipEdges` (null unless lipped; part-local on P's J; lipped fronts spec §3.5): `keep` keeps the stored pins entry's;
+ *   `lipped` reads `opts.lipEdges` (absent: `ABSENT_LIP_EDGES`): `ends` none, `all` both, `ends-top` P's face at world +Y,
+ *   which refuses with the top sentence naming P when the joint line is not world Y.
  */
 export function dovetailCornerStyle(
   c: Corner, doc: SloydDocument, opts: DovetailOptions, nameOf: (b: Board) => string,
-): { tails: 0 | 1; lap: number | null; lip: number | null } | string {
+): CornerStyle | string {
   const { ends } = c;
   const { old, current } = storedCorner(c);
   const ranked: 0 | 1 = current ?? (RUN_RANK[ends[0].k]! < RUN_RANK[ends[1].k]! ? 0 : 1);
@@ -510,46 +545,85 @@ export function dovetailCornerStyle(
   const joint = opts.joint ?? 'keep';
   const lipped = joint === 'lipped' || (joint === 'keep' && storedLip > 0);
   const halfBlind = lipped || joint === 'half-blind' || (joint === 'keep' && storedLap !== undefined);
-  if (!halfBlind) return { tails, lap: null, lip: null };
+  if (!halfBlind) return { tails, lap: null, lip: null, lipEdges: null };
   const P = ends[pins].part;
   const unchanged = current !== null && current === tails;
   const typed = opts.lap ?? null;
   const lap = typed !== null ? typed : unchanged && storedLap !== undefined ? storedLap : autoLap(P.thickness, doc.units);
   if (!(lap > EPS)) return DOVETAIL_LAP_PARSE;
   if (!(lap < P.thickness - EPS)) return dovetailTooThin(nameOf(P), lap, doc.units);
-  if (!lipped) return { tails, lap, lip: null };
+  if (!lipped) return { tails, lap, lip: null, lipEdges: null };
   const typedLip = opts.lip ?? null;
   if (typedLip !== null && !(typedLip > EPS)) return DOVETAIL_LIP_PARSE;
   const lip = typedLip !== null ? typedLip : unchanged && storedLip > 0 ? storedLip : autoLip(doc.units);
-  return { tails, lap, lip };
+  // The edges: `keep` keeps the stored pins entry's (a lipped `keep` is always a re-plan with its pins end unchanged: the
+  // Swap refusal above); `lipped` reads the choice. `ends-top` names P's face at world +Y, through `endFacing`.
+  if (joint === 'keep') return { tails, lap, lip, lipEdges: storedPins?.lipEdges ?? null };
+  const want = opts.lipEdges ?? ABSENT_LIP_EDGES;
+  if (want === 'ends') return { tails, lap, lip, lipEdges: null };
+  if (want === 'all') return { tails, lap, lip, lipEdges: 'both' };
+  if (c.J !== 1) return dovetailTopNotUp(nameOf(P));
+  return { tails, lap, lip, lipEdges: endFacing(P, 1, 1) };
+}
+
+/** The ONE corner answer (`dovetailCornerStyle`). */
+interface CornerStyle { tails: 0 | 1; lap: number | null; lip: number | null; lipEdges: LipEdges | null }
+
+/** The J move of a corner's pin part (lipped fronts spec §3.5, the kind's `jLips`): its world `[below, above]` lips from the
+ *  style's edges and lip, whenever the part has stored J lips or gets new ones (stored but none new: `[0, 0]`, its J faces
+ *  return to the tail part's); else null. */
+function jMoveOf(c: Corner, style: CornerStyle): { side: 0 | 1; below: number; above: number } | null {
+  const side: 0 | 1 = style.tails === 0 ? 1 : 0;
+  const P = c.ends[side].part;
+  const [sb, sa] = storedJLipsOf(P, c.J);
+  if (style.lipEdges === null && sb === 0 && sa === 0) return null;
+  const [below, above] = worldJLips(P, c.J, edgeLips(style.lipEdges, style.lip ?? 0));
+  return { side, below, above };
 }
 
 /**
- * The agreement refusal (lipped fronts spec §4), over every corner of the action, before any end moves: a part that would
- * carry two lipped pins entries with different `lip` or `lap` refuses with the disagree sentence naming it (the first such
- * part, in corner order). Each corner's pins end counts with its style's lip and lap; a part's lipped pins ends that are
- * in NO corner of the action count with their STORED entry (they are kept as they are). A styling refusal is not this
- * function's: `inset` returned it first.
+ * The agreement refusals (lipped fronts spec §4, §3.5), over every corner of the action, before any end moves, per part (in
+ * corner order) over the dovetails it would carry: each corner's end with its style (a pins end with the style's lip, lap
+ * and edges), and each STORED entry at an end in NO corner of the action (it is kept as it is).
+ * - Disagree: when one of the part's planned entries is lipped pins, its lipped pins entries must share one `lip`, `lap`
+ *   and `lipEdges`; else the disagree sentence naming the part.
+ * - Mixing (spec §3.5): a part that would carry J lips (a lipped pins entry with edges) may carry no dovetail but lipped pins
+ *   on that entry's `dim`; else the mixing sentence naming the part (the planner-side twin of the `lip` fault's alien
+ *   clause, so the planner never stores it).
+ * A styling refusal is not this function's: `inset` returned it first.
  */
 function lipsAgree(corners: readonly Corner[], doc: SloydDocument, opts: DovetailOptions, nameOf: (b: Board) => string): string | null {
-  const lipped = new Map<string, { part: Board; ends: Set<string>; values: [number, number][] }>();
+  interface Entry { dim: Dovetail['dim']; pins: boolean; lip: number | null; lap: number | null; edges: LipEdges | null; planned: boolean }
+  const parts = new Map<string, { part: Board; ends: Set<string>; entries: Entry[] }>();
   const at = (b: Board) => {
-    let r = lipped.get(b.id);
-    if (!r) lipped.set(b.id, (r = { part: b, ends: new Set(), values: [] }));
+    let r = parts.get(b.id);
+    if (!r) parts.set(b.id, (r = { part: b, ends: new Set(), entries: [] }));
     return r;
   };
   for (const c of corners) {
     const style = dovetailCornerStyle(c, doc, opts, nameOf);
     if (typeof style === 'string') return null;
-    for (const e of c.ends) at(e.part).ends.add(`${axisDimensions(e.part)[e.k]}:${endFacing(e.part, e.k, e.side)}`);
-    if (style.lip === null) continue;
-    at(c.ends[style.tails === 0 ? 1 : 0].part).values.push([style.lip, style.lap!]);
+    c.ends.forEach((e, side) => {
+      const dim = axisDimensions(e.part)[e.k] as Dovetail['dim'];
+      const r = at(e.part);
+      r.ends.add(`${dim}:${endFacing(e.part, e.k, e.side)}`);
+      const pins = side !== style.tails;
+      r.entries.push({ dim, pins, lip: style.lip, lap: style.lap, edges: pins ? style.lipEdges : null, planned: true });
+    });
   }
-  for (const { part, ends, values } of lipped.values()) {
-    if (values.length === 0) continue;
-    const kept = dovetailsOf(part).filter((d) => !ends.has(`${d.dim}:${d.end}`) && lipOf(d) > 0).map((d) => [d.lip!, d.lap!] as [number, number]);
-    const all = [...values, ...kept];
-    if (all.some(([lip, lap]) => lip !== all[0]![0] || lap !== all[0]![1])) return dovetailLipsDisagree(nameOf(part));
+  for (const { part, ends, entries } of parts.values()) {
+    const kept: Entry[] = dovetailsOf(part).filter((d) => !ends.has(`${d.dim}:${d.end}`)).map((d) => {
+      const lipped = lipOf(d) > 0;
+      return { dim: d.dim, pins: d.role === 'pins', lip: lipped ? d.lip! : null, lap: d.lap ?? null, edges: lipped ? d.lipEdges ?? null : null, planned: false };
+    });
+    const all = [...entries, ...kept];
+    const lipped = all.filter((x) => x.pins && x.lip !== null);
+    if (lipped.some((x) => x.planned)) {
+      const [f] = lipped;
+      if (lipped.some((x) => x.lip !== f!.lip || x.lap !== f!.lap || x.edges !== f!.edges)) return dovetailLipsDisagree(nameOf(part));
+    }
+    const jl = lipped.find((x) => x.edges !== null);
+    if (jl && all.some((x) => !(x.pins && x.lip !== null && x.dim === jl.dim))) return dovetailLipMixing(nameOf(part));
   }
   return null;
 }
@@ -582,7 +656,10 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
       // The tails side and the lap: the ONE answer `inset` read before the ends moved (a lap refusal never reaches here).
       const style = dovetailCornerStyle(c, doc, opts, nameOf);
       if (typeof style === 'string') return style;
-      const { tails, lap, lip } = style;
+      const { tails, lap, lip, lipEdges } = style;
+      // The J move (lipped fronts spec §3.5): the pins trial below is judged at its planned J size, on its own entry alone
+      // (its J span is then its own lips', the shared span), and the note's words read the world sides it lips.
+      const jm = jMoveOf(c, style);
       const { old, current } = storedCorner(c);
       const replan = current !== null;
       // The pin width (G3: change only what is asked; final review, 2026-10-27): a re-plan keeps the current tails end's
@@ -601,6 +678,12 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
           id: '', dim: op.d as Dovetail['dim'], end: op.end, role, count: N, slope: s, pin: p, depth: op.depth,
           ...(role === 'pins' && lap !== null ? { lap } : {}), ...(role === 'pins' && lip !== null ? { lip } : {}),
         };
+        if (role === 'pins' && jm !== null) {
+          const [t0, t1] = [ends[tails]!.part.position[J]!, ends[tails]!.part.position[J]! + boardExtents(ends[tails]!.part)[J]!];
+          const jd = axisDimensions(e.part)[J]!;
+          const trial: Dovetail = { ...d, ...(lipEdges === null ? {} : { lipEdges }) };
+          return dovetailFaults({ ...e.part, [op.d]: op.size, [jd]: t1 - t0 + jm.below + jm.above, dovetails: [trial] }, trial).includes('narrow');
+        }
         return dovetailFaults({ ...e.part, [op.d]: op.size }, d).includes('narrow');
       });
       const refuse = (N: number) => dovetailTooNarrow(nameOf(ea.part), nameOf(eb.part), N, s);
@@ -612,30 +695,39 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
         // The kept count is the current tails end's; a stored count that is not a whole number (a kept fault) is not kept.
         const kept = replan ? old[current]!.count : NaN;
         // Auto starts at most at DOVETAIL_COUNT_MAX (load drops more); a kept count is a loaded one, already within it.
-        N = Number.isInteger(kept) && kept >= 1 ? kept : Math.min(DOVETAIL_COUNT_MAX, autoTailCount(boardExtents(ea.part)[J]!, doc.units));
+        // Auto reads the joint's height: `ea.part`'s J extent less its STORED J lips (Ruling B; exact `− 0` without them).
+        const [sb, sa] = storedJLipsOf(ea.part, J);
+        const H = boardExtents(ea.part)[J]! - sb - sa;
+        N = Number.isInteger(kept) && kept >= 1 ? kept : Math.min(DOVETAIL_COUNT_MAX, autoTailCount(H, doc.units));
         while (N > 1 && narrow(N)) N -= 1;
         if (narrow(N)) return refuse(N);
       }
-      return { N, s, p, tails, outside, lap, lip };
+      const where = lip === null ? null : lipWhere((jm?.below ?? 0) > 0, (jm?.above ?? 0) > 0, J === 1);
+      return { N, s, p, tails, outside, lap, lip, lipEdges, where };
     },
     /** The side's dovetail at `end`, its id minted here, `op.depth` deep (tails: the pin part's thickness, less the lap on
      *  a half-blind corner, the inset; pins: the tail part's thickness); pins with `outside` (through the Shape's own
      *  board's `thickness` flip). A half-blind corner writes `lap` on BOTH entries; a through one writes no `lap` key. A
-     *  lipped corner also writes `lip` on BOTH entries, after `lap`; any other writes no `lip` key. */
+     *  lipped corner also writes `lip` on BOTH entries, after `lap`; any other writes no `lip` key. The pins entry of a corner
+     *  with lips on the edges writes `lipEdges` after `lip` (Shape-local: `min` ↔ `max` under the `j` flip); any other none. */
     addAt(b, op, end, plan, side, flips) {
       const base = { id: nextId(), dim: op.d as Dovetail['dim'], end, count: plan.N, slope: plan.s, pin: plan.p, depth: op.depth };
       const lap = { ...(plan.lap === null ? {} : { lap: plan.lap }), ...(plan.lip === null ? {} : { lip: plan.lip }) };
       const d: Dovetail = side === plan.tails
         ? { ...base, role: 'tails', ...lap }
-        : { ...base, role: 'pins', outside: flips.thickness ? flipEnd(plan.outside) : plan.outside, ...lap };
+        : {
+          ...base, role: 'pins', outside: flips.thickness ? flipEnd(plan.outside) : plan.outside, ...lap,
+          ...(plan.lipEdges === null ? {} : { lipEdges: flips.j ? flipEdges(plan.lipEdges) : plan.lipEdges }),
+        };
       b.dovetails = [...dovetailsOf(b), d].sort(byDovetailEnd);
     },
-    /** The role, count, slope, pin width, the pins' outside face, Shape-local (null for tails), the lap (null: through)
-     *  and the lip (null: not lipped; both flip under nothing); the generic part adds the run dimension, the Shape-local
-     *  end, the depth, the op's lip and the final size. */
+    /** The role, count, slope, pin width, the pins' outside face, Shape-local (null for tails), the lap (null: through),
+     *  the lip (null: not lipped; both flip under nothing) and the pins' `lipEdges`, Shape-local (null: none, and for tails);
+     *  the generic part adds the run dimension, the Shape-local end, the depth, the op's lip and the final sizes. */
     signature(plan, side, flips) {
       const outside = side === plan.tails ? null : flips.thickness ? flipEnd(plan.outside) : plan.outside;
-      return [side === plan.tails ? 'tails' : 'pins', plan.N, plan.s, plan.p, outside, plan.lap ?? null, plan.lip ?? null];
+      const edges = side === plan.tails || plan.lipEdges === null ? null : flips.j ? flipEdges(plan.lipEdges) : plan.lipEdges;
+      return [side === plan.tails ? 'tails' : 'pins', plan.N, plan.s, plan.p, outside, plan.lap ?? null, plan.lip ?? null, edges];
     },
     /** The tails end of a half-blind corner stops `lap` short of the pin part's outside face, at the lap plane (half-blind
      *  spec §3.1); the pins end and a through corner's ends, 0. A lap that does not fit the pin part refuses here, before
@@ -659,6 +751,15 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
     },
     agree(corners, doc, nameOf) {
       return lipsAgree(corners, doc, opts, nameOf);
+    },
+    /** `b`'s STORED J lips as world `[below, above]` on `J` (`storedJLipsOf`). */
+    storedJLips(b, J) {
+      return storedJLipsOf(b, J);
+    },
+    /** The pin part's J move from the style (`jMoveOf`); a styling refusal (`inset` returned it first). */
+    jLips(c, doc, nameOf) {
+      const style = dovetailCornerStyle(c, doc, opts, nameOf);
+      return typeof style === 'string' ? style : jMoveOf(c, style);
     },
   };
 }
@@ -701,9 +802,10 @@ export function dovetailPlan(doc: SloydDocument, ids: readonly string[], opts: D
   const corners = planned.corners.map(({ a, b, plan }) => ({
     a, b, tails: plan.tails === 0 ? a : b, N: plan.N, s: plan.s, lap: plan.lap, lip: plan.lip,
   }));
+  const wheres = planned.corners.map(({ plan }) => plan.where);
   const notes = [
     ...dovetailedLines(
-      corners.map((c) => ({ count: c.N, slope: c.s, lap: c.lap, ...(c.lip === null ? {} : { lip: c.lip }) })),
+      corners.map((c, i) => ({ count: c.N, slope: c.s, lap: c.lap, ...(c.lip === null ? {} : { lip: c.lip, where: wheres[i]! }) })),
       corners.map((c) => [nameOf(c.a), nameOf(c.b)] as const), doc.units,
     ),
     dovetailTailsOn([...new Set(corners.map((c) => c.tails))].map(nameOf)),

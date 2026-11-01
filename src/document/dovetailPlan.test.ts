@@ -5,7 +5,8 @@ import {
   DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE,
 } from './dovetailText';
 import { DOVETAIL_COUNT_MAX, dovetailsOf } from './dovetailModel';
-import { builtDovetails } from './dovetails';
+import { builtDovetails, dovetailLayout, dovetailSpan } from './dovetails';
+import { checkDesign, type DesignLimits } from './designCheck';
 import { applyBoxJoints, boxJointPlan, fingerSets } from './boxJoints';
 import { expectLapSlab, expectLipRabbet, expectPartition, type WorldBox } from './dovetailFixtures';
 import { clippedRegion } from './cuts';
@@ -1192,5 +1193,264 @@ describe('lipped: the success notes (spec §4)', () => {
       'Back and Side right: 4 tails, 1:8.',
     ]);
     expect(mixed.corners.map((c) => c.lip)).toEqual([0.25, 0.25, null, null]);
+  });
+});
+
+// ---- Lips on the edges (lipped fronts spec §3.5, §4; Task 9) -----------------------------------------------------
+
+const LIPPED_TOP: DovetailOptions = { ...LIPPED, lipEdges: 'ends-top' };
+const LIPPED_ALL: DovetailOptions = { ...LIPPED, lipEdges: 'all' };
+const TOP_SENTENCE = (p: string) => `${p} must stand up for a lip on its top; choose All round or Ends only.`;
+const MIXING = 'Front has a lip on its edges, so its other dovetailed end must be lipped too.';
+const NO_LIMITS: DesignLimits = { width: null, depth: null, height: null, maxParts: 100 };
+/** Every part's run size, J size and position, flat (the drawer's front and back run on length, the sides too; J is width). */
+const allSizes = (doc: SloydDocument) => DRAWER_IDS.flatMap((id) => [part(doc, id).length, part(doc, id).width, ...part(doc, id).position]);
+const expectSizesWithin = (a: SloydDocument, b: SloydDocument) => {
+  const [x, y] = [allSizes(a), allSizes(b)];
+  x.forEach((v, i) => expect(Math.abs(v - y[i]!)).toBeLessThanOrEqual(1e-9));
+};
+const topDrawer = (o: DrawerOpts = {}, opts: Partial<DovetailOptions> = {}) => lippedDrawerDoc(o, { lipEdges: 'ends-top', ...opts });
+/** The world Y of a part's J (width) face `face`, through `toWorld`. */
+const jFaceY = (b: Board, face: 'min' | 'max') => toWorld(b, { length: b.length / 2, width: face === 'min' ? 0 : b.width, thickness: 0 })[1]!;
+
+describe('lips on the edges: Ends and top (spec §3.5)', () => {
+  it('the front\'s top lands exactly 1/4" above the sides\' tops, its bottom stays on theirs; lipEdges is its world-top face', () => {
+    const out = topDrawer();
+    for (const id of ['f', 'b']) {
+      const p = part(out, id);
+      expect(spanW(p, 1)).toEqual([0, 6.25]);
+      const pins = dovetailsOf(p);
+      expect(pins.map((d) => [d.role, d.lip, d.lap])).toEqual([['pins', 0.25, 0.25], ['pins', 0.25, 0.25]]);
+      // Read off the world, not `endFacing`: the face named is the one at world Y 6.25.
+      for (const d of pins) expect(jFaceY(p, d.lipEdges as 'min' | 'max')).toBe(6.25);
+    }
+    for (const id of ['l', 'r']) {
+      expect(spanW(part(out, id), 1)).toEqual([0, 6]);
+      expect(dovetailsOf(part(out, id)).every((d) => !('lipEdges' in d))).toBe(true);
+    }
+    allBuild(out);
+    expectLippedCorners(out, 0.25, 0.25);
+  });
+
+  it('the layout bounds sit within the sides\' J extent (world Y [0, 6])', () => {
+    const out = topDrawer();
+    const f = part(out, 'f');
+    for (const d of dovetailsOf(f)) {
+      const [j0, j1] = dovetailSpan(f, d);
+      const ys = [j0, j1].map((j) => toWorld(f, { length: 0, width: j, thickness: 0 })[1]!);
+      expect(ys).toEqual([0, 6]);
+      const bounds = dovetailLayout(j1 - j0, d.count, d.slope, d.pin).bounds.map((x) => x + j0);
+      for (const x of bounds) {
+        const y = toWorld(f, { length: 0, width: x, thickness: 0 })[1]!;
+        expect(y).toBeGreaterThanOrEqual(0);
+        expect(y).toBeLessThanOrEqual(6);
+      }
+    }
+    // Auto's count reads the shared span: 6" / 1.5" = 4 tails (not 6.25" / 1.5").
+    expect(dovetailsOf(f).map((d) => d.count)).toEqual([4, 4]);
+  });
+
+  it('Auto on a new corner of a top-lipped part reads its height less the STORED J lip (Ruling B): 5.2" gives 3 tails, not 5.45"\'s 4', () => {
+    const doc0 = docOf(drawerParts({ h: 5.2 }));
+    const one = applyDovetails(doc0, ok(dovetailPlan(doc0, ['f', 'l'], LIPPED_TOP)));
+    expect(dovetailsOf(part(one, 'f')).map((d) => d.count)).toEqual([3]);
+    const both = applyDovetails(one, ok(dovetailPlan(one, ['f', 'r'], LIPPED_TOP)));
+    expect(dovetailsOf(part(both, 'f')).map((d) => d.count)).toEqual([3, 3]);
+    allBuild(both);
+  });
+
+  it('the success note: on the ends and top', () => {
+    const doc = docOf(drawerParts());
+    const plan = ok(dovetailPlan(doc, DRAWER_IDS, LIPPED_TOP));
+    expect(plan.notes[0]).toBe('Dovetailed 4 corners, lipped half-blind: 4 tails, 1:8, 1/4" lap, 1/4" lip on the ends and top.');
+  });
+
+  it('a drawer-bottom groove through the front keeps its world place as the top grows (and shrinks back)', () => {
+    const groove: Cut = { id: 'g', face: 'thickness', from: 'max', across: 'length', offset: 0.25, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
+    const doc0 = docOf(drawerParts().map((b) => (b.id === 'f' ? { ...b, cuts: [groove] } : b)));
+    const world = (doc: SloydDocument) => {
+      const f = part(doc, 'f');
+      const r = clippedRegion(f, f.cuts.find((c) => c.id === 'g')!);
+      return [r.length[0] === 0 && r.length[1] === f.length, ...[r.width[0], r.width[1]].map((w) => toWorld(f, { length: 0, width: w, thickness: 0 })[1]!).sort()];
+    };
+    const want = world(doc0);
+    const top = applyDovetails(doc0, ok(dovetailPlan(doc0, DRAWER_IDS, LIPPED_TOP)));
+    const all = applyDovetails(doc0, ok(dovetailPlan(doc0, DRAWER_IDS, LIPPED_ALL)));
+    const hb = applyDovetails(all, ok(dovetailPlan(all, DRAWER_IDS, HB)));
+    for (const doc of [top, all, hb]) expect(world(doc)).toEqual(want);
+  });
+});
+
+describe('lips on the edges: All round (spec §3.5, §10)', () => {
+  it('the bottom lands 1/4" below the sides\' bottoms (below the floor); the checks pass all the same (pinned, spec §10)', () => {
+    const doc = docOf(drawerParts());
+    const plan = ok(dovetailPlan(doc, DRAWER_IDS, LIPPED_ALL));
+    expect(plan.notes[0]).toBe('Dovetailed 4 corners, lipped half-blind: 4 tails, 1:8, 1/4" lap, 1/4" lip all round.');
+    const out = applyDovetails(doc, plan);
+    for (const id of ['f', 'b']) {
+      expect(spanW(part(out, id), 1)).toEqual([-0.25, 6.25]);
+      expect(dovetailsOf(part(out, id)).map((d) => d.lipEdges)).toEqual(['both', 'both']);
+    }
+    allBuild(out);
+    expectLippedCorners(out, 0.25, 0.25);
+    expect(checkDesign(flatDocument(out), NO_LIMITS)).toEqual([]);
+  });
+
+  it('All round needs no direction: a corner whose J is world X plans, and the note reads all round', () => {
+    const doc = docOf(lyingCorner());
+    const plan = ok(dovetailPlan(doc, ['f', 'u'], LIPPED_ALL));
+    expect(plan.notes[0]).toBe('Dovetailed 1 corner, lipped half-blind: 8 tails, 1:8, 1/4" lap, 1/4" lip all round.');
+    const out = applyDovetails(doc, plan);
+    expect(spanW(part(out, 'f'), 0)).toEqual([-0.25, 12.25]);
+    expect(spanW(part(out, 'u'), 0)).toEqual([0, 12]);
+    allBuild(out);
+  });
+});
+
+/** A corner whose joint line is world X: Front on edge (thickness on Z, width up), standing on Bottom (flat: thickness on
+ *  Y, width along Z), both 12" along X. Bottom's run axis is Z (it ranks first, RUN_RANK), so it takes the tails and Front
+ *  the pins. */
+function lyingCorner(): Board[] {
+  return [
+    createBoard({ id: 'f', name: 'Front', posture: 'on-edge', rotation: 0, length: 12, width: 6, thickness: 0.75, position: [0, 0, 0] }),
+    createBoard({ id: 'u', name: 'Bottom', posture: 'flat', rotation: 0, length: 12, width: 10, thickness: 0.75, position: [0, 0, 0] }),
+  ];
+}
+
+describe('lips on the edges: converting (spec §3.5 L4; Review Focus 1, 2)', () => {
+  it('keep with only a new slope: the edges kept, no size or position moves by more than 1e-9 (Review Focus 1)', () => {
+    for (const opts of [{}, { lipEdges: 'all' as const }]) {
+      const doc = topDrawer({}, opts);
+      const plan = ok(dovetailPlan(doc, DRAWER_IDS, { ...DEFAULTS, slope: 6, lipEdges: 'ends' }));
+      const out = applyDovetails(doc, plan);
+      expectSizesWithin(out, doc);
+      for (const id of DRAWER_IDS) {
+        expect(dovetailsOf(part(out, id)).map((d) => [d.slope, d.lip, d.lipEdges])).toEqual(dovetailsOf(part(doc, id)).map((d) => [6, d.lip, d.lipEdges]));
+      }
+      allBuild(out);
+    }
+  });
+
+  it('half-blind returns the top and the ends exactly to the sides\' faces, no lip or lipEdges key; Lipped again restores the sizes (Review Focus 2)', () => {
+    for (const opts of [{}, { lipEdges: 'all' as const }]) {
+      const doc = topDrawer({}, opts);
+      const hb = applyDovetails(doc, ok(dovetailPlan(doc, DRAWER_IDS, HB)));
+      for (const id of ['f', 'b']) {
+        expect(spanW(part(hb, id), 0)).toEqual([0, 13]);
+        expect(spanW(part(hb, id), 1)).toEqual([0, 6]);
+      }
+      for (const id of DRAWER_IDS) expect(dovetailsOf(part(hb, id)).every((d) => !('lip' in d) && !('lipEdges' in d) && d.lap === 0.25)).toBe(true);
+      allBuild(hb);
+      const again = applyDovetails(hb, ok(dovetailPlan(hb, DRAWER_IDS, { ...LIPPED, lipEdges: opts.lipEdges ?? 'ends-top' })));
+      expect(allSizes(again)).toEqual(allSizes(doc));
+    }
+  });
+
+  it('Ends only on a top-lipped front trims the top back; the lip stays on the ends', () => {
+    const doc = topDrawer();
+    const out = applyDovetails(doc, ok(dovetailPlan(doc, DRAWER_IDS, { ...LIPPED, lipEdges: 'ends' })));
+    for (const id of ['f', 'b']) {
+      expect(spanW(part(out, id), 1)).toEqual([0, 6]);
+      expect(spanW(part(out, id), 0)).toEqual([-0.25, 13.25]);
+      expect(dovetailsOf(part(out, id)).every((d) => d.lip === 0.25 && !('lipEdges' in d))).toBe(true);
+    }
+    allBuild(out);
+    expectLippedCorners(out, 0.25, 0.25);
+  });
+
+  it('through on a top-lipped drawer: the ends and the top back on the sides\' faces', () => {
+    const doc = topDrawer();
+    const out = applyDovetails(doc, ok(dovetailPlan(doc, DRAWER_IDS, { ...DEFAULTS, joint: 'through' })));
+    for (const id of ['f', 'b']) expect([spanW(part(out, id), 0), spanW(part(out, id), 1)]).toEqual([[0, 13], [0, 6]]);
+  });
+});
+
+describe('lips on the edges: refusals (each leaves the document unchanged)', () => {
+  it('half-blind + Swap and through + Swap on a top-lipped drawer: the Swap sentence', () => {
+    const doc = topDrawer();
+    for (const joint of ['half-blind', 'through'] as const) expectRefusal(doc, DRAWER_IDS, SWAP_LIP, { joint, swap: true });
+  });
+
+  it('Ends and top on a corner whose J is world X: the top sentence naming the pin part', () => {
+    expectRefusal(docOf(lyingCorner()), ['f', 'u'], TOP_SENTENCE('Front'), LIPPED_TOP);
+    // Ends only plans there.
+    expect(typeof dovetailPlan(docOf(lyingCorner()), ['f', 'u'], { ...LIPPED, lipEdges: 'ends' })).toBe('object');
+  });
+
+  it('a J-lipped front whose other end would be half-blind (or through): the mixing sentence', () => {
+    expectRefusal(topDrawer(), ['f', 'l'], MIXING, HB);
+    expectRefusal(topDrawer(), ['f', 'l'], MIXING, { joint: 'through' });
+    // A front lipped at one end, its other end new: the new corner through (keep) beside a J lip refuses too.
+    const one = applyDovetails(docOf(drawerParts()), ok(dovetailPlan(docOf(drawerParts()), ['f', 'l'], LIPPED_TOP)));
+    expectRefusal(one, ['f', 'r'], MIXING);
+    // Lipped there with the same edges plans, and the top is unchanged.
+    const both = applyDovetails(one, ok(dovetailPlan(one, ['f', 'r'], LIPPED_TOP)));
+    expect(spanW(part(both, 'f'), 1)).toEqual([0, 6.25]);
+    allBuild(both);
+  });
+
+  it('edges differing between the front\'s two corners: the disagree sentence', () => {
+    expectRefusal(topDrawer(), ['f', 'l'], LIPS_DISAGREE, LIPPED_ALL);
+    expectRefusal(topDrawer(), ['f', 'l'], LIPS_DISAGREE, { ...LIPPED, lipEdges: 'ends' });
+  });
+});
+
+describe('lips on the edges: the heights test (spec §3.5)', () => {
+  it('a top-lipped front re-plans (its STORED J lip is subtracted); a front made 1/4" taller by hand still refuses (fu 485 open)', () => {
+    const doc = topDrawer();
+    expect(typeof dovetailPlan(doc, DRAWER_IDS, DEFAULTS)).toBe('object');
+    const taller = drawerParts().map((b) => (b.id === 'f' ? { ...b, width: 6.25 } : b));
+    expectRefusal(docOf(taller), ['f', 'l'], 'Front and Side left must be the same height along the joint.', LIPPED_TOP);
+    // The top-lipped drawer with its lipEdges taken off (an ends-only lip stored, the front still 6.25 tall): refused too.
+    const stripped: SloydDocument = {
+      ...doc, boards: (doc.boards as Board[]).map((b) => ({ ...b, dovetails: dovetailsOf(b).map(({ lipEdges: _e, ...d }) => d) })),
+    };
+    expectRefusal(stripped, DRAWER_IDS, 'Front and Side left must be the same height along the joint.');
+  });
+});
+
+describe('lips on the edges: linked parts (spec §6)', () => {
+  it('linked mirror-twin sides: a top-lipped run succeeds, the users resolve to the planned parts', () => {
+    const parts = drawerParts();
+    const l = parts.find((b) => b.id === 'l')!;
+    const shape: Shape = { id: 's1', ...sharedOf(l) };
+    const user = (b: Board, mirrored: boolean): ShapedBoard =>
+      ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: 's1', ...(mirrored ? { mirrored: true as const } : {}) });
+    const doc = docOf(parts.map((b) => (b.id === 'l' ? user(b, false) : b.id === 'r' ? user(b, true) : b)) as Board[], { shapes: [shape] });
+    const plan = ok(dovetailPlan(doc, DRAWER_IDS, LIPPED_TOP));
+    const out = applyDovetails(doc, plan);
+    for (const id of ['l', 'r']) expect(part(out, id)).toEqual(plan.parts.get(id));
+    for (const id of ['f', 'b']) expect(spanW(part(out, id), 1)).toEqual([0, 6.25]);
+    allBuild(out);
+    expectLippedCorners(out, 0.25, 0.25);
+  });
+
+  it('Shape-linked fronts of two drawers re-plan; the Shape carries lip and lipEdges, its J size the lipped one', () => {
+    const a = drawerParts();
+    const b = drawerParts().map((p) => ({ ...p, id: `${p.id}2`, name: `${p.name} 2`, position: [p.position[0] + 40, p.position[1], p.position[2]] as Vec }));
+    const f = a.find((p) => p.id === 'f')!;
+    const f2 = b.find((p) => p.id === 'f2')!;
+    const shape: Shape = { id: 's3', ...sharedOf(f) };
+    const user = (p: Board): ShapedBoard => ({ id: p.id, name: p.name, position: p.position, rotation: 0, shape: 's3' });
+    const doc0 = docOf([...a.filter((p) => p !== f), ...b.filter((p) => p !== f2), user(f), user(f2)] as Board[], { shapes: [shape] });
+    const ids = doc0.boards.map((x) => x.id);
+    const front = (doc: SloydDocument) => doc.shapes.find((s) => doc.boards.some((x) => x.id === 'f' && (x as ShapedBoard).shape === s.id))!;
+    for (const doc of [doc0]) {
+      const plan = ok(dovetailPlan(doc, ids, LIPPED_TOP));
+      const out = applyDovetails(doc, plan);
+      const s = front(out);
+      expect(out.boards.find((x) => x.id === 'f2')).toMatchObject({ shape: s.id });
+      expect((s.dovetails ?? []).map((d) => [d.role, d.lip, d.lipEdges])).toEqual([['pins', 0.25, 'max'], ['pins', 0.25, 'max']]);
+      expect(s.width).toBe(6.25);
+      for (const id of ['f', 'f2']) {
+        expect(part(out, id)).toEqual(plan.parts.get(id));
+        expect(spanW(part(out, id), 1)).toEqual([0, 6.25]);
+      }
+      allBuild(out);
+      // The re-plan (keep, a new slope) keeps it all.
+      const again = applyDovetails(out, ok(dovetailPlan(out, ids, { ...DEFAULTS, slope: 6 })));
+      expect((front(again).dovetails ?? []).map((d) => [d.slope, d.lipEdges])).toEqual([[6, 'max'], [6, 'max']]);
+      expect(front(again).width).toBe(6.25);
+    }
   });
 });

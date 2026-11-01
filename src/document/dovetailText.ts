@@ -65,6 +65,24 @@ export const dovetailLipsDisagree = (part: string) => `${part}'s lipped corners 
  *  the tails. */
 export const dovetailSwapLip = (part: string) => `${part} has the lip, and Swap would put it on the tails; choose Half-blind first.`;
 
+/** `Ends and top` on a corner whose joint line is not world Y (lipped fronts spec §3.5, Global Constraints, verbatim), naming
+ *  the pin part. */
+export const dovetailTopNotUp = (part: string) => `${part} must stand up for a lip on its top; choose All round or Ends only.`;
+/** A part that would carry J lips beside a dovetail that is not a lipped pins entry (lipped fronts spec §3.5, Global
+ *  Constraints, verbatim). */
+export const dovetailLipMixing = (part: string) => `${part} has a lip on its edges, so its other dovetailed end must be lipped too.`;
+
+/** Where a lipped corner's lips are, in WORLD terms (+Y is top; lipped fronts spec §4, Global Constraints): `below`/`above`
+ *  whether the pin part's world J faces below and above carry a lip, and `vertical` whether the joint line is world Y.
+ *  ONE edge on a joint line that is not world Y (a top-lipped part since laid on its side, re-planned with `As they are`)
+ *  fits none of the four ruled phrases: it reads `on the ends and one edge` (Task 9, my wording; copy review owed). */
+export function lipWhere(below: boolean, above: boolean, vertical: boolean): string {
+  if (below && above) return 'all round';
+  if (!below && !above) return 'on the ends';
+  if (!vertical) return 'on the ends and one edge';
+  return above ? 'on the ends and top' : 'on the ends and bottom';
+}
+
 /** A planned dovetail that would fault anything but `narrow` (the count handles that): the part is too short along its run
  *  for its dovetails (one deeper than the part, or two meeting). Wording ruled 2026-10-27 (Task 4 fix). */
 export const dovetailTooShort = (part: string) => `${part} is too short for its dovetails.`;
