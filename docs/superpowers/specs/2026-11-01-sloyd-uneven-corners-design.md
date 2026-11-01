@@ -1,6 +1,6 @@
 # Uneven corners: box joints and dovetails on parts of different heights (fu 485) — design
 
-Status: APPROVED by the user 2026-11-01 ("Approved as proposed, write the plan"). **Built 2026-11-01 on branch `uneven` (`0e0dd9f6..1d7815e1`, schema 35), not yet merged or deployed**; the *Amended (build)* block below awaits the user's approval. Builder check taken 2026-11-01: one contradiction (the box-joint reading, §4.2–§4.3) fixed by requiring an odd count on an uneven corner, brought to the user as §9 item 1; three gaps settled as my calls (§3.5's stored-lip re-plan, §3.6's tag zone, §3.4's Swap sentence). The user picked this follow-up ("fu 485 uneven corners") and then said "skip the
+Status: APPROVED by the user 2026-11-01 ("Approved as proposed, write the plan"). **Built 2026-11-01 (schema 35), browser-checked (`b57611e2`) and MERGED `1a8d4e83`, not yet deployed**; the *Amended (build)* block below was APPROVED by the user 2026-11-01 ("Approved, the amended build section"). Builder check taken 2026-11-01: one contradiction (the box-joint reading, §4.2–§4.3) fixed by requiring an odd count on an uneven corner, brought to the user as §9 item 1; three gaps settled as my calls (§3.5's stored-lip re-plan, §3.6's tag zone, §3.4's Swap sentence). The user picked this follow-up ("fu 485 uneven corners") and then said "skip the
 questions, write the spec" (2026-11-01). **Every decision here is my call** unless it is quoted from an earlier round's ruling;
 the ones that change a ruling or an invariant, or that a real project would feel, are collected in §9. Builds on box joints
 (`2026-10-26-sloyd-box-joints-design.md`, inv 61), through dovetails (`2026-10-27-sloyd-dovetails-design.md`, schema 26),
@@ -366,7 +366,7 @@ schema note.
 ## Amended (build)
 
 Rulings and differences from the build (2026-11-01, branch `uneven`, commits `0e0dd9f6..1d7815e1`; this record follows in its own
-commit; records in invs 38, 61 and 62, and fu 485, 556, 646–655). **Status: awaiting the user's approval.** Each line says what was
+commit; records in invs 38, 61 and 62, and fu 485, 556, 646–655). **Status: APPROVED by the user 2026-11-01 ("Approved, the amended build section").** Each line says what was
 built and what it costs if the call is wrong.
 
 **Spec differences**

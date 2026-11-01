@@ -7795,7 +7795,7 @@ the planner's J move (step 4b) and the J-size linked signature; what remains is 
 and the refusal lifted for an unlipped taller part.
 **Status:** open (feature-sized; box joints and both dovetail kinds together).
 **Status:** CLOSED 2026-11-01 (uneven corners round; spec `2026-11-01-sloyd-uneven-corners-design.md` and its *Amended (build)* block,
-awaiting approval): built on branch `uneven` (`0e0dd9f6..1d7815e1`, schema 35), not yet merged or deployed. A corner where one part's J
+approved 2026-11-01): built (schema 35), MERGED `1a8d4e83`, not yet deployed. A corner where one part's J
 span (less its stored J lips) contains the other's is an UNEVEN corner (`JointKind.unevenCorners`, `Corner.uneven`): the joint is laid out
 over the SHARED span and the taller part's wood past it is left plain, running out to the same end. Dovetails (through; half-blind and
 lipped with the pins on the taller part and `Ends only` lips) store the plain wood as `Dovetail.plainMin`/`plainMax` on the taller part's
@@ -9056,8 +9056,8 @@ on it (accepted by the spec, §10). Outcomes go in `docs/browser-verification-li
 
 ## From the uneven corners round (fu 485) — 2026-11-01
 
-Built on branch `uneven` (commits `0e0dd9f6..1d7815e1`, schema 35), not yet merged or deployed; spec
-`2026-11-01-sloyd-uneven-corners-design.md` and its *Amended (build)* block (awaiting the user's approval).
+Built (schema 35) and MERGED `1a8d4e83`, not yet deployed; spec
+`2026-11-01-sloyd-uneven-corners-design.md` and its *Amended (build)* block (approved 2026-11-01).
 
 **646. Staggered corners (spec §2 non-goal, §3.1, §11).** A corner where each part runs past the other along the joint line (neither
 covers the other's whole height) refuses with `<A> and <B> must line up along the joint: one of them has to cover the other's whole
