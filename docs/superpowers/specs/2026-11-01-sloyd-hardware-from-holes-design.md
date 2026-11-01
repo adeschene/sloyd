@@ -73,6 +73,21 @@ Canonical order: by `type`, then entries without `row` before entries with one, 
 entry per (type, row)** (one typed entry per type, as before, plus at most one link per type per row).
 `HARDWARE_FIELDS` gains `row: true`. `sameHardware` and `copyHardwareUse` carry it (absent stays absent).
 
+**Every helper that assumes "one per type" changes.** These were found by grep on 2026-11-01. Re-grep before building.
+- `canonicalHardware` dedupes on (type, row), not on type. Today it would drop every link that shares a type with an
+  earlier entry, and it runs on every load.
+- `withHardwareUse(uses, type, count)` (store.ts, the Properties count edit and Remove, ~2861/2867) touches ONLY the
+  entry without `row` of that type, and keeps every link. Today it filters out the whole type, so editing a typed Screw
+  count would delete the part's Screw links. A test pins this.
+- A new `withHardwareLink(uses, type, row, count | null)` is the ONE writer of links, used by the Holes Takes block.
+- `mergeHardware` (Ungroup, treeOps.ts ~191) sees only definition and project lists, which never hold links (§3.2). It
+  asserts that no `row` is present, and does not handle one.
+- `Hardware.tsx` renders only entries without `row` as editable. Its `Add type` select excludes types with a TYPED entry
+  only, so a type that has a link can still be typed alongside it.
+- `copyHardwareUse` call sites (shapes, links, generated, treeRepair, treeOps, treeEdit, featureCarry, store's Duplicate)
+  copy `row` when present, through the helper and never by hand.
+- `hardwareTotals`/`holdersOf` merge a holder's typed and linked entries of one type into ONE `HardwareUseLine` (§4.2).
+
 ### 3.2 Where a link may exist
 
 Only on a **part's** list (a Board's, or its Shape's). A definition's (assembly's) or the project's list never carries
@@ -89,6 +104,9 @@ the link's per-hole `1`. That is a silent wrong count, which is the refusal gate
 `docs/versioning.md` gains the row.
 
 **Rollback cost:** rolling back past this round strands projects saved at 36 (export first), like every bump.
+
+**The number:** fu 556 (stored glue-ups) also mentions "schema 36". Whichever round ships first takes 36, and the other
+takes the next number.
 
 ### 3.4 Load (`validateHardware`)
 
@@ -109,9 +127,19 @@ dropped. *Claude's call:* doing this once in `edit()` covers every row-removing 
 sockets' re-fit, Fit again, Stretch, joinery, Refine) without asking each to remember. **PROHIBITION (new): never store
 a linked count's product. `per hole × row.count` is computed only in `hardware.ts`.**
 
-*Builder:* list every path that REPLACES a row with a new id while meaning "the same row" (if a re-fit mints fresh ids,
-its link would be pruned and lost). Each such path either keeps the id or carries the link to the new id. Measure this,
-don't assume it. It is the one place this design can quietly lose a link.
+The prune returns the SAME document object when nothing is pruned, and the same part, Shape and array objects too. That
+is `edit()`'s no-op test (inv 4), the same as `withHardwareTypes`. Otherwise every edit would become a new snapshot.
+
+**Row-id audit (grep, 2026-11-01).** These paths mint ids with `nextId()` only for NEW rows and keep every existing
+row's id:
+- `camJoint.ts` (Add joint's A rows and B's missing bores; Fit again moves B's loose rows through `fit.get(r.id)`, id kept);
+- `legSockets.ts` (only `__socket` placeholders minted);
+- `stretchers.ts` (new sockets minted; the re-fit keeps `old?.id`);
+- `levelEnds.ts` (mints an angle-cut id, not a row's).
+
+So none of them can break a link. The builder re-checks this with a test per path: link a row, run the path, and the
+link survives. **Refine is the exception:** its holes come back through the design (`holeWorld.ts`), possibly under new
+ids. See §6.
 
 ## 4. Counting (`hardware.ts`, inv 55 widened)
 
@@ -154,6 +182,9 @@ plain, and the hardware spec's Dowel preset already says "Dowel".
 
 ## 5. The Plans sheet (fu 406)
 
+**Open: the user's call.** CLAUDE.md's NEXT is the user's own Plans refining session. This section either ships in this
+round or folds into that session. The model and counting (§3, §4) do not depend on it either way.
+
 A final `plans-section` titled **Hardware**, after the last assembly trio, present only when `hardwareTotals(doc)` is
 non-empty. A table, one row per type in `doc.hardwareTypes` order:
 
@@ -179,9 +210,15 @@ non-empty. A table, one row per type in `doc.hardwareTypes` order:
   a link do not link (as with any hardware difference).
 - **Joinery / Repair:** changed-fields-only write-back keeps `hardware` (inv 46). A path that removes a row loses its link
   through §3.5.
-- **Refine:** carries a part's hardware by flat name (inv 55/56). A link whose row id does not survive is dropped by
-  §3.5, and Refine's result notes say so, naming the part and the type. A link must never vanish without notice in an
-  AI round. *Builder:* find the existing carry-notes site.
+- **Refine:** carries a part's hardware by flat name (`featureCarry.ts`, inv 55/56), and the carry lands BEFORE
+  `migrateDocument`. So a link must be re-keyed before the loader runs, or the loader's dangling-row drop (§3.4) removes
+  it. The rule (*Claude's call*):
+  - A link moves to the returned row on the same part that is EXACTLY equal to the linked original row on every
+    `HOLE_FIELDS` key (inv 40). Untouched rows come back exact (inv 50).
+  - If there is no such row, or more than one, the link is dropped, and Refine's result notes say so, naming the part
+    and the type. A link must never vanish without notice in an AI round.
+  - *Builder:* find the existing carried-features note site and measure whether returned rows keep their ids. If they
+    do, the rule is a no-op that costs nothing.
 - **Generate:** never writes hardware (`DESIGN_SCHEMA` byte-identical, fu 322).
 - **Export/import, autosave:** through the storage seam as today. The field is plain JSON.
 
@@ -193,6 +230,11 @@ full text) with:
 > **A hole row's hardware is LINKED, never recognised:** a part's entry may name one of its own rows (`row`, schema 36),
 > its `count` then PER HOLE; `hardware.ts` multiplies by the row's `count` at read time and nothing stores the product
 > (PROHIBITION). `edit()` prunes a link whose row is gone; links exist only on parts.
+
+And in the full text (`docs/invariants.md`) the clause "Entries are at most one per type per holder in canonical order
+(ascending `type` id) and carry no id" becomes "Entries are at most one per (type, row) per holder in canonical order
+(ascending `type`, typed before linked, then `row`) and carry no id of their own". "Hardware is typed, never derived
+from holes" is replaced as above in both files.
 
 *This changes a stated rule, so it is the user's to approve* (CLAUDE.md: "A review finding that conflicts with a plan or
 spec is a human decision").
