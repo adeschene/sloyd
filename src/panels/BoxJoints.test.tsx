@@ -6,6 +6,7 @@ import type { Board, SloydDocument } from '../document/document';
 import { fingerLayout } from '../document/boxJoints';
 import { BOX_NO_CORNER } from '../document/boxJointText';
 import { Properties } from './Properties';
+import { featuredCases } from '../document/featuredJointFixtures';
 
 /** Box joints Task 4 (spec §4): the Box joints section in the multi-selection panel. */
 const s = () => useStore.getState();
@@ -87,5 +88,19 @@ describe('the Box joints section (box joints spec §4)', () => {
     await userEvent.type(field, 'abc');
     await userEvent.tab();
     expect((button() as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('the single-part Cuts section: a kept overlap with the box joints (joints on featured parts §4.2)', () => {
+  it('none while the arch is clear; a resize brings it into the fingers and the note shows above the cut list', () => {
+    open({ ...createDocument('T'), boards: [{ ...featuredCases()[5]!.both, id: 'a', name: 'Apron' }] }, 'Apron');
+    const note = 'A curve reaches the box joints at the length max end.';
+    expect(screen.queryByText(note)).toBeNull();
+    act(() => { s().updateBoard('a', { length: 27.5 }); });
+    const shown = screen.getByText(note);
+    const heading = screen.getByRole('heading', { name: /^Cuts/ });
+    const firstCut = screen.getAllByRole('button', { name: /^Remove cut/ })[0]!;
+    expect(heading.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(shown.compareDocumentPosition(firstCut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

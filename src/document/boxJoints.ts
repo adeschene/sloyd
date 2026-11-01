@@ -1,5 +1,6 @@
 import type { Board, Cut, CutFrom, Dimension, Region, SloydDocument } from './types';
 import type { Units } from '../units/length';
+import type { JointZone } from './jointClear';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { boardExtents, endFacing, positionAxisOf, snapStep } from './geometry';
 import { leans } from './lean';
@@ -9,10 +10,10 @@ import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, planCorners, unevenMargins, writeCorners, type CornerCopy, type CornerEnd, type EndFlips, type JointKind,
+  RUN_RANK, cutRunsThrough, meetsRegion, planCorners, unevenMargins, writeCorners, type CornerCopy, type CornerEnd, type EndFlips, type JointKind,
 } from './cornerPlan';
 import {
-  BOX_NO_CORNER, BOX_WIDTH_POSITIVE, boxContainers, boxCutInTheWay, boxHeights, boxHoleInTheWay, boxIgnored, boxJointedLines,
+  BOX_NO_CORNER, BOX_WIDTH_POSITIVE, boxContainers, boxCutInTheWay, boxFeatureInTheWay, boxHeights, boxHoleInTheWay, boxIgnored, boxJointedLines,
   boxLengthLine, boxLinkedDisagree, boxLinkedMate, boxLinkSplit, boxMirrored, boxOddCount, boxOddCountAny, boxPlainLine,
   boxPlainStock, boxStaggered, boxSwapKept, boxThreeWay, boxTooShort, boxTwoCorners, type BoxFeature,
 } from './boxJointText';
@@ -110,6 +111,27 @@ export function fingerSetZone(b: Pick<Board, Dimension>, set: Pick<FingerSet, 'd
   r[set.dim] = set.end === 'min' ? [0, set.depth] : [b[set.dim] - set.depth, b[set.dim]];
   if (set.span) r[positionAxisOf(set.dim, 'thickness')] = [set.span[0], set.span[1]];
   return r;
+}
+
+/** The finger joint zones `jointClear`'s predicate judges (joints on featured parts spec §3.1): one per `fingerSets` set, its
+ *  zone over the WHOLE J (`span` dropped: the refusal zone, as inv 62's, never the narrowed tag zone), no slab. */
+export function fingerJointZones(b: Board): JointZone[] {
+  return fingerSets(b).map((set) => ({ region: fingerSetZone(b, { ...set, span: undefined }), slab: null, dim: set.dim, end: set.end }));
+}
+
+/** A cut (after an add or edit) reaching a finger set's zone (box joints on featured parts, spec §4.3): true unless it removes
+ *  no stock, is one of the set's OWN cuts (fu 658), or runs straight through that end along the set's `dim`
+ *  (`cutRunsThrough`, as at planning). Judged by the corner planner's own `meetsRegion` over each set's WHOLE-J zone
+ *  (`fingerSetZone`, `span` dropped, as `fingerJointZones`): the store's `cutZoneRefusal` reads it, nobody re-derives it. */
+export function fingerCutInZone(b: Board, cut: Cut): boolean {
+  const sets = fingerSets(b);
+  if (sets.length === 0) return false;
+  const probe = { ...b, cuts: [cut] };
+  if (cutsThatRemoveStock(probe).length === 0) return false;
+  if (sets.some((set) => set.cutIds.includes(cut.id))) return false;
+  const r = clippedRegion(probe, cut);
+  return sets.some((set) => meetsRegion(r, fingerSetZone(b, { ...set, span: undefined }))
+    && !cutRunsThrough(probe, cut, set.dim, set.end, set.depth));
 }
 
 /** Every finger set on the board, in the order length min, length max, width min, width max. */
@@ -257,14 +279,11 @@ interface FingerCornerPlan {
   hi: 0 | 1 | null; base: [number, number]; baseAtMax: [number, number]; swapKept: boolean;
 }
 
-/** The first feature a part may not carry yet (spec §3.5; dovetails spec §3.6: dovetails last), in the copy's order, or
- *  null. */
+/** The first feature a part may not carry yet (spec §3.5; dovetails spec §3.6: dovetails last; joints on featured parts
+ *  spec §4.1: angle cuts, curves, profiles and bands are judged clear of the joint by the planner's `notClear` instead), in
+ *  the copy's order, or null. */
 function featureOf(b: Board): BoxFeature | null {
   if (leans(b)) return 'lean';
-  if (b.angleCuts.length > 0) return 'angle cut';
-  if (b.curves.length > 0) return 'curve';
-  if (b.profiles.length > 0) return 'edge profile';
-  if (b.bands.length > 0) return 'edge banding';
   if (hasTenons(b)) return 'round tenon';
   if (hasDovetails(b)) return 'dovetails';
   return null;
@@ -280,7 +299,7 @@ function localSide(l: FingerLayout, s: FingerSide, flips: EndFlips): FingerSide 
 
 const BOX_COPY: CornerCopy<BoxFeature> = {
   noCorner: BOX_NO_CORNER, mirrored: boxMirrored, containers: boxContainers, heights: boxHeights, twoCorners: boxTwoCorners,
-  threeWay: boxThreeWay, plainStock: boxPlainStock, cutInTheWay: boxCutInTheWay, holeInTheWay: boxHoleInTheWay,
+  threeWay: boxThreeWay, plainStock: boxPlainStock, cutInTheWay: boxCutInTheWay, holeInTheWay: boxHoleInTheWay, featureInTheWay: boxFeatureInTheWay,
   linkedMate: boxLinkedMate, linkedDisagree: boxLinkedDisagree, linkSplit: boxLinkSplit, ignored: boxIgnored,
   length: boxLengthLine, staggered: boxStaggered, plain: boxPlainLine,
 };

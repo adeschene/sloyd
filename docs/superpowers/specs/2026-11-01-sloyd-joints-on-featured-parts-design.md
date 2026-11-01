@@ -1,6 +1,6 @@
 # Joints on featured parts — design (fu 486, fu 498)
 
-**Date:** 2026-11-01. **Status:** APPROVED by the user 2026-11-01 ("Approved, write the plan"). Plan: `docs/superpowers/plans/2026-11-01-sloyd-joints-on-featured-parts.md` (its plan difference on §3.4 is reported there). **Schema:** none (stays 35; §8).
+**Date:** 2026-11-01. **Status:** APPROVED by the user 2026-11-01 ("Approved, write the plan"). Plan: `docs/superpowers/plans/2026-11-01-sloyd-joints-on-featured-parts.md` (its plan difference on §3.4 is reported there). **Schema:** none (stays 35; §8). **Built 2026-11-01 on branch `featured-joints` (`614fb5ec..0923a11d`: the build `614fb5ec..d5998780`, its records, and the final review's fix wave `f37f6e10..0923a11d`; no schema change), merged 2026-11-01, not yet deployed**; the *Amended (build)* block at the end was APPROVED by the user 2026-11-01 ("Build record approved"). Browser check: `docs/browser-verification-featured-joints.md` (16/16, by eye passed).
 
 ## 0. What the user decided
 
@@ -346,3 +346,139 @@ table (no refusing boundary added).
 - The body route for §3.4, within inv 48.
 - Each kind's conservative waste box (reuse the existing region helpers where one exists).
 - Exact UI wording beyond the quoted drafts (copy review owed).
+
+## Amended (build)
+
+Rulings and differences from the build (2026-11-01, branch `featured-joints`, commits `614fb5ec..d5998780`, then the final review's
+fix wave `f37f6e10..0923a11d` (JF-SD7, JF-SD13 updated, JF-SD14 added); each record follows in its own commit; records in invs 61 and 62, and fu 486, 498, 656–664). **Status: APPROVED by the user 2026-11-01 ("Build record approved").** Each line says what
+was built and what it costs if the call is wrong.
+
+**Spec differences**
+- **JF-SD1 — §3.4's "required" route was not built: no geometry code changed (the plan's difference).** §3.4 read the code as building
+  a swept profile on a dovetailed part along the TAILS' outline, and required that no feature follow a joint's outline. Measured before
+  the plan (a throwaway test on `f551c5b8`): `outlineCurves(geometryBoard(b))` does include the `dovetail/<id>/<k>` curves on a tails
+  part, but the swept construction builds its kept wood from that same face outline, so the sweep itself carves the tails; the kept
+  volume equals `vol(joint) + vol(feature) − vol(plain)` to 3e-14. On a pins part the sockets are not in the outline at all. Task 1's
+  two-way intersection oracle (§3.4's definition: volume to 1e-9, a point grid over the part and every joint zone, a watertight mesh,
+  edges on the surface) is GREEN on the unchanged code for all eight admitted pairings (half-blind, lipped, through at one and both ends,
+  box joints; a curve, a stopped swept profile, an end miter; turned 90; mirrored along J), and mutated (the joint's view curves dropped
+  on a featured part: red). So the anti-goal's premise was disproved, not fixed, and inv 62 states the rule as the definition ("the joint's
+  kept wood intersects the features' kept wood"), not as "the joint is applied last; no feature follows a joint's outline" (§10).
+  `bodies.ts`, `profiles.ts`, `sweep.ts` and every reader are unchanged (`git diff 614fb5ec..d5998780` is empty for them). *Cost if
+  wrong:* a pairing outside the eight (a swept profile whose outline the tails cut in a way the sweep does not reproduce) would draw
+  wrong; every admitted kind is covered at least once, and a later round adding a pairing re-runs the oracle.
+- **JF-SD2 — zero-thickness tape is never judged (§1.1's band row, §3.1's band box).** `bandRegions` gives a 0-thick band no region (the
+  joinery precedent), so iron-on tape on an edge running into a jointed end plans and adds; §1.1's "edge banding on any edge reaching a
+  jointed end: refused" now means solid edging and thick tape (Task 3 ruling). *Cost if wrong:* a tape run over a finger or tail end is
+  bought at the edge's full length (a few inches over), where the user may have expected a refusal.
+- **JF-SD3 — a RE-PLAN of a joint over a feature in its zone REFUSES (§4.2 listed it as KEPT).** Dovetail (or Box joint) the corners
+  again on a part with a kept overlap goes through the planner, the one decider, and refuses with the feature-in-the-way sentence; a
+  re-plan is a deliberate joint action, unlike a resize or a stretch (Task 6 ruling; fu 660). *Cost if wrong:* a user with a kept
+  overlap must move the feature before re-planning.
+- **JF-SD4 — "only ADDED" is keyed on kind + id + ZONE (§4.2 said kind + id).** An edit refuses when the after-state has a feature not
+  clear of a zone it was clear of before, judged zone by zone (`jointClearRefusal`); deeper into the SAME zone stays allowed (the
+  kept-overlap rule). Keyed by kind + id alone, a kept overlap at one end could be edited to reach the other end's joint unrefused
+  (Task 4 review, ruled and fixed). *Cost if wrong:* an edit of a kept-overlap feature that reaches a second joint now refuses.
+- **JF-SD5 — a faulted swept profile with no path counts as MEETING every zone (§3.1: "judged on its STORED box").** `sweptWasteMeetsBox`
+  returns false on a null path, which would read clear; so a pathless profile (or a judgement that throws) meets (Task 2 ruling), and
+  the kept-overlap note lists it at EVERY jointed end (as built, Task 6). A faulted profile WITH a path is judged by its waste, every
+  STORED swept profile (never `builtSwept`'s list, which drops faulted ones). *Cost if wrong:* a faulted profile anywhere on a jointed part
+  refuses the joint until fixed, and its note can name an end it is not near (its own fault note says it is faulted).
+- **JF-SD6 — each zone takes its OWN entry's slab (§3.2: "the intersection" when entries disagree).** Two lapped entries on one part
+  disagree only through the `lip` fault; where they do, each zone uses its own entry's slab, and a J strip its lipped entry's
+  (`dovetailJointZones`). Each zone has one entry, so this is §3.2's rule per zone (plan Global Constraints). *Cost if wrong:* none found.
+- **JF-SD7 — cuts and holes keep their own helpers (§3.1: the ONE predicate "for every feature kind").** `notClear` judges the four new
+  kinds; rectangular cuts stay on `dovetailCutRefusal` / the new `fingerCutRefusal` (`clippedRegion`, the run-through exemption) and holes
+  on `holesZoneRefusal` (`holeTouchesBox`), as §3.1's table already gave them. Joinery's site probe is a POCKET, so it stays on
+  `dovetailCutRefusal` (`intoDovetails`, §7 unchanged); joinery never adds the four kinds. The finger-cut judgement lives in
+  `boxJoints.ts` `fingerCutInZone`, over the planner's own exported `meetsRegion` (the final fix wave, item 5: one home, no third
+  re-derivation). *Cost if wrong:* a pocket into a finger zone through joinery stays allowed (fu 662).
+- **JF-SD8 — kept overlaps have their own oracle (§3.4's definition, §4.2's STOP rule).** The volume clause `vol(both) = vol(joint) +
+  vol(feature) − vol(plain)` is inclusion–exclusion and holds only when the two wastes are disjoint: true of every admitted pairing,
+  false by construction for a kept overlap. The definition itself (kept wood = the intersection, pointwise) holds: 0 bad points on dense
+  41³ grids in all four cases, meshes watertight, edges on the surface. So a kept overlap is checked by a point grid AIMED at the overlap
+  (more than 0 points inside both wastes, 0 bad), watertight, edges on the surface; no additivity (`expectKeptOverlap`; Task 6 ruling;
+  the STOP did not trip). The drawings and cut list of a kept overlap were checked in Task 7 (no throw, every drawn segment on the part's
+  edges, the cut-list row prints the curve's line and the dovetail's). *Cost if wrong:* a volume error inside a kept overlap that no
+  sampled point hits (dense aimed grids make that unlikely).
+- **JF-SD9 — the lipped "Properties thickness edit" kept overlap is unreachable (the plan's Task 6).** A lap and a profile depth are both
+  absolute, so no thickness edit brings a show-face profile past the slab; kept-overlap cases C and D (a show-face profile deeper than
+  the lap) are hand-built. *Cost if wrong:* none.
+- **JF-SD10 — §5's chest was built UNEVEN (front and back raised 2" above the floor).** Standing on the floor, an even chest's front and
+  back are held by the floor, which proves nothing about the joint; raised 2" (the sides keep `plainMin` 2) they are held only through
+  the dovetails' inscribed boxes or the fingers, which is what §5 asks to prove (both kinds; the floor contacts only at the feet, none
+  under the arch). The even chest checked clean in a scratch run only (not committed). *Cost if wrong:* none known; the uneven chest
+  exercises more (margins, arch and joint together).
+- **JF-SD11 — §4.3's latent-gap probe was GREEN for the stray rabbet, and RED for an own-cut edit.** On `e2f64bdf`, a partial rabbet
+  across a fingered end was accepted and did NOT break recognition (it does not span the thickness); an `updateCut` of one of the set's
+  OWN cuts (depth 0.5 → 0.4) was accepted and DID break recognition (that end's set gone). The protection was built either way, as §4.3
+  says; the own-cut edit stays exempt, as §4.3 says (fu 658). *Cost if wrong:* an own-cut edit can still silently unjoin a box-jointed
+  end.
+- **JF-SD12 — module homes (§12).** The predicate is `jointClear.ts` (`notClear`, `effectiveZone`, `slabOn`; imports no zone home); the
+  zone providers `dovetailJointZones` (`dovetails.ts`) and `fingerJointZones` (`boxJoints.ts`, the set's WHOLE J, its `span` dropped, no
+  slab); the kept-overlap note `jointOverlap.ts` (its own leaf: in `jointClear.ts` it would make a value cycle; Task 6 ruling); the
+  feature words `CLEAR_WORDS` in `cornerText.ts` (a leaf, so the text modules' tables load with no cycle; Task 3). The box-joint note
+  sits in Properties' Cuts section (`BoxJointOverlapNotes`): a box joint is cuts and has no single-part section. *Cost if wrong:* none.
+
+- **JF-SD13 — §4.4's order tests: every admitted pairing, and the planner bug they found (fu 663, closed by the final fix wave).** §4.4
+  requires feature-then-joint and joint-then-feature to give the same document, or both refuse naming the same part, "for each admitted
+  pairing in §1.1 and each kind". Built in Task 4 for half-blind and through dovetails; the fix wave added (`featuredJoints.store.test.ts`)
+  a LIPPED front (Ends and top: the show-face thumbnail; its inside-face control refusing both ways; a top-edge arch the J move rebases;
+  a top-edge cove 1e-6 inside and outside the J strip's slab) and BOX JOINTS (a centred arch clear of both finger zones, an end miter and
+  solid edging at the free end, an arch 1e-6 inside and outside the zone at a growing end, the in-zone control, edging and a profile on
+  the max END's edge of a Front jointed at both ends, an uneven Pass 2 corner's plain-margin curve refusing both ways). Every refusal
+  compares the exact sentences (`…FeatureInTheWay` against `…MoveClear`). Mutated: the planner's J-strip slab → null (red), the finger
+  zones dropped from the store's `jointZones` (red). A CURVE 1e-6 inside a J strip is unreachable feature-first (the strip is the J
+  move's new wood, and `resizeEnd`'s rebase keeps a curve's world place), so that boundary is pinned with a cove, which follows its
+  edge. **The tests found a planner bug, fixed:** `planCorners` judged `notClear` on the clone it moves in place, and the views
+  `notClear` reads (`geometryBoard`) are memoised per part object, so step 4b, and a part's SECOND end in step 4, read the part as it was
+  before that move: a cove deeper than the lap on a lipped top edge, or a profile on a both-ends Front's max end edge, planned while the
+  joint-first add refused. Each judgement now gets a fresh object (`{ ...clone }`). *Cost if wrong:* none known; a judgement on a fresh
+  object rebuilds its view (a planner call, never per frame).
+- **JF-SD14 — Add presets on a corner-jointed part take the free end (the final review's item 2; the controller's ruling (a)).** The
+  Angles, Curves and Profiles Add presets on a corner-jointed part: the default placement when the store would take it, else its MIRROR
+  along a jointed dim (flag flips, inv 44: Miter at the other end, Rounded corner at the other end's corner, a Taper from the other end;
+  for Profiles the first fitting preset edge the store would take), judged by the store's own decider (`jointOverlap.ts` `addedJointHit`,
+  moved out of `store.ts`, which words it; `clearPlacement`); none clear, the default, which the store refuses as before. A plain part's
+  presets are byte for byte as before (no joint zone: the default, untouched). Banding is unchanged: its side sets (all edges, long edges,
+  ends) are their own mirrors, so a refusal there stands. Pinned in `panels/jointedPresets.test.tsx` (a side dovetailed at length max: Miter at
+  length min; box-jointed at min: the rounded corner at the max end; at max: the default corner; jointed at both ends: refused; plain:
+  the default; Roundover on the free end's edge), mutated (`clearPlacement` returning the default: three red). *Cost if wrong:* a preset
+  lands at the other end without a word (the row says where it is); a user who wanted the default sees the refusal only by moving it there.
+
+**Ruling lines from the build ledger, each with its cost if wrong**
+- **JF-R1 (Task 1):** case 6 MAY build its joint-only part with the box-joint planner when no hand-cut fixture exists (the oracle
+  compares compositions of one joint, not a bound the planner produces, inv 23). Moot as built: `notchCuts(fingerLayout(5, 1))`, hand
+  cut. *Cost:* a planner bug in fingers would have been invisible to case 6 (box joints' own tests pin it).
+- **JF-R2 (Task 1):** the oracle's mutation is keyed on ANY feature (profiles, curves or angle cuts), not profiles only; the plan's
+  wording could not reach cases 4 and 5. *Cost:* none (a stronger mutation).
+- **JF-R3 (Task 1):** case 8 mirrors an UPRIGHT case 3 (`mirrorPart` on a flat part mirrors along length, the tails' own dim). *Cost:*
+  J-mirror coverage on upright parts only.
+- **JF-R4 (Task 1):** case 7 (turn 90) is part-local identical to case 1; the turned slab's face is owned by Tasks 3 and 4 (Review Focus
+  1). *Cost:* a turned-slab bug caught later rather than there.
+- **JF-R5 (Task 1):** case 2's feature is a VALID thumbnail, 3/8 × 3/16, strictly inside the 1/4 slab; the plan's `loop('p1', 3/16,
+  'thumbnail')` is depth 0.25 ≥ size (dropped on load) and sits on the closed slab boundary. *Cost:* none (the plan's literal was a
+  defect).
+- **JF-R6 (Task 2):** the open-boundary test uses a cove: a roundover 1e-6 past the slab has waste ~1.7e-12 wide, under the 1e-9
+  threshold. *Cost:* none. (The pathless-profile ruling is JF-SD5.)
+- **JF-R7 (Task 3):** rotation 270 was added to the turned-front tests: at rotation 90 the show face stays on the same part-local face,
+  so a hard-coded face would pass. *Cost:* none. (The tape ruling is JF-SD2.)
+- **JF-R8 (Task 4):** a refused typed field keeps its text and focus (DimensionField's existing rule, holes chunk 1's R7), so the panel
+  tests assert the stored value after Escape, not after blur. *Cost:* a user presses Escape to see the stored value after a refusal, as for
+  every other refused field. (The zone-keyed rule is JF-SD4.)
+- **JF-R9 (Task 6):** `jointOverlap.ts`, the kept-overlap cases' hand building, the re-plan refusal and the kept-overlap oracle: JF-SD12,
+  JF-SD9, JF-SD3 and JF-SD8. The STOP check's "drawings and the cut list" on a kept overlap were carried into Task 7 rather than reopening
+  Task 6. *Cost:* none.
+- **JF-R10 (Task 6):** the note's lines are deduped on kind | id | dim | end (a lipped entry's J strip is named by that entry's dim and
+  end); two different features of one kind at one end still print two identical lines (copy review, fu 659). *Cost:* a repeated line.
+- **The plan's Global Constraints, as built:** no schema change (`CURRENT_VERSION` 35, no new field); every existing test passes
+  unchanged except the ones whose assertions WERE the old refusals (`dovetailRemoveFirst` on the four kinds in
+  `store.dovetailCorners.test.ts` and `Dovetails.test.tsx`, the plain-stock sentence for the four kinds in `dovetailPlan.test.ts` and
+  `boxJoints.test.ts`, `dovetailMoveClear`'s old words; and `dovetailLine.test.ts`' copy-table probe, whose `'curve'` is no longer a
+  `DovetailFeature`, now `'lean'`); leans, round tenons and a box joint with a dovetail stay refused, wording
+  unchanged; every refusal before `edit()`, no undo entry.
+- **No bump, confirmed (§8):** a project with case 2 (lipped front, show-face thumbnail) and case 3 (tails, arch and stopped swept
+  roundover) loads, saves, loads and saves in the 35 build at `74269856` byte for byte (1710 bytes), equal to this branch's own
+  migrated output, and its bodies have the same volumes there (68.4358… and 96.6539… in³): §8's "wrong picture" does not arise, since no
+  geometry code changed (JF-SD1). Rolling back costs only behaviour, never data (`docs/versioning.md`): the refusals return, and
+  box-jointed ends lose their protection.

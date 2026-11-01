@@ -2,7 +2,6 @@
 
 > A woodworking-focused 3D modelling/planning web app — a purpose-built alternative to
 > using SketchUp for shop projects.
-> Deployment specifics for this host live in `DEPLOYMENT.local.md` (gitignored).
 >
 > **This file holds the rules that govern new work, condensed.** Detail lives in maintained
 > reference files:
@@ -12,7 +11,7 @@
 > | `docs/invariants.md` | the FULL text of every invariant (condensed below; read the full one before touching its area) |
 > | `docs/module-map.md` | the annotated source tree, file by file, and the per-file rules (in full) |
 > | `docs/versioning.md` | the full migration table (what each loader step validates and drops) |
-> | `docs/rounds.md` | one row per shipped round, and the per-round Status log, and the rollback table by schema boundary |
+> | `docs/rounds.md` | the rounds table, the Status log, the rollback table by schema boundary |
 > | `docs/follow-ups.md` | every follow-up; authoritative |
 > | `docs/history.md` | the record (narratives); not maintained |
 >
@@ -36,12 +35,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
   deployed 2026-11-01; earlier rounds: `docs/rounds.md`).
 - **Rollback:** the nearest refusing boundary is `babc4b36` (`index-D9VnyaJE.js`, schema 34) — it refuses every project saved at 35;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-01):** the user's Plans refining session (soon; takes fu 654's Plans half). Owed: the list below. Then the feature-sized list, ask first.
-- **The deployed commit always trails `HEAD`**: a deploy's own record is committed after it.
-  Docs-only commits past it are not unreleased work, and some rounds ship byte-identical bundles
-  (test-only). Check what a later commit touches before reading `git log` as a pending release.
-- Design specs: `docs/superpowers/specs/<date>-sloyd-<slug>-design.md` (plans beside them); live
-  checks: `docs/browser-verification-<slug>.md`.
+- **NEXT (2026-11-01):** deploy joints on featured parts (fu 486/498, merged, no schema change) when the user says; then the user's Plans refining session (soon; takes fu 654's Plans half). Owed: the list below. Then the feature-sized list, ask first.
+- **The deployed commit always trails `HEAD`** (a deploy's record is committed after it; docs-only commits are not unreleased
+  work; some rounds ship byte-identical bundles): check what a later commit touches before reading `git log` as a pending release.
 - **Do not re-propose** two items declined on purpose: CSV/clipboard export and name
   run-collapsing (`Leg 1..4`).
 
@@ -142,7 +138,7 @@ or its role changes. Where a file's own doc comment is the stated single source 
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
 | box joints | `boxJoints.ts`, `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts` (inv 61) |
-| corner joints (shared) | `cornerPlan.ts`, `cornerText.ts`; keep predicate `leanKeep.ts` `cornerJointed` (inv 61, 62) |
+| corner joints (shared) | `cornerPlan.ts`, `cornerText.ts`; keep predicate `leanKeep.ts` `cornerJointed`; clear of the joint `jointClear.ts`, kept-overlap notes `jointOverlap.ts` (inv 61, 62) |
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `dovetailText.ts`, `dovetailBench.ts`, `cornerPlan.ts` (step 3a's `inset`/`outset`, 4b's J move) (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `leanContacts.ts`, `worldBounds.ts` (inv 57, 59) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
@@ -513,7 +509,10 @@ changes.
     is `cornerPlan.ts`; every keep/leave-alone site reads `cornerJointed`; the claim sites stay finger-only.
     **Uneven corners (fu 485; the user's ruling 2026-11-01): the taller part is notched at BOTH edges of the shared span, so `N` is ODD**; Swap
     leaves that phase alone. **Pass 2** (only when today's pass reads nothing) peels every wood end segment; `FingerSet.span` only then. **Inverse,
-    restated:** cut ids, depth and notches exact; layout and span too, unless every plain end is finger-shaped (the same cuts, a longer set). Full text: `docs/invariants.md`. Follow-ups 484–496, 646–655.
+    restated:** cut ids, depth and notches exact; layout and span too, unless every plain end is finger-shaped (the same cuts, a longer set).
+    **Featured (fu 486): the joint's kept wood intersects the features'; an angle cut, curve, profile or band is judged by `notClear`, the
+    ONE predicate (no slab); box-jointed ends are protected as dovetailed ones** (a cut, hole or one of those four in a finger zone refuses,
+    the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`); a dovetailed part still refuses box joints (plain stock). Full text: `docs/invariants.md`. Follow-ups 484–496, 646–664.
 
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; `lap` 27; `lip`, `lipEdges` 34; `plainMin`, `plainMax` 35); `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner (the dovetail kind of `cornerPlan.ts`); the ONE layout is `dovetailLayout` in the
@@ -522,10 +521,13 @@ changes.
     layout is a PALINDROME; along J only `lipEdges` swaps `min` ↔ `max`, and `plainMin` ↔ `plainMax`); `DOVETAIL_FIELDS` (inv 40, `lap`, `lip`, `lipEdges`, `plainMin`, `plainMax` in it).
     **A dovetail-free document is byte for byte as before: no `dovetails` key — never `[]`, never `undefined`**; so is every through and half-blind one (no `lip`/`lipEdges` key), and every even corner (no `plainMin`/`plainMax`). The layout's bounds are
     layout-local; every reader offsets them by `dovetailSpan`'s start (exactly `+ 0` for any entry not sharing the part's J lips and without margins) and takes its bounds from the layout. **One layout per corner, an exact partition** (to 1e-9). Faults in order
-    `count`, `slope`, `lap`, `lip`, `plain`, `depth`, `narrow` (each: the full text; `depth` on `dovetailRun` = `depth + lip`). **Authoring refuses ANY fault; a later one is KEPT and noted; a faulted dovetail builds NOTHING** (`builtDovetails`).
+    `count`, `slope`, `lap`, `lip`, `plain`, `depth`, `narrow` (`depth` on `dovetailRun` = `depth + lip`). **Authoring refuses ANY fault; a later one is KEPT and noted; a faulted dovetail builds NOTHING** (`builtDovetails`).
     Geometry is inv 48's path (square-span VIEW curves through `geometryBoard`, never a curve to the user). **Every reader is correct or refuses:**
-    a dovetailed part refuses dovetails on featured stock and every other feature's ADD, and any cut or hole reaching a dovetailed end's
-    ZONE on add or edit, EXCEPT a cut running straight through along the run (`cutRunsThrough`); the checks read it as `realBodied` (inv 38).
+    a dovetailed part refuses any feature not clear of its joint (the ONE predicate), the show-face slab exempt; leans, round tenons and
+    box joints refuse; a cut or hole reaching a ZONE refuses on add or edit, EXCEPT a cut running straight through along the run (`cutRunsThrough`);
+    the checks read it as `realBodied` (inv 38). **Featured (fu 498): the joint's kept wood intersects the features' kept wood; an angle
+    cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate** (the planner after each move, on a fresh object, the slab from
+    the PLAN; the store zone by zone, an edit refused only for an ADDED hit); the slab: a lapped PINS entry's `lap` at its outside face; an overlap a later edit causes is KEPT and noted (`jointOverlap.ts`), a re-plan over it refuses.
     Re-plan keeps the stored count, pin width, tail side and kind. Joinery leaves its size and place alone AND skips a pocket reaching its zone; Refine keeps it
     (and its assembly) whole, Repair never changes it (`cornerJointed`, `changedDovetailed`). **Half-blind:** the hook `JointKind.inset`, **step 3a** (before any end moves);
     **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the
@@ -535,7 +537,7 @@ changes.
     A J strip refuses a cut or hole with NO run-through exemption.
     **Uneven corners (fu 485; `JointKind.unevenCorners`): one J span containing the other's lays the joint over the SHARED span**, the taller part's
     wood PLAIN; `dovetailSpan` reads margins FIRST; staggered refuses; half-blind/lipped need the pins on the taller part, lipped `Ends only`; the TAG
-    zone narrows (`dovetailTagZone`), the refusal zone stays whole J. Full text: `docs/invariants.md`. Follow-ups 497–521, 639–655.
+    zone narrows (`dovetailTagZone`), the refusal zone stays whole J. Full text: `docs/invariants.md`. Follow-ups 497–521, 639–664.
 
 63. **`weight.ts` is the ONE place weight is computed** (schema 28 for `CustomMaterial.density`, lb/ft³): the wood the MODEL keeps
     (`boardBodies` volumes through `partGeometry`) times the catalog's density; holes ignored. **Solid edging at its BAND's density**:
@@ -569,7 +571,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 12227 tests (2 todo) across 330 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 12389 tests (2 todo) across 338 files (timing guards can fail under load; re-run quiet before claiming a regression)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -578,14 +580,14 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–655). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–664). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 
-- **Feature-sized (need a spec):** every feature round's residue, each number with its ask-first marks: `docs/follow-ups.md`, "Feature-sized set (moved from CLAUDE.md)". Ask first for any marked so.
+- **Feature-sized (need a spec; ask first where marked):** every round's residue: `docs/follow-ups.md`, "Feature-sized set (moved from CLAUDE.md)".
 - **Owed to the user, not code** (by eye, a real print, paid runs; 654: Plans session) and the cosmetic 33: `docs/follow-ups.md`, "Owed to the user (index)".
 - **Open by decision:** ask first: 349, 389, 413, 417, 429, 433; do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
-- **Open, per round:** the triage by round, splayed legs through uneven corners, with its ask-first and by-eye marks: `docs/follow-ups.md`, "Open, per round (index)".
+- **Open, per round** (with ask-first and by-eye marks): `docs/follow-ups.md`, "Open, per round (index)".
 - **Read before touching:** 26a before the viewport (software GL hides shader behaviour); invs 38, 41 and fu 180–206
   before `generate/joints/`; 322 before any `DESIGN_SCHEMA` change (one live compile); 76 (hatch vs cross-hatch: the
   legend carries it).
@@ -601,7 +603,8 @@ before deploying.** Verify per the deployment rule above.
 ## Working agreements
 
 - Build incrementally: small v1, then widen. Prefer shipping a narrow thing that works.
-- Design docs live in `docs/superpowers/specs/`; read the latest before changing behaviour.
+- Design docs: `docs/superpowers/specs/<date>-sloyd-<slug>-design.md` (plans beside them; live checks
+  `docs/browser-verification-<slug>.md`); read the latest before changing behaviour.
 - **No pull requests.** Commit to `master`, or branch and merge locally
   (`git merge --no-ff`, verify the merged tree, delete the branch).
 - TDD where it pays; `units` is tested hardest (wrong measurements waste lumber). **The r3f

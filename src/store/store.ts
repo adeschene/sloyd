@@ -19,8 +19,10 @@ import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
-import { applyBoxJoints, boxJointPlan } from '../document/boxJoints';
+import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerJointZones, fingerSets } from '../document/boxJoints';
+import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
 import { applyDovetails, dovetailCutRefusal, dovetailPlan, dovetailZones } from '../document/dovetails';
+import { addedJointHit } from '../document/jointOverlap';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
 import { displayNames } from '../document/tree';
@@ -566,25 +568,29 @@ interface StoreState {
   gestureSnapshotTaken: boolean;
 
   /** Refused (dovetails spec §3.6), before `edit()`, with `dovetailMoveClear` when the cut's `clippedRegion` meets a
-   *  dovetailed end's zone and does not run straight through it (`dovetailCutRefusal`); null otherwise (also for a stale
-   *  id and while exploded). */
+   *  dovetailed end's zone and does not run straight through it (`dovetailCutRefusal`), or with `boxMoveClear` when it meets
+   *  a box-jointed end's finger zone (`fingerCutInZone`: a set's own cuts and a run-through exempt; joints on featured parts
+   *  spec §4.3); null otherwise (also for a stale id and while exploded). Both through `cutZoneRefusal`. */
   addCut: (boardId: string) => string | null;
-  /** As addCut: refused when the edited cut meets a dovetailed end's zone, except one running straight through that end
-   *  along the dovetail's run (a drawer bottom's groove: `cutRunsThrough`, the corner planner's ONE predicate). */
+  /** As addCut: refused when the edited cut meets a dovetailed end's zone (`dovetailMoveClear`) or a finger zone
+   *  (`boxMoveClear`), except one running straight through that end along the joint's run (a drawer bottom's groove:
+   *  `cutRunsThrough`, the corner planner's ONE predicate) and, for a box joint, one of the set's own cuts. */
   updateCut: (boardId: string, cutId: string, patch: Partial<Cut>) => string | null;
   removeCut: (boardId: string, cutId: string) => void;
   /** Angle cuts (angle-cuts spec §7): several in one call are one undo entry. */
-  /** Refused on a dovetailed part (dovetails spec §3.6: `dovetailRemoveFirst`), before `edit()`; null otherwise. */
+  /** Refused with the zone sentence (`dovetailMoveClear`, or `boxMoveClear` on a box-jointed part) when a new angle cut is not clear of the part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addAngleCuts: (boardId: string, cuts: Omit<AngleCut, 'id'>[]) => string | null;
-  updateAngleCut: (boardId: string, cutId: string, next: Omit<AngleCut, 'id'>) => void;
+  /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. */
+  updateAngleCut: (boardId: string, cutId: string, next: Omit<AngleCut, 'id'>) => string | null;
   removeAngleCut: (boardId: string, cutId: string) => void;
   /** Hole rows (holes spec §7): several in one call are one undo entry. */
   /** Refused, with `HOLE_TILT_PAST_BOUND`, when a row's tilt is past the bound (angled holes §3.1); null otherwise. A
    *  leaning part takes holes like any other (angled holes §7). A zero tilt key is not stored. Refused with
-   *  `dovetailMoveClear` when a hole of the new rows touches a dovetailed end's zone (dovetails spec §3.6). */
+   *  `dovetailMoveClear` when a hole of the new rows touches a dovetailed end's zone (dovetails spec §3.6), or `boxMoveClear`
+   *  a finger zone (`holesZoneRefusal`). */
   addHoleRows: (boardId: string, rows: Omit<HoleRow, 'id'>[]) => string | null;
-  /** As addHoleRows: `HOLE_TILT_PAST_BOUND` past the bound, `dovetailMoveClear` for an edited row touching a dovetailed
-   *  end's zone, decided before any mutation; null otherwise. */
+  /** As addHoleRows: `HOLE_TILT_PAST_BOUND` past the bound, `dovetailMoveClear` (`boxMoveClear`) for an edited row touching
+   *  a dovetailed end's zone (a finger zone), decided before any mutation; null otherwise. */
   updateHoleRow: (boardId: string, rowId: string, next: Omit<HoleRow, 'id'>) => string | null;
   /** The same per-row steps and refusals as updateHoleRow for each edit (cam-and-bolt spec §4.3); any refusal refuses
    *  all, before any mutation. A no-op row is skipped; if every row is a no-op nothing is pushed (inv 4), else ONE edit()
@@ -610,17 +616,19 @@ interface StoreState {
   /** Removes that end's dovetail only (dovetails spec §4: the partner keeps its own; no stored partner link); the last one
    *  leaves no `dovetails` key (never `[]`). As removeTenon: nothing done while exploded or gesturing, or for a stale id. */
   removeDovetail: (boardId: string, dovetailId: string) => void;
-  /** Curve cuts (curves spec §8): several in one call are one undo entry. */
+  /** Curve cuts (curves spec §8): several in one call are one undo entry. Refused with the zone sentence (`dovetailMoveClear`, or `boxMoveClear` on a box-jointed part) when a new curve is not clear of the part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addCurves: (boardId: string, curves: Omit<CurveCut, 'id'>[]) => string | null;
-  updateCurve: (boardId: string, curveId: string, next: Omit<CurveCut, 'id'>) => void;
+  /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. A curve edit that turns a profile swept is judged on that profile too. */
+  updateCurve: (boardId: string, curveId: string, next: Omit<CurveCut, 'id'>) => string | null;
   removeCurve: (boardId: string, curveId: string) => void;
-  /** Edge profiles (profile runs a1): as curves. */
+  /** Edge profiles (profile runs a1): as curves, including the joint refusal. */
   addProfiles: (boardId: string, profiles: Omit<ProfileCut, 'id'>[]) => string | null;
-  updateProfile: (boardId: string, profileId: string, next: Omit<ProfileCut, 'id'>) => void;
+  /** As updateCurve. */
+  updateProfile: (boardId: string, profileId: string, next: Omit<ProfileCut, 'id'>) => string | null;
   removeProfile: (boardId: string, profileId: string) => void;
   /** Sets `sides` to band type `type` (null clears) on every named part, one edit, one undo entry; refused while exploded.
-   *  Adding a band (`type` not null) to a dovetailed part refuses with `dovetailRemoveFirst` (dovetails spec §3.6); a
-   *  clear never refuses. */
+   *  Adding a band (`type` not null) that reaches a corner-jointed part's joint refuses with `dovetailMoveClear` (a box-jointed
+   *  part's: `boxMoveClear`; `jointClearRefusal`, first refusal wins, nothing written); a clear never refuses. */
   setBands: (ids: string[], sides: readonly ProfileSide[], type: string | null) => string | null;
   /**
    * The Lean section's write (splayed legs spec §3.1, §3.4, §4): signed WORLD degrees — rake + is the foot toward the
@@ -749,16 +757,34 @@ const nameOf = (doc: SloydDocument, b: Board): string => displayNames(doc).get(b
 /** A cut (after the edit) reaching a dovetailed end's zone, a groove running straight through exempt
  *  (`dovetailCutRefusal`): the zone sentence; else null. */
 function cutZoneRefusal(doc: SloydDocument, b: Board, cut: Cut): string | null {
-  return hasDovetails(b) ? dovetailCutRefusal(b, cut, nameOf(doc, b)) : null;
+  if (hasDovetails(b)) return dovetailCutRefusal(b, cut, nameOf(doc, b));
+  return fingerCutInZone(b, cut) ? boxMoveClear(nameOf(doc, b)) : null;
 }
 
-/** A hole of `rows` (new or edited, on world part `b`) touching a dovetailed end's zone (`holeTouchesBox`): the zone
- *  sentence; else null. */
+/** A hole of `rows` (new or edited, on world part `b`) touching a dovetailed end's zone (`holeTouchesBox`) or a finger set's:
+ *  the zone sentence; else null. */
 function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[]): string | null {
-  if (!hasDovetails(b) || rows.length === 0) return null;
-  const zones = dovetailZones(b);
-  const touches = boardHoles({ ...b, holes: [...rows] }).some((h) => zones.some((z) => holeTouchesBox(h, z)));
-  return touches ? dovetailMoveClear(nameOf(doc, b)) : null;
+  if (rows.length === 0) return null;
+  if (hasDovetails(b)) {
+    const zones = dovetailZones(b);
+    const touches = boardHoles({ ...b, holes: [...rows] }).some((h) => zones.some((z) => holeTouchesBox(h, z)));
+    return touches ? dovetailMoveClear(nameOf(doc, b)) : null;
+  }
+  const fz = fingerJointZones(b);
+  if (fz.length === 0) return null;
+  const touches = boardHoles({ ...b, holes: [...rows] }).some((h) => fz.some((z) => holeTouchesBox(h, z.region)));
+  return touches ? boxMoveClear(nameOf(doc, b)) : null;
+}
+
+/** Joints on featured parts (spec §4.2): `after` (world part `before` with an angle cut, curve, profile or band added or
+ *  changed) has a feature not clear of one of the joint's zones that `before` did not meet THERE (`addedJointHit`, the ONE
+ *  decider, `jointOverlap.ts`: zone by zone, keyed by kind, id and zone). Its zone sentence, `dovetailMoveClear` or
+ *  `boxMoveClear`; else null. The ONE store helper for these four kinds; `cutZoneRefusal` and `holesZoneRefusal` stay for
+ *  cuts and holes. */
+function jointClearRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
+  const hit = addedJointHit(before, after, doc.bandTypes);
+  if (hit === null) return null;
+  return hit === 'box' ? boxMoveClear(nameOf(doc, after)) : dovetailMoveClear(nameOf(doc, after));
 }
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
@@ -2309,22 +2335,26 @@ export const useStore = create<StoreState>((set, get) => {
       if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board || cuts.length === 0) return null;
-      if (hasDovetails(board)) return dovetailRemoveFirst(nameOf(get().doc, board)); // dovetails spec §3.6
       const added = cuts.map((c) => ({ ...copyAngleCut(c as AngleCut), id: nextId() }));
+      const clear = jointClearRefusal(get().doc, board, { ...board, angleCuts: [...board.angleCuts, ...added] });
+      if (clear) return clear;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, angleCuts: [...b.angleCuts, ...added] } : b))));
       judgeHeld();
       return null;
     },
     updateAngleCut: (boardId, cutId, next) => {
-      if (readOnly()) return;
+      if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       const cur = board?.angleCuts.find((c) => c.id === cutId);
-      if (!board || !cur) return;
+      if (!board || !cur) return null;
       const after: AngleCut = { ...copyAngleCut(next as AngleCut), id: cutId };
-      if (sameAngleCut(cur, after)) return; // a no-op edit pushes no undo entry (invariant 4)
+      if (sameAngleCut(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
+      const clear = jointClearRefusal(get().doc, board, { ...board, angleCuts: board.angleCuts.map((c) => (c.id === cutId ? after : c)) });
+      if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, angleCuts: b.angleCuts.map((c) => (c.id === cutId ? after : c)) } : b)));
       judgeHeld();
+      return null;
     },
     removeAngleCut: (boardId, cutId) => {
       if (readOnly()) return;
@@ -2396,6 +2426,7 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board) return null; // a stale id: as the hole actions (addHoleRows)
       if (hasDovetails(board)) return dovetailRemoveFirst(nameOf(get().doc, board)); // dovetails spec §3.6
+      if (fingerSets(board).length > 0) return boxRemoveFirst(nameOf(get().doc, board)); // as a dovetailed part
       if (tenonAt(board, end)) return TENON_END_TAKEN;
       if (!tenonSize(diameter) || !tenonSize(length)) return TENON_SIZE_POSITIVE;
       const added: RoundTenon = { id: nextId(), end, diameter, length };
@@ -2446,22 +2477,26 @@ export const useStore = create<StoreState>((set, get) => {
       if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board || curves.length === 0) return null;
-      if (hasDovetails(board)) return dovetailRemoveFirst(nameOf(get().doc, board)); // dovetails spec §3.6
       const added = curves.map((c) => ({ ...copyCurve(c as CurveCut), id: nextId() }));
+      const clear = jointClearRefusal(get().doc, board, { ...board, curves: [...board.curves, ...added] });
+      if (clear) return clear;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, curves: [...b.curves, ...added] } : b))));
       judgeHeld();
       return null;
     },
     updateCurve: (boardId, curveId, next) => {
-      if (readOnly()) return;
+      if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       const cur = board?.curves.find((c) => c.id === curveId);
-      if (!board || !cur) return;
+      if (!board || !cur) return null;
       const after: CurveCut = { ...copyCurve(next as CurveCut), id: curveId };
-      if (sameCurve(cur, after)) return; // a no-op edit pushes no undo entry (invariant 4)
+      if (sameCurve(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
+      const clear = jointClearRefusal(get().doc, board, { ...board, curves: board.curves.map((c) => (c.id === curveId ? after : c)) });
+      if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, curves: b.curves.map((c) => (c.id === curveId ? after : c)) } : b)));
       judgeHeld();
+      return null;
     },
     removeCurve: (boardId, curveId) => {
       if (readOnly()) return;
@@ -2476,22 +2511,26 @@ export const useStore = create<StoreState>((set, get) => {
       if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       if (!board || profiles.length === 0) return null;
-      if (hasDovetails(board)) return dovetailRemoveFirst(nameOf(get().doc, board)); // dovetails spec §3.6
       const added = profiles.map((p) => ({ ...copyProfile(p as ProfileCut), id: nextId() }));
+      const clear = jointClearRefusal(get().doc, board, { ...board, profiles: [...board.profiles, ...added] });
+      if (clear) return clear;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, profiles: [...b.profiles, ...added] } : b))));
       judgeHeld();
       return null;
     },
     updateProfile: (boardId, profileId, next) => {
-      if (readOnly()) return;
+      if (readOnly()) return null;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
       const cur = board?.profiles.find((p) => p.id === profileId);
-      if (!board || !cur) return;
+      if (!board || !cur) return null;
       const after: ProfileCut = { ...copyProfile(next as ProfileCut), id: profileId };
-      if (sameProfile(cur, after)) return; // a no-op edit pushes no undo entry (invariant 4)
+      if (sameProfile(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
+      const clear = jointClearRefusal(get().doc, board, { ...board, profiles: board.profiles.map((c) => (c.id === profileId ? after : c)) });
+      if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, profiles: b.profiles.map((p) => (p.id === profileId ? after : p)) } : b)));
       judgeHeld();
+      return null;
     },
     removeProfile: (boardId, profileId) => {
       if (readOnly()) return;
@@ -2504,10 +2543,15 @@ export const useStore = create<StoreState>((set, get) => {
     setBands: (ids, sides, type) => {
       if (readOnly()) return null;
       const world = worldParts(get().doc);
-      // Dovetails spec §3.6: adding a band to a dovetailed part refuses (a clear never does), before edit().
-      if (type !== null) {
-        const dovetailed = ids.flatMap((id) => world.find((b) => b.id === id) ?? []).find(hasDovetails);
-        if (dovetailed && sides.length > 0) return dovetailRemoveFirst(nameOf(get().doc, dovetailed));
+      // Joints on featured parts spec §4.2: a band reaching a dovetailed part's joint refuses (a clear never does; first
+      // refusal wins), before edit().
+      if (type !== null && sides.length > 0) {
+        for (const id of ids) {
+          const b = world.find((x) => x.id === id);
+          if (!b) continue;
+          const clear = jointClearRefusal(get().doc, b, { ...b, bands: withBands(b.bands, sides, type) });
+          if (clear) return clear;
+        }
       }
       const t = oneEditPerTarget(get().doc, ids.filter((id) => world.some((b) => b.id === id)));
       if (t.size === 0) return null;
@@ -2530,6 +2574,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (world !== null) {
         const dovetailed = ids.flatMap((id) => byId.get(id) ?? []).find(hasDovetails);
         if (dovetailed) return dovetailRemoveFirst(nameOf(doc0, dovetailed));
+        const boxed = ids.flatMap((id) => byId.get(id) ?? []).find((b) => fingerSets(b).length > 0);
+        if (boxed) return boxRemoveFirst(nameOf(doc0, boxed));
       }
       // ONE write per Shape, through the first selected user (controller ruling 1): a Shape cannot hold "the same
       // world lean" on both sides of a mirror, and the other users follow through it, each in its own hand.
@@ -2659,6 +2705,7 @@ export const useStore = create<StoreState>((set, get) => {
       for (const [id, patch] of legs) {
         const leg = world0.find((b) => b.id === id);
         if (leg && 'tenons' in patch && hasDovetails(leg)) return dovetailRemoveFirst(nameOf(doc0, leg));
+        if (leg && 'tenons' in patch && fingerSets(leg).length > 0) return boxRemoveFirst(nameOf(doc0, leg));
       }
       // inv 4: every leg already has its socket (and, tenoning, its fitted tenon)
       if (!seat || (plan.holes === seat.holes && legs.size === 0)) return plan.note ?? null;

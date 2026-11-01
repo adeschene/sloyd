@@ -11,12 +11,15 @@ import { SHARED_KEYS, sharedOf } from './links';
 import { resolveBoard } from './shapes';
 import { displayNames, instancesOn, parentPath, partAt, worldParts } from './tree';
 import { storageKey, writeBackParts } from './treeEdit';
+import { notClear, slabOn, type ClearKind, type JointZone } from './jointClear';
 
 /**
  * The corner planner (box-joints spec §3, §6; dovetails spec §3.1, §6): the ONE home of corner finding, the exact run-out
  * of both parts to the other's outside face, the corner-region refusals and the linked-Shape planning that every corner
  * joint shares. A joint kind (`JointKind`) supplies only what is its own: the features it refuses, how its old joint is
- * removed from an end, the per-corner layout, the cuts or features it adds at an end, and its Shape-local signature.
+ * removed from an end, the per-corner layout, the cuts or features it adds at an end, its Shape-local signature and any
+ * show-face slab it leaves solid. Whether an angle cut, curve, edge profile or band is clear of the joint is the ONE
+ * predicate's (`jointClear.ts` `notClear`; joints on featured parts spec §4.1).
  * Pure: no store. Imports only a TYPE from `units` (CLAUDE.md, the `→ units` edge rule); every sentence comes through the
  * kind's `CornerCopy` (shared wording in `cornerText.ts`).
  */
@@ -111,6 +114,9 @@ export interface CornerCopy<F extends string> {
   plainStock(part: string, f: F | 'lean'): string;
   cutInTheWay(part: string): string;
   holeInTheWay(part: string): string;
+  /** An angle cut, curve, edge profile or band not clear of a moved end's corner region or a J strip (joints on featured
+   *  parts spec §4.1): the first `notClear` entry's kind. */
+  featureInTheWay(part: string, f: ClearKind): string;
   linkedMate(part: string, mate: string): string;
   linkedDisagree(parts: readonly string[]): string;
   linkSplit(parts: readonly string[]): string;
@@ -127,7 +133,8 @@ export interface CornerCopy<F extends string> {
  * A corner joint kind. `P` is one corner's plan: whatever `planCorner` decides for the corner (a layout, and each side's
  * part-local facts read off the WORLD corner, e.g. a phase or an odd end). Side 0 is the corner's first end, side 1 its
  * second.
- * - `featureOf`: the first feature a part may not carry for this kind, or null.
+ * - `featureOf`: the first feature a part may not carry for this kind, or null (joints on featured parts spec §4.1: a lean,
+ *   a round tenon or the other corner kind; angle cuts, curves, profiles and bands are judged by `notClear` instead).
  * - `removeAt`: remove this kind's existing joint at one end (before the end moves).
  * - `planCorner`: the corner's plan, or a refusal sentence. Called after every end has moved, once per corner in corner
  *   order, each followed at once by `addAt` for side 0 then side 1. `nameOf` gives a world part's display name.
@@ -162,6 +169,10 @@ export interface CornerCopy<F extends string> {
  *   stored J lips) containing the other's: step 3 records it on the corner (`Corner.uneven`) instead of refusing, and a
  *   staggered pair refuses with `copy.staggered`. The kind lays its joint out over `uneven.shared` and leaves Hi's wood past it
  *   plain (`unevenMargins`). Without it every uneven pair refuses with `copy.heights`, exactly as before.
+ * - `slab` (optional; joints on featured parts spec §3.2, §4.1): the show-face slab end `side` of corner `c` leaves solid, as
+ *   its `lap` and the part-local thickness face it sits on (`outside`, on the end's part's WORLD board), or null. From the
+ *   PLAN (nothing is stored yet): dovetails give it for the pins end of a half-blind or lipped corner; every other end, and
+ *   every box joint, none. Read in step 4 on the corner's ORIGINAL parts (a moved clone turns as its original).
  */
 export interface JointKind<P, F extends string = string> {
   copy: CornerCopy<F>;
@@ -177,6 +188,7 @@ export interface JointKind<P, F extends string = string> {
   storedJLips?(b: Board, J: number): [number, number];
   jLips?(c: Corner, doc: SloydDocument, nameOf: (b: Board) => string): { side: 0 | 1; below: number; above: number } | null | string;
   unevenCorners?: true;
+  slab?(c: Corner, side: 0 | 1, doc: SloydDocument, nameOf: (b: Board) => string): { lap: number; outside: CutFrom } | null;
 }
 
 /** The planned corners. `parts` maps every jointed WORLD part (its occurrence id) to its full new world board; another
@@ -281,8 +293,9 @@ function jStrips(b: Board, move: JMove): Region[] {
   return out;
 }
 
-/** Two part-local regions overlap by more than 1e-9 on every dimension (`cutInTheWay`'s meeting test). */
-const meetsRegion = (r: Region, R: Region): boolean => (['length', 'width', 'thickness'] as Dimension[])
+/** Two part-local regions overlap by more than 1e-9 on every dimension: the corner planner's meeting test (`cutInTheWay`),
+ *  and the store's finger-cut judgement's through `boxJoints.ts` `fingerCutInZone` (final review item 5: one home). */
+export const meetsRegion = (r: Region, R: Region): boolean => (['length', 'width', 'thickness'] as Dimension[])
   .every((x) => Math.min(r[x][1], R[x][1]) - Math.max(r[x][0], R[x][0]) > EPS);
 /** One J face move made: the world side and the amount it grew (negative: shrank), replayed on a Shape's own board. */
 interface JStep { J: number; side: -1 | 1; amount: number }
@@ -388,12 +401,16 @@ function shapeFields(s: Shape): Omit<Shape, 'id'> {
  * 3a. Per corner, then per side (0, 1), the kind's `inset` then its `outset` when it has them (a string refuses); then per
  *    corner the kind's `jLips` (a string refuses); then, once, the kind's `agree` over every corner (a string refuses). All
  *    before any end moves. A part's J move is taken from its first corner's `jLips` (corner order).
- * 4. Per jointed part, then per end: a feature it may not carry (`kind.featureOf`); then that end's old joint is removed
- *    (`kind.removeAt`), the end moved exactly to the other part's outside face (`resizeEnd`), or to `inset` short of it,
- *    or to `outset` past it, and the corner region judged: a cut not running through it, then a hole touching it.
+ * 4. Per jointed part, then per end: a feature it may not carry (`kind.featureOf`: a lean, a round tenon, the other corner
+ *    kind); then that end's old joint is removed (`kind.removeAt`), the end moved exactly to the other part's outside face
+ *    (`resizeEnd`, whose rebase keeps every feature's world place), or to `inset` short of it, or to `outset` past it, and
+ *    the corner region judged AFTER the move: a cut not running through it, then a hole touching it, then (joints on
+ *    featured parts spec §4.1) an angle cut, a curve, an edge profile, a band, through `notClear` with the end's planned
+ *    show-face slab (`kind.slab`), the first not clear refusing with `copy.featureInTheWay`.
  * 4b. Then, for a part with a J move (lipped fronts spec §3.5), its world J faces moved EXACTLY to the other part's J span
  *    `[T0 − below, T1 + above]` (`moveJ`: `resizeEnd` on `J` with its rebase, a face already on its target not moved);
- *    `resizeEnd`'s one refusal returns the cut-in-the-way sentence.
+ *    `resizeEnd`'s one refusal returns the cut-in-the-way sentence. Each J strip is judged as a corner region (cuts, holes,
+ *    then `notClear` with the slab and the `dim`/`end` of the corner end whose `jLips` gave the move).
  * 5. Per corner, `kind.planCorner` (a string refuses), then `kind.addAt` for each side.
  * 6. Linked parts: every user of a jointed part's Shape must be jointed at the same Shape-local ends (through its own
  *    `mirrored` flag along `mirrorDim`), with the same `kind.signature` (through its flips), depth and new sizes along the
@@ -462,6 +479,8 @@ export function planCorners<P, F extends string>(
   }
   const endsOf = new Map<string, CornerEnd[]>();   // world id -> its jointed ends, corner order
   for (const c of corners) for (const e of c.ends) endsOf.set(e.part.id, [...(endsOf.get(e.part.id) ?? []), e]);
+  const cornerOf = new Map<CornerEnd, { c: Corner; side: 0 | 1 }>();   // each end's corner and side (`kind.slab`)
+  for (const c of corners) c.ends.forEach((e, side) => cornerOf.set(e, { c, side: side as 0 | 1 }));
   const jointed = sel.filter((b) => endsOf.has(b.id));
   for (const b of jointed) {
     const keys = endsOf.get(b.id)!.map((e) => `${e.k}:${e.side}`);
@@ -503,14 +522,17 @@ export function planCorners<P, F extends string>(
   // tail part is another part, whose J span the heights test accepted at 1e-9: an ulp off after a moved group's delta), and
   // the first is kept. Once `agree` has passed a real disagreement cannot happen; were it to, the kind's disagree sentence.
   const jMoves = new Map<string, JMove>();   // world id -> the move of its J faces
+  const jFrom = new Map<string, CornerEnd>();  // world id -> the corner end whose `jLips` gave its J move (its J strips' zone)
   for (const { c, j } of asked) {
     if (j === null) continue;
     const p = c.ends[j.side].part;
     const [t0, t1] = spanOn(c.ends[j.side === 0 ? 1 : 0].part, c.J);
     const move: JMove = { J: c.J, lo: t0 - j.below, hi: t1 + j.above, below: j.below, above: j.above };
     const seen = jMoves.get(p.id);
-    if (seen === undefined) jMoves.set(p.id, move);
-    else if (seen.J !== move.J || seen.below !== move.below || seen.above !== move.above
+    if (seen === undefined) {
+      jMoves.set(p.id, move);
+      jFrom.set(p.id, c.ends[j.side]);
+    } else if (seen.J !== move.J || seen.below !== move.below || seen.above !== move.above
       || Math.abs(seen.lo - move.lo) > EPS || Math.abs(seen.hi - move.hi) > EPS) {
       if (copy.lipsDisagree) return copy.lipsDisagree(nameOf(p));
       throw new Error('planCorners: one part given two J moves');
@@ -518,6 +540,12 @@ export function planCorners<P, F extends string>(
   }
 
   // 4. Per part end: plain stock, the old joint removed, the move, the corner region.
+  // An end's show-face slab on `b`'s thickness (joints on featured parts spec §3.2): the kind's, from the PLAN, as a range.
+  const slabOf = (e: CornerEnd, b: Board): [number, number] | null => {
+    const { c, side } = cornerOf.get(e)!;
+    const sl = kind.slab?.(c, side, doc, nameOf) ?? null;
+    return sl === null ? null : slabOn(b.thickness, sl.lap, sl.outside);
+  };
   const ops = new Map<CornerEnd, EndOp>();
   const planned = new Map<string, Board>();   // world id -> working clone
   const jSteps = new Map<string, JStep[]>();  // world id -> the J face moves made (replayed on a Shape's own board)
@@ -543,6 +571,11 @@ export function planCorners<P, F extends string>(
       if (cutInTheWay(clone, op)) return copy.cutInTheWay(nameOf(b));
       const R = cornerRegion(clone, op);
       if (boardHoles(clone).some((h) => holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
+      // A FRESH object each time (final review item 1): `clone` is moved in place, and the views `notClear` reads are memoised
+      // per part object (`geometryBoard`, `bandRegions`), so a second judgement of the same clone would read the part as it
+      // was before this move (a profile or band that follows a moved face judged where it was).
+      const [hit] = notClear({ ...clone }, [{ region: R, slab: slabOf(e, clone), dim: d, end }], doc.bandTypes);
+      if (hit) return copy.featureInTheWay(nameOf(b), hit.kind);
       ops.set(e, op);
     }
     // 4b. The J move (lipped fronts spec §3.5), after every run end of the part has moved.
@@ -553,10 +586,18 @@ export function planCorners<P, F extends string>(
       // Each J strip the move leaves (the `below`/`above` lip inside each lipped J face, the whole run and thickness) judged
       // as a corner region is, with no run-through exemption (the controller's ruling): `resizeEnd`'s rebase runs a cut that
       // ran out at the moving face into the lip, and a hole or a cut near the old face can end up under the J rabbet.
-      for (const R of jStrips(clone, move)) {
+      const strips = jStrips(clone, move);
+      for (const R of strips) {
         if (cutsThatRemoveStock(clone).some((c) => meetsRegion(clippedRegion(clone, c), R))) return copy.cutInTheWay(nameOf(b));
         if (boardHoles(clone).some((h) => holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
       }
+      // The four feature kinds (joints on featured parts spec §4.1): each strip with the slab of the end whose J move it is
+      // (the lipped entry's: a feature inside the slab stays clear, the J rabbet is behind it), named by that end.
+      const from = jFrom.get(b.id)!;
+      const fop = ops.get(from)!;
+      const zones: JointZone[] = strips.map((region) => ({ region, slab: slabOf(from, clone), dim: fop.d, end: fop.end }));
+      const [hit] = notClear({ ...clone }, zones, doc.bandTypes);   // a fresh object, as in step 4
+      if (hit) return copy.featureInTheWay(nameOf(b), hit.kind);
       jSteps.set(b.id, steps);
     }
     planned.set(b.id, clone);

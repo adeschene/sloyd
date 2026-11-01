@@ -1,5 +1,6 @@
 import type { Board, CurveSegment, Cut, CutFrom, Dimension, Dovetail, Region, SloydDocument } from './types';
 import type { CurveSpan, ViewCurve } from './curves';
+import { slabOn, type JointZone } from './jointClear';
 import type { Units } from '../units/length';
 import {
   DOVETAIL_COUNT_MAX, byDovetailEnd, carriesJLips, dovetailAt, dovetailJLips, dovetailLayout, dovetailsOf, dovetailSpan, dovetailTailWidth, hasDovetails,
@@ -15,7 +16,7 @@ import { displayNames, worldParts } from './tree';
 import { RUN_RANK, cutRunsThrough, planCorners, unevenMargins, writeCorners, type Corner, type CornerCopy, type JointKind } from './cornerPlan';
 import {
   DOVETAIL_COUNT_WHOLE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailContainers, dovetailCutInTheWay, dovetailedLines,
-  dovetailHeights, dovetailHoleInTheWay, dovetailIgnored, dovetailLengthLine, dovetailHeightLine, dovetailLinkedDisagree, dovetailLinkedMate,
+  dovetailFeatureInTheWay, dovetailHeights, dovetailHoleInTheWay, dovetailIgnored, dovetailLengthLine, dovetailHeightLine, dovetailLinkedDisagree, dovetailLinkedMate,
   dovetailLinkSplit, dovetailMirrored, dovetailMoveClear, dovetailPlainStock, dovetailTailsOn, dovetailThreeWay, dovetailTooNarrow,
   DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, dovetailLipMixing, dovetailLipsDisagree, dovetailSwapLip, dovetailTooShort, dovetailTooThin,
   dovetailLipsOnTaller, dovetailStoredLipsUneven, dovetailTailsTaller, dovetailTailsTallerLipped,
@@ -185,6 +186,24 @@ export function dovetailZones(b: Board): Region[] {
     }
   }
   return out;
+}
+
+/** The dovetail joint zones `jointClear`'s predicate judges (joints on featured parts spec §3.1–§3.2): one per `dovetailZones`
+ *  region, in that order, each with its entry's `dim`/`end`; the J strips take the first `carriesJLips` entry's. Zones are
+ *  paired with entries BY INDEX, on `dovetailZones`' contract (one region per entry, in `dovetailsOf` order — "callers index it
+ *  by the entry" — then the J strips). The SLAB (the
+ *  show-face wood the joint leaves solid) is a lapped pins entry's (half-blind or lipped): `slabOn` its `lap` and `outside`
+ *  face, on thickness; every other entry has none (a tails entry's `lap` is a record). */
+export function dovetailJointZones(b: Board): JointZone[] {
+  const list = dovetailsOf(b);
+  const lipped = list.find(carriesJLips);
+  const slab = (d: Dovetail): [number, number] | null => (d.role !== 'pins' || d.lap === undefined
+    ? null
+    : slabOn(b.thickness, d.lap, d.outside ?? 'min'));
+  return dovetailZones(b).map((region, i) => {
+    const d = i < list.length ? list[i]! : lipped!;
+    return { region, slab: slab(d), dim: d.dim, end: d.end };
+  });
 }
 
 /** One dovetail's zone (`dovetailZones`' rule); the drawing tags a built dovetail's edges by it (joint callouts spec §5),
@@ -519,14 +538,11 @@ function storedJLipsOf(b: Board, J: number): [number, number] {
   return worldJLips(b, J, dovetailJLips(b));
 }
 
-/** The first feature a part may not carry with dovetails (spec §3.6), in the copy's order, or null: box joints' list,
- *  then box joints themselves (any recognised finger set). */
+/** The first feature a part may not carry with dovetails (spec §3.6; joints on featured parts spec §4.1: angle cuts,
+ *  curves, profiles and bands are judged clear of the joint by the planner's `notClear` instead), in the copy's order, or
+ *  null: a lean, a round tenon, then box joints (any recognised finger set). */
 function featureOf(b: Board): DovetailFeature | null {
   if (leans(b)) return 'lean';
-  if (b.angleCuts.length > 0) return 'angle cut';
-  if (b.curves.length > 0) return 'curve';
-  if (b.profiles.length > 0) return 'edge profile';
-  if (b.bands.length > 0) return 'edge banding';
   if (hasTenons(b)) return 'round tenon';
   if (fingerSets(b).length > 0) return 'box joints';
   return null;
@@ -537,7 +553,7 @@ const flipEnd = (e: CutFrom): CutFrom => (e === 'min' ? 'max' : 'min');
 const DOVETAIL_COPY: CornerCopy<DovetailFeature> = {
   noCorner: DOVETAIL_NO_CORNER, mirrored: dovetailMirrored, containers: dovetailContainers, heights: dovetailHeights,
   twoCorners: dovetailTwoCorners, threeWay: dovetailThreeWay, plainStock: dovetailPlainStock, cutInTheWay: dovetailCutInTheWay,
-  holeInTheWay: dovetailHoleInTheWay, linkedMate: dovetailLinkedMate, linkedDisagree: dovetailLinkedDisagree,
+  holeInTheWay: dovetailHoleInTheWay, featureInTheWay: dovetailFeatureInTheWay, linkedMate: dovetailLinkedMate, linkedDisagree: dovetailLinkedDisagree,
   linkSplit: dovetailLinkSplit, ignored: dovetailIgnored, length: dovetailLengthLine, height: dovetailHeightLine, lipsDisagree: dovetailLipsDisagree,
   staggered: dovetailStaggered, plain: dovetailPlainLine,
 };
@@ -627,6 +643,14 @@ export function dovetailCornerStyle(
 
 /** The ONE corner answer (`dovetailCornerStyle`). */
 interface CornerStyle { tails: 0 | 1; lap: number | null; lip: number | null; lipEdges: LipEdges | null }
+
+/** The pins' `outside` face (spec §3.3), part-local on the pin part's WORLD board: the pin part's thickness axis is the tail
+ *  part's run axis (`reach`), and the tails end faces `T.side` and lands on the pin part's face there. The ONE derivation:
+ *  `planCorner` stores it, the kind's `slab` puts the show-face slab on it (joints on featured parts spec §3.2). */
+function pinsOutside(c: Corner, tails: 0 | 1): CutFrom {
+  const T = c.ends[tails];
+  return endFacing(c.ends[tails === 0 ? 1 : 0].part, T.k, T.side);
+}
 
 /** The J move of a corner's pin part (lipped fronts spec §3.5, the kind's `jLips`): its world `[below, above]` lips from the
  *  style's edges and lip, whenever the part has stored J lips or gets new ones (stored but none new: `[0, 0]`, its J faces
@@ -726,10 +750,7 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
       // The pin width (G3: change only what is asked; final review, 2026-10-27): a re-plan keeps the current tails end's
       // stored pin, as it keeps the count, so a units switch alone never changes a joint; a new corner takes the units'.
       const p = replan ? old[current]!.pin : pinWidth(doc.units);
-      const T = ends[tails]!;
-      const P = ends[tails === 0 ? 1 : 0]!;
-      // The pin part's thickness axis is T's run axis (`reach`); T's end faces `T.side` and lands on P's face there.
-      const outside = endFacing(P.part, T.k, T.side);
+      const outside = pinsOutside(c, tails);
       // Uneven corners spec §3.3: Hi's part-local margins, on its world board (a moved clone turns as its original).
       const hi = c.uneven?.hi ?? null;
       const margins: Margins = c.uneven === undefined ? {} : unevenMargins(ends[c.uneven.hi]!.part, J, c.uneven);
@@ -836,6 +857,14 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
     },
     /** Uneven corners (uneven corners spec §3.1, §3.4): the joint over the shared span, Hi's wood past it plain. */
     unevenCorners: true,
+    /** The pins end of a half-blind or lipped corner leaves its `lap` solid behind the outside face (joints on featured
+     *  parts spec §3.2): the style's lap on `pinsOutside`, from the same style `inset` read; a tails end, a through corner
+     *  or a styling refusal (`inset` returned it first), none. */
+    slab(c, side, doc, nameOf) {
+      const style = dovetailCornerStyle(c, doc, opts, nameOf);
+      if (typeof style === 'string' || side === style.tails || style.lap === null) return null;
+      return { lap: style.lap, outside: pinsOutside(c, style.tails) };
+    },
   };
 }
 

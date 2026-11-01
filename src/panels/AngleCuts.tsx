@@ -5,6 +5,8 @@ import {
   defaultMiter, defaultMiterPair, defaultTaper, defaultTaperFaces, miterCut, miterDegrees, miterFields, miterRatio, taperCut, taperFields, TAPER_FOUR, TAPER_TWO,
 } from '../document/document';
 import { angleLine } from '../document/angleText';
+import { mirrorAngleCut } from '../document/angleCuts';
+import { clearPlacement, jointDims } from '../document/jointOverlap';
 import type { AngleCut, BevelFields, Board, ChamferFields, CutFrom, Dimension, MiterFields } from '../document/document';
 import { DimensionField } from './DimensionField';
 import { AngleField } from './AngleField';
@@ -59,7 +61,7 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
       // one already is, at this size, and this edit goes no deeper (fu 296).
       if (worse(board[next.across] * next.ratio - board.length, mExcess)) return 'Removes more than the length — reduce the angle first.';
       setError(null);
-      updateAngleCut(board.id, cut.id, miterCut(next, board));
+      return updateAngleCut(board.id, cut.id, miterCut(next, board)) ?? undefined; // a joint refusal (spec §4.2)
     };
     const pickM = (patch: Partial<MiterFields>) => { const r = setM(patch); if (r) setError(r); };
     const maxDegrees = miterDegrees(board.length / board[m.across]);
@@ -108,7 +110,7 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
       // one already is, at this size, and this edit overruns no further (fu 296).
       if (worse(board[bevelAcross(next.face)] * next.ratio - board[next.face], bExcess)) return `Removes more than the ${next.face} — reduce the angle first.`;
       setError(null);
-      updateAngleCut(board.id, cut.id, bevelCut(next, board));
+      return updateAngleCut(board.id, cut.id, bevelCut(next, board)) ?? undefined;
     };
     const pickB = (patch: Partial<BevelFields>) => { const r = setB(patch); if (r) setError(r); };
     const across = bevelAcross(bevel.face);
@@ -145,9 +147,9 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
   }
   const chamfer = cut.kind === 'chamfer' ? chamferFields(cut, board) : null;
   if (chamfer) {
-    const setC = (patch: Partial<ChamferFields>) => {
+    const setC = (patch: Partial<ChamferFields>): string | undefined => {
       setError(null);
-      updateAngleCut(board.id, cut.id, chamferCut({ ...chamfer, ...patch }, board));
+      return updateAngleCut(board.id, cut.id, chamferCut({ ...chamfer, ...patch }, board)) ?? undefined;
     };
     const cExcess = Math.max(chamfer.legFace - board[chamfer.face], chamfer.legAlong - board[chamfer.along]);
     const edgeIndex = CHAMFER_EDGES.findIndex((x) => x.face === chamfer.face && x.from === chamfer.from && x.along === chamfer.along && x.alongFrom === chamfer.alongFrom);
@@ -171,7 +173,8 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
               const over = chamfer.legFace > board[x.face] ? x.face : chamfer.legAlong > board[x.along] ? x.along : null;
               const excess = Math.max(chamfer.legFace - board[x.face], chamfer.legAlong - board[x.along]);
               if (over && worse(excess, cExcess)) { setError(`Removes more than the ${over} — reduce the leg into the ${over} first.`); return; }
-              setC(x);
+              const r = setC(x);
+              if (r) setError(r);
             }}>
               {CHAMFER_EDGES.map((x, i) => <option key={i} value={i}>{edgeText(x)}</option>)}
             </select>
@@ -194,9 +197,9 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
     return <div className="cut">{head}<p className="field-note">{line}</p>{none}</div>;
   }
   const f = taperFields(cut, board);
-  const set = (patch: Partial<typeof f>) => {
+  const set = (patch: Partial<typeof f>): string | undefined => {
     setError(null);
-    updateAngleCut(board.id, cut.id, taperCut({ ...f, ...patch }));
+    return updateAngleCut(board.id, cut.id, taperCut({ ...f, ...patch })) ?? undefined;
   };
   const tExcess = f.amount - board[f.face];
   return (
@@ -213,14 +216,15 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
             // A removal beyond the new face is refused, never written (spec §7); the select stays on the stored face —
             // unless the stored removal already passes its face as far, at this size (fu 296).
             if (worse(f.amount - board[o.face], tExcess)) { setError(`Removes more than the ${o.face} — reduce the removal first.`); return; }
-            set({ face: o.face, from: o.from });
+            const r = set({ face: o.face, from: o.from });
+            if (r) setError(r);
           }}>
             {FACES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </div>
         <div className="field field-wide">
           <label htmlFor={`angle-end-${cut.id}`}>From</label>
-          <select id={`angle-end-${cut.id}`} className="input" value={f.end} onChange={(e) => set({ end: e.target.value as CutFrom })}>
+          <select id={`angle-end-${cut.id}`} className="input" value={f.end} onChange={(e) => { const r = set({ end: e.target.value as CutFrom }); if (r) setError(r); }}>
             <option value="min">Length min end</option>
             <option value="max">Length max end</option>
           </select>
@@ -244,7 +248,13 @@ export function AngleCuts({ board }: { board: Board }) {
   // part AS IT WAS (RoundTenons' TenonEnd): any change to the part object retires it; a refused Add leaves it untouched.
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [board]);
-  const addAngleCuts = (id: string, cuts: Parameters<typeof addAngleCutsAction>[1]) => setError(addAngleCutsAction(id, cuts));
+  const bandTypes = useStore((s) => s.doc.bandTypes);
+  // A preset on a corner-jointed part (JF-SD14): its default placement, or else its mirror along a jointed dim (the miter at
+  // the free end) when that is the first the store would take (`clearPlacement`, the store's own decider); none clear, the
+  // default, which the store refuses as before. Decided at click time; a plain part's presets are exactly as before.
+  const addAngleCuts = (id: string, cuts: Parameters<typeof addAngleCutsAction>[1]) => setError(addAngleCutsAction(id, clearPlacement(board, bandTypes,
+    [cuts, ...jointDims(board).map((d) => cuts.map((c) => mirrorAngleCut(c as AngleCut, d)))],
+    (b, cs) => ({ ...b, angleCuts: [...b.angleCuts, ...cs.map((c, i) => ({ ...c, id: `__preset${i}` }) as AngleCut)] }))));
   const units = useStore((s) => s.doc.units);
   const raised = defaultRaisedPanel(board);
   // The menu's lengths read the project's units (presets minors 3); imperial formats as written before, `1/4"`.

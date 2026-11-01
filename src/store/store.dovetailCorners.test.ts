@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createBoard, createDocument, migrateDocument, snapPointsFor, worldParts } from '../document/document';
-import type { Board, Cut, Dovetail, HoleRow, SloydDocument } from '../document/document';
+import type { BandType, Board, Cut, Dovetail, HoleRow, SloydDocument } from '../document/document';
 import { applyDovetails, dovetailPlan } from '../document/dovetails';
 import { dovetailMoveClear, dovetailRemoveFirst, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE } from '../document/dovetailText';
 import { boxPlainStock } from '../document/boxJointText';
 import { defaultMiter } from '../document/angleCuts';
 import { archCurve } from '../document/curves';
 import { defaultProfile, profileOf } from '../document/profiles';
-import { BUILT_IN_BAND_ID } from '../document/bandModel';
+import { BUILT_IN_BAND } from '../document/bandModel';
 import { squareStoolDocument, stoolDocument } from '../document/stoolFixture';
 
 /**
@@ -28,6 +28,7 @@ function drawer(): SloydDocument {
   return { ...createDocument('Drawer'), boards: [fb('f', 'Front', 0), fb('b', 'Back', id + tFB), side('l', 'Side left', 0), side('r', 'Side right', iw + tS)] };
 }
 const IDS = ['f', 'b', 'l', 'r'];
+const SOLID_EDGING: BandType = { id: 'bt-solid', name: 'Maple edging', kind: 'solid', thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
 /** The drawer dovetailed by the planner (not by the store under test). Side left: 17.5" long, tails 3/4" deep at both
  *  ends, so its zones are length [0, 3/4] and [16 3/4, 17 1/2]. */
 function dovetailed(): SloydDocument {
@@ -197,15 +198,20 @@ describe('removeDovetail (as removeTenon)', () => {
   });
 });
 
-describe('a dovetailed part refuses another feature\'s ADD (spec §3.6): `<part> has dovetails — remove them first.`', () => {
+describe('a dovetailed part refuses another feature\'s ADD (spec §3.6): lean and tenon `<part> has dovetails — remove them first.`; the four joint-clear kinds `…keep other features clear of the joint.`', () => {
   beforeEach(() => setup(dovetailed()));
   const NO = dovetailRemoveFirst('Side left');
+  // Joints on featured parts (Task 4): the four kinds are judged by `notClear` now; each refusal below is the zone sentence,
+  // and a feature clear of the zones is added (featuredJoints.store.test.ts).
+  const CLEAR = dovetailMoveClear('Side left');
 
-  it('addAngleCuts', () => expectRefused(() => s().addAngleCuts('l', [defaultMiter(part('l'))]), NO));
-  it('addCurves', () => expectRefused(() => s().addCurves('l', [archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 4, span: 6, rise: 1 })]), NO));
-  it('addProfiles', () => expectRefused(() => s().addProfiles('l', [profileOf(defaultProfile(part('l'), 'roundover'))!]), NO));
-  it('setBands (adding a band); clearing is never refused', () => {
-    expectRefused(() => s().setBands(['l'], [{ across: 'width', from: 'max' }], BUILT_IN_BAND_ID), NO);
+  it('addAngleCuts (a default miter reaches the end)', () => expectRefused(() => s().addAngleCuts('l', [defaultMiter(part('l'))]), CLEAR));
+  it('addCurves (a notch in the zone)', () => expectRefused(() => s().addCurves('l', [archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 0.2, span: 6, rise: 1 })]), CLEAR));
+  it('addProfiles (a roundover all round)', () => expectRefused(() => s().addProfiles('l', [profileOf(defaultProfile(part('l'), 'roundover'))!]), CLEAR));
+  it('setBands (adding solid edging on the long edge); clearing is never refused', () => {
+    // Iron-on tape is 0 thick and never judged (controller ruling); solid edging has wood.
+    setup({ ...dovetailed(), bandTypes: [BUILT_IN_BAND, SOLID_EDGING] });
+    expectRefused(() => s().setBands(['l'], [{ across: 'width', from: 'max' }], SOLID_EDGING.id), CLEAR);
     expect(s().setBands(['l'], [{ across: 'width', from: 'max' }], null)).toBeNull();
   });
   it('setLean (a lean); Clear is never refused', () => {

@@ -8,6 +8,8 @@ import { AngleCuts } from './AngleCuts';
 import { IMPERIAL, formatLength } from '../units/length';
 import { squareStoolDocument } from '../document/stoolFixture';
 import { worldParts } from '../document/tree';
+import { withDovetails } from '../document/dovetailModel';
+import { dovetailMoveClear } from '../document/dovetailText';
 
 const leg = (over: Partial<Board> = {}) => createBoard({ id: 'leg', name: 'Leg', length: 28, width: 2, thickness: 2, ...over });
 const open = (b: Board) => {
@@ -406,5 +408,23 @@ describe('chamfer edge options (fu 299, fu 300)', () => {
     expect(options).toContain('Length min end · width max side');
     expect(options.every((t) => !/length (min|max) side/.test(t))).toBe(true);
     expect(Math.max(...options.map((t) => t.length))).toBeLessThanOrEqual(36);
+  });
+});
+
+describe('a refused update on a dovetailed part (joints on featured parts, spec §4.2)', () => {
+  it('a taper edited to run into the joint: the row\'s alert shows the sentence and the field resyncs to the stored value on blur', async () => {
+    const user = userEvent.setup();
+    // Tails at the min end (zone length [0, 3/4]); a taper at the FAR end, 10" long, is clear of it.
+    const part = withDovetails(leg({ name: 'Leg', angleCuts: [{ id: 'a1', ...taperCut({ face: 'width', from: 'min', end: 'max', amount: 0.25, start: 10 }) } as AngleCut] }),
+      [{ id: 'd1', dim: 'length', end: 'min', role: 'tails', count: 3, slope: 8, pin: 0.25, depth: 0.75 }]);
+    open(part);
+    const start = screen.getByLabelText('Starts') as HTMLInputElement;
+    const shown = start.value;
+    await user.clear(start); await user.type(start, '27.5{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent(dovetailMoveClear('Leg'));
+    await user.keyboard('{Escape}');   // a refused typed entry keeps its text and focus; Escape restores the last good value
+    expect((screen.getByLabelText('Starts') as HTMLInputElement).value).toBe(shown);
+    expect(cuts()[0]!.points).toEqual(part.angleCuts[0]!.points);
+    expect(useStore.getState().past.length).toBe(0);
   });
 });

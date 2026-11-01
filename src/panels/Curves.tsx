@@ -7,6 +7,8 @@ import {
 } from '../document/document';
 import type { Board, CurveCut, CurveKindChoice, CutFrom, Dimension } from '../document/document';
 import { curveFaultText, curveLine } from '../document/curveText';
+import { mirrorCurveCut } from '../document/curves';
+import { clearPlacement, jointDims } from '../document/jointOverlap';
 import { endWord } from '../document/holeText';
 import { formatLength } from '../units/length';
 import { DimensionField } from './DimensionField';
@@ -48,8 +50,7 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
     const refused = refuse(next, control);
     if (refused) return refused;
     setError(null);
-    updateCurve(board.id, curve.id, next);
-    return null;
+    return updateCurve(board.id, curve.id, next); // the store's joint refusal (spec §4.2), or null
   };
   // Holes chunk 1 R7: a typed field owns its refusal (DimensionField shows the returned text as ITS error, keeps the
   // text and focus). A select shows its refusal on the row (it stays on the stored value).
@@ -212,12 +213,19 @@ export function Curves({ board }: { board: Board }) {
       return holeRefusal(board, after) === null && profileRefusal(board, after, before) === null
         && bandCurveRefusal(board, after, bandTypes) === null;
     };
+    // On a corner-jointed part (JF-SD14): the default placement, or else the first of its mirrors along a jointed dim (the
+    // other corner, the arch from the other end) that fits and that the store would take (`clearPlacement`, the store's own
+    // decider); none clear, the default (refused on Add as before). A plain part has no jointed dim: exactly as before.
+    const dims = jointDims(board);
+    const placed = (cs: Draft[] | null): Draft[] | null => (!cs || dims.length === 0 ? cs : clearPlacement(board, bandTypes,
+      [cs, ...dims.map((d) => cs.map((c) => mirrorCurveCut(c as CurveCut, d) as Draft)).filter(fits)],
+      (b, xs) => ({ ...b, curves: [...b.curves, ...xs.map((c, i) => ({ ...c, id: `__preset${i}` }))] })));
     const one = (c: Draft | null) => (c ? [c] : null);
-    const arch = one(defaultArch(board));
-    const notch = one(defaultNotch(board));
-    const bow = one(defaultBow(board));
-    const corner = one(defaultCorner(board));
-    const corners = defaultCorners(board);
+    const arch = placed(one(defaultArch(board)));
+    const notch = placed(one(defaultNotch(board)));
+    const bow = placed(one(defaultBow(board)));
+    const corner = placed(one(defaultCorner(board)));
+    const corners = placed(defaultCorners(board));
     return [
       ...(fits(arch) ? [{ label: 'Arch', detail: 'An arch along the width min side', run: () => setError(addCurves(board.id, arch)) }] : []),
       ...(fits(notch) ? [{ label: 'Half-round notch', detail: `A half circle ${formatLength(2, units)} wide, centred`, run: () => setError(addCurves(board.id, notch)) }] : []),

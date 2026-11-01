@@ -3,7 +3,7 @@ import {
   applyBoxJoints, boxJointPlan, defaultFingerWidth, fingerLayout, oddFingerWidth, fingerSetAt, fingerSets, fingerSetZone, notchCuts, segment,
   type BoxJointOptions, type BoxJointPlan, type FingerLayout, type FingerSet,
 } from './boxJoints';
-import { BOX_NO_CORNER, BOX_WIDTH_POSITIVE } from './boxJointText';
+import { BOX_NO_CORNER, BOX_WIDTH_POSITIVE, boxFeatureInTheWay } from './boxJointText';
 import { checkDesign, type DesignLimits } from './designCheck';
 import { TOUCH } from './checkTolerances';
 import { axisDimensions, boardExtents, endFacing, spanToWorldOffset } from './geometry';
@@ -950,18 +950,29 @@ describe('boxJointPlan: refusals (each leaves the document unchanged)', () => {
       run: { start: { side: { across: 'width', from: 'max' }, from: 'min', at: 2 }, end: { side: { across: 'width', from: 'max' }, from: 'min', at: 8 } } };
     const bands = withBands([], [{ across: 'width', from: 'max' }], BUILT_IN_BAND_ID);
     const onBack = (patch: Partial<Board>) => drawerParts('butt').map((b) => (b.id === 'b' ? { ...b, ...patch } : b));
+    // Joints on featured parts (spec §4.1): angle cuts, curves, profiles and bands are no longer plain-stock refusals; each is
+    // judged clear of the joint AFTER the ends move (`notClear`). The taper runs to the Back's min end, into its zone: the
+    // in-the-way sentence. The arch (4 to 8) and the stopped roundover (2 to 8) are clear of both 1/2" zones, and the
+    // built-in band is iron-on tape, 0 thick (never judged): each plans. A round tenon keeps its plain-stock sentence.
+    it('an angle cut reaching the jointed end: in the way', () => {
+      refuses(docOf(onBack({ angleCuts: [angle] })), DRAWER_IDS, boxFeatureInTheWay('Back', 'angle cut'));
+    });
     it.each([
-      ['an angle cut', { angleCuts: [angle] }],
       ['a curve', { curves: [curve] }],
       ['an edge profile', { profiles: [profile] }],
-      ['edge banding', { bands }],
-      ['a round tenon', { tenons: [tenon] }],
-    ] as [string, Partial<Board>][])('%s', (word, patch) => {
-      refuses(docOf(onBack(patch)), DRAWER_IDS, `Back has ${word} — box joints work on plain stock for now.`);
+      ['edge banding (tape)', { bands }],
+    ] as [string, Partial<Board>][])('%s clear of the joint: plans', (_word, patch) => {
+      expect(typeof boxJointPlan(docOf(onBack(patch)), DRAWER_IDS, { width: 0.5, swap: false })).not.toBe('string');
+    });
+    it('a round tenon', () => {
+      refuses(docOf(onBack({ tenons: [tenon] })), DRAWER_IDS, `Back has a round tenon — box joints work on plain stock for now.`);
     });
     it('the copy order: a part with two features gets the earlier word', () => {
-      refuses(docOf(onBack({ tenons: [tenon], angleCuts: [angle] })), DRAWER_IDS, 'Back has an angle cut — box joints work on plain stock for now.');
-      refuses(docOf(onBack({ bands, curves: [curve] })), DRAWER_IDS, 'Back has a curve — box joints work on plain stock for now.');
+      // Joints on featured parts (spec §4.1): the plain-stock kinds (`featureOf`) are tested before any end moves, so a round
+      // tenon is named before an angle cut in the way.
+      refuses(docOf(onBack({ tenons: [tenon], angleCuts: [angle] })), DRAWER_IDS, 'Back has a round tenon — box joints work on plain stock for now.');
+      // Neither a clear curve nor a tape band (0 thick) is a refusal now (spec §4.1): the pair plans.
+      expect(typeof boxJointPlan(docOf(onBack({ bands, curves: [curve] })), DRAWER_IDS, { width: 0.5, swap: false })).not.toBe('string');
     });
     it('a LEANING candidate (judged on its pre-lean box): the lean sentence, before the heights test', () => {
       // Side left leans and is also a different height from the top along the joint: the lean is decided first.

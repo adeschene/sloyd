@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, flatDocument } from './document';
 import { applyDovetails, autoLap, autoLip, autoTailCount, dovetailFaults, dovetailPlan, type DovetailOptions, type DovetailPlan } from './dovetails';
 import {
-  DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailHeightLine,
+  DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, dovetailFeatureInTheWay, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailHeightLine,
   dovetailLipsOnTaller, dovetailPlainLine, dovetailStaggered, dovetailStoredLipsUneven, dovetailTailsTaller, dovetailTailsTallerLipped,
 } from './dovetailText';
 import { DOVETAIL_COUNT_MAX, dovetailsOf } from './dovetailModel';
@@ -463,14 +463,22 @@ describe('dovetailPlan: refusals (each leaves the document unchanged)', () => {
       run: { start: { side: { across: 'width', from: 'max' }, from: 'min', at: 2 }, end: { side: { across: 'width', from: 'max' }, from: 'min', at: 8 } } };
     const bands = withBands([], [{ across: 'width', from: 'max' }], BUILT_IN_BAND_ID);
     const onBack = (patch: Partial<Board>) => drawerParts().map((b) => (b.id === 'b' ? { ...b, ...patch } : b));
+    // Joints on featured parts (spec §4.1): angle cuts, curves, profiles and bands are no longer plain-stock refusals; each is
+    // judged clear of the joint AFTER the ends move (`notClear`). The taper runs to the Back's min end, into its zone: the
+    // in-the-way sentence. The arch (4 to 8) and the stopped roundover (2 to 8) are clear of both 1/2" zones, and the
+    // built-in band is iron-on tape, 0 thick (never judged): each plans. A round tenon keeps its plain-stock sentence.
+    it('an angle cut reaching the jointed end: in the way', () => {
+      refuses(docOf(onBack({ angleCuts: [angle] })), DRAWER_IDS, dovetailFeatureInTheWay('Back', 'angle cut'));
+    });
     it.each([
-      ['an angle cut', { angleCuts: [angle] }],
       ['a curve', { curves: [curve] }],
       ['an edge profile', { profiles: [profile] }],
-      ['edge banding', { bands }],
-      ['a round tenon', { tenons: [tenon] }],
-    ] as [string, Partial<Board>][])('%s', (word, patch) => {
-      refuses(docOf(onBack(patch)), DRAWER_IDS, `Back has ${word} — dovetails work on plain stock for now.`);
+      ['edge banding (tape)', { bands }],
+    ] as [string, Partial<Board>][])('%s clear of the joint: plans', (_word, patch) => {
+      expect(typeof dovetailPlan(docOf(onBack(patch)), DRAWER_IDS, DEFAULTS)).not.toBe('string');
+    });
+    it('a round tenon', () => {
+      refuses(docOf(onBack({ tenons: [tenon] })), DRAWER_IDS, `Back has a round tenon — dovetails work on plain stock for now.`);
     });
 
     it('box joints (the part box-jointed first)', () => {
@@ -485,7 +493,9 @@ describe('dovetailPlan: refusals (each leaves the document unchanged)', () => {
     });
 
     it('the copy order: a part with two features gets the earlier word', () => {
-      refuses(docOf(onBack({ tenons: [tenon], angleCuts: [angle] })), DRAWER_IDS, 'Back has an angle cut — dovetails work on plain stock for now.');
+      // Joints on featured parts (spec §4.1): the plain-stock kinds (`featureOf`) are tested before any end moves, so a round
+      // tenon is named before an angle cut in the way.
+      refuses(docOf(onBack({ tenons: [tenon], angleCuts: [angle] })), DRAWER_IDS, 'Back has a round tenon — dovetails work on plain stock for now.');
     });
 
     it('a LEANING candidate: the lean sentence', () => {

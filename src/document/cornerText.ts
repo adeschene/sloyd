@@ -1,4 +1,5 @@
 import { formatLength, type Units } from '../units/length';
+import type { ClearKind } from './jointClear';
 
 /**
  * The corner planner's SHARED copy (dovetails spec §3.1; plan Global Constraints, verbatim): the sentences box joints and
@@ -7,6 +8,15 @@ import { formatLength, type Units } from '../units/length';
  * module and reaches `cornerPlan.ts` through the kind's `CornerCopy`. Lengths go through `units/length.ts` with the
  * document's own units (inv 52), so this module takes `units` and `cornerPlan.ts` stays numbers-only.
  */
+
+/** A feature's words (joints on featured parts, plan Global Constraints; copy drafts, copy review owed): the clear-of-the-joint
+ *  kinds (`jointClear.ts` `ClearKind`), which re-exports it. Here, in the copy leaf, so `boxJointText.ts` and
+ *  `dovetailText.ts` read it without an import cycle through the predicate (the kinds' copy tables are built at load). */
+export const CLEAR_WORDS: Record<ClearKind, string> = {
+  'angle cut': 'an angle cut', curve: 'a curve', 'edge profile': 'an edge profile', 'edge banding': 'edge banding',
+};
+/** The same words opening a sentence (the kept-overlap notes): `An angle cut`, `A curve`, `An edge profile`, `Edge banding`. */
+export const clearWordCapital = (f: ClearKind) => CLEAR_WORDS[f].charAt(0).toUpperCase() + CLEAR_WORDS[f].slice(1);
 
 /** No selected pair is a corner. */
 export const NO_CORNER = "These parts don't meet at a corner.";

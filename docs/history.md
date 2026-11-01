@@ -7903,3 +7903,37 @@ after chunk 2.
   stored size. The browser check in the user's Chrome found no defects (`docs/browser-verification-uneven-corners.md`). Merged
   `1a8d4e83`; the user approved the *Amended (build)* block; Claude's copy review (fu 653) reworded six sentences; DEPLOYED `74269856`
   (`index-Bw7x_dp3.js`, schema 35). The user passed the viewport by eye and deferred the Plans tags to a Plans refining session (fu 654).
+
+## Joints on featured parts (fu 486, 498 narrowed; 2026-11-01, branch `featured-joints`, no schema change; built, not yet merged or deployed)
+
+The user picked this round from the feature-sized residue and skipped the questions, so the spec's calls were Claude's, and the spec was
+approved as written. The wall it takes down is real: a dovetailed or box-jointed part could carry nothing else, so a lipped drawer front
+with a thumbnail on its face, or a chest side with arched feet, could not be drawn at all. The rule: a feature may sit on a corner-jointed
+part when its wood is CLEAR of the joint, with one exemption, the show-face slab a half-blind or lipped front keeps in front of its
+sockets. Built with subagents, 7 code tasks and the records (`614fb5ec..d5998780`), every task reviewed.
+
+- **The bug the spec set out to fix was not there.** §3.4 read the code as sweeping a profile on a dovetailed part along the TAILS'
+  outline, and made "no feature follows a joint's outline" the round's anti-goal. Measured before the plan: the outline does carry the
+  tail curves, but the sweep builds its kept wood from that outline, so it carves the tails itself, and the result is exactly the
+  intersection. Task 1 wrote the oracle (kept wood = the joint's AND the feature's, by volume, points, a watertight mesh and edges) over
+  eight admitted pairings and found them all green on unchanged code. No geometry code was written; the invariant states the definition
+  instead (JF-SD1).
+- **One predicate, three callers.** `jointClear.ts` `notClear` judges angle cuts, curves, profiles and bands for the planner (after each end
+  moves, with the slab from the PLAN), the store (zone by zone, an edit refused only for an ADDED hit) and the kept-overlap note. The
+  open/closed boundary is deliberate and pinned: a swept profile exactly `lap` deep refuses, a view-curve one passes. A faulted swept
+  profile with no path would have read clear; it now meets every zone.
+- **The "only ADDED" rule needed a zone in its key.** Keyed by kind and id, a kept overlap at one end could be edited to reach the other
+  end's joint unrefused; the review caught it and the key gained the zone (JF-SD4).
+- **Box joints had no protection at all.** A probe on the branch showed a stray rabbet across a fingered end was accepted (harmless that
+  time), and an edit of one of the set's own notches was accepted and quietly unjoined that end. The store now protects finger zones as it
+  protects dovetail zones; the own-cut edit stays exempt, as the spec said, and is fu 658.
+- **A kept overlap broke the oracle, not the readers.** Task 6's STOP rule tripped on the volume identity, which is inclusion–exclusion and
+  cannot hold when the two wastes overlap. The pointwise definition held on dense grids, so kept overlaps got an aimed point grid instead
+  (JF-SD8). A re-plan over such a feature refuses rather than keeping it (JF-SD3, fu 660).
+- **The readers needed no code.** The checks (a chest raised on its joints, standing only at its arched feet, both kinds), weight, section
+  caps, the cut list, drawings on a kept overlap and Refine all passed as they were.
+- **Rollback is free.** A project with a lipped profiled front and a tails side with an arch and a stopped swept roundover loads and
+  saves byte for byte in the 35 build at `74269856`, with the same volumes there.
+- **Records (Task 8).** Invs 61 and 62 in full and condensed (the Featured clauses); fu 486 and 498 narrowed; residue fu 656–663; the
+  spec's *Amended (build)* (JF-SD1–SD13, JF-R1–R10) awaits the user's approval. 12389 tests (2 todo) across 338 files. Still to come: the
+  browser check (Task 9), the merge and the deploy.

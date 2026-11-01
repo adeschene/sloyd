@@ -97,7 +97,10 @@ src/
 │   │                     and `oddEnd`, part-local), fingerAtMaxOf (re-exported from the leaf
 │   │                     `fingerParity.ts`, the even-N parity, which `boxJointText.ts` imports too: no cycle),
 │   │                     defaultFingerWidth, boxJointPlan (every refusal in order, corners found by touching ends AND overlapping J
-│   │                     spans, the parts as WORLD parts, link post-condition) and applyBoxJoints (writeBackParts, keepWorld); boxJoints.test.ts.
+│   │                     spans, the parts as WORLD parts, link post-condition) and applyBoxJoints (writeBackParts, keepWorld); fingerJointZones (joints on featured
+│   │                     parts: one JointZone per set over the WHOLE J, `span` dropped, no slab; a TYPE-only import of jointClear.ts); fingerCutInZone (the
+│   │                     store's finger-cut judgement, its ONE home: cornerPlan.ts' meetsRegion over each set's whole-J zone, a set's own cutIds and
+│   │                     cutRunsThrough exempt; read by store.ts' cutZoneRefusal); boxJoints.test.ts.
 │   │                     Since dovetails: the box-joint KIND (`JointKind`) of cornerPlan.ts's shared planner (the corner finding, run-out,
 │   │                     region refusals and linked-Shape planning moved there unchanged); featureOf refuses a dovetailed part (`dovetails`,
 │   │                     read from the leaf dovetailModel.ts); fingerSetZone (a set's part-local zone: the drawing's box-joint tag, joint callouts)
@@ -114,7 +117,9 @@ src/
 │   │                     success lines (boxJointedLines, boxLengthLine; uneven corners: boxSwapKept, boxPlainLine), fingerSetLine (the cut list's and the diagram's; a set with a `span` reads over it, "(plain wood beyond)", its edges "of the span"), the joinery
 │   │                     reason (boxJointedLeftAlone), Refine's (boxJointsThroughJoints, boxJointJoinChanged), the section's words; since
 │   │                     dovetails the shared corner sentences are cornerText.ts', re-exported here under their old names (BOX_NO_CORNER,
-│   │                     boxIgnored, boxHeights, boxTwoCorners, boxContainers, boxLinkedMate, boxLengthLine), and BoxFeature gains `dovetails`
+│   │                     boxIgnored, boxHeights, boxTwoCorners, boxContainers, boxLinkedMate, boxLengthLine), and BoxFeature gains `dovetails`;
+│   │                     joints on featured parts: boxFeatureInTheWay (CLEAR_WORDS from cornerText.ts), BoxFeature narrowed to lean, round
+│   │                     tenon, dovetails; the store's boxMoveClear and boxRemoveFirst; the kept-overlap note boxOverlapNote
 │   ├── cornerPlan.ts     THE corner planner (dovetails chunk 2, factored out of boxJoints.ts unchanged; invs 61, 62), pure, a TYPE-only `Units`
 │   │                     (no → units edge: every sentence comes through the kind's CornerCopy): CornerEnd / Corner / EndOp, EndFlips
 │   │                     (`dim`, `j`, `thickness`; flipsOf — `thickness` unreachable, no posture's mirrorDim is the thickness), CornerCopy,
@@ -124,8 +129,8 @@ src/
 │   │                     (the candidate test `reach` judges a lipped end `lip` back from its face), `agree` (once over every corner, end of
 │   │                     step 3a), `storedJLips` (the heights test `heightOn`: each part's J span less its STORED J lips) and `jLips` (per
 │   │                     corner in step 3a: a part's J move); CornerCopy's optional `lipsDisagree` (the J-move backstop); step 4b (`moveJ`:
-│   │                     the J faces moved exactly through resizeEnd on J, `tryResize` shared with `moveEnd`; `jStrips`/`meetsRegion`: a cut
-│   │                     or hole in a J strip refuses, no run-through exemption); `regionRun` (= depth + lip: the corner region's and
+│   │                     the J faces moved exactly through resizeEnd on J, `tryResize` shared with `moveEnd`; `jStrips`/`meetsRegion` (exported: boxJoints.ts' fingerCutInZone
+│   │                     reads it): a cut or hole in a J strip refuses, no run-through exemption); `regionRun` (= depth + lip: the corner region's and
 │   │                     cutInTheWay's run); `sigOf` appends the op's lip and the final J size, the Shape replays the J move through `flips.j`), RUN_RANK (Z, X,
 │   │                     Y: who takes the leading role), planCorners' STEP 3a (every corner's insets, side 0 then 1, before any end moves;
 │   │                     a string refuses) and step 4's inset EndOp (`far` moved `L` back into the other part, the size from that `far`,
@@ -136,12 +141,18 @@ src/
 │   │                     post-condition); uneven corners (inv 62's Uneven clause): the optional `unevenCorners` capability, `Uneven` / `Corner.uneven`
 │   │                     (world: `hi`, `shared`, `below`, `above`), step 3's contains/staggered test (CornerCopy's required `staggered`), unevenMargins
 │   │                     (THE world→part-local margin mapping), CornerPlan.plain (CornerCopy's optional `plain`, one line per uneven corner), and
-│   │                     `sigOf`'s toleranced tail carrying each end's Shape-local margins at 1e-9 (`TOLERANCED`)
+│   │                     `sigOf`'s toleranced tail carrying each end's Shape-local margins at 1e-9 (`TOLERANCED`); joints on featured parts:
+│   │                     step 4 and 4b judge angle cuts, curves, profiles and bands AFTER each move, on a FRESH object (`{ ...clone }`: the
+│   │                     clone moves in place and notClear's views are memoised per object), through jointClear.ts' `notClear` (a
+│   │                     value import; the cycle through dovetails.ts is call-time only), each end's slab from the optional `JointKind.slab`
+│   │                     (the PLAN's lap and outside face, `slabOn` its range), a J strip with the slab and dim/end of the end whose `jLips`
+│   │                     gave the move; CornerCopy's required `featureInTheWay`; `featureOf` narrows to lean, round tenon, the other kind
 │   ├── cornerText.ts     the corner planner's SHARED words (→ units: it produces strings), moved verbatim from boxJointText.ts: NO_CORNER,
 │   │                     cornerIgnored, cornerHeights, cornerTwoCorners, cornerContainers, cornerLinkedMate, cornerLengthLine,
 │   │                     cornerHeightLine (lipped fronts: the J move's note, `taller`/`shorter` when the joint line is upright, else
 │   │                     `wider`/`narrower`; CornerCopy's optional `height(part, delta, units, upright)`); uneven corners: cornerStaggered,
-│   │                     cornerPlainLine (`below`/`above` when J is world Y, else `on one side`)
+│   │                     cornerPlainLine (`below`/`above` when J is world Y, else `on one side`); joints on featured parts: CLEAR_WORDS (a
+│   │                     feature's words, jointClear.ts re-exports it; here, a leaf, so the kinds' text modules read it with no cycle)
 │   ├── dovetailModel.ts  the stored dovetail's model, a LEAF (types only; so dovetails.ts, boxJoints.ts and dovetailText.ts read it with no
 │   │                     cycle): DOVETAIL_FIELDS (inv 40) / dovetailValues / sameDovetail / copyDovetail, byDovetailEnd (canonical order),
 │   │                     dovetailsOf, hasDovetails, dovetailAt, withDovetails (an empty list REMOVES the key; `lap` in DOVETAIL_FIELDS,
@@ -154,7 +165,10 @@ src/
 │   │                     schema 35: an entry's `plainMin`/`plainMax` checked FIRST, `[plainMin ?? 0, b[J] − (plainMax ?? 0)]`; both in DOVETAIL_FIELDS,
 │   │                     dovetailValues appending each only when present, after `lipEdges`) — the
 │   │                     layout, jointLineOf, dovetailJLips and dovetailSpan re-exported from dovetails.ts, their documented home
-│   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): pinWidth (1/4", 6 mm), autoTailCount (1.5",
+│   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): dovetailJointZones (joints on featured parts: one
+│   │                     JointZone per dovetailZones region, the J strips the first carriesJLips entry's; a lapped pins entry's show-face slab;
+│   │                     `slabOn` from jointClear.ts; the kind's `slab`, from `pinsOutside`, THE pins' outside-face derivation planCorner
+│   │                     stores too), pinWidth (1/4", 6 mm), autoTailCount (1.5",
 │   │                     38 mm), autoLap (half-blind: t/3 to 1/16" or 1 mm, at least 1/8" or 3 mm; branches on `units.display`),
 │   │                     dovetailFaults (THE fault decider: count, slope, lap — a PINS entry's lap not strictly inside its thickness —,
 │   │                     lip — lipped pins entries disagreeing, a span ≤ 1e-9, an alien dovetail beside J lips —, depth — on dovetailRun,
@@ -188,7 +202,10 @@ src/
 │   │                     the shared span, the narrow trial and addAt carrying Hi's margins (Shape-local under `flips.j`), and the style's three uneven
 │   │                     refusals (stored J lips, then a taller tails part on half-blind/lipped, then lipEdges on a taller front)
 │   ├── dovetailText.ts   THE dovetail words (→ units: it produces strings), verbatim: the planner's refusals, the success lines
-│   │                     (dovetailedLines, dovetailTailsOn), dovetailRemoveFirst / dovetailMoveClear (spec §3.6), the joinery reason
+│   │                     (dovetailedLines, dovetailTailsOn), dovetailRemoveFirst / dovetailMoveClear (spec §3.6; since joints on featured parts
+│   │                     dovetailRemoveFirst only for a lean or round tenon and dovetailMoveClear `… keep other features clear of the joint.`),
+│   │                     dovetailFeatureInTheWay (joints on featured parts; DovetailFeature narrowed to lean, round tenon, box joints), the
+│   │                     kept-overlap note dovetailOverlapNote, the joinery reason
 │   │                     (dovetailedLeftAlone), Refine's (DOVETAIL_KEPT_WHY, dovetailJoinChanged, dovetailedAssemblyLinked,
 │   │                     mixedAssemblyLinked), dovetailFaultText, the panel's words, dovetailLine (THE cut-list line; `Te` from the ONE
 │   │                     layout; ONE template for both kinds: `Half-blind` head and the pins clause's lap when `lap` is present), slopeText,
@@ -221,6 +238,15 @@ src/
 │   │                     dovetailGeometry.test.ts' private dovetail() delegates to it) and unevenCorner (Hi grown by the margins through growFaces,
 │   │                     the keys by endFacing, its numbers asserted off the inputs; returns the plain boxes); expectPartition reads the tails `Te` over
 │   │                     dovetailSpan and picks the tails entry at the box's end of the run
+│   ├── featuredJointFixtures.ts TEST-ONLY (never import it from a module): joints on featured parts (Task 1): featuredCases, the
+│   │                     eight admitted pairings (plain, joint, feature, both; built by hand: withDovetails entries, notchCuts fingers),
+│   │                     expectIntersection (the two-way oracle: volume to 1e-9, a point grid over the part and each joint zone, a
+│   │                     watertight mesh), unmatchedEdges (curvesWatertight's check, restated), effectiveZones (the zones less a lapped
+│   │                     pins entry's show-face slab), expectEdgesOnSurface, featureEdgesInZone and its control insideFaceControl, expectKeptOverlap
+│   │                     (Task 6: a kept overlap's point grid aimed at the overlap, no volume additivity); read by featuredJoints.geometry.test.ts, jointClear.test.ts,
+│   │                     jointOverlap.test.ts, panels/BoxJoints.test.tsx, cornerPlanFeatured.test.ts (the planner, both kinds, the slab at turns 0/90/270), featuredJoints.readers.test.ts (the
+│   │                     checks' chests, weight, caps, cut list, drawings, Refine), store/featuredJoints.store.test.ts and
+│   │                     viewport/featuredJointsPerf.test.ts (a lipped front with a swept ogee, the minimum of 9)
 │   ├── resizeEnd.ts      resizeEnd (joinery's resize core, moved from generate/joints/recipes.ts, `onResize` where the Tap was) and the
 │   │                     rebase helpers (refaceFromEnd, rebaseAngleCuts, rebaseCurves, rebaseProfiles); recipes.ts still re-exports
 │   │                     the four for the unedited tests (fu 495); stretchPart calls the last three ONE FEATURE AT A TIME on a one-feature
@@ -439,6 +465,25 @@ src/
 │   ├── skeleton.ts       planChain, pathSkeleton (the path's truncated straight skeleton: a swallowed chord collapses, its neighbours
 │   │                     rejoin), station clips (b2: a `stop` clip — the plane across the stop's model chord, its ray N, `end` lo/hi); a leaf
 │   │                     below profiles/sweep so the fault decider can ask for it without a cycle
+│   ├── jointClear.ts     THE clear-of-the-joint predicate (joints on featured parts spec §3.1–§3.2): notClear (angle cuts by touchedRegion,
+│   │                     curves and profile view curves by featureMeetsBox (open), EVERY stored swept profile by sweptWasteMeetsBox (closed;
+│   │                     a faulted one judged, a pathless one meets), bands by bandRegions; > 1e-9 on every dim; each feature once, its FIRST
+│   │                     zone; a view-curve or swept judgement that throws MEETS and is console.error'd, `orMeets`), effectiveZone (a zone less its show-face slab), slabOn (THE slab range), JointZone, CLEAR_WORDS (re-exported
+│   │                     from cornerText.ts). Imports neither dovetails.ts nor boxJoints.ts nor cornerPlan.ts (cornerPlan.ts and dovetails.ts
+│   │                     import its values, call-time only); no → units edge (no length text); jointClear.test.ts, jointClear.throws.test.ts
+│   │                     (the two judges mocked to throw: its own file)
+│   ├── jointOverlap.ts   the KEPT-overlap notes (joints on featured parts spec §4.2, Task 6): dovetailOverlapNotes / boxOverlapNotes (each
+│   │                     panel computes only its own half; jointOverlapNotes, both at once, has no production caller) — one line per feature per
+│   │                     jointed end a later edit (a resize, a stretch) brought it into, judged ZONE BY ZONE through notClear over
+│   │                     dovetailJointZones / fingerJointZones (a J strip's line deduped onto its entry's dim/end; a pathless swept
+│   │                     profile listed at every end); words dovetailOverlapNote / boxOverlapNote. Also jointZones (every dovetail zone
+│   │                     then every finger zone, tagged by kind: THE extension point), addedJointHit (THE store decider, spec §4.2, JF-SD4:
+│   │                     zone by zone, keyed kind|id|zone, the ADDED hit's kind or null; store.ts' jointClearRefusal words it), jointDims and
+│   │                     clearPlacement (JF-SD14: an Add preset on a corner-jointed part — the default, else its mirror along a jointed dim,
+│   │                     whichever addedJointHit takes first, else the default; no zones, the default untouched; read by AngleCuts.tsx,
+│   │                     Curves.tsx and Profiles.tsx; panels/jointedPresets.test.tsx). Its own leaf so jointClear.ts imports
+│   │                     neither zone home; read by Dovetails.tsx (DovetailsPart, dovetailOverlapNotes) and BoxJoints.tsx (BoxJointOverlapNotes, boxOverlapNotes, in Properties'
+│   │                     Cuts section); no → units edge (no length text); jointOverlap.test.ts
 │   ├── featureRegions.ts joinery's shaped-feature tests (inv 41, chunk 2): shapedFeatures, featureMeetsBox, featureTouchesEnd, runsOutThrough, crossSectionOverlaps; curves.ts `rectOverlapsWaste` (open) / `wasteOnSegment`, sweep.ts `sweptWasteMeetsBox` (conservative box form), profiles.ts `PROFILE_KEYS`; bandRegions (chunk 3, P9/P10: each band's strip, the TYPE's thickness in from its side × the full run × the thickness, as stored; thickness-0 tape null; a missing type skipped — also `sites.ts`' inset clearance); featureRegions.test.ts
 │   ├── sweep.ts          THE place a swept profile becomes geometry (b1, Q3, inv 48): sweptPlan/sweptPieces (skeleton faces × the kept
 │   │                     section's convex pieces, plus the rest of the outline), keptSection (WALL_MARGIN 1/64": a wall at the reach held
@@ -768,10 +813,15 @@ src/
 │                     document; store.boxJoints.test.ts); dovetails (inv 62): dovetailCorners (as boxJointCorners: dovetailPlan, ONE
 │                     edit(applyDovetails), judgeHeld; `joint = 'keep'`, `lap = null` positional after swap, half-blind; then `lip = null`,
 │                     `lipEdges = 'ends-top'`, lipped fronts), removeDovetail (that end only, through mapWorld; the last leaves no key), copyBoard
-│                     re-mints dovetail ids; spec §3.6's refusals before edit(): addAngleCuts / addCurves / addProfiles / addTenon / setBands
-│                     (adding) / setLean (a lean) on a dovetailed part (dovetailRemoveFirst), addCut / updateCut (cutZoneRefusal over
-│                     dovetailCutRefusal), addHoleRows / updateHoleRow / addStretcher / boreLegSockets (holesZoneRefusal, holeTouchesBox;
-│                     a tenon fitted to a dovetailed leg refused too) — addCut, updateCut, addAngleCuts, addCurves, addProfiles and setBands
+│                     re-mints dovetail ids; spec §3.6's refusals before edit(): addTenon / setLean (a lean) on a dovetailed part (dovetailRemoveFirst),
+│                     on a box-jointed one boxRemoveFirst (joints on featured parts); addAngleCuts / addCurves / addProfiles / setBands and
+│                     updateAngleCut / updateCurve / updateProfile through jointClearRefusal (THE store helper for the four kinds, joints on
+│                     featured parts: it words jointOverlap.ts' addedJointHit — notClear ZONE BY ZONE over jointZones, keyed kind|id|zone, an
+│                     edit refused only for an ADDED key; dovetailMoveClear or boxMoveClear; featuredJoints.store.test.ts), addCut / updateCut (cutZoneRefusal over
+│                     dovetailCutRefusal, or boxJoints.ts' fingerCutInZone on a box-jointed part: a set's own cutIds and cutRunsThrough exempt;
+│                     boxJointProtection.test.ts), addHoleRows / updateHoleRow / addStretcher / boreLegSockets (holesZoneRefusal, holeTouchesBox;
+│                     a tenon fitted to a dovetailed leg refused too; finger zones too, boxMoveClear) — addCut, updateCut, addAngleCuts, addCurves, addProfiles and setBands
+│                     (and since joints on featured parts updateAngleCut, updateCurve and updateProfile)
 │                     now return `string | null` (Spec difference 2; callers that ignore it compile unchanged); store.dovetailCorners.test.ts,
 │                     store.dovetails.test.ts; stretch (inv 64): stretchItems(axis, size, line) (refused at entry exploded, gesturing or
 │                     nothing selected; stretchPlan, then ONE edit, judgeHeld, the guide cleared; store.stretch.test.ts) and stretchGuide /
@@ -878,7 +928,8 @@ src/
 │                     never a select, P3; delete refused while used, `Used by N parts` in world parts); its Hardware section on hardwareTypesDraft.ts (THE pure
 │                     hardware rows/refusals: name, clash, pack size, price; delete refused while used, `Used by N — remove it from them first.`); CutList's Buying section
 │                     AngleCuts (the Angles section: "+ Add ▾" — Taper, Miter, Miter both ends, Bevel, Chamfer —
-│                     and one row per kind), AngleField (DimensionField with a degree parse/format; max floored to 0.1°; `min0`, a mixed
+│                     and one row per kind; joints on featured parts: `updateAngleCut`'s refusal reaches the row alert, a typed field's own
+│                     error keeping its text), AngleField (DimensionField with a degree parse/format; max floored to 0.1°; `min0`, a mixed
 │                     `null` value); Lean (the Lean section, upright parts only: Rake/Splay magnitude fields + direction selects, the Set select on a
 │                     leaning part — `Square to the sides` / `Turned to the lean (one-cut ends)`, `mixed` when they differ, inv 59 —,
 │                     the resultant/sightline readout, the position note, the stale-ends note, `Level the ends` and the stale
@@ -901,7 +952,9 @@ src/
 │                     refusal, then the store's link notes; the plan memoised on pairSignature; the joint line names A's end as the
 │                     Holes panel does, R15); CamJointReadout (fit again, fu 602: in the single-part panel after StretcherReadout, the stale line from camJointStaleFits, memo on `s.doc`); on a fit or a tie the section's button reads `Fit the joint again` and Cam face and Fittings hide; CamJoint.test.tsx (the link notes stubbed, R16);
 │                     BoxJoints (box joints §4, inv 61): BoxJointsSection (in the multi-selection panel for two or more parts, inside its EditLock:
-│                     Finger width, Swap fingers, `Box joint the corners`, the notes held in section state); PartDiagram's fingerNotes;
+│                     Finger width, Swap fingers, `Box joint the corners`, the notes held in section state); BoxJointOverlapNotes (joints on featured
+│                     parts: the kept-overlap lines, `boxOverlapNotes(…)` in a memo, rendered by Properties between the Cuts heading and
+│                     the cut rows; nothing when clear); PartDiagram's fingerNotes;
 │                     Dovetails (dovetails §4, inv 62): DovetailsSection (in the multi-selection panel for two or more parts, after Box joints,
 │                     inside its EditLock: Slope — a DimensionField with the `1 :` prefix, a plain decimal parse, its range the planner's
 │                     refusal —, Tails — TailsField, blank is Auto, inv 5's draft rules —, Swap tails and pins, the Joint select (`As
@@ -910,7 +963,8 @@ src/
 │                     the `Lip edges` select (Ends and top default / All round / Ends only; Lipped only), `Dovetail the corners`
 │                     disabled only while a field fails to parse (the Lap field only unless Through; the Lip field only under Lipped or As they are); the store's refusal as the alert, the planner's notes held in section
 │                     state) and DovetailsPart (the single-part section after Round tenons, only on a dovetailed part: each dovetail's
-│                     cut-list line, a note per fault, Remove); DovetailBench (the bench pair on the cut list sheet, spec §5.2: figure A the
+│                     cut-list line, a note per fault, Remove; joints on featured parts: the kept-overlap lines under the heading, `role="status"`,
+│                     `dovetailOverlapNotes(…)` in a memo over [board, bandTypes], never a selector); DovetailBench (the bench pair on the cut list sheet, spec §5.2: figure A the
 │                     tail board's face, figure B the pin board's end grain, side by side, each FIG_SHARE of the row with a viewBox FIG_W
 │                     wide, so a label renders at PartDiagram's size; one scale; the FULL chain only when every label sits on its own span,
 │                     on one row or two tiers, else SINGLE-VALUE mode — each distinct value once at its first span, ticks at every bound,
@@ -933,7 +987,8 @@ src/
 │                     refusalFor, optionReason: shared with Profiles; b1: profileRefusal / profileFaultsBefore / curveEditRefusal — a curve edit
 │                     that ADDS a profile fault is refused naming the profile, `Too tight for the roundover — reduce the roundover first.`;
 │                     b2: an added stop-off reads `A stop on the roundover runs off the part — move it first.`);
-│                     Curves skips profiles and offers Rounded corner through the thickness only;
+│                     Curves skips profiles and offers Rounded corner through the thickness only; joints on featured parts: Curves' and
+│                     Profiles' `updateCurve` / `updateProfile` refusals reach the row alert or the typed field's own error (inv 5);
 │                     Profiles (the Profiles section: "+ Add profile ▾" — a preset takes the FIRST edge its default fits, DEFAULT_PROFILE_EDGE first,
 │                     and its detail names that edge (I1); withheld only when no edge fits; rows:
 │                     Face, Side (hidden on a loop), Run (End to end / Stopped / All round; Stopped on any side since b2, B7 lifted), Stop side (b2,
@@ -969,7 +1024,8 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   `cornerText.ts`, `dovetailText.ts` and `stretchText.ts`, and `labels.ts` (part labels' strings) (`banding.ts` and
   `roundTenons.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
-  `quantity.ts`').
+  `quantity.ts`'), and `jointClear.ts` and `jointOverlap.ts` (`jointClear.ts`' `CLEAR_WORDS` and `jointOverlap.ts`' notes name a
+  feature and an end, never a length).
 - **A TYPE-only import of `Units` is not an edge:** `types.ts`, `geometry.ts`' `snapStep`, `roundTenons.ts`' `tenonStep`,
   `stretchers.ts`, `boxJoints.ts`, `cornerPlan.ts`, `dovetails.ts`, `stretchPart.ts`; nor is `gridDensity.ts`' `isMetric` (the
   ground grid's ladder is a display choice of the project's units, not a string).
@@ -978,7 +1034,8 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
-`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners).
+`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners),
+`featuredJointFixtures.ts` (joints on featured parts).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).
