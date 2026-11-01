@@ -1,6 +1,6 @@
 # Uneven corners: box joints and dovetails on parts of different heights (fu 485) — design
 
-Status: DRAFT, awaiting the user's approval. Builder check taken 2026-11-01: one contradiction (the box-joint reading, §4.2–§4.3) fixed by requiring an odd count on an uneven corner, brought to the user as §9 item 1; three gaps settled as my calls (§3.5's stored-lip re-plan, §3.6's tag zone, §3.4's Swap sentence). The user picked this follow-up ("fu 485 uneven corners") and then said "skip the
+Status: APPROVED by the user 2026-11-01 ("Approved as proposed, write the plan"). Builder check taken 2026-11-01: one contradiction (the box-joint reading, §4.2–§4.3) fixed by requiring an odd count on an uneven corner, brought to the user as §9 item 1; three gaps settled as my calls (§3.5's stored-lip re-plan, §3.6's tag zone, §3.4's Swap sentence). The user picked this follow-up ("fu 485 uneven corners") and then said "skip the
 questions, write the spec" (2026-11-01). **Every decision here is my call** unless it is quoted from an earlier round's ruling;
 the ones that change a ruling or an invariant, or that a real project would feel, are collected in §9. Builds on box joints
 (`2026-10-26-sloyd-box-joints-design.md`, inv 61), through dovetails (`2026-10-27-sloyd-dovetails-design.md`, schema 26),
