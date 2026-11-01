@@ -1,6 +1,6 @@
 # Sloyd — hardware from holes, and hardware on the Plans sheet (fu 404, 406)
 
-Date: 2026-11-01. Status: **draft, awaiting the user's approval.** The user skipped the brainstorm questions ("skip the
+Date: 2026-11-01. Status: **APPROVED by the user 2026-11-01** ("approved, ship the Plans table now, no prices"): the inv 55 change (§7), the Plans table in this round (§5), no packs or prices on it. The user skipped the brainstorm questions ("skip the
 questions, write the spec"), so every decision below not quoted from an earlier ruling is **Claude's call** and marked so.
 
 ## 1. Intent
@@ -182,8 +182,7 @@ plain, and the hardware spec's Dowel preset already says "Dowel".
 
 ## 5. The Plans sheet (fu 406)
 
-**Open: the user's call.** CLAUDE.md's NEXT is the user's own Plans refining session. This section either ships in this
-round or folds into that session. The model and counting (§3, §4) do not depend on it either way.
+**The user's ruling 2026-11-01: ships in THIS round**, ahead of the Plans refining session.
 
 A final `plans-section` titled **Hardware**, after the last assembly trio, present only when `hardwareTotals(doc)` is
 non-empty. A table, one row per type in `doc.hardwareTypes` order:
@@ -193,7 +192,7 @@ non-empty. A table, one row per type in `doc.hardwareTypes` order:
 | Screw | 40 | Side: 10 (8 from holes) × 2; Top: 4; … |
 
 - Columns read `hardwareTotals` and `hardwareUseText` only (inv 55: nothing else counts).
-- No packs or prices. That is buying, not building. (*Claude's call*, ask if wrong.)
+- No packs or prices (the user's ruling 2026-11-01). That is buying, not building.
 - Prints on its own lines, breaking across pages like the rest of the sheet. A hardware-free project's sheet is byte for
   byte as before (a test pins it).
 - Hidden parts' hardware is in it (inv 43).
