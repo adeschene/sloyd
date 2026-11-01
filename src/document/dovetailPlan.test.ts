@@ -1798,8 +1798,10 @@ describe('uneven corners (fu 485; uneven corners spec §3.1, §3.2, §3.4): thro
 
   /** Two drawers, the second at `dy` up and 40" back on Z, their Fronts linked (one Shape, both unmirrored); Front 2 `below`
    *  lower and `above` higher than its sides. Front 1 is 1" taller above. */
-  const twoDrawers = (dy: number, below: number, above: number) => {
-    const one = drawerParts(O).map((b) => (b.id === 'f' ? { ...b, width: H + 1 } : b));
+  const twoDrawers = (dy: number, below: number, above: number, dy1 = 0) => {
+    const one = drawerParts(O).map((b) => ({
+      ...b, position: [b.position[0], b.position[1] + dy1, b.position[2]] as Vec, ...(b.id === 'f' ? { width: H + 1 } : {}),
+    }));
     const two = drawerParts(O).map((b) => ({
       ...b, id: `${b.id}2`, name: `${b.name} 2`,
       position: [b.position[0], b.position[1] + dy - (b.id === 'f' ? below : 0), b.position[2] + 40] as Vec,
@@ -1816,6 +1818,21 @@ describe('uneven corners (fu 485; uneven corners spec §3.1, §3.2, §3.4): thro
     const doc = twoDrawers(7.3, 0, 1);
     const out = applyDovetails(doc, ok(dovetailPlan(doc, TWO_IDS, DEFAULTS)));
     for (const id of ['f', 'f2']) for (const d of dovetailsOf(part(out, id))) expect(keysOf(d)).toEqual({ plainMax: 1 });
+    expect(new Set(['f', 'f2'].map((id) => (out.boards.find((b) => b.id === id) as ShapedBoard).shape)).size).toBe(1);
+    allBuild(out);
+  });
+
+  it('linked Fronts at y = 1.03 and y = 20 plan: the margins are world subtractions, compared at 1e-9 (fix round 1)', () => {
+    // (1.03 + 7) − (1.03 + 6) is 0.9999999999999991, not 1: compared exactly, these would refuse as different dovetails.
+    expect((1.03 + 7) - (1.03 + 6)).not.toBe(1);
+    const doc = twoDrawers(20, 0, 1, 1.03);
+    const out = applyDovetails(doc, ok(dovetailPlan(doc, TWO_IDS, DEFAULTS)));
+    for (const id of ['f', 'f2']) {
+      for (const d of dovetailsOf(part(out, id))) {
+        expect(d.plainMin).toBeUndefined();
+        expect(Math.abs(d.plainMax! - 1)).toBeLessThanOrEqual(1e-9);
+      }
+    }
     expect(new Set(['f', 'f2'].map((id) => (out.boards.find((b) => b.id === id) as ShapedBoard).shape)).size).toBe(1);
     allBuild(out);
   });

@@ -762,17 +762,12 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
     },
     /** The role, count, slope, pin width, the pins' outside face, Shape-local (null for tails), the lap (null: through),
      *  the lip (null: not lipped; both flip under nothing) and the pins' `lipEdges`, Shape-local (null: none, and for tails);
-     *  the side's plain margins, Shape-local (`[plainMin ?? 0, plainMax ?? 0]`, swapped under the `j` flip; `[0, 0]` for Lo
-     *  and an even corner; uneven corners spec §3.3); the generic part adds the run dimension, the Shape-local end, the depth,
-     *  the op's lip and the final sizes. */
+     *  the generic part adds the run dimension, the Shape-local end, the depth, the op's lip, the final sizes and the plain
+     *  margins (uneven corners spec §3.3: compared at 1e-9 there, as the sizes, Task 3 fix round 1). */
     signature(plan, side, flips) {
       const outside = side === plan.tails ? null : flips.thickness ? flipEnd(plan.outside) : plan.outside;
       const edges = side === plan.tails || plan.lipEdges === null ? null : flips.j ? flipEdges(plan.lipEdges) : plan.lipEdges;
-      const m = side === plan.hi ? flipMargins(plan.margins, flips.j) : {};
-      return [
-        side === plan.tails ? 'tails' : 'pins', plan.N, plan.s, plan.p, outside, plan.lap ?? null, plan.lip ?? null, edges,
-        m.plainMin ?? 0, m.plainMax ?? 0,
-      ];
+      return [side === plan.tails ? 'tails' : 'pins', plan.N, plan.s, plan.p, outside, plan.lap ?? null, plan.lip ?? null, edges];
     },
     /** The tails end of a half-blind corner stops `lap` short of the pin part's outside face, at the lap plane (half-blind
      *  spec §3.1); the pins end and a through corner's ends, 0. A lap that does not fit the pin part refuses here, before

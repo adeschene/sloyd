@@ -536,14 +536,14 @@ export function planCorners<P, F extends string>(
 
   // 5. The kind's plan and its joint, per corner.
   const out: CornerPlan<P>['corners'] = [];
-  const placed = new Map<CornerEnd, { plan: P; side: 0 | 1 }>();
+  const placed = new Map<CornerEnd, { plan: P; side: 0 | 1; corner: Corner }>();
   for (const c of corners) {
     const [ea, eb] = c.ends;
     const plan = kind.planCorner(c, [ops.get(ea)!, ops.get(eb)!], doc, nameOf);
     if (typeof plan === 'string') return plan;
     for (const [e, side] of [[ea, 0], [eb, 1]] as const) {
       const op = ops.get(e)!;
-      placed.set(e, { plan, side });
+      placed.set(e, { plan, side, corner: c });
       kind.addAt(planned.get(e.part.id)!, op, op.end, plan, side, NO_FLIPS);
     }
     out.push({ a: ea.part.id, b: eb.part.id, plan });
@@ -565,27 +565,40 @@ export function planCorners<P, F extends string>(
     if (mate) return copy.linkedMate(nameOf(users[0]!), nameOf(mate));
     const localEnd = (u: Board, op: EndOp): CutFrom => (flipsOf(u, op).dim ? flipEnd(op.end) : op.end);
     // Per Shape-local end: [the run dimension, the Shape-local end, ...the kind's signature (through the user's flips),
-    // the depth, the lip (0 unless outset), the run dimension's FINAL size, the joint line's FINAL size] (an op's own `size`
-    // is the size after that end's move, which depends on the order the ends were planned in; the J size moves only on a
-    // J move, step 4b, lipped fronts spec §3.5).
+    // the depth, the lip (0 unless outset), the run dimension's FINAL size, the joint line's FINAL size, and the end's plain
+    // margins Shape-local] (an op's own `size` is the size after that end's move, which depends on the order the ends were
+    // planned in; the J size moves only on a J move, step 4b, lipped fronts spec §3.5). The margins (uneven corners spec
+    // §3.3): `unevenMargins` of the end's part when its corner is uneven and it is Hi, else none, as `[plainMin ?? 0,
+    // plainMax ?? 0]`, swapped under the user's `j` flip.
+    const marginsOf = (u: Board, e: CornerEnd, op: EndOp): [number, number] => {
+      const { side, corner } = placed.get(e)!;
+      const m = corner.uneven !== undefined && corner.uneven.hi === side ? unevenMargins(e.part, corner.J, corner.uneven) : {};
+      const pair: [number, number] = [m.plainMin ?? 0, m.plainMax ?? 0];
+      return flipsOf(u, op).j ? [pair[1], pair[0]] : pair;
+    };
     const sigOf = (u: Board) => endsOf.get(u.id)!.map((e) => {
       const op = ops.get(e)!;
       const { plan, side } = placed.get(e)!;
       const after = planned.get(u.id)!;
-      return [op.d, localEnd(u, op), ...kind.signature(plan, side, flipsOf(u, op)), op.depth, op.lip ?? 0, after[op.d], after[positionAxisOf(op.d, 'thickness')]];
+      return [
+        op.d, localEnd(u, op), ...kind.signature(plan, side, flipsOf(u, op)), op.depth, op.lip ?? 0,
+        after[op.d], after[positionAxisOf(op.d, 'thickness')], ...marginsOf(u, e, op),
+      ];
     }).sort((x, y) => (`${x[0]}${x[1]}` < `${y[0]}${y[1]}` ? -1 : 1));
     const endsKey = (u: Board) => JSON.stringify(sigOf(u).map((s) => [s[0], s[1]]));
     const first = users[0]!;
     const missing = users.find((u) => endsKey(u) !== endsKey(first));
     if (missing) return copy.linkedMate(nameOf(first), nameOf(missing));
-    // Everything but the two sizes compares exactly; each size is a world subtraction (`e.far - p0`, `hi − lo`), so the same
-    // part at another world offset can plan it an ulp off (the recognised-number ruling's class), and each compares at
-    // 1e-9. The Shape still takes the representative's sizes below, and the link post-condition guards the written result.
+    // Everything but the two sizes and the two margins compares exactly; each of those is a world subtraction (`e.far - p0`,
+    // `hi − lo`, `Hi1 − Lo1`), so the same part at another world offset can plan it an ulp off (the recognised-number
+    // ruling's class), and each compares at 1e-9 (the margins: the controller's ruling, uneven corners Task 3 fix round 1).
+    // The Shape still takes the representative's sizes and margins below, and the link post-condition guards the result.
+    const TOLERANCED = 4;
     const sameSig = (x: ReturnType<typeof sigOf>, y: ReturnType<typeof sigOf>) => x.length === y.length && x.every((s, i) => {
       const t = y[i]!;
       const n = s.length;
-      return n === t.length && JSON.stringify(s.slice(0, -2)) === JSON.stringify(t.slice(0, -2))
-        && [n - 2, n - 1].every((k) => Math.abs((s[k] as number) - (t[k] as number)) <= EPS);
+      return n === t.length && JSON.stringify(s.slice(0, -TOLERANCED)) === JSON.stringify(t.slice(0, -TOLERANCED))
+        && s.slice(-TOLERANCED).every((v, k) => Math.abs((v as number) - (t[n - TOLERANCED + k] as number)) <= EPS);
     });
     if (users.some((u) => !sameSig(sigOf(u), sigOf(first)))) return copy.linkedDisagree(users.map(nameOf));
     // The Shape's own board: a user's frame with the Shape's own features; a mirrored user's ends are flipped along
