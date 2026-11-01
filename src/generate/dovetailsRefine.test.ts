@@ -66,6 +66,14 @@ const drawerBoards = (dx = 0): Board[] => {
   if (typeof plan === 'string') throw new Error(plan);
   return applyDovetails(doc, plan).boards as Board[];
 };
+/** The same drawer with the Front 1" taller than its 4" sides (uneven corners, fu 485): the Front's pins carry plainMax 1. */
+const unevenDrawerBoards = (dx = 0): Board[] => {
+  const base = { ...createDocument('Drawer'), boards: drawerBoards(dx).map((b) => ({ ...b, dovetails: undefined })) as Board[] };
+  const tall = { ...base, boards: base.boards.map((b) => (b.id === 'df' ? { ...b, width: 5 } : b)) };
+  const plan = dovetailPlan(tall, ['df', 'db', 'dl', 'dr'], DOVETAILS);
+  if (typeof plan === 'string') throw new Error(plan);
+  return applyDovetails(tall, plan).boards as Board[];
+};
 const DRAWER = ['Drawer front', 'Drawer back', 'Drawer left', 'Drawer right'];
 const bp = (name: string, at: [number, number, number], size: [number, number, number]) =>
   ({ name, role: '', miters: [], bevels: [], chamfers: [], holes: [], bands: [], tapers: [], material: 'pine', at: { x: at[0], y: at[1], z: at[2] }, size: { x: size[0], y: size[1], z: size[2] } });
@@ -216,6 +224,44 @@ describe('runRefine keeps dovetailed parts (dovetails spec §7)', () => {
   });
 });
 
+describe('runRefine keeps an uneven dovetailed drawer (fu 485)', () => {
+  it('the fixture: the Front is taller and carries the margin; the others none', () => {
+    const boards = unevenDrawerBoards();
+    expect(dovetailsOf(boards.find((b) => b.id === 'df')!).every((d) => d.plainMax === 1)).toBe(true);
+    for (const id of ['db', 'dl', 'dr']) expect(dovetailsOf(boards.find((b) => b.id === id)!).every((d) => !('plainMin' in d) && !('plainMax' in d))).toBe(true);
+    expect(boards.every((b) => cornerJointed(b))).toBe(true);
+  });
+
+  it('a joined cabinet plus an uneven dovetailed ROOT drawer, refined unchanged: the drawer exactly, margins included', async () => {
+    const doc = migrateDocument({ ...joinedCase, boards: [...joinedCase.boards, ...unevenDrawerBoards(100)] });
+    const { client } = fakeClient([plainEcho(doc)]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    for (const n of DRAWER) expect(out.doc.boards.filter((b) => b.name === n), n).toEqual(doc.boards.filter((b) => b.name === n));
+    expect(out.leaning).toEqual({ kept: DRAWER, why: DRAWER.map(() => 'dovetails'), replaced: [] });
+    expect(out.joints!.notJoined).toBeUndefined();
+  });
+
+  it('a dovetail-only uneven project: the drawer back byte for byte, no joinery', async () => {
+    const doc = migrateDocument({ ...createDocument('Drawer'), boards: unevenDrawerBoards() });
+    const echo = plainEcho(doc);
+    const { client } = fakeClient([{ ...echo, parts: [...echo.parts, bp('Shelf', [30, 0, 0], [20, 0.75, 10])] }]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(out.joints).toBeNull();
+    for (const n of DRAWER) expect(out.doc.boards.filter((b) => b.name === n), n).toEqual(doc.boards.filter((b) => b.name === n));
+  });
+
+  it('the re-join guard names an uneven kept part whose margin differs', () => {
+    const doc = migrateDocument({ ...createDocument('Drawer'), boards: unevenDrawerBoards() });
+    const actual = vi.mocked(fingerClaim.changedBoxJointed);
+    expect(actual(doc, doc, DRAWER)).toBeNull();
+    const changed = { ...doc, boards: doc.boards.map((b) => (b.name === 'Drawer front'
+      ? { ...b, dovetails: dovetailsOf(b as Board).map((d): Dovetail => ({ ...d, plainMax: 0.5 })) } : b)) };
+    expect(actual(doc, changed, DRAWER)).toBe('Drawer front');
+  });
+});
+
 describe('the dialog\'s kept kinds: box joints and dovetails, both when both (dovetails spec §7)', () => {
   const boxDrawer = (dx: number): Board[] => {
     const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: 4, thickness: 0.5, position: [dx + 0.5, 0, z] });
@@ -354,6 +400,27 @@ describe('joinery leaves a dovetailed part alone (dovetails spec §7)', () => {
     expect(groove).toHaveLength(1);
     expect(groove[0]!.across).toBe('length');
     expect(dovetailsOf(board(out.doc, 'Right side'))).toEqual(dovetailsOf(board(withStrip, 'Right side')));
+  });
+
+  it('uneven drawer (fu 485): a pocket reaching the uneven corner\'s dovetailed end is skipped, the drawer\'s size, place and margins untouched; one clear of it joins', () => {
+    const bracket = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'flat', rotation: 0, length: 3, width: 1, thickness: 0.5, position: [13, 1, z] });
+    const doc = flatDocument(migrateDocument({ ...createDocument('Uneven'), boards: [...unevenDrawerBoards(), bracket('bh', 'Near bracket', 0), bracket('bl', 'Far bracket', 8)] }));
+    const sites = findSites(doc);
+    const near = siteOf(doc, sites, 'Near bracket', 'Drawer right')!;
+    const far = siteOf(doc, sites, 'Far bracket', 'Drawer right')!;
+    expect(near).toBeDefined();
+    expect(far).toBeDefined();
+    // (A dado here would run straight through the end along its run: the store's exemption, pinned above.)
+    for (const c of [{ joint: 'mortise-tenon' as const, tenonLength: 0.25 }]) {
+      const out = applyJoints(doc, sites, only(sites, new Map([[near, c], [far, c]])));
+      expect(out.skipped, c.joint).toEqual([{ site: near.id, reason: LEFT_ALONE('Drawer right') }]);
+      expect(out.applied, c.joint).toContainEqual({ site: far.id, joint: c.joint });
+      for (const n of DRAWER) {
+        const [p, q] = [board(doc, n), board(out.doc, n)];
+        expect(dovetailsOf(q), n).toEqual(dovetailsOf(p));
+        expect([q.length, q.width, q.thickness, ...q.position], n).toEqual([p.length, p.width, p.thickness, ...p.position]);
+      }
+    }
   });
 
   it('a half-lap notching a dovetailed end is refused with the dovetail sentence, changing nothing', () => {
@@ -556,7 +623,7 @@ describe('joinery leaves a half-blind drawer alone', () => {
   const LEFT_ALONE = (n: string) => `${n} has dovetails, so joinery leaves its size and place alone`;
   /** Two brackets on the right side's outside face: one over the dovetailed front end, one well clear of it. */
   const withBrackets = () => {
-    const bracket = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'flat', rotation: 0, length: 3, width: 2, thickness: 0.5, position: [13, 1, z] });
+    const bracket = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'flat', rotation: 0, length: 3, width: 1, thickness: 0.5, position: [13, 1, z] });
     return flatDocument(migrateDocument({ ...createDocument('D'), boards: [...hbDrawerBoards(), bracket('bn', 'Near bracket', 0.25), bracket('bf', 'Far bracket', 8)] }));
   };
   it('a pocket reaching a half-blind end is skipped with the dovetail sentence; one clear of it joins; the drawer is untouched', () => {

@@ -350,3 +350,68 @@ describe('a cut in a lipped front\'s rabbet region refuses with the zone sentenc
     expect(part('f').cuts[0]!.offset).toBe(pins.depth + pins.lip! + 0.01);
   });
 });
+
+describe('dovetailCorners on an uneven drawer (fu 485; uneven corners spec §3, Review Focus 3)', () => {
+  /** The drawer with the Front 1" taller above the sides (7" on edge from y 0; the sides stay 6"). */
+  const unevenDrawer = (): SloydDocument => {
+    const d = drawer();
+    return { ...d, boards: (d.boards as Board[]).map((b) => (b.id === 'f' ? { ...b, width: 7 } : b)) };
+  };
+  const snap = () => JSON.stringify(worldParts(s().doc).map((b) => ({ id: b.id, position: b.position, length: b.length, width: b.width, thickness: b.thickness, cuts: b.cuts, dovetails: b.dovetails })));
+  beforeEach(() => setup(unevenDrawer()));
+
+  it('is ONE undo entry carrying the Front\'s margin; Undo restores every part exactly, Redo re-applies it', () => {
+    const before = snap();
+    const docBefore = s().doc;
+    expect(s().dovetailCorners(IDS, 8, null, false)).toBeNull();
+    expect(s().past.length).toBe(1);
+    expect(part('f').dovetails!.every((d) => d.plainMax === 1 && !('plainMin' in d))).toBe(true);
+    for (const id of ['l', 'r', 'b']) expect(part(id).dovetails!.every((d) => !('plainMin' in d) && !('plainMax' in d))).toBe(true);
+    const after = snap();
+    const docAfter = s().doc;
+    expect(after).not.toBe(before);
+    s().undo();
+    expect(snap()).toBe(before);
+    expect(s().doc).toEqual(docBefore);
+    s().redo();
+    expect(snap()).toBe(after);
+    expect(s().doc).toEqual(docAfter);
+  });
+
+  it('refused while exploded and while gesturing: null, the document untouched, no entry', () => {
+    const before = s().doc;
+    useStore.setState({ explode: 0.5 });
+    expect(s().dovetailCorners(IDS, 8, null, false)).toBeNull();
+    useStore.setState({ explode: 0, gesturing: true });
+    expect(s().dovetailCorners(IDS, 8, null, false)).toBeNull();
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(0);
+  });
+
+  it('half-blind on the uneven drawer: one entry, Undo and Redo exact', () => {
+    const before = snap();
+    expect(s().dovetailCorners(IDS, 8, null, false, 'half-blind', 0.25)).toBeNull();
+    expect(s().past.length).toBe(1);
+    expect(part('f').dovetails!.every((d) => d.lap === 0.25 && d.plainMax === 1)).toBe(true);
+    const after = snap();
+    s().undo();
+    expect(snap()).toBe(before);
+    s().redo();
+    expect(snap()).toBe(after);
+  });
+
+  it('Duplicate and Group keep the margins (fresh ids on the copy)', () => {
+    expect(s().dovetailCorners(IDS, 8, null, false)).toBeNull();
+    const margins = (id: string) => part(id).dovetails!.map(({ id: _i, ...rest }) => rest);
+    const want = margins('f');
+    s().duplicateBoards(['f']);
+    const copy = worldParts(s().doc).find((b) => b.name !== 'Front' && b.id !== 'b' && b.id !== 'l' && b.id !== 'r' && b.id !== 'f')!;
+    expect(copy.dovetails!.map(({ id: _i, ...rest }) => rest)).toEqual(want);
+    expect(copy.dovetails!.some((d) => (part('f').dovetails ?? []).some((o) => o.id === d.id))).toBe(false);
+    useStore.setState({ selectedIds: IDS });
+    s().groupSelected();
+    const grouped = worldParts(s().doc).find((b) => b.name.endsWith('Front'))!;
+    expect(grouped.dovetails!.map(({ id: _i, ...rest }) => rest)).toEqual(want);
+    expect(grouped.width).toBe(7);
+  });
+});
