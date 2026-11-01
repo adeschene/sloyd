@@ -5,6 +5,8 @@ import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
 import type { Board, Definition, HardwareType, HardwareUse, Instance, SloydDocument } from '../document/document';
 import { Properties } from './Properties';
+import { holeLine } from '../document/holeText';
+import { worldParts } from '../document/tree';
 
 const TYPES: HardwareType[] = [
   { id: 'h1', name: 'Hinge', packSize: 1, pricePerPack: null },
@@ -203,3 +205,41 @@ describe('link lines (hardware-from-holes spec §4.3)', () => {
     expect(screen.queryByText(/per hole/)).toBeNull();
   });
 });
+
+describe('the per-copy note counts links too (final review I2, M1)', () => {
+  const row = { id: 'r1', face: 'thickness', from: 'min', along: 'length', acrossFrom: 'min', alongFrom: 'min', inset: 3, station: 2, count: 4, pitch: 2, diameter: 0.25, depth: 'through' };
+  const twice = (hardware: HardwareUse[]): Partial<SloydDocument> => ({
+    instances: [inst('i1', 'Cab'), inst('i2', 'Cab 2')],
+    definitions: [{ ...def(), boards: [plain({ holes: [row as never], hardware })] }],
+  });
+  const openIn = (over: Partial<SloydDocument>) => {
+    load(over);
+    act(() => { useStore.getState().openAssembly('i1'); useStore.getState().selectBoard('i1/a'); });
+    render(<Properties onNewHardwareType={() => {}} />);
+  };
+  it('a typed Pull 2 and 2 per hole on a row of 4, placed twice: 20 Pull in all', () => {
+    openIn(twice([{ type: 'h2', count: 2 }, { type: 'h2', count: 2, row: 'r1' }]));
+    expect(screen.getByText('Counted once per copy (2): 20 Pull in all.')).toBeInTheDocument();
+  });
+  it('a link-only part placed twice shows the note', () => {
+    openIn(twice([{ type: 'h2', count: 2, row: 'r1' }]));
+    expect(screen.getByText('Counted once per copy (2): 16 Pull in all.')).toBeInTheDocument();
+  });
+  it('a typed-only part placed twice reads exactly as before', () => {
+    openIn(twice([{ type: 'h1', count: 3 }, { type: 'h2', count: 1 }]));
+    expect(screen.getByText('Counted once per copy (2): 6 Hinge, 2 Pull in all.')).toBeInTheDocument();
+  });
+  it('on a MIRRORED instance the link line describes the row as the Holes panel does (the world part)', () => {
+    const over: Partial<SloydDocument> = { instances: [{ ...inst('i1', 'Cab'), mirrored: true }],
+      definitions: [{ ...def(), boards: [plain({ holes: [row as never], hardware: [{ type: 'h2', count: 2, row: 'r1' }] })] }] };
+    load(over);
+    const doc = useStore.getState().doc;
+    const world = worldParts(doc).find((b) => b.id === 'i1/a')!;
+    const stored = doc.definitions[0]!.boards[0] as Board;
+    const worldText = holeLine(world, world.holes[0]!, doc.units);
+    expect(worldText).not.toBe(holeLine(stored, stored.holes[0]!, doc.units));   // the frames read differently
+    openIn(over);
+    expect(screen.getByText(`Pull — 2 per hole × 4 holes = 8 (row: ${worldText})`)).toBeInTheDocument();
+  });
+});
+

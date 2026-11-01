@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useStore } from '../store/store';
 import { HARDWARE_COUNT_MAX } from '../document/hardwareModel';
-import { holderHardware, holderPlacements } from '../document/hardware';
+import { holderEach, holderHardware, holderPlacements } from '../document/hardware';
 import type { HardwareTarget } from '../document/hardware';
 import type { HardwareUse } from '../document/types';
 import { linkLineText } from '../document/hardware';
 import { holeLine } from '../document/holeText';
-import { partAt } from '../document/tree';
-import { resolveBoard, shapeMap } from '../document/shapes';
+import { worldParts } from '../document/tree';
 import { CountField } from './CountField';
 import { EditLock } from './EditLock';
 import { Popover } from './Popover';
@@ -26,11 +25,10 @@ export function Hardware({ target, heading, onNewHardwareType }: { target: Hardw
   // Typed entries are editable; links (a part's own hole rows, schema 36) are read-only lines below them. Filtered in memos, never in a selector.
   const entries = useMemo(() => all.filter((u) => u.row === undefined), [all]);
   const links = useMemo(() => (target.kind === 'part' ? all.filter((u) => u.row !== undefined) : []), [all, target]);
-  const board = useMemo(() => {
-    if (links.length === 0 || target.kind !== 'part') return null;
-    const p = partAt(doc, target.id);
-    return p ? resolveBoard(shapeMap(doc), p) : null;
-  }, [doc, links, target]);
+  // The WORLD part, as the Holes panel reads it (final review M1): on a mirrored instance a row's words differ from its
+  // stored frame's, and the link line must describe the row the Holes panel shows. Found in a memo, never a selector (inv 43).
+  const board = useMemo(() => (target.kind === 'part' && all.some((u) => u.row !== undefined)
+    ? worldParts(doc).find((b) => b.id === target.id) ?? null : null), [doc, all, target]);
   const types = useStore((s) => s.doc.hardwareTypes);
   const places = useStore((s) => holderPlacements(s.doc, target));
   const setHardware = useStore((s) => s.setHardware);
@@ -57,7 +55,8 @@ export function Hardware({ target, heading, onNewHardwareType }: { target: Hardw
     { label: 'New hardware type…', run: onNewHardwareType },
   ];
   // Per type, never summed across types (fu 412, the user's ruling): `Counted once per copy (3): 3 Pull, 6 Hinge in all.`
-  const totals = entries.map((u) => `${u.count * places} ${types.find((t) => t.id === u.type)?.name ?? u.type}`).join(', ');
+  // Typed + linked per type through `holderEach` (`linkedCount`, the one product; final review I2), never a second counter.
+  const totals = holderEach(all, board?.holes ?? []).map((l) => `${l.each * places} ${types.find((t) => t.id === l.type)?.name ?? l.type}`).join(', ');
   return (
     <EditLock>
       <h3>{heading}</h3>
@@ -76,7 +75,7 @@ export function Hardware({ target, heading, onNewHardwareType }: { target: Hardw
         const row = board.holes.find((h) => h.id === u.row);
         return type && row ? <p className="field-note" key={`${u.type}\u0000${u.row}`}>{linkLineText(type, u, row, holeLine(board, row, units))}</p> : null;
       })}
-      {entries.length > 0 && places >= 2 && <p className="field-note">Counted once per copy ({places}): {totals} in all.</p>}
+      {totals !== '' && places >= 2 && <p className="field-note">Counted once per copy ({places}): {totals} in all.</p>}
       <Popover className="add-hardware" label={<>+ Add hardware<span aria-hidden="true"> ▾</span></>} title="Add hardware" items={menu} />
     </EditLock>
   );

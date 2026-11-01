@@ -20,6 +20,14 @@ export function linkedCount(holes: readonly HoleRow[], u: HardwareUse): number {
   return row ? u.count * row.count : 0;
 }
 
+/** One holder's count of each type for ONE copy, typed + linked (`linkedCount`, the one product; inv 55), per type in the
+ *  list's order of first use (canonical: ascending type), a type that comes to 0 left out: the Hardware panel's per-copy
+ *  note (final review I2). `holes` are the holder's own rows (none for an assembly or the project). */
+export function holderEach(uses: readonly HardwareUse[], holes: readonly HoleRow[]): { type: string; each: number }[] {
+  const each = new Map<string, number>();
+  for (const u of uses) each.set(u.type, (each.get(u.type) ?? 0) + (u.row === undefined ? u.count : linkedCount(holes, u)));
+  return [...each].filter(([, n]) => n > 0).map(([type, n]) => ({ type, each: n }));
+}
 
 function deepFreeze<T>(o: T): T {
   if (typeof o !== 'object' || o === null || Object.isFrozen(o)) return o;

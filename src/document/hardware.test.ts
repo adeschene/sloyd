@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
 import { placementsOf, worldParts } from './tree';
-import { hardwareTotals, hardwareUsedBy, hardwareUseText, holderHardware, holderPlacements, linkedCount, linkLineText, takesText } from './hardware';
+import { hardwareTotals, hardwareUsedBy, hardwareUseText, holderEach, holderHardware, holderPlacements, linkedCount, linkLineText, takesText } from './hardware';
 import { holeFaults } from './holeFaults';
 import type { Board, Definition, HardwareType, HardwareUse, HoleRow, Instance, Shape, SloydDocument, StoredBoard } from './types';
 
@@ -241,3 +241,21 @@ describe('link and takes copy (hardware-from-holes spec §4.3, §4.4)', () => {
     expect(takesText([])).toBe('');
   });
 });
+
+describe('holderEach (final review I2)', () => {
+  const row = { id: 'r1', count: 4 } as HoleRow;
+  it('sums a type\'s typed count and its links (per hole × the row), per type in list order', () => {
+    expect(holderEach([{ type: 'a', count: 3 }, { type: 's', count: 2 }, { type: 's', count: 2, row: 'r1' }], [row]))
+      .toEqual([{ type: 'a', each: 3 }, { type: 's', each: 10 }]);
+  });
+  it('a link-only type counts; a dangling link adds nothing and a type left at 0 is dropped', () => {
+    expect(holderEach([{ type: 's', count: 2, row: 'r1' }, { type: 'w', count: 1, row: 'gone' }], [row])).toEqual([{ type: 's', each: 8 }]);
+  });
+  it('agrees with hardwareTotals on a part placed once', () => {
+    const b = { ...createBoard({ id: 'p', name: 'P', length: 10, width: 4, thickness: 0.75 }), holes: [{ ...row }] as HoleRow[],
+      hardware: [{ type: 's', count: 2 }, { type: 's', count: 2, row: 'r1' }] };
+    const doc: SloydDocument = { ...createDocument('T'), boards: [b], hardwareTypes: [{ id: 's', name: 'Screw', packSize: 1, pricePerPack: null }] };
+    expect(holderEach(b.hardware, b.holes)[0]!.each).toBe(hardwareTotals(doc)[0]!.total);
+  });
+});
+
