@@ -368,7 +368,7 @@ commit; records in inv 62 (its Lipped clause), inv 38, 40 and 44's dovetail clau
   corner where only the front holds a lipped pins entry is not a corner the planner made, and nothing is stranded (`removeAt` drops the
   entry and the end moves to the lap plane) (Task 3 ruling). *Cost if wrong:* one hand-edited-file case runs Swap without the refusal.
 
-**Build rulings (the ledger's `Ruling:` lines)**
+**Build rulings (the ledger's `Ruling:` lines, plus recorded review fixes and implementer notes: R9 and R13 are review fixes, R16 an implementer note, R17 the edited-tests record)**
 - **LF-R1 (pre-flight, Ruling A) — every reader of a dovetail's run uses `depth + lip`** (`dovetailRun`): `dovetailZone` and
   `dovetailCutRefusal`'s `cutRunsThrough` depth, so the zone and its exemption cover the same span (§3.4). *Cost if wrong:* a groove
   exemption judged on the short span, caught by Task 7's test.
@@ -382,8 +382,8 @@ commit; records in inv 62 (its Lipped clause), inv 38, 40 and 44's dovetail clau
 - **LF-R5 (Task 3) — the `agree` hook** (LF-SD2). *Cost if wrong:* one extra optional member on `JointKind`.
 - **LF-R6 (Task 3) — the Swap refusal on a stored re-plan only** (LF-SD9).
 - **LF-R7 (Task 8) — J rabbets, corners and contacts from the first BUILT J-lipped entry** (LF-SD3).
-- **LF-R8 (Task 8) — `dovetailJLips` (and `carriesJLips`) require `lap`**: a J rabbet's outline needs the lap plane, and the loader drops a
-  lip without a lap, so it is a no-op guard. *Cost if wrong:* none.
+- **LF-R8 (Task 8) — `dovetailJLips` (and `carriesJLips`) require `lap`**: the loader drops a lip without a lap, so it is a no-op guard
+  (the ledger's reason; Claude's added reasoning, not the ledger's: a J rabbet's outline needs the lap plane). *Cost if wrong:* none.
 - **LF-R9 (Task 8, fix round 1) — the alien-dovetail `lip` fault, the `(dim, end)` match for the J-rabbet source, the drawing's callout
   tagging of the J strips, and a renamed stale test.** The callout tagging (`drawing.ts` `jointZones`: each J strip under the source's
   tag) is a §3.4 zone reader no plan task owned (review Important). The stale test "nothing produces the `lip` fault yet (Task 8)"

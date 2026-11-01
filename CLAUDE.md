@@ -581,12 +581,12 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 
-- **Feature-sized (need a spec):** the set (schema bumps 253, 265; hardware 404–407; curves 364–366; every feature round's residue, angle cuts through lipped fronts) with each number and its ask-first marks: `docs/follow-ups.md`, "Feature-sized set (moved from CLAUDE.md)". Ask first for any marked so.
+- **Feature-sized (need a spec):** the set (schema bumps 253, 265; hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to lipped fronts) with each number and its ask-first marks: `docs/follow-ups.md`, "Feature-sized set (moved from CLAUDE.md)". Ask first for any marked so.
 - **Owed to the user, not code:** by eye — counterbores (listed in its spec's *Amended (build)* block), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
   (Brave, metric margin), 402(2), joint callouts; joint callouts' corner tags (638); lipped copy, by eye (643, 644); paid runs 172, 177. 336's grain seam waits for a texture/shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
-- **Open by decision:** moved verbatim (every mark kept) to `docs/follow-ups.md`, "Open by decision (index)", 2026-11-01.
+- **Open by decision:** ask first: 349, 389, 413, 417, 429, 433; do not re-open unasked: 163's residue, 431. The full set moved verbatim to `docs/follow-ups.md`, "Open by decision (index)", 2026-11-01.
 - **Open, per round:** the triage by round (splayed legs through lipped fronts; ask first: placed dimensions 615–624 and 629, AI curves 630, 631, 633, 634; by eye: 638, 644) moved to `docs/follow-ups.md`, "Open, per round (index)", 2026-10-31.
 - **Read before touching:** 26a before the viewport (software GL hides shader behaviour); invs 38, 41 and fu 180–206
   before `generate/joints/`; 322 before any `DESIGN_SCHEMA` change (one live compile); 76 (hatch vs cross-hatch: the
