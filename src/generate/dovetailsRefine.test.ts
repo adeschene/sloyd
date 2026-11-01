@@ -623,7 +623,7 @@ describe('joinery leaves a half-blind drawer alone', () => {
   const LEFT_ALONE = (n: string) => `${n} has dovetails, so joinery leaves its size and place alone`;
   /** Two brackets on the right side's outside face: one over the dovetailed front end, one well clear of it. */
   const withBrackets = () => {
-    const bracket = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'flat', rotation: 0, length: 3, width: 1, thickness: 0.5, position: [13, 1, z] });
+    const bracket = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'flat', rotation: 0, length: 3, width: 2, thickness: 0.5, position: [13, 1, z] });
     return flatDocument(migrateDocument({ ...createDocument('D'), boards: [...hbDrawerBoards(), bracket('bn', 'Near bracket', 0.25), bracket('bf', 'Far bracket', 8)] }));
   };
   it('a pocket reaching a half-blind end is skipped with the dovetail sentence; one clear of it joins; the drawer is untouched', () => {
