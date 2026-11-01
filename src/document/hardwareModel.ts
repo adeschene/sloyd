@@ -53,10 +53,11 @@ export function mergeHardware(a: readonly HardwareUse[], b: readonly HardwareUse
 }
 
 /** A holder with its dangling links (naming a row it lacks) dropped: the SAME object when none dangles. Skips what has no
- *  `holes` and `hardware` (a shaped stored part holds neither; its Shape does). */
+ *  `holes` and `hardware` (a shaped stored part holds neither; its Shape does), and a list with no link (final review M5:
+ *  nothing to prune, so no Set is built; this runs on every `edit()`). */
 function prunedHolder<T>(h: T): T {
   const o = h as { holes?: { id: string }[]; hardware?: HardwareUse[] };
-  if (!o.holes || !o.hardware) return h;
+  if (!o.holes || !o.hardware || !o.hardware.some((u) => u.row !== undefined)) return h;
   const ids = new Set(o.holes.map((r) => r.id));
   const kept = o.hardware.filter((u) => u.row === undefined || ids.has(u.row));
   return kept.length === o.hardware.length ? h : { ...h, hardware: kept };
