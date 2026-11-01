@@ -1,6 +1,6 @@
 # Joints on featured parts — design (fu 486, fu 498)
 
-**Date:** 2026-11-01. **Status:** draft, awaiting the user's approval. **Schema:** none (stays 35; §8).
+**Date:** 2026-11-01. **Status:** APPROVED by the user 2026-11-01 ("Approved, write the plan"). Plan: `docs/superpowers/plans/2026-11-01-sloyd-joints-on-featured-parts.md` (its plan difference on §3.4 is reported there). **Schema:** none (stays 35; §8).
 
 ## 0. What the user decided
 
