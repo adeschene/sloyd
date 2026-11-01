@@ -13,7 +13,7 @@ import { AngleCuts } from './AngleCuts';
 import { Holes } from './Holes';
 import { RoundTenons } from './RoundTenons';
 import { Lean } from './Lean';
-import { BoxJointsSection } from './BoxJoints';
+import { BoxJointOverlapNotes, BoxJointsSection } from './BoxJoints';
 import { DovetailsPart, DovetailsSection } from './Dovetails';
 import { CamJointReadout, CamJointSection } from './CamJoint';
 import { StretcherReadout, StretcherSection } from './Stretcher';
@@ -825,6 +825,7 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
           rabbet are the same control with different numbers, and the label
           is derived from the geometry rather than chosen by the user. */}
       <h3>Cuts{board.cuts.length > 0 && <span className="h3-count"> · {board.cuts.length}</span>}</h3>
+      <BoxJointOverlapNotes board={board} />
       {board.cuts.map((cut) => (
         <CutRow key={cut.id} board={board} cut={cut} units={units} solids={solids} />
       ))}

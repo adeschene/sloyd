@@ -9,6 +9,8 @@ import {
 } from '../document/dovetailText';
 import { Properties } from './Properties';
 import { BUILT_IN_BAND } from '../document/bandModel';
+import { withDovetails } from '../document/dovetailModel';
+import { ARCH } from '../document/curveFixtures';
 import type { BandType } from '../document/types';
 
 /** Dovetails Task 5 (spec §4): the Dovetails section in the multi-selection panel, the single-part section, and the other
@@ -229,6 +231,18 @@ describe('the single-part Dovetails section (spec §4)', () => {
     const doc = dovetailed();
     open({ ...doc, boards: doc.boards.map((b) => (b.id === 'l' ? { ...b, width: 1.5 } : b)) }, 'Side left');
     expect(screen.getAllByText('This dovetail no longer fits: a tail is narrower than a pin.')).toHaveLength(2);
+  });
+
+  it('a kept overlap (joints on featured parts §4.2): none while the arch is clear; a resize brings it in and the note shows', () => {
+    const side = withDovetails(createBoard({ id: 'l', name: 'Side left', length: 30, width: 5, thickness: 0.75, curves: [ARCH] }),
+      [{ id: 'd1', dim: 'length', end: 'max', role: 'tails', count: 3, slope: 8, pin: 0.25, depth: 0.75 }]);
+    open({ ...createDocument('T'), boards: [side] }, 'Side left');
+    const note = 'A curve reaches the dovetails at the length max end.';
+    expect(screen.getByRole('heading', { name: /^Dovetails\s*·\s*1$/ })).toBeTruthy();
+    expect(screen.queryByText(note)).toBeNull();
+    act(() => { s().updateBoard('l', { length: 27.5 }); });
+    expect(screen.getByText(note)).toBeTruthy();
+    expect(worldParts(s().doc)[0]!.curves).toEqual([ARCH]);
   });
 
   it('a dovetail-free part shows no Dovetails section', () => {

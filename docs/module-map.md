@@ -462,6 +462,12 @@ src/
 │   │                     zone), effectiveZone (a zone less its show-face slab), slabOn (THE slab range), JointZone, CLEAR_WORDS (re-exported
 │   │                     from cornerText.ts). Imports neither dovetails.ts nor boxJoints.ts nor cornerPlan.ts (cornerPlan.ts and dovetails.ts
 │   │                     import its values, call-time only); no → units edge (no length text); jointClear.test.ts
+│   ├── jointOverlap.ts   the KEPT-overlap notes (joints on featured parts spec §4.2, Task 6): jointOverlapNotes — one line per feature per
+│   │                     jointed end a later edit (a resize, a stretch) brought it into, judged ZONE BY ZONE through notClear over
+│   │                     dovetailJointZones / fingerJointZones (a J strip's line deduped onto its entry's dim/end; a pathless swept
+│   │                     profile listed at every end); words dovetailOverlapNote / boxOverlapNote. Its own leaf so jointClear.ts imports
+│   │                     neither zone home; read by Dovetails.tsx (DovetailsPart) and BoxJoints.tsx (BoxJointOverlapNotes, in Properties'
+│   │                     Cuts section); no → units edge (no length text); jointOverlap.test.ts
 │   ├── featureRegions.ts joinery's shaped-feature tests (inv 41, chunk 2): shapedFeatures, featureMeetsBox, featureTouchesEnd, runsOutThrough, crossSectionOverlaps; curves.ts `rectOverlapsWaste` (open) / `wasteOnSegment`, sweep.ts `sweptWasteMeetsBox` (conservative box form), profiles.ts `PROFILE_KEYS`; bandRegions (chunk 3, P9/P10: each band's strip, the TYPE's thickness in from its side × the full run × the thickness, as stored; thickness-0 tape null; a missing type skipped — also `sites.ts`' inset clearance); featureRegions.test.ts
 │   ├── sweep.ts          THE place a swept profile becomes geometry (b1, Q3, inv 48): sweptPlan/sweptPieces (skeleton faces × the kept
 │   │                     section's convex pieces, plus the rest of the outline), keptSection (WALL_MARGIN 1/64": a wall at the reach held
@@ -992,7 +998,8 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   `cornerText.ts`, `dovetailText.ts` and `stretchText.ts`, and `labels.ts` (part labels' strings) (`banding.ts` and
   `roundTenons.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
-  `quantity.ts`'), and `jointClear.ts` (its `CLEAR_WORDS` name a feature, never a length).
+  `quantity.ts`'), and `jointClear.ts` and `jointOverlap.ts` (its `CLEAR_WORDS` and their notes name a feature and an end, never a
+  length).
 - **A TYPE-only import of `Units` is not an edge:** `types.ts`, `geometry.ts`' `snapStep`, `roundTenons.ts`' `tenonStep`,
   `stretchers.ts`, `boxJoints.ts`, `cornerPlan.ts`, `dovetails.ts`, `stretchPart.ts`; nor is `gridDensity.ts`' `isMetric` (the
   ground grid's ladder is a display choice of the project's units, not a string).

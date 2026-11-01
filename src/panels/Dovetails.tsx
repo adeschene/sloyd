@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { dovetailFaults, dovetailPlan } from '../document/dovetails';
 import { DOVETAIL_COUNT_MAX, dovetailsOf } from '../document/dovetailModel';
+import { jointOverlapNotes } from '../document/jointOverlap';
 import {
   DOVETAIL_BUTTON, DOVETAIL_COUNT_WHOLE, DOVETAIL_FIELD_JOINT, DOVETAIL_FIELD_LAP, DOVETAIL_FIELD_LIP, DOVETAIL_FIELD_LIP_EDGES, DOVETAIL_LIP_EDGES_ALL, DOVETAIL_LIP_EDGES_ENDS, DOVETAIL_LIP_EDGES_TOP, DOVETAIL_JOINT_LIPPED, DOVETAIL_LIP_PARSE, DOVETAIL_FIELD_SLOPE, DOVETAIL_FIELD_TAILS, DOVETAIL_HEADING, DOVETAIL_JOINT_HALF_BLIND, DOVETAIL_JOINT_KEEP, DOVETAIL_JOINT_THROUGH, DOVETAIL_LAP_PARSE, DOVETAIL_REMOVE,
   DOVETAIL_SLOPE_PREFIX, DOVETAIL_SLOPE_RANGE, DOVETAIL_SWAP, DOVETAIL_TAILS_PLACEHOLDER, dovetailFaultText, dovetailLine,
@@ -215,16 +216,21 @@ export function DovetailsSection({ ids }: { ids: string[] }) {
  * The single-part Dovetails section (dovetails spec §4), after Round tenons: one row per stored dovetail, its cut-list line
  * (`dovetailLine`), a note per fault (`dovetailFaults`, the ONE decider: a dovetail a later resize faulted is KEPT, builds
  * nothing, and this note says so), and Remove (that end only: the partner keeps its own). Not shown on a dovetail-free part
- * (dovetails are made from the multi-selection, never added here).
+ * (dovetails are made from the multi-selection, never added here). Under the heading, a note per feature a later edit
+ * brought into a jointed end (`jointOverlapNotes`, joints on featured parts spec §4.2): KEPT, and said so; none when clear.
  */
 export function DovetailsPart({ board }: { board: Board }) {
   const units = useStore((s) => s.doc.units);
+  const bandTypes = useStore((s) => s.doc.bandTypes);
   const removeDovetail = useStore((s) => s.removeDovetail);
+  // Computed here, never in a selector (a fresh array from a selector loops React, inv 55); before the early return (hooks).
+  const overlaps = useMemo(() => jointOverlapNotes(board, bandTypes).dovetails, [board, bandTypes]);
   const list = dovetailsOf(board);
   if (list.length === 0) return null;
   return (
     <>
       <h3>{DOVETAIL_HEADING}<span className="h3-count"> · {list.length}</span></h3>
+      {overlaps.map((line, i) => <p key={i} className="field-note" role="status">{line}</p>)}
       {list.map((d) => {
         const line = dovetailLine(board, d, units);
         return (

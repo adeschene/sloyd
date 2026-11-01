@@ -15,6 +15,8 @@ import type { ClearKind } from './jointClear';
 export const CLEAR_WORDS: Record<ClearKind, string> = {
   'angle cut': 'an angle cut', curve: 'a curve', 'edge profile': 'an edge profile', 'edge banding': 'edge banding',
 };
+/** The same words opening a sentence (the kept-overlap notes): `An angle cut`, `A curve`, `An edge profile`, `Edge banding`. */
+export const clearWordCapital = (f: ClearKind) => CLEAR_WORDS[f].charAt(0).toUpperCase() + CLEAR_WORDS[f].slice(1);
 
 /** No selected pair is a corner. */
 export const NO_CORNER = "These parts don't meet at a corner.";
