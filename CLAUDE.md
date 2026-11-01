@@ -35,11 +35,11 @@ What it does today is listed round by round in `docs/rounds.md`.
 
 ## Status
 
-- **Production: `c96a1985`, bundle `index-DzHegPcG.js`, CSS `index-CgFrzHxN.css`, SCHEMA 33** (joint callouts, fu 457 and 502;
-  deployed 2026-10-31; earlier rounds: `docs/rounds.md`).
-- **Rollback:** no schema change this round: `63354e04` (`index-u1WGoxcq.js`) is free. The nearest refusing boundary is unchanged, `4635ae34` (`index-SdbOfA5n.js`, schema 32): it refuses every project saved at 33 —
+- **Production: `b3a555fb`, bundle `index-RbEDnbfC.js`, CSS `index-CgFrzHxN.css`, SCHEMA 34** (lipped fronts, fu 516;
+  deployed 2026-11-01; earlier rounds: `docs/rounds.md`).
+- **Rollback:** SCHEMA 34 this round: `c96a1985` (`index-DzHegPcG.js`, schema 33) is the nearest refusing boundary — it refuses every project saved at 34;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-10-31):** owed: the list below. Then the feature-sized list, ask first.
+- **NEXT (2026-11-01):** owed: the list below. Then the feature-sized list, ask first.
 - **The deployed commit always trails `HEAD`**: a deploy's own record is committed after it.
   Docs-only commits past it are not unreleased work, and some rounds ship byte-identical bundles
   (test-only). Check what a later commit touches before reading `git log` as a pending release.
@@ -61,7 +61,7 @@ not send. On PRODUCTION, `localStorage` is confirmed cleared in the verifying br
 rather than assumed. On the DEV server, test projects a check creates are LEFT in place (the user's ruling, 2026-10-17); never clear the dev profile wholesale either (it holds the user's API key and projects). Paid Generate/joinery runs for testing are approved up to 10 per feature
 without asking (the user's ruling, 2026-10-22); ask before an 11th. The key never goes into chat or a committed file. (Generate was once run on production, inv 36; not a precedent.)
 
-**Rollback cost is a schema question.** A build understanding less than the file's version (33)
+**Rollback cost is a schema question.** A build understanding less than the file's version (34)
 refuses the document. Rolling back past a schema bump strands every project saved since;
 export first. A round with no schema change costs nothing to roll back. The library
 round changed the storage *layout*, not the schema: rolling past it loses only projects
