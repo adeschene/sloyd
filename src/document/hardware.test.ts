@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
 import { placementsOf, worldParts } from './tree';
-import { hardwareTotals, hardwareUsedBy, hardwareUseText, holderHardware, holderPlacements, linkedCount } from './hardware';
+import { hardwareTotals, hardwareUsedBy, hardwareUseText, holderHardware, holderPlacements, linkedCount, linkLineText, takesText } from './hardware';
 import { holeFaults } from './holeFaults';
 import type { Board, Definition, HardwareType, HardwareUse, HoleRow, Instance, Shape, SloydDocument, StoredBoard } from './types';
 
@@ -226,5 +226,18 @@ describe('links count per hole (hardware-from-holes spec §4.1)', () => {
   it('linkedCount is count × row count, or 0', () => {
     expect(linkedCount([row(5)], { type: 'h3', count: 3, row: 'r1' })).toBe(15);
     expect(linkedCount([row(5)], { type: 'h3', count: 3 })).toBe(0);
+  });
+});
+
+describe('link and takes copy (hardware-from-holes spec §4.3, §4.4)', () => {
+  const row = (count: number): HoleRow => ({ id: 'r1', count } as HoleRow);
+  const screw = TYPES[2]!;
+  it('the link line says holes, and hole for one', () => {
+    expect(linkLineText(screw, { type: 'h3', count: 1, row: 'r1' }, row(8), 'ROW')).toBe('Screw — 1 per hole × 8 holes = 8 (row: ROW)');
+    expect(linkLineText(screw, { type: 'h3', count: 2, row: 'r1' }, row(1), 'ROW')).toBe('Screw — 2 per hole × 1 hole = 2 (row: ROW)');
+  });
+  it('takes joins per type, as typed, and is empty for none', () => {
+    expect(takesText([{ type: screw, total: 8 }, { type: { ...screw, name: 'Washer' }, total: 2 }])).toBe('Takes 8 Screw, 2 Washer in all');
+    expect(takesText([])).toBe('');
   });
 });

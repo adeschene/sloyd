@@ -125,3 +125,15 @@ export function holderHardware(doc: SloydDocument, target: HardwareTarget): read
 export function hardwareUseText(t: HardwareTotal): string {
   return t.uses.map((l) => `${l.holder}: ${l.each}${l.fromHoles > 0 ? ` (${l.fromHoles} from holes)` : ''}${l.times > 1 ? ` × ${l.times}` : ''}`).join('; ');
 }
+
+/** The Properties link line (hardware-from-holes spec §4.3): `<Type> — <n> per hole × <holes> holes = <total> (row: <holeLine>)`,
+ *  `hole` when the row's count is 1. The product comes from `linkedCount` (the ONE product, inv 55), `rowText` from `holeLine`. */
+export function linkLineText(type: HardwareType, u: HardwareUse, row: HoleRow, rowText: string): string {
+  return `${type.name} — ${u.count} per hole × ${row.count} ${row.count === 1 ? 'hole' : 'holes'} = ${linkedCount([row], u)} (row: ${rowText})`;
+}
+
+/** The Holes panel's total (spec §4.4): `Takes 8 Screw, 2 Washer in all`, per type in the order given (the type name as typed).
+ *  '' for an empty list. */
+export function takesText(rows: readonly { type: HardwareType; total: number }[]): string {
+  return rows.length === 0 ? '' : `Takes ${rows.map((r) => `${r.total} ${r.type.name}`).join(', ')} in all`;
+}

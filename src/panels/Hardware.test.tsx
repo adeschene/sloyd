@@ -181,3 +181,25 @@ describe('the Hardware section on a shaped part (inv 43)', () => {
     expect(useStore.getState().doc.shapes[0]!.hardware).toEqual([{ type: 'h1', count: 7 }]);
   });
 });
+
+describe('link lines (hardware-from-holes spec §4.3)', () => {
+  const row = { id: 'r1', face: 'thickness', along: 'length', acrossFrom: 'min', alongFrom: 'min', across: 3, station: 2, count: 4, pitch: 2, diameter: 0.25, depth: 'through' };
+  const linked = () => plain({ holes: [row as never], hardware: [{ type: 'h2', count: 2, row: 'r1' }, { type: 'h1', count: 1 }] });
+  it('a link is a read-only line with no count field; typed entries stay editable', () => {
+    open({ boards: [linked()] });
+    expect(screen.getByLabelText('Hinge')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Pull')).toBeNull();
+    expect(screen.getByText(/^Pull — 2 per hole × 4 holes = 8 \(row: /)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(1);
+  });
+  it('a type with only a link is still offered in Add hardware', async () => {
+    const user = userEvent.setup();
+    open({ boards: [linked()] });
+    await add(user, 'Pull');
+    expect(hw()).toContainEqual({ type: 'h2', count: 1 });
+  });
+  it('an assembly shows no link lines', () => {
+    open({ boards: [], definitions: [def()], instances: [inst('i1', 'Cabinet')] }, null);
+    expect(screen.queryByText(/per hole/)).toBeNull();
+  });
+});

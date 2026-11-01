@@ -1,9 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useStore } from '../store/store';
 import { HARDWARE_COUNT_MAX } from '../document/hardwareModel';
 import { holderHardware, holderPlacements } from '../document/hardware';
 import type { HardwareTarget } from '../document/hardware';
 import type { HardwareUse } from '../document/types';
+import { linkLineText } from '../document/hardware';
+import { holeLine } from '../document/holeText';
+import { partAt } from '../document/tree';
+import { resolveBoard, shapeMap } from '../document/shapes';
 import { CountField } from './CountField';
 import { EditLock } from './EditLock';
 import { Popover } from './Popover';
@@ -16,7 +20,17 @@ const NONE: readonly HardwareUse[] = [];
  *  on the Shape / Definition as the store decides). Selectors return stored arrays and numbers only (inv 43). Wraps itself
  *  in `EditLock` (inv 47), so the empty-state use needs no caller wrapper. */
 export function Hardware({ target, heading, onNewHardwareType }: { target: HardwareTarget; heading: string; onNewHardwareType: () => void }) {
-  const entries = useStore((s) => { const h = holderHardware(s.doc, target); return h.length === 0 ? NONE : h; });
+  const all = useStore((s) => { const h = holderHardware(s.doc, target); return h.length === 0 ? NONE : h; });
+  const doc = useStore((s) => s.doc);
+  const units = useStore((s) => s.doc.units);
+  // Typed entries are editable; links (a part's own hole rows, schema 36) are read-only lines below them. Filtered in memos, never in a selector.
+  const entries = useMemo(() => all.filter((u) => u.row === undefined), [all]);
+  const links = useMemo(() => (target.kind === 'part' ? all.filter((u) => u.row !== undefined) : []), [all, target]);
+  const board = useMemo(() => {
+    if (links.length === 0 || target.kind !== 'part') return null;
+    const p = partAt(doc, target.id);
+    return p ? resolveBoard(shapeMap(doc), p) : null;
+  }, [doc, links, target]);
   const types = useStore((s) => s.doc.hardwareTypes);
   const places = useStore((s) => holderPlacements(s.doc, target));
   const setHardware = useStore((s) => s.setHardware);
@@ -56,6 +70,11 @@ export function Hardware({ target, heading, onNewHardwareType }: { target: Hardw
             <button onClick={() => setHardware(target, u.type, null)}>Remove</button>
           </div>
         );
+      })}
+      {board && links.map((u) => {
+        const type = types.find((t) => t.id === u.type);
+        const row = board.holes.find((h) => h.id === u.row);
+        return type && row ? <p className="field-note" key={`${u.type}\u0000${u.row}`}>{linkLineText(type, u, row, holeLine(board, row, units))}</p> : null;
       })}
       {entries.length > 0 && places >= 2 && <p className="field-note">Counted once per copy ({places}): {totals} in all.</p>}
       <Popover className="add-hardware" label={<>+ Add hardware<span aria-hidden="true"> ▾</span></>} title="Add hardware" items={menu} />
