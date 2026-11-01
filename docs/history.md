@@ -7855,3 +7855,45 @@ and 13 commits, one deploy planned after chunk 2.
   reworded so each says what to do (disagree, Swap, top, mixing — the last read backwards to someone taking a lip off), the `lip`
   fault reason, and the J-move note's `wider`/`narrower` on a level joint line; DEPLOYED as `babc4b36` (`index-D9VnyaJE.js`, no
   schema change). Full suite 11641 tests (2 todo) across 327 files. Still owed: the by-eye items (fu 644).
+
+## Uneven corners (fu 485, 2026-11-01, branch `uneven`, SCHEMA 35; built, not yet merged or deployed)
+
+The user picked fu 485 ("fu 485 uneven corners") and skipped the questions, so the spec's calls were Claude's; the builder check found
+one contradiction, brought back as §9 item 1 and ruled by the user ("Require odd count"), and the spec was approved as proposed. The case
+is the commonest drawer there is: a flush front taller than its sides. The shop rule settled the geometry: lay the joint out over the
+SHARED span (the shorter part's whole height) and leave the taller part's wood past it plain. Lipped fronts had already built the one J
+span every dovetail reader offsets by, so most of the round was teaching each kind its rule for the plain wood. Built with subagents in two
+chunks (dovetails, schema 35; then box joints, no schema change), 11 tasks planned (nine of code, the records, the browser check), 15 commits of code and tests after the plan (`0e0dd9f6..1d7815e1`), one deploy planned
+after chunk 2.
+
+- **The dovetail risk went first and held.** Task 1 added the margins as `dovetailSpan`'s second source and proved the 1e-9 partition,
+  convex watertight bodies, section caps and edges over 72 cases before any planner code. The one structural worry, a through corner with
+  the TAILS part taller (its k = 0 half-pin socket wall becomes interior), built convex and watertight with no body code.
+- **Margins compared exactly false-refused linked fronts.** The margins are world subtractions, so two identical linked fronts at y = 1.03
+  and y = 20 disagreed by an ulp and refused (88 of 1999 heights). The comparison moved into the generic planner's toleranced tail at 1e-9,
+  which also covered box joints later at no cost (UC-SD4).
+- **One refusal order would have been a dead end.** An All-round drawer with a taller side was told "make it Through first, then Swap",
+  and Through then refused for its stored J lips. The stored-J-lips refusal now runs first and says what actually fixes it (UC-SD2); its
+  wording when the side, not the front, changed is left to the copy review (fu 653).
+- **The spec gave a wrong reason, and the code proved it.** §3.7 said a front dropping below its sides is the drawer's only floor contact.
+  The wood behind the baseline keeps the whole height, so the drawer stood without the plain boxes. The boxes stayed (they are real wood),
+  and the test that bites is a footed drawer standing only on its end plain bands (UC-SD1).
+- **Box joints were where the spec had found its contradiction.** With an even count, the recogniser cannot tell the taller part's flush
+  edge finger from its plain wood, so a front 1/2" above its sides read back with the plain wood at the wrong edge. The ruling makes the
+  taller part notched at BOTH ends of the joint, so the count is odd and every wood end on it is plain. The recogniser's second pass peels
+  every wood end. Task 7 proved it from the inputs over 128 cases before the planner changed, and the oracle had to be stricter than the
+  spec's predicate: an odd segment at the flush board edge also reads by pass 1 (UC-SD5).
+- **Pass 2 reclassifies hand-notched shapes.** Two existing "recognise nothing" fixtures became sets: two differing wood ends hiding a
+  five-set, and an edge notch shifted 1e-6 off the edge. The implementer stopped rather than edit them. The ruling re-pointed both to
+  the spec's reading, each asserting its exact `span`, so an even corner's shifted notch is still caught. A part notched by hand in a
+  peelable pattern now reads as box-jointed, and Refine keeps it. That is the right reading of the shape, and no part that reads today is
+  touched.
+- **Accepted, not fixed: the finger-shaped plain end.** A front 1/2" above 5 1/4" sides at 3/4" fingers reads by pass 1 as eight fingers
+  over its whole height. The cuts are the same and nothing is misplaced; only the printed count and the plain-wood words differ (§9 item 2,
+  inv 61's restated inverse).
+- **The suggested width followed the spec over the plan.** The plan's `w − n·g` suggested off-grid widths, and at 3 1/2" it suggested a
+  width that was itself an even count. It now steps down the grid from the nearest grid width below the typed one (UC-SD6).
+- **Records (Task 10).** Invs 38, 61 and 62 in full and condensed; fu 485 closed; residue fu 646–655 (seven from §11, the copy review
+  owed, the by-eye items owed, the deferred minors); the spec's *Amended (build)* (UC-SD1–SD10, UC-R1–R17) awaits the user's approval.
+  Still to come: the browser check (Task 11), the merge and the deploy. Rolling back past this round to `babc4b36` (schema 34) will refuse
+  every project saved at 35.

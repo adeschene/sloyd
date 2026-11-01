@@ -1,5 +1,7 @@
 # Uneven corners (fu 485) Implementation Plan
 
+Status: EXECUTED subagent-driven 2026-11-01 (Tasks 1–10, every code task reviewed; commits `0e0dd9f6..1d7815e1` and the records), on branch `uneven`; NOT yet merged or deployed (Task 11, the browser check, to come). Build rulings: the spec's *Amended (build)* block (UC-SD1–SD10, UC-R1–R17; awaiting the user's approval).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Box joint the corners and Dovetail the corners (through, half-blind, lipped with `Ends only`) work on a corner where one
@@ -85,6 +87,8 @@ plan gives it its own sentence (Global Constraints). The rule is the spec's; onl
     `; <b> plain at its <J> max edge`, or `; <a> plain at its <J> min edge and <b> at its <J> max edge`.
   - Cut list, a finger set with `span`: today's line with ` over the <J> from <x> to <y> (plain wood beyond),` inserted after
     `at the <dim> <end> end`; its start-edge words are the span's edge.
+    *(Superseded as built, Task 9 ruling: the shipped line is the spec §5.1 form, `… at the <dim> <end> end, over the <J> from <x> to
+    <y> (plain wood beyond); this part has …`, the `;` kept, and each edge reads `… edge of the span`: the spec's Amended (build), UC-SD7.)*
   - Fault reason `plain`: `the plain wood doesn't fit the part`.
 - Every refusal is decided before any mutation. One undo entry per action. Refused while exploded (inv 47) or gesturing.
 - **Dev server:** no `localStorage.clear()`; test projects stay. No paid runs needed.
