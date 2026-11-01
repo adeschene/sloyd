@@ -116,6 +116,23 @@ describe('loading schema 36: hardware links to a part\'s own rows (hardware-from
     expect(b.holes[1]!.id).not.toBe('r1');
     expect(hw(b)).toEqual([{ type: 'h1', count: 2, row: b.holes[0]!.id }]);
   });
+  it('two links naming a duplicated id both resolve to the FIRST row', () => {
+    const b = board0(migrateDocument(v({ boards: [part({ holes: [row('r1'), { ...row('r1'), station: 9 }],
+      hardware: [{ type: 'h1', count: 2, row: 'r1' }, { type: 'h2', count: 1, row: 'r1' }] })] })));
+    expect(b.holes[0]!.id).toBe('r1');
+    expect(b.holes[0]!.station).toBe(1);
+    expect(hw(b)).toEqual([{ type: 'h1', count: 2, row: 'r1' }, { type: 'h2', count: 1, row: 'r1' }]);
+  });
+  // The raw-vs-repaired distinction (final review D1): a duplicate keeps its FIRST id, so it cannot tell them apart; an id
+  // with '/' in it is re-minted (inv 33), so a link naming it exists only against the RAW ids. Mutation check: validate
+  // links against the raw ids and the link survives, naming a row the part does not have.
+  it('a link naming a re-minted id (one with \'/\') is dropped, never left naming a missing row', () => {
+    const b = board0(migrateDocument(v({ boards: [part({ holes: [row('a/b')], hardware: [{ type: 'h1', count: 2, row: 'a/b' }, { type: 'h2', count: 1 }] })] })));
+    expect(b.holes).toHaveLength(1);
+    expect(b.holes[0]!.id).not.toBe('a/b');
+    expect(hw(b)).toEqual([{ type: 'h2', count: 1 }]);
+    expect(hw(b).every((u) => u.row === undefined || b.holes.some((r) => r.id === u.row))).toBe(true);
+  });
   it('CURRENT_VERSION is 36; a v37 file is refused', () => {
     expect(CURRENT_VERSION).toBe(36);
     expect(() => migrateDocument(v({ version: 37 }))).toThrow(DocumentError);

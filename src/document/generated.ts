@@ -576,6 +576,8 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
     bands, cornerRule: c?.cornerRule ?? 'long',
     // A link keeps only a row that came back as it was (hardware-from-holes spec §6): `restoreHoles` returns an untouched row
     // under its ORIGINAL id, every other under a fresh one, so a link naming a changed row is dropped here (carriedSummary says so).
+    // The loader (`validateHardware`) would drop the same dangling entries too; this filter is deliberate belt-and-braces,
+    // so Refine's result is self-consistent BEFORE migrateDocument and linkByRole judge it (final review D2).
     hardware: c ? c.hardware.filter((u) => u.row === undefined || holes.some((r) => r.id === u.row)).map(copyHardwareUse) : [],
   };
 }
