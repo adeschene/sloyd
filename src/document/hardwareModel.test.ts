@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalHardware, mergeHardware, sameHardware, withHardwareTypes, withHardwareUse } from './hardwareModel';
+import { canonicalHardware, copyHardwareUse, mergeHardware, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from './hardwareModel';
 import { createBoard, createDocument } from './document';
 import { sameShared } from './links';
-import type { HardwareType } from './types';
+import type { Board, HardwareType, HoleRow, SloydDocument } from './types';
 
 describe('hardwareModel', () => {
   it('canonicalHardware keeps the first entry per type, sorted', () => {
@@ -34,5 +34,65 @@ describe('hardwareModel', () => {
   it('sameShared sees hardware', () => {
     expect(sameShared(createBoard(), createBoard({ hardware: [{ type: 'a', count: 1 }] }))).toBe(false);
     expect(sameShared(createBoard(), createBoard())).toBe(true);
+  });
+});
+
+const hole = (id: string): HoleRow => ({ id }) as HoleRow;
+const docOf = (p: Partial<SloydDocument>): SloydDocument => ({ ...createDocument(), ...p }) as unknown as SloydDocument;
+
+describe('hardware links (row)', () => {
+  it('canonicalHardware keeps a typed entry and links of one type', () => {
+    expect(canonicalHardware([{ type: 's', count: 1, row: 'r2' }, { type: 's', count: 5 }, { type: 's', count: 2, row: 'r1' }]))
+      .toEqual([{ type: 's', count: 5 }, { type: 's', count: 2, row: 'r1' }, { type: 's', count: 1, row: 'r2' }]);
+    expect(canonicalHardware([{ type: 's', count: 2, row: 'r1' }, { type: 's', count: 9, row: 'r1' }])).toEqual([{ type: 's', count: 2, row: 'r1' }]);
+  });
+  it('withHardwareUse leaves links alone', () => {
+    const base = [{ type: 's', count: 5 }, { type: 's', count: 2, row: 'r1' }];
+    expect(withHardwareUse(base, 's', 7)).toEqual([{ type: 's', count: 7 }, { type: 's', count: 2, row: 'r1' }]);
+    expect(withHardwareUse(base, 's', null)).toEqual([{ type: 's', count: 2, row: 'r1' }]);
+  });
+  it('withHardwareLink adds, edits and removes one link', () => {
+    const base = [{ type: 's', count: 5 }];
+    const added = withHardwareLink(base, 's', 'r1', 2);
+    expect(added).toEqual([{ type: 's', count: 5 }, { type: 's', count: 2, row: 'r1' }]);
+    const edited = withHardwareLink(added, 's', 'r1', 4);
+    expect(edited).toEqual([{ type: 's', count: 5 }, { type: 's', count: 4, row: 'r1' }]);
+    expect(withHardwareLink(edited, 's', 'r1', null)).toEqual([{ type: 's', count: 5 }]);
+  });
+  it('copyHardwareUse keeps row when present and adds no key when absent', () => {
+    expect(copyHardwareUse({ type: 's', count: 1, row: 'r' })).toEqual({ type: 's', count: 1, row: 'r' });
+    expect('row' in copyHardwareUse({ type: 's', count: 1 })).toBe(false);
+  });
+  it('mergeHardware refuses a linked entry', () => {
+    expect(() => mergeHardware([{ type: 's', count: 1, row: 'r' }], [])).toThrow('mergeHardware: a linked entry on a container');
+    expect(() => mergeHardware([], [{ type: 's', count: 1, row: 'r' }])).toThrow();
+  });
+  describe('pruneHardwareLinks', () => {
+    const link = { type: 's', count: 2, row: 'r1' };
+    it('drops a board link naming a missing row', () => {
+      const b = createBoard({ holes: [hole('r2')], hardware: [{ type: 's', count: 1 }, link] });
+      const out = pruneHardwareLinks(docOf({ boards: [b] }));
+      expect((out.boards[0] as Board).hardware).toEqual([{ type: 's', count: 1 }]);
+    });
+    it('drops a Shape link naming a missing row of the Shape', () => {
+      const shape = { ...createBoard({ holes: [hole('r2')], hardware: [link] }), id: 'sh1' };
+      const out = pruneHardwareLinks(docOf({ shapes: [shape as never] }));
+      expect(out.shapes[0]!.hardware).toEqual([]);
+    });
+    it('prunes a board inside a definition', () => {
+      const b = createBoard({ holes: [], hardware: [link] });
+      const d = { id: 'd1', boards: [b], instances: [], hardware: [] };
+      const out = pruneHardwareLinks(docOf({ definitions: [d] }));
+      expect((out.definitions[0]!.boards[0] as Board).hardware).toEqual([]);
+    });
+    it('returns the same object when nothing dangles, and keeps resolving boards', () => {
+      const b = createBoard({ holes: [hole('r1')], hardware: [link] });
+      const doc = docOf({ boards: [b], definitions: [{ id: 'd1', boards: [createBoard({ hardware: [{ type: 's', count: 1 }] })], instances: [], hardware: [] }] });
+      expect(pruneHardwareLinks(doc)).toBe(doc);
+      const dirty = docOf({ boards: [b, createBoard({ holes: [], hardware: [link] })] });
+      const out = pruneHardwareLinks(dirty);
+      expect(out).not.toBe(dirty);
+      expect(out.boards[0]).toBe(b);
+    });
   });
 });
