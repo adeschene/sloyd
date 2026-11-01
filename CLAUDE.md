@@ -527,7 +527,7 @@ changes.
     box joints refuse; a cut or hole reaching a ZONE refuses on add or edit, EXCEPT a cut running straight through along the run (`cutRunsThrough`);
     the checks read it as `realBodied` (inv 38). **Featured (fu 498): the joint's kept wood intersects the features' kept wood; an angle
     cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate** (the planner after each move, the slab from
-    the PLAN; the store zone by zone, an edit refused only for an ADDED hit); the slab: a lapped PINS entry's `lap` at its outside face; an overlap a later edit causes is KEPT and noted (`jointOverlapNotes`), a re-plan over it refuses.
+    the PLAN; the store zone by zone, an edit refused only for an ADDED hit); the slab: a lapped PINS entry's `lap` at its outside face; an overlap a later edit causes is KEPT and noted (`jointOverlap.ts`), a re-plan over it refuses.
     Re-plan keeps the stored count, pin width, tail side and kind. Joinery leaves its size and place alone AND skips a pocket reaching its zone; Refine keeps it
     (and its assembly) whole, Repair never changes it (`cornerJointed`, `changedDovetailed`). **Half-blind:** the hook `JointKind.inset`, **step 3a** (before any end moves);
     **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the

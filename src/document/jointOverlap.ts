@@ -16,20 +16,31 @@ import { fingerJointZones } from './boxJoints';
 import { dovetailOverlapNote } from './dovetailText';
 import { boxOverlapNote } from './boxJointText';
 
-/** The notes for `b` (part-local): `dovetails` for its Dovetails section, `box` for its Cuts section; empty when clear. */
-export function jointOverlapNotes(b: Board, bandTypes: readonly BandType[]): { dovetails: string[]; box: string[] } {
-  const lines = (zones: readonly JointZone[], say: (f: ClearKind, dim: Dimension, end: CutFrom) => string): string[] => {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const z of zones) {
-      for (const n of notClear(b, [z], bandTypes)) {
-        const key = `${n.kind}|${n.id}|${z.dim}|${z.end}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        out.push(say(n.kind, z.dim, z.end));
-      }
+/** One kind's lines: each zone of `zones` judged alone (`notClear`), deduped on kind | id | dim | end. */
+function lines(b: Board, zones: readonly JointZone[], bandTypes: readonly BandType[], say: (f: ClearKind, dim: Dimension, end: CutFrom) => string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const z of zones) {
+    for (const n of notClear(b, [z], bandTypes)) {
+      const key = `${n.kind}|${n.id}|${z.dim}|${z.end}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(say(n.kind, z.dim, z.end));
     }
-    return out;
-  };
-  return { dovetails: lines(dovetailJointZones(b), dovetailOverlapNote), box: lines(fingerJointZones(b), boxOverlapNote) };
+  }
+  return out;
+}
+
+/** `b`'s dovetail notes (part-local), for its Dovetails section; empty when clear. Only the dovetail zones are judged
+ *  (final review item 7: each panel computes its own half). */
+export const dovetailOverlapNotes = (b: Board, bandTypes: readonly BandType[]): string[] =>
+  lines(b, dovetailJointZones(b), bandTypes, dovetailOverlapNote);
+
+/** `b`'s box-joint notes (part-local), for its Cuts section; empty when clear. Only the finger zones are judged. */
+export const boxOverlapNotes = (b: Board, bandTypes: readonly BandType[]): string[] =>
+  lines(b, fingerJointZones(b), bandTypes, boxOverlapNote);
+
+/** Both halves at once. No production caller (each panel reads its own half); kept for the tests, which assert both. */
+export function jointOverlapNotes(b: Board, bandTypes: readonly BandType[]): { dovetails: string[]; box: string[] } {
+  return { dovetails: dovetailOverlapNotes(b, bandTypes), box: boxOverlapNotes(b, bandTypes) };
 }

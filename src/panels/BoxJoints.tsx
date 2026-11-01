@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { worldParts } from '../document/document';
 import type { Board } from '../document/document';
-import { jointOverlapNotes } from '../document/jointOverlap';
+import { boxOverlapNotes } from '../document/jointOverlap';
 import { defaultFingerWidth, boxJointPlan } from '../document/boxJoints';
 import { BOX_BUTTON, BOX_FIELD_WIDTH, BOX_HEADING, BOX_SWAP } from '../document/boxJointText';
 import { DimensionField } from './DimensionField';
@@ -56,11 +56,11 @@ export function BoxJointsSection({ ids }: { ids: string[] }) {
 /**
  * The box-joint kept-overlap notes (joints on featured parts spec §4.2, §6), in the single-part Cuts section above its list:
  * box joints have no single-part section, and a finger set IS cuts. A note per feature a later edit brought into a fingered
- * end (`jointOverlapNotes`); nothing when clear.
+ * end (`boxOverlapNotes`); nothing when clear.
  */
 export function BoxJointOverlapNotes({ board }: { board: Board }) {
   const bandTypes = useStore((s) => s.doc.bandTypes);
   // Computed here, never in a selector (a fresh array from a selector loops React, inv 55).
-  const lines = useMemo(() => jointOverlapNotes(board, bandTypes).box, [board, bandTypes]);
+  const lines = useMemo(() => boxOverlapNotes(board, bandTypes), [board, bandTypes]);
   return <>{lines.map((line, i) => <p key={i} className="field-note" role="status">{line}</p>)}</>;
 }

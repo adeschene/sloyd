@@ -471,11 +471,12 @@ src/
 │   │                     from cornerText.ts). Imports neither dovetails.ts nor boxJoints.ts nor cornerPlan.ts (cornerPlan.ts and dovetails.ts
 │   │                     import its values, call-time only); no → units edge (no length text); jointClear.test.ts, jointClear.throws.test.ts
 │   │                     (the two judges mocked to throw: its own file)
-│   ├── jointOverlap.ts   the KEPT-overlap notes (joints on featured parts spec §4.2, Task 6): jointOverlapNotes — one line per feature per
+│   ├── jointOverlap.ts   the KEPT-overlap notes (joints on featured parts spec §4.2, Task 6): dovetailOverlapNotes / boxOverlapNotes (each
+│   │                     panel computes only its own half; jointOverlapNotes, both at once, has no production caller) — one line per feature per
 │   │                     jointed end a later edit (a resize, a stretch) brought it into, judged ZONE BY ZONE through notClear over
 │   │                     dovetailJointZones / fingerJointZones (a J strip's line deduped onto its entry's dim/end; a pathless swept
 │   │                     profile listed at every end); words dovetailOverlapNote / boxOverlapNote. Its own leaf so jointClear.ts imports
-│   │                     neither zone home; read by Dovetails.tsx (DovetailsPart) and BoxJoints.tsx (BoxJointOverlapNotes, in Properties'
+│   │                     neither zone home; read by Dovetails.tsx (DovetailsPart, dovetailOverlapNotes) and BoxJoints.tsx (BoxJointOverlapNotes, boxOverlapNotes, in Properties'
 │   │                     Cuts section); no → units edge (no length text); jointOverlap.test.ts
 │   ├── featureRegions.ts joinery's shaped-feature tests (inv 41, chunk 2): shapedFeatures, featureMeetsBox, featureTouchesEnd, runsOutThrough, crossSectionOverlaps; curves.ts `rectOverlapsWaste` (open) / `wasteOnSegment`, sweep.ts `sweptWasteMeetsBox` (conservative box form), profiles.ts `PROFILE_KEYS`; bandRegions (chunk 3, P9/P10: each band's strip, the TYPE's thickness in from its side × the full run × the thickness, as stored; thickness-0 tape null; a missing type skipped — also `sites.ts`' inset clearance); featureRegions.test.ts
 │   ├── sweep.ts          THE place a swept profile becomes geometry (b1, Q3, inv 48): sweptPlan/sweptPieces (skeleton faces × the kept
@@ -946,7 +947,7 @@ src/
 │                     Holes panel does, R15); CamJointReadout (fit again, fu 602: in the single-part panel after StretcherReadout, the stale line from camJointStaleFits, memo on `s.doc`); on a fit or a tie the section's button reads `Fit the joint again` and Cam face and Fittings hide; CamJoint.test.tsx (the link notes stubbed, R16);
 │                     BoxJoints (box joints §4, inv 61): BoxJointsSection (in the multi-selection panel for two or more parts, inside its EditLock:
 │                     Finger width, Swap fingers, `Box joint the corners`, the notes held in section state); BoxJointOverlapNotes (joints on featured
-│                     parts: the kept-overlap lines, `jointOverlapNotes(…).box` in a memo, rendered by Properties between the Cuts heading and
+│                     parts: the kept-overlap lines, `boxOverlapNotes(…)` in a memo, rendered by Properties between the Cuts heading and
 │                     the cut rows; nothing when clear); PartDiagram's fingerNotes;
 │                     Dovetails (dovetails §4, inv 62): DovetailsSection (in the multi-selection panel for two or more parts, after Box joints,
 │                     inside its EditLock: Slope — a DimensionField with the `1 :` prefix, a plain decimal parse, its range the planner's
@@ -957,7 +958,7 @@ src/
 │                     disabled only while a field fails to parse (the Lap field only unless Through; the Lip field only under Lipped or As they are); the store's refusal as the alert, the planner's notes held in section
 │                     state) and DovetailsPart (the single-part section after Round tenons, only on a dovetailed part: each dovetail's
 │                     cut-list line, a note per fault, Remove; joints on featured parts: the kept-overlap lines under the heading, `role="status"`,
-│                     `jointOverlapNotes(…).dovetails` in a memo over [board, bandTypes], never a selector); DovetailBench (the bench pair on the cut list sheet, spec §5.2: figure A the
+│                     `dovetailOverlapNotes(…)` in a memo over [board, bandTypes], never a selector); DovetailBench (the bench pair on the cut list sheet, spec §5.2: figure A the
 │                     tail board's face, figure B the pin board's end grain, side by side, each FIG_SHARE of the row with a viewBox FIG_W
 │                     wide, so a label renders at PartDiagram's size; one scale; the FULL chain only when every label sits on its own span,
 │                     on one row or two tiers, else SINGLE-VALUE mode — each distinct value once at its first span, ticks at every bound,

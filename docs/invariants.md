@@ -1880,7 +1880,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         `boxRemoveFirst` (`<part> has box joints — remove them first.`). An edit of a set's OWN cut stays exempt and can still break
         recognition (fu 658).
       - **A feature a later edit brings into a finger zone is KEPT** (a resize, a stretch), its geometry the intersection, and noted
-        in Properties' Cuts section (`BoxJointOverlapNotes`, `jointOverlapNotes`: `<Feature> reaches the box joints at the <dim> <end>
+        in Properties' Cuts section (`BoxJointOverlapNotes`, `boxOverlapNotes`: `<Feature> reaches the box joints at the <dim> <end>
         end.`); a re-plan over it refuses (JF-SD3). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
         a box-jointed part stays allowed (fu 662). The two orders' equality is not yet pinned for box joints (fu 663). Follow-ups 486
         (narrowed), 656–663.
@@ -2338,7 +2338,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         same through the flag flips; pinned). Panels: the select's alert, or a typed field's own error (the refused text and focus kept,
         Escape restores the stored value, inv 5).
       - **Kept overlaps:** a feature a later edit (a resize, a stretch) brings into a zone is KEPT, never clamped, its geometry the
-        intersection, and the part's Dovetails section notes it (`jointOverlapNotes`, `jointOverlap.ts`, a leaf: one line per feature
+        intersection, and the part's Dovetails section notes it (`dovetailOverlapNotes`, `jointOverlap.ts`, a leaf: one line per feature
         per jointed end, judged zone by zone, a J strip's line deduped onto its entry's `dim`/`end`, a pathless swept profile at every
         end; `<Feature> reaches the dovetails at the <dim> <end> end.`, `dovetailOverlapNote`; computed in a memo, never a selector). The
         readers on a kept overlap: edges on the surface, watertight, the drawings (every drawn segment on the part's edges) and the cut
