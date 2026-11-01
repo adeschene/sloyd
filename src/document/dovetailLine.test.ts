@@ -233,6 +233,14 @@ describe('dovetailLine: lipped (lipped fronts spec §5, Task 6, Global Constrain
   it('all round: both width edges', () => {
     expect(withEdges('all')).toBe(`${BASE} and along both width edges.`);
   });
+  it('a J lip on the part\'s J MIN face reads its min edge (hand-built lipEdges min)', () => {
+    const doc = dovetailed();
+    const plan = dovetailPlan(doc, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false, joint: 'lipped', lipEdges: 'ends-top' });
+    if (typeof plan === 'string') throw new Error(plan);
+    const front = part(applyDovetails(doc, plan), 'f');
+    const flipped = { ...front, dovetails: front.dovetails!.map((d) => ({ ...d, lipEdges: 'min' as const })) };
+    expect(dovetailLine(flipped, flipped.dovetails!.find((x) => x.end === 'max')!, IMPERIAL)).toBe(`${BASE} and along its width min edge.`);
+  });
   it('ends only: unchanged', () => {
     expect(withEdges('ends')).toBe(`${BASE}.`);
   });

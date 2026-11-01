@@ -120,6 +120,19 @@ describe('the Dovetails section (spec §4)', () => {
     expect(s().past.length).toBe(1);
   });
 
+  it('a typed Lip and All round reach the store: lip 0.5 on the entries, lipEdges both on the pins', async () => {
+    const user = userEvent.setup();
+    open(drawer(), ...ALL);
+    await user.selectOptions(screen.getByLabelText('Joint'), 'lipped');
+    await user.type(screen.getByLabelText('Lip'), '1/2');
+    await user.selectOptions(screen.getByLabelText('Lip edges'), 'all');
+    await user.click(button());
+    const front = worldParts(s().doc).find((b) => b.name === 'Front')!;
+    expect(front.dovetails!.map((d) => [d.lip, d.lipEdges])).toEqual([[0.5, 'both'], [0.5, 'both']]);
+    const side = worldParts(s().doc).find((b) => b.name === 'Side left')!;
+    expect(side.dovetails!.every((d) => d.lip === 0.5)).toBe(true);
+  });
+
   it('is not shown for a single part', () => {
     open(drawer(), 'Front');
     expect(screen.queryByRole('button', { name: 'Dovetail the corners' })).toBeNull();

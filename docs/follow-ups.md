@@ -8989,7 +8989,11 @@ spec's list: one stored edge on a horizontal joint line, a top-lipped part since
 pins cut-list line `Lipped half-blind dovetails — …; this part has the pins, their narrow ends behind a <lap> lap on its thickness
 <outside> face; a <lip> lip past the joint, rabbeted <T − lap> deep on its thickness <inside> face at this end<edges>.` with `<edges>`
 `''`, ` and along its <J> <min|max> edge` or ` and along both <J> edges`; the tails line's head `Lipped half-blind dovetails`; the Plans
-callout head (`featureKeys.ts`) `Lipped half-blind dovetails, <N> tails, 1:<s>, <lap> lap, <lip> lip`.
+callout head (`featureKeys.ts`) `Lipped half-blind dovetails, <N> tails, 1:<s>, <lap> lap, <lip> lip`; and (final review) the success-note height line
+`<part> is now <x> taller.` / `<x> shorter.` (`cornerText.ts` `cornerHeightLine`, through the kind's optional `CornerCopy.height`), right after
+that part's length line, for each jointed part whose size along the joint-line axis changed (Ends and top +lip, All round +2·lip; back to
+the box on Half-blind / Through / Ends only). Note for the user: a one-corner Half-blind or Through on a J-lipped front reads the mixing
+sentence (`… must be lipped too.`) to someone who is removing the lip.
 **Status:** open (owed to the user; the half-blind round's review, fu 518, was Claude's at the user's request).
 
 **644. Lipped fronts: the browser check's by-eye items (owed to the user).** From the plan's Task 12 and the ledger: the lip on the ends
@@ -9000,7 +9004,7 @@ on it (accepted by the spec, §10). Outcomes go in `docs/browser-verification-li
 **Status:** open (by eye, the user's).
 
 **645. Lipped fronts: the build's deferred minors (the SDD ledger, by task).** The final review marks DONE what it fixes.
-- **Task 1.** Duplicate import lines in `dovetailGeometry.test.ts` (~99–101) and `dovetails.test.ts` (~524–526); the socket-span
+- **Task 1.** (The module-map `dovetailRun` item: already done, found by the final review.) Duplicate import lines in `dovetailGeometry.test.ts` (~99–101) and `dovetails.test.ts` (~524–526); the socket-span
   mutation (sockets from `E`, half-blind's) is caught only by the two hand-derived span tests (the volume tests cannot see waste in the
   rabbet's air).
 - **Task 2.** `document.v34.test.ts`' "loads as its v33 self" compares through one code path (byte parity is covered by the v26/v27
@@ -9009,8 +9013,8 @@ on it (accepted by the spec, §10). Outcomes go in `docs/browser-verification-li
   `dovetailText.ts` (~788) `len`'s error message still says "a half-blind layout needs the units"; `dovetailCornerStyle` runs ~5× per
   corner (pure, cheap; a per-corner cache would make "ONE answer" literal; cf. fu 521 (3)); `dovetailFixtures.ts`' `expectLipRabbet`
   duplicates the tail of `dovetailGeometry.test.ts`' `expectLipped`.
-- **Task 4.** The store's lipped undo test cannot see a dropped lip (Auto = the typed 0.25; use a distinctive typed lip, 0.5, and
-  assert it), and the panel's own lip pass-through has no failing-if-dropped test; `Dovetails.tsx` writes the "Lip enabled" rule twice
+- **Task 4.** DONE (final review): the store and panel lip/lipEdges pass-through tests. (Was: the store's lipped undo test cannot see a dropped lip (Auto = the typed 0.25; use a distinctive typed lip, 0.5, and
+  assert it), and the panel's own lip pass-through has no failing-if-dropped test.) Open: `Dovetails.tsx` writes the "Lip enabled" rule twice
   (one `lipOn` constant); the Lip field alone in its row is fu 644's.
 - **Task 5.** The slab test matches bounds with exact `===` on computed floats (ulp-fragile on other fixtures); `designCheck.ts` derives
   the lip as `dovetailRun(d) − depth` rather than reading it.
@@ -9020,12 +9024,12 @@ on it (accepted by the spec, §10). Outcomes go in `docs/browser-verification-li
   "beside the damage" / "nothing to repair" tests may not bite (add a `changedDovetailed`-ignores-lip mutation); the lipped drawer builder
   is copied across four test files (a shared fixture in `dovetailFixtures.ts`); `stretch.test.ts` (~128) throws at describe time on a
   planner failure.
-- **Task 8.** The `dovetailLine` and bench span readings are reachable by no document (only tails entries reach them, and a tails entry
+- **Task 8.** (The inv 62 stale phrase: already done, found by the final review.) The `dovetailLine` and bench span readings are reachable by no document (only tails entries reach them, and a tails entry
   never shares J lips); they stay as the ONE span, pinned at the whole J.
 - **Task 9.** The `lipsDisagree` backstop and the Shape `sigOf` J-size half are untested (unreachable past `agree` / no meaningful
   fixture); the narrow pins trial reads the J span inline (duplicates `spanOn`); step 4b's `!==` skip is not load-bearing (an always-move
   mutation passes, `resizeEnd(…, 0)` changing nothing), kept as a guard; the planner's pins `narrow` trial at the planned J size cannot be
   observed (the tails trial always decides first), kept for correctness; `on the ends and one edge` is fu 643's.
 - **Task 10.** `dovetailText.ts`' `LIP_EDGES` constants sit between `DOVETAIL_LIP_PARSE`'s doc comment and its constant; the `<edges>`
-  min-edge branch (`dovetailText.ts` ~122) is unpinned; no RED run was recorded (mutations shown instead).
+  min-edge branch is pinned (DONE, final review, `dovetailLine.test.ts`); no RED run was recorded (mutations shown instead).
 **Status:** open (record-only).

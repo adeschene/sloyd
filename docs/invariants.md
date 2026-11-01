@@ -2064,7 +2064,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       - **Zone:** `dovetailRun` back from the end (the joint and the end rabbet); a J-lipped part appends each J strip (`L` wide,
         the whole run and thickness) AFTER the per-entry zones (index-by-entry callers, `dovetailCutRefusal` and `stretchPart`, are
         unaffected), and **a cut or hole meeting a J strip refuses with NO run-through exemption** (a groove along it would breach the
-        lip). Readers follow: the store's cut and hole refusals, joinery's pocket skip (`recipes.ts`, through `dovetailCutRefusal`),
+        lip). The J-strip ZONES come from the part's first STORED J-lipped pins entry, the J rabbets from the first BUILT one; the
+        `lip` fault makes them agree on every document that builds, and a faulted part refuses more, not less. Readers follow: the store's cut and hole refusals, joinery's pocket skip (`recipes.ts`, through `dovetailCutRefusal`),
         `stretchPart`'s `dovetailsAcross`, and the drawing's callout tagging (`drawing.ts` `jointZones`: each J strip under the J-rabbet
         source's tag).
       - **The planner** (`cornerPlan.ts`; box joints implement none of these, so their plans are byte for byte as before): the

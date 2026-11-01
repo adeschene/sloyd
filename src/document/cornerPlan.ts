@@ -75,6 +75,8 @@ export interface CornerCopy<F extends string> {
   linkSplit(parts: readonly string[]): string;
   ignored(part: string): string;
   length(part: string, delta: number, units: Units): string;
+  /** A part whose size along the joint-line world axis changed (the J move, step 4b): optional, for a kind with `jLips`. */
+  height?(part: string, delta: number, units: Units): string;
   /** A part whose corners would give it two different J moves (lipped fronts spec §3.5): optional, for a kind with `jLips`
    *  (the kind's `agree` refuses those cases first, so it is a backstop). */
   lipsDisagree?(part: string): string;
@@ -580,6 +582,12 @@ export function planCorners<P, F extends string>(
     const d = axisDimensions(b)[endsOf.get(b.id)![0]!.k]!;
     const delta = parts.get(b.id)![d] - b[d];
     if (Math.abs(delta) > EPS) lengths.push(copy.length(nameOf(b), delta, doc.units));
+    const J = jMoves.get(b.id)?.J;
+    if (J !== undefined && copy.height) {
+      const jd = axisDimensions(b)[J]!;
+      const dj = parts.get(b.id)![jd] - b[jd];
+      if (Math.abs(dj) > EPS) lengths.push(copy.height(nameOf(b), dj, doc.units));
+    }
   }
   const ignored = sel.filter((b) => !endsOf.has(b.id)).map((b) => copy.ignored(nameOf(b)));
 

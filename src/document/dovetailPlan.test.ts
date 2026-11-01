@@ -1317,6 +1317,28 @@ function lyingCorner(): Board[] {
   ];
 }
 
+describe('lips on the edges: the height line (final review)', () => {
+  const notesOf = (doc: SloydDocument, opts: Partial<DovetailOptions>) => ok(dovetailPlan(doc, DRAWER_IDS, { ...LIPPED, ...opts })).notes;
+  const lines = (notes: string[], name: string) => notes.filter((n) => n.startsWith(`${name} is now`));
+  it('Ends and top: the front is 1/4" taller, right after its length line; All round: 1/2"', () => {
+    const top = lines(notesOf(docOf(drawerParts()), { lipEdges: 'ends-top' }), 'Front');
+    expect(top[0]).toMatch(/^Front is now .* longer\.$/);
+    expect(top[1]).toBe('Front is now 1/4" taller.');
+    expect(lines(notesOf(docOf(drawerParts()), { lipEdges: 'all' }), 'Front')[1]).toBe('Front is now 1/2" taller.');
+    expect(lines(notesOf(docOf(drawerParts()), { lipEdges: 'ends' }), 'Front').some((n) => /taller|shorter/.test(n))).toBe(false);
+  });
+  it('converting to Half-blind brings it back: shorter', () => {
+    const doc = topDrawer();
+    expect(lines(ok(dovetailPlan(doc, DRAWER_IDS, HB)).notes, 'Front')).toContain('Front is now 1/4" shorter.');
+  });
+  it('a through / half-blind run reports no height', () => {
+    for (const joint of ['through', 'half-blind'] as const) {
+      // (a half-blind run's sides get a length 'shorter' line; the height lines are the 'taller' ones, and none ends 'shorter' on Front/Back)
+      expect(notesOf(docOf(drawerParts()), { joint }).some((n) => /taller/.test(n) || /^(Front|Back) is now .* shorter/.test(n))).toBe(false);
+    }
+  });
+});
+
 describe('lips on the edges: converting (spec §3.5 L4; Review Focus 1, 2)', () => {
   it('keep with only a new slope: the edges kept, no size or position moves by more than 1e-9 (Review Focus 1)', () => {
     for (const opts of [{}, { lipEdges: 'all' as const }]) {

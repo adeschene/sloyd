@@ -152,6 +152,13 @@ describe('dovetailCorners, lipped (lipped fronts spec §4)', () => {
     expect(snap()).toBe(after);
   });
 
+  it('a TYPED lip and All round are stored: lip 0.5 on every entry, lipEdges both on the pins (a dropped argument fails)', () => {
+    expect(s().dovetailCorners(IDS, 8, null, false, 'lipped', null, 0.5, 'all')).toBeNull();
+    for (const id of IDS) expect(part(id).dovetails!.every((d) => d.lip === 0.5)).toBe(true);
+    for (const id of ['f', 'b']) expect(part(id).dovetails!.map((d) => d.lipEdges)).toEqual(['both', 'both']);
+    for (const id of ['l', 'r']) expect(part(id).dovetails!.every((d) => !('lipEdges' in d))).toBe(true);
+  });
+
   it('refuses a lip that is not more than 0 with the parse sentence, and does nothing while exploded', () => {
     expectRefused(() => s().dovetailCorners(IDS, 8, null, false, 'lipped', null, 0), DOVETAIL_LIP_PARSE);
     s().setExplode(1);

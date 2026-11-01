@@ -17,7 +17,7 @@ import { formatLength, type Units } from '../units/length';
 export {
   NO_CORNER as DOVETAIL_NO_CORNER, cornerIgnored as dovetailIgnored, cornerHeights as dovetailHeights,
   cornerTwoCorners as dovetailTwoCorners, cornerContainers as dovetailContainers, cornerLinkedMate as dovetailLinkedMate,
-  cornerLengthLine as dovetailLengthLine,
+  cornerLengthLine as dovetailLengthLine, cornerHeightLine as dovetailHeightLine,
 } from './cornerText';
 
 /** The slope as the user reads it: `1:8`. */
