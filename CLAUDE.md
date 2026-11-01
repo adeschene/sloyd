@@ -583,7 +583,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 
 - **Feature-sized (need a spec):** every feature round's residue, each number with its ask-first marks: `docs/follow-ups.md`, "Feature-sized set (moved from CLAUDE.md)". Ask first for any marked so.
-- **Owed to the user, not code** (by eye, a real print, paid runs; new: 653, 654) and the cosmetic 33: `docs/follow-ups.md`, "Owed to the user (index)".
+- **Owed to the user, not code** (by eye, a real print, paid runs; new: 654) and the cosmetic 33: `docs/follow-ups.md`, "Owed to the user (index)".
 - **Open by decision:** ask first: 349, 389, 413, 417, 429, 433; do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
 - **Open, per round:** the triage by round, splayed legs through uneven corners, with its ask-first and by-eye marks: `docs/follow-ups.md`, "Open, per round (index)".
 - **Read before touching:** 26a before the viewport (software GL hides shader behaviour); invs 38, 41 and fu 180–206

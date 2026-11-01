@@ -29,16 +29,16 @@ export const boxTooShort = (a: string, b: string, width: number, units: Units) =
   `${a} and ${b} are too narrow for five ${formatLength(width, units)} fingers — try narrower fingers.`;
 /** An uneven corner whose layout has an EVEN count (uneven corners spec §4.2, the user's ruling 2026-11-01: `hi`, the
  *  taller part, is notched at both edges of the shared span, so `N` must be odd), with the suggested width `suggested`, the
- *  nearest grid width below the typed one that gives an odd count (draft, copy review owed). */
+ *  nearest grid width below the typed one that gives an odd count (copy reviewed, fu 653). */
 export const boxOddCount = (a: string, b: string, hi: string, lo: string, suggested: number, units: Units) =>
   `${a} and ${b} need an odd number of fingers, so ${hi} can hold ${lo}'s fingers at both edges; try ${formatLength(suggested, units)} fingers.`;
-/** `boxOddCount` when no grid width down to 1/4" (6 mm) gives an odd count (draft, copy review owed). */
+/** `boxOddCount` when no grid width down to 1/4" (6 mm) gives an odd count (copy reviewed, fu 653). */
 export const boxOddCountAny = (a: string, b: string, hi: string, lo: string) =>
   `${a} and ${b} need an odd number of fingers, so ${hi} can hold ${lo}'s fingers at both edges; try a different finger width.`;
 /** A success note line per uneven corner when Swap fingers was asked (uneven corners spec §4.2): its phase is fixed, so
- *  it keeps its fingers (draft, copy review owed). */
+ *  it keeps its fingers (copy reviewed, fu 653). */
 export const boxSwapKept = (a: string, b: string, hi: string, lo: string) =>
-  `${a} and ${b} keep their fingers: ${hi}'s notches hold ${lo}'s fingers at the edge.`;
+  `Swap fingers left ${a} and ${b} as they are: ${hi}'s notches have to hold ${lo}'s edge fingers.`;
 /** A cut in a jointed end's corner region that does not run through it (spec §3.5). */
 export const boxCutInTheWay = (part: string) => `${part} has a cut where the fingers go — remove it first.`;
 /** A hole row touching a jointed end's corner region (spec §3.5). */

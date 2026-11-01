@@ -440,7 +440,7 @@ describe('dovetailPlan: refusals (each leaves the document unchanged)', () => {
   it('different heights along the joint', () => {
     // Uneven corners Task 3: a side 1" shorter is an uneven corner now (it plans); a staggered one is what still refuses.
     refuses(docOf(drawerParts().map((b) => (b.id === 'l' ? { ...b, position: [0, -0.5, 0] as Vec } : b))), DRAWER_IDS,
-      'Front and Side left must line up along the joint: one of them has to cover the other\'s whole height.');
+      'Front and Side left each run past the other along the joint; one of them has to cover the other\'s whole height.');
   });
 
   it('one end meeting two parts', () => {
@@ -1428,7 +1428,7 @@ describe('lips on the edges: the heights test (spec §3.5)', () => {
     expect(typeof dovetailPlan(doc, DRAWER_IDS, DEFAULTS)).toBe('object');
     // New top lips on a taller front refuse, the document untouched (uneven corners spec §3.5).
     const taller = docOf(drawerParts().map((b) => (b.id === 'f' ? { ...b, width: 6.25 } : b)));
-    expectRefusal(taller, ['f', 'l'], "Front stands past Side left along the joint; for lips on its top or bottom, make it the sides' height first, or choose Ends only.", LIPPED_TOP);
+    expectRefusal(taller, ['f', 'l'], "Front stands past Side left along the joint; for lips on its top or bottom, make it Side left's height first, or choose Ends only.", LIPPED_TOP);
     // The top-lipped drawer with its lipEdges taken off (an ends-only lip stored, the Front and Back still 6.25 tall): Ends only
     // on a taller front plans (spec §3.5), the 1/4" left plain above the joint.
     const stripped: SloydDocument = {
@@ -1716,8 +1716,8 @@ describe('uneven corners (fu 485; uneven corners spec §3.1, §3.2, §3.4): thro
 
   it('staggered (the Front up 1/2", Side left down 1/2"): the staggered sentence, the document untouched', () => {
     const doc = drawerWith({ f: { position: [0.75, 0.5, 0] }, l: { position: [0, -0.5, 0] } });
-    expectRefusal(doc, DRAWER_IDS, 'Front and Side left must line up along the joint: one of them has to cover the other\'s whole height.');
-    expect(dovetailStaggered('A', 'B')).toBe('A and B must line up along the joint: one of them has to cover the other\'s whole height.');
+    expectRefusal(doc, DRAWER_IDS, 'Front and Side left each run past the other along the joint; one of them has to cover the other\'s whole height.');
+    expect(dovetailStaggered('A', 'B')).toBe('A and B each run past the other along the joint; one of them has to cover the other\'s whole height.');
   });
 
   it('within 1e-9 (the Front 1e-12 taller): an even corner, no margin keys, no plain line', () => {
@@ -1931,10 +1931,10 @@ describe('uneven corners (fu 485; uneven corners spec §3.4, §3.5): half-blind 
   const keysOf = (d: Dovetail) => ({
     ...('plainMin' in d ? { plainMin: d.plainMin } : {}), ...('plainMax' in d ? { plainMax: d.plainMax } : {}),
   });
-  const TAILS_TALLER = 'Side left is taller than Front, and a half-blind corner needs the pins on the taller part; try Swap.';
-  const TAILS_TALLER_LIPPED = 'Side left is taller than Front, and a half-blind corner needs the pins on the taller part; make it Through first, then Swap.';
-  const LIPS_ON_TALLER = (t: string) => `Front stands past ${t} along the joint; for lips on its top or bottom, make it the sides' height first, or choose Ends only.`;
-  const STORED_LIPS = (t: string) => `Front has lips on its top or bottom, so it must stay ${t}'s height plus its lips; set its height back first.`;
+  const TAILS_TALLER = 'Side left is taller than Front, and a half-blind corner needs the pins on the taller part; try Swap tails and pins.';
+  const TAILS_TALLER_LIPPED = 'Side left is taller than Front, and a half-blind corner needs the pins on the taller part; make the corner Through first, then use Swap tails and pins.';
+  const LIPS_ON_TALLER = (t: string) => `Front stands past ${t} along the joint; for lips on its top or bottom, make it ${t}'s height first, or choose Ends only.`;
+  const STORED_LIPS = (t: string) => `Front has lips on its top or bottom, so it must be exactly ${t}'s height plus its lips; make the heights match that first.`;
   const SHAPES: [number, number][] = [[0, 1], [0.5, 0], [0.5, 1]];
 
   for (const [below, above] of SHAPES) {

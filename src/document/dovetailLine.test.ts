@@ -60,7 +60,7 @@ describe('dovetailLine (the cut list wording, Global Constraints)', () => {
     // throw, not return the sentence.
     const short = { ...doc, boards: doc.boards.map((b) => (b.id === 'l' ? { ...b, position: [b.position[0], -0.5, b.position[2]] as [number, number, number] } : b)) };
     expect(dovetailPlan(short, ['f', 'l'], { slope: 8, count: null, swap: false }))
-      .toBe('Front and Side left must line up along the joint: one of them has to cover the other\'s whole height.');
+      .toBe('Front and Side left each run past the other along the joint; one of them has to cover the other\'s whole height.');
     expect(dovetailPlainStock('X', 'curve')).toBe('X has a curve — dovetails work on plain stock for now.');
   });
 });

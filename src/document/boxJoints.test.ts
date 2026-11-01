@@ -922,7 +922,7 @@ describe('boxJointPlan: refusals (each leaves the document unchanged)', () => {
     refuses(patched({ width: 5 }), DRAWER_IDS, odd);
     refuses(patched({ width: 5.5, position: [T, -0.5, 0] }), DRAWER_IDS, odd);
     refuses(patched({ position: [T, 0.5, 0] }, { position: [0, -0.5, 0] }), DRAWER_IDS,
-      'Front and Side left must line up along the joint: one of them has to cover the other\'s whole height.');
+      'Front and Side left each run past the other along the joint; one of them has to cover the other\'s whole height.');
   });
 
   it('one end meeting two parts', () => {
@@ -1538,12 +1538,12 @@ describe('uneven: the planner (uneven-corners spec §4.1, §4.2)', () => {
       const p = ok(plan(doc, DRAWER_IDS, 0.75, true));
       expect(p.notes.slice(0, 5)).toEqual([
         'Jointed 4 corners: 7 fingers, 3/4" wide.',
-        'Front and Side left keep their fingers: Front\'s notches hold Side left\'s fingers at the edge.',
-        'Front and Side right keep their fingers: Front\'s notches hold Side right\'s fingers at the edge.',
+        'Swap fingers left Front and Side left as they are: Front\'s notches have to hold Side left\'s edge fingers.',
+        'Swap fingers left Front and Side right as they are: Front\'s notches have to hold Side right\'s edge fingers.',
         'Front runs 1" past Side left above the joint; that wood is left plain.',
         'Front runs 1" past Side right above the joint; that wood is left plain.',
       ]);
-      expect(ok(plan(doc, DRAWER_IDS, 0.75, false)).notes.some((n) => n.includes('keep their fingers'))).toBe(false);
+      expect(ok(plan(doc, DRAWER_IDS, 0.75, false)).notes.some((n) => n.startsWith('Swap fingers left'))).toBe(false);
     });
 
     it('on a mixed selection (the Back\'s corners even, the Front\'s uneven) the even corners swap', () => {
@@ -1589,7 +1589,7 @@ describe('uneven: the planner (uneven-corners spec §4.1, §4.2)', () => {
   it('a staggered pair refuses with the staggered sentence (cornerStaggered) for box joints now', () => {
     const parts = drawerParts('butt', { h: 5.25 }).map((b) => (b.id === 'f' ? { ...b, position: [T, 0.5, 0] as [number, number, number] } : b));
     expectRefusal(docOf(parts), DRAWER_IDS,
-      'Front and Side left must line up along the joint: one of them has to cover the other\'s whole height.', { width: 0.75 });
+      'Front and Side left each run past the other along the joint; one of them has to cover the other\'s whole height.', { width: 0.75 });
   });
 
   it('a re-plan in place: the same notches, the old set replaced (not added to)', () => {

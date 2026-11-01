@@ -2207,7 +2207,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         them exactly, inv 40, and world subtractions split identical drawers' rows): one-sided, the non-zero margin is `HiJ − LoJ`, the
         two parts' STORED J sizes less their stored J lips, never world positions; two-sided, `below` is the world subtraction snapped to
         1/64" (imperial) or 0.1 mm = `k / 254"` (metric) when within 1e-9 of it, else raw, and `above` = `(HiJ − LoJ) − below`; spec
-        Amended UC-SD4 as corrected, the rule at `Uneven`); else STAGGERED, refused with `cornerStaggered` (`<A> and <B> must line up along the joint: one of them has to cover
+        Amended UC-SD4 as corrected, the rule at `Uneven`); else STAGGERED, refused with `cornerStaggered` (`<A> and <B> each run past the other along the joint; one of them has to cover
         the other's whole height.`). The candidate test (spans overlapping beyond 1e-9) is unchanged. `unevenMargins(hi, J, u)` is the ONE
         world→part-local margin mapping (through `endFacing(hi, J, −1)`; a key only when > 1e-9). **Every kind's `planCorner` takes its
         layout length from the shared span**, never `ea.part`'s whole J (the Auto count, `fingerLayout`'s `H`; read as Lo's stored J size
@@ -2238,13 +2238,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       - **Who may be Hi (`dovetailCornerStyle`, still the ONE answer):** through, either role; **half-blind and lipped need the PINS on the
         taller part** — a taller tails part's end stops at the lap plane, its plain wood `lap` short of the corner. Refusals, all before
         any end moves, in order after the Swap-lip refusal: (1) **stored J lips on an uneven corner, whatever the Joint** (`<P> has lips on
-        its top or bottom, so it must stay <T>'s height plus its lips; set its height back first.`, `dovetailStoredLipsUneven`; also when
+        its top or bottom, so it must be exactly <T>'s height plus its lips; make the heights match that first.`, `dovetailStoredLipsUneven`; also when
         the SIDES were made taller: every Joint would give step 4b a move that trims or grows the front silently — before (2), or an
         All-round drawer would be told "Through first" and Through then refuse); (2) a taller TAILS part on half-blind or lipped
-        (`<T> is taller than <P>, and a half-blind corner needs the pins on the taller part; try Swap.`, `dovetailTailsTaller`; on a re-plan
-        of a STORED lipped corner, where Swap itself refuses, `…; make it Through first, then Swap.`, `dovetailTailsTallerLipped`); (3) after
+        (`<T> is taller than <P>, and a half-blind corner needs the pins on the taller part; try Swap tails and pins.`, `dovetailTailsTaller`; on a re-plan
+        of a STORED lipped corner, where Swap itself refuses, `…; make the corner Through first, then use Swap tails and pins.`, `dovetailTailsTallerLipped`); (3) after
         the lap and lip parse rules, new or kept `lipEdges` on an uneven corner (`<P> stands past <T> along the joint; for lips on its top
-        or bottom, make it the sides' height first, or choose Ends only.`, `dovetailLipsOnTaller`). **`Ends only` lips on a taller front are
+        or bottom, make it <T>'s height first, or choose Ends only.`, `dovetailLipsOnTaller`). **`Ends only` lips on a taller front are
         allowed**: the end rabbet runs P's whole J, plain wood included. Step 4b never runs on an uneven corner (every case that would reach
         it refuses first). The mixing refusal stays (fu 649).
       - **Readers with code of their own:** the **tag zone** `dovetailTagZone` (the drawing's `jointZones`: J narrowed to the span ONLY for

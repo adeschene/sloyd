@@ -28,11 +28,11 @@ export const cornerLengthLine = (part: string, delta: number, units: Units) =>
  *  copy review 2026-11-01). */
 export const cornerHeightLine = (part: string, delta: number, units: Units, upright: boolean) =>
   `${part} is now ${formatLength(Math.abs(delta), units)} ${upright ? (delta > 0 ? 'taller' : 'shorter') : (delta > 0 ? 'wider' : 'narrower')}.`;
-/** A candidate corner neither of whose J spans contains the other's (uneven corners spec §3.1; draft, copy review owed): for a
+/** A candidate corner neither of whose J spans contains the other's (uneven corners spec §3.1; draft, copy reviewed, fu 653): for a
  *  kind that takes uneven corners (`JointKind.unevenCorners`), in place of `cornerHeights`. */
 export const cornerStaggered = (a: string, b: string) =>
-  `${a} and ${b} must line up along the joint: one of them has to cover the other's whole height.`;
-/** A success note line per uneven corner (uneven corners spec §5.3, plan Global Constraints; draft, copy review owed): `hi`
+  `${a} and ${b} each run past the other along the joint; one of them has to cover the other's whole height.`;
+/** A success note line per uneven corner (uneven corners spec §5.3, plan Global Constraints; draft, copy reviewed, fu 653): `hi`
  *  runs `below` past `lo` at the joint line's world min and `above` at its max (each exactly 0 when none). `vertical`: the
  *  joint line is world Y, so the sides are `below`/`above`; else `on one side` (the world-min margin first). */
 export function cornerPlainLine(hi: string, lo: string, below: number, above: number, units: Units, vertical: boolean): string {
