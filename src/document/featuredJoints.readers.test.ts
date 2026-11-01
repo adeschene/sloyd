@@ -62,12 +62,12 @@ const SIDE_L = ID + 2 * T_FB;
 const FOOT = 3;
 const footArch = (id: string): CurveCut =>
   ({ id, ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: FOOT, span: SIDE_L - 2 * FOOT, rise: 1.5 }) }) as CurveCut;
-function chest(curved = true): Board[] {
+function chest(curved = true, lift = LIFT): Board[] {
   const fb = (id: string, name: string, z: number) => createBoard({
-    id, name, posture: 'on-edge', rotation: 0, length: IW, width: H, thickness: T_FB, position: [T_S, LIFT, z],
+    id, name, posture: 'on-edge', rotation: 0, length: IW, width: H, thickness: T_FB, position: [T_S, lift, z],
   });
   const side = (id: string, name: string, x: number) => createBoard({
-    id, name, posture: 'on-edge', rotation: 90, length: SIDE_L, width: H + LIFT, thickness: T_S, position: [x, 0, 0], curves: curved ? [footArch(`c${id}`)] : [],
+    id, name, posture: 'on-edge', rotation: 90, length: SIDE_L, width: H + lift, thickness: T_S, position: [x, 0, 0], curves: curved ? [footArch(`c${id}`)] : [],
   });
   return [fb('f', 'Front', 0), fb('b', 'Back', ID + T_FB), side('l', 'Side left', 0), side('r', 'Side right', IW + T_S)];
 }
@@ -78,8 +78,8 @@ const JOINTS = {
   dovetails: () => s().dovetailCorners(IDS, 8, null, true, 'through', null, null, 'ends'),
   'box joints': () => s().boxJointCorners(IDS, 5 / 16, false),
 } as const;
-const planned = (kind: keyof typeof JOINTS, curved = true) => {
-  setup(docOf(chest(curved)));
+const planned = (kind: keyof typeof JOINTS, curved = true, lift = LIFT) => {
+  setup(docOf(chest(curved, lift)));
   expect(JOINTS[kind]()).toBeNull();
   return s().doc;
 };
@@ -166,6 +166,30 @@ describe('the checks on a jointed chest whose sides have arch feet (inv 38, 39)'
         const inRun = mine.filter((q) => q.min[0]! <= run[0] + 1e-9 && q.max[0]! >= run[1] - 1e-9);
         expect(inRun.length, `${id}-${sid}`).toBeGreaterThan(0);
       }
+    }
+  });
+});
+
+/** Spec §5's literal chest, EVEN (final review item 8; JF-SD10 built the raised one): the Front and Back on the floor, LIFT 0,
+ *  the sides as tall as they are, so every corner is even (no `plainMin`, no finger `span`). */
+describe('the EVEN chest (§5 as written): the Front and Back on the floor', () => {
+  it.each(Object.keys(JOINTS) as (keyof typeof JOINTS)[])('%s: an even corner, every check passes, and the sides touch the floor only at the feet', (kind) => {
+    const doc = planned(kind, true, 0);
+    for (const id of ['f', 'b']) expect(part(id).position[1]).toBe(0);
+    if (kind === 'dovetails') {
+      for (const id of IDS) expect(dovetailsOf(part(id)).every((d) => d.plainMin === undefined && d.plainMax === undefined)).toBe(true);
+      for (const id of IDS) expect(builtDovetails(part(id))).toHaveLength(2);
+    } else {
+      for (const id of IDS) expect(fingerSets(part(id)).map((f) => f.span)).toEqual([undefined, undefined]);
+    }
+    expect(checkDesign(flatDocument(doc), NO_LIMITS)).toEqual([]);
+    for (const id of ['l', 'r']) {
+      const b = part(id);
+      const [za, zb] = archSpan(b);
+      const floor = contactSolids(b).filter((q) => q.min[1]! <= 1e-9);
+      for (const q of floor) expect(Math.min(q.max[2]!, zb) - Math.max(q.min[2]!, za), `${id} [${q.min[2]}, ${q.max[2]}]`).toBeLessThanOrEqual(1e-9);
+      expect(floor.some((q) => q.max[2]! <= za + 1e-9)).toBe(true);
+      expect(floor.some((q) => q.min[2]! >= zb - 1e-9)).toBe(true);
     }
   });
 });
