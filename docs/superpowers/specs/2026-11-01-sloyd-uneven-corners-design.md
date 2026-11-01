@@ -320,7 +320,7 @@ plumbing, and the notes through the success line.
 
 ## 9. The user's pile
 
-1. **Box joints on an uneven corner need an odd finger count (§4.2).** The taller part is notched at both ends of the joint, so
+1. **Box joints on an uneven corner need an odd finger count (§4.2).** *Ruled by the user 2026-11-01: "Require odd count".* The taller part is notched at both ends of the joint, so
    its wood past the joint can always be told from a finger by shape alone (the builder check found an even-count drawer that
    would otherwise read back with the plain wood at the wrong edge). An even count refuses and suggests a width that works. This
    narrows the 2026-10-27 ruling ("`N` may be even") on uneven corners only; every even corner is unchanged.
