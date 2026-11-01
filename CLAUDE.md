@@ -571,7 +571,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 12389 tests (2 todo) across 338 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 12422 tests (2 todo) across 340 files (timing guards can fail under load; re-run quiet before claiming a regression)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

@@ -1,6 +1,6 @@
 # Joints on featured parts — design (fu 486, fu 498)
 
-**Date:** 2026-11-01. **Status:** APPROVED by the user 2026-11-01 ("Approved, write the plan"). Plan: `docs/superpowers/plans/2026-11-01-sloyd-joints-on-featured-parts.md` (its plan difference on §3.4 is reported there). **Schema:** none (stays 35; §8). **Built 2026-11-01 on branch `featured-joints` (`614fb5ec..0923a11d`: the build `614fb5ec..d5998780`, its records, and the final review's fix wave `f37f6e10..0923a11d`; no schema change), merged 2026-11-01, not yet deployed**; the *Amended (build)* block at the end was APPROVED by the user 2026-11-01 ("Build record approved"). Browser check: `docs/browser-verification-featured-joints.md` (16/16, by eye passed).
+**Date:** 2026-11-01. **Status:** APPROVED by the user 2026-11-01 ("Approved, write the plan"). Plan: `docs/superpowers/plans/2026-11-01-sloyd-joints-on-featured-parts.md` (its plan difference on §3.4 is reported there). **Schema:** none (stays 35; §8). **Built 2026-11-01 on branch `featured-joints` (`614fb5ec..0923a11d`: the build `614fb5ec..d5998780`, its records, and the final review's fix wave `f37f6e10..0923a11d`; no schema change), merged `1fd271ac` and DEPLOYED 2026-11-01 (`index-CpLvMCxk.js`)**; the *Amended (build)* block at the end was APPROVED by the user 2026-11-01 ("Build record approved"). Browser check: `docs/browser-verification-featured-joints.md` (16/16, by eye passed).
 
 ## 0. What the user decided
 

@@ -11,7 +11,7 @@ Ordered by what I would actually do first.
 
 Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (built, not yet deployed): 657, 658, 660, 662 (ask first), 664 (latent, small; with 508), 659 (copy review owed); record-only 661 (656 is feature-sized; 663 closed by the final fix wave).
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 664 (latent, small; with 508), 659 (copy review owed); record-only 661 (656 is feature-sized; 663 closed by the final fix wave).
 
 ## Open by decision (index)
 
@@ -27,7 +27,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 - **Owed to the user, not code:** by eye — counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
-  (Brave, metric), 402(2), joint callouts; joint callouts' corner tags (638); lipped fronts by eye (644); uneven corners' Plans tags (654, deferred to the user's Plans refining session); paid runs 172, 177. 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
+  (Brave, metric), 402(2), joint callouts; joint callouts' corner tags (638); lipped fronts by eye (644); uneven corners' Plans tags (654, deferred to the user's Plans refining session); joints on featured parts' copy review (659); paid runs 172, 177. 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bump 265 (253 shipped as placed dimensions, schema 33, closed 2026-10-31); hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
 
@@ -7806,7 +7806,7 @@ by the recogniser's second pass. A staggered pair refuses with its own sentence.
 (`<part> has <…> — box joints work on plain stock for now.`). Joining one needs the feature zones (`featureZones.ts`) taught to judge a finger
 corner, and the recogniser to read through a feature.
 **Status:** open (feature-sized).
-**Status:** NARROWED 2026-11-01 (joints on featured parts, built on branch `featured-joints`, not yet deployed; spec
+**Status:** NARROWED 2026-11-01 (joints on featured parts, merged `1fd271ac`, deployed 2026-11-01 as `index-CpLvMCxk.js`; spec
 `2026-11-01-sloyd-joints-on-featured-parts-design.md`, inv 61's Featured clause): v1 done for features CLEAR of the joint — Box joint the
 corners plans on a part whose angle cuts, curves, profiles and bands are clear of the finger zone after the move, and a box-jointed part
 takes them clear of its zone (judged by `jointClear.ts` `notClear`); box-jointed ends gained the add/edit protection dovetailed ones have.
@@ -7944,7 +7944,7 @@ box joint refuses dovetails (`<part> has <…> — dovetails work on plain stock
 clear of the joint.`). Lifting either needs every reader taught the combination: `holeFaults` and `holes.ts` (a bore meeting socket air),
 `stockProbe`, `featureZones`, the tenon zone, the band strips. fu 486's twin.
 **Status:** open (feature-sized).
-**Status:** NARROWED 2026-11-01 (joints on featured parts, built on branch `featured-joints`, not yet deployed; spec
+**Status:** NARROWED 2026-11-01 (joints on featured parts, merged `1fd271ac`, deployed 2026-11-01 as `index-CpLvMCxk.js`; spec
 `2026-11-01-sloyd-joints-on-featured-parts-design.md`, inv 62's Featured clause): v1 done for features CLEAR of the joint, in both orders —
 Dovetail the corners plans on a part whose angle cuts, curves, profiles and bands are clear of the zone after the move, and a dovetailed
 part takes them clear of its zones (`jointClear.ts` `notClear`, the ONE predicate), the show-face slab of a half-blind or lipped pins
@@ -9186,9 +9186,9 @@ items above) is DEFERRED by the user to a Plans refining session they are planni
 
 ## From the joints on featured parts round (fu 486, 498) — 2026-11-01
 
-Built on branch `featured-joints` (`614fb5ec..d5998780`, no schema change), NOT yet merged or deployed; spec
-`2026-11-01-sloyd-joints-on-featured-parts-design.md` and its *Amended (build)* block (JF-SD1–SD13, JF-R1–R10; awaiting the user's
-approval). fu 486 and 498 narrowed (above). The final fix wave added 664 and closed 663.
+Built on branch `featured-joints` (`614fb5ec..0923a11d`, no schema change), merged `1fd271ac`, deployed 2026-11-01 (`index-CpLvMCxk.js`); spec
+`2026-11-01-sloyd-joints-on-featured-parts-design.md` and its *Amended (build)* block (JF-SD1–SD14, JF-R1–R10; APPROVED by the user
+2026-11-01). fu 486 and 498 narrowed (above). The final fix wave added 664 and closed 663.
 
 **656. A feature running THROUGH the corner on both parts (spec §1.1, §2 non-goal, §9 item 1).** v1 admits only features clear of the
 joint (and the half-blind / lipped pins part's show-face slab). Still refused: a drawer side's top-edge roundover, chamfer or band (a

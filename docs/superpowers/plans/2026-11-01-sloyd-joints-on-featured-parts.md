@@ -1,6 +1,6 @@
 # Joints on featured parts (fu 486, fu 498) Implementation Plan
 
-Status: EXECUTED subagent-driven 2026-11-01 (Tasks 1–8, every code task reviewed; commits `614fb5ec..d5998780` and the records), on branch `featured-joints`; NOT yet merged or deployed (Task 9, the browser check, to come). Build rulings: the spec's *Amended (build)* block (JF-SD1–SD13, JF-R1–R10; awaiting the user's approval).
+Status: EXECUTED subagent-driven 2026-11-01 (Tasks 1–8, every code task reviewed; commits `614fb5ec..d5998780` and the records), then the final whole-branch review's ONE fix wave (`f37f6e10..0923a11d`: fu 663's order tests, which found the planner's stale-view under-refusal, fixed `3fedfe06`; JF-SD14 presets), Task 9 (the browser check, 16/16, `docs/browser-verification-featured-joints.md`); MERGED `1fd271ac`; DEPLOYED 2026-11-01 as `index-CpLvMCxk.js`. Build rulings: the spec's *Amended (build)* block (JF-SD1–SD14, JF-R1–R10; approved by the user 2026-11-01).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

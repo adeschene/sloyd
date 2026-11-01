@@ -7904,7 +7904,7 @@ after chunk 2.
   `1a8d4e83`; the user approved the *Amended (build)* block; Claude's copy review (fu 653) reworded six sentences; DEPLOYED `74269856`
   (`index-Bw7x_dp3.js`, schema 35). The user passed the viewport by eye and deferred the Plans tags to a Plans refining session (fu 654).
 
-## Joints on featured parts (fu 486, 498 narrowed; 2026-11-01, branch `featured-joints`, no schema change; built, not yet merged or deployed)
+## Joints on featured parts (fu 486, 498 narrowed; 2026-11-01, branch `featured-joints`, no schema change; merged `1fd271ac` and deployed 2026-11-01, `index-CpLvMCxk.js`)
 
 The user picked this round from the feature-sized residue and skipped the questions, so the spec's calls were Claude's, and the spec was
 approved as written. The wall it takes down is real: a dovetailed or box-jointed part could carry nothing else, so a lipped drawer front
@@ -7935,5 +7935,15 @@ sockets. Built with subagents, 7 code tasks and the records (`614fb5ec..d5998780
 - **Rollback is free.** A project with a lipped profiled front and a tails side with an arch and a stopped swept roundover loads and
   saves byte for byte in the 35 build at `74269856`, with the same volumes there.
 - **Records (Task 8).** Invs 61 and 62 in full and condensed (the Featured clauses); fu 486 and 498 narrowed; residue fu 656–663; the
-  spec's *Amended (build)* (JF-SD1–SD13, JF-R1–R10) awaits the user's approval. 12389 tests (2 todo) across 338 files. Still to come: the
-  browser check (Task 9), the merge and the deploy.
+  spec's *Amended (build)*. 12389 tests (2 todo) across 338 files at that point.
+- **The final review's fix wave found a real under-refusal.** Its new order tests (lipped fronts and box joints, fu 663) showed the
+  planner judging features on a clone it moves in place, whose geometry views are memoised per object, so it saw the part as it was
+  BEFORE the move: a lipped front with a cove deeper than the lap on its top edge planned feature-first, though joint-first refused it.
+  Each judgement now reads a fresh object (`3fedfe06`, JF-SD13). The same wave made the Add presets land at the free end or corner of a
+  part jointed at the default's end (JF-SD14, the controller's ruling), ran the kept-overlap oracle on a box joint (green), split the
+  overlap notes per panel, gave the finger-cut judgement one home beside the planner's, and committed the spec's even chest. 12422 tests
+  (2 todo) across 340 files.
+- **Browser check, merge, deploy.** 16/16 in the user's Chrome (`docs/browser-verification-featured-joints.md`; the two orders gave one
+  cut-list row, the through refusal and the free-end miter showed in the panels); the user passed the viewport and Plans by eye and
+  approved the build record (JF-SD1–SD14, JF-R1–R10). Merged `1fd271ac`, deployed 2026-11-01 as `index-CpLvMCxk.js` (rollback to
+  `74269856` free).
