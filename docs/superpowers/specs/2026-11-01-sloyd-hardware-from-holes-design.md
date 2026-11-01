@@ -200,8 +200,11 @@ non-empty. A table, one row per type in `doc.hardwareTypes` order:
 ## 6. Everything else that reads or writes hardware
 
 - **Cut list Hardware section, Buying:** unchanged code paths. Totals include links through `hardwareTotals`.
-- **Duplicate / copy in a row / Definition copies:** hole ids are kept within a copied part, so links stay valid. Inv 55's
-  "every Definition copy carries hardware" already covers parts inside definitions.
+- **Duplicate / copy in a row / Definition copies:** *Amended at build (Task 4, controller ruling):* a plain part's copy
+  (`copyBoard`) re-mints every hole id on purpose, so the copy's links are rewritten through the old→new id map. The copy
+  takes the same hardware as the original, and the original is untouched. A shaped copy shares the Shape, and Definition
+  copies keep their parts' ids, so the links in both stay valid as they are. Inv 55's "every Definition copy carries
+  hardware" already covers parts inside definitions.
 - **Ungroup's `mergeHardware`:** merges definition lists only, which never hold links (§3.2). It must not see a part's
   list. Assert it.
 - **Mirrors (inv 44), reorient (inv 2), lean, turn:** a link has no position, so nothing changes.
