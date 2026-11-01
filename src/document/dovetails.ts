@@ -189,7 +189,9 @@ export function dovetailZones(b: Board): Region[] {
 }
 
 /** The dovetail joint zones `jointClear`'s predicate judges (joints on featured parts spec §3.1–§3.2): one per `dovetailZones`
- *  region, in that order, each with its entry's `dim`/`end`; the J strips take the first `carriesJLips` entry's. The SLAB (the
+ *  region, in that order, each with its entry's `dim`/`end`; the J strips take the first `carriesJLips` entry's. Zones are
+ *  paired with entries BY INDEX, on `dovetailZones`' contract (one region per entry, in `dovetailsOf` order — "callers index it
+ *  by the entry" — then the J strips). The SLAB (the
  *  show-face wood the joint leaves solid) is a lapped pins entry's (half-blind or lipped): `slabOn` its `lap` and `outside`
  *  face, on thickness; every other entry has none (a tails entry's `lap` is a record). */
 export function dovetailJointZones(b: Board): JointZone[] {

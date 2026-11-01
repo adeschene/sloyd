@@ -202,7 +202,7 @@ describe('a dovetailed part refuses another feature\'s ADD (spec §3.6): lean an
   beforeEach(() => setup(dovetailed()));
   const NO = dovetailRemoveFirst('Side left');
   // Joints on featured parts (Task 4): the four kinds are judged by `notClear` now; each refusal below is the zone sentence,
-  // and a feature clear of the zones is added (store.featuredJoints.test.ts).
+  // and a feature clear of the zones is added (featuredJoints.store.test.ts).
   const CLEAR = dovetailMoveClear('Side left');
 
   it('addAngleCuts (a default miter reaches the end)', () => expectRefused(() => s().addAngleCuts('l', [defaultMiter(part('l'))]), CLEAR));

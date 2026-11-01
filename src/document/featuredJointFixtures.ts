@@ -109,8 +109,8 @@ function jointZones(b: Board): Region[] {
  * from its thickness — `[T − lap, T]` for `outside: 'max'`, `[0, lap]` for `min`; a J strip takes its lipped entry's slab.
  * Null where nothing is left. Box joints have none.
  */
-// Reads `dovetailZones`' order: one zone per stored entry, in `dovetailsOf` order, then the J strips (they take the lipped
-// entry's slab), then the finger sets' zones (no slab).
+// Pairs zones with entries BY INDEX, on `dovetailZones`' contract ("callers index it by the entry"): one zone per stored entry,
+// in `dovetailsOf` order, then the J strips (they take the lipped entry's slab), then the finger sets' zones (no slab).
 export function effectiveZones(b: Board): Region[] {
   const list = dovetailsOf(b);
   const lipped = list.find((d) => d.lipEdges !== undefined);
@@ -266,9 +266,10 @@ function toSegment(p: readonly number[], s: Segment): number {
   return Math.hypot(...[0, 1, 2].map((i) => a[i]! + t * ab[i]! - p[i]!));
 }
 
-/** The edges a feature draws into the joint (empty when it draws none): each `boardEdges(both)` segment whose midpoint lies
+/** The edges a feature draws into the joint (empty when it draws none): each `boardEdges(both)` segment whose MIDPOINT lies
  *  strictly (more than 1e-9 on every dimension) inside an effective zone (`effectiveZones`) and which is off every joint-only
- *  edge (`boardEdges(joint)`: both endpoints within 1e-9 of one). */
+ *  edge (`boardEdges(joint)`: both endpoints within 1e-9 of one). A segment is judged by its midpoint alone: one that crosses
+ *  into a zone with its midpoint outside is not seen. */
 export function featureEdgesInZone(c: FeaturedCase): string[] {
   const jointEdges = boardEdges(c.joint);
   const zones = effectiveZones(c.joint);
