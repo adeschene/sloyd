@@ -1,6 +1,6 @@
 # Joints on featured parts — design (fu 486, fu 498)
 
-**Date:** 2026-11-01. **Status:** APPROVED by the user 2026-11-01 ("Approved, write the plan"). Plan: `docs/superpowers/plans/2026-11-01-sloyd-joints-on-featured-parts.md` (its plan difference on §3.4 is reported there). **Schema:** none (stays 35; §8). **Built 2026-11-01 on branch `featured-joints` (`614fb5ec..d5998780`, no schema change), not yet merged or deployed**; the *Amended (build)* block at the end awaits the user's approval.
+**Date:** 2026-11-01. **Status:** APPROVED by the user 2026-11-01 ("Approved, write the plan"). Plan: `docs/superpowers/plans/2026-11-01-sloyd-joints-on-featured-parts.md` (its plan difference on §3.4 is reported there). **Schema:** none (stays 35; §8). **Built 2026-11-01 on branch `featured-joints` (`614fb5ec..37e02bbe`: the build `614fb5ec..d5998780`, its records, and the final review's fix wave `f37f6e10..37e02bbe`; no schema change), not yet merged or deployed**; the *Amended (build)* block at the end awaits the user's approval.
 
 ## 0. What the user decided
 
@@ -349,8 +349,8 @@ table (no refusing boundary added).
 
 ## Amended (build)
 
-Rulings and differences from the build (2026-11-01, branch `featured-joints`, commits `614fb5ec..d5998780`; this record follows in
-its own commit; records in invs 61 and 62, and fu 486, 498, 656–663). **Status: awaiting the user's approval.** Each line says what
+Rulings and differences from the build (2026-11-01, branch `featured-joints`, commits `614fb5ec..d5998780`, then the final review's
+fix wave `f37f6e10..37e02bbe` (JF-SD7, JF-SD13 updated, JF-SD14 added); each record follows in its own commit; records in invs 61 and 62, and fu 486, 498, 656–663). **Status: awaiting the user's approval.** Each line says what
 was built and what it costs if the call is wrong.
 
 **Spec differences**
@@ -390,8 +390,9 @@ was built and what it costs if the call is wrong.
 - **JF-SD7 — cuts and holes keep their own helpers (§3.1: the ONE predicate "for every feature kind").** `notClear` judges the four new
   kinds; rectangular cuts stay on `dovetailCutRefusal` / the new `fingerCutRefusal` (`clippedRegion`, the run-through exemption) and holes
   on `holesZoneRefusal` (`holeTouchesBox`), as §3.1's table already gave them. Joinery's site probe is a POCKET, so it stays on
-  `dovetailCutRefusal` (`intoDovetails`, §7 unchanged); joinery never adds the four kinds. *Cost if wrong:* `fingerCutRefusal` re-derives
-  the overlap test a third time (a deferred minor); a pocket into a finger zone through joinery stays allowed (fu 662).
+  `dovetailCutRefusal` (`intoDovetails`, §7 unchanged); joinery never adds the four kinds. The finger-cut judgement lives in
+  `boxJoints.ts` `fingerCutInZone`, over the planner's own exported `meetsRegion` (the final fix wave, item 5: one home, no third
+  re-derivation). *Cost if wrong:* a pocket into a finger zone through joinery stays allowed (fu 662).
 - **JF-SD8 — kept overlaps have their own oracle (§3.4's definition, §4.2's STOP rule).** The volume clause `vol(both) = vol(joint) +
   vol(feature) − vol(plain)` is inclusion–exclusion and holds only when the two wastes are disjoint: true of every admitted pairing,
   false by construction for a kept overlap. The definition itself (kept wood = the intersection, pointwise) holds: 0 bad points on dense
@@ -419,15 +420,31 @@ was built and what it costs if the call is wrong.
   feature words `CLEAR_WORDS` in `cornerText.ts` (a leaf, so the text modules' tables load with no cycle; Task 3). The box-joint note
   sits in Properties' Cuts section (`BoxJointOverlapNotes`): a box joint is cuts and has no single-part section. *Cost if wrong:* none.
 
-- **JF-SD13 — §4.4's order tests cover the dovetail pairings, not every admitted pairing.** §4.4 requires feature-then-joint and
-  joint-then-feature to give the same document, or both refuse naming the same part, "for each admitted pairing in §1.1 and each kind".
-  Built (`featuredJoints.store.test.ts`, Task 4): half-blind (the show-face loop; its inside-face control refusing both ways) and through
-  dovetails (the arch with a stopped swept roundover, a centred arch, an end miter at the free end, and an arch whose rebased start lands
-  1e-6 inside or outside a moved end's zone). NOT built: a LIPPED front (its J move, step 4b, moves the J faces too) and BOX JOINTS (either
-  kind of feature). Each path is pinned separately (the planner per kind in `cornerPlanFeatured.test.ts`, the store per kind), and both
-  read `notClear` with the same slab rule, so equality is expected but not asserted (fu 663). *Cost if wrong:* a lipped or box-joint
-  pairing whose two orders give different documents (a feature rebased differently by the J move, a finger zone judged before vs. after
-  the run-out) goes unseen until the tests are added.
+- **JF-SD13 — §4.4's order tests: every admitted pairing, and the planner bug they found (fu 663, closed by the final fix wave).** §4.4
+  requires feature-then-joint and joint-then-feature to give the same document, or both refuse naming the same part, "for each admitted
+  pairing in §1.1 and each kind". Built in Task 4 for half-blind and through dovetails; the fix wave added (`featuredJoints.store.test.ts`)
+  a LIPPED front (Ends and top: the show-face thumbnail; its inside-face control refusing both ways; a top-edge arch the J move rebases;
+  a top-edge cove 1e-6 inside and outside the J strip's slab) and BOX JOINTS (a centred arch clear of both finger zones, an end miter and
+  solid edging at the free end, an arch 1e-6 inside and outside the zone at a growing end, the in-zone control, edging and a profile on
+  the max END's edge of a Front jointed at both ends, an uneven Pass 2 corner's plain-margin curve refusing both ways). Every refusal
+  compares the exact sentences (`…FeatureInTheWay` against `…MoveClear`). Mutated: the planner's J-strip slab → null (red), the finger
+  zones dropped from the store's `jointZones` (red). A CURVE 1e-6 inside a J strip is unreachable feature-first (the strip is the J
+  move's new wood, and `resizeEnd`'s rebase keeps a curve's world place), so that boundary is pinned with a cove, which follows its
+  edge. **The tests found a planner bug, fixed:** `planCorners` judged `notClear` on the clone it moves in place, and the views
+  `notClear` reads (`geometryBoard`) are memoised per part object, so step 4b, and a part's SECOND end in step 4, read the part as it was
+  before that move: a cove deeper than the lap on a lipped top edge, or a profile on a both-ends Front's max end edge, planned while the
+  joint-first add refused. Each judgement now gets a fresh object (`{ ...clone }`). *Cost if wrong:* none known; a judgement on a fresh
+  object rebuilds its view (a planner call, never per frame).
+- **JF-SD14 — Add presets on a corner-jointed part take the free end (the final review's item 2; the controller's ruling (a)).** The
+  Angles, Curves and Profiles Add presets on a corner-jointed part: the default placement when the store would take it, else its MIRROR
+  along a jointed dim (flag flips, inv 44: Miter at the other end, Rounded corner at the other end's corner, a Taper from the other end;
+  for Profiles the first fitting preset edge the store would take), judged by the store's own decider (`jointOverlap.ts` `addedJointHit`,
+  moved out of `store.ts`, which words it; `clearPlacement`); none clear, the default, which the store refuses as before. A plain part's
+  presets are byte for byte as before (no joint zone: the default, untouched). Banding is unchanged: its side sets (all edges, long edges,
+  ends) are their own mirrors, so a refusal there stands. Pinned in `panels/jointedPresets.test.tsx` (a side dovetailed at length max: Miter at
+  length min; box-jointed at min: the rounded corner at the max end; at max: the default corner; jointed at both ends: refused; plain:
+  the default; Roundover on the free end's edge), mutated (`clearPlacement` returning the default: three red). *Cost if wrong:* a preset
+  lands at the other end without a word (the row says where it is); a user who wanted the default sees the refusal only by moving it there.
 
 **Ruling lines from the build ledger, each with its cost if wrong**
 - **JF-R1 (Task 1):** case 6 MAY build its joint-only part with the box-joint planner when no hand-cut fixture exists (the oracle
