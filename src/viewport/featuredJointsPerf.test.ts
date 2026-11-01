@@ -13,7 +13,7 @@ import { partMesh } from './grainTiling';
  * 3/8, ends and top) with a swept 3/8 ogee all round its show face in place of the thumbnail. A resize drag rebuilds it every
  * frame — bodies, edges and the ONE shaped mesh BoardMesh draws. Each run's part is a NEW object with the length moved by a
  * micro-inch and the profile a new object, so neither `geometryBoard`'s memo nor `partGeometry`'s key is hit. The MINIMUM
- * of 9 runs (load only inflates a run).
+ * of 9 runs (load only inflates a run). The 3/8 ogee reaches past the 1/4 slab: a perf WORST case, not an admitted pairing.
  *
  * Bound: 3 × the median of the minimum-of-9 on a quiet machine (the `dovetailsPerf.test.ts` precedent). Measured 2026-11-01
  * (this file alone, `uptime` 1-min load 0.86–1.22, no browser running; `FEATURED_JOINT_PERF_LOG=1` with

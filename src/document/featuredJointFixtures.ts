@@ -55,8 +55,10 @@ export function featuredCases(): FeaturedCase[] {
     ({ name, plain: f(c.plain), joint: f(c.joint), feature: f(c.feature), both: f(c.both) });
   return [
     c1,
-    dovetailed('2: lipped pins (lap 1/4, lip 3/8, ends and top) + a 3/16 thumbnail loop on the show face',
-      createBoard({ posture: 'on-edge', length: 20, width: 5, thickness: 0.75, profiles: [loop('p1', 3 / 16, 'thumbnail')] }),
+    // A 3/8 thumbnail 3/16 deep: the loader keeps a thumbnail only with depth < size (`migrateDocument`), and its waste must
+    // sit strictly inside the 1/4 slab (a swept profile meets a box CLOSED, so depth = lap would not be admitted).
+    dovetailed('2: lipped pins (lap 1/4, lip 3/8, ends and top) + a 3/8 × 3/16 thumbnail loop on the show face',
+      createBoard({ posture: 'on-edge', length: 20, width: 5, thickness: 0.75, profiles: [{ ...loop('p1', 0.375, 'thumbnail'), depth: 3 / 16 }] }),
       [{ id: 'd1', dim: 'length', end: 'max', role: 'pins', count: 3, slope: 8, pin: 0.25, depth: 0.5, outside: 'max', lap: 0.25, lip: 0.375, lipEdges: 'max' }]),
     c3,
     dovetailed('4: tails at both ends + ARCH centred', apron({ curves: [ARCH] }), [tails('d0', 'min', 0.75), tails('d1', 'max', 0.75)]),
@@ -107,6 +109,8 @@ function jointZones(b: Board): Region[] {
  * from its thickness — `[T − lap, T]` for `outside: 'max'`, `[0, lap]` for `min`; a J strip takes its lipped entry's slab.
  * Null where nothing is left. Box joints have none.
  */
+// Reads `dovetailZones`' order: one zone per stored entry, in `dovetailsOf` order, then the J strips (they take the lipped
+// entry's slab), then the finger sets' zones (no slab).
 export function effectiveZones(b: Board): Region[] {
   const list = dovetailsOf(b);
   const lipped = list.find((d) => d.lipEdges !== undefined);
