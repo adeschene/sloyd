@@ -57,10 +57,22 @@ export function effectiveZone(z: JointZone, thickness: number): Region | null {
 /** More than 1e-9 overlap on every dimension. */
 const meets = (a: Region, b: Region): boolean => DIMS.every((x) => Math.min(a[x][1], b[x][1]) - Math.max(a[x][0], b[x][0]) > OVERLAP);
 
+/** A judgement that throws counts as MEETING (conservative: a refusal, never a silent admit), and the cause is logged as the
+ *  store's `addCamJoint` logs a planner throw; nothing escapes into a store action (final review item 6). */
+function orMeets(what: string, judge: () => boolean): boolean {
+  try {
+    return judge();
+  } catch (e) {
+    console.error(`notClear: ${what} threw`, e);
+    return true;
+  }
+}
+
 /** Every feature of `b` not clear of `zones`, in order: angle cuts, curves, profiles (view-curve then swept, stored order),
  *  bands; each feature once, with the FIRST zone it meets. Swept profiles are EVERY stored one the profile view holds, not
  *  only those `builtSwept` builds: a faulted one would build into the joint once fixed (Review Focus 3). One with no path
- *  (`sweptWasteMeetsBox` cannot judge it, and would answer false) or whose judgement throws counts as meeting. */
+ *  (`sweptWasteMeetsBox` cannot judge it, and would answer false) counts as meeting; so does any view-curve or swept
+ *  judgement that throws (`orMeets`). */
 export function notClear(b: Board, zones: readonly JointZone[], bandTypes: readonly BandType[]): NotClear[] {
   const eff = zones.flatMap((zone) => {
     const region = effectiveZone(zone, b.thickness);
@@ -79,16 +91,10 @@ export function notClear(b: Board, zones: readonly JointZone[], bandTypes: reado
   const { view, features } = shapedFeatures(b);
   for (const f of features) {
     if (!f.curve) continue;
-    first(f.word === 'curve' ? 'curve' : 'edge profile', f.curve.id, (r) => featureMeetsBox(view, f, r));
+    first(f.word === 'curve' ? 'curve' : 'edge profile', f.curve.id, (r) => orMeets('featureMeetsBox', () => featureMeetsBox(view, f, r)));
   }
   for (const p of view.profiles) {
-    first('edge profile', p.id, (r) => {
-      try {
-        return profilePath(view, p) === null || sweptWasteMeetsBox(view, p, r);
-      } catch {
-        return true;
-      }
-    });
+    first('edge profile', p.id, (r) => orMeets('sweptWasteMeetsBox', () => profilePath(view, p) === null || sweptWasteMeetsBox(view, p, r)));
   }
   for (const { band, region } of bandRegions(b, bandTypes)) {
     if (region) first('edge banding', `band:${band.side.across}:${band.side.from}`, (r) => meets(region, r));

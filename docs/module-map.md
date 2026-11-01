@@ -467,9 +467,10 @@ src/
 │   ├── jointClear.ts     THE clear-of-the-joint predicate (joints on featured parts spec §3.1–§3.2): notClear (angle cuts by touchedRegion,
 │   │                     curves and profile view curves by featureMeetsBox (open), EVERY stored swept profile by sweptWasteMeetsBox (closed;
 │   │                     a faulted one judged, a pathless one meets), bands by bandRegions; > 1e-9 on every dim; each feature once, its FIRST
-│   │                     zone), effectiveZone (a zone less its show-face slab), slabOn (THE slab range), JointZone, CLEAR_WORDS (re-exported
+│   │                     zone; a view-curve or swept judgement that throws MEETS and is console.error'd, `orMeets`), effectiveZone (a zone less its show-face slab), slabOn (THE slab range), JointZone, CLEAR_WORDS (re-exported
 │   │                     from cornerText.ts). Imports neither dovetails.ts nor boxJoints.ts nor cornerPlan.ts (cornerPlan.ts and dovetails.ts
-│   │                     import its values, call-time only); no → units edge (no length text); jointClear.test.ts
+│   │                     import its values, call-time only); no → units edge (no length text); jointClear.test.ts, jointClear.throws.test.ts
+│   │                     (the two judges mocked to throw: its own file)
 │   ├── jointOverlap.ts   the KEPT-overlap notes (joints on featured parts spec §4.2, Task 6): jointOverlapNotes — one line per feature per
 │   │                     jointed end a later edit (a resize, a stretch) brought it into, judged ZONE BY ZONE through notClear over
 │   │                     dovetailJointZones / fingerJointZones (a J strip's line deduped onto its entry's dim/end; a pathless swept
