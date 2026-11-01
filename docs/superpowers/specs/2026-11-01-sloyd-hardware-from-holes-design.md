@@ -170,7 +170,7 @@ Each hole row's panel gains a **Takes** block, after the head controls:
 - An `Add hardware…` select listing the project's hardware types not already linked to this row. With no types in the
   project, a note instead: `Add a hardware type in Hardware first.` (*Claude's call:* no "create a type here" shortcut
   this round.)
-- A one-line total under the block: `Takes 8 screws in all` (per hole × count, summed per type).
+- A one-line total under the block: `Takes 8 Screw in all` (per hole × count, per type, joined by `, `; the type name as typed, never pluralised — names are never parsed, and Hardware's `3 Pull, 6 Hinge in all` is the precedent, fu 412).
 
 Each add, count edit or remove is ONE `edit()` (one undo entry), writing the part's `hardware` (the Shape's for a shaped
 part, through the existing hardware write path: links' shared-field rules, inv 45/46).
