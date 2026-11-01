@@ -28,9 +28,7 @@
 Modelling and planning for woodworking projects: lay out the parts of a build in 3D, see
 how they fit, and get the numbers you need at the bench (dimensions, cut list). Not a
 general-purpose CAD tool — the domain assumptions (boards, stock thickness, fractional
-inches) are the point. The name: `README.md`.
-
-What it does today is listed round by round in `docs/rounds.md`.
+inches) are the point. The name: `README.md`. What it does today: `docs/rounds.md`.
 
 ## Status
 
@@ -524,7 +522,7 @@ changes.
     layout is a PALINDROME; along J only `lipEdges` swaps `min` ↔ `max`, and `plainMin` ↔ `plainMax`); `DOVETAIL_FIELDS` (inv 40, `lap`, `lip`, `lipEdges`, `plainMin`, `plainMax` in it).
     **A dovetail-free document is byte for byte as before: no `dovetails` key — never `[]`, never `undefined`**; so is every through and half-blind one (no `lip`/`lipEdges` key), and every even corner (no `plainMin`/`plainMax`). The layout's bounds are
     layout-local; every reader offsets them by `dovetailSpan`'s start (exactly `+ 0` for any entry not sharing the part's J lips and without margins) and takes its bounds from the layout. **One layout per corner, an exact partition** (to 1e-9). Faults in order
-    `count`, `slope`, `lap`, `lip`, `plain`, `depth`, `narrow` (each, and `depth`'s run: the full text). **Authoring refuses ANY fault; a later one is KEPT and noted; a faulted dovetail builds NOTHING** (`builtDovetails`).
+    `count`, `slope`, `lap`, `lip`, `plain`, `depth`, `narrow` (each: the full text; `depth` on `dovetailRun` = `depth + lip`). **Authoring refuses ANY fault; a later one is KEPT and noted; a faulted dovetail builds NOTHING** (`builtDovetails`).
     Geometry is inv 48's path (square-span VIEW curves through `geometryBoard`, never a curve to the user). **Every reader is correct or refuses:**
     a dovetailed part refuses dovetails on featured stock and every other feature's ADD, and any cut or hole reaching a dovetailed end's
     ZONE on add or edit, EXCEPT a cut running straight through along the run (`cutRunsThrough`); the checks read it as `realBodied` (inv 38).
