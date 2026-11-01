@@ -1,6 +1,6 @@
 # Joints on featured parts — design (fu 486, fu 498)
 
-**Date:** 2026-11-01. **Status:** APPROVED by the user 2026-11-01 ("Approved, write the plan"). Plan: `docs/superpowers/plans/2026-11-01-sloyd-joints-on-featured-parts.md` (its plan difference on §3.4 is reported there). **Schema:** none (stays 35; §8). **Built 2026-11-01 on branch `featured-joints` (`614fb5ec..0923a11d`: the build `614fb5ec..d5998780`, its records, and the final review's fix wave `f37f6e10..0923a11d`; no schema change), not yet merged or deployed**; the *Amended (build)* block at the end awaits the user's approval.
+**Date:** 2026-11-01. **Status:** APPROVED by the user 2026-11-01 ("Approved, write the plan"). Plan: `docs/superpowers/plans/2026-11-01-sloyd-joints-on-featured-parts.md` (its plan difference on §3.4 is reported there). **Schema:** none (stays 35; §8). **Built 2026-11-01 on branch `featured-joints` (`614fb5ec..0923a11d`: the build `614fb5ec..d5998780`, its records, and the final review's fix wave `f37f6e10..0923a11d`; no schema change), merged 2026-11-01, not yet deployed**; the *Amended (build)* block at the end was APPROVED by the user 2026-11-01 ("Build record approved"). Browser check: `docs/browser-verification-featured-joints.md` (16/16, by eye passed).
 
 ## 0. What the user decided
 
@@ -350,7 +350,7 @@ table (no refusing boundary added).
 ## Amended (build)
 
 Rulings and differences from the build (2026-11-01, branch `featured-joints`, commits `614fb5ec..d5998780`, then the final review's
-fix wave `f37f6e10..0923a11d` (JF-SD7, JF-SD13 updated, JF-SD14 added); each record follows in its own commit; records in invs 61 and 62, and fu 486, 498, 656–664). **Status: awaiting the user's approval.** Each line says what
+fix wave `f37f6e10..0923a11d` (JF-SD7, JF-SD13 updated, JF-SD14 added); each record follows in its own commit; records in invs 61 and 62, and fu 486, 498, 656–664). **Status: APPROVED by the user 2026-11-01 ("Build record approved").** Each line says what
 was built and what it costs if the call is wrong.
 
 **Spec differences**

@@ -39,5 +39,5 @@ clicked). Feature adds went through the store or the panels as noted.
 
 **No defects found.**
 
-**Owed to the user by eye:** the lipped drawer's thumbnail where it meets the lip and the J rabbet (A or C, Iso or a section
-through the joint), and the Plans sheet of the chests.
+**By eye:** the lipped drawer's thumbnail where it meets the lip and the J rabbet, and the Plans sheet of the chests — PASS
+by the user's eye (2026-11-01, "Everything looks good").
