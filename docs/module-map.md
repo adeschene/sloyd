@@ -123,7 +123,9 @@ src/
 │   │                     planning (Shape-local signatures, sizes at 1e-9), planCorners and writeCorners (writeBackParts, keepWorld, the link
 │   │                     post-condition)
 │   ├── cornerText.ts     the corner planner's SHARED words (→ units: it produces strings), moved verbatim from boxJointText.ts: NO_CORNER,
-│   │                     cornerIgnored, cornerHeights, cornerTwoCorners, cornerContainers, cornerLinkedMate, cornerLengthLine
+│   │                     cornerIgnored, cornerHeights, cornerTwoCorners, cornerContainers, cornerLinkedMate, cornerLengthLine,
+│   │                     cornerHeightLine (lipped fronts: the J move's note, `taller`/`shorter` when the joint line is upright, else
+│   │                     `wider`/`narrower`; CornerCopy's optional `height(part, delta, units, upright)`)
 │   ├── dovetailModel.ts  the stored dovetail's model, a LEAF (types only; so dovetails.ts, boxJoints.ts and dovetailText.ts read it with no
 │   │                     cycle): DOVETAIL_FIELDS (inv 40) / dovetailValues / sameDovetail / copyDovetail, byDovetailEnd (canonical order),
 │   │                     dovetailsOf, hasDovetails, dovetailAt, withDovetails (an empty list REMOVES the key; `lap` in DOVETAIL_FIELDS,

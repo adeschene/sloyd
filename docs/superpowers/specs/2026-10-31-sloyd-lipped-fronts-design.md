@@ -1,6 +1,6 @@
 # Lipped and overlay drawer fronts (fu 516) — design
 
-Status: APPROVED by the user 2026-10-31 ("Approved as proposed, write the plan"), all five items in §9 as proposed. Builder check taken 2026-10-31: one question (Swap on a lipped corner) settled as my call (§4); one claim the code contradicted (PartDiagram reads no zone) corrected in §3.4; five gaps settled in §3.1, §3.4, §3.5 and §4. The user chose this follow-up ("Lipped/overlay fronts (516)") and then said "Skip the
+Status: APPROVED by the user 2026-10-31 ("Approved as proposed, write the plan"), all five items in §9 as proposed. **Built and DEPLOYED 2026-11-01** (`b3a555fb`, `index-RbEDnbfC.js`, schema 34; copy review `babc4b36`, `index-D9VnyaJE.js`); *Amended (build)* and the copy review below, both closed. Builder check taken 2026-10-31: one question (Swap on a lipped corner) settled as my call (§4); one claim the code contradicted (PartDiagram reads no zone) corrected in §3.4; five gaps settled in §3.1, §3.4, §3.5 and §4. The user chose this follow-up ("Lipped/overlay fronts (516)") and then said "Skip the
 questions, write the spec" (2026-10-31). **Every decision here is my call** unless it is quoted from an earlier round's ruling;
 the ones that matter most are collected in §9. Builds on through dovetails (`2026-10-27-sloyd-dovetails-design.md`, schema
 26) and half-blind dovetails (`2026-10-27-sloyd-half-blind-dovetails-design.md`, schema 27), inv 62, and both specs'

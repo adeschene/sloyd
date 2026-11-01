@@ -1,5 +1,7 @@
 # Lipped and overlay drawer fronts (fu 516) Implementation Plan
 
+Status: EXECUTED subagent-driven 2026-10-31/11-01 (Tasks 1–12, every task reviewed, final review clean after one fix wave); merged `b3a555fb` and DEPLOYED 2026-11-01. Build rulings: the spec's *Amended (build)* block (approved).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Dovetail the corners can make a LIPPED half-blind corner:

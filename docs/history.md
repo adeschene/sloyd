@@ -7824,7 +7824,7 @@ the Not-shown note, and the end face's outline counted in a box joint's zone. Bu
   drawer corner shows two same-letter tags close together (fu 638, the user's eye).
 - **Closed out:** the user approved Amended (build) A1–A3 the same day; deployed `c96a1985`, `index-DzHegPcG.js`.
 
-## Lipped drawer fronts (fu 516, 2026-10-31/11-01, branch `lipped`, SCHEMA 34; built, not yet deployed)
+## Lipped drawer fronts (fu 516, 2026-10-31/11-01, branch `lipped`, SCHEMA 34; DEPLOYED 2026-11-01)
 
 Chosen from the residue ("Lipped/overlay fronts (516)"); the user skipped the questions, so the spec's calls were Claude's, and
 the user approved all five of its §9 items as proposed. The shop references settled the geometry before any number was written: the
@@ -7849,5 +7849,9 @@ and 13 commits, one deploy planned after chunk 2.
 - **A Global Constraints default was overruled by the spec.** An absent `lipEdges` as `'ends-top'` in the planner would have edited
   eight existing tests and changed chunk 1. The spec makes `Ends and top` the select's default, so the store carries it and the
   planner reads absent as `'ends'` (LF-SD7).
-- **Open:** the *Amended (build)* block awaits the user's approval; the copy review (fu 643) and the browser check's by-eye items
-  (fu 644) are owed. Full suite 11634 tests (2 todo) across 327 files; build clean.
+- **Closed out 2026-11-01.** The final review's one Important (the J move's height change went unannounced) was fixed in one
+  wave; merged as `b3a555fb` and DEPLOYED as `index-RbEDnbfC.js` (schema 34; rolling back to `c96a1985` refuses). The user approved
+  the *Amended (build)* block (LF-SD1–SD9, LF-R1–R18). At the user's request Claude then reviewed the copy (fu 643): four refusals
+  reworded so each says what to do (disagree, Swap, top, mixing — the last read backwards to someone taking a lip off), the `lip`
+  fault reason, and the J-move note's `wider`/`narrower` on a level joint line; DEPLOYED as `babc4b36` (`index-D9VnyaJE.js`, no
+  schema change). Full suite 11641 tests (2 todo) across 327 files. Still owed: the by-eye items (fu 644).
