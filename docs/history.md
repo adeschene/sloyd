@@ -7856,7 +7856,7 @@ and 13 commits, one deploy planned after chunk 2.
   fault reason, and the J-move note's `wider`/`narrower` on a level joint line; DEPLOYED as `babc4b36` (`index-D9VnyaJE.js`, no
   schema change). Full suite 11641 tests (2 todo) across 327 files. Still owed: the by-eye items (fu 644).
 
-## Uneven corners (fu 485, 2026-11-01, SCHEMA 35; merged `1a8d4e83`, not yet deployed; Amended (build) approved 2026-11-01)
+## Uneven corners (fu 485, 2026-11-01, SCHEMA 35; merged `1a8d4e83`, DEPLOYED 2026-11-01 as `74269856` (`index-Bw7x_dp3.js`); Amended (build) approved 2026-11-01)
 
 The user picked fu 485 ("fu 485 uneven corners") and skipped the questions, so the spec's calls were Claude's; the builder check found
 one contradiction, brought back as §9 item 1 and ruled by the user ("Require odd count"), and the spec was approved as proposed. The case
