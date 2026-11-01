@@ -7,6 +7,8 @@ import { holeInstances, holeRegion } from './holes';
 import { touchedRegion } from './angleCuts';
 import { archCurve, cornerCurve } from './curves';
 import { fingerSets } from './boxJoints';
+import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
+import { flatDocument } from './tree';
 import { spanToWorldOffset } from './geometry';
 import { IMPERIAL } from '../units/length';
 import type { AngleCut, Board, Cut, Dovetail, HoleRow, ProfileCut, ProfileEnd, Span } from './types';
@@ -348,5 +350,24 @@ describe('stretchPart: a part turned 180 (far === min)', () => {
     expect(world(r, holeSpan(r, r.holes[1]!))).toEqual([12.875, 13.125]);
     const inBand = row({ id: 'x', face: 'thickness', alongFrom: 'min', station: 8, inset: 3 }); // u 8
     expect(refused(run({ ...b, holes: [inBand] }, 0, 10, -4))).toBe("Chiral's hole row crosses the stretch line — move the line.");
+  });
+});
+
+// Uneven corners (spec §4.4): `stretchPart` is unchanged code; a taller part's set with plain wood beyond refuses a line on J
+// the same way, and a line along its length behaves as for any set.
+describe('stretchPart: an uneven Front\'s finger set (uneven corners)', () => {
+  const front = () => flatDocument(unevenBoxDrawer()).boards.find((b) => b.name === 'Front')!;
+  it('the fixture is a set with a span at each end', () => {
+    expect(fingerSets(front()).map((f) => [f.dim, f.end, f.span])).toEqual([['length', 'min', [0.5, 5.75]], ['length', 'max', [0.5, 5.75]]]);
+  });
+  it('a line along J refuses, in the joint\'s span and in the plain wood alike', () => {
+    for (const y of [-0.25, 2.5, 5.5]) {
+      expect(refused(run(front(), 1, y, 1)), `y ${y}`).toBe('Front has box joints across the stretch line — move the line.');
+    }
+  });
+  it('a line along the length outside both zones passes, the set still has its span; one in a zone refuses', () => {
+    const out = ok(run(front(), 0, 6, 2));
+    expect(fingerSets(out).map((f) => [f.end, f.span])).toEqual([['min', [0.5, 5.75]], ['max', [0.5, 5.75]]]);
+    expect(refused(run(front(), 0, 12.75, 2))).toBe('Front has box joints across the stretch line — move the line.');
   });
 });

@@ -101,7 +101,7 @@ src/
 │   │                     plannedNotches, branchOf, rebuilt; built from the inputs), shared by boxJoints.uneven.test.ts and boxJoints.test.ts
 │   ├── fingerParity.ts   Box joints' even-N parity (fingerAtMaxOf), a leaf importing nothing, read by boxJoints.ts and boxJointText.ts
 │   ├── boxJointText.ts   THE box joints words (→ units: it produces strings), verbatim: the refusals (boxCutInTheWay … boxLinkSplit), the
-│   │                     success lines (boxJointedLines, boxLengthLine), fingerSetLine (the cut list's and the diagram's), the joinery
+│   │                     success lines (boxJointedLines, boxLengthLine), fingerSetLine (the cut list's and the diagram's; a set with a `span` reads over it, "(plain wood beyond)", its edges "of the span"), the joinery
 │   │                     reason (boxJointedLeftAlone), Refine's (boxJointsThroughJoints, boxJointJoinChanged), the section's words; since
 │   │                     dovetails the shared corner sentences are cornerText.ts', re-exported here under their old names (BOX_NO_CORNER,
 │   │                     boxIgnored, boxHeights, boxTwoCorners, boxContainers, boxLinkedMate, boxLengthLine), and BoxFeature gains `dovetails`

@@ -6,6 +6,7 @@ import { applyDovetails, dovetailPlan, dovetailTagZone, dovetailZone, type Dovet
 import { worldParts } from './tree';
 import { dovetailsOf } from './dovetailModel';
 import { fingerSets } from './boxJoints';
+import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
 import { toWorld } from './snapPoints';
 import type { Board } from './types';
 
@@ -141,5 +142,28 @@ describe('drawView: an uneven corner tags only the joint, never the plain wood (
       expect(z.width).toEqual([0, H + 1]);
       expect(dovetailTagZone(f, d)).toEqual({ ...z, width: [0, H] });
     }
+  });
+});
+
+// Uneven corners (spec §4.4): the zone of a set with a span is narrowed to it on J, so the plain wood past the joint is never
+// tagged as the joint. The Front stands 1/2" below and above its sides (world Y -1/2 to 5 3/4; the joint, y 0 to 5 1/4).
+describe('drawView: an uneven Front\'s plain bands carry no box tag (uneven corners spec §4.4)', () => {
+  it('front: every box-tagged edge lies in the joint\'s y range, and the edges that run into the plain bands carry none', () => {
+    const parts = worldParts(unevenBoxDrawer());
+    const f = parts.find((b) => b.id === 'f')!;
+    const sets = fingerSets(f);
+    expect(sets.map((s) => s.span)).toEqual([[0.5, 5.75], [0.5, 5.75]]);
+    const segs = all(drawView(parts, FRONT)).filter((s) => s.part === 'f');
+    const tagged = segs.filter((s) => (s.feature ?? '').startsWith('f:box:'));
+    expect(tagged.length).toBeGreaterThan(0);
+    for (const s of tagged) {
+      expect(Math.min(s.a[1], s.b[1]), `${s.a} → ${s.b}`).toBeGreaterThanOrEqual(-1e-9);
+      expect(Math.max(s.a[1], s.b[1]), `${s.a} → ${s.b}`).toBeLessThanOrEqual(5.25 + 1e-9);
+    }
+    // The plain band below (y -1/2 to 0) and above (5 1/4 to 5 3/4): its edges exist, and none is the joint's.
+    const inBand = segs.filter((s) => Math.max(s.a[1], s.b[1]) <= 1e-9 && Math.min(s.a[1], s.b[1]) < -1e-9
+      || Math.min(s.a[1], s.b[1]) >= 5.25 - 1e-9 && Math.max(s.a[1], s.b[1]) > 5.25 + 1e-9);
+    expect(inBand.length).toBeGreaterThan(0);
+    for (const s of inBand) expect(s.feature ?? '', `${s.a} → ${s.b}`).not.toMatch(/:box:/);
   });
 });

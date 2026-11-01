@@ -1,5 +1,7 @@
-import { segment, type FingerSet } from './boxJoints';
-import type { CutFrom } from './types';
+import { applyBoxJoints, boxJointPlan, segment, type FingerSet } from './boxJoints';
+import { createBoard, createDocument } from './document';
+import type { Board, CutFrom, SloydDocument } from './types';
+import type { Units } from '../units/length';
 
 /**
  * TEST-ONLY (never import it from a module): the uneven-corners box-joint oracle (spec §4.3, plan Task 7), moved verbatim
@@ -51,4 +53,27 @@ export function rebuilt(set: FingerSet): [number, number][] {
     out.push([base + lo, base + hi]);
   }
   return out;
+}
+
+/**
+ * An uneven box-jointed drawer, planned (never by hand): the sides `h` tall, the Front `below` past them under and `above`
+ * past them over (world Y), the Back as tall as the sides; stock `t` thick, inside `iw` × `id`; ids f b l r. Fingers `w`.
+ * The defaults are the brief's: sides 5 1/4", Front 1" taller (1/2" each way), 3/4" fingers (7 over the 5 1/4" span, which
+ * pass 2 reads as a set with a span on the Front). Imperial unless `units` says otherwise (the numbers are inches).
+ */
+export function unevenBoxDrawer(o: { h?: number; below?: number; above?: number; t?: number; iw?: number; id?: number; w?: number; units?: Units } = {}): SloydDocument {
+  const { h = 5.25, below = 0.5, above = 0.5, t = 0.5, iw = 12, id = 16, w = 0.75 } = o;
+  const fb = (id_: string, name: string, z: number, tall: boolean): Board => createBoard({
+    id: id_, name, posture: 'on-edge', rotation: 0, length: iw, width: tall ? h + below + above : h, thickness: t, position: [t, tall ? -below : 0, z],
+  });
+  const side = (id_: string, name: string, x: number) => createBoard({
+    id: id_, name, posture: 'on-edge', rotation: 90, length: id + 2 * t, width: h, thickness: t, position: [x, 0, 0],
+  });
+  const doc: SloydDocument = {
+    ...createDocument('Drawer'), ...(o.units ? { units: o.units } : {}),
+    boards: [fb('f', 'Front', 0, true), fb('b', 'Back', id + t, false), side('l', 'Side left', 0), side('r', 'Side right', iw + t)],
+  };
+  const plan = boxJointPlan(doc, ['f', 'b', 'l', 'r'], { width: w, swap: false });
+  if (typeof plan === 'string') throw new Error(`refused: ${plan}`);
+  return applyBoxJoints(doc, plan);
 }

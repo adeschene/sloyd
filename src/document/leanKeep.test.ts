@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
 import type { Board, SloydDocument, StoredBoard } from './types';
 import { applyBoxJoints, boxJointPlan, fingerSets } from './boxJoints';
+import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
 import { hasHeads, keepsExactly, keptAssemblyLinkRefusal, keptNote, keptParts, keptWhy, leaningInAssembly } from './leanKeep';
 import { documentToDesign } from './refineDesign';
 import { designToDocument } from './generated';
@@ -259,5 +260,24 @@ describe('Refine keeps a headed part exactly, and its assembly whole (counterbor
     const lines = keptNote(doc)!.split('\n');
     expect(lines[0]).toBe(`These parts lean, have angled holes, have box joints or have counterbores or countersinks${HEADER_TAIL}`);
     expect(lines[1]).toMatch(/^"Front" has box joints and has counterbores or countersinks, and is kept as is: /);
+  });
+});
+
+describe('Refine keeps an UNEVEN box-jointed drawer whole (uneven corners spec §4.4)', () => {
+  const boards = () => unevenBoxDrawer().boards as Board[];
+  it('keepsExactly reads the Front\'s span set; a broken one (a notch removed) keeps nothing', () => {
+    const front = boards().find((b) => b.name === 'Front')!;
+    expect(fingerSets(front).map((s) => s.span)).toEqual([[0.5, 5.75], [0.5, 5.75]]);
+    expect(keepsExactly(front)).toBe(true);
+    const gone = fingerSets(front).map((s) => s.cutIds[1]);
+    const broken = { ...front, cuts: front.cuts.filter((c) => !gone.includes(c.id)) };
+    expect(fingerSets(broken)).toEqual([]);
+    expect(keepsExactly(broken)).toBe(false);
+  });
+  it('keptParts lists all four, and the note says each has box joints', () => {
+    const doc = migrateDocument({ ...createDocument('Drawer'), boards: boards() });
+    expect(keptParts(doc).names).toEqual(['Front', 'Back', 'Side left', 'Side right']);
+    const lines = keptNote(doc)!.split('\n');
+    expect(lines.slice(1, 5).map((l) => l.replace(/ and is kept.*/, ''))).toEqual(['"Front" has box joints', '"Back" has box joints', '"Side left" has box joints', '"Side right" has box joints']);
   });
 });

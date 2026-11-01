@@ -6,6 +6,8 @@ import { squareStoolLegs } from './stoolFixture';
 import { axisFrame } from './geometry';
 import { fingerLayout, fingerSets, notchCuts } from './boxJoints';
 import { fingerSetLine } from './boxJointText';
+import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
+import { flatDocument } from './tree';
 import type { Dimension, HoleRow, ProfileCut, ProfileEnd, ProfileKind } from './types';
 import { canonicalRun, geometryBoard, profileCurve, PROFILE_KINDS } from './profiles';
 import { curveLineEntries } from './curveText';
@@ -895,6 +897,26 @@ describe('box joint finger sets (box joints spec §5.2)', () => {
 
   it('a box-joint-free board has no fingerNotes key on any view', () => {
     for (const v of buildDiagrams(board(dado()), IMPERIAL)) expect('fingerNotes' in v).toBe(false);
+  });
+});
+
+describe('box joint finger sets on an uneven corner (uneven-corners spec §4.4)', () => {
+  it('the Front\'s end view carries ONE note per set, the cut list\'s line with its span, and no cut entries', () => {
+    const front = flatDocument(unevenBoxDrawer()).boards.find((b) => b.name === 'Front')!;
+    const set = fingerSets(front).find((s) => s.end === 'min')!;
+    expect(set.span).toEqual([0.5, 5.75]);
+    const views = buildDiagrams(front, IMPERIAL);
+    const end = views.find((v) => v.key === 'length|min')!;
+    const text = 'Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length min end over the width from 1/2" to 5-3/4" (plain wood beyond), this part has a notch at the width max edge of the span.';
+    expect(end.fingerNotes).toEqual([{ key: set.cutIds[0], text }]);
+    expect(fingerSetLine(set, IMPERIAL)).toBe(text);
+    for (const v of views) expect(v.cuts).toEqual([]);
+  });
+
+  it('the Back (no span) keeps today\'s note', () => {
+    const back = flatDocument(unevenBoxDrawer()).boards.find((b) => b.name === 'Back')!;
+    const end = buildDiagrams(back, IMPERIAL).find((v) => v.key === 'length|min')!;
+    expect(end.fingerNotes!.map((n) => n.text)).toEqual(['Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length min end; this part has a notch at the width max edge.']);
   });
 });
 

@@ -15,6 +15,8 @@ import { fingerLayout, notchCuts, boxJointPlan, applyBoxJoints } from './boxJoin
 import { migrateDocument, worldParts, writeBackFlat } from './document';
 import { designToDocument, parseDesign } from './generated';
 import { SHAKER_TABLE_JSON } from './shakerTableFixture';
+import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
+import { mm } from './holes';
 import { applyJoints } from '../generate/joints/recipes';
 import { findSites } from '../generate/joints/sites';
 import { defaultChoice } from '../generate/joints/choose';
@@ -1122,5 +1124,39 @@ describe('cam-and-bolt bench line (spec §6.3)', () => {
     const b = camPart(); const bolt = { ...b.holes[1]!, count: 1 };
     const c = { ...b, holes: [b.holes[0]!, bolt] };
     expect(setupOf(c)).toEqual([holeLine(c, c.holes[0]!, IMPERIAL), holeLine(c, bolt, IMPERIAL)]);
+  });
+});
+
+// Uneven corners (uneven-corners spec §4.4, §5.1; plan Task 9): a taller part's finger set with plain wood beyond reads on its
+// SPAN, so the line says where the joint is and that the rest is plain. The expected strings are written out from the inputs
+// (the fixture's sizes), never built by the code under test.
+describe('box joints on the sheet: a finger set with a span (uneven corners)', () => {
+  const rowOf = (doc: SloydDocument, name: string) => buildCutList(flatDocument(doc)).groups.flatMap((g) => g.rows).find((r) => r.names.includes(name))!;
+  const boxLines = (doc: SloydDocument, name: string) => rowOf(doc, name).setup.filter((l) => l.startsWith('Box joint — '));
+
+  it('imperial: the Front (1/2" plain below and above 5 1/4" of joint) names its span; its sides and Back are today\'s lines', () => {
+    const doc = unevenBoxDrawer();
+    const own = (end: string) => `Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length ${end} end over the width from 1/2" to 5-3/4" (plain wood beyond), this part has a notch at the width max edge of the span.`;
+    expect(boxLines(doc, 'Front')).toEqual([own('min'), own('max')]);
+    const today = (what: string, end: string) => `Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length ${end} end; this part has a ${what} at the width max edge.`;
+    expect(boxLines(doc, 'Back')).toEqual([today('notch', 'min'), today('notch', 'max')]);
+    expect(boxLines(doc, 'Side left')).toEqual([today('finger', 'min'), today('finger', 'max')]);
+    expect(boxLines(doc, 'Side right')).toEqual([today('finger', 'min'), today('finger', 'max')]);
+  });
+
+  it('metric: sides 140 mm, Front 160 mm, 18 mm stock, 20 mm fingers (7): the span in whole mm, "10 mm to 150 mm"', () => {
+    const MM = { display: 'metric-mm' as const, precision: 16 };
+    const doc = unevenBoxDrawer({ h: mm(140), below: mm(10), above: mm(10), t: mm(18), w: mm(20), units: MM });
+    expect(boxLines(doc, 'Front')[0]).toBe(
+      'Box joint — 7 fingers 20 mm wide, 18 mm deep, at the length min end over the width from 10 mm to 150 mm (plain wood beyond), this part has a notch at the width max edge of the span.');
+    expect(boxLines(doc, 'Side left')[0]).toBe('Box joint — 7 fingers 20 mm wide, 18 mm deep, at the length min end; this part has a finger at the width max edge.');
+  });
+
+  it('a Front only 1/2" taller reads whole (pass 1, no span): its line is today\'s, with no "plain wood"', () => {
+    const doc = unevenBoxDrawer({ below: 0, above: 0.5 });
+    const lines = boxLines(doc, 'Front');
+    expect(lines).toHaveLength(2);
+    for (const l of lines) expect(l).not.toContain('plain wood');
+    expect(lines[0]).toMatch(/at the length min end; this part has a (finger|notch) at the width (min|max) edge\.$/);
   });
 });

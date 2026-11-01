@@ -2,6 +2,7 @@ import { formatLength, type Units } from '../units/length';
 import type { FingerLayout, FingerSet } from './boxJoints';
 import { positionAxisOf } from './geometry';
 import { fingerAtMaxOf } from './fingerParity';
+import type { CutFrom } from './types';
 
 /**
  * The box joints' copy (box-joints spec §3, §4, §5.2, §6; plan Global Constraints, verbatim): the ONE home of every
@@ -77,15 +78,24 @@ export function boxJointedLines(layouts: readonly FingerLayout[], pairs: readonl
  * the <J> <start> edge.`, `J` the part's own joint-line dimension and the start edge the end opposite the odd finger. With
  * no odd finger the parenthesis is dropped and the start edge is `J`'s max (a part-local convention). Part-local words
  * only, never world ones (the recogniser reports nothing world-relative).
+ *
+ * A set with a `span` (uneven-corners spec §4.4, §5.1: the taller part, plain wood beyond the joint) reads on the span, so
+ * its edges are the SPAN's, never the part's (the part's edges are plain wood): ` over the <J> from <x> to <y> (plain wood
+ * beyond),` follows the end (the `;` becomes that comma) and each edge reads `… edge of the span`. A set without one is
+ * byte for byte as before.
  */
 export function fingerSetLine(set: FingerSet, units: Units): string {
   const { count, width, odd } = set.layout;
   const J = positionAxisOf(set.dim, 'thickness');
-  const oddWords = set.oddEnd === null ? '' : ` (one odd finger ${formatLength(odd, units)} at the ${J} ${set.oddEnd} edge)`;
+  const edge = (e: CutFrom) => `${J} ${e} edge${set.span ? ' of the span' : ''}`;
+  const oddWords = set.oddEnd === null ? '' : ` (one odd finger ${formatLength(odd, units)} at the ${edge(set.oddEnd)})`;
   const start = set.oddEnd === 'max' ? 'min' : 'max';
   const finger = start === 'min' ? set.fingerAtMin : fingerAtMaxOf(count, set.fingerAtMin);
+  const over = set.span
+    ? ` over the ${J} from ${formatLength(set.span[0], units)} to ${formatLength(set.span[1], units)} (plain wood beyond),`
+    : ';';
   return `Box joint — ${count} fingers ${formatLength(width, units)} wide${oddWords}, ${formatLength(set.depth, units)} deep, `
-    + `at the ${set.dim} ${set.end} end; this part has a ${finger ? 'finger' : 'notch'} at the ${J} ${start} edge.`;
+    + `at the ${set.dim} ${set.end} end${over} this part has a ${finger ? 'finger' : 'notch'} at the ${edge(start)}.`;
 }
 
 /** Add joinery's skip (or refusal) reason for a site whose recipe would resize, trim or move a part with any
