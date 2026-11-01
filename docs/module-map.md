@@ -115,7 +115,9 @@ src/
 │   │                     success lines (boxJointedLines, boxLengthLine; uneven corners: boxSwapKept, boxPlainLine), fingerSetLine (the cut list's and the diagram's; a set with a `span` reads over it, "(plain wood beyond)", its edges "of the span"), the joinery
 │   │                     reason (boxJointedLeftAlone), Refine's (boxJointsThroughJoints, boxJointJoinChanged), the section's words; since
 │   │                     dovetails the shared corner sentences are cornerText.ts', re-exported here under their old names (BOX_NO_CORNER,
-│   │                     boxIgnored, boxHeights, boxTwoCorners, boxContainers, boxLinkedMate, boxLengthLine), and BoxFeature gains `dovetails`
+│   │                     boxIgnored, boxHeights, boxTwoCorners, boxContainers, boxLinkedMate, boxLengthLine), and BoxFeature gains `dovetails`;
+│   │                     joints on featured parts: boxFeatureInTheWay (CLEAR_WORDS from cornerText.ts), BoxFeature narrowed to lean, round
+│   │                     tenon, dovetails
 │   ├── cornerPlan.ts     THE corner planner (dovetails chunk 2, factored out of boxJoints.ts unchanged; invs 61, 62), pure, a TYPE-only `Units`
 │   │                     (no → units edge: every sentence comes through the kind's CornerCopy): CornerEnd / Corner / EndOp, EndFlips
 │   │                     (`dim`, `j`, `thickness`; flipsOf — `thickness` unreachable, no posture's mirrorDim is the thickness), CornerCopy,
@@ -137,12 +139,17 @@ src/
 │   │                     post-condition); uneven corners (inv 62's Uneven clause): the optional `unevenCorners` capability, `Uneven` / `Corner.uneven`
 │   │                     (world: `hi`, `shared`, `below`, `above`), step 3's contains/staggered test (CornerCopy's required `staggered`), unevenMargins
 │   │                     (THE world→part-local margin mapping), CornerPlan.plain (CornerCopy's optional `plain`, one line per uneven corner), and
-│   │                     `sigOf`'s toleranced tail carrying each end's Shape-local margins at 1e-9 (`TOLERANCED`)
+│   │                     `sigOf`'s toleranced tail carrying each end's Shape-local margins at 1e-9 (`TOLERANCED`); joints on featured parts:
+│   │                     step 4 and 4b judge angle cuts, curves, profiles and bands AFTER each move through jointClear.ts' `notClear` (a
+│   │                     value import; the cycle through dovetails.ts is call-time only), each end's slab from the optional `JointKind.slab`
+│   │                     (the PLAN's lap and outside face, `slabOn` its range), a J strip with the slab and dim/end of the end whose `jLips`
+│   │                     gave the move; CornerCopy's required `featureInTheWay`; `featureOf` narrows to lean, round tenon, the other kind
 │   ├── cornerText.ts     the corner planner's SHARED words (→ units: it produces strings), moved verbatim from boxJointText.ts: NO_CORNER,
 │   │                     cornerIgnored, cornerHeights, cornerTwoCorners, cornerContainers, cornerLinkedMate, cornerLengthLine,
 │   │                     cornerHeightLine (lipped fronts: the J move's note, `taller`/`shorter` when the joint line is upright, else
 │   │                     `wider`/`narrower`; CornerCopy's optional `height(part, delta, units, upright)`); uneven corners: cornerStaggered,
-│   │                     cornerPlainLine (`below`/`above` when J is world Y, else `on one side`)
+│   │                     cornerPlainLine (`below`/`above` when J is world Y, else `on one side`); joints on featured parts: CLEAR_WORDS (a
+│   │                     feature's words, jointClear.ts re-exports it; here, a leaf, so the kinds' text modules read it with no cycle)
 │   ├── dovetailModel.ts  the stored dovetail's model, a LEAF (types only; so dovetails.ts, boxJoints.ts and dovetailText.ts read it with no
 │   │                     cycle): DOVETAIL_FIELDS (inv 40) / dovetailValues / sameDovetail / copyDovetail, byDovetailEnd (canonical order),
 │   │                     dovetailsOf, hasDovetails, dovetailAt, withDovetails (an empty list REMOVES the key; `lap` in DOVETAIL_FIELDS,
@@ -157,7 +164,8 @@ src/
 │   │                     layout, jointLineOf, dovetailJLips and dovetailSpan re-exported from dovetails.ts, their documented home
 │   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): dovetailJointZones (joints on featured parts: one
 │   │                     JointZone per dovetailZones region, the J strips the first carriesJLips entry's; a lapped pins entry's show-face slab;
-│   │                     a TYPE-only import of jointClear.ts), pinWidth (1/4", 6 mm), autoTailCount (1.5",
+│   │                     `slabOn` from jointClear.ts; the kind's `slab`, from `pinsOutside`, THE pins' outside-face derivation planCorner
+│   │                     stores too), pinWidth (1/4", 6 mm), autoTailCount (1.5",
 │   │                     38 mm), autoLap (half-blind: t/3 to 1/16" or 1 mm, at least 1/8" or 3 mm; branches on `units.display`),
 │   │                     dovetailFaults (THE fault decider: count, slope, lap — a PINS entry's lap not strictly inside its thickness —,
 │   │                     lip — lipped pins entries disagreeing, a span ≤ 1e-9, an alien dovetail beside J lips —, depth — on dovetailRun,
@@ -191,7 +199,8 @@ src/
 │   │                     the shared span, the narrow trial and addAt carrying Hi's margins (Shape-local under `flips.j`), and the style's three uneven
 │   │                     refusals (stored J lips, then a taller tails part on half-blind/lipped, then lipEdges on a taller front)
 │   ├── dovetailText.ts   THE dovetail words (→ units: it produces strings), verbatim: the planner's refusals, the success lines
-│   │                     (dovetailedLines, dovetailTailsOn), dovetailRemoveFirst / dovetailMoveClear (spec §3.6), the joinery reason
+│   │                     (dovetailedLines, dovetailTailsOn), dovetailRemoveFirst / dovetailMoveClear (spec §3.6), dovetailFeatureInTheWay
+│   │                     (joints on featured parts; DovetailFeature narrowed to lean, round tenon, box joints), the joinery reason
 │   │                     (dovetailedLeftAlone), Refine's (DOVETAIL_KEPT_WHY, dovetailJoinChanged, dovetailedAssemblyLinked,
 │   │                     mixedAssemblyLinked), dovetailFaultText, the panel's words, dovetailLine (THE cut-list line; `Te` from the ONE
 │   │                     layout; ONE template for both kinds: `Half-blind` head and the pins clause's lap when `lap` is present), slopeText,
@@ -450,8 +459,9 @@ src/
 │   ├── jointClear.ts     THE clear-of-the-joint predicate (joints on featured parts spec §3.1–§3.2): notClear (angle cuts by touchedRegion,
 │   │                     curves and profile view curves by featureMeetsBox (open), EVERY stored swept profile by sweptWasteMeetsBox (closed;
 │   │                     a faulted one judged, a pathless one meets), bands by bandRegions; > 1e-9 on every dim; each feature once, its FIRST
-│   │                     zone), effectiveZone (a zone less its show-face slab), JointZone, CLEAR_WORDS. Imports neither dovetails.ts nor
-│   │                     boxJoints.ts nor cornerPlan.ts (their zone providers import its TYPE); no → units edge (no length text); jointClear.test.ts
+│   │                     zone), effectiveZone (a zone less its show-face slab), slabOn (THE slab range), JointZone, CLEAR_WORDS (re-exported
+│   │                     from cornerText.ts). Imports neither dovetails.ts nor boxJoints.ts nor cornerPlan.ts (cornerPlan.ts and dovetails.ts
+│   │                     import its values, call-time only); no → units edge (no length text); jointClear.test.ts
 │   ├── featureRegions.ts joinery's shaped-feature tests (inv 41, chunk 2): shapedFeatures, featureMeetsBox, featureTouchesEnd, runsOutThrough, crossSectionOverlaps; curves.ts `rectOverlapsWaste` (open) / `wasteOnSegment`, sweep.ts `sweptWasteMeetsBox` (conservative box form), profiles.ts `PROFILE_KEYS`; bandRegions (chunk 3, P9/P10: each band's strip, the TYPE's thickness in from its side × the full run × the thickness, as stored; thickness-0 tape null; a missing type skipped — also `sites.ts`' inset clearance); featureRegions.test.ts
 │   ├── sweep.ts          THE place a swept profile becomes geometry (b1, Q3, inv 48): sweptPlan/sweptPieces (skeleton faces × the kept
 │   │                     section's convex pieces, plus the rest of the outline), keptSection (WALL_MARGIN 1/64": a wall at the reach held

@@ -2,6 +2,8 @@ import type { DovetailFault } from './dovetails';
 import type { Board, Dovetail } from './types';
 import { DOVETAIL_COUNT_MAX, carriesJLips, dovetailJLips, dovetailSpan, dovetailTailWidth, jointLineOf } from './dovetailModel';
 import { formatLength, type Units } from '../units/length';
+import type { ClearKind } from './jointClear';
+import { CLEAR_WORDS } from './cornerText';
 
 /**
  * The through dovetails' copy (dovetails spec §3, §4, §6, §7; plan Global Constraints, verbatim): the ONE home of every
@@ -30,12 +32,13 @@ export const dovetailThreeWay = (part: string) => `${part} would be dovetailed o
 export const dovetailCutInTheWay = (part: string) => `${part} has a cut where the dovetails go — remove it first.`;
 /** A hole row touching a dovetailed end's corner region. */
 export const dovetailHoleInTheWay = (part: string) => `${part} has a hole where the dovetails go — move or remove it first.`;
-/** What a part may not carry yet (spec §3.6), in the order the planner tests them. */
-export type DovetailFeature = 'lean' | 'angle cut' | 'curve' | 'edge profile' | 'edge banding' | 'round tenon' | 'box joints';
-const FEATURE_WORDS: Record<DovetailFeature, string> = {
-  lean: 'a lean', 'angle cut': 'an angle cut', curve: 'a curve', 'edge profile': 'an edge profile',
-  'edge banding': 'edge banding', 'round tenon': 'a round tenon', 'box joints': 'box joints',
-};
+/** An angle cut, curve, edge profile or band not clear of a dovetailed end's corner region, less a half-blind or lipped
+ *  front's show-face slab (joints on featured parts spec §4.1; `jointClear.ts` `notClear`; copy draft, copy review owed). */
+export const dovetailFeatureInTheWay = (part: string, f: ClearKind) => `${part} has ${CLEAR_WORDS[f]} where the dovetails go — move or remove it first.`;
+/** What a part may not carry yet (spec §3.6; joints on featured parts spec §4.1: angle cuts, curves, profiles and bands are
+ *  judged by `dovetailFeatureInTheWay` instead), in the order the planner tests them. */
+export type DovetailFeature = 'lean' | 'round tenon' | 'box joints';
+const FEATURE_WORDS: Record<DovetailFeature, string> = { lean: 'a lean', 'round tenon': 'a round tenon', 'box joints': 'box joints' };
 export const dovetailPlainStock = (part: string, f: DovetailFeature) => `${part} has ${FEATURE_WORDS[f]} — dovetails work on plain stock for now.`;
 /** A part reached through a mirrored instance. */
 export const dovetailMirrored = (part: string) => `Dovetails can't reach a part inside a mirrored copy yet: ${part}.`;

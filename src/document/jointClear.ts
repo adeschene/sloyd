@@ -30,10 +30,15 @@ export interface JointZone { region: Region; slab: [number, number] | null; dim:
 /** A feature not clear of the joint: its kind, its id (a band's: `band:${across}:${from}`) and the FIRST zone it meets. */
 export interface NotClear { kind: ClearKind; id: string; zone: JointZone }
 
-/** A feature's words (copy drafts; copy review owed). */
-export const CLEAR_WORDS: Record<ClearKind, string> = {
-  'angle cut': 'an angle cut', curve: 'a curve', 'edge profile': 'an edge profile', 'edge banding': 'edge banding',
-};
+/** A feature's words (copy drafts; copy review owed): their home is the copy leaf `cornerText.ts`, re-exported here. */
+export { CLEAR_WORDS } from './cornerText';
+
+/** A lapped pins end's show-face slab on a part `thickness` thick (plan Global Constraints, "Slab"): `[thickness − lap,
+ *  thickness]` when its `outside` face is max, else `[0, lap]`. The ONE range: the stored zones (`dovetailJointZones`) and
+ *  the planner (`cornerPlan.ts`, from the PLAN) both read it. */
+export function slabOn(thickness: number, lap: number, outside: CutFrom): [number, number] {
+  return outside === 'max' ? [thickness - lap, thickness] : [0, lap];
+}
 
 /** The zone less its slab on thickness (the zone's thickness range clipped to [0, `thickness`] first); null when nothing is
  *  left. A slab inside the range (never planned: a slab sits on a face) leaves the whole range, conservatively. */
