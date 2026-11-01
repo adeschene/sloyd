@@ -321,7 +321,7 @@ the J span function, the J move. Also `docs/module-map.md`, `docs/versioning.md`
 
 Rulings and differences from the build (2026-10-31/11-01, branch `lipped`, commits `dbbfd78e..61ca3a5a`; this record follows in its own
 commit; records in inv 62 (its Lipped clause), inv 38, 40 and 44's dovetail clauses, and fu 485, 516, 556, 639–645).
-**Status: awaiting the user's approval** (built, not deployed). Each line says what was built and what it costs if the call is wrong.
+**Status: APPROVED by the user 2026-11-01 ("Approved, the amended build section"), after the deploy (`b3a555fb`).** Each line says what was built and what it costs if the call is wrong.
 
 **Spec differences**
 - **LF-SD1 — a lipped pins entry's `depth` fault carries an epsilon (§3.2).** §3.2 says `depth` is judged on `depth + L`. The build

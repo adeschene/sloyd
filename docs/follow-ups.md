@@ -8953,8 +8953,8 @@ clutter is the user's call — a remedy would merge same-letter tags of one CORN
 
 ## From the lipped drawer fronts round (fu 516) — 2026-11-01
 
-Built on branch `lipped` (commits `dbbfd78e..61ca3a5a`, schema 34), not yet deployed; spec
-`2026-10-31-sloyd-lipped-fronts-design.md` and its *Amended (build)* block (awaiting the user's approval).
+Built on branch `lipped` (commits `dbbfd78e..61ca3a5a`, schema 34), deployed 2026-11-01 (`b3a555fb`); spec
+`2026-10-31-sloyd-lipped-fronts-design.md` and its *Amended (build)* block (APPROVED by the user 2026-11-01).
 
 **639. A rabbet depth independent of the lap (spec §2 non-goal, §11).** A lipped front's rabbet is `tP − lap` deep, so the tails are
 exactly as long as the rabbet is deep (the shop reference's rule; one number, the lap, describes both: spec §9.4). Tails shorter than
