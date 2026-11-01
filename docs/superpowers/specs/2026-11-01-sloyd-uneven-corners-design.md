@@ -1,6 +1,6 @@
 # Uneven corners: box joints and dovetails on parts of different heights (fu 485) — design
 
-Status: DRAFT, awaiting the user's approval. The user picked this follow-up ("fu 485 uneven corners") and then said "skip the
+Status: DRAFT, awaiting the user's approval. Builder check taken 2026-11-01: one contradiction (the box-joint reading, §4.2–§4.3) fixed by requiring an odd count on an uneven corner, brought to the user as §9 item 1; three gaps settled as my calls (§3.5's stored-lip re-plan, §3.6's tag zone, §3.4's Swap sentence). The user picked this follow-up ("fu 485 uneven corners") and then said "skip the
 questions, write the spec" (2026-11-01). **Every decision here is my call** unless it is quoted from an earlier round's ruling;
 the ones that change a ruling or an invariant, or that a real project would feel, are collected in §9. Builds on box joints
 (`2026-10-26-sloyd-box-joints-design.md`, inv 61), through dovetails (`2026-10-27-sloyd-dovetails-design.md`, schema 26),
@@ -45,7 +45,7 @@ What already exists (lipped fronts built it): the ONE J span a dovetail is laid 
 - **A taller TAILS part on a half-blind or lipped corner** (§3.4). Refused, with Swap named. Through dovetails take either.
 - **Lips on the top or bottom of a front taller than its sides** (§3.5). Refused; `Ends only` lips are allowed.
 - **A J-lipped part mixing with other dovetails** stays refused as lipped fronts ruled (§3.5).
-- Box joints with plain wood at BOTH edges and an even finger count (§4.2): refused, a different finger width suggested.
+- Box joints on an uneven corner with an even finger count (§4.2): refused, a finger width that works suggested.
 - Plans callouts naming the plain wood (the drawing shows it; the head is unchanged).
 - Featured parts (fu 486, 498), proud tails (fu 499), typed spacing (fu 500).
 
@@ -132,7 +132,10 @@ interface Dovetail {
   - **Half-blind and lipped: Hi must hold the PINS.** A taller tails part's end stops at the lap plane, inside P, so its plain
     wood would end short of the corner by `lap` with nothing in front of it — a step no shop cuts. Refused before any end moves
     (the style's refusals, step 3a): `<T> is taller than <P>, and a half-blind corner needs the pins on the taller part; try
-    Swap.` (draft). Swap is offered because it is the fix: it puts the pins on the taller part.
+    Swap.` (draft). Swap is offered because it is the fix: it puts the pins on the taller part. On a re-plan of a STORED lipped
+    corner Swap itself refuses (`dovetailSwapLip`, which runs first for every Joint), so there the sentence ends `; make it
+    Through first, then Swap.` instead (builder check: a through corner takes either role, and once it is through, Swap is
+    allowed).
 
 ### 3.5 Lipped fronts
 
@@ -144,13 +147,25 @@ interface Dovetail {
   trim their overhang without a word, and the chosen one would replace it with the lip. Sentence (draft): `<P> stands past <T>
   along the joint; for lips on its top or bottom, make it the sides' height first, or choose Ends only.` The lipped ruling
   ("the planner MOVES the front's ends and top to the typed lip") stays exactly as it is on an even corner; this keeps it from
-  reaching a taller one. (§9 item 4.)
+  reaching a taller one. (§9 item 5.)
+- **A front with STORED J lips that the user has since made taller** (its span less its stored J lips now contains T's) refuses
+  with the same sentence **whatever the Joint** — Ends only, Through and Half-blind included (builder check: each of those
+  converts it and gives step 4b a `[0, 0]` J move, which would snap its faces to T's and cut the overhang off silently). The way
+  out is to make it the sides' height plus its lips, or convert it at the sides' height first. Step 4b needs no uneven path:
+  it never runs on an uneven corner, because every case that would reach it refuses first.
 - **The mixing refusal stays** (lipped §3.5: a J-lipped part carries only lipped pins dovetails). It was deferred as "fu 485's
   work" because the other corner would need its own span rule; the margins are that rule, but lifting it means a part whose
   two corners lay out over two different spans by two different sources (lips and margins), and that is the double-shrink the
   `plain` fault refuses. Kept refused; recorded as a follow-up (§11).
 
-### 3.6 Contacts (inv 38)
+### 3.6 The callout tag zone (builder check)
+
+The drawing tags a dovetail's edges by `dovetailZone` (`drawing.ts`), the same zone the cut and hole refusals read, which stays the
+whole J (§3.2). My call: **split them.** The TAG zone narrows to the entry's span on J (as box joints' `fingerSetZone`, §4.4), so
+Hi's plain-wood edges are never tagged as the dovetail; the REFUSAL zone stays whole J. For every even entry the two are the same
+region, so every existing tag is byte for byte as before.
+
+### 3.7 Contacts (inv 38)
 
 `dovetailContacts` today: the baseline wood, each tail's or pin's INSCRIBED box over the span, a half-blind lap slab. **The plain
 wood is real wood and must be a contact**: a front that drops below its sides is the drawer's only floor contact, and without it
@@ -170,18 +185,22 @@ directly from its own start edge, never through the world; inv 61). The odd fing
 
 ### 4.2 The phase on an uneven corner
 
-**Hi takes a NOTCH at every shared-span edge that has plain wood past it**, so Lo's edge fingers are housed in Hi, with Hi's
-plain wood beyond them. Two reasons:
-- **It is recognisable from shape** (§4.3). The other way round — Hi's finger merging into its plain wood — leaves no trace of
-  where the finger ends and the plain wood starts, and the recogniser could not read Hi back at all.
-- It is the strong corner: every one of Lo's segments sits between two of Hi's walls.
+**Hi takes a NOTCH at BOTH edges of the shared span** — at a plain edge and at a flush one alike — so Lo's edge fingers are
+housed in Hi and **Hi never has a layout finger at either end of its joint**. Every wood end segment on Hi is then plain wood,
+which is what makes Hi readable from shape (§4.3). (Builder check, 2026-11-01: the draft asked for a notch only at a PLAIN edge.
+That leaves Hi a layout finger at its flush edge, and with an even `N` and an odd finger the recogniser cannot tell which wood end
+is the finger and which the plain wood: H = 5.5, w = 3/4 gives `N = 8`, a 1/4 odd finger at the bottom, and a front 1/2 above
+its sides reads back over `[1/4, 6]`, the plain wood taken for the odd finger and the odd finger for plain wood. Identical cuts,
+so no shape rule separates the two readings; the layout has to rule the case out.) It is also the strong corner: every one of
+Lo's segments sits between two of Hi's walls.
 
 What that fixes, with today's phase rule (`RUN_RANK`, Swap) overruled on an uneven corner only:
-- **Plain wood on one side:** the phase is set by that edge. A drawer side running along Z already takes the finger at the start
-  edge (world J max, the top), so the common case — a front standing above its sides — comes out the same as today's rule.
-- **Plain wood on both sides:** Hi needs a notch at both edges, so `N` must be ODD. On an even `N`: refused, `<A> and <B> need an
-  odd number of fingers here, so <Hi> can hold <Lo>'s fingers at both edges; try a different finger width.` (draft). The
-  2026-10-27 ruling ("`N` may be even") is unchanged on every other corner (§9 item 3).
+- **`N` must be ODD on an uneven corner** (a notch at both ends of Hi). On an even `N`: refused, `<A> and <B> need an odd number of
+  fingers, so <Hi> can hold <Lo>'s fingers at both edges; try <w′> fingers.` (draft), `<w′>` the nearest grid width below the typed
+  one that gives an odd `N ≥ 5` (the builder computes it; none: the sentence ends `try a different finger width.`). The
+  2026-10-27 ruling ("`N` may be even") is unchanged on every even corner (§9 item 1).
+- **The phase is fixed**: Hi notched at odd `k`, Lo fingered at odd `k`. A drawer side running along Z already takes the finger at
+  the start edge (world J max, the top), so the common case comes out the same as today's rule wherever `N` is odd.
 - **Swap fingers** cannot change an uneven corner. Rather than refuse the whole action (a selection may hold even corners Swap
   should flip), the uneven corner keeps its phase and the success note says so: `<A> and <B> keep their fingers: <Hi>'s notches
   hold <Lo>'s fingers at the edge.` (draft).
@@ -194,27 +213,32 @@ Inv 61 says the layout, the recogniser and the planner are each other's inverse,
 Nothing is stored, so Hi must read back from its cuts. **The rule, in two passes:**
 1. **Today's reading first, unchanged.** If the segments make a set as today, that is the set. So every set that reads today
    reads exactly the same (the anti-goal), and so does every even corner.
-2. **Else, peel the plain wood:** an END segment that is wood (no notch) and is followed by a notch may be plain. Try the
-   readings with the min end peeled, the max end peeled, and both, in that order; the first that makes a set as today, over
-   what is left (now ending in notches at a peeled edge), is the set. The set records its span part-locally (its new field,
-   present only when something was peeled, so an even set's object is unchanged).
+2. **Else, peel EVERY wood end segment** (one with no notch, next to a notch) — no order, no choice — and the set is what is
+   left if it makes a set as today with a NOTCH at both ends (an odd `N`). Anything else is no set. The set records its span
+   part-locally (its new field, present only when something was peeled, so an even set's object is unchanged). Because Hi never
+   has a layout finger at an end (§4.2), a peeled segment is always plain wood, and the reading is unique.
 
-**Where planned and read can differ, and why that is accepted (my call, §9 item 1).** Hi's plain wood is invisible to pass 1
-when it is itself finger-shaped: exactly `w` wide, or (with no other odd segment) anywhere in `(0, 1.25w)`. Then pass 1 reads Hi
-as one finger longer over a span that includes the plain wood. **That reading describes the same cuts** — the same notches,
-ids, depth and widths; the extra "finger" is uncut wood either way — so what the cut list tells the user to cut on Hi is true,
-the claim (`fingerClaim.ts`), `removeAt`, `cornerJointed` and every keep site read the same set, and a re-plan re-derives the
-layout from the geometry, never from a reading. What differs is the printed count and span on Hi's line (one more finger than
-Lo's). The alternatives cost more: (b) bounding the plain wood so it can never be finger-shaped would refuse a front 3/4" taller
-than its sides with 3/4" fingers, a real drawer; (c) a stored hint breaks "nothing is stored that says box joint" and needs a
-schema bump. **So inv 61's inverse property is restated:** the recogniser returns exactly the planned cut ids, depth and
-notches; its layout equals the plan's except where plain wood is finger-shaped, and then it describes the same cuts.
+**Where planned and read can still differ, and why that is accepted (my call, §9 item 2).** Pass 1 runs first, so when ALL of
+Hi's plain wood is finger-shaped — every notch and finger exactly `w` (no odd segment inside the joint), and each plain end
+exactly `w` but for at most one in `(0, 1.25w)` — pass 1 reads Hi as a longer set over its whole J, the plain wood as its end
+fingers. **That reading describes the same cuts and puts nothing in the wrong place**: the same notches, ids, depth and widths,
+the "fingers" at the ends uncut wood either way, the span its true extent. So the claim (`fingerClaim.ts`), `removeAt`,
+`cornerJointed` and every keep site read the same set, and a re-plan re-derives the layout from the geometry, never from a
+reading. What differs is Hi's printed count (more fingers than Lo's) and the missing `plain wood` words. A misplaced odd finger or
+plain edge cannot arise: with an odd segment present it sits on a notch inside Hi's joint (the odd finger is at the shared span's
+world-J min, and Hi is notched there), so pass 1 fails and pass 2's reading is unique. The alternatives: bounding the plain wood
+so it is never finger-shaped would refuse a front 3/4" taller than its sides with 3/4" fingers, a real drawer; a stored hint breaks
+"nothing is stored that says box joint" and needs a schema bump. **So inv 61's inverse property is restated:** the recogniser
+returns exactly the planned cut ids, depth and notches; its layout and span equal the plan's except where every plain end is
+finger-shaped, and then it reads the same cuts as a longer set over the part's whole J.
 
 **Plan Task 1 is the proof**, before any other box-joint code: over a family of `H`, `w`, margins (none, below, above, both;
 finger-shaped and not; tiny and large), turns, mirrors and both selection orders, plan → write → `fingerSets` returns the
 planned cut ids, depth and notches exactly, and the planned layout and span except in the finger-shaped cases, which are
-enumerated and asserted to describe the same cuts. Mutated: dropping pass 2, swapping its peel order, and planning Hi with a
-finger at a plain edge must each fail.
+enumerated and asserted to describe the same cuts with no odd finger or plain edge misplaced. The builder check's counterexample
+(H 5.5, w 3/4, plain 1/2 above) is a named case: refused at even `N`, and read back exactly at the nearest odd width. Mutated:
+dropping pass 2, peeling only one end, letting pass 2 accept a wood end, and planning Hi with a finger at its flush edge must each
+fail.
 
 **Reclassification.** Pass 2 reads patterns that read as nothing today. A part a user notched by hand in such a pattern becomes
 box-jointed: `cornerJointed` turns true, so Refine keeps it, joinery leaves it alone, dovetails and the cam joint refuse it.
@@ -226,7 +250,7 @@ unchanged, a hand-made peelable pattern read as a set.
 | Reader | Uneven rule |
 |---|---|
 | `fingerSetLine` (cut list, diagram) | Hi's line adds the span (§5.1); Lo's is unchanged |
-| `featureKeys.ts` (callouts) | the head is unchanged; `fingerSetZone` narrows to the set's span on J, so a plain-wood edge is never tagged as the joint |
+| `drawing.ts` (callout tagging) | `fingerSetZone` narrows to the set's span on J, so a plain-wood edge is never tagged as the joint; the `featureKeys.ts` head is unchanged |
 | `stretchPart` | unchanged (a line on J already refuses) |
 | `cornerJointed`, `fingerClaim`, `recipes.ts`, Refine, Repair, `camJoint.ts`, dovetails' `featureOf` | unchanged code; one uneven case pinned at each |
 | weight, drawings, section, X-ray, labels | through the cuts; one uneven case pinned where a byte-identity test exists |
@@ -296,17 +320,19 @@ plumbing, and the notes through the success line.
 
 ## 9. The user's pile
 
-1. **Box joints: the recogniser's restated inverse (§4.3).** When Hi's plain wood is itself finger-shaped (exactly a finger wide,
-   or under 1.25 fingers with no odd finger), Hi's cut-list line counts it as one more finger than Lo's: the same cuts, a
-   different description. The alternatives are refusing those fronts or storing a hint (a schema bump, against inv 61). Inv 61's
-   "each other's inverse" is reworded to say so.
-2. **Box joints: Hi takes the notches at a plain edge (§4.2),** which overrules `RUN_RANK` and Swap on an uneven corner (Swap is set
-   aside there with a note, not refused). The common drawer comes out the same as today's rule.
-3. **Box joints: plain wood at both edges needs an odd finger count (§4.2),** refused otherwise with a different width suggested.
-   This narrows the 2026-10-27 ruling ("`N` may be even") on that one kind of corner only.
-4. **Lipped: top or bottom lips on a taller front refuse (§3.5),** rather than trimming or replacing the user's overhang. `Ends only`
-   lips are allowed; the mixing refusal stays.
-5. **Half-blind and lipped need the pins on the taller part (§3.4);** through takes either.
+1. **Box joints on an uneven corner need an odd finger count (§4.2).** The taller part is notched at both ends of the joint, so
+   its wood past the joint can always be told from a finger by shape alone (the builder check found an even-count drawer that
+   would otherwise read back with the plain wood at the wrong edge). An even count refuses and suggests a width that works. This
+   narrows the 2026-10-27 ruling ("`N` may be even") on uneven corners only; every even corner is unchanged.
+2. **Box joints: the recogniser's restated inverse (§4.3).** When ALL of the taller part's plain wood happens to be finger-shaped,
+   its cut-list line reads it as more fingers over its whole height, the same cuts and nothing misplaced. Inv 61's "each other's
+   inverse" is reworded to say so.
+3. **The phase on an uneven box-joint corner is fixed (§4.2),** overruling `RUN_RANK` and Swap there; Swap is set aside on such a
+   corner with a note, not refused.
+4. **Half-blind and lipped need the pins on the taller part (§3.4);** through takes either.
+5. **Lipped: top or bottom lips on a taller front refuse (§3.5),** and so does any re-plan of a J-lipped front made taller since,
+   rather than trimming or replacing the user's overhang. `Ends only` lips on a plain taller front are allowed; the mixing refusal
+   stays.
 6. **Staggered corners refuse (§3.1).**
 7. **Schema 35** for the dovetail margins and its rollback cost; box joints with no bump (§6).
 8. **Both kinds in one round, one deploy** (§6), dovetails first.
@@ -325,7 +351,7 @@ schema note.
 - a taller tails part on a half-blind corner (its plain wood run out to P's outside face, a stepped end);
 - top and bottom lips on a taller front (the lip set where the user put the front, not moved);
 - a J-lipped part mixing with other dovetails (lipped §3.5's refusal, now with a span rule to build on);
-- box joints with plain wood at both edges and an even count;
+- box joints on an uneven corner with an even count (Hi's flush-edge finger, needing a stored hint or a new reading rule);
 - a cut or hole in the plain wood at the corner (the region stays conservative, §3.2);
 - callouts naming the plain wood.
 
