@@ -68,11 +68,13 @@ export { fingerAtMaxOf };
  * The notches one part of a corner carries (§3.4): one `Cut` per notch in segment order, ids taken in order. A part with
  * a finger at `J`'s min is notched at EVEN `k`, the other at ODD `k`. `face`/`from` name the end running into the corner,
  * `along` the part's `J` dimension; offsets are segment starts from that dimension's min (part-local). A full notch is
- * exactly `width` wide, the odd one exactly `odd`, and the last one `H −` its start.
+ * exactly `width` wide, the odd one exactly `odd`, and the last one `H −` its start. `base` (uneven-corners spec §4.1) is
+ * where the shared span starts in the part's own `J` terms: each offset is `base +` the segment start, the widths as
+ * without it (`0` for the shorter part and every even corner, so their cuts are byte for byte as before).
  */
 export function notchCuts(
   l: FingerLayout, fingerAtMin: boolean, oddEnd: CutFrom, face: Dimension, from: CutFrom, along: Dimension, depth: number,
-  ids: string[],
+  ids: string[], base = 0,
 ): Cut[] {
   // `along` is implied by `face` and `across: 'thickness'` (a cut's position axis is never stored); a caller naming any
   // other dimension has its corner's axes wrong.
@@ -83,26 +85,30 @@ export function notchCuts(
     // Not `hi − lo`: a full notch is exactly `width` wide (its end may then sit an ulp off the next segment's start,
     // which every reader takes at 1e-9).
     const width = k === l.count ? l.length - lo : k === 1 && oddEnd === 'min' && l.odd !== l.width ? l.odd : l.width;
-    out.push({ id: ids[out.length], face, from, across: 'thickness', offset: lo, width, depth, stopMin: 0, stopMax: 0 });
+    out.push({ id: ids[out.length], face, from, across: 'thickness', offset: base + lo, width, depth, stopMin: 0, stopMax: 0 });
   }
   return out;
 }
 
 /** A recognised box joint at one end of one dimension (§5.1). `layout` is rebuilt from what was read; `fingerAtMin`
  *  says whether `J`'s min segment carries a finger on this part, `oddEnd` which end of `J` the odd finger is at (null
- *  when every segment is `width`). Never anything world-relative. */
+ *  when every segment is `width`). Never anything world-relative. `span` (uneven-corners spec §4.3) is the part-local
+ *  `J` extent the set was read over, present ONLY when the second pass peeled plain wood off an end (so every set that
+ *  reads today has no `span` key); `layout.length` is then the span's length and `fingerAtMin`/`oddEnd` are read on it. */
 export interface FingerSet {
   dim: Dimension; end: CutFrom; layout: FingerLayout; depth: number; fingerAtMin: boolean; oddEnd: CutFrom | null;
-  cutIds: string[];
+  cutIds: string[]; span?: [number, number];
 }
 
 const ENDS: [Dimension, CutFrom][] = [['length', 'min'], ['length', 'max'], ['width', 'min'], ['width', 'max']];
 
 /** A finger set's zone (part-local): `[b[dim] − depth, b[dim]]` (max end) or `[0, depth]` (min end) on its `dim`, the whole
- *  of the other two dimensions; the drawing tags the set's edges by it (joint callouts spec §5). */
-export function fingerSetZone(b: Pick<Board, Dimension>, set: Pick<FingerSet, 'dim' | 'end' | 'depth'>): Region {
+ *  of the other two dimensions; the drawing tags the set's edges by it (joint callouts spec §5). A set with a `span` has
+ *  its `J` narrowed to it (uneven-corners spec §4.4), so the plain wood past the joint is never tagged as the joint. */
+export function fingerSetZone(b: Pick<Board, Dimension>, set: Pick<FingerSet, 'dim' | 'end' | 'depth' | 'span'>): Region {
   const r: Region = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] };
   r[set.dim] = set.end === 'min' ? [0, set.depth] : [b[set.dim] - set.depth, b[set.dim]];
+  if (set.span) r[positionAxisOf(set.dim, 'thickness')] = [set.span[0], set.span[1]];
   return r;
 }
 
@@ -119,6 +125,11 @@ export function fingerSets(board: Board): FingerSet[] {
  * of it in `N ≥ 5` segments (spec, Amended 2026-10-27): every segment the same width `w`, except at most ONE END segment,
  * which may be any width in `(0, 1.25w)` (a width within 1e-9 of `w` is `w`, one within 1e-9 of `1.25w` is not under it).
  * Two differing end segments are not a set. `N` may be even (a finger at one edge, a notch at the other).
+ *
+ * Uneven-corners spec §4.3, the SECOND pass, only when that reading is no set: peel EVERY end segment that is wood (no
+ * order, no choice); what is left is a set when it reads by the same rule with a NOTCH at both ends (an odd `N`), and it
+ * records its part-local `span`. The taller part of an uneven corner is notched at both edges of the shared span (§4.2),
+ * so a peeled segment is always its plain wood. Pass 1 runs first, so every set that reads today reads exactly the same.
  */
 export function fingerSetAt(board: Board, dim: Dimension, end: CutFrom): FingerSet | null {
   if (dim === 'thickness') return null;
@@ -151,6 +162,24 @@ export function fingerSetAt(board: Board, dim: Dimension, end: CutFrom): FingerS
   if (at < H - EPS) segs.push([at, H, false]);
   else if (at > H + EPS) return null;
 
+  const cutIds = notches.map((n) => n.id);
+  // Pass 1: today's reading over the whole of `J`, unchanged (no `span` key).
+  const whole = readSegments(segs, H);
+  if (whole) return { dim, end, layout: whole.layout, depth, fingerAtMin: whole.fingerAtMin, oddEnd: whole.oddEnd, cutIds };
+  // Pass 2: peel every wood end segment; a set only with a notch at BOTH ends of what is left, and only when
+  // something was peeled (with nothing peeled it is pass 1's reading, already no set).
+  const rest = segs.slice(segs[0][2] ? 0 : 1, segs[segs.length - 1][2] ? segs.length : segs.length - 1);
+  if (rest.length === segs.length || rest.length === 0 || !rest[0][2] || !rest[rest.length - 1][2]) return null;
+  const span: [number, number] = [rest[0][0], rest[rest.length - 1][1]];
+  const read = readSegments(rest, span[1] - span[0]);
+  return read && { dim, end, layout: read.layout, depth, fingerAtMin: read.fingerAtMin, oddEnd: read.oddEnd, cutIds, span };
+}
+
+/** Today's rule over one run of segments (`[lo, hi, isNotch]`, in order, `length` long): `N ≥ 5`, every inner segment the
+ *  same width, at most ONE end segment differing and that one in `(0, 1.25w)`. Null when they are no set. */
+function readSegments(
+  segs: [number, number, boolean][], length: number,
+): Pick<FingerSet, 'layout' | 'fingerAtMin' | 'oddEnd'> | null {
   const N = segs.length;
   if (N < 5) return null;
   const len = (s: [number, number, boolean]) => s[1] - s[0];
@@ -162,10 +191,7 @@ export function fingerSetAt(board: Board, dim: Dimension, end: CutFrom): FingerS
   const oddEnd: CutFrom | null = offMin ? 'min' : offMax ? 'max' : null;
   const odd = oddEnd === null ? width : len(segs[oddEnd === 'min' ? 0 : N - 1]);
   if (odd >= 1.25 * width - EPS) return null;
-  return {
-    dim, end, layout: { count: N, width, odd, length: H }, depth, fingerAtMin: !segs[0][2], oddEnd,
-    cutIds: notches.map((n) => n.id),
-  };
+  return { layout: { count: N, width, odd, length }, fingerAtMin: !segs[0][2], oddEnd };
 }
 
 /**

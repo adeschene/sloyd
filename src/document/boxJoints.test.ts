@@ -1,6 +1,6 @@
 import { createBoard, createDocument, flatDocument } from './document';
 import {
-  applyBoxJoints, boxJointPlan, defaultFingerWidth, fingerLayout, fingerSetAt, fingerSets, notchCuts, segment,
+  applyBoxJoints, boxJointPlan, defaultFingerWidth, fingerLayout, fingerSetAt, fingerSets, fingerSetZone, notchCuts, segment,
   type BoxJointOptions, type BoxJointPlan, type FingerLayout, type FingerSet,
 } from './boxJoints';
 import { BOX_NO_CORNER, BOX_WIDTH_POSITIVE } from './boxJointText';
@@ -189,10 +189,13 @@ describe('fingerSets (spec §5.1): the round trip', () => {
     it.each([true, false])('stop one short of the thickness (finger at min %s)', (o) => {
       expect(mutate(o, (cs) => { cs[1].stopMin = 0.01; return cs; })).toEqual([]);
     });
-    it('two differing end segments are not a set', () => {
-      // notch 1/4, finger, notch, finger, notch, finger 3/8: inner all 1/2, both ends off w (and off each other).
+    it('two differing end segments are no set over the whole J; pass 2 peels the wood end and reads the five inside it', () => {
+      // notch 1/4, finger, notch, finger, notch, finger 3/8: inner all 1/2, both ends off w (and off each other), so no set
+      // over the whole J. Uneven-corners spec §4.3 (Reclassification; controller ruling 2026-11-01): pass 2 peels the 3/8
+      // wood end and reads notch…notch as a set with a SPAN, which an even corner's set never has.
       const cuts = [cut('a', 0, 0.25), cut('b', 0.75, 0.5), cut('c', 1.75, 0.5)];
-      expect(fingerSets(createBoard({ length: 20, width: 2.625, thickness: 0.5, cuts }))).toEqual([]);
+      const peeled = fingerSets(createBoard({ length: 20, width: 2.625, thickness: 0.5, cuts }));
+      expect(peeled.map((s) => [s.layout.count, s.oddEnd, s.layout.odd, s.span])).toEqual([[5, 'min', 0.25, [0, 2.25]]]);
       // The same with the far end exactly w: a set, the odd one at min.
       const ok = fingerSets(createBoard({ length: 20, width: 2.75, thickness: 0.5, cuts }));
       expect(ok.map((s) => [s.layout.count, s.oddEnd, s.layout.odd])).toEqual([[6, 'min', 0.25]]);
@@ -220,8 +223,13 @@ describe('fingerSets (spec §5.1): the round trip', () => {
       const cuts = notchCuts(three, false, 'max', 'length', 'min', 'width', 0.5, ['a', 'b']);
       expect(fingerSets(createBoard({ length: 20, width: 1.5, thickness: 0.5, cuts }))).toEqual([]);
     });
-    it('an edge notch shifted off the edge', () => {
-      expect(mutate(false, (cs) => { cs[0].offset += 1e-6; cs[0].width -= 1e-6; return cs; })).toEqual([]);
+    it('an edge notch shifted off the edge is no set over the whole J; pass 2 reads it with a span past the 1e-6 sliver', () => {
+      // Uneven-corners spec §4.3 (Reclassification; controller ruling 2026-11-01): the 1e-6 sliver and the 1/4 end finger are
+      // wood ends, peeled; what is left reads with a SPAN, so a planner shifting an edge notch on an EVEN corner (whose set
+      // never has one) is still caught.
+      const sets = mutate(false, (cs) => { cs[0].offset += 1e-6; cs[0].width -= 1e-6; return cs; });
+      expect(sets).toHaveLength(1);
+      expect(sets[0].span).toEqual([1e-6, 4.5]);
     });
   });
 
@@ -1053,5 +1061,95 @@ describe('boxJointPlan: notes', () => {
     const out = applyBoxJoints(doc, plan);
     for (const [x, y] of [['f', 'l'], ['f', 'r'], ['b', 'l'], ['b', 'r']]) expectComplementary(out, x!, y!);
     expect(checkDesign(flatDocument(out), NO_LIMITS)).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Uneven corners (uneven-corners spec §4.1–§4.4; plan Task 7): `notchCuts`' base, the recogniser's second pass, the zone.
+// The family over H, w and margins is boxJoints.uneven.test.ts.
+// ---------------------------------------------------------------------------------------------------------------------
+
+describe('uneven: the recogniser (uneven-corners spec §4.3)', () => {
+  const cut = (id: string, offset: number, width: number): Cut => ({
+    id, face: 'length', from: 'min', across: 'thickness', offset, width, depth: 0.5, stopMin: 0, stopMax: 0,
+  });
+  const read = (J: number, cuts: Cut[]) => fingerSets(createBoard({ length: 20, width: J, thickness: 0.5, cuts }));
+
+  it('notchCuts\' base offsets every notch by base and leaves the widths alone; 0 is byte for byte as without it', () => {
+    for (const [H, w] of [[4.25, 0.5], [4.5, 0.5], [100 / 25.4, 6 / 25.4]] as const) {
+      const l = fingerLayout(H, w)!;
+      for (const oddEnd of ['min', 'max'] as const) {
+        const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+        const today = notchCuts(l, false, oddEnd, 'length', 'min', 'width', 0.5, ids);
+        expect(notchCuts(l, false, oddEnd, 'length', 'min', 'width', 0.5, ids, 0)).toEqual(today);
+        const based = notchCuts(l, false, oddEnd, 'length', 'min', 'width', 0.5, ids, 0.75);
+        expect(based).toEqual(today.map((c) => ({ ...c, offset: 0.75 + c.offset })));
+      }
+    }
+  });
+
+  it.each(EVERY)('today\'s sets carry no span key: $H at $w, finger at min $fingerAtMin, odd at $oddEnd, $dim $end',
+    ({ H, w, fingerAtMin, oddEnd, dim, end }) => {
+      const { board } = planned(fingerLayout(H, w)!, fingerAtMin, oddEnd, dim, end, 0.5, 20);
+      const restored = { ...board, cuts: board.cuts.map((c) => refaceFromEnd(board, c, dim)!) };
+      for (const b of [board, restored]) {
+        const sets = fingerSets(b);
+        expect(sets).toHaveLength(1);
+        expect('span' in sets[0]).toBe(false);
+      }
+    });
+
+  it('reclassification: a hand-made peelable pattern (an odd count, plain wood at both ends) reads as a set with a span', () => {
+    // plain 0.3, notch, finger, notch, finger, notch, plain 0.7 (all 1/2): nothing today (two differing ends).
+    const sets = read(3.5, [cut('a', 0.3, 0.5), cut('b', 1.3, 0.5), cut('c', 2.3, 0.5)]);
+    expect(sets).toHaveLength(1);
+    const [s] = sets;
+    expect({ ...s, layout: undefined, span: undefined }).toEqual({
+      dim: 'length', end: 'min', layout: undefined, depth: 0.5, fingerAtMin: false, oddEnd: null, cutIds: ['a', 'b', 'c'], span: undefined,
+    });
+    expect(s.layout.count).toBe(5);
+    for (const [k, v] of [['width', 0.5], ['odd', 0.5], ['length', 2.5]] as const) expect(Math.abs(s.layout[k] - v)).toBeLessThanOrEqual(EPS);
+    expect(Math.abs(s.span![0] - 0.3)).toBeLessThanOrEqual(EPS);
+    expect(Math.abs(s.span![1] - 2.8)).toBeLessThanOrEqual(EPS);
+  });
+
+  it('reclassification: an even set with plain wood past its edge notch reads as the five-set inside it (the spec\'s rule)', () => {
+    // [plain 1, notch, finger, notch, finger, notch, finger 1/2]: today nothing (ends 1 and 1/2 both off… 1 is 2w). Pass 2
+    // peels BOTH wood ends, the edge finger included (§4.3: "no order, no choice"), leaving notch…notch, five. The shape
+    // cannot tell this from 1/2 plain past an odd seven-set with a finger at min (§4.2's reason Hi never ends in a finger).
+    const sets = read(4, [cut('a', 1, 0.5), cut('b', 2, 0.5), cut('c', 3, 0.5)]);
+    expect(sets.map((s) => [s.layout.count, s.fingerAtMin, s.oddEnd, s.span])).toEqual([[5, false, null, [1, 3.5]]]);
+  });
+
+  it('pass 2 reads nothing when what is left is no set', () => {
+    // Three left (notch, finger, notch): fewer than five (plain 1 each side, 2w, so today's reading is no set either).
+    expect(read(3.5, [cut('a', 1, 0.5), cut('b', 2, 0.5)])).toEqual([]);
+    // An odd segment INSIDE what is left (a 1/4 finger between full ones): no set by today's rule.
+    expect(read(3.75, [cut('a', 0.5, 0.5), cut('b', 1.25, 0.5), cut('c', 2.25, 0.5)])).toEqual([]);
+    // Two differing ends left after peeling (an odd notch at each end).
+    expect(read(3.5, [cut('a', 0.5, 0.25), cut('b', 1.25, 0.5), cut('c', 2.25, 0.25)])).toEqual([]);
+    // A notch depth that differs still refuses before either pass.
+    expect(read(3.5, [cut('a', 0.3, 0.5), cut('b', 1.3, 0.5), { ...cut('c', 2.3, 0.5), depth: 0.6 }])).toEqual([]);
+  });
+
+  it('the builder check\'s case: 5.5 at 3/4 is an EVEN count (8), the input the planner refuses on an uneven corner', () => {
+    const l = fingerLayout(5.5, 0.75)!;
+    expect([l.count, l.odd]).toEqual([8, 0.25]);
+    // Why: with N even, Hi must end in a layout finger at one edge. Cut so (finger at J min, the odd 1/4 at min, plain
+    // 1/2 above), its two wood ends are the odd finger and the plain wood, and pass 2 peels both: a seven-set over
+    // [1/4, 5.5], not the planned eight over [0, 5.5].
+    const ids = ['a', 'b', 'c', 'd'];
+    const b = createBoard({ length: 20, width: 6, thickness: 0.5, cuts: notchCuts(l, true, 'min', 'length', 'min', 'width', 0.5, ids) });
+    const [s] = fingerSets(b);
+    expect([s.layout.count, s.cutIds, s.span]).toEqual([7, ids, [0.25, 5.5]]);
+  });
+
+  it('fingerSetZone narrows J to a set\'s span, and is unchanged without one', () => {
+    const b = { length: 20, width: 6, thickness: 0.5 };
+    expect(fingerSetZone(b, { dim: 'length', end: 'max', depth: 0.5 })).toEqual({ length: [19.5, 20], width: [0, 6], thickness: [0, 0.5] });
+    expect(fingerSetZone(b, { dim: 'length', end: 'max', depth: 0.5, span: [0.5, 5] }))
+      .toEqual({ length: [19.5, 20], width: [0.5, 5], thickness: [0, 0.5] });
+    expect(fingerSetZone(b, { dim: 'width', end: 'min', depth: 0.5, span: [1, 15] }))
+      .toEqual({ length: [1, 15], width: [0, 0.5], thickness: [0, 0.5] });
   });
 });
