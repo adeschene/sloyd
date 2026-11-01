@@ -65,3 +65,14 @@ order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11�
   drops only malformed rows; a well-formed faulted row is KEPT), shows a kept `meets-hole` fault and draws the bores through
   each other's air. Nothing is lost, rewritten or wrongly autosaved, so there is no refusal gate to protect (the box-joint
   precedent, inv 61; cam-and-bolt spec §3.1).
+- **No bump for joints on featured parts (fu 486, 498 narrowed; 2026-11-01; schema stays 35).** No field is added: a corner-jointed
+  part carrying a clear angle cut, curve, profile or band is existing fields in a new combination (spec §8, its *Amended (build)*).
+  **Confirmed in the 35 build** (2026-11-01): a two-part project — the lipped front with a 3/8 × 3/16 show-face thumbnail, and the tails
+  side with an arch and a stopped swept roundover (`featuredJointFixtures.ts` cases 2 and 3) — exported from branch `featured-joints`
+  through `migrateDocument`, then in a `git worktree` at `74269856` (a throwaway vitest file, never committed) `migrateDocument` →
+  `JSON.stringify` → `migrateDocument` → `JSON.stringify`: both strings equal (1710 bytes) and equal to the branch's own migrated
+  output, so nothing is dropped, rewritten or migrated. The bodies' volumes there equal this branch's (68.4358… and 96.6539… in³):
+  this round changed no geometry code (Amended JF-SD1), so §8's "wrong picture of combined parts" does not arise. **Rolling back past
+  it costs only behaviour:** on `74269856` the planners refuse a part with any angle cut, curve, profile or band again (plain stock),
+  the store refuses those four kinds' adds on a dovetailed part (`… remove them first.`), and box-jointed ends lose their add/edit
+  protection; no project is refused and no data is lost. No refusing boundary is added (`docs/rounds.md`).

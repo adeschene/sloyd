@@ -11,7 +11,7 @@ Ordered by what I would actually do first.
 
 Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655.
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). Joints on featured parts (built, not yet deployed): 657, 658, 660, 662 (ask first), 659 (copy review owed); record-only 661 (656 is feature-sized). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655.
 
 ## Open by decision (index)
 
@@ -36,8 +36,8 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-line summary), with the by-eye list that followed the "Owed to the user" bullet.
 
 - **Feature-sized (need a spec):** 265 (schema bump; 253 closed 2026-10-31, shipped as placed dimensions, schema 33); 257, 268, 270, 271, 274; 404–407 (hardware); angle cuts
-  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486–490, 492;
-  dovetails 498–501, 503; half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 36 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
+  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
+  dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 36 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
 
 By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial), Lipped fronts (fu 644), Uneven corners (fu 654, the Plans half only, deferred to a Plans refining session).
 
@@ -7806,6 +7806,12 @@ by the recogniser's second pass. A staggered pair refuses with its own sentence.
 (`<part> has <…> — box joints work on plain stock for now.`). Joining one needs the feature zones (`featureZones.ts`) taught to judge a finger
 corner, and the recogniser to read through a feature.
 **Status:** open (feature-sized).
+**Status:** NARROWED 2026-11-01 (joints on featured parts, built on branch `featured-joints`, not yet deployed; spec
+`2026-11-01-sloyd-joints-on-featured-parts-design.md`, inv 61's Featured clause): v1 done for features CLEAR of the joint — Box joint the
+corners plans on a part whose angle cuts, curves, profiles and bands are clear of the finger zone after the move, and a box-jointed part
+takes them clear of its zone (judged by `jointClear.ts` `notClear`); box-jointed ends gained the add/edit protection dovetailed ones have.
+Still refused: a lean or round tenon (plain stock, by decision), a box joint and a dovetail on one part (fu 503). Open as fu 656 (a feature
+running through the corner) and fu 657 (features in an uneven corner's plain margins).
 
 **487. Proud fingers and glue clearance (spec §2, §12).** The model is the finished, flush joint: fingers are exactly the other part's thickness
 deep and exactly complementary. Real drawers leave fingers proud for sanding flush, and a thou of glue clearance.
@@ -7938,6 +7944,13 @@ box joint refuses dovetails (`<part> has <…> — dovetails work on plain stock
 clear of the joint.`). Lifting either needs every reader taught the combination: `holeFaults` and `holes.ts` (a bore meeting socket air),
 `stockProbe`, `featureZones`, the tenon zone, the band strips. fu 486's twin.
 **Status:** open (feature-sized).
+**Status:** NARROWED 2026-11-01 (joints on featured parts, built on branch `featured-joints`, not yet deployed; spec
+`2026-11-01-sloyd-joints-on-featured-parts-design.md`, inv 62's Featured clause): v1 done for features CLEAR of the joint, in both orders —
+Dovetail the corners plans on a part whose angle cuts, curves, profiles and bands are clear of the zone after the move, and a dovetailed
+part takes them clear of its zones (`jointClear.ts` `notClear`, the ONE predicate), the show-face slab of a half-blind or lipped pins
+part exempt (a lipped or half-blind drawer front with a roundover or thumbnail on its show face). A feature a later edit brings into a zone
+is kept and noted. Still refused: a lean or round tenon (plain stock, by decision), a box joint on the part (fu 503). Open as fu 656 (a
+feature running through the corner) and fu 657 (features in an uneven corner's plain margins).
 
 **499. Proud tails and glue clearance (spec §2, §11; fu 487's dovetail twin).** The model is the finished, flush joint: tails and pins are
 exactly the other part's thickness deep and exactly complementary. Real joints leave the tails and pins proud for planing flush, and a
@@ -9170,3 +9183,69 @@ items above) is DEFERRED by the user to a Plans refining session they are planni
 - **Task 9.** The Repair and joinery pins use `below: 0` only (Repair refuses a front hanging below y = 0, the existing floor behaviour;
   joinery's ground pass writes `-0`, so its pin compares JSON), weaker than a symmetric case.
 **Status:** open (record-only).
+
+## From the joints on featured parts round (fu 486, 498) — 2026-11-01
+
+Built on branch `featured-joints` (`614fb5ec..d5998780`, no schema change), NOT yet merged or deployed; spec
+`2026-11-01-sloyd-joints-on-featured-parts-design.md` and its *Amended (build)* block (JF-SD1–SD12, JF-R1–R10; awaiting the user's
+approval). fu 486 and 498 narrowed (above).
+
+**656. A feature running THROUGH the corner on both parts (spec §1.1, §2 non-goal, §9 item 1).** v1 admits only features clear of the
+joint (and the half-blind / lipped pins part's show-face slab). Still refused: a drawer side's top-edge roundover, chamfer or band (a
+whole-edge feature along the run always reaches the zone), a face profile on a THROUGH-dovetailed or box-jointed front (no slab: the
+tails or fingers reach the show face), solid edging on a ply carcase's edge running into a jointed end, a taper or other angle cut running
+the part's length (angle cuts can't stop, fu 275). Building it means swept profiles and bands built ACROSS tails, pins and fingers, their
+run-outs and edge lines, and the cut-list strip words — not a clearance rule. Groundwork in place: `notClear`, the intersection oracle
+(`featuredJointFixtures.ts`), the order tests.
+**Status:** open (feature-sized; ask first).
+
+**657. Features in an uneven corner's plain margins (spec §2 non-goal, §3.2).** The refusal zone stays the moved end's WHOLE J (inv 62's
+Uneven clause, fu 651), so a curve or profile in the taller part's plain wood beside the joint refuses (pinned: a corner curve in the
+plain margin refuses with "a curve"); only the show-face slab exempts, and it includes the margins. Narrowing it needs each zone reader
+taught the margins (fu 651's twin for the four kinds).
+**Status:** open (ask first).
+
+**658. Editing a finger set's OWN cut through the Cuts section (spec §4.3).** A set's own cuts are exempt from the new box-joint
+protection (as at planning), so an edit of one can break the set's recognition, measured on `e2f64bdf` (Task 5's probe): `updateCut` of one
+of the length-min set's notches, depth 0.5 → 0.4, was accepted and the set was no longer read (`cornerJointed` still true through the
+other end's set). A partial rabbet across the fingered end (a stray cut, not the set's own) was accepted on the same HEAD and did NOT break
+recognition (it does not span the thickness); it is now refused (`boxMoveClear`). Remedy candidates: refuse an own-cut edit whose result
+reads fewer sets, or route an own-cut edit through Box joint the corners again. The pinned test asserts today's outcome.
+**Status:** open (ask first).
+
+**659. Joints on featured parts copy review (for the user).** Every new string, as built (none carries a length; one home each):
+- `cornerText.ts`: the feature words `an angle cut`, `a curve`, `an edge profile`, `edge banding` (`CLEAR_WORDS`), capitalised to open a
+  note (`clearWordCapital`).
+- `boxJointText.ts`: the planner's `<part> has <feature> where the fingers go — move or remove it first.` (`boxFeatureInTheWay`); the
+  store's `<part> has box joints at that end — keep other features clear of the joint.` (`boxMoveClear`, cuts and holes too) and `<part>
+  has box joints — remove them first.` (`boxRemoveFirst`, a lean or round tenon); the kept-overlap note `<Feature> reaches the box joints
+  at the <dim> <end> end.` (`boxOverlapNote`, in Properties' Cuts section).
+- `dovetailText.ts`: `<part> has <feature> where the dovetails go — move or remove it first.` (`dovetailFeatureInTheWay`); `<part> has
+  dovetails at that end — keep other features clear of the joint.` (`dovetailMoveClear`, widened from `… keep cuts and holes clear of the
+  joint.`); `<Feature> reaches the dovetails at the <dim> <end> end.` (`dovetailOverlapNote`, in the Dovetails section).
+- **Two features of one kind at one end print two IDENTICAL note lines** (one line per `notClear` entry; deduped only on kind | id |
+  dim | end, which merges a lipped part's J strip into its entry's line): worth a count (`Two curves reach …`) or the feature's own words.
+- **A pathless faulted swept profile is listed at EVERY jointed end** (it meets every zone, JF-SD5), so the note can name an end it is not
+  near; its own fault note in Profiles says it is faulted.
+- The note names the end in part-local words (`the length max end`), as the dovetail line does; the refusals name no end.
+**Status:** open (copy review owed).
+
+**660. A re-plan over a kept overlap refuses (Amended JF-SD3).** Spec §4.2 listed "a re-plan of the joint" among the later edits whose
+overlap is KEPT; the build refuses it through the planner (the one decider) with the feature-in-the-way sentence, so a user with a kept
+overlap must move the feature before Dovetail (or Box joint) the corners again. Keeping it would need the planner to tell a feature it
+brought in from one already there (judge only ADDED, as the store does).
+**Status:** open (ask first; the user may rule the build's behaviour right and close it).
+
+**661. A stray cut or hole from before this round in a finger zone cannot be tweaked (Task 5).** Cuts and holes on a box-jointed part
+are judged on the AFTER-state (the dovetail precedent), not only-ADDED as the four kinds are: a cut or hole already in a finger zone (a
+project saved before this round, when nothing protected the zone) can be moved out or removed, but an edit leaving it in the zone refuses.
+Dovetailed parts have had the same rule since dovetails (nothing reached a dovetail zone before it).
+**Status:** open (record-only; ask first if a real project hits it).
+
+**662. A joinery pocket into a box-jointed part's finger zone is still allowed (inv 61).** Joinery leaves a box-jointed part's size and
+place alone but lets a pocket INTO it (inv 61, unchanged), unlike a dovetailed part (`intoDovetails`) and unlike the store's new
+protection; a mortise or dado reaching the fingers could change what `fingerSets` reads. Refine's (c) guard and Repair catch a changed
+set; Add joinery does not. The remedy would be `intoDovetails`' probe through a finger-zone twin (`fingerCutRefusal`, today private to
+`store.ts`).
+**Status:** open (ask first).
+

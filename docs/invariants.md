@@ -1765,8 +1765,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       to the other's OUTSIDE face (the run-out is exact, never grid-rounded, inv 25; `resizeEnd.ts` is the moved resize core,
       shared with joinery) and cuts the notches. Re-running re-plans in place: the old set is removed by cut ids, the new one added,
       ONE undo entry, none while exploded (inv 47) or gesturing, held points judged on the WRITTEN document (`judgeHeld`, inv 24).
-      Plain stock only: a lean, angle cut, curve, profile, band or round tenon refuses; a cut or hole in the corner region refuses
-      (a groove or dado outside it is kept; a cross-end cut counts as in the way only when it runs across the run dimension, through).
+      A lean or round tenon refuses (plain stock, `boxPlainStock`); since joints on featured parts an angle cut, curve, profile or
+      band refuses only when it is not clear of the corner region after the move (the Featured clause below); a cut or hole in the
+      corner region refuses (a groove or dado outside it is kept; a cross-end cut counts as in the way only when it runs across the
+      run dimension, through).
     - **The write-back is `writeBackParts` (`treeEdit.ts`) with `keepWorld`**, never `mapWorld`: `mapWorld` misplaces a part that
       grows at its world-MAX end inside a turned assembly (inv 46's two write-back rules; a new caller picks one) and cannot
       take a position-only linked mate beside a representative's size change. Every selected world part goes in with its FULL
@@ -1854,6 +1856,33 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         tail at 1e-9 (inv 62's Uneven clause); the box kind's exact signature is unchanged. The two refusing linked cases above are
         unchanged. Every keep and leave-alone site (`cornerJointed`, `fingerClaim`, `recipes.ts`, Refine, Repair, `camJoint.ts`,
         dovetails' `featureOf`, `stretchPart`) is unchanged code, one uneven case pinned at each. Follow-ups 485 (closed), 646–655.
+    - **Joints on featured parts — the Featured clause (fu 486, narrowed; 2026-11-01; spec
+      `2026-11-01-sloyd-joints-on-featured-parts-design.md` and its *Amended (build)* block; no schema change).** A box-jointed part may
+      carry an angle cut, curve, edge profile or edge band CLEAR of its joint. **The joint's kept wood intersects the features' kept
+      wood** (proved by the two-way oracle, `featuredJointFixtures.ts` `expectIntersection`, case 6: hand-cut fingers and an arch; no
+      geometry code changed, JF-SD1), and **an angle cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE
+      predicate** (inv 62's Featured clause: the waste boxes, open and closed, the first zone). A set's zone is `fingerJointZones(b)`:
+      one per recognised set, `fingerSetZone` over the set's WHOLE J (its `span` dropped, so an uneven set's plain wood is in it), with
+      no slab (a box joint never has one). Every document with no part carrying both a finger set and one of the four kinds is byte for
+      byte as before.
+      - **The planner:** `featureOf` narrows to lean, round tenon and dovetails (the plain-stock sentence, unchanged); step 4 judges the
+        four kinds after each end moves, after the cut and the hole, against the corner region, and the first not clear refuses with
+        `boxFeatureInTheWay` (`<part> has <an angle cut | a curve | an edge profile | edge banding> where the fingers go — move or
+        remove it first.`; `CLEAR_WORDS`, `cornerText.ts`).
+      - **The store (a latent gap closed, spec §4.3):** before this round no add or edit path protected a box-jointed end (the probe: a
+        partial rabbet across a fingered end was accepted, recognition intact; an edit of a set's own cut was accepted and broke it).
+        Now, on a part with a recognised finger set and no dovetail: a stock-removing cut meeting a set's zone by more than 1e-9 refuses
+        (`fingerCutRefusal` in `cutZoneRefusal`; the set's OWN `cutIds` and a cut running straight through along the set's `dim`,
+        `cutRunsThrough`, exempt), and a hole touching one refuses (`holesZoneRefusal`: hole rows, Add stretcher, Bore leg sockets),
+        both with `boxMoveClear` (`<part> has box joints at that end — keep other features clear of the joint.`), judged on the
+        after-state as dovetails' are (fu 661); the four kinds through `jointClearRefusal` (inv 62's Featured clause: zone by zone, an
+        edit refused only for an ADDED hit); a lean, a round tenon, or Bore leg sockets' Tenon the legs on a box-jointed leg refuses with
+        `boxRemoveFirst` (`<part> has box joints — remove them first.`). An edit of a set's OWN cut stays exempt and can still break
+        recognition (fu 658).
+      - **A feature a later edit brings into a finger zone is KEPT** (a resize, a stretch), its geometry the intersection, and noted
+        in Properties' Cuts section (`BoxJointOverlapNotes`, `jointOverlapNotes`: `<Feature> reaches the box joints at the <dim> <end>
+        end.`); a re-plan over it refuses (JF-SD3). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
+        a box-jointed part stays allowed (fu 662). Follow-ups 486 (narrowed), 656–662.
     **Headed parts widen the joined-Refine allowance (counterbores, schema 30):** a joined Refine is allowed when only corner-jointed and/or
     headed parts are kept, under the same guards: a NEW site touching a kept part is fixed as BUTT, a RECORDED joint stays as recorded, and
     **(c)** the design comes back UNJOINED when the re-join would change a kept part, with `headJoinChanged` as the sentence when the kept part is
@@ -2022,21 +2051,25 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         (`Dovetails.tsx`): a `Joint` select (`As they are` / `Through` / `Half-blind`) and a `Lap` field (blank is Auto, a length in
         the document's units, inv 5's draft rules; disabled for Through; a parse error disables the button unless Through). The
         store's `dovetailCorners(ids, slope, count, swap, joint = 'keep', lap = null)`: ONE undo entry, refused while exploded.
-    - **What a dovetailed part may carry** (spec §3.6): plain stock only — a lean, angle cut, curve, edge profile, edge band, round
-      tenon or box joint refuses dovetails (`<part> has <…> — dovetails work on plain stock for now.`), and Box joint the corners
-      refuses a dovetailed part (`<part> has dovetails — box joints work on plain stock for now.`). On a dovetailed part the Lean,
-      Angles, Curves, Profiles, Banding and Round tenons ADDS refuse (`<part> has dovetails — remove them first.`; a clear never
-      does; Bore leg sockets' Tenon the legs too). **A cut or hole reaching a dovetailed end's ZONE** (`dovetailZones`: `dovetailRun` — `depth`, plus a lipped pins
+    - **What a dovetailed part may carry** (spec §3.6; widened by joints on featured parts, the Featured clause below): **a dovetailed
+      part refuses any feature not clear of its joint (the ONE predicate), the show-face slab exempt; leans and round tenons refuse.**
+      Still plain stock: a lean, round tenon or box joint refuses dovetails (`<part> has <…> — dovetails work on plain stock for
+      now.`), and Box joint the corners refuses a dovetailed part (`<part> has dovetails — box joints work on plain stock for now.`).
+      On a dovetailed part the Lean and Round tenons ADDS refuse (`<part> has dovetails — remove them first.`; a clear never does; Bore
+      leg sockets' Tenon the legs too); an angle cut, curve, profile or band is judged by `notClear` (the Featured clause). **A cut or
+      hole reaching a dovetailed end's ZONE** (`dovetailZones`: `dovetailRun` — `depth`, plus a lipped pins
       entry's `lip` — back from each STORED dovetail's end, the whole section, a faulted one included; then a J-lipped part's J
       strips, appended after the per-entry zones, the Lipped clause below) refuses on add or edit (`<part> has dovetails at that end
-      — keep cuts and holes clear of the joint.`): `addCut`/`updateCut` (`dovetailCutRefusal`), `addHoleRows`/`updateHoleRow`, Add stretcher and
+      — keep other features clear of the joint.`, `dovetailMoveClear`, widened from `… keep cuts and holes clear of the joint.` by joints
+      on featured parts): `addCut`/`updateCut` (`dovetailCutRefusal`), `addHoleRows`/`updateHoleRow`, Add stretcher and
       Bore leg sockets (`holeTouchesBox`). **A cut running straight THROUGH that end along the dovetail's run is exempt**
       (`cutRunsThrough`, the corner planner's ONE predicate: a drawer bottom's groove). Half-blind changes neither: the zone is
       `depth` back, whole section, so a pins part's zone includes its lap, and the through-groove exemption holds on a half-blind
-      pins part too (a build ruling: a groove deeper than `tP − lap` would breach the lap unrefused). So `holeFaults`, `holes.ts` and `stockProbe`
+      pins part too (a build ruling: a groove deeper than `tP − lap` would breach the lap unrefused). Cuts and holes keep these
+      helpers; the show-face slab exempts only the four kinds. So `holeFaults`, `holes.ts` and `stockProbe`
       never meet dovetail waste at an authoring path (a resize moving an existing hole into a zone is fu 506; `fitStretcher` has no
-      zone check, fu 508). The void store actions that refuse now return `string | null` (Spec difference 2) and each panel shows
-      the sentence as its alert.
+      zone check, fu 508). The void store actions that refuse now return `string | null` (Spec difference 2; since joints on featured
+      parts `updateAngleCut`, `updateCurve` and `updateProfile` too) and each panel shows the sentence as its alert.
     - **The checks** (spec §5.3, the user's ruling; inv 38, 39): a part with a BUILT dovetail is `realBodied`, so overlap and
       `partMass` read its real bodies; `contactRegions` trims every region to the wood behind each baseline, then adds per tail (at
       its baseline span) or per pin and half pin (at its outside-face span) the box INSCRIBED at its narrowest J span over the
@@ -2256,6 +2289,64 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         store); Duplicate and Group keep the margins; Refine keeps an uneven dovetailed drawer whole, joinery leaves it alone and skips a
         pocket reaching its zone, Repair never changes it; stretch refuses a line across the joint on J and keeps the margins on another
         axis. Follow-ups 485 (closed), 646–655.
+    - **Joints on featured parts — the Featured clause (fu 498, narrowed; 2026-11-01; spec
+      `2026-11-01-sloyd-joints-on-featured-parts-design.md` and its *Amended (build)* block; no schema change).** A dovetailed part may
+      carry an angle cut, curve, edge profile or edge band CLEAR of its joint, in either order: the lipped or half-blind drawer front with
+      a roundover or thumbnail on its show face, a chest side with an arched foot cutout, a side dovetailed at one end and shaped at the
+      other. Every document with no part carrying both a corner joint and one of the four kinds is byte for byte as before (every
+      existing identity test passes unedited).
+      - **The joint's kept wood intersects the features' kept wood:** a part carrying both is exactly the wood the joint alone keeps AND
+        the wood the features alone keep (to 1e-9 by volume, pointwise on grids over the part and every joint zone, a watertight mesh,
+        every edge on the surface; `featuredJointFixtures.ts` `expectIntersection` over eight admitted pairings — half-blind, lipped,
+        through at one and both ends, box joints; a curve, a stopped swept profile, an end miter; turned; mirrored along J — mutated). It
+        holds on the unchanged geometry (JF-SD1): the tails part's face outline does carry the `dovetail/…` view curves, and a swept
+        profile built from it carves the tails itself. A KEPT overlap (below) is proved by a point grid aimed at the overlap
+        (`expectKeptOverlap`; inclusion–exclusion volume does not apply to overlapping wastes, JF-SD8).
+      - **A feature is judged by `jointClear.ts` `notClear(b, zones, bandTypes)`, the ONE predicate** for the four kinds, at the
+        planner, the store and the kept-overlap note; nobody re-derives a zone test (cuts and holes keep their own helpers, above). A
+        feature is clear when its waste meets no zone's EFFECTIVE box by more than 1e-9 on every dimension: an angle cut by
+        `touchedRegion`; a curve and a straight or stopped profile's view curve by `featureMeetsBox` (OPEN); EVERY stored swept profile
+        by `sweptWasteMeetsBox` (CLOSED and conservative: touching meets; a faulted one judged by its waste, never only `builtSwept`'s;
+        one with no path, or whose judgement throws, MEETS every zone, JF-SD5); a band by its strip (`bandRegions`; zero-thickness tape
+        has none and is never judged, JF-SD2). So at the slab boundary (a profile exactly `lap` deep) a swept profile refuses and a
+        view-curve one passes (both pinned). Order: angle cuts, view curves, swept profiles, bands; each feature once, at its FIRST
+        zone. Words `CLEAR_WORDS` (`cornerText.ts`, re-exported).
+      - **Zones and the show-face slab:** `dovetailJointZones(b)`, one `JointZone { region, slab, dim, end }` per `dovetailZones` region in
+        order (a J strip takes the first `carriesJLips` entry's `dim`, `end` and slab). **The slab** exists only on a PINS entry with
+        `lap` (half-blind, lipped): `slabOn(T, lap, outside)` = `[T − lap, T]` for `outside: 'max'`, else `[0, lap]`, THE range;
+        `effectiveZone` removes it from the zone's thickness (null when nothing is left). Never on a tails part, a through entry or a box
+        joint, and a band is never inside it. Each zone takes its own entry's slab (JF-SD6). On an uneven corner the zone stays whole J
+        and the slab includes the plain margins (a feature in a margin outside the slab refuses, fu 657).
+      - **The planner** (`cornerPlan.ts`): `featureOf` narrows to lean, round tenon and the other corner kind; step 4, after each end's
+        move (`resizeEnd` keeps every feature's world place) and after its cut and hole tests, judges the four kinds against
+        `cornerRegion` with the slab of the PLAN (the optional `JointKind.slab`: the pins side of a lapped corner, `{ lap, outside:
+        pinsOutside(c, tails) }` read from `dovetailCornerStyle`; `pinsOutside` is THE outside-face derivation `planCorner` stores);
+        step 4b's J strips likewise, with the slab, `dim` and `end` of the corner end whose `jLips` gave the move. The first not clear
+        refuses with the kind's required `CornerCopy.featureInTheWay`: `dovetailFeatureInTheWay` (`<part> has <an angle cut | a curve |
+        an edge profile | edge banding> where the dovetails go — move or remove it first.`). A turned front (90, 270) and a mirrored
+        linked front take the slab on their real show face (pinned). **Order independence:** feature-then-joint and joint-then-feature give
+        the same document (ids aside) or both refuse naming the same part (pinned per pairing, a curve 1e-6 either side of a moved end's
+        zone included). A RE-PLAN over a feature in its zone refuses (JF-SD3).
+      - **The store:** `addAngleCuts`, `addCurves`, `addProfiles`, `setBands`, and `updateAngleCut`, `updateCurve`, `updateProfile` (these
+        three now `string | null`, the no-op guard first) go through `jointClearRefusal(doc, before, after)`, THE store helper for the four
+        kinds, before `edit()`: judged ZONE BY ZONE over the part's dovetail and finger zones, keyed kind | id | zone; it refuses when the
+        after-state has a key the before-state lacks (an add: any hit; an edit: only an ADDED one, so a kept overlap may go deeper into the
+        SAME zone but not reach another; JF-SD4), with `dovetailMoveClear` or `boxMoveClear` by the zone's kind; `setBands` judges per id,
+        first refusal wins, nothing written. A Shape-linked part is judged on the edited user's world part (its mates' zones are the
+        same through the flag flips; pinned). Panels: the select's alert, or a typed field's own error (the refused text and focus kept,
+        Escape restores the stored value, inv 5).
+      - **Kept overlaps:** a feature a later edit (a resize, a stretch) brings into a zone is KEPT, never clamped, its geometry the
+        intersection, and the part's Dovetails section notes it (`jointOverlapNotes`, `jointOverlap.ts`, a leaf: one line per feature
+        per jointed end, judged zone by zone, a J strip's line deduped onto its entry's `dim`/`end`, a pathless swept profile at every
+        end; `<Feature> reaches the dovetails at the <dim> <end> end.`, `dovetailOverlapNote`; computed in a memo, never a selector). The
+        readers on a kept overlap: edges on the surface, watertight, the drawings (every drawn segment on the part's edges) and the cut
+        list (the curve's line and the dovetail's).
+      - **Readers unchanged, one case pinned at each** (`featuredJoints.readers.test.ts`): the checks (a dovetailed and a box-jointed chest,
+        sides with arched feet, front and back raised so only the joint holds them: clean, floor contacts only at the feet; inv 38, 39
+        untouched), weight (the intersection's volume × density), section caps (a lipped thumbnail front), the cut list (both lines; a band
+        at an unjointed end), Refine (a lipped profiled front kept byte for byte). Perf: `featuredJointsPerf.test.ts` (a lipped front with a
+        swept ogee, `partGeometry` and `partMesh`, the minimum of 9). Joinery, Refine, Repair and Generate are unchanged. Follow-ups 498
+        (narrowed), 656–662.
 
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,
