@@ -2021,13 +2021,14 @@ describe('uneven corners (fu 485; uneven corners spec §3.4, §3.5): half-blind 
     expect(typeof dovetailPlan(all, DRAWER_IDS, DEFAULTS)).toBe('object');
   });
 
-  it('refusal 2 when the J-lipped Front is the SHORTER part (Side left made taller): Through too, so no uneven corner reaches the J move', () => {
-    // Without it, Through's `[0, 0]` J move would snap the Front's J faces to the taller side's, growing it without a word.
+  it('refusal 2 when the J-lipped Front is the SHORTER part (Side left made taller): every Joint, BEFORE the tails-taller refusal', () => {
+    // Without it, Through's `[0, 0]` J move would snap the Front's J faces to the taller side's, growing it without a word; and
+    // it runs before refusal 1 (controller ruling), so the tails-taller "make it Through first" never leads to it.
     const all = applyDovetails(plainDrawer(), ok(dovetailPlan(plainDrawer(), DRAWER_IDS, LIPPED_ALL)));
     const doc = sideTaller(all, 1);
-    expectRefusal(doc, ['f', 'l'], STORED_LIPS('Side left'), { joint: 'through' });
-    // Ends only, Half-blind and As they are: the taller tails part first (refusal 1, the stored lipped form).
-    for (const opts of [{ ...LIPPED, lipEdges: 'ends' as const }, HB, DEFAULTS]) expectRefusal(doc, ['f', 'l'], TAILS_TALLER_LIPPED, opts);
+    for (const opts of [{ joint: 'through' as const }, HB, LIPPED, { ...LIPPED, lipEdges: 'ends' as const }, DEFAULTS]) {
+      expectRefusal(doc, ['f', 'l'], STORED_LIPS('Side left'), opts);
+    }
   });
 
   it('refusal 3: Ends and top or All round on a taller Front refuses; Ends only plans', () => {

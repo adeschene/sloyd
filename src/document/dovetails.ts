@@ -547,10 +547,10 @@ function storedCorner({ ends }: Corner) {
  *   flips it.
  * - FIRST, for every Joint: a re-plan whose stored PINS entry has a lip, and whose new tails side is that part (Swap),
  *   refuses with the Swap sentence naming it (lipped fronts spec §4: converting first returns its ends to the box).
- * - Then, on an uneven corner (`c.uneven`; uneven corners spec §3.4, §3.5), before the kind branch: a half-blind or lipped
- *   corner whose TAILS part is Hi refuses (the tails-taller sentence; its stored-lipped form on a re-plan whose stored pins
- *   entry has a lip, where Swap itself refuses); then a pin part with STORED J lips refuses whatever the Joint (the
- *   stored-lips sentence). Last, after the edges are decided, new or kept `lipEdges` refuse (the lips-on-taller sentence).
+ * - Then, on an uneven corner (`c.uneven`; uneven corners spec §3.4, §3.5), before the kind branch: a pin part with STORED
+ *   J lips refuses whatever the Joint (the stored-lips sentence; first, so the next sentence's "Through first" never leads
+ *   to it); then a half-blind or lipped corner whose TAILS part is Hi refuses (the tails-taller sentence; its stored-lipped
+ *   form on a re-plan whose stored pins entry has a lip, where Swap itself refuses). Last, after the edges are decided, new or kept `lipEdges` refuse (the lips-on-taller sentence).
  *   So no uneven corner reaches the J move (`jMoveOf` is null there) or the J-lipped `narrow` trial.
  * - The kind: `through`, `half-blind` and `lipped` as asked; `keep` (the default) keeps a re-plan's stored kind, which the
  *   PINS entry decides (a `lap` with a `lip`: lipped; a `lap` alone: half-blind; it shapes the geometry, spec §8), and a new
@@ -581,14 +581,15 @@ export function dovetailCornerStyle(
   const lipped = joint === 'lipped' || (joint === 'keep' && storedLip > 0);
   const halfBlind = lipped || joint === 'half-blind' || (joint === 'keep' && storedLap !== undefined);
   const P = ends[pins].part;
-  // Uneven corners (spec §3.4, §3.5), before the kind branch: a taller TAILS part on a half-blind or lipped corner (its
-  // plain wood would stop `lap` short of the corner; on a STORED lipped corner Swap itself refuses, so through first), then a
-  // pin part with STORED J lips, whatever the Joint (every Joint would give step 4b a move that cuts its overhang off).
+  // Uneven corners (spec §3.4, §3.5), before the kind branch: a pin part with STORED J lips, whatever the Joint (every Joint
+  // would give step 4b a move that cuts its overhang off; FIRST, so the tails-taller advice "Through first" is never a dead
+  // end, controller ruling on Task 4), then a taller TAILS part on a half-blind or lipped corner (its plain wood would stop
+  // `lap` short of the corner; on a STORED lipped corner Swap itself refuses, so through first).
   if (c.uneven !== undefined) {
     const [T, Pn] = [nameOf(ends[tails].part), nameOf(P)];
-    if (halfBlind && c.uneven.hi === tails) return storedLip > 0 ? dovetailTailsTallerLipped(T, Pn) : dovetailTailsTaller(T, Pn);
     const [sb, sa] = storedJLipsOf(P, c.J);
     if (sb !== 0 || sa !== 0) return dovetailStoredLipsUneven(Pn, T);
+    if (halfBlind && c.uneven.hi === tails) return storedLip > 0 ? dovetailTailsTallerLipped(T, Pn) : dovetailTailsTaller(T, Pn);
   }
   if (!halfBlind) return { tails, lap: null, lip: null, lipEdges: null };
   const unchanged = current !== null && current === tails;
@@ -830,7 +831,7 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
  * 2.–4. and 6. The shared corner planner (`planCorners`, `cornerPlan.ts`): a part in a mirrored copy; the corners and their
  *    refusals (a candidate end with a stored lip judged `lip` back from its face); then (3a, the kind's `inset` and
  *    `outset`, before any end moves) per corner `dovetailCornerStyle`'s refusals: Swap on a lipped corner (the Swap
- *    sentence), on an uneven corner a taller tails part on a half-blind or lipped corner and a pin part with stored J lips
+ *    sentence), on an uneven corner a pin part with stored J lips and a taller tails part on a half-blind or lipped corner
  *    (uneven corners spec §3.4, §3.5), a half-blind or lipped lap not strictly inside the pin part's thickness (the lap
  *    sentence naming the pin part), a typed lip not more than 0 (the lip parse sentence), lips on the edges of a taller pin
  *    part; then (3a, `agree`) a part whose lipped corners would
