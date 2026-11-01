@@ -571,7 +571,10 @@ export function planCorners<P, F extends string>(
       if (cutInTheWay(clone, op)) return copy.cutInTheWay(nameOf(b));
       const R = cornerRegion(clone, op);
       if (boardHoles(clone).some((h) => holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
-      const [hit] = notClear(clone, [{ region: R, slab: slabOf(e, clone), dim: d, end }], doc.bandTypes);
+      // A FRESH object each time (final review item 1): `clone` is moved in place, and the views `notClear` reads are memoised
+      // per part object (`geometryBoard`, `bandRegions`), so a second judgement of the same clone would read the part as it
+      // was before this move (a profile or band that follows a moved face judged where it was).
+      const [hit] = notClear({ ...clone }, [{ region: R, slab: slabOf(e, clone), dim: d, end }], doc.bandTypes);
       if (hit) return copy.featureInTheWay(nameOf(b), hit.kind);
       ops.set(e, op);
     }
@@ -593,7 +596,7 @@ export function planCorners<P, F extends string>(
       const from = jFrom.get(b.id)!;
       const fop = ops.get(from)!;
       const zones: JointZone[] = strips.map((region) => ({ region, slab: slabOf(from, clone), dim: fop.d, end: fop.end }));
-      const [hit] = notClear(clone, zones, doc.bandTypes);
+      const [hit] = notClear({ ...clone }, zones, doc.bandTypes);   // a fresh object, as in step 4
       if (hit) return copy.featureInTheWay(nameOf(b), hit.kind);
       jSteps.set(b.id, steps);
     }

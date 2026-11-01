@@ -5,6 +5,8 @@ import type { AngleCut, BandType, Board, CurveCut, Dovetail, ProfileCut, ShapedB
 import { displayNames, worldParts } from '../document/tree';
 import { dovetailsOf, withDovetails } from '../document/dovetailModel';
 import { dovetailFeatureInTheWay, dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
+import { boxFeatureInTheWay, boxMoveClear } from '../document/boxJointText';
+import { fingerJointZones, fingerSets } from '../document/boxJoints';
 import { BUILT_IN_BAND } from '../document/bandModel';
 import { archCurve } from '../document/curves';
 import { chamferCut, miterCut } from '../document/angleCuts';
@@ -20,7 +22,8 @@ import { dovetailJointZones } from '../document/dovetails';
  * Joints on featured parts, Task 4 (spec §4.2): the store lets a DOVETAILED part take angle cuts, curves, edge profiles and
  * bands clear of its joint (`jointClearRefusal`, the ONE predicate `notClear`; an edit refuses only what it ADDS), in both
  * orders (feature then joint, joint then feature), also through a Shape-linked or mirrored user. A refusal is decided before
- * `edit()`: the document is the SAME object and no undo entry is pushed.
+ * `edit()`: the document is the SAME object and no undo entry is pushed. The order tests (spec §4.4) cover through, half-blind
+ * and LIPPED dovetails and BOX JOINTS (fu 663, final review item 1).
  */
 const s = () => useStore.getState();
 const setup = (doc: SloydDocument) => {
@@ -197,10 +200,12 @@ function normal(doc: SloydDocument): unknown {
 
 /**
  * Runs the joint over a document that already holds the feature (feature then joint), and the feature added through the store
- * to the document the joint already changed (joint then feature). `add(g)` adds the feature with every min-based station
- * moved by `g`, the growth of the Front's min end in the joint-first run (the planner's rebase, typed by hand).
+ * to the document the joint already changed (joint then feature). `add(g, front)` adds the feature with every min-based station
+ * moved by `g`, the growth of the Front's length in the joint-first run (the planner's rebase, typed by hand: the feature is
+ * authored in WORLD terms, so both orders author the same thing); `front` is the joint-first world Front, for a test whose
+ * rebase is not `g` (a J move, a Front grown at both ends).
  */
-function bothOrders(plain: SloydDocument, withFeature: SloydDocument, joint: Joint, add: (g: number) => string | null) {
+function bothOrders(plain: SloydDocument, withFeature: SloydDocument, joint: Joint, add: (g: number, front: Board) => string | null) {
   setup(plain);
   expect(joint()).toBeNull();
   const g = part('f').length - (plain.boards[0] as Board).length;
@@ -209,7 +214,7 @@ function bothOrders(plain: SloydDocument, withFeature: SloydDocument, joint: Joi
   const a = joint();
   const featureFirst = s().doc;
   setup(jointOnly);
-  const b = add(g);
+  const b = add(g, part('f'));
   return { a, b, featureFirst, jointFirst: s().doc, g };
 }
 const archAt = (start: number, span = 6): CurveCut => ({ id: 'x', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start, span, rise: 1 }) } as CurveCut);
@@ -284,6 +289,174 @@ describe('order independence: feature then joint equals joint then feature (or b
 });
 
 const builtSweptCount = (doc: SloydDocument): number => builtSwept(profileView(worldParts(doc).find((b) => b.id === 'f')!)).length;
+
+// ---- Order independence for a LIPPED front and for BOX JOINTS (spec §4.4, fu 663; final review item 1) -------------------
+
+const lippedJoint: Joint = () => s().dovetailCorners(['f', 'l'], 8, null, false, 'lipped', null, null, 'ends-top');
+/** A curve moved `dv` along its v (every point; the J move's rebase of a curve stored from the moved face, typed by hand). */
+const shiftV = (c: Omit<CurveCut, 'id'>, du: number, dv: number): Omit<CurveCut, 'id'> => ({
+  ...c, start: [c.start[0] + du, c.start[1] + dv], segments: c.segments.map((g) => ({ ...g, to: [g.to[0] + du, g.to[1] + dv] as [number, number] })),
+});
+/** A straight stopped COVE on the Front's TOP edge (width max), show face (max), `size` on both legs. A cove, not a roundover
+ *  (JF-R6): a roundover 1e-6 past a face is ~1e-12 wide there, under the 1e-9 threshold; a cove is ~7e-4 wide. */
+const topRun = (lo: number, hi: number, size: number): ProfileCut => ({ ...stopped('p1', { across: 'width', from: 'max' }, lo, hi), kind: 'cove', size });
+
+describe('order independence: a LIPPED front (Ends and top: the J move, step 4b, raises its top face by the lip)', () => {
+  it('premise: the joint-first Front grew its min end by depth + lip and its top by the lip; one J strip on top, slabbed', () => {
+    setup(corner(0.5, FRONT_L));
+    expect(lippedJoint()).toBeNull();
+    const f = part('f');
+    const d = dovetailsOf(f)[0]!;
+    expect([d.role, d.outside, d.lap, d.lip, d.lipEdges]).toEqual(['pins', 'max', 0.25, 0.25, 'max']);
+    expect([f.length, f.width]).toEqual([FRONT_L + 0.75, 6.25]);
+    const strip = dovetailJointZones(f)[1]!;
+    expect([strip.region.width, strip.slab]).toEqual([[6, 6.25], [0.5, 0.75]]);
+  });
+
+  it('(a) a 3/8 × 3/16 thumbnail loop on the show face: the same document both ways', () => {
+    const f: ProfileCut = { ...loop('p1', 0.375, 'thumbnail', 'max'), depth: 3 / 16 };
+    const r = bothOrders(corner(0.5, FRONT_L), corner(0.5, FRONT_L, { profiles: [f] }), lippedJoint, () => s().addProfiles('f', [strip(f)]));
+    expect([r.a, r.b]).toEqual([null, null]);
+    expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+    expect(part('f').profiles).toHaveLength(1);
+  });
+
+  it('(b) the same thumbnail on the INSIDE face refuses both ways, naming Front', () => {
+    const f: ProfileCut = { ...loop('p1', 0.375, 'thumbnail', 'min'), depth: 3 / 16 };
+    const r = bothOrders(corner(0.5, FRONT_L), corner(0.5, FRONT_L, { profiles: [f] }), lippedJoint, () => s().addProfiles('f', [strip(f)]));
+    expect(r.a).toBe(dovetailFeatureInTheWay('Front', 'edge profile'));
+    expect(r.b).toBe(dovetailMoveClear('Front'));
+  });
+
+  it('(c) an arch on the TOP edge (stored from the moved face): the J move keeps its world place, the same document both ways', () => {
+    // Feature first, `moveJ`'s rebase moves its v by the lip (it stays where it was in the world, its top on the strip's
+    // inner face: touching, clear); joint first, the same world arch is typed on the grown Front (v + J growth, u + g).
+    const arch = archCurve({ through: 'thickness', along: 'length', side: 'max', from: 'min', start: 10, span: 6, rise: 1 });
+    const r = bothOrders(corner(0.5, FRONT_L), corner(0.5, FRONT_L, { curves: [{ id: 'c1', ...arch } as CurveCut] }), lippedJoint,
+      (g, front) => s().addCurves('f', [shiftV(arch, g, front.width - 6)]));
+    expect([r.a, r.b]).toEqual([null, null]);
+    expect(part('f').curves[0]!.start).toEqual([10.75, 0.25]);
+    expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+  });
+
+  // The top-edge run follows its edge into the J strip [6, 6.25] (it is stored on the side, which the J move carries up); the
+  // strip's slab is the lap, 1/4: a cove 1e-6 shallower is clear, 1e-6 deeper reaches the J rabbet behind the lip. (A CURVE
+  // cannot be put 1e-6 inside the strip feature-first: the strip is the J move's NEW wood, and the rebase keeps a curve's
+  // world place, so it can only touch the strip, as (c) does.)
+  describe('(d) a top-edge cove 1e-6 inside versus outside the J strip\'s slab', () => {
+    it.each([['inside', 1e-6, false], ['outside', -1e-6, true]] as const)('%s', (_n, delta, clear) => {
+      const p = topRun(10, 20, 0.25 + delta);
+      const r = bothOrders(corner(0.5, FRONT_L), corner(0.5, FRONT_L, { profiles: [p] }), lippedJoint,
+        (g) => s().addProfiles('f', [strip(topRun(10 + g, 20 + g, 0.25 + delta))]));
+      if (clear) {
+        expect([r.a, r.b]).toEqual([null, null]);
+        expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+      } else {
+        expect(r.a).toBe(dovetailFeatureInTheWay('Front', 'edge profile'));
+        expect(r.b).toBe(dovetailMoveClear('Front'));
+      }
+    });
+  });
+});
+
+const boxJoint: Joint = () => s().boxJointCorners(['f', 'l'], 0.75, false);
+/** The corner with Side right too, at the Front's max end: the Front is box-jointed at both ends. */
+const bothSides = (extra: Partial<Board> = {}): SloydDocument => {
+  const d = corner(0.5, FRONT_L, extra);
+  return { ...d, boards: [...d.boards, createBoard({ id: 'r', name: 'Side right', posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [0.5 + FRONT_L, 0, 0] })] };
+};
+
+describe('order independence: BOX JOINTS (the Front notched at its min end, Side left)', () => {
+  it('(a) a centred arch clear of both finger zones (the Front jointed at both ends)', () => {
+    const both: Joint = () => s().boxJointCorners(['f', 'l', 'r'], 0.75, false);
+    const arch = archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3, span: 24, rise: 1 });
+    const r = bothOrders(bothSides(), bothSides({ curves: [{ id: 'c1', ...arch } as CurveCut] }), both,
+      (_g, front) => s().addCurves('f', [shiftV(arch, 0.5 - front.position[0], 0)]));
+    expect(fingerSets(part('f'))).toHaveLength(2);
+    expect([r.a, r.b]).toEqual([null, null]);
+    expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+  });
+
+  it.each(['edging', 'profile'] as const)('(a′) %s on the max END\'s edge of a Front jointed at BOTH ends refuses both ways (judged after that end\'s move)', (what) => {
+    // Each follows its end: at the max end's move it lands in that end's finger zone. Feature first, the planner judges each
+    // end on the part as moved so far (a fresh object per judgement: the views `notClear` reads are memoised per object).
+    const both: Joint = () => s().boxJointCorners(['f', 'l', 'r'], 0.75, false);
+    const end = { across: 'length' as const, from: 'max' as const };
+    const run = stopped('p1', end, 1, 3);
+    const r = what === 'edging'
+      ? bothOrders(bothSides(), bothSides({ bands: [{ side: end, type: SOLID.id }] }), both, () => s().setBands(['f'], [end], SOLID.id))
+      : bothOrders(bothSides(), bothSides({ profiles: [run] }), both, () => s().addProfiles('f', [strip(run)]));
+    expect(r.a).toBe(boxFeatureInTheWay('Front', what === 'edging' ? 'edge banding' : 'edge profile'));
+    expect(r.b).toBe(boxMoveClear('Front'));
+  });
+
+  it('(b) an end miter at the free max end', () => {
+    const miter = (b: Board) => miterCut({ end: 'max', across: 'width', longSide: 'max', ratio: 1 }, b);
+    const plain = corner(0.5, FRONT_L);
+    const r = bothOrders(plain, corner(0.5, FRONT_L, { angleCuts: [{ id: 'a1', ...miter(plain.boards[0] as Board) } as AngleCut] }), boxJoint,
+      () => s().addAngleCuts('f', [miter(part('f'))]));
+    expect([r.a, r.b]).toEqual([null, null]);
+    expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+  });
+
+  it('(c) solid edging on the free end\'s edge', () => {
+    const end = { across: 'length' as const, from: 'max' as const };
+    const r = bothOrders(corner(0.5, FRONT_L), corner(0.5, FRONT_L, { bands: [{ side: end, type: SOLID.id }] }), boxJoint,
+      () => s().setBands(['f'], [end], SOLID.id));
+    expect([r.a, r.b]).toEqual([null, null]);
+    expect(part('f').bands).toHaveLength(1);
+    expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+  });
+
+  // The Front starts 1/4 inside Side left: its min end grows by g = 1/4 and the finger zone is the side's thickness z.
+  describe('(d) an arch near the GROWING end: its rebased start 1e-6 inside versus outside the finger zone', () => {
+    const FRONT_X = 0.25;
+    const plain = () => corner(FRONT_X, 12.25);
+    const zoneOf = () => { setup(plain()); expect(boxJoint()).toBeNull(); return { g: part('f').length - 12.25, z: fingerSets(part('f'))[0]!.depth }; };
+    it.each([['inside', -1e-6, false], ['outside', 1e-6, true]] as const)('%s', (_n, delta, clear) => {
+      const { g, z } = zoneOf();
+      expect(g).toBeCloseTo(0.25, 12);
+      expect(z).toBeGreaterThan(g + 0.01);
+      const pre = z - g + delta;
+      const r = bothOrders(plain(), corner(FRONT_X, 12.25, { curves: [archAt(pre, 3)] }), boxJoint, (gg) => s().addCurves('f', [strip(archAt(pre + gg, 3))]));
+      if (clear) {
+        expect([r.a, r.b]).toEqual([null, null]);
+        expect(normal(r.featureFirst)).toEqual(normal(r.jointFirst));
+      } else {
+        expect(r.a).toBe(boxFeatureInTheWay('Front', 'curve'));
+        expect(r.b).toBe(boxMoveClear('Front'));
+      }
+    });
+  });
+
+  it('(e) the in-zone control: an arch reaching the fingers refuses both ways, naming Front', () => {
+    const r = bothOrders(corner(0.25, 12.25), corner(0.25, 12.25, { curves: [archAt(0.1, 3)] }), boxJoint, (g) => s().addCurves('f', [strip(archAt(0.1 + g, 3))]));
+    expect(r.a).toBe(boxFeatureInTheWay('Front', 'curve'));
+    expect(r.b).toBe(boxMoveClear('Front'));
+  });
+
+  it('an UNEVEN corner (Pass 2): a curve in the taller Side\'s plain margin at its jointed end refuses both ways (the zone is whole J)', () => {
+    // The chest's corner: the Side 8" tall from the floor, the Front 6" tall carried 2" up, 5/16" fingers (an odd count).
+    const uneven = (curves: CurveCut[] = []): SloydDocument => docOf([
+      createBoard({ id: 'f', name: 'Front', posture: 'on-edge', rotation: 0, length: FRONT_L, width: 6, thickness: 0.75, position: [0.5, 2, 0] }),
+      createBoard({ id: 'l', name: 'Side left', posture: 'on-edge', rotation: 90, length: 17.5, width: 8, thickness: 0.5, position: [0, 0, 0], curves }),
+    ]);
+    const joint: Joint = () => s().boxJointCorners(['f', 'l'], 5 / 16, false);
+    setup(uneven());
+    expect(joint()).toBeNull();
+    const set = fingerSets(part('l'))[0]!;
+    expect(set.span).toBeDefined();                                                      // premise: read by Pass 2
+    expect(fingerJointZones(part('l'))[0]!.region.width).toEqual([0, 8]);              // the refusal zone: whole J
+    const jointOnly = s().doc;
+    // The Side never moves: the same stored curve is the same world curve both ways. Width [0, 1/2] of the bottom edge,
+    // inside the plain margin [0, 2], at the end the fingers are on.
+    const margin = { id: 'c1', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: set.end, start: 0.1, span: 1, rise: 0.5 }) } as CurveCut;
+    setup(uneven([margin]));
+    expect(joint()).toBe(boxFeatureInTheWay('Side left', 'curve'));
+    setup(jointOnly);
+    expectRefused(() => s().addCurves('l', [strip(margin)]), boxMoveClear('Side left'));
+  });
+});
 
 // ---- Shape-linked users (Review Focus 1 and 2) -------------------------------------------------------------------------
 
