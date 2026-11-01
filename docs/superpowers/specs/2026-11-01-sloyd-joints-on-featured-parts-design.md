@@ -350,7 +350,7 @@ table (no refusing boundary added).
 ## Amended (build)
 
 Rulings and differences from the build (2026-11-01, branch `featured-joints`, commits `614fb5ec..d5998780`; this record follows in
-its own commit; records in invs 61 and 62, and fu 486, 498, 656–662). **Status: awaiting the user's approval.** Each line says what
+its own commit; records in invs 61 and 62, and fu 486, 498, 656–663). **Status: awaiting the user's approval.** Each line says what
 was built and what it costs if the call is wrong.
 
 **Spec differences**
@@ -419,6 +419,16 @@ was built and what it costs if the call is wrong.
   feature words `CLEAR_WORDS` in `cornerText.ts` (a leaf, so the text modules' tables load with no cycle; Task 3). The box-joint note
   sits in Properties' Cuts section (`BoxJointOverlapNotes`): a box joint is cuts and has no single-part section. *Cost if wrong:* none.
 
+- **JF-SD13 — §4.4's order tests cover the dovetail pairings, not every admitted pairing.** §4.4 requires feature-then-joint and
+  joint-then-feature to give the same document, or both refuse naming the same part, "for each admitted pairing in §1.1 and each kind".
+  Built (`featuredJoints.store.test.ts`, Task 4): half-blind (the show-face loop; its inside-face control refusing both ways) and through
+  dovetails (the arch with a stopped swept roundover, a centred arch, an end miter at the free end, and an arch whose rebased start lands
+  1e-6 inside or outside a moved end's zone). NOT built: a LIPPED front (its J move, step 4b, moves the J faces too) and BOX JOINTS (either
+  kind of feature). Each path is pinned separately (the planner per kind in `cornerPlanFeatured.test.ts`, the store per kind), and both
+  read `notClear` with the same slab rule, so equality is expected but not asserted (fu 663). *Cost if wrong:* a lipped or box-joint
+  pairing whose two orders give different documents (a feature rebased differently by the J move, a finger zone judged before vs. after
+  the run-out) goes unseen until the tests are added.
+
 **Ruling lines from the build ledger, each with its cost if wrong**
 - **JF-R1 (Task 1):** case 6 MAY build its joint-only part with the box-joint planner when no hand-cut fixture exists (the oracle
   compares compositions of one joint, not a bound the planner produces, inv 23). Moot as built: `notchCuts(fingerLayout(5, 1))`, hand
@@ -453,4 +463,5 @@ was built and what it costs if the call is wrong.
 - **No bump, confirmed (§8):** a project with case 2 (lipped front, show-face thumbnail) and case 3 (tails, arch and stopped swept
   roundover) loads, saves, loads and saves in the 35 build at `74269856` byte for byte (1710 bytes), equal to this branch's own
   migrated output, and its bodies have the same volumes there (68.4358… and 96.6539… in³): §8's "wrong picture" does not arise, since no
-  geometry code changed (JF-SD1). Rolling back costs only the refusals (`docs/versioning.md`).
+  geometry code changed (JF-SD1). Rolling back costs only behaviour, never data (`docs/versioning.md`): the refusals return, and
+  box-jointed ends lose their protection.

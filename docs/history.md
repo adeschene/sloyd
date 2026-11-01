@@ -7934,6 +7934,6 @@ sockets. Built with subagents, 7 code tasks and the records (`614fb5ec..d5998780
   caps, the cut list, drawings on a kept overlap and Refine all passed as they were.
 - **Rollback is free.** A project with a lipped profiled front and a tails side with an arch and a stopped swept roundover loads and
   saves byte for byte in the 35 build at `74269856`, with the same volumes there.
-- **Records (Task 8).** Invs 61 and 62 in full and condensed (the Featured clauses); fu 486 and 498 narrowed; residue fu 656–662; the
-  spec's *Amended (build)* (JF-SD1–SD12, JF-R1–R10) awaits the user's approval. 12389 tests (2 todo) across 338 files. Still to come: the
+- **Records (Task 8).** Invs 61 and 62 in full and condensed (the Featured clauses); fu 486 and 498 narrowed; residue fu 656–663; the
+  spec's *Amended (build)* (JF-SD1–SD13, JF-R1–R10) awaits the user's approval. 12389 tests (2 todo) across 338 files. Still to come: the
   browser check (Task 9), the merge and the deploy.

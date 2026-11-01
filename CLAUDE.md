@@ -2,7 +2,6 @@
 
 > A woodworking-focused 3D modelling/planning web app — a purpose-built alternative to
 > using SketchUp for shop projects.
-> Deployment specifics for this host live in `DEPLOYMENT.local.md` (gitignored).
 >
 > **This file holds the rules that govern new work, condensed.** Detail lives in maintained
 > reference files:
@@ -12,7 +11,7 @@
 > | `docs/invariants.md` | the FULL text of every invariant (condensed below; read the full one before touching its area) |
 > | `docs/module-map.md` | the annotated source tree, file by file, and the per-file rules (in full) |
 > | `docs/versioning.md` | the full migration table (what each loader step validates and drops) |
-> | `docs/rounds.md` | one row per shipped round, and the per-round Status log, and the rollback table by schema boundary |
+> | `docs/rounds.md` | the rounds table, the Status log, the rollback table by schema boundary |
 > | `docs/follow-ups.md` | every follow-up; authoritative |
 > | `docs/history.md` | the record (narratives); not maintained |
 >
@@ -498,7 +497,7 @@ changes.
     are each other's inverse** (NO schema change; a box-joint-free project is byte for byte as before). The recogniser (`fingerSets`)
     reads SHAPE, never a stored field. **One layout per corner, exact complements to 1e-9** (the user's ruling 2026-10-27: every finger
     `w`, the ONE odd finger at J's world MIN; `N` may be even on an even corner; **at least five**); each part's segments are computed DIRECTLY in its
-    own J terms; the recogniser reports only part-local `fingerAtMin`/`oddEnd`.
+    own J terms, and the recogniser reports only part-local `fingerAtMin`/`oddEnd`; a linked mirror along J compares them through the flag.
     **With an asymmetric layout two linked cases refuse**: mirrored along J at the SAME turn, and UNMIRRORED users at opposite turns
     (90°/270°). Compare PLANNED parameters, never recognised ones (an ulp off). **The write-back is `writeBackParts` (`keepWorld`), never
     `mapWorld`; its link post-condition refuses a split link.** Every refusal before `edit()`; ONE undo entry; the run-out is exact (inv 25).
@@ -510,8 +509,9 @@ changes.
     is `cornerPlan.ts`; every keep/leave-alone site reads `cornerJointed`; the claim sites stay finger-only.
     **Uneven corners (fu 485; the user's ruling 2026-11-01): the taller part is notched at BOTH edges of the shared span, so `N` is ODD**; Swap
     leaves that phase alone. **Pass 2** peels every wood end segment (`FingerSet.span` only then); the inverse restated for it: the full text.
-    **Featured (fu 486): inv 62's Featured rule, no slab; box-jointed ends are protected as dovetailed ones** (a cut, hole or one of the
-    four kinds in a finger zone refuses, the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`). Full text: `docs/invariants.md`. Follow-ups 484–496, 646–662.
+    **Featured (fu 486): the joint's kept wood intersects the features'; an angle cut, curve, profile or band is judged by `notClear`, the
+    ONE predicate (no slab); box-jointed ends are protected as dovetailed ones** (a cut, hole or one of those four in a finger zone refuses,
+    the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`). Full text: `docs/invariants.md`. Follow-ups 484–496, 646–663.
 
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; `lap` 27; `lip`, `lipEdges` 34; `plainMin`, `plainMax` 35); `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner; the ONE layout is `dovetailLayout` in the
@@ -534,7 +534,7 @@ changes.
     A J strip refuses a cut or hole with NO run-through exemption.
     **Uneven corners (fu 485): one J span containing the other's lays the joint over the SHARED span**, the taller part's
     wood PLAIN; `dovetailSpan` reads margins FIRST; staggered refuses; half-blind/lipped need the pins on the taller part, lipped `Ends only`; the TAG
-    zone narrows (`dovetailTagZone`), the refusal zone stays whole J. Full text: `docs/invariants.md`. Follow-ups 497–521, 639–662.
+    zone narrows (`dovetailTagZone`), the refusal zone stays whole J. Full text: `docs/invariants.md`. Follow-ups 497–521, 639–663.
 
 63. **`weight.ts` is the ONE place weight is computed** (schema 28 for `CustomMaterial.density`, lb/ft³): the wood the MODEL keeps
     (`boardBodies` volumes through `partGeometry`) times the catalog's density; holes ignored. **Solid edging at its BAND's density**:
@@ -577,7 +577,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–662). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–663). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 
@@ -591,8 +591,7 @@ This list is the triage's open set — when an entry's status changes, change it
 
 ## Deployment
 
-Static files served by nginx from a multi-stage image (`docker compose up -d --build`).
-No bind mounts, volumes or `.env` — there is no server-side state. nginx does SPA
+Static files served by nginx from a multi-stage image (`docker compose up -d --build`); nginx does SPA
 fallback. Scaffolding: `docs/module-map.md`.
 **Everything host-specific is in `DEPLOYMENT.local.md` (gitignored); read it
 before deploying.** Verify per the deployment rule above.

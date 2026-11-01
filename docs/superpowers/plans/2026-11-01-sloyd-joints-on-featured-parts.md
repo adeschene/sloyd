@@ -1,6 +1,6 @@
 # Joints on featured parts (fu 486, fu 498) Implementation Plan
 
-Status: EXECUTED subagent-driven 2026-11-01 (Tasks 1–8, every code task reviewed; commits `614fb5ec..d5998780` and the records), on branch `featured-joints`; NOT yet merged or deployed (Task 9, the browser check, to come). Build rulings: the spec's *Amended (build)* block (JF-SD1–SD12, JF-R1–R10; awaiting the user's approval).
+Status: EXECUTED subagent-driven 2026-11-01 (Tasks 1–8, every code task reviewed; commits `614fb5ec..d5998780` and the records), on branch `featured-joints`; NOT yet merged or deployed (Task 9, the browser check, to come). Build rulings: the spec's *Amended (build)* block (JF-SD1–SD13, JF-R1–R10; awaiting the user's approval).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

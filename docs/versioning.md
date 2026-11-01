@@ -75,4 +75,6 @@ order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11�
   this round changed no geometry code (Amended JF-SD1), so §8's "wrong picture of combined parts" does not arise. **Rolling back past
   it costs only behaviour:** on `74269856` the planners refuse a part with any angle cut, curve, profile or band again (plain stock),
   the store refuses those four kinds' adds on a dovetailed part (`… remove them first.`), and box-jointed ends lose their add/edit
-  protection; no project is refused and no data is lost. No refusing boundary is added (`docs/rounds.md`).
+  protection; the 35 build guarded only ADDs of the four kinds, so there an EDIT can move a clear feature into a joint unrefused (its
+  geometry is still the intersection, and back on this round it reads as a kept overlap, noted). No project is refused and no data is
+  lost. No refusing boundary is added (`docs/rounds.md`).

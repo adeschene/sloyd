@@ -1882,7 +1882,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       - **A feature a later edit brings into a finger zone is KEPT** (a resize, a stretch), its geometry the intersection, and noted
         in Properties' Cuts section (`BoxJointOverlapNotes`, `jointOverlapNotes`: `<Feature> reaches the box joints at the <dim> <end>
         end.`); a re-plan over it refuses (JF-SD3). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
-        a box-jointed part stays allowed (fu 662). Follow-ups 486 (narrowed), 656–662.
+        a box-jointed part stays allowed (fu 662). The two orders' equality is not yet pinned for box joints (fu 663). Follow-ups 486
+        (narrowed), 656–663.
     **Headed parts widen the joined-Refine allowance (counterbores, schema 30):** a joined Refine is allowed when only corner-jointed and/or
     headed parts are kept, under the same guards: a NEW site touching a kept part is fixed as BUTT, a RECORDED joint stays as recorded, and
     **(c)** the design comes back UNJOINED when the re-join would change a kept part, with `headJoinChanged` as the sentence when the kept part is
@@ -2325,8 +2326,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         refuses with the kind's required `CornerCopy.featureInTheWay`: `dovetailFeatureInTheWay` (`<part> has <an angle cut | a curve |
         an edge profile | edge banding> where the dovetails go — move or remove it first.`). A turned front (90, 270) and a mirrored
         linked front take the slab on their real show face (pinned). **Order independence:** feature-then-joint and joint-then-feature give
-        the same document (ids aside) or both refuse naming the same part (pinned per pairing, a curve 1e-6 either side of a moved end's
-        zone included). A RE-PLAN over a feature in its zone refuses (JF-SD3).
+        the same document (ids aside) or both refuse naming the same part — pinned for half-blind (the show-face loop, and its inside-face
+        control refusing both ways) and through dovetails (the arch with a stopped swept roundover, a centred arch, an end miter, and a
+        curve 1e-6 either side of a moved end's zone); NOT yet for a lipped front or for box joints (JF-SD13, fu 663). A RE-PLAN over a feature in its zone refuses (JF-SD3).
       - **The store:** `addAngleCuts`, `addCurves`, `addProfiles`, `setBands`, and `updateAngleCut`, `updateCurve`, `updateProfile` (these
         three now `string | null`, the no-op guard first) go through `jointClearRefusal(doc, before, after)`, THE store helper for the four
         kinds, before `edit()`: judged ZONE BY ZONE over the part's dovetail and finger zones, keyed kind | id | zone; it refuses when the
@@ -2346,7 +2348,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         untouched), weight (the intersection's volume × density), section caps (a lipped thumbnail front), the cut list (both lines; a band
         at an unjointed end), Refine (a lipped profiled front kept byte for byte). Perf: `featuredJointsPerf.test.ts` (a lipped front with a
         swept ogee, `partGeometry` and `partMesh`, the minimum of 9). Joinery, Refine, Repair and Generate are unchanged. Follow-ups 498
-        (narrowed), 656–662.
+        (narrowed), 656–663.
 
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,
