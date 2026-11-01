@@ -350,7 +350,7 @@ table (no refusing boundary added).
 ## Amended (build)
 
 Rulings and differences from the build (2026-11-01, branch `featured-joints`, commits `614fb5ec..d5998780`, then the final review's
-fix wave `f37f6e10..0923a11d` (JF-SD7, JF-SD13 updated, JF-SD14 added); each record follows in its own commit; records in invs 61 and 62, and fu 486, 498, 656–663). **Status: awaiting the user's approval.** Each line says what
+fix wave `f37f6e10..0923a11d` (JF-SD7, JF-SD13 updated, JF-SD14 added); each record follows in its own commit; records in invs 61 and 62, and fu 486, 498, 656–664). **Status: awaiting the user's approval.** Each line says what
 was built and what it costs if the call is wrong.
 
 **Spec differences**
