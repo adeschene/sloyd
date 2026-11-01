@@ -477,7 +477,8 @@ function curveWaste(b: Board, c: CurveCut): { box: Region; cut: Pick<AngleCut, '
  *  intersected with `regions` (the untrimmed list, so one end's trim never cuts the other end's boxes). Empty pieces drop.
  *  Lips on the edges (lipped fronts spec §3.4, §3.5): the J span is `dovetailSpan`'s (every bound `+ span[0]`), and the wood
  *  behind is SPLIT so no piece meets a J rabbet's air, `[J strip] × [inside face … lap plane]` (the lip's wood beside it is
- *  real wood and stays). */
+ *  real wood and stays). Uneven corners (uneven corners spec §3.7): an entry with plain margins adds one box per margin, its
+ *  plain wood behind the end over the joint's run. */
 function dovetailContacts(b: Board, dovetails: readonly Dovetail[], regions: Region[]): Region[] {
   const meet = (r: Region, q: Partial<Region>): Region | null => {
     const out = { ...r };
@@ -552,6 +553,21 @@ function dovetailContacts(b: Board, dovetails: readonly Dovetail[], regions: Reg
       };
       for (const r of regions) {
         const m = meet(r, slab);
+        if (m) out.push(m);
+      }
+    }
+    // Uneven corners (uneven corners spec §3.7): the plain wood is real wood. Per margin (Hi's entry only), its J band
+    // (`[0, j0]` or `[j1, b[J]]`, the span's complement) × the joint's `run` (baseline to shoulder: the end face when there is no
+    // lip) × the whole thickness. A lipped pins entry's end-most `lip` is the end rabbet's air on its inside
+    // face (the rabbet runs the whole J) beside the lap strip, which the lap slab above already holds over all of J: so the
+    // box stops at the shoulder and the air stays out. An even entry adds nothing.
+    for (const band of [
+      ...(d.plainMin === undefined ? [] : [[0, j0] as [number, number]]),
+      ...(d.plainMax === undefined ? [] : [[j1, b[J]] as [number, number]]),
+    ]) {
+      const box: Partial<Region> = { [d.dim]: run, [J]: band };
+      for (const r of regions) {
+        const m = meet(r, box);
         if (m) out.push(m);
       }
     }

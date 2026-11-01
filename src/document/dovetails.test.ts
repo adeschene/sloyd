@@ -129,7 +129,7 @@ describe('dovetails: dovetailFaults (spec §3.2, the ONE decider)', () => {
 
 describe('dovetails: the stored model (spec §3.4)', () => {
   it('DOVETAIL_FIELDS is every field but id', () => {
-    expect(Object.keys(DOVETAIL_FIELDS).sort()).toEqual(['count', 'depth', 'dim', 'end', 'lap', 'lip', 'lipEdges', 'outside', 'pin', 'role', 'slope']);
+    expect(Object.keys(DOVETAIL_FIELDS).sort()).toEqual(['count', 'depth', 'dim', 'end', 'lap', 'lip', 'lipEdges', 'outside', 'pin', 'plainMax', 'plainMin', 'role', 'slope']);
   });
   it('sameDovetail is exact on every field, ids ignored; outside present vs absent differs', () => {
     expect(sameDovetail(tails(), tails({ id: 'x' }))).toBe(true);
@@ -508,5 +508,143 @@ describe('lips on the edges: the cut-list line and the bench read the ONE span (
   });
   it('its bench is the bench of the part without the J-lipped entry', () => {
     expect(dovetailBenches(b, IMPERIAL)).toEqual(dovetailBenches(side({ dovetails: [b.dovetails![1]!] }), IMPERIAL));
+  });
+});
+
+// ---- Uneven corners (uneven corners spec §3.3, §3.4; Task 1) --------------------------------------------------------
+
+describe('uneven: dovetailValues of an entry with no margins is byte for byte as before (captured before the change)', () => {
+  it('a through, a half-blind and a lipped (ends only and J-lipped) entry', () => {
+    expect(dovetailValues(tails())).toBe('length|max|tails|4|8|0.25|0.75|undefined');
+    expect(dovetailValues(pins())).toBe('length|min|pins|4|8|0.25|0.75|min');
+    expect(dovetailValues(pins({ lap: 0.25 }))).toBe('length|min|pins|4|8|0.25|0.75|min|lap=0.25');
+    expect(dovetailValues(tails({ lap: 3 / 16, depth: 0.5625 }))).toBe('length|max|tails|4|8|0.25|0.5625|undefined|lap=0.1875');
+    expect(dovetailValues(pins({ lap: 0.25, lip: 0.25 }))).toBe('length|min|pins|4|8|0.25|0.75|min|lap=0.25|lip=0.25');
+    expect(dovetailValues(pins({ lap: 0.25, lip: 6 / 25.4, lipEdges: 'max' }))).toBe('length|min|pins|4|8|0.25|0.75|min|lap=0.25|lip=0.2362204724409449|lipEdges=max');
+    expect(dovetailValues(pins({ dim: 'width', count: 3, slope: 6, pin: 6 / 25.4, depth: 0.5, outside: 'max' }))).toBe('width|min|pins|3|6|0.2362204724409449|0.5|max');
+  });
+});
+
+describe('uneven: the stored model and the span (spec §3.3, §3.4)', () => {
+  it('a present margin appends `|plainMin=<v>`, then `|plainMax=<v>`, after lipEdges; each tells two entries apart', () => {
+    expect(dovetailValues(pins({ plainMin: 0.5 }))).toBe('length|min|pins|4|8|0.25|0.75|min|plainMin=0.5');
+    expect(dovetailValues(pins({ plainMax: 1 }))).toBe('length|min|pins|4|8|0.25|0.75|min|plainMax=1');
+    expect(dovetailValues(pins({ lap: 0.25, lip: 0.25, plainMin: 0.75, plainMax: 5 / 8 })))
+      .toBe('length|min|pins|4|8|0.25|0.75|min|lap=0.25|lip=0.25|plainMin=0.75|plainMax=0.625');
+    expect(dovetailValues(tails({ plainMax: -0 }))).toBe('length|max|tails|4|8|0.25|0.75|undefined|plainMax=-0');
+    expect(sameDovetail(pins({ plainMin: 1 }), pins({ plainMax: 1 }))).toBe(false);
+    expect(sameDovetail(pins({ plainMin: 1 }), pins())).toBe(false);
+    expect(sameDovetail(pins({ plainMin: 1 }), pins({ id: 'x', plainMin: 1 }))).toBe(true);
+  });
+  it('dovetailSpan: margins first, `[plainMin ?? 0, b[J] − (plainMax ?? 0)]`; else the J-lips rule; else `[0, b[J]]` exactly', () => {
+    const b = side({ width: 7.5 });
+    expect(dovetailSpan(b, pins({ plainMin: 0.5 }))).toEqual([0.5, 7.5]);
+    expect(dovetailSpan(b, pins({ plainMax: 1 }))).toEqual([0, 6.5]);
+    expect(dovetailSpan(b, pins({ plainMin: 0.75, plainMax: 0.75 }))).toEqual([0.75, 6.75]);
+    expect(dovetailSpan(b, tails({ plainMin: 1.5 }))).toEqual([1.5, 7.5]);
+    expect(dovetailSpan(side({ length: 7.5, width: 20 }), tails({ dim: 'width', plainMax: 1.5 }))).toEqual([0, 6]);
+    // Checked FIRST: a margins entry beside (or itself carrying) J lips reads its margins (it faults `plain`, below).
+    const jl = pins({ lap: 0.25, lip: 0.25, depth: 0.5, lipEdges: 'both' });
+    expect(dovetailSpan(side({ width: 7.5, dovetails: [jl] }), { ...jl, plainMin: 1 })).toEqual([1, 7.5]);
+    expect(dovetailSpan(b, pins())).toEqual([0, 7.5]);
+    expect(dovetailSpan(side({ width: 7.5, dovetails: [jl] }), jl)).toEqual([0.25, 7.25]);
+  });
+});
+
+describe('uneven: the `plain` fault (spec §3.4; after lip, before depth)', () => {
+  /** A side 2" taller than the 6" joint: 7.5 wide with 3/4 margins each side, or 8 with one 2" margin. */
+  const tall = (over: Partial<Board> = {}) => side({ width: 7.5, ...over });
+  it('margins that fit fault nothing; an entry with neither faults exactly as before', () => {
+    expect(dovetailFaults(tall(), pins({ plainMin: 0.75, plainMax: 0.75 }))).toEqual([]);
+    expect(dovetailFaults(tall(), tails({ plainMin: 1.5 }))).toEqual([]);
+    expect(dovetailFaults(tall(), pins({ lap: 0.25, lip: 0.25, depth: 0.5, plainMax: 1.5 }))).toEqual([]);
+    for (const d of [tails(), pins(), pins({ lap: 0.25 }), pins({ lap: 0.25, lip: 0.25, depth: 0.5 }), tails({ slope: 2, depth: 1 })]) {
+      for (const b of [side(), tall(), side({ length: 1 })]) {
+        expect(dovetailFaults(b, d)).toEqual(dovetailFaults(b, { ...d }));
+      }
+    }
+    expect(dovetailFaults(side({ length: 1 }), tails({ slope: 2, depth: 1 }))).toEqual(['slope', 'depth', 'narrow']);
+  });
+  it('a margin of 0, 1e-9, below 0, NaN or Infinity faults `plain`, and nothing builds', () => {
+    for (const v of [0, 1e-9, -0.5, NaN, Infinity]) {
+      for (const d of [pins({ plainMin: v }), pins({ plainMax: v }), pins({ plainMin: 0.75, plainMax: v }), tails({ plainMax: v, plainMin: 0.75 })]) {
+        expect(dovetailFaults(tall(), d), `${v}`).toContain('plain');
+        const b = withDovetails(tall(), [d]);
+        expect(builtDovetails(b)).toEqual([]);
+      }
+    }
+    // Just above 1e-9 is a margin.
+    expect(dovetailFaults(tall(), pins({ plainMin: 2e-9 }))).not.toContain('plain');
+  });
+  it('margins leaving a span of 1e-9 or less fault `plain`; just more does not', () => {
+    expect(dovetailFaults(tall(), pins({ plainMin: 4, plainMax: 3.5 }))).toContain('plain');
+    expect(dovetailFaults(tall(), pins({ plainMin: 7.5 - 5e-10 }))).toContain('plain');
+    expect(dovetailFaults(tall(), pins({ plainMin: 5, plainMax: 2.5 }))).toContain('plain');
+    expect(dovetailFaults(tall(), pins({ plainMin: 7.5 - 4e-9 }))).not.toContain('plain');
+  });
+  it('margins on a part that carries J lips (on the entry itself or another) fault `plain`', () => {
+    const jl = pins({ lap: 0.25, lip: 0.25, depth: 0.5, lipEdges: 'both' });
+    // Beside a J-lipped entry (another end).
+    const b = withDovetails(tall(), [jl, pins({ id: 'x', end: 'max', lap: 0.25, lip: 0.25, depth: 0.5, lipEdges: 'both', plainMin: 0.5 })]);
+    expect(dovetailFaults(b, b.dovetails![1]!)).toContain('plain');
+    // On the J-lipped entry itself, judged as a trial copy against a part with no other entry.
+    expect(dovetailFaults(tall(), { ...jl, plainMax: 0.5 })).toContain('plain');
+    // A lipped entry with no lipEdges (ends only) carries no J lips: its margins fit.
+    expect(dovetailFaults(tall(), pins({ lap: 0.25, lip: 0.25, depth: 0.5, plainMax: 0.5 }))).not.toContain('plain');
+  });
+  it('the order: count, slope, lap, lip, plain, depth, narrow', () => {
+    // The other end's lipped pins disagree on the lip (`lip`); a count of 0 leaves Te infinite (no `narrow`).
+    const b = withDovetails(tall({ length: 1, thickness: 0.75 }), [pins({ id: 'x', end: 'max', lap: 0.25, lip: 0.3 })]);
+    expect(dovetailFaults(b, pins({ count: 0, slope: 2, lap: 0.75, lip: 0.25, depth: 1, plainMin: 0 })))
+      .toEqual(['count', 'slope', 'lap', 'lip', 'plain', 'depth']);
+    expect(dovetailFaults(side({ length: 1 }), tails({ slope: 2, depth: 1, plainMin: NaN }))).toEqual(['slope', 'plain', 'depth']);
+  });
+  it('narrow reads the SHARED span: an 8" part with a 2" margin is judged as the 6" joint', () => {
+    // Te = 1.1875 on a 6" J: Te − 2·X/8 === 1/4 + 2·X/8 at X = 1.875 exactly (the decider's own edge case).
+    const EDGE = 1.875;
+    const b = side({ width: 8 });
+    for (const d of [tails({ depth: EDGE, plainMax: 2 }), tails({ depth: EDGE, plainMin: 2 }), tails({ depth: EDGE, plainMin: 1, plainMax: 1 })]) {
+      expect(dovetailFaults(b, d)).toEqual([]);
+      expect(dovetailFaults(b, { ...d, depth: EDGE + 1 / 64 })).toEqual(['narrow']);
+    }
+    // Without the margin the 8" J is wide enough.
+    expect(dovetailFaults(b, tails({ depth: EDGE + 1 / 64 }))).toEqual([]);
+    // Pins judge across their own thickness, over the span.
+    expect(dovetailFaults(side({ width: 8, thickness: EDGE + 1 / 64 }), pins({ plainMin: 2 }))).toEqual(['narrow']);
+  });
+  it('the fault reason (Global Constraints, verbatim)', () => {
+    expect(dovetailFaultText('plain')).toBe("This dovetail no longer fits: the plain wood doesn't fit the part.");
+  });
+});
+
+describe('uneven: mirrors (spec §3.3, inv 44: flag flips)', () => {
+  const DIMS: Dimension[] = ['length', 'width', 'thickness'];
+  it('along J the margins swap keys (an absent one stays absent); along dim and the thickness nothing moves on them', () => {
+    expect(mirrorDovetails([pins({ plainMin: 1 })], 'width')).toEqual([pins({ plainMax: 1 })]);
+    expect('plainMin' in mirrorDovetails([pins({ plainMin: 1 })], 'width')[0]!).toBe(false);
+    expect(mirrorDovetails([pins({ plainMax: 0.5 })], 'width')).toEqual([pins({ plainMin: 0.5 })]);
+    expect(mirrorDovetails([tails({ plainMin: 1, plainMax: 0.25 })], 'width')).toEqual([tails({ plainMin: 0.25, plainMax: 1 })]);
+    // A width dovetail's J is the length.
+    expect(mirrorDovetails([pins({ dim: 'width', plainMin: 1 })], 'length')).toEqual([pins({ dim: 'width', plainMax: 1 })]);
+    expect(mirrorDovetails([pins({ plainMin: 1 })], 'length')).toEqual([pins({ end: 'max', plainMin: 1 })]);
+    expect(mirrorDovetails([pins({ plainMin: 1 })], 'thickness')).toEqual([pins({ outside: 'max', plainMin: 1 })]);
+    expect(mirrorDovetails([pins({ dim: 'width', plainMin: 1 })], 'width')[0]!.plainMin).toBe(1);
+  });
+  it('with lipEdges, both flips land in ONE object', () => {
+    const d = pins({ lap: 0.25, lip: 0.25, lipEdges: 'min', plainMax: 1 });
+    expect(mirrorDovetails([d], 'width')).toEqual([{ ...pins({ lap: 0.25, lip: 0.25, lipEdges: 'max' }), plainMin: 1 }]);
+  });
+  it('twice is the identity on every dimension; lowerDovetails is its exact inverse', () => {
+    const x = withDovetails(chiralPart('flat'), [tails({ end: 'max', plainMin: 0.5 }), pins({ dim: 'width', end: 'min', outside: 'max', plainMax: 0.75, plainMin: 0.125 })]).dovetails!;
+    for (const m of DIMS) {
+      expect(mirrorDovetails(mirrorDovetails(x, m), m), m).toEqual(x);
+      expect(lowerDovetails(x, { dovetails: mirrorDovetails(x, m) }, m).dovetails, m).toBe(x);
+    }
+  });
+  it('an entry with neither margin (nor J-lip edges) comes back the SAME object along J', () => {
+    for (const d of [tails(), pins(), pins({ lap: 0.25 }), pins({ lap: 0.25, lip: 0.25 }), pins({ lap: 0.25, lip: 0.25, lipEdges: 'both' })]) {
+      const one = [d];
+      expect(mirrorDovetails(one, 'width')).toBe(one);
+    }
   });
 });

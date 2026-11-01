@@ -338,6 +338,13 @@ export interface Dovetail {
    *  (part-local, `jointLineOf(dim)`) that are lipped too — the part's J span shrinks by the lip on each (`dovetailSpan`) and
    *  each gets a J rabbet. ABSENT means the ends only (never `undefined`). Flips `min` ↔ `max` under a mirror along J. */
   lipEdges?: 'min' | 'max' | 'both';
+  /** Uneven corners only (uneven corners spec §3.3, schema 35), on the TALLER part's entry (Hi) only: the plain wood at the
+   *  part's J min edge (part-local, `jointLineOf(dim)`), inches, > 1e-9 — the part runs that far past its mate along the
+   *  joint, and the layout sits over the SHARED span (`dovetailSpan`). ABSENT means none (never 0, never undefined). Swaps
+   *  with `plainMax` under a mirror along J. */
+  plainMin?: number;
+  /** Uneven corners only: the plain wood at the part's J max edge (`plainMin`'s twin; Hi only, part-local, > 1e-9, absent = none). */
+  plainMax?: number;
 }
 
 /**

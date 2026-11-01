@@ -235,3 +235,47 @@ describe('dovetailBenches: lipped (lipped fronts spec §5, Task 6)', () => {
     expect(l!.pin.lap).toBe(0.25);
   });
 });
+
+describe('uneven corners on the bench (uneven corners spec §5.2; fu 485)', () => {
+  // A 7"-wide tails part (`side`'s 18 × … × 1/2"): its margins leave the shared span H = 7 − margins, every number by hand.
+  const wide = (dovetails: Dovetail[]) => side(dovetails, { width: 7 });
+  const atMin = (over: Partial<Dovetail>) => tails({ end: 'min', ...over });
+  const atMax = (over: Partial<Dovetail>) => tails({ id: 'd2', ...over });
+  const overall = (f: { labels: { kind: string; text: string }[] }) => f.labels.find((l) => l.kind === 'overall')!.text;
+
+  it('each figure is drawn over the shared span: H = 7 − 1 = 6, the even 6" chain', () => {
+    const benches = dovetailBenches(wide([atMin({ plainMax: 1 }), atMax({ plainMax: 1 })]), IMPERIAL);
+    expect(benches).toHaveLength(1);
+    const [b] = benches;
+    expect(b!.ends).toBe('both');
+    for (const f of [b!.tail, b!.pin]) {
+      expect(f.width).toBe(6);
+      expect(overall(f)).toBe('6"');
+      expect(f.chain.map((c) => c.text)).toEqual(CHAIN);
+    }
+  });
+
+  it('an uneven end and an even end of the same numbers are two drawings', () => {
+    // The uneven end over 6", the even end over the whole 7".
+    const benches = dovetailBenches(wide([atMin({ plainMax: 1 }), atMax({})]), IMPERIAL);
+    expect(benches.map((b) => [b.ends, b.tail.width])).toEqual([['one', 6], ['one', 7]]);
+  });
+
+  it('two ends of one H whose plain wood lies on opposite edges are two drawings (the margins are in the key)', () => {
+    const benches = dovetailBenches(wide([atMin({ plainMin: 0.5 }), atMax({ plainMax: 0.5 })]), IMPERIAL);
+    expect(benches.map((b) => [b.ends, b.tail.width])).toEqual([['one', 6.5], ['one', 6.5]]);
+    expect(new Set(benches.map((b) => b.key)).size).toBe(2);
+  });
+
+  it('a real drawer, a side 1" taller than the Front and Back (through, the side keeps the tails): over the Front\'s 6"', () => {
+    const doc0 = drawer();
+    const doc1: SloydDocument = { ...doc0, boards: (doc0.boards as Board[]).map((b) => (b.id === 'l' ? { ...b, width: 7 } : b)) };
+    const p = dovetailPlan(doc1, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false });
+    if (typeof p === 'string') throw new Error(p);
+    const l = part(applyDovetails(doc1, p), 'l');
+    expect(l.dovetails!.map((d) => [d.role, d.plainMax ?? d.plainMin])).toEqual([['tails', 1], ['tails', 1]]);
+    const benches = dovetailBenches(l, IMPERIAL);
+    expect(benches.map((b) => [b.tail.width, b.pin.width, overall(b.tail)])).toEqual(benches.map(() => [6, 6, '6"']));
+    expect(benches[0]!.tail.chain.map((c) => c.text)).toEqual(CHAIN);
+  });
+});

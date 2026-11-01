@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { FRONT, ISO, SIDE, TOP, drawView, type Seg2 } from './drawing';
 import { boxJointedDrawer, dovetailedDrawer } from './jointCalloutFixtures';
+import { createBoard, createDocument } from './document';
+import { applyDovetails, dovetailPlan, dovetailTagZone, dovetailZone, type DovetailOptions } from './dovetails';
 import { worldParts } from './tree';
 import { dovetailsOf } from './dovetailModel';
 import { fingerSets } from './boxJoints';
+import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
 import { toWorld } from './snapPoints';
 import type { Board } from './types';
 
@@ -86,5 +89,81 @@ describe('drawView: box joints are tagged by their finger zone (joint callouts s
       // The joint is still tagged on this part.
       expect(segs.some((s) => s.feature?.includes(kind)), view.title).toBe(true);
     }
+  });
+});
+
+describe('drawView: an uneven corner tags only the joint, never the plain wood (uneven corners spec §3.6; fu 485)', () => {
+  /** `dovetailedDrawer`'s drawer (copied: 6" sides, 1/2" sides, 3/4" Front/Back, 3 tails at 1:8) with the Front `up` taller
+   *  above the sides (on edge, its width up world Y). */
+  const H = 6;
+  const unevenDrawer = (up: number, opts: Partial<DovetailOptions> = {}) => {
+    const tS = 0.5, tFB = 0.75, iw = 12, id = 16;
+    const fb = (i: string, name: string, z: number, w: number) => createBoard({ id: i, name, posture: 'on-edge', rotation: 0, length: iw, width: w, thickness: tFB, position: [tS, 0, z] });
+    const side = (i: string, name: string, x: number) => createBoard({ id: i, name, posture: 'on-edge', rotation: 90, length: id + 2 * tFB, width: H, thickness: tS, position: [x, 0, 0] });
+    const doc = { ...createDocument('Drawer'), boards: [fb('f', 'Front', 0, H + up), fb('b', 'Back', id + tFB, H), side('l', 'Side left', 0), side('r', 'Side right', iw + tS)] };
+    const plan = dovetailPlan(doc, ['f', 'b', 'l', 'r'], { slope: 8, count: 3, swap: false, ...opts });
+    if (typeof plan === 'string') throw new Error(plan);
+    return applyDovetails(doc, plan);
+  };
+
+  it.each([
+    ['through', {}],
+    ['half-blind', { joint: 'half-blind' as const, lap: 0.25 }],
+    ['lipped', { joint: 'lipped' as const, lap: 0.25, lip: 0.25 }],
+  ])('%s: on the 1" taller Front, no edge reaching past the sides\' 6" carries the dovetail tag; the joint\'s edges still do', (_n, opts) => {
+    const parts = worldParts(unevenDrawer(1, opts));
+    const f = parts.find((b) => b.id === 'f')!;
+    expect(dovetailsOf(f).map((d) => d.plainMax)).toEqual([1, 1]);
+    // FRONT and SIDE look level: a segment's second coordinate is world Y.
+    for (const view of [FRONT, SIDE]) {
+      const segs = all(drawView(parts, view)).filter((s) => s.part === 'f');
+      const past = segs.filter((s) => Math.max(s.a[1]!, s.b[1]!) > H + 1e-6);
+      expect(past.length, view.title).toBeGreaterThan(0);
+      for (const s of past) expect(s.feature ?? '', `${view.title} ${s.a} → ${s.b}`).not.toContain(':dovetail:');
+      for (const d of dovetailsOf(f)) expect(segs.some((s) => s.feature === `f:dovetail:${d.id}`), `${view.title} ${d.id}`).toBe(true);
+    }
+  });
+
+  it('every even fixture\'s tag zone IS its refusal zone (so every even tag is as before), J lips included', () => {
+    for (const opts of [
+      {}, { joint: 'half-blind' as const, lap: 0.25 }, { joint: 'lipped' as const, lap: 0.25, lip: 0.25 },
+      { joint: 'lipped' as const, lap: 0.25, lip: 0.25, lipEdges: 'ends-top' as const }, { joint: 'lipped' as const, lap: 0.25, lip: 0.25, lipEdges: 'all' as const },
+    ]) {
+      for (const b of worldParts(dovetailedDrawer(opts))) {
+        for (const d of dovetailsOf(b)) expect(dovetailTagZone(b, d), `${JSON.stringify(opts)} ${b.id} ${d.id}`).toEqual(dovetailZone(b, d));
+      }
+    }
+  });
+
+  it('an uneven entry\'s tag zone is its refusal zone narrowed on J to the shared span; the refusal zone stays whole', () => {
+    const f = worldParts(unevenDrawer(1)).find((b) => b.id === 'f')!;
+    for (const d of dovetailsOf(f)) {
+      const z = dovetailZone(f, d);
+      expect(z.width).toEqual([0, H + 1]);
+      expect(dovetailTagZone(f, d)).toEqual({ ...z, width: [0, H] });
+    }
+  });
+});
+
+// Uneven corners (spec §4.4): the zone of a set with a span is narrowed to it on J, so the plain wood past the joint is never
+// tagged as the joint. The Front stands 1/2" below and above its sides (world Y -1/2 to 5 3/4; the joint, y 0 to 5 1/4).
+describe('drawView: an uneven Front\'s plain bands carry no box tag (uneven corners spec §4.4)', () => {
+  it('front: every box-tagged edge lies in the joint\'s y range, and the edges that run into the plain bands carry none', () => {
+    const parts = worldParts(unevenBoxDrawer());
+    const f = parts.find((b) => b.id === 'f')!;
+    const sets = fingerSets(f);
+    expect(sets.map((s) => s.span)).toEqual([[0.5, 5.75], [0.5, 5.75]]);
+    const segs = all(drawView(parts, FRONT)).filter((s) => s.part === 'f');
+    const tagged = segs.filter((s) => (s.feature ?? '').startsWith('f:box:'));
+    expect(tagged.length).toBeGreaterThan(0);
+    for (const s of tagged) {
+      expect(Math.min(s.a[1], s.b[1]), `${s.a} → ${s.b}`).toBeGreaterThanOrEqual(-1e-9);
+      expect(Math.max(s.a[1], s.b[1]), `${s.a} → ${s.b}`).toBeLessThanOrEqual(5.25 + 1e-9);
+    }
+    // The plain band below (y -1/2 to 0) and above (5 1/4 to 5 3/4): its edges exist, and none is the joint's.
+    const inBand = segs.filter((s) => Math.max(s.a[1], s.b[1]) <= 1e-9 && Math.min(s.a[1], s.b[1]) < -1e-9
+      || Math.min(s.a[1], s.b[1]) >= 5.25 - 1e-9 && Math.max(s.a[1], s.b[1]) > 5.25 + 1e-9);
+    expect(inBand.length).toBeGreaterThan(0);
+    for (const s of inBand) expect(s.feature ?? '', `${s.a} → ${s.b}`).not.toMatch(/:box:/);
   });
 });

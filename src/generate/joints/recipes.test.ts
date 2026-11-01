@@ -14,6 +14,7 @@ import { defaultChoice } from './choose';
 import { applyJoints, refaceFromEnd, tenonSection } from './recipes';
 import { createBoard, createDocument } from '../../document/document';
 import { applyBoxJoints, boxJointPlan, fingerLayout, fingerSets, notchCuts } from '../../document/boxJoints';
+import { unevenBoxDrawer } from '../../document/boxJointsUnevenFixtures';
 import { endFacing } from '../../document/geometry';
 import { boxOf, pocketFor } from './pocket';
 import type { Site } from './sites';
@@ -2155,6 +2156,23 @@ describe('joinery leaves a box-jointed end alone (box-joints spec §7)', () => {
     ]);
     for (const s of sides) expect(board(out.doc, s.name)).toEqual(s);
     expect(board(out.doc, 'False front')).toEqual(board(doc, 'False front'));
+  });
+
+  it('an UNEVEN drawer (the Front 1" taller, a span set): the same skip, the sides, Front and Back unchanged', () => {
+    const d = unevenBoxDrawer({ below: 0, above: 1 });
+    const falseFront = createBoard({ id: 'ff', name: 'False front', posture: 'on-edge', rotation: 0, length: 15, width: 7, thickness: 0.75, position: [-1, 0, -0.75] });
+    const doc = flatDocument(migrateDocument({ ...d, boards: [...d.boards, falseFront] }));
+    expect(fingerSets(board(doc, 'Front')).every((f) => f.span !== undefined)).toBe(true);
+    const sites = findSites(doc);
+    const into = ['Side left', 'Side right'].map((n) => sites.find((s) => s.kind === 'end-into-face' && doc.boards[s.enter]!.name === n && doc.boards[s.receive]!.name === 'False front')!);
+    expect(into.every((s) => s !== undefined)).toBe(true);
+    const out = applyJoints(doc, sites, sites.map((s) => (into.includes(s) ? { site: s.id, joint: 'mortise-tenon' as const, tenonLength: 0.5 } : { site: s.id, joint: 'butt' as const })));
+    expect(out.skipped).toEqual([
+      { site: into[0]!.id, reason: "Side left has box joints, so joinery leaves its size and place alone" },
+      { site: into[1]!.id, reason: "Side right has box joints, so joinery leaves its size and place alone" },
+    ]);
+    // JSON, not toEqual: the ground pass writes a -0 where the fixture has 0, which toEqual tells apart.
+    for (const n of ['Front', 'Back', 'Side left', 'Side right']) expect(JSON.stringify(board(out.doc, n)), n).toBe(JSON.stringify(board(doc, n)));
   });
 
   it('a dado or stopped dado is skipped the same way', () => {

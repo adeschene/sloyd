@@ -9,12 +9,12 @@ import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, planCorners, writeCorners, type CornerCopy, type CornerEnd, type EndFlips, type JointKind,
+  RUN_RANK, planCorners, unevenMargins, writeCorners, type CornerCopy, type CornerEnd, type EndFlips, type JointKind,
 } from './cornerPlan';
 import {
   BOX_NO_CORNER, BOX_WIDTH_POSITIVE, boxContainers, boxCutInTheWay, boxHeights, boxHoleInTheWay, boxIgnored, boxJointedLines,
-  boxLengthLine, boxLinkedDisagree, boxLinkedMate, boxLinkSplit, boxMirrored, boxPlainStock, boxThreeWay, boxTooShort,
-  boxTwoCorners, type BoxFeature,
+  boxLengthLine, boxLinkedDisagree, boxLinkedMate, boxLinkSplit, boxMirrored, boxOddCount, boxOddCountAny, boxPlainLine,
+  boxPlainStock, boxStaggered, boxSwapKept, boxThreeWay, boxTooShort, boxTwoCorners, type BoxFeature,
 } from './boxJointText';
 
 /**
@@ -68,11 +68,13 @@ export { fingerAtMaxOf };
  * The notches one part of a corner carries (§3.4): one `Cut` per notch in segment order, ids taken in order. A part with
  * a finger at `J`'s min is notched at EVEN `k`, the other at ODD `k`. `face`/`from` name the end running into the corner,
  * `along` the part's `J` dimension; offsets are segment starts from that dimension's min (part-local). A full notch is
- * exactly `width` wide, the odd one exactly `odd`, and the last one `H −` its start.
+ * exactly `width` wide, the odd one exactly `odd`, and the last one `H −` its start. `base` (uneven-corners spec §4.1) is
+ * where the shared span starts in the part's own `J` terms: each offset is `base +` the segment start, the widths as
+ * without it (`0` for the shorter part and every even corner, so their cuts are byte for byte as before).
  */
 export function notchCuts(
   l: FingerLayout, fingerAtMin: boolean, oddEnd: CutFrom, face: Dimension, from: CutFrom, along: Dimension, depth: number,
-  ids: string[],
+  ids: string[], base = 0,
 ): Cut[] {
   // `along` is implied by `face` and `across: 'thickness'` (a cut's position axis is never stored); a caller naming any
   // other dimension has its corner's axes wrong.
@@ -83,26 +85,30 @@ export function notchCuts(
     // Not `hi − lo`: a full notch is exactly `width` wide (its end may then sit an ulp off the next segment's start,
     // which every reader takes at 1e-9).
     const width = k === l.count ? l.length - lo : k === 1 && oddEnd === 'min' && l.odd !== l.width ? l.odd : l.width;
-    out.push({ id: ids[out.length], face, from, across: 'thickness', offset: lo, width, depth, stopMin: 0, stopMax: 0 });
+    out.push({ id: ids[out.length], face, from, across: 'thickness', offset: base + lo, width, depth, stopMin: 0, stopMax: 0 });
   }
   return out;
 }
 
 /** A recognised box joint at one end of one dimension (§5.1). `layout` is rebuilt from what was read; `fingerAtMin`
  *  says whether `J`'s min segment carries a finger on this part, `oddEnd` which end of `J` the odd finger is at (null
- *  when every segment is `width`). Never anything world-relative. */
+ *  when every segment is `width`). Never anything world-relative. `span` (uneven-corners spec §4.3) is the part-local
+ *  `J` extent the set was read over, present ONLY when the second pass peeled plain wood off an end (so every set that
+ *  reads today has no `span` key); `layout.length` is then the span's length and `fingerAtMin`/`oddEnd` are read on it. */
 export interface FingerSet {
   dim: Dimension; end: CutFrom; layout: FingerLayout; depth: number; fingerAtMin: boolean; oddEnd: CutFrom | null;
-  cutIds: string[];
+  cutIds: string[]; span?: [number, number];
 }
 
 const ENDS: [Dimension, CutFrom][] = [['length', 'min'], ['length', 'max'], ['width', 'min'], ['width', 'max']];
 
 /** A finger set's zone (part-local): `[b[dim] − depth, b[dim]]` (max end) or `[0, depth]` (min end) on its `dim`, the whole
- *  of the other two dimensions; the drawing tags the set's edges by it (joint callouts spec §5). */
-export function fingerSetZone(b: Pick<Board, Dimension>, set: Pick<FingerSet, 'dim' | 'end' | 'depth'>): Region {
+ *  of the other two dimensions; the drawing tags the set's edges by it (joint callouts spec §5). A set with a `span` has
+ *  its `J` narrowed to it (uneven-corners spec §4.4), so the plain wood past the joint is never tagged as the joint. */
+export function fingerSetZone(b: Pick<Board, Dimension>, set: Pick<FingerSet, 'dim' | 'end' | 'depth' | 'span'>): Region {
   const r: Region = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] };
   r[set.dim] = set.end === 'min' ? [0, set.depth] : [b[set.dim] - set.depth, b[set.dim]];
+  if (set.span) r[positionAxisOf(set.dim, 'thickness')] = [set.span[0], set.span[1]];
   return r;
 }
 
@@ -119,6 +125,11 @@ export function fingerSets(board: Board): FingerSet[] {
  * of it in `N ≥ 5` segments (spec, Amended 2026-10-27): every segment the same width `w`, except at most ONE END segment,
  * which may be any width in `(0, 1.25w)` (a width within 1e-9 of `w` is `w`, one within 1e-9 of `1.25w` is not under it).
  * Two differing end segments are not a set. `N` may be even (a finger at one edge, a notch at the other).
+ *
+ * Uneven-corners spec §4.3, the SECOND pass, only when that reading is no set: peel EVERY end segment that is wood (no
+ * order, no choice); what is left is a set when it reads by the same rule with a NOTCH at both ends (an odd `N`), and it
+ * records its part-local `span`. The taller part of an uneven corner is notched at both edges of the shared span (§4.2),
+ * so a peeled segment is always its plain wood. Pass 1 runs first, so every set that reads today reads exactly the same.
  */
 export function fingerSetAt(board: Board, dim: Dimension, end: CutFrom): FingerSet | null {
   if (dim === 'thickness') return null;
@@ -151,6 +162,24 @@ export function fingerSetAt(board: Board, dim: Dimension, end: CutFrom): FingerS
   if (at < H - EPS) segs.push([at, H, false]);
   else if (at > H + EPS) return null;
 
+  const cutIds = notches.map((n) => n.id);
+  // Pass 1: today's reading over the whole of `J`, unchanged (no `span` key).
+  const whole = readSegments(segs, H);
+  if (whole) return { dim, end, layout: whole.layout, depth, fingerAtMin: whole.fingerAtMin, oddEnd: whole.oddEnd, cutIds };
+  // Pass 2: peel every wood end segment; a set only with a notch at BOTH ends of what is left, and only when
+  // something was peeled (with nothing peeled it is pass 1's reading, already no set).
+  const rest = segs.slice(segs[0][2] ? 0 : 1, segs[segs.length - 1][2] ? segs.length : segs.length - 1);
+  if (rest.length === segs.length || rest.length === 0 || !rest[0][2] || !rest[rest.length - 1][2]) return null;
+  const span: [number, number] = [rest[0][0], rest[rest.length - 1][1]];
+  const read = readSegments(rest, span[1] - span[0]);
+  return read && { dim, end, layout: read.layout, depth, fingerAtMin: read.fingerAtMin, oddEnd: read.oddEnd, cutIds, span };
+}
+
+/** Today's rule over one run of segments (`[lo, hi, isNotch]`, in order, `length` long): `N ≥ 5`, every inner segment the
+ *  same width, at most ONE end segment differing and that one in `(0, 1.25w)`. Null when they are no set. */
+function readSegments(
+  segs: [number, number, boolean][], length: number,
+): Pick<FingerSet, 'layout' | 'fingerAtMin' | 'oddEnd'> | null {
   const N = segs.length;
   if (N < 5) return null;
   const len = (s: [number, number, boolean]) => s[1] - s[0];
@@ -162,10 +191,7 @@ export function fingerSetAt(board: Board, dim: Dimension, end: CutFrom): FingerS
   const oddEnd: CutFrom | null = offMin ? 'min' : offMax ? 'max' : null;
   const odd = oddEnd === null ? width : len(segs[oddEnd === 'min' ? 0 : N - 1]);
   if (odd >= 1.25 * width - EPS) return null;
-  return {
-    dim, end, layout: { count: N, width, odd, length: H }, depth, fingerAtMin: !segs[0][2], oddEnd,
-    cutIds: notches.map((n) => n.id),
-  };
+  return { layout: { count: N, width, odd, length }, fingerAtMin: !segs[0][2], oddEnd };
 }
 
 /**
@@ -177,6 +203,25 @@ export function defaultFingerWidth(thinner: number, units: Units): number {
   const perInch = units.display === 'metric-mm' ? 25.4 : 1 / snapStep(units);
   const least = units.display === 'metric-mm' ? 6 : 0.25 * perInch;
   return Math.max(Math.floor(thinner * perInch + EPS), least) / perInch;
+}
+
+/**
+ * Uneven corners spec §4.2 (`w′`; the spec governs over the plan's literal `w − n·g`, controller ruling, Task 8 review):
+ * the nearest GRID width strictly below the typed `w` (`snapStep`, 1 mm in metric), then each grid width below it down to
+ * 1/4" (6 mm), the first whose layout over `H` has an ODD count, or null when none does. Counted in whole grid steps, so the
+ * width checked is exactly the width the sentence prints (metric stored as `k / 25.4`, as `defaultFingerWidth`); a typed
+ * width within 1e-6 of a grid step counts as that step.
+ */
+export function oddFingerWidth(H: number, w: number, units: Units): number | null {
+  const metric = units.display === 'metric-mm';
+  const perInch = metric ? 25.4 : 1 / snapStep(units);
+  const least = metric ? 6 : 0.25 * perInch;
+  for (let k = Math.ceil(w * perInch - 1e-6) - 1; k >= least; k -= 1) {
+    const c = k / perInch;
+    const l = fingerLayout(H, c);
+    if (l !== null && l.count % 2 === 1) return c;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -192,14 +237,25 @@ export interface BoxJointCorner { a: string; b: string; layout: FingerLayout }
  * The plan. `parts` maps every jointed WORLD part (its occurrence id) to its full new world board; another placement of
  * a definition follows through the write-back (inv 46). A Shape's users all carry the Shape's ONE new set of shared
  * fields, read through their own flags (Spec difference 3 revised). `notes` are the success lines in order: the jointed
- * line(s), then the length lines, then the ignored lines.
+ * line(s), then the Swap-kept and plain-wood lines of uneven corners (uneven corners spec §4.2, §5.3), then the length
+ * lines, then the ignored lines.
  */
 export interface BoxJointPlan { parts: Map<string, Board>; corners: BoxJointCorner[]; notes: string[] }
 
 /** One side's notches in its WORLD part's own `J` terms: the phase (`fingerAtMin`) and the odd finger's end. */
 interface FingerSide { fingerAtMin: boolean; oddEnd: CutFrom }
-/** One corner's box-joint plan: the ONE layout, and each side's part-local phase and odd end (side 0, side 1). */
-interface FingerCornerPlan { layout: FingerLayout; sides: [FingerSide, FingerSide] }
+/**
+ * One corner's box-joint plan: the ONE layout, and each side's part-local phase and odd end (side 0, side 1). Uneven
+ * corners spec §4.1, §4.2: `hi` the taller side (null on an even corner); `base` each side's part-local `J` offset of the
+ * shared span's start on its WORLD board (Hi's `plainMin`, Lo's `0`; `[0, 0]` on an even corner), `baseAtMax` the margin at
+ * its `J` max (Hi's `plainMax`), which is where the span starts on a Shape's own board mirrored along `J` (inv 44: the
+ * flag picks the other margin, never arithmetic on stations); `swapKept` when Swap fingers was asked on an uneven corner,
+ * whose phase it leaves alone.
+ */
+interface FingerCornerPlan {
+  layout: FingerLayout; sides: [FingerSide, FingerSide];
+  hi: 0 | 1 | null; base: [number, number]; baseAtMax: [number, number]; swapKept: boolean;
+}
 
 /** The first feature a part may not carry yet (spec §3.5; dovetails spec §3.6: dovetails last), in the copy's order, or
  *  null. */
@@ -226,7 +282,7 @@ const BOX_COPY: CornerCopy<BoxFeature> = {
   noCorner: BOX_NO_CORNER, mirrored: boxMirrored, containers: boxContainers, heights: boxHeights, twoCorners: boxTwoCorners,
   threeWay: boxThreeWay, plainStock: boxPlainStock, cutInTheWay: boxCutInTheWay, holeInTheWay: boxHoleInTheWay,
   linkedMate: boxLinkedMate, linkedDisagree: boxLinkedDisagree, linkSplit: boxLinkSplit, ignored: boxIgnored,
-  length: boxLengthLine,
+  length: boxLengthLine, staggered: boxStaggered, plain: boxPlainLine,
 };
 
 /** Box joints as a corner joint kind (`JointKind`), for the typed width and Swap fingers. */
@@ -238,35 +294,67 @@ function boxKind(opts: BoxJointOptions): JointKind<FingerCornerPlan, BoxFeature>
       const set = fingerSetAt(b, d, end);
       if (set) b.cuts = b.cuts.filter((c) => !set.cutIds.includes(c.id));
     },
-    planCorner({ ends: [ea, eb], J }, _ops, doc, nameOf) {
-      const layout = fingerLayout(boardExtents(ea.part)[J]!, opts.width);
+    /**
+     * The layout over the joint's `H` (an even corner: `ea.part`'s J extent, as before; an uneven corner: the SHORTER
+     * part's, the shared span, so the order of selection cannot change it, uneven corners spec §3.1), then the start edge
+     * and the phase. On an uneven corner (§4.2) an even count refuses (`boxOddCount` with `oddFingerWidth`, or
+     * `boxOddCountAny`), and the phase is fixed: Hi notched at odd `k`, Lo fingered there (with `N` odd, at both ends,
+     * whichever way each part's `J` runs), Swap fingers set aside (`swapKept`).
+     */
+    planCorner(c, _ops, doc, nameOf) {
+      const { ends: [ea, eb], J, uneven } = c;
+      const H = uneven === undefined ? boardExtents(ea.part)[J]! : boardExtents(c.ends[uneven.hi === 0 ? 1 : 0].part)[J]!;
+      const layout = fingerLayout(H, opts.width);
       if (!layout) return boxTooShort(nameOf(ea.part), nameOf(eb.part), opts.width, doc.units);
       // The start edge (full fingers start there, the odd one is at the other end): J's world MAX on every axis, so the
       // odd finger is at J's world MIN — the bottom for Y, the BACK for Z (+Z is the front, `drawing.ts`), the left for X
       // (ruled 2026-10-27 after review). Each part reads it in its OWN J terms (`endFacing`) and computes its segments
-      // directly from there; the two parts share J's world span, so their notches are exact complements.
+      // directly from there; the two parts share J's world span (on an uneven corner the shared span, Hi's notches offset by
+      // `base`), so their notches are exact complements over it.
       const startSide: -1 | 1 = 1;
-      const aStartFinger = (RUN_RANK[ea.k]! < RUN_RANK[eb.k]!) !== opts.swap;
       const side = (e: CornerEnd, startFinger: boolean): FingerSide => {
         const start = endFacing(e.part, J, startSide);
         return { oddEnd: flipEnd(start), fingerAtMin: start === 'min' ? startFinger : fingerAtMaxOf(layout.count, startFinger) };
       };
-      return { layout, sides: [side(ea, aStartFinger), side(eb, !aStartFinger)] };
+      if (uneven === undefined) {
+        const aStartFinger = (RUN_RANK[ea.k]! < RUN_RANK[eb.k]!) !== opts.swap;
+        return { layout, sides: [side(ea, aStartFinger), side(eb, !aStartFinger)], hi: null, base: [0, 0], baseAtMax: [0, 0], swapKept: false };
+      }
+      const { hi } = uneven;
+      const [hiPart, loPart] = [c.ends[hi].part, c.ends[hi === 0 ? 1 : 0].part];
+      if (layout.count % 2 === 0) {
+        const names = [nameOf(ea.part), nameOf(eb.part), nameOf(hiPart), nameOf(loPart)] as const;
+        const suggested = oddFingerWidth(H, opts.width, doc.units);
+        return suggested === null ? boxOddCountAny(...names) : boxOddCount(...names, suggested, doc.units);
+      }
+      // N odd: a finger at the start edge is a finger at both ends, so Lo's `true` and Hi's `false` hold in either J frame.
+      const m = unevenMargins(hiPart, J, uneven);
+      const base: [number, number] = [0, 0];
+      const baseAtMax: [number, number] = [0, 0];
+      base[hi] = m.plainMin ?? 0;
+      baseAtMax[hi] = m.plainMax ?? 0;
+      return { layout, sides: [side(ea, hi !== 0), side(eb, hi !== 1)], hi, base, baseAtMax, swapKept: opts.swap };
     },
-    /** Add `op`'s notches at `end` (spec §3.4), ids minted here, the side's phase and odd end in `b`'s own `J` terms. */
+    /** Add `op`'s notches at `end` (spec §3.4), ids minted here, the side's phase and odd end in `b`'s own `J` terms, each
+     *  offset by where the shared span starts in them (uneven corners spec §4.1: `base`, or under the `j` flip the other
+     *  margin, `baseAtMax`; `0` for Lo and every even corner, so their cuts are byte for byte as before). */
     addAt(b, op, end, plan, side, flips) {
       const { fingerAtMin, oddEnd } = localSide(plan.layout, plan.sides[side], flips);
       const along = positionAxisOf(op.d, 'thickness');
       const ids = Array.from({ length: plan.layout.count }, () => nextId());
-      b.cuts = [...b.cuts, ...notchCuts(plan.layout, fingerAtMin, oddEnd, op.d, end, along, op.depth, ids)];
+      const base = flips.j ? plan.baseAtMax[side] : plan.base[side];
+      b.cuts = [...b.cuts, ...notchCuts(plan.layout, fingerAtMin, oddEnd, op.d, end, along, op.depth, ids, base)];
     },
     /** The layout, the phase and the odd finger's end, Shape-local (with no odd finger its end is no part of the
-     *  layout: null). */
+     *  layout: null). Not the uneven margins: the generic part compares every uneven end's Shape-local margins at 1e-9
+     *  (uneven corners Task 3 fix round 1); an exact copy here would refuse the same drawer at another world offset. */
     signature(plan, side, flips) {
       const l = plan.layout;
       const s = localSide(l, plan.sides[side], flips);
       return [l.count, l.width, l.odd, s.fingerAtMin, l.odd === l.width ? null : s.oddEnd];
     },
+    /** Uneven corners (uneven corners spec §4.1, §4.2): the joint over the shared span, Hi notched at both its edges. */
+    unevenCorners: true,
   };
 }
 
@@ -281,6 +369,9 @@ function boxKind(opts: BoxJointOptions): JointKind<FingerCornerPlan, BoxFeature>
  *    world max on every axis; the odd finger at J's world min); the phase (Z, X, Y take a finger at the start edge;
  *    `swap` inverts); the notches. Linked users compare the layout, phase and odd end Shape-local (through the flag
  *    when `mirrorDim` is `J`).
+ * On an uneven corner (uneven corners spec §4.1, §4.2) the layout is over the shared span, an even count refuses, and the
+ * phase is fixed. `notes`: the jointed line(s), then one Swap-kept line per uneven corner Swap left alone, then one
+ * plain-wood line per uneven corner (`cornerPlainLine`), then the length lines, then the ignored lines.
  * Selected ids that are not world parts are skipped.
  */
 export function boxJointPlan(doc: SloydDocument, ids: readonly string[], opts: BoxJointOptions): BoxJointPlan | string {
@@ -291,9 +382,14 @@ export function boxJointPlan(doc: SloydDocument, ids: readonly string[], opts: B
   const byId = new Map(worldParts(doc).map((b) => [b.id, b]));
   const nameOf = (id: string) => names.get(id) ?? byId.get(id)!.name;
   const corners = planned.corners.map(({ a, b, plan }) => ({ a, b, layout: plan.layout }));
+  // Uneven corners spec §4.2: one line per uneven corner Swap fingers left alone, in corner order, naming Hi then Lo.
+  const kept = planned.corners.filter(({ plan }) => plan.swapKept).map(({ a, b, plan }) => {
+    const [hi, lo] = plan.hi === 0 ? [a, b] : [b, a];
+    return boxSwapKept(nameOf(a), nameOf(b), nameOf(hi), nameOf(lo));
+  });
   const notes = [
     ...boxJointedLines(corners.map((c) => c.layout), corners.map((c) => [nameOf(c.a), nameOf(c.b)] as const), doc.units),
-    ...planned.lengths, ...planned.ignored,
+    ...kept, ...planned.plain, ...planned.lengths, ...planned.ignored,
   ];
   return { parts: planned.parts, corners, notes };
 }

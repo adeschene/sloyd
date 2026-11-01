@@ -366,6 +366,32 @@ describe('stretchPlan: a dovetailed drawer box (spec §10)', () => {
   });
 });
 
+describe('stretchPlan: an uneven dovetailed drawer (fu 485)', () => {
+  // The Front 7" tall over 6" sides, planned over the shared span: the Front's pins carry plainMax 1.
+  const doc = (() => {
+    const fb = (id: string, name: string, z: number, w: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: w, thickness: 0.75, position: [0.5, 0, z] });
+    const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [x, 0, 0] });
+    const d: SloydDocument = { ...createDocument('Drawer'), boards: [fb('f', 'Front', 0, 7), fb('b', 'Back', 16.75, 6), side('l', 'Side left', 0), side('r', 'Side right', 12.5)] };
+    const plan = dovetailPlan(d, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false });
+    if (typeof plan === 'string') throw new Error(plan);
+    return applyDovetails(d, plan);
+  })();
+  const ids = ['f', 'b', 'l', 'r'];
+  it('the fixture: the Front carries the margin on its pins', () => {
+    expect(dovetailsOf(byName(doc, 'Front')).every((d) => d.plainMax === 1)).toBe(true);
+  });
+  it('heightened on Y (along the corners\' J): the dovetails sentence, the document untouched', () => {
+    const before = structuredClone(doc);
+    expect(refusal(stretchPlan(doc, ids, 1, 8, 3))).toBe(dovetailsAcross('Front'));
+    expect(doc).toEqual(before);
+  });
+  it('deepened on Z clear of every zone: plans, the Front keeps its margin key exactly', () => {
+    const p = ok(stretchPlan(doc, ids, 2, 21.5, 8.75));
+    expect(dovetailsOf(byName(p.doc, 'Front'))).toEqual(dovetailsOf(byName(doc, 'Front')));
+    expect(byName(p.doc, 'Front').width).toBe(7);
+  });
+});
+
 /** Every cut's WORLD box (its `cutRegion` corners through `toWorld`), by cut id. */
 function worldCutBoxes(b: Board): Map<string, { min: number[]; max: number[] }> {
   const out = new Map<string, { min: number[]; max: number[] }>();

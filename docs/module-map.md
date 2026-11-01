@@ -21,14 +21,18 @@ src/
 ├── document/
 │   ├── types.ts          Board, Cut, Shape, ShapedBoard, StoredBoard, Instance, Definition,
 │   │                     SloydDocument, FlatDocument, MATERIALS, sheet stock, HoleRow (`Board.holes`, `Shape.holes`);
-│   │                     Dovetail (`Board.dovetails?`, schema 26, inv 62; `lap?` after `outside`, schema 27, half-blind only, on both entries)
+│   │                     Dovetail (`Board.dovetails?`, schema 26, inv 62; `lap?` after `outside`, schema 27, half-blind only, on both entries;
+│   │                     `lip?`, `lipEdges?` (schema 34, lipped: `lip` on both entries, `lipEdges` on the pins entry only);
+│   │                     `plainMin?`, `plainMax?` (schema 35, an uneven corner's TALLER part only, each only when > 1e-9))
 │   ├── document.ts       create/validate/migrate (inv 11); takeId (inv 33); trueTurnsToV8 /
 │   │                     mirrorCutAlong (inv 44); validateGuides, validateShapes; the curve validator holds an arc within 4 ulps
 │   │                     of its coordinates past the half-circle bound TO the bound (fu 416), drops one further past;
 │   │                     schema 21 keeps `mirrored` on a SHAPED part only when literally true (mirrorFreeIdentity.test.ts pins a
 │   │                     flag-free document byte for byte); CURRENT_VERSION 27 and validateDovetails (dovetails, inv 62: a malformed entry
 │   │                     dropped, the part kept; a faulted one kept; ids per board; document.v26.test.ts; v27: a present `lap` not
-│   │                     finite and > 0 drops the entry, a valid one copied on either role, no key when absent; document.v27.test.ts)
+│   │                     finite and > 0 drops the entry, a valid one copied on either role, no key when absent; document.v27.test.ts; v35 (uneven
+│   │                     corners): CURRENT_VERSION 35, a present `plainMin`/`plainMax` not finite and > 1e-9 drops the ENTRY, a valid one copied after
+│   │                     `lipEdges`, no key when absent; document.v35.test.ts)
 │   ├── ids.ts            nextId, the one id minter
 │   ├── names.ts          uniqueName / dedupeNames among siblings (inv 8); derivedName,
 │   │                     the derived-PROJECT name ("— refined 2", fu 237)
@@ -97,9 +101,17 @@ src/
 │   │                     Since dovetails: the box-joint KIND (`JointKind`) of cornerPlan.ts's shared planner (the corner finding, run-out,
 │   │                     region refusals and linked-Shape planning moved there unchanged); featureOf refuses a dovetailed part (`dovetails`,
 │   │                     read from the leaf dovetailModel.ts); fingerSetZone (a set's part-local zone: the drawing's box-joint tag, joint callouts)
+│   │                     Uneven corners (inv 61's Uneven clause): the kind's `unevenCorners`; planCorner's `H` from the shared span, an EVEN count
+│   │                     refused (boxOddCount, oddFingerWidth: the nearest grid width below the typed one giving an odd count, to 1/4"/6 mm), Hi
+│   │                     notched at both span edges (`fingerAtMin` false), Swap set aside (`swapKept`); FingerCornerPlan's `hi`, `base`, `baseAtMax`;
+│   │                     notchCuts' `base` (Hi's offsets; 0 byte for byte); fingerSetAt's PASS 2 (readSegments is pass 1 unchanged; pass 2 peels every
+│   │                     wood end segment, a notch at both ends of what is left) and FingerSet.span (pass 2 only); fingerSetZone narrows J to the span;
+│   │                     boxJoints.uneven.test.ts (the 128-case family)
+│   ├── boxJointsUnevenFixtures.ts TEST-ONLY (never import it from a module): the uneven-corners box-joint oracle (plannedWidths,
+│   │                     plannedNotches, branchOf, rebuilt; built from the inputs), shared by boxJoints.uneven.test.ts and boxJoints.test.ts
 │   ├── fingerParity.ts   Box joints' even-N parity (fingerAtMaxOf), a leaf importing nothing, read by boxJoints.ts and boxJointText.ts
-│   ├── boxJointText.ts   THE box joints words (→ units: it produces strings), verbatim: the refusals (boxCutInTheWay … boxLinkSplit), the
-│   │                     success lines (boxJointedLines, boxLengthLine), fingerSetLine (the cut list's and the diagram's), the joinery
+│   ├── boxJointText.ts   THE box joints words (→ units: it produces strings), verbatim: the refusals (boxCutInTheWay … boxLinkSplit; uneven corners: boxOddCount, boxOddCountAny), the
+│   │                     success lines (boxJointedLines, boxLengthLine; uneven corners: boxSwapKept, boxPlainLine), fingerSetLine (the cut list's and the diagram's; a set with a `span` reads over it, "(plain wood beyond)", its edges "of the span"), the joinery
 │   │                     reason (boxJointedLeftAlone), Refine's (boxJointsThroughJoints, boxJointJoinChanged), the section's words; since
 │   │                     dovetails the shared corner sentences are cornerText.ts', re-exported here under their old names (BOX_NO_CORNER,
 │   │                     boxIgnored, boxHeights, boxTwoCorners, boxContainers, boxLinkedMate, boxLengthLine), and BoxFeature gains `dovetails`
@@ -121,11 +133,15 @@ src/
 │   │                     corner finding (touching ends AND overlapping J spans), the exact run-out (resizeEnd), the corner region,
 │   │                     cutRunsThrough (THE "runs straight through the corner" predicate, also read by dovetails' zone check), linked-Shape
 │   │                     planning (Shape-local signatures, sizes at 1e-9), planCorners and writeCorners (writeBackParts, keepWorld, the link
-│   │                     post-condition)
+│   │                     post-condition); uneven corners (inv 62's Uneven clause): the optional `unevenCorners` capability, `Uneven` / `Corner.uneven`
+│   │                     (world: `hi`, `shared`, `below`, `above`), step 3's contains/staggered test (CornerCopy's required `staggered`), unevenMargins
+│   │                     (THE world→part-local margin mapping), CornerPlan.plain (CornerCopy's optional `plain`, one line per uneven corner), and
+│   │                     `sigOf`'s toleranced tail carrying each end's Shape-local margins at 1e-9 (`TOLERANCED`)
 │   ├── cornerText.ts     the corner planner's SHARED words (→ units: it produces strings), moved verbatim from boxJointText.ts: NO_CORNER,
 │   │                     cornerIgnored, cornerHeights, cornerTwoCorners, cornerContainers, cornerLinkedMate, cornerLengthLine,
 │   │                     cornerHeightLine (lipped fronts: the J move's note, `taller`/`shorter` when the joint line is upright, else
-│   │                     `wider`/`narrower`; CornerCopy's optional `height(part, delta, units, upright)`)
+│   │                     `wider`/`narrower`; CornerCopy's optional `height(part, delta, units, upright)`); uneven corners: cornerStaggered,
+│   │                     cornerPlainLine (`below`/`above` when J is world Y, else `on one side`)
 │   ├── dovetailModel.ts  the stored dovetail's model, a LEAF (types only; so dovetails.ts, boxJoints.ts and dovetailText.ts read it with no
 │   │                     cycle): DOVETAIL_FIELDS (inv 40) / dovetailValues / sameDovetail / copyDovetail, byDovetailEnd (canonical order),
 │   │                     dovetailsOf, hasDovetails, dovetailAt, withDovetails (an empty list REMOVES the key; `lap` in DOVETAIL_FIELDS,
@@ -134,7 +150,9 @@ src/
 │   │                     dovetailLayout (bounds computed directly and layout-local, the last tail's far edge `H − p`) and jointLineOf; lipped
 │   │                     fronts: carriesJLips (a pins entry with `lipEdges`, `lip` and `lap`), dovetailJLips (a part's `{ min, max }` J lips
 │   │                     from its first stored entry carrying them) and THE J span, dovetailSpan(b, d) (`[lips.min, b[J] − lips.max]` only for
-│   │                     an entry SHARING the part's J lips, else `[0, b[J]]`; every reader offsets the layout's bounds by its start) — the
+│   │                     an entry SHARING the part's J lips, else `[0, b[J]]`; every reader offsets the layout's bounds by its start; uneven corners,
+│   │                     schema 35: an entry's `plainMin`/`plainMax` checked FIRST, `[plainMin ?? 0, b[J] − (plainMax ?? 0)]`; both in DOVETAIL_FIELDS,
+│   │                     dovetailValues appending each only when present, after `lipEdges`) — the
 │   │                     layout, jointLineOf, dovetailJLips and dovetailSpan re-exported from dovetails.ts, their documented home
 │   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): pinWidth (1/4", 6 mm), autoTailCount (1.5",
 │   │                     38 mm), autoLap (half-blind: t/3 to 1/16" or 1 mm, at least 1/8" or 3 mm; branches on `units.display`),
@@ -164,7 +182,11 @@ src/
 │   │                     refusal FIRST, the lip parse, the top-not-up refusal), the kind's `outset`, `storedLip`, `agree` (lipsAgree: disagree,
 │   │                     then mixing), `storedJLips` (storedJLipsOf, worldJLips through endFacing) and `jLips` (jMoveOf); addAt writes `lip`
 │   │                     and the Shape-local `lipEdges`; dovetails.test.ts, dovetailGeometry.test.ts, dovetailPlan.test.ts, document.v34.test.ts,
-│   │                     dovetailLine.test.ts, dovetailLipped.viewing.test.ts
+│   │                     dovetailLine.test.ts, dovetailLipped.viewing.test.ts; uneven corners (schema 35): the `plain` fault (after `lip`),
+│   │                     mirrorOne's margin swap along J (one object with the `lipEdges` flip), dovetailTagZone (the drawing's TAG zone: J narrowed to
+│   │                     the span only for an entry with margins; dovetailZone, the refusal zone, unchanged), the kind's `unevenCorners`, Auto's `H` from
+│   │                     the shared span, the narrow trial and addAt carrying Hi's margins (Shape-local under `flips.j`), and the style's three uneven
+│   │                     refusals (stored J lips, then a taller tails part on half-blind/lipped, then lipEdges on a taller front)
 │   ├── dovetailText.ts   THE dovetail words (→ units: it produces strings), verbatim: the planner's refusals, the success lines
 │   │                     (dovetailedLines, dovetailTailsOn), dovetailRemoveFirst / dovetailMoveClear (spec §3.6), the joinery reason
 │   │                     (dovetailedLeftAlone), Refine's (DOVETAIL_KEPT_WHY, dovetailJoinChanged, dovetailedAssemblyLinked,
@@ -177,12 +199,15 @@ src/
 │   │                     lipWhere (the note's world `<where>`), DovetailedLayout's `lip`/`where`, the panel's DOVETAIL_JOINT_LIPPED,
 │   │                     DOVETAIL_FIELD_LIP, DOVETAIL_FIELD_LIP_EDGES and DOVETAIL_LIP_EDGES_*, dovetailLine's lipped head and pins clause
 │   │                     (`<edges>` only for an entry sharing the J lips, `Te` over the span); re-exports cornerText.ts' shared
-│   │                     sentences; reads the layout from the leaf dovetailModel.ts, never dovetails.ts (whose copy table imports this)
+│   │                     sentences; reads the layout from the leaf dovetailModel.ts, never dovetails.ts (whose copy table imports this);
+│   │                     uneven corners: dovetailTailsTaller, dovetailTailsTallerLipped, dovetailLipsOnTaller, dovetailStoredLipsUneven,
+│   │                     FAULT_REASONS.plain, dovetailLine's plain clause (`; <a> plain at its <J> min edge` …), re-exports dovetailStaggered and
+│   │                     dovetailPlainLine
 │   ├── dovetailBench.ts  the bench drawings' model (spec §5.2, inv 19; → units: formatLengthBare, bare mm in metric): dovetailBenches (one
 │   │                     pair per distinct FAULT-FREE tails layout, two equal ends one pair `both ends`), BenchFigure (outline, waste
 │   │                     polygons, the chain `p, Te, p, …` at each span's middle, labels by BenchLabelKind, the layout's bounds, figure A's
 │   │                     baseline; half-blind: figure B's `lap`, its height `depth + lap`, sockets from the lap plane, the chain at the lap
-│   │                     plane, a `lap <x>` label kind; layoutKey appends the lap only when present, and the lip likewise; the height is the ONE
+│   │                     plane, a `lap <x>` label kind; layoutKey appends the lap only when present, and the lip likewise, and an uneven entry's `plainMin`/`plainMax`; the height is the ONE
 │   │                     span's length, benchHeight); every string assembled here, never in
 │   │                     the component
 │   ├── dovetailFixtures.ts TEST-ONLY (never import it from a module): expectPartition, the world partition of a dovetailed corner (the
@@ -192,7 +217,10 @@ src/
 │   │                     wood alone); expectPartition finds the tails entry by `depth === thickness − (lap ?? 0)`; lipped fronts: lippedCorner
 │   │                     (a half-blind corner with the pin part grown by the lip in world terms, its J faces too with `edges`, through
 │   │                     growFaces, each face asserted; returns the rabbet, lip and J boxes) and expectLipRabbet (each rabbet air in both
-│   │                     parts, each lip the pin part's wood alone)
+│   │                     parts, each lip the pin part's wood alone); uneven corners: throughCorner (THE through-corner builder;
+│   │                     dovetailGeometry.test.ts' private dovetail() delegates to it) and unevenCorner (Hi grown by the margins through growFaces,
+│   │                     the keys by endFacing, its numbers asserted off the inputs; returns the plain boxes); expectPartition reads the tails `Te` over
+│   │                     dovetailSpan and picks the tails entry at the box's end of the run
 │   ├── resizeEnd.ts      resizeEnd (joinery's resize core, moved from generate/joints/recipes.ts, `onResize` where the Tap was) and the
 │   │                     rebase helpers (refaceFromEnd, rebaseAngleCuts, rebaseCurves, rebaseProfiles); recipes.ts still re-exports
 │   │                     the four for the unedited tests (fu 495); stretchPart calls the last three ONE FEATURE AT A TIME on a one-feature
@@ -657,7 +685,8 @@ src/
 │   │                     dovetail, contactRegions' last step dovetailContacts (the wood behind each baseline plus each tail's or pin's
 │   │                     INSCRIBED box at its narrowest span; half-blind: one LAP-slab box per built pins dovetail with a lap; lipped: the boxes
 │   │                     shifted `L` and offset by the span, the trim on dovetailRun, the slab to the END face, behind regions split around
-│   │                     each J rabbet's air); designCheck.dovetails.test.ts (overlay fronts pinned there too)
+│   │                     each J rabbet's air; uneven corners: one box per plain margin, the margin's J band × the run × the thickness, a lipped pins
+│   │                     Hi's end-most lip left out); designCheck.dovetails.test.ts (overlay fronts pinned there too)
 │   │                     (the drawer and the carcass top; the half-blind drawer and carcass); curves (AI-curves §2, inv 38): realBodied also for a
 │   │                     part with curves, contactRegions' curve step (each waste's wasteBounds box through `through`, split out by splitRegion),
 │   │                     `stands` built for tenons OR curves (B3), checkedLevelFaces skips a `curve`-tagged face (B5); 'curve-fault' ViolationKind;
@@ -678,7 +707,7 @@ src/
 │   │                     takes the box path, its normals turned by the lean, its edges lifted (leanLifts → curveDrawing's
 │   │                     ownWoodLift), boardBox from partBounds (inv 47, 57); joint tags (joint callouts §5): a tenon's own edges
 │   │                     `tenonHolding`'s tenon (T6a's miter tag wins), its silhouettes `tenonOfViewCurve`'s; a built dovetail's and a
-│   │                     finger set's edges by zone (`jointZones`/`zoneTag`: `dovetailZone`, `fingerSetZone`; each J strip, dovetailJStrips, under
+│   │                     finger set's edges by zone (`jointZones`/`zoneTag`: `dovetailTagZone` — `dovetailZone` narrowed to the span for an uneven entry —, `fingerSetZone` (narrowed to a span set's span); each J strip, dovetailJStrips, under
 │   │                     dovetailJRabbetSource's tag), after angle cut and band, never an
 │   │                     edge on another stock-removing cut's clipped region (a through groove stays the groove's; a set's own `cutIds` excepted)
 │   ├── explode.ts        explodeOffsets (hierarchical, floor-lifted), EXPLODE_SPREAD/INNER
@@ -949,7 +978,7 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
-`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts).
+`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).

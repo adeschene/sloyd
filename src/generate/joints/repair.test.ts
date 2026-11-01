@@ -15,6 +15,7 @@ import type { RecordedJoint } from './unjoin';
 import { REPAIR_REFUSAL, repairDocument, repairJoints, splitCopies, storedKeys } from './repair';
 import { createBoard, createDocument } from '../../document/document';
 import { applyBoxJoints, boxJointPlan, fingerSets } from '../../document/boxJoints';
+import { unevenBoxDrawer } from '../../document/boxJointsUnevenFixtures';
 
 type Fx = { plain: SloydDocument; choices: RecordedJoint[]; damaged: SloydDocument };
 const load = (raw: string): Fx => { const j = JSON.parse(raw); return { plain: migrateDocument(j.plain), choices: j.choices, damaged: migrateDocument(j.damaged) }; };
@@ -392,6 +393,24 @@ describe('repairDocument claims box joints (box-joints spec §7)', () => {
     expect(out.dropped).toBe(alone.dropped);
     expect(sets(out.doc)).toEqual(sets(doc));
     for (const n of DRAWER) expect(out.doc.boards.filter((b) => b.name === n), n).toEqual(doc.boards.filter((b) => b.name === n));
+  });
+
+  it('an UNEVEN drawer (the Front\'s sets have a span): claimed too, the damaged fixture still repaired and the drawer\'s parts untouched', () => {
+    const damaged = load(f1).damaged;
+    const alone = repairDocument(damaged);
+    if (alone === null || 'refused' in alone) throw new Error('expected a repair');
+    const shift = (b: Board): Board => ({ ...b, id: `u-${b.id}`, name: `Drawer ${b.name}`, position: [b.position[0] + 500, b.position[1], b.position[2]] });
+    const drawer = unevenBoxDrawer({ below: 0, above: 1 }).boards.map((b) => shift(b as Board));
+    const doc = migrateDocument({ ...damaged, boards: [...damaged.boards, ...drawer] });
+    const names = drawer.map((b) => b.name);
+    const sets = (d: SloydDocument) => flatDocument(d).boards.filter((b) => names.includes(b.name)).map((b) => [b.name, fingerSets(b)]);
+    expect(sets(doc).every(([, s]) => (s as unknown[]).length > 0)).toBe(true);
+    expect(fingerSets(flatDocument(doc).boards.find((b) => b.name === 'Drawer Front')!).every((s) => s.span !== undefined)).toBe(true);
+    const out = repairDocument(doc);
+    if (out === null || 'refused' in out) throw new Error(`expected a repair, got ${JSON.stringify(out)}`);
+    expect(out.dropped).toBe(alone.dropped);
+    expect(sets(out.doc)).toEqual(sets(doc));
+    for (const n of names) expect(out.doc.boards.filter((b) => b.name === n), n).toEqual(doc.boards.filter((b) => b.name === n));
   });
 
   it('a box-joint-only drawer beside a leaning stool leg: nothing to repair (null), never the leaning refusal', () => {

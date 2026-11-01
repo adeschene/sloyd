@@ -1,6 +1,6 @@
 # Uneven corners: box joints and dovetails on parts of different heights (fu 485) — design
 
-Status: APPROVED by the user 2026-11-01 ("Approved as proposed, write the plan"). Builder check taken 2026-11-01: one contradiction (the box-joint reading, §4.2–§4.3) fixed by requiring an odd count on an uneven corner, brought to the user as §9 item 1; three gaps settled as my calls (§3.5's stored-lip re-plan, §3.6's tag zone, §3.4's Swap sentence). The user picked this follow-up ("fu 485 uneven corners") and then said "skip the
+Status: APPROVED by the user 2026-11-01 ("Approved as proposed, write the plan"). **Built 2026-11-01 on branch `uneven` (`0e0dd9f6..1d7815e1`, schema 35), not yet merged or deployed**; the *Amended (build)* block below awaits the user's approval. Builder check taken 2026-11-01: one contradiction (the box-joint reading, §4.2–§4.3) fixed by requiring an odd count on an uneven corner, brought to the user as §9 item 1; three gaps settled as my calls (§3.5's stored-lip re-plan, §3.6's tag zone, §3.4's Swap sentence). The user picked this follow-up ("fu 485 uneven corners") and then said "skip the
 questions, write the spec" (2026-11-01). **Every decision here is my call** unless it is quoted from an earlier round's ruling;
 the ones that change a ruling or an invariant, or that a real project would feel, are collected in §9. Builds on box joints
 (`2026-10-26-sloyd-box-joints-design.md`, inv 61), through dovetails (`2026-10-27-sloyd-dovetails-design.md`, schema 26),
@@ -362,3 +362,127 @@ schema note.
 - The recogniser's span field's name and shape on `FingerSet`.
 - Which existing byte-identity tests take an uneven twin, within §8's list.
 - Final note and line words, to copy review.
+
+## Amended (build)
+
+Rulings and differences from the build (2026-11-01, branch `uneven`, commits `0e0dd9f6..1d7815e1`; this record follows in its own
+commit; records in invs 38, 61 and 62, and fu 485, 556, 646–655). **Status: awaiting the user's approval.** Each line says what was
+built and what it costs if the call is wrong.
+
+**Spec differences**
+- **UC-SD1 — §3.7's reason for the plain contact boxes is wrong.** §3.7 says "a front that drops below its sides is the drawer's only
+  floor contact, and without it the drawer reads as floating". It is not: the wood behind the baseline keeps the part's whole J, so a
+  plain front stands on its middle with or without the plain boxes. The boxes are built as §3.7 says (one per margin: the margin's J band
+  × the run × the full thickness, a lipped pins Hi's end-most `lip` of rabbet air left out), because they are real wood. §8's contact test
+  ("removing the plain boxes must make it fail") is pinned on a FOOTED drawer instead (a notch along the bottom between the baselines, so
+  the end plain bands are the only floor contacts): removing the boxes fails it for THROUGH only; on half-blind and lipped the lap slab,
+  which already spans the whole J, holds the floor, so those two kinds are pinned by sampled points over the plain bands (Task 5 ruling).
+  *Cost if wrong:* one weaker test for half-blind and lipped.
+- **UC-SD2 — the stored-J-lips refusal has its own sentence, fires whatever was made taller, and runs before the tails-taller one
+  (§3.5).** §3.5 gives it "the same sentence" as new top/bottom lips; that sentence ends "or choose Ends only", and Ends only refuses here
+  too, so it reads `<P> has lips on its top or bottom, so it must stay <T>'s height plus its lips; set its height back first.` (the plan's
+  difference, reported there). The build's rule is "the pin part has STORED J lips on an uneven corner", which also covers a J-lipped
+  front left SHORTER (the sides made taller) — refused rightly (Through's `[0, 0]` J move would grow the front to the sides' faces
+  silently), but the sentence reads oddly then (copy review, fu 653). It runs after the Swap-lip refusal and BEFORE the tails-taller
+  one: otherwise an All-round drawer with a taller side is told "make it Through first, then Swap" and Through then refuses, a dead end
+  (Task 4 ruling). *Cost if wrong:* a tails-taller J-lipped corner hears the height sentence rather than the Swap one.
+- **UC-SD3 — the tag zone narrows only an entry with plain margins (§3.6).** §3.6: "the TAG zone narrows to the entry's span on J".
+  `dovetailTagZone` narrows J to `dovetailSpan` ONLY for an entry with `plainMin` or `plainMax`, else returns `dovetailZone` unchanged:
+  narrowing to `dovetailSpan` for every entry would also narrow an EVEN J-lipped entry (its span is the shared span less the J lips),
+  re-tagging every existing lipped front and breaking §3.6's own "for every even entry the two are the same region" (Task 5 ruling;
+  pinned by an identity test over every even drawer kind). *Cost if wrong:* none for even entries; uneven tags narrowed as specified.
+- **UC-SD4 — linked users compare the margins in the GENERIC signature at 1e-9, not in the kind's (§3.3, §4.2).** §3.3 says both margins
+  join the kind's `signature`; §4.2 that box joints' signature gains them. Margins are world subtractions, and compared exactly they
+  false-refuse identical linked fronts at another world height (y = 1.03 against y = 20: 88 of 1999 heights). So `cornerPlan.ts`' `sigOf`
+  appends each end's Shape-local margins (from `c.uneven` through `unevenMargins`, swapped under `flips.j`) to its TOLERANCED tail, beside
+  the two sizes; neither kind's signature carries them, for every kind (Task 3 fix ruling; the Task 8 pre-dispatch ruling kept them out
+  of the box kind's signature too). *Cost if wrong:* two linked fronts within 1e-9 that are meant to differ plan alike.
+  **Corrected (final whole-branch review, 2026-11-01):** this item first said a stored margin is not snapped and an ulp-off one is
+  cosmetic. It was NOT cosmetic: the margins are stored (`plainMin`/`plainMax`, a box joint's `base`), the cut list compares them exactly
+  (inv 40), and identical drawers at other world heights split into separate rows (a metric chest of four identical drawers printed four
+  `Front` rows for dovetails, three for box joints; one drawer at 400 heights stored 14 margin pairs). Fixed at the SOURCE, the uneven
+  record in `planCorners` (both kinds, controller ruling): one-sided (one end equal to 1e-9), the non-zero margin is `HiJ − LoJ` from the
+  two parts' STORED J sizes (less stored J lips), never world positions; two-sided, `below` is the world subtraction snapped to the
+  nearest 1/64" (imperial) or 0.1 mm = `k / 254"` (metric, `doc.units`) when within 1e-9 of it, else raw, and `above` = `(HiJ − LoJ) −
+  below`; each then `0` at 1e-9 or less; `shared` stays Lo's world span. The rule is documented at `Uneven` (`cornerPlan.ts`). In the
+  same wave the dovetail kind's AUTO count reads the shared span's length as Lo's stored J size less its stored J lips (the world
+  subtraction flipped `autoTailCount` at 5 1/4", 4 tails against 3, at some heights). The `sigOf` comparison at 1e-9 stays.
+  *Cost if wrong (now):* a two-sided placement OFF the lattice can still store an ulp-different `below` at another height and split rows.
+- **UC-SD5 — the odd-count oracle's predicate (§4.3).** §4.3 says pass 1 reads Hi as a longer set when "every notch and finger exactly `w`
+  (no odd segment inside the joint), and each plain end exactly `w` but for at most one in `(0, 1.25w)`". That misses a real case: the
+  odd segment at Hi's BOARD edge (that side flush) with the other margin exactly `w` also reads in pass 1 (one differing end). The proof's
+  oracle is instead: the full sequence `[below?, planned segments…, above?]`, from the inputs, satisfies today's end-segment rule (every
+  interior segment exactly `w`, at most one end segment differing, in `(0, 1.25w)`); then pass 1's reading applies (the same cuts,
+  nothing misplaced), else pass 2's — "no odd segment inside the joint" read as INTERIOR (the Task 7 pre-dispatch ruling; 56 of the
+  family's 128 cases read by pass 1, 72 by pass 2). *Cost if wrong:* none (the oracle is stricter-correct).
+- **UC-SD6 — `w′` steps down the grid from the nearest grid width below the typed one (§4.2).** The spec's words; the plan's
+  `w − n·g` (n = 1, 2, …) suggested an off-grid width for an off-grid typed one (0.7" gave 0.6375"; at 3 1/2" a typed 0.6" gave 9/16",
+  itself an even count). `oddFingerWidth` starts at `ceil(w·perInch − 1e-6) − 1` grid steps (16 per inch imperial, 25.4 metric), each
+  candidate exactly `k / perInch`, down to 1/4" (6 mm) inclusive (Task 8 ruling and fix round). *Cost if wrong:* a different suggested
+  width for an off-grid typed width only.
+- **UC-SD7 — the box-joint span line (§5.1).** As built: `… at the <dim> <end> end, over the <J> from <x> to <y> (plain wood beyond); this
+  part has a <finger|notch> at the <J> <edge> edge of the span.`, and the odd finger `(one odd finger <odd> at the <J> <edge> edge of the
+  span)`. The spec's §5.1 form (a comma before `over`, the `;` kept) over the plan's Global Constraints insertion, which printed `,;`
+  (Task 9 ruling, fix round 1; the plan's copy constraint is noted as superseded). `… edge of the span` is the build's addition: the
+  part's own J edge would name plain wood (Task 9 ruling). *Cost if wrong:* copy review (fu 653).
+- **UC-SD8 — the dovetail line names the plain wood's sizes, not the span (§5.1).** §5.1 offered `, over the <J> from <x> to <y>; plain wood
+  past it` "or the plain wood's sizes"; the build prints the sizes before the final period: `; <a> plain at its <J> min edge`, `; <b>
+  plain at its <J> max edge`, or `; <a> plain at its <J> min edge and <b> at its <J> max edge` (Global Constraints), on every return path
+  (tails, through pins, half-blind pins, lipped pins after `<edges>`). *Cost if wrong:* copy review (fu 653).
+- **UC-SD9 — the success note's words and place (§5.3).** §5.3's draft `<Hi> runs <a> past <B> below and <b> above the joint` and `at its
+  <axis> min/max side`; as built (`cornerText.ts` `cornerPlainLine`, both kinds): J world Y `<Hi> runs <a> past <Lo> below the joint; that
+  wood is left plain.` / `… above the joint; …` / `<Hi> runs <a> past <Lo> below the joint and <b> above it; that wood is left plain.`;
+  any other J `<Hi> runs <a> past <Lo> on one side of the joint; …` / `… on one side of the joint and <b> on the other; …` (the world-min
+  margin first). The second name is Lo, never a selection-order `<B>`. Placement: after every jointed line, dovetails' `Tails on …`
+  included, immediately before the length lines (Task 3 ruling); box joints' Swap-kept lines go before the plain lines (Task 8, the
+  implementer's reading). *Cost if wrong:* note wording and order (copy review, fu 653).
+- **UC-SD10 — "every existing test passes unedited" (§2's anti-goal) did not hold for tests of the lifted refusal and two negative
+  fixtures.** Seven existing assertions asserted the heights refusal fu 485 lifts and were re-pointed (UC-R2, UC-R11), and two "recognise
+  nothing" fixtures became sets under §4.3's Reclassification (UC-R9). No assertion about an even corner or a set that reads today
+  changed. *Cost if wrong:* nine tests re-pointed by hand.
+
+**Build rulings (the ledger's `Ruling:` lines and task-level rulings; R14 the edited-tests record)**
+- **UC-R1 (Task 1) — the private `dovetail()` corner builder in `dovetailGeometry.test.ts` delegates to the new shared `throughCorner`
+  (`dovetailFixtures.ts`)**: "existing tests pass unchanged" protects assertions, not helper bodies; no assertion changed. *Cost if
+  wrong:* one test helper edited.
+- **UC-R2 (Task 3) — four existing assertions of the heights refusal re-pointed** (a staggered case and `copy.staggered`; an Ends-only
+  taller front now plans; the "lips on the edges" half restored exactly at Task 4). *Cost if wrong:* four tests re-pointed by hand.
+- **UC-R3 (Task 3) — the plain lines go immediately before the length lines** (after `Tails on …`, which belongs to the jointed lines'
+  group) (UC-SD9). *Cost if wrong:* note order.
+- **UC-R4 (Task 3, fix round) — the margins in `sigOf`'s toleranced tail** (UC-SD4).
+- **UC-R5 (Task 4) — the stored-J-lips refusal before the tails-taller one** (UC-SD2).
+- **UC-R6 (Task 4) — the taller-front lip refusal (`dovetailLipsOnTaller`) sits after the lap and lip parse rules**, not before them as the
+  brief's heading said: it reads the decided `lipEdges`; still before any mutation. *Cost if wrong:* a bad typed lap is named before the
+  taller-front sentence.
+- **UC-R7 (Task 5) — `dovetailTagZone` narrows only margin entries** (UC-SD3), **and the plain contact boxes stay with §3.7's reason
+  corrected** (UC-SD1).
+- **UC-R8 (pre-dispatch Task 7) — the oracle's predicate** (UC-SD5).
+- **UC-R9 (Task 7) — two existing "mutations recognise nothing" fixtures re-pointed to §4.3's reading** (`two differing end segments …`:
+  pass 2 peels the wood end and reads the five-set over `[0, 2.25]`; `an edge notch shifted off the edge …`: a nine-set over
+  `[1e-6, 4.5]`). Each asserts the new set's `span` PRESENT with its exact value, so a planner that shifts an edge notch on an EVEN corner
+  is still caught (an even corner's set has no span). *Cost if wrong:* a hand-made or drifted 1e-6 sliver reads as a box joint with plain
+  wood (geometrically true).
+- **UC-R10 (Task 7) — the brief's "an even-count pattern with plain wood past a notch reads as NO set" is unbuildable** (a finger merging
+  into plain wood is one wood segment, so peeling always leaves an odd notch…notch run); pinned instead as the set the spec's rule gives
+  — exactly why uneven corners need an odd `N`. *Cost if wrong:* none.
+- **UC-R11 (Task 8) — three existing box-joint heights tests re-pointed** (`different heights along the joint`, the Task 3 pin, a LEANING
+  candidate's unleaned half: each now an uneven corner refused for its even count, `try 7/16" fingers`, or `cornerStaggered`). *Cost if
+  wrong:* three tests re-pointed by hand.
+- **UC-R12 (pre-dispatch Task 8) — the box kind's exact signature does NOT append the base** (UC-SD4): the generic comparison covers it,
+  mutated (dropping the margins from `sigOf` fails the linked-Fronts disagreement test). *Cost if wrong:* none (the margins are still
+  compared).
+- **UC-R13 (Task 8) — `w′` follows the spec over the plan** (UC-SD6); and `FingerCornerPlan` gains `hi` and `baseAtMax` beyond the brief
+  (`base` alone cannot place Hi's notches on a Shape's own board mirrored along J; `hi` names the Swap-kept note). *Cost if wrong:* a
+  different suggestion for an off-grid width; two extra plan fields.
+- **UC-R14 (Task 9) — the span line is the spec §5.1 form, and a span set's start and odd-finger edges read `… edge of the span`**
+  (UC-SD7). *Cost if wrong:* copy review.
+- **UC-R15 (every task) — existing tests edited, beyond UC-R1, R2, R9 and R11:** `dovetails.test.ts`' exact `DOVETAIL_FIELDS` list gains
+  `plainMax`, `plainMin` (Task 1, the lipped round's precedent); the version-number assertions in 14 files (Task 2: current 34 → 35, the
+  "newer file" fixtures 35 → 36, `document.v26.test.ts`' expected `"version":34` string → 35). Every other existing test passes unedited
+  (Task 6's accidental fixture edit was restored in its fix round). *Cost if wrong:* none.
+- **UC-R16 (Task 8, carried to Task 11) — the brief's drawer (front 1/2" above 5 1/4" sides, 3/4" fingers, `N = 7`) reads by pass 1**: its
+  plain end is finger-shaped, so the Front prints as an 8-finger set over its whole J with no span words (§4.3's accepted case, §9 item
+  2); the span line is seen on a front 1" taller. The browser check shows both. *Cost if wrong:* none (the same cuts, nothing misplaced).
+- **UC-R17 — the round ran on branch `uneven` in the main checkout, not a worktree**, each implementer checking `git status` before
+  committing (an idle `claude` process had its cwd there; the lipped round's LF-R4). *Cost if wrong:* a stray file in a commit, caught
+  by the status check.

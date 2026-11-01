@@ -13,12 +13,13 @@ import type { Board, Dimension, Dovetail } from './types';
  */
 export const DOVETAIL_FIELDS = {
   dim: true, end: true, role: true, count: true, slope: true, pin: true, depth: true, outside: true, lap: true, lip: true, lipEdges: true,
+  plainMin: true, plainMax: true,
 } as const satisfies Record<Exclude<keyof Dovetail, 'id'>, true>;
 
-/** Every field but `lap`, `lip` and `lipEdges`, which `dovetailValues` writes only when present (half-blind spec §3.3, the
- *  builder check; lipped fronts spec §3.3). */
+/** Every field but `lap`, `lip`, `lipEdges`, `plainMin` and `plainMax`, which `dovetailValues` writes only when present
+ *  (half-blind spec §3.3, the builder check; lipped fronts spec §3.3; uneven corners spec §3.3). */
 const DOVETAIL_KEYS = (Object.keys(DOVETAIL_FIELDS) as (keyof typeof DOVETAIL_FIELDS)[])
-  .filter((k) => k !== 'lap' && k !== 'lip' && k !== 'lipEdges');
+  .filter((k) => k !== 'lap' && k !== 'lip' && k !== 'lipEdges' && k !== 'plainMin' && k !== 'plainMax');
 
 const valueText = (v: unknown): string => (typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v));
 
@@ -27,13 +28,17 @@ const valueText = (v: unknown): string => (typeof v === 'number' && Object.is(v,
  *  NOTHING, so a through entry's string (and every cut-list row key built from it) is byte for byte what it was before
  *  half-blind; a present one appends `|lap=<value>`. An absent `lip` (through, half-blind) likewise writes nothing, so
  *  those strings are byte for byte what they were before lipped; a present one appends `|lip=<value>` after the lap, and a
- *  present `lipEdges` `|lipEdges=<value>` after that. */
+ *  present `lipEdges` `|lipEdges=<value>` after that. An absent `plainMin`/`plainMax` (every even corner) writes nothing, so
+ *  those strings are byte for byte what they were before uneven corners; a present one appends `|plainMin=<value>`, then
+ *  `|plainMax=<value>`, after the lip edges (uneven corners spec §3.3). */
 export function dovetailValues(d: Omit<Dovetail, 'id'>): string {
   const base = DOVETAIL_KEYS.map((k) => valueText(d[k])).join('|');
   const lap = d.lap === undefined ? '' : `|lap=${valueText(d.lap)}`;
   const lip = d.lip === undefined ? '' : `|lip=${valueText(d.lip)}`;
   const edges = d.lipEdges === undefined ? '' : `|lipEdges=${d.lipEdges}`;
-  return `${base}${lap}${lip}${edges}`;
+  const pMin = d.plainMin === undefined ? '' : `|plainMin=${valueText(d.plainMin)}`;
+  const pMax = d.plainMax === undefined ? '' : `|plainMax=${valueText(d.plainMax)}`;
+  return `${base}${lap}${lip}${edges}${pMin}${pMax}`;
 }
 
 /** Exact equality on every DOVETAIL_FIELDS field (stored values, invariant 18). */
@@ -123,7 +128,10 @@ const NO_LIPS = Object.freeze({ min: 0, max: 0 });
 /** A pins entry carrying lips on the edges: `lipEdges` with its `lip` and the `lap` a lip needs (`dovetailJLips`' test). */
 export const carriesJLips = (d: Dovetail): boolean => d.role === 'pins' && d.lipEdges !== undefined && d.lip !== undefined && d.lap !== undefined;
 
-/** THE ONE J span of a dovetail on `b` (lipped fronts spec §3.5): `[lips.min, b[J] − lips.max]`, the SHARED span (the tail
+/** THE ONE J span of a dovetail on `b`, from ONE of two sources, in this order. FIRST, an entry's own plain margins (uneven
+ *  corners spec §3.4): an entry with `plainMin` or `plainMax` (Hi, the taller part of an uneven corner) lays out over
+ *  `[plainMin ?? 0, b[J] − (plainMax ?? 0)]`, the shared span, its plain wood past it (margins beside J lips fault `plain`
+ *  and build nothing: one part's J is never shrunk twice). ELSE the J lips (lipped fronts spec §3.5): `[lips.min, b[J] − lips.max]`, the SHARED span (the tail
  *  part's J extent), for an entry that itself SHARES the part's J lips — a pins entry on the source's `dim` with equal `lip`,
  *  `lap` and `lipEdges` (`dovetailJLips`' source; fix round 2, inv 62: correct or refuses). Every other entry lays out over its
  *  whole J, `[0, b[J]]`: beside a J-lipped entry it is alien, the J-lipped entry faults `lip` and builds nothing, and the alien
@@ -131,6 +139,7 @@ export const carriesJLips = (d: Dovetail): boolean => d.role === 'pins' && d.lip
  *  `span[0]`: `[0, b[J]]` exactly (and `+ 0`) for every part without J lips, so their outputs are byte for byte as before. */
 export function dovetailSpan(b: Pick<Board, Dimension | 'dovetails'>, d: Dovetail): [number, number] {
   const J = jointLineOf(d.dim);
+  if (d.plainMin !== undefined || d.plainMax !== undefined) return [d.plainMin ?? 0, b[J] - (d.plainMax ?? 0)];
   const src = b.dovetails?.find(carriesJLips);
   const shares = src !== undefined && d.role === 'pins' && d.dim === src.dim && d.lip === src.lip && d.lap === src.lap && d.lipEdges === src.lipEdges;
   if (!shares) return [0, b[J]];

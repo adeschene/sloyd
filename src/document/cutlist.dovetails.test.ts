@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildCutList, createBoard, createDocument, flatDocument } from './document';
 import { applyDovetails, dovetailPlan, type DovetailOptions } from './dovetails';
 import { sharedOf } from './links';
-import { IMPERIAL } from '../units/length';
+import { IMPERIAL, type Units } from '../units/length';
 import { tenonLine } from './tenonText';
 import type { Board, Dovetail, Shape, ShapedBoard, SloydDocument } from './types';
 import type { CutListRow } from './cutlist';
@@ -191,5 +191,65 @@ describe('lipped on the cut list (lipped fronts spec §5, Task 6)', () => {
     expect(sides.setup).toEqual(['min', 'max'].map((e) => `${LH}${e} end; this part has the tails, each 1-3/16" wide at the end.`));
     expect(sides.benches).toHaveLength(1);
     expect(sides.benches![0]!.ends).toBe('both');
+  });
+});
+
+describe('uneven corners on the cut list (uneven corners spec §5.1, Global Constraints; fu 485)', () => {
+  // Hand-built entries on a 7" × 1/2" part, every number by hand (inv 23): H = 7 − margins; Te = (H − 5 × 1/4) / 4.
+  const d: Dovetail = { id: 'd1', dim: 'length', end: 'max', role: 'tails', count: 4, slope: 8, pin: 0.25, depth: 0.75 };
+  const e = (over: Partial<Dovetail>): Dovetail => ({ ...d, ...over });
+  const b = (dv: Dovetail) => createBoard({ id: 'a', name: 'A', length: 18, width: 7, thickness: 0.5, dovetails: [dv] });
+  const line = (dv: Dovetail) => dovetailLine(b(dv), dv, IMPERIAL);
+  const AT = '3/4" deep, at the length max end; ';
+
+  it('a tails entry: each margin form, before the final period; the tail width over the shared span', () => {
+    // H = 6 (1/2 + 1/2 off, or 1 off): Te = 4.75 / 4 = 1-3/16".
+    expect(line(e({ plainMin: 1 }))).toBe(`${HEAD}${AT}this part has the tails, each 1-3/16" wide at the end; 1" plain at its width min edge.`);
+    expect(line(e({ plainMax: 1 }))).toBe(`${HEAD}${AT}this part has the tails, each 1-3/16" wide at the end; 1" plain at its width max edge.`);
+    expect(line(e({ plainMin: 0.5, plainMax: 0.5 }))).toBe(
+      `${HEAD}${AT}this part has the tails, each 1-3/16" wide at the end; 1/2" plain at its width min edge and 1/2" at its width max edge.`);
+  });
+
+  it('a pins entry, through, half-blind and lipped (Ends only): the margin clause after the pins clause', () => {
+    const pins = e({ role: 'pins', outside: 'max' });
+    expect(line({ ...pins, plainMax: 1 })).toBe(`${HEAD}${AT}this part has the pins, their narrow ends on its thickness max face; 1" plain at its width max edge.`);
+    expect(line({ ...pins, lap: 0.25, plainMin: 0.5 })).toBe(
+      `Half-blind dovetails — 4 tails, 1:8, pins 1/4" at the narrow end, ${AT}this part has the pins, their narrow ends behind a 1/4" lap on its thickness max face; 1/2" plain at its width min edge.`);
+    expect(line({ ...pins, lap: 0.25, lip: 0.25, plainMin: 0.5, plainMax: 1 })).toBe(
+      `Lipped half-blind dovetails — 4 tails, 1:8, pins 1/4" at the narrow end, ${AT}this part has the pins, their narrow ends behind a 1/4" lap on its thickness max face; `
+      + 'a 1/4" lip past the joint, rabbeted 1/4" deep on its thickness min face at this end; 1/2" plain at its width min edge and 1" at its width max edge.');
+  });
+
+  it('an entry without margins reads exactly as before (no clause)', () => {
+    expect(line(d)).toBe(`${HEAD}${AT}this part has the tails, each 1-7/16" wide at the end.`);
+  });
+
+  /** A drawer in `t` stock, the sides `h` tall, the Front `below` lower and `above` higher (on edge, width up world Y). */
+  function unevenDrawer(units: Units, h: number, t: number, below: number, above: number): SloydDocument {
+    const iw = 12, id = 16;
+    const fb = (i: string, name: string, z: number, w: number, y: number) => createBoard({ id: i, name, posture: 'on-edge', rotation: 0, length: iw, width: w, thickness: t, position: [t, y, z] });
+    const sd = (i: string, name: string, x: number) => createBoard({ id: i, name, posture: 'on-edge', rotation: 90, length: id + 2 * t, width: h, thickness: t, position: [x, 0, 0] });
+    const doc0: SloydDocument = { ...createDocument('Drawer'), units, boards: [fb('f', 'Front', 0, h + below + above, -below), fb('b', 'Back', id + t, h, 0), sd('l', 'Side left', 0), sd('r', 'Side right', iw + t)] };
+    const p = dovetailPlan(doc0, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false });
+    if (typeof p === 'string') throw new Error(p);
+    return applyDovetails(doc0, p);
+  }
+
+  it('a real drawer, the Front 1" taller above: its pins lines carry the clause; the sides\' and the Back\'s do not', () => {
+    const doc = unevenDrawer(IMPERIAL, 6, 0.75, 0, 1);
+    const front = rowOf(doc, 'Front').setup;
+    expect(front).toHaveLength(2);
+    for (const l of front) expect(l.endsWith('their narrow ends on its thickness max face; 1" plain at its width max edge.'), l).toBe(true);
+    for (const n of ['Side left', 'Back']) for (const l of rowOf(doc, n).setup) expect(l, n).not.toContain('plain');
+  });
+
+  it('Review Focus 4, metric: sides 140 mm, a front 160 mm, 18 mm stock — the margin prints mm', () => {
+    const mm = (x: number) => x / 25.4;
+    const units: Units = { display: 'metric-mm', precision: 1 };
+    const doc = unevenDrawer(units, mm(140), mm(18), 0, mm(20));
+    for (const l of rowOf(doc, 'Front').setup) expect(l.endsWith('their narrow ends on its thickness max face; 20 mm plain at its width max edge.'), l).toBe(true);
+    const both = unevenDrawer(units, mm(140), mm(18), mm(10), mm(10));
+    for (const l of rowOf(both, 'Front').setup) expect(l.endsWith('; 10 mm plain at its width min edge and 10 mm at its width max edge.'), l).toBe(true);
+    for (const l of rowOf(both, 'Side left').setup) expect(l).not.toContain('plain');
   });
 });

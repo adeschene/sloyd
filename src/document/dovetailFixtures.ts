@@ -7,11 +7,11 @@ import { expect } from 'vitest';
 import type { Board, Dimension, Dovetail } from './types';
 import type { V3 } from './angleCuts';
 import { bodyVolume, clipConvex, partGeometry, type BodyFace } from './bodies';
-import { axisFrame, boardExtents, DIMENSION_ORDER } from './geometry';
+import { axisFrame, boardExtents, DIMENSION_ORDER, endFacing } from './geometry';
 import { fromWorld, toWorld } from './snapPoints';
-import { dovetailJLips, withDovetails } from './dovetailModel';
+import { dovetailJLips, dovetailSpan, withDovetails } from './dovetailModel';
 import { worldBodies } from './drawing';
-import { builtDovetails, dovetailLayout, jointLineOf } from './dovetails';
+import { builtDovetails, dovetailLayout, dovetailZone, jointLineOf } from './dovetails';
 
 export type Vec = [number, number, number];
 export interface WorldBox { min: Vec; max: Vec }
@@ -52,7 +52,9 @@ const boxPlanes = (box: WorldBox) => [0, 1, 2].flatMap((i) => {
  * The partition (spec §10) of the corner `box` (world) between the WORLD parts `tails` and `pins`: their wood inside it is
  * exactly the box (1e-9 relative); the tail part's share is its tails, from the layout by hand (N tails of mean width
  * Te − X/s, X the pin part's thickness deep, through the tail part's thickness); no tail-part body shares volume with a
- * pin-part body (pairwise, < 1e-12).
+ * pin-part body (pairwise, < 1e-12). `Te` is the layout's over the tails entry's ONE J span (`dovetailSpan`: exactly `b[J]`,
+ * `b[J] − 0`, on every part without J lips or plain margins, so every even caller reads what it read before; on an uneven
+ * corner's taller tail part, the shared span, uneven corners Task 1).
  */
 export function expectPartition(tails: Board, pins: Board, box: WorldBox) {
   expect(builtDovetails(tails).length).toBeGreaterThan(0);
@@ -66,8 +68,14 @@ export function expectPartition(tails: Board, pins: Board, box: WorldBox) {
   expect(Math.abs(total - V) / V).toBeLessThanOrEqual(1e-9);
   // The tails entry of THIS corner: its depth is the pin part's thickness, less the lap on a half-blind corner (exact: the
   // builder writes `pins.thickness - lap`, and `pins.thickness - 0` is `pins.thickness`).
-  const t = builtDovetails(tails).find((d) => d.role === 'tails' && d.depth === pins.thickness - (d.lap ?? 0))!;
-  const { Te } = dovetailLayout(tails[jointLineOf(t.dim)], t.count, t.slope, t.pin);
+  // The entry at the box's end of the run (uneven corners Task 3: a side with an even corner at one end and an uneven one at
+  // the other carries two tails entries of the same depth over different spans); on every even caller both read the same.
+  const centre = [0, 1, 2].map((i) => (box.min[i]! + box.max[i]!) / 2);
+  const at = localOf(tails, centre);
+  const t = builtDovetails(tails).find((d) => d.role === 'tails' && d.depth === pins.thickness - (d.lap ?? 0)
+    && (d.end === 'max' ? at[d.dim] > tails[d.dim] / 2 : at[d.dim] < tails[d.dim] / 2))!;
+  const [j0, j1] = dovetailSpan(tails, t);
+  const { Te } = dovetailLayout(j1 - j0, t.count, t.slope, t.pin);
   const expected = t.count * (Te - t.depth / t.slope) * t.depth * tails.thickness;
   const tVol = inT.reduce((s, f) => s + vol(f), 0);
   expect(Math.abs(tVol - expected) / V).toBeLessThanOrEqual(1e-9);
@@ -75,6 +83,40 @@ export function expectPartition(tails: Board, pins: Board, box: WorldBox) {
   let worst = 0;
   for (const f of inT) for (const h of pinPlanes) worst = Math.max(worst, vol(clipAll(f, h)));
   expect(worst).toBeLessThan(1e-12);
+}
+
+// ---- Through (uneven corners Task 1: lifted from `dovetailGeometry.test.ts`' `dovetail`, left there unedited) --------
+
+/** A through corner: the two parts' dovetailed boards and the corner `box` (the intersection of their world boxes,
+ *  `tT × tP × H`). */
+export interface ThroughCorner { tails: Board; pins: Board; box: WorldBox }
+
+/**
+ * Dovetail one corner of two plain parts BY HAND (through): `tailDim`/`pinDim` the run dimensions. The corner square is the
+ * intersection of the two world boxes; each part's `end` is the end of its run dimension the square lies at; the pins'
+ * `outside` is the pin part's thickness face where the tail part's END face lies. Tails' depth = the pin part's thickness;
+ * pins' depth = the tail part's thickness. Asserted off the INPUT parts (inv 23): the square is `tT × tP × H` and each part
+ * runs out (its end face on the other's outside face).
+ */
+export function throughCorner(tail: Board, tailDim: Dovetail['dim'], pin: Board, pinDim: Dovetail['dim'], N: number, s: number, p: number): ThroughCorner {
+  const box = meet(worldBoxOf(tail), worldBoxOf(pin));
+  const ext = [0, 1, 2].map((i) => box.max[i]! - box.min[i]!);
+  const H = tail[jointLineOf(tailDim)];
+  expect(pin[jointLineOf(pinDim)]).toBe(H);
+  expect(ext[0]! * ext[1]! * ext[2]!).toBeCloseTo(tail.thickness * pin.thickness * H, 12);
+  const centre = [0, 1, 2].map((i) => (box.min[i]! + box.max[i]!) / 2);
+  const endOf = (x: Board, dim: Dovetail['dim']): Dovetail['end'] => (localOf(x, centre)[dim] > x[dim] / 2 ? 'max' : 'min');
+  const tEnd = endOf(tail, tailDim), pEnd = endOf(pin, pinDim);
+  const faceAt = (b: Board, dim: Dovetail['dim'], end: Dovetail['end']) =>
+    toWorld(b, { [dim]: end === 'max' ? b[dim] : 0, [jointLineOf(dim)]: H / 2, thickness: b.thickness / 2 } as Record<Dimension, number>);
+  const onPin = localOf(pin, faceAt(tail, tailDim, tEnd)).thickness;
+  const outside: 'min' | 'max' = near(onPin, 0) ? 'min' : 'max';
+  expect(near(onPin, outside === 'min' ? 0 : pin.thickness)).toBe(true);
+  const onTail = localOf(tail, faceAt(pin, pinDim, pEnd)).thickness;
+  expect(near(onTail, 0) || near(onTail, tail.thickness)).toBe(true);
+  const t: Dovetail = { id: `d${tEnd}`, dim: tailDim, end: tEnd, role: 'tails', count: N, slope: s, pin: p, depth: pin.thickness };
+  const q: Dovetail = { id: `d${pEnd}`, dim: pinDim, end: pEnd, role: 'pins', count: N, slope: s, pin: p, depth: tail.thickness, outside };
+  return { tails: withDovetails(tail, [...(tail.dovetails ?? []), t]), pins: withDovetails(pin, [...(pin.dovetails ?? []), q]), box };
 }
 
 // ---- Half-blind (half-blind dovetails spec §3, Task 1) ------------------------------------------------------------
@@ -295,4 +337,52 @@ export function expectLipRabbet(tails: Board, pins: Board, rabbet: WorldBox, lip
   const V = boxVolume(lipBox);
   expect(V).toBeGreaterThan(0);
   expect(Math.abs(woodIn(pins, lipBox) - V) / V).toBeLessThanOrEqual(1e-9);
+}
+
+// ---- Uneven (uneven corners spec §3.3, §3.4; Task 1, the proof) ------------------------------------------------------
+
+/**
+ * Make one EVEN corner (`throughCorner`'s, `halfBlindCorner`'s or `lippedCorner`'s output) uneven BY HAND: the `hi` part
+ * grows along the corner's joint line J in WORLD terms, its world-min J face moving `below` down (so its min corner moves,
+ * inv 2) and its world-max J face `above` up; its entry at this corner (the one whose zone holds the corner `box`'s centre)
+ * gets the part-local margins by `endFacing` (inv 44: never a branch on `rotation`): `plainMin`/`plainMax` = `[below,
+ * above]` when the part's J min faces the world min, else `[above, below]`, each written only when > 1e-9. The other part
+ * (Lo) is returned as it came, so the shared span is Lo's J extent and the corner `box` is unchanged.
+ *
+ * Asserted off the INPUTS (inv 23): the input corner is even (Hi's and Lo's world J spans agree, 1e-9); Hi carries this one
+ * dovetail only (its other features would move with its J min face); Hi's new world J span is the old one widened by exactly
+ * `below` and `above` (1e-9, `growFaces`), its other two world extents unmoved; Lo is the same object. `plain` holds one world
+ * box per non-zero margin: that J band (Hi's old world J face to its new one) × the corner `box`'s other two extents.
+ */
+export function unevenCorner<C extends { tails: Board; pins: Board; box: WorldBox }>(
+  c: C, hi: 'tails' | 'pins', below: number, above: number,
+): C & { plain: WorldBox[] } {
+  const Hi = c[hi], Lo = c[hi === 'tails' ? 'pins' : 'tails'];
+  expect(Hi.dovetails).toHaveLength(1);
+  const d = Hi.dovetails![0]!;
+  const centre = [0, 1, 2].map((i) => (c.box.min[i]! + c.box.max[i]!) / 2);
+  const at = localOf(Hi, centre);
+  const z = dovetailZone(Hi, d);
+  expect((['length', 'width', 'thickness'] as const).every((x) => at[x] >= z[x][0] - 1e-9 && at[x] <= z[x][1] + 1e-9)).toBe(true);
+  const J = jointLineOf(d.dim);
+  const k = axisFrame(Hi).findIndex((a) => a.dim === J);
+  const hb = worldBoxOf(Hi), lb = worldBoxOf(Lo);
+  expect(near(hb.min[k]!, lb.min[k]!) && near(hb.max[k]!, lb.max[k]!)).toBe(true);
+  expect(near(c.box.min[k]!, lb.min[k]!) && near(c.box.max[k]!, lb.max[k]!)).toBe(true);
+  const [dMin, dMax] = endFacing(Hi, k, -1) === 'min' ? [below, above] : [above, below];
+  const grown = growFaces(Hi, J, dMin, dMax);
+  const entry: Dovetail = { ...d, ...(dMin > 1e-9 ? { plainMin: dMin } : {}), ...(dMax > 1e-9 ? { plainMax: dMax } : {}) };
+  const out = withDovetails(grown, [entry]);
+  const gb = worldBoxOf(out);
+  expect(near(gb.min[k]!, hb.min[k]! - below) && near(gb.max[k]!, hb.max[k]! + above)).toBe(true);
+  for (const i of [0, 1, 2]) if (i !== k) expect(near(gb.min[i]!, hb.min[i]!) && near(gb.max[i]!, hb.max[i]!)).toBe(true);
+  const band = (lo: number, hi_: number): WorldBox => {
+    const b: WorldBox = { min: [...c.box.min] as Vec, max: [...c.box.max] as Vec };
+    b.min[k] = lo; b.max[k] = hi_;
+    return b;
+  };
+  const plain: WorldBox[] = [];
+  if (below > 1e-9) plain.push(band(hb.min[k]! - below, hb.min[k]!));
+  if (above > 1e-9) plain.push(band(hb.max[k]!, hb.max[k]! + above));
+  return { ...c, [hi]: out, plain };
 }

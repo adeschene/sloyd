@@ -250,3 +250,14 @@ describe('findCamJoint: refusals before the layout (spec §3.4 checks 2–6)', (
     expect(findCamJoint(doc, [shelf, 'i/left'])).toBe(CAM_JOINT_LEAN(nameOf(doc, 'i/left')));
   });
 });
+
+describe('findCamJoint: a finger set with a span (uneven corners spec §4.4)', () => {
+  it('refuses the shelf whose joined end has box joints over a span, the end feature read through the second pass', () => {
+    const { doc: d0, left, shelf } = carcass();
+    // Width 12 = 1" plain, five 2" segments (notch, finger, notch, finger, notch), 1" plain: pass 1 is no set, pass 2 reads [1, 11].
+    const notch = (id: string, offset: number): Cut => ({ id, face: 'length', from: 'min', across: 'thickness', offset, width: 2, depth: 0.75, stopMin: 0, stopMax: 0 });
+    const doc = patched(d0, shelf, (b) => ({ ...b, cuts: [notch('n1', 1), notch('n2', 5), notch('n3', 9)] }));
+    expect(fingerSetAt(part(doc, shelf), 'length', 'min')!.span).toEqual([1, 11]);
+    expect(findCamJoint(doc, [shelf, left])).toBe(CAM_JOINT_END_FEATURE(nameOf(doc, shelf), 'box joints'));
+  });
+});

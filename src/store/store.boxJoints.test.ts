@@ -85,3 +85,39 @@ describe('boxJointCorners (box joints spec §6)', () => {
     expect(s().past.length).toBe(0);
   });
 });
+
+describe('boxJointCorners on an uneven drawer (uneven corners spec §4.1, §4.2; plan Task 8)', () => {
+  /** The drawer above, 5-1/4" tall, its Front 1/2" past the sides below and 1" above. */
+  const uneven = (): SloydDocument => ({
+    ...drawer(),
+    boards: drawerParts().map((b) => ({ ...b, width: 5.25, ...(b.id === 'f' ? { width: 6.75, position: [0.5, -0.5, 0] as [number, number, number] } : {}) })),
+  });
+  /** Every part's notches, ids dropped, sorted: what a re-plan must reproduce. */
+  const notches = (doc: SloydDocument) => worldParts(doc).map((b) => b.cuts.map(({ id: _, ...c }) => c).sort((x, y) => x.offset - y.offset));
+
+  it('runs; a re-plan in place replaces the set (the same notches), ONE undo entry each; undo restores each before', () => {
+    setup(uneven());
+    const before = s().doc;
+    expect(s().boxJointCorners(IDS, 0.75, false)).toBeNull();
+    expect(s().past.length).toBe(1);
+    const once = s().doc;
+    expect(notches(once).every((c) => c.length > 0)).toBe(true);
+    expect(s().boxJointCorners(IDS, 0.75, false)).toBeNull();
+    expect(s().past.length).toBe(2);
+    expect(notches(s().doc)).toEqual(notches(once));
+    expect(worldParts(s().doc).map((b) => [b.length, b.width, ...b.position])).toEqual(worldParts(once).map((b) => [b.length, b.width, ...b.position]));
+    s().undo();
+    expect(s().doc).toEqual(once);
+    s().undo();
+    expect(s().doc).toEqual(before);
+  });
+
+  it('an even count refuses before edit(): the sentence, nothing pushed', () => {
+    setup(uneven());
+    const before = s().doc;
+    // 5-1/4" at 7/16" is 12 fingers, an even count.
+    expect(s().boxJointCorners(IDS, 7 / 16, false)).toMatch(/^Front and Side left need an odd number of fingers/);
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(0);
+  });
+});

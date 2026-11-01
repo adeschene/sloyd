@@ -28,3 +28,22 @@ export const cornerLengthLine = (part: string, delta: number, units: Units) =>
  *  copy review 2026-11-01). */
 export const cornerHeightLine = (part: string, delta: number, units: Units, upright: boolean) =>
   `${part} is now ${formatLength(Math.abs(delta), units)} ${upright ? (delta > 0 ? 'taller' : 'shorter') : (delta > 0 ? 'wider' : 'narrower')}.`;
+/** A candidate corner neither of whose J spans contains the other's (uneven corners spec §3.1; draft, copy review owed): for a
+ *  kind that takes uneven corners (`JointKind.unevenCorners`), in place of `cornerHeights`. */
+export const cornerStaggered = (a: string, b: string) =>
+  `${a} and ${b} must line up along the joint: one of them has to cover the other's whole height.`;
+/** A success note line per uneven corner (uneven corners spec §5.3, plan Global Constraints; draft, copy review owed): `hi`
+ *  runs `below` past `lo` at the joint line's world min and `above` at its max (each exactly 0 when none). `vertical`: the
+ *  joint line is world Y, so the sides are `below`/`above`; else `on one side` (the world-min margin first). */
+export function cornerPlainLine(hi: string, lo: string, below: number, above: number, units: Units, vertical: boolean): string {
+  const f = (v: number) => formatLength(v, units);
+  const tail = 'that wood is left plain.';
+  if (below > 0 && above > 0) {
+    return vertical
+      ? `${hi} runs ${f(below)} past ${lo} below the joint and ${f(above)} above it; ${tail}`
+      : `${hi} runs ${f(below)} past ${lo} on one side of the joint and ${f(above)} on the other; ${tail}`;
+  }
+  const a = below > 0 ? below : above;
+  if (!vertical) return `${hi} runs ${f(a)} past ${lo} on one side of the joint; ${tail}`;
+  return `${hi} runs ${f(a)} past ${lo} ${below > 0 ? 'below' : 'above'} the joint; ${tail}`;
+}

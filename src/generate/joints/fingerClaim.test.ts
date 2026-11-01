@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, flatDocument, migrateDocument } from '../../document/document';
 import type { Board, SloydDocument } from '../../document/document';
 import { applyBoxJoints, boxJointPlan, fingerSets } from '../../document/boxJoints';
+import { unevenBoxDrawer } from '../../document/boxJointsUnevenFixtures';
 import { changedBoxJointed, claimFingerSets, firstBrokenSet, restoreFingerSets } from './fingerClaim';
 
 /** A drawer, butt corners jointed at 1/2" (as `boxJoints.test.ts` builds it), plus a plain shelf. */
@@ -57,5 +58,29 @@ describe('changedBoxJointed: the joined Refine\'s guard (box-joints spec §7)', 
   it('names a kept part that is gone; ignores a part not named', () => {
     expect(changedBoxJointed(doc, { ...doc, boards: doc.boards.filter((b) => b.name !== 'Back') }, NAMES)).toBe('Back');
     expect(changedBoxJointed(doc, edit(doc, 'Shelf', (b) => ({ ...b, width: 1 })), NAMES)).toBeNull();
+  });
+});
+
+describe('claimFingerSets on an uneven drawer (uneven corners spec §4.4)', () => {
+  const doc = () => migrateDocument(unevenBoxDrawer());
+  const NAMES4 = ['Front', 'Back', 'Side left', 'Side right'];
+  it('claims the Front\'s span sets BEFORE the gate like any other, and restores them exactly', () => {
+    const flat = flatDocument(doc());
+    const front = flat.boards.findIndex((b) => b.name === 'Front');
+    expect(fingerSets(flat.boards[front]!).map((s) => s.span)).toEqual([[0.5, 5.75], [0.5, 5.75]]);
+    const { flat: claimedFlat, claimed } = claimFingerSets(flat);
+    expect([...claimed.keys()]).toEqual([0, 1, 2, 3]);
+    expect(claimedFlat.boards.every((b) => b.cuts.length === 0)).toBe(true);
+    const back = restoreFingerSets(claimedFlat.boards, claimed);
+    back.forEach((b, i) => expect(fingerSets(b)).toEqual(fingerSets(flat.boards[i]!)));
+    expect(firstBrokenSet(flat.boards, back, claimed)).toBeNull();
+    // The Front resized along its fingers' J: the restored cuts are no longer its set.
+    expect(firstBrokenSet(flat.boards, back.map((b, i) => (i === front ? { ...b, width: 5.5 } : b)), claimed)).toBe('Front');
+  });
+  it('the joined Refine\'s guard sees a change to the Front\'s span set', () => {
+    const d = doc();
+    expect(changedBoxJointed(d, structuredClone(d), NAMES4)).toBeNull();
+    const dropped = { ...d, boards: d.boards.map((b) => (b.name === 'Front' ? { ...(b as Board), cuts: (b as Board).cuts.slice(1) } : b)) } as SloydDocument;
+    expect(changedBoxJointed(d, dropped, NAMES4)).toBe('Front');
   });
 });

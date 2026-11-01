@@ -295,6 +295,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     runs from the baseline to the END face (the lip is real wood), and on a part with J lips the behind regions are SPLIT around each
     J rabbet's air (the J lip's wood beside it stays a contact). No new kind of support: a lipped drawer checks clean with each edge
     choice, and `All round` on the floor (its bottom lip below y = 0) is pinned clean.
+    **Uneven corners (schema 35, inv 62):** a part with plain margins gains ONE contact box per margin: the margin's J band (`[0, j0]` or
+    `[j1, b[J]]` from `dovetailSpan`) × the joint's run (baseline to the end face, or to the shoulder on a lipped pins entry, the end-most
+    `lip` of rabbet air left out — the lap strip there is already the lap slab's, which spans the whole J) × the whole thickness,
+    intersected with the untrimmed regions; even entries add nothing. It is real wood, so it is a contact; the spec's reason ("the drawer's
+    only floor contact") was wrong — the wood behind the baseline keeps the whole J, so a plain front stands on its middle anyway (Amended
+    (build) UC-SD1). Pinned: a FOOTED drawer (notched along its bottom between the baselines, so the end plain bands are the only floor
+    contacts) checks clean, and removing the boxes fails it for THROUGH (on half-blind and lipped the lap slab holds the floor; those are
+    pinned by sampled points over the plain bands); a through TAILS Hi's plain band is a contact; no two uneven parts interpenetrate by
+    more than 1e-9. No new kind of support.
     **A part with CURVES is measured on its real bodies too** (AI-curves spec §2, B3, B5, B8; fu 363): `realBodied` also holds when
     `b.curves.length > 0` (`boardBodies` builds every curve, faulted or not, inv 48, so no filter), so a pair with a curved part
     takes the real-bodies overlap path, `partMass` weighs the kept wood (a curve's waste is no longer wood), and contact,
@@ -1714,7 +1723,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they are
     each other's inverse** (box joints, dovetails chunk 1; NO schema change; spec `2026-10-26-sloyd-box-joints-design.md` and its
-    *Amended (build)* block). Nothing is stored that says "box joint": a corner is two parts whose ends carry full-thickness
+    *Amended (build)* block; the inverse RESTATED for uneven corners, fu 485: the Uneven clause below). Nothing is stored that says "box joint": a corner is two parts whose ends carry full-thickness
     notches (`Cut`: `face` the dimension running into the corner, `from` that end, `across: 'thickness'`, `stopMin: 0`,
     `stopMax: 0`, `offset`/`width` the segment along the part's `J` dimension), so an older build reads the same file as plain
     cuts. **A box-joint-free project is byte for byte as before**: no reader, check, drawing, loader or cut-list line changes for it
@@ -1723,7 +1732,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (an `H` within 1e-9 of a multiple counts as that multiple), `r = H − k·w`; `r ≤ 1e-9`: `N = k`, every finger exactly `w`
       (`odd === width`); `r < w/4` (judged to 1e-9: an `r` within 1e-9 of `w/4` is `w/4`, not a sliver): `N = k`, the odd finger `w + r`
       (the sliver merged into its neighbour); else `N = k + 1`, the odd finger `r`. The odd finger is always `H − (N − 1)·w`, computed
-      directly. `N` may be even. Null when `w` is not more than zero or `N < 5`. **At least five fingers**: three read as a tenon to
+      directly. `N` may be even on an EVEN corner (an uneven corner needs an odd `N`: the Uneven clause below). Null when `w` is not more than zero or `N < 5`. **At least five fingers**: three read as a tenon to
       `findTenons` (`boxJoints.test.ts` pins that a three-segment set IS claimed as one, so the floor cannot be mutated away silently).
       (The symmetric layout and its tie rule, spec difference 4, are gone: no tie arises.) `segment(l, k, oddEnd)` is computed
       directly from `w`, `odd` and `H`, never as a running sum, from the part-local J min with the odd segment at `oddEnd` (with no
@@ -1736,14 +1745,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       offsets through the world. **One layout per corner, exact complements** (to 1e-9): the two parts of a corner are cut from
       the ONE planned layout over the one shared J span, so they never overlap and leave no gap. Phase: the part whose run axis
       comes first in Z, X, Y takes a FINGER in the start-edge segment (with an even `N` it then has a notch at the other edge;
-      `fingerAtMaxOf` is the parity); **Swap fingers** inverts it for every corner.
+      `fingerAtMaxOf` is the parity); **Swap fingers** inverts it for every EVEN corner (an uneven corner's phase is fixed: below).
     - **On paper (joint callouts spec, 2026-10-31):** every edge of a recognised set's zone (`fingerSetZone`) that no angle cut or band
       tags, and that lies on no OTHER stock-removing cut's region (the set's own notches are its `cutIds`), carries `<part>:box:<dim>-<end>`, and the set is keyed (`Box joint, <N> fingers <w> wide`, the odd finger only when
       `oddEnd !== null` — a recognised set's numbers are printed, never compared). A part with no stored cuts skips the recogniser.
     - **The recogniser reads SHAPE, never stored fields** (`fingerSets(board)`, `fingerSetAt`): per length/width end, the
       stock-removing cuts open at that end and spanning the thickness, all the same depth, sorted along `P` with no overlap or gap,
       `N ≥ 5` alternating segments, every one the same width `w` (1e-9) except at most ONE END segment, any width in `(0, 1.25w)`
-      (to 1e-9; two differing end segments are no set). It reports `fingerAtMin` (J's min segment carries a finger) and `oddEnd`
+      (to 1e-9; two differing end segments are no set to this first pass; the second pass, the Uneven clause below, may still read the
+      set inside them). It reports `fingerAtMin` (J's min segment carries a finger) and `oddEnd`
       (`'min' | 'max' | null`, null when every segment is `w`, and then `odd === width`), never anything world-relative. Re-stored notches (a resize
       re-faces a notch to the thickness face, `refaceFromEnd`) read back as the same set. A recognised width/depth may be an ulp off
       the planned value (exact for the usual cases, 1e-9 in general: Task 2's ruling), so nothing compares recognised numbers
@@ -1800,23 +1810,70 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       re-exported from `boxJointText.ts` under their old names), and box joints is one `JointKind` of it. Every KEEP and LEAVE-ALONE
       site above reads `cornerJointed` (a finger set OR a stored dovetail); the finger CLAIM sites stay finger-only, so the
       PROHIBITION above is unchanged. A dovetailed part refuses Box joint the corners with the plain-stock sentence (`dovetails`).
+    - **Uneven corners (fu 485, 2026-11-01; spec `2026-11-01-sloyd-uneven-corners-design.md` §4 and its *Amended (build)* block; no
+      schema change).** The box-joint kind takes `JointKind.unevenCorners` (inv 62's Uneven clause: the shared heights test, `Corner.uneven
+      = { hi, shared, below, above }`, a staggered pair refused with `cornerStaggered`). On an uneven corner the layout is
+      `fingerLayout(H, w)` with `H` the SHARED span's length (Lo's whole J extent, whichever part is selected first); Lo is notched exactly as
+      on an even corner; Hi's notches are the same segments offset by `base`, Hi's part-local margin at its J min (`notchCuts(…, base)`,
+      `base = 0` byte for byte as before; on a Shape's own board mirrored along J, `baseAtMax`, by flag, never station arithmetic). The odd
+      finger stays at the shared span's world-J MIN.
+      - **The phase on an uneven corner (the user's ruling 2026-11-01, "Require odd count"):** Hi takes a NOTCH at BOTH edges of the shared
+        span, at a plain edge and a flush one alike, so Hi never has a layout finger at either end of its joint and every wood end segment
+        on Hi is plain wood. So **`N` must be ODD**: an even `N` refuses before any mutation with `<A> and <B> need an odd number of
+        fingers, so <Hi> can hold <Lo>'s fingers at both edges; try <w′> fingers.` (`boxOddCount`; `w′` = `oddFingerWidth`, the nearest
+        grid width below the typed one, stepping down the grid — 1/16" imperial, 1 mm metric, each candidate exactly `k / perInch` — to
+        1/4" (6 mm) inclusive, the first with an odd layout; none: `…; try a different finger width.`, `boxOddCountAny`). The 2026-10-27
+        ruling ("`N` may be even") is unchanged on every even corner. Hi takes `fingerAtMin: false`, Lo `true` (with `N` odd that holds at both edges in either J frame; `RUN_RANK` overruled
+        on an uneven corner only; a drawer side running along Z already takes the finger at the start edge, so the common case comes
+        out as before wherever `N` is odd). **Swap fingers leaves an uneven corner's phase alone** and the note says so (`<A> and <B> keep
+        their fingers: <Hi>'s notches hold <Lo>'s fingers at the edge.`, `boxSwapKept`, before the plain lines); the even corners of the
+        same selection swap.
+      - **The recogniser's second pass** (`fingerSetAt`): pass 1 is today's reading, unchanged (`readSegments`), so every set that reads
+        today reads exactly the same. When it returns nothing, pass 2 peels EVERY wood end segment (no order, no choice) and the set is
+        what is left if it makes a set by today's rules with a NOTCH at both ends (an odd `N`); anything else is no set (the early
+        refusals — fewer than two notches, a depth mismatch, touching notches — stay final). **`FingerSet.span?: [number, number]`**
+        (part-local J) is present ONLY when pass 2 peeled something (pass 1 writes no `span` key, so an even set's object is
+        unchanged); `layout.length` is the span's length and `fingerAtMin` is read at the span's min. `fingerSetZone` narrows J to the
+        span (the drawing's tag), and `fingerSetLine` reads on it (`…, over the <J> from <x> to <y> (plain wood beyond); this part has a
+        <finger|notch> at the <J> <edge> edge of the span.`).
+      - **The inverse property, restated (spec §4.3, §9 item 2):** the recogniser returns exactly the planned cut ids, depth and notches;
+        its layout and span equal the plan's except where every plain end is finger-shaped, and then it reads the same cuts as a longer
+        set over the part's whole J. (Finger-shaped: the full sequence `[below?, planned segments…, above?]` meets today's end-segment
+        rule — every interior segment exactly `w`, at most one end segment differing, in `(0, 1.25w)` — which includes the odd segment
+        at Hi's flush board edge with the other margin exactly `w`: the Amended (build) block's UC-SD5.) That reading puts nothing in the
+        wrong place: the claim, `removeAt`, `cornerJointed` and every keep site read the same set, and a re-plan re-derives the layout
+        from the geometry, never from a reading; only Hi's printed count and the plain-wood words differ. Proved over a family of
+        128 cases from the inputs (`boxJoints.uneven.test.ts`, the test-only oracle `boxJointsUnevenFixtures.ts`; 56 read by pass 1, 72 by
+        pass 2), and through the planner over turns, a J mirror and every selection order (`boxJoints.test.ts`); mutated (no pass 2,
+        peeling one end, accepting a wood end, Hi fingered at its flush edge).
+      - **Reclassification:** pass 2 reads patterns that read as nothing before, so a part notched by hand in such a pattern becomes
+        box-jointed (`cornerJointed` true: Refine keeps it, joinery leaves it alone, dovetails and the cam joint refuse it). It never
+        touches a part that reads today; two former "recognise nothing" fixtures are pinned as the sets they now are, each with its
+        exact `span` (an even corner's set has none, so a planner shifting an edge notch on an even corner is still caught).
+      - **Linked users** compare each uneven end's Shape-local margins (swapped through `flips.j`) in the generic `sigOf`'s toleranced
+        tail at 1e-9 (inv 62's Uneven clause); the box kind's exact signature is unchanged. The two refusing linked cases above are
+        unchanged. Every keep and leave-alone site (`cornerJointed`, `fingerClaim`, `recipes.ts`, Refine, Repair, `camJoint.ts`,
+        dovetails' `featureOf`, `stretchPart`) is unchanged code, one uneven case pinned at each. Follow-ups 485 (closed), 646–655.
     **Headed parts widen the joined-Refine allowance (counterbores, schema 30):** a joined Refine is allowed when only corner-jointed and/or
     headed parts are kept, under the same guards: a NEW site touching a kept part is fixed as BUTT, a RECORDED joint stays as recorded, and
     **(c)** the design comes back UNJOINED when the re-join would change a kept part, with `headJoinChanged` as the sentence when the kept part is
     headed (the box-joint sentence would be false for it). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded
     joint into a kept part butt, and do not drop the (c) guard.** A plain part in a mixed assembly takes the assembly's first kind's sentence.
 
-62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34), and `dovetails.ts` is its ONE fault decider, ONE
+62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34; uneven corners' `plainMin` and `plainMax`, schema 35), and `dovetails.ts` is its ONE fault decider, ONE
     view-curve source and ONE planner; the ONE layout is `dovetailLayout` in the leaf `dovetailModel.ts`, laid over the ONE J span `dovetailSpan`** (dovetails chunk 2,
     through dovetails; spec `2026-10-27-sloyd-dovetails-design.md` and its *Amended (build)* block; half-blind dovetails, chunk 3, spec
     `2026-10-27-sloyd-half-blind-dovetails-design.md` and its *Amended (build)* block; lipped fronts, fu 516, spec
-    `2026-10-31-sloyd-lipped-fronts-design.md` and its *Amended (build)* block). `dovetails.ts` re-exports the
+    `2026-10-31-sloyd-lipped-fronts-design.md` and its *Amended (build)* block; uneven corners, fu 485, spec
+    `2026-11-01-sloyd-uneven-corners-design.md` and its *Amended (build)* block). `dovetails.ts` re-exports the
     layout and the span as their documented home; the leaf exists so the copy home `dovetailText.ts` and `boxJoints.ts` read them without an import
     cycle. `Board.dovetails?: Dovetail[]`, `Dovetail = { id, dim: 'length' | 'width', end: 'min' | 'max', role: 'tails' | 'pins',
-    count, slope, pin, depth, outside?, lap?, lip?, lipEdges? }` (inches; `outside` on pins ONLY: the thickness face the pins are narrow on, the corner's
+    count, slope, pin, depth, outside?, lap?, lip?, lipEdges?, plainMin?, plainMax? }` (inches; `outside` on pins ONLY: the thickness face the pins are narrow on, the corner's
     outside face; `lap` half-blind ONLY, on BOTH entries of the corner, the same value, absent on a through one — never `0`, never
     `undefined`: below; `lip` lipped ONLY, on BOTH entries, the same value, only alongside `lap`; `lipEdges` (`'min' | 'max' | 'both'`)
-    on a lipped PINS entry ONLY — absent means ends only; neither key ever `0` or `undefined`: the Lipped clause below), at most one per `(dim, end)`, canonical order length min, length max, width min, width max (`withDovetails`).
+    on a lipped PINS entry ONLY — absent means ends only; neither key ever `0` or `undefined`: the Lipped clause below; `plainMin`/`plainMax` on
+    the TALLER part's entry of an uneven corner ONLY, part-local on J, each present only when > 1e-9 — never `0`, never `undefined`: the
+    Uneven clause below), at most one per `(dim, end)`, canonical order length min, length max, width min, width max (`withDovetails`).
     The user's numbers are stored, never the outline: the slope `1:s` and the count `N` typed (or Auto), the pin `p` fixed by the
     project's units at planning (1/4", 6 mm: `pinWidth`, never typed), `depth` the OTHER part's thickness. Each part's geometry
     derives from its own feature and its own sizes only, so a part is self-describing.
@@ -1829,7 +1886,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       existing identity test passes unedited).
     - **The layout** (`dovetailLayout(H, N, s, p)`, spec §3.2, the user's rule: hand-cut, half pins at both edges): `H` is the length
       of the dovetail's J span (`dovetailSpan(b, d)`, the Lipped clause below: the part's own J size along `jointLineOf(dim)`, the
-      non-thickness dimension other than `dim`, for every entry that does not share the part's J lips); `Te = (H − (N + 1)·p) / N`; along J from the
+      non-thickness dimension other than `dim`, for every entry that does not share the part's J lips and has no plain margins, the Uneven
+      clause below); `Te = (H − (N + 1)·p) / N`; along J from the
       span's start at the OUTSIDE plane (the tail part's end face = the pin part's outside face): a half pin `p`, `N` tails `Te` separated by
       `N − 1` pins `p`, a half pin `p`. Every boundary is computed DIRECTLY (`p + k·(Te + p)` for tail `k`, never a running sum),
       except that the last tail's far edge IS the last half pin's near edge, `H − p` (one boundary, computed one way: a build
@@ -1847,7 +1905,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       ≥ 1), `slope` (outside [4, 12]), `lap` (half-blind, schema 27: a PINS entry with a `lap` not strictly inside its own thickness,
       `!(lap > 1e-9 && lap < thickness − 1e-9)`, NaN included; a tails entry's `lap` is a record only and never faults), `lip` (lipped fronts, schema 34: the Lipped clause below), `depth` (`depth ≥ b[dim]` — for a
       lipped PINS entry `depth + lip ≥ b[dim] − 1e-9`, a computed sum, inv 22, while through and half-blind keep the exact test —, OR with the part's other dovetail on the same `dim` the two RUNS
-      (`dovetailRun`: `depth`, plus a lipped pins entry's `lip`) together reach `b[dim]` to 1e-9: the overlap is folded into `depth`, a build ruling), `narrow` (a tail at its narrowest,
+      (`dovetailRun`: `depth`, plus a lipped pins entry's `lip`) together reach `b[dim]` to 1e-9: the overlap is folded into `depth`, a build ruling) — and, since schema 35, `plain` between `lip` and `depth` (the Uneven clause below) —, `narrow` (a tail at its narrowest,
       `Te − 2·X/s`, narrower than a pin at its widest, `p + 2·X/s`, by more than 1e-9; `X` = `depth` for tails, the part's own
       `thickness − (lap ?? 0)` for pins — on a half-blind corner both are `tP − lap`; exactly equal passes). Copy lives only in `dovetailText.ts` (`dovetailFaultText`). **Authoring refuses
       ANY fault** (the planner: `narrow` through the count, a `lap` earlier at step 3a with the lap sentences, anything else `<part> is
@@ -1868,8 +1926,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`dovetailGeometry.test.ts`), `geometryKey` and `boardUVSignature` read the dovetail (inv 15), and every `squareSpan` reader
       skips it as a curve (the cut list's curve lines and signature, the diagram's curve layers, feature keys, `holeFaults`'
       `intoCurve`); the drawings tag no dovetail segment as a curve because every outline is straight (`curveDrawEdges` gives ids to
-      ARC chords only; a future arc-bearing joint view would need the exclusion). Instead every edge of a BUILT dovetail's zone
-      (`dovetailZone`, closed within DRAW_EPS) that no angle cut or band tags, and that lies on no rectangular cut's region (a
+      ARC chords only; a future arc-bearing joint view would need the exclusion). Instead every edge of a BUILT dovetail's TAG zone
+      (`dovetailTagZone`: `dovetailZone`, narrowed on J to the span only for an entry with plain margins, the Uneven clause; closed within DRAW_EPS) that no angle cut or band tags, and that lies on no rectangular cut's region (a
       through groove's edges stay the groove's), carries `<part>:dovetail:<id>`, and the dovetail is keyed on
       the Plans sheet (`Through dovetails, <N> tails, 1:<s>` / `Half-blind …, <lap> lap`, no role words so a corner's two parts share
       a letter; joint callouts spec, 2026-10-31, closing fu 502). **One layout per corner, an exact partition**: the two parts'
@@ -1896,14 +1954,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the representative's ids only when `sameDovetail` matches in canonical order; a key present as `[]` or `undefined` is a REMOVAL
       (inv 46). Every mirror is a FLAG FLIP (inv 44, `mirrorDovetails`, its own inverse; `lowerDovetails` lowers through one mirror,
       an untouched entry back to the stored object): along `dim` the `end` swaps, along the thickness a pins entry's `outside`
-      swaps, along J nothing but a lipped pins entry's `lipEdges` (`min` ↔ `max`; `both` or absent: the SAME object, and the SAME array
-      when no entry moves). `DOVETAIL_FIELDS` (inv 40, every field but `id`, `satisfies`) is "same dovetail":
+      swaps, along J nothing but a lipped pins entry's `lipEdges` (`min` ↔ `max`) and an entry's plain margins (`plainMin` ↔ `plainMax`, an
+      absent one staying absent, both in ONE new object; schema 35) — an entry with neither: the SAME object, and the SAME array when no
+      entry moves. `DOVETAIL_FIELDS` (inv 40, every field but `id`, `satisfies`) is "same dovetail":
       `sameDovetail`, the cut list's `dovetailSignature` (exact, order-independent, ids ignored, over the STORED dovetails). **`lap`
       is in `DOVETAIL_FIELDS`** (after `outside`; a half-blind side and a through side are different rows, and so are two laps), and
       **`dovetailValues` OMITS an absent `lap`** (a present one appends `|lap=<v>`), so every through row's key is byte for byte as
       before (pinned by literals). **`lap` flips under nothing** (a distance from `outside`, which already flips): `mirrorOne` was
       unchanged by it. `lip` and `lipEdges` follow `lap`'s pattern (in `DOVETAIL_FIELDS` after `lap`; `dovetailValues` appends
-      `|lip=<v>`, then `|lipEdges=<v>`, each only when present), and `lip` flips under nothing.
+      `|lip=<v>`, then `|lipEdges=<v>`, each only when present), and `lip` flips under nothing; `plainMin` and `plainMax` likewise, after
+      `lipEdges` (`|plainMin=<v>`, then `|plainMax=<v>`, each only when present), so every even corner's row key is byte for byte as before.
     - **The planner is the dovetail kind of the shared corner planner** (`dovetailPlan`, `applyDovetails`, the store's
       `dovetailCorners`; `cornerPlan.ts` holds box joints' corner finding, run-out, corner-region refusals, linked-Shape planning and
       `writeCorners`, factored out unchanged, inv 61; the kind supplies `featureOf`, `removeAt`, `planCorner`, `addAt`, `signature`).
@@ -2055,7 +2115,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         differs in `lip`, `lap` or `lipEdges`, OR whose span is ≤ 1e-9; and **the alien clause**: an entry carrying J lips faults when
         any other entry on the part is not a pins entry on the SAME `dim` sharing its `lip`, `lap` and `lipEdges` (a tails, through,
         half-blind or other-`dim` entry; only the J-lipped entry faults, the alien builds on its whole J). The planner never produces
-        `lip`; hand-edited files reach it. So the order is `count`, `slope`, `lap`, `lip`, `depth`, `narrow`.
+        `lip`; hand-edited files reach it. So the order is `count`, `slope`, `lap`, `lip`, `depth`, `narrow` (since schema 35 `count`, `slope`,
+        `lap`, `lip`, `plain`, `depth`, `narrow`: the Uneven clause).
       - **Snap points** (inv 16): a lipped pin's socket corners sit on the lap plane at the shoulder and the baseline, never at `E`
         and never on the outside face; at each J face the end rabbet's drawn corners (`(E, lap)`, `(shoulder, inside)`,
         `(shoulder, lap)`; at a lipped J face `F` the first stays on `F` and the two shoulder corners sit at the rabbet's cheek
@@ -2075,8 +2136,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         **`storedLip`** (the candidate test `reach` judges an end at `end − side·storedLip`: a re-plan finds a lipped front only
         through its STORED lip; a front overhanging by hand is still not a corner), **`agree`** (once over every corner, end of step
         3a: a per-corner hook cannot see whether a part's other end is re-planned in the same action), **`storedJLips`** (step 3's
-        heights test `heightOn` judges each part's J span LESS its stored J lips, nothing else: a flush front taller than its sides
-        still refuses with the heights sentence, fu 485) and **`jLips`** (per corner in step 3a, after `inset`/`outset`, before
+        heights test `heightOn` judges each part's J span LESS its stored J lips, nothing else; a flush front taller than its sides
+        refused with the heights sentence until uneven corners, fu 485: the Uneven clause) and **`jLips`** (per corner in step 3a, after `inset`/`outset`, before
         `agree`: P's J move, or null, or a refusal). `regionRun(op)` = `op.depth + (op.lip ?? 0)` is the corner region's run (the last
         `tT + L`: the joint and the rabbet) and `cutInTheWay`'s `cutRunsThrough` depth; `sigOf` appends the op's lip and the final J
         size. **The J move (step 4b):** after a part's run ends move, `moveJ` moves its world J faces EXACTLY to `[T0 − below, T1 +
@@ -2131,7 +2192,70 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       - **Unchanged rules, one lipped case pinned at each:** Refine keeps a lipped part and its assembly whole, joinery leaves its size
         and place alone and skips a pocket reaching its zone (the rabbet included), Repair never changes it (`cornerJointed`,
         `changedDovetailed`), stretch refuses a line inside `dovetailRun`; weight, drawings and section caps read the bodies.
-        Follow-ups 516 (built), 485 (re-worded), and 639–645.
+        Follow-ups 516 (built), 485 (re-worded; closed by uneven corners), and 639–645.
+    - **Uneven corners (fu 485, 2026-11-01, schema 35; spec `2026-11-01-sloyd-uneven-corners-design.md` and its *Amended (build)*
+      block).** A corner where one part's J span (less its stored J lips) CONTAINS the other's — a flush drawer front taller than its
+      sides — is laid out over the SHARED span (the shorter part's whole J extent), and the taller part's wood past it is left PLAIN,
+      running out to the same end as the joint. **Hi** is the taller part, **Lo** the shorter. Every even corner, and every dovetail-free
+      and through/half-blind/lipped document without margins, is byte for byte as before (the reader digests; no `plainMin`/`plainMax`
+      key anywhere — never `0`, never `undefined`).
+      - **The heights test, per kind (`cornerPlan.ts`):** an optional `JointKind.unevenCorners: true` (dovetails and, since chunk 2,
+        box joints; a kind without it is judged exactly as before, the heights sentence for ANY uneven pair). Step 3 reads each part's
+        span through `heightOn` (unchanged): both ends within 1e-9 — EVEN, `c.uneven` absent (a front 1e-12 taller is even); one span
+        containing the other (each end inside to 1e-9) — `c.uneven = { hi, shared: [Lo0, Lo1], below, above }` (world J; each margin `0`
+        when ≤ 1e-9; **recorded so identical geometry stores IDENTICAL margins at any height** (the final review: the cut list compares
+        them exactly, inv 40, and world subtractions split identical drawers' rows): one-sided, the non-zero margin is `HiJ − LoJ`, the
+        two parts' STORED J sizes less their stored J lips, never world positions; two-sided, `below` is the world subtraction snapped to
+        1/64" (imperial) or 0.1 mm = `k / 254"` (metric) when within 1e-9 of it, else raw, and `above` = `(HiJ − LoJ) − below`; spec
+        Amended UC-SD4 as corrected, the rule at `Uneven`); else STAGGERED, refused with `cornerStaggered` (`<A> and <B> must line up along the joint: one of them has to cover
+        the other's whole height.`). The candidate test (spans overlapping beyond 1e-9) is unchanged. `unevenMargins(hi, J, u)` is the ONE
+        world→part-local margin mapping (through `endFacing(hi, J, −1)`; a key only when > 1e-9). **Every kind's `planCorner` takes its
+        layout length from the shared span**, never `ea.part`'s whole J (the Auto count, `fingerLayout`'s `H`; read as Lo's stored J size
+        less its stored J lips, never the world span's subtraction), so both selection orders
+        plan alike to 1e-9. One plain line per uneven corner in the success note (`cornerPlainLine`, both kinds), after the jointed lines,
+        immediately before the length lines. **Linked users** compare each end's Shape-local margins (swapped through `flips.j`) in
+        `sigOf`'s TOLERANCED tail at 1e-9, beside the two sizes (a two-sided margin off the lattice is still a world subtraction:
+        compared exactly it would false-refuse identical linked fronts at another world height); neither kind's own signature carries
+        them, and the Shape stores the representative's. The run-out and the corner region are unchanged: Hi's plain wood runs out with its joint, and the
+        region (the cut and hole refusals) stays the moved end's WHOLE J, plain wood included (conservative; fu 651).
+      - **Stored (schema 35):** `plainMin?`, `plainMax?` (inches, > 1e-9, part-local on J = `jointLineOf(dim)`) on Hi's entry ONLY at the
+        uneven corner's end, either role; Lo's entry is unchanged (its whole J IS the shared span), so each entry still says where on its
+        own part its joint lies. Margins, not a span: a part resized along J keeps its plain wood and its layout stretches; a re-plan
+        re-derives them from the geometry (a side made taller shrinks them; sides as tall as the front remove both keys). In
+        `DOVETAIL_FIELDS` (inv 40), `dovetailValues` and the bench's `layoutKey` (each only when present, so an uneven end never merges
+        with an even one); SHARED (inv 45); mirrors by flag flips (above). **Load:** each present one must be finite and > 1e-9, else the
+        ENTRY is dropped (the part kept); no upgrade step; a schema-34 build refuses a 35 file (it would drop both and lay Hi's joint over
+        its whole J).
+      - **The span:** `dovetailSpan(b, d)` checks an entry's margins FIRST: `[plainMin ?? 0, b[J] − (plainMax ?? 0)]`; else the J-lips rule
+        unchanged; else `[0, b[J]]` exactly. Every reader already lays out over the span and offsets by its start, so the geometry, snap
+        corners, faults (`narrow` on the shared span), cut-list `Te` and bench `H` follow with no reader of their own (Task 1, the proof:
+        the 1e-9 partition against Lo over the joint region with each plain band Hi's wood alone, convex and watertight bodies, section
+        caps, no edge or snap point inside a plain band, socket corners offset exactly by `plainMin`; mutated).
+      - **Fault `plain`** (after `lip`, before `depth`; kept and noted, builds nothing; `FAULT_REASONS.plain`, `the plain wood doesn't fit
+        the part`): an entry with a margin where a present one is not finite and > 1e-9, or the span is ≤ 1e-9, or the entry or ANY entry
+        on the part carries J lips (`carriesJLips`: one part cannot be shrunk on J twice). The planner never produces it. Order: `count`,
+        `slope`, `lap`, `lip`, `plain`, `depth`, `narrow`.
+      - **Who may be Hi (`dovetailCornerStyle`, still the ONE answer):** through, either role; **half-blind and lipped need the PINS on the
+        taller part** — a taller tails part's end stops at the lap plane, its plain wood `lap` short of the corner. Refusals, all before
+        any end moves, in order after the Swap-lip refusal: (1) **stored J lips on an uneven corner, whatever the Joint** (`<P> has lips on
+        its top or bottom, so it must stay <T>'s height plus its lips; set its height back first.`, `dovetailStoredLipsUneven`; also when
+        the SIDES were made taller: every Joint would give step 4b a move that trims or grows the front silently — before (2), or an
+        All-round drawer would be told "Through first" and Through then refuse); (2) a taller TAILS part on half-blind or lipped
+        (`<T> is taller than <P>, and a half-blind corner needs the pins on the taller part; try Swap.`, `dovetailTailsTaller`; on a re-plan
+        of a STORED lipped corner, where Swap itself refuses, `…; make it Through first, then Swap.`, `dovetailTailsTallerLipped`); (3) after
+        the lap and lip parse rules, new or kept `lipEdges` on an uneven corner (`<P> stands past <T> along the joint; for lips on its top
+        or bottom, make it the sides' height first, or choose Ends only.`, `dovetailLipsOnTaller`). **`Ends only` lips on a taller front are
+        allowed**: the end rabbet runs P's whole J, plain wood included. Step 4b never runs on an uneven corner (every case that would reach
+        it refuses first). The mixing refusal stays (fu 649).
+      - **Readers with code of their own:** the **tag zone** `dovetailTagZone` (the drawing's `jointZones`: J narrowed to the span ONLY for
+        an entry with margins, so Hi's plain-wood edges are never tagged as the dovetail; every even entry, J-lipped ones included, keeps
+        `dovetailZone` exactly; the REFUSAL zone `dovetailZone` stays whole J); the **contacts** (inv 38: one box per margin); the
+        **cut-list line** (`; <a> plain at its <J> min edge`, `; <b> plain at its <J> max edge` or both, before the final period, every
+        role and kind); the **bench key** (above). No new figure: both figures are drawn over the shared span.
+      - **Unchanged rules, one uneven case pinned at each:** one undo entry, Undo and Redo exact, refused while exploded or gesturing (the
+        store); Duplicate and Group keep the margins; Refine keeps an uneven dovetailed drawer whole, joinery leaves it alone and skips a
+        pocket reaching its zone, Repair never changes it; stretch refuses a line across the joint on J and keeps the margins on another
+        axis. Follow-ups 485 (closed), 646–655.
 
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,

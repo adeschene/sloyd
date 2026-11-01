@@ -56,9 +56,11 @@ describe('dovetailLine (the cut list wording, Global Constraints)', () => {
   it('the copy table loads with the copy home first: a planner refusal still reads its sentence', () => {
     const doc = drawer();
     expect(dovetailPlan(doc, ['f', 'b'], { slope: 8, count: null, swap: false })).toBe(DOVETAIL_NO_CORNER);
-    // A function of the copy table (`copy.heights`): undefined there would throw, not return the sentence.
-    const short = { ...doc, boards: doc.boards.map((b) => (b.id === 'l' ? { ...b, width: 5 } : b)) };
-    expect(dovetailPlan(short, ['f', 'l'], { slope: 8, count: null, swap: false })).toBe('Front and Side left must be the same height along the joint.');
+    // A function of the copy table (`copy.staggered`; uneven corners Task 3: a shorter side plans now): undefined there would
+    // throw, not return the sentence.
+    const short = { ...doc, boards: doc.boards.map((b) => (b.id === 'l' ? { ...b, position: [b.position[0], -0.5, b.position[2]] as [number, number, number] } : b)) };
+    expect(dovetailPlan(short, ['f', 'l'], { slope: 8, count: null, swap: false }))
+      .toBe('Front and Side left must line up along the joint: one of them has to cover the other\'s whole height.');
     expect(dovetailPlainStock('X', 'curve')).toBe('X has a curve — dovetails work on plain stock for now.');
   });
 });

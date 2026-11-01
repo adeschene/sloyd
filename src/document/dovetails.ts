@@ -12,13 +12,14 @@ import { hasTenons } from './roundTenons';
 import { fingerSets } from './boxJoints';
 import { nextId } from './ids';
 import { displayNames, worldParts } from './tree';
-import { RUN_RANK, cutRunsThrough, planCorners, writeCorners, type Corner, type CornerCopy, type JointKind } from './cornerPlan';
+import { RUN_RANK, cutRunsThrough, planCorners, unevenMargins, writeCorners, type Corner, type CornerCopy, type JointKind } from './cornerPlan';
 import {
   DOVETAIL_COUNT_WHOLE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailContainers, dovetailCutInTheWay, dovetailedLines,
   dovetailHeights, dovetailHoleInTheWay, dovetailIgnored, dovetailLengthLine, dovetailHeightLine, dovetailLinkedDisagree, dovetailLinkedMate,
   dovetailLinkSplit, dovetailMirrored, dovetailMoveClear, dovetailPlainStock, dovetailTailsOn, dovetailThreeWay, dovetailTooNarrow,
   DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, dovetailLipMixing, dovetailLipsDisagree, dovetailSwapLip, dovetailTooShort, dovetailTooThin,
-  dovetailTopNotUp, dovetailTwoCorners, lipWhere, type DovetailFeature,
+  dovetailLipsOnTaller, dovetailStoredLipsUneven, dovetailTailsTaller, dovetailTailsTallerLipped,
+  dovetailTopNotUp, dovetailTwoCorners, lipWhere, dovetailStaggered, dovetailPlainLine, type DovetailFeature,
 } from './dovetailText';
 
 /**
@@ -63,8 +64,9 @@ export function autoLip(units: Units): number {
  *  an import cycle through this module's copy table); re-exported here, their documented home. */
 export { dovetailJLips, dovetailLayout, dovetailSpan, jointLineOf, type DovetailLayout } from './dovetailModel';
 
-/** What makes a stored dovetail build nothing (spec §3.2, §3.5), in this order. `lip`: lipped fronts spec §3.5. */
-export type DovetailFault = 'count' | 'slope' | 'lap' | 'lip' | 'depth' | 'narrow';
+/** What makes a stored dovetail build nothing (spec §3.2, §3.5), in this order. `lip`: lipped fronts spec §3.5; `plain`:
+ *  uneven corners spec §3.4. */
+export type DovetailFault = 'count' | 'slope' | 'lap' | 'lip' | 'plain' | 'depth' | 'narrow';
 
 /** Float noise: a tail exactly as wide as a pin passes (spec §3.2, judged at 1e-9). */
 const EPS = 1e-9;
@@ -91,7 +93,10 @@ export const dovetailRun = (d: Dovetail): number => d.depth + lipOf(d);
  * `lip`, `lap` or `lipEdges` (each describes the part's J lips and its rabbets: they must agree), or whose J span
  * (`dovetailSpan`) is 1e-9 or less; and an entry carrying J lips beside ANY other dovetail that is not a pins entry on its
  * `dim` sharing its `lip`, `lap` and `lipEdges` (another `dim`, tails, lip-free or half-blind pins: inv 62's "correct or
- * refuses"). `H` is that span's length (`b[J]` exactly on a part without J lips).
+ * refuses"). `plain` (uneven corners spec §3.4; after `lip`): an entry with `plainMin` or `plainMax` where a present one is
+ * not both finite and more than 1e-9, or the span they leave is 1e-9 or less, or the part (the entry itself included: `d` may be a
+ * trial copy) carries J lips (`carriesJLips`): one part's J is never shrunk by two sources. `H` is that span's length (`b[J]`
+ * exactly on a part without J lips or margins).
  */
 export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
   const out: DovetailFault[] = [];
@@ -108,6 +113,11 @@ export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
     const alien = carriesJLips(d) && dovetailsOf(b).some((x) => !(x.dim === d.dim && x.end === d.end)
       && !(x.role === 'pins' && x.dim === d.dim && x.lip === d.lip && x.lap === d.lap && x.lipEdges === d.lipEdges));
     if (disagree || alien || span[1] - span[0] <= EPS) out.push('lip');
+  }
+  if (d.plainMin !== undefined || d.plainMax !== undefined) {
+    const bad = (v: number | undefined) => v !== undefined && !(Number.isFinite(v) && v > EPS);
+    const lipped = carriesJLips(d) || dovetailsOf(b).some(carriesJLips);
+    if (bad(d.plainMin) || bad(d.plainMax) || !(span[1] - span[0] > EPS) || lipped) out.push('plain');
   }
   // Also when it meets or crosses the part's OTHER dovetail on the same dim (Task 4 fix ruling): the two depths together
   // reaching the part's size (to 1e-9) leave no wood between the two joints.
@@ -177,12 +187,25 @@ export function dovetailZones(b: Board): Region[] {
   return out;
 }
 
-/** One dovetail's zone (`dovetailZones`' rule); the drawing tags a built dovetail's edges by it (joint callouts spec §5).
+/** One dovetail's zone (`dovetailZones`' rule); the drawing tags a built dovetail's edges by it (joint callouts spec §5),
+ *  narrowed on J for an entry with plain margins (`dovetailTagZone`).
  *  A lipped pins entry's runs `depth + lip` back (`dovetailRun`, lipped fronts spec §3.4): the joint and the end rabbet. */
 export function dovetailZone(b: Pick<Board, Dimension>, d: Dovetail): Region {
   const r: Region = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] };
   const run = dovetailRun(d);
   r[d.dim] = d.end === 'min' ? [0, run] : [b[d.dim] - run, b[d.dim]];
+  return r;
+}
+
+/** One dovetail's TAG zone (uneven corners spec §3.6): the zone the drawing tags its edges by. An entry with plain margins
+ *  (Hi's, on an uneven corner) is `dovetailZone` with J narrowed to `dovetailSpan`, so its plain wood's edges are never
+ *  tagged as the dovetail; every other entry's IS `dovetailZone` (even a J-lipped one, whose span is narrowed by its lips:
+ *  its J strips tag the lips, and its end zone stays whole J, as before). The refusal zones (`dovetailZone`, `dovetailZones`)
+ *  stay whole J (§3.2). */
+export function dovetailTagZone(b: Pick<Board, Dimension | 'dovetails'>, d: Dovetail): Region {
+  const r = dovetailZone(b, d);
+  if (d.plainMin === undefined && d.plainMax === undefined) return r;
+  r[jointLineOf(d.dim)] = dovetailSpan(b, d);
   return r;
 }
 
@@ -202,14 +225,24 @@ export function builtDovetails(b: Board): readonly Dovetail[] {
 }
 
 /** One dovetail reflected along `m` (inv 44: a FLAG FLIP, never arithmetic), or the SAME object when nothing moves:
- *  along its own `dim` its `end` swaps; along the thickness a pins entry's `outside` swaps; along J only `lipEdges` moves
- *  (lipped fronts spec §3.3): `min` ↔ `max`, `both` and absent stay (the SAME object) — the layout is a palindrome over a
- *  span whose lips swap with it. */
+ *  along its own `dim` its `end` swaps; along the thickness a pins entry's `outside` swaps; along J `lipEdges` (lipped
+ *  fronts spec §3.3: `min` ↔ `max`, `both` and absent stay) and the plain margins (uneven corners spec §3.3: `plainMin` ↔
+ *  `plainMax`, the KEYS swapped, an absent one staying absent) move, both in ONE new object — the layout is a palindrome over
+ *  a span whose lips and margins swap with it. An entry with neither J-lip edges `min`/`max` nor a margin is the SAME object. */
 function mirrorOne(d: Dovetail, m: Dimension): Dovetail {
   if (m === d.dim) return { ...d, end: d.end === 'min' ? 'max' : 'min' };
   if (m === 'thickness' && d.outside) return { ...d, outside: d.outside === 'min' ? 'max' : 'min' };
-  if (m === jointLineOf(d.dim) && (d.lipEdges === 'min' || d.lipEdges === 'max')) return { ...d, lipEdges: d.lipEdges === 'min' ? 'max' : 'min' };
-  return d;
+  if (m !== jointLineOf(d.dim)) return d;
+  const edges = d.lipEdges === 'min' || d.lipEdges === 'max';
+  const margins = d.plainMin !== undefined || d.plainMax !== undefined;
+  if (!edges && !margins) return d;
+  const { plainMin, plainMax, ...rest } = d;
+  return {
+    ...rest,
+    ...(edges ? { lipEdges: d.lipEdges === 'min' ? 'max' as const : 'min' as const } : {}),
+    ...(plainMax !== undefined ? { plainMin: plainMax } : {}),
+    ...(plainMin !== undefined ? { plainMax: plainMin } : {}),
+  };
 }
 
 /** Dovetails reflected along dimension `m` (spec §3.4, inv 44), decided per entry, then re-sorted into canonical order.
@@ -455,7 +488,16 @@ interface DovetailCornerPlan {
   /** The pins' `lipEdges`, part-local on the pin part's WORLD board (null: none); `where` the success note's words (null:
    *  not lipped). */
   lipEdges: LipEdges | null; where: string | null;
+  /** An uneven corner (uneven corners spec §3.3): the side that is Hi (null: an even corner) and its plain margins,
+   *  part-local on Hi's WORLD board (`unevenMargins`: each key only when more than 1e-9). */
+  hi: 0 | 1 | null; margins: Margins;
 }
+type Margins = { plainMin?: number; plainMax?: number };
+/** Margins read through a Shape's own board's `j` flip (uneven corners spec §3.3, inv 44): the KEYS swap, an absent one
+ *  staying absent. */
+const flipMargins = (m: Margins, j: boolean): Margins => (j
+  ? { ...(m.plainMax !== undefined ? { plainMin: m.plainMax } : {}), ...(m.plainMin !== undefined ? { plainMax: m.plainMin } : {}) }
+  : m);
 type LipEdges = NonNullable<Dovetail['lipEdges']>;
 const flipEdges = (e: LipEdges): LipEdges => (e === 'min' ? 'max' : e === 'max' ? 'min' : 'both');
 
@@ -497,6 +539,7 @@ const DOVETAIL_COPY: CornerCopy<DovetailFeature> = {
   twoCorners: dovetailTwoCorners, threeWay: dovetailThreeWay, plainStock: dovetailPlainStock, cutInTheWay: dovetailCutInTheWay,
   holeInTheWay: dovetailHoleInTheWay, linkedMate: dovetailLinkedMate, linkedDisagree: dovetailLinkedDisagree,
   linkSplit: dovetailLinkSplit, ignored: dovetailIgnored, length: dovetailLengthLine, height: dovetailHeightLine, lipsDisagree: dovetailLipsDisagree,
+  staggered: dovetailStaggered, plain: dovetailPlainLine,
 };
 
 /** What the corner's ORIGINAL parts (`CornerEnd.part`; the planner's working clones lose their old dovetails to `removeAt`)
@@ -517,6 +560,11 @@ function storedCorner({ ends }: Corner) {
  *   flips it.
  * - FIRST, for every Joint: a re-plan whose stored PINS entry has a lip, and whose new tails side is that part (Swap),
  *   refuses with the Swap sentence naming it (lipped fronts spec §4: converting first returns its ends to the box).
+ * - Then, on an uneven corner (`c.uneven`; uneven corners spec §3.4, §3.5), before the kind branch: a pin part with STORED
+ *   J lips refuses whatever the Joint (the stored-lips sentence; first, so the next sentence's "Through first" never leads
+ *   to it); then a half-blind or lipped corner whose TAILS part is Hi refuses (the tails-taller sentence; its stored-lipped
+ *   form on a re-plan whose stored pins entry has a lip, where Swap itself refuses). Last, after the edges are decided, new or kept `lipEdges` refuse (the lips-on-taller sentence).
+ *   So no uneven corner reaches the J move (`jMoveOf` is null there) or the J-lipped `narrow` trial.
  * - The kind: `through`, `half-blind` and `lipped` as asked; `keep` (the default) keeps a re-plan's stored kind, which the
  *   PINS entry decides (a `lap` with a `lip`: lipped; a `lap` alone: half-blind; it shapes the geometry, spec §8), and a new
  *   corner is through.
@@ -545,8 +593,18 @@ export function dovetailCornerStyle(
   const joint = opts.joint ?? 'keep';
   const lipped = joint === 'lipped' || (joint === 'keep' && storedLip > 0);
   const halfBlind = lipped || joint === 'half-blind' || (joint === 'keep' && storedLap !== undefined);
-  if (!halfBlind) return { tails, lap: null, lip: null, lipEdges: null };
   const P = ends[pins].part;
+  // Uneven corners (spec §3.4, §3.5), before the kind branch: a pin part with STORED J lips, whatever the Joint (every Joint
+  // would give step 4b a move that cuts its overhang off; FIRST, so the tails-taller advice "Through first" is never a dead
+  // end, controller ruling on Task 4), then a taller TAILS part on a half-blind or lipped corner (its plain wood would stop
+  // `lap` short of the corner; on a STORED lipped corner Swap itself refuses, so through first).
+  if (c.uneven !== undefined) {
+    const [T, Pn] = [nameOf(ends[tails].part), nameOf(P)];
+    const [sb, sa] = storedJLipsOf(P, c.J);
+    if (sb !== 0 || sa !== 0) return dovetailStoredLipsUneven(Pn, T);
+    if (halfBlind && c.uneven.hi === tails) return storedLip > 0 ? dovetailTailsTallerLipped(T, Pn) : dovetailTailsTaller(T, Pn);
+  }
+  if (!halfBlind) return { tails, lap: null, lip: null, lipEdges: null };
   const unchanged = current !== null && current === tails;
   const typed = opts.lap ?? null;
   const lap = typed !== null ? typed : unchanged && storedLap !== undefined ? storedLap : autoLap(P.thickness, doc.units);
@@ -558,12 +616,13 @@ export function dovetailCornerStyle(
   const lip = typedLip !== null ? typedLip : unchanged && storedLip > 0 ? storedLip : autoLip(doc.units);
   // The edges: `keep` keeps the stored pins entry's (a lipped `keep` is always a re-plan with its pins end unchanged: the
   // Swap refusal above); `lipped` reads the choice. `ends-top` names P's face at world +Y, through `endFacing`.
-  if (joint === 'keep') return { tails, lap, lip, lipEdges: storedPins?.lipEdges ?? null };
   const want = opts.lipEdges ?? ABSENT_LIP_EDGES;
-  if (want === 'ends') return { tails, lap, lip, lipEdges: null };
-  if (want === 'all') return { tails, lap, lip, lipEdges: 'both' };
-  if (c.J !== 1) return dovetailTopNotUp(nameOf(P));
-  return { tails, lap, lip, lipEdges: endFacing(P, 1, 1) };
+  if (joint !== 'keep' && want !== 'ends' && want !== 'all' && c.J !== 1) return dovetailTopNotUp(nameOf(P));
+  const lipEdges: LipEdges | null = joint === 'keep' ? storedPins?.lipEdges ?? null
+    : want === 'ends' ? null : want === 'all' ? 'both' : endFacing(P, 1, 1);
+  // Lips on the top or bottom of a taller pin part (uneven corners spec §3.5): step 4b would trim its overhang.
+  if (c.uneven !== undefined && lipEdges !== null) return dovetailLipsOnTaller(nameOf(P), nameOf(ends[tails].part));
+  return { tails, lap, lip, lipEdges };
 }
 
 /** The ONE corner answer (`dovetailCornerStyle`). */
@@ -647,7 +706,9 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
      * ORIGINAL parts (`CornerEnd.part`; the working clones have lost their old dovetails to `removeAt`). The count: a typed
      * one (refused when it faults); else the kept count on a re-plan, or Auto (`autoTailCount`, at most DOVETAIL_COUNT_MAX)
      * on a new corner, lowered by one while `narrow` holds on either part (the pins judged with the lap); one tail still
-     * faulting refuses. The pin width: the kept one on a re-plan, else `pinWidth(doc.units)`.
+     * faulting refuses. The pin width: the kept one on a re-plan, else `pinWidth(doc.units)`. On an uneven corner (uneven
+     * corners spec §3.4) Auto reads the SHARED span's length (so the order of selection cannot change it), Hi's trial carries
+     * its planned margins, and the plan carries them for `addAt`.
      */
     planCorner(c, ops, doc, nameOf) {
       const { ends, J } = c;
@@ -669,6 +730,9 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
       const P = ends[tails === 0 ? 1 : 0]!;
       // The pin part's thickness axis is T's run axis (`reach`); T's end faces `T.side` and lands on P's face there.
       const outside = endFacing(P.part, T.k, T.side);
+      // Uneven corners spec §3.3: Hi's part-local margins, on its world board (a moved clone turns as its original).
+      const hi = c.uneven?.hi ?? null;
+      const margins: Margins = c.uneven === undefined ? {} : unevenMargins(ends[c.uneven.hi]!.part, J, c.uneven);
       // `narrow` judged by the ONE decider on each part as planned (its run size after this end's move); the pins trial
       // carries the lap, so a half-blind pin part is judged on its true extent, `thickness − lap` (half-blind spec §3.2).
       const narrow = (N: number) => ends.some((e, i) => {
@@ -677,6 +741,7 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
         const d: Dovetail = {
           id: '', dim: op.d as Dovetail['dim'], end: op.end, role, count: N, slope: s, pin: p, depth: op.depth,
           ...(role === 'pins' && lap !== null ? { lap } : {}), ...(role === 'pins' && lip !== null ? { lip } : {}),
+          ...(i === hi ? margins : {}),
         };
         if (role === 'pins' && jm !== null) {
           const [t0, t1] = [ends[tails]!.part.position[J]!, ends[tails]!.part.position[J]! + boardExtents(ends[tails]!.part)[J]!];
@@ -695,21 +760,27 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
         // The kept count is the current tails end's; a stored count that is not a whole number (a kept fault) is not kept.
         const kept = replan ? old[current]!.count : NaN;
         // Auto starts at most at DOVETAIL_COUNT_MAX (load drops more); a kept count is a loaded one, already within it.
-        // Auto reads the joint's height: `ea.part`'s J extent less its STORED J lips (Ruling B; exact `− 0` without them).
-        const [sb, sa] = storedJLipsOf(ea.part, J);
-        const H = boardExtents(ea.part)[J]! - sb - sa;
+        // Auto reads the joint's height: on an uneven corner the SHARED span's length (uneven corners spec §3.4), else
+        // `ea.part`'s J extent less its STORED J lips (Ruling B; exact `− 0` without them). The shared span's length is
+        // the SHORTER part's (Lo's) stored J size less its stored J lips, never the world span's subtraction (an ulp off at
+        // most heights, which can flip the count at a boundary and split identical drawers' rows: `Uneven`'s doc).
+        const lenPart = c.uneven !== undefined ? c.ends[c.uneven.hi === 0 ? 1 : 0].part : ea.part;
+        const [sb, sa] = storedJLipsOf(lenPart, J);
+        const H = boardExtents(lenPart)[J]! - sb - sa;
         N = Number.isInteger(kept) && kept >= 1 ? kept : Math.min(DOVETAIL_COUNT_MAX, autoTailCount(H, doc.units));
         while (N > 1 && narrow(N)) N -= 1;
         if (narrow(N)) return refuse(N);
       }
       const where = lip === null ? null : lipWhere((jm?.below ?? 0) > 0, (jm?.above ?? 0) > 0, J === 1);
-      return { N, s, p, tails, outside, lap, lip, lipEdges, where };
+      return { N, s, p, tails, outside, lap, lip, lipEdges, where, hi, margins };
     },
     /** The side's dovetail at `end`, its id minted here, `op.depth` deep (tails: the pin part's thickness, less the lap on
      *  a half-blind corner, the inset; pins: the tail part's thickness); pins with `outside` (through the Shape's own
      *  board's `thickness` flip). A half-blind corner writes `lap` on BOTH entries; a through one writes no `lap` key. A
      *  lipped corner also writes `lip` on BOTH entries, after `lap`; any other writes no `lip` key. The pins entry of a corner
-     *  with lips on the edges writes `lipEdges` after `lip` (Shape-local: `min` ↔ `max` under the `j` flip); any other none. */
+     *  with lips on the edges writes `lipEdges` after `lip` (Shape-local: `min` ↔ `max` under the `j` flip); any other none.
+     *  Hi's entry on an uneven corner writes its margins last (uneven corners spec §3.3; Shape-local: the keys swap under the
+     *  `j` flip); Lo's and an even corner's, none. */
     addAt(b, op, end, plan, side, flips) {
       const base = { id: nextId(), dim: op.d as Dovetail['dim'], end, count: plan.N, slope: plan.s, pin: plan.p, depth: op.depth };
       const lap = { ...(plan.lap === null ? {} : { lap: plan.lap }), ...(plan.lip === null ? {} : { lip: plan.lip }) };
@@ -719,11 +790,13 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
           ...base, role: 'pins', outside: flips.thickness ? flipEnd(plan.outside) : plan.outside, ...lap,
           ...(plan.lipEdges === null ? {} : { lipEdges: flips.j ? flipEdges(plan.lipEdges) : plan.lipEdges }),
         };
+      if (side === plan.hi) Object.assign(d, flipMargins(plan.margins, flips.j));
       b.dovetails = [...dovetailsOf(b), d].sort(byDovetailEnd);
     },
     /** The role, count, slope, pin width, the pins' outside face, Shape-local (null for tails), the lap (null: through),
      *  the lip (null: not lipped; both flip under nothing) and the pins' `lipEdges`, Shape-local (null: none, and for tails);
-     *  the generic part adds the run dimension, the Shape-local end, the depth, the op's lip and the final sizes. */
+     *  the generic part adds the run dimension, the Shape-local end, the depth, the op's lip, the final sizes and the plain
+     *  margins (uneven corners spec §3.3: compared at 1e-9 there, as the sizes, Task 3 fix round 1). */
     signature(plan, side, flips) {
       const outside = side === plan.tails ? null : flips.thickness ? flipEnd(plan.outside) : plan.outside;
       const edges = side === plan.tails || plan.lipEdges === null ? null : flips.j ? flipEdges(plan.lipEdges) : plan.lipEdges;
@@ -761,6 +834,8 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
       const style = dovetailCornerStyle(c, doc, opts, nameOf);
       return typeof style === 'string' ? style : jMoveOf(c, style);
     },
+    /** Uneven corners (uneven corners spec §3.1, §3.4): the joint over the shared span, Hi's wood past it plain. */
+    unevenCorners: true,
   };
 }
 
@@ -772,8 +847,10 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
  * 2.–4. and 6. The shared corner planner (`planCorners`, `cornerPlan.ts`): a part in a mirrored copy; the corners and their
  *    refusals (a candidate end with a stored lip judged `lip` back from its face); then (3a, the kind's `inset` and
  *    `outset`, before any end moves) per corner `dovetailCornerStyle`'s refusals: Swap on a lipped corner (the Swap
- *    sentence), a half-blind or lipped lap not strictly inside the pin part's thickness (the lap sentence naming the pin
- *    part), a typed lip not more than 0 (the lip parse sentence); then (3a, `agree`) a part whose lipped corners would
+ *    sentence), on an uneven corner a pin part with stored J lips and a taller tails part on a half-blind or lipped corner
+ *    (uneven corners spec §3.4, §3.5), a half-blind or lipped lap not strictly inside the pin part's thickness (the lap
+ *    sentence naming the pin part), a typed lip not more than 0 (the lip parse sentence), lips on the edges of a taller pin
+ *    part; then (3a, `agree`) a part whose lipped corners would
  *    disagree on lip or lap (the disagree sentence); per part end the plain-stock test
  *    (`featureOf`), the old dovetail at that end removed, the exact run-out (a half-blind tails end to the lap plane, a
  *    lipped pins end `lip` past the tail part's outside face) and the corner region (an outset end's: `depth + lip`);
@@ -809,7 +886,7 @@ export function dovetailPlan(doc: SloydDocument, ids: readonly string[], opts: D
       corners.map((c) => [nameOf(c.a), nameOf(c.b)] as const), doc.units,
     ),
     dovetailTailsOn([...new Set(corners.map((c) => c.tails))].map(nameOf)),
-    ...planned.lengths, ...planned.ignored,
+    ...planned.plain, ...planned.lengths, ...planned.ignored,
   ];
   return { parts: planned.parts, corners, notes };
 }
