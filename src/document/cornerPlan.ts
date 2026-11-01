@@ -293,8 +293,9 @@ function jStrips(b: Board, move: JMove): Region[] {
   return out;
 }
 
-/** Two part-local regions overlap by more than 1e-9 on every dimension (`cutInTheWay`'s meeting test). */
-const meetsRegion = (r: Region, R: Region): boolean => (['length', 'width', 'thickness'] as Dimension[])
+/** Two part-local regions overlap by more than 1e-9 on every dimension: the corner planner's meeting test (`cutInTheWay`),
+ *  and the store's finger-cut judgement's through `boxJoints.ts` `fingerCutInZone` (final review item 5: one home). */
+export const meetsRegion = (r: Region, R: Region): boolean => (['length', 'width', 'thickness'] as Dimension[])
   .every((x) => Math.min(r[x][1], R[x][1]) - Math.max(r[x][0], R[x][0]) > EPS);
 /** One J face move made: the world side and the amount it grew (negative: shrank), replayed on a Shape's own board. */
 interface JStep { J: number; side: -1 | 1; amount: number }

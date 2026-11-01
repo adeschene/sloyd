@@ -98,7 +98,9 @@ src/
 │   │                     `fingerParity.ts`, the even-N parity, which `boxJointText.ts` imports too: no cycle),
 │   │                     defaultFingerWidth, boxJointPlan (every refusal in order, corners found by touching ends AND overlapping J
 │   │                     spans, the parts as WORLD parts, link post-condition) and applyBoxJoints (writeBackParts, keepWorld); fingerJointZones (joints on featured
-│   │                     parts: one JointZone per set over the WHOLE J, `span` dropped, no slab; a TYPE-only import of jointClear.ts); boxJoints.test.ts.
+│   │                     parts: one JointZone per set over the WHOLE J, `span` dropped, no slab; a TYPE-only import of jointClear.ts); fingerCutInZone (the
+│   │                     store's finger-cut judgement, its ONE home: cornerPlan.ts' meetsRegion over each set's whole-J zone, a set's own cutIds and
+│   │                     cutRunsThrough exempt; read by store.ts' cutZoneRefusal); boxJoints.test.ts.
 │   │                     Since dovetails: the box-joint KIND (`JointKind`) of cornerPlan.ts's shared planner (the corner finding, run-out,
 │   │                     region refusals and linked-Shape planning moved there unchanged); featureOf refuses a dovetailed part (`dovetails`,
 │   │                     read from the leaf dovetailModel.ts); fingerSetZone (a set's part-local zone: the drawing's box-joint tag, joint callouts)
@@ -127,8 +129,8 @@ src/
 │   │                     (the candidate test `reach` judges a lipped end `lip` back from its face), `agree` (once over every corner, end of
 │   │                     step 3a), `storedJLips` (the heights test `heightOn`: each part's J span less its STORED J lips) and `jLips` (per
 │   │                     corner in step 3a: a part's J move); CornerCopy's optional `lipsDisagree` (the J-move backstop); step 4b (`moveJ`:
-│   │                     the J faces moved exactly through resizeEnd on J, `tryResize` shared with `moveEnd`; `jStrips`/`meetsRegion`: a cut
-│   │                     or hole in a J strip refuses, no run-through exemption); `regionRun` (= depth + lip: the corner region's and
+│   │                     the J faces moved exactly through resizeEnd on J, `tryResize` shared with `moveEnd`; `jStrips`/`meetsRegion` (exported: boxJoints.ts' fingerCutInZone
+│   │                     reads it): a cut or hole in a J strip refuses, no run-through exemption); `regionRun` (= depth + lip: the corner region's and
 │   │                     cutInTheWay's run); `sigOf` appends the op's lip and the final J size, the Shape replays the J move through `flips.j`), RUN_RANK (Z, X,
 │   │                     Y: who takes the leading role), planCorners' STEP 3a (every corner's insets, side 0 then 1, before any end moves;
 │   │                     a string refuses) and step 4's inset EndOp (`far` moved `L` back into the other part, the size from that `far`,
@@ -808,7 +810,7 @@ src/
 │                     updateAngleCut / updateCurve / updateProfile through jointClearRefusal (THE store helper for the four kinds, joints on
 │                     featured parts: notClear ZONE BY ZONE over dovetailJointZones and fingerJointZones, keyed kind|id|zone, an edit refused
 │                     only for an ADDED key; dovetailMoveClear or boxMoveClear; featuredJoints.store.test.ts), addCut / updateCut (cutZoneRefusal over
-│                     dovetailCutRefusal, or fingerCutRefusal on a box-jointed part: a set's own cutIds and cutRunsThrough exempt;
+│                     dovetailCutRefusal, or boxJoints.ts' fingerCutInZone on a box-jointed part: a set's own cutIds and cutRunsThrough exempt;
 │                     boxJointProtection.test.ts), addHoleRows / updateHoleRow / addStretcher / boreLegSockets (holesZoneRefusal, holeTouchesBox;
 │                     a tenon fitted to a dovetailed leg refused too; finger zones too, boxMoveClear) — addCut, updateCut, addAngleCuts, addCurves, addProfiles and setBands
 │                     (and since joints on featured parts updateAngleCut, updateCurve and updateProfile)

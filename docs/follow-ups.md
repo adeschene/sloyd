@@ -9245,8 +9245,8 @@ Dovetailed parts have had the same rule since dovetails (nothing reached a dovet
 **662. A joinery pocket into a box-jointed part's finger zone is still allowed (inv 61).** Joinery leaves a box-jointed part's size and
 place alone but lets a pocket INTO it (inv 61, unchanged), unlike a dovetailed part (`intoDovetails`) and unlike the store's new
 protection; a mortise or dado reaching the fingers could change what `fingerSets` reads. Refine's (c) guard and Repair catch a changed
-set; Add joinery does not. The remedy would be `intoDovetails`' probe through a finger-zone twin (`fingerCutRefusal`, today private to
-`store.ts`).
+set; Add joinery does not. The remedy would be `intoDovetails`' probe through a finger-zone twin (`boxJoints.ts` `fingerCutInZone`, exported
+since the final fix wave).
 **Status:** open (ask first).
 
 **663. Order-independence tests for a lipped front and for box joints (spec §4.4, Amended JF-SD13).** §4.4 asks for

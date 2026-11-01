@@ -19,10 +19,8 @@ import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
-import { applyBoxJoints, boxJointPlan, fingerJointZones, fingerSets } from '../document/boxJoints';
+import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerJointZones, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
-import { cutRunsThrough } from '../document/cornerPlan';
-import { clippedRegion, cutsThatRemoveStock } from '../document/cuts';
 import { applyDovetails, dovetailCutRefusal, dovetailJointZones, dovetailPlan, dovetailZones } from '../document/dovetails';
 import { notClear, type JointZone } from '../document/jointClear';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
@@ -757,24 +755,7 @@ const nameOf = (doc: SloydDocument, b: Board): string => displayNames(doc).get(b
  *  (`dovetailCutRefusal`): the zone sentence; else null. */
 function cutZoneRefusal(doc: SloydDocument, b: Board, cut: Cut): string | null {
   if (hasDovetails(b)) return dovetailCutRefusal(b, cut, nameOf(doc, b));
-  return fingerCutRefusal(b, cut) ? boxMoveClear(nameOf(doc, b)) : null;
-}
-
-/** A cut (after the edit) reaching a finger set's zone: true unless it removes no stock, is one of the set's OWN cuts, or runs
- *  straight through that end along the set's `dim` (`cutRunsThrough`, as at planning). */
-function fingerCutRefusal(b: Board, cut: Cut): boolean {
-  const sets = fingerSets(b);
-  if (sets.length === 0) return false;
-  const probe = { ...b, cuts: [cut] };
-  if (cutsThatRemoveStock(probe).length === 0) return false;
-  if (sets.some((set) => set.cutIds.includes(cut.id))) return false;
-  const r = clippedRegion(probe, cut);
-  const zones = fingerJointZones(b);
-  return sets.some((set, i) => {
-    const z = zones[i]!.region;
-    const meets = (['length', 'width', 'thickness'] as const).every((x) => Math.min(r[x][1], z[x][1]) - Math.max(r[x][0], z[x][0]) > 1e-9);
-    return meets && !cutRunsThrough(probe, cut, set.dim, set.end, set.depth);
-  });
+  return fingerCutInZone(b, cut) ? boxMoveClear(nameOf(doc, b)) : null;
 }
 
 /** A hole of `rows` (new or edited, on world part `b`) touching a dovetailed end's zone (`holeTouchesBox`) or a finger set's:

@@ -1872,7 +1872,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       - **The store (a latent gap closed, spec §4.3):** before this round no add or edit path protected a box-jointed end (the probe: a
         partial rabbet across a fingered end was accepted, recognition intact; an edit of a set's own cut was accepted and broke it).
         Now, on a part with a recognised finger set and no dovetail: a stock-removing cut meeting a set's zone by more than 1e-9 refuses
-        (`fingerCutRefusal` in `cutZoneRefusal`; the set's OWN `cutIds` and a cut running straight through along the set's `dim`,
+        (`boxJoints.ts` `fingerCutInZone` in `cutZoneRefusal`; the set's OWN `cutIds` and a cut running straight through along the set's `dim`,
         `cutRunsThrough`, exempt), and a hole touching one refuses (`holesZoneRefusal`: hole rows, Add stretcher, Bore leg sockets),
         both with `boxMoveClear` (`<part> has box joints at that end — keep other features clear of the joint.`), judged on the
         after-state as dovetails' are (fu 661); the four kinds through `jointClearRefusal` (inv 62's Featured clause: zone by zone, an

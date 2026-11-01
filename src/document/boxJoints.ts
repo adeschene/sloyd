@@ -10,7 +10,7 @@ import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, planCorners, unevenMargins, writeCorners, type CornerCopy, type CornerEnd, type EndFlips, type JointKind,
+  RUN_RANK, cutRunsThrough, meetsRegion, planCorners, unevenMargins, writeCorners, type CornerCopy, type CornerEnd, type EndFlips, type JointKind,
 } from './cornerPlan';
 import {
   BOX_NO_CORNER, BOX_WIDTH_POSITIVE, boxContainers, boxCutInTheWay, boxFeatureInTheWay, boxHeights, boxHoleInTheWay, boxIgnored, boxJointedLines,
@@ -117,6 +117,21 @@ export function fingerSetZone(b: Pick<Board, Dimension>, set: Pick<FingerSet, 'd
  *  zone over the WHOLE J (`span` dropped: the refusal zone, as inv 62's, never the narrowed tag zone), no slab. */
 export function fingerJointZones(b: Board): JointZone[] {
   return fingerSets(b).map((set) => ({ region: fingerSetZone(b, { ...set, span: undefined }), slab: null, dim: set.dim, end: set.end }));
+}
+
+/** A cut (after an add or edit) reaching a finger set's zone (box joints on featured parts, spec §4.3): true unless it removes
+ *  no stock, is one of the set's OWN cuts (fu 658), or runs straight through that end along the set's `dim`
+ *  (`cutRunsThrough`, as at planning). Judged by the corner planner's own `meetsRegion` over each set's WHOLE-J zone
+ *  (`fingerSetZone`, `span` dropped, as `fingerJointZones`): the store's `cutZoneRefusal` reads it, nobody re-derives it. */
+export function fingerCutInZone(b: Board, cut: Cut): boolean {
+  const sets = fingerSets(b);
+  if (sets.length === 0) return false;
+  const probe = { ...b, cuts: [cut] };
+  if (cutsThatRemoveStock(probe).length === 0) return false;
+  if (sets.some((set) => set.cutIds.includes(cut.id))) return false;
+  const r = clippedRegion(probe, cut);
+  return sets.some((set) => meetsRegion(r, fingerSetZone(b, { ...set, span: undefined }))
+    && !cutRunsThrough(probe, cut, set.dim, set.end, set.depth));
 }
 
 /** Every finger set on the board, in the order length min, length max, width min, width max. */
