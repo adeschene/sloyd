@@ -7955,8 +7955,8 @@ sockets. Built with subagents, 7 code tasks and the records (`614fb5ec..d5998780
   prunes a link whose row is gone, in the same undo entry. The Holes panel got a `Takes` block, Hardware shows read-only link lines, and the Plans
   sheet got a Hardware table (`Hardware | Count | Used by`, no packs or prices: the user's ruling 2026-11-01). Inv 55 is the only invariant
   changed ("Hardware is typed, never derived from holes" became the linked rule); the document version is 36 so a v35 build refuses the file.
-- **The copyBoard ruling (Task 4).** A plain copy re-mints its hole ids, which would have orphaned its links and let `edit()` prune them; the
+- **The copyBoard ruling (Task 4; the controller's ruling during the build).** A plain copy re-mints its hole ids, which would have orphaned its links and let `edit()` prune them; the
   copy rewrites its links to its new hole ids instead (spec §6 amended at build).
 - **The per-hole field's wording.** The shared count field shows `Must be at least 1` for 0, exactly as Hardware's existing count field does;
-  the user's ruling was to keep one wording rather than add a second refusal text.
+  the controller (Claude) ruled during the build to keep one wording rather than add a second refusal text.
 - **Residue.** fu 665 (auto-link from presets), 666 (one per N holes), 667 (keyed Plans balloons), beside 405 and 407.
