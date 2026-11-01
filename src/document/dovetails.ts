@@ -187,12 +187,25 @@ export function dovetailZones(b: Board): Region[] {
   return out;
 }
 
-/** One dovetail's zone (`dovetailZones`' rule); the drawing tags a built dovetail's edges by it (joint callouts spec §5).
+/** One dovetail's zone (`dovetailZones`' rule); the drawing tags a built dovetail's edges by it (joint callouts spec §5),
+ *  narrowed on J for an entry with plain margins (`dovetailTagZone`).
  *  A lipped pins entry's runs `depth + lip` back (`dovetailRun`, lipped fronts spec §3.4): the joint and the end rabbet. */
 export function dovetailZone(b: Pick<Board, Dimension>, d: Dovetail): Region {
   const r: Region = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] };
   const run = dovetailRun(d);
   r[d.dim] = d.end === 'min' ? [0, run] : [b[d.dim] - run, b[d.dim]];
+  return r;
+}
+
+/** One dovetail's TAG zone (uneven corners spec §3.6): the zone the drawing tags its edges by. An entry with plain margins
+ *  (Hi's, on an uneven corner) is `dovetailZone` with J narrowed to `dovetailSpan`, so its plain wood's edges are never
+ *  tagged as the dovetail; every other entry's IS `dovetailZone` (even a J-lipped one, whose span is narrowed by its lips:
+ *  its J strips tag the lips, and its end zone stays whole J, as before). The refusal zones (`dovetailZone`, `dovetailZones`)
+ *  stay whole J (§3.2). */
+export function dovetailTagZone(b: Pick<Board, Dimension | 'dovetails'>, d: Dovetail): Region {
+  const r = dovetailZone(b, d);
+  if (d.plainMin === undefined && d.plainMax === undefined) return r;
+  r[jointLineOf(d.dim)] = dovetailSpan(b, d);
   return r;
 }
 

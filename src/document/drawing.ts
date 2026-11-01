@@ -14,7 +14,7 @@ import { BAND_SIDES, bandFaults, glueLines, sameSide } from './banding';
 import { faceOutline, sideStretch } from './profilePath';
 import { leanMap, leans } from './lean';
 import { builtTenons, endCutOf, hasTenons, onTenonSurface, tenonHolding, tenonOfViewCurve } from './roundTenons';
-import { builtDovetails, dovetailJRabbetSource, dovetailJStrips, dovetailZone, jointLineOf } from './dovetails';
+import { builtDovetails, dovetailJRabbetSource, dovetailJStrips, dovetailTagZone, jointLineOf } from './dovetails';
 import { fingerSets, fingerSetZone } from './boxJoints';
 import type { Region } from './types';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
@@ -228,7 +228,8 @@ function bandTag(planes: readonly BandPlane[], p: readonly number[], q: readonly
   return undefined;
 }
 
-/** A joint's zone on paper (joint callouts spec §5): a BUILT dovetail's or a recognised finger set's part-local zone, its
+/** A joint's zone on paper (joint callouts spec §5): a BUILT dovetail's (`dovetailTagZone`: its plain wood left out, uneven
+ *  corners spec §3.6) or a recognised finger set's part-local zone, its
  *  tag, and the stock-removing rectangular cuts that are NOT the joint's (a finger set's own notches are `cutIds`; no cut is a
  *  dovetail's): an edge on one of those is that cut's (a drawer-bottom groove through the joint, inv 62's `cutRunsThrough`),
  *  never the joint's (final review #1). Read off the STORED part (`builtDovetails`, `fingerSets` judge it); a part with no
@@ -241,7 +242,7 @@ function jointZones(b: Board): JointZone[] {
   const othersThan = (own: ReadonlySet<string>) => cuts.filter((c) => !own.has(c.id)).map((c) => clippedRegion(b, c));
   const out: JointZone[] = built.length ? (() => {
     const others = othersThan(new Set());
-    const zones = built.map((d) => ({ zone: dovetailZone(b, d), tag: featureTag(b.id, 'dovetail', d.id), others }));
+    const zones = built.map((d) => ({ zone: dovetailTagZone(b, d), tag: featureTag(b.id, 'dovetail', d.id), others }));
     // Lips on the edges (lipped fronts spec §3.4): each J strip, after the end zones, under the J rabbets' source entry's tag.
     const src = dovetailJRabbetSource(b);
     if (src) {

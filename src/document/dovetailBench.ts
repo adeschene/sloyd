@@ -48,9 +48,12 @@ export interface DovetailBench { key: string; ends: 'one' | 'both'; tail: BenchF
  *  is in it (it decides H), `end` is not (two equal ends are one drawing). A half-blind end's `lap` is in it (half-blind
  *  spec §5.2's builder check: else a through and a half-blind end of one depth would merge into one `both ends` bench); a
  *  through end adds nothing. A lipped end's `lip` is in it too (lipped fronts spec §5, Task 6): a lipped and a
- *  half-blind end of one depth and lap are two drawings. The height is the ONE J span's length (`benchHeight`). */
+ *  half-blind end of one depth and lap are two drawings. The height is the ONE J span's length (`benchHeight`). An uneven
+ *  end's plain margins are in it too, each only when present (uneven corners spec §5.2): an uneven end never merges with an
+ *  even one, nor with one whose plain wood lies on the other edge, into `both ends`; an even end's key is as before. */
 const layoutKey = (b: Board, d: Dovetail) =>
-  [d.dim, benchHeight(b, d), d.count, d.slope, d.pin, d.depth, ...(d.lap === undefined ? [] : [`lap=${d.lap}`]), ...(d.lip === undefined ? [] : [`lip=${d.lip}`])].map(String).join('|');
+  [d.dim, benchHeight(b, d), d.count, d.slope, d.pin, d.depth, ...(d.lap === undefined ? [] : [`lap=${d.lap}`]), ...(d.lip === undefined ? [] : [`lip=${d.lip}`]),
+    ...(d.plainMin === undefined ? [] : [`plainMin=${d.plainMin}`]), ...(d.plainMax === undefined ? [] : [`plainMax=${d.plainMax}`])].map(String).join('|');
 
 /** A figure's height `H`: the ONE J span's length (`dovetailSpan`, lipped fronts spec §3.5) — `b[J]` exactly on a part without
  *  J lips. The figure's bounds stay figure-local (from 0), never offset by the span's start. */
