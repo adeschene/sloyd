@@ -206,19 +206,18 @@ export function defaultFingerWidth(thinner: number, units: Units): number {
 }
 
 /**
- * Uneven corners spec §4.2 (plan Global Constraints, `w′`): the widest width `w − n·g` (`n = 1, 2, …`; `g` the drag grid,
- * `snapStep`, 1 mm in metric) not below 1/4" (6 mm) whose layout over `H` has an ODD count, or null when none does. Counted
- * in grid steps, so a width on the grid gives a width on the grid exactly (metric stored as `k / 25.4`, as
- * `defaultFingerWidth`); a typed width within 1e-6 of a grid step counts as that step.
+ * Uneven corners spec §4.2 (`w′`; the spec governs over the plan's literal `w − n·g`, controller ruling, Task 8 review):
+ * the nearest GRID width strictly below the typed `w` (`snapStep`, 1 mm in metric), then each grid width below it down to
+ * 1/4" (6 mm), the first whose layout over `H` has an ODD count, or null when none does. Counted in whole grid steps, so the
+ * width checked is exactly the width the sentence prints (metric stored as `k / 25.4`, as `defaultFingerWidth`); a typed
+ * width within 1e-6 of a grid step counts as that step.
  */
 export function oddFingerWidth(H: number, w: number, units: Units): number | null {
   const metric = units.display === 'metric-mm';
   const perInch = metric ? 25.4 : 1 / snapStep(units);
   const least = metric ? 6 : 0.25 * perInch;
-  const steps = w * perInch;
-  const from = Math.abs(steps - Math.round(steps)) <= 1e-6 ? Math.round(steps) : steps;
-  for (let n = 1; from - n >= least - EPS; n += 1) {
-    const c = (from - n) / perInch;
+  for (let k = Math.ceil(w * perInch - 1e-6) - 1; k >= least; k -= 1) {
+    const c = k / perInch;
     const l = fingerLayout(H, c);
     if (l !== null && l.count % 2 === 1) return c;
   }

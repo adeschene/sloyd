@@ -1,6 +1,6 @@
 import { createBoard, createDocument, flatDocument } from './document';
 import {
-  applyBoxJoints, boxJointPlan, defaultFingerWidth, fingerLayout, fingerSetAt, fingerSets, fingerSetZone, notchCuts, segment,
+  applyBoxJoints, boxJointPlan, defaultFingerWidth, fingerLayout, oddFingerWidth, fingerSetAt, fingerSets, fingerSetZone, notchCuts, segment,
   type BoxJointOptions, type BoxJointPlan, type FingerLayout, type FingerSet,
 } from './boxJoints';
 import { BOX_NO_CORNER, BOX_WIDTH_POSITIVE } from './boxJointText';
@@ -1504,6 +1504,13 @@ describe('uneven: the planner (uneven-corners spec §4.1, §4.2)', () => {
         expectDrawer(applyBoxJoints(doc, p), w, false);
       });
 
+    it('an OFF-grid typed width: the suggestion is a grid width, the one checked (3-1/2" at 0.6": try 1/2")', () => {
+      // 0.6" is 9.6/16: the nearest grid width below is 9/16, which at 3-1/2" is 6 fingers (a 1/8" sliver merged), so 8/16.
+      expect([fingerLayout(3.5, 0.6)!.count, fingerLayout(3.5, 9 / 16)!.count, fingerLayout(3.5, 0.5)!.count]).toEqual([6, 6, 7]);
+      expectRefusal(unevenDrawer(3.5, 0, 0.5), DRAWER_IDS,
+        'Front and Side left need an odd number of fingers, so Front can hold Side left\'s fingers at both edges; try 1/2" fingers.', { width: 0.6 });
+    });
+
     it('an even corner keeps an even count (the 2026-10-27 ruling unchanged there)', () => {
       expect(ok(plan(docOf(drawerParts('butt', { h: 5.5 })), DRAWER_IDS, 0.75)).corners[0]!.layout.count).toBe(8);
     });
@@ -1546,6 +1553,36 @@ describe('uneven: the planner (uneven-corners spec §4.1, §4.2)', () => {
       expect([fingerAtTop(b, 'b', 'l'), fingerAtTop(b, 'l', 'b')]).toEqual([true, false]);
       expectComplementary(b, 'b', 'l');
       expectComplementary(b, 'b', 'r');
+    });
+  });
+
+  describe('oddFingerWidth (spec §4.2: the nearest grid width below the typed one with an odd count)', () => {
+    const mm = (v: number) => v / 25.4;
+    it('on the grid: the next step down, then down until odd', () => {
+      // 5-1/2" at 3/4": 11/16 is exactly 8 fingers (even), 5/8" is 9.
+      expect([fingerLayout(5.5, 11 / 16)!.count, fingerLayout(5.5, 5 / 8)!.count]).toEqual([8, 9]);
+      expect(oddFingerWidth(5.5, 0.75, IMPERIAL)).toBe(5 / 8);
+    });
+    it('off the grid: 0.7" (11.2 steps) starts at 11/16, a grid width, and the count there is odd', () => {
+      // 4-5/16" at 11/16": 6 full and a 3/16" leftover (≥ w/4), 7 fingers.
+      expect(fingerLayout(4.3125, 11 / 16)!.count).toBe(7);
+      expect(oddFingerWidth(4.3125, 0.7, IMPERIAL)).toBe(11 / 16);
+      // 3-1/2" at 0.6" (9.6 steps): 9/16 is 6 fingers, so 1/2".
+      expect(oddFingerWidth(3.5, 0.6, IMPERIAL)).toBe(0.5);
+    });
+    it('the floor: nothing below 1/4" (6 mm) is tried, so null', () => {
+      expect(oddFingerWidth(1.5, 0.25, IMPERIAL)).toBeNull();
+      expect(fingerLayout(2.5, 0.25)!.count).toBe(10);
+      expect(oddFingerWidth(2.5, 5 / 16, IMPERIAL)).toBeNull();
+      expect(oddFingerWidth(mm(60), mm(6), METRIC)).toBeNull();
+      // 60 mm at 6 mm is 10 fingers (even): 7 mm typed tries 6 mm only.
+      expect(fingerLayout(mm(60), mm(6))!.count).toBe(10);
+      expect(oddFingerWidth(mm(60), mm(7), METRIC)).toBeNull();
+    });
+    it('metric: exactly k / 25.4 (140 mm at 12 mm: 11 mm, 13 fingers)', () => {
+      expect(oddFingerWidth(mm(140), 12 / 25.4, METRIC)).toBe(11 / 25.4);
+      // Off the grid in mm: 12.4 mm starts at 12 mm (12 fingers, even), then 11.
+      expect(oddFingerWidth(mm(140), mm(12.4), METRIC)).toBe(11 / 25.4);
     });
   });
 
