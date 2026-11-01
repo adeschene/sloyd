@@ -13,6 +13,7 @@ import { formatLength } from '../units/length';
 import { DimensionField } from './DimensionField';
 import { Popover } from './Popover';
 import { curveEditRefusal, holeRefusal, optionReason, refusalFor, PROFILE_REFUSAL } from './curveRefusal';
+import { clearPlacement, jointZones } from '../document/jointOverlap';
 import type { Control, Draft } from './curveRefusal';
 
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
@@ -393,6 +394,7 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
 /** The Profiles section (edge profiles spec §3): one row per stored profile, and + Add profile ▾. */
 export function Profiles({ board: stored }: { board: Board }) {
   const addProfiles = useStore((s) => s.addProfiles);
+  const bandTypes = useStore((s) => s.doc.bandTypes);
   const board = geometryBoard(stored);
   const units = useStore((s) => s.doc.units);
   // The store's refusal of an Add (dovetails spec §3.6), the section's alert; retired by any change to the part (TenonEnd).
@@ -414,8 +416,15 @@ export function Profiles({ board: stored }: { board: Board }) {
   const rows = stored.profiles;
   // Each kind on the FIRST preset edge its default fits (spec I1); withheld only when none does. Judged once per stored part
   // and units, not per render (a resize drag renders every frame; up to 8 edges × 5 kinds).
+  // On a corner-jointed part (JF-SD14), the first FITTING edge the store would take (`clearPlacement`, the store's own decider,
+  // judged on the stored part); none clear, the first fitting edge (refused on Add as before). A plain part: the first fit.
+  const jointed = jointZones(stored).length > 0;
   const items = useMemo(() => PROFILE_KINDS.flatMap((kind) => {
-    for (const edge of PRESET_EDGES) {
+    const edges = jointed
+      ? [clearPlacement(stored, bandTypes, PRESET_EDGES.filter((e) => { const c = defaultProfile(board, kind, e); return !!profileFields(c) && fits(c); }),
+        (b, e) => ({ ...b, profiles: [...b.profiles, { ...profileOf(defaultProfile(board, kind, e))!, id: '__preset0' }] }))].filter((e) => e !== undefined)
+      : PRESET_EDGES;
+    for (const edge of edges) {
       const c = defaultProfile(board, kind, edge);
       const d = profileFields(c);
       if (!d || !fits(c)) continue;
@@ -427,7 +436,7 @@ export function Profiles({ board: stored }: { board: Board }) {
       return [{ label: KIND_LABEL[kind], detail: `${size}, ${where}`, run: () => setError(addProfiles(stored.id, [profileOf(c)!])) }];
     }
     return [];
-  }), [stored, units, addProfiles]); // eslint-disable-line react-hooks/exhaustive-deps -- board, f and fits derive from stored and units
+  }), [stored, units, addProfiles, bandTypes]); // eslint-disable-line react-hooks/exhaustive-deps -- board, f, fits and jointed derive from stored and units
   return (
     <>
       <h3>Profiles{rows.length > 0 && <span className="h3-count"> · {rows.length}</span>}</h3>

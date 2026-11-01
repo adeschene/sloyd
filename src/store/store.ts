@@ -21,8 +21,8 @@ import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerJointZones, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
-import { applyDovetails, dovetailCutRefusal, dovetailJointZones, dovetailPlan, dovetailZones } from '../document/dovetails';
-import { notClear, type JointZone } from '../document/jointClear';
+import { applyDovetails, dovetailCutRefusal, dovetailPlan, dovetailZones } from '../document/dovetails';
+import { addedJointHit } from '../document/jointOverlap';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
 import { displayNames } from '../document/tree';
@@ -773,23 +773,15 @@ function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[]
   return touches ? boxMoveClear(nameOf(doc, b)) : null;
 }
 
-/** The joint zones a part's other features must stay clear of (joints on featured parts spec §3.1): the ONE extension point.
- *  Each is tagged with its joint kind, which keys the hit and picks the sentence. */
-const jointZones = (b: Board): { z: JointZone; box: boolean }[] =>
-  [...dovetailJointZones(b).map((z) => ({ z, box: false })), ...fingerJointZones(b).map((z) => ({ z, box: true }))];
-
 /** Joints on featured parts (spec §4.2): `after` (world part `before` with an angle cut, curve, profile or band added or
- *  changed) has a feature not clear of one of the joint's zones (`notClear`, the ONE predicate) that `before` did not meet
- *  THERE: judged zone by zone and keyed by kind, id and zone, so a kept overlap at one end can be edited (deeper into the SAME
- *  zone) but not stretched to reach another end's joint. The zone sentence; else null. The ONE store helper for these four
- *  kinds; `cutZoneRefusal` and `holesZoneRefusal` stay for cuts and holes. */
+ *  changed) has a feature not clear of one of the joint's zones that `before` did not meet THERE (`addedJointHit`, the ONE
+ *  decider, `jointOverlap.ts`: zone by zone, keyed by kind, id and zone). Its zone sentence, `dovetailMoveClear` or
+ *  `boxMoveClear`; else null. The ONE store helper for these four kinds; `cutZoneRefusal` and `holesZoneRefusal` stay for
+ *  cuts and holes. */
 function jointClearRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
-  if (jointZones(after).length === 0) return null;
-  const keys = (b: Board) => new Set(jointZones(b).flatMap(({ z, box }, i) => notClear(b, [z], doc.bandTypes).map((n) => `${box ? 'box' : 'dovetail'}|${n.kind}|${n.id}|${i}`)));
-  const was = keys(before);
-  const hit = [...keys(after)].find((k) => !was.has(k));
-  if (!hit) return null;
-  return hit.startsWith('box|') ? boxMoveClear(nameOf(doc, after)) : dovetailMoveClear(nameOf(doc, after));
+  const hit = addedJointHit(before, after, doc.bandTypes);
+  if (hit === null) return null;
+  return hit === 'box' ? boxMoveClear(nameOf(doc, after)) : dovetailMoveClear(nameOf(doc, after));
 }
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */

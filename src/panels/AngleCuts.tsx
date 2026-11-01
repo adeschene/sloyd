@@ -5,6 +5,8 @@ import {
   defaultMiter, defaultMiterPair, defaultTaper, defaultTaperFaces, miterCut, miterDegrees, miterFields, miterRatio, taperCut, taperFields, TAPER_FOUR, TAPER_TWO,
 } from '../document/document';
 import { angleLine } from '../document/angleText';
+import { mirrorAngleCut } from '../document/angleCuts';
+import { clearPlacement, jointDims } from '../document/jointOverlap';
 import type { AngleCut, BevelFields, Board, ChamferFields, CutFrom, Dimension, MiterFields } from '../document/document';
 import { DimensionField } from './DimensionField';
 import { AngleField } from './AngleField';
@@ -246,7 +248,13 @@ export function AngleCuts({ board }: { board: Board }) {
   // part AS IT WAS (RoundTenons' TenonEnd): any change to the part object retires it; a refused Add leaves it untouched.
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [board]);
-  const addAngleCuts = (id: string, cuts: Parameters<typeof addAngleCutsAction>[1]) => setError(addAngleCutsAction(id, cuts));
+  const bandTypes = useStore((s) => s.doc.bandTypes);
+  // A preset on a corner-jointed part (JF-SD14): its default placement, or else its mirror along a jointed dim (the miter at
+  // the free end) when that is the first the store would take (`clearPlacement`, the store's own decider); none clear, the
+  // default, which the store refuses as before. Decided at click time; a plain part's presets are exactly as before.
+  const addAngleCuts = (id: string, cuts: Parameters<typeof addAngleCutsAction>[1]) => setError(addAngleCutsAction(id, clearPlacement(board, bandTypes,
+    [cuts, ...jointDims(board).map((d) => cuts.map((c) => mirrorAngleCut(c as AngleCut, d)))],
+    (b, cs) => ({ ...b, angleCuts: [...b.angleCuts, ...cs.map((c, i) => ({ ...c, id: `__preset${i}` }) as AngleCut)] }))));
   const units = useStore((s) => s.doc.units);
   const raised = defaultRaisedPanel(board);
   // The menu's lengths read the project's units (presets minors 3); imperial formats as written before, `1/4"`.

@@ -7,6 +7,9 @@
  * meeting the end zone AND a strip is one line. A swept profile with no path counts as meeting every zone (`notClear`), so it
  * is listed at every jointed end: never under-reported.
  *
+ * Also the store's ADDED-hit decider (`addedJointHit`, spec §4.2, JF-SD4) over every joint zone of a part (`jointZones`), and
+ * the Add presets' placement on a corner-jointed part (`clearPlacement`, JF-SD14), which asks that same decider.
+ *
  * Its own leaf, not `jointClear.ts`: that module imports neither zone home (`dovetails.ts`, `boxJoints.ts` import it).
  */
 import type { BandType, Board, CutFrom, Dimension } from './types';
@@ -44,3 +47,36 @@ export const boxOverlapNotes = (b: Board, bandTypes: readonly BandType[]): strin
 export function jointOverlapNotes(b: Board, bandTypes: readonly BandType[]): { dovetails: string[]; box: string[] } {
   return { dovetails: dovetailOverlapNotes(b, bandTypes), box: boxOverlapNotes(b, bandTypes) };
 }
+
+/** The joint zones a part's other features must stay clear of (spec §3.1): every dovetail zone (`dovetailJointZones`, J strips
+ *  included), then every finger set's (`fingerJointZones`), each tagged with its joint kind. The ONE extension point. */
+export const jointZones = (b: Board): { z: JointZone; box: boolean }[] =>
+  [...dovetailJointZones(b).map((z) => ({ z, box: false })), ...fingerJointZones(b).map((z) => ({ z, box: true }))];
+
+/** Spec §4.2 (JF-SD4): `after` (`before` with an angle cut, curve, profile or band added or changed) has a feature not clear of
+ *  one of the joint's zones (`notClear`) that `before` did not meet THERE — judged zone by zone, keyed by kind, id and zone, so a
+ *  kept overlap at one end can go deeper into the SAME zone but not reach another end's joint. The kind of the first such
+ *  zone's joint, or null. The store's `jointClearRefusal` words it; the Add presets' `clearPlacement` asks it. */
+export function addedJointHit(before: Board, after: Board, bandTypes: readonly BandType[]): 'box' | 'dovetail' | null {
+  if (jointZones(after).length === 0) return null;
+  const keys = (b: Board) => new Set(jointZones(b).flatMap(({ z, box }, i) => notClear(b, [z], bandTypes).map((n) => `${box ? 'box' : 'dovetail'}|${n.kind}|${n.id}|${i}`)));
+  const was = keys(before);
+  const hit = [...keys(after)].find((k) => !was.has(k));
+  return hit === undefined ? null : hit.startsWith('box|') ? 'box' : 'dovetail';
+}
+
+/** The distinct dims of `b`'s joint zones, in zone order: the dims an Add preset is mirrored along (`clearPlacement`). */
+export const jointDims = (b: Board): Dimension[] => [...new Set(jointZones(b).map(({ z }) => z.dim))];
+
+/**
+ * An Add preset's placement on a corner-jointed part (final review item 2, JF-SD14): the FIRST of `candidates` (the preset's
+ * default placement, then its mirrors along `jointDims` — flag flips, inv 44: the miter at the other end, the other corner)
+ * whose add the store would take (`addedJointHit` on `add(b, candidate)`, the store's own decider, never a re-derived test);
+ * none clear, the default (`candidates[0]`), which the store then refuses as before. A part with no joint zones gets the
+ * default untouched, so a plain part's presets are byte for byte as before.
+ */
+export function clearPlacement<T>(b: Board, bandTypes: readonly BandType[], candidates: readonly T[], add: (b: Board, c: T) => Board): T {
+  if (candidates.length <= 1 || jointZones(b).length === 0) return candidates[0]!;
+  return candidates.find((c) => addedJointHit(b, add(b, c), bandTypes) === null) ?? candidates[0]!;
+}
+
