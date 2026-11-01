@@ -292,8 +292,13 @@ export type { Section, SectionAxis, SectionCap } from './section';
  * shared span — the sockets or tails stretch past the shorter part and no longer meet it — and the next autosave loses the
  * margins for good. So a v35 file must be refused by a v34 build. A margin that is not finite and > 1e-9 drops the ENTRY (the
  * part is kept); a well-formed faulted one (beside J lips) is kept.
+ *
+ * v36 (hardware-from-holes spec §3.3): `HardwareUse.row` on a part's (Board or Shape) hardware entry, naming one of its OWN hole
+ * rows (count per hole); document-level, no step. An entry whose `row` is not a non-empty string naming a row of the same
+ * part (a Shape's against the Shape's holes) is dropped; a definition's or the project's list never carries `row`. Harm a v35
+ * build would do: it reads a link as a typed per-hole count and may replace a typed entry, a silent wrong count.
  */
-export const CURRENT_VERSION = 35;
+export const CURRENT_VERSION = 36;
 
 export class DocumentError extends Error {
   /**
@@ -920,16 +925,21 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
   return dedupeNames(out);
 }
 
-/** A holder's hardware (hardware spec §2.2): an entry whose count is not an integer in [1, HARDWARE_COUNT_MAX], or whose
+/** A holder's hardware (hardware spec §2.2; links, schema 36): an entry whose count is not an integer in [1, HARDWARE_COUNT_MAX], or whose
  *  type names no hardware type, is dropped; one per type (the first wins), canonical order. */
-function validateHardware(raw: unknown, typeIds: ReadonlySet<string>): HardwareUse[] {
+function validateHardware(raw: unknown, typeIds: ReadonlySet<string>, rowIds?: ReadonlySet<string>): HardwareUse[] {
   if (!Array.isArray(raw)) return [];
   const out: HardwareUse[] = [];
   for (const item of raw) {
     const u = item as Record<string, unknown> | null;
     if (!u || typeof u.type !== 'string' || !typeIds.has(u.type)) continue;
     if (typeof u.count !== 'number' || !Number.isInteger(u.count) || u.count < 1 || u.count > HARDWARE_COUNT_MAX) continue;
-    out.push({ type: u.type, count: u.count });
+    // Schema 36 (hardware-from-holes spec §3.3): `row` names one of the part's OWN hole rows. A malformed or dangling one
+    // drops the ENTRY; with no `rowIds` (a definition's or the project's list) any `row` drops it. An absent row stays absent.
+    if (u.row !== undefined) {
+      if (!rowIds || typeof u.row !== 'string' || !u.row || !rowIds.has(u.row)) continue;
+      out.push({ type: u.type, count: u.count, row: u.row });
+    } else out.push({ type: u.type, count: u.count });
   }
   return canonicalHardware(out);
 }
@@ -1167,7 +1177,9 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const storedProfiles = validateProfiles(b.profiles, ids, fields);
   const curves = allCurves.filter((c) => !profileOf(c));
   const moved = allCurves.flatMap((c) => { const p = profileOf(c); return p ? [{ id: c.id, ...p }] : []; });
-  return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes: validateHoleRows(b.holes), curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}) } };
+  // Holes validate FIRST: a hardware link resolves against these rows' final ids (takeId keeps the FIRST of a duplicate).
+  const holes = validateHoleRows(b.holes);
+  return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes, curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds, new Set(holes.map((r) => r.id))), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}) } };
 }
 
 /**

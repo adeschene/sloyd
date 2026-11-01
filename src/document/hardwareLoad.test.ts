@@ -13,14 +13,14 @@ const types = (list: object[]) => migrateDocument(raw({ hardwareTypes: list })).
 const typesNoJson = (list: object[]) => migrateDocument({ ...raw({}), hardwareTypes: list }).hardwareTypes;
 
 describe('loading schema 20 (hardware spec §2.3)', () => {
-  it('this build writes 35', () => expect(CURRENT_VERSION).toBe(35));
+  it('this build writes 36', () => expect(CURRENT_VERSION).toBe(36));
 
   it('a v19 document with no hardware fields loads empty everywhere', () => {
     const r = raw({ boards: [part(), users('u1'), users('u2')], shapes: [{ ...createBoard({ id: 's1' }) }], instances: [{ id: 'i1', name: 'A', definition: 'd1', position: [0, 0, 0], rotation: 0 }], definitions: [{ id: 'd1', boards: [part({ id: 'x' })], instances: [] }] });
     for (const o of [r, ...r.boards, ...r.shapes, ...r.definitions]) delete o.hardware;
     delete r.hardwareTypes;
     const d = migrateDocument(r);
-    expect(d.version).toBe(35);
+    expect(d.version).toBe(36);
     expect(d.hardwareTypes).toEqual([]);
     expect(d.hardware).toEqual([]);
     expect(board0(d).hardware).toEqual([]);
@@ -79,5 +79,45 @@ describe('loading schema 20 (hardware spec §2.3)', () => {
       expect(board0(migrateDocument(raw({ hardwareTypes: [type({ packSize: 0 })], boards: [part({ hardware: [{ type: 'h1', count: 1 }] })] }))).hardware).toEqual([]));
   });
 
-  it('refuses a document newer than the current version', () => expect(() => migrateDocument(raw({ version: 36 }))).toThrow(DocumentError));
+  it('refuses a document newer than the current version', () => expect(() => migrateDocument(raw({ version: 37 }))).toThrow(DocumentError));
+});
+
+describe('loading schema 36: hardware links to a part\'s own rows (hardware-from-holes spec §3.3)', () => {
+  const row = (id: string) => ({ id, face: 'width', along: 'length', from: 'min', alongFrom: 'min', acrossFrom: 'min', diameter: 0.25, depth: 'through', count: 3, station: 1, pitch: 2, inset: 1 });
+  const v = (over: object) => raw({ version: 36, hardwareTypes: TYPES, ...over });
+  const hw = (b: Board) => b.hardware;
+  it('a v36 part keeps a link to its own row', () =>
+    expect(hw(board0(migrateDocument(v({ boards: [part({ holes: [row('r1')], hardware: [{ type: 'h1', count: 2, row: 'r1' }] })] }))))).toEqual([{ type: 'h1', count: 2, row: 'r1' }]));
+  it('a link naming no row of the part is dropped', () =>
+    expect(hw(board0(migrateDocument(v({ boards: [part({ holes: [row('r1')], hardware: [{ type: 'h1', count: 2, row: 'zz' }, { type: 'h2', count: 1 }] })] }))))).toEqual([{ type: 'h2', count: 1 }]));
+  it('a non-string or empty row drops the entry', () => {
+    const bad = [5, '', null, {}, true].map((r) => ({ type: 'h1', count: 1, row: r }));
+    expect(hw(board0(migrateDocument(v({ boards: [part({ holes: [row('r1')], hardware: bad })] }))))).toEqual([]);
+  });
+  it('a row on a definition\'s or the project\'s list drops the entry', () => {
+    const d = migrateDocument(v({ hardware: [{ type: 'h1', count: 1, row: 'r1' }, { type: 'h2', count: 1 }], instances: [{ id: 'i1', name: 'A', definition: 'd1', position: [0, 0, 0], rotation: 0 }], definitions: [{ id: 'd1', boards: [part({ id: 'x', holes: [row('r1')] })], instances: [], hardware: [{ type: 'h1', count: 1, row: 'r1' }] }] }));
+    expect(d.hardware).toEqual([{ type: 'h2', count: 1 }]);
+    expect(d.definitions[0]!.hardware).toEqual([]);
+  });
+  it('a duplicate (type,row) keeps the first', () =>
+    expect(hw(board0(migrateDocument(v({ boards: [part({ holes: [row('r1')], hardware: [{ type: 'h1', count: 2, row: 'r1' }, { type: 'h1', count: 7, row: 'r1' }] })] }))))).toEqual([{ type: 'h1', count: 2, row: 'r1' }]));
+  it('typed before linked, then by row', () =>
+    expect(hw(board0(migrateDocument(v({ boards: [part({ holes: [row('r1'), row('r2')], hardware: [{ type: 'h1', count: 1, row: 'r2' }, { type: 'h1', count: 1, row: 'r1' }, { type: 'h1', count: 4 }] })] }))))).toEqual([{ type: 'h1', count: 4 }, { type: 'h1', count: 1, row: 'r1' }, { type: 'h1', count: 1, row: 'r2' }]));
+  it('a typed entry gains no row key', () =>
+    expect('row' in hw(board0(migrateDocument(v({ boards: [part({ hardware: [{ type: 'h1', count: 1 }] })] }))))[0]!).toBe(false));
+  it('a Shape\'s link resolves against the Shape\'s rows', () => {
+    const d = migrateDocument(v({ boards: [users('u1'), users('u2')], shapes: [{ ...createBoard({ id: 's1' }), holes: [row('r1')], hardware: [{ type: 'h1', count: 2, row: 'r1' }, { type: 'h2', count: 2, row: 'nope' }] } as Shape] }));
+    expect(d.shapes[0]!.hardware).toEqual([{ type: 'h1', count: 2, row: 'r1' }]);
+  });
+  it('a duplicate hole id (inv 33) leaves the link on the FIRST row', () => {
+    const b = board0(migrateDocument(v({ boards: [part({ holes: [row('r1'), row('r1')], hardware: [{ type: 'h1', count: 2, row: 'r1' }] })] })));
+    expect(b.holes).toHaveLength(2);
+    expect(b.holes[0]!.id).toBe('r1');
+    expect(b.holes[1]!.id).not.toBe('r1');
+    expect(hw(b)).toEqual([{ type: 'h1', count: 2, row: b.holes[0]!.id }]);
+  });
+  it('CURRENT_VERSION is 36; a v37 file is refused', () => {
+    expect(CURRENT_VERSION).toBe(36);
+    expect(() => migrateDocument(v({ version: 37 }))).toThrow(DocumentError);
+  });
 });
