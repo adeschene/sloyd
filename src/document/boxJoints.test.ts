@@ -18,6 +18,7 @@ import { BUILT_IN_BAND_ID, withBands } from './bandModel';
 import { leans } from './lean';
 import { refaceFromEnd } from './resizeEnd';
 import { findTenons } from './tenons';
+import { plannedNotches, plannedWidths, branchOf, rebuilt } from './boxJointsUnevenFixtures';
 import { IMPERIAL, type Units } from '../units/length';
 import type { AngleCut, Board, Cut, CurveCut, CutFrom, Dimension, HoleRow, Lean, ProfileCut, Rotation, Shape, ShapedBoard, SloydDocument } from './types';
 
@@ -904,19 +905,24 @@ describe('boxJointPlan: refusals (each leaves the document unchanged)', () => {
   });
 
   it('different heights along the joint', () => {
+    // Uneven corners Task 8 (re-pointed): box joints take an uneven corner now (spec §3.1), so Side left 1" taller is no
+    // heights refusal; at 1/2" over the shared 4" it is an EVEN count (8), which refuses (§4.2).
     const parts = drawerParts('butt').map((b) => (b.id === 'l' ? { ...b, width: 5 } : b));
-    refuses(docOf(parts), DRAWER_IDS, 'Front and Side left must be the same height along the joint.');
+    refuses(docOf(parts), DRAWER_IDS,
+      'Front and Side left need an odd number of fingers, so Side left can hold Front\'s fingers at both edges; try 7/16" fingers.');
   });
 
-  it('uneven corners stay refused for box joints until they opt in (uneven corners Task 3 pin): taller, shorter, staggered', () => {
-    // A Front 1" taller above, one 1/2" taller below and above, and a staggered pair (the Front up 1/2", Side left down 1/2"):
-    // the heights sentence byte for byte, for any uneven pair, the document untouched.
-    const sentence = 'Front and Side left must be the same height along the joint.';
+  it('uneven corners for box joints since they opt in (uneven corners Task 8, re-pointed from Task 3\'s pin): taller, shorter, staggered', () => {
+    // A Front 1" taller above and one 1/2" taller below and above: uneven corners, which at 1/2" over the sides' 4" are an
+    // even count (the odd-count sentence); a staggered pair (the Front up 1/2", Side left down 1/2"): the staggered sentence.
+    // The document untouched every time.
+    const odd = 'Front and Side left need an odd number of fingers, so Front can hold Side left\'s fingers at both edges; try 7/16" fingers.';
     const patched = (f: Partial<Board>, l: Partial<Board> = {}) =>
       docOf(drawerParts('butt').map((b) => (b.id === 'f' ? { ...b, ...f } : b.id === 'l' ? { ...b, ...l } : b)));
-    refuses(patched({ width: 5 }), DRAWER_IDS, sentence);
-    refuses(patched({ width: 5.5, position: [T, -0.5, 0] }), DRAWER_IDS, sentence);
-    refuses(patched({ position: [T, 0.5, 0] }, { position: [0, -0.5, 0] }), DRAWER_IDS, sentence);
+    refuses(patched({ width: 5 }), DRAWER_IDS, odd);
+    refuses(patched({ width: 5.5, position: [T, -0.5, 0] }), DRAWER_IDS, odd);
+    refuses(patched({ position: [T, 0.5, 0] }, { position: [0, -0.5, 0] }), DRAWER_IDS,
+      'Front and Side left must line up along the joint: one of them has to cover the other\'s whole height.');
   });
 
   it('one end meeting two parts', () => {
@@ -967,9 +973,11 @@ describe('boxJointPlan: refusals (each leaves the document unchanged)', () => {
       expect(leans(l)).toBe(true);
       const doc = docOf([l, side('r', 'Side right', 24.75, 11), top]);
       refuses(doc, ['l', 'r', 't'], 'Side left has a lean — box joints work on plain stock for now.');
-      // Unleaned, the same selection takes the heights sentence: the order is what the test above pins.
+      // Unleaned, the same selection takes the uneven corner's sentence (re-pointed, uneven corners Task 8: the Top 1" deeper
+      // than Side left is an uneven corner, 20 fingers at 1/2" an even count): the order is what the test above pins.
       const plain = docOf([side('l', 'Side left', 0, 10), side('r', 'Side right', 24.75, 11), top]);
-      refuses(plain, ['l', 'r', 't'], 'Side left and Top must be the same height along the joint.');
+      refuses(plain, ['l', 'r', 't'],
+        'Side left and Top need an odd number of fingers, so Top can hold Side left\'s fingers at both edges; try 7/16" fingers.');
     });
   });
 
@@ -1151,5 +1159,412 @@ describe('uneven: the recogniser (uneven-corners spec §4.3)', () => {
       .toEqual({ length: [19.5, 20], width: [0.5, 5], thickness: [0, 0.5] });
     expect(fingerSetZone(b, { dim: 'width', end: 'min', depth: 0.5, span: [1, 15] }))
       .toEqual({ length: [1, 15], width: [0, 0.5], thickness: [0, 0.5] });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Uneven corners, the planner (uneven-corners spec §4.1, §4.2; plan Task 8): the layout over the shared span, Hi notched at
+// both edges of it (an odd count, the user's ruling 2026-11-01), the phase fixed, Swap set aside. Every planned part is
+// recognised against Task 7's oracle (boxJointsUnevenFixtures.ts), built from the inputs.
+// ---------------------------------------------------------------------------------------------------------------------
+
+describe('uneven: the planner (uneven-corners spec §4.1, §4.2)', () => {
+  /** The drawer with sides `h` tall and the Front `below` / `above` past them on world Y (the Back as tall as the sides);
+   *  `sidesUp` instead makes both SIDES that much taller (Hi turned 90°, the Front and Back the sides' old height). */
+  const unevenDrawer = (h: number, below: number, above: number, o: { sidesUp?: boolean; units?: Units } = {}) => {
+    const parts = drawerParts('butt', { h });
+    const grow = (b: Board): Board => ({ ...b, width: h + below + above, position: [b.position[0], -below, b.position[2]] });
+    return docOf(parts.map((b) => ((o.sidesUp ? b.id === 'l' || b.id === 'r' : b.id === 'f') ? grow(b) : b)), o.units ? { units: o.units } : {});
+  };
+  const plan = (doc: SloydDocument, ids: string[], w: number, swap = false) => boxJointPlan(doc, ids, { width: w, swap });
+  const jointed = (doc: SloydDocument, ids: string[], w: number, swap = false) => applyBoxJoints(doc, ok(plan(doc, ids, w, swap)));
+
+  /** World J span of `b`. */
+  const jSpan = (b: Board, J: number) => span(b, J);
+  /** The end of `b` along run axis `k` that faces `other`. */
+  const endToward = (b: Board, other: Board, k: number): -1 | 1 => ((span(b, k)[0] + span(b, k)[1]) / 2 < (span(other, k)[0] + span(other, k)[1]) / 2 ? 1 : -1);
+
+  /**
+   * Task 7's oracle on one planned end: `b`'s set at its end facing world `side` along `k`, against the layout over the
+   * shared span `shared` (world, on `J`) at width `w`, the odd finger at the shared span's world-J min; `hi`: `b` is
+   * notched at both edges of it, else fingered there. Pass 1 or pass 2 as the oracle says; the notches exactly.
+   */
+  function expectOracle(b: Board, k: number, side: -1 | 1, J: number, shared: [number, number], w: number, hi: boolean) {
+    const d = axisDimensions(b)[k]!;
+    const set = fingerSetAt(b, d, endFacing(b, k, side));
+    expect(set).not.toBeNull();
+    const H = shared[1] - shared[0];
+    const l = fingerLayout(H, w)!;
+    const [p0, p1] = jSpan(b, J);
+    const minAtWorldMin = endFacing(b, J, -1) === 'min';
+    const [belowL, aboveL] = minAtWorldMin ? [shared[0] - p0, p1 - shared[1]] : [p1 - shared[1], shared[0] - p0];
+    const oddEndL: CutFrom = minAtWorldMin ? 'min' : 'max';
+    const widths = plannedWidths(l.count, l.width, l.odd, oddEndL);
+    const notches = plannedNotches(H, widths, belowL, hi ? 0 : 1);
+    const got = rebuilt(set!);
+    expect(got).toHaveLength(notches.length);
+    got.forEach(([lo, z], i) => {
+      expect(Math.abs(lo - notches[i]![0])).toBeLessThanOrEqual(EPS);
+      expect(Math.abs(z - notches[i]![1])).toBeLessThanOrEqual(EPS);
+    });
+    expect(set!.cutIds).toHaveLength(notches.length);
+    if (!hi) {
+      // Lo: its whole J is the shared span; today's reading, a finger at both ends.
+      expect('span' in set!).toBe(false);
+      expect(set!.layout.count).toBe(l.count);
+      expect(set!.fingerAtMin).toBe(true);
+      expect(set!.oddEnd).toBe(l.odd === l.width ? null : oddEndL);
+      return;
+    }
+    const { branch, full } = branchOf(widths, w, belowL, aboveL);
+    if (branch === 'pass 1') {
+      const N = full.length;
+      const at = (s: number) => Math.abs(s - w) <= EPS;
+      expect('span' in set!).toBe(false);
+      expect(set!.layout.count).toBe(N);
+      expect(set!.fingerAtMin).toBe(belowL > EPS);
+      expect(set!.oddEnd).toBe(!at(full[0]!) ? 'min' : !at(full[N - 1]!) ? 'max' : null);
+    } else {
+      expect(set!.layout.count).toBe(l.count);
+      expect(set!.fingerAtMin).toBe(false);
+      expect(set!.oddEnd).toBe(l.odd === l.width ? null : oddEndL);
+      expect(set!.span).toBeDefined();
+      expect(Math.abs(set!.span![0] - belowL)).toBeLessThanOrEqual(EPS);
+      expect(Math.abs(set!.span![1] - (belowL + H))).toBeLessThanOrEqual(EPS);
+    }
+    return branch;
+  }
+
+  /**
+   * The box-joint twin of `expectPartition` on an uneven corner (`hiId` the taller part): each end at the other's outside
+   * face, each notch the other's thickness deep; Hi's notches all inside the shared span (Lo's world J span) and at BOTH its
+   * edges, Lo's notches exactly the complement of Hi's over it (to 1e-9), so the plain band past it is Hi's wood alone.
+   */
+  function expectUnevenComplementary(doc: SloydDocument, hiId: string, loId: string) {
+    const hi = part(doc, hiId);
+    const lo = part(doc, loId);
+    const th = axisDimensions(hi).indexOf('thickness');
+    const tl = axisDimensions(lo).indexOf('thickness');
+    const J = 3 - th - tl;
+    const sh = endToward(hi, lo, tl);
+    const sl = endToward(lo, hi, th);
+    expect(Math.abs(span(hi, tl)[sh === 1 ? 1 : 0] - span(lo, tl)[sh === 1 ? 1 : 0])).toBeLessThanOrEqual(EPS);
+    expect(Math.abs(span(lo, th)[sl === 1 ? 1 : 0] - span(hi, th)[sl === 1 ? 1 : 0])).toBeLessThanOrEqual(EPS);
+    const setH = fingerSetAt(hi, axisDimensions(hi)[tl]!, endFacing(hi, tl, sh))!;
+    const setL = fingerSetAt(lo, axisDimensions(lo)[th]!, endFacing(lo, th, sl))!;
+    expect(Math.abs(setH.depth - lo.thickness)).toBeLessThanOrEqual(EPS);
+    expect(Math.abs(setL.depth - hi.thickness)).toBeLessThanOrEqual(EPS);
+    const [s0, s1] = jSpan(lo, J);
+    const nh = notchIntervals(hi, tl, sh, J);
+    for (const [a, z] of nh) {
+      expect(a).toBeGreaterThanOrEqual(s0 - EPS);
+      expect(z).toBeLessThanOrEqual(s1 + EPS);
+    }
+    expect(Math.abs(nh[0]![0] - s0)).toBeLessThanOrEqual(EPS);
+    expect(Math.abs(nh.at(-1)![1] - s1)).toBeLessThanOrEqual(EPS);
+    expect(closeIv(notchIntervals(lo, th, sl, J), complement(nh, s0, s1))).toBe(true);
+    // The plain band(s): Hi's own J past the shared span carries no notch, and Lo has no wood there.
+    const [h0, h1] = jSpan(hi, J);
+    expect(h0).toBeLessThanOrEqual(s0 + EPS);
+    expect(h1).toBeGreaterThanOrEqual(s1 - EPS);
+  }
+
+  /** Every corner of the planned drawer: the Front's two (uneven unless `sidesUp`) and the Back's two. */
+  const DRAWER_CORNERS = [['f', 'l'], ['f', 'r'], ['b', 'l'], ['b', 'r']] as const;
+  function expectDrawer(out: SloydDocument, w: number, sidesUp: boolean) {
+    for (const [fb, s] of DRAWER_CORNERS) {
+      const uneven = sidesUp || fb === 'f';
+      if (!uneven) { expectComplementary(out, fb, s); continue; }
+      const [hiId, loId] = sidesUp ? [s, fb] : [fb, s];
+      expectUnevenComplementary(out, hiId, loId);
+      const hi = part(out, hiId);
+      const lo = part(out, loId);
+      const th = axisDimensions(hi).indexOf('thickness');
+      const tl = axisDimensions(lo).indexOf('thickness');
+      expectOracle(hi, tl, endToward(hi, lo, tl), 1, jSpan(lo, 1), w, true);
+      expectOracle(lo, th, endToward(lo, hi, th), 1, jSpan(lo, 1), w, false);
+    }
+    expect(checkDesign(flatDocument(out), NO_LIMITS)).toEqual([]);
+  }
+
+  it('the brief\'s drawer: sides 5-1/4", the Front 1/2" taller above, 3/4" fingers: 7 fingers; the Front reads by pass 1', () => {
+    // The oracle (spec §4.3): the Front's full J is seven 3/4" segments and a 1/2" plain end, finger-shaped, so pass 1 reads
+    // it as an 8-set over its whole J (no span), the same notches; the sides read as planned.
+    const doc = unevenDrawer(5.25, 0, 0.5);
+    const p = ok(plan(doc, DRAWER_IDS, 0.75));
+    expect(p.corners.map((c) => [c.layout.count, c.layout.odd])).toEqual([[7, 0.75], [7, 0.75], [7, 0.75], [7, 0.75]]);
+    const out = applyBoxJoints(doc, p);
+    expectDrawer(out, 0.75, false);
+    const front = part(out, 'f');
+    expect(fingerSets(front).map((s) => ['span' in s, s.layout.count])).toEqual([[false, 8], [false, 8]]);
+    for (const id of ['l', 'r', 'b']) expect(fingerSets(part(out, id)).every((s) => !('span' in s) && s.layout.count === 7)).toBe(true);
+    expect(p.notes).toEqual([
+      'Jointed 4 corners: 7 fingers, 3/4" wide.',
+      'Front runs 1/2" past Side left above the joint; that wood is left plain.',
+      'Front runs 1/2" past Side right above the joint; that wood is left plain.',
+      'Front is now 1" longer.',
+      'Back is now 1" longer.',
+    ]);
+  });
+
+  it('the Front 1" taller above (not finger-shaped): the Front\'s sets carry the span [0, 5-1/4], the sides\' none', () => {
+    const out = jointed(unevenDrawer(5.25, 0, 1), DRAWER_IDS, 0.75);
+    expectDrawer(out, 0.75, false);
+    const sets = fingerSets(part(out, 'f'));
+    expect(sets.map((s) => [s.layout.count, s.fingerAtMin, s.span])).toEqual([[7, false, [0, 5.25]], [7, false, [0, 5.25]]]);
+    for (const id of ['l', 'r']) expect(fingerSets(part(out, id)).every((s) => !('span' in s))).toBe(true);
+  });
+
+  // [sides' height, below, above, finger width, sides taller]: Hi below-only, above-only and both; finger-shaped margins and
+  // not; an odd finger (5-1/2" at 5/8": 9 fingers, the odd 1/2" at the bottom); the sides as Hi (turned 90°).
+  const FAMILY: [number, number, number, number, boolean][] = [
+    [5.25, 0, 0.5, 0.75, false], [5.25, 0.5, 0, 0.75, false], [5.25, 0.5, 1, 0.75, false], [5.25, 0.75, 0.75, 0.75, false],
+    [5.25, 1, 0, 0.75, false], [5.5, 0, 0.5, 0.625, false], [5.5, 0.5, 0, 0.625, false], [5.5, 0.25, 1, 0.625, false],
+    [5.5, 0, 0.625, 0.625, false], [5.25, 0, 0.5, 0.75, true], [5.25, 0.5, 0.25, 0.75, true], [5.5, 1, 0, 0.625, true],
+  ];
+  it.each(FAMILY)('sides %s", Hi %s" below and %s" above, %s" fingers, sides taller %s: both selection orders plan alike and read as planned',
+    (h, below, above, w, sidesUp) => {
+      const doc = unevenDrawer(h, below, above, { sidesUp });
+      const orders = [DRAWER_IDS, ['l', 'r', 'f', 'b'], ['r', 'b', 'l', 'f']];
+      const outs = orders.map((ids) => jointed(doc, ids, w));
+      for (const out of outs) expectDrawer(out, w, sidesUp);
+      // The same plan whichever part is selected first (Review Focus 1): every part's sizes, place and notches, to 1e-9.
+      const key = (out: SloydDocument) => DRAWER_IDS.map((id) => {
+        const b = part(out, id);
+        const k = axisDimensions(b).indexOf('length');
+        return [...span(b, 0), ...span(b, 1), ...span(b, 2), ...([-1, 1] as const).flatMap((sd) => notchIntervals(b, k, sd, 1).flat())];
+      }).flat();
+      for (const out of outs.slice(1)) {
+        const [x, y] = [key(outs[0]!), key(out)];
+        expect(y).toHaveLength(x.length);
+        y.forEach((v, i) => expect(Math.abs(v - x[i]!)).toBeLessThanOrEqual(EPS));
+      }
+    });
+
+  /** The carcass (J = world Z): two upright sides `hs` deep from z 0 and a top `ht` deep from z `zt`, turned `topRot`. */
+  const carcassOf = (hs: number, ht: number, zt: number, topRot: Rotation) => {
+    const side = (id: string, name: string, x: number) => createBoard({
+      id, name, posture: 'upright', rotation: 90, length: 30, width: hs, thickness: 0.75, position: [x, 0, 0],
+    });
+    const top = createBoard({ id: 't', name: 'Top', posture: 'flat', rotation: topRot, length: 24, width: ht, thickness: 0.75, position: [0.75, 29.25, zt] });
+    return docOf([side('l', 'Side left', 0), side('r', 'Side right', 24.75), top]);
+  };
+
+  it.each([0, 180] as const)('a horizontal J, the TOP taller (turned %s°, its local J reversed at 180): read as planned, the odd finger at the back', (rot) => {
+    // Sides 11" deep at 3/4": 15 fingers, the odd 1/2" one at J's world min (the back); the top 1/4" past them at the back
+    // and 1/2" at the front.
+    const doc = carcassOf(11, 11.75, -0.25, rot);
+    const p = ok(plan(doc, ['l', 'r', 't'], 0.75));
+    expect(p.notes.slice(1, 3)).toEqual([
+      'Top runs 1/4" past Side left on one side of the joint and 1/2" on the other; that wood is left plain.',
+      'Top runs 1/4" past Side right on one side of the joint and 1/2" on the other; that wood is left plain.',
+    ]);
+    const out = applyBoxJoints(doc, p);
+    const t = part(out, 't');
+    for (const sid of ['l', 'r']) {
+      const s = part(out, sid);
+      expectUnevenComplementary(out, 't', sid);
+      expect(expectOracle(t, 0, endToward(t, s, 0), 2, jSpan(s, 2), 0.75, true)).toBe('pass 2');
+      expectOracle(s, 1, endToward(s, t, 1), 2, jSpan(s, 2), 0.75, false);
+    }
+    // The part-local odd end really differs between the turns.
+    expect(fingerSets(t).map((s) => s.oddEnd)).toEqual(rot === 0 ? ['min', 'min'] : ['max', 'max']);
+    expect(checkDesign(flatDocument(out), NO_LIMITS)).toEqual([]);
+  });
+
+  /** The carcass with the SIDES taller and linked to one Shape (mirrorDim width, on world Z = J), users mirrored
+   *  `lm`/`rm`, the right one turned `rRot`; the top 11" deep from z 1/4 (sides 11-3/4": 1/4" plain at the back, 1/2" at
+   *  the front: asymmetric margins). */
+  const linkedCarcass = (lm: boolean, rm: boolean, rRot: Rotation, zt = 0.25, ht = 11) => {
+    const side = (id: string, name: string, x: number, rotation: Rotation) => createBoard({
+      id, name, posture: 'upright', rotation, length: 30, width: 11.75, thickness: 0.75, position: [x, 0, 0],
+    });
+    const l = side('l', 'Side left', 0, 90);
+    const r = side('r', 'Side right', 24.75, rRot);
+    const top = createBoard({ id: 't', name: 'Top', posture: 'flat', rotation: 0, length: 24, width: ht, thickness: 0.75, position: [0.75, 29.25, zt] });
+    const shape: Shape = { id: 's1', ...sharedOf(l) };
+    const user = (b: Board, mirrored: boolean): ShapedBoard =>
+      ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: 's1', ...(mirrored ? { mirrored: true as const } : {}) });
+    return docOf([user(l, lm), user(r, rm), top] as Board[], { shapes: [shape] });
+  };
+
+  it.each([[false, true, 270], [true, true, 90]] as [boolean, boolean, Rotation][])(
+    'linked sides as Hi, mirrored along J (%s/%s, right turned %s): one Shape, each read as planned', (lm, rm, rRot) => {
+      // Both mirrored: the Shape's own board is planned in a MIRRORED user's frame (flips.j), where the span starts at the
+      // part's OTHER margin.
+      const doc = linkedCarcass(lm, rm, rRot);
+      const out = applyBoxJoints(doc, ok(plan(doc, ['l', 'r', 't'], 0.75)));
+      const shapeIds = ['l', 'r'].map((id) => (out.boards.find((b) => b.id === id) as ShapedBoard).shape);
+      expect(shapeIds[0]).toBeDefined();
+      expect(shapeIds[1]).toBe(shapeIds[0]);
+      const t = part(out, 't');
+      for (const sid of ['l', 'r']) {
+        const s = part(out, sid);
+        expectUnevenComplementary(out, sid, 't');
+        expect(expectOracle(s, 1, endToward(s, t, 1), 2, jSpan(t, 2), 0.75, true)).toBe('pass 2');
+        expectOracle(t, 0, endToward(t, s, 0), 2, jSpan(t, 2), 0.75, false);
+      }
+      expect(checkDesign(flatDocument(out), NO_LIMITS)).toEqual([]);
+    });
+
+  it('linked sides of an uneven drawer (the Front taller): one Shape, both read as planned', () => {
+    const doc0 = unevenDrawer(5.25, 0.5, 1);
+    const boards0 = doc0.boards as Board[];
+    const l = boards0.find((b) => b.id === 'l')!;
+    const shape: Shape = { id: 's1', ...sharedOf(l) };
+    const user = (b: Board, mirrored?: boolean): ShapedBoard =>
+      ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: 's1', ...(mirrored ? { mirrored: true as const } : {}) });
+    const doc = { ...doc0, shapes: [shape], boards: boards0.map((b) => (b.id === 'l' ? user(b) : b.id === 'r' ? user(b, true) : b)) as Board[] };
+    const out = jointed(doc, DRAWER_IDS, 0.75);
+    const shapeIds = ['l', 'r'].map((id) => (out.boards.find((b) => b.id === id) as ShapedBoard).shape);
+    expect(shapeIds[0]).toBeDefined();
+    expect(shapeIds[1]).toBe(shapeIds[0]);
+    expectDrawer(out, 0.75, false);
+  });
+
+  /** Two drawers whose Fronts are linked to one Shape; the second drawer's sides at `y2`, the second drawer moved `dx`. */
+  const linkedFronts = (y2: number, dx = 40, dy = 0) => {
+    const a = unevenDrawer(5.25, 0, 0.5).boards as Board[];
+    const b = (unevenDrawer(5.25, 0, 0.5).boards as Board[]).map((p) => ({
+      ...p, id: `${p.id}2`, name: `${p.name} 2`,
+      position: [p.position[0] + dx, p.position[1] + dy + (p.id === 'f' ? 0 : y2), p.position[2]] as [number, number, number],
+    }));
+    const f = a.find((p) => p.id === 'f')!;
+    const f2 = b.find((p) => p.id === 'f2')!;
+    const shape: Shape = { id: 's3', ...sharedOf(f) };
+    const user = (p: Board): ShapedBoard => ({ id: p.id, name: p.name, position: p.position, rotation: 0, shape: 's3' });
+    return docOf([...a.filter((p) => p !== f), ...b.filter((p) => p !== f2), user(f), user(f2)] as Board[], { shapes: [shape] });
+  };
+
+  it('linked Fronts whose plain margins differ: the disagreement sentence (the generic margins comparison covers box joints)', () => {
+    // Drawer 2's sides sit 1/4" higher: its Front runs 1/4" below them and 1/4" above, drawer 1's 1/2" above only. The
+    // same layout, phase and odd end; only the margins differ.
+    const doc = linkedFronts(0.25);
+    expectRefusal(doc, doc.boards.map((x) => x.id), 'These linked parts would need different box joints: Front, Front 2.', { width: 0.75 });
+  });
+
+  it('linked Fronts of two identical uneven drawers at non-dyadic Y offsets: every offset plans, one Shape (margins at 1e-9)', () => {
+    const refused: string[] = [];
+    for (const dy of [1.03, 20, 13.37, 0.1, 7.7]) {
+      const doc = linkedFronts(0, 40, dy);
+      const p = plan(doc, doc.boards.map((x) => x.id), 0.75);
+      if (typeof p === 'string') { refused.push(`${dy}: ${p}`); continue; }
+      const out = applyBoxJoints(doc, p);
+      const shapeIds = ['f', 'f2'].map((id) => (out.boards.find((b) => b.id === id) as ShapedBoard).shape);
+      expect(shapeIds[1]).toBe(shapeIds[0]);
+      expectUnevenComplementary(out, 'f2', 'l2');
+    }
+    expect(refused).toEqual([]);
+  });
+
+  describe('an even count refuses (the user\'s ruling 2026-11-01), the document untouched', () => {
+    it('5-1/2" at 3/4" (8 fingers, the builder check\'s case): try 5/8"', () => {
+      expectRefusal(unevenDrawer(5.5, 0, 0.5), DRAWER_IDS,
+        'Front and Side left need an odd number of fingers, so Front can hold Side left\'s fingers at both edges; try 5/8" fingers.', { width: 0.75 });
+      // Side first: the corner's names in selection order, Hi and Lo the same.
+      expectRefusal(unevenDrawer(5.5, 0, 0.5), ['l', 'r', 'f', 'b'],
+        'Side left and Front need an odd number of fingers, so Front can hold Side left\'s fingers at both edges; try 5/8" fingers.', { width: 0.75 });
+    });
+
+    it('and 5/8" really is odd at 5-1/2" (9 fingers), and plans', () => {
+      expect(fingerLayout(5.5, 0.625)!.count).toBe(9);
+      expect(typeof plan(unevenDrawer(5.5, 0, 0.5), DRAWER_IDS, 0.625)).toBe('object');
+    });
+
+    it('a metric drawer, sides 140 mm at 12 mm (12 fingers): try 11 mm', () => {
+      const mm = (v: number) => v / 25.4;
+      expect(fingerLayout(mm(140), mm(12))!.count).toBe(12);
+      expect(fingerLayout(mm(140), mm(11))!.count).toBe(13);
+      expectRefusal(unevenDrawer(mm(140), 0, mm(20), { units: METRIC }), DRAWER_IDS,
+        'Front and Side left need an odd number of fingers, so Front can hold Side left\'s fingers at both edges; try 11 mm fingers.', { width: mm(12) });
+    });
+
+    it('no odd width down to 1/4": the fallback', () => {
+      // 2-1/2" at 5/16" is 8 fingers and at 1/4" 10: no width on the grid between gives an odd count.
+      expect([fingerLayout(2.5, 5 / 16)!.count, fingerLayout(2.5, 0.25)!.count]).toEqual([8, 10]);
+      expectRefusal(unevenDrawer(2.5, 0, 0.5), DRAWER_IDS,
+        'Front and Side left need an odd number of fingers, so Front can hold Side left\'s fingers at both edges; try a different finger width.', { width: 5 / 16 });
+      // At 1/4" itself there is nothing narrower to try.
+      expectRefusal(unevenDrawer(1.5, 0, 0.5), DRAWER_IDS,
+        'Front and Side left need an odd number of fingers, so Front can hold Side left\'s fingers at both edges; try a different finger width.', { width: 0.25 });
+    });
+
+    it.each([[5.5, 0, 0.5, 0.75], [5.25, 0.5, 0.5, 7 / 16], [4, 0, 1, 0.5], [140 / 25.4, 0.25, 0, 12 / 25.4]])(
+      'sides %s", the Front %s" below and %s" above, %s" fingers (an even count): refused, never planned into a set that reads otherwise',
+      (h, below, above, w) => {
+        // Through the recogniser, not only the sentence: a planner that kept the even count would cut Hi with a layout
+        // finger at one edge, which reads back over the wrong span (the builder check, spec §4.2); the oracle catches it.
+        expect(fingerLayout(h, w)!.count % 2).toBe(0);
+        const doc = unevenDrawer(h, below, above);
+        const p = plan(doc, DRAWER_IDS, w);
+        if (typeof p === 'string') {
+          expect(p).toMatch(/^Front and Side left need an odd number of fingers, so Front can hold Side left's fingers at both edges; try /);
+          return;
+        }
+        expectDrawer(applyBoxJoints(doc, p), w, false);
+      });
+
+    it('an even corner keeps an even count (the 2026-10-27 ruling unchanged there)', () => {
+      expect(ok(plan(docOf(drawerParts('butt', { h: 5.5 })), DRAWER_IDS, 0.75)).corners[0]!.layout.count).toBe(8);
+    });
+  });
+
+  describe('Swap fingers (spec §4.2)', () => {
+    /** Does `b` carry a finger at the shared span's world-J max (the top) at its end toward `other`: off the WORLD notch
+     *  intervals, never through the recogniser's flags. */
+    const fingerAtTop = (out: SloydDocument, id: string, otherId: string) => {
+      const b = part(out, id);
+      const o = part(out, otherId);
+      const k = axisDimensions(b).indexOf('length');
+      const s1 = Math.min(jSpan(b, 1)[1], jSpan(o, 1)[1]);
+      return !notchIntervals(b, k, endToward(b, o, k), 1).some((iv) => Math.abs(iv[1] - s1) <= EPS);
+    };
+
+    it('on an uneven drawer the phase is unchanged and the note says so', () => {
+      const doc = unevenDrawer(5.25, 0, 1);
+      const [plainOut, swapOut] = [false, true].map((swap) => jointed(doc, DRAWER_IDS, 0.75, swap));
+      for (const out of [plainOut, swapOut]) {
+        expect(fingerAtTop(out, 'f', 'l')).toBe(false);
+        expect(fingerAtTop(out, 'l', 'f')).toBe(true);
+        expectDrawer(out, 0.75, false);
+      }
+      const p = ok(plan(doc, DRAWER_IDS, 0.75, true));
+      expect(p.notes.slice(0, 5)).toEqual([
+        'Jointed 4 corners: 7 fingers, 3/4" wide.',
+        'Front and Side left keep their fingers: Front\'s notches hold Side left\'s fingers at the edge.',
+        'Front and Side right keep their fingers: Front\'s notches hold Side right\'s fingers at the edge.',
+        'Front runs 1" past Side left above the joint; that wood is left plain.',
+        'Front runs 1" past Side right above the joint; that wood is left plain.',
+      ]);
+      expect(ok(plan(doc, DRAWER_IDS, 0.75, false)).notes.some((n) => n.includes('keep their fingers'))).toBe(false);
+    });
+
+    it('on a mixed selection (the Back\'s corners even, the Front\'s uneven) the even corners swap', () => {
+      const doc = unevenDrawer(5.25, 0, 1);
+      const [a, b] = [false, true].map((swap) => jointed(doc, DRAWER_IDS, 0.75, swap));
+      expect([fingerAtTop(a, 'b', 'l'), fingerAtTop(a, 'l', 'b')]).toEqual([false, true]);
+      expect([fingerAtTop(b, 'b', 'l'), fingerAtTop(b, 'l', 'b')]).toEqual([true, false]);
+      expectComplementary(b, 'b', 'l');
+      expectComplementary(b, 'b', 'r');
+    });
+  });
+
+  it('a staggered pair refuses with the staggered sentence (cornerStaggered) for box joints now', () => {
+    const parts = drawerParts('butt', { h: 5.25 }).map((b) => (b.id === 'f' ? { ...b, position: [T, 0.5, 0] as [number, number, number] } : b));
+    expectRefusal(docOf(parts), DRAWER_IDS,
+      'Front and Side left must line up along the joint: one of them has to cover the other\'s whole height.', { width: 0.75 });
+  });
+
+  it('a re-plan in place: the same notches, the old set replaced (not added to)', () => {
+    const once = jointed(unevenDrawer(5.25, 0.5, 1), DRAWER_IDS, 0.75);
+    const twice = jointed(once, DRAWER_IDS, 0.75);
+    for (const id of DRAWER_IDS) {
+      const [a, b] = [part(once, id), part(twice, id)];
+      expect(b.cuts).toHaveLength(a.cuts.length);
+      const k = axisDimensions(a).indexOf('length');
+      for (const sd of [-1, 1] as const) expect(closeIv(notchIntervals(b, k, sd, 1), notchIntervals(a, k, sd, 1))).toBe(true);
+      expect([b.length, b.width, ...b.position]).toEqual([a.length, a.width, ...a.position]);
+    }
+    expectDrawer(twice, 0.75, false);
   });
 });

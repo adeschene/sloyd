@@ -1,5 +1,6 @@
 import { createBoard } from './document';
-import { fingerLayout, fingerSets, notchCuts, segment, type FingerSet } from './boxJoints';
+import { fingerLayout, fingerSets, notchCuts } from './boxJoints';
+import { branchOf, plannedNotches, plannedWidths, rebuilt } from './boxJointsUnevenFixtures';
 import type { CutFrom } from './types';
 
 /**
@@ -29,37 +30,6 @@ const marginsFor = (w: number): [number, number][] => [
 const FAMILY = LAYOUTS.flatMap(([H, w]) => marginsFor(w).flatMap(([below, above]) =>
   (['min', 'max'] as const).flatMap((oddEnd) => (['min', 'max'] as const).map((end) => ({ H, w, below, above, oddEnd, end })))));
 
-/** The planned segment widths, in order from the shared span's min, straight from the layout's numbers. */
-function plannedWidths(count: number, w: number, odd: number, oddEnd: CutFrom): number[] {
-  const out = Array.from({ length: count }, () => w);
-  if (odd !== w) out[oddEnd === 'min' ? 0 : count - 1] = odd;
-  return out;
-}
-
-/** The planned notches (Hi notched at odd `k`), part-local on J: `below +` each segment's start, its planned width. */
-function plannedNotches(H: number, widths: number[], below: number): [number, number][] {
-  const out: [number, number][] = [];
-  let starts = 0;
-  // A running sum is fine in the ORACLE: it is compared at 1e-9, and it is not the code under test's arithmetic.
-  widths.forEach((width, i) => {
-    if (i % 2 === 0) out.push([below + starts, i === widths.length - 1 ? below + H : below + starts + width]);
-    starts += width;
-  });
-  return out;
-}
-
-type Branch = 'pass 1' | 'pass 2';
-
-/** Which reading applies, from the inputs: today's end-segment rule over the full sequence. */
-function branchOf(widths: number[], w: number, below: number, above: number): { branch: Branch; full: number[] } {
-  const full = [...(below > EPS ? [below] : []), ...widths, ...(above > EPS ? [above] : [])];
-  const N = full.length;
-  const inner = full.slice(1, N - 1).every((s) => Math.abs(s - w) <= EPS);
-  const off = [full[0], full[N - 1]].filter((s) => Math.abs(s - w) > EPS);
-  const shaped = N >= 5 && inner && off.length <= 1 && off.every((s) => s > 0 && s < 1.25 * w - EPS);
-  return { branch: shaped ? 'pass 1' : 'pass 2', full };
-}
-
 function hiOf({ H, w, below, above, oddEnd, end }: (typeof FAMILY)[number]) {
   const l = fingerLayout(H, w)!;
   const n = HI_FINGER_AT_MIN ? Math.floor(l.count / 2) : Math.ceil(l.count / 2);
@@ -67,17 +37,6 @@ function hiOf({ H, w, below, above, oddEnd, end }: (typeof FAMILY)[number]) {
   const cuts = notchCuts(l, HI_FINGER_AT_MIN, oddEnd, 'length', end, 'width', DEPTH, ids, below);
   const board = createBoard({ length: D, width: H + below + above, thickness: 0.5, cuts });
   return { l, ids, board };
-}
-
-/** The notch regions a reading rebuilds from its own layout, odd end, phase and span (part-local on J). */
-function rebuilt(set: FingerSet): [number, number][] {
-  const base = set.span?.[0] ?? 0;
-  const out: [number, number][] = [];
-  for (let k = set.fingerAtMin ? 2 : 1; k <= set.layout.count; k += 2) {
-    const [lo, hi] = segment(set.layout, k, set.oddEnd ?? 'max');
-    out.push([base + lo, base + hi]);
-  }
-  return out;
 }
 
 const close = (a: number, b: number) => Math.abs(a - b) <= EPS;

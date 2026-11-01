@@ -10,14 +10,15 @@ import { fingerAtMaxOf } from './fingerParity';
  */
 
 /** The sentences box joints share with every corner joint (moved unchanged to `cornerText.ts`), under their old names:
- *  no corner (spec §3.1), a selected part in no corner, different heights along the joint, one end in two corners,
- *  different containers (spec §6; no selection reaches it, Spec difference 1), a Shape mate not jointed at the matching
- *  end (spec §6), the length line, and the staggered sentence (uneven corners spec §3.1: `CornerCopy` requires it; box
- *  joints take no uneven corner yet, so the planner never returns it for them). */
+ *  no corner (spec §3.1), a selected part in no corner, different heights along the joint (`CornerCopy` requires it; box
+ *  joints take uneven corners since uneven corners Task 8, so the planner no longer returns it for them), one end in two
+ *  corners, different containers (spec §6; no selection reaches it, Spec difference 1), a Shape mate not jointed at the
+ *  matching end (spec §6), the length line, the staggered sentence and the plain-wood line (uneven corners spec §3.1,
+ *  §5.3). */
 export {
   NO_CORNER as BOX_NO_CORNER, cornerIgnored as boxIgnored, cornerHeights as boxHeights, cornerTwoCorners as boxTwoCorners,
   cornerContainers as boxContainers, cornerLinkedMate as boxLinkedMate, cornerLengthLine as boxLengthLine,
-  cornerStaggered as boxStaggered,
+  cornerStaggered as boxStaggered, cornerPlainLine as boxPlainLine,
 } from './cornerText';
 
 /** A part jointed at ends of two different dimensions (no three-way corners, spec §3.1; wording for copy review). */
@@ -25,6 +26,18 @@ export const boxThreeWay = (part: string) => `${part} would be box-jointed on tw
 /** A corner shorter than five fingers of the width (`H < 4w`, spec §3.3). */
 export const boxTooShort = (a: string, b: string, width: number, units: Units) =>
   `${a} and ${b} are too narrow for five ${formatLength(width, units)} fingers — try narrower fingers.`;
+/** An uneven corner whose layout has an EVEN count (uneven corners spec §4.2, the user's ruling 2026-11-01: `hi`, the
+ *  taller part, is notched at both edges of the shared span, so `N` must be odd), with the suggested width `suggested`, the
+ *  nearest grid width below the typed one that gives an odd count (draft, copy review owed). */
+export const boxOddCount = (a: string, b: string, hi: string, lo: string, suggested: number, units: Units) =>
+  `${a} and ${b} need an odd number of fingers, so ${hi} can hold ${lo}'s fingers at both edges; try ${formatLength(suggested, units)} fingers.`;
+/** `boxOddCount` when no grid width down to 1/4" (6 mm) gives an odd count (draft, copy review owed). */
+export const boxOddCountAny = (a: string, b: string, hi: string, lo: string) =>
+  `${a} and ${b} need an odd number of fingers, so ${hi} can hold ${lo}'s fingers at both edges; try a different finger width.`;
+/** A success note line per uneven corner when Swap fingers was asked (uneven corners spec §4.2): its phase is fixed, so
+ *  it keeps its fingers (draft, copy review owed). */
+export const boxSwapKept = (a: string, b: string, hi: string, lo: string) =>
+  `${a} and ${b} keep their fingers: ${hi}'s notches hold ${lo}'s fingers at the edge.`;
 /** A cut in a jointed end's corner region that does not run through it (spec §3.5). */
 export const boxCutInTheWay = (part: string) => `${part} has a cut where the fingers go — remove it first.`;
 /** A hole row touching a jointed end's corner region (spec §3.5). */
