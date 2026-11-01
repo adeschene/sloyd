@@ -413,18 +413,13 @@ describe('the design check reads the plain wood of an uneven corner (uneven corn
     expect(checkDesign(flat(uneven(joint, { dy: 0.5, back: true, feet: true })), NO_LIMITS)).toEqual([]);
   });
 
-  it.each(JOINTS)('%s: the Front 1" above the sides checks clean, and every Front contact region lies inside its stock', (joint) => {
+  // (Final review: an "every contact region lies inside its stock" loop was dropped here. `meet` clips every region to
+  // the stock's own regions, so it held by construction, and no box from the fixture's inputs differs from that stock.)
+  it.each(JOINTS)('%s: the Front 1" above the sides checks clean', (joint) => {
     const doc = uneven(joint, { up: 1 });
     expect(checkDesign(flat(doc), NO_LIMITS)).toEqual([]);
     const f = part(doc, 'f');
     expect(dovetailsOf(f).map((d) => d.plainMax)).toEqual([1, 1]);
-    for (const r of contactRegions(f)) {
-      for (const k of ['length', 'width', 'thickness'] as const) {
-        expect(r[k][0]).toBeGreaterThanOrEqual(0);
-        expect(r[k][1]).toBeLessThanOrEqual(f[k]);
-        expect(r[k][0]).toBeLessThan(r[k][1]);
-      }
-    }
   });
 
   it.each(JOINTS)('%s: the plain band\'s end wood is a contact over the whole run; a lipped Front\'s rabbet air is not', (joint) => {

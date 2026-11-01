@@ -761,9 +761,12 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
         const kept = replan ? old[current]!.count : NaN;
         // Auto starts at most at DOVETAIL_COUNT_MAX (load drops more); a kept count is a loaded one, already within it.
         // Auto reads the joint's height: on an uneven corner the SHARED span's length (uneven corners spec §3.4), else
-        // `ea.part`'s J extent less its STORED J lips (Ruling B; exact `− 0` without them).
-        const [sb, sa] = storedJLipsOf(ea.part, J);
-        const H = c.uneven !== undefined ? c.uneven.shared[1] - c.uneven.shared[0] : boardExtents(ea.part)[J]! - sb - sa;
+        // `ea.part`'s J extent less its STORED J lips (Ruling B; exact `− 0` without them). The shared span's length is
+        // the SHORTER part's (Lo's) stored J size less its stored J lips, never the world span's subtraction (an ulp off at
+        // most heights, which can flip the count at a boundary and split identical drawers' rows: `Uneven`'s doc).
+        const lenPart = c.uneven !== undefined ? c.ends[c.uneven.hi === 0 ? 1 : 0].part : ea.part;
+        const [sb, sa] = storedJLipsOf(lenPart, J);
+        const H = boardExtents(lenPart)[J]! - sb - sa;
         N = Number.isInteger(kept) && kept >= 1 ? kept : Math.min(DOVETAIL_COUNT_MAX, autoTailCount(H, doc.units));
         while (N > 1 && narrow(N)) N -= 1;
         if (narrow(N)) return refuse(N);

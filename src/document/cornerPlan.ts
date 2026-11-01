@@ -37,6 +37,24 @@ export interface Corner { ends: [CornerEnd, CornerEnd]; J: number; uneven?: Unev
  * 1e-9 or less (at least one is more).
  */
 export interface Uneven { hi: 0 | 1; shared: [number, number]; below: number; above: number }
+/*
+ * How `below` and `above` are recorded (uneven corners spec, Amended (build) UC-SD4 as corrected; the final-review fix):
+ * identical geometry stores IDENTICAL margins wherever it sits, because they are stored (`plainMin`/`plainMax`, a box
+ * joint's `base`) and the cut list compares them exactly (inv 40). A world subtraction is an ulp off at most heights.
+ * - One-sided (one end equal to 1e-9): that margin is `0`, and the other is `HiJ − LoJ`, the two parts' STORED J sizes
+ *   (less their stored J lips, as `heightOn` reads them), never a difference of world positions.
+ * - Two-sided: `below` is the world subtraction, snapped to the display lattice (1/64" imperial, 0.1 mm = `k / 254"`
+ *   metric, `onLattice`) when within 1e-9 of it, else left raw; `above` is `(HiJ − LoJ) − below`.
+ * Each is then `0` when 1e-9 or less. `shared` stays Lo's world span. A two-sided placement OFF the lattice can still
+ * store an ulp-different `below` at another height (cost recorded in UC-SD4).
+ */
+
+/** `v` (inches) snapped to the nearest 1/64" (imperial) or 0.1 mm (metric) when within 1e-9 of it, else `v` exactly. */
+function onLattice(v: number, units: Units): number {
+  const perInch = units.display === 'metric-mm' ? 254 : 64;
+  const snapped = Math.round(v * perInch) / perInch;
+  return Math.abs(v - snapped) <= EPS ? snapped : v;
+}
 
 /** Hi's plain margins part-local (uneven corners spec §3.3, plan Global Constraints): `[below, above]` on the part's own J
  *  min and max when its J min faces world min (`endFacing`), else swapped; each key present only when more than 1e-9.
@@ -428,8 +446,18 @@ export function planCorners<P, F extends string>(
       const hi: 0 | 1 | null = contains(sa, sb) ? 0 : contains(sb, sa) ? 1 : null;
       if (hi === null) return copy.staggered(nameOf(ea.part), nameOf(eb.part));
       const [h, l] = hi === 0 ? [sa, sb] : [sb, sa];
+      const [hp, lp] = hi === 0 ? [ea.part, eb.part] : [eb.part, ea.part];
+      // The margins from STORED sizes, never world positions alone (`Uneven`'s doc: identical drawers must store
+      // identical margins at any height, or their rows split in the cut list, which compares exactly, inv 40).
+      const size = (b: Board) => {
+        const [lb, la] = kind.storedJLips?.(b, J) ?? [0, 0];
+        return boardExtents(b)[J]! - lb - la;
+      };
+      const extra = size(hp) - size(lp);
+      const [rawBelow, rawAbove] = [l[0] - h[0], h[1] - l[1]];
+      const below = rawBelow <= EPS ? 0 : rawAbove <= EPS ? extra : onLattice(rawBelow, doc.units);
       const zeroed = (v: number) => (v <= EPS ? 0 : v);
-      c.uneven = { hi, shared: [l[0], l[1]], below: zeroed(l[0] - h[0]), above: zeroed(h[1] - l[1]) };
+      c.uneven = { hi, shared: [l[0], l[1]], below: zeroed(below), above: zeroed(extra - below) };
     }
   }
   const endsOf = new Map<string, CornerEnd[]>();   // world id -> its jointed ends, corner order
