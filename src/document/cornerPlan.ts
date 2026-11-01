@@ -75,6 +75,9 @@ export interface CornerCopy<F extends string> {
   linkSplit(parts: readonly string[]): string;
   ignored(part: string): string;
   length(part: string, delta: number, units: Units): string;
+  /** A part whose corners would give it two different J moves (lipped fronts spec §3.5): optional, for a kind with `jLips`
+   *  (the kind's `agree` refuses those cases first, so it is a backstop). */
+  lipsDisagree?(part: string): string;
 }
 
 /**
@@ -209,8 +212,27 @@ function tryResize(b: Board, k: number, side: -1 | 1, amount: number): boolean {
   return true;
 }
 
-/** A part's J move (lipped fronts spec §3.5, step 4b): its world faces on the joint line `J` end exactly at `lo` and `hi`. */
-interface JMove { J: number; lo: number; hi: number }
+/** A part's J move (lipped fronts spec §3.5, step 4b): its world faces on the joint line `J` end exactly at `lo` and `hi`,
+ *  `below` and `above` past the other part's J span (the lips). */
+interface JMove { J: number; lo: number; hi: number; below: number; above: number }
+
+/** The J strips a moved part carries (step 4b), part-local: the `below` (`above`) lip inside its world-min (max) J face, the
+ *  whole of its other two dimensions. */
+function jStrips(b: Board, move: JMove): Region[] {
+  const jd = axisDimensions(b)[move.J]!;
+  const out: Region[] = [];
+  for (const [side, L] of [[-1, move.below], [1, move.above]] as const) {
+    if (!(L > 0)) continue;
+    const r = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] } as Region;
+    r[jd] = endFacing(b, move.J, side) === 'min' ? [0, L] : [b[jd] - L, b[jd]];
+    out.push(r);
+  }
+  return out;
+}
+
+/** Two part-local regions overlap by more than 1e-9 on every dimension (`cutInTheWay`'s meeting test). */
+const meetsRegion = (r: Region, R: Region): boolean => (['length', 'width', 'thickness'] as Dimension[])
+  .every((x) => Math.min(r[x][1], R[x][1]) - Math.max(r[x][0], R[x][0]) > EPS);
 /** One J face move made: the world side and the amount it grew (negative: shrank), replayed on a Shape's own board. */
 interface JStep { J: number; side: -1 | 1; amount: number }
 
@@ -258,10 +280,7 @@ function cornerRegion(b: Board, op: EndOp): Region {
 function cutInTheWay(b: Board, op: EndOp): boolean {
   const R = cornerRegion(b, op);
   return cutsThatRemoveStock(b).some((c) => {
-    const r = clippedRegion(b, c);
-    const meets = (['length', 'width', 'thickness'] as Dimension[])
-      .every((x) => Math.min(r[x][1], R[x][1]) - Math.max(r[x][0], R[x][0]) > EPS);
-    if (!meets) return false;
+    if (!meetsRegion(clippedRegion(b, c), R)) return false;
     return !cutRunsThrough(b, c, op.d, op.end, regionRun(op));
   });
 }
@@ -407,22 +426,21 @@ export function planCorners<P, F extends string>(
   }
   const disagree = kind.agree ? kind.agree(corners, doc, nameOf) : null;
   if (disagree !== null) return disagree;
-  // ONE J move per part, from its first corner in corner order (step 4b). Once `agree` has passed, every corner of that part
-  // gives the same answer (the kind's agreement carries every case where they would differ), so a second that differs is a
-  // planner bug, not a user's case: it throws, as an end both inset and outset does.
+  // ONE J move per part, from its first corner in corner order (step 4b). A later corner's must agree with it at 1e-9 (its
+  // tail part is another part, whose J span the heights test accepted at 1e-9: an ulp off after a moved group's delta), and
+  // the first is kept. Once `agree` has passed a real disagreement cannot happen; were it to, the kind's disagree sentence.
   const jMoves = new Map<string, JMove>();   // world id -> the move of its J faces
-  const jFirst = new Map<string, string>();
   for (const { c, j } of asked) {
     if (j === null) continue;
     const p = c.ends[j.side].part;
     const [t0, t1] = spanOn(c.ends[j.side === 0 ? 1 : 0].part, c.J);
-    const move: JMove = { J: c.J, lo: t0 - j.below, hi: t1 + j.above };
-    const key = JSON.stringify(move);
-    const seen = jFirst.get(p.id);
-    if (seen !== undefined && seen !== key) throw new Error('planCorners: one part given two J moves');
-    if (seen === undefined) {
-      jFirst.set(p.id, key);
-      jMoves.set(p.id, move);
+    const move: JMove = { J: c.J, lo: t0 - j.below, hi: t1 + j.above, below: j.below, above: j.above };
+    const seen = jMoves.get(p.id);
+    if (seen === undefined) jMoves.set(p.id, move);
+    else if (seen.J !== move.J || seen.below !== move.below || seen.above !== move.above
+      || Math.abs(seen.lo - move.lo) > EPS || Math.abs(seen.hi - move.hi) > EPS) {
+      if (copy.lipsDisagree) return copy.lipsDisagree(nameOf(p));
+      throw new Error('planCorners: one part given two J moves');
     }
   }
 
@@ -459,6 +477,13 @@ export function planCorners<P, F extends string>(
     if (move) {
       const steps = moveJ(clone, move);
       if (steps === null) return copy.cutInTheWay(nameOf(b));
+      // Each J strip the move leaves (the `below`/`above` lip inside each lipped J face, the whole run and thickness) judged
+      // as a corner region is, with no run-through exemption (the controller's ruling): `resizeEnd`'s rebase runs a cut that
+      // ran out at the moving face into the lip, and a hole or a cut near the old face can end up under the J rabbet.
+      for (const R of jStrips(clone, move)) {
+        if (cutsThatRemoveStock(clone).some((c) => meetsRegion(clippedRegion(clone, c), R))) return copy.cutInTheWay(nameOf(b));
+        if (boardHoles(clone).some((h) => holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
+      }
       jSteps.set(b.id, steps);
     }
     planned.set(b.id, clone);

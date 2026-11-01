@@ -1435,22 +1435,128 @@ describe('lips on the edges: linked parts (spec §6)', () => {
     const doc0 = docOf([...a.filter((p) => p !== f), ...b.filter((p) => p !== f2), user(f), user(f2)] as Board[], { shapes: [shape] });
     const ids = doc0.boards.map((x) => x.id);
     const front = (doc: SloydDocument) => doc.shapes.find((s) => doc.boards.some((x) => x.id === 'f' && (x as ShapedBoard).shape === s.id))!;
-    for (const doc of [doc0]) {
-      const plan = ok(dovetailPlan(doc, ids, LIPPED_TOP));
-      const out = applyDovetails(doc, plan);
-      const s = front(out);
-      expect(out.boards.find((x) => x.id === 'f2')).toMatchObject({ shape: s.id });
-      expect((s.dovetails ?? []).map((d) => [d.role, d.lip, d.lipEdges])).toEqual([['pins', 0.25, 'max'], ['pins', 0.25, 'max']]);
-      expect(s.width).toBe(6.25);
-      for (const id of ['f', 'f2']) {
-        expect(part(out, id)).toEqual(plan.parts.get(id));
-        expect(spanW(part(out, id), 1)).toEqual([0, 6.25]);
-      }
-      allBuild(out);
-      // The re-plan (keep, a new slope) keeps it all.
-      const again = applyDovetails(out, ok(dovetailPlan(out, ids, { ...DEFAULTS, slope: 6 })));
-      expect((front(again).dovetails ?? []).map((d) => [d.slope, d.lipEdges])).toEqual([[6, 'max'], [6, 'max']]);
-      expect(front(again).width).toBe(6.25);
+    const plan = ok(dovetailPlan(doc0, ids, LIPPED_TOP));
+    const out = applyDovetails(doc0, plan);
+    const s = front(out);
+    expect(out.boards.find((x) => x.id === 'f2')).toMatchObject({ shape: s.id });
+    expect((s.dovetails ?? []).map((d) => [d.role, d.lip, d.lipEdges])).toEqual([['pins', 0.25, 'max'], ['pins', 0.25, 'max']]);
+    expect(s.width).toBe(6.25);
+    for (const id of ['f', 'f2']) {
+      expect(part(out, id)).toEqual(plan.parts.get(id));
+      expect(spanW(part(out, id), 1)).toEqual([0, 6.25]);
     }
+    allBuild(out);
+    // The re-plan (keep, a new slope) keeps it all.
+    const again = applyDovetails(out, ok(dovetailPlan(out, ids, { ...DEFAULTS, slope: 6 })));
+    expect((front(again).dovetails ?? []).map((d) => [d.slope, d.lipEdges])).toEqual([[6, 'max'], [6, 'max']]);
+    expect(front(again).width).toBe(6.25);
+  });
+});
+
+describe('lips on the edges: fix round 1 (the J move at 1e-9; the J strips judged)', () => {
+  it('a side an ulp off on J (a moved group\'s delta): the J moves compare at 1e-9, the action plans, the top lands on the first side\'s top + lip', () => {
+    const ulp = 0.1 + 0.2 - 0.3;
+    expect(ulp).not.toBe(0);
+    const parts = drawerParts().map((b) => (b.id === 'r' ? { ...b, position: [b.position[0], ulp, b.position[2]] as Vec } : b));
+    const doc = docOf(parts);
+    const plan = ok(dovetailPlan(doc, DRAWER_IDS, LIPPED_TOP));
+    const out = applyDovetails(doc, plan);
+    const top = spanW(part(doc, 'l'), 1)[1] + 0.25;
+    for (const id of ['f', 'b']) expect(Math.abs(spanW(part(out, id), 1)[1] - top)).toBeLessThanOrEqual(1e-9);
+    allBuild(out);
+  });
+
+  it('a groove on the front\'s inside face running out at its top: the cut sentence (resizeEnd would run it into the lip)', () => {
+    const groove: Cut = { id: 'v', face: 'thickness', from: 'max', across: 'width', offset: 6, width: 0.25, depth: 0.25, stopMin: 1, stopMax: 0 };
+    const doc = docOf(drawerParts().map((b) => (b.id === 'f' ? { ...b, cuts: [groove] } : b)));
+    expectRefusal(doc, DRAWER_IDS, 'Front has a cut where the dovetails go — remove it first.', LIPPED_TOP);
+    // Ends only leaves the top where it is: it plans.
+    expect(typeof dovetailPlan(doc, DRAWER_IDS, { ...LIPPED, lipEdges: 'ends' })).toBe('object');
+  });
+
+  it('a hole bored into the front\'s top edge: the hole sentence', () => {
+    const row: HoleRow = { id: 'h', face: 'width', from: 'max', diameter: 0.25, depth: 1, along: 'length', alongFrom: 'min', station: 6, count: 1, pitch: 1, acrossFrom: 'min', inset: 0.375 };
+    const doc = docOf(drawerParts().map((b) => (b.id === 'f' ? { ...b, holes: [row] } : b)));
+    expectRefusal(doc, DRAWER_IDS, 'Front has a hole where the dovetails go — move or remove it first.', LIPPED_TOP);
+    expect(typeof dovetailPlan(doc, DRAWER_IDS, { ...LIPPED, lipEdges: 'ends' })).toBe('object');
+  });
+
+  it('a drawer-bottom groove near the bottom, Ends and top: plans (the strip is the top\'s only)', () => {
+    const groove: Cut = { id: 'g', face: 'thickness', from: 'max', across: 'length', offset: 0.25, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
+    const doc = docOf(drawerParts().map((b) => (b.id === 'f' ? { ...b, cuts: [groove] } : b)));
+    allBuild(applyDovetails(doc, ok(dovetailPlan(doc, DRAWER_IDS, LIPPED_TOP))));
+    // All round puts a strip at the bottom too: that groove (Y [1/4, 1/2]) is clear of [−1/4, 0], so it plans as well.
+    expect(typeof dovetailPlan(doc, DRAWER_IDS, LIPPED_ALL)).toBe('object');
+  });
+});
+
+describe('lips on the edges: a Shape mirrored along J (the flips.j branches; fix round 1)', () => {
+  /**
+   * Two lying corners (`lyingCorner`: J is world X, the Front's length; `mirrorDim` of an on-edge part at turn 0 is its
+   * length, so a mirrored Front is mirrored ALONG J), 40" apart on Z. Each Front lipped on its ends, then its length grown
+   * 1/4" and `lipEdges` written BY HAND: one stored edge on a horizontal J (a top-lipped front since laid on its back, or a
+   * loaded file). The Fronts share one Shape, `lipEdges: 'max'` Shape-local. `mirrored` lists which users are mirrored: a
+   * mirrored user's lip resolves to its world-min end, so its Front sits 1/4" further toward world X min.
+   * The Shape carries a stopped dado `offset` 3" from its local length min (clear of every zone), so the J replay's side shows.
+   */
+  const linkedLying = (mirrored: [boolean, boolean]) => {
+    const dado: Cut = { id: 'd', face: 'thickness', from: 'max', across: 'width', offset: 3, width: 0.25, depth: 0.1, stopMin: 2, stopMax: 2 };
+    const at = (dz: number, sfx: string) => lyingCorner().map((b) => ({ ...b, id: `${b.id}${sfx}`, name: `${b.name}${sfx ? ' 2' : ''}`, position: [0, 0, dz] as Vec }));
+    const raw = docOf([...at(0, ''), ...at(40, '2')]);
+    const lipped = applyDovetails(raw, ok(dovetailPlan(raw, raw.boards.map((b) => b.id), { ...LIPPED, lipEdges: 'ends' })));
+    const f = part(lipped, 'f');
+    expect(endFacing(f, 0, 1)).toBe('max');
+    const shapeBoard: Board = { ...f, length: f.length + 0.25, cuts: [dado], dovetails: dovetailsOf(f).map((d) => ({ ...d, lipEdges: 'max' as const })) };
+    const shape: Shape = { id: 'sf', ...sharedOf(shapeBoard) };
+    const user = (id: string, name: string, z: number, m: boolean): ShapedBoard => ({
+      id, name, position: [m ? -0.25 : 0, f.position[1], z], rotation: 0, shape: 'sf', ...(m ? { mirrored: true as const } : {}),
+    });
+    const others = (lipped.boards as Board[]).filter((b) => b.id === 'u' || b.id === 'u2');
+    return docOf([...others, user('f', 'Front', 0, mirrored[0]), user('f2', 'Front 2', 40, mirrored[1])] as Board[], { shapes: [shape] });
+  };
+  const IDS = ['f', 'u', 'f2', 'u2'];
+  const shapeOf = (doc: SloydDocument) => doc.shapes.find((s) => doc.boards.some((b) => b.id === 'f' && (b as ShapedBoard).shape === s.id))!;
+  /** The dado's world X span on a Front. */
+  const dadoX = (b: Board) => {
+    const r = clippedRegion(b, b.cuts.find((c) => c.id === 'd')!);
+    return [r.length[0], r.length[1]].map((u) => toWorld(b, { length: u, width: 3, thickness: 0 })[0]!).sort((p, q) => p - q);
+  };
+
+  it('the fixture: each Front lipped at the world end its resolved edge names, every dovetail builds, the J faces 1/4" past Bottom', () => {
+    for (const m of [[false, true], [true, true]] as [boolean, boolean][]) {
+      const doc = linkedLying(m);
+      allBuild(doc);
+      for (const [id, mm] of [['f', m[0]], ['f2', m[1]]] as const) {
+        const p = part(doc, id);
+        expect(spanW(p, 0)).toEqual(mm ? [-0.25, 12] : [0, 12.25]);
+        expect(dovetailsOf(p).map((d) => d.lipEdges)).toEqual(mm ? ['min'] : ['max']);
+      }
+    }
+  });
+
+  it('one user mirrored along J, keep with a new slope: the signature reads both users\' edges Shape-local (flips.j), so it plans; nothing moves', () => {
+    const doc = linkedLying([false, true]);
+    const out = applyDovetails(doc, ok(dovetailPlan(doc, IDS, { ...DEFAULTS, slope: 6 })));
+    expect((shapeOf(out).dovetails ?? []).map((d) => [d.slope, d.lipEdges])).toEqual([[6, 'max']]);
+    for (const id of ['f', 'f2']) {
+      expect([spanW(part(out, id), 0), part(out, id).length]).toEqual([spanW(part(doc, id), 0), 12.25]);
+      expect(dadoX(part(out, id))).toEqual(dadoX(part(doc, id)));
+    }
+    allBuild(out);
+  });
+
+  it('every user mirrored along J: keep writes the Shape\'s edges Shape-local (addAt\'s flips.j); Ends only replays the J trim on the Shape\'s own board on the flipped side (the dado stays put)', () => {
+    const doc = linkedLying([true, true]);
+    const kept = applyDovetails(doc, ok(dovetailPlan(doc, IDS, { ...DEFAULTS, slope: 6 })));
+    expect((shapeOf(kept).dovetails ?? []).map((d) => d.lipEdges)).toEqual(['max']);
+    allBuild(kept);
+    const trimmed = applyDovetails(doc, ok(dovetailPlan(doc, IDS, { ...LIPPED, lipEdges: 'ends' })));
+    expect(shapeOf(trimmed).length).toBe(12);
+    for (const id of ['f', 'f2']) {
+      expect(spanW(part(trimmed, id), 0)).toEqual([0, 12]);
+      expect(dovetailsOf(part(trimmed, id)).every((d) => !('lipEdges' in d))).toBe(true);
+      expect(dadoX(part(trimmed, id))).toEqual(dadoX(part(doc, id)));
+    }
+    allBuild(trimmed);
   });
 });

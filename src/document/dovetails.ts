@@ -496,7 +496,7 @@ const DOVETAIL_COPY: CornerCopy<DovetailFeature> = {
   noCorner: DOVETAIL_NO_CORNER, mirrored: dovetailMirrored, containers: dovetailContainers, heights: dovetailHeights,
   twoCorners: dovetailTwoCorners, threeWay: dovetailThreeWay, plainStock: dovetailPlainStock, cutInTheWay: dovetailCutInTheWay,
   holeInTheWay: dovetailHoleInTheWay, linkedMate: dovetailLinkedMate, linkedDisagree: dovetailLinkedDisagree,
-  linkSplit: dovetailLinkSplit, ignored: dovetailIgnored, length: dovetailLengthLine,
+  linkSplit: dovetailLinkSplit, ignored: dovetailIgnored, length: dovetailLengthLine, lipsDisagree: dovetailLipsDisagree,
 };
 
 /** What the corner's ORIGINAL parts (`CornerEnd.part`; the planner's working clones lose their old dovetails to `removeAt`)
