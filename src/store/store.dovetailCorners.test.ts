@@ -3,7 +3,7 @@ import { useStore } from './store';
 import { createBoard, createDocument, migrateDocument, snapPointsFor, worldParts } from '../document/document';
 import type { Board, Cut, Dovetail, HoleRow, SloydDocument } from '../document/document';
 import { applyDovetails, dovetailPlan } from '../document/dovetails';
-import { dovetailMoveClear, dovetailRemoveFirst, DOVETAIL_LAP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE } from '../document/dovetailText';
+import { dovetailMoveClear, dovetailRemoveFirst, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE } from '../document/dovetailText';
 import { boxPlainStock } from '../document/boxJointText';
 import { defaultMiter } from '../document/angleCuts';
 import { archCurve } from '../document/curves';
@@ -130,6 +130,40 @@ describe('dovetailCorners, half-blind (half-blind spec §4)', () => {
     s().setExplode(1);
     const before = s().doc;
     expect(s().dovetailCorners(IDS, 8, null, false, 'half-blind', 0.25)).toBeNull();
+    expect(s().doc).toBe(before);
+    s().setExplode(0);
+  });
+});
+
+describe('dovetailCorners, lipped (lipped fronts spec §4)', () => {
+  beforeEach(() => setup(drawer()));
+  const snap = () => JSON.stringify(worldParts(s().doc).map((b) => ({ id: b.id, position: b.position, length: b.length, width: b.width, thickness: b.thickness, dovetails: b.dovetails })));
+
+  it('is ONE undo entry; Undo restores every part exactly, Redo re-applies it', () => {
+    const before = snap();
+    expect(s().dovetailCorners(IDS, 8, null, false, 'lipped', null, 0.25)).toBeNull();
+    expect(s().past.length).toBe(1);
+    expect(part('f').dovetails!.every((d) => d.lip === 0.25)).toBe(true);
+    const after = snap();
+    expect(after).not.toBe(before);
+    s().undo();
+    expect(snap()).toBe(before);
+    s().redo();
+    expect(snap()).toBe(after);
+  });
+
+  it('a TYPED lip and All round are stored: lip 0.5 on every entry, lipEdges both on the pins (a dropped argument fails)', () => {
+    expect(s().dovetailCorners(IDS, 8, null, false, 'lipped', null, 0.5, 'all')).toBeNull();
+    for (const id of IDS) expect(part(id).dovetails!.every((d) => d.lip === 0.5)).toBe(true);
+    for (const id of ['f', 'b']) expect(part(id).dovetails!.map((d) => d.lipEdges)).toEqual(['both', 'both']);
+    for (const id of ['l', 'r']) expect(part(id).dovetails!.every((d) => !('lipEdges' in d))).toBe(true);
+  });
+
+  it('refuses a lip that is not more than 0 with the parse sentence, and does nothing while exploded', () => {
+    expectRefused(() => s().dovetailCorners(IDS, 8, null, false, 'lipped', null, 0), DOVETAIL_LIP_PARSE);
+    s().setExplode(1);
+    const before = s().doc;
+    expect(s().dovetailCorners(IDS, 8, null, false, 'lipped', null, 0.25)).toBeNull();
     expect(s().doc).toBe(before);
     s().setExplode(0);
   });
@@ -292,5 +326,27 @@ describe('a cut or hole reaching a dovetailed end refuses (spec §3.6): `<part> 
     // Off (no leg touched), the seat's sockets are bored as ever: the legs' dovetails are not in the way.
     expect(s().boreLegSockets(seat.id, 1)).toBeNull();
     expect(s().past.length).toBe(1);
+  });
+});
+
+describe('a cut in a lipped front\'s rabbet region refuses with the zone sentence (lipped fronts spec §3.4)', () => {
+  /** The drawer lipped by the planner (not by the store under test). The front's pins (and their lip) are read off the part. */
+  const lippedDrawer = (): SloydDocument => {
+    const doc = drawer();
+    const plan = dovetailPlan(doc, IDS, { slope: 8, count: null, swap: false, joint: 'lipped', lap: null });
+    if (typeof plan === 'string') throw new Error(plan);
+    const out = applyDovetails(doc, plan);
+    const front = out.boards.find((b) => b.id === 'f')!;
+    return { ...out, boards: out.boards.map((b) => (b === front ? { ...b, cuts: [dado(5, { width: 0.1 })] } : b)) };
+  };
+  it('updateCut: a dado past the joint\'s depth but inside depth + lip refuses; one past the whole run is taken', () => {
+    setup(lippedDrawer());
+    const pins = part('f').dovetails!.find((d) => d.end === 'min')!;
+    expect(pins.lip).toBeGreaterThan(0);
+    const mid = pins.depth + pins.lip! / 2;
+    expect(mid).toBeGreaterThan(pins.depth);
+    expectRefused(() => s().updateCut('f', 'c1', { offset: mid - 0.05 }), dovetailMoveClear('Front'));
+    expect(s().updateCut('f', 'c1', { offset: pins.depth + pins.lip! + 0.01 })).toBeNull();
+    expect(part('f').cuts[0]!.offset).toBe(pins.depth + pins.lip! + 0.01);
   });
 });

@@ -183,8 +183,9 @@ function jointFeatures(b: Board, units: Units): PartFeature[] {
       tenonFaults(b, t).length > 0, null, axisOf(b, 'length')));
   }
   for (const d of dovetailsOf(b)) {
-    const head = `${d.lap === undefined ? 'Through' : 'Half-blind'} dovetails, ${d.count} ${tailWord(d.count)}, ${slopeText(d.slope)}`;
-    out.push(jointFeature(b, 'dovetail', d.id, d.lap === undefined ? head : `${head}, ${f(d.lap)} lap`,
+    const lipped = d.lap !== undefined && d.lip !== undefined;
+    const head = `${d.lap === undefined ? 'Through' : lipped ? 'Lipped half-blind' : 'Half-blind'} dovetails, ${d.count} ${tailWord(d.count)}, ${slopeText(d.slope)}`;
+    out.push(jointFeature(b, 'dovetail', d.id, d.lap === undefined ? head : lipped ? `${head}, ${f(d.lap)} lap, ${f(d.lip!)} lip` : `${head}, ${f(d.lap)} lap`,
       dovetailFaults(b, d).length > 0, axisOf(b, d.role === 'tails' ? 'thickness' : d.dim), null));
   }
   if (b.cuts.length > 0) {

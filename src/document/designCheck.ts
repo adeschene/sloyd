@@ -13,7 +13,8 @@ import { partBounds } from './worldBounds';
 import { LEVEL_EPS, levelFaces, overlapArea, worldBodyFaces, type LevelFace } from './leanContacts';
 import { REST_AREA, TOUCH } from './checkTolerances';
 import { builtTenons, shoulderAt } from './roundTenons';
-import { builtDovetails, dovetailLayout, jointLineOf } from './dovetails';
+import { builtDovetails, dovetailJStrips, dovetailLayout, dovetailRun, dovetailSpan, jointLineOf } from './dovetails';
+import { carriesJLips } from './dovetailModel';
 import { uvDims, wasteBounds } from './curves';
 import { tenonJoints, tenonMeetsBore, withoutTenon, type TenonJoint } from './tenonJoints';
 import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../units/length';
@@ -473,7 +474,10 @@ function curveWaste(b: Board, c: CurveCut): { box: Region; cut: Pick<AngleCut, '
 }
 
 /** `contactRegions`' dovetail step (spec §5.3): `regions` trimmed behind every baseline, plus every inscribed tail or pin box
- *  intersected with `regions` (the untrimmed list, so one end's trim never cuts the other end's boxes). Empty pieces drop. */
+ *  intersected with `regions` (the untrimmed list, so one end's trim never cuts the other end's boxes). Empty pieces drop.
+ *  Lips on the edges (lipped fronts spec §3.4, §3.5): the J span is `dovetailSpan`'s (every bound `+ span[0]`), and the wood
+ *  behind is SPLIT so no piece meets a J rabbet's air, `[J strip] × [inside face … lap plane]` (the lip's wood beside it is
+ *  real wood and stays). */
 function dovetailContacts(b: Board, dovetails: readonly Dovetail[], regions: Region[]): Region[] {
   const meet = (r: Region, q: Partial<Region>): Region | null => {
     const out = { ...r };
@@ -490,13 +494,42 @@ function dovetailContacts(b: Board, dovetails: readonly Dovetail[], regions: Reg
   const behind: Partial<Region> = {};
   for (const d of dovetails) {
     const [lo, hi] = behind[d.dim] ?? [0, b[d.dim]];
-    behind[d.dim] = d.end === 'min' ? [Math.max(lo, d.depth), hi] : [lo, Math.min(hi, b[d.dim] - d.depth)];
+    // A lipped pins entry's joint starts `lip` in from the end: the wood behind it is `depth + lip` from the end (`dovetailRun`).
+    const run = dovetailRun(d);
+    behind[d.dim] = d.end === 'min' ? [Math.max(lo, run), hi] : [lo, Math.min(hi, b[d.dim] - run)];
   }
-  const out = regions.flatMap((r) => meet(r, behind) ?? []);
+  let out = regions.flatMap((r) => meet(r, behind) ?? []);
+  // The J rabbets' air, from the same entry the geometry builds them from (the first BUILT one carrying J lips).
+  const src = dovetails.find(carriesJLips);
+  if (src) {
+    const J = jointLineOf(src.dim);
+    const air: [number, number] = src.outside === 'max' ? [0, b.thickness - src.lap!] : [src.lap!, b.thickness];
+    for (const [, lo, hi] of dovetailJStrips(b, src.dim)) {
+      const strip: [number, number] = [lo, hi];
+      // `r` less the box `strip × air` (every other dimension whole): the part of `r` off the strip on J, and the part on
+      // it but off the air on the thickness. Each piece a box; empty ones drop.
+      out = out.flatMap((r) => {
+        if (!(Math.min(r[J][1], strip[1]) > Math.max(r[J][0], strip[0]) && Math.min(r.thickness[1], air[1]) > Math.max(r.thickness[0], air[0]))) return [r];
+        const pieces: Region[] = [];
+        if (r[J][0] < strip[0]) pieces.push({ ...r, [J]: [r[J][0], strip[0]] });
+        if (r[J][1] > strip[1]) pieces.push({ ...r, [J]: [strip[1], r[J][1]] });
+        const on: [number, number] = [Math.max(r[J][0], strip[0]), Math.min(r[J][1], strip[1])];
+        if (r.thickness[0] < air[0]) pieces.push({ ...r, [J]: on, thickness: [r.thickness[0], air[0]] });
+        if (r.thickness[1] > air[1]) pieces.push({ ...r, [J]: on, thickness: [air[1], r.thickness[1]] });
+        return pieces;
+      });
+    }
+  }
   for (const d of dovetails) {
     const J = jointLineOf(d.dim);
-    const { bounds, N } = dovetailLayout(b[J], d.count, d.slope, d.pin);
-    const run: [number, number] = d.end === 'min' ? [0, d.depth] : [b[d.dim] - d.depth, b[d.dim]];
+    const [j0, j1] = dovetailSpan(b, d);
+    const layout = dovetailLayout(j1 - j0, d.count, d.slope, d.pin);
+    const N = layout.N;
+    const bounds = layout.bounds.map((x) => x + j0);
+    // The joint's span along `dim`: from the end (lip 0), or from the shoulder `lip` in (a lipped pins entry: `[E − σ(L + depth),
+    // E − σL]`); the lap slab below runs on to the END face over the rabbet's outside strip (lipped fronts spec §3.4).
+    const lip = dovetailRun(d) - d.depth;
+    const run: [number, number] = d.end === 'min' ? [lip, lip + d.depth] : [b[d.dim] - lip - d.depth, b[d.dim] - lip];
     const w = d.depth / d.slope;
     // Tail k: [bounds[2k+1], bounds[2k+2]] at the end face, narrowest at the baseline. Pin k (half pins k = 0, N):
     // [bounds[2k], bounds[2k+1]], narrowest on the outside face.
@@ -514,7 +547,7 @@ function dovetailContacts(b: Board, dovetails: readonly Dovetail[], regions: Reg
     // face to the lap plane. A faulted dovetail never reaches here (builtDovetails), so the lap is inside the thickness.
     if (d.role === 'pins' && d.lap !== undefined) {
       const slab: Partial<Region> = {
-        [d.dim]: run,
+        [d.dim]: d.end === 'min' ? [0, run[1]] : [run[0], b[d.dim]],
         thickness: d.outside === 'max' ? [b.thickness - d.lap, b.thickness] : [0, d.lap],
       };
       for (const r of regions) {

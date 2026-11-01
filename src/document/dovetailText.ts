@@ -1,6 +1,6 @@
 import type { DovetailFault } from './dovetails';
 import type { Board, Dovetail } from './types';
-import { DOVETAIL_COUNT_MAX, dovetailTailWidth, jointLineOf } from './dovetailModel';
+import { DOVETAIL_COUNT_MAX, carriesJLips, dovetailJLips, dovetailSpan, dovetailTailWidth, jointLineOf } from './dovetailModel';
 import { formatLength, type Units } from '../units/length';
 
 /**
@@ -17,7 +17,7 @@ import { formatLength, type Units } from '../units/length';
 export {
   NO_CORNER as DOVETAIL_NO_CORNER, cornerIgnored as dovetailIgnored, cornerHeights as dovetailHeights,
   cornerTwoCorners as dovetailTwoCorners, cornerContainers as dovetailContainers, cornerLinkedMate as dovetailLinkedMate,
-  cornerLengthLine as dovetailLengthLine,
+  cornerLengthLine as dovetailLengthLine, cornerHeightLine as dovetailHeightLine,
 } from './cornerText';
 
 /** The slope as the user reads it: `1:8`. */
@@ -58,40 +58,76 @@ export const dovetailTooNarrow = (a: string, b: string, count: number, slope: nu
  *  §4): refused before any end moves, naming the pin part. */
 export const dovetailTooThin = (part: string, lap: number, units: Units) => `${part} is too thin for a ${formatLength(lap, units)} lap.`;
 
+/** A part whose lipped corners would end up with different lips or laps (lipped fronts spec §4, Global Constraints,
+ *  verbatim): refused before any change, naming the part (its other lipped corner may be outside the selection). */
+export const dovetailLipsDisagree = (part: string) => `${part}'s lipped corners must share one lip and lap; select both its corners.`;
+/** Swap on a lipped corner (lipped fronts spec §4, Global Constraints, verbatim): the part with the stored lip would take
+ *  the tails. */
+export const dovetailSwapLip = (part: string) => `${part} has the lip, and Swap would put it on the tails; choose Half-blind first.`;
+
+/** `Ends and top` on a corner whose joint line is not world Y (lipped fronts spec §3.5, Global Constraints, verbatim), naming
+ *  the pin part. */
+export const dovetailTopNotUp = (part: string) => `${part} must stand up for a lip on its top; choose All round or Ends only.`;
+/** A part that would carry J lips beside a dovetail that is not a lipped pins entry (lipped fronts spec §3.5, Global
+ *  Constraints, verbatim). */
+export const dovetailLipMixing = (part: string) => `${part} has a lip on its edges, so its other dovetailed end must be lipped too.`;
+
+/** Where a lipped corner's lips are, in WORLD terms (+Y is top; lipped fronts spec §4, Global Constraints): `below`/`above`
+ *  whether the pin part's world J faces below and above carry a lip, and `vertical` whether the joint line is world Y.
+ *  ONE edge on a joint line that is not world Y (a top-lipped part since laid on its side, re-planned with `As they are`)
+ *  fits none of the four ruled phrases: it reads `on the ends and one edge` (Task 9, my wording; copy review owed). */
+export function lipWhere(below: boolean, above: boolean, vertical: boolean): string {
+  if (below && above) return 'all round';
+  if (!below && !above) return 'on the ends';
+  if (!vertical) return 'on the ends and one edge';
+  return above ? 'on the ends and top' : 'on the ends and bottom';
+}
+
 /** A planned dovetail that would fault anything but `narrow` (the count handles that): the part is too short along its run
  *  for its dovetails (one deeper than the part, or two meeting). Wording ruled 2026-10-27 (Task 4 fix). */
 export const dovetailTooShort = (part: string) => `${part} is too short for its dovetails.`;
 
 /** One corner's planned numbers, as the success note reads them: the count, the slope and, on a half-blind corner, the lap
- *  (absent or null: through). */
-export interface DovetailedLayout { count: number; slope: number; lap?: number | null }
+ *  (absent or null: through); on a lipped corner also the lip (absent or null: not lipped) and where the lips are
+ *  (`where`, world words; absent: `on the ends`, the only answer before chunk 2). */
+export interface DovetailedLayout { count: number; slope: number; lap?: number | null; lip?: number | null; where?: string }
 const layoutWords = (l: DovetailedLayout) => `${l.count} ${tailWord(l.count)}, ${slopeText(l.slope)}`;
 const lapOf = (l: DovetailedLayout) => l.lap ?? null;
+const lipOf = (l: DovetailedLayout) => l.lip ?? null;
+const whereOf = (l: DovetailedLayout) => l.where ?? 'on the ends';
 
-/** The success note's dovetailed line(s) (spec §4; half-blind spec §4): one line when every corner shares one layout (count,
- *  slope and lap), else a heading and one line per corner, `pairs` naming each corner's two parts. A through layout reads
- *  as before, byte for byte; a half-blind one names the kind and the lap (`formatLength` with `units`, which a layout with a
- *  lap requires: there is no default to fall back on). */
+/** The success note's dovetailed line(s) (spec §4; half-blind spec §4; lipped fronts spec §4): one line when every corner
+ *  shares one layout (count, slope, lap, lip and where), else a heading and one line per corner, `pairs` naming each
+ *  corner's two parts. A through layout reads as before, byte for byte; a half-blind one names the kind and the lap; a
+ *  lipped one (a lap AND a lip) names `lipped half-blind`, the lap, the lip and where (`formatLength` with `units`, which
+ *  a layout with a lap requires: there is no default to fall back on). */
 export function dovetailedLines(
   layouts: readonly DovetailedLayout[], pairs: readonly (readonly [string, string])[], units?: Units,
 ): string[] {
-  const lapText = (lap: number) => {
+  const len = (v: number) => {
     if (units === undefined) throw new Error('dovetailedLines: a half-blind layout needs the units');
-    return `${formatLength(lap, units)} lap`;
+    return formatLength(v, units);
   };
+  const lapText = (lap: number) => `${len(lap)} lap`;
+  const lipText = (l: DovetailedLayout, lip: number) => `${len(lip)} lip ${whereOf(l)}`;
   const n = layouts.length;
   const first = layouts[0]!;
-  const same = layouts.every((l) => l.count === first.count && l.slope === first.slope && lapOf(l) === lapOf(first));
+  const same = layouts.every((l) => l.count === first.count && l.slope === first.slope && lapOf(l) === lapOf(first)
+    && lipOf(l) === lipOf(first) && (lipOf(l) === null || whereOf(l) === whereOf(first)));
   if (same) {
     const lap = lapOf(first);
+    const lip = lipOf(first);
     const corners = `${n} ${n === 1 ? 'corner' : 'corners'}`;
-    return [lap === null
-      ? `Dovetailed ${corners}: ${layoutWords(first)}.`
-      : `Dovetailed ${corners}, half-blind: ${layoutWords(first)}, ${lapText(lap)}.`];
+    if (lap === null) return [`Dovetailed ${corners}: ${layoutWords(first)}.`];
+    return [lip === null
+      ? `Dovetailed ${corners}, half-blind: ${layoutWords(first)}, ${lapText(lap)}.`
+      : `Dovetailed ${corners}, lipped half-blind: ${layoutWords(first)}, ${lapText(lap)}, ${lipText(first, lip)}.`];
   }
   return [`Dovetailed ${n} corners:`, ...layouts.map((l, i) => {
     const lap = lapOf(l);
-    return `${pairs[i]![0]} and ${pairs[i]![1]}: ${layoutWords(l)}${lap === null ? '' : `, half-blind, ${lapText(lap)}`}.`;
+    const lip = lipOf(l);
+    const kind = lap === null ? '' : lip === null ? `, half-blind, ${lapText(lap)}` : `, lipped half-blind, ${lapText(lap)}, ${lipText(l, lip)}`;
+    return `${pairs[i]![0]} and ${pairs[i]![1]}: ${layoutWords(l)}${kind}.`;
   })];
 }
 /** The success note's line naming the parts that took the tails (spec §3.3). */
@@ -122,6 +158,7 @@ const FAULT_REASONS: Record<DovetailFault, string> = {
   slope: 'the slope is outside 1:4 to 1:12',
   depth: 'the part is too short for it',
   lap: 'the lap is too thick for the part',
+  lip: "the lips don't fit the part",
 };
 export const dovetailFaultText = (f: DovetailFault) => `This dovetail no longer fits: ${FAULT_REASONS[f]}.`;
 
@@ -136,10 +173,19 @@ export const DOVETAIL_FIELD_JOINT = 'Joint';
 export const DOVETAIL_JOINT_KEEP = 'As they are';
 export const DOVETAIL_JOINT_THROUGH = 'Through';
 export const DOVETAIL_JOINT_HALF_BLIND = 'Half-blind';
+export const DOVETAIL_JOINT_LIPPED = 'Lipped';
 export const DOVETAIL_FIELD_LAP = 'Lap';
+export const DOVETAIL_FIELD_LIP = 'Lip';
 /** A typed lap that is not a length more than 0 (half-blind spec §4): the Lap field's parse error, and the planner's answer
  *  to a typed lap of 0, below 0 or NaN (a lap at or past the pin part's thickness is `dovetailTooThin`). */
 export const DOVETAIL_LAP_PARSE = 'A lap must be a length more than 0.';
+/** A typed lip that is not a length more than 0 (lipped fronts spec §3.2, §4, Global Constraints, verbatim): the Lip field's
+ *  parse error, and the planner's answer to a typed lip of 0, below 0 or NaN on a lipped corner. */
+export const DOVETAIL_FIELD_LIP_EDGES = 'Lip edges';
+export const DOVETAIL_LIP_EDGES_TOP = 'Ends and top';
+export const DOVETAIL_LIP_EDGES_ALL = 'All round';
+export const DOVETAIL_LIP_EDGES_ENDS = 'Ends only';
+export const DOVETAIL_LIP_PARSE = 'A lip must be a length more than 0.';
 export const DOVETAIL_BUTTON = 'Dovetail the corners';
 export const DOVETAIL_REMOVE = 'Remove';
 
@@ -148,20 +194,34 @@ export const DOVETAIL_REMOVE = 'Remove';
  * narrow end, the depth, the end; then the tails part's tail width at the end (`Te` from the ONE layout, on the part's own
  * joint line) or the pins part's narrow thickness face. Lengths through `formatLength` with the document's units (inv 52).
  */
-export function dovetailLine(b: Pick<Board, 'length' | 'width'>, d: Dovetail, units: Units): string {
+export function dovetailLine(b: Pick<Board, 'length' | 'width' | 'thickness' | 'dovetails'>, d: Dovetail, units: Units): string {
   // Half-blind (half-blind spec §5.1, Global Constraints, verbatim; copy review owed): the same numbers under the
   // `Half-blind` head, and the pins part's clause names the lap. One head, one tails clause for both kinds; an absent `lap`
   // (through) reads byte for byte as before.
-  const kind = d.lap === undefined ? 'Through' : 'Half-blind';
+  // Lipped (lipped fronts spec §5): a `lip` (only ever alongside a `lap`, on BOTH entries) swaps the head; the tails clause
+  // is shared, and the pins part adds the lip and its rabbet (`thickness − lap` deep, derived, on the inside face).
+  const kind = d.lap === undefined ? 'Through' : d.lip === undefined ? 'Half-blind' : 'Lipped half-blind';
   const head = `${kind} dovetails — ${d.count} ${tailWord(d.count)}, ${slopeText(d.slope)}, pins ${formatLength(d.pin, units)} at the narrow end, `
     + `${formatLength(d.depth, units)} deep, at the ${d.dim} ${d.end} end`;
   if (d.role === 'tails') {
-    const Te = dovetailTailWidth(b[jointLineOf(d.dim)], d.count, d.pin);
+    // `H` is the ONE J span's length (`dovetailSpan`; `b[J]` exactly on a part without J lips, lipped fronts spec §3.5).
+    const [j0, j1] = dovetailSpan(b, d);
+    const Te = dovetailTailWidth(j1 - j0, d.count, d.pin);
     return `${head}; this part has the tails, each ${formatLength(Te, units)} wide at the end.`;
   }
-  return d.lap === undefined
-    ? `${head}; this part has the pins, their narrow ends on its thickness ${d.outside} face.`
-    : `${head}; this part has the pins, their narrow ends behind a ${formatLength(d.lap, units)} lap on its thickness ${d.outside} face.`;
+  if (d.lap === undefined) return `${head}; this part has the pins, their narrow ends on its thickness ${d.outside} face.`;
+  const lapped = `${head}; this part has the pins, their narrow ends behind a ${formatLength(d.lap, units)} lap on its thickness ${d.outside} face`;
+  if (d.lip === undefined) return `${lapped}.`;
+  const inside = d.outside === 'max' ? 'min' : 'max';
+  // `<edges>` (lipped fronts spec §5.1): '' for ends only; else the J lips of a pins entry that SHARES the part's J lips
+  // (the source and its agreeing twin, `dovetailSpan`'s test), named on the part's own J (`jointLineOf`).
+  const src = b.dovetails?.find(carriesJLips);
+  const shares = src !== undefined && d.dim === src.dim && d.lip === src.lip && d.lap === src.lap && d.lipEdges === src.lipEdges;
+  const J = jointLineOf(d.dim);
+  const lips = shares ? dovetailJLips(b) : { min: 0, max: 0 };
+  const edges = lips.min > 0 && lips.max > 0 ? ` and along both ${J} edges`
+    : lips.min > 0 ? ` and along its ${J} min edge` : lips.max > 0 ? ` and along its ${J} max edge` : '';
+  return `${lapped}; a ${formatLength(d.lip, units)} lip past the joint, rabbeted ${formatLength(b.thickness - d.lap, units)} deep on its thickness ${inside} face at this end${edges}.`;
 }
 
 /** The bench drawings' words (spec §5.2, Global Constraints; built in `dovetailBench.ts`, measured there as labels, inv 19).

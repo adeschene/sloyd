@@ -31,8 +31,9 @@ export interface Corner { ends: [CornerEnd, CornerEnd]; J: number }
 
 /** One jointed end's run-out, in part terms: the run dimension `d` and its end, the move (`k`, `side`, the new size,
  *  `far`) and the depth. Kind-free: what a kind adds at the end is the kind's (`JointKind.addAt`). Replayed on a Shape's
- *  own board for a linked part. */
-export interface EndOp { k: number; side: -1 | 1; d: Dimension; end: CutFrom; size: number; depth: number; far: number }
+ *  own board for a linked part. `lip` (lipped fronts spec §3.1): how far an OUTSET end runs past the other part's outside
+ *  face (`JointKind.outset`), present only when > 0; the end's corner region is the last `depth + lip` of the run. */
+export interface EndOp { k: number; side: -1 | 1; d: Dimension; end: CutFrom; size: number; depth: number; far: number; lip?: number }
 
 /**
  * How a Shape's own board differs from a user's frame at one end, from the user's own `mirrored` flag along `mirrorDim`
@@ -74,6 +75,11 @@ export interface CornerCopy<F extends string> {
   linkSplit(parts: readonly string[]): string;
   ignored(part: string): string;
   length(part: string, delta: number, units: Units): string;
+  /** A part whose size along the joint-line world axis changed (the J move, step 4b): optional, for a kind with `jLips`. */
+  height?(part: string, delta: number, units: Units): string;
+  /** A part whose corners would give it two different J moves (lipped fronts spec §3.5): optional, for a kind with `jLips`
+   *  (the kind's `agree` refuses those cases first, so it is a backstop). */
+  lipsDisagree?(part: string): string;
 }
 
 /**
@@ -94,6 +100,23 @@ export interface CornerCopy<F extends string> {
  *   end moves), so it reads the corner's ORIGINAL parts (`CornerEnd.part`). A number `L > 0` builds that end's `EndOp` with
  *   `far = e.far − e.side·L` (moved `L` back into the other part), the size from that `far`, and `depth = e.depth − L`;
  *   absent, or 0, leaves the `EndOp` exactly as without the hook (box joints do not implement it).
+ * - `outset` (optional; lipped fronts spec §3.1): how far end `side` of corner `c` runs PAST the other part's outside face,
+ *   or a refusal sentence. Called right after `inset` for every corner end (step 3a), on the ORIGINAL parts. A number
+ *   `L > 0` builds that end's `EndOp` with `far = e.far + e.side·L` (moved `L` outward), the size from that `far`,
+ *   `depth = e.depth` and `lip = L`; absent, or 0, leaves the `EndOp` exactly as without the hook. Never non-zero on an end
+ *   whose `inset` is non-zero.
+ * - `storedLip` (optional; lipped fronts spec §3.1): the STORED lip at the world end of `b` along `k` facing `side` (0 when
+ *   none). The candidate test (`reach`) judges that end at `end − side·storedLip`, so a re-plan finds a corner whose end
+ *   already runs past the other part. Only a stored lip is read, never one decided in this action.
+ * - `agree` (optional; lipped fronts spec §4): one look at every corner of the action, after every `inset` and `outset`
+ *   (step 3a), before any end moves; a string refuses. (A per-corner hook cannot see whether a part's other end is
+ *   re-planned in the same action.)
+ * - `storedJLips` (optional; lipped fronts spec §3.5): the world amounts `[below, above]` that `b`'s STORED J lips add on
+ *   world axis `J` (`[0, 0]` when none). Step 3's heights test judges `b`'s J span less them. Only stored lips are read.
+ * - `jLips` (optional; lipped fronts spec §3.5): per corner (step 3a, after its `inset` and `outset`), the J move of side
+ *   `side`'s part: its world J faces end EXACTLY at the other part's J span widened by `below` and `above` (step 4b), or
+ *   null (no J lips stored and none new: nothing moves), or a refusal sentence. Every corner of one part gives the same
+ *   answer once `agree` has passed (a kind's agreement carries every case where they would differ).
  */
 export interface JointKind<P, F extends string = string> {
   copy: CornerCopy<F>;
@@ -103,6 +126,11 @@ export interface JointKind<P, F extends string = string> {
   addAt(b: Board, op: EndOp, end: CutFrom, plan: P, side: 0 | 1, flips: EndFlips): void;
   signature(plan: P, side: 0 | 1, flips: EndFlips): unknown[];
   inset?(c: Corner, side: 0 | 1, doc: SloydDocument, nameOf: (b: Board) => string): number | string;
+  outset?(c: Corner, side: 0 | 1, doc: SloydDocument, nameOf: (b: Board) => string): number | string;
+  storedLip?(b: Board, k: number, side: -1 | 1): number;
+  agree?(corners: readonly Corner[], doc: SloydDocument, nameOf: (b: Board) => string): string | null;
+  storedJLips?(b: Board, J: number): [number, number];
+  jLips?(c: Corner, doc: SloydDocument, nameOf: (b: Board) => string): { side: 0 | 1; below: number; above: number } | null | string;
 }
 
 /** The planned corners. `parts` maps every jointed WORLD part (its occurrence id) to its full new world board; another
@@ -122,13 +150,23 @@ export const RUN_RANK: readonly number[] = [1, 2, 0];
 const thicknessAxis = (b: Board) => axisDimensions(b).indexOf('thickness');
 const spanOn = (b: Board, k: number): [number, number] => [b.position[k]!, b.position[k]! + boardExtents(b)[k]!];
 
+/** `b`'s span on the joint line `J` as the heights test judges it (lipped fronts spec §3.5): less its STORED J lips
+ *  (`kind.storedJLips`), and nothing else. A part with none (and every box-joint part) reads `spanOn` exactly. */
+function heightOn<P, F extends string>(b: Board, J: number, kind: JointKind<P, F>): [number, number] {
+  const s = spanOn(b, J);
+  const [below, above] = kind.storedJLips?.(b, J) ?? [0, 0];
+  return below === 0 && above === 0 ? s : [s[0] + below, s[1] - above];
+}
+
 /** `p`'s end along `k` (the other part's thickness axis) facing `q`, when it lies in `q`'s thickness slab to `TOUCH`
- *  (spec §3.1). The facing side and `q`'s far face are judged by the parts' centres on `k`. */
-function reach(p: Board, q: Board, k: number): CornerEnd | null {
+ *  (spec §3.1). The facing side and `q`'s far face are judged by the parts' centres on `k`. An end with a STORED lip
+ *  (`kind.storedLip`, lipped fronts spec §3.1) is judged `lip` back from its face, where the joint is. */
+function reach<P, F extends string>(p: Board, q: Board, k: number, kind: JointKind<P, F>): CornerEnd | null {
   const [p0, p1] = spanOn(p, k);
   const [q0, q1] = spanOn(q, k);
   const side: -1 | 1 = (p0 + p1) / 2 < (q0 + q1) / 2 ? 1 : -1;
-  const end = side === 1 ? p1 : p0;
+  const lip = kind.storedLip?.(p, k, side) ?? 0;
+  const end = (side === 1 ? p1 : p0) - (lip > 0 ? side * lip : 0);
   if (end < q0 - TOUCH || end > q1 + TOUCH) return null;
   return { part: p, k, side, far: side === 1 ? q1 : q0, depth: q.thickness };
 }
@@ -139,15 +177,15 @@ function reach(p: Board, q: Board, k: number): CornerEnd | null {
  * Without it a part far along the joint line (a shelf beside a drawer, a drawer stacked above another) whose ends happen
  * to line up would be a candidate and refuse the whole selection with the heights sentence.
  */
-function candidate(a: Board, b: Board): Corner | null {
+function candidate<P, F extends string>(a: Board, b: Board, kind: JointKind<P, F>): Corner | null {
   const ta = thicknessAxis(a);
   const tb = thicknessAxis(b);
   if (ta === tb) return null;
   const J = 3 - ta - tb;
   const [ja, jb] = [spanOn(a, J), spanOn(b, J)];
   if (Math.min(ja[1], jb[1]) - Math.max(ja[0], jb[0]) <= EPS) return null;
-  const ea = reach(a, b, tb);
-  const eb = ea && reach(b, a, ta);
+  const ea = reach(a, b, tb, kind);
+  const eb = ea && reach(b, a, ta, kind);
   return ea && eb ? { ends: [ea, eb], J } : null;
 }
 
@@ -157,13 +195,7 @@ function candidate(a: Board, b: Board): Corner | null {
 function moveEnd<P, F extends string>(kind: JointKind<P, F>, b: Board, op: EndOp, end: CutFrom, side: -1 | 1, exact: boolean): boolean {
   kind.removeAt(b, op.d, end);
   const was = b[op.d];
-  try {
-    resizeEnd(b, op.k, side, op.size - was);
-  } catch (e) {
-    // resizeEnd's one refusal (rebaseCuts): a cut stored into the moving end that cannot be re-faced.
-    if (e instanceof Error && e.message.includes('grows at an end it is already cut into')) return false;
-    throw e;
-  }
+  if (!tryResize(b, op.k, side, op.size - was)) return false;
   b[op.d] = op.size;
   // A world part's moving MIN face lands EXACTLY on the other part's outside face (its max face is `position + size`,
   // the size computed from that face). A Shape's own board has no world position to keep.
@@ -171,14 +203,73 @@ function moveEnd<P, F extends string>(kind: JointKind<P, F>, b: Board, op: EndOp
   return true;
 }
 
+/** `resizeEnd`, false on its one refusal (rebaseCuts): a cut stored into the moving end that cannot be re-faced. */
+function tryResize(b: Board, k: number, side: -1 | 1, amount: number): boolean {
+  try {
+    resizeEnd(b, k, side, amount);
+  } catch (e) {
+    if (e instanceof Error && e.message.includes('grows at an end it is already cut into')) return false;
+    throw e;
+  }
+  return true;
+}
+
+/** A part's J move (lipped fronts spec §3.5, step 4b): its world faces on the joint line `J` end exactly at `lo` and `hi`,
+ *  `below` and `above` past the other part's J span (the lips). */
+interface JMove { J: number; lo: number; hi: number; below: number; above: number }
+
+/** The J strips a moved part carries (step 4b), part-local: the `below` (`above`) lip inside its world-min (max) J face, the
+ *  whole of its other two dimensions. */
+function jStrips(b: Board, move: JMove): Region[] {
+  const jd = axisDimensions(b)[move.J]!;
+  const out: Region[] = [];
+  for (const [side, L] of [[-1, move.below], [1, move.above]] as const) {
+    if (!(L > 0)) continue;
+    const r = { length: [0, b.length], width: [0, b.width], thickness: [0, b.thickness] } as Region;
+    r[jd] = endFacing(b, move.J, side) === 'min' ? [0, L] : [b[jd] - L, b[jd]];
+    out.push(r);
+  }
+  return out;
+}
+
+/** Two part-local regions overlap by more than 1e-9 on every dimension (`cutInTheWay`'s meeting test). */
+const meetsRegion = (r: Region, R: Region): boolean => (['length', 'width', 'thickness'] as Dimension[])
+  .every((x) => Math.min(r[x][1], R[x][1]) - Math.max(r[x][0], R[x][0]) > EPS);
+/** One J face move made: the world side and the amount it grew (negative: shrank), replayed on a Shape's own board. */
+interface JStep { J: number; side: -1 | 1; amount: number }
+
+/**
+ * Move `b`'s world J faces EXACTLY to `move` (step 4b): the min face, then the max face, each through `resizeEnd` on `J`
+ * (its rebase keeps every feature's world place) and only when its target differs from where it is (`!==`). The size is
+ * `hi − lo` and a moved min face lands exactly on `lo` (inv 25). The steps made, or null on `resizeEnd`'s one refusal.
+ */
+function moveJ(b: Board, move: JMove): JStep[] | null {
+  const { J, lo, hi } = move;
+  const [p0, p1] = spanOn(b, J);
+  const steps: JStep[] = [];
+  if (lo !== p0) steps.push({ J, side: -1, amount: p0 - lo });
+  if (hi !== p1) steps.push({ J, side: 1, amount: hi - p1 });
+  for (const s of steps) if (!tryResize(b, J, s.side, s.amount)) return null;
+  if (steps.length > 0) {
+    b[axisDimensions(b)[J]!] = hi - lo;
+    b.position[J] = lo;
+  }
+  return steps;
+}
+
 const flipEnd = (e: CutFrom): CutFrom => (e === 'min' ? 'max' : 'min');
 
-/** The corner region of a moved end (spec §3.5, box joints task brief step 4): the last `depth` of the run dimension at
- *  that end, full thickness, full `J` dimension. */
+/** How far back from its end a moved end's corner region reaches: `depth`, plus an outset end's lip (lipped fronts spec
+ *  §3.1: the joint and the end rabbet). `depth + 0` is `depth` exactly. */
+const regionRun = (op: EndOp): number => op.depth + (op.lip ?? 0);
+
+/** The corner region of a moved end (spec §3.5, box joints task brief step 4): the last `regionRun` of the run dimension
+ *  at that end, full thickness, full `J` dimension. */
 function cornerRegion(b: Board, op: EndOp): Region {
   const L = b[op.d];
   const jd = positionAxisOf(op.d, 'thickness');
-  const r = { [op.d]: op.end === 'min' ? [0, op.depth] : [L - op.depth, L], thickness: [0, b.thickness], [jd]: [0, b[jd]] };
+  const run = regionRun(op);
+  const r = { [op.d]: op.end === 'min' ? [0, run] : [L - run, L], thickness: [0, b.thickness], [jd]: [0, b[jd]] };
   return r as Region;
 }
 
@@ -191,11 +282,8 @@ function cornerRegion(b: Board, op: EndOp): Region {
 function cutInTheWay(b: Board, op: EndOp): boolean {
   const R = cornerRegion(b, op);
   return cutsThatRemoveStock(b).some((c) => {
-    const r = clippedRegion(b, c);
-    const meets = (['length', 'width', 'thickness'] as Dimension[])
-      .every((x) => Math.min(r[x][1], R[x][1]) - Math.max(r[x][0], R[x][0]) > EPS);
-    if (!meets) return false;
-    return !cutRunsThrough(b, c, op.d, op.end, op.depth);
+    if (!meetsRegion(clippedRegion(b, c), R)) return false;
+    return !cutRunsThrough(b, c, op.d, op.end, regionRun(op));
   });
 }
 
@@ -242,18 +330,25 @@ function shapeFields(s: Shape): Omit<Shape, 'id'> {
  * 2. A part reached through a mirrored instance.
  * 3. The candidate corners (spec §3.1: thickness axes perpendicular and each end in the other's slab, to `TOUCH`); none
  *    refuses. A leaning candidate refuses with the plain-stock lean sentence. Per candidate: its parts in different
- *    containers, then a different span along `J` (1e-9). Then one end in two corners, then a part jointed at ends of two
- *    different dimensions (no three-way corners).
- * 3a. Per corner, then per side (0, 1), the kind's `inset` when it has one (a string refuses), before any end moves.
+ *    containers, then a different span along `J` (1e-9; each part's span less its STORED J lips, `kind.storedJLips`,
+ *    lipped fronts spec §3.5: nothing else, so a flush part taller than the other still refuses). Then one end in two
+ *    corners, then a part jointed at ends of two different dimensions (no three-way corners).
+ *    (A candidate end with a stored lip is judged `lip` back from its face: `kind.storedLip`.)
+ * 3a. Per corner, then per side (0, 1), the kind's `inset` then its `outset` when it has them (a string refuses); then per
+ *    corner the kind's `jLips` (a string refuses); then, once, the kind's `agree` over every corner (a string refuses). All
+ *    before any end moves. A part's J move is taken from its first corner's `jLips` (corner order).
  * 4. Per jointed part, then per end: a feature it may not carry (`kind.featureOf`); then that end's old joint is removed
  *    (`kind.removeAt`), the end moved exactly to the other part's outside face (`resizeEnd`), or to `inset` short of it,
- *    and the corner region judged: a cut not running through it, then a hole touching it.
+ *    or to `outset` past it, and the corner region judged: a cut not running through it, then a hole touching it.
+ * 4b. Then, for a part with a J move (lipped fronts spec §3.5), its world J faces moved EXACTLY to the other part's J span
+ *    `[T0 − below, T1 + above]` (`moveJ`: `resizeEnd` on `J` with its rebase, a face already on its target not moved);
+ *    `resizeEnd`'s one refusal returns the cut-in-the-way sentence.
  * 5. Per corner, `kind.planCorner` (a string refuses), then `kind.addAt` for each side.
  * 6. Linked parts: every user of a jointed part's Shape must be jointed at the same Shape-local ends (through its own
- *    `mirrored` flag along `mirrorDim`), with the same `kind.signature` (through its flips), depth and new size (the
- *    size at 1e-9); else the mate or disagreement sentence. The Shape's new shared fields are planned ONCE on the Shape's
- *    own board (a non-mirrored user's frame, the ends flipped for a mirrored one; ids minted once), and every user's
- *    world after-state reads them through its flag.
+ *    `mirrored` flag along `mirrorDim`), with the same `kind.signature` (through its flips), depth and new sizes along the
+ *    run and J (each at 1e-9); else the mate or disagreement sentence. The Shape's new shared fields are planned ONCE on
+ *    the Shape's own board (a non-mirrored user's frame, the ends flipped for a mirrored one, and the J move replayed with
+ *    its sides flipped by `flips.j`; ids minted once), and every user's world after-state reads them through its flag.
  * Last, the link post-condition: the plan is written (`writeCorners`) and every Shape with two or more users must still
  * hold them all; else `copy.linkSplit`.
  * Selected ids that are not world parts are skipped.
@@ -278,7 +373,7 @@ export function planCorners<P, F extends string>(
   const corners: Corner[] = [];
   for (let i = 0; i < sel.length; i += 1) {
     for (let j = i + 1; j < sel.length; j += 1) {
-      const c = candidate(sel[i]!, sel[j]!);
+      const c = candidate(sel[i]!, sel[j]!, kind);
       if (c) corners.push(c);
     }
   }
@@ -291,7 +386,7 @@ export function planCorners<P, F extends string>(
   }
   for (const { ends: [ea, eb], J } of corners) {
     if (parentPath(ea.part.id) !== parentPath(eb.part.id)) return copy.containers(nameOf(ea.part), nameOf(eb.part));
-    const [sa, sb] = [spanOn(ea.part, J), spanOn(eb.part, J)];
+    const [sa, sb] = [heightOn(ea.part, J, kind), heightOn(eb.part, J, kind)];
     if (Math.abs(sa[0] - sb[0]) > EPS || Math.abs(sa[1] - sb[1]) > EPS) return copy.heights(nameOf(ea.part), nameOf(eb.part));
   }
   const endsOf = new Map<string, CornerEnd[]>();   // world id -> its jointed ends, corner order
@@ -305,21 +400,56 @@ export function planCorners<P, F extends string>(
     if (new Set(endsOf.get(b.id)!.map((e) => e.k)).size > 1) return copy.threeWay(nameOf(b));
   }
 
-  // 3a. The kind's insets (half-blind spec §3.1), decided before any end moves; only a non-zero one is kept.
+  // 3a. The kind's insets (half-blind spec §3.1) and outsets (lipped fronts spec §3.1), then its agreement, all decided
+  // before any end moves; only a non-zero inset or outset is kept.
   const insets = new Map<CornerEnd, number>();
-  if (kind.inset) {
-    for (const c of corners) {
-      for (const side of [0, 1] as const) {
-        const L = kind.inset(c, side, doc, nameOf);
-        if (typeof L === 'string') return L;
-        if (L > 0) insets.set(c.ends[side], L);
+  const outsets = new Map<CornerEnd, number>();
+  for (const c of corners) {
+    for (const side of [0, 1] as const) {
+      const L = kind.inset ? kind.inset(c, side, doc, nameOf) : 0;
+      if (typeof L === 'string') return L;
+      if (L > 0) insets.set(c.ends[side], L);
+      const O = kind.outset ? kind.outset(c, side, doc, nameOf) : 0;
+      if (typeof O === 'string') return O;
+      if (O > 0) {
+        if (L > 0) throw new Error('planCorners: an end cannot be both inset and outset');
+        outsets.set(c.ends[side], O);
       }
+    }
+  }
+  // Each corner's J move (lipped fronts spec §3.5), asked here with the insets, its refusal before the agreement's.
+  const asked: { c: Corner; j: { side: 0 | 1; below: number; above: number } | null }[] = [];
+  if (kind.jLips) {
+    for (const c of corners) {
+      const j = kind.jLips(c, doc, nameOf);
+      if (typeof j === 'string') return j;
+      asked.push({ c, j });
+    }
+  }
+  const disagree = kind.agree ? kind.agree(corners, doc, nameOf) : null;
+  if (disagree !== null) return disagree;
+  // ONE J move per part, from its first corner in corner order (step 4b). A later corner's must agree with it at 1e-9 (its
+  // tail part is another part, whose J span the heights test accepted at 1e-9: an ulp off after a moved group's delta), and
+  // the first is kept. Once `agree` has passed a real disagreement cannot happen; were it to, the kind's disagree sentence.
+  const jMoves = new Map<string, JMove>();   // world id -> the move of its J faces
+  for (const { c, j } of asked) {
+    if (j === null) continue;
+    const p = c.ends[j.side].part;
+    const [t0, t1] = spanOn(c.ends[j.side === 0 ? 1 : 0].part, c.J);
+    const move: JMove = { J: c.J, lo: t0 - j.below, hi: t1 + j.above, below: j.below, above: j.above };
+    const seen = jMoves.get(p.id);
+    if (seen === undefined) jMoves.set(p.id, move);
+    else if (seen.J !== move.J || seen.below !== move.below || seen.above !== move.above
+      || Math.abs(seen.lo - move.lo) > EPS || Math.abs(seen.hi - move.hi) > EPS) {
+      if (copy.lipsDisagree) return copy.lipsDisagree(nameOf(p));
+      throw new Error('planCorners: one part given two J moves');
     }
   }
 
   // 4. Per part end: plain stock, the old joint removed, the move, the corner region.
   const ops = new Map<CornerEnd, EndOp>();
   const planned = new Map<string, Board>();   // world id -> working clone
+  const jSteps = new Map<string, JStep[]>();  // world id -> the J face moves made (replayed on a Shape's own board)
   for (const b of jointed) {
     const f = kind.featureOf(b);
     if (f) return copy.plainStock(nameOf(b), f);
@@ -329,16 +459,34 @@ export function planCorners<P, F extends string>(
       const end = endFacing(b, e.k, e.side);
       const [p0, p1] = spanOn(clone, e.k);
       // An inset end stops `L` short of the other part's outside face: `far` moves `L` back into it (so a moving MIN face
-      // lands exactly there, `moveEnd`), the size is computed from that `far`, and the depth is `L` less.
+      // lands exactly there, `moveEnd`), the size is computed from that `far`, and the depth is `L` less. An outset end
+      // runs `O` past it: `far` moves `O` outward, the size from that `far`, the depth unchanged, and the op carries `lip`.
       const L = insets.get(e);
-      const far = L === undefined ? e.far : e.far - e.side * L;
+      const O = outsets.get(e);
+      const far = L !== undefined ? e.far - e.side * L : O !== undefined ? e.far + e.side * O : e.far;
       const size = e.side === 1 ? far - p0 : p1 - far;
-      const op: EndOp = { k: e.k, side: e.side, d, end, size, depth: L === undefined ? e.depth : e.depth - L, far };
+      const op: EndOp = {
+        k: e.k, side: e.side, d, end, size, depth: L === undefined ? e.depth : e.depth - L, far, ...(O === undefined ? {} : { lip: O }),
+      };
       if (!moveEnd(kind, clone, op, end, e.side, true)) return copy.cutInTheWay(nameOf(b));
       if (cutInTheWay(clone, op)) return copy.cutInTheWay(nameOf(b));
       const R = cornerRegion(clone, op);
       if (boardHoles(clone).some((h) => holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
       ops.set(e, op);
+    }
+    // 4b. The J move (lipped fronts spec §3.5), after every run end of the part has moved.
+    const move = jMoves.get(b.id);
+    if (move) {
+      const steps = moveJ(clone, move);
+      if (steps === null) return copy.cutInTheWay(nameOf(b));
+      // Each J strip the move leaves (the `below`/`above` lip inside each lipped J face, the whole run and thickness) judged
+      // as a corner region is, with no run-through exemption (the controller's ruling): `resizeEnd`'s rebase runs a cut that
+      // ran out at the moving face into the lip, and a hole or a cut near the old face can end up under the J rabbet.
+      for (const R of jStrips(clone, move)) {
+        if (cutsThatRemoveStock(clone).some((c) => meetsRegion(clippedRegion(clone, c), R))) return copy.cutInTheWay(nameOf(b));
+        if (boardHoles(clone).some((h) => holeTouchesBox(h, R))) return copy.holeInTheWay(nameOf(b));
+      }
+      jSteps.set(b.id, steps);
     }
     planned.set(b.id, clone);
   }
@@ -374,23 +522,28 @@ export function planCorners<P, F extends string>(
     if (mate) return copy.linkedMate(nameOf(users[0]!), nameOf(mate));
     const localEnd = (u: Board, op: EndOp): CutFrom => (flipsOf(u, op).dim ? flipEnd(op.end) : op.end);
     // Per Shape-local end: [the run dimension, the Shape-local end, ...the kind's signature (through the user's flips),
-    // the depth, the run dimension's FINAL size] (an op's own `size` is the size after that end's move, which depends on
-    // the order the ends were planned in).
+    // the depth, the lip (0 unless outset), the run dimension's FINAL size, the joint line's FINAL size] (an op's own `size`
+    // is the size after that end's move, which depends on the order the ends were planned in; the J size moves only on a
+    // J move, step 4b, lipped fronts spec §3.5).
     const sigOf = (u: Board) => endsOf.get(u.id)!.map((e) => {
       const op = ops.get(e)!;
       const { plan, side } = placed.get(e)!;
-      return [op.d, localEnd(u, op), ...kind.signature(plan, side, flipsOf(u, op)), op.depth, planned.get(u.id)![op.d]];
+      const after = planned.get(u.id)!;
+      return [op.d, localEnd(u, op), ...kind.signature(plan, side, flipsOf(u, op)), op.depth, op.lip ?? 0, after[op.d], after[positionAxisOf(op.d, 'thickness')]];
     }).sort((x, y) => (`${x[0]}${x[1]}` < `${y[0]}${y[1]}` ? -1 : 1));
     const endsKey = (u: Board) => JSON.stringify(sigOf(u).map((s) => [s[0], s[1]]));
     const first = users[0]!;
     const missing = users.find((u) => endsKey(u) !== endsKey(first));
     if (missing) return copy.linkedMate(nameOf(first), nameOf(missing));
-    // Everything but the size compares exactly; the size is a world subtraction (`e.far - p0`), so the same part at
-    // another world offset can plan it an ulp off (the recognised-number ruling's class), and it compares at 1e-9. The
-    // Shape still takes the representative's size below, and the link post-condition guards the written result.
-    const sameSig = (x: ReturnType<typeof sigOf>, y: ReturnType<typeof sigOf>) => x.length === y.length && x.every((s, i) =>
-      s.length === y[i]!.length && JSON.stringify(s.slice(0, -1)) === JSON.stringify(y[i]!.slice(0, -1))
-      && Math.abs((s[s.length - 1] as number) - (y[i]![s.length - 1] as number)) <= EPS);
+    // Everything but the two sizes compares exactly; each size is a world subtraction (`e.far - p0`, `hi − lo`), so the same
+    // part at another world offset can plan it an ulp off (the recognised-number ruling's class), and each compares at
+    // 1e-9. The Shape still takes the representative's sizes below, and the link post-condition guards the written result.
+    const sameSig = (x: ReturnType<typeof sigOf>, y: ReturnType<typeof sigOf>) => x.length === y.length && x.every((s, i) => {
+      const t = y[i]!;
+      const n = s.length;
+      return n === t.length && JSON.stringify(s.slice(0, -2)) === JSON.stringify(t.slice(0, -2))
+        && [n - 2, n - 1].every((k) => Math.abs((s[k] as number) - (t[k] as number)) <= EPS);
+    });
     if (users.some((u) => !sameSig(sigOf(u), sigOf(first)))) return copy.linkedDisagree(users.map(nameOf));
     // The Shape's own board: a user's frame with the Shape's own features; a mirrored user's ends are flipped along
     // mirrorDim, and its world side with them (the turn is the same); so is what the kind reads along a flipped axis.
@@ -402,6 +555,17 @@ export function planCorners<P, F extends string>(
       const op = ops.get(e)!;
       const side = flipsOf(rep, op).dim ? (op.side === 1 ? -1 : 1) : op.side;
       if (!moveEnd(kind, own, op, localEnd(rep, op), side, false)) return copy.cutInTheWay(nameOf(rep));
+    }
+    // The J move replayed (step 4b): the same face moves, each world side flipped when the user's mirror runs along J; the
+    // size the world clone's (a Shape's own board has no world position to keep).
+    const steps = jSteps.get(rep.id) ?? [];
+    if (steps.length > 0) {
+      const j = flipsOf(rep, ops.get(repEnds[0]!)!).j;
+      for (const s of steps) {
+        if (!tryResize(own, s.J, j ? (s.side === 1 ? -1 : 1) : s.side, s.amount)) return copy.cutInTheWay(nameOf(rep));
+      }
+      const jd = axisDimensions(own)[steps[0]!.J]!;
+      own[jd] = planned.get(rep.id)![jd];
     }
     for (const e of repEnds) {
       const op = ops.get(e)!;
@@ -418,6 +582,12 @@ export function planCorners<P, F extends string>(
     const d = axisDimensions(b)[endsOf.get(b.id)![0]!.k]!;
     const delta = parts.get(b.id)![d] - b[d];
     if (Math.abs(delta) > EPS) lengths.push(copy.length(nameOf(b), delta, doc.units));
+    const J = jMoves.get(b.id)?.J;
+    if (J !== undefined && copy.height) {
+      const jd = axisDimensions(b)[J]!;
+      const dj = parts.get(b.id)![jd] - b[jd];
+      if (Math.abs(dj) > EPS) lengths.push(copy.height(nameOf(b), dj, doc.units));
+    }
   }
   const ignored = sel.filter((b) => !endsOf.has(b.id)).map((b) => copy.ignored(nameOf(b)));
 

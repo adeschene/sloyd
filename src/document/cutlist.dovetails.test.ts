@@ -174,3 +174,22 @@ describe('half-blind on the cut list (half-blind spec §5, Review Focus 3)', () 
     expect(sides.benches!.map((b) => [b.ends, b.pin.height, b.pin.lap])).toEqual([['both', 0.75, 0.25]]);
   });
 });
+
+describe('lipped on the cut list (lipped fronts spec §5, Task 6)', () => {
+  it('a lipped drawer: the front\'s pins line names the lip and the rabbet; the side\'s tails line wears the lipped head', () => {
+    const h = 6, tS = 0.5, tF = 0.75, iw = 12, id = 16;
+    const fb = (i: string, name: string, z: number) => createBoard({ id: i, name, posture: 'on-edge', rotation: 0, length: iw, width: h, thickness: tF, position: [tS, 0, z] });
+    const sd = (i: string, name: string, x: number) => createBoard({ id: i, name, posture: 'on-edge', rotation: 90, length: id + 2 * tF, width: h, thickness: tS, position: [x, 0, 0] });
+    const doc0: SloydDocument = { ...createDocument('Drawer'), boards: [fb('f', 'Front', 0), fb('b', 'Back', id + tF), sd('l', 'Side left', 0), sd('r', 'Side right', iw + tS)] };
+    const p = dovetailPlan(doc0, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false, joint: 'lipped' });
+    if (typeof p === 'string') throw new Error(p);
+    const doc = applyDovetails(doc0, p);
+    const LH = 'Lipped half-blind dovetails — 4 tails, 1:8, pins 1/4" at the narrow end, 1/2" deep, at the length ';
+    expect(rowOf(doc, 'Front').setup).toEqual(['min', 'max'].map((e) =>
+      `${LH}${e} end; this part has the pins, their narrow ends behind a 1/4" lap on its thickness max face; a 1/4" lip past the joint, rabbeted 1/2" deep on its thickness min face at this end.`));
+    const sides = rowOf(doc, 'Side left');
+    expect(sides.setup).toEqual(['min', 'max'].map((e) => `${LH}${e} end; this part has the tails, each 1-3/16" wide at the end.`));
+    expect(sides.benches).toHaveLength(1);
+    expect(sides.benches![0]!.ends).toBe('both');
+  });
+});

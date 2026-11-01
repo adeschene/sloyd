@@ -11,7 +11,15 @@ Ordered by what I would actually do first.
 
 Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637.
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first), 494; record-only 495. Dovetails: 504, 507 and 510 (ask first), 505, 506, 508, 509, 514, 515; record-only 513. Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, built, not deployed): 639–642 (ask first), 643 (copy review, the user's), 644 (by eye, the user's); record-only 645.
+
+## Open by decision (index)
+
+Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer). The entries below are authoritative.
+
+- **Open by decision:** 585 (guide points stay delete-and-replace, fu 130), 147, 163's residue (do not re-open unasked), 176, 207, 225,
+  232, 241, 295, 315 (needs 232), 349 (ask first), 389 (ask first), 393(2) (left as is 2026-10-19), 396, 397 and 408 (only
+  when a real project needs it), 417 (ask first), 431 (left as is 2026-10-23; do not re-open unasked). Record-only: 401, 403, 409, 413 (ask first), 414, 418, 420–428, 429 (ask first), 433 (ask first), 434, 435.
 
 ## Feature-sized set (moved from CLAUDE.md)
 
@@ -19,9 +27,9 @@ Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-lin
 
 - **Feature-sized (need a spec):** 253 and 265 (schema bumps); 257, 268, 270, 271, 274; 404–407 (hardware); angle cuts
   275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 458, 460; square-set legs 470, 471; box joints 485 (and both dovetail kinds), 486–490, 492;
-  dovetails 498–501, 503; half-blind 516 (rabbeted and overlay fronts); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 34 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
+  dovetails 498–501, 503; half-blind 516 (lipped fronts built on branch `lipped`, closes on deploy); lipped fronts 639, 640, 641, 642 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 35 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
 
-By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial).
+By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial), Lipped fronts (fu 644).
 
 ## Worth doing before v2 touches the same code
 
@@ -7769,6 +7777,13 @@ its rule for the wood that sticks out past the shared span (box joints' fingers 
 at the shared span's edges, with the taller part's extra height plain), and the run-out, corner region and linked signature taught the
 unequal spans. The drawer front taller than its sides is the case half-blind fronts most often meet (fu 497's heights half moved here).
 **Status:** open (feature-sized; box joints and both dovetail kinds together).
+**Re-worded 2026-11-01 (lipped fronts round, fu 516; spec §2, §3.5, §11):** the heights refusal is relaxed ONLY for a lipped pin
+part's STORED J lips (`kind.storedJLips`: the heights test judges its J span less them), so a lipped front stands above its sides; **a
+FLUSH front taller than its sides still refuses** with the heights sentence, and box joints are untouched. The work left is cheaper: the
+layout span exists — `dovetailSpan(b, d)` (`dovetailModel.ts`), the ONE J span every dovetail reader offsets its bounds by — and so do
+the planner's J move (step 4b) and the J-size linked signature; what remains is each kind's rule for the plain wood past the shared span,
+and the refusal lifted for an unlipped taller part.
+**Status:** open (feature-sized; box joints and both dovetail kinds together).
 
 **486. Box joints on featured parts (spec §2, §12).** A part with a lean, angle cut, curve, edge profile, edge band or round tenon refuses
 (`<part> has <…> — box joints work on plain stock for now.`). Joining one needs the feature zones (`featureZones.ts`) taught to judge a finger
@@ -8075,6 +8090,10 @@ separate false front over a box. Each needs the corner finding taught a front th
 lands on a rabbet's shoulder, not the outside plane), the lap measured from the rabbet, and a cut-list line that names it. Shares the
 "part that sticks out" question with fu 485.
 **Status:** open (feature-sized).
+**Status:** built 2026-11-01 on branch `lipped` (lipped fronts round, spec `2026-10-31-sloyd-lipped-fronts-design.md`, schema 34; inv 62's
+Lipped clause): the Joint select's `Lipped` dovetails the corners half-blind with the front running out past the sides by the lip, its ends
+rabbeted, and with `Lip edges` its top (and bottom) too; the overlay half needs no code, pinned as already expressible
+(`designCheck.dovetails.test.ts`: a separate false front checks clean and lists as its own row). Closes on the deploy; residue fu 639–645.
 
 **517. A third bench figure for half-blind dovetails (spec §5.2, §11; my call in the spec).** fu 497 anticipated a third figure: the pin
 board's inside face, showing the socket depth `tT`. The build keeps the pair (A the tail board's face, B the pin board's end grain with the
@@ -8364,6 +8383,7 @@ Properties for any solid long-grain part, so the cut list prints the strips (a s
 the user's strips instead of deriving them. Costs schema 30 (a build at 29 drops the key and autosaves the loss).
 **Status:** open (ask first).
 **Status:** open (ask first); 2026-10-29: counterbores takes schema 30, so a stored glue-up would now cost schema 31 (construction lines then took 31: schema 33 now) (the harm argument is the same, against a build at 30).
+**Status:** open (ask first); 2026-11-01: oblique lines took 32, placed dimensions 33 and lipped fronts (fu 516) 34, so a stored glue-up would now cost schema 35 (the harm argument the same, against a build at 34).
 
 **557. Glue-ups: typed allowances (spec §9).** `GLUE_WIDTH_ALLOWANCE` (1/8") and `GLUE_LENGTH_ALLOWANCE` (1") are constants; a shop
 setting or the document's `stock` would make them typed (a metric shop may want 3 mm and 25 mm).
@@ -8929,3 +8949,87 @@ separately; their anchors come from different part centres, so they rarely fall 
 drawer corner shows two `A` tags close together (Plan's corners nearly touch). Accepted by the spec (§3); whether it reads as
 clutter is the user's call — a remedy would merge same-letter tags of one CORNER, not by distance.
 **Status:** open (by eye, the user's).
+
+## From the lipped drawer fronts round (fu 516) — 2026-11-01
+
+Built on branch `lipped` (commits `dbbfd78e..61ca3a5a`, schema 34), not yet deployed; spec
+`2026-10-31-sloyd-lipped-fronts-design.md` and its *Amended (build)* block (awaiting the user's approval).
+
+**639. A rabbet depth independent of the lap (spec §2 non-goal, §11).** A lipped front's rabbet is `tP − lap` deep, so the tails are
+exactly as long as the rabbet is deep (the shop reference's rule; one number, the lap, describes both: spec §9.4). Tails shorter than
+the rabbet (a deeper rabbet behind a thinner lap) would need a stored rabbet depth, a second outline for the end and J rabbets, and a
+`depth` judged on it; schema bump.
+**Status:** open (feature-sized; ask first).
+
+**640. Different lips per edge (spec §2 non-goal, §11).** One `lip` serves every lipped edge of a part (both ends and its J faces;
+the `lip` fault and the agreement refusal hold the corners to it). A wider top lip than end lips, or different lips on the two ends,
+would need per-edge lips stored, the J span reading each, and the agreement rule widened.
+**Status:** open (feature-sized; ask first).
+
+**641. An "Add false front" action for overlay drawers (spec §2 non-goal, §7, §11).** Overlay fronts are already expressible: a
+separate false front, broad face to broad face over a drawer box, checks clean (inv 39 (c)) and lists as its own cut-list row (pinned in
+`designCheck.dovetails.test.ts`, the overlay half of fu 516). An action that adds one sized to the box plus a reveal, and screws as
+hardware, are not built.
+**Status:** open (ask first).
+
+**642. Lipped fronts on through dovetails (and on box joints) (spec §2 non-goal, §11).** A lipped corner is always half-blind (a
+lipped corner is a half-blind corner whose lap is the lip's thickness). A lip on a through-dovetailed or box-jointed front would show the
+joint on the lip's face; it needs its own geometry and corner region.
+**Status:** open (ask first).
+
+**643. Lipped fronts copy review (for the user).** Every new string, as built (home `dovetailText.ts` unless named; lengths through
+`formatLength`): the Joint option `Lipped`; the field `Lip` (placeholder `Auto`); the select `Lip edges` with `Ends and top` / `All round` /
+`Ends only`; the parse error `A lip must be a length more than 0.`; the refusals `<P>'s lipped corners must share one lip and lap; select
+both its corners.`, `<P> has the lip, and Swap would put it on the tails; choose Half-blind first.`, `<P> must stand up for a lip on its
+top; choose All round or Ends only.` and `<P> has a lip on its edges, so its other dovetailed end must be lipped too.`; the fault reason
+`the lips don't fit the part`; the success notes `Dovetailed <n> corners, lipped half-blind: <N> tails, 1:<s>, <lap> lap, <lip> lip
+<where>.` and per corner `<A> and <B>: <N> tails, 1:<s>, lipped half-blind, <lap> lap, <lip> lip <where>.`, `<where>` one of `on the
+ends`, `on the ends and top`, `on the ends and bottom`, `all round`, and **`on the ends and one edge`** (Task 9's own wording, outside the
+spec's list: one stored edge on a horizontal joint line, a top-lipped part since laid on its side and re-planned with `As they are`); the
+pins cut-list line `Lipped half-blind dovetails — …; this part has the pins, their narrow ends behind a <lap> lap on its thickness
+<outside> face; a <lip> lip past the joint, rabbeted <T − lap> deep on its thickness <inside> face at this end<edges>.` with `<edges>`
+`''`, ` and along its <J> <min|max> edge` or ` and along both <J> edges`; the tails line's head `Lipped half-blind dovetails`; the Plans
+callout head (`featureKeys.ts`) `Lipped half-blind dovetails, <N> tails, 1:<s>, <lap> lap, <lip> lip`; and (final review) the success-note height line
+`<part> is now <x> taller.` / `<x> shorter.` (`cornerText.ts` `cornerHeightLine`, through the kind's optional `CornerCopy.height`), right after
+that part's length line, for each jointed part whose size along the joint-line axis changed (Ends and top +lip, All round +2·lip; back to
+the box on Half-blind / Through / Ends only). Note for the user: a one-corner Half-blind or Through on a J-lipped front reads the mixing
+sentence (`… must be lipped too.`) to someone who is removing the lip.
+**Status:** open (owed to the user; the half-blind round's review, fu 518, was Claude's at the user's request).
+
+**644. Lipped fronts: the browser check's by-eye items (owed to the user).** From the plan's Task 12 and the ledger: the lip on the ends
+and top from the Front and Iso views; the rabbet and the sockets behind the shoulder in a section cut through the corner; X-ray; the
+Plans sheet and the lipped callout (and its J-strip tagging on a front drawing); snapping onto the rabbets' corners; the `Lip` field
+sitting alone in its `field-grid-2` row of the Dovetails section (Task 4); the `All round` bottom lip below the floor on a drawer standing
+on it (accepted by the spec, §10). Outcomes go in `docs/browser-verification-lipped-fronts.md`.
+**Status:** open (by eye, the user's).
+
+**645. Lipped fronts: the build's deferred minors (the SDD ledger, by task).** The final review marks DONE what it fixes.
+- **Task 1.** (The module-map `dovetailRun` item: already done, found by the final review.) Duplicate import lines in `dovetailGeometry.test.ts` (~99–101) and `dovetails.test.ts` (~524–526); the socket-span
+  mutation (sockets from `E`, half-blind's) is caught only by the two hand-derived span tests (the volume tests cannot see waste in the
+  rabbet's air).
+- **Task 2.** `document.v34.test.ts`' "loads as its v33 self" compares through one code path (byte parity is covered by the v26/v27
+  BEFORE string test).
+- **Task 3.** `cornerPlan.ts` (~277) throws an `Error` for an end both inset and outset (a programming-error guard, never a user path);
+  `dovetailText.ts` (~788) `len`'s error message still says "a half-blind layout needs the units"; `dovetailCornerStyle` runs ~5× per
+  corner (pure, cheap; a per-corner cache would make "ONE answer" literal; cf. fu 521 (3)); `dovetailFixtures.ts`' `expectLipRabbet`
+  duplicates the tail of `dovetailGeometry.test.ts`' `expectLipped`.
+- **Task 4.** DONE (final review): the store and panel lip/lipEdges pass-through tests. (Was: the store's lipped undo test cannot see a dropped lip (Auto = the typed 0.25; use a distinctive typed lip, 0.5, and
+  assert it), and the panel's own lip pass-through has no failing-if-dropped test.) Open: `Dovetails.tsx` writes the "Lip enabled" rule twice
+  (one `lipOn` constant); the Lip field alone in its row is fu 644's.
+- **Task 5.** The slab test matches bounds with exact `===` on computed floats (ulp-fragile on other fixtures); `designCheck.ts` derives
+  the lip as `dovetailRun(d) − depth` rather than reading it.
+- **Task 6.** `featureKeys.ts`' `f(d.lip!)` non-null assertion; "lipped" is decided separately in `dovetailLine` and `featureKeys`
+  (they agree on every valid document).
+- **Task 7.** The weight test is near-tautological (`selectionWeight` against `boardBodies`; pin a hand-computed volume); Repair's
+  "beside the damage" / "nothing to repair" tests may not bite (add a `changedDovetailed`-ignores-lip mutation); the lipped drawer builder
+  is copied across four test files (a shared fixture in `dovetailFixtures.ts`); `stretch.test.ts` (~128) throws at describe time on a
+  planner failure.
+- **Task 8.** (The inv 62 stale phrase: already done, found by the final review.) The `dovetailLine` and bench span readings are reachable by no document (only tails entries reach them, and a tails entry
+  never shares J lips); they stay as the ONE span, pinned at the whole J.
+- **Task 9.** The `lipsDisagree` backstop and the Shape `sigOf` J-size half are untested (unreachable past `agree` / no meaningful
+  fixture); the narrow pins trial reads the J span inline (duplicates `spanOn`); step 4b's `!==` skip is not load-bearing (an always-move
+  mutation passes, `resizeEnd(…, 0)` changing nothing), kept as a guard; the planner's pins `narrow` trial at the planned J size cannot be
+  observed (the tails trial always decides first), kept for correctness; `on the ends and one edge` is fu 643's.
+- **Task 10.** `dovetailText.ts`' `LIP_EDGES` constants sit between `DOVETAIL_LIP_PARSE`'s doc comment and its constant; the `<edges>`
+  min-edge branch is pinned (DONE, final review, `dovetailLine.test.ts`); no RED run was recorded (mutations shown instead).
+**Status:** open (record-only).

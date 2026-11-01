@@ -724,6 +724,8 @@ Newest first; update with every deploy (CLAUDE.md keeps only the nearest refusin
 
 ## Owed to the user: spec amendments awaiting review (moved from CLAUDE.md, 2026-10-22)
 
+**Awaiting review (2026-11-01, built on branch `lipped`, not deployed):** the lipped-fronts spec's *Amended (build)* block (`2026-10-31-sloyd-lipped-fronts-design.md`: spec differences LF-SD1–SD9 and build rulings LF-R1–R17; fu 516). Its copy review (fu 643) and by-eye items (fu 644) are owed too. The round's deploy record (the Rounds shipped row, the rollback table's schema-34 boundary, the Status log) is written at the deploy.
+
 **APPROVED 2026-10-31:** the cam-and-bolt joint spec's *Amended (build)* R1–R18, all of them (the user, "approve all the rulings"); and the cam-and-bolt chunk 1 spec's R1–R10 ("Yes, approve R1-10"; R11 and R12 were ruled 2026-10-30), so that spec's block is wholly approved.
 
 **APPROVED 2026-10-23, all of the list below, in bulk** (the user, in the owed-reviews pass; joinery chunks 2–3's calls walked

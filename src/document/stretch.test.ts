@@ -3,6 +3,9 @@ import type { Board, Cut, SloydDocument } from './types';
 import { stretchPlan, type StretchPlan } from './stretch';
 import { apronTable, bookcase, dovetailedDrawer, framedTable, linkedApronTable, placedChiral, placedTable } from './stretchFixtures';
 import { stoolDocument } from './stoolFixture';
+import { createBoard, createDocument } from './document';
+import { applyDovetails, dovetailPlan, dovetailRun } from './dovetails';
+import { dovetailsOf } from './dovetailModel';
 import { expectPartition, type WorldBox } from './dovetailFixtures';
 import { cutRegion } from './cuts';
 import { toWorld } from './snapPoints';
@@ -552,5 +555,36 @@ describe('stretchPlan: Ruling 7 names an ASSEMBLY by its own name', () => {
     const before = structuredClone(doc);
     expect(refusal(stretchPlan(doc, [idOf(doc, 'Top'), 'iL', 'iR'], 0, 46, 46))).toBe(inRemovedBand('End frame 2'));
     expect(doc).toEqual(before);
+  });
+});
+
+describe('stretchPlan: a LIPPED drawer box (lipped fronts spec §3.4, §7)', () => {
+  const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: 6, thickness: 0.75, position: [0.5, 0, z] });
+  const sd = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [x, 0, 0] });
+  const doc0: SloydDocument = { ...createDocument('Drawer'), boards: [fb('f', 'Front', 0), fb('b', 'Back', 16.75), sd('l', 'Side left', 0), sd('r', 'Side right', 12.5)] };
+  const plan = dovetailPlan(doc0, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false, joint: 'lipped', lap: null });
+  if (typeof plan === 'string') throw new Error(plan);
+  const doc = applyDovetails(doc0, plan);
+  const ids = ['f', 'b', 'l', 'r'];
+  const front = worldParts(doc).find((b) => b.id === 'f')!;
+  const pins = dovetailsOf(front).find((d) => d.end === 'max')!;
+  const run = dovetailRun(pins);
+  const E = front.position[0] + front.length;   // the front's max end on X (world +X, rotation 0)
+
+  it('the fixture: a lipped front, its zone deeper than the joint by the lip', () => {
+    expect(pins.lip).toBeGreaterThan(0);
+    expect(run).toBe(pins.depth + pins.lip!);
+  });
+  it('a line inside [E - (depth + lip), E] refuses with dovetailsAcross, the document untouched', () => {
+    const before = structuredClone(doc);
+    for (const at of [E - 0.05, E - pins.depth - 0.05, E - run + 0.05]) {
+      expect(refusal(stretchPlan(doc, ids, 0, 17, at)), String(at)).toBe(dovetailsAcross('Front'));
+    }
+    expect(doc).toEqual(before);
+  });
+  it('a line just outside the zone (past the lip) is not refused for the dovetails', () => {
+    const r = stretchPlan(doc, ids, 0, 17, E - run - 0.05);
+    expect(r !== null && 'refused' in r ? r.refused : null).not.toBe(dovetailsAcross('Front'));
+    ok(r);
   });
 });

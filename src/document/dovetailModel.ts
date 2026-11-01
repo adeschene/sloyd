@@ -1,4 +1,4 @@
-import type { Board, Dovetail } from './types';
+import type { Board, Dimension, Dovetail } from './types';
 
 /**
  * The stored dovetail's model (dovetails spec §3.4, schema 26): reading, ordering, copying and comparing `Board.dovetails`,
@@ -12,21 +12,28 @@ import type { Board, Dovetail } from './types';
  * (invariant 40's pattern): a new `Dovetail` field fails `tsc` here until it is listed.
  */
 export const DOVETAIL_FIELDS = {
-  dim: true, end: true, role: true, count: true, slope: true, pin: true, depth: true, outside: true, lap: true,
+  dim: true, end: true, role: true, count: true, slope: true, pin: true, depth: true, outside: true, lap: true, lip: true, lipEdges: true,
 } as const satisfies Record<Exclude<keyof Dovetail, 'id'>, true>;
 
-/** Every field but `lap`, which `dovetailValues` writes only when present (half-blind spec §3.3, the builder check). */
-const DOVETAIL_KEYS = (Object.keys(DOVETAIL_FIELDS) as (keyof typeof DOVETAIL_FIELDS)[]).filter((k) => k !== 'lap');
+/** Every field but `lap`, `lip` and `lipEdges`, which `dovetailValues` writes only when present (half-blind spec §3.3, the
+ *  builder check; lipped fronts spec §3.3). */
+const DOVETAIL_KEYS = (Object.keys(DOVETAIL_FIELDS) as (keyof typeof DOVETAIL_FIELDS)[])
+  .filter((k) => k !== 'lap' && k !== 'lip' && k !== 'lipEdges');
 
 const valueText = (v: unknown): string => (typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v));
 
 /** One dovetail's comparable values as a string, exact: `String()` round-trips a double, `-0` is told apart from 0, and
  *  an absent `outside` (tails) reads `undefined`, never equal to a present one. An absent `lap` (a through dovetail) writes
  *  NOTHING, so a through entry's string (and every cut-list row key built from it) is byte for byte what it was before
- *  half-blind; a present one appends `|lap=<value>`. */
+ *  half-blind; a present one appends `|lap=<value>`. An absent `lip` (through, half-blind) likewise writes nothing, so
+ *  those strings are byte for byte what they were before lipped; a present one appends `|lip=<value>` after the lap, and a
+ *  present `lipEdges` `|lipEdges=<value>` after that. */
 export function dovetailValues(d: Omit<Dovetail, 'id'>): string {
   const base = DOVETAIL_KEYS.map((k) => valueText(d[k])).join('|');
-  return d.lap === undefined ? base : `${base}|lap=${valueText(d.lap)}`;
+  const lap = d.lap === undefined ? '' : `|lap=${valueText(d.lap)}`;
+  const lip = d.lip === undefined ? '' : `|lip=${valueText(d.lip)}`;
+  const edges = d.lipEdges === undefined ? '' : `|lipEdges=${d.lipEdges}`;
+  return `${base}${lap}${lip}${edges}`;
 }
 
 /** Exact equality on every DOVETAIL_FIELDS field (stored values, invariant 18). */
@@ -101,3 +108,32 @@ export function dovetailLayout(H: number, N: number, s: number, p: number): Dove
 
 /** A part's joint-line dimension J for a dovetail along `dim`: the non-thickness dimension other than `dim`. */
 export const jointLineOf = (dim: Dovetail['dim']): 'length' | 'width' => (dim === 'length' ? 'width' : 'length');
+
+/** A part's J lips (lipped fronts spec §3.5): read from its FIRST pins entry (canonical order) that carries `lipEdges` with
+ *  its `lip` (and the `lap` a lip needs, spec §3.3: the one reading `dovetails.ts`' `lipOf` uses). `min` is the lip when the
+ *  edges are `min` or `both`, else 0; likewise `max`. `{ min: 0, max: 0 }` when there is none. */
+export function dovetailJLips(b: Pick<Board, 'dovetails'>): { min: number; max: number } {
+  const d = b.dovetails?.find(carriesJLips);
+  if (!d) return NO_LIPS;
+  const L = d.lip!;
+  return { min: d.lipEdges === 'max' ? 0 : L, max: d.lipEdges === 'min' ? 0 : L };
+}
+const NO_LIPS = Object.freeze({ min: 0, max: 0 });
+
+/** A pins entry carrying lips on the edges: `lipEdges` with its `lip` and the `lap` a lip needs (`dovetailJLips`' test). */
+export const carriesJLips = (d: Dovetail): boolean => d.role === 'pins' && d.lipEdges !== undefined && d.lip !== undefined && d.lap !== undefined;
+
+/** THE ONE J span of a dovetail on `b` (lipped fronts spec §3.5): `[lips.min, b[J] − lips.max]`, the SHARED span (the tail
+ *  part's J extent), for an entry that itself SHARES the part's J lips — a pins entry on the source's `dim` with equal `lip`,
+ *  `lap` and `lipEdges` (`dovetailJLips`' source; fix round 2, inv 62: correct or refuses). Every other entry lays out over its
+ *  whole J, `[0, b[J]]`: beside a J-lipped entry it is alien, the J-lipped entry faults `lip` and builds nothing, and the alien
+ *  must not inherit a shrunk span. Every reader lays out `dovetailLayout(span[1] − span[0], …)` and offsets every bound by
+ *  `span[0]`: `[0, b[J]]` exactly (and `+ 0`) for every part without J lips, so their outputs are byte for byte as before. */
+export function dovetailSpan(b: Pick<Board, Dimension | 'dovetails'>, d: Dovetail): [number, number] {
+  const J = jointLineOf(d.dim);
+  const src = b.dovetails?.find(carriesJLips);
+  const shares = src !== undefined && d.role === 'pins' && d.dim === src.dim && d.lip === src.lip && d.lap === src.lap && d.lipEdges === src.lipEdges;
+  if (!shares) return [0, b[J]];
+  const lips = dovetailJLips(b);
+  return [lips.min, b[J] - lips.max];
+}

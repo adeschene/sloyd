@@ -24,6 +24,14 @@ import { shapedPart } from './profiles';
 import { IMPERIAL, type Units } from '../units/length';
 import type { V3 } from './angleCuts';
 import { expectLapSlab, expectPartition as expectCornerPartition, halfBlindCorner, type HalfBlindCorner } from './dovetailFixtures';
+import { lippedCorner, type LippedCorner } from './dovetailFixtures';
+import { dovetailZone } from './dovetails';
+import { spanOf } from './curves';
+import { createHash } from 'node:crypto';
+import { dovetailViewCurves, dovetailZones, mirrorDovetails } from './dovetails';
+import { contactRegions } from './designCheck';
+import { dovetailLine } from './dovetailText';
+import { dovetailBenches } from './dovetailBench';
 
 /**
  * Dovetails become geometry (dovetails Task 3; spec §3.2, §3.5; Spec difference 1: round tenons' route — square-span view
@@ -694,3 +702,756 @@ function unmatchedEdges(board: Board): { triangles: number; unmatched: number } 
   }
   return { triangles, unmatched };
 }
+
+// ---- Lipped (lipped fronts spec §3.2–§3.4; Task 1, the proof) -------------------------------------------------------
+
+type Edges = 'min' | 'max' | 'both';
+
+/** A lipped drawer's four corners (`lippedCorner`, by hand): tails on the sides, or on Front/Back when swapped. Each corner
+ *  re-read off the FINAL parts. */
+function lippedDrawer(h: number, N_: number, s: number, p: number, lap: number, lip: number, swap = false, tFB = 0.75, tS = 0.5, edges?: Edges) {
+  let { f, b, l, r } = drawer(h, tFB, tS);
+  const raw: LippedCorner[] = [];
+  const pairs = [['f', 'l'], ['f', 'r'], ['b', 'l'], ['b', 'r']] as const;
+  for (const [fbKey, sKey] of pairs) {
+    const parts = { f, b, l, r };
+    const fbPart = parts[fbKey], sPart = parts[sKey];
+    const c = swap ? lippedCorner(fbPart, 'length', sPart, 'length', N_, s, p, lap, lip, edges) : lippedCorner(sPart, 'length', fbPart, 'length', N_, s, p, lap, lip, edges);
+    const [nfb, ns] = swap ? [c.tails, c.pins] : [c.pins, c.tails];
+    if (fbKey === 'f') f = nfb; else b = nfb;
+    if (sKey === 'l') l = ns; else r = ns;
+    raw.push(c);
+  }
+  const final = { f, b, l, r };
+  return {
+    parts: [f, b, l, r],
+    corners: raw.map((c, i) => {
+      const [fbKey, sKey] = pairs[i]!;
+      return swap ? { ...c, tails: final[fbKey], pins: final[sKey] } : { ...c, tails: final[sKey], pins: final[fbKey] };
+    }),
+  };
+}
+function lippedCarcase(H_: number, N_: number, s: number, p: number, lap: number, lip: number, swap = false, edges?: Edges): LippedCorner {
+  const tTop = 0.75, tSide = 0.625, hSide = 20;
+  const top = createBoard({ id: 'top', name: 'Top', posture: 'flat', rotation: 0, length: 18, width: H_, thickness: tTop, position: [0, hSide - tTop, 0] });
+  const side = createBoard({ id: 'side', name: 'Side', posture: 'upright', rotation: 90, length: hSide, width: H_, thickness: tSide, position: [0, 0, 0] });
+  return swap ? lippedCorner(side, 'length', top, 'length', N_, s, p, lap, lip, edges) : lippedCorner(top, 'length', side, 'length', N_, s, p, lap, lip, edges);
+}
+function lippedWidthCorner(H_: number, N_: number, s: number, p: number, lap: number, lip: number, swap = false, edges?: Edges): LippedCorner {
+  const tA = 0.5, tB = 0.75;
+  const a = createBoard({ id: 'a', name: 'A', posture: 'upright', rotation: 0, length: H_, width: 10, thickness: tA, position: [0, 0, 0] });
+  const b = createBoard({ id: 'b', name: 'B', posture: 'upright', rotation: 90, length: H_, width: 8, thickness: tB, position: [0, 0, 0] });
+  return swap ? lippedCorner(b, 'width', a, 'width', N_, s, p, lap, lip, edges) : lippedCorner(a, 'width', b, 'width', N_, s, p, lap, lip, edges);
+}
+
+/** Each part's wood inside a world box, and the box's volume. */
+function woodIn(b: Board, box: { min: Vec; max: Vec }): number {
+  return worldFaces(b).map((f) => clipAll(f, boxPlanes(box))).reduce((sum, f) => sum + vol(f), 0);
+}
+const boxVolume = (box: { min: Vec; max: Vec }) => [0, 1, 2].reduce((v, i) => v * (box.max[i]! - box.min[i]!), 1);
+
+const expectLipped = (c: LippedCorner) => {
+  expectCornerPartition(c.tails, c.pins, c.box);
+  expectLapSlab(c.tails, c.pins, c.slab);
+  const R = boxVolume(c.rabbet);
+  expect(R).toBeGreaterThan(0);
+  // The end rabbet is air: neither part's wood.
+  expect(woodIn(c.pins, c.rabbet) / R).toBeLessThanOrEqual(1e-9);
+  expect(woodIn(c.tails, c.rabbet) / R).toBeLessThanOrEqual(1e-9);
+  // The lip is the pins part's wood, whole.
+  const V = boxVolume(c.lipBox);
+  expect(Math.abs(woodIn(c.pins, c.lipBox) - V) / V).toBeLessThanOrEqual(1e-9);
+};
+
+const LIPS: [number, number][] = [[0.25, 0.25], [3 / 16, 5 / 16], [6 / 25.4, 6 / 25.4]];
+const LIPPED_LAYOUTS: [number, number, number][] = [[6, 4, 8], [4, 3, 6], [152 / 25.4, 4, 7]];
+
+describe('lipped: the partition, the lap slab, the empty rabbet and the whole lip (spec §3.2)', () => {
+  for (const [H_, N_, s] of LIPPED_LAYOUTS) {
+    for (const [lap, lip] of LIPS) {
+      for (const swap of [false, true]) {
+        const tag = `H ${H_.toFixed(4)}, ${N_} tails, 1:${s}, lap ${lap.toFixed(4)}, lip ${lip.toFixed(4)}${swap ? ', roles swapped' : ''}`;
+        it(`a drawer's four corners: ${tag}`, () => {
+          for (const c of lippedDrawer(H_, N_, s, P, lap, lip, swap).corners) expectLipped(c);
+        });
+        it(`a carcase corner, the tail part turned 90° about its run axis: ${tag}`, () => expectLipped(lippedCarcase(H_, N_, s, P, lap, lip, swap)));
+        it(`a corner run in along the WIDTH: ${tag}`, () => {
+          const c = lippedWidthCorner(H_, N_, s, P, lap, lip, swap);
+          expect(geometryBoard(c.pins).curves.filter(squareSpan).filter((v) => !v.id.endsWith('/rabbet')).every((v) => v.through === 'width')).toBe(true);
+          expectLipped(c);
+        });
+      }
+    }
+  }
+  it('the fixtures cover both ends, both outside faces, both run dimensions, and both world sides of the grown end', () => {
+    const all = [
+      ...lippedDrawer(6, 4, 8, 0.25, 0.25, 0.25).corners, ...lippedDrawer(6, 4, 8, 0.25, 0.25, 0.25, true).corners,
+      lippedCarcase(6, 4, 8, 0.25, 0.25, 0.25), lippedCarcase(6, 4, 8, 0.25, 0.25, 0.25, true),
+      lippedWidthCorner(6, 4, 8, 0.25, 0.25, 0.25), lippedWidthCorner(6, 4, 8, 0.25, 0.25, 0.25, true),
+    ];
+    const ds = all.flatMap((c) => [...c.tails.dovetails!, ...c.pins.dovetails!]);
+    expect(new Set(ds.map((d) => d.end))).toEqual(new Set(['min', 'max']));
+    expect(new Set(ds.filter((d) => d.role === 'pins').map((d) => d.outside))).toEqual(new Set(['min', 'max']));
+    expect(new Set(ds.map((d) => d.dim))).toEqual(new Set(['length', 'width']));
+    expect(ds.every((d) => d.lap === 0.25 && d.lip === 0.25)).toBe(true);
+    // The rabbet lies on the world-min side of the corner box on some corners and the world-max side on others.
+    const sides = new Set(all.map((c) => {
+      const k = [0, 1, 2].find((i) => c.rabbet.min[i] !== c.box.min[i] || c.rabbet.max[i] !== c.box.max[i])!;
+      return c.rabbet.max[k] === c.box.min[k] ? 'min' : 'max';
+    }));
+    expect(sides).toEqual(new Set(['min', 'max']));
+  });
+});
+
+// One lipped drawer for the rest: tails on the sides, the front and back the pins parts (3/4 thick, lap 1/4, lip 1/4).
+const LIP = 0.25;
+const LD = lippedDrawer(H, N, S, P, LAP, LIP);
+const [ldFront, ldBack, ldLeft] = LD.parts as [Board, Board, Board, Board];
+const HBT = halfBlindDrawer(H, N, S, P, LAP);
+
+describe('lipped: view curves (hand-derived, spec §3.2)', () => {
+  const d = ldFront.dovetails!.find((x) => x.end === 'min')!;
+  const T = ldFront.thickness;
+  const vi = d.outside === 'max' ? 0 : T;
+  const vl = d.outside === 'max' ? T - LAP : LAP;
+  it('the front grew by 2 lips and both its pins entries carry the lip', () => {
+    expect(ldFront.length).toBe(HBT.parts[0]!.length + 2 * LIP);
+    expect(ldFront.dovetails!.map((x) => x.lip)).toEqual([LIP, LIP]);
+  });
+  it('min end: N sockets from L + depth to L (square stops at both), the half-blind outline; one rabbet [0, L] x [inside, lap plane] through J', () => {
+    const curves = geometryBoard(ldFront).curves.filter((c) => c.id.startsWith(`dovetail/${d.id}/`));
+    expect(curves).toHaveLength(N + 1);
+    const sockets = curves.filter((c) => !c.id.endsWith('/rabbet'));
+    expect(sockets).toHaveLength(N);
+    const hbSockets = geometryBoard(HBT.parts[0]!).curves.filter((c) => c.id.startsWith(`dovetail/${d.id}/`));
+    for (const [i, c] of sockets.entries()) {
+      expect(spanOf(c)).toEqual({ lo: LIP, hi: LIP + d.depth, stopLo: true, stopHi: true, square: true });
+      expect(c.through).toBe('length');
+      // The outline in (J, thickness) is half-blind's.
+      expect([c.start, ...c.segments.map((g) => g.to)]).toEqual([hbSockets[i]!.start, ...hbSockets[i]!.segments.map((g) => g.to)]);
+    }
+    const rabbet = curves.find((c) => c.id === `dovetail/${d.id}/rabbet`)!;
+    expect(rabbet.through).toBe('width');
+    expect(spanOf(rabbet)).toEqual({ lo: 0, hi: H, stopLo: false, stopHi: false, square: true });
+    const pts = [rabbet.start, ...rabbet.segments.map((g) => g.to)];
+    expect(new Set(pts.map((q) => q[0]))).toEqual(new Set([0, LIP]));
+    expect(new Set(pts.map((q) => q[1]))).toEqual(new Set([vi, vl]));
+  });
+  it('max end: sockets from E − L − depth to E − L; the rabbet [E − L, E]', () => {
+    const e = ldFront.dovetails!.find((x) => x.end === 'max')!;
+    const E = ldFront.length;
+    const curves = geometryBoard(ldFront).curves.filter((c) => c.id.startsWith(`dovetail/${e.id}/`));
+    for (const c of curves.filter((x) => !x.id.endsWith('/rabbet'))) {
+      expect(spanOf(c)).toEqual({ lo: E - LIP - e.depth, hi: E - LIP, stopLo: true, stopHi: true, square: true });
+    }
+    const rabbet = curves.find((c) => c.id.endsWith('/rabbet'))!;
+    expect(new Set([rabbet.start, ...rabbet.segments.map((g) => g.to)].map((q) => q[0]))).toEqual(new Set([E - LIP, E]));
+  });
+  it('the tails part builds exactly as its half-blind twin (its lip is a record): curves, zone and faults', () => {
+    const hbLeft = HBT.parts[2]!;
+    expect(geometryBoard(ldLeft).curves).toEqual(geometryBoard(hbLeft).curves);
+    for (const [i, t] of ldLeft.dovetails!.entries()) {
+      expect(t.lip).toBe(LIP);
+      expect(dovetailZone(ldLeft, t)).toEqual(dovetailZone(hbLeft, hbLeft.dovetails![i]!));
+      expect(dovetailFaults(ldLeft, t)).toEqual([]);
+    }
+  });
+  it('geometryKey and boardUVSignature tell a lipped part from its half-blind twin (inv 15)', () => {
+    const twin = withDovetails(ldFront, ldFront.dovetails!.map(({ lip: _l, ...x }) => x));
+    expect(geometryKey(ldFront)).not.toBe(geometryKey(twin));
+    expect(boardUVSignature(ldFront)).not.toBe(boardUVSignature(twin));
+  });
+  it('dovetailViewCurves of a through and a half-blind pins entry are unchanged (no rabbet without a lip)', () => {
+    expect(geometryBoard(HBT.parts[0]!).curves.some((c) => c.id.endsWith('/rabbet'))).toBe(false);
+    expect(geometryBoard(front).curves.some((c) => c.id.endsWith('/rabbet'))).toBe(false);
+  });
+});
+
+describe('lipped: bodies and mesh', () => {
+  const extra = [lippedCarcase(6, 4, 8, 0.25, 3 / 16, 5 / 16).pins, lippedWidthCorner(6, 4, 8, 0.25, 6 / 25.4, 6 / 25.4).pins, lippedDrawer(6, 4, 8, 0.25, 0.25, 0.25, true).parts[2]!];
+  it('every body of a lipped pins part is convex', () => {
+    for (const b of [ldFront, ldBack, ...extra]) {
+      expect(builtDovetails(b).some((d) => d.role === 'pins' && d.lip !== undefined)).toBe(true);
+      const bodies = boardBodies(b);
+      expect(bodies.length).toBeGreaterThan(1);
+      for (const body of bodies) {
+        const verts = body.faces.flatMap((f) => f.verts);
+        for (const f of body.faces) {
+          const v0 = f.verts[0]!;
+          for (const v of verts) expect((v[0]! - v0[0]!) * f.n[0] + (v[1]! - v0[1]!) * f.n[1] + (v[2]! - v0[2]!) * f.n[2]).toBeLessThanOrEqual(1e-9);
+        }
+      }
+    }
+  });
+  it('the mesh is watertight (curvesWatertight\'s check) for lipped pins parts and their tails partners', () => {
+    for (const b of [...LD.parts, ...extra, lippedDrawer(152 / 25.4, 4, 7, 0.25, 6 / 25.4, 6 / 25.4, true).parts[3]!]) {
+      const r = unmatchedEdges(b);
+      expect(r.triangles).toBeGreaterThan(0);
+      expect(r.unmatched).toBe(0);
+    }
+  });
+});
+
+describe('lipped: section caps through the joint and the rabbet (each axis)', () => {
+  const capArea = (cap: { pieces: V3[][] } | null) => (cap ? cap.pieces.reduce((s, poly) => s + polyArea(poly), 0) : 0);
+  function bodiesSection(b: Board, k: number, at: number): number {
+    const n: V3 = [0, 0, 0]; n[k] = 1;
+    let area = 0;
+    for (const f of worldFaces(b)) {
+      for (const face of clipAll(f, [{ n, d: -at }])) if (face.verts.every((v) => Math.abs(v[k]! - at) <= 1e-9)) area += polyArea(face.verts);
+    }
+    return area;
+  }
+  const AXES: SectionAxis[] = ['side', 'top', 'front'];
+  function check(b: Board, dim: Dimension, localAt: number, expected: number) {
+    const k = axisFrame(b).findIndex((a) => a.dim === dim);
+    const probe = { length: b.length / 3, width: b.width / 3, thickness: b.thickness / 3, [dim]: localAt } as Record<Dimension, number>;
+    const at = toWorld(b, probe)[k]!;
+    const cap = sectionCaps(b, { axis: AXES[k]!, at, flip: false });
+    expect(Math.abs(capArea(cap) - expected)).toBeLessThanOrEqual(1e-9 * Math.max(1, expected));
+    expect(Math.abs(bodiesSection(b, k, at) - expected)).toBeLessThanOrEqual(1e-9 * Math.max(1, expected));
+    const air = stockProbe(geometryBoard(b));
+    for (const poly of cap!.pieces) {
+      const c = [0, 1, 2].map((i) => poly.reduce((sum, v) => sum + v[i]!, 0) / poly.length);
+      expect(air(local(b, c) as never)).toBe(true);
+    }
+  }
+  const { Te } = dovetailLayout(H, N, S, P);
+  it('the pins part: across its thickness in the lap and behind it, across its run in the rabbet and in the joint, across J', () => {
+    const d = ldFront.dovetails!.find((x) => x.end === 'min')!;
+    const T = ldFront.thickness;
+    const X = T - LAP;
+    const Lf = ldFront.length;
+    const fromOutside = (x: number) => (d.outside === 'min' ? x : T - x);
+    // In the lap: the whole face, uncut.
+    check(ldFront, 'thickness', fromOutside(LAP / 2), Lf * H);
+    // Behind the lap: the sockets (N per end, `depth` long, Te − 2y/S wide) and the two rabbets (L × H each).
+    const x = LAP + X / 3;
+    check(ldFront, 'thickness', fromOutside(x), Lf * H - 2 * d.depth * N * (Te - (2 * (x - LAP)) / S) - 2 * LIP * H);
+    // Across the run in the rabbet: only the lip, lap thick.
+    check(ldFront, 'length', LIP / 2, H * LAP);
+    check(ldFront, 'length', Lf - LIP / 3, H * LAP);
+    // Across the run in the joint (behind the shoulder): the section minus N trapezoids X deep.
+    check(ldFront, 'length', LIP + d.depth / 2, H * T - N * ((Te + (Te - (2 * X) / S)) / 2) * X);
+    // Across J at a tail's centre: socket and rabbet, X thick, `depth + L` long at each end; at a half pin's centre, the rabbet only.
+    check(ldFront, 'width', P + Te / 2, T * Lf - 2 * (d.depth + LIP) * X);
+    check(ldFront, 'width', P / 2, T * Lf - 2 * LIP * X);
+  });
+});
+
+describe('lipped: edges and snap points (the rabbet\'s three drawn edges; nothing in its air)', () => {
+  const d = ldFront.dovetails!.find((x) => x.end === 'min')!;
+  const T = ldFront.thickness;
+  const vo = d.outside === 'max' ? T : 0;
+  const vi = d.outside === 'max' ? 0 : T;
+  const vl = d.outside === 'max' ? T - LAP : LAP;
+  const { bounds } = dovetailLayout(H, N, S, P);
+  const w = (T - LAP) / S;
+  const segs = boardEdges(ldFront);
+  const on = (run: number, t: number) => segs.filter(([a, b]) => near(a.length, run) && near(b.length, run) && near(a.thickness, t) && near(b.thickness, t));
+  const covered = (ss: typeof segs) => ss.reduce((sum, [a, b]) => sum + Math.abs(b.width - a.width), 0);
+  const insideAny = ([a, b]: (typeof segs)[number], spans: [number, number][]) =>
+    spans.some(([lo, hi]) => Math.min(Math.max(a.width, b.width), hi) - Math.max(Math.min(a.width, b.width), lo) > 1e-9);
+  const sockets: [number, number][] = Array.from({ length: N }, (_, k) => [bounds[2 * k + 1]!, bounds[2 * k + 2]!]);
+  it('the end edge at the lap plane runs all of J', () => {
+    expect(covered(on(0, vl))).toBeCloseTo(H, 9);
+  });
+  it('the shoulder edge at the lap plane runs between the sockets only (a socket\'s face there is coplanar with the rabbet floor)', () => {
+    const ss = on(LIP, vl);
+    expect(ss.length).toBeGreaterThan(0);
+    expect(ss.filter((s) => insideAny(s, sockets))).toEqual([]);
+    expect(covered(ss)).toBeCloseTo(H - sockets.reduce((sum, [a, c]) => sum + (c - a), 0), 9);
+  });
+  it('the shoulder edge at the inside face runs between the socket mouths only', () => {
+    const mouths = sockets.map(([a, c]) => [a + w, c - w] as [number, number]);
+    const ss = on(LIP, vi);
+    expect(ss.length).toBeGreaterThan(0);
+    expect(ss.filter((s) => insideAny(s, mouths))).toEqual([]);
+    expect(covered(ss)).toBeCloseTo(H - mouths.reduce((sum, [a, c]) => sum + (c - a), 0), 9);
+  });
+  it('no edge on the air corner (end face × inside face), none in the rabbet\'s air, no facet line on the rabbet floor', () => {
+    expect(on(0, vi)).toEqual([]);
+    const lo = Math.min(vi, vl), hi = Math.max(vi, vl);
+    for (const [a, b] of segs) {
+      const m = { length: (a.length + b.length) / 2, width: (a.width + b.width) / 2, thickness: (a.thickness + b.thickness) / 2 };
+      const inAir = m.length > 1e-9 && m.length < LIP - 1e-9 && m.thickness > lo + 1e-9 && m.thickness < hi - 1e-9;
+      expect(inAir).toBe(false);
+      // On the floor (the lap plane, between the end and the shoulder): only along J's own faces.
+      if (near(a.thickness, vl) && near(b.thickness, vl) && Math.max(a.length, b.length) < LIP + 1e-9 && !(near(a.length, b.length) && (near(a.length, 0) || near(a.length, LIP)))) {
+        expect((near(a.width, 0) && near(b.width, 0)) || (near(a.width, H) && near(b.width, H))).toBe(true);
+      }
+    }
+  });
+  it('no snap point on the outside face inside the run span (off the outline), none in the rabbet\'s air; the corners as dovetailCorners', () => {
+    const pts = boardSnapPoints(ldFront).map((q) => local(ldFront, q.at));
+    const span = d.depth + LIP;
+    const inZone = (q: Record<Dimension, number>) => q.length <= span + 1e-9 || q.length >= ldFront.length - span - 1e-9;
+    for (const q of pts.filter((x) => near(x.thickness, vo) && inZone(x))) {
+      expect(bounds.slice(1, -1).some((j) => near(q.width, j))).toBe(false);
+      const interior = q.width > 1e-9 && q.width < H - 1e-9 && q.length > 1e-9 && q.length < ldFront.length - 1e-9;
+      expect(interior).toBe(false);
+    }
+    const lo = Math.min(vi, vl), hi = Math.max(vi, vl);
+    for (const q of pts) {
+      // Past the shoulder (or on the end face), on the inside of the lap plane: the rabbet's air.
+      const behindLap = Math.abs(q.thickness - vl) > 1e-9 && q.thickness >= lo - 1e-9 && q.thickness <= hi + 1e-9;
+      const air = (q.length < LIP - 1e-9 || q.length > ldFront.length - LIP + 1e-9) && behindLap;
+      const airEdge = (near(q.length, 0) || near(q.length, ldFront.length)) && near(q.thickness, vi);
+      expect(air || airEdge).toBe(false);
+    }
+    const corners = dovetailCorners(ldFront, d);
+    expect(corners).toHaveLength(2 * (2 * N) + 6);
+    const pt = (length: number, width: number, thickness: number) => ({ length, width, thickness });
+    const expected = [
+      ...bounds.slice(1, -1).flatMap((j) => [pt(LIP, j, vl), pt(LIP + d.depth, j, vl)]),
+      ...[0, H].flatMap((j) => [pt(0, j, vl), pt(LIP, j, vi), pt(LIP, j, vl)]),
+    ];
+    const key = (c: Record<Dimension, number>) => DIMS3.map((k) => c[k]).join(',');
+    expect(corners.map(key).sort()).toEqual(expected.map(key).sort());
+    for (const c of corners) expect(pts.some((q) => DIMS3.every((k) => near(q[k], c[k])))).toBe(true);
+    // Never the air corner.
+    expect(corners.some((c) => near(c.length, 0) && near(c.thickness, vi))).toBe(false);
+    const probe = stockProbe(geometryBoard(ldFront));
+    for (const q of pts) expect(probe(q as never)).toBe(true);
+  });
+});
+
+// ---- Lips on the edges (lipped fronts spec §3.5, Task 8) ------------------------------------------------------------
+
+/** Every dovetail reader's output for a part, as one string (exact: JSON writes a double's shortest round-trip form). */
+function readerDigest(b: Board): string {
+  const ds = b.dovetails ?? [];
+  const out = {
+    curves: geometryBoard(b).curves,
+    corners: builtDovetails(b).map((d) => dovetailCorners(b, d)),
+    faults: ds.map((d) => dovetailFaults(b, d)),
+    zones: dovetailZones(b),
+    contacts: contactRegions(b),
+    lines: ds.flatMap((d) => [dovetailLine(b, d, IMPERIAL), dovetailLine(b, d, METRIC)]),
+    benches: [dovetailBenches(b, IMPERIAL), dovetailBenches(b, METRIC)],
+    snaps: boardSnapPoints(b),
+    edges: boardEdges(b),
+    bodies: boardBodies(b),
+  };
+  return createHash('sha256').update(JSON.stringify(out)).digest('hex');
+}
+
+describe('lips on the edges: every through, half-blind and end-lipped output is byte for byte as before (the span is + 0)', () => {
+  const cases: [string, Board[]][] = [
+    ['through drawer', D.parts],
+    ['through drawer, swapped', dovetailedDrawer(H, N, S, P, true).parts],
+    ['half-blind drawer', HB.parts],
+    ['half-blind drawer, swapped', halfBlindDrawer(152 / 25.4, 4, 7, 6 / 25.4, 6 / 25.4, true).parts],
+    ['lipped drawer', LD.parts],
+    ['lipped drawer, swapped', lippedDrawer(152 / 25.4, 4, 7, 6 / 25.4, 6 / 25.4, 6 / 25.4, true).parts],
+    ['lipped carcase', [lippedCarcase(6, 4, 8, 0.25, 3 / 16, 5 / 16).tails, lippedCarcase(6, 4, 8, 0.25, 3 / 16, 5 / 16).pins]],
+    ['lipped width corner', [lippedWidthCorner(4, 3, 6, 0.25, 0.25, 0.25, true).tails, lippedWidthCorner(4, 3, 6, 0.25, 0.25, 0.25, true).pins]],
+  ];
+  // Captured at f6c2752c, before the J span existed.
+  const digests: Record<string, string[]> = {
+    'through drawer': [
+      '5240ca2b56b43bdf62b53ffc41526b79d496a22ca74a3344350101b6bb1a1bdf',
+      'd836d89f2bc5684228f10ebc91ad93bda31db1ef428470b0ec7e655437174990',
+      '1c11da8983d27dd2993a5fb50ce1325d568d894842fca4ea02495ede54ab85b9',
+      'd8a71d0d64de907e0374f725b16e7e7731104e14cf6a7da02e102ed770b8991d',
+    ],
+    'through drawer, swapped': [
+      '2731e731d38270b98161e00e151c8d12564c36997490528c57445a1fb751c9a5',
+      '0f675553deae521b95616c8858152fdaf3056221cdc7445df6cea277c6e52f61',
+      '3bbe9ca42043709f03c43fcf8bd228e27b3df91028bf140295094812e603fdb2',
+      'cab7247f3ab659e8bb0c90d2077e6990324516e2a05889ada7d6007b411ce21c',
+    ],
+    'half-blind drawer': [
+      '3415aa527a694747a75d5ed411e3186623dcbba2c800492376011cf82908039f',
+      'e5d6c881e03ca96ff38f13400606c920120f2262f07f34e25588f4da4575f14a',
+      'b97ef4a02a94493d86d4e421796b6707a2fc95b5804b9bd240c0fda2e2d1eb3f',
+      '7eeabb946c808c33ebc8f3470184855ddb2f60db57fdfb894fbd880f1a3a4d63',
+    ],
+    'half-blind drawer, swapped': [
+      'd29d958f06d3129de944cc9e31c432f538d41f4da33e3c8f9fb6a43b492e5887',
+      'fc6f02051478286b8cc38b582922ca10fcc719f036a762cdbdfe94172396d7d0',
+      '78b15e966416d9ffb9e32690e8429b054314c6e82e075f6db66671898e4a5855',
+      '753035b1fc20a55e29e99e4bd67cdeecc53a20944e22fee01722c28f90a3a141',
+    ],
+    'lipped drawer': [
+      'e3a32a2776faf21f81921da23a10b859a6b44ecb51a194aa5aa1280fc594279a',
+      '9230a613e5a2a05b1d0c5fbcd3a26297126df9f3105549570c8e40fe3190fcc0',
+      'f43d67772384cc38c0e5b266455c501f706c788e31385325f55eda544e211a20',
+      '50bace664a1bf7e569910c98989e538353e15f2924a781aaa9614045308c6bdd',
+    ],
+    'lipped drawer, swapped': [
+      '84c4844b97aefb26df378a600aa9f64a56239b48f0d3d2027815cc5f8b5ca6df',
+      '2e0603d2411816715c518fc83016f57f04ae5b5d18fafc42150a5327079e1070',
+      '1894ae51c749c2f0835e028a60fd85df4c64ef7d8e7006faa9466d279e757d7c',
+      '99f75352ae52de81162de0a49923534a36475945c982e885a967434b04a8ea9c',
+    ],
+    'lipped carcase': [
+      '1fa801d74d4d8a4e5765ece3eb6b386c6e12a3872e0b5a6b3515f7270ac5d66c',
+      'ddedce5b3e6998c424236397e71a6e28e4c20e9ca3bc24e61eb17b126c7d148c',
+    ],
+    'lipped width corner': [
+      'd3939139f3ceeb37c0cbe9191f337e08572b717f630b5f815a0dbaa9d8599b55',
+      'a7e3e9d8d16d44e78649819f226a9ec42348dc39111c033a31b69976e7bde809',
+    ],
+  };
+  for (const [name, parts] of cases) {
+    it(name, () => {
+      const got = parts.map(readerDigest);
+      expect(got).toEqual(digests[name]);
+    });
+  }
+});
+
+const EDGES: Edges[] = ['min', 'max', 'both'];
+const jLipsOf = (c: LippedCorner) => c.jRabbets.length;
+/** `expectLipped`, and each J rabbet empty of both parts, each J lip the pins part's wood whole. */
+const expectJLipped = (c: LippedCorner, edges: Edges) => {
+  expect(jLipsOf(c)).toBe(edges === 'both' ? 2 : 1);
+  expectLipped(c);
+  for (const box of c.jRabbets) {
+    const R = boxVolume(box);
+    expect(R).toBeGreaterThan(0);
+    expect(woodIn(c.pins, box) / R).toBeLessThanOrEqual(1e-9);
+    expect(woodIn(c.tails, box) / R).toBeLessThanOrEqual(1e-9);
+  }
+  for (const box of c.jLips) {
+    const V = boxVolume(box);
+    expect(Math.abs(woodIn(c.pins, box) - V) / V).toBeLessThanOrEqual(1e-9);
+  }
+};
+
+describe('lips on the edges: the partition, both rabbets empty, both lips whole (spec §3.5)', () => {
+  for (const edges of EDGES) {
+    for (const [H_, N_, s] of LIPPED_LAYOUTS) {
+      for (const [lap, lip] of LIPS) {
+        for (const swap of [false, true]) {
+          const tag = `${edges}: H ${H_.toFixed(4)}, ${N_} tails, 1:${s}, lap ${lap.toFixed(4)}, lip ${lip.toFixed(4)}${swap ? ', swapped' : ''}`;
+          it(`a drawer's four corners, ${tag}`, () => {
+            for (const c of lippedDrawer(H_, N_, s, P, lap, lip, swap, 0.75, 0.5, edges).corners) expectJLipped(c, edges);
+          });
+          it(`a carcase corner, ${tag}`, () => expectJLipped(lippedCarcase(H_, N_, s, P, lap, lip, swap, edges), edges));
+          it(`a width-run corner, ${tag}`, () => expectJLipped(lippedWidthCorner(H_, N_, s, P, lap, lip, swap, edges), edges));
+        }
+      }
+    }
+  }
+  it('the fixtures put a lipped part-local J face at the world min on some parts and at the world max on others', () => {
+    const sides = new Set<string>();
+    for (const edges of ['min', 'max'] as const) {
+      const cs = [...lippedDrawer(6, 4, 8, P, 0.25, 0.25, false, 0.75, 0.5, edges).corners, ...lippedDrawer(6, 4, 8, P, 0.25, 0.25, true, 0.75, 0.5, edges).corners,
+        lippedCarcase(6, 4, 8, P, 0.25, 0.25, false, edges), lippedCarcase(6, 4, 8, P, 0.25, 0.25, true, edges),
+        lippedWidthCorner(6, 4, 8, P, 0.25, 0.25, false, edges), lippedWidthCorner(6, 4, 8, P, 0.25, 0.25, true, edges)];
+      for (const c of cs) {
+        const J = jointLineOf(c.pins.dovetails![0]!.dim);
+        sides.add(`${edges}:${axisFrame(c.pins).find((a) => a.dim === J)!.reversed ? 'reversed' : 'forward'}`);
+      }
+    }
+    expect(sides).toEqual(new Set(['min:reversed', 'min:forward', 'max:reversed', 'max:forward']));
+  });
+});
+
+/** Three J-lipped fronts (one per `edges`), and their twins on other fixtures, for the rest. */
+const JLD = Object.fromEntries(EDGES.map((e) => [e, lippedDrawer(H, N, S, P, LAP, LIP, false, 0.75, 0.5, e)])) as Record<Edges, ReturnType<typeof lippedDrawer>>;
+const jFront = (e: Edges) => JLD[e].parts[0]!;
+const jExtra = (e: Edges) => [
+  lippedCarcase(6, 4, 8, 0.25, 3 / 16, 5 / 16, false, e).pins, lippedWidthCorner(6, 4, 8, 0.25, 6 / 25.4, 6 / 25.4, true, e).pins,
+  lippedDrawer(152 / 25.4, 4, 7, 0.25, 6 / 25.4, 6 / 25.4, true, 0.75, 0.5, e).parts[3]!,
+];
+
+describe('lips on the edges: view curves (hand-derived)', () => {
+  for (const e of EDGES) {
+    it(`${e}: the sockets offset by the min lip, one J rabbet per lipped face from the first lipped pins entry only`, () => {
+      const f = jFront(e);
+      const [dMin, dMax] = f.dovetails!;
+      expect([dMin!.lipEdges, dMax!.lipEdges]).toEqual([e, e]);
+      const T = f.thickness;
+      const vi = dMin!.outside === 'max' ? 0 : T;
+      const vl = dMin!.outside === 'max' ? T - LAP : LAP;
+      const lo = e === 'max' ? 0 : LIP;
+      expect(f.width).toBe(H + (e === 'both' ? 2 * LIP : LIP));
+      const curves = geometryBoard(f).curves;
+      // The sockets: the half-blind outline at the lap plane on the layout over H, every bound + lo.
+      const { bounds } = dovetailLayout(H, N, S, P);
+      for (const d of [dMin!, dMax!]) {
+        const sockets = curves.filter((c) => c.id.startsWith(`dovetail/${d.id}/`) && /\/\d+$/.test(c.id));
+        expect(sockets).toHaveLength(N);
+        for (const [k, c] of sockets.entries()) {
+          expect(c.start).toEqual([bounds[2 * k + 1]! + lo, vl]);
+          expect(c.segments[0]!.to).toEqual([bounds[2 * k + 2]! + lo, vl]);
+        }
+      }
+      const jr = curves.filter((c) => /\/rabbet-(min|max)$/.test(c.id));
+      expect(jr.map((c) => c.id).sort()).toEqual((e === 'both' ? ['min', 'max'] : [e]).map((x) => `dovetail/${dMin!.id}/rabbet-${x}`).sort());
+      for (const c of jr) {
+        expect(c.through).toBe('length');
+        expect(spanOf(c)).toEqual({ lo: 0, hi: f.length, stopLo: false, stopHi: false, square: true });
+        const pts = [c.start, ...c.segments.map((g) => g.to)];
+        const strip = c.id.endsWith('min') ? [0, LIP] : [f.width - LIP, f.width];
+        expect(new Set(pts.map((q) => q[0]))).toEqual(new Set(strip));
+        expect(new Set(pts.map((q) => q[1]))).toEqual(new Set([vi, vl]));
+      }
+      // The end rabbets still run all of the part's J.
+      for (const d of [dMin!, dMax!]) expect(spanOf(curves.find((c) => c.id === `dovetail/${d.id}/rabbet`)!)).toEqual({ lo: 0, hi: f.width, stopLo: false, stopHi: false, square: true });
+    });
+  }
+  it('geometryKey and boardUVSignature tell a J-lipped part from its ends-only twin (inv 15)', () => {
+    const f = jFront('min');
+    const twin = withDovetails(f, f.dovetails!.map(({ lipEdges: _e, ...x }) => x));
+    expect(geometryKey(f)).not.toBe(geometryKey(twin));
+    expect(boardUVSignature(f)).not.toBe(boardUVSignature(twin));
+  });
+});
+
+describe('lips on the edges: bodies convex, the mesh watertight where the rabbets overlap', () => {
+  for (const e of EDGES) {
+    it(`${e}: every body convex`, () => {
+      for (const b of [jFront(e), JLD[e].parts[1]!, ...jExtra(e)]) {
+        expect(builtDovetails(b).some((d) => d.lipEdges === e)).toBe(true);
+        for (const body of boardBodies(b)) {
+          const verts = body.faces.flatMap((f) => f.verts);
+          for (const f of body.faces) {
+            const v0 = f.verts[0]!;
+            for (const v of verts) expect((v[0]! - v0[0]!) * f.n[0] + (v[1]! - v0[1]!) * f.n[1] + (v[2]! - v0[2]!) * f.n[2]).toBeLessThanOrEqual(1e-9);
+          }
+        }
+      }
+    });
+    it(`${e}: watertight (curvesWatertight's check), the pins parts and their tails partners`, () => {
+      for (const b of [...JLD[e].parts, ...jExtra(e)]) {
+        const r = unmatchedEdges(b);
+        expect(r.triangles).toBeGreaterThan(0);
+        expect(r.unmatched).toBe(0);
+      }
+    });
+  }
+});
+
+/** A point is ON WOOD when `stockProbe` (closed) takes it AND some octant 1e-6 off it, inside the part's box, is stock — the
+ *  closed probe alone takes a removed box's air corner (it lies on the waste outline's boundary). */
+function onWood(b: Board): (q: Record<Dimension, number>) => boolean {
+  const probe = stockProbe(geometryBoard(b));
+  const h = 1e-6;
+  return (q) => {
+    if (!probe(q as never)) return false;
+    for (const sl of [-h, h]) for (const sw of [-h, h]) for (const st of [-h, h]) {
+      const o = { length: q.length + sl, width: q.width + sw, thickness: q.thickness + st };
+      if (DIMS3.some((k) => o[k] < 0 || o[k] > b[k])) continue;
+      if (probe(o as never)) return true;
+    }
+    return false;
+  };
+}
+
+describe('lips on the edges: snap points and edges (inv 16: drawn wood edges only)', () => {
+  it('the octant probe is not vacuous: it refuses the end rabbet\'s air corner that the closed probe takes', () => {
+    const d = ldFront.dovetails!.find((x) => x.end === 'min')!;
+    const vi = d.outside === 'max' ? 0 : ldFront.thickness;
+    const air = { length: 0, width: 0, thickness: vi };
+    expect(onWood(ldFront)(air)).toBe(false);
+    expect(onWood(ldFront)({ length: 0, width: 0, thickness: d.outside === 'max' ? ldFront.thickness - LAP : LAP })).toBe(true);
+  });
+  for (const e of EDGES) {
+    const f = jFront(e);
+    const d = f.dovetails!.find((x) => x.end === 'min')!;
+    const T = f.thickness, Lf = f.length, W = f.width;
+    const vi = d.outside === 'max' ? 0 : T;
+    const vl = d.outside === 'max' ? T - LAP : LAP;
+    const lo = e === 'max' ? 0 : LIP;
+    const strips: [number, number, number][] = [...(e !== 'max' ? [[0, 0, LIP] as [number, number, number]] : []), ...(e !== 'min' ? [[W, W - LIP, W] as [number, number, number]] : [])];
+    it(`${e}: dovetailCorners as hand-derived — the sockets on the span, the end rabbets' corners moved to the J rabbets' cheeks`, () => {
+      const { bounds } = dovetailLayout(H, N, S, P);
+      const pt = (length: number, width: number, thickness: number) => ({ length, width, thickness });
+      const cheek = (face: number) => (face === 0 ? (e === 'max' ? 0 : LIP) : (e === 'min' ? W : W - LIP));
+      const expected = [
+        ...bounds.slice(1, -1).flatMap((j) => [pt(LIP, j + lo, vl), pt(LIP + d.depth, j + lo, vl)]),
+        ...[0, W].flatMap((face) => [pt(0, face, vl), pt(LIP, cheek(face), vi), pt(LIP, cheek(face), vl)]),
+      ];
+      const key = (c: Record<Dimension, number>) => DIMS3.map((k) => c[k].toFixed(9)).join(',');
+      expect(dovetailCorners(f, d).map(key).sort()).toEqual(expected.map(key).sort());
+      // Both ends carry an end rabbet: the J rabbets add no run-end corners.
+      const other = f.dovetails!.find((x) => x.end === 'max')!;
+      expect(dovetailCorners(f, other)).toHaveLength(2 * 2 * N + 6);
+    });
+    it(`${e}: every dovetail corner and every snap point is on wood, none in any rabbet's air`, () => {
+      const wood = onWood(f);
+      for (const x of builtDovetails(f)) for (const c of dovetailCorners(f, x)) expect(wood(c), JSON.stringify(c)).toBe(true);
+      const pts = boardSnapPoints(f).map((q) => local(f, q.at));
+      for (const q of pts) expect(wood(q), JSON.stringify(q)).toBe(true);
+      for (const x of builtDovetails(f)) for (const c of dovetailCorners(f, x)) expect(pts.some((q) => DIMS3.every((k) => near(q[k], c[k])))).toBe(true);
+    });
+    it(`${e}: a J rabbet running out at a plain end offers its three drawn corners there, never its air corner`, () => {
+      // The max end's entry removed: the J rabbets run out at the max end face.
+      const one = withDovetails(f, [d]);
+      const corners = dovetailCorners(one, d);
+      const atEnd = corners.filter((c) => near(c.length, Lf));
+      const expected = strips.flatMap(([face, a, c]) => {
+        const ch = face === 0 ? c : a;
+        return [{ length: Lf, width: face, thickness: vl }, { length: Lf, width: ch, thickness: vi }, { length: Lf, width: ch, thickness: vl }];
+      });
+      const key = (c: Record<Dimension, number>) => DIMS3.map((k) => c[k].toFixed(9)).join(',');
+      expect(atEnd.map(key).sort()).toEqual(expected.map(key).sort());
+      const wood = onWood(one);
+      for (const c of corners) expect(wood(c), JSON.stringify(c)).toBe(true);
+    });
+    it(`${e}: the shoulder lines run between the sockets (lap plane) and the mouths (inside face), over the span only`, () => {
+      const segs = boardEdges(f);
+      const { bounds } = dovetailLayout(H, N, S, P);
+      const w = (T - LAP) / S;
+      const sockets: [number, number][] = Array.from({ length: N }, (_, k) => [bounds[2 * k + 1]! + lo, bounds[2 * k + 2]! + lo]);
+      const mouths = sockets.map(([a, c]) => [a + w, c - w] as [number, number]);
+      const spanHi = lo + H;
+      const across = (run: number, t: number) => segs.filter(([a, b]) => near(a.length, run) && near(b.length, run) && near(a.thickness, t) && near(b.thickness, t));
+      const covered = (ss: typeof segs) => ss.reduce((sum, [a, b]) => sum + Math.abs(b.width - a.width), 0);
+      const meets = ([a, b]: (typeof segs)[number], spans: [number, number][]) =>
+        spans.some(([p, q]) => Math.min(Math.max(a.width, b.width), q) - Math.max(Math.min(a.width, b.width), p) > 1e-9);
+      for (const run of [LIP, Lf - LIP]) {
+        for (const [t, gaps] of [[vl, sockets], [vi, mouths]] as const) {
+          const ss = across(run, t);
+          expect(ss.length).toBeGreaterThan(0);
+          for (const [a, b] of ss) expect(Math.min(a.width, b.width) >= lo - 1e-9 && Math.max(a.width, b.width) <= spanHi + 1e-9).toBe(true);
+          expect(ss.filter((x) => meets(x, gaps))).toEqual([]);
+          expect(covered(ss)).toBeCloseTo(H - gaps.reduce((sum, [a, c]) => sum + (c - a), 0), 9);
+        }
+      }
+    });
+    it(`${e}: edges run along each J rabbet's drawn edges, none in any rabbet's air, no facet line across the overlap`, () => {
+      const segs = boardEdges(f);
+      const along = (j: number, t: number) => segs.filter(([a, b]) => near(a.width, j) && near(b.width, j) && near(a.thickness, t) && near(b.thickness, t));
+      const covered = (ss: typeof segs) => ss.reduce((sum, [a, b]) => sum + Math.abs(b.length - a.length), 0);
+      for (const [face, a, c] of strips) {
+        const ch = face === 0 ? c : a;
+        // The lip's corner on the lap plane: the whole run.
+        expect(covered(along(face, vl))).toBeCloseTo(Lf, 9);
+        // The air corner line (J face × inside face): nothing.
+        expect(along(face, vi)).toEqual([]);
+        // The cheek's two lines: between the shoulders only.
+        for (const t of [vl, vi]) {
+          const ss = along(ch, t);
+          expect(covered(ss)).toBeCloseTo(Lf - 2 * LIP, 9);
+          for (const [p, q] of ss) expect(Math.min(p.length, q.length) >= LIP - 1e-9 && Math.max(p.length, q.length) <= Lf - LIP + 1e-9).toBe(true);
+        }
+      }
+      const tlo = Math.min(vi, vl), thi = Math.max(vi, vl);
+      const inside = (x: number, a: number, b: number) => x > a + 1e-9 && x < b - 1e-9;
+      for (const [p, q] of segs) {
+        const m = { length: (p.length + q.length) / 2, width: (p.width + q.width) / 2, thickness: (p.thickness + q.thickness) / 2 };
+        const behindLap = inside(m.thickness, tlo, thi);
+        const inEnd = inside(m.length, 0, LIP) || inside(m.length, Lf - LIP, Lf);
+        const inStrip = strips.some(([, a, c]) => inside(m.width, a, c));
+        expect(behindLap && (inEnd || inStrip), JSON.stringify(m)).toBe(false);
+        // On the floor (the lap plane) in an L × L overlap square: only its two outer lines (the end face's, the J face's).
+        if (near(p.thickness, vl) && near(q.thickness, vl)) {
+          for (const [face, a, c] of strips) {
+            for (const [r0, r1, endFace] of [[0, LIP, 0], [Lf - LIP, Lf, Lf]] as const) {
+              const inSquare = m.length > r0 - 1e-9 && m.length < r1 + 1e-9 && m.width > a - 1e-9 && m.width < c + 1e-9;
+              if (!inSquare) continue;
+              const outer = (near(p.length, endFace) && near(q.length, endFace)) || (near(p.width, face) && near(q.width, face));
+              expect(outer, JSON.stringify([p, q])).toBe(true);
+            }
+          }
+        }
+      }
+    });
+  }
+});
+
+describe('lips on the edges: a mirror along J (inv 44, flag flips)', () => {
+  it('max becomes min, and the reflected part\'s wood is the mirror image of the original\'s', () => {
+    const f = jFront('max');
+    const m = withDovetails(f, mirrorDovetails(f.dovetails!, 'width'));
+    expect(m.dovetails!.map((d) => d.lipEdges)).toEqual(['min', 'min']);
+    const W = f.width;
+    const reflect = (q: Record<Dimension, number>) => ({ ...q, width: W - q.width });
+    // The same wood: total volume, and the probe at points off every feature plane (irrational offsets).
+    const volOf = (b: Board) => boardBodies(b).reduce((s, body) => s + bodyVolume(body), 0);
+    expect(Math.abs(volOf(m) - volOf(f))).toBeLessThanOrEqual(1e-9 * volOf(f));
+    const pf = stockProbe(geometryBoard(f)), pm = stockProbe(geometryBoard(m));
+    let air = 0;
+    for (let i = 0; i < 40; i += 1) for (let j = 0; j < 23; j += 1) for (let k = 0; k < 7; k += 1) {
+      const q = { length: (i + Math.SQRT1_2 / 3) * (f.length / 40), width: (j + Math.SQRT1_2 / 5) * (W / 23), thickness: (k + Math.SQRT1_2 / 7) * (f.thickness / 7) };
+      const a = pf(reflect(q) as never);
+      expect(pm(q as never)).toBe(a);
+      if (!a) air += 1;
+    }
+    expect(air).toBeGreaterThan(0);
+    // And the drawn edges, reflected.
+    const fix = (x: number) => (Math.abs(x) < 5e-8 ? 0 : x).toFixed(7);
+    const key = ([a, b]: [Record<Dimension, number>, Record<Dimension, number>]) =>
+      [a, b].map((v) => DIMS3.map((k) => fix(v[k])).join(',')).sort().join('|');
+    expect(boardEdges(m).map(key).sort()).toEqual(boardEdges(f).map(([a, b]) => key([reflect(a), reflect(b)])).sort());
+  });
+});
+
+describe('lips on the edges: the J-rabbet source is matched by (dim, end), not object identity', () => {
+  it('a COPIED entry still yields the J rabbets and their run-end corners', () => {
+    for (const e of EDGES) {
+      const f = jFront(e);
+      const d = f.dovetails!.find((x) => x.end === 'min')!;
+      const copy = { ...d };
+      const ids = dovetailViewCurves(f, copy).map((c) => c.id).filter((id) => /\/rabbet-(min|max)$/.test(id));
+      expect(ids.sort(), e).toEqual((e === 'both' ? ['min', 'max'] : [e]).map((x) => `dovetail/${d.id}/rabbet-${x}`).sort());
+      // With the max end removed, the copy offers the J rabbets' corners at the plain end.
+      const one = withDovetails(f, [d]);
+      expect(dovetailCorners(one, { ...d }).filter((c) => near(c.length, one.length)).length, e).toBe(3 * (e === 'both' ? 2 : 1));
+    }
+  });
+});
+
+describe('lips on the edges: the Plans callout tags the J rabbets\' edges as the dovetail (joint callouts spec §5, lipped spec §3.4)', () => {
+  /** FRONT view: the front's segments wholly inside a J strip's world y range, outside both end zones on x. */
+  const stripSegs = (parts: Board[], f: Board, L: number, run: number) => {
+    const segs = [...drawView(parts, FRONT).visible, ...drawView(parts, FRONT).hidden].filter((s) => s.part === f.id);
+    const ys = [0, f.width].map((w) => toWorld(f, { length: 0, width: w, thickness: 0 })[1]!);
+    const xs = [run, f.length - run].map((u) => toWorld(f, { length: u, width: 0, thickness: 0 })[0]!).sort((a, b) => a - b);
+    const lo = Math.min(...ys), hi = Math.max(...ys);
+    const strips = [[lo, lo + L], [hi - L, hi]];
+    // Reaching between the end zones on x (a long edge's ends may both lie past them).
+    const reaches = (s: { a: readonly number[]; b: readonly number[] }) => Math.max(s.a[0]!, s.b[0]!) > xs[0]! + 1e-9 && Math.min(s.a[0]!, s.b[0]!) < xs[1]! - 1e-9;
+    return strips.map(([a, c]) => segs.filter((s) => [s.a, s.b].every((p) => p[1]! >= a! - 1e-9 && p[1]! <= c! + 1e-9) && reaches(s)));
+  };
+  it('every segment on a lipped J strip, between the end zones, carries the J-rabbet source entry\'s tag', () => {
+    for (const e of EDGES) {
+      const parts = JLD[e].parts;
+      const f = parts[0]!;
+      const src = builtDovetails(f).find((d) => d.lipEdges !== undefined)!;
+      const d = f.dovetails![0]!;
+      const run = d.depth + LIP;
+      // The strip at J min is world-low (on edge, J = width = world Y up).
+      const [low, high] = stripSegs(parts, f, LIP, run);
+      for (const [lipped, segs] of [[e !== 'max', low!], [e !== 'min', high!]] as const) {
+        if (!lipped) continue;
+        expect(segs.length, e).toBeGreaterThan(0);
+        for (const s of segs) expect(s.feature, `${e} ${s.a} → ${s.b}`).toBe(`${f.id}:dovetail:${src.id}`);
+      }
+    }
+  });
+  it('an ends-only lipped front tags nothing there (the strips are new)', () => {
+    const [low] = stripSegs(LD.parts, ldFront, LIP, ldFront.dovetails![0]!.depth + LIP);
+    expect(low!.length).toBeGreaterThan(0);
+    for (const s of low!) expect(s.feature).toBeUndefined();
+  });
+});
+
+describe('lips on the edges: an alien dovetail beside a J-lipped entry lays out over its whole J (fix round 2, inv 62)', () => {
+  const f = jFront('both');
+  const lipped = f.dovetails!.find((d) => d.end === 'min')!;
+  const aliens: [string, Dovetail][] = [
+    ['tails', { id: 'x', dim: 'length', end: 'max', role: 'tails', count: 4, slope: 8, pin: P, depth: 0.5 }],
+    ['through pins', { id: 'x', dim: 'length', end: 'max', role: 'pins', count: 4, slope: 8, pin: P, depth: 0.5, outside: 'min' }],
+    ['half-blind pins', { id: 'x', dim: 'length', end: 'max', role: 'pins', count: 4, slope: 8, pin: P, depth: 0.5, outside: 'min', lap: 0.25 }],
+    // On the other dim, a half-blind pins entry (a J-lipped one there would carry its own J lips when alone: not comparable).
+    ['other-dim pins', { id: 'x', dim: 'width', end: 'max', role: 'pins', count: 3, slope: 8, pin: P, depth: 0.5, outside: 'min', lap: 0.25 }],
+    ['other-dim tails', { id: 'x', dim: 'width', end: 'min', role: 'tails', count: 3, slope: 8, pin: P, depth: 0.5 }],
+  ];
+  for (const [name, x] of aliens) {
+    it(`${name}: its view curves and corners equal the same entry's on the part without the J-lipped partner`, () => {
+      const withPartner = withDovetails(f, [lipped, x]);
+      const alone = withDovetails(f, [x]);
+      expect(dovetailFaults(withPartner, withPartner.dovetails!.find((d) => d.id === lipped.id)!)).toContain('lip');
+      const xa = withPartner.dovetails!.find((d) => d.id === 'x')!;
+      const xb = alone.dovetails!.find((d) => d.id === 'x')!;
+      expect(dovetailViewCurves(withPartner, xa)).toEqual(dovetailViewCurves(alone, xb));
+      expect(dovetailCorners(withPartner, xa)).toEqual(dovetailCorners(alone, xb));
+    });
+  }
+});

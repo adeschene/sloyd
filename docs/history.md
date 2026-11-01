@@ -7823,3 +7823,31 @@ the Not-shown note, and the end face's outline counted in a box joint's zone. Bu
 - **Live**, in the user's Chrome over four projects made through the storage seam (`activate: false`): every check passed. Each
   drawer corner shows two same-letter tags close together (fu 638, the user's eye).
 - **Closed out:** the user approved Amended (build) A1–A3 the same day; deployed `c96a1985`, `index-DzHegPcG.js`.
+
+## Lipped drawer fronts (fu 516, 2026-10-31/11-01, branch `lipped`, SCHEMA 34; built, not yet deployed)
+
+Chosen from the residue ("Lipped/overlay fronts (516)"); the user skipped the questions, so the spec's calls were Claude's, and
+the user approved all five of its §9 items as proposed. The shop references settled the geometry before any number was written: the
+tails are as long as the rabbet is deep, so **a lipped corner is a half-blind corner whose lap is the lip's thickness**, the front
+running out past the sides by the lip. Overlay fronts needed no code at all; a throwaway test on `c96a1985` showed a separate false
+front already checks clean, and a committed test now pins it. Built with subagents in two chunks (ends; then top and bottom), 10 tasks
+and 13 commits, one deploy planned after chunk 2.
+
+- **The risk went first and held.** Task 1 built the end rabbet abutting the sockets at the shoulder plane; chunk 2's end and J rabbets
+  overlap at the corner. Both built convex and watertight on the first attempt, so neither the disjoint-rabbet fallback nor the STOP
+  rule was needed. The reader digests captured before chunk 2 (every reader's output over eight fixture sets) proved the J span's
+  `+ 0` byte for byte.
+- **Agreement needed a hook the plan did not have.** A per-corner hook cannot see whether a part's other end is re-planned in the same
+  action, so a typed lip on both front corners would have been refused against the stored one. `JointKind.agree` runs once over every
+  corner, keeping the refusal before any end moves (LF-SD2).
+- **Hand-edited files kept finding seams, and each was closed rather than deferred.** Task 8's review found the drawing's callout
+  tagging blind to the J strips (a §3.4 zone reader no task owned), then a J-lipped part beside an alien dovetail: the J-lipped entry
+  now faults, and the alien keeps its whole J rather than inheriting a shrunk span (LF-SD4, SD5).
+- **The planner moved a face along J for the first time,** and two problems surfaced. Two sides' heights an ulp apart threw "one part
+  given two J moves"; the moves now compare at 1e-9. And `resizeEnd`'s rebase would extend a groove running out at the top into the new
+  lip, under its rabbet, silently; step 4b now judges every J strip like a corner region (LF-SD6).
+- **A Global Constraints default was overruled by the spec.** An absent `lipEdges` as `'ends-top'` in the planner would have edited
+  eight existing tests and changed chunk 1. The spec makes `Ends and top` the select's default, so the store carries it and the
+  planner reads absent as `'ends'` (LF-SD7).
+- **Open:** the *Amended (build)* block awaits the user's approval; the copy review (fu 643) and the browser check's by-eye items
+  (fu 644) are owed. Full suite 11634 tests (2 todo) across 327 files; build clean.
