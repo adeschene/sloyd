@@ -2051,7 +2051,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         its start (the view curves, the corners' stations, `narrow`'s `Te`, the contacts' boxes, the cut-list `Te`, the bench's `H`
         through `benchHeight`).
       - **Faults:** `depth` is judged on `depth + lip` (above). **`lip`** (after `lap`, before `depth`; kept and noted, builds
-        nothing; `the lips don't fit the part`): a lipped PINS entry whose part's other lipped pins entry (found by `(dim, end)`)
+        nothing; `FAULT_REASONS.lip`): a lipped PINS entry whose part's other lipped pins entry (found by `(dim, end)`)
         differs in `lip`, `lap` or `lipEdges`, OR whose span is ≤ 1e-9; and **the alien clause**: an entry carrying J lips faults when
         any other entry on the part is not a pins entry on the SAME `dim` sharing its `lip`, `lap` and `lipEdges` (a tails, through,
         half-blind or other-`dim` entry; only the J-lipped entry faults, the alien builds on its whole J). The planner never produces
@@ -2090,19 +2090,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         the same op and the J move with its sides flipped by `flips.j`; linked users compare the run and J sizes at 1e-9.
       - **`dovetailCornerStyle` gains `lip` and `lipEdges`** (still THE one answer; `inset`, `outset`, `jLips`, `agree` and
         `planCorner` all read it). In order: **FIRST, for every Joint**, a re-plan whose stored PINS entry has a lip and whose new
-        tails side is that part refuses with `<P> has the lip, and Swap would put it on the tails; choose Half-blind first.` (a stored
+        tails side is that part refuses with the Swap sentence (`dovetailSwapLip`) (a stored
         re-plan only: a hand-made one-entry corner strands nothing); the kind (`joint` `'lipped'`, or `keep` with a stored pins lip);
         the lap and its refusals unchanged (Auto `autoLap`, a third: 1/2"-deep rabbet on a 3/4" front); the lip — a typed one ≤ 1e-9 or
         NaN refuses with `A lip must be a length more than 0.` (`DOVETAIL_LIP_PARSE`, also the Lip field's parse error), else typed
         (stored EXACTLY, inv 25), else kept when the pins end is unchanged, else **`autoLip(units)`** = 1/4" or 6 mm; the edges —
         `keep` keeps the stored pins entry's, `lipped` reads `lipEdges` (`'ends'` none, `'all'` both, `'ends-top'` P's face at world +Y
-        through `endFacing`, never a branch on `rotation`, refusing with `<P> must stand up for a lip on its top; choose All round or
-        Ends only.` when J is not world Y). **The planner reads an absent `lipEdges` as `'ends'`** (`ABSENT_LIP_EDGES`); the
+        through `endFacing`, never a branch on `rotation`, refusing with the top sentence (`dovetailTopNotUp`) when J is not world Y). **The planner reads an absent `lipEdges` as `'ends'`** (`ABSENT_LIP_EDGES`); the
         `'ends-top'` default lives in the store and the select (a build ruling). `agree` (`lipsAgree`, over each part's final
-        entries: the planned ones plus stored ones at ends outside the action) refuses `<P>'s lipped corners must share one lip and
-        lap; select both its corners.` when its lipped pins entries differ in `lip`, `lap` or `lipEdges`, then **mixing**: a part that
-        would carry J lips may carry ONLY lipped pins dovetails on that `dim` (`<P> has a lip on its edges, so its other dovetailed end
-        must be lipped too.`; the planner twin of the alien clause). A front lipped at one end and plain or half-blind at the other
+        entries: the planned ones plus stored ones at ends outside the action) refuses the disagree sentence (`dovetailLipsDisagree`) when its lipped pins entries differ in `lip`, `lap` or `lipEdges`, then **mixing**: a part that
+        would carry J lips may carry ONLY lipped pins dovetails on that `dim` (the mixing sentence, `dovetailLipMixing`; the planner twin of the alien clause). A front lipped at one end and plain or half-blind at the other
         with no J lips is allowed. Auto's `H` is P's J extent less its stored J lips; the pins `narrow` trial of a J-moving part is
         judged at its planned J size. `addAt` writes `lip` after `lap` on both entries and `lipEdges` (Shape-local, flipped under
         `flips.j`) on the pins entry, each only when non-null; the kind's `signature` appends both. **Conversions:** `As they are`

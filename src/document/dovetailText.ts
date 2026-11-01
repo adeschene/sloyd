@@ -58,24 +58,28 @@ export const dovetailTooNarrow = (a: string, b: string, count: number, slope: nu
  *  §4): refused before any end moves, naming the pin part. */
 export const dovetailTooThin = (part: string, lap: number, units: Units) => `${part} is too thin for a ${formatLength(lap, units)} lap.`;
 
-/** A part whose lipped corners would end up with different lips or laps (lipped fronts spec §4, Global Constraints,
- *  verbatim): refused before any change, naming the part (its other lipped corner may be outside the selection). */
-export const dovetailLipsDisagree = (part: string) => `${part}'s lipped corners must share one lip and lap; select both its corners.`;
-/** Swap on a lipped corner (lipped fronts spec §4, Global Constraints, verbatim): the part with the stored lip would take
- *  the tails. */
-export const dovetailSwapLip = (part: string) => `${part} has the lip, and Swap would put it on the tails; choose Half-blind first.`;
+/** A part whose lipped corners would end up with different lips, laps or lip edges (lipped fronts spec §4; copy review
+ *  2026-11-01): refused before any change, naming the part (its other lipped corner may be outside the selection). */
+export const dovetailLipsDisagree = (part: string) =>
+  `${part}'s lipped corners must have the same lip, lap and lip edges; select both of its corners and run them together.`;
+/** Swap on a lipped corner (lipped fronts spec §4; copy review 2026-11-01): the part with the stored lip would take the
+ *  tails. */
+export const dovetailSwapLip = (part: string) =>
+  `${part} has a lip, so it must keep the pins; to swap, run Half-blind first to take the lip off.`;
 
-/** `Ends and top` on a corner whose joint line is not world Y (lipped fronts spec §3.5, Global Constraints, verbatim), naming
- *  the pin part. */
-export const dovetailTopNotUp = (part: string) => `${part} must stand up for a lip on its top; choose All round or Ends only.`;
-/** A part that would carry J lips beside a dovetail that is not a lipped pins entry (lipped fronts spec §3.5, Global
- *  Constraints, verbatim). */
-export const dovetailLipMixing = (part: string) => `${part} has a lip on its edges, so its other dovetailed end must be lipped too.`;
+/** `Ends and top` on a corner whose joint line is not world Y (lipped fronts spec §3.5; copy review 2026-11-01), naming the
+ *  pin part. */
+export const dovetailTopNotUp = (part: string) =>
+  `${part} has no top edge at this corner (the joint line isn't upright); choose All round or Ends only.`;
+/** A part that would carry J lips beside a dovetail that is not a lipped pins entry (lipped fronts spec §3.5; copy review
+ *  2026-11-01: it reads right both to someone adding a lip and to someone taking one off at one corner). */
+export const dovetailLipMixing = (part: string) =>
+  `${part} is lipped along its edges, so its dovetailed ends must all be lipped or none; select both of its corners to change them together.`;
 
 /** Where a lipped corner's lips are, in WORLD terms (+Y is top; lipped fronts spec §4, Global Constraints): `below`/`above`
  *  whether the pin part's world J faces below and above carry a lip, and `vertical` whether the joint line is world Y.
  *  ONE edge on a joint line that is not world Y (a top-lipped part since laid on its side, re-planned with `As they are`)
- *  fits none of the four ruled phrases: it reads `on the ends and one edge` (Task 9, my wording; copy review owed). */
+ *  fits none of the four ruled phrases: it reads `on the ends and one edge` (Task 9's wording, kept by the copy review 2026-11-01). */
 export function lipWhere(below: boolean, above: boolean, vertical: boolean): string {
   if (below && above) return 'all round';
   if (!below && !above) return 'on the ends';
@@ -158,7 +162,7 @@ const FAULT_REASONS: Record<DovetailFault, string> = {
   slope: 'the slope is outside 1:4 to 1:12',
   depth: 'the part is too short for it',
   lap: 'the lap is too thick for the part',
-  lip: "the lips don't fit the part",
+  lip: "the lips disagree with the part's other dovetails or leave no room for the joint",
 };
 export const dovetailFaultText = (f: DovetailFault) => `This dovetail no longer fits: ${FAULT_REASONS[f]}.`;
 

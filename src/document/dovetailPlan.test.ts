@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, flatDocument } from './document';
 import { applyDovetails, autoLap, autoLip, autoTailCount, dovetailFaults, dovetailPlan, type DovetailOptions, type DovetailPlan } from './dovetails';
 import {
-  DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE,
+  DOVETAIL_COUNT_WHOLE, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailHeightLine,
 } from './dovetailText';
 import { DOVETAIL_COUNT_MAX, dovetailsOf } from './dovetailModel';
 import { builtDovetails, dovetailLayout, dovetailSpan } from './dovetails';
@@ -903,8 +903,8 @@ const expectLippedCorners = (out: SloydDocument, lap: number, lip: number) => {
     expectLipRabbet(part(out, s), part(out, fb), rabbet, lipBox);
   }
 };
-const SWAP_LIP = 'Front has the lip, and Swap would put it on the tails; choose Half-blind first.';
-const LIPS_DISAGREE = "Front's lipped corners must share one lip and lap; select both its corners.";
+const SWAP_LIP = 'Front has a lip, so it must keep the pins; to swap, run Half-blind first to take the lip off.';
+const LIPS_DISAGREE = "Front's lipped corners must have the same lip, lap and lip edges; select both of its corners and run them together.";
 
 describe('lipped: the run-out (spec §3.1)', () => {
   for (const rotation of [90, 270] as Rotation[]) {
@@ -1200,8 +1200,8 @@ describe('lipped: the success notes (spec §4)', () => {
 
 const LIPPED_TOP: DovetailOptions = { ...LIPPED, lipEdges: 'ends-top' };
 const LIPPED_ALL: DovetailOptions = { ...LIPPED, lipEdges: 'all' };
-const TOP_SENTENCE = (p: string) => `${p} must stand up for a lip on its top; choose All round or Ends only.`;
-const MIXING = 'Front has a lip on its edges, so its other dovetailed end must be lipped too.';
+const TOP_SENTENCE = (p: string) => `${p} has no top edge at this corner (the joint line isn't upright); choose All round or Ends only.`;
+const MIXING = 'Front is lipped along its edges, so its dovetailed ends must all be lipped or none; select both of its corners to change them together.';
 const NO_LIMITS: DesignLimits = { width: null, depth: null, height: null, maxParts: 100 };
 /** Every part's run size, J size and position, flat (the drawer's front and back run on length, the sides too; J is width). */
 const allSizes = (doc: SloydDocument) => DRAWER_IDS.flatMap((id) => [part(doc, id).length, part(doc, id).width, ...part(doc, id).position]);
@@ -1300,6 +1300,8 @@ describe('lips on the edges: All round (spec §3.5, §10)', () => {
     const doc = docOf(lyingCorner());
     const plan = ok(dovetailPlan(doc, ['f', 'u'], LIPPED_ALL));
     expect(plan.notes[0]).toBe('Dovetailed 1 corner, lipped half-blind: 8 tails, 1:8, 1/4" lap, 1/4" lip all round.');
+    // The joint line is level, so the J move is a change of width, not height (copy review 2026-11-01).
+    expect(plan.notes.filter((n) => /wider|narrower|taller|shorter\./.test(n) && n.startsWith('Front'))).toEqual(['Front is now 1/2" wider.']);
     const out = applyDovetails(doc, plan);
     expect(spanW(part(out, 'f'), 0)).toEqual([-0.25, 12.25]);
     expect(spanW(part(out, 'u'), 0)).toEqual([0, 12]);
@@ -1580,5 +1582,14 @@ describe('lips on the edges: a Shape mirrored along J (the flips.j branches; fix
       expect(dadoX(part(trimmed, id))).toEqual(dadoX(part(doc, id)));
     }
     allBuild(trimmed);
+  });
+});
+
+describe('the J-move note names height only on an upright joint line (copy review 2026-11-01)', () => {
+  it('upright: taller / shorter; level: wider / narrower', () => {
+    expect(dovetailHeightLine('Front', 0.25, IMPERIAL, true)).toBe('Front is now 1/4" taller.');
+    expect(dovetailHeightLine('Front', -0.25, IMPERIAL, true)).toBe('Front is now 1/4" shorter.');
+    expect(dovetailHeightLine('Front', 0.5, IMPERIAL, false)).toBe('Front is now 1/2" wider.');
+    expect(dovetailHeightLine('Front', -0.5, IMPERIAL, false)).toBe('Front is now 1/2" narrower.');
   });
 });

@@ -410,3 +410,20 @@ commit; records in inv 62 (its Lipped clause), inv 38, 40 and 44's dovetail clau
 - **LF-R18 (final review) — the J move is announced:** a part whose size along the J axis changes gets `<part> is now <x> taller.` or
   `… shorter.` right after its length line (`CornerCopy.height`, `cornerHeightLine`), as every other run-out resize is. *Cost if wrong:* one
   string (copy review, fu 643).
+
+## Copy review (2026-11-01)
+
+The user asked Claude to review the copy and labels and make any needed updates (fu 643). Changed:
+- **The disagree refusal** names the lip edges too (it also fires when the corners' edges differ):
+  `<P>'s lipped corners must have the same lip, lap and lip edges; select both of its corners and run them together.`
+- **The Swap refusal** says what to do: `<P> has a lip, so it must keep the pins; to swap, run Half-blind first to take the lip off.`
+- **The top refusal** says why there is no top: `<P> has no top edge at this corner (the joint line isn't upright); choose All round or Ends only.`
+- **The mixing refusal** reads right both to someone adding a lip and to someone taking one off at one corner:
+  `<P> is lipped along its edges, so its dovetailed ends must all be lipped or none; select both of its corners to change them together.`
+- **The `lip` fault reason** no longer repeats "fit": `the lips disagree with the part's other dovetails or leave no room for the joint`.
+- **The J-move note** says `wider`/`narrower` when the joint line is level (`taller`/`shorter` only when it is upright):
+  `CornerCopy.height` takes `upright`.
+
+Kept as built: the Joint option `Lipped`, the `Lip` field (placeholder `Auto`), `Lip edges` with `Ends and top` / `All round` /
+`Ends only`, the parse error, the success notes and their `<where>` words (including `on the ends and one edge`), the pins and tails
+cut-list lines, and the Plans callout head.

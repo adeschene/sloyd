@@ -23,6 +23,8 @@ export const cornerLinkedMate = (part: string, mate: string) => `${part} is link
 /** A success note line per part whose size along a run dimension changed (`delta` its signed change). */
 export const cornerLengthLine = (part: string, delta: number, units: Units) =>
   `${part} is now ${formatLength(Math.abs(delta), units)} ${delta > 0 ? 'longer' : 'shorter'}.`;
-/** A success note line per part whose size along the joint-line world axis changed (lipped fronts: the J move of step 4b). */
-export const cornerHeightLine = (part: string, delta: number, units: Units) =>
-  `${part} is now ${formatLength(Math.abs(delta), units)} ${delta > 0 ? 'taller' : 'shorter'}.`;
+/** A success note line per part whose size along the joint-line world axis changed (lipped fronts: the J move of step 4b).
+ *  `upright`: the joint line is world Y, so the change is height (`taller`/`shorter`); else it is width (`wider`/`narrower`;
+ *  copy review 2026-11-01). */
+export const cornerHeightLine = (part: string, delta: number, units: Units, upright: boolean) =>
+  `${part} is now ${formatLength(Math.abs(delta), units)} ${upright ? (delta > 0 ? 'taller' : 'shorter') : (delta > 0 ? 'wider' : 'narrower')}.`;

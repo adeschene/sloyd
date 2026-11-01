@@ -342,7 +342,7 @@ describe('lipped: the depth fault is judged on depth + lip (spec §3.2)', () => 
   });
   it('an ends-only lipped pins entry alone on its part (no J lips, no partner) never faults `lip`, however large its lip; the reason reads as Global Constraints', () => {
     expect(dovetailFaults(side(), pins({ lap: 0.25, lip: 100 }))).not.toContain('lip');
-    expect(dovetailFaultText('lip')).toBe("This dovetail no longer fits: the lips don't fit the part.");
+    expect(dovetailFaultText('lip')).toBe("This dovetail no longer fits: the lips disagree with the part's other dovetails or leave no room for the joint.");
   });
 });
 
