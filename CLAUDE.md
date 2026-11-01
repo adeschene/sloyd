@@ -512,7 +512,7 @@ changes.
     restated:** cut ids, depth and notches exact; layout and span too, unless every plain end is finger-shaped (the same cuts, a longer set).
     **Featured (fu 486): the joint's kept wood intersects the features'; an angle cut, curve, profile or band is judged by `notClear`, the
     ONE predicate (no slab); box-jointed ends are protected as dovetailed ones** (a cut, hole or one of those four in a finger zone refuses,
-    the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`); a dovetailed part still refuses box joints (plain stock). Full text: `docs/invariants.md`. Follow-ups 484–496, 646–663.
+    the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`); a dovetailed part still refuses box joints (plain stock). Full text: `docs/invariants.md`. Follow-ups 484–496, 646–664.
 
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; `lap` 27; `lip`, `lipEdges` 34; `plainMin`, `plainMax` 35); `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner (the dovetail kind of `cornerPlan.ts`); the ONE layout is `dovetailLayout` in the
@@ -526,7 +526,7 @@ changes.
     a dovetailed part refuses any feature not clear of its joint (the ONE predicate), the show-face slab exempt; leans, round tenons and
     box joints refuse; a cut or hole reaching a ZONE refuses on add or edit, EXCEPT a cut running straight through along the run (`cutRunsThrough`);
     the checks read it as `realBodied` (inv 38). **Featured (fu 498): the joint's kept wood intersects the features' kept wood; an angle
-    cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate** (the planner after each move, the slab from
+    cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate** (the planner after each move, on a fresh object, the slab from
     the PLAN; the store zone by zone, an edit refused only for an ADDED hit); the slab: a lapped PINS entry's `lap` at its outside face; an overlap a later edit causes is KEPT and noted (`jointOverlap.ts`), a re-plan over it refuses.
     Re-plan keeps the stored count, pin width, tail side and kind. Joinery leaves its size and place alone AND skips a pocket reaching its zone; Refine keeps it
     (and its assembly) whole, Repair never changes it (`cornerJointed`, `changedDovetailed`). **Half-blind:** the hook `JointKind.inset`, **step 3a** (before any end moves);
@@ -537,7 +537,7 @@ changes.
     A J strip refuses a cut or hole with NO run-through exemption.
     **Uneven corners (fu 485; `JointKind.unevenCorners`): one J span containing the other's lays the joint over the SHARED span**, the taller part's
     wood PLAIN; `dovetailSpan` reads margins FIRST; staggered refuses; half-blind/lipped need the pins on the taller part, lipped `Ends only`; the TAG
-    zone narrows (`dovetailTagZone`), the refusal zone stays whole J. Full text: `docs/invariants.md`. Follow-ups 497–521, 639–663.
+    zone narrows (`dovetailTagZone`), the refusal zone stays whole J. Full text: `docs/invariants.md`. Follow-ups 497–521, 639–664.
 
 63. **`weight.ts` is the ONE place weight is computed** (schema 28 for `CustomMaterial.density`, lb/ft³): the wood the MODEL keeps
     (`boardBodies` volumes through `partGeometry`) times the catalog's density; holes ignored. **Solid edging at its BAND's density**:
@@ -580,7 +580,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–663). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–664). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 

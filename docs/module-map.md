@@ -142,7 +142,8 @@ src/
 │   │                     (world: `hi`, `shared`, `below`, `above`), step 3's contains/staggered test (CornerCopy's required `staggered`), unevenMargins
 │   │                     (THE world→part-local margin mapping), CornerPlan.plain (CornerCopy's optional `plain`, one line per uneven corner), and
 │   │                     `sigOf`'s toleranced tail carrying each end's Shape-local margins at 1e-9 (`TOLERANCED`); joints on featured parts:
-│   │                     step 4 and 4b judge angle cuts, curves, profiles and bands AFTER each move through jointClear.ts' `notClear` (a
+│   │                     step 4 and 4b judge angle cuts, curves, profiles and bands AFTER each move, on a FRESH object (`{ ...clone }`: the
+│   │                     clone moves in place and notClear's views are memoised per object), through jointClear.ts' `notClear` (a
 │   │                     value import; the cycle through dovetails.ts is call-time only), each end's slab from the optional `JointKind.slab`
 │   │                     (the PLAN's lap and outside face, `slabOn` its range), a J strip with the slab and dim/end of the end whose `jLips`
 │   │                     gave the move; CornerCopy's required `featureInTheWay`; `featureOf` narrows to lean, round tenon, the other kind
@@ -475,7 +476,12 @@ src/
 │   │                     panel computes only its own half; jointOverlapNotes, both at once, has no production caller) — one line per feature per
 │   │                     jointed end a later edit (a resize, a stretch) brought it into, judged ZONE BY ZONE through notClear over
 │   │                     dovetailJointZones / fingerJointZones (a J strip's line deduped onto its entry's dim/end; a pathless swept
-│   │                     profile listed at every end); words dovetailOverlapNote / boxOverlapNote. Its own leaf so jointClear.ts imports
+│   │                     profile listed at every end); words dovetailOverlapNote / boxOverlapNote. Also jointZones (every dovetail zone
+│   │                     then every finger zone, tagged by kind: THE extension point), addedJointHit (THE store decider, spec §4.2, JF-SD4:
+│   │                     zone by zone, keyed kind|id|zone, the ADDED hit's kind or null; store.ts' jointClearRefusal words it), jointDims and
+│   │                     clearPlacement (JF-SD14: an Add preset on a corner-jointed part — the default, else its mirror along a jointed dim,
+│   │                     whichever addedJointHit takes first, else the default; no zones, the default untouched; read by AngleCuts.tsx,
+│   │                     Curves.tsx and Profiles.tsx; panels/jointedPresets.test.tsx). Its own leaf so jointClear.ts imports
 │   │                     neither zone home; read by Dovetails.tsx (DovetailsPart, dovetailOverlapNotes) and BoxJoints.tsx (BoxJointOverlapNotes, boxOverlapNotes, in Properties'
 │   │                     Cuts section); no → units edge (no length text); jointOverlap.test.ts
 │   ├── featureRegions.ts joinery's shaped-feature tests (inv 41, chunk 2): shapedFeatures, featureMeetsBox, featureTouchesEnd, runsOutThrough, crossSectionOverlaps; curves.ts `rectOverlapsWaste` (open) / `wasteOnSegment`, sweep.ts `sweptWasteMeetsBox` (conservative box form), profiles.ts `PROFILE_KEYS`; bandRegions (chunk 3, P9/P10: each band's strip, the TYPE's thickness in from its side × the full run × the thickness, as stored; thickness-0 tape null; a missing type skipped — also `sites.ts`' inset clearance); featureRegions.test.ts
@@ -810,8 +816,8 @@ src/
 │                     re-mints dovetail ids; spec §3.6's refusals before edit(): addTenon / setLean (a lean) on a dovetailed part (dovetailRemoveFirst),
 │                     on a box-jointed one boxRemoveFirst (joints on featured parts); addAngleCuts / addCurves / addProfiles / setBands and
 │                     updateAngleCut / updateCurve / updateProfile through jointClearRefusal (THE store helper for the four kinds, joints on
-│                     featured parts: notClear ZONE BY ZONE over dovetailJointZones and fingerJointZones, keyed kind|id|zone, an edit refused
-│                     only for an ADDED key; dovetailMoveClear or boxMoveClear; featuredJoints.store.test.ts), addCut / updateCut (cutZoneRefusal over
+│                     featured parts: it words jointOverlap.ts' addedJointHit — notClear ZONE BY ZONE over jointZones, keyed kind|id|zone, an
+│                     edit refused only for an ADDED key; dovetailMoveClear or boxMoveClear; featuredJoints.store.test.ts), addCut / updateCut (cutZoneRefusal over
 │                     dovetailCutRefusal, or boxJoints.ts' fingerCutInZone on a box-jointed part: a set's own cutIds and cutRunsThrough exempt;
 │                     boxJointProtection.test.ts), addHoleRows / updateHoleRow / addStretcher / boreLegSockets (holesZoneRefusal, holeTouchesBox;
 │                     a tenon fitted to a dovetailed leg refused too; finger zones too, boxMoveClear) — addCut, updateCut, addAngleCuts, addCurves, addProfiles and setBands
