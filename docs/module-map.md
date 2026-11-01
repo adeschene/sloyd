@@ -97,7 +97,8 @@ src/
 │   │                     and `oddEnd`, part-local), fingerAtMaxOf (re-exported from the leaf
 │   │                     `fingerParity.ts`, the even-N parity, which `boxJointText.ts` imports too: no cycle),
 │   │                     defaultFingerWidth, boxJointPlan (every refusal in order, corners found by touching ends AND overlapping J
-│   │                     spans, the parts as WORLD parts, link post-condition) and applyBoxJoints (writeBackParts, keepWorld); boxJoints.test.ts.
+│   │                     spans, the parts as WORLD parts, link post-condition) and applyBoxJoints (writeBackParts, keepWorld); fingerJointZones (joints on featured
+│   │                     parts: one JointZone per set over the WHOLE J, `span` dropped, no slab; a TYPE-only import of jointClear.ts); boxJoints.test.ts.
 │   │                     Since dovetails: the box-joint KIND (`JointKind`) of cornerPlan.ts's shared planner (the corner finding, run-out,
 │   │                     region refusals and linked-Shape planning moved there unchanged); featureOf refuses a dovetailed part (`dovetails`,
 │   │                     read from the leaf dovetailModel.ts); fingerSetZone (a set's part-local zone: the drawing's box-joint tag, joint callouts)
@@ -154,7 +155,9 @@ src/
 │   │                     schema 35: an entry's `plainMin`/`plainMax` checked FIRST, `[plainMin ?? 0, b[J] − (plainMax ?? 0)]`; both in DOVETAIL_FIELDS,
 │   │                     dovetailValues appending each only when present, after `lipEdges`) — the
 │   │                     layout, jointLineOf, dovetailJLips and dovetailSpan re-exported from dovetails.ts, their documented home
-│   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): pinWidth (1/4", 6 mm), autoTailCount (1.5",
+│   ├── dovetails.ts      THE dovetail (schema 26, inv 62; half-blind's lap, 27), numbers only (a TYPE-only `Units`): dovetailJointZones (joints on featured parts: one
+│   │                     JointZone per dovetailZones region, the J strips the first carriesJLips entry's; a lapped pins entry's show-face slab;
+│   │                     a TYPE-only import of jointClear.ts), pinWidth (1/4", 6 mm), autoTailCount (1.5",
 │   │                     38 mm), autoLap (half-blind: t/3 to 1/16" or 1 mm, at least 1/8" or 3 mm; branches on `units.display`),
 │   │                     dovetailFaults (THE fault decider: count, slope, lap — a PINS entry's lap not strictly inside its thickness —,
 │   │                     lip — lipped pins entries disagreeing, a span ≤ 1e-9, an alien dovetail beside J lips —, depth — on dovetailRun,
@@ -444,6 +447,11 @@ src/
 │   ├── skeleton.ts       planChain, pathSkeleton (the path's truncated straight skeleton: a swallowed chord collapses, its neighbours
 │   │                     rejoin), station clips (b2: a `stop` clip — the plane across the stop's model chord, its ray N, `end` lo/hi); a leaf
 │   │                     below profiles/sweep so the fault decider can ask for it without a cycle
+│   ├── jointClear.ts     THE clear-of-the-joint predicate (joints on featured parts spec §3.1–§3.2): notClear (angle cuts by touchedRegion,
+│   │                     curves and profile view curves by featureMeetsBox (open), EVERY stored swept profile by sweptWasteMeetsBox (closed;
+│   │                     a faulted one judged, a pathless one meets), bands by bandRegions; > 1e-9 on every dim; each feature once, its FIRST
+│   │                     zone), effectiveZone (a zone less its show-face slab), JointZone, CLEAR_WORDS. Imports neither dovetails.ts nor
+│   │                     boxJoints.ts nor cornerPlan.ts (their zone providers import its TYPE); no → units edge (no length text); jointClear.test.ts
 │   ├── featureRegions.ts joinery's shaped-feature tests (inv 41, chunk 2): shapedFeatures, featureMeetsBox, featureTouchesEnd, runsOutThrough, crossSectionOverlaps; curves.ts `rectOverlapsWaste` (open) / `wasteOnSegment`, sweep.ts `sweptWasteMeetsBox` (conservative box form), profiles.ts `PROFILE_KEYS`; bandRegions (chunk 3, P9/P10: each band's strip, the TYPE's thickness in from its side × the full run × the thickness, as stored; thickness-0 tape null; a missing type skipped — also `sites.ts`' inset clearance); featureRegions.test.ts
 │   ├── sweep.ts          THE place a swept profile becomes geometry (b1, Q3, inv 48): sweptPlan/sweptPieces (skeleton faces × the kept
 │   │                     section's convex pieces, plus the rest of the outline), keptSection (WALL_MARGIN 1/64": a wall at the reach held
@@ -974,7 +982,7 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   `cornerText.ts`, `dovetailText.ts` and `stretchText.ts`, and `labels.ts` (part labels' strings) (`banding.ts` and
   `roundTenons.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
-  `quantity.ts`').
+  `quantity.ts`'), and `jointClear.ts` (its `CLEAR_WORDS` name a feature, never a length).
 - **A TYPE-only import of `Units` is not an edge:** `types.ts`, `geometry.ts`' `snapStep`, `roundTenons.ts`' `tenonStep`,
   `stretchers.ts`, `boxJoints.ts`, `cornerPlan.ts`, `dovetails.ts`, `stretchPart.ts`; nor is `gridDensity.ts`' `isMetric` (the
   ground grid's ladder is a display choice of the project's units, not a string).

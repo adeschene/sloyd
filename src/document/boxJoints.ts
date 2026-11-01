@@ -1,5 +1,6 @@
 import type { Board, Cut, CutFrom, Dimension, Region, SloydDocument } from './types';
 import type { Units } from '../units/length';
+import type { JointZone } from './jointClear';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { boardExtents, endFacing, positionAxisOf, snapStep } from './geometry';
 import { leans } from './lean';
@@ -110,6 +111,12 @@ export function fingerSetZone(b: Pick<Board, Dimension>, set: Pick<FingerSet, 'd
   r[set.dim] = set.end === 'min' ? [0, set.depth] : [b[set.dim] - set.depth, b[set.dim]];
   if (set.span) r[positionAxisOf(set.dim, 'thickness')] = [set.span[0], set.span[1]];
   return r;
+}
+
+/** The finger joint zones `jointClear`'s predicate judges (joints on featured parts spec §3.1): one per `fingerSets` set, its
+ *  zone over the WHOLE J (`span` dropped: the refusal zone, as inv 62's, never the narrowed tag zone), no slab. */
+export function fingerJointZones(b: Board): JointZone[] {
+  return fingerSets(b).map((set) => ({ region: fingerSetZone(b, { ...set, span: undefined }), slab: null, dim: set.dim, end: set.end }));
 }
 
 /** Every finger set on the board, in the order length min, length max, width min, width max. */

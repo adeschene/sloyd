@@ -1,5 +1,6 @@
 import type { Board, CurveSegment, Cut, CutFrom, Dimension, Dovetail, Region, SloydDocument } from './types';
 import type { CurveSpan, ViewCurve } from './curves';
+import type { JointZone } from './jointClear';
 import type { Units } from '../units/length';
 import {
   DOVETAIL_COUNT_MAX, byDovetailEnd, carriesJLips, dovetailAt, dovetailJLips, dovetailLayout, dovetailsOf, dovetailSpan, dovetailTailWidth, hasDovetails,
@@ -185,6 +186,22 @@ export function dovetailZones(b: Board): Region[] {
     }
   }
   return out;
+}
+
+/** The dovetail joint zones `jointClear`'s predicate judges (joints on featured parts spec §3.1–§3.2): one per `dovetailZones`
+ *  region, in that order, each with its entry's `dim`/`end`; the J strips take the first `carriesJLips` entry's. The SLAB (the
+ *  show-face wood the joint leaves solid) is a lapped pins entry's (half-blind or lipped): `[thickness − lap, thickness]` with
+ *  `outside` max, else `[0, lap]`, on thickness; every other entry has none (a tails entry's `lap` is a record). */
+export function dovetailJointZones(b: Board): JointZone[] {
+  const list = dovetailsOf(b);
+  const lipped = list.find(carriesJLips);
+  const slab = (d: Dovetail): [number, number] | null => (d.role !== 'pins' || d.lap === undefined
+    ? null
+    : d.outside === 'max' ? [b.thickness - d.lap, b.thickness] : [0, d.lap]);
+  return dovetailZones(b).map((region, i) => {
+    const d = i < list.length ? list[i]! : lipped!;
+    return { region, slab: slab(d), dim: d.dim, end: d.end };
+  });
 }
 
 /** One dovetail's zone (`dovetailZones`' rule); the drawing tags a built dovetail's edges by it (joint callouts spec §5),
