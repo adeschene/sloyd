@@ -7,7 +7,7 @@ import { flatDocument, worldParts } from './tree';
 import { worldTapers } from './taperWorld';
 import { worldAngles } from './angleWorld';
 import { worldBands } from './bandWorld';
-import { sortHoleRows, worldHoles } from './holeWorld';
+import { holeRowsFor, sortHoleRows, worldHoles } from './holeWorld';
 import { boardHoles } from './holes';
 import { axisDimensions, boardExtents, toWorldOffset } from './geometry';
 import { miterCut, miterDegrees, taperCut } from './angleCuts';
@@ -741,5 +741,116 @@ describe('linking arched parts (AI-curves spec B4, B11)', () => {
     expect(turnCandidates(b).length).toBeGreaterThan(0);                            // the feature alone turns
     expect(turnCandidates({ ...plain, curves: [ARCH] }).length).toBeGreaterThan(0);  // the arch alone turns
     expect(turnCandidates({ ...b, curves: [ARCH] })).toEqual([]);
+  });
+});
+
+describe('hardware links in linkByRole (hardware-from-holes spec §6, Amended A5)', () => {
+  const HW = [{ id: 'S', name: 'Screw', packSize: 100, pricePerPack: null }, { id: 'W', name: 'Washer', packSize: 100, pricePerPack: null }];
+  const docOf = (boards: Board[]): SloydDocument => ({ ...createDocument('T'), boards, hardwareTypes: HW });
+  /** A row's world reading alone: what it drills, however the part stores it. */
+  const rowWorld = (b: Board, id: string) => JSON.stringify(worldHoles({ ...b, holes: b.holes.filter((r) => r.id === id) })[0]);
+  /** Per world part, each link as type, per-hole count and the WORLD row it names: what a link means, ids aside. */
+  const linkWorld = (doc: SloydDocument) => worldParts(doc).map((b) => [b.name,
+    b.hardware.map((u) => `${u.type} ${u.count} ${u.row === undefined ? '-' : rowWorld(b, u.row)}`).sort()] as const)
+    .sort((p, q) => p[0].localeCompare(q[0]));
+  const shapedIds = (doc: SloydDocument) => doc.boards.filter(isShaped).map((b) => b.id).sort();
+  const r = (id: string, station: number, count: number) => ({ id, face: 'width' as const, from: 'max' as const, diameter: 0.25, depth: 0.375 as number | 'through',
+    along: 'length' as const, alongFrom: 'min' as const, station, count, pitch: 1.25, acrossFrom: 'min' as const, inset: 2 });
+  const panel = (id: string, x: number, ids: [string, string], hardware: Board['hardware']): Board =>
+    ({ ...createBoard({ id, name: id, length: 30, width: 12, thickness: 0.75, posture: 'upright', position: [x, 0, 0] }),
+      holes: [r(ids[0], 2, 4), r(ids[1], 8, 1)], hardware });
+
+  it('plain twins, each linked to its OWN equal row, link as ONE Shape and keep every link on its row', () => {
+    const a = panel('A', 0, ['r1', 'r2'], [{ type: 'S', count: 1, row: 'r1' }, { type: 'W', count: 2, row: 'r2' }]);
+    const b = panel('B', 20, ['x1', 'x2'], [{ type: 'S', count: 1, row: 'x1' }, { type: 'W', count: 2, row: 'x2' }]);
+    const before = docOf([a, b]);
+    const doc = linkByRole(before, new Map([['A', 'side'], ['B', 'side']]));
+    expect(doc.shapes).toHaveLength(1);
+    expect(shapedIds(doc)).toEqual(['A', 'B']);
+    expect(linkWorld(doc)).toEqual(linkWorld(before));
+  });
+
+  it('twins whose ids sort the other way round still link (the remapped links are re-sorted canonically)', () => {
+    const a = panel('A', 0, ['r1', 'r2'], [{ type: 'S', count: 1, row: 'r1' }, { type: 'S', count: 2, row: 'r2' }]);
+    // B's first row is `x2`: canonical order (by row id) lists its links the other way round from A's.
+    const b = panel('B', 20, ['x2', 'x1'], [{ type: 'S', count: 2, row: 'x1' }, { type: 'S', count: 1, row: 'x2' }]);
+    const before = docOf([a, b]);
+    const doc = linkByRole(before, new Map([['A', 'side'], ['B', 'side']]));
+    expect(doc.shapes).toHaveLength(1);
+    expect(linkWorld(doc)).toEqual(linkWorld(before));
+  });
+
+  it('twins whose links name NON-corresponding rows do not link', () => {
+    const a = panel('A', 0, ['r1', 'r2'], [{ type: 'S', count: 1, row: 'r1' }]);
+    const b = panel('B', 20, ['x1', 'x2'], [{ type: 'S', count: 1, row: 'x2' }]);
+    expect(linkByRole(docOf([a, b]), new Map([['A', 'side'], ['B', 'side']])).shapes).toHaveLength(0);
+  });
+
+  it('twins whose links differ in the per-hole count do not link', () => {
+    const a = panel('A', 0, ['r1', 'r2'], [{ type: 'S', count: 1, row: 'r1' }]);
+    const b = panel('B', 20, ['x1', 'x2'], [{ type: 'S', count: 2, row: 'x1' }]);
+    expect(linkByRole(docOf([a, b]), new Map([['A', 'side'], ['B', 'side']])).shapes).toHaveLength(0);
+  });
+
+  /** A square leg with a row on each of its four long faces, stored canonically (as Generate stores one), each row a
+   *  different count, so a link on the wrong row counts wrong. A quarter turn re-sorts the rows: every positional id lands
+   *  on another row (the trap; asserted below). */
+  const fourFaced = (): Board => {
+    const base: Board = { ...createBoard({ id: 'A', name: 'A', length: 28, width: 1.75, thickness: 1.75, posture: 'upright' }) };
+    const row = (face: 'width' | 'thickness', from: 'min' | 'max', station: number, count: number, diameter: number) =>
+      ({ id: '', face, from, diameter, depth: 0.5, along: 'length' as const, alongFrom: 'min' as const, station, count, pitch: 1, acrossFrom: 'min' as const, inset: 0.875 });
+    const raw = [row('width', 'max', 2, 3, 0.25), row('thickness', 'min', 5, 1, 0.375), row('width', 'min', 9, 2, 0.5), row('thickness', 'max', 12, 4, 0.3125)];
+    const canon = holeRowsFor(base, worldHoles({ ...base, holes: raw.map((x, i) => ({ ...x, id: `q${i}` })) }));
+    if ('fault' in canon) throw new Error(canon.fault);
+    const holes = canon.rows.map((x, i) => ({ ...x, id: `h${i}` }));
+    return { ...base, holes, hardware: [{ type: 'S', count: 1, row: 'h0' }, { type: 'S', count: 2, row: 'h2' }, { type: 'W', count: 1, row: 'h1' }] };
+  };
+
+  it('a TURNED twin links and each link follows its ROW, not the positional id (the trap)', () => {
+    const leg = fourFaced();
+    const cs = turnCandidates(leg);
+    expect(cs.map((c) => c.rotation)).toEqual([90, 180, 270]);
+    for (const c of cs) {
+      // The twin: the leg stored at this turn, its own ids, its links on the same WORLD rows as the leg's.
+      const holes = c.holes.map((h, i) => ({ ...h, id: `b${i}` }));
+      const twin0: Board = { ...c, id: 'B', name: 'B', position: [10, 0, 0], holes, hardware: [] };
+      const idOf = (aid: string) => holes.find((h) => rowWorld(twin0, h.id) === rowWorld({ ...leg, position: [10, 0, 0] }, aid))!.id;
+      const twin: Board = { ...twin0, hardware: leg.hardware.map((u) => ({ ...u, row: idOf(u.row!) })) };
+      // The trap is live: turned back to the leg's frame, every positional id sits on another row than in the twin.
+      const back = turnCandidates(twin).find((t) => t.rotation === leg.rotation)!;
+      expect(back.holes.every((h) => rowWorld(back, h.id) !== rowWorld(twin, h.id))).toBe(true);
+      const before = docOf([leg, twin]);
+      const doc = linkByRole(before, new Map([['A', 'leg'], ['B', 'leg']]));
+      expect(doc.shapes).toHaveLength(1);
+      expect(shapedIds(doc)).toEqual(['A', 'B']);
+      expect(linkWorld(doc)).toEqual(linkWorld(before));
+    }
+  });
+
+  it('a turned candidate\'s links name its own rows, each the same world row as the original\'s', () => {
+    const leg: Board = { ...createBoard({ id: 'A', name: 'A', length: 28, width: 1.75, thickness: 1.75, posture: 'upright' }),
+      holes: [{ id: 'h1', face: 'width', from: 'max', diameter: 0.375, depth: 1, along: 'length', alongFrom: 'max', station: 2, count: 3, pitch: 1.25, acrossFrom: 'min', inset: 0.5 },
+        { id: 'h0', face: 'thickness', from: 'min', diameter: 0.25, depth: 'through', along: 'length', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'max', inset: 0.75 }],
+      hardware: [{ type: 'S', count: 1, row: 'h0' }, { type: 'S', count: 2, row: 'h1' }] };
+    const cs = turnCandidates(leg);
+    expect(cs.length).toBeGreaterThan(0);
+    const want = leg.hardware.map((u) => `${u.type} ${u.count} ${rowWorld(leg, u.row!)}`).sort();
+    for (const c of cs) expect(c.hardware.map((u) => `${u.type} ${u.count} ${rowWorld(c, u.row!)}`).sort()).toEqual(want);
+  });
+
+  it('MIRRORED case sides, each linked on its own front and back rows, link as ONE Shape and keep every link on its row', () => {
+    const pins = (face: '+x' | '-x', z: number, count: number) =>
+      ({ face, diameter: 0.25, depth: 0.375, through: false, offset: v(face === '+x' ? 0.75 : 0, 10, z), toward: '+y' as const, count, pitch: 1.25 });
+    const edged = (name: string, x: number, inside: '+x' | '-x'): GeneratedPart =>
+      ({ ...part(name, '', [x, 0, 0], [0.75, 30, 12]), holes: [pins(inside, 2, 9), pins(inside, 10, 5)], bands: [{ edge: '-z', edging: 'veneer' }] });
+    const [left, right] = designToDocument(d([edged('Side L', 0, '+x'), edged('Side R', 20, '-x')])).doc.boards as Board[];
+    const at = (b: Board, z: number) => b.holes.find((h) => worldHoles({ ...b, holes: [h] })[0]!.offset.z === z)!.id;
+    const linked = (b: Board): Board => ({ ...b, hardware: [{ type: 'S', count: 1, row: at(b, 2) }, { type: 'W', count: 3, row: at(b, 10) }] });
+    const before = docOf([linked(left!), linked(right!)]);
+    const doc = linkByRole(before, new Map([[left!.id, 'side'], [right!.id, 'side']]));
+    expect(doc.shapes).toHaveLength(1);
+    expect(doc.boards.filter(isShaped)).toHaveLength(2);
+    expect(doc.boards.some((b) => b.mirrored === true)).toBe(true);
+    expect(linkWorld(doc)).toEqual(linkWorld(before));
   });
 });
