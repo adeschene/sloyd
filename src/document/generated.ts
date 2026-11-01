@@ -573,7 +573,10 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
   return {
     ...fields, angleCuts,
     holes, curves, profiles,
-    bands, cornerRule: c?.cornerRule ?? 'long', hardware: c ? c.hardware.map(copyHardwareUse) : [],
+    bands, cornerRule: c?.cornerRule ?? 'long',
+    // A link keeps only a row that came back as it was (hardware-from-holes spec §6): `restoreHoles` returns an untouched row
+    // under its ORIGINAL id, every other under a fresh one, so a link naming a changed row is dropped here (carriedSummary says so).
+    hardware: c ? c.hardware.filter((u) => u.row === undefined || holes.some((r) => r.id === u.row)).map(copyHardwareUse) : [],
   };
 }
 

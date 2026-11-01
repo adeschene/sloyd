@@ -222,3 +222,23 @@ describe('carriedSummary judges by the ORIGINAL\'s carried kinds (AI-curves spec
       .toEqual(['Apron was resized — its edging no longer fits; see Properties.']);
   });
 });
+
+describe('carriedSummary: a dropped hardware link (hardware-from-holes spec §6)', () => {
+  const PIN = { id: 'hw-1', name: 'Shelf pin', packSize: 20, pricePerPack: null };
+  const linked = (d: SloydDocument, rowId: string, hardware: Board['hardware']): SloydDocument =>
+    ({ ...d, hardwareTypes: [PIN], boards: d.boards.map((b) => ({ ...b, holes: [{ ...HOLE, id: rowId }], hardware }) as StoredBoard) });
+
+  it('names a link whose (type, row) is not on the refined part, and only that', () => {
+    const o = linked(docOf([part('Side', [0, 0, 0], [20, 4, 1])]), 'h1', [{ type: 'hw-1', count: 1 }, { type: 'hw-1', count: 1, row: 'h1' }]);
+    const r = linked(docOf([part('Side', [0, 0, 0], [20, 4, 1])]), 'h7', [{ type: 'hw-1', count: 1 }]);
+    expect(carriedSummary(o, r)).toEqual({ notKept: [], check: ["Side's Shelf pin link to a hole row was dropped — the row changed; link it again in Holes."] });
+    // The same link on the refined part: no line.
+    expect(carriedSummary(o, o)).toEqual({ notKept: [], check: [] });
+  });
+
+  it('a link-free refine\'s summary is unchanged', () => {
+    const o = withProf(docOf([part('Side', [0, 0, 0], [20, 4, 1])]));
+    const r = withProf(docOf([part('Side', [0, 0, 0], [10, 4, 1])]));
+    expect(carriedSummary(o, r)).toEqual({ notKept: [], check: ['Side was resized — its edge profile no longer fits; see Properties.'] });
+  });
+});
