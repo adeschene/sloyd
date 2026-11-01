@@ -101,6 +101,25 @@ describe('the Dovetails section (spec §4)', () => {
     expect(s().past.length).toBe(1);
   });
 
+  it('Lip edges: three options, Ends and top selected, enabled only under Lipped; All round runs with all', async () => {
+    const user = userEvent.setup();
+    open(drawer(), ...ALL);
+    const joint = screen.getByLabelText('Joint') as HTMLSelectElement;
+    const edges = screen.getByLabelText('Lip edges') as HTMLSelectElement;
+    expect([...edges.options].map((o) => o.textContent)).toEqual(['Ends and top', 'All round', 'Ends only']);
+    expect(edges.value).toBe('ends-top');
+    for (const j of ['keep', 'through', 'half-blind']) {
+      await user.selectOptions(joint, j);
+      expect(edges.disabled).toBe(true);
+    }
+    await user.selectOptions(joint, 'lipped');
+    expect(edges.disabled).toBe(false);
+    await user.selectOptions(edges, 'all');
+    await user.click(button());
+    expect(screen.getByText(/^Dovetailed 4 corners, lipped half-blind: .* lip all round\.$/).tagName).toBe('P');
+    expect(s().past.length).toBe(1);
+  });
+
   it('is not shown for a single part', () => {
     open(drawer(), 'Front');
     expect(screen.queryByRole('button', { name: 'Dovetail the corners' })).toBeNull();

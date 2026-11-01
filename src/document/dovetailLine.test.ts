@@ -219,6 +219,24 @@ describe('dovetailLine: lipped (lipped fronts spec §5, Task 6, Global Constrain
       'Half-blind dovetails — 4 tails, 1:8, pins 1/4" at the narrow end, 1/2" deep, at the length max end; this part has the pins, their narrow ends behind a 1/4" lap on its thickness max face.');
   });
 
+  const withEdges = (lipEdges: 'ends-top' | 'all' | 'ends') => {
+    const doc = drawer();
+    const plan = dovetailPlan(doc, ['f', 'b', 'l', 'r'], { slope: 8, count: null, swap: false, joint: 'lipped', lipEdges });
+    if (typeof plan === 'string') throw new Error(plan);
+    const front = part(applyDovetails(doc, plan), 'f');
+    return dovetailLine(front, front.dovetails!.find((x) => x.end === 'max')!, IMPERIAL);
+  };
+  const BASE = `${HEAD}; this part has the pins, their narrow ends behind a 1/4" lap on its thickness max face; a 1/4" lip past the joint, rabbeted 1/2" deep on its thickness min face at this end`;
+  it('ends and top: the top edge joins the sentence (a drawer front\'s J is its width)', () => {
+    expect(withEdges('ends-top')).toBe(`${BASE} and along its width max edge.`);
+  });
+  it('all round: both width edges', () => {
+    expect(withEdges('all')).toBe(`${BASE} and along both width edges.`);
+  });
+  it('ends only: unchanged', () => {
+    expect(withEdges('ends')).toBe(`${BASE}.`);
+  });
+
   it('metric (Review Focus 3): an 18 mm front prints a 6 mm lip, lap and 12 mm rabbet; the success note prints 6 mm', () => {
     const mm = (v: number) => v / 25.4;
     const h = mm(150), tS = mm(12), tFB = mm(18), iw = mm(300), id = mm(400);

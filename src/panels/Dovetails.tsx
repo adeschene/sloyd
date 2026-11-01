@@ -4,7 +4,7 @@ import type { Board } from '../document/document';
 import { dovetailFaults, dovetailPlan } from '../document/dovetails';
 import { DOVETAIL_COUNT_MAX, dovetailsOf } from '../document/dovetailModel';
 import {
-  DOVETAIL_BUTTON, DOVETAIL_COUNT_WHOLE, DOVETAIL_FIELD_JOINT, DOVETAIL_FIELD_LAP, DOVETAIL_FIELD_LIP, DOVETAIL_JOINT_LIPPED, DOVETAIL_LIP_PARSE, DOVETAIL_FIELD_SLOPE, DOVETAIL_FIELD_TAILS, DOVETAIL_HEADING, DOVETAIL_JOINT_HALF_BLIND, DOVETAIL_JOINT_KEEP, DOVETAIL_JOINT_THROUGH, DOVETAIL_LAP_PARSE, DOVETAIL_REMOVE,
+  DOVETAIL_BUTTON, DOVETAIL_COUNT_WHOLE, DOVETAIL_FIELD_JOINT, DOVETAIL_FIELD_LAP, DOVETAIL_FIELD_LIP, DOVETAIL_FIELD_LIP_EDGES, DOVETAIL_LIP_EDGES_ALL, DOVETAIL_LIP_EDGES_ENDS, DOVETAIL_LIP_EDGES_TOP, DOVETAIL_JOINT_LIPPED, DOVETAIL_LIP_PARSE, DOVETAIL_FIELD_SLOPE, DOVETAIL_FIELD_TAILS, DOVETAIL_HEADING, DOVETAIL_JOINT_HALF_BLIND, DOVETAIL_JOINT_KEEP, DOVETAIL_JOINT_THROUGH, DOVETAIL_LAP_PARSE, DOVETAIL_REMOVE,
   DOVETAIL_SLOPE_PREFIX, DOVETAIL_SLOPE_RANGE, DOVETAIL_SWAP, DOVETAIL_TAILS_PLACEHOLDER, dovetailFaultText, dovetailLine,
 } from '../document/dovetailText';
 import { IMPERIAL, formatLength, parseLength } from '../units/length';
@@ -130,6 +130,7 @@ function LengthField({ label, parseError, value, units, disabled, onCommit, onEr
   );
 }
 
+type LipEdgesChoice = 'ends-top' | 'all' | 'ends';
 type JointChoice = 'keep' | 'through' | 'half-blind' | 'lipped';
 
 /**
@@ -151,6 +152,8 @@ export function DovetailsSection({ ids }: { ids: string[] }) {
   const [lap, setLap] = useState<number | null>(null);
   const [lapBad, setLapBad] = useState(false);
   const [lip, setLip] = useState<number | null>(null);
+  const [lipEdges, setLipEdges] = useState<LipEdgesChoice>('ends-top');
+  const lipEdgesId = useId();
   const [lipBad, setLipBad] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
@@ -159,8 +162,8 @@ export function DovetailsSection({ ids }: { ids: string[] }) {
   const clear = () => { setError(null); setNotes([]); };
   const run = () => {
     const before = useStore.getState().doc;
-    const plan = dovetailPlan(before, ids, { slope, count, swap, joint, lap, lip });
-    const r = dovetailCorners(ids, slope, count, swap, joint, lap, lip);
+    const plan = dovetailPlan(before, ids, { slope, count, swap, joint, lap, lip, lipEdges });
+    const r = dovetailCorners(ids, slope, count, swap, joint, lap, lip, lipEdges);
     setError(r);
     setNotes(r === null && typeof plan !== 'string' && useStore.getState().doc !== before ? plan.notes : []);
   };
@@ -188,6 +191,14 @@ export function DovetailsSection({ ids }: { ids: string[] }) {
       </div>
       <div className="field-grid field-grid-2">
         <LengthField label={DOVETAIL_FIELD_LIP} parseError={DOVETAIL_LIP_PARSE} value={lip} units={units} disabled={joint !== 'lipped' && joint !== 'keep'} onCommit={(n) => { setLip(n); clear(); }} onErrorChange={setLipBad} />
+        <div className="field">
+          <label htmlFor={lipEdgesId}>{DOVETAIL_FIELD_LIP_EDGES}</label>
+          <select id={lipEdgesId} className="input" value={lipEdges} disabled={joint !== 'lipped'} onChange={(e) => { setLipEdges(e.target.value as LipEdgesChoice); clear(); }}>
+            <option value="ends-top">{DOVETAIL_LIP_EDGES_TOP}</option>
+            <option value="all">{DOVETAIL_LIP_EDGES_ALL}</option>
+            <option value="ends">{DOVETAIL_LIP_EDGES_ENDS}</option>
+          </select>
+        </div>
       </div>
       <label className="checkbox">
         <input type="checkbox" checked={swap} onChange={(e) => { setSwap(e.target.checked); clear(); }} />

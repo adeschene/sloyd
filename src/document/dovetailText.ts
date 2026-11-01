@@ -1,6 +1,6 @@
 import type { DovetailFault } from './dovetails';
 import type { Board, Dovetail } from './types';
-import { DOVETAIL_COUNT_MAX, dovetailSpan, dovetailTailWidth } from './dovetailModel';
+import { DOVETAIL_COUNT_MAX, carriesJLips, dovetailJLips, dovetailSpan, dovetailTailWidth, jointLineOf } from './dovetailModel';
 import { formatLength, type Units } from '../units/length';
 
 /**
@@ -181,6 +181,10 @@ export const DOVETAIL_FIELD_LIP = 'Lip';
 export const DOVETAIL_LAP_PARSE = 'A lap must be a length more than 0.';
 /** A typed lip that is not a length more than 0 (lipped fronts spec §3.2, §4, Global Constraints, verbatim): the Lip field's
  *  parse error, and the planner's answer to a typed lip of 0, below 0 or NaN on a lipped corner. */
+export const DOVETAIL_FIELD_LIP_EDGES = 'Lip edges';
+export const DOVETAIL_LIP_EDGES_TOP = 'Ends and top';
+export const DOVETAIL_LIP_EDGES_ALL = 'All round';
+export const DOVETAIL_LIP_EDGES_ENDS = 'Ends only';
 export const DOVETAIL_LIP_PARSE = 'A lip must be a length more than 0.';
 export const DOVETAIL_BUTTON = 'Dovetail the corners';
 export const DOVETAIL_REMOVE = 'Remove';
@@ -209,8 +213,14 @@ export function dovetailLine(b: Pick<Board, 'length' | 'width' | 'thickness' | '
   const lapped = `${head}; this part has the pins, their narrow ends behind a ${formatLength(d.lap, units)} lap on its thickness ${d.outside} face`;
   if (d.lip === undefined) return `${lapped}.`;
   const inside = d.outside === 'max' ? 'min' : 'max';
-  // `<edges>` is '' here (ends only): chunk 2's words (Task 10) join the end of this sentence.
-  const edges = '';
+  // `<edges>` (lipped fronts spec §5.1): '' for ends only; else the J lips of a pins entry that SHARES the part's J lips
+  // (the source and its agreeing twin, `dovetailSpan`'s test), named on the part's own J (`jointLineOf`).
+  const src = b.dovetails?.find(carriesJLips);
+  const shares = src !== undefined && d.dim === src.dim && d.lip === src.lip && d.lap === src.lap && d.lipEdges === src.lipEdges;
+  const J = jointLineOf(d.dim);
+  const lips = shares ? dovetailJLips(b) : { min: 0, max: 0 };
+  const edges = lips.min > 0 && lips.max > 0 ? ` and along both ${J} edges`
+    : lips.min > 0 ? ` and along its ${J} min edge` : lips.max > 0 ? ` and along its ${J} max edge` : '';
   return `${lapped}; a ${formatLength(d.lip, units)} lip past the joint, rabbeted ${formatLength(b.thickness - d.lap, units)} deep on its thickness ${inside} face at this end${edges}.`;
 }
 
