@@ -221,6 +221,11 @@ src/
 │   │                     dovetailGeometry.test.ts' private dovetail() delegates to it) and unevenCorner (Hi grown by the margins through growFaces,
 │   │                     the keys by endFacing, its numbers asserted off the inputs; returns the plain boxes); expectPartition reads the tails `Te` over
 │   │                     dovetailSpan and picks the tails entry at the box's end of the run
+│   ├── featuredJointFixtures.ts TEST-ONLY (never import it from a module): joints on featured parts (Task 1): featuredCases, the
+│   │                     eight admitted pairings (plain, joint, feature, both; built by hand: withDovetails entries, notchCuts fingers),
+│   │                     expectIntersection (the two-way oracle: volume to 1e-9, a point grid over the part and each joint zone, a
+│   │                     watertight mesh), unmatchedEdges (curvesWatertight's check, restated), effectiveZones (the zones less a lapped
+│   │                     pins entry's show-face slab), expectEdgesOnSurface, featureEdgesInZone and its control insideFaceControl
 │   ├── resizeEnd.ts      resizeEnd (joinery's resize core, moved from generate/joints/recipes.ts, `onResize` where the Tap was) and the
 │   │                     rebase helpers (refaceFromEnd, rebaseAngleCuts, rebaseCurves, rebaseProfiles); recipes.ts still re-exports
 │   │                     the four for the unedited tests (fu 495); stretchPart calls the last three ONE FEATURE AT A TIME on a one-feature
@@ -978,7 +983,8 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
-`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners).
+`dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners),
+`featuredJointFixtures.ts` (joints on featured parts).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).
