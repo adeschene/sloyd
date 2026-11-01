@@ -907,7 +907,7 @@ describe('box joint finger sets on an uneven corner (uneven-corners spec §4.4)'
     expect(set.span).toEqual([0.5, 5.75]);
     const views = buildDiagrams(front, IMPERIAL);
     const end = views.find((v) => v.key === 'length|min')!;
-    const text = 'Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length min end over the width from 1/2" to 5-3/4" (plain wood beyond), this part has a notch at the width max edge of the span.';
+    const text = 'Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length min end, over the width from 1/2" to 5-3/4" (plain wood beyond); this part has a notch at the width max edge of the span.';
     expect(end.fingerNotes).toEqual([{ key: set.cutIds[0], text }]);
     expect(fingerSetLine(set, IMPERIAL)).toBe(text);
     for (const v of views) expect(v.cuts).toEqual([]);

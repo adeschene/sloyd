@@ -1136,7 +1136,7 @@ describe('box joints on the sheet: a finger set with a span (uneven corners)', (
 
   it('imperial: the Front (1/2" plain below and above 5 1/4" of joint) names its span; its sides and Back are today\'s lines', () => {
     const doc = unevenBoxDrawer();
-    const own = (end: string) => `Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length ${end} end over the width from 1/2" to 5-3/4" (plain wood beyond), this part has a notch at the width max edge of the span.`;
+    const own = (end: string) => `Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length ${end} end, over the width from 1/2" to 5-3/4" (plain wood beyond); this part has a notch at the width max edge of the span.`;
     expect(boxLines(doc, 'Front')).toEqual([own('min'), own('max')]);
     const today = (what: string, end: string) => `Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length ${end} end; this part has a ${what} at the width max edge.`;
     expect(boxLines(doc, 'Back')).toEqual([today('notch', 'min'), today('notch', 'max')]);
@@ -1148,7 +1148,7 @@ describe('box joints on the sheet: a finger set with a span (uneven corners)', (
     const MM = { display: 'metric-mm' as const, precision: 16 };
     const doc = unevenBoxDrawer({ h: mm(140), below: mm(10), above: mm(10), t: mm(18), w: mm(20), units: MM });
     expect(boxLines(doc, 'Front')[0]).toBe(
-      'Box joint — 7 fingers 20 mm wide, 18 mm deep, at the length min end over the width from 10 mm to 150 mm (plain wood beyond), this part has a notch at the width max edge of the span.');
+      'Box joint — 7 fingers 20 mm wide, 18 mm deep, at the length min end, over the width from 10 mm to 150 mm (plain wood beyond); this part has a notch at the width max edge of the span.');
     expect(boxLines(doc, 'Side left')[0]).toBe('Box joint — 7 fingers 20 mm wide, 18 mm deep, at the length min end; this part has a finger at the width max edge.');
   });
 

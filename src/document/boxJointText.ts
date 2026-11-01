@@ -80,8 +80,8 @@ export function boxJointedLines(layouts: readonly FingerLayout[], pairs: readonl
  * only, never world ones (the recogniser reports nothing world-relative).
  *
  * A set with a `span` (uneven-corners spec §4.4, §5.1: the taller part, plain wood beyond the joint) reads on the span, so
- * its edges are the SPAN's, never the part's (the part's edges are plain wood): ` over the <J> from <x> to <y> (plain wood
- * beyond),` follows the end (the `;` becomes that comma) and each edge reads `… edge of the span`. A set without one is
+ * its edges are the SPAN's, never the part's (the part's edges are plain wood): `, over the <J> from <x> to <y> (plain wood
+ * beyond)` follows the end, before the `;`, and each edge reads `… edge of the span`. A set without one is
  * byte for byte as before.
  */
 export function fingerSetLine(set: FingerSet, units: Units): string {
@@ -92,7 +92,7 @@ export function fingerSetLine(set: FingerSet, units: Units): string {
   const start = set.oddEnd === 'max' ? 'min' : 'max';
   const finger = start === 'min' ? set.fingerAtMin : fingerAtMaxOf(count, set.fingerAtMin);
   const over = set.span
-    ? ` over the ${J} from ${formatLength(set.span[0], units)} to ${formatLength(set.span[1], units)} (plain wood beyond),`
+    ? `, over the ${J} from ${formatLength(set.span[0], units)} to ${formatLength(set.span[1], units)} (plain wood beyond);`
     : ';';
   return `Box joint — ${count} fingers ${formatLength(width, units)} wide${oddWords}, ${formatLength(set.depth, units)} deep, `
     + `at the ${set.dim} ${set.end} end${over} this part has a ${finger ? 'finger' : 'notch'} at the ${edge(start)}.`;
