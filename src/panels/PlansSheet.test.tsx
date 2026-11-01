@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { createHash } from 'node:crypto';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useStore } from '../store/store';
 import { buildCutList, createBoard, createDocument, defaultHole, flatDocument } from '../document/document';
 import { ARCH } from '../document/curveFixtures';
@@ -13,6 +14,7 @@ import { IMPERIAL } from '../units/length';
 import type { PlacedDimension } from '../document/types';
 import { boardsBounds } from '../document/geometry';
 import { worldParts } from '../document/tree';
+import type { HoleRow } from '../document/types';
 import { dovetailedDrawer } from '../document/jointCalloutFixtures';
 
 beforeEach(() => useStore.getState().replaceDocument(createDocument('Test')));
@@ -550,5 +552,57 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
     expect((sectionWidth - 32) / 30).toBeCloseTo(pieceScale, 9);
     expect(pieceScale).toBeCloseTo(trioScale(parts, doc.bandTypes, ys, doc.units), 9);
     act(() => useStore.getState().setSection(null));
+  });
+});
+
+describe('PlansSheet Hardware table (hardware-from-holes §5, fu 406)', () => {
+  const row: HoleRow = { id: 'r1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 1, count: 8, pitch: 1, acrossFrom: 'min', inset: 1 };
+  const types = [
+    { id: 'h1', name: 'Euro hinge', packSize: 6, pricePerPack: 4.5 },
+    { id: 'h3', name: 'Shelf pin', packSize: 12, pricePerPack: 2 },
+  ];
+  const hwDoc = () => {
+    const side = createBoard({ id: 'side', name: 'Side', length: 30, width: 10, thickness: 0.75, holes: [row],
+      hardware: [{ type: 'h3', count: 1, row: 'r1' }, { type: 'h3', count: 2 }] });
+    const door = createBoard({ id: 'door', name: 'Door', length: 20, width: 10, thickness: 0.75, position: [20, 0, 0], hardware: [{ type: 'h1', count: 2 }] });
+    return { ...createDocument('HW'), hardwareTypes: types, boards: [side, door] };
+  };
+
+  it('the Plans sheet lists hardware with counts and where-used, linked counts included', () => {
+    act(() => useStore.getState().replaceDocument(hwDoc()));
+    render(<PlansSheet onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Hardware' });
+    expect(section).toHaveClass('plans-section', 'plans-hardware');
+    expect(within(section).getByRole('heading', { name: 'Hardware' })).toBeInTheDocument();
+    expect(within(section).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Hardware', 'Count', 'Used by']);
+    const rows = within(section).getAllByRole('row').slice(1).map((r) => Array.from(r.querySelectorAll('td')).map((c) => c.textContent));
+    expect(rows).toEqual([
+      ['Euro hinge', '2', 'Door: 2'],
+      ['Shelf pin', '10', 'Side: 10 (8 from holes)'],
+    ]);
+  });
+
+  it('no packs or prices appear', () => {
+    act(() => useStore.getState().replaceDocument(hwDoc()));
+    render(<PlansSheet onClose={() => {}} />);
+    const text = screen.getByRole('region', { name: 'Hardware' }).textContent!;
+    expect(text).not.toContain('$');
+    expect(text.toLowerCase()).not.toContain('pack');
+    expect(text).not.toContain('4.5');
+  });
+
+  it('hidden parts\' hardware is in the table', () => {
+    const doc = hwDoc();
+    act(() => { useStore.getState().replaceDocument(doc); useStore.getState().selectBoard('door'); useStore.getState().hideSelected(); });
+    render(<PlansSheet onClose={() => {}} />);
+    expect(within(screen.getByRole('region', { name: 'Hardware' })).getByText('Euro hinge')).toBeInTheDocument();
+  });
+
+  it('a hardware-free project\'s sheet is byte for byte as before (sha256 of the sheet\'s innerHTML, taken before the change)', () => {
+    act(() => useStore.getState().replaceDocument(cabinetsDoc()));
+    const { container } = render(<PlansSheet onClose={() => {}} />);
+    expect(container.querySelector('.plans-hardware')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Hardware' })).toBeNull();
+    expect(createHash('sha256').update(container.innerHTML).digest('hex')).toBe('ed7e03c1d56070da8c5a1fb5b1d5bb53ac0c44d6f0d8379b1c58fdb1bd55f528');
   });
 });
