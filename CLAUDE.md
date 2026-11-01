@@ -31,11 +31,11 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `74269856`, bundle `index-Bw7x_dp3.js`, CSS `index-CgFrzHxN.css`, SCHEMA 35** (uneven corners + copy review, fu 485, 653;
+- **Production: `1fd271ac`, bundle `index-CpLvMCxk.js`, CSS `index-CgFrzHxN.css`, SCHEMA 35** (joints on featured parts, fu 486, 498;
   deployed 2026-11-01; earlier rounds: `docs/rounds.md`).
-- **Rollback:** the nearest refusing boundary is `babc4b36` (`index-D9VnyaJE.js`, schema 34) — it refuses every project saved at 35;
+- **Rollback:** to `74269856` (`index-Bw7x_dp3.js`) is free; the nearest refusing boundary is `babc4b36` (`index-D9VnyaJE.js`, schema 34) — it refuses every project saved at 35;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-01):** deploy joints on featured parts (fu 486/498, merged, no schema change) when the user says; then the user's Plans refining session (soon; takes fu 654's Plans half). Owed: the list below. Then the feature-sized list, ask first.
+- **NEXT (2026-11-01):** the user's Plans refining session (soon; takes fu 654's Plans half). Owed: the list below. Then the feature-sized list, ask first.
 - **The deployed commit always trails `HEAD`** (a deploy's record is committed after it; docs-only commits are not unreleased
   work; some rounds ship byte-identical bundles): check what a later commit touches before reading `git log` as a pending release.
 - **Do not re-propose** two items declined on purpose: CSV/clipboard export and name
