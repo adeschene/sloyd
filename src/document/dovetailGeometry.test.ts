@@ -1431,3 +1431,27 @@ describe('lips on the edges: the Plans callout tags the J rabbets\' edges as the
     for (const s of low!) expect(s.feature).toBeUndefined();
   });
 });
+
+describe('lips on the edges: an alien dovetail beside a J-lipped entry lays out over its whole J (fix round 2, inv 62)', () => {
+  const f = jFront('both');
+  const lipped = f.dovetails!.find((d) => d.end === 'min')!;
+  const aliens: [string, Dovetail][] = [
+    ['tails', { id: 'x', dim: 'length', end: 'max', role: 'tails', count: 4, slope: 8, pin: P, depth: 0.5 }],
+    ['through pins', { id: 'x', dim: 'length', end: 'max', role: 'pins', count: 4, slope: 8, pin: P, depth: 0.5, outside: 'min' }],
+    ['half-blind pins', { id: 'x', dim: 'length', end: 'max', role: 'pins', count: 4, slope: 8, pin: P, depth: 0.5, outside: 'min', lap: 0.25 }],
+    // On the other dim, a half-blind pins entry (a J-lipped one there would carry its own J lips when alone: not comparable).
+    ['other-dim pins', { id: 'x', dim: 'width', end: 'max', role: 'pins', count: 3, slope: 8, pin: P, depth: 0.5, outside: 'min', lap: 0.25 }],
+    ['other-dim tails', { id: 'x', dim: 'width', end: 'min', role: 'tails', count: 3, slope: 8, pin: P, depth: 0.5 }],
+  ];
+  for (const [name, x] of aliens) {
+    it(`${name}: its view curves and corners equal the same entry's on the part without the J-lipped partner`, () => {
+      const withPartner = withDovetails(f, [lipped, x]);
+      const alone = withDovetails(f, [x]);
+      expect(dovetailFaults(withPartner, withPartner.dovetails!.find((d) => d.id === lipped.id)!)).toContain('lip');
+      const xa = withPartner.dovetails!.find((d) => d.id === 'x')!;
+      const xb = alone.dovetails!.find((d) => d.id === 'x')!;
+      expect(dovetailViewCurves(withPartner, xa)).toEqual(dovetailViewCurves(alone, xb));
+      expect(dovetailCorners(withPartner, xa)).toEqual(dovetailCorners(alone, xb));
+    });
+  }
+});

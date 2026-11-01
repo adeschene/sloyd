@@ -124,10 +124,16 @@ const NO_LIPS = Object.freeze({ min: 0, max: 0 });
 export const carriesJLips = (d: Dovetail): boolean => d.role === 'pins' && d.lipEdges !== undefined && d.lip !== undefined && d.lap !== undefined;
 
 /** THE ONE J span of a dovetail on `b` (lipped fronts spec §3.5): `[lips.min, b[J] − lips.max]`, the SHARED span (the tail
- *  part's J extent). Every reader lays out `dovetailLayout(span[1] − span[0], …)` and offsets every bound by `span[0]`:
- *  `[0, b[J]]` exactly (and `+ 0`) for every part without J lips, so their outputs are byte for byte as before. */
-export function dovetailSpan(b: Pick<Board, Dimension | 'dovetails'>, d: Pick<Dovetail, 'dim'>): [number, number] {
+ *  part's J extent), for an entry that itself SHARES the part's J lips — a pins entry on the source's `dim` with equal `lip`,
+ *  `lap` and `lipEdges` (`dovetailJLips`' source; fix round 2, inv 62: correct or refuses). Every other entry lays out over its
+ *  whole J, `[0, b[J]]`: beside a J-lipped entry it is alien, the J-lipped entry faults `lip` and builds nothing, and the alien
+ *  must not inherit a shrunk span. Every reader lays out `dovetailLayout(span[1] − span[0], …)` and offsets every bound by
+ *  `span[0]`: `[0, b[J]]` exactly (and `+ 0`) for every part without J lips, so their outputs are byte for byte as before. */
+export function dovetailSpan(b: Pick<Board, Dimension | 'dovetails'>, d: Dovetail): [number, number] {
   const J = jointLineOf(d.dim);
+  const src = b.dovetails?.find(carriesJLips);
+  const shares = src !== undefined && d.role === 'pins' && d.dim === src.dim && d.lip === src.lip && d.lap === src.lap && d.lipEdges === src.lipEdges;
+  if (!shares) return [0, b[J]];
   const lips = dovetailJLips(b);
   return [lips.min, b[J] - lips.max];
 }

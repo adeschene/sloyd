@@ -385,8 +385,12 @@ describe('lips on the edges: the stored model, the span and the mirrors (spec §
     expect(dovetailJLips(at('min'))).toEqual({ min: 0.25, max: 0 });
     expect(dovetailJLips(at('max'))).toEqual({ min: 0, max: 0.25 });
     expect(dovetailJLips(at('both'))).toEqual({ min: 0.25, max: 0.25 });
-    expect(dovetailSpan(at('both'), pins())).toEqual([0.25, 5.75]);
-    expect(dovetailSpan(at('max'), pins())).toEqual([0, 5.75]);
+    expect(dovetailSpan(at('both'), at('both').dovetails![0]!)).toEqual([0.25, 5.75]);
+    expect(dovetailSpan(at('max'), at('max').dovetails![1]!)).toEqual([0, 5.75]);
+    // Fix round 2: only an entry SHARING the J lips (pins, same dim, equal lip, lap and lipEdges) is offset; any other, whole J.
+    for (const other of [pins(), tails(), lp(), lp({ lipEdges: 'min' }), lp({ lip: 0.3, lipEdges: 'both' }), lp({ lap: 0.3, lipEdges: 'both' }), lp({ dim: 'width', lipEdges: 'both' })]) {
+      expect(dovetailSpan(at('both'), other), JSON.stringify(other)).toEqual([0, other.dim === 'width' ? 20 : 6]);
+    }
     // A tails entry, or a pins entry without a lap, carries none.
     expect(dovetailJLips(side({ dovetails: [tails({ lap: 0.25, lip: 0.25, lipEdges: 'both' })] }))).toEqual({ min: 0, max: 0 });
     expect(dovetailJLips(side({ dovetails: [pins({ lip: 0.25, lipEdges: 'both' })] }))).toEqual({ min: 0, max: 0 });
@@ -493,18 +497,16 @@ describe('lips on the edges: the J strips are zones with no run-through exemptio
   });
 });
 
-describe('lips on the edges: the cut-list line and the bench read the ONE span (spec §3.5)', () => {
-  // Hand-built (the planner refuses this mix): a tails entry on a part whose pins entry carries both J lips, so its H is 5.5.
+describe('lips on the edges: the cut-list line and the bench read the ONE span (spec §3.5; fix round 2)', () => {
+  // Hand-built (the planner refuses this mix): a tails entry beside a pins entry carrying both J lips. The tails entry does not
+  // share the J lips, so its span is the whole J (6) — the J-lipped entry faults `lip` instead (inv 62: correct or refuses).
   const b = side({ dovetails: [pins({ lap: 0.25, lip: 0.25, depth: 0.5, lipEdges: 'both' }), tails({ id: 't', depth: 0.5 })] });
-  it('the tails line\'s width at the end is Te over the span', () => {
+  it('an alien tails entry\'s line reads Te over its whole J, as on the part without the J-lipped entry', () => {
     const t = b.dovetails!.find((d) => d.role === 'tails')!;
-    expect(dovetailLine(b, t, IMPERIAL)).toContain(`each ${formatLength(dovetailTailWidth(5.5, 4, 0.25), IMPERIAL)} wide at the end`);
-    expect(dovetailLine(side({ dovetails: [t] }), t, IMPERIAL)).toContain(`each ${formatLength(dovetailTailWidth(6, 4, 0.25), IMPERIAL)} wide at the end`);
+    expect(dovetailLine(b, t, IMPERIAL)).toContain(`each ${formatLength(dovetailTailWidth(6, 4, 0.25), IMPERIAL)} wide at the end`);
+    expect(dovetailLine(b, t, IMPERIAL)).toBe(dovetailLine(side({ dovetails: [t] }), t, IMPERIAL));
   });
-  it('the bench figure is the span high', () => {
-    const [bench] = dovetailBenches(b, IMPERIAL);
-    const [plainBench] = dovetailBenches(side({ dovetails: [b.dovetails![1]!] }), IMPERIAL);
-    expect(JSON.stringify(bench)).not.toBe(JSON.stringify(plainBench));
-    expect(JSON.stringify(bench)).toContain('5.5');
+  it('its bench is the bench of the part without the J-lipped entry', () => {
+    expect(dovetailBenches(b, IMPERIAL)).toEqual(dovetailBenches(side({ dovetails: [b.dovetails![1]!] }), IMPERIAL));
   });
 });
