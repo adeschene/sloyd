@@ -102,7 +102,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     line on its round side (its two view curves meet only at smooth outline vertices, inv 48). Its shoulder ring's centre is a snap
     point though it sits in the tenon's WOOD (not put to `touchesStock`): the hole-centre exception, for the centre of a drawn ring.
     A DOVETAIL (inv 62) draws its sockets' straight outlines (every vertex sharp, so each is a real edge, no facet line); its snap
-    points are only its corners at the OUTSIDE plane (`dovetailCorners`: a tail's end corners, a pin's narrow corners), each on
+    points are only its corners at the OUTSIDE plane (`dovetailCorners`: a tail's end corners, a pin's narrow corners; a half-blind
+    pin's on the LAP plane, and a lipped pin's at its shoulder and baseline plus its rabbets' drawn corners, inv 62), each on
     wood; the sockets are air to `stockProbe`, so no lattice point is offered in one. No exception to "on a drawn feature".
 17. **UVs are parent-relative and `FIT` resolves against the board, not the solid**, so
     figure runs continuously across a cut.
@@ -765,7 +766,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A DOVETAIL's waste is built through the same path** (dovetails spec §3.5, Spec difference 1, inv 62): `geometryBoard` appends
     each BUILT dovetail's square-span VIEW curves (`dovetailViewCurves`: one straight-sided outline per socket, a tails part's
     through the thickness, a pins part's through its run dimension with one square stop at the baseline; ids
-    `dovetail/<id>/<k>`) AFTER the round tenons' — the JOINT views (`jointViews`; `profileView` returns the view without them, so
+    `dovetail/<id>/<k>`; a lipped pins part adds its end rabbet `dovetail/<id>/rabbet` and J rabbets `dovetail/<id>/rabbet-<min|max>`,
+    schema 34) AFTER the round tenons' — the JOINT views (`jointViews`; `profileView` returns the view without them, so
     judging a joint never reads its own waste). The rules above for a tenon's view curves hold for a dovetail's word for word
     (VIEW-ONLY, `squareSpan` first, never a curve to the user, `builtDovetails` memoised and frozen); a dovetail draws its own
     edges (straight outlines: every vertex sharp, so the edges are drawn and no segment is curve-tagged) and offers its own snap
@@ -2056,7 +2058,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         `lip`; hand-edited files reach it. So the order is `count`, `slope`, `lap`, `lip`, `depth`, `narrow`.
       - **Snap points** (inv 16): a lipped pin's socket corners sit on the lap plane at the shoulder and the baseline, never at `E`
         and never on the outside face; at each J face the end rabbet's drawn corners (`(E, lap)`, `(shoulder, inside)`,
-        `(shoulder, lap)`; at a lipped J face moved in by `L`); the J-rabbet source adds the J rabbet's drawn corners at a run end with
+        `(shoulder, lap)`; at a lipped J face `F` the first stays on `F` and the two shoulder corners sit at the rabbet's cheek
+        `F ∓ L`); the J-rabbet source adds the J rabbet's drawn corners at a run end with
         no built end rabbet. Nothing is offered in a rabbet's air.
       - **Zone:** `dovetailRun` back from the end (the joint and the end rabbet); a J-lipped part appends each J strip (`L` wide,
         the whole run and thickness) AFTER the per-entry zones (index-by-entry callers, `dovetailCutRefusal` and `stretchPart`, are
