@@ -1,15 +1,25 @@
-import type { Definition, HardwareType, HardwareUse, SloydDocument } from './types';
+import type { Definition, HardwareType, HardwareUse, HoleRow, SloydDocument } from './types';
 import { NAME_SEPARATOR, definitionAt, parentPath, partAt, placementsOf } from './tree';
 import { resolveBoard, shapeMap } from './shapes';
 
 /** What a hardware entry list is read from (hardware spec §3): a part by occurrence path, an assembly by instance path, or the project. */
 export type HardwareTarget = { kind: 'part'; id: string } | { kind: 'assembly'; path: string } | { kind: 'project' };
 
-/** One STORED holder's line: `each` of the type, carried `times` over (its placements). */
-export interface HardwareUseLine { holder: string; each: number; times: number }
+/** One STORED holder's line for one type: `each` (typed + linked) of the type, carried `times` over (its placements);
+ *  `fromHoles` is the linked share of `each` (hardware-from-holes spec §4.1). */
+export interface HardwareUseLine { holder: string; each: number; times: number; fromHoles: number }
 export interface HardwareTotal { type: HardwareType; total: number; uses: readonly HardwareUseLine[] }
 
-interface Holder { name: string; hardware: readonly HardwareUse[]; times: number }
+interface Holder { name: string; hardware: readonly HardwareUse[]; holes: readonly HoleRow[]; times: number }
+
+/** A link's count (hardware-from-holes spec §4.1; invariant 55): `u.count` per hole × the row's hole count, read now, never stored;
+ *  0 for a typed entry or a link whose row is missing. A faulted row still counts (it is still stored). THE one product. */
+export function linkedCount(holes: readonly HoleRow[], u: HardwareUse): number {
+  if (u.row === undefined) return 0;
+  const row = holes.find((h) => h.id === u.row);
+  return row ? u.count * row.count : 0;
+}
+
 
 function deepFreeze<T>(o: T): T {
   if (typeof o !== 'object' || o === null || Object.isFrozen(o)) return o;
@@ -33,8 +43,9 @@ function holdersOf(doc: SloydDocument): Holder[] {
       const key = `${cid ?? ''}\u0000${b.id}`;
       if (seenParts.has(key)) continue;
       seenParts.add(key);
-      const hardware = resolveBoard(shapes, b)?.hardware ?? [];
-      if (hardware.length > 0 && times > 0) out.push({ name: prefix + b.name, hardware, times });
+      const r = resolveBoard(shapes, b);
+      const hardware = r?.hardware ?? [];
+      if (hardware.length > 0 && times > 0) out.push({ name: prefix + b.name, hardware, holes: r?.holes ?? [], times });
     }
     for (const inst of c.instances) {
       const d: Definition | undefined = defs.get(inst.definition);
@@ -43,13 +54,13 @@ function holdersOf(doc: SloydDocument): Holder[] {
       if (!seenDefs.has(d.id)) {
         seenDefs.add(d.id);
         const times = placed.get(d.id) ?? 0;
-        if (d.hardware.length > 0 && times > 0) out.push({ name, hardware: d.hardware, times });
+        if (d.hardware.length > 0 && times > 0) out.push({ name, hardware: d.hardware, holes: [], times });
       }
       walk(d, d.id, name + NAME_SEPARATOR, placed.get(d.id) ?? 0, new Set([...onPath, d.id]));
     }
   };
   walk(doc, null, '', 1, new Set());
-  if (doc.hardware.length > 0) out.push({ name: 'Project', hardware: doc.hardware, times: 1 });
+  if (doc.hardware.length > 0) out.push({ name: 'Project', hardware: doc.hardware, holes: [], times: 1 });
   return out;
 }
 
@@ -65,7 +76,17 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
   const out: HardwareTotal[] = [];
   for (const type of doc.hardwareTypes) {
     const uses: HardwareUseLine[] = [];
-    for (const h of holders) for (const u of h.hardware) if (u.type === type.id) uses.push({ holder: h.name, each: u.count, times: h.times });
+    for (const h of holders) {
+      let each = 0, fromHoles = 0, any = false;
+      for (const u of h.hardware) {
+        if (u.type !== type.id) continue;
+        any = true;
+        const linked = linkedCount(h.holes, u);
+        fromHoles += linked;
+        each += u.row === undefined ? u.count : linked;
+      }
+      if (any) uses.push({ holder: h.name, each, times: h.times, fromHoles });
+    }
     const total = uses.reduce((s, l) => s + l.each * l.times, 0);
     if (total > 0) out.push({ type, total, uses });
   }
@@ -100,7 +121,7 @@ export function holderHardware(doc: SloydDocument, target: HardwareTarget): read
   return (p as { hardware?: readonly HardwareUse[] }).hardware ?? NO_HARDWARE;
 }
 
-/** The cut list's where-used line (spec §4.1): `<holder>: <each>`, ` × <times>` when placed more than once, joined by `; `. */
+/** The cut list's where-used line (spec §4.1): `<holder>: <each>`, ` (N from holes)` when linked, ` × <times>` when placed more than once, joined by `; `. */
 export function hardwareUseText(t: HardwareTotal): string {
-  return t.uses.map((l) => `${l.holder}: ${l.each}${l.times > 1 ? ` × ${l.times}` : ''}`).join('; ');
+  return t.uses.map((l) => `${l.holder}: ${l.each}${l.fromHoles > 0 ? ` (${l.fromHoles} from holes)` : ''}${l.times > 1 ? ` × ${l.times}` : ''}`).join('; ');
 }

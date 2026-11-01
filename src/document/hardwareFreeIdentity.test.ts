@@ -3,7 +3,8 @@ import { buildCutList, createBoard, createDocument, flatDocument } from './docum
 import { designToDocument, parseDesign } from './generated';
 import { SHAKER_TABLE_JSON } from './shakerTableFixture';
 import { buildPurchase, defaultShop } from './purchase';
-import type { FlatDocument } from './types';
+import { hardwareTotals, hardwareUseText } from './hardware';
+import type { FlatDocument, HoleRow } from './types';
 
 /** Hardware spec §4: a project with no hardware gives exactly today's cut list and Buying, with or without the new parameter
  *  and with hardware TYPES defined but never used (types are not entries). */
@@ -28,5 +29,20 @@ describe('a hardware-free document: the cut list and Buying are unchanged', () =
     expect(buildPurchase(d, list, shop, [])).toEqual(three);
     expect(buildPurchase(withTypes, buildCutList(withTypes), shop, [])).toEqual(three);
     expect(three.hardware).toBeNull();
+  });
+});
+
+describe('a link-free holed part: totals and where-used text are as before (hardware-from-holes spec §4.1; literal expected, inv 23)', () => {
+  const holes: HoleRow[] = [{ id: 'r1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 1, count: 8, pitch: 1, acrossFrom: 'min', inset: 1 }];
+  const doc = {
+    ...createDocument('H'),
+    hardwareTypes: [{ id: 'h3', name: 'Screw', packSize: 100, pricePerPack: null }],
+    boards: [createBoard({ id: 'a', name: 'Side', length: 30, width: 10, thickness: 0.75, holes, hardware: [{ type: 'h3', count: 4 }] })],
+  };
+  it('count 4 on an 8-hole row is 4, not 32', () => {
+    const t = hardwareTotals(doc)[0]!;
+    expect(t.total).toBe(4);
+    expect(hardwareUseText(t)).toBe('Side: 4');
+    expect(JSON.stringify(t.uses)).toBe('[{"holder":"Side","each":4,"times":1,"fromHoles":0}]');
   });
 });
