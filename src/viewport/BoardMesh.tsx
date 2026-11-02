@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { CAP_DARKEN, EDGE_DARKEN, capOutlineColor } from './capOutline';
 import {
-  boardCenter, boardExtents, holeRims, keptBySection, leanMap, partGeometry, pointToLocalXYZ, sectionCaps,
+  boardCenter, boardExtents, cutHoleRims, keptBySection, leanMap, partGeometry, pointToLocalXYZ, sectionCaps,
   sectionPlaneOf, stockChecks, solidWorldBox, wholeBoard,
 } from '../document/document';
 import { leans } from '../document/lean';
@@ -261,7 +261,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     ]);
     // Each hole's rims (holes spec §3.3, amended): the entry ring and the far ring.
     const toPt = (p: V3) => ({ length: p[0], width: p[1], thickness: p[2] });
-    const rims = partGeometry(board).holes.flatMap((h) => holeRims(h).flatMap(([a, b]) => [
+    const rims = partGeometry(board).holes.flatMap((h) => cutHoleRims(board, h).flatMap(([a, b]) => [
       ...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)),
     ]));
     // A solid band's glue lines (edge banding chunk 2, Q4/Q5), board-local points like the part's own edges; the same

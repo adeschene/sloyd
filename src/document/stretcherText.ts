@@ -41,6 +41,9 @@ export const stretcherStale = (a: string, b: string) => `No longer fits ${a} and
 /** A re-fit's closure plans one shared row in two places (§6.3). */
 export const stretcherClosureDisagrees = (rungs: readonly string[]) =>
   `These linked legs need their shared socket in different places: ${rungs.join(', ')}.`;
+/** Fit again: two LINKED stretchers (one Shape) in one closure that need different shared values (aprons final fix wave). */
+export const stretcherLinkedDisagree = (rungs: readonly string[]) =>
+  `These linked stretchers need different lengths or ends: ${rungs.join(', ')} — unlink them, then fit again.`;
 /** A re-fit whose axis now runs along the other world axis (§6.4). */
 export const stretcherTurned = (rung: string) => `${rung} would now run the other way — add it again.`;
 /** A stale tenon with two equally near candidate bores (§6.2). */

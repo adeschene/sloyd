@@ -249,7 +249,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     contact (the user's ruling: a miter does not hold). `faceContacts` stays on boxes. Joinery refuses any angle cut running
     into a joint (`joineryRefusal`); Refine accepts every kind in standard form (`worldTapers`, `worldAngles`) and refuses the rest (`'taper-form'`, `'angle-form'`). Do not raise `TOUCH` to make joints
     pass; do not drop the check. **Holes are ignored** by overlap, held/hangs, tip, contact and grounding: a hole never
-    decides support.
+    decides support — with TWO exceptions, each a JOINT: a seated round tenon (below, inv 58) and a dowel joint (below, inv 66).
     **A LEANING part (splayed legs §7, inv 57) is measured on its real, leaned bodies:** a pair with a leaning part always takes the
     real-bodies overlap path (`worldBodyFaces`, now in `leanContacts.ts` with the lean composed; gated on the leaning part's REAL
     bounds, never its pre-lean solids, and never falling back to boxes), even with no angle cut; `partMass` weighs leaned bodies (the
@@ -260,7 +260,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     overlap (`overlapArea` > `REST_AREA` = 1e-9 sq in, against the ~1e-15 slivers of an edge-only meeting); its pre-lean boxes make no
     contact (`touching` is `[]`). Every walk is gated on `leaning`, computed once: a lean-free document takes today's expressions,
     and its check results are pinned byte for byte (`leanFreeChecks.test.ts`, a sha of every violation over eight fixtures).
-    **A seated ROUND TENON is THE ONE EXCEPTION to "holes are ignored"** (round tenons spec §5, inv 58; `tenonJoints.ts`): a part's
+    **A seated ROUND TENON is THE FIRST EXCEPTION to "holes are ignored"** (round tenons spec §5, inv 58; `tenonJoints.ts`): a part's
     bodies stay hole-free (inv 50), so a bore still never decides an overlap, a contact, the footprint or the weight — except that a
     single bore a seated tenon fills (`seatedIn`) makes that tenon a JOINT. Nothing else about a hole reaches the checks. A joint's
     tenon is not measured against its socket's part: that pair's bodies are cut at the tenon's shoulder (`withoutTenon`, the
@@ -276,6 +276,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     part with a built tenon); a leaning part reads `checkedLevelFaces` (its leaned bodies cut at every shoulder, then `levelFaces`'
     rule). `levelFaces` itself keeps the tips (Bore leg sockets finds legs by them). So a part standing only on a foot tenon's tip is
     not on the floor. One scan (`anyTenon`): a document with no built tenon takes every path above unchanged.
+    **A DOWEL JOINT is THE SECOND EXCEPTION to "holes are ignored"** (aprons spec §5.1, inv 66; `dowelJoints.ts`, THE recogniser): two
+    or more dowel pairs between the same two parts (a pair: two single blind headless bores, in no cam pair, of one diameter, coaxial
+    by `boreAlongAxis`, facing, their mouth centres within `TOUCH`, an entering bore's mouth on its cut plane) make a JOINT. It joins its
+    two parts in `partners` beside the tenon joint (inv 39 (d)) and NOTHING else reaches the checks: bodies stay hole-free (inv 50), so
+    overlap, contact, the footprint and the weight do not change, and the tenon-only paths (`withoutTenon`, `pairBodies`, the hint,
+    `stands`) stay gated on `anyTenon` alone. An apron's end lies on its leg's sloped face, and a sloped face is never a contact. A
+    document with no dowel pair passes `partners` and `joint` exactly as before (`leanFreeChecks.test.ts`, by sha).
     **A part with a BUILT DOVETAIL is measured on its real bodies too** (dovetails spec §5.3, the user's ruling 2026-10-27, inv 62):
     `realBodied` = `isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0`, so a dovetailed corner's two
     interpenetrating boxes never read as overlap (its bodies partition the corner). Its contacts (`contactRegions`' last step,
@@ -347,7 +354,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **(d) JOINED (round tenons spec §5.2, inv 58): a seated tenon holds a part, only toward the floor.** A seated tenon (`tenonJoints`)
     joins its part and its socket's part (`partners`, either way round), and either is held by the other — but only when that
     partner reaches the floor WITHOUT the part being judged (`groundedWithout(i).has(o)`, the top-face clause's own guard; ruling
-    T7g), so two parts never hold each other up off the ground and a peg in a hanging shelf holds nothing. `without` is excluded as
+    T7g), so two parts never hold each other up off the ground and a peg in a hanging shelf holds nothing. **A dowel joint (inv 66) is
+    the second kind of `partners` entry**, pushed both ways as a tenon joint is, with exactly the same rule (only toward the floor, any
+    part, no coverage threshold); `partners` and `joint` are built when there is a built tenon OR a dowel pair. `without` is excluded as
     for every clause. (d) is a full alternative to (a)–(c), for ANY part, leaning or not, with no coverage threshold (that belongs to
     the contact clauses), and it is asked BEFORE the leaning rule in `isHeld`, so **a leaning part is held by a joint too** (its own
     tenon or one seated in it), not only by resting. `groundedSet` stays the ONE walk: its `joint` predicate connects a seated pair,
@@ -355,8 +364,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `floor` (an unlevelled one is still not grounded). It is ADDED: (a), (b), (c), the coverage threshold and both halves of the
     top-face clause run exactly as before. The top-face clause's floor test reads `stands[o]` for a part `o` with a built tenon or a curve (its
     shoulder- or curve-trimmed wood, ruling T7f, AI-curves B3) and `boxes[o].min[1] <= TOUCH` otherwise, unchanged. The tip check still judges the whole
-    piece: a joint does not stop a piece tipping. A document with no built tenon passes `partners`, `joint` and `stands` as null and
-    takes every walk as before. Known limits: first match wins (fu 461); a leaning leg standing only on a foot tenon gets the
+    piece: a joint does not stop a piece tipping. A document with no built tenon and no dowel pair passes `partners` and `joint` as
+    null (and with no built tenon or curve, `stands`) and takes every walk as before. Known limits: first match wins (fu 461); a leaning leg standing only on a foot tenon gets the
     `Level the ends` hint, which would not help (fu 462).
 40. **Anything deciding "same cut" derives from `CUT_GEOMETRY_FIELDS` (`cuts.ts`), checked
     against `Cut` by `satisfies`.** Do not replace the table with a list in a function body
@@ -859,6 +868,22 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     chords folded onto one line restart the dash and draw a hidden rim solid (chunk 2 R2). For a part with no holes `drawView` and
     `buildDiagrams` are byte-for-byte unchanged; its SVG path differs only by chaining (chunk 2 R2: within one part) — do not undo the chaining to
     "restore" it.
+    **A bore may ENTER THROUGH AN END CUT'S FACE (aprons spec §3.4, inv 66; NO schema change): `cutEntry` (`holeFaults.ts`) is the ONE
+    recogniser of that shape**, read off the stored row and cut, never a flag. Non-null exactly when the hole is SQUARE, headless and
+    blind on the `length` face, its row is a SINGLE-HOLE row on the board (Amended (build): a row's holes share one stored depth but not
+    one waste run), exactly ONE angle cut's removed side is reached (`squareReaches`, the very test `offFlat` faults on, over cuts of
+    any kind), that cut is an end miter at the bore's own end (`kind 'miter'`, `face 'length'`, `from` the bore's), and EVERY generator
+    line crosses its plane strictly inside `(0, depth)` (closed form over the mouth disc, `HOLE_EPS` either side). A tilted bore, a row
+    of several, a partial crossing and every bore off-flat today stay `off-flat` (a hand-made bore of exactly this shape kept with an
+    `off-flat` note now reads clean: accepted, pinned). For such a bore: `run` is the axial distance from the stored mouth (the stock end)
+    to where the axis crosses the plane; `offFlat` skips that one cut (its run is air, `skip`); the stored `depth` is the run plus the
+    in-wood depth, and every other fault is judged on the wood as for any bore; `holeInStock` is FALSE for it (its stored mouth lies in
+    the waste, so the mesh takes the clipped path and no wall is drawn in air). **Every reader of a hole's mouth starts it on the cut
+    plane:** `cutMouthT` (the axial offset, 0 for every other hole: snap points, the dowel joint's mouth), `slideToCut` (a ring point
+    slid along the axis onto the plane), `cutHoleRims` (the viewport's rim lines), the drawings' hole pass (`cutMouthLines`: the slid
+    ellipse, ONE segment when edge-on), the part diagram's side view (the bore starts on the cut plane). **Its bench line and Plans key
+    print the depth FROM THE CUT FACE** (`entryInWood`, then `holeSizeText`'s `… deep from the end cut`, the ONE home of a hole's size
+    text); every other hole's text is byte for byte as before.
     **A row may TILT (angled holes, schema 23; spec `2026-10-24-sloyd-angled-holes-design.md` and its *Amended (build)* block).**
     `HoleRow.tiltAlong` / `tiltAcross` are the bit's travel per inch of axial travel (along the face's normal), relative to the
     row's own flags (positive toward the far end from `alongFrom`, the far side from `acrossFrom`), stored only when non-zero,
@@ -929,7 +954,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the nearer end and side); the tilt bound is the caller's, which names the part. `socketRow` (a seat's THROUGH socket) and
     `rungSocketRow` (a rung's BLIND socket in a leg: the long face `rungEntryOf` picks — the leaned outward normal nearest the
     direction toward the other leg —, its mouth where the rung's axis crosses it, `faceCrossing`, the depth to the tip rounded
-    UP to `tenonStep`) both call it, so they cannot drift; Bore leg sockets' rows are unchanged (a pinned literal test).
+    UP to `tenonStep`) both call it, and so does `dowelLegRow` (aprons, inv 66: a dowel's BLIND bore along its world line, the depth
+    along the bit stored EXACT, never rounded; `socketTooSteep` past the bound), so they cannot drift; `rungSocketRow` and
+    `dowelLegRow` share ONE entry and mouth (`lineEntry`: `rungEntryOf`'s face, the bit along the line into the leg, the mouth where
+    the line crosses the face; a line that misses it throws). Bore leg sockets' rows are unchanged (a pinned literal test).
     `faceCrossing` is the ONE line-meets-a-face test (`rungSocketRow` and stretchers' entry-face pre-check). `rungSocketRow`
     THROWS for a line that misses the face or a tip short of the mouth: its caller refuses first (ruling T1a).
     **A row may carry a HEAD: a counterbore or a countersink at its mouth (counterbores, schema 30; spec `2026-10-29-sloyd-counterbores-design.md`
@@ -1709,8 +1737,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       kept); a value within 1e-9 of the stored one is the stored one. Refusals, all before any write: the ambiguous tenon; per
       member its legs' checks, the axis, an axis now along the other world axis (`<Rung> would now run the other way — add it
       again.`), the fit, a rung now reversed along its axis (the same sentence), the tenons' faults, too steep; a shared row two members plan
-      differently (to 1e-9; `These linked legs need their shared socket in different places: <rungs>.`); then, on the final rows,
-      a different socket and a socket fault. One `mapWorld` edit, one undo entry, `judgeHeld()`; **a fitted rung's Fit pushes NO
+      differently (to 1e-9; `These linked legs need their shared socket in different places: <rungs>.`); two LINKED rungs (one
+      Shape, inv 45) whose patches, each lowered alone into the Shape, write different `length` or `tenons` (to 1e-9; `These linked
+      stretchers need different lengths or ends: <rungs> — unlink them, then fit again.`) — agreeing ones write the Shape ONCE: the
+      later keeps its FULL patch (its new extents feed `lower`'s turned-box correction), its shared values the first's exactly as
+      it sees them (the first lowering resolved for it, mirror included) (aprons final fix wave); then,
+      on the final rows, a different socket and a socket fault. One `mapWorld` edit, one undo entry, `judgeHeld()`; **a fitted rung's Fit pushes NO
       entry** (inv 4: the store's own no-change check by name — `length`, `position`, `tenons` — and any other patched key
       throws). `refitPlan` throws for a part that is not a stretcher; the store returns the internal `This part is not a
       stretcher.` first.
@@ -1729,6 +1761,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `stretcherText.ts`, carry no length).
     - Joinery, Repair and Refine are unchanged (a tenoned part refuses or is kept, inv 41, 56); the design schema is byte for byte
       the same. Follow-ups 475–483.
+    - **Shared with Add apron (inv 66):** `rungLine` (the apron passes its own not-square sentence), `legRefusal` (its own mirrored-copy
+      sentence), `bodySpans`, `floorToGrid`, `holesKey`, `rowsAgree` and `legsByTarget` (the ONE per-storage-target grouping of a plan's
+      `legs`) are exported for it; a stretcher's results are byte for byte as before.
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they are
     each other's inverse** (box joints, dovetails chunk 1; NO schema change; spec `2026-10-26-sloyd-box-joints-design.md` and its
@@ -2554,3 +2589,106 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the viewport, Refine carrying them, a typed offset, an ordinate style, widening the bounds for off-drawing anchors.
     **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
     Follow-ups 615–627.
+
+66. **An apron is an ordinary `on-edge` part with end miters and single-hole dowel rows; `aprons.ts` is the ONE planner of Add apron
+    and Fit the apron again, and nothing about an apron is stored** (fu 480, dowelled plumb aprons; NO schema change; spec
+    `2026-11-02-sloyd-aprons-design.md` and its *Amended (build)* block). Which legs an apron joins is FOUND from the geometry every
+    time (`apronOf`), never stored. **`dowelJoints.ts` is THE dowel-joint recogniser and the SECOND exception to "holes are ignored"
+    (inv 38); `holeFaults.ts` `cutEntry` is the ONE recogniser of a bore entering through an end cut's face (inv 50).** **A project
+    without a dowel pair passes the checks byte for byte as before** (`leanFreeChecks.test.ts` pins it by sha), **and one with no bore of
+    the entering shape (`cutEntry` null for every hole) is byte for byte as before everywhere** — the one accepted change: a hand-made bore
+    of exactly that shape, once kept with an `off-flat` note, now reads clean, draws its mouth on the cut plane and prints `… deep from the
+    end cut` (inv 50); support is never granted by proximity.
+    - **The frame** (`apronFrame`, spec §3.1, §3.3): the run is `rungLine` (inv 60, the ONE run function; the apron passes its own
+      not-square sentence) at the mid-height `y_m = top − width`/2, made exactly axis-aligned; the apron is `on-edge`, unleaned, turned 0
+      (along world X) or 90 (along Z), its section the typed width (vertical) by thickness (horizontal), centred on a plane `offset` from
+      the axis points' midpoint (Add: 0; Fit again: the kept offset). **Each end cut IS the leg's entry face plane** (`rungEntryOf`,
+      toward the other leg) taken into the apron's own frame (`fromWorld`): a single-slope end miter (`kind 'miter'`, `face 'length'`,
+      `along 'width'`), with `across` (schema 25, inv 59; a positive `rise`, the direction in `from`) when the leg cants across the
+      apron, and no cut on an end no section corner is deeper than 1e-9 into (an unleaned leg: a square end). **The stored `length` is the
+      long-point distance, EXACT** (never rounded, inv 18: a rounded length would leave the cut off the face and the joint unseated), the
+      position the min side's long point; no point of the apron lies inside a leg's wood (the cut on the face within 1e-9). Refusals, in
+      order: out of reach (`rungLine`), not square, out of reach again (every corner of each end section must cross the leg's entry face
+      inside its rectangle, `faceCrossing`, AND lie on the kept side of every leg angle cut, `keptHalfSpace`: a top flush with a levelled
+      top reaches), and an end whose `across` rise would pass 1 (`apronEndTooSteep`; unreachable on any loadable lean, kept as a guard
+      and tested on a built twisted leg). On the square stool the front apron's `across` is tiny (rise ≈ 0.0146): it comes only from the
+      two tilts together.
+    - **The dowels** (spec §3.4): N stations on the centre plane, each centred in one of N equal width bands, all shifted together by a
+      stagger `s`; a centre closer than the dowel diameter `d` to the apron's top or bottom face refuses (`APRON_TOO_FEW`). **Every dowel
+      hole is its own single-hole row** (`count: 1`): a row's holes share one depth, and on a raked leg or a cut end no one depth is true of
+      N. The LEG rows come from `dowelLegRow` (inv 50: `lineEntry` and `boreRow`, the ONE bore core), along the dowel's world line into
+      the entry face, tilted to run along it on a leaning leg (no tilt key on an unleaned one), the depth in leg along the bit stored
+      EXACT, `apronTooSteep` past the ONE tilt bound. The APRON rows are square bores into its end along its length, each stored `depth`
+      its own waste run (`cutEntry`) plus the typed depth in apron, so equal in-wood depths store unequal depths.
+    - **The defaults** (spec §4; `APRON_*` constants): width 3" (75 mm), thickness 3/4" (19 mm), 2 dowels of 3/8" (10 mm), depth in apron 1"
+      (25 mm); **Top** `defaultTop`, the lower of the two legs' highest world Y (`partBounds`, the lean included) rounded DOWN to the grid;
+      **Depth in leg** `defaultLegDepth`: the deepest grid step at most 1" (25 mm) at which, on each leg, Add's bores at stagger 0 and a set
+      planned THE SAME WAY from an ADJACENT long face at the same heights are all fault-free by `holeFaults` (both adjacent faces tried,
+      a face past the tilt bound skipped; the smaller over the two legs; the cap when the frame refuses or Add's own bore is past the
+      bound; one step when none clears) — 5/16" on the stool, 9 mm metric (Amended (build) ruling C1; it overrides the plan's simpler
+      rule, which left the side aprons off-centre). The panel memoises both on the pair's signature (ruling T5c's rule).
+    - **Add apron** (`apronPlan(doc, legIds, o, keep?, except?)`, the store's `addApron`): every refusal decided before `edit()`, in order:
+      a size, diameter or depth not finite and more than zero, or a dowel count not a whole number of at least 1 (`APRON_SIZE_POSITIVE`);
+      the legs' checks (`legRefusal`, inv 60's ONE helper, with the apron's mirrored-copy sentence); the frame; too few; then for each
+      stagger shift (`keep`'s first, then 0, +g, −g, +2g, … while `|s| ≤ W/(2N) − d`): each leg bore's tilt bound; **reuse** — a planned
+      apron bore that makes a dowel pair (`isDowelPair`) with an existing row of its leg REUSES that row unless another world part
+      (outside `except`) already pairs with it (`apronTaken`: a second apron on the first), and a leg row lying on the dowel's line that the
+      planned bore would overlap by more than `TOUCH` without pairing refuses (`apronDifferentHoles`; any other meeting falls to the
+      faults and the stagger, Amended (build)); `holeFaults(…, { camPairs: false })` on each NEW leg row, judged on a trial document
+      through `mapWorld` (a Shape two legs share carries both), refusing `apronLegBoreFaulted` — a `meets-hole` tries the next shift, and
+      when none clears shift 0's sentence — then each apron row's own faults, refusing at once in the same sentence form naming the apron
+      (ruling C2). The store adds the dovetail-zone check (`holesZoneRefusal`), then ONE `edit`: the apron inserted into the legs'
+      container (`uniqueName('Apron', …)` among its parts and assemblies, inv 8; the legs' material when they share one, else the
+      default; grain along the length) and written through `mapWorld`, each leg storage target's holes once (`legsByTarget`, shared with
+      stretchers; a reused row leaves its list as it is), the apron selected, `judgeHeld()` (inv 24). One undo entry; null and nothing
+      done while exploded (inv 47) or gesturing, and for a stale id. The plan's `notes` name every other world part whose holes gained a
+      row (`<Part> got these holes too, through its link.`).
+    - **The dowel joint** (`dowelJoints.ts`, spec §5.1): a **dowel pair** is two single, blind, headless bores in no cam pair
+      (`dowelRow`) in two different world parts, of one diameter (1e-9), coaxial by `boreAlongAxis` (THE ONE coaxial test, inv 50), their
+      world bits opposite, whose MOUTH centres (`dowelMouth`: on the cut plane for an entering bore, `cutMouthT`) lie within `TOUCH`. A
+      through row takes no part. **A dowel JOINT is two or more pairs between the same two parts** (one dowel is a pivot). `dowelJoints`
+      matches in world order, each row used once, the FIRST match wins (a row claimed by a pair of parts left with one dowel stays
+      claimed), and compares only parts whose `partBounds` come within `TOUCH`. It is generic: any two parts so dowelled, by hand or by
+      Add apron, are joined. **Checks:** a dowel joint is the second kind of `partners` entry (inv 39 (d): held and grounded ONLY toward
+      the floor, any part, no coverage threshold), and nothing else — bodies stay hole-free (inv 50), so overlap, contact, footprint and
+      weight are unchanged, and the tenon-only paths (`withoutTenon`, `pairBodies`, the hint, `stands`) stay gated on `anyTenon`. A sloped
+      end cut is never a contact (inv 38). The square stool with four aprons at the defaults checks clean; one end left with one dowel
+      reports the apron unsupported.
+    - **Finding an apron** (`apronOf(world, apron)`, spec §6.2): an UNLEANED `on-edge` part whose length is level (along world X or Z),
+      whose two ends carry the same number (at least one) of dowel rows (`endRows`: single blind headless square bores on its `length`
+      face) of one diameter, each end finding an UPRIGHT leg (`legAtEnd`), two DIFFERENT parts. A leg is the first upright part in world
+      order (not the apron) with which every row of the end makes a dowel pair (`seated`); once stale, the first upright part whose world
+      bodies (`bodySpans`, the lean composed) EVERY row's axis meets by more than `TOUCH`, each axis carried from its mouth out of the
+      apron by that part's leg depth — the deepest of its candidate rows (single blind bores of the dowel diameter in no cam pair), so a
+      part with no candidate bore is no leg (Amended (build): an apron whose leg rows were all removed is a plain part). The dowel
+      fields (count, diameter, depth in leg, depth in apron), the top, the offset and the stagger are read back from its rows (§6.4). The
+      legs are listed min end first.
+    - **Fit the apron again** (`apronRefitPlan(doc, apronId)`, the store's `fitApron`; spec §6.3, §6.4): re-fits the CLOSURE — the
+      apron and every other apron using (pairing with, or, stale, found at, `usedRows`) a row a member uses, repeated, ONE member per
+      STORED apron (stretchers rulings T3d, T3e) — each through THE add plan (`apronPlan`) at its own top, section and dowels, `keep` its
+      found offset and stagger (re-searched only when the kept stagger now faults) and `except` the closure (ruling C5). A stale dowel's
+      leg row is the candidate holding no other part's dowel, not taken by an earlier dowel of the end, whose mouth is nearest the apron
+      row's mouth; two equally near (1e-9) refuse (`apronAmbiguous`). It changes ONLY each apron's `length`, `position`, end cuts (ids
+      kept by end) and dowel rows (moved in place, ids kept by end and station), and moves each used leg row IN PLACE (index and id
+      kept); a dowel with no row gets the planned one. Refusals, all before any write: an ambiguous dowel, a used row a round tenon is
+      seated in (`apronClosureDisagrees`, the apron and the tenoned part named); per member its legs' checks, the run, a run now along the
+      other world axis or reversed (`apronTurned`), then `apronPlan`'s refusals; a shared row two members plan differently (1e-9,
+      `apronClosureDisagrees`); two LINKED aprons (one Shape, inv 45) whose patches, each lowered alone into the Shape, write
+      different `length`, `angleCuts` or `holes` (1e-9, ids not compared; `apronLinkedDisagree`: `These linked aprons need different
+      lengths or end cuts: <names> — unlink them, then fit again.`) — agreeing ones write the Shape ONCE: the later keeps its FULL
+      patch (its new extents feed `lower`'s turned-box correction), its shared values the first's exactly as it sees them (the first
+      lowering resolved for it, mirror included); on raked legs a front/back pair never agrees (the compound end miters'
+      `across.from` mirrors); then, on the final rows, a hole fault on any moved leg row or member apron row. One `mapWorld` edit, one
+      undo entry, `judgeHeld()`; **a fitted apron's Fit pushes NO entry** (inv 4: an unchanged part stays the same object). `apronRefitPlan`
+      throws for a part that is not an apron; the store returns null for one first (the button shows only for a found apron).
+    - **The UI** (`panels/Apron.tsx`): the **Apron** section in the multi-selection panel when exactly two upright parts are selected,
+      beside Stretcher, inside its `EditLock` (Top, Width, Thickness, Dowels — a `CountField`, 1 to 8 —, Dowel diameter, Depth in leg,
+      Depth in apron, `Add apron`, disabled while a field is refused; the store's refusal as the alert); the apron's own panel shows
+      `Between <A> and <B>, top at <h> · <N> dowels <d> × <len> at each end` when seated (`<len>` = depth in leg + depth in apron), else
+      `No longer fits <A> and <B> — Fit the apron again.` (`role="status"`) and the button; the last Add's link notes show there (ruling
+      T5a). **Copy has ONE home, `apronText.ts`**, which imports `units` (the edge rule) and re-exports, never copies, the sentences it
+      reuses (stretchers' out of reach, containers and turned leg; `socketTooSteep`; `socketFaultWords`' words); `aprons.ts` takes only a
+      TYPE-only `Units`. A bore entering through a cut face prints `… deep from the end cut` (`holeSizeText`, inv 50).
+    - Joinery, Repair and Refine are unchanged; the design schema is byte for byte the same. Refine keeps an apron with a compound end
+      cut exactly (`hasCompoundCut`, inv 56); a rake-free apron is described to the model like any part (spec §7's check, fu 682).
+      Follow-ups 673–703.

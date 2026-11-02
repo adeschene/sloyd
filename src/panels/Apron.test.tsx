@@ -1,0 +1,159 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { vi } from 'vitest';
+import { useStore } from '../store/store';
+import { worldParts } from '../document/document';
+import type { SloydDocument } from '../document/document';
+import { squareStoolDocument } from '../document/stoolFixture';
+import { apronOf, defaultLegDepth, defaultTop } from '../document/aprons';
+import { apronLinkNote, apronStale, APRON_TOO_FEW } from '../document/apronText';
+import type { Units } from '../units/length';
+import { Properties } from './Properties';
+
+/** Aprons Task 8 (spec §4): the Apron section (two upright parts) and the apron's readout. */
+const MM: Units = { display: 'metric-mm', precision: 16 };
+const s = () => useStore.getState();
+const world = () => worldParts(s().doc);
+const id = (name: string) => world().find((b) => b.name === name)!.id;
+const aprons = () => world().filter((b) => b.name.startsWith('Apron'));
+const select = (...names: string[]) => act(() => {
+  s().selectBoard(id(names[0]!));
+  for (const n of names.slice(1)) s().toggleSelected(id(n));
+});
+const open = (doc: SloydDocument, ...names: string[]) => {
+  s().replaceDocument(doc);
+  if (names.length > 0) {
+    s().selectBoard(id(names[0]!));
+    for (const n of names.slice(1)) s().toggleSelected(id(n));
+  }
+  render(<Properties />);
+};
+// The Apron section follows the part's own fields, so its Width (also the Size panel's) is the last one.
+const input = (label: string) => screen.getAllByLabelText(label).at(-1) as HTMLInputElement;
+const heading = () => screen.queryByRole('heading', { name: 'Apron' });
+const addButton = () => screen.getByRole('button', { name: 'Add apron' });
+const legs = (a: string, b: string) => [id(a), id(b)] as [string, string];
+
+const { fitApron: realFit } = useStore.getState();
+afterEach(() => { useStore.setState({ fitApron: realFit }); vi.restoreAllMocks(); act(() => s().setExplode(0)); });
+
+describe('the Apron section (aprons spec §4)', () => {
+  it('shows for exactly two upright parts, beside Stretcher: not one, not three, not with a flat part', () => {
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    expect(heading()).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Stretcher' })).toBeInTheDocument();
+    select('Front right');
+    expect(heading()).toBeNull();
+    select('Front right', 'Front left', 'Back left');
+    expect(heading()).toBeNull();
+    select('Front right', 'Seat');
+    expect(heading()).toBeNull();
+    select('Back left', 'Back right');
+    expect(heading()).toBeInTheDocument();
+  });
+
+  it('the defaults come from defaultTop and defaultLegDepth; the rest are the spec\'s', () => {
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    const pair = legs('Front right', 'Front left');
+    const top = defaultTop(s().doc, pair);
+    const depth = defaultLegDepth(s().doc, pair, { top, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8 });
+    expect(input('Top').value).toBe('16"');
+    expect(input('Width').value).toBe('3"');
+    expect(input('Thickness').value).toBe('3/4"');
+    expect(input('Dowels').value).toBe('2');
+    expect(input('Dowel diameter').value).toBe('3/8"');
+    expect(input('Depth in apron').value).toBe('1"');
+    expect(depth).toBe(5 / 16);
+    expect(input('Depth in leg').value).toBe('5/16"');
+  });
+
+  it('a metric project\'s defaults and readout are in mm', async () => {
+    const user = userEvent.setup();
+    open({ ...squareStoolDocument(), units: MM }, 'Front right', 'Front left');
+    expect(input('Width').value).toBe('75 mm');
+    expect(input('Thickness').value).toBe('19 mm');
+    expect(input('Dowel diameter').value).toBe('10 mm');
+    expect(input('Depth in apron').value).toBe('25 mm');
+    expect(input('Top').value).toMatch(/^\d+ mm$/);
+    expect(input('Depth in leg').value).toMatch(/^\d+ mm$/);
+    await user.click(addButton());
+    expect(aprons()).toHaveLength(1);
+    expect(screen.getByText(/^Between Front left and Front right, top at \d+ mm · 2 dowels 10 mm × \d+ mm at each end$/)).toBeInTheDocument();
+  });
+
+  it('Add apron adds it at the fields\' values, one undo entry, selects it; readout and link notes show', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await user.click(addButton());
+    expect(aprons()).toHaveLength(1);
+    expect(s().past).toHaveLength(1);
+    expect(s().selectedIds).toEqual([aprons()[0]!.id]);
+    const f = apronOf(world(), aprons()[0]!)!;
+    expect(f.top).toBe(16);
+    expect(f.dowels).toBe(2);
+    expect(screen.getByRole('heading', { name: 'Apron' })).toBeInTheDocument();
+    expect(screen.getByText(/^Between .* and .*, top at 16" · 2 dowels 3\/8" × 1-5\/16" at each end$/)).toBeInTheDocument();
+    expect(screen.getByText(apronLinkNote('Back left'))).toBeInTheDocument();
+    expect(screen.getByText(apronLinkNote('Back right'))).toBeInTheDocument();
+  });
+
+  it('a refusal shows verbatim, changes nothing, and clears on a field change', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await user.clear(input('Width'));
+    await user.type(input('Width'), '1{Enter}');
+    await user.clear(input('Dowels'));
+    await user.type(input('Dowels'), '4{Enter}');
+    const before = s().doc;
+    await user.click(addButton());
+    expect(screen.getByRole('alert')).toHaveTextContent(APRON_TOO_FEW);
+    expect(s().doc).toBe(before);
+    expect(s().past).toHaveLength(0);
+    await user.clear(input('Dowels'));
+    await user.type(input('Dowels'), '2{Enter}');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Dowels is a whole number, 1 to 8: 9 and 1.5 are refused', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await user.clear(input('Dowels'));
+    await user.type(input('Dowels'), '9{Enter}');
+    expect(input('Dowels')).toHaveAttribute('aria-invalid', 'true');
+    expect(addButton()).toBeDisabled();
+  });
+});
+
+describe('the apron readout', () => {
+  it('stale after a leg edit: the sentence and Fit the apron again; Fit clears it', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await user.click(addButton());
+    expect(screen.queryByRole('button', { name: 'Fit the apron again' })).toBeNull();
+    act(() => {
+      const all = ['Front left', 'Front right', 'Back left', 'Back right'].map(id);
+      expect(s().setLean(all, { rake: 10 }, { keepSign: true })).toBeNull();
+      expect(s().levelEnds(id('Front right'))).toBeNull();
+      expect(s().levelEnds(id('Front left'))).toBeNull();
+    });
+    expect(screen.getByText(apronStale('Front left', 'Front right'))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Fit the apron again' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Fit the apron again' })).toBeNull();
+    expect(apronOf(world(), aprons()[0]!)!.seated).toBe(true);
+  });
+
+  it('a refused Fit shows the store\'s sentence as an alert', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await user.click(addButton());
+    act(() => {
+      s().setLean(['Front left', 'Front right', 'Back left', 'Back right'].map(id), { rake: 10 }, { keepSign: true });
+      s().levelEnds(id('Front right'));
+      s().levelEnds(id('Front left'));
+    });
+    useStore.setState({ fitApron: () => 'Refused for the test.' });
+    await user.click(screen.getByRole('button', { name: 'Fit the apron again' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Refused for the test.');
+  });
+});

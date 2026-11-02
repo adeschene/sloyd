@@ -234,6 +234,18 @@ export function faceCrossing(leg: Board, p: readonly number[], dir: readonly num
   return DIMENSION_ORDER.some((d) => d !== face && (local[d] < -EPS || local[d] > leg[d] + EPS)) ? null : t;
 }
 
+/** The entry of a bore along the world line `line` into `leg` toward the other end (`towardOther`): the long face nearest it
+ *  (`rungEntryOf`), the bit along `line` into the leg, and the mouth centre where `line` crosses that face. The ONE entry
+ *  and mouth of a rung socket (`rungSocketRow`) and a dowel bore (`dowelLegRow`), so the two cannot drift. A line that never
+ *  crosses the face is a caller's error: thrown (`who` names the caller). */
+function lineEntry(leg: Board, line: WorldAxis, towardOther: V3, who: string): { face: Dimension; from: CutFrom; mouth: V3; dir: V3 } {
+  const { face, from } = rungEntryOf(leg, towardOther);
+  const dir: V3 = dot(line.u, towardOther) > 0 ? [0 - line.u[0], 0 - line.u[1], 0 - line.u[2]] : line.u;
+  const t = faceCrossing(leg, line.p, dir, face, from);
+  if (t === null) throw new Error(`${who}: the line misses ${leg.id}'s ${face} ${from} face`);
+  return { face, from, dir, mouth: [line.p[0] + t * dir[0], line.p[1] + t * dir[1], line.p[2] + t * dir[2]] };
+}
+
 /**
  * The blind socket a rung's tenon needs in `leg` (stretchers spec §3.4), through the one core (`boreRow`): bored along the
  * rung's world axis `line`, entering the long face nearest `towardOther` (the direction toward the other leg,
@@ -244,14 +256,23 @@ export function faceCrossing(leg: Board, p: readonly number[], dir: readonly num
  */
 export function rungSocketRow(leg: Board, line: WorldAxis, towardOther: V3, diameter: number, tip: V3, step: number):
   Omit<HoleRow, 'id'> | string {
-  const { face, from } = rungEntryOf(leg, towardOther);
-  const dir: V3 = dot(line.u, towardOther) > 0 ? [0 - line.u[0], 0 - line.u[1], 0 - line.u[2]] : line.u;
-  const t = faceCrossing(leg, line.p, dir, face, from);
-  if (t === null) throw new Error(`rungSocketRow: the line misses ${leg.id}'s ${face} ${from} face`);
-  const mouth: V3 = [line.p[0] + t * dir[0], line.p[1] + t * dir[1], line.p[2] + t * dir[2]];
+  const { face, from, mouth, dir } = lineEntry(leg, line, towardOther, 'rungSocketRow');
   const reach = dot(sub(tip, mouth), unit(dir));
   if (reach <= 0) throw new Error(`rungSocketRow: the tip is short of ${leg.id}'s mouth`);
   const row = boreRow(leg, face, from, mouth, dir, diameter, roundUp(reach, step));
+  return withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0) ? row : socketTooSteep(leg.name);
+}
+
+/**
+ * A dowel's blind bore in `leg` (aprons spec §3.4), beside `rungSocketRow` and through the same entry and mouth
+ * (`lineEntry`) and the one core (`boreRow`): along the dowel's world line `line` into the long face nearest `towardOther`,
+ * `depth` along the bit from the mouth, stored EXACT (never rounded: the typed or default depth in the leg). A single-hole
+ * row, tilted to run along the line on a leaning leg (no tilt key on an unleaned one, Global Constraints).
+ * `socketTooSteep(leg.name)` past the ONE tilt bound; a line that never crosses the face is a caller's error: thrown.
+ */
+export function dowelLegRow(leg: Board, line: WorldAxis, towardOther: V3, diameter: number, depth: number): Omit<HoleRow, 'id'> | string {
+  const { face, from, mouth, dir } = lineEntry(leg, line, towardOther, 'dowelLegRow');
+  const row = boreRow(leg, face, from, mouth, dir, diameter, depth);
   return withinTiltBound(row.tiltAlong ?? 0, row.tiltAcross ?? 0) ? row : socketTooSteep(leg.name);
 }
 

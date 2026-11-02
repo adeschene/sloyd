@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
-import { flatDocument, migrateDocument, snapPointsFor, worldParts } from '../document/document';
+import { createBoard, createDocument, flatDocument, migrateDocument, snapPointsFor, worldParts } from '../document/document';
 import type { Board, Definition, SloydDocument } from '../document/document';
 import { checkDesign, type DesignLimits } from '../document/designCheck';
 import { tenonJoints } from '../document/tenonJoints';
 import { toWorld } from '../document/snapPoints';
 import { squareStoolDocument } from '../document/stoolFixture';
 import { refitPlan, stretcherOf, stretcherPlan, type StretcherPlan } from '../document/stretchers';
-import { STRETCHER_NOT_A_STRETCHER, STRETCHER_SIZE_POSITIVE, stretcherLinkNote, stretcherTaken } from '../document/stretcherText';
+import { STRETCHER_NOT_A_STRETCHER, STRETCHER_SIZE_POSITIVE, stretcherLinkedDisagree, stretcherLinkNote, stretcherTaken } from '../document/stretcherText';
 
 /**
  * Stretchers Task 4: the store actions. Each decides every refusal before `edit()` (the planner's), writes the plan in ONE
@@ -247,6 +247,29 @@ describe('fitStretcher (stretchers spec §6.3, §6.4)', () => {
     expect(s().doc).toEqual(before);
     s().redo();
     expect(s().doc).toEqual(after);
+  });
+
+  it('two LINKED rungs in one closure planning different lengths: refused, naming both; nothing written, no entry', () => {
+    // Posts A and C linked (C's rung reuses A's row: one closure), the rungs then linked (one Shape), B moved 1/4" and D
+    // 1/8" past B's spacing. Before the refusal this threw `applyWorldEdits: disagreeing edits to shape …`.
+    const post = (name: string, x: number, z: number) =>
+      createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, z - 0.75] });
+    setup(migrateDocument({ ...createDocument('Posts'), boards: [post('Post A', -6, 0), post('Post B', 6, 0), post('Post C', -6, 20), post('Post D', 6.125, 20)] }));
+    s().linkBoards([part('Post A').id, part('Post C').id]);
+    expect(s().addStretcher(legs('Post A', 'Post B'), 10, O.size, O.diameter)).toBeNull();
+    expect(s().addStretcher(legs('Post C', 'Post D'), 10, O.size, O.diameter)).toBeNull();
+    expect(part('Post A').holes).toHaveLength(1);
+    s().linkBoards(rungs().map((r) => r.id));
+    const pb = part('Post B');
+    expect(s().updateBoard(pb.id, { position: [pb.position[0] + 0.25, pb.position[1], pb.position[2]] })).toBeUndefined();
+    const doc = s().doc;
+    const n = s().past.length;
+    const [a, b] = rungs() as [Board, Board];
+    expect(b.shape).toBe(a.shape);
+    expect(s().fitStretcher(a.id)).toBe(stretcherLinkedDisagree(['Stretcher', 'Stretcher (1)']));
+    expect(s().fitStretcher(b.id)).toBe(stretcherLinkedDisagree(['Stretcher (1)', 'Stretcher']));
+    expect(s().doc).toBe(doc);
+    expect(s().past.length).toBe(n);
   });
 
   it('a held tape point on the rung\'s end is dropped when the re-fit moves it (inv 24)', () => {

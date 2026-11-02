@@ -17,6 +17,7 @@ import { builtDovetails, dovetailJStrips, dovetailLayout, dovetailRun, dovetailS
 import { carriesJLips } from './dovetailModel';
 import { uvDims, wasteBounds } from './curves';
 import { tenonJoints, tenonMeetsBore, withoutTenon, type TenonJoint } from './tenonJoints';
+import { dowelJoints, type DowelJoint } from './dowelJoints';
 import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../units/length';
 
 /**
@@ -47,7 +48,7 @@ import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../un
  * the other part (`LeanView`). Every unleaned pair takes the code above untouched, and a lean-free document never builds
  * the view (inv 39's PROHIBITION stands as written).
  *
- * A ROUND TENON (round tenons spec §5.2) seated in a matching bore (`tenonJoints`, the ONE exception to "holes are ignored
+ * A ROUND TENON (round tenons spec §5.2) seated in a matching bore (`tenonJoints`, the first exception to "holes are ignored
  * by every check", inv 38) is a JOINT: its round wood is not measured against its socket's part (`withoutTenon`, that pair
  * only — the shoulder still is), it connects its two parts in the grounding walk, and it holds both (`isHeld`'s clause
  * (d), joined: a full alternative to (a)–(c), for any part, leaning or not, by a partner still grounded without it). A
@@ -63,6 +64,11 @@ import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../un
  * whole depth (`contactRegions`), so neither a curved face nor the air an arch leaves is ever a contact. Its floor test reads
  * the same flat wood (`stands`, B3): a bow or a full-length arch on its bottom edge is not on the floor. A curve-free
  * document takes every path above unchanged.
+ *
+ * A DOWEL JOINT (aprons spec §5.1: two or more dowel pairs between two parts, `dowelJoints`) is the SECOND exception to
+ * "holes are ignored": it joins its two parts in `partners` beside the tenon joint — the grounding walk's `joint` and
+ * `isHeld`'s clause (d), only toward the floor — and nothing else. Bodies stay hole-free, so overlap, contact, footprint
+ * and weight do not change. A dowel-free document passes `partners` and `joint` exactly as before.
  */
 export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault' | 'curve-fault';
 export interface Violation {
@@ -292,7 +298,8 @@ function coverage(b: Box, cs: Contact[], axis: number, side: -1 | 1): number {
  * shelf up. (c) is what lets a backrest or an apron screwed to a post's face
  * pass; coverage, not two-sidedness, is what catches the workbench shelf: it
  * touched legs on BOTH ends, 19% each.
- * (d) JOINED (round tenons spec §5.2): a seated tenon joins its part and its socket's part (`partners`, either way round),
+ * (d) JOINED (round tenons spec §5.2): a seated tenon joins its part and its socket's part (`partners`, either way round;
+ * a dowel joint, aprons spec §5.1, joins its two parts the same way),
  * and either is held by the other (`without` excluded, as for every clause) — but only when that partner reaches the
  * floor without `i` (`groundedWithout(i)`, the top-face clause's own guard), so two parts never hold each other up off
  * the ground. A full alternative to (a)–(c), for any part,
@@ -769,11 +776,15 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
     ? boxesOf(doc).map((b, k) => (leaning[k] ? { name: b.name, ...partBounds(doc.boards[k]!) } as Box : b))
     : boxesOf(doc);
   const leanAt = (k: number) => anyLean && leaning[k]!;
-  // Round tenons §5.2: ONE scan. None: `joints` stays empty, `partners` and `joint` null, and every check below is as before.
+  // Round tenons §5.2: ONE scan. None: `joints` stays empty, and every tenon path below is as before.
   const anyTenon = doc.boards.some((b) => builtTenons(b).length > 0);
   const joints: TenonJoint[] = anyTenon ? tenonJoints(doc) : [];
-  const partners: number[][] | null = anyTenon ? doc.boards.map(() => []) : null;
-  for (const j of joints) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
+  // Aprons §5.1: the dowel joint, the second kind of `partners` entry (inv 39 (d)), pushed both ways as a tenon joint is.
+  // Only `partners` and `joint` widen; the tenon-only paths below (`pairBodies`, `withoutTenon`, the hint, `stands`) stay
+  // gated on `anyTenon` alone. No dowel pair and no tenon: `partners` and `joint` stay null, as before.
+  const dowels: DowelJoint[] = dowelJoints(doc);
+  const partners: number[][] | null = anyTenon || dowels.length > 0 ? doc.boards.map(() => []) : null;
+  for (const j of [...joints, ...dowels]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
   const joint = partners ? (i: number, j: number) => partners[i]!.includes(j) : null;
   const out: Violation[] = [];
 

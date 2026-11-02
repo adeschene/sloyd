@@ -1,0 +1,937 @@
+import type { AngleCut, Board, CutFrom, Dimension, HoleRow, Shape, SloydDocument } from './types';
+import type { Units } from '../units/length';
+import type { V3 } from './angleCuts';
+import { DEFAULT_MATERIAL } from './types';
+import { depthAtCross, keptHalfSpace } from './angleCuts';
+import { axisFrame, boardExtents, snapStep } from './geometry';
+import { createBoard } from './document';
+import { nextId } from './ids';
+import { uniqueName } from './names';
+import { leanMap, leans } from './lean';
+import { holeInstances, mm } from './holes';
+import { cutEntry, holeFaults } from './holeFaults';
+import { socketFaultWords } from './holeText';
+import { fromWorld, toWorld } from './snapPoints';
+import { boreAlongAxis, boreEnds, boreRow, dowelLegRow, faceCrossing, partAxis, rungEntryOf, type WorldAxis } from './legSockets';
+import { bodySpans, floorToGrid, holesKey, legRefusal, legsByTarget, rowsAgree, rungLine, type StretcherLeg } from './stretchers';
+import { dowelMouth, dowelRow, isDowelPair } from './dowelJoints';
+import { builtTenons } from './roundTenons';
+import { seatedIn } from './tenonJoints';
+import { partBounds } from './worldBounds';
+import { TOUCH } from './checkTolerances';
+import { containerAt, displayNames, parentPath, worldParts } from './tree';
+import { mapWorld, storageKey } from './treeEdit';
+import {
+  APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronEndTooSteep,
+  apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
+} from './apronText';
+
+/**
+ * Aprons (fu 480; aprons spec §3): a plumb, on-edge apron between two upright legs, leaning or not, each end cut on its leg's
+ * entry face plane and joined by dowels. Nothing new is stored: the apron is an ordinary on-edge part, unleaned, turned 0
+ * (runs along world X) or 90 (along Z), its end cuts ordinary `AngleCut`s (`kind 'miter'`, `face 'length'`, `along` the
+ * width; `across` when the leg cants across the apron, schema 25, inv 59). No → units (its sentences are `apronText.ts`');
+ * deterministic apart from the fresh ids it mints (`nextId`: the end cuts', the apron's and its rows'). The FRAME
+ * (`apronFrame`): the run, the section, the end cuts and the exact length; the ADD PLAN (`apronPlan`) builds the dowel bores
+ * on it; the finder and the re-fit build on both.
+ */
+
+/** World comparisons (Global Constraints): every number comes through one `partAxis` and the placement, ~1e-15. */
+const EPS = 1e-9;
+
+/** The apron's frame (spec §3.1, §3.3): everything about the part but its holes. */
+export interface ApronFrame {
+  /** The world axis it runs along: X (0) or Z (2). */
+  axis: 0 | 2;
+  /** Its turn: 0 along X, 90 along Z (posture `on-edge`, unleaned). */
+  rotation: 0 | 90;
+  /** Its min corner (inv 2). */
+  position: Board['position'];
+  /** The long-point distance, EXACT (never rounded, spec §3.3). */
+  length: number;
+  /** Its end cuts, the `min` end's first; none on an end square to the run (an unleaned leg). */
+  angleCuts: AngleCut[];
+  /** Each end's leg entry face (`rungEntryOf`, toward the other leg), the apron's `min` end first. */
+  entries: [{ face: Dimension; from: CutFrom }, { face: Dimension; from: CutFrom }];
+  /** The world points where the centre line at `y_m` meets each leg's entry face, the apron's `min` end first. */
+  ends: [V3, V3];
+  /** Which of the two legs passed (0 the first, 1 the second) is at each end, the apron's `min` end first. */
+  legOf: [0 | 1, 0 | 1];
+}
+
+const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+
+/** The world PRE-lean direction in which dimension `d`'s local coordinate grows (`axisFrame`, inv 44: a reversed axis runs
+ *  along the world axis's negative). */
+function dirOf(b: Board, d: Dimension): V3 {
+  const v: V3 = [0, 0, 0];
+  const frame = axisFrame(b);
+  const i = frame.findIndex((a) => a.dim === d);
+  v[i] = frame[i]!.reversed ? -1 : 1;
+  return v;
+}
+
+/** `leg`'s `face` / `from` face as a world plane `n·x = c`, `n` its unit OUTWARD normal (the lean composed, R1). On an
+ *  unleaned leg `n` is exactly a signed world axis, so a crossing on it is exact (`crossingAt`). */
+function facePlane(leg: Board, face: Dimension, from: CutFrom): { n: V3; c: number } {
+  const m = leanMap(leg);
+  const d = dirOf(leg, face);
+  const s = from === 'max' ? 1 : -1;
+  const placed: V3 = [s * d[0], s * d[1], s * d[2]];
+  const n = m ? m.applyDir(placed) : placed;
+  const on = toWorld(leg, { length: 0, width: 0, thickness: 0, [face]: from === 'max' ? leg[face] : 0 });
+  return { n: [n[0], n[1], n[2]], c: dot(n, on) };
+}
+
+/** Where the line through `q` parallel to world axis `k` crosses the plane `n·x = c`: its coordinate on `k`, solved for
+ *  that one coordinate (no running sum, so a plane square to the run gives `c` itself, exactly). */
+function crossingAt(pl: { n: V3; c: number }, q: V3, k: 0 | 2): number {
+  const o = k === 0 ? 2 : 0;
+  return (pl.c - pl.n[1] * q[1] - pl.n[o] * q[o]) / pl.n[k];
+}
+
+/** The section's four corner lines (spec §3.1): Y at the apron's bottom and top, the cross coordinate either side of the
+ *  centre plane `cc`, each a point (its coordinate on the run axis `k` is ignored). */
+function corners(k: 0 | 2, top: number, width: number, cc: number, thickness: number): V3[] {
+  const out: V3[] = [];
+  for (const y of [top - width, top]) for (const z of [cc - thickness / 2, cc + thickness / 2]) {
+    const p: V3 = [0, y, 0];
+    p[k === 0 ? 2 : 0] = z;
+    out.push(p);
+  }
+  return out;
+}
+
+/** Whether world point `p` lies on the kept side of every one of `leg`'s angle cuts (`keptHalfSpace`; its level end cuts
+ *  among them), to 1e-9: a top flush with a levelled top lies ON the plane and reaches. */
+function keptByCuts(leg: Board, p: V3): boolean {
+  const l = fromWorld(leg, p);
+  const x: V3 = [l.length, l.width, l.thickness];
+  return leg.angleCuts.every((c) => {
+    const h = keptHalfSpace(leg, c);
+    return h === null || dot(h.n, x) + h.d >= -EPS;
+  });
+}
+
+/**
+ * The apron's frame between upright legs `legA` and `legB` (spec §3.1, §3.3; Global Constraints), for a top at world Y
+ * `o.top`, a section `o.width` (vertical) × `o.thickness` (horizontal) whose centre plane sits `o.offset` along the cross
+ * axis from the axis points' midpoint (Add: 0; Fit again: the kept offset):
+ * - the run (`rungLine`, the ONE run function) at the mid-height `y_m = top − width/2`;
+ * - each end's cut plane IS the leg's entry face plane (`rungEntryOf`, toward the other leg), taken into the apron's own
+ *   frame (`fromWorld`): its depths at the four section corners, fitted as a line through the through dimension's CENTRE
+ *   along the width and, when the leg cants across the apron, an `across` slope (`levelPlan`'s form); a cut no corner is
+ *   deeper than 1e-9 into is no cut (a square end);
+ * - the stored `length` the long-point distance and the position the min side's long point, both EXACT.
+ * Refusals, in order: out of reach (the axis, `rungLine`), not square (`APRON_NOT_SQUARE`), out of reach again (every
+ * corner of each end section must cross the leg's entry face inside its rectangle, `faceCrossing`, AND lie on the kept side
+ * of every leg angle cut, `keptHalfSpace`), then an end whose `across` slope passes 1 (`apronEndTooSteep`). `names` name the
+ * legs (default their own names). `_units` is the document's: the frame does not depend on it.
+ */
+export function apronFrame(legA: Board, legB: Board, o: { top: number; width: number; thickness: number; offset: number },
+  _units: Units, names: readonly [string, string] = [legA.name, legB.name]): ApronFrame | string {
+  const legs = [legA, legB] as const;
+  const ym = o.top - o.width / 2;
+  const line = rungLine(legA, legB, ym, names, APRON_NOT_SQUARE);
+  if (typeof line === 'string') return line;
+  const k = line.axis;
+  const c = k === 0 ? 2 : 0;
+  const cc = line.p0[c] + o.offset;
+  const sec = corners(k, o.top, o.width, cc, o.thickness);
+  const centre: V3 = [0, ym, 0];
+  centre[c] = cc;
+
+  // Leg i's end: the plane, the corners' crossings (run coordinates) and the centre line's.
+  const ends = legs.map((leg, i) => {
+    const toward: V3 = [0, 0, 0];
+    toward[k] = (i === 0 ? line.p1[k] - line.p0[k] : line.p0[k] - line.p1[k]) > 0 ? 1 : -1;
+    const entry = rungEntryOf(leg, toward);
+    const pl = facePlane(leg, entry.face, entry.from);
+    const into: V3 = [0 - toward[0], 0 - toward[1], 0 - toward[2]];
+    const at = (q: V3): V3 => { const p: V3 = [q[0], q[1], q[2]]; p[k] = crossingAt(pl, q, k); return p; };
+    const reach = sec.every((q) => faceCrossing(leg, q, into, entry.face, entry.from) !== null && keptByCuts(leg, at(q)));
+    return { leg, i, entry, toward, reach, corners: reach ? sec.map(at) : [], centre: reach ? at(centre) : centre };
+  });
+  for (const e of ends) if (!e.reach) return apronOutOfReach(names[e.i]!);
+
+  // The world-min end's long point is its smallest run coordinate, the world-max end's its largest.
+  const lowFirst = ends[0]!.toward[k] > 0;
+  const [lo, hi] = lowFirst ? [ends[0]!, ends[1]!] : [ends[1]!, ends[0]!];
+  const rLo = Math.min(...lo.corners.map((p) => p[k]));
+  const rHi = Math.max(...hi.corners.map((p) => p[k]));
+  const length = rHi - rLo;
+  const position: Board['position'] = [0, o.top - o.width, 0];
+  position[k] = rLo;
+  position[c] = cc - o.thickness / 2;
+  const rotation = k === 0 ? 0 : 90;
+  const apron = createBoard({ posture: 'on-edge', rotation, length, width: o.width, thickness: o.thickness, position });
+
+  // Each end in the apron's own frame: which length end it is, and its cut from the four corners' depths.
+  const W = o.width;
+  const T = o.thickness;
+  const local = ends.map((e) => {
+    const from: CutFrom = fromWorld(apron, e.centre).length < length / 2 ? 'min' : 'max';
+    const depth = { s0t0: 0, s0t1: 0, s1t0: 0, s1t1: 0 };
+    for (const p of e.corners) {
+      const l = fromWorld(apron, p);
+      const d = from === 'min' ? l.length : length - l.length;
+      depth[`s${l.width < W / 2 ? 0 : 1}t${l.thickness < T / 2 ? 0 : 1}` as keyof typeof depth] = d;
+    }
+    return { e, from, depth };
+  });
+  const cuts: { cut: AngleCut | null; rise: number; i: number }[] = local.map(({ e, from, depth: D }) => {
+    const square = Object.values(D).every((d) => Math.abs(d) <= EPS);
+    // The depth is affine in the section (a plane): its slope across the thickness, and the centre line's depths.
+    const b = ((D.s0t1 - D.s0t0) + (D.s1t1 - D.s1t0)) / (2 * T);
+    const d0 = (D.s0t0 + D.s0t1) / 2;
+    const d1 = (D.s1t0 + D.s1t1) / 2;
+    const across = Math.abs(b) > EPS ? { rise: Math.abs(b), from: (b > 0 ? 'min' : 'max') as CutFrom } : undefined;
+    const cut: AngleCut | null = square ? null : {
+      id: nextId(), kind: 'miter', face: 'length', from, along: 'width', alongFrom: 'min', points: [[0, d0], [W, d1]],
+      ...(across ? { across } : {}),
+    };
+    return { cut, rise: square ? 0 : Math.abs(b), i: e.i };
+  });
+  for (const x of cuts) if (x.rise > 1) return apronEndTooSteep(names[x.i]!);
+
+  const order = local[0]!.from === 'min' ? [0, 1] : [1, 0];
+  const [m0, m1] = order.map((j) => local[j]!) as [typeof local[0], typeof local[0]];
+  return {
+    axis: k, rotation, position, length,
+    angleCuts: order.map((j) => cuts[j]!.cut).filter((x): x is AngleCut => x !== null),
+    entries: [m0.e.entry, m1.e.entry],
+    ends: [m0.e.centre, m1.e.centre],
+    legOf: [m0.e.i as 0 | 1, m1.e.i as 0 | 1],
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The add plan (spec §3.2, §3.4, §6.1): the apron part, its dowel bores and each leg's, the stagger, linked reuse.
+
+const metric = (u: Units) => u.display === 'metric-mm';
+/** Defaults (Global Constraints, spec §4), per the units. */
+export const APRON_WIDTH = { imperial: 3, metric: mm(75) } as const;
+export const APRON_THICKNESS = { imperial: 0.75, metric: mm(19) } as const;
+export const APRON_DOWELS = 2;
+export const APRON_DOWEL = { imperial: 3 / 8, metric: mm(10) } as const;
+export const APRON_DEPTH = { imperial: 1, metric: mm(25) } as const;
+/** The cap of `defaultLegDepth` (1", 25 mm). */
+export const APRON_LEG_DEPTH_CAP = { imperial: 1, metric: mm(25) } as const;
+const pick = (v: { imperial: number; metric: number }, u: Units) => (metric(u) ? v.metric : v.imperial);
+export const apronWidth = (u: Units) => pick(APRON_WIDTH, u);
+export const apronThickness = (u: Units) => pick(APRON_THICKNESS, u);
+export const apronDowel = (u: Units) => pick(APRON_DOWEL, u);
+export const apronDepth = (u: Units) => pick(APRON_DEPTH, u);
+
+/** `n` grid steps (`snapStep`), metric as `n / 25.4` (snapToGrid's form, so a shift or depth of k mm is what a typed k gives). */
+const steps = (n: number, u: Units) => (metric(u) ? n / 25.4 : n * snapStep(u));
+
+/** Add apron's typed values (Global Constraints, spec §4). */
+export interface ApronOptions {
+  /** The apron's top face, world Y. */
+  top: number;
+  /** Its section: `width` vertical, `thickness` horizontal. */
+  width: number;
+  thickness: number;
+  /** Dowels per end (a whole number, at least 1) and their diameter. */
+  dowels: number;
+  diameter: number;
+  /** Each leg bore's depth along the bit from its mouth; each apron bore's depth into the WOOD from its end cut. */
+  legDepth: number;
+  apronDepth: number;
+}
+
+/** The add plan (spec §3, §6.1), as `StretcherPlan`. */
+export interface ApronPlan {
+  /** The new apron as a WORLD part (a fresh stored id; `Apron` through `uniqueName` among the legs' container's parts and
+   *  assemblies, inv 8), its end cuts and one single-hole row per dowel per end: the store adds it to `container`. */
+  apron: Board;
+  /** The legs' container path: null for the root. */
+  container: string | null;
+  /** One entry per STORAGE target written, as `StretcherPlan.legs` (a reused row leaves its leg's list as it is). */
+  legs: StretcherLeg[];
+  /** One `apronLinkNote` per OTHER world part (not the two legs) whose resolved holes gain a row, world order. */
+  notes: string[];
+  /** The stations' shift from the centred bands (world Y, up positive): Add's search result, or the kept one. */
+  stagger: number;
+}
+
+/** The planned bores at one end (the apron's `min` end first): the leg, the dowels' world lines, the leg rows and the
+ *  apron rows (in-wood depth `apronDepth`, stored `depth` = the cut's waste run at the station + `apronDepth`). */
+interface EndBores { leg: Board; toward: V3; lines: WorldAxis[]; legRows: Omit<HoleRow, 'id'>[]; apronRows: HoleRow[] }
+
+/** The dowel stations' world Y at stagger `s` (spec §3.4): one centred in each of `n` equal width bands, top band first,
+ *  all shifted by `s`. */
+const stationYs = (top: number, width: number, n: number, s: number) =>
+  Array.from({ length: n }, (_, j) => top - ((j + 0.5) * width) / n + s);
+
+/** The direction (exactly ±X or ±Z) from end `i` toward the other end. */
+function towardFrom(f: ApronFrame, i: 0 | 1): V3 {
+  const v: V3 = [0, 0, 0];
+  v[f.axis] = f.ends[1 - i]![f.axis] > f.ends[i]![f.axis] ? 1 : -1;
+  return v;
+}
+
+/** Each end's bores at stagger `s`, or a refusal: the ONE tilt bound (`apronTooSteep`, naming the leg). `apron` is the
+ *  hole-free part the frame gives. */
+function boresAt(f: ApronFrame, apron: Board, legs: readonly [Board, Board], o: ApronOptions, s: number, nameOf: (b: Board) => string):
+  [EndBores, EndBores] | string {
+  const k = f.axis;
+  const c = k === 0 ? 2 : 0;
+  const u: V3 = [0, 0, 0];
+  u[k] = 1;
+  const cc = f.position[c] + o.thickness / 2;
+  const out: EndBores[] = [];
+  for (const i of [0, 1] as const) {
+    const leg = legs[f.legOf[i]]!;
+    const toward = towardFrom(f, i);
+    const from: CutFrom = i === 0 ? 'min' : 'max';
+    const cut = f.angleCuts.find((x) => x.from === from);
+    const lines: WorldAxis[] = [];
+    const legRows: Omit<HoleRow, 'id'>[] = [];
+    const apronRows: HoleRow[] = [];
+    for (const y of stationYs(o.top, o.width, o.dowels, s)) {
+      const p: V3 = [0, y, 0];
+      p[k] = f.ends[i][k];
+      p[c] = cc;
+      const line: WorldAxis = { p, u };
+      const r = dowelLegRow(leg, line, toward, o.diameter, o.legDepth);
+      if (typeof r === 'string') return apronTooSteep(nameOf(leg));
+      // The apron's bore (Global Constraints: square, `face 'length'`, `from` that end): through THE bore core (`boreRow`,
+      // inv 50), its mouth on the stock end at the station, its bit `toward` the other end; on the unleaned apron, turned 0 or
+      // 90, the bit reads back exactly along the length, so no tilt key. Its stored depth: the waste run there plus the depth
+      // in apron.
+      const l = fromWorld(apron, p);
+      const run = cut ? depthAtCross(cut, apron, l.width, o.thickness / 2) : 0;
+      const mouth = toWorld(apron, { length: from === 'min' ? 0 : apron.length, width: l.width, thickness: o.thickness / 2 });
+      const a = boreRow(apron, 'length', from, mouth, toward, o.diameter, run + o.apronDepth);
+      lines.push(line);
+      legRows.push(r);
+      apronRows.push({ ...a, id: nextId() });
+    }
+    out.push({ leg, toward, lines, legRows, apronRows });
+  }
+  return [out[0]!, out[1]!];
+}
+
+/** Whether the existing single bore `r` of `leg` lies on `line` and overlaps the planned bore `planned` (of `leg`) along it
+ *  by more than `TOUCH` (the stretchers' `enters` measure): the dowel would enter it without pairing (spec §6.1). */
+function overlapsOnLine(leg: Board, r: HoleRow, planned: HoleRow, line: WorldAxis): boolean {
+  if (r.count !== 1 || !boreAlongAxis(leg, r, line)) return false;
+  const span = (row: HoleRow) => boreEnds(leg, row).map((q) => (q[0] - line.p[0]) * line.u[0] + (q[1] - line.p[1]) * line.u[1] + (q[2] - line.p[2]) * line.u[2]);
+  const [a0, a1] = span(r) as [number, number];
+  const [b0, b1] = span(planned) as [number, number];
+  return Math.min(Math.max(a0, a1), Math.max(b0, b1)) - Math.max(Math.min(a0, a1), Math.min(b0, b1)) > TOUCH;
+}
+
+/** A refusal, and whether it is a leg bore's `meets-hole` fault (the stagger search tries the next shift on it). */
+interface Refusal { sentence: string; meets?: true }
+
+/** The stagger shifts to try (spec §3.4): `keep`'s first when given, then 0, +g, −g, +2g, −2g, … while every centre stays at
+ *  least `d` from the apron's top and bottom faces (`|s| ≤ W/(2N) − d`, to 1e-9). Empty when even 0 does not fit. */
+function shifts(o: ApronOptions, units: Units, keep?: number): number[] {
+  const limit = o.width / (2 * o.dowels) - o.diameter;
+  const fits = (s: number) => Math.abs(s) <= limit + EPS;
+  const out: number[] = keep !== undefined && fits(keep) ? [keep] : [];
+  for (let n = 0; fits(steps(n, units)); n += 1) {
+    for (const s of n === 0 ? [0] : [steps(n, units), -steps(n, units)]) if (!out.some((x) => x === s)) out.push(s);
+  }
+  return out;
+}
+
+/**
+ * Add apron's plan (aprons spec §3, §6.1) between the world parts `legIds` (`worldParts`' occurrence ids), every refusal
+ * decided here, before anything is written, in this order (Global Constraints):
+ * 1. a top, width, thickness, dowel diameter or depth not finite and more than zero, or a dowel count not a whole number of
+ *    at least 1 (`APRON_SIZE_POSITIVE`);
+ * 2. the legs' checks (`legRefusal`, the stretchers' ONE helper): a turned leg, the container, a mirrored copy
+ *    (`apronMirrored`);
+ * 3. the frame (`apronFrame`: out of reach, not square, out of reach again, end too steep);
+ * 4. too few (`APRON_TOO_FEW`): even the centred bands put a dowel centre closer than `d` to the apron's top or bottom;
+ * then for each stagger shift (`shifts`: `keep.stagger` first when given, then 0, +g, −g, …; Add's offset 0):
+ * 5. each leg bore's tilt bound (`apronTooSteep`);
+ * 6. reuse: a planned apron bore that makes a dowel pair (`isDowelPair`, THE recogniser) with an existing row of its leg
+ *    REUSES that row when the row pairs with no OTHER world part, else `apronTaken` (naming the part it pairs with); a
+ *    leg row on the dowel's line the planned leg bore would enter without pairing refuses `apronDifferentHoles`;
+ * 7. `holeFaults` (THE decider, inv 50, `{ camPairs: false }`) on each NEW leg row on the legs' final rows, written on a
+ *    trial document through `mapWorld` (so a linked leg's Shape carries both legs' rows): a fault refuses
+ *    `apronLegBoreFaulted`, except that a `meets-hole` tries the next shift; when no shift clears, shift 0's sentence.
+ * `except` (Fit again only, ruling C5): world ids never counted as the "other part" of step 6's taken check — the closure's
+ * members, whose own rows the re-fit re-plans (without it a fitted member would refuse `apronTaken` naming itself).
+ * The apron is `on-edge`, unleaned, its frame's end cuts and one single-hole row per dowel per end (`from` that end); its
+ * material the legs' when they share one, else the project default; its grain along its length (spec §3.2).
+ */
+export function apronPlan(doc: SloydDocument, legIds: [string, string], o: ApronOptions, keep?: { offset: number; stagger: number },
+  except?: ReadonlySet<string>): ApronPlan | string {
+  const sizes = [o.top, o.width, o.thickness, o.diameter, o.legDepth, o.apronDepth];
+  if (!sizes.every((v) => Number.isFinite(v) && v > 0) || !Number.isInteger(o.dowels) || o.dowels < 1) return APRON_SIZE_POSITIVE;
+  const world = worldParts(doc);
+  const legs = legIds.map((id) => {
+    const w = world.find((b) => b.id === id);
+    if (!w) throw new Error(`apronPlan: no part ${id}`);
+    return w;
+  }) as [Board, Board];
+  const names = displayNames(doc);
+  const nameOf = (b: Board) => names.get(b.id) ?? b.name;
+  const legsRefuse = legRefusal(doc, legs, nameOf, apronMirrored);
+  if (legsRefuse) return legsRefuse;
+  const container = parentPath(legs[0].id);
+
+  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: keep?.offset ?? 0 },
+    doc.units, [nameOf(legs[0]), nameOf(legs[1])]);
+  if (typeof f === 'string') return f;
+  const tries = shifts(o, doc.units, keep?.stagger);
+  if (tries.length === 0) return APRON_TOO_FEW;
+
+  const home = containerAt(doc, container)!;
+  const base = createBoard({
+    name: uniqueName('Apron', [...home.boards, ...home.instances]),
+    posture: 'on-edge', rotation: f.rotation, length: f.length, width: o.width, thickness: o.thickness, position: f.position,
+    grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
+    angleCuts: f.angleCuts,
+  });
+
+  let first: string | null = null;
+  for (const s of tries) {
+    const r = planAt(doc, world, legs, f, base, o, s, nameOf, except);
+    if (!('sentence' in r)) {
+      const before = new Map(world.map((b) => [b.id, b]));
+      const notes = r.after.filter((b) => !legIds.includes(b.id) && JSON.stringify(b.holes) !== JSON.stringify(before.get(b.id)?.holes))
+        .map((b) => apronLinkNote(nameOf(b)));
+      return { apron: r.apron, container, legs: r.legs, notes, stagger: s };
+    }
+    first ??= r.sentence;
+    if (!r.meets) return r.sentence;
+  }
+  return first!;
+}
+
+/** One stagger's plan (`apronPlan`'s steps 5–7): the apron with its rows, the legs' storage targets' full new lists, and
+ *  the world after the trial writes; or the refusal. */
+function planAt(doc: SloydDocument, world: readonly Board[], legs: readonly [Board, Board], f: ApronFrame, base: Board, o: ApronOptions,
+  s: number, nameOf: (b: Board) => string, except?: ReadonlySet<string>): { apron: Board; legs: StretcherLeg[]; after: Board[] } | Refusal {
+  const ends = boresAt(f, base, legs, o, s, nameOf);
+  if (typeof ends === 'string') return { sentence: ends };
+  const apron: Board = { ...base, holes: [...ends[0].apronRows, ...ends[1].apronRows] };
+
+  let trial = doc;
+  const placed: { legId: string; rowId: string }[] = [];
+  const written = new Set<string>();
+  for (const e of ends) {
+    for (const [j, a] of e.apronRows.entries()) {
+      const leg = e.leg;
+      const pair = leg.holes.find((r) => isDowelPair(apron, a, leg, r));
+      if (pair) {
+        // Reused unless another part's dowel is already in it (stretchers ruling TFa): a second apron on the first.
+        // `except` (Fit again, ruling C5): the closure's own aprons are never "another part".
+        const holder = world.find((b) => b.id !== leg.id && !except?.has(b.id) && b.holes.some((x) => isDowelPair(b, x, leg, pair)));
+        if (holder) return { sentence: apronTaken(nameOf(holder)) };
+        continue;
+      }
+      const row: HoleRow = { ...e.legRows[j]!, id: nextId() };
+      if (leg.holes.some((r) => overlapsOnLine(leg, r, row, e.lines[j]!))) return { sentence: apronDifferentHoles(nameOf(leg)) };
+      trial = mapWorld(trial, (ws) => ws.map((b) => (b.id === leg.id ? { ...b, holes: [...b.holes, row] } : b)));
+      placed.push({ legId: leg.id, rowId: row.id });
+      written.add(holesKey(doc, leg));
+    }
+  }
+
+  // On the legs' final rows (both ends written: a Shape two legs share carries both), each new row's faults.
+  const after = worldParts(trial);
+  for (const { legId, rowId } of placed) {
+    const leg = after.find((b) => b.id === legId)!;
+    const faults = holeFaults(leg, leg.holes.find((r) => r.id === rowId)!, { camPairs: false });
+    if (faults.length > 0) {
+      const sentence = apronLegBoreFaulted(nameOf(leg), socketFaultWords(faults[0]!));
+      return faults.some((x) => x.kind === 'meets-hole') ? { sentence, meets: true } : { sentence };
+    }
+  }
+  // Then the apron's own rows (fix round 1, ruling C2), named by the apron: no shift helps them, so a fault refuses at once.
+  for (const r of apron.holes) {
+    const faults = holeFaults(apron, r, { camPairs: false });
+    if (faults.length > 0) return { sentence: apronLegBoreFaulted(apron.name, socketFaultWords(faults[0]!)) };
+  }
+
+  return { apron, legs: legsByTarget(doc, legs, written, after), after };
+}
+
+/** The panel's default Top (Global Constraints, spec §4): the lower of the two legs' highest world Y (`partBounds`, the
+ *  lean included), rounded DOWN to the drag grid (a flush top). */
+export function defaultTop(doc: SloydDocument, legIds: [string, string]): number {
+  const world = worldParts(doc);
+  const top = Math.min(...legIds.map((id) => partBounds(world.find((b) => b.id === id)!).max[1]));
+  return floorToGrid(top, doc.units);
+}
+
+/**
+ * The panel's default Depth in leg (spec §3.4; fix round 1, ruling C1): the deepest grid step (`snapStep`; metric `k / 25.4`)
+ * at most 1" (25 mm) at which, on each of the two legs, Add's planned bores at stagger 0 (offset 0, `dowelLegRow`) and a set
+ * planned THE SAME WAY from an ADJACENT long face at the same heights — the same depth, diameter and stations, along the
+ * other horizontal world axis through the leg's own axis point at the apron's mid-height (where a centred apron between it
+ * and a symmetric neighbour runs) — are all fault-free by `holeFaults` (THE decider, inv 50, `{ camPairs: false }`), judged
+ * on the leg with only those rows. Both adjacent faces are tried (the planner does not know which neighbour the leg has); a
+ * face whose bores pass the tilt bound is skipped. The smaller over the two legs. When the frame refuses, or Add's own bore
+ * is past the tilt bound (Add refuses either way), the cap; when not even one step is clear, one step.
+ */
+export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
+  o: Pick<ApronOptions, 'top' | 'width' | 'thickness' | 'dowels' | 'diameter'>): number {
+  const units = doc.units;
+  const cap = Math.round(pick(APRON_LEG_DEPTH_CAP, units) / snapStep(units));
+  const world = worldParts(doc);
+  const legs = legIds.map((id) => world.find((b) => b.id === id)!) as [Board, Board];
+  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 }, units);
+  if (typeof f === 'string' || !Number.isInteger(o.dowels) || o.dowels < 1) return steps(cap, units);
+  const k = f.axis;
+  const c = k === 0 ? 2 : 0;
+  const ys = stationYs(o.top, o.width, o.dowels, 0);
+  const along = (axis: 0 | 2, s: 1 | -1): V3 => { const v: V3 = [0, 0, 0]; v[axis] = s; return v; };
+  let n = cap;
+  for (const i of [0, 1] as const) {
+    const leg = legs[f.legOf[i]]!;
+    const toward = towardFrom(f, i);
+    // The leg's axis point at the mid-height (`partAxis`, as `rungLine` takes it; the frame passed, so it reaches).
+    const ax = partAxis(leg);
+    const t = (o.top - o.width / 2 - ax.p[1]) / ax.u[1];
+    const at: V3 = [ax.p[0] + t * ax.u[0], 0, ax.p[2] + t * ax.u[2]];
+    // Each candidate depth: null when Add's own bore is too steep, else whether every adjacent face is clear.
+    const clear = (depth: number): boolean | null => {
+      const mine: HoleRow[] = [];
+      for (const y of ys) {
+        const p: V3 = [0, y, 0];
+        p[k] = f.ends[i][k];
+        p[c] = f.position[c] + o.thickness / 2;
+        const r = dowelLegRow(leg, { p, u: along(k, 1) }, toward, o.diameter, depth);
+        if (typeof r === 'string') return null;
+        mine.push({ ...r, id: `own${mine.length}` });
+      }
+      for (const s of [1, -1] as const) {
+        const theirs: HoleRow[] = [];
+        for (const y of ys) {
+          const p: V3 = [at[0], y, at[2]];
+          const r = dowelLegRow(leg, { p, u: along(c as 0 | 2, 1) }, along(c as 0 | 2, s), o.diameter, depth);
+          if (typeof r === 'string') break;
+          theirs.push({ ...r, id: `adj${theirs.length}` });
+        }
+        if (theirs.length < ys.length) continue;
+        const trial = { ...leg, holes: [...mine, ...theirs] };
+        if (trial.holes.some((r) => holeFaults(trial, r, { camPairs: false }).length > 0)) return false;
+      }
+      return true;
+    };
+    while (n > 1) {
+      const ok = clear(steps(n, units));
+      if (ok === null) return steps(cap, units);
+      if (ok) break;
+      n -= 1;
+    }
+  }
+  return steps(n, units);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Finding an apron's legs again (spec §6.2) and fitting it again (§6.3, §6.4). Nothing about an apron is stored: its legs
+// are found from the geometry, every time (stretchers' `stretcherOf` and `refitPlan` are the precedent).
+
+/** A found apron (spec §6.2, §6.4). */
+export interface FoundApron {
+  /** The legs, the apron's `min` end's first. */
+  legs: [Board, Board];
+  /** Its top face, world Y. */
+  top: number;
+  /** Its centre plane's signed distance from the legs' axis plane (the axis points' midpoint at its mid-height, along the
+   *  cross axis): Add's 0, or the reveal a user dragged it to. */
+  offset: number;
+  /** Each end's rows each make a dowel pair (`isDowelPair`) with a row of that end's leg. */
+  seated: boolean;
+  /** Read back from its rows: dowels per end, their diameter, the leg rows' depth (along the bit from the mouth) and the
+   *  apron rows' depth into the WOOD (stored depth less the end cut's waste run). */
+  dowels: number;
+  diameter: number;
+  legDepth: number;
+  apronDepth: number;
+  /** The stations' shift from the centred bands (world Y, up positive), read back from the `min` end's top row. */
+  stagger: number;
+}
+
+/** The apron's dowel rows at end `from`, top station first: single blind headless square bores on its `length` face. */
+function endRows(apron: Board, from: CutFrom): HoleRow[] {
+  const y = (r: HoleRow) => dowelMouth(apron, r).m[1];
+  return apron.holes.filter((r) => r.face === 'length' && r.from === from && dowelRow(apron, r) && r.tiltAlong === undefined && r.tiltAcross === undefined)
+    .map((r) => ({ r, y: y(r) })).sort((p, q) => q.y - p.y).map((p) => p.r);
+}
+
+/** A leg's rows that a stale dowel of diameter `d` could be in: single blind headless bores in no cam pair (`dowelRow`) of
+ *  that diameter (to 1e-9). */
+const candidates = (leg: Board, d: number) => leg.holes.filter((r) => dowelRow(leg, r) && Math.abs(r.diameter - d) <= EPS);
+
+/**
+ * The leg at one end of `apron` (spec §6.2): the first UPRIGHT part in world order, other than the apron, with which every
+ * one of the end's rows makes a dowel pair (`isDowelPair`; seated); once stale, the first upright part whose world bodies
+ * (`bodySpans`, the lean composed, R1) EVERY row's axis meets by more than `TOUCH` (stretchers ruling T3c's measure), each
+ * axis carried from its mouth (the cut-plane mouth, `dowelMouth`) OUT of the apron by that part's leg depth — the deepest of
+ * its candidate rows (`candidates`; this finder's one reach: the leg depth is read off the leg, so a part with no candidate
+ * bore is no leg). Null when none.
+ */
+function legAtEnd(world: readonly Board[], apron: Board, rows: readonly HoleRow[]): { leg: Board; seated: boolean } | null {
+  const uprights = world.filter((b) => b.id !== apron.id && b.posture === 'upright');
+  const seated = uprights.find((b) => rows.every((a) => b.holes.some((r) => isDowelPair(apron, a, b, r))));
+  if (seated) return { leg: seated, seated: true };
+  const d = rows[0]!.diameter;
+  for (const b of uprights) {
+    const rs = candidates(b, d);
+    if (rs.length === 0) continue;
+    const reach = Math.max(...rs.map((r) => r.depth as number));
+    const meets = rows.every((a) => {
+      const { m, u } = dowelMouth(apron, a);
+      const out: V3 = [0 - u[0], 0 - u[1], 0 - u[2]];
+      return bodySpans(b, m, out).some(([lo, hi]) => Math.min(reach, hi) - Math.max(0, lo) > TOUCH);
+    });
+    if (meets) return { leg: b, seated: false };
+  }
+  return null;
+}
+
+/** The world part other than `apron`, `except`'s and the leg itself already holding a dowel in row `r` of `leg` (a dowel
+ *  pair with it), or undefined: stretchers' `holderOf` for dowels (review M-3: never another part's row). */
+const dowelHolder = (world: readonly Board[], leg: Board, r: HoleRow, except: ReadonlySet<string>) =>
+  world.find((b) => !except.has(b.id) && b.id !== leg.id && b.holes.some((x) => isDowelPair(b, x, leg, r)));
+
+/**
+ * The leg row each of `rows` (one end of `apron`, top first) uses in `leg` (spec §6.2): the row it pairs with; once stale,
+ * the candidate (`candidates`) holding no other part's dowel (`dowelHolder`) and not already taken by an earlier dowel of
+ * this end, whose mouth is nearest the apron row's mouth (`dowelMouth`, mouth centre to mouth centre) — `{ tied }` when
+ * two are equally near (to 1e-9: a hand-made duplicate needs a human), null when none is left (a new row is bored).
+ */
+function usedRows(world: readonly Board[], apron: Board, rows: readonly HoleRow[], leg: Board, except: ReadonlySet<string>):
+  (HoleRow | null | { tied: HoleRow[] })[] {
+  const taken = new Set<string>();
+  return rows.map((a) => {
+    const paired = leg.holes.find((r) => isDowelPair(apron, a, leg, r));
+    if (paired) { taken.add(paired.id); return paired; }
+    const m = dowelMouth(apron, a).m;
+    const near = candidates(leg, a.diameter).filter((r) => !taken.has(r.id) && !dowelHolder(world, leg, r, except))
+      .map((r) => { const q = dowelMouth(leg, r).m; return { r, d: Math.hypot(q[0] - m[0], q[1] - m[1], q[2] - m[2]) }; })
+      .sort((p, q) => p.d - q.d);
+    if (near.length === 0) return null;
+    const tied = near.filter((n) => n.d - near[0]!.d <= EPS);
+    if (tied.length > 1) return { tied: tied.map((n) => n.r) };
+    taken.add(near[0]!.r.id);
+    return near[0]!.r;
+  });
+}
+
+/** The world axis (X 0, Z 2) a level part's length runs along, or null when its length is not horizontal. */
+function levelAxisOf(b: Board): 0 | 2 | null {
+  const { u } = partAxis(b);
+  if (u[1] !== 0) return null;
+  return u[0] !== 0 ? 0 : 2;
+}
+
+/** Where `leg`'s axis (`partAxis`) crosses world `y` (the infinite line; `rungLine` judges the reach). */
+function axisPointAt(leg: Board, y: number): V3 {
+  const { p, u } = partAxis(leg);
+  const t = (y - p[1]) / u[1];
+  return [p[0] + t * u[0], y, p[2] + t * u[2]];
+}
+
+/**
+ * `apron` as an apron (spec §6.2), or null: non-null only for an UNLEANED `on-edge` part whose length is level (along world X
+ * or Z), whose two ends carry the same number (at least one) of dowel rows (`endRows`) of one diameter, and whose two ends
+ * each find an upright leg (`legAtEnd`), two DIFFERENT parts. `seated` when both ends are; otherwise it is stale (the
+ * panel's note and Fit again). The dowel fields are read back from its rows (§6.4): the leg depth from the leg row the
+ * `min` end's top dowel uses (`usedRows`; on a tie the first), the depth in apron from that dowel's own row.
+ */
+export function apronOf(world: readonly Board[], apron: Board): FoundApron | null {
+  if (apron.posture !== 'on-edge' || leans(apron)) return null;
+  const k = levelAxisOf(apron);
+  if (k === null) return null;
+  const rows = [endRows(apron, 'min'), endRows(apron, 'max')] as const;
+  const n = rows[0].length;
+  if (n === 0 || rows[1].length !== n) return null;
+  const d = rows[0][0]!.diameter;
+  if (![...rows[0], ...rows[1]].every((r) => Math.abs(r.diameter - d) <= EPS)) return null;
+  const a = legAtEnd(world, apron, rows[0]);
+  const b = legAtEnd(world, apron, rows[1]);
+  if (!a || !b || a.leg.id === b.leg.id) return null;
+
+  const e = boardExtents(apron);
+  const c = k === 0 ? 2 : 0;
+  const width = e[1];
+  const top = apron.position[1] + width;
+  const ym = top - width / 2;
+  const offset = apron.position[c] + e[c] / 2 - (axisPointAt(a.leg, ym)[c] + axisPointAt(b.leg, ym)[c]) / 2;
+  const first = rows[0][0]!;
+  const used = usedRows(world, apron, [first], a.leg, new Set([apron.id]))[0];
+  const legRow = used && 'tied' in used ? used.tied[0]! : used;
+  if (!legRow) return null;
+  const inWood = (first.depth as number) - (cutEntry(apron, holeInstances(apron, first)[0]!)?.run ?? 0);
+  const stagger = dowelMouth(apron, first).m[1] - (top - width / (2 * n));
+  return {
+    legs: [a.leg, b.leg], top, offset, seated: a.seated && b.seated, dowels: n, diameter: d,
+    legDepth: legRow.depth as number, apronDepth: inWood, stagger,
+  };
+}
+
+/** Fit the apron again's plan (spec §6.3, §6.4), as stretchers' `RefitPlan`. */
+export interface ApronRefitPlan {
+  /** One entry per STORED apron in the closure (another placement of its definition follows through the write-back; ruling
+   *  T3d), the selected one first, then in the order found: its WORLD id and the fields it changes (`length`, `position`,
+   *  `angleCuts` — its end cuts' ids kept by end — and `holes`, each dowel row moved in place, its index and id kept). A
+   *  value within 1e-9 of the stored one is the stored one, so a fitted apron's patch equals its current values. A later
+   *  member on the SAME Shape as an earlier one (linked aprons, inv 45) carries the earlier member's shared values exactly
+   *  (as it sees them), so the Shape is written once. */
+  aprons: { id: string; patch: Partial<Board> }[];
+  /** One entry per STORAGE target whose rows move, as `StretcherPlan.legs`: a world leg standing for it and that world
+   *  part's FULL new hole list in its own frame, each moved row in place (its index and id kept). */
+  legs: StretcherLeg[];
+}
+
+/** A closure member: the apron, what was found, its dowel rows by end (top first) and the leg row each uses (null: none). */
+interface ApronMember { apron: Board; found: FoundApron; rows: [HoleRow[], HoleRow[]]; used: [(HoleRow | null)[], (HoleRow | null)[]]; stale: string[] }
+
+/** An end cut of an apron (its frame's kind): a `face 'length'` miter. Every other angle cut is kept as it is. */
+const isEndCut = (c: AngleCut) => c.kind === 'miter' && c.face === 'length';
+
+/** Whether two end cuts agree: every flag exactly, every number to 1e-9. */
+function cutsAgree(a: AngleCut, b: AngleCut): boolean {
+  const flags = (c: AngleCut) => JSON.stringify([c.kind, c.face, c.from, c.along, c.alongFrom, c.across?.from ?? null, c.points.length]);
+  if (flags(a) !== flags(b)) return false;
+  const na = [...a.points.flat(), a.across?.rise ?? 0];
+  const nb = [...b.points.flat(), b.across?.rise ?? 0];
+  return na.every((v, i) => Math.abs(v - nb[i]!) <= EPS);
+}
+
+/** Whether two lowerings of one Shape agree on what a re-fit writes (`length`, `angleCuts`, `holes`): in order, every flag
+ *  exactly and every number to 1e-9 (`cutsAgree`, `rowsAgree`). Ids are not compared: only the first lowering is written,
+ *  and a newly cut end carries a freshly minted id in each member's plan. */
+function sharedPlansAgree(a: Shape, b: Shape): boolean {
+  return Math.abs(a.length - b.length) <= EPS
+    && a.angleCuts.length === b.angleCuts.length && a.angleCuts.every((c, i) => c === b.angleCuts[i] || cutsAgree(c, b.angleCuts[i]!))
+    && a.holes.length === b.holes.length && a.holes.every((r, i) => r === b.holes[i] || rowsAgree(r, b.holes[i]!));
+}
+
+/**
+ * Fit the apron again (spec §6.3, §6.4): the CLOSURE of the world apron `apronId` (which must be an apron, `apronOf`; thrown
+ * otherwise — the button shows only for one) — the apron itself, every other apron that uses (pairs with, or, stale, found
+ * at, `usedRows`) a row a member uses, and so on (ruling T3e), a linked leg's rows being SHARED (inv 45), ONE member per
+ * STORED apron (ruling T3d) — each re-planned through THE add plan (`apronPlan`) with its own top, section and dowels and
+ * `keep` = its found offset and stagger (the stagger re-searched only when the kept one now faults, `apronPlan`'s own
+ * search), and `except` = the closure (ruling C5: a member's rows are not "another part"). Each plan is made on the document
+ * with every row a member uses STALE removed (the rows about to move; a row still paired stays and is reused), so the old
+ * position never faults the new one. A re-fit changes only each apron's length, position, end cuts (ids kept by end) and
+ * dowel rows (moved in place, ids kept by end and station), and moves each used leg row IN PLACE (index and id kept); a
+ * dowel with no row gets the planned one, appended. Every refusal is decided before anything is written, in this order:
+ * a dowel that could be in two rows (`apronAmbiguous`), or a used row a round tenon is seated in (`apronClosureDisagrees`,
+ * the apron and the tenoned part named), found as the closure grows; then each member in closure order — its legs' checks,
+ * the run (`rungLine`), a run now along the other world axis or reversed along it (`apronTurned`), then `apronPlan`'s own
+ * refusals; then the shared rows: one planned by two members must agree to 1e-9 (`apronClosureDisagrees`, both named);
+ * then two members on ONE Shape (linked aprons, inv 45): what each writes to it (`length`, `angleCuts`, `holes`, lowered into
+ * the Shape) must agree to 1e-9 (`apronLinkedDisagree`, both named), and is then written once; then, on the final rows,
+ * a hole fault on any moved leg row or member apron row (`apronLegBoreFaulted`).
+ */
+export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitPlan | string {
+  const world = worldParts(doc);
+  const names = displayNames(doc);
+  const nameOf = (b: Board) => names.get(b.id) ?? b.name;
+  const keyOf = (leg: Board, row: HoleRow) => `${holesKey(doc, leg)}#${row.id}`;
+  const storedOf = (b: Board) => storageKey(doc, b.id) ?? b.id;
+
+  // The closure. A candidate's rows are resolved once (excepting only itself; the closure is not known yet); a tie or a
+  // tenon-held row refuses only an apron that joins.
+  type Candidate = { m: ApronMember; keys: string[] } | { refusal: string; keys: string[] };
+  const memberOf = (apron: Board): Candidate | null => {
+    const f = apronOf(world, apron);
+    if (!f) return null;
+    const rows: [HoleRow[], HoleRow[]] = [endRows(apron, 'min'), endRows(apron, 'max')];
+    const used: [(HoleRow | null)[], (HoleRow | null)[]] = [[], []];
+    const keys: string[] = [];
+    const stale: string[] = [];
+    let refusal: string | null = null;
+    for (const i of [0, 1] as const) {
+      const leg = f.legs[i];
+      for (const [j, r] of usedRows(world, apron, rows[i], leg, new Set([apron.id])).entries()) {
+        if (r && 'tied' in r) {
+          refusal ??= apronAmbiguous(nameOf(leg));
+          keys.push(...r.tied.map((x) => keyOf(leg, x)));
+          used[i].push(null);
+          continue;
+        }
+        if (r) {
+          keys.push(keyOf(leg, r));
+          if (!isDowelPair(apron, rows[i][j]!, leg, r)) stale.push(keyOf(leg, r));
+          // A dowel and a round tenon in one bore: out of reach (the closure sentence, the two parts named).
+          const tenoned = world.find((t) => builtTenons(t).some((x) => seatedIn(t, x, leg, r)));
+          if (tenoned) refusal ??= apronClosureDisagrees([nameOf(apron), nameOf(tenoned)]);
+        }
+        used[i].push(r);
+      }
+    }
+    return refusal ? { refusal, keys } : { m: { apron, found: f, rows, used, stale }, keys };
+  };
+  const apron0 = world.find((b) => b.id === apronId);
+  const first = apron0 ? memberOf(apron0) : null;
+  if (!first) throw new Error(`apronRefitPlan: ${apronId} is not an apron`);
+  const pool = new Map(world.filter((b) => b.id !== apronId && b.posture === 'on-edge' && b.holes.length > 0).map((b) => [b.id, b]));
+  const members: ApronMember[] = [];
+  const usedKeys = new Set<string>();
+  const stored = new Set<string>();
+  const join = (c: Candidate): string | null => {
+    if ('refusal' in c) return c.refusal;
+    for (const key of c.keys) usedKeys.add(key);
+    const sk = storedOf(c.m.apron);
+    if (stored.has(sk)) return null;
+    stored.add(sk);
+    members.push(c.m);
+    return null;
+  };
+  const r0 = join(first);
+  if (r0) return r0;
+  const memo = new Map<string, Candidate | null>();
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [id, b] of pool) {
+      if (!memo.has(id)) memo.set(id, memberOf(b));
+      const c = memo.get(id)!;
+      if (!c || !c.keys.some((key) => usedKeys.has(key))) continue;
+      pool.delete(id);
+      const r = join(c);
+      if (r) return r;
+      grew = true;
+    }
+  }
+
+  // Every placement of a member is "the closure" to the taken check (ruling C5).
+  const except = new Set(world.filter((b) => stored.has(storedOf(b))).map((b) => b.id));
+  // The rows about to move (used STALE by any member) leave the planning document; once per storage target.
+  const staleKeys = new Set(members.flatMap((m) => m.stale));
+  let base = doc;
+  const cleared = new Set<string>();
+  for (const leg of world) {
+    const target = holesKey(doc, leg);
+    if (cleared.has(target) || !leg.holes.some((r) => staleKeys.has(keyOf(leg, r)))) continue;
+    cleared.add(target);
+    base = mapWorld(base, (ws) => ws.map((b) => (b.id === leg.id ? { ...b, holes: b.holes.filter((r) => !staleKeys.has(keyOf(leg, r))) } : b)));
+  }
+
+  // Each member re-planned on its own.
+  interface Planned { m: ApronMember; plan: ApronPlan; after: Board[] }
+  const planned: Planned[] = [];
+  for (const m of members) {
+    const { apron, found: f } = m;
+    const legs = f.legs;
+    const legsRefuse = legRefusal(doc, legs, nameOf, apronMirrored);
+    if (legsRefuse) return legsRefuse;
+    const line = rungLine(legs[0], legs[1], f.top - boardExtents(apron)[1] / 2, [nameOf(legs[0]), nameOf(legs[1])], APRON_NOT_SQUARE);
+    if (typeof line === 'string') return line;
+    // The frame turns 0 along X, 90 along Z, its min end at the world min: any other stored turn now runs the other way
+    // (an axis swing, or the apron reversed along its run, stretchers' `endsFacing`).
+    if ((line.axis === 0 ? 0 : 90) !== apron.rotation) return apronTurned(nameOf(apron));
+    const e = boardExtents(apron);
+    const o: ApronOptions = {
+      top: f.top, width: e[1], thickness: e[line.axis === 0 ? 2 : 0], dowels: f.dowels, diameter: f.diameter,
+      legDepth: f.legDepth, apronDepth: f.apronDepth,
+    };
+    const plan = apronPlan(base, [legs[0].id, legs[1].id], o, { offset: f.offset, stagger: f.stagger }, except);
+    if (typeof plan === 'string') return plan;
+    let after = base;
+    for (const l of plan.legs) after = mapWorld(after, (ws) => ws.map((b) => (b.id === l.id ? { ...b, holes: l.holes } : b)));
+    planned.push({ m, plan, after: worldParts(after) });
+  }
+
+  // The leg rows, written on a trial document through `mapWorld` (lowered to each storage target in its own frame), each
+  // used row replaced IN PLACE; a row two members plan is compared in the second member's leg, after the first's write.
+  let trial = doc;
+  const writer = new Map<string, Planned>();
+  const firstLeg = new Map<string, string>();
+  const placed: { legId: string; rowId: string }[] = [];
+  const patches: { id: string; patch: Partial<Board> }[] = [];
+  for (const p of planned) {
+    const { apron } = p.m;
+    const newRows = [endRows(p.plan.apron, 'min'), endRows(p.plan.apron, 'max')] as const;
+    for (const i of [0, 1] as const) {
+      for (const [j, a] of newRows[i].entries()) {
+        const legAfter = p.after.find((b) => b.id === p.m.found.legs[i].id)!;
+        const planRow = legAfter.holes.find((r) => isDowelPair(p.plan.apron, a, legAfter, r));
+        if (!planRow) throw new Error('apronRefitPlan: a planned dowel has no leg row');
+        const leg = worldParts(trial).find((b) => b.id === legAfter.id)!;
+        const old = p.m.used[i][j] ?? null;
+        const now = old ? leg.holes.find((r) => r.id === old.id) : undefined;
+        const row: HoleRow = now && rowsAgree(now, planRow) ? now : { ...planRow, id: old?.id ?? planRow.id };
+        const key = keyOf(leg, row);
+        const by = writer.get(key);
+        if (by && by !== p) {
+          if (!rowsAgree(leg.holes.find((r) => r.id === row.id)!, planRow)) return apronClosureDisagrees([nameOf(by.m.apron), nameOf(apron)]);
+        } else if (!by) {
+          writer.set(key, p);
+          if (!firstLeg.has(holesKey(doc, leg))) firstLeg.set(holesKey(doc, leg), leg.id);
+          trial = mapWorld(trial, (ws) => ws.map((b) => (b.id !== leg.id ? b
+            : { ...b, holes: old ? b.holes.map((r) => (r.id === old.id ? row : r)) : [...b.holes, row] })));
+        }
+        placed.push({ legId: leg.id, rowId: row.id });
+      }
+    }
+
+    // The apron's patch: its stored values kept within 1e-9; end cuts' ids kept by end, dowel rows' by end and station.
+    const keep = (v: number, s: number) => (Math.abs(v - s) <= EPS ? s : v);
+    const length = keep(p.plan.apron.length, apron.length);
+    const position: Board['position'] = [0, 1, 2].map((q) => keep(p.plan.apron.position[q]!, apron.position[q]!)) as Board['position'];
+    // In the stored order: each end cut replaced in place by its end's planned one (its id kept; the stored object when they
+    // agree), or dropped when that end is now square; every other angle cut kept; an end newly cut appended.
+    const plannedAt = (from: CutFrom) => p.plan.apron.angleCuts.find((c) => c.from === from);
+    const angleCuts: AngleCut[] = [];
+    for (const c of apron.angleCuts) {
+      if (!isEndCut(c)) { angleCuts.push(c); continue; }
+      const q = plannedAt(c.from as CutFrom);
+      if (q) angleCuts.push(cutsAgree(c, q) ? c : { ...q, id: c.id });
+    }
+    for (const q of p.plan.apron.angleCuts) if (!apron.angleCuts.some((c) => isEndCut(c) && c.from === q.from)) angleCuts.push(q);
+    const swap = new Map<string, HoleRow>();
+    for (const i of [0, 1] as const) {
+      for (const [j, a] of newRows[i].entries()) {
+        const was = p.m.rows[i][j];
+        if (was) swap.set(was.id, rowsAgree(was, a) ? was : { ...a, id: was.id });
+      }
+    }
+    const holes = apron.holes.map((r) => swap.get(r.id) ?? r);
+    patches.push({ id: apron.id, patch: { length, position, angleCuts, holes } });
+  }
+
+  // Two members on ONE Shape (linked aprons, inv 45): each patch lowered ALONE into the Shape (the write-back's own lowering,
+  // so a mirrored user is compared in the Shape's hand); different shared values refuse (both named). Agreeing ones are written
+  // once: the later member keeps its FULL patch (its new extents are what the write-back's `lower` corrects a turned box's corner
+  // offset by), its shared values replaced by the first member's EXACTLY as the later member sees them (the first lowering,
+  // resolved for the later member: its own `mirrored` flag and chain applied), so the two shared edits are bit-identical.
+  const onShape = new Map<string, { apron: Board; shape: Shape; doc: SloydDocument }>();
+  for (const q of patches) {
+    const a = world.find((b) => b.id === q.id)!;
+    if (a.shape === undefined) continue;
+    const lowered = mapWorld(trial, (ws) => ws.map((b) => (b.id === q.id ? { ...b, ...q.patch } : b)));
+    const shape = lowered.shapes.find((s) => s.id === a.shape)!;
+    const prior = onShape.get(a.shape);
+    if (!prior) { onShape.set(a.shape, { apron: a, shape, doc: lowered }); continue; }
+    if (!sharedPlansAgree(prior.shape, shape)) return apronLinkedDisagree([nameOf(prior.apron), nameOf(a)]);
+    const seen = worldParts(prior.doc).find((b) => b.id === q.id)!;
+    q.patch = { ...q.patch, length: seen.length, angleCuts: seen.angleCuts, holes: seen.holes };
+  }
+
+  // On the final rows: every moved leg row's faults, then each member apron's dowel rows'.
+  const after = worldParts(mapWorld(trial, (ws) => ws.map((b) => {
+    const q = patches.find((x) => x.id === b.id);
+    return q ? { ...b, ...q.patch } : b;
+  })));
+  for (const { legId, rowId } of placed) {
+    const leg = after.find((b) => b.id === legId)!;
+    const faults = holeFaults(leg, leg.holes.find((r) => r.id === rowId)!, { camPairs: false });
+    if (faults.length > 0) return apronLegBoreFaulted(nameOf(leg), socketFaultWords(faults[0]!));
+  }
+  for (const q of patches) {
+    const a = after.find((b) => b.id === q.id)!;
+    for (const r of [...endRows(a, 'min'), ...endRows(a, 'max')]) {
+      const faults = holeFaults(a, r, { camPairs: false });
+      if (faults.length > 0) return apronLegBoreFaulted(nameOf(a), socketFaultWords(faults[0]!));
+    }
+  }
+
+  const legsOut: StretcherLeg[] = [...firstLeg.values()].map((id) => ({ id, holes: after.find((b) => b.id === id)!.holes }));
+  return { aprons: patches, legs: legsOut };
+}

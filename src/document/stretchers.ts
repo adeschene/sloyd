@@ -14,7 +14,7 @@ import { socketFaultWords } from './holeText';
 import { worldBodies } from './drawing';
 import { toWorld } from './snapPoints';
 import { boreAlongAxis, boreEnds, faceCrossing, partAxis, rungEntryOf, rungSocketRow, socketTooSteep, type WorldAxis } from './legSockets';
-import { builtTenons, shoulderAt, tenonAt, tenonFaults, tenonsOf, tenonStep, withTenons } from './roundTenons';
+import { builtTenons, shoulderAt, TENON_FIELDS, tenonAt, tenonFaults, tenonsOf, tenonStep, withTenons } from './roundTenons';
 import { tenonFaultText } from './tenonText';
 import { seatedIn } from './tenonJoints';
 import { TOUCH } from './checkTolerances';
@@ -22,7 +22,7 @@ import { containerAt, displayNames, instancesOn, parentPath, worldParts } from '
 import { mapWorld, storageKey } from './treeEdit';
 import {
   STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees,
-  stretcherDifferentSocket, stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherSocketFaulted, stretcherTaken,
+  stretcherDifferentSocket, stretcherLinkedDisagree, stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherSocketFaulted, stretcherTaken,
   stretcherTurned, stretcherTurnedLeg,
 } from './stretcherText';
 
@@ -48,7 +48,7 @@ export const rungTenon = (u: Units) => (metric(u) ? RUNG_TENON.metric : RUNG_TEN
 
 /** `v` rounded DOWN to the drag grid (`snapStep`; spec §3.3), with `roundUp`'s tolerance so a value a hair under a grid
  *  point keeps it. Metric as `k / 25.4` (snapToGrid's form, so the stored length is what a typed `k` mm gives). */
-function floorToGrid(v: number, units: Units): number {
+export function floorToGrid(v: number, units: Units): number {
   return metric(units) ? Math.floor(v * 25.4 + EPS) / 25.4 : Math.floor(v / snapStep(units) + EPS) * snapStep(units);
 }
 
@@ -89,16 +89,18 @@ export interface RungLine { p0: V3; p1: V3; axis: 0 | 2 }
  * `y = h`, which must differ in exactly one of X and Z (to 1e-6), made exactly axis-aligned (the cross coordinate their
  * midpoint, Y = h), so both sockets are bored along one exact line and the joints seat at 1e-9 by construction. Refusals:
  * a leg whose axis does not reach `h` (strictly inside, `stretcherOutOfReach`, named by `names` or the part's own name),
- * then the not-square sentence.
+ * then the not-square sentence (`notSquare`: the stretcher's by default; an apron passes its own, aprons spec §3.1 — the
+ * run is ONE function).
  */
-export function rungLine(a: Board, b: Board, h: number, names: readonly [string, string] = [a.name, b.name]): RungLine | string {
+export function rungLine(a: Board, b: Board, h: number, names: readonly [string, string] = [a.name, b.name],
+  notSquare: string = STRETCHER_NOT_SQUARE): RungLine | string {
   const pa = axisAt(a, h);
   if (!pa) return stretcherOutOfReach(names[0]);
   const pb = axisAt(b, h);
   if (!pb) return stretcherOutOfReach(names[1]);
   const dx = Math.abs(pa[0] - pb[0]) > SQUARE_EPS;
   const dz = Math.abs(pa[2] - pb[2]) > SQUARE_EPS;
-  if (dx === dz) return STRETCHER_NOT_SQUARE;
+  if (dx === dz) return notSquare;
   const axis = dx ? 0 : 2;
   const c = axis === 0 ? 2 : 0;
   const mid = (pa[c] + pb[c]) / 2;
@@ -139,7 +141,7 @@ function cornerOffsets(w: V3, s: Section): V3[] {
 /** Along the line `q(s) = q0 + s·w`, the interval `[lo, hi]` of `s` inside each of `leg`'s world bodies that it meets
  *  (`worldBodies`: the leaned bodies, R1, each convex — a box, or inside half-spaces `m·x + c ≥ 0`). The ONE line-vs-body
  *  clip: `exitAlong` (the shoulder station) and `rungLegAt` (the finder) both read it. */
-function bodySpans(leg: Board, q0: V3, w: V3): [number, number][] {
+export function bodySpans(leg: Board, q0: V3, w: V3): [number, number][] {
   const out: [number, number][] = [];
   for (const body of worldBodies(leg)) {
     let lo = -Infinity;
@@ -266,8 +268,10 @@ function holderOf(world: readonly Board[], leg: Board, r: HoleRow, except: strin
 }
 
 /** The checks on the two legs before any geometry, in order (spec Amended S1, §3.2): a leg leaning TURNED with a non-zero
- *  twist (first), the legs' container, a leg reached through a mirrored instance. Add stretcher and Fit again share them. */
-function legRefusal(doc: SloydDocument, legs: readonly [Board, Board], nameOf: (b: Board) => string): string | null {
+ *  twist (first), the legs' container, a leg reached through a mirrored instance (`mirrored`: the stretcher's sentence by
+ *  default; an apron passes its own, aprons spec §3.1). Add stretcher, Fit again and Add apron share them. */
+export function legRefusal(doc: SloydDocument, legs: readonly [Board, Board], nameOf: (b: Board) => string,
+  mirrored: (leg: string) => string = stretcherMirrored): string | null {
   // A leg leaning TURNED with a non-zero twist is turned about its length (spec Amended S1): checked first.
   const turned = legs.find(turnedLeg);
   if (turned) return stretcherTurnedLeg(nameOf(turned));
@@ -275,7 +279,7 @@ function legRefusal(doc: SloydDocument, legs: readonly [Board, Board], nameOf: (
   if (parentPath(legs[1].id) !== container) return STRETCHER_CONTAINERS;
   // "Reached through a mirrored instance": any instance on the chain, not the parity (two mirrors are still mirrors).
   const throughMirror = container === null ? false : (instancesOn(doc, container) ?? []).some((i) => i.mirrored === true);
-  if (throughMirror) return stretcherMirrored(nameOf(legs[0]));
+  if (throughMirror) return mirrored(nameOf(legs[0]));
   return null;
 }
 
@@ -337,7 +341,23 @@ function socketFor(leg: Board, line: RungLine, atStart: boolean, diameter: numbe
 
 /** The storage target a world part's holes are written to (a Shape, inv 45, or the stored part every placement of a
  *  definition shares). */
-const holesKey = (doc: SloydDocument, b: Board) => (b.shape !== undefined ? `shape:${b.shape}` : `part:${storageKey(doc, b.id) ?? b.id}`);
+export const holesKey = (doc: SloydDocument, b: Board) => (b.shape !== undefined ? `shape:${b.shape}` : `part:${storageKey(doc, b.id) ?? b.id}`);
+
+/** A plan's `legs` (`StretcherPlan.legs`, `ApronPlan.legs`): one entry per STORAGE target (`holesKey`) of the selected world
+ *  `legs`, in leg order, standing for it the first leg that has it — its FULL hole list in `after` (the world after the
+ *  plan's trial writes) when the plan wrote that target (`written`), else its list unchanged (a reused row). The ONE
+ *  grouping Add stretcher and Add apron share. */
+export function legsByTarget(doc: SloydDocument, legs: readonly Board[], written: ReadonlySet<string>, after: readonly Board[]): StretcherLeg[] {
+  const seen = new Set<string>();
+  const out: StretcherLeg[] = [];
+  for (const leg of legs) {
+    const key = holesKey(doc, leg);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ id: leg.id, holes: written.has(key) ? after.find((b) => b.id === leg.id)!.holes : leg.holes });
+  }
+  return out;
+}
 
 function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height: number; size: number; diameter: number }):
   StretcherPlan | Refusal {
@@ -417,14 +437,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   }
 
   const after = worldParts(trial);
-  const seen = new Set<string>();
-  const out: StretcherLeg[] = [];
-  for (const leg of legs) {
-    const key = keyOf(leg);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ id: leg.id, holes: written.has(key) ? after.find((b) => b.id === leg.id)!.holes : leg.holes });
-  }
+  const out = legsByTarget(doc, legs, written, after);
   const before = new Map(world.map((b) => [b.id, b]));
   const notes = after.filter((b) => !legIds.includes(b.id) && JSON.stringify(b.holes) !== JSON.stringify(before.get(b.id)?.holes))
     .map((b) => stretcherLinkNote(nameOf(b)));
@@ -571,7 +584,7 @@ export function stretcherOf(world: readonly Board[], rung: Board): FoundStretche
 }
 
 /** Whether two rows agree to 1e-9: every `holeRowValues` entry, strings exactly, numbers within 1e-9. */
-function rowsAgree(a: Omit<HoleRow, 'id'>, b: Omit<HoleRow, 'id'>): boolean {
+export function rowsAgree(a: Omit<HoleRow, 'id'>, b: Omit<HoleRow, 'id'>): boolean {
   const x = holeRowValues(a);
   const y = holeRowValues(b);
   return x.length === y.length && x.every((v, i) => {
@@ -600,11 +613,22 @@ function usedRow(world: readonly Board[], rung: Board, t: RoundTenon, leg: Board
   return tied.length > 1 ? { tied: tied.map((n) => n.r) } : near[0]!.r;
 }
 
+/** Whether two tenons agree: every `TENON_FIELDS` field (inv 40's table), a number to 1e-9, anything else exactly. */
+function tenonsAgree(a: RoundTenon, b: RoundTenon): boolean {
+  return (Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[]).every((k) => {
+    const x = a[k];
+    const y = b[k];
+    return typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) <= EPS : x === y;
+  });
+}
+
 /** Fit again's plan (spec §6.3, §6.4). */
 export interface RefitPlan {
   /** One entry per STORED rung in the closure (another placement of its definition follows through the write-back; ruling
    *  T3d), the selected one first, then in the order found: its WORLD id and the fields it changes
-   *  (`length`, `position`, `tenons` — the same ids, by end). A value within 1e-9 of the stored one is the stored one. */
+   *  (`length`, `position`, `tenons` — the same ids, by end). A value within 1e-9 of the stored one is the stored one. A later
+   *  rung on the SAME Shape as an earlier one (linked rungs, inv 45) carries the earlier rung's shared values exactly (as it
+   *  sees them), so the Shape is written once. */
   rungs: { id: string; patch: Partial<Board> }[];
   /** One entry per STORAGE target whose rows move, as `StretcherPlan.legs`: a world leg standing for it and that world
    *  part's FULL new hole list in its own frame, each moved row in place (its index and id kept). */
@@ -625,7 +649,8 @@ interface Member { rung: Board; found: FoundStretcher; rows: [HoleRow | null, Ho
  * (`stretcherAmbiguous`), found as the closure grows; then each rung in closure order — its legs' checks, the axis, the
  * turned-rung sentence when the axis now runs along the other world axis (or the other way along it), the fit, the tenons'
  * faults, too steep; then the shared rows: one planned by two rungs must agree to 1e-9 (`stretcherClosureDisagrees`, the
- * two rungs named); then, on the final rows, a different socket on a rung's axis and a socket fault (`holeFaults`).
+ * two rungs named); then two rungs on ONE Shape: what each writes to it (`length`, `tenons`, lowered into the Shape) must
+ * agree to 1e-9 (`stretcherLinkedDisagree`, both named), and is then written once; then, on the final rows, a different socket on a rung's axis and a socket fault (`holeFaults`).
  */
 export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | string {
   const world = worldParts(doc);
@@ -753,6 +778,28 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
       }
       placed.push({ p, i, legId: leg.id, rowId: row.id });
     }
+  }
+
+  // Two rungs on ONE Shape (linked rungs, inv 45): each patch lowered ALONE into the Shape (the write-back's own lowering);
+  // different shared values (`length`, `tenons`) refuse, both named — the write-back would otherwise throw, or, when one
+  // rung's values are its stored ones, silently give it the other's. Agreeing ones are written once: the later rung keeps its
+  // FULL patch (its new extents are what the write-back's `lower` corrects a turned box's corner offset by), its shared values
+  // replaced by the first rung's EXACTLY as the later rung sees them (the first lowering, resolved for it), so the two shared
+  // edits are bit-identical.
+  const onShape = new Map<string, { rung: Board; length: number; tenons: readonly RoundTenon[]; doc: SloydDocument }>();
+  for (const p of planned) {
+    const { rung } = p.m;
+    if (rung.shape === undefined) continue;
+    const lowered = mapWorld(trial, (ws) => ws.map((b) => (b.id === rung.id ? { ...b, ...p.patch } : b)));
+    const shape = lowered.shapes.find((x) => x.id === rung.shape)!;
+    const prior = onShape.get(rung.shape);
+    if (!prior) { onShape.set(rung.shape, { rung, length: shape.length, tenons: shape.tenons ?? [], doc: lowered }); continue; }
+    const tenons = shape.tenons ?? [];
+    const agree = Math.abs(prior.length - shape.length) <= EPS && prior.tenons.length === tenons.length
+      && prior.tenons.every((t, i) => tenonsAgree(t, tenons[i]!));
+    if (!agree) return stretcherLinkedDisagree([nameOf(prior.rung), nameOf(rung)]);
+    const seen = worldParts(prior.doc).find((b) => b.id === rung.id)!;
+    p.patch = { ...p.patch, length: seen.length, tenons: seen.tenons };
   }
 
   // On the final rows: a different socket on the rung's axis (never bored beside, spec §6.1), then a socket fault.

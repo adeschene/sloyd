@@ -1,0 +1,116 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useStore } from '../store/store';
+import { displayNames, worldParts } from '../document/document';
+import type { Board, SloydDocument } from '../document/document';
+import {
+  apronDepth, apronDowel, apronOf, apronPlan, apronThickness, apronWidth, defaultLegDepth, defaultTop, APRON_DOWELS,
+} from '../document/aprons';
+import { ADD_APRON, APRON_FIELDS, APRON_HEADING, FIT_APRON, apronReadout, apronStale } from '../document/apronText';
+import { holeLengthText } from '../document/holeText';
+import { CountField } from './CountField';
+import { DimensionField } from './DimensionField';
+
+/** The link notes of the last successful Add apron, as `AddedStretcher` (ruling T5a). */
+export interface AddedApron { apron: string; doc: SloydDocument; notes: string[] }
+
+/** What the Top and Depth in leg defaults read of the document, as ONE string (a primitive, inv 43; ruling T5c): the two
+ *  world legs, the second's X and Z relative to the first's (Y kept), so a common horizontal move does not recompute. */
+function pairSignature(world: readonly Board[], a: string, b: string): string {
+  const legs = [a, b].map((id) => world.find((p) => p.id === id));
+  if (!legs[0] || !legs[1]) return '';
+  const [x0, , z0] = legs[0].position;
+  return JSON.stringify(legs.map((l) => ({ ...l, position: [l!.position[0] - x0, l!.position[1], l!.position[2] - z0] })));
+}
+
+/**
+ * The Apron section (aprons spec §4), in the multi-selection panel when exactly two upright parts are selected (inside its
+ * `EditLock`, inv 47). Top and Depth in leg default through `defaultTop` / `defaultLegDepth`, memoised on the pair's
+ * signature (ruling T5c) until typed. Every refusal is the store's, shown as the alert, cleared by any field change. The link
+ * notes come from `apronPlan` over the same document the store then reads, in the same tick (ruling T5a).
+ */
+export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; onAdded: (added: AddedApron) => void }) {
+  const units = useStore((s) => s.doc.units);
+  const addApron = useStore((s) => s.addApron);
+  const [typed, setTyped] = useState<{ top?: number; width?: number; thickness?: number; dowels?: number; diameter?: number;
+    legDepth?: number; apronDepth?: number }>({});
+  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState<Record<string, boolean>>({});
+  const [a, b] = legIds;
+  const width = typed.width ?? apronWidth(units);
+  const thickness = typed.thickness ?? apronThickness(units);
+  const dowels = typed.dowels ?? APRON_DOWELS;
+  const diameter = typed.diameter ?? apronDowel(units);
+  const depthInApron = typed.apronDepth ?? apronDepth(units);
+  const signature = useStore((s) => pairSignature(worldParts(s.doc), a, b));
+  const fallbackTop = useMemo(() => defaultTop(useStore.getState().doc, [a, b]), [signature, units, a, b]);
+  const top = typed.top ?? fallbackTop;
+  const fallbackLeg = useMemo(
+    () => defaultLegDepth(useStore.getState().doc, [a, b], { top, width, thickness, dowels, diameter }),
+    [signature, units, a, b, top, width, thickness, dowels, diameter]);
+  const legDepth = typed.legDepth ?? fallbackLeg;
+  const commit = (k: keyof typeof typed) => (v: number) => { setTyped((t) => ({ ...t, [k]: v })); setError(null); };
+  const flag = (k: string) => (r: boolean) => setRefused((f) => (f[k] === r ? f : { ...f, [k]: r }));
+  const add = () => {
+    const before = useStore.getState().doc;
+    const o = { top, width, thickness, dowels, diameter, legDepth, apronDepth: depthInApron };
+    const plan = apronPlan(before, [a, b], o);
+    const r = addApron([a, b], o);
+    setError(r);
+    const after = useStore.getState();
+    if (r === null && typeof plan !== 'string' && after.doc !== before) {
+      onAdded({ apron: after.selectedIds[0]!, doc: after.doc, notes: plan.notes });
+    }
+  };
+  const dim = (key: 'top' | 'width' | 'thickness' | 'legDepth' | 'apronDepth', value: number) => (
+    <DimensionField label={APRON_FIELDS[key]} value={value} units={units} commitUnchanged
+      onCommit={commit(key)} onErrorChange={flag(key)} />
+  );
+  return (
+    <>
+      <h3>{APRON_HEADING}</h3>
+      <div className="field-grid field-grid-3">
+        {dim('top', top)}
+        {dim('width', width)}
+        {dim('thickness', thickness)}
+        <CountField label={APRON_FIELDS.dowels} value={dowels} max={8} invalid="Enter a whole number, 1 to 8"
+          onCommit={(n) => { commit('dowels')(n); }} onErrorChange={flag('dowels')} />
+        <DimensionField label={APRON_FIELDS.diameter} value={diameter} units={units} commitUnchanged
+          format={(v) => holeLengthText(v, units, 'diameter')} onCommit={commit('diameter')} onErrorChange={flag('diameter')} />
+        {dim('legDepth', legDepth)}
+        {dim('apronDepth', depthInApron)}
+      </div>
+      <button className="add-cut" disabled={Object.values(refused).some(Boolean)} onClick={add}>{ADD_APRON}</button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </>
+  );
+}
+
+/**
+ * The apron's readout (aprons spec §4), in the single-part panel: shown only when `apronOf` finds the part an apron. The
+ * readout when seated, else the stale sentence and Fit the apron again, whose refusal is the store's (`fitApron`). Derived in a
+ * memo over the document, never a selector returning an object (inv 43).
+ */
+export function ApronReadout({ board, notes }: { board: Board; notes: readonly string[] }) {
+  const doc = useStore((s) => s.doc);
+  const fitApron = useStore((s) => s.fitApron);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setError(null), [doc, board]);
+  const found = useMemo(() => {
+    const f = apronOf(worldParts(doc), board);
+    if (!f) return null;
+    const names = displayNames(doc);
+    const [a, b] = f.legs.map((l) => names.get(l.id) ?? l.name) as [string, string];
+    return { seated: f.seated,
+      text: f.seated ? apronReadout(a, b, f.top, f.dowels, f.diameter, f.legDepth + f.apronDepth, doc.units) : apronStale(a, b) };
+  }, [doc, board]);
+  if (!found) return null;
+  return (
+    <>
+      <h3>{APRON_HEADING}</h3>
+      <p className="field-note" role={found.seated ? undefined : 'status'}>{found.text}</p>
+      {notes.map((n) => <p key={n} className="link-note">{n}</p>)}
+      {!found.seated && <button className="add-cut" onClick={() => setError(fitApron(board.id))}>{FIT_APRON}</button>}
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </>
+  );
+}
