@@ -7,7 +7,7 @@ import { tenonJoints } from '../document/tenonJoints';
 import { toWorld } from '../document/snapPoints';
 import { squareStoolDocument } from '../document/stoolFixture';
 import { refitPlan, stretcherOf, stretcherPlan, type StretcherPlan } from '../document/stretchers';
-import { STRETCHER_NOT_A_STRETCHER, STRETCHER_SIZE_POSITIVE, stretcherClosureDisagrees, stretcherLinkNote, stretcherTaken } from '../document/stretcherText';
+import { STRETCHER_NOT_A_STRETCHER, STRETCHER_SIZE_POSITIVE, stretcherLinkedDisagree, stretcherLinkNote, stretcherTaken } from '../document/stretcherText';
 
 /**
  * Stretchers Task 4: the store actions. Each decides every refusal before `edit()` (the planner's), writes the plan in ONE
@@ -266,8 +266,8 @@ describe('fitStretcher (stretchers spec §6.3, §6.4)', () => {
     const n = s().past.length;
     const [a, b] = rungs() as [Board, Board];
     expect(b.shape).toBe(a.shape);
-    expect(s().fitStretcher(a.id)).toBe(stretcherClosureDisagrees(['Stretcher', 'Stretcher (1)']));
-    expect(s().fitStretcher(b.id)).toBe(stretcherClosureDisagrees(['Stretcher (1)', 'Stretcher']));
+    expect(s().fitStretcher(a.id)).toBe(stretcherLinkedDisagree(['Stretcher', 'Stretcher (1)']));
+    expect(s().fitStretcher(b.id)).toBe(stretcherLinkedDisagree(['Stretcher (1)', 'Stretcher']));
     expect(s().doc).toBe(doc);
     expect(s().past.length).toBe(n);
   });

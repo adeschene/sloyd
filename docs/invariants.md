@@ -1738,8 +1738,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       member its legs' checks, the axis, an axis now along the other world axis (`<Rung> would now run the other way — add it
       again.`), the fit, a rung now reversed along its axis (the same sentence), the tenons' faults, too steep; a shared row two members plan
       differently (to 1e-9; `These linked legs need their shared socket in different places: <rungs>.`); two LINKED rungs (one
-      Shape, inv 45) whose patches, each lowered alone into the Shape, write different `length` or `tenons` (to 1e-9; the same
-      sentence, both named) — agreeing ones write the Shape ONCE, the later carrying only `position` (aprons final fix wave); then,
+      Shape, inv 45) whose patches, each lowered alone into the Shape, write different `length` or `tenons` (to 1e-9; `These linked
+      stretchers need different lengths or ends: <rungs> — unlink them, then fit again.`) — agreeing ones write the Shape ONCE: the
+      later keeps its FULL patch (its new extents feed `lower`'s turned-box correction), its shared values the first's exactly as
+      it sees them (the first lowering resolved for it, mirror included) (aprons final fix wave); then,
       on the final rows, a different socket and a socket fault. One `mapWorld` edit, one undo entry, `judgeHeld()`; **a fitted rung's Fit pushes NO
       entry** (inv 4: the store's own no-change check by name — `length`, `position`, `tenons` — and any other patched key
       throws). `refitPlan` throws for a part that is not a stretcher; the store returns the internal `This part is not a
@@ -2672,8 +2674,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       seated in (`apronClosureDisagrees`, the apron and the tenoned part named); per member its legs' checks, the run, a run now along the
       other world axis or reversed (`apronTurned`), then `apronPlan`'s refusals; a shared row two members plan differently (1e-9,
       `apronClosureDisagrees`); two LINKED aprons (one Shape, inv 45) whose patches, each lowered alone into the Shape, write
-      different `length`, `angleCuts` or `holes` (1e-9, ids not compared; `apronClosureDisagrees`, both named) — agreeing ones write
-      the Shape ONCE, the later carrying only `position`; on raked legs a front/back pair never agrees (the compound end miters'
+      different `length`, `angleCuts` or `holes` (1e-9, ids not compared; `apronLinkedDisagree`: `These linked aprons need different
+      lengths or end cuts: <names> — unlink them, then fit again.`) — agreeing ones write the Shape ONCE: the later keeps its FULL
+      patch (its new extents feed `lower`'s turned-box correction), its shared values the first's exactly as it sees them (the first
+      lowering resolved for it, mirror included); on raked legs a front/back pair never agrees (the compound end miters'
       `across.from` mirrors); then, on the final rows, a hole fault on any moved leg row or member apron row. One `mapWorld` edit, one
       undo entry, `judgeHeld()`; **a fitted apron's Fit pushes NO entry** (inv 4: an unchanged part stays the same object). `apronRefitPlan`
       throws for a part that is not an apron; the store returns null for one first (the button shows only for a found apron).

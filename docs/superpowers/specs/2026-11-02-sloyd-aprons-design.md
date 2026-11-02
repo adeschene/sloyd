@@ -414,11 +414,15 @@ what was built and what it costs if the call is wrong.
   lands in `docs/module-map.md` ("The `→ units` edge, file by file"), where that list lives (CLAUDE.md only points there) — both done in this commit. *Cost:* none.
 - **AP-R18 (final fix wave) — Fit refuses two LINKED aprons in one closure that plan different shared values.** Before any write,
   each member's patch is lowered ALONE into its Shape (the write-back's own lowering); two users of one Shape whose `length`,
-  `angleCuts` or `holes` differ (1e-9, ids not compared) refuse with `apronClosureDisagrees` (both named); agreeing ones write the Shape
-  once (the later member's patch carries `position` only). Before it, Fit threw `applyWorldEdits: disagreeing edits to shape`. On raked
+  `angleCuts` or `holes` differ (1e-9, ids not compared) refuse with `apronLinkedDisagree` (`These linked aprons need different lengths or
+  end cuts: <names> — unlink them, then fit again.`); agreeing ones write the Shape once: the later member keeps its FULL patch (a
+  position-only patch paired a new position with the old length, and the write-back's `lower` corrects a turned box's corner offset by
+  the new extents: re-review), its shared values replaced by the first member's exactly as it sees them (the first lowering resolved for
+  it, a mirrored user included). Before it, Fit threw `applyWorldEdits: disagreeing edits to shape`. On raked
   legs a linked front/back pair never agrees (their compound end miters' `across.from` mirrors); on plumb legs it does. The stretchers'
   `refitPlan` had the same gap (it threw in the store, or silently gave one linked rung the other's length) and takes the same check
-  with `stretcherClosureDisagrees`. *Cost if wrong:* a refusal where planning once per Shape could have succeeded.
+  with `stretcherLinkedDisagree` (`These linked stretchers need different lengths or ends: <names> — unlink them, then fit again.`).
+  *Cost if wrong:* a refusal where planning once per Shape could have succeeded.
 
 **Spec §7's check (Task 9, measured):** on the square stool all four aprons are kept exactly, through `hasCompoundCut` (their tiny
 `across`); on a rake-0 stool none is: they are described to the model with their miters (or none) and dowel rows, and nothing keeps

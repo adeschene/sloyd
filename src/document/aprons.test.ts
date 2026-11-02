@@ -28,7 +28,7 @@ import {
   type ApronRefitPlan,
 } from './aprons';
 import {
-  APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles,
+  APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronLinkedDisagree,
   apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   apronTurnedLeg,
 } from './apronText';
@@ -889,24 +889,60 @@ describe('apronRefitPlan: Fit the apron again (spec §6.3, §6.4)', () => {
     const [front, back] = apronsOf(d) as [Board, Board];
     expect(front.shape).toBe('sh-apron');
     expect(back.shape).toBe('sh-apron');
-    expect(apronRefitPlan(d, front.id)).toBe(apronClosureDisagrees([front.name, back.name]));
-    expect(apronRefitPlan(d, back.id)).toBe(apronClosureDisagrees([back.name, front.name]));
+    expect(apronRefitPlan(d, front.id)).toBe(apronLinkedDisagree([front.name, back.name]));
+    expect(apronRefitPlan(d, back.id)).toBe(apronLinkedDisagree([back.name, front.name]));
     expect(JSON.stringify(d)).toBe(before);
   });
 
-  it('linked front and back aprons whose legs no longer lean: they agree, the Shape is written once (the later carries position only), both seated', () => {
+  it('linked front and back aprons whose legs no longer lean: they agree, the Shape is written once (the later carries the first\'s shared values), both seated', () => {
     const d0 = linkedAprons(fourAprons());
     const d = mapWorld(d0, (w) => w.map((b) => (b.posture === 'upright' ? { ...b, lean: undefined } : b)));
     const [front, back] = apronsOf(d) as [Board, Board];
     for (const a of [front, back]) expect(found(d, a)!.seated).toBe(false);
     const p = refitOf(d, front.id);
     expect(p.aprons.map((e) => e.id).slice(0, 2)).toEqual([front.id, back.id]);
-    expect(Object.keys(p.aprons[1]!.patch)).toEqual(['position']);
+    expect(Object.keys(p.aprons[1]!.patch).sort()).toEqual(['angleCuts', 'holes', 'length', 'position']);
     const next = applyRefit(d, p);
     for (const a of [front, back]) expect(found(next, apronNamed(next, a.name))!.seated).toBe(true);
     expect(apronNamed(next, 'Apron').shape).toBe('sh-apron');
     expect(apronNamed(next, 'Apron (1)').shape).toBe('sh-apron');
     expect(allClear(next)).toBe(true);
+  });
+
+  it('linked front and back aprons in a definition placed at turn 90, both right legs 1/4" outward: both re-fit and seat (the later keeps its full patch)', () => {
+    // The re-review's repro: a later member cut down to `position` paired its new world position with the OLD length, and the
+    // write-back's `lower` corrects a turned box's corner offset by the new extents, so `Apron (1)` landed ~1.13" off.
+    const flat = mapWorld(linkedAprons(fourAprons()), (w) => w.map((b) => (b.posture !== 'upright' ? b
+      : { ...b, lean: undefined, ...(b.name.endsWith('right') ? { position: [b.position[0] + Math.sign(b.position[0] + b.width / 2) * 0.25, b.position[1], b.position[2]] as V3 } : {}) })));
+    const def: Definition = { id: 'd', boards: flat.boards, instances: [], hardware: [] };
+    const d = migrateDocument({ ...flat, boards: [], definitions: [def], instances: [{ id: 'i1', name: 'Stool', definition: 'd', position: [3, 0, 2], rotation: 90 }] });
+    const [front, back] = apronsOf(d).filter((a) => a.name === 'Apron' || a.name === 'Apron (1)') as [Board, Board];
+    expect(back.shape).toBe(front.shape);
+    for (const a of [front, back]) expect(found(d, a)!.seated).toBe(false);
+    const p = refitOf(d, front.id);
+    expect(p.aprons.map((e) => e.id).slice(0, 2)).toEqual([front.id, back.id]);
+    const next = applyRefit(d, p);
+    for (const n of ['Apron', 'Apron (1)']) expect(found(next, apronNamed(next, n))!.seated).toBe(true);
+    expect(allClear(next)).toBe(true);
+    // Fitted now: Fit again changes nothing.
+    expect(applyRefit(next, refitOf(next, apronNamed(next, 'Apron').id))).toEqual(next);
+  });
+
+  it('a MIRRORED user (the back apron its Shape\'s mirror along its length, as mirrorLinkedPart makes it) on plumb legs moved apart: both re-fit and seat', () => {
+    const flat = mapWorld(linkedAprons(fourAprons()), (w) => w.map((b) => (b.posture !== 'upright' ? b
+      : { ...b, lean: undefined, ...(b.name.endsWith('right') ? { position: [b.position[0] + Math.sign(b.position[0] + b.width / 2) * 0.25, b.position[1], b.position[2]] as V3 } : {}) })));
+    const d = { ...flat, boards: flat.boards.map((b) => (b.name === 'Apron (1)' ? { ...b, mirrored: true as const } : b)) };
+    const [front, back] = [apronNamed(d, 'Apron'), apronNamed(d, 'Apron (1)')];
+    expect(back.mirrored).toBe(true);
+    for (const a of [front, back]) expect(found(d, a)!.seated).toBe(false);
+    const p = refitOf(d, front.id);
+    expect(p.aprons.map((e) => e.id).slice(0, 2)).toEqual([front.id, back.id]);
+    const next = applyRefit(d, p);
+    for (const n of ['Apron', 'Apron (1)']) expect(found(next, apronNamed(next, n))!.seated).toBe(true);
+    expect(apronNamed(next, 'Apron (1)').mirrored).toBe(true);
+    expect(allClear(next)).toBe(true);
+    // From the mirrored user first: the same result.
+    expect(applyRefit(d, refitOf(d, back.id))).toEqual(next);
   });
 
   it('fu 700: a stale dowel whose nearest same-diameter bore is a stretcher\'s socket: refused (closure, the apron and the rung named); the socket never moves', () => {

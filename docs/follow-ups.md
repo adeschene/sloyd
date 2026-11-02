@@ -9500,7 +9500,7 @@ refuse (or note) an overlap is the user's call.
 
 **705. After linking, a mis-cut apron still reads as seated (final review).** Seated is judged on the dowels alone (spec §6.2), so a
 linked apron that took its mate's end cuts or length (e.g. a raked stool's back apron adopting the front's `across.from`) shows no stale
-note and no Fit button; Fit on it now refuses with the closure sentence (AP-R18) rather than throwing. Judging the end cuts as well
+note and no Fit button; Fit on it now refuses (`apronLinkedDisagree`, AP-R18) rather than throwing. Judging the end cuts as well
 would change the finder.
 **Status:** open (ask first).
 

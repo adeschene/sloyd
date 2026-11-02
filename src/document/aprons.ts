@@ -23,7 +23,7 @@ import { containerAt, displayNames, parentPath, worldParts } from './tree';
 import { mapWorld, storageKey } from './treeEdit';
 import {
   APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronEndTooSteep,
-  apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
+  apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
 } from './apronText';
 
 /**
@@ -678,7 +678,8 @@ export interface ApronRefitPlan {
    *  T3d), the selected one first, then in the order found: its WORLD id and the fields it changes (`length`, `position`,
    *  `angleCuts` — its end cuts' ids kept by end — and `holes`, each dowel row moved in place, its index and id kept). A
    *  value within 1e-9 of the stored one is the stored one, so a fitted apron's patch equals its current values. A later
-   *  member on the SAME Shape as an earlier one (linked aprons, inv 45) carries `position` only: the Shape is written once. */
+   *  member on the SAME Shape as an earlier one (linked aprons, inv 45) carries the earlier member's shared values exactly
+   *  (as it sees them), so the Shape is written once. */
   aprons: { id: string; patch: Partial<Board> }[];
   /** One entry per STORAGE target whose rows move, as `StretcherPlan.legs`: a world leg standing for it and that world
    *  part's FULL new hole list in its own frame, each moved row in place (its index and id kept). */
@@ -725,7 +726,8 @@ function sharedPlansAgree(a: Shape, b: Shape): boolean {
  * the run (`rungLine`), a run now along the other world axis or reversed along it (`apronTurned`), then `apronPlan`'s own
  * refusals; then the shared rows: one planned by two members must agree to 1e-9 (`apronClosureDisagrees`, both named);
  * then two members on ONE Shape (linked aprons, inv 45): what each writes to it (`length`, `angleCuts`, `holes`, lowered into
- * the Shape) must agree to 1e-9 (`apronClosureDisagrees`, both named), and is then written once; then, on the final rows, a hole fault on any moved leg row or member apron row (`apronLegBoreFaulted`).
+ * the Shape) must agree to 1e-9 (`apronLinkedDisagree`, both named), and is then written once; then, on the final rows,
+ * a hole fault on any moved leg row or member apron row (`apronLegBoreFaulted`).
  */
 export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitPlan | string {
   const world = worldParts(doc);
@@ -895,18 +897,21 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
   }
 
   // Two members on ONE Shape (linked aprons, inv 45): each patch lowered ALONE into the Shape (the write-back's own lowering,
-  // so a mirrored user is compared in the Shape's hand); different shared values refuse (both named), agreeing ones are
-  // written once — the later member keeps only its own `position` and follows the Shape.
-  const onShape = new Map<string, { apron: Board; shape: Shape }>();
+  // so a mirrored user is compared in the Shape's hand); different shared values refuse (both named). Agreeing ones are written
+  // once: the later member keeps its FULL patch (its new extents are what the write-back's `lower` corrects a turned box's corner
+  // offset by), its shared values replaced by the first member's EXACTLY as the later member sees them (the first lowering,
+  // resolved for the later member: its own `mirrored` flag and chain applied), so the two shared edits are bit-identical.
+  const onShape = new Map<string, { apron: Board; shape: Shape; doc: SloydDocument }>();
   for (const q of patches) {
     const a = world.find((b) => b.id === q.id)!;
     if (a.shape === undefined) continue;
     const lowered = mapWorld(trial, (ws) => ws.map((b) => (b.id === q.id ? { ...b, ...q.patch } : b)));
     const shape = lowered.shapes.find((s) => s.id === a.shape)!;
     const prior = onShape.get(a.shape);
-    if (!prior) { onShape.set(a.shape, { apron: a, shape }); continue; }
-    if (!sharedPlansAgree(prior.shape, shape)) return apronClosureDisagrees([nameOf(prior.apron), nameOf(a)]);
-    q.patch = { position: q.patch.position };
+    if (!prior) { onShape.set(a.shape, { apron: a, shape, doc: lowered }); continue; }
+    if (!sharedPlansAgree(prior.shape, shape)) return apronLinkedDisagree([nameOf(prior.apron), nameOf(a)]);
+    const seen = worldParts(prior.doc).find((b) => b.id === q.id)!;
+    q.patch = { ...q.patch, length: seen.length, angleCuts: seen.angleCuts, holes: seen.holes };
   }
 
   // On the final rows: every moved leg row's faults, then each member apron's dowel rows'.

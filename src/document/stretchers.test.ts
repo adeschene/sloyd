@@ -23,7 +23,7 @@ import {
   defaultHeight, refitPlan, rungLegAt, rungLine, shoulderStation, stretcherOf, stretcherPlan, type RefitPlan, type StretcherPlan,
 } from './stretchers';
 import {
-  STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees, stretcherDifferentSocket,
+  STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees, stretcherDifferentSocket, stretcherLinkedDisagree,
   stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherReadout, stretcherSocketFaulted, stretcherTaken, stretcherTurned,
   stretcherTurnedLeg,
 } from './stretcherText';
@@ -1073,11 +1073,11 @@ describe('stretchers: Fit again, linked rungs on one Shape (aprons final fix wav
     const [a, b] = rungsOf(d) as [Board, Board];
     expect(a.shape).toBe('sh-rung');
     expect(b.shape).toBe('sh-rung');
-    expect(refitPlan(d, a.id)).toBe(stretcherClosureDisagrees([a.name, b.name]));
-    expect(refitPlan(d, b.id)).toBe(stretcherClosureDisagrees([b.name, a.name]));
+    expect(refitPlan(d, a.id)).toBe(stretcherLinkedDisagree([a.name, b.name]));
+    expect(refitPlan(d, b.id)).toBe(stretcherLinkedDisagree([b.name, a.name]));
     // One rung's plan its stored values (B and D as linked): still refused, never a silent write of the other's length.
     const one = linkedRungs(6.125);
-    expect(refitPlan(one, rungsOf(one)[0]!.id)).toBe(stretcherClosureDisagrees(['Stretcher', 'Stretcher (1)']));
+    expect(refitPlan(one, rungsOf(one)[0]!.id)).toBe(stretcherLinkedDisagree(['Stretcher', 'Stretcher (1)']));
     expect(JSON.stringify(d)).toBe(before);
   });
 
@@ -1087,11 +1087,36 @@ describe('stretchers: Fit again, linked rungs on one Shape (aprons final fix wav
     const p = refitOf(d, a.id);
     expect(p.rungs.map((e) => e.id)).toEqual([a.id, b.id]);
     expect(p.rungs[0]!.patch.length).toBe(a.length + 0.25); // a real change, written through the Shape
-    expect(Object.keys(p.rungs[1]!.patch)).toEqual(['position']);
+    expect(Object.keys(p.rungs[1]!.patch).sort()).toEqual(['length', 'position', 'tenons']);
     const next = applyRefit(d, p);
     for (const r of rungsOf(next)) expect(stretcherOf(world(next), r)!.seated).toBe(true);
     expect(rungsOf(next).every((r) => r.shape === 'sh-rung')).toBe(true);
     expect(rungJoints(next)).toHaveLength(4);
+  });
+
+  it('the agreeing pair in a definition placed at turn 90: both re-fit and seat (the later rung keeps its full patch)', () => {
+    const flat = movedX(movedX(linkedRungs(6), 'Post B', 0.25), 'Post D', 0.25);
+    const def: Definition = { id: 'd', boards: flat.boards, instances: [], hardware: [] };
+    const d = migrateDocument({ ...flat, boards: [], definitions: [def], instances: [{ id: 'i1', name: 'Frame', definition: 'd', position: [3, 0, 2], rotation: 90 }] });
+    const [a, b] = rungsOf(d) as [Board, Board];
+    expect(b.shape).toBe(a.shape);
+    const p = refitOf(d, a.id);
+    expect(p.rungs.map((e) => e.id)).toEqual([a.id, b.id]);
+    const next = applyRefit(d, p);
+    for (const r of rungsOf(next)) expect(stretcherOf(world(next), r)!.seated).toBe(true);
+    expect(rungJoints(next)).toHaveLength(4);
+    expect(applyRefit(next, refitOf(next, rungsOf(next)[0]!.id))).toEqual(next);
+  });
+
+  it('the agreeing pair with the second rung a MIRRORED user (its Shape\'s mirror along its length): both re-fit and seat', () => {
+    const flat = movedX(movedX(linkedRungs(6), 'Post B', 0.25), 'Post D', 0.25);
+    const d = { ...flat, boards: flat.boards.map((x) => (x.name === 'Stretcher (1)' ? { ...x, mirrored: true as const } : x)) };
+    const [a, b] = rungsOf(d) as [Board, Board];
+    expect(b.mirrored).toBe(true);
+    const next = applyRefit(d, refitOf(d, a.id));
+    for (const r of rungsOf(next)) expect(stretcherOf(world(next), r)!.seated).toBe(true);
+    expect(rungJoints(next)).toHaveLength(4);
+    expect(applyRefit(d, refitOf(d, b.id))).toEqual(next);
   });
 });
 

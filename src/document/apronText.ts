@@ -46,6 +46,9 @@ export const apronStale = (a: string, b: string) => `No longer fits ${a} and ${b
 /** A re-fit's closure plans one shared row in two places (§6.3). */
 export const apronClosureDisagrees = (aprons: readonly string[]) =>
   `These linked legs need their shared holes in different places: ${aprons.join(', ')}.`;
+/** Fit again: two LINKED aprons (one Shape) in one closure that need different shared values (final fix wave, AP-R18). */
+export const apronLinkedDisagree = (aprons: readonly string[]) =>
+  `These linked aprons need different lengths or end cuts: ${aprons.join(', ')} — unlink them, then fit again.`;
 /** A re-fit whose run now lies along the other world axis (§6.4). */
 export const apronTurned = (apron: string) => `${apron} would now run the other way — add it again.`;
 /** A stale dowel with two equally near candidate bores (§6.2). */

@@ -6,7 +6,7 @@ import { checkDesign, type DesignLimits } from '../document/designCheck';
 import { dowelJoints } from '../document/dowelJoints';
 import { squareStoolDocument } from '../document/stoolFixture';
 import { apronOf, apronPlan, type ApronOptions, type ApronPlan } from '../document/aprons';
-import { apronClosureDisagrees } from '../document/apronText';
+import { apronLinkedDisagree } from '../document/apronText';
 import type { Board } from '../document/types';
 
 /** Aprons Task 7: the store actions. Each decides every refusal before `edit()`, writes in ONE `edit` (inv 46), one undo entry. */
@@ -202,8 +202,8 @@ describe('fitApron', () => {
     expect(s().levelEnds(part('Front left').id)).toBeNull();
     const doc = s().doc;
     const n = s().past.length;
-    expect(s().fitApron(front.id)).toBe(apronClosureDisagrees(['Apron', 'Apron (1)']));
-    expect(s().fitApron(back.id)).toBe(apronClosureDisagrees(['Apron (1)', 'Apron']));
+    expect(s().fitApron(front.id)).toBe(apronLinkedDisagree(['Apron', 'Apron (1)']));
+    expect(s().fitApron(back.id)).toBe(apronLinkedDisagree(['Apron (1)', 'Apron']));
     expect(s().doc).toBe(doc);
     expect(s().past.length).toBe(n);
   });
