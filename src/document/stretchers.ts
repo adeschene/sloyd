@@ -89,16 +89,18 @@ export interface RungLine { p0: V3; p1: V3; axis: 0 | 2 }
  * `y = h`, which must differ in exactly one of X and Z (to 1e-6), made exactly axis-aligned (the cross coordinate their
  * midpoint, Y = h), so both sockets are bored along one exact line and the joints seat at 1e-9 by construction. Refusals:
  * a leg whose axis does not reach `h` (strictly inside, `stretcherOutOfReach`, named by `names` or the part's own name),
- * then the not-square sentence.
+ * then the not-square sentence (`notSquare`: the stretcher's by default; an apron passes its own, aprons spec §3.1 — the
+ * run is ONE function).
  */
-export function rungLine(a: Board, b: Board, h: number, names: readonly [string, string] = [a.name, b.name]): RungLine | string {
+export function rungLine(a: Board, b: Board, h: number, names: readonly [string, string] = [a.name, b.name],
+  notSquare: string = STRETCHER_NOT_SQUARE): RungLine | string {
   const pa = axisAt(a, h);
   if (!pa) return stretcherOutOfReach(names[0]);
   const pb = axisAt(b, h);
   if (!pb) return stretcherOutOfReach(names[1]);
   const dx = Math.abs(pa[0] - pb[0]) > SQUARE_EPS;
   const dz = Math.abs(pa[2] - pb[2]) > SQUARE_EPS;
-  if (dx === dz) return STRETCHER_NOT_SQUARE;
+  if (dx === dz) return notSquare;
   const axis = dx ? 0 : 2;
   const c = axis === 0 ? 2 : 0;
   const mid = (pa[c] + pb[c]) / 2;
