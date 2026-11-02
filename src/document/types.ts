@@ -277,6 +277,12 @@ export interface Board {
    *  (length min, length max, width min, width max). Absent on a part with none (never `[]`, never `undefined`), so a
    *  dovetail-free part keeps its bytes. A shared field (inv 45). */
   dovetails?: Dovetail[];
+  /** Rectangular tenons on the part's ends (apron tenons spec §3.1, schema 37), at most one per end, `min` first. Absent on a
+   *  part with none (never `[]`, never `undefined`). A shared field (inv 45). */
+  rectTenons?: RectTenon[];
+  /** Blind rectangular mortises (apron tenons spec §3.3, schema 37), in stored order. Absent on a part with none (never `[]`,
+   *  never `undefined`). A shared field (inv 45). */
+  mortises?: Mortise[];
   /**
    * The Shape this part uses (components spec §2). Set ONLY on a RESOLVED part
    * (`resolveBoard`, `worldParts`); a stored plain part never has it, and a
@@ -287,6 +293,45 @@ export interface Board {
    *  it (the loader drops it, `plainOf` strips it). `resolveBoard` applies it and keeps it on the resolved part, so a
    *  writer knows to lower through it. */
   mirrored?: true;
+}
+
+/**
+ * A rectangular tenon on one end of a part (apron tenons spec §3.1): the section prism between the shoulder (`length` back from
+ * the tip) and the tip. `width` and `thickness` are the tenon's sizes along the part's width and thickness; each is placed by
+ * a `*From` side and a `*Inset` from that side to the nearer tenon face.
+ */
+export interface RectTenon {
+  id: string;
+  end: 'min' | 'max';
+  length: number;
+  width: number;
+  widthFrom: CutFrom;
+  widthInset: number;
+  thickness: number;
+  thicknessFrom: CutFrom;
+  thicknessInset: number;
+}
+
+/**
+ * A blind rectangular mortise (apron tenons spec §3.3): placed like a hole row (`face`/`from` the entering face, `along`/
+ * `alongFrom`/`station`, `acrossFrom`/`inset`), a `long` by `short` section, `depth` along its axis. The three optional
+ * numbers are present only when non-zero: the two slopes tilt the axis (as a hole row's), `twist` turns the section.
+ */
+export interface Mortise {
+  id: string;
+  face: Dimension;
+  from: CutFrom;
+  along: Dimension;
+  alongFrom: CutFrom;
+  station: number;
+  acrossFrom: CutFrom;
+  inset: number;
+  long: number;
+  short: number;
+  depth: number;
+  tiltAlong?: number;
+  tiltAcross?: number;
+  twist?: number;
 }
 
 /**

@@ -14,6 +14,8 @@ import { sameHoleRow } from './holes';
 import type { HardwareUse, HoleRow } from './types';
 import { hasTenons, sameTenon } from './roundTenons';
 import { hasDovetails, sameDovetail } from './dovetailModel';
+import { hasRectTenons, sameRectTenon } from './rectTenons';
+import { hasMortises, sameMortise } from './mortises';
 import { BUILT_IN_BAND_ID } from './bandModel';
 import { canonicalHardware } from './hardwareModel';
 import { bandsFor, worldBands } from './bandWorld';
@@ -176,7 +178,7 @@ function inOrderOf(rep: Board, c: Board): Board {
  * `sameShared` still says no. A part with none of them is judged as it is: the same object, so plain linking is unchanged.
  */
 export function alignedTo(rep: Board, b: Board): Board | null {
-  if (b.angleCuts.length === 0 && b.holes.length === 0 && b.profiles.length === 0 && b.curves.length === 0 && !hasTenons(b) && !hasDovetails(b)) return sameShared(rep, b) ? b : null;
+  if (b.angleCuts.length === 0 && b.holes.length === 0 && b.profiles.length === 0 && b.curves.length === 0 && !hasTenons(b) && !hasDovetails(b) && !hasRectTenons(b) && !hasMortises(b)) return sameShared(rep, b) ? b : null;
   if (b.angleCuts.length !== rep.angleCuts.length || !b.angleCuts.every((c, i) => sameAngleCut(c, rep.angleCuts[i]!))) return null;
   if (b.holes.length !== rep.holes.length || !b.holes.every((r, i) => sameHoleRow(r, rep.holes[i]!))) return null;
   if (b.profiles.length !== rep.profiles.length || !b.profiles.every((p, i) => sameProfile(p, rep.profiles[i]!))) return null;
@@ -189,9 +191,16 @@ export function alignedTo(rep: Board, b: Board): Board | null {
   const bd = b.dovetails ?? [];
   const rd = rep.dovetails ?? [];
   if (bd.length !== rd.length || !bd.every((d, i) => sameDovetail(d, rd[i]!))) return null;
+  // Rectangular tenons and mortises (apron tenons spec §3.1, §3.3) likewise: canonical order for tenons, stored order for mortises.
+  const brt = b.rectTenons ?? [];
+  const rrt = rep.rectTenons ?? [];
+  if (brt.length !== rrt.length || !brt.every((t, i) => sameRectTenon(t, rrt[i]!))) return null;
+  const bm = b.mortises ?? [];
+  const rm = rep.mortises ?? [];
+  if (bm.length !== rm.length || !bm.every((m, i) => sameMortise(m, rm[i]!))) return null;
   // A hardware link follows its row through the same index pairing as the hole ids (Amended A5), re-sorted canonically
   // (links sort by `row`), so twins each linked to their own equal row are judged equal by `sameShared`, unloosened.
-  const a: Board = { ...b, hardware: relinked(b.hardware, new Map(b.holes.map((r, i) => [r.id, rep.holes[i]!.id]))), ...(bt.length > 0 ? { tenons: bt.map((t, i) => ({ ...t, id: rt[i]!.id })) } : {}), ...(bd.length > 0 ? { dovetails: bd.map((d, i) => ({ ...d, id: rd[i]!.id })) } : {}), profiles: b.profiles.map((p, i) => ({ ...p, id: rep.profiles[i]!.id })),
+  const a: Board = { ...b, hardware: relinked(b.hardware, new Map(b.holes.map((r, i) => [r.id, rep.holes[i]!.id]))), ...(bt.length > 0 ? { tenons: bt.map((t, i) => ({ ...t, id: rt[i]!.id })) } : {}), ...(bd.length > 0 ? { dovetails: bd.map((d, i) => ({ ...d, id: rd[i]!.id })) } : {}), ...(brt.length > 0 ? { rectTenons: brt.map((t, i) => ({ ...t, id: rrt[i]!.id })) } : {}), ...(bm.length > 0 ? { mortises: bm.map((m, i) => ({ ...m, id: rm[i]!.id })) } : {}), profiles: b.profiles.map((p, i) => ({ ...p, id: rep.profiles[i]!.id })),
     curves: b.curves.map((c, i) => ({ ...c, id: rep.curves[i]!.id })), angleCuts: b.angleCuts.map((c, i) => ({ ...c, id: rep.angleCuts[i]!.id })),
     holes: b.holes.map((r, i) => ({ ...r, id: rep.holes[i]!.id })) };
   return sameShared(rep, a) ? a : null;

@@ -20,8 +20,8 @@ const leg = (over: Partial<Board> = {}): Board =>
 const cut = { id: 'c1', face: 'width', from: 'max', across: 'length', offset: 0.5, width: 0.75, depth: 1, stopMin: 22, stopMax: 2 } as const;
 
 describe('LINK_FIELDS', () => {
-  it('shares exactly the spec\'s ten fields plus profiles, bands, cornerRule, hardware, lean, tenons and dovetails', () => {
-    expect([...SHARED_KEYS].sort()).toEqual(['angleCuts', 'bands', 'cornerRule', 'curves', 'cuts', 'dovetails', 'grain', 'hardware', 'holes', 'lean', 'length', 'material', 'posture', 'profiles', 'tenons', 'thickness', 'width']);
+  it('shares exactly the spec\'s ten fields plus profiles, bands, cornerRule, hardware, lean, tenons, dovetails, rectTenons and mortises', () => {
+    expect([...SHARED_KEYS].sort()).toEqual(['angleCuts', 'bands', 'cornerRule', 'curves', 'cuts', 'dovetails', 'grain', 'hardware', 'holes', 'lean', 'length', 'material', 'mortises', 'posture', 'profiles', 'rectTenons', 'tenons', 'thickness', 'width']);
     expect(LINK_FIELDS.rotation).toBe('own');
     expect(LINK_FIELDS.position).toBe('own');
     expect(LINK_FIELDS.shape).toBe('own');
@@ -334,5 +334,34 @@ describe('tenons in links (round tenons spec §3.1)', () => {
     const undef = { ...bare, tenons: undefined } as Shape;
     expect(() => resolveBoard(new Map([['s1', undef]]), user)).not.toThrow();
     expect('tenons' in resolveBoard(new Map([['s1', undef]]), user)!).toBe(false);
+  });
+});
+
+describe('sameShared: rectTenons and mortises (apron tenons spec §3)', () => {
+  const m = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1 } as const;
+  const t = { id: 'r1', end: 'min', length: 1, width: 2, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'max', thicknessInset: 0.5 } as const;
+  it('tells apart two parts whose mortises differ only in twist', () => {
+    expect(sameShared(leg({ mortises: [{ ...m, twist: 0.25 }] }), leg({ mortises: [{ ...m, twist: 0.5 }] }))).toBe(false);
+    expect(sameShared(leg({ mortises: [{ ...m, twist: 0.25 }] }), leg({ mortises: [{ ...m, twist: 0.25 }] }))).toBe(true);
+    expect(sameShared(leg({ mortises: [m] }), leg())).toBe(false);
+  });
+  it('compares rect tenons by id and every field; absent equals absent only', () => {
+    const a = leg({ rectTenons: [t] });
+    expect(sameShared(a, leg({ rectTenons: [{ ...t }] }))).toBe(true);
+    expect(sameShared(a, leg({ rectTenons: [{ ...t, id: 'r2' }] }))).toBe(false);
+    expect(sameShared(a, leg({ rectTenons: [{ ...t, thicknessInset: 0.25 }] }))).toBe(false);
+    expect(sameShared(a, leg())).toBe(false);
+  });
+  it('sharedOf copies both, sharedPatch carries a removal, and an empty list is no key', () => {
+    const a = leg({ rectTenons: [t], mortises: [m] });
+    const s = sharedOf(a);
+    expect(s.rectTenons).toEqual([t]);
+    expect(s.rectTenons![0]).not.toBe(t);
+    expect(s.mortises![0]).not.toBe(m);
+    expect('mortises' in sharedOf(leg())).toBe(false);
+    expect('mortises' in sharedOf(leg({ mortises: [] }))).toBe(false);
+    expect(sharedPatch({ mortises: undefined })).toEqual({ mortises: undefined });
+    expect('mortises' in sharedPatch({ mortises: [] })).toBe(true);
+    expect(sharedPatch({ rectTenons: [] }).rectTenons).toBeUndefined();
   });
 });

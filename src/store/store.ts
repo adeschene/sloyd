@@ -32,6 +32,8 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
+import { copyRectTenon } from '../document/rectTenons';
+import { copyMortise } from '../document/mortises';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_TAKEN, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
@@ -1452,6 +1454,9 @@ export const useStore = create<StoreState>((set, get) => {
       ...(source.tenons ? { tenons: source.tenons.map((t) => ({ ...copyTenon(t), id: nextId() })) } : {}),
       // Optional (dovetails spec §3.4, inv 33), as tenons.
       ...(source.dovetails ? { dovetails: source.dovetails.map((d) => ({ ...copyDovetail(d), id: nextId() })) } : {}),
+      // Optional (apron tenons spec §3.1, §3.3, inv 33), as tenons.
+      ...(source.rectTenons ? { rectTenons: source.rectTenons.map((t) => ({ ...copyRectTenon(t), id: nextId() })) } : {}),
+      ...(source.mortises ? { mortises: source.mortises.map((m) => ({ ...copyMortise(m), id: nextId() })) } : {}),
     });
   };
 
@@ -1799,7 +1804,7 @@ export const useStore = create<StoreState>((set, get) => {
       // disagreeing edit); and a lean moves no min corner, so a mate has nothing to re-pivot. The target's own write
       // into the Shape reaches every user, a removal (`lean: undefined`, sharedPatch) included. `tenons` and `dovetails`
       // are left out for the same reason (fu 505): each is in its part's own hand and moves no min corner.
-      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, ...shared } = sharedPatch(patch);
+      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, ...shared } = sharedPatch(patch);
       const others = Object.keys(shared).length === 0 ? new Set<string>() : shapeMates(world, targets);
       // Through mapWorld (assemblies spec §5.1): patchBoard runs on WORLD parts,
       // and only what it changed is written back, position as a delta.

@@ -8,6 +8,8 @@ import { mirrorProfile } from './profiles';
 import { mirrorBands } from './bandModel';
 import { mirrorTenons } from './roundTenons';
 import { mirrorDovetails } from './dovetails';
+import { mirrorRectTenons } from './rectTenons';
+import { mirrorMortises } from './mortises';
 // A cycle (lean.ts imports rotateVec from here): safe, as `leanFlip` is only called, never used at module init.
 import { leanFlip } from './lean';
 
@@ -101,6 +103,8 @@ export function mirrorFeatures(b: Board): Board {
     ...(b.lean ? { lean: leanFlip(b.lean) } : {}),
     ...(b.tenons ? { tenons: mirrorTenons(b.tenons, d) } : {}),
     ...(b.dovetails ? { dovetails: mirrorDovetails(b.dovetails, d) } : {}),
+    ...(b.rectTenons ? { rectTenons: mirrorRectTenons(b.rectTenons, d) } : {}),
+    ...(b.mortises ? { mortises: mirrorMortises(b.mortises, d) } : {}),
   };
 }
 
