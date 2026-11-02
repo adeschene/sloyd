@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AngleCut, Board, Definition, HoleRow, Instance, RectTenon, ShapedBoard, SloydDocument } from './types';
+import type { AngleCut, Board, Definition, HoleRow, Instance, Mortise, RectTenon, ShapedBoard, SloydDocument } from './types';
 import { sharedOf } from './links';
 import type { Units } from '../units/length';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
@@ -36,7 +36,7 @@ import {
   APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronLinkedDisagree,
   apronBoreFaulted, apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   apronTurnedLeg, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote,
-  apronTenonFaulted, apronAmbiguousMortise, apronReadout,
+  apronTenonFaulted, apronAmbiguousMortise, apronLinkedTenons, apronReadout,
 } from './apronText';
 import { formatLength } from '../units/length';
 
@@ -1691,13 +1691,83 @@ describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', ()
     }
   });
 
-  it('fix 2b (AP-R18, tenons; controller ruling): linked at the default 1/8" offset the shared tenon points outside for one apron and inside for the other: the linked-aprons sentence, verbatim, both orders; nothing written', () => {
+  it('fix 2b (AP-R18, tenons; fix round 2): linked at the default 1/8" offset the ONE shared tenon sits toward the outside of one apron and the inside of the other: its own sentence, verbatim, both orders; nothing written', () => {
     const d = deepFreeze(linkedTenonPair(1 / 8));
     const before = JSON.stringify(d);
     const [front, back] = [apronNamed(d, 'Apron'), apronNamed(d, 'Apron (1)')];
-    expect(apronRefitPlan(d, front.id)).toBe('These linked aprons need different lengths, end cuts or tenons: Apron, Apron (1) — unlink them, then fit again.');
-    expect(apronRefitPlan(d, back.id)).toBe(apronLinkedDisagree(['Apron (1)', 'Apron']));
+    expect(apronRefitPlan(d, front.id)).toBe(
+      'These linked aprons share one tenon, offset toward the outside of one and the inside of the other: Apron, Apron (1) — delete one, then add it again.');
+    expect(apronRefitPlan(d, back.id)).toBe(apronLinkedTenons(['Apron (1)', 'Apron']));
     expect(JSON.stringify(d)).toBe(before);
+  });
+
+  it('fix round 2, item 4: the remedy resolves it — unlinking alone does not (Fit keeps the tenon as found: the legs\' shared mortise is still needed in two places); deleting one, fitting the other and adding it again does', () => {
+    const d = linkedTenonPair(1 / 8);
+    // Unlinked (each part its resolved self, the Shape gone): the back's tenon still faces in.
+    const unlinked: SloydDocument = { ...d, shapes: d.shapes.filter((x) => x.id !== 'sh-apron'),
+      boards: d.boards.map((b) => (b.name === 'Apron' || b.name === 'Apron (1)' ? { ...worldParts(d).find((w) => w.id === b.id)!, shape: undefined } as Board : b)) };
+    expect(apronRefitPlan(unlinked, apronNamed(unlinked, 'Apron').id)).toBe(apronClosureDisagrees(['Apron', 'Apron (1)']));
+    // The remedy: delete one (the Shape left with one user dissolves on load), fit the other, add it again.
+    const back = apronNamed(d, 'Apron (1)');
+    const deleted = migrateDocument({ ...d, boards: d.boards.filter((b) => b.id !== back.id) });
+    const fitted = applyRefit(deleted, refitOf(deleted, apronNamed(deleted, 'Apron').id));
+    const again = applyApronPlan(fitted, tplanOf(fitted, pairNamed(fitted, 'Back left', 'Back right'), { ...STOOL_TENONS, offset: 1 / 8 }));
+    for (const n of ['Apron', 'Apron (1)']) expect(tenonFound(again, apronNamed(again, n)).seated, n).toBe(true);
+    expect(mortiseJoints(flatDocument(again))).toHaveLength(4);
+    mouthsExact(again);
+  });
+
+  it('fix round 2, item 1: linked aprons whose shared values AGREE but whose tops differ (one moved 1/4" down) are the legs\' shared holes, not a linked disagreement — dowels and tenons', () => {
+    const dowels = moved(mapWorld(linkedAprons(fourAprons()), (w) => w.map((b) => (b.posture === 'upright' ? { ...b, lean: undefined } : b))),
+      'Apron (1)', [0, -0.25, 0]);
+    expect(apronNamed(dowels, 'Apron (1)').shape).toBe('sh-apron');
+    expect(apronRefitPlan(dowels, apronNamed(dowels, 'Apron').id)).toBe(apronClosureDisagrees(['Apron', 'Apron (1)']));
+    const tenons = moved(linkedTenonPair(0), 'Apron (1)', [0, -0.25, 0]);
+    expect(apronRefitPlan(tenons, apronNamed(tenons, 'Apron').id)).toBe(apronClosureDisagrees(['Apron', 'Apron (1)']));
+  });
+
+  it('fix round 2, item 1: linked aprons whose shared values DIFFER (raked legs: mirrored end cuts) and whose tops differ: the linked sentence', () => {
+    const d = moved(linkedAprons(fourAprons()), 'Apron (1)', [0, -0.25, 0]);
+    expect(apronRefitPlan(d, apronNamed(d, 'Apron').id)).toBe(apronLinkedDisagree(['Apron', 'Apron (1)']));
+  });
+
+  it('fix round 2, item 3: a FREE mortise on an ADJACENT face of a square-set raked leg, nearer the moved shoulder, is never taken', () => {
+    const s0 = squareStoolDocument();
+    let d0 = applyApronPlan(s0, tplanOf(s0, pairNamed(s0, 'Front right', 'Front left'), { ...STOOL_TENONS, top: 10 }));
+    const frontIds = new Set(worldParts(d0).flatMap((b) => mortisesOf(b).map((m) => m.id)));
+    d0 = applyApronPlan(d0, tplanOf(d0, pairNamed(d0, 'Front right', 'Back right'), { ...STOOL_TENONS, top: 12.5 }));
+    d0 = { ...d0, boards: d0.boards.filter((b) => b.name !== 'Apron (1)') };
+    const before = new Map(worldParts(d0).filter((b) => b.posture === 'upright').map((b) => [b.name, mortisesOf(b)]));
+    const up = moved(d0, 'Apron', [0, 2.5, 0]);
+    const d = moved(up, 'Apron', [0, 0, 0 - tenonFound(up, apronNamed(up, 'Apron')).offset]);
+    const next = applyRefit(d, refitOf(d, apronNamed(d, 'Apron').id));
+    expect(tenonFound(next, apronNamed(next, 'Apron')).seated).toBe(true);
+    // Only the front apron's two mortises (and their links' copies) moved: the side's, now free, are untouched.
+    for (const [name, ms] of before) {
+      const now = mortisesOf(named(next, name));
+      expect(now.map((m) => m.id), name).toEqual(ms.map((m) => m.id));
+      const changed = now.filter((m, i) => JSON.stringify(m) !== JSON.stringify(ms[i])).map((m) => m.id);
+      expect(changed.length, name).toBe(1);
+      expect(frontIds.has(changed[0]!), name).toBe(true);
+    }
+  });
+
+  it('fix round 2, item 2: a nearer free hand-made mortise of ANOTHER section on Post B\'s entry face (1/2" × 1/4", 3-1/2" above the apron\'s own) is never taken: the apron moved 2" up re-fits its own, the hand one untouched', () => {
+    const doc = postsDoc();
+    const d0 = applyApronPlan(doc, tplanOf(doc, ['a', 'b'], { ...STOOL_TENONS, top: 20 }));
+    const pb = named(d0, 'Post B');
+    const own = mortisesOf(pb)[0]!;
+    const centre = (b: Board, m: Mortise) => { const c = mortiseFrame(b, m).centre; return toWorld(b, { length: c[0], width: c[1], thickness: c[2] }); };
+    const station = own.along === 'length' && own.alongFrom === 'min' ? own.station + 3.5 : own.station - 3.5;
+    const hand: Mortise = { ...own, id: 'hand', long: 0.5, short: 0.25, station };
+    const d1 = mapWorld(d0, (w) => w.map((b) => (b.id === pb.id ? withMortises(b, [...mortisesOf(b), hand]) : b)));
+    const pb1 = named(d1, 'Post B');
+    close(centre(pb1, hand)[1] - centre(pb1, own)[1], 3.5);
+    const d = moved(d1, 'Apron', [0, 2, 0]);
+    const next = applyRefit(d, refitOf(d, apronNamed(d, 'Apron').id));
+    expect(mortisesOf(named(next, 'Post B')).find((m) => m.id === 'hand')).toEqual(hand);
+    expect(mortisesOf(named(next, 'Post B')).find((m) => m.id === own.id)).not.toEqual(own);
+    expect(tenonFound(next, apronNamed(next, 'Apron')).seated).toBe(true);
   });
 
   it('fix 3 (tenons): the plan names the apron it is given (`keep.name`), never a fresh `Apron (n)`; a re-fit\'s tenon refusal names the fitted apron', () => {

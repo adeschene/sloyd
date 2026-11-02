@@ -29,7 +29,7 @@ import {
   APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronEndTooSteep,
   apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
-  apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronSide, type ApronSide,
+  apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
 } from './apronText';
 
 /**
@@ -1095,14 +1095,30 @@ function mortiseMouth(leg: Board, m: Mortise): V3 {
   return toWorld(leg, { length: c[0], width: c[1], thickness: c[2] });
 }
 
-/** Whether mortise `m` of `leg` is entered from the side a tenon running along world `u` (out of its part) comes from: its
- *  world axis has the SAME sense as `u` (positive dot; never parallel to 1e-9, since a stale leg may have turned). A mortise
- *  on the leg's far face, entered the other way, is another apron's. */
+/** Whether mortise `m` of `leg` is entered from the side a tenon running along world `u` (unit, out of its part) comes from:
+ *  its world axis within 45° of `u` (never parallel to 1e-9, since a stale leg may have turned; fix round 2: a positive dot
+ *  alone let a perpendicular face's mortise on a square-set leg through). A mortise on the far face, or an adjacent face, is
+ *  another apron's. */
 function facing(leg: Board, m: Mortise, u: V3): boolean {
   const fr = mortiseFrame(leg, m);
   const a = toWorld(leg, { length: fr.centre[0], width: fr.centre[1], thickness: fr.centre[2] });
   const b = toWorld(leg, { length: fr.centre[0] + fr.axis[0], width: fr.centre[1] + fr.axis[1], thickness: fr.centre[2] + fr.axis[2] });
-  return dotL([b[0] - a[0], b[1] - a[1], b[2] - a[2]], u) > 0;
+  const w: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  return dotL(w, u) > Math.SQRT1_2 * Math.hypot(w[0], w[1], w[2]);
+}
+
+/** A found tenoned apron's tenon offset toward ITS OWN outside face (spec §4.2's outside: away from the middle of the piece,
+ *  `pieceMiddle`, the tie rule of `outsideSign`), signed: `tenonOffset` when the tenon's `thicknessFrom` face is that
+ *  outside, its negative when it faces in. Two linked aprons share one stored tenon, so on opposite sides of a piece one of
+ *  them has it toward its inside. */
+function towardOutside(world: readonly Board[], apron: Board, f: FoundTenonApron): number {
+  const k = levelAxisOf(apron)!;
+  const c = k === 0 ? 2 : 0;
+  const width = boardExtents(apron)[1];
+  const mid = pieceMiddle(world, parentPath(f.legs[0].id), f.top - width / 2);
+  const out = awayFrom(apron.position[c] + boardExtents(apron)[c] / 2, mid[c], c);
+  const face = f.side === 'front' || f.side === 'right' ? 1 : -1;
+  return face === out ? f.tenonOffset : 0 - f.tenonOffset;
 }
 
 /** An end's joint kind: a built rect tenon on it, else dowel rows (`endRows`), else none. */
@@ -1422,11 +1438,51 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
   const placed: { legId: string; rowId: string }[] = [];
   const placedM: { legId: string; id: string }[] = [];
   const patches: { id: string; patch: Partial<Board> }[] = [];
-  // A shared row or mortise planned in two places: two LINKED aprons (one Shape; their shared values — lengths, end cuts,
-  // tenons — are what differ, AP-R18 as extended by the controller's ruling) say so; otherwise the legs' shared holes.
+  // Each member's patch (before the claims, so a disagreement can compare two members' shared values).
+  const patchOf = new Map<Planned, Partial<Board>>();
+  for (const p of planned) {
+    const { apron } = p.m;
+    const newRows = [endRows(p.plan.apron, 'min'), endRows(p.plan.apron, 'max')] as const;
+    // The apron's patch: its stored values kept within 1e-9; end cuts' ids kept by end, dowel rows' by end and station.
+    const keep = (v: number, s: number) => (Math.abs(v - s) <= EPS ? s : v);
+    const length = keep(p.plan.apron.length, apron.length);
+    const position: Board['position'] = [0, 1, 2].map((q) => keep(p.plan.apron.position[q]!, apron.position[q]!)) as Board['position'];
+    // In the stored order: each end cut replaced in place by its end's planned one (its id kept; the stored object when they
+    // agree), or dropped when that end is now square; every other angle cut kept; an end newly cut appended.
+    const plannedAt = (from: CutFrom) => p.plan.apron.angleCuts.find((c) => c.from === from);
+    const angleCuts: AngleCut[] = [];
+    for (const c of apron.angleCuts) {
+      if (!isEndCut(c)) { angleCuts.push(c); continue; }
+      const q = plannedAt(c.from as CutFrom);
+      if (q) angleCuts.push(cutsAgree(c, q) ? c : { ...q, id: c.id });
+    }
+    for (const q of p.plan.apron.angleCuts) if (!apron.angleCuts.some((c) => isEndCut(c) && c.from === q.from)) angleCuts.push(q);
+    const swap = new Map<string, HoleRow>();
+    for (const i of [0, 1] as const) {
+      for (const [j, a] of newRows[i].entries()) {
+        const was = p.m.rows[i][j];
+        if (was) swap.set(was.id, rowsAgree(was, a) ? was : { ...a, id: was.id });
+      }
+    }
+    const holes = apron.holes.map((r) => swap.get(r.id) ?? r);
+    patchOf.set(p, { length, position, angleCuts, holes });
+  }
+  // A shared row or mortise planned in two places. Two LINKED aprons (one Shape) whose shared values truly differ say so —
+  // their lengths or end cuts (lowered into the Shape, `sharedPlansAgree`, AP-R18), or their one shared tenon offset toward
+  // the outside for one and the inside for the other (`towardOutside`) — each with the remedy that resolves it; anything
+  // else (different tops, a reveal: the parts' own placement) is the legs' shared holes (`apronClosureDisagrees`).
   const disagree = (a: Planned, b: Planned): string => {
     const names = [nameOf(a.m.apron), nameOf(b.m.apron)];
-    return a.m.apron.shape !== undefined && a.m.apron.shape === b.m.apron.shape ? apronLinkedDisagree(names) : apronClosureDisagrees(names);
+    const sh = a.m.apron.shape;
+    if (sh === undefined || sh !== b.m.apron.shape) return apronClosureDisagrees(names);
+    const lowered = (q: Planned) => mapWorld(doc, (ws) => ws.map((x) => (x.id === q.m.apron.id ? { ...x, ...patchOf.get(q)! } : x)))
+      .shapes.find((x) => x.id === sh)!;
+    if (!sharedPlansAgree(lowered(a), lowered(b))) return apronLinkedDisagree(names);
+    const fa = a.m.found;
+    const fb = b.m.found;
+    if (fa.joint === 'tenons' && fb.joint === 'tenons'
+      && Math.abs(towardOutside(world, a.m.apron, fa) - towardOutside(world, b.m.apron, fb)) > EPS) return apronLinkedTenons(names);
+    return apronClosureDisagrees(names);
   };
   const claim = (key: string, p: Planned, leg: Board): Planned | null => {
     const by = writer.get(key);
@@ -1480,29 +1536,7 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
       }
     }
 
-    // The apron's patch: its stored values kept within 1e-9; end cuts' ids kept by end, dowel rows' by end and station.
-    const keep = (v: number, s: number) => (Math.abs(v - s) <= EPS ? s : v);
-    const length = keep(p.plan.apron.length, apron.length);
-    const position: Board['position'] = [0, 1, 2].map((q) => keep(p.plan.apron.position[q]!, apron.position[q]!)) as Board['position'];
-    // In the stored order: each end cut replaced in place by its end's planned one (its id kept; the stored object when they
-    // agree), or dropped when that end is now square; every other angle cut kept; an end newly cut appended.
-    const plannedAt = (from: CutFrom) => p.plan.apron.angleCuts.find((c) => c.from === from);
-    const angleCuts: AngleCut[] = [];
-    for (const c of apron.angleCuts) {
-      if (!isEndCut(c)) { angleCuts.push(c); continue; }
-      const q = plannedAt(c.from as CutFrom);
-      if (q) angleCuts.push(cutsAgree(c, q) ? c : { ...q, id: c.id });
-    }
-    for (const q of p.plan.apron.angleCuts) if (!apron.angleCuts.some((c) => isEndCut(c) && c.from === q.from)) angleCuts.push(q);
-    const swap = new Map<string, HoleRow>();
-    for (const i of [0, 1] as const) {
-      for (const [j, a] of newRows[i].entries()) {
-        const was = p.m.rows[i][j];
-        if (was) swap.set(was.id, rowsAgree(was, a) ? was : { ...a, id: was.id });
-      }
-    }
-    const holes = apron.holes.map((r) => swap.get(r.id) ?? r);
-    patches.push({ id: apron.id, patch: { length, position, angleCuts, holes } });
+    patches.push({ id: apron.id, patch: patchOf.get(p)! });
   }
 
   // Two members on ONE Shape (linked aprons, inv 45): each patch lowered ALONE into the Shape (the write-back's own lowering,
