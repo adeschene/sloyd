@@ -78,9 +78,10 @@ export const apronLinkedDisagree = (aprons: readonly string[]) =>
   `These linked aprons need different lengths or end cuts: ${aprons.join(', ')} — unlink them, then fit again.`;
 /** Fit again: two LINKED tenoned aprons whose one shared tenon sits toward the outside of one and the inside of the other,
  *  so the legs' shared mortise is needed in two places (fix round 2). Fit keeps a tenon as found, so unlinking alone does not
- *  resolve it; deleting one and adding it again does (pinned). New copy, copy review. */
+ *  resolve it, nor does deleting one and adding it again (its mortise stays in the shared leg until the other is fitted);
+ *  deleting one, fitting the other again and adding it back does (pinned, in that order). New copy, copy review. */
 export const apronLinkedTenons = (aprons: readonly string[]) =>
-  `These linked aprons share one tenon, offset toward the outside of one and the inside of the other: ${aprons.join(', ')} — delete one, then add it again.`;
+  `These linked aprons share one tenon, offset toward the outside of one and the inside of the other: ${aprons.join(', ')} — delete one, fit the other again, then add it back.`;
 /** A re-fit whose run now lies along the other world axis (§6.4). */
 export const apronTurned = (apron: string) => `${apron} would now run the other way — delete it and add a new one.`;
 /** A stale dowel with two equally near candidate bores (§6.2). */

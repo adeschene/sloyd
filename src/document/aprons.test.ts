@@ -1696,20 +1696,23 @@ describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', ()
     const before = JSON.stringify(d);
     const [front, back] = [apronNamed(d, 'Apron'), apronNamed(d, 'Apron (1)')];
     expect(apronRefitPlan(d, front.id)).toBe(
-      'These linked aprons share one tenon, offset toward the outside of one and the inside of the other: Apron, Apron (1) — delete one, then add it again.');
+      'These linked aprons share one tenon, offset toward the outside of one and the inside of the other: Apron, Apron (1) — delete one, fit the other again, then add it back.');
     expect(apronRefitPlan(d, back.id)).toBe(apronLinkedTenons(['Apron (1)', 'Apron']));
     expect(JSON.stringify(d)).toBe(before);
   });
 
-  it('fix round 2, item 4: the remedy resolves it — unlinking alone does not (Fit keeps the tenon as found: the legs\' shared mortise is still needed in two places); deleting one, fitting the other and adding it again does', () => {
+  it('fix round 2, item 4: the remedy resolves it — unlinking alone does not (Fit keeps the tenon as found: the legs\' shared mortise is still needed in two places); deleting one, fitting the other again, then adding it back does (and without the Fit, adding it back refuses)', () => {
     const d = linkedTenonPair(1 / 8);
     // Unlinked (each part its resolved self, the Shape gone): the back's tenon still faces in.
     const unlinked: SloydDocument = { ...d, shapes: d.shapes.filter((x) => x.id !== 'sh-apron'),
       boards: d.boards.map((b) => (b.name === 'Apron' || b.name === 'Apron (1)' ? { ...worldParts(d).find((w) => w.id === b.id)!, shape: undefined } as Board : b)) };
     expect(apronRefitPlan(unlinked, apronNamed(unlinked, 'Apron').id)).toBe(apronClosureDisagrees(['Apron', 'Apron (1)']));
-    // The remedy: delete one (the Shape left with one user dissolves on load), fit the other, add it again.
+    // The remedy, in the sentence's order: delete one (the Shape left with one user dissolves on load), fit the other again,
+    // then add it back. Skipping the Fit refuses: the deleted apron's mortise stays in the shared leg until the other is fitted.
     const back = apronNamed(d, 'Apron (1)');
     const deleted = migrateDocument({ ...d, boards: d.boards.filter((b) => b.id !== back.id) });
+    expect(apronPlan(deleted, pairNamed(deleted, 'Back left', 'Back right'), { ...STOOL_TENONS, offset: 1 / 8 }))
+      .toBe(apronDifferentMortise('Back left'));
     const fitted = applyRefit(deleted, refitOf(deleted, apronNamed(deleted, 'Apron').id));
     const again = applyApronPlan(fitted, tplanOf(fitted, pairNamed(fitted, 'Back left', 'Back right'), { ...STOOL_TENONS, offset: 1 / 8 }));
     for (const n of ['Apron', 'Apron (1)']) expect(tenonFound(again, apronNamed(again, n)).seated, n).toBe(true);
