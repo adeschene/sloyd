@@ -7995,3 +7995,33 @@ named remedy was adopted, and two premises did not survive:
   and the finger-zone check cannot be reached there.
 - **fu 494**: `JoinResult.drop` (signed; `lowered` clamps at 0, and a negative drop lifts) threaded to the (c) guard.
 - **fu 669**: a linked row not found refuses the turn candidate rather than dropping the link (a count change).
+
+## Aprons (fu 480; 2026-11-02, branch `aprons`, no schema change; merged `99e4c3c4`, DEPLOYED 2026-11-02 as `30c47a2f`, `index-D81yRjkF.js`; copy review `56116af9`, `index-FaAGWnSD.js`)
+
+The user picked fu 480 from the feature-gaps residue and chose dowels over mortise and tenon (a compound-angle mortise needs an oblique
+cavity, new fault rules and a schema bump; dowels need none). Spec and plan were written without questions at the user's request;
+built subagent-driven, ten tasks each reviewed, then a whole-branch review. Inv 66 is new; invs 38, 39 (d), 50 and 60 were extended.
+
+- **The one new geometry is a bore entering through an end cut's face** (`holeFaults.ts` `cutEntry`, `cutMouthT`). Task 1's review
+  found a multi-hole entering row read clean with a wrong depth: narrowed to SQUARE, single-hole rows, so each dowel is its own row.
+  Task 2's review found the part diagram's side view drew the bore through the waste.
+- **The dowel joint** (`dowelJoints.ts`) is the second exception to inv 38's "holes are ignored": two or more coaxial, facing, blind
+  pairs with meeting mouths, read only by clause (d). The plan's main fixture could not start red (square rail ends are already
+  supported by face contact); the test uses mitred ends, as a real apron has.
+- **The default depth in leg was the plan's error.** The plan simplified spec §3.4 to "d/2 short of the leg's centre" (1/2" on the
+  stool), and at that depth the side aprons met the front aprons' bores and had to stagger 5/16" off-centre. Ruled for the spec's own
+  same-depth trial: 5/16" on the stool (9 mm metric), every apron centred. The final review flagged that as shallow grip for a 3/8"
+  dowel; the user kept it.
+- **A single raked leg cannot be re-fitted on the linked stool** (Front right shares its Shape with Back left), as with stretchers;
+  the browser check raked all four.
+- **The final review found Fit the apron again threw on two LINKED aprons** in one closure (`applyWorldEdits: disagreeing edits`), and
+  the stretchers' refit had the same latent gap (it threw, or silently gave one linked rung the other's length). Both now refuse with
+  their own sentence. The first fix's write-once branch trimmed the later member's patch to a position and misplaced it by about 1-1/8"
+  under a turned instance; its re-review caught that, and the later member now keeps its full patch with the first member's shared
+  values, mirror-aware.
+- **Spec §7's Refine check** (measured): the stool's aprons are kept exactly only through their tiny compound `across`; a rake-0
+  stool's are not (fu 682, ask first).
+- CLAUDE.md started the round 186 bytes over its cap; detail from invs 8, 16, 38, 47, 53, 61, 62 and 63 moved to the full text.
+- Browser check 7/7 in the user's Chrome; by eye, each end sits flush on its leg (the user). The copy review (fu 681) reworded five
+  sentences (too few, the tilt bound's "socket", the apron's own bore fault, closure, turned). Amended (build) AP-SD1–6, AP-R1–18
+  approved by the user. Residue fu 673–706.

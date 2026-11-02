@@ -9334,8 +9334,8 @@ mate exists for), or exclude every feature key; a decision on which, since it wi
 
 ## From the aprons round (fu 480) — 2026-11-02
 
-Built on branch `aprons` (spec `docs/superpowers/specs/2026-11-02-sloyd-aprons-design.md`, NO schema change, inv 66 new; invs 38, 39,
-50 and 60 extended). 673–680 are the spec's §11 follow-ups; 681 the copy review; 682 spec §7's Refine check; 683 the entering bore's
+Built on branch `aprons`, merged `99e4c3c4`, deployed 2026-11-02 (`30c47a2f`; copy review `56116af9`) (spec
+`docs/superpowers/specs/2026-11-02-sloyd-aprons-design.md`, NO schema change, inv 66 new; invs 38, 39, 50 and 60 extended). 673–680 are the spec's §11 follow-ups; 681 the copy review; 682 spec §7's Refine check; 683 the entering bore's
 two narrowings; 684–703 the task reviews' deferred minors (one each; 699 and 700 were left for the final fix wave, which closed them);
 704–706 the final review's minors.
 
