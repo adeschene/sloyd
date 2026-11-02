@@ -1,6 +1,6 @@
 # Aprons between splayed legs (fu 480) — design
 
-Status: APPROVED by the user 2026-11-02 ("Approved, write the plan"); joint: dowels first (the user's choice, 2026-11-02); builder check taken. **Built 2026-11-02 on branch `aprons` (no schema change; commits `9ed4197e..3075c262`, records in their own commit; inv 66 new, invs 38, 39, 50 and 60 extended; fu 480 built for dowelled plumb aprons (closes on merge), residue fu 673–703); browser check (plan Task 10), merge and deploy owed.** The *Amended (build)* block at the end AWAITS the user's approval. Follow-up 480 (the stretchers spec's §2 non-goal
+Status: APPROVED by the user 2026-11-02 ("Approved, write the plan"); joint: dowels first (the user's choice, 2026-11-02); builder check taken. **Built 2026-11-02 on branch `aprons` (no schema change; commits `9ed4197e..3075c262`, records in their own commit; inv 66 new, invs 38, 39, 50 and 60 extended; fu 480 closed for dowelled plumb aprons, residue fu 673–706); browser check 7/7 PASS (`docs/browser-verification-aprons.md`); merged `99e4c3c4` 2026-11-02; deploy owed.** The *Amended (build)* block at the end AWAITS the user's approval. Follow-up 480 (the stretchers spec's §2 non-goal
 and §11; fu 438's other half). Splayed legs chunks 1–3 (leans, angled holes, round tenons, square-set legs, stretchers) are
 deployed; production `6a0ad4a7`, schema 36.
 
