@@ -1,8 +1,14 @@
 # Mortise-and-tenon aprons (fu 673) — design
 
-Status: DRAFT for the user's review, 2026-11-02. The user chose this round ("Apron mortise & tenon") and asked to skip the design
+Status: DRAFT for the user's review, 2026-11-02 (builder check taken; the two open calls ruled). The user chose this round ("Apron mortise & tenon") and asked to skip the design
 questions ("skip the questions, write the design"), so every decision below not quoted from the user is **my call**, marked, with
 what it costs if wrong (§10). Production `56116af9`, schema 36.
+
+Builder check taken 2026-11-02: seven claims corrected (the tenon is a new wood-ADDING path, with `geometryKey`, `edgesOf`,
+`drawsAsBox` and `realBodied` named; the lean refusal's real site; `clear`'s tests; the imports; `bitVector`'s parameter; a
+mortise against a round tenon's zone). **The user's rulings (2026-11-02):** the corner is answered by a typed **tenon offset
+toward the outside, now** ("(b) offset now"); mitred tips stay a follow-up. Refine **keeps every tenoned and mortised part and
+its assembly whole** ("keep them all for Refine").
 
 **This round is the aprons round's second joint.** The aprons spec (`2026-11-02-sloyd-aprons-design.md`) §8 said what survives a
 change of joint: §3.1–3.3 (the run, the posture, the height, the reach, the exact length and the end cuts), §4's frame, §6
@@ -46,9 +52,7 @@ storing. **Schema 37.**
 **Non-goals for this chunk** (each a follow-up, §11)
 - **Mortises that meet inside the leg, with mitred tenon tips** (the traditional answer at a corner, §3.4). In v1 two mortises
   in one leg may not meet.
-- A typed tenon offset toward the outside of the leg (the other traditional answer). The stored tenon and mortise already carry
-  their position across the section (§3.1, §3.3), so adding it needs no schema change. Only the field and its default are
-  missing.
+
 - Haunches, wedged or through tenons, drawbored pins, loose tenons (fu 674), canted aprons (fu 675).
 - **Typing a tenon or mortise onto any part by hand.** A Tenons/Mortises section that authors them freely is a follow-up. In
   v1 they are made only by Add apron and Fit again, and Properties lists them read-only, with Remove (§4.2).
@@ -85,7 +89,8 @@ RectTenon {
 ```
 - At most one per end, canonical order `min` first (as `tenons`).
 - **Positions are a side flag plus an inset, never signed offsets from the centre**, so a mirror is a flag flip with no
-  arithmetic (inv 44). Add writes the tenon centred: `thicknessInset = (T − thickness)/2`, from `min`.
+  arithmetic (inv 44). Add writes the tenon at the typed offset toward the outside (§4.2): `thicknessInset = (T − thickness)/2 − offset`, from
+  the apron's OUTSIDE face's side.
 - `RECT_TENON_FIELDS` is every field but `id` (inv 40), and the cut list groups by it. `copyRectTenon`, `sameRectTenon`,
   `withRectTenons` (an empty list REMOVES the key) and `mirrorRectTenons` mirror the round-tenon helpers. Only `endCutOf` is
   imported from `roundTenons.ts`; `centreDepth` is private and `shoulderAt` gives a SQUARE shoulder, so the parallel shoulder
@@ -183,8 +188,7 @@ Aprons §3.1–3.3 run unchanged. With `Mortise and tenon` selected, aprons §3.
 - **The stock length grows** by each end's tenon length. Each end miter moves out along the run by that length, and a square
   end stays square. The shoulder lands exactly on the leg's entry face plane (to 1e-9), which is where aprons §3.3 put the end
   cut.
-- **The tenon** (§3.1) on each end: `thickness` typed, `width = apron width − top shoulder − bottom shoulder`, centred in
-  thickness, `length` typed. **Shoulders (my call):** top 1/2" (12 mm), which keeps the mortise below a flush leg top; bottom
+- **The tenon** (§3.1) on each end: `thickness` typed, `width = apron width − top shoulder − bottom shoulder`, moved the typed **offset** toward the apron's outside face (§4.2), `length` typed. **Shoulders (my call):** top 1/2" (12 mm), which keeps the mortise below a flush leg top; bottom
   1/4" (6 mm). Both are constants, not fields; a field is a follow-up.
 - **The mortise** in each leg: its axis is the apron's run (world X or Z, taken into the leg's frame, tilt and twist solved),
   its section is the tenon's (`long` = tenon width, on the world-vertical edge; `short` = tenon thickness), and its crossing on
@@ -202,10 +206,16 @@ Aprons §3.1–3.3 run unchanged. With `Mortise and tenon` selected, aprons §3.
 The Apron section (`panels/Apron.tsx`) gains **Joint**: `Dowels` | `Mortise and tenon`, defaulting to `Dowels` (my call, so
 today's behaviour is unchanged). With `Mortise and tenon`, the dowel fields are replaced by:
 - **Tenon**, its thickness: default the apron thickness ÷ 3, rounded to the grid (1/4" for 3/4", 6 mm for 19 mm).
+- **Offset** (the user's ruling): how far the tenon sits toward the apron's OUTSIDE face from centred. Default 1/8" (3 mm), my
+  call: it leaves a 1/8" outside shoulder on a 1/4" tenon in a 3/4" apron. It must be at least 0 and leave a positive outside
+  shoulder (`offset < (T − thickness)/2`), else the field refuses. **Outside** is the apron face farther from the middle of the
+  piece: the centre, at the apron's mid-height, of the axis points of every upright part in the legs' container (my call). When
+  the apron's centre plane passes through that middle (only the two legs, say), outside is the face toward world −Z for an
+  apron along X and +X for one along Z, an arbitrary but fixed side, so the readout says which face. Fit again keeps the offset
+  as found (it is in the stored insets).
 - **Tenon length**: default the deepest grid step, at most 1-1/4" (32 mm), at which neither leg's planned mortise meets one
   planned the same way from the leg's adjacent face at the same height (aprons AP-SD3's rule, mortise for bore). **Measured on
-  the square stool (throwaway test, sampled; the builder pins it exactly): 7/16" for a 1/4" centred tenon** (3/8" for a 3/8"
-  tenon). See §10: this is the round's biggest open call.
+  the square stool (throwaway test, sampled; the builder pins it exactly): 9/16" for a 1/4" tenon at the default 1/8" offset** (7/16" centred, 11/16" at 1/4"). The search runs at the typed offset.
 
 Every field refuses out-of-range input (inv 5), and the defaults are memoised per pair, as aprons'. The apron's readout (aprons
 §4) prints the joint it has: `… · tenons <t> × <w> × <L> at each end`, or the dowel text as today.
@@ -287,7 +297,7 @@ One text module (`tenonText.ts` extended, or a new `rectTenonText.ts`, the build
 | Lean, Level the ends | a mortised leg keeps its mortises (as hole rows); a lean on a part with a RECT tenon refuses, in the store's lean action beside the dovetail refusal (round-tenoned legs lean as today) |
 | Round tenons, dovetails, box joints | refused on an end or part carrying a rect tenon, and the reverse (`rectTenonFaults`' `end`, and each feature's own add gate) |
 | Joinery, Repair (inv 41) | `joineryRefusal` refuses a part carrying either, one sentence |
-| Refine (inv 56) | **kept exactly, its assembly whole** (`keptWhole` gains `hasRectTenons \|\| hasMortises`, the box-joint route, read only at the keep sites). A tenoned apron and its mortised legs are all kept, so its joint survives a Refine. That closes fu 682 **for tenoned aprons only**; dowelled ones remain fu 682 |
+| Refine (inv 56) | **kept exactly, its assembly whole** (the user's ruling) (`keptWhole` gains `hasRectTenons \|\| hasMortises`, the box-joint route, read only at the keep sites). A tenoned apron and its mortised legs are all kept, so its joint survives a Refine. That closes fu 682 **for tenoned aprons only**; dowelled ones remain fu 682 |
 | Generate | design schema byte for byte; the model never sees or writes either |
 | Cut list (inv 40) | groups by `RECT_TENON_FIELDS`/`MORTISE_FIELDS` as multisets, ids ignored |
 | Hardware, labels, Buying | unchanged (no hardware from a joint) |
@@ -317,21 +327,23 @@ closed for plumb tenoned aprons; §11's follow-ups added) are kept current, and 
    **7/16"** deep for a centred 1/4" tenon, **9/16"** with the tenon offset 1/8" toward the leg's outside, and **11/16"** at 1/4"
    (barefaced outside). The lean carries them off the leg's centre, as it did the dowels (AP-SD3). Woodworkers solve this with
    tenons offset to the outside, mitred tips where the mortises meet, or both. v1 does neither. A 7/16" tenon on a stool is short
-   but glues; on a table's 2"+ legs the default grows. *Cost if wrong:* mitred tips need mortises that are allowed to meet (a
-   fault exemption) and a second tip plane (§11); an offset field needs only UI (the storage already carries it).
+   but glues; on a table's 2"+ legs the default grows. **Ruled by the user: the offset field now (9/16" on the stool at the default 1/8"), mitred tips later.** *Cost if wrong:*
+   mitred tips need mortises that are allowed to meet (a fault exemption) and a second tip plane (§11).
 2. **A new tenon type, not a widened `RoundTenon`** (§3.1). Cost: two near-twin modules.
 3. **The tip is the end and the length includes the tenons** (§3.2). Cost: a misread cut-list length, answered by the tenon line.
 4. **The mortise is hole-like (not in the bodies), with a stored twist** (§3.3). Cost: every hole-like reader learns a second
    shape. §5.2 and §6 list them, and the plan must grep for every reader of `holes` / `holeInstances` and assign each one a rule.
 5. **One seated tenon is a joint** (§5.1). Cost: the same assumption as a round tenon.
-6. **Fixed shoulders (1/2" top, 1/4" bottom), a 1/16" clearance, a centred tenon.** Cost: a field later.
+6. **Fixed top and bottom shoulders (1/2", 1/4"), a 1/16" clearance, a 1/8" default offset, and "outside" taken from the
+   piece's middle.** Cost: a field later; on a lone pair of legs the outside face may be the wrong one (the readout names it, and
+   the user can type 0).
 7. **Read-only tenons and mortises in Properties.** Cost: a hand-built mortise-and-tenon still needs joinery's rectangular one,
    or this planner.
 8. **Dowels stay the default joint.** Cost: one click per apron.
 
 ## 11. Follow-ups to add
 
-Mitred tenon tips and meeting mortises at a corner; a typed tenon offset (and shoulders) in the Apron section; haunched tenons;
+Mitred tenon tips and meeting mortises at a corner; typed top and bottom shoulders in the Apron section; haunched tenons;
 through and wedged tenons; drawbore pins; hand-authored tenons and mortises (a Properties section on any part); a per-feature
 stretch rebase for tenons and mortises; a Plans callout for a mortise-and-tenon joint (fu 457's kind); mortise volume in weight;
 loose tenons reusing §3.3's mortise (fu 674, already open).
