@@ -1,6 +1,7 @@
 import { formatLength, type Units } from '../units/length';
 import { STRETCHER_CONTAINERS, stretcherOutOfReach, stretcherTurnedLeg } from './stretcherText';
 import { socketTooSteep } from './legSockets';
+import { holeLengthText } from './holeText';
 
 /**
  * The aprons' copy (aprons spec §3, §4, §6; Global Constraints, verbatim): the ONE home of every new sentence. Lengths
@@ -39,7 +40,7 @@ export const apronDifferentHoles = (leg: string) => `${leg} already has differen
 export const apronLinkNote = (part: string) => `${part} got these holes too, through its link.`;
 /** The apron's readout (§4): the legs min-end first, `len` = depth in leg + depth in apron. */
 export const apronReadout = (a: string, b: string, top: number, n: number, d: number, len: number, units: Units) =>
-  `Between ${a} and ${b}, top at ${formatLength(top, units)} · ${n} dowels ${formatLength(d, units)} × ${formatLength(len, units)} at each end`;
+  `Between ${a} and ${b}, top at ${formatLength(top, units)} · ${n} dowels ${holeLengthText(d, units, 'diameter')} × ${formatLength(len, units)} at each end`;
 /** An apron whose joints are no longer recognised but whose legs are still found (§6.2). */
 export const apronStale = (a: string, b: string) => `No longer fits ${a} and ${b} — Fit the apron again.`;
 /** A re-fit's closure plans one shared row in two places (§6.3). */

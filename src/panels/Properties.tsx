@@ -18,6 +18,8 @@ import { DovetailsPart, DovetailsSection } from './Dovetails';
 import { CamJointReadout, CamJointSection } from './CamJoint';
 import { StretcherReadout, StretcherSection } from './Stretcher';
 import type { AddedStretcher } from './Stretcher';
+import { ApronReadout, ApronSection } from './Apron';
+import type { AddedApron } from './Apron';
 import { Curves } from './Curves';
 import { Profiles } from './Profiles';
 import { Banding } from './Banding';
@@ -455,7 +457,7 @@ function SelectionWeight() {
   return <p className="props-weight">Weight <span aria-label="Weight">{text}</span></p>;
 }
 
-function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdded }: { library: CustomMaterial[]; onNewMaterial?: NewMaterialHandler; onNewBandType?: () => void; onStretcherAdded: (added: AddedStretcher) => void }) {
+function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdded, onApronAdded }: { library: CustomMaterial[]; onNewMaterial?: NewMaterialHandler; onNewBandType?: () => void; onStretcherAdded: (added: AddedStretcher) => void; onApronAdded: (added: AddedApron) => void }) {
   const doc = useStore((s) => s.doc);
   const allBoards = useStore((s) => worldParts(s.doc));
   const selectedIds = useStore((s) => s.selectedIds);
@@ -544,6 +546,10 @@ function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdd
       {/* Stretchers spec §4: exactly two upright parts (leaning or not). */}
       {boards.length === 2 && boards.every((b) => b.posture === 'upright') && (
         <StretcherSection legIds={[boards[0]!.id, boards[1]!.id]} onAdded={onStretcherAdded} />
+      )}
+      {/* Aprons spec §4: beside Stretcher, the same gate. */}
+      {boards.length === 2 && boards.every((b) => b.posture === 'upright') && (
+        <ApronSection legIds={[boards[0]!.id, boards[1]!.id]} onAdded={onApronAdded} />
       )}
       {/* Box-joints spec §4: two or more parts (all parts, no assemblies). */}
       {boards.length >= 2 && <BoxJointsSection ids={selectedIds} />}
@@ -676,6 +682,11 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
   const sameDoc = useStore((s) => added !== null && s.doc === added.doc);
   const addedNotes = added && board?.id === added.rung && sameDoc ? added.notes : NO_NOTES;
   useEffect(() => { if (added && addedNotes === NO_NOTES) setAdded(null); }, [added, addedNotes]);
+  // The same for the last Add apron (aprons spec §4, as ruling T5a).
+  const [addedApron, setAddedApron] = useState<AddedApron | null>(null);
+  const sameApronDoc = useStore((s) => addedApron !== null && s.doc === addedApron.doc);
+  const apronNotes = addedApron && board?.id === addedApron.apron && sameApronDoc ? addedApron.notes : NO_NOTES;
+  useEffect(() => { if (addedApron && apronNotes === NO_NOTES) setAddedApron(null); }, [addedApron, apronNotes]);
 
   // This component remounts (`key={board.id}` below) on every selection
   // change, including a plain click in the parts list or viewport. Only
@@ -688,7 +699,7 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
     }
   }, [board?.id]);
 
-  if (groupSize >= 2) return <GroupProperties library={library} onNewMaterial={onNewMaterial} onNewBandType={onNewBandType} onStretcherAdded={setAdded} />;
+  if (groupSize >= 2) return <GroupProperties library={library} onNewMaterial={onNewMaterial} onNewBandType={onNewBandType} onStretcherAdded={setAdded} onApronAdded={setAddedApron} />;
   if (instPath) return <InstanceProperties path={instPath} onNewHardwareType={newHardware} />;
   if (!board) return (
     <>
@@ -836,6 +847,7 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
       <RoundTenons board={board} />
       <DovetailsPart board={board} />
       <StretcherReadout board={board} notes={addedNotes} />
+      <ApronReadout board={board} notes={apronNotes} />
       <CamJointReadout board={board} />
       <Curves board={board} />
       <Profiles board={board} />

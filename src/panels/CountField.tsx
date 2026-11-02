@@ -10,11 +10,11 @@ const parseCount = (text: string): number | null => (/^\s*\d+\s*$/.test(text) ? 
  *  (invariant 5: refuses, never clamps). `onCommit`'s refusal string (ruling R7) passes straight through to DimensionField,
  *  which shows it as its own error. The ref reaches the input (Hardware focuses a new row's count). */
 export const CountField = forwardRef<HTMLInputElement, {
-  label: string; value: number; onCommit: (n: number) => string | void; max?: number; invalid?: string;
-}>(function CountField({ label, value, onCommit, max = HOLE_COUNT_MAX, invalid = 'Enter a whole number of holes, e.g. 12' }, ref) {
+  label: string; value: number; onCommit: (n: number) => string | void; max?: number; invalid?: string; onErrorChange?: (refused: boolean) => void;
+}>(function CountField({ label, value, onCommit, max = HOLE_COUNT_MAX, invalid = 'Enter a whole number of holes, e.g. 12', onErrorChange }, ref) {
   return (
     <DimensionField ref={ref} label={label} value={value} onCommit={onCommit} min={1} max={max}
       units={IMPERIAL} // unused: parse and format are supplied
-      parse={parseCount} format={String} invalid={invalid} />
+      parse={parseCount} format={String} invalid={invalid} onErrorChange={onErrorChange} />
   );
 });
