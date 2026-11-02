@@ -480,6 +480,7 @@ src/
 │   │                     a recognised cam pair skips its partner in the meets-hole search and keeps searching (THE one exemption site,
 │   │                     inv 50); `{ camPairs: false }` for the planners (stretchers, legSockets)
 │   ├── holeText.ts       holeLine (THE bench line; pitch at 1/64 at least, whole mm shown; a faulted row's `— check:`),
+│   │                     faceOptionText (THE Face select's option words, Holes and Mortises),
 │   │                     holeHeadText (THE head words in the bench line; metric whole mm), holeSizeText carries it; headless lines byte for byte;
 │   │                     holeSizeText's `inWood` (`… deep from the end cut`) and entryInWood (an entering single-hole row's depth from the cut face)
 │   │                     holeFaultText (THE fault words), distinctFaults (too-deep and too-shallow once), endWord/edgeName (→ units);
@@ -496,6 +497,7 @@ src/
 │   ├── rectTenonText.ts  THE rectangular tenon and mortise words (→ units): rectTenonLine / mortiseLine (the bench lines; a faulted one's
 │   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), the fault copy;
 │   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
+│   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
 │   ├── holeDrawing.ts    mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
 │   │                     visibleOnly a clean mortise's mouth only; the band types passed) and
 │   │                     holeDrawingSegments: one part's hole lines for the Plans sheet (inv 50), world space — every rim as a
@@ -1058,9 +1060,14 @@ src/
 │                     RoundTenons (the Round tenons section, after Holes, round tenons §4: one row per end — Top/Bottom upright, else
 │                     Length min/max end —; `Add round tenon` with defaultTenon, withheld with its fault when the store would refuse it;
 │                     Diameter, Length, `Shoulder … from the …`, `Seated in …'s socket.`, the kept-fault note, Remove; every decision
-│                     the store's addTenon / updateTenon / removeTenon); RectTenons (apron tenons spec §4.2, inv 67: after Round tenons,
-│                     read-only `Tenons · N` / `Mortises · N` lists, each line rectTenonText.ts' bench line, with Remove — the store's
-│                     removeRectTenon / removeMortise, one undo entry, never refused); RectTenons.test.tsx; Stretcher (stretchers §4, inv 60): StretcherSection (in the
+│                     the store's addTenon / updateTenon / removeTenon); RectTenons (apron tenons spec §4.2, hand-placed tenons spec §3–§5,
+│                     inv 67: after Round tenons, inside EditLock. `Tenons · N`: per tenon its bench line, the five fields (Thickness,
+│                     Width, Length, two SIGNED offsets toward the max faces, `tenonOffset`/`tenonPlace`), the shoulders, a kept-fault
+│                     note, Mortise to fit (readout and disabled state from `mortiseToFitCheck`, the click's ONE decision, in a memo on
+│                     `doc`), Remove; Add tenon while an end is free (defaults `defaultTenon`, W − 1/2" and min(1", L/3) floored to the
+│                     grid). `Mortises · N`: per mortise its bench line, Station/Inset/Long/Short/Depth, a kept-fault note, Remove; Add
+│                     mortise (Face/Along/From/Side, centred until typed, 1" × 1/4" × 1-1/16"). Every decision the store's; every word
+│                     rectTenonText.ts'); RectTenons.test.tsx; Stretcher (stretchers §4, inv 60): StretcherSection (in the
 │                     multi-selection panel for exactly two upright parts, inside its EditLock: Height — defaultHeight memoised on
 │                     `pairSignature`, ruling T5c —, Rung size, Tenon diameter, `Add stretcher`, the store's refusal as the alert)
 │                     and StretcherReadout (under Round tenons: the readout or the stale line and `Fit the stretcher again`, from

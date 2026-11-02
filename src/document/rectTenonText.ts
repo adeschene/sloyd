@@ -1,9 +1,9 @@
-import type { BandType, Board, Mortise, RectTenon } from './types';
+import type { BandType, Board, Dimension, Mortise, RectTenon } from './types';
 import { endCutOf } from './roundTenons';
 import { rectTenonFaults, type RectTenonFault } from './rectTenons';
 import { mortiseFaults, type MortiseFault } from './mortises';
 import { acrossOf } from './holes';
-import { endWord, holeFaceText, tiltText } from './holeText';
+import { edgeName, endWord, holeFaceText, tiltText } from './holeText';
 import { formatLength, type Units } from '../units/length';
 
 /**
@@ -122,3 +122,51 @@ export function mortiseFitText(p: { mortise: Pick<Mortise, 'long' | 'short' | 'd
   const where = p.copies > 1 ? `in all ${p.copies} copies of ${receiver}` : `in ${receiver}`;
   return `Cuts a ${f(p.mortise.short)} × ${f(p.mortise.long)}, ${f(p.mortise.depth)} deep mortise ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
 }
+
+// ---- The Tenons and Mortises sections' controls (hand-placed tenons spec §3, §4; new copy, to the copy-review follow-up) -----
+
+export const ADD_TENON = 'Add tenon';
+export const ADD_MORTISE = 'Add mortise';
+export const MORTISE_TO_FIT = 'Mortise to fit';
+
+/** The tenon fields (spec §3.1). Each names its feature: Properties shows the part's own Length, Width and Thickness, and
+ *  the Add forms are always mounted, so a bare label would be a second field of the same name on the page. The offsets are
+ *  labelled by the face a positive value pushes toward (`tenonOffsetLabel`). */
+export const TENON_FIELDS = { end: 'Tenon end', thickness: 'Tenon thickness', width: 'Tenon width', length: 'Tenon length' } as const;
+/** A signed offset's label (spec §3.1): positive toward the `max` face of `dim`, 0 centred — "Offset toward the width max side". */
+export const tenonOffsetLabel = (dim: Extract<Dimension, 'width' | 'thickness'>) => `Offset toward ${edgeName({ dim, side: 'max' })}`;
+/** An End select's option: `Length min end` (the Holes panel's end words). */
+export const tenonEndOption = (end: RectTenon['end']) => `Length ${end} ${endWord('length')}`;
+
+/** The mortise fields (spec §4.1): Face, Along, the station's end and the inset's side (Holes' words), then the placement and
+ *  size; a label Holes also uses names the mortise (as `TENON_FIELDS`). */
+export const MORTISE_FIELDS_TEXT = {
+  face: 'Mortise face', along: 'Mortise along', alongFrom: 'Mortise from', acrossFrom: 'Mortise side', station: 'Station', inset: 'Inset',
+  long: 'Long', short: 'Short', depth: 'Mortise depth',
+} as const;
+
+/** The four shoulders a tenon leaves (spec §3.1), each side by its stored flag and inset: the `min` side's shoulder is the inset
+ *  when the flag is `min`, else what the section and the inset leave of the dimension. */
+export function rectTenonShoulders(b: Pick<Board, 'width' | 'thickness'>,
+  t: Pick<RectTenon, 'width' | 'widthFrom' | 'widthInset' | 'thickness' | 'thicknessFrom' | 'thicknessInset'>, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  const pair = (dim: number, size: number, from: RectTenon['widthFrom'], inset: number) => {
+    const far = dim - size - inset;
+    return from === 'min' ? [inset, far] : [far, inset];
+  };
+  const [w0, w1] = pair(b.width, t.width, t.widthFrom, t.widthInset);
+  const [t0, t1] = pair(b.thickness, t.thickness, t.thicknessFrom, t.thicknessInset);
+  return `Shoulders ${f(w0!)} and ${f(w1!)} on the width min and max sides, ${f(t0!)} and ${f(t1!)} on the thickness min and max sides`;
+}
+
+/** The Add form's grow note (spec §3.1: the part grows by the tenon; its length then includes it, as the cut list says). */
+export const rectTenonGrows = (length: number, units: Units) =>
+  `The part grows by ${formatLength(length, units)} — its length includes the tenon.`;
+
+const more = (n: number) => (n > 1 ? ` (and ${n - 1} more)` : '');
+/** The note under a stored tenon with a KEPT fault (spec §3.2, inv 67: a faulted tenon builds nothing). */
+export const rectTenonKept = (faults: readonly RectTenonFault[]) =>
+  `${rectTenonFaultText(faults[0]!)}${more(faults.length)} This tenon builds nothing until it is fixed.`;
+/** The note under a stored mortise with a KEPT fault (spec §4.2). */
+export const mortiseKept = (faults: readonly MortiseFault[]) =>
+  `${mortiseFaultText(faults[0]!)}${more(faults.length)} Kept as stored until it is fixed.`;
