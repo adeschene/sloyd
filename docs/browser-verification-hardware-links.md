@@ -18,9 +18,10 @@ No console errors. Console tracking started at check 6. Checks 1–5 were read o
 
 ## By eye, the user's call
 
-- **Takes block layout.** The type name (`Screw`) renders in the yellow note style. The remove `✕` is a large empty box beside the
-  `per hole` field. The block sits between the head controls and the countersink's `Depth 1/8"` readout, so that readout
-  now follows Takes instead of the head controls. No `styles.css` rules were added for the block (Task 6).
+- **Takes block layout.** As first built, the type name (`Screw`) rendered in the yellow note style, the remove `✕` was a
+  large empty box, and the block split the head controls from the countersink's `Depth 1/8"` readout. **Tidied on the user's
+  ruling (2026-11-02, `6f4d571e`):** each link line is now Hardware's own row markup, a `Screw per hole` field and a
+  `Remove` button, and the block follows the Depth readout. Re-checked live: PASS.
 - **Link line length.** The Hardware link line embeds the row's full description, which runs to five lines for a
   countersunk row. It is correct per spec §4.3 (`(row: <holeLine>)`), but long.
 - **Plans table print.** Owed: a print preview.

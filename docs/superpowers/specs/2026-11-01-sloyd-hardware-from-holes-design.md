@@ -267,7 +267,7 @@ Production: bundle hash and CSP header only.
 - The Takes block's layout within the row (match Head's controls).
 - The §3.5 audit's findings, reported back before the store work starts if any path needs more than "keep the id".
 
-## Amended (build) — awaiting the user's approval
+## Amended (build) — APPROVED by the user 2026-11-02 ("approve A1–A5")
 
 Decisions taken at build (controller and builder rulings, not the user's), each to be approved or reversed:
 
