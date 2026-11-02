@@ -7704,7 +7704,7 @@ preference (a schema field) or reading the current tip-to-axis distance as the i
 RECTANGULAR tenon (or a loose tenon or dowels) into a leaning leg's face; the round-tenon joint (inv 58) does not describe it, and a
 part laid between leaning legs is still `unsupported` (inv 39: nothing is held "between" leaning parts).
 **Status:** open (feature-sized; needs a spec).
-**Status:** closed 2026-11-02 for DOWELLED PLUMB aprons: merged to master `99e4c3c4` (not deployed) (spec `2026-11-02-sloyd-aprons-design.md`, NO schema
+**Status:** closed 2026-11-02 for DOWELLED PLUMB aprons: merged to master `99e4c3c4`, deployed 2026-11-02 (`30c47a2f`, `index-D81yRjkF.js`) (spec `2026-11-02-sloyd-aprons-design.md`, NO schema
 change, inv 66 new): Add apron and Fit the apron again; the dowel joint holds an apron toward the floor (inv 39 (d)). Browser check, merge
 and deploy owed. The other joints and canted aprons are fu 673–675; the rest 676–683.
 
