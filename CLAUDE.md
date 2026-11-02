@@ -199,8 +199,7 @@ changes.
    new call site adding a part passes its name through `uniqueName`. New assemblies are
    `Assembly N`. **The separator glyph `›` is reserved: `cleanName` turns it into `>` where a
    name is WRITTEN (`renameItem`, Generate), and PROHIBITION: never in `uniqueName`,
-   `dedupeNames` or on load** — a flat document names parts "Front › Leg" by construction and
-   runs through `migrateDocument` (fu 227).
+   `dedupeNames` or on load** (why: the full text, fu 227).
 9. **`NameField` commits once, on blur or Enter — never per keystroke**; an emptied name
    reverts; `onCommit` returns the *stored* name.
 10. **The gizmo clamp writes `size` before `updateMatrixWorld`, never `handle.scale`
@@ -220,8 +219,7 @@ changes.
     swept profile appends its own suffix). Bands are NOT in it: BoardMesh's memos add
     `bandViewSignature`, because a band type edit keeps the board object.
 16. **Edge lines come from `boardEdges` (`edgesOf`'s three-way choice), not from the solids. A marker or line must sit on a feature that is actually drawn.** No facet lines: a
-    hole draws rims, never wall facets; a curve its outline, a through line only at a SHARP vertex (judged on the true arc,
-    suppressed per INTERVAL); a stopped profile's run-out, a swept profile and
+    hole draws rims, never wall facets; a curve its outline, a through line only at a SHARP vertex; a stopped profile's run-out, a swept profile and
     a round tenon's round side draw none. **A run-out joins only faces of its own path end**. **The fast swept edge path skips
     edges but never faces**. The snap-point exceptions (centres in air, waste as air to `stockProbe`): `docs/invariants.md`.
 17. **UVs are parent-relative and `FIT` resolves against the board, not the solid**, so
@@ -312,7 +310,7 @@ changes.
     Assistant turns go back verbatim (thinking and fallback blocks included); do not
     "clean" them.
 38. **`overlap` and joinery's blockers/trims are measured between SOLIDS via `worldSolids`**
-    (pocket-cell BOXES), never `solidWorldBox`. A tapered pair is measured on real bodies (`clipConvex`, `partMass`); contact,
+    (pocket-cell BOXES), never `solidWorldBox`. A tapered pair is measured on real bodies; contact,
     grounding's `connected` and the tip footprint read `contactSolids` for any ANGLED part (flat wood only — a sloped face is never a contact). A CURVED part is `realBodied`; its contacts lose each curve's
     waste bounding box through its whole depth, and it stands only where that wood meets the floor (fu 630). Untapered results are
     byte-for-byte unchanged. Do not raise `TOUCH` to make joints pass; do not drop the check. **Holes are ignored** by every
@@ -387,7 +385,7 @@ changes.
     with side effects outside `edit()` refuse at entry (`readOnly()`; `moveGuideLine`, `removeGuides` among them); `setTool` refuses all but
     Select; `setExplode` is the one writer (above 0 it clears the guide selection). The UI lock is `EditLock`'s disabled `<fieldset>` around
     EDITING regions only; the explode offset is a render-time translation, never written back. **Drawings:**
-    `drawView` takes lines from `boardEdges` and `holeDrawingSegments` (one hidden-line pass),
+    `drawView` takes lines from `boardEdges` and `holeDrawingSegments`,
     occluders from the HOLE-FREE `worldBodies`; TAGGING a segment changes nothing else. A curved part's visibility is judged on the MODEL chord; ONE facing test (`EDGE_ON`).
     Non-curved drawings are byte-for-byte unchanged (`drawingIdentity`).
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles, round tenons and dovetails become geometry, and bodies
@@ -532,8 +530,7 @@ changes.
 
 63. **`weight.ts` is the ONE place weight is computed** (schema 28 for `CustomMaterial.density`, lb/ft³): the wood the MODEL keeps
     (`boardBodies` volumes through `partGeometry`) times the catalog's density; holes ignored. **Solid edging at its BAND's density**:
-    core = finished part's wood − solid strips at their FINISHED size, allowances never weighed (never `cutStock`'s
-    core-sized board), so core + strips is the finished wood exactly. Every copy and hidden part counts; the cut list's total is
+    core = finished part's wood − solid strips at their FINISHED size, allowances never weighed, so core + strips is the finished wood exactly. Every copy and hidden part counts; the cut list's total is
     exactly the sum of its groups. **A material with no density makes every total say it is partial and name it; nothing weighed reads
     `not known` — never a silent undercount.** `partMass` and every check never read density. Full text: `docs/invariants.md`.
 
@@ -561,7 +558,7 @@ changes.
     Fit the apron again); nothing about one is stored** (`apronOf` finds it). Each end cut lies ON its leg's entry face plane; the
     length is EXACT. **`dowelJoints.ts` is THE dowel-joint recogniser** (two or more coaxial facing blind bore pairs whose mouths meet;
     inv 39 (d)); **`cutEntry` the ONE recogniser of a bore entering through an end cut's face** (inv 50). A dowel-free project is byte for
-    byte as before. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the CLOSURE.
+    byte as before, but for inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the CLOSURE.
 
 ## Commands
 

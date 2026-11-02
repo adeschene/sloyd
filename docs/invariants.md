@@ -2591,7 +2591,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `2026-11-02-sloyd-aprons-design.md` and its *Amended (build)* block). Which legs an apron joins is FOUND from the geometry every
     time (`apronOf`), never stored. **`dowelJoints.ts` is THE dowel-joint recogniser and the SECOND exception to "holes are ignored"
     (inv 38); `holeFaults.ts` `cutEntry` is the ONE recogniser of a bore entering through an end cut's face (inv 50).** **A project
-    without a dowel pair is byte for byte as before** (`leanFreeChecks.test.ts` pins it by sha); support is never granted by proximity.
+    without a dowel pair passes the checks byte for byte as before** (`leanFreeChecks.test.ts` pins it by sha), **and one with no bore of
+    the entering shape (`cutEntry` null for every hole) is byte for byte as before everywhere** — the one accepted change: a hand-made bore
+    of exactly that shape, once kept with an `off-flat` note, now reads clean, draws its mouth on the cut plane and prints `… deep from the
+    end cut` (inv 50); support is never granted by proximity.
     - **The frame** (`apronFrame`, spec §3.1, §3.3): the run is `rungLine` (inv 60, the ONE run function; the apron passes its own
       not-square sentence) at the mid-height `y_m = top − width`/2, made exactly axis-aligned; the apron is `on-edge`, unleaned, turned 0
       (along world X) or 90 (along Z), its section the typed width (vertical) by thickness (horizontal), centred on a plane `offset` from

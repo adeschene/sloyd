@@ -36,7 +36,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-line summary), with the by-eye list that followed the "Owed to the user" bullet.
 
 - **Feature-sized (need a spec):** 265 (schema bump; 253 closed 2026-10-31, shipped as placed dimensions, schema 33); 257, 268, 270, 271, 274; 405, 407 (hardware); 665–667 (hardware links; ask first); angle cuts
-  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480 (closed 2026-11-02 for dowelled plumb aprons), 481; aprons 673–675, 679, 680 (ask first); round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
+  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480 (built 2026-11-02 for dowelled plumb aprons; closes on merge), 481; aprons 673–675, 679, 680 (ask first); round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
   dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 37 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
 
 By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial), Lipped fronts (fu 644), Uneven corners (fu 654, the Plans half only, deferred to a Plans refining session), Hardware links (a Plans print).
@@ -7704,7 +7704,7 @@ preference (a schema field) or reading the current tip-to-axis distance as the i
 RECTANGULAR tenon (or a loose tenon or dowels) into a leaning leg's face; the round-tenon joint (inv 58) does not describe it, and a
 part laid between leaning legs is still `unsupported` (inv 39: nothing is held "between" leaning parts).
 **Status:** open (feature-sized; needs a spec).
-**Status:** closed 2026-11-02 for DOWELLED PLUMB aprons — BUILT on branch `aprons` (spec `2026-11-02-sloyd-aprons-design.md`, NO schema
+**Status:** built 2026-11-02 on branch `aprons` for DOWELLED PLUMB aprons; closes on merge (spec `2026-11-02-sloyd-aprons-design.md`, NO schema
 change, inv 66 new): Add apron and Fit the apron again; the dowel joint holds an apron toward the floor (inv 39 (d)). Browser check, merge
 and deploy owed. The other joints and canted aprons are fu 673–675; the rest 676–683.
 

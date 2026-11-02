@@ -1,6 +1,6 @@
 # Aprons between splayed legs (fu 480) — design
 
-Status: APPROVED by the user 2026-11-02 ("Approved, write the plan"); joint: dowels first (the user's choice, 2026-11-02); builder check taken. **Built 2026-11-02 on branch `aprons` (no schema change; commits `9ed4197e..3075c262`, records in their own commit; inv 66 new, invs 38, 39, 50 and 60 extended; fu 480 closed for dowelled plumb aprons, residue fu 673–703); browser check (plan Task 10), merge and deploy owed.** The *Amended (build)* block at the end AWAITS the user's approval. Follow-up 480 (the stretchers spec's §2 non-goal
+Status: APPROVED by the user 2026-11-02 ("Approved, write the plan"); joint: dowels first (the user's choice, 2026-11-02); builder check taken. **Built 2026-11-02 on branch `aprons` (no schema change; commits `9ed4197e..3075c262`, records in their own commit; inv 66 new, invs 38, 39, 50 and 60 extended; fu 480 built for dowelled plumb aprons (closes on merge), residue fu 673–703); browser check (plan Task 10), merge and deploy owed.** The *Amended (build)* block at the end AWAITS the user's approval. Follow-up 480 (the stretchers spec's §2 non-goal
 and §11; fu 438's other half). Splayed legs chunks 1–3 (leans, angled holes, round tenons, square-set legs, stretchers) are
 deployed; production `6a0ad4a7`, schema 36.
 
@@ -69,8 +69,9 @@ compound-angle RECTANGULAR tenon (or a loose tenon or dowels)". The survey (§10
 - **Support is never granted by proximity.** The apron is held only through its recognised dowel joints (§5.1), a structural
   rule like a seated round tenon's, never by being near a leg.
 - **No overlap is made.** An apron end never enters a leg's wood: its cut lies exactly on the face (§3.3).
-- **A project without a dowel joint is byte for byte as before**: no check, reader or drawing changes for it, pinned the way
-  `leanFreeChecks.test.ts` pins a lean-free document.
+- **A project without a dowel joint passes the checks byte for byte as before**: no check changes for it, pinned the way
+  `leanFreeChecks.test.ts` pins a lean-free document; its readers and drawings change only for a hand-made bore of exactly §3.4's
+  entering shape, as §3.4 accepts (Amended (build) AP-SD6).
 - **No hole is lost or doubled silently.** A re-fit moves the rows it made in place; a linked leg's holes are shared, said so,
   and reused, never bored twice (§6, copying stretchers §6).
 
@@ -368,6 +369,9 @@ what was built and what it costs if the call is wrong.
 - **AP-SD5 — the Plans key prints the depth from the cut face too (Task 1).** The plan said "every other call site unchanged"; §3.4 names
   `holeSizeText` the ONE home read by the bench line AND the Plans key, so the key also prints `… deep from the end cut` (`entryInWood`).
   *Cost if wrong:* one Plans-key line differs from what the plan said.
+- **AP-SD6 — §2's "a project without a dowel joint is byte for byte as before" holds for the checks (pinned by sha)**; a hand-made bore
+  of exactly §3.4's entering shape reads, draws and prints differently, as §3.4 already accepts. §2 is corrected to say so. *Cost:*
+  wording only.
 
 **Build rulings**
 - **AP-R1 (Task 3) — the joint's main fixture uses mitred rail ends with bores entering through the cut face.** Square ends are already
@@ -406,7 +410,8 @@ what was built and what it costs if the call is wrong.
 - **AP-R16 (Task 8) — the stale line is `role="status"` (as the stretcher readout), refusals `role="alert"`.** *Cost:* none.
 - **AP-R17 (process) — the round ran on branch `aprons` in the main checkout**, not a worktree (Task 10's dev server runs from it). Two
   record placements were ruled too: the invariants text for inv 38's second exception (Task 3) and the module-map entries for every new
-  file (Task 4) land in the records (Task 9) — both done in this commit. *Cost:* none.
+  file (Task 4) land in the records (Task 9), and the `→ units` entry for `apronText.ts` (Task 9), which the brief placed in CLAUDE.md,
+  lands in `docs/module-map.md` ("The `→ units` edge, file by file"), where that list lives (CLAUDE.md only points there) — both done in this commit. *Cost:* none.
 
 **Spec §7's check (Task 9, measured):** on the square stool all four aprons are kept exactly, through `hasCompoundCut` (their tiny
 `across`); on a rake-0 stool none is: they are described to the model with their miters (or none) and dowel rows, and nothing keeps
