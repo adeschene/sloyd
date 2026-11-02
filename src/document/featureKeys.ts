@@ -4,7 +4,7 @@ import { formatLength, type Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
 import { toWorld } from './snapPoints';
 import { holeFaults } from './holeFaults';
-import { edgeName, holePitchText, holeSizeText } from './holeText';
+import { edgeName, entryInWood, holePitchText, holeSizeText } from './holeText';
 import { isTilted } from './holeTilt';
 import { angleDegrees } from './angleText';
 import { angleCutRemovesNothing, chamferFields, deepestCorner, depthAt, keptHalfSpace, miterDegrees, taperFields } from './angleCuts';
@@ -52,8 +52,9 @@ function worldDir(b: Board, v: readonly number[]): Vec3 {
 const axisOf = (b: Board, dim: Dimension) => worldDir(b, DIMENSION_ORDER.map((d) => (d === dim ? 1 : 0)));
 const radiusOf = (span: number, rise: number) => (span * span / 4 + rise * rise) / (2 * rise);
 
-function holeText(r: HoleRow, units: Units): string {
-  const size = holeSizeText(r, units);
+function holeText(b: Board, r: HoleRow, units: Units): string {
+  // A bore entering through an end cut's face prints its depth from the cut, as the bench line does (aprons spec §3.4).
+  const size = holeSizeText(r, units, entryInWood(b, r));
   return r.count === 1 ? `Hole ${size}` : `Row of ${r.count} holes, ${size}, every ${holePitchText(r, units)}`;
 }
 
@@ -207,7 +208,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
     const tags = ids.map((id) => featureTag(b.id, kind, id));
     out.push({ key: tags[0]!, tags, part: b.id, text: faulted ? text + FAULT_SUFFIX : text, trueAxis, trueNormal });
   };
-  for (const r of b.holes) push('hole', [r.id], holeText(r, units), holeFaults(b, r).length > 0, isTilted(r) ? null : axisOf(b, r.face), null);
+  for (const r of b.holes) push('hole', [r.id], holeText(b, r, units), holeFaults(b, r).length > 0, isTilted(r) ? null : axisOf(b, r.face), null);
   for (const c of b.angleCuts) {
     // A cut that removes nothing at this size is no feature on paper (the cut list ignores it too; final review #2).
     if (angleCutRemovesNothing(b, c)) continue;

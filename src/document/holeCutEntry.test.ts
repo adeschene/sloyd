@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createBoard, cutEntry, holeFaults, holeInStock } from './document';
+import { createBoard, cutEntry, cutHoleRims, cutMouthT, holeFaults, holeInStock } from './document';
+import { holeDrawingSegments } from './holeDrawing';
+import { boardSnapPoints, fromWorld } from './snapPoints';
+import { partFeatures } from './featureKeys';
 import { depthAt, depthAtCross } from './angleCuts';
-import { holeInstances } from './holes';
+import { holeInstances, holeRims } from './holes';
 import { holeLine, holeSizeText } from './holeText';
 import { IMPERIAL, type Units } from '../units/length';
 import type { AngleCut, Board, HoleRow } from './types';
@@ -171,5 +174,79 @@ describe('the bench line of an entering bore prints the depth from the end cut',
     const b = part([MITER]);
     const r = bore({ depth: RUN - 0.01, station: 1.5 });
     expect(holeLine(withRow(b, r), r, IMPERIAL)).toMatch(/^Hole 3\/8" dia × 5\/16" deep in /);
+  });
+});
+
+describe('the cut-face mouth: drawings, rims, snap points, Plans key (aprons spec §3.4, §5.2)', () => {
+  const b0 = part([MITER]);
+  const r0 = bore({ depth: RUN + 1 });
+  const b = withRow(b0, r0);
+  const h = hole(b, r0);
+  const e = cutEntry(b, h)!;
+  const plane = (x: readonly number[]) => e.n[0] * x[0]! + e.n[1] * x[1]! + e.n[2] * x[2]! + e.d;
+  const local = (p: readonly number[]) => { const q = fromWorld(b, p); return [q.length, q.width, q.thickness]; };
+  const VIEWS: [string, number[]][] = [
+    ['down the axis', [1, 0, 0]], ['down the axis, turned', [0, 0, 1]], ['side', [0, 1, 0]],
+    ['oblique', [0.3, 0.5, 0.8]], ['square to the cut plane', [e.n[0], e.n[1], e.n[2]]],
+  ];
+
+  it('cutMouthT: run for an entering bore, 0 for every other hole', () => {
+    expect(Math.abs(cutMouthT(b, h) - e.run)).toBeLessThan(1e-12);
+    const plain = withRow(part([]), r0);
+    expect(cutMouthT(plain, hole(plain, r0))).toBe(0);
+  });
+
+  it('no drawn endpoint lies on the removed side, from any view', () => {
+    for (const [name, toward] of VIEWS) {
+      const segs = holeDrawingSegments(b, toward);
+      expect(segs.length, name).toBeGreaterThan(0);
+      for (const [A, E] of segs) for (const p of [A, E]) expect(plane(local(p)), name).toBeGreaterThanOrEqual(-1e-9);
+    }
+  });
+
+  it('the mouth rim lies on the cut plane (all 96 points), and the walls start on it', () => {
+    const segs = holeDrawingSegments(b, [0.3, 0.5, 0.8]);
+    const onPlane = segs.flatMap(([A]) => [A]).filter((p) => Math.abs(plane(local(p))) < 1e-9);
+    expect(onPlane.length).toBe(96 + 2);   // 96 mouth vertices, two wall starts
+    // the bottom rim: 96 points a full depth from the stock end, off the plane
+    const deepest = Math.max(...segs.map(([A]) => plane(local(A))));
+    expect(deepest).toBeGreaterThan(0.5);
+  });
+
+  it('seen edge-on to the cut plane, the mouth is ONE segment', () => {
+    const edgeOn = [e.n[1], -e.n[0], 0];
+    const segs = holeDrawingSegments(b, edgeOn);
+    const mouth = segs.filter(([A, E]) => Math.abs(plane(local(A))) < 1e-9 && Math.abs(plane(local(E))) < 1e-9);
+    // the mouth rim only: the walls start on the plane but end at the bottom
+    expect(mouth.length).toBe(1);
+  });
+
+  it('the edge lines draw the mouth on the plane, and every other hole as holeRims does', () => {
+    const rims = cutHoleRims(b, h);
+    const onPlane = rims.filter(([A, E]) => Math.abs(plane(A)) < 1e-9 && Math.abs(plane(E)) < 1e-9);
+    expect(onPlane.length).toBe(48);
+    const plain = withRow(part([]), r0);
+    expect(cutHoleRims(plain, hole(plain, r0))).toEqual(holeRims(hole(plain, r0)));
+  });
+
+  it('the snap point of the mouth centre is on the cut plane, the bottom centre unchanged', () => {
+    const pts = boardSnapPoints(b).filter((p) => p.kind === 'face-center').map((p) => local(p.at));
+    const mouth = pts.filter((p) => Math.abs(plane(p)) < 1e-9 && Math.abs(p[1]! - 1.5) < 1e-9 && Math.abs(p[2]! - 0.375) < 1e-9);
+    expect(mouth.length).toBe(1);
+    expect(Math.abs(mouth[0]![0]! - (20 - e.run))).toBeLessThan(1e-9);
+    // a part with no cut: the centre stays on the stock end
+    const plain = withRow(part([]), r0);
+    const at = (bb: Board) => boardSnapPoints(bb).filter((p) => p.kind === 'face-center').map((p) => fromWorld(bb, p.at)).some((q) => Math.abs(q.length - 20) < 1e-9 && Math.abs(q.width - 1.5) < 1e-9);
+    expect(at(plain)).toBe(true);
+    expect(at(b)).toBe(false);
+  });
+
+  it('the Plans key line prints the in-wood depth, as the bench line does', () => {
+    const key = partFeatures(b, IMPERIAL).find((f) => f.tags[0]?.includes(':hole:'))!;
+    expect(key.text).toBe(`Hole 3/8" dia × 1" deep from the end cut`);
+    expect(holeLine(b, r0, IMPERIAL)).toContain('3/8" dia × 1" deep from the end cut');
+    // any other hole keeps its stored depth
+    const plain = withRow(part([]), bore({ depth: 1 }));
+    expect(partFeatures(plain, IMPERIAL).find((f) => f.tags[0]?.includes(':hole:'))!.text).toBe('Hole 3/8" dia × 1" deep');
   });
 });

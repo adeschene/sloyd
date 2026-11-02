@@ -57,7 +57,7 @@ export { DEFAULT_PROFILE_EDGE, PROFILE_EDGES, PROFILE_KINDS, defaultProfile, pro
 export { BUILT_IN_BAND, BUILT_IN_BAND_ID, BAND_SIDES, withBands, bandOn, sameBands, copyBand, mirrorBands, canonicalBands, newBandType, sameBandType } from './bandModel';
 export type { ProfileEdge, ProfileFields, ProfileKind } from './profiles';
 export { DRAWING_HOLE_SEGMENTS, holeDrawingSegments } from './holeDrawing';
-export { cutEntry, holeFaults, holeInStock, stockChecks } from './holeFaults';
+export { cutEntry, cutHoleRims, cutMouthT, slideToCut, holeFaults, holeInStock, stockChecks } from './holeFaults';
 export type { CutEntry, HoleFault, HoleFaultKind, StockChecks, StockPlane } from './holeFaults';
 export { jointRefusal, taperJointRefusal } from './angledRefusal';
 export type { AngleConflict, TaperConflict } from './angledRefusal';

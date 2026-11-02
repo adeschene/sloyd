@@ -3,7 +3,7 @@ import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
 import { camLoop, holeBottom, holePieces, holeRing, tiltedHole, type Hole } from './holes';
-import { holeInStock, stockChecks } from './holeFaults';
+import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { toWorld } from './snapPoints';
 
 type Vec3 = [number, number, number];
@@ -43,7 +43,8 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
   const lines = holes.map((h): { rims: Line[]; walls: Line[] } => {
     if (h.mate && !h.head && !tiltedHole(h)) return h.mate.role === 'cam' ? boltLines(h, P, toward, inside(h)) : camLines(h, P, toward, inside(h));
     if (tiltedHole(h)) return tiltedLines(h, P, toward, inside(h));
-    return h.head ? headedLines(h, P, toward, inside(h)) : squareLines(h, P, toward, inside(h));
+    // A bore entering through an end cut's face (aprons spec §3.4) draws its mouth on the cut plane; every other hole is as ever.
+    return h.head ? headedLines(h, P, toward, inside(h)) : squareLines(h, P, toward, inside(h), true, b.angleCuts.length > 0 ? cutEntry(b, h) : null);
   });
   return [...lines.flatMap((l) => l.rims), ...lines.flatMap((l) => l.walls)];
 }
@@ -54,7 +55,7 @@ type ToWorld = (p: readonly number[]) => Vec3;
 /** A square hole's lines, as they always were (drawingIdentity): its world frame from mapped points only — centre C,
  *  axis A (entry to far rim), silhouette radial r (null when the view looks down the axis), and whether the rim's plane
  *  is edge-on to the view. */
-function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean, mouth = true): { rims: Line[]; walls: Line[] } {
+function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean, mouth = true, cut: CutEntry | null = null): { rims: Line[]; walls: Line[] } {
   const rims: Line[] = [];
   const walls: Line[] = [];
   const f = frameLines(h, P, toward);
@@ -62,6 +63,7 @@ function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
   for (const t of [0, h.depth]) {
     if (clean && !h.through && t === h.depth) continue;   // visibleOnly: a clean blind bottom is always hidden
     if (clean && !mouth && t === 0) continue;             // visibleOnly: a headed bore's mouth is the step, inside the stock
+    if (cut && t === 0) { rims.push(...cutMouthLines(h, cut, P, toward)); continue; }   // the mouth is the ring ON the cut plane
     if (edgeOn && r) {
       // Edge-on, the rim projects to exactly the diameter across r (ruling R2): ONE segment, not 96 chords folded back
       // along one line, so a hidden rim reads dashed on the sheet.
@@ -77,13 +79,48 @@ function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
     const ring = holeRing(h, t, DRAWING_HOLE_SEGMENTS).map(P);
     for (let i = 0; i < ring.length; i += 1) rims.push({ A: ring[i]!, E: ring[(i + 1) % ring.length]!, row: h.row });
   }
-  if (r && !clean) {   // visibleOnly: a clean hole's wall is always hidden
+  if (r && !clean && cut) {
+    // Each silhouette generator runs from where it meets the cut plane to the bottom (the stock end's run is air).
+    const a = DIMENSION_ORDER.indexOf(h.axis);
+    for (const s of silhouetteOffsets(h, P, toward) ?? []) {
+      const p: V3 = [h.centre[0], h.centre[1], h.centre[2]];
+      p[s.u] += s.o[0]; p[s.v] += s.o[1];
+      const q: V3 = [p[0], p[1], p[2]];
+      q[a] += h.dir * h.depth;
+      walls.push({ A: P(slideToCut(cut, h, p)), E: P(q), row: h.row });
+    }
+  } else if (r && !clean) {   // visibleOnly: a clean hole's wall is always hidden
     for (const s of [1, -1]) {
       const p0: Vec3 = [C[0] + s * r[0]!, C[1] + s * r[1]!, C[2] + s * r[2]!];
       walls.push({ A: p0, E: [p0[0] + A[0]!, p0[1] + A[1]!, p0[2] + A[2]!], row: h.row });
     }
   }
   return { rims, walls };
+}
+
+/**
+ * An entering bore's mouth rim (aprons spec §3.4): the mouth ring with each point slid along the axis onto the cut plane
+ * (`slideToCut`, board-local), then mapped through the one composition. The slid ring is an ellipse (centre c, ring[0] - c
+ * and ring[¼] - c its conjugate half-axes); seen edge-on (the plane's normal square to the view) it is the ONE segment
+ * between its extremes along the in-plane line square to the view (ruling R2), as `tiltedLines` draws an edge-on rim.
+ */
+function cutMouthLines(h: Hole, cut: CutEntry, P: ToWorld, toward: readonly number[]): Line[] {
+  const ring = holeRing(h, 0, DRAWING_HOLE_SEGMENTS).map((p) => P(slideToCut(cut, h, p)));
+  const n = ring.length;
+  const c = ring[0]!.map((x, i) => (x + ring[n / 2]![i]!) / 2);
+  const P0 = ring[0]!.map((x, i) => x - c[i]!);
+  const Q0 = ring[n / 4]!.map((x, i) => x - c[i]!);
+  const normal = cross(P0, Q0);
+  const nn = Math.hypot(normal[0], normal[1], normal[2]);
+  const s = cross(normal, toward);
+  const sn = Math.hypot(s[0], s[1], s[2]);
+  if (Math.abs(dot(normal, toward)) <= 1e-9 * nn && sn > 0) {
+    const ps = dot(P0, s) / sn; const qs = dot(Q0, s) / sn;
+    const m = Math.hypot(ps, qs);
+    const e = [0, 1, 2].map((i) => (ps * P0[i]! + qs * Q0[i]!) / m);
+    return [{ A: [c[0]! - e[0]!, c[1]! - e[1]!, c[2]! - e[2]!], E: [c[0]! + e[0]!, c[1]! + e[1]!, c[2]! + e[2]!], row: h.row }];
+  }
+  return ring.map((a, i) => ({ A: a, E: ring[(i + 1) % n]!, row: h.row }));
 }
 
 /** The local offset of a silhouette generator from the axis (in-plane, board-local), by the same tu/tv weights `frameLines` uses

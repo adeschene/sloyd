@@ -20,6 +20,7 @@ import { builtSwept, keptSection, oneSideCurve, sweptStops } from './sweep';
 import { sectionFrame } from './runout';
 import { leanMap } from './lean';
 import { tiltedHole } from './holes';
+import { cutMouthT } from './holeFaults';
 
 /**
  * What a snap point sits on. Drives the marker's colour, and nothing else —
@@ -227,7 +228,7 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     for (const t of ends) {
       const c = [...h.centre];
       if (t !== 0 && tiltedHole(h)) for (let i = 0; i < 3; i += 1) c[i] = h.centre[i]! + h.reach * h.bit[i]!;
-      else c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * t;
+      else c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * (t + (t === 0 ? cutMouthT(board, h) : 0));
       const at = placed(board, { length: c[0]!, width: c[1]!, thickness: c[2]! });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'face-center', at, owner });
     }

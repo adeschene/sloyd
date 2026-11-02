@@ -181,7 +181,7 @@ export function holeTiltReadout(r: HoleRow): string | null {
  * less the waste run (`cutEntry`). Undefined for every other row, so its line is byte for byte as before. Only a
  * single-hole row's bore enters (`cutEntry`); a row of several through an end cut stays off-flat, its line noted.
  */
-function entryInWood(board: Board, r: HoleRow): number | undefined {
+export function entryInWood(board: Board, r: HoleRow): number | undefined {
   if (r.count !== 1 || r.depth === 'through' || r.face !== 'length') return undefined;
   // holeFaults judges `r` whether or not `board.holes` holds it; so does this (cutEntry finds the row on the board).
   const e = cutEntry({ ...board, holes: [...board.holes.filter((x) => x.id !== r.id), r] }, holeInstances(board, r)[0]!);

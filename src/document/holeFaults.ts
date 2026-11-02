@@ -5,7 +5,7 @@ import { keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camPartners } from './camBolt';
-import { HOLE_EPS, holeEnvelope, holeInstances, holeRegion, holeTouchesBox, tiltedHole, type Hole } from './holes';
+import { HOLE_EPS, holeEnvelope, holeInstances, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 
@@ -202,6 +202,28 @@ function entryOf({ planes }: StockChecks, h: Hole, single: boolean): CutEntry | 
   const spread = (h.radius * Math.hypot(p.n[u]!, p.n[v]!)) / na;
   if (!(run - spread > HOLE_EPS && run + spread < h.depth - HOLE_EPS)) return null;
   return { cut: p.cut.id, n: [p.n[0], p.n[1], p.n[2]], d: p.d, run };
+}
+
+/** The axial offset of the drawn mouth along the axis (aprons spec §3.4): `run` for a bore entering through an end cut's
+ *  face, 0 for every other hole (its mouth is the stock face). */
+export const cutMouthT = (board: Board, h: Hole): number => cutEntry(board, h)?.run ?? 0;
+
+/** A board-local point slid ALONG the bore's axis onto the cut's plane: the one move that takes a mouth-ring point (or a
+ *  wall generator's start) from the stock end to the cut face. */
+export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
+  const a = idx(h.axis);
+  const s = -(e.n[0] * p[0]! + e.n[1] * p[1]! + e.n[2] * p[2]! + e.d) / (h.dir * e.n[a]!);
+  const q: V3 = [p[0]!, p[1]!, p[2]!];
+  q[a] += h.dir * s;
+  return q;
+}
+
+/** A hole's rim segments for the edge lines (`holeRims`), the entering bore's mouth ring on the cut plane. */
+export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
+  const e = cutEntry(board, h);
+  if (!e) return holeRims(h);
+  const loop = (r: V3[]) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]);
+  return [...loop(holeRing(h, 0).map((p) => slideToCut(e, h, p))), ...loop(holeRing(h, h.depth))];
 }
 
 /** breaks-out: the face edge the circle runs past (tangent allowed), or null. A curve's waste is `intoCurve`, the same fault kind. */
