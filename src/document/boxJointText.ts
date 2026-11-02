@@ -55,10 +55,13 @@ export const boxOverlapNote = (f: OverlapKind, dim: Dimension, end: CutFrom) => 
 /** An angle cut, curve, edge profile or band not clear of a fingered end's corner region (joints on featured parts spec
  *  §4.1; `jointClear.ts` `notClear`; copy draft, copy review owed). */
 export const boxFeatureInTheWay = (part: string, f: ClearKind) => `${part} has ${CLEAR_WORDS[f]} where the fingers go — move or remove it first.`;
-/** What a part may not carry yet (spec §3.5; dovetails, dovetails spec §3.6; joints on featured parts spec §4.1: angle cuts,
+/** What a part may not carry yet (spec §3.5; dovetails, dovetails spec §3.6; a rectangular tenon and mortises, apron tenons
+ *  spec §6; joints on featured parts spec §4.1: angle cuts,
  *  curves, profiles and bands are judged by `boxFeatureInTheWay` instead), in the order the planner tests them. */
-export type BoxFeature = 'lean' | 'round tenon' | 'dovetails';
-const FEATURE_WORDS: Record<BoxFeature, string> = { lean: 'a lean', 'round tenon': 'a round tenon', dovetails: 'dovetails' };
+export type BoxFeature = 'lean' | 'round tenon' | 'tenon' | 'mortises' | 'dovetails';
+const FEATURE_WORDS: Record<BoxFeature, string> = {
+  lean: 'a lean', 'round tenon': 'a round tenon', tenon: 'a tenon', mortises: 'mortises', dovetails: 'dovetails',
+};
 export const boxPlainStock = (part: string, f: BoxFeature) => `${part} has ${FEATURE_WORDS[f]} — box joints work on plain stock for now.`;
 /** A part reached through a mirrored instance (spec §6). */
 export const boxMirrored = (part: string) => `Box joints can't reach a part inside a mirrored copy yet: ${part}.`;

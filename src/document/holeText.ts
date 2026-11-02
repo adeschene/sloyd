@@ -26,6 +26,7 @@ export function holeFaultText(f: HoleFault, r: HoleRow): string {
     case 'breaks-out': return f.curve ? `hole ${n} runs into ${curveWord(f.curve)}` : `hole ${n} runs past ${edgeName(f.edge!)}`;
     case 'off-flat': return `hole ${n} sits where a cut has removed the wood`;
     case 'meets-hole': return `hole ${n} meets ${f.other!.row === r.id ? `hole ${f.other!.index + 1}` : 'a hole of another row'}`;
+    case 'meets-mortise': return `hole ${n} meets a mortise`;
     case 'too-deep': return r.head && r.depth === 'through' ? `the ${r.head} runs through the ${r.face}` : `the holes are deeper than the ${r.face}`;
     case 'too-shallow': return 'too shallow for its angle';
   }
@@ -38,6 +39,7 @@ export function socketFaultWords(f: HoleFault): string {
     case 'breaks-out': return f.curve ? `run into ${curveWord(f.curve)}` : `run past ${edgeName(f.edge!)}`;
     case 'off-flat': return 'sit where a cut has removed the wood';
     case 'meets-hole': return 'meet another hole';
+    case 'meets-mortise': return 'meet a mortise';
     case 'too-deep': return 'run deeper than the part';
     case 'too-shallow': return 'be too shallow for its angle';
   }
@@ -151,21 +153,21 @@ export const holeFaceText = (r: Pick<HoleRow, 'face' | 'from'>) => faceName(r.fa
 const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 
 /**
- * A tilted bore's bench words (angled holes spec §8): a bit leaning in ONE plane names the end or side it leans toward
+ * A tilted bore's bench words (angled holes spec §8): a bit leaning in ONE plane (`verb`: the tool's word; a mortise passes `chopped`) names the end or side it leans toward
  * (a positive slope leans to the far end from `alongFrom`, the far side from `acrossFrom`); a bit leaning in both gives
  * the angle off square and its sightline from the `along` dimension. A blind bore's depth is measured along the bit. Empty for a
  * square row, so a square row's line is byte for byte as before.
  */
-function tiltText(r: HoleRow): string {
+export function tiltText(r: Pick<HoleRow, 'face' | 'along' | 'alongFrom' | 'acrossFrom' | 'tiltAlong' | 'tiltAcross' | 'depth'>, verb = 'bored'): string {
   if (!isTilted(r)) return '';
   const deg = (n: number) => `${n.toFixed(1)}°`;
   const t = tiltDegrees(r);
   const along = r.tiltAlong ? 1 : 0;
   const acr = r.tiltAcross ? 1 : 0;
   let words: string;
-  if (along + acr === 2) words = `bored ${deg(tiltResultantDeg(r))} off square on a ${deg(tiltSightlineDeg(r))} sightline from the ${r.along}`;
-  else if (along) words = `bored ${deg(tiltResultantDeg(r))} off square toward the ${r.along} ${t.along > 0 ? flip(r.alongFrom) : r.alongFrom} ${end(r.along)}`;
-  else words = `bored ${deg(tiltResultantDeg(r))} off square toward the ${acrossOf(r)} ${t.across > 0 ? flip(r.acrossFrom) : r.acrossFrom} ${end(acrossOf(r))}`;
+  if (along + acr === 2) words = `${verb} ${deg(tiltResultantDeg(r))} off square on a ${deg(tiltSightlineDeg(r))} sightline from the ${r.along}`;
+  else if (along) words = `${verb} ${deg(tiltResultantDeg(r))} off square toward the ${r.along} ${t.along > 0 ? flip(r.alongFrom) : r.alongFrom} ${end(r.along)}`;
+  else words = `${verb} ${deg(tiltResultantDeg(r))} off square toward the ${acrossOf(r)} ${t.across > 0 ? flip(r.acrossFrom) : r.acrossFrom} ${end(acrossOf(r))}`;
   return `, ${words}${r.depth === 'through' ? '' : ', depth measured along the bit'}`;
 }
 

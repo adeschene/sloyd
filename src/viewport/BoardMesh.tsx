@@ -14,7 +14,8 @@ import type { MaterialCatalog } from '../document/materials';
 import { bandedMesh, bandLooks, bandViewSignature } from './bandFaces';
 import type { ThreeEvent } from '@react-three/fiber';
 import { faceGrainKinds, grainFamily } from './grainFaces';
-import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, partMesh } from './grainTiling';
+import { mortiseInStock, mortiseLines } from '../document/mortises';
+import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh } from './grainTiling';
 import { capFill } from './capFill';
 import { geometryBoard, shapedPart } from '../document/profiles';
 import { grainTexture } from './grainTexture';
@@ -165,7 +166,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   // invariant 15's failure mode; riding along here inherits the signature key
   // and the disposal effect below for free.
   const geometries = useMemo(() => {
-    const { bodies, holes } = partGeometry(board);
+    const { bodies, holes, mortises } = partGeometry(board);
     const checks = stockChecks(board);   // once per rebuild, for every hole's clean test (ruling R15)
     // A ghost has no holes to draw: the placeholder branch is unchanged.
     if (bodies.length === 0) {
@@ -190,7 +191,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     // A banded part (Q2): ONE geometry whose triangles on a banded side are moved into the look's group (6 + i), every body
     // through bodyMesh (a box cell's BoxGeometry draws the same faces and UVs, pinned in bandFaces.test). Holes stay apart.
     const banded = looks.length > 0 ? (() => {
-      const m = bandedMesh(board, looks, shaped ? [partMesh(board, bodies, holes)] : bodies.map((x) => bodyMesh(board, x, holes, bodies)));
+      const m = bandedMesh(board, looks, shaped ? [partMesh(board, bodies, holes, { bandTypes })] : bodies.map((x) => bodyMesh(board, x, holes, bodies, { bandTypes })));
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(m.uvs, 2));
@@ -202,7 +203,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     return {
       placeholder: false,
       items: [
-        ...(banded ? [banded] : shaped ? [meshGeo(partMesh(board, bodies, holes))] : bodies.map((body) => {
+        ...(banded ? [banded] : shaped ? [meshGeo(partMesh(board, bodies, holes, { bandTypes }))] : bodies.map((body) => {
           if (drawsAsBox(board, body, holes)) {
             // Today's path, byte-for-byte (angle-cuts spec §3.3; holes spec §3.2: a part with no holes keeps it; a
             // curved part never takes it, so its box cells conform to the slices beside them — finding 1).
@@ -212,7 +213,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
             return { geo, center };
           }
           // Seams between holed bodies, and between a split curved part's bodies, skipped (ruling R11; curves spec §3.4).
-          const m = bodyMesh(board, body, holes, bodies);
+          const m = bodyMesh(board, body, holes, bodies, { bandTypes });
           const geo = new THREE.BufferGeometry();
           geo.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
           geo.setAttribute('uv', new THREE.BufferAttribute(m.uvs, 2));
@@ -226,6 +227,9 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
         // Every hole's wall and bottom (holes spec §3.2) in ONE geometry (final review 2: one mesh per part, not per
         // hole). A part with no holes adds nothing.
         ...[holesMesh(board, holes, bodies, checks)].flatMap((m) => (m ? [meshGeo(m)] : [])),
+        // Every mortise's walls and bottom (apron tenons spec §5.2), beside the holes', in ONE geometry. A part with none
+        // adds nothing.
+        ...[mortisesMesh(board, mortises, bodies, bandTypes)].flatMap((m) => (m ? [meshGeo(m)] : [])),
       ],
     };
   }, [
@@ -264,6 +268,13 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     const rims = partGeometry(board).holes.flatMap((h) => cutHoleRims(board, h).flatMap(([a, b]) => [
       ...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)),
     ]));
+    // Each mortise's MOUTH outline (apron tenons spec §5.2, inv 16: the mouth, no wall facets), beside the holes' rims; a
+    // faulted one's clipped to the stock (`mortiseLines`), so no rim sits in air.
+    for (const m of partGeometry(board).mortises) {
+      for (const [a, b] of mortiseLines(board, m, mortiseInStock(board, m.id, bandTypes)).mouth) {
+        rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
+      }
+    }
     // A solid band's glue lines (edge banding chunk 2, Q4/Q5), board-local points like the part's own edges; the same
     // material, so the section plane clips them too (inv 51). A band-free part adds nothing.
     const glue = glueLines(board, bandTypes).flatMap(({ a, b }) => [...pointToLocalXYZ(board, a), ...pointToLocalXYZ(board, b)]);

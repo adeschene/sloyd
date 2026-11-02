@@ -13,6 +13,13 @@ import { keptHalfSpace } from './angleCuts';
 import { stoolLegs } from './stoolFixture';
 import type { BoardSnapPoint } from './snapPoints';
 import { ARCH, CORNER } from './curveFixtures';
+import { mortiseFrame } from './mortises';
+import { builtRectTenons, rectTenonCorners } from './rectTenons';
+import type { RectTenon } from './types';
+import { squareStoolDocument } from './stoolFixture';
+import { worldParts } from './tree';
+import { apronPlan } from './aprons';
+import { lineFaceHits } from './lineFaces';
 
 /** A 24 x 6 x 1 board at a non-zero, non-symmetric corner. */
 const board = (patch: Partial<Board> = {}): Board =>
@@ -1159,5 +1166,104 @@ describe('round tenon snap points (round tenons spec §7)', () => {
     const bore = { id: 'h', face: 'width' as const, from: 'min' as const, diameter: 0.5, depth: 'through' as const, along: 'length' as const,
       alongFrom: 'min' as const, station: 5, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 1 };
     expect(boardSnapPoints(leg({ holes: [bore], tenons: [tenon({ diameter: 2 })] }))).toEqual(boardSnapPoints(leg({ holes: [bore] })));
+  });
+});
+
+describe('mortises: snap points and the stock probe (apron tenons spec §5.2, Task 4)', () => {
+  // A 24 × 6 × 1 board at [10, 2, -5] (flat: length X, thickness Y, width Z), a 2 × 0.5 mortise 0.75 deep from the top face.
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 7, acrossFrom: 'min' as const, inset: 2, long: 2, short: 0.5, depth: 0.75 };
+  const b = board({ mortises: [MT] });
+  const has = (at: readonly number[], kind?: string) =>
+    boardSnapPoints(b).some((p) => (kind === undefined || p.kind === kind) && p.at.every((v, i) => Math.abs(v - at[i]!) < 1e-9));
+  it('snap points include the mouth\'s corners and its centre', () => {
+    // The mouth: length 6 … 8, width 1.75 … 2.25 on the top face (thickness 1) → world x 16 … 18, z −3.25 … −2.75, y 3.
+    for (const x of [16, 18]) for (const z of [-3.25, -2.75]) expect(has([x, 3, z], 'corner'), `${x},${z}`).toBe(true);
+    expect(has([17, 3, -3], 'face-center')).toBe(true);
+  });
+  it('a tilted, twisted mortise offers its mouth\'s own four corners (mortiseFrame\'s)', () => {
+    const tw = { ...MT, tiltAlong: 0.2, tiltAcross: -0.1, twist: 0.3 };
+    const t = board({ mortises: [tw] });
+    const pts = boardSnapPoints(t);
+    for (const c of mortiseFrame(t, tw).mouth) {
+      const at = toWorld(t, { length: c[0], width: c[1], thickness: c[2] });
+      expect(pts.some((p) => p.kind === 'corner' && p.at.every((v, i) => Math.abs(v - at[i]!) < 1e-9))).toBe(true);
+    }
+  });
+  it('stockProbe reads air inside a mortise, its mouth included, and wood beside it', () => {
+    const probe = stockProbe(b);
+    expect(probe({ length: 7, width: 2, thickness: 0.5 })).toBe(false);    // inside
+    expect(probe({ length: 7, width: 2, thickness: 1 })).toBe(false);      // on the mouth: air (holes' rule)
+    expect(probe({ length: 7, width: 3, thickness: 1 })).toBe(true);       // beside it, on the face
+    expect(probe({ length: 7, width: 2, thickness: 0.1 })).toBe(true);     // below its bottom
+    // A mortise-free board is wood there.
+    expect(stockProbe(board())({ length: 7, width: 2, thickness: 1 })).toBe(true);
+  });
+});
+
+describe('rect tenons: waste is air, the tenon\'s corners are offered (Task 4 review fix 2)', () => {
+  const T = (end: 'min' | 'max'): RectTenon => ({ id: `t-${end}`, end, length: 1, width: 2.5, widthFrom: 'min', widthInset: 0.75, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 });
+  // A 20 × 4 × 0.75 apron at [10, 2, -5], flat (length X, thickness Y, width Z), a centred tenon on each end.
+  const apron = board({ length: 20, width: 4, thickness: 0.75, rectTenons: [T('min'), T('max')] });
+  const atOf = (b: Board, p: readonly number[]) => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+  const offered = (b: Board, at: readonly number[], kind?: string) =>
+    boardSnapPoints(b).some((p) => (kind === undefined || p.kind === kind) && p.at.every((v, i) => Math.abs(v - at[i]!) < 1e-9));
+  /** Every offered point sits on the stock (inv 16), judged board-locally by the probe; none is a hole's centre here. */
+  const allOnStock = (b: Board) => {
+    const probe = stockProbe(b);
+    for (const p of boardSnapPoints(b)) {
+      const l = fromWorld(b, p.at);
+      expect(probe(l), `${p.kind} ${p.at}`).toBe(true);
+    }
+  };
+  it('stockProbe reads the waste past the shoulder as air; the tenon and the shoulder face are wood', () => {
+    const probe = stockProbe(apron);
+    expect(probe({ length: 0.5, width: 0.2, thickness: 0.1 })).toBe(false);    // waste, below and beside the tenon
+    expect(probe({ length: 0, width: 0, thickness: 0 })).toBe(false);           // the old end-face corner
+    expect(probe({ length: 0.5, width: 2, thickness: 0.375 })).toBe(true);      // in the tenon
+    expect(probe({ length: 0.5, width: 0.75, thickness: 0.25 })).toBe(true);    // on its edge
+    expect(probe({ length: 1, width: 0.2, thickness: 0.1 })).toBe(true);        // on the shoulder face
+    expect(probe({ length: 1.5, width: 0.2, thickness: 0.1 })).toBe(true);      // the stock
+    expect(stockProbe(board({ length: 20, width: 4, thickness: 0.75 }))({ length: 0.5, width: 0.2, thickness: 0.1 })).toBe(true);
+  });
+  it('a square-ended tenoned apron: no point in the waste, every tenon corner and shoulder corner offered', () => {
+    allOnStock(apron);
+    expect(offered(apron, atOf(apron, [0, 0, 0]))).toBe(false);
+    expect(offered(apron, atOf(apron, [0, 4, 0.75]))).toBe(false);
+    for (const t of apron.rectTenons!) for (const c of rectTenonCorners(apron, t)) expect(offered(apron, atOf(apron, c), 'corner'), `${c}`).toBe(true);
+    // The tip's centre (the end face's lattice centre) is on the tip: still offered.
+    expect(offered(apron, atOf(apron, [0, 2, 0.375]))).toBe(true);
+  });
+  it('the stool\'s apron, its ends compound miters: no point in the waste, the tenons\' corners offered', () => {
+    const doc = squareStoolDocument();
+    const ids = ['Front right', 'Front left'].map((n) => worldParts(doc).find((x) => x.name === n)!.id) as [string, string];
+    const p = apronPlan(doc, ids, { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 5 / 16, apronDepth: 1 });
+    if (typeof p === 'string') throw new Error(p);
+    const t = (end: RectTenon['end']): RectTenon => ({ id: `s-${end}`, end, length: 1, width: 2.25, widthFrom: 'max', widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.125 });
+    const a = { ...p.apron, holes: [], rectTenons: [t('min'), t('max')] };
+    expect(builtRectTenons(a)).toHaveLength(2);
+    allOnStock(a);
+    for (const x of a.rectTenons) for (const c of rectTenonCorners(a, x)) expect(offered(a, atOf(a, c), 'corner'), `${c}`).toBe(true);
+  });
+  it('a line through the waste meets nothing; one through the tenon meets its two faces', () => {
+    // World: the min tenon spans x 10 … 11, y 2.25 … 2.5, z −4.25 … −1.75.
+    expect(lineFaceHits({ id: 'L', at: [10.5, 0, -4.8], axis: 'y' }, apron)).toEqual([]);
+    expect(lineFaceHits({ id: 'L', at: [10.5, 0, -3], axis: 'y' }, apron).map((h) => h.at[1])).toEqual([2.25, 2.5]);
+  });
+});
+
+describe('a faulted mortise\'s mouth snaps sit on the stock (Task 4 review fix 4, inv 16)', () => {
+  it('off the flat across an end miter: corners clipped to the miter\'s line, the centre only on the stock', () => {
+    const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 18.75, acrossFrom: 'min' as const, inset: 3, long: 2, short: 0.5, depth: 1 };
+    const b0 = board({ length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [MT] });
+    const b = { ...b0, angleCuts: [{ id: 'e', kind: 'miter' as const, face: 'length' as const, from: 'max' as const, along: 'thickness' as const, alongFrom: 'min' as const, points: [[0, 0], [1.5, 1.5]] as [[number, number], [number, number]] }] };
+    const probe = stockProbe(b);
+    const mouthPts = boardSnapPoints(b).filter((p) => Math.abs(p.at[1] - 1.5) < 1e-9 && p.at[2] > 2.75 - 1e-9 && p.at[2] < 3.25 + 1e-9 && p.at[0] > 17);
+    // The mouth's own corners at length 17.75, and the clipped ends on the miter's line at 18.5; nothing past it.
+    expect(mouthPts.some((p) => Math.abs(p.at[0] - 18.5) < 1e-9 && Math.abs(p.at[2] - 2.75) < 1e-9)).toBe(true);
+    expect(mouthPts.some((p) => Math.abs(p.at[0] - 18.5) < 1e-9 && Math.abs(p.at[2] - 3.25) < 1e-9)).toBe(true);
+    for (const p of mouthPts) expect(p.at[0]).toBeLessThanOrEqual(18.5 + 1e-9);
+    // The centre (18.75, 1.5, 3) is past the miter: not offered.
+    expect(boardSnapPoints(b).some((p) => p.kind === 'face-center' && Math.abs(p.at[0] - 18.75) < 1e-9)).toBe(false);
+    for (const p of mouthPts) if (p.kind === 'corner') expect(probe(fromWorld(b, p.at))).toBe(true);
   });
 });

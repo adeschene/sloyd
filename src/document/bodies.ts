@@ -14,6 +14,8 @@ import type { CurveCut, ProfileCut } from './types';
 import { builtPath } from './profilePath';
 import { faceCover, twinFaces } from './seams';
 import { sweptSmoothPair } from './sweptEdges';
+import { builtRectTenons, rectTenonValues, shoulderPlane, tenonHalfSpaces } from './rectTenons';
+import { mortiseShapes, mortiseValues, type MortiseShape } from './mortises';
 
 /** Inches. Below any bench precision, above float drift on part-sized numbers. */
 export const BODY_EPS = 1e-9;
@@ -43,6 +45,9 @@ export interface BodyFace {
    *  face-frame end (0 'lo', 1 'hi'), where a B1 station's run-out carries a2's tag by its span — the two may coincide on one
    *  run. Absent on every other face (a2's and b1's run-outs keep their bytes). */
   stop?: true;
+  /** A face on a rectangular tenon's shoulder plane or one of its four section sides (apron tenons spec §3.2): the tenon's
+   *  id, so the drawings can tag the joint's lines. Absent everywhere else. */
+  rtenon?: string;
 }
 
 /**
@@ -117,7 +122,7 @@ function ring(points: V3[], n: V3): V3[] {
  * clipped body from an untouched one. A face lying on the plane is kept as is
  * and no cap is added (the plane is already a face).
  */
-function clip(faces: BodyFace[], h: { n: V3; d: number }, tag: { cut?: string; curve?: string; runout?: 'lo' | 'hi'; profileEdge?: string; sweep?: number; overlap?: true; stop?: true }): BodyFace[] {
+function clip(faces: BodyFace[], h: { n: V3; d: number }, tag: { cut?: string; curve?: string; runout?: 'lo' | 'hi'; profileEdge?: string; sweep?: number; overlap?: true; stop?: true; rtenon?: string }): BodyFace[] {
   // Chunk c1: every vertex's g is `n0 * p[0] + n1 * p[1] + n2 * p[2] + d` — dot(h.n, p) + h.d, the same float — evaluated
   // as each edge is walked rather than kept in per-face arrays (re-evaluating gives the same number); sides, kept points,
   // crossings and cap points in the same order as before.
@@ -177,6 +182,7 @@ function clip(faces: BodyFace[], h: { n: V3; d: number }, tag: { cut?: string; c
       if (tag.sweep !== undefined) capFace.sweep = tag.sweep;
       if (tag.overlap) capFace.overlap = true;
       if (tag.stop) capFace.stop = true;
+      if (tag.rtenon !== undefined) capFace.rtenon = tag.rtenon;
       out.push(capFace);
     }
   }
@@ -270,6 +276,28 @@ function buildBodies(board: Board, opts?: { events?: boolean }): Body[] {
       const pieces = stopRunoutPieces(board, c, fr).map((x) => ({ ...x, edge: x.edge.map(name), stop: true as const }));
       bodies = bodies.flatMap((body) => subtractPieces(body.faces, pieces, p.id)
         .flatMap((f) => (f === body.faces ? [body] : f.length >= 4 ? [{ box: null, faces: f }] : [])));
+    }
+  }
+  // Rectangular tenons (apron tenons spec §3.2), last, once every other feature is applied: each body split at a BUILT
+  // tenon's shoulder plane — the stock's side kept whole, the end's side intersected with the tenon's four section sides —
+  // so every piece stays convex and inside the stock box. A body wholly on the stock's side keeps its object (and `box`).
+  // A part with no key never enters the loop.
+  if (board.rectTenons) {
+    for (const t of builtRectTenons(board)) {
+      const sh = shoulderPlane(board, t)!;
+      const back = { n: [-sh.n[0], -sh.n[1], -sh.n[2]] as V3, d: -sh.d };
+      const sides = tenonHalfSpaces(board, t);
+      const tag = { rtenon: t.id };
+      bodies = bodies.flatMap((body) => {
+        const main = clip(body.faces, sh, tag);
+        if (main === body.faces) return [body];
+        const out: Body[] = main.length >= 4 ? [{ box: null, faces: main }] : [];
+        let end = clip(body.faces, back, tag);
+        for (const h of sides) { if (end.length === 0) break; end = clip(end, h, tag); }
+        if (end === body.faces) out.push(body);
+        else if (end.length >= 4) out.push({ box: null, faces: end });
+        return out;
+      });
     }
   }
   return bodies;
@@ -1226,7 +1254,8 @@ function minusCovered(seg: [V3, V3], u: V3, cover: readonly [V3, V3][]): [V3, V3
 /** The three-way choice over a part's bodies: pocketEdges' grid for a plain part, curvedEdges for a curved one,
  *  bodyEdges for an angled one. */
 function edgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
-  if (board.angleCuts.length === 0 && !shapedPart(board)) return pocketEdges(board);
+  // A built rectangular tenon (apron tenons spec §3.2) takes the bodies path: pocketEdges' grid knows only rectangular cuts.
+  if (board.angleCuts.length === 0 && !shapedPart(board) && builtRectTenons(board).length === 0) return pocketEdges(board);
   const b = bodies();
   if (!shapedPart(board)) return bodyEdges(b).map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
   const joins: SmoothJoin[] = [];
@@ -1265,6 +1294,8 @@ export interface PartGeometry {
   readonly edges: readonly Segment[];
   /** Every row's instances (holes spec §3.1); bodies stay hole-free. */
   readonly holes: readonly Hole[];
+  /** Every drawn mortise's shape (apron tenons spec §5.2, `mortiseShapes`); hole-like, so the bodies stay mortise-free (inv 50). */
+  readonly mortises: readonly MortiseShape[];
 }
 
 /** Exact, and distinct for -0, NaN and ±Infinity (JSON would write all of the last three as `null`). */
@@ -1294,8 +1325,16 @@ export function geometryKey(board: Board): string {
   // Profile runs b1: a swept profile's id and values (its faces will carry its id), appended ONLY when the view holds one,
   // so every other part's key is byte for byte what it was. Its path reads the through-thickness curves, already above.
   const swept = sweptProfiles(board);
-  if (swept.length === 0) return key;
-  return `${key}|${swept.map((p) => `${JSON.stringify(p.id)}:${profileValues(p)}`).join(';')}`;
+  const withSwept = swept.length === 0 ? key : `${key}|${swept.map((p) => `${JSON.stringify(p.id)}:${profileValues(p)}`).join(';')}`;
+  // Rectangular tenons (apron tenons spec §3.2): each BUILT tenon's id (its faces carry it, BodyFace.rtenon) and values,
+  // appended ONLY when one builds, so every other part's key is byte for byte what it was. Built, never stored: whether a
+  // tenon builds reads features this key does not (bands, mortises), and a faulted tenon's part IS its plain twin.
+  const tenons = builtRectTenons(board);
+  const withTenons = tenons.length === 0 ? withSwept : `${withSwept}|rt:${tenons.map((t) => `${JSON.stringify(t.id)}:${rectTenonValues(t)}`).join(';')}`;
+  // Mortises (apron tenons spec §5.2): every stored one's id (its shape carries it, PartGeometry.mortises) and values,
+  // appended ONLY when the part has one, so every other part's key is byte for byte what it was.
+  if (!board.mortises || board.mortises.length === 0) return withTenons;
+  return `${withTenons}|mt:${board.mortises.map((m) => `${JSON.stringify(m.id)}:${mortiseValues(m)}`).join(';')}`;
 }
 
 /**
@@ -1321,6 +1360,7 @@ function deepFreeze<T>(o: T): T {
 /** Entries kept. A furniture piece has far fewer distinct part geometries; a drag mints at most one more per frame. */
 export const PART_GEOMETRY_LIMIT = 256;
 const cache = new Map<string, PartGeometry>();
+const NO_MORTISES: readonly MortiseShape[] = Object.freeze([]);
 
 /**
  * THE cached reader of a part's bodies and edges (angle-cuts final review): `boardBodies` and
@@ -1341,10 +1381,12 @@ export function partGeometry(board: Board): PartGeometry {
   }
   const bodies = deepFreeze(boardBodies(board));
   const holes = deepFreeze(withMates(boardHoles(board)));
+  const mortises = board.mortises ? deepFreeze(mortiseShapes(board)) : NO_MORTISES;
   let edges: readonly Segment[] | undefined;
   const entry: PartGeometry = {
     bodies,
     holes,
+    mortises,
     get edges() {
       if (!edges) {
         edges = deepFreeze(edgesOf(board, () => bodies));

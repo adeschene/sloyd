@@ -67,6 +67,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `geometryKey` and the cut list's, only when the view holds one. Bands are NOT in `boardUVSignature`: BoardMesh's geometry and
     edge memos add `bandViewSignature(board, bandTypes)` (`viewport/bandFaces.ts`: each unfaulted band's side, kind, thickness and
     solid material, plus the corner rule once a glue line exists; `''` with none), because a band type edit keeps the board object.
+    Rectangular tenons and mortises (inv 67): the signature appends an `rt:` term for a BUILT rect tenon only (a faulted one is the
+    plain part's) and an `mt:` term for every stored mortise (faulted ones are drawn too), each only when present, so a part with
+    neither keeps its signature byte for byte.
 16. **Edge lines come from `boardEdges` (the cell grid's `pocketEdges`, or `bodyEdges` once a part has angle
     cuts, or `curvedEdges` for a curved part; `edgesOf` is the three-way choice), not from the solids.** General
     rule: a marker or line must sit on a feature that is actually drawn. A hole draws its rim on its entry face (and exit
@@ -105,6 +108,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     points are only its corners at the OUTSIDE plane (`dovetailCorners`: a tail's end corners, a pin's narrow corners; a half-blind
     pin's on the LAP plane, and a lipped pin's at its shoulder and baseline plus its rabbets' drawn corners, inv 62), each on
     wood; the sockets are air to `stockProbe`, so no lattice point is offered in one. No exception to "on a drawn feature".
+    A RECTANGULAR TENON (inv 67) draws its bodies' edges (`edgesOf` routes a part with a built one to the bodies path); its snap
+    points are its section's four corners at the shoulder and four at the tip plus the shoulder face's four outer corners
+    (`rectTenonCorners`, all body vertices; ruling: they lie on drawn edges, where a woodworker measures a shoulder from), and its
+    waste — past the shoulder and outside the section — is air to `stockProbe` (`rectTenonWaste`, strict: the shoulder face and
+    the tenon's surface stay wood), so the lattice offers no end-face point in the air beside a tenon. A MORTISE (inv 67) draws
+    its mouth outline only, no wall facets (a faulted one's lines clipped to the stock and every angle cut's kept side,
+    `mortiseLines`); its snap points are the mouth's four corners and its centre (the hole-centre exception: the centre sits in
+    air, offered only when it lies on the stock), and its prism is air to `stockProbe` and to `lineFaces` through `inMortiseAir`
+    (open across the section, closed at the caps: the mouth is air, as `insideHole`).
 17. **UVs are parent-relative and `FIT` resolves against the board, not the solid**, so
     figure runs continuously across a cut.
 18. **On the cut list, stock dimensions collapse at display precision; cuts match
@@ -212,7 +224,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     is re-minted (never all of them), and `seen.add` lives inside `takeId`. Scopes: part and instance ids per
     container; definition and shape ids per document; cut ids per board (per shape for a
     shape), and so angle-cut, hole, curve, round-tenon (schema 24, inv 58) and dovetail ids (schema 26, inv 62); profile ids share the part's CURVE scope (curves validated first), so the
-    geometry view never holds two curves with one id. Band type ids per document (one `seen` set; the built-in's id fixed);
+    geometry view never holds two curves with one id. Rectangular-tenon ids (schema 37, inv 67) share the ROUND tenons' scope (one
+    `seen` set, round tenons validated first, so a Plans tag `featureTag(id, 'tenon', tid)` never names two tenons; the store mints both
+    through the global `nextId()`); mortise ids are their own per-board (per-Shape) scope. Band type ids per document (one `seen` set; the built-in's id fixed);
     bands carry no id (keyed by side); saved-view ids per document (one `seen` set, `validateViews`). `/` in an id is re-minted. A guide with no id is dropped. A construction line (schema 31) is a guide, so a line and a point share the one `guides` scope (one `seen` set, `validateGuides`); a duplicate line is kept by content and its id re-minted. An OBLIQUE line (schema 32, `to`) shares that scope too: all three kinds (point, axis line, oblique line) run through the one `validateGuides` and the one `seen` set. References
     (`Instance.definition`, `ShapedBoard.shape`) are resolved by DROPPING the duplicate or
     the dangling part, never by re-minting, so nothing is rewritten. A future field pointing
@@ -249,7 +263,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     contact (the user's ruling: a miter does not hold). `faceContacts` stays on boxes. Joinery refuses any angle cut running
     into a joint (`joineryRefusal`); Refine accepts every kind in standard form (`worldTapers`, `worldAngles`) and refuses the rest (`'taper-form'`, `'angle-form'`). Do not raise `TOUCH` to make joints
     pass; do not drop the check. **Holes are ignored** by overlap, held/hangs, tip, contact and grounding: a hole never
-    decides support — with TWO exceptions, each a JOINT: a seated round tenon (below, inv 58) and a dowel joint (below, inv 66).
+    decides support — with THREE exceptions, each a JOINT: a seated round tenon (below, inv 58), a dowel joint (below, inv 66) and a
+    seated rectangular tenon in a mortise (below, inv 67).
     **A LEANING part (splayed legs §7, inv 57) is measured on its real, leaned bodies:** a pair with a leaning part always takes the
     real-bodies overlap path (`worldBodyFaces`, now in `leanContacts.ts` with the lean composed; gated on the leaning part's REAL
     bounds, never its pre-lean solids, and never falling back to boxes), even with no angle cut; `partMass` weighs leaned bodies (the
@@ -283,6 +298,19 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     overlap, contact, the footprint and the weight do not change, and the tenon-only paths (`withoutTenon`, `pairBodies`, the hint,
     `stands`) stay gated on `anyTenon` alone. An apron's end lies on its leg's sloped face, and a sloped face is never a contact. A
     document with no dowel pair passes `partners` and `joint` exactly as before (`leanFreeChecks.test.ts`, by sha).
+    **A SEATED RECTANGULAR TENON is THE THIRD EXCEPTION to "holes are ignored"** (apron tenons spec §5.1, inv 67; `mortiseJoints.ts`,
+    THE recogniser `seatedInMortise`): a mortise is hole-like (bodies stay mortise-free, inv 50), and the one way it reaches the
+    checks is as the seat of a built tenon. A mortise joint is the third kind of `partners` entry (inv 39 (d)). **A seated tenon's
+    wood is excluded from overlap against its mortise's part ONLY** (`pairBodies`: that pair's tenoned bodies clipped to the
+    shoulder's kept side, `withoutRectTenon`, the plane through the shoulder's outer corners mapped to the world, its sense from a
+    mapped point on the kept side); against any other part, or unseated, it is wood like any other and an overlap is reported. **A
+    part with a BUILT rect tenon is `realBodied`**, and **its tenon's wood is never a contact, seated or not**: `contactRegions` trims
+    the length span at the shoulder's INNERMOST stock corner (exact on a square shoulder; on an oblique one conservative — the sliver
+    of real wood behind the shoulder is given up, never air claimed), `stands` reads that trimmed wood (a post standing only on a
+    foot tenon is not on the floor), and a leaning part's `checkedLevelFaces` cuts its bodies at each shoulder. One scan (`anyRect`)
+    widens the gates (`partners`, `sideBodies`, `stands`), and `mortised = anyRect ? mortiseJoints(doc) : []`; `anyTenon` still
+    means ROUND tenons only (`mismatch` and `TENON_HINT` untouched). A document with no rect tenon takes every path as before
+    (`leanFreeChecks.test.ts`: the eight fixtures' sha reused, and a mortised-only frame pinned by its own sha taken before the change).
     **A part with a BUILT DOVETAIL is measured on its real bodies too** (dovetails spec §5.3, the user's ruling 2026-10-27, inv 62):
     `realBodied` = `isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0`, so a dovetailed corner's two
     interpenetrating boxes never read as overlap (its bodies partition the corner). Its contacts (`contactRegions`' last step,
@@ -356,13 +384,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     partner reaches the floor WITHOUT the part being judged (`groundedWithout(i).has(o)`, the top-face clause's own guard; ruling
     T7g), so two parts never hold each other up off the ground and a peg in a hanging shelf holds nothing. **A dowel joint (inv 66) is
     the second kind of `partners` entry**, pushed both ways as a tenon joint is, with exactly the same rule (only toward the floor, any
-    part, no coverage threshold); `partners` and `joint` are built when there is a built tenon OR a dowel pair. `without` is excluded as
+    part, no coverage threshold); **a mortise joint (inv 67: a rect tenon seated by `seatedInMortise`; one seated tenon is a joint)
+    is the THIRD kind**, pushed both ways with the same rule; `partners` and `joint` are built when there is a built round tenon, a
+    dowel pair or a mortise joint. `without` is excluded as
     for every clause. (d) is a full alternative to (a)–(c), for ANY part, leaning or not, with no coverage threshold (that belongs to
     the contact clauses), and it is asked BEFORE the leaning rule in `isHeld`, so **a leaning part is held by a joint too** (its own
     tenon or one seated in it), not only by resting. `groundedSet` stays the ONE walk: its `joint` predicate connects a seated pair,
     asked before the leaning rule's `rests`, so a joint grounds a leaning part too; a leaning part still SEEDS the walk only from
     `floor` (an unlevelled one is still not grounded). It is ADDED: (a), (b), (c), the coverage threshold and both halves of the
-    top-face clause run exactly as before. The top-face clause's floor test reads `stands[o]` for a part `o` with a built tenon or a curve (its
+    top-face clause run exactly as before. The top-face clause's floor test reads `stands[o]` for a part `o` with a built tenon (round or rectangular, inv 67) or a curve (its
     shoulder- or curve-trimmed wood, ruling T7f, AI-curves B3) and `boxes[o].min[1] <= TOUCH` otherwise, unchanged. The tip check still judges the whole
     piece: a joint does not stop a piece tipping. A document with no built tenon and no dowel pair passes `partners` and `joint` as
     null (and with no built tenon or curve, `stands`) and takes every walk as before. Known limits: first match wins (fu 461); a leaning leg standing only on a foot tenon gets the
@@ -400,6 +430,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Hole rows' `HOLE_FIELDS` also lists the head (counterbores, schema 30): `head`, `headDiameter`, `headDepth`, `headAngle`, all exact;
     `holeRowValues` appends each PRESENT head key's NAME then its value in `HOLE_KEYS` order, so a headless row's values are unchanged
     and a counterbore never equals a countersink of the same numbers (the cut list never groups a headed row with a headless one).
+    Rectangular tenons (schema 37, inv 67) have `RECT_TENON_FIELDS` (`rectTenons.ts`, `satisfies`: every field but `id`) and mortises
+    `MORTISE_FIELDS` (`mortises.ts`, `satisfies`: every field but `id`, the three optional slopes included), exact (`rectTenonValues`,
+    `mortiseValues`: `-0` told apart from 0, an absent `tiltAlong`/`tiltAcross`/`twist` reading `undefined`, never equal to a number):
+    `sameRectTenon`, `sameMortise`; the cut list keys by `rectTenonSignature` / `mortiseSignature` (exact, order-independent, ids
+    ignored, over the STORED lists, appended to `rowKey` only when the part has one), exactly as round tenons; `sameShared` compares in
+    order, ids included; `groupSignature` carries their sorted values. Fit the apron again compares a planned mortise with a stored one
+    by `MORTISE_FIELDS` at 1e-9 (`mortisesAgree`, an absent slope read as 0), never exact equality on independently computed numbers;
+    Level the ends' no-op test likewise (`changesNothing`, `sameStoredFit`).
 41. **Joinery has one converter (`pocketFor`), never adopts, and is blamed only for what it
     caused.** `pocketFor` is tested against the box in every pose, stores via
     `storedAsShape`. Problems compare by `kind` + `parts`, never message text. Every
@@ -435,8 +473,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     tenonRefusal` with the same "some part has cuts" gate; `plainForRefine` calls `tenonRefusal` after `leaningRefusal` and BEFORE
     the tilted-row check (ruling T10c, matching `joineryRefusal`'s order), reason `'lean-joint'`. Needed because `shapedFeatures`
     reads `profileView` (a tenon's waste is no shaped feature), so `featureAllowed` would not see a tenon.
-    **A part with a COMPOUND end cut is refused, never joined (square-set legs spec §4, inv 59), by the decider's THIRD step:**
-    `joineryRefusal` runs `leaningRefusal`, `tenonRefusal`, then `compoundRefusal(entry, flat)` — the first part in flat order
+    **A part with a COMPOUND end cut is refused, never joined (square-set legs spec §4, inv 59), by the decider's THIRD step** (its
+    FOURTH since apron tenons, below): `joineryRefusal` runs `leaningRefusal`, `tenonRefusal`, then `compoundRefusal(entry, flat)` — the first part in flat order
     for which `hasCompoundCut` holds (a flat part is resolved, so a Shape's cut counts for every user), one verbatim sentence per
     caller (`Add joinery can't join a part with a compound end cut yet: <name>.`, `Repair can't join a part with a compound end cut
     yet: <name>.`, `Refine can't keep joints with a part with a compound end cut yet: <name>.`) — then the taper and angle rules.
@@ -445,6 +483,19 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     compound cut, on a leaning part the first step already refuses, so this step fires only after Clear lean. It is why
     `rebaseAngleCuts` (field by field) and the box-based read-back never see one: every production entry to `applyJoints` and
     `readJoints` sits behind one of the three calls.
+    **A part with a RECTANGULAR TENON or a MORTISE is refused, never joined (apron tenons spec §6, inv 67), by the decider's THIRD
+    step** (`compoundRefusal` is now the fourth): `joineryRefusal` runs `leaningRefusal`, `tenonRefusal`, then
+    `rectJointRefusal(entry, flat)` — the first part in flat order carrying either key (`hasRectTenons || hasMortises`; a faulted one
+    counts; a flat part is resolved, so a Shape's keys count for every user), one verbatim sentence per caller (`RECT_JOINT_TEXT`: `Add
+    joinery can't join a part with a tenon or mortise yet: <name>.`, `Repair can't join a part with a tenon or mortise yet: <name>.`,
+    `Refine can't keep joints with a part with a tenon or mortise yet: <name>.`) — then `compoundRefusal` and the taper and angle
+    rules. Repair's chain gains it after `tenonRefusal`; `plainForRefine` calls it after `tenonRefusal`, BEFORE the gate, reason
+    `'lean-joint'`, so a joined Refine refuses before any paid call (its re-join could only come back unjoined) and `gateUnjoin`,
+    `writeBackFlat` and `migrateDocument` never rebuild a tenoned or mortised part. Why: joinery's read-back and recipes are
+    box-based (`pocketFor`, `resizeEnd`), and neither key is a cut — a re-join would grow a tenoned part past its shoulders or move an
+    end out from under a mortise's station. `featureAllowed` also rules mortises out per site (`featureZones.ts`' `boreHit`: holes,
+    then mortises, judged on the part as `flatDocument` gave it and shifted into the trial's frame, as curves and bands are; the word
+    `mortises`, verb `are`), reached only by the estimate (`joineryShape`), since `joineryRefusal` refuses first.
 42. **A group move rounds the GROUP's min corner once and adds one delta
     (`moveGroupTo` → `translateBoards`); one selected part keeps the separate single-part
     path.** Do not unify them; do not round inside `translateBoards`. `selectionPatch` is
@@ -552,6 +603,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     array comes back, else it is re-sorted into canonical order. Its own inverse; `lowerDovetails` lowers through one mirror (an
     untouched entry maps back to the stored object, an untouched list to the stored array; a draft with none adds no key).
     `mirrorFeatures`, `lower` and `lowerOwnMirror` apply it as they do tenons.
+    **A rectangular tenon and a mortise reflect by FLAG FLIPS too** (apron tenons spec §3, inv 67): `mirrorRectTenons` swaps each
+    `end` along the length (re-sorted, `min` first) and flips `widthFrom` along the width, `thicknessFrom` along the thickness;
+    `mirrorMortise` flips `from`, `alongFrom` or `acrossFrom`, whichever of face, along and across is the mirrored dimension, and every
+    number stays (the slopes and `twist` are flag-relative; `mortiseFrame`'s `σ` is the product of the three flags' signs, so the
+    section's turn reflects with no arithmetic). Each is its own inverse; `lowerRectTenons` / `lowerMortises` lower through one mirror
+    (an untouched entry maps back to the stored object, an untouched list to the stored array; a draft with none adds no key).
+    `mirrorFeatures`, `lower` and `lowerOwnMirror` apply them. Pinned with `chiralPart` over three postures, three dimensions and
+    all-min / all-max flags; the corners are compared as a set, so `σ`'s overall sign is a convention (the test pins its dependence on
+    every flag, and Add apron's `mortiseFor` round trip pins the sign the planner writes).
 45. **A link is a SHAPE its users point to; shared fields are stored once.** `LINK_FIELDS`
     is the ONE shared/own table (classify an optional own field with care, fu 231).
     `resolveBoard` is the ONE place a shape is read into a part. `linksToShapes` is the ONE
@@ -601,6 +661,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `sameShared` in order with ids (`sameDovetail`), `resolveBoard` copies it, `groupSignature` carries its sorted `dovetailValues`.
     `turnCandidates` never turns a dovetailed part (through `keepsExactly`, inv 56): its dovetails name ends of the STORED dimensions.
     Dovetail the corners writes linked users through `writeBackParts` (inv 61); its link post-condition refuses a split Shape.
+    **`rectTenons` and `mortises` are SHARED** (apron tenons spec §3, inv 67; optional lists, excluded from `_sharedPrimitives` as
+    `tenons` is), with every rule above for `tenons` word for word: `copyRectTenon` / `copyMortise`, never stored empty, a present `[]`
+    or `undefined` a REMOVAL, `sameShared` in order with ids (`sameRectTenon`, `sameMortise`), `resolveBoard` copies them (a mirrored
+    user through `mirrorFeatures`), `groupSignature` carries their sorted values. **A shape-mate's patch never carries either** (the
+    store strips both beside `lean`, `tenons` and `dovetails`; fu 505's rule). `turnCandidates` never turns a part carrying either
+    and role linking skips it (both ask `keepsExactly`, inv 56). Add apron and Fit write a leg Shape's mortises ONCE (`legsByTarget`);
+    the linked mates gain the mortise too (`<Part> got this mortise too, through its link.`), and a linked leg's existing mortise is
+    REUSED when the planned tenon would be seated in it (`seatedInMortise`, never exact equality: off the fixture's coordinates the
+    numbers differ by ulps; Amended (build) AT-SD3).
 46. **The tree has ONE composition (`placeBoard`/`placeInstance`), ONE walk
     (`worldParts`), and every edit is written back through `treeEdit.ts`**, changed fields
     only, a moved position lowered as a delta. Path names come only from `flatDocument`.
@@ -712,6 +781,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     stored 0 comes back −0). Lean-free drawings are byte for byte unchanged (`drawingIdentity`). The Lean section sits inside
     `EditLock`; `setLean` and `levelEnds` return null and change nothing while exploded or gesturing (no copy).
 
+    **Rectangular tenons and mortises on paper (inv 67):** a rect tenon's edges come from `boardEdges` like any body's and are tagged
+    `'tenon'` by GEOMETRY (`rectTenonTagger`, `onRectTenonSurface`: on the end's side of the shoulder, inside all four section sides
+    and on one — never by the face's `rtenon` tag, which the main body's shoulder cap carries across the whole section), after an angle
+    tag (ruling R2). A mortise is a hole-like pass (`mortiseDrawingSegments` beside `holeDrawingSegments`, inv 50), tagged `'mortise'`,
+    occluded by the mortise-free bodies. Drawings with neither are byte for byte as before (pinned by hash on the pre-change tree).
 48. **`boardBodies` is the ONE place angle cuts become geometry (and curves, profiles, round tenons and dovetails, below); `pocketCells` is stock minus RECTANGULAR cuts only.**
     Anything that draws, edges, occludes or probes stock reads bodies (through the `partGeometry` cache); anything that
     describes or joins rectangular cuts (`cutShape`, joinery, the cut list's pocket lines) stays on `pocketCells`. A body no
@@ -802,6 +876,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     against literals captured before any reader changed). Generate and Refine have no word for it: `worldAngles` returns null
     for a part with any `across` cut and `angleRatiosOf` skips one (ruling T6b), and such a part is kept exactly (inv 56).
 
+    **A RECTANGULAR TENON is BUILT in `buildBodies`' own LAST step** (apron tenons spec §3.2, inv 67), not through `geometryBoard`'s
+    view curves (an oblique shoulder cannot be extruded through a dimension). For each BUILT tenon (`builtRectTenons`, judged on
+    `profileView`) every body is split by the shoulder plane: `clip(B, shoulder)` kept whole, and `clip(B, ¬shoulder)` intersected
+    with the tenon's four section half-spaces (`tenonHalfSpaces`); every new face is tagged `rtenon: id` (`BodyFace.rtenon`, which
+    `clip` copies onto its caps). The tenon lies INSIDE the stored length, so every piece stays convex and the stock box stays the
+    outer limit; a body the shoulder plane does not cut keeps its object and its `box`; a part with no key never enters the step
+    (`clipAll` is not used: it hard-codes a `curve` tag). A FAULTED tenon builds nothing: the part reads as plain stock to its end.
+    `geometryKey` appends `|rt:<id>:<values>` for BUILT tenons only (a faulted one shares its plain twin's key and cache entry);
+    `edgesOf` routes a part with a built tenon to the bodies path, away from `pocketEdges`; `drawsAsBox` is false for every body of one
+    (inv 50). **A MORTISE is NOT in the bodies** (inv 50).
 49. **A custom material's KIND is in its id** (`m-s-…` solid, `m-v-…` veneered sheet, `m-p-…` plain sheet), so
     `isSheetGood`, `grainFamily`, `hasGrain` and shop validation read it off the id with no catalog; a stored `kind` that
     disagrees with its id drops the entry, and nothing may change a stored material's kind (only an UNSAVED new dialog row
@@ -1014,6 +1098,26 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the bolt's BOTTOM centre per pair, exactly). Refine carries both rows exactly when untouched; a pair is not `keptWhole`.
     **THE TWO-PART JOINT (cam-and-bolt chunk 2, NO schema change; spec `2026-10-30-sloyd-cam-and-bolt-joint-design.md` and its *Amended (build)* block): `camJoint.ts` `camJointPlan` is the ONE two-part cam-and-bolt planner; every B bore is `boreRow`'s and coaxial with its bolt (`boreAlongAxis`) by test; nothing is stored.** `findCamJoint` finds A's end butting B's face (whole end inside the face, within `TOUCH`) and decides the refusals that need no layout; `camJointPlan` lays the fittings out with `defaultCamLock(b, end, count?, camFrom?)`, reuses what is there (A's whole pair ignores the typed count; a B bore already on the bolt's axis is not added twice), judges B's new bores with `holeFaults(…, { camPairs: false })` (a planner never takes the exemption) and returns the writes; `addCamJoint` writes them in ONE `edit()` through `mapWorld`, after every refusal. Its words are `camJointText.ts`'s alone. A's end is refused only for what changes the END itself (a round tenon, dovetails, box joints, an end angle cut, a curve reaching the end face, a profile along one of the end face's own edges); edge banding never refuses; `holeFaults` decides any real clash. Holes are stored once per Shape (`holesKey`: `shape:<id>` for a Shape user, else the storage target), so linked users share a row and the plan returns link notes; a B bore that reaches another part through its link must open against some part (within `TOUCH`), else the plan refuses naming that part (R18: a plain link of a carcass's sides puts it on the outside face). Two or more typed fittings on an end no wider than 2 × 37 mm refuse before `defaultCamLock` (R17: it would lay out a pitch the loader drops). More than one candidate joint refuses as none (never throws); the planner's three caller-bug throws are caught by the panel and the store (logged, nothing written). **Fit again (fu 602, no schema change; spec `2026-10-31-sloyd-cam-joint-fit-again-design.md` and its *Amended (build)* block): when A's whole pair is reused and planned B bores are missing, the planner looks for B's LOOSE bores (the planner's shape: single, square, headless, 5 × 12 mm, the same face and `from`; not a planned bore; coaxial with no cam bolt of ANY world part on ANY carrier of B's holes), and if they are the missing bores shifted by one common offset it adopts the NEAREST such set, moving each row IN PLACE (index and id kept, values the planned row's, nothing appended); two equally near sets refuse `CAM_JOINT_TWO_FITS`; a partial set is not a match. `moved` (ids, B's list order) joins the plan; check 8 and R18 judge a moved row as a new one (by value, the store's `newRows` rule), and a part that changes only by moved rows gets `camJointMovedNote`, one note per part. The store needed no change. `camJointStaleFits(doc, id)` is the ONE reader for "no longer lines up" (A's panel; kept when a plan moves rows or ties); the section relabels to `Fit the joint again` with a stale line and hides Cam face and Fittings on a fit or a tie.**
 
+    **A MORTISE is hole-like (apron tenons spec §3.3, §5.2, inv 67): NOT in the bodies, so `boardBodies` stays mortise-free and
+    convex.** `mortises.ts` is the ONE home of its geometry (`mortiseFrame`; `mortiseShapes`: every mortise without a `size` fault and
+    with finite corners; `mortisePrism`, `holePrism`'s form, the caps pushed out by `PRISM_EPS`) and `mortiseFaults` the ONE fault
+    decider (CONSERVATIVE, never under-reported; inv 67's order). `PartGeometry.mortises` is deep-frozen (a shared frozen `[]` with no
+    key); `geometryKey` appends `|mt:` for every STORED mortise. **A mortised part's mesh is WATERTIGHT** (`mortiseWatertight.test.ts`,
+    every directed edge matched, a round-tenoned leg and a curved part included): a face a mortise reaches goes through `mortisedFace`
+    (every reaching ring and mouth cut as a hole, with the mouth's own corner arrays, when all lie strictly inside and pairwise clear;
+    else the disjoint convex split, hole prisms then mortise prisms subtracted); `mortisesMesh` draws four wall quads and the bottom
+    (flat explicit normals, holeMesh's facet rule for UVs and materials; a clean mortise whole, a faulted one clipped to every body); a
+    CLEAN mouth is merged into its entry plane as one more hole (`mergeHoledPlanes`, judged EXACTLY against the loops, never by a
+    bounding disc), and a curved part conforms a mortised face (`insertOnEdges`) before cutting it; `drawsAsBox` is false where a
+    prism's box meets a body's box; a mortised body drops its seams. Drawings: `mortiseDrawingSegments` (mouth, walls, bottom; an
+    edge-on outline ONE segment; under `visibleOnly` a clean mortise's mouth only; judged with the band types), tagged `'mortise'`.
+    **`holeFaults` gains `meets-mortise`** (after `meets-hole`; `mortises.ts` `boreMeetsMortise`, `mortiseFaults`' own `boreHull` and
+    `hullsMeet`; touching is meeting), so a new bore is refused against a mortise as the ONE strict hole decider must (a latent
+    under-report for the stretcher, apron and cam planners, closed in the build); the planners treat it as a plain fault (no height
+    search, unlike `meets-hole`). `holesZoneRefusal` takes an optional `mortises` list (`jointOverlap.ts` `mortiseZoneHit`, CLOSED with
+    `HOLE_EPS` slack, `holeTouchesBox`'s form), and the kept-overlap notes name a mortise (`A mortise reaches …`). Level the ends and
+    Tenon the legs CARRY mortises as they carry rows (`holeRebase.ts` `levelEndMortises`; `rebaseMortises`, `rebaseHoles`' twin;
+    `storableMortise`, the loader's bounds; inv 57). Perf: a mortise-free part pays one property read per call.
 51. **The section cut is view state with ONE writer (`setSection`), never in the document, undo or autosave; reset only
     where `explode` is (initial state, `replaceDocument`).** A saved view STORES a copy of the section in `doc.views`; the live section stays view state. One shared `THREE.Plane` (`viewport/sectionPlane.ts`) clips
     every part material (`clipShadows` too) and edge line on the GPU, so a slider move changes one uniform and rebuilds no
@@ -1053,6 +1157,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     or a mouth off the plane); its prism is subtracted wherever the plane is within its box, which a steep bore's far mouth can
     carry past a square bore's `radius + depth` reach.
 
+    **A MORTISE (inv 67) is subtracted from the caps as a bore is:** `buildLocalPieces` drops the rings fast outline when the plane
+    meets a mortise's box (the outline is the pieces' union) and subtracts each prism near its box; `buildLeaningPieces` subtracts it
+    board-local, before the pieces are carried into the pivot frame. A rect tenon needs nothing: its wood is in the bodies.
 52. **A length becomes text — and text becomes a length — only through `units/length.ts`, with the DOCUMENT's own `Units`**
     (`formatLength`/`parseLength` take `Units`; there is no module- or browser-level unit setting, so a background run or a
     sheet formats with its own document). Stored values are inches always; a units switch (`setUnitsDisplay`, one edit,
@@ -1372,6 +1479,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `turnCandidates` returns none for it (it asks `keepsExactly`). So no head reaches the model and none comes back plain. A model that cannot
     author a head is fu 571.
 
+    **A part with a RECTANGULAR TENON or a MORTISE (schema 37, inv 67) is KEPT exactly, and its ASSEMBLY whole, the same route** (the
+    user's ruling 2026-11-02, "keep them all for Refine"): `keptWhole(b)` = `cornerJointed(b) || hasHeads(b) || hasRectTenons(b) ||
+    hasMortises(b)`, read only at the same keep sites; `cornerJointed` does not take them. A tenoned apron and its mortised legs are all
+    kept, so the joint survives an unjoined Refine (fu 682 narrowed to dowelled aprons). The words: `keptWhy` `tenon` / `mortise`,
+    `whyKept` `has tenons` / `has mortises`, `keptNote`'s header `have tenons` / `have mortises` (root parts and kept assemblies),
+    `definitionKind` kinds `tenons` / `mortises`, and the linked-assembly refusal's generic sentence (`Refine can't keep an assembly with
+    <kinds> whose parts are linked to parts outside it — Unlink first: <Part>.`). **A joined Refine refuses such a part up front**
+    (`rectJointRefusal` in `plainForRefine`, before the gate, inv 41): the joined-Refine allowance (corner-jointed and headed parts) does
+    NOT gain them, because the re-join refuses any document holding one. `turnCandidates` and role linking skip such a part
+    (`keepsExactly`). Kept parts never pass through the design or the converter, so neither key is ever rebuilt field by field.
 57. **A lean is placement, and `lean.ts` is its ONE home** (splayed legs chunk 1, schema 22; spec
     `2026-10-24-sloyd-splayed-legs-design.md` §3–§8 and its *Amended (build)* block). `Board.lean` (`{ x, z, face, square? }`, a SHARED
     field, `LINK_FIELDS.lean = 'shared'`, so a Shape carries it too) stores two SLOPES — the foot's travel per inch of drop along X
@@ -1490,6 +1607,20 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       holes, schema 23). Round tenons: inv 58 (schema 24). Square-set leans and compound level cuts: inv 59 (schema 25). Follow-ups:
       436–446; angled holes 447–456; round tenons 457–469; square-set legs 470–474.
 
+    **Rectangular tenons and mortises (inv 67).** `setLean` refuses a rect-tenoned part (`<Part> has a tenon — remove it first.`,
+    beside the dovetail and box-joint refusals; Clear is never refused); a mortised leg leans and keeps its mortises (board-local:
+    nothing moves). **Level the ends CARRIES a mortised part's mortises** (`levelEndMortises`: a side-face mortise's station or inset
+    measured from a moved end shifts by that end's amount; an end-face mortise deepens along its axis and, when tilted, shifts its
+    crossing by `−e·slope`), so every world prism is kept (1e-9); `levelPlan` returns `mortises` only for a mortised part (a
+    mortise-free plan is byte for byte as before) and refuses `LEVEL_CUTS_MORTISE` (`Levelling the ends would cut away a mortise —
+    move it or remove it first.`) only for a mortise the loader would drop (`storableMortise`); a partly cut one is carried and KEPT
+    with its fault (inv 50's rule). It refuses a RECT-TENONED part first (`levelRemoveTenons`, named by the caller's display name,
+    `opts.name`): the tenon's shoulder is measured from the end that moves. Tenon the legs (`legSockets.ts` `fitTop`) carries the
+    leg's mortises the same way and refuses a rect-tenoned leg in the same words. **`isLevelled` judges the ends' geometry** (it plans
+    without the rect-tenon key, which no length, position or end cut reads), so a levelled tenoned or mortised leg reads levelled and
+    Bore leg sockets still finds it. The store writes a Shape's mortises with its length and angle cuts, once. (The build first
+    refused a mortised part; reversed, Amended (build) AT-SD2: the refusal stranded a leaned mortised leg unlevelled and broke Fit the
+    apron again after a lean edit.)
 58. **A round tenon is a STORED feature of a part's end, and `roundTenons.ts` is its ONE home** (splayed legs chunk 2b, schema 24;
     spec `2026-10-25-sloyd-round-tenons-design.md` and its *Amended (build)* block). `Board.tenons?: RoundTenon[]`, `RoundTenon =
     { id, end: 'min' | 'max', diameter, length }` in inches, at most one per end, canonical order `min` then `max` (`withTenons`).
@@ -1941,6 +2072,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     headed (the box-joint sentence would be false for it). **PROHIBITION: do not claim finger sets after the gate, do not force a recorded
     joint into a kept part butt, and do not drop the (c) guard.** A plain part in a mixed assembly takes the assembly's first kind's sentence.
 
+    **Rectangular tenons and mortises (inv 67):** `featureOf` returns `'tenon'` for a rect tenon and `'mortises'` for a mortise, so Box
+    joint the corners refuses either part (`<Part> has a tenon — box joints work on plain stock for now.`, `<Part> has mortises — …`):
+    the corner planners move ends through `resizeEnd`, which rebases holes but not mortises, and test holes against the corner region
+    but never mortises (fu 721). `rectTenonFaults`' `end` faults a rect tenon on a box-jointed end (`fingerJointZones`) and `clear` a
+    zone reaching it; a mortise reaching a finger zone faults `off-flat`. A NEW mortise touching a box-joint zone refuses
+    (`mortiseZoneHit`, closed; through `holesZoneRefusal`), and one a later edit brings there is noted (`A mortise reaches the box joints
+    at …`). The cam joint refuses a rect-tenoned end (`camJoint.ts` `endFeature` → `'tenon'`).
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34; uneven corners' `plainMin` and `plainMax`, schema 35), and `dovetails.ts` is its ONE fault decider, ONE
     view-curve source and ONE planner; the ONE layout is `dovetailLayout` in the leaf `dovetailModel.ts`, laid over the ONE J span `dovetailSpan`** (dovetails chunk 2,
     through dovetails; spec `2026-10-27-sloyd-dovetails-design.md` and its *Amended (build)* block; half-blind dovetails, chunk 3, spec
@@ -2412,6 +2550,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         swept ogee, `partGeometry` and `partMesh`, the minimum of 9). Joinery, Refine, Repair and Generate are unchanged. Follow-ups 498
         (narrowed), 656–664.
 
+    **Rectangular tenons and mortises (inv 67):** a rect tenon is a feature of an END: `rectTenonFaults`' `end` faults one on a
+    dovetailed end (`dovetailJointZones`) and its `clear` reads the zone; `featureOf` refuses Dovetail the corners on a part with a rect
+    tenon or mortises (`<Part> has a tenon|mortises — dovetails work on plain stock for now.`), for inv 61's reasons; a mortise reaching
+    a dovetail zone faults `off-flat` (`mortiseFaults`); a new one touching a zone refuses (`mortiseZoneHit`, closed; Add apron and Fit
+    refuse with the zone's own sentence, `dovetailMoveClear`), and one a later edit brings there is noted (`A mortise
+    reaches the dovetails at …`).
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,
     any other by `bodyVolume`), memoised on the cached `PartGeometry` object (keyed by `geometryKey`, inv 15/50 — never a
@@ -2432,6 +2576,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **`partMass` (the tip check) and every design check never read density**: they are byte for byte as before. Generate's schema
     stays byte-identical (pinned by hash in `document.v28.test.ts`).
 
+    **Rectangular tenons and mortises (inv 67):** a rect tenon's wood is weighed through the bodies (it is in them); a mortise is
+    ignored, as holes are (an over-count of the pocket, about 0.1 in³ each on the stool; fu 715).
 64. **`stretch.ts` `stretchPlan` is the ONE stretch decider** (parametric resize, "stretch"; spec
     `2026-10-28-sloyd-parametric-resize-design.md`), for both the panel's live preview and the store action (`stretchItems`): the two
     call it on the SAME three numbers (axis, size, line), so they cannot disagree. **Nothing is stored and there is no schema
@@ -2514,6 +2660,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     past the line), and do not let `writeBackParts` split a definition or a Shape silently.**
     Follow-ups 545–555.
 
+    **Rectangular tenons and mortises (inv 67):** a SPANNING part carrying a rect tenon, then one carrying mortises, refuses the whole
+    stretch (`stretchPart`, after the compound refusal and before too short: `<Part> has tenons, so it can't be stretched — move the
+    line off it.`, `<Part> has mortises, so …`); a part moving wholly moves as a placement, its features untouched. A per-feature
+    rebase is fu 713.
 65. **A placed dimension stores WHAT it measures, never its value: two anchors and a world axis (schema 33; fu 253; spec
     `2026-10-31-sloyd-placed-dimensions-design.md`).** `SloydDocument.dimensions: PlacedDimension[]` (`{ id, a, b, axis }`; always present,
     `[]` when none), each anchor exactly one of `{ part, frac }`, `{ part, local }`, `{ at }` (`types.ts`).
@@ -2592,7 +2742,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
 
 66. **An apron is an ordinary `on-edge` part with end miters and single-hole dowel rows; `aprons.ts` is the ONE planner of Add apron
     and Fit the apron again, and nothing about an apron is stored** (fu 480, dowelled plumb aprons; NO schema change; spec
-    `2026-11-02-sloyd-aprons-design.md` and its *Amended (build)* block). Which legs an apron joins is FOUND from the geometry every
+    `2026-11-02-sloyd-aprons-design.md` and its *Amended (build)* block). **A TENONED apron (fu 673, the apron tenons round, schema 37)
+    is the same apron with a stored rectangular tenon on each end and a stored mortise in each leg** — ordinary stored features of
+    inv 67; nothing about the apron AS SUCH is stored, and its legs are still found every time (the tenon branch, below). Which legs an apron joins is FOUND from the geometry every
     time (`apronOf`), never stored. **`dowelJoints.ts` is THE dowel-joint recogniser and the SECOND exception to "holes are ignored"
     (inv 38); `holeFaults.ts` `cutEntry` is the ONE recogniser of a bore entering through an end cut's face (inv 50).** **A project
     without a dowel pair passes the checks byte for byte as before** (`leanFreeChecks.test.ts` pins it by sha), **and one with no bore of
@@ -2689,6 +2841,144 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       T5a). **Copy has ONE home, `apronText.ts`**, which imports `units` (the edge rule) and re-exports, never copies, the sentences it
       reuses (stretchers' out of reach, containers and turned leg; `socketFaultWords`' words; the tilt bound has its own words, `apronTooSteep`, fu 681); `aprons.ts` takes only a
       TYPE-only `Units`. A bore entering through a cut face prints `… deep from the end cut` (`holeSizeText`, inv 50).
-    - Joinery, Repair and Refine are unchanged; the design schema is byte for byte the same. Refine keeps an apron with a compound end
-      cut exactly (`hasCompoundCut`, inv 56); a rake-free apron is described to the model like any part (spec §7's check, fu 682).
-      Follow-ups 673–703.
+    - **The tenon branch** (apron tenons spec §4; `joint: 'tenons'`, `TenonApronOptions`; `joint` absent or `'dowels'` is the dowel
+      branch above, byte for byte, pinned). `apronFrame` is called UNCHANGED with the apron's own offset (ruling R1), then the stock
+      grows by both tenons' lengths and its min corner moves back by the min tenon's along the run; **the end miters are left
+      unchanged** (their points are depths from their own end, so the tip moves out with the stock and the shoulder lands on the leg's
+      entry face plane, 1e-9). Each tenon: `thickness` typed (default the apron thickness ÷ 3 to the grid, `defaultTenon`: 1/4" for 3/4",
+      6 mm for 19 mm); `width` = apron width − `APRON_TOP_SHOULDER` (1/2", 12 mm) − `APRON_BOTTOM_SHOULDER` (1/4", 6 mm), from the
+      world-LOW side; `thicknessFrom` the OUTSIDE face's side with `thicknessInset = (T − t)/2 − offset` (flags through the frame,
+      `dirOf`, never a branch on `rotation`). **Outside** (`outsideSign`) is the face away from the centre, at the apron's mid-height,
+      of the axis points of every upright part in the legs' container; within 1e-9 of the centre plane it is −Z for an apron along X
+      and +X for one along Z. The offset defaults to 1/8" (3 mm), range `0 ≤ offset < (T − t)/2`, EXCEPT that it defaults to 0 (`defaultTenonOffset`, Amended
+      (build) AT-SD10) when a leg of the pair is LINKED to a mate whose apron's outside lies the other way in the shared frame:
+      `linkedOutsideClash` is THE decider (each end's mortise planned centred and at a positive probe, written through the link by
+      `mapWorld`, the shift of the copies' mouths on every other receiving part compared with that part's own outside; direction only,
+      so the default and the refusal agree; the diagonally linked stool agrees, a plain table of four turn-0 legs linked as one Shape
+      does not). Each mortise (`mortiseFor`): the
+      tenon's world prism taken into the leg's frame — flags, station, inset and tilts through `boreRow` (the ONE bore core; its
+      diameter unused), the twist solved through `mortiseFrame`'s own `e0`/`e1`/`σ`, zero slopes and twist omitted, null past the tilt
+      bound; depth = tenon length + `MORTISE_CLEARANCE` (1/16", 2 mm). **Tenon length** (`defaultTenonLength`): the deepest grid step
+      at most `APRON_TENON_LENGTH_CAP` (1-1/4", 32 mm) at which neither leg's planned mortise meets one planned the same way from the
+      ADJACENT face at the same height, offset toward THAT apron's outside — **1/2" on the square stool at 1/8"** (3/8" centred;
+      Amended (build) AT-SD1). Refusals, in order, all before `edit()`: sizes not finite and positive (`APRON_TENON_SIZE_POSITIVE`); no
+      shoulder (`apronTenonFaulted(…, 'leave no shoulder')`); the offset out of range (`APRON_TENON_OFFSET_RANGE`); the legs' checks and
+      the frame; on Add a typed offset above 0 that `linkedOutsideClash` refuses (`apronLinkedOutsides`, naming the leg and the mate);
+      per end the tilt bound (`apronMortiseTooSteep`), then **reuse**: an existing leg mortise in which the planned tenon
+      would be SEATED (`seatedInMortise`, the joint's own test, never exact equality; Amended (build) AT-SD3) is reused unless another
+      part outside `except` is seated in it (`apronTaken`), and a same-face mortise the planned one meets without seating refuses:
+      when a tenon is seated in it through ANY user of its storage target (`metMortise`; never "remove it first", which would take it
+      from that user too, AT-SD10), `apronTaken`, or `apronLinkedOutsides` when seated only through a mate and `linkedOutsideClash`
+      fires for the pair; else `apronDifferentMortise`; then `mortiseFaults` with the band types on a trial document (`apronMortiseFaulted`, its `meets` words
+      telling another mortise from a hole), then `rectTenonFaults` (`apronTenonFaulted`). The store adds the zone check over the NEW
+      mortises (`holesZoneRefusal`), then ONE edit writing each leg storage target's mortises once (`withMortises`, `legsByTarget`;
+      `StretcherLeg.mortises` only where the plan wrote them); notes `<Part> got this mortise too, through its link.` The square stool
+      with four tenoned aprons at the defaults has 8 seated joints and checks clean.
+    - **Finding and fitting a tenoned apron** (spec §4.3): `apronOf(world, apron, bandTypes?)` returns a union by joint
+      (`FoundDowelApron` | `FoundTenonApron`), and both ends must be the SAME kind (a built rect tenon, else dowel rows; mixed ends read
+      as a plain part). A tenoned end's leg is the one its tenon is seated in; once stale, an upright with a mortise whose bodies the
+      tenon's axis, carried from the shoulder centre, meets (`bodySpans`, > `TOUCH`), the reach that leg's deepest mortise. Its mortise
+      is the seated one; once stale, the free mortise (seating no other part's tenon) of the tenon's section (either pairing, 1e-9)
+      whose world axis lies within 45° of the tenon's run into the leg, NEAREST by the world distance from the tenon's SHOULDER centre to
+      the mouth centre (Amended (build) AT-SD9); two within 1e-9 refuse (`apronAmbiguousMortise`). The found apron reads its `tenons`
+      (min end first), `tenonOffset`, `side` and a per-end `clearance` (depth − length; an end with no free mortise takes the other's,
+      neither is no apron). **Fit again**: the closure joins through a shared row OR a shared mortise (`holesKey#m:id`), so one closure
+      holds ONE joint kind (Amended (build) AT-SD8). A tenoned member is planned with its found offset, its STORED tenons (ids, sizes,
+      flags, insets; Add's size and offset checks are skipped and `rectTenonFaults` judges them) and each end's depth as found (the
+      clearance kept); used mortises move in place, ids kept, the stored object kept when it agrees with the plan (`mortisesAgree`,
+      1e-9); a tenon with no mortise gets the planned one appended; tenons are never in a patch. **No length search** (Amended (build)
+      AT-R11): re-raking the stool's front legs 8° → 10° makes the 1/2" tenons' mortises meet the sides' and Fit refuses (7/16" re-fits
+      clean). A shared mortise planned differently by two members refuses: on one Shape, `apronLinkedDisagree` when their patches,
+      each lowered alone, differ in shared values, else `apronLinkedTenons` when both are tenoned and their one shared tenon sits toward
+      the outside of one and the inside of the other (`… — delete one, fit the other again, then add it back.`; unlinking alone does
+      not resolve it, pinned), else `apronClosureDisagrees`. Backstops: `mortiseFaults` on every used mortise, `rectTenonFaults` on
+      each member. Every re-fit refusal names the real apron (`keep.name`, the dowels' too). The store's `fitApron` passes new or moved
+      mortises to the zone check; a fitted tenoned apron pushes NO entry.
+    - **The tenon UI**: the Apron section's `Joint` select (aria-label `Apron joint`, `APRON_JOINTS`): `Dowels` (the default) or
+      `Mortise and tenon`, which swaps the dowel fields for `Tenon`, `Offset` (its range alert re-judged on Tenon and Thickness edits,
+      Add disabled while it shows; its default `defaultTenonOffset`, memoised per pair) and `Tenon length` (`defaultTenonLength`
+      memoised per pair, at that offset); switching keeps the mounted fields'
+      refusals. The readout: `… · tenons <t> × <w> × <L> at each end, offset <o> toward the <side>` (`apronSide`: +Z front, −Z back,
+      +X right, −X left; unequal ends print `… at one end, … at the other`). Every new string lives in `apronText.ts`.
+    - Joinery, Repair and Refine are unchanged for a dowelled apron; the design schema is byte for byte the same. Refine keeps an apron
+      with a compound end cut exactly (`hasCompoundCut`, inv 56); a rake-free apron is described to the model like any part (spec §7's
+      check, fu 682). A TENONED apron and its mortised legs are refused by joinery and Repair and kept whole by Refine (inv 41, 56, 67).
+      Follow-ups 673–706; the tenon branch's 707–734.
+67. **A rectangular tenon and a mortise are STORED features of a part (schema 37: `Board.rectTenons?`, `Board.mortises?`);
+    `rectTenons.ts` is the tenon's ONE home and ONE fault decider (`rectTenonFaults`), `mortises.ts` the mortise's ONE geometry home
+    and ONE fault decider (`mortiseFaults`), and `mortiseJoints.ts` `seatedInMortise` the ONE recogniser of the joint — the THIRD
+    exception to "holes are ignored" (inv 38) and the third kind of `partners` entry (inv 39 (d))** (fu 673, mortise-and-tenon aprons;
+    spec `2026-11-02-sloyd-apron-tenons-design.md` and its *Amended (build)* block). **A project with neither key is byte for byte as
+    before: no key on any part — never `[]`, never `undefined` — and its checks pinned by sha** (`leanFreeChecks.test.ts`), its cut
+    list, drawings, mesh, Plans and Buying unchanged. **Every reader is correct or refuses** (the inv 59/62 rule), before any mutation.
+    - **The stored tenon** (`RectTenon`: `id`, `end`, `length`, `width`/`widthFrom`/`widthInset`, `thickness`/`thicknessFrom`/
+      `thicknessInset`): at most one per end, canonical order `min` first (`withRectTenons`; an empty list REMOVES the key); positions
+      are a side flag plus an inset, never signed offsets, so a mirror is a flag flip (inv 44). **The tip is the part's END** (square,
+      or its ONE end miter, single or compound: `endCutOf`) **and the shoulder is the tip plane moved `length` back along the length**
+      (`shoulderPlane`: parallel to the tip, so shoulder to tip is exactly `length` along every line parallel to the length — the
+      number a woodworker gauges; null on an end with no tip). So the stored `length` includes both tenons, and the end miter stays
+      the ordinary stored `AngleCut`, describing tip and shoulder alike. `rectTenonFaults(b, t)`, in order: `size` (a size, the length
+      or an inset not finite and positive, or **`inset + size` not strictly less than the dimension on either axis — a zero shoulder
+      on EITHER side faults**: Amended (build) AT-SD6), `end` (an end `endCutOf` calls `'other'`, or one carrying a round tenon, a
+      dovetail or a box joint), `length` (the shoulders cross, or a shoulder lies outside the part, judged at the four section corners
+      and the axis), `clear` (`roundTenons.ts` `featuresMeeting`, shared, not copied: cuts, angle cuts, holes, curves, profiles, bands
+      and mortises reaching the slab from the shoulder's extreme corner to the end; and any round-tenon, dovetail or box-joint zone).
+      Judged on `profileView(b)` (the stored part's own features, without any joint's view curves): ONE basis, so the stored part and
+      its geometry view share one frozen memo entry (`builtRectTenons`, the list of tenons that build). **A faulted tenon builds
+      NOTHING** (the part reads as plain stock to its end); an add refuses any fault, a fault a later edit causes is KEPT and noted.
+    - **The tenon's geometry is BUILT, inside the stock** (inv 48: `buildBodies`' own last step; every piece convex, the stock box the
+      outer limit, an uncut body its own object). `geometryKey` and `boardUVSignature` take an `rt:` term for a BUILT tenon only; `edgesOf`
+      takes the bodies path and `drawsAsBox` is false for a part with one; it is `realBodied` (inv 38). Its waste is air to `stockProbe`
+      and its corners are snap points (inv 16); drawings tag its edges `'tenon'` by geometry (inv 47).
+    - **The stored mortise** (`Mortise`: `id`, the entry `face`/`from`, `along`/`alongFrom`/`station`, `acrossFrom`/`inset` — holes'
+      convention for the axis's crossing with the face —, `long`, `short`, `depth`, and `tiltAlong?`, `tiltAcross?`, `twist?`, each
+      present only when non-zero): a BLIND rectangular pocket, oblique to its part. **Its axis is `holeTilt.ts`' `bitVector`** (its
+      parameter narrowed to the fields it reads), normalised, never re-derived, so tilt words, the ONE 45° bound and the mirror flips
+      are a tilted row's. **Its section** (`mortiseFrame`, the ONE frame): `e0` the flag-relative `along` direction made square to the
+      axis, `e1 = axis × e0`, the long edge `cos θ·e0 + σ·sin θ·e1` with `θ = atan(twist)` and `σ = sign(from)·sign(alongFrom)·
+      sign(acrossFrom)` (`sign('min') = 1`), the short edge `axis × long`. **The twist is STORED, never derived** (checked: in a leaning
+      leg's own frame the world-vertical edge of a level apron's section is off the leg's length by the rake, and a lean is placement,
+      inv 57, so a mortise defined against world vertical would break when the lean changes). The mouth is the section slid along the
+      axis onto the face plane (the face coordinate assigned exactly, `-0` made `+0`); every generator line is `depth` long, so **the
+      bottom is parallel to the face**. **A mortise is NOT in the bodies** (inv 50: hole-like — drawn, capped, snapped, probed and listed
+      through the hole-like readers). `mortiseFaults(b, m, bandTypes?)`, in order: `size` (`long`, `short` or `depth` not finite and
+      positive, or a non-finite station, inset, twist or slope), `tilt` (past the ONE bound, `withinTiltBound`), `off-flat` (a mouth
+      corner past the face's edges or on an angle cut's removed side; the PRISM's box meeting a rectangular cut, a dovetail, box-joint
+      or round-tenon zone, or a curve or profile — the whole prism, not the mouth, so a dado reaching the bottom from the far face is
+      seen; or a band: with `bandTypes`, a banded entry face (tape included), a band of an unknown type, or a strip meeting the prism's
+      box; without them, ANY band), `breaks-out` (a prism corner outside the stock box or past an angle cut's plane, or a bottom with
+      zero skin), `meets` (the prism meets another mortise's prism or any hole piece's bounding prism, a separating-axis test; touching
+      is meeting). CONSERVATIVE: never under-reported. A faulted mortise is still drawn (its lines clipped to the stock) but seats
+      nothing; an add refuses any fault, one a later edit causes is KEPT and noted. The reverse holds too: a round tenon's zone reached by
+      a mortise faults the round tenon (`tenonFaults`' feature word `a mortise`), a rect tenon's `clear` reads mortises, and a bore
+      meeting a mortise faults `meets-mortise` (inv 50).
+    - **The joint** (`seatedInMortise(a, t, b, m, bandTypes?)`, in the WORLD, every point through `toWorld`, the lean composed): the
+      tenon BUILT and the mortise fault-free (ANY fault unseats); the tenon's outward axis parallel to the mortise axis (1e-9) **and
+      pointing the same way** (a DIRECTED axis: a tenon behind the mortise is not seated; Amended (build) AT-SD5); the section edges
+      parallel and the sizes equal (1e-9) in **either pairing** (width ↔ long and thickness ↔ short, or the turned pairing: the same
+      rectangle stored the other way round); the tenon's centre line within `TOUCH` of the mortise axis; the shoulder plane on the face
+      plane (normals parallel, the shoulder centre within `TOUCH` of the face); `length ≤ depth + TOUCH`. **One seated tenon is a
+      joint** (a rectangular tenon resists turning). `mortiseJoints(doc)` matches in world order, at most one joint per tenon and per
+      mortise, passing the document's band types, and returns `[]` at once when no part has a mortise. The checks (inv 38, 39 (d)): a
+      seated tenon's wood is excluded from overlap against its mortise's part ONLY (`withoutRectTenon`); every BUILT tenon's wood,
+      seated or not, is never a contact; support is never granted by proximity.
+    - **Every reader** (spec §6): load (`validateRectTenons`, `validateMortises`: a malformed entry DROPPED, a faulted well-formed one
+      KEPT, a second tenon on one end dropped, a slope or twist stored as 0 dropped; ids per inv 33: rect-tenon ids share the round
+      tenons' scope); versioning (36→37, document-level, no step: a 36 build silently drops both keys); links SHARED, never on a
+      shape-mate's patch (inv 45); write-back, a key present as `undefined` REMOVES it (inv 46); mirrors by flag flips (inv 44); turn and
+      posture: board-local, nothing moves; a Properties resize keeps stored values (a fault caused is KEPT and noted); same cut by
+      `RECT_TENON_FIELDS` / `MORTISE_FIELDS` (inv 40); the mesh, caps, drawings, snaps and probes (invs 16, 47, 48, 50, 51); the cut list
+      and the Plans key (`rectTenonText.ts`, the ONE text home, → units: `rectTenonLine` / `mortiseLine` the bench lines, judged with
+      the band types, a faulted one's `— check:`; `rectTenonText` / `mortiseText` the key lines through `partFeatures` / `jointFeatures`,
+      `featureTag(id, 'tenon' | 'mortise', …)`; a mortise's tilt words are `holeText.ts`' `tiltText` with the verb `chopped`); Properties
+      (`panels/RectTenons.tsx`, after Round tenons: read-only lists, each line the bench line, with Remove — `removeRectTenon` /
+      `removeMortise`, one undo entry, never refused, nothing while exploded or gesturing); weight (inv 63). **Refusals and keeps:**
+      joinery and Repair refuse a project with either, and a joined Refine refuses one up front (`rectJointRefusal`, inv 41); an unjoined
+      Refine keeps every such part exactly and its assembly whole (`keptWhole`, inv 56); a lean on a rect-tenoned part refuses, a mortised
+      leg leans; Level the ends and Tenon the legs CARRY mortises and refuse a rect-tenoned part (inv 57); stretch refuses a spanning part
+      with either (inv 64); box joints, dovetails and the cam joint refuse (invs 61, 62); a round tenon's add or edit is refused when it
+      ADDS an `end` or `clear` fault to a rect tenon on the part (judged by `rectTenonFaults` itself; a fault already there is not
+      blamed); a new mortise touching a joint zone refuses (`mortiseZoneHit`). Hardware, labels, Buying and placed dimensions are
+      unchanged; Generate's schema is byte for byte the same, and the model never sees or writes either key.
+    - **Who makes them:** only Add apron with `Mortise and tenon` and Fit the apron again (inv 66's tenon branch). Hand-authoring
+      (fu 712), mitred tips where two mortises meet (fu 707), and the rest of the residue: follow-ups 707–734.

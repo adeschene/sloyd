@@ -1,0 +1,98 @@
+import { describe, expect, it, vi } from 'vitest';
+import { runRefine } from './run';
+import { REFINE_MAX, plainForRefine } from './refine';
+import { documentToDesign } from '../document/refineDesign';
+import { createBoard, createDocument, flatDocument, migrateDocument } from '../document/document';
+import type { Board, Mortise, RectTenon, SloydDocument } from '../document/document';
+import { toWireDesign } from '../document/generated';
+import type { GeneratedDesign } from '../document/generated';
+import type { LlmClient, LlmRequest, LlmResult } from '../llm/types';
+
+/**
+ * Apron tenons spec §6 (the user's ruling): Refine keeps every part with a rectangular tenon or a mortise exactly, and its
+ * assembly whole, so a tenoned apron's joint survives a Refine. A joined Refine (some other part cut) refuses up front: its
+ * re-join would refuse the tenoned parts (`rectJointRefusal`). The fixture is hand-built (Task 8 builds the real stool).
+ */
+const usage = { inputTokens: 10, outputTokens: 5, cacheReadTokens: 0, cacheWriteTokens: 0 };
+function fakeClient(steps: unknown[]) {
+  const seen: unknown[][] = [];
+  let i = 0;
+  const client: LlmClient = {
+    userTurn: (text) => ({ role: 'user', text }),
+    estimateCostUsd: () => 0,
+    complete: vi.fn(async (req: LlmRequest): Promise<LlmResult> => {
+      seen.push([...req.messages]);
+      const step = steps[Math.min(i, steps.length - 1)] as GeneratedDesign;
+      const turn = Object.freeze({ role: 'assistant', n: i++ });
+      return { json: toWireDesign(step), assistantTurn: turn, usage };
+    }),
+  };
+  return { client, seen };
+}
+const RS = { instruction: 'change it', width: null, depth: null, height: null, detail: 'moderate' as const };
+const go = (client: LlmClient, doc: SloydDocument) => runRefine(client, doc, RS, new AbortController().signal, () => {});
+const plainEcho = (d: SloydDocument) => {
+  const p = plainForRefine(d); if ('refused' in p) throw new Error(p.refused.message);
+  const r = documentToDesign(p.plain, REFINE_MAX); if ('refused' in r) throw new Error(r.refused.message);
+  return r.design;
+};
+
+const sqTenon = (id: string, end: 'min' | 'max'): RectTenon =>
+  ({ id, end, length: 1, width: 0.5, widthFrom: 'min', widthInset: 1.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.125 });
+const mA: Mortise = { id: 'ma', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 11.5, acrossFrom: 'min', inset: 0.75, long: 0.5, short: 0.5, depth: 1 + 1 / 16 };
+const mB: Mortise = { ...mA, id: 'mb', from: 'min' };
+const post = (id: string, name: string, x: number, m: Mortise): Board =>
+  ({ ...createBoard({ id, name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, -0.75] }), mortises: [m] });
+const rail = (): Board => ({ ...createBoard({ id: 'ra', name: 'Rail', posture: 'on-edge', rotation: 0, length: 12.5, width: 3, thickness: 0.75, position: [-6.25, 10, -0.375] }),
+  rectTenons: [sqTenon('t0', 'min'), sqTenon('t1', 'max')] });
+const seat = (over: Partial<Board> = {}) => createBoard({ id: 'st', name: 'Seat', length: 14, width: 4, thickness: 0.75, posture: 'flat', position: [-7, 30, -2], ...over });
+/** The tenoned base as one assembly under a plain seat. */
+const stool = (seatOver: Partial<Board> = {}) => migrateDocument({ ...createDocument('Stool'), boards: [seat(seatOver)],
+  definitions: [{ id: 'dd', boards: [post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), rail()], instances: [], hardware: [] }],
+  instances: [{ id: 'i1', name: 'Base', definition: 'dd', position: [0, 0, 0], rotation: 0 }] });
+
+describe('Refine keeps a tenoned apron and its mortised legs exactly, and their assembly whole', () => {
+  it('refined unchanged: one call, the base back as stored (the same keys), the reasons named to the model and the dialog', async () => {
+    const doc = stool();
+    const { client, seen } = fakeClient([plainEcho(doc)]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(client.complete).toHaveBeenCalledTimes(1);
+    expect(out.leaning).toEqual({ kept: ['Base'], why: ['tenons and mortises'], replaced: [] });
+    expect(out.doc.definitions).toHaveLength(1);
+    const [a, b, r] = out.doc.definitions[0]!.boards as Board[];
+    expect(a!.mortises).toEqual([mA]);
+    expect(b!.mortises).toEqual([mB]);
+    expect(r!.rectTenons).toEqual([sqTenon('t0', 'min'), sqTenon('t1', 'max')]);
+    expect(flatDocument(out.doc).boards.map((x) => x.name).sort()).toEqual(['Base › Post A', 'Base › Post B', 'Base › Rail', 'Seat']);
+    const sent = JSON.stringify(seen[0]);
+    expect(sent).toContain('These parts lean, have angled holes, have tenons or have mortises, which the design format cannot describe');
+    expect(sent).toContain('\\"Base\\" is an assembly with tenons and mortises and is kept as is:');
+  });
+
+  it('at the ROOT: the tenoned rail and the mortised posts each kept as stored (the same keys), the rest refined', async () => {
+    const doc = migrateDocument({ ...createDocument('Frame'), boards: [seat(), post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), rail()] });
+    const { client, seen } = fakeClient([plainEcho(doc)]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(out.leaning).toEqual({ kept: ['Post A', 'Post B', 'Rail'], why: ['mortise', 'mortise', 'tenon'], replaced: [] });
+    const by = (n: string) => out.doc.boards.find((b) => b.name === n) as Board;
+    expect(by('Post A').mortises).toEqual([mA]);
+    expect(by('Post B').mortises).toEqual([mB]);
+    expect(by('Rail').rectTenons).toEqual([sqTenon('t0', 'min'), sqTenon('t1', 'max')]);
+    expect([...by('Rail').position, by('Rail').length]).toEqual([-6.25, 10, -0.375, 12.5]);
+    expect(by('Seat')).toBeDefined();
+    const sent = JSON.stringify(seen[0]);
+    expect(sent).toContain('\\"Rail\\" has tenons and is kept as is:');
+    expect(sent).toContain('\\"Post A\\" has mortises and is kept as is:');
+  });
+
+  it('a joined Refine (the seat dadoed) refuses before any call, in Refine\'s words', async () => {
+    const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
+    const doc = stool({ cuts: [CUT] });
+    const { client } = fakeClient([]);
+    const out = await go(client, doc);
+    expect(out).toEqual({ refused: { reason: 'lean-joint', message: "Refine can't keep joints with a part with a tenon or mortise yet: Base › Post A." } });
+    expect(client.complete).not.toHaveBeenCalled();
+  });
+});

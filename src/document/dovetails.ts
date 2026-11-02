@@ -10,6 +10,8 @@ import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { axisDimensions, boardExtents, endFacing } from './geometry';
 import { leans } from './lean';
 import { hasTenons } from './roundTenons';
+import { hasRectTenons } from './rectTenons';
+import { hasMortises } from './mortises';
 import { fingerSets } from './boxJoints';
 import { nextId } from './ids';
 import { displayNames, worldParts } from './tree';
@@ -540,10 +542,13 @@ function storedJLipsOf(b: Board, J: number): [number, number] {
 
 /** The first feature a part may not carry with dovetails (spec §3.6; joints on featured parts spec §4.1: angle cuts,
  *  curves, profiles and bands are judged clear of the joint by the planner's `notClear` instead), in the copy's order, or
- *  null: a lean, a round tenon, then box joints (any recognised finger set). */
+ *  null: a lean, a round tenon, a rectangular tenon, mortises (apron tenons spec §6: an end move would leave them behind),
+ *  then box joints (any recognised finger set). */
 function featureOf(b: Board): DovetailFeature | null {
   if (leans(b)) return 'lean';
   if (hasTenons(b)) return 'round tenon';
+  if (hasRectTenons(b)) return 'tenon';
+  if (hasMortises(b)) return 'mortises';
   if (fingerSets(b).length > 0) return 'box joints';
   return null;
 }

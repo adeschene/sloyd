@@ -34,7 +34,7 @@ const lateral = (s: 1 | -1, slope: number | undefined) => (slope ? s * slope : 0
  * (+1 entering from the min face), so a lateral component is the bore's travel per inch of axial depth. A square row's
  * vector is exactly the face axis, its other two components `+0`.
  */
-export function bitVector(r: HoleRow): V3 {
+export function bitVector(r: Pick<HoleRow, 'face' | 'from' | 'along' | 'alongFrom' | 'acrossFrom' | 'tiltAlong' | 'tiltAcross'>): V3 {
   const m: V3 = [0, 0, 0];
   m[DIMENSION_ORDER.indexOf(r.face)] = sign(r.from);
   m[DIMENSION_ORDER.indexOf(r.along)] = lateral(sign(r.alongFrom), r.tiltAlong);

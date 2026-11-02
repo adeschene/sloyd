@@ -4,6 +4,8 @@ import { copyAngleCut, sameAngleCut } from './angleCuts';
 import { copyHoleRow, sameHoleRow } from './holes';
 import { copyTenon, hasTenons, sameTenon } from './roundTenons';
 import { copyDovetail, hasDovetails, sameDovetail } from './dovetailModel';
+import { copyRectTenon, hasRectTenons, sameRectTenon } from './rectTenons';
+import { copyMortise, hasMortises, sameMortise } from './mortises';
 import { copyCurve, sameCurve } from './curves';
 import { copyProfile, sameProfile } from './profiles';
 import { copyBand, sameBands } from './bandModel';
@@ -20,7 +22,7 @@ export const LINK_FIELDS = {
   length: 'shared', width: 'shared', thickness: 'shared', material: 'shared',
   grain: 'shared', posture: 'shared', cuts: 'shared', angleCuts: 'shared', holes: 'shared', curves: 'shared', profiles: 'shared',
   bands: 'shared', cornerRule: 'shared', hardware: 'shared', lean: 'shared', tenons: 'shared',
-  dovetails: 'shared',
+  dovetails: 'shared', rectTenons: 'shared', mortises: 'shared',
 } as const satisfies Record<keyof Board, 'shared' | 'own'>;
 
 export type SharedField = {
@@ -44,9 +46,10 @@ void _shapeMatchesTable;
  * `lean` (an object) is excluded here and compared by value in `sameShared` (exact `x`, `z`, `face` and `square`, schema 25;
  * absent equals absent only), copied by `sharedOf` and `sharedPatch`, and read by value in `resolveBoard` and `groupSignature`. `tenons` (a list,
  * round tenons spec §3.1) likewise: compared in order, ids included, by `sameTenon`; never stored empty. `dovetails` (dovetails
- * spec §3.4) exactly as `tenons`, by `sameDovetail`.
+ * spec §3.4) exactly as `tenons`, by `sameDovetail`. `rectTenons` and `mortises` (apron tenons spec §3.1, §3.3, schema 37) likewise, by
+ * `sameRectTenon` and `sameMortise`.
  */
-const _sharedPrimitives: Board[Exclude<SharedField, 'cuts' | 'angleCuts' | 'holes' | 'curves' | 'profiles' | 'bands' | 'hardware' | 'lean' | 'tenons' | 'dovetails'>] extends string | number ? true : never = true;
+const _sharedPrimitives: Board[Exclude<SharedField, 'cuts' | 'angleCuts' | 'holes' | 'curves' | 'profiles' | 'bands' | 'hardware' | 'lean' | 'tenons' | 'dovetails' | 'rectTenons' | 'mortises'>] extends string | number ? true : never = true;
 void _sharedPrimitives;
 
 /** A board's shared fields, cuts copied (same ids, new objects) so no two
@@ -68,6 +71,9 @@ export function sharedOf(b: Board): Pick<Board, SharedField> {
     ...(hasTenons(b) ? { tenons: b.tenons!.map(copyTenon) } : {}),
     // Optional (dovetails spec §3.4), as tenons.
     ...(hasDovetails(b) ? { dovetails: b.dovetails!.map(copyDovetail) } : {}),
+    // Optional (apron tenons spec §3.1, §3.3), as tenons.
+    ...(hasRectTenons(b) ? { rectTenons: b.rectTenons!.map(copyRectTenon) } : {}),
+    ...(hasMortises(b) ? { mortises: b.mortises!.map(copyMortise) } : {}),
   };
 }
 
@@ -75,7 +81,7 @@ export function sharedOf(b: Board): Pick<Board, SharedField> {
  *  is a REMOVAL and is kept as such (splayed legs spec §3.1, controller ruling 1); an absent key means untouched, as
  *  for every other field. The write-back stores a removal as a deleted key, never `lean: undefined`. `tenons` likewise
  *  (round tenons spec §3.1), a present `[]` read as the same removal: an empty list is never stored. `dovetails` likewise
- *  (dovetails spec §3.4). */
+ *  (dovetails spec §3.4), as do `rectTenons` and `mortises` (apron tenons spec §3.1, §3.3). */
 export function sharedPatch(patch: Partial<Board>): Partial<Pick<Board, SharedField>> {
   const out: Partial<Pick<Board, SharedField>> = {};
   for (const k of SHARED_KEYS) if (patch[k] !== undefined) (out as Record<string, unknown>)[k] = patch[k];
@@ -91,6 +97,10 @@ export function sharedPatch(patch: Partial<Board>): Partial<Pick<Board, SharedFi
   else if ('tenons' in patch) out.tenons = undefined;
   if (hasDovetails(patch)) out.dovetails = patch.dovetails!.map(copyDovetail);
   else if ('dovetails' in patch) out.dovetails = undefined;
+  if (hasRectTenons(patch)) out.rectTenons = patch.rectTenons!.map(copyRectTenon);
+  else if ('rectTenons' in patch) out.rectTenons = undefined;
+  if (hasMortises(patch)) out.mortises = patch.mortises!.map(copyMortise);
+  else if ('mortises' in patch) out.mortises = undefined;
   if (patch.lean) out.lean = { ...patch.lean };
   else if ('lean' in patch && patch.lean === undefined) out.lean = undefined;
   return out;
@@ -149,6 +159,16 @@ export function sameShared(a: Board, b: Board): boolean {
       const x = a.dovetails ?? [];
       const y = b.dovetails ?? [];
       if (x.length !== y.length || x.some((d, i) => d.id !== y[i]!.id || !sameDovetail(d, y[i]!))) return false;
+    } else if (k === 'rectTenons') {
+      // As tenons (apron tenons spec §3.1): in order, ids included, every field exact; absent equals absent only.
+      const x = a.rectTenons ?? [];
+      const y = b.rectTenons ?? [];
+      if (x.length !== y.length || x.some((t, i) => t.id !== y[i]!.id || !sameRectTenon(t, y[i]!))) return false;
+    } else if (k === 'mortises') {
+      // As tenons (apron tenons spec §3.3), in stored order.
+      const x = a.mortises ?? [];
+      const y = b.mortises ?? [];
+      if (x.length !== y.length || x.some((m, i) => m.id !== y[i]!.id || !sameMortise(m, y[i]!))) return false;
     } else if (k === 'lean') {
       // By value, exact, `square` included (square-set legs spec §3.1); absent equals absent only (spec §3.1).
       if (a.lean === undefined || b.lean === undefined) {

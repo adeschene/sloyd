@@ -1,4 +1,4 @@
-import type { Board, HoleRow, RoundTenon, SloydDocument } from './types';
+import type { Board, HoleRow, Mortise, RoundTenon, SloydDocument } from './types';
 import type { Units } from '../units/length';
 import type { V3 } from './angleCuts';
 import { DEFAULT_MATERIAL } from './types';
@@ -19,6 +19,7 @@ import { tenonFaultText } from './tenonText';
 import { seatedIn } from './tenonJoints';
 import { TOUCH } from './checkTolerances';
 import { containerAt, displayNames, instancesOn, parentPath, worldParts } from './tree';
+import { mortisesOf } from './mortises';
 import { mapWorld, storageKey } from './treeEdit';
 import {
   STRETCHER_CONTAINERS, STRETCHER_NOT_SQUARE, STRETCHER_SIZE_POSITIVE, stretcherAmbiguous, stretcherClosureDisagrees,
@@ -233,7 +234,13 @@ function turnedLeg(leg: Board): boolean {
 }
 
 /** One leg's entry in the plan: see `StretcherPlan.legs`. */
-export interface StretcherLeg { id: string; holes: HoleRow[] }
+export interface StretcherLeg {
+  id: string;
+  holes: HoleRow[];
+  /** That world part's FULL new mortise list in its own frame (apron tenons spec §4.1), present ONLY when the plan wrote its
+   *  target's mortises (Add apron's tenon branch); absent, its mortises are untouched. */
+  mortises?: Mortise[];
+}
 
 /** The add plan (spec §3, §6.1). */
 export interface StretcherPlan {
@@ -345,16 +352,22 @@ export const holesKey = (doc: SloydDocument, b: Board) => (b.shape !== undefined
 
 /** A plan's `legs` (`StretcherPlan.legs`, `ApronPlan.legs`): one entry per STORAGE target (`holesKey`) of the selected world
  *  `legs`, in leg order, standing for it the first leg that has it — its FULL hole list in `after` (the world after the
- *  plan's trial writes) when the plan wrote that target (`written`), else its list unchanged (a reused row). The ONE
- *  grouping Add stretcher and Add apron share. */
-export function legsByTarget(doc: SloydDocument, legs: readonly Board[], written: ReadonlySet<string>, after: readonly Board[]): StretcherLeg[] {
+ *  plan's trial writes) when the plan wrote that target (`written`), else its list unchanged (a reused row); and its FULL
+ *  mortise list in `after` when the plan wrote that target's mortises (`mortisesWritten`, Add apron's tenon branch), else no
+ *  `mortises` key. The ONE grouping Add stretcher and Add apron share. */
+export function legsByTarget(doc: SloydDocument, legs: readonly Board[], written: ReadonlySet<string>, after: readonly Board[],
+  mortisesWritten?: ReadonlySet<string>): StretcherLeg[] {
   const seen = new Set<string>();
   const out: StretcherLeg[] = [];
   for (const leg of legs) {
     const key = holesKey(doc, leg);
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ id: leg.id, holes: written.has(key) ? after.find((b) => b.id === leg.id)!.holes : leg.holes });
+    const now = () => after.find((b) => b.id === leg.id)!;
+    out.push({
+      id: leg.id, holes: written.has(key) ? now().holes : leg.holes,
+      ...(mortisesWritten?.has(key) ? { mortises: [...mortisesOf(now())] } : {}),
+    });
   }
   return out;
 }

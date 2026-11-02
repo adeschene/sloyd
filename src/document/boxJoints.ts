@@ -5,6 +5,8 @@ import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { boardExtents, endFacing, positionAxisOf, snapStep } from './geometry';
 import { leans } from './lean';
 import { hasTenons } from './roundTenons';
+import { hasRectTenons } from './rectTenons';
+import { hasMortises } from './mortises';
 import { hasDovetails } from './dovetailModel';
 import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
@@ -280,11 +282,14 @@ interface FingerCornerPlan {
 }
 
 /** The first feature a part may not carry yet (spec §3.5; dovetails spec §3.6: dovetails last; joints on featured parts
- *  spec §4.1: angle cuts, curves, profiles and bands are judged clear of the joint by the planner's `notClear` instead), in
- *  the copy's order, or null. */
+ *  spec §4.1: angle cuts, curves, profiles and bands are judged clear of the joint by the planner's `notClear` instead;
+ *  apron tenons spec §6: a rectangular tenon, and mortises, which an end move would leave behind), in the copy's order, or
+ *  null. */
 function featureOf(b: Board): BoxFeature | null {
   if (leans(b)) return 'lean';
   if (hasTenons(b)) return 'round tenon';
+  if (hasRectTenons(b)) return 'tenon';
+  if (hasMortises(b)) return 'mortises';
   if (hasDovetails(b)) return 'dovetails';
   return null;
 }

@@ -1,10 +1,11 @@
-import type { Board } from './types';
+import type { BandType, Board } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
 import { camLoop, holeBottom, holePieces, holeRing, tiltedHole, type Hole } from './holes';
 import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { toWorld } from './snapPoints';
+import { mortiseInStock, mortiseLines } from './mortises';
 
 type Vec3 = [number, number, number];
 
@@ -321,3 +322,56 @@ function tiltedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
 
 const cross = (p: readonly number[], q: readonly number[]): Vec3 => [p[1]! * q[2]! - p[2]! * q[1]!, p[2]! * q[0]! - p[0]! * q[2]!, p[0]! * q[1]! - p[1]! * q[0]!];
 
+
+/**
+ * One part's mortise lines for a view looking along `toward` (apron tenons spec §5.2, beside `holeDrawingSegments`), in
+ * world space, no explode offset, each with its mortise's id: per mortise its MOUTH outline (the four edges on the entry
+ * face), then its four WALL edges (mouth corner to bottom corner) and its BOTTOM outline. Built only from `toWorld` of the
+ * shape's board-local corners (inv 44). drawView decides what is hidden — the occluders are the mortise-free bodies, so
+ * the walls and bottom of a clean mortise are always hidden and the mouth is visible where the face is. An outline whose
+ * plane is edge-on to the view is the ONE segment it projects to (ruling R2), between its extremes along the in-plane line
+ * square to the view. `visibleOnly` (fu 344): a CLEAN mortise (`mortiseInStock`, judged with `bandTypes`) draws its mouth only.
+ * A FAULTED one draws every line clipped to the stock (`mortiseLines`: no line in air, inv 16), edges as they are.
+ */
+export function mortiseDrawingSegments(b: Board, toward: readonly number[], visibleOnly = false, bandTypes?: readonly BandType[]): { A: Vec3; E: Vec3; id: string }[] {
+  const shapes = partGeometry(b).mortises;
+  if (shapes.length === 0) return [];
+  const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+  const out: { A: Vec3; E: Vec3; id: string }[] = [];
+  for (const m of shapes) {
+    const clean = mortiseInStock(b, m.id, bandTypes);
+    const push = (segs: [V3, V3][]) => out.push(...segs.map(([A, E]) => ({ A: P(A), E: P(E), id: m.id })));
+    if (!clean) {
+      // A faulted mortise (inv 16): every line clipped to the stock (`mortiseLines`), none in air; nothing hidden by default.
+      const l = mortiseLines(b, m, false);
+      push(l.mouth);
+      push(l.walls);
+      push(l.bottom);
+      continue;
+    }
+    out.push(...outline(m.mouth.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
+    if (visibleOnly) continue;
+    const bottom = m.bottom.map(P);
+    for (let i = 0; i < 4; i += 1) out.push({ A: P(m.mouth[i]!), E: bottom[i]!, id: m.id });
+    out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));
+  }
+  return out;
+}
+
+/** A planar quadrilateral's edges, or — its plane edge-on to the view — the ONE segment between its extremes along the
+ *  in-plane direction square to the view (ruling R2: no edges folded back along one line). */
+function outline(q: Vec3[], toward: readonly number[]): [Vec3, Vec3][] {
+  const e1 = [q[1]![0] - q[0]![0], q[1]![1] - q[0]![1], q[1]![2] - q[0]![2]];
+  const e3 = [q[3]![0] - q[0]![0], q[3]![1] - q[0]![1], q[3]![2] - q[0]![2]];
+  const n = cross(e1, e3);
+  const nn = Math.hypot(n[0], n[1], n[2]);
+  const s = cross(n, toward);
+  const sn = Math.hypot(s[0], s[1], s[2]);
+  if (Math.abs(dot(n, toward)) <= 1e-9 * nn && sn > 0) {
+    const along = q.map((p) => dot(p, s) / sn);
+    const lo = along.indexOf(Math.min(...along));
+    const hi = along.indexOf(Math.max(...along));
+    return [[q[lo]!, q[hi]!]];
+  }
+  return q.map((p, i) => [p, q[(i + 1) % q.length]!] as [Vec3, Vec3]);
+}

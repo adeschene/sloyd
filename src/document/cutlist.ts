@@ -28,6 +28,9 @@ import type { Strip } from './banding';
 import { bandLine } from './bandText';
 import { tenonLine as roundTenonLine } from './tenonText';
 import { hasTenons, tenonsOf, tenonValues } from './roundTenons';
+import { hasRectTenons, rectTenonsOf, rectTenonValues } from './rectTenons';
+import { hasMortises, mortisesOf, mortiseValues } from './mortises';
+import { rectTenonLine, mortiseLine } from './rectTenonText';
 import { squareSpan } from './curves';
 import { dovetailLine } from './dovetailText';
 import { dovetailsOf, dovetailValues, hasDovetails } from './dovetailModel';
@@ -270,6 +273,7 @@ function setupLines(board: Board, units: Units, types: readonly BandType[]): str
     if (!done.has(t)) { done.add(t); lines.push(tenonLine(t, units)); }
   }
   for (const t of tenonsOf(board)) lines.push(roundTenonLine(board, t, units));
+  for (const t of rectTenonsOf(board)) lines.push(rectTenonLine(board, t, units));
   for (const c of angleCutsThatRemoveStock(board)) lines.push(angleLine(board, c, units));
   const short = shortPointLine(board, units);
   if (short) lines.push(short);
@@ -281,6 +285,8 @@ function setupLines(board: Board, units: Units, types: readonly BandType[]): str
     if (p) lines.push(camPairLine(board, p.cam, p.bolt, units));
     else if (!bolts.has(r.id)) lines.push(holeLine(board, r, units));
   }
+  // Mortises (apron tenons spec §5.3): after the holes, judged with the document's band types.
+  for (const m of mortisesOf(board)) lines.push(mortiseLine(board, m, units, types));
   lines.push(...curveLines(board, units));
   const band = bandLine(board, types, units);
   if (band) lines.push(band);
@@ -312,6 +318,17 @@ function curveSignature(board: Board): string {
  *  holeSignature joins), since it and the band signature are both optional trailing fields of a `|`-joined key. */
 function tenonSignature(board: Board): string {
   return `tenons:${tenonsOf(board).map((t) => tenonValues(t).split('|').join(':')).sort().join(';')}`;
+}
+
+/** The rectangular-tenon half of a row's identity (apron tenons spec §5.3, inv 40): `RECT_TENON_FIELDS`, ids ignored, exact,
+ *  order-independent, self-identifying like `tenonSignature`. */
+export function rectTenonSignature(board: Board): string {
+  return `rectTenons:${rectTenonsOf(board).map((t) => rectTenonValues(t).split('|').join(':')).sort().join(';')}`;
+}
+
+/** The mortise half of a row's identity (`MORTISE_FIELDS`, ids ignored), as `rectTenonSignature`. */
+export function mortiseSignature(board: Board): string {
+  return `mortises:${mortisesOf(board).map((m) => mortiseValues(m).split('|').join(':')).sort().join(';')}`;
 }
 
 /** The dovetail half of a row's identity (dovetails spec §5.1): EXACT and order-independent over the STORED dovetails
@@ -372,6 +389,9 @@ function rowKey(board: Board, units: Units, types: readonly BandType[]): string 
     ...(hasTenons(board) ? [tenonSignature(board)] : []),
     // Dovetails: the same rule, so a dovetail-free key is byte for byte what it was.
     ...(hasDovetails(board) ? [dovetailSignature(board)] : []),
+    // Rectangular tenons and mortises (apron tenons): the same rule.
+    ...(hasRectTenons(board) ? [rectTenonSignature(board)] : []),
+    ...(hasMortises(board) ? [mortiseSignature(board)] : []),
   ].join('|');
 }
 

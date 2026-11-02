@@ -5,6 +5,7 @@ import { leanMap, leans, type LeanMap } from './lean';
 import { partBounds } from './worldBounds';
 import { clipConvex, geometryKey, partGeometry, BODY_EPS, type BodyFace } from './bodies';
 import { HOLE_EPS, type Hole, holePieces, holePrism, holeRegion, holeRing, minusPrism, ringInside, tiltedHole } from './holes';
+import { mortisePrism, shapeRegion } from './mortises';
 import { SECTION_EPS, unionOutline } from './outline';
 
 /**
@@ -149,7 +150,7 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
   const h = { n, d: keepLow ? u : -u };          // kept where n·x + d ≥ 0
   const capN: V3 = [-n[0], -n[1], -n[2]];          // the cap faces the removed side
   const onPlane = (p: readonly number[]) => Math.abs(p[li]! - u) <= BODY_EPS;
-  const { bodies, holes } = partGeometry(board);
+  const { bodies, holes, mortises } = partGeometry(board);
   let pieces: V3[][] = [];
   for (const body of bodies) {
     const faces = body.faces as BodyFace[];
@@ -202,6 +203,8 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
     if (!base.some((poly) => ringInside(poly, capN, ring))) { rings = null; break; }
     rings.push(ring);
   }
+  // A mortise the plane meets (apron tenons spec §5.2): the pieces' own union decides the outline, as a tilted bore's.
+  if (rings && mortises.some((m) => { const [lo, hi] = shapeRegion(m)[DIMENSION_ORDER[li]!]; return u >= lo - 1e-6 && u <= hi + 1e-6; })) rings = null;
   if (rings) {
     const [i, j] = [0, 1, 2].filter((k) => k !== li) as [number, number];
     const c = rings.map((r) => [r.reduce((s2, p) => s2 + p[i]!, 0) / r.length, r.reduce((s2, p) => s2 + p[j]!, 0) / r.length]);
@@ -222,6 +225,23 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
     }
     if (u < lo[li]! || u > hi[li]!) continue;                   // the plane is farther from the bore than it can reach
     const prism = holePrism(hole);
+    const next: typeof boxed = [];
+    for (const b of boxed) {
+      let near = true;
+      for (let k = 0; k < 3; k += 1) if (b.hi[k]! < lo[k]! || b.lo[k]! > hi[k]!) { near = false; break; }
+      if (!near) next.push(b);
+      else for (const q of minusPrism(b.poly, prism)) next.push(q === b.poly ? b : boxOf(q));
+    }
+    boxed = next;
+  }
+  // Each mortise's prism (apron tenons spec §5.2, inv 51), as a bore's: only the pieces near its box, and only when the plane
+  // can reach it.
+  for (const m of mortises) {
+    const r = shapeRegion(m);
+    const lo = DIMENSION_ORDER.map((d) => r[d][0] - 1e-4);
+    const hi = DIMENSION_ORDER.map((d) => r[d][1] + 1e-4);
+    if (u < lo[li]! || u > hi[li]!) continue;
+    const prism = mortisePrism(m);
     const next: typeof boxed = [];
     for (const b of boxed) {
       let near = true;
@@ -301,7 +321,7 @@ function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, fl
       m[2][0] * w[0]! + m[2][1] * w[1]! + m[2][2] * w[2]!,
     ];
   };
-  const { bodies, holes } = partGeometry(board);
+  const { bodies, holes, mortises } = partGeometry(board);
   let local: V3[][] = [];
   for (const body of bodies) {
     const faces = body.faces as BodyFace[];
@@ -322,6 +342,11 @@ function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, fl
   // The bores, board-local (minusPrism's own box test passes a piece the bore misses through whole).
   for (const hole of holes.flatMap(boredPieces)) {
     const prism = holePrism(hole);
+    local = local.flatMap((poly) => minusPrism(poly, prism));
+  }
+  // The mortises, board-local, as the bores (apron tenons spec §5.2).
+  for (const m of mortises) {
+    const prism = mortisePrism(m);
     local = local.flatMap((poly) => minusPrism(poly, prism));
   }
   let pieces = local.map((poly) => poly.map(toPivot));

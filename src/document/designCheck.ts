@@ -13,11 +13,13 @@ import { partBounds } from './worldBounds';
 import { LEVEL_EPS, levelFaces, overlapArea, worldBodyFaces, type LevelFace } from './leanContacts';
 import { REST_AREA, TOUCH } from './checkTolerances';
 import { builtTenons, shoulderAt } from './roundTenons';
+import { builtRectTenons, rectTenonCorners } from './rectTenons';
 import { builtDovetails, dovetailJStrips, dovetailLayout, dovetailRun, dovetailSpan, jointLineOf } from './dovetails';
 import { carriesJLips } from './dovetailModel';
 import { uvDims, wasteBounds } from './curves';
 import { tenonJoints, tenonMeetsBore, withoutTenon, type TenonJoint } from './tenonJoints';
 import { dowelJoints, type DowelJoint } from './dowelJoints';
+import { mortiseJoints, withoutRectTenon, type MortiseJoint } from './mortiseJoints';
 import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../units/length';
 
 /**
@@ -69,6 +71,13 @@ import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../un
  * "holes are ignored": it joins its two parts in `partners` beside the tenon joint — the grounding walk's `joint` and
  * `isHeld`'s clause (d), only toward the floor — and nothing else. Bodies stay hole-free, so overlap, contact, footprint
  * and weight do not change. A dowel-free document passes `partners` and `joint` exactly as before.
+ *
+ * A RECT TENON seated in a matching mortise (apron tenons spec §5.1, `mortiseJoints`) is the THIRD exception: ONE seated
+ * tenon joins its two parts in `partners` (clause (d), only toward the floor; the walk's `joint`), and its wood is not
+ * measured against its mortise's part ONLY (`withoutRectTenon`, that pair's bodies cut at the shoulder). Every BUILT rect
+ * tenon, seated or not, is trimmed out of `contactRegions` at its shoulder's innermost corner and out of
+ * `checkedLevelFaces` at its shoulder, so its wood, its cheeks' and shoulders' waste and its tip are never a contact, and a
+ * part with one stands on that trimmed wood (`stands`). A document with no built rect tenon takes every path as before.
  */
 export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault' | 'curve-fault';
 export interface Violation {
@@ -382,8 +391,10 @@ export const isAngled = (b: Board): boolean => b.angleCuts.length > 0;
  *  (dovetails spec §5.3, the user's ruling: a dovetailed corner's two boxes interpenetrate, its bodies partition it), or
  *  with any curve (AI-curves spec §2.1: a box would claim the wood an arch or a rounded corner removed; every curve is built,
  *  faulted or not, inv 48, so no filter). A part whose tenons or dovetails are all faulted builds none, so it checks exactly
- *  as its plain twin (ruling T7h): `isAngled`. */
-export const realBodied = (b: Board): boolean => isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0 || b.curves.length > 0;
+ *  as its plain twin (ruling T7h): `isAngled`. A BUILT rectangular tenon (apron tenons spec §3.2) likewise: a box would claim
+ *  the cheeks' and shoulders' waste as wood. */
+export const realBodied = (b: Board): boolean => isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0 || b.curves.length > 0
+  || builtRectTenons(b).length > 0;
 
 /**
  * A part's solids AS FAR AS CONTACT CAN TRUST THEM (AI-tapers spec §3.2; AI-angles spec §2), board-local regions.
@@ -420,6 +431,15 @@ export function contactRegions(b: Board): Region[] {
   for (const t of builtTenons(b)) {
     if (t.end === 'min') lo = Math.max(lo, shoulderAt(b, t));
     else hi = Math.min(hi, shoulderAt(b, t));
+  }
+  // A built RECT tenon (apron tenons §5.1, inv 38): trimmed at its shoulder's INNERMOST stock corner (`rectTenonCorners`' last
+  // four, the shoulder face's outer corners; the shoulder plane is affine over the section, so its extremes are corners) —
+  // exact on a square shoulder, conservative on an oblique one (the wedge between gives up flat wood, never claims air or the
+  // tenon). Seated or not: its wood, its cheeks' and shoulders' waste and its tip are never a contact.
+  for (const t of builtRectTenons(b)) {
+    const xs = rectTenonCorners(b, t).slice(8, 12).map((p) => p[0]);
+    if (t.end === 'min') lo = Math.max(lo, ...xs);
+    else hi = Math.min(hi, ...xs);
   }
   let out: Region[] = [];
   for (const r of cells) {
@@ -672,20 +692,24 @@ interface LeanView {
 }
 
 /**
- * A leaning part's level faces AS THE CHECKS TRUST THEM (ruling T7f): `levelFaces`, except that a part with built tenons
- * reads its bodies cut at every shoulder (`withoutTenon`), so a tip disc never rests, stands or makes a footprint. Local
- * to the checks: `levelFaces` itself keeps the tips, which Bore leg sockets finds legs by (`legsUnder`, `staleSocketOf`).
- * The face rule is `levelFaces`' own (unit normal within LEVEL_EPS of ±Y, height the vertices' mean); a shoulder is square
- * to a leaning axis, so it is never level. A CURVED part (AI-curves spec B5) takes the same body path and skips every face
+ * A leaning part's level faces AS THE CHECKS TRUST THEM (ruling T7f): `levelFaces`, except that a part with built tenons,
+ * round or rectangular, reads its bodies cut at every built tenon's shoulder (`withoutTenon` for a round one,
+ * `withoutRectTenon` for a rect one), so a tip never rests, stands or makes a footprint. Local to the checks: `levelFaces`
+ * itself keeps the tips, which Bore leg sockets finds legs by (`legsUnder`, `staleSocketOf`). The face rule is
+ * `levelFaces`' own (unit normal within LEVEL_EPS of ±Y, height the vertices' mean). A round tenon's shoulder is square to
+ * a leaning axis, so it is never level; a rect tenon's shoulder takes its end's cut, so on a levelled end it IS level and
+ * counts as the part's own wood (its tip, cut away, never does). A CURVED part (AI-curves spec B5) takes the same body path and skips every face
  * tagged with a curve (`BodyFace.curve`): an arc chord that comes out level is a facet of a round, never flat wood, so it
- * never rests or stands. `levelFaces` keeps them (Bore leg sockets reads it; the plan's scope ruling). A part with neither
- * tenons nor curves reads `levelFaces` unchanged.
+ * never rests or stands. `levelFaces` keeps them (Bore leg sockets reads it; the plan's scope ruling). A part with no
+ * built tenon of either kind and no curves reads `levelFaces` unchanged.
  */
 function checkedLevelFaces(b: Board): LevelFace[] {
   const ts = builtTenons(b);
-  if (ts.length === 0 && b.curves.length === 0) return levelFaces(b);
+  const rs = builtRectTenons(b);
+  if (ts.length === 0 && rs.length === 0 && b.curves.length === 0) return levelFaces(b);
   let bodies = worldBodyFaces(b);
   for (const t of ts) bodies = withoutTenon(bodies, b, t);
+  for (const t of rs) bodies = withoutRectTenon(bodies, b, t);
   const out: LevelFace[] = [];
   for (const body of bodies) {
     for (const f of body) {
@@ -780,11 +804,17 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   const anyTenon = doc.boards.some((b) => builtTenons(b).length > 0);
   const joints: TenonJoint[] = anyTenon ? tenonJoints(doc) : [];
   // Aprons §5.1: the dowel joint, the second kind of `partners` entry (inv 39 (d)), pushed both ways as a tenon joint is.
-  // Only `partners` and `joint` widen; the tenon-only paths below (`pairBodies`, `withoutTenon`, the hint, `stands`) stay
-  // gated on `anyTenon` alone. No dowel pair and no tenon: `partners` and `joint` stay null, as before.
+  // Only `partners` and `joint` widen for a dowel; the round-tenon paths below (`withoutTenon`, the hint) stay gated on
+  // `anyTenon` alone (`pairBodies` and `stands` widen for a rect tenon too, below). No joint of any kind: `partners` and
+  // `joint` stay null, as before.
   const dowels: DowelJoint[] = dowelJoints(doc);
-  const partners: number[][] | null = anyTenon || dowels.length > 0 ? doc.boards.map(() => []) : null;
+  // Apron tenons §5.1: the mortise-and-tenon joint, the third kind of `partners` entry (inv 39 (d)): ONE seated rect tenon
+  // joins its two parts. ONE scan (`anyRect`): none, and `mortised` is empty and every path below is as before.
+  const anyRect = doc.boards.some((b) => builtRectTenons(b).length > 0);
+  const mortised: MortiseJoint[] = anyRect ? mortiseJoints(doc) : [];
+  const partners: number[][] | null = anyTenon || dowels.length > 0 || mortised.length > 0 ? doc.boards.map(() => []) : null;
   for (const j of [...joints, ...dowels]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
+  for (const j of mortised) { partners![j.tenonPart]!.push(j.mortisePart); partners![j.mortisePart]!.push(j.tenonPart); }
   const joint = partners ? (i: number, j: number) => partners[i]!.includes(j) : null;
   const out: Violation[] = [];
 
@@ -815,6 +845,11 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
       if (jn.a !== k || jn.b !== other) continue;
       w = withoutTenon(w, doc.boards[k]!, builtTenons(doc.boards[k]!).find((t) => t.id === jn.tenon)!);
     }
+    // A seated RECT tenon likewise (apron tenons §5.1), against its mortise's part ONLY.
+    for (const jn of mortised) {
+      if (jn.tenonPart !== k || jn.mortisePart !== other) continue;
+      w = withoutRectTenon(w, doc.boards[k]!, builtRectTenons(doc.boards[k]!).find((t) => t.id === jn.tenon)!);
+    }
     return w;
   };
   // The hint (§5.2): part `x` has a tenon, not seated in `y`, running where one of `y`'s single bores is.
@@ -834,7 +869,7 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
         ? meet(leanAt(i) ? [boxes[i]] : solids[i], leanAt(j) ? [boxes[j]] : solids[j])
         : (realBodied(doc.boards[i]!) || realBodied(doc.boards[j]!)) && meet(solids[i], solids[j]);
       // Each side's bodies once per pair (final review M3: `pairBodies` re-clips a seated tenon's part per call).
-      const sideBodies = (k: number, other: number) => (anyTenon ? pairBodies(k, other) : bodiesOf(k));
+      const sideBodies = (k: number, other: number) => (anyTenon || mortised.length > 0 ? pairBodies(k, other) : bodiesOf(k));
       const pairs: [Box | BodyFace[], Box | BodyFace[]][] = real
         ? (() => {
           const pi = sideBodies(i, j);
@@ -869,10 +904,10 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   // the floor, a bracket-foot cut-out stands on its feet. No tenon and no curve: null, and every floor test is the box's,
   // as before.
   const anyCurve = doc.boards.some((b) => b.curves.length > 0);
-  const stands = anyTenon || anyCurve
+  const stands = anyTenon || anyRect || anyCurve
     ? boxes.map((b, k) => {
       const p = doc.boards[k]!;
-      return builtTenons(p).length > 0 || p.curves.length > 0 ? touching[k]!.some((s) => s.min[1] <= TOUCH) : b.min[1] <= TOUCH;
+      return builtTenons(p).length > 0 || builtRectTenons(p).length > 0 || p.curves.length > 0 ? touching[k]!.some((s) => s.min[1] <= TOUCH) : b.min[1] <= TOUCH;
     })
     : null;
   const lean = anyLean ? leanView(doc, boxes, touching, leaning, stands) : null;

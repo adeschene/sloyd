@@ -1,0 +1,412 @@
+import { describe, expect, it } from 'vitest';
+import type { Board, Dimension, Mortise, RectTenon } from './types';
+import type { V3 } from './angleCuts';
+import type { Units } from '../units/length';
+import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
+import type { FlatDocument } from './document';
+import { checkDesign, contactRegions, TOUCH, type DesignLimits } from './designCheck';
+import { chooseFace, leans, slopeOf } from './lean';
+import { levelPlan } from './levelEnds';
+import { mirrorPart } from './frames';
+import { fromWorld, toWorld } from './snapPoints';
+import { apronFrame } from './aprons';
+import { builtRectTenons, rectTenonCorners, rectTenonFaults, shoulderPlane } from './rectTenons';
+import { mortiseFaults, mortiseFrame } from './mortises';
+import { worldBodyFaces } from './leanContacts';
+import { BUILT_IN_BAND_ID } from './bandModel';
+import { mortiseJoints, seatedInMortise, withoutRectTenon } from './mortiseJoints';
+
+/**
+ * Apron tenons spec §5.1 (Task 5): a rectangular tenon seated in a matching mortise is a JOINT in the design checks (inv 38,
+ * 39 (d)). Every fixture asserts what it claims (the tenons build, the mortises are fault-free, the joints are found) before
+ * a check result is read, so a fixture that is wrong cannot pass for the wrong reason.
+ */
+
+const NO_LIMITS: DesignLimits = { width: null, depth: null, height: null, maxParts: 100 };
+const IN: Units = { display: 'imperial-fractional', precision: 16 };
+const DIMS: Dimension[] = ['length', 'width', 'thickness'];
+const CLEAR = 1 / 16;
+const flatOf = (...boards: Board[]): FlatDocument => flatDocument(migrateDocument({ ...createDocument('Tenons'), boards }));
+const checks = (doc: FlatDocument) => checkDesign(doc, NO_LIMITS).map((v) => `${v.kind}:${v.parts.join(',')}`);
+
+type P = readonly number[];
+const sub = (a: P, b: P): V3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
+const add = (a: P, b: P): V3 => [a[0]! + b[0]!, a[1]! + b[1]!, a[2]! + b[2]!];
+const scale = (a: P, k: number): V3 => [a[0]! * k, a[1]! * k, a[2]! * k];
+const dot = (a: P, b: P) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+const cross = (a: P, b: P): V3 => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+const unit = (a: P): V3 => scale(a, 1 / Math.hypot(a[0]!, a[1]!, a[2]!));
+const W = (b: Board, p: P) => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+const L = (b: Board, w: P): V3 => { const q = fromWorld(b, w); return [q.length, q.width, q.thickness]; };
+
+/**
+ * The mortise in `leg` that matches tenon `t` of `part` exactly (an independent derivation, never `seatedInMortise`'s): the
+ * tenon's world shoulder centre, outward axis and width direction taken into the leg's own frame (`fromWorld`); the entry
+ * face is the one the axis enters most squarely; the slopes are the local axis scaled to a face component of ±1
+ * (`bitVector`'s form); the twist is solved by trying both signs against `mortiseFrame`'s own long edge.
+ */
+function mortiseFor(leg: Board, part: Board, t: RectTenon, depth: number, id: string): Mortise {
+  const sh = rectTenonCorners(part, t).slice(0, 4);
+  const c = scale(sh.reduce((s, p) => add(s, p), [0, 0, 0] as V3), 1 / 4);
+  const cW = W(part, c);
+  const outW = sub(W(part, add(c, [t.end === 'max' ? 1 : -1, 0, 0])), cW);
+  const widthW = sub(W(part, add(c, [0, 1, 0])), cW);
+  const cL = L(leg, cW);
+  const ax = sub(L(leg, add(cW, outW)), cL);
+  const wd = sub(L(leg, add(cW, widthW)), cL);
+  const f = [0, 1, 2].reduce((k, i) => (Math.abs(ax[i]!) > Math.abs(ax[k]!) ? i : k), 0);
+  const from = ax[f]! > 0 ? 'min' : 'max';
+  const onFace = add(cL, scale(ax, ((from === 'min' ? 0 : leg[DIMS[f]!]) - cL[f]!) / ax[f]!));
+  const rest = [0, 1, 2].filter((i) => i !== f);
+  const al = Math.abs(wd[rest[0]!]!) >= Math.abs(wd[rest[1]!]!) ? rest[0]! : rest[1]!;
+  const ac = rest.find((i) => i !== al)!;
+  const v = scale(ax, 1 / Math.abs(ax[f]!));
+  const tilt = (x: number) => (Math.abs(x) > 1e-12 ? x : 0);
+  const base: Mortise = {
+    id, face: DIMS[f]!, from, along: DIMS[al]!, alongFrom: 'min', station: onFace[al]!, acrossFrom: 'min', inset: onFace[ac]!,
+    long: t.width, short: t.thickness, depth,
+    ...(tilt(v[al]!) ? { tiltAlong: v[al]! } : {}), ...(tilt(v[ac]!) ? { tiltAcross: v[ac]! } : {}),
+  };
+  const axis = mortiseFrame(leg, base).axis;
+  const want = unit(sub(wd, scale(axis, dot(wd, axis))));
+  const long0 = mortiseFrame(leg, base).long;
+  const angle = Math.atan2(dot(cross(long0, want), axis), dot(long0, want));
+  if (Math.abs(Math.sin(angle)) <= 1e-12) return base;
+  for (const s of [1, -1]) {
+    const m = { ...base, twist: s * Math.tan(angle) };
+    if (Math.hypot(...cross(mortiseFrame(leg, m).long, want)) <= 1e-9) return m;
+  }
+  throw new Error('mortiseFor: no twist matches');
+}
+
+// ---- Two unleaned posts and a plain rail ------------------------------------------------------------------------------
+
+/** An upright 1.5 x 1.5 x 30 post (X = width, Y = length, Z = thickness at turn 0) whose axis is at x, z = 0. */
+const post = (name: string, x: number, mortises: Mortise[] = []): Board =>
+  ({ ...createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, -0.75] }), ...(mortises.length ? { mortises } : {}) });
+const TL = 1;
+/** A square 1/2" tenon, `TL` long, centred on a 3 x 3/4 section. */
+const sqTenon = (id: string, end: 'min' | 'max', over: Partial<RectTenon> = {}): RectTenon =>
+  ({ id, end, length: TL, width: 0.5, widthFrom: 'min', widthInset: 1.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.125, ...over });
+/** An on-edge rail (X = length, Y = width 3, Z = thickness 3/4) between the post faces at x = ±5.25, its centre at y 11.5,
+ *  z 0, tenoned at both ends: its shoulders ON the post faces. */
+const rail = (tenons: RectTenon[] = [sqTenon('t0', 'min'), sqTenon('t1', 'max')], name = 'Rail'): Board => ({
+  ...createBoard({ name, posture: 'on-edge', rotation: 0, length: 10.5 + 2 * TL, width: 3, thickness: 0.75, position: [-5.25 - TL, 10, -0.375] }),
+  rectTenons: tenons,
+});
+/** The matching mortises, written out by hand: Post A's +X face (width max), Post B's −X face (width min). */
+const mA: Mortise = { id: 'ma', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 11.5, acrossFrom: 'min', inset: 0.75, long: 0.5, short: 0.5, depth: TL + CLEAR };
+const mB: Mortise = { ...mA, id: 'mb', from: 'min' };
+const plainWith = (a: Mortise[], b: Mortise[], r = rail()) => flatOf(post('Post A', -6, a), post('Post B', 6, b), r);
+
+describe('the plain fixture is what it claims', () => {
+  it('both tenons build, both mortises are fault-free, each shoulder lies on its post face, and mortiseFor agrees', () => {
+    const doc = plainWith([mA], [mB]);
+    const [a, b, r] = doc.boards as [Board, Board, Board];
+    expect(builtRectTenons(r)).toHaveLength(2);
+    expect(mortiseFaults(a, a.mortises![0]!, doc.bandTypes)).toEqual([]);
+    expect(mortiseFaults(b, b.mortises![0]!, doc.bandTypes)).toEqual([]);
+    const xs = (t: RectTenon) => rectTenonCorners(r, t).slice(0, 4).map((p) => W(r, p)[0]);
+    expect(xs(r.rectTenons![0]!)).toEqual([-5.25, -5.25, -5.25, -5.25]);
+    expect(xs(r.rectTenons![1]!)).toEqual([5.25, 5.25, 5.25, 5.25]);
+    expect(mortiseFor(a, r, r.rectTenons![0]!, TL + CLEAR, 'ma')).toEqual(mA);
+    expect(mortiseFor(b, r, r.rectTenons![1]!, TL + CLEAR, 'mb')).toEqual(mB);
+  });
+});
+
+describe('seatedInMortise (spec §5.1)', () => {
+  const doc = plainWith([mA], [mB]);
+  const [a, b, r] = doc.boards as [Board, Board, Board];
+  const [t0, t1] = r.rectTenons as [RectTenon, RectTenon];
+
+  it('seated: a matching tenon and mortise, each end in its own post only', () => {
+    expect(seatedInMortise(r, t0, a, mA)).toBe(true);
+    expect(seatedInMortise(r, t1, b, mB)).toBe(true);
+    expect(seatedInMortise(r, t0, b, mB)).toBe(false);
+    expect(seatedInMortise(r, t1, a, mA)).toBe(false);
+  });
+
+  it('a tenon off the axis by more than TOUCH is not seated; one within TOUCH is', () => {
+    // The brief's 1/32" is EXACTLY TOUCH, which the spec's "within TOUCH" admits: the refusal is pinned past it.
+    expect(TOUCH).toBe(1 / 32);
+    expect(seatedInMortise(r, t0, a, { ...mA, station: 11.5 + 1 / 16 })).toBe(false);
+    expect(seatedInMortise(r, t0, a, { ...mA, inset: 0.75 + 1 / 16 })).toBe(false);
+    expect(seatedInMortise(r, t0, a, { ...mA, station: 11.5 + 1 / 64 })).toBe(true);
+  });
+
+  it('a section 1/64" narrower (either side) is not seated', () => {
+    expect(seatedInMortise(r, t0, a, { ...mA, long: 0.5 - 1 / 64 })).toBe(false);
+    expect(seatedInMortise(r, t0, a, { ...mA, short: 0.5 - 1 / 64 })).toBe(false);
+  });
+
+  it('length = depth + 1/16" is not seated; length = depth is', () => {
+    expect(seatedInMortise(r, t0, a, { ...mA, depth: TL - 1 / 16 })).toBe(false);
+    expect(seatedInMortise(r, t0, a, { ...mA, depth: TL })).toBe(true);
+  });
+
+  it('a faulted mortise (breaks-out) seats nothing', () => {
+    const deep = { ...mA, depth: 1.6 };
+    expect(mortiseFaults(a, deep)).toEqual(['breaks-out']);
+    expect(seatedInMortise(r, t0, a, deep)).toBe(false);
+  });
+
+  it('a shoulder more than TOUCH off the face plane is not seated', () => {
+    const moved = { ...r, position: [r.position[0] + 1 / 16, r.position[1], r.position[2]] as Board['position'] };
+    expect(seatedInMortise(moved, moved.rectTenons![0]!, a, mA)).toBe(false);
+  });
+
+  it('a mortise whose axis runs AGAINST the tenon is not its seat (directed, not merely parallel)', () => {
+    // A block left of the max shoulder whose +X face is the shoulder's plane, mortised from that face: the axis −X, the tenon
+    // +X; same line, same plane, same section.
+    const block = createBoard({ name: 'Block', posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [3.75, 0, -0.75] });
+    const back: Mortise = { ...mA, id: 'bk', from: 'max' };
+    expect(mortiseFaults(block, back)).toEqual([]);
+    expect(W(block, mortiseFrame(block, back).centre)[0]).toBe(5.25);
+    expect(seatedInMortise(r, t1, block, back)).toBe(false);
+  });
+
+  it('a non-square section seats only with its edges matched: the same mortise turned 90° does not', () => {
+    const flatT = { ...sqTenon('n', 'min'), thickness: 0.25, thicknessInset: 0.25 };
+    const rr = rail([flatT]);
+    const along: Mortise = { ...mA, id: 'n1', long: 0.5, short: 0.25 };
+    const turned: Mortise = { ...mA, id: 'n2', along: 'thickness', station: 0.75, inset: 11.5, long: 0.5, short: 0.25 };
+    expect(builtRectTenons(rr)).toHaveLength(1);
+    const bare = post('Post A', -6);
+    expect(mortiseFaults(bare, along)).toEqual([]);
+    expect(mortiseFaults(bare, turned)).toEqual([]);
+    expect(seatedInMortise(rr, flatT, bare, along)).toBe(true);
+    expect(seatedInMortise(rr, flatT, bare, turned)).toBe(false);
+    // The SAME rectangle stored the other way round (`long` across the tenon's thickness) seats: the turned pairing. Its
+    // sizes swapped on the first pairing's edges (0.25 along Y, 0.5 along Z) is a different rectangle and does not.
+    const turnedSame: Mortise = { ...turned, id: 'n3', long: 0.25, short: 0.5 };
+    const swapped: Mortise = { ...along, id: 'n4', long: 0.25, short: 0.5 };
+    expect(mortiseFaults(bare, turnedSame)).toEqual([]);
+    expect(mortiseFaults(bare, swapped)).toEqual([]);
+    expect(seatedInMortise(rr, flatT, bare, turnedSame)).toBe(true);
+    expect(seatedInMortise(rr, flatT, bare, swapped)).toBe(false);
+  });
+
+  it('a faulted tenon builds nothing and is never seated, though its mortise matches', () => {
+    // A bore through the min tenon's zone: the tenon faults `clear`; its section, axis and shoulder still match mA exactly.
+    const bore = { id: 'h', face: 'thickness' as const, from: 'min' as const, diameter: 0.125, depth: 'through' as const, along: 'length' as const, alongFrom: 'min' as const, station: 0.5, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 0.5 };
+    const rr = { ...rail([sqTenon('t0', 'min')]), holes: [bore] };
+    expect(rectTenonFaults(rr, rr.rectTenons![0]!)).toEqual(['clear']);
+    expect(builtRectTenons(rr)).toEqual([]);
+    expect(seatedInMortise(rr, rr.rectTenons![0]!, a, mA)).toBe(false);
+  });
+
+  it('the shoulder must lie IN the face plane, not merely cross it at the centre: a square shoulder against a raked face', () => {
+    // The raked fixture's apron with its end miters removed, slid along X so its square max shoulder's centre lies on the
+    // mitred one's (on the face plane): the axis, the section and the centre line all match, the planes do not.
+    const { apron, f, doc } = raked();
+    const t1 = apron.rectTenons![1]!;
+    const leg = doc.boards[f.legOf[1]]!;
+    const m = leg.mortises![0]!;
+    const centre = (b: Board) => { const sh = rectTenonCorners(b, t1).slice(0, 4); return W(b, scale(sh.reduce((s, p) => add(s, p), [0, 0, 0] as V3), 1 / 4)); };
+    const square0: Board = { ...apron, angleCuts: [] };
+    const dx = centre(apron)[0] - centre(square0)[0];
+    const square: Board = { ...square0, position: [apron.position[0] + dx, apron.position[1], apron.position[2]] };
+    expect(Math.abs(dx)).toBeGreaterThan(TOUCH);
+    expect(Math.hypot(...sub(centre(square), centre(apron)))).toBeLessThan(1e-9);
+    expect(builtRectTenons(square)).toHaveLength(2);
+    expect(seatedInMortise(apron, t1, leg, m)).toBe(true);
+    expect(seatedInMortise(square, t1, leg, m)).toBe(false);
+  });
+
+  it('a banded post is judged with the document\'s band types: a clear band does not unseat the tenon', () => {
+    const banded: Board = { ...a, bands: [{ side: { across: 'length', from: 'max' }, type: BUILT_IN_BAND_ID }] };
+    const bd = flatOf(banded, b, r);
+    const pa = bd.boards[0]!;
+    expect(pa.bands).toHaveLength(1);
+    expect(mortiseFaults(pa, mA)).toEqual(['off-flat']); // without types, any band faults (never an under-report)
+    expect(mortiseFaults(pa, mA, bd.bandTypes)).toEqual([]);
+    expect(seatedInMortise(r, t0, pa, mA)).toBe(false);
+    expect(seatedInMortise(r, t0, pa, mA, bd.bandTypes)).toBe(true);
+    expect(mortiseJoints(bd)).toEqual([
+      { tenonPart: 2, tenon: 't0', mortisePart: 0, mortise: 'ma' },
+      { tenonPart: 2, tenon: 't1', mortisePart: 1, mortise: 'mb' },
+    ]);
+  });
+});
+
+describe('mortiseJoints', () => {
+  it('finds both ends of the plain rail', () => {
+    expect(mortiseJoints(plainWith([mA], [mB]))).toEqual([
+      { tenonPart: 2, tenon: 't0', mortisePart: 0, mortise: 'ma' },
+      { tenonPart: 2, tenon: 't1', mortisePart: 1, mortise: 'mb' },
+    ]);
+  });
+
+  it('a mortise seats one tenon: the first in world order wins it', () => {
+    const doc = flatOf(post('Post A', -6, [mA]), post('Post B', 6, [mB]), rail(), rail([sqTenon('u0', 'min'), sqTenon('u1', 'max')], 'Twin'));
+    expect(seatedInMortise(doc.boards[3]!, doc.boards[3]!.rectTenons![0]!, doc.boards[0]!, mA)).toBe(true);
+    expect(mortiseJoints(doc)).toEqual([
+      { tenonPart: 2, tenon: 't0', mortisePart: 0, mortise: 'ma' },
+      { tenonPart: 2, tenon: 't1', mortisePart: 1, mortise: 'mb' },
+    ]);
+  });
+
+  it('none in a document without a rect tenon', () => {
+    expect(mortiseJoints(plainWith([mA], [mB], rail([])))).toEqual([]);
+  });
+});
+
+describe('withoutRectTenon', () => {
+  it('keeps exactly the wood on the shoulder\'s kept side', () => {
+    const r = rail();
+    const faces = worldBodyFaces(r);
+    const xs = (fs: typeof faces) => fs.flatMap((body) => body.flatMap((f) => f.verts.map((v) => v[0]!)));
+    expect(Math.max(...xs(faces))).toBeCloseTo(5.25 + TL, 12);
+    const kept = withoutRectTenon(faces, r, r.rectTenons![1]!);
+    expect(Math.max(...xs(kept))).toBeCloseTo(5.25, 12);
+    expect(Math.min(...xs(kept))).toBeCloseTo(-5.25 - TL, 12);
+    for (const body of kept) expect(body.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+// ---- The checks on the plain fixture -------------------------------------------------------------------------------
+
+describe('checkDesign: the tenoned rail between unleaned posts', () => {
+  it('both tenons seated: clean (no overlap, no unsupported)', () => {
+    expect(checks(plainWith([mA], [mB]))).toEqual([]);
+  });
+
+  it('with one mortise removed the tenon overlaps that post; the square shoulders still hold the rail between the posts', () => {
+    // Not `unsupported`: a square shoulder is flat wood on the post's face (a contact), and the other end's joint holds it too.
+    const doc = plainWith([mA], []);
+    expect(mortiseJoints(doc)).toEqual([{ tenonPart: 2, tenon: 't0', mortisePart: 0, mortise: 'ma' }]);
+    expect(checks(doc)).toEqual(['overlap:Rail,Post B']);
+  });
+
+  it('a seated tenon is exempt against its mortise\'s part ONLY: a block over the tenon is reported', () => {
+    // A block inside Post A's mortise zone, over the tenon (y 11.25..11.75, z −0.25..0.25, x −6.25..−5.25): it overlaps the
+    // post and the tenon; the rail–block overlap must stand.
+    const block = createBoard({ name: 'Block', posture: 'flat', length: 0.5, width: 0.3, thickness: 0.3, position: [-6, 11.4, -0.15] });
+    const doc = flatOf(post('Post A', -6, [mA]), post('Post B', 6, [mB]), rail(), block);
+    expect(mortiseJoints(doc)).toHaveLength(2);
+    expect(checks(doc).filter((k) => k.startsWith('overlap'))).toEqual(['overlap:Block,Post A', 'overlap:Block,Rail']);
+  });
+});
+
+describe('one seated tenon holds only toward the floor (inv 39 (d), as round tenons\' T7g)', () => {
+  it('a peg seated in a shelf that hangs off a post does not hold the shelf up; the peg is held through the shelf', () => {
+    // The shelf (flat, X = length, Y = thickness, Z = width) touches the post's +X face by its end only: it hangs. An upright
+    // 3/4" peg stands on the shelf's top on a 1/4" square foot tenon seated in a mortise in the shelf's top face.
+    const P = createBoard({ name: 'Post', posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [0, 0, 0] });
+    const peg: Board = { ...createBoard({ name: 'Peg', posture: 'upright', length: 3, width: 0.75, thickness: 0.75, position: [5, 10.75 - 0.5, 0.375] }),
+      rectTenons: [{ id: 'pt', end: 'min', length: 0.5, width: 0.25, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 }] };
+    const S0 = createBoard({ name: 'Shelf', posture: 'flat', length: 10, width: 1.5, thickness: 0.75, position: [1.5, 10, 0] });
+    const m = mortiseFor(S0, peg, peg.rectTenons![0]!, 0.5, 'sm');
+    const S: Board = { ...S0, mortises: [m] };
+    const doc = flatOf(P, S, peg);
+    expect(builtRectTenons(doc.boards[2]!)).toHaveLength(1);
+    expect(mortiseFaults(doc.boards[1]!, m)).toEqual([]);
+    expect(mortiseJoints(doc)).toEqual([{ tenonPart: 2, tenon: 'pt', mortisePart: 1, mortise: 'sm' }]);
+    const hangs = (d: FlatDocument) => checks(d).filter((k) => k.startsWith('hangs'));
+    expect(hangs(doc)).toEqual(['hangs:Shelf']);
+    // Without the peg, the same.
+    expect(hangs(flatOf(P, S0))).toEqual(['hangs:Shelf']);
+  });
+
+  it('a rail joined to a post standing OFF the floor holds neither up: both unsupported', () => {
+    const lifted = { ...post('Post A', -6, [{ ...mA, station: 10.5 }]), position: [-6.75, 1, -0.75] as Board['position'] };
+    const doc = flatOf(lifted, rail([sqTenon('t0', 'min')]));
+    expect(mortiseJoints(doc)).toEqual([{ tenonPart: 1, tenon: 't0', mortisePart: 0, mortise: 'ma' }]);
+    expect(checks(doc)).toEqual(['unsupported:Post A', 'unsupported:Rail']);
+  });
+});
+
+// ---- A mitred apron between two raked posts -------------------------------------------------------------------------
+
+/** Two square-set posts raked 8° outward along X only (so the apron's end miters have no `across`), levelled, axes about
+ *  12" apart at the floor. */
+function rakedPosts(): [Board, Board] {
+  const x = slopeOf(8);
+  const level = (b: Board): Board => {
+    const p = levelPlan(b, IN);
+    if (typeof p === 'string') throw new Error(p);
+    return { ...b, length: p.length, position: p.position, angleCuts: p.angleCuts };
+  };
+  const right = createBoard({ name: 'Post B', length: 24, width: 1.5, thickness: 1.5, posture: 'upright', position: [5.25, 0, -0.75],
+    lean: { x, z: 0, face: chooseFace(createBoard({ posture: 'upright' }), x, 0), square: true } });
+  const left = { ...mirrorPart(right), name: 'Post A' };
+  return [level(left), level(right)];
+}
+
+/** The mitred apron (`apronFrame`, then ruling R1: the length extended by both tenon lengths, the min side moved out by the
+ *  min tenon's, the miters' depths kept so each moves out with its end) and its two mortises (`mortiseFor`). */
+function raked(keep: [boolean, boolean] = [true, true]) {
+  const [pa, pb] = rakedPosts();
+  const O = { top: 14, width: 3, thickness: 0.75, offset: 0 };
+  const f = apronFrame(pa, pb, O, IN);
+  if (typeof f === 'string') throw new Error(f);
+  const position: Board['position'] = [f.position[0] - TL, f.position[1], f.position[2]];
+  const apron: Board = {
+    ...createBoard({ name: 'Apron', posture: 'on-edge', rotation: f.rotation, length: f.length + 2 * TL, width: O.width, thickness: O.thickness, position, angleCuts: f.angleCuts }),
+    rectTenons: [sqTenon('t0', 'min'), sqTenon('t1', 'max')],
+  };
+  const legs = [pa, pb] as const;
+  const ms = ([0, 1] as const).map((i) => mortiseFor(legs[f.legOf[i]]!, apron, apron.rectTenons![i]!, TL + CLEAR, `m${i}`));
+  const withM = (leg: Board, i: number) => (keep[i] ? { ...leg, mortises: [ms[f.legOf.indexOf(i as 0 | 1)]!] } : leg);
+  return { f, apron, ms, doc: flatOf(withM(pa, 0), withM(pb, 1), apron) };
+}
+
+describe('a mitred apron between two raked posts', () => {
+  it('is what it claims: posts lean, both end miters, both tenons build, the mortises are tilted and fault-free', () => {
+    const { f, doc } = raked();
+    const [pa, pb, ap] = doc.boards as [Board, Board, Board];
+    expect([leans(pa), leans(pb)]).toEqual([true, true]);
+    expect(f.angleCuts).toHaveLength(2);
+    for (const c of f.angleCuts) expect(c.across).toBeUndefined();
+    expect(builtRectTenons(ap)).toHaveLength(2);
+    for (const leg of [pa, pb]) {
+      const m = leg.mortises![0]!;
+      expect(m.tiltAlong ?? m.tiltAcross).toBeDefined();
+      expect(mortiseFaults(leg, m, doc.bandTypes)).toEqual([]);
+    }
+    // Each shoulder is oblique (parallel to its miter), so its plane has a width component.
+    for (const t of ap.rectTenons!) expect(Math.abs(shoulderPlane(ap, t)!.n[1])).toBeGreaterThan(0.1);
+    expect(mortiseJoints(doc).map((j) => [j.tenonPart, j.tenon, j.mortisePart])).toEqual([[2, 't0', f.legOf[0]], [2, 't1', f.legOf[1]]]);
+  });
+
+  it('both tenons seated: clean', () => {
+    expect(checks(raked().doc)).toEqual([]);
+  });
+
+  it('both mortises removed: the apron is unsupported and both tenons overlap their posts', () => {
+    // The oblique shoulders are no contact and the posts lean (contacts by level faces only): nothing but a joint holds it.
+    const doc = raked([false, false]).doc;
+    expect(mortiseJoints(doc)).toEqual([]);
+    expect(checks(doc)).toEqual(['overlap:Apron,Post A', 'overlap:Apron,Post B', 'unsupported:Apron']);
+  });
+
+  it('one mortise removed: that tenon overlaps its post, and the other end\'s joint still holds the apron (one seated tenon is a joint)', () => {
+    // Spec §5.1 / the brief say "unsupported" here; that contradicts "one seated tenon is a joint" (§5.1, clause (d)). Pinned
+    // as built; flagged to the controller.
+    const doc = raked([true, false]).doc;
+    expect(mortiseJoints(doc)).toHaveLength(1);
+    expect(checks(doc)).toEqual(['overlap:Apron,Post B']);
+  });
+
+  it('the apron\'s contact regions stop at the innermost corner of each oblique shoulder', () => {
+    const ap = raked().apron;
+    const corners = (t: RectTenon) => rectTenonCorners(ap, t).slice(8, 12).map((p) => p[0]);
+    const lo = Math.max(...corners(ap.rectTenons![0]!));
+    const hi = Math.min(...corners(ap.rectTenons![1]!));
+    const rs = contactRegions(ap);
+    expect(rs.length).toBeGreaterThan(0);
+    expect(Math.min(...rs.map((r) => r.length[0]))).toBe(lo);
+    expect(Math.max(...rs.map((r) => r.length[1]))).toBe(hi);
+  });
+});
+
+describe('a rect tenon\'s wood is never a contact (inv 38)', () => {
+  it('a leaning post standing on a foot rect tenon\'s tip is not on the floor', () => {
+    const [, pb] = rakedPosts();
+    const footed: Board = { ...pb, rectTenons: [{ id: 'ft', end: 'min', length: 0.5, width: 0.5, widthFrom: 'min', widthInset: 0.5, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.5 }] };
+    const doc = flatOf(footed);
+    expect(builtRectTenons(doc.boards[0]!)).toHaveLength(1);
+    expect(checks(flatOf(pb))).toEqual(['tips:']); // alone, it stands on its levelled foot (and tips: it leans 8°)
+    expect(checks(doc)).toEqual(['unsupported:Post B']);
+  });
+});

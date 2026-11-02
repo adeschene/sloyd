@@ -17,6 +17,7 @@ import { dovetailsOf } from './dovetailModel';
 import { dovetailFaults } from './dovetails';
 import { fingerSets } from './boxJoints';
 import { tenonFaults } from './roundTenons';
+import { mortiseFaults } from './mortises';
 import type { SloydDocument } from './types';
 
 const MM = { display: 'metric-mm' as const, precision: 16 };
@@ -393,5 +394,33 @@ describe('joint key lines (joint callouts spec §3, §4, §6)', () => {
     const apron = { ...createBoard({ id: 'a', name: 'Apron', length: 30, width: 5, thickness: 0.75 }), curves: [ARCH] };
     expect(partFeatures(apron, IMPERIAL)).toEqual([{ key: 'a:curve:c1', tags: ['a:curve:c1'], part: 'a', text: 'Arch, 24" span, 1-1/2" rise (radius 48-3/4")', trueAxis: [0, 1, 0], trueNormal: null }]);
     expect(shape(squareStoolLegs()[0]!)).toEqual([['angle', 'Compound miter 12.0° × 8.0°', 1], ['angle', 'Compound miter 12.0° × 8.0°', 1]]);
+  });
+});
+
+describe('partFeatures: rectangular tenons and mortises (apron tenons spec §5.3)', () => {
+  const rt = { id: 't', end: 'min' as const, length: 0.5, width: 2, widthFrom: 'min' as const, widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+  const mo = { id: 'm', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'max' as const, station: 3, acrossFrom: 'min' as const, inset: 0.5, long: 1, short: 0.25, depth: 0.625 };
+  const b = createBoard({ id: 'q', length: 20, width: 3, thickness: 0.75, rectTenons: [rt], mortises: [mo] });
+  it('a tenon keys under the tenon tag with its id, a mortise under the mortise tag', () => {
+    const fs = partFeatures(b, IMPERIAL);
+    expect(fs.find((f) => f.key === featureTag('q', 'tenon', 't'))!.text).toBe('Tenon 1/4" × 2", 1/2" long — length includes it');
+    expect(fs.find((f) => f.key === featureTag('q', 'mortise', 'm'))!.text)
+      .toBe('Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 3" from the length max end and 1/2" in from the thickness min side');
+  });
+  it('a faulted tenon or mortise carries the fault suffix', () => {
+    const bad = { ...b, rectTenons: [{ ...rt, width: 9 }], mortises: [{ ...mo, long: 9 }] };
+    for (const f of partFeatures(bad, IMPERIAL)) expect(f.text.endsWith(FAULT_SUFFIX)).toBe(true);
+  });
+
+  const flatPanel = (bands: Board['bands']) => ({ ...createBoard({ id: 'bp', length: 36, width: 20, thickness: 0.75 }), bands, cornerRule: 'long' as const, hardware: [],
+    mortises: [{ id: 'mb', face: 'thickness' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 10, long: 1, short: 0.25, depth: 0.5 }] });
+  const maple = { id: 'maple', name: 'Maple edging', kind: 'solid' as const, thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+  it('a far edge band does not fault the mortise when judged with the document\'s band types (and does without them)', () => {
+    const b = flatPanel([{ side: { across: 'length', from: 'max' }, type: 'maple' }]);
+    expect(mortiseFaults(b, b.mortises[0]!, [maple])).toEqual([]);
+    expect(mortiseFaults(b, b.mortises[0]!)).toEqual(['off-flat']);
+    const key = (types?: BandType[]) => partFeatures(b, IMPERIAL, types).find((f) => f.key === featureTag('bp', 'mortise', 'mb'))!.text;
+    expect(key([maple]).endsWith(FAULT_SUFFIX)).toBe(false);
+    expect(key().endsWith(FAULT_SUFFIX)).toBe(true);
   });
 });

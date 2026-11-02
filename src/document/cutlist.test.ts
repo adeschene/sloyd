@@ -1164,3 +1164,44 @@ describe('box joints on the sheet: a finger set with a span (uneven corners)', (
     expect(lines[0]).toMatch(/at the length min end; this part has a (finger|notch) at the width (min|max) edge\.$/);
   });
 });
+
+describe('rectangular tenons and mortises on the cut list (apron tenons spec §5.3)', () => {
+  const rt = { id: 't', end: 'min' as const, length: 0.5, width: 2, widthFrom: 'min' as const, widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+  const mo = { id: 'm', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'max' as const, station: 3, acrossFrom: 'min' as const, inset: 0.5, long: 1, short: 0.25, depth: 0.625 };
+  const aprons = (over: Partial<Board>[]) => over.map((x, i) => ({ id: `a${i}`, name: `Apron ${i}`, length: 20, width: 3, thickness: 0.75, material: 'oak', ...x }));
+  const rows = (over: Partial<Board>[]) => buildCutList(docWith(...aprons(over))).groups[0]!.rows;
+
+  it('two aprons whose tenons differ only in id share a cut-list row', () => {
+    const r = rows([{ rectTenons: [rt] }, { rectTenons: [{ ...rt, id: 'other' }] }]);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.qty).toBe(2);
+    expect(r[0]!.setup).toEqual(['Tenon 1/4" × 2", 1/2" long — length includes it']);
+  });
+  it('two legs whose mortises differ only in id share a row, and the mortise line is printed', () => {
+    const r = rows([{ mortises: [mo] }, { mortises: [{ ...mo, id: 'other' }] }]);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.setup).toEqual(['Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 3" from the length max end and 1/2" in from the thickness min side']);
+  });
+  it('a different tenon or mortise (any field, exactly) is another row; so is having one', () => {
+    expect(rows([{ rectTenons: [rt] }, { rectTenons: [{ ...rt, length: 0.5 + 1 / 256 }] }])).toHaveLength(2);
+    expect(rows([{ mortises: [mo] }, { mortises: [{ ...mo, depth: 0.5 }] }])).toHaveLength(2);
+    expect(rows([{ rectTenons: [rt] }, {}])).toHaveLength(2);
+    expect(rows([{ mortises: [mo] }, {}])).toHaveLength(2);
+  });
+  it('the keys are self-identifying and appended only when present', () => {
+    expect(rows([{ rectTenons: [rt], mortises: [mo] }])[0]!.key).toBe('oak|3/4"|20"|3"|length|||||rectTenons:min:0.5:2:min:0.5:0.25:min:0.25|mortises:width:min:length:max:3:min:0.5:1:0.25:0.625:undefined:undefined:undefined');
+  });
+  it('a part with neither key keeps its rowKey byte for byte', () => {
+    expect(rows([{}])[0]!.key).toBe('oak|3/4"|20"|3"|length||||');
+  });
+
+  const bandedPanel = (bands: Board['bands']) => ({ ...createBoard({ id: 'bp', length: 36, width: 20, thickness: 0.75 }), bands, cornerRule: 'long' as const, hardware: [],
+    mortises: [{ id: 'mb', face: 'thickness' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 10, long: 1, short: 0.25, depth: 0.5 }] });
+  const maple = { id: 'maple', name: 'Maple edging', kind: 'solid' as const, thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+  it('the mortise line is judged with the document\'s band types: a far edge band adds no check words', () => {
+    const b = bandedPanel([{ side: { across: 'length', from: 'max' }, type: 'maple' }]);
+    const line = (types: typeof maple[]) => buildCutList({ ...createDocument('T'), bandTypes: types, boards: [b] } as FlatDocument).groups.flatMap((g) => g.rows.flatMap((r) => r.setup)).find((l) => l.startsWith('Mortise'))!;
+    expect(line([maple])).not.toContain('check:');
+    expect(line([])).toContain('check:');
+  });
+});

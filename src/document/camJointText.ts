@@ -19,9 +19,9 @@ export const CAM_JOINT_SAME_PART = (a: string, b: string) =>
 export const CAM_JOINT_NONE = (a: string, b: string) =>
   `${a} and ${b} don't meet end to face — butt the end of one squarely against a face of the other.`;
 /** What the joined end may not carry (check 6), in the order the planner tests them. */
-export type CamEndFeature = 'round tenon' | 'dovetails' | 'box joints' | 'angle cut' | 'curve' | ProfileWord;
+export type CamEndFeature = 'round tenon' | 'tenon' | 'dovetails' | 'box joints' | 'angle cut' | 'curve' | ProfileWord;
 const END_FEATURE_WORDS: Record<CamEndFeature, string> = {
-  'round tenon': 'a round tenon', dovetails: 'dovetails', 'box joints': 'box joints', 'angle cut': 'an angle cut',
+  'round tenon': 'a round tenon', tenon: 'a tenon', dovetails: 'dovetails', 'box joints': 'box joints', 'angle cut': 'an angle cut',
   curve: 'a curve', 'roundover profile': 'a roundover profile', 'cove profile': 'a cove profile',
   'Roman ogee profile': 'a Roman ogee profile', 'bead profile': 'a bead profile', 'thumbnail profile': 'a thumbnail profile',
 };

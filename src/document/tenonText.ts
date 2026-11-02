@@ -11,12 +11,18 @@ const FEATURE_WORD: Record<TenonFeature, string> = {
   curve: 'a curve',
   profile: 'a profile',
   band: 'a band',
+  mortise: 'a mortise',
 };
 
 /** The store's refusals that are not faults (ruling T8b: an action never reports success for doing nothing), verbatim. */
 export const TENON_END_TAKEN = 'This end already has a round tenon.';
 export const TENON_END_FIXED = "A round tenon can't change ends — remove it and add one at the other end.";
 export const TENON_SIZE_POSITIVE = "A round tenon's diameter and length must be more than zero.";
+/** Apron tenons spec §6 (new copy, to the copy-review follow-up): a round tenon on an end that carries a rectangular tenon,
+ *  and a round tenon that would reach the rectangular tenon at the other end (`rectTenonFaults` judges the rectangular one:
+ *  its `end` and `clear`, the ONE decider of what may share a part with it). */
+export const TENON_END_RECT = 'This end already has a tenon.';
+export const TENON_MEETS_RECT = 'The round tenon would run into the tenon at the other end — shorten one.';
 
 /** Copy (verbatim, Global Constraints): a leg found under a seat whose top tenon is not seated in it (round tenons spec
  *  §6.4, the stale-socket note's tenon twin). */

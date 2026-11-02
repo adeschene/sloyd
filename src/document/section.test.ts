@@ -4,6 +4,7 @@ import { toWorld as toWorldOf } from './snapPoints';
 import type { HoleRow, RoundTenon } from './types';
 import { axisFrame, fromWorldOffset, toWorldOffset, DIMENSION_ORDER } from './geometry';
 import { holePrism } from './holes';
+import { mortiseFrame } from './mortises';
 import { keptBySection, sectionAxisIndex, sectionPlaneOf, sectionSpan, SECTION_EPS, sectionCaps, unionOutline, localCapPieces, type Section } from './section';
 import { unionLoops } from './outline';
 import { chooseFace, leanMap, slopeOf, worldSlopes } from './lean';
@@ -868,5 +869,68 @@ describe('sectionCaps: round tenons (round tenons spec §7)', () => {
     // Every point of the leg's cap lies in the bore (radius r about (1, 1)), which the seat's cap leaves empty.
     for (const p of legCap.pieces.flat()) expect(Math.hypot(p[0] - 1, p[2] - 1)).toBeLessThanOrEqual(r + 1e-9);
     expect(seatCap.pieces.flat().every((p) => Math.hypot(p[0] - 1, p[2] - 1) >= r - 1e-9)).toBe(true);
+  });
+});
+
+describe('sectionCaps: mortises (apron tenons spec §5.2, Task 4)', () => {
+  // A flat 20 × 6 × 1.5 block (thickness on Y), a 2 × 0.5 mortise 1 deep from the top face, centred at length 10, width 3.
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 3, long: 2, short: 0.5, depth: 1 };
+  const post = createBoard({ id: 'mp', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [MT] });
+  it('a section through a mortise subtracts it: cut square to its axis, the cap loses long × short', () => {
+    // top at 1.0: inside the mortise's depth (0.5 … 1.5).
+    expect(totalArea(sectionCaps(post, { axis: 'top', at: 1, flip: false })!.pieces as P3[][])).toBeCloseTo(120 - 2 * 0.5, 9);
+  });
+  it('cut along its axis, the cap loses long × depth', () => {
+    // front at z = 3 (the centre line): the pocket's 2 × 1 section from the top face down.
+    const cap = sectionCaps(post, { axis: 'front', at: 3, flip: false })!;
+    // To 1e-6: the prism's caps are pushed out by PRISM_EPS (holes' rule), so the bottom lies 1e-7 deeper (the bores' test
+    // takes the same tolerance).
+    expect(totalArea(cap.pieces as P3[][])).toBeCloseTo(20 * 1.5 - 2 * 1, 6);
+    // The outline goes round the notch: its length is the box's 2 × (20 + 1.5) plus the two walls (1 each).
+    expect(len(cap.outline as [P3, P3][])).toBeCloseTo(2 * 21.5 + 2, 6);
+  });
+  it('below the bottom: untouched', () => {
+    expect(totalArea(sectionCaps(post, { axis: 'top', at: 0.25, flip: false })!.pieces as P3[][])).toBeCloseTo(120, 9);
+  });
+  it('with a bore cut across beside it, the outline still goes round the mortise (no ring fast path)', () => {
+    // A pin bored from the front face (z = 0) at length 3, mid-thickness, 1 deep; the mortise from the top, z 0.5 … 1.
+    const pin: HoleRow = { id: 'r', face: 'width', from: 'min', diameter: 0.25, depth: 1, along: 'length', alongFrom: 'min', station: 3, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 };
+    const both = createBoard({ id: 'mb', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [{ ...MT, inset: 0.75 }], holes: [pin] });
+    const cap = sectionCaps(both, { axis: 'front', at: 0.75, flip: false })!;
+    const ring = 48 * 2 * 0.125 * Math.sin(Math.PI / 48);
+    expect(len(cap.outline as [P3, P3][])).toBeCloseTo(2 * 21.5 + 2 + ring, 6);
+  });
+  it('a leaning leg\'s cap loses its mortise too', () => {
+    const leg = stoolLegs()[0]!;
+    const m = { id: 'w', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'max' as const, station: 3, acrossFrom: 'min' as const, inset: 0.75, long: 2, short: 0.375, depth: 0.75 };
+    const mortised = { ...leg, mortises: [m] };
+    // A horizontal plane through the mortise: 3" below the leg's top (its pivot is at y = 16).
+    const s: Section = { axis: 'top', at: 13, flip: false };
+    const plain = totalArea(sectionCaps(leg, s)!.pieces as P3[][]);
+    const cut = totalArea(sectionCaps(mortised, s)!.pieces as P3[][]);
+    // Exactly the prism's slice: the world plane y = 13 against the prism's 12 edges (mortiseFrame's corners through toWorld),
+    // the crossings' convex hull's area in (x, z).
+    const fr = mortiseFrame(leg, m);
+    // toWorld composes the lean (splayed legs §6.1 R1).
+    const W = (p: V3) => toWorldOf(leg, { length: p[0], width: p[1], thickness: p[2] });
+    const edges: [V3, V3][] = [0, 1, 2, 3].flatMap((i) => [
+      [fr.mouth[i]!, fr.mouth[(i + 1) % 4]!], [fr.bottom[i]!, fr.bottom[(i + 1) % 4]!], [fr.mouth[i]!, fr.bottom[i]!],
+    ] as [V3, V3][]);
+    const xs: [number, number][] = [];
+    for (const [a, b] of edges) {
+      const A = W(a), B = W(b);
+      if ((A[1] - 13) * (B[1] - 13) > 0) continue;
+      const t = (13 - A[1]) / (B[1] - A[1]);
+      xs.push([A[0] + t * (B[0] - A[0]), A[2] + t * (B[2] - A[2])]);
+    }
+    expect(xs.length).toBeGreaterThanOrEqual(3);
+    // Convex hull (monotone chain), then the shoelace.
+    const pts = [...xs].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const crossZ = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = (ps: [number, number][]) => { const h: [number, number][] = []; for (const p of ps) { while (h.length >= 2 && crossZ(h[h.length - 2]!, h[h.length - 1]!, p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+    const hull = [...half(pts), ...half([...pts].reverse())];
+    const hullArea = Math.abs(hull.reduce((acc, p, i) => { const q = hull[(i + 1) % hull.length]!; return acc + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+    expect(hullArea).toBeGreaterThan(0.2);
+    expect(plain - cut).toBeCloseTo(hullArea, 6);
   });
 });

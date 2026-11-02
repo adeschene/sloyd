@@ -8,7 +8,7 @@ import {
   translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
   toLocal, inverseTurn, addTurns, withoutFlag, groupItems, ungroupItem, turnInstance as turnInstanceOp, setMirrored, mirroredCopy, updateContainer, lastSegment,
 } from '../document/document';
-import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, AngleCut, Board, Lean, HoleRow, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
+import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
 import type { LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
@@ -18,12 +18,12 @@ import { socketPlan } from '../document/legSockets';
 import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
-import { apronOf, apronPlan, apronRefitPlan, type ApronOptions } from '../document/aprons';
+import { apronOf, apronPlan, apronRefitPlan, type ApronOptions, type TenonApronOptions } from '../document/aprons';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerJointZones, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
 import { applyDovetails, dovetailCutRefusal, dovetailPlan, dovetailZones } from '../document/dovetails';
-import { addedJointHit } from '../document/jointOverlap';
+import { addedJointHit, mortiseZoneHit } from '../document/jointOverlap';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
 import { displayNames } from '../document/tree';
@@ -32,9 +32,12 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
+import { copyRectTenon, hasRectTenons, rectTenonFaults, rectTenonsOf, withRectTenons } from '../document/rectTenons';
+import { copyMortise, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
-import { TENON_END_FIXED, TENON_END_TAKEN, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
+import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
+import { rectTenonRemoveFirst } from '../document/rectTenonText';
 import type { HardwareTarget } from '../document/hardware';
 import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
 import { withinTiltBound } from '../document/holeTilt';
@@ -622,6 +625,10 @@ interface StoreState {
   /** Removes that end's dovetail only (dovetails spec §4: the partner keeps its own; no stored partner link); the last one
    *  leaves no `dovetails` key (never `[]`). As removeTenon: nothing done while exploded or gesturing, or for a stale id. */
   removeDovetail: (boardId: string, dovetailId: string) => void;
+  /** Remove one rectangular tenon / one mortise (apron tenons spec §5.4): one edit through mapWorld, never refused; nothing
+   *  done while exploded or gesturing, or for a stale id. The key goes when the list empties. */
+  removeRectTenon: (boardId: string, tenonId: string) => void;
+  removeMortise: (boardId: string, mortiseId: string) => void;
   /** Curve cuts (curves spec §8): several in one call are one undo entry. Refused with the zone sentence (`dovetailMoveClear`, or `boxMoveClear` on a box-jointed part) when a new curve is not clear of the part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addCurves: (boardId: string, curves: Omit<CurveCut, 'id'>[]) => string | null;
   /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. A curve edit that turns a profile swept is judged on that profile too. */
@@ -698,14 +705,17 @@ interface StoreState {
   /**
    * Add apron (aprons spec §6.1) between world legs `legIds`: `apronPlan` decides every refusal before `edit()` (its sentence
    * returned), then ONE `edit`: the apron inserted into the legs' container and written to its world placement through the
-   * write-back (inv 46), each leg storage target's holes through `mapWorld` once (a Shape once, inv 45). The apron is selected
-   * (through `selectionPatch`); held points re-judged (inv 24). Null on success; null and nothing done while exploded (inv 47)
-   * or gesturing, and for a stale leg id.
+   * write-back (inv 46), each leg storage target's holes through `mapWorld` once (a Shape once, inv 45), and on the tenon
+   * branch (apron tenons spec §4.1) its mortises (`withMortises`). The zone refusal (`holesZoneRefusal`) judges the new rows
+   * AND the new mortises. The apron is selected (through `selectionPatch`); held points re-judged (inv 24). Null on success;
+   * null and nothing done while exploded (inv 47) or gesturing, and for a stale leg id.
    */
-  addApron: (legIds: [string, string], o: ApronOptions) => string | null;
+  addApron: (legIds: [string, string], o: ApronOptions | TenonApronOptions) => string | null;
   /**
-   * Fit the apron again (aprons spec §6.3, §6.4) on world apron `apronId`: `apronRefitPlan` (its closure) written in ONE `edit`
-   * through `mapWorld`. Returns the plan's refusal or null. A fitted apron is a no-op that pushes no undo entry (inv 4). Null
+   * Fit the apron again (aprons spec §6.3, §6.4; apron tenons spec §4.3) on world apron `apronId`: `apronRefitPlan` (its
+   * closure) written in ONE `edit` through `mapWorld`, each leg's holes and, where the plan moves one, its mortises
+   * (`withMortises`). The zone refusal (`holesZoneRefusal`) judges the moved rows AND the new or moved mortises. Returns the
+   * plan's refusal or null. A fitted apron is a no-op that pushes no undo entry (inv 4). Null
    * and nothing done while exploded or gesturing, for a stale id, and for a part `apronOf` does not find.
    */
   fitApron: (apronId: string) => string | null;
@@ -781,9 +791,12 @@ function cutZoneRefusal(doc: SloydDocument, b: Board, cut: Cut): string | null {
   return fingerCutInZone(b, cut) ? boxMoveClear(nameOf(doc, b)) : null;
 }
 
-/** A hole of `rows` (new or edited, on world part `b`) touching a dovetailed end's zone (`holeTouchesBox`) or a finger set's:
- *  the zone sentence; else null. */
-function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[]): string | null {
+/** A hole of `rows` (new or edited, on world part `b`) touching a dovetailed end's zone (`holeTouchesBox`) or a finger set's,
+ *  or a mortise of `mortises` (new or moved: apron tenons spec §6, `mortiseZoneHit`, judged as a hole) meeting one: the zone
+ *  sentence; else null. */
+function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[], mortises: readonly Mortise[] = []): string | null {
+  const m = mortiseZoneHit(b, mortises);
+  if (m !== null) return m === 'box' ? boxMoveClear(nameOf(doc, b)) : dovetailMoveClear(nameOf(doc, b));
   if (rows.length === 0) return null;
   if (hasDovetails(b)) {
     const zones = dovetailZones(b);
@@ -805,6 +818,19 @@ function jointClearRefusal(doc: SloydDocument, before: Board, after: Board): str
   const hit = addedJointHit(before, after, doc.bandTypes);
   if (hit === null) return null;
   return hit === 'box' ? boxMoveClear(nameOf(doc, after)) : dovetailMoveClear(nameOf(doc, after));
+}
+
+/** A round tenon added or changed (`before` → `after`, world parts) that ADDS a fault to one of the part's rectangular tenons
+ *  (apron tenons spec §6: the reverse of `rectTenonFaults`' `end` and `clear`, judged by that ONE decider): its sentence;
+ *  else null. A fault the rectangular tenon already had is kept, not blamed on the round one. */
+function rectTenonHit(before: Board, after: Board): string | null {
+  for (const t of rectTenonsOf(after)) {
+    const was = rectTenonFaults(before, t);
+    const now = rectTenonFaults(after, t);
+    if (now.includes('end') && !was.includes('end')) return TENON_END_RECT;
+    if (now.includes('clear') && !was.includes('clear')) return TENON_MEETS_RECT;
+  }
+  return null;
 }
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
@@ -1452,6 +1478,9 @@ export const useStore = create<StoreState>((set, get) => {
       ...(source.tenons ? { tenons: source.tenons.map((t) => ({ ...copyTenon(t), id: nextId() })) } : {}),
       // Optional (dovetails spec §3.4, inv 33), as tenons.
       ...(source.dovetails ? { dovetails: source.dovetails.map((d) => ({ ...copyDovetail(d), id: nextId() })) } : {}),
+      // Optional (apron tenons spec §3.1, §3.3, inv 33), as tenons.
+      ...(source.rectTenons ? { rectTenons: source.rectTenons.map((t) => ({ ...copyRectTenon(t), id: nextId() })) } : {}),
+      ...(source.mortises ? { mortises: source.mortises.map((m) => ({ ...copyMortise(m), id: nextId() })) } : {}),
     });
   };
 
@@ -1799,7 +1828,7 @@ export const useStore = create<StoreState>((set, get) => {
       // disagreeing edit); and a lean moves no min corner, so a mate has nothing to re-pivot. The target's own write
       // into the Shape reaches every user, a removal (`lean: undefined`, sharedPatch) included. `tenons` and `dovetails`
       // are left out for the same reason (fu 505): each is in its part's own hand and moves no min corner.
-      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, ...shared } = sharedPatch(patch);
+      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, ...shared } = sharedPatch(patch);
       const others = Object.keys(shared).length === 0 ? new Set<string>() : shapeMates(world, targets);
       // Through mapWorld (assemblies spec §5.1): patchBoard runs on WORLD parts,
       // and only what it changed is written back, position as a delta.
@@ -2456,6 +2485,8 @@ export const useStore = create<StoreState>((set, get) => {
       const added: RoundTenon = { id: nextId(), end, diameter, length };
       const fault = tenonFaults(withTenons(board, [...tenonsOf(board), added]), added)[0];
       if (fault) return tenonFaultText(fault);
+      const rect = rectTenonHit(board, withTenons(board, [...tenonsOf(board), added])); // apron tenons spec §6
+      if (rect) return rect;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? withTenons(b, [...tenonsOf(b), added]) : b))));
       judgeHeld();
       return null;
@@ -2472,6 +2503,8 @@ export const useStore = create<StoreState>((set, get) => {
       const replaced = (b: Board) => withTenons(b, tenonsOf(b).map((t) => (t.id === tenonId ? after : t)));
       const fault = addedTenonFaults(board, replaced(board), cur.end)[0];
       if (fault) return tenonFaultText(fault);
+      const rect = rectTenonHit(board, replaced(board)); // apron tenons spec §6
+      if (rect) return rect;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? replaced(b) : b))));
       judgeHeld();
       return null;
@@ -2492,6 +2525,25 @@ export const useStore = create<StoreState>((set, get) => {
       if (!board || !dovetailsOf(board).some((d) => d.id === dovetailId)) return;
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? withDovetails(b, dovetailsOf(b).filter((d) => d.id !== dovetailId)) : b)));
+      judgeHeld();
+    },
+
+    // Rectangular tenons and mortises (apron tenons spec §5.4): as removeTenon; `withRectTenons` / `withMortises` drop the key
+    // when the list empties. Held points re-judged (inv 24).
+    removeRectTenon: (boardId, tenonId) => {
+      if (readOnly() || get().gesturing) return;
+      const board = worldParts(get().doc).find((b) => b.id === boardId);
+      if (!board || !rectTenonsOf(board).some((t) => t.id === tenonId)) return;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) =>
+        b.id === boardId ? withRectTenons(b, rectTenonsOf(b).filter((t) => t.id !== tenonId)) : b)));
+      judgeHeld();
+    },
+    removeMortise: (boardId, mortiseId) => {
+      if (readOnly() || get().gesturing) return;
+      const board = worldParts(get().doc).find((b) => b.id === boardId);
+      if (!board || !mortisesOf(board).some((m) => m.id === mortiseId)) return;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) =>
+        b.id === boardId ? withMortises(b, mortisesOf(b).filter((m) => m.id !== mortiseId)) : b)));
       judgeHeld();
     },
 
@@ -2600,6 +2652,10 @@ export const useStore = create<StoreState>((set, get) => {
         if (dovetailed) return dovetailRemoveFirst(nameOf(doc0, dovetailed));
         const boxed = ids.flatMap((id) => byId.get(id) ?? []).find((b) => fingerSets(b).length > 0);
         if (boxed) return boxRemoveFirst(nameOf(doc0, boxed));
+        // Apron tenons spec §6: likewise a part with a rectangular tenon (its shoulders are square to the stock; a lean would
+        // tip the tenon out of its mortise). A mortised leg leans as before: it keeps its mortises.
+        const tenoned = ids.flatMap((id) => byId.get(id) ?? []).find(hasRectTenons);
+        if (tenoned) return rectTenonRemoveFirst(nameOf(doc0, tenoned));
       }
       // ONE write per Shape, through the first selected user (controller ruling 1): a Shape cannot hold "the same
       // world lean" on both sides of a mirror, and the other users follow through it, each in its own hand.
@@ -2677,7 +2733,7 @@ export const useStore = create<StoreState>((set, get) => {
       // Every user (a Shape's) and every placement (one stored part's): length and angle cuts are shared between them.
       const key = storageKey(doc0, id);
       const users = world.filter((w) => (b.shape !== undefined ? w.shape === b.shape : storageKey(doc0, w.id) === key));
-      const own = levelPlan(b, doc0.units);
+      const own = levelPlan(b, doc0.units, { name: nameOf(doc0, b) });
       if (typeof own === 'string') return own;
       // One shared length levels them all only when their pivots stand at one world height (§5).
       const ys = users.map((w) => leanMap(w)!.pivot[1]);
@@ -2688,7 +2744,7 @@ export const useStore = create<StoreState>((set, get) => {
       const plans = new Map<string, LevelPlan>([[b.id, own]]);
       for (const w of users) {
         if (w === b) continue;
-        const p = levelPlan(w, doc0.units);
+        const p = levelPlan(w, doc0.units, { name: nameOf(doc0, w) });
         if (typeof p === 'string') return p; // shared cuts and one pivot height: unreachable, but never half-written
         // The single shared write (ruling 1) relies on every user's own plan agreeing on the length; one that did not
         // would silently leave its foot off the floor. An internal invariant, not user copy: throw.
@@ -2696,7 +2752,8 @@ export const useStore = create<StoreState>((set, get) => {
         plans.set(w.id, p);
       }
       if (users.every((w) => isLevelled(w, doc0.units))) return null; // inv 4: nothing would change
-      // Controller ruling 1: the SHARED fields (length, angle cuts, and the holes re-anchored with them: angled holes §7)
+      // Controller ruling 1: the SHARED fields (length, angle cuts, and the holes and mortises re-anchored with them: angled
+      // holes §7, apron tenons spec §6)
       // are written ONCE, through `b` — the Shape carries
       // them to every other user in its own hand (each user's own world cuts would be disagreeing edits across a
       // mirror) — and each storage target's OWN position from its own plan (one per target: placements share it).
@@ -2704,7 +2761,9 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => mapWorld(doc, (w) => w.map((x) => {
         if (!writes.has(x.id)) return x;
         const p = plans.get(x.id)!;
-        return x.id === b.id ? { ...x, length: p.length, position: p.position, angleCuts: p.angleCuts, holes: p.holes } : { ...x, position: p.position };
+        return x.id === b.id
+          ? { ...x, length: p.length, position: p.position, angleCuts: p.angleCuts, holes: p.holes, ...(p.mortises ? { mortises: p.mortises } : {}) }
+          : { ...x, position: p.position };
       })));
       // Inv 24: the ends and length moved every user's snap points.
       judgeHeld();
@@ -2861,18 +2920,28 @@ export const useStore = create<StoreState>((set, get) => {
       const plan = apronPlan(doc0, legIds, o);
       if (typeof plan === 'string') return plan;
       const { apron, container, legs } = plan;
-      // Dovetails spec §3.6, before edit(): a bore in a dovetailed leg's zone.
+      // Dovetails spec §3.6, before edit(): a bore in a dovetailed leg's zone; apron tenons spec §6: a NEW mortise in one (the
+      // plan's list carries the leg's own mortises too, by id).
       for (const l of legs) {
         const leg = world0.find((b) => b.id === l.id)!;
-        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes));
+        const own = new Set(mortisesOf(leg).map((m) => m.id));
+        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes), (l.mortises ?? []).filter((m) => !own.has(m.id)));
         if (zone) return zone;
       }
       const at = joinPath(container, apron.id);
-      // A reused row leaves its leg's list as it is (a mirrored user's world rows are a fresh lowering each time).
+      // A reused row leaves its leg's list as it is (a mirrored user's world rows are a fresh lowering each time); a leg entry
+      // carries `mortises` only when the plan wrote them.
       const holes = new Map(legs.filter((l) => !sameRows(l.holes, world0.find((b) => b.id === l.id)!.holes)).map((l) => [l.id, l.holes]));
+      const mortises = new Map(legs.filter((l) => l.mortises !== undefined).map((l) => [l.id, l.mortises!]));
       edit(
-        (doc) => mapWorld(insertItems(doc, container, { boards: [apron] }), (w) => w.map((b) => (b.id === at ? { ...apron, id: at }
-          : holes.has(b.id) ? { ...b, holes: holes.get(b.id)! } : b))),
+        (doc) => mapWorld(insertItems(doc, container, { boards: [apron] }), (w) => w.map((b) => {
+          if (b.id === at) return { ...apron, id: at };
+          const rows = holes.get(b.id);
+          const ms = mortises.get(b.id);
+          if (!rows && !ms) return b;
+          const next = rows ? { ...b, holes: rows } : b;
+          return ms ? withMortises(next, ms) : next;
+        })),
         () => [at],
       );
       // Inv 24: a bore swallows the lattice points in its mouth.
@@ -2886,16 +2955,21 @@ export const useStore = create<StoreState>((set, get) => {
       const world0 = worldParts(doc0);
       const apron = world0.find((b) => b.id === apronId);
       if (!apron) return null; // a stale id
-      if (!apronOf(world0, apron)) return null; // not an apron (the button shows only for one)
+      if (!apronOf(world0, apron, doc0.bandTypes)) return null; // not an apron (the button shows only for one)
       const plan = apronRefitPlan(doc0, apronId);
       if (typeof plan === 'string') return plan;
+      // Dovetails spec §3.6, before edit(): a moved bore in a dovetailed leg's zone; apron tenons spec §6: a NEW or MOVED
+      // mortise in one (the plan's list carries the leg's unmoved mortises too, the stored objects).
       for (const l of plan.legs) {
         const leg = world0.find((b) => b.id === l.id)!;
-        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes));
+        const own = new Map(mortisesOf(leg).map((m) => [m.id, m]));
+        const moved = (l.mortises ?? []).filter((m) => { const o = own.get(m.id); return !o || !sameMortise(o, m); });
+        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes), moved);
         if (zone) return zone;
       }
       const patches = new Map(plan.aprons.map((a) => [a.id, a.patch]));
       const holes = new Map(plan.legs.map((l) => [l.id, l.holes]));
+      const mortises = new Map(plan.legs.filter((l) => l.mortises !== undefined).map((l) => [l.id, l.mortises!]));
       // Inv 4: a fitted apron's plan carries its own values (in fresh arrays), so a part whose planned values equal its own is
       // left as the SAME object; when none changes, mapWorld returns the same document and edit() pushes no entry.
       const same = (x: unknown, y: unknown): boolean => {
@@ -2911,10 +2985,12 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => mapWorld(doc, (w) => w.map((b) => {
         const patch = patches.get(b.id);
         const rows = holes.get(b.id);
-        if (!patch && !rows) return b;
-        if ((rows === undefined || sameRows(rows, b.holes))
+        const ms = mortises.get(b.id);
+        if (!patch && !rows && !ms) return b;
+        if ((rows === undefined || sameRows(rows, b.holes)) && (ms === undefined || same(ms, mortisesOf(b)))
           && (patch === undefined || Object.entries(patch).every(([k, v]) => same(v, (b as unknown as Record<string, unknown>)[k])))) return b;
-        return { ...b, ...(patch ?? {}), ...(rows ? { holes: rows } : {}) };
+        const next = { ...b, ...(patch ?? {}), ...(rows ? { holes: rows } : {}) };
+        return ms ? withMortises(next, ms) : next;
       })));
       // Inv 24: the apron's length and ends moved, and so did the bores.
       judgeHeld();

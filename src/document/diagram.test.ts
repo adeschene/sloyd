@@ -955,3 +955,15 @@ describe('a cam pair in the part diagrams (cam-and-bolt spec §6.2)', () => {
     expect('gap' in v.holeSides[0]!).toBe(false);
   });
 });
+
+describe('the part diagram draws a mortise\'s mouth (apron tenons spec §5.2, Task 4)', () => {
+  it('in its entry face\'s view, opened for it, the mouth\'s four corners in (h, v); a mortise-free part has no key', () => {
+    const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 3, long: 2, short: 0.5, depth: 1 };
+    const b = createBoard({ length: 20, width: 6, thickness: 1.5, mortises: [MT] });
+    const views = buildDiagrams(b, IMPERIAL);
+    const v = views.find((x) => x.key === 'thickness|max')!;
+    expect(v.mortises).toEqual([{ id: 'm', poly: [[9, 3.25], [11, 3.25], [11, 2.75], [9, 2.75]] }]);   // mortiseFrame's corner order
+    expect(views.filter((x) => x.mortises)).toHaveLength(1);
+    expect(buildDiagrams(createBoard({ length: 20, width: 6, thickness: 1.5 }), IMPERIAL).every((x) => !('mortises' in x))).toBe(true);
+  });
+});

@@ -493,7 +493,7 @@ describe('schema 4 — cuts', () => {
         material: 'pine',
       }],
     });
-    expect(doc.version).toBe(36);
+    expect(doc.version).toBe(37);
     expect(worldParts(doc)[0].cuts).toEqual([]);
   });
 
@@ -509,7 +509,7 @@ describe('schema 4 — cuts', () => {
         position: [0, 0, 0], rotation: 270, standing: true, material: 'oak',
       }],
     });
-    expect(doc.version).toBe(36);
+    expect(doc.version).toBe(37);
     expect(worldParts(doc)[0].rotation).toBe(90);
     expect(worldParts(doc)[0].posture).toBe('on-edge');
     expect(worldParts(doc)[0].grain).toBe('length');
@@ -534,7 +534,7 @@ describe('schema 4 — cuts', () => {
   });
 
   it('rejects a file from a newer schema', () => {
-    expect(() => migrateDocument({ version: 37, name: 'x', boards: [] }))
+    expect(() => migrateDocument({ version: 38, name: 'x', boards: [] }))
       .toThrow(/newer version/);
   });
 });
@@ -611,13 +611,13 @@ describe('cut validation', () => {
 describe('schema v5 — stock.kerf', () => {
   it('gives a new document the default kerf', () => {
     expect(createDocument('Test').stock).toEqual({ kerf: 0.125 });
-    expect(createDocument('Test').version).toBe(36);
+    expect(createDocument('Test').version).toBe(37);
   });
 
   it('defaults kerf on a v4 file that has none', () => {
     const doc = migrateDocument({ version: 4, name: 'Old', boards: [] });
     expect(doc.stock).toEqual({ kerf: 0.125 });
-    expect(doc.version).toBe(36);
+    expect(doc.version).toBe(37);
   });
 
   it('keeps a kerf the user set', () => {
@@ -648,7 +648,7 @@ describe('schema v5 — stock.kerf', () => {
   // a file carrying a 1/4" kerf, silently drop it, and print a different sheet
   // count than the build that saved it.
   it('refuses a file from a newer build', () => {
-    expect(() => migrateDocument({ version: 37, name: 'X', boards: [] })).toThrow(DocumentError);
+    expect(() => migrateDocument({ version: 38, name: 'X', boards: [] })).toThrow(DocumentError);
   });
 
   it('walks a v1 file all the way to CURRENT_VERSION, gaining every field on the way', () => {
@@ -658,7 +658,7 @@ describe('schema v5 — stock.kerf', () => {
       boards: [{ name: 'A', length: 24, width: 4, thickness: 0.75, position: [0, 0, 0],
                  rotation: 270, standing: true, material: 'pine' }],
     });
-    expect(doc.version).toBe(36);
+    expect(doc.version).toBe(37);
     expect(doc.guides).toEqual([]);
     expect(doc.stock).toEqual({ kerf: 0.125 });
     expect(worldParts(doc)[0].rotation).toBe(90);
@@ -671,7 +671,7 @@ describe('schema v5 — stock.kerf', () => {
 describe('guides — schema v6', () => {
   it('a fresh document has an empty guides array at the current version', () => {
     const doc = createDocument('Test');
-    expect(doc.version).toBe(36);
+    expect(doc.version).toBe(37);
     expect(doc.guides).toEqual([]);
   });
 
@@ -684,7 +684,7 @@ describe('guides — schema v6', () => {
       boards: [],
     });
     expect(doc.guides).toEqual([]);
-    expect(doc.version).toBe(36);
+    expect(doc.version).toBe(37);
   });
 
   it('keeps well-formed guides', () => {
@@ -740,7 +740,7 @@ describe('guides — schema v6', () => {
   // argument is NOT v5's (a wrong purchasing number); it is silent data loss
   // on round-trip.
   it('still refuses a version above CURRENT_VERSION', () => {
-    expect(() => migrateDocument({ version: 37, name: 'x', boards: [] }))
+    expect(() => migrateDocument({ version: 38, name: 'x', boards: [] }))
       .toThrow(DocumentError);
   });
 
@@ -755,7 +755,7 @@ describe('guides — schema v6', () => {
         position: [0, 0, 0], rotation: 270, standing: true, material: 'pine',
       }],
     });
-    expect(doc.version).toBe(36);
+    expect(doc.version).toBe(37);
     expect(doc.guides).toEqual([]);
     expect(doc.stock.kerf).toBe(0.125);
     expect(worldParts(doc)[0].rotation).toBe(90);
@@ -914,7 +914,7 @@ describe('stopped cuts (v7)', () => {
     worldParts(migrateDocument(rawDoc(cut, version)))[0].cuts;
 
   it('is version 15', () => {
-    expect(CURRENT_VERSION).toBe(36);
+    expect(CURRENT_VERSION).toBe(37);
   });
 
   it('defaults missing stops to 0', () => {
@@ -958,7 +958,7 @@ describe('stopped cuts (v7)', () => {
   it('round-trips both stops through a save', () => {
     const doc = migrateDocument(rawDoc({ stopMin: 1, stopMax: 2 }));
     const again = migrateDocument(JSON.parse(JSON.stringify(doc)));
-    expect(again.version).toBe(36);
+    expect(again.version).toBe(37);
     expect(worldParts(again)[0].cuts[0]).toMatchObject({ stopMin: 1, stopMax: 2 });
   });
 });
@@ -1184,9 +1184,9 @@ describe('v7 -> v8: true quarter turns', () => {
   });
 
   it('a v8 file opens; a version above CURRENT_VERSION is still refused', () => {
-    expect(CURRENT_VERSION).toBe(36);
+    expect(CURRENT_VERSION).toBe(37);
     expect(() => migrateDocument({ ...v7([]), version: 8 })).not.toThrow();
-    expect(() => migrateDocument({ ...v7([]), version: 37 })).toThrow();
+    expect(() => migrateDocument({ ...v7([]), version: 38 })).toThrow();
   });
 });
 
@@ -1222,13 +1222,13 @@ describe('the v10 step: instances and definitions (assemblies spec §2.5)', () =
   it('a v9 file loads with empty instance and definition lists', () => {
     const v9 = { version: 9, name: 'Old', units: { display: 'imperial-fractional', precision: 16 }, stock: { kerf: 0.125 }, guides: [], boards: [] };
     const d = migrateDocument(v9);
-    expect(d.version).toBe(36);
+    expect(d.version).toBe(37);
     expect(d.instances).toEqual([]);
     expect(d.definitions).toEqual([]);
   });
 
   it('refuses a version above 30', () => {
-    expect(() => migrateDocument({ version: 37, boards: [] })).toThrow(/newer version/);
+    expect(() => migrateDocument({ version: 38, boards: [] })).toThrow(/newer version/);
   });
 });
 
@@ -1258,7 +1258,7 @@ describe('v11 -> v12: on-edge cuts mirrored along thickness (fu 215)', () => {
     // Old: thickness -> +Z, max face at z = 0.75, depth .25: z [0.5, 0.75]; x = length [0, 20]; y = width [1, 1.5].
     // New: thickness -> Z reversed, so the same box is the thickness MIN side: z = 0.75 - [0, .25] = [0.5, 0.75].
     const doc = migrateDocument(v11Doc([part({ cuts: [groove] })]));
-    expect(doc.version).toBe(36);
+    expect(doc.version).toBe(37);
     expect((doc.boards[0] as Board).cuts[0]).toMatchObject({ face: 'thickness', from: 'min', offset: 1, width: 0.5, depth: 0.25 });
     const b = doc.boards[0] as Board;
     expect(worldBox(b, b.cuts[0]!)).toEqual([[0, 20], [1, 1.5], [0.5, 0.75]]);
@@ -1389,7 +1389,7 @@ describe('schema 14: angleCuts (angle-cuts spec §5.1)', () => {
   const good = { id: 'a1', kind: 'taper', face: 'width', from: 'min', along: 'length', alongFrom: 'min', points: [[0, 0.625], [24, 0]] };
 
   it('is version 15', () => {
-    expect(CURRENT_VERSION).toBe(36);
+    expect(CURRENT_VERSION).toBe(37);
   });
 
   it('defaults a v13 part to no angle cuts', () => {
@@ -1450,7 +1450,7 @@ describe('schema 14: angleCuts (angle-cuts spec §5.1)', () => {
   });
 
   it('refuses a file from a newer build', () => {
-    expect(() => migrateDocument({ ...v13([plain]), version: 37 })).toThrow(/newer version/);
+    expect(() => migrateDocument({ ...v13([plain]), version: 38 })).toThrow(/newer version/);
   });
 });
 
@@ -1466,9 +1466,9 @@ describe('schema 15: custom materials (custom materials spec §2.3)', () => {
   const part = (material: string) => ({ ...(v14().boards as Record<string, unknown>[])[0]!, material });
 
   it('is version 15 and a v14 file loads with no materials', () => {
-    expect(CURRENT_VERSION).toBe(36);
+    expect(CURRENT_VERSION).toBe(37);
     const d = migrateDocument(v14());
-    expect(d.version).toBe(36);
+    expect(d.version).toBe(37);
     expect(d.materials).toEqual([]);
     expect(createDocument().materials).toEqual([]);
   });
@@ -1522,7 +1522,7 @@ describe('schema 16: holes (holes spec §5.1)', () => {
   const holesOf = (doc: { boards: unknown[] }) => (doc.boards[0] as Board).holes;
 
   it('is at least version 16', () => {
-    expect(CURRENT_VERSION).toBe(36);
+    expect(CURRENT_VERSION).toBe(37);
   });
   it('defaults a v15 part to no holes', () => {
     expect(holesOf(migrateDocument(v15([side])))).toEqual([]);
@@ -1599,7 +1599,7 @@ describe('schema 17: curves (curves spec §2.3, §2.4, §6.1)', () => {
   const at17 = (curves: unknown[]) => ({ ...v16([{ ...apron, curves }]), version: 17 });
 
   it('is version 20', () => {
-    expect(CURRENT_VERSION).toBe(36);
+    expect(CURRENT_VERSION).toBe(37);
   });
   it('defaults a v16 part to no curves', () => {
     expect(curvesOf(migrateDocument(v16([apron])))).toEqual([]);
@@ -1705,11 +1705,11 @@ describe('schema 21: a mirrored shaped part (mirrored links, fu 432, spec §3)',
     JSON.parse(JSON.stringify({ ...createDocument('M'), version, boards, shapes: [shape], definitions,
       instances: definitions.map((_, i) => ({ id: `i${i}`, name: `Case ${i}`, definition: `d${i + 1}`, position: [40, 0, 0], rotation: 0 })) }));
 
-  it('this build writes 36', () => expect(CURRENT_VERSION).toBe(36));
+  it('this build writes 37', () => expect(CURRENT_VERSION).toBe(37));
 
   it('a v21 shaped part keeps mirrored: true, at the root and in a definition', () => {
     const d = migrateDocument(raw([user('a'), user('b', true)], 21, [{ id: 'd1', boards: [user('c', true), user('e')], instances: [], hardware: [] }]));
-    expect(d.version).toBe(36);
+    expect(d.version).toBe(37);
     expect((d.boards[1] as { mirrored?: true }).mirrored).toBe(true);
     expect('mirrored' in d.boards[0]!).toBe(false);
     expect((d.definitions[0]!.boards[0] as { mirrored?: true }).mirrored).toBe(true);
@@ -1745,7 +1745,7 @@ describe('schema 21: a mirrored shaped part (mirrored links, fu 432, spec §3)',
 
   it('a v20 file loads unchanged (its stray flag, if any, is a v21 field: a v20 file has none to keep)', () => {
     const d = migrateDocument(raw([user('a'), user('b')], 20));
-    expect(d.version).toBe(36);
+    expect(d.version).toBe(37);
     expect(d.boards.some((b) => 'mirrored' in b)).toBe(false);
   });
 
@@ -1817,8 +1817,8 @@ describe('schema 23: the stored tilt (angled holes spec §3)', () => {
   });
   it('a 22 file loads with CURRENT_VERSION 26 and no tilt keys appear', () => {
     const doc = at(22, [row]);
-    expect(doc.version).toBe(36);
-    expect(CURRENT_VERSION).toBe(36);
+    expect(doc.version).toBe(37);
+    expect(CURRENT_VERSION).toBe(37);
     expect(JSON.stringify(holesOf(doc))).not.toContain('tilt');
   });
   it('drops a row whose tilt is malformed, keeping the part', () => {
@@ -1864,11 +1864,11 @@ describe('schema 24: the stored round tenon (round tenons spec §3)', () => {
   it('a 24 file keeps a part\'s tenons exactly', () => {
     const doc = at(24, [min, max]);
     expect(tenonsOf(doc)).toEqual([min, max]);
-    expect(CURRENT_VERSION).toBe(36);
+    expect(CURRENT_VERSION).toBe(37);
   });
   it('a 23 file loads at 26 with no tenons key', () => {
     const doc = at(23);
-    expect(doc.version).toBe(36);
+    expect(doc.version).toBe(37);
     expect('tenons' in doc.boards[0]!).toBe(false);
     expect(JSON.stringify(doc.boards[0])).not.toContain('tenon');
   });
@@ -1936,8 +1936,8 @@ describe('schema 30: the stored head (counterbores spec §3)', () => {
   });
   it('a 29 file loads at CURRENT_VERSION 30 with no head keys', () => {
     const doc = at(29, [row]);
-    expect(doc.version).toBe(36);
-    expect(CURRENT_VERSION).toBe(36);
+    expect(doc.version).toBe(37);
+    expect(CURRENT_VERSION).toBe(37);
     const r = holesOf(doc)[0]!;
     for (const k of ['head', 'headDiameter', 'headDepth', 'headAngle']) expect(k in r).toBe(false);
   });
@@ -1959,5 +1959,63 @@ describe('schema 30: the stored head (counterbores spec §3)', () => {
   });
   it('a file newer than this build is refused', () => {
     expect(() => at(CURRENT_VERSION + 1, [row])).toThrow(/newer version of Sloyd/i);
+  });
+});
+
+describe('schema 37: stored rectangular tenons and mortises (apron tenons spec §3, §6)', () => {
+  const part = { id: 'b1', name: 'Leg', length: 29, width: 1.75, thickness: 1.75, position: [0, 0, 0], rotation: 0, posture: 'upright', grain: 'length', material: 'oak', cuts: [], angleCuts: [], holes: [] };
+  const tenon = { id: 'r1', end: 'min', length: 1, width: 2, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'max', thicknessInset: 0.5 };
+  const mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1 };
+  const at = (version: number, extra: Record<string, unknown> = {}) => migrateDocument({ ...createDocument('T'), version, boards: [{ ...part, ...extra }] });
+  const first = (doc: { boards: unknown[] }) => doc.boards[0] as Board;
+
+  it('a schema-36 file loads with no rectTenons or mortises key', () => {
+    const doc = at(36);
+    expect('rectTenons' in first(doc)).toBe(false);
+    expect('mortises' in first(doc)).toBe(false);
+    expect(JSON.stringify(doc)).not.toContain('ortise');
+    expect(JSON.stringify(doc)).not.toContain('rectTenons');
+    expect(doc.version).toBe(CURRENT_VERSION);
+    expect(JSON.stringify(doc)).toBe(JSON.stringify(at(37)));
+  });
+  it('a 37 file round-trips both keys exactly', () => {
+    const tilted = { ...mortise, id: 'm2', tiltAlong: 0.25, tiltAcross: -0.5, twist: 0.125 };
+    const doc = at(37, { rectTenons: [tenon], mortises: [mortise, tilted] });
+    expect(first(doc).rectTenons).toEqual([tenon]);
+    expect(first(doc).mortises).toEqual([mortise, tilted]);
+    const again = migrateDocument(JSON.parse(JSON.stringify(doc)));
+    expect(JSON.stringify(again)).toBe(JSON.stringify(doc));
+  });
+  it('a malformed mortise (long: 0) is dropped, its siblings kept', () => {
+    const doc = at(37, { mortises: [{ ...mortise, id: 'a' }, { ...mortise, id: 'bad', long: 0 }, { ...mortise, id: 'c' }] });
+    expect(first(doc).mortises!.map((m) => m.id)).toEqual(['a', 'c']);
+    expect('mortises' in first(at(37, { mortises: [{ ...mortise, long: 0 }] }))).toBe(false);
+  });
+  it('a slope or twist stored as 0, an unknown flag, or face === along drops the mortise', () => {
+    for (const bad of [{ tiltAlong: 0 }, { tiltAcross: 0 }, { twist: 0 }, { from: 'mid' }, { acrossFrom: 1 }, { along: 'width' }, { depth: -1 }, { short: NaN }]) {
+      expect('mortises' in first(at(37, { mortises: [{ ...mortise, ...bad }] })), JSON.stringify(bad)).toBe(false);
+    }
+  });
+  it('a malformed rect tenon is dropped, and the first on an end wins', () => {
+    const doc = at(37, { rectTenons: [{ ...tenon, id: 'bad', width: 0 }, { ...tenon, id: 'first' }, { ...tenon, id: 'second', length: 3 }, { ...tenon, id: 'far', end: 'max' }] });
+    expect(first(doc).rectTenons!.map((t) => t.id)).toEqual(['first', 'far']);
+    expect('rectTenons' in at(37, { rectTenons: [{ ...tenon, thicknessFrom: 'x' }] })).toBe(false);
+  });
+  it('duplicate mortise ids: the first keeps its id, the later is re-minted', () => {
+    const doc = at(37, { mortises: [{ ...mortise, id: 'dup' }, { ...mortise, id: 'dup', station: 9 }] });
+    const ms = first(doc).mortises!;
+    expect(ms[0]!.id).toBe('dup');
+    expect(ms[1]!.id).not.toBe('dup');
+    expect(ms[1]!.station).toBe(9);
+  });
+  it('round and rect tenons share ONE id scope per board: a rect tenon reusing a round tenon\'s id is re-minted', () => {
+    const round = { id: 'same', end: 'min', diameter: 0.5, length: 1 };
+    const doc = at(37, { tenons: [round], rectTenons: [{ ...tenon, id: 'same', end: 'max' }] });
+    expect(first(doc).tenons![0]!.id).toBe('same');
+    expect(first(doc).rectTenons![0]!.id).not.toBe('same');
+    expect(first(doc).rectTenons![0]).toMatchObject({ end: 'max', length: 1 });
+  });
+  it('a file at 38 is refused with the newer-version sentence', () => {
+    expect(() => at(38, { mortises: [mortise] })).toThrow(/newer version of Sloyd/i);
   });
 });

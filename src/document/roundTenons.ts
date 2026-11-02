@@ -5,6 +5,7 @@ import { clippedRegion, cutRemovesNothing } from './cuts';
 import { angleCutRemovesNothing, deepestCorner, depthAt, touchedRegion } from './angleCuts';
 import { boardHoles, holeRegion, mm } from './holes';
 import { featureMeetsBox, shapedFeatures } from './featureRegions';
+import { mortiseRegion, mortisesOf } from './mortises';
 import type { Units } from '../units/length';
 
 /**
@@ -142,7 +143,7 @@ export function tenonZone(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<Round
   return { length: [lo, hi], width: [0, b.width], thickness: [0, b.thickness] };
 }
 
-export type TenonFeature = 'cut' | 'angle-cut' | 'hole' | 'curve' | 'profile' | 'band';
+export type TenonFeature = 'cut' | 'angle-cut' | 'hole' | 'curve' | 'profile' | 'band' | 'mortise';
 export interface TenonFault {
   kind: 'too-wide' | 'too-long' | 'cut-reaches-shoulder' | 'meets-feature';
   feature?: TenonFeature;
@@ -154,8 +155,9 @@ function meets(a: Region, z: Region): boolean {
 }
 
 /** The feature kinds whose region's box meets `zone` (spec §3.2): conservative boxes, never sampled. `endCut` is the
- *  end's own miter, which is the tip and not a feature. */
-function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], endCut: AngleCut | null | 'other'): TenonFeature[] {
+ *  end's own miter, which is the tip and not a feature. Shared with the rectangular tenon's `clear` (apron tenons spec §3.4,
+ *  `rectTenonFaults`): imported, never copied. */
+export function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], endCut: AngleCut | null | 'other'): TenonFeature[] {
   const out: TenonFeature[] = [];
   if (endCut === 'other') out.push('angle-cut');
   if (b.cuts.some((c) => !cutRemovesNothing(b, c) && meets(clippedRegion(b, c), zone))) out.push('cut');
@@ -174,6 +176,8 @@ function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], endCut:
   if (b.bands.some((band) => (band.side.across === 'width' ? zone.length[1] - zone.length[0] > EPS : band.side.from === end))) {
     out.push('band');
   }
+  // A mortise (apron tenons spec §3.4, the reverse of `mortiseFaults`' off-flat): its prism's box, exact for the prism.
+  if (mortisesOf(b).some((m) => meets(mortiseRegion(b, m), zone))) out.push('mortise');
   return out;
 }
 

@@ -12,6 +12,7 @@ const PHRASE: Record<HoleFaultKind, string> = {
   'breaks-out': 'breaks out of its face',
   'off-flat': 'runs into a cut or angle',
   'meets-hole': 'meets another hole',
+  'meets-mortise': 'meets a mortise',
   'too-deep': 'is deeper than the part',
   'too-shallow': 'is too shallow for its angle',
 };

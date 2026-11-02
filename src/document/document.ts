@@ -1,7 +1,7 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
 import { DEFAULT_MATERIAL, DEFAULT_KERF, isSheetGood } from './types';
 import type {
-  Board, Instance, Definition, Cut, AngleCut, RoundTenon, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
+  Board, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
 } from './types';
 import type { SharedField } from './links';
@@ -16,6 +16,7 @@ import { canonicalHardware, HARDWARE_COUNT_MAX, PACK_SIZE_MAX } from './hardware
 import { ANGLE_KINDS, deriveKind } from './angleCuts';
 import { HOLE_COUNT_MAX, headProblem } from './holes';
 import { withTenons } from './roundTenons';
+import { withRectTenons } from './rectTenons';
 import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
 import { PROFILE_KINDS, profileOf, profileAsymmetric, canonicalRun } from './profiles';
@@ -297,8 +298,14 @@ export type { Section, SectionAxis, SectionCap } from './section';
  * rows (count per hole); document-level, no step. An entry whose `row` is not a non-empty string naming a row of the same
  * part (a Shape's against the Shape's holes) is dropped; a definition's or the project's list never carries `row`. Harm a v35
  * build would do: it reads a link as a typed per-hole count and may replace a typed entry, a silent wrong count.
+ *
+ * v37 (apron-tenons spec §3, §6): `rectTenons?: RectTenon[]` and `mortises?: Mortise[]` on a part (Board or Shape), each absent when
+ * the part has none (never `[]`, never `undefined`); document-level, no step. A malformed entry is dropped (`validateRectTenons`,
+ * `validateMortises`), a faulted well-formed one kept, ids repaired per board. Harm a v36 build would do: `validateBoard` rebuilds
+ * each part field by field, so it silently drops both keys — the leg loads unmortised, the apron's stock runs past its shoulders
+ * into the leg, and the next autosave loses both for good. So a v37 file must be refused by a v36 build.
  */
-export const CURRENT_VERSION = 36;
+export const CURRENT_VERSION = 37;
 
 export class DocumentError extends Error {
   /**
@@ -621,11 +628,10 @@ function validateHoleRows(raw: unknown): HoleRow[] {
  * A part's round tenons (round tenons spec §3.1, §3.2), or undefined (no key: a tenon-free part keeps its bytes). Dropped,
  * never clamped: not an object, an `end` other than min | max, a non-finite or non-positive diameter or length, and a
  * second tenon for an end (the first wins). A FAULTED but well-formed tenon (`too-wide`...) is KEPT. Ids are scoped to
- * this board (invariant 33), like a hole row's. Rebuilt field by field, in canonical order (`withTenons`).
+ * this board (invariant 33), like a hole row's, and shared with the rectangular tenons' (`validateBoard`'s `tenonIds`). Rebuilt field by field, in canonical order (`withTenons`).
  */
-function validateTenons(raw: unknown): RoundTenon[] | undefined {
+function validateTenons(raw: unknown, seen: Set<string>): RoundTenon[] | undefined {
   if (!Array.isArray(raw)) return undefined;
-  const seen = new Set<string>();
   const ends = new Set<string>();
   const out: RoundTenon[] = [];
   const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -682,6 +688,70 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
     });
   }
   return out.length ? withDovetails({} as Pick<Board, 'dovetails'>, out).dovetails : undefined;
+}
+
+/**
+ * A part's rectangular tenons (apron tenons spec §3.1, schema 37), or undefined (no key: a part with none keeps its bytes).
+ * Dropped, never clamped: not an object, an `end` other than min | max, a `widthFrom` or `thicknessFrom` other than min | max, a
+ * non-finite or non-positive `length`, `width` or `thickness`, a non-finite or negative inset, and a second tenon for an end (the
+ * first wins). A FAULTED but well-formed tenon (too long, too wide) is KEPT. Ids are scoped to this board (invariant 33).
+ * Rebuilt field by field, in canonical order (`withRectTenons`).
+ */
+function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const ends = new Set<string>();
+  const out: RectTenon[] = [];
+  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const inset = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue;
+    const t = item as Record<string, unknown>;
+    if (!side(t.end) || !side(t.widthFrom) || !side(t.thicknessFrom)) continue;
+    if (!positive(t.length) || !positive(t.width) || !positive(t.thickness) || !inset(t.widthInset) || !inset(t.thicknessInset)) continue;
+    if (ends.has(t.end)) continue;
+    ends.add(t.end);
+    out.push({
+      id: takeId(t.id, seen), end: t.end, length: t.length, width: t.width, widthFrom: t.widthFrom, widthInset: t.widthInset,
+      thickness: t.thickness, thicknessFrom: t.thicknessFrom, thicknessInset: t.thicknessInset,
+    });
+  }
+  return out.length ? withRectTenons({} as Pick<Board, 'rectTenons'>, out).rectTenons : undefined;
+}
+
+/**
+ * A part's mortises (apron tenons spec §3.3, schema 37), or undefined (no key). Dropped, never clamped: not an object, a `face`
+ * or `along` that is not a dimension or the two equal, a flag that is not min | max, a non-finite or negative `station` or
+ * `inset`, a non-finite or non-positive `long`, `short` or `depth`, and a `tiltAlong`, `tiltAcross` or `twist` that is present
+ * and not a finite non-zero number (a stored zero is never written). A FAULTED but well-formed mortise (a tilt past 45 degrees,
+ * a section too big for the face) is KEPT. Ids are scoped to this board (invariant 33). Stored order.
+ */
+function validateMortises(raw: unknown): Mortise[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Set<string>();
+  const out: Mortise[] = [];
+  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const nonNeg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const slope = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v !== 0;
+  const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue;
+    const m = item as Record<string, unknown>;
+    const face = m.face as Dimension;
+    const along = m.along as Dimension;
+    if (!VALID_DIMENSIONS.includes(face) || !VALID_DIMENSIONS.includes(along) || face === along) continue;
+    if (!side(m.from) || !side(m.alongFrom) || !side(m.acrossFrom)) continue;
+    if (!nonNeg(m.station) || !nonNeg(m.inset) || !positive(m.long) || !positive(m.short) || !positive(m.depth)) continue;
+    if ((m.tiltAlong !== undefined && !slope(m.tiltAlong)) || (m.tiltAcross !== undefined && !slope(m.tiltAcross)) || (m.twist !== undefined && !slope(m.twist))) continue;
+    out.push({
+      id: takeId(m.id, seen), face, from: m.from, along, alongFrom: m.alongFrom, station: m.station, acrossFrom: m.acrossFrom,
+      inset: m.inset, long: m.long, short: m.short, depth: m.depth,
+      ...(m.tiltAlong !== undefined ? { tiltAlong: m.tiltAlong as number } : {}),
+      ...(m.tiltAcross !== undefined ? { tiltAcross: m.tiltAcross as number } : {}),
+      ...(m.twist !== undefined ? { twist: m.twist as number } : {}),
+    });
+  }
+  return out.length ? out : undefined;
 }
 
 /** A segment `type` this build cannot draw (spec §2.4): the whole document is refused, as a newer version is. */
@@ -1166,8 +1236,13 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
     material,
   };
   const lean = validateLean(b.lean, fields.posture);
-  const tenons = validateTenons(b.tenons);
+  // Round and rectangular tenons share ONE id scope per board: both tag their drawing edges `featureTag(id, 'tenon', tid)`, so a
+  // collision would merge two keys. The round ones take their ids first (the first keeps its id, inv 33).
+  const tenonIds = new Set<string>();
+  const tenons = validateTenons(b.tenons, tenonIds);
   const dovetails = validateDovetails(b.dovetails);
+  const rectTenons = validateRectTenons(b.rectTenons, tenonIds);
+  const mortises = validateMortises(b.mortises);
   // validateCuts reads only the dimensions; its `seen` set is its own, so a
   // shape's cut ids are scoped to the shape (invariant 33's per-board rule).
   // Profile runs spec §3.2/P7/P8: curves and profiles share one id scope; every curve profileOf recognises moves into
@@ -1179,7 +1254,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const moved = allCurves.flatMap((c) => { const p = profileOf(c); return p ? [{ id: c.id, ...p }] : []; });
   // Holes validate FIRST: a hardware link resolves against these rows' final ids (takeId keeps the FIRST of a duplicate).
   const holes = validateHoleRows(b.holes);
-  return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes, curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds, new Set(holes.map((r) => r.id))), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}) } };
+  return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes, curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds, new Set(holes.map((r) => r.id))), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}), ...(rectTenons ? { rectTenons } : {}), ...(mortises ? { mortises } : {}) } };
 }
 
 /**

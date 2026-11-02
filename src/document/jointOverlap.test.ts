@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from './document';
-import type { BandType, Board, Dovetail, Region, SloydDocument } from './types';
+import type { BandType, Board, Dovetail, Mortise, Region, SloydDocument } from './types';
 import { worldParts } from './tree';
-import { jointOverlapNotes } from './jointOverlap';
+import { jointOverlapNotes, mortiseZoneHit } from './jointOverlap';
 import { notClear } from './jointClear';
 import { builtDovetails, dovetailJointZones } from './dovetails';
-import { fingerSets } from './boxJoints';
+import { fingerJointZones, fingerSets } from './boxJoints';
 import { withDovetails } from './dovetailModel';
 import { defaultChamfer } from './angleCuts';
 import { profileView } from './profiles';
@@ -213,5 +213,40 @@ describe('fu 506: a resize brings a hole row or a cut into a joint zone — KEPT
     s().updateBoard('a', { length: L - 0.5 });
     expect(fingerSets(part('a'))).toHaveLength(1);
     expect(jointOverlapNotes(part('a'), []).box).toContain('A hole reaches the box joints at the length max end.');
+  });
+});
+
+describe('a mortise reaching a dovetail or finger zone, as a hole (apron tenons spec §6)', () => {
+  /** A 30" side dovetailed at its max end (zone length 29.25 to 30); a mortise into its broad face at `station`. */
+  const side = () => withDovetails(createBoard({ id: 'l', name: 'Side', length: 30, width: 5, thickness: 0.75 }), [tails('d1', 'max')]);
+  const mortise = (station: number): Mortise => ({ id: 'm', face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station, acrossFrom: 'min', inset: 2.5, long: 1, short: 0.25, depth: 0.25 });
+
+  it('mortiseZoneHit: one in the zone is a dovetail hit; one clear of it, or none, is null', () => {
+    expect(dovetailJointZones(side())[0]!.region.length).toEqual([29.25, 30]);
+    expect(mortiseZoneHit(side(), [mortise(29.5)])).toBe('dovetail');
+    expect(mortiseZoneHit(side(), [mortise(20)])).toBeNull();
+    expect(mortiseZoneHit(side(), [])).toBeNull();
+    expect(mortiseZoneHit(createBoard({ name: 'Plain' }), [mortise(1)])).toBeNull();
+  });
+
+  it('closed, as a hole: a mortise whose face lies exactly on the zone\'s face touches it; 0.01 short does not', () => {
+    // long 1 along the length: station 28.75 spans 28.25–29.25, its top face ON the zone's 29.25.
+    expect(mortiseZoneHit(side(), [{ ...mortise(28.75) }])).toBe('dovetail');
+    expect(mortiseZoneHit(side(), [{ ...mortise(28.74) }])).toBeNull();
+  });
+
+  it('a box-jointed part: the `box` branch', () => {
+    const fingered = featuredCases()[5]!.both;
+    expect(fingerSets(fingered)).toHaveLength(1);
+    const z = fingerJointZones(fingered)[0]!.region;
+    const m: Mortise = { id: 'm', face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station: (z.length[0] + z.length[1]) / 2,
+      acrossFrom: 'min', inset: fingered.width / 2, long: 0.25, short: 0.125, depth: 0.125 };
+    expect(mortiseZoneHit(fingered, [m])).toBe('box');
+    expect(jointOverlapNotes({ ...fingered, mortises: [m] }, []).box).toEqual([`A mortise reaches the box joints at the length ${fingerSets(fingered)[0]!.end} end.`]);
+  });
+
+  it('a kept mortise in the zone (a later edit) is noted, `A mortise …`; one clear of it is not', () => {
+    expect(jointOverlapNotes({ ...side(), mortises: [mortise(29.5)] }, []).dovetails).toEqual(['A mortise reaches the dovetails at the length max end.']);
+    expect(jointOverlapNotes({ ...side(), mortises: [mortise(20)] }, [])).toEqual(NONE);
   });
 });

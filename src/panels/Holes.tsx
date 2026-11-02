@@ -25,6 +25,7 @@ function refusal(f: HoleFault, r: Omit<HoleRow, 'id'>, rowId: string): string {
     case 'breaks-out': return f.curve ? `Puts hole ${n} into ${curveWord(f.curve)} — move it first.` : `Puts hole ${n} past ${edgeName(f.edge!)} — move it in, or reduce the count or the spacing first.`;
     case 'off-flat': return `Puts hole ${n} where a cut has removed the wood — move it first.`;
     case 'meets-hole': return `Puts hole ${n} into ${f.other!.row === rowId ? `hole ${f.other!.index + 1}` : `hole ${f.other!.index + 1} of another row`} — move it or widen the spacing first.`;
+    case 'meets-mortise': return `Puts hole ${n} into a mortise — move it first.`;
     case 'too-deep': return `Deeper than the ${r.face} — use Through.`;
     case 'too-shallow': return 'Too shallow for its angle — deepen it, or use Through.';
   }

@@ -1,0 +1,304 @@
+import { createBoard } from './document';
+import type { AngleCut, Board, Dimension, HoleRow, Mortise, RectTenon, SloydDocument } from './types';
+import {
+  RECT_TENON_FIELDS, builtRectTenons, copyRectTenon, hasRectTenons, lowerRectTenons, mirrorRectTenons, rectTenonAt, rectTenonFaults, rectTenonValues,
+  onRectTenonSurface, rectTenonsOf, sameRectTenon, shoulderPlane, tenonHalfSpaces, withRectTenons,
+} from './rectTenons';
+import { boardBodies, bodyVerts, partGeometry, type Body } from './bodies';
+import { keptHalfSpace, type V3 } from './angleCuts';
+import { apronPlan } from './aprons';
+import { squareStoolDocument } from './stoolFixture';
+import { worldParts } from './tree';
+import { realBodied } from './designCheck';
+import { geometryBoard } from './profiles';
+
+const DIMS: Dimension[] = ['length', 'width', 'thickness'];
+const lo: RectTenon = { id: 'r1', end: 'min', length: 1, width: 2, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'max', thicknessInset: 0.5 };
+const hi: RectTenon = { id: 'r2', end: 'max', length: 1.25, width: 1.5, widthFrom: 'max', widthInset: 0.125, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
+
+describe('rect tenons: the stored form (apron tenons spec §3.1)', () => {
+  it('lists every field but id in the table', () => {
+    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'width', 'widthFrom', 'widthInset']);
+  });
+  it('a part with no key reads as none', () => {
+    const b = createBoard({ name: 'Leg' });
+    expect('rectTenons' in b).toBe(false);
+    expect(rectTenonsOf(b)).toEqual([]);
+    expect(hasRectTenons(b)).toBe(false);
+  });
+  it('withRectTenons(b, []) has no key, and orders min first', () => {
+    const b = withRectTenons(createBoard({ name: 'Leg' }), [hi, lo]);
+    expect(b.rectTenons!.map((t) => t.end)).toEqual(['min', 'max']);
+    expect(rectTenonAt(b, 'max')).toBe(hi);
+    const bare = withRectTenons(b, []);
+    expect('rectTenons' in bare).toBe(false);
+    expect('rectTenons' in withRectTenons(createBoard({ name: 'Leg' }), [])).toBe(false);
+  });
+  it('sameRectTenon tells apart every field, ignores id, and copies are distinct objects', () => {
+    expect(sameRectTenon(lo, { ...lo, id: 'z' } as RectTenon)).toBe(true);
+    for (const k of Object.keys(RECT_TENON_FIELDS) as (keyof typeof RECT_TENON_FIELDS)[]) {
+      const changed = { ...lo, [k]: typeof lo[k] === 'number' ? (lo[k] as number) + 1 : lo[k] === 'min' ? 'max' : 'min' } as RectTenon;
+      expect(sameRectTenon(lo, changed), k).toBe(false);
+    }
+    expect(copyRectTenon(lo)).not.toBe(lo);
+    expect(rectTenonValues(lo)).toBe(rectTenonValues(copyRectTenon(lo)));
+  });
+});
+
+describe('rect tenons: mirrors (apron tenons spec §3.1, inv 44)', () => {
+  it('mirror along each dimension is its own inverse, exactly', () => {
+    for (const d of DIMS) {
+      const m = mirrorRectTenons([lo, hi], d);
+      expect(m, d).not.toEqual([lo, hi]);
+      expect(mirrorRectTenons(m, d), d).toEqual([lo, hi]);
+    }
+  });
+  it('the length mirror swaps ends and re-sorts; width and thickness flip only their own flag', () => {
+    const m = mirrorRectTenons([lo, hi], 'length');
+    expect(m.map((t) => [t.id, t.end])).toEqual([['r2', 'min'], ['r1', 'max']]);
+    expect(mirrorRectTenons([lo], 'width')[0]).toEqual({ ...lo, widthFrom: 'max' });
+    expect(mirrorRectTenons([lo], 'thickness')[0]).toEqual({ ...lo, thicknessFrom: 'min' });
+  });
+  it('an empty list comes back as the same array', () => {
+    const e: RectTenon[] = [];
+    for (const d of DIMS) expect(mirrorRectTenons(e, d)).toBe(e);
+  });
+  it('lowerRectTenons returns the stored array when nothing changed', () => {
+    const stored = [lo, hi];
+    for (const d of DIMS) expect(lowerRectTenons(stored, { rectTenons: mirrorRectTenons(stored, d) }, d).rectTenons, d).toBe(stored);
+  });
+  it('lowerRectTenons maps an edited draft back through the mirror, and a draft with none adds no key', () => {
+    const stored = [lo];
+    const draft = { rectTenons: mirrorRectTenons([{ ...lo, length: 2 }], 'width') };
+    expect(lowerRectTenons(stored, draft, 'width').rectTenons).toEqual([{ ...lo, length: 2 }]);
+    expect('rectTenons' in lowerRectTenons(stored, {}, 'width')).toBe(false);
+    expect('rectTenons' in lowerRectTenons(stored, { rectTenons: [] }, 'width')).toBe(false);
+  });
+});
+
+// ---- Task 3: the tenon in the bodies, and its faults (apron tenons spec §3.2, §3.4) ---------------------------------------
+
+/** A 10 x 3 x 3/4 apron-sized part, square ends. */
+const bar = (over: Partial<Board> = {}) => createBoard({ length: 10, width: 3, thickness: 0.75, ...over });
+/** Centred on both section axes: 2 x 1/4 from 1/2 and 1/4 in, 1 long. */
+const centred = (end: RectTenon['end'] = 'max', over: Partial<RectTenon> = {}): RectTenon =>
+  ({ id: `t-${end}`, end, length: 1, width: 2, widthFrom: 'min', widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25, ...over });
+const tenoned = (ts: RectTenon[], over: Partial<Board> = {}) => withRectTenons(bar(over), ts);
+
+const boxOf = (body: Body) => {
+  const vs = bodyVerts(body);
+  const lo = [0, 1, 2].map((k) => Math.min(...vs.map((v) => v[k]!)));
+  const hi = [0, 1, 2].map((k) => Math.max(...vs.map((v) => v[k]!)));
+  return { lo, hi };
+};
+const tagged = (body: Body) => body.faces.some((f) => f.rtenon !== undefined);
+
+/** The square stool's front apron (its ends compound miters), its dowel rows removed, a tenon on each end. */
+function stoolApron(): Board {
+  const doc: SloydDocument = squareStoolDocument();
+  const ids = ['Front right', 'Front left'].map((n) => worldParts(doc).find((x) => x.name === n)!.id) as [string, string];
+  const p = apronPlan(doc, ids, { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 5 / 16, apronDepth: 1 });
+  if (typeof p === 'string') throw new Error(p);
+  const t = (end: RectTenon['end']): RectTenon =>
+    ({ id: `s-${end}`, end, length: 1, width: 2.25, widthFrom: 'max', widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.125 });
+  return withRectTenons({ ...p.apron, holes: [] }, [t('min'), t('max')]);
+}
+
+describe('rect tenons: the planes (apron tenons spec §3.2)', () => {
+  it('a square end: the shoulder is the end plane moved `length` back; the four sides bound the section', () => {
+    const b = tenoned([centred('max'), centred('min')]);
+    expect(shoulderPlane(b, centred('max'))).toEqual({ n: [-1, 0, 0], d: 9 });
+    expect(shoulderPlane(b, centred('min'))).toEqual({ n: [1, 0, 0], d: -1 });
+    const inside = (p: V3) => tenonHalfSpaces(b, centred('max')).every((h) => h.n[0] * p[0] + h.n[1] * p[1] + h.n[2] * p[2] + h.d >= -1e-12);
+    expect(inside([9.5, 0.5, 0.25]) && inside([9.5, 2.5, 0.5])).toBe(true);
+    expect(inside([9.5, 0.49, 0.3]) || inside([9.5, 1, 0.51]) || inside([9.5, 2.51, 0.3]) || inside([9.5, 1, 0.24])).toBe(false);
+    // From the max side: the same sizes measured from the other faces.
+    const m = centred('max', { widthFrom: 'max', widthInset: 0.25, thicknessFrom: 'max', thicknessInset: 0.125 });
+    const inM = (p: V3) => tenonHalfSpaces(b, m).every((h) => h.n[0] * p[0] + h.n[1] * p[1] + h.n[2] * p[2] + h.d >= -1e-12);
+    expect(inM([9.5, 0.75, 0.375]) && inM([9.5, 2.75, 0.625])).toBe(true);
+    expect(inM([9.5, 0.74, 0.5]) || inM([9.5, 2.76, 0.5]) || inM([9.5, 1, 0.36]) || inM([9.5, 1, 0.63])).toBe(false);
+  });
+});
+
+describe('rect tenons: the bodies (apron tenons spec §3.2)', () => {
+  it('a square-ended part with a centred tenon has two bodies: the stock to the shoulder, and the section box past it', () => {
+    const b = tenoned([centred('max')]);
+    const bodies = boardBodies(b);
+    expect(bodies).toHaveLength(2);
+    const [main, tenon] = bodies.map(boxOf);
+    expect(main).toEqual({ lo: [0, 0, 0], hi: [9, 3, 0.75] });
+    expect(tenon).toEqual({ lo: [9, 0.5, 0.25], hi: [10, 2.5, 0.5] });
+    expect(bodies.every(tagged)).toBe(true);
+    // The tenon body is exactly that box: six faces, every vertex at a corner of it.
+    expect(bodies[1]!.faces).toHaveLength(6);
+    for (const v of bodyVerts(bodies[1]!)) {
+      expect([9, 10]).toContain(v[0]);
+      expect([0.5, 2.5]).toContain(v[1]);
+      expect([0.25, 0.5]).toContain(v[2]);
+    }
+  });
+
+  it('on a compound end miter the shoulder is parallel to the tip, `length` back along the length axis', () => {
+    const b = stoolApron();
+    expect(builtRectTenons(b)).toHaveLength(2);
+    const bodies = boardBodies(b);
+    for (const t of b.rectTenons!) {
+      const cut = b.angleCuts.find((c) => c.face === 'length' && c.from === t.end) as AngleCut;
+      expect(cut.across).toBeDefined();
+      const tip = keptHalfSpace(b, cut)!;
+      const g = (p: V3) => tip.n[0] * p[0] + tip.n[1] * p[1] + tip.n[2] * p[2] + tip.d;
+      const toward = t.end === 'max' ? 1 : -1;
+      const sides = tenonHalfSpaces(b, t);
+      const inSection = (p: V3) => sides.every((h) => h.n[0] * p[0] + h.n[1] * p[1] + h.n[2] * p[2] + h.d >= -1e-9);
+      const ten = bodies.filter((body) => bodyVerts(body).every(inSection) && bodyVerts(body).some((v) => (t.end === 'max' ? v[0] > 5 : v[0] < 5)));
+      expect(ten).toHaveLength(1);
+      let tipSide = 0, shoulderSide = 0;
+      for (const v of bodyVerts(ten[0]!)) {
+        if (Math.abs(g(v)) < 1e-9) { tipSide += 1; continue; }
+        shoulderSide += 1;
+        expect(Math.abs(g([v[0] + toward * t.length, v[1], v[2]]))).toBeLessThan(1e-12);
+      }
+      expect([tipSide, shoulderSide]).toEqual([4, 4]);
+      // The shoulder face of the stock and the tip face: equal outward normals.
+      const sh = shoulderPlane(b, t)!;
+      expect(sh.n).toEqual(tip.n);
+      const shoulderFace = bodies.flatMap((x) => x.faces).find((f) => f.rtenon === t.id && f.n.every((c, k) => c === -tip.n[k]!));
+      const tipFace = bodies.flatMap((x) => x.faces).find((f) => f.cut === cut.id);
+      expect(shoulderFace).toBeDefined();
+      expect(shoulderFace!.n).toEqual(tipFace!.n);
+    }
+  });
+
+  it('no body vertex lies outside the stock box (the stool apron, a tenon on both ends)', () => {
+    const b = stoolApron();
+    expect(builtRectTenons(b)).toHaveLength(2);
+    const vs = boardBodies(b).flatMap(bodyVerts);
+    expect(vs.length).toBeGreaterThan(0);
+    for (const v of vs) {
+      expect(v[0]).toBeGreaterThanOrEqual(-1e-9);
+      expect(v[0]).toBeLessThanOrEqual(b.length + 1e-9);
+      expect(v[1]).toBeGreaterThanOrEqual(-1e-9);
+      expect(v[1]).toBeLessThanOrEqual(b.width + 1e-9);
+      expect(v[2]).toBeGreaterThanOrEqual(-1e-9);
+      expect(v[2]).toBeLessThanOrEqual(b.thickness + 1e-9);
+    }
+  });
+});
+
+describe('rectTenonFaults (apron tenons spec §3.4)', () => {
+  const hole: HoleRow = { id: 'h', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.25, along: 'length', alongFrom: 'max', station: 0.5, count: 1, pitch: 1, acrossFrom: 'min', inset: 1.5 };
+
+  it('a fault-free tenon: none; a tenon on each end of a long part: none', () => {
+    expect(rectTenonFaults(tenoned([centred('max')]), centred('max'))).toEqual([]);
+    const both = tenoned([centred('min'), centred('max')]);
+    expect(both.rectTenons!.map((t) => rectTenonFaults(both, t))).toEqual([[], []]);
+  });
+
+  it('size: an inset past the section, a size or inset not positive, a non-finite number', () => {
+    const b = bar();
+    expect(rectTenonFaults(b, centred('max', { widthInset: 1, width: 2.25 }))).toEqual(['size']);
+    expect(rectTenonFaults(b, centred('max', { thicknessInset: 0.5, thickness: 0.3 }))).toEqual(['size']);
+    expect(rectTenonFaults(b, centred('max', { width: 0 }))).toEqual(['size']);
+    expect(rectTenonFaults(b, centred('max', { thicknessInset: 0 }))).toEqual(['size']);
+    expect(rectTenonFaults(b, centred('max', { widthInset: NaN }))).toEqual(['size']);
+    // A zero shoulder on the FAR side faults too (strict, symmetric: the controller's ruling), on either axis.
+    expect(rectTenonFaults(b, centred('max', { widthInset: 1, width: 2 }))).toEqual(['size']);
+    expect(rectTenonFaults(b, centred('max', { thicknessInset: 0.25, thickness: 0.5 }))).toEqual(['size']);
+    // Clear by a hair: a shoulder of 0.001 on the far side.
+    expect(rectTenonFaults(b, centred('max', { widthInset: 1, width: 1.999 }))).toEqual([]);
+    expect(rectTenonFaults(b, centred('max', { thicknessInset: 0.25, thickness: 0.499 }))).toEqual([]);
+  });
+
+  it('end: a bevel and a miter on the end; a round tenon, on the same end only', () => {
+    const miter: AngleCut = { id: 'm', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [3, 0.5]] };
+    const bevel: AngleCut = { id: 'v', kind: 'bevel', face: 'length', from: 'max', along: 'thickness', alongFrom: 'min', points: [[0, 0], [0.75, 0.25]] };
+    expect(rectTenonFaults(bar({ angleCuts: [miter] }), centred('max'))).toEqual([]);
+    expect(rectTenonFaults(bar({ angleCuts: [miter, bevel] }), centred('max'))).toContain('end');
+    expect(rectTenonFaults(bar({ angleCuts: [bevel] }), centred('max'))).toContain('end');
+    // The bevel and miter on the OTHER end: nothing.
+    const atMin = [miter, bevel].map((c) => ({ ...c, from: 'min' as const }));
+    expect(rectTenonFaults(bar({ angleCuts: atMin }), centred('max'))).toEqual([]);
+    expect(rectTenonFaults(bar({ tenons: [{ id: 'r', end: 'max', diameter: 0.5, length: 1 }] }), centred('max'))).toEqual(['end', 'clear']);
+    expect(rectTenonFaults(bar({ tenons: [{ id: 'r', end: 'min', diameter: 0.5, length: 1 }] }), centred('max'))).toEqual([]);
+  });
+
+  it('length: two shoulders crossing on a short part, and a tenon as long as the part', () => {
+    const short = tenoned([centred('min', { length: 1 }), centred('max', { length: 1 })], { length: 1.5 });
+    expect(rectTenonFaults(short, short.rectTenons![0]!)).toContain('length');
+    expect(rectTenonFaults(short, short.rectTenons![1]!)).toContain('length');
+    // Meeting exactly (1 + 1 = 2) is crossing too: no stock between the shoulders.
+    const meet = tenoned([centred('min'), centred('max')], { length: 2 });
+    expect(rectTenonFaults(meet, meet.rectTenons![0]!)).toContain('length');
+    // Clear by a hair past the touching case.
+    const just = tenoned([centred('min'), centred('max')], { length: 2.001 });
+    expect(rectTenonFaults(just, just.rectTenons![0]!)).toEqual([]);
+    expect(rectTenonFaults(bar({ length: 1 }), centred('max'))).toContain('length');
+  });
+
+  it('clear: a hole, a cut or a mortise in the tenon region; none just outside it', () => {
+    expect(rectTenonFaults(bar({ holes: [hole] }), centred('max'))).toEqual(['clear']);
+    const dado = { id: 'd', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 9.25, width: 0.25, depth: 0.125, stopMin: 0, stopMax: 0 };
+    expect(rectTenonFaults(bar({ cuts: [dado] }), centred('max'))).toEqual(['clear']);
+    expect(rectTenonFaults(bar({ cuts: [{ ...dado, offset: 8.5 }] }), centred('max'))).toEqual([]);
+    expect(rectTenonFaults(bar({ holes: [{ ...hole, station: 1.5 }] }), centred('max'))).toEqual([]);
+    const mortise: Mortise = { id: 'mo', face: 'thickness', from: 'max', along: 'length', alongFrom: 'max', station: 0.5, acrossFrom: 'min', inset: 1.5, long: 0.5, short: 0.25, depth: 0.25 };
+    expect(rectTenonFaults(withRectTenons({ ...bar(), mortises: [mortise] }, []), centred('max'))).toEqual(['clear']);
+    expect(rectTenonFaults({ ...bar(), mortises: [{ ...mortise, station: 2 }] }, centred('max'))).toEqual([]);
+  });
+
+  it('a faulted tenon builds nothing: the part\'s bodies are the plain part\'s', () => {
+    const plain = bar({ holes: [hole] });
+    const b = withRectTenons(plain, [centred('max')]);
+    expect(builtRectTenons(b)).toEqual([]);
+    expect(partGeometry(b).bodies).toBe(partGeometry(plain).bodies);
+    expect(boardBodies(b)).toEqual(boardBodies(plain));
+    // And the same part without the hole builds it (the fixture is not faulted for some other reason).
+    expect(builtRectTenons(withRectTenons(bar(), [centred('max')]))).toHaveLength(1);
+  });
+});
+
+describe('rect tenons: the checks read the real bodies (apron tenons spec §3.2)', () => {
+  it('realBodied: a part with a BUILT rect tenon is; a faulted one and a plain one are not', () => {
+    expect(realBodied(bar())).toBe(false);
+    expect(realBodied(tenoned([centred('max')]))).toBe(true);
+    expect(realBodied(tenoned([centred('max', { width: 4 })]))).toBe(false);
+  });
+});
+
+describe('rect tenons: one judging basis (the stored part\'s features, never a joint\'s view curves)', () => {
+  const t = centred('max');
+  const cases: [string, Partial<Board>][] = [
+    ['a round tenon on the other end', { tenons: [{ id: 'r', end: 'min', diameter: 0.5, length: 1 }] }],
+    ['a dovetail on the other end', { dovetails: [{ id: 'dv', dim: 'length', end: 'min', role: 'tails', count: 2, slope: 8, pin: 0.25, depth: 0.75 }] }],
+  ];
+  for (const [name, over] of cases) {
+    it(`${name}: the same tenons build in the bodies' basis (the geometry view) and in realBodied's (the stored part)`, () => {
+      const b = withRectTenons(bar(over), [t]);
+      const view = geometryBoard(b);
+      expect(view).not.toBe(b);   // the other end's joint built: the view carries its view curves
+      expect(builtRectTenons(b)).toEqual([t]);
+      // ONE basis, ONE memo entry: the stored part and its geometry view get the same frozen list.
+      expect(builtRectTenons(view)).toBe(builtRectTenons(b));
+      expect(realBodied(b)).toBe(true);
+      expect(boardBodies(b).some((body) => body.faces.some((f) => f.rtenon === t.id))).toBe(true);
+    });
+  }
+});
+
+describe('onRectTenonSurface (controller ruling R2, Task 4)', () => {
+  // A 20 × 4 × 0.75 bar, a 2.5 × 0.25 × 1 tenon at the min end: width 0.75 … 3.25, thickness 0.25 … 0.5, length 0 … 1.
+  const t: RectTenon = { id: 't', end: 'min', length: 1, width: 2.5, widthFrom: 'min', widthInset: 0.75, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
+  const b = createBoard({ length: 20, width: 4, thickness: 0.75, rectTenons: [t] });
+  const on = (p: V3) => onRectTenonSurface(b, t, p, 1e-9);
+  it('holds on its sides, its shoulder outline and its tip outline', () => {
+    expect(on([0.5, 0.75, 0.3])).toBe(true);     // the width-min side
+    expect(on([1, 3.25, 0.5])).toBe(true);       // a shoulder corner
+    expect(on([0, 2, 0.25])).toBe(true);         // the tip's outline
+  });
+  it('fails inside the section, past the shoulder, and on a side plane\'s extension outside the section', () => {
+    expect(on([0.5, 2, 0.375])).toBe(false);     // inside the tenon
+    expect(on([1.5, 0.75, 0.3])).toBe(false);    // on the stock's side of the shoulder
+    expect(on([0.5, 0.75, 0.1])).toBe(false);    // the width-min plane, below the section
+    expect(on([1, 0, 0])).toBe(false);           // the stock's corner at the shoulder
+  });
+});

@@ -8,6 +8,8 @@ import { holeInstances, holeRegion } from './holes';
 import { curveOutline, uvDims } from './curves';
 import { endPos, runDim } from './profiles';
 import { tenonZone } from './roundTenons';
+import { hasRectTenons } from './rectTenons';
+import { hasMortises } from './mortises';
 import { dovetailZones } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { fingerSets } from './boxJoints';
@@ -15,7 +17,8 @@ import { leans } from './lean';
 import { axisDimensions, endFacing, fromWorldOffset } from './geometry';
 import { partBounds } from './worldBounds';
 import {
-  boxJointsAcross, compoundText, crosses, curvesAndProfiles, dovetailsAcross, leansText, tenonCentred, thicker, tooShort,
+  boxJointsAcross, compoundText, crosses, curvesAndProfiles, dovetailsAcross, leansText, mortisesText, rectTenonsText, tenonCentred,
+  thicker, tooShort,
 } from './stretchText';
 
 /**
@@ -34,7 +37,8 @@ import {
  *
  * Refusal order (Global Constraints; the corner joints moved ahead of the per-feature lists by the controller's ruling,
  * because finger notches are rectangular cuts that `stretchCut` would otherwise lengthen silently or refuse with the
- * generic `cut` sentence): thickness, lean, compound, too short, finger sets, dovetails, cuts, angle cuts, holes, curves,
+ * generic `cut` sentence): thickness, lean, compound, rectangular tenons, mortises (apron tenons spec §6: refused whole),
+ * too short, finger sets, dovetails, cuts, angle cuts, holes, curves,
  * curves-and-profiles, profiles, tenons. Exact: the grown dimension is `was + delta`, every shifted number one addition;
  * `position` is kept (the min corner is before the line). A list nothing changes is the SAME array, an entry nothing
  * changes the SAME object, and an absent `tenons`/`dovetails` key stays absent (invs 58, 62).
@@ -47,6 +51,10 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   if (d === 'thickness') return refuse(thicker(name));
   if (leans(b)) return refuse(leansText(name));
   if (hasCompoundCut(b)) return refuse(compoundText(name));
+  // Apron tenons spec §6: a spanning part with a rectangular tenon or a mortise refuses whole, wherever the line is (the
+  // return below spreads `b`, so a far mortise would keep its old station: nothing here rebases either).
+  if (hasRectTenons(b)) return refuse(rectTenonsText(name));
+  if (hasMortises(b)) return refuse(mortisesText(name));
   const box = partBounds(b);
   if (delta < 0 && box.max[k] < s - delta - EPS) return refuse(tooShort(name, delta, units));
 

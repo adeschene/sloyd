@@ -1,0 +1,280 @@
+import type { Board, CutFrom, Dimension, Region, RectTenon } from './types';
+import { DIMENSION_ORDER } from './geometry';
+import { angleCutRemovesNothing, keptHalfSpace, touchedRegion, type V3 } from './angleCuts';
+import { endCutOf, featuresMeeting, tenonAt, tenonsOf, tenonZone } from './roundTenons';
+import { dovetailJointZones } from './dovetails';
+import { fingerJointZones } from './boxJoints';
+import type { JointZone } from './jointClear';
+import { profileView } from './profiles';
+
+/**
+ * Every field of `RectTenon` that decides "same tenon": all but `id` (apron tenons spec §3.1). A TABLE CHECKED AGAINST THE
+ * TYPE (invariant 40's pattern): a new `RectTenon` field fails `tsc` here until it is listed.
+ */
+export const RECT_TENON_FIELDS = {
+  end: true, length: true, width: true, widthFrom: true, widthInset: true, thickness: true, thicknessFrom: true, thicknessInset: true,
+} as const satisfies Record<Exclude<keyof RectTenon, 'id'>, true>;
+
+const KEYS = Object.keys(RECT_TENON_FIELDS) as (keyof typeof RECT_TENON_FIELDS)[];
+
+/** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
+export function rectTenonValues(t: Omit<RectTenon, 'id'>): string {
+  return KEYS.map((k) => {
+    const v = t[k];
+    return typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v);
+  }).join('|');
+}
+
+/** Exact equality on every RECT_TENON_FIELDS field (stored values, invariant 18). */
+export function sameRectTenon(a: Omit<RectTenon, 'id'>, b: Omit<RectTenon, 'id'>): boolean {
+  return rectTenonValues(a) === rectTenonValues(b);
+}
+
+/** A copy that is not the same object, so no two parts ever hold one tenon. */
+export function copyRectTenon(t: RectTenon): RectTenon {
+  return { ...t };
+}
+
+const NONE: readonly RectTenon[] = [];
+
+/** Canonical order: `min` first. */
+const byEnd = (p: RectTenon, q: RectTenon) => (p.end === q.end ? 0 : p.end === 'min' ? -1 : 1);
+
+/** The part's rectangular tenons, canonical order; an absent key reads as none. */
+export function rectTenonsOf(b: Pick<Board, 'rectTenons'>): readonly RectTenon[] {
+  return b.rectTenons ?? NONE;
+}
+
+export function hasRectTenons(b: Pick<Board, 'rectTenons'>): boolean {
+  return (b.rectTenons?.length ?? 0) > 0;
+}
+
+/** The rectangular tenon on an end of the part's length, if any. */
+export function rectTenonAt(b: Pick<Board, 'rectTenons'>, end: RectTenon['end']): RectTenon | undefined {
+  return b.rectTenons?.find((t) => t.end === end);
+}
+
+/** The part with these tenons, `min` first. An empty list REMOVES the key (a tenon-free part has none: never `[]`, never
+ *  `undefined`). */
+export function withRectTenons<B extends Pick<Board, 'rectTenons'>>(b: B, ts: readonly RectTenon[]): B {
+  const { rectTenons: _drop, ...rest } = b;
+  if (ts.length === 0) return rest as B;
+  return { ...rest, rectTenons: [...ts].sort(byEnd) } as B;
+}
+
+const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
+
+/** Rectangular tenons reflected along dimension `d` (apron tenons spec §3.1, inv 44): a FLAG FLIP, never arithmetic. Along the
+ *  length each `end` swaps and the list is re-sorted, `min` first; along the width the `widthFrom` flips, along the thickness
+ *  the `thicknessFrom`. The SAME array comes back when there is nothing to change. Its own inverse. */
+export function mirrorRectTenons(ts: RectTenon[], d: Dimension): RectTenon[] {
+  if (ts.length === 0) return ts;
+  if (d === 'length') return ts.map((t): RectTenon => ({ ...t, end: flip(t.end) })).sort(byEnd);
+  if (d === 'width') return ts.map((t): RectTenon => ({ ...t, widthFrom: flip(t.widthFrom) }));
+  return ts.map((t): RectTenon => ({ ...t, thicknessFrom: flip(t.thicknessFrom) }));
+}
+
+/**
+ * A part's rectangular tenons lowered back through ONE mirror along `d` (treeEdit's lowerTenons, inv 44, 46):
+ * `mirrorRectTenons`, its own inverse; a tenon equal to the stored one with the same id maps back to THAT object, and when
+ * all are reused, the stored array (an untouched list is never rewritten). A draft with none adds no key.
+ */
+export function lowerRectTenons(stored: RectTenon[] | undefined, draft: Pick<Board, 'rectTenons'>, d: Dimension): { rectTenons?: RectTenon[] } {
+  if (!draft.rectTenons || draft.rectTenons.length === 0) return {};
+  const byId = new Map((stored ?? []).map((t) => [t.id, t]));
+  const out = mirrorRectTenons(draft.rectTenons, d).map((t) => {
+    const s = byId.get(t.id);
+    return s && sameRectTenon(s, t) ? s : t;
+  });
+  return { rectTenons: stored && out.length === stored.length && out.every((t, i) => t === stored[i]) ? stored : out };
+}
+
+// ---- The shape and the faults (apron tenons spec §3.2, §3.4) --------------------------------------------------------------
+
+const EPS = 1e-9;
+type Plane = { n: V3; d: number };
+const other = (e: RectTenon['end']): RectTenon['end'] => (e === 'min' ? 'max' : 'min');
+
+/** The tip plane, wood on `n·x + d ≥ 0`: the end face (square) or the end's ONE end miter's kept half-space (`endCutOf`,
+ *  unit `n`); null for any other end (no tip: the `end` fault). */
+function tipPlane(b: Pick<Board, Dimension | 'angleCuts'>, end: RectTenon['end']): Plane | null {
+  const c = endCutOf(b, end);
+  if (c === 'other') return null;
+  if (c) return keptHalfSpace(b, c);
+  return end === 'max' ? { n: [-1, 0, 0], d: b.length } : { n: [1, 0, 0], d: 0 };
+}
+
+/**
+ * The shoulder plane (spec §3.2): the tip plane moved `length` back along the length axis, so every line parallel to the
+ * length runs exactly `length` from shoulder to tip. The half-space `n·x + d ≥ 0` is the side the main stock keeps; `n` is
+ * the tip's own (the two planes are parallel). Null on an end with no tip (`endCutOf` says `'other'`: faulted, builds
+ * nothing).
+ */
+export function shoulderPlane(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<RectTenon, 'end' | 'length'>): Plane | null {
+  const tip = tipPlane(b, t.end);
+  if (!tip) return null;
+  // Moving the plane by `length` along x changes `n·x` by `|n_x|·length` toward the wood: inward at either end.
+  return { n: tip.n, d: tip.d - Math.abs(tip.n[0]) * t.length };
+}
+
+/** The tenon's section: its `[lo, hi]` across the width and the thickness (each placed by its side flag and inset). */
+function sectionOf(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): { width: [number, number]; thickness: [number, number] } {
+  const span = (dim: number, from: CutFrom, inset: number, size: number): [number, number] =>
+    (from === 'min' ? [inset, inset + size] : [dim - inset - size, dim - inset]);
+  return {
+    width: span(b.width, t.widthFrom, t.widthInset, t.width),
+    thickness: span(b.thickness, t.thicknessFrom, t.thicknessInset, t.thickness),
+  };
+}
+
+/** The tenon's four section sides as half-spaces, `n·x + d ≥ 0` inside: width min, width max, thickness min, thickness max. */
+export function tenonHalfSpaces(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): Plane[] {
+  const s = sectionOf(b, t);
+  return [
+    { n: [0, 1, 0], d: -s.width[0] }, { n: [0, -1, 0], d: s.width[1] },
+    { n: [0, 0, 1], d: -s.thickness[0] }, { n: [0, 0, -1], d: s.thickness[1] },
+  ];
+}
+
+/**
+ * Whether a board-local point lies on a tenon's SURFACE (controller ruling R2, round tenons' `onTenonSurface` for the
+ * rectangular one): on the end's side of the shoulder plane (closed) and on the boundary of its section — inside all four
+ * section sides and on at least one, within `eps`. That holds for the tenon's four sides, its shoulder outline and its tip's
+ * outline; never for the stock's own outline at the shoulder, which lies outside the section (both shoulders are positive:
+ * the `size` fault). `t` must build (`builtRectTenons`).
+ */
+export function onRectTenonSurface(b: Pick<Board, Dimension | 'angleCuts'>, t: RectTenon, p: readonly number[], eps: number): boolean {
+  const sh = shoulderPlane(b, t);
+  if (!sh) return false;
+  const g = (q: Plane) => q.n[0] * p[0]! + q.n[1] * p[1]! + q.n[2] * p[2]! + q.d;
+  if (g(sh) > eps) return false;
+  const sides = tenonHalfSpaces(b, t).map(g);
+  return sides.every((x) => x >= -eps) && sides.some((x) => Math.abs(x) <= eps);
+}
+
+/**
+ * A part's rect-tenon WASTE as a point test (controller ruling, Task 4 fix 1; inv 16): a board-local point strictly on an end's
+ * side of a BUILT tenon's shoulder plane and strictly outside its section is air (the stock the shoulder cuts away). The
+ * shoulder face and the tenon's surface are wood (closed). Null for a part with none building, which probes as before.
+ */
+export function rectTenonWaste(b: Board): ((p: readonly number[]) => boolean) | null {
+  if (!b.rectTenons) return null;
+  const built = builtRectTenons(b);
+  if (built.length === 0) return null;
+  const tests = built.map((t) => ({ sh: shoulderPlane(b, t)!, sides: tenonHalfSpaces(b, t) }));
+  const g = (q: Plane, p: readonly number[]) => q.n[0] * p[0]! + q.n[1] * p[1]! + q.n[2] * p[2]! + q.d;
+  return (p) => tests.some(({ sh, sides }) => g(sh, p) < -EPS && sides.some((q) => g(q, p) < -EPS));
+}
+
+/**
+ * A built rect tenon's corners (controller ruling, Task 4 fix 1), board-local: its section's four corners on the shoulder plane
+ * and on the tip (every length line runs `length` from shoulder to tip, spec §3.2), then the stock section's four corners on the
+ * shoulder (the shoulder face's outer corners). Every one is a vertex of the drawn bodies.
+ */
+export function rectTenonCorners(b: Pick<Board, Dimension | 'angleCuts'>, t: RectTenon): V3[] {
+  const sh = shoulderPlane(b, t);
+  if (!sh) return [];
+  const x = (y: number, z: number) => -(sh.n[1] * y + sh.n[2] * z + sh.d) / sh.n[0];
+  const s = sectionOf(b, t);
+  const k = t.end === 'max' ? t.length : -t.length;
+  const sec: [number, number][] = [[s.width[0], s.thickness[0]], [s.width[1], s.thickness[0]], [s.width[1], s.thickness[1]], [s.width[0], s.thickness[1]]];
+  const stock: [number, number][] = [[0, 0], [b.width, 0], [b.width, b.thickness], [0, b.thickness]];
+  return [
+    ...sec.map(([y, z]): V3 => [x(y, z), y, z]),
+    ...sec.map(([y, z]): V3 => [x(y, z) + k, y, z]),
+    ...stock.map(([y, z]): V3 => [x(y, z), y, z]),
+  ];
+}
+
+/** The four corners of the part's section, then its centre (the axis): where `length` judges the shoulders (spec §3.4,
+ *  as `deepestCorner`; a plane's length coordinate is affine over the section, so its extremes are at corners). */
+const judged = (b: Pick<Board, 'width' | 'thickness'>): [number, number][] =>
+  [[0, 0], [b.width, 0], [0, b.thickness], [b.width, b.thickness], [b.width / 2, b.thickness / 2]];
+
+/** Where an end's wood stops along the length at each judged point: the tip plane's length coordinate there; on an end with
+ *  no tip, CONSERVATIVELY the innermost reach of that end's angle cuts' touched boxes, everywhere. */
+function tipXs(b: Pick<Board, Dimension | 'angleCuts'>, end: RectTenon['end']): number[] {
+  const tip = tipPlane(b, end);
+  const pts = judged(b);
+  if (tip) return pts.map(([y, z]) => -(tip.n[1] * y + tip.n[2] * z + tip.d) / tip.n[0]);
+  let x = end === 'max' ? b.length : 0;
+  for (const c of b.angleCuts) {
+    if (c.face !== 'length' || c.from !== end || angleCutRemovesNothing(b, c)) continue;
+    const r = touchedRegion(b, c);
+    if (r) x = end === 'max' ? Math.min(x, r.length[0]) : Math.max(x, r.length[1]);
+  }
+  return pts.map(() => x);
+}
+
+/** The shoulder's length coordinate at each judged point: the tip's, `length` inward. */
+function shoulderXs(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<RectTenon, 'end' | 'length'>): number[] {
+  return tipXs(b, t.end).map((x) => (t.end === 'max' ? x - t.length : x + t.length));
+}
+
+/** The two boxes overlap with positive extent on every dimension (round tenons' `meets`). */
+const meets = (a: Region, z: Region) => DIMENSION_ORDER.every((d) => Math.min(a[d][1], z[d][1]) - Math.max(a[d][0], z[d][0]) > EPS);
+
+export type RectTenonFault = 'size' | 'end' | 'length' | 'clear';
+
+/**
+ * THE rectangular tenon fault decider (apron tenons spec §3.4), CONSERVATIVE, in order:
+ * - `size`: a size, the length or an inset not positive (or not finite), or the section not strictly inside the end section
+ *   (`inset + size < dimension`, by more than 1e-9, on each axis): a zero shoulder on EITHER side faults (the controller's
+ *   ruling, symmetric under a side-flag flip);
+ * - `end`: the end is not square and not ONE end miter (`endCutOf`'s `'other'`), or it also carries a round tenon, a dovetail
+ *   or a box joint;
+ * - `length`: at a section corner or the axis, the shoulder reaches the other end's shoulder (or, with none, the other end's
+ *   wood), or lies outside the part;
+ * - `clear`: any other feature meets the tenon's zone — the slab from the shoulder's deepest corner to the end, over the full
+ *   section: cuts, angle cuts, holes, curves, profiles, bands and mortises (`featuresMeeting`, round tenons' own boxes), and
+ *   any round tenon's, dovetail's or box joint's zone.
+ * `t` is judged on `b` (stored there or not; the OTHER end's stored tenon is read from `b`).
+ */
+export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
+  const out: RectTenonFault[] = [];
+  const pos = (v: number) => Number.isFinite(v) && v > 0;
+  if (![t.length, t.width, t.widthInset, t.thickness, t.thicknessInset].every(pos)
+    || t.widthInset + t.width >= b.width - EPS || t.thicknessInset + t.thickness >= b.thickness - EPS) out.push('size');
+
+  const endCut = endCutOf(b, t.end);
+  const here = (z: JointZone) => z.dim === 'length' && z.end === t.end;
+  const dovetails = dovetailJointZones(b);
+  const fingers = fingerJointZones(b);
+  if (endCut === 'other' || tenonAt(b, t.end) || dovetails.some(here) || fingers.some(here)) out.push('end');
+
+  const mine = shoulderXs(b, t);
+  const o = rectTenonAt(b, other(t.end));
+  const far = o ? shoulderXs(b, o) : tipXs(b, other(t.end));
+  const crosses = mine.some((x, i) => !Number.isFinite(x) || (t.end === 'max'
+    ? x <= far[i]! + EPS || x >= b.length - EPS
+    : x >= far[i]! - EPS || x <= EPS));
+  if (crosses) out.push('length');
+
+  const finite = mine.filter(Number.isFinite);
+  const zone: Region = {
+    length: t.end === 'max' ? [Math.max(0, Math.min(b.length, ...finite)), b.length] : [0, Math.min(b.length, Math.max(0, ...finite))],
+    width: [0, b.width],
+    thickness: [0, b.thickness],
+  };
+  const joints = [...tenonsOf(b).map((r) => tenonZone(b, r)), ...dovetails.map((z) => z.region), ...fingers.map((z) => z.region)];
+  if (featuresMeeting(b, zone, t.end, endCut).length > 0 || joints.some((r) => meets(r, zone))) out.push('clear');
+  return out;
+}
+
+const BUILT = new WeakMap<object, readonly RectTenon[]>();
+
+/** The rectangular tenons that BUILD: fault-free (spec §3.2: a faulted tenon builds nothing, the round tenon's rule).
+ *  ONE judging basis for every caller: the part's PROFILE VIEW (`profileView`), the stored part's own features without any
+ *  joint's view curves — the round tenons' precedent ("a joint is not a feature of itself"). The stored part, its profile
+ *  view and its geometry view (`geometryBoard`, via `jointBases`) all map to that one object, so `realBodied` (stored) and
+ *  `buildBodies`/`geometryKey`/`drawsAsBox` (the view) judge the same board and share one memo entry. The list is frozen.
+ *  A part with no key costs one read. */
+export function builtRectTenons(b: Board): readonly RectTenon[] {
+  if (!b.rectTenons || b.rectTenons.length === 0) return NONE;
+  const basis = profileView(b);
+  const hit = BUILT.get(basis);
+  if (hit) return hit;
+  const out = Object.freeze(rectTenonsOf(basis).filter((t) => rectTenonFaults(basis, t).length === 0));
+  BUILT.set(basis, out);
+  return out;
+}

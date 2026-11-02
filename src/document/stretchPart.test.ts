@@ -371,3 +371,26 @@ describe('stretchPart: an uneven Front\'s finger set (uneven corners)', () => {
     expect(refused(run(front(), 0, 12.75, 2))).toBe('Front has box joints across the stretch line — move the line.');
   });
 });
+
+describe('rectangular tenons and mortises (apron tenons spec §6): a spanning part carrying either refuses whole', () => {
+  const M = { id: 'm', face: 'width' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 25, acrossFrom: 'min' as const,
+    inset: 0.75, long: 1.5, short: 0.25, depth: 1 };
+  const RT = { id: 'rt', end: 'max' as const, length: 1, width: 2, widthFrom: 'min' as const, widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+
+  it('stretch refuses through a mortised leg, wherever the mortise is (near, far or across the line)', () => {
+    // The leg runs y 4 to 34; its mortise sits at y 29. A line at y 10 (the mortise far), at y 29 (across), at y 33 (near).
+    for (const y of [10, 29, 33]) {
+      expect(refused(run(leg({ mortises: [M] }), 1, y, 2))).toBe("Leg has mortises, so it can't be stretched — move the line off it.");
+    }
+  });
+
+  it('stretch refuses through a tenoned rail; the same rail without its tenon stretches', () => {
+    expect(refused(run(rail({ rectTenons: [RT] }), 0, 15, 2))).toBe("Rail has tenons, so it can't be stretched — move the line off it.");
+    expect(ok(run(rail(), 0, 15, 2)).length).toBe(32);
+  });
+
+  it('the order: after a compound end cut, before too short', () => {
+    // Too short (a 40" shrink of a 30" rail) and tenoned: the tenon sentence first.
+    expect(refused(run(rail({ rectTenons: [RT] }), 0, 15, -40))).toBe("Rail has tenons, so it can't be stretched — move the line off it.");
+  });
+});

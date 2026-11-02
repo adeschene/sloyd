@@ -40,9 +40,34 @@ export const apronTaken = (apron: string) => `These legs already have an apron a
 export const apronDifferentHoles = (leg: string) => `${leg} already has different holes there — remove them first.`;
 /** One line per part that received the holes through its link (a Shape's other user, a definition's other placement). */
 export const apronLinkNote = (part: string) => `${part} got these holes too, through its link.`;
-/** The apron's readout (§4): the legs min-end first, `len` = depth in leg + depth in apron. */
-export const apronReadout = (a: string, b: string, top: number, n: number, d: number, len: number, units: Units) =>
-  `Between ${a} and ${b}, top at ${formatLength(top, units)} · ${n} dowels ${holeLengthText(d, units, 'diameter')} × ${formatLength(len, units)} at each end`;
+/** Which way a tenoned apron's tenons are offset (its OUTSIDE face, apron tenons spec §4.2), named by the world direction:
+ *  +Z front, −Z back, +X right, −X left (the stool's own names: Front right stands at +X, +Z). */
+export type ApronSide = 'front' | 'back' | 'left' | 'right';
+export const apronSide = (crossAxis: 0 | 2, sign: 1 | -1): ApronSide =>
+  (crossAxis === 2 ? (sign > 0 ? 'front' : 'back') : (sign > 0 ? 'right' : 'left'));
+
+/** What the readout prints of a found apron (a structural subset of `aprons.ts`' `FoundApron`, by its joint). */
+export type ApronReadoutFields = { top: number } & (
+  | { joint: 'dowels'; dowels: number; diameter: number; legDepth: number; apronDepth: number }
+  | { joint: 'tenons'; tenonOffset: number; side: ApronSide;
+    tenons: readonly [ReadoutTenon, ReadoutTenon] });
+type ReadoutTenon = { thickness: number; width: number; length: number };
+
+/** One tenon's `<t> × <w> × <L>`. */
+const tenonSize = (t: ReadoutTenon, units: Units) =>
+  `${formatLength(t.thickness, units)} × ${formatLength(t.width, units)} × ${formatLength(t.length, units)}`;
+/** Two tenons the same size (to 1e-9). */
+const sameSize = (a: ReadoutTenon, b: ReadoutTenon) =>
+  [a.thickness - b.thickness, a.width - b.width, a.length - b.length].every((d) => Math.abs(d) <= 1e-9);
+
+/** The apron's readout (§4), the legs min-end first: the dowels (length = depth in leg + depth in apron), or the tenons
+ *  (apron tenons spec §4.2: thickness × width × length, and the `min` tenon's offset toward the outside face; two tenons of
+ *  different sizes print both, the `min` end's first: `… at one end, … at the other`; new copy, copy review). */
+export const apronReadout = (a: string, b: string, f: ApronReadoutFields, units: Units) =>
+  `Between ${a} and ${b}, top at ${formatLength(f.top, units)} · ${f.joint === 'dowels'
+    ? `${f.dowels} dowels ${holeLengthText(f.diameter, units, 'diameter')} × ${formatLength(f.legDepth + f.apronDepth, units)} at each end`
+    : `tenons ${sameSize(f.tenons[0], f.tenons[1]) ? `${tenonSize(f.tenons[0], units)} at each end`
+      : `${tenonSize(f.tenons[0], units)} at one end, ${tenonSize(f.tenons[1], units)} at the other`}, offset ${formatLength(f.tenonOffset, units)} toward the ${f.side}`}`;
 /** An apron whose joints are no longer recognised but whose legs are still found (§6.2). */
 export const apronStale = (a: string, b: string) => `No longer fits ${a} and ${b} — Fit the apron again.`;
 /** A re-fit's closure plans one shared row in two places (§6.3), or a used row a round tenon is seated in; names the parts. */
@@ -51,10 +76,18 @@ export const apronClosureDisagrees = (parts: readonly string[]) =>
 /** Fit again: two LINKED aprons (one Shape) in one closure that need different shared values (final fix wave, AP-R18). */
 export const apronLinkedDisagree = (aprons: readonly string[]) =>
   `These linked aprons need different lengths or end cuts: ${aprons.join(', ')} — unlink them, then fit again.`;
+/** Fit again: two LINKED tenoned aprons whose one shared tenon sits toward the outside of one and the inside of the other,
+ *  so the legs' shared mortise is needed in two places (fix round 2). Fit keeps a tenon as found, so unlinking alone does not
+ *  resolve it, nor does deleting one and adding it again (its mortise stays in the shared leg until the other is fitted);
+ *  deleting one, fitting the other again and adding it back does (pinned, in that order). New copy, copy review. */
+export const apronLinkedTenons = (aprons: readonly string[]) =>
+  `These linked aprons share one tenon, offset toward the outside of one and the inside of the other: ${aprons.join(', ')} — delete one, fit the other again, then add it back.`;
 /** A re-fit whose run now lies along the other world axis (§6.4). */
 export const apronTurned = (apron: string) => `${apron} would now run the other way — delete it and add a new one.`;
 /** A stale dowel with two equally near candidate bores (§6.2). */
 export const apronAmbiguous = (leg: string) => `${leg} has two holes this dowel could be in — remove one.`;
+/** A stale tenon with two equally near free mortises (apron tenons spec §4.3; new copy, copy review). */
+export const apronAmbiguousMortise = (leg: string) => `${leg} has two mortises this tenon could be in — remove one.`;
 /** A top, width, thickness, dowel size or depth that is not finite and more than zero. Checked first. */
 export const APRON_SIZE_POSITIVE = "An apron's top, width, thickness, dowel size and depths must be more than zero.";
 
@@ -63,6 +96,57 @@ export const APRON_HEADING = 'Apron';
 export const APRON_FIELDS = {
   top: 'Top', width: 'Width', thickness: 'Thickness', dowels: 'Dowels', diameter: 'Dowel diameter',
   legDepth: 'Depth in leg', apronDepth: 'Depth in apron',
+  joint: 'Joint', tenon: 'Tenon', offset: 'Offset', tenonLength: 'Tenon length',
 } as const;
+/** The Joint select's options (apron tenons spec §4.2). */
+export const APRON_JOINTS = { dowels: 'Dowels', tenons: 'Mortise and tenon' } as const;
 export const ADD_APRON = 'Add apron';
 export const FIT_APRON = 'Fit the apron again';
+
+// ---- Mortise-and-tenon aprons (apron tenons spec §4.1, §4.2; Global Constraints). New copy, every string to the copy-review
+// follow-up. The refusals use the aprons' sentence shapes: `<Leg>'s mortise would <words> — …` and `<Apron>'s tenon would
+// <words> — …`.
+
+/** A top, width, thickness, tenon or tenon length that is not finite and more than zero. Checked first. */
+export const APRON_TENON_SIZE_POSITIVE = "An apron's top, width, thickness, tenon and tenon length must be more than zero.";
+/** An offset below 0, not finite, or leaving no shoulder on the apron's outside face (`offset < (T − tenon)/2`). */
+export const APRON_TENON_OFFSET_RANGE = "The tenon's offset must be at least zero and leave a shoulder on the apron's outside face — use a smaller offset.";
+/** A planned mortise with a fault (`mortiseFaults`); `words` are `apronMortiseWords`'. */
+export const apronMortiseFaulted = (leg: string, words: string) =>
+  `${leg}'s mortise would ${words} — choose a different height, or a smaller tenon.`;
+/** A planned mortise past the ONE tilt bound (`withinTiltBound`): the leg's lean is what to change. */
+export const apronMortiseTooSteep = (leg: string) => `${leg}'s mortise would tilt past 45° — reduce the leg's lean.`;
+/** One of the apron's own tenons with a fault (`rectTenonFaults`); `words` are `apronTenonWords`'. */
+export const apronTenonFaulted = (apron: string, words: string) =>
+  `${apron}'s tenon would ${words} — choose a shorter or smaller tenon.`;
+/** A leg linked to a mate (one Shape or definition) whose apron's OUTSIDE lies the other way in the shared frame, so one
+ *  shared mortise cannot sit toward both outsides (Amended (build) AT-SD10): a typed non-zero offset, or a mortise the plan
+ *  meets that a tenon is seated in through the mate. */
+export const apronLinkedOutsides = (leg: string, mate: string) =>
+  `${leg} is linked to ${mate}, and their aprons' outsides face opposite ways — use Offset 0, or unlink the legs.`;
+/** A mortise on the tenon's entry face that the planned one would meet but is not the same mortise (as `apronDifferentHoles`);
+ *  only when no tenon is seated in it through any user of its Shape (AT-SD10: else taken, or `apronLinkedOutsides`). */
+export const apronDifferentMortise = (leg: string) => `${leg} already has a different mortise there — remove it first.`;
+/** One line per part that received a mortise through its link (a Shape's other user, a definition's other placement). */
+export const apronMortiseLinkNote = (part: string) => `${part} got this mortise too, through its link.`;
+
+/** The `<words>` of a mortise fault. `meets` is told apart: another mortise, or a hole (`hole`). */
+export function apronMortiseWords(f: 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets', hole = false): string {
+  switch (f) {
+    case 'size': return 'have no size';
+    case 'tilt': return 'tilt past 45°';
+    case 'off-flat': return 'not lie wholly on the leg\'s face';
+    case 'breaks-out': return 'break out of the leg';
+    case 'meets': return hole ? 'meet a hole' : 'meet another mortise';
+  }
+}
+
+/** The `<words>` of a rectangular tenon fault. */
+export function apronTenonWords(f: 'size' | 'end' | 'length' | 'clear'): string {
+  switch (f) {
+    case 'size': return 'leave no shoulder';
+    case 'end': return 'sit on an end that has another joint';
+    case 'length': return 'meet the other tenon';
+    case 'clear': return 'run into another feature';
+  }
+}
