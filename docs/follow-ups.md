@@ -9389,7 +9389,7 @@ apron again.`; (5) the section: `Apron`, `Top`, `Width`, `Thickness`, `Dowels`, 
 apron`, `Fit the apron again`, and the Dowels field's refusal `Enter a whole number, 1 to 8`; (6) the bench line and Plans key of a bore
 entering through an end cut: `<d> dia × <depth> deep from the end cut` (`holeSizeText`).
 **Status:** open (copy review owed to the user).
-**Status:** CLOSED 2026-11-02: reviewed by Claude at the user's request. Five reworded: too few, the tilt bound (its own words, no "socket"), the apron's OWN bore fault (new `apronBoreFaulted`, a shallower-holes remedy), the closure sentence (names the parts first) and the turned apron ("delete it and add a new one"); everything else kept. Record: the spec's *Copy review (2026-11-02)* block.
+**Status:** CLOSED 2026-11-02: reviewed by Claude at the user's request. Five reworded: too few, the tilt bound (its own words, no "socket"), the apron's OWN bore fault (new `apronBoreFaulted`, a shallower-holes remedy), the closure sentence (names the parts first) and the turned apron ("delete it and add a new one"); everything else kept. Record: the spec's *Copy review (2026-11-02)* block. Deployed 2026-11-02 as `56116af9` (`index-FaAGWnSD.js`).
 
 **682. Refine does not keep a rake-free apron, and nothing keeps its dowel joint (spec §7's check, measured 2026-11-02).** A throwaway test
 built the square stool (rake 8°, splay 12°) and a rake-0 stool (splay 12°), four aprons each at the defaults through `apronPlan` (both
