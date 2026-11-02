@@ -11,7 +11,7 @@ import { holeRowsFor, sortHoleRows, worldHoles } from './holeWorld';
 import { boardHoles } from './holes';
 import { axisDimensions, boardExtents, toWorldOffset } from './geometry';
 import { miterCut, miterDegrees, taperCut } from './angleCuts';
-import { turnCandidates, alignedTo, linkByRole, mirrorCandidates } from './roleLinks';
+import { turnCandidates, alignedTo, followRows, linkByRole, mirrorCandidates } from './roleLinks';
 import { mirrorFeatures, mirrorInPlace } from './frames';
 import { chiralCurved } from './turnFixtures';
 import type { SloydDocument } from './types';
@@ -778,6 +778,23 @@ describe('hardware links in linkByRole (hardware-from-holes spec §6, Amended A5
     const doc = linkByRole(before, new Map([['A', 'side'], ['B', 'side']]));
     expect(doc.shapes).toHaveLength(1);
     expect(linkWorld(doc)).toEqual(linkWorld(before));
+  });
+
+  // fu 669: a linked row the candidate does not carry refuses the candidate (null), never keeps the old id, which would name
+  // another row of a permutation. Unreachable through turnCandidates (the per-row conversion equals the batch), so driven here
+  // with a candidate list missing the linked row; an unlinked row missing is no refusal.
+  it('followRows: a linked row not found refuses (null); found, it is remapped; an unlinked row missing is ignored', () => {
+    const a = panel('A', 0, ['r1', 'r2'], [{ type: 'S', count: 1, row: 'r1' }]);
+    const t: Board = { ...a, rotation: 180 };
+    const exact = new Set(worldHoles(a).flatMap((w) => [w.diameter, w.depth, w.pitch, w.offset.x, w.offset.y, w.offset.z]));
+    const all = holeRowsFor(t, worldHoles(a), exact);
+    if ('fault' in all) throw new Error('fixture');
+    const one = (id: string) => { const x = holeRowsFor(t, worldHoles({ ...a, holes: a.holes.filter((r) => r.id === id) }), exact); if ('fault' in x) throw new Error('fixture'); return x.rows[0]!; };
+    // r1 re-stored on the candidate as `n1`, r2 as `n2`.
+    expect(followRows(a, t, [{ id: 'n1', ...one('r1') }, { id: 'n2', ...one('r2') }], exact)).toEqual([{ type: 'S', count: 1, row: 'n1' }]);
+    expect(followRows(a, t, [{ id: 'n2', ...one('r2') }], exact)).toBeNull();          // the linked row is gone
+    expect(followRows(a, t, [{ id: 'n1', ...one('r1') }], exact)).toEqual([{ type: 'S', count: 1, row: 'n1' }]);
+    expect(all.rows).toHaveLength(2);
   });
 
   it('twins whose links name NON-corresponding rows do not link', () => {

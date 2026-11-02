@@ -1844,7 +1844,7 @@ describe('runRefine keeps box-jointed parts (box-joints spec §7)', () => {
     guard.mockImplementationOnce(() => 'Drawer left');
     const out = await go(client, doc);
     if ('refused' in out) throw new Error(out.refused.message);
-    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), DRAWER);
+    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), DRAWER, expect.any(Number));   // the re-ground's drop (fu 494)
     expect(out.joints).toEqual({ kept: 0, chosen: 0, dropped: 0, skipped: [], notes: [],
       notJoined: 'Joinery would have changed Drawer left, which Refine keeps as it is for its box joints, so the design comes back unjoined.' });
     // Unjoined: the case's joints are not re-applied; the drawer keeps its fingers.
@@ -1906,7 +1906,7 @@ describe('runRefine keeps box-jointed parts (box-joints spec §7)', () => {
     guard.mockImplementationOnce(() => 'Drawer 2 › Bottom');
     const out = await go(client, doc);
     if ('refused' in out) throw new Error(out.refused.message);
-    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), ASSEMBLY_FLAT);
+    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), ASSEMBLY_FLAT, expect.any(Number));   // the re-ground's drop (fu 494)
     expect(out.joints!.notJoined).toBe('Joinery would have changed Drawer 2 › Bottom, which Refine keeps as it is for its box joints, so the design comes back unjoined.');
     expect(drawerDef(out.doc)).toEqual(drawerDef(doc));
   });

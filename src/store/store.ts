@@ -1782,8 +1782,9 @@ export const useStore = create<StoreState>((set, get) => {
       // A lean never reaches them (splayed legs spec §3.4): it is in each part's OWN hand, so a mate across a mirror
       // would lower the target's world lean through its flip and write a different one to the same Shape (a
       // disagreeing edit); and a lean moves no min corner, so a mate has nothing to re-pivot. The target's own write
-      // into the Shape reaches every user, a removal (`lean: undefined`, sharedPatch) included.
-      const { lean: _lean, ...shared } = sharedPatch(patch);
+      // into the Shape reaches every user, a removal (`lean: undefined`, sharedPatch) included. `tenons` and `dovetails`
+      // are left out for the same reason (fu 505): each is in its part's own hand and moves no min corner.
+      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, ...shared } = sharedPatch(patch);
       const others = Object.keys(shared).length === 0 ? new Set<string>() : shapeMates(world, targets);
       // Through mapWorld (assemblies spec §5.1): patchBoard runs on WORLD parts,
       // and only what it changed is written back, position as a delta.
@@ -2798,6 +2799,13 @@ export const useStore = create<StoreState>((set, get) => {
       if (!stretcherOf(world0, rung)) return STRETCHER_NOT_A_STRETCHER;
       const plan = refitPlan(doc0, rungId);
       if (typeof plan === 'string') return plan;
+      // Before edit(), as Add stretcher (fu 508, 664): a socket the re-fit MOVES into a dovetail or finger zone refuses; a row it
+      // leaves where it was (one already in a zone: a kept state) is not judged again.
+      for (const l of plan.legs) {
+        const leg = world0.find((b) => b.id === l.id)!;
+        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes));
+        if (zone) return zone;
+      }
       const patches = new Map(plan.rungs.map((r) => [r.id, r.patch]));
       const holes = new Map(plan.legs.map((l) => [l.id, l.holes]));
       // Inv 4: refitPlan returns a full plan for a fitted rung (every value the stored one, new arrays), so a part whose

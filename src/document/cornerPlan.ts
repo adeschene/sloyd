@@ -135,6 +135,8 @@ export interface CornerCopy<F extends string> {
  * second.
  * - `featureOf`: the first feature a part may not carry for this kind, or null (joints on featured parts spec §4.1: a lean,
  *   a round tenon or the other corner kind; angle cuts, curves, profiles and bands are judged by `notClear` instead).
+ * - `jointedDims`: the dimensions of this kind's joints STORED on a part (dovetails' `dim`, finger sets' `dim`), read by step
+ *   3's three-way refusal (fu 509); the other kind's joints are `featureOf`'s (step 4).
  * - `removeAt`: remove this kind's existing joint at one end (before the end moves).
  * - `planCorner`: the corner's plan, or a refusal sentence. Called after every end has moved, once per corner in corner
  *   order, each followed at once by `addAt` for side 0 then side 1. `nameOf` gives a world part's display name.
@@ -177,6 +179,7 @@ export interface CornerCopy<F extends string> {
 export interface JointKind<P, F extends string = string> {
   copy: CornerCopy<F>;
   featureOf(b: Board): F | null;
+  jointedDims(b: Board): Dimension[];
   removeAt(b: Board, d: Dimension, end: CutFrom): void;
   planCorner(c: Corner, ops: [EndOp, EndOp], doc: SloydDocument, nameOf: (b: Board) => string): P | string;
   addAt(b: Board, op: EndOp, end: CutFrom, plan: P, side: 0 | 1, flips: EndFlips): void;
@@ -396,7 +399,8 @@ function shapeFields(s: Shape): Omit<Shape, 'id'> {
  *    lipped fronts spec §3.5: nothing else, so a flush part taller than the other still refuses). For a kind with
  *    `unevenCorners` (uneven corners spec §3.1) a span CONTAINING the other (each end inside to 1e-9) is no refusal: the
  *    corner is uneven (`Corner.uneven`); only a staggered pair refuses (`copy.staggered`). Then one end in two corners, then
- *    a part jointed at ends of two different dimensions (no three-way corners).
+ *    a part jointed at ends of two different dimensions, or at a dimension other than one its STORED joints of this kind
+ *    are on (`kind.jointedDims`, fu 509; no three-way corners).
  *    (A candidate end with a stored lip is judged `lip` back from its face: `kind.storedLip`.)
  * 3a. Per corner, then per side (0, 1), the kind's `inset` then its `outset` when it has them (a string refuses); then per
  *    corner the kind's `jLips` (a string refuses); then, once, the kind's `agree` over every corner (a string refuses). All
@@ -488,6 +492,10 @@ export function planCorners<P, F extends string>(
   }
   for (const b of jointed) {
     if (new Set(endsOf.get(b.id)!.map((e) => e.k)).size > 1) return copy.threeWay(nameOf(b));
+    // Also beside a joint of this kind ALREADY stored on another dimension (fu 509): the check above reads only this
+    // action's corners, so a second action could joint a part's other dimension. A re-plan on the same one is untouched.
+    const d = axisDimensions(b)[endsOf.get(b.id)![0]!.k]!;
+    if (kind.jointedDims(b).some((x) => x !== d)) return copy.threeWay(nameOf(b));
   }
 
   // 3a. The kind's insets (half-blind spec §3.1) and outsets (lipped fronts spec §3.1), then its agreement, all decided

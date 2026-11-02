@@ -1,3 +1,4 @@
+import { mirrorDim } from '../document/frames';
 import { worldParts } from '../document/tree';
 import { ARCH } from '../document/curveFixtures';
 import { sameCurve } from '../document/curves';
@@ -3528,6 +3529,29 @@ describe('a lean through the store\'s world edit (splayed legs spec §3.4)', () 
     expect(() => s().updateBoard('c', { lean: { ...LEAN, x: 0.2 } })).not.toThrow();
     expect(shape().lean).toEqual({ ...LEAN, x: 0.2 });
     expect(occ('b').lean).toEqual({ ...LEAN, x: -0.2 });
+  });
+
+  // fu 505: `tenons` is excluded from the shape-mate patch as `lean` is (inv 45). A FLAT rail, so the mirror runs along
+  // length and flips each tenon's end (an upright leg's mirror runs along width and flips nothing: the test could not fail).
+  it('updateBoard with a tenons patch on a mirrored link does not throw; each user reads the stored list in its own hand', () => {
+    const { id: _id, name: _name, position: _p, rotation: _r, ...shared } = createBoard({ name: 'Rail', length: 20, width: 1.5, thickness: 1.5 });
+    s().replaceDocument({
+      ...createDocument('Tenons'),
+      shapes: [{ id: 's1', ...shared } as Shape],
+      boards: [
+        { id: 'a', name: 'Rail L', position: [0, 0, 0], rotation: 0, shape: 's1' },
+        { id: 'b', name: 'Rail R', position: [30, 0, 0], rotation: 0, shape: 's1', mirrored: true },
+      ],
+    });
+    expect(mirrorDim(occ('b'))).toBe('length');
+    const T = [{ id: 't1', end: 'min' as const, diameter: 0.75, length: 1 }];
+    expect(() => s().updateBoard('b', { tenons: T })).not.toThrow();
+    expect(occ('b').tenons).toEqual(T);
+    expect(shape().tenons).toEqual([{ ...T[0]!, end: 'max' }]);
+    expect(occ('a').tenons).toEqual(shape().tenons);
+    expect(() => s().updateBoard('a', { tenons: [{ ...T[0]!, diameter: 0.5 }] })).not.toThrow();
+    expect(shape().tenons).toEqual([{ ...T[0]!, diameter: 0.5 }]);
+    expect(occ('b').tenons).toEqual([{ ...T[0]!, diameter: 0.5, end: 'max' }]);
   });
 
   it('untouched lean is the same object: a rename on the mirrored user writes nothing to the Shape', () => {

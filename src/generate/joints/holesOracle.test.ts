@@ -353,6 +353,8 @@ function breaches(input: FlatDocument, { label, out }: Run): string[] {
     //    moves every hole by one rigid offset, so no hole slides in its wood.
     const worldHoles = (b: Board) => holesOf(b).map((h) => worldBox(b, holeRegion(h)));
     const w0 = worldHoles(before);
+    // fu 494: `drop` is the exact drop applied (signed); `lowered` reports it when it lowered (0 otherwise).
+    expect(out.lowered).toBe(Math.max(0, out.drop));
     const w1 = worldHoles(after).map((w) => ({ min: [w.min[0]!, w.min[1]! + out.lowered, w.min[2]!], max: [w.max[0]!, w.max[1]! + out.lowered, w.max[2]!] }));
     const offset = moved.has(after.name) && w0.length > 0 ? [0, 1, 2].map((k) => w1[0]!.min[k]! - w0[0]!.min[k]!) : [0, 0, 0];
     w0.forEach((w, j) => {

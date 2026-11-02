@@ -3,7 +3,7 @@ import type { Board, CutFrom, Dimension, Dovetail } from './types';
 import { DOVETAIL_COUNT_MAX, carriesJLips, dovetailJLips, dovetailSpan, dovetailTailWidth, jointLineOf } from './dovetailModel';
 import { formatLength, type Units } from '../units/length';
 import type { ClearKind } from './jointClear';
-import { CLEAR_WORDS, clearWordCapital } from './cornerText';
+import { CLEAR_WORDS, clearWordCapital, type OverlapKind } from './cornerText';
 
 /**
  * The through dovetails' copy (dovetails spec §3, §4, §6, §7; plan Global Constraints, verbatim): the ONE home of every
@@ -164,7 +164,7 @@ export const dovetailMoveClear = (part: string) => `${part} has dovetails at tha
 /** A feature a LATER edit (a resize, a stretch) brought into a dovetailed end's zone: KEPT, and noted in the part's Dovetails
  *  section (joints on featured parts spec §4.2; `jointOverlap.ts`; copy draft, copy review owed). A J strip's is its lipped
  *  entry's `dim` and `end`. */
-export const dovetailOverlapNote = (f: ClearKind, dim: Dimension, end: CutFrom) => `${clearWordCapital(f)} reaches the dovetails at the ${dim} ${end} end.`;
+export const dovetailOverlapNote = (f: OverlapKind, dim: Dimension, end: CutFrom) => `${clearWordCapital(f)} reaches the dovetails at the ${dim} ${end} end.`;
 /** Add joinery's skip (or refusal) reason for a site that would resize, trim or move a dovetailed part (spec §7). */
 export const dovetailedLeftAlone = (part: string) => `${part} has dovetails, so joinery leaves its size and place alone`;
 /** Refine's refusal when a kept assembly with dovetails (and no box joints) has a part linked outside it (spec §7; the

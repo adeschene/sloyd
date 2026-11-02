@@ -52,9 +52,10 @@ export function firstBrokenSet(before: readonly Board[], after: readonly Board[]
  * `original` had it: its recognised finger sets, its dovetails, its size, its world position or its cuts (as a set, ids
  * ignored) differ, or it is gone.
  * Null when every one is kept. A joined Refine checks its re-join with this (box-joints spec §7, inv 41: a conflicting
- * result comes back UNJOINED).
+ * result comes back UNJOINED). `drop` (fu 494) is the re-ground's uniform Y drop (`JoinResult.drop`): a kept part moved by
+ * exactly it (to 1e-9: a computed difference, inv 22) is unchanged; X and Z, and everything else, stay exact.
  */
-export function changedBoxJointed(original: SloydDocument, joined: SloydDocument, names: readonly string[]): string | null {
+export function changedBoxJointed(original: SloydDocument, joined: SloydDocument, names: readonly string[], drop = 0): string | null {
   const a = new Map(flatDocument(original).boards.map((b) => [b.name, b]));
   const b = new Map(flatDocument(joined).boards.map((x) => [x.name, x]));
   for (const n of names) {
@@ -62,7 +63,8 @@ export function changedBoxJointed(original: SloydDocument, joined: SloydDocument
     const q = b.get(n);
     if (!p) continue;
     if (!q || setsKey(p) !== setsKey(q) || dovetailsKey(p) !== dovetailsKey(q) || p.length !== q.length || p.width !== q.width || p.thickness !== q.thickness ||
-      p.position.some((v, k) => v !== q.position[k]) || !sameCutSet(p.cuts, q.cuts)) return n;
+      p.position[0] !== q.position[0] || p.position[2] !== q.position[2] || Math.abs(p.position[1] - drop - q.position[1]) > 1e-9
+      || !sameCutSet(p.cuts, q.cuts)) return n;
   }
   return null;
 }

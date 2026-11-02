@@ -24,6 +24,9 @@ export interface JoinResult<D extends SloydDocument = FlatDocument> {
   trimmed: string[];
   /** How far the re-ground dropped the whole piece; 0 when it did not run or dropped nothing. */
   lowered: number;
+  /** The exact Y drop the re-ground applied to EVERY part (signed: negative lifts), 0 when it did not run (fu 494): a joined
+   *  Refine's guard (`changedBoxJointed`) adds it back before comparing a kept part's position. */
+  drop: number;
   sizeBefore: V3;
   sizeAfter: V3;
 }
@@ -351,15 +354,16 @@ export function applyJoints(doc: FlatDocument, sites: Site[], choices: JointChoi
   // floor, lower everything back onto it (spec §4.7).
   const lowest = (bs: Board[]) => Math.min(...bs.map((b) => boxOf(b).min[1]));
   let lowered = 0;
+  let drop = 0;
   if (doc.boards.length > 0 && lowest(doc.boards) <= TOUCH) {
-    const drop = lowest(boards);
+    drop = lowest(boards);
     for (const b of boards) b.position[1] -= drop;
     if (Math.abs(drop) > 1e-9) lowered = Math.max(0, drop);
   }
   const out = migrateDocument({ ...doc, version: CURRENT_VERSION, boards });
   return {
     doc: flatDocument(out), applied, skipped,
-    moved: [...moved], trimmed: [...trimmed], lowered,
+    moved: [...moved], trimmed: [...trimmed], lowered, drop,
     sizeBefore: overall(doc.boards), sizeAfter: overall(worldParts(out)),
   };
 }

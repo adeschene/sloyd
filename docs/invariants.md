@@ -575,8 +575,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `face` exact, and `square` since schema 25, inv 59, as `lowerLean` does; `groupSignature` appends `,square` only when present, so
     `writeBackFlat` splits a Shape whose users differ only in `square`; absent equals only absent); `sharedOf` and `sharedPatch` copy it (a removal stays `{ lean: undefined }`, key
     present — inv 46's removal convention); `resolveBoard` gives each user a FRESH `{ ...lean }`, flipped for a mirrored user;
-    `groupSignature` carries its value form. A shape-mate's patch never carries `lean` (mates exist only to re-pivot posture; each
-    would lower the target's world lean through its own flip and the edits would disagree). `setLean` and `levelEnds` write a Shape's
+    `groupSignature` carries its value form. A shape-mate's patch never carries `lean`, `tenons` or `dovetails` (mates exist only to
+    re-pivot posture; each would lower the target's world value through its own flip and the edits would disagree; `tenons` and
+    `dovetails` joined `lean` 2026-11-02, fu 505 — the other flip-carrying feature keys are fu 672). `setLean` and `levelEnds` write a Shape's
     lean, length and angle cuts ONCE, through the first selected (or the clicked) user.
     **`tenons` is SHARED** (round tenons spec §3.1, inv 58; an optional list, so excluded from `_sharedPrimitives`' primitive check):
     four linked legs share one tenon list, stored once on the Shape, a FRESH copy per user (`copyTenon`). Never stored empty:
@@ -1405,7 +1406,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the old and new lean are both TURNED, and a Set change on a holed part is refused when it would turn the part
       (`Changing how this leg is set would turn it about its length and move its holes — remove the holes first.`). `setLean` and `levelEnds` return null and do nothing while `gesturing`
       or exploded (inv 47; no copy). A shape-mate's patch never carries `lean` (each mate would lower the target's world lean through
-      its own flip and the write would disagree). A leaning part takes hole rows like any other (angled holes §7; the
+      its own flip and the write would disagree; nor `tenons` or `dovetails`, fu 505, inv 45). A leaning part takes hole rows like any other (angled holes §7; the
       row is in the part's own frame), and a posture change on a leaning part is refused in `postureRefusal` (`Clear the lean first — only
       an upright part can lean.`), the one decider the store and the Posture field share.
     - **A resize keeps the pivot** (`pivotKeptPosition` in `patchBoard`, when the part leans and a dimension or the turn changes; an
@@ -1889,8 +1890,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         recognition (fu 658).
       - **A feature a later edit brings into a finger zone is KEPT** (a resize, a stretch), its geometry the intersection, and noted
         in Properties' Cuts section (`BoxJointOverlapNotes`, `boxOverlapNotes`: `<Feature> reaches the box joints at the <dim> <end>
-        end.`); a re-plan over it refuses (JF-SD3). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
-        a box-jointed part stays allowed (fu 662). The two orders give the same document or both refuse, pinned (fu 663, closed: arches,
+        end.`; since fu 506, 2026-11-02, a hole row and a stock-removing cut too, `A hole` / `A cut`, judged by the store's own add-time
+        tests per zone — `holeTouchesBox`, `meetsRegion` over `clippedRegion` with the set's OWN cuts and `cutRunsThrough` by the set's
+        depth exempt); a re-plan over it refuses (JF-SD3). Joinery, Refine and Repair are unchanged (`cornerJointed`); a joinery pocket INTO
+        a box-jointed part stays allowed (fu 662). Fit the stretcher again refuses a socket it MOVES into a finger zone (fu 664), as Add
+        stretcher does; a row it leaves where it was is not judged again. **Three-way, stored (fu 509, the user's ruling 2026-11-02):** step
+        3 of `planCorners` also refuses (`copy.threeWay`) a part whose STORED joints of the kind (`JointKind.jointedDims`: finger sets'
+        or dovetails' `dim`) are on a dimension other than this action's corner — before, the check read only the selection's corners,
+        so a second action could joint a part's other dimension (reachable for both kinds; a dovetailed one then reported overlaps).
+        A project already in that state is left as it is, and now refuses a re-plan on either dimension. The two orders give the same document or both refuse, pinned (fu 663, closed: arches,
         an end miter, solid edging and a profile at a moved end, an uneven corner's plain margin). Follow-ups 486 (narrowed), 656–664.
     **Headed parts widen the joined-Refine allowance (counterbores, schema 30):** a joined Refine is allowed when only corner-jointed and/or
     headed parts are kept, under the same guards: a NEW site touching a kept part is fixed as BUTT, a RECORDED joint stays as recorded, and
@@ -2354,7 +2362,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       - **Kept overlaps:** a feature a later edit (a resize, a stretch) brings into a zone is KEPT, never clamped, its geometry the
         intersection, and the part's Dovetails section notes it (`dovetailOverlapNotes`, `jointOverlap.ts`, a leaf: one line per feature
         per jointed end, judged zone by zone, a J strip's line deduped onto its entry's `dim`/`end`, a pathless swept profile at every
-        end; `<Feature> reaches the dovetails at the <dim> <end> end.`, `dovetailOverlapNote`; computed in a memo, never a selector). The
+        end; `<Feature> reaches the dovetails at the <dim> <end> end.`, `dovetailOverlapNote`; computed in a memo, never a selector).
+        Since fu 506 (2026-11-02; a Properties resize reached it, Stretch moves a feature with its side) a hole row and a stock-removing
+        cut are noted the same way (`A hole` / `A cut`, the user's ruling), judged per zone as the store judges an add: `holeTouchesBox`;
+        `meetsRegion` over `clippedRegion` with `cutRunsThrough` by the entry's RUN (`dovetailRun`) exempt, a J strip exempting nothing.
+        Fit the stretcher again refuses a socket it MOVES into a dovetail zone (fu 508), as Add stretcher does. **Three-way, stored**
+        (fu 509): inv 61's clause, the dovetail kind's `jointedDims` reading `dovetailsOf(b)`'s `dim`. The
         readers on a kept overlap: edges on the surface, watertight, the drawings (every drawn segment on the part's edges) and the cut
         list (the curve's line and the dovetail's).
       - **Readers unchanged, one case pinned at each** (`featuredJoints.readers.test.ts`): the checks (a dovetailed and a box-jointed chest,
