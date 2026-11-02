@@ -342,7 +342,8 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
 }
 
 /** The mortises that are DRAWN: all of them (spec §3.4: a faulted mortise is still drawn, a hole's rule). Whether one seats
- *  a tenon is the joint's question (`size`, `tilt` and `breaks-out` free), not this list's. */
+ *  a tenon is the joint's question (`mortiseJoints.ts` `seatedInMortise`: no fault at all, judged with the document's band
+ *  types), not this list's. */
 export function builtMortises(b: Pick<Board, 'mortises'>): readonly Mortise[] {
   return mortisesOf(b);
 }

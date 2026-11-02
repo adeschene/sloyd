@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { worldParts } from './tree';
 import { describe, expect, it } from 'vitest';
-import { checkDesign, faceContacts, partMass, rejectedViolations, TOUCH } from './designCheck';
+import { checkDesign, contactRegions, faceContacts, partMass, rejectedViolations, TOUCH } from './designCheck';
 import type { DesignLimits } from './designCheck';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
 import workbenchRaw from './fixtures/simple-workbench.sloyd?raw';
@@ -761,5 +761,36 @@ describe('tenon-free stools: check results unchanged (round tenons Review Focus 
   ] as const)('%s', (_name, make, pinned) => {
     const v = checkDesign(flatDocument(migrateDocument(make())), NO_LIMITS);
     expect([v.map((x) => `${x.kind}:${x.parts.join(',')}`).join(' | '), sha(v)]).toEqual(pinned);
+  });
+});
+
+describe('a rect tenon\'s wood, cheeks and shoulder waste are never a contact (apron tenons §5.1, inv 38)', () => {
+  // An on-edge rail (X = length 10, Y = width 3, Z = thickness 3/4) with a 1" square-shouldered tenon at its max end.
+  const tenon = { id: 't', end: 'max' as const, length: 1, width: 0.5, widthFrom: 'min' as const, widthInset: 1.25, thickness: 0.5, thicknessFrom: 'min' as const, thicknessInset: 0.125 };
+  const railAt = (y: number): Board => ({ ...createBoard({ name: 'Rail', posture: 'on-edge', rotation: 0, length: 10, width: 3, thickness: 0.75, position: [0, y, 0] }), rectTenons: [tenon] });
+  const flat = (...boards: Board[]) => flatDocument(migrateDocument({ ...createDocument('T'), boards }));
+  const names = (doc: FlatDocument) => checkDesign(doc, NO_LIMITS).map((v) => `${v.kind}:${v.parts.join(',')}`);
+
+  it('contactRegions stop at the shoulder, whether or not the tenon is seated', () => {
+    const rs = contactRegions(railAt(0));
+    expect(rs.length).toBeGreaterThan(0);
+    expect(Math.max(...rs.map((r) => r.length[1]))).toBe(9);
+    expect(Math.min(...rs.map((r) => r.length[0]))).toBe(0);
+  });
+
+  it('a rail whose only floor contact is under its cheek waste is not on the floor', () => {
+    // The rail at y 1; a block on the floor under x 9.25..9.75 (past the shoulder), its top at y 1: only the waste's box
+    // would rest on it.
+    const block = box('Block', [9.25, 0, 0], [0.5, 1, 0.75]);
+    expect(names(flat(railAt(1), block))).toEqual(['unsupported:Rail']);
+    // The same block under the shoulder's side of the rail grounds it (and it tips off its one support).
+    expect(names(flat(railAt(1), box('Block', [8.25, 0, 0], [0.5, 1, 0.75])))).toEqual(['tips:']);
+  });
+
+  it('an unleaned post standing only on a foot rect tenon\'s tip is not on the floor', () => {
+    const post = createBoard({ name: 'Post', posture: 'upright', length: 20, width: 1.5, thickness: 1.5, position: [0, 0, 0] });
+    const foot = { ...post, rectTenons: [{ ...tenon, end: 'min' as const, widthInset: 0.5, thicknessInset: 0.5 }] };
+    expect(names(flat(post))).toEqual([]);
+    expect(names(flat(foot))).toEqual(['unsupported:Post']);
   });
 });

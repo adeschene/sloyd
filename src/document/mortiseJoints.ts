@@ -1,0 +1,156 @@
+import type { BandType, Board, FlatDocument, Mortise, RectTenon } from './types';
+import type { V3 } from './angleCuts';
+import { clipConvex, type BodyFace } from './bodies';
+import { builtRectTenons, rectTenonCorners, sameRectTenon, shoulderPlane } from './rectTenons';
+import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { toWorld } from './snapPoints';
+import { TOUCH } from './checkTolerances';
+
+/**
+ * The MORTISE-AND-TENON joint (apron tenons spec §5.1, invs 38, 39): which rectangular tenons sit in which mortises,
+ * structurally, in the WORLD (`worldParts` entries, the lean composed, inv 57 R1). The design checks read it beside the
+ * round tenon's joint (`tenonJoints.ts`) and the dowel joint (`dowelJoints.ts`): a seated rect tenon's wood is not measured
+ * against its mortise's part (overlap, `withoutRectTenon`), and ONE seated tenon joins its two parts (held clause (d) and
+ * `groundedSet`'s `joint`), since a rectangular tenon resists turning, which one dowel does not.
+ *
+ * The THIRD exception to "holes are ignored by every check" (inv 38): a part's bodies stay mortise-free (inv 50's rule for
+ * hole-like features), so a mortise never decides an overlap, a contact, the footprint or the weight — except that a mortise
+ * a seated tenon fills makes that tenon a joint.
+ *
+ * Every world point and direction comes from `toWorld` (points, and differences of points for directions and planes), never
+ * a hand-transformed normal: `toWorld` composes the lean (an affine map), so a plane through three mapped points is the
+ * mapped plane. Comparisons at 1e-9 (directions, sizes) and at `TOUCH` (the centre line, the shoulder on the face, the
+ * length against the depth: the checks' own contact tolerance).
+ */
+
+export interface MortiseJoint {
+  /** The part with the tenon (board index). */
+  tenonPart: number;
+  tenon: string;
+  /** The part with the mortise. */
+  mortisePart: number;
+  mortise: string;
+}
+
+const EPS = 1e-9;
+type P = readonly number[];
+const sub = (a: P, b: P): V3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
+const add = (a: P, b: P): V3 => [a[0]! + b[0]!, a[1]! + b[1]!, a[2]! + b[2]!];
+const dot = (a: P, b: P) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+const cross = (a: P, b: P): V3 => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+const norm = (a: P) => Math.hypot(a[0]!, a[1]!, a[2]!);
+const unit = (a: P): V3 => { const l = norm(a); return [a[0]! / l, a[1]! / l, a[2]! / l]; };
+/** Unit vectors parallel (either sense), to 1e-9. */
+const parallel = (a: P, b: P) => norm(cross(a, b)) <= EPS;
+
+/** A board-local point `[length, width, thickness]` in the world. */
+const world = (b: Board, p: P) => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+/** A board-local direction `v` at local point `p`, in the world, unit. */
+const worldDir = (b: Board, p: P, v: P): V3 => unit(sub(world(b, add(p, v)), world(b, p)));
+/** The unit normal of the world plane through three board-local points (sense unspecified). */
+const planeNormal = (b: Board, p0: P, p1: P, p3: P): V3 => {
+  const w0 = world(b, p0);
+  return unit(cross(sub(world(b, p1), w0), sub(world(b, p3), w0)));
+};
+
+/**
+ * Whether rect tenon `t` of world part `a` is SEATED in mortise `m` of world part `b` (spec §5.1), all in the world:
+ * 1. both are built and unfaulted: `t` among `builtRectTenons(a)`; `m` with no fault at all (`mortiseFaults`, judged with
+ *    the document's `bandTypes` when given, so a banded part is not wrongly unseated; without them any band faults, the
+ *    conservative rule) — a faulted mortise holds nothing;
+ * 2. the tenon's axis runs ALONG the mortise's axis — parallel to 1e-9 AND the same sense (the tenon's outward direction
+ *    into the mortise; a mortise entered from behind is no seat);
+ * 3. the sections' edges are parallel and the sizes equal, each to 1e-9: the tenon's width edge along one mortise edge and
+ *    its thickness edge along the other, with the matching sizes (`width = long`, `thickness = short`, or the turned pairing
+ *    when the edges lie that way: geometrically the same rectangle);
+ * 4. the tenon's centre line is the mortise's axis, within `TOUCH` (the shoulder's section centre from the axis line);
+ * 5. the shoulder plane IS the mortise's face plane: the normals parallel (1e-9), the shoulder's section centre within
+ *    `TOUCH` of the face plane;
+ * 6. `length ≤ depth + TOUCH` (both along the one axis: the tenon's every length line runs `length`, the mortise's every
+ *    corner line `depth`).
+ */
+export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes?: readonly BandType[]): boolean {
+  if (a === b || a.id === b.id) return false;
+  if (!builtRectTenons(a).some((x) => x === t || (x.id === t.id && sameRectTenon(x, t)))) return false;
+  if (t.length > m.depth + TOUCH) return false;
+  if (mortiseFaults(b, m, bandTypes).length > 0) return false;
+  const sh = rectTenonCorners(a, t);
+  if (sh.length < 4) return false;
+  const [s0, s1, s2, s3] = sh as [V3, V3, V3, V3];
+  const c: V3 = [(s0[0] + s1[0] + s2[0] + s3[0]) / 4, (s0[1] + s1[1] + s2[1] + s3[1]) / 4, (s0[2] + s1[2] + s2[2] + s3[2]) / 4];
+  const out = worldDir(a, c, [t.end === 'max' ? 1 : -1, 0, 0]);
+  const fr = mortiseFrame(b, m);
+  const axis = worldDir(b, fr.centre, fr.axis);
+  if (!parallel(out, axis) || dot(out, axis) <= 0) return false;
+
+  const tw = worldDir(a, c, [0, 1, 0]);
+  const tt = worldDir(a, c, [0, 0, 1]);
+  const long = worldDir(b, fr.centre, fr.long);
+  const short = worldDir(b, fr.centre, fr.short);
+  const same = (x: number, y: number) => Math.abs(x - y) <= EPS;
+  const matched = (parallel(tw, long) && parallel(tt, short) && same(t.width, m.long) && same(t.thickness, m.short))
+    || (parallel(tw, short) && parallel(tt, long) && same(t.width, m.short) && same(t.thickness, m.long));
+  if (!matched) return false;
+
+  const cw = world(a, c);
+  const mc = world(b, fr.centre);
+  const d = sub(cw, mc);
+  const along = dot(d, axis);
+  if (norm([d[0] - along * axis[0], d[1] - along * axis[1], d[2] - along * axis[2]]) > TOUCH) return false;
+
+  const face = planeNormal(b, fr.mouth[0], fr.mouth[1], fr.mouth[3]);
+  const shoulder = planeNormal(a, s0, s1, s3);
+  if (!parallel(face, shoulder)) return false;
+  return Math.abs(dot(face, d)) <= TOUCH;
+}
+
+/**
+ * Every seated rect tenon in `doc` (spec §5.1), in one pass in world order: each part's built tenons (`builtRectTenons`),
+ * each matched against every OTHER part's mortises in world order, stored order within a part; the first match wins, one
+ * joint per tenon (as `tenonJoints`) and one per mortise (a mortise already taken seats no second tenon). The mortises are
+ * judged with the document's band types. Board indices into `doc.boards`. Empty for a document with no built rect tenon or
+ * no mortise (one scan each).
+ */
+export function mortiseJoints(doc: FlatDocument): MortiseJoint[] {
+  const out: MortiseJoint[] = [];
+  if (!doc.boards.some((b) => b.mortises !== undefined && b.mortises.length > 0)) return out;
+  const taken = new Set<string>();
+  doc.boards.forEach((a, i) => {
+    for (const t of builtRectTenons(a)) {
+      find: for (let j = 0; j < doc.boards.length; j += 1) {
+        if (j === i) continue;
+        const b = doc.boards[j]!;
+        for (const m of mortisesOf(b)) {
+          const key = `${j}\u0000${m.id}`;
+          if (taken.has(key)) continue;
+          if (seatedInMortise(a, t, b, m, doc.bandTypes)) {
+            out.push({ tenonPart: i, tenon: t.id, mortisePart: j, mortise: m.id });
+            taken.add(key);
+            break find;
+          }
+        }
+      }
+    }
+  });
+  return out;
+}
+
+/**
+ * `b`'s world bodies (`worldBodyFaces`) clipped to rect tenon `t`'s shoulder plane's kept half-space (`shoulderPlane`, the
+ * side the main stock keeps; oblique on a mitred end). Exactly the wood that is not the tenon: past the shoulder there is
+ * nothing but the tenon (any other feature there is a `clear` fault, and a faulted tenon builds nothing). The world plane
+ * passes through the shoulder's outer corners (`rectTenonCorners`, mapped by `toWorld`), its sense taken from a mapped
+ * point on the kept side. A body clipped away entirely (fewer than 4 faces left) is dropped. `t` must build.
+ */
+export function withoutRectTenon(faces: BodyFace[][], b: Board, t: RectTenon): BodyFace[][] {
+  const sh = shoulderPlane(b, t);
+  const corners = rectTenonCorners(b, t);
+  if (!sh || corners.length < 12) return faces;
+  const [p0, p1, , p3] = corners.slice(8, 12) as [V3, V3, V3, V3];
+  let n = planeNormal(b, p0, p1, p3);
+  const w0 = world(b, p0);
+  // A local point on the kept side: off the shoulder corner along the local normal (n·x + d grows along n).
+  if (dot(n, sub(world(b, add(p0, sh.n)), w0)) < 0) n = [0 - n[0], 0 - n[1], 0 - n[2]];
+  const h = { n, d: -dot(n, w0) };
+  return faces.map((body) => clipConvex(body, h)).filter((body) => body.length >= 4);
+}

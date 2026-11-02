@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { checkDesign, type DesignLimits } from './designCheck';
 import { dowelJoints } from './dowelJoints';
+import { mortiseJoints } from './mortiseJoints';
 import { createBoard, createDocument, flatDocument, migrateDocument, worldParts } from './document';
 import type { FlatDocument } from './document';
 import type { Board } from './types';
@@ -108,5 +109,32 @@ describe('dowel-free check results unchanged (aprons §5.1)', () => {
     const docs = cases.map(([make]) => make());
     for (const d of docs) expect(dowelJoints(d)).toEqual([]);
     expect(sha(cases.map(([, limits, display], k) => run(docs[k]!, limits, display)))).toBe('fd734b45bfa9ee15');
+  });
+});
+
+describe('rect-tenon-free check results unchanged (apron tenons §5.1)', () => {
+  // Two unleaned posts, each mortised on its inner face, with a plain on-edge rail (no tenons) from Post A's face 1/2" into
+  // Post B (an overlap, measured on boxes): mortises but no rect tenon. Captured on the tree BEFORE Task 5 touched `designCheck.ts`. Never
+  // re-capture to make this pass.
+  const mortisedOnly = (): FlatDocument => {
+    const m = { id: 'ma', face: 'width' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 11.5, acrossFrom: 'min' as const, inset: 0.75, long: 0.5, short: 0.5, depth: 1.0625 };
+    const post = (name: string, x: number, mortises: Board['mortises']): Board =>
+      ({ ...createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, -0.75] }), mortises });
+    const rail = createBoard({ name: 'Rail', posture: 'on-edge', rotation: 0, length: 11, width: 3, thickness: 0.75, position: [-5.25, 10, -0.375] });
+    return flatDocument(migrateDocument({ ...createDocument('T'), boards: [post('Post A', -6, [m]), post('Post B', 6, [{ ...m, id: 'mb', from: 'min' }]), rail] }));
+  };
+  it('the eight lean-free fixtures and a mortised-only frame: no mortise joint, and the violations identical', () => {
+    const cases: [() => FlatDocument, DesignLimits, Units | undefined][] = [
+      [shakerPlain, NO_LIMITS, undefined], [shakerJoined, NO_LIMITS, undefined], [workbench, NO_LIMITS, undefined],
+      [workbench, { width: 10, depth: 10, height: 10, maxParts: 3 }, MM], [mixed, NO_LIMITS, undefined],
+      [mixed, { width: 20, depth: 20, height: 20, maxParts: 5 }, MM], [tipping, NO_LIMITS, undefined], [tipping, NO_LIMITS, MM],
+    ];
+    const docs = cases.map(([make]) => make());
+    for (const d of docs) expect(mortiseJoints(d)).toEqual([]);
+    expect(sha(cases.map(([, limits, display], k) => run(docs[k]!, limits, display)))).toBe('fd734b45bfa9ee15');
+    const framed = mortisedOnly();
+    expect(framed.boards.map((b) => b.mortises?.length ?? 0)).toEqual([1, 1, 0]);
+    expect(mortiseJoints(framed)).toEqual([]);
+    expect(sha(run(framed))).toBe('aafabce854fce6b6');
   });
 });
