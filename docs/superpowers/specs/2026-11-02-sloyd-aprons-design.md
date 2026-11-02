@@ -412,6 +412,13 @@ what was built and what it costs if the call is wrong.
   record placements were ruled too: the invariants text for inv 38's second exception (Task 3) and the module-map entries for every new
   file (Task 4) land in the records (Task 9), and the `→ units` entry for `apronText.ts` (Task 9), which the brief placed in CLAUDE.md,
   lands in `docs/module-map.md` ("The `→ units` edge, file by file"), where that list lives (CLAUDE.md only points there) — both done in this commit. *Cost:* none.
+- **AP-R18 (final fix wave) — Fit refuses two LINKED aprons in one closure that plan different shared values.** Before any write,
+  each member's patch is lowered ALONE into its Shape (the write-back's own lowering); two users of one Shape whose `length`,
+  `angleCuts` or `holes` differ (1e-9, ids not compared) refuse with `apronClosureDisagrees` (both named); agreeing ones write the Shape
+  once (the later member's patch carries `position` only). Before it, Fit threw `applyWorldEdits: disagreeing edits to shape`. On raked
+  legs a linked front/back pair never agrees (their compound end miters' `across.from` mirrors); on plumb legs it does. The stretchers'
+  `refitPlan` had the same gap (it threw in the store, or silently gave one linked rung the other's length) and takes the same check
+  with `stretcherClosureDisagrees`. *Cost if wrong:* a refusal where planning once per Shape could have succeeded.
 
 **Spec §7's check (Task 9, measured):** on the square stool all four aprons are kept exactly, through `hasCompoundCut` (their tiny
 `across`); on a rake-0 stool none is: they are described to the model with their miters (or none) and dowel rows, and nothing keeps

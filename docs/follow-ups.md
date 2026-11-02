@@ -11,7 +11,7 @@ Ordered by what I would actually do first.
 
 Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first); record-only 495 (494 closed 2026-11-02). Dovetails: 504, 507 and 510 (ask first), 514, 515; record-only 513 (505, 506, 508, 509 closed 2026-11-02). Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 659 (copy review owed; 664 closed 2026-11-02); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (deployed 2026-11-02, `aa83f752`): 665, 666, 667 (all feature-sized; ask first), 668 (ask first); record-only 670 (669, 671 closed 2026-11-02). Latent fixes (2026-11-02): 672 (ask first). Aprons (fu 480, built 2026-11-02, not merged): 676–678, 682, 696 (ask first), 681 (copy review owed), 688, 691, 692, 694, 697, 699 and 700 (final fix wave), 702, 703; record-only 683–687, 689, 690, 693, 698, 701 (673–675, 679, 680 are feature-sized; 695 closed).
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first); record-only 495 (494 closed 2026-11-02). Dovetails: 504, 507 and 510 (ask first), 514, 515; record-only 513 (505, 506, 508, 509 closed 2026-11-02). Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 659 (copy review owed; 664 closed 2026-11-02); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (deployed 2026-11-02, `aa83f752`): 665, 666, 667 (all feature-sized; ask first), 668 (ask first); record-only 670 (669, 671 closed 2026-11-02). Latent fixes (2026-11-02): 672 (ask first). Aprons (fu 480, built 2026-11-02, not merged): 676–678, 682, 696 (ask first), 681 (copy review owed), 688, 691, 692, 694, 697, 702, 703, 704 and 705 (ask first), 706; record-only 683–687, 689, 690, 693, 698, 701 (673–675, 679, 680 are feature-sized; 695, 699, 700 closed).
 
 ## Open by decision (index)
 
@@ -9336,8 +9336,8 @@ mate exists for), or exclude every feature key; a decision on which, since it wi
 
 Built on branch `aprons` (spec `docs/superpowers/specs/2026-11-02-sloyd-aprons-design.md`, NO schema change, inv 66 new; invs 38, 39,
 50 and 60 extended). 673–680 are the spec's §11 follow-ups; 681 the copy review; 682 spec §7's Refine check; 683 the entering bore's
-two narrowings; 684–703 the task reviews' deferred minors (one each; 699 and 700 were left for the final fix wave and stay open until it
-closes them).
+two narrowings; 684–703 the task reviews' deferred minors (one each; 699 and 700 were left for the final fix wave, which closed them);
+704–706 the final review's minors.
 
 **673. A rectangular mortise and tenon for aprons (spec §2, §11).** A stored tenon whose shoulder is the leg's face plane and a mortise
 OBLIQUE to the leg (a mortise square to the leg's face tilts the tenon's cheeks by the rake: 0.42" across a 3" tenon on the stool's 8°),
@@ -9466,11 +9466,20 @@ anyway, so the default is never used.
 **699. `apronRefitPlan`'s final hole-fault block is untested (Task 6 review; left for the final fix wave).** The backstop on the final rows;
 a mutation removing it survives.
 **Status:** open (final fix wave).
+**Status:** closed 2026-11-02 (final fix wave) for the apron-row half: `aprons.test.ts` "fu 699" — a hand-made 1/4" bore down from
+the apron's top edge, clear as built, which the re-fitted max-end dowel meets once Post B moves 1/2" closer (`apronPlan` plans a fresh
+apron, so only the final rows see it); `apronLegBoreFaulted('Apron', 'meet another hole')`; mutating the apron-row loop fails it.
+The LEG-row loop stays untested (record-only): every leg row is judged by `apronPlan` on the planning document first, so only two
+members' NEW rows meeting each other in one shared leg reach it, and no cheap fixture puts two closure members' different rows there.
 
 **700. The re-fit's tenon-held refusal is reachable and untested (Task 6 review; left for the final fix wave).** A stale dowel whose
 diameter equals a stretcher's tenon can find that tenon's socket; the refusal (`apronClosureDisagrees`, naming the apron and the tenoned
 part) needs a test.
 **Status:** open (final fix wave).
+**Status:** closed 2026-11-02 (final fix wave): `aprons.test.ts` "fu 700" — a 3/8" rung at 10 between the posts, the apron's Post A
+rows removed by hand so its stale min-end dowel's nearest 3/8" bore is the rung's socket: refused
+`apronClosureDisagrees(['Apron', 'Stretcher'])`, the (deep-frozen) document unchanged; without the rung the same re-fit MOVES that
+row, so the refusal is what keeps the socket. Mutating the tenon-held refusal fails it.
 
 **701. The finder's reach counts same-diameter tenon sockets (Task 6 review).** A leg's deepest candidate bore of the dowel diameter may be
 a stretcher's socket; lenient (it can only find a leg that is there).
@@ -9483,3 +9492,18 @@ comment should say so.
 **703. Two small test gaps (Tasks 7 and 8 reviews).** No store test that a held tape point swallowed by an apron bore is dropped
 (`judgeHeld`, as the stretchers' test); `Apron.test.tsx`'s Dowels test title claims 1.5 is refused but tests only 9.
 **Status:** open (test hygiene).
+
+**704. Add apron never checks the apron's body against other parts (final review).** With a stretcher at the apron's height the two
+overlap and only `checkDesign` reports it; Add stretcher has the same precedent (no body-overlap refusal on Add). Whether Add should
+refuse (or note) an overlap is the user's call.
+**Status:** open (ask first).
+
+**705. After linking, a mis-cut apron still reads as seated (final review).** Seated is judged on the dowels alone (spec §6.2), so a
+linked apron that took its mate's end cuts or length (e.g. a raked stool's back apron adopting the front's `across.from`) shows no stale
+note and no Fit button; Fit on it now refuses with the closure sentence (AP-R18) rather than throwing. Judging the end cuts as well
+would change the finder.
+**Status:** open (ask first).
+
+**706. `dowelJoints` runs on every `checkDesign`; its cost on a hole-heavy project is unmeasured (final review).** Add a hole-heavy
+perf case (many rows across many parts) beside the existing perf guards; relates to the deferred `mouthOf`/`stockChecks` minors.
+**Status:** open (performance; small).

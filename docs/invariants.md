@@ -1737,8 +1737,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       kept); a value within 1e-9 of the stored one is the stored one. Refusals, all before any write: the ambiguous tenon; per
       member its legs' checks, the axis, an axis now along the other world axis (`<Rung> would now run the other way — add it
       again.`), the fit, a rung now reversed along its axis (the same sentence), the tenons' faults, too steep; a shared row two members plan
-      differently (to 1e-9; `These linked legs need their shared socket in different places: <rungs>.`); then, on the final rows,
-      a different socket and a socket fault. One `mapWorld` edit, one undo entry, `judgeHeld()`; **a fitted rung's Fit pushes NO
+      differently (to 1e-9; `These linked legs need their shared socket in different places: <rungs>.`); two LINKED rungs (one
+      Shape, inv 45) whose patches, each lowered alone into the Shape, write different `length` or `tenons` (to 1e-9; the same
+      sentence, both named) — agreeing ones write the Shape ONCE, the later carrying only `position` (aprons final fix wave); then,
+      on the final rows, a different socket and a socket fault. One `mapWorld` edit, one undo entry, `judgeHeld()`; **a fitted rung's Fit pushes NO
       entry** (inv 4: the store's own no-change check by name — `length`, `position`, `tenons` — and any other patched key
       throws). `refitPlan` throws for a part that is not a stretcher; the store returns the internal `This part is not a
       stretcher.` first.
@@ -2669,7 +2671,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       kept); a dowel with no row gets the planned one. Refusals, all before any write: an ambiguous dowel, a used row a round tenon is
       seated in (`apronClosureDisagrees`, the apron and the tenoned part named); per member its legs' checks, the run, a run now along the
       other world axis or reversed (`apronTurned`), then `apronPlan`'s refusals; a shared row two members plan differently (1e-9,
-      `apronClosureDisagrees`); then, on the final rows, a hole fault on any moved leg row or member apron row. One `mapWorld` edit, one
+      `apronClosureDisagrees`); two LINKED aprons (one Shape, inv 45) whose patches, each lowered alone into the Shape, write
+      different `length`, `angleCuts` or `holes` (1e-9, ids not compared; `apronClosureDisagrees`, both named) — agreeing ones write
+      the Shape ONCE, the later carrying only `position`; on raked legs a front/back pair never agrees (the compound end miters'
+      `across.from` mirrors); then, on the final rows, a hole fault on any moved leg row or member apron row. One `mapWorld` edit, one
       undo entry, `judgeHeld()`; **a fitted apron's Fit pushes NO entry** (inv 4: an unchanged part stays the same object). `apronRefitPlan`
       throws for a part that is not an apron; the store returns null for one first (the button shows only for a found apron).
     - **The UI** (`panels/Apron.tsx`): the **Apron** section in the multi-selection panel when exactly two upright parts are selected,
