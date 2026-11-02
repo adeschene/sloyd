@@ -91,3 +91,34 @@ export function mortiseText(m: Mortise, units: Units): string {
 export function mortiseLine(b: Board, m: Mortise, units: Units, bandTypes?: readonly BandType[]): string {
   return checked(mortiseText(m, units), mortiseFaults(b, m, bandTypes).map(mortiseFaultText));
 }
+
+// ---- Mortise to fit (hand-placed tenons spec §5; new copy beyond the spec's quoted words, to the copy-review follow-up) ------
+
+/** No other part's flat face lies on the tenon's shoulder with the tip inside its wood (spec §5.1). `part` names the tenoned
+ *  part. */
+export const MORTISE_FIT_NO_FACE = (part: string) => `${part}'s tenon shoulder doesn't sit on another part's face.`;
+
+/** The shoulder sits on two parts' faces (spec §5.1: "more than one: refuse naming two"). */
+export const MORTISE_FIT_TWO = (a: string, b: string) => `The tenon's shoulder sits on both ${a} and ${b} — move one apart.`;
+
+/** A mortise of the receiver's already seats the tenon (spec §5.1). */
+export const MORTISE_FIT_DONE = (part: string) => `${part}'s tenon already has its mortise.`;
+
+/** The planned mortise faults nothing but does not seat the tenon: an internal error (spec §5.1). */
+export const MORTISE_FIT_INTERNAL = 'The mortise would not hold the tenon — please report this.';
+
+/** A part reached through a mirrored instance (`legRefusal`'s mirrored sentence; `part` is the tenoned part). */
+export const mortiseFitMirrored = (part: string) => `Mortise to fit can't reach a part inside a mirrored copy yet: ${part}.`;
+
+/** The mortise past the ONE tilt bound (`mortiseFor` null): `apronMortiseTooSteep`'s form, naming the receiver. */
+export const mortiseFitTooSteep = (part: string) => `${part}'s mortise would tilt past 45° — square the tenon to it.`;
+
+/** The ready readout (spec §5.2): `Cuts a <short> × <long>, <depth> deep mortise in <Receiver>`, `in all N copies of
+ *  <Receiver>` for a receiver placed more than once, `and its linked parts` for one with Shape mates, `, tilted` when the
+ *  mortise has a slope or a twist. */
+export function mortiseFitText(p: { mortise: Pick<Mortise, 'long' | 'short' | 'depth'>; tilted: boolean; copies: number; linked: boolean },
+  receiver: string, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  const where = p.copies > 1 ? `in all ${p.copies} copies of ${receiver}` : `in ${receiver}`;
+  return `Cuts a ${f(p.mortise.short)} × ${f(p.mortise.long)}, ${f(p.mortise.depth)} deep mortise ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
+}

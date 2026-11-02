@@ -35,6 +35,7 @@ import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLi
 import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonPlace, withRectTenons, faultOfKey } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
+import { mortiseToFitPlan } from '../document/mortiseFit';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
@@ -655,6 +656,15 @@ interface StoreState {
    *  Refused only for what the edit ADDS: `addedMortiseFaults`, a rectangular tenon it newly runs into, and a dovetail or finger zone it newly meets (a mortise already in a zone may be edited there); a no-op
    *  returns null and pushes no entry (inv 4); a stale id is null. */
   updateMortise: (boardId: string, mortiseId: string, p: MortiseEdit) => string | null;
+  /**
+   * Mortise to fit (hand-placed tenons spec §5) for rect tenon `tenonId` of the WORLD part `boardId`: `mortiseToFitPlan`'s
+   * mortise added to the receiver it finds, written through `mapWorld` (Properties' write-back: nothing moves; a Shape's every
+   * user and a definition's every copy carry it, inv 45/46). Refused, before `edit()`, with the plan's refusal, then Add
+   * mortise's gates on the receiver with the mortise added: a rectangular tenon of the receiver it would run into
+   * (`MORTISE_MEETS_RECT`), a dovetail or finger zone. Null and nothing done while exploded or gesturing, and for a stale
+   * part or tenon id. One undo entry.
+   */
+  mortiseToFit: (boardId: string, tenonId: string) => string | null;
   /** Curve cuts (curves spec §8): several in one call are one undo entry. Refused with the zone sentence (`dovetailMoveClear`, or `boxMoveClear` on a box-jointed part) when a new curve is not clear of the part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addCurves: (boardId: string, curves: Omit<CurveCut, 'id'>[]) => string | null;
   /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. A curve edit that turns a profile swept is judged on that profile too. */
@@ -2646,6 +2656,25 @@ export const useStore = create<StoreState>((set, get) => {
       const zone = holesZoneRefusal(doc0, board, [], [added]);
       if (zone) return zone;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? withMortises(b, [...mortisesOf(b), added]) : b))));
+      judgeHeld();
+      return null;
+    },
+    mortiseToFit: (boardId, tenonId) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world = worldParts(doc0);
+      const part = world.find((b) => b.id === boardId);
+      if (!part || !rectTenonsOf(part).some((t) => t.id === tenonId)) return null;
+      const plan = mortiseToFitPlan(doc0, boardId, tenonId);
+      if (typeof plan === 'string') return plan;
+      const receiver = world.find((b) => b.id === plan.receiverId)!;
+      const added: Mortise = { ...plan.mortise, id: nextId() };
+      const trial = withMortises(receiver, [...mortisesOf(receiver), added]);
+      const rect = rectTenonHit(receiver, trial, MORTISE_MEETS_RECT);
+      if (rect) return rect;
+      const zone = holesZoneRefusal(doc0, receiver, [], [added]);
+      if (zone) return zone;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === receiver.id ? withMortises(b, [...mortisesOf(b), added]) : b))));
       judgeHeld();
       return null;
     },
