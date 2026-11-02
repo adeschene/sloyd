@@ -16,6 +16,7 @@ import { withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear } from '../document/dovetailText';
 import { STOOL_TENONS, tenonStoolDocument } from '../document/apronTenonsFixture';
 import type { Board } from '../document/types';
+import { mapWorld } from '../document/treeEdit';
 
 /** Aprons Task 7: the store actions. Each decides every refusal before `edit()`, writes in ONE `edit` (inv 46), one undo entry. */
 const s = () => useStore.getState();
@@ -309,5 +310,67 @@ describe('fitApron', () => {
     s().setExplode(0.5);
     expect(s().fitApron(aprons()[0]!.id)).toBeNull();
     expect(s().doc).toBe(doc);
+  });
+});
+
+describe('fitApron, the tenon branch (apron tenons spec §4.3)', () => {
+  const T = STOOL_TENONS;
+  /** World part `name` moved by `d` (through the write-back). */
+  const movedBy = (doc: SloydDocument, name: string, d: [number, number, number]): SloydDocument => {
+    const id = worldParts(doc).find((b) => b.name === name)!.id;
+    return mapWorld(doc, (w) => w.map((b) => (b.id === id ? { ...b, position: [b.position[0] + d[0], b.position[1] + d[1], b.position[2] + d[2]] as Board['position'] } : b)));
+  };
+
+  it('a fitted tenoned apron is a no-op: null, the same document, no undo entry (each of the four)', () => {
+    setup(tenonStoolDocument());
+    const doc = s().doc;
+    for (const a of aprons()) expect(s().fitApron(a.id)).toBeNull();
+    expect(s().doc).toBe(doc);
+    expect(s().past.length).toBe(0);
+  });
+
+  it('moved 1/2" up: ONE entry moves both mortises in place (ids and depths kept, the links\' mates too), seated, clean; undo/redo exact', () => {
+    expect(s().addApron(legs('Front right', 'Front left'), { ...T, top: 14 })).toBeNull();
+    setup(movedBy(s().doc, 'Apron', [0, 0.5, 0]));
+    const before = s().doc;
+    const a = aprons()[0]!;
+    expect(apronOf(world(), a, before.bandTypes)!.seated).toBe(false);
+    const ms0 = world().filter((b) => b.posture === 'upright').map((b) => mortisesOf(b).map((m) => [m.id, m.depth]));
+    expect(s().fitApron(a.id)).toBeNull();
+    expect(s().past.length).toBe(1);
+    const after = s().doc;
+    expect(after).not.toBe(before);
+    expect(apronOf(world(), aprons()[0]!, after.bandTypes)!.seated).toBe(true);
+    expect(world().filter((b) => b.posture === 'upright').map((b) => mortisesOf(b).map((m) => [m.id, m.depth]))).toEqual(ms0);
+    expect(rectTenonsOf(aprons()[0]!)).toEqual(rectTenonsOf(a));
+    expect(mortiseJoints(flatDocument(after))).toHaveLength(2);
+    expect(kindsOf(after)).toEqual([]);
+    // Fitted now: a no-op.
+    expect(s().fitApron(a.id)).toBeNull();
+    expect(s().doc).toBe(after);
+    s().undo();
+    expect(s().doc).toEqual(before);
+    s().redo();
+    expect(s().doc).toEqual(after);
+  });
+
+  it('a MOVED mortise touching a dovetail zone: refused by the zone check alone, nothing written; below it, it fits', () => {
+    // As addApron's twin: Post B dovetailed at its top (zone 29.25–30). Added at Top 29.5 (clear), the apron moved 1/4" up
+    // (Top 29.75) puts the re-fitted mortise's top face exactly ON the zone's face: mortiseFaults' off-flat is open, the zone
+    // check closed.
+    const tails: Dovetail = { id: 'd1', dim: 'length', end: 'max', role: 'tails', count: 3, slope: 8, pin: 0.25, depth: 0.75 };
+    const post = (id: string, name: string, x: number) =>
+      createBoard({ id, name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, -0.75] });
+    setup(migrateDocument({ ...createDocument('Posts'), boards: [post('a', 'Post A', -6), withDovetails(post('b', 'Post B', 6), [tails])] }));
+    expect(s().addApron(['a', 'b'], { ...T, top: 29.5 })).toBeNull();
+    const added = s().doc;
+    setup(movedBy(added, 'Apron', [0, 0.25, 0]));
+    const doc = s().doc;
+    expect(s().fitApron(aprons()[0]!.id)).toBe(dovetailMoveClear('Post B'));
+    expect(s().doc).toBe(doc);
+    expect(s().past.length).toBe(0);
+    setup(movedBy(added, 'Apron', [0, -0.25, 0]));
+    expect(s().fitApron(aprons()[0]!.id)).toBeNull();
+    expect(s().past.length).toBe(1);
   });
 });

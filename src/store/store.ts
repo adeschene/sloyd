@@ -33,7 +33,7 @@ import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { copyRectTenon, hasRectTenons, rectTenonFaults, rectTenonsOf, withRectTenons } from '../document/rectTenons';
-import { copyMortise, mortisesOf, withMortises } from '../document/mortises';
+import { copyMortise, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
@@ -712,8 +712,10 @@ interface StoreState {
    */
   addApron: (legIds: [string, string], o: ApronOptions | TenonApronOptions) => string | null;
   /**
-   * Fit the apron again (aprons spec §6.3, §6.4) on world apron `apronId`: `apronRefitPlan` (its closure) written in ONE `edit`
-   * through `mapWorld`. Returns the plan's refusal or null. A fitted apron is a no-op that pushes no undo entry (inv 4). Null
+   * Fit the apron again (aprons spec §6.3, §6.4; apron tenons spec §4.3) on world apron `apronId`: `apronRefitPlan` (its
+   * closure) written in ONE `edit` through `mapWorld`, each leg's holes and, where the plan moves one, its mortises
+   * (`withMortises`). The zone refusal (`holesZoneRefusal`) judges the moved rows AND the new or moved mortises. Returns the
+   * plan's refusal or null. A fitted apron is a no-op that pushes no undo entry (inv 4). Null
    * and nothing done while exploded or gesturing, for a stale id, and for a part `apronOf` does not find.
    */
   fitApron: (apronId: string) => string | null;
@@ -2953,16 +2955,21 @@ export const useStore = create<StoreState>((set, get) => {
       const world0 = worldParts(doc0);
       const apron = world0.find((b) => b.id === apronId);
       if (!apron) return null; // a stale id
-      if (!apronOf(world0, apron)) return null; // not an apron (the button shows only for one)
+      if (!apronOf(world0, apron, doc0.bandTypes)) return null; // not an apron (the button shows only for one)
       const plan = apronRefitPlan(doc0, apronId);
       if (typeof plan === 'string') return plan;
+      // Dovetails spec §3.6, before edit(): a moved bore in a dovetailed leg's zone; apron tenons spec §6: a NEW or MOVED
+      // mortise in one (the plan's list carries the leg's unmoved mortises too, the stored objects).
       for (const l of plan.legs) {
         const leg = world0.find((b) => b.id === l.id)!;
-        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes));
+        const own = new Map(mortisesOf(leg).map((m) => [m.id, m]));
+        const moved = (l.mortises ?? []).filter((m) => { const o = own.get(m.id); return !o || !sameMortise(o, m); });
+        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes), moved);
         if (zone) return zone;
       }
       const patches = new Map(plan.aprons.map((a) => [a.id, a.patch]));
       const holes = new Map(plan.legs.map((l) => [l.id, l.holes]));
+      const mortises = new Map(plan.legs.filter((l) => l.mortises !== undefined).map((l) => [l.id, l.mortises!]));
       // Inv 4: a fitted apron's plan carries its own values (in fresh arrays), so a part whose planned values equal its own is
       // left as the SAME object; when none changes, mapWorld returns the same document and edit() pushes no entry.
       const same = (x: unknown, y: unknown): boolean => {
@@ -2978,10 +2985,12 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => mapWorld(doc, (w) => w.map((b) => {
         const patch = patches.get(b.id);
         const rows = holes.get(b.id);
-        if (!patch && !rows) return b;
-        if ((rows === undefined || sameRows(rows, b.holes))
+        const ms = mortises.get(b.id);
+        if (!patch && !rows && !ms) return b;
+        if ((rows === undefined || sameRows(rows, b.holes)) && (ms === undefined || same(ms, mortisesOf(b)))
           && (patch === undefined || Object.entries(patch).every(([k, v]) => same(v, (b as unknown as Record<string, unknown>)[k])))) return b;
-        return { ...b, ...(patch ?? {}), ...(rows ? { holes: rows } : {}) };
+        const next = { ...b, ...(patch ?? {}), ...(rows ? { holes: rows } : {}) };
+        return ms ? withMortises(next, ms) : next;
       })));
       // Inv 24: the apron's length and ends moved, and so did the bores.
       judgeHeld();

@@ -96,12 +96,12 @@ export function ApronReadout({ board, notes }: { board: Board; notes: readonly s
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [doc, board]);
   const found = useMemo(() => {
-    const f = apronOf(worldParts(doc), board);
+    const f = apronOf(worldParts(doc), board, doc.bandTypes);
     if (!f) return null;
     const names = displayNames(doc);
     const [a, b] = f.legs.map((l) => names.get(l.id) ?? l.name) as [string, string];
     return { seated: f.seated,
-      text: f.seated ? apronReadout(a, b, f.top, f.dowels, f.diameter, f.legDepth + f.apronDepth, doc.units) : apronStale(a, b) };
+      text: f.seated ? apronReadout(a, b, f, doc.units) : apronStale(a, b) };
   }, [doc, board]);
   if (!found) return null;
   return (

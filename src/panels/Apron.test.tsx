@@ -90,7 +90,7 @@ describe('the Apron section (aprons spec §4)', () => {
     expect(s().selectedIds).toEqual([aprons()[0]!.id]);
     const f = apronOf(world(), aprons()[0]!)!;
     expect(f.top).toBe(16);
-    expect(f.dowels).toBe(2);
+    expect(f.joint === 'dowels' && f.dowels).toBe(2);
     expect(screen.getByRole('heading', { name: 'Apron' })).toBeInTheDocument();
     expect(screen.getByText(/^Between .* and .*, top at 16" · 2 dowels 3\/8" × 1-5\/16" at each end$/)).toBeInTheDocument();
     expect(screen.getByText(apronLinkNote('Back left'))).toBeInTheDocument();

@@ -40,9 +40,23 @@ export const apronTaken = (apron: string) => `These legs already have an apron a
 export const apronDifferentHoles = (leg: string) => `${leg} already has different holes there — remove them first.`;
 /** One line per part that received the holes through its link (a Shape's other user, a definition's other placement). */
 export const apronLinkNote = (part: string) => `${part} got these holes too, through its link.`;
-/** The apron's readout (§4): the legs min-end first, `len` = depth in leg + depth in apron. */
-export const apronReadout = (a: string, b: string, top: number, n: number, d: number, len: number, units: Units) =>
-  `Between ${a} and ${b}, top at ${formatLength(top, units)} · ${n} dowels ${holeLengthText(d, units, 'diameter')} × ${formatLength(len, units)} at each end`;
+/** Which way a tenoned apron's tenons are offset (its OUTSIDE face, apron tenons spec §4.2), named by the world direction:
+ *  +Z front, −Z back, +X right, −X left (the stool's own names: Front right stands at +X, +Z). */
+export type ApronSide = 'front' | 'back' | 'left' | 'right';
+export const apronSide = (crossAxis: 0 | 2, sign: 1 | -1): ApronSide =>
+  (crossAxis === 2 ? (sign > 0 ? 'front' : 'back') : (sign > 0 ? 'right' : 'left'));
+
+/** What the readout prints of a found apron (a structural subset of `aprons.ts`' `FoundApron`, by its joint). */
+export type ApronReadoutFields = { top: number } & (
+  | { joint: 'dowels'; dowels: number; diameter: number; legDepth: number; apronDepth: number }
+  | { joint: 'tenons'; tenon: number; tenonWidth: number; tenonLength: number; tenonOffset: number; side: ApronSide });
+
+/** The apron's readout (§4), the legs min-end first: the dowels (length = depth in leg + depth in apron), or the tenons
+ *  (apron tenons spec §4.2: thickness × width × length, and the offset toward the outside face; new copy, copy review). */
+export const apronReadout = (a: string, b: string, f: ApronReadoutFields, units: Units) =>
+  `Between ${a} and ${b}, top at ${formatLength(f.top, units)} · ${f.joint === 'dowels'
+    ? `${f.dowels} dowels ${holeLengthText(f.diameter, units, 'diameter')} × ${formatLength(f.legDepth + f.apronDepth, units)} at each end`
+    : `tenons ${formatLength(f.tenon, units)} × ${formatLength(f.tenonWidth, units)} × ${formatLength(f.tenonLength, units)} at each end, offset ${formatLength(f.tenonOffset, units)} toward the ${f.side}`}`;
 /** An apron whose joints are no longer recognised but whose legs are still found (§6.2). */
 export const apronStale = (a: string, b: string) => `No longer fits ${a} and ${b} — Fit the apron again.`;
 /** A re-fit's closure plans one shared row in two places (§6.3), or a used row a round tenon is seated in; names the parts. */
@@ -55,6 +69,8 @@ export const apronLinkedDisagree = (aprons: readonly string[]) =>
 export const apronTurned = (apron: string) => `${apron} would now run the other way — delete it and add a new one.`;
 /** A stale dowel with two equally near candidate bores (§6.2). */
 export const apronAmbiguous = (leg: string) => `${leg} has two holes this dowel could be in — remove one.`;
+/** A stale tenon with two equally near free mortises (apron tenons spec §4.3; new copy, copy review). */
+export const apronAmbiguousMortise = (leg: string) => `${leg} has two mortises this tenon could be in — remove one.`;
 /** A top, width, thickness, dowel size or depth that is not finite and more than zero. Checked first. */
 export const APRON_SIZE_POSITIVE = "An apron's top, width, thickness, dowel size and depths must be more than zero.";
 
