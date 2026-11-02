@@ -73,9 +73,8 @@ function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; ty
         const name = types.find((t) => t.id === u.type)?.name ?? u.type;
         return (
           <div className="row hardware-row" key={u.type}>
-            <span className="field-note">{name}</span>
-            <CountField label="per hole" value={u.count} max={HARDWARE_COUNT_MAX} invalid="Enter a whole number, 1 to 999" onCommit={(n) => { set(board.id, row.id, u.type, n); }} />
-            <button className="cut-remove" aria-label={`Remove ${name} from this row`} onClick={() => set(board.id, row.id, u.type, null)}>✕</button>
+            <CountField label={`${name} per hole`} value={u.count} max={HARDWARE_COUNT_MAX} invalid="Enter a whole number, 1 to 999" onCommit={(n) => { set(board.id, row.id, u.type, n); }} />
+            <button aria-label={`Remove ${name} from this row`} onClick={() => set(board.id, row.id, u.type, null)}>Remove</button>
           </div>
         );
       })}
@@ -294,10 +293,10 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
           </select>
         </div>
       </div>
-      {/* Takes (hardware-from-holes spec §4.4): the part's hardware linked to THIS row; the products come from hardware.ts only. */}
-      <TakesBlock board={board} row={row} types={hardwareTypes} set={setHoleHardware} />
       {tilted && row.head === undefined && <p className="field-note">{HEAD_ON_TILT}</p>}
       {row.head === 'countersink' && reach !== null && <p className="field-note">{`Depth ${formatLength(reach, units)}`}</p>}
+      {/* Takes (hardware-from-holes spec §4.4): the part's hardware linked to THIS row; the products come from hardware.ts only. */}
+      <TakesBlock board={board} row={row} types={hardwareTypes} set={setHoleHardware} />
       {readout && <p className="field-note">{readout}</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </div>

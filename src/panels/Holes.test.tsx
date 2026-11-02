@@ -951,17 +951,17 @@ describe('the Takes block (hardware-from-holes spec §4.4)', () => {
     await user.click(screen.getByRole('button', { name: 'Screw' }));
     const rowId = rows()[0]!.id;
     expect(hw()).toEqual([{ type: 'h1', count: 1, row: rowId }]);
-    expect(screen.getByLabelText('per hole')).toHaveValue('1');
+    expect(screen.getByLabelText('Screw per hole')).toHaveValue('1');
     expect(screen.getByText('Takes 21 Screw in all')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add hardware…' }));
     expect(screen.queryByRole('button', { name: 'Screw' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Washer' })).toBeInTheDocument();
   });
-  it('per hole commits on blur and refuses 0; the cross removes the link', async () => {
+  it('Screw per hole commits on blur and refuses 0; Remove removes the link', async () => {
     const user = await openWith();
     await user.click(screen.getByRole('button', { name: 'Add hardware…' }));
     await user.click(screen.getByRole('button', { name: 'Screw' }));
-    const f = screen.getByLabelText('per hole');
+    const f = screen.getByLabelText('Screw per hole');
     await user.clear(f); await user.type(f, '2'); await user.tab();
     expect(hw()![0]!.count).toBe(2);
     expect(screen.getByText('Takes 42 Screw in all')).toBeInTheDocument();
@@ -973,5 +973,22 @@ describe('the Takes block (hardware-from-holes spec §4.4)', () => {
     expect(hw()![0]!.count).toBe(2);
     await user.click(screen.getByRole('button', { name: 'Remove Screw from this row' }));
     expect(hw()).toEqual([]);
+  });
+  it('the link line is Hardware-shaped: a Remove text button, no field-note box around the name', async () => {
+    const user = await openWith();
+    await user.click(screen.getByRole('button', { name: 'Add hardware…' }));
+    await user.click(screen.getByRole('button', { name: 'Screw' }));
+    const btn = screen.getByRole('button', { name: 'Remove Screw from this row' });
+    expect(btn).toHaveTextContent('Remove');
+    expect(btn).not.toHaveClass('cut-remove');
+    expect(btn.closest('.row')).toHaveClass('hardware-row');
+    expect(screen.queryByText('Screw', { selector: '.field-note' })).toBeNull();
+  });
+  it('the Takes block follows a countersink\'s Depth readout', async () => {
+    const user = await openWith();
+    await user.selectOptions(screen.getByLabelText('Head'), 'countersink');
+    const depth = screen.getByText(/^Depth /);
+    const takes = screen.getByText('Takes');
+    expect(depth.compareDocumentPosition(takes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

@@ -164,9 +164,10 @@ The typed entries stay as they are. Below them, read-only, one line per link:
 
 ### 4.4 The Holes section: what a row takes
 
-Each hole row's panel gains a **Takes** block, after the head controls:
-- One line per link on this row: the type's name, a `CountField` labelled `per hole` (1..999, refuses out-of-range,
-  never clamps), and `✕`.
+Each hole row's panel gains a **Takes** block, after the head controls and a countersink's `Depth` readout (the user's by-eye ruling 2026-11-02):
+- One line per link on this row, shaped like Hardware's typed rows (`row hardware-row`): a `CountField` labelled
+  `<type name> per hole` (e.g. `Screw per hole`; 1..999, refuses out-of-range, never clamps) and a text `Remove` button
+  (aria-label `Remove <type> from this row`) (the user's by-eye ruling 2026-11-02).
 - An `Add hardware…` select listing the project's hardware types not already linked to this row. With no types in the
   project, a note instead: `Add a hardware type in Hardware first.` (*Claude's call:* no "create a type here" shortcut
   this round.)
