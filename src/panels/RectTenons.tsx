@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Board, CutFrom, Dimension, Mortise, RectTenon } from '../document/document';
-import { acrossOf, displayNames, mm } from '../document/document';
+import { acrossOf, displayNames, mm, worldParts } from '../document/document';
 import { useStore } from '../store/store';
 import { rectTenonAt, rectTenonFaults, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
 import { mortiseFaults, mortisesOf } from '../document/mortises';
@@ -97,8 +97,14 @@ function StoredTenon({ board, tenon, onRefused }: { board: Board; tenon: RectTen
   // Mortise to fit's readout and the button's state come from the ONE decision the click runs (`mortiseToFitCheck`, controller
   // ruling), recomputed per document in a memo (never a selector returning a fresh object, inv 43's rule).
   const fit = useMemo(() => {
+    // The check throws for a stale part or tenon id; only that case (the part or tenon gone from the document this render
+    // reads) is quiet. Anything else is a real error and is rethrown.
     let check: ReturnType<typeof mortiseToFitCheck>;
-    try { check = mortiseToFitCheck(board.id, tenon.id); } catch { return null; }
+    try { check = mortiseToFitCheck(board.id, tenon.id); } catch (e) {
+      const live = worldParts(doc).find((b) => b.id === board.id);
+      if (!live || !rectTenonsOf(live).some((t) => t.id === tenon.id)) return null;
+      throw e;
+    }
     if (typeof check === 'string') return { ready: false, text: check };
     const name = displayNames(doc).get(check.receiverId) ?? check.receiverId;
     return { ready: true, text: mortiseFitText(check, name, doc.units) };
@@ -179,6 +185,8 @@ function StoredMortise({ board, mortise, index }: { board: Board; mortise: Morti
 
 type Frame = Pick<Mortise, 'face' | 'from' | 'along' | 'alongFrom' | 'acrossFrom'>;
 type MortiseDraft = Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'depth'>;
+/** The Add mortise frame's default (spec §4.1): the width face's min side (a stile's edge), along the length, from the min end and side. */
+const FRAME0: Frame = { face: 'width', from: 'min', along: 'length', alongFrom: 'min', acrossFrom: 'min' };
 
 /** Add mortise (spec §4.1): Face (Holes' words and order; default the width face's min side, a stile's edge), Along, the
  *  station's end and the inset's side; Station and Inset follow the face's centre until typed; the sizes `mortiseSizeDefaults`.
@@ -186,10 +194,11 @@ type MortiseDraft = Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'dept
 function AddMortise({ board, onRefused }: { board: Board; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
   const addMortise = useStore((s) => s.addMortise);
-  const [frame, setFrame] = useState<Frame>({ face: 'width', from: 'min', along: 'length', alongFrom: 'min', acrossFrom: 'min' });
+  const [frame, setFrame] = useState<Frame>(FRAME0);
   const [typed, setTyped] = useState<Partial<MortiseDraft>>({});
   const [refused, setRefused] = useState<Partial<Record<keyof MortiseDraft, boolean>>>({});
-  useEffect(() => { setTyped({}); setRefused({}); }, [board.id]);
+  // Every draft, the frame included, belongs to the part it was chosen for: another part retires it.
+  useEffect(() => { setFrame(FRAME0); setTyped({}); setRefused({}); }, [board.id]);
   const across = acrossOf(frame);
   const draft: MortiseDraft = { station: board[frame.along] / 2, inset: board[across] / 2, ...mortiseSizeDefaults(units), ...typed };
   const set = (patch: Partial<Frame>) => {

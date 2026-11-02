@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createBoard, createDocument, worldParts } from '../document/document';
 import type { Board, HoleRow, RectTenon, SloydDocument } from '../document/document';
-import { rectTenonFaults, rectTenonsOf } from '../document/rectTenons';
+import { rectTenonFaults, rectTenonsOf, tenonOffset } from '../document/rectTenons';
 import { RECT_TENON_END_TAKEN, rectTenonFaultText, rectTenonLeaning, rectTenonShrinkClear } from '../document/rectTenonText';
 import { archCurve } from '../document/curves';
 
@@ -100,6 +100,24 @@ describe('addRectTenon (spec §3.1)', () => {
 
 describe('updateRectTenon (spec §3.2)', () => {
   beforeEach(() => setup(docOf(rail({ length: 21, rectTenons: [T('max')] }))));
+
+  it('fix round 1: a Length edit keeps an Add-apron-style tenon\'s `max` flags and insets exactly (an unchanged dimension is never re-placed)', () => {
+    // Centred, flagged `max` (as Add apron stores): `tenonPlace` would re-place both as `min`.
+    const apron = T('max', { widthFrom: 'max', widthInset: 0.5, thicknessFrom: 'max', thicknessInset: 0.25 });
+    setup(docOf(rail({ length: 21, rectTenons: [apron] })));
+    const input = { length: 1.5, width: 2, thickness: 0.25, widthOffset: tenonOffset(2, 'max', 0.5, 3), thicknessOffset: tenonOffset(0.25, 'max', 0.25, 0.75) };
+    expect(s().updateRectTenon('r', 't-max', input)).toBeNull();
+    const t = rectTenonsOf(part())[0]!;
+    expect(t.length).toBe(1.5);
+    expect(t.widthFrom).toBe('max');
+    expect(t.widthInset).toBe(0.5);
+    expect(t.thicknessFrom).toBe('max');
+    expect(t.thicknessInset).toBe(0.25);
+    // A dimension the user DID change is re-placed (`tenonPlace`): a new width offset of -1/4.
+    expect(s().updateRectTenon('r', 't-max', { ...input, widthOffset: -0.25 })).toBeNull();
+    const u = rectTenonsOf(part())[0]!;
+    expect([u.widthFrom, u.widthInset, u.thicknessFrom, u.thicknessInset]).toEqual(['min', 0.25, 'max', 0.25]);
+  });
 
   it('Length 1 → 1.25 grows the part by exactly 0.25, the shoulder fixed; one undo entry', () => {
     expect(s().updateRectTenon('r', 't-max', { ...F, length: 1.25 })).toBeNull();

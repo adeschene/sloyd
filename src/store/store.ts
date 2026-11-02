@@ -32,7 +32,7 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
-import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonPlace, withRectTenons, faultOfKey } from '../document/rectTenons';
+import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons, faultOfKey } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
@@ -886,6 +886,22 @@ function rectTenonOf(b: Board, id: string, end: RectTenon['end'], t: RectTenonIn
   const w = tenonPlace(t.width, t.widthOffset, b.width);
   const th = tenonPlace(t.thickness, t.thicknessOffset, b.thickness);
   return { id, end, length: t.length, width: t.width, widthFrom: w.from, widthInset: w.inset, thickness: t.thickness, thicknessFrom: th.from, thicknessInset: th.inset };
+}
+
+/**
+ * Fix round 1 (controller ruling): `tenonPlace` is not the identity on a stored placement (a `max` flag of a centred section
+ * becomes `min`; a metric inset can drift an ulp), so an edit re-places ONLY a dimension the user changed. Per dimension,
+ * when its size is unchanged and the input offset is EXACTLY the stored one's (`tenonOffset`), the stored flag and inset are
+ * kept untouched; otherwise `placed`'s (the `tenonPlace` result) stand.
+ */
+function keepUnchangedPlacement(b: Board, cur: RectTenon, t: RectTenonInput, placed: RectTenon): RectTenon {
+  const keepW = t.width === cur.width && t.widthOffset === tenonOffset(cur.width, cur.widthFrom, cur.widthInset, b.width);
+  const keepT = t.thickness === cur.thickness && t.thicknessOffset === tenonOffset(cur.thickness, cur.thicknessFrom, cur.thicknessInset, b.thickness);
+  return {
+    ...placed,
+    ...(keepW ? { widthFrom: cur.widthFrom, widthInset: cur.widthInset } : {}),
+    ...(keepT ? { thicknessFrom: cur.thicknessFrom, thicknessInset: cur.thicknessInset } : {}),
+  };
 }
 
 /** The fields Add mortise takes (hand-placed tenons spec §4): the frame and the placement; slopes and twist are never written. */
@@ -2624,8 +2640,9 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(doc0).find((b) => b.id === boardId);
       const cur = board && rectTenonsOf(board).find((x) => x.id === tenonId);
       if (!board || !cur) return null;
-      const next = rectTenonOf(board, tenonId, cur.end, t);
-      if (!next) return rectTenonFaultText('size');
+      const placed = rectTenonOf(board, tenonId, cur.end, t);
+      if (!placed) return rectTenonFaultText('size');
+      const next = keepUnchangedPlacement(board, cur, t, placed);
       if (sameRectTenon(cur, next)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const grown = growForTenon(doc0, boardId, cur.end, next.length - cur.length, (b) => rectTenonsOf(b).map((x) => (x.id === tenonId ? next : x)));
       if (typeof grown === 'string') return grown;

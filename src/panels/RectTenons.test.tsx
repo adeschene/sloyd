@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
@@ -6,10 +7,12 @@ import type { Board, Mortise, RectTenon } from '../document/document';
 import {
   MORTISE_FIT_DONE, mortiseLine, rectTenonFaultText, rectTenonLine, rectTenonShoulders,
 } from '../document/rectTenonText';
-import { rectTenonsOf } from '../document/rectTenons';
+import { rectTenonsOf, sameRectTenon } from '../document/rectTenons';
 import { mortisesOf } from '../document/mortises';
 import { IMPERIAL } from '../units/length';
+const METRIC = { display: 'metric-mm' as const, precision: 16 };
 import { Properties } from './Properties';
+import { RectTenons } from './RectTenons';
 
 /** Apron tenons Task 6 (spec §5.4) and hand-placed tenons Task 6 (spec §3, §4, §5.2): the Tenons and Mortises sections. */
 const tenon: RectTenon = { id: 't1', end: 'min', length: 0.5, width: 2, widthFrom: 'min', widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
@@ -149,6 +152,24 @@ describe('Add tenon and tenon edits (hand-placed tenons spec §3)', () => {
     expect(rectTenonsOf(stored())[0]!.length).toBe(1.5);
     expect(useStore.getState().past.length).toBe(2);
   });
+  it('fix round 1, metric: Add a tenon on a 20 × 45 mm part (a 20 mm thickness is one whose centred inset drifts an ulp through tenonOffset → tenonPlace), Length 25 → 30 → 25 mm: the tenon is its original exactly', async () => {
+    const user = userEvent.setup();
+    reset();
+    useStore.getState().replaceDocument(migrateDocument({ ...createDocument('T'), units: METRIC,
+      boards: [createBoard({ id: 'p', name: 'Rail', length: 500 / 25.4, width: 45 / 25.4, thickness: 20 / 25.4 })] }));
+    useStore.getState().selectBoard('p');
+    render(<Properties />);
+    await user.click(within(group('Add tenon')).getByRole('button', { name: 'Add tenon' }));
+    const original = rectTenonsOf(stored())[0]!;
+    expect(original.length).toBe(25 / 25.4);
+    const row = () => group(`Tenon at the length ${original.end} end`);
+    await type(user, within(row()).getByLabelText('Tenon length'), '30');
+    expect(rectTenonsOf(stored())[0]!.length).toBe(30 / 25.4);
+    await type(user, within(row()).getByLabelText('Tenon length'), '25');
+    const back = rectTenonsOf(stored())[0]!;
+    expect(sameRectTenon(back, original)).toBe(true);
+    expect(back).toEqual(original);
+  });
   it('a stored tenon edit that adds a fault is refused at the field, stores nothing', async () => {
     const user = userEvent.setup();
     open(rail());
@@ -232,6 +253,36 @@ describe('Add mortise and mortise edits (hand-placed tenons spec §4)', () => {
     await type(user, within(row).getByLabelText('Mortise depth'), '20');
     expect(within(row).getByRole('alert')).toBeInTheDocument();
     expect(mortisesOf(stored())[0]!.depth).toBe(0.625);
+  });
+});
+
+describe('fix round 1 minors', () => {
+  it('the Add mortise frame resets to its default when another part is selected', async () => {
+    const user = userEvent.setup();
+    // Rendered bare (Properties remounts per part with `key={board.id}`, which would hide the effect): one instance, two parts.
+    reset();
+    useStore.getState().replaceDocument(migrateDocument({ ...createDocument('T'), boards: [stile('L', 'Left stile', 0), stile('R', 'Right stile', 17)] }));
+    const { rerender } = render(<RectTenons board={world('L')} />);
+    await user.selectOptions(within(group('Add mortise')).getByLabelText('Mortise face'), 'thickness|max');
+    expect(within(group('Add mortise')).getByLabelText('Mortise face')).toHaveValue('thickness|max');
+    rerender(<RectTenons board={world('R')} />);
+    expect(within(group('Add mortise')).getByLabelText('Mortise face')).toHaveValue('width|min');
+    expect(within(group('Add mortise')).getByLabelText('Mortise along')).toHaveValue('length');
+  });
+  it('a Mortise to fit check that throws for a live part and tenon is rethrown, never shown as nothing', () => {
+    reset();
+    useStore.getState().replaceDocument(migrateDocument({ ...createDocument('T'), boards: [rail()] }));
+    act(() => { expect(useStore.getState().addRectTenon('p', 'max', F)).toBeNull(); });
+    useStore.getState().selectBoard('p');
+    const real = useStore.getState().mortiseToFitCheck;
+    useStore.setState({ mortiseToFitCheck: () => { throw new Error('boom'); } });
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() => render(<Properties />)).toThrow('boom');
+    } finally {
+      quiet.mockRestore();
+      useStore.setState({ mortiseToFitCheck: real });
+    }
   });
 });
 
