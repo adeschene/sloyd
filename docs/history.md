@@ -7948,7 +7948,7 @@ sockets. Built with subagents, 7 code tasks and the records (`614fb5ec..d5998780
   approved the build record (JF-SD1–SD14, JF-R1–R10). Merged `1fd271ac`, deployed 2026-11-01 as `index-CpLvMCxk.js` (rollback to
   `74269856` free).
 
-## Hardware links (fu 404, 406; 2026-11-01, branch `hardware-links`, SCHEMA 36; merged, not yet deployed)
+## Hardware links (fu 404, 406; 2026-11-01, branch `hardware-links`, SCHEMA 36; merged `36e1a48a`, DEPLOYED 2026-11-02 as `aa83f752`)
 
 - **What shipped.** A hole row can name the hardware it takes: a part's hardware entry gains `row` (one of the part's own hole ids), its `count`
   then per hole, and `hardware.ts` multiplies by the row's `count` when it reads (nothing stores the product: inv 55's new PROHIBITION). `edit()`
@@ -7960,3 +7960,12 @@ sockets. Built with subagents, 7 code tasks and the records (`614fb5ec..d5998780
 - **The per-hole field's wording.** The shared count field shows `Must be at least 1` for 0, exactly as Hardware's existing count field does;
   the controller (Claude) ruled during the build to keep one wording rather than add a second refusal text.
 - **Residue.** fu 665 (auto-link from presets), 666 (one per N holes), 667 (keyed Plans balloons), beside 405 and 407.
+
+**Deployed 2026-11-02** on the user's "deploy it": `aa83f752` (merge `36e1a48a`), bundle `index-b1MkY1ua.js`, CSS
+`index-Cl7WnYCk.css`, SCHEMA 36 (rollback to `1fd271ac` refuses every project saved at 36). Verified: `200` on `/` and a deep route
+in-network and at the edge; the new bundle at both, sha256 matching `dist/` (9b5398e6…); the old `index-CpLvMCxk.js` 404s
+in-network; CSP at the edge (`connect-src 'self' https://api.anthropic.com`); the edge bundle carries `from holes`, `Takes ` and
+`Add a hardware type in Hardware first`; a headless real-browser load (DISPLAY unset, a throwaway profile, playwright-core 1.56.1 with
+`chromium_headless_shell-1223`'s `chrome-headless-shell`): the new bundle, 0 page errors, Add board; the load's two keys removed, read
+back empty after 3s; the profile deleted. Before the merge, the Takes block was tidied on the user's by-eye ruling (`6f4d571e`) and the
+spec's Amended (build) A1–A5 approved by the user (2026-11-02).
