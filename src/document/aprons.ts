@@ -19,7 +19,7 @@ import { builtTenons } from './roundTenons';
 import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
-import { mortiseFaults, mortiseFrame, mortisesOf, sameMortise, withMortises } from './mortises';
+import { mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
 import { builtRectTenons, rectTenonFaults, withRectTenons } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
@@ -618,16 +618,16 @@ const dotL = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  *   `long` is `e0` and its `short` is `e1 = axis × e0`, and a twisted long edge is `cos θ·e0 + σ·sin θ·e1` with
  *   `σ = sign(from)·sign(alongFrom)·sign(acrossFrom)`; so for the local direction `ℓ` of `w.up`,
  *   `twist = tan θ = σ·(ℓ·e1)/(ℓ·e0)` (the sign of `ℓ` cancels).
- * A zero slope or twist is omitted (an unleaned leg's mortise stores neither). `apronMortiseTooSteep(leg.name)` past the ONE
- * tilt bound (`withinTiltBound`).
+ * A zero slope or twist is omitted (an unleaned leg's mortise stores neither). Null past the ONE tilt bound
+ * (`withinTiltBound`): the caller words it (`apronMortiseTooSteep`, naming the leg by its display name).
  */
-export function mortiseFor(leg: Board, entry: { face: Dimension; from: CutFrom }, w: WorldTenon): Omit<Mortise, 'id'> | string {
+export function mortiseFor(leg: Board, entry: { face: Dimension; from: CutFrom }, w: WorldTenon): Omit<Mortise, 'id'> | null {
   const a = fromWorld(leg, w.centre)[entry.face];
   const b = fromWorld(leg, [w.centre[0] + w.into[0], w.centre[1] + w.into[1], w.centre[2] + w.into[2]])[entry.face];
   const t = ((entry.from === 'min' ? 0 : leg[entry.face]) - a) / (b - a);
   const mouth: V3 = [w.centre[0] + t * w.into[0], w.centre[1] + t * w.into[1], w.centre[2] + t * w.into[2]];
   const r = boreRow(leg, entry.face, entry.from, mouth, w.into, 1, w.depth);
-  if (!withinTiltBound(r.tiltAlong ?? 0, r.tiltAcross ?? 0)) return apronMortiseTooSteep(leg.name);
+  if (!withinTiltBound(r.tiltAlong ?? 0, r.tiltAcross ?? 0)) return null;
   const base: Omit<Mortise, 'id'> = {
     face: r.face, from: r.from, along: r.along, alongFrom: r.alongFrom, station: r.station, acrossFrom: r.acrossFrom, inset: r.inset,
     long: w.long, short: w.short, depth: w.depth,
@@ -680,9 +680,11 @@ function mortiseWords(leg: Board, m: Mortise, faults: readonly ReturnType<typeof
  * 4. the legs' checks (`legRefusal`) and the frame (`apronFrame`, called UNCHANGED with `keep.offset`, the apron's own offset
  *    from the legs' axis plane, Add's 0);
  * 5. per end (the apron's `min` end first): the mortise (`mortiseFor`, depth `tenonLength + MORTISE_CLEARANCE`) past the tilt
- *    bound (`apronMortiseTooSteep`); one EQUAL to an existing mortise of its leg (`sameMortise`, exact: a linked leg's) is
- *    REUSED unless another world part's tenon (not `except`'s) is seated in it (`apronTaken`); one meeting an existing mortise
- *    entered from the same face refuses `apronDifferentMortise`;
+ *    bound (`apronMortiseTooSteep`); an existing mortise of its leg in which the planned tenon would be SEATED
+ *    (`seatedInMortise`, THE recogniser, Task 5 — never a looser test; controller ruling, fix round 1: exact equality missed
+ *    a linked leg's mortise by ulps off the fixture's coordinates) is REUSED, stored unchanged, unless another world part's
+ *    tenon (not `except`'s) is seated in it (`apronTaken`); one the planned mortise meets entered from the same face, but in
+ *    which the tenon would not seat, refuses `apronDifferentMortise`;
  * 6. `mortiseFaults` (THE decider, with the document's band types) on each NEW mortise on the legs' final lists, written on a
  *    trial document through `mapWorld` (a Shape two legs share carries both): `apronMortiseFaulted`, naming the leg;
  * 7. `rectTenonFaults` (THE decider) on each of the apron's tenons: `apronTenonFaulted`, naming the apron.
@@ -744,8 +746,9 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   for (const i of [0, 1] as const) {
     const leg = legs[f.legOf[i]]!;
     const m = mortiseFor(leg, f.entries[i], worldTenonAt(f, i, sec.y, sec.cross, { width: tw, tenon: o.tenon }, L + mortiseClearance(units)));
-    if (typeof m === 'string') return apronMortiseTooSteep(nameOf(leg));
-    const same = mortisesOf(leg).find((x) => sameMortise(x, m));
+    if (m === null) return apronMortiseTooSteep(nameOf(leg));
+    const tenon = apron.rectTenons!.find((t) => t.end === (i === 0 ? 'min' : 'max'))!;
+    const same = mortisesOf(leg).find((x) => seatedInMortise(apron, tenon, leg, x, doc.bandTypes));
     if (same) {
       // Reused unless another part's tenon is already in it (the dowels' ruling TFa); `except`: Fit again's closure.
       const holder = world.find((b) => b.id !== leg.id && !except?.has(b.id)
@@ -822,7 +825,7 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
     const theirCross = at[k] + awayFrom(at[k], mid[k], k) * o.offset;
     const clear = (len: number): boolean | null => {
       const mine = mortiseFor(leg, f.entries[i], worldTenonAt(f, i, sec.y, sec.cross, { width: sec.width, tenon: o.tenon }, len + clr));
-      if (typeof mine === 'string') return null;
+      if (mine === null) return null;
       for (const s of [1, -1] as const) {
         const toward = along(c as 0 | 2, s);
         const centre: V3 = [0, sec.y, 0];
@@ -830,7 +833,7 @@ export function defaultTenonLength(doc: SloydDocument, legIds: [string, string],
         centre[k] = theirCross;
         const w: WorldTenon = { centre, into: along(c as 0 | 2, (0 - s) as 1 | -1), up: [0, 1, 0], long: sec.width, short: o.tenon, depth: len + clr };
         const theirs = mortiseFor(leg, rungEntryOf(leg, toward), w);
-        if (typeof theirs === 'string') continue;
+        if (theirs === null) continue;
         const ms: Mortise[] = [{ ...mine, id: 'own' }, { ...theirs, id: 'adj' }];
         const trial: Board = { ...leg, holes: [], mortises: ms };
         if (ms.some((m) => mortiseFaults(trial, m, doc.bandTypes).length > 0)) return false;

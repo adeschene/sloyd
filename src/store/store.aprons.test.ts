@@ -10,6 +10,10 @@ import { apronLinkedDisagree } from '../document/apronText';
 import { mortiseJoints } from '../document/mortiseJoints';
 import { mortisesOf } from '../document/mortises';
 import { rectTenonsOf } from '../document/rectTenons';
+import { createBoard, createDocument } from '../document/document';
+import type { Dovetail } from '../document/types';
+import { withDovetails } from '../document/dovetailModel';
+import { dovetailMoveClear } from '../document/dovetailText';
 import { STOOL_TENONS, tenonStoolDocument } from '../document/apronTenonsFixture';
 import type { Board } from '../document/types';
 
@@ -165,8 +169,8 @@ describe('addApron, the tenon branch (apron tenons spec §4.1)', () => {
     expect(rectTenonsOf(a)).toHaveLength(2);
     expect(a.holes).toEqual([]);
     expect(counts()).toEqual({ 'Front right': 1, 'Front left': 1, 'Back left': 1, 'Back right': 1 });
-    // Holes untouched: a leg's list is the same array as before (only the mortises were written).
-    for (const b of world().filter((x) => x.posture === 'upright')) expect(b.holes).toEqual(worldParts(before).find((x) => x.id === b.id)!.holes);
+    // Holes untouched: each stored leg's (each Shape's) list is the same array as before (only the mortises were written).
+    for (const sh of s().doc.shapes) expect(sh.holes).toBe(before.shapes.find((x) => x.id === sh.id)!.holes);
     expect(mortiseJoints(flatDocument(s().doc))).toHaveLength(2);
     expect(kindsOf(s().doc)).toEqual([]);
     const after = s().doc;
@@ -188,6 +192,24 @@ describe('addApron, the tenon branch (apron tenons spec §4.1)', () => {
     expect(mortiseJoints(flatDocument(s().doc))).toHaveLength(8);
     expect(kindsOf(s().doc)).toEqual([]);
     expectClose(bare(world()), bare(worldParts(tenonStoolDocument())));
+  });
+
+  it('a NEW mortise touching a dovetail zone: refused by the zone check alone (closed, as a hole), nothing written', () => {
+    // Post B dovetailed at its top (zone: length 29.25–30). Top 29.75 puts the mortise's top face (top − 1/2" shoulder) exactly
+    // ON the zone's face: mortiseFaults' off-flat is open in-plane (tangent allowed), the zone check is closed.
+    const tails: Dovetail = { id: 'd1', dim: 'length', end: 'max', role: 'tails', count: 3, slope: 8, pin: 0.25, depth: 0.75 };
+    const post = (id: string, name: string, x: number) =>
+      createBoard({ id, name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, -0.75] });
+    setup(migrateDocument({ ...createDocument('Posts'), boards: [post('a', 'Post A', -6), withDovetails(post('b', 'Post B', 6), [tails])] }));
+    const o = { ...T, top: 29.75 };
+    const p = apronPlan(s().doc, ['a', 'b'], o);
+    if (typeof p === 'string') throw new Error(p);
+    const doc = s().doc;
+    expect(s().addApron(['a', 'b'], o)).toBe(dovetailMoveClear('Post B'));
+    expect(s().doc).toBe(doc);
+    expect(s().past.length).toBe(0);
+    // Below the touch, it is added.
+    expect(s().addApron(['a', 'b'], { ...o, top: 29.5 })).toBeNull();
   });
 
   it('a refusal returns the planner\'s sentence and writes nothing', () => {

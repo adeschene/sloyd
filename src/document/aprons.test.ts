@@ -1102,7 +1102,7 @@ describe('apronPlan, the tenon branch (apron tenons spec §4.1)', () => {
     const a = worldParts(doc).find((b) => b.id === 'a')!;
     const m = mortiseFor(a, { face: rungEntryOf(a, [1, 0, 0]).face, from: rungEntryOf(a, [1, 0, 0]).from },
       { centre: [0, 18, 0.125], into: [-1, 0, 0], up: [0, 1, 0], long: 2.25, short: 0.25, depth: 9 / 16 });
-    if (typeof m === 'string') throw new Error(m);
+    if (m === null) throw new Error('too steep');
     expect(['tiltAlong', 'tiltAcross', 'twist'].filter((k) => k in m)).toEqual([]);
     const fr = mortiseFrame(a, { ...m, id: 'x' });
     const ys = fr.mouth.map((p) => w(a, p)[1]).sort((x, y) => x - y);
@@ -1211,6 +1211,23 @@ describe('apronPlan, the tenon branch (apron tenons spec §4.1)', () => {
     expect(mortiseJoints(flatDocument(d))).toHaveLength(8);
   });
 
+  it('linked reuse off the fixture\'s coordinates (fix round 1): the stool translated by (0.7, −1.3) and by (0.1, 0.3) gets all four aprons; the back and left REUSE (seatedInMortise), no note, no mortise written; 8 joints', () => {
+    const shift = (doc: SloydDocument, dx: number, dz: number): SloydDocument => ({ ...doc,
+      boards: doc.boards.map((b) => ({ ...b, position: [b.position[0] + dx, b.position[1], b.position[2] + dz] as Board['position'] })) });
+    for (const [dx, dz] of [[0.7, -1.3], [0.1, 0.3]] as const) {
+      let d = shift(squareStoolDocument(), dx, dz);
+      for (const [a, b, reuses] of [['Front right', 'Front left', false], ['Back left', 'Back right', true], ['Front right', 'Back right', false],
+        ['Front left', 'Back left', true]] as const) {
+        const p = tplan(d, pairNamed(d, a, b));
+        if (reuses) expect([p.notes, p.legs.map((l) => 'mortises' in l)], `${dx},${dz} ${a}-${b}`).toEqual([[], [false, false]]);
+        d = applyApronPlan(d, p);
+      }
+      expect(worldParts(d).filter((x) => x.posture === 'upright').map((x) => mortisesOf(x).length)).toEqual([2, 2, 2, 2]);
+      expect(mortiseJoints(flatDocument(d))).toHaveLength(8);
+      expect(violations(d)).toEqual([]);
+    }
+  });
+
   it('the same pair again at the same top: the mortises are taken, naming the first apron', () => {
     const doc = squareStoolDocument();
     const d = applyApronPlan(doc, tplan(doc, pairNamed(doc, 'Front right', 'Front left')));
@@ -1250,10 +1267,13 @@ describe('apronPlan, the tenon branch (apron tenons spec §4.1)', () => {
     expect(apronPlan(doc, ids, { ...T, top: 16.01 })).toBe(apronOutOfReach('Front right'));
   });
 
-  it('a typed length too long for the leg: the mortise\'s fault sentence, naming the leg', () => {
+  it('a typed length too long: past the leg, the mortise breaks out; into the front apron\'s mortise, it meets another mortise — each naming the leg', () => {
     const doc = squareStoolDocument();
     expect(apronPlan(doc, pairNamed(doc, 'Front right', 'Front left'), { ...T, tenonLength: 1.5 }))
-      .toMatch(/^Front (left|right)'s mortise would .* — choose a different height, or a smaller tenon\.$/);
+      .toBe(apronMortiseFaulted('Front left', 'break out of the leg'));
+    const d = applyApronPlan(doc, tplan(doc, pairNamed(doc, 'Front right', 'Front left')));
+    expect(apronPlan(d, pairNamed(d, 'Front right', 'Back right'), { ...T, tenonLength: 3 / 4 }))
+      .toBe(apronMortiseFaulted('Front right', 'meet another mortise'));
   });
 
   it('the dowel branch is unchanged: an explicit joint \'dowels\' plans as the absent key does', () => {
