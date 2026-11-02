@@ -891,6 +891,14 @@ describe('sectionCaps: mortises (apron tenons spec §5.2, Task 4)', () => {
   it('below the bottom: untouched', () => {
     expect(totalArea(sectionCaps(post, { axis: 'top', at: 0.25, flip: false })!.pieces as P3[][])).toBeCloseTo(120, 9);
   });
+  it('with a bore cut across beside it, the outline still goes round the mortise (no ring fast path)', () => {
+    // A pin bored from the front face (z = 0) at length 3, mid-thickness, 1 deep; the mortise from the top, z 0.5 … 1.
+    const pin: HoleRow = { id: 'r', face: 'width', from: 'min', diameter: 0.25, depth: 1, along: 'length', alongFrom: 'min', station: 3, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 };
+    const both = createBoard({ id: 'mb', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [{ ...MT, inset: 0.75 }], holes: [pin] });
+    const cap = sectionCaps(both, { axis: 'front', at: 0.75, flip: false })!;
+    const ring = 48 * 2 * 0.125 * Math.sin(Math.PI / 48);
+    expect(len(cap.outline as [P3, P3][])).toBeCloseTo(2 * 21.5 + 2 + ring, 6);
+  });
   it('a leaning leg\'s cap loses its mortise too', () => {
     const leg = stoolLegs()[0]!;
     const m = { id: 'w', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'max' as const, station: 3, acrossFrom: 'min' as const, inset: 0.75, long: 2, short: 0.375, depth: 0.75 };

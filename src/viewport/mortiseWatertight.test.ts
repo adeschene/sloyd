@@ -4,7 +4,8 @@ import { geometryBoard, shapedPart } from '../document/profiles';
 import { mortiseFaults } from '../document/mortises';
 import { leans } from '../document/lean';
 import { squareStoolLegs } from '../document/stoolFixture';
-import { bodyMesh, drawsAsBox, holesMesh, mortisesMesh, partMesh } from './grainTiling';
+import { bodyMesh, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh } from './grainTiling';
+import { geometryKey } from '../document/bodies';
 
 /**
  * A mortised part's mesh is WATERTIGHT (apron tenons spec §5.2; curvesWatertight.test.ts's criterion, inv 50): every
@@ -77,5 +78,15 @@ describe('a mortised part\'s mesh is watertight (every directed edge matched, ex
     expect(mortises).toEqual([]);
     expect(bodies.every((b) => drawsAsBox(plain, b, holes))).toBe(true);
     expect(mortisesMesh(plain, mortises, bodies)).toBeNull();
+  });
+  it('the geometry key and the UV signature carry a mortise (inv 15), and only a mortised part\'s gains a term', () => {
+    const { mortises: _m, ...bare } = post;
+    expect(geometryKey(post)).not.toBe(geometryKey(bare));
+    expect(geometryKey({ ...post, mortises: [{ ...square, depth: 0.9 }] })).not.toBe(geometryKey(post));
+    expect(geometryKey({ ...post, mortises: [{ ...square, id: 'q' }] })).not.toBe(geometryKey(post));
+    expect(boardUVSignature(post)).not.toBe(boardUVSignature(bare));
+    expect(boardUVSignature({ ...post, mortises: [{ ...square, twist: 0.1 }] })).not.toBe(boardUVSignature(post));
+    expect(geometryKey(bare)).not.toContain('mt:');
+    expect(boardUVSignature(bare)).not.toContain('mt:');
   });
 });

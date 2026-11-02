@@ -2,7 +2,7 @@ import { createBoard } from './document';
 import type { AngleCut, Board, Dimension, HoleRow, Mortise, RectTenon, SloydDocument } from './types';
 import {
   RECT_TENON_FIELDS, builtRectTenons, copyRectTenon, hasRectTenons, lowerRectTenons, mirrorRectTenons, rectTenonAt, rectTenonFaults, rectTenonValues,
-  rectTenonsOf, sameRectTenon, shoulderPlane, tenonHalfSpaces, withRectTenons,
+  onRectTenonSurface, rectTenonsOf, sameRectTenon, shoulderPlane, tenonHalfSpaces, withRectTenons,
 } from './rectTenons';
 import { boardBodies, bodyVerts, partGeometry, type Body } from './bodies';
 import { keptHalfSpace, type V3 } from './angleCuts';
@@ -283,4 +283,22 @@ describe('rect tenons: one judging basis (the stored part\'s features, never a j
       expect(boardBodies(b).some((body) => body.faces.some((f) => f.rtenon === t.id))).toBe(true);
     });
   }
+});
+
+describe('onRectTenonSurface (controller ruling R2, Task 4)', () => {
+  // A 20 × 4 × 0.75 bar, a 2.5 × 0.25 × 1 tenon at the min end: width 0.75 … 3.25, thickness 0.25 … 0.5, length 0 … 1.
+  const t: RectTenon = { id: 't', end: 'min', length: 1, width: 2.5, widthFrom: 'min', widthInset: 0.75, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
+  const b = createBoard({ length: 20, width: 4, thickness: 0.75, rectTenons: [t] });
+  const on = (p: V3) => onRectTenonSurface(b, t, p, 1e-9);
+  it('holds on its sides, its shoulder outline and its tip outline', () => {
+    expect(on([0.5, 0.75, 0.3])).toBe(true);     // the width-min side
+    expect(on([1, 3.25, 0.5])).toBe(true);       // a shoulder corner
+    expect(on([0, 2, 0.25])).toBe(true);         // the tip's outline
+  });
+  it('fails inside the section, past the shoulder, and on a side plane\'s extension outside the section', () => {
+    expect(on([0.5, 2, 0.375])).toBe(false);     // inside the tenon
+    expect(on([1.5, 0.75, 0.3])).toBe(false);    // on the stock's side of the shoulder
+    expect(on([0.5, 0.75, 0.1])).toBe(false);    // the width-min plane, below the section
+    expect(on([1, 0, 0])).toBe(false);           // the stock's corner at the shoulder
+  });
 });

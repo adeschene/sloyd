@@ -853,10 +853,9 @@ describe('mortises in drawings (apron tenons spec §5.2, Task 4)', () => {
       expect(p[0]).toBeGreaterThanOrEqual(9 - 1e-9); expect(p[0]).toBeLessThanOrEqual(11 + 1e-9);
       expect(p[1]).toBeGreaterThanOrEqual(-3.25 - 1e-9); expect(p[1]).toBeLessThanOrEqual(-2.75 + 1e-9);
     }
-    // The bottom (the same rectangle, 1 below) lies under the wood around it seen from above? No: seen down the axis it
-    // projects onto the mouth, in the pocket's air — hidden only where wood covers it, so it is not drawn visible either
-    // way more than the mouth; the walls run along the view (points).
-    expect(total(hid) + total(vis)).toBeGreaterThan(0);
+    // The bottom (the same rectangle, 1 below) projects onto the mouth and is hidden: the occluders are the mortise-free
+    // bodies (spec §5.2). The walls run along the view (points: not drawn).
+    expect(total(hid)).toBeCloseTo(2 * (2 + 0.5), 9);
   });
   it('seen across its axis, the walls and bottom are hidden and the mouth is one edge-on segment', () => {
     const d = drawView([post], FRONT);

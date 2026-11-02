@@ -403,10 +403,11 @@ export function mortisePrism(s: MortiseShape): Plane[] {
 }
 
 /**
- * Whether a convex face polygon meets the mortise's prism: holes' `holeTouches` rule (a box reject, then the prism's own
- * planes as separators), plus the polygon's OWN plane as a separator — a mortise prism carries no bounding box for
- * `touchesPrism`, and a twisted one's corner can sit outside a neighbouring face's plane while no prism plane separates
- * them, which would split that face for nothing (T-junctions). Touching (within HOLE_EPS) is meeting.
+ * Whether a convex face polygon meets the mortise's prism: holes' `holeTouches` rule — a box reject (a mortise prism carries
+ * no `prismInfo` box for `touchesPrism`), then the prism's own planes as separators — plus the polygon's OWN plane as a
+ * separator. Without the box reject and the own-plane test, a twisted mortise's prism is judged to touch a neighbouring face no prism plane
+ * separates it from, which splits that face for nothing (T-junctions: the stool leg's watertight case, measured; either
+ * extra separator alone clears it). All are sound: each can only fail to separate. Touching (within HOLE_EPS) is meeting.
  */
 export function mortiseTouches(s: MortiseShape, poly: V3[]): boolean {
   const corners = [...s.mouth, ...s.bottom];
