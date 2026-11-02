@@ -7,6 +7,7 @@ import { mortiseFaults, mortisesOf, onStock, withMortises } from './mortises';
 import { rectTenonCorners, rectTenonFaults, rectTenonsOf } from './rectTenons';
 import { legRefusal } from './stretchers';
 import { fromWorld, toWorld } from './snapPoints';
+import { stockProbe } from './cuts';
 import { TOUCH } from './checkTolerances';
 import { displayNames, worldParts } from './tree';
 import { storageKey } from './treeEdit';
@@ -42,11 +43,13 @@ const mean = (ps: readonly P[]): V3 => [0, 1, 2].map((i) => ps.reduce((acc, p) =
 /** A board-local point `[length, width, thickness]` in the world. */
 const world = (b: Board, p: P) => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
 
-/** The tenon in the world, as `seatedInMortise` reads it: the shoulder's section centre, the tip's, the unit outward length
- *  direction (`into`), the width edge's world direction (`up`), and the shoulder plane's unit normal pointing toward the tip
- *  (through three mapped shoulder corners: `toWorld` is affine, so the plane through mapped points is the mapped plane). `t`
- *  must build. */
-function worldTenonOf(a: Board, t: RectTenon, depth: number): { w: WorldTenon; tip: V3; shoulderN: V3 } {
+/** The tenon in the world, as `seatedInMortise` reads it, in BOTH section pairings (fix round 1, controller ruling 1): `w`
+ *  with `up` the width edge's world direction (`long` the width, `short` the thickness), `turned` with `up` the thickness
+ *  edge's (`long` the thickness, `short` the width) — geometrically the same rectangle; the shoulder's section centre, the
+ *  tip's, the unit outward length direction (`into`), and the shoulder plane's unit normal pointing toward the tip (through
+ *  three mapped shoulder corners: `toWorld` is affine, so the plane through mapped points is the mapped plane). `t` must
+ *  build. */
+function worldTenonOf(a: Board, t: RectTenon, depth: number): { w: WorldTenon; turned: WorldTenon; tip: V3; shoulderN: V3 } {
   const k = rectTenonCorners(a, t);
   const c = mean(k.slice(0, 4));
   const centre = world(a, c);
@@ -57,7 +60,8 @@ function worldTenonOf(a: Board, t: RectTenon, depth: number): { w: WorldTenon; t
   const s0 = world(a, k[0]!);
   let n = unit(cross(sub(world(a, k[1]!), s0), sub(world(a, k[3]!), s0)));
   if (dot(n, into) < 0) n = neg(n);
-  return { w: { centre, into, up, long: t.width, short: t.thickness, depth }, tip, shoulderN: n };
+  const w: WorldTenon = { centre, into, up, long: t.width, short: t.thickness, depth };
+  return { w, turned: { ...w, up: dir([0, 0, 1]), long: t.thickness, short: t.width }, tip, shoulderN: n };
 }
 
 /** `b`'s `face`/`from` stock face as a world plane: a point on it and its unit OUTWARD normal (three mapped corners, the sense
@@ -83,14 +87,16 @@ function stockFace(b: Board, face: Dimension, from: CutFrom): { p: V3; n: V3 } {
  * Mortise to fit's plan for rect tenon `tenonId` of WORLD part `boardId` (spec §5.1), or the refusal, in order:
  * 1. the tenon faulted (it must BUILD): its first fault's words (`rectTenonFaultText`);
  * 2. the receiver: every OTHER world part with a stock face whose world plane IS the shoulder plane — the shoulder's section
- *    centre on it within `TOUCH`, the face's outward normal the shoulder normal's exact opposite (1e-9) — and whose stock
- *    (`onStock`: the box and its angle cuts' kept sides) holds the tip's centre. None: `MORTISE_FIT_NO_FACE`; two or more:
+ *    centre on it within `TOUCH`, the face's outward normal the shoulder normal's exact opposite (1e-9), the centre taken onto
+ *    the plane on KEPT wood (`stockProbe` without holes and mortises: a face cut away there is no candidate) — and whose
+ *    stock (`onStock`: the box and its angle cuts' kept sides) holds the tip's centre. None: `MORTISE_FIT_NO_FACE`; two or more:
  *    `MORTISE_FIT_TWO`, naming the first two in world order. On a mitred end (a raked leg) the shoulder is not square to the
  *    tenon, so the plane is compared with the SHOULDER's normal, never `−into` (as `seatedInMortise`'s check 5);
  * 3. the two parts' checks (`legRefusal`, called with `[part, receiver]`: a turned-twist lean, the container, a mirrored
  *    instance on the chain, `mortiseFitMirrored`);
  * 4. a mortise of the receiver's already seating the tenon (`seatedInMortise`): `MORTISE_FIT_DONE`;
- * 5. the mortise (`mortiseFor`, depth the tenon's length plus `mortiseClearance`) past the tilt bound: `mortiseFitTooSteep`;
+ * 5. the mortise (`mortiseFor`, depth the tenon's length plus `mortiseClearance`, planned in both section pairings and the
+ *    one with the finite, smaller twist taken, a tie to the width edge's) past the tilt bound: `mortiseFitTooSteep`;
  * 6. any `mortiseFaults` of it on the receiver with it added (THE decider, the document's band types): its words;
  * 7. it not seating the tenon there (`seatedInMortise`, THE recogniser; support is never granted by proximity):
  *    `MORTISE_FIT_INTERNAL`.
@@ -107,7 +113,7 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   const fault = rectTenonFaults(part, t)[0];
   if (fault) return rectTenonFaultText(fault);
 
-  const { w, tip, shoulderN } = worldTenonOf(part, t, t.length + mortiseClearance(doc.units));
+  const { w, turned, tip, shoulderN } = worldTenonOf(part, t, t.length + mortiseClearance(doc.units));
   const hits: { b: Board; entry: { face: Dimension; from: CutFrom } }[] = [];
   for (const b of all) {
     if (b.id === part.id) continue;
@@ -116,7 +122,15 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
     for (const face of DIMENSION_ORDER) for (const from of ['min', 'max'] as const) {
       const f = stockFace(b, face, from);
       const opposed = Math.hypot(...[0, 1, 2].map((i) => f.n[i]! + shoulderN[i]!)) <= EPS;
-      if (opposed && Math.abs(dot(f.n, sub(w.centre, f.p))) <= TOUCH) hits.push({ b, entry: { face, from } });
+      const off = dot(f.n, sub(w.centre, f.p));
+      if (!opposed || Math.abs(off) > TOUCH) continue;
+      // On KEPT wood (fix round 1, ruling 3): the shoulder centre, taken onto the face's plane (its face coordinate set
+      // exactly), is stock by `stockProbe` (cuts, angle cuts, curves and profiles, a rect tenon's waste) with the part's
+      // holes and mortises left out — a bore or an existing mortise in the face is not a cut-away face (`mortiseFaults`
+      // judges those; a seated one is DONE, below).
+      const on = fromWorld(b, [w.centre[0] - off * f.n[0], w.centre[1] - off * f.n[1], w.centre[2] - off * f.n[2]]);
+      on[face] = from === 'max' ? b[face] : 0;
+      if (stockProbe(withMortises({ ...b, holes: [] }, []))(on)) hits.push({ b, entry: { face, from } });
     }
   }
   if (hits.length === 0) return MORTISE_FIT_NO_FACE(nameOf(part));
@@ -127,7 +141,14 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   if (refused) return refused;
   if (mortisesOf(receiver).some((m) => seatedInMortise(part, t, receiver, m, doc.bandTypes))) return MORTISE_FIT_DONE(nameOf(part));
 
-  const m = mortiseFor(receiver, entry, w);
+  // Both pairings (ruling 1): the one whose twist is finite and smaller in magnitude, a tie to the width edge's. A width edge
+  // lying along the face's across axis (a flat rail into a post) gives the width pairing an infinite twist. The slopes are
+  // the bore's, the same for both, so both are null or neither.
+  const byWidth = mortiseFor(receiver, entry, w);
+  const byThickness = mortiseFor(receiver, entry, turned);
+  const twistOf = (x: Omit<Mortise, 'id'> | null) => (x === null ? Number.NaN : Math.abs(x.twist ?? 0));
+  const [tw, tt] = [twistOf(byWidth), twistOf(byThickness)];
+  const m = Number.isFinite(tt) && !(tw <= tt) ? byThickness : byWidth;
   if (m === null) return mortiseFitTooSteep(nameOf(receiver));
   const row: Mortise = { ...m, id: TRIAL };
   const trial = withMortises(receiver, [...mortisesOf(receiver), row]);

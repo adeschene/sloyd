@@ -11,7 +11,9 @@ import { seatedInMortise } from './mortiseJoints';
 import { squareStoolDocument } from './stoolFixture';
 import { addTenonApron } from './apronTenonsFixture';
 import { mortiseToFitPlan, type FitPlan } from './mortiseFit';
-import { STRETCHER_CONTAINERS } from './stretcherText';
+import { STRETCHER_CONTAINERS, stretcherTurnedLeg } from './stretcherText';
+import { chooseFace, slopeOf } from './lean';
+import { toWorld } from './snapPoints';
 import {
   MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_TWO, MORTISE_MEETS_RECT, mortiseFitMirrored, mortiseFitText,
   rectTenonFaultText,
@@ -203,6 +205,9 @@ describe('mortiseToFit (store)', () => {
     // The plan itself is clean: mortiseFaults does not see rect-tenon zones; the store's gate does.
     expect(planOf(s().doc, 'r', t.id).receiverId).toBe('R');
     const before = s().doc;
+    // ONE decision (fix round 1, ruling 2): the check the readout uses says the same as the click.
+    expect(s().mortiseToFitCheck('r', t.id)).toBe(MORTISE_MEETS_RECT);
+    expect(s().doc).toBe(before);
     expect(s().mortiseToFit('r', t.id)).toBe(MORTISE_MEETS_RECT);
     expect(s().doc).toBe(before);
     expect(s().past.length).toBe(0);
@@ -223,5 +228,72 @@ describe('mortiseToFit (store)', () => {
     expect(s().mortiseToFit('r', tenonAt('r', 'max').id)).toBeNull();
     expect(mortisesOf(part('R'))).toEqual([]);
     expect(s().past.length).toBe(0);
+  });
+});
+
+describe('fix round 1 (controller rulings 1-4)', () => {
+  it('ruling 1: a 3/4 x 3/4 FLAT rail (its tenon width horizontal) between upright stiles: the thickness pairing, and it seats', () => {
+    door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail({ posture: 'flat', width: 0.75, thickness: 0.75 })], []);
+    expect(s().addRectTenon('r', 'max', { ...F, width: 1 / 2, thickness: 1 / 4 })).toBeNull();
+    const t = tenonAt('r', 'max');
+    const p = planOf(s().doc, 'r', t.id);
+    expect(p.receiverId).toBe('R');
+    // The width edge lies across the face (world Z): its pairing's twist is infinite, so long is the tenon's thickness.
+    expect([p.mortise.long, p.mortise.short]).toEqual([t.thickness, t.width]);
+    expect(Object.keys(p.mortise).filter((k) => SLOPES.includes(k))).toEqual([]);
+    expect(s().mortiseToFit('r', t.id)).toBeNull();
+    expect(seatedInMortise(part('r'), t, part('R'), mortisesOf(part('R'))[0]!, s().doc.bandTypes)).toBe(true);
+  });
+
+  it('ruling 1: the on-edge rail keeps the width pairing (long is the tenon\'s width)', () => {
+    const doc = door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()]);
+    const t = tenonAt('r', 'max');
+    expect(planOf(doc, 'r', t.id).mortise.long).toBe(t.width);
+  });
+
+  it('ruling 3: a stile face rebated where the shoulder lands is not a candidate: no face (not off-flat, not two)', () => {
+    const rebate = { id: 'c', face: 'width', from: 'min', across: 'thickness', offset: 9, width: 5, depth: 0.25, stopMin: 0, stopMax: 0 } as const;
+    // A second stile on the same face plane, rebated too: without the kept-wood test this would be MORTISE_FIT_TWO.
+    const doc = door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17, { cuts: [rebate] }),
+      stile('R2', 'Second stile', 17, { cuts: [rebate] }), rail()]);
+    expect(mortiseToFitPlan(doc, 'r', tenonAt('r', 'max').id)).toBe(MORTISE_FIT_NO_FACE('Rail'));
+    // The same stile unrebated (one of them) is the receiver: the rebate alone decides it.
+    const one = door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), stile('R2', 'Second stile', 17, { cuts: [rebate] }), rail()]);
+    expect(planOf(one, 'r', tenonAt('r', 'max').id).receiverId).toBe('R');
+  });
+
+  it('ruling 4: a part leaning TURNED with a twist: legRefusal\'s turned sentence', () => {
+    const x = slopeOf(12);
+    const z = slopeOf(8);
+    const lean = { x, z, face: chooseFace(createBoard({ posture: 'upright' }), x, z) };
+    const T: RectTenon = { id: 't', end: 'max', length: 1, width: 1, widthFrom: 'min', widthInset: 0.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.5 };
+    const a = createBoard({ id: 'a', name: 'Post A', posture: 'upright', length: 20, width: 1.5, thickness: 1.5, position: [0, 0, 0], lean, rectTenons: [T] });
+    // B leans the same way, so the same map turns it; a translation moves it rigidly (its pivot moves with it), so B's bottom
+    // face is placed exactly on A's shoulder: B's bottom centre onto A's shoulder centre.
+    const b0 = createBoard({ id: 'b', name: 'Post B', posture: 'upright', length: 6, width: 1.5, thickness: 1.5, position: [0, 0, 0], lean });
+    const sh = toWorld(a, { length: 19, width: 0.75, thickness: 0.75 });
+    const w0 = toWorld(b0, { length: 0, width: 0.75, thickness: 0.75 });
+    const b = { ...b0, position: [sh[0] - w0[0], sh[1] - w0[1], sh[2] - w0[2]] as [number, number, number] };
+    const doc = docOf(a, b);
+    expect(rectTenonFaults(worldParts(doc).find((p) => p.id === 'a')!, T)).toEqual([]);
+    expect(mortiseToFitPlan(doc, 'a', 't')).toBe(stretcherTurnedLeg('Post A'));
+  });
+
+  it('ruling 4: the store on a definition placed twice: one click, both copies seated, one undo entry', () => {
+    const d: Definition = { id: 'd', boards: [stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()], instances: [], hardware: [] };
+    setup(migrateDocument({ ...createDocument('Door'), definitions: [d], instances: [
+      { id: 'i', name: 'Frame', definition: 'd', position: [0, 0, 0], rotation: 0 },
+      { id: 'j', name: 'Frame', definition: 'd', position: [0, 0, 10], rotation: 0 },
+    ] }));
+    expect(s().addRectTenon('i/r', 'max', F)).toBeNull();
+    useStore.setState({ past: [] });
+    expect(s().mortiseToFit('i/r', tenonAt('i/r', 'max').id)).toBeNull();
+    expect(s().past.length).toBe(1);
+    for (const c of ['i', 'j']) {
+      const ms = mortisesOf(part(`${c}/R`));
+      expect(ms).toHaveLength(1);
+      expect(seatedInMortise(part(`${c}/r`), tenonAt(`${c}/r`, 'max'), part(`${c}/R`), ms[0]!, s().doc.bandTypes)).toBe(true);
+    }
+    expect(mortiseToFitPlan(s().doc, 'j/r', tenonAt('j/r', 'max').id)).toBe(MORTISE_FIT_DONE(displayNames(s().doc).get('j/r')!));
   });
 });
