@@ -451,7 +451,8 @@ passages corrected in place are marked with these ids.
   keeps its tenons as found and never asks it. **(c)** A same-face mortise the plan meets refuses `apronDifferentMortise` ("remove
   it first") only when no tenon is seated in it through ANY user of its storage target (`metMortise`); seated in the leg itself
   it is `apronTaken`, naming the holder (so the pinned top-15.5 case on the stool now reads `These legs already have an apron at
-  that height: Apron.`), seated only through a mate it is `apronLinkedOutsides` when the decider fires for the pair, else
+  that height: Apron.`), seated only through a mate it is `apronLinkedSeated` (copy review fu 716: `<Leg> is linked to <Mate>, and the mortise there holds
+  <Mate>'s apron — unlink the legs.`; was `apronLinkedOutsides`) when the decider fires for the pair, else
   `apronTaken` (an agreeing link: on the diagonal stool a lower back apron meets the front apron's copy, and is told it is taken). Pinned: the linked table defaults to Offset 0
   and a 1/2" tenon for all four pairs and all four add at the panel's defaults (8 joints, the check clean; the same through the
   panel); a typed 1/8" refuses for every pair, naming the leg and mate, nothing written; unlinked it keeps 1/8"; the diagonally
@@ -528,3 +529,23 @@ passages corrected in place are marked with these ids.
   had dropped from invs 61, 62 and 65): inv 38's list of dovetail contact boxes, inv 62's key names and fault order, inv 61's part-local
   segment terms, inv 65's key and notice mechanics, the dowel pair's description in inv 66, two function names in the
   construction-lines row, and the Versioning line's field names; each is in the full text or `docs/module-map.md`. *Cost:* none.
+
+## Copy review (2026-11-02, fu 716)
+
+Reviewed by Claude at the user's request, after the deploy (`5e5d88f7`). Four strings reworded; every other string in fu 716's
+list is kept as built.
+
+- **The readout at Offset 0** (`apronReadout`): `… at each end, centred`, in place of `offset 0" toward the <side>`, which read as
+  an offset with a direction. A non-zero offset keeps its clause.
+- **A mortise seated only through a link mate** (`metMortise`): new `apronLinkedSeated`, `<Leg> is linked to <Mate>, and the mortise
+  there holds <Mate>'s apron — unlink the legs.` The old `apronLinkedOutsides` told the user to `use Offset 0`, which never fixes
+  this case (a centred mortise still meets the mate's), and said so even to a user already at 0. After unlinking, the leg's own
+  copy is an unused mortise (`apronDifferentMortise`), the usual next step. The typed-offset refusal keeps `apronLinkedOutsides`.
+- **The off-flat words**: `<Leg>'s mortise would run off the leg's face or into another feature — …` and `The mortise would run off
+  its face or into another feature — move it or tilt it less.`, in place of `not lie wholly on the leg's face` / `in its face`:
+  the fault also covers a cut, dado, joint zone, curve, profile or band meeting the mortise (Task 2's note).
+- **Properties' tenon group name** (accessible name only): `Tenon at the length min|max end`, the cut list's end words, in place of
+  `min tenon` (the final review's M4).
+
+Kept on purpose: `turned <n>°`'s signed degrees (the sign is a convention the Plans drawing shows; words for its direction only if
+asked); Refine's `with a part with a tenon or mortise`, which matches its round-tenon and leaning siblings.

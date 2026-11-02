@@ -62,12 +62,13 @@ const sameSize = (a: ReadoutTenon, b: ReadoutTenon) =>
 
 /** The apron's readout (§4), the legs min-end first: the dowels (length = depth in leg + depth in apron), or the tenons
  *  (apron tenons spec §4.2: thickness × width × length, and the `min` tenon's offset toward the outside face; two tenons of
- *  different sizes print both, the `min` end's first: `… at one end, … at the other`; new copy, copy review). */
+ *  different sizes print both, the `min` end's first: `… at one end, … at the other`; at offset 0, `centred` in place of the
+ *  offset clause: fu 716's copy review). */
 export const apronReadout = (a: string, b: string, f: ApronReadoutFields, units: Units) =>
   `Between ${a} and ${b}, top at ${formatLength(f.top, units)} · ${f.joint === 'dowels'
     ? `${f.dowels} dowels ${holeLengthText(f.diameter, units, 'diameter')} × ${formatLength(f.legDepth + f.apronDepth, units)} at each end`
     : `tenons ${sameSize(f.tenons[0], f.tenons[1]) ? `${tenonSize(f.tenons[0], units)} at each end`
-      : `${tenonSize(f.tenons[0], units)} at one end, ${tenonSize(f.tenons[1], units)} at the other`}, offset ${formatLength(f.tenonOffset, units)} toward the ${f.side}`}`;
+      : `${tenonSize(f.tenons[0], units)} at one end, ${tenonSize(f.tenons[1], units)} at the other`}, ${f.tenonOffset <= 1e-9 ? 'centred' : `offset ${formatLength(f.tenonOffset, units)} toward the ${f.side}`}`}`;
 /** An apron whose joints are no longer recognised but whose legs are still found (§6.2). */
 export const apronStale = (a: string, b: string) => `No longer fits ${a} and ${b} — Fit the apron again.`;
 /** A re-fit's closure plans one shared row in two places (§6.3), or a used row a round tenon is seated in; names the parts. */
@@ -124,6 +125,11 @@ export const apronTenonFaulted = (apron: string, words: string) =>
  *  meets that a tenon is seated in through the mate. */
 export const apronLinkedOutsides = (leg: string, mate: string) =>
   `${leg} is linked to ${mate}, and their aprons' outsides face opposite ways — use Offset 0, or unlink the legs.`;
+/** The plan meets a mortise of `leg`'s whose tenon is SEATED only through a linked `mate` (`metMortise`, AT-SD10). Offset 0
+ *  does not help here (a centred mortise still meets the mate's), so only unlinking is offered; after it, the leg's own copy
+ *  is an unused mortise (`apronDifferentMortise`). fu 716's copy review. */
+export const apronLinkedSeated = (leg: string, mate: string) =>
+  `${leg} is linked to ${mate}, and the mortise there holds ${mate}'s apron — unlink the legs.`;
 /** A mortise on the tenon's entry face that the planned one would meet but is not the same mortise (as `apronDifferentHoles`);
  *  only when no tenon is seated in it through any user of its Shape (AT-SD10: else taken, or `apronLinkedOutsides`). */
 export const apronDifferentMortise = (leg: string) => `${leg} already has a different mortise there — remove it first.`;
@@ -135,7 +141,7 @@ export function apronMortiseWords(f: 'size' | 'tilt' | 'off-flat' | 'breaks-out'
   switch (f) {
     case 'size': return 'have no size';
     case 'tilt': return 'tilt past 45°';
-    case 'off-flat': return 'not lie wholly on the leg\'s face';
+    case 'off-flat': return 'run off the leg\'s face or into another feature';
     case 'breaks-out': return 'break out of the leg';
     case 'meets': return hole ? 'meet a hole' : 'meet another mortise';
   }

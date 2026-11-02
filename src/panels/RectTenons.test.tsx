@@ -48,7 +48,7 @@ describe('the Tenons and Mortises sections (apron tenons spec §5.4)', () => {
   it('removing the last one of a kind drops the key (never [])', async () => {
     const user = userEvent.setup();
     open(part({ rectTenons: [tenon], mortises: [mortise] }));
-    await user.click(within(screen.getByRole('group', { name: 'min tenon' })).getByRole('button', { name: 'Remove' }));
+    await user.click(within(screen.getByRole('group', { name: 'Tenon at the length min end' })).getByRole('button', { name: 'Remove' }));
     expect('rectTenons' in stored()).toBe(false);
     await user.click(within(screen.getByRole('group', { name: 'Mortise 1' })).getByRole('button', { name: 'Remove' }));
     expect('mortises' in stored()).toBe(false);

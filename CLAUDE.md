@@ -35,7 +35,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
   2026-11-02; earlier rounds: `docs/rounds.md`).
 - **Rollback:** the nearest refusing boundary is `56116af9` (`index-FaAGWnSD.js`, schema 36) — it refuses every project saved at 37;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-02):** the user's Plans refining session (soon; takes fu 654's Plans half). Owed: apron tenons by eye and its copy review (fu 716); the list below. Then the feature-sized list, ask first.
+- **NEXT (2026-11-02):** the user's Plans refining session (soon; takes fu 654's Plans half). Owed: apron tenons by eye; the list below. Then the feature-sized list, ask first.
 - **The deployed commit always trails `HEAD`** (a deploy's record is committed after it; docs-only commits are not unreleased
   work; some rounds ship byte-identical bundles): check what a later commit touches before reading `git log` as a pending release.
 - **Do not re-propose** two items declined on purpose: CSV/clipboard export and name
@@ -568,7 +568,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 12930 tests (2 todo) across 354 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 12933 tests (2 todo) across 354 files (timing guards can fail under load; re-run quiet before claiming a regression)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

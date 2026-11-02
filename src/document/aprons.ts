@@ -31,6 +31,7 @@ import {
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
+  apronLinkedSeated,
 } from './apronText';
 
 /**
@@ -784,7 +785,7 @@ function mortiseWords(leg: Board, m: Mortise, faults: readonly ReturnType<typeof
  * A mortise of `leg`'s that the plan meets (`met`) which a tenon is SEATED in through ANY user of its storage target (`holesKey`:
  * the leg itself, a Shape's other user, a definition's other placement; `except`'s parts not counted): never "remove it first",
  * which would take it from that user too (Amended (build) AT-SD10). Seated in the leg itself: `apronTaken`, naming the
- * holder; only through a mate: `apronLinkedOutsides`, naming the leg and the mate, when the pair's link disagrees about
+ * holder; only through a mate: `apronLinkedSeated`, naming the leg and the mate, when the pair's link disagrees about
  * outsides (`clash`, `linkedOutsideClash`'s answer, asked only here), else `apronTaken` (an agreeing link: the mate's apron is
  * simply in the way). Null when nothing is seated in any of them.
  */
@@ -797,7 +798,7 @@ function metMortise(doc: SloydDocument, world: readonly Board[], leg: Board, met
       const xu = mortisesOf(u).find((y) => y.id === x.id);
       if (!xu) continue;
       const holder = mortiseHolder(world, u, xu, except ?? new Set(), doc.bandTypes);
-      if (holder) return u.id !== leg.id && clash() ? apronLinkedOutsides(nameOf(leg), nameOf(u)) : apronTaken(nameOf(holder));
+      if (holder) return u.id !== leg.id && clash() ? apronLinkedSeated(nameOf(leg), nameOf(u)) : apronTaken(nameOf(holder));
     }
   }
   return null;
@@ -821,7 +822,7 @@ function metMortise(doc: SloydDocument, world: readonly Board[], leg: Board, met
  *    a linked leg's mortise by ulps off the fixture's coordinates) is REUSED, stored unchanged, unless another world part's
  *    tenon (not `except`'s) is seated in it (`apronTaken`); one the planned mortise meets entered from the same face, but in
  *    which the tenon would not seat, refuses: `apronTaken` or (through a mate, the link disagreeing about outsides)
- *    `apronLinkedOutsides` when a tenon is seated in it through any user of its Shape (`metMortise`, AT-SD10: removing it would
+ *    `apronLinkedSeated` when a tenon is seated in it through any user of its Shape (`metMortise`, AT-SD10: removing it would
  *    take it from that user too), else `apronDifferentMortise`;
  * 6. `mortiseFaults` (THE decider, with the document's band types) on each NEW mortise on the legs' final lists, written on a
  *    trial document through `mapWorld` (a Shape two legs share carries both): `apronMortiseFaulted`, naming the leg;

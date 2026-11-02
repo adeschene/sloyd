@@ -31,7 +31,7 @@ export function mortiseFaultText(f: MortiseFault): string {
   switch (f) {
     case 'size': return 'A mortise needs a size and a depth more than zero.';
     case 'tilt': return "A mortise can't lean that far off square.";
-    case 'off-flat': return 'The mortise would not lie wholly in its face — move it or tilt it less.';
+    case 'off-flat': return 'The mortise would run off its face or into another feature — move it or tilt it less.';
     case 'breaks-out': return 'The mortise would break out of the part — move it or make it smaller.';
     case 'meets': return 'The mortise would meet another mortise or a hole — move it or remove it first.';
   }

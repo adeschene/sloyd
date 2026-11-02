@@ -37,7 +37,7 @@ import {
   APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronLinkedDisagree,
   apronBoreFaulted, apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   apronTurnedLeg, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote,
-  apronTenonFaulted, apronAmbiguousMortise, apronLinkedTenons, apronReadout, apronLinkedOutsides,
+  apronTenonFaulted, apronAmbiguousMortise, apronLinkedTenons, apronReadout, apronLinkedOutsides, apronLinkedSeated, apronMortiseWords,
 } from './apronText';
 import { formatLength } from '../units/length';
 
@@ -1390,7 +1390,7 @@ describe('linked legs whose aprons\' outsides face opposite ways (AT-SD10)', () 
     expect(mortiseJoints(flatDocument(d))).toHaveLength(2);
     // Back left's face carries Front left's copy, in which the front apron's tenon is seated (through Front left).
     const back = apronPlan(d, pairNamed(d, 'Back left', 'Back right'), { ...defaults(d, pairNamed(d, 'Back left', 'Back right')), offset: 0 });
-    expect(back).toBe(apronLinkedOutsides('Back left', 'Front left'));
+    expect(back).toBe(apronLinkedSeated('Back left', 'Front left'));
   });
 
   it('a mortise seated through a mate whose link AGREES about outsides (the diagonal stool, a lower back apron): taken, never the link sentence or "remove it first"', () => {
@@ -1402,6 +1402,25 @@ describe('linked legs whose aprons\' outsides face opposite ways (AT-SD10)', () 
   it('the link sentence, verbatim', () => {
     expect(apronLinkedOutsides('Back left', 'Front left'))
       .toBe("Back left is linked to Front left, and their aprons' outsides face opposite ways — use Offset 0, or unlink the legs.");
+  });
+
+  it('the seated-through-a-mate sentence, verbatim (fu 716: never "use Offset 0", which a centred mortise does not fix)', () => {
+    expect(apronLinkedSeated('Back left', 'Front left'))
+      .toBe("Back left is linked to Front left, and the mortise there holds Front left's apron — unlink the legs.");
+  });
+
+  it('the mortise fault words, verbatim (fu 716: off-flat covers cuts, joints, curves and bands too, not only the face edge)', () => {
+    expect((['size', 'tilt', 'off-flat', 'breaks-out', 'meets'] as const).map((f) => apronMortiseWords(f)).concat(apronMortiseWords('meets', true)))
+      .toEqual(['have no size', 'tilt past 45°', "run off the leg's face or into another feature", 'break out of the leg', 'meet another mortise', 'meet a hole']);
+  });
+
+  it('the readout at Offset 0 says centred, never "offset 0\" toward …" (fu 716); a non-zero offset keeps its clause', () => {
+    const t = { thickness: 0.25, width: 2.25, length: 0.625 };
+    const f = { top: 29, joint: 'tenons' as const, side: 'back' as const, tenons: [t, t] as const };
+    expect(apronReadout('Post A', 'Post B', { ...f, tenonOffset: 0 }, IN))
+      .toBe('Between Post A and Post B, top at 29" · tenons 1/4" × 2-1/4" × 5/8" at each end, centred');
+    expect(apronReadout('Post A', 'Post B', { ...f, tenonOffset: 1 / 8 }, IN))
+      .toBe('Between Post A and Post B, top at 29" · tenons 1/4" × 2-1/4" × 5/8" at each end, offset 1/8" toward the back');
   });
 });
 

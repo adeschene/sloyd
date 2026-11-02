@@ -57,6 +57,6 @@ describe('the mortise line (apron tenons spec §5.3)', () => {
   it('a faulted mortise is judged with the band types and appends its fault', () => {
     const big = { ...mortise, long: 4 };
     expect(mortiseLine(leg({ mortises: [big] }), big, IMPERIAL, [])).toBe(
-      `${mortiseText(big, IMPERIAL)} — check: The mortise would not lie wholly in its face — move it or tilt it less. (and 1 more)`);
+      `${mortiseText(big, IMPERIAL)} — check: The mortise would run off its face or into another feature — move it or tilt it less. (and 1 more)`);
   });
 });

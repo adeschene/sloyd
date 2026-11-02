@@ -22,7 +22,7 @@ export function RectTenons({ board }: { board: Board }) {
         <>
           <h3>Tenons<span className="h3-count"> · {tenons.length}</span></h3>
           {tenons.map((t) => (
-            <div key={t.id} className="cut" role="group" aria-label={`${t.end} tenon`}>
+            <div key={t.id} className="cut" role="group" aria-label={`Tenon at the length ${t.end} end`}>
               <p className="field-note">{rectTenonLine(board, t, units)}</p>
               <div className="row"><button onClick={() => removeRectTenon(board.id, t.id)}>Remove</button></div>
             </div>

@@ -9396,8 +9396,6 @@ readout `Between <A> and <B>, top at <h> · <N> dowels <d> × <len> at each end`
 apron again.`; (5) the section: `Apron`, `Top`, `Width`, `Thickness`, `Dowels`, `Dowel diameter`, `Depth in leg`, `Depth in apron`, `Add
 apron`, `Fit the apron again`, and the Dowels field's refusal `Enter a whole number, 1 to 8`; (6) the bench line and Plans key of a bore
 entering through an end cut: `<d> dia × <depth> deep from the end cut` (`holeSizeText`).
-Found in the browser check (2026-11-02): at Offset 0 the readout reads `offset 0" toward the back` (drop the offset clause, or say
-`centred`, when it is 0); and the linked-outsides sentence can say `use Offset 0` to someone already at 0 (parked from the final review).
 **Status:** open (copy review owed to the user).
 **Status:** CLOSED 2026-11-02: reviewed by Claude at the user's request. Five reworded: too few, the tilt bound (its own words, no "socket"), the apron's OWN bore fault (new `apronBoreFaulted`, a shallower-holes remedy), the closure sentence (names the parts first) and the turned apron ("delete it and add a new one"); everything else kept. Record: the spec's *Copy review (2026-11-02)* block. Deployed 2026-11-02 as `56116af9` (`index-FaAGWnSD.js`).
 
@@ -9612,7 +9610,10 @@ the round-tenon feature word `a mortise`.
 `mortises`, `tenons and mortises`), `has tenons`, `has mortises`, the header's `have tenons`, `have mortises` (a part with a round and a
 rectangular tenon reads both tenon words: Task 7's note), and `Refine can't keep an assembly with tenons and mortises whose parts are
 linked to parts outside it — Unlink first: <Part>.`
+Found in the browser check (2026-11-02): at Offset 0 the readout reads `offset 0" toward the back` (drop the offset clause, or say
+`centred`, when it is 0); and the linked-outsides sentence can say `use Offset 0` to someone already at 0 (parked from the final review).
 **Status:** open (copy review owed to the user).
+**Status:** CLOSED 2026-11-02: reviewed by Claude at the user's request. Four reworded: the readout at Offset 0 says `centred` (no `offset 0" toward …`); a mortise seated only through a link mate now says `<Leg> is linked to <Mate>, and the mortise there holds <Mate>'s apron — unlink the legs.` (new `apronLinkedSeated`; `use Offset 0` never fixed that case, offset 0 or not); the off-flat words, which also cover cuts, joints, curves and bands, read `run off the leg's face or into another feature` and `The mortise would run off its face or into another feature — move it or tilt it less.`; the Properties tenon group is named `Tenon at the length min|max end` (was `min tenon`). Kept: everything else, including `turned <n>°`'s signed degrees (the sign's direction is a convention the Plans drawing shows; naming it in words is fu-worthy only if asked). Record: the spec's *Copy review (2026-11-02, fu 716)* block.
 
 **717. A bare-faced tenon cannot be stored (Amended (build) AT-SD6).** `rectTenonFaults`' `size` is strict on both sides of each axis (a
 zero shoulder faults), so a tenon flush with one face of the apron (a barefaced tenon, the traditional answer on a thin leg) is faulted
