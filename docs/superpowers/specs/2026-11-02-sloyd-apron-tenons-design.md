@@ -87,7 +87,9 @@ RectTenon {
 - **Positions are a side flag plus an inset, never signed offsets from the centre**, so a mirror is a flag flip with no
   arithmetic (inv 44). Add writes the tenon centred: `thicknessInset = (T − thickness)/2`, from `min`.
 - `RECT_TENON_FIELDS` is every field but `id` (inv 40), and the cut list groups by it. `copyRectTenon`, `sameRectTenon`,
-  `withRectTenons` (an empty list REMOVES the key) and `mirrorRectTenons` mirror the round-tenon helpers.
+  `withRectTenons` (an empty list REMOVES the key) and `mirrorRectTenons` mirror the round-tenon helpers. Only `endCutOf` is
+  imported from `roundTenons.ts`; `centreDepth` is private and `shoulderAt` gives a SQUARE shoulder, so the parallel shoulder
+  is a new helper (builder check).
 - Why not widen `RoundTenon`: inv 58's tenon is coaxial, has a square shoulder and a `diameter`. Every round-tenon reader (the
   seat test, `withoutTenon`, the stretchers' sockets, `tenonFaults`, the callouts) would need a kind guard. *Cost if wrong:* two
   near-twin modules. The shared pieces (end-cut reading, the canonical order) are imported from `roundTenons.ts`, not copied.
@@ -108,6 +110,12 @@ RectTenon {
   bodies are its ordinary bodies clipped at each tenoned end's shoulder plane, plus, per BUILT tenon, one convex tenon body: the
   section prism clipped by the shoulder and tip planes. A faulted tenon builds NOTHING (the round-tenon rule, `builtTenons`): the
   part reads as plain stock to its end. A tenon-free body keeps its object and bytes.
+- **This is a new path that ADDS wood** (builder check: round tenons and dovetails reach the bodies only as square-span view
+  curves in `geometryBoard`, and `buildBodies` only takes wood away). So the plan must also: put rect tenons (and mortises, as
+  holes are) into `geometryKey` and `PartGeometry`, or a tenoned and a plain part of the same size share cached bodies; route a
+  tenoned part away from `edgesOf`'s `pocketEdges` path and `drawsAsBox`'s BoxGeometry path (a square-ended apron between plumb
+  legs would hit both, G4); and make a part with a built rect tenon `realBodied` (`designCheck.ts`), or its overlap, contacts,
+  `stands` and level faces are judged on the full stock box and the seated exemption never runs.
 
 ### 3.3 `Board.mortises?: Mortise[]` — a rectangular pocket, oblique to the part
 
@@ -123,7 +131,8 @@ Mortise {
   twist?;                                         // the section's turn about the axis, a slope (absent = 0)
 }
 ```
-- **The axis** is `holeTilt.ts`' `bitVector` form, reused through its ONE core (not re-derived), so tilt display, the 45° bound
+- **The axis** is `holeTilt.ts`' `bitVector` form, reused through its ONE core (not re-derived; its parameter is narrowed from
+  a whole `HoleRow` to the fields it reads, so a `Mortise` can pass), so tilt display, the 45° bound
   and the mirror flag flips behave exactly as a tilted hole row's.
 - **The roll has to be stored; it cannot be derived** (checked, not assumed). On the square stool a front apron's mortise axis is
   world X, and its section edges are world vertical and world Z. In the leg's own (pre-lean) frame, the projection of the leg's
@@ -147,7 +156,7 @@ Mortise {
 - `tilt`: past 45° (`holeTilt`'s bound).
 - `off-flat`: the mouth (the prism's crossing with the face plane, a parallelogram) is not wholly on the flat entry face: it
   reaches past the face's edges, onto an angle cut's removed side, or into a curve, profile, band, rectangular cut or dovetail
-  or box-joint zone.
+  or box-joint zone, or a round tenon's zone on the same part.
 - `breaks-out`: some point of the prism lies outside the part's kept wood (the stock box and every angle cut's kept
   half-space).
 - `meets`: the prism meets another mortise's prism or any hole's bore in the same part (touching is meeting, as `holeFaults`).
@@ -160,8 +169,10 @@ Mortise {
   dovetail or a box joint.
 - `length`: the two tenons' shoulders cross, or a shoulder lies outside the part (both judged on the axis and the four section
   corners, as `deepestCorner`).
-- `clear`: any other feature (a hole, cut, curve, profile or band) reaches the tenon or its shoulder region. Conservative, by
-  box (`featureMeetsBox`, round tenons' zone test).
+- `clear`: any other feature (a hole, a mortise, a cut, curve, profile or band) reaches the tenon or its shoulder region.
+  Conservative, as round tenons judge it: region boxes for cuts, angle cuts, holes and bands (`featuresMeeting`'s form),
+  `featureMeetsBox` for curves and profiles. And the reverse: `tenonFaults` (round) learns mortises, so a mortise reaching a
+  round tenon's zone faults from both sides (builder check).
 - Authoring refuses any fault, and a later one is KEPT and noted. **A faulted tenon builds nothing.**
 
 ## 4. Add apron and Fit again
@@ -232,7 +243,7 @@ where a seated round tenon already reaches (inv 38, 39 (d)):
 - **Inv 38** gains a third exception to "holes are ignored": a mortise seating a tenon makes the joint. **A seated tenon's wood
   is excluded from overlap against its mortise's part only, and is never a contact** (a `withoutRectTenon` beside
   `withoutTenon`: that part's bodies cut at the shoulder). The gate widens from "any tenon or any dowel pair" to include "any
-  rect tenon".
+  rect tenon", and `realBodied` gains a built rect tenon (§3.2).
 - A document with no rect tenon is unchanged, pinned by sha.
 - The plan's tests pin that the square stool with four tenoned aprons at the defaults is clean; that removing one leg's mortise
   reports the apron `unsupported` and the tenon overlapping; and that a tenon 1/32" off the axis seats nothing.
@@ -273,7 +284,7 @@ One text module (`tenonText.ts` extended, or a new `rectTenonText.ts`, the build
 | Turn, posture | board-local: nothing moves |
 | Resize (Properties) | features keep their stored values; a fault caused is KEPT and noted (the holes rule) |
 | Stretch (inv 64) | a part carrying either refuses unless it moves wholly as a placement (my call; a per-feature rebase is a follow-up) |
-| Lean, Level the ends | a mortised leg keeps its mortises (as hole rows); a lean on a TENONED part refuses (`lean.ts` gate) |
+| Lean, Level the ends | a mortised leg keeps its mortises (as hole rows); a lean on a part with a RECT tenon refuses, in the store's lean action beside the dovetail refusal (round-tenoned legs lean as today) |
 | Round tenons, dovetails, box joints | refused on an end or part carrying a rect tenon, and the reverse (`rectTenonFaults`' `end`, and each feature's own add gate) |
 | Joinery, Repair (inv 41) | `joineryRefusal` refuses a part carrying either, one sentence |
 | Refine (inv 56) | **kept exactly, its assembly whole** (`keptWhole` gains `hasRectTenons \|\| hasMortises`, the box-joint route, read only at the keep sites). A tenoned apron and its mortised legs are all kept, so its joint survives a Refine. That closes fu 682 **for tenoned aprons only**; dowelled ones remain fu 682 |
