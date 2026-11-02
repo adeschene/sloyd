@@ -1,0 +1,303 @@
+# Aprons between splayed legs (fu 480) — design
+
+Status: DRAFT 2026-11-02, awaiting the builder check and the user's approval. Follow-up 480 (the stretchers spec's §2 non-goal
+and §11; fu 438's other half). Splayed legs chunks 1–3 (leans, angled holes, round tenons, square-set legs, stretchers) are
+deployed; production `6a0ad4a7`, schema 36.
+
+The user chose this round and asked to skip the design questions, so every decision below that is not quoted from the user is
+**my call** and is marked. The closest precedent, followed section by section, is the stretchers spec
+(`2026-10-25-sloyd-stretchers-design.md`, inv 60).
+
+## 1. What and why
+
+A table or stool with splayed legs usually carries aprons: wide rails just under the top, between each pair of legs, that
+stiffen the frame and carry the top. On splayed legs every number is awkward. A leg's face is tilted relative to a plumb apron,
+so the apron's ends must be cut to the leg's face at an angle (a compound angle when the leg both rakes and splays). The
+distance between the legs changes with height. And each fastener enters the leg at an angle. Today a woodworker can model none
+of it: a part laid between two leaning legs reports `unsupported`, because nothing is held "between" leaning parts (inv 39), and
+working out the length and end angles by hand is the very job Sloyd exists to do.
+
+**Why the end must be cut to the leg (measured, not assumed).** Stretchers kept a square shoulder and printed the gap
+(stretchers §5.3: about 1/4" on a 1" rung). The gap is about `W · tan(splay)` across the part's height, so on the square-set
+test stool (12° splay) a 3-1/2" apron would stand off the leg by about 3/4" at its bottom edge. That cannot be printed and
+pared. **So in this round the apron's ends are cut to the leg's face, and that is not optional.**
+
+## 2. Goals, non-goals, anti-goals
+
+**Goals**
+- (G1) **Add apron**: with two upright legs selected, one action (one undo entry) adds a plumb apron between them at a typed
+  top height. Its length and both end cuts are worked out from the legs, so each end lies flat on its leg's face. Dowel holes
+  are bored in each apron end and, lined up with them, in each leg. The design check passes on the result: the apron is held by
+  its two dowel joints.
+- (G2) **Fit the apron again**: after a lean edit, Level the ends or a move (of the legs, or of the apron), the apron's panel
+  says it no longer fits. One action re-plans it at its current top height and its current offset from the legs, keeping every
+  id.
+- (G3) Every number the bench needs is printed: the apron's length and its end-cut angles on the cut list, each leg hole's tilt
+  in the leg's hole line (all of these already exist), and the dowels in the apron's readout (§5.2).
+
+**The joint (my biggest call, §8): dowels in v1, not a rectangular mortise and tenon.** Fu 480 names three joints: "a
+compound-angle RECTANGULAR tenon (or a loose tenon or dowels)". The survey (§10) found:
+- **Mortise and tenon** needs two new stored features. One is a tenon whose shoulder is the leg's face plane. The other is a
+  mortise that is NOT square to the leg. On a compound lean, a mortise cut square to the leg's face (which an ordinary
+  rectangular cut could hold) tilts the tenon's cheeks by the rake relative to the apron's faces. On the stool's 8° rake that is
+  a 0.42" drift across a 3" tenon, which no 3/4" apron holds. So the mortise has to be oblique to the leg: new geometry, new
+  fault rules and a schema bump (37, with its rollback cost), on top of the tenon.
+- **Dowels** need no stored field at all. The leg holes are tilted bores, exactly the stretchers' sockets. The apron holes are
+  square bores in its end. The shoulder is an existing compound end cut. The one new piece of geometry is a bore entering
+  through an end cut's face (§3.4), which dowelled miters (fu 276) want as well. **No schema change**, so rolling back past this
+  round costs nothing.
+- Dowels are a real, common joint for splayed aprons: they forgive the angle (each hole is drilled along one line), and the
+  §3.1–3.3 planner is the same for any joint. So mortise and tenon is the natural next chunk (§11), reusing that planner.
+
+**Non-goals for this chunk** (each a follow-up, §11)
+- A rectangular mortise and tenon, or a loose tenon (above).
+- **Canted aprons**: an apron whose faces lean with the leg's rake. A lean is for upright parts only (inv 57), and a canted
+  apron needs a new posture. The apron is plumb, so on a raked leg the reveal between the apron's face and the leg's outer face
+  grows toward the bottom; it is never negative (§3.1).
+- An apron that does not run along a world axis in plan (diagonal pairs, three-legged pieces), as stretchers (fu 475, 481).
+- A typed offset field: Add centres the apron on the legs; moving it and running Fit again keeps the move (§6.4).
+- Dowels as hardware (fu 665, 666): the readout names them, but the Hardware list and Buying do not count them.
+- A Plans callout for a dowel joint (fu 457's kind).
+- Generate or Refine authoring an apron.
+
+**Anti-goals** (failure even if it "works")
+- **Support is never granted by proximity.** The apron is held only through its recognised dowel joints (§5.1), a structural
+  rule like a seated round tenon's, never by being near a leg.
+- **No overlap is made.** An apron end never enters a leg's wood: its cut lies exactly on the face (§3.3).
+- **A project without a dowel joint is byte for byte as before**: no check, reader or drawing changes for it, pinned the way
+  `leanFreeChecks.test.ts` pins a lean-free document.
+- **No hole is lost or doubled silently.** A re-fit moves the rows it made in place; a linked leg's holes are shared, said so,
+  and reused, never bored twice (§6, copying stretchers §6).
+
+## 3. The geometry (my calls)
+
+### 3.1 Where the apron goes
+
+- **Legs.** Two upright parts, leaning or not. A leaning one must be square-set or have zero twist (stretchers ruling S1,
+  verbatim `Set <Leg> square to the sides first (Lean).`). Both legs must be in the same container (`Select two legs in the same
+  assembly.`), and neither may be placed through a mirrored instance (stretchers' sentence). The legs are found by selection;
+  §6.2 finds them again structurally.
+- **Run.** The apron runs along a world axis, exactly as a stretcher does (stretchers §3.1). At the apron's mid-height `y_m`,
+  each leg's axis point (`partAxis`) is taken; the two points must differ in exactly one of X and Z, to 1e-6, else stretchers'
+  `These legs aren't square to each other …` sentence (its copy reworded for an apron, copy review). The apron's centre plane
+  is EXACTLY axis-aligned through the two points' midpoint in the cross coordinate, so a symmetric pair is symmetric to 1e-9.
+- **Posture.** `on-edge`, unleaned, turned 0 (runs along X) or 90 (along Z). Its section is **width** (vertical, typed) by
+  **thickness** (horizontal, typed), centred on that plane (Add). Fit again keeps the apron's current offset from the plane
+  (§6.4).
+- **Height.** The typed **top** height `h_top` is the apron's top face (world Y); its bottom is `h_top − width`.
+- **Reach.** At each end, the apron's whole end section must land inside the leg face it meets (the face whose outward normal is
+  nearest the direction toward the other leg, as stretchers' entry face). That face is a rectangle on the leaned box, clipped by
+  the leg's level end cuts. Otherwise: `<Leg> doesn't reach that height.` (stretchers' sentence). A top flush with a levelled
+  leg's top is legal: the face rectangle reaches the level top plane.
+
+### 3.2 The apron part
+
+A new part named `Apron` (`uniqueName` among the container's siblings, inv 8), added through the ordinary write-back (inv 46).
+Material: the legs' if they share one, else the project default; grain along the length. It is selected after the Add
+(`selectionPatch`).
+
+### 3.3 Its length and end cuts
+
+Each end of the apron is cut on the leg face's plane, taken into the apron's own frame:
+- A leg that leans only in the apron's own plane (splay seen by this apron, no cant) gives a **single-slope end miter** (`kind
+  'miter'`, `face 'length'`, `along 'width'`).
+- A leg that also leans across the apron (rake seen by a front apron) gives a **compound end miter**: the same, plus `across`
+  (schema 25's second slope, inv 59).
+- An unleaned leg gives a square end, with no angle cut.
+
+The stored **length** is the stock length: the distance between the two ends' long points over the section. It is stored EXACT
+(inv 18: what is machined is never rounded; the cut list rounds stock only at display). It is not rounded down as a stretcher's
+was: a rounded length would leave the cut off the face, and the joint (§5.1) would not seat. The position follows from the
+min-side long point. No point of the apron's body lies inside a leg's wood (the cut lies on the face within 1e-9).
+
+Each cut is an ordinary `AngleCut`, so the cut list's bench line, the drawings, the snap points and the checks already read it.
+**Check first (builder):** whether an end miter's `across` may be written on an UNLEANED part by a planner. Today only Level
+the ends writes it, on a leaning part, and Clear lean keeps it on an unleaned one, so the readers handle it (`hasCompoundCut`).
+If a reader refuses `across` on a part that never leaned, that refusal is in scope to lift, with a test.
+
+### 3.4 The dowel holes
+
+Each end gets **N dowels** (typed count, default 2; diameter `d`, default 3/8" or 10 mm), one dowel per pair of coaxial blind
+bores, all running along the apron's length axis:
+- **Stations.** The N dowel centres sit on the apron's centre plane in thickness, evenly spaced across its width, each centred
+  in one of N equal bands (2 dowels in a 3" apron: 3/4" and 2-1/4" down from the top). A centre must be at least `d` from the
+  apron's top and bottom faces, else the Add refuses (`Fewer or smaller dowels would fit this apron.`, my wording, copy review).
+- **The leg holes**: one row per leg (a row of N, `pitch` the band height), bored along the apron's axis into the entry face,
+  tilted to run along that axis (flag-relative slopes). **This is the stretchers' socket builder**, generalised from one hole to a
+  row through its ONE bit-slope core (stretchers §3.4, `holeTilt.ts`). Its depth along the bit, from the mouth, is the typed
+  **dowel depth in the leg** (default 1" or 25 mm). `holeFaults` judges each row, and any fault refuses the WHOLE action, naming
+  the leg (stretchers' `<Leg>'s socket would <words> — …` shape, with words for dowel holes, copy review).
+- **The apron holes**: one row per end, bored square into the apron's end along its length, the same N stations, depth **into
+  the wood** the typed dowel depth in the apron (default 1" or 25 mm).
+- **NEW: a bore through an end cut's face.** On a cut end, the apron's bore starts in the cut's waste: its stored mouth is on the
+  stock end (holes stay board-local), but the wood begins on the cut's plane. Today `offFlat` faults any bore that has a point
+  on an angle cut's removed side, so this round adds one shape of hole. A blind bore on the `length` face whose run from the
+  stock end crosses exactly ONE end cut of that end's waste, with the bore's every generator line crossing that cut's plane
+  before its bottom, **enters through the cut's face**. For such a bore:
+  - its mouth is the axis's crossing of the cut plane, and its rim is the ellipse drawn there (inv 16: a marker sits on a feature
+    actually drawn);
+  - `offFlat` does not fault the part inside the cut's waste (that run is air);
+  - its in-wood depth is measured from the cut plane, and the stored `depth` is the waste run plus the in-wood depth;
+  - every other fault (breaks-out, meets-hole, too-deep) is judged as for any bore, on the wood.
+  No schema change: the shape is recognised from the stored row and the stored cut, never from a flag. A bore that crosses the
+  plane only partly (some generator lines do not cross before the bottom) is still `off-flat`. Every bore that is off-flat today
+  stays so, except the new shape. One such bore can exist already: a hand-made one kept with an `off-flat` note would now read
+  clean. That is accepted, and the builder pins it.
+- **Corners.** Two aprons meeting one leg at the same height put their leg holes into two adjacent faces, and 1"-deep holes
+  from both faces meet near the leg's centre. Real work staggers them. So when a planned leg row meets an existing bore
+  (`meets-hole`), the planner shifts the N stations up and down in grid steps (+1, −1, +2, −2, …, keeping every centre `d` from
+  the apron's faces) until no fault remains. If none clears, the Add refuses with the fault sentence. The shift applies to both
+  ends of this apron; the first apron added keeps its stations.
+
+### 3.5 What is not new
+
+The legs gain only hole rows, and the apron gains only end cuts and hole rows: every piece is an existing stored kind. Nothing
+about "being an apron" is stored (§6.2 finds one structurally).
+
+## 4. The UI: Add apron
+
+My call: an **Apron** section in the multi-selection panel (`N parts selected`), shown only when exactly two parts are selected,
+both upright, the same gate as the Stretcher section and beside it. Fields (`DimensionField`s and one count field, refusing
+out-of-range input, inv 5):
+- **Top**: default the lower of the two legs' top heights (a flush top), rounded DOWN to the grid;
+- **Width**: default 3" (75 mm). **Thickness**: default 3/4" (19 mm);
+- **Dowels**: default 2. **Dowel diameter**: default 3/8" (10 mm);
+- **Depth in leg** and **Depth in apron**: each default 1" (25 mm);
+- **Add apron**.
+
+Every refusal is decided before any mutation and shown as the section's alert (`role="alert"`), the Stretcher precedent. A
+refused Add changes nothing. While exploded (inv 47) or mid-gesture the action does nothing (stretchers ruling T4a). On success
+the new apron is selected, and the link notes (§6.1) show in its panel (stretchers ruling T5a).
+
+The apron's own panel (one part selected) shows an **Apron** readout when §6.2 finds it:
+`Between <A> and <B>, top at <h> · <N> dowels <d> × <len> at each end` (`<len>` = depth in leg + depth in apron, through
+`units/length.ts`, inv 52; the legs named min-end first, ruling T5b's rule). When either end's joint is no longer recognised but
+the apron still finds its leg (§6.2): `No longer fits <A> and <B> — Fit the apron again.` and a **Fit the apron again** button.
+Every new string lives in one text module (an `apronText.ts`, as `stretcherText.ts`) and goes to a copy review follow-up.
+
+## 5. What the checks and readers see
+
+### 5.1 The dowel joint (the one change to the checks)
+
+A NEW recogniser, ONE home (a `dowelJoints.ts`, my call): a **dowel pair** is a blind bore in part A and a blind bore in part B
+of the same diameter, coaxial by `boreAlongAxis` (THE ONE coaxial test, inv 50), facing each other, whose mouths meet: the two
+mouth centres within `TOUCH` (a bore entering through a cut's face has its mouth on the cut plane, §3.4). Headed rows, through
+rows and cam-pair bores take no part, as `seatedIn` excludes them (inv 58). **A dowel JOINT is two or more dowel pairs between
+the same two parts** (my call: one dowel is a pivot, not a joint).
+
+The checks change in exactly the places a seated round tenon already reached (inv 38, inv 39 (d)):
+- **Inv 39 (d)** gains the dowel joint as a second kind of `partners` entry: either part is held by the other ONLY toward the
+  floor (`groundedWithout(i).has(o)`), any part, no coverage threshold. It is added beside the round tenon's entry. (a), (b),
+  (c), the coverage threshold and both halves of the top-face clause run exactly as before (inv 39's PROHIBITION stands). The
+  `groundedSet` walk's `joint` predicate connects a dowelled pair too.
+- **Inv 38's "holes are ignored"** gains its SECOND exception: a dowel joint's bores make the joint. Nothing else about a hole
+  reaches the checks. Bodies stay hole-free (inv 50), so overlap, contact, footprint and weight do not change. The apron's cut
+  end lies on the leg's sloped face, and a sloped face is never a contact (inv 38).
+- The recogniser is generic: any two parts joined by two or more dowel pairs are held toward the floor, a cabinet dowelled by
+  hand included. That only removes false `unsupported` reports. A document with no dowel pair passes `partners` and `joint`
+  exactly as before (pinned by sha, as `leanFreeChecks.test.ts`).
+- The plan's tests pin that the square stool with four aprons is clean; that removing one leg row reports the apron
+  unsupported; and that a single dowel pair holds nothing.
+
+### 5.2 Text, the cut list, drawings
+
+All existing: the apron's length, its end-cut lines (single or compound) and its hole lines; each leg's hole line with its tilt
+words; diagrams, sections, Plans views and snap points of angle cuts and tilted holes. New: §4's readout and §3.4's elliptical
+rim on a cut face (drawn by `holes.ts`, in the viewport, the part diagram and the drawings' hole pass; inv 47's
+`holeDrawingSegments`). A metric project's numbers go through `units/length.ts` (inv 52).
+
+## 6. Shared legs, re-fit, undo
+
+Copied from stretchers §6, with apron words; the builder reuses the stretchers' machinery where it fits rather than writing a
+twin (ONE planner per action; ONE closure walker if the two can share it, the builder's call).
+
+### 6.1 Linked legs
+
+A leg's holes are SHARED (inv 45). On the square stool, the front apron's row in Front right is also Back left's row, where the
+back apron's row goes. So Add apron **reuses** an existing leg row when every planned dowel pair would be a dowel pair with it by
+§5.1's own test (never a looser tolerance), and that row joins no OTHER part (stretchers ruling TFa: otherwise
+`These legs already have an apron at that height: <Apron>.`). A row the plan meets but would not match refuses (`<Leg> already
+has different holes there — remove them first.`). Mates receiving a row through a link are named:
+`<Part> got these holes too, through its link.`
+
+### 6.2 Finding an apron's legs again
+
+Structural, never stored. An **apron** is an unleaned `on-edge` part, level along world X or Z, each of whose two ends has a
+dowel joint (§5.1) with an upright part, two different parts. Once stale, an end's leg is the upright part whose world bodies
+the end's bore axes, carried past the mouths by the leg depth, meet (stretchers' `rungLegAt` rule and ruling T3c's measure), and
+its row is the leg row of the dowel diameter nearest those axes that joins no other part (stretchers ruling M-3). Ties refuse.
+
+### 6.3 Re-fit is a closure
+
+Fit again re-fits the selected apron and every other apron (or stretcher, if the builder unifies the walker) that uses a row the
+re-fit uses, and so on, in ONE action and ONE undo entry (stretchers §6.3 and rulings T3d, T3e). A shared row planned
+differently by two members refuses the whole action (`These linked legs need their shared holes in different places:
+<parts>.`).
+
+### 6.4 What a re-fit may change
+
+The apron's length, position along its run, end cuts, and both its rows and the legs' rows (moved and re-tilted in place, ids
+kept). It keeps its **top height** and its **offset** across from the legs' axis plane (so a user who drags the apron outward
+and runs Fit again keeps that reveal; §2's offset non-goal). An apron whose run swung to the other world axis refuses
+(stretchers' `would now run the other way` sentence, reworded). Held points are re-judged (inv 24). Nothing else changes.
+
+## 7. AI paths, joinery and Refine
+
+Unchanged. The apron carries end miters (compound on a raked leg) and hole rows; Refine keeps a compound-cut part and a leaning
+leg exactly (inv 56), and joinery and Repair refuse a leaning document with cuts (inv 41). The design schema is byte for byte the
+same. Whether a plain Refine of a piece with a single-slope (non-compound) apron re-orients or reshapes that apron is a builder
+check; if it does, `keptFrame`'s rules govern, and any gap goes to a follow-up, not a fix here.
+
+## 8. What it costs if wrong (my biggest calls)
+
+- **Dowels before mortise and tenon.** If the user wants mortise and tenon first, §3.1–3.3, §4's frame, §6 and the reach rules
+  all survive; §3.4 and §5.1 are replaced by a stored tenon, an oblique mortise and a schema bump. The planner is the shared
+  part, so nothing written here is thrown away.
+- **A generic dowel-joint recogniser.** Any two parts with two or more meeting coaxial blind-bore pairs are held toward the
+  floor. A user who drills matching holes and leaves the dowels out gets "held", the same assumption the round tenon makes. It
+  only ever removes an `unsupported` report.
+- **A bore through an end cut's face is a new hole shape, recognised, not stored.** A later reader that ignores it would draw a
+  rim in air. The plan must find every reader of a hole's mouth.
+- **Plumb aprons only.** On a raked leg the reveal grows toward the bottom (3" × tan 8° ≈ 0.42" on the stool). A woodworker who
+  wants the apron to follow the rake needs canted aprons, a new posture.
+- **Exact length.** The cut list prints it at display precision, which is how every cut is printed (inv 18).
+- **Centred on Add; offset only through a move and Fit again.** Cheap, and the move is the common gesture; a typed field is a
+  follow-up.
+- **No overlap pre-check against third parts.** As stretchers: the Add places the apron between its legs, and the design check
+  reports any other collision.
+
+## 9. Records
+
+A new invariant 66 (the apron planner; the dowel joint as the second exception to "holes are ignored"; the bore through an end
+cut's face) or clauses in invs 38, 39 (d), 50 and 60, the builder's call by size; every PROHIBITION verbatim. CLAUDE.md
+condensed; `docs/module-map.md`; `docs/rounds.md`; `docs/follow-ups.md` (480 closed for dowelled plumb aprons, §11's follow-ups
+added); the feature-gaps row.
+
+## 10. The survey, in brief
+
+- The gap: about `W · tan(splay)` across a square shoulder (stretchers §5.3's formula): 3-1/2" × tan 12° ≈ 0.74". The cant drift
+  of a tenon whose mortise is square to the leg: 3" × tan 8° ≈ 0.42".
+- `stretchers.ts`: `rungLine` (the run, axis-aligned), `shoulderStation`, the socket row builder and its bit-slope core,
+  `defaultHeight` (stepping past `meets-hole`), `rungLegAt`, `stretcherOf`, `refitPlan` (closure), the one-action and one-undo
+  shape.
+- `holeFaults.ts`: `offFlat` faults any point of a bore on an angle cut's removed side (`pieceOffFlat`, `tiltedOffFlat`), which
+  is why §3.4's new shape is needed.
+- `types.ts` `AngleCut.across` (schema 25): an end miter's second slope, so two slopes express any end plane; `hasCompoundCut`.
+- `tenonJoints.ts` `seatedIn` and inv 39 (d)'s `partners`, `joint`, `groundedWithout`: the shape §5.1 copies.
+- `legSockets.ts` `partAxis`, `boreAlongAxis`; `lean.ts` `leanMap`.
+
+## 11. Follow-ups to add
+
+Rectangular mortise and tenon for aprons (a stored tenon with its shoulder on the leg face, an oblique mortise, schema 37);
+loose tenons; canted aprons; a typed apron offset; dowels as hardware from a dowel joint (with fu 665, 666); a Plans callout for
+a dowel joint; aprons on diagonal pairs and three-legged pieces (after fu 475); dowelled miters reusing §3.4's bore (fu 276).
+
+## 12. Left to the builder
+
+- The closed forms: the face plane in the apron's frame as one or two slopes, the long points, and §3.4's "every generator line
+  crosses the cut plane before the bottom".
+- Whether the leg-row builder is the stretchers' socket builder with a count, or a thin wrapper over the same core (ONE core
+  either way).
+- Whether the closure walker is shared with stretchers.
+- The UI wording beyond the quoted sentences (copy review).
+- Invariant numbering and placement (§9).
