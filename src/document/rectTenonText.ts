@@ -58,6 +58,9 @@ export function mortiseFaultText(f: MortiseFault): string {
   }
 }
 
+/** A mortise added or edited into a rectangular tenon's zone (hand-placed tenons spec §4; new copy, to the copy-review follow-up). */
+export const MORTISE_MEETS_RECT = 'The mortise would run into the tenon at the end of this part — move it or shorten the tenon.';
+
 const checked = (base: string, words: string[]) =>
   words.length === 0 ? base : `${base} — check: ${words[0]!}${words.length > 1 ? ` (and ${words.length - 1} more)` : ''}`;
 

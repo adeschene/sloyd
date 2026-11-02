@@ -8,7 +8,7 @@ import { tenonFaults } from './roundTenons';
 import { resizeEnd } from './resizeEnd';
 import { axisDimensions, endFacing, toWorldOffset } from './geometry';
 import { mortiseShapes } from './mortises';
-import { MORTISE_FIELDS, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises } from './mortises';
+import { MORTISE_FIELDS, addedMortiseFaults, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises } from './mortises';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 const m1: Mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1 };
@@ -351,5 +351,16 @@ describe('resizeEnd keeps mortises (fu 721)', () => {
       expect(after.length).toBeGreaterThanOrEqual(1);
       after.forEach((vs, i) => vs.forEach((p, j) => p.forEach((x, n) => expect(Math.abs(x - before[i]![j]![n]!)).toBeLessThan(1e-9))));
     }
+  });
+});
+
+describe('addedMortiseFaults (hand-placed tenons spec §4: an edit is refused only for what it adds)', () => {
+  it('a mortise new in `after` has all its faults added; a kept fault is not added again; a new kind is', () => {
+    const bad: Mortise = { ...sq, inset: 0.1 };
+    expect(addedMortiseFaults(post(), post({ mortises: [bad] }), 'q')).toEqual(['off-flat', 'breaks-out']);
+    const kept = post({ mortises: [bad] });
+    expect(addedMortiseFaults(kept, post({ mortises: [{ ...bad, station: 22 }] }), 'q')).toEqual([]);
+    expect(addedMortiseFaults(kept, post({ mortises: [{ ...bad, long: 0 }] }), 'q')).toEqual(['size']);
+    expect(addedMortiseFaults(kept, post(), 'q')).toEqual([]);
   });
 });

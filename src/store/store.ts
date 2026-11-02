@@ -34,11 +34,11 @@ import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandM
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonPlace, withRectTenons, faultOfKey } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
-import { copyMortise, mortisesOf, sameMortise, withMortises } from '../document/mortises';
+import { addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
-import { RECT_TENON_END_TAKEN, rectTenonFaultText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
+import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
 import type { HardwareTarget } from '../document/hardware';
 import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
 import { withinTiltBound } from '../document/holeTilt';
@@ -644,6 +644,17 @@ interface StoreState {
    *  editable. A no-op returns null and pushes no entry (inv 4); a stale part or tenon id is null. */
   updateRectTenon: (boardId: string, tenonId: string, t: RectTenonInput) => string | null;
   removeMortise: (boardId: string, mortiseId: string) => void;
+  /**
+   * Add mortise by hand (hand-placed tenons spec §4): no slopes or twist are written. Refused, before `edit()`, in order: any
+   * `mortiseFaults` of the new mortise (authoring refuses any fault, inv 67), a rectangular tenon of the part it would run into
+   * (`MORTISE_MEETS_RECT`), a dovetail or finger zone. Returns the refusal, else null; the new id is the part's last mortise.
+   * One undo entry; null and nothing done while exploded or gesturing, and for a stale part id.
+   */
+  addMortise: (boardId: string, m: MortiseInput) => string | null;
+  /** As addMortise for a stored mortise's station, inset and size; every other stored key (slopes, twist, face, frames) is kept.
+   *  Refused only for what the edit ADDS (`addedMortiseFaults`, then the tenon and zone gates judged on the change); a no-op
+   *  returns null and pushes no entry (inv 4); a stale id is null. */
+  updateMortise: (boardId: string, mortiseId: string, p: MortiseEdit) => string | null;
   /** Curve cuts (curves spec §8): several in one call are one undo entry. Refused with the zone sentence (`dovetailMoveClear`, or `boxMoveClear` on a box-jointed part) when a new curve is not clear of the part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addCurves: (boardId: string, curves: Omit<CurveCut, 'id'>[]) => string | null;
   /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. A curve edit that turns a profile swept is judged on that profile too. */
@@ -838,12 +849,12 @@ function jointClearRefusal(doc: SloydDocument, before: Board, after: Board): str
 /** A round tenon added or changed (`before` → `after`, world parts) that ADDS a fault to one of the part's rectangular tenons
  *  (apron tenons spec §6: the reverse of `rectTenonFaults`' `end` and `clear`, judged by that ONE decider): its sentence;
  *  else null. A fault the rectangular tenon already had is kept, not blamed on the round one. */
-function rectTenonHit(before: Board, after: Board): string | null {
+function rectTenonHit(before: Board, after: Board, meets: string = TENON_MEETS_RECT): string | null {
   for (const t of rectTenonsOf(after)) {
     const was = rectTenonFaults(before, t);
     const now = rectTenonFaults(after, t);
     if (now.includes('end') && !was.includes('end')) return TENON_END_RECT;
-    if (now.includes('clear') && !was.includes('clear')) return TENON_MEETS_RECT;
+    if (now.includes('clear') && !was.includes('clear')) return meets;
   }
   return null;
 }
@@ -860,6 +871,11 @@ function rectTenonOf(b: Board, id: string, end: RectTenon['end'], t: RectTenonIn
   const th = tenonPlace(t.thickness, t.thicknessOffset, b.thickness);
   return { id, end, length: t.length, width: t.width, widthFrom: w.from, widthInset: w.inset, thickness: t.thickness, thicknessFrom: th.from, thicknessInset: th.inset };
 }
+
+/** The fields Add mortise takes (hand-placed tenons spec §4): the frame and the placement; slopes and twist are never written. */
+export type MortiseInput = Pick<Mortise, 'face' | 'from' | 'along' | 'alongFrom' | 'station' | 'acrossFrom' | 'inset' | 'long' | 'short' | 'depth'>;
+/** The fields a mortise edit takes; every other stored key is copied from the stored mortise. */
+export type MortiseEdit = Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'depth'>;
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
 const newRows = (before: readonly HoleRow[], after: readonly HoleRow[]): HoleRow[] =>
@@ -2611,6 +2627,47 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? withMortises(b, mortisesOf(b).filter((m) => m.id !== mortiseId)) : b)));
       judgeHeld();
+    },
+
+    // Add mortise / mortise edits (hand-placed tenons spec §4): decided on the WORLD part before edit(), written through mapWorld
+    // as removeMortise. Held points re-judged (inv 24).
+    addMortise: (boardId, m) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const board = worldParts(doc0).find((b) => b.id === boardId);
+      if (!board) return null;
+      const added: Mortise = { id: nextId(), face: m.face, from: m.from, along: m.along, alongFrom: m.alongFrom, station: m.station,
+        acrossFrom: m.acrossFrom, inset: m.inset, long: m.long, short: m.short, depth: m.depth };
+      const trial = withMortises(board, [...mortisesOf(board), added]);
+      const fault = mortiseFaults(trial, added, doc0.bandTypes)[0];
+      if (fault) return mortiseFaultText(fault);
+      const rect = rectTenonHit(board, trial, MORTISE_MEETS_RECT);
+      if (rect) return rect;
+      const zone = holesZoneRefusal(doc0, board, [], [added]);
+      if (zone) return zone;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? withMortises(b, [...mortisesOf(b), added]) : b))));
+      judgeHeld();
+      return null;
+    },
+    updateMortise: (boardId, mortiseId, p) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const board = worldParts(doc0).find((b) => b.id === boardId);
+      const cur = board && mortisesOf(board).find((x) => x.id === mortiseId);
+      if (!board || !cur) return null;
+      const next: Mortise = { ...cur, station: p.station, inset: p.inset, long: p.long, short: p.short, depth: p.depth };
+      if (sameMortise(cur, next)) return null; // a no-op edit pushes no undo entry (invariant 4)
+      const trial = withMortises(board, mortisesOf(board).map((x) => (x.id === mortiseId ? next : x)));
+      const fault = addedMortiseFaults(board, trial, mortiseId, doc0.bandTypes)[0];
+      if (fault) return mortiseFaultText(fault);
+      const rect = rectTenonHit(board, trial, MORTISE_MEETS_RECT);
+      if (rect) return rect;
+      const zone = holesZoneRefusal(doc0, board, [], [next]);
+      if (zone) return zone;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) =>
+        b.id === boardId ? withMortises(b, mortisesOf(b).map((x) => (x.id === mortiseId ? next : x))) : b)));
+      judgeHeld();
+      return null;
     },
 
     // Curve cuts (curves spec §8): as hole rows, through mapWorld; held points re-judged after (invariant 24): the

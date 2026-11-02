@@ -1,0 +1,121 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { useStore } from './store';
+import { createBoard, createDocument, worldParts } from '../document/document';
+import type { Board, HoleRow, Mortise, RectTenon, SloydDocument } from '../document/document';
+import { mortisesOf } from '../document/mortises';
+import { rectTenonFaults, rectTenonsOf } from '../document/rectTenons';
+import { MORTISE_MEETS_RECT, mortiseFaultText } from '../document/rectTenonText';
+import { tenonStoolDocument } from '../document/apronTenonsFixture';
+
+/** Hand-placed tenons Task 4 (spec §4): Add mortise and mortise edits; every refusal before `edit()`, one undo entry. */
+const s = () => useStore.getState();
+const setup = (doc: SloydDocument) => {
+  useStore.setState({ doc, selectedIds: [], past: [], future: [], tool: 'select', grabbed: null, tapeAnchor: null, tapeHover: null, explode: 0, gesturing: false, gestureSnapshotTaken: false });
+};
+const post = (over: Partial<Board> = {}) => createBoard({ id: 'p', name: 'Leg', length: 28, width: 1.5, thickness: 1.5, posture: 'upright', ...over });
+const docOf = (...boards: Board[]): SloydDocument => ({ ...createDocument('T'), boards });
+const part = (id = 'p') => worldParts(s().doc).find((b) => b.id === id)!;
+/** A sound 2 x 1/4 x 1 mortise on the thickness face. */
+const M = { face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', station: 12, acrossFrom: 'min', inset: 0.75, long: 2, short: 0.25, depth: 1 } as const;
+const stored = (over: Partial<Mortise> = {}): Mortise => ({ id: 'm', ...M, ...over });
+const bore: HoleRow = { id: 'h', face: 'thickness', from: 'min', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min', station: 20, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 };
+const E = { station: 12, inset: 0.75, long: 2, short: 0.25, depth: 1 };
+
+beforeEach(() => setup(docOf(post())));
+
+describe('addMortise (spec §4)', () => {
+  it('stores the mortise with no slope or twist keys; one undo entry restores the document', () => {
+    const before = structuredClone(s().doc);
+    expect(s().addMortise('p', M)).toBeNull();
+    const m = mortisesOf(part())[0]!;
+    expect(m).toEqual({ id: expect.any(String), ...M });
+    expect(Object.keys(m).filter((k) => ['tiltAlong', 'tiltAcross', 'twist'].includes(k))).toEqual([]);
+    expect(s().past.length).toBe(1);
+    s().undo();
+    expect(s().doc).toEqual(before);
+  });
+
+  it('refuses each MortiseFault kind with its words, before edit()', () => {
+    expect(s().addMortise('p', { ...M, long: 0 })).toBe(mortiseFaultText('size'));
+    expect(s().addMortise('p', { ...M, inset: 0.1 })).toBe(mortiseFaultText('off-flat')); // mouth past the edge
+    expect(s().addMortise('p', { ...M, depth: 1.5 })).toBe(mortiseFaultText('breaks-out')); // to the far face
+    setup(docOf(post({ holes: [bore] })));
+    expect(s().addMortise('p', { ...M, station: 19.5, inset: 0.75 })).toBe(mortiseFaultText('meets'));
+    expect(s().past.length).toBe(0);
+    expect(mortisesOf(part())).toEqual([]);
+  });
+
+  it('refuses when it reaches the part\'s own rectangular tenon, which is still built after', () => {
+    const t: RectTenon = { id: 't', end: 'max', length: 1, width: 1, widthFrom: 'min', widthInset: 0.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.5 };
+    setup(docOf(post({ rectTenons: [t] })));
+    expect(rectTenonFaults(part(), t)).toEqual([]);
+    expect(s().addMortise('p', { ...M, station: 27.2, long: 0.5 })).toBe(MORTISE_MEETS_RECT);
+    expect(s().past.length).toBe(0);
+    expect(mortisesOf(part())).toEqual([]);
+    expect(rectTenonsOf(part())).toEqual([t]);
+    expect(rectTenonFaults(part(), t)).toEqual([]);
+  });
+
+  it('a stale id does nothing; refused while exploded and while gesturing', () => {
+    expect(s().addMortise('gone', M)).toBeNull();
+    useStore.setState({ explode: 1 });
+    expect(s().addMortise('p', M)).toBeNull();
+    useStore.setState({ explode: 0, gesturing: true });
+    expect(s().addMortise('p', M)).toBeNull();
+    expect(s().past.length).toBe(0);
+    expect(mortisesOf(part())).toEqual([]);
+  });
+});
+
+describe('updateMortise (spec §4)', () => {
+  it('changes station, inset and size; one undo entry restores the document', () => {
+    setup(docOf(post({ mortises: [stored()] })));
+    const before = structuredClone(s().doc);
+    expect(s().updateMortise('p', 'm', { ...E, station: 14, depth: 0.75 })).toBeNull();
+    expect(mortisesOf(part())[0]).toEqual(stored({ station: 14, depth: 0.75 }));
+    expect(s().past.length).toBe(1);
+    s().undo();
+    expect(s().doc).toEqual(before);
+  });
+
+  it('a no-op pushes no entry; a stale id is null', () => {
+    setup(docOf(post({ mortises: [stored()] })));
+    expect(s().updateMortise('p', 'm', E)).toBeNull();
+    expect(s().updateMortise('p', 'gone', { ...E, station: 3 })).toBeNull();
+    expect(s().past.length).toBe(0);
+  });
+
+  it('an edit that ADDS a fault refuses; one that keeps a kept fault succeeds', () => {
+    setup(docOf(post({ mortises: [stored()] })));
+    expect(s().updateMortise('p', 'm', { ...E, long: 0 })).toBe(mortiseFaultText('size'));
+    expect(s().updateMortise('p', 'm', { ...E, depth: 1.5 })).toBe(mortiseFaultText('breaks-out'));
+    expect(s().past.length).toBe(0);
+    // A KEPT breaks-out fault (loaded state): moving it along without adding a kind is allowed.
+    setup(docOf(post({ mortises: [stored({ depth: 1.5 })] })));
+    expect(s().updateMortise('p', 'm', { ...E, depth: 1.5, station: 14 })).toBeNull();
+    expect(mortisesOf(part())[0]!.station).toBe(14);
+    expect(s().past.length).toBe(1);
+  });
+
+  it('refuses an edit into the part\'s rectangular tenon', () => {
+    const t: RectTenon = { id: 't', end: 'max', length: 1, width: 1, widthFrom: 'min', widthInset: 0.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.5 };
+    setup(docOf(post({ rectTenons: [t], mortises: [stored()] })));
+    expect(s().updateMortise('p', 'm', { ...E, station: 27.2, long: 0.5 })).toBe(MORTISE_MEETS_RECT);
+    expect(s().past.length).toBe(0);
+  });
+
+  it('an Add-apron mortise keeps its slopes and twist when its station changes (Review Focus 4)', () => {
+    setup(tenonStoolDocument());
+    const leg = worldParts(s().doc).find((b) => b.name === 'Front right')!;
+    const cur = mortisesOf(leg).find((m) => m.tiltAlong !== undefined && m.tiltAcross !== undefined && m.twist !== undefined)!;
+    expect(cur).toBeDefined();
+    const err = s().updateMortise(leg.id, cur.id, { station: cur.station + 0.01, inset: cur.inset, long: cur.long, short: cur.short, depth: cur.depth });
+    expect(err).toBeNull();
+    const now = mortisesOf(worldParts(s().doc).find((b) => b.id === leg.id)!).find((m) => m.id === cur.id)!;
+    expect(now.station).toBe(cur.station + 0.01);
+    expect(now.tiltAlong).toBe(cur.tiltAlong);
+    expect(now.tiltAcross).toBe(cur.tiltAcross);
+    expect(now.twist).toBe(cur.twist);
+    expect(s().past.length).toBe(1);
+  });
+});

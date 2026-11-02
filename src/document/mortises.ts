@@ -341,6 +341,17 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
   return out;
 }
 
+/** The fault kinds of `after`'s mortise `id` that `before`'s did not have (the edit rule, inv 67: an edit is refused only for
+ *  what it ADDS; kind-level, so a kept `meets` stays editable). A mortise absent from `after` has none; absent from `before`,
+ *  all of its faults are added. */
+export function addedMortiseFaults(before: Board, after: Board, id: string, bandTypes?: readonly BandType[]): MortiseFault[] {
+  const now = mortisesOf(after).find((m) => m.id === id);
+  if (!now) return [];
+  const old = mortisesOf(before).find((m) => m.id === id);
+  const had = old ? mortiseFaults(before, old, bandTypes) : [];
+  return mortiseFaults(after, now, bandTypes).filter((f) => !had.includes(f));
+}
+
 /** Whether bore `h` (one hole of a row on `b`, `holeInstances`) meets any of `b`'s mortises (apron tenons spec §6): THE same
  *  conservative test `mortiseFaults`' `meets` uses (the bore's bounding prism along its bit, `boreHull`, against the mortise's
  *  prism, by `hullsMeet`, touching included), read by `holeFaults`, the ONE strict hole decider (inv 50). A mortise with a
