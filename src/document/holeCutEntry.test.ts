@@ -3,6 +3,8 @@ import { createBoard, cutEntry, cutHoleRims, cutMouthT, holeFaults, holeInStock 
 import { holeDrawingSegments } from './holeDrawing';
 import { boardSnapPoints, fromWorld } from './snapPoints';
 import { partFeatures } from './featureKeys';
+import { buildDiagrams } from './diagram';
+import { DIMENSION_ORDER } from './geometry';
 import { depthAt, depthAtCross } from './angleCuts';
 import { holeInstances, holeRims } from './holes';
 import { holeLine, holeSizeText } from './holeText';
@@ -248,5 +250,34 @@ describe('the cut-face mouth: drawings, rims, snap points, Plans key (aprons spe
     // any other hole keeps its stored depth
     const plain = withRow(part([]), bore({ depth: 1 }));
     expect(partFeatures(plain, IMPERIAL).find((f) => f.tags[0]?.includes(':hole:'))!.text).toBe('Hole 3/8" dia × 1" deep');
+  });
+
+  it('the part diagram\'s side view starts each wall on the cut plane (no side endpoint on the removed side)', () => {
+    const views = buildDiagrams(b, IMPERIAL).filter((v) => v.face !== 'length' && v.holeSides.length > 0);
+    expect(views.length).toBeGreaterThan(0);
+    let checked = 0;
+    for (const v of views) for (const side of v.holeSides) {
+      const q = side.quad!;
+      expect(q).toBeDefined();
+      const hi = DIMENSION_ORDER.indexOf(v.horizontal);
+      const vi = DIMENSION_ORDER.indexOf(v.vertical);
+      for (const [hh, vv] of q) {
+        const x = [h.centre[0], h.centre[1], h.centre[2]];   // the generator lies at the bore centre across the view
+        x[hi] = hh; x[vi] = vv;
+        expect(plane(x)).toBeGreaterThanOrEqual(-1e-9);
+        checked += 1;
+      }
+      // the mouth corners are ON the plane, the far corners a full depth along
+      const onPlane = q.filter(([hh, vv]) => { const x = [h.centre[0], h.centre[1], h.centre[2]]; x[hi] = hh; x[vi] = vv; return Math.abs(plane(x)) < 1e-9; });
+      expect(onPlane.length).toBe(2);
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('a part with no entering bore keeps its plain box side (diagramIdentity)', () => {
+    const plain = withRow(b0, bore({ depth: RUN - 0.01 }));   // reaches the miter but does not enter: the plain box
+    const sides = buildDiagrams(plain, IMPERIAL).flatMap((v) => v.holeSides);
+    expect(sides.length).toBeGreaterThan(0);
+    expect(sides.every((x) => x.quad === undefined)).toBe(true);
   });
 });

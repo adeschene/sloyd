@@ -1,6 +1,7 @@
 import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
 import { holeInstances, tiltedHole, type Hole } from './holes';
 import { holeLine } from './holeText';
+import { cutEntry, slideToCut } from './holeFaults';
 import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
 import { pocketCells, clippedRegion, cutShape, cutRemovesNothing, type CutKind } from './cuts';
@@ -544,6 +545,25 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
         const d = DIMENSION_ORDER.indexOf(axisIsH ? view.vertical : view.horizontal);
         const quad = tiltedBand(h, a, d).map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]);
         const box = (i: 0 | 1): Span => [Math.min(...quad.map((p) => p[i])), Math.max(...quad.map((p) => p[i]))];
+        view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']> });
+        mark(view, r);
+        continue;
+      }
+      // A bore entering through an end cut's face (aprons spec §3.4) is seen across its axis as a slanted band, as a tilted
+      // bore's: each wall runs from where ITS generator meets the cut plane (the stock end's run is air) to the bottom.
+      const entry = board.angleCuts.length > 0 ? cutEntry(board, h) : null;
+      if (entry && !gap && !paired) {
+        const d = DIMENSION_ORDER.indexOf(axisIsH ? view.vertical : view.horizontal);
+        const wall = (k: 1 | -1): [[number, number], [number, number]] => {
+          const p: [number, number, number] = [h.centre[0], h.centre[1], h.centre[2]];
+          p[d] += k * h.radius;
+          const m = slideToCut(entry, h, p);
+          return [[m[a]!, p[d]!], [s0 + h.dir * h.depth, p[d]!]];
+        };
+        const [mp, fp] = wall(1);
+        const [mm, fm] = wall(-1);
+        const quad = [mp, fp, fm, mm].map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]);
+        const box = (i: 0 | 1): Span => [Math.min(...quad.map((q) => q[i])), Math.max(...quad.map((q) => q[i]))];
         view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']> });
         mark(view, r);
         continue;
