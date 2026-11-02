@@ -176,15 +176,20 @@ export interface CutEntry { cut: string; n: V3; d: number; run: number }
  * `run = −f0 / (dir·n_a)` and a generator `w` off it (`|w| ≤ r`, in-plane) at `run − n·w / (dir·n_a)`: over the mouth
  * disc `run ± r·hypot(n_u, n_v) / (dir·n_a)`, both in `(HOLE_EPS, depth − HOLE_EPS)`. `dir·n_a > 0` (the waste at the
  * mouth, the wood below it) is required. No flag: the shape is recognised from the stored row and cut. A tilted bore is
- * out of scope (null): it stays off-flat.
+ * out of scope (null): it stays off-flat. ONLY a SINGLE-HOLE row's bore enters (controller ruling, Task 1 review): a row's
+ * holes share one stored depth but their runs through the waste differ, so no one depth from the cut face is true of a
+ * row of several; such a row stays off-flat exactly as before. The row is looked up on `board` by the hole's `row` id
+ * (`singleRow`); a hole whose row is not on the board never enters.
  */
 export function cutEntry(board: Board, h: Hole): CutEntry | null {
   if (!entryCandidate(h) || board.angleCuts.length === 0) return null;
-  return entryOf(stockChecks(board), h);
+  return entryOf(stockChecks(board), h, singleRow(board, h));
 }
 const entryCandidate = (h: Hole) => !tiltedHole(h) && !h.head && !h.through && h.axis === 'length';
-function entryOf({ planes }: StockChecks, h: Hole): CutEntry | null {
-  if (!entryCandidate(h)) return null;
+/** The hole's row is on the board and has one hole. */
+const singleRow = (board: Pick<Board, 'holes'>, h: Hole) => board.holes.find((r) => r.id === h.row)?.count === 1;
+function entryOf({ planes }: StockChecks, h: Hole, single: boolean): CutEntry | null {
+  if (!single || !entryCandidate(h)) return null;
   const reached = planes.filter((p) => squareReaches(p, h));
   if (reached.length !== 1) return null;
   const p = reached[0]!;
@@ -358,7 +363,7 @@ export function holeInStock(board: Board, h: Hole, checks: StockChecks = stockCh
   board = geometryBoard(board);
   // A bore entering through an end cut's face (aprons spec §3.4) is never drawn whole: its stored mouth lies in the
   // waste, so it takes the clipped path.
-  if (entryOf(checks, h)) return false;
+  if (entryOf(checks, h, singleRow(board, h))) return false;
   return !breaksOut(board, h) && !offFlat(checks, h) && !tooDeep(board, h) && !tooShallow(h) && !intoCurve(board, h);
 }
 
@@ -385,7 +390,7 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
     if (edge) out.push({ index: h.index, kind: 'breaks-out', edge });
     const curve = intoCurve(board, h);
     if (curve) out.push({ index: h.index, kind: 'breaks-out', curve });
-    if (offFlat(checks, h, entryOf(checks, h)?.cut)) out.push({ index: h.index, kind: 'off-flat' });
+    if (offFlat(checks, h, entryOf(checks, h, row.count === 1)?.cut)) out.push({ index: h.index, kind: 'off-flat' });
     const hit = [...mine.filter((o) => o.index !== h.index), ...others].find((o) => partners?.get(h) !== o && meets(h, o));
     if (hit) out.push({ index: h.index, kind: 'meets-hole', other: { row: hit.row, index: hit.index } });
     if (tooDeep(board, h)) out.push({ index: h.index, kind: 'too-deep' });

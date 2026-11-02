@@ -178,13 +178,13 @@ export function holeTiltReadout(r: HoleRow): string | null {
 
 /**
  * A single-hole row's in-wood depth when its bore enters through an end cut's face (aprons spec §3.4): the stored depth
- * less the waste run (`cutEntry`). Undefined for every other row, so its line is byte for byte as before. A row of
- * several holes keeps its stored depth: its holes' runs differ in general, so no one depth from the cut face is true of
- * them all (an apron's dowel holes are single-hole rows, spec §3.4).
+ * less the waste run (`cutEntry`). Undefined for every other row, so its line is byte for byte as before. Only a
+ * single-hole row's bore enters (`cutEntry`); a row of several through an end cut stays off-flat, its line noted.
  */
 function entryInWood(board: Board, r: HoleRow): number | undefined {
   if (r.count !== 1 || r.depth === 'through' || r.face !== 'length') return undefined;
-  const e = cutEntry(board, holeInstances(board, r)[0]!);
+  // holeFaults judges `r` whether or not `board.holes` holds it; so does this (cutEntry finds the row on the board).
+  const e = cutEntry({ ...board, holes: [...board.holes.filter((x) => x.id !== r.id), r] }, holeInstances(board, r)[0]!);
   return e ? r.depth - e.run : undefined;
 }
 

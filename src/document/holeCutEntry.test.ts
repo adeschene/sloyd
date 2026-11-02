@@ -121,6 +121,21 @@ describe('cutEntry: a bore through an end cut face (aprons spec §3.4)', () => {
     expect(kinds(part([bevel]), r)).toEqual(['0:off-flat']);
   });
 
+  it('a row of SEVERAL holes through the miter never enters (controller ruling): off-flat as today, its line noted', () => {
+    const b = part([MITER]);
+    // each hole alone would enter: a single-hole row at either station does
+    for (const station of [1.25, 1.75]) {
+      const one = bore({ station, depth: 1.5 });
+      expect(cutEntry(withRow(b, one), hole(b, one))).not.toBeNull();
+    }
+    const row = bore({ station: 1.25, count: 2, pitch: 0.5, depth: 1.5 });
+    const rb = withRow(b, row);
+    for (const h of holeInstances(rb, row)) expect(cutEntry(rb, h)).toBeNull();
+    expect(kinds(b, row)).toEqual(['0:off-flat', '1:off-flat']);
+    expect(holeInstances(rb, row).every((h) => !holeInStock(rb, h))).toBe(true);
+    expect(holeLine(rb, row, IMPERIAL)).toBe('Row of 2 holes 3/8" dia × 1-1/2" deep in the length max end, along the width: first 1-1/4" from the min side, every 1/2", last at 1-3/4"; 3/8" in from the thickness min side — check: hole 1 sits where a cut has removed the wood (and 1 more)');
+  });
+
   it('a through or headed bore never enters', () => {
     const b = part([MITER]);
     const through = bore({ depth: 'through' });
