@@ -62,6 +62,9 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
   const tenonLength = typed.tenonLength ?? fallbackLength;
   const commit = (k: keyof typeof typed) => (v: number) => { setTyped((t) => ({ ...t, [k]: v })); setError(null); };
   const flag = (k: string) => (r: boolean) => setRefused((f) => (f[k] === r ? f : { ...f, [k]: r }));
+  // The offset is judged against the CURRENT tenon and thickness, not only when it is committed (a later Tenon or
+  // Thickness edit can leave it without an outside shoulder).
+  const offsetBad = joint === 'tenons' && !(offset < (thickness - tenon) / 2 - 1e-9);
   const add = () => {
     const before = useStore.getState().doc;
     const o = joint === 'tenons'
@@ -85,8 +88,11 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
       <div className="field-grid field-grid-3">
         <div className="field">
           <label htmlFor="apron-joint">{APRON_FIELDS.joint}</label>
-          <select id="apron-joint" className="input" value={joint}
-            onChange={(e) => { setJoint(e.target.value as keyof typeof APRON_JOINTS); setError(null); setRefused({}); }}>
+          <select id="apron-joint" className="input" aria-label="Apron joint" value={joint}
+            onChange={(e) => { setJoint(e.target.value as keyof typeof APRON_JOINTS); setError(null);
+              // Only the fields that unmount lose their refusal; Top, Width and Thickness stay mounted.
+              setRefused((f) => ({ ...(f.top ? { top: true } : {}), ...(f.width ? { width: true } : {}),
+                ...(f.thickness ? { thickness: true } : {}) })); }}>
             {(Object.keys(APRON_JOINTS) as (keyof typeof APRON_JOINTS)[]).map((k) => (
               <option key={k} value={k}>{APRON_JOINTS[k]}</option>))}
           </select>
@@ -115,7 +121,8 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
           </>
         )}
       </div>
-      <button className="add-cut" disabled={Object.values(refused).some(Boolean)} onClick={add}>{ADD_APRON}</button>
+      <button className="add-cut" disabled={offsetBad || Object.values(refused).some(Boolean)} onClick={add}>{ADD_APRON}</button>
+      {offsetBad && <p className="field-error" role="alert">{APRON_TENON_OFFSET_RANGE}</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </>
   );

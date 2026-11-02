@@ -125,9 +125,7 @@ describe('the Apron section (aprons spec §4)', () => {
 });
 
 describe('the Joint select (tenons spec §4.2)', () => {
-  // Another section (corner joints) also has a Joint select; the Apron's is the one offering Dowels.
-  const joint = () => (screen.getAllByLabelText('Joint') as HTMLSelectElement[])
-    .find((e) => Array.from(e.options).some((o) => o.textContent === 'Dowels'))!;
+  const joint = () => screen.getByLabelText('Apron joint') as HTMLSelectElement;
   const toTenons = async (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(joint(), 'Mortise and tenon');
 
   it('the Joint select defaults to Dowels and shows the dowel fields', () => {
@@ -180,6 +178,32 @@ describe('the Joint select (tenons spec §4.2)', () => {
     expect(addButton()).toBeDisabled();
     await user.clear(input('Offset'));
     await user.type(input('Offset'), '3/16{Enter}');
+    expect(addButton()).toBeEnabled();
+  });
+
+  it('an invalid Width keeps Add disabled across a Joint switch', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await user.clear(input('Width'));
+    await user.type(input('Width'), 'abc{Enter}');
+    expect(addButton()).toBeDisabled();
+    await toTenons(user);
+    expect(input('Width')).toHaveAttribute('aria-invalid', 'true');
+    expect(addButton()).toBeDisabled();
+  });
+
+  it('an offset left out of range by a later Tenon edit shows the sentence and disables Add', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await toTenons(user);
+    expect(addButton()).toBeEnabled();
+    await user.clear(input('Tenon'));
+    await user.type(input('Tenon'), '1/2{Enter}');
+    expect(screen.getByText(APRON_TENON_OFFSET_RANGE)).toBeInTheDocument();
+    expect(addButton()).toBeDisabled();
+    await user.clear(input('Tenon'));
+    await user.type(input('Tenon'), '1/4{Enter}');
+    expect(screen.queryByText(APRON_TENON_OFFSET_RANGE)).toBeNull();
     expect(addButton()).toBeEnabled();
   });
 
