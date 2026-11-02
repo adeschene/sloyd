@@ -32,8 +32,8 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
-import { copyRectTenon } from '../document/rectTenons';
-import { copyMortise } from '../document/mortises';
+import { copyRectTenon, rectTenonsOf, withRectTenons } from '../document/rectTenons';
+import { copyMortise, mortisesOf, withMortises } from '../document/mortises';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_TAKEN, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
@@ -624,6 +624,10 @@ interface StoreState {
   /** Removes that end's dovetail only (dovetails spec §4: the partner keeps its own; no stored partner link); the last one
    *  leaves no `dovetails` key (never `[]`). As removeTenon: nothing done while exploded or gesturing, or for a stale id. */
   removeDovetail: (boardId: string, dovetailId: string) => void;
+  /** Remove one rectangular tenon / one mortise (apron tenons spec §5.4): one edit through mapWorld, never refused; nothing
+   *  done while exploded or gesturing, or for a stale id. The key goes when the list empties. */
+  removeRectTenon: (boardId: string, tenonId: string) => void;
+  removeMortise: (boardId: string, mortiseId: string) => void;
   /** Curve cuts (curves spec §8): several in one call are one undo entry. Refused with the zone sentence (`dovetailMoveClear`, or `boxMoveClear` on a box-jointed part) when a new curve is not clear of the part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addCurves: (boardId: string, curves: Omit<CurveCut, 'id'>[]) => string | null;
   /** As the add, for an edit: refuses only what the edit ADDS (a feature already in a zone may change within that zone), else null; a no-op edit is null and pushes no undo entry. A curve edit that turns a profile swept is judged on that profile too. */
@@ -2497,6 +2501,25 @@ export const useStore = create<StoreState>((set, get) => {
       if (!board || !dovetailsOf(board).some((d) => d.id === dovetailId)) return;
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? withDovetails(b, dovetailsOf(b).filter((d) => d.id !== dovetailId)) : b)));
+      judgeHeld();
+    },
+
+    // Rectangular tenons and mortises (apron tenons spec §5.4): as removeTenon; `withRectTenons` / `withMortises` drop the key
+    // when the list empties. Held points re-judged (inv 24).
+    removeRectTenon: (boardId, tenonId) => {
+      if (readOnly() || get().gesturing) return;
+      const board = worldParts(get().doc).find((b) => b.id === boardId);
+      if (!board || !rectTenonsOf(board).some((t) => t.id === tenonId)) return;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) =>
+        b.id === boardId ? withRectTenons(b, rectTenonsOf(b).filter((t) => t.id !== tenonId)) : b)));
+      judgeHeld();
+    },
+    removeMortise: (boardId, mortiseId) => {
+      if (readOnly() || get().gesturing) return;
+      const board = worldParts(get().doc).find((b) => b.id === boardId);
+      if (!board || !mortisesOf(board).some((m) => m.id === mortiseId)) return;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) =>
+        b.id === boardId ? withMortises(b, mortisesOf(b).filter((m) => m.id !== mortiseId)) : b)));
       judgeHeld();
     },
 

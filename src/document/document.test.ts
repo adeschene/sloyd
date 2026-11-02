@@ -2008,6 +2008,13 @@ describe('schema 37: stored rectangular tenons and mortises (apron tenons spec Â
     expect(ms[1]!.id).not.toBe('dup');
     expect(ms[1]!.station).toBe(9);
   });
+  it('round and rect tenons share ONE id scope per board: a rect tenon reusing a round tenon\'s id is re-minted', () => {
+    const round = { id: 'same', end: 'min', diameter: 0.5, length: 1 };
+    const doc = at(37, { tenons: [round], rectTenons: [{ ...tenon, id: 'same', end: 'max' }] });
+    expect(first(doc).tenons![0]!.id).toBe('same');
+    expect(first(doc).rectTenons![0]!.id).not.toBe('same');
+    expect(first(doc).rectTenons![0]).toMatchObject({ end: 'max', length: 1 });
+  });
   it('a file at 38 is refused with the newer-version sentence', () => {
     expect(() => at(38, { mortises: [mortise] })).toThrow(/newer version of Sloyd/i);
   });

@@ -1,0 +1,65 @@
+import type { BandType, Board, Mortise, RectTenon } from './types';
+import { endCutOf } from './roundTenons';
+import { rectTenonFaults, type RectTenonFault } from './rectTenons';
+import { mortiseFaults, type MortiseFault } from './mortises';
+import { acrossOf } from './holes';
+import { endWord, holeFaceText, tiltText } from './holeText';
+import { formatLength, type Units } from '../units/length';
+
+/**
+ * The words for rectangular tenons and mortises (apron tenons spec §5.3): THE one home (invariant 19) of the bench lines,
+ * the Plans key lines and the fault copy. Every length through `units/length.ts` with the document's units (inv 52); the
+ * module takes the `→ units` edge. Each line prints the feature's OWN stored fields: a tenon's `width` may pair with a
+ * mortise's `long` or its `short`, so nothing here assumes which.
+ */
+
+/** The fault copy (new strings, to the copy-review follow-up). */
+export function rectTenonFaultText(f: RectTenonFault): string {
+  switch (f) {
+    case 'size': return "A tenon needs a size and a length more than zero, and must leave a shoulder all round the part's end.";
+    case 'end': return "A tenon needs a square end or one end miter, and no other joint on that end.";
+    case 'length': return 'The tenons would meet — shorten one.';
+    case 'clear': return 'The tenon would run into another feature — move it or remove it first.';
+  }
+}
+
+export function mortiseFaultText(f: MortiseFault): string {
+  switch (f) {
+    case 'size': return 'A mortise needs a size and a depth more than zero.';
+    case 'tilt': return "A mortise can't lean that far off square.";
+    case 'off-flat': return 'The mortise would not lie wholly in its face — move it or tilt it less.';
+    case 'breaks-out': return 'The mortise would break out of the part — move it or make it smaller.';
+    case 'meets': return 'The mortise would meet another mortise or a hole — move it or remove it first.';
+  }
+}
+
+const checked = (base: string, words: string[]) =>
+  words.length === 0 ? base : `${base} — check: ${words[0]!}${words.length > 1 ? ` (and ${words.length - 1} more)` : ''}`;
+
+/** A tenon without its fault words: `Tenon <thickness> × <width>, <length> long — length includes it`, and, when the tenon's
+ *  end carries an end miter, `; shoulders at the end-cut angle` (the shoulder is parallel to the tip). */
+export function rectTenonText(b: Board, t: RectTenon, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  const cut = endCutOf(b, t.end);
+  const mitred = cut !== null && cut !== 'other';
+  return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${mitred ? '; shoulders at the end-cut angle' : ''}`;
+}
+
+/** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */
+export function rectTenonLine(b: Board, t: RectTenon, units: Units): string {
+  return checked(rectTenonText(b, t, units), rectTenonFaults(b, t).map(rectTenonFaultText));
+}
+
+/** A mortise without its fault words: size, depth, where its centre crosses the face (a hole row's station and inset words),
+ *  the chopping angles (a hole row's tilt words), the turn in degrees when the section is twisted. */
+export function mortiseText(m: Mortise, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  const across = acrossOf(m);
+  const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
+  return `Mortise ${f(m.short)} × ${f(m.long)} × ${f(m.depth)} deep in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m })}${turn}`;
+}
+
+/** One mortise as a bench line, judged with the document's band types (an edged face is its finished size). */
+export function mortiseLine(b: Board, m: Mortise, units: Units, bandTypes?: readonly BandType[]): string {
+  return checked(mortiseText(m, units), mortiseFaults(b, m, bandTypes).map(mortiseFaultText));
+}

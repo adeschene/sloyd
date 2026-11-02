@@ -434,6 +434,9 @@ src/
 │   │                     bench line; the diameter at hole precision, holeLengthText; a faulted one's `— check:`), shoulderFromFarEnd
 │   │                     (THE shoulder number, bench line and Properties readout), TENON_END_TAKEN / TENON_END_FIXED /
 │   │                     TENON_SIZE_POSITIVE (the store's non-fault refusals, ruling T8b), tenonStale, legTenonFaulted
+│   ├── rectTenonText.ts  THE rectangular tenon and mortise words (→ units): rectTenonLine / mortiseLine (the bench lines; a faulted one's
+│   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), the fault copy;
+│   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
 │   ├── holeDrawing.ts    holeDrawingSegments: one part's hole lines for the Plans sheet (inv 50), world space — every rim as a
 │   │                     an entering bore's mouth rim on the cut plane (cutMouthLines: the slid ellipse, one segment edge-on; aprons inv 50)
 │   │                     Headed rows: the head rim (R) and the step or cone-to-bore rim (r), stepped or tapered side silhouettes via holePieces; visibleOnly keeps a clean headed hole's mouth rim only (fu 570)

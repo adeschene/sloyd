@@ -628,11 +628,10 @@ function validateHoleRows(raw: unknown): HoleRow[] {
  * A part's round tenons (round tenons spec §3.1, §3.2), or undefined (no key: a tenon-free part keeps its bytes). Dropped,
  * never clamped: not an object, an `end` other than min | max, a non-finite or non-positive diameter or length, and a
  * second tenon for an end (the first wins). A FAULTED but well-formed tenon (`too-wide`...) is KEPT. Ids are scoped to
- * this board (invariant 33), like a hole row's. Rebuilt field by field, in canonical order (`withTenons`).
+ * this board (invariant 33), like a hole row's, and shared with the rectangular tenons' (`validateBoard`'s `tenonIds`). Rebuilt field by field, in canonical order (`withTenons`).
  */
-function validateTenons(raw: unknown): RoundTenon[] | undefined {
+function validateTenons(raw: unknown, seen: Set<string>): RoundTenon[] | undefined {
   if (!Array.isArray(raw)) return undefined;
-  const seen = new Set<string>();
   const ends = new Set<string>();
   const out: RoundTenon[] = [];
   const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -698,9 +697,8 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
  * first wins). A FAULTED but well-formed tenon (too long, too wide) is KEPT. Ids are scoped to this board (invariant 33).
  * Rebuilt field by field, in canonical order (`withRectTenons`).
  */
-function validateRectTenons(raw: unknown): RectTenon[] | undefined {
+function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | undefined {
   if (!Array.isArray(raw)) return undefined;
-  const seen = new Set<string>();
   const ends = new Set<string>();
   const out: RectTenon[] = [];
   const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -1238,9 +1236,12 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
     material,
   };
   const lean = validateLean(b.lean, fields.posture);
-  const tenons = validateTenons(b.tenons);
+  // Round and rectangular tenons share ONE id scope per board: both tag their drawing edges `featureTag(id, 'tenon', tid)`, so a
+  // collision would merge two keys. The round ones take their ids first (the first keeps its id, inv 33).
+  const tenonIds = new Set<string>();
+  const tenons = validateTenons(b.tenons, tenonIds);
   const dovetails = validateDovetails(b.dovetails);
-  const rectTenons = validateRectTenons(b.rectTenons);
+  const rectTenons = validateRectTenons(b.rectTenons, tenonIds);
   const mortises = validateMortises(b.mortises);
   // validateCuts reads only the dimensions; its `seen` set is its own, so a
   // shape's cut ids are scoped to the shape (invariant 33's per-board rule).

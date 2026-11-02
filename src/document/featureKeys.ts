@@ -16,6 +16,9 @@ import { faceOutline, sideStretch } from './profilePath';
 import { degreesOf, leanMap, resultantDeg, sightlineDeg, worldSlopes } from './lean';
 import { holeLengthText } from './holeText';
 import { tenonFaults } from './roundTenons';
+import { rectTenonFaults } from './rectTenons';
+import { mortiseFaults } from './mortises';
+import { rectTenonText, mortiseText } from './rectTenonText';
 import { dovetailFaults } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { slopeText, tailWord } from './dovetailText';
@@ -183,6 +186,10 @@ function jointFeatures(b: Board, units: Units): PartFeature[] {
     out.push(jointFeature(b, 'tenon', t.id, `Round tenon ${holeLengthText(t.diameter, units, 'diameter')} dia × ${f(t.length)} long`,
       tenonFaults(b, t).length > 0, null, axisOf(b, 'length')));
   }
+  // Rectangular tenons share the round tenons' tag kind AND id scope (one `takeId` set per board), so a key never collides.
+  for (const t of b.rectTenons ?? []) {
+    out.push(jointFeature(b, 'tenon', t.id, rectTenonText(b, t, units), rectTenonFaults(b, t).length > 0, null, axisOf(b, 'length')));
+  }
   for (const d of dovetailsOf(b)) {
     const lipped = d.lap !== undefined && d.lip !== undefined;
     const head = `${d.lap === undefined ? 'Through' : lipped ? 'Lipped half-blind' : 'Half-blind'} dovetails, ${d.count} ${tailWord(d.count)}, ${slopeText(d.slope)}`;
@@ -227,6 +234,8 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
     const cs = e.ids.map((id) => b.curves.find((c) => c.id === id)!);
     push('curve', e.ids, curveText(cs[0]!, b, units, e.ids.length === 4), cs.some((c) => curveFaulted(b, c)), axisOf(b, cs[0]!.through), null);
   }
+  // Mortises (apron tenons spec §5.3): a hole-like feature, true looking down its face when square; judged with the band types.
+  for (const m of b.mortises ?? []) push('mortise', [m.id], mortiseText(m, units), mortiseFaults(b, m, bandTypes).length > 0, m.tiltAlong || m.tiltAcross || m.twist ? null : axisOf(b, m.face), null);
   out.push(...joints, ...bands);
   return out;
 }

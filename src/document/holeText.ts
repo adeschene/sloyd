@@ -156,7 +156,7 @@ const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
  * the angle off square and its sightline from the `along` dimension. A blind bore's depth is measured along the bit. Empty for a
  * square row, so a square row's line is byte for byte as before.
  */
-function tiltText(r: HoleRow): string {
+export function tiltText(r: Pick<HoleRow, 'face' | 'along' | 'alongFrom' | 'acrossFrom' | 'tiltAlong' | 'tiltAcross' | 'depth'>): string {
   if (!isTilted(r)) return '';
   const deg = (n: number) => `${n.toFixed(1)}°`;
   const t = tiltDegrees(r);

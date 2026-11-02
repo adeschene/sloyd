@@ -12,6 +12,7 @@ import { NOMINAL_SECTIONS, nominalName } from '../units/nominal';
 import { AngleCuts } from './AngleCuts';
 import { Holes } from './Holes';
 import { RoundTenons } from './RoundTenons';
+import { RectTenons } from './RectTenons';
 import { Lean } from './Lean';
 import { BoxJointOverlapNotes, BoxJointsSection } from './BoxJoints';
 import { DovetailsPart, DovetailsSection } from './Dovetails';
@@ -845,6 +846,7 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
       <AngleCuts board={board} />
       <Holes board={board} />
       <RoundTenons board={board} />
+      <RectTenons board={board} />
       <DovetailsPart board={board} />
       <StretcherReadout board={board} notes={addedNotes} />
       <ApronReadout board={board} notes={apronNotes} />

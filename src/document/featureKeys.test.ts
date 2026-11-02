@@ -395,3 +395,19 @@ describe('joint key lines (joint callouts spec §3, §4, §6)', () => {
     expect(shape(squareStoolLegs()[0]!)).toEqual([['angle', 'Compound miter 12.0° × 8.0°', 1], ['angle', 'Compound miter 12.0° × 8.0°', 1]]);
   });
 });
+
+describe('partFeatures: rectangular tenons and mortises (apron tenons spec §5.3)', () => {
+  const rt = { id: 't', end: 'min' as const, length: 0.5, width: 2, widthFrom: 'min' as const, widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+  const mo = { id: 'm', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'max' as const, station: 3, acrossFrom: 'min' as const, inset: 0.5, long: 1, short: 0.25, depth: 0.625 };
+  const b = createBoard({ id: 'q', length: 20, width: 3, thickness: 0.75, rectTenons: [rt], mortises: [mo] });
+  it('a tenon keys under the tenon tag with its id, a mortise under the mortise tag', () => {
+    const fs = partFeatures(b, IMPERIAL);
+    expect(fs.find((f) => f.key === featureTag('q', 'tenon', 't'))!.text).toBe('Tenon 1/4" × 2", 1/2" long — length includes it');
+    expect(fs.find((f) => f.key === featureTag('q', 'mortise', 'm'))!.text)
+      .toBe('Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 3" from the length max end and 1/2" in from the thickness min side');
+  });
+  it('a faulted tenon or mortise carries the fault suffix', () => {
+    const bad = { ...b, rectTenons: [{ ...rt, width: 9 }], mortises: [{ ...mo, long: 9 }] };
+    for (const f of partFeatures(bad, IMPERIAL)) expect(f.text.endsWith(FAULT_SUFFIX)).toBe(true);
+  });
+});
