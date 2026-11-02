@@ -14,9 +14,10 @@ import { camRowIds } from './camBolt';
  * a seated tenon's round wood is not measured against its socket's part (overlap), and a seated tenon holds and grounds
  * both parts (held clause (d), `groundedSet`).
  *
- * THE ONE EXCEPTION to "holes are ignored by every check" (inv 38): a part's bodies stay hole-free (inv 50), so a bore
- * never decides an overlap, a contact, the footprint or the weight — except that a single bore a seated tenon fills
- * (`seatedIn`) makes that tenon a joint. Nothing else about a hole reaches the checks.
+ * The FIRST exception to "holes are ignored by every check" (inv 38; the second is the dowel joint, `dowelJoints.ts`): a
+ * part's bodies stay hole-free (inv 50), so a bore never decides an overlap, a contact, the footprint or the weight —
+ * except that a single bore a seated tenon fills (`seatedIn`) makes that tenon a joint. Nothing else about a hole reaches
+ * the checks.
  *
  * Comparisons at 1e-9 (the axis, the diameter: `boreAlongAxis`) and at `TOUCH` (how far the tenon enters, how far its tip
  * may stand past a blind bottom: the checks' own contact tolerance).

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { checkDesign, type DesignLimits } from './designCheck';
+import { dowelJoints } from './dowelJoints';
 import { createBoard, createDocument, flatDocument, migrateDocument, worldParts } from './document';
 import type { FlatDocument } from './document';
 import type { Board } from './types';
@@ -93,5 +94,19 @@ describe('lean-free check results unchanged (splayed legs §7.2)', () => {
       'a tip, metric display': ['tips:', '05033ceae3691be6'],
     };
     expect([v.map((x) => `${x.kind}:${x.parts.join(',')}`).join(' | '), sha(v)]).toEqual(pinned[name]);
+  });
+});
+
+describe('dowel-free check results unchanged (aprons §5.1)', () => {
+  // Captured on the tree BEFORE Task 3 touched `designCheck.ts`. Never re-capture to make this pass.
+  it('the eight lean-free fixtures: no dowel joint, and the violations identical', () => {
+    const cases: [() => FlatDocument, DesignLimits, Units | undefined][] = [
+      [shakerPlain, NO_LIMITS, undefined], [shakerJoined, NO_LIMITS, undefined], [workbench, NO_LIMITS, undefined],
+      [workbench, { width: 10, depth: 10, height: 10, maxParts: 3 }, MM], [mixed, NO_LIMITS, undefined],
+      [mixed, { width: 20, depth: 20, height: 20, maxParts: 5 }, MM], [tipping, NO_LIMITS, undefined], [tipping, NO_LIMITS, MM],
+    ];
+    const docs = cases.map(([make]) => make());
+    for (const d of docs) expect(dowelJoints(d)).toEqual([]);
+    expect(sha(cases.map(([, limits, display], k) => run(docs[k]!, limits, display)))).toBe('fd734b45bfa9ee15');
   });
 });
