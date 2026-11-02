@@ -1,10 +1,10 @@
-import type { Board, CutFrom, Dimension, Mortise, Region } from './types';
+import type { BandType, Board, CutFrom, Dimension, Mortise, Region } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { acrossOf, bitVector, withinTiltBound } from './holeTilt';
 import { boardHoles, holeEnvelope, HOLE_EPS, type Hole } from './holes';
 import { stockChecks } from './holeFaults';
-import { featureMeetsBox, shapedFeatures } from './featureRegions';
+import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
 import { fingerJointZones } from './boxJoints';
 import { tenonsOf, tenonZone } from './roundTenons';
@@ -255,6 +255,21 @@ function hullsMeet(A: Hull, B: Hull): boolean {
   return true;
 }
 
+/**
+ * A band reaching the mortise (spec §3.4's off-flat, CONSERVATIVE). A band's thickness lives in its TYPE, which the part does
+ * not carry, so:
+ * - with `bandTypes`: the entry face banded (any thickness, tape included: the mouth would be cut through the edging), a band
+ *   whose type is not among them (its strip is unknown), or a band's strip (`bandRegions`) meeting the prism's box
+ *   (`boxMeets`): a strip on an adjacent side reached in-plane, or on the far side touched by the bottom (zero skin);
+ * - without them: ANY band on the part, as round tenons' `featuresMeeting` errs on a long edge — never an under-report.
+ */
+function bandsMeet(b: Board, m: Mortise, box: Region, bandTypes: readonly BandType[] | undefined): boolean {
+  if (b.bands.length === 0) return false;
+  if (bandTypes === undefined) return true;
+  return b.bands.some((band) => (band.side.across === m.face && band.side.from === m.from) || !bandTypes.some((t) => t.id === band.type))
+    || bandRegions(b, bandTypes).some(({ region }) => region !== null && boxMeets(box, region, m.face));
+}
+
 /** Box overlap with the holes' contact rule (holeFaults' `pieceOffFlat`): along the face axis CLOSED (a floor on the
  *  bottom leaves zero skin), in the face's plane OPEN (tangency allowed). */
 function boxMeets(box: Region, r: Region, face: Dimension): boolean {
@@ -275,9 +290,8 @@ const finite = (m: Mortise) => [m.station, m.inset, m.long, m.short, m.depth, m.
  * - `off-flat`: a mouth corner past the face's edges (tangent allowed; the mouth is the corners' hull, so exact); a mouth
  *   corner on an angle cut's removed side (`stockChecks`' planes; linear, so the corners are the extremes: exact); the
  *   prism's box meeting a rectangular cut (`stockChecks`' regions), a dovetail zone, a finger-joint zone or a round tenon's
- *   zone (`boxMeets`: closed on the face axis, open in-plane, holes' rule), or a curve or profile (`featureMeetsBox`); the
- *   entry face banded (bands' thickness lives in their types, which the part does not carry: the round tenons' type-free
- *   precedent). The feature boxes are the WHOLE prism's, not the mouth's: a mouth's box has no extent on the face axis,
+ *   zone (`boxMeets`: closed on the face axis, open in-plane, holes' rule), or a curve or profile (`featureMeetsBox`), or a
+ *   band (`bandsMeet`: with `bandTypes`, each band's strip; without them, any band at all). The feature boxes are the WHOLE prism's, not the mouth's: a mouth's box has no extent on the face axis,
  *   which the open through-span test of `featureMeetsBox` never meets, and a feature reached below the face (a dado's floor
  *   at the bottom) must not go unreported — holes judge their whole span the same way.
  * - `breaks-out`: a prism corner outside the stock box (in-plane tangent allowed; on the face axis the bottom reaching the
@@ -286,10 +300,12 @@ const finite = (m: Mortise) => [m.station, m.inset, m.long, m.short, m.depth, m.
  *   (`boreHull`), by the separating-axis test (`hullsMeet`), touching included.
  * Non-finite numbers stop after `size` and `tilt`: there is no prism to judge.
  */
-export function mortiseFaults(b: Board, m: Mortise): MortiseFault[] {
+export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandType[]): MortiseFault[] {
   const out: MortiseFault[] = [];
   const positive = (x: number) => Number.isFinite(x) && x > 0;
-  if (!positive(m.long) || !positive(m.short) || !positive(m.depth)) out.push('size');
+  // A non-finite placement (station, inset, twist or a slope) has no prism to judge: `size`, never a silent `[]` (a NaN slope
+  // also fails the tilt bound).
+  if (!positive(m.long) || !positive(m.short) || !positive(m.depth) || !finite(m)) out.push('size');
   if (!withinTiltBound(m.tiltAlong ?? 0, m.tiltAcross ?? 0)) out.push('tilt');
   if (!finite(m)) return out;
 
@@ -308,7 +324,7 @@ export function mortiseFaults(b: Board, m: Mortise): MortiseFault[] {
     || [...checks.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region), ...tenonsOf(b).map((t) => tenonZone(b, t))]
       .some((r) => boxMeets(box, r, m.face))
     || features.some((x) => featureMeetsBox(view, x, box))
-    || b.bands.some((band) => band.side.across === m.face && band.side.from === m.from);
+    || bandsMeet(b, m, box, bandTypes);
   if (offFlat) out.push('off-flat');
 
   const deep = (p: V3) => (m.from === 'min' ? p[f]! >= b[m.face] - EPS : p[f]! <= EPS);

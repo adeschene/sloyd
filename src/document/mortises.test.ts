@@ -1,5 +1,5 @@
 import { createBoard } from './document';
-import type { Board, Dimension, Mortise, Posture, RoundTenon } from './types';
+import type { BandType, Board, Dimension, Mortise, Posture, RoundTenon } from './types';
 import type { V3 } from './angleCuts';
 import { chiralPart } from './turnFixtures';
 import { tenonFaults } from './roundTenons';
@@ -83,6 +83,8 @@ function sameSetTo(a: readonly P3[], b: readonly P3[], tol: number): boolean {
     return true;
   });
 }
+const solid = (id: string, thickness: number): BandType => ({ id, name: id, kind: 'solid', thickness, lengthAllowance: 0.5, material: 'oak', widthAllowance: 0.0625 });
+const tape = (id: string): BandType => ({ id, name: id, kind: 'tape', thickness: 0, lengthAllowance: 0.5, tapeWidth: 0.875, pricePerFoot: null });
 const corners = (b: Board, m: Mortise) => { const f = mortiseFrame(b, m); return [...f.mouth, ...f.bottom]; };
 
 /** A 28" leg, 1.5" square. */
@@ -262,5 +264,35 @@ describe('mortiseFaults (apron tenons spec §3.4)', () => {
     const banded = post({ bands: [{ side: { across: 'width', from: 'min' }, type: 'x' }] });
     expect(mortiseFaults(post(), m)).toEqual([]);
     expect(mortiseFaults(banded, m)).toEqual(['off-flat']);
+    expect(mortiseFaults(banded, m, [solid('x', 0.25)])).toEqual(['off-flat']);
+    expect(mortiseFaults(banded, m, [tape('x')])).toEqual(['off-flat']); // tape has no strip; the mouth is still in it
+  });
+  it('off-flat: a band strip on an adjacent side reached by the prism (with types: by its strip; without: any band)', () => {
+    // sq spans width [0.625, 0.875]; a 1/2" strip on the width=0 side is [0, 0.5]; moved to inset 0.5 it spans [0.375, 0.625].
+    const banded = post({ bands: [{ side: { across: 'width', from: 'min' }, type: 'x' }] });
+    const near: Mortise = { ...sq, inset: 0.5 };
+    expect(mortiseFaults(banded, sq, [solid('x', 0.5)])).toEqual([]);
+    expect(mortiseFaults(banded, near, [solid('x', 0.5)])).toEqual(['off-flat']);
+    expect(mortiseFaults(banded, { ...sq, inset: 0.625 }, [solid('x', 0.5)])).toEqual([]); // tangent to the strip in-plane
+    // Without types the strip is unknown: any band faults (never an under-report), even the clear one.
+    expect(mortiseFaults(banded, sq)).toEqual(['off-flat']);
+    // A band whose type is not among those passed: unknown strip, so it faults too.
+    expect(mortiseFaults(banded, sq, [solid('other', 0.5)])).toEqual(['off-flat']);
+  });
+  it('off-flat: a bottom reaching a banded far side (touching is zero skin)', () => {
+    // Into the width=0 face; a 1/4" strip on the width=1.5 side is [1.25, 1.5].
+    const m = (depth: number): Mortise => ({ ...sq, face: 'width', inset: 0.75, depth });
+    const banded = post({ bands: [{ side: { across: 'width', from: 'max' }, type: 'x' }] });
+    expect(mortiseFaults(banded, m(1), [solid('x', 0.25)])).toEqual([]);
+    expect(mortiseFaults(banded, m(1.25), [solid('x', 0.25)])).toEqual(['off-flat']);
+    expect(mortiseFaults(banded, m(1.3), [solid('x', 0.25)])).toEqual(['off-flat']);
+    expect(mortiseFaults(banded, m(1))).toEqual(['off-flat']);
+  });
+  it('size: a non-finite placement is a fault, never a silent []', () => {
+    for (const k of ['station', 'inset', 'twist', 'tiltAlong', 'tiltAcross'] as const) {
+      const f = mortiseFaults(post(), { ...sq, [k]: Number.NaN });
+      expect(f[0], k).toBe('size');
+    }
+    expect(mortiseFaults(post(), { ...sq, station: Number.POSITIVE_INFINITY })).toEqual(['size']);
   });
 });
