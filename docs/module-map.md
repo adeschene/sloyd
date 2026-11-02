@@ -565,7 +565,7 @@ src/
 │   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): hardwareTotals (a part per placement, an assembly per placement of
 │   │                     its definition, the project once; hidden parts count; where-used lines per STORED holder), hardwareUsedBy, holderHardware
 │   │                     (STORED arrays, never resolveBoard's copy: live bug c9d5c08), holderPlacements; `linkedCount` (per hole × the row's `count`, computed
-│   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); memoised and deep-frozen
+│   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); `holderEach` (one holder's per-type each-copy total, typed + linked: Properties' per-copy note); memoised and deep-frozen
 │   ├── outline.ts        unionOutline + SECTION_EPS, moved from section.ts (re-exported there): the caps' and
 │   │                     curvedEdges' boundary of coplanar convex pieces
 │   ├── angleWorld.ts     WorldMiter/WorldBevel/WorldChamfer: design miters, bevels, chamfers in world words; angleCutsFor (design →
@@ -694,6 +694,8 @@ src/
 │   │                     mirrorCandidates (the part and each turn candidate through mirrorFeatures, turn kept, flagged; none when
 │   │                     rect cuts do not survive two mirrors exactly), each put in the representative's order (inOrderOf); a mirror
 │   │                     candidate left in no shared Shape is restored to the original part;
+│   │                     a hardware link's `row` is re-pointed with its row (`relinked`; a turned candidate's rows re-stored one by
+│   │                     one, `followRows`, so a link follows its ROW, never its id; inv 45);
 │                     turnCandidates (other quarter turns keeping the world box and grain axis; every kind re-stored via taperWorld/angleWorld; none
 │                     for rectangular cuts or a cut either cannot describe), alignedTo (adopts the representative's angle-cut, hole-row and profile ids; profiles matched by sameProfile in stored order; tenon and dovetail ids when sameTenon / sameDovetail match in canonical order); a HOLED part is turned too (re-stored via worldHoles/holeRowsFor with an exact set, inv 56), a BANDED part (re-stored on the same world edges via worldBands/bandsFor, AI-bands), and a PROFILED part (re-stored via worldProfiles/profilesFor with an exact set and `known`, AI-profiles), and an ARCHED-only part (re-stored via worldCurves/curvesFor with an exact set and `known` from archStations, AI-curves B4; alignedTo re-keys curve ids too); none for a two-side run (twoSideRun), carried curves, or curves with any profile or band (fu 634)
 │   ├── assemblyChecks.ts distinctParts, distinctPartsViolation, collapseViolations (one report

@@ -7959,7 +7959,13 @@ sockets. Built with subagents, 7 code tasks and the records (`614fb5ec..d5998780
   copy rewrites its links to its new hole ids instead (spec §6 amended at build).
 - **The per-hole field's wording.** The shared count field shows `Must be at least 1` for 0, exactly as Hardware's existing count field does;
   the controller (Claude) ruled during the build to keep one wording rather than add a second refusal text.
-- **Residue.** fu 665 (auto-link from presets), 666 (one per N holes), 667 (keyed Plans balloons), beside 405 and 407.
+- **The final review's two behaviour bugs, both fixed before merge.** Refine's role linking stopped joining twin parts that each carried a
+  link: `alignedTo` re-keyed hole ids but not a link's `row`, and `sameShared` now compares `row`. The fix re-points a link through the same
+  pairing, following the ROW through a turned or mirrored candidate (`followRows`), with `sameShared` left alone (inv 45). And Properties'
+  `Counted once per copy … in all` note left linked counts out (4 Screw where the cut list said 20): it now reads `holderEach` in `hardware.ts`.
+  The docs pass that trimmed CLAUDE.md to its budget had cut rules (a J strip's NO run-through exemption among them) and was sent back.
+- **Residue.** fu 665 (auto-link from presets), 666 (one per N holes), 667 (keyed Plans balloons), beside 405 and 407; 668–671 (the parked
+  final-review findings and the task reviews' test hygiene).
 
 **Deployed 2026-11-02** on the user's "deploy it": `aa83f752` (merge `36e1a48a`), bundle `index-b1MkY1ua.js`, CSS
 `index-Cl7WnYCk.css`, SCHEMA 36 (rollback to `1fd271ac` refuses every project saved at 36). Verified: `200` on `/` and a deep route

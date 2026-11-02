@@ -365,7 +365,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Angle cuts have their own table, `ANGLE_CUT_FIELDS` (`angleCuts.ts`), every field but `id` — `kind` INCLUDED — exact.
     Hole rows have `HOLE_FIELDS` (`holes.ts`), every field but `id`, exact — except a count-1 row's ignored `pitch`,
     which `holeRowValues` reads as 0 (fu 338, the user's ruling 2026-10-15): the cut list groups by them as a multiset, ids ignored (`holeSignature`); `sameShared` compares rows in order,
-    ids included, as it does cuts and angle cuts. `linkByRole` aligns a member's hole-row ids to the representative's (`alignedTo`), only when `sameHoleRow` matches row for row, and (AI-profiles) its profile ids, only when `sameProfile` matches in stored order; never loosen `sameShared`.
+    ids included, as it does cuts and angle cuts. `linkByRole` aligns a member's hole-row ids to the representative's (`alignedTo`), only when `sameHoleRow` matches row for row, and (AI-profiles) its profile ids, only when `sameProfile` matches in stored order; never loosen `sameShared`. A hardware link (`HardwareUse.row`, schema 36, inv 55) is re-pointed through the SAME row pairing (`relinked`); a turned or mirrored candidate's rows are re-stored one by one so a link FOLLOWS ITS ROW, never its id (`followRows`; hardware-from-holes spec, Amended A5).
     Curves have `CURVE_FIELDS` (`curves.ts`, `satisfies`), every field but `id`, exact, the segment list
     compared field by field in order: the cut list groups by them as a multiset, ids ignored; `sameShared` in order, ids included.
     Profiles have `PROFILE_FIELDS` (`profiles.ts`, `satisfies`), every field but `id`, exact, `run` structurally; the cut list groups
