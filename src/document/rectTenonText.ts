@@ -39,6 +39,11 @@ export const RECT_TENON_END_TAKEN = 'This end already has a tenon.';
 export const rectTenonLinkSplit = (parts: readonly string[]) =>
   `A tenon here can't keep these linked parts linked: ${parts.join(', ')}. Unlink them first.`;
 
+/** A shorter tenon (the part shrinks) on a tenon with a KEPT `clear` fault (controller ruling, Task 3 fix 1): the trimmed band
+ *  lies inside the old clear zone, so the feature there could be clipped silently. Refused before any resize. */
+export const rectTenonShrinkClear = (part: string) =>
+  `${part} has a feature where the tenon is — remove it before shortening the tenon.`;
+
 /** A shorter tenon (the part shrinks) would cut a hole or mortise off the part's end. */
 export const rectTenonShrinkCuts = (part: string) =>
   `Shortening the tenon would cut a hole or mortise off ${part} — move or remove it first.`;

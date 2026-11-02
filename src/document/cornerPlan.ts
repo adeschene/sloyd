@@ -2,7 +2,7 @@ import type { Board, Cut, CutFrom, Dimension, Region, Shape, SloydDocument, Stor
 import type { Units } from '../units/length';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { axisDimensions, boardExtents, endFacing, positionAxisOf } from './geometry';
-import { resizeEnd } from './resizeEnd';
+import { EndCutIntoError, resizeEnd } from './resizeEnd';
 import { leans } from './lean';
 import { boardHoles, holeTouchesBox } from './holes';
 import { TOUCH } from './checkTolerances';
@@ -272,7 +272,7 @@ function tryResize(b: Board, k: number, side: -1 | 1, amount: number): boolean {
   try {
     resizeEnd(b, k, side, amount);
   } catch (e) {
-    if (e instanceof Error && e.message.includes('grows at an end it is already cut into')) return false;
+    if (e instanceof EndCutIntoError) return false;
     throw e;
   }
   return true;

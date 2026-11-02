@@ -290,7 +290,12 @@ export function tenonPlace(size: number, offset: number, dim: number): { from: C
   return { from: offset <= 0 ? 'min' : 'max', inset: (dim - size) / 2 - Math.abs(offset) };
 }
 
-const faultKey = (kind: string, hit?: string) => (hit ? `${kind}|${hit}` : kind);
+const faultKey = (kind: RectTenonFault, hit?: string) => (hit ? `${kind}|${hit}` : kind);
+
+/** The fault kind of a key `addedRectTenonFaults` returns (`faultKey`'s inverse on the kind: `size`, or `clear|<hit>`). */
+export function faultOfKey(key: string): RectTenonFault {
+  return key.split('|')[0] as RectTenonFault;
+}
 
 function tenonFaultKeys(b: Board, t: RectTenon): string[] {
   return rectTenonFaults(b, t).flatMap((k) => (k === 'clear' ? clearHits(b, t).map((h) => faultKey('clear', h)) : [k]));

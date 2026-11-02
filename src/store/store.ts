@@ -32,7 +32,7 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
-import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonPlace, withRectTenons, type RectTenonFault } from '../document/rectTenons';
+import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonPlace, withRectTenons, faultOfKey } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { copyMortise, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
@@ -2599,7 +2599,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (typeof grown === 'string') return grown;
       const after = worldParts(grown).find((b) => b.id === boardId)!;
       const added = addedRectTenonFaults(board, after, cur.end)[0];
-      if (added) return rectTenonFaultText(added.split('|')[0] as RectTenonFault);
+      if (added) return rectTenonFaultText(faultOfKey(added));
       edit(() => grown);
       judgeHeld();
       return null;

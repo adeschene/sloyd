@@ -6,6 +6,15 @@ import { uvDims } from './curves';
 import { runDim } from './profiles';
 import { axisDimensions, endFacing, positionAxisOf } from './geometry';
 
+/** resizeEnd's one refusal (rebaseCuts): a cut stored INTO the moving end that cannot be re-faced. Typed, so callers
+ *  catch it by class (`instanceof`), never by message text: a reword cannot turn a refusal into an uncaught throw. */
+export class EndCutIntoError extends Error {
+  constructor(part: string) {
+    super(`applyJoints: ${part} grows at an end it is already cut into`);
+    this.name = 'EndCutIntoError';
+  }
+}
+
 /**
  * Grow (or, negative, shrink) a part along world axis k on its `side` face. Moved verbatim from joinery's `resize`
  * (box-joints spec §3.2) so the document layer can grow or trim a part's end too; `onResize` replaces the joinery watch
@@ -121,7 +130,7 @@ function rebaseCuts(b: Board, d: Dimension, end: 'min' | 'max', amount: number, 
   b.cuts = b.cuts.map((c) => storedAsShape(before, c, solids));
   b.cuts = b.cuts.filter((c) => {
     if (c.face === d) {
-      if (c.from === end) throw new Error(`applyJoints: ${b.name} grows at an end it is already cut into`);
+      if (c.from === end) throw new EndCutIntoError(b.name);
       c.depth = Math.min(c.depth, b[d]);
       return true;
     }

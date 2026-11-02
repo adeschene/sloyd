@@ -3,12 +3,12 @@ import { displayNames, partAt, sideAt, worldParts } from './tree';
 import { storageKey, writeBackParts } from './treeEdit';
 import { mirrorDim } from './frames';
 import { axisDimensions, endFacing } from './geometry';
-import { resizeEnd } from './resizeEnd';
+import { EndCutIntoError, resizeEnd } from './resizeEnd';
 import { leans } from './lean';
 import { storableMortise, storableRow } from './holeRebase';
-import { mirrorRectTenons, withRectTenons } from './rectTenons';
+import { mirrorRectTenons, rectTenonAt, rectTenonFaults, withRectTenons } from './rectTenons';
 import { endCutOf } from './roundTenons';
-import { rectTenonFaultText, rectTenonLeaning, rectTenonLinkSplit, rectTenonShrinkCuts } from './rectTenonText';
+import { rectTenonFaultText, rectTenonLeaning, rectTenonLinkSplit, rectTenonShrinkClear, rectTenonShrinkCuts } from './rectTenonText';
 
 const flip = (e: RectTenon['end']): RectTenon['end'] => (e === 'min' ? 'max' : 'min');
 
@@ -26,7 +26,8 @@ const flip = (e: RectTenon['end']): RectTenon['end'] => (e === 'min' ? 'max' : '
  * Definition copies share a storage target: `writeBackParts` keeps one edit per target (`oneEditPerTarget`'s rule), the
  * part's own first. Write-back is `keepWorld` (inv 46).
  *
- * Refused, with its sentence, before anything is returned: a leaning part (`rectTenonLeaning`: square shoulders); a cut
+ * Refused, with its sentence, before anything is returned: a leaning part (`rectTenonLeaning`: square shoulders); a shrink
+ * on a tenon at `end` with a KEPT `clear` fault (`rectTenonShrinkClear`, before any resize); a cut
  * stored into the moving end that `resizeEnd` cannot re-face (the tenon would run into it: the `clear` words); a shrink
  * leaving a hole row or mortise the loader would drop (`rectTenonShrinkCuts`; a KEPT fault can put one in the trimmed
  * band); and a Shape whose users the write-back would split (inv 61's link post-condition, `rectTenonLinkSplit`).
@@ -43,6 +44,11 @@ export function growForTenon(
   const users = part.shape === undefined ? [part] : [part, ...world.filter((w) => w.shape === part.shape && w.id !== part.id)];
   const leaning = users.find(leans);
   if (leaning) return rectTenonLeaning(nameOf(leaning));
+
+  // A shrink on a tenon with a KEPT `clear` fault (controller ruling, fix 1): the trimmed band lies inside the old clear
+  // zone, so with no clear fault nothing there can be clipped; with one, the feature in it could be. Refused before any resize.
+  const own = rectTenonAt(part, end);
+  if (amount < 0 && own && rectTenonFaults(part, own).includes('clear')) return rectTenonShrinkClear(nameOf(part));
 
   const side = sideAt(doc, part.id);
   const seen = new Set<string>();
@@ -63,7 +69,7 @@ export function growForTenon(
         resizeEnd(clone, k, s, amount);
       } catch (e) {
         // resizeEnd's one refusal (rebaseCuts): a cut stored into the moving end that cannot be re-faced.
-        if (e instanceof Error && e.message.includes('grows at an end it is already cut into')) return rectTenonFaultText('clear');
+        if (e instanceof EndCutIntoError) return rectTenonFaultText('clear');
         throw e;
       }
       // The end's miter moves OUT with the end (spec §3.1: it becomes the tip), so it keeps its stored numbers, which are

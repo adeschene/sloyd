@@ -9,7 +9,7 @@ import { toWorld } from './snapPoints';
 import { endCutOf } from './roundTenons';
 import { rectTenonsOf, shoulderPlane } from './rectTenons';
 import { growForTenon } from './tenonGrow';
-import { rectTenonLeaning, rectTenonShrinkCuts } from './rectTenonText';
+import { rectTenonLeaning, rectTenonShrinkClear, rectTenonShrinkCuts } from './rectTenonText';
 import type { AngleCut, Dimension } from './types';
 
 /** Hand-placed tenons Task 3 (spec §3.1): the grow keeps the shoulder on the old end, exact, and every other feature in the world. */
@@ -163,7 +163,47 @@ describe('growForTenon (hand-placed tenons spec §3.1)', () => {
       expect(part(after, id).length).toBe(21);
       expect(rectTenonsOf(part(after, id))).toHaveLength(1);
       expect(faceOf(part(after, id), 'min')).toBe(faceOf(part(doc, id), 'min'));
+      expect(shoulderAt(part(after, id), 'max')).toBe(faceOf(part(doc, id), 'max'));
     }
+  });
+
+  /** A mate's world shoulder lands EXACTLY on its own old end face, and the link holds. */
+  const mateCase = (doc: SloydDocument, mate: string, mateEnd: 'min' | 'max') => {
+    const after = ok(growForTenon(doc, 'a', 'max', 1, adding(T('max'))));
+    expect(after.shapes).toHaveLength(1);
+    expect(shoulderAt(part(after, 'a'), 'max')).toBe(faceOf(part(doc, 'a'), 'max'));
+    const m = part(after, mate);
+    expect(rectTenonsOf(m).map((t) => t.end)).toEqual([mateEnd]);
+    expect(m.length).toBe(21);
+    expect(shoulderAt(m, mateEnd)).toBe(faceOf(part(doc, mate), mateEnd));
+  };
+
+  it('a Shape mate on the other side through a MIRRORED INSTANCE (chain parity, not its own flag): grows at its own end', () => {
+    const d: Definition = { id: 'd', boards: [{ id: 'u', name: 'Back', position: [0, 0, 0], rotation: 0, shape: 's1' } satisfies ShapedBoard], instances: [], hardware: [] };
+    const doc: SloydDocument = {
+      ...createDocument('Mirrored copy'),
+      shapes: [{ id: 's1', ...sharedOf(rail()) }],
+      boards: [{ id: 'a', name: 'Front', position: [0, 0, 0], rotation: 0, shape: 's1' } satisfies ShapedBoard],
+      definitions: [d],
+      instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [30, 0, 10], rotation: 0, mirrored: true }],
+    };
+    mateCase(doc, 'i/u', 'min');
+  });
+
+  it('a Shape mate at rotation 180 (endFacing reversed): its max end grows toward world min', () => {
+    const doc: SloydDocument = {
+      ...createDocument('Turned mate'),
+      shapes: [{ id: 's1', ...sharedOf(rail()) }],
+      boards: [
+        { id: 'a', name: 'Front', position: [0, 0, 0], rotation: 0, shape: 's1' } satisfies ShapedBoard,
+        { id: 'b', name: 'Back', position: [5, 0, 10], rotation: 180, shape: 's1' } satisfies ShapedBoard,
+      ],
+    };
+    const k = lengthAxis(part(doc, 'b'));
+    expect(endFacing(part(doc, 'b'), k, -1)).toBe('max');
+    mateCase(doc, 'b', 'max');
+    const after = ok(growForTenon(doc, 'a', 'max', 1, adding(T('max'))));
+    expect(part(after, 'b').position[k]).toBe(4);
   });
 
   it('down then up returns the same length and position', () => {
@@ -182,12 +222,19 @@ describe('growForTenon (hand-placed tenons spec §3.1)', () => {
     expect(growForTenon(docOf(leg), 'r', 'max', 1, adding(T('max')))).toBe(rectTenonLeaning('Rail'));
   });
 
-  it('a shrink that would cut a hole row off the end refuses (a kept fault can put one there)', () => {
+  it('a shrink on a tenon with a KEPT clear fault refuses before any resize (controller ruling, fix 1)', () => {
     const row: HoleRow = { id: 'h', face: 'thickness', from: 'min', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'max', station: 0.1, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.5 };
     const b = rail({ holes: [row], rectTenons: [T('max')] });
-    expect(growForTenon(docOf(b), 'r', 'max', -0.25, keep)).toBe(rectTenonShrinkCuts('Rail'));
-    // The same shrink with the row clear of the trimmed band goes through.
-    const clear = rail({ holes: [{ ...row, station: 0.3 }], rectTenons: [T('max')] });
-    expect(typeof growForTenon(docOf(clear), 'r', 'max', -0.25, keep)).toBe('object');
+    expect(growForTenon(docOf(b), 'r', 'max', -0.25, keep)).toBe(rectTenonShrinkClear('Rail'));
+    // Growing it is not a shrink: allowed.
+    expect(typeof growForTenon(docOf(b), 'r', 'max', 0.25, keep)).toBe('object');
+  });
+
+  it('the storability backstop: a shrink with no tenon at that end that would cut a hole row off refuses', () => {
+    // Unreachable through the store once the clear-fault rule above holds (no clear fault ⇒ nothing in the trimmed band);
+    // kept as a backstop, pinned on a part with no tenon at the shrinking end.
+    const row: HoleRow = { id: 'h', face: 'thickness', from: 'min', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'max', station: 0.1, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.5 };
+    expect(growForTenon(docOf(rail({ holes: [row] })), 'r', 'max', -0.25, keep)).toBe(rectTenonShrinkCuts('Rail'));
+    expect(typeof growForTenon(docOf(rail({ holes: [{ ...row, station: 0.3 }] })), 'r', 'max', -0.25, keep)).toBe('object');
   });
 });

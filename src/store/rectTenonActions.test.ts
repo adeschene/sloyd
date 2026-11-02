@@ -3,7 +3,8 @@ import { useStore } from './store';
 import { createBoard, createDocument, worldParts } from '../document/document';
 import type { Board, HoleRow, RectTenon, SloydDocument } from '../document/document';
 import { rectTenonFaults, rectTenonsOf } from '../document/rectTenons';
-import { RECT_TENON_END_TAKEN, rectTenonFaultText, rectTenonLeaning } from '../document/rectTenonText';
+import { RECT_TENON_END_TAKEN, rectTenonFaultText, rectTenonLeaning, rectTenonShrinkClear } from '../document/rectTenonText';
+import { archCurve } from '../document/curves';
 
 /** Hand-placed tenons Task 3 (spec §3.1, §3.2): Add tenon and tenon edits grow the part, shoulder fixed; every refusal before
  *  `edit()`, one undo entry. */
@@ -126,6 +127,20 @@ describe('updateRectTenon (spec §3.2)', () => {
     expect(rectTenonFaults(part(), T('max'))).toContain('clear');
     expect(s().updateRectTenon('r', 't-max', { ...F, width: 1.5 })).toBeNull();
     expect(rectTenonsOf(part())[0]!.width).toBe(1.5);
+    expect(s().past.length).toBe(1);
+  });
+
+  it('a Length SHRINK refuses on a tenon with a KEPT clear fault, before any resize; the same edit UP goes through', () => {
+    // A curve in the tenon's zone (the last 1" of the 21" rail): a kept `clear` fault.
+    const curve = { id: 'c', ...archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'max', start: 0.2, span: 0.6, rise: 0.2 }) };
+    setup(docOf(rail({ length: 21, curves: [curve], rectTenons: [T('max')] })));
+    expect(rectTenonFaults(part(), T('max'))).toContain('clear');
+    const before = structuredClone(s().doc);
+    expect(s().updateRectTenon('r', 't-max', { ...F, length: 0.75 })).toBe(rectTenonShrinkClear('Rail'));
+    expect(s().past.length).toBe(0);
+    expect(s().doc).toEqual(before);
+    expect(s().updateRectTenon('r', 't-max', { ...F, length: 1.25 })).toBeNull();
+    expect(part().length).toBe(21.25);
     expect(s().past.length).toBe(1);
   });
 
