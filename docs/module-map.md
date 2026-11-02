@@ -85,7 +85,7 @@ src/
 │   │                     rung, rulings T3d/T3e —, each re-planned at its own height; rows moved in place, ids kept; usedRow's stale
 │   │                     rule: the nearest blind bore of the diameter not holding another part's seated tenon; throws for a
 │   │                     non-stretcher); exported for aprons (inv 60): rungLine's `notSquare` and legRefusal's `mirrored` sentence parameters,
-│   │                     bodySpans, floorToGrid, holesKey, rowsAgree, legsByTarget (THE per-storage-target grouping of a plan's `legs`); stretchers.test.ts
+│   │                     bodySpans, floorToGrid, holesKey, rowsAgree, legsByTarget (THE per-storage-target grouping of a plan's `legs`; `mortises` carried only for a target whose mortises the plan wrote); stretchers.test.ts
 │   ├── stretcherText.ts  THE stretchers words (→ units: it produces strings), verbatim: the refusals (stretcherTurnedLeg,
 │   │                     STRETCHER_SIZE_POSITIVE, STRETCHER_NOT_SQUARE, stretcherOutOfReach, STRETCHER_CONTAINERS, stretcherMirrored,
 │   │                     stretcherSocketFaulted, stretcherTaken, stretcherDifferentSocket, stretcherClosureDisagrees, stretcherTurned, stretcherAmbiguous), stretcherLinkNote,
@@ -103,10 +103,24 @@ src/
 │   │                     adjacent face, ruling C1: 5/16" on the stool, 9 mm metric), apronOf (THE finder: an unleaned level on-edge part whose ends'
 │   │                     dowel rows find two different upright legs, seated or by body reach; the dowel fields, top, offset and stagger read back),
 │   │                     apronRefitPlan (the closure, one member per stored apron, each through apronPlan with `keep` and `except`; rows moved in
-│   │                     place, ids kept; throws for a non-apron); aprons.test.ts
+│   │                     place, ids kept; throws for a non-apron). The TENON branch (apron tenons spec §4.1, §4.2; `joint: 'tenons'`,
+│   │                     TenonApronOptions; `joint` absent is dowels): apronFrame called UNCHANGED, then the stock grown by both tenons and its
+│   │                     min corner moved back by one along the run (the end miters unchanged: their points are depths from their own end, so
+│   │                     the tip moves out with the stock and the shoulder lands on the leg face); a RectTenon per end (width less both shoulders
+│   │                     from the world-low side, thickness from the OUTSIDE face, outsideSign: away from the middle of the container's
+│   │                     uprights, tie −Z along X / +X along Z); mortiseFor (the world prism into the leg's frame through boreRow, the ONE bore
+│   │                     core, its twist solved through mortiseFrame's own e0/e1/σ); reuse by sameMortise (exact) unless another part's tenon
+│   │                     is seated in it — apronTaken —, one meeting a same-face mortise refused as a different mortise, mortiseFaults on a
+│   │                     trial document, then rectTenonFaults; the APRON_TOP/BOTTOM_SHOULDER, MORTISE_CLEARANCE, APRON_TENON_OFFSET and
+│   │                     APRON_TENON_LENGTH_CAP constants, defaultTenon, defaultTenonLength (the same-length trial from an adjacent face, that
+│   │                     apron's offset toward ITS outside: 1/2" on the stool at 1/8"); aprons.test.ts
+│   ├── apronTenonsFixture.ts TEST-ONLY (never import it from a module): the square stool with four tenoned aprons at the defaults
+│   │                     (tenonStoolDocument; STOOL_TENONS; applyApronPlan, the store's write; addTenonApron; pairNamed)
 │   ├── apronText.ts      THE aprons words (→ units: it produces strings), verbatim: the refusals (APRON_SIZE_POSITIVE, APRON_NOT_SQUARE,
 │   │                     apronMirrored, APRON_TOO_FEW, apronLegBoreFaulted, apronBoreFaulted, apronTooSteep, apronEndTooSteep, apronTaken, apronDifferentHoles, apronClosureDisagrees,
-│   │                     apronTurned, apronAmbiguous), apronLinkNote, apronReadout / apronStale, the section's heading, fields and buttons; the
+│   │                     apronTurned, apronAmbiguous; the tenon branch's APRON_TENON_SIZE_POSITIVE, APRON_TENON_OFFSET_RANGE, apronMortiseFaulted,
+│   │                     apronMortiseTooSteep, apronTenonFaulted, apronDifferentMortise with apronMortiseWords / apronTenonWords), apronLinkNote,
+│   │                     apronMortiseLinkNote, apronReadout / apronStale, the section's heading, fields and buttons; the
 │   │                     reused ones RE-EXPORTED, never copied (apronOutOfReach, APRON_CONTAINERS, apronTurnedLeg from stretcherText.ts);
 │   │                     the dowel diameter through holeLengthText
 │   ├── dowelJoints.ts    THE dowel joint (aprons spec §5.1, invs 38, 39, 66), in the WORLD: dowelRow (single, blind, headless, in no cam
@@ -1091,7 +1105,7 @@ Files with an entry below (moved from `CLAUDE.md` 2026-11-01; add a file's name 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
 `dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners),
-`featuredJointFixtures.ts` (joints on featured parts).
+`featuredJointFixtures.ts` (joints on featured parts), `apronTenonsFixture.ts` (mortise-and-tenon aprons).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).

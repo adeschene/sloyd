@@ -7,6 +7,10 @@ import { dowelJoints } from '../document/dowelJoints';
 import { squareStoolDocument } from '../document/stoolFixture';
 import { apronOf, apronPlan, type ApronOptions, type ApronPlan } from '../document/aprons';
 import { apronLinkedDisagree } from '../document/apronText';
+import { mortiseJoints } from '../document/mortiseJoints';
+import { mortisesOf } from '../document/mortises';
+import { rectTenonsOf } from '../document/rectTenons';
+import { STOOL_TENONS, tenonStoolDocument } from '../document/apronTenonsFixture';
 import type { Board } from '../document/types';
 
 /** Aprons Task 7: the store actions. Each decides every refusal before `edit()`, writes in ONE `edit` (inv 46), one undo entry. */
@@ -141,6 +145,59 @@ describe('addApron', () => {
     expect(s().addApron(legs('Front right', 'Front left'), D)).toBeNull();
     expect(s().tapeAnchor).toBe(top);
     expect(s().tapeHover).toBe(top);
+  });
+});
+
+describe('addApron, the tenon branch (apron tenons spec §4.1)', () => {
+  const T = STOOL_TENONS;
+  const counts = () => Object.fromEntries(world().filter((b) => b.posture === 'upright').map((b) => [b.name, mortisesOf(b).length]));
+
+  it('the front apron: ONE undo entry; the apron the plan\'s (two rect tenons, no holes); each leg gains its mortise (the links\' mates too); seated, clean; undo exact', () => {
+    const before = s().doc;
+    const ids = legs('Front right', 'Front left');
+    const p = apronPlan(before, ids, T);
+    if (typeof p === 'string') throw new Error(p);
+    expect(s().addApron(ids, T)).toBeNull();
+    expect(s().past.length).toBe(1);
+    const a = aprons()[0]!;
+    expect(s().selectedIds).toEqual([a.id]);
+    expectClose(bare(a), bare(p.apron));
+    expect(rectTenonsOf(a)).toHaveLength(2);
+    expect(a.holes).toEqual([]);
+    expect(counts()).toEqual({ 'Front right': 1, 'Front left': 1, 'Back left': 1, 'Back right': 1 });
+    // Holes untouched: a leg's list is the same array as before (only the mortises were written).
+    for (const b of world().filter((x) => x.posture === 'upright')) expect(b.holes).toEqual(worldParts(before).find((x) => x.id === b.id)!.holes);
+    expect(mortiseJoints(flatDocument(s().doc))).toHaveLength(2);
+    expect(kindsOf(s().doc)).toEqual([]);
+    const after = s().doc;
+    s().undo();
+    expect(s().doc).toEqual(before);
+    s().redo();
+    expect(s().doc).toEqual(after);
+  });
+
+  it('the back apron after the front reuses the linked mortises: the legs are left as they are (the same objects); four aprons as the fixture', () => {
+    expect(s().addApron(legs('Front right', 'Front left'), T)).toBeNull();
+    const shapes = s().doc.shapes;
+    expect(s().addApron(legs('Back left', 'Back right'), T)).toBeNull();
+    expect(s().doc.shapes).toBe(shapes);
+    expect(s().addApron(legs('Front right', 'Back right'), T)).toBeNull();
+    expect(s().addApron(legs('Front left', 'Back left'), T)).toBeNull();
+    expect(s().past.length).toBe(4);
+    expect(counts()).toEqual({ 'Front right': 2, 'Front left': 2, 'Back left': 2, 'Back right': 2 });
+    expect(mortiseJoints(flatDocument(s().doc))).toHaveLength(8);
+    expect(kindsOf(s().doc)).toEqual([]);
+    expectClose(bare(world()), bare(worldParts(tenonStoolDocument())));
+  });
+
+  it('a refusal returns the planner\'s sentence and writes nothing', () => {
+    const doc = s().doc;
+    const ids = legs('Front right', 'Front left');
+    const sentence = apronPlan(doc, ids, { ...T, offset: 1 / 4 });
+    expect(typeof sentence).toBe('string');
+    expect(s().addApron(ids, { ...T, offset: 1 / 4 })).toBe(sentence);
+    expect(s().doc).toBe(doc);
+    expect(s().past.length).toBe(0);
   });
 });
 

@@ -66,3 +66,45 @@ export const APRON_FIELDS = {
 } as const;
 export const ADD_APRON = 'Add apron';
 export const FIT_APRON = 'Fit the apron again';
+
+// ---- Mortise-and-tenon aprons (apron tenons spec §4.1, §4.2; Global Constraints). New copy, every string to the copy-review
+// follow-up. The refusals use the aprons' sentence shapes: `<Leg>'s mortise would <words> — …` and `<Apron>'s tenon would
+// <words> — …`.
+
+/** A top, width, thickness, tenon or tenon length that is not finite and more than zero. Checked first. */
+export const APRON_TENON_SIZE_POSITIVE = "An apron's top, width, thickness, tenon and tenon length must be more than zero.";
+/** An offset below 0, not finite, or leaving no shoulder on the apron's outside face (`offset < (T − tenon)/2`). */
+export const APRON_TENON_OFFSET_RANGE = "The tenon's offset must be at least zero and leave a shoulder on the apron's outside face — use a smaller offset.";
+/** A planned mortise with a fault (`mortiseFaults`); `words` are `apronMortiseWords`'. */
+export const apronMortiseFaulted = (leg: string, words: string) =>
+  `${leg}'s mortise would ${words} — choose a different height, or a smaller tenon.`;
+/** A planned mortise past the ONE tilt bound (`withinTiltBound`): the leg's lean is what to change. */
+export const apronMortiseTooSteep = (leg: string) => `${leg}'s mortise would tilt past 45° — reduce the leg's lean.`;
+/** One of the apron's own tenons with a fault (`rectTenonFaults`); `words` are `apronTenonWords`'. */
+export const apronTenonFaulted = (apron: string, words: string) =>
+  `${apron}'s tenon would ${words} — choose a shorter or smaller tenon.`;
+/** A mortise on the tenon's entry face that the planned one would meet but is not the same mortise (as `apronDifferentHoles`). */
+export const apronDifferentMortise = (leg: string) => `${leg} already has a different mortise there — remove it first.`;
+/** One line per part that received a mortise through its link (a Shape's other user, a definition's other placement). */
+export const apronMortiseLinkNote = (part: string) => `${part} got this mortise too, through its link.`;
+
+/** The `<words>` of a mortise fault. `meets` is told apart: another mortise, or a hole (`hole`). */
+export function apronMortiseWords(f: 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets', hole = false): string {
+  switch (f) {
+    case 'size': return 'have no size';
+    case 'tilt': return 'tilt past 45°';
+    case 'off-flat': return 'not lie wholly on the leg\'s face';
+    case 'breaks-out': return 'break out of the leg';
+    case 'meets': return hole ? 'meet a hole' : 'meet another mortise';
+  }
+}
+
+/** The `<words>` of a rectangular tenon fault. */
+export function apronTenonWords(f: 'size' | 'end' | 'length' | 'clear'): string {
+  switch (f) {
+    case 'size': return 'leave no shoulder';
+    case 'end': return 'sit on an end that has another joint';
+    case 'length': return 'meet the other tenon';
+    case 'clear': return 'run into another feature';
+  }
+}

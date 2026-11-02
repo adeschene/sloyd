@@ -25,12 +25,18 @@ import { rungLine, stretcherPlan } from './stretchers';
 import { STRETCHER_NOT_SQUARE } from './stretcherText';
 import {
   apronFrame, apronOf, apronPlan, apronRefitPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan,
-  type ApronRefitPlan,
+  type ApronRefitPlan, apronTenonOffset, defaultTenon, defaultTenonLength, mortiseFor, outsideSign, type TenonApronOptions,
 } from './aprons';
+import { applyApronPlan, pairNamed, STOOL_TENONS, tenonStoolDocument } from './apronTenonsFixture';
+import { mortiseFrame, mortisesOf } from './mortises';
+import { rectTenonCorners, rectTenonsOf } from './rectTenons';
+import { mortiseJoints, seatedInMortise } from './mortiseJoints';
+import { mm } from './holes';
 import {
   APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronLinkedDisagree,
   apronBoreFaulted, apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
-  apronTurnedLeg,
+  apronTurnedLeg, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote,
+  apronTenonFaulted,
 } from './apronText';
 
 type V3 = [number, number, number];
@@ -1011,5 +1017,257 @@ describe('copy review (fu 681): the reworded sentences, verbatim', () => {
       .toBe("Front right's dowel holes would meet another hole — choose a different height, or smaller dowels.");
     expect(apronClosureDisagrees(['Apron', 'Apron (1)'])).toBe("Apron, Apron (1) need the linked legs' shared holes in different places.");
     expect(apronTurned('Apron')).toBe('Apron would now run the other way — delete it and add a new one.');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Mortise-and-tenon aprons (apron tenons spec §4.1, §4.2; Task 8): the tenon branch of Add apron.
+
+describe('apronPlan, the tenon branch (apron tenons spec §4.1)', () => {
+  const T = STOOL_TENONS;
+  const tplan = (doc: SloydDocument, ids: [string, string], o: TenonApronOptions = T): ApronPlan => {
+    const p = apronPlan(doc, ids, o);
+    if (typeof p === 'string') throw new Error(p);
+    return p;
+  };
+  const w = (b: Board, p: readonly number[]): V3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+  const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+  /** Every point of `a` within 1e-9 of a DIFFERENT point of `b` (sets of 4, compared as sets). */
+  const sameSet = (a: readonly V3[], b: readonly V3[]) => {
+    const used = new Set<number>();
+    return a.length === b.length && a.every((p) => {
+      const j = b.findIndex((q, i) => !used.has(i) && dist(p, q) <= 1e-9);
+      if (j < 0) return false;
+      used.add(j);
+      return true;
+    });
+  };
+  /** Every (apron, tenon) of `doc` with the leg mortise whose WORLD prism is the tenon's (independent of `mortiseFrame`'s
+   *  own conventions only through the corners it returns): the mouth is the tenon's shoulder section, the bottom that moved
+   *  `depth` along the tenon's run into the leg. */
+  function prisms(doc: SloydDocument) {
+    const parts = worldParts(doc);
+    return parts.filter((b) => rectTenonsOf(b).length > 0).flatMap((apron) => rectTenonsOf(apron).map((t) => {
+      const c = rectTenonCorners(apron, t);
+      const mouth = c.slice(0, 4).map((p) => w(apron, p));
+      const tip = c.slice(4, 8).map((p) => w(apron, p));
+      const run = [tip[0]![0] - mouth[0]![0], tip[0]![1] - mouth[0]![1], tip[0]![2] - mouth[0]![2]];
+      const n = Math.hypot(run[0]!, run[1]!, run[2]!);
+      const hits = parts.flatMap((leg) => mortisesOf(leg).map((m) => ({ leg, m }))).filter(({ leg, m }) => {
+        const fr = mortiseFrame(leg, m);
+        const bottom = mouth.map((p): V3 => [p[0] + (m.depth * run[0]!) / n, p[1] + (m.depth * run[1]!) / n, p[2] + (m.depth * run[2]!) / n]);
+        return sameSet(fr.mouth.map((p) => w(leg, p)), mouth) && sameSet(fr.bottom.map((p) => w(leg, p)), bottom);
+      });
+      return { apron, t, hits };
+    }));
+  }
+
+  it('the stored length grows by both tenon lengths and each end miter moves out by its length: the shoulder planes lie on the legs\' entry faces (1e-9)', () => {
+    const doc = squareStoolDocument();
+    const ids = pairNamed(doc, 'Front right', 'Front left');
+    const [a, b] = ids.map((id) => worldParts(doc).find((x) => x.id === id)!) as [Board, Board];
+    const f = frameOf(a, b, { top: T.top, width: T.width, thickness: T.thickness, offset: 0 });
+    const p = tplan(doc, ids);
+    expect(Math.abs(p.apron.length - (f.length + 2 * T.tenonLength))).toBeLessThanOrEqual(1e-12);
+    expect(Math.abs(p.apron.position[0] - (f.position[0] - T.tenonLength))).toBeLessThanOrEqual(1e-12);
+    expect([p.apron.position[1], p.apron.position[2]]).toEqual([f.position[1], f.position[2]]);
+    // The end miters are the frame's, unchanged: their points are depths from their own end, so they move out with it.
+    expect(p.apron.angleCuts.map(({ id: _i, ...c }) => c)).toEqual(f.angleCuts.map(({ id: _i, ...c }) => c));
+    expect(p.apron.holes).toEqual([]);
+    expect(p.stagger).toBe(0);
+    const ym = T.top - T.width / 2;
+    for (const t of rectTenonsOf(p.apron)) {
+      const i = t.end === 'min' ? 0 : 1;
+      const leg = [a, b][f.legOf[i]]!;
+      const other = [a, b][f.legOf[1 - i]]!;
+      const c = rectTenonCorners(p.apron, t);
+      // The shoulder's section corners and the stock's outer corners on the shoulder: ON the face plane.
+      for (const q of [...c.slice(0, 4), ...c.slice(8, 12)]) expect(Math.abs(entryPlaneDistance(leg, other, ym, w(p.apron, q)))).toBeLessThanOrEqual(1e-9);
+      // The tip: inside the leg, never on the face.
+      for (const q of c.slice(4, 8)) expect(entryPlaneDistance(leg, other, ym, w(p.apron, q))).toBeLessThan(-0.4);
+    }
+  });
+
+  it('mortiseFor round-trips: each of the 8 stool joints\' mortise, in the world, IS the planned prism (8 corners, 1e-9)', () => {
+    const all = prisms(tenonStoolDocument());
+    expect(all).toHaveLength(8);
+    for (const x of all) expect(x.hits.map((h) => h.m.id), `${x.apron.name} ${x.t.end}`).toHaveLength(1);
+    // The front apron's leg mortises are twisted and tilted (the legs rake and splay); the keys are present.
+    const fr = worldParts(tenonStoolDocument()).find((b) => b.name === 'Front right')!;
+    for (const m of mortisesOf(fr)) expect(['tiltAlong', 'tiltAcross', 'twist'].every((k) => k in m)).toBe(true);
+  });
+
+  it('mortiseFor directly: an unleaned post\'s mortise for a world-X tenon stores no tilt and no twist, its prism the tenon\'s', () => {
+    const doc = postsDoc();
+    const a = worldParts(doc).find((b) => b.id === 'a')!;
+    const m = mortiseFor(a, { face: rungEntryOf(a, [1, 0, 0]).face, from: rungEntryOf(a, [1, 0, 0]).from },
+      { centre: [0, 18, 0.125], into: [-1, 0, 0], up: [0, 1, 0], long: 2.25, short: 0.25, depth: 9 / 16 });
+    if (typeof m === 'string') throw new Error(m);
+    expect(['tiltAlong', 'tiltAcross', 'twist'].filter((k) => k in m)).toEqual([]);
+    const fr = mortiseFrame(a, { ...m, id: 'x' });
+    const ys = fr.mouth.map((p) => w(a, p)[1]).sort((x, y) => x - y);
+    expect(ys.map((y) => Math.abs(y - 18))).toEqual([1.125, 1.125, 1.125, 1.125]);
+    expect(fr.mouth.map((p) => w(a, p)[0])).toEqual([-5.25, -5.25, -5.25, -5.25]);
+  });
+
+  it('each mortise is deeper than its tenon by the clearance: depth === tenonLength + 1/16, exactly', () => {
+    const d = tenonStoolDocument();
+    const ms = worldParts(d).flatMap((b) => [...mortisesOf(b)]);
+    expect(ms).toHaveLength(8); // 2 per leg (each Shape holds 2, seen through both its users)
+    for (const m of ms) expect(m.depth).toBe(T.tenonLength + 1 / 16);
+  });
+
+  it('the tenon is planned seated: seatedInMortise for all 8; 8 mortise joints; checkDesign clean for the stool with 4 tenoned aprons', () => {
+    const d = tenonStoolDocument();
+    const all = prisms(d);
+    for (const x of all) expect(seatedInMortise(x.apron, x.t, x.hits[0]!.leg, x.hits[0]!.m, d.bandTypes), `${x.apron.name} ${x.t.end}`).toBe(true);
+    expect(mortiseJoints(flatDocument(d))).toHaveLength(8);
+    expect(violations(d)).toEqual([]);
+  });
+
+  it('defaults on the square stool: tenon 1/4", offset 1/8", length 1/2" (PINNED: the exact search; the spec\'s sampled 9/16" is the mortise\'s depth)', () => {
+    const doc = squareStoolDocument();
+    expect(defaultTenon(0.75, IN)).toBe(1 / 4);
+    expect(apronTenonOffset(IN)).toBe(1 / 8);
+    const { tenonLength: _l, ...o } = T;
+    expect(defaultTenonLength(doc, pairNamed(doc, 'Front right', 'Front left'), o)).toBe(1 / 2);
+    expect(defaultTenonLength(doc, pairNamed(doc, 'Front right', 'Back right'), o)).toBe(1 / 2);
+    // Centred, 3/8" (its mortise 7/16" deep, the spec's other sample). Out of Add's range: the cap.
+    expect(defaultTenonLength(doc, pairNamed(doc, 'Front right', 'Front left'), { ...o, offset: 0 })).toBe(3 / 8);
+    expect(defaultTenonLength(doc, pairNamed(doc, 'Front right', 'Front left'), { ...o, offset: 1 / 4 })).toBe(1.25);
+    // Against reality: one step past the default, the side apron's mortise meets the front's.
+    const d = applyApronPlan(doc, tplan(doc, pairNamed(doc, 'Front right', 'Front left'), { ...T, tenonLength: 9 / 16 }));
+    expect(apronPlan(d, pairNamed(d, 'Front right', 'Back right'), { ...T, tenonLength: 9 / 16 }))
+      .toBe(apronMortiseFaulted('Front right', 'meet another mortise'));
+  });
+
+  it('on unleaned posts: square ends, the mortises store no tilt or twist keys, seated, the check clean', () => {
+    const doc = postsDoc();
+    const p = tplan(doc, ['a', 'b'], { ...T, top: 20 });
+    expect(p.apron.angleCuts).toEqual([]);
+    expect(p.legs.map((l) => l.mortises?.length)).toEqual([1, 1]);
+    for (const l of p.legs) for (const m of l.mortises!) expect(['tiltAlong', 'tiltAcross', 'twist'].filter((k) => k in m)).toEqual([]);
+    const d = applyApronPlan(doc, p);
+    expect(mortiseJoints(flatDocument(d))).toHaveLength(2);
+    expect(violations(d)).toEqual([]);
+  });
+
+  it('outside is away from the piece\'s middle: on the stool the front apron\'s tenon sits 1/8" toward world +Z (front); between two posts, toward −Z', () => {
+    const centreZ = (apron: Board) => {
+      const c = rectTenonCorners(apron, rectTenonsOf(apron)[0]!).slice(0, 4).map((p) => w(apron, p));
+      return c.reduce((acc, p) => acc + p[2], 0) / 4 - (apron.position[2] + apron.thickness / 2);
+    };
+    const doc = squareStoolDocument();
+    const ids = pairNamed(doc, 'Front right', 'Front left');
+    expect(Math.abs(centreZ(tplan(doc, ids).apron) - 1 / 8)).toBeLessThanOrEqual(1e-12);
+    const [a, b] = ids.map((id) => worldParts(doc).find((x) => x.id === id)!) as [Board, Board];
+    expect(outsideSign(doc, ids, frameOf(a, b, { top: 16, width: 3, thickness: 0.75, offset: 0 }))).toBe(1);
+    // The back apron: toward −Z (its own front is the back).
+    expect(Math.abs(centreZ(tplan(doc, pairNamed(doc, 'Back left', 'Back right')).apron) + 1 / 8)).toBeLessThanOrEqual(1e-12);
+    // Two posts only: the centre plane passes through the middle — the fixed side, −Z for an apron along X.
+    const posts = postsDoc();
+    expect(Math.abs(centreZ(tplan(posts, ['a', 'b'], { ...T, top: 20 }).apron) + 1 / 8)).toBeLessThanOrEqual(1e-12);
+    // Along Z between two posts: the fixed side is +X.
+    const zPosts = migrateDocument({ ...createDocument('Z'), boards: [post('a', 'A', 0), { ...post('b', 'B', 0), position: [-0.75, 0, 11.25] }] });
+    const pz = tplan(zPosts, ['a', 'b'], { ...T, top: 20 });
+    expect(pz.apron.rotation).toBe(90);
+    const cx = rectTenonCorners(pz.apron, rectTenonsOf(pz.apron)[0]!).slice(0, 4).map((p) => w(pz.apron, p)).reduce((acc, p) => acc + p[0], 0) / 4;
+    expect(Math.abs(cx - (pz.apron.position[0] + 0.375) - 1 / 8)).toBeLessThanOrEqual(1e-12);
+  });
+
+  it('metric: tenon 6 mm, offset 3 mm, the length on the 1 mm grid; each mortise the length + 2 mm deep; seated, clean', () => {
+    const doc = { ...squareStoolDocument(), units: MM };
+    const ids = pairNamed(doc, 'Front right', 'Front left');
+    expect(defaultTenon(mm(19), MM)).toBe(mm(6));
+    expect(apronTenonOffset(MM)).toBe(mm(3));
+    const o = { joint: 'tenons' as const, top: defaultTop(doc, ids), width: mm(75), thickness: mm(19), tenon: mm(6), offset: mm(3) };
+    const L = defaultTenonLength(doc, ids, o);
+    expect(Math.abs(L * 25.4 - Math.round(L * 25.4))).toBeLessThanOrEqual(1e-9);
+    expect(L).toBe(Math.round(L * 25.4) / 25.4);
+    const p = tplan(doc, ids, { ...o, tenonLength: L });
+    for (const l of p.legs) for (const m of l.mortises!) expect(m.depth).toBe(L + mm(2));
+    const d = applyApronPlan(doc, p);
+    expect(mortiseJoints(flatDocument(d))).toHaveLength(2);
+    expect(violations(d)).toEqual([]);
+  });
+
+  it('linked legs: the back apron REUSES the mortises the link gave Back left and Back right (no new mortise, no note); each Shape gains exactly its own', () => {
+    const doc = squareStoolDocument();
+    const count = (d: SloydDocument) => Object.fromEntries(worldParts(d).filter((b) => b.posture === 'upright').map((b) => [b.name, mortisesOf(b).length]));
+    const front = tplan(doc, pairNamed(doc, 'Front right', 'Front left'));
+    expect(front.notes).toEqual([apronMortiseLinkNote('Back left'), apronMortiseLinkNote('Back right')]);
+    let d = applyApronPlan(doc, front);
+    expect(count(d)).toEqual({ 'Front right': 1, 'Front left': 1, 'Back left': 1, 'Back right': 1 });
+    const back = tplan(d, pairNamed(d, 'Back left', 'Back right'));
+    expect([back.apron.name, back.notes, back.legs.map((l) => 'mortises' in l)]).toEqual(['Apron (1)', [], [false, false]]);
+    d = applyApronPlan(d, back);
+    expect(count(d)).toEqual({ 'Front right': 1, 'Front left': 1, 'Back left': 1, 'Back right': 1 });
+    const right = tplan(d, pairNamed(d, 'Front right', 'Back right'));
+    expect(right.notes).toEqual([apronMortiseLinkNote('Front left'), apronMortiseLinkNote('Back left')]);
+    d = applyApronPlan(d, right);
+    d = applyApronPlan(d, tplan(d, pairNamed(d, 'Front left', 'Back left')));
+    expect(count(d)).toEqual({ 'Front right': 2, 'Front left': 2, 'Back left': 2, 'Back right': 2 });
+    expect(d.shapes.map((s) => mortisesOf(s).length)).toEqual([2, 2]);
+    expect(mortiseJoints(flatDocument(d))).toHaveLength(8);
+  });
+
+  it('the same pair again at the same top: the mortises are taken, naming the first apron', () => {
+    const doc = squareStoolDocument();
+    const d = applyApronPlan(doc, tplan(doc, pairNamed(doc, 'Front right', 'Front left')));
+    expect(apronPlan(d, pairNamed(d, 'Front right', 'Front left'), T)).toBe(apronTaken('Apron'));
+  });
+
+  it('a different mortise on the tenon\'s own face that the plan meets: refused, naming the leg', () => {
+    const doc = squareStoolDocument();
+    const d = applyApronPlan(doc, tplan(doc, pairNamed(doc, 'Front right', 'Front left')));
+    expect(apronPlan(d, pairNamed(d, 'Front right', 'Front left'), { ...T, top: 15.5 })).toBe(apronDifferentMortise('Front left'));
+  });
+
+  it('a mortise meeting a dowel hole says so', () => {
+    const doc = squareStoolDocument();
+    const d = add(doc, 'Front right', 'Front left', { ...D, legDepth: 1 });
+    expect(apronPlan(d, pairNamed(d, 'Front right', 'Back right'), T)).toBe(apronMortiseFaulted('Front right', 'meet a hole'));
+  });
+
+  it('refusals: not positive first; a tenon that leaves no shoulder; an offset out of range', () => {
+    const doc = squareStoolDocument();
+    const ids = pairNamed(doc, 'Front right', 'Front left');
+    for (const bad of [{ tenon: 0 }, { tenonLength: -1 }, { width: Number.NaN }, { top: Infinity }]) {
+      expect(apronPlan(doc, ids, { ...T, ...bad })).toBe(APRON_TENON_SIZE_POSITIVE);
+    }
+    // As thick as the apron, or thicker: no shoulder (checked before the offset).
+    expect(apronPlan(doc, ids, { ...T, tenon: 0.75 })).toBe(apronTenonFaulted('Apron', 'leave no shoulder'));
+    expect(apronPlan(doc, ids, { ...T, tenon: 1 })).toBe(apronTenonFaulted('Apron', 'leave no shoulder'));
+    // No width between the shoulders: 3/4" apron width is exactly the two shoulders.
+    expect(apronPlan(doc, ids, { ...T, width: 0.75 })).toBe(apronTenonFaulted('Apron', 'leave no shoulder'));
+    // offset < (T − t)/2 = 1/4: 1/4 is out, a hair under is in; below 0 is out.
+    expect(apronPlan(doc, ids, { ...T, offset: 1 / 4 })).toBe(APRON_TENON_OFFSET_RANGE);
+    expect(apronPlan(doc, ids, { ...T, offset: -1 / 16 })).toBe(APRON_TENON_OFFSET_RANGE);
+    expect(apronPlan(doc, ids, { ...T, offset: Number.NaN })).toBe(APRON_TENON_OFFSET_RANGE);
+    expect(typeof apronPlan(doc, ids, { ...T, offset: 1 / 4 - 1e-6 })).toBe('object');
+    expect(typeof apronPlan(doc, ids, { ...T, offset: 0 })).toBe('object');
+    // The frame's refusals pass through.
+    expect(apronPlan(doc, ids, { ...T, top: 16.01 })).toBe(apronOutOfReach('Front right'));
+  });
+
+  it('a typed length too long for the leg: the mortise\'s fault sentence, naming the leg', () => {
+    const doc = squareStoolDocument();
+    expect(apronPlan(doc, pairNamed(doc, 'Front right', 'Front left'), { ...T, tenonLength: 1.5 }))
+      .toMatch(/^Front (left|right)'s mortise would .* — choose a different height, or a smaller tenon\.$/);
+  });
+
+  it('the dowel branch is unchanged: an explicit joint \'dowels\' plans as the absent key does', () => {
+    const doc = squareStoolDocument();
+    const ids = pairNamed(doc, 'Front right', 'Front left');
+    const strip = (p: ApronPlan) => JSON.stringify({ ...p, apron: { ...p.apron, id: '' } }).replace(/"id_[^"]+"/g, '"id"');
+    expect(strip(planOf(doc, ids, { ...D, joint: 'dowels' }))).toBe(strip(planOf(doc, ids)));
+  });
+
+  it('the new copy, verbatim', () => {
+    expect(apronMortiseFaulted('Front right', 'meet another mortise'))
+      .toBe("Front right's mortise would meet another mortise — choose a different height, or a smaller tenon.");
+    expect(apronTenonFaulted('Apron', 'leave no shoulder')).toBe("Apron's tenon would leave no shoulder — choose a shorter or smaller tenon.");
+    expect(apronDifferentMortise('Front left')).toBe('Front left already has a different mortise there — remove it first.');
+    expect(apronMortiseLinkNote('Back left')).toBe('Back left got this mortise too, through its link.');
   });
 });

@@ -18,7 +18,7 @@ import { socketPlan } from '../document/legSockets';
 import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
-import { apronOf, apronPlan, apronRefitPlan, type ApronOptions } from '../document/aprons';
+import { apronOf, apronPlan, apronRefitPlan, type ApronOptions, type TenonApronOptions } from '../document/aprons';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerJointZones, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
@@ -705,11 +705,12 @@ interface StoreState {
   /**
    * Add apron (aprons spec §6.1) between world legs `legIds`: `apronPlan` decides every refusal before `edit()` (its sentence
    * returned), then ONE `edit`: the apron inserted into the legs' container and written to its world placement through the
-   * write-back (inv 46), each leg storage target's holes through `mapWorld` once (a Shape once, inv 45). The apron is selected
-   * (through `selectionPatch`); held points re-judged (inv 24). Null on success; null and nothing done while exploded (inv 47)
-   * or gesturing, and for a stale leg id.
+   * write-back (inv 46), each leg storage target's holes through `mapWorld` once (a Shape once, inv 45), and on the tenon
+   * branch (apron tenons spec §4.1) its mortises (`withMortises`). The zone refusal (`holesZoneRefusal`) judges the new rows
+   * AND the new mortises. The apron is selected (through `selectionPatch`); held points re-judged (inv 24). Null on success;
+   * null and nothing done while exploded (inv 47) or gesturing, and for a stale leg id.
    */
-  addApron: (legIds: [string, string], o: ApronOptions) => string | null;
+  addApron: (legIds: [string, string], o: ApronOptions | TenonApronOptions) => string | null;
   /**
    * Fit the apron again (aprons spec §6.3, §6.4) on world apron `apronId`: `apronRefitPlan` (its closure) written in ONE `edit`
    * through `mapWorld`. Returns the plan's refusal or null. A fitted apron is a no-op that pushes no undo entry (inv 4). Null
@@ -2917,18 +2918,28 @@ export const useStore = create<StoreState>((set, get) => {
       const plan = apronPlan(doc0, legIds, o);
       if (typeof plan === 'string') return plan;
       const { apron, container, legs } = plan;
-      // Dovetails spec §3.6, before edit(): a bore in a dovetailed leg's zone.
+      // Dovetails spec §3.6, before edit(): a bore in a dovetailed leg's zone; apron tenons spec §6: a NEW mortise in one (the
+      // plan's list carries the leg's own mortises too, by id).
       for (const l of legs) {
         const leg = world0.find((b) => b.id === l.id)!;
-        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes));
+        const own = new Set(mortisesOf(leg).map((m) => m.id));
+        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes), (l.mortises ?? []).filter((m) => !own.has(m.id)));
         if (zone) return zone;
       }
       const at = joinPath(container, apron.id);
-      // A reused row leaves its leg's list as it is (a mirrored user's world rows are a fresh lowering each time).
+      // A reused row leaves its leg's list as it is (a mirrored user's world rows are a fresh lowering each time); a leg entry
+      // carries `mortises` only when the plan wrote them.
       const holes = new Map(legs.filter((l) => !sameRows(l.holes, world0.find((b) => b.id === l.id)!.holes)).map((l) => [l.id, l.holes]));
+      const mortises = new Map(legs.filter((l) => l.mortises !== undefined).map((l) => [l.id, l.mortises!]));
       edit(
-        (doc) => mapWorld(insertItems(doc, container, { boards: [apron] }), (w) => w.map((b) => (b.id === at ? { ...apron, id: at }
-          : holes.has(b.id) ? { ...b, holes: holes.get(b.id)! } : b))),
+        (doc) => mapWorld(insertItems(doc, container, { boards: [apron] }), (w) => w.map((b) => {
+          if (b.id === at) return { ...apron, id: at };
+          const rows = holes.get(b.id);
+          const ms = mortises.get(b.id);
+          if (!rows && !ms) return b;
+          const next = rows ? { ...b, holes: rows } : b;
+          return ms ? withMortises(next, ms) : next;
+        })),
         () => [at],
       );
       // Inv 24: a bore swallows the lattice points in its mouth.
