@@ -49,14 +49,25 @@ export const apronSide = (crossAxis: 0 | 2, sign: 1 | -1): ApronSide =>
 /** What the readout prints of a found apron (a structural subset of `aprons.ts`' `FoundApron`, by its joint). */
 export type ApronReadoutFields = { top: number } & (
   | { joint: 'dowels'; dowels: number; diameter: number; legDepth: number; apronDepth: number }
-  | { joint: 'tenons'; tenon: number; tenonWidth: number; tenonLength: number; tenonOffset: number; side: ApronSide });
+  | { joint: 'tenons'; tenonOffset: number; side: ApronSide;
+    tenons: readonly [ReadoutTenon, ReadoutTenon] });
+type ReadoutTenon = { thickness: number; width: number; length: number };
+
+/** One tenon's `<t> × <w> × <L>`. */
+const tenonSize = (t: ReadoutTenon, units: Units) =>
+  `${formatLength(t.thickness, units)} × ${formatLength(t.width, units)} × ${formatLength(t.length, units)}`;
+/** Two tenons the same size (to 1e-9). */
+const sameSize = (a: ReadoutTenon, b: ReadoutTenon) =>
+  [a.thickness - b.thickness, a.width - b.width, a.length - b.length].every((d) => Math.abs(d) <= 1e-9);
 
 /** The apron's readout (§4), the legs min-end first: the dowels (length = depth in leg + depth in apron), or the tenons
- *  (apron tenons spec §4.2: thickness × width × length, and the offset toward the outside face; new copy, copy review). */
+ *  (apron tenons spec §4.2: thickness × width × length, and the `min` tenon's offset toward the outside face; two tenons of
+ *  different sizes print both, the `min` end's first: `… at one end, … at the other`; new copy, copy review). */
 export const apronReadout = (a: string, b: string, f: ApronReadoutFields, units: Units) =>
   `Between ${a} and ${b}, top at ${formatLength(f.top, units)} · ${f.joint === 'dowels'
     ? `${f.dowels} dowels ${holeLengthText(f.diameter, units, 'diameter')} × ${formatLength(f.legDepth + f.apronDepth, units)} at each end`
-    : `tenons ${formatLength(f.tenon, units)} × ${formatLength(f.tenonWidth, units)} × ${formatLength(f.tenonLength, units)} at each end, offset ${formatLength(f.tenonOffset, units)} toward the ${f.side}`}`;
+    : `tenons ${sameSize(f.tenons[0], f.tenons[1]) ? `${tenonSize(f.tenons[0], units)} at each end`
+      : `${tenonSize(f.tenons[0], units)} at one end, ${tenonSize(f.tenons[1], units)} at the other`}, offset ${formatLength(f.tenonOffset, units)} toward the ${f.side}`}`;
 /** An apron whose joints are no longer recognised but whose legs are still found (§6.2). */
 export const apronStale = (a: string, b: string) => `No longer fits ${a} and ${b} — Fit the apron again.`;
 /** A re-fit's closure plans one shared row in two places (§6.3), or a used row a round tenon is seated in; names the parts. */
@@ -64,7 +75,7 @@ export const apronClosureDisagrees = (parts: readonly string[]) =>
   `${parts.join(', ')} need the linked legs' shared holes in different places.`;
 /** Fit again: two LINKED aprons (one Shape) in one closure that need different shared values (final fix wave, AP-R18). */
 export const apronLinkedDisagree = (aprons: readonly string[]) =>
-  `These linked aprons need different lengths or end cuts: ${aprons.join(', ')} — unlink them, then fit again.`;
+  `These linked aprons need different lengths, end cuts or tenons: ${aprons.join(', ')} — unlink them, then fit again.`;
 /** A re-fit whose run now lies along the other world axis (§6.4). */
 export const apronTurned = (apron: string) => `${apron} would now run the other way — delete it and add a new one.`;
 /** A stale dowel with two equally near candidate bores (§6.2). */
