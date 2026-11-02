@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createBoard, createDocument, worldParts } from '../document/document';
-import type { Board, HoleRow, Mortise, RectTenon, SloydDocument } from '../document/document';
+import type { Board, Dovetail, HoleRow, Mortise, RectTenon, SloydDocument } from '../document/document';
 import { mortisesOf } from '../document/mortises';
 import { rectTenonFaults, rectTenonsOf } from '../document/rectTenons';
 import { MORTISE_MEETS_RECT, mortiseFaultText } from '../document/rectTenonText';
+import { withDovetails } from '../document/dovetailModel';
 import { tenonStoolDocument } from '../document/apronTenonsFixture';
 
 /** Hand-placed tenons Task 4 (spec §4): Add mortise and mortise edits; every refusal before `edit()`, one undo entry. */
@@ -117,5 +118,32 @@ describe('updateMortise (spec §4)', () => {
     expect(now.tiltAcross).toBe(cur.tiltAcross);
     expect(now.twist).toBe(cur.twist);
     expect(s().past.length).toBe(1);
+  });
+});
+
+describe('dovetail zone (spec §4; fu 506)', () => {
+  const side = (ms: Mortise[] = []) => withDovetails(createBoard({ id: 'p', name: 'Side', length: 30, width: 5, thickness: 0.75, mortises: ms }),
+    [{ id: 'd1', dim: 'length', end: 'max', role: 'tails', count: 3, slope: 8, pin: 0.25, depth: 0.75 } satisfies Dovetail]);
+  const D = { face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station: 29.5, acrossFrom: 'min', inset: 2.5, long: 1, short: 0.25, depth: 0.25 } as const;
+  const inZone = (over: Partial<Mortise> = {}): Mortise => ({ id: 'm', ...D, ...over });
+
+  it('Add mortise into the zone refuses; one clear of it succeeds', () => {
+    setup(docOf(side()));
+    expect(s().addMortise('p', D)).not.toBeNull();
+    expect(s().past.length).toBe(0);
+    expect(mortisesOf(part())).toEqual([]);
+    expect(s().addMortise('p', { ...D, station: 20 })).toBeNull();
+    expect(s().past.length).toBe(1);
+  });
+
+  it('an edit of a mortise left in the zone succeeds; moving a clear one into the zone refuses', () => {
+    setup(docOf(side([inZone()])));
+    expect(s().updateMortise('p', 'm', { station: 29.5, inset: 2.5, long: 1, short: 0.25, depth: 0.5 })).toBeNull();
+    expect(mortisesOf(part())[0]!.depth).toBe(0.5);
+    expect(s().past.length).toBe(1);
+    setup(docOf(side([inZone({ station: 20 })])));
+    expect(s().updateMortise('p', 'm', { station: 29.5, inset: 2.5, long: 1, short: 0.25, depth: 0.25 })).not.toBeNull();
+    expect(s().past.length).toBe(0);
+    expect(mortisesOf(part())[0]!.station).toBe(20);
   });
 });

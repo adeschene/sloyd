@@ -652,7 +652,7 @@ interface StoreState {
    */
   addMortise: (boardId: string, m: MortiseInput) => string | null;
   /** As addMortise for a stored mortise's station, inset and size; every other stored key (slopes, twist, face, frames) is kept.
-   *  Refused only for what the edit ADDS (`addedMortiseFaults`, then the tenon and zone gates judged on the change); a no-op
+   *  Refused only for what the edit ADDS: `addedMortiseFaults`, a rectangular tenon it newly runs into, and a dovetail or finger zone it newly meets (a mortise already in a zone may be edited there); a no-op
    *  returns null and pushes no entry (inv 4); a stale id is null. */
   updateMortise: (boardId: string, mortiseId: string, p: MortiseEdit) => string | null;
   /** Curve cuts (curves spec §8): several in one call are one undo entry. Refused with the zone sentence (`dovetailMoveClear`, or `boxMoveClear` on a box-jointed part) when a new curve is not clear of the part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
@@ -2662,7 +2662,9 @@ export const useStore = create<StoreState>((set, get) => {
       if (fault) return mortiseFaultText(fault);
       const rect = rectTenonHit(board, trial, MORTISE_MEETS_RECT);
       if (rect) return rect;
-      const zone = holesZoneRefusal(doc0, board, [], [next]);
+      // Differential (inv 67): a mortise a later dovetail or box-joint edit left in a zone stays editable there; refused only
+      // when the edit brings it into a zone kind it did not meet before.
+      const zone = mortiseZoneHit(board, [cur]) === mortiseZoneHit(board, [next]) ? null : holesZoneRefusal(doc0, board, [], [next]);
       if (zone) return zone;
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? withMortises(b, mortisesOf(b).map((x) => (x.id === mortiseId ? next : x))) : b)));
