@@ -1,7 +1,7 @@
 import { storedAsShape } from './document';
 import type { Board, Cut, CutFrom, Dimension, ProfileEnd } from './document';
 import { pocketCells, cutRegion } from './cuts';
-import { rebaseHoles } from './holeRebase';
+import { rebaseHoles, rebaseMortises } from './holeRebase';
 import { uvDims } from './curves';
 import { runDim } from './profiles';
 import { axisDimensions, endFacing, positionAxisOf } from './geometry';
@@ -26,6 +26,8 @@ export function resizeEnd(
   rebaseCuts(b, d, endFacing(b, k, side), amount, was);
   rebaseAngleCuts(b, d, endFacing(b, k, side), amount);
   rebaseHoles(b, d, endFacing(b, k, side), amount);
+  // Mortises keep their place in the wood too (fu 721); no key stays no key (inv 67).
+  if (b.mortises) b.mortises = rebaseMortises(b.mortises, d, endFacing(b, k, side), amount);
   rebaseCurves(b, d, endFacing(b, k, side), amount);
   rebaseProfiles(b, d, endFacing(b, k, side), amount);
 }
