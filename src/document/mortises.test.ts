@@ -1,6 +1,9 @@
 import { createBoard } from './document';
-import type { Dimension, Mortise } from './types';
-import { MORTISE_FIELDS, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises } from './mortises';
+import type { Board, Dimension, Mortise, Posture, RoundTenon } from './types';
+import type { V3 } from './angleCuts';
+import { chiralPart } from './turnFixtures';
+import { tenonFaults } from './roundTenons';
+import { MORTISE_FIELDS, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises } from './mortises';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 const m1: Mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1 };
@@ -58,5 +61,206 @@ describe('mortises: mirrors (apron tenons spec §3.3, inv 44)', () => {
     const draft = { mortises: mirrorMortises([{ ...m1, long: 3 }], 'length') };
     expect(lowerMortises(stored, draft, 'length').mortises).toEqual([{ ...m1, long: 3 }]);
     expect('mortises' in lowerMortises(stored, {}, 'length')).toBe(false);
+  });
+});
+
+// ---- Task 2: geometry and faults (apron tenons spec §3.3, §3.4) ----
+
+const POSTURES: Posture[] = ['flat', 'on-edge', 'upright'];
+type P3 = readonly number[];
+const sub = (a: P3, b: P3): V3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
+const dot = (a: P3, b: P3) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+const cross = (a: P3, b: P3): V3 => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+const norm = (a: P3) => Math.hypot(a[0]!, a[1]!, a[2]!);
+/** Two point sets equal to `tol`, each point matched to a distinct nearest partner (sameSet rounds at 1e-9: too coarse). */
+function sameSetTo(a: readonly P3[], b: readonly P3[], tol: number): boolean {
+  if (a.length !== b.length) return false;
+  const used = new Set<number>();
+  return a.every((p) => {
+    const j = b.findIndex((q, k) => !used.has(k) && norm(sub(p, q)) <= tol);
+    if (j < 0) return false;
+    used.add(j);
+    return true;
+  });
+}
+const corners = (b: Board, m: Mortise) => { const f = mortiseFrame(b, m); return [...f.mouth, ...f.bottom]; };
+
+/** A 28" leg, 1.5" square. */
+const post = (over: Partial<Board> = {}) => createBoard({ name: 'Leg', length: 28, width: 1.5, thickness: 1.5, posture: 'upright', ...over });
+/** A square mortise into the leg's thickness=0 face, near the max end, centred across. */
+const sq: Mortise = { id: 'q', face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', station: 25, acrossFrom: 'min', inset: 0.75, long: 2, short: 0.25, depth: 1 };
+const tw: Mortise = { id: 'w', face: 'width', from: 'min', along: 'length', alongFrom: 'min', station: 7, acrossFrom: 'min', inset: 0.75, long: 2, short: 0.5, depth: 1.25, tiltAlong: 0.3, tiltAcross: -0.2, twist: 0.4 };
+
+describe('mortiseFrame (apron tenons spec §3.3)', () => {
+  it('a square mortise on an unleaned post is an axis-aligned box', () => {
+    const f = mortiseFrame(post(), sq);
+    expect(f.axis).toEqual([0, 0, 1]);
+    expect(mortiseAxis(post(), sq)).toEqual([0, 0, 1]);
+    expect(f.centre).toEqual([25, 0.75, 0]);
+    // −long−short, +long−short, +long+short, −long+short: long along +length, short = axis × long = +width.
+    expect(f.mouth).toEqual([[24, 0.625, 0], [26, 0.625, 0], [26, 0.875, 0], [24, 0.875, 0]]);
+    expect(f.bottom).toEqual([[24, 0.625, 1], [26, 0.625, 1], [26, 0.875, 1], [24, 0.875, 1]]);
+    // From the max face, measured from the max end: the same box mirrored.
+    const g = mortiseFrame(post(), { ...sq, from: 'max', alongFrom: 'max', station: 3 });
+    expect(sameSetTo([...g.mouth, ...g.bottom], [[24, 0.625, 1.5], [26, 0.625, 1.5], [26, 0.875, 1.5], [24, 0.875, 1.5], [24, 0.625, 0.5], [26, 0.625, 0.5], [26, 0.875, 0.5], [24, 0.875, 0.5]], 0)).toBe(true);
+  });
+  it('the bottom is parallel to the face: every generator is depth along the axis', () => {
+    const b = chiralPart('flat');
+    for (const m of [tw, { ...tw, from: 'max' as const, alongFrom: 'max' as const, acrossFrom: 'max' as const }]) {
+      const f = mortiseFrame(b, m);
+      expect(Math.abs(norm(f.axis) - 1)).toBeLessThan(1e-15);
+      f.mouth.forEach((p, i) => {
+        expect(p[1]).toBe(m.from === 'min' ? 0 : b.width); // the mouth lies ON the face plane, exactly
+        const g = sub(f.bottom[i]!, p);
+        for (let k = 0; k < 3; k += 1) expect(Math.abs(g[k]! - m.depth * f.axis[k]!)).toBeLessThan(1e-12);
+      });
+    }
+  });
+  it('twist turns the section about the axis by atan(twist)', () => {
+    const b = chiralPart('flat');
+    const f = mortiseFrame(b, tw);
+    // e0: the flag-relative along direction (+length here) made square to the axis; e1 = axis × e0.
+    const ea: V3 = [1, 0, 0];
+    const e0raw = sub(ea, f.axis.map((x) => x * dot(ea, f.axis)));
+    const e0 = e0raw.map((x) => x / norm(e0raw)) as V3;
+    const e1 = cross(f.axis, e0);
+    expect(Math.abs(dot(f.long, f.axis))).toBeLessThan(1e-15);
+    expect(Math.abs(norm(f.long) - 1)).toBeLessThan(1e-15);
+    expect(Math.abs(Math.atan2(Math.abs(dot(f.long, e1)), dot(f.long, e0)) - Math.atan(0.4))).toBeLessThan(1e-12);
+    const s = cross(f.axis, f.long);
+    for (let k = 0; k < 3; k += 1) expect(Math.abs(f.short[k]! - s[k]!)).toBeLessThan(1e-15);
+    // The mouth's sides follow the section: corner 1 − corner 0 is long slid onto the face, so square to short.
+    expect(Math.abs(dot(cross(sub(f.mouth[1]!, f.mouth[0]!), f.long), f.axis))).toBeLessThan(1e-12);
+  });
+  it('mirror equivariance on chiralPart: reflecting along d is mirrorMortise(m, d)', () => {
+    const allMax: Mortise = { ...tw, from: 'max', alongFrom: 'max', acrossFrom: 'max' };
+    for (const posture of POSTURES) {
+      const b = chiralPart(posture);
+      for (const m of [tw, allMax]) {
+        for (const d of DIMS) {
+          const i = DIMS.indexOf(d);
+          const want = corners(b, m).map((p) => { const q = [...p]; q[i] = b[d] - q[i]!; return q; });
+          const got = corners(b, mirrorMortise(m, d));
+          expect(sameSetTo(got, want, 1e-12), `${posture} ${m.from} ${d}`).toBe(true);
+        }
+      }
+    }
+  });
+  it('insideMortise is the strict interior', () => {
+    const b = post();
+    const f = mortiseFrame(b, sq);
+    expect(insideMortise(b, sq, [25, 0.75, 0.5])).toBe(true);
+    expect(insideMortise(b, sq, [25, 0.75, 0])).toBe(false); // on the mouth
+    expect(insideMortise(b, sq, [25, 0.75, 1])).toBe(false); // on the bottom
+    expect(insideMortise(b, sq, [26, 0.75, 0.5])).toBe(false); // on a short side
+    expect(insideMortise(b, sq, [25, 0.875, 0.5])).toBe(false); // on a long side
+    expect(insideMortise(b, sq, f.centre)).toBe(false); // the mouth's centre, on the face
+    expect(insideMortise(chiralPart('flat'), tw, mortiseFrame(chiralPart('flat'), tw).centre)).toBe(false);
+    const ft = mortiseFrame(chiralPart('flat'), tw);
+    const mid = [...ft.mouth, ...ft.bottom].reduce<number[]>((s, p) => s.map((x, k) => x + p[k]! / 8), [0, 0, 0]) as V3;
+    expect(insideMortise(chiralPart('flat'), tw, mid)).toBe(true);
+  });
+});
+
+describe('mortiseFaults (apron tenons spec §3.4)', () => {
+  it('a sound mortise has none, and builtMortises keeps every mortise', () => {
+    const b = post({ mortises: [sq] });
+    expect(mortiseFaults(b, sq)).toEqual([]);
+    const bad = { ...sq, id: 'bad', long: 0 };
+    const c = post({ mortises: [sq, bad] });
+    expect(builtMortises(c)).toEqual([sq, bad]);
+  });
+  it('size: a zero long, short or depth', () => {
+    expect(mortiseFaults(post(), { ...sq, long: 0 })).toEqual(['size']);
+    expect(mortiseFaults(post(), { ...sq, short: 0 })).toEqual(['size']);
+    expect(mortiseFaults(post(), { ...sq, depth: 0 })).toEqual(['size']);
+  });
+  it('tilt: past 45°', () => {
+    const block = createBoard({ name: 'Block', length: 28, width: 4, thickness: 4 });
+    const m: Mortise = { ...sq, inset: 2, long: 1, depth: 0.5, station: 14 };
+    expect(mortiseFaults(block, { ...m, tiltAlong: Math.tan((44 * Math.PI) / 180) })).toEqual([]);
+    expect(mortiseFaults(block, { ...m, tiltAlong: Math.tan((46 * Math.PI) / 180) })).toEqual(['tilt']);
+  });
+  it('off-flat: a mouth past the face\'s edge (and so out of the stock: breaks-out too)', () => {
+    expect(mortiseFaults(post(), { ...sq, inset: 0.125 })).toEqual([]); // tangent to the edge
+    expect(mortiseFaults(post(), { ...sq, inset: 0.1 })).toEqual(['off-flat', 'breaks-out']);
+  });
+  it('off-flat: a mouth on an angle cut\'s removed side, or reaching a rectangular cut', () => {
+    // An end miter on the max end: 3" of waste at the thickness=0 face, none at the back (length > 25 is gone at the mouth).
+    const mitred = post({ angleCuts: [{ id: 'a', kind: 'miter', face: 'length', from: 'max', along: 'thickness', alongFrom: 'min', points: [[0, 3], [1.5, 0]] }] });
+    expect(mortiseFaults(mitred, { ...sq, station: 22 })).toEqual([]);
+    expect(mortiseFaults(mitred, sq)).toEqual(['off-flat', 'breaks-out']);
+    // A dado across the back face reaching the mortise's bottom from below: the prism meets its air.
+    const dado = (depth: number) => post({ cuts: [{ id: 'c', face: 'thickness', from: 'max', across: 'width', offset: 24.5, width: 1, depth, stopMin: 0, stopMax: 0 }] });
+    expect(mortiseFaults(dado(0.25), sq)).toEqual([]);
+    expect(mortiseFaults(dado(0.5), sq)).toEqual(['off-flat']); // its floor ON the bottom: zero skin (holes' rule R3)
+    expect(mortiseFaults(dado(0.75), sq)).toEqual(['off-flat']);
+  });
+  it('breaks-out: a depth past the far face (zero skin breaks out)', () => {
+    expect(mortiseFaults(post(), { ...sq, depth: 1.25 })).toEqual([]);
+    expect(mortiseFaults(post(), { ...sq, depth: 1.5 })).toEqual(['breaks-out']);
+    expect(mortiseFaults(post(), { ...sq, depth: 1.6 })).toEqual(['breaks-out']);
+  });
+  it('meets: two mortises from adjacent faces overlapping by 1/32" meet; 1/32" apart they do not', () => {
+    const a: Mortise = { id: 'a', face: 'thickness', from: 'min', along: 'length', alongFrom: 'max', station: 2, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1 };
+    const b = (depth: number): Mortise => ({ id: 'b', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 2, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth });
+    const over = post({ mortises: [a, b(0.375 + 1 / 32)] });
+    expect(mortiseFaults(over, a)).toEqual(['meets']);
+    expect(mortiseFaults(over, b(0.375 + 1 / 32))).toEqual(['meets']);
+    const apart = post({ mortises: [a, b(0.375 - 1 / 32)] });
+    expect(mortiseFaults(apart, a)).toEqual([]);
+    expect(mortiseFaults(apart, b(0.375 - 1 / 32))).toEqual([]);
+  });
+  it('meets: a pair separated only across an edge-edge axis does not meet (the SAT\'s cross-product axes)', () => {
+    // Found by search: no face normal of either prism separates them, but a cross product of one edge from each does.
+    const a: Mortise = { id: 'a', face: 'thickness', from: 'min', along: 'length', alongFrom: 'max', station: 2, acrossFrom: 'min', inset: 0.5625, long: 0.9375, short: 0.25, depth: 0.578125, tiltAlong: -0.109375, tiltAcross: -0.296875, twist: -0.5 };
+    const b: Mortise = { id: 'b', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 1.71875, acrossFrom: 'min', inset: 0.859375, long: 1.15625, short: 0.25, depth: 0.328125, tiltAlong: 0.4375, tiltAcross: -0.40625, twist: -0.390625 };
+    const leg = post({ mortises: [a, b] });
+    const [ca, cb] = [corners(leg, a), corners(leg, b)];
+    const edges = (m: Mortise) => { const f = mortiseFrame(leg, m); return [f.axis, sub(f.mouth[1], f.mouth[0]), sub(f.mouth[3], f.mouth[0])]; };
+    const separates = (n: V3) => {
+      const pa = ca.map((p) => dot(p, n)); const pb = cb.map((p) => dot(p, n));
+      return Math.max(...pa) < Math.min(...pb) - 1e-9 || Math.max(...pb) < Math.min(...pa) - 1e-9;
+    };
+    const [ea, eb] = [edges(a), edges(b)];
+    const faceNormals = [ea, eb].flatMap((es) => [cross(es[0]!, es[1]!), cross(es[0]!, es[2]!), cross(es[1]!, es[2]!)]);
+    expect(faceNormals.some(separates)).toBe(false);
+    expect(ea.some((x) => eb.some((y) => separates(cross(x, y))))).toBe(true); // disjoint: a separating plane exists
+    expect(mortiseFaults(leg, a)).toEqual([]);
+    expect(mortiseFaults(leg, b)).toEqual([]);
+  });
+  it('meets: a tilted blind bore reaching a mortise only past its bottom disc\'s centre plane (reach + r·sin θ)', () => {
+    // r 1/4, bit (0.75, 1, 0): sin θ 0.6, reach 0.5 / 1.25 = 0.4; the disc's deepest point is width 0.55 at length 10.1.
+    const bore = { id: 'h', face: 'width' as const, from: 'min' as const, diameter: 0.5, depth: 0.5, along: 'length' as const, alongFrom: 'min' as const, station: 10, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 0.75, tiltAlong: 0.75 };
+    const m = (depth: number): Mortise => ({ id: 'm', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 10.1, acrossFrom: 'min', inset: 0.75, long: 1, short: 0.25, depth });
+    expect(mortiseFaults(post({ holes: [bore] }), m(1.5 - 0.6))).toEqual([]); // bottom at width 0.6
+    expect(mortiseFaults(post({ holes: [bore] }), m(1.5 - 0.5))).toEqual(['meets']); // bottom at width 0.5 < 0.55
+  });
+  it('meets: a hole\'s bore (square or tilted), judged as its bounding prism along the bit', () => {
+    const hole = (inset: number, tilt?: number) => ({ id: 'h', face: 'width' as const, from: 'min' as const, diameter: 0.25, depth: 0.75, along: 'length' as const, alongFrom: 'min' as const, station: 25, count: 1, pitch: 0, acrossFrom: 'min' as const, inset, ...(tilt ? { tiltAcross: tilt } : {}) });
+    // The mortise spans thickness [0, 1] and width [0.625, 0.875]; the bore runs in along width to 0.75 at thickness `inset`.
+    expect(mortiseFaults(post({ holes: [hole(1.25)] }), sq)).toEqual([]);
+    expect(mortiseFaults(post({ holes: [hole(1)] }), sq)).toEqual(['meets']);
+    // Tilted toward the mortise's thickness range: square at 1.375 it clears; tilted down it reaches.
+    expect(mortiseFaults(post({ holes: [hole(1.375)] }), sq)).toEqual([]);
+    expect(mortiseFaults(post({ holes: [hole(1.375, -0.6)] }), sq)).toEqual(['meets']);
+  });
+  it('off-flat: a mortise reaching a round tenon\'s zone, and tenonFaults names the mortise', () => {
+    const t: RoundTenon = { id: 't', end: 'max', diameter: 0.75, length: 1.5 };
+    const m: Mortise = { ...sq, station: 26 };
+    const b = post({ tenons: [t], mortises: [m] });
+    expect(mortiseFaults(b, m)).toEqual(['off-flat']);
+    expect(tenonFaults(b, t)).toEqual([{ kind: 'meets-feature', feature: 'mortise' }]);
+    // Clear of the zone [26.5, 28]: neither side faults.
+    const clear = { ...sq, station: 25.5 - 1e-6 };
+    const c = post({ tenons: [t], mortises: [clear] });
+    expect(mortiseFaults(c, clear)).toEqual([]);
+    expect(tenonFaults(c, t)).toEqual([]);
+  });
+  it('off-flat: a mortise entering through a banded side', () => {
+    const m: Mortise = { ...sq, face: 'width', acrossFrom: 'min', inset: 0.75 };
+    const banded = post({ bands: [{ side: { across: 'width', from: 'min' }, type: 'x' }] });
+    expect(mortiseFaults(post(), m)).toEqual([]);
+    expect(mortiseFaults(banded, m)).toEqual(['off-flat']);
   });
 });

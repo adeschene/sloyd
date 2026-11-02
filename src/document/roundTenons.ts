@@ -5,6 +5,7 @@ import { clippedRegion, cutRemovesNothing } from './cuts';
 import { angleCutRemovesNothing, deepestCorner, depthAt, touchedRegion } from './angleCuts';
 import { boardHoles, holeRegion, mm } from './holes';
 import { featureMeetsBox, shapedFeatures } from './featureRegions';
+import { mortiseRegion, mortisesOf } from './mortises';
 import type { Units } from '../units/length';
 
 /**
@@ -142,7 +143,7 @@ export function tenonZone(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<Round
   return { length: [lo, hi], width: [0, b.width], thickness: [0, b.thickness] };
 }
 
-export type TenonFeature = 'cut' | 'angle-cut' | 'hole' | 'curve' | 'profile' | 'band';
+export type TenonFeature = 'cut' | 'angle-cut' | 'hole' | 'curve' | 'profile' | 'band' | 'mortise';
 export interface TenonFault {
   kind: 'too-wide' | 'too-long' | 'cut-reaches-shoulder' | 'meets-feature';
   feature?: TenonFeature;
@@ -174,6 +175,8 @@ function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], endCut:
   if (b.bands.some((band) => (band.side.across === 'width' ? zone.length[1] - zone.length[0] > EPS : band.side.from === end))) {
     out.push('band');
   }
+  // A mortise (apron tenons spec §3.4, the reverse of `mortiseFaults`' off-flat): its prism's box, exact for the prism.
+  if (mortisesOf(b).some((m) => meets(mortiseRegion(b, m), zone))) out.push('mortise');
   return out;
 }
 

@@ -11,6 +11,7 @@ const FEATURE_WORD: Record<TenonFeature, string> = {
   curve: 'a curve',
   profile: 'a profile',
   band: 'a band',
+  mortise: 'a mortise',
 };
 
 /** The store's refusals that are not faults (ruling T8b: an action never reports success for doing nothing), verbatim. */
