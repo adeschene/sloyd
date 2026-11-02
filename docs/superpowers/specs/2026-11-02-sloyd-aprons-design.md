@@ -1,6 +1,6 @@
 # Aprons between splayed legs (fu 480) — design
 
-Status: DRAFT 2026-11-02, builder check taken; awaiting the user's approval. Follow-up 480 (the stretchers spec's §2 non-goal
+Status: APPROVED by the user 2026-11-02 ("Approved, write the plan"); joint: dowels first (the user's choice, 2026-11-02); builder check taken. Follow-up 480 (the stretchers spec's §2 non-goal
 and §11; fu 438's other half). Splayed legs chunks 1–3 (leans, angled holes, round tenons, square-set legs, stretchers) are
 deployed; production `6a0ad4a7`, schema 36.
 
