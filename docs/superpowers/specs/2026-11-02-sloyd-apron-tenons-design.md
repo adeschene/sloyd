@@ -491,5 +491,7 @@ passages corrected in place are marked with these ids.
   edits (its alert, Add disabled) and is labelled `Apron joint`** (a second `Joint` select exists for corner joints). *Cost:* none.
 - **AT-R19 (process) — the round ran on branch `apron-tenons` in the main checkout** (the dev server runs from it, as the aprons round
   did). The records placement: the invariant and module-map texts every task deferred land in this commit; `rectTenonText.ts` joins the
-  `→ units` list in `docs/module-map.md`, where that list lives. To stay under CLAUDE.md's ~60KB, detail from invs 61, 62 and 65 moved
-  to their full text (rules kept). *Cost:* none.
+  `→ units` list in `docs/module-map.md`, where that list lives. To stay under CLAUDE.md's ~60KB, the condensed texts lost DETAIL only (fix round 1 restored three rules the first pass
+  had dropped from invs 61, 62 and 65): inv 38's list of dovetail contact boxes, inv 62's key names and fault order, inv 61's part-local
+  segment terms, inv 65's key and notice mechanics, the dowel pair's description in inv 66, two function names in the
+  construction-lines row, and the Versioning line's field names; each is in the full text or `docs/module-map.md`. *Cost:* none.
