@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { isLevelled, levelCutOf, levelPlan, sameLevelLine, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
-import { levelEndHoles, storableRow } from './holeRebase';
+import { isLevelled, levelCutOf, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
+import { levelEndHoles, levelEndMortises, rebaseMortises, storableRow } from './holeRebase';
+import { mortiseFrame } from './mortises';
 import { holeInstances } from './holes';
 import { leanMap, slopeOf } from './lean';
 import { depthAt, depthAtCross, miterFields, mirrorAngleCut, taperCut, throughOf } from './angleCuts';
@@ -9,7 +10,7 @@ import { squareStoolLegs } from './stoolFixture';
 import { mirrorPart } from './frames';
 import { partGeometry } from './bodies';
 import { toWorld } from './snapPoints';
-import type { AngleCut, Board, HoleRow, Lean } from './types';
+import type { AngleCut, Board, HoleRow, Lean, Mortise } from './types';
 import type { Units } from '../units/length';
 import type { Vec3 } from './frames';
 
@@ -613,18 +614,81 @@ describe('Level the ends on a square-set leg (square-set legs §3.3)', () => {
   });
 });
 
-describe('a part with mortises or a rectangular tenon refuses (apron tenons spec §6, the planning call)', () => {
-  const M = { id: 'm', face: 'width' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 8, acrossFrom: 'min' as const,
-    inset: 0.625, long: 1.5, short: 0.25, depth: 1 };
+describe('mortises are carried as hole rows are (apron tenons spec §6, the controller\'s revised ruling)', () => {
   const RT = { id: 'rt', end: 'max' as const, length: 1, width: 1, widthFrom: 'min' as const, widthInset: 0.25, thickness: 0.5, thicknessFrom: 'min' as const, thicknessInset: 0.5 };
+  /** Side-face mortises measured from each end, one chopped at an angle and twisted, and one entering the foot's end face. */
+  const MS: Mortise[] = [
+    { id: 'm1', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 12.5, acrossFrom: 'min', inset: 0.75, long: 1.5, short: 0.25, depth: 0.75 },
+    { id: 'm2', face: 'thickness', from: 'min', along: 'length', alongFrom: 'max', station: 2.25, acrossFrom: 'max', inset: 0.75, long: 1.25, short: 0.375, depth: 0.625, tiltAlong: 0.125, tiltAcross: -0.0625, twist: 0.1 },
+    { id: 'm3', face: 'width', from: 'min', along: 'thickness', alongFrom: 'min', station: 0.75, acrossFrom: 'min', inset: 6, long: 0.5, short: 0.25, depth: 0.5 },
+    { id: 'm4', face: 'length', from: 'min', along: 'width', alongFrom: 'min', station: 0.75, acrossFrom: 'min', inset: 0.75, long: 0.5, short: 0.25, depth: 0.5, tiltAlong: 0.0625 },
+  ];
+  /** A square-stool leg re-leaned (so its levelled ends no longer hold), with `MS`. */
+  const releaned = (): Board => {
+    const b = squareStoolLegs()[0]!;
+    return { ...b, lean: { ...b.lean!, x: b.lean!.x * 1.25 }, mortises: MS.map((m) => ({ ...m })) };
+  };
+  const worldPrism = (b: Board, m: Mortise) => { const f = mortiseFrame(b, m); return [...f.mouth, ...f.bottom].map((p) => toWorld(b, { length: p[0], width: p[1], thickness: p[2] })); };
+  const close = (a: number[][], b: number[][]) => a.forEach((p, i) => p.forEach((v, k) => expect(Math.abs(v - b[i]![k]!)).toBeLessThan(1e-9)));
 
-  it('mortises first, then tenons; named by the caller\'s name, else the part\'s own', () => {
-    expect(typeof levelPlan(leg(), IN)).not.toBe('string');
-    expect(levelPlan(leg({ mortises: [M] }), IN)).toBe("Remove Leg's mortises first, then level the ends.");
-    expect(levelPlan(leg({ mortises: [M] }), IN, { name: 'Base › Leg' })).toBe("Remove Base › Leg's mortises first, then level the ends.");
-    expect(levelPlan(leg({ rectTenons: [RT] }), IN)).toBe("Remove Leg's tenons first, then level the ends.");
-    expect(levelPlan(leg({ rectTenons: [RT], mortises: [M] }), IN)).toBe("Remove Leg's mortises first, then level the ends.");
-    // A refused plan is never "levelled" (Task 8's stale note reads it).
-    expect(isLevelled(leg({ mortises: [M] }), IN)).toBe(false);
+  it('a mortised square-stool leg levels; every side-face mortise\'s world prism is unchanged to 1e-9, the end-face one keeps its bottom', () => {
+    const b = releaned();
+    expect(isLevelled(b, IN)).toBe(false);
+    const p = ok(levelPlan(b, IN));
+    expect(p.mortises).toHaveLength(4);
+    expect(p.length).not.toBe(b.length);
+    const nb: Board = { ...b, length: p.length, position: p.position, angleCuts: p.angleCuts, holes: p.holes, mortises: p.mortises };
+    for (const i of [0, 1, 2]) close(worldPrism(nb, p.mortises![i]!), worldPrism(b, MS[i]!));
+    // The foot's end-face mortise: its mouth moves out with the face, its bottom stays in the wood.
+    close(worldPrism(nb, p.mortises![3]!).slice(4), worldPrism(b, MS[3]!).slice(4));
+    // Levelled now (Lean.tsx's stale note stays off; legSockets' tenoned-seat path reads the same predicate).
+    expect(isLevelled(nb, IN)).toBe(true);
+    // A level that moves nothing returns the same list.
+    expect(ok(levelPlan(nb, IN)).mortises).toBe(nb.mortises);
+  });
+
+  it('a mortise-free plan carries no `mortises` key', () => {
+    expect('mortises' in ok(levelPlan({ ...squareStoolLegs()[0]!, lean: { ...squareStoolLegs()[0]!.lean!, x: 0.1 } }, IN))).toBe(false);
+  });
+
+  it('levelEndMortises shifts each station or inset measured from a moved end by exactly that end\'s amount', () => {
+    const [m1, m2, m3, m4] = levelEndMortises(MS, 0.25, 0.5);
+    expect(m1!.station).toBe(12.75);
+    expect(m2!.station).toBe(2.75);
+    // m3's inset runs along the length (its across dimension) from min: it moves by the foot's amount; from max, by the top's.
+    expect(m3!.inset).toBe(6.25);
+    expect(m3!.station).toBe(0.75);
+    const fromMax: Mortise = { ...MS[2]!, acrossFrom: 'max' };
+    expect(levelEndMortises([fromMax], 0.25, 0)[0]).toBe(fromMax);
+    expect(levelEndMortises([{ ...MS[2]!, acrossFrom: 'max' }], 0.25, 0.5)[0]!.inset).toBe(6.5);
+    expect(m4!.depth).toBe(0.5 + 0.25 * Math.hypot(1, 0.0625, 0));
+    expect(m4!.station).toBe(0.75 - 0.25 * 0.0625);
+    expect(levelEndMortises(MS, 0, 0)).toBe(MS);
+  });
+
+  it('rebaseMortises: a station or inset measured from the moved end shifts by the amount; the rest are the same objects', () => {
+    const out = rebaseMortises(MS, 'length', 'min', 0.5);
+    expect(out[0]!.station).toBe(13);
+    expect(out[1]).toBe(MS[1]);
+    expect(rebaseMortises(MS, 'length', 'max', 0.5)[1]!.station).toBe(2.75);
+    expect(rebaseMortises(MS, 'width', 'max', 0.5)[1]!.inset).toBe(1.25);
+    expect(rebaseMortises(MS, 'thickness', 'max', 0.5)).toBe(MS);
+  });
+
+  it('a mortise the new foot would cut away refuses; a rect-tenoned part still refuses, named', () => {
+    // Re-leaned at half its rake, the foot is shortened by 3/8": a mortise 1/4" up from it is cut away; one 1/2" up is carried.
+    const lv = squareStoolLegs()[0]!;
+    const half = (station: number): Board => ({ ...lv, lean: { ...lv.lean!, x: lv.lean!.x * 0.5 }, mortises: [{ ...MS[0]!, station, long: 0.25 }] });
+    expect(levelPlan(half(0.25), IN)).toBe(LEVEL_CUTS_MORTISE);
+    expect(ok(levelPlan(half(0.5), IN)).mortises![0]!.station).toBe(0.125);
+    expect(levelPlan({ ...releaned(), rectTenons: [RT] }, IN, { name: 'Base › Leg' })).toBe("Remove Base › Leg's tenons first, then level the ends.");
+    expect(levelPlan({ ...releaned(), mortises: undefined, rectTenons: [RT] }, IN)).toBe("Remove Front right's tenons first, then level the ends.");
+  });
+
+  it('isLevelled judges the ends, not the rect tenon\'s refusal', () => {
+    const lv = squareStoolLegs()[0]!;
+    expect(isLevelled(lv, IN)).toBe(true);
+    expect(isLevelled({ ...lv, rectTenons: [RT] }, IN)).toBe(true);
+    expect(isLevelled({ ...lv, mortises: MS }, IN)).toBe(true);
   });
 });

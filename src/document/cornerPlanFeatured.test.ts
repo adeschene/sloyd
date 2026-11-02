@@ -304,8 +304,10 @@ describe('still plain stock: a lean, a round tenon, the other corner kind (sente
   it('mortises (apron tenons spec §6: an end move would leave them behind)', () => {
     const m = { id: 'm', face: 'thickness' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: 6, acrossFrom: 'min' as const, inset: 3, long: 1, short: 0.25, depth: 0.25 };
     setup(docOf(drawer().map((b) => (b.id === 'b' ? { ...b, mortises: [m] } : b))));
+    const before = s().doc;
     expectRefused(() => dovetail(IDS, 'through'), dovetailPlainStock('Back', 'mortises'));
     expectRefused(() => boxJoint(IDS), boxPlainStock('Back', 'mortises'));
+    expect(s().doc).toBe(before);
     expect(dovetailPlainStock('Back', 'mortises')).toBe('Back has mortises — dovetails work on plain stock for now.');
   });
   it('box joints then dovetails, and dovetails then box joints', () => {

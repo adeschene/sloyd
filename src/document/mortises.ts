@@ -341,6 +341,17 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
   return out;
 }
 
+/** Whether bore `h` (one hole of a row on `b`, `holeInstances`) meets any of `b`'s mortises (apron tenons spec §6): THE same
+ *  conservative test `mortiseFaults`' `meets` uses (the bore's bounding prism along its bit, `boreHull`, against the mortise's
+ *  prism, by `hullsMeet`, touching included), read by `holeFaults`, the ONE strict hole decider (inv 50). A mortise with a
+ *  non-finite placement has no prism and meets nothing. */
+export function boreMeetsMortise(b: Board, h: Hole): boolean {
+  const ms = mortisesOf(b).filter(finite);
+  if (ms.length === 0) return false;
+  const bores = holeEnvelope(h).map(boreHull);
+  return ms.some((m) => { const mh = mortiseHull(mortiseFrame(b, m)); return bores.some((x) => hullsMeet(mh, x)); });
+}
+
 /** The mortises that are DRAWN: all of them (spec §3.4: a faulted mortise is still drawn, a hole's rule). Whether one seats
  *  a tenon is the joint's question (`mortiseJoints.ts` `seatedInMortise`: no fault at all, judged with the document's band
  *  types), not this list's. */

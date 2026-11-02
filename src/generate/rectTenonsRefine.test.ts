@@ -70,6 +70,23 @@ describe('Refine keeps a tenoned apron and its mortised legs exactly, and their 
     expect(sent).toContain('\\"Base\\" is an assembly with tenons and mortises and is kept as is:');
   });
 
+  it('at the ROOT: the tenoned rail and the mortised posts each kept as stored (the same keys), the rest refined', async () => {
+    const doc = migrateDocument({ ...createDocument('Frame'), boards: [seat(), post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), rail()] });
+    const { client, seen } = fakeClient([plainEcho(doc)]);
+    const out = await go(client, doc);
+    if ('refused' in out) throw new Error(out.refused.message);
+    expect(out.leaning).toEqual({ kept: ['Post A', 'Post B', 'Rail'], why: ['mortise', 'mortise', 'tenon'], replaced: [] });
+    const by = (n: string) => out.doc.boards.find((b) => b.name === n) as Board;
+    expect(by('Post A').mortises).toEqual([mA]);
+    expect(by('Post B').mortises).toEqual([mB]);
+    expect(by('Rail').rectTenons).toEqual([sqTenon('t0', 'min'), sqTenon('t1', 'max')]);
+    expect([...by('Rail').position, by('Rail').length]).toEqual([-6.25, 10, -0.375, 12.5]);
+    expect(by('Seat')).toBeDefined();
+    const sent = JSON.stringify(seen[0]);
+    expect(sent).toContain('\\"Rail\\" has tenons and is kept as is:');
+    expect(sent).toContain('\\"Post A\\" has mortises and is kept as is:');
+  });
+
   it('a joined Refine (the seat dadoed) refuses before any call, in Refine\'s words', async () => {
     const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
     const doc = stool({ cuts: [CUT] });

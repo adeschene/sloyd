@@ -2749,7 +2749,8 @@ export const useStore = create<StoreState>((set, get) => {
         plans.set(w.id, p);
       }
       if (users.every((w) => isLevelled(w, doc0.units))) return null; // inv 4: nothing would change
-      // Controller ruling 1: the SHARED fields (length, angle cuts, and the holes re-anchored with them: angled holes §7)
+      // Controller ruling 1: the SHARED fields (length, angle cuts, and the holes and mortises re-anchored with them: angled
+      // holes §7, apron tenons spec §6)
       // are written ONCE, through `b` — the Shape carries
       // them to every other user in its own hand (each user's own world cuts would be disagreeing edits across a
       // mirror) — and each storage target's OWN position from its own plan (one per target: placements share it).
@@ -2757,7 +2758,9 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => mapWorld(doc, (w) => w.map((x) => {
         if (!writes.has(x.id)) return x;
         const p = plans.get(x.id)!;
-        return x.id === b.id ? { ...x, length: p.length, position: p.position, angleCuts: p.angleCuts, holes: p.holes } : { ...x, position: p.position };
+        return x.id === b.id
+          ? { ...x, length: p.length, position: p.position, angleCuts: p.angleCuts, holes: p.holes, ...(p.mortises ? { mortises: p.mortises } : {}) }
+          : { ...x, position: p.position };
       })));
       // Inv 24: the ends and length moved every user's snap points.
       judgeHeld();

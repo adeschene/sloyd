@@ -8,8 +8,9 @@ import { camPartners } from './camBolt';
 import { HOLE_EPS, holeEnvelope, holeInstances, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
+import { boreMeetsMortise } from './mortises';
 
-export type HoleFaultKind = 'breaks-out' | 'off-flat' | 'meets-hole' | 'too-deep' | 'too-shallow';
+export type HoleFaultKind = 'breaks-out' | 'off-flat' | 'meets-hole' | 'meets-mortise' | 'too-deep' | 'too-shallow';
 export interface FaultCurve { id: string; kind: CurveKind | null; profile?: ProfileKind }
 export interface HoleFault {
   index: number;
@@ -391,7 +392,8 @@ export function holeInStock(board: Board, h: Hole, checks: StockChecks = stockCh
 
 /**
  * THE strict-rule decider (holes spec §2.4): every fault of every hole of `row` on `board`, hole by hole, each hole's
- * faults in the order breaks-out, off-flat, meets-hole, too-deep, too-shallow. `board.holes` may hold `row` (matched by id) or not;
+ * faults in the order breaks-out, off-flat, meets-hole, meets-mortise (apron tenons spec §6: CONSERVATIVE, `boreMeetsMortise`),
+ * too-deep, too-shallow. `board.holes` may hold `row` (matched by id) or not;
  * the other rows are `board.holes` without it. Exact against the cylinder (closed forms within HOLE_EPS), never sampled:
  * tangent to an edge or a cut passes, touching another hole meets it. A TILTED bore (angled holes spec §6.3): exact or
  * CONSERVATIVE (may over-report, never under-report), never sampled — see each rule.
@@ -415,6 +417,8 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
     if (offFlat(checks, h, entryOf(checks, h, row.count === 1)?.cut)) out.push({ index: h.index, kind: 'off-flat' });
     const hit = [...mine.filter((o) => o.index !== h.index), ...others].find((o) => partners?.get(h) !== o && meets(h, o));
     if (hit) out.push({ index: h.index, kind: 'meets-hole', other: { row: hit.row, index: hit.index } });
+    // Apron tenons spec §6: a bore meeting one of the part's mortises (`boreMeetsMortise`, `mortiseFaults`' own `meets` test).
+    if (boreMeetsMortise(board, h)) out.push({ index: h.index, kind: 'meets-mortise' });
     if (tooDeep(board, h)) out.push({ index: h.index, kind: 'too-deep' });
     if (tooShallow(h)) out.push({ index: h.index, kind: 'too-shallow' });
   }

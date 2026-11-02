@@ -3,6 +3,7 @@ import { useStore } from './store';
 import { createBoard, createDocument, worldParts } from '../document/document';
 import type { Board, Mortise, RectTenon, SloydDocument } from '../document/document';
 import { rectTenonFaults } from '../document/rectTenons';
+import { squareStoolLegs } from '../document/stoolFixture';
 
 /** Apron tenons Task 1's owed write-back test (schema 37): `mortises` and `rectTenons` are SHARED (inv 45); a removal written
  *  through the store's ordinary edit path, the key present as `undefined`, leaves no key on the Shape (never `[]`, never
@@ -59,11 +60,22 @@ describe('the store\'s other readers refuse or keep a tenon or mortise (apron te
     expect(after.mortises).toEqual([m]);
   });
 
-  it('Level the ends refuses a mortised leg and changes nothing, naming it; a tenoned one likewise', () => {
-    setup({ ...createDocument('T'), boards: [leg({ mortises: [m], lean: { x: 0.08, z: 0, face: 'thickness', square: true } })] });
-    refusedUnchanged(() => s().levelEnds('a'), "Remove Leg's mortises first, then level the ends.");
-    setup({ ...createDocument('T'), boards: [leg({ rectTenons: [t], lean: { x: 0.08, z: 0, face: 'thickness', square: true } })] });
-    refusedUnchanged(() => s().levelEnds('a'), "Remove Leg's tenons first, then level the ends.");
+  it('Level the ends carries a mortised leg\'s mortises (as hole rows): one undo entry, the station rebased with the foot', () => {
+    const lv = squareStoolLegs()[0]!;
+    const M: Mortise = { ...m, along: 'length', alongFrom: 'min', station: 8, face: 'width', from: 'max', long: 1, short: 0.25, depth: 0.5 };
+    // Re-leaned at half its rake: the foot is shortened by 3/8" (levelEnds.test.ts), so a station from the foot drops by it.
+    setup({ ...createDocument('T'), boards: [{ ...lv, id: 'a', lean: { ...lv.lean!, x: lv.lean!.x * 0.5 }, mortises: [M] }] });
+    expect(s().levelEnds('a')).toBeNull();
+    expect(s().past).toHaveLength(1);
+    expect(worldParts(s().doc)[0]!.mortises).toEqual([{ ...M, station: 7.625 }]);
+  });
+
+  it('Level the ends refuses a rect-tenoned leg inside an instance by its display name (`nameOf`), and changes nothing', () => {
+    const lv = squareStoolLegs()[0]!;
+    setup({ ...createDocument('T'), boards: [],
+      definitions: [{ id: 'dd', boards: [{ ...lv, id: 'lg', name: 'Leg', rectTenons: [t] }], instances: [], hardware: [] }],
+      instances: [{ id: 'i1', name: 'Base', definition: 'dd', position: [0, 0, 0], rotation: 0 }] });
+    refusedUnchanged(() => s().levelEnds('i1/lg'), "Remove Base › Leg's tenons first, then level the ends.");
   });
 
   it('addTenon refuses a round tenon on an end with a rectangular tenon, and one reaching the other end\'s', () => {

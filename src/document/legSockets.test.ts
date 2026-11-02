@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AngleCut, Board, HoleRow, Shape, SloydDocument, StoredBoard } from './types';
+import type { AngleCut, Board, HoleRow, Mortise, Shape, SloydDocument, StoredBoard } from './types';
+import { mortiseFrame } from './mortises';
 import type { Vec3 } from './frames';
 import { TOUCH } from './checkTolerances';
 import type { V3 } from './angleCuts';
@@ -1082,5 +1083,21 @@ describe('dowelLegRow (aprons spec §3.4): a dowel\'s blind bore along its line,
     const c = Math.cos(50 * Math.PI / 180);
     const s = Math.sin(50 * Math.PI / 180);
     expect(dowelLegRow(post(), { p: [0, 10, 0.75], u: [c, s, 0] }, [-1, 0, 0], 0.5, 0.5)).toBe(socketTooSteep('Post'));
+  });
+});
+
+describe('Tenon the legs carries a mortised leg\'s mortises (apron tenons spec §6, as its hole rows)', () => {
+  it('each leg\'s mortise, measured from the top that moves, keeps its world prism to 1e-9; its station is rebased', () => {
+    const M: Mortise = { id: 'm', face: 'width', from: 'max', along: 'length', alongFrom: 'max', station: 6, acrossFrom: 'min', inset: 0.75, long: 1, short: 0.25, depth: 0.5 };
+    const doc0 = stoolDocument();
+    const doc1: SloydDocument = { ...doc0, shapes: doc0.shapes.map((sh) => ({ ...sh, mortises: [M] })) };
+    const prism = (b: Board) => { const f = mortiseFrame(b, b.mortises![0]!); return [...f.mouth, ...f.bottom].map((p) => toWorld(b, { length: p[0], width: p[1], thickness: p[2] })); };
+    const before = new Map(worldParts(doc1).filter((b) => b.mortises).map((b) => [b.id, prism(b)]));
+    expect(before.size).toBe(4);
+    const doc = fit(doc1, seatOf(doc1).id);
+    for (const b of worldParts(doc).filter((x) => x.mortises)) {
+      expect(b.mortises![0]!.station).not.toBe(6);
+      prism(b).forEach((p, i) => p.forEach((v, k) => expect(Math.abs(v - before.get(b.id)![i]![k]!)).toBeLessThan(1e-9)));
+    }
   });
 });

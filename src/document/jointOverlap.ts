@@ -12,7 +12,7 @@
  *
  * Its own leaf, not `jointClear.ts`: that module imports neither zone home (`dovetails.ts`, `boxJoints.ts` import it).
  */
-import type { BandType, Board, CutFrom, Dimension } from './types';
+import type { BandType, Board, CutFrom, Dimension, Mortise } from './types';
 import { notClear, type JointZone } from './jointClear';
 import { dovetailJointZones, dovetailRun } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
@@ -21,20 +21,24 @@ import { dovetailOverlapNote } from './dovetailText';
 import { boxOverlapNote } from './boxJointText';
 import type { OverlapKind } from './cornerText';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
-import { boardHoles, holeTouchesBox } from './holes';
+import { boardHoles, HOLE_EPS, holeTouchesBox } from './holes';
 import { cutRunsThrough, meetsRegion } from './cornerPlan';
 import { mortiseRegion, mortisesOf } from './mortises';
-import type { Mortise } from './types';
+import { DIMENSION_ORDER } from './geometry';
 
 /** A zone with what the store's add-time deciders exempt there (fu 506): `through`, the run depth a cut running straight
  *  through the end along `dim` must pass (`cutRunsThrough`), or null for a lipped front's J strip (no exemption); `own`, the
  *  ids of the joint's own cuts (a finger set's notches). */
 interface NotedZone { z: JointZone; through: number | null; own: readonly string[] }
 
-/** The mortises of `ms` (on part `b`) whose prism's box (`mortiseRegion`, exact for the prism) meets `region` (open, as
- *  `meetsRegion`): a mortise is judged against a joint zone as a hole is (apron tenons spec §6). */
+/** The mortises of `ms` (on part `b`) whose prism's box (`mortiseRegion`, exact for the prism) touches `region`: a mortise
+ *  is judged against a joint zone as a hole is (apron tenons spec §6), CLOSED with `HOLE_EPS` slack (`holeTouchesBox`'s
+ *  test), so a mortise face lying on a zone face touches it. */
 const mortisesIn = (b: Board, ms: readonly Mortise[], region: JointZone['region']): Mortise[] =>
-  ms.filter((m) => meetsRegion(mortiseRegion(b, m), region));
+  ms.filter((m) => {
+    const box = mortiseRegion(b, m);
+    return DIMENSION_ORDER.every((d) => box[d][0] <= region[d][1] + HOLE_EPS && box[d][1] >= region[d][0] - HOLE_EPS);
+  });
 
 /** The hole rows, stock-removing cuts and mortises meeting zone `n` (fu 506; apron tenons spec §6), judged as the store
  *  judges an add (`holesZoneRefusal`: `holeTouchesBox`, and `mortiseZoneHit` for a mortise; `cutZoneRefusal`: `meetsRegion`

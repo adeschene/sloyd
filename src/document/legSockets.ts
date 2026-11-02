@@ -1,4 +1,5 @@
-import type { AngleCut, Board, CutFrom, Dimension, HoleRow, RoundTenon, SloydDocument } from './types';
+import type { AngleCut, Board, CutFrom, Dimension, HoleRow, Mortise, RoundTenon, SloydDocument } from './types';
+import { MORTISE_FIELDS, mortisesOf } from './mortises';
 import type { Units } from '../units/length';
 import type { Vec3 } from './frames';
 import type { Point } from './cuts';
@@ -444,7 +445,9 @@ function sameRowSet(a: readonly HoleRow[], b: readonly HoleRow[], size: Pick<Boa
 
 /** A leg's fitted top (spec §6.1), in its WORLD frame: Level the ends' fields with the top through the seat's top face,
  *  and the leg's tenons with the top one fitted. */
-export interface LegTenonPlan { length: number; position: Vec3; angleCuts: AngleCut[]; holes: HoleRow[]; tenons: RoundTenon[] }
+export interface LegTenonPlan { length: number; position: Vec3; angleCuts: AngleCut[]; holes: HoleRow[]; tenons: RoundTenon[];
+  /** Level the ends' re-anchored mortises (apron tenons spec §6), present only on a mortised leg. */
+  mortises?: Mortise[] }
 
 /** The fields a leg's patch may carry: the plan's, or a Shape mate's own `position` alone. */
 export type LegPatch = Partial<LegTenonPlan>;
@@ -463,7 +466,7 @@ function fitTop(seat: Board, leg: Board, diameter: number, units: Units, name: s
   const under = seat.position[1];
   const lv = levelPlan(leg, units, { topAt: under + seat[face], name });
   if (typeof lv === 'string') return lv;
-  const nb: Board = { ...leg, length: lv.length, position: lv.position, angleCuts: lv.angleCuts, holes: lv.holes };
+  const nb: Board = { ...leg, length: lv.length, position: lv.position, angleCuts: lv.angleCuts, holes: lv.holes, ...(lv.mortises ? { mortises: lv.mortises } : {}) };
   const uy = partAxis(nb).u[1];
   const ls = Math.min(...[[0, 0], [nb.width, 0], [0, nb.thickness], [nb.width, nb.thickness]]
     .map(([w, t]) => (under - toWorld(nb, { length: 0, width: w!, thickness: t! })[1]) / uy));
@@ -501,8 +504,16 @@ const sameTenons = (a: readonly RoundTenon[], b: readonly RoundTenon[]) => a.len
 function changesNothing(w: Board, p: LegTenonPlan): boolean {
   return near(p.length, w.length) && p.position.every((v, i) => near(v, w.position[i]!))
     && sameCuts(p.angleCuts, w.angleCuts, w) && (p.holes === w.holes || sameRowSet(p.holes, w.holes, w))
-    && sameTenons(p.tenons, tenonsOf(w)) && p.tenons.every((t, i) => t.id === tenonsOf(w)[i]!.id);
+    && sameTenons(p.tenons, tenonsOf(w)) && p.tenons.every((t, i) => t.id === tenonsOf(w)[i]!.id)
+    && sameMortiseList(p.mortises ?? [], mortisesOf(w));
 }
+
+/** Two mortise lists the same to 1e-9 (apron tenons spec §6): every field equal, the numbers within EPS, ids ignored. */
+const sameMortiseList = (a: readonly Mortise[], b: readonly Mortise[]) => a.length === b.length
+  && a.every((m, i) => { const n = b[i]!; return (Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[]).every((k) => {
+    const x = m[k]; const y = n[k];
+    return typeof x === 'number' && typeof y === 'number' ? near(x, y) : x === y;
+  }); });
 
 /** What world part `w`'s plan would STORE (`mapWorld`, lowered through every turn and mirror on its path and a mirrored
  *  Shape user's own flag, inv 46): the Shape's fields, or the stored part's; and the stored part's own position (a Shape
@@ -515,7 +526,7 @@ function storedFit(doc: SloydDocument, w: Board, p: LegTenonPlan): StoredFit {
 }
 
 /** The shared fields a fit stores (a Shape's, or a stored part's), and the stored part's own position and storage key. */
-interface StoredFit { b: Pick<Board, Dimension | 'angleCuts' | 'holes' | 'tenons'>; key: string; position: Vec3 }
+interface StoredFit { b: Pick<Board, Dimension | 'angleCuts' | 'holes' | 'tenons' | 'mortises'>; key: string; position: Vec3 }
 
 /** Two copies' fits agree in the shared frame, to 1e-9: length, end cuts, holes and tenons (ids ignored), and, for
  *  placements of ONE stored part (a plain part or a Shape user: the same storage key), the stored position. Reachable for
@@ -525,7 +536,8 @@ function sameStoredFit(x: StoredFit, y: StoredFit): boolean {
   const a = x.b;
   const b = y.b;
   return near(a.length, b.length) && sameCuts(a.angleCuts, b.angleCuts, a) && sameRowSet(a.holes, b.holes, a)
-    && sameTenons(tenonsOf(a), tenonsOf(b)) && (x.key !== y.key || x.position.every((v, i) => near(v, y.position[i]!)));
+    && sameTenons(tenonsOf(a), tenonsOf(b)) && sameMortiseList(mortisesOf(a), mortisesOf(b))
+    && (x.key !== y.key || x.position.every((v, i) => near(v, y.position[i]!)));
 }
 
 /**

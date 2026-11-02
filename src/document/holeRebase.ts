@@ -1,4 +1,4 @@
-import type { Board, CutFrom, Dimension, HoleRow } from './types';
+import type { Board, CutFrom, Dimension, HoleRow, Mortise } from './types';
 import { acrossOf, isTilted } from './holeTilt';
 import { headProblem } from './holes';
 
@@ -66,4 +66,49 @@ export function levelEndHoles(rows: HoleRow[], eF: number, eT: number, _board: B
 export function storableRow(r: HoleRow): boolean {
   return r.station >= 0 && r.inset >= 0 && (r.depth === 'through' || r.depth > 0)
     && headProblem(r) === null;
+}
+
+/**
+ * Mortises re-anchored when a part's end moves (apron tenons spec §6: a mortised leg keeps its mortises as it keeps hole
+ * rows). A mortise is placed as a hole row is — its axis crosses its face at `station` along `along` and `inset` across, its
+ * direction `bitVector` of the same flags and slopes (`holeTilt.ts`) — so the rows' rules carry over number for number:
+ * `rebaseMortises` is `rebaseHoles`' rule, `levelEndMortises` is `levelEndHoles`' (a mortise entering a moving end face
+ * deepens along its axis and, tilted, shifts its crossing by `−e` times its slopes; `depth` is measured along the axis, as a
+ * hole's). The section (`long`, `short`, `twist`) is never touched: it is read off the axis and `along`, which do not change.
+ * A mortise nothing moves is the same object; the list is the same array when nothing moves.
+ */
+export function rebaseMortises(ms: readonly Mortise[], d: Dimension, end: CutFrom, amount: number): Mortise[] {
+  const out = ms.map((m) => {
+    const s = m.along === d && m.alongFrom === end ? amount : 0;
+    const q = acrossOf(m) === d && m.acrossFrom === end ? amount : 0;
+    if (s === 0 && q === 0) return m;
+    return { ...m, station: m.station + s, inset: m.inset + q };
+  });
+  return out.every((m, i) => m === ms[i]) ? (ms as Mortise[]) : out;
+}
+
+/** Level the ends' END-FACE rule for mortises (`levelEndHoles`' rule, above): the foot grows by `eF` (length MIN end), the
+ *  top by `eT` (MAX end), every mortise kept where it was in the wood. */
+export function levelEndMortises(ms: readonly Mortise[], eF: number, eT: number): Mortise[] {
+  const at = (f: CutFrom) => (f === 'min' ? eF : eT);
+  const out = ms.map((m) => {
+    if (m.face === 'length') {
+      const e = at(m.from);
+      if (e === 0) return m;
+      const a = m.tiltAlong ?? 0;
+      const c = m.tiltAcross ?? 0;
+      const depth = m.depth + (isTilted(m) ? e * Math.hypot(1, a, c) : e);
+      return { ...m, depth, station: a ? m.station - e * a : m.station, inset: c ? m.inset - e * c : m.inset };
+    }
+    const s = m.along === 'length' ? at(m.alongFrom) : 0;
+    const q = acrossOf(m) === 'length' ? at(m.acrossFrom) : 0;
+    if (s === 0 && q === 0) return m;
+    return { ...m, station: m.station + s, inset: m.inset + q };
+  });
+  return out.every((m, i) => m === ms[i]) ? (ms as Mortise[]) : out;
+}
+
+/** Whether the loader would keep a mortise's re-anchored numbers (`validateMortises`: station and inset ≥ 0, depth > 0). */
+export function storableMortise(m: Mortise): boolean {
+  return m.station >= 0 && m.inset >= 0 && m.depth > 0;
 }

@@ -26,6 +26,7 @@ export function holeFaultText(f: HoleFault, r: HoleRow): string {
     case 'breaks-out': return f.curve ? `hole ${n} runs into ${curveWord(f.curve)}` : `hole ${n} runs past ${edgeName(f.edge!)}`;
     case 'off-flat': return `hole ${n} sits where a cut has removed the wood`;
     case 'meets-hole': return `hole ${n} meets ${f.other!.row === r.id ? `hole ${f.other!.index + 1}` : 'a hole of another row'}`;
+    case 'meets-mortise': return `hole ${n} meets a mortise`;
     case 'too-deep': return r.head && r.depth === 'through' ? `the ${r.head} runs through the ${r.face}` : `the holes are deeper than the ${r.face}`;
     case 'too-shallow': return 'too shallow for its angle';
   }
@@ -38,6 +39,7 @@ export function socketFaultWords(f: HoleFault): string {
     case 'breaks-out': return f.curve ? `run into ${curveWord(f.curve)}` : `run past ${edgeName(f.edge!)}`;
     case 'off-flat': return 'sit where a cut has removed the wood';
     case 'meets-hole': return 'meet another hole';
+    case 'meets-mortise': return 'meet a mortise';
     case 'too-deep': return 'run deeper than the part';
     case 'too-shallow': return 'be too shallow for its angle';
   }

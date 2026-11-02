@@ -1,5 +1,7 @@
 import { createBoard } from './document';
-import type { BandType, Board, Dimension, Mortise, Posture, RoundTenon } from './types';
+import type { BandType, Board, Dimension, HoleRow, Mortise, Posture, RoundTenon } from './types';
+import { holeFaults } from './holeFaults';
+import { holeFaultText, socketFaultWords } from './holeText';
 import type { V3 } from './angleCuts';
 import { chiralPart } from './turnFixtures';
 import { tenonFaults } from './roundTenons';
@@ -294,5 +296,30 @@ describe('mortiseFaults (apron tenons spec §3.4)', () => {
       expect(f[0], k).toBe('size');
     }
     expect(mortiseFaults(post(), { ...sq, station: Number.POSITIVE_INFINITY })).toEqual(['size']);
+  });
+});
+
+describe('holeFaults faults a bore meeting a mortise (apron tenons spec §6, inv 50: the ONE strict hole decider)', () => {
+  // A 1.5" leg, 28 long; a 1/4" x 1-1/2" mortise 1" deep into its +X (width max) face, centred 20 up and on the thickness.
+  const M: Mortise = { id: 'm', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 20, acrossFrom: 'min', inset: 0.75, long: 1.5, short: 0.25, depth: 1 };
+  const leg = createBoard({ name: 'Leg', length: 28, width: 1.5, thickness: 1.5, posture: 'upright', mortises: [M] });
+  /** A 1/4" blind bore `depth` deep into the leg's thickness-min face at `station` up and centred across the width (the
+   *  mortise's thickness span is 0.625–0.875). */
+  const bore = (station: number, depth = 0.75): HoleRow => ({ id: 'h', face: 'thickness', from: 'min', diameter: 0.25, depth, along: 'length', alongFrom: 'min', station, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 });
+  const kinds = (r: HoleRow) => holeFaults({ ...leg, holes: [r] }, r).map((f) => f.kind);
+
+  it('a bore into the mortise\'s prism: `meets-mortise`; one clear of it: no fault; touching meets (conservative)', () => {
+    expect(mortiseFaults(leg, M)).toEqual([]);
+    expect(kinds(bore(20))).toEqual(['meets-mortise']);
+    expect(kinds(bore(10))).toEqual([]);
+    // A bore whose bottom lies exactly on the mortise's side wall touches it; one stopping short does not.
+    expect(kinds(bore(20, 0.625))).toEqual(['meets-mortise']);
+    expect(kinds(bore(20, 0.5))).toEqual([]);
+  });
+
+  it('the words: the cut-list line, a socket\'s verb and the store\'s refusal', () => {
+    const f = holeFaults({ ...leg, holes: [bore(20)] }, bore(20))[0]!;
+    expect(holeFaultText(f, bore(20))).toBe('hole 1 meets a mortise');
+    expect(socketFaultWords(f)).toBe('meet a mortise');
   });
 });

@@ -21,11 +21,10 @@ const overlaps = (a: Region, b: Region) => DIMS.every((d) => Math.min(a[d][1], b
 /** fu 415: how deep into the old wood the growing end's face is probed (a feature only meeting the end). */
 const END_FACE = 1e-6;
 const holeRegions = (b: Board) => b.holes.flatMap((r) => holeInstances(b, r)).map(holeRegion);
-/** Each mortise's board-local box (`mortiseRegion`, exact for its prism), judged as a bore is (apron tenons spec §6). */
-const mortiseRegions = (b: Board) => mortisesOf(b).map((m) => mortiseRegion(b, m));
-/** The bore-like feature a test meets on `b`: its holes first, then its mortises; null when neither. */
-const boreHit = (b: Board, test: (r: Region) => boolean): FeatureWord | null =>
-  holeRegions(b).some(test) ? 'holes' : mortiseRegions(b).some(test) ? 'mortises' : null;
+/** One part's mortise boxes (`mortiseRegion`, exact for each prism), read once per `featureAllowed` call off the part as
+ *  `flatDocument` gave it (apron tenons spec §6): `resizeEnd` does not rebase mortises, so a mid-trial board's own would be
+ *  misplaced by any min-end growth; the trial moves them into its frame by the running shift instead. */
+type MortiseCache = (part: number) => Region[] | null;
 const hasShaped = (b: Board) => b.curves.length > 0 || b.profiles.length > 0;
 
 /** A conflict: the part (a flat-document index) and the feature met. */
@@ -60,7 +59,8 @@ const original = (box: Region, shift: Record<Dimension, number>): Region => {
  *   `board[d]` is the old dimension.
  * - A TRIM conflicts when any bore overlaps the slab it removes (spec §3.4, trimmed ends).
  * MORTISES (apron tenons spec §6) are judged as bores, by their prism's box (`mortiseRegion`), after the holes, word
- * `mortises`. Unreachable from the dialog and `runJoinery` (`joineryRefusal` refuses a mortised part first); kept so the
+ * `mortises` — but on the part as `flatDocument` gave it, moved into the trial's frame by the running min-end shift
+ * (`resizeEnd` rebases holes, never mortises), as curves and bands are. Unreachable from the dialog and `runJoinery` (`joineryRefusal` refuses a mortised part first); kept so the
  * estimate's narrowing and any future caller never cut into one.
  *
  * CURVES AND PROFILES (joinery features P4–P7): judged on the part as `flatDocument` gave it (`shapes`, never a view of a
@@ -93,13 +93,27 @@ const original = (box: Region, shift: Record<Dimension, number>): Region => {
  * trials, and trims only in rabbet units. A new recipe that resizes one end twice in a trial must carry the end's running
  * offset into these tests first.
  */
-function watchFeatures(shapes: ShapeCache, bands: BandCache, kind: TrialKind): { watch: JoinWatch; hit: () => Hit | null } {
+function watchFeatures(shapes: ShapeCache, bands: BandCache, mortises: MortiseCache, kind: TrialKind): { watch: JoinWatch; hit: () => Hit | null } {
   let hit: Hit | null = null;
   const shifts = new Map<number, Record<Dimension, number>>();
   const shiftOf = (part: number) => {
     let s = shifts.get(part);
     if (!s) shifts.set(part, (s = { length: 0, width: 0, thickness: 0 }));
     return s;
+  };
+  /** The bore-like feature a test (in the board's frame as it now stands) meets: its holes (re-anchored by each resize, so
+   *  read off `board`), then its mortises (read off the ORIGINAL part, moved into this frame by the running shift). */
+  const boreHit = (part: number, board: Board, test: (r: Region) => boolean): FeatureWord | null => {
+    if (holeRegions(board).some(test)) return 'holes';
+    const ms = mortises(part);
+    if (!ms) return null;
+    const shift = shiftOf(part);
+    const now = (r: Region): Region => {
+      const out = { ...r };
+      for (const d of DIMS) out[d] = [r[d][0] + shift[d], r[d][1] + shift[d]];
+      return out;
+    };
+    return ms.some((r) => test(now(r))) ? 'mortises' : null;
   };
   const meets = (part: number, box: Region, skip?: (s: Shapes, f: ShapedFeature) => boolean): Hit | null => {
     const s = shapes(part);
@@ -146,20 +160,20 @@ function watchFeatures(shapes: ShapeCache, bands: BandCache, kind: TrialKind): {
     cut(part, board, cut) {
       if (hit !== null) return;
       const box = clippedRegion(board, cut);
-      const bore = boreHit(board, (h) => overlaps(box, h));
+      const bore = boreHit(part, board, (h) => overlaps(box, h));
       if (bore !== null) { hit = { part, word: bore }; return; }
       hit = meets(part, box) ?? bandMeets(part, box);
     },
     resize(part, board, d, end, amount) {
       if (hit !== null) return;
       if (amount > 0) {
-        const bore = boreHit(board, (r) => (end === 'min' ? r[d][0] <= HOLE_EPS : r[d][1] >= board[d] - HOLE_EPS));
+        const bore = boreHit(part, board, (r) => (end === 'min' ? r[d][0] <= HOLE_EPS : r[d][1] >= board[d] - HOLE_EPS));
         if (bore !== null) hit = { part, word: bore };
         else hit = grows(part, board, d, end) ?? bandGrows(part, board, d, end);
       } else {
         const slab: Region = { length: [0, board.length], width: [0, board.width], thickness: [0, board.thickness] };
         slab[d] = end === 'min' ? [0, -amount] : [board[d] + amount, board[d]];
-        const bore = boreHit(board, (r) => overlaps(r, slab));
+        const bore = boreHit(part, board, (r) => overlaps(r, slab));
         if (bore !== null) hit = { part, word: bore };
         else hit = meets(part, slab, (s, f) => runsOutThrough(s.view, f, d, end)) ?? bandTrims(part, slab, d, end);
       }
@@ -192,17 +206,17 @@ function watchFeatures(shapes: ShapeCache, bands: BandCache, kind: TrialKind): {
  * trial meets no feature. Every recipe refusal is decided before it resizes or cuts anything (inv 41), so a joint the trial
  * skips reports nothing; its conflicts are dropped all the same (the ruling: a skipped trial rules nothing out).
  */
-function trial(flat: FlatDocument, sites: readonly Site[], choices: JointChoice[], shapes: ShapeCache, bands: BandCache, kind: TrialKind): Hit | null {
-  const { watch, hit } = watchFeatures(shapes, bands, kind);
+function trial(flat: FlatDocument, sites: readonly Site[], choices: JointChoice[], shapes: ShapeCache, bands: BandCache, mortises: MortiseCache, kind: TrialKind): Hit | null {
+  const { watch, hit } = watchFeatures(shapes, bands, mortises, kind);
   const result = applyJoints(flat, sites as Site[], choices, watch);
   if (choices.every((c) => result.skipped.some((s) => s.site === c.site))) return null;
   return hit();
 }
 
 /** The first conflict over a kind's trials, or null. */
-const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoice[][], kind: TrialKind, shapes: ShapeCache, bands: BandCache): Hit | null => {
+const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoice[][], kind: TrialKind, shapes: ShapeCache, bands: BandCache, mortises: MortiseCache): Hit | null => {
   for (const choices of trials) {
-    const hit = trial(flat, sites, choices, shapes, bands, kind);
+    const hit = trial(flat, sites, choices, shapes, bands, mortises, kind);
     if (hit !== null) return hit;
   }
   return null;
@@ -243,6 +257,12 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     if (!bandCache.has(part)) { const b = flat.boards[part]!; bandCache.set(part, b.bands.length > 0 ? bandRegions(b, flat.bandTypes) : null); }
     return bandCache.get(part)!;
   };
+  // Each part's mortise boxes, likewise read once off the part as flatDocument gave it (apron tenons spec §6).
+  const mortiseCache = new Map<number, Region[] | null>();
+  const mortises: MortiseCache = (part) => {
+    if (!mortiseCache.has(part)) { const b = flat.boards[part]!; mortiseCache.set(part, hasMortises(b) ? mortisesOf(b).map((m) => mortiseRegion(b, m)) : null); }
+    return mortiseCache.get(part)!;
+  };
   const units = new Map<string, Hit | null>();
   const unitKey = (s: Site) => `${s.enter}|${s.axis}|${s.side}`;
   const rabbetUnit = (s: Site): Hit | null => {
@@ -250,7 +270,7 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     if (!units.has(key)) {
       const members = sites.filter((m) => m.allowed.includes('rabbet') && unitKey(m) === key);
       const at = (i: 0 | 1) => members.map((m): JointChoice => ({ site: m.id, joint: 'rabbet', depth: rangesOf(m, flat).rabbetDepth[i] }));
-      units.set(key, firstHit(flat, sites, [at(0), at(1)], 'rabbet', shapes, bands));
+      units.set(key, firstHit(flat, sites, [at(0), at(1)], 'rabbet', shapes, bands, mortises));
     }
     return units.get(key)!;
   };
@@ -261,15 +281,15 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
     const key = unitKey(s);
     if (!laps.has(key)) {
       const members = sites.filter((m) => m.allowed.includes('half-lap') && unitKey(m) === key);
-      laps.set(key, firstHit(flat, sites, [members.map((m): JointChoice => ({ site: m.id, joint: 'half-lap' }))], 'half-lap', shapes, bands));
+      laps.set(key, firstHit(flat, sites, [members.map((m): JointChoice => ({ site: m.id, joint: 'half-lap' }))], 'half-lap', shapes, bands, mortises));
     }
     return laps.get(key)!;
   };
   const conflict = (s: Site, kind: Exclude<JointKind, 'butt'>): Hit | null => {
     const r = rangesOf(s, flat);
     switch (kind) {
-      case 'mortise-tenon': return firstHit(flat, sites, [[{ site: s.id, joint: kind, tenonLength: r.tenonLength[1] }]], kind, shapes, bands);
-      case 'dado': return firstHit(flat, sites, [[{ site: s.id, joint: kind, depth: r.dadoDepth[1] }]], kind, shapes, bands);
+      case 'mortise-tenon': return firstHit(flat, sites, [[{ site: s.id, joint: kind, tenonLength: r.tenonLength[1] }]], kind, shapes, bands, mortises);
+      case 'dado': return firstHit(flat, sites, [[{ site: s.id, joint: kind, depth: r.dadoDepth[1] }]], kind, shapes, bands, mortises);
       case 'stopped-dado': throw new Error('stopped-dado is judged per end (`endHits`)');
       case 'half-lap': return lapUnit(s);
       case 'rabbet': return rabbetUnit(s);
@@ -279,7 +299,7 @@ export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { si
   /** Each stop end's trial alone (in `stopEnds` order): its first conflict, or null when that end clears. */
   const endHits = (s: Site): (Hit | null)[] => {
     const r = rangesOf(s, flat);
-    return s.stopEnds.map((e) => firstHit(flat, sites, [[{ site: s.id, joint: 'stopped-dado', depth: r.dadoDepth[1], stopAt: e, inset: r.inset(e)[0] }]], 'stopped-dado', shapes, bands));
+    return s.stopEnds.map((e) => firstHit(flat, sites, [[{ site: s.id, joint: 'stopped-dado', depth: r.dadoDepth[1], stopAt: e, inset: r.inset(e)[0] }]], 'stopped-dado', shapes, bands, mortises));
   };
 
   const ruledOut: RuledOut[] = [];
