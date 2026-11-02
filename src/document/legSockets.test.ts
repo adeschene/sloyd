@@ -15,7 +15,7 @@ import { toWorld } from './snapPoints';
 import { mapWorld } from './treeEdit';
 import { worldParts } from './tree';
 import { squareStoolDocument, stoolDocument, stoolLegs, stoolSeat } from './stoolFixture';
-import { boreAlongAxis, isSocketOf, legsUnder, legTenonPlan, partAxis, rungSocketRow, socketPlan, socketRow, socketsDisagree, socketTooSteep, staleSocketOf, socketStale, type WorldAxis } from './legSockets';
+import { boreAlongAxis, dowelLegRow, isSocketOf, legsUnder, legTenonPlan, partAxis, rungSocketRow, socketPlan, socketRow, socketsDisagree, socketTooSteep, staleSocketOf, socketStale, type WorldAxis } from './legSockets';
 import { isLevelled } from './levelEnds';
 import { builtTenons, shoulderAt, TENON_STEP, tenonAt } from './roundTenons';
 import { seatedIn, staleTenonOf, tenonJoints } from './tenonJoints';
@@ -1041,5 +1041,46 @@ describe('one bore core (stretchers spec §3.4)', () => {
     const tip: V3 = [0.5 * c, 10 + 0.5 * s, 0.75];
     expect(rungSocketRow(post(), { p: [0, 10, 0.75], u: [c, s, 0] }, [-1, 0, 0], 0.5, tip, TENON_STEP.imperial))
       .toBe(socketTooSteep('Post'));
+  });
+});
+
+describe('dowelLegRow (aprons spec §3.4): a dowel\'s blind bore along its line, its depth exact', () => {
+  it('on a leaning leg (Front right): along the line, the given depth exactly, tilted; its entry and mouth rungSocketRow\'s', () => {
+    const leg = legsOf(squareStoolDocument()).find((b) => b.name === 'Front right')!;
+    const line: WorldAxis = { p: [-5, 13.75, 4.9], u: [1, 0, 0] };
+    const r = dowelLegRow(leg, line, [-1, 0, 0], 3 / 8, 0.53);
+    if (typeof r === 'string') throw new Error(r);
+    const row: HoleRow = { ...r, id: 'd1' };
+    expect(boreAlongAxis(leg, row, line)).toBe(true);
+    expect(row.depth).toBe(0.53);
+    expect([row.count, row.diameter]).toEqual([1, 3 / 8]);
+    expect(row.tiltAlong !== undefined || row.tiltAcross !== undefined).toBe(true);
+    // The same entry and mouth as a rung socket along that line (its depth rounded up, so compared without it).
+    const tip = ends(leg, row)[1];
+    const s = rungSocketRow(leg, line, [-1, 0, 0], 3 / 8, tip, TENON_STEP.imperial);
+    if (typeof s === 'string') throw new Error(s);
+    const { depth: _a, ...restS } = s;
+    const { depth: _b, ...restR } = r;
+    expect(restR).toEqual(restS);
+    // The far end lies `depth` along the bit from the mouth.
+    const [m, f] = ends(leg, row);
+    expect(Math.abs(len(sub(f, m)) - 0.53)).toBeLessThanOrEqual(1e-9);
+  });
+
+  const post = () => createBoard({ name: 'Post', posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [0, 0, 0] });
+
+  it('an unleaned upright leg: square (no tilt key), the depth exactly as given', () => {
+    const r = dowelLegRow(post(), { p: [-5, 10, 0.75], u: [1, 0, 0] }, [-1, 0, 0], 3 / 8, 1 / 3);
+    if (typeof r === 'string') throw new Error(r);
+    expect(Object.keys(r)).not.toContain('tiltAlong');
+    expect(Object.keys(r)).not.toContain('tiltAcross');
+    expect(r.depth).toBe(1 / 3);
+    expect(boreAlongAxis(post(), { ...r, id: 'x' }, { p: [-5, 10, 0.75], u: [1, 0, 0] })).toBe(true);
+  });
+
+  it('a line 50° off the entry face\'s normal: the steep sentence, naming the leg', () => {
+    const c = Math.cos(50 * Math.PI / 180);
+    const s = Math.sin(50 * Math.PI / 180);
+    expect(dowelLegRow(post(), { p: [0, 10, 0.75], u: [c, s, 0] }, [-1, 0, 0], 0.5, 0.5)).toBe(socketTooSteep('Post'));
   });
 });

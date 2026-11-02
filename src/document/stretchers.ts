@@ -48,7 +48,7 @@ export const rungTenon = (u: Units) => (metric(u) ? RUNG_TENON.metric : RUNG_TEN
 
 /** `v` rounded DOWN to the drag grid (`snapStep`; spec §3.3), with `roundUp`'s tolerance so a value a hair under a grid
  *  point keeps it. Metric as `k / 25.4` (snapToGrid's form, so the stored length is what a typed `k` mm gives). */
-function floorToGrid(v: number, units: Units): number {
+export function floorToGrid(v: number, units: Units): number {
   return metric(units) ? Math.floor(v * 25.4 + EPS) / 25.4 : Math.floor(v / snapStep(units) + EPS) * snapStep(units);
 }
 
@@ -268,8 +268,10 @@ function holderOf(world: readonly Board[], leg: Board, r: HoleRow, except: strin
 }
 
 /** The checks on the two legs before any geometry, in order (spec Amended S1, §3.2): a leg leaning TURNED with a non-zero
- *  twist (first), the legs' container, a leg reached through a mirrored instance. Add stretcher and Fit again share them. */
-function legRefusal(doc: SloydDocument, legs: readonly [Board, Board], nameOf: (b: Board) => string): string | null {
+ *  twist (first), the legs' container, a leg reached through a mirrored instance (`mirrored`: the stretcher's sentence by
+ *  default; an apron passes its own, aprons spec §3.1). Add stretcher, Fit again and Add apron share them. */
+export function legRefusal(doc: SloydDocument, legs: readonly [Board, Board], nameOf: (b: Board) => string,
+  mirrored: (leg: string) => string = stretcherMirrored): string | null {
   // A leg leaning TURNED with a non-zero twist is turned about its length (spec Amended S1): checked first.
   const turned = legs.find(turnedLeg);
   if (turned) return stretcherTurnedLeg(nameOf(turned));
@@ -277,7 +279,7 @@ function legRefusal(doc: SloydDocument, legs: readonly [Board, Board], nameOf: (
   if (parentPath(legs[1].id) !== container) return STRETCHER_CONTAINERS;
   // "Reached through a mirrored instance": any instance on the chain, not the parity (two mirrors are still mirrors).
   const throughMirror = container === null ? false : (instancesOn(doc, container) ?? []).some((i) => i.mirrored === true);
-  if (throughMirror) return stretcherMirrored(nameOf(legs[0]));
+  if (throughMirror) return mirrored(nameOf(legs[0]));
   return null;
 }
 
@@ -339,7 +341,7 @@ function socketFor(leg: Board, line: RungLine, atStart: boolean, diameter: numbe
 
 /** The storage target a world part's holes are written to (a Shape, inv 45, or the stored part every placement of a
  *  definition shares). */
-const holesKey = (doc: SloydDocument, b: Board) => (b.shape !== undefined ? `shape:${b.shape}` : `part:${storageKey(doc, b.id) ?? b.id}`);
+export const holesKey = (doc: SloydDocument, b: Board) => (b.shape !== undefined ? `shape:${b.shape}` : `part:${storageKey(doc, b.id) ?? b.id}`);
 
 function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height: number; size: number; diameter: number }):
   StretcherPlan | Refusal {

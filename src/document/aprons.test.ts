@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AngleCut, Board, SloydDocument } from './types';
+import type { AngleCut, Board, Definition, HoleRow, Instance, SloydDocument } from './types';
 import type { Units } from '../units/length';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
 import { boardExtents } from './geometry';
@@ -12,12 +12,21 @@ import { partGeometry } from './bodies';
 import { worldBodies } from './drawing';
 import { fromWorld, toWorld } from './snapPoints';
 import { depthAtCross, mirrorAngleCut } from './angleCuts';
-import { worldParts } from './tree';
+import { displayNames, worldParts } from './tree';
+import { mapWorld } from './treeEdit';
+import { holeInstances } from './holes';
+import { cutEntry, holeFaults } from './holeFaults';
+import { dowelJoints } from './dowelJoints';
+import { checkDesign, type DesignLimits } from './designCheck';
+import { boreAlongAxis } from './legSockets';
 import { squareStoolDocument } from './stoolFixture';
 import { rungLine } from './stretchers';
 import { STRETCHER_NOT_SQUARE } from './stretcherText';
-import { apronFrame, type ApronFrame } from './aprons';
-import { APRON_NOT_SQUARE, apronEndTooSteep, apronOutOfReach } from './apronText';
+import { apronFrame, apronPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan } from './aprons';
+import {
+  APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronDifferentHoles, apronEndTooSteep, apronLegBoreFaulted,
+  apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurnedLeg,
+} from './apronText';
 
 type V3 = [number, number, number];
 const IN: Units = { display: 'imperial-fractional', precision: 16 };
@@ -116,6 +125,17 @@ function expectSeated(f: ApronFrame, legs: readonly [Board, Board], o = O) {
     for (const p of cutFacePoints(apron, cutAt(f, end))) expect(Math.abs(entryPlaneDistance(leg, other, ym, p))).toBeLessThanOrEqual(1e-9);
     // The centre line's end point, too, lies on that face.
     expect(Math.abs(entryPlaneDistance(leg, other, ym, f.ends[i]))).toBeLessThanOrEqual(1e-9);
+  }
+  // No short end (Task 4 review): the apron's extreme vertex along the run at each end (its long point) lies on that end's
+  // leg's entry plane, so no gap stands between an end and its leg.
+  const verts = apronVerts(apron);
+  for (const i of [0, 1] as const) {
+    const leg = legs[f.legOf[i]]!;
+    const other = legs[1 - f.legOf[i]]!;
+    const low = f.ends[i][f.axis] < f.ends[1 - i][f.axis];
+    const run = verts.map((v) => v[f.axis]);
+    const extreme = verts[run.indexOf(low ? Math.min(...run) : Math.max(...run))]!;
+    expect(Math.abs(entryPlaneDistance(leg, other, ym, extreme))).toBeLessThanOrEqual(1e-9);
   }
   for (const v of apronVerts(apron)) for (const leg of legs) expect(insideLeg(leg, v)).toBe(false);
 }
@@ -331,5 +351,263 @@ describe('end too steep', () => {
 
   it('a leg whose face crosses the apron steeper than 1 in 1 refuses', () => {
     expect(apronFrame(twisted, post, o, IN)).toBe(apronEndTooSteep('Twisted'));
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The add plan (Task 5): dowels, default depths, stagger, linked reuse.
+
+const NO_LIMITS: DesignLimits = { width: null, depth: null, height: null, maxParts: 100 };
+const violations = (doc: SloydDocument) => checkDesign(flatDocument(doc), NO_LIMITS).map((v) => `${v.kind}:${v.parts.join(',')}`);
+const pairOf = (doc: SloydDocument, a: string, b: string): [string, string] =>
+  [worldParts(doc).find((x) => x.name === a)!.id, worldParts(doc).find((x) => x.name === b)!.id];
+/** The stool's defaults: Top 16 (the legs' levelled tops), 3 x 3/4, two 3/8" dowels, Depth in leg 1/2" (`defaultLegDepth`,
+ *  pinned below), Depth in apron 1". */
+const D: ApronOptions = { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 0.5, apronDepth: 1 };
+
+function planOf(doc: SloydDocument, legIds: [string, string], o: ApronOptions = D): ApronPlan {
+  const p = apronPlan(doc, legIds, o);
+  if (typeof p === 'string') throw new Error(p);
+  return p;
+}
+
+/** The plan applied by hand (Task 7's store does this): the apron into the root, each leg's holes through `mapWorld`. */
+function applyPlan(doc: SloydDocument, p: ApronPlan): SloydDocument {
+  let out: SloydDocument = { ...doc, boards: [...doc.boards, p.apron] };
+  for (const e of p.legs) out = mapWorld(out, (w) => w.map((b) => (b.id === e.id ? { ...b, holes: e.holes } : b)));
+  return out;
+}
+const add = (doc: SloydDocument, a: string, b: string, o: ApronOptions = D) => applyPlan(doc, planOf(doc, pairOf(doc, a, b), o));
+const holeCounts = (doc: SloydDocument) => Object.fromEntries(worldParts(doc).filter((b) => b.posture === 'upright').map((b) => [b.name, b.holes.length]));
+const inWood = (b: Board, r: HoleRow) => (r.depth as number) - (cutEntry(b, holeInstances(b, r)[0]!)?.run ?? 0);
+const allClear = (doc: SloydDocument) => worldParts(doc).every((b) => b.holes.every((r) => holeFaults(b, r, { camPairs: false }).length === 0));
+
+describe('apronPlan on the square stool', () => {
+  const doc = squareStoolDocument();
+  const front = pairOf(doc, 'Front right', 'Front left');
+
+  it('the defaults: Top 16 (a flush top); defaultLegDepth 1/2" for every pair (pinned)', () => {
+    expect(defaultTop(doc, front)).toBe(16);
+    const o = { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8 };
+    expect(defaultLegDepth(doc, front, o)).toBe(0.5);
+    expect(defaultLegDepth(doc, pairOf(doc, 'Front right', 'Back right'), o)).toBe(0.5);
+  });
+
+  it('the front apron at the defaults: 2 rows per end, each leg 2 rows, in-wood depth 1, every row fault-free', () => {
+    const p = planOf(doc, front);
+    expect([p.apron.name, p.apron.posture, p.apron.rotation, p.apron.grain, p.container, p.stagger]).toEqual(['Apron', 'on-edge', 0, 'length', null, 0]);
+    expect(p.apron.angleCuts).toHaveLength(2);
+    expect(p.apron.holes).toHaveLength(4);
+    expect(p.apron.holes.map((r) => [r.count, r.face, r.from])).toEqual([[1, 'length', 'min'], [1, 'length', 'min'], [1, 'length', 'max'], [1, 'length', 'max']]);
+    for (const r of p.apron.holes) {
+      expect(cutEntry(p.apron, holeInstances(p.apron, r)[0]!)).not.toBeNull();
+      expect(Math.abs(inWood(p.apron, r) - 1)).toBeLessThanOrEqual(1e-9);
+      expect(holeFaults(p.apron, r)).toEqual([]);
+      expect(Object.keys(r)).not.toContain('tiltAlong');
+    }
+    // Stations: 3/4" and 2-1/4" down from the top (world Y 15.25 and 13.75), on the apron's centre plane.
+    expect(p.legs).toHaveLength(2);
+    const before = new Map(worldParts(doc).map((b) => [b.id, b.holes.length]));
+    for (const l of p.legs) {
+      expect(l.holes.length - before.get(l.id)!).toBe(2);
+      const leg = worldParts(doc).find((b) => b.id === l.id)!;
+      for (const r of l.holes) {
+        expect(r.depth).toBe(0.5);
+        expect(holeFaults({ ...leg, holes: l.holes }, r, { camPairs: false })).toEqual([]);
+      }
+    }
+    const after = applyPlan(doc, p);
+    const flat = flatDocument(after);
+    expect(dowelJoints(flat)).toHaveLength(2);
+    expect(violations(after)).toEqual([]);
+  });
+
+  it('the material is the legs\' when they share one', () => {
+    expect(planOf(doc, front).apron.material).toBe(worldParts(doc)[0]!.material);
+  });
+
+  it('the link: the front apron\'s leg rows appear on Back left and Back right, and the notes name them', () => {
+    const p = planOf(doc, front);
+    expect(p.notes).toEqual([apronLinkNote('Back left'), apronLinkNote('Back right')]);
+    expect(holeCounts(applyPlan(doc, p))).toEqual({ 'Front right': 2, 'Front left': 2, 'Back left': 2, 'Back right': 2 });
+  });
+
+  it('all four aprons at the defaults (Review Focus 1): reuse, the corners clear, 8 dowel joints, the check clean', () => {
+    let d = add(doc, 'Front right', 'Front left');
+    // The back apron REUSES the rows the link gave Back left and Back right.
+    const back = planOf(d, pairOf(d, 'Back left', 'Back right'));
+    expect([back.apron.name, back.stagger, back.notes]).toEqual(['Apron (1)', 0, []]);
+    d = applyPlan(d, back);
+    expect(holeCounts(d)).toEqual({ 'Front right': 2, 'Front left': 2, 'Back left': 2, 'Back right': 2 });
+    // The side aprons: the corners clear at defaultLegDepth only after a stagger (PINNED: 5/16" up; at stagger 0 the bottom
+    // dowel's bore meets the front apron's in Front right, their axes 0.188" apart — the lean carries one toward the other).
+    const right = planOf(d, pairOf(d, 'Front right', 'Back right'));
+    expect([right.apron.rotation, right.stagger]).toEqual([90, 5 / 16]);
+    d = applyPlan(d, right);
+    const left = planOf(d, pairOf(d, 'Front left', 'Back left'));
+    expect([left.stagger, left.notes]).toEqual([5 / 16, []]);
+    d = applyPlan(d, left);
+    expect(holeCounts(d)).toEqual({ 'Front right': 4, 'Front left': 4, 'Back left': 4, 'Back right': 4 });
+    const aprons = worldParts(d).filter((b) => b.name.startsWith('Apron'));
+    expect(aprons).toHaveLength(4);
+    // Every apron bore is square (turned 0 or 90 alike): no tilt key.
+    for (const r of aprons.flatMap((b) => b.holes)) expect(['tiltAlong', 'tiltAcross'].filter((x) => x in r)).toEqual([]);
+    expect(allClear(d)).toBe(true);
+    expect(dowelJoints(flatDocument(d))).toHaveLength(8);
+    expect(violations(d)).toEqual([]);
+  });
+
+  it('a typed Depth in leg of 1" for the side apron with the front apron present: the stagger moves the stations (PINNED 3/8"), fault-free', () => {
+    const d = add(doc, 'Front right', 'Front left');
+    const p = planOf(d, pairOf(d, 'Front right', 'Back right'), { ...D, legDepth: 1 });
+    expect(p.stagger).toBe(3 / 8);
+    expect(allClear(applyPlan(d, p))).toBe(true);
+  });
+
+  it('every shift meets (both aprons 1" into the leg): the leg-fault sentence', () => {
+    const d = add(doc, 'Front right', 'Front left', { ...D, legDepth: 1 });
+    expect(apronPlan(d, pairOf(d, 'Front right', 'Back right'), { ...D, legDepth: 1 }))
+      .toBe(apronLegBoreFaulted('Front right', 'meet another hole'));
+  });
+
+  it('the same pair again at the same top: taken, naming the first apron', () => {
+    const d = add(doc, 'Front right', 'Front left');
+    expect(apronPlan(d, pairOf(d, 'Front right', 'Front left'), D)).toBe(apronTaken('Apron'));
+  });
+
+  it('4 dowels of 3/8" in a 1" wide apron: too few', () => {
+    expect(apronPlan(doc, front, { ...D, top: 12, width: 1, dowels: 4 })).toBe(APRON_TOO_FEW);
+    // Exactly d from each face fits: 2 dowels of 3/8 in 1-1/2", one shift only (0).
+    expect(planOf(doc, front, { ...D, top: 12, width: 1.5 }).stagger).toBe(0);
+  });
+
+  it('a leg bore past the part: the leg-fault sentence with its words, naming the min end\'s leg', () => {
+    const r = apronPlan(doc, front, { ...D, legDepth: 3 });
+    expect(r).toMatch(/^Front left's dowel holes would .* — choose a different height, or smaller dowels\.$/);
+    expect(r).not.toBe(apronLegBoreFaulted('Front left', 'meet another hole'));
+  });
+
+  it('not positive, checked first', () => {
+    for (const bad of [{ width: 0 }, { thickness: -1 }, { top: Number.NaN }, { diameter: 0 }, { legDepth: 0 }, { apronDepth: Infinity },
+      { dowels: 0 }, { dowels: 1.5 }]) {
+      expect(apronPlan(doc, front, { ...D, top: 99, ...bad })).toBe(APRON_SIZE_POSITIVE);
+    }
+  });
+
+  it('the frame\'s refusals pass through', () => {
+    expect(apronPlan(doc, front, { ...D, top: 16.01 })).toBe(apronOutOfReach('Front right'));
+  });
+
+  it('a kept offset and stagger: used as given', () => {
+    const p = planOf(doc, front);
+    const k = apronPlan(doc, front, D, { offset: 0.1, stagger: 1 / 8 });
+    if (typeof k === 'string') throw new Error(k);
+    expect(k.stagger).toBe(1 / 8);
+    expect(Math.abs(k.apron.position[2] - (p.apron.position[2] + 0.1))).toBeLessThanOrEqual(1e-12);
+  });
+});
+
+/** Two unleaned upright 1.5" posts, axes 12" apart along X (Review Focus 3). */
+const post = (id: string, name: string, x: number, o: Partial<Board> = {}) =>
+  createBoard({ id, name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, -0.75], ...o });
+const postsDoc = () => migrateDocument({ ...createDocument('Posts'), boards: [post('a', 'Post A', -6), post('b', 'Post B', 6)] });
+
+describe('apronPlan between unleaned posts (Review Focus 3)', () => {
+  it('square ends, square leg bores (no tilt key), the apron bores\' stored depth the Depth in apron exactly; the check clean', () => {
+    const doc = postsDoc();
+    const p = planOf(doc, ['a', 'b'], { ...D, top: 20 });
+    expect(p.apron.angleCuts).toEqual([]);
+    for (const r of p.apron.holes) expect(r.depth).toBe(1);
+    for (const l of p.legs) for (const r of l.holes) {
+      expect(Object.keys(r)).not.toContain('tiltAlong');
+      expect(Object.keys(r)).not.toContain('tiltAcross');
+      expect(r.depth).toBe(0.5);
+    }
+    const after = applyPlan(doc, p);
+    expect(dowelJoints(flatDocument(after))).toHaveLength(2);
+    expect(violations(after)).toEqual([]);
+  });
+
+  it('a different bore already on a dowel\'s line (a 1/2" one where the 3/8" goes): different holes', () => {
+    const doc = postsDoc();
+    const half = applyPlan(doc, planOf(doc, ['a', 'b'], { ...D, top: 20, diameter: 0.5 }));
+    const bored = { ...half, boards: half.boards.filter((b) => !b.name.startsWith('Apron')) };
+    const line = { p: [0, 19.25, 0] as V3, u: [1, 0, 0] as V3 };
+    expect(worldParts(bored).find((b) => b.id === 'a')!.holes.some((r) => boreAlongAxis(worldParts(bored)[0]!, r, line))).toBe(true);
+    expect(apronPlan(bored, ['a', 'b'], { ...D, top: 20 })).toBe(apronDifferentHoles('Post A'));
+  });
+
+  it('legs that do not share a material: the project default', () => {
+    const doc = migrateDocument({ ...createDocument('Posts'), boards: [post('a', 'Post A', -6, { material: 'walnut' }), post('b', 'Post B', 6)] });
+    expect(planOf(doc, ['a', 'b'], { ...D, top: 20 }).apron.material).toBe(createBoard().material);
+  });
+
+  it('the name is unique among the legs\' container\'s siblings (inv 8)', () => {
+    const doc = migrateDocument({ ...createDocument('Posts'), boards: [post('a', 'Post A', -6), post('b', 'Post B', 6),
+      createBoard({ id: 'x', name: 'Apron', position: [0, 0, 20] })] });
+    expect(planOf(doc, ['a', 'b'], { ...D, top: 20 }).apron.name).toBe('Apron (1)');
+  });
+});
+
+describe('apronPlan: the legs\' checks (the stretchers\' legRefusal), in order', () => {
+  const turned = (c: number): Partial<Board> => {
+    const x = slopeOf(12);
+    const z = slopeOf(8);
+    return { lean: { x: c < 0 ? -x : x, z, face: chooseFace(createBoard({ posture: 'upright' }), x, z) } };
+  };
+
+  it('a turned leg first: before the container refusal', () => {
+    const d: Definition = { id: 'd', boards: [post('b', 'Post B', 0)], instances: [], hardware: [] };
+    const two = migrateDocument({ ...createDocument('Two'), boards: [post('a', 'Post A', -6, turned(-6))],
+      instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [6, 0, 0], rotation: 0 }], definitions: [d] });
+    expect(apronPlan(two, ['a', 'i/b'], { ...D, top: 20 })).toBe(apronTurnedLeg('Post A'));
+  });
+
+  it('legs in two assemblies: the container sentence', () => {
+    const d: Definition = { id: 'd', boards: [post('b', 'Post B', 0)], instances: [], hardware: [] };
+    const i: Instance = { id: 'i', name: 'Frame', definition: 'd', position: [6, 0, 0], rotation: 0 };
+    const doc = migrateDocument({ ...createDocument('Two'), boards: [post('a', 'Post A', -6)], instances: [i], definitions: [d] });
+    expect(apronPlan(doc, ['a', 'i/b'], { ...D, top: 20 })).toBe(APRON_CONTAINERS);
+  });
+
+  it('a leg inside a mirrored copy: the apron\'s mirrored-copy sentence (a plain copy plans)', () => {
+    const d: Definition = { id: 'd', boards: [post('a', 'Post A', -6), post('b', 'Post B', 6)], instances: [], hardware: [] };
+    const mk = (mirrored: boolean): SloydDocument => migrateDocument({ ...createDocument('Mirror'), definitions: [d],
+      instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [0, 0, 0], rotation: 0, ...(mirrored ? { mirrored: true } : {}) }] });
+    const plain = planOf(mk(false), ['i/a', 'i/b'], { ...D, top: 20 });
+    expect(plain.container).toBe('i');
+    const doc = mk(true);
+    expect(apronPlan(doc, ['i/a', 'i/b'], { ...D, top: 20 })).toBe(apronMirrored(displayNames(doc).get('i/a')!));
+  });
+});
+
+describe('apronPlan: a leg bore past the tilt bound', () => {
+  it('legs splayed 46° in the apron\'s plane: the steep sentence, naming the leg (44° plans)', () => {
+    const mk = (deg: number) => {
+      const x = slopeOf(deg);
+      const leg = (id: string, name: string, c: number, sx: number) => createBoard({ id, name, posture: 'upright', length: 30, width: 1.5,
+        thickness: 1.5, position: [c - 0.75, 0, -0.75], lean: { x: sx, z: 0, face: chooseFace(createBoard({ posture: 'upright' }), sx, 0) } });
+      return { ...createDocument('Splay'), boards: [leg('a', 'A', -20, -x), leg('b', 'B', 20, x)] } as SloydDocument;
+    };
+    expect(typeof apronPlan(mk(44), ['a', 'b'], { ...D, top: 22 })).toBe('object');
+    expect(apronPlan(mk(46), ['a', 'b'], { ...D, top: 22 })).toBe(apronTooSteep('A'));
+  });
+});
+
+describe('apronPlan in a metric project (Review Focus 2)', () => {
+  const doc: SloydDocument = { ...squareStoolDocument(), units: MM };
+  const front = pairOf(doc, 'Front right', 'Front left');
+  const wholeMm = (v: number) => Math.abs(v * 25.4 - Math.round(v * 25.4)) <= 1e-9;
+
+  it('Top\'s default on the 1 mm grid (406 mm under the 16" tops); Depth in leg in whole mm; the bores\' depths in whole mm', () => {
+    const top = defaultTop(doc, front);
+    expect(top).toBe(406 / 25.4);
+    const o = { top, width: 75 / 25.4, thickness: 19 / 25.4, dowels: 2, diameter: 10 / 25.4 };
+    const legDepth = defaultLegDepth(doc, front, o);
+    expect(wholeMm(legDepth)).toBe(true);
+    expect(legDepth).toBe(Math.round(legDepth * 25.4) / 25.4);
+    const p = planOf(doc, front, { ...o, legDepth, apronDepth: 25 / 25.4 });
+    for (const l of p.legs) for (const r of l.holes) expect(wholeMm(r.depth as number)).toBe(true);
+    for (const r of p.apron.holes) expect(Math.abs(inWood(p.apron, r) - 25 / 25.4)).toBeLessThanOrEqual(1e-9);
   });
 });
