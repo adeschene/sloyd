@@ -15,6 +15,7 @@ import { builtPath } from './profilePath';
 import { faceCover, twinFaces } from './seams';
 import { sweptSmoothPair } from './sweptEdges';
 import { builtRectTenons, rectTenonValues, shoulderPlane, tenonHalfSpaces } from './rectTenons';
+import { mortiseShapes, mortiseValues, type MortiseShape } from './mortises';
 
 /** Inches. Below any bench precision, above float drift on part-sized numbers. */
 export const BODY_EPS = 1e-9;
@@ -1293,6 +1294,8 @@ export interface PartGeometry {
   readonly edges: readonly Segment[];
   /** Every row's instances (holes spec §3.1); bodies stay hole-free. */
   readonly holes: readonly Hole[];
+  /** Every drawn mortise's shape (apron tenons spec §5.2, `mortiseShapes`); hole-like, so the bodies stay mortise-free (inv 50). */
+  readonly mortises: readonly MortiseShape[];
 }
 
 /** Exact, and distinct for -0, NaN and ±Infinity (JSON would write all of the last three as `null`). */
@@ -1327,8 +1330,11 @@ export function geometryKey(board: Board): string {
   // appended ONLY when one builds, so every other part's key is byte for byte what it was. Built, never stored: whether a
   // tenon builds reads features this key does not (bands, mortises), and a faulted tenon's part IS its plain twin.
   const tenons = builtRectTenons(board);
-  if (tenons.length === 0) return withSwept;
-  return `${withSwept}|rt:${tenons.map((t) => `${JSON.stringify(t.id)}:${rectTenonValues(t)}`).join(';')}`;
+  const withTenons = tenons.length === 0 ? withSwept : `${withSwept}|rt:${tenons.map((t) => `${JSON.stringify(t.id)}:${rectTenonValues(t)}`).join(';')}`;
+  // Mortises (apron tenons spec §5.2): every stored one's id (its shape carries it, PartGeometry.mortises) and values,
+  // appended ONLY when the part has one, so every other part's key is byte for byte what it was.
+  if (!board.mortises || board.mortises.length === 0) return withTenons;
+  return `${withTenons}|mt:${board.mortises.map((m) => `${JSON.stringify(m.id)}:${mortiseValues(m)}`).join(';')}`;
 }
 
 /**
@@ -1354,6 +1360,7 @@ function deepFreeze<T>(o: T): T {
 /** Entries kept. A furniture piece has far fewer distinct part geometries; a drag mints at most one more per frame. */
 export const PART_GEOMETRY_LIMIT = 256;
 const cache = new Map<string, PartGeometry>();
+const NO_MORTISES: readonly MortiseShape[] = Object.freeze([]);
 
 /**
  * THE cached reader of a part's bodies and edges (angle-cuts final review): `boardBodies` and
@@ -1374,10 +1381,12 @@ export function partGeometry(board: Board): PartGeometry {
   }
   const bodies = deepFreeze(boardBodies(board));
   const holes = deepFreeze(withMates(boardHoles(board)));
+  const mortises = board.mortises ? deepFreeze(mortiseShapes(board)) : NO_MORTISES;
   let edges: readonly Segment[] | undefined;
   const entry: PartGeometry = {
     bodies,
     holes,
+    mortises,
     get edges() {
       if (!edges) {
         edges = deepFreeze(edgesOf(board, () => bodies));

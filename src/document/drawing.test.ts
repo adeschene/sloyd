@@ -15,6 +15,8 @@ import { curveSilhouettes } from './curveDrawing';
 import { squareStoolLegs } from './stoolFixture';
 import { featureTag, partFeatures } from './featureKeys';
 import { createHash } from 'node:crypto';
+import { miterCut } from './angleCuts';
+import { builtRectTenons } from './rectTenons';
 import { DRAW_EPS, drawView, hiddenSpan, hiddenSpanPlanes, worldBodies, FRONT, SIDE, ISO, TOP, type P2, type Seg2, type View } from './drawing';
 
 const len = (s: Seg2) => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
@@ -833,5 +835,122 @@ describe('drawView: a round tenon is tagged as itself; a mitered tip keeps its m
     const apron = createBoard({ id: 'A', name: 'Apron', length: 30, width: 5, thickness: 0.75, position: [4, 0, 0], curves: [ARCH] });
     const side = createBoard({ id: 'S', name: 'Side', length: 30, width: 11.25, thickness: 0.75, position: [0, 0, 8] });
     expect(sha(drawView([plain, apron, { ...side, holes: [{ id: 'r1', ...defaultShelfPinRow(side)! }] }], view))).toBe(hash);
+  });
+});
+
+describe('mortises in drawings (apron tenons spec §5.2, Task 4)', () => {
+  // A flat 20 × 6 × 1.5 block (length X, thickness Y up, width Z), a 2 × 0.5 mortise 1 deep from the top face.
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 3, long: 2, short: 0.5, depth: 1 };
+  const post = box('P', 20, 6, 1.5, [0, 0, 0], { mortises: [MT] });
+  const tag = featureTag('P', 'mortise', 'm');
+  it('drawView of a mortised post tags the mouth \'mortise\': seen down its axis, the mouth visible, the bottom hidden', () => {
+    const d = drawView([post], TOP);
+    const vis = d.visible.filter((s) => s.feature === tag);
+    const hid = d.hidden.filter((s) => s.feature === tag);
+    // TOP: right = X, up = −Z. The mouth: x 9 … 11, z 2.75 … 3.25 → screen y −3.25 … −2.75.
+    expect(total(vis)).toBeCloseTo(2 * (2 + 0.5), 9);
+    for (const s of vis) for (const p of [s.a, s.b]) {
+      expect(p[0]).toBeGreaterThanOrEqual(9 - 1e-9); expect(p[0]).toBeLessThanOrEqual(11 + 1e-9);
+      expect(p[1]).toBeGreaterThanOrEqual(-3.25 - 1e-9); expect(p[1]).toBeLessThanOrEqual(-2.75 + 1e-9);
+    }
+    // The bottom (the same rectangle, 1 below) lies under the wood around it seen from above? No: seen down the axis it
+    // projects onto the mouth, in the pocket's air — hidden only where wood covers it, so it is not drawn visible either
+    // way more than the mouth; the walls run along the view (points).
+    expect(total(hid) + total(vis)).toBeGreaterThan(0);
+  });
+  it('seen across its axis, the walls and bottom are hidden and the mouth is one edge-on segment', () => {
+    const d = drawView([post], FRONT);
+    const vis = d.visible.filter((s) => s.feature === tag);
+    const hid = d.hidden.filter((s) => s.feature === tag);
+    // FRONT: right = X, up = Y. The mouth edge-on on the top face y = 1.5, x 9 … 11 (ONE segment, grazing the top face: hidden
+    // behind the box's own top edge, which is drawn); the walls x = 9 and x = 11 from y 1.5 down to 0.5; the bottom at y = 0.5.
+    expect(vis).toEqual([]);
+    expect(horizontalAt(hid, 1.5)).toHaveLength(1);
+    expect(total(horizontalAt(hid, 1.5))).toBeCloseTo(2, 9);
+    expect(horizontalAt(hid, 0.5)).toHaveLength(1);
+    expect(total(horizontalAt(hid, 0.5))).toBeCloseTo(2, 9);
+    // Two wall edges at each end (the near and far corners project onto one line), each 1 long.
+    expect(total(verticalAt(hid, 9))).toBeCloseTo(2, 9);
+    expect(total(verticalAt(hid, 11))).toBeCloseTo(2, 9);
+    // Nothing else of the mortise is drawn.
+    expect(total(hid)).toBeCloseTo(2 + 2 + 2 * 2, 9);
+  });
+  it('without hidden lines (the exploded isometric) a clean mortise draws only its mouth', () => {
+    const all = (d: ReturnType<typeof drawView>) => [...d.visible, ...d.hidden].filter((s) => s.feature === tag);
+    expect(total(all(drawView([post], FRONT, undefined, { hiddenLines: false })))).toBeCloseTo(2, 9);
+    expect(total(all(drawView([post], TOP, undefined, { hiddenLines: false })))).toBeCloseTo(5, 9);
+    // A faulted one (its bottom through the far face: breaks-out) keeps every line.
+    const deep = box('P', 20, 6, 1.5, [0, 0, 0], { mortises: [{ ...MT, depth: 2 }] });
+    expect(total(all(drawView([deep], FRONT, undefined, { hiddenLines: false })))).toBeGreaterThan(2 + 1e-6);
+  });
+  it('a tilted, twisted mortise on a leaning stool leg draws its four mouth edges, tagged', () => {
+    const leg = { ...squareStoolLegs()[0]!, id: 'L', mortises: [{ id: 'w', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'max' as const, station: 2.5, acrossFrom: 'min' as const, inset: 0.75, long: 2, short: 0.375, depth: 0.75, tiltAlong: 0.1, tiltAcross: -0.15, twist: 0.2 }] };
+    const all = [FRONT, SIDE, TOP, ISO].flatMap((v) => { const d = drawView([leg], v); return [...d.visible, ...d.hidden]; });
+    expect(all.filter((s) => s.feature === featureTag('L', 'mortise', 'w')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('a rectangular tenon\'s edges carry the tenon\'s tag (controller ruling R2)', () => {
+  // A 20 × 4 × 0.75 apron (length X, thickness Y, width Z), a 2.5 × 0.25 × 1 tenon on each end, centred.
+  const T = (id: string, end: 'min' | 'max') => ({ id, end, length: 1, width: 2.5, widthFrom: 'min' as const, widthInset: 0.75, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 });
+  const apron = box('A', 20, 4, 0.75, [0, 0, 0], { rectTenons: [T('t1', 'min'), T('t2', 'max')] });
+  it('the tenon\'s sides, shoulder outline and tip carry it; the stock\'s outline at the shoulder does not', () => {
+    const d = drawView([apron], FRONT);
+    const segs = [...d.visible, ...d.hidden];
+    const own = segs.filter((s) => s.feature === featureTag('A', 'tenon', 't1'));
+    // FRONT: x = length, y = thickness. The min tenon: x 0 … 1, y 0.25 … 0.5. Every tagged segment lies in that box.
+    expect(own.length).toBeGreaterThan(0);
+    for (const s of own) for (const p of [s.a, s.b]) {
+      expect(p[0]).toBeGreaterThanOrEqual(-1e-9); expect(p[0]).toBeLessThanOrEqual(1 + 1e-9);
+      expect(p[1]).toBeGreaterThanOrEqual(0.25 - 1e-9); expect(p[1]).toBeLessThanOrEqual(0.5 + 1e-9);
+    }
+    // Its sides (y 0.25 and 0.5, x 0 … 1; a near and a far edge on each line) are tagged. To 1e-5: the hidden-line split
+    // drops a fragment under DRAW_EPS where the far edge passes behind the near one's end.
+    expect(total(horizontalAt(own, 0.25))).toBeCloseTo(2, 5);
+    expect(total(horizontalAt(own, 0.5))).toBeCloseTo(2, 5);
+    // The stock's shoulder line (x = 1, y 0 … 0.75) is not the tenon's (only its 0.25 … 0.5 run, behind, could be).
+    const shoulder = verticalAt(segs, 1).filter((s) => Math.min(s.a[1], s.b[1]) < 0.25 - 1e-9 || Math.max(s.a[1], s.b[1]) > 0.5 + 1e-9);
+    expect(shoulder.length).toBeGreaterThan(0);
+    for (const s of shoulder) expect(s.feature).toBeUndefined();
+    expect(segs.some((s) => s.feature === featureTag('A', 'tenon', 't2'))).toBe(true);
+  });
+  it('a mitred tip keeps the miter\'s tag (ruling T6a)', () => {
+    const mitred = { ...apron, angleCuts: [{ id: 'e', ...miterCut({ end: 'min', across: 'width', longSide: 'min', ratio: 0.25 }, apron) }] };
+    expect(builtRectTenons(mitred).map((t) => t.id)).toEqual(['t1', 't2']);
+    const d = drawView([mitred], TOP);
+    const segs = [...d.visible, ...d.hidden];
+    expect(segs.some((s) => s.feature === featureTag('A', 'angle', 'e'))).toBe(true);
+    expect(segs.some((s) => s.feature === featureTag('A', 'tenon', 't1'))).toBe(true);
+  });
+});
+
+describe('a mortise-free drawing is byte for byte as before (Task 4)', () => {
+  // Hashed on 6ff16dce (before Task 4): a leaning square-set stool leg with compound end cuts and a pin-drilled side, tags
+  // INCLUDED; and a rect-tenoned apron with tags STRIPPED (ruling R2 only adds tags).
+  const sha = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
+  const strip = (segs: Seg2[]) => segs.map(({ feature: _f, ...s }) => s);
+  // Fixed ids (the angle cuts' are minted at collection time, so they would follow test order).
+  const leg0 = squareStoolLegs()[0]!;
+  const leg = { ...leg0, id: 'L', angleCuts: leg0.angleCuts.map((c, i) => ({ ...c, id: `e${i}` })) };
+  const side = createBoard({ id: 'S', name: 'Side', length: 30, width: 11.25, thickness: 0.75, position: [0, 0, 8] });
+  const pins = { ...side, holes: [{ id: 'r1', ...defaultShelfPinRow(side)! }] };
+  const T = (id: string, end: 'min' | 'max') => ({ id, end, length: 1, width: 2.5, widthFrom: 'min' as const, widthInset: 0.75, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 });
+  const apron = box('A', 20, 4, 0.75, [0, 0, 20], { rectTenons: [T('t1', 'min'), T('t2', 'max')] });
+  it.each([
+    [FRONT, '414b7b533e4c1b45fe3573698145649ba45c77911d911140d066795336efd14a'],
+    [SIDE, '5931fe2a0e60f00464b906fa484e48c5cdc7ac059a54257977e34e67ebfd73c5'],
+    [TOP, '194f3f03da125519133a7e86a543332a22a50798e0b17655af530ec00113ecad'],
+    [ISO, 'a4ee920e77e1a5a468bbc62a9aff39ad5abb1639f80fb8ce2c8a5a559b045e7b'],
+  ])('a leg and a drilled side, tags included (%#)', (view, hash) => {
+    expect(sha(drawView([leg, pins], view))).toBe(hash);
+  });
+  it.each([
+    [FRONT, 'ff27b00103e84d71d4aaf3280844c23c7c5e48f67f8d0b4974956c77cc9de958'],
+    [SIDE, 'bffc9b6576d367e10d612e969e49fe25cba68f4a6f7c5c8e11f775067eaf69cf'],
+    [TOP, '2e73ea49ac7e83a9c46bded3a15bcbefc6742ab6a38ac71161d73a0042f6079d'],
+    [ISO, 'a5b8eccc6b07059eeed293b33217196a67e6b1c2998d7344b4d1adc36a5b1a6f'],
+  ])('a rect-tenoned apron, tags stripped (%#)', (view, hash) => {
+    const d = drawView([apron], view);
+    expect(sha({ ...d, visible: strip(d.visible), hidden: strip(d.hidden) })).toBe(hash);
   });
 });

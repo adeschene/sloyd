@@ -2,7 +2,7 @@ import type { BandType, Board, CutFrom, Dimension, Mortise, Region } from './typ
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { acrossOf, bitVector, withinTiltBound } from './holeTilt';
-import { boardHoles, holeEnvelope, HOLE_EPS, type Hole } from './holes';
+import { boardHoles, holeEnvelope, HOLE_EPS, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
 import { stockChecks } from './holeFaults';
 import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
@@ -345,4 +345,109 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
  *  a tenon is the joint's question (`size`, `tilt` and `breaks-out` free), not this list's. */
 export function builtMortises(b: Pick<Board, 'mortises'>): readonly Mortise[] {
   return mortisesOf(b);
+}
+
+/*
+ * ---- The hole-like readers' shape (apron tenons spec §5.2) ----
+ */
+
+/** A drawn mortise, board-local: `mortiseFrame`'s mouth and bottom corners (the SAME arrays), in its order (−long−short,
+ *  +long−short, +long+short, −long+short). What `partGeometry` carries beside the holes; every hole-like reader (the mesh,
+ *  the caps, the drawings, the snaps, the probes) reads it, never the frame again, so face and wall share every vertex. */
+export interface MortiseShape { id: string; mouth: [V3, V3, V3, V3]; bottom: [V3, V3, V3, V3] }
+
+/** Every drawn mortise's shape, in stored order (`builtMortises`: a faulted one is still drawn). One whose prism has no
+ *  finite, positive size (a `size` fault: nothing to draw) is left out. */
+export function mortiseShapes(b: Board): MortiseShape[] {
+  const out: MortiseShape[] = [];
+  for (const m of builtMortises(b)) {
+    if (!(m.long > 0 && m.short > 0 && m.depth > 0) || !finite(m)) continue;
+    const { mouth, bottom } = mortiseFrame(b, m);
+    if (![...mouth, ...bottom].every((p) => p.every(Number.isFinite))) continue;
+    out.push({ id: m.id, mouth, bottom });
+  }
+  return out;
+}
+
+const prisms = new WeakMap<MortiseShape, Plane[]>();
+
+/**
+ * The mortise's prism as half-spaces whose kept sides are its inside, in `holePrism`'s form (holes.ts): the four side planes
+ * (side i through mouth corners i and i+1 and parallel to the axis, exact), then the mouth's cap, then the bottom's — each
+ * cap pushed OUT by PRISM_EPS, so a face lying on the mouth's plane is inside it and `minusPrism` opens it. Memoised per shape.
+ */
+export function mortisePrism(s: MortiseShape): Plane[] {
+  const hit = prisms.get(s);
+  if (hit) return hit;
+  const c: V3 = [0, 0, 0];
+  for (const p of [...s.mouth, ...s.bottom]) for (let i = 0; i < 3; i += 1) c[i] += p[i]! / 8;
+  const axis = unit([s.bottom[0][0] - s.mouth[0][0], s.bottom[0][1] - s.mouth[0][1], s.bottom[0][2] - s.mouth[0][2]]);
+  const inward = (n: V3, p: V3, push: number): Plane => {
+    const u = unit(n);
+    const k = dot(u, c) - dot(u, p) < 0 ? -1 : 1;
+    const nn: V3 = [k * u[0], k * u[1], k * u[2]];
+    return { n: nn, d: -dot(nn, p) + push };
+  };
+  const out: Plane[] = [];
+  for (let i = 0; i < 4; i += 1) {
+    const a = s.mouth[i]!, b = s.mouth[(i + 1) % 4]!;
+    out.push(inward(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], axis), a, 0));
+  }
+  // The caps: the mouth's and the bottom's planes are parallel (the bottom is parallel to the face).
+  const fn = cross([s.mouth[1][0] - s.mouth[0][0], s.mouth[1][1] - s.mouth[0][1], s.mouth[1][2] - s.mouth[0][2]],
+    [s.mouth[3][0] - s.mouth[0][0], s.mouth[3][1] - s.mouth[0][1], s.mouth[3][2] - s.mouth[0][2]]);
+  out.push(inward(fn, s.mouth[0], PRISM_EPS));
+  out.push(inward(fn, s.bottom[0], PRISM_EPS));
+  prisms.set(s, out);
+  return out;
+}
+
+/**
+ * Whether a convex face polygon meets the mortise's prism: holes' `holeTouches` rule (a box reject, then the prism's own
+ * planes as separators), plus the polygon's OWN plane as a separator — a mortise prism carries no bounding box for
+ * `touchesPrism`, and a twisted one's corner can sit outside a neighbouring face's plane while no prism plane separates
+ * them, which would split that face for nothing (T-junctions). Touching (within HOLE_EPS) is meeting.
+ */
+export function mortiseTouches(s: MortiseShape, poly: V3[]): boolean {
+  const corners = [...s.mouth, ...s.bottom];
+  for (let i = 0; i < 3; i += 1) {
+    let lo = Infinity, hi = -Infinity, plo = Infinity, phi = -Infinity;
+    for (const p of corners) { if (p[i]! < lo) lo = p[i]!; if (p[i]! > hi) hi = p[i]!; }
+    for (const p of poly) { if (p[i]! < plo) plo = p[i]!; if (p[i]! > phi) phi = p[i]!; }
+    if (plo > hi + EPS || phi < lo - EPS) return false;
+  }
+  if (poly.length >= 3) {
+    const n = cross([poly[1]![0] - poly[0]![0], poly[1]![1] - poly[0]![1], poly[1]![2] - poly[0]![2]],
+      [poly[2]![0] - poly[0]![0], poly[2]![1] - poly[0]![1], poly[2]![2] - poly[0]![2]]);
+    const l = len(n);
+    if (l > 0) {
+      const u: V3 = [n[0] / l, n[1] / l, n[2] / l];
+      const g = corners.map((p) => dot(u, [p[0] - poly[0]![0], p[1] - poly[0]![1], p[2] - poly[0]![2]]));
+      if (g.every((x) => x > EPS) || g.every((x) => x < -EPS)) return false;
+    }
+  }
+  return prismTouches(mortisePrism(s), poly);
+}
+
+/** "The mouth is air" (holes' `insideHole` rule, spec §5.2): strictly within the section (the walls are wood) and between
+ *  the caps, CLOSED (a point on the mouth's plane over the opening is air). The probes' test (`stockProbe`, line-face hits);
+ *  `insideMortise` is the strict interior. */
+export function inMortiseAir(s: MortiseShape, p: readonly number[]): boolean {
+  const q = mortisePrism(s);
+  const at = (i: number) => q[i]!.n[0] * p[0]! + q[i]!.n[1] * p[1]! + q[i]!.n[2] * p[2]! + q[i]!.d;
+  return at(0) > EPS && at(1) > EPS && at(2) > EPS && at(3) > EPS && at(4) >= -EPS && at(5) >= -EPS;
+}
+
+/** Whether the mortise lies wholly in the stock: no `off-flat` and no `breaks-out` (holes' `holeInStock` rule). A clean one's
+ *  walls and bottom are inside the hole-free bodies, so they are drawn whole and are always hidden on paper. */
+export function mortiseInStock(b: Board, id: string): boolean {
+  const m = mortisesOf(b).find((x) => x.id === id);
+  if (!m) return false;
+  const f = mortiseFaults(b, m);
+  return !f.includes('off-flat') && !f.includes('breaks-out');
+}
+
+/** The prism's board-local box, from its shape (`mortiseRegion`'s, without the frame). */
+export function shapeRegion(s: MortiseShape): Region {
+  return boxOf([...s.mouth, ...s.bottom]);
 }

@@ -136,6 +136,22 @@ export function tenonHalfSpaces(b: Pick<Board, 'width' | 'thickness'>, t: RectTe
   ];
 }
 
+/**
+ * Whether a board-local point lies on a tenon's SURFACE (controller ruling R2, round tenons' `onTenonSurface` for the
+ * rectangular one): on the end's side of the shoulder plane (closed) and on the boundary of its section — inside all four
+ * section sides and on at least one, within `eps`. That holds for the tenon's four sides, its shoulder outline and its tip's
+ * outline; never for the stock's own outline at the shoulder, which lies outside the section (both shoulders are positive:
+ * the `size` fault). `t` must build (`builtRectTenons`).
+ */
+export function onRectTenonSurface(b: Pick<Board, Dimension | 'angleCuts'>, t: RectTenon, p: readonly number[], eps: number): boolean {
+  const sh = shoulderPlane(b, t);
+  if (!sh) return false;
+  const g = (q: Plane) => q.n[0] * p[0]! + q.n[1] * p[1]! + q.n[2] * p[2]! + q.d;
+  if (g(sh) > eps) return false;
+  const sides = tenonHalfSpaces(b, t).map(g);
+  return sides.every((x) => x >= -eps) && sides.some((x) => Math.abs(x) <= eps);
+}
+
 /** The four corners of the part's section, then its centre (the axis): where `length` judges the shoulders (spec §3.4,
  *  as `deepestCorner`; a plane's length coordinate is affine over the section, so its extremes are at corners). */
 const judged = (b: Pick<Board, 'width' | 'thickness'>): [number, number][] =>

@@ -4,7 +4,7 @@ import { partGeometry } from './bodies';
 import { worldBox } from './designCheck';
 import { axisFrame, boardExtents } from './geometry';
 import { toWorld } from './snapPoints';
-import { holeDrawingTagged } from './holeDrawing';
+import { holeDrawingTagged, mortiseDrawingSegments } from './holeDrawing';
 import { angleCutRemovesNothing, keptHalfSpace } from './angleCuts';
 import { featureTag } from './featureKeys';
 import { curveDrawEdges, curveEdgeLifts, ownWoodLift, profileSilhouettes, silhouetteLines } from './curveDrawing';
@@ -14,6 +14,7 @@ import { BAND_SIDES, bandFaults, glueLines, sameSide } from './banding';
 import { faceOutline, sideStretch } from './profilePath';
 import { leanMap, leans } from './lean';
 import { builtTenons, endCutOf, hasTenons, onTenonSurface, tenonHolding, tenonOfViewCurve } from './roundTenons';
+import { builtRectTenons, onRectTenonSurface } from './rectTenons';
 import { builtDovetails, dovetailJRabbetSource, dovetailJStrips, dovetailTagZone, jointLineOf } from './dovetails';
 import { fingerSets, fingerSetZone } from './boxJoints';
 import type { Region } from './types';
@@ -319,18 +320,35 @@ function tenonEdgeTag(b: Board, p: readonly number[], q: readonly number[]): str
   return undefined;
 }
 
+/**
+ * A RECTANGULAR tenon's edge tag (controller ruling R2, as a round tenon's): an edge with both ends on a built rect tenon's
+ * surface (`onRectTenonSurface`: its sides, shoulder outline and tip outline) carries `featureTag(id, 'tenon', t.id)`. A
+ * mitred tip's outline is decided by the caller's angle tag first (ruling T6a). Null for a part without a building one, which
+ * keeps its path exactly.
+ */
+function rectTenonTagger(b: Board): ((p: readonly number[], q: readonly number[]) => string | undefined) | null {
+  if (!b.rectTenons) return null;
+  const built = builtRectTenons(b);
+  if (built.length === 0) return null;
+  return (p, q) => {
+    const t = built.find((x) => onRectTenonSurface(b, x, p, DRAW_EPS) && onRectTenonSurface(b, x, q, DRAW_EPS));
+    return t ? featureTag(b.id, 'tenon', t.id) : undefined;
+  };
+}
+
 function partSegments(b: Board, toward: readonly number[], bandTypes?: readonly BandType[]): Seg3[] {
   const planes = bandPlanes(b, bandTypes);
   const zones = jointZones(b);
   b = geometryBoard(b);
   const leanLift = leanLifts(b, toward);
+  const rectTag = rectTenonTagger(b);
   if (!shapedPart(b)) {
     return partGeometry(b).edges.map(([p, q]) => {
       const lp = local(p);
       const lq = local(q);
       const lift = leanLift?.(lp, lq);
       return withTag(lift ? { A: toWorld(b, p), E: toWorld(b, q), lift } : { A: toWorld(b, p), E: toWorld(b, q) },
-        angleTag(b, lp, lq) ?? (planes.length ? bandTag(planes, lp, lq) : undefined) ?? (zones.length ? zoneTag(zones, lp, lq) : undefined));
+        angleTag(b, lp, lq) ?? rectTag?.(lp, lq) ?? (planes.length ? bandTag(planes, lp, lq) : undefined) ?? (zones.length ? zoneTag(zones, lp, lq) : undefined));
     });
   }
   const W = (p: readonly number[]) => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
@@ -344,7 +362,9 @@ function partSegments(b: Board, toward: readonly number[], bandTypes?: readonly 
     // A round tenon's own edges carry its tag (joint callouts spec §5), decided BEFORE the curve tag; a mitered tip's ring
     // keeps its miter's (ruling T6a). Any other edge: curve, angle cut, band, then a joint's zone (dovetail, box joint).
     const tenon = untagged?.(e.p, e.q) ? tenonHolding(b, e.p, e.q) : null;
+    const rect = rectTag?.(e.p, e.q);
     const tag = untagged?.(e.p, e.q) ? tenonEdgeTag(b, e.p, e.q) ?? (tenon ? featureTag(b.id, 'tenon', tenon.id) : undefined)
+      : rect !== undefined ? angleTag(b, e.p, e.q) ?? rect
       : e.curve ? featureTag(b.id, 'curve', e.curve)
         : angleTag(b, e.p, e.q) ?? (planes.length ? bandTag(planes, e.p, e.q) : undefined) ?? (zones.length ? zoneTag(zones, e.p, e.q) : undefined);
     // A leaning part's edge no outline face lifts (a level cut's face) takes its own-wood lift (splayed legs §6.2).
@@ -455,6 +475,8 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
     const segments: Seg3[] = [
       ...partSegments(b, view.toward, bandTypes),
       ...holeDrawingTagged(b, view.toward, visibleOnly).map(({ A, E, row }) => ({ A, E, feature: featureTag(b.id, 'hole', row) })),
+      // Mortises (apron tenons spec §5.2): a hole-like pass, the same occluders (the mortise-free bodies).
+      ...mortiseDrawingSegments(b, view.toward, visibleOnly).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'mortise', id) })),
       // A round tenon's silhouettes (its round side) carry the tenon's tag, as its edges (joint callouts spec §5).
       ...silhouetteLines(b, view.toward).map(({ curve, ...s }) => {
         const tenon = tenonOfViewCurve(curve);

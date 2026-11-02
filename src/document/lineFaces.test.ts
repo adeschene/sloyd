@@ -183,3 +183,16 @@ describe('sameSnapPoint and face hits', () => {
     expect(sameSnapPoint(p, { ...p, owner: { ...p.owner } })).toBe(true);
   });
 });
+
+describe('lineFaceHits: a mortised part (apron tenons spec §5.2, Task 4)', () => {
+  // A 2 × 0.5 mortise 0.5 deep from the top face (y 0.75), centred at length 12, width 2.75.
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 12, acrossFrom: 'min' as const, inset: 2.75, long: 2, short: 0.5, depth: 0.5 };
+  it('a vertical line down the mouth meets only the bottom face, not the top: the mouth is air', () => {
+    const b = plain({ mortises: [MT] });
+    expect(ats(lineFaceHits(axisLine('y', [12, 0, 2.75]), b))).toEqual([[12, 0, 2.75]]);
+    // Beside the mouth, both faces.
+    expect(ats(lineFaceHits(axisLine('y', [12, 0, 4]), b))).toEqual([[12, 0, 4], [12, 0.75, 4]]);
+    // The same line on a mortise-free part meets both.
+    expect(ats(lineFaceHits(axisLine('y', [12, 0, 2.75]), plain()))).toEqual([[12, 0, 2.75], [12, 0.75, 2.75]]);
+  });
+});

@@ -3,6 +3,7 @@ import { isAnyLine } from './types';
 import { worldBodies, type WorldBody } from './drawing';
 import { partGeometry } from './bodies';
 import { insideHole, type Hole } from './holes';
+import { inMortiseAir, type MortiseShape } from './mortises';
 import { keptBySection, type Section } from './section';
 import { fromWorld, lineDir, type SnapPoint, type Vec3 } from './snapPoints';
 
@@ -68,8 +69,11 @@ function clip(w: WorldBody, at: Vec3, u: Vec3, axis: number): [End, End] | null 
 }
 
 /** A part's world bodies and holes, read once for every line (the candidate list's cost is lines × parts × bodies). */
-interface Prepared { board: Board; bodies: WorldBody[]; holes: readonly Hole[] }
-const prepare = (board: Board): Prepared => ({ board, bodies: worldBodies(board), holes: partGeometry(board).holes });
+interface Prepared { board: Board; bodies: WorldBody[]; holes: readonly Hole[]; mortises: readonly MortiseShape[] }
+const prepare = (board: Board): Prepared => {
+  const g = partGeometry(board);
+  return { board, bodies: worldBodies(board), holes: g.holes, mortises: g.mortises };
+};
 
 function hitsOn(line: AnyLine, p: Prepared): SnapPoint[] {
   const axis: number = line.axis !== undefined ? AXIS_INDEX[line.axis] : -1;
@@ -94,6 +98,8 @@ function hitsOn(line: AnyLine, p: Prepared): SnapPoint[] {
       // Not in a bore: a mouth is air in the drawn mesh. The holes module's own test, pieces and tilted caps included.
       const l = fromWorld(p.board, hit);
       if (p.holes.some((h) => insideHole(h, [l.length, l.width, l.thickness]))) continue;
+      // Nor in a mortise's mouth (apron tenons spec §5.2): air, as a bore's.
+      if (p.mortises.length > 0 && p.mortises.some((m) => inMortiseAir(m, [l.length, l.width, l.thickness]))) continue;
       found.push({ t: end.t, at: hit });
     }
   }

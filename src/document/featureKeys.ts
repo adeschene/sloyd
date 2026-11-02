@@ -27,7 +27,7 @@ import { fingerSets } from './boxJoints';
  * and the part diagram has the stations) and the directions it shows true from. Lengths through the document's units
  * (inv 52); every string built here (inv 19).
  */
-export type FeatureKind = 'hole' | 'angle' | 'curve' | 'band' | 'tenon' | 'dovetail' | 'box';
+export type FeatureKind = 'hole' | 'angle' | 'curve' | 'band' | 'tenon' | 'dovetail' | 'box' | 'mortise';
 export const featureTag = (part: string, kind: FeatureKind, id: string) => `${part}:${kind}:${id}`;
 export const FAULT_SUFFIX = ' — check the cut list';
 

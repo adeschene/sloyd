@@ -690,6 +690,11 @@ function twiceArea(p: V3[]): number {
 export function holeTouches(h: Hole, poly: V3[]): boolean {
   return touchesPrism(holePrism(h), poly);
 }
+/** `touchesPrism` for any convex prism built in holePrism's form (side planes, then the two caps, kept sides inside): a
+ *  mortise's (mortises.ts `mortisePrism`, apron tenons spec §5.2). */
+export function prismTouches(prism: Plane[], poly: V3[]): boolean {
+  return touchesPrism(prism, poly);
+}
 /**
  * The prism-touch test (Task 11b). First a bounding-box reject for a prism built here (ruling R10): a polygon whose box
  * misses the hole's by more than HOLE_EPS is untouched. The plane test alone over-reports — a long face beside a hole

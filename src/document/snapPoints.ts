@@ -20,6 +20,7 @@ import { builtSwept, keptSection, oneSideCurve, sweptStops } from './sweep';
 import { sectionFrame } from './runout';
 import { leanMap } from './lean';
 import { tiltedHole } from './holes';
+import { hasMortises } from './mortises';
 import { cutMouthT } from './holeFaults';
 
 /**
@@ -202,7 +203,7 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     }
   }
 
-  if (board.cuts.length === 0 && board.angleCuts.length === 0 && board.holes.length === 0 && !shapedPart(board)) return points;
+  if (board.cuts.length === 0 && board.angleCuts.length === 0 && board.holes.length === 0 && !shapedPart(board) && !hasMortises(board)) return points;
   const geometry = partGeometry(board);
   if (geometry.bodies.length === 0) return points;
 
@@ -231,6 +232,15 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
       else c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * (t + (t === 0 ? cutMouthT(board, h) : 0));
       const at = placed(board, { length: c[0]!, width: c[1]!, thickness: c[2]! });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'face-center', at, owner });
+    }
+  }
+  // A mortise's mouth (apron tenons spec §5.2): its four corners ('corner', on the drawn rim) and its centre ('face-center',
+  // in air — the hole-centre exception to invariant 16: the centre of a drawn outline). Deduped against the lattice.
+  for (const m of geometry.mortises) {
+    const c = [0, 1, 2].map((i) => (m.mouth[0][i]! + m.mouth[1][i]! + m.mouth[2][i]! + m.mouth[3][i]!) / 4);
+    for (const [p, kind] of [...m.mouth.map((q) => [q, 'corner'] as const), [c, 'face-center'] as const]) {
+      const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+      if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind, at, owner });
     }
   }
   // A counterbore's FLOOR centre (counterbores spec §6.2): on the axis at `headDepth` (= its head's reach), beside the mouth

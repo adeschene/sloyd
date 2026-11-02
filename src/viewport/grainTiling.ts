@@ -14,6 +14,8 @@ import { oneSideCurve, sweptNormals, sweptRunouts, sweptStops } from '../documen
 import { spanOf } from '../document/curves';
 import { camLoop, mateHole } from '../document/holes';
 import { builtRectTenons, rectTenonValues } from '../document/rectTenons';
+import { mortiseInStock, mortisePrism, mortiseTouches, mortiseValues, shapeRegion, type MortiseShape } from '../document/mortises';
+import { partGeometry } from '../document/bodies';
 import { axisDimensions, faceGrainKinds, grainFamily } from './grainFaces';
 import type { Dimension, GrainFamily, GrainKind } from './grainFaces';
 import { candidates as sortedCandidates, centroidFan, CONFORM_EPS, insertOnEdges, welder } from './conform';
@@ -334,7 +336,20 @@ export function drawsAsBox(board: Board, body: Body, holes: readonly Hole[]): bo
   // A part with a BUILT rectangular tenon (apron tenons spec §3.2) draws every body through bodyMesh, as a curved part does:
   // its shoulder splits the stock's end face, and a box cell beside it would leave a T-junction.
   return !shapedPart(board) && body.box !== null && !holes.some((h) => holeTouchesBox(h, body.box!))
-    && (!board.rectTenons || builtRectTenons(board).length === 0);
+    && (!board.rectTenons || builtRectTenons(board).length === 0)
+    // A mortise (apron tenons spec §5.2) opens the faces it reaches, as a hole does: a body whose box its prism's box meets
+    // draws through bodyMesh. A part with no key never looks.
+    && (!board.mortises || !mortisesOf(board).some((m) => boxesMeet(shapeRegion(m), body.box!)));
+}
+
+const NO_MORTISES: readonly MortiseShape[] = [];
+/** The part's drawn mortises (`partGeometry`'s), or none without the key: a mortise-free part never reads the cache. */
+function mortisesOf(board: Board): readonly MortiseShape[] {
+  return board.mortises && board.mortises.length > 0 ? partGeometry(board).mortises : NO_MORTISES;
+}
+/** Two boxes meet, touching included (HOLE_EPS). */
+function boxesMeet(a: Region, b: Region): boolean {
+  return DIMENSION_ORDER.every((d) => a[d][0] <= b[d][1] + HOLE_EPS && a[d][1] >= b[d][0] - HOLE_EPS);
 }
 
 /**
@@ -403,8 +418,10 @@ export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], 
   // A curved part's faces come from curvedPart: seams dropped, vertices welded, and every part vertex lying inside one of
   // their edges inserted when triangulated (conform.ts: no T-junctions between a split curve's slices, or a slice and a
   // box cell beside it). A part without curves never reaches it.
-  const part = curved && bodies ? curvedPart(board, bodies, holes, opts) : null;
-  const seams = !part && bodies && holed(body, holes) ? seamIndex(bodies) : null;
+  // Mortises (apron tenons spec §5.2) are hole-like: cut out of the faces they reach, a mortised body's seams dropped.
+  const mortises = mortisesOf(board);
+  const part = curved && bodies ? curvedPart(board, bodies, holes, opts, mortises) : null;
+  const seams = !part && bodies && (holed(body, holes) || mortised(body, mortises)) ? seamIndex(bodies) : null;
   const faces = part?.faces.get(body) ?? (seams ? body.faces.flatMap((f) => uncovered(f, body, seams)) : body.faces);
   const candidates = part?.points ?? null;
   // Chunk c1: the frame's dimension index and sign per world axis read once (the same products as before).
@@ -555,7 +572,7 @@ export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], 
       const w = toWorld(local);
       out.nor.push3(w[0], w[1], w[2]);
     };
-    for (const t of given ?? (candidates ? conformedTriangles(f, holes, candidates) : faceTriangles(f, holes))) {
+    for (const t of given ?? (candidates ? conformedTriangles(f, holes, candidates, mortises) : faceTriangles(f, holes, mortises))) {
       const w0 = offsetOf(t[0]!); const w1 = offsetOf(t[1]!); const w2 = offsetOf(t[2]!);
       const d = facing(w0, w1, w2, n);
       // Near-duplicate vertices from clipping make zero-area fans; emit nothing for them.
@@ -615,8 +632,10 @@ function packStreams(byMaterial: F32Stream[][]): { groups: { start: number; coun
  * that is — a plane a faulted hole reaches, or whose rings overlap — keeps faceTriangles' path unchanged, T-junctions
  * and all (the accepted residue: a faulted hole is drawn approximately).
  */
-function conformedTriangles(f: BodyFace, holes: readonly Hole[], candidates: Candidates): V3[][] {
-  if (cuttingPieces(holes).some((h) => holeTouches(h, f.verts))) return faceTriangles(f, holes);
+function conformedTriangles(f: BodyFace, holes: readonly Hole[], candidates: Candidates, mortises: readonly MortiseShape[] = NO_MORTISES): V3[][] {
+  if (cuttingPieces(holes).some((h) => holeTouches(h, f.verts))) return faceTriangles(f, holes, mortises);
+  // A face a mortise reaches (apron tenons spec §5.2): faceTriangles' path, as a hole's.
+  if (mortises.length > 0 && mortises.some((m) => mortiseTouches(m, f.verts))) return faceTriangles(f, holes, mortises);
   const poly = insertOnEdges(f.verts, f.n, candidates);
   return poly === f.verts ? faceTriangles(f, holes) : centroidFan(poly);
 }
@@ -634,7 +653,7 @@ function conformedTriangles(f: BodyFace, holes: readonly Hole[], candidates: Can
 interface CurvedPart { holes: readonly Hole[]; faces: Map<Body, BodyFace[]>; points: Candidates; merged: Map<Body, MergedPlane[]> }
 const curvedParts = new WeakMap<readonly Body[], CurvedPart>();
 const referenceParts = new WeakMap<readonly Body[], CurvedPart>();
-function curvedPart(board: Board, bodies: readonly Body[], holes: readonly Hole[], opts?: { twins?: boolean }): CurvedPart {
+function curvedPart(board: Board, bodies: readonly Body[], holes: readonly Hole[], opts?: { twins?: boolean }, mortises: readonly MortiseShape[] = NO_MORTISES): CurvedPart {
   // The TEST-ONLY reference route (`twins: false`) has its own memo, so it is built once per part, never mixed with the default.
   const memo = opts?.twins === false ? referenceParts : curvedParts;
   const hit = memo?.get(bodies);
@@ -650,7 +669,7 @@ function curvedPart(board: Board, bodies: readonly Body[], holes: readonly Hole[
     }));
   }
   const cands = sortedCandidates(points);
-  const merged = holes.length > 0 ? mergeHoledPlanes(board, bodies, holes, faces, cands, canon) : new Map<Body, MergedPlane[]>();
+  const merged = holes.length > 0 ? mergeHoledPlanes(board, bodies, holes, faces, cands, canon, mortises) : new Map<Body, MergedPlane[]>();
   const part = { holes, faces, points: cands, merged };
   if (memo && Object.isFrozen(bodies)) memo.set(bodies, part);
   return part;
@@ -672,7 +691,7 @@ function curvedPart(board: Board, bodies: readonly Body[], holes: readonly Hole[
  * in body order, owning one of its faces; its faces are dropped from every body's list.
  */
 interface MergedPlane { face: BodyFace; tris: V3[][] }
-function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly Hole[], faces: Map<Body, BodyFace[]>, cands: Candidates, canon: (p: V3) => V3): Map<Body, MergedPlane[]> {
+function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly Hole[], faces: Map<Body, BodyFace[]>, cands: Candidates, canon: (p: V3) => V3, mortises: readonly MortiseShape[] = NO_MORTISES): Map<Body, MergedPlane[]> {
   const out = new Map<Body, MergedPlane[]>();
   const checks = stockChecks(board);
   const clean = new Set(holes.filter((h) => holeInStock(board, h, checks)));
@@ -707,6 +726,8 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
     // Only a faulted hole can reach a plane it does not open into: a clean one's wall meets no face (touching is a
     // breaks-out), and its own planes are the ones it is listed on.
     if (faulted.some((h) => members.some(({ f }) => holeTouches(h, f.verts)))) continue;
+    // A plane a mortise reaches is left to the per-face path (apron tenons spec §5.2), which opens its mouth.
+    if (mortises.length > 0 && mortises.some((m) => members.some(({ f }) => mortiseTouches(m, f.verts)))) continue;
     // Each ring's disc on this plane (ringDisc: a square hole's own centre and radius; a tilted bore's ellipse centre on
     // THIS plane — a through exit sits off the mouth's — and a radius holding the ellipse).
     const ts = pl.holes.map((h) => axialOffset(h, { n: members[0]!.f.n, verts: members[0]!.f.verts }));
@@ -859,6 +880,16 @@ function holed(body: Body, holes: readonly Hole[]): boolean {
   return holes.some((h) => holeTouchesBox(h, r));
 }
 
+/** A mortise's prism box meets the body's (vertex bounds): the body is MORTISED, and draws its `uncovered` faces as a holed one. */
+function mortised(body: Body, mortises: readonly MortiseShape[]): boolean {
+  if (mortises.length === 0) return false;
+  const lo: V3 = [Infinity, Infinity, Infinity];
+  const hi: V3 = [-Infinity, -Infinity, -Infinity];
+  for (const f of body.faces) for (const p of f.verts) for (let i = 0; i < 3; i += 1) { lo[i] = Math.min(lo[i]!, p[i]!); hi[i] = Math.max(hi[i]!, p[i]!); }
+  const r = Object.fromEntries(DIMENSION_ORDER.map((d, i) => [d, [lo[i]!, hi[i]!]])) as Region;
+  return mortises.some((m) => boxesMeet(shapeRegion(m), r));
+}
+
 /**
  * A circle holding a hole's ring on the face-parallel plane at axial `t` (angled holes spec §6.1), for the overlap and
  * clearance tests: a square hole's own `centre` and `radius`, the same values those tests always read. A TILTED bore's
@@ -894,9 +925,13 @@ function cuttingPieces(holes: readonly Hole[]): readonly Hole[] {
  * vertex (no T-junctions). Otherwise (a tangent hole, a seam parallel to the axis, a faulted hole — overlapping or
  * coincident rings, which earcut would cover with face): the disjoint convex split, fanned — T-junctions accepted there.
  */
-export function faceTriangles(f: BodyFace, holes: readonly Hole[]): V3[][] {
+export function faceTriangles(f: BodyFace, holes: readonly Hole[], mortises: readonly MortiseShape[] = NO_MORTISES): V3[][] {
   const fan = (p: V3[]): V3[][] => p.slice(1, -1).map((_, i) => [p[0]!, p[i + 1]!, p[i + 2]!]);
   const reaching = cuttingPieces(holes).filter((h) => holeTouches(h, f.verts));
+  // Mortises (apron tenons spec §5.2): a mouth ON this face's plane is a 4-vertex ring, its OWN corners (the walls'), so the
+  // face and the walls share every rim vertex; any other reach (a breaks-out, a seam) takes the fallback split.
+  const cutting = mortises.length > 0 ? mortises.filter((m) => mortiseTouches(m, f.verts)) : NO_MORTISES;
+  if (cutting.length > 0) return mortisedFace(f, reaching, cutting, fan);
   if (reaching.length === 0) return fan(f.verts);
   const a = [0, 1, 2].reduce((m, k) => (Math.abs(f.n[k]!) > Math.abs(f.n[m]!) ? k : m), 0);
   const [u, v] = [0, 1, 2].filter((k) => k !== a) as [number, number];
@@ -922,6 +957,47 @@ export function faceTriangles(f: BodyFace, holes: readonly Hole[]): V3[][] {
   }
   let pieces: V3[][] = [f.verts];
   for (const h of reaching) { const prism = holePrism(h); pieces = pieces.flatMap((p) => minusPrism(p, prism)); }
+  return pieces.flatMap(fan);
+}
+
+/**
+ * A face some mortise reaches (apron tenons spec §5.2), with its holes: when every reaching hole's ring and every mortise's
+ * MOUTH lie on the face, strictly inside it and pairwise clear (each as a disc holding it: a mouth's centroid and its
+ * farthest corner), the face is triangulated with them all as holes, from the SAME vertices the walls use (no T-junction).
+ * Otherwise the disjoint convex split, each hole's and each mortise's prism subtracted in turn (T-junctions accepted, a
+ * faulted hole's rule). A mortise-free face never comes here.
+ */
+function mortisedFace(f: BodyFace, reaching: readonly Hole[], mortises: readonly MortiseShape[], fan: (p: V3[]) => V3[][]): V3[][] {
+  const a = [0, 1, 2].reduce((m, k) => (Math.abs(f.n[k]!) > Math.abs(f.n[m]!) ? k : m), 0);
+  const [u, v] = [0, 1, 2].filter((k) => k !== a) as [number, number];
+  const o = f.verts[0]!;
+  const onFace = (p: V3) => Math.abs(f.n[0]! * (p[0] - o[0]) + f.n[1]! * (p[1] - o[1]) + f.n[2]! * (p[2] - o[2])) <= HOLE_EPS;
+  const ts = reaching.map((h) => axialOffset(h, f));
+  const rings = reaching.map((h, i) => { const t = ts[i] ?? null; return t === null ? null : holeRing(h, t); });
+  const mouths = mortises.map((m) => (m.mouth.every(onFace) ? m.mouth as V3[] : null));
+  const discs: [V3, number][] = [
+    ...reaching.map((h, i) => ringDisc(h, ts[i] ?? 0)),
+    ...mortises.map((m): [V3, number] => {
+      const c: V3 = [0, 1, 2].map((k) => (m.mouth[0][k]! + m.mouth[1][k]! + m.mouth[2][k]! + m.mouth[3][k]!) / 4) as V3;
+      return [c, Math.max(...m.mouth.map((p) => Math.hypot(p[u] - c[u], p[v] - c[v])))];
+    }),
+  ];
+  const disjoint = discs.every(([hc, hr], i) => discs.slice(i + 1).every(([gc, gr]) =>
+    Math.hypot(hc[u] - gc[u], hc[v] - gc[v]) > hr + gr + HOLE_EPS));
+  const all = [...rings, ...mouths];
+  if (disjoint && all.every((r): r is V3[] => r !== null && ringInside(f.verts, f.n, r))) {
+    const flat = (p: V3) => new Vector2(p[u], p[v]);
+    const contour = f.verts.map(flat);
+    const flatRings = all.map((r) => r!.map(flat));
+    const closed = (c: Vector2[]) => c.length > 2 && c[c.length - 1]!.equals(c[0]!);
+    if (!closed(contour) && !flatRings.some(closed)) {
+      const verts = [...f.verts, ...all.flatMap((r) => r!)];
+      return ShapeUtils.triangulateShape(contour, flatRings).map(([i, j, k]) => [verts[i!]!, verts[j!]!, verts[k!]!]);
+    }
+  }
+  let pieces: V3[][] = [f.verts];
+  for (const h of reaching) { const prism = holePrism(h); pieces = pieces.flatMap((p) => minusPrism(p, prism)); }
+  for (const m of mortises) { const prism = mortisePrism(m); pieces = pieces.flatMap((p) => minusPrism(p, prism)); }
   return pieces.flatMap(fan);
 }
 
@@ -1187,6 +1263,61 @@ export function holesMesh(board: Board, holes: readonly Hole[], bodies: readonly
   return concatMeshes(holes.map((h) => holeMesh(board, h, bodies, checks)));
 }
 
+/**
+ * Every mortise of a part as ONE geometry (apron tenons spec §5.2), beside `holesMesh`: per mortise its four walls (quad i
+ * from mouth corner i to i + 1 and down to the bottom's) and its bottom, from the shape's OWN corners — the vertices the face
+ * around the mouth is triangulated with (faceTriangles), so the pocket closes the part's mesh exactly. Flat explicit normals
+ * facing into the pocket's air (each wall's the prism's side plane's inward normal; the bottom's back toward the mouth), the
+ * triangles wound along them (FrontSide). UVs and materials as holeMesh's facets: the plan of the world axis the facet's
+ * normal is nearest. A CLEAN mortise (`mortiseInStock`) is drawn whole; a faulted one is clipped to every body (holes' rule),
+ * so its walls stop at the stock. Null for a part with none: it adds no mesh.
+ */
+export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bodies: readonly Body[]): PartMeshData | null {
+  if (mortises.length === 0) return null;
+  const plans = facePlans(board);
+  const frame = axisFrame(board);
+  const extents = boardExtents(board);
+  const [ou, ov] = boardUVOffset(board.id);
+  const offsetOf = worldOffsets(board);
+  const [d0, d1, d2] = frame.map((x) => DIMENSION_ORDER.indexOf(x.dim)) as [number, number, number];
+  const [s0, s1, s2] = frame.map((x) => (x.reversed ? -1 : 1));
+  const vecOf = (n: V3): V3 => [n[d0]! * s0!, n[d1]! * s1!, n[d2]! * s2!];
+  const byMaterial = Array.from({ length: 6 }, () => ({ pos: [] as number[], nor: [] as number[], uv: [] as number[] }));
+  const emit = (ws: V3[], fw: V3) => {
+    let axis = 0;
+    for (let i = 1; i < 3; i += 1) if (Math.abs(fw[i]!) > Math.abs(fw[axis]!) + 1e-9) axis = i;
+    const material = axis * 2 + (fw[axis]! > 0 ? 0 : 1);
+    const at = { out: byMaterial[material]!, plan: plans[material]!, extents, ou, ov };
+    for (let i = 1; i + 1 < ws.length; i += 1) {
+      const d = facing(ws[0]!, ws[i]!, ws[i + 1]!, fw);
+      if (d === null) continue;
+      putWall(at, ws[0]!, fw);
+      if (d < 0) { putWall(at, ws[i + 1]!, fw); putWall(at, ws[i]!, fw); } else { putWall(at, ws[i]!, fw); putWall(at, ws[i + 1]!, fw); }
+    }
+  };
+  let planes: Plane[][] | null = null;
+  for (const m of mortises) {
+    const prism = mortisePrism(m);
+    const clean = mortiseInStock(board, m.id);
+    if (!clean && !planes) planes = bodies.map((b) => bodyPlanes(b.faces));
+    const polys: [V3[], V3][] = [0, 1, 2, 3].map((i) => [[m.mouth[i]!, m.mouth[(i + 1) % 4]!, m.bottom[(i + 1) % 4]!, m.bottom[i]!], prism[i]!.n]);
+    polys.push([[...m.bottom], prism[5]!.n]);
+    for (const [poly, n] of polys) {
+      const fw = vecOf(n);
+      if (clean) { emit(poly.map(offsetOf), fw); continue; }
+      for (const ps of planes!) {
+        const plan = clipPlan(ps, poly);
+        if (plan === null) continue;
+        let piece = poly;
+        for (const q of plan) { piece = clipPolygon(piece, q); if (!piece.length) break; }
+        if (piece.length) emit(piece.map(offsetOf), fw);
+      }
+    }
+  }
+  const { groups, out: [positions, normals, uvs] } = packGroups(byMaterial.map((x) => [x.pos, x.nor, x.uv]));
+  return { positions: positions!, normals: normals!, uvs: uvs!, groups };
+}
+
 /** A mesh with explicit normals: positions and normals (xyz), uvs (uv), one group per material in BoxGeometry order. */
 export type PartMeshData = { positions: Float32Array; uvs: Float32Array; normals: Float32Array; groups: { start: number; count: number; materialIndex: number }[] };
 
@@ -1300,6 +1431,9 @@ export function boardUVSignature(board: Board): string {
     ...(board.rectTenons && builtRectTenons(board).length > 0
       ? [`rt:${builtRectTenons(board).map((t) => `${t.id}:${rectTenonValues(t)}`).join(';')}`]
       : []),
+    // Mortises (apron tenons spec §5.2) open faces and add walls, as holes do; appended only when the part has one (byte for
+    // byte otherwise). Every stored one, faulted or not (a faulted mortise is still drawn).
+    ...(board.mortises && board.mortises.length > 0 ? [`mt:${board.mortises.map((m) => `${m.id}:${mortiseValues(m)}`).join(';')}`] : []),
   ].join('|');
 }
 

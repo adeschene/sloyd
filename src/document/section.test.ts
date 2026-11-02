@@ -870,3 +870,35 @@ describe('sectionCaps: round tenons (round tenons spec §7)', () => {
     expect(seatCap.pieces.flat().every((p) => Math.hypot(p[0] - 1, p[2] - 1) >= r - 1e-9)).toBe(true);
   });
 });
+
+describe('sectionCaps: mortises (apron tenons spec §5.2, Task 4)', () => {
+  // A flat 20 × 6 × 1.5 block (thickness on Y), a 2 × 0.5 mortise 1 deep from the top face, centred at length 10, width 3.
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 3, long: 2, short: 0.5, depth: 1 };
+  const post = createBoard({ id: 'mp', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [MT] });
+  it('a section through a mortise subtracts it: cut square to its axis, the cap loses long × short', () => {
+    // top at 1.0: inside the mortise's depth (0.5 … 1.5).
+    expect(totalArea(sectionCaps(post, { axis: 'top', at: 1, flip: false })!.pieces as P3[][])).toBeCloseTo(120 - 2 * 0.5, 9);
+  });
+  it('cut along its axis, the cap loses long × depth', () => {
+    // front at z = 3 (the centre line): the pocket's 2 × 1 section from the top face down.
+    const cap = sectionCaps(post, { axis: 'front', at: 3, flip: false })!;
+    // To 1e-6: the prism's caps are pushed out by PRISM_EPS (holes' rule), so the bottom lies 1e-7 deeper (the bores' test
+    // takes the same tolerance).
+    expect(totalArea(cap.pieces as P3[][])).toBeCloseTo(20 * 1.5 - 2 * 1, 6);
+    // The outline goes round the notch: its length is the box's 2 × (20 + 1.5) plus the two walls (1 each).
+    expect(len(cap.outline as [P3, P3][])).toBeCloseTo(2 * 21.5 + 2, 6);
+  });
+  it('below the bottom: untouched', () => {
+    expect(totalArea(sectionCaps(post, { axis: 'top', at: 0.25, flip: false })!.pieces as P3[][])).toBeCloseTo(120, 9);
+  });
+  it('a leaning leg\'s cap loses its mortise too', () => {
+    const leg = stoolLegs()[0]!;
+    const m = { id: 'w', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'max' as const, station: 3, acrossFrom: 'min' as const, inset: 0.75, long: 2, short: 0.375, depth: 0.75 };
+    const mortised = { ...leg, mortises: [m] };
+    // A horizontal plane through the mortise: 3" below the leg's top (its pivot is at y = 16).
+    const s: Section = { axis: 'top', at: 13, flip: false };
+    const plain = totalArea(sectionCaps(leg, s)!.pieces as P3[][]);
+    const cut = totalArea(sectionCaps(mortised, s)!.pieces as P3[][]);
+    expect(plain - cut).toBeGreaterThan(0.2);
+  });
+});

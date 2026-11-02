@@ -1,6 +1,7 @@
 import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
 import { holeInstances, tiltedHole, type Hole } from './holes';
 import { holeLine } from './holeText';
+import { mortisesOf } from './mortises';
 import { cutEntry, slideToCut } from './holeFaults';
 import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
@@ -226,6 +227,9 @@ export interface DiagramView {
   curveLines: DiagramCurveLine[];
   /** Bench lines of the curves drawn here (inv 19, Q6): built in curveText.ts. */
   curveNotes: { key: string; text: string }[];
+  /** Mortise mouths seen down their entry face (apron tenons spec §5.2): each mouth's four corners in this view's (h, v),
+   *  board inches. Present only on a view that draws one, so every other part's views are byte for byte as they were. */
+  mortises?: { id: string; poly: [number, number][] }[];
   /** One bench line per box-joint finger set at this view's end (box joints §5.2), the cut list's own line; the notches
    *  carry no leaders. Present only on a view that has one, so every other part's views are byte for byte as they were. */
   fingerNotes?: { key: string; text: string }[];
@@ -462,6 +466,16 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
     used.get(view)!.add(r.id);
   };
   for (const r of board.holes) ensure(r.face, r.from);
+  // Mortises (apron tenons spec §5.2): each opens its entry face's view, as a hole row does, and draws its mouth there.
+  const mortises = stored.mortises && stored.mortises.length > 0 ? partGeometry(stored).mortises : [];
+  for (const m of mortisesOf(stored)) {
+    const shape = mortises.find((x) => x.id === m.id);
+    if (!shape) continue;
+    const view = ensure(m.face, m.from);
+    const hi = DIMENSION_ORDER.indexOf(view.horizontal);
+    const vi = DIMENSION_ORDER.indexOf(view.vertical);
+    (view.mortises ??= []).push({ id: m.id, poly: shape.mouth.map((p) => [p[hi]!, p[vi]!] as [number, number]) });
+  }
   // Curves (curves spec §5.2, ruling Q5): a curve opens its through face's min side when neither side exists — after
   // every hole has opened its entry view, so a hole's view takes the curve instead of a second view appearing.
   // A stopped profile (P16) counts only the end views it runs out through — the min one opened when neither exists — and,

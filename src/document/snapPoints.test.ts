@@ -13,6 +13,7 @@ import { keptHalfSpace } from './angleCuts';
 import { stoolLegs } from './stoolFixture';
 import type { BoardSnapPoint } from './snapPoints';
 import { ARCH, CORNER } from './curveFixtures';
+import { mortiseFrame } from './mortises';
 
 /** A 24 x 6 x 1 board at a non-zero, non-symmetric corner. */
 const board = (patch: Partial<Board> = {}): Board =>
@@ -1159,5 +1160,36 @@ describe('round tenon snap points (round tenons spec §7)', () => {
     const bore = { id: 'h', face: 'width' as const, from: 'min' as const, diameter: 0.5, depth: 'through' as const, along: 'length' as const,
       alongFrom: 'min' as const, station: 5, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 1 };
     expect(boardSnapPoints(leg({ holes: [bore], tenons: [tenon({ diameter: 2 })] }))).toEqual(boardSnapPoints(leg({ holes: [bore] })));
+  });
+});
+
+describe('mortises: snap points and the stock probe (apron tenons spec §5.2, Task 4)', () => {
+  // A 24 × 6 × 1 board at [10, 2, -5] (flat: length X, thickness Y, width Z), a 2 × 0.5 mortise 0.75 deep from the top face.
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 7, acrossFrom: 'min' as const, inset: 2, long: 2, short: 0.5, depth: 0.75 };
+  const b = board({ mortises: [MT] });
+  const has = (at: readonly number[], kind?: string) =>
+    boardSnapPoints(b).some((p) => (kind === undefined || p.kind === kind) && p.at.every((v, i) => Math.abs(v - at[i]!) < 1e-9));
+  it('snap points include the mouth\'s corners and its centre', () => {
+    // The mouth: length 6 … 8, width 1.75 … 2.25 on the top face (thickness 1) → world x 16 … 18, z −3.25 … −2.75, y 3.
+    for (const x of [16, 18]) for (const z of [-3.25, -2.75]) expect(has([x, 3, z], 'corner'), `${x},${z}`).toBe(true);
+    expect(has([17, 3, -3], 'face-center')).toBe(true);
+  });
+  it('a tilted, twisted mortise offers its mouth\'s own four corners (mortiseFrame\'s)', () => {
+    const tw = { ...MT, tiltAlong: 0.2, tiltAcross: -0.1, twist: 0.3 };
+    const t = board({ mortises: [tw] });
+    const pts = boardSnapPoints(t);
+    for (const c of mortiseFrame(t, tw).mouth) {
+      const at = toWorld(t, { length: c[0], width: c[1], thickness: c[2] });
+      expect(pts.some((p) => p.kind === 'corner' && p.at.every((v, i) => Math.abs(v - at[i]!) < 1e-9))).toBe(true);
+    }
+  });
+  it('stockProbe reads air inside a mortise, its mouth included, and wood beside it', () => {
+    const probe = stockProbe(b);
+    expect(probe({ length: 7, width: 2, thickness: 0.5 })).toBe(false);    // inside
+    expect(probe({ length: 7, width: 2, thickness: 1 })).toBe(false);      // on the mouth: air (holes' rule)
+    expect(probe({ length: 7, width: 3, thickness: 1 })).toBe(true);       // beside it, on the face
+    expect(probe({ length: 7, width: 2, thickness: 0.1 })).toBe(true);     // below its bottom
+    // A mortise-free board is wood there.
+    expect(stockProbe(board())({ length: 7, width: 2, thickness: 1 })).toBe(true);
   });
 });

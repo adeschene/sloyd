@@ -382,6 +382,15 @@ export function PartDiagram({ view }: { view: DiagramView }) {
           />
         ))}
 
+        {(view.mortises ?? []).map((m) => (
+          // A mortise's mouth (apron tenons spec §5.2): its outline on the entry face, drawn as a hole's rim.
+          <polygon
+            key={`mortise:${m.id}`}
+            className="cutlist-diagram-hole"
+            points={m.poly.map(([h, v]) => `${left + fit.offsetX + h * fit.sx},${top + (view.vUp ? view.v - v : v) * fit.sy}`).join(' ')}
+          />
+        ))}
+
         {(view.sweeps ?? []).map((w) => {
           // A swept profile's inner line (profile runs b1, Q8): where the profile leaves the face, thin and solid.
           const points = w.pts.map(([h, v]) => `${left + fit.offsetX + h * fit.sx},${top + (view.vUp ? view.v - v : v) * fit.sy}`).join(' ');
