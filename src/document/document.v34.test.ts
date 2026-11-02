@@ -12,7 +12,7 @@ describe('schema 34: Dovetail.lip (lipped fronts spec §8)', () => {
     migrateDocument({ ...createDocument('T'), version, boards: [{ ...side, ...(dovetails === undefined ? {} : { dovetails }) }] });
   const dovetailsOf = (doc: { boards: unknown[] }) => (doc.boards[0] as Board).dovetails;
 
-  it('this build writes 36', () => expect(CURRENT_VERSION).toBe(36));
+  it('this build reads schema 34 (writes 34 or later)', () => expect(CURRENT_VERSION).toBeGreaterThanOrEqual(34));
 
   it('a v33 document with through and half-blind dovetails loads as its v33 self: no lip key anywhere', () => {
     for (const set of [[tails, pins], [{ ...tails, lap: 0.25 }, { ...pins, lap: 0.25 }]]) {
@@ -53,8 +53,8 @@ describe('schema 34: Dovetail.lip (lipped fronts spec §8)', () => {
     expect(dovetailFaults(part, kept[0]!)).toContain('depth');
   });
 
-  it('a version 37 document is refused', () => {
-    expect(() => at(37, [pins])).toThrow(/newer version/);
+  it('a document newer than this build is refused', () => {
+    expect(() => at(CURRENT_VERSION + 1, [pins])).toThrow(/newer version/);
   });
 
   // Chunk 2 (lips on the edges, spec §3.3, §3.5): `lipEdges` inside the same schema.

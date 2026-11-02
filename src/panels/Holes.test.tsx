@@ -967,6 +967,7 @@ describe('the Takes block (hardware-from-holes spec §4.4)', () => {
     expect(screen.getByText('Takes 42 Screw in all')).toBeInTheDocument();
     await user.clear(f); await user.type(f, '0{Enter}');
     expect(f).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Must be at least 1$/);
     expect(hw()![0]!.count).toBe(2);
     await user.clear(f); await user.type(f, '2.5{Enter}');
     expect(screen.getByText('Enter a whole number, 1 to 999')).toBeInTheDocument();

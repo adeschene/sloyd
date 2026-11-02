@@ -25,7 +25,7 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
   const section = useStore((s) => s.section);
   const exploded = useStore((s) => s.explode > 0);
   const parts = worldParts(doc);
-  const hardware = useMemo(() => hardwareTotals(doc), [doc]);
+  const hardware = hardwareTotals(doc); // memoised per document object by hardwareTotals itself, as CutList reads it
   const assemblies = useMemo(() => planAssemblies(doc), [doc]);
   // Stable across the slider's ticks, so PlanTrio's memo holds (fu 263).
   const pieceKeys = useMemo(() => pieceKeyed(doc, assemblies), [doc, assemblies]);

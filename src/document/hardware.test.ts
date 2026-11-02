@@ -223,6 +223,15 @@ describe('links count per hole (hardware-from-holes spec §4.1)', () => {
   it('a link to a row the part lacks counts nothing', () => {
     expect(byId(docWith({ boards: [side(8, [{ type: 'h3', count: 1, row: 'gone' }])] }), 'h3')).toBeUndefined();
   });
+  it('a link to a row the part lacks prints no line, even when another holder uses the type (no `Side: 0`)', () => {
+    const doc = docWith({ boards: [side(8, [{ type: 'h3', count: 1, row: 'gone' }]), part('d', hw(['h3', 2]), 40, 'Door')] });
+    const t = byId(doc, 'h3')!;
+    expect(t.uses).toEqual([{ holder: 'Door', each: 2, times: 1, fromHoles: 0 }]);
+    expect(hardwareUseText(t)).toBe('Door: 2');
+    // A typed entry beside the dangling link still prints, without the link.
+    const both = byId(docWith({ boards: [side(8, [{ type: 'h3', count: 3 }, { type: 'h3', count: 1, row: 'gone' }])] }), 'h3')!;
+    expect(hardwareUseText(both)).toBe('Side: 3');
+  });
   it('linkedCount is count × row count, or 0', () => {
     expect(linkedCount([row(5)], { type: 'h3', count: 3, row: 'r1' })).toBe(15);
     expect(linkedCount([row(5)], { type: 'h3', count: 3 })).toBe(0);

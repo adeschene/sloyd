@@ -88,6 +88,9 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
       let each = 0, fromHoles = 0, any = false;
       for (const u of h.hardware) {
         if (u.type !== type.id) continue;
+        // A link whose row is not on the holder adds nothing and prints no `<holder>: 0` line (fu 671; unreachable past
+        // load and `edit()`, which prune it).
+        if (u.row !== undefined && !h.holes.some((r) => r.id === u.row)) continue;
         any = true;
         const linked = linkedCount(h.holes, u);
         fromHoles += linked;

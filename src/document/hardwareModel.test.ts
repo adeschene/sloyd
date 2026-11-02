@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { canonicalHardware, copyHardwareUse, mergeHardware, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from './hardwareModel';
 import { createBoard, createDocument } from './document';
+import { defaultHole } from './holes';
 import { sameShared } from './links';
-import type { Board, HardwareType, HoleRow, SloydDocument } from './types';
+import type { Definition, FlatDocument, HardwareType, HoleRow, Shape, SloydDocument } from './types';
 
 describe('hardwareModel', () => {
   it('canonicalHardware keeps the first entry per type, sorted', () => {
@@ -37,8 +38,9 @@ describe('hardwareModel', () => {
   });
 });
 
-const hole = (id: string): HoleRow => ({ id }) as HoleRow;
-const docOf = (p: Partial<SloydDocument>): SloydDocument => ({ ...createDocument(), ...p }) as unknown as SloydDocument;
+const hole = (id: string): HoleRow => ({ ...defaultHole(createBoard()), id });
+const flatOf = (p: Partial<FlatDocument>): FlatDocument => ({ ...createDocument(), ...p });
+const docOf = (p: Partial<SloydDocument>): SloydDocument => ({ ...createDocument(), ...p });
 
 describe('hardware links (row)', () => {
   it('canonicalHardware keeps a typed entry and links of one type', () => {
@@ -71,19 +73,19 @@ describe('hardware links (row)', () => {
     const link = { type: 's', count: 2, row: 'r1' };
     it('drops a board link naming a missing row', () => {
       const b = createBoard({ holes: [hole('r2')], hardware: [{ type: 's', count: 1 }, link] });
-      const out = pruneHardwareLinks(docOf({ boards: [b] }));
-      expect((out.boards[0] as Board).hardware).toEqual([{ type: 's', count: 1 }]);
+      const out = pruneHardwareLinks(flatOf({ boards: [b] }));
+      expect(out.boards[0]!.hardware).toEqual([{ type: 's', count: 1 }]);
     });
     it('drops a Shape link naming a missing row of the Shape', () => {
-      const shape = { ...createBoard({ holes: [hole('r2')], hardware: [link] }), id: 'sh1' };
-      const out = pruneHardwareLinks(docOf({ shapes: [shape as never] }));
+      const shape: Shape = { ...createBoard({ holes: [hole('r2')], hardware: [link] }), id: 'sh1' };
+      const out = pruneHardwareLinks(docOf({ shapes: [shape] }));
       expect(out.shapes[0]!.hardware).toEqual([]);
     });
     it('prunes a board inside a definition', () => {
       const b = createBoard({ holes: [], hardware: [link] });
-      const d = { id: 'd1', boards: [b], instances: [], hardware: [] };
+      const d: Definition = { id: 'd1', boards: [b], instances: [], hardware: [] };
       const out = pruneHardwareLinks(docOf({ definitions: [d] }));
-      expect((out.definitions[0]!.boards[0] as Board).hardware).toEqual([]);
+      expect(out.definitions[0]!.boards[0]).toHaveProperty('hardware', []);
     });
     it('returns the same object when nothing dangles, and keeps resolving boards', () => {
       const b = createBoard({ holes: [hole('r1')], hardware: [link] });
