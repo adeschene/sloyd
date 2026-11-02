@@ -1,6 +1,6 @@
 # Mortise-and-tenon aprons (fu 673) — design
 
-Status: DRAFT for the user's review, 2026-11-02 (builder check taken; the two open calls ruled). The user chose this round ("Apron mortise & tenon") and asked to skip the design
+Status: APPROVED by the user 2026-11-02 ("Approved, write the plan"); builder check taken; the two open calls ruled. The user chose this round ("Apron mortise & tenon") and asked to skip the design
 questions ("skip the questions, write the design"), so every decision below not quoted from the user is **my call**, marked, with
 what it costs if wrong (§10). Production `56116af9`, schema 36.
 
