@@ -1,4 +1,4 @@
-import type { AngleCut, Board, CutFrom, Dimension, HoleRow, SloydDocument } from './types';
+import type { AngleCut, Board, CutFrom, Dimension, HoleRow, Shape, SloydDocument } from './types';
 import type { Units } from '../units/length';
 import type { V3 } from './angleCuts';
 import { DEFAULT_MATERIAL } from './types';
@@ -677,7 +677,8 @@ export interface ApronRefitPlan {
   /** One entry per STORED apron in the closure (another placement of its definition follows through the write-back; ruling
    *  T3d), the selected one first, then in the order found: its WORLD id and the fields it changes (`length`, `position`,
    *  `angleCuts` — its end cuts' ids kept by end — and `holes`, each dowel row moved in place, its index and id kept). A
-   *  value within 1e-9 of the stored one is the stored one, so a fitted apron's patch equals its current values. */
+   *  value within 1e-9 of the stored one is the stored one, so a fitted apron's patch equals its current values. A later
+   *  member on the SAME Shape as an earlier one (linked aprons, inv 45) carries `position` only: the Shape is written once. */
   aprons: { id: string; patch: Partial<Board> }[];
   /** One entry per STORAGE target whose rows move, as `StretcherPlan.legs`: a world leg standing for it and that world
    *  part's FULL new hole list in its own frame, each moved row in place (its index and id kept). */
@@ -699,6 +700,15 @@ function cutsAgree(a: AngleCut, b: AngleCut): boolean {
   return na.every((v, i) => Math.abs(v - nb[i]!) <= EPS);
 }
 
+/** Whether two lowerings of one Shape agree on what a re-fit writes (`length`, `angleCuts`, `holes`): in order, every flag
+ *  exactly and every number to 1e-9 (`cutsAgree`, `rowsAgree`). Ids are not compared: only the first lowering is written,
+ *  and a newly cut end carries a freshly minted id in each member's plan. */
+function sharedPlansAgree(a: Shape, b: Shape): boolean {
+  return Math.abs(a.length - b.length) <= EPS
+    && a.angleCuts.length === b.angleCuts.length && a.angleCuts.every((c, i) => c === b.angleCuts[i] || cutsAgree(c, b.angleCuts[i]!))
+    && a.holes.length === b.holes.length && a.holes.every((r, i) => r === b.holes[i] || rowsAgree(r, b.holes[i]!));
+}
+
 /**
  * Fit the apron again (spec §6.3, §6.4): the CLOSURE of the world apron `apronId` (which must be an apron, `apronOf`; thrown
  * otherwise — the button shows only for one) — the apron itself, every other apron that uses (pairs with, or, stale, found
@@ -714,7 +724,8 @@ function cutsAgree(a: AngleCut, b: AngleCut): boolean {
  * the apron and the tenoned part named), found as the closure grows; then each member in closure order — its legs' checks,
  * the run (`rungLine`), a run now along the other world axis or reversed along it (`apronTurned`), then `apronPlan`'s own
  * refusals; then the shared rows: one planned by two members must agree to 1e-9 (`apronClosureDisagrees`, both named);
- * then, on the final rows, a hole fault on any moved leg row or member apron row (`apronLegBoreFaulted`).
+ * then two members on ONE Shape (linked aprons, inv 45): what each writes to it (`length`, `angleCuts`, `holes`, lowered into
+ * the Shape) must agree to 1e-9 (`apronClosureDisagrees`, both named), and is then written once; then, on the final rows, a hole fault on any moved leg row or member apron row (`apronLegBoreFaulted`).
  */
 export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitPlan | string {
   const world = worldParts(doc);
@@ -881,6 +892,21 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
     }
     const holes = apron.holes.map((r) => swap.get(r.id) ?? r);
     patches.push({ id: apron.id, patch: { length, position, angleCuts, holes } });
+  }
+
+  // Two members on ONE Shape (linked aprons, inv 45): each patch lowered ALONE into the Shape (the write-back's own lowering,
+  // so a mirrored user is compared in the Shape's hand); different shared values refuse (both named), agreeing ones are
+  // written once — the later member keeps only its own `position` and follows the Shape.
+  const onShape = new Map<string, { apron: Board; shape: Shape }>();
+  for (const q of patches) {
+    const a = world.find((b) => b.id === q.id)!;
+    if (a.shape === undefined) continue;
+    const lowered = mapWorld(trial, (ws) => ws.map((b) => (b.id === q.id ? { ...b, ...q.patch } : b)));
+    const shape = lowered.shapes.find((s) => s.id === a.shape)!;
+    const prior = onShape.get(a.shape);
+    if (!prior) { onShape.set(a.shape, { apron: a, shape }); continue; }
+    if (!sharedPlansAgree(prior.shape, shape)) return apronClosureDisagrees([nameOf(prior.apron), nameOf(a)]);
+    q.patch = { position: q.patch.position };
   }
 
   // On the final rows: every moved leg row's faults, then each member apron's dowel rows'.

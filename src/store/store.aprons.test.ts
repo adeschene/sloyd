@@ -6,6 +6,8 @@ import { checkDesign, type DesignLimits } from '../document/designCheck';
 import { dowelJoints } from '../document/dowelJoints';
 import { squareStoolDocument } from '../document/stoolFixture';
 import { apronOf, apronPlan, type ApronOptions, type ApronPlan } from '../document/aprons';
+import { apronClosureDisagrees } from '../document/apronText';
+import type { Board } from '../document/types';
 
 /** Aprons Task 7: the store actions. Each decides every refusal before `edit()`, writes in ONE `edit` (inv 46), one undo entry. */
 const s = () => useStore.getState();
@@ -186,6 +188,40 @@ describe('fitApron', () => {
     expect(s().doc).toEqual(before);
     s().redo();
     expect(s().doc).toEqual(after);
+  });
+
+  it('linked front and back aprons, all four legs raked to 10 and levelled: refused, naming both; nothing written, no entry', () => {
+    // The final review's repro: before the refusal this threw `applyWorldEdits: disagreeing edits to shape …`.
+    two();
+    s().linkBoards(aprons().map((a) => a.id));
+    const [front, back] = aprons() as [Board, Board];
+    expect(back.shape).toBe(front.shape);
+    const all = ['Front left', 'Front right', 'Back left', 'Back right'].map((n) => part(n).id);
+    expect(s().setLean(all, { rake: 10 }, { keepSign: true })).toBeNull();
+    expect(s().levelEnds(part('Front right').id)).toBeNull();
+    expect(s().levelEnds(part('Front left').id)).toBeNull();
+    const doc = s().doc;
+    const n = s().past.length;
+    expect(s().fitApron(front.id)).toBe(apronClosureDisagrees(['Apron', 'Apron (1)']));
+    expect(s().fitApron(back.id)).toBe(apronClosureDisagrees(['Apron (1)', 'Apron']));
+    expect(s().doc).toBe(doc);
+    expect(s().past.length).toBe(n);
+  });
+
+  it('linked front and back aprons whose legs no longer lean: they agree; ONE entry re-fits both through the Shape, seated, 4 joints, no apron fault', () => {
+    two();
+    s().linkBoards(aprons().map((a) => a.id));
+    const all = ['Front left', 'Front right', 'Back left', 'Back right'].map((n) => part(n).id);
+    expect(s().setLean(all, null)).toBeNull();
+    for (const a of aprons()) expect(apronOf(world(), a)!.seated).toBe(false);
+    const n = s().past.length;
+    expect(s().fitApron(aprons()[0]!.id)).toBeNull();
+    expect(s().past.length).toBe(n + 1);
+    for (const a of aprons()) expect(apronOf(world(), a)!.seated).toBe(true);
+    expect(aprons()[1]!.shape).toBe(aprons()[0]!.shape);
+    // Unleaned, the legs meet the seat (the stool's own geometry); nothing about the aprons is reported.
+    expect(kindsOf(s().doc).filter((k) => k.includes('Apron'))).toEqual([]);
+    expect(apronJoints(s().doc)).toHaveLength(4);
   });
 
   it('refused while exploded: null, nothing changed', () => {

@@ -14,7 +14,7 @@ import { socketFaultWords } from './holeText';
 import { worldBodies } from './drawing';
 import { toWorld } from './snapPoints';
 import { boreAlongAxis, boreEnds, faceCrossing, partAxis, rungEntryOf, rungSocketRow, socketTooSteep, type WorldAxis } from './legSockets';
-import { builtTenons, shoulderAt, tenonAt, tenonFaults, tenonsOf, tenonStep, withTenons } from './roundTenons';
+import { builtTenons, shoulderAt, TENON_FIELDS, tenonAt, tenonFaults, tenonsOf, tenonStep, withTenons } from './roundTenons';
 import { tenonFaultText } from './tenonText';
 import { seatedIn } from './tenonJoints';
 import { TOUCH } from './checkTolerances';
@@ -613,11 +613,21 @@ function usedRow(world: readonly Board[], rung: Board, t: RoundTenon, leg: Board
   return tied.length > 1 ? { tied: tied.map((n) => n.r) } : near[0]!.r;
 }
 
+/** Whether two tenons agree: every `TENON_FIELDS` field (inv 40's table), a number to 1e-9, anything else exactly. */
+function tenonsAgree(a: RoundTenon, b: RoundTenon): boolean {
+  return (Object.keys(TENON_FIELDS) as (keyof typeof TENON_FIELDS)[]).every((k) => {
+    const x = a[k];
+    const y = b[k];
+    return typeof x === 'number' && typeof y === 'number' ? Math.abs(x - y) <= EPS : x === y;
+  });
+}
+
 /** Fit again's plan (spec §6.3, §6.4). */
 export interface RefitPlan {
   /** One entry per STORED rung in the closure (another placement of its definition follows through the write-back; ruling
    *  T3d), the selected one first, then in the order found: its WORLD id and the fields it changes
-   *  (`length`, `position`, `tenons` — the same ids, by end). A value within 1e-9 of the stored one is the stored one. */
+   *  (`length`, `position`, `tenons` — the same ids, by end). A value within 1e-9 of the stored one is the stored one. A later
+   *  rung on the SAME Shape as an earlier one (linked rungs, inv 45) carries `position` only: the Shape is written once. */
   rungs: { id: string; patch: Partial<Board> }[];
   /** One entry per STORAGE target whose rows move, as `StretcherPlan.legs`: a world leg standing for it and that world
    *  part's FULL new hole list in its own frame, each moved row in place (its index and id kept). */
@@ -638,7 +648,8 @@ interface Member { rung: Board; found: FoundStretcher; rows: [HoleRow | null, Ho
  * (`stretcherAmbiguous`), found as the closure grows; then each rung in closure order — its legs' checks, the axis, the
  * turned-rung sentence when the axis now runs along the other world axis (or the other way along it), the fit, the tenons'
  * faults, too steep; then the shared rows: one planned by two rungs must agree to 1e-9 (`stretcherClosureDisagrees`, the
- * two rungs named); then, on the final rows, a different socket on a rung's axis and a socket fault (`holeFaults`).
+ * two rungs named); then two rungs on ONE Shape: what each writes to it (`length`, `tenons`, lowered into the Shape) must
+ * agree to 1e-9 (`stretcherClosureDisagrees`, both named), and is then written once; then, on the final rows, a different socket on a rung's axis and a socket fault (`holeFaults`).
  */
 export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | string {
   const world = worldParts(doc);
@@ -766,6 +777,25 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
       }
       placed.push({ p, i, legId: leg.id, rowId: row.id });
     }
+  }
+
+  // Two rungs on ONE Shape (linked rungs, inv 45): each patch lowered ALONE into the Shape (the write-back's own lowering);
+  // different shared values (`length`, `tenons`) refuse, both named — the write-back would otherwise throw, or, when one
+  // rung's values are its stored ones, silently give it the other's — and agreeing ones are written once: the later rung
+  // keeps only its own `position` and follows the Shape.
+  const onShape = new Map<string, { rung: Board; length: number; tenons: readonly RoundTenon[] }>();
+  for (const p of planned) {
+    const { rung } = p.m;
+    if (rung.shape === undefined) continue;
+    const lowered = mapWorld(trial, (ws) => ws.map((b) => (b.id === rung.id ? { ...b, ...p.patch } : b)));
+    const shape = lowered.shapes.find((x) => x.id === rung.shape)!;
+    const prior = onShape.get(rung.shape);
+    if (!prior) { onShape.set(rung.shape, { rung, length: shape.length, tenons: shape.tenons ?? [] }); continue; }
+    const tenons = shape.tenons ?? [];
+    const agree = Math.abs(prior.length - shape.length) <= EPS && prior.tenons.length === tenons.length
+      && prior.tenons.every((t, i) => tenonsAgree(t, tenons[i]!));
+    if (!agree) return stretcherClosureDisagrees([nameOf(prior.rung), nameOf(rung)]);
+    p.patch = { position: p.patch.position };
   }
 
   // On the final rows: a different socket on the rung's axis (never bored beside, spec §6.1), then a socket fault.

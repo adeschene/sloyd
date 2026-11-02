@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AngleCut, Board, Definition, HoleRow, Instance, SloydDocument } from './types';
+import type { AngleCut, Board, Definition, HoleRow, Instance, ShapedBoard, SloydDocument } from './types';
+import { sharedOf } from './links';
 import type { Units } from '../units/length';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
 import { boardExtents } from './geometry';
@@ -20,7 +21,7 @@ import { dowelJoints } from './dowelJoints';
 import { checkDesign, type DesignLimits } from './designCheck';
 import { boreAlongAxis } from './legSockets';
 import { squareStoolDocument } from './stoolFixture';
-import { rungLine } from './stretchers';
+import { rungLine, stretcherPlan } from './stretchers';
 import { STRETCHER_NOT_SQUARE } from './stretcherText';
 import {
   apronFrame, apronOf, apronPlan, apronRefitPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan,
@@ -699,6 +700,15 @@ function postsWithApron(): SloydDocument {
   return applyPlan(doc, p);
 }
 
+/** The front and back aprons (`Apron`, `Apron (1)`) linked as the store's Link does it: ONE Shape from the front's shared
+ *  fields, the back adopting them, each keeping its own position and turn. */
+function linkedAprons(doc: SloydDocument): SloydDocument {
+  const [f, b] = ['Apron', 'Apron (1)'].map((n) => doc.boards.find((x) => x.name === n) as Board) as [Board, Board];
+  const shape = { id: 'sh-apron', ...sharedOf(f) };
+  const own = (x: Board): ShapedBoard => ({ id: x.id, name: x.name, position: x.position, rotation: x.rotation, shape: shape.id });
+  return { ...doc, shapes: [...doc.shapes, shape], boards: doc.boards.map((x) => (x === f || x === b ? own(x as Board) : x)) };
+}
+
 /** Deep-freezes `x` (every nested object and array), so a write anywhere throws. */
 function deepFreeze<T>(x: T): T {
   if (x && typeof x === 'object' && !Object.isFrozen(x)) {
@@ -869,6 +879,80 @@ describe('apronRefitPlan: Fit the apron again (spec §6.3, §6.4)', () => {
     expect(found(d, back)!.top).toBe(15.75);
     expect(apronRefitPlan(d, front.id)).toBe(apronClosureDisagrees([front.name, back.name]));
     expect(apronRefitPlan(d, back.id)).toBe(apronClosureDisagrees([back.name, front.name]));
+  });
+
+  it('linked front and back aprons (one Shape) on raked legs: their shared values differ, so the closure refuses, naming both; nothing written', () => {
+    // A raked stool's front and back end cuts are compound miters whose `across.from` mirrors (min vs max): two users of ONE
+    // Shape can never both be right there. Before this refusal the final `mapWorld` threw (disagreeing edits to the Shape).
+    const d = deepFreeze(releaned(releaned(linkedAprons(fourAprons()), 'Front right', { z: slopeOf(10) }), 'Front left', { z: slopeOf(10) }));
+    const before = JSON.stringify(d);
+    const [front, back] = apronsOf(d) as [Board, Board];
+    expect(front.shape).toBe('sh-apron');
+    expect(back.shape).toBe('sh-apron');
+    expect(apronRefitPlan(d, front.id)).toBe(apronClosureDisagrees([front.name, back.name]));
+    expect(apronRefitPlan(d, back.id)).toBe(apronClosureDisagrees([back.name, front.name]));
+    expect(JSON.stringify(d)).toBe(before);
+  });
+
+  it('linked front and back aprons whose legs no longer lean: they agree, the Shape is written once (the later carries position only), both seated', () => {
+    const d0 = linkedAprons(fourAprons());
+    const d = mapWorld(d0, (w) => w.map((b) => (b.posture === 'upright' ? { ...b, lean: undefined } : b)));
+    const [front, back] = apronsOf(d) as [Board, Board];
+    for (const a of [front, back]) expect(found(d, a)!.seated).toBe(false);
+    const p = refitOf(d, front.id);
+    expect(p.aprons.map((e) => e.id).slice(0, 2)).toEqual([front.id, back.id]);
+    expect(Object.keys(p.aprons[1]!.patch)).toEqual(['position']);
+    const next = applyRefit(d, p);
+    for (const a of [front, back]) expect(found(next, apronNamed(next, a.name))!.seated).toBe(true);
+    expect(apronNamed(next, 'Apron').shape).toBe('sh-apron');
+    expect(apronNamed(next, 'Apron (1)').shape).toBe('sh-apron');
+    expect(allClear(next)).toBe(true);
+  });
+
+  it('fu 700: a stale dowel whose nearest same-diameter bore is a stretcher\'s socket: refused (closure, the apron and the rung named); the socket never moves', () => {
+    // A 3/8" rung at 10 between the posts, the apron at Top 20 with 3/8" dowels; Post A's dowel rows then removed by hand, so
+    // the min end's dowels are stale and the rung's socket is the only 3/8" bore left in Post A (the nearest pick).
+    const posts = postsDoc();
+    const sp = stretcherPlan(posts, ['a', 'b'], { height: 10, size: 1, diameter: 3 / 8 });
+    if (typeof sp === 'string') throw new Error(sp);
+    let d0: SloydDocument = { ...posts, boards: [...posts.boards, sp.rung] };
+    for (const e of sp.legs) d0 = mapWorld(d0, (w) => w.map((b) => (b.id === e.id ? { ...b, holes: e.holes } : b)));
+    const socket = named(d0, 'Post A').holes[0]!;
+    const withApron = add(d0, 'Post A', 'Post B', { ...D, top: 20 });
+    const d = deepFreeze(mapWorld(withApron, (w) => w.map((b) => (b.name === 'Post A' ? { ...b, holes: b.holes.filter((r) => r.id === socket.id) } : b))));
+    const before = JSON.stringify(d);
+    const apron = apronNamed(d, 'Apron');
+    expect(named(d, 'Post A').holes).toEqual([socket]);
+    expect(found(d, apron)!.seated).toBe(false);
+    expect(apronRefitPlan(d, apron.id)).toBe(apronClosureDisagrees(['Apron', 'Stretcher']));
+    expect(JSON.stringify(d)).toBe(before);
+    // Without the rung (the socket kept, no tenon in it) the same dowel takes that row and the re-fit MOVES it: the
+    // refusal above is what keeps the socket where it is.
+    const bare = { ...d, boards: d.boards.filter((b) => b.name !== 'Stretcher') };
+    const p = refitOf(bare, apron.id);
+    const moved = p.legs.find((l) => l.id === named(bare, 'Post A').id)!.holes.find((r) => r.id === socket.id)!;
+    expect(moved).not.toEqual(socket);
+  });
+
+  it('fu 699: the final rows\' hole-fault backstop: a hand-made bore the moved dowel now meets refuses (the plan alone is clean)', () => {
+    // A 1/4" bore down from the apron's top edge, 1 1/4" in from its max end: clear of the max end's top dowel (1" deep) as
+    // built. Post B moved 1/2" closer shortens the apron, so the re-fitted dowel reaches 1 1/2" in and meets it. `apronPlan`
+    // plans a FRESH apron (no hand-made bore), so only the final rows (the patch keeps every other row) can see it.
+    const d0 = postsWithApron();
+    const a0 = apronNamed(d0, 'Apron');
+    const hand: HoleRow = { id: 'hand', face: 'width', from: 'max', diameter: 0.25, depth: 1, along: 'length', alongFrom: 'min',
+      station: a0.length - 1.25, count: 1, pitch: 0, acrossFrom: 'min', inset: a0.thickness / 2 };
+    const built = mapWorld(d0, (w) => w.map((b) => (b.id === a0.id ? { ...b, holes: [...b.holes, hand] } : b)));
+    const apronB = apronNamed(built, 'Apron');
+    expect(holeFaults(apronB, apronB.holes.find((r) => r.id === 'hand')!, { camPairs: false })).toEqual([]);
+    expect(found(built, apronB)!.seated).toBe(true);
+    const d = mapWorld(built, (w) => w.map((b) => (b.name === 'Post B' ? { ...b, position: [b.position[0] - 0.5, b.position[1], b.position[2]] as V3 } : b)));
+    const apron = apronNamed(d, 'Apron');
+    expect(found(d, apron)!.seated).toBe(false);
+    expect(apronRefitPlan(d, apron.id)).toBe(apronLegBoreFaulted('Apron', 'meet another hole'));
+    // Without the hand-made bore the same re-fit plans.
+    const clean = mapWorld(d, (w) => w.map((b) => (b.id === apron.id ? { ...b, holes: b.holes.filter((r) => r.id !== 'hand') } : b)));
+    expect(typeof apronRefitPlan(clean, apron.id)).toBe('object');
   });
 
   it('an apron turned end for end (rotation 180, the same box): would now run the other way', () => {
