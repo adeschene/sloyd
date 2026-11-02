@@ -8025,3 +8025,35 @@ built subagent-driven, ten tasks each reviewed, then a whole-branch review. Inv 
 - Browser check 7/7 in the user's Chrome; by eye, each end sits flush on its leg (the user). The copy review (fu 681) reworded five
   sentences (too few, the tilt bound's "socket", the apron's own bore fault, closure, turned). Amended (build) AP-SD1–6, AP-R1–18
   approved by the user. Residue fu 673–706.
+
+## Apron tenons (fu 673; 2026-11-02, branch `apron-tenons`, SCHEMA 37; built, not merged or deployed)
+
+The user picked "Apron mortise & tenon", the aprons round's second joint, and asked to skip the design questions. The spec was written
+without questions and approved with two rulings: a typed tenon offset toward the outside now (mitred tips at the corner later), and
+Refine keeps every tenoned and mortised part with its assembly whole. Built subagent-driven, ten code tasks, each reviewed, then the
+records. Inv 67 is new.
+
+- **Two new stored features, not one.** A round tenon is coaxial with a square shoulder, so the rectangular tenon is its own type
+  (`rectTenons.ts`); its shoulder is the end cut moved back by the tenon's length, so on a raked leg the shoulder sits on the sloped
+  face at the end-cut angle. The mortise (`mortises.ts`) is oblique to its leg: its axis is a tilted hole row's `bitVector`, and its
+  section's TWIST had to be stored, because in a leaning leg's own frame the world-vertical edge is off the leg's length by the rake.
+- **The tenon is built into the bodies; the mortise is hole-like.** The tenon clip runs inside the stock, so bodies stay convex;
+  the mortise stays out of the bodies and gets its own mesh path (four walls and a bottom). Task 4's review found the round-tenoned leg
+  leaked edges where a mortise and a pin shared a face; the fix merges a clean mouth into its face as one more hole, judged exactly
+  (a bounding disc reached far past a long, narrow mouth).
+- **The spec's numbers were mortise depths.** The default tenon on the stool came out 1/2", not 9/16": the sampled 9/16" and 7/16" were
+  depths (length + the 1/16" clearance), and the "11/16" at 1/4" offset" was out of range.
+- **Exact equality failed off the fixture.** Linked-leg mortise reuse by exact `MORTISE_FIELDS` worked at the fixture's coordinates
+  and failed by ulps once the stool moved; reuse now asks the joint's own test (`seatedInMortise`), as dowels do.
+- **A refusal was reversed.** The plan had Level the ends refuse a mortised leg. Its review found that broke the round's own goal
+  (lean edit, re-level, Fit again) and stranded a leaned leg unlevelled, so Level the ends and Tenon the legs now carry mortises the way
+  they carry hole rows. The same review closed a latent gap: `holeFaults` never saw a mortise, so a new bore could run into one.
+- **Spec §5.1 contradicted itself:** "one mortise removed reports `unsupported`" against "one seated tenon is a joint". The second
+  stands. The seat test became directed (a tenon behind the mortise is not seated) and accepts the section stored either way round.
+- **Fit again has no length search.** Re-raking the stool to 10° makes the 1/2" tenons' mortises meet and Fit refuses (Add's own default
+  there is 7/16"). Task 9's reviews also fixed the stale finder (distance to an infinite axis tied two in-line aprons; it now measures
+  from the shoulder) and gave linked tenoned aprons whose shared tenon faces opposite ways their own sentence, with a remedy pinned in
+  the order that works.
+- CLAUDE.md started the records at 59,782 bytes; detail from invs 61, 62 and 65 moved to the full text to keep it under ~60KB.
+  12921 tests + 2 todo across 354 files. The Amended (build) block (AT-SD1–9, AT-R1–19), the browser check, the copy review (fu 716),
+  the merge and the deploy are owed. Residue fu 707–734.

@@ -100,7 +100,7 @@ would be a second implementation, not a parallel path.
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **36** (hardware links: a hardware entry's `row`; each earlier step: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **37** (apron tenons: a part's `rectTenons` and `mortises`; each earlier step: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table — what each step adds, validates, drops and refuses, and the harm a build one version back
 would do — is `docs/versioning.md`; update it
@@ -141,7 +141,8 @@ or its role changes. Where a file's own doc comment is the stated single source 
 | corner joints (shared) | `cornerPlan.ts`; keep predicate `leanKeep.ts` `cornerJointed`; `jointClear.ts`, `jointOverlap.ts` (inv 61, 62) |
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
-| aprons, dowel joints | `aprons.ts`, `apronText.ts`; `dowelJoints.ts`; entering bore `holeFaults.ts` `cutEntry` (inv 66) |
+| aprons, dowel joints | `aprons.ts` (both joints), `apronText.ts`; `dowelJoints.ts`; entering bore `holeFaults.ts` `cutEntry` (inv 66) |
+| rect tenons, mortises | `rectTenons.ts`, `mortises.ts`; the joint `mortiseJoints.ts`; text `rectTenonText.ts` (inv 67) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
@@ -314,7 +315,7 @@ changes.
     grounding's `connected` and the tip footprint read `contactSolids` for any ANGLED part (flat wood only — a sloped face is never a contact). A CURVED part is `realBodied`; its contacts lose each curve's
     waste bounding box through its whole depth, and it stands only where that wood meets the floor (fu 630). Untapered results are
     byte-for-byte unchanged. Do not raise `TOUCH` to make joints pass; do not drop the check. **Holes are ignored** by every
-    check: a hole never decides support — TWO EXCEPTIONS make a joint: a bore a SEATED tenon fills (inv 58) and a DOWEL JOINT's bores (inv 66). **A built tenon's wood, tip included, is
+    check: a hole never decides support — THREE EXCEPTIONS make a joint: a bore a SEATED tenon fills (inv 58), a DOWEL JOINT's bores (inv 66) and a MORTISE a rect tenon is seated in (inv 67; its wood exempt from overlap against that part only). **A built tenon's wood, tip included, is
     never a contact** (`stands`, `checkedLevelFaces`). A part with a BUILT dovetail is `realBodied` too, its contacts
     `dovetailContacts`' (the baseline wood, each tail's or pin's INSCRIBED box, a half-blind lap slab; lipped: shifted `L`, J-rabbet air left out; a box per plain margin; angled cheeks never; inv 62). A LEANING part's only contacts are its LEVEL faces (±Y within 1e-9).
 39. **Support means HELD: every part off the floor is resting, between (≥ 50% coverage of
@@ -322,10 +323,10 @@ changes.
     one-level conditions), and the piece must not tip.** **PROHIBITION: do not drop (c),
     the coverage threshold, or either half of the top-face clause.** One fault, one report.
     `groundedSet` is the ONE grounding walk. Known limits: follow-up 176. A LEANING part is supported only by RESTING on
-    its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED (inv 58): a seated tenon (or a dowel joint, inv 66) holds either of its two
+    its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED (inv 58): a seated tenon (or a dowel joint, inv 66, or a mortise joint, inv 67) holds either of its two
     parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold.
 40. **Anything deciding "same cut" derives from a field table checked by `satisfies`** —
-    `CUT_GEOMETRY_FIELDS`, `ANGLE_CUT_FIELDS`, `HOLE_FIELDS`, `CURVE_FIELDS`, `PROFILE_FIELDS`, `BAND_FIELDS`, `TENON_FIELDS`, `DOVETAIL_FIELDS` —
+    `CUT_GEOMETRY_FIELDS`, `ANGLE_CUT_FIELDS`, `HOLE_FIELDS`, `CURVE_FIELDS`, `PROFILE_FIELDS`, `BAND_FIELDS`, `TENON_FIELDS`, `DOVETAIL_FIELDS`, `RECT_TENON_FIELDS`, `MORTISE_FIELDS` —
     every field but `id`, exact. Do not replace a table with a list in a function body or add an exclusion without
     a written reason. The cut list groups by them as a multiset, ids ignored; `sameShared` compares
     in order, ids included. `cutsThatRemoveStock` decides which cuts are compared; the resulting
@@ -366,8 +367,8 @@ changes.
     callers (the v10→v11 step and `linkByRole`); both judge equality by `sameShared` only — never loosen it. Shared-field edits are written to the
     Shape (`applyWorldEdits`); the only propagation left is `shapeMates` re-pivoting posture. `linkPlan` is the ONE Link decider. A one-user shape dissolves.
     **`Board.link`, `repairLinks`, `dissolveSingletons` and `mates` propagation must not come back.** A shaped part may be
-    its Shape's MIRROR (`mirrored`: OWN, shaped parts only, applied by `resolveBoard`). `lean`, `tenons` and `dovetails` are SHARED (`tenons: []` or `dovetails: []` is a
-    removal, never stored); a shape-mate's patch never carries `lean`, `tenons` or `dovetails` (fu 505; the other feature keys: fu 672).
+    its Shape's MIRROR (`mirrored`: OWN, shaped parts only, applied by `resolveBoard`). `lean`, `tenons`, `dovetails`, `rectTenons` and `mortises` are SHARED (an empty list is a
+    removal, never stored); a shape-mate's patch never carries `lean`, `tenons`, `dovetails`, `rectTenons` or `mortises` (fu 505; the other feature keys: fu 672).
 46. **The tree has ONE composition (`placeBoard`/`placeInstance`), ONE walk
     (`worldParts`), and every edit is written back through `treeEdit.ts`**, changed fields
     only, a moved position lowered as a delta. Path names come only from `flatDocument`.
@@ -388,7 +389,7 @@ changes.
     `drawView` takes lines from `boardEdges` and `holeDrawingSegments`,
     occluders from the HOLE-FREE `worldBodies`; TAGGING a segment changes nothing else. A curved part's visibility is judged on the MODEL chord; ONE facing test (`EDGE_ON`).
     Non-curved drawings are byte-for-byte unchanged (`drawingIdentity`).
-48. **`boardBodies` is the ONE place angle cuts, curves, profiles, round tenons and dovetails become geometry, and bodies
+48. **`boardBodies` is the ONE place angle cuts, curves, profiles, round tenons, dovetails and rect tenons (its own last clip step, inv 67) become geometry, and bodies
     stay CONVEX; `pocketCells` is stock minus RECTANGULAR cuts only.** Anything that draws, edges,
     occludes or probes reads bodies (through `partGeometry`); anything that describes or joins
     rectangular cuts stays on `pocketCells`. A body no feature touches keeps its object/bytes. A
@@ -462,7 +463,7 @@ changes.
     `keptParts`; corner joints through `cornerJointed`); one in an assembly refuses Refine (a box-jointed or dovetailed one's ASSEMBLY
     is kept whole instead), as does a joined Refine (unless only box joints, dovetails and/or headed parts are kept; invs 57–59, 61, 62).
     **A part with a HEADED hole row (schema 30) is kept exactly and its ASSEMBLY whole, the box-joint route, not the tilt route** (the user's
-    ruling 2026-10-29): `keptWhole` = `cornerJointed || hasHeads`, read ONLY at Refine's keep sites (`keepsExactly`, `keptParts`, `guardedKept`,
+    ruling 2026-10-29), and so is one with a rect tenon or mortise (inv 67): `keptWhole` = `cornerJointed || hasHeads || hasRectTenons || hasMortises`, read ONLY at Refine's keep sites (`keepsExactly`, `keptParts`, `guardedKept`,
     the kept-list words), never joining `cornerJointed` itself; no head reaches the model (fu 571).
 
 57. **A lean is placement, and `lean.ts` is its ONE home** (schema 22). `Board.lean` (SHARED) stores turn-0 SLOPES, only when non-zero,
@@ -493,10 +494,8 @@ changes.
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they
     are each other's inverse** (NO schema change; a box-joint-free project is byte for byte as before). The recogniser (`fingerSets`)
     reads SHAPE, never a stored field. **One layout per corner, exact complements to 1e-9** (the user's ruling 2026-10-27: every finger
-    `w`, the ONE odd finger at J's world MIN; `N` may be even on an even corner; **at least five**); each part's segments are computed DIRECTLY in its
-    own J terms, and the recogniser reports only part-local `fingerAtMin`/`oddEnd`; a linked mirror along J compares them through the flag.
-    **With an asymmetric layout two linked cases refuse**: mirrored along J at the SAME turn, and UNMIRRORED users at opposite turns
-    (90°/270°). Compare PLANNED parameters, never recognised ones (an ulp off). **The write-back is `writeBackParts` (`keepWorld`), never
+    `w`, the ONE odd finger at J's world MIN; `N` may be even on an even corner; **at least five**; segments computed in each part's own J terms).
+    **With an asymmetric layout two linked cases refuse** (the full text). **The write-back is `writeBackParts` (`keepWorld`), never
     `mapWorld`; its link post-condition refuses a split link.** Every refusal before `edit()`; ONE undo entry; the run-out is exact (inv 25).
     **Joinery leaves the size and place of any box-jointed part alone.** **Refine keeps box-jointed root parts and box-jointed ASSEMBLIES
     whole**; **finger sets are claimed BEFORE the gate** (`fingerClaim.ts`), **Repair claims them too**, and a joined Refine fixes
@@ -510,23 +509,18 @@ changes.
 
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; `lap` 27; `lip`, `lipEdges` 34; `plainMin`, `plainMax` 35); `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner (the dovetail kind of `cornerPlan.ts`); the ONE layout is `dovetailLayout` in the
-    leaf `dovetailModel.ts`, over the ONE J span `dovetailSpan`**. `Board.dovetails?`: one per `(dim, end)`, canonical order; `lap` on BOTH
-    entries of a half-blind or lipped corner, absent on through; `lip` on BOTH entries of a lipped corner, only with `lap`; `lipEdges` on its PINS entry only; `plainMin`/`plainMax` on an uneven corner's TALLER part only — none ever `0` or `undefined`; SHARED (inv 45); mirrors by FLAG FLIPS (inv 44; the
-    layout is a PALINDROME; along J only `lipEdges` swaps `min` ↔ `max`, and `plainMin` ↔ `plainMax`); `DOVETAIL_FIELDS` (inv 40, `lap`, `lip`, `lipEdges`, `plainMin`, `plainMax` in it).
-    **A dovetail-free document is byte for byte as before: no `dovetails` key — never `[]`, never `undefined`**; so is every through and half-blind one (no `lip`/`lipEdges` key), and every even corner (no `plainMin`/`plainMax`). The layout's bounds are
-    layout-local; every reader offsets them by `dovetailSpan`'s start (exactly `+ 0` for any entry not sharing the part's J lips and without margins) and takes its bounds from the layout. **One layout per corner, an exact partition** (to 1e-9). Faults in order
-    `count`, `slope`, `lap`, `lip`, `plain`, `depth`, `narrow` (`depth` on `dovetailRun` = `depth + lip`). **Authoring refuses ANY fault; a later one is KEPT and noted; a faulted dovetail builds NOTHING** (`builtDovetails`).
+    leaf `dovetailModel.ts`, over the ONE J span `dovetailSpan`**. `Board.dovetails?`: one per `(dim, end)`, canonical order; each optional key only on the
+    entries its corner needs, never `0` or `undefined` (which carry `lap`, `lip`, `lipEdges`, `plainMin`/`plainMax`: the full text); SHARED (inv 45); mirrors by
+    FLAG FLIPS (inv 44; the layout is a PALINDROME); `DOVETAIL_FIELDS` (inv 40). **A dovetail-free document is byte for byte as before: no `dovetails` key —
+    never `[]`, never `undefined`**; so is every through and half-blind one, and every even corner. Readers offset the layout-local bounds by `dovetailSpan`'s
+    start. **One layout per corner, an exact partition** (to 1e-9). **Authoring refuses ANY fault; a later one is KEPT and noted; a faulted dovetail builds NOTHING** (`builtDovetails`).
     Geometry is inv 48's path (square-span VIEW curves through `geometryBoard`, never a curve to the user). **Every reader is correct or refuses:**
-    a dovetailed part refuses any feature not clear of its joint (the ONE predicate), the show-face slab exempt; leans, round tenons and
-    box joints refuse; a cut or hole reaching a ZONE refuses on add or edit, EXCEPT a cut running straight through along the run (`cutRunsThrough`);
-    the checks read it as `realBodied` (inv 38). **Featured (fu 498): the joint's kept wood intersects the features' kept wood; an angle
-    cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate**; an overlap a later edit causes is KEPT and noted (`jointOverlap.ts`; holes and cuts too, fu 506), a re-plan over it refuses.
-    A J strip refuses a cut or hole with NO run-through exemption. Re-plan keeps the stored count, pin width, tail side and kind. Joinery leaves its size and place alone AND skips a pocket reaching its zone; Refine keeps it
-    (and its assembly) whole, Repair never changes it (`cornerJointed`, `changedDovetailed`). **Half-blind:** the hook `JointKind.inset`, **step 3a** (before any end moves);
-    **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the
-    pin part refuses before any mutation.
-    **Lipped (fu 516): a half-blind corner whose lap is the lip's thickness.** **Uneven corners (fu 485): one J span containing the
-    other's lays the joint over the SHARED span**, the taller part's wood PLAIN; staggered refuses. Full text: `docs/invariants.md`.
+    an angle cut, curve, profile or band not clear of the joint refuses (`jointClear.ts` `notClear`, the ONE predicate; the show-face slab
+    exempt), and a cut or hole reaching a ZONE (bar a cut running straight through, `cutRunsThrough`; a J strip: none); leans, round and rect tenons, mortises and box joints refuse; an overlap a later edit causes is
+    KEPT and noted (`jointOverlap.ts`), a re-plan over it refuses; the checks read it as `realBodied` (inv 38). Joinery leaves its size and place alone and skips a pocket in its zone;
+    Refine keeps it (and its assembly) whole, Repair never changes it (`cornerJointed`, `changedDovetailed`). **`dovetailCornerStyle` is the ONE tails-side,
+    lap, lip and edges decision** (half-blind's hook: `JointKind.inset`, step 3a). **Lipped (fu 516): a half-blind corner whose lap is the lip's thickness.**
+    **Uneven corners (fu 485): the joint over the SHARED span**, the taller part's wood PLAIN; staggered refuses. Full text: `docs/invariants.md`.
 
 63. **`weight.ts` is the ONE place weight is computed** (schema 28 for `CustomMaterial.density`, lb/ft³): the wood the MODEL keeps
     (`boardBodies` volumes through `partGeometry`) times the catalog's density; holes ignored. **Solid edging at its BAND's density**:
@@ -548,8 +542,7 @@ changes.
     anchor is a FRACTION of the part's own size and follows a resize; any other part anchor is LOCAL to its part; a guide-owned or offset anchor is a world
     point. A `part` is a hint resolved at read time, never repaired on load (inv 33); Group and Ungroup re-key it in the same edit; a dimension with both ends on ONE part turns with it (`turnDimensions` in `edit()`). A detached anchor
     never re-attaches to another part, by TWO guarantees: `nextId` never reuses an id, and Ungroup's `fresh()` never lands a path an anchor names (it
-    re-mints). D in the Tape tool keeps one through ONE action, `keepTapeDimension` (App's key and the readout's empty-box twin; refused while a distance
-    is typed); ONE undo entry, the held points untouched; `tapeNotice` self-invalidates via `shownTapeNotice`. A detached dimension is drawn nowhere, and the
+    re-mints). D in the Tape tool keeps one through ONE action, `keepTapeDimension` (ONE undo entry). A detached dimension is drawn nowhere, and the
     list and the sheet SAY so; the sheet draws at most 6 rows per band and NOTES what it does not draw (no room; past the drawing). A dimension-free
     project's sheet and drawings are byte for byte as before (its file gains only `dimensions: []`). **PROHIBITION: never store a dimension's value, and
     never resolve an anchor anywhere but `resolveAnchor`.** Full text: `docs/invariants.md`. Follow-ups 615–628.
@@ -559,13 +552,23 @@ changes.
     length is EXACT. **`dowelJoints.ts` is THE dowel-joint recogniser** (two or more coaxial facing blind bore pairs whose mouths meet;
     inv 39 (d)); **`cutEntry` the ONE recogniser of a bore entering through an end cut's face** (inv 50). A dowel-free project is byte for
     byte as before, but for inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the CLOSURE.
+    **Tenons** (inv 67): the stock grown by both tenons, the shoulder on the face; a linked leg's mortise REUSED by `seatedInMortise`, never
+    exact equality; a closure holds ONE joint kind; Fit keeps tenons, depths and offset, NO length search.
+
+67. **A rect tenon and a mortise are STORED features (schema 37); `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
+    fault decider (`rectTenonFaults`, `mortiseFaults`); `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser (inv 38's third
+    exception, inv 39 (d)'s third kind).** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). The
+    tenon's tip is the END (square or ONE end miter), its shoulder the tip plane moved `length` back; BUILT inside the stock; a faulted
+    tenon builds NOTHING. The mortise is hole-like (NOT in the bodies): axis `bitVector`, a STORED twist, faults
+    CONSERVATIVE. Seated: fault-free, a DIRECTED axis, either edge pairing, `TOUCH` on the centre line and shoulder; one seated tenon is
+    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole; Level the ends CARRIES mortises). Full text: `docs/invariants.md`.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 12650 tests (2 todo) across 346 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 12921 tests (2 todo) across 354 files (timing guards can fail under load; re-run quiet before claiming a regression)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -574,7 +577,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–706). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–734). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 
