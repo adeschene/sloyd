@@ -18,6 +18,7 @@ import { socketPlan } from '../document/legSockets';
 import { lineFaceHits } from '../document/lineFaces';
 import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
+import { apronOf, apronPlan, apronRefitPlan, type ApronOptions } from '../document/aprons';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerJointZones, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
@@ -694,6 +695,20 @@ interface StoreState {
    * a stale id.
    */
   fitStretcher: (rungId: string) => string | null;
+  /**
+   * Add apron (aprons spec §6.1) between world legs `legIds`: `apronPlan` decides every refusal before `edit()` (its sentence
+   * returned), then ONE `edit`: the apron inserted into the legs' container and written to its world placement through the
+   * write-back (inv 46), each leg storage target's holes through `mapWorld` once (a Shape once, inv 45). The apron is selected
+   * (through `selectionPatch`); held points re-judged (inv 24). Null on success; null and nothing done while exploded (inv 47)
+   * or gesturing, and for a stale leg id.
+   */
+  addApron: (legIds: [string, string], o: ApronOptions) => string | null;
+  /**
+   * Fit the apron again (aprons spec §6.3, §6.4) on world apron `apronId`: `apronRefitPlan` (its closure) written in ONE `edit`
+   * through `mapWorld`. Returns the plan's refusal or null. A fitted apron is a no-op that pushes no undo entry (inv 4). Null
+   * and nothing done while exploded or gesturing, for a stale id, and for a part `apronOf` does not find.
+   */
+  fitApron: (apronId: string) => string | null;
   /**
    * Box joint the corners (box-joints spec §4, §6) among world parts `ids`: `boxJointPlan` decides every refusal before
    * `edit()` (its sentence returned), then ONE `edit` writes the plan (`applyBoxJoints`, through the write-back, inv 46),
@@ -2833,6 +2848,75 @@ export const useStore = create<StoreState>((set, get) => {
         return { ...b, ...(patch ?? {}), ...(rows ? { holes: rows } : {}) };
       })));
       // Inv 24: the rungs' length and ends moved, and so did the sockets.
+      judgeHeld();
+      return null;
+    },
+
+    addApron: (legIds, o) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!legIds.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      // Every refusal is decided here, before edit(). Add passes neither `keep` nor `except`.
+      const plan = apronPlan(doc0, legIds, o);
+      if (typeof plan === 'string') return plan;
+      const { apron, container, legs } = plan;
+      // Dovetails spec §3.6, before edit(): a bore in a dovetailed leg's zone.
+      for (const l of legs) {
+        const leg = world0.find((b) => b.id === l.id)!;
+        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes));
+        if (zone) return zone;
+      }
+      const at = joinPath(container, apron.id);
+      // A reused row leaves its leg's list as it is (a mirrored user's world rows are a fresh lowering each time).
+      const holes = new Map(legs.filter((l) => !sameRows(l.holes, world0.find((b) => b.id === l.id)!.holes)).map((l) => [l.id, l.holes]));
+      edit(
+        (doc) => mapWorld(insertItems(doc, container, { boards: [apron] }), (w) => w.map((b) => (b.id === at ? { ...apron, id: at }
+          : holes.has(b.id) ? { ...b, holes: holes.get(b.id)! } : b))),
+        () => [at],
+      );
+      // Inv 24: a bore swallows the lattice points in its mouth.
+      judgeHeld();
+      return null;
+    },
+
+    fitApron: (apronId) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      const apron = world0.find((b) => b.id === apronId);
+      if (!apron) return null; // a stale id
+      if (!apronOf(world0, apron)) return null; // not an apron (the button shows only for one)
+      const plan = apronRefitPlan(doc0, apronId);
+      if (typeof plan === 'string') return plan;
+      for (const l of plan.legs) {
+        const leg = world0.find((b) => b.id === l.id)!;
+        const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes));
+        if (zone) return zone;
+      }
+      const patches = new Map(plan.aprons.map((a) => [a.id, a.patch]));
+      const holes = new Map(plan.legs.map((l) => [l.id, l.holes]));
+      // Inv 4: a fitted apron's plan carries its own values (in fresh arrays), so a part whose planned values equal its own is
+      // left as the SAME object; when none changes, mapWorld returns the same document and edit() pushes no entry.
+      const same = (x: unknown, y: unknown): boolean => {
+        if (x === y) return true;
+        if (Array.isArray(x) || Array.isArray(y)) return Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((v, i) => same(v, y[i]));
+        if (x && y && typeof x === 'object' && typeof y === 'object') {
+          const kx = Object.keys(x).filter((k) => (x as Record<string, unknown>)[k] !== undefined);
+          const ky = Object.keys(y).filter((k) => (y as Record<string, unknown>)[k] !== undefined);
+          return kx.length === ky.length && kx.every((k) => same((x as Record<string, unknown>)[k], (y as Record<string, unknown>)[k]));
+        }
+        return false;
+      };
+      edit((doc) => mapWorld(doc, (w) => w.map((b) => {
+        const patch = patches.get(b.id);
+        const rows = holes.get(b.id);
+        if (!patch && !rows) return b;
+        if ((rows === undefined || sameRows(rows, b.holes))
+          && (patch === undefined || Object.entries(patch).every(([k, v]) => same(v, (b as unknown as Record<string, unknown>)[k])))) return b;
+        return { ...b, ...(patch ?? {}), ...(rows ? { holes: rows } : {}) };
+      })));
+      // Inv 24: the apron's length and ends moved, and so did the bores.
       judgeHeld();
       return null;
     },
