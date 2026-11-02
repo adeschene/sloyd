@@ -1,6 +1,6 @@
 # Browser verification: apron tenons (fu 673)
 
-**Status: RUN 2026-11-02 — 10/10 PASS** (branch `apron-tenons` at `4f64d416`; by eye owed to the user). Written 2026-11-02 with the records (Task 11). Run it
+**Status: RUN 2026-11-02 — 10/10 PASS** (branch `apron-tenons` at `4f64d416`; merged `5e5d88f7` and DEPLOYED 2026-11-02 (`index-BQ2cLci4.js`); copy review fu 716 DEPLOYED as `8257c75a` (`index-DqsNdpG-.js`); by eye owed to the user). Written 2026-11-02 with the records (Task 11). Run it
 against the dev server on `localhost:5199`, in the user's own Chrome over the MobaXterm tunnel, driven through claude-in-chrome with the
 user watching. Setup steps and state reads may go through the app's own module instances (`/src/store/store.ts?t=…`, as loaded by the
 page); the apron actions themselves are clicked in the panel. No paid call is needed. Test projects are LEFT in the dev profile (the

@@ -8026,7 +8026,7 @@ built subagent-driven, ten tasks each reviewed, then a whole-branch review. Inv 
   sentences (too few, the tilt bound's "socket", the apron's own bore fault, closure, turned). Amended (build) AP-SD1–6, AP-R1–18
   approved by the user. Residue fu 673–706.
 
-## Apron tenons (fu 673; 2026-11-02, branch `apron-tenons`, SCHEMA 37; built, not merged or deployed)
+## Apron tenons (fu 673; 2026-11-02, SCHEMA 37; merged `5e5d88f7`, deployed; copy review `8257c75a`)
 
 The user picked "Apron mortise & tenon", the aprons round's second joint, and asked to skip the design questions. The spec was written
 without questions and approved with two rulings: a typed tenon offset toward the outside now (mitred tips at the corner later), and
@@ -8057,3 +8057,20 @@ records. Inv 67 is new.
 - CLAUDE.md started the records at 59,782 bytes; detail from invs 61, 62 and 65 moved to the full text to keep it under ~60KB.
   12921 tests + 2 todo across 354 files. The Amended (build) block (AT-SD1–9, AT-R1–19), the browser check, the copy review (fu 716),
   the merge and the deploy are owed. Residue fu 707–734.
+
+### Close-out (2026-11-02)
+
+- The final whole-branch review found one Important: on a table whose four legs are linked, only one apron could be added (I1).
+  Fixed `ef8f49ba`: such legs default to Offset 0, a typed offset refuses naming the link, and a mortise seated through a mate is
+  never "remove it first" (AT-SD10). 12930 tests + 2 todo.
+- The user approved the Amended (build) block (AT-SD1–10, AT-R1–19). The browser check passed 10/10 in the user's Chrome; 5(b) and
+  9 ran on a second stool built with 7/16" tenons, because 5(a) had re-raked the first.
+- Merged `5e5d88f7` (`--no-ff`) and deployed (`index-BQ2cLci4.js`, schema 37; rolling back to `56116af9` refuses projects saved
+  at 37).
+- Copy review (fu 716), at the user's request: four reworded. The readout says `centred` at Offset 0. A mortise seated only
+  through a link mate gets its own sentence (`apronLinkedSeated`, "unlink the legs"), because `use Offset 0` never fixed that
+  case. The off-flat words now cover the features they also judge. Properties' tenon group is named by its end. Deployed
+  `8257c75a` (`index-DqsNdpG-.js`), 12933 tests + 2 todo.
+- Records slip, corrected: the browser-check note meant for fu 716 first landed in fu 681's superseded status line.
+- Still owed: the by-eye items. The dev profile keeps "Apron tenons check" (left re-raked after check 5(a), its Fit refused), "… 7-16",
+  "… mm", "Apron tenons posts" and "… posts linked".
