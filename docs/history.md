@@ -7976,7 +7976,7 @@ in-network; CSP at the edge (`connect-src 'self' https://api.anthropic.com`); th
 back empty after 3s; the profile deleted. Before the merge, the Takes block was tidied on the user's by-eye ruling (`6f4d571e`) and the
 spec's Amended (build) A1–A5 approved by the user (2026-11-02).
 
-## Latent fixes (fu 494, 505, 506, 508, 509, 664, 669, 671; 2026-11-02, branch `latent-fixes`, no schema change; merged `efaca196`, not deployed)
+## Latent fixes (fu 494, 505, 506, 508, 509, 664, 669, 671; 2026-11-02, branch `latent-fixes`, no schema change; merged `efaca196`, DEPLOYED 2026-11-02 as `6a0ad4a7`, `index-DhjgjZ0r.js`)
 
 The user picked "the latent-fix batch" from the feature-gaps residue (every gap shipped; the rest ask first). Each was probed before its
 named remedy was adopted, and two premises did not survive:

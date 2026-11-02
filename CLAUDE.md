@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `aa83f752`, bundle `index-b1MkY1ua.js`, CSS `index-Cl7WnYCk.css`, SCHEMA 36** (hardware links, fu 404, 406;
-  deployed 2026-11-02; earlier rounds: `docs/rounds.md`).
+- **Production: `6a0ad4a7`, bundle `index-DhjgjZ0r.js`, CSS `index-BpAzAjZt.css`, SCHEMA 36** (latent fixes, fu 494, 505, 506,
+  508, 509, 664, 669, 671; deployed 2026-11-02; earlier rounds: `docs/rounds.md`). Rolling back to `aa83f752` is free.
 - **Rollback:** the nearest refusing boundary is `1fd271ac` (`index-CpLvMCxk.js`, schema 35) — it refuses every project saved at 36;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-02):** the user's Plans refining session (soon; takes fu 654's Plans half). Owed: the list below. Then the feature-sized list, ask first.
