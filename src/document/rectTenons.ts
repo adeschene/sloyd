@@ -5,6 +5,7 @@ import { endCutOf, featuresMeeting, tenonAt, tenonsOf, tenonZone } from './round
 import { dovetailJointZones } from './dovetails';
 import { fingerJointZones } from './boxJoints';
 import type { JointZone } from './jointClear';
+import { profileView } from './profiles';
 
 /**
  * Every field of `RectTenon` that decides "same tenon": all but `id` (apron tenons spec §3.1). A TABLE CHECKED AGAINST THE
@@ -167,8 +168,9 @@ export type RectTenonFault = 'size' | 'end' | 'length' | 'clear';
 
 /**
  * THE rectangular tenon fault decider (apron tenons spec §3.4), CONSERVATIVE, in order:
- * - `size`: a size, the length or an inset not positive (or not finite), or the section not inside the end section
- *   (`inset + size ≤ dimension`, within 1e-9, on each axis);
+ * - `size`: a size, the length or an inset not positive (or not finite), or the section not strictly inside the end section
+ *   (`inset + size < dimension`, by more than 1e-9, on each axis): a zero shoulder on EITHER side faults (the controller's
+ *   ruling, symmetric under a side-flag flip);
  * - `end`: the end is not square and not ONE end miter (`endCutOf`'s `'other'`), or it also carries a round tenon, a dovetail
  *   or a box joint;
  * - `length`: at a section corner or the axis, the shoulder reaches the other end's shoulder (or, with none, the other end's
@@ -182,7 +184,7 @@ export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
   const out: RectTenonFault[] = [];
   const pos = (v: number) => Number.isFinite(v) && v > 0;
   if (![t.length, t.width, t.widthInset, t.thickness, t.thicknessInset].every(pos)
-    || t.widthInset + t.width > b.width + EPS || t.thicknessInset + t.thickness > b.thickness + EPS) out.push('size');
+    || t.widthInset + t.width >= b.width - EPS || t.thicknessInset + t.thickness >= b.thickness - EPS) out.push('size');
 
   const endCut = endCutOf(b, t.end);
   const here = (z: JointZone) => z.dim === 'length' && z.end === t.end;
@@ -211,14 +213,18 @@ export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
 
 const BUILT = new WeakMap<object, readonly RectTenon[]>();
 
-/** The rectangular tenons that BUILD: fault-free, judged on the part (spec §3.2: a faulted tenon builds nothing, the round
- *  tenon's rule). Memoised per board OBJECT (an edit makes a new one); the list is frozen. A part with no key costs one
- *  read. */
+/** The rectangular tenons that BUILD: fault-free (spec §3.2: a faulted tenon builds nothing, the round tenon's rule).
+ *  ONE judging basis for every caller: the part's PROFILE VIEW (`profileView`), the stored part's own features without any
+ *  joint's view curves — the round tenons' precedent ("a joint is not a feature of itself"). The stored part, its profile
+ *  view and its geometry view (`geometryBoard`, via `jointBases`) all map to that one object, so `realBodied` (stored) and
+ *  `buildBodies`/`geometryKey`/`drawsAsBox` (the view) judge the same board and share one memo entry. The list is frozen.
+ *  A part with no key costs one read. */
 export function builtRectTenons(b: Board): readonly RectTenon[] {
   if (!b.rectTenons || b.rectTenons.length === 0) return NONE;
-  const hit = BUILT.get(b);
+  const basis = profileView(b);
+  const hit = BUILT.get(basis);
   if (hit) return hit;
-  const out = Object.freeze(rectTenonsOf(b).filter((t) => rectTenonFaults(b, t).length === 0));
-  BUILT.set(b, out);
+  const out = Object.freeze(rectTenonsOf(basis).filter((t) => rectTenonFaults(basis, t).length === 0));
+  BUILT.set(basis, out);
   return out;
 }

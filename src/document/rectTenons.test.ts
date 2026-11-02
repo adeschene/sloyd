@@ -10,6 +10,7 @@ import { apronPlan } from './aprons';
 import { squareStoolDocument } from './stoolFixture';
 import { worldParts } from './tree';
 import { realBodied } from './designCheck';
+import { geometryBoard } from './profiles';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 const lo: RectTenon = { id: 'r1', end: 'min', length: 1, width: 2, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'max', thicknessInset: 0.5 };
@@ -200,8 +201,12 @@ describe('rectTenonFaults (apron tenons spec §3.4)', () => {
     expect(rectTenonFaults(b, centred('max', { width: 0 }))).toEqual(['size']);
     expect(rectTenonFaults(b, centred('max', { thicknessInset: 0 }))).toEqual(['size']);
     expect(rectTenonFaults(b, centred('max', { widthInset: NaN }))).toEqual(['size']);
-    // inset + size exactly the dimension is inside (spec §3.4, `≤`).
-    expect(rectTenonFaults(b, centred('max', { widthInset: 1, width: 2 }))).toEqual([]);
+    // A zero shoulder on the FAR side faults too (strict, symmetric: the controller's ruling), on either axis.
+    expect(rectTenonFaults(b, centred('max', { widthInset: 1, width: 2 }))).toEqual(['size']);
+    expect(rectTenonFaults(b, centred('max', { thicknessInset: 0.25, thickness: 0.5 }))).toEqual(['size']);
+    // Clear by a hair: a shoulder of 0.001 on the far side.
+    expect(rectTenonFaults(b, centred('max', { widthInset: 1, width: 1.999 }))).toEqual([]);
+    expect(rectTenonFaults(b, centred('max', { thicknessInset: 0.25, thickness: 0.499 }))).toEqual([]);
   });
 
   it('end: a bevel and a miter on the end; a round tenon, on the same end only', () => {
@@ -258,4 +263,24 @@ describe('rect tenons: the checks read the real bodies (apron tenons spec §3.2)
     expect(realBodied(tenoned([centred('max')]))).toBe(true);
     expect(realBodied(tenoned([centred('max', { width: 4 })]))).toBe(false);
   });
+});
+
+describe('rect tenons: one judging basis (the stored part\'s features, never a joint\'s view curves)', () => {
+  const t = centred('max');
+  const cases: [string, Partial<Board>][] = [
+    ['a round tenon on the other end', { tenons: [{ id: 'r', end: 'min', diameter: 0.5, length: 1 }] }],
+    ['a dovetail on the other end', { dovetails: [{ id: 'dv', dim: 'length', end: 'min', role: 'tails', count: 2, slope: 8, pin: 0.25, depth: 0.75 }] }],
+  ];
+  for (const [name, over] of cases) {
+    it(`${name}: the same tenons build in the bodies' basis (the geometry view) and in realBodied's (the stored part)`, () => {
+      const b = withRectTenons(bar(over), [t]);
+      const view = geometryBoard(b);
+      expect(view).not.toBe(b);   // the other end's joint built: the view carries its view curves
+      expect(builtRectTenons(b)).toEqual([t]);
+      // ONE basis, ONE memo entry: the stored part and its geometry view get the same frozen list.
+      expect(builtRectTenons(view)).toBe(builtRectTenons(b));
+      expect(realBodied(b)).toBe(true);
+      expect(boardBodies(b).some((body) => body.faces.some((f) => f.rtenon === t.id))).toBe(true);
+    });
+  }
 });
