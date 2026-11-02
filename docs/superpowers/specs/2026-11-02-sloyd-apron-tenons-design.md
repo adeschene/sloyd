@@ -5,8 +5,8 @@ questions ("skip the questions, write the design"), so every decision below not 
 what it costs if wrong (§10). Production `56116af9`, schema 36. **Built 2026-11-02 on branch `apron-tenons` (SCHEMA 37; commits
 `c848b396..5059d250`, records in their own commit; inv 67 new; invs 15, 16, 33, 38, 39, 40, 41, 44, 45, 47, 48, 50, 51, 56, 57,
 61–64 and 66 extended; fu 673 closed for plumb tenoned aprons, fu 682 narrowed to dowelled ones, residue fu 707–734); not merged, not
-deployed; the browser check (`docs/browser-verification-apron-tenons.md`) is owed. The *Amended (build)* block at the end awaits the
-user's approval.** Body passages the build found wrong are corrected in place, each marked with its Amended id.
+deployed; the browser check (`docs/browser-verification-apron-tenons.md`) is owed. The *Amended (build)* block at the end was APPROVED by the
+user 2026-11-02.** Body passages the build found wrong are corrected in place, each marked with its Amended id.
 
 Builder check taken 2026-11-02: seven claims corrected (the tenon is a new wood-ADDING path, with `geometryKey`, `edgesOf`,
 `drawsAsBox` and `realBodied` named; the lean refusal's real site; `clear`'s tests; the imports; `bitVector`'s parameter; a
