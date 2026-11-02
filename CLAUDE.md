@@ -100,7 +100,7 @@ would be a second implementation, not a parallel path.
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **35** (uneven corners: a dovetail's `plainMin`, `plainMax`; each earlier step: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **36** (hardware links: a hardware entry's `row`; each earlier step: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table — what each step adds, validates, drops and refuses, and the harm a build one version back
 would do — is `docs/versioning.md`; update it
@@ -132,26 +132,26 @@ or its role changes. Where a file's own doc comment is the stated single source 
 | shapes / links | `shapes.ts`, `links.ts`, `linksToShapes.ts` (inv 45) |
 | rectangular cuts | `cuts.ts` (inv 40) |
 | angle cuts | `angleCuts.ts`; AI `angleWorld.ts` / `taperWorld.ts` (inv 48, 59) |
-| holes | `holes.ts`, `holeFaults.ts`, tilt `holeTilt.ts`, `holeRebase.ts`, `legSockets.ts`, stretchers `stretchers.ts`; cam pairs `camBolt.ts` `camPartners`, `holes.ts` `camLoop`; joint `camJoint.ts`; AI `holeWorld.ts` (inv 50, 60) |
-| curves | `curves.ts`, `curveDrawing.ts`; AI `curveWorld.ts`, `curveDesignFaults.ts` (inv 53) |
+| holes | `holes.ts`, `holeFaults.ts`, tilt `holeTilt.ts`, `holeRebase.ts`, `legSockets.ts`, stretchers `stretchers.ts`; cam `camBolt.ts` `camPartners`, `camJoint.ts`; AI `holeWorld.ts` (inv 50, 60) |
+| curves | `curves.ts`; AI `curveWorld.ts`, `curveDesignFaults.ts` (inv 53) |
 | edge profiles | `profiles.ts`, `profilePath.ts`, `sweep.ts` and kin; AI `profileWorld.ts` (inv 48, 53) |
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
 | box joints | `boxJoints.ts`, `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts` (inv 61) |
-| corner joints (shared) | `cornerPlan.ts`, `cornerText.ts`; keep predicate `leanKeep.ts` `cornerJointed`; clear of the joint `jointClear.ts`, kept-overlap notes `jointOverlap.ts` (inv 61, 62) |
-| dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `dovetailText.ts`, `dovetailBench.ts`, `cornerPlan.ts` (step 3a's `inset`/`outset`, 4b's J move) (inv 62) |
-| lean | `lean.ts`, `levelEnds.ts`, `leanContacts.ts`, `worldBounds.ts` (inv 57, 59) |
+| corner joints (shared) | `cornerPlan.ts`; keep predicate `leanKeep.ts` `cornerJointed`; `jointClear.ts`, `jointOverlap.ts` (inv 61, 62) |
+| dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
+| lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
-| refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/featureZones.ts`, `featureRegions.ts`, `joints/tapers.ts` `joineryRefusal` |
+| refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
 | cut list, nesting, Buying | `cutlist.ts`, `nesting.ts`, `purchase.ts` (glue-ups `gluePlan`), `materials.ts` (inv 18, 19, 22, 23, 49) |
 | align / space evenly | `align.ts`, `alignText.ts`; store `alignItems`, `distributeItems`; `panels/AlignSection.tsx` (inv 25) |
 | stretch (parametric resize) | `stretch.ts` `stretchPlan`, `stretchPart.ts`, `cuts.ts` `stretchCut`, `stretchText.ts`; `panels/StretchSection.tsx` (inv 64) |
 | part labels | `labels.ts` (strings, sticker geometry), `panels/LabelsSheet.tsx` |
-| construction lines | `lineModel.ts`, `snapPoints.ts` (`lineCrossings`, `heldRoot`/`heldBoard`), `lineFaces.ts`, `snapPick.ts`, `GuideLines.tsx`, `GuidePicker.tsx`, `visibleGuides`, store `moveGuideLine`, `planLines.ts` (invs 24, 25) |
-| placed dimensions | `placedDims.ts`, `PlacedDims.tsx`, `DimensionsList.tsx`, sheet rows `planDims.ts` `packPlaced` (inv 65); live sizes `viewport/liveDims.ts`, `LiveDims.tsx`, shared drawing `dimDraw.ts` (fu 258) |
+| construction lines | `lineModel.ts`, `snapPoints.ts` (`lineCrossings`, `heldRoot`/`heldBoard`), `lineFaces.ts`, `visibleGuides`, store `moveGuideLine` (invs 24, 25) |
+| placed dimensions | `placedDims.ts`, `planDims.ts` `packPlaced` (inv 65); live sizes `viewport/liveDims.ts` (fu 258) |
 | saved views | `document/views.ts`, `viewCamera.ts`, `ViewsFooter.tsx` (invs 43, 47) |
-| weight | `weight.ts`; density on the catalog (`MATERIALS`, `CustomMaterial.density`); text `units/quantity.ts` (inv 63) |
+| weight | `weight.ts`; text `units/quantity.ts` (inv 63) |
 | drawings | `drawing.ts` `drawView` (inv 47), `plans.ts`, `section.ts` (inv 51) |
 | X-ray view | store `xray`/`setXray` (view state), `viewport/xray.ts` `fadedFor`, `ViewportControls.tsx`; R in `App`'s keydown |
 | design checks / AI | `designCheck.ts` (inv 38, 39), `generated.ts`, `generate/` (inv 41) |
@@ -165,11 +165,7 @@ or its role changes. Where a file's own doc comment is the stated single source 
 ### Per-file rules not covered by an invariant
 
 **These are rules, kept in full in `docs/module-map.md` ("Per-file rules") — read a file's entry there before
-editing it** (`snapPoints.ts`, `cutlist.ts`/`diagram.ts`, `bodies.ts`, `angleCuts.ts`, `AngleCuts.tsx`, `nesting.ts`,
-`SheetLayout.tsx`, `plans.ts`, `featureKeys.ts`/`planKeys.ts`, `pocket.ts`, `prompt.ts`/`concepts.ts`, `SettingsDialog.tsx`,
-`useGenerations.ts`, `store.ts`, `MoveTool`, `TapeTool.tsx`, `BoardMesh.tsx`, `Viewport.tsx`, `DimensionField.tsx`,
-`ProjectMenu.tsx`, `GuidesList.tsx`/`GuidePicker.tsx`, `Popover.tsx`, `styles.css`, `App.tsx` keys, `labels.ts`/`LabelsSheet.tsx`). A new per-file rule goes there, and
-its file's name here.
+editing it** (the list of files is at the head of that section). A new per-file rule goes there, and its file's name in that list.
 
 ## Invariants — break these and things fail in confusing ways
 
@@ -459,7 +455,10 @@ changes.
 55. **`hardware.ts` is the ONE place hardware is counted** (`placementsOf`, pinned against `worldParts`; hidden
     parts count). **Hardware never groups the cut list, never touches geometry, and every Definition copy carries
     it**; `hardware` is SHARED (inv 45). **`holderHardware` returns STORED arrays, never `resolveBoard`'s copy** (a
-    selector returning a fresh array crashes React). Hardware is typed, never derived from holes.
+    selector returning a fresh array crashes React). **A hole row's hardware is LINKED, never recognised:** a part's entry may name one of its own
+    rows (`row`, schema 36), its `count` then PER HOLE; `hardware.ts` multiplies by the row's `count` at read time and nothing stores the product.
+    **PROHIBITION: never store a linked count's product. `per hole × row.count` is computed only in `hardware.ts`.** `edit()` prunes a link whose row is
+    gone; links exist only on parts. Entries are one per (type, row) per holder.
 56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame` (the prohibition below).** The carry (`featureCarry.ts`, by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. A resize keeps features at their stored stations (faults KEPT, noted); the turn rules: the full text. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
     A LEANING part, one with a TILTED hole row, a round tenon, a compound end cut, a BOX JOINT or a DOVETAIL is KEPT exactly (`keepsExactly`,
     `keptParts`; corner joints through `cornerJointed`); one in an assembly refuses Refine (a box-jointed or dovetailed one's ASSEMBLY
@@ -508,11 +507,10 @@ changes.
     kept part butt, and do not drop the (c) guard.** The corner planner
     is `cornerPlan.ts`; every keep/leave-alone site reads `cornerJointed`; the claim sites stay finger-only.
     **Uneven corners (fu 485; the user's ruling 2026-11-01): the taller part is notched at BOTH edges of the shared span, so `N` is ODD**; Swap
-    leaves that phase alone. **Pass 2** (only when today's pass reads nothing) peels every wood end segment; `FingerSet.span` only then. **Inverse,
-    restated:** cut ids, depth and notches exact; layout and span too, unless every plain end is finger-shaped (the same cuts, a longer set).
+    leaves that phase alone. **Pass 2** (only when pass 1 reads nothing) peels every wood end segment; `FingerSet.span` only then. **Inverse, restated:** cut ids, depth, notches exact; layout and span too unless every plain end is finger-shaped.
     **Featured (fu 486): the joint's kept wood intersects the features'; an angle cut, curve, profile or band is judged by `notClear`, the
     ONE predicate (no slab); box-jointed ends are protected as dovetailed ones** (a cut, hole or one of those four in a finger zone refuses,
-    the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`); a dovetailed part still refuses box joints (plain stock). Full text: `docs/invariants.md`. Follow-ups 484–496, 646–664.
+    the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`); a dovetailed part still refuses box joints (plain stock). Full text: `docs/invariants.md`.
 
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; `lap` 27; `lip`, `lipEdges` 34; `plainMin`, `plainMax` 35); `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner (the dovetail kind of `cornerPlan.ts`); the ONE layout is `dovetailLayout` in the
@@ -526,18 +524,14 @@ changes.
     a dovetailed part refuses any feature not clear of its joint (the ONE predicate), the show-face slab exempt; leans, round tenons and
     box joints refuse; a cut or hole reaching a ZONE refuses on add or edit, EXCEPT a cut running straight through along the run (`cutRunsThrough`);
     the checks read it as `realBodied` (inv 38). **Featured (fu 498): the joint's kept wood intersects the features' kept wood; an angle
-    cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate** (the planner after each move, on a fresh object, the slab from
-    the PLAN; the store zone by zone, an edit refused only for an ADDED hit); the slab: a lapped PINS entry's `lap` at its outside face; an overlap a later edit causes is KEPT and noted (`jointOverlap.ts`), a re-plan over it refuses.
-    Re-plan keeps the stored count, pin width, tail side and kind. Joinery leaves its size and place alone AND skips a pocket reaching its zone; Refine keeps it
+    cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate** (the planner after each move; the slab from the PLAN; the store zone by zone, an edit refused only for an ADDED hit); an overlap a later edit causes is KEPT and noted (`jointOverlap.ts`), a re-plan over it refuses.
+    A J strip refuses a cut or hole with NO run-through exemption. Re-plan keeps the stored count, pin width, tail side and kind. Joinery leaves its size and place alone AND skips a pocket reaching its zone; Refine keeps it
     (and its assembly) whole, Repair never changes it (`cornerJointed`, `changedDovetailed`). **Half-blind:** the hook `JointKind.inset`, **step 3a** (before any end moves);
     **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the
     pin part refuses before any mutation.
-    **Lipped (fu 516): a half-blind corner whose lap is the lip's thickness**; the pin part runs `L` past the tails' outside face (the SHOULDER plane), its end rabbeted `thickness − lap` deep;
-    with `lipEdges` its J faces too (J rabbets).
-    A J strip refuses a cut or hole with NO run-through exemption.
+    **Lipped (fu 516): a half-blind corner whose lap is the lip's thickness**; the pin part runs `L` past the tails' outside face; rabbets and `lipEdges`: the full text.
     **Uneven corners (fu 485; `JointKind.unevenCorners`): one J span containing the other's lays the joint over the SHARED span**, the taller part's
-    wood PLAIN; `dovetailSpan` reads margins FIRST; staggered refuses; half-blind/lipped need the pins on the taller part, lipped `Ends only`; the TAG
-    zone narrows (`dovetailTagZone`), the refusal zone stays whole J. Full text: `docs/invariants.md`. Follow-ups 497–521, 639–664.
+    wood PLAIN; `dovetailSpan` reads margins FIRST; staggered refuses; half-blind/lipped need the pins on the taller part, lipped `Ends only`; the TAG zone narrows, the refusal zone stays whole J. Full text: `docs/invariants.md`.
 
 63. **`weight.ts` is the ONE place weight is computed** (schema 28 for `CustomMaterial.density`, lb/ft³): the wood the MODEL keeps
     (`boardBodies` volumes through `partGeometry`) times the catalog's density; holes ignored. **Solid edging at its BAND's density**:
@@ -571,7 +565,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 12422 tests (2 todo) across 340 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 12499 tests (2 todo) across 340 files (timing guards can fail under load; re-run quiet before claiming a regression)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -580,7 +574,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–664). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–667). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 

@@ -164,9 +164,10 @@ The typed entries stay as they are. Below them, read-only, one line per link:
 
 ### 4.4 The Holes section: what a row takes
 
-Each hole row's panel gains a **Takes** block, after the head controls:
-- One line per link on this row: the type's name, a `CountField` labelled `per hole` (1..999, refuses out-of-range,
-  never clamps), and `✕`.
+Each hole row's panel gains a **Takes** block, after the head controls and a countersink's `Depth` readout (the user's by-eye ruling 2026-11-02):
+- One line per link on this row, shaped like Hardware's typed rows (`row hardware-row`): a `CountField` labelled
+  `<type name> per hole` (e.g. `Screw per hole`; 1..999, refuses out-of-range, never clamps) and a text `Remove` button
+  (aria-label `Remove <type> from this row`) (the user's by-eye ruling 2026-11-02).
 - An `Add hardware…` select listing the project's hardware types not already linked to this row. With no types in the
   project, a note instead: `Add a hardware type in Hardware first.` (*Claude's call:* no "create a type here" shortcut
   this round.)
@@ -200,8 +201,11 @@ non-empty. A table, one row per type in `doc.hardwareTypes` order:
 ## 6. Everything else that reads or writes hardware
 
 - **Cut list Hardware section, Buying:** unchanged code paths. Totals include links through `hardwareTotals`.
-- **Duplicate / copy in a row / Definition copies:** hole ids are kept within a copied part, so links stay valid. Inv 55's
-  "every Definition copy carries hardware" already covers parts inside definitions.
+- **Duplicate / copy in a row / Definition copies:** *Amended at build (Task 4, controller ruling):* a plain part's copy
+  (`copyBoard`) re-mints every hole id on purpose, so the copy's links are rewritten through the old→new id map. The copy
+  takes the same hardware as the original, and the original is untouched. A shaped copy shares the Shape, and Definition
+  copies keep their parts' ids, so the links in both stay valid as they are. Inv 55's "every Definition copy carries
+  hardware" already covers parts inside definitions.
 - **Ungroup's `mergeHardware`:** merges definition lists only, which never hold links (§3.2). It must not see a part's
   list. Assert it.
 - **Mirrors (inv 44), reorient (inv 2), lean, turn:** a link has no position, so nothing changes.
@@ -262,3 +266,20 @@ Production: bundle hash and CSP header only.
 - Exact file for the line and table wording (follow the existing hardware text home).
 - The Takes block's layout within the row (match Head's controls).
 - The §3.5 audit's findings, reported back before the store work starts if any path needs more than "keep the id".
+
+## Amended (build) — APPROVED by the user 2026-11-02 ("approve A1–A5")
+
+Decisions taken at build (controller and builder rulings, not the user's), each to be approved or reversed:
+
+- **A1 (Task 4):** §6's `copyBoard` remap: a plain part's copy re-mints every hole id, so its links are rewritten through
+  the old→new id map (the copy takes the same hardware; the original is untouched).
+- **A2:** the per-hole count field refuses 0 with the shared field's `Must be at least 1` (as Hardware's existing count
+  field does), not `Enter a whole number, 1 to 999`; that text shows for non-numeric or fractional input.
+- **A3:** `takesText` is one line (already §4.4).
+- **A4:** link lines are shown only for part targets (an assembly or the project holds no link, §3.2).
+- **A5 (final review I1):** Refine's role linking (`linkByRole`) follows a link's ROW through `alignedTo`: a turned
+  candidate's links are moved onto its re-stored form of the same row (`followRows`, by geometry, since its hole ids are
+  positional), and `alignedTo` re-keys them through the same index pairing as the hole ids, re-sorted canonically.
+  `sameShared` is unchanged (inv 45), so twins each linked to their own equal row become one Shape; twins linked to
+  different rows, or with different per-hole counts, do not.
+

@@ -30,7 +30,7 @@ import { copyAngleCut, sameAngleCut } from '../document/angleCuts';
 import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
-import { copyHardwareUse, HARDWARE_COUNT_MAX, sameHardware, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
+import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_TAKEN, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
@@ -597,6 +597,11 @@ interface StoreState {
    *  replaces all the edited rows (one undo entry). */
   updateHoleRows: (boardId: string, edits: { rowId: string; next: Omit<HoleRow, 'id'> }[]) => string | null;
   removeHoleRow: (boardId: string, rowId: string) => void;
+  /** Hardware from holes spec §4.4: set (or, `null`, remove) the link of hardware `type` to hole row `rowId` of the WORLD part
+   *  `boardId`, `count` PER HOLE (never the product, spec §3.5). Refused while exploded, for an unknown type (unless
+   *  removing), a count not whole in 1..HARDWARE_COUNT_MAX, a stale part or a row the part does not have. Written as
+   *  setHardware's part branch (a shaped part's link lands on its Shape, inv 45); one undo entry, none for a no-op. */
+  setHoleHardware: (boardId: string, rowId: string, type: string, count: number | null) => void;
   /**
    * Round tenons (round tenons spec §4) on the WORLD part `boardId`, `end` in its world frame (a mirrored Shape user's
    * end is lowered through its mirror by `mapWorld`, inv 46). Refused, with the first fault's `tenonFaultText`, on ANY
@@ -927,7 +932,8 @@ export const useStore = create<StoreState>((set, get) => {
     // Custom materials (spec §2.3): a document carries exactly what it uses. The SAME object when nothing
     // was unused, so the no-op test below still sees an unchanged document.
     // A same-part dimension turns with its part (placed-dimensions ruling 17): one place, so no turning path can miss it.
-    const next = pruneMaterials(turnDimensions(doc, fn(doc)));
+    // Hardware from holes (spec §3.5): a link never outlives its row, whatever removed it. The SAME object when nothing dangles.
+    const next = pruneHardwareLinks(pruneMaterials(turnDimensions(doc, fn(doc))));
 
     // The function changed nothing (the SAME document object): an undo entry
     // for it would undo to nothing (invariant 4), so push none and take no
@@ -1414,17 +1420,19 @@ export const useStore = create<StoreState>((set, get) => {
     // snapshot holding it simultaneously. `angleCuts` need the same treatment:
     // fresh ids, and copyAngleCut for an independent `points` array. `holes` and `curves` likewise: fresh ids.
     const { id: _sourceId, name: _sourceName, ...rest } = source;
+    const holeIds = new Map(source.holes.map((r) => [r.id, nextId()]));
     return createBoard({
       ...rest,
       name,
       position: [...position],
       cuts: source.cuts.map((cut) => ({ ...cut, id: nextId() })),
       angleCuts: source.angleCuts.map((c) => ({ ...copyAngleCut(c), id: nextId() })),
-      holes: source.holes.map((r) => ({ ...copyHoleRow(r), id: nextId() })),
+      holes: source.holes.map((r) => ({ ...copyHoleRow(r), id: holeIds.get(r.id)! })),
       curves: source.curves.map((c) => ({ ...copyCurve(c), id: nextId() })),
       profiles: source.profiles.map((p) => ({ ...copyProfile(p), id: nextId() })),
       bands: source.bands.map(copyBand),
-      hardware: source.hardware.map(copyHardwareUse),
+      // Hardware-from-holes spec §6: a link follows its row to the copy's fresh id (else edit()'s prune would drop it).
+      hardware: canonicalHardware(source.hardware.map((u) => copyHardwareUse(u.row === undefined ? u : { ...u, row: holeIds.get(u.row) ?? u.row }))),
       // Optional (round tenons spec §3.1, inv 33): fresh ids when present, no key when absent.
       ...(source.tenons ? { tenons: source.tenons.map((t) => ({ ...copyTenon(t), id: nextId() })) } : {}),
       // Optional (dovetails spec §3.4, inv 33), as tenons.
@@ -2873,6 +2881,22 @@ export const useStore = create<StoreState>((set, get) => {
       const d = definitionAt(doc0, target.path);
       const next = d ? apply(d.hardware) : null;
       if (next) edit((doc) => updateContainer(doc, target.path, (c) => ({ ...c, hardware: next })));
+    },
+
+    setHoleHardware: (boardId, rowId, type, count) => {
+      if (readOnly()) return;
+      const doc0 = get().doc;
+      if (count !== null && !doc0.hardwareTypes.some((t) => t.id === type)) return; // a stranded link (type gone) can still be removed
+      if (count !== null && !(Number.isInteger(count) && count >= 1 && count <= HARDWARE_COUNT_MAX)) return;
+      const board = worldParts(doc0).find((b) => b.id === boardId);
+      if (!board || !board.holes.some((r) => r.id === rowId)) return;
+      const t = oneEditPerTarget(doc0, [boardId]);
+      edit((doc) => mapWorld(doc, (w) => w.map((b) => {
+        if (!t.has(b.id)) return b;
+        const next = withHardwareLink(b.hardware, type, rowId, count);
+        return sameHardware(next, b.hardware) ? b : { ...b, hardware: next };
+      })));
+      judgeHeld();
     },
 
     linkBoards: (ids) => {

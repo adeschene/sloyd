@@ -1,4 +1,4 @@
-import type { HardwareType, HardwareUse } from './types';
+import type { HardwareType, HardwareUse, SloydDocument } from './types';
 
 /** The most of one type a single holder may carry (hardware spec §2.2); a merge past it is refused (Amended P1). */
 export const HARDWARE_COUNT_MAX = 999;
@@ -6,39 +6,76 @@ export const HARDWARE_COUNT_MAX = 999;
 export const PACK_SIZE_MAX = 10000;
 
 /** Every field of a `HardwareUse`, exact (inv 40): a new field fails tsc until it is listed here. */
-export const HARDWARE_FIELDS = { type: true, count: true } as const satisfies Record<keyof HardwareUse, true>;
+export const HARDWARE_FIELDS = { type: true, count: true, row: true } as const satisfies Record<keyof HardwareUse, true>;
 const HARDWARE_KEYS = Object.keys(HARDWARE_FIELDS) as (keyof HardwareUse)[];
 
-export const copyHardwareUse = (u: HardwareUse): HardwareUse => ({ type: u.type, count: u.count });
+export const copyHardwareUse = (u: HardwareUse): HardwareUse => ({ type: u.type, count: u.count, ...(u.row !== undefined ? { row: u.row } : {}) });
 
 /** Equal in order, every `HARDWARE_FIELDS` key exact. */
 export function sameHardware(a: readonly HardwareUse[], b: readonly HardwareUse[]): boolean {
   return a.length === b.length && a.every((x, i) => HARDWARE_KEYS.every((k) => x[k] === b[i]![k]));
 }
 
-/** One entry per type (the first wins), sorted by `type`. */
+/** One entry per (type, row) (the first wins), sorted by `type`, a type's typed entry first, then its links by `row`. */
 export function canonicalHardware(uses: readonly HardwareUse[]): HardwareUse[] {
   const seen = new Set<string>();
-  const kept = uses.filter((u) => { if (seen.has(u.type)) return false; seen.add(u.type); return true; }).map(copyHardwareUse);
-  return kept.sort((p, q) => (p.type < q.type ? -1 : p.type > q.type ? 1 : 0));
+  const kept = uses.filter((u) => { const k = `${u.type}\u0000${u.row === undefined ? 'T' : 'L' + u.row}`; if (seen.has(k)) return false; seen.add(k); return true; }).map(copyHardwareUse);
+  const cmp = (p: string, q: string) => (p < q ? -1 : p > q ? 1 : 0);
+  return kept.sort((p, q) => cmp(p.type, q.type) || (p.row === undefined ? (q.row === undefined ? 0 : -1) : q.row === undefined ? 1 : cmp(p.row, q.row)));
 }
 
-/** `type` set to `count` (null removes it), the rest kept; canonical. */
+/** The TYPED entry of `type` set to `count` (null removes it); links and the rest kept; canonical. */
 export function withHardwareUse(uses: readonly HardwareUse[], type: string, count: number | null): HardwareUse[] {
-  const rest = uses.filter((u) => u.type !== type);
+  const rest = uses.filter((u) => u.type !== type || u.row !== undefined);
   return canonicalHardware(count === null ? rest : [...rest, { type, count }]);
 }
 
-/** Counts added per type, canonical; null when any sum passes `HARDWARE_COUNT_MAX` (Amended P1: Ungroup refuses). */
+/** The link of `type` to hole row `row` set to `count` per hole (null removes it); the rest kept; canonical. */
+export function withHardwareLink(uses: readonly HardwareUse[], type: string, row: string, count: number | null): HardwareUse[] {
+  const rest = uses.filter((u) => u.type !== type || u.row !== row);
+  return canonicalHardware(count === null ? rest : [...rest, { type, count, row }]);
+}
+
+/** Counts added per type, canonical; null when any sum passes `HARDWARE_COUNT_MAX` (Amended P1: Ungroup refuses). A container
+ *  holds no link (a link names a hole row of a part), so one here is a bug: it throws. */
 export function mergeHardware(a: readonly HardwareUse[], b: readonly HardwareUse[]): HardwareUse[] | null {
   const sums = new Map<string, number>();
-  for (const u of [...a, ...b]) sums.set(u.type, (sums.get(u.type) ?? 0) + u.count);
+  for (const u of [...a, ...b]) {
+    if (u.row !== undefined) throw new Error('mergeHardware: a linked entry on a container');
+    sums.set(u.type, (sums.get(u.type) ?? 0) + u.count);
+  }
   const out: HardwareUse[] = [];
   for (const [type, count] of sums) {
     if (count > HARDWARE_COUNT_MAX) return null;
     out.push({ type, count });
   }
   return canonicalHardware(out);
+}
+
+/** A holder with its dangling links (naming a row it lacks) dropped: the SAME object when none dangles. Skips what has no
+ *  `holes` and `hardware` (a shaped stored part holds neither; its Shape does), and a list with no link (final review M5:
+ *  nothing to prune, so no Set is built; this runs on every `edit()`). */
+function prunedHolder<T>(h: T): T {
+  const o = h as { holes?: { id: string }[]; hardware?: HardwareUse[] };
+  if (!o.holes || !o.hardware || !o.hardware.some((u) => u.row !== undefined)) return h;
+  const ids = new Set(o.holes.map((r) => r.id));
+  const kept = o.hardware.filter((u) => u.row === undefined || ids.has(u.row));
+  return kept.length === o.hardware.length ? h : { ...h, hardware: kept };
+}
+
+function prunedList<T>(list: readonly T[]): readonly T[] {
+  const next = list.map(prunedHolder);
+  return next.every((x, i) => x === list[i]) ? list : next;
+}
+
+/** `doc` with every dangling hardware link dropped (boards, Shapes, definition boards): the SAME object when none dangles. */
+export function pruneHardwareLinks<T extends SloydDocument>(doc: T): T {
+  const boards = prunedList(doc.boards);
+  const shapes = prunedList(doc.shapes);
+  const defs = doc.definitions.map((d) => { const bs = prunedList(d.boards); return bs === d.boards ? d : { ...d, boards: bs as typeof d.boards }; });
+  const defsSame = defs.every((d, i) => d === doc.definitions[i]);
+  if (boards === doc.boards && shapes === doc.shapes && defsSame) return doc;
+  return { ...doc, boards: boards as T['boards'], shapes: shapes as T['shapes'], definitions: defsSame ? doc.definitions : defs };
 }
 
 /** The Add-type menu's presets (hardware spec §5.2): name and pack size, price null. */

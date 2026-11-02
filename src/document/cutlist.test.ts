@@ -783,6 +783,10 @@ describe('holes on the cut list (spec §4)', () => {
     const one = { ...r1, count: 1, pitch: 0 };
     expect(buildCutList(sides([{ holes: [one] }, { holes: [{ ...one, pitch: 1.25 }] }]) as FlatDocument).groups[0]!.rows).toHaveLength(1);
   });
+  it('hardware links never group the cut list: a part with a link and one without are one row (spec 4.1, inv 55)', () => {
+    const doc = { ...sides([{ holes: [r1], hardware: [{ type: 'h1', count: 1, row: 'h1' }] }, { holes: [r1] }]), hardwareTypes: [{ id: 'h1', name: 'Screw', packSize: 1, pricePerPack: null }] };
+    expect(buildCutList(doc as FlatDocument).groups[0]!.rows).toHaveLength(1);
+  });
   it('the same rows in another order, other ids, are one row (Review Focus 5)', () => {
     const rows = buildCutList(sides([{ holes: [r1, r2] }, { holes: [{ ...r2, id: 'x' }, { ...r1, id: 'y' }] }]) as FlatDocument).groups[0]!.rows;
     expect(rows).toHaveLength(1);

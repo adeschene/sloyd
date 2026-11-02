@@ -90,7 +90,8 @@ function faultKeys(b: Board, doc: Pick<SloydDocument, 'bandTypes'>, kinds: reado
  * The done view's two lists (refine-features spec §5), judged plain to plain by flat name. `notKept`: an original part (or
  * assembly, by its first placement's name) with features and no part of that name in the result. `check`: a returned part
  * that carries holes, curves, profiles or edging and whose extents changed; "no longer fit" when the resize caused a fault
- * the original part did not already have. Hardware has no size dependence, so it never makes a part a `check` line. What
+ * the original part did not already have. Hardware has no size dependence, so it never makes a part a resize `check` line;
+ * a hardware LINK whose (type, row) is not on the refined part makes its own line (hardware-from-holes spec §6). What
  * is carried is the ORIGINAL's `carriedKinds`, on both sides (AI-curves spec B10): an authored arch on a resized part makes
  * no line (its faults went back to the model), a carried curve does.
  */
@@ -105,6 +106,12 @@ export function carriedSummary(original: SloydDocument, refined: SloydDocument):
     if (!r) {
       if (carriedKinds(o).length > 0) notKept.push(`${o.name}'s ${nounsText(carriedView(o)).text} — no part named ${o.name} in the result.`);
       continue;
+    }
+    // A hardware link whose row did not come back as it was (hardware-from-holes spec §6): named, never dropped silently.
+    for (const u of o.hardware) {
+      if (u.row === undefined || r.hardware.some((x) => x.type === u.type && x.row === u.row)) continue;
+      const typeName = original.hardwareTypes.find((t) => t.id === u.type)?.name ?? u.type;
+      check.push(`${o.name}'s ${typeName} link to a hole row was dropped — the row changed; link it again in Holes.`);
     }
     const carried = carriedKinds(o);
     if (!carried.some((k) => k !== 'hardware')) continue;

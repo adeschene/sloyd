@@ -924,3 +924,71 @@ describe('counterbores and countersinks in the Holes section (counterbores §4, 
     });
   });
 });
+
+describe('the Takes block (hardware-from-holes spec §4.4)', () => {
+  const TYPES = [
+    { id: 'h1', name: 'Screw', packSize: 1, pricePerPack: null },
+    { id: 'h2', name: 'Washer', packSize: 1, pricePerPack: null },
+  ];
+  const openWith = async (types = TYPES) => {
+    const user = userEvent.setup();
+    useStore.getState().replaceDocument({ ...createDocument('T'), hardwareTypes: types, boards: [side()] });
+    useStore.getState().selectBoard('side');
+    render(<Properties />);
+    await add(user, 'Shelf-pin row');
+    return user;
+  };
+  const hw = () => (useStore.getState().doc.boards[0] as Board).hardware;
+  it('with no hardware types, the note shows and no menu', async () => {
+    await openWith([]);
+    expect(screen.getByText('Add a hardware type in Hardware first.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add hardware…' })).toBeNull();
+  });
+  it('Add hardware… links a type at 1 per hole, shows per hole and the total, and offers only unlinked types', async () => {
+    const user = await openWith();
+    expect(screen.getByText('Takes')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add hardware…' }));
+    await user.click(screen.getByRole('button', { name: 'Screw' }));
+    const rowId = rows()[0]!.id;
+    expect(hw()).toEqual([{ type: 'h1', count: 1, row: rowId }]);
+    expect(screen.getByLabelText('Screw per hole')).toHaveValue('1');
+    expect(screen.getByText('Takes 21 Screw in all')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add hardware…' }));
+    expect(screen.queryByRole('button', { name: 'Screw' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Washer' })).toBeInTheDocument();
+  });
+  it('Screw per hole commits on blur and refuses 0; Remove removes the link', async () => {
+    const user = await openWith();
+    await user.click(screen.getByRole('button', { name: 'Add hardware…' }));
+    await user.click(screen.getByRole('button', { name: 'Screw' }));
+    const f = screen.getByLabelText('Screw per hole');
+    await user.clear(f); await user.type(f, '2'); await user.tab();
+    expect(hw()![0]!.count).toBe(2);
+    expect(screen.getByText('Takes 42 Screw in all')).toBeInTheDocument();
+    await user.clear(f); await user.type(f, '0{Enter}');
+    expect(f).toHaveAttribute('aria-invalid', 'true');
+    expect(hw()![0]!.count).toBe(2);
+    await user.clear(f); await user.type(f, '2.5{Enter}');
+    expect(screen.getByText('Enter a whole number, 1 to 999')).toBeInTheDocument();
+    expect(hw()![0]!.count).toBe(2);
+    await user.click(screen.getByRole('button', { name: 'Remove Screw from this row' }));
+    expect(hw()).toEqual([]);
+  });
+  it('the link line is Hardware-shaped: a Remove text button, no field-note box around the name', async () => {
+    const user = await openWith();
+    await user.click(screen.getByRole('button', { name: 'Add hardware…' }));
+    await user.click(screen.getByRole('button', { name: 'Screw' }));
+    const btn = screen.getByRole('button', { name: 'Remove Screw from this row' });
+    expect(btn).toHaveTextContent('Remove');
+    expect(btn).not.toHaveClass('cut-remove');
+    expect(btn.closest('.row')).toHaveClass('hardware-row');
+    expect(screen.queryByText('Screw', { selector: '.field-note' })).toBeNull();
+  });
+  it('the Takes block follows a countersink\'s Depth readout', async () => {
+    const user = await openWith();
+    await user.selectOptions(screen.getByLabelText('Head'), 'countersink');
+    const depth = screen.getByText(/^Depth /);
+    const takes = screen.getByText('Takes');
+    expect(depth.compareDocumentPosition(takes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

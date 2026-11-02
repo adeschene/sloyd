@@ -3,6 +3,7 @@ import { useStore } from '../store/store';
 import { isMetric } from '../units/length';
 import { worldParts } from '../document/tree';
 import { pieceKeyed, planAssemblies } from '../document/plans';
+import { hardwareTotals, hardwareUseText } from '../document/hardware';
 import { isAnyLine } from '../document/types';
 import { EXPLODE_SPREAD } from '../document/explode';
 import { ExplodedFigure, PlanTrio, SectionBlock, trioScale } from './PlanFigure';
@@ -24,6 +25,7 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
   const section = useStore((s) => s.section);
   const exploded = useStore((s) => s.explode > 0);
   const parts = worldParts(doc);
+  const hardware = useMemo(() => hardwareTotals(doc), [doc]);
   const assemblies = useMemo(() => planAssemblies(doc), [doc]);
   // Stable across the slider's ticks, so PlanTrio's memo holds (fu 263).
   const pieceKeys = useMemo(() => pieceKeyed(doc, assemblies), [doc, assemblies]);
@@ -88,6 +90,25 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
                 <PlanTrio parts={a.parts} units={doc.units} label={a.title} keyed={a.keyed} bandTypes={doc.bandTypes} />
               </section>
             ))}
+            {hardware.length > 0 && (
+              <section className="plans-section plans-hardware" aria-label="Hardware">
+                <h3>Hardware</h3>
+                <table>
+                  <thead>
+                    <tr><th>Hardware</th><th>Count</th><th>Used by</th></tr>
+                  </thead>
+                  <tbody>
+                    {hardware.map((t) => (
+                      <tr key={t.type.id}>
+                        <td className="plans-hardware-name">{t.type.name}</td>
+                        <td className="plans-hardware-total">{t.total}</td>
+                        <td className="plans-hardware-uses">{hardwareUseText(t)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
           </>
         )}
       </div>

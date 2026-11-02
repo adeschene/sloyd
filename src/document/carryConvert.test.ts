@@ -3,6 +3,7 @@ import { createBoard, createDocument, flatDocument, migrateDocument } from './do
 import { designToDocument, frameFor, orient } from './generated';
 import type { GeneratedDesign, GeneratedPart } from './generated';
 import { carryFromOriginal } from './featureCarry';
+import { carriedSummary } from './carryText';
 import { designValues, documentToDesign } from './refineDesign';
 import { angleRatiosOf } from './angleWorld';
 import { axisDimensions, boardExtents, endFacing } from './geometry';
@@ -1103,5 +1104,65 @@ describe('curves through Refine conversion (AI-curves spec §4.3, §5.1)', () =>
     const { id: _id, ...back } = byName(out.doc).get('Apron')!.curves[0]!;
     // Every stored number exactly: the start and the arc's end (`toEqual` compares numbers with Object.is).
     expect(back).toEqual(archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: AT, span: SPAN, rise: 0.125 }));
+  });
+});
+
+describe('Refine keeps a hardware link only on its own row (hardware-from-holes spec §6)', () => {
+  const PIN = { id: 'hw-1', name: 'Shelf pin', packSize: 20, pricePerPack: null };
+  const NEAR: HoleRow = { id: 'r1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.375, along: 'length', alongFrom: 'min', station: 3, count: 2, pitch: 2, acrossFrom: 'min', inset: 1.5 };
+  const FAR: HoleRow = { ...NEAR, id: 'r2', station: 22 };
+  const shelf = () => project([createBoard({ name: 'Shelf', ...orient([30, 0.75, 12]), holes: [NEAR, FAR],
+    hardware: [{ type: 'hw-1', count: 1, row: 'r1' }, { type: 'hw-1', count: 1, row: 'r2' }] })], { hardwareTypes: [PIN] });
+
+  it('the fixture is what it claims: both links survive the load', () => {
+    expect(byName(shelf()).get('Shelf')!.hardware).toEqual([{ type: 'hw-1', count: 1, row: 'r1' }, { type: 'hw-1', count: 1, row: 'r2' }]);
+  });
+
+  it('linkByRole keeps a link on its row: two linked copies at rotations 0 and 180, linked to h2, still link and still name h2\'s wood', () => {
+    const a = { ...chiralHoled('flat'), id: 'sa', name: 'Side A', cuts: [], rotation: 0 as Rotation };
+    const b = { ...chiralHoled('flat'), id: 'sb', name: 'Side B', cuts: [], rotation: 180 as Rotation, position: [0, 0, 30] as [number, number, number] };
+    const { holes, ...shared } = a;
+    const original = project([], { hardwareTypes: [PIN],
+      shapes: [{ id: 'S1', length: shared.length, width: shared.width, thickness: shared.thickness, posture: 'flat', grain: 'length', material: shared.material, cuts: [], angleCuts: [], holes, curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [{ type: 'hw-1', count: 1, row: 'h2' }] }],
+      boards: [a, b].map((x) => ({ id: x.id, name: x.name, position: x.position, rotation: x.rotation, shape: 'S1' })) as unknown as Board[],
+    });
+    expect(flatDocument(original).boards.map((x) => x.hardware)).toEqual([[{ type: 'hw-1', count: 1, row: 'h2' }], [{ type: 'hw-1', count: 1, row: 'h2' }]]);
+    const out = refineThrough(original);
+    const stored = out.doc.boards as unknown as { shape?: string }[];
+    expect(stored[0]!.shape).toEqual(expect.any(String));
+    expect(stored[0]!.shape).toBe(stored[1]!.shape);
+    const before = byName(original);
+    for (const [name, r] of byName(out.doc)) {
+      expect(r.hardware, name).toHaveLength(1);
+      const { id: _a, ...linkedRow } = r.holes.find((h) => h.id === r.hardware[0]!.row)!;
+      const { id: _b, ...originalRow } = before.get(name)!.holes.find((h) => h.id === 'h2')!;
+      expect(linkedRow, name).toEqual(originalRow);
+    }
+    expect(carriedSummary(original, out.doc)).toEqual({ notKept: [], check: [] });
+  });
+
+  it('a refined part whose linked row comes back unchanged keeps the link', () => {
+    const original = shelf();
+    const out = refineThrough(original);
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Shelf')!;
+    expect(r.holes.map((h) => h.id)).toEqual(['r1', 'r2']);
+    expect(r.hardware).toEqual([{ type: 'hw-1', count: 1, row: 'r1' }, { type: 'hw-1', count: 1, row: 'r2' }]);
+    expect(carriedSummary(original, out.doc)).toEqual({ notKept: [], check: [] });
+  });
+
+  it('a refined part whose linked row moved loses the link and carriedSummary names it', () => {
+    const original = shelf();
+    // The model moves the near row 1in along the length (world x); the far row is untouched.
+    const out = refineThrough(original, (d) => ({ ...d, parts: d.parts.map((p) => ({ ...p,
+      holes: p.holes!.map((h) => (h.offset.x < 10 ? { ...h, offset: { ...h.offset, x: h.offset.x + 1 } } : h)) })) }));
+    expect(out.rejected).toEqual([]);
+    const r = byName(out.doc).get('Shelf')!;
+    expect(r.holes).toHaveLength(2);
+    expect(r.holes.map((h) => h.id)).toContain('r2');
+    expect(r.holes.map((h) => h.id)).not.toContain('r1');
+    expect(r.hardware).toEqual([{ type: 'hw-1', count: 1, row: 'r2' }]);
+    expect(carriedSummary(original, out.doc).check)
+      .toEqual(["Shelf's Shelf pin link to a hole row was dropped — the row changed; link it again in Holes."]);
   });
 });

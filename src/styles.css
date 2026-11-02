@@ -1492,6 +1492,12 @@ select.input { cursor: pointer; }
 .cutlist-hardware td { padding: 3px 12px 3px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
 .cutlist-hardware-total { text-align: right; font-weight: 600; }
 .cutlist-hardware-uses { color: var(--ink-dim); }
+.plans-hardware table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.plans-hardware th { padding: 3px 12px 3px 0; text-align: left; font-weight: 600; border-bottom: 2px solid var(--rule-strong); }
+.plans-hardware th:nth-child(2), .plans-hardware-total { text-align: right; }
+.plans-hardware td { padding: 3px 12px 3px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
+.plans-hardware-total { font-weight: 600; }
+.plans-hardware-uses { color: var(--ink-dim); }
 .cutlist-buying { margin-top: 28px; padding-top: 12px; border-top: 2px solid var(--rule-strong); }
 .cutlist-buying h3 { margin: 0 0 8px; }
 .cutlist-buying-entry { margin: 12px 0; break-inside: avoid; }

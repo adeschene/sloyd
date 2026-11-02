@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore, HOLE_TILT_PAST_BOUND, HEAD_ON_TILT, headRefusal } from '../store/store';
 import { formatLength, isMetric } from '../units/length';
 import { acrossOf, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore, displayNames, headReach, holeFaults, isTilted, legsUnder, retilt, socketStale, staleSocketOf, tiltDegrees, withinTiltBound, worldParts } from '../document/document';
-import type { Board, CutFrom, Dimension, HeadKind, HoleFault, HoleRow } from '../document/document';
+import type { Board, CutFrom, Dimension, HardwareType, HeadKind, HoleFault, HoleRow } from '../document/document';
 import { curveWord, distinctFaults, edgeName, endWord as end, faultKey as key, holeFaultText, holeLengthText, holeLine, holeTiltReadout, camPairLine, CAM_PAIR_ALONG, CAM_PAIR_ALONG_DIFFERS, CAM_PAIR_PARTIAL, CAM_PAIR_SEPARATED } from '../document/holeText';
 import { camPairRows, camRowIds, separatesPair } from '../document/camBolt';
 import { leans, slopeOf } from '../document/lean';
@@ -11,6 +11,8 @@ import { tenonStale } from '../document/tenonText';
 import { DimensionField } from './DimensionField';
 import { CountField } from './CountField';
 import { Popover } from './Popover';
+import { HARDWARE_COUNT_MAX } from '../document/hardwareModel';
+import { linkedCount, takesText } from '../document/hardware';
 import { AngleField } from './AngleField';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
@@ -59,6 +61,31 @@ const HEAD_NONE = { head: undefined, headDiameter: undefined, headDepth: undefin
 /** The end (or side) a stored slope leans toward: a positive slope leans to the far one from its flag. Null at 0. */
 const toward = (slope: number | undefined, from: CutFrom): CutFrom | null => (!slope ? null : slope > 0 ? flipEnd(from) : from);
 
+function TakesBlock({ board, row, types, set }: { board: Board; row: HoleRow; types: readonly HardwareType[]; set: (b: string, r: string, t: string, n: number | null) => void }) {
+  const links = useMemo(() => board.hardware.filter((u) => u.row === row.id), [board.hardware, row.id]);
+  const total = useMemo(() => takesText(links.flatMap((u) => { const type = types.find((t) => t.id === u.type); return type ? [{ type, total: linkedCount([row], u) }] : []; })), [links, types, row]);
+  const free = types.filter((t) => !links.some((u) => u.type === t.id));
+  return (
+    <div className="takes">
+      <h4>Takes</h4>
+      {types.length === 0 && <p className="field-note">Add a hardware type in Hardware first.</p>}
+      {links.map((u) => {
+        const name = types.find((t) => t.id === u.type)?.name ?? u.type;
+        return (
+          <div className="row hardware-row" key={u.type}>
+            <CountField label={`${name} per hole`} value={u.count} max={HARDWARE_COUNT_MAX} invalid="Enter a whole number, 1 to 999" onCommit={(n) => { set(board.id, row.id, u.type, n); }} />
+            <button aria-label={`Remove ${name} from this row`} onClick={() => set(board.id, row.id, u.type, null)}>Remove</button>
+          </div>
+        );
+      })}
+      {total && <p className="field-note">{total}</p>}
+      {types.length > 0 && free.length > 0 && (
+        <Popover className="add-hardware" label="Add hardware…" title="Add hardware" items={() => free.map((t) => ({ label: t.name, run: () => set(board.id, row.id, t.id, 1) }))} />
+      )}
+    </div>
+  );
+}
+
 function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
   const units = useStore((s) => s.doc.units);
   // Diameter and Every read as a hole is specified (spec R7), through the bench line's own formatter (holeText.ts).
@@ -66,6 +93,8 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
   const pitchText = (v: number) => holeLengthText(v, units, 'pitch');
   const updateHoleRows = useStore((s) => s.updateHoleRows);
   const removeHoleRow = useStore((s) => s.removeHoleRow);
+  const setHoleHardware = useStore((s) => s.setHoleHardware);
+  const hardwareTypes = useStore((s) => s.doc.hardwareTypes);
   const [error, setError] = useState<string | null>(null);
   // A row of a WHOLE cam-and-bolt pair reads as the pair's one line (spec §6.3), whichever row it is.
   const pair = camPairRows(board).find((p) => p.cam.id === row.id || p.bolt.id === row.id);
@@ -266,6 +295,8 @@ function HoleRowView({ board, row }: { board: Board; row: HoleRow }) {
       </div>
       {tilted && row.head === undefined && <p className="field-note">{HEAD_ON_TILT}</p>}
       {row.head === 'countersink' && reach !== null && <p className="field-note">{`Depth ${formatLength(reach, units)}`}</p>}
+      {/* Takes (hardware-from-holes spec §4.4): the part's hardware linked to THIS row; the products come from hardware.ts only. */}
+      <TakesBlock board={board} row={row} types={hardwareTypes} set={setHoleHardware} />
       {readout && <p className="field-note">{readout}</p>}
       {error && <p className="field-error" role="alert">{error}</p>}
     </div>

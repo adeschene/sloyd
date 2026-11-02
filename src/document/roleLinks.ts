@@ -11,9 +11,11 @@ import { taperCutsFor, worldTapers } from './taperWorld';
 import { angleCutsFor, angleRatiosOf, worldAngles } from './angleWorld';
 import { holeRowsFor, sortHoleRows, worldHoles } from './holeWorld';
 import { sameHoleRow } from './holes';
+import type { HardwareUse, HoleRow } from './types';
 import { hasTenons, sameTenon } from './roundTenons';
 import { hasDovetails, sameDovetail } from './dovetailModel';
 import { BUILT_IN_BAND_ID } from './bandModel';
+import { canonicalHardware } from './hardwareModel';
 import { bandsFor, worldBands } from './bandWorld';
 import { profilesFor, sortProfiles, worldProfiles } from './profileWorld';
 import { twoSideRun } from './featureCarry';
@@ -87,9 +89,39 @@ export function turnCandidates(b: Board): Board[] {
     if ('fault' in made2) return [];
     const arcs = curvesFor(t, shownCurves!, curveExact, curveKnown);
     if ('fault' in arcs) return [];
+    const restored = rows.rows.map((r, i) => ({ id: holeIds[i] ?? nextId(), ...r }));
     return [{ ...t, curves: arcs.curves.map((c, i) => ({ id: curveIds[i] ?? nextId(), ...c })), bands: edged.bands, profiles: made2.profiles.map((p, i) => ({ id: profileIds[i] ?? nextId(), ...p })), angleCuts: [...made.cuts, ...more.cuts].map((c, i) => ({ id: b.angleCuts[i]?.id ?? nextId(), ...c })),
-      holes: rows.rows.map((r, i) => ({ id: holeIds[i] ?? nextId(), ...r })) }];
+      holes: restored, hardware: followRows(b, t, restored, holeExact) }];
   });
+}
+
+/** `uses` with each link's `row` sent through `ids` (old id → new id), canonical; the same array when none is linked. A
+ *  link naming no row in `ids` (dangling) keeps its id. */
+function relinked(uses: HardwareUse[], ids: ReadonlyMap<string, string>): HardwareUse[] {
+  if (!uses.some((u) => u.row !== undefined)) return uses;
+  return canonicalHardware(uses.map((u) => (u.row === undefined ? u : { ...u, row: ids.get(u.row) ?? u.row })));
+}
+
+/**
+ * `b`'s hardware with each link moved onto the candidate's re-stored form of ITS row (hardware-from-holes spec §6, Amended
+ * A5): `turnCandidates` gives ids by position, so the id a link names can sit on another row in the candidate. Each
+ * original row is re-stored ALONE, exactly as the batch does it (`worldHoles` and `holeRowsFor` convert row by row and
+ * only sort at the end), and found among the candidate's rows by `sameHoleRow` (the first unused, so equal rows pair
+ * one to one): original row → candidate row, by geometry. The same array when `b` has no link.
+ */
+function followRows(b: Board, t: Board, restored: readonly HoleRow[], exact: ReadonlySet<number>): HardwareUse[] {
+  if (!b.hardware.some((u) => u.row !== undefined)) return b.hardware;
+  const used = new Set<number>();
+  const ids = new Map<string, string>();
+  for (const r of b.holes) {
+    const one = holeRowsFor(t, worldHoles({ ...b, holes: [r] }), exact);
+    if ('fault' in one) continue;
+    const j = restored.findIndex((x, k) => !used.has(k) && sameHoleRow(x, one.rows[0]!));
+    if (j < 0) continue;
+    used.add(j);
+    ids.set(r.id, restored[j]!.id);
+  }
+  return relinked(b.hardware, ids);
 }
 
 /**
@@ -151,7 +183,9 @@ export function alignedTo(rep: Board, b: Board): Board | null {
   const bd = b.dovetails ?? [];
   const rd = rep.dovetails ?? [];
   if (bd.length !== rd.length || !bd.every((d, i) => sameDovetail(d, rd[i]!))) return null;
-  const a: Board = { ...b, ...(bt.length > 0 ? { tenons: bt.map((t, i) => ({ ...t, id: rt[i]!.id })) } : {}), ...(bd.length > 0 ? { dovetails: bd.map((d, i) => ({ ...d, id: rd[i]!.id })) } : {}), profiles: b.profiles.map((p, i) => ({ ...p, id: rep.profiles[i]!.id })),
+  // A hardware link follows its row through the same index pairing as the hole ids (Amended A5), re-sorted canonically
+  // (links sort by `row`), so twins each linked to their own equal row are judged equal by `sameShared`, unloosened.
+  const a: Board = { ...b, hardware: relinked(b.hardware, new Map(b.holes.map((r, i) => [r.id, rep.holes[i]!.id]))), ...(bt.length > 0 ? { tenons: bt.map((t, i) => ({ ...t, id: rt[i]!.id })) } : {}), ...(bd.length > 0 ? { dovetails: bd.map((d, i) => ({ ...d, id: rd[i]!.id })) } : {}), profiles: b.profiles.map((p, i) => ({ ...p, id: rep.profiles[i]!.id })),
     curves: b.curves.map((c, i) => ({ ...c, id: rep.curves[i]!.id })), angleCuts: b.angleCuts.map((c, i) => ({ ...c, id: rep.angleCuts[i]!.id })),
     holes: b.holes.map((r, i) => ({ ...r, id: rep.holes[i]!.id })) };
   return sameShared(rep, a) ? a : null;
@@ -166,7 +200,8 @@ export function alignedTo(rep: Board, b: Board): Board | null {
  * `sameShared`. Users are STORED parts: a part inside a definition counts once
  * however often it is placed, and a one-user shape dissolves.
  *
- * Each part is judged with its angle-cut and hole-row ids aligned to the class representative's (ids are not geometry) and, when it
+ * Each part is judged with its angle-cut and hole-row ids aligned to the class representative's (ids are not geometry; its
+ * hardware links follow their rows, Amended A5) and, when it
  * does not match as it stands, at each quarter turn that leaves the world part unchanged (turned-links spec, fu 301), and
  * then as each mirror candidate: a hit stores it as a MIRRORED user of the class's Shape (mirrored-links spec §5.1, fu 432).
  *

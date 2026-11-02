@@ -1,6 +1,8 @@
 import { useStore } from './store';
-import { createDocument, worldParts } from '../document/document';
-import type { Board, HardwareType, SloydDocument } from '../document/document';
+import { createDocument, migrateDocument, worldParts } from '../document/document';
+import type { Board, HardwareType, HoleRow, SloydDocument } from '../document/document';
+import { carcass } from '../document/camJointFixtures';
+import { squareStoolDocument, stoolLegs, stoolSeat } from '../document/stoolFixture';
 
 const s = () => useStore.getState();
 const TYPES: HardwareType[] = [
@@ -108,5 +110,210 @@ describe('applyMaterials hardware types', () => {
     expect(s().doc.hardwareTypes).toEqual(next);
     expect(worldParts(s().doc)[0]!.material).toBe('pine');
     expect(s().past.length).toBe(past + 1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Hardware from holes (spec §3.5, §4.4): the link action, edit()'s prune, and every path that keeps a row's id.
+// ---------------------------------------------------------------------------------------------------------------------
+
+const ROW: HoleRow = { id: 'r1', face: 'width', from: 'min', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min',
+  station: 2, count: 8, pitch: 3, acrossFrom: 'min', inset: 0.875 };
+const holed = (id: string, x: number): Board => ({ ...part(id, x), holes: [{ ...ROW }] });
+const linkedBase = (): SloydDocument => ({ ...createDocument('HW'), hardwareTypes: TYPES, boards: [holed('a', 0), part('b', 10)] });
+const at = (id: string) => worldParts(s().doc).find((b) => b.id === id)!;
+const SCREW_LINK = (row: string, count = 1) => ({ type: 'h-screw', count, row });
+
+describe('setHoleHardware', () => {
+  beforeEach(() => s().replaceDocument(linkedBase()));
+
+  it('setHoleHardware adds a link; one undo entry; undo removes it', () => {
+    const before = s().doc;
+    const past = s().past.length;
+    s().setHoleHardware('a', 'r1', 'h-screw', 2);
+    expect(at('a').hardware).toEqual([SCREW_LINK('r1', 2)]);
+    expect(s().past.length).toBe(past + 1);
+    s().undo();
+    expect(s().doc).toBe(before);
+    expect(at('a').hardware).toEqual([]);
+  });
+
+  it('setHoleHardware with the same count pushes no undo entry', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 2);
+    const doc = s().doc;
+    const past = s().past.length;
+    s().setHoleHardware('a', 'r1', 'h-screw', 2);
+    s().setHoleHardware('a', 'r1', 'h-hinge', null); // removing an absent link
+    expect(s().doc).toBe(doc);
+    expect(s().past.length).toBe(past);
+    s().setHoleHardware('a', 'r1', 'h-screw', null);
+    expect(at('a').hardware).toEqual([]);
+    expect(s().past.length).toBe(past + 1);
+  });
+
+  it('setHoleHardware refuses 0, 1000, 1.5, an unknown type, an unknown row (doc unchanged)', () => {
+    const doc = s().doc;
+    const past = s().past.length;
+    for (const n of [0, 1000, 1.5, -1, Number.NaN]) s().setHoleHardware('a', 'r1', 'h-screw', n);
+    s().setHoleHardware('a', 'r1', 'h-nope', 1);
+    s().setHoleHardware('a', 'r-nope', 'h-screw', 1);
+    s().setHoleHardware('b', 'r1', 'h-screw', 1); // a row of ANOTHER part
+    s().setHoleHardware('gone', 'r1', 'h-screw', 1);
+    expect(s().doc).toBe(doc);
+    expect(s().past.length).toBe(past);
+    // The bounds themselves are accepted.
+    s().setHoleHardware('a', 'r1', 'h-screw', 999);
+    expect(at('a').hardware).toEqual([SCREW_LINK('r1', 999)]);
+    s().setHoleHardware('a', 'r1', 'h-screw', 1);
+    expect(at('a').hardware).toEqual([SCREW_LINK('r1', 1)]);
+  });
+
+  it('is refused while exploded', () => {
+    s().setExplode(0.5);
+    const doc = s().doc;
+    s().setHoleHardware('a', 'r1', 'h-screw', 1);
+    expect(s().doc).toBe(doc);
+  });
+
+  it('setHardware on a typed entry keeps that type\'s links', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 2);
+    s().setHardware({ kind: 'part', id: 'a' }, 'h-screw', 5);
+    expect(at('a').hardware).toEqual([{ type: 'h-screw', count: 5 }, SCREW_LINK('r1', 2)]);
+    s().setHardware({ kind: 'part', id: 'a' }, 'h-screw', null);
+    expect(at('a').hardware).toEqual([SCREW_LINK('r1', 2)]);
+  });
+
+  it('removeHoleRow drops the row\'s links in the same undo entry; undo restores both', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 2);
+    s().setHoleHardware('a', 'r1', 'h-hinge', 1);
+    s().setHardware({ kind: 'part', id: 'a' }, 'h-screw', 4); // a typed entry stays
+    const before = s().doc;
+    const past = s().past.length;
+    s().removeHoleRow('a', 'r1');
+    expect(at('a').holes).toEqual([]);
+    expect(at('a').hardware).toEqual([{ type: 'h-screw', count: 4 }]);
+    expect(s().past.length).toBe(past + 1);
+    s().undo();
+    expect(s().doc).toBe(before);
+    expect(at('a').hardware).toEqual([{ type: 'h-hinge', count: 1, row: 'r1' }, { type: 'h-screw', count: 4 }, SCREW_LINK('r1', 2)]);
+  });
+
+  it('a shaped part\'s link is written to the Shape', () => {
+    s().replaceDocument({ ...linkedBase(), boards: [holed('a', 0), holed('b', 10)] });
+    s().linkBoards(['a', 'b']);
+    expect(s().doc.shapes).toHaveLength(1);
+    s().setHoleHardware('a', 'r1', 'h-screw', 3);
+    expect(s().doc.shapes[0]!.hardware).toEqual([SCREW_LINK('r1', 3)]);
+    expect(worldParts(s().doc).map((b) => b.hardware)).toEqual([[SCREW_LINK('r1', 3)], [SCREW_LINK('r1', 3)]]);
+  });
+
+  it('Duplicate, copy in a row and Ungroup keep a part\'s link', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 2);
+    const linkedOk = (b: Board) => {
+      expect(b.holes).toHaveLength(1);
+      expect(b.hardware).toEqual([SCREW_LINK(b.holes[0]!.id, 2)]);
+    };
+    // Duplicate
+    s().duplicateBoards(['a']);
+    const dup = worldParts(s().doc).filter((b) => b.id !== 'a' && b.id !== 'b');
+    expect(dup).toHaveLength(1);
+    linkedOk(dup[0]!);
+    linkedOk(at('a'));
+    expect(dup[0]!.holes[0]!.id).not.toBe('r1'); // the COPY's row, not the source's
+    expect(at('a').hardware).toEqual([SCREW_LINK('r1', 2)]); // the source's link untouched
+    // Copy in a row
+    s().replaceDocument(linkedBase());
+    s().setHoleHardware('a', 'r1', 'h-screw', 2);
+    s().copyInRow(['a'], 3, 2, 1, 4);
+    const row = worldParts(s().doc).filter((b) => b.id !== 'a' && b.id !== 'b');
+    expect(row).toHaveLength(2);
+    for (const b of row) { linkedOk(b); expect(b.holes[0]!.id).not.toBe('r1'); }
+    expect(at('a').hardware).toEqual([SCREW_LINK('r1', 2)]);
+    // Group, then Ungroup
+    s().replaceDocument(linkedBase());
+    s().setHoleHardware('a', 'r1', 'h-screw', 2);
+    s().selectAll();
+    s().groupSelected();
+    linkedOk(worldParts(s().doc).find((b) => b.name === 'a')!);
+    s().selectAll();
+    s().ungroupSelected();
+    expect(s().doc.instances).toEqual([]);
+    linkedOk(worldParts(s().doc).find((b) => b.name === 'a')!);
+  });
+
+  it('an edit touching no links leaves hardware arrays the SAME objects', () => {
+    s().setHoleHardware('a', 'r1', 'h-screw', 2);
+    const hw = (s().doc.boards.find((b) => b.id === 'a') as Board).hardware;
+    s().setHardware({ kind: 'part', id: 'b' }, 'h-hinge', 1);
+    s().updateBoard('b', { length: 30 });
+    s().setHardware({ kind: 'project' }, 'h-hinge', 2);
+    expect((s().doc.boards.find((b) => b.id === 'a') as Board).hardware).toBe(hw);
+  });
+});
+
+describe('setHoleHardware: a re-fit keeps the linked row (spec §3.5 audit)', () => {
+  const linkFirst = (id: string) => {
+    const r = worldParts(s().doc).find((b) => b.id === id)!.holes[0]!;
+    s().setHoleHardware(id, r.id, 'h-screw', 2);
+    expect(worldParts(s().doc).find((b) => b.id === id)!.hardware).toEqual([SCREW_LINK(r.id, 2)]);
+    return r;
+  };
+
+  it('Fit the joint again (cam joint, fu 602) on a linked B bore', () => {
+    const c = carcass();
+    s().replaceDocument({ ...c.doc, hardwareTypes: TYPES });
+    expect(s().addCamJoint([c.shelf, c.left], null, null)).not.toBeNull();
+    const doc = s().doc;
+    s().replaceDocument({ ...doc, boards: doc.boards.map((b) => (b.id === c.shelf
+      ? { ...b, position: [b.position[0]!, b.position[1]! + 2, b.position[2]!] as typeof b.position } : b)) });
+    const row = linkFirst(c.left);
+    const r = s().addCamJoint([c.shelf, c.left], null, null);
+    expect(r).not.toBeNull();
+    expect(typeof r).not.toBe('string');
+    const left = worldParts(s().doc).find((b) => b.id === c.left)!;
+    const now = left.holes.find((h) => h.id === row.id);
+    expect(now).toBeDefined();
+    expect(now).not.toEqual(row); // the bore really moved
+    expect(left.hardware).toEqual([SCREW_LINK(row.id, 2)]);
+  });
+
+  it('Bore leg sockets re-run on a linked socket row', () => {
+    s().replaceDocument({ ...migrateDocument({ ...createDocument('Down'), boards: [...stoolLegs(), stoolSeat()] }), hardwareTypes: TYPES });
+    const seat = () => worldParts(s().doc).find((b) => b.name === 'Seat')!;
+    expect(s().boreLegSockets(seat().id, 1)).toBeNull();
+    const fr = worldParts(s().doc).find((b) => b.name === 'Front right')!;
+    const rows0 = seat().holes;
+    s().updateBoard(fr.id, { position: [fr.position[0], fr.position[1] - 1 / 64, fr.position[2]] });
+    // Link every socket, so the one the re-run replaces is linked whichever it is.
+    for (const r of rows0) s().setHoleHardware(seat().id, r.id, 'h-screw', 2);
+    expect(s().boreLegSockets(seat().id, 1)).toBeNull();
+    const rows = seat().holes;
+    expect(rows.map((r) => r.id)).toEqual(rows0.map((r) => r.id));
+    expect(rows).not.toEqual(rows0); // a socket really was replaced
+    expect(seat().hardware).toEqual(rows0.map((r) => SCREW_LINK(r.id, 2)).sort((p, q) => (p.row < q.row ? -1 : 1)));
+  });
+
+  it('Fit the stretcher again on a linked leg socket', () => {
+    s().replaceDocument({ ...squareStoolDocument(), hardwareTypes: TYPES });
+    const byName = (n: string) => worldParts(s().doc).find((b) => b.name === n)!;
+    const O = { size: 1, diameter: 5 / 8 };
+    expect(s().addStretcher([byName('Front right').id, byName('Front left').id], 6, O.size, O.diameter)).toBeNull();
+    expect(s().addStretcher([byName('Back left').id, byName('Back right').id], 6, O.size, O.diameter)).toBeNull();
+    const all = ['Front left', 'Front right', 'Back left', 'Back right'].map((n) => byName(n).id);
+    expect(s().setLean(all, { rake: 10 }, { keepSign: true })).toBeNull();
+    expect(s().levelEnds(byName('Front right').id)).toBeNull();
+    expect(s().levelEnds(byName('Front left').id)).toBeNull();
+    const leg = byName('Front right');
+    expect(leg.holes.length).toBeGreaterThan(0);
+    const row = linkFirst(leg.id);
+    const rung = worldParts(s().doc).find((b) => b.name.startsWith('Stretcher'))!;
+    const past = s().past.length;
+    expect(s().fitStretcher(rung.id)).toBeNull();
+    expect(s().past.length).toBe(past + 1);
+    const after = byName('Front right');
+    const now = after.holes.find((h) => h.id === row.id);
+    expect(now).toBeDefined();
+    expect(now).not.toEqual(row); // the socket really was re-fitted
+    expect(after.hardware).toEqual([SCREW_LINK(row.id, 2)]);
   });
 });

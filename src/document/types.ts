@@ -489,10 +489,12 @@ export interface HardwareType {
   pricePerPack: number | null;
 }
 
-/** `count` of hardware type `type` carried by a part, an assembly or the project. */
+/** `count` of hardware type `type` carried by a part, an assembly or the project. With `row`, a LINK: `count` per hole of that
+ *  hole row of the holder (absent on a typed entry, never `undefined`). */
 export interface HardwareUse {
   type: string;
   count: number;
+  row?: string;
 }
 
 /** A part's shared fields, stored once and used by every part naming it
