@@ -44,11 +44,11 @@ describe('the mortise line (apron tenons spec §5.3)', () => {
     const m = { ...mortise, tiltAlong: slope(12), tiltAcross: slope(8), twist: slope(3) };
     expect(mortiseText(m, IMPERIAL)).toBe(
       'Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 1-3/8" from the length max end and 3/4" in from the thickness min side, '
-      + 'bored 14.3° off square on a 33.5° sightline from the length, depth measured along the bit, turned 3.0°');
+      + 'chopped 14.3° off square on a 33.5° sightline from the length, depth measured along the bit, turned 3.0°');
   });
   it('one tilt names its end; no twist, no turn', () => {
     const m = { ...mortise, tiltAlong: slope(10) };
-    expect(mortiseText(m, IMPERIAL)).toMatch(/, bored 10\.0° off square toward the length min end, depth measured along the bit$/);
+    expect(mortiseText(m, IMPERIAL)).toMatch(/, chopped 10\.0° off square toward the length min end, depth measured along the bit$/);
   });
   it('metric', () => {
     expect(mortiseLine(leg({ mortises: [mortise] }), mortise, METRIC))

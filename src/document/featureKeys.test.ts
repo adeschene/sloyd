@@ -17,6 +17,7 @@ import { dovetailsOf } from './dovetailModel';
 import { dovetailFaults } from './dovetails';
 import { fingerSets } from './boxJoints';
 import { tenonFaults } from './roundTenons';
+import { mortiseFaults } from './mortises';
 import type { SloydDocument } from './types';
 
 const MM = { display: 'metric-mm' as const, precision: 16 };
@@ -409,5 +410,17 @@ describe('partFeatures: rectangular tenons and mortises (apron tenons spec §5.3
   it('a faulted tenon or mortise carries the fault suffix', () => {
     const bad = { ...b, rectTenons: [{ ...rt, width: 9 }], mortises: [{ ...mo, long: 9 }] };
     for (const f of partFeatures(bad, IMPERIAL)) expect(f.text.endsWith(FAULT_SUFFIX)).toBe(true);
+  });
+
+  const flatPanel = (bands: Board['bands']) => ({ ...createBoard({ id: 'bp', length: 36, width: 20, thickness: 0.75 }), bands, cornerRule: 'long' as const, hardware: [],
+    mortises: [{ id: 'mb', face: 'thickness' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 10, long: 1, short: 0.25, depth: 0.5 }] });
+  const maple = { id: 'maple', name: 'Maple edging', kind: 'solid' as const, thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+  it('a far edge band does not fault the mortise when judged with the document\'s band types (and does without them)', () => {
+    const b = flatPanel([{ side: { across: 'length', from: 'max' }, type: 'maple' }]);
+    expect(mortiseFaults(b, b.mortises[0]!, [maple])).toEqual([]);
+    expect(mortiseFaults(b, b.mortises[0]!)).toEqual(['off-flat']);
+    const key = (types?: BandType[]) => partFeatures(b, IMPERIAL, types).find((f) => f.key === featureTag('bp', 'mortise', 'mb'))!.text;
+    expect(key([maple]).endsWith(FAULT_SUFFIX)).toBe(false);
+    expect(key().endsWith(FAULT_SUFFIX)).toBe(true);
   });
 });

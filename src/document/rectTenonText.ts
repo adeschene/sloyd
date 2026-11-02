@@ -56,7 +56,7 @@ export function mortiseText(m: Mortise, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const across = acrossOf(m);
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
-  return `Mortise ${f(m.short)} × ${f(m.long)} × ${f(m.depth)} deep in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m })}${turn}`;
+  return `Mortise ${f(m.short)} × ${f(m.long)} × ${f(m.depth)} deep in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m }, 'chopped')}${turn}`;
 }
 
 /** One mortise as a bench line, judged with the document's band types (an edged face is its finished size). */

@@ -1194,4 +1194,14 @@ describe('rectangular tenons and mortises on the cut list (apron tenons spec §5
   it('a part with neither key keeps its rowKey byte for byte', () => {
     expect(rows([{}])[0]!.key).toBe('oak|3/4"|20"|3"|length||||');
   });
+
+  const bandedPanel = (bands: Board['bands']) => ({ ...createBoard({ id: 'bp', length: 36, width: 20, thickness: 0.75 }), bands, cornerRule: 'long' as const, hardware: [],
+    mortises: [{ id: 'mb', face: 'thickness' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 10, long: 1, short: 0.25, depth: 0.5 }] });
+  const maple = { id: 'maple', name: 'Maple edging', kind: 'solid' as const, thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+  it('the mortise line is judged with the document\'s band types: a far edge band adds no check words', () => {
+    const b = bandedPanel([{ side: { across: 'length', from: 'max' }, type: 'maple' }]);
+    const line = (types: typeof maple[]) => buildCutList({ ...createDocument('T'), bandTypes: types, boards: [b] } as FlatDocument).groups.flatMap((g) => g.rows.flatMap((r) => r.setup)).find((l) => l.startsWith('Mortise'))!;
+    expect(line([maple])).not.toContain('check:');
+    expect(line([])).toContain('check:');
+  });
 });
