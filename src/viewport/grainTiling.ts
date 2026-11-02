@@ -634,8 +634,13 @@ function packStreams(byMaterial: F32Stream[][]): { groups: { start: number; coun
  */
 function conformedTriangles(f: BodyFace, holes: readonly Hole[], candidates: Candidates, mortises: readonly MortiseShape[] = NO_MORTISES): V3[][] {
   if (cuttingPieces(holes).some((h) => holeTouches(h, f.verts))) return faceTriangles(f, holes, mortises);
-  // A face a mortise reaches (apron tenons spec §5.2): faceTriangles' path, as a hole's.
-  if (mortises.length > 0 && mortises.some((m) => mortiseTouches(m, f.verts))) return faceTriangles(f, holes, mortises);
+  // A face a mortise reaches (apron tenons spec §5.2): conformed FIRST (the part's vertices on its edges inserted, as below),
+  // then faceTriangles' path with the mouth as a hole, so it meets its neighbours vertex for vertex (a round-tenoned leg's
+  // side face takes the tenon's slices' vertices; measured: 5 unmatched edges without the insertion).
+  if (mortises.length > 0 && mortises.some((m) => mortiseTouches(m, f.verts))) {
+    const poly = insertOnEdges(f.verts, f.n, candidates);
+    return faceTriangles(poly === f.verts ? f : { ...f, verts: [...poly] }, holes, mortises);
+  }
   const poly = insertOnEdges(f.verts, f.n, candidates);
   return poly === f.verts ? faceTriangles(f, holes) : centroidFan(poly);
 }

@@ -3,7 +3,8 @@ import type { Board, HoleRow, Mortise } from '../document/types';
 import { geometryBoard, shapedPart } from '../document/profiles';
 import { mortiseFaults } from '../document/mortises';
 import { leans } from '../document/lean';
-import { squareStoolLegs } from '../document/stoolFixture';
+import { squareStoolLegs, stoolLegs } from '../document/stoolFixture';
+import { tenonFaults } from '../document/roundTenons';
 import { bodyMesh, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh } from './grainTiling';
 import { geometryKey } from '../document/bodies';
 
@@ -53,16 +54,23 @@ const twisted: Mortise = { id: 'w', face: 'width', from: 'min', along: 'length',
 const leg0 = squareStoolLegs()[0]!;
 const leg = { ...leg0, mortises: [twisted] };
 
+// A SHAPED part (round tenons spec §7: the tenon's waste is view curves): the staked stool's leg with a round tenon into the
+// seat at its top and a mortise below the shoulder, through the curved path (conformedTriangles → faceTriangles).
+const tenoned = { ...stoolLegs()[0]!, tenons: [{ id: 't', end: 'max' as const, diameter: 1, length: 1.5 }], mortises: [{ ...square, station: 4, long: 2 }] };
+
 const cases: [string, Board][] = [
   ['a square mortise on a post', post],
   ['two mortises and a pin row on one post', busy],
   ['a tilted, twisted mortise on a leaning stool leg', leg],
+  ['a mortise below a round tenon\'s shoulder on a leaning leg (a shaped part)', tenoned],
 ];
 
 describe('a mortised part\'s mesh is watertight (every directed edge matched, exact at Float32)', () => {
   it('the fixtures are what they claim: clean mortises, the leg leaning with compound end cuts', () => {
     for (const [, b] of cases) for (const m of b.mortises!) expect(mortiseFaults(b, m), m.id).toEqual([]);
     expect(leans(leg)).toBe(true);
+    expect(tenonFaults(tenoned, tenoned.tenons[0]!)).toEqual([]);
+    expect(shapedPart(geometryBoard(tenoned))).toBe(true);
     expect(leg.angleCuts.some((c) => c.across !== undefined)).toBe(true);
   });
   it.each(cases)('%s', (_name, board) => {
