@@ -1,6 +1,6 @@
 # Aprons between splayed legs (fu 480) — design
 
-Status: APPROVED by the user 2026-11-02 ("Approved, write the plan"); joint: dowels first (the user's choice, 2026-11-02); builder check taken. **Built 2026-11-02 on branch `aprons` (no schema change; commits `9ed4197e..3075c262`, records in their own commit; inv 66 new, invs 38, 39, 50 and 60 extended; fu 480 closed for dowelled plumb aprons, residue fu 673–706); browser check 7/7 PASS (`docs/browser-verification-aprons.md`); merged `99e4c3c4` and deployed (`30c47a2f`, `index-D81yRjkF.js`) 2026-11-02.** The *Amended (build)* block at the end AWAITS the user's approval. Follow-up 480 (the stretchers spec's §2 non-goal
+Status: APPROVED by the user 2026-11-02 ("Approved, write the plan"); joint: dowels first (the user's choice, 2026-11-02); builder check taken. **Built 2026-11-02 on branch `aprons` (no schema change; commits `9ed4197e..3075c262`, records in their own commit; inv 66 new, invs 38, 39, 50 and 60 extended; fu 480 closed for dowelled plumb aprons, residue fu 673–706); browser check 7/7 PASS (`docs/browser-verification-aprons.md`); merged `99e4c3c4` and deployed (`30c47a2f`, `index-D81yRjkF.js`) 2026-11-02.** The *Amended (build)* block at the end APPROVED by the user 2026-11-02 ("Amended block approved; keep 5/16""). Follow-up 480 (the stretchers spec's §2 non-goal
 and §11; fu 438's other half). Splayed legs chunks 1–3 (leans, angled holes, round tenons, square-set legs, stretchers) are
 deployed; production `6a0ad4a7`, schema 36.
 
@@ -344,7 +344,7 @@ a dowel joint; aprons on diagonal pairs and three-legged pieces (after fu 475); 
 ## Amended (build)
 
 Rulings and differences from the build (2026-11-02, branch `aprons`, commits `9ed4197e..3075c262`; this record follows in its own
-commit; records in invs 38, 39, 50, 60 and 66, and fu 480, 276, 673–703). **Status: AWAITING the user's approval.** Each line says
+commit; records in invs 38, 39, 50, 60 and 66, and fu 480, 276, 673–703). **Status: APPROVED by the user 2026-11-02 ("Amended block approved; keep 5/16""); AP-SD3's 5/16" default depth in leg kept by the user's ruling.** Each line says
 what was built and what it costs if the call is wrong.
 
 **Spec differences**
