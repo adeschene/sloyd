@@ -31,11 +31,11 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `56116af9`, bundle `index-FaAGWnSD.js`, CSS `index-BpAzAjZt.css`, SCHEMA 36** (aprons, fu 480, and its copy
-  review, fu 681; deployed 2026-11-02; earlier rounds: `docs/rounds.md`). Rolling back to `30c47a2f` is free.
-- **Rollback:** the nearest refusing boundary is `1fd271ac` (`index-CpLvMCxk.js`, schema 35) — it refuses every project saved at 36;
+- **Production: `5e5d88f7`, bundle `index-BQ2cLci4.js`, CSS `index-BpAzAjZt.css`, SCHEMA 37** (apron tenons, fu 673; deployed
+  2026-11-02; earlier rounds: `docs/rounds.md`).
+- **Rollback:** the nearest refusing boundary is `56116af9` (`index-FaAGWnSD.js`, schema 36) — it refuses every project saved at 37;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-02):** the user's Plans refining session (soon; takes fu 654's Plans half). Owed: the list below. Then the feature-sized list, ask first.
+- **NEXT (2026-11-02):** the user's Plans refining session (soon; takes fu 654's Plans half). Owed: apron tenons by eye and its copy review (fu 716); the list below. Then the feature-sized list, ask first.
 - **The deployed commit always trails `HEAD`** (a deploy's record is committed after it; docs-only commits are not unreleased
   work; some rounds ship byte-identical bundles): check what a later commit touches before reading `git log` as a pending release.
 - **Do not re-propose** two items declined on purpose: CSV/clipboard export and name
@@ -568,7 +568,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 12921 tests (2 todo) across 354 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 12930 tests (2 todo) across 354 files (timing guards can fail under load; re-run quiet before claiming a regression)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
