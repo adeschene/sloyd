@@ -1,6 +1,6 @@
 # Aprons between splayed legs (fu 480) — design
 
-Status: APPROVED by the user 2026-11-02 ("Approved, write the plan"); joint: dowels first (the user's choice, 2026-11-02); builder check taken. Follow-up 480 (the stretchers spec's §2 non-goal
+Status: APPROVED by the user 2026-11-02 ("Approved, write the plan"); joint: dowels first (the user's choice, 2026-11-02); builder check taken. **Built 2026-11-02 on branch `aprons` (no schema change; commits `9ed4197e..3075c262`, records in their own commit; inv 66 new, invs 38, 39, 50 and 60 extended; fu 480 closed for dowelled plumb aprons, residue fu 673–703); browser check (plan Task 10), merge and deploy owed.** The *Amended (build)* block at the end AWAITS the user's approval. Follow-up 480 (the stretchers spec's §2 non-goal
 and §11; fu 438's other half). Splayed legs chunks 1–3 (leans, angled holes, round tenons, square-set legs, stretchers) are
 deployed; production `6a0ad4a7`, schema 36.
 
@@ -339,3 +339,75 @@ a dowel joint; aprons on diagonal pairs and three-legged pieces (after fu 475); 
 - Whether the closure walker is shared with stretchers.
 - The UI wording beyond the quoted sentences (copy review).
 - Invariant numbering and placement (§9).
+
+## Amended (build)
+
+Rulings and differences from the build (2026-11-02, branch `aprons`, commits `9ed4197e..3075c262`; this record follows in its own
+commit; records in invs 38, 39, 50, 60 and 66, and fu 480, 276, 673–703). **Status: AWAITING the user's approval.** Each line says
+what was built and what it costs if the call is wrong.
+
+**Spec differences**
+- **AP-SD1 — §3.4's entering bore is SQUARE only (Task 1).** §3.4 describes "a blind bore on the `length` face"; `cutEntry` recognises
+  only a square one (`tiltedHole` → null): a tilted bore through an end cut stays `off-flat` as before. The planner writes only square
+  apron bores, so nothing it makes is affected. *Cost if wrong:* a hand-made tilted bore through a miter stays flagged (as in
+  production); fu 683.
+- **AP-SD2 — §3.4's entering bore is a SINGLE-HOLE row only (Task 1 review).** A row of several through an end cut would read clean but
+  print one stored depth that is true of none of its holes (their waste runs differ), so `cutEntry` requires `count === 1`; such a row
+  stays `off-flat`, with no new copy. The planner writes single rows (§3.4). *Cost if wrong:* a hand-made shelf-pin-style row through a
+  miter stays flagged (as in production); fu 683.
+- **AP-SD3 — §3.4's default depth in leg is 5/16" on the stool, not "about 1/2"" (Task 5, ruling C1).** §3.4's rule was built as written
+  (the deepest grid step ≤ 1" / 25 mm at which a bore planned the same way from the adjacent face at the same height, stagger 0, meets none
+  of the planned ones by `holeFaults`, both adjacent faces tried); its value on the stool is 5/16" (9 mm in a metric stool), because the
+  lean carries the level bores off the leg's centre line. The PLAN's simpler rule (stop at the leg's centre region, `holeRegion`) gave
+  1/2" and left the side aprons 5/16" off-centre (a stagger), so the spec's rule overrides the plan. *Cost if wrong:* a shallower default
+  the user can type over.
+- **AP-SD4 — §6.1's "different holes" is a coaxial overlap only (Task 5 review).** `<Leg> already has different holes there — remove them
+  first.` refuses only an existing row lying on the planned dowel's line that the planned bore would overlap along it by more than `TOUCH`
+  without pairing (stretchers' `enters` measure); every other meeting falls to `holeFaults` and §3.4's stagger, as §3.4 intends. *Cost if
+  wrong:* wording only (a meeting off the line reads as a `meets-hole` fault sentence instead).
+- **AP-SD5 — the Plans key prints the depth from the cut face too (Task 1).** The plan said "every other call site unchanged"; §3.4 names
+  `holeSizeText` the ONE home read by the bench line AND the Plans key, so the key also prints `… deep from the end cut` (`entryInWood`).
+  *Cost if wrong:* one Plans-key line differs from what the plan said.
+
+**Build rulings**
+- **AP-R1 (Task 3) — the joint's main fixture uses mitred rail ends with bores entering through the cut face.** Square ends are already
+  supported by face contact, so the brief's square-ended fixture could never start red; the mitred one is the real apron case. *Cost:*
+  the fixture only.
+- **AP-R2 (Task 3) — the "beyond TOUCH" test uses 1/16".** The brief's 1/32" equals `TOUCH`, which is inclusive. *Cost:* none.
+- **AP-R3 (Task 3) — a row claimed by a pair of parts that ends with one dowel stays claimed** (fu 461's first-match precedent): a row
+  meeting two parts' mouths at once is geometrically degenerate. *Cost if wrong:* a rare false `unsupported`.
+- **AP-R4 (Task 4) — the front apron's `across` is tiny** (rise ≈ 0.0146 on the stool): the cant arises only from both tilts together.
+  The geometry is verified by the plane-distance test. It is also what makes Refine keep the stool's aprons (`hasCompoundCut`, fu 682).
+  *Cost:* wording only.
+- **AP-R5 (Task 4) — the end-too-steep refusal is unreachable with any loadable lean**; kept as a guard, tested on a built twisted leg.
+  *Cost:* none.
+- **AP-R6 (Task 4) — the leg refusals (turned leg, container, mirrored copy) live in `apronPlan`** (it takes the document), through the
+  stretchers' `legRefusal` with the apron's mirrored sentence (`apronMirrored`); `apronFrame` takes no document, gains an optional
+  `names` parameter, and its result a `legOf` field (additive). *Cost:* none.
+- **AP-R7 (Task 4) — the readout prints the dowel diameter as the Holes panel does** (`holeLengthText`, 0.1 mm in metric), not
+  `formatLength`. *Cost:* copy only.
+- **AP-R8 (Task 5, C2) — an apron row's own `holeFaults` refuse**, in the leg-fault sentence form naming the apron (`<Apron>'s dowel holes
+  would <words> — choose a different height, or smaller dowels.`); it closes a latent unrefused fault with existing copy. *Cost:* copy.
+- **AP-R9 (Task 5, C3) — skipped:** no cheap fixture where two shifts give different sentences; which sentence wins is fu 696.
+- **AP-R10 (Task 5, C5/C6) — Fit again excludes the closure's own aprons from the "taken" check** (`except`, as stretchers' `holderOf`);
+  and the per-storage-target grouping of a plan's `legs` is ONE helper, `legsByTarget`, shared with stretchers (their results byte for
+  byte). *Cost:* none.
+- **AP-R11 (Task 6) — the brief's single-leg rake case does not reproduce.** Front right shares its Shape with Back left, so raking it
+  makes the front pair not square and the refusal is correct (as stretchers); pinned as built; the eight-joint clean re-fit is shown with
+  both front legs re-raked. *Cost:* the fixture only.
+- **AP-R12 (Task 6) — a 1/4" outward offset is tested on unleaned posts; the linked stool at 1/8"** (1/4" on the stool's raked faces is
+  out of reach: the face rectangle narrows). *Cost:* none.
+- **AP-R13 (Task 6) — the finder's reach is the candidate leg's deepest bore of the dowel diameter.** An apron whose leg rows were all
+  removed by hand is not found (no rows, no joint to re-fit) and reads as a plain part. *Cost:* such an apron shows no stale note.
+- **AP-R14 (Task 7) — `fitApron` returns null for a part that is not an apron** (no new sentence; the panel offers Fit only on a found
+  apron). *Cost:* a silent no-op on a stale id.
+- **AP-R15 (Task 8) — `CountField` gains an optional `onErrorChange`**, so a refused Dowels entry disables Add apron (additive); Dowels is
+  1 to 8 (`Enter a whole number, 1 to 8`; the plan's call, the spec silent). *Cost:* none.
+- **AP-R16 (Task 8) — the stale line is `role="status"` (as the stretcher readout), refusals `role="alert"`.** *Cost:* none.
+- **AP-R17 (process) — the round ran on branch `aprons` in the main checkout**, not a worktree (Task 10's dev server runs from it). Two
+  record placements were ruled too: the invariants text for inv 38's second exception (Task 3) and the module-map entries for every new
+  file (Task 4) land in the records (Task 9) — both done in this commit. *Cost:* none.
+
+**Spec §7's check (Task 9, measured):** on the square stool all four aprons are kept exactly, through `hasCompoundCut` (their tiny
+`across`); on a rake-0 stool none is: they are described to the model with their miters (or none) and dowel rows, and nothing keeps
+their joint. Not fixed here, per §7: fu 682.

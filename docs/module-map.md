@@ -61,7 +61,8 @@ src/
 │   │                     face whose leaned outward normal is nearest the direction toward the other leg, first in axisFrame order on
 │   │                     a tie), faceCrossing (THE line-meets-a-face test: the t, or null when parallel or off the face, 1e-9),
 │   │                     rungSocketRow (a rung's BLIND row along its world axis, the depth to the tip rounded UP to the step;
-│   │                     socketTooSteep past the bound; throws for a line off the face or a tip short of the mouth, ruling T1a), isSocketOf (a through bore from the top, 1e-9) / staleSocketOf (tilted, through, from the top;
+│   │                     socketTooSteep past the bound; throws for a line off the face or a tip short of the mouth, ruling T1a), dowelLegRow (a dowel's
+│   │                     BLIND row along its world line, depth EXACT, aprons inv 66; rungSocketRow and it share lineEntry, the ONE entry and mouth), isSocketOf (a through bore from the top, 1e-9) / staleSocketOf (tilted, through, from the top;
 │   │                     the axis line through a leg top in the TOUCH band; none for a matched leg), socketPlan (every copy plans its own legs; lowered
 │   │                     STORED row sets compared as a multiset, flag-free, 1e-9; a faulted socket left out as `note`); its five sentences, verbatim;
 │   │                     round tenons §6: socketPlan's `tenonLegs` → `legs` (world patches, one per storage target), fitTop (levelPlan with
@@ -83,13 +84,35 @@ src/
 │   │                     legs in tenon order), refitPlan (the closure — every stretcher using a row a member uses, one per stored
 │   │                     rung, rulings T3d/T3e —, each re-planned at its own height; rows moved in place, ids kept; usedRow's stale
 │   │                     rule: the nearest blind bore of the diameter not holding another part's seated tenon; throws for a
-│   │                     non-stretcher); stretchers.test.ts
+│   │                     non-stretcher); exported for aprons (inv 60): rungLine's `notSquare` and legRefusal's `mirrored` sentence parameters,
+│   │                     bodySpans, floorToGrid, holesKey, rowsAgree, legsByTarget (THE per-storage-target grouping of a plan's `legs`); stretchers.test.ts
 │   ├── stretcherText.ts  THE stretchers words (→ units: it produces strings), verbatim: the refusals (stretcherTurnedLeg,
 │   │                     STRETCHER_SIZE_POSITIVE, STRETCHER_NOT_SQUARE, stretcherOutOfReach, STRETCHER_CONTAINERS, stretcherMirrored,
 │   │                     stretcherSocketFaulted, stretcherTaken, stretcherDifferentSocket, stretcherClosureDisagrees, stretcherTurned, stretcherAmbiguous), stretcherLinkNote,
 │   │                     stretcherReadout / stretcherStale (the rung's readout, formatLength with the document's units; the gap rounded UP,
 │   │                     ceilToTick, under "up to"), the
 │   │                     section's heading, fields and buttons; STRETCHER_NOT_A_STRETCHER (internal, ruling T4b)
+│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66), the ONE planner, no → units edge (a TYPE-only `Units`;
+│   │                     its sentences come from apronText.ts); deterministic apart from the ids it mints (nextId): apronFrame (the run through
+│   │                     rungLine at y_m, each end cut ON the leg's entry face plane taken into the apron's frame — a single-slope end miter, `across`
+│   │                     when the leg cants across it, none on a square end —, the long-point length EXACT; out of reach / not square / out of reach
+│   │                     on the face or past a leg angle cut / end too steep), the APRON_* defaults and apronWidth/Thickness/Dowel/Depth, apronPlan
+│   │                     (every refusal in order; the stagger shifts; reuse by isDowelPair unless another part holds the row — apronTaken —, a coaxial
+│   │                     overlap refused as different holes, holeFaults on a trial document, then the apron's own rows, ruling C2; `keep` and
+│   │                     `except` for Fit again; `legs` through legsByTarget, `notes`), defaultTop, defaultLegDepth (the same-depth trial from an
+│   │                     adjacent face, ruling C1: 5/16" on the stool, 9 mm metric), apronOf (THE finder: an unleaned level on-edge part whose ends'
+│   │                     dowel rows find two different upright legs, seated or by body reach; the dowel fields, top, offset and stagger read back),
+│   │                     apronRefitPlan (the closure, one member per stored apron, each through apronPlan with `keep` and `except`; rows moved in
+│   │                     place, ids kept; throws for a non-apron); aprons.test.ts
+│   ├── apronText.ts      THE aprons words (→ units: it produces strings), verbatim: the refusals (APRON_SIZE_POSITIVE, APRON_NOT_SQUARE,
+│   │                     apronMirrored, APRON_TOO_FEW, apronLegBoreFaulted, apronEndTooSteep, apronTaken, apronDifferentHoles, apronClosureDisagrees,
+│   │                     apronTurned, apronAmbiguous), apronLinkNote, apronReadout / apronStale, the section's heading, fields and buttons; the
+│   │                     reused ones RE-EXPORTED, never copied (apronOutOfReach, APRON_CONTAINERS, apronTurnedLeg from stretcherText.ts;
+│   │                     apronTooSteep = socketTooSteep); the dowel diameter through holeLengthText
+│   ├── dowelJoints.ts    THE dowel joint (aprons spec §5.1, invs 38, 39, 66), in the WORLD: dowelRow (single, blind, headless, in no cam
+│   │                     pair), dowelMouth (the world mouth — on the cut plane for an entering bore, cutMouthT — and unit bit), isDowelPair (two
+│   │                     parts, one diameter, boreAlongAxis, facing, mouths within TOUCH), dowelJoints (every pair of parts with TWO or more pairs,
+│   │                     world order, each row used once, first match wins; only parts whose partBounds come within TOUCH); dowelJoints.test.ts
 │   ├── boxJoints.ts      Box joints (dovetails chunk 1, inv 61), THE layout, THE recogniser and THE planner, pure, no → units edge (a TYPE-only
 │   │                     `Units`): fingerLayout (equal fingers `w`, ONE odd finger `odd`, a sliver under w/4 merged; null when N < 5),
 │   │                     segment (direct from the start edge, the odd one at `oddEnd`, never a running sum), notchCuts (full-thickness
@@ -338,13 +361,13 @@ src/
 │   │                     corners on the round side), tenonViewCurves (the waste as two overlapping square-span view curves, ids
 │   │                     `tenon/<id>/a|b`; appended by profiles.ts' geometryBoard); joint callouts: tenonHolding (the built tenon whose
 │   │                     round surface holds an edge: the drawing's tenon tag) and tenonOfViewCurve (THE one reader of the view-curve id)
-│   ├── tenonJoints.ts    THE tenon joint (round tenons §5, invs 38, 39): seatedIn (builds, single bore, same diameter, boreAlongAxis,
+│   ├── tenonJoints.ts    THE tenon joint (round tenons §5, invs 38, 39; the FIRST exception to "holes are ignored", dowelJoints.ts the second): seatedIn (builds, single bore, same diameter, boreAlongAxis,
 │   │                     enters by > TOUCH, a blind bottom not passed by the tip's FURTHEST point, tipFarthest — exported; a compound tip's
 │   │                     max(0, centre − r·hypot(k, rise)), inv 59), tenonJoints (every seated
 │   │                     tenon in a flat document, world order, the FIRST match wins), staleTenonOf (a found leg's top tenon seated in
 │   │                     none of the seat's bores: the Holes section's note), withoutTenon (world bodies clipped to the shoulder's kept
 │   │                     half-space: the overlap waiver and checkedLevelFaces), tenonMeetsBore (the overlap's mismatch hint)
-│   ├── checkTolerances.ts TOUCH and REST_AREA, in a LEAF module (imports nothing): legSockets.ts and tenonJoints.ts read them, and
+│   ├── checkTolerances.ts TOUCH and REST_AREA, in a LEAF module (imports nothing): legSockets.ts, tenonJoints.ts and dowelJoints.ts read them, and
 │   │                     designCheck.ts (which re-exports both, so every old import site stays valid) imports tenonJoints, so taking them
 │   │                     from designCheck would cycle (designCheck → tenonJoints → legSockets → designCheck; ruling T7d)
 │   ├── camBolt.ts        THE cam-and-bolt recogniser (cam-and-bolt chunk 1, inv 50; no schema change; a leaf over holes.ts, which must never
@@ -389,13 +412,17 @@ src/
 │   ├── holeFaults.ts     holeFaults (THE strict rule: breaks-out, off-flat, meets-hole, too-deep, too-shallow; a tilted bore exact or
 │   │                     Headed rows (inv 50): faults judged per piece over holeEnvelope; a through row's head reaching the far face is too-deep;
 │   │                     a countersink is CONSERVATIVE (its mouth cylinder) except against an edge
-│   │                     CONSERVATIVE, never under — the unclipped mesh trusts it), tooShallow, stockChecks, holeInStock (clean);
+│   │                     CONSERVATIVE, never under — the unclipped mesh trusts it), tooShallow, stockChecks (each plane carries its cut), holeInStock (clean;
+│   │                     false for an entering bore); cutEntry (THE recogniser of a bore entering through an end cut's face, aprons inv 50/66: square,
+│   │                     headless, blind, `length` face, a single-hole row, exactly one reached cut, an end miter at its own end, every generator
+│   │                     crossing inside the depth), cutMouthT, slideToCut, cutHoleRims; offFlat's `skip` (the entered cut's run is air);
 │   │                     intoCurve: a hole meeting a curve's waste is a breaks-out carrying `curve` (not `edge`); a round
 │   │                     tenon's square-span view curves are skipped (its own meets-feature judges a hole in its zone)
 │   │                     a recognised cam pair skips its partner in the meets-hole search and keeps searching (THE one exemption site,
 │   │                     inv 50); `{ camPairs: false }` for the planners (stretchers, legSockets)
 │   ├── holeText.ts       holeLine (THE bench line; pitch at 1/64 at least, whole mm shown; a faulted row's `— check:`),
-│   │                     holeHeadText (THE head words in the bench line; metric whole mm), holeSizeText carries it; headless lines byte for byte
+│   │                     holeHeadText (THE head words in the bench line; metric whole mm), holeSizeText carries it; headless lines byte for byte;
+│   │                     holeSizeText's `inWood` (`… deep from the end cut`) and entryInWood (an entering single-hole row's depth from the cut face)
 │   │                     holeFaultText (THE fault words), distinctFaults (too-deep and too-shallow once), endWord/edgeName (→ units);
 │   │                     a tilted row's words (the angle off square and sightline, or the end/side a one-plane tilt leans toward;
 │   │                     a blind one's `, depth measured along the bit`); socketFaultWords (a fault as what a socket would do);
@@ -408,6 +435,7 @@ src/
 │   │                     (THE shoulder number, bench line and Properties readout), TENON_END_TAKEN / TENON_END_FIXED /
 │   │                     TENON_SIZE_POSITIVE (the store's non-fault refusals, ruling T8b), tenonStale, legTenonFaulted
 │   ├── holeDrawing.ts    holeDrawingSegments: one part's hole lines for the Plans sheet (inv 50), world space — every rim as a
+│   │                     an entering bore's mouth rim on the cut plane (cutMouthLines: the slid ellipse, one segment edge-on; aprons inv 50)
 │   │                     Headed rows: the head rim (R) and the step or cone-to-bore rim (r), stepped or tapered side silhouettes via holePieces; visibleOnly keeps a clean headed hole's mouth rim only (fu 570)
 │   │                     DRAWING_HOLE_SEGMENTS (96)-gon, a rim edge-on to the view as ONE segment (chunk 2 R2), then the wall's two
 │   │                     silhouettes (none looking down the axis); built only through `toWorld` (inv 44); decides nothing hidden;
@@ -598,6 +626,7 @@ src/
 │   │                     tails dovetail carries `benches` (dovetailBenches; the key absent otherwise)
 │   ├── depthField.ts     buildDepthField (inv 20)
 │   ├── diagram.ts        buildDiagrams, one view per (face, from); per view `holes` (circles down the axis), `holeSides`
+│   │                     an entering bore's side band starts on the cut plane (a quad; aprons inv 50)
 │   │                     DiagramHole.headR / DiagramHoleSide.head: a concentric head circle and a stepped or tapered side band (headless diagrams unchanged)
 │   │                     DiagramHoleSide.gap: a cam pair's bolt band ends on the cam's circle and the cam's wall breaks over it (mates from
 │   │                     partGeometry's holes; an unpaired band unchanged; PartDiagram.tsx draws the gap)
@@ -728,6 +757,7 @@ src/
 │   │                     frame's centre — a placement's own parts, else the piece; centred → left/right/front/back, +z the
 │   │                     front), endWord (absolute), facesText, centreOf (shop-words spec)
 │   ├── designCheck.ts    checkDesign; worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
+│   │                     `partners`/`joint` from tenonJoints AND dowelJoints (inv 39 (d); built when any tenon or dowel pair; tenon-only paths gated on anyTenon)
 │   │                     for angled parts (fu 302/303); jointViolations (the model-facing `angle-joint` fault);
 │   │                     contactRegions / contactSolids / isAngled: the checks' flat-wood-only reader (invs 38, 48); leaning parts
 │   │                     (inv 39, 57): LeanView (floor / rests / unlevelled / feet), the `Level the ends` hint; TOUCH and REST_AREA
@@ -746,7 +776,8 @@ src/
 │   │                     `stands` built for tenons OR curves (B3), checkedLevelFaces skips a `curve`-tagged face (B5); 'curve-fault' ViolationKind;
 │   │                     designCheck.curves.test.ts (the Shaker table pinned before curves joined), designCheckPerf.test.ts (the hall table, 40 ms)
 │   ├── featureKeys.ts    THE feature keys (feature callouts spec §3): partFeatures (identity, owned segment tags, key line —
-│   │                     a short bench line, no positions; hole sizes through holeSizeText/holePitchText, the bench line's own home; the
+│   │                     a short bench line, no positions; hole sizes through holeSizeText/holePitchText, the bench line's own home (an entering bore's
+│   │                     depth from the cut face, entryInWood); the
 │   │                     four-corner collapse through curveLineEntries —, fault suffix, true axis/normal), featureTag, FAULT_SUFFIX; b2: every stopped
 │   │                     run, swept or straight, one side or two, keys `<name><fillet>, stopped` (Q22); leanNote / leanNotes
 │   │                     (the Plans sheet's lean note from WORLD slopes, once per keyed part; inv 47, 57); a compound miter keys
@@ -816,6 +847,9 @@ src/
 │   │                     the legs' container and mapWorld, a reused leg's list not written; the rung selected) and fitStretcher
 │   │                     (STRETCHER_NOT_A_STRETCHER first, refitPlan, ONE mapWorld edit; the no-change check names `length`,
 │   │                     `position`, `tenons` and throws on any other key, so a fitted rung pushes no entry); store.stretchers.test.ts;
+│   │                     aprons (inv 66): addApron (apronPlan, holesZoneRefusal, then ONE edit: insertItems into the legs' container and mapWorld,
+│   │                     a reused leg's list not written; the apron selected; judgeHeld) and fitApron (null for a non-apron, apronRefitPlan, holesZoneRefusal,
+│   │                     ONE mapWorld edit; an unchanged part stays the same object, so a fitted apron pushes no entry); store.aprons.test.ts;
 │   │                     copyBoard re-mints tenon ids; cam-and-bolt joint (inv 50): addCamJoint (camJointPlan re-run at click time, in a
 │   │                     try/catch for the caller-bug throws, R14; holesZoneRefusal on each write; ONE mapWorld edit; null when exploded,
 │   │                     gesturing, a stale id or a planner bug; store.camJoint.test.ts); box joints (inv 61): boxJointCorners (guards, boxJointPlan, ONE edit(applyBoxJoints), judgeHeld on the written
@@ -987,7 +1021,12 @@ src/
 │                     pattern: any change to the part retires it) — AngleCuts' Add, Curves' Add, Profiles' Add, Banding's selects and
 │                     menu, Properties' `+ Add cut` (AddCut) and a cut row's edit (its fields remounted from the stored cut); RefineDialog's
 │                     kept line `Kept exactly as is: <name> (<reasons>), …` through keptLine (each name with its own `why`; copy review 2026-10-27);
-│                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`);
+│                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);
+│                     Apron (aprons §4, inv 66): ApronSection (in the multi-selection panel beside Stretcher, the same gate, inside its EditLock: Top,
+│                     Width, Thickness, Dowels — CountField, 1 to 8 —, Dowel diameter, Depth in leg, Depth in apron, `Add apron` disabled while a
+│                     field is refused; Top and Depth in leg memoised on pairSignature; the store's refusal as the alert) and ApronReadout (single-part
+│                     panel: apronOf in a memo; the readout, or the stale line `role="status"` and `Fit the apron again`; the last Add's link notes held
+│                     by Properties, ruling T5a); Apron.test.tsx;
 │                     Hardware (the Hardware section: `+ Add hardware ▾`, a count per type, `New hardware type…`; a part, an assembly or, with
 │                     nothing selected, the project — inv 55; reads `holderHardware`, whose arrays are STORED; subscribes to the document ONLY while the part has a link (the stored `doc` or null, fu 671), for the world part; READ-ONLY link lines
 │                     `<Type> — <n> per hole × <holes> holes = <total> (row: …)`, edited in Holes); Holes' `Takes` block (a hardware type and `per hole` per
@@ -1032,14 +1071,14 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
 - **Take it:** `cutlist.ts`, `diagram.ts`, `nesting.ts` (`formatLength`, so one dimension never reads two ways on one sheet) and
   `viewport/TapeTool.tsx` (`parseLength`, for the live preview), `viewport/PlacedDims.tsx` and `viewport/LiveDims.tsx` (`formatLength`, their labels), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
   fu 355; its model `message` stays decimal inches), `sectionView.ts` (the section's heading), `dovetailBench.ts` (the bench
-  drawings' strings, `formatLengthBare`), and the copy homes `bandText.ts`, `tenonText.ts`, `stretcherText.ts`, `boxJointText.ts`,
+  drawings' strings, `formatLengthBare`), and the copy homes `bandText.ts`, `tenonText.ts`, `stretcherText.ts`, `apronText.ts`, `boxJointText.ts`,
   `cornerText.ts`, `dovetailText.ts` and `stretchText.ts`, and `labels.ts` (part labels' strings) (`banding.ts` and
   `roundTenons.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
   `quantity.ts`'), and `jointClear.ts` and `jointOverlap.ts` (`jointClear.ts`' `CLEAR_WORDS` and `jointOverlap.ts`' notes name a
   feature and an end, never a length).
 - **A TYPE-only import of `Units` is not an edge:** `types.ts`, `geometry.ts`' `snapStep`, `roundTenons.ts`' `tenonStep`,
-  `stretchers.ts`, `boxJoints.ts`, `cornerPlan.ts`, `dovetails.ts`, `stretchPart.ts`; nor is `gridDensity.ts`' `isMetric` (the
+  `stretchers.ts`, `aprons.ts`, `boxJoints.ts`, `cornerPlan.ts`, `dovetails.ts`, `stretchPart.ts`; nor is `gridDensity.ts`' `isMetric` (the
   ground grid's ladder is a display choice of the project's units, not a string).
 
 ## Per-file rules not covered by an invariant

@@ -11,7 +11,7 @@ Ordered by what I would actually do first.
 
 Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first); record-only 495 (494 closed 2026-11-02). Dovetails: 504, 507 and 510 (ask first), 514, 515; record-only 513 (505, 506, 508, 509 closed 2026-11-02). Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 659 (copy review owed; 664 closed 2026-11-02); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (deployed 2026-11-02, `aa83f752`): 665, 666, 667 (all feature-sized; ask first), 668 (ask first); record-only 670 (669, 671 closed 2026-11-02). Latent fixes (2026-11-02): 672 (ask first).
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first); record-only 495 (494 closed 2026-11-02). Dovetails: 504, 507 and 510 (ask first), 514, 515; record-only 513 (505, 506, 508, 509 closed 2026-11-02). Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 659 (copy review owed; 664 closed 2026-11-02); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (deployed 2026-11-02, `aa83f752`): 665, 666, 667 (all feature-sized; ask first), 668 (ask first); record-only 670 (669, 671 closed 2026-11-02). Latent fixes (2026-11-02): 672 (ask first). Aprons (fu 480, built 2026-11-02, not merged): 676–678, 682, 696 (ask first), 681 (copy review owed), 688, 691, 692, 694, 697, 699 and 700 (final fix wave), 702, 703; record-only 683–687, 689, 690, 693, 698, 701 (673–675, 679, 680 are feature-sized; 695 closed).
 
 ## Open by decision (index)
 
@@ -36,7 +36,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-line summary), with the by-eye list that followed the "Owed to the user" bullet.
 
 - **Feature-sized (need a spec):** 265 (schema bump; 253 closed 2026-10-31, shipped as placed dimensions, schema 33); 257, 268, 270, 271, 274; 405, 407 (hardware); 665–667 (hardware links; ask first); angle cuts
-  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480, 481; round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
+  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480 (closed 2026-11-02 for dowelled plumb aprons), 481; aprons 673–675, 679, 680 (ask first); round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
   dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 37 now; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
 
 By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial), Lipped fronts (fu 644), Uneven corners (fu 654, the Plans half only, deferred to a Plans refining session), Hardware links (a Plans print).
@@ -5632,6 +5632,8 @@ is the AI-angles spec (`2026-10-13-sloyd-ai-angles-design.md`): chunk 1 (2026-10
 mitered, beveled and chamfered projects, refusing only an angle cut that runs into a joint; chunk 2 (2026-10-14) lets Generate
 and Refine write them. Both chunks deployed; only the angle-aware joint kinds remain.
 **Status:** open (feature; needs a spec) (the joint kinds only). (triaged 2026-10-16)
+**Status:** open (the joint kinds only), amended 2026-11-02 (aprons): a square single-hole bore entering through an end miter's face is now
+recognised (`cutEntry`, inv 50); a dowelled miter planner reusing it is fu 680.
 
 **277. Generate emitting tapers and miters.** `designToDocument` emits `angleCuts: []`. **Status:** closed 2026-10-14 — tapers
 (AI tapers chunk 2) and miters, bevels and chamfers (AI-angles chunk 2, merge `a4914f1`, deployed 2026-10-14): Generate and Refine write them in
@@ -7702,6 +7704,9 @@ preference (a schema field) or reading the current tip-to-axis distance as the i
 RECTANGULAR tenon (or a loose tenon or dowels) into a leaning leg's face; the round-tenon joint (inv 58) does not describe it, and a
 part laid between leaning legs is still `unsupported` (inv 39: nothing is held "between" leaning parts).
 **Status:** open (feature-sized; needs a spec).
+**Status:** closed 2026-11-02 for DOWELLED PLUMB aprons — BUILT on branch `aprons` (spec `2026-11-02-sloyd-aprons-design.md`, NO schema
+change, inv 66 new): Add apron and Fit the apron again; the dowel joint holds an apron toward the floor (inv 39 (d)). Browser check, merge
+and deploy owed. The other joints and canted aprons are fu 673–675; the rest 676–683.
 
 **481. A three-legged stool's rungs (spec §8, §11).** A three-legged stool's legs are not square to each other in plan, so every
 rung is a diagonal one (fu 475) and Add stretcher refuses each pair with the not-square sentence.
@@ -9326,3 +9331,155 @@ mirrored link (a flat rail, mirrored along length) found `holes`, `cuts`, `curve
 flip. No production caller passes any of them to `updateBoard` or `updateBoards` (each feature has its own store action; `cornerRule`
 from Banding is a scalar and is unaffected), so it is latent. Candidate: send a mate only the posture-moving part of the patch (what the
 mate exists for), or exclude every feature key; a decision on which, since it widens inv 45's rule. **Status:** open (latent; ask first).
+
+## From the aprons round (fu 480) — 2026-11-02
+
+Built on branch `aprons` (spec `docs/superpowers/specs/2026-11-02-sloyd-aprons-design.md`, NO schema change, inv 66 new; invs 38, 39,
+50 and 60 extended). 673–680 are the spec's §11 follow-ups; 681 the copy review; 682 spec §7's Refine check; 683 the entering bore's
+two narrowings; 684–703 the task reviews' deferred minors (one each; 699 and 700 were left for the final fix wave and stay open until it
+closes them).
+
+**673. A rectangular mortise and tenon for aprons (spec §2, §11).** A stored tenon whose shoulder is the leg's face plane and a mortise
+OBLIQUE to the leg (a mortise square to the leg's face tilts the tenon's cheeks by the rake: 0.42" across a 3" tenon on the stool's 8°),
+new fault rules and a schema bump (37). §3.1–3.3's frame and §6's closure are reused as they are.
+**Status:** open (feature-sized; needs a spec; ask first).
+
+**674. Loose tenons for aprons (spec §2, §11).** A floating tenon in two mortises, one in the apron's cut end and one oblique in the leg;
+shares fu 673's oblique mortise.
+**Status:** open (feature-sized; after fu 673; ask first).
+
+**675. Canted aprons (spec §2, §11).** An apron whose faces lean with the leg's rake, so the reveal does not grow toward the bottom
+(3" × tan 8° ≈ 0.42" on the stool). A lean is for upright parts only (inv 57), so this needs a new posture.
+**Status:** open (feature-sized; ask first).
+
+**676. A typed apron offset (spec §2, §11).** Add centres the apron on the legs; a set-back reveal today is a move followed by Fit the apron
+again (which keeps the offset, §6.4). A typed Offset field in the Apron section.
+**Status:** open (small feature; ask first).
+
+**677. Dowels as hardware from a dowel joint (spec §2, §11; with fu 665, 666).** The apron's readout names the dowels, but the Hardware
+list and Buying do not count them. A dowel through two parts wants fu 666's fraction (or a link on one side only).
+**Status:** open (feature; ask first).
+
+**678. A Plans callout for a dowel joint (spec §2, §11; fu 457's kind).** The Plans sheet keys each dowel hole row as a hole (`… deep from
+the end cut` on the apron); a joint callout naming the dowel joint, as round tenons, dovetails and box joints have, is not built.
+**Status:** open (feature; ask first).
+
+**679. Aprons on diagonal pairs and three-legged pieces (spec §2, §11; after fu 475, 481).** Add apron runs along a world axis only, as
+Add stretcher does; a diagonal apron (and so a three-legged stool's) refuses with the not-square sentence.
+**Status:** open (feature-sized; after fu 475).
+
+**680. Dowelled miters reusing the entering bore (spec §11; fu 276).** `cutEntry` (inv 50) already recognises a square single-hole bore
+entering through an END miter's face; a dowelled or splined miter between two mitered parts (fu 276's joint kinds) could plan its bores
+through it. Not built: no planner, and a bore through a non-end miter (a bevel, a mitered edge) is still off-flat.
+**Status:** open (feature; ask first).
+
+**681. Aprons copy review (for the user).** Every new string is in `apronText.ts` (its ONE home), the builder's calls unless the spec quoted
+them: (1) refusals — `An apron's top, width, thickness, dowel size and depths must be more than zero.`; `These legs aren't square to each
+other at that height — an apron must run straight along the front, back or sides.`; `An apron can't join a leg inside a mirrored copy yet:
+<Leg>.`; `Fewer or smaller dowels would fit this apron.`; `<Leg>'s dowel holes would <words> — choose a different height, or smaller
+dowels.` (also naming the APRON for a fault in its own rows, ruling C2; `<words>` are `socketFaultWords`'); `<Leg>'s face is too steep for
+an apron's end cut.` (unreachable on any loadable lean); `These legs already have an apron at that height: <Apron>.`; `<Leg> already has
+different holes there — remove them first.`; `These linked legs need their shared holes in different places: <parts>.` (also a used row a
+round tenon is seated in, naming the apron and the tenoned part); `<Apron> would now run the other way — add it again.`; `<Leg> has two
+holes this dowel could be in — remove one.`; (2) reused, re-exported unchanged: `<Leg> doesn't reach that height.`, `Select two legs in
+the same assembly.`, `Set <Leg> square to the sides first (Lean).`, and `<Leg>'s socket would tilt past 45° — reduce the leg's lean.`
+(which says "socket" for a dowel hole: a candidate for its own words); (3) the note `<Part> got these holes too, through its link.`; (4) the
+readout `Between <A> and <B>, top at <h> · <N> dowels <d> × <len> at each end` and the stale line `No longer fits <A> and <B> — Fit the
+apron again.`; (5) the section: `Apron`, `Top`, `Width`, `Thickness`, `Dowels`, `Dowel diameter`, `Depth in leg`, `Depth in apron`, `Add
+apron`, `Fit the apron again`, and the Dowels field's refusal `Enter a whole number, 1 to 8`; (6) the bench line and Plans key of a bore
+entering through an end cut: `<d> dia × <depth> deep from the end cut` (`holeSizeText`).
+**Status:** open (copy review owed to the user).
+
+**682. Refine does not keep a rake-free apron, and nothing keeps its dowel joint (spec §7's check, measured 2026-11-02).** A throwaway test
+built the square stool (rake 8°, splay 12°) and a rake-0 stool (splay 12°), four aprons each at the defaults through `apronPlan` (both
+check clean), then ran `keptParts`/`keepsExactly`, `plainForRefine` and `documentToDesign`. **Square stool:** all four aprons are KEPT
+exactly — but only through `hasCompoundCut`: every end carries a tiny `across` (rise ≈ 0.0146 on the front and back, ≈ 0.0144 on the
+sides), so anything that ever drops or rounds a near-zero `across` would silently un-keep them; the legs are kept (they lean); the base is
+plain (no joints); the only described part is the seat. **Rake-0 stool:** NO apron is kept. The front and back aprons are described to
+the model with two 12° miters and four hole rows; the side aprons have square ends (the leg leans only across them) and are plain parts
+with four rows. Every apron row goes in world words at its STORED depth, waste run included (1.159" and 1.478" at the two stations of a
+mitered end, for 1" in the wood). The legs are kept exactly, so a Refine that moves, resizes or re-shapes an apron leaves the leg rows where
+they were and breaks the joint (then `unsupported`); only the exact-row swap (inv 50) and the model leaving the apron alone protect it. Not
+fixed (the spec's ruling): candidates are keeping any part in a dowel joint with a kept part (a `keptWhole`-style route), or refusing.
+**Status:** open (ask first).
+
+**683. The entering bore's two narrowings (Amended (build)).** `cutEntry` recognises only a SQUARE bore (a tilted bore through an end cut
+stays `off-flat`) and only a SINGLE-HOLE row (a row of several through a miter, such as hand-made shelf pins, stays `off-flat` as in
+production: its holes share one stored depth but not one waste run, so no single depth from the cut face is true). Both are conservative.
+**Status:** record-only until a real project needs either.
+
+**684. `holeInStock`'s explicit entry gate is an equivalent mutant today (Task 1 review).** `offFlat` is called without `skip` there, so
+an entering bore already fails `holeInStock`; the gate documents intent. Pin it if that call ever changes.
+**Status:** record-only.
+
+**685. `cutEntry`'s `from` check is redundant with `dir·n_a > HOLE_EPS` (Task 1 review).** Kept: it documents the end-miter rule.
+**Status:** record-only.
+
+**686. `holeLine` computes `stockChecks` twice on a `length`-face single blind row (Task 1 review).** Negligible cost.
+**Status:** record-only.
+
+**687. `singleRow` is false for a hole whose row is not on the board (Task 1 review)**, so `holeInStock` takes the clipped path for it.
+Harmless (such a hole is not drawn from that board).
+**Status:** record-only.
+
+**688. `cutEntry` rebuilds `stockChecks` per hole in `cutHoleRims`, `cutMouthT` and the snap points (Task 2 review).** Memoised in
+`BoardMesh`; one per board would be cheaper.
+**Status:** open (performance; small).
+
+**689. `holeDrawing.ts` has a redundant `angleCuts.length` guard before `cutEntry` (Task 2 review).** `cutEntry` returns null on a part
+with no angle cut itself.
+**Status:** record-only (hygiene).
+
+**690. The entering bore's mesh test compares at 1e-5 (Task 2 review).** Float32 vertex positions; justified.
+**Status:** record-only.
+
+**691. The part diagram's side-view entry test does not pin the band's bottom coordinate `s0 + dir·depth` (Task 2 review).**
+**Status:** open (test hygiene).
+
+**692. `dowelJoints`' `mouthOf(a, ra)` is recomputed per `rb` candidate (Task 3 review).** Hoist it out of the inner loop.
+**Status:** open (performance; small).
+
+**693. `leanFreeChecks.test.ts`'s `dowelJoints == []` assertion is likely vacuous (Task 3 review).** The sha pin is the real guard; the
+assertion was brief-mandated.
+**Status:** record-only.
+
+**694. `expectSeated` (aprons.test.ts) would miss a short end (Task 4 review).** It checks each end's extreme vertex against the plane
+only in one sense; add an assertion that the end's extreme vertex lies ON the plane at both legs.
+**Status:** open (test hygiene).
+
+**695. `apronFrame`'s doc said "Pure" while it calls `nextId()` (Task 4 review).**
+**Status:** closed 2026-11-02 (found closed at the records): the module doc now reads "deterministic apart from the fresh ids it mints".
+
+**696. A later stagger shift's non-`meets-hole` refusal wins over shift 0's sentence (Task 5 review; ruling C3 skipped).** `apronPlan`
+returns at once on a non-meets refusal at any shift, so the sentence shown can be a later shift's; no fixture pins which sentence wins
+(C3 asked for one where shifts give different sentences; none was cheap).
+**Status:** open (ask first: which sentence should win).
+
+**697. `defaultLegDepth` tries both cross faces, the outer face included (Task 5 review).** Conservative (it can only lower the default);
+which face governs on the stool is untested.
+**Status:** open (test hygiene).
+
+**698. `defaultLegDepth` may return the cap after lowering the step when the second leg's bore is too steep (Task 5 review).** Add refuses
+anyway, so the default is never used.
+**Status:** record-only.
+
+**699. `apronRefitPlan`'s final hole-fault block is untested (Task 6 review; left for the final fix wave).** The backstop on the final rows;
+a mutation removing it survives.
+**Status:** open (final fix wave).
+
+**700. The re-fit's tenon-held refusal is reachable and untested (Task 6 review; left for the final fix wave).** A stale dowel whose
+diameter equals a stretcher's tenon can find that tenon's socket; the refusal (`apronClosureDisagrees`, naming the apron and the tenoned
+part) needs a test.
+**Status:** open (final fix wave).
+
+**701. The finder's reach counts same-diameter tenon sockets (Task 6 review).** A leg's deepest candidate bore of the dowel diameter may be
+a stretcher's socket; lenient (it can only find a leg that is there).
+**Status:** record-only.
+
+**702. `apronOf` is null when the `min` end's top dowel has no free row (Task 6 review)**, so such an apron reads as a plain part; the doc
+comment should say so.
+**Status:** open (documentation).
+
+**703. Two small test gaps (Tasks 7 and 8 reviews).** No store test that a held tape point swallowed by an apron bore is dropped
+(`judgeHeld`, as the stretchers' test); `Apron.test.tsx`'s Dowels test title claims 1.5 is refused but tests only 9.
+**Status:** open (test hygiene).
