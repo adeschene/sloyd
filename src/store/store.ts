@@ -8,7 +8,7 @@ import {
   translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
   toLocal, inverseTurn, addTurns, withoutFlag, groupItems, ungroupItem, turnInstance as turnInstanceOp, setMirrored, mirroredCopy, updateContainer, lastSegment,
 } from '../document/document';
-import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
+import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, RectTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
 import type { LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
@@ -32,12 +32,13 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
-import { copyRectTenon, hasRectTenons, rectTenonFaults, rectTenonsOf, withRectTenons } from '../document/rectTenons';
+import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonPlace, withRectTenons, type RectTenonFault } from '../document/rectTenons';
+import { growForTenon } from '../document/tenonGrow';
 import { copyMortise, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
-import { rectTenonRemoveFirst } from '../document/rectTenonText';
+import { RECT_TENON_END_TAKEN, rectTenonFaultText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
 import type { HardwareTarget } from '../document/hardware';
 import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
 import { withinTiltBound } from '../document/holeTilt';
@@ -628,6 +629,20 @@ interface StoreState {
   /** Remove one rectangular tenon / one mortise (apron tenons spec §5.4): one edit through mapWorld, never refused; nothing
    *  done while exploded or gesturing, or for a stale id. The key goes when the list empties. */
   removeRectTenon: (boardId: string, tenonId: string) => void;
+  /**
+   * Add tenon (hand-placed tenons spec §3.1) at `end` of the WORLD part `boardId`: the part GROWS by `t.length` at that end
+   * (`growForTenon`: the shoulder exactly on the old end, every other feature kept in the world, a Shape's every user and a
+   * definition's every copy grown, inv 45/46). Offsets are signed, positive toward the max face, 0 centred (`tenonPlace`).
+   * Refused, before `edit()`, in order: a leaning part (`rectTenonLeaning`), an end already tenoned
+   * (`RECT_TENON_END_TAKEN`), a length not finite and > 0 (the `size` words), the grow's own refusals, then ANY
+   * `rectTenonFaults` of the new tenon on the grown part (authoring refuses any fault, inv 67). Null and nothing done while
+   * exploded or gesturing, and for a stale id. One undo entry.
+   */
+  addRectTenon: (boardId: string, end: RectTenon['end'], t: RectTenonInput) => string | null;
+  /** As addRectTenon for a stored tenon (spec §3.2): the part grows or shrinks by the change in `length` (the shoulder
+   *  stays, the tip moves); refused only when the edit ADDS a fault (`addedRectTenonFaults`), so a kept fault stays
+   *  editable. A no-op returns null and pushes no entry (inv 4); a stale part or tenon id is null. */
+  updateRectTenon: (boardId: string, tenonId: string, t: RectTenonInput) => string | null;
   removeMortise: (boardId: string, mortiseId: string) => void;
   /** Curve cuts (curves spec §8): several in one call are one undo entry. Refused with the zone sentence (`dovetailMoveClear`, or `boxMoveClear` on a box-jointed part) when a new curve is not clear of the part's joint (`jointClearRefusal`), before `edit()`; null otherwise. */
   addCurves: (boardId: string, curves: Omit<CurveCut, 'id'>[]) => string | null;
@@ -831,6 +846,19 @@ function rectTenonHit(before: Board, after: Board): string | null {
     if (now.includes('clear') && !was.includes('clear')) return TENON_MEETS_RECT;
   }
   return null;
+}
+
+/** The fields Add tenon and a tenon edit take (hand-placed tenons spec §3.1): sizes, and each section offset SIGNED, positive
+ *  toward the max face, 0 centred (stored as a side flag and inset by `tenonPlace`). */
+export interface RectTenonInput { length: number; width: number; thickness: number; widthOffset: number; thicknessOffset: number }
+
+/** The stored tenon for `t` on world part `b` at `end`, or null for a length the grow cannot take (not finite and > 0: the
+ *  `size` fault, decided before `resizeEnd` sees it). Every other fault is `rectTenonFaults`' to judge on the grown part. */
+function rectTenonOf(b: Board, id: string, end: RectTenon['end'], t: RectTenonInput): RectTenon | null {
+  if (!(Number.isFinite(t.length) && t.length > 0)) return null;
+  const w = tenonPlace(t.width, t.widthOffset, b.width);
+  const th = tenonPlace(t.thickness, t.thicknessOffset, b.thickness);
+  return { id, end, length: t.length, width: t.width, widthFrom: w.from, widthInset: w.inset, thickness: t.thickness, thicknessFrom: th.from, thicknessInset: th.inset };
 }
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
@@ -2537,6 +2565,44 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? withRectTenons(b, rectTenonsOf(b).filter((t) => t.id !== tenonId)) : b)));
       judgeHeld();
+    },
+    // Add tenon and tenon edits (hand-placed tenons spec §3.1, §3.2): the grow is `growForTenon` (writeBackParts, keepWorld),
+    // judged on the grown WORLD part before edit(); one edit() with the whole grown document. Held points re-judged (inv 24).
+    addRectTenon: (boardId, end, t) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const board = worldParts(doc0).find((b) => b.id === boardId);
+      if (!board) return null;
+      if (leans(board)) return rectTenonLeaning(nameOf(doc0, board));
+      if (rectTenonAt(board, end)) return RECT_TENON_END_TAKEN;
+      const added = rectTenonOf(board, nextId(), end, t);
+      if (!added) return rectTenonFaultText('size');
+      const grown = growForTenon(doc0, boardId, end, added.length, (b) => [...rectTenonsOf(b), added]);
+      if (typeof grown === 'string') return grown;
+      const after = worldParts(grown).find((b) => b.id === boardId)!;
+      const fault = rectTenonFaults(after, rectTenonAt(after, end)!)[0];
+      if (fault) return rectTenonFaultText(fault);
+      edit(() => grown);
+      judgeHeld();
+      return null;
+    },
+    updateRectTenon: (boardId, tenonId, t) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const board = worldParts(doc0).find((b) => b.id === boardId);
+      const cur = board && rectTenonsOf(board).find((x) => x.id === tenonId);
+      if (!board || !cur) return null;
+      const next = rectTenonOf(board, tenonId, cur.end, t);
+      if (!next) return rectTenonFaultText('size');
+      if (sameRectTenon(cur, next)) return null; // a no-op edit pushes no undo entry (invariant 4)
+      const grown = growForTenon(doc0, boardId, cur.end, next.length - cur.length, (b) => rectTenonsOf(b).map((x) => (x.id === tenonId ? next : x)));
+      if (typeof grown === 'string') return grown;
+      const after = worldParts(grown).find((b) => b.id === boardId)!;
+      const added = addedRectTenonFaults(board, after, cur.end)[0];
+      if (added) return rectTenonFaultText(added.split('|')[0] as RectTenonFault);
+      edit(() => grown);
+      judgeHeld();
+      return null;
     },
     removeMortise: (boardId, mortiseId) => {
       if (readOnly() || get().gesturing) return;

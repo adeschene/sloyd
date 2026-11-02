@@ -27,6 +27,22 @@ export function rectTenonFaultText(f: RectTenonFault): string {
  *  new copy, to the copy-review follow-up). A mortised leg leans as before. */
 export const rectTenonRemoveFirst = (part: string) => `${part} has a tenon — remove it first.`;
 
+// ---- Add tenon and tenon edits (hand-placed tenons spec §3; new copy, to the copy-review follow-up) ------------------------
+
+/** Add tenon on a leaning part (spec §3.1: the lean refusal's words). */
+export const rectTenonLeaning = (part: string) => `${part} leans — a tenon needs square shoulders; clear the lean first.`;
+
+/** Add tenon on an end that already has one (at most one per end). */
+export const RECT_TENON_END_TAKEN = 'This end already has a tenon.';
+
+/** The grow would split a Shape's users (inv 61's link post-condition). */
+export const rectTenonLinkSplit = (parts: readonly string[]) =>
+  `A tenon here can't keep these linked parts linked: ${parts.join(', ')}. Unlink them first.`;
+
+/** A shorter tenon (the part shrinks) would cut a hole or mortise off the part's end. */
+export const rectTenonShrinkCuts = (part: string) =>
+  `Shortening the tenon would cut a hole or mortise off ${part} — move or remove it first.`;
+
 export function mortiseFaultText(f: MortiseFault): string {
   switch (f) {
     case 'size': return 'A mortise needs a size and a depth more than zero.';

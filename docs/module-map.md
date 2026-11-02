@@ -402,6 +402,10 @@ src/
 │   │                     that builds, judged on profileView, memoised per board object, frozen), onRectTenonSurface (the drawing tag, by geometry,
 │   │                     ruling R2), rectTenonWaste (stockProbe's air), rectTenonCorners (snap points); bodies.ts' last step builds it (inv 48);
 │   │                     rectTenons.test.ts
+│   ├── tenonGrow.ts      growForTenon (hand-placed tenons spec §3.1): Add tenon's and a tenon edit's grow — resizeEnd at the tenoned end
+│   │                     (shoulder on the old end, exact; the end's miter kept, so it moves out as the tip), every Shape user grown at its
+│   │                     own end with the list mirrored through sideAt/mirrorDim, writeBackParts (keepWorld), the link post-condition;
+│   │                     refuses a leaning part, an unre-faceable end cut, a shrink losing a hole row or mortise; tenonGrow.test.ts
 │   ├── mortises.ts       THE mortise (schema 37, inv 67; hole-like, NOT in the bodies, inv 50), no → units edge: MORTISE_FIELDS (inv 40) /
 │   │                     mortiseValues / sameMortise / copyMortise, mortisesOf, hasMortises, withMortises, mirrorMortise(s) / lowerMortises (flag
 │   │                     flips), mortiseAxis (bitVector normalised), mortiseFrame (THE frame: centre, axis, long, short, mouth, bottom; the

@@ -1,0 +1,89 @@
+import type { Board, RectTenon, SloydDocument } from './types';
+import { displayNames, partAt, sideAt, worldParts } from './tree';
+import { storageKey, writeBackParts } from './treeEdit';
+import { mirrorDim } from './frames';
+import { axisDimensions, endFacing } from './geometry';
+import { resizeEnd } from './resizeEnd';
+import { leans } from './lean';
+import { storableMortise, storableRow } from './holeRebase';
+import { mirrorRectTenons, withRectTenons } from './rectTenons';
+import { endCutOf } from './roundTenons';
+import { rectTenonFaultText, rectTenonLeaning, rectTenonLinkSplit, rectTenonShrinkCuts } from './rectTenonText';
+
+const flip = (e: RectTenon['end']): RectTenon['end'] => (e === 'min' ? 'max' : 'min');
+
+/**
+ * Grow (or, `amount` negative, shrink) world part `boardId` at its length end `end` by `amount`, and give it the tenons
+ * `tenons` returns (hand-placed tenons spec §3.1: "the part grows by the tenon"). The shoulder stays where the end was:
+ * the end face moves `amount` out, exact (inv 25), through `resizeEnd`, whose rebase keeps every OTHER feature in the
+ * world (holes, mortises, cuts, angle cuts, curves, profiles) — but for the end's own miter (`endCutOf`), which moves out
+ * with the end (it becomes the tip): it keeps its stored numbers, measured from that end. `amount === 0` resizes nothing (an edit that keeps the length).
+ *
+ * `tenons` is called ONCE, on the part's own grown clone (its world frame). Every other world user of the same Shape
+ * grows too, at ITS end of the same Shape end, and takes that list reflected through its mirror: a user on the other
+ * side of a mirror (`sideAt`: chain parity XOR its own flag) sees the Shape reflected along `mirrorDim`, so its end flips
+ * only when that dimension is the length, and its tenons are `mirrorRectTenons(list, mirrorDim)` (inv 44's flag flips).
+ * Definition copies share a storage target: `writeBackParts` keeps one edit per target (`oneEditPerTarget`'s rule), the
+ * part's own first. Write-back is `keepWorld` (inv 46).
+ *
+ * Refused, with its sentence, before anything is returned: a leaning part (`rectTenonLeaning`: square shoulders); a cut
+ * stored into the moving end that `resizeEnd` cannot re-face (the tenon would run into it: the `clear` words); a shrink
+ * leaving a hole row or mortise the loader would drop (`rectTenonShrinkCuts`; a KEPT fault can put one in the trimmed
+ * band); and a Shape whose users the write-back would split (inv 61's link post-condition, `rectTenonLinkSplit`).
+ * A stale id returns the document unchanged.
+ */
+export function growForTenon(
+  doc: SloydDocument, boardId: string, end: RectTenon['end'], amount: number, tenons: (b: Board) => RectTenon[],
+): SloydDocument | string {
+  const world = worldParts(doc);
+  const part = world.find((b) => b.id === boardId);
+  if (!part) return doc;
+  const names = displayNames(doc);
+  const nameOf = (b: Board) => names.get(b.id) ?? b.name;
+  const users = part.shape === undefined ? [part] : [part, ...world.filter((w) => w.shape === part.shape && w.id !== part.id)];
+  const leaning = users.find(leans);
+  if (leaning) return rectTenonLeaning(nameOf(leaning));
+
+  const side = sideAt(doc, part.id);
+  const seen = new Set<string>();
+  const edits: { before: Board; after: Board }[] = [];
+  let list: RectTenon[] | null = null;
+  for (const u of users) {
+    const key = storageKey(doc, u.id) ?? u.id;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const reflected = sideAt(doc, u.id) !== side;
+    const md = mirrorDim(u);
+    const uEnd = reflected && md === 'length' ? flip(end) : end;
+    const clone = structuredClone(u);
+    if (amount !== 0) {
+      const k = axisDimensions(clone).indexOf('length');
+      const s: -1 | 1 = endFacing(clone, k, -1) === uEnd ? -1 : 1;
+      try {
+        resizeEnd(clone, k, s, amount);
+      } catch (e) {
+        // resizeEnd's one refusal (rebaseCuts): a cut stored into the moving end that cannot be re-faced.
+        if (e instanceof Error && e.message.includes('grows at an end it is already cut into')) return rectTenonFaultText('clear');
+        throw e;
+      }
+      // The end's miter moves OUT with the end (spec §3.1: it becomes the tip), so it keeps its stored numbers, which are
+      // measured from that end; resizeEnd's rebase would have kept it in the world instead.
+      const tip = endCutOf(u, uEnd);
+      if (tip !== null && tip !== 'other') clone.angleCuts = clone.angleCuts.map((c) => (c.id === tip.id ? structuredClone(tip) : c));
+      if (!clone.holes.every(storableRow) || !(clone.mortises ?? []).every(storableMortise)) return rectTenonShrinkCuts(nameOf(u));
+    }
+    if (list === null) list = tenons(clone);
+    edits.push({ before: u, after: withRectTenons(clone, reflected ? mirrorRectTenons(list, md) : list) });
+  }
+  const after = writeBackParts(doc, edits);
+
+  // The link post-condition (inv 61, stretch's form): a Shape with users in two or more storage targets keeps them all.
+  if (part.shape !== undefined && new Set(users.map((u) => storageKey(doc, u.id))).size >= 2) {
+    const shapeOf = (id: string) => {
+      const p = partAt(after, id);
+      return p && 'shape' in p && !('length' in p) ? p.shape : `plain:${storageKey(doc, id)}`;
+    };
+    if (users.some((u) => shapeOf(u.id) !== shapeOf(part.id))) return rectTenonLinkSplit(users.map(nameOf));
+  }
+  return after;
+}
