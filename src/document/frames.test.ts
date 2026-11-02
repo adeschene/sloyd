@@ -11,6 +11,9 @@ import { bodyVerts, boardBodies } from './bodies';
 import { chooseFace, leanFlip, leanMap, slopeOf } from './lean';
 import { sharedOf } from './links';
 import { resolveBoard } from './shapes';
+import { mirrorMortises } from './mortises';
+import { mirrorRectTenons } from './rectTenons';
+import type { Mortise, RectTenon } from './types';
 
 const TURNS: Rotation[] = [0, 90, 180, 270];
 const POSTURES: Posture[] = ['flat', 'on-edge', 'upright'];
@@ -106,6 +109,23 @@ describe('mirrorInPlace (mirrored links, fu 432, spec §3)', () => {
     const { cuts: _c2, angleCuts: _a2, holes: _h2, curves: _k2, profiles: _p2, bands: _b2, ...restB } = b;
     expect(rest).toEqual(restB);
     expect(f).toEqual({ ...mirrorPart(b), rotation: b.rotation, position: b.position });
+  });
+
+  it('mirrorFeatures flips a part\'s mortises and rect tenons through mirrorMortises / mirrorRectTenons (apron tenons §3)', () => {
+    const m: Mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1, twist: 0.25 };
+    const t: RectTenon = { id: 'r1', end: 'min', length: 1, width: 2, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'max', thicknessInset: 0.5 };
+    for (const posture of ['flat', 'on-edge', 'upright'] as Posture[]) {
+      const b: Board = { ...chiralPart(posture), mortises: [m], rectTenons: [t] };
+      const d = mirrorDim(b);
+      const f = mirrorFeatures(b);
+      expect(f.mortises, posture).toEqual(mirrorMortises([m], d));
+      expect(f.rectTenons, posture).toEqual(mirrorRectTenons([t], d));
+      // Something actually changed (the flag of d's role), so the test cannot pass on the unmirrored lists.
+      expect(f.mortises).not.toEqual([m]);
+      expect(f.rectTenons).not.toEqual([t]);
+    }
+    const none = mirrorFeatures(chiralPart('flat'));
+    expect('mortises' in none || 'rectTenons' in none).toBe(false);
   });
 });
 

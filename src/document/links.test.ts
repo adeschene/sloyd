@@ -364,4 +364,17 @@ describe('sameShared: rectTenons and mortises (apron tenons spec §3)', () => {
     expect('mortises' in sharedPatch({ mortises: [] })).toBe(true);
     expect(sharedPatch({ rectTenons: [] }).rectTenons).toBeUndefined();
   });
+  it('resolveBoard copies a Shape\'s mortises and rect tenons onto its user (equal values, never the Shape\'s objects)', () => {
+    const shape = { id: 's1', ...sharedOf(leg({ rectTenons: [t], mortises: [m] })) } as Shape;
+    const user = { id: 'u', name: 'U', position: [0, 0, 0] as [number, number, number], rotation: 0 as const, shape: 's1' };
+    const r = resolveBoard(new Map([['s1', shape]]), user)!;
+    expect(r.mortises).toEqual([m]);
+    expect(r.rectTenons).toEqual([t]);
+    expect(r.mortises).not.toBe(shape.mortises);
+    expect(r.mortises![0]).not.toBe(shape.mortises![0]);
+    expect(r.rectTenons![0]).not.toBe(shape.rectTenons![0]);
+    const { mortises: _m, rectTenons: _r, ...bare } = shape;
+    const plain = resolveBoard(new Map([['s1', bare as Shape]]), user)!;
+    expect('mortises' in plain || 'rectTenons' in plain).toBe(false);
+  });
 });
