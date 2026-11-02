@@ -5,8 +5,11 @@ import { useStore } from '../store/store';
 import { worldParts } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { squareStoolDocument } from '../document/stoolFixture';
+import { linkedTableDocument } from '../document/apronTenonsFixture';
+import { mortiseJoints } from '../document/mortiseJoints';
+import { flatDocument } from '../document/document';
 import { apronOf, defaultLegDepth, defaultTenonLength, defaultTop } from '../document/aprons';
-import { apronLinkNote, apronStale, APRON_TENON_OFFSET_RANGE, APRON_TOO_FEW } from '../document/apronText';
+import { apronLinkedOutsides, apronLinkNote, apronStale, APRON_TENON_OFFSET_RANGE, APRON_TOO_FEW } from '../document/apronText';
 import type { Units } from '../units/length';
 import { Properties } from './Properties';
 
@@ -205,6 +208,33 @@ describe('the Joint select (tenons spec §4.2)', () => {
     await user.type(input('Tenon'), '1/4{Enter}');
     expect(screen.queryByText(APRON_TENON_OFFSET_RANGE)).toBeNull();
     expect(addButton()).toBeEnabled();
+  });
+
+  it('linked legs whose aprons\' outsides face opposite ways (AT-SD10): Offset defaults to 0 and Tenon length to 1/2"; all four add at the defaults; 8 joints', async () => {
+    const user = userEvent.setup();
+    open(linkedTableDocument(), 'Front left', 'Front right');
+    for (const [a, b] of [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front right', 'Back right'], ['Front left', 'Back left']] as const) {
+      select(a, b);
+      if ((screen.getByLabelText('Apron joint') as HTMLSelectElement).value !== 'tenons') await toTenons(user);
+      expect(input('Offset').value, `${a}-${b}`).toBe('0"');
+      expect(input('Tenon length').value, `${a}-${b}`).toBe('1/2"');
+      await user.click(addButton());
+      expect(screen.queryByRole('alert'), `${a}-${b}`).toBeNull();
+    }
+    expect(aprons()).toHaveLength(4);
+    expect(mortiseJoints(flatDocument(s().doc))).toHaveLength(8);
+  });
+
+  it('linked legs: a typed Offset 1/8" refuses with the link sentence and writes nothing', async () => {
+    const user = userEvent.setup();
+    open(linkedTableDocument(), 'Front left', 'Front right');
+    await toTenons(user);
+    await user.clear(input('Offset'));
+    await user.type(input('Offset'), '1/8{Enter}');
+    await user.click(addButton());
+    expect(screen.getByRole('alert')).toHaveTextContent(apronLinkedOutsides('Front left', 'Back left'));
+    expect(aprons()).toHaveLength(0);
+    expect(s().past).toHaveLength(0);
   });
 
   it('the readout of a tenoned apron prints its tenons and side', async () => {

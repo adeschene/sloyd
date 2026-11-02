@@ -207,8 +207,9 @@ Aprons §3.1–3.3 run unchanged. With `Mortise and tenon` selected, aprons §3.
   the stretchers' and aprons' sentence shape (new words, copy review).
 - **Linked legs (aprons §6.1)**: a mortise is SHARED. An existing mortise in which the planned tenon would be SEATED (§5.1's own
   test, `seatedInMortise`; not `MORTISE_FIELDS` exactly, which fails by ulps off the fixture's coordinates: Amended (build) AT-SD3)
-  that seats no other part is REUSED. A different mortise the plan would meet refuses, as for dowel holes. The link note names
-  the mates.
+  that seats no other part is REUSED. A different mortise the plan would meet refuses, as for dowel holes — but never with
+  "remove it first" when a tenon is seated in it through ANY user of its Shape (removing it would take it from that user too):
+  then the taken sentence, or the linked-outsides sentence (Amended (build) AT-SD10). The link note names the mates.
 - ONE undo entry, every refusal before `edit()`, and while exploded or mid-gesture nothing happens (aprons §4).
 
 ### 4.2 The UI
@@ -222,7 +223,12 @@ today's behaviour is unchanged). With `Mortise and tenon`, the dowel fields are 
   piece: the centre, at the apron's mid-height, of the axis points of every upright part in the legs' container (my call). When
   the apron's centre plane passes through that middle (only the two legs, say), outside is the face toward world −Z for an
   apron along X and +X for one along Z, an arbitrary but fixed side, so the readout says which face. Fit again keeps the offset
-  as found (it is in the stored insets).
+  as found (it is in the stored insets). **Linked legs (Amended (build) AT-SD10):** when a leg of the pair is linked to a mate
+  whose apron's outside lies the OTHER way in the shared frame (a plain table of four identical legs linked as one Shape: the
+  back legs' faces are the front legs' faces), one shared mortise cannot sit toward both outsides, so the default Offset for
+  that pair is **0** (`defaultTenonOffset`, memoised as the length, which then runs at it), and a typed offset above 0 refuses,
+  naming the leg and the mate: `<Leg> is linked to <Mate>, and their aprons' outsides face opposite ways — use Offset 0, or
+  unlink the legs.` A link that maps outside to outside (the stool's diagonal links) keeps 1/8".
 - **Tenon length**: default the deepest grid step, at most 1-1/4" (32 mm), at which neither leg's planned mortise meets one
   planned the same way from the leg's adjacent face at the same height (aprons AP-SD3's rule, mortise for bore). **Pinned by the builder on the square stool: 1/2" for a 1/4" tenon at the default 1/8" offset** (3/8" centred). The sampled
   9/16" and 7/16" were the MORTISE depths (length + 1/16"), and a 1/4" offset is out of range for a 1/4" tenon in a 3/4" apron
@@ -381,7 +387,7 @@ loose tenons reusing §3.3's mortise (fu 674, already open).
 
 ## Amended (build)
 
-Rulings and differences from the build (2026-11-02, branch `apron-tenons`, commits `c848b396..5059d250`; this record follows in its
+Rulings and differences from the build (2026-11-02, branch `apron-tenons`, commits `c848b396..5059d250`, and AT-SD10 from the final review's fix; this record follows in its
 own commit; inv 67 new; records in invs 15, 16, 33, 38–41, 44, 45, 47, 48, 50, 51, 56, 57, 61–64 and 66, and fu 673, 674, 682,
 707–734). **Status: AWAITING the user's approval.** Each line says what was built and what it costs if the call is wrong. The body
 passages corrected in place are marked with these ids.
@@ -428,6 +434,33 @@ passages corrected in place are marked with these ids.
   world axis faces the tenon's run within 45°, the nearest by tenon shoulder centre ↔ mouth centre (the dowels' `usedRows` and the
   stretchers' `usedRow` precedent); a tie within 1e-9 refuses `apronAmbiguousMortise` (`<Leg> has two mortises this tenon could be in
   — remove one.`). §4.3 corrected. *Cost:* none.
+
+- **AT-SD10 — linked legs whose aprons' outsides face opposite ways (the final whole-branch review's I1; the controller's ruling
+  2026-11-02).** A plain table of four turn-0 legs linked as ONE Shape got only the front apron at the default 1/8": the back
+  refused `Back left already has a different mortise there — remove it first.` (and following that advice took the front apron's
+  mortise away through the link), the sides `… would meet another mortise`. Cause: the Shape stores ONE leg-local mortise, and
+  the link maps the front legs' faces onto the back legs' same faces, whose aprons' outsides lie the other way; the stool's
+  diagonal links map outside to outside, so its tests never showed it. Built: **(a)** THE decider `linkedOutsideClash`
+  (`aprons.ts`) plans each end's mortise centred and at a positive probe offset, writes both through the link (`mapWorld`), and on
+  every other part that receives them compares the copies' shift along the cross axis of the face they land on with that part's
+  own outside (§4.2's rule) — direction only, so the default and the refusal agree; every receiving face is judged, an apron there
+  or not (conservative; a mate in the same row always agrees). `defaultTenonOffset` (beside `defaultTenonLength`, memoised the
+  same way in the panel, and fed into the length default) is 0 when it fires, else 1/8" (3 mm). **(b)** On Add, a typed offset
+  above 0 when it fires refuses `apronLinkedOutsides` (`apronText.ts`; `<Leg> is linked to <Mate>, and their aprons' outsides
+  face opposite ways — use Offset 0, or unlink the legs.`; copy review fu 716), after the frame and before the per-end loop; Fit
+  keeps its tenons as found and never asks it. **(c)** A same-face mortise the plan meets refuses `apronDifferentMortise` ("remove
+  it first") only when no tenon is seated in it through ANY user of its storage target (`metMortise`); seated in the leg itself
+  it is `apronTaken`, naming the holder (so the pinned top-15.5 case on the stool now reads `These legs already have an apron at
+  that height: Apron.`), seated only through a mate it is `apronLinkedOutsides` when the decider fires for the pair, else
+  `apronTaken` (an agreeing link: on the diagonal stool a lower back apron meets the front apron's copy, and is told it is taken). Pinned: the linked table defaults to Offset 0
+  and a 1/2" tenon for all four pairs and all four add at the panel's defaults (8 joints, the check clean; the same through the
+  panel); a typed 1/8" refuses for every pair, naming the leg and mate, nothing written; unlinked it keeps 1/8"; the diagonally
+  linked stool keeps 1/8" for all four pairs in the fixture's order; the pre-fix state (the front apron at 1/8" on the linked
+  legs) refuses the back apron with the link sentence. §4.1 and §4.2 amended in place. *Cost:* linked-leg tables whose links
+  disagree get CENTRED tenons by default, and a centred tenon's mortise sits nearer an adjacent face's, so on thin legs the
+  default length can be shorter (the stool's centred default is 3/8" against 1/2" at 1/8"); on this table the 1/8" default would
+  have been 5/8" and is now 1/2" (the 5/8" never added). `apronTaken`'s "These legs already have an apron at that height" is
+  said of a mate's apron too (through the link), and of one at a NEAR height the plan meets; wording to the copy review (fu 716).
 
 **Build rulings**
 - **AT-R1 (plan R1, Task 8) — `apronFrame` is called UNCHANGED, then the stock grows by both tenons and its min corner moves back by

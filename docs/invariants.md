@@ -2850,7 +2850,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       world-LOW side; `thicknessFrom` the OUTSIDE face's side with `thicknessInset = (T − t)/2 − offset` (flags through the frame,
       `dirOf`, never a branch on `rotation`). **Outside** (`outsideSign`) is the face away from the centre, at the apron's mid-height,
       of the axis points of every upright part in the legs' container; within 1e-9 of the centre plane it is −Z for an apron along X
-      and +X for one along Z. The offset defaults to 1/8" (3 mm), range `0 ≤ offset < (T − t)/2`. Each mortise (`mortiseFor`): the
+      and +X for one along Z. The offset defaults to 1/8" (3 mm), range `0 ≤ offset < (T − t)/2`, EXCEPT that it defaults to 0 (`defaultTenonOffset`, Amended
+      (build) AT-SD10) when a leg of the pair is LINKED to a mate whose apron's outside lies the other way in the shared frame:
+      `linkedOutsideClash` is THE decider (each end's mortise planned centred and at a positive probe, written through the link by
+      `mapWorld`, the shift of the copies' mouths on every other receiving part compared with that part's own outside; direction only,
+      so the default and the refusal agree; the diagonally linked stool agrees, a plain table of four turn-0 legs linked as one Shape
+      does not). Each mortise (`mortiseFor`): the
       tenon's world prism taken into the leg's frame — flags, station, inset and tilts through `boreRow` (the ONE bore core; its
       diameter unused), the twist solved through `mortiseFrame`'s own `e0`/`e1`/`σ`, zero slopes and twist omitted, null past the tilt
       bound; depth = tenon length + `MORTISE_CLEARANCE` (1/16", 2 mm). **Tenon length** (`defaultTenonLength`): the deepest grid step
@@ -2858,10 +2863,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       ADJACENT face at the same height, offset toward THAT apron's outside — **1/2" on the square stool at 1/8"** (3/8" centred;
       Amended (build) AT-SD1). Refusals, in order, all before `edit()`: sizes not finite and positive (`APRON_TENON_SIZE_POSITIVE`); no
       shoulder (`apronTenonFaulted(…, 'leave no shoulder')`); the offset out of range (`APRON_TENON_OFFSET_RANGE`); the legs' checks and
-      the frame; per end the tilt bound (`apronMortiseTooSteep`), then **reuse**: an existing leg mortise in which the planned tenon
+      the frame; on Add a typed offset above 0 that `linkedOutsideClash` refuses (`apronLinkedOutsides`, naming the leg and the mate);
+      per end the tilt bound (`apronMortiseTooSteep`), then **reuse**: an existing leg mortise in which the planned tenon
       would be SEATED (`seatedInMortise`, the joint's own test, never exact equality; Amended (build) AT-SD3) is reused unless another
-      part outside `except` is seated in it (`apronTaken`), and a same-face mortise the planned one meets without seating refuses
-      (`apronDifferentMortise`); then `mortiseFaults` with the band types on a trial document (`apronMortiseFaulted`, its `meets` words
+      part outside `except` is seated in it (`apronTaken`), and a same-face mortise the planned one meets without seating refuses:
+      when a tenon is seated in it through ANY user of its storage target (`metMortise`; never "remove it first", which would take it
+      from that user too, AT-SD10), `apronTaken`, or `apronLinkedOutsides` when seated only through a mate and `linkedOutsideClash`
+      fires for the pair; else `apronDifferentMortise`; then `mortiseFaults` with the band types on a trial document (`apronMortiseFaulted`, its `meets` words
       telling another mortise from a hole), then `rectTenonFaults` (`apronTenonFaulted`). The store adds the zone check over the NEW
       mortises (`holesZoneRefusal`), then ONE edit writing each leg storage target's mortises once (`withMortises`, `legsByTarget`;
       `StretcherLeg.mortises` only where the plan wrote them); notes `<Part> got this mortise too, through its link.` The square stool
@@ -2888,7 +2896,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       mortises to the zone check; a fitted tenoned apron pushes NO entry.
     - **The tenon UI**: the Apron section's `Joint` select (aria-label `Apron joint`, `APRON_JOINTS`): `Dowels` (the default) or
       `Mortise and tenon`, which swaps the dowel fields for `Tenon`, `Offset` (its range alert re-judged on Tenon and Thickness edits,
-      Add disabled while it shows) and `Tenon length` (`defaultTenonLength` memoised per pair); switching keeps the mounted fields'
+      Add disabled while it shows; its default `defaultTenonOffset`, memoised per pair) and `Tenon length` (`defaultTenonLength`
+      memoised per pair, at that offset); switching keeps the mounted fields'
       refusals. The readout: `… · tenons <t> × <w> × <L> at each end, offset <o> toward the <side>` (`apronSide`: +Z front, −Z back,
       +X right, −X left; unequal ends print `… at one end, … at the other`). Every new string lives in `apronText.ts`.
     - Joinery, Repair and Refine are unchanged for a dowelled apron; the design schema is byte for byte the same. Refine keeps an apron

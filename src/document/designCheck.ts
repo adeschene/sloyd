@@ -692,14 +692,16 @@ interface LeanView {
 }
 
 /**
- * A leaning part's level faces AS THE CHECKS TRUST THEM (ruling T7f): `levelFaces`, except that a part with built tenons
- * reads its bodies cut at every shoulder (`withoutTenon`), so a tip disc never rests, stands or makes a footprint. Local
- * to the checks: `levelFaces` itself keeps the tips, which Bore leg sockets finds legs by (`legsUnder`, `staleSocketOf`).
- * The face rule is `levelFaces`' own (unit normal within LEVEL_EPS of ±Y, height the vertices' mean); a shoulder is square
- * to a leaning axis, so it is never level. A CURVED part (AI-curves spec B5) takes the same body path and skips every face
+ * A leaning part's level faces AS THE CHECKS TRUST THEM (ruling T7f): `levelFaces`, except that a part with built tenons,
+ * round or rectangular, reads its bodies cut at every built tenon's shoulder (`withoutTenon` for a round one,
+ * `withoutRectTenon` for a rect one), so a tip never rests, stands or makes a footprint. Local to the checks: `levelFaces`
+ * itself keeps the tips, which Bore leg sockets finds legs by (`legsUnder`, `staleSocketOf`). The face rule is
+ * `levelFaces`' own (unit normal within LEVEL_EPS of ±Y, height the vertices' mean). A round tenon's shoulder is square to
+ * a leaning axis, so it is never level; a rect tenon's shoulder takes its end's cut, so on a levelled end it IS level and
+ * counts as the part's own wood (its tip, cut away, never does). A CURVED part (AI-curves spec B5) takes the same body path and skips every face
  * tagged with a curve (`BodyFace.curve`): an arc chord that comes out level is a facet of a round, never flat wood, so it
- * never rests or stands. `levelFaces` keeps them (Bore leg sockets reads it; the plan's scope ruling). A part with neither
- * tenons nor curves reads `levelFaces` unchanged.
+ * never rests or stands. `levelFaces` keeps them (Bore leg sockets reads it; the plan's scope ruling). A part with no
+ * built tenon of either kind and no curves reads `levelFaces` unchanged.
  */
 function checkedLevelFaces(b: Board): LevelFace[] {
   const ts = builtTenons(b);

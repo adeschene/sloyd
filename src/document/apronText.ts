@@ -119,7 +119,13 @@ export const apronMortiseTooSteep = (leg: string) => `${leg}'s mortise would til
 /** One of the apron's own tenons with a fault (`rectTenonFaults`); `words` are `apronTenonWords`'. */
 export const apronTenonFaulted = (apron: string, words: string) =>
   `${apron}'s tenon would ${words} — choose a shorter or smaller tenon.`;
-/** A mortise on the tenon's entry face that the planned one would meet but is not the same mortise (as `apronDifferentHoles`). */
+/** A leg linked to a mate (one Shape or definition) whose apron's OUTSIDE lies the other way in the shared frame, so one
+ *  shared mortise cannot sit toward both outsides (Amended (build) AT-SD10): a typed non-zero offset, or a mortise the plan
+ *  meets that a tenon is seated in through the mate. */
+export const apronLinkedOutsides = (leg: string, mate: string) =>
+  `${leg} is linked to ${mate}, and their aprons' outsides face opposite ways — use Offset 0, or unlink the legs.`;
+/** A mortise on the tenon's entry face that the planned one would meet but is not the same mortise (as `apronDifferentHoles`);
+ *  only when no tenon is seated in it through any user of its Shape (AT-SD10: else taken, or `apronLinkedOutsides`). */
 export const apronDifferentMortise = (leg: string) => `${leg} already has a different mortise there — remove it first.`;
 /** One line per part that received a mortise through its link (a Shape's other user, a definition's other placement). */
 export const apronMortiseLinkNote = (part: string) => `${part} got this mortise too, through its link.`;

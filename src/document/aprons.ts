@@ -30,6 +30,7 @@ import {
   apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
+  apronLinkedOutsides,
 } from './apronText';
 
 /**
@@ -663,6 +664,94 @@ function worldTenonAt(f: ApronFrame, i: 0 | 1, y: number, cross: number, o: { wi
   return { centre, into: [0 - toward[0], 0 - toward[1], 0 - toward[2]], up: [0, 1, 0], long: o.width, short: o.tenon, depth };
 }
 
+/** The world centre of a mortise's mouth and its unit direction INTO the leg (`mortiseFrame`, through `toWorld`). */
+function worldMouth(leg: Board, m: Mortise): { c: V3; into: V3 } {
+  const fr = mortiseFrame(leg, m);
+  const mean = (ps: readonly (readonly number[])[]): V3 => {
+    const w = ps.map((p) => toWorld(leg, { length: p[0]!, width: p[1]!, thickness: p[2]! }));
+    return [0, 1, 2].map((i) => w.reduce((acc, q) => acc + q[i]!, 0) / w.length) as V3;
+  };
+  const c = mean(fr.mouth);
+  const b = mean(fr.bottom);
+  const d: V3 = [b[0] - c[0], b[1] - c[1], b[2] - c[2]];
+  const n = Math.hypot(d[0], d[1], d[2]);
+  return { c, into: [d[0] / n, d[1] / n, d[2] / n] };
+}
+
+/**
+ * THE linked-outsides decider (Amended (build) AT-SD10; the final review's I1): a leg of the pair LINKED to a mate (a Shape's
+ * other user, a definition's other placement) whose own apron through the face that receives this apron's mortise has its
+ * OUTSIDE (spec §4.2's rule: away from the middle of the piece, `pieceMiddle`; the tie rule of `outsideSign`) the other way
+ * in the shared frame — so the ONE shared mortise cannot sit toward both outsides, and only a centred tenon (Offset 0) suits
+ * both. Each end's mortise is planned twice (`mortiseFor`), centred and moved a positive probe toward this apron's outside,
+ * and both are written through the link (`mapWorld`, as Add writes them); on each OTHER world part that receives them, the
+ * world shift between the two mouths along the cross axis of the face they land on (the horizontal axis across the copy's
+ * run) is that apron's offset direction, compared with that part's would-be outside at the mouth's height. Direction only:
+ * the answer does not depend on the offset's size, so the default (`defaultTenonOffset`) and Add's refusal agree. Every face
+ * that receives a copy is judged, whether or not an apron stands there yet (conservative: a mate's outward face in the same
+ * row always agrees). `{ leg, mate }`, the first disagreement (the `min` end first, world order), or null; null too when
+ * either end's mortise is past the tilt bound (Add refuses that itself).
+ */
+function linkedOutsideClash(doc: SloydDocument, legs: readonly [Board, Board], f: ApronFrame,
+  o: { top: number; width: number; thickness: number; tenon: number }): { leg: Board; mate: Board } | null {
+  const units = doc.units;
+  const c = f.axis === 0 ? 2 : 0;
+  const out = outsideSign(doc, [legs[0].id, legs[1].id], f);
+  const probe = (o.thickness - o.tenon) / 4;
+  if (!(probe > 0)) return null;
+  const at = (offset: number) => tenonCentre({ joint: 'tenons', ...o, offset }, units, f.ends[0][c], out);
+  const [s0, s1] = [at(0), at(probe)];
+  const depth = snapStep(units) + mortiseClearance(units);
+  const tag = (k: number, i: number) => `outsides-probe-${k}-${i}`;
+  let trial = doc;
+  for (const i of [0, 1] as const) {
+    const leg = legs[f.legOf[i]]!;
+    const ms = [s0, s1].map((s) => mortiseFor(leg, f.entries[i], worldTenonAt(f, i, s.y, s.cross, { width: s.width, tenon: o.tenon }, depth)));
+    if (ms[0] === null || ms[1] === null) return null;
+    const rows = ms.map((m, k) => ({ ...m!, id: tag(k, i) }));
+    trial = mapWorld(trial, (ws) => ws.map((b) => (b.id === leg.id ? withMortises(b, [...mortisesOf(b), ...rows]) : b)));
+  }
+  const world = worldParts(doc);
+  for (const i of [0, 1] as const) {
+    const leg = legs[f.legOf[i]]!;
+    for (const mate of worldParts(trial)) {
+      if (mate.id === leg.id) continue;
+      const m0 = mortisesOf(mate).find((m) => m.id === tag(0, i));
+      const m1 = mortisesOf(mate).find((m) => m.id === tag(1, i));
+      if (!m0 || !m1) continue;
+      const a = worldMouth(mate, m0);
+      const b = worldMouth(mate, m1);
+      const cm: 0 | 2 = Math.abs(a.into[0]) >= Math.abs(a.into[2]) ? 2 : 0;
+      const shift = b.c[cm] - a.c[cm];
+      if (Math.abs(shift) <= EPS) continue;
+      const y = a.c[1];
+      const mid = pieceMiddle(world, parentPath(mate.id), y);
+      const theirs = awayFrom(axisPointAt(mate, y)[cm], mid[cm], cm);
+      if ((shift > 0 ? 1 : -1) !== theirs) return { leg, mate: world.find((x) => x.id === mate.id) ?? mate };
+    }
+  }
+  return null;
+}
+
+/**
+ * The panel's default Offset (spec §4.2 as amended, Amended (build) AT-SD10): `APRON_TENON_OFFSET` (1/8", 3 mm), or 0 when a
+ * leg of the pair is linked to a mate whose apron's outside lies the other way (`linkedOutsideClash`, THE decider Add's
+ * refusal uses too). When the frame refuses, a size is not positive or the tenon leaves no shoulder, the default (Add refuses
+ * either way). Memoised per pair by the panel (as `defaultTenonLength`, which then runs at it).
+ */
+export function defaultTenonOffset(doc: SloydDocument, legIds: [string, string], o: Omit<TenonApronOptions, 'tenonLength' | 'offset'>): number {
+  const units = doc.units;
+  const plain = apronTenonOffset(units);
+  if (![o.top, o.width, o.thickness, o.tenon].every((v) => Number.isFinite(v) && v > 0) || o.tenon >= o.thickness) return plain;
+  if (o.width - apronTopShoulder(units) - apronBottomShoulder(units) <= 0) return plain;
+  const world = worldParts(doc);
+  const legs = legIds.map((id) => world.find((b) => b.id === id)) as [Board | undefined, Board | undefined];
+  if (!legs[0] || !legs[1]) return plain;
+  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 }, units);
+  if (typeof f === 'string') return plain;
+  return linkedOutsideClash(doc, legs as [Board, Board], f, o) ? 0 : plain;
+}
+
 /** Fit again's `keep` on the tenon branch (`tenonPlan`, apron tenons spec §4.3). */
 export interface TenonKeep {
   /** The apron's own offset from the legs' axis plane (as the dowels' `keep.offset`). */
@@ -692,6 +781,29 @@ function mortiseWords(leg: Board, m: Mortise, faults: readonly ReturnType<typeof
 }
 
 /**
+ * A mortise of `leg`'s that the plan meets (`met`) which a tenon is SEATED in through ANY user of its storage target (`holesKey`:
+ * the leg itself, a Shape's other user, a definition's other placement; `except`'s parts not counted): never "remove it first",
+ * which would take it from that user too (Amended (build) AT-SD10). Seated in the leg itself: `apronTaken`, naming the
+ * holder; only through a mate: `apronLinkedOutsides`, naming the leg and the mate, when the pair's link disagrees about
+ * outsides (`clash`, `linkedOutsideClash`'s answer, asked only here), else `apronTaken` (an agreeing link: the mate's apron is
+ * simply in the way). Null when nothing is seated in any of them.
+ */
+function metMortise(doc: SloydDocument, world: readonly Board[], leg: Board, met: readonly Mortise[], nameOf: (b: Board) => string,
+  clash: () => boolean, except?: ReadonlySet<string>): string | null {
+  const key = holesKey(doc, leg);
+  const users = [leg, ...world.filter((u) => u.id !== leg.id && holesKey(doc, u) === key)];
+  for (const u of users) {
+    for (const x of met) {
+      const xu = mortisesOf(u).find((y) => y.id === x.id);
+      if (!xu) continue;
+      const holder = mortiseHolder(world, u, xu, except ?? new Set(), doc.bandTypes);
+      if (holder) return u.id !== leg.id && clash() ? apronLinkedOutsides(nameOf(leg), nameOf(u)) : apronTaken(nameOf(holder));
+    }
+  }
+  return null;
+}
+
+/**
  * Add apron's plan on the tenon branch (apron tenons spec §4.1; aprons spec §3.1–3.3 unchanged), every refusal decided here,
  * before anything is written, in this order:
  * 1. a top, width, thickness, tenon or tenon length not finite and more than zero (`APRON_TENON_SIZE_POSITIVE`);
@@ -700,12 +812,17 @@ function mortiseWords(leg: Board, m: Mortise, faults: readonly ReturnType<typeof
  * 3. an offset not finite, below 0, or at least `(T − tenon)/2` (`APRON_TENON_OFFSET`: no outside shoulder);
  * 4. the legs' checks (`legRefusal`) and the frame (`apronFrame`, called UNCHANGED with `keep.offset`, the apron's own offset
  *    from the legs' axis plane, Add's 0);
+ * 4a. Add only, a typed offset above 0: a leg linked to a mate whose apron's outside lies the other way
+ *    (`linkedOutsideClash`, THE decider `defaultTenonOffset` uses too): `apronLinkedOutsides`, naming the leg and the mate
+ *    (Amended (build) AT-SD10);
  * 5. per end (the apron's `min` end first): the mortise (`mortiseFor`, depth `tenonLength + MORTISE_CLEARANCE`) past the tilt
  *    bound (`apronMortiseTooSteep`); an existing mortise of its leg in which the planned tenon would be SEATED
  *    (`seatedInMortise`, THE recogniser, Task 5 — never a looser test; controller ruling, fix round 1: exact equality missed
  *    a linked leg's mortise by ulps off the fixture's coordinates) is REUSED, stored unchanged, unless another world part's
  *    tenon (not `except`'s) is seated in it (`apronTaken`); one the planned mortise meets entered from the same face, but in
- *    which the tenon would not seat, refuses `apronDifferentMortise`;
+ *    which the tenon would not seat, refuses: `apronTaken` or (through a mate, the link disagreeing about outsides)
+ *    `apronLinkedOutsides` when a tenon is seated in it through any user of its Shape (`metMortise`, AT-SD10: removing it would
+ *    take it from that user too), else `apronDifferentMortise`;
  * 6. `mortiseFaults` (THE decider, with the document's band types) on each NEW mortise on the legs' final lists, written on a
  *    trial document through `mapWorld` (a Shape two legs share carries both): `apronMortiseFaulted`, naming the leg;
  * 7. `rectTenonFaults` (THE decider) on each of the apron's tenons: `apronTenonFaulted`, naming the apron.
@@ -747,6 +864,11 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: T, offset: keep?.offset ?? 0 }, units,
     [nameOf(legs[0]), nameOf(legs[1])]);
   if (typeof f === 'string') return f;
+  // Add's typed offset toward an outside a linked mate's apron would need the other way (AT-SD10; Fit keeps its tenons).
+  if (!keep?.tenons && o.offset > 0) {
+    const clash = linkedOutsideClash(doc, legs, f, o);
+    if (clash) return apronLinkedOutsides(nameOf(clash.leg), nameOf(clash.mate));
+  }
   const k = f.axis;
   const c = k === 0 ? 2 : 0;
   const out = outsideSign(doc, legIds, f);
@@ -791,9 +913,9 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     }
     const row: Mortise = { ...m, id: nextId() };
     const sameFace = mortisesOf(leg).filter((x) => x.face === row.face && x.from === row.from);
-    if (sameFace.some((x) => mortiseFaults({ ...leg, holes: [], mortises: [x] }, row, doc.bandTypes).includes('meets'))) {
-      return apronDifferentMortise(nameOf(leg));
-    }
+    const met = sameFace.filter((x) => mortiseFaults({ ...leg, holes: [], mortises: [x] }, row, doc.bandTypes).includes('meets'));
+    const clash = () => linkedOutsideClash(doc, legs, f, { top: o.top, width: o.width, thickness: T, tenon: tenon.thickness }) !== null;
+    if (met.length > 0) return metMortise(doc, world, leg, met, nameOf, clash, except) ?? apronDifferentMortise(nameOf(leg));
     trial = mapWorld(trial, (ws) => ws.map((b) => (b.id === leg.id ? withMortises(b, [...mortisesOf(b), row]) : b)));
     placed.push({ legId: leg.id, id: row.id });
     written.add(holesKey(doc, leg));

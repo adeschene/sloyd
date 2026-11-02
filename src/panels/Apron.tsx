@@ -4,7 +4,7 @@ import { displayNames, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
 import {
   apronDepth, apronDowel, apronOf, apronPlan, apronTenonOffset, apronThickness, apronWidth, defaultLegDepth, defaultTenon,
-  defaultTenonLength, defaultTop, APRON_DOWELS,
+  defaultTenonLength, defaultTenonOffset, defaultTop, APRON_DOWELS,
 } from '../document/aprons';
 import {
   ADD_APRON, APRON_FIELDS, APRON_JOINTS, APRON_TENON_OFFSET_RANGE, APRON_HEADING, FIT_APRON, apronReadout, apronStale,
@@ -27,9 +27,10 @@ function pairSignature(world: readonly Board[], a: string, b: string): string {
 
 /**
  * The Apron section (aprons spec §4), in the multi-selection panel when exactly two upright parts are selected (inside its
- * `EditLock`, inv 47). Top and Depth in leg default through `defaultTop` / `defaultLegDepth`, memoised on the pair's
- * signature (ruling T5c) until typed. Every refusal is the store's, shown as the alert, cleared by any field change. The link
- * notes come from `apronPlan` over the same document the store then reads, in the same tick (ruling T5a).
+ * `EditLock`, inv 47). Top and Depth in leg default through `defaultTop` / `defaultLegDepth` (Offset and Tenon length
+ * through `defaultTenonOffset` / `defaultTenonLength`), memoised on the pair's signature (ruling T5c) until typed. Every
+ * refusal is the store's, shown as the alert, cleared by any field change. The link notes come from `apronPlan` over the
+ * same document the store then reads, in the same tick (ruling T5a).
  */
 export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; onAdded: (added: AddedApron) => void }) {
   const units = useStore((s) => s.doc.units);
@@ -53,7 +54,13 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
     [signature, units, a, b, top, width, thickness, dowels, diameter]);
   const legDepth = typed.legDepth ?? fallbackLeg;
   const tenon = typed.tenon ?? defaultTenon(thickness, units);
-  const offset = typed.offset ?? apronTenonOffset(units);
+  // 0 when a linked mate's apron would need the shared mortise the other way (AT-SD10), memoised as the length.
+  const fallbackOffset = useMemo(
+    () => (joint === 'tenons'
+      ? defaultTenonOffset(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon })
+      : apronTenonOffset(units)),
+    [joint, signature, units, a, b, top, width, thickness, tenon]);
+  const offset = typed.offset ?? fallbackOffset;
   const fallbackLength = useMemo(
     () => (joint === 'tenons'
       ? defaultTenonLength(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon, offset })

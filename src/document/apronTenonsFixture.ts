@@ -6,6 +6,8 @@
 // the plan's own tests (aprons.test.ts) and the finder, Fit again and the panel (Tasks 9, 10), so they cannot drift.
 import type { SloydDocument } from './types';
 import { squareStoolDocument } from './stoolFixture';
+import { createBoard, createDocument, migrateDocument } from './document';
+import { linkByRole } from './roleLinks';
 import { apronPlan, type ApronPlan, type TenonApronOptions } from './aprons';
 import { withMortises } from './mortises';
 import { joinPath, worldParts } from './tree';
@@ -48,4 +50,16 @@ export function tenonStoolDocument(): SloydDocument {
   d = addTenonApron(d, 'Back left', 'Back right');
   d = addTenonApron(d, 'Front right', 'Back right');
   return addTenonApron(d, 'Front left', 'Back left');
+}
+
+/** A plain four-legged table (final review I1; Amended (build) AT-SD10): four plumb 1-1/2" × 1-1/2" × 28" legs at the corners
+ *  of a 30" × 18" footprint, front toward +Z, all at turn 0 and LINKED as ONE Shape (`linkByRole`, one role). Unlike the
+ *  stool's diagonal links, the link maps the front legs' faces onto the back legs' SAME faces, whose aprons' outsides lie the
+ *  other way. `linked: false` leaves them unlinked. */
+export function linkedTableDocument(linked = true): SloydDocument {
+  const leg = (name: string, x: number, z: number) =>
+    createBoard({ name, posture: 'upright', length: 28, width: 1.5, thickness: 1.5, position: [x, 0, z] });
+  const doc = migrateDocument({ ...createDocument('Table'),
+    boards: [leg('Front left', -15, 7.5), leg('Front right', 13.5, 7.5), leg('Back left', -15, -9), leg('Back right', 13.5, -9)] });
+  return linked ? linkByRole(doc, new Map(doc.boards.map((b) => [b.id, 'leg']))) : doc;
 }

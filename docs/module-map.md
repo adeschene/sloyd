@@ -112,10 +112,12 @@ src/
 │   │                     uprights, tie −Z along X / +X along Z); mortiseFor (the world prism into the leg's frame through boreRow, the ONE bore
 │   │                     core, its twist solved through mortiseFrame's own e0/e1/σ; null past the tilt bound); reuse of a leg mortise the planned
 │   │                     tenon would be SEATED in (seatedInMortise, inv 67 — never exact equality, Amended (build) AT-SD3) unless another part's tenon
-│   │                     is seated in it — apronTaken —, one meeting a same-face mortise refused as a different mortise, mortiseFaults on a
+│   │                     is seated in it — apronTaken —, one meeting a same-face mortise refused as a different mortise (metMortise: taken,
+│   │                     or apronLinkedOutsides, when a tenon is seated in it through any user of its Shape; AT-SD10), mortiseFaults on a
 │   │                     trial document, then rectTenonFaults; the APRON_TOP/BOTTOM_SHOULDER, MORTISE_CLEARANCE, APRON_TENON_OFFSET and
 │   │                     APRON_TENON_LENGTH_CAP constants, defaultTenon, defaultTenonLength (the same-length trial from an adjacent face, that
-│   │                     apron's offset toward ITS outside: 1/2" on the stool at 1/8"); TenonKeep (Fit: the found offset, the STORED tenons, each
+│   │                     apron's offset toward ITS outside: 1/2" on the stool at 1/8"), defaultTenonOffset (0 when linkedOutsideClash, THE
+│   │                     linked-outsides decider, fires; Add's typed offset above 0 then refuses apronLinkedOutsides; AT-SD10); TenonKeep (Fit: the found offset, the STORED tenons, each
 │   │                     end's depth; `name` for the refusals, the dowels' `keep` too). The finder's tenon branch: FoundApron is a union by `joint`
 │   │                     (FoundDowelApron | FoundTenonApron: tenons, tenonOffset, side, per-end clearance); endKind (both ends one kind, mixed
 │   │                     ends a plain part), tenonLegAtEnd (seated, else the tenon's axis from the shoulder centre into an upright with a mortise,
@@ -1097,7 +1099,7 @@ src/
 │                     panel: apronOf in a memo; the readout, or the stale line `role="status"` and `Fit the apron again`; the last Add's link notes held
 │                     by Properties, ruling T5a); the tenon branch (inv 66): the `Joint` select (aria-label `Apron joint`; Dowels |
 │                     Mortise and tenon) swapping the dowel fields for Tenon, Offset (its range alert derived from the current values) and
-│                     Tenon length (defaultTenonLength memoised per pair); a switch keeps the mounted fields' refusals; Apron.test.tsx;
+│                     Tenon length (defaultTenonOffset and defaultTenonLength memoised per pair, the length at that offset); a switch keeps the mounted fields' refusals; Apron.test.tsx;
 │                     Hardware (the Hardware section: `+ Add hardware ▾`, a count per type, `New hardware type…`; a part, an assembly or, with
 │                     nothing selected, the project — inv 55; reads `holderHardware`, whose arrays are STORED; subscribes to the document ONLY while the part has a link (the stored `doc` or null, fu 671), for the world part; READ-ONLY link lines
 │                     `<Type> — <n> per hole × <holes> holes = <total> (row: …)`, edited in Holes); Holes' `Takes` block (a hardware type and `per hole` per

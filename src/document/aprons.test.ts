@@ -26,8 +26,9 @@ import { STRETCHER_NOT_SQUARE } from './stretcherText';
 import {
   apronFrame, apronOf, apronPlan, apronRefitPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan,
   type ApronRefitPlan, type FoundDowelApron, apronTenonOffset, defaultTenon, defaultTenonLength, mortiseFor, outsideSign, type TenonApronOptions,
+  defaultTenonOffset,
 } from './aprons';
-import { applyApronPlan, pairNamed, STOOL_TENONS, tenonStoolDocument } from './apronTenonsFixture';
+import { applyApronPlan, linkedTableDocument, pairNamed, STOOL_TENONS, tenonStoolDocument } from './apronTenonsFixture';
 import { mortiseFrame, mortisesOf, withMortises } from './mortises';
 import { rectTenonCorners, rectTenonsOf } from './rectTenons';
 import { mortiseJoints, seatedInMortise } from './mortiseJoints';
@@ -36,7 +37,7 @@ import {
   APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronLinkedDisagree,
   apronBoreFaulted, apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   apronTurnedLeg, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote,
-  apronTenonFaulted, apronAmbiguousMortise, apronLinkedTenons, apronReadout,
+  apronTenonFaulted, apronAmbiguousMortise, apronLinkedTenons, apronReadout, apronLinkedOutsides,
 } from './apronText';
 import { formatLength } from '../units/length';
 
@@ -1245,10 +1246,14 @@ describe('apronPlan, the tenon branch (apron tenons spec §4.1)', () => {
     expect(apronPlan(d, pairNamed(d, 'Front right', 'Front left'), T)).toBe(apronTaken('Apron'));
   });
 
-  it('a different mortise on the tenon\'s own face that the plan meets: refused, naming the leg', () => {
+  it('a different mortise on the tenon\'s own face that the plan meets: refused, naming the leg (only when no tenon is seated in it: AT-SD10)', () => {
     const doc = squareStoolDocument();
     const d = applyApronPlan(doc, tplan(doc, pairNamed(doc, 'Front right', 'Front left')));
-    expect(apronPlan(d, pairNamed(d, 'Front right', 'Front left'), { ...T, top: 15.5 })).toBe(apronDifferentMortise('Front left'));
+    // The front apron's tenon is seated in it: never "remove it first" (AT-SD10, the final review's I1 (c)): taken, naming it.
+    expect(apronPlan(d, pairNamed(d, 'Front right', 'Front left'), { ...T, top: 15.5 })).toBe(apronTaken('Apron'));
+    // The apron deleted, its mortises left behind: nothing is seated in them, so removing one is safe advice.
+    const bare = { ...d, boards: d.boards.filter((b) => b.name !== 'Apron') };
+    expect(apronPlan(bare, pairNamed(bare, 'Front right', 'Front left'), { ...T, top: 15.5 })).toBe(apronDifferentMortise('Front left'));
   });
 
   it('a mortise meeting a dowel hole says so', () => {
@@ -1300,6 +1305,103 @@ describe('apronPlan, the tenon branch (apron tenons spec §4.1)', () => {
     expect(apronTenonFaulted('Apron', 'leave no shoulder')).toBe("Apron's tenon would leave no shoulder — choose a shorter or smaller tenon.");
     expect(apronDifferentMortise('Front left')).toBe('Front left already has a different mortise there — remove it first.');
     expect(apronMortiseLinkNote('Back left')).toBe('Back left got this mortise too, through its link.');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Linked legs whose aprons' outsides face opposite ways (the final review's I1; Amended (build) AT-SD10).
+
+describe('linked legs whose aprons\' outsides face opposite ways (AT-SD10)', () => {
+  const T = STOOL_TENONS;
+  const tplanOf = (doc: SloydDocument, ids: [string, string], o: TenonApronOptions): ApronPlan => {
+    const p = apronPlan(doc, ids, o);
+    if (typeof p === 'string') throw new Error(p);
+    return p;
+  };
+  const ORDER = [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front right', 'Back right'], ['Front left', 'Back left']] as const;
+  /** The panel's defaults for the pair (`ApronSection`): Top, Tenon, then Offset, then the length at that offset. */
+  const defaults = (d: SloydDocument, ids: [string, string]): TenonApronOptions => {
+    const base = { joint: 'tenons' as const, top: defaultTop(d, ids), width: 3, thickness: 0.75, tenon: defaultTenon(0.75, d.units) };
+    const offset = defaultTenonOffset(d, ids, base);
+    return { ...base, offset, tenonLength: defaultTenonLength(d, ids, { ...base, offset }) };
+  };
+
+  it('a plain table, all four legs ONE Shape: every pair defaults to Offset 0 and a 1/2" tenon (5/8" at 1/8"); all four add at the defaults, 8 joints, the check clean', () => {
+    let d = linkedTableDocument();
+    expect(d.shapes).toHaveLength(1);
+    const { offset: _o, tenonLength: _l, ...base } = defaults(d, pairNamed(d, 'Front left', 'Front right'));
+    expect(defaultTenonLength(d, pairNamed(d, 'Front left', 'Front right'), { ...base, offset: 1 / 8 })).toBe(5 / 8);
+    for (const [a, b] of ORDER) {
+      const o = defaults(d, pairNamed(d, a, b));
+      expect([o.top, o.tenon, o.offset, o.tenonLength], `${a}-${b}`).toEqual([28, 1 / 4, 0, 1 / 2]);
+      d = applyApronPlan(d, tplanOf(d, pairNamed(d, a, b), o));
+    }
+    expect(mortiseJoints(flatDocument(d))).toHaveLength(8);
+    expect(violations(d)).toEqual([]);
+  });
+
+  it('the same table UNLINKED keeps the 1/8" default for every pair', () => {
+    let d = linkedTableDocument(false);
+    for (const [a, b] of ORDER) {
+      const o = defaults(d, pairNamed(d, a, b));
+      expect(o.offset, `${a}-${b}`).toBe(1 / 8);
+      d = applyApronPlan(d, tplanOf(d, pairNamed(d, a, b), o));
+    }
+    expect(mortiseJoints(flatDocument(d))).toHaveLength(8);
+  });
+
+  it('the linked table with a typed Offset 1/8": every pair refuses with the link sentence, naming the leg and its mate; nothing is planned', () => {
+    const d = linkedTableDocument();
+    const said = ORDER.map(([a, b]) => apronPlan(d, pairNamed(d, a, b), { ...defaults(d, pairNamed(d, a, b)), offset: 1 / 8 }));
+    expect(said).toEqual([
+      apronLinkedOutsides('Front left', 'Back left'),
+      apronLinkedOutsides('Back left', 'Front left'),
+      // The sides: the right apron's outside is +X, the left one's (Front left's, through the same faces) −X.
+      apronLinkedOutsides('Front right', 'Front left'),
+      apronLinkedOutsides('Front left', 'Front right'),
+    ]);
+    // After the front apron at the default (0), the back at a typed 1/8" still refuses with it.
+    const front = applyApronPlan(d, tplanOf(d, pairNamed(d, 'Front left', 'Front right'), defaults(d, pairNamed(d, 'Front left', 'Front right'))));
+    expect(apronPlan(front, pairNamed(front, 'Back left', 'Back right'), { ...defaults(front, pairNamed(front, 'Back left', 'Back right')), offset: 1 / 8 }))
+      .toBe(apronLinkedOutsides('Back left', 'Front left'));
+  });
+
+  it('the diagonally linked square stool keeps the 1/8" default for all four pairs, in the fixture\'s order (its links map outside to outside)', () => {
+    let d = squareStoolDocument();
+    for (const [a, b] of [['Front right', 'Front left'], ['Back left', 'Back right'], ['Front right', 'Back right'], ['Front left', 'Back left']] as const) {
+      const ids = pairNamed(d, a, b);
+      const base = { joint: 'tenons' as const, top: 16, width: 3, thickness: 0.75, tenon: 1 / 4 };
+      expect(defaultTenonOffset(d, ids, base), `${a}-${b}`).toBe(1 / 8);
+      d = applyApronPlan(d, tplanOf(d, ids, T));
+    }
+    expect(mortiseJoints(flatDocument(d))).toHaveLength(8);
+  });
+
+  it('a mortise a link MATE\'s apron is seated in is never "remove it first": the link sentence (the state before this fix, the front apron at 1/8" on linked legs)', () => {
+    // The front apron added at 1/8" on the UNLINKED table, then every leg given both its mortises (ids kept) and linked.
+    const un = linkedTableDocument(false);
+    const one = applyApronPlan(un, tplanOf(un, pairNamed(un, 'Front left', 'Front right'), { ...defaults(un, pairNamed(un, 'Front left', 'Front right')), offset: 1 / 8 }));
+    const both = worldParts(one).flatMap((b) => [...mortisesOf(b)]);
+    expect(both).toHaveLength(2);
+    const plain = one.boards as Board[]; // unlinked: every stored part is a plain Board
+    const all: SloydDocument = { ...one, boards: plain.map((b) => (b.posture === 'upright' ? withMortises(b, both) : b)) };
+    const d = linkByRole(all, new Map(plain.filter((b) => b.posture === 'upright').map((b) => [b.id, 'leg'])));
+    expect(d.shapes).toHaveLength(1);
+    expect(mortiseJoints(flatDocument(d))).toHaveLength(2);
+    // Back left's face carries Front left's copy, in which the front apron's tenon is seated (through Front left).
+    const back = apronPlan(d, pairNamed(d, 'Back left', 'Back right'), { ...defaults(d, pairNamed(d, 'Back left', 'Back right')), offset: 0 });
+    expect(back).toBe(apronLinkedOutsides('Back left', 'Front left'));
+  });
+
+  it('a mortise seated through a mate whose link AGREES about outsides (the diagonal stool, a lower back apron): taken, never the link sentence or "remove it first"', () => {
+    const doc = squareStoolDocument();
+    const d = applyApronPlan(doc, tplanOf(doc, pairNamed(doc, 'Front right', 'Front left'), T));
+    expect(apronPlan(d, pairNamed(d, 'Back left', 'Back right'), { ...T, top: 15.5 })).toBe(apronTaken('Apron'));
+  });
+
+  it('the link sentence, verbatim', () => {
+    expect(apronLinkedOutsides('Back left', 'Front left'))
+      .toBe("Back left is linked to Front left, and their aprons' outsides face opposite ways — use Offset 0, or unlink the legs.");
   });
 });
 
