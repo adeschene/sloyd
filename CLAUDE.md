@@ -510,7 +510,7 @@ changes.
     leaves that phase alone. **Pass 2** (only when pass 1 reads nothing) peels every wood end segment; `FingerSet.span` only then. **Inverse, restated:** cut ids, depth, notches exact; layout and span too unless every plain end is finger-shaped.
     **Featured (fu 486): the joint's kept wood intersects the features'; an angle cut, curve, profile or band is judged by `notClear`, the
     ONE predicate (no slab); box-jointed ends are protected as dovetailed ones** (a cut, hole or one of those four in a finger zone refuses,
-    the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`); a dovetailed part still refuses box joints (plain stock). Full text: `docs/invariants.md`.
+    the set's own cuts and `cutRunsThrough` exempt; a lean or round tenon `boxRemoveFirst`); a dovetailed part still refuses box joints (plain stock). A part whose STORED joints of the kind are on another dimension refuses as three-way (`jointedDims`, fu 509). Full text: `docs/invariants.md`.
 
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; `lap` 27; `lip`, `lipEdges` 34; `plainMin`, `plainMax` 35); `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner (the dovetail kind of `cornerPlan.ts`); the ONE layout is `dovetailLayout` in the
@@ -524,7 +524,7 @@ changes.
     a dovetailed part refuses any feature not clear of its joint (the ONE predicate), the show-face slab exempt; leans, round tenons and
     box joints refuse; a cut or hole reaching a ZONE refuses on add or edit, EXCEPT a cut running straight through along the run (`cutRunsThrough`);
     the checks read it as `realBodied` (inv 38). **Featured (fu 498): the joint's kept wood intersects the features' kept wood; an angle
-    cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate** (the planner after each move; the slab from the PLAN; the store zone by zone, an edit refused only for an ADDED hit); an overlap a later edit causes is KEPT and noted (`jointOverlap.ts`), a re-plan over it refuses.
+    cut, curve, profile or band is judged by `jointClear.ts` `notClear`, the ONE predicate** (the planner after each move; the slab from the PLAN; the store zone by zone, an edit refused only for an ADDED hit); an overlap a later edit causes is KEPT and noted (`jointOverlap.ts`; holes and cuts too, fu 506), a re-plan over it refuses.
     A J strip refuses a cut or hole with NO run-through exemption. Re-plan keeps the stored count, pin width, tail side and kind. Joinery leaves its size and place alone AND skips a pocket reaching its zone; Refine keeps it
     (and its assembly) whole, Repair never changes it (`cornerJointed`, `changedDovetailed`). **Half-blind:** the hook `JointKind.inset`, **step 3a** (before any end moves);
     **`dovetailCornerStyle` is the ONE tails-side, lap, lip and edges decision**; a lap not inside the

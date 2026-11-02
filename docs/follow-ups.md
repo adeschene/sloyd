@@ -27,7 +27,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 - **Owed to the user, not code:** by eye — counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
-  (Brave, metric), 402(2), joint callouts; joint callouts' corner tags (638); lipped fronts by eye (644); uneven corners' Plans tags (654, deferred to the user's Plans refining session); joints on featured parts' copy review (659); hardware links' Plans table, a real print (`docs/browser-verification-hardware-links.md`); paid runs 172, 177. 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
+  (Brave, metric), 402(2), joint callouts; joint callouts' corner tags (638); lipped fronts by eye (644); uneven corners' Plans tags (654, deferred to the user's Plans refining session); joints on featured parts' copy review (659); hardware links' Plans table, a real print (`docs/browser-verification-hardware-links.md`; latent fixes shared its CSS with the cut list's, so the same print covers `docs/browser-verification-latent-fixes.md`); paid runs 172, 177. 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bump 265 (253 shipped as placed dimensions, schema 33, closed 2026-10-31); hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
 
@@ -9255,6 +9255,7 @@ protection; a mortise or dado reaching the fingers could change what `fingerSets
 set; Add joinery does not. The remedy would be `intoDovetails`' probe through a finger-zone twin (`boxJoints.ts` `fingerCutInZone`, exported
 since the final fix wave).
 **Status:** open (ask first).
+**Status:** open (ask first). Since fu 506 (deployed 2026-11-02, `6a0ad4a7`) such a pocket would, by construction, be NOTED straight after Add joinery: the box-joint kept-overlap note lists any stock-removing cut meeting a finger zone that does not run through it (`A cut reaches the box joints at …`) — true, but not a resize's doing. Reasoned from the code, not probed; closing this would remove the case.
 
 **663. Order-independence tests for a lipped front and for box joints (spec §4.4, Amended JF-SD13).** §4.4 asks for
 feature-then-joint = joint-then-feature (or both refusing, naming the same part) for every admitted pairing and each kind. The order
