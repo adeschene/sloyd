@@ -115,12 +115,16 @@ RectTenon {
   bodies are its ordinary bodies clipped at each tenoned end's shoulder plane, plus, per BUILT tenon, one convex tenon body: the
   section prism clipped by the shoulder and tip planes. A faulted tenon builds NOTHING (the round-tenon rule, `builtTenons`): the
   part reads as plain stock to its end. A tenon-free body keeps its object and bytes.
-- **This is a new path that ADDS wood** (builder check: round tenons and dovetails reach the bodies only as square-span view
-  curves in `geometryBoard`, and `buildBodies` only takes wood away). So the plan must also: put rect tenons (and mortises, as
-  holes are) into `geometryKey` and `PartGeometry`, or a tenoned and a plain part of the same size share cached bodies; route a
-  tenoned part away from `edgesOf`'s `pocketEdges` path and `drawsAsBox`'s BoxGeometry path (a square-ended apron between plumb
-  legs would hit both, G4); and make a part with a built rect tenon `realBodied` (`designCheck.ts`), or its overlap, contacts,
-  `stands` and level faces are judged on the full stock box and the seated exemption never runs.
+- **A new clip in `buildBodies`, inside the stock** (builder check, corrected at planning: the tenon lies inside the stored
+  `length`, so nothing is added past the stock box). Each convex body is split by the shoulder plane: the inner side is kept
+  whole, and the end side is intersected with the tenon's four section half-spaces. Every piece stays convex, and every reader
+  that treats the stock box as the outer limit stays correct. Round tenons reach the bodies as square-span view curves in
+  `geometryBoard`, but an oblique shoulder cannot be extruded through a dimension, so this is its own step. The plan must also:
+  put rect tenons (and mortises, as holes are) into `geometryKey` and `PartGeometry`, or a tenoned and a plain part of the same
+  size share cached bodies; route a tenoned part away from `edgesOf`'s `pocketEdges` path and `drawsAsBox`'s BoxGeometry path (a
+  square-ended apron between plumb legs would hit both, G4); and make a part with a built rect tenon `realBodied`
+  (`designCheck.ts`), or its overlap, contacts, `stands` and level faces are judged on the full stock box and the seated
+  exemption never runs.
 
 ### 3.3 `Board.mortises?: Mortise[]` — a rectangular pocket, oblique to the part
 
