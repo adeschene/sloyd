@@ -427,3 +427,21 @@ what was built and what it costs if the call is wrong.
 **Spec §7's check (Task 9, measured):** on the square stool all four aprons are kept exactly, through `hasCompoundCut` (their tiny
 `across`); on a rake-0 stool none is: they are described to the model with their miters (or none) and dowel rows, and nothing keeps
 their joint. Not fixed here, per §7: fu 682.
+
+## Copy review (2026-11-02, fu 681)
+
+Reviewed by Claude at the user's request; every string in `apronText.ts`. Reworded (pinned verbatim in `aprons.test.ts`):
+- too few: `Fewer or smaller dowels would fit this apron.` → `These dowels don't fit in the apron's width — use fewer or smaller dowels.`
+  (it never said what was wrong);
+- the tilt bound: the reused `<Leg>'s socket would tilt past 45° — …` → its own `<Leg>'s dowel holes would tilt past 45° — reduce the
+  leg's lean.` (an apron has no socket);
+- a fault in the APRON's own bores (ruling C2) gets its own sentence, `<Apron>'s dowel holes would <words> — use shallower holes, or
+  smaller dowels.`: the leg sentence's "choose a different height" does nothing for it. The leg sentence is unchanged;
+- closure: `These linked legs need their shared holes in different places: <parts>.` → `<parts> need the linked legs' shared holes in
+  different places.` (the list named aprons, or an apron and a tenoned part, after "linked legs");
+- turned apron: `… — add it again.` → `… — delete it and add a new one.` (adding again beside the old one is refused as taken).
+
+Kept as built: the size, not-square, mirrored, end-too-steep, taken, different-holes, ambiguous and linked-disagree refusals; the leg
+bore fault; the reused out-of-reach, containers and turned-leg sentences; the link note; the readout and stale line; the section's
+labels and buttons; the Dowels field's refusal; the `… deep from the end cut` bench text. The stretchers' own `socket` and `add it again`
+wording is theirs and is left alone.

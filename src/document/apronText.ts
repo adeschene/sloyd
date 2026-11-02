@@ -1,13 +1,12 @@
 import { formatLength, type Units } from '../units/length';
 import { STRETCHER_CONTAINERS, stretcherOutOfReach, stretcherTurnedLeg } from './stretcherText';
-import { socketTooSteep } from './legSockets';
 import { holeLengthText } from './holeText';
 
 /**
  * The aprons' copy (aprons spec §3, §4, §6; Global Constraints, verbatim): the ONE home of every new sentence. Lengths
  * through `units/length.ts` with the document's own units (inv 52). The sentences the feature reuses stay in their own
  * homes and are re-exported here under the apron's names, never copied: out of reach, containers and the turned leg
- * (stretcherText.ts), too steep (`socketTooSteep`, legSockets.ts); the leg bore fault's `<words>` are `socketFaultWords`'
+ * (stretcherText.ts); the leg bore fault's `<words>` are `socketFaultWords`'
  * (holeText.ts), and the bench depth of a bore entering through a cut face (`… deep from the end cut`) is `holeSizeText`'s
  * (holeText.ts, the ONE home of a hole's size text).
  */
@@ -24,12 +23,15 @@ export const apronMirrored = (leg: string) => `An apron can't join a leg inside 
 /** A leg leaning TURNED with a non-zero twist (reused). */
 export const apronTurnedLeg = stretcherTurnedLeg;
 /** The stagger search finds no shift that keeps every dowel `d` clear of the apron's top and bottom faces. */
-export const APRON_TOO_FEW = 'Fewer or smaller dowels would fit this apron.';
+export const APRON_TOO_FEW = "These dowels don't fit in the apron's width — use fewer or smaller dowels.";
 /** A leg's dowel bore with a hole fault (`holeFaults`); `words` are `socketFaultWords`'. */
 export const apronLegBoreFaulted = (leg: string, words: string) =>
   `${leg}'s dowel holes would ${words} — choose a different height, or smaller dowels.`;
-/** A leg bore past the ONE tilt bound (reused). */
-export const apronTooSteep = socketTooSteep;
+/** A leg bore past the ONE tilt bound (its own words, copy review fu 681: the stretchers' says "socket"). */
+export const apronTooSteep = (leg: string) => `${leg}'s dowel holes would tilt past 45° — reduce the leg's lean.`;
+/** One of the apron's OWN dowel bores with a hole fault (ruling C2; copy review fu 681: a height change does not help it). */
+export const apronBoreFaulted = (apron: string, words: string) =>
+  `${apron}'s dowel holes would ${words} — use shallower holes, or smaller dowels.`;
 /** An end cut's across slope (`rise`) past 1. */
 export const apronEndTooSteep = (leg: string) => `${leg}'s face is too steep for an apron's end cut.`;
 /** The legs already hold another apron's dowels at that height (`apron` the holder's name). */
@@ -43,14 +45,14 @@ export const apronReadout = (a: string, b: string, top: number, n: number, d: nu
   `Between ${a} and ${b}, top at ${formatLength(top, units)} · ${n} dowels ${holeLengthText(d, units, 'diameter')} × ${formatLength(len, units)} at each end`;
 /** An apron whose joints are no longer recognised but whose legs are still found (§6.2). */
 export const apronStale = (a: string, b: string) => `No longer fits ${a} and ${b} — Fit the apron again.`;
-/** A re-fit's closure plans one shared row in two places (§6.3). */
-export const apronClosureDisagrees = (aprons: readonly string[]) =>
-  `These linked legs need their shared holes in different places: ${aprons.join(', ')}.`;
+/** A re-fit's closure plans one shared row in two places (§6.3), or a used row a round tenon is seated in; names the parts. */
+export const apronClosureDisagrees = (parts: readonly string[]) =>
+  `${parts.join(', ')} need the linked legs' shared holes in different places.`;
 /** Fit again: two LINKED aprons (one Shape) in one closure that need different shared values (final fix wave, AP-R18). */
 export const apronLinkedDisagree = (aprons: readonly string[]) =>
   `These linked aprons need different lengths or end cuts: ${aprons.join(', ')} — unlink them, then fit again.`;
 /** A re-fit whose run now lies along the other world axis (§6.4). */
-export const apronTurned = (apron: string) => `${apron} would now run the other way — add it again.`;
+export const apronTurned = (apron: string) => `${apron} would now run the other way — delete it and add a new one.`;
 /** A stale dowel with two equally near candidate bores (§6.2). */
 export const apronAmbiguous = (leg: string) => `${leg} has two holes this dowel could be in — remove one.`;
 /** A top, width, thickness, dowel size or depth that is not finite and more than zero. Checked first. */

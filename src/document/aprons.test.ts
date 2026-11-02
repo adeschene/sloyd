@@ -29,7 +29,7 @@ import {
 } from './aprons';
 import {
   APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronLinkedDisagree,
-  apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
+  apronBoreFaulted, apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   apronTurnedLeg,
 } from './apronText';
 
@@ -547,7 +547,7 @@ describe('apronPlan between unleaned posts (Review Focus 3)', () => {
     // Axes 4" apart: a 2-1/2" apron, its two ends' bores 1-1/2" deep each overlap in the middle; the legs' bores are clear.
     const doc = migrateDocument({ ...createDocument('Posts'), boards: [post('a', 'Post A', -2), post('b', 'Post B', 2)] });
     expect(typeof apronPlan(doc, ['a', 'b'], { ...D, top: 20, apronDepth: 1 })).toBe('object');
-    expect(apronPlan(doc, ['a', 'b'], { ...D, top: 20, apronDepth: 1.5 })).toBe(apronLegBoreFaulted('Apron', 'meet another hole'));
+    expect(apronPlan(doc, ['a', 'b'], { ...D, top: 20, apronDepth: 1.5 })).toBe(apronBoreFaulted('Apron', 'meet another hole'));
   });
 
   it('legs that do not share a material: the project default', () => {
@@ -985,7 +985,7 @@ describe('apronRefitPlan: Fit the apron again (spec §6.3, §6.4)', () => {
     const d = mapWorld(built, (w) => w.map((b) => (b.name === 'Post B' ? { ...b, position: [b.position[0] - 0.5, b.position[1], b.position[2]] as V3 } : b)));
     const apron = apronNamed(d, 'Apron');
     expect(found(d, apron)!.seated).toBe(false);
-    expect(apronRefitPlan(d, apron.id)).toBe(apronLegBoreFaulted('Apron', 'meet another hole'));
+    expect(apronRefitPlan(d, apron.id)).toBe(apronBoreFaulted('Apron', 'meet another hole'));
     // Without the hand-made bore the same re-fit plans.
     const clean = mapWorld(d, (w) => w.map((b) => (b.id === apron.id ? { ...b, holes: b.holes.filter((r) => r.id !== 'hand') } : b)));
     expect(typeof apronRefitPlan(clean, apron.id)).toBe('object');
@@ -999,5 +999,17 @@ describe('apronRefitPlan: Fit the apron again (spec §6.3, §6.4)', () => {
     expect(boardExtents(t)).toEqual(boardExtents(apron));
     expect(found(d, t)).not.toBeNull();
     expect(apronRefitPlan(d, t.id)).toBe(apronTurned('Apron'));
+  });
+});
+
+describe('copy review (fu 681): the reworded sentences, verbatim', () => {
+  it('pins each reworded sentence', () => {
+    expect(APRON_TOO_FEW).toBe("These dowels don't fit in the apron's width — use fewer or smaller dowels.");
+    expect(apronTooSteep('Front right')).toBe("Front right's dowel holes would tilt past 45° — reduce the leg's lean.");
+    expect(apronBoreFaulted('Apron', 'meet another hole')).toBe("Apron's dowel holes would meet another hole — use shallower holes, or smaller dowels.");
+    expect(apronLegBoreFaulted('Front right', 'meet another hole'))
+      .toBe("Front right's dowel holes would meet another hole — choose a different height, or smaller dowels.");
+    expect(apronClosureDisagrees(['Apron', 'Apron (1)'])).toBe("Apron, Apron (1) need the linked legs' shared holes in different places.");
+    expect(apronTurned('Apron')).toBe('Apron would now run the other way — delete it and add a new one.');
   });
 });

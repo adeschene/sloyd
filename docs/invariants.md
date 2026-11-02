@@ -2687,7 +2687,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `Between <A> and <B>, top at <h> · <N> dowels <d> × <len> at each end` when seated (`<len>` = depth in leg + depth in apron), else
       `No longer fits <A> and <B> — Fit the apron again.` (`role="status"`) and the button; the last Add's link notes show there (ruling
       T5a). **Copy has ONE home, `apronText.ts`**, which imports `units` (the edge rule) and re-exports, never copies, the sentences it
-      reuses (stretchers' out of reach, containers and turned leg; `socketTooSteep`; `socketFaultWords`' words); `aprons.ts` takes only a
+      reuses (stretchers' out of reach, containers and turned leg; `socketFaultWords`' words; the tilt bound has its own words, `apronTooSteep`, fu 681); `aprons.ts` takes only a
       TYPE-only `Units`. A bore entering through a cut face prints `… deep from the end cut` (`holeSizeText`, inv 50).
     - Joinery, Repair and Refine are unchanged; the design schema is byte for byte the same. Refine keeps an apron with a compound end
       cut exactly (`hasCompoundCut`, inv 56); a rake-free apron is described to the model like any part (spec §7's check, fu 682).

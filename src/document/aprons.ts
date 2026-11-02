@@ -23,7 +23,7 @@ import { containerAt, displayNames, parentPath, worldParts } from './tree';
 import { mapWorld, storageKey } from './treeEdit';
 import {
   APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronEndTooSteep,
-  apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
+  apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
 } from './apronText';
 
 /**
@@ -449,7 +449,7 @@ function planAt(doc: SloydDocument, world: readonly Board[], legs: readonly [Boa
   // Then the apron's own rows (fix round 1, ruling C2), named by the apron: no shift helps them, so a fault refuses at once.
   for (const r of apron.holes) {
     const faults = holeFaults(apron, r, { camPairs: false });
-    if (faults.length > 0) return { sentence: apronLegBoreFaulted(apron.name, socketFaultWords(faults[0]!)) };
+    if (faults.length > 0) return { sentence: apronBoreFaulted(apron.name, socketFaultWords(faults[0]!)) };
   }
 
   return { apron, legs: legsByTarget(doc, legs, written, after), after };
@@ -928,7 +928,7 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
     const a = after.find((b) => b.id === q.id)!;
     for (const r of [...endRows(a, 'min'), ...endRows(a, 'max')]) {
       const faults = holeFaults(a, r, { camPairs: false });
-      if (faults.length > 0) return apronLegBoreFaulted(nameOf(a), socketFaultWords(faults[0]!));
+      if (faults.length > 0) return apronBoreFaulted(nameOf(a), socketFaultWords(faults[0]!));
     }
   }
 

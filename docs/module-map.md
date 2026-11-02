@@ -105,10 +105,10 @@ src/
 │   │                     apronRefitPlan (the closure, one member per stored apron, each through apronPlan with `keep` and `except`; rows moved in
 │   │                     place, ids kept; throws for a non-apron); aprons.test.ts
 │   ├── apronText.ts      THE aprons words (→ units: it produces strings), verbatim: the refusals (APRON_SIZE_POSITIVE, APRON_NOT_SQUARE,
-│   │                     apronMirrored, APRON_TOO_FEW, apronLegBoreFaulted, apronEndTooSteep, apronTaken, apronDifferentHoles, apronClosureDisagrees,
+│   │                     apronMirrored, APRON_TOO_FEW, apronLegBoreFaulted, apronBoreFaulted, apronTooSteep, apronEndTooSteep, apronTaken, apronDifferentHoles, apronClosureDisagrees,
 │   │                     apronTurned, apronAmbiguous), apronLinkNote, apronReadout / apronStale, the section's heading, fields and buttons; the
-│   │                     reused ones RE-EXPORTED, never copied (apronOutOfReach, APRON_CONTAINERS, apronTurnedLeg from stretcherText.ts;
-│   │                     apronTooSteep = socketTooSteep); the dowel diameter through holeLengthText
+│   │                     reused ones RE-EXPORTED, never copied (apronOutOfReach, APRON_CONTAINERS, apronTurnedLeg from stretcherText.ts);
+│   │                     the dowel diameter through holeLengthText
 │   ├── dowelJoints.ts    THE dowel joint (aprons spec §5.1, invs 38, 39, 66), in the WORLD: dowelRow (single, blind, headless, in no cam
 │   │                     pair), dowelMouth (the world mouth — on the cut plane for an entering bore, cutMouthT — and unit bit), isDowelPair (two
 │   │                     parts, one diameter, boreAlongAxis, facing, mouths within TOUCH), dowelJoints (every pair of parts with TWO or more pairs,
