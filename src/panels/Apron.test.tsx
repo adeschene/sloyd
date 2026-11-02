@@ -5,8 +5,8 @@ import { useStore } from '../store/store';
 import { worldParts } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { squareStoolDocument } from '../document/stoolFixture';
-import { apronOf, defaultLegDepth, defaultTop } from '../document/aprons';
-import { apronLinkNote, apronStale, APRON_TOO_FEW } from '../document/apronText';
+import { apronOf, defaultLegDepth, defaultTenonLength, defaultTop } from '../document/aprons';
+import { apronLinkNote, apronStale, APRON_TENON_OFFSET_RANGE, APRON_TOO_FEW } from '../document/apronText';
 import type { Units } from '../units/length';
 import { Properties } from './Properties';
 
@@ -121,6 +121,74 @@ describe('the Apron section (aprons spec §4)', () => {
     await user.type(input('Dowels'), '9{Enter}');
     expect(input('Dowels')).toHaveAttribute('aria-invalid', 'true');
     expect(addButton()).toBeDisabled();
+  });
+});
+
+describe('the Joint select (tenons spec §4.2)', () => {
+  // Another section (corner joints) also has a Joint select; the Apron's is the one offering Dowels.
+  const joint = () => (screen.getAllByLabelText('Joint') as HTMLSelectElement[])
+    .find((e) => Array.from(e.options).some((o) => o.textContent === 'Dowels'))!;
+  const toTenons = async (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(joint(), 'Mortise and tenon');
+
+  it('the Joint select defaults to Dowels and shows the dowel fields', () => {
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    expect(joint().value).toBe('dowels');
+    expect(Array.from(joint().options).map((o) => o.textContent)).toEqual(['Dowels', 'Mortise and tenon']);
+    expect(screen.getAllByLabelText('Dowels').length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText('Tenon')).toBeNull();
+    expect(screen.queryByLabelText('Offset')).toBeNull();
+  });
+
+  it('Mortise and tenon shows Tenon, Offset and Tenon length with their defaults', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await toTenons(user);
+    expect(input('Tenon').value).toBe('1/4"');
+    expect(input('Offset').value).toBe('1/8"');
+    const pair = legs('Front right', 'Front left');
+    const expected = defaultTenonLength(s().doc, pair, {
+      joint: 'tenons', top: 16, width: 3, thickness: 0.75, tenon: 0.25, offset: 0.125 });
+    expect(expected).toBe(0.5);
+    expect(input('Tenon length').value).toBe('1/2"');
+    expect(screen.queryByLabelText('Dowel diameter')).toBeNull();
+    expect(screen.queryByLabelText('Depth in leg')).toBeNull();
+    expect(input('Top').value).toBe('16"');
+  });
+
+  it('Add apron with Mortise and tenon adds a tenoned apron in one undo entry', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await toTenons(user);
+    await user.click(addButton());
+    expect(aprons()).toHaveLength(1);
+    expect(s().past).toHaveLength(1);
+    const f = apronOf(world(), aprons()[0]!)!;
+    expect(f.joint).toBe('tenons');
+    expect(screen.getByText(/· tenons /)).toBeInTheDocument();
+    act(() => s().undo());
+    expect(aprons()).toHaveLength(0);
+  });
+
+  it('an offset of 1/4" on a 3/4" apron with a 1/4" tenon refuses in the field and disables Add', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await toTenons(user);
+    await user.clear(input('Offset'));
+    await user.type(input('Offset'), '1/4{Enter}');
+    expect(input('Offset')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText(APRON_TENON_OFFSET_RANGE)).toBeInTheDocument();
+    expect(addButton()).toBeDisabled();
+    await user.clear(input('Offset'));
+    await user.type(input('Offset'), '3/16{Enter}');
+    expect(addButton()).toBeEnabled();
+  });
+
+  it('the readout of a tenoned apron prints its tenons and side', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await toTenons(user);
+    await user.click(addButton());
+    expect(screen.getByText(/· tenons 1\/4" × 2-1\/4" × 1\/2" at each end, offset 1\/8" toward the /)).toBeInTheDocument();
   });
 });
 

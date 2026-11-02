@@ -96,7 +96,10 @@ export const APRON_HEADING = 'Apron';
 export const APRON_FIELDS = {
   top: 'Top', width: 'Width', thickness: 'Thickness', dowels: 'Dowels', diameter: 'Dowel diameter',
   legDepth: 'Depth in leg', apronDepth: 'Depth in apron',
+  joint: 'Joint', tenon: 'Tenon', offset: 'Offset', tenonLength: 'Tenon length',
 } as const;
+/** The Joint select's options (apron tenons spec §4.2). */
+export const APRON_JOINTS = { dowels: 'Dowels', tenons: 'Mortise and tenon' } as const;
 export const ADD_APRON = 'Add apron';
 export const FIT_APRON = 'Fit the apron again';
 

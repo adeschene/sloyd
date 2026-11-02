@@ -3,9 +3,12 @@ import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
 import {
-  apronDepth, apronDowel, apronOf, apronPlan, apronThickness, apronWidth, defaultLegDepth, defaultTop, APRON_DOWELS,
+  apronDepth, apronDowel, apronOf, apronPlan, apronTenonOffset, apronThickness, apronWidth, defaultLegDepth, defaultTenon,
+  defaultTenonLength, defaultTop, APRON_DOWELS,
 } from '../document/aprons';
-import { ADD_APRON, APRON_FIELDS, APRON_HEADING, FIT_APRON, apronReadout, apronStale } from '../document/apronText';
+import {
+  ADD_APRON, APRON_FIELDS, APRON_JOINTS, APRON_TENON_OFFSET_RANGE, APRON_HEADING, FIT_APRON, apronReadout, apronStale,
+} from '../document/apronText';
 import { holeLengthText } from '../document/holeText';
 import { CountField } from './CountField';
 import { DimensionField } from './DimensionField';
@@ -32,7 +35,8 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
   const units = useStore((s) => s.doc.units);
   const addApron = useStore((s) => s.addApron);
   const [typed, setTyped] = useState<{ top?: number; width?: number; thickness?: number; dowels?: number; diameter?: number;
-    legDepth?: number; apronDepth?: number }>({});
+    legDepth?: number; apronDepth?: number; tenon?: number; offset?: number; tenonLength?: number }>({});
+  const [joint, setJoint] = useState<keyof typeof APRON_JOINTS>('dowels');
   const [error, setError] = useState<string | null>(null);
   const [refused, setRefused] = useState<Record<string, boolean>>({});
   const [a, b] = legIds;
@@ -48,11 +52,21 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
     () => defaultLegDepth(useStore.getState().doc, [a, b], { top, width, thickness, dowels, diameter }),
     [signature, units, a, b, top, width, thickness, dowels, diameter]);
   const legDepth = typed.legDepth ?? fallbackLeg;
+  const tenon = typed.tenon ?? defaultTenon(thickness, units);
+  const offset = typed.offset ?? apronTenonOffset(units);
+  const fallbackLength = useMemo(
+    () => (joint === 'tenons'
+      ? defaultTenonLength(useStore.getState().doc, [a, b], { joint: 'tenons', top, width, thickness, tenon, offset })
+      : 0),
+    [joint, signature, units, a, b, top, width, thickness, tenon, offset]);
+  const tenonLength = typed.tenonLength ?? fallbackLength;
   const commit = (k: keyof typeof typed) => (v: number) => { setTyped((t) => ({ ...t, [k]: v })); setError(null); };
   const flag = (k: string) => (r: boolean) => setRefused((f) => (f[k] === r ? f : { ...f, [k]: r }));
   const add = () => {
     const before = useStore.getState().doc;
-    const o = { top, width, thickness, dowels, diameter, legDepth, apronDepth: depthInApron };
+    const o = joint === 'tenons'
+      ? { joint: 'tenons' as const, top, width, thickness, tenon, tenonLength, offset }
+      : { top, width, thickness, dowels, diameter, legDepth, apronDepth: depthInApron };
     const plan = apronPlan(before, [a, b], o);
     const r = addApron([a, b], o);
     setError(r);
@@ -61,7 +75,7 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
       onAdded({ apron: after.selectedIds[0]!, doc: after.doc, notes: plan.notes });
     }
   };
-  const dim = (key: 'top' | 'width' | 'thickness' | 'legDepth' | 'apronDepth', value: number) => (
+  const dim = (key: 'top' | 'width' | 'thickness' | 'legDepth' | 'apronDepth' | 'tenon' | 'tenonLength', value: number) => (
     <DimensionField label={APRON_FIELDS[key]} value={value} units={units} commitUnchanged
       onCommit={commit(key)} onErrorChange={flag(key)} />
   );
@@ -69,15 +83,37 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
     <>
       <h3>{APRON_HEADING}</h3>
       <div className="field-grid field-grid-3">
+        <div className="field">
+          <label htmlFor="apron-joint">{APRON_FIELDS.joint}</label>
+          <select id="apron-joint" className="input" value={joint}
+            onChange={(e) => { setJoint(e.target.value as keyof typeof APRON_JOINTS); setError(null); setRefused({}); }}>
+            {(Object.keys(APRON_JOINTS) as (keyof typeof APRON_JOINTS)[]).map((k) => (
+              <option key={k} value={k}>{APRON_JOINTS[k]}</option>))}
+          </select>
+        </div>
         {dim('top', top)}
         {dim('width', width)}
         {dim('thickness', thickness)}
-        <CountField label={APRON_FIELDS.dowels} value={dowels} max={8} invalid="Enter a whole number, 1 to 8"
-          onCommit={(n) => { commit('dowels')(n); }} onErrorChange={flag('dowels')} />
-        <DimensionField label={APRON_FIELDS.diameter} value={diameter} units={units} commitUnchanged
-          format={(v) => holeLengthText(v, units, 'diameter')} onCommit={commit('diameter')} onErrorChange={flag('diameter')} />
-        {dim('legDepth', legDepth)}
-        {dim('apronDepth', depthInApron)}
+        {joint === 'dowels' ? (
+          <>
+            <CountField label={APRON_FIELDS.dowels} value={dowels} max={8} invalid="Enter a whole number, 1 to 8"
+              onCommit={(n) => { commit('dowels')(n); }} onErrorChange={flag('dowels')} />
+            <DimensionField label={APRON_FIELDS.diameter} value={diameter} units={units} commitUnchanged
+              format={(v) => holeLengthText(v, units, 'diameter')} onCommit={commit('diameter')} onErrorChange={flag('diameter')} />
+            {dim('legDepth', legDepth)}
+            {dim('apronDepth', depthInApron)}
+          </>
+        ) : (
+          <>
+            {dim('tenon', tenon)}
+            <DimensionField label={APRON_FIELDS.offset} value={offset} units={units} commitUnchanged min={0}
+              onCommit={(v) => {
+                if (v >= (thickness - tenon) / 2 - 1e-9) return APRON_TENON_OFFSET_RANGE;
+                commit('offset')(v);
+              }} onErrorChange={flag('offset')} />
+            {dim('tenonLength', tenonLength)}
+          </>
+        )}
       </div>
       <button className="add-cut" disabled={Object.values(refused).some(Boolean)} onClick={add}>{ADD_APRON}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
