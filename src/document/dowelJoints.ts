@@ -37,12 +37,12 @@ const unit = (p: readonly number[]): V3 => { const n = Math.hypot(p[0]!, p[1]!, 
 /** A row that may take part in a dowel pair at all, read off the stored row alone: a single blind headless bore that is
  *  not a recognised cam pair's cam or bolt (as `seatedIn` excludes them, inv 58). A through row takes no part (spec §5.1,
  *  builder's call: a dowel pair is blind on both sides). */
-const dowelRow = (b: Board, r: HoleRow): boolean =>
+export const dowelRow = (b: Board, r: HoleRow): boolean =>
   r.count === 1 && r.depth !== 'through' && r.head === undefined && !camRowIds(b).has(r.id);
 
 /** The bore's world MOUTH centre — on the cut plane for a bore entering through an end cut's face (`cutMouthT`, aprons spec
  *  §3.4), else on the stock face — and its world bit (unit, into the part). */
-function mouthOf(b: Board, r: HoleRow): { m: V3; u: V3 } {
+export function dowelMouth(b: Board, r: HoleRow): { m: V3; u: V3 } {
   const h = holeInstances(b, r)[0]!;
   const t = cutMouthT(b, h);
   const c = h.centre;
@@ -62,9 +62,9 @@ function mouthOf(b: Board, r: HoleRow): { m: V3; u: V3 } {
 export function isDowelPair(a: Board, ra: HoleRow, b: Board, rb: HoleRow): boolean {
   if (a === b || a.id === b.id || !dowelRow(a, ra) || !dowelRow(b, rb)) return false;
   if (Math.abs(ra.diameter - rb.diameter) > EPS) return false;
-  const pa = mouthOf(a, ra);
+  const pa = dowelMouth(a, ra);
   if (!boreAlongAxis(b, rb, { p: pa.m, u: pa.u })) return false;
-  const pb = mouthOf(b, rb);
+  const pb = dowelMouth(b, rb);
   if (!(dot(pa.u, pb.u) < 0)) return false;
   return Math.hypot(...sub(pa.m, pb.m)) <= TOUCH;
 }

@@ -22,10 +22,14 @@ import { boreAlongAxis } from './legSockets';
 import { squareStoolDocument } from './stoolFixture';
 import { rungLine } from './stretchers';
 import { STRETCHER_NOT_SQUARE } from './stretcherText';
-import { apronFrame, apronPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan } from './aprons';
 import {
-  APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronDifferentHoles, apronEndTooSteep, apronLegBoreFaulted,
-  apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurnedLeg,
+  apronFrame, apronOf, apronPlan, apronRefitPlan, defaultLegDepth, defaultTop, type ApronFrame, type ApronOptions, type ApronPlan,
+  type ApronRefitPlan,
+} from './aprons';
+import {
+  APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles,
+  apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
+  apronTurnedLeg,
 } from './apronText';
 
 type V3 = [number, number, number];
@@ -43,7 +47,7 @@ function frameOf(a: Board, b: Board, o = O, units = IN): ApronFrame {
 }
 
 /** The apron as a part, from its frame. */
-const apronOf = (f: ApronFrame, o = O): Board => createBoard({
+const apronPart = (f: ApronFrame, o = O): Board => createBoard({
   name: 'Apron', posture: 'on-edge', rotation: f.rotation, length: f.length, width: o.width, thickness: o.thickness,
   position: f.position, angleCuts: f.angleCuts,
 });
@@ -116,7 +120,7 @@ function expectSameCut(a: AngleCut, b: AngleCut) {
 
 /** Every end cut lies on its leg's entry face (400 samples each, 1e-9) and no apron vertex is inside either leg. */
 function expectSeated(f: ApronFrame, legs: readonly [Board, Board], o = O) {
-  const apron = apronOf(f, o);
+  const apron = apronPart(f, o);
   const ym = o.top - o.width / 2;
   expect(f.angleCuts.length).toBe(2);
   for (const [i, end] of (['min', 'max'] as const).entries()) {
@@ -209,7 +213,7 @@ describe('apronFrame on the square stool', () => {
 
   it('the stored length is the long-point distance, exact', () => {
     const f = frameOf(fr, fl);
-    const apron = apronOf(f);
+    const apron = apronPart(f);
     const xs = apronVerts(apron).map((v) => v[0]);
     expect(Math.min(...xs)).toBeCloseTo(f.position[0], 12);
     expect(Math.max(...xs)).toBeCloseTo(f.position[0] + f.length, 12);
@@ -232,7 +236,7 @@ describe('apronFrame on the square stool', () => {
     expectSameCut(mirrorAngleCut(cutAt(f, 'min'), 'length'), cutAt(f, 'max'));
     expectSeated(f, [fr, br]);
     // Min end first, in the apron's own frame: the end whose centre point is at the apron's local length 0.
-    const apron = apronOf(f);
+    const apron = apronPart(f);
     // The centre line meets each end cut at that cut's depth on the section's centre.
     const mid = (x: AngleCut) => depthAtCross(x, apron, O.width / 2, O.thickness / 2);
     expect(Math.abs(fromWorld(apron, f.ends[0]).length - mid(cutAt(f, 'min')))).toBeLessThanOrEqual(1e-9);
@@ -618,5 +622,262 @@ describe('apronPlan in a metric project (Review Focus 2)', () => {
     const p = planOf(doc, front, { ...o, legDepth, apronDepth: 25 / 25.4 });
     for (const l of p.legs) for (const r of l.holes) expect(wholeMm(r.depth as number)).toBe(true);
     for (const r of p.apron.holes) expect(Math.abs(inWood(p.apron, r) - 25 / 25.4)).toBeLessThanOrEqual(1e-9);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The finder and the re-fit (Task 6; spec §6.2–§6.4).
+
+const apronsOf = (doc: SloydDocument) => worldParts(doc).filter((b) => b.name.startsWith('Apron'));
+const apronNamed = (doc: SloydDocument, name: string) => worldParts(doc).find((b) => b.name === name)!;
+const found = (doc: SloydDocument, apron: Board) => apronOf(worldParts(doc), apron);
+
+function refitOf(doc: SloydDocument, apronId: string): ApronRefitPlan {
+  const p = apronRefitPlan(doc, apronId);
+  if (typeof p === 'string') throw new Error(p);
+  return p;
+}
+
+/** The re-fit applied by hand (Task 7's store does this): every apron's patch and every leg's holes in ONE `mapWorld`. */
+function applyRefit(doc: SloydDocument, p: ApronRefitPlan): SloydDocument {
+  return mapWorld(doc, (w) => w.map((b) => {
+    const a = p.aprons.find((e) => e.id === b.id);
+    const l = p.legs.find((e) => e.id === b.id);
+    return a || l ? { ...b, ...(a ? a.patch : {}), ...(l ? { holes: l.holes } : {}) } : b;
+  }));
+}
+
+/** World part `name` moved by `d`. */
+const moved = (doc: SloydDocument, name: string, d: V3): SloydDocument => {
+  const id = apronNamed(doc, name).id;
+  return mapWorld(doc, (w) => w.map((b) => (b.id === id ? { ...b, position: [b.position[0] + d[0], b.position[1] + d[1], b.position[2] + d[2]] as V3 } : b)));
+};
+
+/** A lean edit then Level the ends, as the store does them (stretchers.test's `releaned`): the world slope of `name` set (the
+ *  Shape carries it to its mate), then every user levelled from its own plan. */
+function releaned(doc: SloydDocument, name: string, slope: { x?: number; z?: number }): SloydDocument {
+  const leg = apronNamed(doc, name);
+  const one = mapWorld(doc, (w) => w.map((b) => (b.id === leg.id ? { ...b, lean: { ...b.lean!, ...slope } } : b)));
+  const users = worldParts(one).filter((b) => b.shape === leg.shape);
+  const plans = new Map(users.map((u) => {
+    const q = levelPlan(u, one.units);
+    if (typeof q === 'string') throw new Error(q);
+    return [u.id, q] as const;
+  }));
+  return mapWorld(one, (w) => w.map((x) => {
+    const q = plans.get(x.id);
+    if (!q) return x;
+    return x.id === leg.id ? { ...x, length: q.length, position: q.position, angleCuts: q.angleCuts, holes: q.holes } : { ...x, position: q.position };
+  }));
+}
+
+/** The square stool with all four aprons at the defaults (Review Focus 1): front, back, right side, left side. */
+function fourAprons(): SloydDocument {
+  let d = add(squareStoolDocument(), 'Front right', 'Front left');
+  d = add(d, 'Back left', 'Back right');
+  d = add(d, 'Front right', 'Back right');
+  return add(d, 'Front left', 'Back left');
+}
+
+/** Every id a re-fit must keep: each part's angle-cut and hole ids, in order. */
+const idsOf = (doc: SloydDocument) => worldParts(doc).map((b) => [b.id, b.angleCuts.map((c) => c.id), b.holes.map((r) => r.id)]);
+
+/** The signed distance of `apron`'s centre plane from its legs' axis plane at its mid-height (independent of the code). */
+function offsetOf(apron: Board, legs: readonly [Board, Board]): number {
+  const e = boardExtents(apron);
+  const c = apron.rotation === 0 ? 2 : 0;
+  const ym = apron.position[1] + e[1] / 2;
+  const mid = (axisPoint(legs[0], ym)[c] + axisPoint(legs[1], ym)[c]) / 2;
+  return apron.position[c] + e[c] / 2 - mid;
+}
+
+/** Two posts and one apron at Top 20, stagger 1/8" (kept from Add's `keep`), so a kept stagger is not trivially 0. */
+function postsWithApron(): SloydDocument {
+  const doc = postsDoc();
+  const p = apronPlan(doc, ['a', 'b'], { ...D, top: 20 }, { offset: 0, stagger: 1 / 8 });
+  if (typeof p === 'string') throw new Error(p);
+  return applyPlan(doc, p);
+}
+
+/** Deep-freezes `x` (every nested object and array), so a write anywhere throws. */
+function deepFreeze<T>(x: T): T {
+  if (x && typeof x === 'object' && !Object.isFrozen(x)) {
+    Object.freeze(x);
+    for (const v of Object.values(x as object)) deepFreeze(v);
+  }
+  return x;
+}
+
+describe('apronOf: finding an apron\'s legs (spec §6.2)', () => {
+  it('a fitted apron: seated, its legs min end first, its dowels read back from its rows', () => {
+    const d = fourAprons();
+    const front = apronNamed(d, 'Apron');
+    const f = found(d, front)!;
+    expect(f).not.toBeNull();
+    expect([f.seated, f.legs.map((b) => b.name), f.dowels]).toEqual([true, ['Front left', 'Front right'], 2]);
+    expect(f.top).toBe(16);
+    for (const [v, want] of [[f.offset, 0], [f.stagger, 0], [f.diameter, 3 / 8], [f.legDepth, 5 / 16], [f.apronDepth, 1]] as const) {
+      expect(Math.abs(v - want)).toBeLessThanOrEqual(1e-9);
+    }
+    const side = found(d, apronNamed(d, 'Apron (2)'))!;
+    expect([side.seated, side.legs.map((b) => b.name)]).toEqual([true, ['Front right', 'Back right']]);
+  });
+
+  it('a part that is not an apron: null (a leg, a flat part, an apron with its rows removed)', () => {
+    const d = fourAprons();
+    expect(found(d, apronNamed(d, 'Front right'))).toBeNull();
+    const front = apronNamed(d, 'Apron');
+    expect(apronOf(worldParts(d), { ...front, posture: 'flat' })).toBeNull();
+    expect(apronOf(worldParts(d), { ...front, holes: [] })).toBeNull();
+  });
+
+  it('moved 1/4" outward: still found, stale, its offset 1/4" and its stagger read back', () => {
+    const d = moved(postsWithApron(), 'Apron', [0, 0, 0.25]);
+    const f = found(d, apronNamed(d, 'Apron'))!;
+    expect(f.seated).toBe(false);
+    expect(f.legs.map((b) => b.name)).toEqual(['Post A', 'Post B']);
+    expect(Math.abs(f.offset - 0.25)).toBeLessThanOrEqual(1e-9);
+    expect(Math.abs(f.stagger - 1 / 8)).toBeLessThanOrEqual(1e-9);
+  });
+
+  it('moved 3" away: null (its bore axes meet no leg)', () => {
+    const d = moved(postsWithApron(), 'Apron', [0, 0, 3]);
+    expect(found(d, apronNamed(d, 'Apron'))).toBeNull();
+    const s = moved(fourAprons(), 'Apron', [0, 0, 3]);
+    expect(found(s, apronNamed(s, 'Apron'))).toBeNull();
+  });
+});
+
+describe('apronPlan: the taken check\'s exception (ruling C5)', () => {
+  it('the same pair again refuses taken naming the apron there, unless that apron is excepted (then its rows are reused)', () => {
+    const d = postsWithApron();
+    const apron = apronNamed(d, 'Apron');
+    const o = { ...D, top: 20 };
+    expect(apronPlan(d, ['a', 'b'], o, { offset: 0, stagger: 1 / 8 })).toBe(apronTaken('Apron'));
+    const p = apronPlan(d, ['a', 'b'], o, { offset: 0, stagger: 1 / 8 }, new Set([apron.id]));
+    if (typeof p === 'string') throw new Error(p);
+    for (const l of p.legs) expect(l.holes).toEqual(worldParts(d).find((b) => b.id === l.id)!.holes);
+  });
+});
+
+describe('apronRefitPlan: Fit the apron again (spec §6.3, §6.4)', () => {
+  it('on a fitted apron changes nothing (each of the stool\'s four, and the posts\')', () => {
+    const d = fourAprons();
+    for (const a of apronsOf(d)) expect(applyRefit(d, refitOf(d, a.id))).toEqual(d);
+    const q = postsWithApron();
+    expect(applyRefit(q, refitOf(q, apronNamed(q, 'Apron').id))).toEqual(q);
+  });
+
+  it('the input document is never mutated (deep-frozen: apronPlan and apronRefitPlan both run)', () => {
+    const d = deepFreeze(fourAprons());
+    const legs = pairOf(d, 'Front right', 'Front left');
+    expect(apronPlan(d, legs, D)).toBe(apronTaken('Apron'));
+    expect(typeof apronPlan(d, legs, { ...D, top: 12 })).toBe('object');
+    for (const a of apronsOf(d)) expect(typeof apronRefitPlan(d, a.id)).toBe('object');
+    const stale = deepFreeze(releaned(fourAprons(), 'Front right', { z: slopeOf(10) }));
+    expect(typeof apronRefitPlan(stale, apronNamed(stale, 'Apron (2)').id)).toBe('object');
+  });
+
+  it('after Front right\'s rake 8 → 10 then Level the ends: all four stale; the front and back no longer square (refused); the sides re-fit together, every id kept', () => {
+    // The brief expected the front and back to re-fit (8 joints, the check clean). It does not reproduce: Front right shares
+    // its Shape with Back left, not Front left, so at the apron's mid-height (14.5) the front legs' axis points now differ in
+    // Z by about 1.5·(tan 10° − tan 8°) ≈ 0.054", far past the run's 1e-6 (stretchers' M-5 re-fit the sides for this reason).
+    const d = releaned(fourAprons(), 'Front right', { z: slopeOf(10) });
+    const [front, back, right, left] = apronsOf(d) as [Board, Board, Board, Board];
+    expect([front.name, back.name, right.name, left.name]).toEqual(['Apron', 'Apron (1)', 'Apron (2)', 'Apron (3)']);
+    for (const a of [front, back, right, left]) expect(found(d, a)!.seated).toBe(false);
+    expect(apronRefitPlan(d, front.id)).toBe(APRON_NOT_SQUARE);
+    expect(apronRefitPlan(d, back.id)).toBe(APRON_NOT_SQUARE);
+    const p = refitOf(d, right.id);
+    expect(p.aprons.map((e) => e.id)).toEqual([right.id, left.id]);
+    expect(refitOf(d, left.id).aprons.map((e) => e.id)).toEqual([left.id, right.id]);
+    const next = applyRefit(d, p);
+    expect(idsOf(next)).toEqual(idsOf(d));
+    for (const a of [right, left]) expect(found(next, apronNamed(next, a.name))!.seated).toBe(true);
+    // The sides' 4 joints plus the front's and back's one still-paired end each: 6; only the two stale aprons overlap.
+    expect(dowelJoints(flatDocument(next))).toHaveLength(6);
+    expect(allClear(next)).toBe(true);
+    expect(violations(next).sort()).toEqual([`overlap:Apron,Front right`, `overlap:Apron (1),Back left`].sort());
+  });
+
+  it('the rake 8 → 10 on BOTH front legs (so every leg, through the links): front and back re-fit together, then the sides; 8 joints, the check clean, every id kept', () => {
+    const d = releaned(releaned(fourAprons(), 'Front right', { z: slopeOf(10) }), 'Front left', { z: slopeOf(10) });
+    const [front, back, right, left] = apronsOf(d) as [Board, Board, Board, Board];
+    for (const a of [front, back, right, left]) expect(found(d, a)!.seated).toBe(false);
+    const p = refitOf(d, front.id);
+    expect(p.aprons.map((e) => e.id)).toEqual([front.id, back.id]);
+    const one = applyRefit(d, p);
+    const q = refitOf(one, right.id);
+    expect(q.aprons.map((e) => e.id)).toEqual([right.id, left.id]);
+    const next = applyRefit(one, q);
+    expect(idsOf(next)).toEqual(idsOf(d));
+    for (const a of [front, back, right, left]) expect(found(next, apronNamed(next, a.name))!.seated).toBe(true);
+    expect(dowelJoints(flatDocument(next))).toHaveLength(8);
+    expect(allClear(next)).toBe(true);
+    expect(violations(next)).toEqual([]);
+    // Fitted now: Fit again on each changes nothing.
+    for (const a of apronsOf(next)) expect(applyRefit(next, refitOf(next, a.id))).toEqual(next);
+  });
+
+  it('an apron moved 1/4" outward then re-fitted keeps the offset (1e-9) and its stagger, ids kept, seated again', () => {
+    const d = moved(postsWithApron(), 'Apron', [0, 0, 0.25]);
+    const apron = apronNamed(d, 'Apron');
+    const next = applyRefit(d, refitOf(d, apron.id));
+    const a = apronNamed(next, 'Apron');
+    const legs = [named(next, 'Post A'), named(next, 'Post B')] as const;
+    expect(Math.abs(offsetOf(a, legs) - 0.25)).toBeLessThanOrEqual(1e-9);
+    const f = found(next, a)!;
+    expect(f.seated).toBe(true);
+    expect(Math.abs(f.stagger - 1 / 8)).toBeLessThanOrEqual(1e-9);
+    expect(idsOf(next)).toEqual(idsOf(d));
+    expect(dowelJoints(flatDocument(next))).toHaveLength(2);
+    expect(allClear(next)).toBe(true);
+  });
+
+  it('on the linked stool, front and back both moved 1/8" outward: the closure re-fits both, each 1/8" off its axis plane', () => {
+    // (1/4" outward on the stool's raked faces is out of reach: the face rectangle narrows; the posts take the 1/4" case.)
+    const d0 = fourAprons();
+    const far = moved(moved(d0, 'Apron', [0, 0, 0.25]), 'Apron (1)', [0, 0, -0.25]);
+    expect(apronRefitPlan(far, apronNamed(far, 'Apron').id)).toBe(apronOutOfReach('Front left'));
+    const d = moved(moved(d0, 'Apron', [0, 0, 0.125]), 'Apron (1)', [0, 0, -0.125]);
+    for (const a of ['Apron', 'Apron (1)']) expect(found(d, apronNamed(d, a))!.seated).toBe(false);
+    const p = refitOf(d, apronNamed(d, 'Apron').id);
+    expect(p.aprons.map((e) => e.id)).toEqual([apronNamed(d, 'Apron').id, apronNamed(d, 'Apron (1)').id]);
+    const next = applyRefit(d, p);
+    expect(Math.abs(offsetOf(apronNamed(next, 'Apron'), [named(next, 'Front left'), named(next, 'Front right')]) - 0.125)).toBeLessThanOrEqual(1e-9);
+    expect(Math.abs(offsetOf(apronNamed(next, 'Apron (1)'), [named(next, 'Back left'), named(next, 'Back right')]) + 0.125)).toBeLessThanOrEqual(1e-9);
+    expect(idsOf(next)).toEqual(idsOf(d));
+    expect(dowelJoints(flatDocument(next))).toHaveLength(8);
+    expect(allClear(next)).toBe(true);
+    expect(violations(next)).toEqual([]);
+  });
+
+  it('a hand-made duplicate leg bore on a stale apron: ambiguous, naming the leg (without it, it plans)', () => {
+    const d0 = moved(postsWithApron(), 'Apron', [0, 0, 0.25]);
+    const a = named(d0, 'Post A');
+    const d = mapWorld(d0, (w) => w.map((b) => (b.id === a.id ? { ...b, holes: [...b.holes, { ...b.holes[0]!, id: 'dup' }] } : b)));
+    expect(apronRefitPlan(d, apronNamed(d, 'Apron').id)).toBe(apronAmbiguous('Post A'));
+    expect(typeof apronRefitPlan(d0, apronNamed(d0, 'Apron').id)).toBe('object');
+  });
+
+  it('the back apron at another top, sharing the front\'s rows: closure, naming both, nothing planned', () => {
+    let d = add(squareStoolDocument(), 'Front right', 'Front left');
+    d = add(d, 'Back left', 'Back right');
+    d = moved(d, 'Apron (1)', [0, -0.25, 0]);
+    const [front, back] = apronsOf(d) as [Board, Board];
+    expect(found(d, back)!.seated).toBe(false);
+    expect(found(d, back)!.top).toBe(15.75);
+    expect(apronRefitPlan(d, front.id)).toBe(apronClosureDisagrees([front.name, back.name]));
+    expect(apronRefitPlan(d, back.id)).toBe(apronClosureDisagrees([back.name, front.name]));
+  });
+
+  it('an apron turned end for end (rotation 180, the same box): would now run the other way', () => {
+    const d0 = postsWithApron();
+    const apron = apronNamed(d0, 'Apron');
+    const d = mapWorld(d0, (w) => w.map((b) => (b.id === apron.id ? { ...b, rotation: 180 as const } : b)));
+    const t = apronNamed(d, 'Apron');
+    expect(boardExtents(t)).toEqual(boardExtents(apron));
+    expect(found(d, t)).not.toBeNull();
+    expect(apronRefitPlan(d, t.id)).toBe(apronTurned('Apron'));
   });
 });

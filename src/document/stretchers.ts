@@ -141,7 +141,7 @@ function cornerOffsets(w: V3, s: Section): V3[] {
 /** Along the line `q(s) = q0 + s·w`, the interval `[lo, hi]` of `s` inside each of `leg`'s world bodies that it meets
  *  (`worldBodies`: the leaned bodies, R1, each convex — a box, or inside half-spaces `m·x + c ≥ 0`). The ONE line-vs-body
  *  clip: `exitAlong` (the shoulder station) and `rungLegAt` (the finder) both read it. */
-function bodySpans(leg: Board, q0: V3, w: V3): [number, number][] {
+export function bodySpans(leg: Board, q0: V3, w: V3): [number, number][] {
   const out: [number, number][] = [];
   for (const body of worldBodies(leg)) {
     let lo = -Infinity;
@@ -584,7 +584,7 @@ export function stretcherOf(world: readonly Board[], rung: Board): FoundStretche
 }
 
 /** Whether two rows agree to 1e-9: every `holeRowValues` entry, strings exactly, numbers within 1e-9. */
-function rowsAgree(a: Omit<HoleRow, 'id'>, b: Omit<HoleRow, 'id'>): boolean {
+export function rowsAgree(a: Omit<HoleRow, 'id'>, b: Omit<HoleRow, 'id'>): boolean {
   const x = holeRowValues(a);
   const y = holeRowValues(b);
   return x.length === y.length && x.every((v, i) => {
