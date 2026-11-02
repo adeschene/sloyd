@@ -8,12 +8,12 @@ import { createBoard } from './document';
 import { nextId } from './ids';
 import { uniqueName } from './names';
 import { leanMap } from './lean';
-import { holeInstances, holeRegion, mm } from './holes';
+import { mm } from './holes';
 import { holeFaults } from './holeFaults';
 import { socketFaultWords } from './holeText';
 import { fromWorld, toWorld } from './snapPoints';
-import { boreAlongAxis, boreEnds, boreRow, dowelLegRow, faceCrossing, rungEntryOf, type WorldAxis } from './legSockets';
-import { floorToGrid, holesKey, legRefusal, rungLine, type StretcherLeg } from './stretchers';
+import { boreAlongAxis, boreEnds, boreRow, dowelLegRow, faceCrossing, partAxis, rungEntryOf, type WorldAxis } from './legSockets';
+import { floorToGrid, holesKey, legRefusal, legsByTarget, rungLine, type StretcherLeg } from './stretchers';
 import { isDowelPair } from './dowelJoints';
 import { partBounds } from './worldBounds';
 import { TOUCH } from './checkTolerances';
@@ -441,16 +441,13 @@ function planAt(doc: SloydDocument, world: readonly Board[], legs: readonly [Boa
       return faults.some((x) => x.kind === 'meets-hole') ? { sentence, meets: true } : { sentence };
     }
   }
-
-  const seen = new Set<string>();
-  const out: StretcherLeg[] = [];
-  for (const leg of legs) {
-    const key = holesKey(doc, leg);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ id: leg.id, holes: written.has(key) ? after.find((b) => b.id === leg.id)!.holes : leg.holes });
+  // Then the apron's own rows (fix round 1, ruling C2), named by the apron: no shift helps them, so a fault refuses at once.
+  for (const r of apron.holes) {
+    const faults = holeFaults(apron, r, { camPairs: false });
+    if (faults.length > 0) return { sentence: apronLegBoreFaulted(apron.name, socketFaultWords(faults[0]!)) };
   }
-  return { apron, legs: out, after };
+
+  return { apron, legs: legsByTarget(doc, legs, written, after), after };
 }
 
 /** The panel's default Top (Global Constraints, spec §4): the lower of the two legs' highest world Y (`partBounds`, the
@@ -462,12 +459,14 @@ export function defaultTop(doc: SloydDocument, legIds: [string, string]): number
 }
 
 /**
- * The panel's default Depth in leg (Global Constraints, spec §3.4): the largest grid multiple (`snapStep`; metric `k / 25.4`)
- * at most 1" (25 mm) at which every planned leg bore at Add's geometry (offset 0, stagger 0, `dowelLegRow`) keeps its
- * deepest point — leg-local, along its entry face's axis, the tilt included (`holeRegion`) — at least `d/2` short of the
- * leg's centre plane parallel to that face (to 1e-9), the smaller over the two legs. Two aprons meeting one leg then stop
- * short of each other at the corner (spec §3.4). When the frame refuses, or a bore is past the tilt bound (Add refuses
- * either way), the cap; when not even one step is short enough, one step (the least positive depth).
+ * The panel's default Depth in leg (spec §3.4; fix round 1, ruling C1): the deepest grid step (`snapStep`; metric `k / 25.4`)
+ * at most 1" (25 mm) at which, on each of the two legs, Add's planned bores at stagger 0 (offset 0, `dowelLegRow`) and a set
+ * planned THE SAME WAY from an ADJACENT long face at the same heights — the same depth, diameter and stations, along the
+ * other horizontal world axis through the leg's own axis point at the apron's mid-height (where a centred apron between it
+ * and a symmetric neighbour runs) — are all fault-free by `holeFaults` (THE decider, inv 50, `{ camPairs: false }`), judged
+ * on the leg with only those rows. Both adjacent faces are tried (the planner does not know which neighbour the leg has); a
+ * face whose bores pass the tilt bound is skipped. The smaller over the two legs. When the frame refuses, or Add's own bore
+ * is past the tilt bound (Add refuses either way), the cap; when not even one step is clear, one step.
  */
 export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
   o: Pick<ApronOptions, 'top' | 'width' | 'thickness' | 'dowels' | 'diameter'>): number {
@@ -476,32 +475,49 @@ export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
   const world = worldParts(doc);
   const legs = legIds.map((id) => world.find((b) => b.id === id)!) as [Board, Board];
   const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 }, units);
-  if (typeof f === 'string' || !(o.dowels >= 1)) return steps(cap, units);
+  if (typeof f === 'string' || !Number.isInteger(o.dowels) || o.dowels < 1) return steps(cap, units);
   const k = f.axis;
   const c = k === 0 ? 2 : 0;
-  const u: V3 = [0, 0, 0];
-  u[k] = 1;
+  const ys = stationYs(o.top, o.width, o.dowels, 0);
+  const along = (axis: 0 | 2, s: 1 | -1): V3 => { const v: V3 = [0, 0, 0]; v[axis] = s; return v; };
   let n = cap;
   for (const i of [0, 1] as const) {
     const leg = legs[f.legOf[i]]!;
     const toward = towardFrom(f, i);
-    for (const y of stationYs(o.top, o.width, o.dowels, 0)) {
-      const p: V3 = [0, y, 0];
-      p[k] = f.ends[i][k];
-      p[c] = f.position[c] + o.thickness / 2;
-      const short = (depth: number): boolean | null => {
-        const r = dowelLegRow(leg, { p, u }, toward, o.diameter, depth);
+    // The leg's axis point at the mid-height (`partAxis`, as `rungLine` takes it; the frame passed, so it reaches).
+    const ax = partAxis(leg);
+    const t = (o.top - o.width / 2 - ax.p[1]) / ax.u[1];
+    const at: V3 = [ax.p[0] + t * ax.u[0], 0, ax.p[2] + t * ax.u[2]];
+    // Each candidate depth: null when Add's own bore is too steep, else whether every adjacent face is clear.
+    const clear = (depth: number): boolean | null => {
+      const mine: HoleRow[] = [];
+      for (const y of ys) {
+        const p: V3 = [0, y, 0];
+        p[k] = f.ends[i][k];
+        p[c] = f.position[c] + o.thickness / 2;
+        const r = dowelLegRow(leg, { p, u: along(k, 1) }, toward, o.diameter, depth);
         if (typeof r === 'string') return null;
-        const region = holeRegion(holeInstances(leg, { ...r, id: 'probe' })[0]!)[r.face];
-        const deepest = r.from === 'min' ? region[1] : leg[r.face] - region[0];
-        return deepest <= leg[r.face] / 2 - o.diameter / 2 + EPS;
-      };
-      while (n > 1) {
-        const ok = short(steps(n, units));
-        if (ok === null) return steps(cap, units);
-        if (ok) break;
-        n -= 1;
+        mine.push({ ...r, id: `own${mine.length}` });
       }
+      for (const s of [1, -1] as const) {
+        const theirs: HoleRow[] = [];
+        for (const y of ys) {
+          const p: V3 = [at[0], y, at[2]];
+          const r = dowelLegRow(leg, { p, u: along(c as 0 | 2, 1) }, along(c as 0 | 2, s), o.diameter, depth);
+          if (typeof r === 'string') break;
+          theirs.push({ ...r, id: `adj${theirs.length}` });
+        }
+        if (theirs.length < ys.length) continue;
+        const trial = { ...leg, holes: [...mine, ...theirs] };
+        if (trial.holes.some((r) => holeFaults(trial, r, { camPairs: false }).length > 0)) return false;
+      }
+      return true;
+    };
+    while (n > 1) {
+      const ok = clear(steps(n, units));
+      if (ok === null) return steps(cap, units);
+      if (ok) break;
+      n -= 1;
     }
   }
   return steps(n, units);

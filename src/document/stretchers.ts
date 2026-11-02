@@ -343,6 +343,22 @@ function socketFor(leg: Board, line: RungLine, atStart: boolean, diameter: numbe
  *  definition shares). */
 export const holesKey = (doc: SloydDocument, b: Board) => (b.shape !== undefined ? `shape:${b.shape}` : `part:${storageKey(doc, b.id) ?? b.id}`);
 
+/** A plan's `legs` (`StretcherPlan.legs`, `ApronPlan.legs`): one entry per STORAGE target (`holesKey`) of the selected world
+ *  `legs`, in leg order, standing for it the first leg that has it — its FULL hole list in `after` (the world after the
+ *  plan's trial writes) when the plan wrote that target (`written`), else its list unchanged (a reused row). The ONE
+ *  grouping Add stretcher and Add apron share. */
+export function legsByTarget(doc: SloydDocument, legs: readonly Board[], written: ReadonlySet<string>, after: readonly Board[]): StretcherLeg[] {
+  const seen = new Set<string>();
+  const out: StretcherLeg[] = [];
+  for (const leg of legs) {
+    const key = holesKey(doc, leg);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ id: leg.id, holes: written.has(key) ? after.find((b) => b.id === leg.id)!.holes : leg.holes });
+  }
+  return out;
+}
+
 function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height: number; size: number; diameter: number }):
   StretcherPlan | Refusal {
   const refuse = (sentence: string, holeFault?: HoleFaultKind): Refusal => (holeFault ? { sentence, holeFault } : { sentence });
@@ -421,14 +437,7 @@ function plan(doc: SloydDocument, legIds: readonly [string, string], o: { height
   }
 
   const after = worldParts(trial);
-  const seen = new Set<string>();
-  const out: StretcherLeg[] = [];
-  for (const leg of legs) {
-    const key = keyOf(leg);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ id: leg.id, holes: written.has(key) ? after.find((b) => b.id === leg.id)!.holes : leg.holes });
-  }
+  const out = legsByTarget(doc, legs, written, after);
   const before = new Map(world.map((b) => [b.id, b]));
   const notes = after.filter((b) => !legIds.includes(b.id) && JSON.stringify(b.holes) !== JSON.stringify(before.get(b.id)?.holes))
     .map((b) => stretcherLinkNote(nameOf(b)));

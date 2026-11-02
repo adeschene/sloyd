@@ -361,9 +361,9 @@ const NO_LIMITS: DesignLimits = { width: null, depth: null, height: null, maxPar
 const violations = (doc: SloydDocument) => checkDesign(flatDocument(doc), NO_LIMITS).map((v) => `${v.kind}:${v.parts.join(',')}`);
 const pairOf = (doc: SloydDocument, a: string, b: string): [string, string] =>
   [worldParts(doc).find((x) => x.name === a)!.id, worldParts(doc).find((x) => x.name === b)!.id];
-/** The stool's defaults: Top 16 (the legs' levelled tops), 3 x 3/4, two 3/8" dowels, Depth in leg 1/2" (`defaultLegDepth`,
+/** The stool's defaults: Top 16 (the legs' levelled tops), 3 x 3/4, two 3/8" dowels, Depth in leg 5/16" (`defaultLegDepth`,
  *  pinned below), Depth in apron 1". */
-const D: ApronOptions = { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 0.5, apronDepth: 1 };
+const D: ApronOptions = { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 5 / 16, apronDepth: 1 };
 
 function planOf(doc: SloydDocument, legIds: [string, string], o: ApronOptions = D): ApronPlan {
   const p = apronPlan(doc, legIds, o);
@@ -386,11 +386,13 @@ describe('apronPlan on the square stool', () => {
   const doc = squareStoolDocument();
   const front = pairOf(doc, 'Front right', 'Front left');
 
-  it('the defaults: Top 16 (a flush top); defaultLegDepth 1/2" for every pair (pinned)', () => {
+  it('the defaults: Top 16 (a flush top); defaultLegDepth 5/16" for every pair (pinned: spec §3.4\'s same-depth trial)', () => {
     expect(defaultTop(doc, front)).toBe(16);
     const o = { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8 };
-    expect(defaultLegDepth(doc, front, o)).toBe(0.5);
-    expect(defaultLegDepth(doc, pairOf(doc, 'Front right', 'Back right'), o)).toBe(0.5);
+    expect(defaultLegDepth(doc, front, o)).toBe(5 / 16);
+    expect(defaultLegDepth(doc, pairOf(doc, 'Front right', 'Back right'), o)).toBe(5 / 16);
+    // The next step down from 3/8" is where the trial clears: at 3/8" (and the old rule's 1/2") a bore from the adjacent
+    // face at the same depth meets one of these (the lean carries the world-level bores off the leg's centre line).
   });
 
   it('the front apron at the defaults: 2 rows per end, each leg 2 rows, in-wood depth 1, every row fault-free', () => {
@@ -412,7 +414,7 @@ describe('apronPlan on the square stool', () => {
       expect(l.holes.length - before.get(l.id)!).toBe(2);
       const leg = worldParts(doc).find((b) => b.id === l.id)!;
       for (const r of l.holes) {
-        expect(r.depth).toBe(0.5);
+        expect(r.depth).toBe(D.legDepth);
         expect(holeFaults({ ...leg, holes: l.holes }, r, { camPairs: false })).toEqual([]);
       }
     }
@@ -439,13 +441,12 @@ describe('apronPlan on the square stool', () => {
     expect([back.apron.name, back.stagger, back.notes]).toEqual(['Apron (1)', 0, []]);
     d = applyPlan(d, back);
     expect(holeCounts(d)).toEqual({ 'Front right': 2, 'Front left': 2, 'Back left': 2, 'Back right': 2 });
-    // The side aprons: the corners clear at defaultLegDepth only after a stagger (PINNED: 5/16" up; at stagger 0 the bottom
-    // dowel's bore meets the front apron's in Front right, their axes 0.188" apart — the lean carries one toward the other).
+    // The side aprons: the corners clear at defaultLegDepth with NO stagger (PINNED: both centred, stagger 0).
     const right = planOf(d, pairOf(d, 'Front right', 'Back right'));
-    expect([right.apron.rotation, right.stagger]).toEqual([90, 5 / 16]);
+    expect([right.apron.rotation, right.stagger]).toEqual([90, 0]);
     d = applyPlan(d, right);
     const left = planOf(d, pairOf(d, 'Front left', 'Back left'));
-    expect([left.stagger, left.notes]).toEqual([5 / 16, []]);
+    expect([left.stagger, left.notes]).toEqual([0, []]);
     d = applyPlan(d, left);
     expect(holeCounts(d)).toEqual({ 'Front right': 4, 'Front left': 4, 'Back left': 4, 'Back right': 4 });
     const aprons = worldParts(d).filter((b) => b.name.startsWith('Apron'));
@@ -457,10 +458,10 @@ describe('apronPlan on the square stool', () => {
     expect(violations(d)).toEqual([]);
   });
 
-  it('a typed Depth in leg of 1" for the side apron with the front apron present: the stagger moves the stations (PINNED 3/8"), fault-free', () => {
+  it('a typed Depth in leg of 1" for the side apron with the front apron present: the stagger moves the stations (PINNED 1/4" up), fault-free', () => {
     const d = add(doc, 'Front right', 'Front left');
     const p = planOf(d, pairOf(d, 'Front right', 'Back right'), { ...D, legDepth: 1 });
-    expect(p.stagger).toBe(3 / 8);
+    expect(p.stagger).toBe(1 / 4);
     expect(allClear(applyPlan(d, p))).toBe(true);
   });
 
@@ -521,7 +522,7 @@ describe('apronPlan between unleaned posts (Review Focus 3)', () => {
     for (const l of p.legs) for (const r of l.holes) {
       expect(Object.keys(r)).not.toContain('tiltAlong');
       expect(Object.keys(r)).not.toContain('tiltAcross');
-      expect(r.depth).toBe(0.5);
+      expect(r.depth).toBe(D.legDepth);
     }
     const after = applyPlan(doc, p);
     expect(dowelJoints(flatDocument(after))).toHaveLength(2);
@@ -535,6 +536,13 @@ describe('apronPlan between unleaned posts (Review Focus 3)', () => {
     const line = { p: [0, 19.25, 0] as V3, u: [1, 0, 0] as V3 };
     expect(worldParts(bored).find((b) => b.id === 'a')!.holes.some((r) => boreAlongAxis(worldParts(bored)[0]!, r, line))).toBe(true);
     expect(apronPlan(bored, ['a', 'b'], { ...D, top: 20 })).toBe(apronDifferentHoles('Post A'));
+  });
+
+  it('a very deep Depth in apron on a short apron: the apron\'s own bores meet, the fault sentence naming the apron (ruling C2)', () => {
+    // Axes 4" apart: a 2-1/2" apron, its two ends' bores 1-1/2" deep each overlap in the middle; the legs' bores are clear.
+    const doc = migrateDocument({ ...createDocument('Posts'), boards: [post('a', 'Post A', -2), post('b', 'Post B', 2)] });
+    expect(typeof apronPlan(doc, ['a', 'b'], { ...D, top: 20, apronDepth: 1 })).toBe('object');
+    expect(apronPlan(doc, ['a', 'b'], { ...D, top: 20, apronDepth: 1.5 })).toBe(apronLegBoreFaulted('Apron', 'meet another hole'));
   });
 
   it('legs that do not share a material: the project default', () => {
@@ -599,12 +607,13 @@ describe('apronPlan in a metric project (Review Focus 2)', () => {
   const front = pairOf(doc, 'Front right', 'Front left');
   const wholeMm = (v: number) => Math.abs(v * 25.4 - Math.round(v * 25.4)) <= 1e-9;
 
-  it('Top\'s default on the 1 mm grid (406 mm under the 16" tops); Depth in leg in whole mm; the bores\' depths in whole mm', () => {
+  it('Top\'s default on the 1 mm grid (406 mm under the 16" tops); Depth in leg in whole mm (9); the bores\' depths in whole mm', () => {
     const top = defaultTop(doc, front);
     expect(top).toBe(406 / 25.4);
     const o = { top, width: 75 / 25.4, thickness: 19 / 25.4, dowels: 2, diameter: 10 / 25.4 };
     const legDepth = defaultLegDepth(doc, front, o);
     expect(wholeMm(legDepth)).toBe(true);
+    expect(legDepth).toBe(9 / 25.4); // PINNED: 9 mm (10 mm dowels in the stool's 38.1 mm legs)
     expect(legDepth).toBe(Math.round(legDepth * 25.4) / 25.4);
     const p = planOf(doc, front, { ...o, legDepth, apronDepth: 25 / 25.4 });
     for (const l of p.legs) for (const r of l.holes) expect(wholeMm(r.depth as number)).toBe(true);
