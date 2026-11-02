@@ -326,7 +326,7 @@ closed for plumb tenoned aprons; §11's follow-ups added) are kept current, and 
    throwaway sampled test, both aprons at top 16", 3" × 3/4"): two mortises from adjacent faces of one leg stay apart only up to
    **7/16"** deep for a centred 1/4" tenon, **9/16"** with the tenon offset 1/8" toward the leg's outside, and **11/16"** at 1/4"
    (barefaced outside). The lean carries them off the leg's centre, as it did the dowels (AP-SD3). Woodworkers solve this with
-   tenons offset to the outside, mitred tips where the mortises meet, or both. v1 does neither. A 7/16" tenon on a stool is short
+   tenons offset to the outside, mitred tips where the mortises meet, or both. v1 offsets but does not mitre. A 9/16" tenon on a stool is short
    but glues; on a table's 2"+ legs the default grows. **Ruled by the user: the offset field now (9/16" on the stool at the default 1/8"), mitred tips later.** *Cost if wrong:*
    mitred tips need mortises that are allowed to meet (a fault exemption) and a second tip plane (§11).
 2. **A new tenon type, not a widened `RoundTenon`** (§3.1). Cost: two near-twin modules.
