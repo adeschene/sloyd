@@ -1,6 +1,7 @@
 import { useStore } from './store';
 import { createDocument, migrateDocument, worldParts } from '../document/document';
-import type { Board, HardwareType, HoleRow, SloydDocument } from '../document/document';
+import type { Board, Definition, HardwareType, HoleRow, SloydDocument } from '../document/document';
+import { hardwareTotals } from '../document/hardware';
 import { carcass } from '../document/camJointFixtures';
 import { squareStoolDocument, stoolLegs, stoolSeat } from '../document/stoolFixture';
 
@@ -241,6 +242,45 @@ describe('setHoleHardware', () => {
     linkedOk(worldParts(s().doc).find((b) => b.name === 'a')!);
   });
 
+  it('Duplicate re-points two links to the copy\'s fresh rows and keeps them canonical (sorted by the NEW row ids)', () => {
+    // Rows stored z then a, so the copy's fresh ids sort z's first: the remapped links must be re-sorted, not kept in the
+    // source's canonical order (a, z).
+    const two: Board = { ...part('a', 0), holes: [{ ...ROW, id: 'z' }, { ...ROW, id: 'a', station: 3 }],
+      hardware: [{ type: 'h-screw', count: 2, row: 'a' }, { type: 'h-screw', count: 3, row: 'z' }] };
+    s().replaceDocument({ ...linkedBase(), boards: [two, part('b', 10)] });
+    s().duplicateBoards(['a']);
+    const dup = worldParts(s().doc).find((b) => b.id !== 'a' && b.id !== 'b')!;
+    const [newZ, newA] = dup.holes.map((h) => h.id);
+    expect(newZ! < newA!).toBe(true); // the precondition: the copy's ids sort z's first, so only a re-sort is canonical
+    expect([newZ, newA]).not.toContain('z');
+    expect([newZ, newA]).not.toContain('a');
+    const expected = [SCREW_LINK(newA!, 2), SCREW_LINK(newZ!, 3)].sort((p, q) => (p.row < q.row ? -1 : 1));
+    expect(dup.hardware).toEqual(expected);
+    expect(at('a').hardware).toEqual(two.hardware); // the source untouched
+  });
+
+  it('Ungroup of ONE placement of a twice-placed definition keeps the link on both the lifted copy and the other placement', () => {
+    const inDef: Board = { ...holed('p', 0), hardware: [SCREW_LINK('r1', 2)] };
+    const d: Definition = { id: 'd1', boards: [inDef], instances: [], hardware: [] };
+    s().replaceDocument({ ...createDocument('HW'), hardwareTypes: TYPES, boards: [], definitions: [d],
+      instances: [{ id: 'i1', name: 'Case', definition: 'd1', position: [0, 0, 0], rotation: 0 },
+        { id: 'i2', name: 'Case 2', definition: 'd1', position: [40, 0, 0], rotation: 0 }] });
+    expect(hardwareTotals(s().doc).find((t) => t.type.id === 'h-screw')!.total).toBe(2 * 8 * 2);
+    s().selectBoard('i1');
+    s().ungroupSelected();
+    expect(s().doc.instances.map((i) => i.id)).toEqual(['i2']);
+    const lifted = s().doc.boards as Board[];
+    expect(lifted).toHaveLength(1);
+    expect(lifted[0]!.holes).toHaveLength(1);
+    expect(lifted[0]!.hardware).toEqual([SCREW_LINK(lifted[0]!.holes[0]!.id, 2)]);
+    const placed = s().doc.definitions.find((x) => x.id === 'd1')!.boards[0] as Board;
+    expect(placed.hardware).toEqual([SCREW_LINK('r1', 2)]);
+    // Both copies still count: the lifted part once, the remaining placement once.
+    const t = hardwareTotals(s().doc).find((x) => x.type.id === 'h-screw')!;
+    expect(t.total).toBe(2 * 8 * 2);
+    expect(t.uses.map((l) => l.fromHoles)).toEqual([16, 16]);
+  });
+
   it('an edit touching no links leaves hardware arrays the SAME objects', () => {
     s().setHoleHardware('a', 'r1', 'h-screw', 2);
     const hw = (s().doc.boards.find((b) => b.id === 'a') as Board).hardware;
@@ -263,9 +303,10 @@ describe('setHoleHardware: a re-fit keeps the linked row (spec §3.5 audit)', ()
     const c = carcass();
     s().replaceDocument({ ...c.doc, hardwareTypes: TYPES });
     expect(s().addCamJoint([c.shelf, c.left], null, null)).not.toBeNull();
-    const doc = s().doc;
-    s().replaceDocument({ ...doc, boards: doc.boards.map((b) => (b.id === c.shelf
-      ? { ...b, position: [b.position[0]!, b.position[1]! + 2, b.position[2]!] as typeof b.position } : b)) });
+    // The shelf moved up 2" the way a person moves it (one edit), so the joint is out of fit.
+    const [x, y, z] = at(c.shelf).position;
+    s().updateBoard(c.shelf, { position: [x, y + 2, z] });
+    expect(at(c.shelf).position).toEqual([x, y + 2, z]);
     const row = linkFirst(c.left);
     const r = s().addCamJoint([c.shelf, c.left], null, null);
     expect(r).not.toBeNull();

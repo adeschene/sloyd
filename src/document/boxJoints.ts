@@ -309,6 +309,7 @@ function boxKind(opts: BoxJointOptions): JointKind<FingerCornerPlan, BoxFeature>
   return {
     copy: BOX_COPY,
     featureOf,
+    jointedDims: (b) => fingerSets(b).map((x) => x.dim),
     removeAt(b, d, end) {
       const set = fingerSetAt(b, d, end);
       if (set) b.cuts = b.cuts.filter((c) => !set.cutIds.includes(c.id));

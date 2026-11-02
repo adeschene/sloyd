@@ -11,10 +11,9 @@ import { labelWidth } from './diagramLabels';
 import { EXT_GAP } from './planDims';
 import { DIM_BAND, DIM_ROW, MAX_PLAN_SCALE, PLACED_ROWS_MAX, PLAN_WIDTH, TRIO_MAX_HEIGHT, VIEW_GAP } from './planLayout';
 import { IMPERIAL } from '../units/length';
-import type { PlacedDimension } from '../document/types';
+import type { HoleRow, PlacedDimension } from '../document/types';
 import { boardsBounds } from '../document/geometry';
 import { worldParts } from '../document/tree';
-import type { HoleRow } from '../document/types';
 import { dovetailedDrawer } from '../document/jointCalloutFixtures';
 
 beforeEach(() => useStore.getState().replaceDocument(createDocument('Test')));
@@ -594,6 +593,7 @@ describe('PlansSheet Hardware table (hardware-from-holes §5, fu 406)', () => {
   it('hidden parts\' hardware is in the table', () => {
     const doc = hwDoc();
     act(() => { useStore.getState().replaceDocument(doc); useStore.getState().selectBoard('door'); useStore.getState().hideSelected(); });
+    expect(useStore.getState().hiddenIds).toEqual(['door']); // the precondition: the Door really is hidden
     render(<PlansSheet onClose={() => {}} />);
     expect(within(screen.getByRole('region', { name: 'Hardware' })).getByText('Euro hinge')).toBeInTheDocument();
   });

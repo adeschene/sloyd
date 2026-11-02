@@ -53,8 +53,8 @@ describe('schema 34: Dovetail.lip (lipped fronts spec §8)', () => {
     expect(dovetailFaults(part, kept[0]!)).toContain('depth');
   });
 
-  it('a version 37 document is refused', () => {
-    expect(() => at(37, [pins])).toThrow(/newer version/);
+  it('a document newer than this build is refused', () => {
+    expect(() => at(CURRENT_VERSION + 1, [pins])).toThrow(/newer version/);
   });
 
   // Chunk 2 (lips on the edges, spec §3.3, §3.5): `lipEdges` inside the same schema.

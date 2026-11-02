@@ -103,8 +103,8 @@ describe('dovetails across a mirrored link (inv 44, 46): written back in the Sha
     expect(shape().dovetails).toBe(before);
   });
 
-  // Through `mapWorld` with ONE target, as a feature action writes (round tenons' addTenon; the Properties path's mate
-  // patch is not a feature path: it throws a disagreeing edit across a mirror for tenons too, before this round).
+  // Through `mapWorld` with ONE target, as a feature action writes (round tenons' addTenon). The Properties path's mate
+  // patch threw a disagreeing edit across a mirror for tenons and dovetails until fu 505 left both out of it (below).
   it('an edit on the mirrored user is stored lowered (its own hand undone); untouched entries keep their objects', () => {
     const doc = mirroredDoc();
     const before = doc.shapes[0]!.dovetails!;
@@ -117,6 +117,25 @@ describe('dovetails across a mirrored link (inv 44, 46): written back in the Sha
     expect(after[2]).toBe(before[2]);
     expect(out.boards.map((x) => 'dovetails' in x)).toEqual([false, false]);
     expect(worldParts(out).find((x) => x.id === 'a')!.dovetails).toEqual(after);
+  });
+
+  // fu 505: the Properties path's shape-mate patch must not carry `dovetails` (as `lean`, inv 45): each mate would lower
+  // it through its own flip and the two writes to the Shape would disagree.
+  it('updateBoard with a dovetails patch on the mirrored user does not throw; the Shape gets it lowered, every user agrees', () => {
+    s().replaceDocument(mirroredDoc());
+    const edited = occ('b').dovetails!.map((x) => (x.id === 'd1' ? { ...x, count: 3 } : x));
+    expect(() => s().updateBoard('b', { dovetails: edited })).not.toThrow();
+    expect(shape().dovetails).toEqual([pins, { ...tails, count: 3 }, width]);
+    expect(occ('b').dovetails).toEqual(edited);
+    expect(occ('a').dovetails).toEqual(shape().dovetails);
+  });
+
+  it('updateBoard with a dovetails patch on the unmirrored user does not throw; the mirrored mate reads it flipped', () => {
+    s().replaceDocument(mirroredDoc());
+    const edited = occ('a').dovetails!.map((x) => (x.id === 'd1' ? { ...x, count: 3 } : x));
+    expect(() => s().updateBoard('a', { dovetails: edited })).not.toThrow();
+    expect(shape().dovetails).toEqual(edited);
+    expect(occ('b').dovetails).toEqual(mirrorDovetails(edited, mirrorDim(occ('b'))));
   });
 
   it('a removal on the mirrored user stores no key on the Shape', () => {

@@ -236,7 +236,7 @@ describe('carriedSummary: a dropped hardware link (hardware-from-holes spec §6)
     expect(carriedSummary(o, o)).toEqual({ notKept: [], check: [] });
   });
 
-  it('a link-free refine\'s summary is unchanged', () => {
+  it('a link-free refine names no dropped link: its only check line is the edge profile\'s resize line', () => {
     const o = withProf(docOf([part('Side', [0, 0, 0], [20, 4, 1])]));
     const r = withProf(docOf([part('Side', [0, 0, 0], [10, 4, 1])]));
     expect(carriedSummary(o, r)).toEqual({ notKept: [], check: ['Side was resized — its edge profile no longer fits; see Properties.'] });

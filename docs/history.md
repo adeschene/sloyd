@@ -7975,3 +7975,23 @@ in-network; CSP at the edge (`connect-src 'self' https://api.anthropic.com`); th
 `chromium_headless_shell-1223`'s `chrome-headless-shell`): the new bundle, 0 page errors, Add board; the load's two keys removed, read
 back empty after 3s; the profile deleted. Before the merge, the Takes block was tidied on the user's by-eye ruling (`6f4d571e`) and the
 spec's Amended (build) A1–A5 approved by the user (2026-11-02).
+
+## Latent fixes (fu 494, 505, 506, 508, 509, 664, 669, 671; 2026-11-02, branch `latent-fixes`, no schema change)
+
+The user picked "the latent-fix batch" from the feature-gaps residue (every gap shipped; the rest ask first). Each was probed before its
+named remedy was adopted, and two premises did not survive:
+
+- **fu 509 was reachable.** Its note said only a hand-edited file could dovetail two dimensions of one part; a probe did it with two
+  ordinary actions (the drawer, then Side left's bottom edge to a board under it) because step 3's three-way test read only the
+  selection's corners, and the drawer then reported overlaps; box joints the same (checks clean). The named remedy, a `dovetailFaults`
+  fault, would have made every such production project's joints build nothing. The user ruled for the planner refusal only
+  (`JointKind.jointedDims`).
+- **fu 506 was reachable by a Properties resize** (Stretch moves the feature with its side). The named remedy, a hole-fault kind, would
+  have changed every `holeFaults` consumer (socket and cam planners' refusal order, Generate's model-facing faults, Refine's carry keys,
+  the drawings' tags); instead the kept-overlap notes gained `A hole` / `A cut` (the user's ruling on the words).
+- **fu 505's first tenon test could not fail**: an upright leg's mirror runs along width, which flips no tenon. Moved to a flat rail. The
+  same probe found five more feature keys throwing the same way (fu 672, latent: no production caller).
+- **fu 664's test needed wide legs**: on the stool's 1.5" legs every finger is narrower than the socket, so the socket planner refuses first
+  and the finger-zone check cannot be reached there.
+- **fu 494**: `JoinResult.drop` (signed; `lowered` clamps at 0, and a negative drop lifts) threaded to the (c) guard.
+- **fu 669**: a linked row not found refuses the turn candidate rather than dropping the link (a count change).

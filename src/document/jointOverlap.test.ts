@@ -175,3 +175,43 @@ describe('the readers on the box-joint kept overlap (spec §4.2 STOP rule; final
   });
 });
 
+
+describe('fu 506: a resize brings a hole row or a cut into a joint zone — KEPT and noted', () => {
+  // The 30" side (tails 3/4" at length max): a 1/4" hole at station 28.3 (to 28.425) and a 3/4" dado at offset 28 (to 28.75)
+  // are clear of the zone [29.25, 30]; shortened to 29", the zone is [28.25, 29] and both reach it.
+  const hole = { id: 'h1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 0.25, along: 'length' as const, alongFrom: 'min' as const, station: 28.3, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 2 };
+  const dado = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 28, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
+  const side = (extra: Partial<Board>) => withDovetails(createBoard({ id: 'l', name: 'Side', length: 30, width: 5, thickness: 0.75, ...extra }), [tails('d1', 'max')]);
+
+  it('a hole row: clear before, stored unchanged after the resize, one line at the length max end', () => {
+    setup([side({ holes: [hole] })]);
+    expect(jointOverlapNotes(part('l'), [])).toEqual(NONE);                         // premise: clear before
+    expect(s().updateBoard('l', { length: 29 })).toBeUndefined();
+    expect(part('l').holes).toEqual([hole]);
+    expect(jointOverlapNotes(part('l'), [])).toEqual({ dovetails: ['A hole reaches the dovetails at the length max end.'], box: [] });
+  });
+
+  it('a dado: clear before, stored unchanged after, one line; a groove running straight through the end is exempt', () => {
+    setup([side({ cuts: [dado] })]);
+    expect(jointOverlapNotes(part('l'), [])).toEqual(NONE);
+    s().updateBoard('l', { length: 29 });
+    expect(part('l').cuts).toEqual([dado]);
+    expect(jointOverlapNotes(part('l'), [])).toEqual({ dovetails: ['A cut reaches the dovetails at the length max end.'], box: [] });
+    // A drawer-bottom groove along the length, through both ends: runs through the zone, never noted (as at add time).
+    const groove = { id: 'g1', face: 'thickness' as const, from: 'min' as const, across: 'length' as const, offset: 0.5, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
+    expect(jointOverlapNotes(side({ cuts: [groove] }), [])).toEqual(NONE);
+  });
+
+  it('the box-joint twin: a hole brought into the fingers is noted; the finger set\'s own cuts never are', () => {
+    const apron = featuredCases()[5]!.both;
+    const zone = fingerSets(apron)[0]!;
+    expect(jointOverlapNotes(apron, [])).toEqual(NONE);                             // its own notches: no line
+    const L = apron.length;
+    const h = { ...hole, station: L - zone.depth - 0.5, inset: apron.width / 2, face: 'thickness' as const };
+    setup([{ ...apron, id: 'a', name: 'Apron', holes: [h] }]);
+    expect(jointOverlapNotes(part('a'), [])).toEqual(NONE);
+    s().updateBoard('a', { length: L - 0.5 });
+    expect(fingerSets(part('a'))).toHaveLength(1);
+    expect(jointOverlapNotes(part('a'), []).box).toContain('A hole reaches the box joints at the length max end.');
+  });
+});

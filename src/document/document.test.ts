@@ -1194,11 +1194,10 @@ describe('v9: linked parts', () => {
   const doc = (version: number, boards: unknown[]) => ({ version, name: 'D', units: { display: 'imperial-fractional', precision: 16 }, stock: { kerf: 0.125 }, guides: [], boards });
   const raw = (over: Record<string, unknown>) => ({ ...createBoard({ length: 10, width: 2, thickness: 1 }), ...over });
 
-  it('CURRENT_VERSION is 34; a v8 file loads with no links; a version above 34 is refused', () => {
-    expect(CURRENT_VERSION).toBe(36);
+  it('a v8 file loads with no links; a file newer than this build is refused', () => {
     const d = migrateDocument(doc(8, [raw({ id: 'a' }), raw({ id: 'b' })]));
     expect(worldParts(d).every((b) => !('link' in b))).toBe(true);
-    expect(() => migrateDocument(doc(37, []))).toThrow();
+    expect(() => migrateDocument(doc(CURRENT_VERSION + 1, []))).toThrow();
   });
 
   // `Board.link` is retired (components spec §3.2): links load as shapes
@@ -1377,10 +1376,10 @@ describe('v13: mirrored instances (mirrored-instances spec §2)', () => {
       expect('mirrored' in i, String(bad)).toBe(false);
     }
   });
-  it('a v12 file loads unmirrored; a v34 file is refused', () => {
+  it('a v12 file loads unmirrored; a file newer than this build is refused', () => {
     const v12 = { ...raw(undefined), version: 12 };
     expect('mirrored' in migrateDocument(JSON.parse(JSON.stringify(v12))).instances[0]!).toBe(false);
-    expect(() => migrateDocument({ ...raw(true), version: 37 })).toThrow(DocumentError);
+    expect(() => migrateDocument({ ...raw(true), version: CURRENT_VERSION + 1 })).toThrow(DocumentError);
   });
 });
 
@@ -1706,7 +1705,7 @@ describe('schema 21: a mirrored shaped part (mirrored links, fu 432, spec §3)',
     JSON.parse(JSON.stringify({ ...createDocument('M'), version, boards, shapes: [shape], definitions,
       instances: definitions.map((_, i) => ({ id: `i${i}`, name: `Case ${i}`, definition: `d${i + 1}`, position: [40, 0, 0], rotation: 0 })) }));
 
-  it('this build writes 34', () => expect(CURRENT_VERSION).toBe(36));
+  it('this build writes 36', () => expect(CURRENT_VERSION).toBe(36));
 
   it('a v21 shaped part keeps mirrored: true, at the root and in a definition', () => {
     const d = migrateDocument(raw([user('a'), user('b', true)], 21, [{ id: 'd1', boards: [user('c', true), user('e')], instances: [], hardware: [] }]));
@@ -1750,8 +1749,8 @@ describe('schema 21: a mirrored shaped part (mirrored links, fu 432, spec §3)',
     expect(d.boards.some((b) => 'mirrored' in b)).toBe(false);
   });
 
-  it('a v34 file is refused', () => {
-    expect(() => migrateDocument(raw([user('a'), user('b', true)], 37))).toThrow(/newer version of Sloyd/);
+  it('a file newer than this build is refused', () => {
+    expect(() => migrateDocument(raw([user('a'), user('b', true)], CURRENT_VERSION + 1))).toThrow(/newer version of Sloyd/);
   });
 });
 
@@ -1800,8 +1799,8 @@ describe('v21 -> v22: the stored lean (splayed legs spec §3.1, §3.6)', () => {
     expect(JSON.stringify(load(legRaw({})))).not.toContain('"lean"');
   });
 
-  it('a version-30 file is refused', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 37 })).toThrow(/newer version of Sloyd/i);
+  it('a file newer than this build is refused', () => {
+    expect(() => migrateDocument({ ...createDocument('T'), version: CURRENT_VERSION + 1 })).toThrow(/newer version of Sloyd/i);
   });
 });
 
@@ -1850,8 +1849,8 @@ describe('schema 23: the stored tilt (angled holes spec §3)', () => {
     expect('tiltAlong' in r).toBe(false);
     expect(r.tiltAcross).toBe(0.2);
   });
-  it('a file newer than 34 is refused', () => {
-    expect(() => at(37, [row])).toThrow(/newer version of Sloyd/i);
+  it('a file newer than this build is refused', () => {
+    expect(() => at(CURRENT_VERSION + 1, [row])).toThrow(/newer version of Sloyd/i);
   });
 });
 
@@ -1913,8 +1912,8 @@ describe('schema 24: the stored round tenon (round tenons spec §3)', () => {
     expect(out[0]!.tenons).toEqual([min]);
     expect('tenons' in out[1]!).toBe(false);
   });
-  it('this build\'s ceiling: a version above 34 is refused', () => {
-    expect(() => at(37)).toThrow(DocumentError);
+  it('this build\'s ceiling: a file newer than this build is refused', () => {
+    expect(() => at(CURRENT_VERSION + 1)).toThrow(DocumentError);
   });
 });
 
@@ -1958,7 +1957,7 @@ describe('schema 30: the stored head (counterbores spec §3)', () => {
       expect(holesOf(doc), JSON.stringify(b)).toEqual([]);
     }
   });
-  it('a file newer than 34 is refused', () => {
-    expect(() => at(37, [row])).toThrow(/newer version of Sloyd/i);
+  it('a file newer than this build is refused', () => {
+    expect(() => at(CURRENT_VERSION + 1, [row])).toThrow(/newer version of Sloyd/i);
   });
 });

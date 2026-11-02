@@ -3,13 +3,13 @@ import { useStore } from './store';
 import { createBoard, createDocument, migrateDocument, snapPointsFor, worldParts } from '../document/document';
 import type { BandType, Board, Cut, Dovetail, HoleRow, SloydDocument } from '../document/document';
 import { applyDovetails, dovetailPlan } from '../document/dovetails';
-import { dovetailMoveClear, dovetailRemoveFirst, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE } from '../document/dovetailText';
+import { dovetailMoveClear, dovetailRemoveFirst, dovetailThreeWay, DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE } from '../document/dovetailText';
 import { boxPlainStock } from '../document/boxJointText';
 import { defaultMiter } from '../document/angleCuts';
 import { archCurve } from '../document/curves';
 import { defaultProfile, profileOf } from '../document/profiles';
 import { BUILT_IN_BAND } from '../document/bandModel';
-import { squareStoolDocument, stoolDocument } from '../document/stoolFixture';
+import { clearedSquareStoolDocument, squareStoolDocument, stoolDocument } from '../document/stoolFixture';
 
 /**
  * Dovetails Task 5: the store actions (`dovetailCorners`, `removeDovetail`) and the other features' refusals on a
@@ -308,6 +308,53 @@ describe('a cut or hole reaching a dovetailed end refuses (spec §3.6): `<part> 
     expect([dovetailMoveClear('Front right'), dovetailMoveClear('Front left')]).toContain(r);
     expect(s().doc).toBe(before);
     expect(s().past.length).toBe(0);
+  });
+
+  // fu 509: the three-way refusal read only the corners in the SELECTION, so a second action could dovetail a part's other
+  // dimension (the drawer, then Side left's bottom edge to a board under it), leaving overlaps the checks reported. A part's
+  // STORED dovetails on another dimension refuse the same way; a re-plan on the same dimension is untouched.
+  it('a part already dovetailed on its length ends refuses a corner on its width end (three-way); nothing is written', () => {
+    const floor = createBoard({ id: 'F', name: 'Floor', posture: 'flat', rotation: 0, length: 6, width: 17.5, thickness: 0.5, position: [0, -0.5, 0] });
+    const doc = dovetailed();
+    setup({ ...doc, boards: [...doc.boards, floor] });
+    expect(part('l').dovetails!.map((d) => d.dim)).toEqual(['length', 'length']);
+    expectRefused(() => s().dovetailCorners(['l', 'F'], 8, null, false), dovetailThreeWay('Side left'));
+    // The same corner on a plain side is planned (the corner is real), and the drawer itself re-plans.
+    setup({ ...drawer(), boards: [...drawer().boards, floor] });
+    expect(s().dovetailCorners(['l', 'F'], 8, null, false)).toBeNull();
+    setup(dovetailed());
+    expect(s().dovetailCorners(IDS, 8, null, false)).toBeNull();
+  });
+
+  // fu 508: Fit the stretcher again re-bores in place; a socket the re-fit MOVES into a dovetailed leg's zone refuses as an
+  // add does. The rung added on the upright stool bores at 6.82 (clear of a 6.3" zone); lowered 1", the re-fit would bore at 5.82.
+  it('fitStretcher: a re-fit moving a socket into a dovetailed leg\'s zone refuses; one leaving it clear is taken', () => {
+    const doc0 = clearedSquareStoolDocument();
+    setup(doc0);
+    const leg = (n: string) => worldParts(s().doc).find((b) => b.name === n)!;
+    expect(s().addStretcher([leg('Front right').id, leg('Front left').id], 6, 1, 5 / 8)).toBeNull();
+    const deep: Dovetail = { id: 'dl', dim: 'length', end: 'min', role: 'tails', count: 1, slope: 8, pin: 0.25, depth: 6.3 };
+    const lowered = (by: number) => {
+      const d = s().doc;
+      return migrateDocument({
+        ...d,
+        shapes: d.shapes.map((sh) => ({ ...sh, dovetails: [deep] })),
+        boards: d.boards.map((b) => (b.name.startsWith('Stretcher') ? { ...b, position: [b.position[0], b.position[1] - by, b.position[2]] as [number, number, number] } : b)),
+      });
+    };
+    const base = s().doc;
+    setup(lowered(1));
+    const rung = () => worldParts(s().doc).find((b) => b.name.startsWith('Stretcher'))!;
+    expect(leg('Front right').dovetails).toHaveLength(1);
+    const before = s().doc;
+    expect([dovetailMoveClear('Front right'), dovetailMoveClear('Front left')]).toContain(s().fitStretcher(rung().id));
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(0);
+    // Lowered only 1/8": the sockets land at 6.70, still clear of the zone, and the re-fit is taken.
+    setup(base);
+    setup(lowered(0.125));
+    expect(s().fitStretcher(rung().id)).toBeNull();
+    expect(s().past.length).toBe(1);
   });
 
   it('boreLegSockets: a socket in the dovetailed seat\'s zone refuses', () => {

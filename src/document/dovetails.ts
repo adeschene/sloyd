@@ -716,6 +716,7 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
   return {
     copy: DOVETAIL_COPY,
     featureOf,
+    jointedDims: (b) => dovetailsOf(b).map((x) => x.dim),
     /** The existing dovetail at this end goes (a re-plan re-lays it in place); a part left with none has no key. */
     removeAt(b, d, end) {
       const all = dovetailsOf(b);

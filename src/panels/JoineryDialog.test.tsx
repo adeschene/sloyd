@@ -23,7 +23,7 @@ const outcome = (over: Partial<JoineryOutcome> = {}, result: Partial<JoineryOutc
     applied: [
       { site: 0, joint: 'mortise-tenon' }, { site: 1, joint: 'dado' }, { site: 2, joint: 'butt' },
     ],
-    skipped: [], moved: [], trimmed: [], lowered: 0, sizeBefore: [21.5, 30, 11.5], sizeAfter: [21.5, 30, 11.5], ...result,
+    skipped: [], moved: [], trimmed: [], lowered: 0, drop: 0, sizeBefore: [21.5, 30, 11.5], sizeAfter: [21.5, 30, 11.5], ...result,
   },
   notes: [], violations: [], preexisting: [], kept: 0, chosen: 0, usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 },
   ...over,

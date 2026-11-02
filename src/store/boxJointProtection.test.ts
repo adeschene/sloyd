@@ -5,12 +5,12 @@ import type { BandType, Board, CurveCut, Cut, HoleRow, ProfileCut, SloydDocument
 import { worldParts } from '../document/tree';
 import { fingerLayout, fingerSets, notchCuts } from '../document/boxJoints';
 import { cornerJointed } from '../document/leanKeep';
-import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
+import { boxMoveClear, boxRemoveFirst, boxThreeWay } from '../document/boxJointText';
 import { BUILT_IN_BAND } from '../document/bandModel';
 import { archCurve } from '../document/curves';
 import { chamferCut, miterCut } from '../document/angleCuts';
 import { stopped } from '../document/sweepFixtures';
-import { stoolDocument } from '../document/stoolFixture';
+import { clearedSquareStoolDocument, stoolDocument } from '../document/stoolFixture';
 
 /**
  * Joints on featured parts, Task 5: a BOX-JOINTED end gets the add/edit protection a dovetailed one has (a latent gap: a cut,
@@ -144,6 +144,50 @@ describe('holes, curves, profiles, angle cuts and bands on a box-jointed end', (
     expectRefused(() => s().setLean(['h'], { rake: 5 }), boxRemoveFirst('Half'));
     expectRefused(() => s().addTenon('h', 'max', 0.25, 0.5), boxRemoveFirst('Half'));
     expect(s().setLean(['h'], null)).toBeNull();
+  });
+});
+
+describe('a box-jointed part on its other dimension (fu 509)', () => {
+  // The three-way refusal read only the selection's corners; a part's STORED finger sets on another dimension refuse too.
+  it('a side box-jointed at its length ends refuses a corner on its width end; nothing is written; a re-plan still runs', () => {
+    const floor = createBoard({ id: 'F', name: 'Floor', posture: 'flat', rotation: 0, length: 6, width: 17, thickness: 0.5, position: [0, -0.5, 0] });
+    drawer();
+    setup({ ...s().doc, boards: [...s().doc.boards, floor] });
+    expect(fingerSets(part('l')).map((x) => x.dim)).toEqual(['length', 'length']);
+    expectRefused(() => s().boxJointCorners(['l', 'F'], 0.5, false), boxThreeWay('Side'));
+    expect(s().boxJointCorners(['f', 'b', 'l', 'r'], 0.5, false)).toBeNull();
+    setup({ ...createDocument('D'), boards: [...drawerParts(), floor] });
+    expect(s().boxJointCorners(['l', 'F'], 0.5, false)).toBeNull();
+  });
+});
+
+describe('Fit the stretcher again on box-jointed legs (fu 664)', () => {
+  // A SIDE rung on the upright stool, its legs widened to 4": each socket bores along the leg's thickness at mid-width, wholly
+  // inside the middle end FINGER (4/5" wide) of a set 6.3" deep at each leg's bottom (a hand-edited state: an add there
+  // refuses). Lowered 1", the re-fit's sockets would land in that zone; lowered 1/8", they stay clear. (On the stool's own
+  // 1.5" legs every finger is narrower than the 5/8" socket, and a front rung's socket runs along the width across the
+  // notches, so the socket planner refuses first and the zone check is never reached.)
+  it('fitStretcher: a re-fit moving a socket into a finger zone refuses; one leaving it clear is taken', () => {
+    const stool = clearedSquareStoolDocument();
+    setup({ ...stool, shapes: stool.shapes.map((sh) => ({ ...sh, width: 4 })) });
+    const leg = (n: string) => worldParts(s().doc).find((b) => b.name === n)!;
+    expect(s().addStretcher([leg('Front right').id, leg('Back right').id], 6, 0.75, 5 / 8)).toBeNull();
+    const base = s().doc;
+    const J = leg('Front right').width;
+    const fingered = (by: number) => ({
+      ...base,
+      shapes: base.shapes.map((sh) => ({ ...sh, cuts: notchCuts(fingerLayout(J, J / 5)!, true, 'max', 'length', 'min', 'width', 6.3, ['n1', 'n2', 'n3', 'n4', 'n5']) })),
+      boards: base.boards.map((b) => (b.name.startsWith('Stretcher') ? { ...b, position: [b.position[0], b.position[1] - by, b.position[2]] as [number, number, number] } : b)),
+    });
+    const rung = () => worldParts(s().doc).find((b) => b.name.startsWith('Stretcher'))!;
+    setup(fingered(1));
+    expect(fingerSets(leg('Front right'))).toHaveLength(1);
+    const r = s().fitStretcher(rung().id);
+    expect([boxMoveClear('Front right'), boxMoveClear('Back right')]).toContain(r);
+    expect(s().past.length).toBe(0);
+    setup(fingered(0.125));
+    expect(s().fitStretcher(rung().id)).toBeNull();
+    expect(s().past.length).toBe(1);
   });
 });
 

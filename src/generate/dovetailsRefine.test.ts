@@ -177,7 +177,7 @@ describe('runRefine keeps dovetailed parts (dovetails spec §7)', () => {
     const out = await go(client, doc);
     if ('refused' in out) throw new Error(out.refused.message);
     // The dovetailed root parts are guarded (`cornerJointed`).
-    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), DRAWER);
+    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), DRAWER, expect.any(Number));   // the re-ground's drop (fu 494)
     expect(out.joints).toEqual({ kept: 0, chosen: 0, dropped: 0, skipped: [], notes: [],
       notJoined: 'Joinery would have changed Drawer left, which Refine keeps as it is for its dovetails, so the design comes back unjoined.' });
     for (const b of flatDocument(out.doc).boards.filter((x) => !DRAWER.includes(x.name))) expect(b.cuts, b.name).toEqual([]);
@@ -218,7 +218,7 @@ describe('runRefine keeps dovetailed parts (dovetails spec §7)', () => {
     guard.mockImplementationOnce(() => 'Drawer 2 › Bottom');
     const out = await go(client, doc);
     if ('refused' in out) throw new Error(out.refused.message);
-    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), ASSEMBLY_FLAT);
+    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), ASSEMBLY_FLAT, expect.any(Number));   // the re-ground's drop (fu 494)
     expect(out.joints!.notJoined).toBe('Joinery would have changed Drawer 2 › Bottom, which Refine keeps as it is for its dovetails, so the design comes back unjoined.');
     expect(drawerDef(out.doc)).toEqual(drawerDef(doc));
   });
@@ -316,6 +316,23 @@ describe('the re-join guard reads dovetails (`changedBoxJointed`)', () => {
     const changed = { ...doc, boards: doc.boards.map((b) => (b.name === 'Drawer back'
       ? { ...b, dovetails: dovetailsOf(b as Board).map((d): Dovetail => ({ ...d, slope: 6 })) } : b)) };
     expect(actual(doc, changed, DRAWER)).toBe('Drawer back');
+  });
+});
+
+describe('the re-join guard and the re-ground drop (fu 494)', () => {
+  // Joinery's re-ground lowers EVERY part by one drop (recipes.ts, spec §4.7); a kept part moved only by it is unchanged.
+  const once = migrateDocument({ ...createDocument('Drawer'), boards: drawerBoards() });   // planned once: its ids fixed
+  const doc = () => once;
+  const shifted = (d: SloydDocument, dy: number) => ({ ...d, boards: d.boards.map((b) => ({ ...b, position: [b.position[0], b.position[1] - dy, b.position[2]] as [number, number, number] })) });
+  it('a kept part moved by exactly the drop is not named; one moved further is; with no drop the shift is a change', () => {
+    const actual = vi.mocked(fingerClaim.changedBoxJointed);
+    expect(actual(doc(), shifted(doc(), 0.25), DRAWER, 0.25)).toBeNull();
+    expect(actual(doc(), shifted(doc(), -0.25), DRAWER, -0.25)).toBeNull();          // a negative drop (a lift) as well
+    expect(actual(doc(), shifted(doc(), 0.5), DRAWER, 0.25)).toBe(DRAWER[0]);
+    expect(actual(doc(), shifted(doc(), 0.25), DRAWER)).toBe(DRAWER[0]);
+    // The drop is on Y only: an X shift by the same amount is still a change.
+    const x = { ...doc(), boards: doc().boards.map((b) => ({ ...b, position: [b.position[0] - 0.25, b.position[1] - 0.25, b.position[2]] as [number, number, number] })) };
+    expect(actual(doc(), x, DRAWER, 0.25)).toBe(DRAWER[0]);
   });
 });
 
@@ -584,7 +601,7 @@ describe('half-blind drawer: the keep predicate and Refine', () => {
     guard.mockImplementationOnce(() => 'Drawer left');
     const out = await go(client, doc);
     if ('refused' in out) throw new Error(out.refused.message);
-    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), DRAWER);
+    expect(guard).toHaveBeenCalledWith(doc, expect.anything(), DRAWER, expect.any(Number));   // the re-ground's drop (fu 494)
     expect(out.joints!.notJoined).toBe('Joinery would have changed Drawer left, which Refine keeps as it is for its dovetails, so the design comes back unjoined.');
   });
 

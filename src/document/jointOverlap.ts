@@ -1,6 +1,6 @@
 /**
  * Joints on featured parts (spec §4.2): the KEPT-overlap notes. A feature a later edit (a Properties resize, a stretch)
- * brings into a joint's zone is kept, never clamped or dropped, as a fault a later edit causes is (invs 50, 53, 54); the
+ * — an angle cut, curve, profile or band, and (fu 506) a hole row or a rectangular cut — brings into a joint's zone is kept, never clamped or dropped, as a fault a later edit causes is (invs 50, 53, 54); the
  * part's Dovetails section and its Cuts section (box joints have no single-part section) say so, one line per feature per
  * jointed end. Read through the ONE predicate (`notClear`), judged ZONE BY ZONE as the store's `jointClearRefusal` is, so a
  * feature reaching both ends gets a line at each; a lipped front's J strip is named by its entry's `dim`/`end`, so a feature
@@ -13,35 +13,62 @@
  * Its own leaf, not `jointClear.ts`: that module imports neither zone home (`dovetails.ts`, `boxJoints.ts` import it).
  */
 import type { BandType, Board, CutFrom, Dimension } from './types';
-import { notClear, type ClearKind, type JointZone } from './jointClear';
-import { dovetailJointZones } from './dovetails';
-import { fingerJointZones } from './boxJoints';
+import { notClear, type JointZone } from './jointClear';
+import { dovetailJointZones, dovetailRun } from './dovetails';
+import { dovetailsOf } from './dovetailModel';
+import { fingerJointZones, fingerSets } from './boxJoints';
 import { dovetailOverlapNote } from './dovetailText';
 import { boxOverlapNote } from './boxJointText';
+import type { OverlapKind } from './cornerText';
+import { clippedRegion, cutsThatRemoveStock } from './cuts';
+import { boardHoles, holeTouchesBox } from './holes';
+import { cutRunsThrough, meetsRegion } from './cornerPlan';
 
-/** One kind's lines: each zone of `zones` judged alone (`notClear`), deduped on kind | id | dim | end. */
-function lines(b: Board, zones: readonly JointZone[], bandTypes: readonly BandType[], say: (f: ClearKind, dim: Dimension, end: CutFrom) => string): string[] {
+/** A zone with what the store's add-time deciders exempt there (fu 506): `through`, the run depth a cut running straight
+ *  through the end along `dim` must pass (`cutRunsThrough`), or null for a lipped front's J strip (no exemption); `own`, the
+ *  ids of the joint's own cuts (a finger set's notches). */
+interface NotedZone { z: JointZone; through: number | null; own: readonly string[] }
+
+/** The hole rows and stock-removing cuts meeting zone `n` (fu 506), judged as the store judges an add (`holesZoneRefusal`:
+ *  `holeTouchesBox`; `cutZoneRefusal`: `meetsRegion` over the cut's `clippedRegion`, the run-through and own-cut exemptions). */
+function holesAndCuts(b: Board, n: NotedZone): { kind: OverlapKind; id: string }[] {
+  const holes = boardHoles(b).filter((h) => holeTouchesBox(h, n.z.region)).map((h) => h.row);
+  const cuts = cutsThatRemoveStock(b).filter((c) => !n.own.includes(c.id)
+    && meetsRegion(clippedRegion(b, c), n.z.region)
+    && !(n.through !== null && cutRunsThrough(b, c, n.z.dim, n.z.end, n.through)));
+  return [...[...new Set(holes)].map((id) => ({ kind: 'hole' as const, id })), ...cuts.map((c) => ({ kind: 'cut' as const, id: c.id }))];
+}
+
+/** One kind's lines: each zone of `zones` judged alone (`notClear`, then its hole rows and cuts), deduped on kind | id | dim | end. */
+function lines(b: Board, zones: readonly NotedZone[], bandTypes: readonly BandType[], say: (f: OverlapKind, dim: Dimension, end: CutFrom) => string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const z of zones) {
-    for (const n of notClear(b, [z], bandTypes)) {
-      const key = `${n.kind}|${n.id}|${z.dim}|${z.end}`;
+  for (const n of zones) {
+    const { z } = n;
+    for (const f of [...notClear(b, [z], bandTypes), ...holesAndCuts(b, n)]) {
+      const key = `${f.kind}|${f.id}|${z.dim}|${z.end}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push(say(n.kind, z.dim, z.end));
+      out.push(say(f.kind, z.dim, z.end));
     }
   }
   return out;
 }
 
 /** `b`'s dovetail notes (part-local), for its Dovetails section; empty when clear. Only the dovetail zones are judged
- *  (final review item 7: each panel computes its own half). */
-export const dovetailOverlapNotes = (b: Board, bandTypes: readonly BandType[]): string[] =>
-  lines(b, dovetailJointZones(b), bandTypes, dovetailOverlapNote);
+ *  (final review item 7: each panel computes its own half). An entry's zone exempts a cut running through it by its RUN
+ *  (`dovetailRun`, as `dovetailCutRefusal`); a J strip (after the entries' zones) exempts nothing. */
+export const dovetailOverlapNotes = (b: Board, bandTypes: readonly BandType[]): string[] => {
+  const list = dovetailsOf(b);
+  return lines(b, dovetailJointZones(b).map((z, i) => ({ z, through: i < list.length ? dovetailRun(list[i]!) : null, own: [] })), bandTypes, dovetailOverlapNote);
+};
 
-/** `b`'s box-joint notes (part-local), for its Cuts section; empty when clear. Only the finger zones are judged. */
-export const boxOverlapNotes = (b: Board, bandTypes: readonly BandType[]): string[] =>
-  lines(b, fingerJointZones(b), bandTypes, boxOverlapNote);
+/** `b`'s box-joint notes (part-local), for its Cuts section; empty when clear. Only the finger zones are judged; a set's own
+ *  notches are never noted, and a cut running through the end by the set's depth is exempt (as `fingerCutInZone`). */
+export const boxOverlapNotes = (b: Board, bandTypes: readonly BandType[]): string[] => {
+  const sets = fingerSets(b);
+  return lines(b, fingerJointZones(b).map((z, i) => ({ z, through: sets[i]!.depth, own: sets[i]!.cutIds })), bandTypes, boxOverlapNote);
+};
 
 /** Both halves at once. No production caller (each panel reads its own half); kept for the tests, which assert both. */
 export function jointOverlapNotes(b: Board, bandTypes: readonly BandType[]): { dovetails: string[]; box: string[] } {

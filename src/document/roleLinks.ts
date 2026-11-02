@@ -90,8 +90,11 @@ export function turnCandidates(b: Board): Board[] {
     const arcs = curvesFor(t, shownCurves!, curveExact, curveKnown);
     if ('fault' in arcs) return [];
     const restored = rows.rows.map((r, i) => ({ id: holeIds[i] ?? nextId(), ...r }));
+    // A linked row not found in the candidate refuses the candidate (fu 669): its old id would name another row.
+    const hardware = followRows(b, t, restored, holeExact);
+    if (hardware === null) return [];
     return [{ ...t, curves: arcs.curves.map((c, i) => ({ id: curveIds[i] ?? nextId(), ...c })), bands: edged.bands, profiles: made2.profiles.map((p, i) => ({ id: profileIds[i] ?? nextId(), ...p })), angleCuts: [...made.cuts, ...more.cuts].map((c, i) => ({ id: b.angleCuts[i]?.id ?? nextId(), ...c })),
-      holes: restored, hardware: followRows(b, t, restored, holeExact) }];
+      holes: restored, hardware }];
   });
 }
 
@@ -107,9 +110,11 @@ function relinked(uses: HardwareUse[], ids: ReadonlyMap<string, string>): Hardwa
  * A5): `turnCandidates` gives ids by position, so the id a link names can sit on another row in the candidate. Each
  * original row is re-stored ALONE, exactly as the batch does it (`worldHoles` and `holeRowsFor` convert row by row and
  * only sort at the end), and found among the candidate's rows by `sameHoleRow` (the first unused, so equal rows pair
- * one to one): original row → candidate row, by geometry. The same array when `b` has no link.
+ * one to one): original row → candidate row, by geometry. The same array when `b` has no link. Null (fu 669) when a LINKED
+ * row is not found: the candidate's ids are a permutation of the same ids, so keeping the old id would name another row,
+ * and the caller refuses the candidate. Unreachable today (the per-row conversion equals the batch); exported for its test.
  */
-function followRows(b: Board, t: Board, restored: readonly HoleRow[], exact: ReadonlySet<number>): HardwareUse[] {
+export function followRows(b: Board, t: Board, restored: readonly HoleRow[], exact: ReadonlySet<number>): HardwareUse[] | null {
   if (!b.hardware.some((u) => u.row !== undefined)) return b.hardware;
   const used = new Set<number>();
   const ids = new Map<string, string>();
@@ -121,6 +126,7 @@ function followRows(b: Board, t: Board, restored: readonly HoleRow[], exact: Rea
     used.add(j);
     ids.set(r.id, restored[j]!.id);
   }
+  if (b.hardware.some((u) => u.row !== undefined && !ids.has(u.row))) return null;
   return relinked(b.hardware, ids);
 }
 
