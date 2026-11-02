@@ -607,3 +607,43 @@ describe('curvedEdges equals the slow edges minus facet lines (curves spec §3.3
     expect(partGeometry(curved).edges).toEqual(built);
   });
 });
+
+describe('rect tenons in the geometry cache and the edges (apron tenons spec §3.2)', () => {
+  const tenon = { id: 't1', end: 'max', length: 1, width: 2, widthFrom: 'min', widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 } as const;
+  const plain = () => createBoard({ length: 10, width: 3, thickness: 0.75 });
+  const withTenon = () => ({ ...plain(), rectTenons: [{ ...tenon }] });
+
+  it('geometryKey differs for a tenoned and a plain part of the same size; a plain part\'s key is as before', () => {
+    expect(geometryKey(withTenon())).not.toBe(geometryKey(plain()));
+    expect(geometryKey(plain())).toBe('10,3,0.75||||');
+    expect(partGeometry(withTenon()).bodies).not.toBe(partGeometry(plain()).bodies);
+  });
+
+  it('a tenon-free part\'s bodies are the same object as before (the cache, one entry per key)', () => {
+    const a = partGeometry(plain()).bodies;
+    expect(partGeometry(plain()).bodies).toBe(a);
+    expect(a).toHaveLength(1);
+    expect(a[0]!.box).toEqual({ length: [0, 10], width: [0, 3], thickness: [0, 0.75] });
+  });
+
+  it('edgesOf routes a square-ended tenoned part to the bodies path: the shoulder lines on the four faces, the tenon\'s outline', () => {
+    const b = withTenon();
+    const edges = boardEdges(b);
+    const has = (p: [number, number, number], q: [number, number, number]) => edges.some(([a, c]) => {
+      const eq = (x: Segment[0], y: [number, number, number]) => Math.abs(x.length - y[0]) < 1e-9 && Math.abs(x.width - y[1]) < 1e-9 && Math.abs(x.thickness - y[2]) < 1e-9;
+      return (eq(a, p) && eq(c, q)) || (eq(a, q) && eq(c, p));
+    });
+    // The shoulder line on each of the four long faces.
+    expect(has([9, 0, 0], [9, 3, 0])).toBe(true);
+    expect(has([9, 0, 0.75], [9, 3, 0.75])).toBe(true);
+    expect(has([9, 0, 0], [9, 0, 0.75])).toBe(true);
+    expect(has([9, 3, 0], [9, 3, 0.75])).toBe(true);
+    // Where the cheeks meet the shoulder, and the tip's outline.
+    expect(has([9, 0.5, 0.25], [9, 2.5, 0.25])).toBe(true);
+    expect(has([10, 0.5, 0.5], [10, 2.5, 0.5])).toBe(true);
+    // No edge on the old end face's outline (that wood is gone).
+    expect(has([10, 0, 0], [10, 3, 0])).toBe(false);
+    // The stock's twelve (its end now the shoulder) and the tenon's twelve (its four base lines on the shoulder face).
+    expect(edges).toHaveLength(12 + 12);
+  });
+});

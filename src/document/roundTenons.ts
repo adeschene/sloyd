@@ -155,8 +155,9 @@ function meets(a: Region, z: Region): boolean {
 }
 
 /** The feature kinds whose region's box meets `zone` (spec §3.2): conservative boxes, never sampled. `endCut` is the
- *  end's own miter, which is the tip and not a feature. */
-function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], endCut: AngleCut | null | 'other'): TenonFeature[] {
+ *  end's own miter, which is the tip and not a feature. Shared with the rectangular tenon's `clear` (apron tenons spec §3.4,
+ *  `rectTenonFaults`): imported, never copied. */
+export function featuresMeeting(b: Board, zone: Region, end: RoundTenon['end'], endCut: AngleCut | null | 'other'): TenonFeature[] {
   const out: TenonFeature[] = [];
   if (endCut === 'other') out.push('angle-cut');
   if (b.cuts.some((c) => !cutRemovesNothing(b, c) && meets(clippedRegion(b, c), zone))) out.push('cut');

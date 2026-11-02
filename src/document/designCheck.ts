@@ -13,6 +13,7 @@ import { partBounds } from './worldBounds';
 import { LEVEL_EPS, levelFaces, overlapArea, worldBodyFaces, type LevelFace } from './leanContacts';
 import { REST_AREA, TOUCH } from './checkTolerances';
 import { builtTenons, shoulderAt } from './roundTenons';
+import { builtRectTenons } from './rectTenons';
 import { builtDovetails, dovetailJStrips, dovetailLayout, dovetailRun, dovetailSpan, jointLineOf } from './dovetails';
 import { carriesJLips } from './dovetailModel';
 import { uvDims, wasteBounds } from './curves';
@@ -382,8 +383,10 @@ export const isAngled = (b: Board): boolean => b.angleCuts.length > 0;
  *  (dovetails spec §5.3, the user's ruling: a dovetailed corner's two boxes interpenetrate, its bodies partition it), or
  *  with any curve (AI-curves spec §2.1: a box would claim the wood an arch or a rounded corner removed; every curve is built,
  *  faulted or not, inv 48, so no filter). A part whose tenons or dovetails are all faulted builds none, so it checks exactly
- *  as its plain twin (ruling T7h): `isAngled`. */
-export const realBodied = (b: Board): boolean => isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0 || b.curves.length > 0;
+ *  as its plain twin (ruling T7h): `isAngled`. A BUILT rectangular tenon (apron tenons spec §3.2) likewise: a box would claim
+ *  the cheeks' and shoulders' waste as wood. */
+export const realBodied = (b: Board): boolean => isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0 || b.curves.length > 0
+  || builtRectTenons(b).length > 0;
 
 /**
  * A part's solids AS FAR AS CONTACT CAN TRUST THEM (AI-tapers spec §3.2; AI-angles spec §2), board-local regions.

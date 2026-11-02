@@ -13,6 +13,7 @@ import { builtPath } from '../document/profilePath';
 import { oneSideCurve, sweptNormals, sweptRunouts, sweptStops } from '../document/sweep';
 import { spanOf } from '../document/curves';
 import { camLoop, mateHole } from '../document/holes';
+import { builtRectTenons, rectTenonValues } from '../document/rectTenons';
 import { axisDimensions, faceGrainKinds, grainFamily } from './grainFaces';
 import type { Dimension, GrainFamily, GrainKind } from './grainFaces';
 import { candidates as sortedCandidates, centroidFan, CONFORM_EPS, insertOnEdges, welder } from './conform';
@@ -330,7 +331,10 @@ function sweptMemo(bodies: readonly Body[] | undefined): Map<string, SweptNormal
  */
 export function drawsAsBox(board: Board, body: Body, holes: readonly Hole[]): body is Body & { box: Region } {
   board = geometryBoard(board);
-  return !shapedPart(board) && body.box !== null && !holes.some((h) => holeTouchesBox(h, body.box!));
+  // A part with a BUILT rectangular tenon (apron tenons spec §3.2) draws every body through bodyMesh, as a curved part does:
+  // its shoulder splits the stock's end face, and a box cell beside it would leave a T-junction.
+  return !shapedPart(board) && body.box !== null && !holes.some((h) => holeTouchesBox(h, body.box!))
+    && (!board.rectTenons || builtRectTenons(board).length === 0);
 }
 
 /**
@@ -1291,6 +1295,11 @@ export function boardUVSignature(board: Board): string {
     board.curves.map((c) => `${c.id}:${curveValues(c)}`).join(';'),
     // Swept profiles (profile runs b1) change which bodies exist; appended only when the view holds one (byte for byte).
     ...(sweptProfiles(board).length > 0 ? [sweptProfiles(board).map((p) => `${p.id}:${profileValues(p)}`).join(';')] : []),
+    // Built rectangular tenons (apron tenons spec §3.2) change which bodies exist; appended only when one builds (byte for
+    // byte otherwise). Built, never stored: a faulted tenon builds nothing, and what faults it (a band, a mortise) is not above.
+    ...(board.rectTenons && builtRectTenons(board).length > 0
+      ? [`rt:${builtRectTenons(board).map((t) => `${t.id}:${rectTenonValues(t)}`).join(';')}`]
+      : []),
   ].join('|');
 }
 

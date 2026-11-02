@@ -44,6 +44,26 @@ describe('round tenons: drawsAsBox and boardUVSignature', () => {
   });
 });
 
+// Rectangular tenons (apron tenons spec §3.2): a BUILT tenon reaches the mesh's cache keys and routes the whole part to
+// bodyMesh, a box cell away from the shoulder included; a tenon-free part's keys and routing are untouched.
+describe('rect tenons: drawsAsBox and boardUVSignature', () => {
+  const dado = { id: 'd', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 3, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
+  const apron = createBoard({ length: 10, width: 3, thickness: 0.75, cuts: [dado] });
+  const t = { id: 'rt', end: 'max' as const, length: 1, width: 2, widthFrom: 'min' as const, widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+  const tenoned = { ...apron, rectTenons: [t] };
+  it('drawsAsBox is false for every body of a tenoned part (a box cell by the dado too), and true for the plain part', () => {
+    expect(boardBodies(apron).every((b) => drawsAsBox(apron, b, []))).toBe(true);
+    const bodies = boardBodies(tenoned);
+    expect(bodies.some((b) => b.box !== null)).toBe(true);
+    expect(bodies.some((b) => drawsAsBox(tenoned, b, []))).toBe(false);
+  });
+  it('boardUVSignature differs with a built tenon (and with its length), and a faulted one is the plain part\'s', () => {
+    expect(boardUVSignature(tenoned)).not.toBe(boardUVSignature(apron));
+    expect(boardUVSignature({ ...tenoned, rectTenons: [{ ...t, length: 1.25 }] })).not.toBe(boardUVSignature(tenoned));
+    expect(boardUVSignature({ ...apron, rectTenons: [{ ...t, width: 4 }] })).toBe(boardUVSignature(apron));
+  });
+});
+
 describe('facePlans', () => {
   it('describes six faces', () => {
     expect(facePlans(flat)).toHaveLength(6);
