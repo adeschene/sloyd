@@ -5,6 +5,11 @@ import {
   wholeBoard, arcChords, curveOutline, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, localSegments, SMOOTH_EPS, unionLoops, uvDims,
 } from '../document/document';
 import type { Board, Body, BodyFace, CurveCut, Hole, LocalArc, P2, Plane, Region, Span, StockChecks, V3 } from '../document/document';
+import type { BandType } from '../document/types';
+
+/** bodyMesh's options: `twins` (TEST-ONLY reference route) and the document's band types, which decide whether a mortise is
+ *  CLEAN (`mortiseInStock`: a band strip it reaches is a fault); BoardMesh passes them. */
+export interface MeshOpts { twins?: boolean; bandTypes?: readonly BandType[] }
 import { faceCover, seamIndex, uncovered } from '../document/seams';
 import { geometryBoard, profileValues, shapedPart, sweptProfiles } from '../document/profiles';
 import { profileEdgeOf } from '../document/bodies';
@@ -405,7 +410,7 @@ function memoChords(board: Board): Map<string, Chord[]> {
  * as a holed body does (`uncovered`): the internal walls on its chord planes and diagonals, and a box cell's walls against
  * the slices, are never drawn. And its faces are conformed (conformedTriangles): the merged mesh is watertight.
  */
-export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], bodies?: readonly Body[], opts?: { twins?: boolean }): { positions: Float32Array; uvs: Float32Array; normals?: Float32Array; groups: { start: number; count: number; materialIndex: number }[] } {
+export function bodyMesh(board: Board, body: Body, holes: readonly Hole[] = [], bodies?: readonly Body[], opts?: MeshOpts): { positions: Float32Array; uvs: Float32Array; normals?: Float32Array; groups: { start: number; count: number; materialIndex: number }[] } {
   board = geometryBoard(board);
   const plans = memoPlans(board);
   const frame = axisFrame(board);
@@ -633,14 +638,15 @@ function packStreams(byMaterial: F32Stream[][]): { groups: { start: number; coun
  * and all (the accepted residue: a faulted hole is drawn approximately).
  */
 function conformedTriangles(f: BodyFace, holes: readonly Hole[], candidates: Candidates, mortises: readonly MortiseShape[] = NO_MORTISES): V3[][] {
-  if (cuttingPieces(holes).some((h) => holeTouches(h, f.verts))) return faceTriangles(f, holes, mortises);
-  // A face a mortise reaches (apron tenons spec §5.2): conformed FIRST (the part's vertices on its edges inserted, as below),
-  // then faceTriangles' path with the mouth as a hole, so it meets its neighbours vertex for vertex (a round-tenoned leg's
-  // side face takes the tenon's slices' vertices; measured: 5 unmatched edges without the insertion).
+  // A face a mortise reaches (apron tenons spec §5.2), with or without holes: conformed FIRST (the part's vertices on its edges
+  // inserted, as below), then faceTriangles' path with the mouth and any rings as holes, so it meets its neighbours vertex for
+  // vertex (a round-tenoned leg's side face takes the tenon's slices' vertices; measured: 5 unmatched edges without the
+  // insertion, with or without a pin on the face). Normally such a plane is merged (mergeHoledPlanes); this is the rest.
   if (mortises.length > 0 && mortises.some((m) => mortiseTouches(m, f.verts))) {
     const poly = insertOnEdges(f.verts, f.n, candidates);
     return faceTriangles(poly === f.verts ? f : { ...f, verts: [...poly] }, holes, mortises);
   }
+  if (cuttingPieces(holes).some((h) => holeTouches(h, f.verts))) return faceTriangles(f, holes, mortises);
   const poly = insertOnEdges(f.verts, f.n, candidates);
   return poly === f.verts ? faceTriangles(f, holes) : centroidFan(poly);
 }
@@ -655,14 +661,15 @@ function conformedTriangles(f: BodyFace, holes: readonly Hole[], candidates: Can
  * The TEST-ONLY reference route (`twins: false`) is memoised separately (`referenceParts`), never mixed with the default.
  * Chunk c2: the seams come from faceCover (document/seams.ts), an exact twin pair dropped without subtraction.
  */
-interface CurvedPart { holes: readonly Hole[]; faces: Map<Body, BodyFace[]>; points: Candidates; merged: Map<Body, MergedPlane[]> }
+interface CurvedPart { holes: readonly Hole[]; bandTypes?: readonly BandType[]; faces: Map<Body, BodyFace[]>; points: Candidates; merged: Map<Body, MergedPlane[]> }
 const curvedParts = new WeakMap<readonly Body[], CurvedPart>();
 const referenceParts = new WeakMap<readonly Body[], CurvedPart>();
-function curvedPart(board: Board, bodies: readonly Body[], holes: readonly Hole[], opts?: { twins?: boolean }, mortises: readonly MortiseShape[] = NO_MORTISES): CurvedPart {
+function curvedPart(board: Board, bodies: readonly Body[], holes: readonly Hole[], opts?: MeshOpts, mortises: readonly MortiseShape[] = NO_MORTISES): CurvedPart {
   // The TEST-ONLY reference route (`twins: false`) has its own memo, so it is built once per part, never mixed with the default.
   const memo = opts?.twins === false ? referenceParts : curvedParts;
   const hit = memo?.get(bodies);
-  if (hit && hit.holes === holes) return hit;
+  // A mortised part's merged planes read which mouths are clean, which reads the band types (mortiseInStock).
+  if (hit && hit.holes === holes && (mortises.length === 0 || hit.bandTypes === opts?.bandTypes)) return hit;
   // Chunk c2 (stage 2): each face's remainder from faceCover — an exact twin draws nothing without minusCover.
   const cover = faceCover(bodies, opts);
   const { points, canon } = welder();
@@ -674,8 +681,9 @@ function curvedPart(board: Board, bodies: readonly Body[], holes: readonly Hole[
     }));
   }
   const cands = sortedCandidates(points);
-  const merged = holes.length > 0 ? mergeHoledPlanes(board, bodies, holes, faces, cands, canon, mortises) : new Map<Body, MergedPlane[]>();
-  const part = { holes, faces, points: cands, merged };
+  const merged = holes.length > 0 || mortises.length > 0
+    ? mergeHoledPlanes(board, bodies, holes, faces, cands, canon, mortises, opts?.bandTypes) : new Map<Body, MergedPlane[]>();
+  const part = { holes, ...(mortises.length > 0 ? { bandTypes: opts?.bandTypes } : {}), faces, points: cands, merged };
   if (memo && Object.isFrozen(bodies)) memo.set(bodies, part);
   return part;
 }
@@ -696,19 +704,28 @@ function curvedPart(board: Board, bodies: readonly Body[], holes: readonly Hole[
  * in body order, owning one of its faces; its faces are dropped from every body's list.
  */
 interface MergedPlane { face: BodyFace; tris: V3[][] }
-function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly Hole[], faces: Map<Body, BodyFace[]>, cands: Candidates, canon: (p: V3) => V3, mortises: readonly MortiseShape[] = NO_MORTISES): Map<Body, MergedPlane[]> {
+function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly Hole[], faces: Map<Body, BodyFace[]>, cands: Candidates, canon: (p: V3) => V3, mortises: readonly MortiseShape[] = NO_MORTISES, bandTypes?: readonly BandType[]): Map<Body, MergedPlane[]> {
   const out = new Map<Body, MergedPlane[]>();
   const checks = stockChecks(board);
   const clean = new Set(holes.filter((h) => holeInStock(board, h, checks)));
   // A headed hole reaches faces through its pieces (counterbores spec §6.1): the faulted test reads every piece.
   const faulted = cuttingPieces(holes.filter((h) => !clean.has(h)));
   // Every plane a clean hole opens into: axis, outward sign, coordinate, and the holes on it.
-  const planes: { a: number; sign: number; at: number; holes: Hole[] }[] = [];
+  const planes: { a: number; sign: number; at: number; holes: Hole[]; mouths: MortiseShape[] }[] = [];
   const planeOf = (a: number, sign: number, at: number) => {
     let p = planes.find((q) => q.a === a && q.sign === sign && Math.abs(q.at - at) <= CONFORM_EPS);
-    if (!p) { p = { a, sign, at, holes: [] }; planes.push(p); }
+    if (!p) { p = { a, sign, at, holes: [], mouths: [] }; planes.push(p); }
     return p;
   };
+  // A CLEAN mortise's mouth (apron tenons spec §5.2) opens into its entry plane as a ring does: the plane is merged with the
+  // mouth as one more hole, its OWN corners (the walls'). The plane: the axis on which the four corners agree, outward
+  // away from the bottom.
+  for (const m of mortises) {
+    if (!mortiseInStock(board, m.id, bandTypes)) continue;
+    const a = [0, 1, 2].find((k) => m.mouth.every((p) => p[k] === m.mouth[0][k]));
+    if (a === undefined) continue;
+    planeOf(a, Math.sign(m.mouth[0][a]! - m.bottom[0][a]!), m.mouth[0][a]!).mouths.push(m);
+  }
   for (const h of clean) {
     const a = DIMENSION_ORDER.indexOf(h.axis);
     // A headed hole's entry plane opens on its HEAD piece (radius R) and a through exit on its BORE piece (counterbores
@@ -731,13 +748,17 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
     // Only a faulted hole can reach a plane it does not open into: a clean one's wall meets no face (touching is a
     // breaks-out), and its own planes are the ones it is listed on.
     if (faulted.some((h) => members.some(({ f }) => holeTouches(h, f.verts)))) continue;
-    // A plane a mortise reaches is left to the per-face path (apron tenons spec §5.2), which opens its mouth.
-    if (mortises.length > 0 && mortises.some((m) => members.some(({ f }) => mortiseTouches(m, f.verts)))) continue;
+    // A plane any OTHER mortise reaches (faulted, or a wall crossing it) is left to the per-face path (apron tenons spec §5.2).
+    if (mortises.length > 0 && mortises.some((m) => !pl.mouths.includes(m) && members.some(({ f }) => mortiseTouches(m, f.verts)))) continue;
     // Each ring's disc on this plane (ringDisc: a square hole's own centre and radius; a tilted bore's ellipse centre on
     // THIS plane — a through exit sits off the mouth's — and a radius holding the ellipse).
     const ts = pl.holes.map((h) => axialOffset(h, { n: members[0]!.f.n, verts: members[0]!.f.verts }));
     if (ts.some((t) => t === null)) continue;
-    const discs = pl.holes.map((h, i) => ringDisc(h, ts[i]!));
+    // A mouth's disc: its centroid and its farthest corner (holding the parallelogram).
+    const discs = [...pl.holes.map((h, i) => ringDisc(h, ts[i]!)), ...pl.mouths.map((m): [V3, number] => {
+      const c: V3 = [0, 1, 2].map((k) => (m.mouth[0][k]! + m.mouth[1][k]! + m.mouth[2][k]! + m.mouth[3][k]!) / 4) as V3;
+      return [c, Math.max(...m.mouth.map((p) => Math.hypot(p[u]! - c[u]!, p[v]! - c[v]!)))];
+    })];
     const disjoint = discs.every(([hc, hr], i) => discs.slice(i + 1).every(([gc, gr]) =>
       Math.hypot(hc[u]! - gc[u]!, hc[v]! - gc[v]!) > hr + gr + HOLE_EPS));
     if (!disjoint) continue;
@@ -760,7 +781,7 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
       const hits = outer.filter((l) => inside(p, l));
       return hits.length === 1 ? hits[0]! : null;   // nested islands: left to the per-face path
     };
-    const rings = pl.holes.map((h, i) => holeRing(h, ts[i]!));
+    const rings: V3[][] = [...pl.holes.map((h, i) => holeRing(h, ts[i]!)), ...pl.mouths.map((m) => m.mouth as V3[])];
     // A ring is clear of every loop when its centre is inside its outer loop, outside every inner one, and farther than
     // its radius (+ HOLE_EPS) from every loop edge: the ring's vertices lie on (a tilted bore's: within) that circle.
     const clear = (c: V3, r: number, loop: readonly V3[]) => loop.every((a, i) => {
@@ -769,7 +790,26 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
       const t = Math.max(0, Math.min(1, ((c[u]! - a[u]!) * du + (c[v]! - a[v]!) * dv) / (du * du + dv * dv)));
       return Math.hypot(c[u]! - a[u]! - t * du, c[v]! - a[v]! - t * dv) > r + HOLE_EPS;
     });
-    const ringHome = discs.map(([c, r]) => {
+    const nHoles = pl.holes.length;
+    // A mouth (a convex quadrilateral) is judged EXACTLY, not by its disc (a long, narrow mouth's disc reaches far past it): its
+    // corners strictly inside one outer loop, outside every inner one, each more than HOLE_EPS from every loop edge, and no loop
+    // vertex inside or on it. A straight loop edge cannot then cross it (it would leave a corner on the far side).
+    const mouthHome = (m: MortiseShape) => {
+      const q = m.mouth as readonly V3[];
+      const l = home(q[0]!);
+      if (!l || q.some((p) => home(p) !== l || inner.some((i) => inside(p, i)))) return null;
+      const far = (p: V3, loop: readonly V3[]) => clear(p, 0, loop);
+      if (!q.every((p) => far(p, l) && inner.every((i) => far(p, i)))) return null;
+      const inQuad = (p: V3) => q.every((a, i) => {
+        const b = q[(i + 1) % 4]!;
+        const o = q[(i + 2) % 4]!;
+        const side = (x: V3) => (b[u]! - a[u]!) * (x[v]! - a[v]!) - (b[v]! - a[v]!) * (x[u]! - a[u]!);
+        return side(p) * Math.sign(side(o)) >= -HOLE_EPS;
+      });
+      return [l, ...inner].some((loop) => loop.some(inQuad)) ? null : l;
+    };
+    const ringHome = discs.map(([c, r], k) => {
+      if (k >= nHoles) return mouthHome(pl.mouths[k - nHoles]!);
       const l = home(c);
       return l && !inner.some((i) => inside(c, i)) && clear(c, r, l) && inner.every((i) => clear(c, r, i)) ? l : null;
     });
@@ -1277,7 +1317,7 @@ export function holesMesh(board: Board, holes: readonly Hole[], bodies: readonly
  * normal is nearest. A CLEAN mortise (`mortiseInStock`) is drawn whole; a faulted one is clipped to every body (holes' rule),
  * so its walls stop at the stock. Null for a part with none: it adds no mesh.
  */
-export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bodies: readonly Body[]): PartMeshData | null {
+export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bodies: readonly Body[], bandTypes?: readonly BandType[]): PartMeshData | null {
   if (mortises.length === 0) return null;
   const plans = facePlans(board);
   const frame = axisFrame(board);
@@ -1303,7 +1343,7 @@ export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bo
   let planes: Plane[][] | null = null;
   for (const m of mortises) {
     const prism = mortisePrism(m);
-    const clean = mortiseInStock(board, m.id);
+    const clean = mortiseInStock(board, m.id, bandTypes);
     if (!clean && !planes) planes = bodies.map((b) => bodyPlanes(b.faces));
     const polys: [V3[], V3][] = [0, 1, 2, 3].map((i) => [[m.mouth[i]!, m.mouth[(i + 1) % 4]!, m.bottom[(i + 1) % 4]!, m.bottom[i]!], prism[i]!.n]);
     polys.push([[...m.bottom], prism[5]!.n]);
@@ -1367,7 +1407,7 @@ function concatMeshes(meshes: readonly PartMeshData[]): PartMeshData {
  * which carries no pose and no id, while positions follow the part's pose and uvs its id; BoardMesh's useMemo, keyed on
  * boardUVSignature, is the memo.
  */
-export function partMesh(board: Board, bodies: readonly Body[], holes: readonly Hole[], opts?: { twins?: boolean }): PartMeshData {
+export function partMesh(board: Board, bodies: readonly Body[], holes: readonly Hole[], opts?: MeshOpts): PartMeshData {
   return concatMeshes(bodies.map((body) => {
     const m = bodyMesh(board, body, holes, bodies, opts);
     return { positions: m.positions, uvs: m.uvs, normals: m.normals!, groups: m.groups };

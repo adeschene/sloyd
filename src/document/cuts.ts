@@ -1,6 +1,7 @@
 import { materialKind, type Board, type Cut, type CutFrom, type Dimension, type Region, type Span } from './types';
 import { boardHoles, insideHole } from './holes';
 import { inMortiseAir, mortiseShapes } from './mortises';
+import { rectTenonWaste } from './rectTenons';
 import { CURVE_EPS, isAir, spanOf, uvDims, type ViewCurve } from './curves';
 import { profileAirTester } from './runout';
 import { keptHalfSpace } from './angleCuts';
@@ -331,6 +332,8 @@ export function stockProbe(board: Board): (p: Point) => boolean {
   const holes = boardHoles(board);
   // Mortises (apron tenons spec §5.2): the mouth is air, as a hole's. A part with no key builds none.
   const mortises = board.mortises && board.mortises.length > 0 ? mortiseShapes(board) : [];
+  // A rect tenon's waste (the stock past its shoulder, outside its section) is air; null without one building.
+  const tenonWaste = rectTenonWaste(board);
   // A stopped profile's waste is the band plus its run-outs (P9): its own independent test, hoisted once per curve.
   const air = board.curves.map((c) => {
     const span = spanOf(c);
@@ -359,6 +362,7 @@ export function stockProbe(board: Board): (p: Point) => boolean {
     // The mouth is air (holes spec §3.5, amended).
     if (holes.some((h) => insideHole(h, [p.length, p.width, p.thickness]))) return false;
     if (mortises.length > 0 && mortises.some((m) => inMortiseAir(m, [p.length, p.width, p.thickness]))) return false;
+    if (tenonWaste && tenonWaste([p.length, p.width, p.thickness])) return false;
     // The waste is air, its kept surface is not (curves spec §3.5, P3).
     if (air.some((f) => f(p))) return false;
     for (const i of cells('length', p.length)) {

@@ -440,15 +440,62 @@ export function inMortiseAir(s: MortiseShape, p: readonly number[]): boolean {
 }
 
 /** Whether the mortise lies wholly in the stock: no `off-flat` and no `breaks-out` (holes' `holeInStock` rule). A clean one's
- *  walls and bottom are inside the hole-free bodies, so they are drawn whole and are always hidden on paper. */
-export function mortiseInStock(b: Board, id: string): boolean {
+ *  walls and bottom are inside the hole-free bodies, so they are drawn whole and are always hidden on paper. `bandTypes`:
+ *  the document's (without them any band reads as off-flat, `bandsMeet`'s conservative rule). */
+export function mortiseInStock(b: Board, id: string, bandTypes?: readonly BandType[]): boolean {
   const m = mortisesOf(b).find((x) => x.id === id);
   if (!m) return false;
-  const f = mortiseFaults(b, m);
+  const f = mortiseFaults(b, m, bandTypes);
   return !f.includes('off-flat') && !f.includes('breaks-out');
 }
 
 /** The prism's board-local box, from its shape (`mortiseRegion`'s, without the frame). */
 export function shapeRegion(s: MortiseShape): Region {
   return boxOf([...s.mouth, ...s.bottom]);
+}
+
+/**
+ * A mortise's lines, board-local (apron tenons spec §5.2; inv 16: a line sits on a feature that is drawn): its MOUTH outline,
+ * its four WALL edges and its BOTTOM outline. A clean mortise's are its corners' own (the shape's arrays). A faulted one's are
+ * each clipped to the stock — the box and every angle cut's kept side (`stockChecks`' planes) — so a mouth run off the flat
+ * across an end cut, or a bottom through a face, draws no line in air; a segment wholly outside draws nothing. Rectangular
+ * cuts and curves are not clipped against (their waste is judged by `off-flat` and noted, as holes' walls are).
+ */
+export function mortiseLines(b: Board, s: MortiseShape, clean: boolean): { mouth: [V3, V3][]; walls: [V3, V3][]; bottom: [V3, V3][] } {
+  const loop = (q: readonly V3[]) => q.map((p, i) => [p, q[(i + 1) % q.length]!] as [V3, V3]);
+  const raw = { mouth: loop(s.mouth), walls: s.mouth.map((p, i) => [p, s.bottom[i]!] as [V3, V3]), bottom: loop(s.bottom) };
+  if (clean) return raw;
+  const planes = stockPlanes(b);
+  const clip = (segs: [V3, V3][]) => segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; });
+  return { mouth: clip(raw.mouth), walls: clip(raw.walls), bottom: clip(raw.bottom) };
+}
+
+/** Whether a board-local point is on the stock (closed): inside the box and on every angle cut's kept side. */
+export function onStock(b: Board, p: readonly number[]): boolean {
+  return stockPlanes(b).every((q) => dot(q.n, p as V3) + q.d >= -EPS);
+}
+
+/** The stock's convex: the box's six faces, then every angle cut's kept half-space (`n·x + d ≥ 0` inside). */
+function stockPlanes(b: Board): Plane[] {
+  const box: Plane[] = [];
+  DIMENSION_ORDER.forEach((d, i) => {
+    const n0: V3 = [0, 0, 0]; n0[i] = 1;
+    const n1: V3 = [0, 0, 0]; n1[i] = -1;
+    box.push({ n: n0, d: 0 }, { n: n1, d: b[d] });
+  });
+  return [...box, ...stockChecks(b).planes.map((q) => ({ n: q.n, d: q.d }))];
+}
+
+/** A segment clipped to the half-spaces' intersection (closed, EPS), or null when nothing of it is left. */
+function clipSegment(planes: readonly Plane[], A: V3, E: V3): [V3, V3] | null {
+  let t0 = 0, t1 = 1;
+  for (const q of planes) {
+    const ga = dot(q.n, A) + q.d, ge = dot(q.n, E) + q.d;
+    if (ga < -EPS && ge < -EPS) return null;
+    if (ga < -EPS) t0 = Math.max(t0, ga / (ga - ge));
+    else if (ge < -EPS) t1 = Math.min(t1, ga / (ga - ge));
+  }
+  if (t1 - t0 <= EPS) return null;
+  const at = (t: number): V3 => (t === 0 ? A : t === 1 ? E : [A[0] + t * (E[0] - A[0]), A[1] + t * (E[1] - A[1]), A[2] + t * (E[2] - A[2])]);
+  return [at(t0), at(t1)];
 }

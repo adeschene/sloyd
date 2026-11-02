@@ -20,7 +20,8 @@ import { builtSwept, keptSection, oneSideCurve, sweptStops } from './sweep';
 import { sectionFrame } from './runout';
 import { leanMap } from './lean';
 import { tiltedHole } from './holes';
-import { hasMortises } from './mortises';
+import { builtRectTenons, rectTenonCorners } from './rectTenons';
+import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
 import { cutMouthT } from './holeFaults';
 
 /**
@@ -203,7 +204,7 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     }
   }
 
-  if (board.cuts.length === 0 && board.angleCuts.length === 0 && board.holes.length === 0 && !shapedPart(board) && !hasMortises(board)) return points;
+  if (board.cuts.length === 0 && board.angleCuts.length === 0 && board.holes.length === 0 && !shapedPart(board) && !hasMortises(board) && !(board.rectTenons && builtRectTenons(board).length > 0)) return points;
   const geometry = partGeometry(board);
   if (geometry.bodies.length === 0) return points;
 
@@ -236,11 +237,24 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
   }
   // A mortise's mouth (apron tenons spec §5.2): its four corners ('corner', on the drawn rim) and its centre ('face-center',
   // in air — the hole-centre exception to invariant 16: the centre of a drawn outline). Deduped against the lattice.
+  // A FAULTED mortise (inv 16): its mouth outline clipped to the stock (`mortiseLines`), the clipped outline's ends offered
+  // as its corners, and its centre only when it lies on the stock.
   for (const m of geometry.mortises) {
     const c = [0, 1, 2].map((i) => (m.mouth[0][i]! + m.mouth[1][i]! + m.mouth[2][i]! + m.mouth[3][i]!) / 4);
-    for (const [p, kind] of [...m.mouth.map((q) => [q, 'corner'] as const), [c, 'face-center'] as const]) {
+    const clean = mortiseInStock(board, m.id);
+    const corners = clean ? m.mouth : mortiseLines(board, m, false).mouth.flat();
+    const marks = [...corners.map((q) => [q, 'corner'] as const), ...(clean || onStock(board, c) ? [[c, 'face-center'] as const] : [])];
+    for (const [p, kind] of marks) {
       const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind, at, owner });
+    }
+  }
+  // A rect tenon's corners (controller ruling, Task 4 fix 1): its section's on the shoulder and the tip, and the shoulder face's
+  // outer corners, all body vertices ('corner'). The end face's lattice points in its waste are already withheld (stockProbe).
+  for (const t of builtRectTenons(board)) {
+    for (const p of rectTenonCorners(board, t)) {
+      const at = placed(board, { length: p[0], width: p[1], thickness: p[2] });
+      if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'corner', at, owner });
     }
   }
   // A counterbore's FLOOR centre (counterbores spec §6.2): on the axis at `headDepth` (= its head's reach), beside the mouth

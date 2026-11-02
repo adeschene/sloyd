@@ -1,11 +1,11 @@
-import type { Board } from './types';
+import type { BandType, Board } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
 import { camLoop, holeBottom, holePieces, holeRing, tiltedHole, type Hole } from './holes';
 import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { toWorld } from './snapPoints';
-import { mortiseInStock } from './mortises';
+import { mortiseInStock, mortiseLines } from './mortises';
 
 type Vec3 = [number, number, number];
 
@@ -330,19 +330,29 @@ const cross = (p: readonly number[], q: readonly number[]): Vec3 => [p[1]! * q[2
  * shape's board-local corners (inv 44). drawView decides what is hidden — the occluders are the mortise-free bodies, so
  * the walls and bottom of a clean mortise are always hidden and the mouth is visible where the face is. An outline whose
  * plane is edge-on to the view is the ONE segment it projects to (ruling R2), between its extremes along the in-plane line
- * square to the view. `visibleOnly` (fu 344): a CLEAN mortise (`mortiseInStock`) draws its mouth only.
+ * square to the view. `visibleOnly` (fu 344): a CLEAN mortise (`mortiseInStock`, judged with `bandTypes`) draws its mouth only.
+ * A FAULTED one draws every line clipped to the stock (`mortiseLines`: no line in air, inv 16), edges as they are.
  */
-export function mortiseDrawingSegments(b: Board, toward: readonly number[], visibleOnly = false): { A: Vec3; E: Vec3; id: string }[] {
+export function mortiseDrawingSegments(b: Board, toward: readonly number[], visibleOnly = false, bandTypes?: readonly BandType[]): { A: Vec3; E: Vec3; id: string }[] {
   const shapes = partGeometry(b).mortises;
   if (shapes.length === 0) return [];
   const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
   const out: { A: Vec3; E: Vec3; id: string }[] = [];
   for (const m of shapes) {
-    const mouth = m.mouth.map(P);
+    const clean = mortiseInStock(b, m.id, bandTypes);
+    const push = (segs: [V3, V3][]) => out.push(...segs.map(([A, E]) => ({ A: P(A), E: P(E), id: m.id })));
+    if (!clean) {
+      // A faulted mortise (inv 16): every line clipped to the stock (`mortiseLines`), none in air; nothing hidden by default.
+      const l = mortiseLines(b, m, false);
+      push(l.mouth);
+      push(l.walls);
+      push(l.bottom);
+      continue;
+    }
+    out.push(...outline(m.mouth.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
+    if (visibleOnly) continue;
     const bottom = m.bottom.map(P);
-    out.push(...outline(mouth, toward).map(([A, E]) => ({ A, E, id: m.id })));
-    if (visibleOnly && mortiseInStock(b, m.id)) continue;
-    for (let i = 0; i < 4; i += 1) out.push({ A: mouth[i]!, E: bottom[i]!, id: m.id });
+    for (let i = 0; i < 4; i += 1) out.push({ A: P(m.mouth[i]!), E: bottom[i]!, id: m.id });
     out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));
   }
   return out;

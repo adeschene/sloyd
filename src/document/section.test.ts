@@ -4,6 +4,7 @@ import { toWorld as toWorldOf } from './snapPoints';
 import type { HoleRow, RoundTenon } from './types';
 import { axisFrame, fromWorldOffset, toWorldOffset, DIMENSION_ORDER } from './geometry';
 import { holePrism } from './holes';
+import { mortiseFrame } from './mortises';
 import { keptBySection, sectionAxisIndex, sectionPlaneOf, sectionSpan, SECTION_EPS, sectionCaps, unionOutline, localCapPieces, type Section } from './section';
 import { unionLoops } from './outline';
 import { chooseFace, leanMap, slopeOf, worldSlopes } from './lean';
@@ -907,6 +908,29 @@ describe('sectionCaps: mortises (apron tenons spec §5.2, Task 4)', () => {
     const s: Section = { axis: 'top', at: 13, flip: false };
     const plain = totalArea(sectionCaps(leg, s)!.pieces as P3[][]);
     const cut = totalArea(sectionCaps(mortised, s)!.pieces as P3[][]);
-    expect(plain - cut).toBeGreaterThan(0.2);
+    // Exactly the prism's slice: the world plane y = 13 against the prism's 12 edges (mortiseFrame's corners through toWorld),
+    // the crossings' convex hull's area in (x, z).
+    const fr = mortiseFrame(leg, m);
+    // toWorld composes the lean (splayed legs §6.1 R1).
+    const W = (p: V3) => toWorldOf(leg, { length: p[0], width: p[1], thickness: p[2] });
+    const edges: [V3, V3][] = [0, 1, 2, 3].flatMap((i) => [
+      [fr.mouth[i]!, fr.mouth[(i + 1) % 4]!], [fr.bottom[i]!, fr.bottom[(i + 1) % 4]!], [fr.mouth[i]!, fr.bottom[i]!],
+    ] as [V3, V3][]);
+    const xs: [number, number][] = [];
+    for (const [a, b] of edges) {
+      const A = W(a), B = W(b);
+      if ((A[1] - 13) * (B[1] - 13) > 0) continue;
+      const t = (13 - A[1]) / (B[1] - A[1]);
+      xs.push([A[0] + t * (B[0] - A[0]), A[2] + t * (B[2] - A[2])]);
+    }
+    expect(xs.length).toBeGreaterThanOrEqual(3);
+    // Convex hull (monotone chain), then the shoelace.
+    const pts = [...xs].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+    const crossZ = (o: [number, number], a: [number, number], b: [number, number]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = (ps: [number, number][]) => { const h: [number, number][] = []; for (const p of ps) { while (h.length >= 2 && crossZ(h[h.length - 2]!, h[h.length - 1]!, p) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+    const hull = [...half(pts), ...half([...pts].reverse())];
+    const hullArea = Math.abs(hull.reduce((acc, p, i) => { const q = hull[(i + 1) % hull.length]!; return acc + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+    expect(hullArea).toBeGreaterThan(0.2);
+    expect(plain - cut).toBeCloseTo(hullArea, 6);
   });
 });

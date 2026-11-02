@@ -476,7 +476,7 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
       ...partSegments(b, view.toward, bandTypes),
       ...holeDrawingTagged(b, view.toward, visibleOnly).map(({ A, E, row }) => ({ A, E, feature: featureTag(b.id, 'hole', row) })),
       // Mortises (apron tenons spec §5.2): a hole-like pass, the same occluders (the mortise-free bodies).
-      ...mortiseDrawingSegments(b, view.toward, visibleOnly).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'mortise', id) })),
+      ...mortiseDrawingSegments(b, view.toward, visibleOnly, bandTypes).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'mortise', id) })),
       // A round tenon's silhouettes (its round side) carry the tenon's tag, as its edges (joint callouts spec §5).
       ...silhouetteLines(b, view.toward).map(({ curve, ...s }) => {
         const tenon = tenonOfViewCurve(curve);

@@ -1,7 +1,7 @@
-import { createBoard, partGeometry, stockChecks } from '../document/document';
+import { createBoard, defaultArch, defaultShelfPinRow, holeInStock, holeTouches, partGeometry, stockChecks } from '../document/document';
 import type { Board, HoleRow, Mortise } from '../document/types';
 import { geometryBoard, shapedPart } from '../document/profiles';
-import { mortiseFaults } from '../document/mortises';
+import { mortiseFaults, mortiseTouches } from '../document/mortises';
 import { leans } from '../document/lean';
 import { squareStoolLegs, stoolLegs } from '../document/stoolFixture';
 import { tenonFaults } from '../document/roundTenons';
@@ -58,11 +58,25 @@ const leg = { ...leg0, mortises: [twisted] };
 // seat at its top and a mortise below the shoulder, through the curved path (conformedTriangles → faceTriangles).
 const tenoned = { ...stoolLegs()[0]!, tenons: [{ id: 't', end: 'max' as const, diameter: 1, length: 1.5 }], mortises: [{ ...square, station: 4, long: 2 }] };
 
+// Review fix 1: the same leg with a 1/4" pin on the mortised face too (each alone was clean; together they leaked 5 edges).
+const pinBeside: HoleRow = { id: 'p', face: 'width', from: 'min', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'max', station: 4, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 };
+const tenonedPinned = { ...tenoned, mortises: [{ ...square, station: 7, long: 2 }], holes: [pinBeside] };
+// The reviewer's caveat: a split arch (its broad faces cut into strips) with a bore straddling a strip seam AND a mortise on the
+// same plane, also straddling the strips. The plane is merged with both as holes.
+const apron = { length: 30, width: 5, thickness: 0.75 };
+const pinRow: HoleRow = { id: 'o', ...defaultShelfPinRow(createBoard(apron))!, count: 1, station: 15 };
+const archMortise: Mortise = { id: 'am', face: pinRow.face, from: pinRow.from, along: 'length', alongFrom: 'min', station: 9, acrossFrom: pinRow.acrossFrom, inset: pinRow.inset, long: 2, short: 0.25, depth: 0.375 };
+const arched = createBoard({ id: 'AR', ...apron, curves: [{ id: 'a', ...defaultArch(apron)! }], holes: [pinRow], mortises: [archMortise] });
+const archedAlone = createBoard({ id: 'AM', ...apron, curves: [{ id: 'a', ...defaultArch(apron)! }], mortises: [archMortise] });
+
 const cases: [string, Board][] = [
   ['a square mortise on a post', post],
   ['two mortises and a pin row on one post', busy],
   ['a tilted, twisted mortise on a leaning stool leg', leg],
   ['a mortise below a round tenon\'s shoulder on a leaning leg (a shaped part)', tenoned],
+  ['a mortise and a pin on one face of a round-tenoned leg (review fix 1)', tenonedPinned],
+  ['a mortise and a seam-straddling bore on a split arch\'s broad face', arched],
+  ['a mortise alone straddling a split arch\'s strips', archedAlone],
 ];
 
 describe('a mortised part\'s mesh is watertight (every directed edge matched, exact at Float32)', () => {
@@ -71,6 +85,11 @@ describe('a mortised part\'s mesh is watertight (every directed edge matched, ex
     expect(leans(leg)).toBe(true);
     expect(tenonFaults(tenoned, tenoned.tenons[0]!)).toEqual([]);
     expect(shapedPart(geometryBoard(tenoned))).toBe(true);
+    for (const b of [tenonedPinned, arched]) for (const h of partGeometry(b).holes) expect(holeInStock(b, h, stockChecks(b))).toBe(true);
+    // The arch's mortise mouth and its bore each cross faces of more than one body (strips).
+    const g = partGeometry(arched);
+    expect(g.bodies.filter((body) => body.faces.some((f) => mortiseTouches(g.mortises[0]!, f.verts))).length).toBeGreaterThan(1);
+    expect(g.bodies.filter((body) => body.faces.some((f) => holeTouches(g.holes[0]!, f.verts))).length).toBeGreaterThan(1);
     expect(leg.angleCuts.some((c) => c.across !== undefined)).toBe(true);
   });
   it.each(cases)('%s', (_name, board) => {

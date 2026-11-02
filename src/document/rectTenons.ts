@@ -152,6 +152,40 @@ export function onRectTenonSurface(b: Pick<Board, Dimension | 'angleCuts'>, t: R
   return sides.every((x) => x >= -eps) && sides.some((x) => Math.abs(x) <= eps);
 }
 
+/**
+ * A part's rect-tenon WASTE as a point test (controller ruling, Task 4 fix 1; inv 16): a board-local point strictly on an end's
+ * side of a BUILT tenon's shoulder plane and strictly outside its section is air (the stock the shoulder cuts away). The
+ * shoulder face and the tenon's surface are wood (closed). Null for a part with none building, which probes as before.
+ */
+export function rectTenonWaste(b: Board): ((p: readonly number[]) => boolean) | null {
+  if (!b.rectTenons) return null;
+  const built = builtRectTenons(b);
+  if (built.length === 0) return null;
+  const tests = built.map((t) => ({ sh: shoulderPlane(b, t)!, sides: tenonHalfSpaces(b, t) }));
+  const g = (q: Plane, p: readonly number[]) => q.n[0] * p[0]! + q.n[1] * p[1]! + q.n[2] * p[2]! + q.d;
+  return (p) => tests.some(({ sh, sides }) => g(sh, p) < -EPS && sides.some((q) => g(q, p) < -EPS));
+}
+
+/**
+ * A built rect tenon's corners (controller ruling, Task 4 fix 1), board-local: its section's four corners on the shoulder plane
+ * and on the tip (every length line runs `length` from shoulder to tip, spec §3.2), then the stock section's four corners on the
+ * shoulder (the shoulder face's outer corners). Every one is a vertex of the drawn bodies.
+ */
+export function rectTenonCorners(b: Pick<Board, Dimension | 'angleCuts'>, t: RectTenon): V3[] {
+  const sh = shoulderPlane(b, t);
+  if (!sh) return [];
+  const x = (y: number, z: number) => -(sh.n[1] * y + sh.n[2] * z + sh.d) / sh.n[0];
+  const s = sectionOf(b, t);
+  const k = t.end === 'max' ? t.length : -t.length;
+  const sec: [number, number][] = [[s.width[0], s.thickness[0]], [s.width[1], s.thickness[0]], [s.width[1], s.thickness[1]], [s.width[0], s.thickness[1]]];
+  const stock: [number, number][] = [[0, 0], [b.width, 0], [b.width, b.thickness], [0, b.thickness]];
+  return [
+    ...sec.map(([y, z]): V3 => [x(y, z), y, z]),
+    ...sec.map(([y, z]): V3 => [x(y, z) + k, y, z]),
+    ...stock.map(([y, z]): V3 => [x(y, z), y, z]),
+  ];
+}
+
 /** The four corners of the part's section, then its centre (the axis): where `length` judges the shoulders (spec §3.4,
  *  as `deepestCorner`; a plane's length coordinate is affine over the section, so its extremes are at corners). */
 const judged = (b: Pick<Board, 'width' | 'thickness'>): [number, number][] =>

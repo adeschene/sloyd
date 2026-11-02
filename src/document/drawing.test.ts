@@ -17,6 +17,9 @@ import { featureTag, partFeatures } from './featureKeys';
 import { createHash } from 'node:crypto';
 import { miterCut } from './angleCuts';
 import { builtRectTenons } from './rectTenons';
+import { mortiseFaults, mortiseLines } from './mortises';
+import { keptHalfSpace } from './angleCuts';
+import { BUILT_IN_BAND } from './bandModel';
 import { DRAW_EPS, drawView, hiddenSpan, hiddenSpanPlanes, worldBodies, FRONT, SIDE, ISO, TOP, type P2, type Seg2, type View } from './drawing';
 
 const len = (s: Seg2) => Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
@@ -884,8 +887,23 @@ describe('mortises in drawings (apron tenons spec §5.2, Task 4)', () => {
   });
   it('a tilted, twisted mortise on a leaning stool leg draws its four mouth edges, tagged', () => {
     const leg = { ...squareStoolLegs()[0]!, id: 'L', mortises: [{ id: 'w', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'max' as const, station: 2.5, acrossFrom: 'min' as const, inset: 0.75, long: 2, short: 0.375, depth: 0.75, tiltAlong: 0.1, tiltAcross: -0.15, twist: 0.2 }] };
-    const all = [FRONT, SIDE, TOP, ISO].flatMap((v) => { const d = drawView([leg], v); return [...d.visible, ...d.hidden]; });
-    expect(all.filter((s) => s.feature === featureTag('L', 'mortise', 'w')).length).toBeGreaterThan(0);
+    // In a view the entry face (width min) faces, the mouth is wholly visible: its visible length is its projected perimeter.
+    const tagW = featureTag('L', 'mortise', 'w');
+    const W = (p: readonly number[]) => toWorld(leg, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+    const o = W([8, 0.75, 0.75]), out = W([8, -0.25, 0.75]);
+    // A view looking straight at the entry face: toward its outward normal.
+    const nl = Math.hypot(out[0] - o[0], out[1] - o[1], out[2] - o[2]);
+    const toward: Vec3 = [(out[0] - o[0]) / nl, (out[1] - o[1]) / nl, (out[2] - o[2]) / nl];
+    const rl = Math.hypot(toward[2], toward[0]);
+    const right: Vec3 = [toward[2] / rl, 0, -toward[0] / rl];
+    const up: Vec3 = [toward[1] * right[2] - toward[2] * right[1], toward[2] * right[0] - toward[0] * right[2], toward[0] * right[1] - toward[1] * right[0]];
+    const view: View = { toward, right, up, title: 'Face', rightName: '', upName: '' };
+    const mouth = partGeometry(leg).mortises[0]!.mouth.map(W);
+    const proj = (p: readonly number[]): P2 => [p[0]! * view.right[0] + p[1]! * view.right[1] + p[2]! * view.right[2], p[0]! * view.up[0] + p[1]! * view.up[1] + p[2]! * view.up[2]];
+    const perimeter = mouth.reduce((acc, p, i) => { const a = proj(p), b = proj(mouth[(i + 1) % 4]!); return acc + Math.hypot(b[0] - a[0], b[1] - a[1]); }, 0);
+    const d = drawView([leg], view);
+    expect(perimeter).toBeGreaterThan(1);
+    expect(total(d.visible.filter((s) => s.feature === tagW))).toBeCloseTo(perimeter, 6);
   });
 });
 
@@ -951,5 +969,44 @@ describe('a mortise-free drawing is byte for byte as before (Task 4)', () => {
   ])('a rect-tenoned apron, tags stripped (%#)', (view, hash) => {
     const d = drawView([apron], view);
     expect(sha({ ...d, visible: strip(d.visible), hidden: strip(d.hidden) })).toBe(hash);
+  });
+});
+
+describe('mortises: band types and faults (Task 4 review fixes 3, 4)', () => {
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 3, long: 2, short: 0.5, depth: 1 };
+  it('a banded part with a clean mortise draws as clean when drawView has the band types (the mouth only, exploded)', () => {
+    const banded = box('BP', 20, 6, 1.5, [0, 0, 0], { mortises: [MT], bands: [{ side: { across: 'width', from: 'max' }, type: BUILT_IN_BAND.id }] });
+    const tag = featureTag('BP', 'mortise', 'm');
+    const all = (d: ReturnType<typeof drawView>) => [...d.visible, ...d.hidden].filter((s) => s.feature === tag);
+    expect(total(all(drawView([banded], FRONT, undefined, { hiddenLines: false, bandTypes: [BUILT_IN_BAND] })))).toBeCloseTo(2, 9);
+    // Without them, any band reads as a fault (conservative) and the walls and bottom are kept.
+    expect(total(all(drawView([banded], FRONT, undefined, { hiddenLines: false })))).toBeGreaterThan(2 + 1e-6);
+  });
+  it('a faulted mortise off the flat across an end miter draws no line in air (inv 16)', () => {
+    // The top face ends at length 18.5 (a 45° miter through the thickness at the max end, long point at the bottom); the mouth
+    // runs 17.75 … 19.75.
+    const b = box('FM', 20, 6, 1.5, [0, 0, 0], { mortises: [{ ...MT, station: 18.75 }] });
+    const mitred = { ...b, angleCuts: [{ id: 'e', ...miterCut({ end: 'max', across: 'thickness', longSide: 'min', ratio: 1 }, b) }] };
+    expect(mortiseFaults(mitred, mitred.mortises![0]!)).toContain('off-flat');
+    const h = keptHalfSpace(mitred, mitred.angleCuts[0]!)!;
+    // FRONT: x = length, y = thickness (z is the width, unseen). Every mortise line's ends on the stock's kept side.
+    for (const v of [FRONT, TOP, ISO]) {
+      const d = drawView([mitred], v);
+      const segs = [...d.visible, ...d.hidden].filter((s) => s.feature === featureTag('FM', 'mortise', 'm'));
+      expect(segs.length).toBeGreaterThan(0);
+    }
+    for (const [A, E] of mortiseLines(mitred, partGeometry(mitred).mortises[0]!, false).mouth) {
+      for (const p of [A, E]) expect(h.n[0] * p[0] + h.n[1] * p[1] + h.n[2] * p[2] + h.d).toBeGreaterThanOrEqual(-1e-9);
+    }
+    // The mouth's far end is clipped back to the miter's line on the top face (length 18.5).
+    const xs = mortiseLines(mitred, partGeometry(mitred).mortises[0]!, false).mouth.flat().map((p) => p[0]);
+    expect(Math.max(...xs)).toBeCloseTo(18.5, 9);
+    // On paper (FRONT: x = length, y = thickness): the mouth's line on the top face ends at x = 18.5, not 19.75; the bottom's
+    // (y = 0.5) at the miter there, x = 19.5; nothing of the mortise past the miter's line x = 20 − y.
+    const front = drawView([mitred], FRONT);
+    const lines = [...front.visible, ...front.hidden].filter((s) => s.feature === featureTag('FM', 'mortise', 'm'));
+    expect(Math.max(...horizontalAt(lines, 1.5).flatMap((s) => [s.a[0], s.b[0]]))).toBeCloseTo(18.5, 9);
+    expect(Math.max(...horizontalAt(lines, 0.5).flatMap((s) => [s.a[0], s.b[0]]))).toBeCloseTo(19.5, 9);
+    for (const s of lines) for (const p of [s.a, s.b]) expect(p[0] + p[1]).toBeLessThanOrEqual(20 + 1e-9);
   });
 });
