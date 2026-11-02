@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createBoard, createDocument, worldParts } from '../document/document';
 import type { Board, Mortise, RectTenon, SloydDocument } from '../document/document';
+import { rectTenonFaults } from '../document/rectTenons';
 
 /** Apron tenons Task 1's owed write-back test (schema 37): `mortises` and `rectTenons` are SHARED (inv 45); a removal written
  *  through the store's ordinary edit path, the key present as `undefined`, leaves no key on the Shape (never `[]`, never
@@ -30,5 +31,63 @@ describe('mortises and rect tenons through the store and links (apron tenons spe
     s().updateBoard('b', { rectTenons: undefined });
     expect('rectTenons' in s().doc.shapes[0]!).toBe(false);
     expect(worldParts(s().doc).every((p) => !('rectTenons' in p))).toBe(true);
+  });
+});
+
+describe('the store\'s other readers refuse or keep a tenon or mortise (apron tenons spec §6)', () => {
+  /** An on-edge apron, tenoned at both ends (`t` at min, a 1/2" one at max). */
+  const apron = (over: Partial<Board> = {}) => createBoard({ id: 'ap', name: 'Apron', length: 12, width: 3, thickness: 0.75, posture: 'on-edge', position: [20, 10, 0],
+    rectTenons: [{ ...t, width: 2, widthInset: 0.5, thickness: 0.25, thicknessInset: 0.25 }, { ...t, id: 'r2', end: 'max', width: 2, widthInset: 0.5, thickness: 0.25, thicknessInset: 0.25 }], ...over });
+  const refusedUnchanged = (act: () => string | null, sentence: string) => {
+    const before = s().doc;
+    expect(act()).toBe(sentence);
+    expect(s().doc).toBe(before);
+    expect(s().past).toHaveLength(0);
+  };
+
+  it('setLean refuses a tenoned apron and changes nothing; Clear is never refused', () => {
+    setup({ ...createDocument('T'), boards: [apron({ posture: 'upright' })] });
+    refusedUnchanged(() => s().setLean(['ap'], { rake: 5 }), 'Apron has a tenon — remove it first.');
+    expect(s().setLean(['ap'], null)).toBeNull();
+  });
+
+  it('a mortised leg still leans, keeping its mortises', () => {
+    setup({ ...createDocument('T'), boards: [leg({ mortises: [m] })] });
+    expect(s().setLean(['a'], { rake: 5 })).toBeNull();
+    const after = worldParts(s().doc)[0]!;
+    expect(after.lean).toBeDefined();
+    expect(after.mortises).toEqual([m]);
+  });
+
+  it('Level the ends refuses a mortised leg and changes nothing, naming it; a tenoned one likewise', () => {
+    setup({ ...createDocument('T'), boards: [leg({ mortises: [m], lean: { x: 0.08, z: 0, face: 'thickness', square: true } })] });
+    refusedUnchanged(() => s().levelEnds('a'), "Remove Leg's mortises first, then level the ends.");
+    setup({ ...createDocument('T'), boards: [leg({ rectTenons: [t], lean: { x: 0.08, z: 0, face: 'thickness', square: true } })] });
+    refusedUnchanged(() => s().levelEnds('a'), "Remove Leg's tenons first, then level the ends.");
+  });
+
+  it('addTenon refuses a round tenon on an end with a rectangular tenon, and one reaching the other end\'s', () => {
+    setup({ ...createDocument('T'), boards: [apron({ rectTenons: [apron().rectTenons![0]!] })] });
+    refusedUnchanged(() => s().addTenon('ap', 'min', 0.5, 0.5), 'This end already has a tenon.');
+    // Reaching the min end's rect tenon (its shoulder 1" in) from the max end: an 11.5" round tenon.
+    refusedUnchanged(() => s().addTenon('ap', 'max', 0.5, 11.5), 'The round tenon would run into the tenon at the other end — shorten one.');
+    // A short one at the max end is clear of it and taken.
+    expect(s().addTenon('ap', 'max', 0.5, 1)).toBeNull();
+    expect(worldParts(s().doc)[0]!.tenons).toHaveLength(1);
+  });
+
+  it('a rectangular tenon already faulted (`clear`, a hole in its zone) is not blamed on a round tenon that adds nothing to it', () => {
+    const hole = { id: 'h', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 0.25, along: 'length' as const, alongFrom: 'min' as const,
+      station: 0.5, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 1.5 };
+    const b = apron({ rectTenons: [apron().rectTenons![0]!], holes: [hole] });
+    expect(rectTenonFaults(b, b.rectTenons![0]!)).toContain('clear');
+    setup({ ...createDocument('T'), boards: [b] });
+    expect(s().addTenon('ap', 'max', 0.5, 1)).toBeNull();
+  });
+
+  it('updateTenon refuses lengthening a round tenon into the rectangular tenon at the other end', () => {
+    setup({ ...createDocument('T'), boards: [apron({ rectTenons: [apron().rectTenons![0]!], tenons: [{ id: 'rd', end: 'max', diameter: 0.5, length: 1 }] })] });
+    refusedUnchanged(() => s().updateTenon('ap', 'rd', { end: 'max', diameter: 0.5, length: 11.5 }), 'The round tenon would run into the tenon at the other end — shorten one.');
+    expect(s().updateTenon('ap', 'rd', { end: 'max', diameter: 0.5, length: 2 })).toBeNull();
   });
 });

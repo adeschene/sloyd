@@ -8,7 +8,7 @@ import {
   translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
   toLocal, inverseTurn, addTurns, withoutFlag, groupItems, ungroupItem, turnInstance as turnInstanceOp, setMirrored, mirroredCopy, updateContainer, lastSegment,
 } from '../document/document';
-import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, AngleCut, Board, Lean, HoleRow, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
+import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
 import type { LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
 import { rotateVec } from '../document/frames';
@@ -23,7 +23,7 @@ import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
 import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerJointZones, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
 import { applyDovetails, dovetailCutRefusal, dovetailPlan, dovetailZones } from '../document/dovetails';
-import { addedJointHit } from '../document/jointOverlap';
+import { addedJointHit, mortiseZoneHit } from '../document/jointOverlap';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
 import { displayNames } from '../document/tree';
@@ -32,11 +32,12 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
-import { copyRectTenon, rectTenonsOf, withRectTenons } from '../document/rectTenons';
+import { copyRectTenon, hasRectTenons, rectTenonFaults, rectTenonsOf, withRectTenons } from '../document/rectTenons';
 import { copyMortise, mortisesOf, withMortises } from '../document/mortises';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
-import { TENON_END_FIXED, TENON_END_TAKEN, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
+import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
+import { rectTenonRemoveFirst } from '../document/rectTenonText';
 import type { HardwareTarget } from '../document/hardware';
 import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
 import { withinTiltBound } from '../document/holeTilt';
@@ -787,9 +788,12 @@ function cutZoneRefusal(doc: SloydDocument, b: Board, cut: Cut): string | null {
   return fingerCutInZone(b, cut) ? boxMoveClear(nameOf(doc, b)) : null;
 }
 
-/** A hole of `rows` (new or edited, on world part `b`) touching a dovetailed end's zone (`holeTouchesBox`) or a finger set's:
- *  the zone sentence; else null. */
-function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[]): string | null {
+/** A hole of `rows` (new or edited, on world part `b`) touching a dovetailed end's zone (`holeTouchesBox`) or a finger set's,
+ *  or a mortise of `mortises` (new or moved: apron tenons spec §6, `mortiseZoneHit`, judged as a hole) meeting one: the zone
+ *  sentence; else null. */
+function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[], mortises: readonly Mortise[] = []): string | null {
+  const m = mortiseZoneHit(b, mortises);
+  if (m !== null) return m === 'box' ? boxMoveClear(nameOf(doc, b)) : dovetailMoveClear(nameOf(doc, b));
   if (rows.length === 0) return null;
   if (hasDovetails(b)) {
     const zones = dovetailZones(b);
@@ -811,6 +815,19 @@ function jointClearRefusal(doc: SloydDocument, before: Board, after: Board): str
   const hit = addedJointHit(before, after, doc.bandTypes);
   if (hit === null) return null;
   return hit === 'box' ? boxMoveClear(nameOf(doc, after)) : dovetailMoveClear(nameOf(doc, after));
+}
+
+/** A round tenon added or changed (`before` → `after`, world parts) that ADDS a fault to one of the part's rectangular tenons
+ *  (apron tenons spec §6: the reverse of `rectTenonFaults`' `end` and `clear`, judged by that ONE decider): its sentence;
+ *  else null. A fault the rectangular tenon already had is kept, not blamed on the round one. */
+function rectTenonHit(before: Board, after: Board): string | null {
+  for (const t of rectTenonsOf(after)) {
+    const was = rectTenonFaults(before, t);
+    const now = rectTenonFaults(after, t);
+    if (now.includes('end') && !was.includes('end')) return TENON_END_RECT;
+    if (now.includes('clear') && !was.includes('clear')) return TENON_MEETS_RECT;
+  }
+  return null;
 }
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
@@ -2465,6 +2482,8 @@ export const useStore = create<StoreState>((set, get) => {
       const added: RoundTenon = { id: nextId(), end, diameter, length };
       const fault = tenonFaults(withTenons(board, [...tenonsOf(board), added]), added)[0];
       if (fault) return tenonFaultText(fault);
+      const rect = rectTenonHit(board, withTenons(board, [...tenonsOf(board), added])); // apron tenons spec §6
+      if (rect) return rect;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? withTenons(b, [...tenonsOf(b), added]) : b))));
       judgeHeld();
       return null;
@@ -2481,6 +2500,8 @@ export const useStore = create<StoreState>((set, get) => {
       const replaced = (b: Board) => withTenons(b, tenonsOf(b).map((t) => (t.id === tenonId ? after : t)));
       const fault = addedTenonFaults(board, replaced(board), cur.end)[0];
       if (fault) return tenonFaultText(fault);
+      const rect = rectTenonHit(board, replaced(board)); // apron tenons spec §6
+      if (rect) return rect;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? replaced(b) : b))));
       judgeHeld();
       return null;
@@ -2628,6 +2649,10 @@ export const useStore = create<StoreState>((set, get) => {
         if (dovetailed) return dovetailRemoveFirst(nameOf(doc0, dovetailed));
         const boxed = ids.flatMap((id) => byId.get(id) ?? []).find((b) => fingerSets(b).length > 0);
         if (boxed) return boxRemoveFirst(nameOf(doc0, boxed));
+        // Apron tenons spec §6: likewise a part with a rectangular tenon (its shoulders are square to the stock; a lean would
+        // tip the tenon out of its mortise). A mortised leg leans as before: it keeps its mortises.
+        const tenoned = ids.flatMap((id) => byId.get(id) ?? []).find(hasRectTenons);
+        if (tenoned) return rectTenonRemoveFirst(nameOf(doc0, tenoned));
       }
       // ONE write per Shape, through the first selected user (controller ruling 1): a Shape cannot hold "the same
       // world lean" on both sides of a mirror, and the other users follow through it, each in its own hand.
@@ -2705,7 +2730,7 @@ export const useStore = create<StoreState>((set, get) => {
       // Every user (a Shape's) and every placement (one stored part's): length and angle cuts are shared between them.
       const key = storageKey(doc0, id);
       const users = world.filter((w) => (b.shape !== undefined ? w.shape === b.shape : storageKey(doc0, w.id) === key));
-      const own = levelPlan(b, doc0.units);
+      const own = levelPlan(b, doc0.units, { name: nameOf(doc0, b) });
       if (typeof own === 'string') return own;
       // One shared length levels them all only when their pivots stand at one world height (§5).
       const ys = users.map((w) => leanMap(w)!.pivot[1]);
@@ -2716,7 +2741,7 @@ export const useStore = create<StoreState>((set, get) => {
       const plans = new Map<string, LevelPlan>([[b.id, own]]);
       for (const w of users) {
         if (w === b) continue;
-        const p = levelPlan(w, doc0.units);
+        const p = levelPlan(w, doc0.units, { name: nameOf(doc0, w) });
         if (typeof p === 'string') return p; // shared cuts and one pivot height: unreachable, but never half-written
         // The single shared write (ruling 1) relies on every user's own plan agreeing on the length; one that did not
         // would silently leave its foot off the floor. An internal invariant, not user copy: throw.

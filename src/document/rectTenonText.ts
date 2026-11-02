@@ -23,6 +23,10 @@ export function rectTenonFaultText(f: RectTenonFault): string {
   }
 }
 
+/** A lean on a part with a rectangular tenon (apron tenons spec §6: the store's lean action, beside the dovetail refusal;
+ *  new copy, to the copy-review follow-up). A mortised leg leans as before. */
+export const rectTenonRemoveFirst = (part: string) => `${part} has a tenon — remove it first.`;
+
 export function mortiseFaultText(f: MortiseFault): string {
   switch (f) {
     case 'size': return 'A mortise needs a size and a depth more than zero.';

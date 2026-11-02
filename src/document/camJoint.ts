@@ -15,6 +15,7 @@ import { featureTouchesEnd, shapedFeatures } from './featureRegions';
 import { leans } from './lean';
 import { profileWord } from './ruledOutText';
 import { tenonAt } from './roundTenons';
+import { rectTenonAt } from './rectTenons';
 import { TOUCH } from './checkTolerances';
 import { partBounds } from './worldBounds';
 import { displayNames, instancesOn, parentPath, worldParts } from './tree';
@@ -98,13 +99,14 @@ function profileSides(p: ProfileCut): ProfileSide[] {
 
 /**
  * The first feature that changes A's joined END itself (spec §3.4 check 6, ruling R4), in the copy's order, or null: a round
- * tenon, a dovetail or a box joint's finger set at that end; an END angle cut (into the length from that end: a miter, an
+ * tenon, a rectangular tenon (apron tenons spec §6), a dovetail or a box joint's finger set at that end; an END angle cut (into the length from that end: a miter, an
  * end bevel or chamfer) that removes stock; a curve whose waste touches that end face (`featureTouchesEnd`, joinery's P6);
  * a profile running along one of that end face's own edges. A profile or chamfer along a LONG edge that only runs out
  * through the end face does not refuse (R4: `holeFaults` judges any real clash with a bore), nor does edge banding (R5).
  */
 function endFeature(b: Board, end: CutFrom): CamEndFeature | null {
   if (tenonAt(b, end)) return 'round tenon';
+  if (rectTenonAt(b, end)) return 'tenon';
   if (dovetailAt(b, 'length', end)) return 'dovetails';
   if (fingerSetAt(b, 'length', end)) return 'box joints';
   if (b.angleCuts.some((c) => c.face === 'length' && c.from === end && !angleCutRemovesNothing(b, c))) return 'angle cut';

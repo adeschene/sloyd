@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import workbenchRaw from '../../document/fixtures/simple-workbench.sloyd?raw';
 import { designToDocument } from '../../document/generated';
 import { clippedRegion, createBoard, flatDocument, migrateDocument } from '../../document/document';
-import type { Board, CutFrom, FlatDocument, HoleRow, SloydDocument } from '../../document/document';
+import type { Board, CutFrom, FlatDocument, HoleRow, Mortise, SloydDocument } from '../../document/document';
+import { mortiseFaults } from '../../document/mortises';
+import { ruledOutLine } from '../../document/ruledOutText';
 import { worldBox } from '../../document/designCheck';
 import { SHAKER_TABLE_JSON } from '../../document/shakerTableFixture';
 import { axisDimensions, axisFrame, boardExtents, endFacing, fromWorldOffset } from '../../document/geometry';
@@ -380,5 +382,41 @@ describe('angled holes (angled holes spec §9)', () => {
     expect(out.sites[0].allowed).toEqual(['butt']);
     expect(out.ruledOut.every((r) => r.feature === 'holes' && r.part === indexOf(doc, 'Side'))).toBe(true);
     expect(out.ruledOut.length).toBeGreaterThan(0);
+  });
+});
+
+describe('mortises are judged as bores (apron tenons spec §6)', () => {
+  /** A mortise placed as `holeAt` places a one-hole row: its centre where the bore's axis crosses the face. */
+  const mortiseAt = (b: Board, k: number, fromSide: -1 | 1, at: V3, long: number, short: number, depth: number): Mortise => {
+    const h = holeAt(b, k, fromSide, at, short, depth, 'm');
+    return { id: 'm', face: h.face, from: h.from, along: h.along, alongFrom: h.alongFrom, station: h.station, acrossFrom: h.acrossFrom, inset: h.inset, long, short, depth };
+  };
+  const withMortise = (doc: FlatDocument, name: string, at: V3): FlatDocument =>
+    ({ ...doc, boards: doc.boards.map((b) => (b.name === name ? { ...b, mortises: [mortiseAt(b, 0, 1, at, 0.5, 0.25, 0.375)] } : b)) });
+
+  it('a mortise under a shelf\'s dado and mortise zone: left as a butt, the word `mortises`', () => {
+    const doc = withMortise(SIDE_SHELF(), 'Side', [0, 12.375, 5.6]);
+    const side = named(doc, 'Side');
+    expect(mortiseFaults(side, side.mortises![0]!)).toEqual([]);
+    const sites = findSites(doc);
+    expect(sites[0].allowed).toEqual(['mortise-tenon', 'dado', 'stopped-dado', 'butt']);
+    const out = featureAllowed(doc, sites);
+    expect(out.sites[0].allowed).toEqual(['butt']);
+    const at = indexOf(doc, 'Side');
+    expect(out.ruledOut).toEqual([
+      { site: 1, kind: 'mortise-tenon', part: at, feature: 'mortises' },
+      { site: 1, kind: 'dado', part: at, feature: 'mortises' },
+      { site: 1, kind: 'stopped-dado', part: at, feature: 'mortises' },
+    ]);
+    expect(ruledOutLine({ enter: 'Shelf', receive: 'Side', kinds: [], butt: true, part: 'Side', feature: 'mortises' }))
+      .toBe("Shelf → Side: left as a butt — Side's mortises are in the way of every joint.");
+  });
+
+  it('a mortise clear of the joint rules nothing out (the same sites come back)', () => {
+    const doc = withMortise(SIDE_SHELF(), 'Side', [0, 4, 5.6]);
+    const sites = findSites(doc);
+    const out = featureAllowed(doc, sites);
+    expect(out.ruledOut).toEqual([]);
+    expect(out.sites).toBe(sites);
   });
 });

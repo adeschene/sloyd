@@ -15,14 +15,14 @@ import type { ClearKind } from './jointClear';
 export const CLEAR_WORDS: Record<ClearKind, string> = {
   'angle cut': 'an angle cut', curve: 'a curve', 'edge profile': 'an edge profile', 'edge banding': 'edge banding',
 };
-/** What a kept-overlap note names (fu 506): the clear-of-the-joint kinds, plus a hole row and a rectangular cut, which the
- *  store refuses in a zone by their own deciders (`holesZoneRefusal`, `cutZoneRefusal`) and a later resize can still carry
- *  there. */
-export type OverlapKind = ClearKind | 'hole' | 'cut';
-/** The note words (the user's ruling 2026-11-02 for `A hole` / `A cut`). */
-const OVERLAP_WORDS: Record<OverlapKind, string> = { ...CLEAR_WORDS, hole: 'a hole', cut: 'a cut' };
+/** What a kept-overlap note names (fu 506): the clear-of-the-joint kinds, plus a hole row, a rectangular cut and a mortise
+ *  (apron tenons spec §6), which the store refuses in a zone by their own deciders (`holesZoneRefusal`, `cutZoneRefusal`)
+ *  and a later resize can still carry there. */
+export type OverlapKind = ClearKind | 'hole' | 'cut' | 'mortise';
+/** The note words (the user's ruling 2026-11-02 for `A hole` / `A cut`; `A mortise` new copy, to the copy review). */
+const OVERLAP_WORDS: Record<OverlapKind, string> = { ...CLEAR_WORDS, hole: 'a hole', cut: 'a cut', mortise: 'a mortise' };
 /** The same words opening a sentence (the kept-overlap notes): `An angle cut`, `A curve`, `An edge profile`, `Edge banding`,
- *  `A hole`, `A cut`. */
+ *  `A hole`, `A cut`, `A mortise`. */
 export const clearWordCapital = (f: OverlapKind) => OVERLAP_WORDS[f].charAt(0).toUpperCase() + OVERLAP_WORDS[f].slice(1);
 
 /** No selected pair is a corner. */

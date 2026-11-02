@@ -114,3 +114,23 @@ describe('the stretch guide is view state (spec §8)', () => {
     expect(s().stretchGuide).toBeNull();
   });
 });
+
+describe('a mortised leg moving wholly as a placement is stretched (apron tenons spec §6)', () => {
+  it('the line clear of the mortised leg: it moves whole, its mortise as stored; through it: refused, nothing written', () => {
+    const M = { id: 'm', face: 'width' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 25, acrossFrom: 'min' as const,
+      inset: 0.75, long: 1.5, short: 0.25, depth: 1 };
+    const d = apronTable();
+    const doc: SloydDocument = { ...d, boards: d.boards.map((b) => (b.name === 'Right back leg' ? { ...b, mortises: [M] } : b)) };
+    setup(doc, rootIds(doc));
+    const x0 = part('Right back leg').position[0];
+    expect(s().stretchItems(0, 54, 24)).toBeNull();
+    expect(part('Right back leg').position[0]).toBe(x0 + 6);
+    expect(part('Right back leg').mortises).toEqual([M]);
+    // The same leg spanning the line (x within its 1.5" width): refused, no entry.
+    setup(doc, rootIds(doc));
+    const before = s().doc;
+    expect(s().stretchItems(0, 54, x0 + 0.75)).toBe("Right back leg has mortises, so it can't be stretched — move the line off it.");
+    expect(s().doc).toBe(before);
+    expect(s().past).toHaveLength(0);
+  });
+});

@@ -612,3 +612,19 @@ describe('Level the ends on a square-set leg (square-set legs §3.3)', () => {
     expect(p.length).not.toBe(b.length);
   });
 });
+
+describe('a part with mortises or a rectangular tenon refuses (apron tenons spec §6, the planning call)', () => {
+  const M = { id: 'm', face: 'width' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 8, acrossFrom: 'min' as const,
+    inset: 0.625, long: 1.5, short: 0.25, depth: 1 };
+  const RT = { id: 'rt', end: 'max' as const, length: 1, width: 1, widthFrom: 'min' as const, widthInset: 0.25, thickness: 0.5, thicknessFrom: 'min' as const, thicknessInset: 0.5 };
+
+  it('mortises first, then tenons; named by the caller\'s name, else the part\'s own', () => {
+    expect(typeof levelPlan(leg(), IN)).not.toBe('string');
+    expect(levelPlan(leg({ mortises: [M] }), IN)).toBe("Remove Leg's mortises first, then level the ends.");
+    expect(levelPlan(leg({ mortises: [M] }), IN, { name: 'Base › Leg' })).toBe("Remove Base › Leg's mortises first, then level the ends.");
+    expect(levelPlan(leg({ rectTenons: [RT] }), IN)).toBe("Remove Leg's tenons first, then level the ends.");
+    expect(levelPlan(leg({ rectTenons: [RT], mortises: [M] }), IN)).toBe("Remove Leg's mortises first, then level the ends.");
+    // A refused plan is never "levelled" (Task 8's stale note reads it).
+    expect(isLevelled(leg({ mortises: [M] }), IN)).toBe(false);
+  });
+});

@@ -29,6 +29,10 @@ export const tenonCentred = (part: string) =>
 /** A spanning part with both curves and profiles (a profile on a curved part follows the outline). */
 export const curvesAndProfiles = (part: string) =>
   `${part} has curves and profiles, so it can't be stretched — move the line off it.`;
+/** A spanning part with a rectangular tenon, or with mortises (apron tenons spec §6, the planning call: refused unless it
+ *  moves wholly as a placement; a per-feature rebase is a follow-up). New copy, to the copy-review follow-up. */
+export const rectTenonsText = (part: string) => `${part} has tenons, so it can't be stretched — move the line off it.`;
+export const mortisesText = (part: string) => `${part} has mortises, so it can't be stretched — move the line off it.`;
 /** A shrink by `amount` (either sign; its size is printed) would remove past the part's far end. */
 export const tooShort = (part: string, amount: number, units: Units) =>
   `${part} is too short to shrink by ${formatLength(Math.abs(amount), units)} at this line.`;

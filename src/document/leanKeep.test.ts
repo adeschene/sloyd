@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
-import type { Board, SloydDocument, StoredBoard } from './types';
+import type { Board, Mortise, RectTenon, SloydDocument, StoredBoard } from './types';
 import { applyBoxJoints, boxJointPlan, fingerSets } from './boxJoints';
 import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
-import { hasHeads, keepsExactly, keptAssemblyLinkRefusal, keptNote, keptParts, keptWhy, leaningInAssembly } from './leanKeep';
+import { cornerJointed, hasHeads, keepsExactly, keptAssemblyLinkRefusal, keptNote, keptParts, keptWhole, keptWhy, leaningInAssembly } from './leanKeep';
+import { builtRectTenons } from './rectTenons';
+import { mortiseFaults } from './mortises';
 import { documentToDesign } from './refineDesign';
 import { designToDocument } from './generated';
 import type { GeneratedDesign, GeneratedPart } from './generated';
@@ -279,5 +281,94 @@ describe('Refine keeps an UNEVEN box-jointed drawer whole (uneven corners spec �
     expect(keptParts(doc).names).toEqual(['Front', 'Back', 'Side left', 'Side right']);
     const lines = keptNote(doc)!.split('\n');
     expect(lines.slice(1, 5).map((l) => l.replace(/ and is kept.*/, ''))).toEqual(['"Front" has box joints', '"Back" has box joints', '"Side left" has box joints', '"Side right" has box joints']);
+  });
+});
+
+describe('Refine keeps a tenoned apron and its mortised legs exactly, and their assembly whole (apron tenons spec §6, the user\'s ruling)', () => {
+  // Two upright 1.5" posts and an on-edge rail between them, tenoned 1" into each (mortiseJoints.test.ts' hand-built
+  // fixture; Task 8 builds the real stool through Add apron).
+  const sqTenon = (id: string, end: 'min' | 'max'): RectTenon =>
+    ({ id, end, length: 1, width: 0.5, widthFrom: 'min', widthInset: 1.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.125 });
+  const mA: Mortise = { id: 'ma', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 11.5, acrossFrom: 'min', inset: 0.75, long: 0.5, short: 0.5, depth: 1 + 1 / 16 };
+  const mB: Mortise = { ...mA, id: 'mb', from: 'min' };
+  const post = (id: string, name: string, x: number, m: Mortise): Board =>
+    ({ ...createBoard({ id, name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, -0.75] }), mortises: [m] });
+  const rail = (): Board => ({ ...createBoard({ id: 'ra', name: 'Rail', posture: 'on-edge', rotation: 0, length: 12.5, width: 3, thickness: 0.75, position: [-6.25, 10, -0.375] }),
+    rectTenons: [sqTenon('t0', 'min'), sqTenon('t1', 'max')] });
+  const frame = () => [post('pa', 'Post A', -6, mA), post('pb', 'Post B', 6, mB), rail()];
+  const seat = () => createBoard({ id: 'st', name: 'Seat', length: 14, width: 4, thickness: 0.75, posture: 'flat', position: [-7, 30, -2] });
+
+  it('the fixture is what it claims: both tenons build and both mortises are fault-free', () => {
+    const [a, b, r] = frame();
+    expect(builtRectTenons(r!)).toHaveLength(2);
+    expect(mortiseFaults(a!, mA)).toEqual([]);
+    expect(mortiseFaults(b!, mB)).toEqual([]);
+  });
+
+  it('keptWhole and keepsExactly read either key; cornerJointed does not (read only at the keep sites)', () => {
+    const [a, , r] = frame();
+    for (const b of [a!, r!]) {
+      expect(keptWhole(b)).toBe(true);
+      expect(keepsExactly(b)).toBe(true);
+      expect(cornerJointed(b)).toBe(false);
+    }
+    expect(keptWhole(seat())).toBe(false);
+  });
+
+  it('at the root: every tenoned or mortised part kept verbatim (the same objects), and the note says why', () => {
+    const doc = migrateDocument({ ...createDocument('Stool'), boards: [seat(), ...frame()] });
+    const kept = keptParts(doc);
+    expect(kept.names).toEqual(['Post A', 'Post B', 'Rail']);
+    kept.boards.forEach((b, i) => expect(b).toBe(doc.boards[i + 1]));
+    expect(keptWhy(doc, kept)).toEqual(['mortise', 'mortise', 'tenon']);
+    const lines = keptNote(doc)!.split('\n');
+    expect(lines[0]).toBe(`These parts lean, have angled holes, have tenons or have mortises${HEADER_TAIL}`);
+    expect(lines[1]).toBe('"Post A" has mortises and is kept as is: x -6.75 to -5.25, y 0 to 30, z -0.75 to 0.75.');
+    expect(lines[3]).toBe('"Rail" has tenons and is kept as is: x -6.25 to 6.25, y 10 to 13, z -0.375 to 0.375.');
+    const d = documentToDesign(doc, { distinct: 100, placed: 300 });
+    if ('refused' in d) throw new Error(d.refused.message);
+    expect(d.design.parts.map((p) => p.name)).toEqual(['Seat']);
+  });
+
+  it('a part with both: both reasons, tenon first', () => {
+    const both: Board = { ...rail(), mortises: [{ ...mA, face: 'thickness', from: 'min', along: 'length', station: 6, inset: 1.5, depth: 0.25 }] };
+    const doc = migrateDocument({ ...createDocument('T'), boards: [both] });
+    expect(keptWhy(doc, keptParts(doc))).toEqual(['tenon, mortise']);
+    expect(keptNote(doc)!.split('\n')[1]).toMatch(/^"Rail" has tenons and has mortises, and is kept as is: /);
+  });
+
+  it('inside an assembly: the definition and every placement kept whole, no refusal, the assembly named by its kinds', () => {
+    const doc = migrateDocument({ ...createDocument('Stool'), boards: [seat()],
+      definitions: [{ id: 'dd', boards: frame(), instances: [], hardware: [] }],
+      instances: [{ id: 'i1', name: 'Base', definition: 'dd', position: [0, 0, 0], rotation: 0 }, { id: 'i2', name: 'Base 2', definition: 'dd', position: [30, 0, 0], rotation: 0 }] });
+    expect(leaningInAssembly(doc)).toBeNull();
+    expect(keptAssemblyLinkRefusal(doc)).toBeNull();
+    const kept = keptParts(doc);
+    expect(kept.definitions).toHaveLength(1);
+    expect(kept.definitions[0]).toBe(doc.definitions[0]);
+    expect(kept.instances[0]).toBe(doc.instances[0]);
+    expect(kept.placements).toEqual(['Base', 'Base 2']);
+    expect(kept.boards).toEqual([]);
+    expect(keptWhy(doc, kept)).toEqual(['tenons and mortises', 'tenons and mortises']);
+    const lines = keptNote(doc)!.split('\n');
+    expect(lines[0]).toBe(`These parts lean, have angled holes, have tenons or have mortises${HEADER_TAIL}`);
+    expect(lines[1]).toBe('"Base" is an assembly with tenons and mortises and is kept as is: x -6.75 to 6.75, y 0 to 30, z -0.75 to 0.75.');
+    const d = documentToDesign(doc, { distinct: 100, placed: 300 });
+    if ('refused' in d) throw new Error(d.refused.message);
+    expect(d.design.assemblies).toEqual([]);
+    expect(d.design.parts.map((p) => p.name)).toEqual(['Seat']);
+  });
+
+  it('a kept assembly linked outside itself refuses in the kinds\' words', () => {
+    // A tenoned or mortised user of a Shape is kept wherever it is (the keys are SHARED), so the link that refuses is a
+    // PLAIN part of the kept assembly (a shelf) shared with a plain root part.
+    const inner = createBoard({ id: 'sf', name: 'Shelf', length: 12, width: 4, thickness: 0.75, posture: 'flat', position: [-6, 4, -2] });
+    const outer = createBoard({ id: 'sx', name: 'Spare shelf', length: 12, width: 4, thickness: 0.75, posture: 'flat', position: [40, 0, 0] });
+    const raw: SloydDocument = { ...createDocument('Stool'), boards: [outer],
+      definitions: [{ id: 'dd', boards: [...frame(), inner], instances: [], hardware: [] }],
+      instances: [{ id: 'i1', name: 'Base', definition: 'dd', position: [0, 0, 0], rotation: 0 }] };
+    const linked = migrateDocument(linksToShapes(raw, new Map([[inner, 'L'], [outer, 'L']])));
+    expect(linked.shapes).toHaveLength(1);
+    expect(keptAssemblyLinkRefusal(linked)).toBe("Refine can't keep an assembly with tenons and mortises whose parts are linked to parts outside it — Unlink first: Spare shelf.");
   });
 });

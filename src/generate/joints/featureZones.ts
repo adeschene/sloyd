@@ -3,6 +3,7 @@ import { clippedRegion } from '../../document/cuts';
 import { HOLE_EPS, holeInstances, holeRegion } from '../../document/holes';
 import { bandRegions, crossSectionOverlaps, featureMeetsBox, featureTouchesEnd, runsOutThrough, shapedFeatures } from '../../document/featureRegions';
 import { runDim } from '../../document/profiles';
+import { hasMortises, mortiseRegion, mortisesOf } from '../../document/mortises';
 import type { ShapedFeature } from '../../document/featureRegions';
 import type { FeatureWord } from '../../document/ruledOutText';
 import { applyJoints, tenonSection } from './recipes';
@@ -20,6 +21,11 @@ const overlaps = (a: Region, b: Region) => DIMS.every((d) => Math.min(a[d][1], b
 /** fu 415: how deep into the old wood the growing end's face is probed (a feature only meeting the end). */
 const END_FACE = 1e-6;
 const holeRegions = (b: Board) => b.holes.flatMap((r) => holeInstances(b, r)).map(holeRegion);
+/** Each mortise's board-local box (`mortiseRegion`, exact for its prism), judged as a bore is (apron tenons spec §6). */
+const mortiseRegions = (b: Board) => mortisesOf(b).map((m) => mortiseRegion(b, m));
+/** The bore-like feature a test meets on `b`: its holes first, then its mortises; null when neither. */
+const boreHit = (b: Board, test: (r: Region) => boolean): FeatureWord | null =>
+  holeRegions(b).some(test) ? 'holes' : mortiseRegions(b).some(test) ? 'mortises' : null;
 const hasShaped = (b: Board) => b.curves.length > 0 || b.profiles.length > 0;
 
 /** A conflict: the part (a flat-document index) and the feature met. */
@@ -53,6 +59,9 @@ const original = (box: Region, shift: Record<Dimension, number>): Region => {
  * - A GROWTH conflicts when any bore touches the end that grows (spec §3.4): `resize` fires before the change, so
  *   `board[d]` is the old dimension.
  * - A TRIM conflicts when any bore overlaps the slab it removes (spec §3.4, trimmed ends).
+ * MORTISES (apron tenons spec §6) are judged as bores, by their prism's box (`mortiseRegion`), after the holes, word
+ * `mortises`. Unreachable from the dialog and `runJoinery` (`joineryRefusal` refuses a mortised part first); kept so the
+ * estimate's narrowing and any future caller never cut into one.
  *
  * CURVES AND PROFILES (joinery features P4–P7): judged on the part as `flatDocument` gave it (`shapes`, never a view of a
  * mid-trial board: `geometryBoard` is memoised per object). A pocket's box or a trim's slab is moved into that frame by
@@ -137,19 +146,21 @@ function watchFeatures(shapes: ShapeCache, bands: BandCache, kind: TrialKind): {
     cut(part, board, cut) {
       if (hit !== null) return;
       const box = clippedRegion(board, cut);
-      if (holeRegions(board).some((h) => overlaps(box, h))) { hit = { part, word: 'holes' }; return; }
+      const bore = boreHit(board, (h) => overlaps(box, h));
+      if (bore !== null) { hit = { part, word: bore }; return; }
       hit = meets(part, box) ?? bandMeets(part, box);
     },
     resize(part, board, d, end, amount) {
       if (hit !== null) return;
-      const regions = holeRegions(board);
       if (amount > 0) {
-        if (regions.some((r) => (end === 'min' ? r[d][0] <= HOLE_EPS : r[d][1] >= board[d] - HOLE_EPS))) hit = { part, word: 'holes' };
+        const bore = boreHit(board, (r) => (end === 'min' ? r[d][0] <= HOLE_EPS : r[d][1] >= board[d] - HOLE_EPS));
+        if (bore !== null) hit = { part, word: bore };
         else hit = grows(part, board, d, end) ?? bandGrows(part, board, d, end);
       } else {
         const slab: Region = { length: [0, board.length], width: [0, board.width], thickness: [0, board.thickness] };
         slab[d] = end === 'min' ? [0, -amount] : [board[d] + amount, board[d]];
-        if (regions.some((r) => overlaps(r, slab))) hit = { part, word: 'holes' };
+        const bore = boreHit(board, (r) => overlaps(r, slab));
+        if (bore !== null) hit = { part, word: bore };
         else hit = meets(part, slab, (s, f) => runsOutThrough(s.view, f, d, end)) ?? bandTrims(part, slab, d, end);
       }
       if (end === 'min') shiftOf(part)[d] += amount;
@@ -200,7 +211,7 @@ const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoic
 /**
  * THE one decider of which joint kinds features rule out, per site (joinery-holes spec §3.5; P1: zones by trial). Each
  * (site, kind) is joined alone in a watched trial at the size that reaches furthest, and the kind is ruled out when the
- * trial would cut, grow or trim into a hole, a curve, a profile (P4–P7) or an edge band (P9–P11). Pure, and decided before any call or mutation (inv 41).
+ * trial would cut, grow or trim into a hole, a mortise, a curve, a profile (P4–P7) or an edge band (P9–P11). Pure, and decided before any call or mutation (inv 41).
  * - mortise-tenon at `tenonLength[1]`, dado at `dadoDepth[1]`.
  * - half-lap once per UNIT (the entering part's half-lap sites on one axis and side, as `applyJoints` drops it into all
  *   its partners together); a conflict rules half-lap out at every member.
@@ -218,7 +229,7 @@ const firstHit = (flat: FlatDocument, sites: readonly Site[], trials: JointChoic
  * (site, kind) in site order then `allowed` order, which `allowedFor` builds in JOINTS order, naming the first part met.
  */
 export function featureAllowed(flat: FlatDocument, sites: readonly Site[]): { sites: Site[]; ruledOut: RuledOut[] } {
-  if (!flat.boards.some((b) => b.holes.length > 0 || hasShaped(b) || b.bands.length > 0)) return { sites: sites as Site[], ruledOut: [] };
+  if (!flat.boards.some((b) => b.holes.length > 0 || hasMortises(b) || hasShaped(b) || b.bands.length > 0)) return { sites: sites as Site[], ruledOut: [] };
   // Each part's curves and profiles, read once off the part as flatDocument gave it (P5; applyJoints clones, so it is
   // never mutated). A part with none is never read (a holes-only project takes chunk 1's path alone).
   const cache = new Map<number, Shapes | null>();

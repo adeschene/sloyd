@@ -23,20 +23,39 @@ import type { OverlapKind } from './cornerText';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { boardHoles, holeTouchesBox } from './holes';
 import { cutRunsThrough, meetsRegion } from './cornerPlan';
+import { mortiseRegion, mortisesOf } from './mortises';
+import type { Mortise } from './types';
 
 /** A zone with what the store's add-time deciders exempt there (fu 506): `through`, the run depth a cut running straight
  *  through the end along `dim` must pass (`cutRunsThrough`), or null for a lipped front's J strip (no exemption); `own`, the
  *  ids of the joint's own cuts (a finger set's notches). */
 interface NotedZone { z: JointZone; through: number | null; own: readonly string[] }
 
-/** The hole rows and stock-removing cuts meeting zone `n` (fu 506), judged as the store judges an add (`holesZoneRefusal`:
- *  `holeTouchesBox`; `cutZoneRefusal`: `meetsRegion` over the cut's `clippedRegion`, the run-through and own-cut exemptions). */
+/** The mortises of `ms` (on part `b`) whose prism's box (`mortiseRegion`, exact for the prism) meets `region` (open, as
+ *  `meetsRegion`): a mortise is judged against a joint zone as a hole is (apron tenons spec §6). */
+const mortisesIn = (b: Board, ms: readonly Mortise[], region: JointZone['region']): Mortise[] =>
+  ms.filter((m) => meetsRegion(mortiseRegion(b, m), region));
+
+/** The hole rows, stock-removing cuts and mortises meeting zone `n` (fu 506; apron tenons spec §6), judged as the store
+ *  judges an add (`holesZoneRefusal`: `holeTouchesBox`, and `mortiseZoneHit` for a mortise; `cutZoneRefusal`: `meetsRegion`
+ *  over the cut's `clippedRegion`, the run-through and own-cut exemptions). */
 function holesAndCuts(b: Board, n: NotedZone): { kind: OverlapKind; id: string }[] {
   const holes = boardHoles(b).filter((h) => holeTouchesBox(h, n.z.region)).map((h) => h.row);
   const cuts = cutsThatRemoveStock(b).filter((c) => !n.own.includes(c.id)
     && meetsRegion(clippedRegion(b, c), n.z.region)
     && !(n.through !== null && cutRunsThrough(b, c, n.z.dim, n.z.end, n.through)));
-  return [...[...new Set(holes)].map((id) => ({ kind: 'hole' as const, id })), ...cuts.map((c) => ({ kind: 'cut' as const, id: c.id }))];
+  const mortises = mortisesIn(b, mortisesOf(b), n.z.region);
+  return [...[...new Set(holes)].map((id) => ({ kind: 'hole' as const, id })), ...cuts.map((c) => ({ kind: 'cut' as const, id: c.id })),
+    ...mortises.map((m) => ({ kind: 'mortise' as const, id: m.id }))];
+}
+
+/** The store's add-time decider for mortises (apron tenons spec §6): the kind of the first joint zone of `b` (`jointZones`,
+ *  dovetails first) that one of `ms` (new or moved mortises, judged on `b`) meets, or null. The store's `holesZoneRefusal`
+ *  words it as it words a hole. */
+export function mortiseZoneHit(b: Board, ms: readonly Mortise[]): 'box' | 'dovetail' | null {
+  if (ms.length === 0) return null;
+  const hit = jointZones(b).find(({ z }) => mortisesIn(b, ms, z.region).length > 0);
+  return hit === undefined ? null : hit.box ? 'box' : 'dovetail';
 }
 
 /** One kind's lines: each zone of `zones` judged alone (`notClear`, then its hole rows and cuts), deduped on kind | id | dim | end. */

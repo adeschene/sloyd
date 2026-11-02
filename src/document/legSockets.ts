@@ -458,10 +458,10 @@ export type LegPatch = Partial<LegTenonPlan>;
  * (its id kept), or a new one; its `min` tenon is never touched. Or Level the ends' refusal (an end already cut another
  * way, a hole the new length would cut away).
  */
-function fitTop(seat: Board, leg: Board, diameter: number, units: Units): LegTenonPlan | string {
+function fitTop(seat: Board, leg: Board, diameter: number, units: Units, name: string): LegTenonPlan | string {
   const { face } = entryOf(seat);
   const under = seat.position[1];
-  const lv = levelPlan(leg, units, { topAt: under + seat[face] });
+  const lv = levelPlan(leg, units, { topAt: under + seat[face], name });
   if (typeof lv === 'string') return lv;
   const nb: Board = { ...leg, length: lv.length, position: lv.position, angleCuts: lv.angleCuts, holes: lv.holes };
   const uy = partAxis(nb).u[1];
@@ -485,7 +485,7 @@ function fitFaults(leg: Board, plan: LegTenonPlan) {
  * ends' refusal. `diameter` is the socket's. Pure; `socketPlan` judges every copy and writes nothing itself.
  */
 export function legTenonPlan(seat: Board, leg: Board, diameter: number, units: Units, name = leg.name): LegTenonPlan | string {
-  const plan = fitTop(seat, leg, diameter, units);
+  const plan = fitTop(seat, leg, diameter, units, name);
   if (typeof plan === 'string') return plan;
   const faults = fitFaults(leg, plan);
   return faults.length > 0 ? legTenonFaulted(name, faults[0]!) : plan;
@@ -545,7 +545,7 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
   for (let i = 0; i < copies.length; i += 1) {
     for (const { leg, row } of plans[i]!.socketed) {
       if (fits.has(leg.id)) continue;
-      const p = fitTop(copies[i]!, leg, row.diameter, units);
+      const p = fitTop(copies[i]!, leg, row.diameter, units, name(leg));
       if (typeof p === 'string') return p;
       fits.set(leg.id, p);
       order.push(leg);
@@ -572,7 +572,7 @@ function fitLegs(doc: SloydDocument, world: readonly Board[], copies: readonly B
       if (!p) {
         // Not under any copy of this seat: judged against the seat it stands under, with this tenon's diameter.
         const own = world.find((s) => s.id !== u.id && !leans(s) && legsUnder(world, s, units).some((x) => x.id === u.id));
-        const q = own ? fitTop(own, u, tenonAt({ tenons: repFit.tenons }, 'max')!.diameter, units) : null;
+        const q = own ? fitTop(own, u, tenonAt({ tenons: repFit.tenons }, 'max')!.diameter, units, name(u)) : null;
         if (typeof q === 'string') return q;
         if (!q) { off.push(u); continue; }
         p = q;

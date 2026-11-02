@@ -291,6 +291,23 @@ describe('still plain stock: a lean, a round tenon, the other corner kind (sente
     expectRefused(() => dovetail(IDS, 'through'), dovetailPlainStock('Back', 'round tenon'));
     expectRefused(() => boxJoint(IDS), boxPlainStock('Back', 'round tenon'));
   });
+  it('a rectangular tenon (apron tenons spec §6): the round tenon\'s sentence with `a tenon`', () => {
+    const rt = { id: 'rt', end: 'max' as const, length: 0.5, width: 2, widthFrom: 'min' as const, widthInset: 1, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+    setup(docOf(drawer().map((b) => (b.id === 'b' ? { ...b, rectTenons: [rt] } : b))));
+    const before = s().doc;
+    expectRefused(() => dovetail(IDS, 'through'), dovetailPlainStock('Back', 'tenon'));
+    expectRefused(() => boxJoint(IDS), boxPlainStock('Back', 'tenon'));
+    expect(s().doc).toBe(before);
+    expect(dovetailPlainStock('Back', 'tenon')).toBe('Back has a tenon — dovetails work on plain stock for now.');
+    expect(boxPlainStock('Back', 'tenon')).toBe('Back has a tenon — box joints work on plain stock for now.');
+  });
+  it('mortises (apron tenons spec §6: an end move would leave them behind)', () => {
+    const m = { id: 'm', face: 'thickness' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: 6, acrossFrom: 'min' as const, inset: 3, long: 1, short: 0.25, depth: 0.25 };
+    setup(docOf(drawer().map((b) => (b.id === 'b' ? { ...b, mortises: [m] } : b))));
+    expectRefused(() => dovetail(IDS, 'through'), dovetailPlainStock('Back', 'mortises'));
+    expectRefused(() => boxJoint(IDS), boxPlainStock('Back', 'mortises'));
+    expect(dovetailPlainStock('Back', 'mortises')).toBe('Back has mortises — dovetails work on plain stock for now.');
+  });
   it('box joints then dovetails, and dovetails then box joints', () => {
     succeeds(() => boxJoint(IDS));
     expect(fingerSets(part('f')).length).toBeGreaterThan(0);

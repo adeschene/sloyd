@@ -6,6 +6,8 @@ import { hasTenons } from './roundTenons';
 import { hasCompoundCut } from './angleCuts';
 import { fingerSets } from './boxJoints';
 import { hasDovetails } from './dovetailModel';
+import { hasRectTenons } from './rectTenons';
+import { hasMortises } from './mortises';
 import { DOVETAIL_KEPT_WHY, dovetailedAssemblyLinked, mixedAssemblyLinked } from './dovetailText';
 import { partBounds } from './worldBounds';
 import { isShaped, resolveBoard, shapeMap } from './shapes';
@@ -27,7 +29,8 @@ import { flatDocument, instancesOn, lastSegment, parentPath } from './tree';
  * whose parts has a recognised finger set is kept as stored, every part of it, with every root placement of it. The unit
  * is the assembly, never one part spliced into a definition the model rebuilt. Dovetails (dovetails spec §7) and a
  * counterbored or countersunk hole row (counterbores spec §9, the user's ruling 2026-10-29) take the same route
- * (`keptWhole`).
+ * (`keptWhole`), as do a rectangular tenon and a mortise (apron tenons spec §6, the user's ruling): a tenoned apron and its
+ * mortised legs are all kept, so the joint survives a Refine.
  */
 export interface KeptParts {
   /** The kept ROOT stored records, in the document's order (the same objects). */
@@ -36,7 +39,7 @@ export interface KeptParts {
   shapes: Shape[];
   /** The kept root boards' flat names, in the same order. */
   names: string[];
-  /** The kept definitions (a corner-jointed or headed part inside, `keptWhole`), in the document's order (the same objects). */
+  /** The kept definitions (a corner-jointed, headed, tenoned or mortised part inside, `keptWhole`), in the document's order (the same objects). */
   definitions: Definition[];
   /** Every root placement of a kept definition, in the document's order (the same objects). */
   instances: Instance[];
@@ -45,10 +48,11 @@ export interface KeptParts {
 }
 
 /** A part Refine keeps as stored: it leans, has a tilted hole row, has a round tenon, has a compound end cut, has a
- *  corner joint (a recognised box joint or a stored dovetail, `cornerJointed`) or has a counterbored or countersunk hole
- *  row (`keptWhole`) (the ONE predicate; angled holes spec §9, round tenons spec §9, square-set legs spec §4, box-joints
- *  spec §7, dovetails spec §7, counterbores spec §9: the design format has no word for fingers, dovetails or a hole's head,
- *  and a corner-jointed part is one unit with its mates).
+ *  corner joint (a recognised box joint or a stored dovetail, `cornerJointed`), has a counterbored or countersunk hole
+ *  row, or has a rectangular tenon or a mortise (`keptWhole`) (the ONE predicate; angled holes spec §9, round tenons spec
+ *  §9, square-set legs spec §4, box-joints spec §7, dovetails spec §7, counterbores spec §9, apron tenons spec §6: the
+ *  design format has no word for fingers, dovetails, a hole's head, a rectangular tenon or a mortise, and a corner-jointed
+ *  or tenoned part is one unit with its mates).
  *  A tenon is read off the stored list, faulted or not: a faulted one is kept verbatim too. A compound cut is kept so no world-word converter (`worldAngles`,
  *  `angleCutsFor`) ever reads it as a single-slope miter and drops its `across`; it exists only on a leg that leans, or did
  *  (Clear lean keeps it), so the leaning wording of the kept list and the assembly refusal stands. */
@@ -64,11 +68,14 @@ export const cornerJointed = (b: Board): boolean => fingerSets(b).length > 0 || 
 export const hasHeads = (b: Board): boolean => b.holes.some(hasHead);
 
 /** A part Refine keeps exactly AND keeps its assembly whole for (counterbores spec §9, the user's ruling 2026-10-29, "Keep
- *  assembly whole"): a corner joint or a head. Read ONLY at Refine's keep sites (`keepsExactly`, `keptParts`' definitions,
- *  the joined-Refine re-join guard in `run.ts`). `cornerJointed` itself does NOT take the head clause: its other readers
- *  (joinery's size-and-place rule, Repair's `changedDovetailed`, the finger claim sites) keep their meaning, so joinery may
- *  still resize a headed part, its rows keeping their stations, as for any holed part (spec §9's boundary). */
-export const keptWhole = (b: Board): boolean => cornerJointed(b) || hasHeads(b);
+ *  assembly whole"): a corner joint, a head, a rectangular tenon or a mortise (apron tenons spec §6, the user's ruling: the
+ *  design format has no word for either, and a tenoned apron is one unit with its mortised legs). Read ONLY at Refine's keep
+ *  sites (`keepsExactly`, `keptParts`' definitions, the joined-Refine re-join guard in `run.ts`). `cornerJointed` itself
+ *  does NOT take the head, tenon or mortise clauses: its other readers (joinery's size-and-place rule, Repair's
+ *  `changedDovetailed`, the finger claim sites) keep their meaning, so joinery may still resize a headed part, its rows
+ *  keeping their stations, as for any holed part (spec §9's boundary); a tenoned or mortised part never reaches joinery
+ *  (`rectJointRefusal`). */
+export const keptWhole = (b: Board): boolean => cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b);
 
 /** `keepsExactly` without its box-joint clause: the kinds that, inside an assembly, still refuse (`leaningInAssembly`; box-joints
  *  spec §7, Amended: widening those is a follow-up). */
@@ -102,10 +109,11 @@ export function leaningInAssembly(doc: SloydDocument): string | null {
 }
 
 /** A kept assembly linked outside itself (box-joints spec §7, Amended; context copy), by the kind of the kept definition
- *  holding the linked part (dovetails spec §7: the other two sentences live in `dovetailText.ts`). A kind with heads names
- *  every kind it holds (counterbores spec §9). */
+ *  holding the linked part (dovetails spec §7: the other two sentences live in `dovetailText.ts`). A kind with heads, tenons
+ *  or mortises names every kind it holds (counterbores spec §9; apron tenons spec §6). */
 const keptAssemblyLinked = (kind: CornerKind, part: string) =>
-  kindHasHeads(kind) ? `Refine can't keep an assembly with ${kind} whose parts are linked to parts outside it — Unlink first: ${part}.`
+  kindHasHeads(kind) || kindHasTenons(kind) || kindHasMortises(kind)
+    ? `Refine can't keep an assembly with ${kind} whose parts are linked to parts outside it — Unlink first: ${part}.`
     : kind === 'dovetails' ? dovetailedAssemblyLinked(part)
       : kind === 'box joints and dovetails' ? mixedAssemblyLinked(part)
         : `Refine can't keep a box-jointed assembly whose parts are linked to parts outside it — Unlink first: ${part}.`;
@@ -149,11 +157,14 @@ export function keptAssemblyLinkRefusal(doc: SloydDocument): string | null {
   return null;
 }
 
-/** A kept assembly's words (dovetails spec §7, "both when both"; counterbores spec §9): the kinds it holds, in the order
- *  `box joints`, `dovetails`, `counterbores or countersinks`, joined `a and b` / `a, b and c`. Test it with `kindHas…`. */
+/** A kept assembly's words (dovetails spec §7, "both when both"; counterbores spec §9; apron tenons spec §6): the kinds it
+ *  holds, in the order `box joints`, `dovetails`, `counterbores or countersinks`, `tenons`, `mortises`, joined `a and b` /
+ *  `a, b and c`. Test it with `kindHas…`. */
 export type CornerKind = string;
 
 const HEADS_KIND = 'counterbores or countersinks';
+const TENONS_KIND = 'tenons';
+const MORTISES_KIND = 'mortises';
 
 /** A definition's kept-kind words, read off its own parts resolved (as `keptParts` decides it): the kinds present, in order;
  *  none (a definition `keptParts` would not keep) reads `box joints`, as before. The three corner-joint outputs (`box joints`,
@@ -162,7 +173,8 @@ export function definitionKind(doc: SloydDocument, def: Definition): CornerKind 
   const shapes = shapeMap(doc);
   const own = def.boards.map((b) => resolveBoard(shapes, b)).filter((b): b is Board => b !== null);
   const kinds = [own.some((b) => fingerSets(b).length > 0) && 'box joints', own.some(hasDovetails) && 'dovetails',
-    own.some(hasHeads) && HEADS_KIND].filter((w): w is string => w !== false);
+    own.some(hasHeads) && HEADS_KIND, own.some(hasRectTenons) && TENONS_KIND, own.some(hasMortises) && MORTISES_KIND]
+    .filter((w): w is string => w !== false);
   if (kinds.length === 0) return 'box joints';
   return kinds.length === 1 ? kinds[0]! : `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`;
 }
@@ -183,25 +195,29 @@ export function keptWhy(doc: SloydDocument, kept: KeptParts): string[] {
     if (!r) return '';
     return [leans(r) && 'leaning', r.holes.some(isTilted) && 'angled holes', hasTenons(r) && 'round tenon',
       hasCompoundCut(r) && 'compound end cut', fingerSets(r).length > 0 && 'box joints', hasDovetails(r) && 'dovetails',
-      hasHeads(r) && HEADS_KIND]
+      hasHeads(r) && HEADS_KIND, hasRectTenons(r) && 'tenon', hasMortises(r) && 'mortise']
       .filter((w): w is string => typeof w === 'string').join(', ');
   };
   return [...kept.boards.map(part), ...kept.instances.map((i) => assemblyKind(doc, i))];
 }
 
-/** The kind names box joints / dovetails / heads (a mixed assembly names each it holds; `definitionKind` never returns
- *  none of them). */
+/** The kind names box joints / dovetails / heads / tenons / mortises (a mixed assembly names each it holds;
+ *  `definitionKind` never returns none of them). */
 export const kindHasBoxJoints = (k: CornerKind) => k.includes('box joints');
 export const kindHasDovetails = (k: CornerKind) => k.includes('dovetails');
 export const kindHasHeads = (k: CornerKind) => k.includes(HEADS_KIND);
+export const kindHasTenons = (k: CornerKind) => k.includes(TENONS_KIND);
+export const kindHasMortises = (k: CornerKind) => k.includes(MORTISES_KIND);
 
 /** Why a kept part is kept, in the note's words: the existing two-reason forms unchanged, a round tenon and then box
- *  joints, dovetails and heads appended (box-joints spec §7, dovetails spec §7, counterbores spec §9). A compound end cut
+ *  joints, dovetails, heads, tenons and mortises appended (box-joints spec §7, dovetails spec §7, counterbores spec §9,
+ *  apron tenons spec §6). A compound end cut
  *  is named only on a part kept for nothing else (a leg whose lean was cleared), so a leaning leg's line is byte for byte
  *  as before. */
 function whyKept(b: Board): string {
   const why = [leans(b) && 'leans', b.holes.some(isTilted) && 'has angled holes', hasTenons(b) && 'has round tenons',
-    fingerSets(b).length > 0 && 'has box joints', hasDovetails(b) && DOVETAIL_KEPT_WHY, hasHeads(b) && 'has counterbores or countersinks']
+    fingerSets(b).length > 0 && 'has box joints', hasDovetails(b) && DOVETAIL_KEPT_WHY, hasHeads(b) && 'has counterbores or countersinks',
+    hasRectTenons(b) && 'has tenons', hasMortises(b) && 'has mortises']
     .filter((w): w is string => w !== false);
   if (why.length === 0) return 'has a compound end cut';
   if (why.length === 1) return why[0]!;
@@ -238,12 +254,15 @@ export function keptNote(doc: SloydDocument): string | null {
   // The header names round tenons only when one is kept, and box joints only when a box-jointed part or assembly is kept
   // (box-joints spec §7), so a document with neither has its message byte for byte as before.
   // Dovetails likewise (dovetails spec §7): a kept assembly counts as box joints unless it has dovetails and no box joints;
-  // a mixed one names both. Counterbores or countersinks likewise (counterbores spec §9), last.
+  // a mixed one names both. Counterbores or countersinks likewise (counterbores spec §9), then tenons and mortises (apron
+  // tenons spec §6), last.
   const asmKinds = keptAll.instances.map((i) => assemblyKind(doc, i));
   const kinds = ['lean', 'have angled holes', ...(keptBoards.some(hasTenons) ? ['have round tenons'] : []),
     ...(keptBoards.some((b) => fingerSets(b).length > 0) || asmKinds.some(kindHasBoxJoints) ? ['have box joints'] : []),
     ...(keptBoards.some(hasDovetails) || asmKinds.some(kindHasDovetails) ? ['have dovetails'] : []),
-    ...(keptBoards.some(hasHeads) || asmKinds.some(kindHasHeads) ? ['have counterbores or countersinks'] : [])];
+    ...(keptBoards.some(hasHeads) || asmKinds.some(kindHasHeads) ? ['have counterbores or countersinks'] : []),
+    ...(keptBoards.some(hasRectTenons) || asmKinds.some(kindHasTenons) ? ['have tenons'] : []),
+    ...(keptBoards.some(hasMortises) || asmKinds.some(kindHasMortises) ? ['have mortises'] : [])];
   return [
     `These parts ${kinds.slice(0, -1).join(', ')} or ${kinds[kinds.length - 1]}, which the design format cannot describe, so they are not in the design above. Sloyd keeps each exactly where it is; the bounds are world inches:`,
     ...lines,

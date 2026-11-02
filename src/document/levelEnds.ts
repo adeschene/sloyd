@@ -7,6 +7,8 @@ import { toWorld } from './snapPoints';
 import { nextId } from './ids';
 import { levelEndHoles, storableRow } from './holeRebase';
 import type { Vec3 } from './frames';
+import { hasMortises } from './mortises';
+import { hasRectTenons } from './rectTenons';
 
 /**
  * Level the ends (splayed legs spec §5): a leaning leg's foot cut to stand on the world floor (`y = 0`, the design
@@ -30,6 +32,10 @@ export const LEVEL_BELOW_FLOOR = 'The top of this part is at or below the floor.
 /** Angled holes §7 (builder's copy): a re-anchored row the loader would drop (station or inset below 0, a blind depth at
  *  or below 0) — a shortened end cut the hole away. Refused rather than lost on the next load. */
 export const LEVEL_CUTS_HOLE = 'Levelling the ends would cut away a hole — move it or remove it first.';
+/** Apron tenons spec §6 (the planning call; new copy, to the copy-review follow-up): Level the ends moves an end, and nothing
+ *  re-anchors a mortise or a rectangular tenon with it, so a part carrying either refuses. `part` is its display name. */
+export const levelRemoveMortises = (part: string) => `Remove ${part}'s mortises first, then level the ends.`;
+export const levelRemoveTenons = (part: string) => `Remove ${part}'s tenons first, then level the ends.`;
 export const levelUsersDisagree = (names: readonly string[]): string =>
   `These linked parts' tops are at different heights, so one length can't level them all: ${names.join(', ')}.`;
 
@@ -87,7 +93,8 @@ function heightAt(b: Board, face: Dimension, through: Dimension, l: number, f: n
 /**
  * The plan for world part `world` (it must lean; a part that does not is a caller's bug and throws): the new length,
  * the new world PRE-lean position (inv 2), the hole rows re-anchored (`levelEndHoles`) and the full angle-cut list with
- * the recognised end cuts replaced (in place, keeping their ids; a new one appended). Or a refusal.
+ * the recognised end cuts replaced (in place, keeping their ids; a new one appended). Or a refusal: a part with mortises or
+ * a rectangular tenon refuses first (apron tenons spec §6), named `opts.name` (the caller's display name) or its own.
  *
  * - `u` is the leaned axis's up direction (`m` applied to world up; length runs up an upright part).
  * - Foot: `e_f = max over the 4 foot corners of y / u_y`, negative when the foot runs past the floor (shortened).
@@ -104,10 +111,14 @@ function heightAt(b: Board, face: Dimension, through: Dimension, l: number, f: n
  *   CENTRE, so `depthAt(c, A/2)` is the depth on the axis and R stays exact, and its `across` is the depth's slope across
  *   the through dimension, `{ rise: |s|, from: the side the depth grows from }`, stored only when `|s| > 1e-9`.
  */
-export function levelPlan(world: Board, units: Units, opts?: { topAt?: number }): LevelPlan | string {
+export function levelPlan(world: Board, units: Units, opts?: { topAt?: number; name?: string }): LevelPlan | string {
   const lean = world.lean;
   const lm = lean ? leanMap(world) : null;
   if (!lean || !lm) throw new Error('levelPlan: the part does not lean');
+  // Apron tenons spec §6: a mortise's station and a rectangular tenon's shoulder are measured from an end that moves, and
+  // nothing here re-anchors them: refused first, before anything is planned.
+  if (hasMortises(world)) return levelRemoveMortises(opts?.name ?? world.name);
+  if (hasRectTenons(world)) return levelRemoveTenons(opts?.name ?? world.name);
   // A square-set lean's cut slopes along the cross dimension whose world height changes faster (ties: width, §3.3).
   const square = lean.square === true;
   const face: 'width' | 'thickness' = square

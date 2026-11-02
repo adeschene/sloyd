@@ -158,6 +158,11 @@ describe('findCamJoint: refusals before the layout (spec §3.4 checks 2–6)', (
       .toBe(CAM_JOINT_END_FEATURE(name, 'round tenon'));
     expect(at((b) => withDovetails(b, [{ id: 'dv', dim: 'length', end: 'min', role: 'tails', count: 3, slope: 6, pin: 0.25, depth: 0.75 }])))
       .toBe(CAM_JOINT_END_FEATURE(name, 'dovetails'));
+    // A rectangular tenon at the joined end (apron tenons spec §6); one at the other end does not refuse this joint.
+    const rt = (end: 'min' | 'max') => (b: Board): Board => ({ ...b, rectTenons: [{ id: 'rt', end, length: 0.5, width: 4, widthFrom: 'min', widthInset: 2, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 }] });
+    expect(at(rt('min'))).toBe(CAM_JOINT_END_FEATURE(name, 'tenon'));
+    expect(CAM_JOINT_END_FEATURE('Shelf', 'tenon')).toBe('Shelf has a tenon at that end — a cam-and-bolt joint needs a plain square end.');
+    expect(at(rt('max'))).toEqual({ a: shelf, b: left, end: 'min', k: 0, side: -1 });
 
     // Five segments of 12/5 across the width, two notches through the thickness, 0.75 deep, open at the min end.
     const w = 12 / 5;

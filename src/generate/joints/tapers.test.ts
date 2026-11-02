@@ -13,7 +13,9 @@ import { worldTapers } from '../../document/taperWorld';
 import { formatLength, imperialAt } from '../../units/length';
 import { findSites } from './sites';
 import { linkByRole } from '../../document/roleLinks';
-import { angleConflicts, compoundRefusal, joineryRefusal, taperConflicts, jointFaults } from './tapers';
+import { angleConflicts, compoundRefusal, joineryRefusal, rectJointRefusal, taperConflicts, jointFaults } from './tapers';
+import { plainForRefine } from '../refine';
+import type { Mortise, RectTenon } from '../../document/document';
 import { taperJointRefusal } from '../../document/angledRefusal';
 import { checkDesign } from '../../document/designCheck';
 import { applyJoints, rebaseAngleCuts } from './recipes';
@@ -673,5 +675,60 @@ describe('compound end cuts (square-set legs spec §4): joinery, Repair and a jo
     expect(repairDocument(cleared)).toBeNull();
     expect(repairDocument(withCut(migrateDocument({ ...cleared, boards: [...cleared.boards, rung()] })))).toEqual({ refused: "Repair can't join a part with a round tenon yet: Rung." });
     expect(repairDocument(withCut(squareStoolDocument()))).toEqual({ refused: "Repair can't join a leaning part yet: Front right." });
+  });
+});
+
+describe('rect tenons and mortises (apron tenons spec §6): joinery, Repair and a joined Refine refuse, one decider', () => {
+  const RT: RectTenon = { id: 'r1', end: 'max', length: 1, width: 0.5, widthFrom: 'min', widthInset: 1.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.125 };
+  const M: Mortise = { id: 'm1', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 11.5, acrossFrom: 'min', inset: 0.75, long: 0.5, short: 0.5, depth: 1.0625 };
+  const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
+  const top = (): Board => createBoard({ id: 'P', name: 'Top', length: 20, width: 10, thickness: 0.75, posture: 'flat', position: [0, 0, 20] });
+  const apron = (name = 'Apron', x = 0): Board => ({ ...createBoard({ name, posture: 'on-edge', length: 12, width: 3, thickness: 0.75, position: [x, 0, 0] }), rectTenons: [{ ...RT }] });
+  const leg = (name = 'Leg', x = 30): Board => ({ ...createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x, 0, 0] }), mortises: [{ ...M }] });
+  const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('T'), boards });
+
+  it('joinery refuses a tenoned part, naming it: the verbatim text, decided before any call or mutation', async () => {
+    const doc = docOf(top(), apron());
+    const before = JSON.stringify(doc);
+    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with a tenon or mortise yet: Apron.");
+    const complete = vi.fn();
+    const client = { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient;
+    const out = await runJoinery(client, doc, new AbortController().signal, () => {});
+    expect(out).toEqual({ refused: "Add joinery can't join a part with a tenon or mortise yet: Apron." });
+    expect(complete).not.toHaveBeenCalled();
+    expect(JSON.stringify(doc)).toBe(before);
+  });
+
+  it('a mortised part alone refuses too; each entry speaks its own words; the FIRST such part in flat order is named', () => {
+    const doc = docOf(top(), leg('Leg 1'), apron('Apron 1', 40));
+    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with a tenon or mortise yet: Leg 1.");
+    expect(joineryRefusal('repair', doc)).toBe("Repair can't join a part with a tenon or mortise yet: Leg 1.");
+    expect(joineryRefusal('refine', doc)).toBe("Refine can't keep joints with a part with a tenon or mortise yet: Leg 1.");
+    expect(rectJointRefusal('joinery', flatDocument({ ...doc, boards: [...doc.boards].reverse() }))).toBe("Add joinery can't join a part with a tenon or mortise yet: Apron 1.");
+    expect(joineryRefusal('joinery', docOf(top()))).toBeNull();
+  });
+
+  it('runs after the round-tenon refusal: a document with both speaks the round tenon\'s sentence', () => {
+    const rung: Board = { ...createBoard({ name: 'Rung', length: 18, width: 1.5, thickness: 1.25, posture: 'flat', position: [0, 0, 40] }), tenons: [{ id: 't1', end: 'max', diameter: 0.75, length: 1 }] };
+    expect(joineryRefusal('joinery', docOf(top(), apron(), rung))).toBe("Add joinery can't join a part with a round tenon yet: Rung.");
+  });
+
+  it('a LINKED tenoned pair (the tenons on the Shape) is refused by name, through the resolved part', () => {
+    const linked = linkByRole(docOf(top(), { ...apron('Left'), id: 'L' }, { ...apron('Right', 30), id: 'R' }), new Map([['L', 'apron'], ['R', 'apron']]));
+    expect(linked.shapes).toHaveLength(1);
+    expect(linked.boards.some((b) => 'rectTenons' in b)).toBe(false);
+    expect(joineryRefusal('joinery', linked)).toBe("Add joinery can't join a part with a tenon or mortise yet: Left.");
+  });
+
+  it('Repair refuses a joined project with a tenoned or mortised part in its own words; one with no cuts has nothing to repair', () => {
+    expect(repairDocument(docOf({ ...top(), cuts: [CUT] }, apron()))).toEqual({ refused: "Repair can't join a part with a tenon or mortise yet: Apron." });
+    expect(repairDocument(docOf({ ...top(), cuts: [CUT] }, leg()))).toEqual({ refused: "Repair can't join a part with a tenon or mortise yet: Leg." });
+    expect(repairDocument(docOf(top(), apron(), leg()))).toBeNull();
+  });
+
+  it('a joined Refine refuses up front (before the gate), in Refine\'s words; an unjoined one is not refused by it', () => {
+    expect(plainForRefine(docOf({ ...top(), cuts: [CUT] }, leg()))).toEqual({ refused: { reason: 'lean-joint', message: "Refine can't keep joints with a part with a tenon or mortise yet: Leg." } });
+    const plain = docOf(top(), apron(), leg());
+    expect(plainForRefine(plain)).toEqual({ plain, joints: null });
   });
 });

@@ -15,7 +15,7 @@ import { DETAIL_CAPS, limitLines, placedCeiling } from './prompt';
 import type { Detail } from './prompt';
 import { GATE_REFUSAL, gateUnjoin } from './joints/unjoin';
 import type { RecordedJoint } from './joints/unjoin';
-import { compoundRefusal, joineryRefusal, leaningRefusal, tenonRefusal } from './joints/tapers';
+import { compoundRefusal, joineryRefusal, leaningRefusal, rectJointRefusal, tenonRefusal } from './joints/tapers';
 import { findSites } from './joints/sites';
 import { carryFromOriginal } from '../document/featureCarry';
 import { featuredNote } from '../document/carryText';
@@ -92,7 +92,12 @@ export function plainForRefine(doc: SloydDocument): RefineBase {
     // Likewise a kept part with a round tenon (round tenons spec §9), by the same decider's second step, as for a tilted row below.
     const tenoned = tenonRefusal('refine', flat);
     if (tenoned) return { refused: { reason: 'lean-joint', message: tenoned } };
-    // Likewise a kept part with a compound end cut (square-set legs spec §4), the decider's third step: the gate's
+    // Likewise a kept part with a rectangular tenon or a mortise (apron tenons spec §6), the decider's third step: the re-join
+    // (`runJoinery`) refuses any document holding one, so a joined Refine could only come back unjoined after a paid call;
+    // and the gate's read-back and write-back are never run over a mortised or tenoned part.
+    const rectJointed = rectJointRefusal('refine', flat);
+    if (rectJointed) return { refused: { reason: 'lean-joint', message: rectJointed } };
+    // Likewise a kept part with a compound end cut (square-set legs spec §4), the decider's fourth step: the gate's
     // read-back would re-anchor its cuts field by field (`rebaseAngleCuts`) and a re-join could not keep it exactly.
     const compound = compoundRefusal('refine', flat);
     if (compound) return { refused: { reason: 'lean-joint', message: compound } };
