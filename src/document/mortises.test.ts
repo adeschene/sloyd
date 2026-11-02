@@ -20,7 +20,7 @@ describe('mortises: the stored form (apron tenons spec §3.3)', () => {
     expect('mortises' in withMortises(b, [])).toBe(false);
   });
   it('sameMortise tells apart every field (twist and the tilts included) and ignores id', () => {
-    expect(sameMortise(m2, { ...m2, id: 'z' })).toBe(true);
+    expect(sameMortise(m2, { ...m2, id: 'z' } as Mortise)).toBe(true);
     for (const k of Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[]) {
       const v = m2[k];
       const changed = { ...m2, [k]: typeof v === 'number' ? v + 1 : k === 'face' ? 'thickness' : k === 'along' ? 'width' : v === 'min' ? 'max' : 'min' } as Mortise;

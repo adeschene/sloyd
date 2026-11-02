@@ -25,7 +25,7 @@ describe('rect tenons: the stored form (apron tenons spec §3.1)', () => {
     expect('rectTenons' in withRectTenons(createBoard({ name: 'Leg' }), [])).toBe(false);
   });
   it('sameRectTenon tells apart every field, ignores id, and copies are distinct objects', () => {
-    expect(sameRectTenon(lo, { ...lo, id: 'z' })).toBe(true);
+    expect(sameRectTenon(lo, { ...lo, id: 'z' } as RectTenon)).toBe(true);
     for (const k of Object.keys(RECT_TENON_FIELDS) as (keyof typeof RECT_TENON_FIELDS)[]) {
       const changed = { ...lo, [k]: typeof lo[k] === 'number' ? (lo[k] as number) + 1 : lo[k] === 'min' ? 'max' : 'min' } as RectTenon;
       expect(sameRectTenon(lo, changed), k).toBe(false);
