@@ -1,10 +1,10 @@
 import type { Board, CutFrom, Dimension, HoleRow } from './types';
 import { formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
 import { faceName } from './angleText';
-import { acrossOf } from './holes';
+import { acrossOf, holeInstances } from './holes';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { curveKindWord } from './curves';
-import { holeFaults, type FaultCurve, type HoleFault } from './holeFaults';
+import { cutEntry, holeFaults, type FaultCurve, type HoleFault } from './holeFaults';
 import type { ProfileKind } from './profiles';
 
 /** "end" for the length, "side" for width and thickness: THE one home of the word (the Properties labels read it too). */
@@ -81,7 +81,7 @@ export function holeLengthText(v: number, units: Units, kind: 'diameter' | 'pitc
  * ends with its first fault and how many more — the user's ruling: the bench must not read a wrong row silently.
  */
 export function holeLine(board: Board, r: HoleRow, units: Units): string {
-  const base = holeLineBase(r, units);
+  const base = holeLineBase(r, units, entryInWood(board, r));
   const faults = distinctFaults(holeFaults(board, r));
   if (faults.length === 0) return base;
   return `${base} — check: ${holeFaultText(faults[0]!, r)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
@@ -129,8 +129,11 @@ export function holeHeadText(r: HoleRow, units: Units): string | null {
 }
 
 /** A hole's size as the bench line prints it (`1/4" dia × 3/8" deep`; imperial with the mm aside; a head appended after a
- *  comma): ONE home, read by the bench line and the Plans sheet's key lines (feature callouts spec §3). */
-export function holeSizeText(r: HoleRow, units: Units): string {
+ *  comma): ONE home, read by the bench line and the Plans sheet's key lines (feature callouts spec §3). `inWood`: a bore
+ *  entering through an end cut's face (`cutEntry`, aprons spec §3.4) prints its depth from the cut face, the one the drill
+ *  sets (`… deep from the end cut`); such a bore is headless. Without it, the text is byte for byte as before. */
+export function holeSizeText(r: HoleRow, units: Units, inWood?: number): string {
+  if (inWood !== undefined) return `${diameterText(r.diameter, units)} dia × ${formatLength(inWood, units)} deep from the end cut`;
   const size = `${diameterText(r.diameter, units)} dia × ${r.depth === 'through' ? 'through' : `${formatLength(r.depth, units)} deep`}`;
   const head = holeHeadText(r, units);
   return head ? `${size}, ${head}` : size;
@@ -173,13 +176,25 @@ export function holeTiltReadout(r: HoleRow): string | null {
   return `Bore ${tiltResultantDeg(r).toFixed(1)}° off square · sightline ${tiltSightlineDeg(r).toFixed(1)}° from the ${r.along}`;
 }
 
-function holeLineBase(r: HoleRow, units: Units): string {
-  return holeLineSquare(r, units) + tiltText(r);
+/**
+ * A single-hole row's in-wood depth when its bore enters through an end cut's face (aprons spec §3.4): the stored depth
+ * less the waste run (`cutEntry`). Undefined for every other row, so its line is byte for byte as before. A row of
+ * several holes keeps its stored depth: its holes' runs differ in general, so no one depth from the cut face is true of
+ * them all (an apron's dowel holes are single-hole rows, spec §3.4).
+ */
+function entryInWood(board: Board, r: HoleRow): number | undefined {
+  if (r.count !== 1 || r.depth === 'through' || r.face !== 'length') return undefined;
+  const e = cutEntry(board, holeInstances(board, r)[0]!);
+  return e ? r.depth - e.run : undefined;
 }
 
-function holeLineSquare(r: HoleRow, units: Units): string {
+function holeLineBase(r: HoleRow, units: Units, inWood?: number): string {
+  return holeLineSquare(r, units, inWood) + tiltText(r);
+}
+
+function holeLineSquare(r: HoleRow, units: Units, inWood?: number): string {
   const f = (n: number) => formatLength(n, units);
-  const size = holeSizeText(r, units);
+  const size = holeSizeText(r, units, inWood);
   const where = `in ${holeFaceText(r)}`;
   const across = acrossOf(r);
   const inset = `${f(r.inset)} in from the ${across} ${r.acrossFrom} ${end(across)}`;

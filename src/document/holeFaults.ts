@@ -1,4 +1,4 @@
-import type { Board, CutFrom, Dimension, HoleRow } from './types';
+import type { AngleCut, Board, CutFrom, Dimension, HoleRow } from './types';
 import { DIMENSION_ORDER } from './geometry';
 import { clippedRegion } from './cuts';
 import { keptHalfSpace, type V3 } from './angleCuts';
@@ -145,14 +145,58 @@ function meets(A: Hole, B: Hole): boolean {
 }
 
 /** What the per-hole stock checks read off the board, computed once per board: every rectangular cut's region (a
- *  degenerate one dropped) and every angle cut's kept half-space. */
-export interface StockChecks { regions: ReturnType<typeof clippedRegion>[]; planes: NonNullable<ReturnType<typeof keptHalfSpace>>[] }
+ *  degenerate one dropped) and every angle cut's kept half-space, each carrying the cut it came from (`cut`), so a bore
+ *  entering through an end cut's face (`cutEntry`) can be told from one that runs into it. */
+export interface StockPlane { n: V3; d: number; cut: Pick<AngleCut, 'id' | 'kind' | 'face' | 'from'> }
+export interface StockChecks { regions: ReturnType<typeof clippedRegion>[]; planes: StockPlane[] }
 export function stockChecks(board: Board): StockChecks {
   board = geometryBoard(board);
   return {
     regions: board.cuts.map((c) => clippedRegion(board, c)).filter((r) => DIMENSION_ORDER.every((d) => r[d][1] - r[d][0] > HOLE_EPS)),
-    planes: board.angleCuts.flatMap((c) => { const h = keptHalfSpace(board, c); return h ? [h] : []; }),
+    planes: board.angleCuts.flatMap((c) => {
+      const h = keptHalfSpace(board, c);
+      return h ? [{ n: h.n, d: h.d, cut: { id: c.id, kind: c.kind, face: c.face, from: c.from } }] : [];
+    }),
   };
+}
+
+/**
+ * A bore ENTERING THROUGH AN END CUT'S FACE (aprons spec §3.4): the end miter's id, its kept half-space (`n·x + d ≥ 0`,
+ * board-local, as `keptHalfSpace`) and `run`, the axial distance from the stock end (the stored mouth) to where the bore's
+ * AXIS crosses the plane. The bore's run up to the plane is air: `offFlat` skips that one cut; the wood begins on the plane.
+ */
+export interface CutEntry { cut: string; n: V3; d: number; run: number }
+
+/**
+ * The entry, or null. Non-null exactly when `h` is square, headless and blind on the `length` face, exactly ONE angle
+ * cut's removed side is reached by the bore (`squareReaches`, the very test `offFlat` faults on, counted over cuts of ANY
+ * kind, so a reached bevel or chamfer beside the miter disqualifies it), that cut is an end miter at the bore's own end
+ * (`kind 'miter'`, `face 'length'`, `from` the bore's `from`), and EVERY generator line crosses its plane strictly inside
+ * `(0, depth)`. Closed form: along the axis `n·x + d` is `f0 + dir·n_a·t` (f0 at the mouth centre), so the axis crosses at
+ * `run = −f0 / (dir·n_a)` and a generator `w` off it (`|w| ≤ r`, in-plane) at `run − n·w / (dir·n_a)`: over the mouth
+ * disc `run ± r·hypot(n_u, n_v) / (dir·n_a)`, both in `(HOLE_EPS, depth − HOLE_EPS)`. `dir·n_a > 0` (the waste at the
+ * mouth, the wood below it) is required. No flag: the shape is recognised from the stored row and cut. A tilted bore is
+ * out of scope (null): it stays off-flat.
+ */
+export function cutEntry(board: Board, h: Hole): CutEntry | null {
+  if (!entryCandidate(h) || board.angleCuts.length === 0) return null;
+  return entryOf(stockChecks(board), h);
+}
+const entryCandidate = (h: Hole) => !tiltedHole(h) && !h.head && !h.through && h.axis === 'length';
+function entryOf({ planes }: StockChecks, h: Hole): CutEntry | null {
+  if (!entryCandidate(h)) return null;
+  const reached = planes.filter((p) => squareReaches(p, h));
+  if (reached.length !== 1) return null;
+  const p = reached[0]!;
+  if (p.cut.kind !== 'miter' || p.cut.face !== 'length' || p.cut.from !== (h.dir === 1 ? 'min' : 'max')) return null;
+  const [u, v] = inPlane(h);
+  const na = h.dir * p.n[idx(h.axis)]!;
+  if (!(na > HOLE_EPS)) return null;
+  const f0 = p.n[0] * h.centre[0] + p.n[1] * h.centre[1] + p.n[2] * h.centre[2] + p.d;
+  const run = -f0 / na;
+  const spread = (h.radius * Math.hypot(p.n[u]!, p.n[v]!)) / na;
+  if (!(run - spread > HOLE_EPS && run + spread < h.depth - HOLE_EPS)) return null;
+  return { cut: p.cut.id, n: [p.n[0], p.n[1], p.n[2]], d: p.d, run };
 }
 
 /** breaks-out: the face edge the circle runs past (tangent allowed), or null. A curve's waste is `intoCurve`, the same fault kind. */
@@ -241,12 +285,26 @@ function pieceIntoCurve(board: Board, h: Hole): FaultCurve | null {
  * off-flat: a rectangular cut's region meets the cylinder — the axial spans touching (CONTACT counts: a bottom on a
  * cut's floor leaves zero skin and breaks through, as too-deep's ≥ judges the back face; ruling R3) and the disc
  * reaching strictly inside the region in-plane (in-plane tangency stays allowed),
- * or a point of the cylinder lies on an angle cut's removed side (the linear minimum over each end disc).
+ * or a point of the cylinder lies on an angle cut's removed side (the linear minimum over each end disc) — except the
+ * cut a bore enters through (`skip`, `cutEntry`'s id: its waste run is air; aprons spec §3.4).
  */
-export function offFlat(checks: StockChecks, h: Hole): boolean {
-  return holeEnvelope(h).some((p) => pieceOffFlat(checks, p));
+export function offFlat(checks: StockChecks, h: Hole, skip?: string): boolean {
+  return holeEnvelope(h).some((p) => pieceOffFlat(checks, p, skip));
 }
-function pieceOffFlat({ regions, planes }: StockChecks, h: Hole): boolean {
+/** A SQUARE bore has a point on the plane's removed side: the linear minimum over each end disc. THE one test, read by
+ *  `pieceOffFlat` and by `entryOf`'s count of reached cuts, so the cut an entry exempts is the plane off-flat would fault. */
+function squareReaches(p: StockPlane, h: Hole): boolean {
+  const [u, v] = inPlane(h);
+  const ax = idx(h.axis);
+  const perp = Math.hypot(p.n[u]!, p.n[v]!);
+  return span(h).some((x) => {
+    const c = [...h.centre];
+    c[ax] = x;
+    return p.n[0] * c[0]! + p.n[1] * c[1]! + p.n[2] * c[2]! + p.d - h.radius * perp < -HOLE_EPS;
+  });
+}
+/** `skip`: the id of the cut the bore enters through (`cutEntry`), whose waste run is air. Only a square bore enters. */
+function pieceOffFlat({ regions, planes }: StockChecks, h: Hole, skip?: string): boolean {
   if (tiltedHole(h)) return tiltedOffFlat({ regions, planes }, h);
   const [u, v] = inPlane(h);
   const ax = idx(h.axis);
@@ -258,14 +316,7 @@ function pieceOffFlat({ regions, planes }: StockChecks, h: Hole): boolean {
     const dy = Math.max(R[v]![0] - h.centre[v]!, 0, h.centre[v]! - R[v]![1]);
     return Math.hypot(dx, dy) < h.radius - HOLE_EPS;
   });
-  const onSlope = planes.some((p) => {
-    const perp = Math.hypot(p.n[u]!, p.n[v]!);
-    return s.some((x) => {
-      const c = [...h.centre];
-      c[ax] = x;
-      return p.n[0] * c[0]! + p.n[1] * c[1]! + p.n[2] * c[2]! + p.d - h.radius * perp < -HOLE_EPS;
-    });
-  });
+  const onSlope = planes.some((p) => p.cut.id !== skip && squareReaches(p, h));
   return inCut || onSlope;
 }
 
@@ -305,6 +356,9 @@ export function tooShallow(h: Hole): boolean {
  */
 export function holeInStock(board: Board, h: Hole, checks: StockChecks = stockChecks(board)): boolean {
   board = geometryBoard(board);
+  // A bore entering through an end cut's face (aprons spec §3.4) is never drawn whole: its stored mouth lies in the
+  // waste, so it takes the clipped path.
+  if (entryOf(checks, h)) return false;
   return !breaksOut(board, h) && !offFlat(checks, h) && !tooDeep(board, h) && !tooShallow(h) && !intoCurve(board, h);
 }
 
@@ -331,7 +385,7 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
     if (edge) out.push({ index: h.index, kind: 'breaks-out', edge });
     const curve = intoCurve(board, h);
     if (curve) out.push({ index: h.index, kind: 'breaks-out', curve });
-    if (offFlat(checks, h)) out.push({ index: h.index, kind: 'off-flat' });
+    if (offFlat(checks, h, entryOf(checks, h)?.cut)) out.push({ index: h.index, kind: 'off-flat' });
     const hit = [...mine.filter((o) => o.index !== h.index), ...others].find((o) => partners?.get(h) !== o && meets(h, o));
     if (hit) out.push({ index: h.index, kind: 'meets-hole', other: { row: hit.row, index: hit.index } });
     if (tooDeep(board, h)) out.push({ index: h.index, kind: 'too-deep' });
