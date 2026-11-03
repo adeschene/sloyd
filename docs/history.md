@@ -8074,3 +8074,34 @@ records. Inv 67 is new.
 - Records slip, corrected: the browser-check note meant for fu 716 first landed in fu 681's superseded status line.
 - Still owed: the by-eye items. The dev profile keeps "Apron tenons check" (left re-raked after check 5(a), its Fit refused), "… 7-16",
   "… mm", "Apron tenons posts" and "… posts linked".
+
+## Hand-placed mortise and tenon (fu 712, 735; 2026-11-02/03, branch `hand-tenons`, no schema change; merged `a288ba08`, DEPLOYED 2026-11-03 as `c772d815`, `index-D1MZ1Ywc.js`)
+
+- The round after apron tenons: the stored rect tenon and mortise (schema 37) could only be made by Add apron. The user picked fu 712
+  from the feature-sized list, asked to skip the design questions, and ruled two things: Add tenon LENGTHENS the part (the shoulder
+  stays where the end was), and fu 735 (a curve or profile edit cutting into a mortise) rides along.
+- Built subagent-driven, 8 tasks, each reviewed, then a whole-branch review. What the reviews changed:
+  - **A flat rail into a post was refused.** Planning the mortise with the tenon's width edge as its long edge gave an infinite twist.
+    Mortise to fit now plans both section pairings and takes the finite, smaller twist; the seat test already accepted either.
+  - **Shortening a tenon could clip a feature silently.** A shrink on a tenon with a kept `clear` fault is now refused.
+  - **A one-field tenon edit rewrote the other fields.** Re-placing every dimension flipped an apron tenon's `max` flags and drifted
+    metric insets by an ulp, enough to split cut-list rows. An edit now keeps the stored placement of every untouched dimension.
+  - **Mortise to fit's readout could disagree with its click.** One decision, `mortiseToFitCheck`, now serves both.
+  - Error matching by message text became a typed error (`EndCutIntoError`); the mortise edit's zone gate became differential.
+- The final review's scratch door frame showed a joint broken by a later edit is reported, never silently corrupted. Its only finding
+  was in the records (an over-claim in inv 67's text), fixed.
+- Merged `a288ba08` (`--no-ff`); 13028 tests + 2 todo, build clean.
+- Browser check 9/9 in the user's Chrome. Two slips in the check itself: its frame dimensions disagreed (24" apart, 20" rails), and
+  the stool it named was the one the apron check left unfittable on purpose (0 joints); a copy of "Apron tenons check 7-16" was
+  used. Findings: Add tenon on a raked leg read "The part grows by 1"" with the button enabled while the click refused (fu 749), and
+  four copy points (fu 737).
+- Copy review (fu 737) by Claude at the user's request, with fu 749: Add tenon's readout and click now share
+  `addRectTenonCheck`; the `clear` sentence names what the tenon meets; `tilt it less` dropped (tilt is never the user's to edit);
+  Mortise to fit has its own container sentence (via `legRefusal`'s new `containers` parameter) and says when a lengthened tenon has
+  outgrown its mortise (`MORTISE_FIT_SHALLOW`, not "meets another mortise"); every mortise label prefixed, long/short as length/width;
+  each stored tenon titled by its end. Each fix mutation-confirmed. 13040 tests + 2 todo.
+- Deployed `c772d815` (`index-D1MZ1Ywc.js`; rollback to `8257c75a` free). The user approved the Amended (build) block, HT-R1–R20.
+- Still owed: the by-eye items. The dev profile keeps "Hand tenons check" (the door frame, with a hand mortise and a notch on the left
+  stile), "Apron tenons check copy" (0 joints, as its original) and "Apron tenons check 7-16 copy" (8 joints).
+- CLAUDE.md sits at about 59,990 bytes; the next round's records need a real trim first.
+
