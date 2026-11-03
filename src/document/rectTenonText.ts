@@ -3,6 +3,7 @@ import { endCutOf } from './roundTenons';
 import { faultOfKey, rectTenonClearHits, rectTenonFaults, type RectTenonFault } from './rectTenons';
 import { mortiseFaults, type MortiseFault } from './mortises';
 import { acrossOf } from './holes';
+import type { ThroughRelation } from './mortiseJoints';
 import { edgeName, endWord, holeFaceText, tiltText } from './holeText';
 import { formatLength, type Units } from '../units/length';
 
@@ -27,6 +28,7 @@ export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
     case 'size': return "A tenon needs a size and a length more than zero, and must leave a shoulder all round the part's end.";
     case 'end': return 'A tenon needs a square end or one end miter, and no other joint on that end.';
     case 'length': return 'The tenons would meet — shorten one.';
+    case 'wedges': return 'The wedge kerfs must be 1 to 3, each with a width, shallower than the tenon is long, and leave wood between them and at both edges.';
     case 'clear': {
       const noun = hit === undefined ? undefined : CLEAR_NOUN[hit];
       return noun === undefined
@@ -94,7 +96,10 @@ export function rectTenonText(b: Board, t: RectTenon, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const cut = endCutOf(b, t.end);
   const mitred = cut !== null && cut !== 'other';
-  return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${mitred ? '; shoulders at the end-cut angle' : ''}`;
+  const n = t.wedges;
+  // Through-tenons spec §7.3 (new copy, to the copy-review follow-up): the kerfs to saw and the wedges to make.
+  const kerfs = n === undefined ? '' : `, ${n} wedge kerf${n > 1 ? 's' : ''} ${f(t.wedgeDepth ?? 0)} deep, ${f(t.wedgeKerf ?? 0)} kerf — make ${n} wedge${n > 1 ? 's' : ''} per tenon`;
+  return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
 /** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */
@@ -108,7 +113,15 @@ export function mortiseText(m: Mortise, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const across = acrossOf(m);
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
-  return `Mortise ${f(m.short)} × ${f(m.long)} × ${f(m.depth)} deep in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m }, 'chopped')}${turn}`;
+  const size = m.through ? `${f(m.short)} × ${f(m.long)}, through,` : `${f(m.short)} × ${f(m.long)} × ${f(m.depth ?? 0)} deep`;
+  return `Mortise ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}`;
+}
+
+/** Where a tenon seated in a THROUGH mortise ends against the far face (through-tenons spec §7.3; new copy, to the copy-review
+ *  follow-up): `flush`, `proud <by>` or `<by> short of the far face`. Printed only where ONE part is described (the Properties
+ *  tenon line and the Plans key), never on the cut list. */
+export function throughRelationText(r: ThroughRelation, units: Units): string {
+  return r.kind === 'flush' ? 'flush' : r.kind === 'proud' ? `proud ${formatLength(r.by, units)}` : `${formatLength(r.by, units)} short of the far face`;
 }
 
 /** One mortise as a bench line, judged with the document's band types (an edged face is its finished size). */
@@ -130,6 +143,11 @@ export const MORTISE_FIT_TWO = (a: string, b: string) => `The tenon's shoulder s
 export const MORTISE_FIT_SHALLOW = (part: string, receiver: string) =>
   `${part}'s tenon is longer than its mortise in ${receiver} is deep — deepen that mortise, or shorten the tenon.`;
 
+/** The receiver has the tenon's mortise in place, BLIND, but the tenon now runs through it (a Length edit into the through band
+ *  after a blind Mortise to fit; final review item 1, copy-review candidate). */
+export const MORTISE_FIT_NOW_THROUGH = (part: string, receiver: string) =>
+  `${part}'s tenon now runs through ${receiver} — tick Through on its mortise there, or remove that mortise first.`;
+
 /** The tenoned part and the part its shoulder meets sit in different assemblies (`legRefusal`'s container check, in Mortise
  *  to fit's words: copy review fu 737, the stretcher's `Select two legs …` read wrong here). */
 export const mortiseFitContainers = (part: string, receiver: string) =>
@@ -147,14 +165,25 @@ export const mortiseFitMirrored = (part: string) => `Mortise to fit can't reach 
 /** The mortise past the ONE tilt bound (`mortiseFor` null): `apronMortiseTooSteep`'s form, naming the receiver. */
 export const mortiseFitTooSteep = (part: string) => `${part}'s mortise would tilt past 45° — square the tenon to it.`;
 
-/** The ready readout (spec §5.2): `Cuts a <short> × <long>, <depth> deep mortise in <Receiver>`, `in all N copies of
+/** The tenon stops short of the receiver's far face by more than the clearance and less than a through tenon needs (through
+ *  spec §6.2; copy-review candidate). `lengthen` / `shorten` are inches, text through `formatLength`. */
+export const MORTISE_FIT_BETWEEN = (part: string, receiver: string, lengthen: number, shorten: number, units: Units) =>
+  `${part}'s tenon stops ${formatLength(lengthen, units)} short of ${receiver}'s far face: lengthen it by that for a through tenon, or shorten it by ${formatLength(shorten, units)} for a blind one.`;
+
+/** A wedged tenon would plan a blind mortise (through spec §6.2; copy-review candidate): wedges need the far face. */
+export const MORTISE_FIT_WEDGED_BLIND = (part: string, lengthen: number, units: Units) =>
+  `${part}'s wedged tenon needs a through mortise: lengthen it by ${formatLength(lengthen, units)}.`;
+
+/** The ready readout (spec §5.2): `Cuts a <short> × <long>, <depth> deep mortise in <Receiver>` (`<short> × <long> through mortise in <Receiver>` when through), `in all N copies of
  *  <Receiver>` for a receiver placed more than once, `and its linked parts` for one with Shape mates, `, tilted` when the
  *  mortise has a slope or a twist. */
-export function mortiseFitText(p: { mortise: Pick<Mortise, 'long' | 'short' | 'depth'>; tilted: boolean; copies: number; linked: boolean },
+export function mortiseFitText(p: { mortise: Pick<Mortise, 'long' | 'short' | 'depth' | 'through'>; tilted: boolean; copies: number; linked: boolean },
   receiver: string, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const where = p.copies > 1 ? `in all ${p.copies} copies of ${receiver}` : `in ${receiver}`;
-  return `Cuts a ${f(p.mortise.short)} × ${f(p.mortise.long)}, ${f(p.mortise.depth)} deep mortise ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
+  const size = `${f(p.mortise.short)} × ${f(p.mortise.long)}`;
+  const kind = p.mortise.through ? `${size} through mortise` : `${size}, ${f(p.mortise.depth ?? 0)} deep mortise`;
+  return `Cuts a ${kind} ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
 }
 
 // ---- The Tenons and Mortises sections' controls (hand-placed tenons spec §3, §4; new copy, to the copy-review follow-up) -----
@@ -166,7 +195,12 @@ export const MORTISE_TO_FIT = 'Mortise to fit';
 /** The tenon fields (spec §3.1). Each names its feature: Properties shows the part's own Length, Width and Thickness, and
  *  the Add forms are always mounted, so a bare label would be a second field of the same name on the page. The offsets are
  *  labelled by the face a positive value pushes toward (`tenonOffsetLabel`). */
-export const TENON_FIELDS = { end: 'Tenon end', thickness: 'Tenon thickness', width: 'Tenon width', length: 'Tenon length' } as const;
+export const TENON_FIELDS = {
+  end: 'Tenon end', thickness: 'Tenon thickness', width: 'Tenon width', length: 'Tenon length',
+  wedges: 'Tenon wedges', wedgeDepth: 'Tenon kerf depth', wedgeKerf: 'Tenon kerf width',
+} as const;
+/** The Wedges select's None option (through-tenons spec §6.1); the others print as the count. */
+export const WEDGES_NONE = 'None';
 /** A signed offset's label (spec §3.1): positive toward the `max` face of `dim`, 0 centred — "Offset toward the width max side". */
 export const tenonOffsetLabel = (dim: Extract<Dimension, 'width' | 'thickness'>) => `Offset toward ${edgeName({ dim, side: 'max' })}`;
 /** An End select's option: `Length min end` (the Holes panel's end words). */
@@ -177,7 +211,7 @@ export const tenonEndOption = (end: RectTenon['end']) => `Length ${end} ${endWor
  *  `short` are the shop's length and width of a mortise, as the bench line prints them (`<short> × <long> × <depth>`). */
 export const MORTISE_FIELDS_TEXT = {
   face: 'Mortise face', along: 'Mortise along', alongFrom: 'Mortise from', acrossFrom: 'Mortise side', station: 'Mortise station',
-  inset: 'Mortise inset', long: 'Mortise length', short: 'Mortise width', depth: 'Mortise depth',
+  inset: 'Mortise inset', long: 'Mortise length', short: 'Mortise width', depth: 'Mortise depth', through: 'Mortise through',
 } as const;
 
 /** The four shoulders a tenon leaves (spec §3.1), each side by its stored flag and inset: the `min` side's shoulder is the inset

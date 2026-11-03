@@ -14,7 +14,10 @@ import { builtRectTenons, rectTenonCorners, rectTenonFaults, shoulderPlane } fro
 import { mortiseFaults, mortiseFrame } from './mortises';
 import { worldBodyFaces } from './leanContacts';
 import { BUILT_IN_BAND_ID } from './bandModel';
-import { mortiseJoints, seatedInMortise, withoutRectTenon } from './mortiseJoints';
+import { mortiseJoints, seatedInMortise, relationKey, throughRelation, throughRelations, withoutRectTenon } from './mortiseJoints';
+import { partFeatures } from './featureKeys';
+import { rectTenonLine, rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
+import { buildCutList } from './cutlist';
 
 /**
  * Apron tenons spec §5.1 (Task 5): a rectangular tenon seated in a matching mortise is a JOINT in the design checks (inv 38,
@@ -408,5 +411,91 @@ describe('a rect tenon\'s wood is never a contact (inv 38)', () => {
     expect(builtRectTenons(doc.boards[0]!)).toHaveLength(1);
     expect(checks(flatOf(pb))).toEqual(['tips:']); // alone, it stands on its levelled foot (and tips: it leans 8°)
     expect(checks(doc)).toEqual(['unsupported:Post B']);
+  });
+});
+
+describe('a through mortise (through-tenons spec §5, §7.3)', () => {
+  const thr = (m: Mortise): Mortise => { const { depth: _d, ...rest } = m; return { ...rest, through: true }; };
+  const tA = thr(mA);
+  const tB = thr(mB);
+  /** The trestle's rail with tenons `len` long, its shoulders still ON the post faces. */
+  const railOf = (len: number): Board => ({
+    ...createBoard({ name: 'Rail', posture: 'on-edge', rotation: 0, length: 10.5 + 2 * len, width: 3, thickness: 0.75, position: [-5.25 - len, 10, -0.375] }),
+    rectTenons: [sqTenon('t0', 'min', { length: len }), sqTenon('t1', 'max', { length: len })],
+  });
+  const through = (len: number, postWidth = 1.5) => {
+    // A thicker post is built wider across the joint (its inner face stays at ±5.25).
+    const mk = (name: string, x: number, m: Mortise): Board => {
+      const p = post(name, x, [m]);
+      return postWidth === 1.5 ? p : { ...p, width: postWidth, position: [x < 0 ? -5.25 - postWidth : 5.25, 0, -0.75] };
+    };
+    return flatOf(mk('Post A', -6, tA), mk('Post B', 6, tB), railOf(len));
+  };
+  const rel = (len: number, postWidth?: number) => throughRelation(through(len, postWidth), 2, 't0');
+
+  it('seats flush, proud and short (no length condition); the fixture builds and is fault-free', () => {
+    for (const len of [1.5, 1.75, 1]) {
+      const doc = through(len);
+      const [a, , r] = doc.boards as [Board, Board, Board];
+      expect(builtRectTenons(r)).toHaveLength(2);
+      expect(mortiseFaults(a, a.mortises![0]!, doc.bandTypes)).toEqual([]);
+      expect(seatedInMortise(r, r.rectTenons![0]!, a, a.mortises![0]!)).toBe(true);
+      expect(mortiseJoints(doc)).toHaveLength(2);
+    }
+  });
+  it('a BLIND mortise of depth 1 still refuses a 1-1/4 tenon (condition 6 unchanged for blind)', () => {
+    const doc = flatOf(post('Post A', -6, [{ ...mA, depth: 1 }]), post('Post B', 6, [{ ...mB, depth: 1 }]), railOf(1.25));
+    const [a, , r] = doc.boards as [Board, Board, Board];
+    expect(mortiseFaults(a, a.mortises![0]!, doc.bandTypes)).toEqual([]);
+    expect(seatedInMortise(r, r.rectTenons![0]!, a, a.mortises![0]!)).toBe(false);
+    expect(mortiseJoints(doc)).toHaveLength(0);
+  });
+  it('throughRelation: flush, proud, short; null for a blind seat and for an unseated tenon', () => {
+    expect(rel(1.5)).toEqual({ kind: 'flush' });
+    expect(rel(1.75)).toEqual({ kind: 'proud', by: 0.25 });
+    expect(rel(1)).toEqual({ kind: 'short', by: 0.5 });
+    expect(throughRelation(plainWith([mA], [mB]), 2, 't0')).toBeNull();
+    const off = flatOf(post('Post A', -6, [{ ...tA, station: 11.5 + 1 }]), post('Post B', 6, [tB]), railOf(1.5));
+    expect(throughRelation(off, 2, 't0')).toBeNull();
+    expect(throughRelation(through(1.5), 2, 'nope')).toBeNull();
+  });
+  it('a post resized thicker across the joint (1-3/4) with L = 1.5 is seated, 1/4" short of the far face', () => {
+    expect(rel(1.5, 1.75)).toEqual({ kind: 'short', by: 0.25 });
+    const doc = through(1.5, 1.75);
+    expect(mortiseJoints(doc)).toHaveLength(2);
+    expect(throughRelationText(rel(1.5, 1.75)!, IN)).toBe('1/4" short of the far face');
+  });
+  it('the words', () => {
+    expect(throughRelationText({ kind: 'flush' }, IN)).toBe('flush');
+    expect(throughRelationText({ kind: 'proud', by: 0.25 }, IN)).toBe('proud 1/4"');
+  });
+  it('a trestle of flush through tenons on posts standing on the floor: no unsupported, no overlap', () => {
+    const doc = through(1.5);
+    expect(mortiseJoints(doc)).toHaveLength(2);
+    const bad = checks(doc).filter((c) => c.startsWith('unsupported') || c.startsWith('overlap'));
+    expect(bad).toEqual([]);
+  });
+  it('the cut list row is the same for flush and proud twins (the relation is never in rectTenonLine)', () => {
+    const lines = (len: number) => rectTenonLine(through(len).boards[2]!, railOf(len).rectTenons![0]!, IN);
+    expect(lines(1.5).replace(/1-1\/2"/g, 'L')).toBe(lines(1.75).replace(/1-3\/4"/g, 'L'));
+    expect(lines(1.5)).not.toMatch(/flush|proud|short/);
+    expect(lines(1.75)).not.toMatch(/flush|proud|short/);
+    const rows = (len: number) => buildCutList(through(len)).groups.flatMap((g) => g.rows).flatMap((r) => r.setup).filter((l) => l.startsWith('Tenon '));
+    for (const len of [1.5, 1.75]) {
+      expect(rows(len).length).toBeGreaterThan(0);
+      expect(rows(len).join('\n')).not.toMatch(/flush|proud|short of/);
+    }
+  });
+  it('the Plans key carries the relation after the tenon text; a part with no through seat keeps its text', () => {
+    const doc = through(1.75);
+    const r = doc.boards[2]!;
+    const rels = throughRelations(doc.boards, doc.bandTypes);
+    const key = partFeatures(r, IN, doc.bandTypes, (id) => rels.get(relationKey(r.id, id))).find((f) => f.tags[0]!.includes(':tenon:t0'))!;
+    expect(key.text).toBe(`${rectTenonText(r, r.rectTenons![0]!, IN)}, proud 1/4"`);
+    expect(partFeatures(r, IN, doc.bandTypes).find((f) => f.tags[0]!.includes(':tenon:t0'))!.text).toBe(rectTenonText(r, r.rectTenons![0]!, IN));
+  });
+  it('mortiseText of a through mortise has no depth; a blind one is unchanged', () => {
+    expect(mortiseText(tA, IN)).toBe('Mortise 1/2" × 1/2", through, in the width face (max side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side');
+    expect(mortiseText(mA, IN)).toBe('Mortise 1/2" × 1/2" × 1-1/16" deep in the width face (max side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side');
   });
 });

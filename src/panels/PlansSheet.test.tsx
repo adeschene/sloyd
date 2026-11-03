@@ -15,6 +15,9 @@ import type { HoleRow, PlacedDimension } from '../document/types';
 import { boardsBounds } from '../document/geometry';
 import { worldParts } from '../document/tree';
 import { dovetailedDrawer } from '../document/jointCalloutFixtures';
+import type { Board, Definition, Mortise, RectTenon } from '../document/types';
+import { createBoard as mkBoard } from '../document/document';
+import { planRelations } from '../document/mortiseJoints';
 
 beforeEach(() => useStore.getState().replaceDocument(createDocument('Test')));
 
@@ -604,5 +607,47 @@ describe('PlansSheet Hardware table (hardware-from-holes §5, fu 406)', () => {
     expect(container.querySelector('.plans-hardware')).toBeNull();
     expect(screen.queryByRole('region', { name: 'Hardware' })).toBeNull();
     expect(createHash('sha256').update(container.innerHTML).digest('hex')).toBe('ed7e03c1d56070da8c5a1fb5b1d5bb53ac0c44d6f0d8379b1c58fdb1bd55f528');
+  });
+});
+
+describe('the Plans key: a through tenon\'s relation words (through-tenons spec §7.3)', () => {
+  const thr: Mortise = { id: 'm', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 11.5, acrossFrom: 'min', inset: 0.75, long: 0.5, short: 0.5, through: true };
+  const tenon = (len: number): RectTenon => ({ id: 't0', end: 'min', length: len, width: 0.5, widthFrom: 'min', widthInset: 1.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.125 });
+  const postA = (width = 1.5, z = 0): Board => mkBoard({ id: z ? 'pz' : 'pa', name: 'Post A', posture: 'upright', length: 30, width, thickness: 1.5, position: [-5.25 - width, 0, z - 0.75], mortises: [thr] });
+  const rail = (len: number, id = 'r'): Board => mkBoard({ id, name: 'Rail', posture: 'on-edge', rotation: 0, length: 10.5 + len, width: 3, thickness: 0.75, position: [-5.25 - len, 10, -0.375], rectTenons: [tenon(len)] });
+  const keyText = () => screen.queryAllByRole('listitem').map((l) => l.textContent ?? '').filter((t) => t.includes('Tenon '));
+
+  it('a root-level stretcher: the key line ends with the relation', () => {
+    act(() => useStore.getState().replaceDocument({ ...createDocument('T'), boards: [postA(), rail(1.75)] }));
+    render(<PlansSheet onClose={() => {}} />);
+    expect(keyText().some((t) => t.includes(', proud 1/4"'))).toBe(true);
+  });
+
+  it('a stretcher stored in an assembly whose post is OUTSIDE it: the assembly\'s key still carries the relation', () => {
+    const def: Definition = { id: 'dr', boards: [rail(1.75)], instances: [], hardware: [] };
+    act(() => useStore.getState().replaceDocument({ ...createDocument('T'), boards: [postA()],
+      instances: [{ id: 'i1', name: 'Rail unit', definition: 'dr', position: [0, 0, 0], rotation: 0 }], definitions: [def] }));
+    render(<PlansSheet onClose={() => {}} />);
+    expect(keyText().some((t) => t.includes(', proud 1/4"'))).toBe(true);
+  });
+
+  it('two copies of an assembly, one unseated: no relation words', () => {
+    const def: Definition = { id: 'dr', boards: [rail(1.75)], instances: [], hardware: [] };
+    act(() => useStore.getState().replaceDocument({ ...createDocument('T'), boards: [postA()],
+      instances: [{ id: 'i1', name: 'Rail unit', definition: 'dr', position: [0, 0, 0], rotation: 0 },
+        { id: 'i2', name: 'Rail unit (1)', definition: 'dr', position: [0, 0, 40], rotation: 0 }], definitions: [def] }));
+    render(<PlansSheet onClose={() => {}} />);
+    expect(keyText().length).toBeGreaterThan(0);
+    expect(keyText().join('\n')).not.toMatch(/proud|flush|short of/);
+  });
+
+  it('two copies seated in different relations (a thicker second post): planRelations says nothing; one relation for equal copies', () => {
+    const def: Definition = { id: 'dr', boards: [rail(1.5)], instances: [], hardware: [] };
+    const base = { ...createDocument('T'), definitions: [def] };
+    const inst = (id: string, z: number) => ({ id, name: id, definition: 'dr', position: [0, 0, z] as [number, number, number], rotation: 0 as const });
+    const dr = (d: typeof base) => planRelations(d, def)('r', 't0');
+    const posts = (w2: number) => [postA(), { ...postA(w2, 40), id: 'pz' }];
+    expect(dr({ ...base, boards: posts(1.75), instances: [inst('i1', 0), inst('i2', 40)] })).toBeUndefined();
+    expect(dr({ ...base, boards: posts(1.5), instances: [inst('i1', 0), inst('i2', 40)] })).toEqual({ kind: 'flush' });
   });
 });

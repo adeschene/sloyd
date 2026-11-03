@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
-import { createBoard, createDocument, worldParts } from '../document/document';
+import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import type { Board, Dovetail, HoleRow, Mortise, RectTenon, SloydDocument } from '../document/document';
 import { mortisesOf } from '../document/mortises';
 import { rectTenonFaults, rectTenonsOf } from '../document/rectTenons';
@@ -119,6 +119,25 @@ describe('updateMortise (spec §4)', () => {
     expect(now.twist).toBe(cur.twist);
     expect(s().past.length).toBe(1);
   });
+
+  it('final review item 6: an edited tilted mortise keeps the canonical key order, a freshly loaded one\'s (blind and through)', () => {
+    setup(tenonStoolDocument());
+    const leg = worldParts(s().doc).find((b) => b.name === 'Front right')!;
+    const cur = mortisesOf(leg).find((m) => m.tiltAlong !== undefined && m.tiltAcross !== undefined && m.twist !== undefined)!;
+    const keysNow = () => {
+      const m = mortisesOf(worldParts(s().doc).find((b) => b.id === leg.id)!).find((x) => x.id === cur.id)!;
+      const loaded = mortisesOf(worldParts(migrateDocument(JSON.parse(JSON.stringify(s().doc)))).find((b) => b.id === leg.id)!).find((x) => x.id === cur.id)!;
+      return [Object.keys(m), Object.keys(loaded)];
+    };
+    expect(s().updateMortise(leg.id, cur.id, { station: cur.station, inset: cur.inset, long: cur.long, short: cur.short, depth: cur.depth! + 0.01 })).toBeNull();
+    const [blind, blindLoaded] = keysNow();
+    expect(blind).toEqual(blindLoaded);
+    expect(blind).toEqual(['id', 'face', 'from', 'along', 'alongFrom', 'station', 'acrossFrom', 'inset', 'long', 'short', 'depth', 'tiltAlong', 'tiltAcross', 'twist']);
+    expect(s().updateMortise(leg.id, cur.id, { station: cur.station, inset: cur.inset, long: cur.long, short: cur.short, through: true })).toBeNull();
+    const [thru, thruLoaded] = keysNow();
+    expect(thru).toEqual(thruLoaded);
+    expect(thru).toContain('through');
+  });
 });
 
 describe('dovetail zone (spec §4; fu 506)', () => {
@@ -145,5 +164,64 @@ describe('dovetail zone (spec §4; fu 506)', () => {
     expect(s().updateMortise('p', 'm', { station: 29.5, inset: 2.5, long: 1, short: 0.25, depth: 0.25 })).not.toBeNull();
     expect(s().past.length).toBe(0);
     expect(mortisesOf(part())[0]!.station).toBe(20);
+  });
+});
+
+describe('Through (through-tenons spec §6.1)', () => {
+  const { depth: _d, ...ET } = E;
+  const MT = { ...ET, face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', acrossFrom: 'min' } as const;
+
+  it('addMortise with through stores `through: true` and no depth key (the input depth is ignored)', () => {
+    const { depth: _dd, ...rest } = M;
+    expect(s().addMortise('p', { ...rest, through: true, depth: 0.5 })).toBeNull();
+    const m = mortisesOf(part())[0]!;
+    expect(m.through).toBe(true);
+    expect('depth' in m).toBe(false);
+    expect(s().past.length).toBe(1);
+  });
+
+  it('addMortise without through stores no through key (never false)', () => {
+    expect(s().addMortise('p', M)).toBeNull();
+    expect('through' in mortisesOf(part())[0]!).toBe(false);
+  });
+
+  it('updateMortise toggling through on stores through and drops depth; off restores the typed depth; each a single undo entry', () => {
+    setup(docOf(post({ mortises: [stored()] })));
+    expect(s().updateMortise('p', 'm', { ...E, through: true })).toBeNull();
+    let m = mortisesOf(part())[0]!;
+    expect(m.through).toBe(true);
+    expect('depth' in m).toBe(false);
+    expect(s().past.length).toBe(1);
+    expect(s().updateMortise('p', 'm', { ...E, depth: 0.5 })).toBeNull();
+    m = mortisesOf(part())[0]!;
+    expect('through' in m).toBe(false);
+    expect(m.depth).toBe(0.5);
+    expect(s().past.length).toBe(2);
+    s().undo();
+    expect(mortisesOf(part())[0]!.through).toBe(true);
+    s().undo();
+    expect(mortisesOf(part())[0]!).toEqual(stored());
+  });
+
+  it('a through mortise edit that keeps through is a no-op when nothing else changes, and moves the station otherwise', () => {
+    setup(docOf(post({ mortises: [{ id: 'm', ...MT, through: true }] })));
+    expect(s().updateMortise('p', 'm', { ...MT, through: true })).toBeNull();
+    expect(s().past.length).toBe(0);
+    expect(s().updateMortise('p', 'm', { ...MT, station: 14, through: true })).toBeNull();
+    expect(mortisesOf(part())[0]!.station).toBe(14);
+    expect(s().past.length).toBe(1);
+  });
+
+  it('refused while exploded and while gesturing', () => {
+    setup(docOf(post({ mortises: [stored()] })));
+    useStore.setState({ explode: 0.5 });
+    expect(s().updateMortise('p', 'm', { ...E, through: true })).toBeNull();
+    expect(s().addMortise('p', { ...M, station: 5, through: true })).toBeNull();
+    useStore.setState({ explode: 0, gesturing: true });
+    expect(s().updateMortise('p', 'm', { ...E, through: true })).toBeNull();
+    expect(s().addMortise('p', { ...M, station: 5, through: true })).toBeNull();
+    useStore.setState({ gesturing: false });
+    expect(mortisesOf(part())).toEqual([stored()]);
+    expect(s().past.length).toBe(0);
   });
 });

@@ -99,6 +99,46 @@ describe('a mortised part\'s mesh is watertight (every directed edge matched, ex
     expect(mortiseTriangles).toBe(10 * board.mortises!.length);
     expect(unmatched).toBe(0);
   });
+  // A THROUGH mortise (through-tenons spec §7.2): no bottom polygon; the exit plane's face is opened by the prism as the entry's.
+  const thr = (m: Mortise): Mortise => { const { depth: _d, ...rest } = m; return { ...rest, through: true }; };
+  const throughPost = { ...post, mortises: [thr(square)] };
+  const throughLeg = { ...leg0, mortises: [thr(twisted)] };
+  const throughArch = { ...archedAlone, mortises: [thr(archMortise)] };
+  const throughCases: [string, Board][] = [
+    ['a square through mortise on a post', throughPost],
+    ['a tilted, twisted through mortise on a leaning stool leg', throughLeg],
+    ['a through mortise on a split arch', throughArch],
+    ['a through mortise and a pin row on one post', { ...busy, mortises: [thr(square), second] }],
+  ];
+  it.each(throughCases)('%s: a tunnel, watertight, no face inside the mouth on either plane', (_n, board) => {
+    for (const m of board.mortises!) expect(mortiseFaults(board, m), m.id).toEqual([]);
+    const { triangles, unmatched, mortiseTriangles } = unmatchedEdges(board);
+    expect(triangles).toBeGreaterThan(0);
+    // Four walls (two triangles each) per through mortise; a blind one adds its bottom's two.
+    const blind = board.mortises!.filter((m) => !m.through).length;
+    expect(mortiseTriangles).toBe(8 * board.mortises!.length + 2 * blind);
+    expect(unmatched).toBe(0);
+  });
+  it('a square through mortise leaves no body face triangle over either mouth (centred positions)', () => {
+    const { bodies, holes, mortises } = partGeometry(throughPost);
+    const ext = [16, 1.5, 1.5];
+    const m = mortises[0]!;
+    for (const ring of [m.mouth, m.bottom]) {
+      const a = [0, 1, 2].find((k) => ring.every((p) => p[k] === ring[0]![k]))!;
+      const lo = [0, 1, 2].map((k) => Math.min(...ring.map((p) => p[k]!)) - ext[k]! / 2);
+      const hi = [0, 1, 2].map((k) => Math.max(...ring.map((p) => p[k]!)) - ext[k]! / 2);
+      let over = 0;
+      for (const body of bodies) {
+        const p = bodyMesh(throughPost, body, holes, bodies).positions;
+        for (let t = 0; t < p.length / 9; t += 1) {
+          const c = [0, 1, 2].map((k) => (p[9 * t + k]! + p[9 * t + 3 + k]! + p[9 * t + 6 + k]!) / 3);
+          const flat = [0, 3, 6].every((o) => Math.abs(p[9 * t + o + a]! - lo[a]!) < 1e-6);
+          if (flat && [0, 1, 2].every((k) => k === a || (c[k]! > lo[k]! + 1e-6 && c[k]! < hi[k]! - 1e-6))) over += 1;
+        }
+      }
+      expect(over).toBe(0);
+    }
+  });
   it('a mortise-free part draws as it did: boxes, and no mortise mesh', () => {
     const plain = createBoard({ length: 16, width: 1.5, thickness: 1.5, posture: 'upright' });
     const { bodies, holes, mortises } = partGeometry(plain);

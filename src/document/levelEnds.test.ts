@@ -685,6 +685,17 @@ describe('mortises are carried as hole rows are (apron tenons spec §6, the cont
     expect(levelPlan({ ...releaned(), mortises: undefined, rectTenons: [RT] }, IN)).toBe("Remove Front right's tenons first, then level the ends.");
   });
 
+  it('a through mortise: another face carries and never gains a depth; one entering a length face refuses (spec §8)', () => {
+    const lv = squareStoolLegs()[0]!;
+    const half = (m: Mortise): Board => ({ ...lv, lean: { ...lv.lean!, x: lv.lean!.x * 0.5 }, mortises: [m] });
+    const { depth: _d, ...rest } = { ...MS[0]!, station: 0.5, long: 0.25 };
+    const side: Mortise = { ...rest, face: 'width', along: 'length', through: true };
+    const carried = ok(levelPlan(half(side), IN)).mortises![0]!;
+    expect(carried.through).toBe(true);
+    expect('depth' in carried).toBe(false);
+    expect(levelPlan(half({ ...side, face: 'length', along: 'width' }), IN)).toBe(LEVEL_CUTS_MORTISE);
+  });
+
   it('isLevelled judges the ends, not the rect tenon\'s refusal', () => {
     const lv = squareStoolLegs()[0]!;
     expect(isLevelled(lv, IN)).toBe(true);

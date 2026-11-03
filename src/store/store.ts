@@ -34,7 +34,7 @@ import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandM
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
-import { addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
+import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
@@ -881,7 +881,11 @@ function rectTenonHit(before: Board, after: Board, meets: string = TENON_MEETS_R
 
 /** The fields Add tenon and a tenon edit take (hand-placed tenons spec §3.1): sizes, and each section offset SIGNED, positive
  *  toward the max face, 0 centred (stored as a side flag and inset by `tenonPlace`). */
-export interface RectTenonInput { length: number; width: number; thickness: number; widthOffset: number; thicknessOffset: number }
+export interface RectTenonInput {
+  length: number; width: number; thickness: number; widthOffset: number; thicknessOffset: number;
+  /** Wedge kerfs (through-tenons spec §6.1): all three or none; ABSENT means none, so an edit that omits them removes them. */
+  wedges?: RectTenon['wedges']; wedgeDepth?: number; wedgeKerf?: number;
+}
 
 /** Add tenon's decision (fu 749: `addRectTenon` and `addRectTenonCheck` both run it, so the readout is the click's) on `doc`
  *  for a new tenon with id `id`: the grown document, the refusal sentence in `addRectTenon`'s order, or null for a stale part
@@ -905,7 +909,13 @@ function rectTenonOf(b: Board, id: string, end: RectTenon['end'], t: RectTenonIn
   if (!(Number.isFinite(t.length) && t.length > 0)) return null;
   const w = tenonPlace(t.width, t.widthOffset, b.width);
   const th = tenonPlace(t.thickness, t.thicknessOffset, b.thickness);
-  return { id, end, length: t.length, width: t.width, widthFrom: w.from, widthInset: w.inset, thickness: t.thickness, thicknessFrom: th.from, thicknessInset: th.inset };
+  return {
+    id, end, length: t.length, width: t.width, widthFrom: w.from, widthInset: w.inset, thickness: t.thickness, thicknessFrom: th.from, thicknessInset: th.inset,
+    // Each wedge key by name, only when PRESENT (never `undefined`): a wedge-free tenon is byte for byte as before.
+    ...(t.wedges !== undefined ? { wedges: t.wedges } : {}),
+    ...(t.wedgeDepth !== undefined ? { wedgeDepth: t.wedgeDepth } : {}),
+    ...(t.wedgeKerf !== undefined ? { wedgeKerf: t.wedgeKerf } : {}),
+  };
 }
 
 /**
@@ -925,9 +935,10 @@ function keepUnchangedPlacement(b: Board, cur: RectTenon, t: RectTenonInput, pla
 }
 
 /** The fields Add mortise takes (hand-placed tenons spec §4): the frame and the placement; slopes and twist are never written. */
-export type MortiseInput = Pick<Mortise, 'face' | 'from' | 'along' | 'alongFrom' | 'station' | 'acrossFrom' | 'inset' | 'long' | 'short' | 'depth'>;
-/** The fields a mortise edit takes; every other stored key is copied from the stored mortise. */
-export type MortiseEdit = Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'depth'>;
+export type MortiseInput = Pick<Mortise, 'face' | 'from' | 'along' | 'alongFrom' | 'station' | 'acrossFrom' | 'inset' | 'long' | 'short' | 'depth' | 'through'>;
+/** The fields a mortise edit takes; every other stored key is copied from the stored mortise. `through: true` makes it a
+ *  through mortise (its `depth` dropped); absent makes it blind, taking `depth` (through-tenons spec §6.1). */
+export type MortiseEdit = Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'depth' | 'through'>;
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
 const newRows = (before: readonly HoleRow[], after: readonly HoleRow[]): HoleRow[] =>
@@ -2688,7 +2699,9 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(doc0).find((b) => b.id === boardId);
       if (!board) return null;
       const added: Mortise = { id: nextId(), face: m.face, from: m.from, along: m.along, alongFrom: m.alongFrom, station: m.station,
-        acrossFrom: m.acrossFrom, inset: m.inset, long: m.long, short: m.short, depth: m.depth };
+        acrossFrom: m.acrossFrom, inset: m.inset, long: m.long, short: m.short,
+        // A through mortise stores no depth; a blind one its depth (never `undefined`, never `through: false`).
+        ...(m.through ? { through: true as const } : m.depth !== undefined ? { depth: m.depth } : {}) };
       const trial = withMortises(board, [...mortisesOf(board), added]);
       const fault = mortiseFaults(trial, added, doc0.bandTypes)[0];
       if (fault) return mortiseFaultText(fault);
@@ -2730,7 +2743,13 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(doc0).find((b) => b.id === boardId);
       const cur = board && mortisesOf(board).find((x) => x.id === mortiseId);
       if (!board || !cur) return null;
-      const next: Mortise = { ...cur, station: p.station, inset: p.inset, long: p.long, short: p.short, depth: p.depth };
+      const { depth: _d, through: _t, ...rest } = cur;
+      const merged: Mortise = { ...rest, station: p.station, inset: p.inset, long: p.long, short: p.short,
+        ...(p.through ? { through: true as const } : p.depth !== undefined ? { depth: p.depth } : {}) };
+      // Rebuilt in the canonical key order (`id`, then MORTISE_FIELDS', the loader's), so an edited tilted mortise's JSON
+      // matches a freshly loaded one's (final review item 6). Absent keys stay absent.
+      const next = Object.fromEntries((['id', ...Object.keys(MORTISE_FIELDS)] as (keyof Mortise)[])
+        .filter((k) => merged[k] !== undefined).map((k) => [k, merged[k]])) as unknown as Mortise;
       if (sameMortise(cur, next)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const trial = withMortises(board, mortisesOf(board).map((x) => (x.id === mortiseId ? next : x)));
       const fault = addedMortiseFaults(board, trial, mortiseId, doc0.bandTypes)[0];

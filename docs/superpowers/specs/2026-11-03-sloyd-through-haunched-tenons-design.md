@@ -337,3 +337,50 @@ callout (fu 714 widened); drawbore pins stay fu 711.
 Field order and labels (copy review), the kerf slab construction inside `buildBodies`, the exact flag convention of
 `haunchSide` (derived from `mortiseFrame`, pinned by mirror tests), the module home of `mortiseDepth`'s through derivation (in
 `mortises.ts`), test fixture shapes, and how the panel reveals the conditional fields.
+
+## Amended (build)
+
+Rulings and differences from the build of **chunk 1** (2026-11-03, branch `through-tenons`, commits `b802d5e8..a16bb784`; chunk 2, the haunch, is
+not built; this record follows in its own commit). **Status: awaiting the user's approval.** Each line says what was decided, why, and what it
+costs if wrong.
+
+- **TT-R1 (Tasks 1, 8): `TenonKeep.depths` was numeric in Task 1 and widened to `number | 'through'` in Task 8.** Task 6 is what gives
+  `mortiseFor` its `through` option, so Task 1 could not carry the kind; Task 1 read a through mortise's depth through `mortiseDepth` so the
+  tree compiled. *Cost if wrong:* between those two commits a Fit again on a hand-made through mortise refuses (breaks-out) instead of keeping
+  it; nothing shipped between them.
+- **TT-R2 (Task 3): `lineFaces.ts` has no through test of its own.** It reads only `inMortiseAir`, which is closed at both caps and is
+  exercised by Task 3's probe test (`snapPoints.test.ts`). *Cost if wrong:* a line-face hit inside an exit outline lands on air; the browser
+  check draws a construction line onto the post face.
+- **TT-R3 (Task 4): the Plans key's relation words are computed from the WHOLE document's world parts and mapped back to the keyed STORED
+  tenon; when that stored tenon's world copies (Definition copies, Shape users) do not all stand in the same relation (kind and `by` within
+  1e-9), or a copy is unseated, the key prints NO relation words.** The spec's rule is "only where ONE part is described"; a key line shared
+  by copies in different relations describes no one part, and an assembly trio built from its own `parts` alone loses the words of a tenon
+  whose through mortise lies outside the assembly. *Cost if wrong:* a table with one copy in a thicker post loses its proud/flush note on
+  the Plans key (Properties still shows each world part's relation).
+- **TT-R4 (Task 5): the tenon line ends `— make <n> wedges per tenon`** (spec §7.3's words, binding over the brief's shorter example).
+  *Cost if wrong:* two words; the copy review settles it.
+- **TT-R5 (Task 6): a wedged tenon that does not plan through ALWAYS refuses `MORTISE_FIT_WEDGED_BLIND(D − L)`, checked BEFORE the between
+  band; and `MORTISE_FIT_BETWEEN` / `MORTISE_FIT_WEDGED_BLIND` take NUMBERS plus `Units` and format inside `rectTenonText.ts`.** Spec §6.2
+  says a wedged tenon needs a through mortise, so "shorten it for a blind one" is never valid advice for it; and lengths become text only in
+  the one text home, so `mortiseFit.ts` stays numbers-only and takes no `→ units` edge. *Cost if wrong:* one sentence; a signature change on
+  two constants.
+- **TT-R6 (Task 7): the Wedges select starts at `None`.** A new tenon is unwedged, so Add tenon's output stays byte for byte as before;
+  choosing any count fills the kerf defaults. *Cost if wrong:* one extra pick per wedged tenon.
+- **TT-R7 (Task 1, process): Task 1's fix round (missing full-suite evidence only, no code changed) got no scoped re-review.** *Cost if
+  wrong:* none; the code it would review is the code already reviewed.
+- **TT-R8 (final review, item 1): a BLIND mortise of the receiver's at the planned THROUGH mortise's placement refuses with its own
+  sentence, `MORTISE_FIT_NOW_THROUGH`: `<part>'s tenon now runs through <receiver> — tick Through on its mortise there, or remove that
+  mortise first.`** (copy-review candidate). The placement test is `shallowerTwin`'s (frame keys equal; station, inset, long, short and
+  slopes within 1e-9), the kind ignored. A tenon fitted blind and then lengthened into the through band otherwise read as meeting another
+  mortise (fu 737's problem); ticking Through on that mortise seats it. *Cost if wrong:* one sentence; a user who wanted a second, separate
+  mortise there is told to change the first (they would meet anyway).
+- **TT-R9 (final review, item 3): Fit the apron again reuses a SEATED mortise only when its kind is the kept one.** With `keep.depths`, a
+  seated mortise whose `isThrough` disagrees with the kept depth's kind (`'through'` or a number) refuses `apronDifferentMortise`, naming the
+  leg — inv 67's "a reuse that keeps the kind, or a refusal: never a silent change of kind", made true in code. Add apron (no `depths`)
+  reuses as before. Not reachable through `apronRefitPlan` today (its found mortise and the reuse search read the same seated test), so the
+  test drives `apronPlan` with an explicit `TenonKeep`. *Cost if wrong:* a re-fit over a hand-made mortise of the other kind refuses where it
+  could have reused it; the user removes one mortise.
+- **Differences, not rulings.** Mortise to fit's receiver is the part the tenon ENTERS past its shoulder (kept wood `TOUCH` past the
+  shoulder toward the tip, so a proud tip needs no stock); Through off restores the mortise's stored blind depth (a fix after review);
+  the new controls show the store's refusals in their field; Add tenon is not disabled by an unmounted kerf field's error flag.
+- **Cost-if-wrong items 1–3, 8–9, 11 and 13 of §10 stand as built.** Chunk 1 adds no PROHIBITION.

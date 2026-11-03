@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Board, CutFrom, Dimension, Mortise, RectTenon } from '../document/document';
 import { acrossOf, displayNames, mm, worldParts } from '../document/document';
 import { useStore } from '../store/store';
+import { flatDocument } from '../document/tree';
+import { relationKey, throughRelations, type ThroughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
-import { mortiseFaults, mortisesOf } from '../document/mortises';
+import { mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon, mortiseClearance } from '../document/aprons';
 import { floorToGrid } from '../document/stretchers';
 import { snapToGrid } from '../document/geometry';
 import { endWord, faceOptionText } from '../document/holeText';
 import {
-  ADD_MORTISE, ADD_TENON, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, mortiseFitText, mortiseKept, mortiseLine,
-  rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, rectTenonShoulders, tenonEndOption, tenonOffsetLabel,
+  ADD_MORTISE, ADD_TENON, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseKept, mortiseLine,
+  rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
 } from '../document/rectTenonText';
 import { isMetric, type Units } from '../units/length';
 import { DimensionField } from './DimensionField';
@@ -22,7 +24,23 @@ const SIDES: readonly CutFrom[] = ['min', 'max'];
 const cap = (d: string) => d[0]!.toUpperCase() + d.slice(1);
 
 /** The tenon fields as the store takes them (`RectTenonInput`): sizes and two SIGNED offsets, positive toward the max face. */
-interface TenonDraft { length: number; width: number; thickness: number; widthOffset: number; thicknessOffset: number }
+interface TenonDraft {
+  length: number; width: number; thickness: number; widthOffset: number; thicknessOffset: number;
+  wedges?: RectTenon['wedges']; wedgeDepth?: number; wedgeKerf?: number;
+}
+
+/** The wedge defaults (through-tenons spec §6.1): kerf width 1/16" (2 mm), kerf depth 3/4 of the tenon's length rounded DOWN to the grid. */
+const wedgeDefaults = (length: number, units: Units) => ({
+  wedgeDepth: floorToGrid(length * 0.75, units), wedgeKerf: isMetric(units) ? mm(2) : 1 / 16,
+});
+
+/** The wedge fields all-or-none: none when `wedges` is unset (the other two dropped, the key absent), else each unset one at its default. */
+function withWedgeDefaults(d: TenonDraft, units: Units): TenonDraft {
+  const { wedges, wedgeDepth: _d, wedgeKerf: _k, ...rest } = d;
+  if (wedges === undefined) return rest;
+  const def = wedgeDefaults(d.length, units);
+  return { ...rest, wedges, wedgeDepth: d.wedgeDepth ?? def.wedgeDepth, wedgeKerf: d.wedgeKerf ?? def.wedgeKerf };
+}
 
 /** The Add tenon defaults (spec §3.1): Thickness `defaultTenon`; Width the part's width less 1/2" (12 mm), rounded DOWN to
  *  the grid; Length 1" (25 mm), at most a third of the part's length, rounded down; both offsets 0 (centred). */
@@ -50,6 +68,7 @@ function mortiseSizeDefaults(units: Units): Pick<Mortise, 'long' | 'short' | 'de
 /** The draft a stored tenon shows: its sizes and the signed offsets of its stored flags and insets (`tenonOffset`). */
 const draftOf = (b: Board, t: RectTenon): TenonDraft => ({
   length: t.length, width: t.width, thickness: t.thickness,
+  ...(t.wedges !== undefined ? { wedges: t.wedges, wedgeDepth: t.wedgeDepth, wedgeKerf: t.wedgeKerf } : {}),
   widthOffset: tenonOffset(t.width, t.widthFrom, t.widthInset, b.width),
   thicknessOffset: tenonOffset(t.thickness, t.thicknessFrom, t.thicknessInset, b.thickness),
 });
@@ -61,15 +80,20 @@ const placed = (b: Board, d: TenonDraft) => {
   return { width: d.width, widthFrom: w.from, widthInset: w.inset, thickness: d.thickness, thicknessFrom: th.from, thicknessInset: th.inset };
 };
 
-/** The five tenon fields, for the Add form and a stored tenon alike. `onCommit` returns a refusal for the field to show. */
-function TenonFields({ draft, units, commitUnchanged, onCommit, onErrorChange }: {
+const WEDGE_COUNTS = [1, 2, 3] as const;
+
+/** The tenon fields, for the Add form and a stored tenon alike (the Wedges select, and its two fields while not None). `onCommit` returns a refusal for the field to show. */
+function TenonFields({ draft, units, commitUnchanged, onCommit, onErrorChange, onRefused }: {
   draft: TenonDraft; units: Units; commitUnchanged?: boolean;
+  /** Where the Wedges select shows a refusal of its own edit (a field shows its own). */
+  onRefused?: (r: string | null) => void;
   onCommit: (patch: Partial<TenonDraft>) => string | undefined; onErrorChange?: (k: keyof TenonDraft) => (r: boolean) => void;
 }) {
   const field = (k: keyof TenonDraft, label: string, signed = false) => (
-    <DimensionField label={label} value={draft[k]} units={units} commitUnchanged={commitUnchanged} allowNegative={signed}
+    <DimensionField label={label} value={draft[k] ?? null} units={units} commitUnchanged={commitUnchanged} allowNegative={signed}
       onCommit={(v) => onCommit({ [k]: v })} onErrorChange={onErrorChange?.(k)} />
   );
+  const wedgesId = useId();
   return (
     <div className="field-grid field-grid-2">
       {field('thickness', TF.thickness)}
@@ -77,13 +101,23 @@ function TenonFields({ draft, units, commitUnchanged, onCommit, onErrorChange }:
       {field('length', TF.length)}
       {field('thicknessOffset', tenonOffsetLabel('thickness'), true)}
       {field('widthOffset', tenonOffsetLabel('width'), true)}
+      <div className="field">
+        <label htmlFor={wedgesId}>{TF.wedges}</label>
+        <select id={wedgesId} className="input" value={draft.wedges ?? 0}
+          onChange={(e) => { const n = Number(e.target.value); const r = onCommit(n === 0 ? { wedges: undefined, wedgeDepth: undefined, wedgeKerf: undefined } : { wedges: n as 1 | 2 | 3 }); onRefused?.(r ?? null); }}>
+          <option value={0}>{WEDGES_NONE}</option>
+          {WEDGE_COUNTS.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </div>
+      {draft.wedges !== undefined && field('wedgeDepth', TF.wedgeDepth)}
+      {draft.wedges !== undefined && field('wedgeKerf', TF.wedgeKerf)}
     </div>
   );
 }
 
 /** One stored tenon (every hook above every branch: AngleCuts' crash class). Edits are the store's `updateRectTenon` (the
  *  part grows or shrinks by a Length change; refused only when the edit ADDS a fault), returned to the field as its error. */
-function StoredTenon({ board, tenon, onRefused }: { board: Board; tenon: RectTenon; onRefused: (r: string | null) => void }) {
+function StoredTenon({ board, tenon, relation, onRefused }: { board: Board; tenon: RectTenon; relation: ThroughRelation | null; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
   const doc = useStore((s) => s.doc);
   const updateRectTenon = useStore((s) => s.updateRectTenon);
@@ -91,7 +125,7 @@ function StoredTenon({ board, tenon, onRefused }: { board: Board; tenon: RectTen
   const mortiseToFitCheck = useStore((s) => s.mortiseToFitCheck);
   const mortiseToFit = useStore((s) => s.mortiseToFit);
   const draft = draftOf(board, tenon);
-  const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, { ...draft, ...patch }) ?? undefined;
+  const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, withWedgeDefaults({ ...draft, ...patch }, units)) ?? undefined;
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
   const kept = useMemo(() => rectTenonFaultWords(board, tenon), [board, tenon]);
   // Mortise to fit's readout and the button's state come from the ONE decision the click runs (`mortiseToFitCheck`, controller
@@ -112,8 +146,8 @@ function StoredTenon({ board, tenon, onRefused }: { board: Board; tenon: RectTen
   return (
     <div className="cut" role="group" aria-label={`Tenon at the length ${tenon.end} end`}>
       <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
-      <p className="field-note">{rectTenonLine(board, tenon, units)}</p>
-      <TenonFields draft={draft} units={units} onCommit={attempt} />
+      <p className="field-note">{rectTenonLine(board, tenon, units)}{relation ? `, ${throughRelationText(relation, units)}` : ''}</p>
+      <TenonFields draft={draft} units={units} onCommit={attempt} onRefused={onRefused} />
       <p className="field-note">{rectTenonShoulders(board, tenon, units)}</p>
       {kept.length > 0 && <p className="field-note" role="status">{rectTenonKept(kept)}</p>}
       {fit && <p className="field-note">{fit.text}</p>}
@@ -141,11 +175,11 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
   // The drafts belong to the part they were typed for: another part retires them.
   useEffect(() => { setTyped({}); setRefused({}); }, [board.id]);
   const at = free.includes(end) ? end : free[0]!;
-  const draft = { ...tenonDefaults(board, units), ...typed };
-  const { length, width, thickness, widthOffset, thicknessOffset } = draft;
+  const draft = withWedgeDefaults({ ...tenonDefaults(board, units), ...typed }, units);
+  const { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf } = draft;
   // Recomputed per document and per draft value (never a selector returning a fresh object, inv 43's rule).
-  const check = useMemo(() => addRectTenonCheck(board.id, at, { length, width, thickness, widthOffset, thicknessOffset }),
-    [doc, board.id, at, length, width, thickness, widthOffset, thicknessOffset, addRectTenonCheck]);
+  const check = useMemo(() => addRectTenonCheck(board.id, at, { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf }),
+    [doc, board.id, at, length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, addRectTenonCheck]);
   const flag = (k: keyof TenonDraft) => (r: boolean) => setRefused((f) => (!!f[k] === r ? f : { ...f, [k]: r }));
   return (
     <div className="cut" role="group" aria-label={ADD_TENON}>
@@ -159,7 +193,7 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
         onCommit={(patch) => { setTyped((t) => ({ ...t, ...patch })); onRefused(null); return undefined; }} />
       <p className="field-note">{rectTenonShoulders(board, placed(board, draft), units)}</p>
       <p className="field-note">{check ?? rectTenonGrows(draft.length, units)}</p>
-      <button className="add-cut" disabled={check !== null || Object.values(refused).some(Boolean)}
+      <button className="add-cut" disabled={check !== null || Object.entries(refused).some(([k, r]) => r && !(draft.wedges === undefined && (k === 'wedgeDepth' || k === 'wedgeKerf')))}
         onClick={() => { const r = addRectTenon(board.id, at, draft); onRefused(r); if (r === null) setTyped({}); }}>{ADD_TENON}</button>
     </div>
   );
@@ -167,15 +201,23 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
 
 /** One stored mortise: Station, Inset and the sizes editable (`updateMortise`, refused only for what the edit ADDS), its frame,
  *  tilt and twist read-only in the bench line (`mortiseLine`, the cut list's own string), a kept fault noted, Remove. */
-function StoredMortise({ board, mortise, index }: { board: Board; mortise: Mortise; index: number }) {
+function StoredMortise({ board, mortise, index, onRefused }: { board: Board; mortise: Mortise; index: number; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
   const bandTypes = useStore((s) => s.doc.bandTypes);
   const updateMortise = useStore((s) => s.updateMortise);
   const removeMortise = useStore((s) => s.removeMortise);
   const kept = useMemo(() => mortiseFaults(board, mortise, bandTypes), [board, mortise, bandTypes]);
-  const { station, inset, long, short, depth } = mortise;
-  const attempt = (patch: Partial<Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'depth'>>) =>
-    updateMortise(board.id, mortise.id, { station, inset, long, short, depth, ...patch }) ?? undefined;
+  const { station, inset, long, short, depth, through } = mortise;
+  // The blind depth Through OFF restores (spec §6.1): the stored one, else the last typed, else the size defaults'. Never stored on a through mortise.
+  // The mortise's own blind depth is remembered while it is through (the stored one is gone then), and a typed one replaces it
+  // only once the store took it.
+  const lastBlind = useRef<number | undefined>(depth);
+  if (depth !== undefined) lastBlind.current = depth;
+  const blindDepth = lastBlind.current ?? mortiseSizeDefaults(units).depth;
+  const attempt = (patch: Partial<Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'depth'>> & { through?: boolean }) => {
+    const { through: asThrough = through === true, depth: asDepth = blindDepth, ...rest } = patch;
+    return updateMortise(board.id, mortise.id, { station, inset, long, short, ...rest, ...(asThrough ? { through: true as const } : { depth: asDepth }) }) ?? undefined;
+  };
   return (
     <div className="cut" role="group" aria-label={`Mortise ${index + 1}`}>
       <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
@@ -185,7 +227,13 @@ function StoredMortise({ board, mortise, index }: { board: Board; mortise: Morti
         <DimensionField label={MF.inset} value={inset} min={0} units={units} onCommit={(v) => attempt({ inset: v })} />
         <DimensionField label={MF.long} value={long} units={units} onCommit={(v) => attempt({ long: v })} />
         <DimensionField label={MF.short} value={short} units={units} onCommit={(v) => attempt({ short: v })} />
-        <DimensionField label={MF.depth} value={depth} units={units} onCommit={(v) => attempt({ depth: v })} />
+        <DimensionField label={MF.depth} value={through ? mortiseDepth(board, mortise) : depth ?? null} units={units} disabled={through === true}
+          onCommit={(v) => { const r = attempt({ depth: v }); if (r === undefined) lastBlind.current = v; return r; }} />
+        <div className="field">
+          <label htmlFor={`mortise-through-${mortise.id}`}>{MF.through}</label>
+          <input id={`mortise-through-${mortise.id}`} type="checkbox" checked={through === true}
+            onChange={(e) => onRefused(attempt({ through: e.target.checked }) ?? null)} />
+        </div>
       </div>
       <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
     </div>
@@ -206,8 +254,9 @@ function AddMortise({ board, onRefused }: { board: Board; onRefused: (r: string 
   const [frame, setFrame] = useState<Frame>(FRAME0);
   const [typed, setTyped] = useState<Partial<MortiseDraft>>({});
   const [refused, setRefused] = useState<Partial<Record<keyof MortiseDraft, boolean>>>({});
+  const [through, setThrough] = useState(false);
   // Every draft, the frame included, belongs to the part it was chosen for: another part retires it.
-  useEffect(() => { setFrame(FRAME0); setTyped({}); setRefused({}); }, [board.id]);
+  useEffect(() => { setFrame(FRAME0); setTyped({}); setRefused({}); setThrough(false); }, [board.id]);
   const across = acrossOf(frame);
   const draft: MortiseDraft = { station: board[frame.along] / 2, inset: board[across] / 2, ...mortiseSizeDefaults(units), ...typed };
   const set = (patch: Partial<Frame>) => {
@@ -223,8 +272,10 @@ function AddMortise({ board, onRefused }: { board: Board; onRefused: (r: string 
   const flag = (k: keyof MortiseDraft) => (r: boolean) => setRefused((f) => (!!f[k] === r ? f : { ...f, [k]: r }));
   const id = (k: string) => `mortise-${k}-${board.id}`;
   const dim = (k: keyof MortiseDraft, min?: number) => (
-    <DimensionField label={MF[k]} value={draft[k]} units={units} commitUnchanged min={min} onCommit={commit(k)} onErrorChange={flag(k)} />
+    <DimensionField label={MF[k]} value={draft[k] ?? null} units={units} commitUnchanged min={min} onCommit={commit(k)} onErrorChange={flag(k)} />
   );
+  // A new mortise is square to its face, so a through one is as deep as the part is along the face's dimension.
+  const throughDepth = board[frame.face];
   return (
     <div className="cut" role="group" aria-label={ADD_MORTISE}>
       <div className="field-grid field-grid-2">
@@ -259,10 +310,20 @@ function AddMortise({ board, onRefused }: { board: Board; onRefused: (r: string 
         {dim('inset', 0)}
         {dim('long')}
         {dim('short')}
-        {dim('depth')}
+        {through
+          ? <DimensionField label={MF.depth} value={throughDepth} units={units} disabled onCommit={() => undefined} />
+          : dim('depth')}
+        <div className="field">
+          <label htmlFor={id('through')}>{MF.through}</label>
+          <input id={id('through')} type="checkbox" checked={through} onChange={(e) => { setThrough(e.target.checked); onRefused(null); }} />
+        </div>
       </div>
-      <button className="add-cut" disabled={Object.values(refused).some(Boolean)}
-        onClick={() => { const r = addMortise(board.id, { ...frame, ...draft }); onRefused(r); if (r === null) setTyped({}); }}>{ADD_MORTISE}</button>
+      <button className="add-cut" disabled={Object.entries(refused).some(([k, r]) => r && !(through && k === 'depth'))}
+        onClick={() => {
+          const { depth, ...rest } = draft;
+          const r = addMortise(board.id, { ...frame, ...rest, ...(through ? { through: true as const } : { depth }) });
+          onRefused(r); if (r === null) { setTyped({}); setThrough(false); }
+        }}>{ADD_MORTISE}</button>
     </div>
   );
 }
@@ -284,14 +345,18 @@ export function RectTenons({ board }: { board: Board }) {
   // leaves the part object untouched, so its own alert stays.
   useEffect(() => { setTenonError(null); setMortiseError(null); }, [board]);
   const free = ENDS.some((e) => !rectTenonAt(board, e));
+  // Where each tenon ends in a through mortise it is seated in (spec §7.3): this line and the Plans key only, never the cut
+  // list. Computed ONCE per document here (a part with no tenon computes nothing), not per StoredTenon.
+  const doc = useStore((s) => s.doc);
+  const relations = useMemo(() => (tenons.length === 0 ? null : throughRelations(flatDocument(doc).boards, doc.bandTypes)), [doc, tenons.length]);
   return (
     <>
       <h3>Tenons{tenons.length > 0 && <span className="h3-count"> · {tenons.length}</span>}</h3>
-      {tenons.map((t) => <StoredTenon key={t.id} board={board} tenon={t} onRefused={setTenonError} />)}
+      {tenons.map((t) => <StoredTenon key={t.id} board={board} tenon={t} relation={relations?.get(relationKey(board.id, t.id)) ?? null} onRefused={setTenonError} />)}
       {free && <AddTenon board={board} onRefused={setTenonError} />}
       {tenonError && <p className="field-error" role="alert">{tenonError}</p>}
       <h3>Mortises{mortises.length > 0 && <span className="h3-count"> · {mortises.length}</span>}</h3>
-      {mortises.map((m, i) => <StoredMortise key={m.id} board={board} mortise={m} index={i} />)}
+      {mortises.map((m, i) => <StoredMortise key={m.id} board={board} mortise={m} index={i} onRefused={setMortiseError} />)}
       <AddMortise board={board} onRefused={setMortiseError} />
       {mortiseError && <p className="field-error" role="alert">{mortiseError}</p>}
     </>

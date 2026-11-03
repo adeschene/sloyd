@@ -304,8 +304,15 @@ export type { Section, SectionAxis, SectionCap } from './section';
  * `validateMortises`), a faulted well-formed one kept, ids repaired per board. Harm a v36 build would do: `validateBoard` rebuilds
  * each part field by field, so it silently drops both keys — the leg loads unmortised, the apron's stock runs past its shoulders
  * into the leg, and the next autosave loses both for good. So a v37 file must be refused by a v36 build.
+ *
+ * v38 (through-tenons spec §4, §8): a mortise may be `through: true` (and then stores NO `depth`; `mortiseDepth` derives it), and a
+ * rect tenon may carry wedge kerfs (`wedges` 1 to 3, `wedgeDepth`, `wedgeKerf`: all three or none); document-level, no step.
+ * A malformed group drops the entry, a faulted well-formed one is kept. Harm a v37 build would do: a through mortise has no
+ * `depth`, so it DROPS it as malformed (the post loads unmortised, the stretcher's tenon overlaps it, the check reports it
+ * unsupported, and the next autosave loses the mortise for good), and it drops the kerf fields silently (a wedged tenon becomes
+ * plain). So a v38 file must be refused by a v37 build.
  */
-export const CURRENT_VERSION = 37;
+export const CURRENT_VERSION = 38;
 
 export class DocumentError extends Error {
   /**
@@ -694,7 +701,8 @@ function validateDovetails(raw: unknown): Dovetail[] | undefined {
  * A part's rectangular tenons (apron tenons spec §3.1, schema 37), or undefined (no key: a part with none keeps its bytes).
  * Dropped, never clamped: not an object, an `end` other than min | max, a `widthFrom` or `thicknessFrom` other than min | max, a
  * non-finite or non-positive `length`, `width` or `thickness`, a non-finite or negative inset, and a second tenon for an end (the
- * first wins). A FAULTED but well-formed tenon (too long, too wide) is KEPT. Ids are scoped to this board (invariant 33).
+ * first wins), and a wedge group that is partial or malformed (`wedges` not 1, 2 or 3; `wedgeDepth` or `wedgeKerf` not positive).
+ * A FAULTED but well-formed tenon (too long, too wide, a kerf deeper than the tenon) is KEPT. Ids are scoped to this board (invariant 33).
  * Rebuilt field by field, in canonical order (`withRectTenons`).
  */
 function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | undefined {
@@ -709,11 +717,15 @@ function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | unde
     const t = item as Record<string, unknown>;
     if (!side(t.end) || !side(t.widthFrom) || !side(t.thicknessFrom)) continue;
     if (!positive(t.length) || !positive(t.width) || !positive(t.thickness) || !inset(t.widthInset) || !inset(t.thicknessInset)) continue;
+    // Wedge kerfs (schema 38): all three or none; a partial or malformed group drops the entry.
+    const wedgeKeys = [t.wedges, t.wedgeDepth, t.wedgeKerf].filter((v) => v !== undefined).length;
+    if (wedgeKeys !== 0 && (wedgeKeys !== 3 || !(t.wedges === 1 || t.wedges === 2 || t.wedges === 3) || !positive(t.wedgeDepth) || !positive(t.wedgeKerf))) continue;
     if (ends.has(t.end)) continue;
     ends.add(t.end);
     out.push({
       id: takeId(t.id, seen), end: t.end, length: t.length, width: t.width, widthFrom: t.widthFrom, widthInset: t.widthInset,
       thickness: t.thickness, thicknessFrom: t.thicknessFrom, thicknessInset: t.thicknessInset,
+      ...(wedgeKeys === 3 ? { wedges: t.wedges as 1 | 2 | 3, wedgeDepth: t.wedgeDepth as number, wedgeKerf: t.wedgeKerf as number } : {}),
     });
   }
   return out.length ? withRectTenons({} as Pick<Board, 'rectTenons'>, out).rectTenons : undefined;
@@ -722,7 +734,7 @@ function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | unde
 /**
  * A part's mortises (apron tenons spec §3.3, schema 37), or undefined (no key). Dropped, never clamped: not an object, a `face`
  * or `along` that is not a dimension or the two equal, a flag that is not min | max, a non-finite or negative `station` or
- * `inset`, a non-finite or non-positive `long`, `short` or `depth`, and a `tiltAlong`, `tiltAcross` or `twist` that is present
+ * `inset`, a non-finite or non-positive `long`, `short` or `depth`, a `through` that is not `true` or that comes with a `depth` (a blind one needs a positive `depth`), and a `tiltAlong`, `tiltAcross` or `twist` that is present
  * and not a finite non-zero number (a stored zero is never written). A FAULTED but well-formed mortise (a tilt past 45 degrees,
  * a section too big for the face) is KEPT. Ids are scoped to this board (invariant 33). Stored order.
  */
@@ -741,11 +753,14 @@ function validateMortises(raw: unknown): Mortise[] | undefined {
     const along = m.along as Dimension;
     if (!VALID_DIMENSIONS.includes(face) || !VALID_DIMENSIONS.includes(along) || face === along) continue;
     if (!side(m.from) || !side(m.alongFrom) || !side(m.acrossFrom)) continue;
-    if (!nonNeg(m.station) || !nonNeg(m.inset) || !positive(m.long) || !positive(m.short) || !positive(m.depth)) continue;
+    if (!nonNeg(m.station) || !nonNeg(m.inset) || !positive(m.long) || !positive(m.short)) continue;
+    // Through (schema 38): `true` with NO depth, or absent with a positive one; anything else drops the entry.
+    if (m.through !== undefined ? m.through !== true || m.depth !== undefined : !positive(m.depth)) continue;
     if ((m.tiltAlong !== undefined && !slope(m.tiltAlong)) || (m.tiltAcross !== undefined && !slope(m.tiltAcross)) || (m.twist !== undefined && !slope(m.twist))) continue;
     out.push({
       id: takeId(m.id, seen), face, from: m.from, along, alongFrom: m.alongFrom, station: m.station, acrossFrom: m.acrossFrom,
-      inset: m.inset, long: m.long, short: m.short, depth: m.depth,
+      inset: m.inset, long: m.long, short: m.short,
+      ...(m.through === true ? { through: true as const } : { depth: m.depth as number }),
       ...(m.tiltAlong !== undefined ? { tiltAlong: m.tiltAlong as number } : {}),
       ...(m.tiltAcross !== undefined ? { tiltAcross: m.tiltAcross as number } : {}),
       ...(m.twist !== undefined ? { twist: m.twist as number } : {}),

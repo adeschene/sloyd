@@ -310,6 +310,11 @@ export interface RectTenon {
   thickness: number;
   thicknessFrom: CutFrom;
   thicknessInset: number;
+  /** Wedge kerfs (through-tenons spec §4.2, schema 38): `wedges` kerfs (1 to 3) cut `wedgeDepth` back from the tip, each
+   *  `wedgeKerf` wide. All three keys or none. */
+  wedges?: 1 | 2 | 3;
+  wedgeDepth?: number;
+  wedgeKerf?: number;
 }
 
 /**
@@ -328,7 +333,10 @@ export interface Mortise {
   inset: number;
   long: number;
   short: number;
-  depth: number;
+  /** Blind mortises only: a positive depth. A THROUGH mortise stores none (`mortiseDepth` derives it). */
+  depth?: number;
+  /** Present (and `true`) only on a through mortise (schema 38): it runs to the opposite face. Never `false`. */
+  through?: true;
   tiltAlong?: number;
   tiltAcross?: number;
   twist?: number;

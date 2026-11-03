@@ -1,4 +1,5 @@
 import { memo, useId, useMemo } from 'react';
+import type { ThroughRelation } from '../document/mortiseJoints';
 import type { AnyLine, BandType, Board, PlacedDimension, SloydDocument } from '../document/types';
 import { worldParts } from '../document/tree';
 import { drawView, FRONT, ISO, SIDE, TOP, type Drawing, type P2, type Seg2, type View } from '../document/drawing';
@@ -301,8 +302,10 @@ export function trioScale(parts: readonly Board[], bandTypes: readonly BandType[
 /** Front, side and plan of `parts`, third-angle, one scale, dimensioned (spec §5.2), and, when `keyed`, the features of
  *  those parts as lettered tags with a key list (feature callouts spec §4). Memoised on its props (fu 263): a tick of the
  *  sheet's Explode slider re-renders the sheet, never these — so `keyed` must be a stable set. */
-export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, section, bandTypes = NO_BAND_TYPES, lines, placed }: {
+export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, section, bandTypes = NO_BAND_TYPES, lines, placed, relationOf }: {
   parts: readonly Board[]; units: Units; label: string; keyed?: ReadonlySet<string>; section?: Section | null;
+  /** The key's through-tenon relation lookup (`planRelations`; stable per document), absent: no relation words. */
+  relationOf?: (partId: string, tenonId: string) => ThroughRelation | undefined;
   /** The project's band types (`doc.bandTypes`): glue lines and band keys (edge banding chunk 2). */
   bandTypes?: readonly BandType[];
   /** The project's construction lines, when the sheet's box is ticked; absent or empty draws exactly as before. Keep it a stable array (the memo). */
@@ -332,7 +335,8 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
   const drawn = [draw(top, lay.top), draw(front, lay.front, fit.frontH, fit.frontV), draw(side, lay.side, fit.sideH)];
   const marked = section ? (markedView(section) === 'top' ? { x: top, at: lay.top } : { x: front, at: lay.front }) : null;
   const line = section && marked ? cuttingLine(section, marked.x.view, marked.x.d) : null;
-  const features = useMemo(() => (keyed ? parts.filter((b) => keyed.has(b.id)).flatMap((b) => partFeatures(b, units, bandTypes)) : []), [parts, units, keyed, bandTypes]);
+  const features = useMemo(() => (keyed ? parts.filter((b) => keyed.has(b.id)).flatMap((b) => partFeatures(b, units, bandTypes,
+    relationOf && ((id) => relationOf(b.id, id)))) : []), [parts, units, keyed, bandTypes, relationOf]);
   // `lay` is a pure function of `views` and `fit`.
   const keys = useMemo(() => planKeys(features,
     [{ view: TOP, d: top.d, at: lay.top }, { view: FRONT, d: front.d, at: lay.front }, { view: SIDE, d: side.d, at: lay.side }],

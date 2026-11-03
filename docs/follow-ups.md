@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Owed to the user, not code:** by eye — hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list; the browser run passed 9/9 and 737 closed, 2026-11-03); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
+- **Owed to the user, not code:** by eye — through and wedged tenons (`docs/browser-verification-through-tenons.md`'s by-eye list; chunk 1 merged-pending, not deployed; copy review fu 756); hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list; the browser run passed 9/9 and 737 closed, 2026-11-03); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
   (Brave, metric), 402(2), joint callouts; joint callouts' corner tags (638); lipped fronts by eye (644); uneven corners' Plans tags (654, deferred to the user's Plans refining session); joints on featured parts' copy review (659); apron tenons' by-eye items (`docs/browser-verification-apron-tenons.md`); hardware links' Plans table, a real print (`docs/browser-verification-hardware-links.md`; latent fixes shared its CSS with the cut list's, so the same print covers `docs/browser-verification-latent-fixes.md`); paid runs 172, 177. 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
@@ -37,7 +37,7 @@ Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-lin
 
 - **Feature-sized (need a spec):** 265 (schema bump; 253 closed 2026-10-31, shipped as placed dimensions, schema 33); 257, 268, 270, 271, 274; 405, 407 (hardware); 665–667 (hardware links; ask first); angle cuts
   275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480 (closed 2026-11-02 for dowelled plumb aprons, merged `99e4c3c4`), 481; aprons 674, 675, 679, 680 (ask first; 673 closed 2026-11-02 for plumb tenoned aprons, merged `5e5d88f7`, deployed); apron tenons 707, 709–711, 713, 714, 717, 718, 721 (narrowed 2026-11-03), 722 (ask first; 712 closed 2026-11-03, deployed `c772d815`); hand-placed tenons 738, 739, 740 (ask first); round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
-  dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 38 now: 37 went to apron tenons; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
+  through and wedged tenons (fu 710 narrowed 2026-11-03: through + kerfs done; flare 750, wedges as parts 751, grain note 752, fox wedging 753, through round tenon 754, Add apron Through 755; copy review 756; hygiene 757; fu 714 widened); dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 38 now: 37 went to apron tenons; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
 
 By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial), Lipped fronts (fu 644), Uneven corners (fu 654, the Plans half only, deferred to a Plans refining session), Hardware links (a Plans print).
 
@@ -8428,6 +8428,7 @@ the user's strips instead of deriving them. Costs schema 30 (a build at 29 drops
 **Status:** open (ask first); 2026-10-29: counterbores takes schema 30, so a stored glue-up would now cost schema 31 (construction lines then took 31: schema 33 now) (the harm argument is the same, against a build at 30).
 **Status:** open (ask first); 2026-11-01: oblique lines took 32, placed dimensions 33 and lipped fronts (fu 516) 34, so a stored glue-up would now cost schema 35 (the harm argument the same, against a build at 34).
 **Status:** open (ask first); 2026-11-01: uneven corners (fu 485) took 35, so a stored glue-up would now cost schema 36 (the harm argument the same, against a build at 35).
+**Status:** open (ask first); 2026-11-03: apron tenons took 37 and through and wedged tenons (chunk 1, merged-pending) take 38, so a stored glue-up would now cost schema 39 (the harm argument the same, against a build at 38; a chunk-2 haunch would take the next free number at its deploy).
 
 **557. Glue-ups: typed allowances (spec §9).** `GLUE_WIDTH_ALLOWANCE` (1/8") and `GLUE_LENGTH_ALLOWANCE` (1") are constants; a shop
 setting or the document's `stock` would make them typed (a metric shop may want 3 mm and 25 mm).
@@ -9545,6 +9546,7 @@ is not weakened. A second, shorter section on the tenon and a stepped mortise.
 **710. Through and wedged tenons (spec §2, §11).** v1's mortise is blind (`depth` along the axis from the face; a zero skin is
 `breaks-out`). A through mortise, a tenon past the far face, and wedge kerfs.
 **Status:** open (feature-sized; ask first).
+**Status:** NARROWED 2026-11-03 (branch `through-tenons`, chunk 1, schema 38; merged-pending, NOT deployed; spec `2026-11-03-sloyd-through-haunched-tenons-design.md`, its *Amended (build)* TT-R1–R7 awaiting approval): through mortises (`Mortise.through?`, `mortiseDepth`), flush/proud/short tenons seated in them, and wedge kerfs (`RectTenon.wedges` and kin) are DONE (inv 67). Open: the flare (fu 750); the haunch is chunk 2 (not built).
 
 **711. Drawbore pins (spec §2, §11).** A pin bore across the leg and tenon, offset to pull the shoulder tight; a hole row through two parts
 (fu 666's fraction question applies to counting the pin).
@@ -9565,6 +9567,7 @@ side).
 **714. A Plans callout for a mortise-and-tenon joint (spec §2, §11; fu 457's kind).** The Plans key carries the tenon and mortise lines
 (`partFeatures`, `jointFeatures`); a joint callout naming the joint, as round tenons, dovetails and box joints have, is not built.
 **Status:** open (feature; ask first).
+**Status:** WIDENED 2026-11-03 (through-tenons chunk 1): a callout would also name a through or wedged joint (flush/proud/short and the kerf count); today those words ride on the tenon's key line only (Properties and the Plans key, never the cut list; inv 67). Still open (ask first).
 
 **715. Mortise volume in weight (spec §5.3, §11).** Weight ignores a mortise as it ignores holes (inv 63): an over-count of the pocket,
 about 0.1 in³ each on the stool.
@@ -9816,3 +9819,68 @@ square shoulders; clear the lean first.`, nothing changed). Mortise to fit avoid
 tenon's readout should take the click's refusal the same way (fu 744 is the same class for a too-wide section).
 **Status:** CLOSED 2026-11-03: `addRectTenonCheck` (`planAddRectTenon`, the click's own decision on a trial id) drives the Add form's
 note and disabled state; tested per refusal (`rectTenonActions.test.ts`) and in the panel, each mutation-confirmed (spec HT-R18).
+
+**750. Flared through mortises (through-tenons spec §10 item 2, §11).** v1 wedges spread a tenon in a STRAIGHT through mortise; the textbook
+joint flares the exit mouth so the wedged tenon locks. A `flare` on `Mortise` (an exit mouth wider than the entry, along the long edge), its
+faults, mesh and drawing.
+**Status:** open (feature-sized; ask first).
+
+**751. Wedges as cut-list parts (spec §10 item 9, §11).** The tenon line says `make 2 wedges per tenon`; the wedges are not parts, so they are
+not in the cut list's rows, Buying or weight (negligible). Making them parts needs a stock and a size per wedge.
+**Status:** open (feature; ask first).
+
+**752. A grain note when wedges spread across the receiver's grain (spec §4.2, §11).** The kerfs run along the tenon's width so the wedges press
+the mortise's end-grain walls on a plumb leg; on a part where that direction is ACROSS the receiver's grain the wedges risk a split. A
+readout note, not a refusal.
+**Status:** open (small; ask first).
+
+**753. Fox wedging (spec §11).** A blind mortise whose wedges are driven as the tenon seats (a flared BLIND mortise, wedges loose in the
+bottom). v1 refuses a wedged tenon that does not plan through (`MORTISE_FIT_WEDGED_BLIND`).
+**Status:** open (feature; ask first).
+
+**754. A through round tenon (spec §11).** A round tenon in a through socket (wedged or proud); `roundTenons.ts` and `tenonJoints.ts` are
+blind-only (inv 58).
+**Status:** open (feature; ask first).
+
+**755. Add apron `Through` (spec §11).** Add apron's `Mortise and tenon` joint makes blind mortises; a `Through` option (and kerfs) would put
+a through mortise in each leg. Fit the apron again already KEEPS a hand-made through mortise and kerfs (`TenonKeep.depths: number |
+'through'`, TT-R1), so only the planner's own option is missing.
+**Status:** open (feature; ask first).
+
+**756. Through and wedged tenons copy review (for the user).** Every new string, the builder's calls unless the spec quoted them (§7.3 quoted
+the kerf line and the `Mortise … through` line):
+(1) **the tenon line** (`rectTenonText.ts` `rectTenonLine`): `…, 2 wedge kerfs 3/4" deep, 1/16" kerf — make 2 wedges per tenon` (singular
+`wedge kerf` / `wedge` for one), and the mitred-tip order `… make 2 wedges; shoulders at the end-cut angle` (TT-R4);
+(2) **the mortise line**: `Mortise 1/2 × 2-1/2, through, in the …` (no depth);
+(3) **the relation words** (`throughRelationText`): `flush`, `proud <by>`, `<by> short of the far face`, on the Properties tenon line and
+the Plans key line only;
+(4) **the Mortise to fit sentences**: `MORTISE_FIT_BETWEEN` (`<part>'s tenon stops <x> short of <receiver>'s far face: lengthen it by that
+for a through tenon, or shorten it by <y> for a blind one.`), `MORTISE_FIT_WEDGED_BLIND` (`<part>'s wedged tenon needs a through mortise:
+lengthen it by <x>.`), `MORTISE_FIT_NOW_THROUGH` (`<part>'s tenon now runs through <receiver> — tick Through on its mortise there, or
+remove that mortise first.`; final review, TT-R8), the ready readout (`Cuts a <short> × <long> through mortise …`);
+(5) **the fault sentence** for `'wedges'`: `The wedge kerfs must be 1 to 3, each with a width, shallower than the tenon is long, and leave wood
+between them and at both edges.`;
+(6) **the panel labels** (`TENON_FIELDS`, `MORTISE_FIELDS`): `Tenon wedges`, `Tenon kerf depth`, `Tenon kerf
+width`, `Mortise through` (the labels as shown), the Wedges select's `None` option (`WEDGES_NONE`), the Depth field reading the derived depth
+and disabled on a through mortise.
+**Status:** open (the user's review).
+
+**757. Through and wedged tenons hygiene (task reviews; record-only).** From the ledger: `aprons.ts` has a roundabout `(cond ? x : undefined) ??
+y` (about line 246), a `kept_` name and a meaningless depth passed for a through plan (about 905-909: comment it); ~~Fit again may REUSE a
+hand-made BLIND mortise a kept tenon seats in whatever the old kind (spec §6.3 says reuse unchanged; odd hand setup) and its refusal test
+likely passes with `through = false` (the blocker check runs first: mutate it or add a through-specific failing case)~~ (fixed in the final
+review's fix wave: a reuse keeps the kept kind or refuses `apronDifferentMortise`, TT-R9; the test renamed to what it covers); `levelEnds`'
+through/length refusal is unconditional (conservative); `mortises.test.ts` has an unused `_b`; the exactness test does not guard
+`e[f] = exitAt`, the tilted through test sets twist 0, the mortiseFrame and mortiseLines header comments are stale, and a through exit past
+an edge reports `off-flat` AND `breaks-out`; `grainTiling.ts` builds `exitShape` for every blind mortise (guard with `m.through`, perf
+inv 50); several tests cannot fail (the snapPoints blind control, `rectTenons.test.ts` order and identity tests, the `holeDrawing`
+directions and segment counts), only `wedgeDepth >= length` was mutated of the wedge rules, the faulted through snap path is untested,
+the kerf Fit test was never red; ~~`RectTenons.tsx` computes `flatDocument` + `mortiseJoints` per StoredTenon (compute once)~~ (fixed in Task 7), a stale kerf
+refused flag may persist briefly on None to a count, `throughRelation` has no production caller (tests only), the relation tests live in
+`mortiseJoints.test.ts` / `RectTenons.test.tsx`; the `featureKeys` doc comment is silent on the relation suffix; `document.test.ts`' byte
+test compares canonical literals (a captured 37 string would pin harder); Mortise to fit's `lengthen by` display may round to 0 at a
+project precision coarser than 1/16 (unreachable at defaults). The final review adds: the cut-list part diagram
+(`diagram.ts`, the mortises' loop, about lines 470-478) draws only a through mortise's MOUTH on its entry face's view, no exit on the
+far face (a through hole draws both).
+Final fix wave residue (re-review): `mortiseToFit` writes `{ ...plan.mortise, id }`, so a Mortise-to-fit mortise has `id` last until reload (item 6's class; `updateMortise` now rebuilds in field order); the Fit-again kind guard takes the FIRST seated mortise (`.find`) and refuses on a kind mismatch, even if a second seated mortise of the right kind existed (practically unreachable: two mortises seating one tenon meet).
+**Status:** open (hygiene; record-only).

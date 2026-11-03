@@ -3,6 +3,7 @@ import { useStore } from '../store/store';
 import { isMetric } from '../units/length';
 import { worldParts } from '../document/tree';
 import { pieceKeyed, planAssemblies } from '../document/plans';
+import { planRelations } from '../document/mortiseJoints';
 import { hardwareTotals, hardwareUseText } from '../document/hardware';
 import { isAnyLine } from '../document/types';
 import { EXPLODE_SPREAD } from '../document/explode';
@@ -28,6 +29,8 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
   const hardware = hardwareTotals(doc); // memoised per document object by hardwareTotals itself, as CutList reads it
   const assemblies = useMemo(() => planAssemblies(doc), [doc]);
   // Stable across the slider's ticks, so PlanTrio's memo holds (fu 263).
+  const pieceRelations = useMemo(() => planRelations(doc, null), [doc]);
+  const assemblyRelations = useMemo(() => new Map(assemblies.map((a) => [a.definition, planRelations(doc, doc.definitions.find((d) => d.id === a.definition)!)] as const)), [doc, assemblies]);
   const pieceKeys = useMemo(() => pieceKeyed(doc, assemblies), [doc, assemblies]);
   const [showLines, setShowLines] = useState(false);
   const allLines = useMemo(() => doc.guides.filter(isAnyLine), [doc.guides]);
@@ -81,13 +84,13 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
             </section>
             <section className="plans-section">
               <h3>{doc.name}</h3>
-              <PlanTrio parts={parts} units={doc.units} label={doc.name} keyed={pieceKeys} section={section} bandTypes={doc.bandTypes} lines={pieceLines} placed={doc.dimensions} />
+              <PlanTrio parts={parts} units={doc.units} label={doc.name} keyed={pieceKeys} section={section} bandTypes={doc.bandTypes} lines={pieceLines} placed={doc.dimensions} relationOf={pieceRelations} />
             </section>
             {section && <SectionBlock parts={parts} section={section} units={doc.units} scale={pieceScale} exploded={exploded} bandTypes={doc.bandTypes} />}
             {assemblies.map((a) => (
               <section className="plans-section" key={a.definition}>
                 <h3>{a.title}{a.copies > 1 ? ` × ${a.copies}` : ''}{mirroredNote(a.mirroredCopies)}</h3>
-                <PlanTrio parts={a.parts} units={doc.units} label={a.title} keyed={a.keyed} bandTypes={doc.bandTypes} />
+                <PlanTrio parts={a.parts} units={doc.units} label={a.title} keyed={a.keyed} bandTypes={doc.bandTypes} relationOf={assemblyRelations.get(a.definition)} />
               </section>
             ))}
             {hardware.length > 0 && (

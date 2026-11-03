@@ -348,6 +348,14 @@ export function drawsAsBox(board: Board, body: Body, holes: readonly Hole[]): bo
 }
 
 const NO_MORTISES: readonly MortiseShape[] = [];
+/** A through mortise seen from its exit: the same prism with mouth and bottom swapped, so the exit ring is read as a mouth.
+ *  Memoised per shape (identity is compared). */
+const EXIT_SHAPES = new WeakMap<MortiseShape, MortiseShape>();
+function exitShape(m: MortiseShape): MortiseShape {
+  let e = EXIT_SHAPES.get(m);
+  if (!e) { e = { ...m, mouth: m.bottom, bottom: m.mouth }; EXIT_SHAPES.set(m, e); }
+  return e;
+}
 /** The part's drawn mortises (`partGeometry`'s), or none without the key: a mortise-free part never reads the cache. */
 function mortisesOf(board: Board): readonly MortiseShape[] {
   return board.mortises && board.mortises.length > 0 ? partGeometry(board).mortises : NO_MORTISES;
@@ -725,6 +733,9 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
     const a = [0, 1, 2].find((k) => m.mouth.every((p) => p[k] === m.mouth[0][k]));
     if (a === undefined) continue;
     planeOf(a, Math.sign(m.mouth[0][a]! - m.bottom[0][a]!), m.mouth[0][a]!).mouths.push(m);
+    // A THROUGH mortise opens its exit plane likewise, as a mouth of its own: the exit ring in the mouth's slot,
+    // outward the other way. Memoised per shape, so the identity checks below hold.
+    if (m.through) planeOf(a, Math.sign(m.bottom[0][a]! - m.mouth[0][a]!), m.bottom[0][a]!).mouths.push(exitShape(m));
   }
   for (const h of clean) {
     const a = DIMENSION_ORDER.indexOf(h.axis);
@@ -749,7 +760,7 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
     // breaks-out), and its own planes are the ones it is listed on.
     if (faulted.some((h) => members.some(({ f }) => holeTouches(h, f.verts)))) continue;
     // A plane any OTHER mortise reaches (faulted, or a wall crossing it) is left to the per-face path (apron tenons spec §5.2).
-    if (mortises.length > 0 && mortises.some((m) => !pl.mouths.includes(m) && members.some(({ f }) => mortiseTouches(m, f.verts)))) continue;
+    if (mortises.length > 0 && mortises.some((m) => !pl.mouths.includes(m) && !pl.mouths.includes(exitShape(m)) && members.some(({ f }) => mortiseTouches(m, f.verts)))) continue;
     // Each ring's disc on this plane (ringDisc: a square hole's own centre and radius; a tilted bore's ellipse centre on
     // THIS plane — a through exit sits off the mouth's — and a radius holding the ellipse).
     const ts = pl.holes.map((h) => axialOffset(h, { n: members[0]!.f.n, verts: members[0]!.f.verts }));
@@ -1019,12 +1030,14 @@ function mortisedFace(f: BodyFace, reaching: readonly Hole[], mortises: readonly
   const onFace = (p: V3) => Math.abs(f.n[0]! * (p[0] - o[0]) + f.n[1]! * (p[1] - o[1]) + f.n[2]! * (p[2] - o[2])) <= HOLE_EPS;
   const ts = reaching.map((h) => axialOffset(h, f));
   const rings = reaching.map((h, i) => { const t = ts[i] ?? null; return t === null ? null : holeRing(h, t); });
-  const mouths = mortises.map((m) => (m.mouth.every(onFace) ? m.mouth as V3[] : null));
+  // A through mortise opens its EXIT plane too: the ring on this face is whichever of its mouth and exit lies on it.
+  const mouths = mortises.map((m) => (m.mouth.every(onFace) ? m.mouth as V3[] : m.through && m.bottom.every(onFace) ? m.bottom as V3[] : null));
   const discs: [V3, number][] = [
     ...reaching.map((h, i) => ringDisc(h, ts[i] ?? 0)),
-    ...mortises.map((m): [V3, number] => {
-      const c: V3 = [0, 1, 2].map((k) => (m.mouth[0][k]! + m.mouth[1][k]! + m.mouth[2][k]! + m.mouth[3][k]!) / 4) as V3;
-      return [c, Math.max(...m.mouth.map((p) => Math.hypot(p[u] - c[u], p[v] - c[v])))];
+    ...mortises.map((m, i): [V3, number] => {
+      const q = mouths[i] ?? m.mouth;
+      const c: V3 = [0, 1, 2].map((k) => (q[0][k]! + q[1][k]! + q[2][k]! + q[3][k]!) / 4) as V3;
+      return [c, Math.max(...q.map((p) => Math.hypot(p[u] - c[u], p[v] - c[v])))];
     }),
   ];
   const disjoint = discs.every(([hc, hr], i) => discs.slice(i + 1).every(([gc, gr]) =>
@@ -1346,7 +1359,8 @@ export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bo
     const clean = mortiseInStock(board, m.id, bandTypes);
     if (!clean && !planes) planes = bodies.map((b) => bodyPlanes(b.faces));
     const polys: [V3[], V3][] = [0, 1, 2, 3].map((i) => [[m.mouth[i]!, m.mouth[(i + 1) % 4]!, m.bottom[(i + 1) % 4]!, m.bottom[i]!], prism[i]!.n]);
-    polys.push([[...m.bottom], prism[5]!.n]);
+    // A THROUGH mortise has no bottom: its exit is open (the prism opens the exit plane's face as it does the entry's).
+    if (!m.through) polys.push([[...m.bottom], prism[5]!.n]);
     for (const [poly, n] of polys) {
       const fw = vecOf(n);
       if (clean) { emit(poly.map(offsetOf), fw); continue; }

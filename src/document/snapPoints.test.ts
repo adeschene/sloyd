@@ -1244,6 +1244,30 @@ describe('rect tenons: waste is air, the tenon\'s corners are offered (Task 4 re
     allOnStock(a);
     for (const x of a.rectTenons) for (const c of rectTenonCorners(a, x)) expect(offered(a, atOf(a, c), 'corner'), `${c}`).toBe(true);
   });
+  it('final review item 2: a wedge kerf is air to stockProbe, its slabs, walls and bottom wood; no tip snap in a kerf', () => {
+    const kerfed = (n: 1 | 2 | 3) => board({ length: 20, width: 4, thickness: 0.75,
+      rectTenons: [T('min'), T('max')].map((t) => ({ ...t, wedges: n, wedgeDepth: 0.75, wedgeKerf: 1 / 16 })) });
+    const one = kerfed(1);
+    expect(builtRectTenons(one)).toHaveLength(2);
+    const probe = stockProbe(one);
+    // The min tenon: section width 0.75 … 3.25, its one kerf centred at 2, the kerf bottom at length 0.75.
+    expect(probe({ length: 0.25, width: 2, thickness: 0.375 })).toBe(false);            // mid-kerf: air
+    expect(probe({ length: 19.75, width: 2, thickness: 0.375 })).toBe(false);           // the max end's kerf too
+    expect(probe({ length: 0.25, width: 1.4, thickness: 0.375 })).toBe(true);           // mid-slab: wood
+    expect(probe({ length: 0.25, width: 2 - 1 / 32, thickness: 0.375 })).toBe(true);    // the kerf wall (closed)
+    expect(probe({ length: 0.75, width: 2, thickness: 0.375 })).toBe(true);             // the kerf bottom (closed)
+    expect(probe({ length: 0.9, width: 2, thickness: 0.375 })).toBe(true);              // below the kerf: the tenon's root
+    // The tip face's lattice centre sits in the kerf with 1 or 3 kerfs (the middle one centred): not offered; with 2, on a slab.
+    for (const n of [1, 3] as const) {
+      const b = kerfed(n);
+      allOnStock(b);
+      expect(offered(b, atOf(b, [0, 2, 0.375])), `${n} kerfs`).toBe(false);
+      expect(offered(b, atOf(b, [20, 2, 0.375])), `${n} kerfs`).toBe(false);
+    }
+    const two = kerfed(2);
+    allOnStock(two);
+    expect(offered(two, atOf(two, [0, 2, 0.375]))).toBe(true);
+  });
   it('a line through the waste meets nothing; one through the tenon meets its two faces', () => {
     // World: the min tenon spans x 10 … 11, y 2.25 … 2.5, z −4.25 … −1.75.
     expect(lineFaceHits({ id: 'L', at: [10.5, 0, -4.8], axis: 'y' }, apron)).toEqual([]);
@@ -1265,5 +1289,32 @@ describe('a faulted mortise\'s mouth snaps sit on the stock (Task 4 review fix 4
     // The centre (18.75, 1.5, 3) is past the miter: not offered.
     expect(boardSnapPoints(b).some((p) => p.kind === 'face-center' && Math.abs(p.at[0] - 18.75) < 1e-9)).toBe(false);
     for (const p of mouthPts) if (p.kind === 'corner') expect(probe(fromWorld(b, p.at))).toBe(true);
+  });
+});
+
+describe('a through mortise: snap points at its exit (through-tenons spec §7.2)', () => {
+  // The blind fixture's mortise, through the 1" thickness: the mouth on the top face (y 3), the exit on the bottom (y 2).
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 7, acrossFrom: 'min' as const, inset: 2, long: 2, short: 0.5, through: true as const };
+  const b = board({ mortises: [MT] });
+  const has = (at: readonly number[], kind?: string) =>
+    boardSnapPoints(b).some((p) => (kind === undefined || p.kind === kind) && p.at.every((v, i) => Math.abs(v - at[i]!) < 1e-9));
+  it('offers the exit\'s four corners and its centre beside the mouth\'s', () => {
+    for (const x of [16, 18]) for (const z of [-3.25, -2.75]) {
+      expect(has([x, 3, z], 'corner'), `mouth ${x},${z}`).toBe(true);
+      expect(has([x, 2, z], 'corner'), `exit ${x},${z}`).toBe(true);
+    }
+    expect(has([17, 3, -3], 'face-center')).toBe(true);
+    expect(has([17, 2, -3], 'face-center')).toBe(true);
+  });
+  it('a blind mortise offers nothing on the far face', () => {
+    const blind = board({ mortises: [{ ...MT, through: undefined, depth: 0.75 } as never] });
+    expect(boardSnapPoints(blind).some((p) => p.at[1] === 2 && p.at[0] > 16 && p.at[0] < 18 && p.kind === 'face-center')).toBe(false);
+  });
+  it('the probe reads air through the whole tunnel, the exit mouth included; wood beside it', () => {
+    const probe = stockProbe(b);
+    expect(probe({ length: 7, width: 2, thickness: 0.5 })).toBe(false);
+    expect(probe({ length: 7, width: 2, thickness: 0 })).toBe(false);
+    expect(probe({ length: 7, width: 2, thickness: 1 })).toBe(false);
+    expect(probe({ length: 7, width: 3, thickness: 0 })).toBe(true);
   });
 });

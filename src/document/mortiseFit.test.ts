@@ -5,7 +5,7 @@ import { displayNames, worldParts } from './tree';
 import { mapWorld } from './treeEdit';
 import { linkByRole } from './roleLinks';
 import { checkDesign, type DesignLimits } from './designCheck';
-import { mortisesOf, withMortises } from './mortises';
+import { isThrough, mortiseDepth, mortisesOf, withMortises } from './mortises';
 import { rectTenonFaults, rectTenonsOf } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { squareStoolDocument } from './stoolFixture';
@@ -15,10 +15,11 @@ import { STRETCHER_CONTAINERS, stretcherTurnedLeg } from './stretcherText';
 import { chooseFace, slopeOf } from './lean';
 import { toWorld } from './snapPoints';
 import {
-  MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText,
+  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText,
   rectTenonFaultText,
 } from './rectTenonText';
 import { useStore } from '../store/store';
+import { snapStep } from './geometry';
 
 /** Hand-placed tenons Task 5 (spec §5): Mortise to fit. A door frame: two upright stiles 30 × 3 × 3/4 (width along world X) at
  *  x = 0 and x = 17, an on-edge rail 14 × 3 × 3/4 between them at y 10..13, grown by a centred 2 × 1/4 × 1 tenon at either end
@@ -327,3 +328,134 @@ describe('copy review fu 737: a tenon lengthened past its fitted mortise', () =>
   });
 });
 
+
+describe('Mortise to fit: through or blind from the tenon length (through spec §6.2)', () => {
+  /** A plumb post 1-1/2" thick (the tenon enters its width face, depth 1-1/2) with the rail tenoned into it, tenon length `len`. */
+  const post = (len: number, extra: Partial<RectTenon> = {}) => {
+    const boards = [stile('L', 'Left stile', 0), stile('R', 'Post', 17, { width: 1.5, thickness: 1.5 }), rail({ position: [3, 10, 0.375] })];
+    setup(docOf(...boards));
+    expect(s().addRectTenon('r', 'max', { ...F, length: len })).toBeNull();
+    if (Object.keys(extra).length > 0) {
+      setup(mapWorld(s().doc, (w) => w.map((b) => (b.id === 'r' ? { ...b, rectTenons: rectTenonsOf(b).map((t) => ({ ...t, ...extra })) } : b))));
+    }
+    useStore.setState({ past: [], future: [] });
+    return { doc: s().doc, id: tenonAt('r', 'max').id };
+  };
+  const c = 1 / 16;
+
+  it('a flush tenon plans a through mortise that seats: through true, no depth', () => {
+    const { doc, id } = post(1.5);
+    const p = planOf(doc, 'r', id);
+    expect(p.receiverId).toBe('R');
+    expect(p.mortise.through).toBe(true);
+    expect('depth' in p.mortise).toBe(false);
+    expect(mortiseFitText(p, 'Post', doc.units)).toBe('Cuts a 1/4" × 2" through mortise in Post');
+    expect(s().mortiseToFit('r', id)).toBeNull();
+    const m = mortisesOf(part('R'))[0]!;
+    expect(isThrough(m)).toBe(true);
+    expect(seatedInMortise(part('r'), tenonAt('r', 'max'), part('R'), m, s().doc.bandTypes)).toBe(true);
+  });
+
+  it('a PROUD tenon (tip outside the post) plans through and seats (was MORTISE_FIT_NO_FACE)', () => {
+    const { doc, id } = post(1.75);
+    const p = planOf(doc, 'r', id);
+    expect(p.receiverId).toBe('R');
+    expect(p.mortise.through).toBe(true);
+    expect(s().mortiseToFit('r', id)).toBeNull();
+    expect(seatedInMortise(part('r'), tenonAt('r', 'max'), part('R'), mortisesOf(part('R'))[0]!, s().doc.bandTypes)).toBe(true);
+  });
+
+  it('a proud tip reaching a THIRD part is still the post, not MORTISE_FIT_TWO; the design check reports the overlap', () => {
+    const third = createBoard({ id: 'T', name: 'Third', posture: 'upright', length: 30, width: 3, thickness: 1.5, position: [18.6, 0, 0] });
+    const boards = [stile('L', 'Left stile', 0), stile('R', 'Post', 17, { width: 1.5, thickness: 1.5 }), third, rail({ position: [3, 10, 0.375] })];
+    setup(docOf(...boards));
+    expect(s().addRectTenon('r', 'max', { ...F, length: 1.75 })).toBeNull();
+    const p = mortiseToFitPlan(s().doc, 'r', tenonAt('r', 'max').id);
+    expect(typeof p).not.toBe('string');
+    expect((p as FitPlan).receiverId).toBe('R');
+    const v = checkDesign(flatDocument(s().doc), NO_LIMITS).filter((x) => x.kind === 'overlap' && x.parts.includes('Third'));
+    expect(v.length).toBeGreaterThan(0);
+  });
+
+  it('L = 1 plans blind, depth L + c', () => {
+    const { doc, id } = post(1);
+    const p = planOf(doc, 'r', id);
+    expect(p.mortise.through).toBeUndefined();
+    expect(p.mortise.depth).toBe(1 + c);
+    expect(s().mortiseToFit('r', id)).toBeNull();
+  });
+
+  it('L between D - c and D - TOUCH refuses with both numbers (literal strings)', () => {
+    const { doc, id } = post(1.45);
+    // D = 1-1/2, L = 1.45: lengthen 0.05 -> 1/16"; shorten L + c - D + grid = 0.0125 + 1/32 -> 1/16". Metric c is larger (2 mm), so 2 mm.
+    expect(mortiseToFitPlan(doc, 'r', id)).toBe(
+      "Rail's tenon stops 1/16\" short of Post's far face: lengthen it by that for a through tenon, or shorten it by 1/16\" for a blind one.");
+    expect(MORTISE_FIT_BETWEEN('Rail', 'Post', 0.05, 0.0125 + snapStep(doc.units), doc.units)).toBe(mortiseToFitPlan(doc, 'r', id));
+  });
+
+  it('metric: BETWEEN and WEDGED_BLIND print whole mm', () => {
+    const m = post(1.45);
+    const metric = { ...m.doc, units: { display: 'metric-mm', precision: 1 } } as SloydDocument;
+    expect(mortiseToFitPlan(metric, 'r', m.id)).toBe(
+      "Rail's tenon stops 1 mm short of Post's far face: lengthen it by that for a through tenon, or shorten it by 2 mm for a blind one.");
+    const w = post(1, { wedges: 2, wedgeDepth: 0.75, wedgeKerf: 1 / 16 });
+    const wm = { ...w.doc, units: { display: 'metric-mm', precision: 1 } } as SloydDocument;
+    expect(mortiseToFitPlan(wm, 'r', w.id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 13 mm.");
+  });
+
+  it('a wedged tenon at L = 1 refuses blind, naming 1/2"', () => {
+    const { doc, id } = post(1, { wedges: 2, wedgeDepth: 0.75, wedgeKerf: 1 / 16 });
+    expect(mortiseToFitPlan(doc, 'r', id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 1/2\".");
+  });
+
+  it('a wedged tenon in the between band gets WEDGED_BLIND, never the "shorten it" advice', () => {
+    const { doc, id } = post(1.45, { wedges: 2, wedgeDepth: 1, wedgeKerf: 1 / 16 });
+    expect(mortiseToFitPlan(doc, 'r', id)).toBe(MORTISE_FIT_WEDGED_BLIND('Rail', 0.05, doc.units));
+    expect(mortiseToFitPlan(doc, 'r', id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 1/16\".");
+  });
+
+  it('final review item 1: blind fit at L = 1, lengthened into the through band, names the blind mortise; ticking Through seats it', () => {
+    const { id } = post(1);
+    expect(s().mortiseToFit('r', id)).toBeNull();
+    const m = mortisesOf(part('R'))[0]!;
+    expect(isThrough(m)).toBe(false);
+    for (const len of [1.5, 1.75]) {                                  // flush, then proud
+      expect(s().updateRectTenon('r', id, { ...F, length: len })).toBeNull();
+      expect(mortiseToFitPlan(s().doc, 'r', id)).toBe(MORTISE_FIT_NOW_THROUGH('Rail', 'Post'));
+    }
+    expect(MORTISE_FIT_NOW_THROUGH('Rail', 'Post')).toBe("Rail's tenon now runs through Post — tick Through on its mortise there, or remove that mortise first.");
+    expect(s().updateMortise('R', m.id, { station: m.station, inset: m.inset, long: m.long, short: m.short, through: true })).toBeNull();
+    const now = mortisesOf(part('R'))[0]!;
+    expect(isThrough(now)).toBe(true);
+    expect(seatedInMortise(part('r'), tenonAt('r', 'max'), part('R'), now, s().doc.bandTypes)).toBe(true);
+    expect(mortiseToFitPlan(s().doc, 'r', id)).toBe(MORTISE_FIT_DONE('Rail'));
+  });
+
+  it('a wedged flush tenon plans through', () => {
+    const { doc, id } = post(1.5, { wedges: 2, wedgeDepth: 1, wedgeKerf: 1 / 16 });
+    expect(planOf(doc, 'r', id).mortise.through).toBe(true);
+  });
+
+  it('a raked leg with a flush tenon: a tilted through mortise that seats', () => {
+    let d = addTenonApron(squareStoolDocument(), 'Front right', 'Front left');
+    const apron = worldParts(d).find((b) => b.name === 'Apron')!;
+    const t = rectTenonsOf(apron).find((x) => x.end === 'min')!;
+    const leg = worldParts(d).find((b) => mortisesOf(b).some((m) => seatedInMortise(apron, t, b, m, d.bandTypes)))!;
+    d = mapWorld(d, (w) => w.map((b) => (b.id === leg.id ? withMortises(b, []) : b)));
+    // Proud first (length 3) to read the leg's through depth D along the tilted axis, then the tenon at exactly D: flush.
+    const input = (length: number) => ({ length, width: t.width, thickness: t.thickness, widthOffset: (t.widthFrom === 'min' ? 1 : -1) * (t.widthInset + t.width / 2 - apron.width / 2),
+      thicknessOffset: (t.thicknessFrom === 'min' ? 1 : -1) * (t.thicknessInset + t.thickness / 2 - apron.thickness / 2) });
+    setup(d);
+    expect(s().updateRectTenon(apron.id, t.id, input(3))).toBeNull();
+    const proud = planOf(s().doc, apron.id, t.id);
+    expect(proud.mortise.through).toBe(true);
+    const D = mortiseDepth(part(proud.receiverId), { ...proud.mortise, id: 'x' });
+    expect(s().updateRectTenon(apron.id, t.id, input(D))).toBeNull();
+    const p = planOf(s().doc, apron.id, t.id);
+    expect(p.mortise.through).toBe(true);
+    expect(p.tilted).toBe(true);
+    expect(s().mortiseToFit(apron.id, t.id)).toBeNull();
+    const recv = part(p.receiverId);
+    expect(seatedInMortise(part(apron.id), rectTenonsOf(part(apron.id)).find((x) => x.id === t.id)!, recv, mortisesOf(recv).find(isThrough)!, s().doc.bandTypes)).toBe(true);
+  });
+});

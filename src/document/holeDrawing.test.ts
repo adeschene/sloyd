@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { DRAWING_HOLE_SEGMENTS, holeDrawingSegments, holeDrawingTagged } from './holeDrawing';
+import { DRAWING_HOLE_SEGMENTS, holeDrawingSegments, holeDrawingTagged, mortiseDrawingSegments } from './holeDrawing';
 import { partGeometry } from './bodies';
 import { camLoop } from './holes';
-import { toWorld } from './snapPoints';
+import { fromWorld, toWorld } from './snapPoints';
 import { camPart } from './camBoltFixtures';
 import { FRONT, ISO, TOP } from './drawing';
 import { chiralHoled, sameSet } from './turnFixtures';
@@ -319,5 +319,39 @@ describe('a cam pair is trimmed at the window (cam-and-bolt spec §6.1)', () => 
   });
   it("visibleOnly drops the clean pair's bolt walls and loop", () => {
     expect(rowSegs('bolt', ISO.toward, true)).toHaveLength(2 * DRAWING_HOLE_SEGMENTS);   // the two mouth rims only
+  });
+});
+
+describe('mortiseDrawingSegments: a through mortise (through-tenons spec §7.2)', () => {
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 3, long: 2, short: 0.5, depth: 1 };
+  const { depth: _d, ...rest } = MT;
+  const blind = createBoard({ id: 'mb', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [MT] });
+  const thr = createBoard({ id: 'mt', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [{ ...rest, through: true }] });
+  const key = (s: { A: readonly number[]; E: readonly number[] }) => [...s.A, ...s.E].map((v) => v.toFixed(6)).join(',');
+  const shape = partGeometry(thr).mortises[0]!;
+  const P = (p: readonly number[]) => toWorld(thr, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+  const edgesOf = (ring: readonly (readonly number[])[]) => ring.map((p, i) => { const q = ring[(i + 1) % 4]!; return { A: P(p), E: P(q) }; });
+  const has = (segs: { A: readonly number[]; E: readonly number[] }[], want: { A: readonly number[]; E: readonly number[] }) =>
+    segs.some((s) => key(s) === key(want));
+  it('a clean through mortise draws its mouth AND its exit outline when only the visible lines are asked for', () => {
+    for (const view of [TOP, ISO]) {
+      const segs = mortiseDrawingSegments(thr, view.toward, true);
+      expect(segs).toHaveLength(8);
+      for (const e of [...edgesOf(shape.mouth), ...edgesOf(shape.bottom)]) expect(has(segs, e), view.toward.join()).toBe(true);
+    }
+  });
+  it('a blind mortise\'s visible lines are its mouth alone, and its full set is unchanged: mouth, four walls, bottom', () => {
+    const segs = mortiseDrawingSegments(blind, TOP.toward, true);
+    expect(segs).toHaveLength(4);
+    expect(mortiseDrawingSegments(blind, TOP.toward)).toHaveLength(12);
+    expect(mortiseDrawingSegments(thr, TOP.toward)).toHaveLength(12);   // exit outline stands where the bottom did
+  });
+  it('a FAULTED through mortise (off the flat) still draws its exit outline, clipped to the stock', () => {
+    const bad = createBoard({ id: 'mf', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [{ ...rest, through: true, station: 19.5 }] });
+    const segs = mortiseDrawingSegments(bad, ISO.toward, true);
+    expect(segs.length).toBeGreaterThan(0);
+    const exits = partGeometry(bad).mortises[0]!.bottom;
+    const exitT = exits[0]![2];
+    expect(segs.some((s) => [s.A, s.E].every((p) => Math.abs(fromWorld(bad, p).thickness - exitT) < 1e-9))).toBe(true);
   });
 });
