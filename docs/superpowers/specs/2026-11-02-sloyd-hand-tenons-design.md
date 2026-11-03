@@ -1,6 +1,6 @@
 # Hand-placed mortise and tenon (fu 712) — design
 
-Status: APPROVED 2026-11-02; built on branch `hand-tenons` (commits 789a0919..3d8dd57d, plus the records commit), not yet merged. Builder check taken 2026-11-02 (seven questions: five settled as my calls and marked, two ruled by the user — the grow, fu 735). The user chose this round ("Hand-placed M&T (fu 712)") and asked to skip the design
+Status: APPROVED 2026-11-02; built on branch `hand-tenons` (commits 789a0919..3d8dd57d, plus the records commits), merged to master 2026-11-03 (`a288ba08`), not yet deployed. Builder check taken 2026-11-02 (seven questions: five settled as my calls and marked, two ruled by the user — the grow, fu 735). The user chose this round ("Hand-placed M&T (fu 712)") and asked to skip the design
 questions ("skip the questions"), so every decision below is **my call** unless quoted, with what it costs if wrong (§9).
 Production `8257c75a`, schema 37. **No schema change** (§6).
 
@@ -251,4 +251,4 @@ commit). **Status: AWAITING the user's approval.** Each line says what was decid
 - **HT-R17 (spec §1, ruling 8): hand fitting into a leaning leg stays out of reach by hand** (Add tenon refuses a leaning part). Splayed work
   still goes through Add apron (fu 739).
 
-Records: inv 67 (hand-authoring clause); fu 712 and 735 closed, 721 narrowed, 737–747 new.
+Records: inv 67 (hand-authoring clause); fu 712 and 735 closed, 721 narrowed, 737–748 new.
