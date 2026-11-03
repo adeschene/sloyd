@@ -10,6 +10,7 @@ import { copyTenon, hasTenons } from './roundTenons';
 import { copyDovetail, hasDovetails } from './dovetailModel';
 import { copyRectTenon, hasRectTenons } from './rectTenons';
 import { copyMortise, hasMortises } from './mortises';
+import { copyMiterSlot, hasMiterSlots } from './miterSlots';
 import { mirrorFeatures } from './frames';
 import type { SharedField } from './links';
 
@@ -44,7 +45,8 @@ export function resolveBoard(shapes: ReadonlyMap<string, Shape>, b: StoredBoard)
     if (k === 'dovetails' && !hasDovetails(s)) continue;
     if (k === 'rectTenons' && !hasRectTenons(s)) continue;
     if (k === 'mortises' && !hasMortises(s)) continue;
-    shared[k] = k === 'cuts' ? s.cuts.map((c) => ({ ...c })) : k === 'angleCuts' ? s.angleCuts.map(copyAngleCut) : k === 'holes' ? s.holes.map(copyHoleRow) : k === 'curves' ? s.curves.map(copyCurve) : k === 'profiles' ? s.profiles.map(copyProfile) : k === 'bands' ? s.bands.map(copyBand) : k === 'hardware' ? s.hardware.map(copyHardwareUse) : k === 'lean' ? { ...s.lean! } : k === 'tenons' ? s.tenons!.map(copyTenon) : k === 'dovetails' ? s.dovetails!.map(copyDovetail) : k === 'rectTenons' ? s.rectTenons!.map(copyRectTenon) : k === 'mortises' ? s.mortises!.map(copyMortise) : s[k];
+    if (k === 'miterSlots' && !hasMiterSlots(s)) continue;
+    shared[k] = k === 'cuts' ? s.cuts.map((c) => ({ ...c })) : k === 'angleCuts' ? s.angleCuts.map(copyAngleCut) : k === 'holes' ? s.holes.map(copyHoleRow) : k === 'curves' ? s.curves.map(copyCurve) : k === 'profiles' ? s.profiles.map(copyProfile) : k === 'bands' ? s.bands.map(copyBand) : k === 'hardware' ? s.hardware.map(copyHardwareUse) : k === 'lean' ? { ...s.lean! } : k === 'tenons' ? s.tenons!.map(copyTenon) : k === 'dovetails' ? s.dovetails!.map(copyDovetail) : k === 'rectTenons' ? s.rectTenons!.map(copyRectTenon) : k === 'mortises' ? s.mortises!.map(copyMortise) : k === 'miterSlots' ? s.miterSlots!.map(copyMiterSlot) : s[k];
   }
   const { shape, mirrored, ...own } = b;
   const base: Board = { ...own, ...(shared as Pick<Board, SharedField>), shape };

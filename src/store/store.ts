@@ -35,6 +35,7 @@ import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLi
 import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
+import { copyMiterSlot } from '../document/miterSlots';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
@@ -1595,6 +1596,8 @@ export const useStore = create<StoreState>((set, get) => {
       // Optional (apron tenons spec §3.1, §3.3, inv 33), as tenons.
       ...(source.rectTenons ? { rectTenons: source.rectTenons.map((t) => ({ ...copyRectTenon(t), id: nextId() })) } : {}),
       ...(source.mortises ? { mortises: source.mortises.map((m) => ({ ...copyMortise(m), id: nextId() })) } : {}),
+      // Optional (splined miters spec §3, inv 33), as mortises.
+      ...(source.miterSlots ? { miterSlots: source.miterSlots.map((m) => ({ ...copyMiterSlot(m), id: nextId() })) } : {}),
     });
   };
 
@@ -1941,8 +1944,9 @@ export const useStore = create<StoreState>((set, get) => {
       // would lower the target's world lean through its flip and write a different one to the same Shape (a
       // disagreeing edit); and a lean moves no min corner, so a mate has nothing to re-pivot. The target's own write
       // into the Shape reaches every user, a removal (`lean: undefined`, sharedPatch) included. `tenons` and `dovetails`
-      // are left out for the same reason (fu 505): each is in its part's own hand and moves no min corner.
-      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, ...shared } = sharedPatch(patch);
+      // are left out for the same reason (fu 505): each is in its part's own hand and moves no min corner. So are
+      // `rectTenons`, `mortises` and `miterSlots` (splined miters spec §3, fu 672's list).
+      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, miterSlots: _miterSlots, ...shared } = sharedPatch(patch);
       const others = Object.keys(shared).length === 0 ? new Set<string>() : shapeMates(world, targets);
       // Through mapWorld (assemblies spec §5.1): patchBoard runs on WORLD parts,
       // and only what it changed is written back, position as a delta.

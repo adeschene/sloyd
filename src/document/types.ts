@@ -327,24 +327,24 @@ export interface RectTenon {
   haunchLength?: number;
 }
 
-/**
- * A blind rectangular mortise (apron tenons spec §3.3): placed like a hole row (`face`/`from` the entering face, `along`/
- * `alongFrom`/`station`, `acrossFrom`/`inset`), a `long` by `short` section, `depth` along its axis. The three optional
- * numbers are present only when non-zero: the two slopes tilt the axis (as a hole row's), `twist` turns the section.
- */
 /** A stopped slot square into the miter face at one end of the part's length (splined miters spec §3, schema 39). */
 export interface MiterSlot {
   id: string;            // inv 33: scope per board (per Shape for a Shape), as tenons
   end: 'min' | 'max';    // which end of `length`; that end's ONE end miter is the face
   stationFrom: CutFrom;  // the side of the WIDTH dimension `station` is measured from
-  station: number;       // along the face's long axis u, from that edge of the face to the slot's near end (> 0: stopped)
+  station: number;       // along the face's long axis u, from that edge of the face to the slot's near end (>= 0 on load; > 0 for a stopped slot)
   long: number;          // the slot's length along u (> 0)
   insetFrom: CutFrom;    // the side of the THICKNESS dimension `inset` is measured from
-  inset: number;         // along the face's across axis v, from that edge of the face to the slot's near side (> 0)
+  inset: number;         // along the face's across axis v, from that edge of the face to the slot's near side (>= 0 on load; the planner writes > 0)
   short: number;         // the kerf, along v (> 0)
   depth: number;         // the WOOD depth, square to the face, from the face (> 0); the floor is parallel to the face
 }
 
+/**
+ * A blind rectangular mortise (apron tenons spec §3.3): placed like a hole row (`face`/`from` the entering face, `along`/
+ * `alongFrom`/`station`, `acrossFrom`/`inset`), a `long` by `short` section, `depth` along its axis. The three optional
+ * numbers are present only when non-zero: the two slopes tilt the axis (as a hole row's), `twist` turns the section.
+ */
 export interface Mortise {
   id: string;
   face: Dimension;
