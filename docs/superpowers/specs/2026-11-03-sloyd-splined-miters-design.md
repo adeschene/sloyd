@@ -2,8 +2,10 @@
 
 Status: DRAFT 2026-11-03, awaiting the user's approval. The user chose this round ("Splined/biscuited miters (fu 276)") and asked to
 skip the design questions ("Skip the questions, just write the design"), so every decision below is **my call** unless quoted,
-with what it costs if wrong (§11). Builder check taken 2026-11-03 (three questions, all settled as my calls and marked; the
-first overturned the draft's "a slot is a `Mortise`", §11 C1). Production `a2871fb1`, schema 38. **SCHEMA 39** (§8).
+with what it costs if wrong (§11). Builder check taken twice 2026-11-03: the first (three questions, all settled as my calls) overturned the draft's "a slot is a
+`Mortise`" (§11 C1); the second EXECUTED §3's frame on the real `miterCut`/`keptHalfSpace`/`endCutOf` (orthonormal to 0, mouth on
+the face to 1.8e-15, mirrors exact) and raised seven builder questions, all settled below as my calls (C9–C15). This text
+reflects both passes. Production `a2871fb1`, schema 38. **SCHEMA 39** (§8).
 
 Read first: the apron tenons spec (`2026-11-02-sloyd-apron-tenons-design.md`) §3.3–§3.4 (the stored `Mortise` and its CONSERVATIVE
 fault decider, the pattern §4 follows), the aprons spec (`2026-11-02-sloyd-aprons-design.md`) §3.4 (`cutEntry`, a bore entering
@@ -123,8 +125,9 @@ Faults in this order:
 - `size`: a number non-finite or not positive (`station`, `inset` ≥ 0).
 - `no-miter`: the end has no usable miter (§3). When this fires, stop: there is no prism.
 - `off-face`: a mouth corner outside the face rectangle (tangent allowed), or on any OTHER angle cut's removed side.
-- `breaks-out`: a prism corner outside the stock box or on any angle cut's removed side (the face's own miter included: the
-  floor is in the kept wood by n), with zero skin allowed at the box, as holes' `tooDeep` does.
+- `breaks-out`: a prism corner outside the stock box or on any angle cut's removed side, with zero skin allowed at the box, as
+  holes' `tooDeep` does. The face's own miter is included, at `HOLE_EPS` (C9): the mouth corners lie ON it to rounding
+  (−1.8e-15 was measured on a third of flag combinations), so a strict test would fault the planner's own output.
 - `meets`: the prism (as a hull, the separating-axis test `mortises.ts` uses) meets any bore (`boreHull`), any mortise piece,
   another slot, a rectangular cut region, a dovetail or finger zone, a round or rect tenon zone, or a curve, profile or band
   (`featureMeetsBox`, `bandRegions`). Touching counts as meeting, and the feature boxes are the whole prism's (inv 67's rule).
@@ -190,7 +193,8 @@ pair `(A, B)` where:
 The two parts' u axes (§3) must be parallel in the world, to 1e-9. A corner where one member's miter is frame-type and the
 other's case-type (one part modelled with its thickness larger than its width) has orthogonal u axes. It is refused with
 "<A> and <B>'s miters would run their slots different ways", never passed on to fail the recogniser assertion. The corner's
-**shared face** is that overlap. Each end belongs to at most one corner; an end matching two others refuses
+**shared face** is that overlap. A collinear pair (a 45° scarf splice) passes these conditions and counts as a corner
+(C11 takes both parts' stops). Each end belongs to at most one corner; an end matching two others refuses
 ("<name>'s <end> miter meets two parts").
 
 ### 7.2 The fields
@@ -200,10 +204,16 @@ says `N mitered corners`. Fields, each Auto or typed, in the document's units (i
 - **Count** (default 1, 1 to 8): N slots of equal length with equal gaps along the shared face's u. Count 1 is a long spline;
   more are loose tenons.
 - **Kerf** (`short`): 1/8" (3 mm).
-- **Depth**, each side: Auto = `min(T/2, 1/2")` rounded DOWN to 1/16" (1 mm), cut back to the deepest that leaves 1/16" (2 mm)
-  of wall to every stock face, where `T` is the thinner part's thickness.
-- **Stop**, from each end of the shared face's u run: Auto = the least that keeps the slot clear of the stock faces, plus 1/8"
-  (3 mm), rounded UP to 1/16" (1 mm). On a frame miter that is at least the depth, because the heel and toe wedges are thin there.
+- **Depth**, each side, decided FIRST (C10): Auto = `min(T/2, 1/2")`, cut back to the deepest that leaves 1/16" (2 mm) of wall to
+  the faces the slot's v-walls approach (the thickness faces on a frame miter; the inside and outside faces on a case miter),
+  then rounded DOWN to 1/16" (1 mm). `T` is the thinner part's thickness. Measured: 3/8" on 3/4" stock at 45° (frame and
+  case; the case leaves 0.0656" of wall), 3/16" on a 1/2" case side.
+- **Stops**, TWO values, one at each end of the shared face's u run, decided SECOND from that depth (C11): Auto at each end =
+  the least that keeps BOTH parts' slots clear of their stock faces there (the larger of the two parts' needs), plus 1/8"
+  (3 mm), rounded UP to 1/16" (1 mm). Measured on 3/4" frame stock, depth 3/8": 1/2" at the long-point end and 1/8" at the
+  other at 45°, 3/8" and 1/8" at 30°. Typing one stop leaves the other Auto.
+- **Count > 1** (C12): N slots of equal length with N − 1 gaps each equal to one slot's length (as much wood as slot), so
+  each slot is `(run − stopA − stopB) / (2N − 1)` long.
 - **Across**: centred on the shared face's v. Not a field in v1.
 
 The Auto values are closed form over the prism's corners (every limit is a plane, so each is linear in depth and stop). They
@@ -224,6 +234,14 @@ planner's output). The shared face's u and v map to each part's own `station`/`i
 - **Links and copies**: the slots go to the STORAGE target through `writeBackParts` (keepWorld, inv 46). All of a Shape's users
   must want the same shape-local slots, or the action refuses and never splits the link (inv 61's link post-condition, reused).
   A definition copy's slots appear in every copy, which is right: every copy has the same corner.
+- **Canonical form** (C13): the planner writes every slot with `stationFrom: 'min'` and `insetFrom: 'min'`, and a part's
+  `miterSlots` in order of (`end` min first, then `station`). The four flag choices all express the same slot, so without one
+  form `MITER_SLOT_FIELDS`, the cut-list multiset, `sameShared` and `groupSignature` would read equal slots as different. A
+  Shape end reached from two corners is accepted when the two planned slots agree to 1e-9 (planned values, never recognised
+  ones: inv 61's rule), and the first is written.
+- **A partner outside a definition** (C14): a corner whose two parts sit in different definition copies, or where one is in a
+  definition and the other is not, is refused ("<A>'s partner is outside <definition>, so its other copies would get a
+  slot with no spline"), unless every copy's corner is splined by the same plan.
 - ONE undo entry for all corners. On success the panel notes `Splined N corners, M slots each`.
 
 The **Miter slots** list in Properties shows each slot read-only, with Remove (C6). Editing one side would break the pair silently.
@@ -249,7 +267,28 @@ next-older boundary, and the rollback table in `docs/rounds.md` gets the row.
 | Level the ends, angle edits, resizes | slots keep their numbers; a caused fault is KEPT and noted |
 | Hardware, labels | unchanged |
 | Generate | never authors one; its schema is byte-identical (fu 322). Refine keeps slotted parts whole, so no slot reaches the model |
+| Box joint / Dovetail the corners on a slotted part's OTHER end (`boxJoints.ts:292`, `dovetails.ts:551` `featureOf`) | refused, as a mortise is today ("an end move would leave them behind"); C15 |
+| Part diagram (`diagram.ts`) | an HTML note under the figure lists the slots (inv 19's note rule); no slot polygon in v1 |
 | Design checks' feature messages | a faulted slot reports as `slot-fault`, beside `hole-fault` (one fault, one report) |
+
+### 9.1 Every site the new key reaches (the second builder check's list; `tsc` catches only the first three)
+
+Caught by `tsc`: `LINK_FIELDS` (`links.ts`), `_shapeMatchesTable`, `_sharedPrimitives`. **Silent, each needs an explicit
+branch and a test**, because each falls through to a generic `b[k]` read or a spread:
+- `links.ts` `sharedOf` (a Link would drop the slots), `sharedPatch` (deep copy; `[]` is a removal), `sameShared` (compare by
+  `MITER_SLOT_FIELDS` in order with ids, never by reference);
+- `shapes.ts` `resolveBoard` (a skip line, so a slot-free shaped part has no key: G5);
+- `treeEdit.ts`:
+  - **`valueOf` (the most dangerous)**: without a `lowerMiterSlots` branch, a mirrored instance's slots are stored with
+    world-hand flags and the joint silently stops being recognised;
+  - `changedKeys`, `withShapeFeatures`, `lowerOwnMirror`, `storedValue` (ABSENT on removal), `groupSignature` (id-free, in order),
+    and the deep copy;
+- `treeOps.ts` Group and Ungroup copies (never share one array);
+- `frames.ts`' composition (`mirrorMiterSlots` at the mirrored-instance step);
+- `document.ts`' `validateBoard` return list (`validateMiterSlots`);
+- `boxJoints.ts` and `dovetails.ts` `featureOf` (C15).
+
+`roleLinks.alignedTo` is unreachable (Refine keeps slotted parts whole); it is listed so the builder knows that is deliberate.
 
 ## 10. Follow-ups to file with this round
 
@@ -281,6 +320,11 @@ next-older boundary, and the rollback table in `docs/rounds.md` gets the row.
   subtracted, which counted the wood twice.
 - **C8, joinery refuses a whole document with a slot** (builder check Q3), as it does for tenons and mortises today. Exempting
   mitered ends from joinery is a follow-up if it bites.
+- **C9, the own-miter test at `HOLE_EPS`.** Without it the planner faults itself at random.
+- **C10–C12, Auto order and sizes.** Depth first, then two stops, then the count rule. Each is a default the user can type over.
+- **C13, one canonical flag form and order.** If a Shape's users want different-looking but equal slots, they still compare equal.
+- **C14, refuse a corner that crosses a definition's boundary.** The alternative would print slots with no spline in other copies.
+- **C15, no corner joint on a slotted part's other end.** This is mortises' rule. Lifting it means rebasing slots on an end move.
 - **Stopped only in v1.** The table-saw through spline is the commonest box spline; it is chunk 2's natural first job.
 
 ## 12. Verification
