@@ -35,7 +35,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
   review fu 716; deployed 2026-11-02; earlier: `docs/rounds.md`). Rolling back to `5e5d88f7` is free.
 - **Rollback:** the nearest refusing boundary is `56116af9` (`index-FaAGWnSD.js`, schema 36) — it refuses every project saved at 37;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-03):** the user's Plans refining session (takes fu 654's Plans half). Owed: apron and hand tenons by eye; fu 737. Then the feature-sized list, ask first.
+- **NEXT (2026-11-03):** the user's Plans refining session (takes fu 654's Plans half). Owed: apron/hand tenons by eye; fu 737, 749. Then the feature-sized list, ask first.
 - **The deployed commit always trails `HEAD`** (docs-only commits are not unreleased work; some rounds ship byte-identical
   bundles): check what a later commit touches before reading `git log` as a pending release.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -573,7 +573,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–748). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–749). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 

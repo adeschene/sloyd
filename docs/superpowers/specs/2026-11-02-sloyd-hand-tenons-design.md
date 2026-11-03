@@ -251,4 +251,4 @@ commit). **Status: AWAITING the user's approval.** Each line says what was decid
 - **HT-R17 (spec §1, ruling 8): hand fitting into a leaning leg stays out of reach by hand** (Add tenon refuses a leaning part). Splayed work
   still goes through Add apron (fu 739).
 
-Records: inv 67 (hand-authoring clause); fu 712 and 735 closed, 721 narrowed, 737–748 new.
+Records: inv 67 (hand-authoring clause); fu 712 and 735 closed, 721 narrowed, 737–748 new (749 from the browser check).

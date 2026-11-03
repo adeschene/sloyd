@@ -2981,7 +2981,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       blamed); a new mortise touching a joint zone refuses (`mortiseZoneHit`). Hardware, labels, Buying and placed dimensions are
       unchanged; Generate's schema is byte for byte the same, and the model never sees or writes either key.
     - **Who makes them:** Add apron with `Mortise and tenon` and Fit the apron again (inv 66's tenon branch), and BY HAND (below).
-      Mitred tips where two mortises meet (fu 707), and the rest of the residue: follow-ups 707–748.
+      Mitred tips where two mortises meet (fu 707), and the rest of the residue: follow-ups 707–749.
     - **Hand authoring (fu 712; spec `2026-11-02-sloyd-hand-tenons-design.md` and its *Amended (build)* block; no schema change).**
       The Tenons and Mortises sections (`panels/RectTenons.tsx`) author both on any part; the store actions are `addRectTenon`,
       `updateRectTenon`, `addMortise`, `updateMortise`, `mortiseToFit` (and its read-only twin `mortiseToFitCheck`).
