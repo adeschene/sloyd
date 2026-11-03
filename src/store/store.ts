@@ -34,7 +34,7 @@ import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandM
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
 import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
-import { addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
+import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
@@ -2744,8 +2744,12 @@ export const useStore = create<StoreState>((set, get) => {
       const cur = board && mortisesOf(board).find((x) => x.id === mortiseId);
       if (!board || !cur) return null;
       const { depth: _d, through: _t, ...rest } = cur;
-      const next: Mortise = { ...rest, station: p.station, inset: p.inset, long: p.long, short: p.short,
+      const merged: Mortise = { ...rest, station: p.station, inset: p.inset, long: p.long, short: p.short,
         ...(p.through ? { through: true as const } : p.depth !== undefined ? { depth: p.depth } : {}) };
+      // Rebuilt in the canonical key order (`id`, then MORTISE_FIELDS', the loader's), so an edited tilted mortise's JSON
+      // matches a freshly loaded one's (final review item 6). Absent keys stay absent.
+      const next = Object.fromEntries((['id', ...Object.keys(MORTISE_FIELDS)] as (keyof Mortise)[])
+        .filter((k) => merged[k] !== undefined).map((k) => [k, merged[k]])) as unknown as Mortise;
       if (sameMortise(cur, next)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const trial = withMortises(board, mortisesOf(board).map((x) => (x.id === mortiseId ? next : x)));
       const fault = addedMortiseFaults(board, trial, mortiseId, doc0.bandTypes)[0];

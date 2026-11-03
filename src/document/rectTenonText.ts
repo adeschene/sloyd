@@ -143,6 +143,11 @@ export const MORTISE_FIT_TWO = (a: string, b: string) => `The tenon's shoulder s
 export const MORTISE_FIT_SHALLOW = (part: string, receiver: string) =>
   `${part}'s tenon is longer than its mortise in ${receiver} is deep — deepen that mortise, or shorten the tenon.`;
 
+/** The receiver has the tenon's mortise in place, BLIND, but the tenon now runs through it (a Length edit into the through band
+ *  after a blind Mortise to fit; final review item 1, copy-review candidate). */
+export const MORTISE_FIT_NOW_THROUGH = (part: string, receiver: string) =>
+  `${part}'s tenon now runs through ${receiver} — tick Through on its mortise there, or remove that mortise first.`;
+
 /** The tenoned part and the part its shoulder meets sit in different assemblies (`legRefusal`'s container check, in Mortise
  *  to fit's words: copy review fu 737, the stretcher's `Select two legs …` read wrong here). */
 export const mortiseFitContainers = (part: string, receiver: string) =>

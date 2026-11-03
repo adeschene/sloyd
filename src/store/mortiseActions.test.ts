@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
-import { createBoard, createDocument, worldParts } from '../document/document';
+import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import type { Board, Dovetail, HoleRow, Mortise, RectTenon, SloydDocument } from '../document/document';
 import { mortisesOf } from '../document/mortises';
 import { rectTenonFaults, rectTenonsOf } from '../document/rectTenons';
@@ -118,6 +118,25 @@ describe('updateMortise (spec §4)', () => {
     expect(now.tiltAcross).toBe(cur.tiltAcross);
     expect(now.twist).toBe(cur.twist);
     expect(s().past.length).toBe(1);
+  });
+
+  it('final review item 6: an edited tilted mortise keeps the canonical key order, a freshly loaded one\'s (blind and through)', () => {
+    setup(tenonStoolDocument());
+    const leg = worldParts(s().doc).find((b) => b.name === 'Front right')!;
+    const cur = mortisesOf(leg).find((m) => m.tiltAlong !== undefined && m.tiltAcross !== undefined && m.twist !== undefined)!;
+    const keysNow = () => {
+      const m = mortisesOf(worldParts(s().doc).find((b) => b.id === leg.id)!).find((x) => x.id === cur.id)!;
+      const loaded = mortisesOf(worldParts(migrateDocument(JSON.parse(JSON.stringify(s().doc)))).find((b) => b.id === leg.id)!).find((x) => x.id === cur.id)!;
+      return [Object.keys(m), Object.keys(loaded)];
+    };
+    expect(s().updateMortise(leg.id, cur.id, { station: cur.station, inset: cur.inset, long: cur.long, short: cur.short, depth: cur.depth! + 0.01 })).toBeNull();
+    const [blind, blindLoaded] = keysNow();
+    expect(blind).toEqual(blindLoaded);
+    expect(blind).toEqual(['id', 'face', 'from', 'along', 'alongFrom', 'station', 'acrossFrom', 'inset', 'long', 'short', 'depth', 'tiltAlong', 'tiltAcross', 'twist']);
+    expect(s().updateMortise(leg.id, cur.id, { station: cur.station, inset: cur.inset, long: cur.long, short: cur.short, through: true })).toBeNull();
+    const [thru, thruLoaded] = keysNow();
+    expect(thru).toEqual(thruLoaded);
+    expect(thru).toContain('through');
   });
 });
 

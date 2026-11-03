@@ -2001,7 +2001,30 @@ describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', ()
       expect(applyRefit(d, refitOf(d, apronNamed(d, 'Apron').id))).toEqual(d);
     });
 
-    it('a through mortise that cannot be kept refuses naming the leg, never coming back blind: a hand mortise in its new way', () => {
+    /** Fit again's re-plan of the apron (as `apronRefitPlan` calls `apronPlan`), its kept depths overridden by `depths`. */
+    const replan = (doc: SloydDocument, depths: readonly [number | 'through', number | 'through']) => {
+      const apron = apronNamed(doc, 'Apron');
+      const f = tenonFound(doc, apron);
+      const plan = apronPlan(doc, [f.legs[0].id, f.legs[1].id], {
+        joint: 'tenons', top: f.top, width: apron.width, thickness: apron.thickness, tenon: f.tenon, tenonLength: f.tenonLength, offset: f.tenonOffset,
+      }, { offset: f.offset, tenons: f.tenons, name: 'Apron', depths }, new Set([apron.id]));
+      return { plan, f };
+    };
+    it('final review item 3: a reused seated mortise keeps the kept kind, or the plan refuses naming the leg (never a silent change of kind)', () => {
+      // Every mortise here is seated, so the reuse branch is the one taken. The kept kinds as stored: the plan goes ahead.
+      const { d0 } = single();
+      expect(typeof replan(d0, [9 / 16, 9 / 16]).plan).toBe('object');
+      const { d } = throughMin();
+      expect(typeof replan(d, ['through', 9 / 16]).plan).toBe('object');
+      // A kept THROUGH depth onto a seated BLIND mortise refuses, naming that end's leg.
+      expect(replan(d0, ['through', 9 / 16]).plan).toBe(apronDifferentMortise('Front left'));
+      expect(replan(d0, [9 / 16, 'through']).plan).toBe(apronDifferentMortise('Front right'));
+      // A kept BLIND depth onto the seated THROUGH mortise refuses, naming Front left (the through end's leg).
+      expect(replan(d, [5 / 8 + 1 / 16, 9 / 16]).plan).toBe(apronDifferentMortise('Front left'));
+      expect(replan(d, [9 / 16, 'through']).plan).toBe(apronDifferentMortise('Front left'));
+    });
+
+    it('a blocker in a kept through mortise\'s new way refuses, naming the leg (a hand mortise where the moved apron needs it)', () => {
       const { d } = throughMin();
       const fl = named(d, 'Front left');
       const m0 = mortisesOf(fl)[0]!;

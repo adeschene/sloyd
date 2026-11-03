@@ -157,16 +157,25 @@ export function onRectTenonSurface(b: Pick<Board, Dimension | 'angleCuts'>, t: R
 
 /**
  * A part's rect-tenon WASTE as a point test (controller ruling, Task 4 fix 1; inv 16): a board-local point strictly on an end's
- * side of a BUILT tenon's shoulder plane and strictly outside its section is air (the stock the shoulder cuts away). The
- * shoulder face and the tenon's surface are wood (closed). Null for a part with none building, which probes as before.
+ * side of a BUILT tenon's shoulder plane and strictly outside its section is air (the stock the shoulder cuts away). A wedged
+ * tenon's KERFS are air too (through-tenons spec §7.2, final review item 2): strictly past the kerf bottom (`kerfBottomPlane`)
+ * and strictly inside a gap between two of `kerfSlabs`' slabs across the width (the tip side of the tip plane is past the stock
+ * anyway). The shoulder face, the tenon's surface, the kerf walls and the kerf bottom are wood (closed). Null for a part with
+ * none building, which probes as before; a kerf-free tenon tests exactly as before.
  */
 export function rectTenonWaste(b: Board): ((p: readonly number[]) => boolean) | null {
   if (!b.rectTenons) return null;
   const built = builtRectTenons(b);
   if (built.length === 0) return null;
-  const tests = built.map((t) => ({ sh: shoulderPlane(b, t)!, sides: tenonHalfSpaces(b, t) }));
+  const tests = built.map((t) => {
+    const slabs = kerfSlabs(b, t);
+    const gaps = slabs.slice(1).map((s, i): [number, number] => [slabs[i]![1], s[0]]);
+    return { sh: shoulderPlane(b, t)!, sides: tenonHalfSpaces(b, t), bottom: gaps.length > 0 ? kerfBottomPlane(b, t) : null, gaps };
+  });
   const g = (q: Plane, p: readonly number[]) => q.n[0] * p[0]! + q.n[1] * p[1]! + q.n[2] * p[2]! + q.d;
-  return (p) => tests.some(({ sh, sides }) => g(sh, p) < -EPS && sides.some((q) => g(q, p) < -EPS));
+  const inKerf = (bottom: Plane | null, gaps: readonly [number, number][], p: readonly number[]) =>
+    bottom !== null && g(bottom, p) < -EPS && gaps.some(([lo, hi]) => p[1]! > lo + EPS && p[1]! < hi - EPS);
+  return (p) => tests.some(({ sh, sides, bottom, gaps }) => g(sh, p) < -EPS && (sides.some((q) => g(q, p) < -EPS) || inKerf(bottom, gaps, p)));
 }
 
 /**

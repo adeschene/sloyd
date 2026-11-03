@@ -20,7 +20,7 @@ order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11�
 | 7→8 `trueTurnsToV8` | true turns; mirrors cuts of 90° parts | per-board, raw | wrong geometry |
 | 8→9 | `Board.link` | document-level | silent loss |
 | 9→10 | `instances`, `definitions` (default `[]`) | document-level | every part in an assembly vanishes |
-| 10→11 `linksToShapes` | `shapes` (default `[]`) | **after validation** | un-shares every component |
+| 10→11 `linksToShapes` | `shapes` (default `[]`) | **after validation** (it judges equal link members on validated values) | un-shares every component |
 | 11→12 `onEdgeToV12` | on-edge cuts mirrored along thickness | **after validation** | wrong geometry (on-edge one-handed cuts mirrored) |
 | 12→13 | `Instance.mirrored` (only `true` stored) | document-level, no step | wrong geometry (a mirrored copy drawn unmirrored) |
 | 13→14 | `angleCuts` on parts and shapes (default `[]`; malformed or non-finite entry dropped, missing `kind` derived) | document-level, no step | silent loss on round trip (every taper/miter dropped) |

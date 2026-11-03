@@ -402,7 +402,7 @@ src/
 │   │                     its ONE end miter's kept half-space — moved `length` back; null with no tip), tenonHalfSpaces, rectTenonFaults (THE
 │   │                     decider: size — strict both sides —, end, length, clear through roundTenons' featuresMeeting), builtRectTenons (THE list
 │   │                     that builds, judged on profileView, memoised per board object, frozen), onRectTenonSurface (the drawing tag, by geometry,
-│   │                     ruling R2), rectTenonWaste (stockProbe's air), rectTenonCorners (snap points); bodies.ts' last step builds it (inv 48);
+│   │                     ruling R2), rectTenonWaste (stockProbe's air: the waste and a built tenon's kerfs), rectTenonCorners (snap points); bodies.ts' last step builds it (inv 48);
 │   │                     rectTenons.test.ts; hand authoring (spec §3): tenonOffset / tenonPlace (a SIGNED offset toward the max face ↔ a side flag
 │   │                     plus inset, exact round trip on dyadic values), addedRectTenonFaults (an add refuses any fault, an edit only an ADDED
 │   │                     one, by faultOfKey), rectTenonClearHits
@@ -410,7 +410,7 @@ src/
 │   │                     edge; the two refusals' lengths are formatted in rectTenonText.ts): finds the receiver by the shoulder plane's NORMAL (a mitred shoulder on a raked leg) with kept wood TOUCH past the shoulder toward the tip (a proud tip needs no stock), plans THROUGH first for D then through (L ≥ D − TOUCH) / blind (L + c < D) / BETWEEN refusal, a wedged tenon refusing blind, plans through aprons.ts'
 │   │                     `mortiseFor` in BOTH section pairings (width edge first; the thickness edge as `up` when the width edge gives a non-finite or
 │   │                     larger-magnitude twist, a tie takes the width edge), searches the receiver's KEPT wood for the face, and refuses unless
-│   │                     `seatedInMortise` holds (legRefusal with Mortise to fit's own container/mirror sentences, `MORTISE_FIT_*`; a shallower twin of the planned mortise refuses `MORTISE_FIT_SHALLOW`); FitPlan; the store's `mortiseToFitCheck` runs it plus the store gates, `mortiseToFit` edits; mortiseFit.test.ts
+│   │                     `seatedInMortise` holds (legRefusal with Mortise to fit's own container/mirror sentences, `MORTISE_FIT_*`; a shallower twin of the planned mortise refuses `MORTISE_FIT_SHALLOW`, a blind one at a planned through one's place `MORTISE_FIT_NOW_THROUGH`); FitPlan; the store's `mortiseToFitCheck` runs it plus the store gates, `mortiseToFit` edits; mortiseFit.test.ts
 │   ├── tenonGrow.ts      growForTenon (hand-placed tenons spec §3.1): Add tenon's and a tenon edit's grow — resizeEnd at the tenoned end
 │   │                     (shoulder on the old end, exact; the end's miter kept, so it moves out as the tip), every Shape user grown at its
 │   │                     own end with the list mirrored through sideAt/mirrorDim, writeBackParts (keepWorld), the link post-condition;

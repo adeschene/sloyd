@@ -2738,7 +2738,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Left out on purpose (fu 615–624):** a per-dimension view, assembly figures, dragging, aligned/angle/radius/diameter, selecting in
       the viewport, Refine carrying them, a typed offset, an ordinate style, widening the bounds for off-drawing anchors.
     **PROHIBITION: never store a dimension's value, and never resolve an anchor anywhere but `resolveAnchor`.**
-    Follow-ups 615–627.
+    Follow-ups 615–628.
 
 66. **An apron is an ordinary `on-edge` part with end miters and single-hole dowel rows; `aprons.ts` is the ONE planner of Add apron
     and Fit the apron again, and nothing about an apron is stored** (fu 480, dowelled plumb aprons; NO schema change; spec
@@ -3056,7 +3056,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       fault. **Bodies stay convex (inv 48):** between the tip plane and the kerf bottom the tenon body splits into `n + 1` convex slabs, the
       tenon below the kerf bottom stays one piece; a kerf-free tenon keeps its bytes; `geometryKey` and `boardUVSignature`'s `rt:` term take
       the three fields and the mortise's term takes `through`, a part without them keeping its key string byte for byte. Kerfs are air to
-      `stockProbe` and draw their slab edges (from bodies); the wedges are NOT parts (not in the cut list's rows, Buying or weight; the tenon
+      `stockProbe` (`rectTenonWaste`, BUILT tenons only: strictly past the kerf bottom and strictly inside a gap between two of
+      `kerfSlabs`' slabs; the kerf walls and bottom stay wood, so no lattice point is offered in a kerf; final review item 2) and draw their slab edges (from bodies); the wedges are NOT parts (not in the cut list's rows, Buying or weight; the tenon
       line says `— make <n> wedges per tenon`, TT-R4). **Wedges are not judged by the joint.**
     - **Authoring (spec §6).** The Tenons section's **Wedges select starts at `None`** (TT-R6: a new tenon is unwedged, so Add tenon's output
       is byte for byte as before; choosing a count fills the kerf defaults) and a stored tenon's Wedges select edits count, depth and kerf;
@@ -3069,9 +3070,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       THROUGH (the tenon flush or proud); `L + c < D` BLIND, depth `L + c` (as before); between them it REFUSES with
       `MORTISE_FIT_BETWEEN` (lengthen by `D - L` for a through tenon, or shorten for a blind one). **TT-R5: a WEDGED tenon that does not plan through ALWAYS refuses `MORTISE_FIT_WEDGED_BLIND(D - L)`, checked BEFORE
       the between band** (a wedged tenon needs a through mortise, so "shorten for a blind one" is never valid advice for it).
+      **TT-R8:** a BLIND receiver mortise at a planned THROUGH one's placement (`blindTwin`: `shallowerTwin`'s placement test, kind
+      ignored; a tenon lengthened into the through band after a blind fit) refuses `MORTISE_FIT_NOW_THROUGH` (`<part>'s tenon now runs
+      through <receiver> — tick Through on its mortise there, or remove that mortise first.`), never as meeting another mortise.
       `MORTISE_FIT_BETWEEN` and `MORTISE_FIT_WEDGED_BLIND` take NUMBERS plus `Units` and format inside `rectTenonText.ts` (TT-R5). The
       readout and the click still share `mortiseToFitCheck`. **Fit the apron again keeps both** (`TenonKeep.depths: number | 'through'`):
-      a kept through mortise stays through (a reuse that keeps the kind, or a refusal: never a silent change of kind) and a kept tenon keeps
+      a kept through mortise stays through (a reuse that keeps the kind, or a refusal: never a silent change of kind; **TT-R9:** with
+      `keep.depths` a SEATED mortise is reused only when `isThrough` matches the kept depth's kind, else `apronDifferentMortise` naming
+      the leg) and a kept tenon keeps
       its kerfs; Add apron has no `Through` option in chunk 1 (fu 755). **Every reader correct or refuses:** mirrors by flag flips
       (`through` and the kerfs are symmetric and need no flip); links SHARED (inv 45, as the rest of the
       two lists); Level the ends refuses a through mortise's length change unconditionally (conservative, spec §8); `resizeEnd` rebases the

@@ -368,6 +368,18 @@ costs if wrong.
   choosing any count fills the kerf defaults. *Cost if wrong:* one extra pick per wedged tenon.
 - **TT-R7 (Task 1, process): Task 1's fix round (missing full-suite evidence only, no code changed) got no scoped re-review.** *Cost if
   wrong:* none; the code it would review is the code already reviewed.
+- **TT-R8 (final review, item 1): a BLIND mortise of the receiver's at the planned THROUGH mortise's placement refuses with its own
+  sentence, `MORTISE_FIT_NOW_THROUGH`: `<part>'s tenon now runs through <receiver> — tick Through on its mortise there, or remove that
+  mortise first.`** (copy-review candidate). The placement test is `shallowerTwin`'s (frame keys equal; station, inset, long, short and
+  slopes within 1e-9), the kind ignored. A tenon fitted blind and then lengthened into the through band otherwise read as meeting another
+  mortise (fu 737's problem); ticking Through on that mortise seats it. *Cost if wrong:* one sentence; a user who wanted a second, separate
+  mortise there is told to change the first (they would meet anyway).
+- **TT-R9 (final review, item 3): Fit the apron again reuses a SEATED mortise only when its kind is the kept one.** With `keep.depths`, a
+  seated mortise whose `isThrough` disagrees with the kept depth's kind (`'through'` or a number) refuses `apronDifferentMortise`, naming the
+  leg — inv 67's "a reuse that keeps the kind, or a refusal: never a silent change of kind", made true in code. Add apron (no `depths`)
+  reuses as before. Not reachable through `apronRefitPlan` today (its found mortise and the reuse search read the same seated test), so the
+  test drives `apronPlan` with an explicit `TenonKeep`. *Cost if wrong:* a re-fit over a hand-made mortise of the other kind refuses where it
+  could have reused it; the user removes one mortise.
 - **Differences, not rulings.** Mortise to fit's receiver is the part the tenon ENTERS past its shoulder (kept wood `TOUCH` past the
   shoulder toward the tip, so a proud tip needs no stock); Through off restores the mortise's stored blind depth (a fix after review);
   the new controls show the store's refusals in their field; Add tenon is not disabled by an unmounted kerf field's error flag.

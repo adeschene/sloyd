@@ -9856,7 +9856,8 @@ the kerf line and the `Mortise … through` line):
 the Plans key line only;
 (4) **the Mortise to fit sentences**: `MORTISE_FIT_BETWEEN` (`<part>'s tenon stops <x> short of <receiver>'s far face: lengthen it by that
 for a through tenon, or shorten it by <y> for a blind one.`), `MORTISE_FIT_WEDGED_BLIND` (`<part>'s wedged tenon needs a through mortise:
-lengthen it by <x>.`), the ready readout (`Cuts a <short> × <long> through mortise …`);
+lengthen it by <x>.`), `MORTISE_FIT_NOW_THROUGH` (`<part>'s tenon now runs through <receiver> — tick Through on its mortise there, or
+remove that mortise first.`; final review, TT-R8), the ready readout (`Cuts a <short> × <long> through mortise …`);
 (5) **the fault sentence** for `'wedges'`: `The wedge kerfs must be 1 to 3, each with a width, shallower than the tenon is long, and leave wood
 between them and at both edges.`;
 (6) **the panel labels** (`TENON_FIELDS`, `MORTISE_FIELDS`): `Tenon wedges`, `Tenon kerf depth`, `Tenon kerf
@@ -9865,17 +9866,20 @@ and disabled on a through mortise.
 **Status:** open (the user's review).
 
 **757. Through and wedged tenons hygiene (task reviews; record-only).** From the ledger: `aprons.ts` has a roundabout `(cond ? x : undefined) ??
-y` (about line 246), a `kept_` name and a meaningless depth passed for a through plan (about 905-909: comment it); Fit again may REUSE a
+y` (about line 246), a `kept_` name and a meaningless depth passed for a through plan (about 905-909: comment it); ~~Fit again may REUSE a
 hand-made BLIND mortise a kept tenon seats in whatever the old kind (spec §6.3 says reuse unchanged; odd hand setup) and its refusal test
-likely passes with `through = false` (the blocker check runs first: mutate it or add a through-specific failing case); `levelEnds`'
+likely passes with `through = false` (the blocker check runs first: mutate it or add a through-specific failing case)~~ (fixed in the final
+review's fix wave: a reuse keeps the kept kind or refuses `apronDifferentMortise`, TT-R9; the test renamed to what it covers); `levelEnds`'
 through/length refusal is unconditional (conservative); `mortises.test.ts` has an unused `_b`; the exactness test does not guard
 `e[f] = exitAt`, the tilted through test sets twist 0, the mortiseFrame and mortiseLines header comments are stale, and a through exit past
 an edge reports `off-flat` AND `breaks-out`; `grainTiling.ts` builds `exitShape` for every blind mortise (guard with `m.through`, perf
 inv 50); several tests cannot fail (the snapPoints blind control, `rectTenons.test.ts` order and identity tests, the `holeDrawing`
 directions and segment counts), only `wedgeDepth >= length` was mutated of the wedge rules, the faulted through snap path is untested,
-the kerf Fit test was never red; `RectTenons.tsx` computes `flatDocument` + `mortiseJoints` per StoredTenon (compute once), a stale kerf
+the kerf Fit test was never red; ~~`RectTenons.tsx` computes `flatDocument` + `mortiseJoints` per StoredTenon (compute once)~~ (fixed in Task 7), a stale kerf
 refused flag may persist briefly on None to a count, `throughRelation` has no production caller (tests only), the relation tests live in
 `mortiseJoints.test.ts` / `RectTenons.test.tsx`; the `featureKeys` doc comment is silent on the relation suffix; `document.test.ts`' byte
 test compares canonical literals (a captured 37 string would pin harder); Mortise to fit's `lengthen by` display may round to 0 at a
-project precision coarser than 1/16 (unreachable at defaults).
+project precision coarser than 1/16 (unreachable at defaults). The final review adds: the cut-list part diagram
+(`diagram.ts`, the mortises' loop, about lines 470-478) draws only a through mortise's MOUTH on its entry face's view, no exit on the
+far face (a through hole draws both).
 **Status:** open (hygiene; record-only).

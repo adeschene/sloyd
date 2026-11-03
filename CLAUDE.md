@@ -96,7 +96,7 @@ would be a second implementation, not a parallel path.
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **37** (apron tenons; each step: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **38** (through and wedges; each step: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table — what each step adds, validates, drops and refuses, and the harm a build one version back
 would do — is `docs/versioning.md`; update it
@@ -107,8 +107,8 @@ with every bump.
   refusal (an unknown kind or segment type) needs no bump.
 - **v8's and v12's steps are NOT idempotent** (they mirror): the `d.version < 8` and
   `d.version < 12` guards are all that stop a file being re-mirrored on every load.
-- **v10→v11 runs after validation**, guarded by `d.version < 11`, before `repairTree` (it judges
-  equal link members on validated values; what it builds: `docs/versioning.md`). `link` is read only from a file below v11.
+- **v10→v11 runs after validation**, guarded by `d.version < 11`, before `repairTree` (why, and what it builds:
+  `docs/versioning.md`). `link` is read only from a file below v11.
 - `validateShapes`' drops and `repairTree` on every load (inv 46): `docs/versioning.md`.
 - A malformed entry is DROPPED; a faulted but well-formed one is KEPT (holes, curves, profiles,
   bands alike).
@@ -212,8 +212,7 @@ changes.
 15. **Anything memoising on what `boardUVs` reads keys on `boardUVSignature`, never a
     hand-written field list.** The signature is the same for every solid of a board, so
     don't cache per solid on it alone. A dep entry over a value nothing subscribes to is
-    the same failure. It includes every hole row and curve (profiles through `geometryBoard`; a
-    swept profile appends its own suffix). Bands are NOT in it: BoardMesh's memos add
+    the same failure. It includes every hole row and curve (profiles: the full text). Bands are NOT in it: BoardMesh's memos add
     `bandViewSignature`, because a band type edit keeps the board object.
 16. **Edge lines come from `boardEdges` (`edgesOf`'s three-way choice), not from the solids. A marker or line must sit on a feature that is actually drawn.** No facet lines: a
     hole draws rims, never wall facets; a curve its outline, a through line only at a SHARP vertex; a stopped profile's run-out, a swept profile and
@@ -250,10 +249,10 @@ changes.
       only the "keeps" tests catch.
     - The enumeration lives only at `tapeHover`'s declaration in `store.ts`; never restate it.
     - A guide-owned point may be a line CROSSING (`owner.cross`, schema 31): ownership is `ownedByGuide` (`id` or `cross`), never `owner.id` alone.
-    - A held point may carry `board` (a line-face hit: owned by its line, dropped when the line OR the part changes) or `base` (a Shift+Enter stepped
-      anchor, `kind: 'offset'`: it lives and dies with its ROOT base, so every judgement reads `heldRoot`/`heldBoard`); `moveGuideLine` and `removeGuide` drop
+    - A held point may carry `board` (a line-face hit: owned by its line, dropped when the line OR the part changes) or `base` (a stepped
+      anchor, judged by its ROOT: `heldRoot`); `moveGuideLine` and `removeGuide` drop
       through ONE helper, `dropHeldOwnedBy` (schema 32).
-25. **Exact moves are never rounded to the drag grid (`SNAP_INCHES`, or 1 mm in a metric project — `snapToGrid`)**: snap move, click-placed guide, a crossing of two AXIS lines (exact; any crossing with an oblique line is computed, within `CROSS_TOLERANCE`; a point slid along a line rounds only its along-line coordinate, on an oblique line its distance from `at`; `pickOnLine`), a typed line edit and an axis line's hit on a square face (exact: the plane's own constant, assigned),
+25. **Exact moves are never rounded to the drag grid (`SNAP_INCHES`, or 1 mm in a metric project — `snapToGrid`)**: snap move, click-placed guide, a crossing of two AXIS lines (exact; oblique crossings and a point slid along a line: the full text), a typed line edit and an axis line's hit on a square face (exact: the plane's own constant, assigned),
     ray-typed guide, axis-placed guide, copy in a row (copy k = original + k·step·sign,
     never from the previous copy), align and space evenly (inner items placed from the first, never a running position), stretch (`δ` once, inv 64). Round what a free drag produced, nothing else; a free drag of a LEANING part
     rounds the DELTA, never a corner (`dragTarget`, inv 57).
@@ -478,7 +477,7 @@ changes.
 
 59. **A lean may be SQUARE-SET (`square: true`, schema 25): `leanMap` is `m = T`, never twisted** (`leanTwist` its τ). A first
     lean is square-set; a Set change on a holed part is refused when τ ≠ 0. **A two-slope square-set leg's level ends are COMPOUND
-    miters** (`across: { rise, from }`, end miters only, full depth `depthAtCross`, `deepestCorner`). A document without either is
+    miters** (`across`, end miters only: the full text). A document without either is
     byte for byte as before. **Every reader is correct or refuses** (`hasCompoundCut` the ONE predicate).
 
 60. **A stretcher is an ordinary part with two round tenons in two BLIND sockets; `stretchers.ts` is the ONE planner (Add
@@ -489,8 +488,8 @@ changes.
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they
     are each other's inverse** (NO schema change; a box-joint-free project is byte for byte as before). The recogniser (`fingerSets`)
-    reads SHAPE, never a stored field. **One layout per corner, exact complements to 1e-9** (the user's ruling 2026-10-27: every finger
-    `w`, the ONE odd finger at J's world MIN; `N` may be even on an even corner; **at least five**; segments computed in each part's own J terms).
+    reads SHAPE, never a stored field. **One layout per corner, exact complements to 1e-9** (the user's ruling 2026-10-27;
+    **at least five** fingers; the layout: the full text).
     **With an asymmetric layout two linked cases refuse**: mirrored along J at the SAME turn, and UNMIRRORED users at opposite turns.
     Compare PLANNED parameters, never recognised ones (an ulp off). **The write-back is `writeBackParts` (`keepWorld`), never
     `mapWorld`; its link post-condition refuses a split link.** Every refusal before `edit()`; ONE undo entry; the run-out is exact (inv 25).
@@ -543,13 +542,13 @@ changes.
     re-mints). D in the Tape tool keeps one through ONE action, `keepTapeDimension` (refused while a distance is typed; ONE undo entry, the held points untouched). A detached dimension is drawn nowhere, and the
     list and the sheet SAY so; the sheet draws at most 6 rows per band and NOTES what it does not draw (no room; past the drawing). A dimension-free
     project's sheet and drawings are byte for byte as before (its file gains only `dimensions: []`). **PROHIBITION: never store a dimension's value, and
-    never resolve an anchor anywhere but `resolveAnchor`.** Full text: `docs/invariants.md`. Follow-ups 615–628.
+    never resolve an anchor anywhere but `resolveAnchor`.** Full text: `docs/invariants.md`.
 
 66. **An apron is an ordinary `on-edge` part with end miters and single-hole dowel rows; `aprons.ts` is the ONE planner (Add apron,
     Fit the apron again); nothing about one is stored** (`apronOf` finds it). Each end cut lies ON its leg's entry face plane; the
     length is EXACT. **`dowelJoints.ts` is THE dowel-joint recogniser** (two or more pairs; inv 39 (d)); **`cutEntry` the ONE recogniser of a bore entering through an end cut's face** (inv 50). A dowel-free project is byte for
     byte as before, but for inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the CLOSURE.
-    **Tenons** (inv 67): the stock grown by both tenons, the shoulder on the face; a linked leg's mortise REUSED by `seatedInMortise`, never
+    **Tenons** (inv 67): a linked leg's mortise REUSED by `seatedInMortise`, never
     exact equality; a closure holds ONE joint kind; Fit keeps tenons, depths and offset, NO length search.
 
 67. **A rect tenon and a mortise are STORED features (schema 37; through and wedges 38); `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
@@ -564,7 +563,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 13142 tests (2 todo) across 359 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 13146 tests (2 todo) across 359 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -573,7 +572,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–749). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–757). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 

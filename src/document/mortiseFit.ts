@@ -12,7 +12,7 @@ import { TOUCH } from './checkTolerances';
 import { displayNames, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import {
-  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
+  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
   mortiseFitMirrored, mortiseFitTooSteep, rectTenonFaultWords,
 } from './rectTenonText';
 
@@ -86,13 +86,23 @@ function stockFace(b: Board, face: Dimension, from: CutFrom): { p: V3; n: V3 } {
 
 const NUM_KEYS = ['station', 'inset', 'long', 'short'] as const;
 const SLOPE_KEYS = ['tiltAlong', 'tiltAcross', 'twist'] as const;
-/** `x` is planned mortise `m` but shallower: the frame keys equal, the placement, size and slopes within 1e-9 (the plan is
- *  recomputed, so an exact match would miss by an ulp; an absent slope reads 0), and `x.depth < m.depth`. */
-function shallowerTwin(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
+/** `x` is at planned mortise `m`'s placement: the frame keys equal, the placement, size and slopes within 1e-9 (the plan is
+ *  recomputed, so an exact match would miss by an ulp; an absent slope reads 0). Depth and kind are not compared. */
+function samePlace(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
   if (x.face !== m.face || x.from !== m.from || x.along !== m.along || x.alongFrom !== m.alongFrom || x.acrossFrom !== m.acrossFrom) return false;
   if (NUM_KEYS.some((k) => Math.abs(x[k] - m[k]) > EPS)) return false;
-  if (SLOPE_KEYS.some((k) => Math.abs((x[k] ?? 0) - (m[k] ?? 0)) > EPS)) return false;
-  return !x.through && !m.through && (x.depth as number) < (m.depth as number) - EPS;
+  return !SLOPE_KEYS.some((k) => Math.abs((x[k] ?? 0) - (m[k] ?? 0)) > EPS);
+}
+
+/** `x` is planned (blind) mortise `m` but shallower: `samePlace`, both blind, and `x.depth < m.depth`. */
+function shallowerTwin(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
+  return samePlace(x, m) && !x.through && !m.through && (x.depth as number) < (m.depth as number) - EPS;
+}
+
+/** `x` is a BLIND mortise at planned THROUGH mortise `m`'s placement (`samePlace`): a tenon lengthened into the through band
+ *  after a blind fit (final review item 1). */
+function blindTwin(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
+  return m.through === true && !x.through && samePlace(x, m);
 }
 
 /**
@@ -114,6 +124,8 @@ function shallowerTwin(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
  *    one with the finite, smaller twist taken, a tie to the width edge's) past the tilt bound: `mortiseFitTooSteep`;
  * 5a. a mortise of the receiver's that is the planned one but shallower (`shallowerTwin`: a tenon lengthened after its fit):
  *    `MORTISE_FIT_SHALLOW` (copy review fu 737; it would otherwise read as meeting another mortise);
+ * 5b. a BLIND mortise of the receiver's at the planned THROUGH one's placement (`blindTwin`: a tenon lengthened into the through
+ *    band after a blind fit): `MORTISE_FIT_NOW_THROUGH` (final review item 1; it too would read as meeting another mortise);
  * 6. any `mortiseFaults` of it on the receiver with it added (THE decider, the document's band types): its words;
  * 7. it not seating the tenon there (`seatedInMortise`, THE recogniser; support is never granted by proximity):
  *    `MORTISE_FIT_INTERNAL`.
@@ -184,6 +196,8 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   const m: Omit<Mortise, 'id'> = isThru ? thru : { ...rest, depth: L + c };
   // The tenon's own mortise, too shallow (a Length edit after the fit): every stored key the planned one's but a smaller depth.
   if (mortisesOf(receiver).some((x) => shallowerTwin(x, m))) return MORTISE_FIT_SHALLOW(nameOf(part), nameOf(receiver));
+  // The tenon's own blind mortise, now that the tenon runs through (a Length edit into the through band after a blind fit).
+  if (mortisesOf(receiver).some((x) => blindTwin(x, m))) return MORTISE_FIT_NOW_THROUGH(nameOf(part), nameOf(receiver));
   const row: Mortise = { ...m, id: TRIAL };
   const trial = withMortises(receiver, [...mortisesOf(receiver), row]);
   const faults = mortiseFaults(trial, row, doc.bandTypes);

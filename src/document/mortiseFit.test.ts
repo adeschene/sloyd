@@ -15,7 +15,7 @@ import { STRETCHER_CONTAINERS, stretcherTurnedLeg } from './stretcherText';
 import { chooseFace, slopeOf } from './lean';
 import { toWorld } from './snapPoints';
 import {
-  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText,
+  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText,
   rectTenonFaultText,
 } from './rectTenonText';
 import { useStore } from '../store/store';
@@ -412,6 +412,23 @@ describe('Mortise to fit: through or blind from the tenon length (through spec Â
     const { doc, id } = post(1.45, { wedges: 2, wedgeDepth: 1, wedgeKerf: 1 / 16 });
     expect(mortiseToFitPlan(doc, 'r', id)).toBe(MORTISE_FIT_WEDGED_BLIND('Rail', 0.05, doc.units));
     expect(mortiseToFitPlan(doc, 'r', id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 1/16\".");
+  });
+
+  it('final review item 1: blind fit at L = 1, lengthened into the through band, names the blind mortise; ticking Through seats it', () => {
+    const { id } = post(1);
+    expect(s().mortiseToFit('r', id)).toBeNull();
+    const m = mortisesOf(part('R'))[0]!;
+    expect(isThrough(m)).toBe(false);
+    for (const len of [1.5, 1.75]) {                                  // flush, then proud
+      expect(s().updateRectTenon('r', id, { ...F, length: len })).toBeNull();
+      expect(mortiseToFitPlan(s().doc, 'r', id)).toBe(MORTISE_FIT_NOW_THROUGH('Rail', 'Post'));
+    }
+    expect(MORTISE_FIT_NOW_THROUGH('Rail', 'Post')).toBe("Rail's tenon now runs through Post â€” tick Through on its mortise there, or remove that mortise first.");
+    expect(s().updateMortise('R', m.id, { station: m.station, inset: m.inset, long: m.long, short: m.short, through: true })).toBeNull();
+    const now = mortisesOf(part('R'))[0]!;
+    expect(isThrough(now)).toBe(true);
+    expect(seatedInMortise(part('r'), tenonAt('r', 'max'), part('R'), now, s().doc.bandTypes)).toBe(true);
+    expect(mortiseToFitPlan(s().doc, 'r', id)).toBe(MORTISE_FIT_DONE('Rail'));
   });
 
   it('a wedged flush tenon plans through', () => {

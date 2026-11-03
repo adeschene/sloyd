@@ -822,7 +822,8 @@ function metMortise(doc: SloydDocument, world: readonly Board[], leg: Board, met
  *    bound (`apronMortiseTooSteep`); an existing mortise of its leg in which the planned tenon would be SEATED
  *    (`seatedInMortise`, THE recogniser, Task 5 — never a looser test; controller ruling, fix round 1: exact equality missed
  *    a linked leg's mortise by ulps off the fixture's coordinates) is REUSED, stored unchanged, unless another world part's
- *    tenon (not `except`'s) is seated in it (`apronTaken`); one the planned mortise meets entered from the same face, but in
+ *    tenon (not `except`'s) is seated in it (`apronTaken`) or, with `keep.depths`, it is not the kept kind (through or blind:
+ *    `apronDifferentMortise`, naming the leg; inv 67, never a silent change of kind); one the planned mortise meets entered from the same face, but in
  *    which the tenon would not seat, refuses: `apronTaken` or (through a mate, the link disagreeing about outsides)
  *    `apronLinkedSeated` when a tenon is seated in it through any user of its Shape (`metMortise`, AT-SD10: removing it would
  *    take it from that user too), else `apronDifferentMortise`;
@@ -910,6 +911,9 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     if (m === null) return apronMortiseTooSteep(nameOf(leg));
     const same = mortisesOf(leg).find((x) => seatedInMortise(apron, tenon, leg, x, doc.bandTypes));
     if (same) {
+      // Fit again keeps each end's mortise KIND (inv 67; final review item 3): a seated mortise of the other kind is not reused
+      // (that would silently turn a kept through mortise blind, or a blind one through) but refused, naming the leg.
+      if (keep?.depths && isThrough(same) !== through) return apronDifferentMortise(nameOf(leg));
       // Reused unless another part's tenon is already in it (the dowels' ruling TFa); `except`: Fit again's closure.
       const holder = world.find((b) => b.id !== leg.id && !except?.has(b.id)
         && builtRectTenons(b).some((t) => seatedInMortise(b, t, leg, same, doc.bandTypes)));
