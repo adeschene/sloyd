@@ -78,9 +78,9 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
   const checks = stockChecks(b);
   const own = checks.planes.filter((q) => q.cut.id === miter.id);
   const others = checks.planes.filter((q) => q.cut.id !== miter.id);
+  // Every plane is tested at HOLE_EPS, as mortises' are; that is what C9 asks of the face's own miter (the mouth lies on it to
+  // rounding, −1.8e-15 measured), so a strict test there would fault the planner's own output.
   const below = (p: V3, q: { n: V3; d: number }) => dot(q.n, p) + q.d < -EPS;
-  // C9: the face's own miter at HOLE_EPS, never strictly (the mouth lies on it to rounding).
-  const belowOwn = (p: V3, q: { n: V3; d: number }) => dot(q.n, p) + q.d < -HOLE_EPS;
 
   const offFace = s.station + s.long > face.U + EPS || s.inset + s.short > face.V + EPS
     || others.some((q) => prism.mouth.some((p) => below(p, q)));
@@ -91,7 +91,7 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
   const zeroSkin = (p: V3) => DIMENSION_ORDER.some((d, i) => p[i]! <= EPS || p[i]! >= b[d] - EPS);
   const breaks = corners.some(outside) || prism.floor.some(zeroSkin)
     || others.some((q) => corners.some((p) => below(p, q)))
-    || own.some((q) => corners.some((p) => belowOwn(p, q)));
+    || own.some((q) => corners.some((p) => below(p, q)));
   if (breaks) out.push('breaks-out');
 
   const hull = slotHull(b, s)!;

@@ -2538,8 +2538,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (sameAngleCut(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const clear = jointClearRefusal(get().doc, board, { ...board, angleCuts: board.angleCuts.map((c) => (c.id === cutId ? after : c)) });
       if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()
-      const slot = slotRefusal(get().doc, board, { ...board, angleCuts: board.angleCuts.map((c) => (c.id === cutId ? after : c)) });
-      if (slot) return slot; // splined miters spec §4
+      // No slot guard (splined miters spec §9): an angle edit keeps the slots' numbers, and a fault it causes is KEPT and noted.
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, angleCuts: b.angleCuts.map((c) => (c.id === cutId ? after : c)) } : b)));
       judgeHeld();
@@ -2762,7 +2761,8 @@ export const useStore = create<StoreState>((set, get) => {
       // The trial mortise's id: a `/` is never in a stored id (inv 33); the click mints the real one.
       const added: Mortise = { ...plan.mortise, id: 'mortise-to-fit/trial' };
       const trial = withMortises(receiver, [...mortisesOf(receiver), added]);
-      return rectTenonHit(receiver, trial, MORTISE_MEETS_RECT) ?? holesZoneRefusal(doc0, receiver, [], [added]) ?? plan;
+      return rectTenonHit(receiver, trial, MORTISE_MEETS_RECT) ?? holesZoneRefusal(doc0, receiver, [], [added])
+        ?? slotRefusal(doc0, receiver, trial) ?? plan; // splined miters spec §4
     },
     mortiseToFit: (boardId, tenonId) => {
       if (readOnly() || get().gesturing) return null;
@@ -3056,11 +3056,15 @@ export const useStore = create<StoreState>((set, get) => {
       if (seat) {
         const zone = holesZoneRefusal(doc0, seat, newRows(seat.holes, plan.holes));
         if (zone) return zone;
+        const slot = slotRefusal(doc0, seat, { ...seat, holes: plan.holes }); // splined miters spec §4
+        if (slot) return slot;
       }
       for (const [id, patch] of legs) {
         const leg = world0.find((b) => b.id === id);
         if (leg && 'tenons' in patch && hasDovetails(leg)) return dovetailRemoveFirst(nameOf(doc0, leg));
         if (leg && 'tenons' in patch && fingerSets(leg).length > 0) return boxRemoveFirst(nameOf(doc0, leg));
+        const slot = leg ? slotRefusal(doc0, leg, { ...leg, ...patch }) : null; // splined miters spec §4: a fitted tenon
+        if (slot) return slot;
       }
       // inv 4: every leg already has its socket (and, tenoning, its fitted tenon)
       if (!seat || (plan.holes === seat.holes && legs.size === 0)) return plan.note ?? null;
@@ -3088,6 +3092,8 @@ export const useStore = create<StoreState>((set, get) => {
         const leg = world0.find((b) => b.id === l.id)!;
         const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes));
         if (zone) return zone;
+        const slot = slotRefusal(doc0, leg, { ...leg, holes: l.holes }); // splined miters spec §4
+        if (slot) return slot;
       }
       const at = joinPath(container, rung.id);
       // A reused row leaves its leg's list as it is: that leg is not written (a mirrored user's world rows are a fresh
@@ -3126,6 +3132,8 @@ export const useStore = create<StoreState>((set, get) => {
         const part = world0.find((b) => b.id === w.id)!;
         const zone = holesZoneRefusal(doc0, part, newRows(part.holes, w.holes));
         if (zone) return zone;
+        const slot = slotRefusal(doc0, part, { ...part, holes: w.holes }); // splined miters spec §4
+        if (slot) return slot;
       }
       // An unchanged list (a reused pair's A) is not written: a mirrored user's world rows are a fresh lowering each time.
       const holes = new Map(plan.writes.filter((w) => !sameRows(w.holes, world0.find((b) => b.id === w.id)!.holes)).map((w) => [w.id, w.holes]));
@@ -3151,6 +3159,9 @@ export const useStore = create<StoreState>((set, get) => {
         const leg = world0.find((b) => b.id === l.id)!;
         const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes));
         if (zone) return zone;
+        // Differential (`addedMiterSlotFaults`): a fault the re-fit leaves where it was is KEPT, not judged again.
+        const slot = slotRefusal(doc0, leg, { ...leg, holes: l.holes }); // splined miters spec §4
+        if (slot) return slot;
       }
       const patches = new Map(plan.rungs.map((r) => [r.id, r.patch]));
       const holes = new Map(plan.legs.map((l) => [l.id, l.holes]));
@@ -3199,6 +3210,9 @@ export const useStore = create<StoreState>((set, get) => {
         const own = new Set(mortisesOf(leg).map((m) => m.id));
         const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes), (l.mortises ?? []).filter((m) => !own.has(m.id)));
         if (zone) return zone;
+        const after = { ...leg, holes: l.holes };
+        const slot = slotRefusal(doc0, leg, l.mortises ? withMortises(after, l.mortises) : after); // splined miters spec §4
+        if (slot) return slot;
       }
       const at = joinPath(container, apron.id);
       // A reused row leaves its leg's list as it is (a mirrored user's world rows are a fresh lowering each time); a leg entry
@@ -3238,6 +3252,10 @@ export const useStore = create<StoreState>((set, get) => {
         const moved = (l.mortises ?? []).filter((m) => { const o = own.get(m.id); return !o || !sameMortise(o, m); });
         const zone = holesZoneRefusal(doc0, leg, newRows(leg.holes, l.holes), moved);
         if (zone) return zone;
+        // Differential (`addedMiterSlotFaults`): a fault the re-fit leaves where it was is KEPT, not judged again.
+        const after = { ...leg, holes: l.holes };
+        const slot = slotRefusal(doc0, leg, l.mortises ? withMortises(after, l.mortises) : after); // splined miters spec §4
+        if (slot) return slot;
       }
       const patches = new Map(plan.aprons.map((a) => [a.id, a.patch]));
       const holes = new Map(plan.legs.map((l) => [l.id, l.holes]));

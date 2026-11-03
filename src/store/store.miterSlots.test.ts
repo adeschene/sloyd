@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
-import { createBoard, createDocument, worldParts } from '../document/document';
+import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import { sharedOf } from '../document/links';
 import { mirrorDim } from '../document/frames';
-import { mirrorMiterSlots, slotPrism, withMiterSlots } from '../document/miterSlots';
-import { miterSlotFaults } from '../document/miterSlotFaults';
+import { mirrorMiterSlots, slotFace, slotMiter, slotPrism, withMiterSlots } from '../document/miterSlots';
+import { addedMiterSlotFaults, miterSlotFaults } from '../document/miterSlotFaults';
 import { slotFaultSentence } from '../document/splineText';
-import { miterCut, type V3 } from '../document/angleCuts';
+import { endCutOf, miterCut, type V3 } from '../document/angleCuts';
+import { mapWorld } from '../document/treeEdit';
+import { carcass } from '../document/camJointFixtures';
+import { stoolLegs, stoolSeat } from '../document/stoolFixture';
+import { mortisesOf } from '../document/mortises';
+import { rectTenonsOf } from '../document/rectTenons';
 import { boxPlainStock } from '../document/boxJointText';
 import { dovetailPlainStock } from '../document/dovetailText';
 import type { BandType, Board, HoleRow, MiterSlot, Mortise, ProfileCut, ShapedBoard, SloydDocument } from '../document/document';
@@ -177,9 +182,14 @@ describe('the slot guards on other edits (spec §4)', () => {
     refused(() => s().addAngleCuts('a', [chamfer]), slotFaultSentence('Rail', 'off-face'));
   });
 
-  it('updateAngleCut: turning the face\'s miter into a bevel is refused (no-miter)', () => {
+  it('updateAngleCut: an angle edit that faults a slot is NOT refused (spec §9): the fault is kept and listed', () => {
     const { id: _id, ...m } = framePart().angleCuts[0]!;
-    refused(() => s().updateAngleCut('a', 'm', { ...m, kind: 'bevel' }), slotFaultSentence('Rail', 'no-miter'));
+    expect(s().updateAngleCut('a', 'm', { ...m, kind: 'bevel' })).toBeNull();
+    expect(s().past.length).toBe(1);
+    const after = worldParts(s().doc).find((b) => b.id === 'a')!;
+    expect(after.angleCuts[0]!.kind).toBe('bevel');
+    expect(after.miterSlots).toEqual([FRAME_SLOT]);
+    expect(miterSlotFaults(after, FRAME_SLOT, [SOLID])).toEqual(['no-miter']);
   });
 
   it('addTenon: a round tenon on the slotted end is refused', () => {
@@ -253,5 +263,136 @@ describe('C15: a slotted part takes no box joint or dovetail (an end move would 
     expect(dovetailPlainStock('Side left', 'miter slots')).toBe('Side left has spline slots — dovetails work on plain stock for now.');
     setup(drawer(false));
     expect(s().dovetailCorners(IDS, 8, null, false)).toBeNull();
+  });
+});
+
+/*
+ * Fix round 1 (the task review): the planners that bore or mortise a part (Bore leg sockets, Add stretcher, Add apron, the cam
+ * joint, Mortise to fit, and the two Fit-again actions) refuse a plan that ADDS a fault to a slot of a part they write.
+ * Each case is FOUND, not hand-placed: the action runs on the slot-free part (with an end miter where it has none); a slot
+ * fault-free before and met by the planned rows after is searched for on that miter's face; then the action runs again with
+ * the slot stored and is refused. A failed search fails the test (`expect(found).not.toBeNull()`).
+ */
+describe('the planners\' slot guards (fix round 1)', () => {
+  const setupAll = (doc: SloydDocument) => useStore.setState({ doc, selectedIds: [], openPath: null, hiddenIds: [], past: [], future: [], tool: 'select', grabbed: null, tapeAnchor: null, tapeHover: null, tapeAxis: null, explode: 0, gesturing: false, gestureSnapshotTaken: false });
+  const byName = (n: string) => worldParts(s().doc).find((b) => b.name === n)!;
+  /** The doc as it is, when the part already has a usable end miter, else one variant per added 45°/26.6°/14° miter. */
+  function variants(doc: SloydDocument, name: string): SloydDocument[] {
+    const b = worldParts(doc).find((x) => x.name === name)!;
+    const out: SloydDocument[] = [];
+    for (const end of ['min', 'max'] as const) {
+      if (slotMiter(b, end)) { out.push(doc); continue; }
+      if (endCutOf(b, end) !== null) continue;
+      for (const across of ['width', 'thickness'] as const) for (const longSide of ['min', 'max'] as const) for (const ratio of [1, 0.5, 0.25]) {
+        out.push(mapWorld(doc, (w) => w.map((x) => (x.id === b.id ? { ...x, angleCuts: [...x.angleCuts, { id: `m-${end}`, ...miterCut({ end, across, longSide, ratio }, x) }] } : x))));
+      }
+    }
+    return out;
+  }
+  function search(before: Board, after: Board): MiterSlot | null {
+    for (const end of ['min', 'max'] as const) {
+      const f = slotFace(before, end);
+      if (!f) continue;
+      const su = Math.max(0.0625, f.U / 40), sv = Math.max(0.0625, f.V / 16);
+      for (const long of [0.25, 0.5, 1]) for (const depth of [0.25, 0.5, 0.75]) for (let st = su; st + long <= f.U; st += su) for (let ins = sv; ins + 0.125 <= f.V; ins += sv) {
+        const k: MiterSlot = { id: 'k-found', end, stationFrom: 'min', station: st, long, insetFrom: 'min', inset: ins, short: 0.125, depth };
+        const b1 = withMiterSlots(before, [k]);
+        if (miterSlotFaults(b1, k).length > 0) continue;
+        if (addedMiterSlotFaults(b1, withMiterSlots(after, [k]))?.fault === 'meets') return k;
+      }
+    }
+    return null;
+  }
+  /** The state (after `pre`) with a found slot on part `name` that `act` would fault; null when none is found. */
+  function slotted(doc: SloydDocument, name: string, act: () => unknown, pre?: () => void): SloydDocument | null {
+    for (const v of variants(doc, name)) {
+      setupAll(v);
+      pre?.();
+      const start = s().doc;
+      const n = s().past.length;
+      const before = byName(name);
+      act();
+      if (s().past.length === n) continue; // refused or a no-op on this variant
+      const k = search(before, byName(name));
+      if (k) return mapWorld(start, (w) => w.map((b) => (b.id === before.id ? withMiterSlots(b, [k]) : b)));
+    }
+    return null;
+  }
+  /** Run `act` on the found state: refused with the slot sentence, the document the same object, no new undo entry. */
+  function expectSlotRefusal(found: SloydDocument | null, name: string, act: () => unknown) {
+    expect(found).not.toBeNull();
+    setupAll(found!);
+    const before = s().doc;
+    const r = act();
+    expect(typeof r === 'string' ? r : JSON.stringify(r)).toBe(slotFaultSentence(name, 'meets'));
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(0);
+  }
+  const post = (id: string, nm: string, x: number) => createBoard({ id, name: nm, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, -0.75] });
+  const posts = (): SloydDocument => migrateDocument({ ...createDocument('Posts'), boards: [post('a', 'Post A', -6), post('b', 'Post B', 6)] });
+  const DOWELS = { top: 3, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 5 / 16, apronDepth: 1 };
+  const TENONS = { joint: 'tenons' as const, top: 3, width: 3, thickness: 0.75, tenon: 1 / 4, tenonLength: 1 / 2, offset: 1 / 8 };
+  const apron = () => worldParts(s().doc).find((b) => b.name.startsWith('Apron'))!;
+  const rung = () => worldParts(s().doc).find((b) => b.name.startsWith('Stretcher'))!;
+  /** Moves the named part `by` along world Y in the stored document (a hand-edited state for Fit again). */
+  const lower = (pred: (b: Board) => boolean, by: number) => {
+    const d = s().doc;
+    setupAll({ ...d, boards: d.boards.map((b) => (pred(b as Board) ? { ...b, position: [b.position[0], b.position[1] - by, b.position[2]] as [number, number, number] } : b)) });
+  };
+
+  it('addApron: a dowel bore into a slot on the leg\'s mitered foot', () => {
+    const act = () => s().addApron(['a', 'b'], DOWELS);
+    expectSlotRefusal(slotted(posts(), 'Post B', act), 'Post B', act);
+  });
+
+  it('fitApron: a re-fit moving a dowel bore into a slot (the apron lowered by hand)', () => {
+    const pre = () => { expect(s().addApron(['a', 'b'], { ...DOWELS, top: 3.5 })).toBeNull(); lower((b) => b.name.startsWith('Apron'), 0.5); };
+    const act = () => s().fitApron(apron().id);
+    expectSlotRefusal(slotted(posts(), 'Post B', act, pre), 'Post B', act);
+  });
+
+  it('mortiseToFit: a mortise to fit landing on a slot (the apron\'s tenon, its mortise removed)', () => {
+    const pre = () => {
+      if (s().addApron(['a', 'b'], TENONS) !== null) return; // refused on this variant: `act` then writes nothing, skipped
+      // The mortise on Post B: the one the max-end tenon seats in (the apron runs from A at -x to B at +x).
+      for (const m of mortisesOf(byName('Post B'))) s().removeMortise('b', m.id);
+    };
+    // Each tenon in turn: the one at Post B is fitted (or refused); the other's mortise is still there.
+    const act = () => {
+      const a = apron();
+      if (!a) return null;
+      const n = s().past.length;
+      let r: string | null = null;
+      for (const t of rectTenonsOf(a)) {
+        r = s().mortiseToFit(a.id, t.id);
+        if (s().past.length > n || r === slotFaultSentence('Post B', 'meets')) return r;
+      }
+      return r;
+    };
+    expectSlotRefusal(slotted(posts(), 'Post B', act, pre), 'Post B', act);
+  });
+
+  it('addStretcher: a socket into a slot on the leg\'s mitered foot', () => {
+    const act = () => s().addStretcher(['a', 'b'], 2, 1, 5 / 8);
+    expectSlotRefusal(slotted(posts(), 'Post B', act), 'Post B', act);
+  });
+
+  it('fitStretcher: a re-fit moving a socket into a slot (the rung lowered by hand)', () => {
+    const pre = () => { expect(s().addStretcher(['a', 'b'], 2.5, 1, 5 / 8)).toBeNull(); lower((b) => b.name.startsWith('Stretcher'), 0.5); };
+    const act = () => s().fitStretcher(rung().id);
+    expectSlotRefusal(slotted(posts(), 'Post B', act, pre), 'Post B', act);
+  });
+
+  it('boreLegSockets: a socket into a slot on the seat\'s mitered end', () => {
+    const doc = migrateDocument({ ...createDocument('Stool'), boards: [...stoolLegs(), stoolSeat()] });
+    const act = () => s().boreLegSockets(byName('Seat').id, 1);
+    expectSlotRefusal(slotted(doc, 'Seat', act), 'Seat', act);
+  });
+
+  it('addCamJoint: a bolt bore into a slot on the side\'s mitered top', () => {
+    const c = carcass();
+    const doc = { ...c.doc, boards: c.doc.boards.map((b) => (b.id === 'shelf' ? { ...b, position: [b.position[0], 28.5, b.position[2]] as [number, number, number] } : b)) };
+    const act = () => s().addCamJoint([c.shelf, c.left], null, null);
+    expectSlotRefusal(slotted(doc, 'Left side', act), 'Left side', act);
   });
 });
