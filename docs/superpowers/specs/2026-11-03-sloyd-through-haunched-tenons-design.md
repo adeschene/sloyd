@@ -1,6 +1,6 @@
 # Through, wedged and haunched tenons (fu 709, 710) — design
 
-Status: APPROVED 2026-11-03 (the user: "approved, write the plan"). Chunk 1 (through + wedges) built on branch `through-tenons`, merged to master 2026-11-03 (`95083076`), NOT deployed; chunk 2 (haunches) built on branch `haunched-tenons`, records written, merge pending. The user chose this round ("Through/wedged + haunched") from the
+Status: APPROVED 2026-11-03 (the user: "approved, write the plan"). Chunk 1 (through + wedges) built on branch `through-tenons`, merged 2026-11-03 (`95083076`); chunk 2 (haunches) built on branch `haunched-tenons`, merged 2026-11-03 (`e8ef893f`); both DEPLOYED 2026-11-03 as `e8ef893f` (schema 38); copy review fu 756 deployed `a2871fb1`. Amended (build) TT-R1–R18 approved. The user chose this round ("Through/wedged + haunched") from the
 residue of the feature gaps and asked to skip the design questions ("skip the questions, write the spec"), so every decision
 below is **my call** unless quoted, with what it costs if wrong (§10). Production `c772d815`, schema 37.
 

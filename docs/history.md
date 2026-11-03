@@ -8105,3 +8105,26 @@ records. Inv 67 is new.
   stile), "Apron tenons check copy" (0 joints, as its original) and "Apron tenons check 7-16 copy" (8 joints).
 - CLAUDE.md sits at about 59,990 bytes; the next round's records need a real trim first.
 
+## Through, wedged and haunched tenons (fu 710, 709; 2026-11-03, SCHEMA 38; merged `95083076` and `e8ef893f`, DEPLOYED 2026-11-03 as `e8ef893f`, `index-DwyNXlrp.js`; copy review fu 756 `a2871fb1`, `index-EaE0XVBz.js`)
+
+- Picked by the user from the feature-gaps residue ("Through/wedged + haunched"); the user skipped the design questions. One spec,
+  two chunks (`docs/superpowers/specs/2026-11-03-sloyd-through-haunched-tenons-design.md`), each with its own plan, built
+  subagent-driven with a review after every task. A builder check before approval settled three gaps as calls: the receiver is the
+  part a tenon ENTERS past its shoulder (a proud tip broke the old tip-inside test), the haunch slot's end exemption covers off-flat's
+  mouth tests too, and the flush/proud/short words never go in the cut list.
+- Chunk 1 (through mortises, `Mortise.through` with no stored depth, `mortiseDepth` the one reader; wedge kerfs as convex slabs).
+  Reviews caught: the Plans key missing the relation for a part stored in an assembly, a wedged tenon advised to shorten into a blind
+  mortise, a units edge in a planner, a Through toggle losing the blind depth, and in the final review a blind-then-lengthened fit
+  blaming "another mortise", kerfs reading as wood to `stockProbe`, and Fit again's reuse ignoring a mortise's kind. Browser check
+  15/17 in the user's Chrome. TT-R1–R9 approved.
+- Chunk 2 (haunches: a strip piece beside the tenon, a step piece beside the mortise, both convex and adjacent; both or neither seat;
+  Add apron's `Haunched`). Reviews caught: a run-out slot drawing the leg's stock edge in air (fixed in-chunk, later generalised to
+  partial run-outs), a turned-pairing test passing on a faulted fixture (the `widthLong` mutant was not equivalent), a tilt refusal
+  mis-worded as a haunch one, and in the final review the stops-short field refusing 0 (the to-the-edge default). Browser check on a
+  haunched four-legged table. The haunch joined schema 38, so both chunks shipped in ONE bump. TT-R10–R17 approved.
+- Copy review fu 756, items A–I approved by the user: bench words (haunch to the top edge, haunch slot at the top end) from the part's
+  world frame, face words otherwise; the user ruled a cut-list row says top/bottom only when every member agrees. Deployed `a2871fb1`.
+- Found and filed: linked unlevelled stools refuse Add apron at every top (fu 766, pre-existing). Residue fu 750–766, 756a.
+- The dev profile keeps "Through tenons check" (left broken: the setup script wrote a malformed position), "Through tenons check 2"
+  (the trestle) and "Haunched tenons check" (the table). CLAUDE.md sits at its ~60KB cap: the next round's records need a trim first.
+
