@@ -15,7 +15,7 @@ import { builtPath } from './profilePath';
 import { faceCover, twinFaces } from './seams';
 import { sweptSmoothPair } from './sweptEdges';
 import { builtRectTenons, haunchHalfSpaces, kerfBottomPlane, kerfSlabs, rectTenonValues, shoulderPlane, tenonHalfSpaces } from './rectTenons';
-import { hasStep, mortiseShapes, mortiseValues, stepPrism, type MortiseShape } from './mortises';
+import { hasStep, mortiseShapes, mortiseValues, stepLeavesStock, stepPrism, type MortiseShape } from './mortises';
 
 /** Inches. Below any bench precision, above float drift on part-sized numbers. */
 export const BODY_EPS = 1e-9;
@@ -1281,7 +1281,7 @@ function minusCovered(seg: [V3, V3], u: V3, cover: readonly [V3, V3][]): [V3, V3
 /** The three-way choice over a part's bodies: pocketEdges' grid for a plain part, curvedEdges for a curved one,
  *  bodyEdges for an angled one. */
 function edgesOf(board: Board, bodies: () => readonly Body[], mortises: readonly MortiseShape[]): Segment[] {
-  return withoutRunOutSlots(bodyEdgesOf(board, bodies), mortises);
+  return withoutRunOutSlots(bodyEdgesOf(board, bodies), board, mortises);
 }
 function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
   // A built rectangular tenon (apron tenons spec §3.2) takes the bodies path: pocketEdges' grid knows only rectangular cuts.
@@ -1295,14 +1295,14 @@ function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
 }
 
 /**
- * The edges with every RUN-OUT slot taken out (haunched tenons spec §7.2, inv 16; Task 3 review fix 1b): a mortise's step run
- * out through the part's end (`MortiseShape.haunch.end`) removes the wood the hole-free bodies' edges run along there, so the
+ * The edges with every RUN-OUT slot taken out (haunched tenons spec §7.2, inv 16; Task 3 review fix 1b; final review: fu 761): a mortise's step
+ * that leaves the stock through its end (`stepLeavesStock`: trimmed there or only partly, its end plane crossing the outer face) removes the wood the hole-free bodies' edges run along there, so the
  * part of each segment inside the step piece's prism (`stepPrism`, CLOSED: a segment on its boundary planes is inside only
  * where it crosses the slot's air — the stock edge across the slot's top lies on the mouth's cap and the end plane) is
- * dropped and the parts outside kept, cut exactly at the slot's walls. A part with no run-out step gets the SAME array.
+ * dropped and the parts outside kept, cut exactly at the slot's walls. A part with no such step gets the SAME array.
  */
-function withoutRunOutSlots(edges: Segment[], mortises: readonly MortiseShape[]): Segment[] {
-  const slots = mortises.flatMap((m) => (m.haunch?.end ? [stepPrism(m)!] : []));
+function withoutRunOutSlots(edges: Segment[], board: Board, mortises: readonly MortiseShape[]): Segment[] {
+  const slots = mortises.flatMap((m) => (stepLeavesStock(board, m) ? [stepPrism(m)!] : []));
   if (slots.length === 0) return edges;
   const EPS = 1e-9;
   const cut = ([P, Q]: Segment, prism: readonly { n: V3; d: number }[]): Segment[] => {

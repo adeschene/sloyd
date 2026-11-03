@@ -9,7 +9,7 @@ import { resizeEnd } from './resizeEnd';
 import { squareStoolLegs } from './stoolFixture';
 import { boardEdges, partGeometry } from './bodies';
 import { axisDimensions, endFacing, toWorldOffset } from './geometry';
-import { mortiseShapes, mortiseLines } from './mortises';
+import { mortiseShapes, mortiseLines, stepLeavesStock } from './mortises';
 import { DIMENSION_ORDER } from './geometry';
 import { MORTISE_FIELDS, isThrough, mortiseDepth, addedMortiseFaults, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises, hasStep, stepCentre, inMortiseAir, mortiseInStock, mortisePrism, mortiseRegion, shapeRegion, stepPrism } from './mortises';
 
@@ -814,6 +814,36 @@ describe('the mortise\'s step: a run-out slot draws no line in air (inv 16; Task
     expect(boardEdges(post({ mortises: [sq] }))).toEqual(plain);
     expect(boardEdges(post({ mortises: [st()] }))).toEqual(plain);
     expect(partGeometry(post({ mortises: [st()] })).edges).toEqual(plain);
+  });
+});
+
+describe('the mortise\'s step: a PARTIAL run-out draws no stock edge in the step\'s air (final review; fu 761)', () => {
+  const st = (over: Partial<Mortise> = {}): Mortise => ({ ...sq, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.5, ...over });
+  // An end miter slanting along the WIDTH: its plane crosses the step's outer face diagonally (one outer corner in, one out).
+  const slant = post({ angleCuts: [{ id: 'a', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0.5], [1.5, 0]] }] });
+  const mid = (a: { length: number; width: number; thickness: number }, b: typeof a) => [(a.length + b.length) / 2, (a.width + b.width) / 2, (a.thickness + b.thickness) / 2];
+  it('the end plane crosses the outer face diagonally: no trim, still leaves the stock; no edge midpoint in the step\'s air; the rest kept', () => {
+    // Find a haunchLong whose outer face straddles the slanted end.
+    const cases = Array.from({ length: 100 }, (_, i) => 1 + i * 0.02).map((haunchLong) => ({ haunchLong, b: { ...slant, mortises: [st({ haunchLong })] } }));
+    const partial = cases.filter(({ b }) => { const s = mortiseShapes(b)[0]!; return s.haunch && !s.haunch.end && stepLeavesStock(b, s); });
+    expect(partial.length).toBeGreaterThan(0);
+    for (const { b } of partial) {
+      const s = mortiseShapes(b)[0]!;
+      const plain = boardEdges({ ...b, mortises: [] });
+      for (const edges of [boardEdges(b), partGeometry(b).edges]) {
+        for (const [p, q] of edges) expect(inMortiseAir(s, mid(p, q)), `${JSON.stringify([p, q])}`).toBe(false);
+      }
+      // Every plain edge the step's air does not cross is still there, the same object-for-value.
+      const mine = boardEdges(b);
+      let kept = 0;
+      for (const [p, q] of plain) {
+        const crosses = Array.from({ length: 41 }, (_, i) => i / 40).some((t) => inMortiseAir(s, [p.length + t * (q.length - p.length), p.width + t * (q.width - p.width), p.thickness + t * (q.thickness - p.thickness)]));
+        if (crosses) continue;
+        kept++;
+        expect(mine.some(([a, c]) => JSON.stringify([a, c]) === JSON.stringify([p, q]))).toBe(true);
+      }
+      expect(kept).toBeGreaterThan(plain.length / 2);
+    }
   });
 });
 

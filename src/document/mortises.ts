@@ -307,6 +307,15 @@ function stepTrim(b: Board, m: Mortise, piece: { mouth: Quad; bottom: Quad }): {
   return { mouth: [trimmed[0]!, trimmed[1]!], bottom: [trimmed[2]!, trimmed[3]!] };
 }
 
+/** Whether a shape's usable step leaves the stock through its end (spec §7.2): `!stepInStock`, from the shape — trimmed there
+ *  (`haunch.end`) or only partly (a diagonal end plane crossing its outer face). False for a step-free shape. The air whose
+ *  stock edges `edgesOf` takes out. */
+export function stepLeavesStock(b: Board, s: MortiseShape): boolean {
+  if (!s.haunch) return false;
+  const m = mortisesOf(b).find((x) => x.id === s.id);
+  return m !== undefined && !stepInStock(b, m, s.haunch);
+}
+
 /** The step's corners strictly inside the stock at its end (`stepEnd`'s limits, by more than EPS): a step that reaches
  *  its end, flush or past, leaves the stock there (fault-free, but not in the stock). True for a step-free mortise. */
 export function stepInStock(b: Board, m: Mortise, piece?: { mouth: Quad; bottom: Quad }): boolean {
@@ -504,7 +513,7 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
   const positive = (x: number) => Number.isFinite(x) && x > 0;
   // A non-finite placement (station, inset, twist or a slope) has no prism to judge: `size`, never a silent `[]` (a NaN slope
   // also fails the tilt bound).
-  const stepSize = !hasStep(m) || (positive(m.haunchLong as number) && positive(m.haunchDepth as number) && (m.haunchDepth as number) < mortiseDepth(b, m) - EPS);
+  const stepSize = !hasStep(m) || stepUsable(b, m);
   if (!positive(m.long) || !positive(m.short) || !(isThrough(m) ? m.depth === undefined : positive(m.depth as number)) || !finite(m) || !stepSize) out.push('size');
   if (!withinTiltBound(m.tiltAlong ?? 0, m.tiltAcross ?? 0)) out.push('tilt');
   if (!finite(m)) return out;
