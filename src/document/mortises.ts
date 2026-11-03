@@ -7,7 +7,7 @@ import { stockChecks } from './holeFaults';
 import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
 import { fingerJointZones } from './boxJoints';
-import { tenonsOf, tenonZone } from './roundTenons';
+import { endCutOf, tenonsOf, tenonZone } from './roundTenons';
 
 /**
  * Every field of `Mortise` that decides "same mortise": all but `id` (apron tenons spec §3.3). A TABLE CHECKED AGAINST THE
@@ -153,6 +153,27 @@ export interface MortiseFrame {
 
 const SIGNS: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
+/** The frame's unit vectors, which read no size of the part: the axis, `long` (the twisted along direction) and `short`. */
+function frameVectors(m: Mortise): { axis: V3; long: V3; short: V3 } {
+  const axis = unit(bitVector(m));
+  const ea: V3 = [0, 0, 0];
+  ea[ix(m.along)] = sgn(m.alongFrom);
+  const e0 = unit(at(ea, -dot(ea, axis), axis));
+  const e1 = cross(axis, e0);
+  const th = Math.atan(m.twist ?? 0);
+  const sigma = sgn(m.from) * sgn(m.alongFrom) * sgn(m.acrossFrom);
+  const long = at(at([0, 0, 0], Math.cos(th), e0), sigma * Math.sin(th), e1);
+  const short = cross(axis, long).map((x) => x + 0) as V3;
+  return { axis, long, short };
+}
+
+/** A section point slid along the axis back onto the entry face's plane, the face coordinate assigned exactly. */
+function ontoFace(q: V3, centre: V3, axis: V3, f: number): V3 {
+  const p = at(q, (centre[f] - q[f]) / axis[f], axis);
+  p[f] = centre[f];
+  return p;
+}
+
 /** The mortise's prism, board-local (spec §3.3): each section corner's line parallel to the axis, from its crossing with the
  *  face plane to `depth` further along it, so the bottom is parallel to the face. */
 export function mortiseFrame(b: Pick<Board, Dimension>, m: Mortise): MortiseFrame {
@@ -162,22 +183,9 @@ export function mortiseFrame(b: Pick<Board, Dimension>, m: Mortise): MortiseFram
   centre[f] = m.from === 'min' ? 0 : b[m.face];
   centre[ix(m.along)] = m.alongFrom === 'min' ? m.station : b[m.along] - m.station;
   centre[ix(across)] = m.acrossFrom === 'min' ? m.inset : b[across] - m.inset;
-  const axis = mortiseAxis(b, m);
-  const ea: V3 = [0, 0, 0];
-  ea[ix(m.along)] = sgn(m.alongFrom);
-  const e0 = unit(at(ea, -dot(ea, axis), axis));
-  const e1 = cross(axis, e0);
-  const th = Math.atan(m.twist ?? 0);
-  const sigma = sgn(m.from) * sgn(m.alongFrom) * sgn(m.acrossFrom);
-  const long = at(at([0, 0, 0], Math.cos(th), e0), sigma * Math.sin(th), e1);
-  const short = cross(axis, long).map((x) => x + 0) as V3;
-  const mouth = SIGNS.map(([sl, ss]) => {
-    const q = at(at(centre, (sl * m.long) / 2, long), (ss * m.short) / 2, short);
-    // Slid along the axis back onto the face plane; the face coordinate assigned, exactly.
-    const p = at(q, (centre[f] - q[f]) / axis[f], axis);
-    p[f] = centre[f];
-    return p;
-  }) as MortiseFrame['mouth'];
+  const { axis, long, short } = frameVectors(m);
+  // Each corner slid along the axis back onto the face plane; the face coordinate assigned, exactly.
+  const mouth = SIGNS.map(([sl, ss]) => ontoFace(at(at(centre, (sl * m.long) / 2, long), (ss * m.short) / 2, short), centre, axis, f)) as MortiseFrame['mouth'];
   // A through mortise's bottom is its EXIT: each mouth corner slid along the axis onto the opposite face's plane, the face
   // coordinate assigned exactly (the entry's rule); a blind one's is `depth` along the axis.
   const exitAt = m.from === 'min' ? b[m.face] : 0;
@@ -190,28 +198,138 @@ export function mortiseFrame(b: Pick<Board, Dimension>, m: Mortise): MortiseFram
   return { centre, axis, long, short, mouth, bottom };
 }
 
+/*
+ * ---- The step (haunched tenons, spec §4.3) ----
+ */
+
+type Quad = [V3, V3, V3, V3];
+
 /**
- * The step's reference point (spec §4.3), board-local, or null for a mortise without a step: the main section's centre on the
- * entry face, moved `(long/2 + haunchLong/2)` along the frame's `long` vector (`+` for `haunchSide: 'max'`, `-` for `'min'`) and
- * `haunchDepth/2` along the axis. It is the centroid of the step piece Task 3 builds, and PINS `haunchSide`'s convention: the
- * mirror test compares its world position before and after each `mirrorMortise`.
+ * The step piece of a stepped mortise, board-local, in the main's corner order (−long−short, +long−short, +long+short,
+ * −long+short): the main section's short edge carried `haunchLong` past its long end on `haunchSide` (`max`: along +`long`,
+ * the frame's flag-relative long; a mirror never flips the flag, Task 1), its mouth slid along the axis onto the entry face's
+ * plane (the face coordinate assigned exactly, as the main mouth's), its bottom `haunchDepth` along the axis from each mouth
+ * corner (parallel to the face). Its two INNER mouth corners ARE the main mouth's corner objects on that end, so the two pieces
+ * share their face exactly over `[0, haunchDepth]`. Always blind, in a through mortise too.
+ */
+function stepPiece(fr: MortiseFrame, m: Mortise): { mouth: Quad; bottom: Quad } {
+  const f = ix(m.face);
+  const k = m.haunchSide === 'max' ? 1 : -1;
+  const reach = m.long / 2 + (m.haunchLong as number);
+  const outer = (ss: number) => ontoFace(at(at(fr.centre, k * reach, fr.long), (ss * m.short) / 2, fr.short), fr.centre, fr.axis, f);
+  const mouth: Quad = k > 0 ? [fr.mouth[1], outer(-1), outer(1), fr.mouth[2]] : [outer(-1), fr.mouth[0], fr.mouth[3], outer(1)];
+  const bottom = mouth.map((p) => at(p, m.haunchDepth as number, fr.axis)) as Quad;
+  return { mouth, bottom };
+}
+
+/** The step piece's numbers are usable: the group present, finite and positive. */
+const stepUsable = (m: Mortise) => hasStep(m) && [m.haunchLong, m.haunchDepth].every((x) => Number.isFinite(x) && (x as number) > 0);
+
+/**
+ * The step's reference point (spec §4.3), board-local, or null for a mortise without a step: the CENTROID of the step piece's
+ * 8 corners (`stepPiece`, controller ruling R1 refined). It PINS `haunchSide`'s convention: the mirror test compares its world
+ * position before and after each `mirrorMortise`, and the built piece's centroid equals it (a test).
  */
 export function stepCentre(b: Pick<Board, Dimension>, m: Mortise): V3 | null {
   if (m.haunchSide === undefined) return null;
-  const fr = mortiseFrame(b, m);
-  const k = ((m.long + (m.haunchLong as number)) / 2) * (m.haunchSide === 'max' ? 1 : -1);
-  return at(at(fr.centre, k, fr.long), (m.haunchDepth as number) / 2, fr.axis);
+  const { mouth, bottom } = stepPiece(mortiseFrame(b, m), m);
+  const ps = [...mouth, ...bottom];
+  return [0, 1, 2].map((i) => ps.reduce((s, p) => s + p[i]!, 0) / 8) as V3;
 }
 
-/** A board-local point strictly inside the mortise's prism: within both half-sizes of the section and strictly between the
- *  mouth's plane and the bottom's. */
+/**
+ * The stock side the step points toward (spec §7.1): the dimension its long step (`±long`, by `haunchSide`) points NEAREST
+ * to, and that dimension's side; null without a step. `long` reads no size of the part, so the text (`mortiseText`) and the
+ * fault exemption read the same answer.
+ */
+export function stepToward(m: Mortise): { dim: Dimension; side: CutFrom } | null {
+  if (!hasStep(m)) return null;
+  const { long } = frameVectors(m);
+  const k = m.haunchSide === 'max' ? 1 : -1;
+  let i = 0;
+  for (let j = 1; j < 3; j += 1) if (Math.abs(long[j]!) > Math.abs(long[i]!)) i = j;
+  return { dim: DIMENSION_ORDER[i]!, side: k * long[i]! > 0 ? 'max' : 'min' };
+}
+
+/**
+ * The END the step may leave through (spec §7.1, the ONE break-out exemption): the receiver's end on the `length` dimension
+ * the step points nearest to (`stepToward`), when that end is square or carries ONE end miter (`endCutOf`'s rule); null
+ * otherwise — the step pointing nearest a width or thickness side, or an end with any other cut (conservative: no exemption).
+ * `cut` is the miter's id (its kept half-space in `stockChecks` carries it), absent on a square end.
+ */
+function stepEnd(b: Board, m: Mortise): { side: CutFrom; cut?: string } | null {
+  const t = stepToward(m);
+  if (!t || t.dim !== 'length') return null;
+  const c = endCutOf(b, t.side);
+  if (c === 'other') return null;
+  return c ? { side: t.side, cut: c.id } : { side: t.side };
+}
+
+/** The end's limits as kept half-spaces (`n·x + d ≥ 0` inside): the box's end plane, then the end miter's plane if any. */
+function endPlanes(b: Board, end: { side: CutFrom; cut?: string }): Plane[] {
+  const box: Plane = end.side === 'max' ? { n: [-1, 0, 0], d: b.length } : { n: [1, 0, 0], d: 0 };
+  const miter = end.cut === undefined ? [] : stockChecks(b).planes.filter((q) => q.cut.id === end.cut).map((q) => ({ n: q.n, d: q.d }));
+  return [box, ...miter];
+}
+
+/**
+ * A step that runs out through its end (`stepEnd`), trimmed onto that end's plane (spec §7.2): its four OUTER corners (mouth
+ * then bottom, −short then +short) moved along the step's long edges onto the plane — the end miter's when the end has one,
+ * else the box's end plane (its length coordinate then assigned exactly). Null unless the trim is one clean quad: all four
+ * outer corners on or past the plane and all four inner corners strictly inside (else the drawing takes the clipped path,
+ * holes' faulted rule). A corner within EPS of the plane is taken as it is (flush).
+ */
+function stepTrim(b: Board, m: Mortise, piece: { mouth: Quad; bottom: Quad }): { mouth: [V3, V3]; bottom: [V3, V3] } | null {
+  const end = stepEnd(b, m);
+  if (!end) return null;
+  const planes = endPlanes(b, end);
+  const q = planes[planes.length - 1]!;
+  const g = (p: V3) => dot(q.n, p) + q.d;
+  const [oi, ii] = m.haunchSide === 'max' ? [[1, 2], [0, 3]] : [[0, 3], [1, 2]];
+  const pairs = [...[0, 1].map((k) => [piece.mouth[ii[k]!]!, piece.mouth[oi[k]!]!]), ...[0, 1].map((k) => [piece.bottom[ii[k]!]!, piece.bottom[oi[k]!]!])] as [V3, V3][];
+  if (pairs.some(([inner, outer]) => !(g(inner) > EPS) || !(g(outer) <= EPS))) return null;
+  const trimmed = pairs.map(([inner, outer]) => {
+    const go = g(outer);
+    if (go >= -EPS) return outer;
+    const gi = g(inner);
+    const t = gi / (gi - go);
+    const p: V3 = [inner[0] + t * (outer[0] - inner[0]), inner[1] + t * (outer[1] - inner[1]), inner[2] + t * (outer[2] - inner[2])];
+    if (end.cut === undefined) p[0] = end.side === 'max' ? b.length : 0;
+    return p;
+  });
+  // A miter's trim stays within the box's end (it removes wood only), checked rather than assumed.
+  if (trimmed.some((p) => planes.some((x) => dot(x.n, p) + x.d < -EPS))) return null;
+  return { mouth: [trimmed[0]!, trimmed[1]!], bottom: [trimmed[2]!, trimmed[3]!] };
+}
+
+/** The step's corners strictly inside the stock at its end (`stepEnd`'s limits, by more than EPS): a step that reaches
+ *  its end, flush or past, leaves the stock there (fault-free, but not in the stock). True for a step-free mortise. */
+function stepInStock(b: Board, m: Mortise): boolean {
+  if (!stepUsable(m)) return true;
+  const end = stepEnd(b, m);
+  if (!end) return true;   // no exemption: a corner past any limit is already a fault
+  const { mouth, bottom } = stepPiece(mortiseFrame(b, m), m);
+  const planes = endPlanes(b, end);
+  return [...mouth, ...bottom].every((p) => planes.every((q) => dot(q.n, p) + q.d > EPS));
+}
+
+/** A board-local point strictly inside the mortise: strictly inside its main prism (within both half-sizes of the section and
+ *  strictly between the mouth's plane and the bottom's), or — a stepped one — strictly inside the UPPER prism the two pieces
+ *  make together over `[0, haunchDepth]` (the main section carried `haunchLong` further along `long`), so the shared face's
+ *  interior there is inside, as it is air. */
 export function insideMortise(b: Pick<Board, Dimension>, m: Mortise, p: V3): boolean {
   const fr = mortiseFrame(b, m);
   const f = ix(m.face);
   const q: V3 = [p[0] - fr.centre[0], p[1] - fr.centre[1], p[2] - fr.centre[2]];
   const t = sgn(m.from) * q[f];
-  return Math.abs(dot(q, fr.long)) < m.long / 2 - EPS && Math.abs(dot(q, fr.short)) < m.short / 2 - EPS
-    && t > EPS && t < mortiseDepth(b, m) * Math.abs(fr.axis[f]) - EPS;
+  const a = dot(q, fr.long);
+  const across = Math.abs(dot(q, fr.short)) < m.short / 2 - EPS;
+  if (Math.abs(a) < m.long / 2 - EPS && across && t > EPS && t < mortiseDepth(b, m) * Math.abs(fr.axis[f]) - EPS) return true;
+  if (!stepUsable(m)) return false;
+  const k = m.haunchSide === 'max' ? 1 : -1;
+  const s = k * a;
+  return s > -m.long / 2 + EPS && s < m.long / 2 + (m.haunchLong as number) - EPS && across
+    && t > EPS && t < (m.haunchDepth as number) * Math.abs(fr.axis[f]) - EPS;
 }
 
 /** The prism's 8 corners: the mouth's 4, then the bottom's. */
@@ -226,10 +344,13 @@ function boxOf(ps: readonly V3[]): Region {
   return out;
 }
 
-/** The mortise's board-local box (its 8 corners'; the prism is their hull, so the box is exact). The region a reader that
- *  judges features by boxes takes (round tenons' `featuresMeeting`). */
+/** The mortise's board-local box (its 8 corners', and a stepped one's step piece's 8 too; each piece is its corners' hull, so
+ *  the box is exact). The region a reader that judges features by boxes takes (round tenons' `featuresMeeting`). */
 export function mortiseRegion(b: Pick<Board, Dimension>, m: Mortise): Region {
-  return boxOf(prismCorners(mortiseFrame(b, m)));
+  const fr = mortiseFrame(b, m);
+  if (!stepUsable(m)) return boxOf(prismCorners(fr));
+  const st = stepPiece(fr, m);
+  return boxOf([...prismCorners(fr), ...st.mouth, ...st.bottom]);
 }
 
 /*
@@ -242,8 +363,13 @@ export type MortiseFault = 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets'
 interface Hull { verts: V3[]; edges: V3[] }
 
 function mortiseHull(fr: MortiseFrame): Hull {
+  return hullOf(fr.mouth, fr.bottom, fr.axis);
+}
+
+/** A piece's hull from its mouth and bottom corners (each a mouth corner + depth along the axis). */
+function hullOf(mouth: Quad, bottom: Quad, axis: V3): Hull {
   const d = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  return { verts: prismCorners(fr), edges: [fr.axis, d(fr.mouth[1], fr.mouth[0]), d(fr.mouth[3], fr.mouth[0])] };
+  return { verts: [...mouth, ...bottom], edges: [axis, d(mouth[1], mouth[0]), d(mouth[3], mouth[0])] };
 }
 
 /**
@@ -320,7 +446,15 @@ function boxMeets(box: Region, r: Region, face: Dimension): boolean {
   });
 }
 
-const finite = (m: Mortise) => [m.station, m.inset, m.long, m.short, ...(isThrough(m) ? [] : [m.depth ?? NaN]), m.tiltAlong ?? 0, m.tiltAcross ?? 0, m.twist ?? 0].every(Number.isFinite);
+const finite = (m: Mortise) => [m.station, m.inset, m.long, m.short, ...(isThrough(m) ? [] : [m.depth ?? NaN]), ...(hasStep(m) ? [m.haunchLong ?? NaN, m.haunchDepth ?? NaN] : []), m.tiltAlong ?? 0, m.tiltAcross ?? 0, m.twist ?? 0].every(Number.isFinite);
+
+/** A hull of each of the mortise's pieces: the main prism, then a stepped one's step piece (spec §4.3: judged per piece). */
+function piecesHulls(b: Pick<Board, Dimension>, m: Mortise, fr: MortiseFrame = mortiseFrame(b, m)): Hull[] {
+  const main = mortiseHull(fr);
+  if (!stepUsable(m)) return [main];
+  const st = stepPiece(fr, m);
+  return [main, hullOf(st.mouth, st.bottom, fr.axis)];
+}
 
 /**
  * THE mortise fault decider (spec §3.4), CONSERVATIVE (may over-report, never under-report), never sampled; faults in the
@@ -341,6 +475,14 @@ const finite = (m: Mortise) => [m.station, m.inset, m.long, m.short, ...(isThrou
  *   (`boreHull`), by the separating-axis test (`hullsMeet`), touching included.
  * - Through (schema 38): the `breaks-out` depth rule exempts exactly the opposite face's plane (the exit); `off-flat` judges the EXIT
  *   mouth as it judges the entry; every other limit stands.
+ * - Stepped (schema 38, spec §4.3, §7.1): the step piece (`stepPiece`) is judged as a mortise, PER PIECE — `size` (its numbers
+ *   positive, and `haunchDepth` short of the mortise's depth, `mortiseDepth`: a step as deep as its mortise is no step),
+ *   `off-flat` (its mouth's two tests and its own box against the features), `breaks-out` (its corners, the depth rule ALWAYS:
+ *   the step is blind in a through mortise too) and `meets` (each piece against every piece of every other mortise and every
+ *   bore; the two pieces of one mortise never meet each other). **The ONE exemption** (`stepEnd`): the STEP piece may leave
+ *   through the receiver's END on the length dimension it points nearest to — the box's end plane, and that end's ONE end miter
+ *   (`endCutOf`'s rule) — in `breaks-out` and in `off-flat`'s two mouth tests, an overshoot past it included; a step corner
+ *   past it is still judged against every other limit. The MAIN piece gets no exemption.
  * Non-finite numbers stop after `size` and `tilt`: there is no prism to judge.
  */
 export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandType[]): MortiseFault[] {
@@ -348,7 +490,8 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
   const positive = (x: number) => Number.isFinite(x) && x > 0;
   // A non-finite placement (station, inset, twist or a slope) has no prism to judge: `size`, never a silent `[]` (a NaN slope
   // also fails the tilt bound).
-  if (!positive(m.long) || !positive(m.short) || !(isThrough(m) ? m.depth === undefined : positive(m.depth as number)) || !finite(m)) out.push('size');
+  const stepSize = !hasStep(m) || (positive(m.haunchLong as number) && positive(m.haunchDepth as number) && (m.haunchDepth as number) < mortiseDepth(b, m) - EPS);
+  if (!positive(m.long) || !positive(m.short) || !(isThrough(m) ? m.depth === undefined : positive(m.depth as number)) || !finite(m) || !stepSize) out.push('size');
   if (!withinTiltBound(m.tiltAlong ?? 0, m.tiltAcross ?? 0)) out.push('tilt');
   if (!finite(m)) return out;
 
@@ -360,30 +503,44 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
   const checks = stockChecks(b);
   const below = (p: V3, q: { n: V3; d: number }) => dot(q.n, p) + q.d < -EPS;
   const outside = (p: V3, i: number) => p[i]! < -EPS || p[i]! > b[DIMENSION_ORDER[i]!] + EPS;
+  const st = stepUsable(m) ? stepPiece(fr, m) : null;
+  // The step's ONE exemption (spec §7.1): its end's box plane (length, on that side) and that end's one miter.
+  const end = st ? stepEnd(b, m) : null;
+  const pastEnd = (p: V3, i: number) => end !== null && i === 0 && (end.side === 'max' ? p[0]! > b.length + EPS : p[0]! < -EPS);
+  const stepOutside = (p: V3, i: number) => outside(p, i) && !pastEnd(p, i);
+  const stepPlanes = end?.cut === undefined ? checks.planes : checks.planes.filter((q) => q.cut.id !== end.cut);
 
   const { view, features } = shapedFeatures(b);
+  const zones = [...checks.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region), ...tenonsOf(b).map((t) => tenonZone(b, t))];
+  const meetsFeatures = (bx: Region) => zones.some((r) => boxMeets(bx, r, m.face)) || features.some((x) => featureMeetsBox(view, x, bx)) || bandsMeet(b, m, bx, bandTypes);
   // A through mortise's EXIT mouth is judged as the entry is (within the opposite face's edges, on kept wood).
   const mouths = isThrough(m) ? [...fr.mouth, ...fr.bottom] : fr.mouth;
   const offFlat = mouths.some((p) => inPlane.some((i) => outside(p, i)))
     || checks.planes.some((q) => mouths.some((p) => below(p, q)))
-    || [...checks.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region), ...tenonsOf(b).map((t) => tenonZone(b, t))]
-      .some((r) => boxMeets(box, r, m.face))
-    || features.some((x) => featureMeetsBox(view, x, box))
-    || bandsMeet(b, m, box, bandTypes);
+    || meetsFeatures(box)
+    // The step piece, judged as a mortise: its mouth's two tests (bar the exemption at its end) and its own box.
+    || (st !== null && (st.mouth.some((p) => inPlane.some((i) => stepOutside(p, i)))
+      || stepPlanes.some((q) => st.mouth.some((p) => below(p, q)))
+      || meetsFeatures(boxOf([...st.mouth, ...st.bottom]))));
   if (offFlat) out.push('off-flat');
 
   // A through mortise's exit corners ARE on the opposite face's plane (the exit, not a break-out); every other limit stands.
-  const deep = (p: V3) => !isThrough(m) && (m.from === 'min' ? p[f]! >= b[m.face] - EPS : p[f]! <= EPS);
+  const deepAt = (p: V3) => (m.from === 'min' ? p[f]! >= b[m.face] - EPS : p[f]! <= EPS);
+  const deep = (p: V3) => !isThrough(m) && deepAt(p);
+  const stepCorners = st ? [...st.mouth, ...st.bottom] : [];
   const breaks = corners.some((p) => inPlane.some((i) => outside(p, i)) || deep(p))
-    || checks.planes.some((q) => corners.some((p) => below(p, q)));
+    || checks.planes.some((q) => corners.some((p) => below(p, q)))
+    // The step is blind always (its depth rule never exempts the far face) and may leave only through its end.
+    || stepCorners.some((p) => inPlane.some((i) => stepOutside(p, i)) || deepAt(p))
+    || stepPlanes.some((q) => stepCorners.some((p) => below(p, q)));
   if (breaks) out.push('breaks-out');
 
-  const mine = mortiseHull(fr);
+  const mine = piecesHulls(b, m, fr);
   const others = [
-    ...mortisesOf(b).filter((o) => o.id !== m.id && finite(o)).map((o) => mortiseHull(mortiseFrame(b, o))),
+    ...mortisesOf(b).filter((o) => o.id !== m.id && finite(o)).flatMap((o) => piecesHulls(b, o)),
     ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
   ];
-  if (others.some((o) => hullsMeet(mine, o))) out.push('meets');
+  if (mine.some((x) => others.some((o) => hullsMeet(x, o)))) out.push('meets');
   return out;
 }
 
@@ -406,7 +563,8 @@ export function boreMeetsMortise(b: Board, h: Hole): boolean {
   const ms = mortisesOf(b).filter(finite);
   if (ms.length === 0) return false;
   const bores = holeEnvelope(h).map(boreHull);
-  return ms.some((m) => { const mh = mortiseHull(mortiseFrame(b, m)); return bores.some((x) => hullsMeet(mh, x)); });
+  // Per piece (spec §7.1): a bore meeting a stepped mortise's step meets the mortise.
+  return ms.some((m) => piecesHulls(b, m).some((mh) => bores.some((x) => hullsMeet(mh, x))));
 }
 
 /** The mortises that are DRAWN: all of them (spec §3.4: a faulted mortise is still drawn, a hole's rule). Whether one seats
@@ -429,19 +587,80 @@ export interface MortiseShape {
   /** The bottom's corners; for a THROUGH mortise the EXIT mouth, on the opposite face's plane. */
   bottom: [V3, V3, V3, V3];
   through: boolean;
+  /**
+   * A STEPPED mortise's step piece (spec §4.3; absent — no key — on a step-free one, whose shape is then exactly as before):
+   * `stepPiece`'s corners in the main's order, its two inner mouth corners the main mouth's own objects. `end`, present when
+   * the step runs out through the part's end (`stepTrim`): its outer corners trimmed onto that end's plane (mouth then
+   * bottom, −short then +short), the corners the drawing ends the step at.
+   */
+  haunch?: { mouth: [V3, V3, V3, V3]; bottom: [V3, V3, V3, V3]; end?: { mouth: [V3, V3]; bottom: [V3, V3] } };
 }
 
 /** Every drawn mortise's shape, in stored order (`builtMortises`: a faulted one is still drawn). One whose prism has no
- *  finite, positive size (a `size` fault: nothing to draw) is left out. */
+ *  finite, positive size (a `size` fault: nothing to draw) is left out. A step whose own size is faulted (not positive, or
+ *  as deep as its mortise) is not drawn: the shape is the main piece alone. */
 export function mortiseShapes(b: Board): MortiseShape[] {
   const out: MortiseShape[] = [];
   for (const m of builtMortises(b)) {
     if (!(m.long > 0 && m.short > 0 && (isThrough(m) || (m.depth as number) > 0)) || !finite(m)) continue;
-    const { mouth, bottom } = mortiseFrame(b, m);
+    const fr = mortiseFrame(b, m);
+    const { mouth, bottom } = fr;
     if (![...mouth, ...bottom].every((p) => p.every(Number.isFinite))) continue;
-    out.push({ id: m.id, mouth, bottom, through: isThrough(m) });
+    const shape: MortiseShape = { id: m.id, mouth, bottom, through: isThrough(m) };
+    if (stepUsable(m) && (m.haunchDepth as number) < mortiseDepth(b, m) - EPS) {
+      const piece = stepPiece(fr, m);
+      if ([...piece.mouth, ...piece.bottom].every((p) => p.every(Number.isFinite))) {
+        const end = stepTrim(b, m, piece);
+        shape.haunch = end ? { ...piece, end } : piece;
+      }
+    }
+    out.push(shape);
   }
   return out;
+}
+
+/**
+ * A stepped shape's corners by ROLE (spec §4.3), for the readers that draw it, per short side (−short, then +short): `F` the
+ * main mouth's FAR corner (the end away from the step), `J` the shared corner (the main mouth's, on the step's end), `Fb` and
+ * `Jb` their main-bottom corners, `K` the step floor's inner corner (on the main's `J`→`Jb` edge, `haunchDepth` down), `X` and
+ * `Xb` the step's outer mouth and floor corners (trimmed onto the part's end when `trimmed` and the shape carries `end`).
+ * `shared` is the main's side (mouth edge index) the step opens: 1 on a `max` step, 3 on a `min` one; `outer` the step's
+ * own outer side, the same index.
+ */
+export interface StepRoles {
+  sides: [StepSide, StepSide];
+  shared: 1 | 3;
+}
+export interface StepSide { F: V3; J: V3; Fb: V3; Jb: V3; K: V3; X: V3; Xb: V3 }
+export function stepRoles(s: MortiseShape, trimmed: boolean): StepRoles | null {
+  const h = s.haunch;
+  if (!h) return null;
+  const max = h.mouth[0] === s.mouth[1];
+  const [fm, jm, ki, xi] = max ? [[0, 3], [1, 2], [0, 3], [1, 2]] : [[1, 2], [0, 3], [1, 2], [0, 3]];
+  const cut = trimmed ? h.end : undefined;
+  const side = (k: 0 | 1): StepSide => ({
+    F: s.mouth[fm[k]!]!, J: s.mouth[jm[k]!]!, Fb: s.bottom[fm[k]!]!, Jb: s.bottom[jm[k]!]!, K: h.bottom[ki[k]!]!,
+    X: cut ? cut.mouth[k] : h.mouth[xi[k]!]!, Xb: cut ? cut.bottom[k] : h.bottom[xi[k]!]!,
+  });
+  return { sides: [side(0), side(1)], shared: max ? 1 : 3 };
+}
+
+const rings = new WeakMap<MortiseShape, [V3, V3, V3, V3]>();
+/**
+ * The whole opening on the entry face as ONE quadrilateral ring, in the main's corner order (spec §7.2): the mouth itself (the
+ * SAME array) on a step-free mortise; a stepped one's main far corners and the step's outer ones — the two mouths share an edge
+ * and lie in one parallelogram, so the shared corners sit on its long edges and are NOT ring vertices (earcut drops a
+ * collinear ring vertex; the walls take no vertex there either). A step run out through the end: its trimmed corners. Memoised.
+ */
+export function mouthRing(s: MortiseShape): [V3, V3, V3, V3] {
+  if (!s.haunch) return s.mouth;
+  let r = rings.get(s);
+  if (!r) {
+    const { sides: [lo, hi], shared } = stepRoles(s, true)!;
+    r = shared === 1 ? [lo.F, lo.X, hi.X, hi.F] : [lo.X, lo.F, hi.F, hi.X];
+    rings.set(s, r);
+  }
+  return r;
 }
 
 const prisms = new WeakMap<MortiseShape, Plane[]>();
@@ -450,13 +669,47 @@ const prisms = new WeakMap<MortiseShape, Plane[]>();
  * The mortise's prism as half-spaces whose kept sides are its inside, in `holePrism`'s form (holes.ts): the four side planes
  * (side i through mouth corners i and i+1 and parallel to the axis, exact), then the mouth's cap, then the bottom's — each
  * cap pushed OUT by PRISM_EPS, so a face lying on the mouth's plane is inside it and `minusPrism` opens it. Memoised per shape.
+ * A stepped mortise's MAIN piece; its step is `stepPrism`.
  */
 export function mortisePrism(s: MortiseShape): Plane[] {
   const hit = prisms.get(s);
   if (hit) return hit;
+  const out = prismPlanes(s.mouth, s.bottom);
+  prisms.set(s, out);
+  return out;
+}
+
+const stepPrisms = new WeakMap<MortiseShape, Plane[] | null>();
+/** The step piece's half-spaces (spec §4.3), `mortisePrism`'s form and order (its untrimmed corners), or null without a step.
+ *  Memoised per shape. Its side through the shared corners lies on the main's long-end side plane, facing the other way. */
+export function stepPrism(s: MortiseShape): Plane[] | null {
+  let hit = stepPrisms.get(s);
+  if (hit === undefined) { hit = s.haunch ? prismPlanes(s.haunch.mouth, s.haunch.bottom) : null; stepPrisms.set(s, hit); }
+  return hit;
+}
+
+const uppers = new WeakMap<MortiseShape, Plane[]>();
+/** A stepped mortise's UPPER prism: the two pieces together over `[0, haunchDepth]` (the untrimmed `mouthRing`, the step's
+ *  depth), convex, so the shared face's interior there lies strictly inside it (the air tests). Memoised per shape. */
+function upperPrism(s: MortiseShape): Plane[] {
+  let hit = uppers.get(s);
+  if (!hit) {
+    const h = s.haunch!;
+    const { sides: [lo, hi], shared } = stepRoles(s, false)!;
+    const ring: Quad = shared === 1 ? [lo.F, lo.X, hi.X, hi.F] : [lo.X, lo.F, hi.F, hi.X];
+    const dz: V3 = [h.bottom[0][0] - h.mouth[0][0], h.bottom[0][1] - h.mouth[0][1], h.bottom[0][2] - h.mouth[0][2]];
+    hit = prismPlanes(ring, ring.map((p) => at(p, 1, dz)) as Quad);
+    uppers.set(s, hit);
+  }
+  return hit;
+}
+
+/** `mortisePrism`'s construction for any prism given by its mouth and bottom corners (each a mouth corner + depth along the
+ *  axis). */
+function prismPlanes(mouth: Quad, bottom: Quad): Plane[] {
   const c: V3 = [0, 0, 0];
-  for (const p of [...s.mouth, ...s.bottom]) for (let i = 0; i < 3; i += 1) c[i] += p[i]! / 8;
-  const axis = unit([s.bottom[0][0] - s.mouth[0][0], s.bottom[0][1] - s.mouth[0][1], s.bottom[0][2] - s.mouth[0][2]]);
+  for (const p of [...mouth, ...bottom]) for (let i = 0; i < 3; i += 1) c[i] += p[i]! / 8;
+  const axis = unit([bottom[0][0] - mouth[0][0], bottom[0][1] - mouth[0][1], bottom[0][2] - mouth[0][2]]);
   const inward = (n: V3, p: V3, push: number): Plane => {
     const u = unit(n);
     const k = dot(u, c) - dot(u, p) < 0 ? -1 : 1;
@@ -465,15 +718,14 @@ export function mortisePrism(s: MortiseShape): Plane[] {
   };
   const out: Plane[] = [];
   for (let i = 0; i < 4; i += 1) {
-    const a = s.mouth[i]!, b = s.mouth[(i + 1) % 4]!;
+    const a = mouth[i]!, b = mouth[(i + 1) % 4]!;
     out.push(inward(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], axis), a, 0));
   }
   // The caps: the mouth's and the bottom's planes are parallel (the bottom is parallel to the face).
-  const fn = cross([s.mouth[1][0] - s.mouth[0][0], s.mouth[1][1] - s.mouth[0][1], s.mouth[1][2] - s.mouth[0][2]],
-    [s.mouth[3][0] - s.mouth[0][0], s.mouth[3][1] - s.mouth[0][1], s.mouth[3][2] - s.mouth[0][2]]);
-  out.push(inward(fn, s.mouth[0], PRISM_EPS));
-  out.push(inward(fn, s.bottom[0], PRISM_EPS));
-  prisms.set(s, out);
+  const fn = cross([mouth[1][0] - mouth[0][0], mouth[1][1] - mouth[0][1], mouth[1][2] - mouth[0][2]],
+    [mouth[3][0] - mouth[0][0], mouth[3][1] - mouth[0][1], mouth[3][2] - mouth[0][2]]);
+  out.push(inward(fn, mouth[0], PRISM_EPS));
+  out.push(inward(fn, bottom[0], PRISM_EPS));
   return out;
 }
 
@@ -485,7 +737,8 @@ export function mortisePrism(s: MortiseShape): Plane[] {
  * extra separator alone clears it). All are sound: each can only fail to separate. Touching (within HOLE_EPS) is meeting.
  */
 export function mortiseTouches(s: MortiseShape, poly: V3[]): boolean {
-  const corners = [...s.mouth, ...s.bottom];
+  // A stepped mortise (spec §4.3): both pieces' corners in the two separators, then either piece's planes.
+  const corners = s.haunch ? [...s.mouth, ...s.bottom, ...s.haunch.mouth, ...s.haunch.bottom] : [...s.mouth, ...s.bottom];
   for (let i = 0; i < 3; i += 1) {
     let lo = Infinity, hi = -Infinity, plo = Infinity, phi = -Infinity;
     for (const p of corners) { if (p[i]! < lo) lo = p[i]!; if (p[i]! > hi) hi = p[i]!; }
@@ -502,31 +755,61 @@ export function mortiseTouches(s: MortiseShape, poly: V3[]): boolean {
       if (g.every((x) => x > EPS) || g.every((x) => x < -EPS)) return false;
     }
   }
-  return prismTouches(mortisePrism(s), poly);
+  return prismTouches(mortisePrism(s), poly) || (s.haunch !== undefined && prismTouches(reachPrism(s), poly));
+}
+
+const reaches = new WeakMap<MortiseShape, Plane[]>();
+/** The step's prism as `mortiseTouches` reads it: `stepPrism`, its OUTER side pushed out by PRISM_EPS when the step runs out
+ *  through the end (`haunch.end`), so the end face a FLUSH step's outer side lies on is reached and opened, as a cap's plane
+ *  is. Memoised per shape. */
+function reachPrism(s: MortiseShape): Plane[] {
+  const sp = stepPrism(s)!;
+  if (!s.haunch!.end) return sp;
+  let hit = reaches.get(s);
+  if (!hit) {
+    const outer = s.haunch!.mouth[0] === s.mouth[1] ? 1 : 3;
+    hit = sp.map((q, i) => (i === outer ? { n: q.n, d: q.d + PRISM_EPS } : q));
+    reaches.set(s, hit);
+  }
+  return hit;
 }
 
 /** "The mouth is air" (holes' `insideHole` rule, spec §5.2): strictly within the section (the walls are wood) and between
  *  the caps, CLOSED (a point on the mouth's plane over the opening is air). The probes' test (`stockProbe`, line-face hits);
- *  `insideMortise` is the strict interior. */
+ *  `insideMortise` is the strict interior. A stepped one's step is air too, by its UPPER prism (`upperPrism`: the two pieces
+ *  over `[0, haunchDepth]`), so the shared face's interior there reads as the air it is. */
 export function inMortiseAir(s: MortiseShape, p: readonly number[]): boolean {
-  const q = mortisePrism(s);
-  const at = (i: number) => q[i]!.n[0] * p[0]! + q[i]!.n[1] * p[1]! + q[i]!.n[2] * p[2]! + q[i]!.d;
-  return at(0) > EPS && at(1) > EPS && at(2) > EPS && at(3) > EPS && at(4) >= -EPS && at(5) >= -EPS;
+  const air = (q: Plane[]) => {
+    const at = (i: number) => q[i]!.n[0] * p[0]! + q[i]!.n[1] * p[1]! + q[i]!.n[2] * p[2]! + q[i]!.d;
+    return at(0) > EPS && at(1) > EPS && at(2) > EPS && at(3) > EPS && at(4) >= -EPS && at(5) >= -EPS;
+  };
+  return air(mortisePrism(s)) || (s.haunch !== undefined && air(upperPrism(s)));
 }
 
-/** Whether the mortise lies wholly in the stock: no `off-flat` and no `breaks-out` (holes' `holeInStock` rule). A clean one's
- *  walls and bottom are inside the hole-free bodies, so they are drawn whole and are always hidden on paper. `bandTypes`:
- *  the document's (without them any band reads as off-flat, `bandsMeet`'s conservative rule). */
+/** Whether the mortise lies wholly in the stock: no `off-flat` and no `breaks-out` (holes' `holeInStock` rule), and a stepped
+ *  one's step strictly inside its end (`stepInStock`: the exemption lets a fault-free step leave through the end, and such a
+ *  step is NOT in the stock). A clean one's walls and bottom are inside the hole-free bodies, so they are drawn whole and are
+ *  always hidden on paper. `bandTypes`: the document's (without them any band reads as off-flat, `bandsMeet`'s conservative rule). */
 export function mortiseInStock(b: Board, id: string, bandTypes?: readonly BandType[]): boolean {
   const m = mortisesOf(b).find((x) => x.id === id);
+  if (!m) return false;
+  const f = mortiseFaults(b, m, bandTypes);
+  return !f.includes('off-flat') && !f.includes('breaks-out') && stepInStock(b, m);
+}
+
+/** A fault-free mortise whose step runs out through the part's end, trimmed there (`MortiseShape.haunch.end`): drawn EXACTLY
+ *  to the trim (spec §7.2), not clipped as a faulted one is. `bandTypes` as `mortiseInStock`'s. */
+export function mortiseRunsOut(b: Board, s: MortiseShape, bandTypes?: readonly BandType[]): boolean {
+  if (!s.haunch?.end) return false;
+  const m = mortisesOf(b).find((x) => x.id === s.id);
   if (!m) return false;
   const f = mortiseFaults(b, m, bandTypes);
   return !f.includes('off-flat') && !f.includes('breaks-out');
 }
 
-/** The prism's board-local box, from its shape (`mortiseRegion`'s, without the frame). */
+/** The prism's board-local box, from its shape (`mortiseRegion`'s, without the frame; a stepped one's step piece included). */
 export function shapeRegion(s: MortiseShape): Region {
-  return boxOf([...s.mouth, ...s.bottom]);
+  return boxOf(s.haunch ? [...s.mouth, ...s.bottom, ...s.haunch.mouth, ...s.haunch.bottom] : [...s.mouth, ...s.bottom]);
 }
 
 /**
@@ -535,18 +818,35 @@ export function shapeRegion(s: MortiseShape): Region {
  * each clipped to the stock — the box and every angle cut's kept side (`stockChecks`' planes) — so a mouth run off the flat
  * across an end cut, or a bottom through a face, draws no line in air; a segment wholly outside draws nothing. Rectangular
  * cuts and curves are not clipped against (their waste is judged by `off-flat` and noted, as holes' walls are).
+ *
+ * A STEPPED mortise (spec §7.2, inv 16: a line only where an edge is): `mouth` is the main mouth's outline WITHOUT the edge it
+ * shares with the step (that edge has air on both sides), `step` the step mouth's other three edges — together the combined
+ * mouth outline; `walls` the creases actually there: the main's two far corners from the mouth, its two shared corners from
+ * the step's FLOOR down (above it the two pieces' side walls are one flat wall), the step's two outer corners; `bottom` the
+ * main's floor (blind) and the step's (its inner edge is a crease against the main's end wall). A step run out through the
+ * end (`haunch.end`) ends at its trimmed corners. `step` is `[]` on a step-free mortise.
  */
-export function mortiseLines(b: Board, s: MortiseShape, clean: boolean): { mouth: [V3, V3][]; walls: [V3, V3][]; bottom: [V3, V3][]; exit: [V3, V3][] } {
+export function mortiseLines(b: Board, s: MortiseShape, clean: boolean): { mouth: [V3, V3][]; walls: [V3, V3][]; bottom: [V3, V3][]; exit: [V3, V3][]; step: [V3, V3][] } {
   const loop = (q: readonly V3[]) => q.map((p, i) => [p, q[(i + 1) % q.length]!] as [V3, V3]);
+  const r = stepRoles(s, true);
   // A through mortise has an EXIT outline instead of a bottom (the bottom list is then empty).
-  const raw = {
+  const raw = !r ? {
     mouth: loop(s.mouth), walls: s.mouth.map((p, i) => [p, s.bottom[i]!] as [V3, V3]),
-    bottom: s.through ? [] : loop(s.bottom), exit: s.through ? loop(s.bottom) : [],
-  };
+    bottom: s.through ? [] : loop(s.bottom), exit: s.through ? loop(s.bottom) : [], step: [] as [V3, V3][],
+  } : (() => {
+    const [lo, hi] = r.sides;
+    return {
+      mouth: loop(s.mouth).filter((_, i) => i !== r.shared),
+      walls: [[lo.F, lo.Fb], [lo.K, lo.Jb], [hi.K, hi.Jb], [hi.F, hi.Fb], [lo.X, lo.Xb], [hi.X, hi.Xb]] as [V3, V3][],
+      bottom: [...(s.through ? [] : loop(s.bottom)), ...loop([lo.K, lo.Xb, hi.Xb, hi.K])],
+      exit: s.through ? loop(s.bottom) : [],
+      step: [[lo.J, lo.X], [lo.X, hi.X], [hi.X, hi.J]] as [V3, V3][],
+    };
+  })();
   if (clean) return raw;
   const planes = stockPlanes(b);
   const clip = (segs: [V3, V3][]) => segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; });
-  return { mouth: clip(raw.mouth), walls: clip(raw.walls), bottom: clip(raw.bottom), exit: clip(raw.exit) };
+  return { mouth: clip(raw.mouth), walls: clip(raw.walls), bottom: clip(raw.bottom), exit: clip(raw.exit), step: clip(raw.step) };
 }
 
 /** Whether a board-local point is on the stock (closed): inside the box and on every angle cut's kept side. */

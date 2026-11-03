@@ -5,7 +5,7 @@ import { leanMap, leans, type LeanMap } from './lean';
 import { partBounds } from './worldBounds';
 import { clipConvex, geometryKey, partGeometry, BODY_EPS, type BodyFace } from './bodies';
 import { HOLE_EPS, type Hole, holePieces, holePrism, holeRegion, holeRing, minusPrism, ringInside, tiltedHole } from './holes';
-import { mortisePrism, shapeRegion } from './mortises';
+import { mortisePrism, shapeRegion, stepPrism } from './mortises';
 import { SECTION_EPS, unionOutline } from './outline';
 
 /**
@@ -241,15 +241,18 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
     const lo = DIMENSION_ORDER.map((d) => r[d][0] - 1e-4);
     const hi = DIMENSION_ORDER.map((d) => r[d][1] + 1e-4);
     if (u < lo[li]! || u > hi[li]!) continue;
-    const prism = mortisePrism(m);
-    const next: typeof boxed = [];
-    for (const b of boxed) {
-      let near = true;
-      for (let k = 0; k < 3; k += 1) if (b.hi[k]! < lo[k]! || b.lo[k]! > hi[k]!) { near = false; break; }
-      if (!near) next.push(b);
-      else for (const q of minusPrism(b.poly, prism)) next.push(q === b.poly ? b : boxOf(q));
+    // A stepped mortise is two convex pieces (haunched tenons spec §7.2): each subtracted in turn.
+    for (const prism of [mortisePrism(m), stepPrism(m)]) {
+      if (!prism) continue;
+      const next: typeof boxed = [];
+      for (const b of boxed) {
+        let near = true;
+        for (let k = 0; k < 3; k += 1) if (b.hi[k]! < lo[k]! || b.lo[k]! > hi[k]!) { near = false; break; }
+        if (!near) next.push(b);
+        else for (const q of minusPrism(b.poly, prism)) next.push(q === b.poly ? b : boxOf(q));
+      }
+      boxed = next;
     }
-    boxed = next;
   }
   pieces = boxed.map((b) => b.poly);
   if (!pieces.length) return null;
@@ -346,8 +349,7 @@ function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, fl
   }
   // The mortises, board-local, as the bores (apron tenons spec §5.2).
   for (const m of mortises) {
-    const prism = mortisePrism(m);
-    local = local.flatMap((poly) => minusPrism(poly, prism));
+    for (const prism of [mortisePrism(m), stepPrism(m)]) if (prism) local = local.flatMap((poly) => minusPrism(poly, prism));
   }
   let pieces = local.map((poly) => poly.map(toPivot));
   if (!pieces.length) return null;

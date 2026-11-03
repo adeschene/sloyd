@@ -106,3 +106,14 @@ describe('the haunch words (through-tenons spec §7.3)', () => {
     expect(rectTenonLine(apron({ rectTenons: [bad] }), bad, IMPERIAL)).toMatch(/check: The haunch must be shorter than the tenon/);
   });
 });
+
+describe('mortiseText: a stepped mortise (haunched tenons spec §7.3)', () => {
+  it('adds how far, toward which end and how deep the step runs; a step-free line is unchanged', () => {
+    // alongFrom max: long runs toward length min, so the `min` side steps toward the length max end.
+    expect(mortiseText({ ...mortise, haunchSide: 'min', haunchLong: 0.75, haunchDepth: 0.4375 }, IMPERIAL)).toBe(
+      'Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 1-3/8" from the length max end and 3/4" in from the thickness min side, stepped 3/4" more at the length max end, 7/16" deep');
+    expect(mortiseText({ ...mortise, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.4375 }, IMPERIAL)).toMatch(/, stepped 3\/4" more at the length min end, 7\/16" deep$/);
+    expect(mortiseText(mortise, IMPERIAL)).toBe('Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 1-3/8" from the length max end and 3/4" in from the thickness min side');
+  });
+});
+

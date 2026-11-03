@@ -355,3 +355,37 @@ describe('mortiseDrawingSegments: a through mortise (through-tenons spec §7.2)'
     expect(segs.some((s) => [s.A, s.E].every((p) => Math.abs(fromWorld(bad, p).thickness - exitT) < 1e-9))).toBe(true);
   });
 });
+
+describe('mortiseDrawingSegments: a stepped mortise (haunched tenons spec §7.2)', () => {
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 10, acrossFrom: 'min' as const, inset: 3, long: 2, short: 0.5, depth: 1, haunchSide: 'max' as const, haunchLong: 1, haunchDepth: 0.5 };
+  const stepped = createBoard({ id: 'ms', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [MT] });
+  const shape = partGeometry(stepped).mortises[0]!;
+  const P = (p: readonly number[]) => toWorld(stepped, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+  const key = (s: { A: readonly number[]; E: readonly number[] }) => [...s.A, ...s.E].map((v) => v.toFixed(6)).join(',');
+  const has = (segs: { A: readonly number[]; E: readonly number[] }[], A: readonly number[], E: readonly number[]) =>
+    segs.some((s) => key(s) === key({ A: P(A), E: P(E) }) || key(s) === key({ A: P(E), E: P(A) }));
+  it('its visible lines are the combined mouth outline (4 edges), the shared edge not drawn', () => {
+    for (const view of [TOP, ISO]) {
+      const segs = mortiseDrawingSegments(stepped, view.toward, true);
+      expect(segs).toHaveLength(4);
+      expect(has(segs, shape.mouth[1], shape.mouth[2])).toBe(false);
+      expect(has(segs, shape.mouth[0], shape.haunch!.mouth[1])).toBe(true);
+      expect(has(segs, shape.haunch!.mouth[1], shape.haunch!.mouth[2])).toBe(true);
+    }
+  });
+  it('its full set: the outline, six creases, the main floor and the step floor', () => {
+    const segs = mortiseDrawingSegments(stepped, ISO.toward);
+    expect(segs).toHaveLength(4 + 6 + 4 + 4);
+    expect(has(segs, shape.mouth[1], shape.mouth[2])).toBe(false);
+    expect(has(segs, shape.haunch!.bottom[0], shape.bottom[1])).toBe(true);    // the shared corner's crease, from the step's floor
+    expect(has(segs, shape.mouth[1], shape.bottom[1])).toBe(false);
+  });
+  it('a FAULTED stepped mortise draws its step outline too, clipped to the stock', () => {
+    const bad = createBoard({ id: 'mf', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [{ ...MT, station: 19.5, haunchSide: 'min' as const }] });
+    // The main runs off the end (off the flat); the step, toward length min, ends at 17.5 inside the stock.
+    const segs = mortiseDrawingSegments(bad, ISO.toward, true);
+    // The step mouth's outer edge: both ends at length 17.5 on the top face (thickness 1.5); no wall runs along it.
+    expect(segs.some((s) => [s.A, s.E].every((p) => Math.abs(fromWorld(bad, p).length - 17.5) < 1e-9 && Math.abs(fromWorld(bad, p).thickness - 1.5) < 1e-9))).toBe(true);
+  });
+});
+
