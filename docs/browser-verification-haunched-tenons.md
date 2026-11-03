@@ -1,6 +1,6 @@
 # Browser verification: haunched tenons (chunk 2 of fu 709)
 
-**Status: RUN 2026-11-03 on branch `haunched-tenons` (`97344ae7`), dev server, project "Haunched tenons check": 10 PASS, 1 PASS in part (18), 7 NOT RUN live (left to the unit tests; by eye owed); 0 console errors.** Written with the records (Task 8, Step 1).
+**Status: RUN 2026-11-03 on branch `haunched-tenons` (`97344ae7`), dev server, project "Haunched tenons check": 7 PASS, 3 PASS in part (4, 12, 18), 8 NOT RUN live (left to the unit tests; by eye owed); 0 console errors.** Written with the records (Task 8, Step 1).
 Run it against the dev server on `localhost:5199`, in the user's own Chrome over the MobaXterm tunnel, driven through claude-in-chrome with the
 user watching (spec §9 chunk 2). Setup steps and state reads may go through the app's own module instances; the actions themselves are clicked in
 the panel. No paid call is needed. Test projects are LEFT in the dev profile (the user's 2026-10-17 ruling); never clear the profile. Exact words are
