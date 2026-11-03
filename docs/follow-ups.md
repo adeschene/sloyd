@@ -9882,4 +9882,5 @@ test compares canonical literals (a captured 37 string would pin harder); Mortis
 project precision coarser than 1/16 (unreachable at defaults). The final review adds: the cut-list part diagram
 (`diagram.ts`, the mortises' loop, about lines 470-478) draws only a through mortise's MOUTH on its entry face's view, no exit on the
 far face (a through hole draws both).
+Final fix wave residue (re-review): `mortiseToFit` writes `{ ...plan.mortise, id }`, so a Mortise-to-fit mortise has `id` last until reload (item 6's class; `updateMortise` now rebuilds in field order); the Fit-again kind guard takes the FIRST seated mortise (`.find`) and refuses on a kind mismatch, even if a second seated mortise of the right kind existed (practically unreachable: two mortises seating one tenon meet).
 **Status:** open (hygiene; record-only).
