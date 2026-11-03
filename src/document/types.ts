@@ -283,6 +283,9 @@ export interface Board {
   /** Blind rectangular mortises (apron tenons spec §3.3, schema 37), in stored order. Absent on a part with none (never `[]`,
    *  never `undefined`). A shared field (inv 45). */
   mortises?: Mortise[];
+  /** Stopped slots square into the part's end miter face (splined miters spec §3, schema 39), canonical order (end min first, then
+   *  station). Absent on a part with none (never `[]`, never `undefined`). A shared field (inv 45). */
+  miterSlots?: MiterSlot[];
   /**
    * The Shape this part uses (components spec §2). Set ONLY on a RESOLVED part
    * (`resolveBoard`, `worldParts`); a stored plain part never has it, and a
@@ -329,6 +332,19 @@ export interface RectTenon {
  * `alongFrom`/`station`, `acrossFrom`/`inset`), a `long` by `short` section, `depth` along its axis. The three optional
  * numbers are present only when non-zero: the two slopes tilt the axis (as a hole row's), `twist` turns the section.
  */
+/** A stopped slot square into the miter face at one end of the part's length (splined miters spec §3, schema 39). */
+export interface MiterSlot {
+  id: string;            // inv 33: scope per board (per Shape for a Shape), as tenons
+  end: 'min' | 'max';    // which end of `length`; that end's ONE end miter is the face
+  stationFrom: CutFrom;  // the side of the WIDTH dimension `station` is measured from
+  station: number;       // along the face's long axis u, from that edge of the face to the slot's near end (> 0: stopped)
+  long: number;          // the slot's length along u (> 0)
+  insetFrom: CutFrom;    // the side of the THICKNESS dimension `inset` is measured from
+  inset: number;         // along the face's across axis v, from that edge of the face to the slot's near side (> 0)
+  short: number;         // the kerf, along v (> 0)
+  depth: number;         // the WOOD depth, square to the face, from the face (> 0); the floor is parallel to the face
+}
+
 export interface Mortise {
   id: string;
   face: Dimension;

@@ -6,6 +6,7 @@ import { copyTenon, hasTenons, sameTenon } from './roundTenons';
 import { copyDovetail, hasDovetails, sameDovetail } from './dovetailModel';
 import { copyRectTenon, hasRectTenons, sameRectTenon } from './rectTenons';
 import { copyMortise, hasMortises, sameMortise } from './mortises';
+import { copyMiterSlot, hasMiterSlots, sameMiterSlot } from './miterSlots';
 import { copyCurve, sameCurve } from './curves';
 import { copyProfile, sameProfile } from './profiles';
 import { copyBand, sameBands } from './bandModel';
@@ -22,7 +23,7 @@ export const LINK_FIELDS = {
   length: 'shared', width: 'shared', thickness: 'shared', material: 'shared',
   grain: 'shared', posture: 'shared', cuts: 'shared', angleCuts: 'shared', holes: 'shared', curves: 'shared', profiles: 'shared',
   bands: 'shared', cornerRule: 'shared', hardware: 'shared', lean: 'shared', tenons: 'shared',
-  dovetails: 'shared', rectTenons: 'shared', mortises: 'shared',
+  dovetails: 'shared', rectTenons: 'shared', mortises: 'shared', miterSlots: 'shared',
 } as const satisfies Record<keyof Board, 'shared' | 'own'>;
 
 export type SharedField = {
@@ -49,7 +50,7 @@ void _shapeMatchesTable;
  * spec §3.4) exactly as `tenons`, by `sameDovetail`. `rectTenons` and `mortises` (apron tenons spec §3.1, §3.3, schema 37) likewise, by
  * `sameRectTenon` and `sameMortise`.
  */
-const _sharedPrimitives: Board[Exclude<SharedField, 'cuts' | 'angleCuts' | 'holes' | 'curves' | 'profiles' | 'bands' | 'hardware' | 'lean' | 'tenons' | 'dovetails' | 'rectTenons' | 'mortises'>] extends string | number ? true : never = true;
+const _sharedPrimitives: Board[Exclude<SharedField, 'cuts' | 'angleCuts' | 'holes' | 'curves' | 'profiles' | 'bands' | 'hardware' | 'lean' | 'tenons' | 'dovetails' | 'rectTenons' | 'mortises' | 'miterSlots'>] extends string | number ? true : never = true;
 void _sharedPrimitives;
 
 /** A board's shared fields, cuts copied (same ids, new objects) so no two
@@ -74,6 +75,8 @@ export function sharedOf(b: Board): Pick<Board, SharedField> {
     // Optional (apron tenons spec §3.1, §3.3), as tenons.
     ...(hasRectTenons(b) ? { rectTenons: b.rectTenons!.map(copyRectTenon) } : {}),
     ...(hasMortises(b) ? { mortises: b.mortises!.map(copyMortise) } : {}),
+    // Optional (splined miters spec §3, schema 39), as mortises.
+    ...(hasMiterSlots(b) ? { miterSlots: b.miterSlots!.map(copyMiterSlot) } : {}),
   };
 }
 
@@ -101,6 +104,8 @@ export function sharedPatch(patch: Partial<Board>): Partial<Pick<Board, SharedFi
   else if ('rectTenons' in patch) out.rectTenons = undefined;
   if (hasMortises(patch)) out.mortises = patch.mortises!.map(copyMortise);
   else if ('mortises' in patch) out.mortises = undefined;
+  if (hasMiterSlots(patch)) out.miterSlots = patch.miterSlots!.map(copyMiterSlot);
+  else if ('miterSlots' in patch) out.miterSlots = undefined;
   if (patch.lean) out.lean = { ...patch.lean };
   else if ('lean' in patch && patch.lean === undefined) out.lean = undefined;
   return out;
@@ -169,6 +174,11 @@ export function sameShared(a: Board, b: Board): boolean {
       const x = a.mortises ?? [];
       const y = b.mortises ?? [];
       if (x.length !== y.length || x.some((m, i) => m.id !== y[i]!.id || !sameMortise(m, y[i]!))) return false;
+    } else if (k === 'miterSlots') {
+      // As mortises (splined miters spec §3), in stored (canonical) order.
+      const x = a.miterSlots ?? [];
+      const y = b.miterSlots ?? [];
+      if (x.length !== y.length || x.some((m, i) => m.id !== y[i]!.id || !sameMiterSlot(m, y[i]!))) return false;
     } else if (k === 'lean') {
       // By value, exact, `square` included (square-set legs spec §3.1); absent equals absent only (spec §3.1).
       if (a.lean === undefined || b.lean === undefined) {
