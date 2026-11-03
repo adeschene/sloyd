@@ -126,7 +126,7 @@ export function shoulderPlane(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<R
 }
 
 /** The tenon's section: its `[lo, hi]` across the width and the thickness (each placed by its side flag and inset). */
-function sectionOf(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): { width: [number, number]; thickness: [number, number] } {
+export function sectionOf(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): { width: [number, number]; thickness: [number, number] } {
   const span = (dim: number, from: CutFrom, inset: number, size: number): [number, number] =>
     (from === 'min' ? [inset, inset + size] : [dim - inset - size, dim - inset]);
   return {

@@ -433,7 +433,7 @@ src/
 │   │                     half-space: the overlap waiver and checkedLevelFaces), tenonMeetsBore (the overlap's mismatch hint)
 │   ├── mortiseJoints.ts  THE mortise joint (apron tenons spec §5.1, invs 38, 39, 67; the THIRD exception to "holes are ignored"), in
 │   │                     the WORLD: seatedInMortise (built, fault-free with the band types, a DIRECTED parallel axis, edges parallel and sizes
-│   │                     equal in either pairing at 1e-9, centre line and shoulder plane within TOUCH, length ≤ depth + TOUCH for a BLIND mortise only; a THROUGH one has no length condition),
+│   │                     equal in either pairing at 1e-9, centre line and shoulder plane within TOUCH, length ≤ depth + TOUCH for a BLIND mortise only; a THROUGH one has no length condition; condition 7, the haunch BOTH or NEITHER: width ↔ long only, the strip on the step's WORLD side (`stepCentre`), its world width = `haunchLong` at 1e-9, `haunchLength ≤ haunchDepth + TOUCH`),
 │   │                     throughRelation / throughRelations / relationKey (THE lookup key) (flush, proud or short by |length − mortiseDepth|; Properties tenon line and Plans key only, never the cut list), planRelations (the Plans key's lookup, from the WHOLE document's world parts mapped back to the stored tenon; none unless every definition copy / Shape user agrees), mortiseJointsOf (the joints over parts + band types, for a caller with no document), mortiseJoints
 │   │                     (world order, one joint per tenon and per mortise; `[]` with no mortise), withoutRectTenon (world bodies clipped to the
 │   │                     shoulder's kept side: the overlap waiver); mortiseJoints.test.ts (posts and a raked pair; mortiseFor-derived mortises)
