@@ -138,8 +138,8 @@ export interface MortiseFrame {
   /** Unit section edges, square to the axis: `long` (the twisted along direction) and `short = axis × long`. */
   long: V3;
   short: V3;
-  /** The mouth (on the face plane) and the bottom (`depth` along the axis from each mouth corner), corners in the order
-   *  −long−short, +long−short, +long+short, −long+short. */
+  /** The mouth (on the face plane) and the bottom (`depth` along the axis from each mouth corner; for a THROUGH mortise the
+   *  exit, on the opposite face's plane), corners in the order −long−short, +long−short, +long+short, −long+short. */
   mouth: [V3, V3, V3, V3];
   bottom: [V3, V3, V3, V3];
 }
@@ -171,7 +171,15 @@ export function mortiseFrame(b: Pick<Board, Dimension>, m: Mortise): MortiseFram
     p[f] = centre[f];
     return p;
   }) as MortiseFrame['mouth'];
-  const bottom = mouth.map((p) => at(p, mortiseDepth(b, m), axis)) as MortiseFrame['bottom'];
+  // A through mortise's bottom is its EXIT: each mouth corner slid along the axis onto the opposite face's plane, the face
+  // coordinate assigned exactly (the entry's rule); a blind one's is `depth` along the axis.
+  const exitAt = m.from === 'min' ? b[m.face] : 0;
+  const bottom = mouth.map((p) => {
+    if (!isThrough(m)) return at(p, mortiseDepth(b, m), axis);
+    const e = at(p, (exitAt - p[f]!) / axis[f]!, axis);
+    e[f] = exitAt;
+    return e;
+  }) as MortiseFrame['bottom'];
   return { centre, axis, long, short, mouth, bottom };
 }
 
@@ -311,6 +319,8 @@ const finite = (m: Mortise) => [m.station, m.inset, m.long, m.short, ...(isThrou
  *   far face is zero skin, holes' `tooDeep`) or on an angle cut's removed side. Exact: the prism is its corners' hull.
  * - `meets`: the prism meets another mortise's prism or any hole's bore, judged as its bounding prism along its bit
  *   (`boreHull`), by the separating-axis test (`hullsMeet`), touching included.
+ * - Through (schema 38): the `breaks-out` depth rule exempts exactly the opposite face's plane (the exit); `off-flat` judges the EXIT
+ *   mouth as it judges the entry; every other limit stands.
  * Non-finite numbers stop after `size` and `tilt`: there is no prism to judge.
  */
 export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandType[]): MortiseFault[] {
@@ -332,15 +342,18 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
   const outside = (p: V3, i: number) => p[i]! < -EPS || p[i]! > b[DIMENSION_ORDER[i]!] + EPS;
 
   const { view, features } = shapedFeatures(b);
-  const offFlat = fr.mouth.some((p) => inPlane.some((i) => outside(p, i)))
-    || checks.planes.some((q) => fr.mouth.some((p) => below(p, q)))
+  // A through mortise's EXIT mouth is judged as the entry is (within the opposite face's edges, on kept wood).
+  const mouths = isThrough(m) ? [...fr.mouth, ...fr.bottom] : fr.mouth;
+  const offFlat = mouths.some((p) => inPlane.some((i) => outside(p, i)))
+    || checks.planes.some((q) => mouths.some((p) => below(p, q)))
     || [...checks.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region), ...tenonsOf(b).map((t) => tenonZone(b, t))]
       .some((r) => boxMeets(box, r, m.face))
     || features.some((x) => featureMeetsBox(view, x, box))
     || bandsMeet(b, m, box, bandTypes);
   if (offFlat) out.push('off-flat');
 
-  const deep = (p: V3) => (m.from === 'min' ? p[f]! >= b[m.face] - EPS : p[f]! <= EPS);
+  // A through mortise's exit corners ARE on the opposite face's plane (the exit, not a break-out); every other limit stands.
+  const deep = (p: V3) => !isThrough(m) && (m.from === 'min' ? p[f]! >= b[m.face] - EPS : p[f]! <= EPS);
   const breaks = corners.some((p) => inPlane.some((i) => outside(p, i)) || deep(p))
     || checks.planes.some((q) => corners.some((p) => below(p, q)));
   if (breaks) out.push('breaks-out');
@@ -390,7 +403,13 @@ export function builtMortises(b: Pick<Board, 'mortises'>): readonly Mortise[] {
 /** A drawn mortise, board-local: `mortiseFrame`'s mouth and bottom corners (the SAME arrays), in its order (−long−short,
  *  +long−short, +long+short, −long+short). What `partGeometry` carries beside the holes; every hole-like reader (the mesh,
  *  the caps, the drawings, the snaps, the probes) reads it, never the frame again, so face and wall share every vertex. */
-export interface MortiseShape { id: string; mouth: [V3, V3, V3, V3]; bottom: [V3, V3, V3, V3] }
+export interface MortiseShape {
+  id: string;
+  mouth: [V3, V3, V3, V3];
+  /** The bottom's corners; for a THROUGH mortise the EXIT mouth, on the opposite face's plane. */
+  bottom: [V3, V3, V3, V3];
+  through: boolean;
+}
 
 /** Every drawn mortise's shape, in stored order (`builtMortises`: a faulted one is still drawn). One whose prism has no
  *  finite, positive size (a `size` fault: nothing to draw) is left out. */
@@ -400,7 +419,7 @@ export function mortiseShapes(b: Board): MortiseShape[] {
     if (!(m.long > 0 && m.short > 0 && (isThrough(m) || (m.depth as number) > 0)) || !finite(m)) continue;
     const { mouth, bottom } = mortiseFrame(b, m);
     if (![...mouth, ...bottom].every((p) => p.every(Number.isFinite))) continue;
-    out.push({ id: m.id, mouth, bottom });
+    out.push({ id: m.id, mouth, bottom, through: isThrough(m) });
   }
   return out;
 }
@@ -497,13 +516,17 @@ export function shapeRegion(s: MortiseShape): Region {
  * across an end cut, or a bottom through a face, draws no line in air; a segment wholly outside draws nothing. Rectangular
  * cuts and curves are not clipped against (their waste is judged by `off-flat` and noted, as holes' walls are).
  */
-export function mortiseLines(b: Board, s: MortiseShape, clean: boolean): { mouth: [V3, V3][]; walls: [V3, V3][]; bottom: [V3, V3][] } {
+export function mortiseLines(b: Board, s: MortiseShape, clean: boolean): { mouth: [V3, V3][]; walls: [V3, V3][]; bottom: [V3, V3][]; exit: [V3, V3][] } {
   const loop = (q: readonly V3[]) => q.map((p, i) => [p, q[(i + 1) % q.length]!] as [V3, V3]);
-  const raw = { mouth: loop(s.mouth), walls: s.mouth.map((p, i) => [p, s.bottom[i]!] as [V3, V3]), bottom: loop(s.bottom) };
+  // A through mortise has an EXIT outline instead of a bottom (the bottom list is then empty).
+  const raw = {
+    mouth: loop(s.mouth), walls: s.mouth.map((p, i) => [p, s.bottom[i]!] as [V3, V3]),
+    bottom: s.through ? [] : loop(s.bottom), exit: s.through ? loop(s.bottom) : [],
+  };
   if (clean) return raw;
   const planes = stockPlanes(b);
   const clip = (segs: [V3, V3][]) => segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; });
-  return { mouth: clip(raw.mouth), walls: clip(raw.walls), bottom: clip(raw.bottom) };
+  return { mouth: clip(raw.mouth), walls: clip(raw.walls), bottom: clip(raw.bottom), exit: clip(raw.exit) };
 }
 
 /** Whether a board-local point is on the stock (closed): inside the box and on every angle cut's kept side. */
