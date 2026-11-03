@@ -314,28 +314,39 @@ describe('seatedInMortise: a haunch is BOTH or NEITHER (spec §5)', () => {
     expect(seatedBoth(hs({}, {}, true, false))).toEqual([false, false]);
   });
   it('the haunch on the wrong world side (strip down, step up) is NOT seated', () => {
-    expect(seatedBoth(hs({ haunchFrom: 'min' }))).toEqual([false, false]);
+    const x = hs({ haunchFrom: 'min' });
+    expect(rectTenonFaults(x.r, x.r.rectTenons![0]!)).toEqual([]);
+    expect(mortiseFaults(x.a, x.a.mortises![0]!, x.doc.bandTypes)).toEqual([]);
+    expect(seatedBoth(x)).toEqual([false, false]);
   });
   it('the step on the wrong side (step down, strip up) is NOT seated', () => {
     const x = hs();
     const flip = (p: Board) => ({ ...p, mortises: [{ ...p.mortises![0]!, haunchSide: p.mortises![0]!.haunchSide === 'max' ? 'min' : 'max' } as Mortise] });
     const doc = flatOf(flip(x.a), flip(x.b), x.r);
+    expect(mortiseFaults(doc.boards[0]!, doc.boards[0]!.mortises![0]!, doc.bandTypes)).toEqual([]);
+    expect(rectTenonFaults(doc.boards[2]!, doc.boards[2]!.rectTenons![0]!)).toEqual([]);
     expect(seatedInMortise(doc.boards[2]!, doc.boards[2]!.rectTenons![0]!, doc.boards[0]!, doc.boards[0]!.mortises![0]!, doc.bandTypes)).toBe(false);
   });
-  it('the turned pairing (width ↔ short) with a haunch is NOT seated, though the same pair without one is', () => {
+  it('the turned pairing (width ↔ short) with a haunch is NOT seated, though the same pair without one is (also with the tenon off-axis by TOUCH/2 either way)', () => {
     // A 0.5-wide x 0.625-thick tenon in a mortise whose long edge (0.625) runs along the post's Z: the tenon's thickness lies on
-    // `long` and its width on `short`.
-    const turned = (haunch: boolean): boolean => {
-      const t = sqTenon('t0', 'min', { thickness: 0.625, thicknessInset: 0.0625, ...(haunch ? { haunchFrom: 'max', haunchInset: 0, haunchLength: 0.25 } : {}) });
+    // `long` and its width on `short`. The strip (1.75..2 of the rail's width, 0.25 wide) equals the step's haunchLong, and the
+    // stepped mortise is fault-free, so only the pairing rule can unseat the haunched pair. Off-axis by up to TOUCH along `long`
+    // (condition 4 allows it) the side test alone would be fooled: the pairing rule is not redundant.
+    const turned = (haunch: boolean, shift: number): boolean => {
+      const t = sqTenon('t0', 'min', { thickness: 0.625, thicknessInset: 0.0625 + shift, ...(haunch ? { haunchFrom: 'max', haunchInset: 1, haunchLength: 0.25 } : {}) });
       const m: Mortise = { id: 'ma', face: 'width', from: 'max', along: 'thickness', alongFrom: 'min', station: 0.75, acrossFrom: 'min', inset: 11.5, long: 0.625, short: 0.5, depth: TL + CLEAR,
-        ...(haunch ? { haunchSide: 'max', haunchLong: 1.25, haunchDepth: 0.3125 } : {}) };
+        ...(haunch ? { haunchSide: 'max', haunchLong: 0.25, haunchDepth: 0.3125 } : {}) };
       const doc = flatOf(post('Post A', -6, [m]), post('Post B', 6), rail([t]));
       const [pa, , r] = doc.boards as [Board, Board, Board];
       expect(builtRectTenons(r)).toHaveLength(1);
+      expect(rectTenonFaults(r, r.rectTenons![0]!)).toEqual([]);
+      expect(mortiseFaults(pa, pa.mortises![0]!, doc.bandTypes)).toEqual([]);
       return seatedInMortise(r, r.rectTenons![0]!, pa, pa.mortises![0]!, doc.bandTypes);
     };
-    expect(turned(false)).toBe(true);
-    expect(turned(true)).toBe(false);
+    for (const shift of [0, TOUCH / 2, -TOUCH / 2]) {
+      expect(turned(false, shift), `plain ${shift}`).toBe(true);
+      expect(turned(true, shift), `haunched ${shift}`).toBe(false);
+    }
   });
   it('haunchLength past haunchDepth + TOUCH is NOT seated; exactly haunchDepth + TOUCH is', () => {
     expect(seatedBoth(hs({ haunchLength: 0.3125 + TOUCH + 1e-4 }))).toEqual([false, false]);

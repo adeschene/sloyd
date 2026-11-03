@@ -519,6 +519,17 @@ describe('stepped mortises (through-tenons spec §4.3, schema 38)', () => {
     const lo = stepCentre(b, { ...m, haunchSide: 'min' })!;
     expect(lo[0]).toBeCloseTo(f.centre[0] - 1.5 * f.long[0], 12);
   });
+  it('stepCentre against HAND-COMPUTED board-local points: haunchSide is relative to the frame\'s long: toward +length for alongFrom min, toward -length for alongFrom max', () => {
+    // sq: centre at length 25 (station 25 from min, or 3 from max), width 0.75, on the thickness=0 face (so z = 0 at the mouth); long 2 (±1 about the centre).
+    // A step of haunchLong 1, haunchDepth 0.5: its centroid is 1 + 0.5 = 1.5 along long from the centre, and 0.25 into the stock.
+    const at = (alongFrom: 'min' | 'max', station: number, side: 'min' | 'max'): V3 => stepCentre(post(), { ...sq, alongFrom, station, haunchSide: side, haunchLong: 1, haunchDepth: 0.5 })!;
+    const close = (got: readonly number[], want: readonly number[]) => want.forEach((w, i) => expect(Math.abs(got[i]! - w)).toBeLessThan(1e-12));
+    close(at('min', 25, 'max'), [26.5, 0.75, 0.25]);
+    close(at('min', 25, 'min'), [23.5, 0.75, 0.25]);
+    // alongFrom max measures the station from the far end, so the frame's long runs toward -length: `max` is now the low end.
+    close(at('max', 3, 'max'), [23.5, 0.75, 0.25]);
+    close(at('max', 3, 'min'), [26.5, 0.75, 0.25]);
+  });
   it('mirror equivariance on chiralPart: the step centre reflects with the part, along every dimension (pins haunchSide)', () => {
     const allMax: Mortise = { ...step, from: 'max', alongFrom: 'max', acrossFrom: 'max' };
     for (const posture of POSTURES) {
