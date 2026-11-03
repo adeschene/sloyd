@@ -187,7 +187,10 @@ pair `(A, B)` where:
 - their kept planes coincide (§6's condition 2);
 - the two face rectangles overlap in that plane with positive area.
 
-The corner's **shared face** is that overlap. Each end belongs to at most one corner; an end matching two others refuses
+The two parts' u axes (§3) must be parallel in the world, to 1e-9. A corner where one member's miter is frame-type and the
+other's case-type (one part modelled with its thickness larger than its width) has orthogonal u axes. It is refused with
+"<A> and <B>'s miters would run their slots different ways", never passed on to fail the recogniser assertion. The corner's
+**shared face** is that overlap. Each end belongs to at most one corner; an end matching two others refuses
 ("<name>'s <end> miter meets two parts").
 
 ### 7.2 The fields
