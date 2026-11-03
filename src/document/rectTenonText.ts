@@ -1,7 +1,8 @@
 import type { BandType, Board, CutFrom, Dimension, Mortise, RectTenon } from './types';
 import { endCutOf } from './roundTenons';
 import { faultOfKey, rectTenonClearHits, rectTenonFaults, type RectTenonFault } from './rectTenons';
-import { hasStep, mortiseFaults, sizeFaultIsStep, stepDirection, stepToward, stepUsable, type MortiseFault } from './mortises';
+import { rectTenonsOf } from './rectTenons';
+import { hasStep, mortiseFaults, mortisesOf, sizeFaultIsStep, stepDirection, stepToward, stepUsable, type MortiseFault } from './mortises';
 import { DIMENSION_ORDER, axisFrame } from './geometry';
 import { acrossOf } from './holes';
 import type { ThroughRelation } from './mortiseJoints';
@@ -40,6 +41,15 @@ const haunchEdge = (b: Board | undefined, side: CutFrom): string => {
   const word = verticalWord(b, [0, side === 'max' ? 1 : -1, 0]);
   return word ? `the ${word} edge` : edgeName({ dim: 'width', side });
 };
+/** Every vertical word a part's haunched tenons and stepped mortises would print, in order, as one string (copy review fu 756,
+ *  the user's ruling: a cut-list row says top / bottom only when EVERY member agrees). Two members that differ here are
+ *  printed in face words. */
+export function verticalWordsOf(b: Board): string {
+  const words: string[] = [];
+  for (const t of rectTenonsOf(b)) words.push(t.haunchFrom === undefined ? '-' : (verticalWord(b, [0, t.haunchFrom === 'max' ? 1 : -1, 0]) ?? '-'));
+  for (const m of mortisesOf(b)) words.push(hasStep(m) && stepDirection(m) ? (verticalWord(b, stepDirection(m)!) ?? '-') : '-');
+  return words.join(',');
+}
 const article = (noun: string) => (/^[aeiou]/.test(noun) ? 'an' : 'a');
 
 /** The fault copy (copy review fu 737). A `clear` fault names what it met when `hit` is given (`rectTenonClearHits`' key). */
@@ -114,7 +124,7 @@ const checked = (base: string, words: string[]) =>
 
 /** A tenon without its fault words: `Tenon <thickness> × <width>, <length> long — length includes it`, and, when the tenon's
  *  end carries an end miter, `; shoulders at the end-cut angle` (the shoulder is parallel to the tip). */
-export function rectTenonText(b: Board, t: RectTenon, units: Units): string {
+export function rectTenonText(b: Board, t: RectTenon, units: Units, vertical = true): string {
   const f = (n: number) => formatLength(n, units);
   const cut = endCutOf(b, t.end);
   const mitred = cut !== null && cut !== 'other';
@@ -123,25 +133,25 @@ export function rectTenonText(b: Board, t: RectTenon, units: Units): string {
   const kerfs = n === undefined ? '' : `, ${n} wedge kerf${n > 1 ? 's' : ''} ${f(t.wedgeDepth ?? 0)} deep, ${f(t.wedgeKerf ?? 0)} kerf — make ${n} wedge${n > 1 ? 's' : ''} per tenon`;
   // Through-tenons spec §7.3 (new copy, to the copy-review follow-up): the haunch to saw, to the edge or stopping short of it.
   // Copy review fu 756 A: `with a <len> haunch to the top edge` / `… stopping <inset> short of the top edge` (face words off a vertical width).
-  const edge = haunchEdge(b, t.haunchFrom ?? 'min');
+  const edge = haunchEdge(vertical ? b : undefined, t.haunchFrom ?? 'min');
   const haunch = t.haunchFrom === undefined || t.haunchLength === undefined ? ''
     : `, with a ${f(t.haunchLength)} haunch${(t.haunchInset ?? 0) > 0 ? ` stopping ${f(t.haunchInset!)} short of ${edge}` : ` to ${edge}`}`;
   return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${haunch}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
 /** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */
-export function rectTenonLine(b: Board, t: RectTenon, units: Units): string {
-  return checked(rectTenonText(b, t, units), rectTenonFaultWords(b, t));
+export function rectTenonLine(b: Board, t: RectTenon, units: Units, vertical = true): string {
+  return checked(rectTenonText(b, t, units, vertical), rectTenonFaultWords(b, t));
 }
 
 /** A mortise without its fault words: size, depth, where its centre crosses the face (a hole row's station and inset words),
  *  the chopping angles (a hole row's tilt words), the turn in degrees when the section is twisted. */
-export function mortiseText(m: Mortise, units: Units, b?: Board): string {
+export function mortiseText(m: Mortise, units: Units, b?: Board, vertical = true): string {
   const f = (n: number) => formatLength(n, units);
   const across = acrossOf(m);
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
   const size = m.through ? `${f(m.short)} × ${f(m.long)}, through,` : `${f(m.short)} × ${f(m.long)} × ${f(m.depth ?? 0)} deep`;
-  const words = stepWords(m, units, b);
+  const words = stepWords(m, units, b, vertical);
   const step = words ? `, ${words}` : '';
   return `Mortise ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}`;
 }
@@ -160,19 +170,19 @@ export function throughRelationText(r: ThroughRelation, units: Units): string {
  * (`stepToward`'s edge). Given the board, a step that is not `stepUsable` (a size fault) prints nothing; without one it prints.
  * Empty for a step-free mortise.
  */
-export function stepWords(m: Mortise, units: Units, b?: Board): string {
+export function stepWords(m: Mortise, units: Units, b?: Board, vertical = true): string {
   const toward = stepToward(m);
   if (!toward || !hasStep(m)) return '';
   if (b && !stepUsable(b, m)) return '';
   const f = (n: number) => formatLength(n, units);
-  const word = verticalWord(b, stepDirection(m)!);
+  const word = vertical ? verticalWord(b, stepDirection(m)!) : null;
   const end = word ? `the ${word} end` : edgeName(toward);
   return `with a ${f(m.haunchLong as number)} haunch slot at ${end}, ${f(m.haunchDepth as number)} deep`;
 }
 
 /** One mortise as a bench line, judged with the document's band types (an edged face is its finished size). */
-export function mortiseLine(b: Board, m: Mortise, units: Units, bandTypes?: readonly BandType[]): string {
-  return checked(mortiseText(m, units, b), mortiseFaults(b, m, bandTypes).map((f) => mortiseFaultText(f, b, m)));
+export function mortiseLine(b: Board, m: Mortise, units: Units, bandTypes?: readonly BandType[], vertical = true): string {
+  return checked(mortiseText(m, units, b, vertical), mortiseFaults(b, m, bandTypes).map((f) => mortiseFaultText(f, b, m)));
 }
 
 // ---- Mortise to fit (hand-placed tenons spec §5; new copy beyond the spec's quoted words, to the copy-review follow-up) ------

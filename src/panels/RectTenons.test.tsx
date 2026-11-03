@@ -597,3 +597,24 @@ describe('Haunch (haunched tenons spec §6.1)', () => {
     act(() => useStore.getState().setExplode(0));
   });
 });
+
+
+describe('copy review fu 756: the panel passes the world to the words', () => {
+  it('the Mortise to fit readout reads the slot at the top end for an upright receiver', () => {
+    openAll([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), doorRail()], 'r');
+    act(() => { expect(useStore.getState().addRectTenon('r', 'max', F)).toBeNull(); });
+    act(() => {
+      const d = useStore.getState().doc;
+      const hauncher = (b: Board): Board => ({ ...b, rectTenons: rectTenonsOf(b).map((t) => ({ ...t, haunchFrom: 'max' as const, haunchInset: 0, haunchLength: 0.25 })) });
+      useStore.getState().replaceDocument({ ...d, boards: d.boards.map((b) => (b.id === 'r' ? hauncher(b as Board) : b)) });
+      useStore.getState().selectBoard('r');
+    });
+    const row = group('Tenon at the length max end');
+    expect(within(row).getByText(/haunch slot at the (top|bottom) end, /)).toBeInTheDocument();
+    expect(within(row).getByText(/haunch slot at the top end, /)).toBeInTheDocument();
+  });
+  it('a kept stepped-mortise fault is noted with the step sentence', () => {
+    open(part({ mortises: [{ ...mortise, haunchSide: 'min', haunchLong: 0.75, haunchDepth: 0.75 }] }));
+    expect(within(group('Mortise 1')).getByRole('status')).toHaveTextContent('The haunch slot must be shallower than the mortise.');
+  });
+});

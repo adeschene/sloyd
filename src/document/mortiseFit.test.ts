@@ -610,3 +610,14 @@ describe('Mortise to fit plans the step (haunched tenons spec §6.2)', () => {
     expect(mortisesOf(recv).some((m) => seatedInMortise(ap2, rectTenonsOf(ap2).find((x) => x.id === t.id)!, recv, m, s().doc.bandTypes && s().doc.bandTypes))).toBe(true);
   });
 });
+
+
+describe('copy review fu 756 E: the fit planner names a too-deep step', () => {
+  it('a long haunch on a tenon that runs through a thin receiver: the fit faults on its step, with the step sentence', () => {
+    setup(docOf(stile('L', 'Left stile', 0), stile('R', 'Right stile', 17, { width: 1 }), rail()));
+    expect(s().addRectTenon('r', 'max', { ...F, length: 1.5 })).toBeNull();
+    const doc = haunched(s().doc, 'r', tenonAt('r', 'max').id, 1.4);
+    const plan = mortiseToFitPlan(doc, 'r', tenonAt('r', 'max').id);
+    expect(plan).toBe('The haunch slot must be shallower than the mortise.');
+  });
+});

@@ -30,7 +30,7 @@ import { tenonLine as roundTenonLine } from './tenonText';
 import { hasTenons, tenonsOf, tenonValues } from './roundTenons';
 import { hasRectTenons, rectTenonsOf, rectTenonValues } from './rectTenons';
 import { hasMortises, mortisesOf, mortiseValues } from './mortises';
-import { rectTenonLine, mortiseLine } from './rectTenonText';
+import { rectTenonLine, mortiseLine, verticalWordsOf } from './rectTenonText';
 import { squareSpan } from './curves';
 import { dovetailLine } from './dovetailText';
 import { dovetailsOf, dovetailValues, hasDovetails } from './dovetailModel';
@@ -254,7 +254,7 @@ const endsKey = (s: Strip) => s.ends.map((e) => (e.mitre === null ? 'sq' : Strin
  *  order: after the finger sets, before the square tenons — a corner joint's lines together, the controller's call); one per
  *  tenon (where its first cut stood), the rest one per cut, unchanged; then one per ROUND tenon (round tenons spec §8, every
  *  stored one), before the angle-cut lines; the band line last. */
-function setupLines(board: Board, units: Units, types: readonly BandType[]): string[] {
+function setupLines(board: Board, units: Units, types: readonly BandType[], vertical = true): string[] {
   // Box joints (spec §5.2): finger sets are claimed FIRST, so no notch of one reaches the tenon finder or the per-cut loop;
   // one line per set, before the tenon lines. A board with none is untouched (`fingerSets` is empty, `board` the same object).
   const sets = fingerSets(board);
@@ -273,7 +273,7 @@ function setupLines(board: Board, units: Units, types: readonly BandType[]): str
     if (!done.has(t)) { done.add(t); lines.push(tenonLine(t, units)); }
   }
   for (const t of tenonsOf(board)) lines.push(roundTenonLine(board, t, units));
-  for (const t of rectTenonsOf(board)) lines.push(rectTenonLine(board, t, units));
+  for (const t of rectTenonsOf(board)) lines.push(rectTenonLine(board, t, units, vertical));
   for (const c of angleCutsThatRemoveStock(board)) lines.push(angleLine(board, c, units));
   const short = shortPointLine(board, units);
   if (short) lines.push(short);
@@ -286,7 +286,7 @@ function setupLines(board: Board, units: Units, types: readonly BandType[]): str
     else if (!bolts.has(r.id)) lines.push(holeLine(board, r, units));
   }
   // Mortises (apron tenons spec §5.3): after the holes, judged with the document's band types.
-  for (const m of mortisesOf(board)) lines.push(mortiseLine(board, m, units, types));
+  for (const m of mortisesOf(board)) lines.push(mortiseLine(board, m, units, types, vertical));
   lines.push(...curveLines(board, units));
   const band = bandLine(board, types, units);
   if (band) lines.push(band);
@@ -511,13 +511,24 @@ export function buildCutList(doc: FlatDocument): CutList {
   // What is cut from stock (banding.ts): every part at its core size, index for index with `doc.boards`. Nesting reads
   // these, never the stored boards (edge banding spec §4.3).
   const cutParts = cutStock(doc).slice(0, doc.boards.length);
+  // Copy review fu 756 (the user's ruling): a row's haunch / slot words say top / bottom only when EVERY member of the row
+  // gives the same vertical words (the key has no posture, so members may sit differently); otherwise face words. Words only:
+  // no row splits and the grouping is untouched.
+  const keyOf = doc.boards.map((b) => rowKey(b, units, doc.bandTypes));
+  const seenWords = new Map<string, Set<string>>();
+  doc.boards.forEach((b, i) => {
+    const k = keyOf[i]!;
+    if (!seenWords.has(k)) seenWords.set(k, new Set());
+    seenWords.get(k)!.add(verticalWordsOf(b));
+  });
   doc.boards.forEach((board, i) => {
-    visit(board, cutParts[i]!, rowKey(board, units, doc.bandTypes),
+    const vertical = seenWords.get(keyOf[i]!)!.size === 1;
+    visit(board, cutParts[i]!, keyOf[i]!,
       () => {
         // The bench drawings (dovetails spec §5.2): on the TAIL part's row only, the key absent otherwise.
         const benches = dovetailBenches(board, units);
         return {
-          setup: setupLines(board, units, doc.bandTypes),
+          setup: setupLines(board, units, doc.bandTypes, vertical),
           diagrams: buildDiagrams(board, units, doc.bandTypes),
           ...(benches.length > 0 ? { benches } : {}),
         };

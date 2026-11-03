@@ -1,6 +1,8 @@
 import { createBoard } from './document';
 import type { AngleCut, Mortise, RectTenon } from './types';
 import { rectTenonLine, mortiseLine, mortiseText, mortiseFaultText, rectTenonFaultText, haunchOption, TENON_FIELDS } from './rectTenonText';
+import { buildCutList, createDocument } from './document';
+import type { FlatDocument } from './document';
 import { IMPERIAL } from '../units/length';
 
 const METRIC = { display: 'metric-mm' as const, precision: 16 };
@@ -164,3 +166,39 @@ describe('mortiseText: a stepped mortise (haunched tenons spec §7.3; copy revie
   });
 });
 
+
+
+describe('the cut list says top / bottom only when every member of the row agrees (copy review fu 756, the user\'s ruling)', () => {
+  const setups = (boards: ReturnType<typeof createBoard>[]) => {
+    const list = buildCutList({ ...createDocument('T'), boards } as FlatDocument);
+    const rows = list.groups.flatMap((g) => g.rows);
+    return { rows, lines: rows.flatMap((r) => r.setup) };
+  };
+  const haunched: RectTenon = { ...tenon, length: 1.5, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.375 };
+  const mk = (id: string, posture: 'on-edge' | 'flat') => apron({ id, name: id, posture, rectTenons: [haunched] });
+  it('one on-edge, one flat: ONE row, face words, in both member orders', () => {
+    for (const order of [['x', 'y'], ['y', 'x']]) {
+      const boards = order.map((id) => mk(id, id === 'x' ? 'on-edge' : 'flat'));
+      const { rows, lines } = setups(boards);
+      expect(rows).toHaveLength(1);
+      expect(lines.find((l) => l.startsWith('Tenon'))).toMatch(/haunch to the width max side$/);
+    }
+  });
+  it('two on-edge: top edge', () => {
+    const { rows, lines } = setups([mk('x', 'on-edge'), mk('y', 'on-edge')]);
+    expect(rows).toHaveLength(1);
+    expect(lines.find((l) => l.startsWith('Tenon'))).toMatch(/haunch to the top edge$/);
+  });
+  const slot = { haunchSide: 'min' as const, haunchLong: 0.75, haunchDepth: 0.4375 };
+  const mleg = (id: string, posture: 'upright' | 'flat') => leg({ id, name: id, posture, mortises: [{ ...mortise, ...slot }] });
+  it('a stepped mortise: both upright says top end; one upright, one flat says face words (both orders)', () => {
+    const both = setups([mleg('x', 'upright'), mleg('y', 'upright')]);
+    expect(both.rows).toHaveLength(1);
+    expect(both.lines.find((l) => l.startsWith('Mortise'))).toMatch(/slot at the top end, /);
+    for (const order of [['x', 'y'], ['y', 'x']]) {
+      const { rows, lines } = setups(order.map((id) => mleg(id, id === 'x' ? 'upright' : 'flat')));
+      expect(rows).toHaveLength(1);
+      expect(lines.find((l) => l.startsWith('Mortise'))).toMatch(/slot at the length max end, /);
+    }
+  });
+});

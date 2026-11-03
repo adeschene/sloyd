@@ -3163,17 +3163,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       past the bound keeps `apronMortiseTooSteep` (its sentence), not the haunch refusal.
       **Authoring:** the Tenons section's **Haunch select starts at `None`** (TT-R16: a new tenon is unhaunched, so Add tenon's output stays
       byte for byte; choosing a side fills `haunchInset` 0 and a `haunchLength` of a third of the tenon's length rounded down, at least one
-      grid step; the side options are `Toward <the width face on min | max>` in Holes' face words, the default side (`defaultHaunchSide`, which reads the WORLD part's frame) first, with `Tenon haunch length` and `Tenon haunch stops short` fields; a stored tenon's
+      grid step; the side options are `Toward the top edge` / `Toward the bottom edge` when the part's width runs within 45° of world vertical (`haunchOption`, read through the pre-lean `axisFrame`, inv 44; harmless, since leans are on upright parts only), else `Toward the width max side` / `… min side` in Holes' face words, the default side (`defaultHaunchSide`, which reads the WORLD part's frame) first, with `Tenon haunch length` and `Tenon haunch stops short by` fields; a stored tenon's
       edit keeps the group all-or-none (`withHaunchDefaults`) and reads the store's refusal in its field. **Hand mortises are square and
       carry no step** (a step, like a slope or a twist, comes only from a planner and is kept by every edit). **Level the ends** CARRIES a
-      stepped mortise but REFUSES (`LEVEL_CUTS_MORTISE`, conservative) when the step reaches an end (it leaves the stock there:
+      stepped mortise but REFUSES (conservative; `levelCutsStep`: `Levelling the ends would cut into a haunch slot at the top — level the legs before adding haunched aprons.`, `the bottom` or face words; every other cause keeps `LEVEL_CUTS_MORTISE`) when the step reaches an end (it leaves the stock there:
       `stepInStock`) or lies within the deepest level cut of an end, measured from the NEW end face (`stepLengthRange`); TT-R17: the
       `!stepInStock` clause is not separately mutatable (the cut-reach clause covers every fixture) and an END-FACE stepped mortise
       depends on `eF` rounding (fu 764). **`resizeEnd` / `rebaseMortises`** keep a step with its mortise (the pocket rebases with it), and a
       grow keeps a tenon's haunch from the shoulder (fixed in the world). Stretch, joinery, Repair, Refine, box joints, dovetails and
       the cam joint refuse or keep exactly as for any rect tenon or mortise; a lean on a rect-tenoned part refuses. **Cut list, Properties
-      and the Plans key** (`rectTenonText.ts`): the tenon line `…, haunched <x> long to <edge>` / `…, stopping <x> short of <edge>`, the mortise line
-      `…, stepped <x> more at <edge>, <depth> deep`, Mortise to fit's readout the same, the fault copy for `'haunch'`. The haunch is NOT a
+      and the Plans key** (`rectTenonText.ts`): the tenon line `…, with a <x> haunch to the top edge` / `…, with a <x> haunch stopping <y> short of the bottom edge` (face words off a vertical width), the mortise line
+      `…, with a <x> haunch slot at the top end, <depth> deep` (ONE `stepWords`; `bottom end`, or face words, off the step's world direction; no clause for a step that is not `stepUsable`, whose size fault reads `The haunch slot must be shallower than the mortise.`), Mortise to fit's readout the same (the slot before `, tilted`), the fault copy for `'haunch'`. **The CUT LIST says top / bottom only when EVERY member of a row gives the same vertical word** (the user's ruling 2026-11-03; the row key has no posture): otherwise the face words, by `buildCutList` passing the text no frame; words only, no row splits (`verticalWordsOf`). The haunch is NOT a
       part and adds nothing to Buying; weight counts the strip's wood (inv 63, from the bodies). Generate's schema is byte for byte the same.
       **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a
       haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.** Rollback: a 37 build refuses a 38
