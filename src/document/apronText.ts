@@ -137,6 +137,10 @@ export const apronDifferentMortise = (leg: string) => `${leg} already has a diff
  *  Never re-planned as a plain mortise (inv 67; haunched tenons spec §6.3). */
 export const apronHaunchUnkept = (leg: string) =>
   `${leg} has a mortise there that cannot take this apron's haunch — remove it first.`;
+/** Fit again: `leg` is turned so far that a mortise cannot take the haunch's width (no mortise is in the way). Never re-planned
+ *  as a plain mortise (inv 67). */
+export const apronHaunchAngle = (leg: string) =>
+  `${leg}'s mortise can't take this apron's haunch at this angle — clear the haunch or re-make the joint.`;
 /** One line per part that received a mortise through its link (a Shape's other user, a definition's other placement). */
 export const apronMortiseLinkNote = (part: string) => `${part} got this mortise too, through its link.`;
 

@@ -31,7 +31,7 @@ import {
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
-  apronLinkedSeated, apronHaunchUnkept,
+  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle,
 } from './apronText';
 
 /**
@@ -951,7 +951,12 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     const strip = haunchStrip(apron, tenon, depth);
     const m = mortiseFor(leg, f.entries[i], { ...worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth),
       ...(through ? { through: true } : {}), ...(strip ? { haunch: strip } : {}) });
-    if (m === null) return strip && kept ? apronHaunchUnkept(nameOf(leg)) : apronMortiseTooSteep(nameOf(leg));
+    if (m === null) {
+      // Null for two reasons: the tilt bound (today's sentence), or only the step (the same mortise without it plans): an
+      // infinite twist, the haunch's width edge across the face's `long` axis.
+      const plainTry = strip ? mortiseFor(leg, f.entries[i], worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth)) : null;
+      return plainTry !== null ? apronHaunchAngle(nameOf(leg)) : apronMortiseTooSteep(nameOf(leg));
+    }
     const same = mortisesOf(leg).find((x) => seatedInMortise(apron, tenon, leg, x, doc.bandTypes));
     if (same) {
       // Fit again keeps each end's mortise KIND (inv 67; final review item 3): a seated mortise of the other kind is not reused
