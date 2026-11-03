@@ -429,6 +429,13 @@ function piecesHulls(b: Pick<Board, Dimension>, m: Mortise, fr: MortiseFrame = m
   return [main, hullOf(st.mouth, st.bottom, fr.axis)];
 }
 
+/** A hull of every piece of every one of `b`'s mortises with a finite placement (`piecesHulls`, the per-piece hulls
+ *  `mortiseFaults`' `meets` and `boreMeetsMortise` judge), for another feature's meets test (splined miters spec §4: a slot
+ *  meets any mortise piece). A non-finite mortise has no prism and contributes none. */
+export function mortiseHulls(b: Board): Hull[] {
+  return mortisesOf(b).filter(finite).flatMap((m) => piecesHulls(b, m));
+}
+
 /**
  * THE mortise fault decider (spec §3.4), CONSERVATIVE (may over-report, never under-report), never sampled; faults in the
  * order `size`, `tilt`, `off-flat`, `breaks-out`, `meets`. `m` is judged on `b` (stored there or not; the OTHER mortises

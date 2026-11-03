@@ -35,7 +35,9 @@ import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLi
 import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
-import { copyMiterSlot } from '../document/miterSlots';
+import { copyMiterSlot, hasMiterSlots } from '../document/miterSlots';
+import { addedMiterSlotFaults } from '../document/miterSlotFaults';
+import { slotFaultSentence } from '../document/splineText';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
@@ -831,6 +833,14 @@ interface StoreState {
 /** A world part's name as the planners write it (`displayNames`: unique among siblings, a path where needed). */
 const nameOf = (doc: SloydDocument, b: Board): string => displayNames(doc).get(b.id) ?? b.name;
 
+/** Splined miters spec §4: an edit of world part `before` into `after` that ADDS a fault to one of its miter slots
+ *  (`addedMiterSlotFaults`) refuses with `slotFaultSentence`, decided before edit(); else null. Gated on slots being present,
+ *  so a slot-free part's actions are exactly as before (G5). A resize (`updateBoards`) never calls it: a caused fault is KEPT. */
+function slotRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
+  const hit = hasMiterSlots(after) ? addedMiterSlotFaults(before, after, doc.bandTypes) : null;
+  return hit ? slotFaultSentence(nameOf(doc, before), hit.fault) : null;
+}
+
 /** A cut (after the edit) reaching a dovetailed end's zone, a groove running straight through exempt
  *  (`dovetailCutRefusal`): the zone sentence; else null. */
 function cutZoneRefusal(doc: SloydDocument, b: Board, cut: Cut): string | null {
@@ -904,7 +914,7 @@ function planAddRectTenon(doc: SloydDocument, boardId: string, end: RectTenon['e
   const grown = growForTenon(doc, boardId, end, added.length, (b) => [...rectTenonsOf(b), added]);
   if (typeof grown === 'string') return grown;
   const after = worldParts(grown).find((b) => b.id === boardId)!;
-  return rectTenonFaultWords(after, rectTenonAt(after, end)!)[0] ?? grown;
+  return rectTenonFaultWords(after, rectTenonAt(after, end)!)[0] ?? slotRefusal(doc, board, after) ?? grown;
 }
 
 /** The stored tenon for `t` on world part `b` at `end`, or null for a length the grow cannot take (not finite and > 0: the
@@ -2450,6 +2460,8 @@ export const useStore = create<StoreState>((set, get) => {
       // Dovetails spec §3.6: a cut reaching a dovetailed end's zone refuses, before edit().
       const zone = cutZoneRefusal(get().doc, board, cut);
       if (zone) return zone;
+      const slot = slotRefusal(get().doc, board, { ...board, cuts: [...board.cuts, cut] }); // splined miters spec §4
+      if (slot) return slot;
       // Through mapWorld (assemblies spec §5.1). On a shaped part the cuts are
       // the shape's, so ONE cut with ONE id reaches every user (components
       // spec §4.1); no other part is touched.
@@ -2478,6 +2490,8 @@ export const useStore = create<StoreState>((set, get) => {
       // Dovetails spec §3.6: the edited cut reaching a dovetailed end's zone refuses, before edit().
       const zone = cutZoneRefusal(get().doc, board, { ...cur, ...patch });
       if (zone) return zone;
+      const slot = slotRefusal(get().doc, board, { ...board, cuts: board.cuts.map((c) => (c.id === cutId ? { ...c, ...patch } : c)) });
+      if (slot) return slot; // splined miters spec §4
       // Through mapWorld (assemblies spec §5.1); a shaped part's cuts are its
       // shape's, so every user sees the edit (components spec §4.1).
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
@@ -2509,6 +2523,8 @@ export const useStore = create<StoreState>((set, get) => {
       const added = cuts.map((c) => ({ ...copyAngleCut(c as AngleCut), id: nextId() }));
       const clear = jointClearRefusal(get().doc, board, { ...board, angleCuts: [...board.angleCuts, ...added] });
       if (clear) return clear;
+      const slot = slotRefusal(get().doc, board, { ...board, angleCuts: [...board.angleCuts, ...added] });
+      if (slot) return slot; // splined miters spec §4
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, angleCuts: [...b.angleCuts, ...added] } : b))));
       judgeHeld();
       return null;
@@ -2522,6 +2538,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (sameAngleCut(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const clear = jointClearRefusal(get().doc, board, { ...board, angleCuts: board.angleCuts.map((c) => (c.id === cutId ? after : c)) });
       if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()
+      const slot = slotRefusal(get().doc, board, { ...board, angleCuts: board.angleCuts.map((c) => (c.id === cutId ? after : c)) });
+      if (slot) return slot; // splined miters spec §4
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, angleCuts: b.angleCuts.map((c) => (c.id === cutId ? after : c)) } : b)));
       judgeHeld();
@@ -2552,6 +2570,8 @@ export const useStore = create<StoreState>((set, get) => {
       const added = rows.map((r) => ({ ...storedHead(storedTilt(copyHoleRow(r as HoleRow))), id: nextId() }));
       const zone = holesZoneRefusal(get().doc, board, added); // dovetails spec §3.6
       if (zone) return zone;
+      const slot = slotRefusal(get().doc, board, { ...board, holes: [...board.holes, ...added] }); // splined miters spec §4
+      if (slot) return slot;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, holes: [...b.holes, ...added] } : b))));
       judgeHeld();
       return null;
@@ -2574,6 +2594,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (changed.size === 0) return null;
       const zone = holesZoneRefusal(get().doc, board, [...changed.values()]); // dovetails spec §3.6
       if (zone) return zone;
+      const slot = slotRefusal(get().doc, board, { ...board, holes: board.holes.map((r) => changed.get(r.id) ?? r) });
+      if (slot) return slot; // splined miters spec §4
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, holes: b.holes.map((r) => changed.get(r.id) ?? r) } : b)));
       judgeHeld();
@@ -2605,6 +2627,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (fault) return tenonFaultText(fault);
       const rect = rectTenonHit(board, withTenons(board, [...tenonsOf(board), added])); // apron tenons spec §6
       if (rect) return rect;
+      const slot = slotRefusal(get().doc, board, withTenons(board, [...tenonsOf(board), added])); // splined miters spec §4
+      if (slot) return slot;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? withTenons(b, [...tenonsOf(b), added]) : b))));
       judgeHeld();
       return null;
@@ -2623,6 +2647,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (fault) return tenonFaultText(fault);
       const rect = rectTenonHit(board, replaced(board)); // apron tenons spec §6
       if (rect) return rect;
+      const slot = slotRefusal(get().doc, board, replaced(board)); // splined miters spec §4
+      if (slot) return slot;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? replaced(b) : b))));
       judgeHeld();
       return null;
@@ -2689,6 +2715,8 @@ export const useStore = create<StoreState>((set, get) => {
       const after = worldParts(grown).find((b) => b.id === boardId)!;
       const added = addedRectTenonFaults(board, after, cur.end)[0];
       if (added) return rectTenonKeyText(added);
+      const slot = slotRefusal(doc0, board, after); // splined miters spec §4
+      if (slot) return slot;
       edit(() => grown);
       judgeHeld();
       return null;
@@ -2720,6 +2748,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (rect) return rect;
       const zone = holesZoneRefusal(doc0, board, [], [added]);
       if (zone) return zone;
+      const slot = slotRefusal(doc0, board, trial); // splined miters spec §4
+      if (slot) return slot;
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? withMortises(b, [...mortisesOf(b), added]) : b))));
       judgeHeld();
       return null;
@@ -2771,6 +2801,8 @@ export const useStore = create<StoreState>((set, get) => {
       // when the edit brings it into a zone kind it did not meet before.
       const zone = mortiseZoneHit(board, [cur]) === mortiseZoneHit(board, [next]) ? null : holesZoneRefusal(doc0, board, [], [next]);
       if (zone) return zone;
+      const slot = slotRefusal(doc0, board, trial); // splined miters spec §4
+      if (slot) return slot;
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? withMortises(b, mortisesOf(b).map((x) => (x.id === mortiseId ? next : x))) : b)));
       judgeHeld();
@@ -2786,6 +2818,8 @@ export const useStore = create<StoreState>((set, get) => {
       const added = curves.map((c) => ({ ...copyCurve(c as CurveCut), id: nextId() }));
       const clear = jointClearRefusal(get().doc, board, { ...board, curves: [...board.curves, ...added] });
       if (clear) return clear;
+      const slot = slotRefusal(get().doc, board, { ...board, curves: [...board.curves, ...added] });
+      if (slot) return slot; // splined miters spec §4
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, curves: [...b.curves, ...added] } : b))));
       judgeHeld();
       return null;
@@ -2799,6 +2833,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (sameCurve(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const clear = jointClearRefusal(get().doc, board, { ...board, curves: board.curves.map((c) => (c.id === curveId ? after : c)) });
       if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()
+      const slot = slotRefusal(get().doc, board, { ...board, curves: board.curves.map((c) => (c.id === curveId ? after : c)) });
+      if (slot) return slot; // splined miters spec §4
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, curves: b.curves.map((c) => (c.id === curveId ? after : c)) } : b)));
       judgeHeld();
@@ -2820,6 +2856,8 @@ export const useStore = create<StoreState>((set, get) => {
       const added = profiles.map((p) => ({ ...copyProfile(p as ProfileCut), id: nextId() }));
       const clear = jointClearRefusal(get().doc, board, { ...board, profiles: [...board.profiles, ...added] });
       if (clear) return clear;
+      const slot = slotRefusal(get().doc, board, { ...board, profiles: [...board.profiles, ...added] });
+      if (slot) return slot; // splined miters spec §4
       edit((doc) => mapWorld(doc, (w) => w.map((b) => (b.id === boardId ? { ...b, profiles: [...b.profiles, ...added] } : b))));
       judgeHeld();
       return null;
@@ -2833,6 +2871,8 @@ export const useStore = create<StoreState>((set, get) => {
       if (sameProfile(cur, after)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const clear = jointClearRefusal(get().doc, board, { ...board, profiles: board.profiles.map((c) => (c.id === profileId ? after : c)) });
       if (clear) return clear; // joints on featured parts spec §4.2: judged before edit()
+      const slot = slotRefusal(get().doc, board, { ...board, profiles: board.profiles.map((c) => (c.id === profileId ? after : c)) });
+      if (slot) return slot; // splined miters spec §4
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? { ...b, profiles: b.profiles.map((p) => (p.id === profileId ? after : p)) } : b)));
       judgeHeld();
@@ -2857,6 +2897,8 @@ export const useStore = create<StoreState>((set, get) => {
           if (!b) continue;
           const clear = jointClearRefusal(get().doc, b, { ...b, bands: withBands(b.bands, sides, type) });
           if (clear) return clear;
+          const slot = slotRefusal(get().doc, b, { ...b, bands: withBands(b.bands, sides, type) });
+          if (slot) return slot; // splined miters spec §4
         }
       }
       const t = oneEditPerTarget(get().doc, ids.filter((id) => world.some((b) => b.id === id)));

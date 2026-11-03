@@ -10,6 +10,10 @@ export const MITER_SLOT_FIELDS = {
   end: true, stationFrom: true, station: true, long: true, insetFrom: true, inset: true, short: true, depth: true,
 } as const satisfies Record<Exclude<keyof MiterSlot, 'id'>, true>;
 
+/** A slot's fault kinds, in the decider's order (spec §4). The decider is `miterSlotFaults.ts` `miterSlotFaults`: it reads
+ *  mortises, holes and the joint zones, which reach `frames.ts`, which imports this module, so it lives apart (no cycle). */
+export type MiterSlotFault = 'size' | 'no-miter' | 'off-face' | 'breaks-out' | 'meets';
+
 const KEYS = Object.keys(MITER_SLOT_FIELDS) as (keyof typeof MITER_SLOT_FIELDS)[];
 
 /** One slot's comparable values as a string, exact: `String()` round-trips a double and `-0` is told apart from 0. */
