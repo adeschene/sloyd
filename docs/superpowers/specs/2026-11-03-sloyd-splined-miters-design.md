@@ -1,6 +1,6 @@
 # Splined miters (fu 276, chunk 1: hidden splines) — design
 
-Status: DRAFT 2026-11-03, awaiting the user's approval. The user chose this round ("Splined/biscuited miters (fu 276)") and asked to
+Status: APPROVED 2026-11-03 ("approved, go ahead"). The user chose this round ("Splined/biscuited miters (fu 276)") and asked to
 skip the design questions ("Skip the questions, just write the design"), so every decision below is **my call** unless quoted,
 with what it costs if wrong (§11). Builder check taken twice 2026-11-03: the first (three questions, all settled as my calls) overturned the draft's "a slot is a
 `Mortise`" (§11 C1); the second EXECUTED §3's frame on the real `miterCut`/`keptHalfSpace`/`endCutOf` (orthonormal to 0, mouth on
