@@ -9546,7 +9546,7 @@ is not weakened. A second, shorter section on the tenon and a stepped mortise.
 **710. Through and wedged tenons (spec §2, §11).** v1's mortise is blind (`depth` along the axis from the face; a zero skin is
 `breaks-out`). A through mortise, a tenon past the far face, and wedge kerfs.
 **Status:** open (feature-sized; ask first).
-**Status:** NARROWED 2026-11-03 (branch `through-tenons`, chunk 1, schema 38; merged-pending, NOT deployed; spec `2026-11-03-sloyd-through-haunched-tenons-design.md`, its *Amended (build)* TT-R1–R7 awaiting approval): through mortises (`Mortise.through?`, `mortiseDepth`), flush/proud/short tenons seated in them, and wedge kerfs (`RectTenon.wedges` and kin) are DONE (inv 67). Open: the flare (fu 750); the haunch is chunk 2 (not built).
+**Status:** NARROWED 2026-11-03 (branch `through-tenons`, chunk 1, schema 38; merged 2026-11-03 `95083076`, NOT deployed; spec `2026-11-03-sloyd-through-haunched-tenons-design.md`, its *Amended (build)* TT-R1–R9 APPROVED 2026-11-03): through mortises (`Mortise.through?`, `mortiseDepth`), flush/proud/short tenons seated in them, and wedge kerfs (`RectTenon.wedges` and kin) are DONE (inv 67). Open: the flare (fu 750); the haunch is chunk 2 (not built).
 
 **711. Drawbore pins (spec §2, §11).** A pin bore across the leg and tenon, offset to pull the shoulder tight; a hole row through two parts
 (fu 666's fraction question applies to counting the pin).

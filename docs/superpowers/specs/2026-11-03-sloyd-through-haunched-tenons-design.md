@@ -1,6 +1,6 @@
 # Through, wedged and haunched tenons (fu 709, 710) — design
 
-Status: DRAFT 2026-11-03, awaiting the user's approval. The user chose this round ("Through/wedged + haunched") from the
+Status: APPROVED 2026-11-03 (the user: "approved, write the plan"). Chunk 1 (through + wedges) built on branch `through-tenons`, merged to master 2026-11-03 (`95083076`), NOT deployed; chunk 2 (haunches) next. The user chose this round ("Through/wedged + haunched") from the
 residue of the feature gaps and asked to skip the design questions ("skip the questions, write the spec"), so every decision
 below is **my call** unless quoted, with what it costs if wrong (§10). Production `c772d815`, schema 37.
 
@@ -341,7 +341,7 @@ Field order and labels (copy review), the kerf slab construction inside `buildBo
 ## Amended (build)
 
 Rulings and differences from the build of **chunk 1** (2026-11-03, branch `through-tenons`, commits `b802d5e8..a16bb784`; chunk 2, the haunch, is
-not built; this record follows in its own commit). **Status: awaiting the user's approval.** Each line says what was decided, why, and what it
+not built; this record follows in its own commit). **Status: APPROVED 2026-11-03 (the user: "approve TT-R1 to TT-R9").** Each line says what was decided, why, and what it
 costs if wrong.
 
 - **TT-R1 (Tasks 1, 8): `TenonKeep.depths` was numeric in Task 1 and widened to `number | 'through'` in Task 8.** Task 6 is what gives
