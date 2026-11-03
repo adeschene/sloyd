@@ -58,6 +58,10 @@ export function mortiseFaultText(f: MortiseFault): string {
   }
 }
 
+/** A curve or profile edit that would ADD a mortise fault (fu 735; the hole twin is `Puts hole … into …`): `n` is the
+ *  mortise's 1-based place in its stored order, `curve` the curve word (`curveWord`, holeText.ts). */
+export const mortiseIntoCurveText = (n: number, curve: string) => `Puts mortise ${n} into ${curve} — move it first.`;
+
 /** A mortise added or edited into a rectangular tenon's zone (hand-placed tenons spec §4; new copy, to the copy-review follow-up). */
 export const MORTISE_MEETS_RECT = 'The mortise would run into the tenon at the end of this part — move it or shorten the tenon.';
 

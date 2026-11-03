@@ -1,5 +1,5 @@
 import {
-  bowFields, archFields, cornerFields, curveFaults, holeFaults, uvDims, CURVE_EPS, profileFields,
+  bowFields, archFields, cornerFields, curveFaults, holeFaults, uvDims, deriveCurveKind, CURVE_EPS, profileFields,
 } from '../document/document';
 import type { Board, CurveCut, Dimension } from '../document/document';
 import { bandFaults, bandFaultText, bandOn, sideIndex } from '../document/banding';
@@ -8,6 +8,8 @@ import { profileFaults } from '../document/profiles';
 import type { ProfileFault } from '../document/profiles';
 import type { ProfileCut } from '../document/document';
 import { profileFaultText } from '../document/curveText';
+import { mortisesOf, addedMortiseFaults } from '../document/mortises';
+import { mortiseIntoCurveText } from '../document/rectTenonText';
 import { curveWord, distinctFaults, edgeName, faultKey } from '../document/holeText';
 
 export type Draft = Omit<CurveCut, 'id'>;
@@ -29,6 +31,23 @@ export function holeRefusal(board: Board, after: Board): string | null {
     const was = new Set(distinctFaults(holeFaults(board, row)).map(faultKey));
     const hit = distinctFaults(holeFaults(after, row)).find((f) => !was.has(faultKey(f)) && f.curve);
     if (hit) return `Puts hole ${hit.index + 1} into ${curveWord(hit.curve!)} — move it first.`;
+  }
+  return null;
+}
+
+/** The curve or profile an edit changed or added (by id, whole value), as `curveWord` words it; a profile by its own name. */
+function editedCurveWord(board: Board, after: Board): string {
+  const same = (a: object, b: object | undefined) => b !== undefined && JSON.stringify(a) === JSON.stringify(b);
+  const c = after.curves.find((x) => !same(x, board.curves.find((y) => y.id === x.id)));
+  const p = after.profiles.find((x) => !same(x, board.profiles.find((y) => y.id === x.id)));
+  return curveWord(c ? { kind: deriveCurveKind(c), ...(profileFields(c) ? { profile: profileFields(c)!.kind } : {}) } : p ? { kind: null, profile: p.kind } : { kind: null });
+}
+
+/** The first mortise fault `after` ADDS that `board` lacks, in words (fu 735; the twin of `holeRefusal`, inv 67's edit rule:
+ *  kind-level, so a fault the stored part already has is KEPT and the edit is not refused); or null. */
+export function mortiseRefusal(board: Board, after: Board, bandTypes?: readonly BandType[]): string | null {
+  for (const [i, m] of mortisesOf(board).entries()) {
+    if (addedMortiseFaults(board, after, m.id, bandTypes).length > 0) return mortiseIntoCurveText(i + 1, editedCurveWord(board, after));
   }
   return null;
 }

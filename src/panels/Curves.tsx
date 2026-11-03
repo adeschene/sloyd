@@ -13,7 +13,7 @@ import { endWord } from '../document/holeText';
 import { formatLength } from '../units/length';
 import { DimensionField } from './DimensionField';
 import { Popover } from './Popover';
-import { bandCurveRefusal, holeRefusal, profileFaultsBefore, profileRefusal, refusalFor, optionReason } from './curveRefusal';
+import { bandCurveRefusal, holeRefusal, mortiseRefusal, profileFaultsBefore, profileRefusal, refusalFor, optionReason } from './curveRefusal';
 import type { Control, Draft } from './curveRefusal';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
@@ -43,7 +43,7 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
    *  on this part (profile runs b1, Review Focus 2: a corner shrunk under a roundover's reach). */
   const refuse = (next: Draft, control: Control | null): string | null => {
     const after: Board = { ...board, curves: board.curves.map((c) => (c.id === curve.id ? { ...next, id: curve.id } : c)) };
-    return refusalFor(board, curve, next, control) ?? profileRefusal(board, after) ?? bandCurveRefusal(board, after, bandTypes);
+    return refusalFor(board, curve, next, control) ?? profileRefusal(board, after) ?? bandCurveRefusal(board, after, bandTypes) ?? mortiseRefusal(board, after, bandTypes);
   };
   /** Tries the edit: the refusal text when it is refused (nothing stored), else null. */
   const attempt = (next: Draft, control: Control | null): string | null => {
@@ -211,7 +211,7 @@ export function Curves({ board }: { board: Board }) {
       if (cs.some((c) => curveFaults(board, c).length > 0)) return false;
       const after: Board = { ...board, curves: [...board.curves, ...cs.map((c, i) => ({ ...c, id: `__preset${i}` }))] };
       return holeRefusal(board, after) === null && profileRefusal(board, after, before) === null
-        && bandCurveRefusal(board, after, bandTypes) === null;
+        && bandCurveRefusal(board, after, bandTypes) === null && mortiseRefusal(board, after, bandTypes) === null;
     };
     // On a corner-jointed part (JF-SD14): the default placement, or else the first of its mirrors along a jointed dim (the
     // other corner, the arch from the other end) that fits and that the store would take (`clearPlacement`, the store's own
