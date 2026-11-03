@@ -110,6 +110,15 @@ describe('splineJoints: the spline joint holds a mitered part (spec §6)', () =>
       expect(leftJoint(frame({ rail: { short: 0.125 + 0.5 * TOUCH } }))).toHaveLength(1);
     });
 
+    it('3: a thin kerf (0.04, under 2·TOUCH) on the stile against the rail\'s 1/8: both its corners match one rail edge, no joint', () => {
+      // The rail's mouth spans stile-inset [0.3125, 0.4375]; the stile's [0.2925, 0.3325] sits 0.02 either side of its 0.3125
+      // edge, so every stile corner is within TOUCH of a rail corner (the forward cover passes) but not the reverse.
+      const boards = frame({ left: { inset: 0.2925, short: 0.04 } });
+      expect(miterSlotFaults(boards[0]!, boards[0]!.miterSlots![0]!)).toEqual([]);
+      expect(0.04).toBeLessThanOrEqual(2 * TOUCH);
+      expect(leftJoint(boards)).toEqual([]);
+    });
+
     it('3: `long` differing by 2·TOUCH on the other part (the stile)', () => {
       expect(leftJoint(frame({ left: { long: 1 + 2 * TOUCH } }))).toEqual([]);
     });

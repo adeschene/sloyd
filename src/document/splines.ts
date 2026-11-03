@@ -56,8 +56,9 @@ const covered = (p: readonly V3[], q: readonly V3[]) => p.every((x) => q.some((y
  * 2. the faces coincide: the kept normals opposite to 1e-9 (each component of their sum), and `y`'s face within `TOUCH` of
  *    `x`'s plane;
  * 3. the two mouths' corners coincide as SETS within `TOUCH`, both ways round (so `long` and `short` agree to `TOUCH`).
- * The plane clause of 2 is implied by 3 (the mouth corners lie on the faces) and the reverse cover by the forward one (four
- * corners a slot's size apart cannot share a match); both stay, as the spec states the conditions, and are cheap.
+ * The plane clause of 2 is implied by 3 (the mouth corners lie on the faces); it stays, as the spec states it, and is cheap.
+ * The REVERSE cover is load-bearing: when a side of `x`'s mouth is 2·`TOUCH` or less (a fault-free 1 mm or 1/16" kerf), two
+ * of its corners can match ONE of `y`'s, so the forward cover passes a mouth far narrower than `y`'s.
  */
 function isSplinePair(x: WorldSlot, y: WorldSlot): boolean {
   if (![0, 1, 2].every((k) => Math.abs(x.n[k]! + y.n[k]!) <= EPS)) return false;
