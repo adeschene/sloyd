@@ -19,7 +19,7 @@ import { builtTenons } from './roundTenons';
 import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
-import { MORTISE_FIELDS, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { MORTISE_FIELDS, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
 import { builtRectTenons, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, withRectTenons } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
@@ -761,8 +761,8 @@ export interface TenonKeep {
   offset: number;
   /** The stored tenons, the `min` end's first, kept exactly. */
   tenons?: readonly [RectTenon, RectTenon];
-  /** Each end's mortise depth, the `min` end's first. */
-  depths?: readonly [number, number];
+  /** Each end's mortise depth, the `min` end's first; `'through'` keeps a through mortise through (schema 38), never blind. */
+  depths?: readonly [number | 'through', number | 'through'];
   /** The planned apron's name (Fit again: the fitted apron's display name, so the plan's own refusals name it). */
   name?: string;
 }
@@ -902,9 +902,11 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   for (const i of [0, 1] as const) {
     const leg = legs[f.legOf[i]]!;
     const tenon = apron.rectTenons!.find((t) => t.end === (i === 0 ? 'min' : 'max'))!;
-    const depth = keep?.depths?.[i] ?? L + mortiseClearance(units);
+    const kept_ = keep?.depths?.[i];
+    const through = kept_ === 'through';
+    const depth = typeof kept_ === 'number' ? kept_ : L + mortiseClearance(units);
     const at = kept ? keptCentre(apron, tenon, c) : sec;
-    const m = mortiseFor(leg, f.entries[i], worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth));
+    const m = mortiseFor(leg, f.entries[i], { ...worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth), ...(through ? { through: true } : {}) });
     if (m === null) return apronMortiseTooSteep(nameOf(leg));
     const same = mortisesOf(leg).find((x) => seatedInMortise(apron, tenon, leg, x, doc.bandTypes));
     if (same) {
@@ -1537,7 +1539,8 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
         joint: 'tenons', top: f.top, width: e[1], thickness, tenon: f.tenon, tenonLength: f.tenonLength, offset: f.tenonOffset,
       }, {
         offset: f.offset, tenons: f.tenons, name: nameOf(apron),
-        depths: [(m.mortises[0] ? mortiseDepth(legs[0], m.mortises[0]) : undefined) ?? f.tenons[0].length + f.clearance[0], (m.mortises[1] ? mortiseDepth(legs[1], m.mortises[1]) : undefined) ?? f.tenons[1].length + f.clearance[1]],
+        depths: ([0, 1] as const).map((i) => (m.mortises[i] ? (isThrough(m.mortises[i]!) ? 'through' as const : mortiseDepth(legs[i]!, m.mortises[i]!)) : undefined)
+          ?? f.tenons[i]!.length + f.clearance[i]!) as [number | 'through', number | 'through'],
       }, except)
       : apronPlan(base, ids, {
         top: f.top, width: e[1], thickness, dowels: f.dowels, diameter: f.diameter, legDepth: f.legDepth, apronDepth: f.apronDepth,

@@ -15,6 +15,7 @@ import { fromWorld, toWorld } from './snapPoints';
 import { depthAtCross, mirrorAngleCut } from './angleCuts';
 import { displayNames, worldParts } from './tree';
 import { mapWorld } from './treeEdit';
+import { growForTenon } from './tenonGrow';
 import { holeInstances } from './holes';
 import { cutEntry, holeFaults } from './holeFaults';
 import { dowelJoints } from './dowelJoints';
@@ -1946,6 +1947,69 @@ describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', ()
       rectTenons: rectTenonsOf(b).map((t) => (t.end === 'max' ? { ...t, length: 3 / 8 } : t)) })));
     expect(apronReadout('Front left', 'Front right', tenonFound(short, apronNamed(short, 'Apron')), IN)).toBe(
       'Between Front left and Front right, top at 14" · tenons 1/4" × 2-1/4" × 1/2" at one end, 1/4" × 2-1/4" × 3/8" at the other, offset 1/8" toward the front');
+  });
+
+  describe('through mortises and kerfs (through-tenons spec §6.3)', () => {
+    const single = () => {
+      const s0 = squareStoolDocument();
+      const d0 = applyApronPlan(s0, tplanOf(s0, pairNamed(s0, 'Front right', 'Front left'), { ...STOOL_TENONS, top: 14 }));
+      return { d0, apron: apronNamed(d0, 'Apron') };
+    };
+    /** The min-end tenon lengthened by 1/8" by hand (shoulder fixed, the part grows), its mortise made through. */
+    const throughMin = () => {
+      const { d0, apron } = single();
+      const grown = growForTenon(d0, apron.id, 'min', 1 / 8, (b) => rectTenonsOf(b).map((t) => (t.end === 'min' ? { ...t, length: t.length + 1 / 8 } : t)));
+      if (typeof grown === 'string') throw new Error(grown);
+      const fl = named(grown, 'Front left');
+      const m0 = mortisesOf(fl)[0]!;
+      const d = mapWorld(grown, (w) => w.map((b) => (b.id !== fl.id ? b : withMortises(b, mortisesOf(b).map((m) => {
+        const { depth: _d, ...rest } = m;
+        return m.id === m0.id ? { ...rest, through: true as const } : m;
+      })))));
+      return { d, m0 };
+    };
+
+    it('both tenons given 2 kerfs by hand: Fit after a move keeps the wedge fields exactly and stays seated', () => {
+      const { d0, apron } = single();
+      const kerfed = mapWorld(d0, (w) => w.map((b) => (b.id !== apron.id ? b
+        : { ...b, rectTenons: rectTenonsOf(b).map((t) => ({ ...t, wedges: 2 as const, wedgeDepth: 3 / 8, wedgeKerf: 1 / 16 })) })));
+      expect(tenonFound(kerfed, apronNamed(kerfed, 'Apron')).seated).toBe(true);
+      const d = moved(kerfed, 'Apron', [0, 0.5, 0]);
+      const next = applyRefit(d, refitOf(d, apron.id));
+      for (const t of rectTenonsOf(apronNamed(next, 'Apron'))) expect([t.wedges, t.wedgeDepth, t.wedgeKerf]).toEqual([2, 3 / 8, 1 / 16]);
+      expect(rectTenonsOf(apronNamed(next, 'Apron')).map((t) => t.id)).toEqual(rectTenonsOf(apronNamed(d, 'Apron')).map((t) => t.id));
+      expect(tenonFound(next, apronNamed(next, 'Apron')).seated).toBe(true);
+      mouthsExact(next);
+    });
+
+    it('a through min-end mortise stays THROUGH (no depth) after Fit; the other end stays blind at its kept depth; seated', () => {
+      const { d, m0 } = throughMin();
+      expect(tenonFound(d, apronNamed(d, 'Apron')).seated).toBe(true);
+      const moved0 = moved(d, 'Apron', [0, 0.5, 0]);
+      const next = applyRefit(moved0, refitOf(moved0, apronNamed(moved0, 'Apron').id));
+      const fl = mortisesOf(named(next, 'Front left'));
+      expect(fl).toHaveLength(1);
+      expect(fl[0]!.id).toBe(m0.id);
+      expect(fl[0]!.through).toBe(true);
+      expect('depth' in fl[0]!).toBe(false);
+      expect(mortisesOf(named(next, 'Front right')).map((m) => m.depth)).toEqual([1 / 2 + 1 / 16]);
+      expect(tenonFound(next, apronNamed(next, 'Apron')).seated).toBe(true);
+    });
+
+    it('a fitted through apron re-fits changing nothing', () => {
+      const { d } = throughMin();
+      expect(applyRefit(d, refitOf(d, apronNamed(d, 'Apron').id))).toEqual(d);
+    });
+
+    it('a through mortise that cannot be kept refuses naming the leg, never coming back blind: a hand mortise in its new way', () => {
+      const { d } = throughMin();
+      const fl = named(d, 'Front left');
+      const m0 = mortisesOf(fl)[0]!;
+      const { through: _t, ...rest } = m0;
+      const blocker: Mortise = { ...rest, id: 'blocker', station: m0.station + 0.25, depth: 1 / 4 };
+      const bad = moved(mapWorld(d, (w) => w.map((b) => (b.id === fl.id ? withMortises(b, [...mortisesOf(b), blocker]) : b))), 'Apron', [0, 0.5, 0]);
+      expect(apronRefitPlan(bad, apronNamed(bad, 'Apron').id)).toBe(apronDifferentMortise('Front left'));
+    });
   });
 
   it('a hand-made duplicate mortise on a stale apron: ambiguous, naming the leg (the tenon wording); without it, it plans', () => {
