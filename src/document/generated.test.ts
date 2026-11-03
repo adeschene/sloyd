@@ -976,3 +976,9 @@ describe('curves join the angles item (AI-curves spec §3.1, §3.2)', () => {
     expect(doc.boards.map((b) => (b as Board).name)).toEqual(['Other']);
   });
 });
+
+describe('DESIGN_SCHEMA and splined miters (spec §9)', () => {
+  it('the design format has no word for a miter slot: the schema never mentions one', () => {
+    expect(JSON.stringify(DESIGN_SCHEMA)).not.toMatch(/miterSlot|spline/i);
+  });
+});

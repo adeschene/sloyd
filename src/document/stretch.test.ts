@@ -614,3 +614,17 @@ describe('stretchPlan: a LIPPED drawer box (lipped fronts spec §3.4, §7)', () 
     ok(r);
   });
 });
+
+describe('splined miters (spec §9): a slotted part wholly on one side of the line is placed, not refused', () => {
+  const SLOT = { id: 's1', end: 'max' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25 };
+  const base = apronTable();
+  const doc = { ...base, boards: base.boards.map((b) => (b.name === 'Right apron' || b.name === 'Left apron' ? { ...b, miterSlots: [{ ...SLOT }] } : b)) } as SloydDocument;
+  it('widening on X moves the far slotted apron +6 keeping its slots, and leaves the near one the same object', () => {
+    const p = ok(stretchPlan(doc, rootIds(doc), 0, 54, 24));
+    const was = partAt(doc, idOf(doc, 'Right apron')) as Board;
+    const now = partAt(p.doc, idOf(doc, 'Right apron')) as Board;
+    expect(now.position[0]).toBe(was.position[0] + 6);
+    expect(now.miterSlots).toEqual(was.miterSlots);
+    expect(partAt(p.doc, idOf(doc, 'Left apron'))).toBe(partAt(doc, idOf(doc, 'Left apron')));
+  });
+});

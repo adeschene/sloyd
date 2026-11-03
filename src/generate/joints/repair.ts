@@ -3,7 +3,7 @@ import type { Board, Cut, FlatDocument, SloydDocument } from '../../document/doc
 import { TOUCH, worldSolids } from '../../document/designCheck';
 import { cutBox, gateUnjoin, readJoints, rejoin, sameCut, sameCutSet } from './unjoin';
 import { dovetailsOf, hasDovetails } from '../../document/dovetailModel';
-import { compoundRefusal, leaningRefusal, rectJointRefusal, tenonRefusal } from './tapers';
+import { compoundRefusal, leaningRefusal, rectJointRefusal, splineRefusal, tenonRefusal } from './tapers';
 import { claimThenDecide, firstBrokenSet, restoreFingerSets } from './fingerClaim';
 
 /**
@@ -129,7 +129,7 @@ export function repairDocument(doc: SloydDocument): RepairCheck {
     // A part with a round tenon likewise (round tenons spec §9), after the lean, then a part with a rectangular tenon or a
     // mortise (apron tenons spec §6), and then a part with a compound end cut (square-set legs spec §4), as in `joineryRefusal`.
     const leaning = joined
-      ? leaningRefusal('repair', flat) ?? tenonRefusal('repair', flat) ?? rectJointRefusal('repair', flat) ?? compoundRefusal('repair', flat)
+      ? leaningRefusal('repair', flat) ?? tenonRefusal('repair', flat) ?? rectJointRefusal('repair', flat) ?? splineRefusal('repair', flat) ?? compoundRefusal('repair', flat)
       : null;
     if (leaning) return { refused: leaning };
     const r = repairJoints(unclaimed, storedKeys(doc));

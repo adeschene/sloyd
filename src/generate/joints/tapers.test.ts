@@ -745,6 +745,23 @@ describe('splined miters (spec §9, C8): joinery, Repair and a joined Refine ref
     expect(joineryRefusal('refine', doc)).toBe("Refine can't keep joints with a part with a splined miter yet: Rail.");
     expect(splineRefusal('joinery', flatDocument(doc))).toBe("Add joinery can't join a part with a splined miter yet: Rail.");
   });
+  it('Repair refuses a joined project with a slotted part in its own words, mutating nothing; one with no cuts has nothing to repair', () => {
+    const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
+    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Rail', true));
+    const before = JSON.stringify(joined);
+    expect(repairDocument(joined)).toEqual({ refused: "Repair can't join a part with a splined miter yet: Rail." });
+    expect(JSON.stringify(joined)).toBe(before);
+    expect(repairDocument(docOf(part('Top', false), part('Rail', true)))).toBeNull();
+  });
+  it('a joined Refine refuses up front in Refine\'s words; an unjoined one is not refused by it', () => {
+    const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
+    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Rail', true));
+    const before = JSON.stringify(joined);
+    expect(plainForRefine(joined)).toEqual({ refused: { reason: 'lean-joint', message: "Refine can't keep joints with a part with a splined miter yet: Rail." } });
+    expect(JSON.stringify(joined)).toBe(before);
+    const plain = docOf(part('Top', false), part('Rail', true));
+    expect(plainForRefine(plain)).toEqual({ plain, joints: null });
+  });
   it('a slot-free document is not refused by it', () => {
     expect(splineRefusal('joinery', flatDocument(docOf(part('Plain', false))))).toBeNull();
   });

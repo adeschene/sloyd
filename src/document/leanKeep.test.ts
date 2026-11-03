@@ -3,8 +3,7 @@ import { createBoard, createDocument, flatDocument, migrateDocument } from './do
 import type { Board, Mortise, RectTenon, SloydDocument, StoredBoard } from './types';
 import { applyBoxJoints, boxJointPlan, fingerSets } from './boxJoints';
 import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
-import { definitionKind } from './leanKeep';
-import { cornerJointed, hasHeads, keepsExactly, keptAssemblyLinkRefusal, keptNote, keptParts, keptWhole, keptWhy, leaningInAssembly } from './leanKeep';
+import { cornerJointed, definitionKind, hasHeads, keepsExactly, keptAssemblyLinkRefusal, keptNote, keptParts, keptWhole, keptWhy, leaningInAssembly } from './leanKeep';
 import { builtRectTenons } from './rectTenons';
 import { mortiseFaults } from './mortises';
 import { documentToDesign } from './refineDesign';
