@@ -552,19 +552,19 @@ changes.
     **Tenons** (inv 67): the stock grown by both tenons, the shoulder on the face; a linked leg's mortise REUSED by `seatedInMortise`, never
     exact equality; a closure holds ONE joint kind; Fit keeps tenons, depths and offset, NO length search.
 
-67. **A rect tenon and a mortise are STORED features (schema 37); `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
+67. **A rect tenon and a mortise are STORED features (schema 37; through and wedges 38); `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
     fault decider (`rectTenonFaults`, `mortiseFaults`); `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser (invs 38, 39 (d)).** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). The
     tenon's tip is the END (square or ONE end miter), its shoulder the tip plane moved `length` back; BUILT inside the stock; a faulted
     tenon builds NOTHING. The mortise is hole-like (NOT in the bodies): axis `bitVector`, a STORED twist, faults
     CONSERVATIVE. Seated: fault-free, a DIRECTED axis, either edge pairing, `TOUCH` on the centre line and shoulder; one seated tenon is
-    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole; Level the ends CARRIES mortises). **By hand (fu 712):** Add tenon and a Length edit GROW the part via `resizeEnd` (`tenonGrow.ts`), shoulder fixed, every Shape user and copy alike; Mortise to fit (`mortiseFit.ts`) is the ONE fitting planner, refuses unless SEATED; its readout and click share `mortiseToFitCheck` (Add tenon: `addRectTenonCheck`). Hand mortises are square; slopes and twist come only from a planner and are kept by every edit. Full text: `docs/invariants.md`.
+    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole; Level the ends CARRIES mortises). **By hand (fu 712):** Add tenon and a Length edit GROW the part via `resizeEnd` (`tenonGrow.ts`), shoulder fixed, every Shape user and copy alike; Mortise to fit (`mortiseFit.ts`) is the ONE fitting planner, refuses unless SEATED; its readout and click share `mortiseToFitCheck` (Add tenon: `addRectTenonCheck`). Hand mortises are square; slopes and twist come only from a planner and are kept by every edit. **Through (schema 38, fu 710):** `Mortise.through?: true`, NO `depth` (`mortiseDepth` the ONE reader); no length condition in the joint; `throughRelation(s)` the ONE relation decider, its `flush`/`proud`/`short` only where ONE part is described (Properties; Plans key from the WHOLE document, none when copies disagree), NEVER the cut list. **Wedge kerfs:** `wedges`/`wedgeDepth`/`wedgeKerf` all-or-none, the `'wedges'` fault; wedges are not parts; a wedged tenon not planning through refuses `MORTISE_FIT_WEDGED_BLIND` first. Full text: `docs/invariants.md`.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 13040 tests (2 todo) across 359 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 13142 tests (2 todo) across 359 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

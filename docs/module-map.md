@@ -93,7 +93,7 @@ src/
 │   │                     stretcherReadout / stretcherStale (the rung's readout, formatLength with the document's units; the gap rounded UP,
 │   │                     ceilToTick, under "up to"), the
 │   │                     section's heading, fields and buttons; STRETCHER_NOT_A_STRETCHER (internal, ruling T4b)
-│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66), the ONE planner, no → units edge (a TYPE-only `Units`;
+│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66; `TenonKeep.depths: number | 'through'` keeps a through mortise's kind and a tenon's kerfs, through-tenons chunk 1), the ONE planner, no → units edge (a TYPE-only `Units`;
 │   │                     its sentences come from apronText.ts); deterministic apart from the ids it mints (nextId): apronFrame (the run through
 │   │                     rungLine at y_m, each end cut ON the leg's entry face plane taken into the apron's frame — a single-slope end miter, `across`
 │   │                     when the leg cants across it, none on a square end —, the long-point length EXACT; out of reach / not square / out of reach
@@ -396,7 +396,7 @@ src/
 │   │                     corners on the round side), tenonViewCurves (the waste as two overlapping square-span view curves, ids
 │   │                     `tenon/<id>/a|b`; appended by profiles.ts' geometryBoard); joint callouts: tenonHolding (the built tenon whose
 │   │                     round surface holds an edge: the drawing's tenon tag) and tenonOfViewCurve (THE one reader of the view-curve id)
-│   ├── rectTenons.ts     THE rectangular tenon (schema 37, inv 67), no → units edge: RECT_TENON_FIELDS (inv 40) / rectTenonValues /
+│   ├── rectTenons.ts     THE rectangular tenon (schema 37, wedge kerfs 38, inv 67), no → units edge: kerfSlabs (the n + 1 wood slabs between kerfs, board-local across the width) / kerfBottomPlane (the tip plane moved wedgeDepth back) and the `'wedges'` fault (wedgesFault: count 1..3, depth < length, no empty slab), RECT_TENON_FIELDS (inv 40, with wedges / wedgeDepth / wedgeKerf) / rectTenonValues /
 │   │                     sameRectTenon / copyRectTenon, rectTenonsOf, hasRectTenons, rectTenonAt, withRectTenons (canonical order; an empty list
 │   │                     REMOVES the key), mirrorRectTenons / lowerRectTenons (inv 44: flag flips), shoulderPlane (the tip plane — the end face or
 │   │                     its ONE end miter's kept half-space — moved `length` back; null with no tip), tenonHalfSpaces, rectTenonFaults (THE
@@ -415,7 +415,7 @@ src/
 │   │                     (shoulder on the old end, exact; the end's miter kept, so it moves out as the tip), every Shape user grown at its
 │   │                     own end with the list mirrored through sideAt/mirrorDim, writeBackParts (keepWorld), the link post-condition;
 │   │                     refuses a leaning part, an unre-faceable end cut, a shrink losing a hole row or mortise; tenonGrow.test.ts
-│   ├── mortises.ts       THE mortise (schema 37, inv 67; hole-like, NOT in the bodies, inv 50), no → units edge: MORTISE_FIELDS (inv 40) /
+│   ├── mortises.ts       THE mortise (schema 37, through 38, inv 67; hole-like, NOT in the bodies, inv 50), no → units edge: isThrough / mortiseDepth (THE depth reader: stored for a blind mortise, the axis length between the entry and opposite face planes for a through one, which stores NO depth; the exit mouth is the section slid onto the opposite face, `mortiseLines().exit`, `MortiseShape.through`), MORTISE_FIELDS (inv 40) /
 │   │                     mortiseValues / sameMortise / copyMortise, mortisesOf, hasMortises, withMortises, mirrorMortise(s) / lowerMortises (flag
 │   │                     flips), mortiseAxis (bitVector normalised), mortiseFrame (THE frame: centre, axis, long, short, mouth, bottom; the
 │   │                     flag-relative σ and the stored twist), insideMortise, mortiseRegion, mortiseFaults (THE decider: size, tilt, off-flat —
@@ -1078,7 +1078,7 @@ src/
 │                     `doc`), Remove, titled by its end; Add tenon while an end is free (defaults `defaultTenon`, W − 1/2" and min(1", L/3) floored to the
 │                     grid; its grow note and disabled state from `addRectTenonCheck`, fu 749). `Mortises · N`: per mortise its bench line, Mortise station/inset/length/width/depth, a kept-fault note, Remove; Add
 │                     mortise (Face/Along/From/Side, centred until typed, 1" × 1/4" × 1-1/16"). Every decision the store's; every word
-│                     rectTenonText.ts'); RectTenons.test.tsx; Stretcher (stretchers §4, inv 60): StretcherSection (in the
+│                     rectTenonText.ts'; through-tenons chunk 1: the tenon form's Wedges select, starting at None, and a stored tenon's Wedges / kerf depth / kerf width fields; a mortise's Through checkbox, which restores the stored blind depth when turned off, with its refusals SHOWN in the field; the relation word on a seated tenon's line); RectTenons.test.tsx; Stretcher (stretchers §4, inv 60): StretcherSection (in the
 │                     multi-selection panel for exactly two upright parts, inside its EditLock: Height — defaultHeight memoised on
 │                     `pairSignature`, ruling T5c —, Rung size, Tenon diameter, `Add stretcher`, the store's refusal as the alert)
 │                     and StretcherReadout (under Round tenons: the readout or the stale line and `Fit the stretcher again`, from

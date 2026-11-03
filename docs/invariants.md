@@ -3022,3 +3022,58 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       **A curve or profile edit adding a mortise fault is refused** (fu 735): `panels/curveRefusal.ts` `mortiseRefusal` beside
       `holeRefusal`, judged by `mortiseFaults`, refusing only an ADDED fault, wired at every Curves and Profiles site.
       **Remove** (`removeRectTenon`) does not shorten the part (fu 740). **Exploded** locks both sections (`EditLock`, inv 47).
+    - **Through mortises and wedge kerfs (schema 38; chunk 1 of spec `2026-11-03-sloyd-through-haunched-tenons-design.md` and its *Amended
+      (build)* block TT-R1–TT-R7; fu 710; no PROHIBITION is new).** **A through mortise is `Mortise.through?: true` and stores NO `depth`**
+      (`depth` is optional in the type, present iff not through; a flag with a depth, a flag that is not `true`, or neither flag nor a positive
+      depth is a malformed entry and DROPPED on load). **`mortiseDepth(b, m)` is the ONE reader of a mortise's depth** (stored, or for a
+      through one the axis length between the entry face's plane and the opposite face's plane, `b[face] / |axis[face]|`: every generator
+      line the same length, so a tilted axis is exact); `isThrough` the one test. A thickness resize keeps a through mortise through
+      (the depth follows the stock). **The exit mouth** is the section slid along the axis onto the OPPOSITE face's plane (assigned
+      exactly, as the entry). Faults stay `mortiseFaults`' CONSERVATIVE set: the only exemption is the exit's own face, so the prism may
+      reach the opposite face plane and no other; an exit past that face's edges reports `off-flat` and `breaks-out` as the entry does.
+      Geometry (invs 16, 47, 50, 51): a TUNNEL mesh (two openings, four walls; WATERTIGHT, `grainTiling` watertight tests), BOTH mouths
+      drawn, both mouths' corners and centres snap points, the cap opened from face to face, the drawing's two mouths visible from their own
+      sides; `mortiseLines().exit` and `MortiseShape.through` carry it. **The joint has NO length condition in a through mortise** (spec §5):
+      a flush, proud or short tenon is SEATED (condition 6 applies to a blind mortise only; the shoulder, centre line, axis, pairing and
+      fault-free conditions stand). **`throughRelation(s)` (`mortiseJoints.ts`) is the ONE relation decider:** `flush` (the tenon's length
+      within `TOUCH` of `mortiseDepth`), else `proud <by>` or `<by> short of the far face`, `by = |length - mortiseDepth|` along the axis;
+      `mortiseJointsOf(boards, bandTypes)` the shared matcher; `relationKey(partId, tenonId)` the ONE lookup key (never hand-built).
+      **The words print only where ONE part is described: Properties' tenon line and the Plans key. NEVER the cut list** (rows group by
+      the stored fields alone, inv 40; `rectTenonLine` has no joint in reach). **TT-R3: the Plans key's relation is computed from the WHOLE
+      document's world parts** (`planRelations(doc, container)`, mapped back to the keyed STORED tenon), never from one assembly's
+      `parts` alone; when that stored tenon's world copies (Definition copies, Shape users) do not ALL stand in the same relation (kind and
+      `by` within 1e-9), or any copy is unseated, the key prints NO relation words (a key line shared by copies in different relations
+      describes no one part; Properties still shows each world part's own).
+    - **Wedge kerfs** (`RectTenon.wedges?: 1 | 2 | 3`, `wedgeDepth?`, `wedgeKerf?`: ALL THREE or none; a partial group, a count outside 1..3
+      or a non-positive number is DROPPED on load; `RECT_TENON_FIELDS` carries all three, inv 40). The kerfs are planes NORMAL to the
+      tenon's `width` edge spanning its full thickness, kerf k (1..n) centred at `width · k/(n+1)` from the tenon's min width face and
+      `wedgeKerf` wide (`kerfSlabs(b, t)`: the `n + 1` wood slabs between kerfs and at the section's edges, `[]` for none), each running
+      from the TIP back `wedgeDepth` (`kerfBottomPlane`: the tip plane moved `wedgeDepth` back, parallel to tip and shoulder, so the depth
+      is exact along every length line, a mitred tip included). The wedges spread ALONG THE WIDTH (the apron's height), so they press a
+      plumb leg's end-grain walls; never typed. **The `'wedges'` fault** (`rectTenonFaults`, after `length`, before `clear`; CONSERVATIVE):
+      a count outside 1..3, a depth or kerf not finite and positive, `wedgeDepth >= length`, or a slab of no width (a kerf
+      eating the wood between kerfs or at an edge). **A faulted tenon builds NOTHING** (as before); an edit is refused only when it ADDS a
+      fault. **Bodies stay convex (inv 48):** between the tip plane and the kerf bottom the tenon body splits into `n + 1` convex slabs, the
+      tenon below the kerf bottom stays one piece; a kerf-free tenon keeps its bytes; `geometryKey` and `boardUVSignature`'s `rt:` term take
+      the three fields and the mortise's term takes `through`, a part without them keeping its key string byte for byte. Kerfs are air to
+      `stockProbe` and draw their slab edges (from bodies); the wedges are NOT parts (not in the cut list's rows, Buying or weight; the tenon
+      line says `— make <n> wedges per tenon`, TT-R4). **Wedges are not judged by the joint.**
+    - **Authoring (spec §6).** The Tenons section's **Wedges select starts at `None`** (TT-R6: a new tenon is unwedged, so Add tenon's output
+      is byte for byte as before; choosing a count fills the kerf defaults) and a stored tenon's Wedges select edits count, depth and kerf;
+      the Mortises section's **Through checkbox** turns a mortise through (the stored blind depth is RESTORED when Through is turned
+      off: the panel keeps it, `mortiseDepth` is derived) and its refusals, like the stored Wedges select's, are SHOWN in the field, never
+      swallowed; Add tenon is not disabled by an unmounted kerf field's error flag; the Depth field of a through mortise reads the derived
+      depth and a typed value is not silently ignored. **Mortise to fit** (`mortiseFit.ts`, still THE fitting planner; numbers only, no
+      `→ units` edge): the RECEIVER is the part the tenon ENTERS past its shoulder, not the part holding its tip; it plans **three length
+      bands** against the receiver's through depth `D` (`mortiseDepth`) and the clearance `c` (`mortiseClearance`): `L >= D - TOUCH`
+      THROUGH (the tenon flush or proud); `L + c < D` BLIND, depth `L + c` (as before); between them it REFUSES with
+      `MORTISE_FIT_BETWEEN` (lengthen by `D - L` for a through tenon, or shorten for a blind one). **TT-R5: a WEDGED tenon that does not plan through ALWAYS refuses `MORTISE_FIT_WEDGED_BLIND(D - L)`, checked BEFORE
+      the between band** (a wedged tenon needs a through mortise, so "shorten for a blind one" is never valid advice for it).
+      `MORTISE_FIT_BETWEEN` and `MORTISE_FIT_WEDGED_BLIND` take NUMBERS plus `Units` and format inside `rectTenonText.ts` (TT-R5). The
+      readout and the click still share `mortiseToFitCheck`. **Fit the apron again keeps both** (`TenonKeep.depths: number | 'through'`):
+      a kept through mortise stays through (a reuse that keeps the kind, or a refusal: never a silent change of kind) and a kept tenon keeps
+      its kerfs; Add apron has no `Through` option in chunk 1 (fu 755). **Every reader correct or refuses:** mirrors by flag flips
+      (`through` and the kerfs are symmetric and need no flip); links SHARED (inv 45, as the rest of the
+      two lists); Level the ends refuses a through mortise's length change unconditionally (conservative, spec §8); `resizeEnd` rebases the
+      entry and the exit follows the stock; joinery, Repair and stretch refuse as for any rect tenon or mortise; a lean refuses. `lineFaces` reads only
+      `inMortiseAir`, closed at both caps (TT-R2). Rollback: a 37 build refuses a 38 file (the gate). Hygiene and the rest of the residue: fu 750–757.
