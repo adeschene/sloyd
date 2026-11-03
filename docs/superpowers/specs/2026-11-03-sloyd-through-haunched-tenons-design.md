@@ -171,7 +171,14 @@ Conditions 1–5 (AT §5.1) stand. Changes:
 
 ### 6.2 Mortise to fit (`mortiseFit.ts` `mortiseToFitPlan`)
 
-Unchanged receiver search and gates (HT §5.1, HT-R7–R11). New:
+The gates are unchanged (HT §5.1, HT-R7–R11). New:
+
+- **The receiver search no longer needs the tip inside the receiver** (builder check: today's `onStock(b, tip)` test refuses
+  every PROUD tenon as `MORTISE_FIT_NO_FACE`). The replacement (*my call*): the receiver is a part whose flat face IS the
+  shoulder plane (HT-R7's normal match, unchanged), and the tenon's centre line just INSIDE the shoulder (a point `TOUCH` past
+  the shoulder toward the tip) lies in that part's kept wood. So the tip may be in the stock, on its far face, or past it.
+  `MORTISE_FIT_TWO` still fires only when two parts pass THAT test. A proud tip reaching a third part is not a receiver question:
+  the third part is ordinary overlap and the design check reports it.
 
 - **Through or blind, from the tenon's length.** Let `L` be the tenon's length and `D` the receiver's through depth along the
   planned axis (`mortiseDepth` of the planned mortise as through), `c` the clearance (`mortiseClearance`, reused):
@@ -221,7 +228,13 @@ Unchanged receiver search and gates (HT §5.1, HT-R7–R11). New:
 - **Haunch** (chunk 2), per piece: the haunch piece is judged as a mortise (`size`, `off-flat` at its mouth, `breaks-out`, `meets`
   per piece against other mortises and holes; the two pieces of one mortise never `meet` each other). **One exemption:** the
   haunch piece may break out through the receiver's END — the end (square, or its ONE end miter: `endCutOf`'s rule) of the stock
-  dimension its long step points nearest to — and nowhere else. Every other corner past a limit is `breaks-out`.
+  dimension its long step points nearest to — and nowhere else. Every other corner past a limit is `breaks-out`. **The
+  exemption covers the haunch piece's two mouth tests in `off-flat` too** (builder check): a haunch-mouth corner past the entry
+  face's edge AT that end, or on that end's miter's removed side, is not `off-flat`. Without that, `off-flat` would fault every
+  pocket that runs out the end and the exemption would never change a result. The main piece gets no exemption. **A pocket that
+  OVERSHOOTS the end** (the apron's top above the leg's top) is legal under the same exemption (*my call*: the haunch slot just
+  runs out the top, like the flush case). The mutation test needs a fixture where the exemption actually decides the result:
+  a raked leg with an unlevelled top, and an overshoot.
 - A bore meeting either piece is `meets-mortise` (inv 50), per piece.
 
 ### 7.2 Geometry (invs 15, 16, 47, 48, 50, 51)
@@ -248,9 +261,12 @@ Unchanged receiver search and gates (HT §5.1, HT-R7–R11). New:
   edge` / `…, stopping 1/4" short of the top edge` (copy review).
 - Mortise bench line: `Mortise 1/2 × 2-1/2, through` (no depth) — the woodworker chops from both faces; `…, haunched: 3/4" more
   at the top end, 7/16" deep` (copy review).
-- **Through and proud/short** (chunk 1): when a tenon is SEATED in a through mortise, the tenon's line adds `flush`, `proud
-  <p>` or `<s> short of the far face` (the joint's relation, read through `mortiseJoints`; *my call*: the woodworker needs the
-  proud amount to cut the tenon long enough).
+- **Through and proud/short** (chunk 1): when a tenon is SEATED in a through mortise, `flush`, `proud <p>` or `<s> short of the
+  far face` is printed **only where ONE part is described**: the Properties tenon line and the Plans key. **Never in the cut
+  list** (builder check: cut-list rows group by the stored fields alone, inv 40, and `rectTenonLine` has no joint in reach, so
+  two identical stretchers into posts of different thickness would share one row needing two words). *My call*: the cut list's
+  grouping and `rectTenonLine`'s signature stay unchanged, and the tenon's length is already on the row. *Cost:* at the bench,
+  the proud amount is read from the Plans sheet, not the cut list.
 - The Plans key carries both lines (`partFeatures` / `jointFeatures`), as today.
 - **Weight (inv 63)**: bodies (kerfs subtract, haunch and proud wood add); mortise voids ignored as today.
 
@@ -300,6 +316,15 @@ Unchanged receiver search and gates (HT §5.1, HT-R7–R11). New:
    refuses with both remedies.
 9. **Wedges are not parts.** Cost: they aren't in Buying or weight (negligible).
 10. **Two chunks, one bump per deploy.** Cost: two rollback rows if deployed apart.
+11. **(Builder check) Receiver = the part the tenon ENTERS past its shoulder**, not the part holding its tip. Cost: a new search
+    with its own mutation tests.
+12. **(Builder check) The haunch's end exemption covers `off-flat`'s mouth tests, and an overshoot is legal.** Cost: a slot
+    running out a leg top that sits below the apron passes silently.
+13. **(Builder check) Flush/proud/short words are never in the cut list.** Cost: read from the Plans sheet.
+14. **(Builder check) A haunched flat rail whose width runs across the post's face refuses** (the forced `width ↔ long` pairing
+    would need a 90° twist). Cost: rare; a refusal in AT's tilt words.
+
+Builder check taken 2026-11-03 (three questions, all settled as my calls above, items 11–13; item 14 the builder's own note).
 
 ## 11. Follow-ups to add (on approval)
 
