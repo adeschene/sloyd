@@ -5,7 +5,7 @@ import { useStore } from '../store/store';
 import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import type { Board, Mortise, RectTenon } from '../document/document';
 import {
-  MORTISE_FIT_DONE, mortiseLine, rectTenonFaultText, rectTenonLine, rectTenonShoulders,
+  MORTISE_FIT_DONE, mortiseLine, rectTenonFaultText, rectTenonGrows, rectTenonLeaning, rectTenonLine, rectTenonShoulders,
 } from '../document/rectTenonText';
 import { rectTenonsOf, sameRectTenon } from '../document/rectTenons';
 import { mortisesOf } from '../document/mortises';
@@ -115,13 +115,15 @@ describe('Add tenon and tenon edits (hand-placed tenons spec §3)', () => {
     const ends = within(group('Add tenon')).getByLabelText('Tenon end') as HTMLSelectElement;
     expect([...ends.options].map((o) => o.value)).toEqual(['max']);
   });
-  it('typing Width 4 on the 3"-wide rail: Add refuses with the size words and stores nothing', async () => {
+  it('typing Width 4 on the 3"-wide rail: the readout says the size words BEFORE the click, Add disabled, nothing stored (fu 749)', async () => {
     const user = userEvent.setup();
     open(rail());
     const form = group('Add tenon');
+    expect(within(form).getByText(rectTenonGrows(1, IMPERIAL))).toBeInTheDocument();
     await type(user, within(form).getByLabelText('Tenon width'), '4');
-    await user.click(within(form).getByRole('button', { name: 'Add tenon' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(rectTenonFaultText('size'));
+    expect(within(form).getByText(rectTenonFaultText('size'))).toBeInTheDocument();
+    expect(within(form).queryByText(rectTenonGrows(1, IMPERIAL))).toBeNull();
+    expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeDisabled();
     expect('rectTenons' in stored()).toBe(false);
     expect(stored().length).toBe(20);
     expect(useStore.getState().past.length).toBe(0);
@@ -224,8 +226,8 @@ describe('Add mortise and mortise edits (hand-placed tenons spec §4)', () => {
     const form = group('Add mortise');
     expect(within(form).getByLabelText('Mortise face')).toHaveValue('width|min');
     expect(within(form).getByLabelText('Mortise along')).toHaveValue('length');
-    expect(within(form).getByLabelText('Station')).toHaveValue('15"');
-    expect(within(form).getByLabelText('Inset')).toHaveValue('3/8"');
+    expect(within(form).getByLabelText('Mortise station')).toHaveValue('15"');
+    expect(within(form).getByLabelText('Mortise inset')).toHaveValue('3/8"');
     await user.click(within(form).getByRole('button', { name: 'Add mortise' }));
     expect(mortisesOf(stored())).toEqual([{ id: expect.any(String), face: 'width', from: 'min', along: 'length', alongFrom: 'min',
       station: 15, acrossFrom: 'min', inset: 0.375, long: 1, short: 0.25, depth: 1 + 1 / 16 }]);
@@ -236,11 +238,11 @@ describe('Add mortise and mortise edits (hand-placed tenons spec §4)', () => {
     open(createBoard({ id: 'p', name: 'Stile', posture: 'upright', length: 30, width: 3, thickness: 0.75 }));
     const form = group('Add mortise');
     await user.selectOptions(within(form).getByLabelText('Mortise along'), 'thickness');
-    expect(within(form).getByLabelText('Station')).toHaveValue('3/8"');
-    expect(within(form).getByLabelText('Inset')).toHaveValue('15"');
+    expect(within(form).getByLabelText('Mortise station')).toHaveValue('3/8"');
+    expect(within(form).getByLabelText('Mortise inset')).toHaveValue('15"');
     await user.selectOptions(within(form).getByLabelText('Mortise face'), 'thickness|max');
     expect(within(form).getByLabelText('Mortise along')).toHaveValue('width');
-    expect(within(form).getByLabelText('Station')).toHaveValue('1-1/2"');
+    expect(within(form).getByLabelText('Mortise station')).toHaveValue('1-1/2"');
   });
   it('a stored mortise edits Station, Inset and sizes; its line stays the bench line', async () => {
     const user = userEvent.setup();
@@ -248,7 +250,7 @@ describe('Add mortise and mortise edits (hand-placed tenons spec §4)', () => {
     open(b);
     const row = group('Mortise 1');
     expect(within(row).getByText(mortiseLine(b, mortise, IMPERIAL, []))).toBeInTheDocument();
-    await type(user, within(row).getByLabelText('Station'), '4');
+    await type(user, within(row).getByLabelText('Mortise station'), '4');
     expect(mortisesOf(stored())[0]!.station).toBe(4);
     await type(user, within(row).getByLabelText('Mortise depth'), '20');
     expect(within(row).getByRole('alert')).toBeInTheDocument();
@@ -303,3 +305,32 @@ describe('exploded is read-only (inv 47)', () => {
     act(() => useStore.getState().setExplode(0));
   });
 });
+
+describe('copy review fu 737 and fu 749', () => {
+  it('fu 749: on a LEANING part the Add form shows the lean refusal before the click and Add is disabled; nothing is stored', async () => {
+    const user = userEvent.setup();
+    open(createBoard({ id: 'p', name: 'Leg', posture: 'upright', length: 16, width: 1.5, thickness: 1.5, lean: { x: 0.1, z: 0, face: 'width' } }));
+    const form = group('Add tenon');
+    expect(within(form).getByText(rectTenonLeaning('Leg'))).toBeInTheDocument();
+    expect(within(form).queryByText(/The part grows by/)).toBeNull();
+    const add = within(form).getByRole('button', { name: 'Add tenon' });
+    expect(add).toBeDisabled();
+    await user.click(add);
+    expect('rectTenons' in stored()).toBe(false);
+    expect(useStore.getState().past.length).toBe(0);
+  });
+  it('a stored tenon is titled by its end (as Round tenons)', () => {
+    open(part({ rectTenons: [tenon] }));
+    expect(within(group('Tenon at the length min end')).getByText('Length min end')).toBeInTheDocument();
+  });
+  it('every stored-mortise field names the mortise', () => {
+    open(part({ mortises: [mortise] }));
+    const row = group('Mortise 1');
+    for (const label of ['Mortise station', 'Mortise inset', 'Mortise length', 'Mortise width', 'Mortise depth']) {
+      expect(within(row).getByLabelText(label)).toBeInTheDocument();
+    }
+    expect(within(row).getByLabelText('Mortise length')).toHaveValue('1"');
+    expect(within(row).getByLabelText('Mortise width')).toHaveValue('1/4"');
+  });
+});
+

@@ -35,7 +35,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
   review fu 716; deployed 2026-11-02; earlier: `docs/rounds.md`). Rolling back to `5e5d88f7` is free.
 - **Rollback:** the nearest refusing boundary is `56116af9` (`index-FaAGWnSD.js`, schema 36) — it refuses every project saved at 37;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-03):** the user's Plans refining session (takes fu 654's Plans half). Owed: apron/hand tenons by eye; fu 737, 749. Then the feature-sized list, ask first.
+- **NEXT (2026-11-03):** the Plans session (fu 654's half). Owed: apron and hand tenons by eye. Then the feature-sized list (ask first).
 - **The deployed commit always trails `HEAD`** (docs-only commits are not unreleased work; some rounds ship byte-identical
   bundles): check what a later commit touches before reading `git log` as a pending release.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -557,14 +557,14 @@ changes.
     tenon's tip is the END (square or ONE end miter), its shoulder the tip plane moved `length` back; BUILT inside the stock; a faulted
     tenon builds NOTHING. The mortise is hole-like (NOT in the bodies): axis `bitVector`, a STORED twist, faults
     CONSERVATIVE. Seated: fault-free, a DIRECTED axis, either edge pairing, `TOUCH` on the centre line and shoulder; one seated tenon is
-    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole; Level the ends CARRIES mortises). **By hand (fu 712):** Add tenon and a Length edit GROW the part via `resizeEnd` (`tenonGrow.ts`), shoulder fixed, every Shape user and copy alike; Mortise to fit (`mortiseFit.ts`) is the ONE fitting planner, refuses unless SEATED; its readout and click share `mortiseToFitCheck`. Hand mortises are square; slopes and twist come only from a planner and are kept by every edit. Full text: `docs/invariants.md`.
+    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole; Level the ends CARRIES mortises). **By hand (fu 712):** Add tenon and a Length edit GROW the part via `resizeEnd` (`tenonGrow.ts`), shoulder fixed, every Shape user and copy alike; Mortise to fit (`mortiseFit.ts`) is the ONE fitting planner, refuses unless SEATED; its readout and click share `mortiseToFitCheck` (Add tenon: `addRectTenonCheck`). Hand mortises are square; slopes and twist come only from a planner and are kept by every edit. Full text: `docs/invariants.md`.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 13028 tests (2 todo) across 359 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 13040 tests (2 todo) across 359 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

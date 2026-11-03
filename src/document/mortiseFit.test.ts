@@ -15,7 +15,7 @@ import { STRETCHER_CONTAINERS, stretcherTurnedLeg } from './stretcherText';
 import { chooseFace, slopeOf } from './lean';
 import { toWorld } from './snapPoints';
 import {
-  MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_TWO, MORTISE_MEETS_RECT, mortiseFitMirrored, mortiseFitText,
+  MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText,
   rectTenonFaultText,
 } from './rectTenonText';
 import { useStore } from '../store/store';
@@ -147,7 +147,12 @@ describe('mortiseToFitPlan (spec §5.1)', () => {
     const two = docOf(stile('L', 'Left stile', 0), rail());
     setup(migrateDocument({ ...two, definitions: [def], instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [0, 0, 0], rotation: 0 }] }));
     expect(s().addRectTenon('r', 'max', F)).toBeNull();
-    expect(mortiseToFitPlan(s().doc, 'r', tenonAt('r', 'max').id)).toBe(STRETCHER_CONTAINERS);
+    // Mortise to fit's own words (copy review fu 737), never the stretcher's `Select two legs …`.
+    const inside = worldParts(s().doc).find((b) => b.name === 'Right stile')!;
+    const said = mortiseToFitPlan(s().doc, 'r', tenonAt('r', 'max').id);
+    expect(said).toBe(mortiseFitContainers('Rail', displayNames(s().doc).get(inside.id)!));
+    expect(said).not.toBe(STRETCHER_CONTAINERS);
+    expect(mortiseFitContainers('Rail', 'Right stile')).toBe('Rail and Right stile are in different assemblies — Mortise to fit works within one assembly.');
 
     const both = (mirrored: boolean): SloydDocument => {
       const d: Definition = { id: 'd', boards: [stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()], instances: [], hardware: [] };
@@ -297,3 +302,28 @@ describe('fix round 1 (controller rulings 1-4)', () => {
     expect(mortiseToFitPlan(s().doc, 'j/r', tenonAt('j/r', 'max').id)).toBe(MORTISE_FIT_DONE(displayNames(s().doc).get('j/r')!));
   });
 });
+
+describe('copy review fu 737: a tenon lengthened past its fitted mortise', () => {
+  it('Mortise to fit names the shallow mortise, never "meets another mortise"; shortening back seats it again', () => {
+    door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()], ['max']);
+    const t = tenonAt('r', 'max');
+    expect(s().mortiseToFit('r', t.id)).toBeNull();
+    expect(s().updateRectTenon('r', t.id, { ...F, length: 1.25 })).toBeNull();
+    const said = mortiseToFitPlan(s().doc, 'r', t.id);
+    expect(said).toBe(MORTISE_FIT_SHALLOW('Rail', 'Right stile'));
+    expect(MORTISE_FIT_SHALLOW('Rail', 'Right stile')).toBe("Rail's tenon is longer than its mortise in Right stile is deep — deepen that mortise, or shorten the tenon.");
+    // Deepening the mortise by hand to the tenon's length plus the clearance seats it again.
+    const m = mortisesOf(part('R'))[0]!;
+    expect(s().updateMortise('R', m.id, { station: m.station, inset: m.inset, long: m.long, short: m.short, depth: 1.25 + 1 / 16 })).toBeNull();
+    expect(mortiseToFitPlan(s().doc, 'r', t.id)).toBe(MORTISE_FIT_DONE('Rail'));
+  });
+  it('a mortise elsewhere on the receiver is no twin: the plan goes ahead', () => {
+    door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()], ['max']);
+    const t = tenonAt('r', 'max');
+    const p = planOf(s().doc, 'r', t.id);
+    const other = { ...p.mortise, station: p.mortise.station + 6, depth: 0.5 };
+    setup(mapWorld(s().doc, (w) => w.map((b) => (b.id === 'R' ? withMortises(b, [{ ...other, id: 'o' }]) : b))));
+    expect(typeof mortiseToFitPlan(s().doc, 'r', t.id)).toBe('object');
+  });
+});
+

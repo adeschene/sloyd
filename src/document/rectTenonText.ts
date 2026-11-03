@@ -1,6 +1,6 @@
 import type { BandType, Board, Dimension, Mortise, RectTenon } from './types';
 import { endCutOf } from './roundTenons';
-import { rectTenonFaults, type RectTenonFault } from './rectTenons';
+import { faultOfKey, rectTenonClearHits, rectTenonFaults, type RectTenonFault } from './rectTenons';
 import { mortiseFaults, type MortiseFault } from './mortises';
 import { acrossOf } from './holes';
 import { edgeName, endWord, holeFaceText, tiltText } from './holeText';
@@ -13,15 +13,35 @@ import { formatLength, type Units } from '../units/length';
  * mortise's `long` or its `short`, so nothing here assumes which.
  */
 
-/** The fault copy (new strings, to the copy-review follow-up). */
-export function rectTenonFaultText(f: RectTenonFault): string {
+/** What a `clear` fault met (`rectTenonClearHits`' keys: each round-tenon `TenonFeature`, then the joint zones), as the noun
+ *  the sentence names (copy review fu 737: the round tenon's twin names its feature; this one says which thing to move). */
+const CLEAR_NOUN: Record<string, string> = {
+  cut: 'rectangular cut', 'angle-cut': 'angle cut', hole: 'hole', curve: 'curve', profile: 'profile', band: 'band',
+  mortise: 'mortise', tenon: 'round tenon', dovetail: 'dovetail', box: 'box joint',
+};
+const article = (noun: string) => (/^[aeiou]/.test(noun) ? 'an' : 'a');
+
+/** The fault copy (copy review fu 737). A `clear` fault names what it met when `hit` is given (`rectTenonClearHits`' key). */
+export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
   switch (f) {
     case 'size': return "A tenon needs a size and a length more than zero, and must leave a shoulder all round the part's end.";
-    case 'end': return "A tenon needs a square end or one end miter, and no other joint on that end.";
+    case 'end': return 'A tenon needs a square end or one end miter, and no other joint on that end.';
     case 'length': return 'The tenons would meet — shorten one.';
-    case 'clear': return 'The tenon would run into another feature — move it or remove it first.';
+    case 'clear': {
+      const noun = hit === undefined ? undefined : CLEAR_NOUN[hit];
+      return noun === undefined
+        ? 'The tenon would run into another feature — move or remove that feature first.'
+        : `The tenon would run into ${article(noun)} ${noun} — move or remove the ${noun} first.`;
+    }
   }
 }
+
+/** The words of a fault key (`addedRectTenonFaults`' `kind` or `clear|<hit>`). */
+export const rectTenonKeyText = (key: string) => rectTenonFaultText(faultOfKey(key), key.split('|')[1]);
+
+/** Every fault of stored tenon `t` on `b`, in `rectTenonFaults`' order, a `clear` fault naming the first thing it met. */
+export const rectTenonFaultWords = (b: Board, t: RectTenon): string[] =>
+  rectTenonFaults(b, t).map((f) => rectTenonFaultText(f, f === 'clear' ? rectTenonClearHits(b, t)[0] : undefined));
 
 /** A lean on a part with a rectangular tenon (apron tenons spec §6: the store's lean action, beside the dovetail refusal;
  *  new copy, to the copy-review follow-up). A mortised leg leans as before. */
@@ -52,7 +72,7 @@ export function mortiseFaultText(f: MortiseFault): string {
   switch (f) {
     case 'size': return 'A mortise needs a size and a depth more than zero.';
     case 'tilt': return "A mortise can't lean that far off square.";
-    case 'off-flat': return 'The mortise would run off its face or into another feature — move it or tilt it less.';
+    case 'off-flat': return 'The mortise would run off its face or into another feature — move it or make it smaller.';
     case 'breaks-out': return 'The mortise would break out of the part — move it or make it smaller.';
     case 'meets': return 'The mortise would meet another mortise or a hole — move it or remove it first.';
   }
@@ -79,7 +99,7 @@ export function rectTenonText(b: Board, t: RectTenon, units: Units): string {
 
 /** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */
 export function rectTenonLine(b: Board, t: RectTenon, units: Units): string {
-  return checked(rectTenonText(b, t, units), rectTenonFaults(b, t).map(rectTenonFaultText));
+  return checked(rectTenonText(b, t, units), rectTenonFaultWords(b, t));
 }
 
 /** A mortise without its fault words: size, depth, where its centre crosses the face (a hole row's station and inset words),
@@ -104,6 +124,16 @@ export const MORTISE_FIT_NO_FACE = (part: string) => `${part}'s tenon shoulder d
 
 /** The shoulder sits on two parts' faces (spec §5.1: "more than one: refuse naming two"). */
 export const MORTISE_FIT_TWO = (a: string, b: string) => `The tenon's shoulder sits on both ${a} and ${b} — move one apart.`;
+
+/** The receiver has the tenon's mortise in place, but shallower than the tenon is long (a Length edit after Mortise to fit):
+ *  the planned mortise is that one with only the depth larger (copy review fu 737: the panel said nothing of it). */
+export const MORTISE_FIT_SHALLOW = (part: string, receiver: string) =>
+  `${part}'s tenon is longer than its mortise in ${receiver} is deep — deepen that mortise, or shorten the tenon.`;
+
+/** The tenoned part and the part its shoulder meets sit in different assemblies (`legRefusal`'s container check, in Mortise
+ *  to fit's words: copy review fu 737, the stretcher's `Select two legs …` read wrong here). */
+export const mortiseFitContainers = (part: string, receiver: string) =>
+  `${part} and ${receiver} are in different assemblies — Mortise to fit works within one assembly.`;
 
 /** A mortise of the receiver's already seats the tenon (spec §5.1). */
 export const MORTISE_FIT_DONE = (part: string) => `${part}'s tenon already has its mortise.`;
@@ -143,10 +173,11 @@ export const tenonOffsetLabel = (dim: Extract<Dimension, 'width' | 'thickness'>)
 export const tenonEndOption = (end: RectTenon['end']) => `Length ${end} ${endWord('length')}`;
 
 /** The mortise fields (spec §4.1): Face, Along, the station's end and the inset's side (Holes' words), then the placement and
- *  size; a label Holes also uses names the mortise (as `TENON_FIELDS`). */
+ *  size; every label names the mortise (as `TENON_FIELDS`; copy review fu 737 prefixed the four that were bare). `long` and
+ *  `short` are the shop's length and width of a mortise, as the bench line prints them (`<short> × <long> × <depth>`). */
 export const MORTISE_FIELDS_TEXT = {
-  face: 'Mortise face', along: 'Mortise along', alongFrom: 'Mortise from', acrossFrom: 'Mortise side', station: 'Station', inset: 'Inset',
-  long: 'Long', short: 'Short', depth: 'Mortise depth',
+  face: 'Mortise face', along: 'Mortise along', alongFrom: 'Mortise from', acrossFrom: 'Mortise side', station: 'Mortise station',
+  inset: 'Mortise inset', long: 'Mortise length', short: 'Mortise width', depth: 'Mortise depth',
 } as const;
 
 /** The four shoulders a tenon leaves (spec §3.1), each side by its stored flag and inset: the `min` side's shoulder is the inset
@@ -169,8 +200,8 @@ export const rectTenonGrows = (length: number, units: Units) =>
 
 const more = (n: number) => (n > 1 ? ` (and ${n - 1} more)` : '');
 /** The note under a stored tenon with a KEPT fault (spec §3.2, inv 67: a faulted tenon builds nothing). */
-export const rectTenonKept = (faults: readonly RectTenonFault[]) =>
-  `${rectTenonFaultText(faults[0]!)}${more(faults.length)} This tenon builds nothing until it is fixed.`;
+export const rectTenonKept = (words: readonly string[]) =>
+  `${words[0]!}${more(words.length)} This tenon builds nothing until it is fixed.`;
 /** The note under a stored mortise with a KEPT fault (spec §4.2). */
 export const mortiseKept = (faults: readonly MortiseFault[]) =>
   `${mortiseFaultText(faults[0]!)}${more(faults.length)} Kept as stored until it is fixed.`;

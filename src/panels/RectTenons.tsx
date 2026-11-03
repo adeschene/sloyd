@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Board, CutFrom, Dimension, Mortise, RectTenon } from '../document/document';
 import { acrossOf, displayNames, mm, worldParts } from '../document/document';
 import { useStore } from '../store/store';
-import { rectTenonAt, rectTenonFaults, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
+import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
 import { mortiseFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon, mortiseClearance } from '../document/aprons';
 import { floorToGrid } from '../document/stretchers';
@@ -10,7 +10,7 @@ import { snapToGrid } from '../document/geometry';
 import { endWord, faceOptionText } from '../document/holeText';
 import {
   ADD_MORTISE, ADD_TENON, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, mortiseFitText, mortiseKept, mortiseLine,
-  rectTenonGrows, rectTenonKept, rectTenonLine, rectTenonShoulders, tenonEndOption, tenonOffsetLabel,
+  rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, rectTenonShoulders, tenonEndOption, tenonOffsetLabel,
 } from '../document/rectTenonText';
 import { isMetric, type Units } from '../units/length';
 import { DimensionField } from './DimensionField';
@@ -93,7 +93,7 @@ function StoredTenon({ board, tenon, onRefused }: { board: Board; tenon: RectTen
   const draft = draftOf(board, tenon);
   const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, { ...draft, ...patch }) ?? undefined;
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
-  const kept = useMemo(() => rectTenonFaults(board, tenon), [board, tenon]);
+  const kept = useMemo(() => rectTenonFaultWords(board, tenon), [board, tenon]);
   // Mortise to fit's readout and the button's state come from the ONE decision the click runs (`mortiseToFitCheck`, controller
   // ruling), recomputed per document in a memo (never a selector returning a fresh object, inv 43's rule).
   const fit = useMemo(() => {
@@ -111,6 +111,7 @@ function StoredTenon({ board, tenon, onRefused }: { board: Board; tenon: RectTen
   }, [doc, board.id, tenon.id, mortiseToFitCheck]);
   return (
     <div className="cut" role="group" aria-label={`Tenon at the length ${tenon.end} end`}>
+      <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
       <p className="field-note">{rectTenonLine(board, tenon, units)}</p>
       <TenonFields draft={draft} units={units} onCommit={attempt} />
       <p className="field-note">{rectTenonShoulders(board, tenon, units)}</p>
@@ -125,10 +126,14 @@ function StoredTenon({ board, tenon, onRefused }: { board: Board; tenon: RectTen
 }
 
 /** Add tenon (spec §3.1): an End select of the free ends and the five fields over `tenonDefaults` until typed. Every refusal
- *  is the store's, shown on the section's error line; Add is disabled while a field shows its own refusal (fu 218). */
+ *  is the store's, shown on the section's error line; Add is disabled while a field shows its own refusal (fu 218). The grow
+ *  note and the button's state come from the ONE decision the click runs (`addRectTenonCheck`, fu 749: as Mortise to fit's
+ *  readout): a refusal replaces the grow note and disables Add. */
 function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
+  const doc = useStore((s) => s.doc);
   const addRectTenon = useStore((s) => s.addRectTenon);
+  const addRectTenonCheck = useStore((s) => s.addRectTenonCheck);
   const free = ENDS.filter((e) => !rectTenonAt(board, e));
   const [end, setEnd] = useState<End>(free[0] ?? 'min');
   const [typed, setTyped] = useState<Partial<TenonDraft>>({});
@@ -137,6 +142,10 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
   useEffect(() => { setTyped({}); setRefused({}); }, [board.id]);
   const at = free.includes(end) ? end : free[0]!;
   const draft = { ...tenonDefaults(board, units), ...typed };
+  const { length, width, thickness, widthOffset, thicknessOffset } = draft;
+  // Recomputed per document and per draft value (never a selector returning a fresh object, inv 43's rule).
+  const check = useMemo(() => addRectTenonCheck(board.id, at, { length, width, thickness, widthOffset, thicknessOffset }),
+    [doc, board.id, at, length, width, thickness, widthOffset, thicknessOffset, addRectTenonCheck]);
   const flag = (k: keyof TenonDraft) => (r: boolean) => setRefused((f) => (!!f[k] === r ? f : { ...f, [k]: r }));
   return (
     <div className="cut" role="group" aria-label={ADD_TENON}>
@@ -149,8 +158,8 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
       <TenonFields draft={draft} units={units} commitUnchanged onErrorChange={flag}
         onCommit={(patch) => { setTyped((t) => ({ ...t, ...patch })); onRefused(null); return undefined; }} />
       <p className="field-note">{rectTenonShoulders(board, placed(board, draft), units)}</p>
-      <p className="field-note">{rectTenonGrows(draft.length, units)}</p>
-      <button className="add-cut" disabled={Object.values(refused).some(Boolean)}
+      <p className="field-note">{check ?? rectTenonGrows(draft.length, units)}</p>
+      <button className="add-cut" disabled={check !== null || Object.values(refused).some(Boolean)}
         onClick={() => { const r = addRectTenon(board.id, at, draft); onRefused(r); if (r === null) setTyped({}); }}>{ADD_TENON}</button>
     </div>
   );

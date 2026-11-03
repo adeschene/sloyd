@@ -2984,7 +2984,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       Mitred tips where two mortises meet (fu 707), and the rest of the residue: follow-ups 707–749.
     - **Hand authoring (fu 712; spec `2026-11-02-sloyd-hand-tenons-design.md` and its *Amended (build)* block; no schema change).**
       The Tenons and Mortises sections (`panels/RectTenons.tsx`) author both on any part; the store actions are `addRectTenon`,
-      `updateRectTenon`, `addMortise`, `updateMortise`, `mortiseToFit` (and its read-only twin `mortiseToFitCheck`).
+      `updateRectTenon`, `addMortise`, `updateMortise`, `mortiseToFit` (and the read-only twins `mortiseToFitCheck` and `addRectTenonCheck`).
+      **Add tenon's readout and click share ONE decision too, `addRectTenonCheck`** (fu 749: the Add form's grow note becomes the refusal
+      and Add is disabled; `addRectTenon` runs the same `planAddRectTenon` on a trial id first, so a refusal mints no id).
       **Add tenon and a tenon Length edit GROW the part** (`tenonGrow.ts` `growForTenon`, the ONE grow): the end face moves out by the
       tenon length through `resizeEnd` (exact, inv 25), so **the shoulder stays exactly where the end was** and the tenon's `length`
       is the grown stock. `resizeEnd` keeps every OTHER feature in the world; the end's own miter, which `resizeEnd` would keep in the
@@ -3013,8 +3015,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `seatedInMortise` accepts either), and **refuses unless the result is SEATED**. **The readout and the click share ONE decision,
       `mortiseToFitCheck`** (plan plus the store's gates, `rectTenonHit` and `holesZoneRefusal`, editing nothing); `mortiseToFit` calls
       it and then edits, ONE undo entry. A receiver with Shape mates or copies is judged once and the mortise lands in all of them;
-      a mirrored pair reads `already has its mortise` where the mate's copy seats the tenon. Its sentences are `rectTenonText.ts`'
-      (`MORTISE_FIT_*`).
+      a mirrored pair reads `already has its mortise` where the mate's copy seats the tenon. A receiver mortise that IS the planned one
+      but shallower (a tenon lengthened after its fit, `shallowerTwin`) refuses with `MORTISE_FIT_SHALLOW`, never as meeting another
+      mortise (fu 737). Its sentences are `rectTenonText.ts`' (`MORTISE_FIT_*`; the container sentence `mortiseFitContainers`,
+      passed to `legRefusal`'s `containers` parameter).
       **A curve or profile edit adding a mortise fault is refused** (fu 735): `panels/curveRefusal.ts` `mortiseRefusal` beside
       `holeRefusal`, judged by `mortiseFaults`, refusing only an ADDED fault, wired at every Curves and Profiles site.
       **Remove** (`removeRectTenon`) does not shorten the part (fu 740). **Exploded** locks both sections (`EditLock`, inv 47).

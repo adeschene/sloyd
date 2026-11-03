@@ -32,14 +32,14 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
-import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons, faultOfKey } from '../document/rectTenons';
+import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
 import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
-import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
+import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
 import type { HardwareTarget } from '../document/hardware';
 import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
 import { withinTiltBound } from '../document/holeTilt';
@@ -640,6 +640,10 @@ interface StoreState {
    * exploded or gesturing, and for a stale id. One undo entry.
    */
   addRectTenon: (boardId: string, end: RectTenon['end'], t: RectTenonInput) => string | null;
+  /** Add tenon's ONE decision (fu 749), for the Add form's readout and the click alike (as `mortiseToFitCheck`): the refusal
+   *  `addRectTenon` would return, else null. Edits nothing and mints no id; null for a stale part id. Not gated on exploded or
+   *  gesturing (the panel is locked then; the click's own gates stay `addRectTenon`'s). */
+  addRectTenonCheck: (boardId: string, end: RectTenon['end'], t: RectTenonInput) => string | null;
   /** As addRectTenon for a stored tenon (spec §3.2): the part grows or shrinks by the change in `length` (the shoulder
    *  stays, the tip moves); refused only when the edit ADDS a fault (`addedRectTenonFaults`), so a kept fault stays
    *  editable. A no-op returns null and pushes no entry (inv 4); a stale part or tenon id is null. */
@@ -878,6 +882,22 @@ function rectTenonHit(before: Board, after: Board, meets: string = TENON_MEETS_R
 /** The fields Add tenon and a tenon edit take (hand-placed tenons spec §3.1): sizes, and each section offset SIGNED, positive
  *  toward the max face, 0 centred (stored as a side flag and inset by `tenonPlace`). */
 export interface RectTenonInput { length: number; width: number; thickness: number; widthOffset: number; thicknessOffset: number }
+
+/** Add tenon's decision (fu 749: `addRectTenon` and `addRectTenonCheck` both run it, so the readout is the click's) on `doc`
+ *  for a new tenon with id `id`: the grown document, the refusal sentence in `addRectTenon`'s order, or null for a stale part
+ *  id. Pure. */
+function planAddRectTenon(doc: SloydDocument, boardId: string, end: RectTenon['end'], t: RectTenonInput, id: string): SloydDocument | string | null {
+  const board = worldParts(doc).find((b) => b.id === boardId);
+  if (!board) return null;
+  if (leans(board)) return rectTenonLeaning(nameOf(doc, board));
+  if (rectTenonAt(board, end)) return RECT_TENON_END_TAKEN;
+  const added = rectTenonOf(board, id, end, t);
+  if (!added) return rectTenonFaultText('size');
+  const grown = growForTenon(doc, boardId, end, added.length, (b) => [...rectTenonsOf(b), added]);
+  if (typeof grown === 'string') return grown;
+  const after = worldParts(grown).find((b) => b.id === boardId)!;
+  return rectTenonFaultWords(after, rectTenonAt(after, end)!)[0] ?? grown;
+}
 
 /** The stored tenon for `t` on world part `b` at `end`, or null for a length the grow cannot take (not finite and > 0: the
  *  `size` fault, decided before `resizeEnd` sees it). Every other fault is `rectTenonFaults`' to judge on the grown part. */
@@ -2618,21 +2638,19 @@ export const useStore = create<StoreState>((set, get) => {
     // judged on the grown WORLD part before edit(); one edit() with the whole grown document. Held points re-judged (inv 24).
     addRectTenon: (boardId, end, t) => {
       if (readOnly() || get().gesturing) return null;
-      const doc0 = get().doc;
-      const board = worldParts(doc0).find((b) => b.id === boardId);
-      if (!board) return null;
-      if (leans(board)) return rectTenonLeaning(nameOf(doc0, board));
-      if (rectTenonAt(board, end)) return RECT_TENON_END_TAKEN;
-      const added = rectTenonOf(board, nextId(), end, t);
-      if (!added) return rectTenonFaultText('size');
-      const grown = growForTenon(doc0, boardId, end, added.length, (b) => [...rectTenonsOf(b), added]);
+      // The decision on a trial id first (`/` is never in a stored id, inv 33), so a refusal mints none; then the real id.
+      const refused = get().addRectTenonCheck(boardId, end, t);
+      if (refused !== null) return refused;
+      const grown = planAddRectTenon(get().doc, boardId, end, t, nextId());
+      if (grown === null) return null;
       if (typeof grown === 'string') return grown;
-      const after = worldParts(grown).find((b) => b.id === boardId)!;
-      const fault = rectTenonFaults(after, rectTenonAt(after, end)!)[0];
-      if (fault) return rectTenonFaultText(fault);
       edit(() => grown);
       judgeHeld();
       return null;
+    },
+    addRectTenonCheck: (boardId, end, t) => {
+      const plan = planAddRectTenon(get().doc, boardId, end, t, 'rect-tenon/trial');
+      return typeof plan === 'string' ? plan : null;
     },
     updateRectTenon: (boardId, tenonId, t) => {
       if (readOnly() || get().gesturing) return null;
@@ -2648,7 +2666,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (typeof grown === 'string') return grown;
       const after = worldParts(grown).find((b) => b.id === boardId)!;
       const added = addedRectTenonFaults(board, after, cur.end)[0];
-      if (added) return rectTenonFaultText(faultOfKey(added));
+      if (added) return rectTenonKeyText(added);
       edit(() => grown);
       judgeHeld();
       return null;

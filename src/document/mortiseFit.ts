@@ -4,7 +4,7 @@ import { DIMENSION_ORDER } from './geometry';
 import { mortiseClearance, mortiseFor, type WorldTenon } from './aprons';
 import { seatedInMortise } from './mortiseJoints';
 import { mortiseFaults, mortisesOf, onStock, withMortises } from './mortises';
-import { rectTenonCorners, rectTenonFaults, rectTenonsOf } from './rectTenons';
+import { rectTenonCorners, rectTenonsOf } from './rectTenons';
 import { legRefusal } from './stretchers';
 import { fromWorld, toWorld } from './snapPoints';
 import { stockProbe } from './cuts';
@@ -12,8 +12,8 @@ import { TOUCH } from './checkTolerances';
 import { displayNames, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import {
-  MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_TWO, mortiseFaultText, mortiseFitMirrored, mortiseFitTooSteep,
-  rectTenonFaultText,
+  MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, mortiseFaultText, mortiseFitContainers,
+  mortiseFitMirrored, mortiseFitTooSteep, rectTenonFaultWords,
 } from './rectTenonText';
 
 /**
@@ -83,9 +83,20 @@ function stockFace(b: Board, face: Dimension, from: CutFrom): { p: V3; n: V3 } {
   return { p, n };
 }
 
+const NUM_KEYS = ['station', 'inset', 'long', 'short'] as const;
+const SLOPE_KEYS = ['tiltAlong', 'tiltAcross', 'twist'] as const;
+/** `x` is planned mortise `m` but shallower: the frame keys equal, the placement, size and slopes within 1e-9 (the plan is
+ *  recomputed, so an exact match would miss by an ulp; an absent slope reads 0), and `x.depth < m.depth`. */
+function shallowerTwin(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
+  if (x.face !== m.face || x.from !== m.from || x.along !== m.along || x.alongFrom !== m.alongFrom || x.acrossFrom !== m.acrossFrom) return false;
+  if (NUM_KEYS.some((k) => Math.abs(x[k] - m[k]) > EPS)) return false;
+  if (SLOPE_KEYS.some((k) => Math.abs((x[k] ?? 0) - (m[k] ?? 0)) > EPS)) return false;
+  return x.depth < m.depth - EPS;
+}
+
 /**
  * Mortise to fit's plan for rect tenon `tenonId` of WORLD part `boardId` (spec §5.1), or the refusal, in order:
- * 1. the tenon faulted (it must BUILD): its first fault's words (`rectTenonFaultText`);
+ * 1. the tenon faulted (it must BUILD): its first fault's words (`rectTenonFaultWords`: a `clear` names what it met);
  * 2. the receiver: every OTHER world part with a stock face whose world plane IS the shoulder plane — the shoulder's section
  *    centre on it within `TOUCH`, the face's outward normal the shoulder normal's exact opposite (1e-9), the centre taken onto
  *    the plane on KEPT wood (`stockProbe` without holes and mortises: a face cut away there is no candidate) — and whose
@@ -97,6 +108,8 @@ function stockFace(b: Board, face: Dimension, from: CutFrom): { p: V3; n: V3 } {
  * 4. a mortise of the receiver's already seating the tenon (`seatedInMortise`): `MORTISE_FIT_DONE`;
  * 5. the mortise (`mortiseFor`, depth the tenon's length plus `mortiseClearance`, planned in both section pairings and the
  *    one with the finite, smaller twist taken, a tie to the width edge's) past the tilt bound: `mortiseFitTooSteep`;
+ * 5a. a mortise of the receiver's that is the planned one but shallower (`shallowerTwin`: a tenon lengthened after its fit):
+ *    `MORTISE_FIT_SHALLOW` (copy review fu 737; it would otherwise read as meeting another mortise);
  * 6. any `mortiseFaults` of it on the receiver with it added (THE decider, the document's band types): its words;
  * 7. it not seating the tenon there (`seatedInMortise`, THE recogniser; support is never granted by proximity):
  *    `MORTISE_FIT_INTERNAL`.
@@ -110,8 +123,8 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   const names = displayNames(doc);
   const nameOf = (b: Board) => names.get(b.id) ?? b.name;
 
-  const fault = rectTenonFaults(part, t)[0];
-  if (fault) return rectTenonFaultText(fault);
+  const fault = rectTenonFaultWords(part, t)[0];
+  if (fault) return fault;
 
   const { w, turned, tip, shoulderN } = worldTenonOf(part, t, t.length + mortiseClearance(doc.units));
   const hits: { b: Board; entry: { face: Dimension; from: CutFrom } }[] = [];
@@ -137,7 +150,7 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   if (hits.length > 1) return MORTISE_FIT_TWO(nameOf(hits[0]!.b), nameOf(hits[1]!.b));
   const { b: receiver, entry } = hits[0]!;
 
-  const refused = legRefusal(doc, [part, receiver], nameOf, mortiseFitMirrored);
+  const refused = legRefusal(doc, [part, receiver], nameOf, mortiseFitMirrored, mortiseFitContainers(nameOf(part), nameOf(receiver)));
   if (refused) return refused;
   if (mortisesOf(receiver).some((m) => seatedInMortise(part, t, receiver, m, doc.bandTypes))) return MORTISE_FIT_DONE(nameOf(part));
 
@@ -150,6 +163,8 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   const [tw, tt] = [twistOf(byWidth), twistOf(byThickness)];
   const m = Number.isFinite(tt) && !(tw <= tt) ? byThickness : byWidth;
   if (m === null) return mortiseFitTooSteep(nameOf(receiver));
+  // The tenon's own mortise, too shallow (a Length edit after the fit): every stored key the planned one's but a smaller depth.
+  if (mortisesOf(receiver).some((x) => shallowerTwin(x, m))) return MORTISE_FIT_SHALLOW(nameOf(part), nameOf(receiver));
   const row: Mortise = { ...m, id: TRIAL };
   const trial = withMortises(receiver, [...mortisesOf(receiver), row]);
   const faults = mortiseFaults(trial, row, doc.bandTypes);

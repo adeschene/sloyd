@@ -410,7 +410,7 @@ src/
 │   │                     edge): finds the receiver by the shoulder plane's NORMAL (a mitred shoulder on a raked leg), plans through aprons.ts'
 │   │                     `mortiseFor` in BOTH section pairings (width edge first; the thickness edge as `up` when the width edge gives a non-finite or
 │   │                     larger-magnitude twist, a tie takes the width edge), searches the receiver's KEPT wood for the face, and refuses unless
-│   │                     `seatedInMortise` holds (legRefusal's container/mirror sentences, `MORTISE_FIT_*`); FitPlan; the store's `mortiseToFitCheck` runs it plus the store gates, `mortiseToFit` edits; mortiseFit.test.ts
+│   │                     `seatedInMortise` holds (legRefusal with Mortise to fit's own container/mirror sentences, `MORTISE_FIT_*`; a shallower twin of the planned mortise refuses `MORTISE_FIT_SHALLOW`); FitPlan; the store's `mortiseToFitCheck` runs it plus the store gates, `mortiseToFit` edits; mortiseFit.test.ts
 │   ├── tenonGrow.ts      growForTenon (hand-placed tenons spec §3.1): Add tenon's and a tenon edit's grow — resizeEnd at the tenoned end
 │   │                     (shoulder on the old end, exact; the end's miter kept, so it moves out as the tip), every Shape user grown at its
 │   │                     own end with the list mirrored through sideAt/mirrorDim, writeBackParts (keepWorld), the link post-condition;
@@ -1074,8 +1074,8 @@ src/
 │                     inv 67: after Round tenons, inside EditLock. `Tenons · N`: per tenon its bench line, the five fields (Thickness,
 │                     Width, Length, two SIGNED offsets toward the max faces, `tenonOffset`/`tenonPlace`), the shoulders, a kept-fault
 │                     note, Mortise to fit (readout and disabled state from `mortiseToFitCheck`, the click's ONE decision, in a memo on
-│                     `doc`), Remove; Add tenon while an end is free (defaults `defaultTenon`, W − 1/2" and min(1", L/3) floored to the
-│                     grid). `Mortises · N`: per mortise its bench line, Station/Inset/Long/Short/Depth, a kept-fault note, Remove; Add
+│                     `doc`), Remove, titled by its end; Add tenon while an end is free (defaults `defaultTenon`, W − 1/2" and min(1", L/3) floored to the
+│                     grid; its grow note and disabled state from `addRectTenonCheck`, fu 749). `Mortises · N`: per mortise its bench line, Mortise station/inset/length/width/depth, a kept-fault note, Remove; Add
 │                     mortise (Face/Along/From/Side, centred until typed, 1" × 1/4" × 1-1/16"). Every decision the store's; every word
 │                     rectTenonText.ts'); RectTenons.test.tsx; Stretcher (stretchers §4, inv 60): StretcherSection (in the
 │                     multi-selection panel for exactly two upright parts, inside its EditLock: Height — defaultHeight memoised on

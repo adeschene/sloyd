@@ -278,12 +278,12 @@ function holderOf(world: readonly Board[], leg: Board, r: HoleRow, except: strin
  *  twist (first), the legs' container, a leg reached through a mirrored instance (`mirrored`: the stretcher's sentence by
  *  default; an apron passes its own, aprons spec §3.1). Add stretcher, Fit again and Add apron share them. */
 export function legRefusal(doc: SloydDocument, legs: readonly [Board, Board], nameOf: (b: Board) => string,
-  mirrored: (leg: string) => string = stretcherMirrored): string | null {
+  mirrored: (leg: string) => string = stretcherMirrored, containers: string = STRETCHER_CONTAINERS): string | null {
   // A leg leaning TURNED with a non-zero twist is turned about its length (spec Amended S1): checked first.
   const turned = legs.find(turnedLeg);
   if (turned) return stretcherTurnedLeg(nameOf(turned));
   const container = parentPath(legs[0].id);
-  if (parentPath(legs[1].id) !== container) return STRETCHER_CONTAINERS;
+  if (parentPath(legs[1].id) !== container) return containers;
   // "Reached through a mirrored instance": any instance on the chain, not the parity (two mirrors are still mirrors).
   const throughMirror = container === null ? false : (instancesOn(doc, container) ?? []).some((i) => i.mirrored === true);
   if (throughMirror) return mirrored(nameOf(legs[0]));

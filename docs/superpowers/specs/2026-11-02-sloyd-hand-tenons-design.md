@@ -250,5 +250,16 @@ commit). **Status: AWAITING the user's approval.** Each line says what was decid
 - **HT-R16 (spec §1, ruling 6): Editing a tenon's Length resizes the part; Remove does not** (fu 740). *Cost:* an asymmetry.
 - **HT-R17 (spec §1, ruling 8): hand fitting into a leaning leg stays out of reach by hand** (Add tenon refuses a leaning part). Splayed work
   still goes through Add apron (fu 739).
+- **HT-R18 (fu 749, after merge): Add tenon's readout and click share ONE decision, `addRectTenonCheck`** (HT-R9's rule for Add tenon). The
+  browser check found the Add form reading `The part grows by 1"` on a leaning leg while the click refused. The grow note now shows the
+  refusal and Add is disabled; the click runs the same decision on a trial id first, so a refusal mints no id. *Cost:* the Add form's
+  memo grows a trial document per document change (fu 743's class).
+- **HT-R19 (copy review fu 737): a tenon lengthened past its fitted mortise reads `MORTISE_FIT_SHALLOW`** (Mortise to fit, when a receiver
+  mortise is the planned one with only a smaller depth), instead of `would meet another mortise`. Words only: deepening stays a hand edit
+  (a re-fit is fu 738). *Cost if wrong:* none beyond the sentence.
+- **HT-R20 (copy review fu 737): the wording.** The rest of fu 737's copy calls: the `clear` sentence names what the tenon meets and which
+  thing to move; the mortise's `off-flat` sentence ends `make it smaller` (no `tilt it less`: tilt is never the user's to edit);
+  Mortise to fit's container sentence is its own; every mortise field label is prefixed (`Mortise length`/`width` for long/short, the
+  shop's words, matching the bench line's `<short> × <long>`); a stored tenon is titled by its end. *Cost if wrong:* wording.
 
 Records: inv 67 (hand-authoring clause); fu 712 and 735 closed, 721 narrowed, 737–748 new (749 from the browser check).

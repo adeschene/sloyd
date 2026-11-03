@@ -56,7 +56,8 @@ describe('addRectTenon (spec §3.1)', () => {
     expect(s().addRectTenon('r', 'max', F)).toBe(rectTenonFaultText('length'));
     // clear: a bore in the end grain.
     setup(docOf(rail({ holes: [endBore] })));
-    expect(s().addRectTenon('r', 'max', F)).toBe(rectTenonFaultText('clear'));
+    expect(s().addRectTenon('r', 'max', F)).toBe(rectTenonFaultText('clear', 'hole'));
+    expect(rectTenonFaultText('clear', 'hole')).toBe('The tenon would run into a hole — move or remove the hole first.');
     expect(s().past.length).toBe(0);
     expect(part().length).toBe(20);
   });
@@ -183,3 +184,29 @@ describe('updateRectTenon (spec §3.2)', () => {
     expect(s().past.length).toBe(0);
   });
 });
+
+describe('addRectTenonCheck (fu 749): the decision the click runs, for the readout', () => {
+  const cases: [string, () => void, RectTenon['end'], typeof F][] = [
+    ['fits', () => setup(docOf(rail())), 'max', F],
+    ['leaning', () => setup(docOf(rail({ posture: 'upright', lean: { x: 0.1, z: 0, face: 'width' } }))), 'max', F],
+    ['end taken', () => setup(docOf(rail({ rectTenons: [T('max')] }))), 'max', F],
+    ['too wide', () => setup(docOf(rail())), 'max', { ...F, width: 3.5 }],
+    ['zero length', () => setup(docOf(rail())), 'min', { ...F, length: 0 }],
+    ['end bore', () => setup(docOf(rail({ holes: [endBore] }))), 'max', F],
+  ];
+  for (const [name, arrange, end, input] of cases) {
+    it(`${name}: the check says what the click returns, and edits nothing`, () => {
+      arrange();
+      const before = structuredClone(s().doc);
+      const said = s().addRectTenonCheck('r', end, input);
+      expect(s().doc).toEqual(before);
+      expect(s().past.length).toBe(0);
+      expect(s().addRectTenon('r', end, input)).toBe(said);
+      expect(s().past.length).toBe(said === null ? 1 : 0);
+    });
+  }
+  it('a stale part id is null', () => {
+    expect(s().addRectTenonCheck('gone', 'max', F)).toBeNull();
+  });
+});
+
