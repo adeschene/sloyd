@@ -36,15 +36,14 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Rollback:** the nearest refusing boundary is `56116af9` (`index-FaAGWnSD.js`, schema 36) — it refuses every project saved at 37;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-02):** the user's Plans refining session (soon; takes fu 654's Plans half). Owed: apron tenons by eye; the list below. Then the feature-sized list, ask first.
-- **The deployed commit always trails `HEAD`** (a deploy's record is committed after it; docs-only commits are not unreleased
-  work; some rounds ship byte-identical bundles): check what a later commit touches before reading `git log` as a pending release.
-- **Do not re-propose** two items declined on purpose: CSV/clipboard export and name
-  run-collapsing (`Leg 1..4`).
+- **The deployed commit always trails `HEAD`** (docs-only commits are not unreleased work; some rounds ship byte-identical
+  bundles): check what a later commit touches before reading `git log` as a pending release.
+- **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
 ### The deployment rule
 
 **Production is verified by loading the page only.** Sloyd has no server-side state:
-`localStorage` in the user's browser *is* their project, and exercising a feature against
+`localStorage` in the user's browser *is* their project; exercising a feature on
 production would overwrite it with nothing to restore from. So new behaviour is verified
 against the **dev server** in the USER's own Chrome (a MobaXterm tunnel to `localhost:5199`, Claude driving through
 claude-in-chrome, the user watching on real hardware), and
@@ -142,7 +141,7 @@ or its role changes. Where a file's own doc comment is the stated single source 
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
 | aprons, dowel joints | `aprons.ts` (both joints), `apronText.ts`; `dowelJoints.ts`; entering bore `holeFaults.ts` `cutEntry` (inv 66) |
-| rect tenons, mortises | `rectTenons.ts`, `mortises.ts`; the joint `mortiseJoints.ts`; text `rectTenonText.ts` (inv 67) |
+| rect tenons, mortises | `rectTenons.ts`, `mortises.ts`; the joint `mortiseJoints.ts`; hand grow `tenonGrow.ts`, fit `mortiseFit.ts`; text `rectTenonText.ts` (inv 67) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
@@ -557,18 +556,18 @@ changes.
     exact equality; a closure holds ONE joint kind; Fit keeps tenons, depths and offset, NO length search.
 
 67. **A rect tenon and a mortise are STORED features (schema 37); `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
-    fault decider (`rectTenonFaults`, `mortiseFaults`); `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser (invs 38, 39 (d)).** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). The
+    fault decider (`rectTenonFaults`, `mortiseFaults`); `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser (invs 38, 39 (d)).** A project with neither is byte for byte as before (no key, never `[]`). The
     tenon's tip is the END (square or ONE end miter), its shoulder the tip plane moved `length` back; BUILT inside the stock; a faulted
     tenon builds NOTHING. The mortise is hole-like (NOT in the bodies): axis `bitVector`, a STORED twist, faults
     CONSERVATIVE. Seated: fault-free, a DIRECTED axis, either edge pairing, `TOUCH` on the centre line and shoulder; one seated tenon is
-    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole; Level the ends CARRIES mortises). Full text: `docs/invariants.md`.
+    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole). **By hand (fu 712):** Add tenon and a Length edit GROW the part via `resizeEnd` (`tenonGrow.ts`), shoulder fixed; Mortise to fit (`mortiseFit.ts`) is the ONE fitting planner, refuses unless SEATED. Full text: `docs/invariants.md`.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 12933 tests (2 todo) across 354 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 13028 tests (2 todo) across 359 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

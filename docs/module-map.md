@@ -303,7 +303,9 @@ src/
 │   │                     viewport/featuredJointsPerf.test.ts (a lipped front with a swept ogee, the minimum of 9)
 │   ├── resizeEnd.ts      resizeEnd (joinery's resize core, moved from generate/joints/recipes.ts, `onResize` where the Tap was) and the
 │   │                     rebase helpers (refaceFromEnd, rebaseAngleCuts, rebaseCurves, rebaseProfiles); recipes.ts still re-exports
-│   │                     the four for the unedited tests (fu 495); stretchPart calls the last three ONE FEATURE AT A TIME on a one-feature
+│   │                     the four for the unedited tests (fu 495); rebases MORTISES too (hand-placed tenons spec §3.2, fu 721's remedy: `holeRebase.ts`' `rebaseMortises`,
+│   │                     the one rebase home; a shrink driving a station or inset negative is refused through `storableMortise`) and refuses with a
+│   │                     typed `EndCutIntoError` (growForTenon catches it by type, never by sentence); stretchPart calls the last three ONE FEATURE AT A TIME on a one-feature
 │   │                     copy (near → the far end, far → the fixed end, inv 64) — never `resizeEnd` itself (inv 64's prohibition)
 │   ├── levelEnds.ts      Level the ends (splayed legs §5, inv 57): levelPlan (two end miters along seamFree's face — on a SQUARE-SET
 │   │                     lean, inv 59, one compound miter per end along the larger slope, ties width, `across` the rest, its line
@@ -401,7 +403,14 @@ src/
 │   │                     decider: size — strict both sides —, end, length, clear through roundTenons' featuresMeeting), builtRectTenons (THE list
 │   │                     that builds, judged on profileView, memoised per board object, frozen), onRectTenonSurface (the drawing tag, by geometry,
 │   │                     ruling R2), rectTenonWaste (stockProbe's air), rectTenonCorners (snap points); bodies.ts' last step builds it (inv 48);
-│   │                     rectTenons.test.ts
+│   │                     rectTenons.test.ts; hand authoring (spec §3): tenonOffset / tenonPlace (a SIGNED offset toward the max face ↔ a side flag
+│                     plus inset, exact round trip on dyadic values), addedRectTenonFaults (an add refuses any fault, an edit only an ADDED
+│                     one, by faultOfKey), rectTenonClearHits
+│   ├── mortiseFit.ts     Mortise to fit (hand-placed tenons spec §5, inv 67): THE fitting planner. mortiseToFitPlan (pure, in the WORLD, no → units
+│   │                     edge): finds the receiver by the shoulder plane's NORMAL (a mitred shoulder on a raked leg), plans through aprons.ts'
+│   │                     `mortiseFor` in BOTH section pairings (width edge first; the thickness edge as `up` when the width edge gives a non-finite or
+│   │                     larger-magnitude twist, a tie takes the width edge), searches the receiver's KEPT wood for the face, and refuses unless
+│   │                     `seatedInMortise` holds (legRefusal's container/mirror sentences, `MORTISE_FIT_*`); FitPlan; the store's `mortiseToFitCheck` runs it plus the store gates, `mortiseToFit` edits; mortiseFit.test.ts
 │   ├── tenonGrow.ts      growForTenon (hand-placed tenons spec §3.1): Add tenon's and a tenon edit's grow — resizeEnd at the tenoned end
 │   │                     (shoulder on the old end, exact; the end's miter kept, so it moves out as the tip), every Shape user grown at its
 │   │                     own end with the list mirrored through sideAt/mirrorDim, writeBackParts (keepWorld), the link post-condition;
@@ -414,7 +423,8 @@ src/
 │   │                     meets — hullsMeet against other prisms and holes' boreHull), boreMeetsMortise (holeFaults' meets-mortise), builtMortises;
 │   │                     the mesh/drawing/probe side: MortiseShape, mortiseShapes, mortisePrism (holePrism's form, caps pushed out by PRISM_EPS),
 │   │                     mortiseTouches, inMortiseAir (the mouth is air), mortiseInStock, shapeRegion, mortiseLines (a faulted one clipped to the
-│   │                     stock), onStock; mortises.test.ts, store.mortises.test.ts (store: links, removal, lean, level, round-tenon gates)
+│   │                     stock), onStock; hand authoring (spec §4): addedMortiseFaults(before, after, id) (the differential rule behind updateMortise and
+│   │                     panels/curveRefusal.ts' `mortiseRefusal`); mortises.test.ts, store.mortises.test.ts (store: links, removal, lean, level, round-tenon gates)
 │   ├── tenonJoints.ts    THE tenon joint (round tenons §5, invs 38, 39; the FIRST exception to "holes are ignored", dowelJoints.ts the second): seatedIn (builds, single bore, same diameter, boreAlongAxis,
 │   │                     enters by > TOUCH, a blind bottom not passed by the tip's FURTHEST point, tipFarthest — exported; a compound tip's
 │   │                     max(0, centre − r·hypot(k, rise)), inv 59), tenonJoints (every seated
@@ -1118,7 +1128,8 @@ src/
 │                     table (`Hardware | Count | Used by`, from `hardwareTotals`; no packs or prices; absent when the project has no hardware; `.plans-hardware` shares `.cutlist-hardware`'s table rules in styles.css, plus its header row);
 │                     Curves (the Curves section: "+ Add curve ▾" — Arch, Half-round notch, Bow, Rounded
 │                     corner, Rounded corners —; rows by derived kind; a Kind select (`curveAs`) whose options are judged ONLY while it has focus — never per render, every edit frame is one; refusalFor: half circle first, then an ADDED curve fault,
-│                     then a hole into the waste) — on curveRefusal.ts (Draft, Control, HALF_CIRCLE, pastHalfCircle, holeRefusal,
+│                     then a hole into the waste) — on curveRefusal.ts (Draft, Control, HALF_CIRCLE, pastHalfCircle, holeRefusal, mortiseRefusal (fu 735: a curve or profile edit that ADDS a mortise fault is refused, judged by `mortiseFaults`; wired at every
+│                     Curves and Profiles site, mortiseRefusal.test.tsx),
 │                     refusalFor, optionReason: shared with Profiles; b1: profileRefusal / profileFaultsBefore / curveEditRefusal — a curve edit
 │                     that ADDS a profile fault is refused naming the profile, `Too tight for the roundover — reduce the roundover first.`;
 │                     b2: an added stop-off reads `A stop on the roundover runs off the part — move it first.`);
