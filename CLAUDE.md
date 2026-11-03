@@ -31,11 +31,11 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `8257c75a`, bundle `index-DqsNdpG-.js`, CSS `index-BpAzAjZt.css`, SCHEMA 37** (apron tenons, fu 673, + copy
-  review fu 716; deployed 2026-11-02; earlier: `docs/rounds.md`). Rolling back to `5e5d88f7` is free.
+- **Production: `c772d815`, bundle `index-D1MZ1Ywc.js`, CSS `index-BpAzAjZt.css`, SCHEMA 37** (hand-placed M&T,
+  fu 712, 735, 737, 749; deployed 2026-11-03; earlier: `docs/rounds.md`). Rolling back to `8257c75a` is free.
 - **Rollback:** the nearest refusing boundary is `56116af9` (`index-FaAGWnSD.js`, schema 36) — it refuses every project saved at 37;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-03):** the Plans session (fu 654's half). Owed: apron and hand tenons by eye. Then the feature-sized list (ask first).
+- **NEXT (2026-11-03):** the Plans session (fu 654's half). Owed: tenons by eye; HT-R1–R20. Then the feature-sized list (ask first).
 - **The deployed commit always trails `HEAD`** (docs-only commits are not unreleased work; some rounds ship byte-identical
   bundles): check what a later commit touches before reading `git log` as a pending release.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).

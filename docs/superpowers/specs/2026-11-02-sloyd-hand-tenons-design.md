@@ -1,6 +1,6 @@
 # Hand-placed mortise and tenon (fu 712) — design
 
-Status: APPROVED 2026-11-02; built on branch `hand-tenons` (commits 789a0919..3d8dd57d, plus the records commits), merged to master 2026-11-03 (`a288ba08`), not yet deployed. Builder check taken 2026-11-02 (seven questions: five settled as my calls and marked, two ruled by the user — the grow, fu 735). The user chose this round ("Hand-placed M&T (fu 712)") and asked to skip the design
+Status: APPROVED 2026-11-02; built on branch `hand-tenons` (commits 789a0919..3d8dd57d, plus the records commits), merged to master 2026-11-03 (`a288ba08`), DEPLOYED 2026-11-03 as `c772d815` (`index-D1MZ1Ywc.js`) with fu 737 and 749. Builder check taken 2026-11-02 (seven questions: five settled as my calls and marked, two ruled by the user — the grow, fu 735). The user chose this round ("Hand-placed M&T (fu 712)") and asked to skip the design
 questions ("skip the questions"), so every decision below is **my call** unless quoted, with what it costs if wrong (§9).
 Production `8257c75a`, schema 37. **No schema change** (§6).
 

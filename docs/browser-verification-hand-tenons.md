@@ -1,6 +1,6 @@
 # Browser verification: hand-placed mortise and tenon (fu 712, 735)
 
-**Status: RUN 2026-11-03 on master `0ee7d005` (merge `a288ba08`, not deployed): 9/9 PASS**, two sub-cases left to the unit tests (check 7's kept-`clear` shrink, check 6's profile and hole variants); findings filed as fu 737 (copy) and fu 749 (Add tenon's readout on a leaning part). By eye still owed. Written 2026-11-03 with the records (Task 8).
+**Status: RUN 2026-11-03 on master `0ee7d005` (merge `a288ba08`; deployed 2026-11-03 as `c772d815`): 9/9 PASS**, two sub-cases left to the unit tests (check 7's kept-`clear` shrink, check 6's profile and hole variants); findings filed as fu 737 (copy) and fu 749 (Add tenon's readout on a leaning part). By eye still owed. Written 2026-11-03 with the records (Task 8).
 Run it against the dev server on `localhost:5199`, in the user's own Chrome over the MobaXterm tunnel, driven through claude-in-chrome with
 the user watching. Setup steps and state reads may go through the app's own module instances (`/src/store/store.ts?t=…`, as loaded by the
 page); the actions themselves are clicked in the panel. No paid call is needed. Test projects are LEFT in the dev profile (the user's
