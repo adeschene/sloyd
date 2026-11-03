@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Board, CutFrom, Dimension, Mortise, RectTenon } from '../document/document';
 import { acrossOf, displayNames, mm, worldParts } from '../document/document';
 import { useStore } from '../store/store';
+import { flatDocument } from '../document/tree';
+import { throughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
 import { mortiseFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon, mortiseClearance } from '../document/aprons';
@@ -10,7 +12,7 @@ import { snapToGrid } from '../document/geometry';
 import { endWord, faceOptionText } from '../document/holeText';
 import {
   ADD_MORTISE, ADD_TENON, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, mortiseFitText, mortiseKept, mortiseLine,
-  rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, rectTenonShoulders, tenonEndOption, tenonOffsetLabel,
+  rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
 } from '../document/rectTenonText';
 import { isMetric, type Units } from '../units/length';
 import { DimensionField } from './DimensionField';
@@ -90,6 +92,11 @@ function StoredTenon({ board, tenon, onRefused }: { board: Board; tenon: RectTen
   const removeRectTenon = useStore((s) => s.removeRectTenon);
   const mortiseToFitCheck = useStore((s) => s.mortiseToFitCheck);
   const mortiseToFit = useStore((s) => s.mortiseToFit);
+  // Where the tenon ends in a through mortise it is seated in (spec §7.3): this line and the Plans key only, never the cut list.
+  const relation = useMemo(() => {
+    const flat = flatDocument(doc);
+    return throughRelation(flat, flat.boards.findIndex((b) => b.id === board.id), tenon.id);
+  }, [doc, board.id, tenon.id]);
   const draft = draftOf(board, tenon);
   const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, { ...draft, ...patch }) ?? undefined;
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
@@ -112,7 +119,7 @@ function StoredTenon({ board, tenon, onRefused }: { board: Board; tenon: RectTen
   return (
     <div className="cut" role="group" aria-label={`Tenon at the length ${tenon.end} end`}>
       <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
-      <p className="field-note">{rectTenonLine(board, tenon, units)}</p>
+      <p className="field-note">{rectTenonLine(board, tenon, units)}{relation ? `, ${throughRelationText(relation, units)}` : ''}</p>
       <TenonFields draft={draft} units={units} onCommit={attempt} />
       <p className="field-note">{rectTenonShoulders(board, tenon, units)}</p>
       {kept.length > 0 && <p className="field-note" role="status">{rectTenonKept(kept)}</p>}

@@ -2,7 +2,7 @@ import type { BandType, Board, FlatDocument, Mortise, RectTenon } from './types'
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
 import { builtRectTenons, rectTenonCorners, sameRectTenon, shoulderPlane } from './rectTenons';
-import { mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 
@@ -67,12 +67,13 @@ const planeNormal = (b: Board, p0: P, p1: P, p3: P): V3 => {
  * 5. the shoulder plane IS the mortise's face plane: the normals parallel (1e-9), the shoulder's section centre within
  *    `TOUCH` of the face plane;
  * 6. `length ≤ depth + TOUCH` (both along the one axis: the tenon's every length line runs `length`, the mortise's every
- *    corner line `depth`).
+ *    corner line `depth`) — for a BLIND mortise only: a THROUGH mortise has no length condition (through-tenons spec §5), a
+ *    flush, proud or short tenon being engaged over its length either way (`throughRelation` says which).
  */
 export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes?: readonly BandType[]): boolean {
   if (a === b || a.id === b.id) return false;
   if (!builtRectTenons(a).some((x) => x === t || (x.id === t.id && sameRectTenon(x, t)))) return false;
-  if (t.length > mortiseDepth(b, m) + TOUCH) return false;
+  if (!isThrough(m) && t.length > mortiseDepth(b, m) + TOUCH) return false;
   if (mortiseFaults(b, m, bandTypes).length > 0) return false;
   const sh = rectTenonCorners(a, t);
   if (sh.length < 4) return false;
@@ -112,18 +113,23 @@ export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, ba
  * no mortise (one scan each).
  */
 export function mortiseJoints(doc: FlatDocument): MortiseJoint[] {
+  return mortiseJointsOf(doc.boards, doc.bandTypes);
+}
+
+/** `mortiseJoints` over the world parts and band types alone (the Plans sheet has no document, only its parts). */
+export function mortiseJointsOf(boards: readonly Board[], bandTypes?: readonly BandType[]): MortiseJoint[] {
   const out: MortiseJoint[] = [];
-  if (!doc.boards.some((b) => b.mortises !== undefined && b.mortises.length > 0)) return out;
+  if (!boards.some((b) => b.mortises !== undefined && b.mortises.length > 0)) return out;
   const taken = new Set<string>();
-  doc.boards.forEach((a, i) => {
+  boards.forEach((a, i) => {
     for (const t of builtRectTenons(a)) {
-      find: for (let j = 0; j < doc.boards.length; j += 1) {
+      find: for (let j = 0; j < boards.length; j += 1) {
         if (j === i) continue;
-        const b = doc.boards[j]!;
+        const b = boards[j]!;
         for (const m of mortisesOf(b)) {
           const key = `${j}\u0000${m.id}`;
           if (taken.has(key)) continue;
-          if (seatedInMortise(a, t, b, m, doc.bandTypes)) {
+          if (seatedInMortise(a, t, b, m, bandTypes)) {
             out.push({ tenonPart: i, tenon: t.id, mortisePart: j, mortise: m.id });
             taken.add(key);
             break find;
@@ -133,6 +139,30 @@ export function mortiseJoints(doc: FlatDocument): MortiseJoint[] {
     }
   });
   return out;
+}
+
+/** How a seated tenon stands in a THROUGH mortise (through-tenons spec §5, §7.3): `flush` with the far face within `TOUCH`,
+ *  else `proud` or `short` by `|length − mortiseDepth|` along the axis. */
+export type ThroughRelation = { kind: 'flush' } | { kind: 'proud' | 'short'; by: number };
+
+/** The relation of every tenon seated in a through mortise of `boards`, keyed `<board index>\0<tenon id>`. */
+export function throughRelations(boards: readonly Board[], bandTypes?: readonly BandType[]): Map<string, ThroughRelation> {
+  const out = new Map<string, ThroughRelation>();
+  for (const j of mortiseJointsOf(boards, bandTypes)) {
+    const t = boards[j.tenonPart]!.rectTenons?.find((x) => x.id === j.tenon);
+    const b = boards[j.mortisePart]!;
+    const m = mortisesOf(b).find((x) => x.id === j.mortise);
+    if (!t || !m || !isThrough(m)) continue;
+    const by = Math.abs(t.length - mortiseDepth(b, m));
+    out.set(`${j.tenonPart}\u0000${t.id}`, by <= TOUCH ? { kind: 'flush' } : { kind: t.length > mortiseDepth(b, m) ? 'proud' : 'short', by });
+  }
+  return out;
+}
+
+/** Tenon `tenonId` of `doc.boards[boardIndex]` against the far face of the through mortise it is seated in; null unless it is
+ *  SEATED (`mortiseJoints`) in a THROUGH mortise (a blind seat, an unseated or unknown tenon: null). */
+export function throughRelation(doc: FlatDocument, boardIndex: number, tenonId: string): ThroughRelation | null {
+  return throughRelations(doc.boards, doc.bandTypes).get(`${boardIndex}\u0000${tenonId}`) ?? null;
 }
 
 /**

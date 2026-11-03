@@ -334,3 +334,24 @@ describe('copy review fu 737 and fu 749', () => {
   });
 });
 
+
+describe('the relation words (through-tenons spec §7.3)', () => {
+  const trestle = (len: number) => {
+    const m: Mortise = { id: 'm', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 11.5, acrossFrom: 'min', inset: 0.75, long: 0.5, short: 0.5, through: true };
+    const t: RectTenon = { id: 't0', end: 'min', length: len, width: 0.5, widthFrom: 'min', widthInset: 1.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.125 };
+    const post = createBoard({ id: 'a', name: 'Post A', posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [-6.75, 0, -0.75], mortises: [m] });
+    const rail = createBoard({ id: 'r', name: 'Rail', posture: 'on-edge', rotation: 0, length: 10.5 + len, width: 3, thickness: 0.75, position: [-5.25 - len, 10, -0.375], rectTenons: [t] });
+    return { boards: [post, rail], tenon: t };
+  };
+  it('the Properties tenon line ends with proud/flush/short for a seated through tenon, and the cut list line does not', () => {
+    const { boards, tenon: t } = trestle(1.75);
+    openAll(boards, 'r');
+    const line = rectTenonLine(world('r'), t, IMPERIAL);
+    expect(screen.getByText(`${line}, proud 1/4"`)).toBeInTheDocument();
+  });
+  it('a tenon seated in no through mortise keeps the plain line', () => {
+    const b = part({ rectTenons: [tenon] });
+    open(b);
+    expect(screen.getByText(rectTenonLine(b, tenon, IMPERIAL))).toBeInTheDocument();
+  });
+});

@@ -3,6 +3,7 @@ import { endCutOf } from './roundTenons';
 import { faultOfKey, rectTenonClearHits, rectTenonFaults, type RectTenonFault } from './rectTenons';
 import { mortiseFaults, type MortiseFault } from './mortises';
 import { acrossOf } from './holes';
+import type { ThroughRelation } from './mortiseJoints';
 import { edgeName, endWord, holeFaceText, tiltText } from './holeText';
 import { formatLength, type Units } from '../units/length';
 
@@ -108,7 +109,15 @@ export function mortiseText(m: Mortise, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const across = acrossOf(m);
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
-  return `Mortise ${f(m.short)} × ${f(m.long)} × ${m.through ? 'through' : `${f(m.depth ?? 0)} deep`} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}`;
+  const size = m.through ? `${f(m.short)} × ${f(m.long)}, through` : `${f(m.short)} × ${f(m.long)} × ${f(m.depth ?? 0)} deep`;
+  return `Mortise ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}`;
+}
+
+/** Where a tenon seated in a THROUGH mortise ends against the far face (through-tenons spec §7.3; new copy, to the copy-review
+ *  follow-up): `flush`, `proud <by>` or `<by> short of the far face`. Printed only where ONE part is described (the Properties
+ *  tenon line and the Plans key), never on the cut list. */
+export function throughRelationText(r: ThroughRelation, units: Units): string {
+  return r.kind === 'flush' ? 'flush' : r.kind === 'proud' ? `proud ${formatLength(r.by, units)}` : `${formatLength(r.by, units)} short of the far face`;
 }
 
 /** One mortise as a bench line, judged with the document's band types (an edged face is its finished size). */

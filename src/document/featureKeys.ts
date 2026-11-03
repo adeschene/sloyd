@@ -18,7 +18,8 @@ import { holeLengthText } from './holeText';
 import { tenonFaults } from './roundTenons';
 import { rectTenonFaults } from './rectTenons';
 import { mortiseFaults } from './mortises';
-import { rectTenonText, mortiseText } from './rectTenonText';
+import { rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
+import type { ThroughRelation } from './mortiseJoints';
 import { dovetailFaults } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { slopeText, tailWord } from './dovetailText';
@@ -179,7 +180,7 @@ const jointFeature = (b: Board, kind: FeatureKind, id: string, text: string, fau
  * the odd finger only when the set has one — `oddEnd`, never a comparison of recognised numbers (inv 61); true face-on). No
  * role or position words, so a corner's two parts print one string and share a letter.
  */
-function jointFeatures(b: Board, units: Units): PartFeature[] {
+function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) => ThroughRelation | null | undefined): PartFeature[] {
   const f = (n: number) => formatLength(n, units);
   const out: PartFeature[] = [];
   for (const t of b.tenons ?? []) {
@@ -188,7 +189,8 @@ function jointFeatures(b: Board, units: Units): PartFeature[] {
   }
   // Rectangular tenons share the round tenons' tag kind AND id scope (one `takeId` set per board), so a key never collides.
   for (const t of b.rectTenons ?? []) {
-    out.push(jointFeature(b, 'tenon', t.id, rectTenonText(b, t, units), rectTenonFaults(b, t).length > 0, null, axisOf(b, 'length')));
+    const rel = relationOf?.(t.id);
+    out.push(jointFeature(b, 'tenon', t.id, rectTenonText(b, t, units) + (rel ? `, ${throughRelationText(rel, units)}` : ''), rectTenonFaults(b, t).length > 0, null, axisOf(b, 'length')));
   }
   for (const d of dovetailsOf(b)) {
     const lipped = d.lap !== undefined && d.lip !== undefined;
@@ -206,9 +208,10 @@ function jointFeatures(b: Board, units: Units): PartFeature[] {
   return out;
 }
 
-export function partFeatures(b: Board, units: Units, bandTypes: readonly BandType[] = []): PartFeature[] {
+export function partFeatures(b: Board, units: Units, bandTypes: readonly BandType[] = [],
+  relationOf?: (tenonId: string) => ThroughRelation | null | undefined): PartFeature[] {
   const bands = bandFeatures(b, units, bandTypes);
-  const joints = jointFeatures(b, units);
+  const joints = jointFeatures(b, units, relationOf);
   b = geometryBoard(b);
   const out: PartFeature[] = [];
   const push = (kind: FeatureKind, ids: string[], text: string, faulted: boolean, trueAxis: Vec3 | null, trueNormal: Vec3 | null) => {
