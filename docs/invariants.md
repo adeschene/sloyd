@@ -3083,3 +3083,99 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       two lists); Level the ends refuses a through mortise's length change unconditionally (conservative, spec §8); `resizeEnd` rebases the
       entry and the exit follows the stock; joinery, Repair and stretch refuse as for any rect tenon or mortise; a lean refuses. `lineFaces` reads only
       `inMortiseAir`, closed at both caps (TT-R2). Rollback: a 37 build refuses a 38 file (the gate). Hygiene and the rest of the residue: fu 750–757.
+    - **Haunched tenons (schema 38, folded into chunk 1's bump; chunk 2 of spec `2026-11-03-sloyd-through-haunched-tenons-design.md` and its
+      *Amended (build)* block TT-R10–R17; fu 709 closed for SQUARE haunches; PROHIBITIONS below).** A haunch is a short extra piece of
+      shoulder wood left at ONE width edge of a rect tenon, and the step its mortise needs to take it.
+      **On `RectTenon`:** `haunchFrom: CutFrom` (the WIDTH side of the part it stands toward), `haunchInset` (>= 0, the distance from that
+      side's face of the PART, not the tenon's, to the haunch's outer face: **0 is a real value, a haunch to the edge**, and a width
+      resize keeps it AT the edge), `haunchLength` (> 0, from the shoulder toward the tip, its far end parallel to the shoulder). ALL THREE
+      or none (a partial or malformed group is a malformed entry and DROPPED on load; none is stored as `undefined`, `0` or `false`);
+      `hasHaunch` the one test, `RECT_TENON_FIELDS` carries all three (inv 40). Mirrors: along the width `haunchFrom` flips with
+      `widthFrom` (inset and length are side-relative and stay); exact `lower…` inverses. **The strip is `haunchHalfSpaces(b, t)`**
+      (`rectTenons.ts`, six half-spaces: the shoulder, the haunch's end, the tenon's width face and the outer face on `haunchFrom`'s side, the
+      tenon's two thickness faces; null without a haunch or a tip): the stock BESIDE the tenon, kept as wood. `sectionOf` (exported) is the
+      tenon's `[lo, hi]` across width and thickness. `rectTenonWaste` treats the strip as wood, `buildBodies` adds ONE convex piece (the strip
+      clipped by shoulder and haunch-end planes, from the end's side body, already clipped by any end miter), and `geometryKey` /
+      `boardUVSignature`'s `rt:` term take the three fields (a haunch-free tenon keeps its key string). **The `'haunch'` fault**
+      (`rectTenonFaults`, after `wedges`, before `clear`; CONSERVATIVE): the group partial or malformed, `haunchLength >= length`, an inset
+      not finite or negative, a haunch no wider than zero (the tenon's shoulder on that side less `haunchInset`), or a corner of the haunch's
+      end outside the stock (a steep end miter, judged at the four corners). A faulted tenon builds NOTHING (as before); an edit is refused
+      only when it ADDS a fault, so **a tenon Length SHRINK that would put `haunchLength` at or past the new length adds a `haunch` fault and
+      is refused**. The zero-shoulder rule (AT-SD6) is UNCHANGED for the tenon: a haunch to the edge is the one place wood meets a part face
+      in the shoulder zone. `clear` widens to the strip. The strip's corners are NOT in `rectTenonCorners` / `onRectTenonSurface` (fewer
+      snaps, never a wrong one; fu 762).
+      **On `Mortise`:** `haunchSide: CutFrom` (which end of the frame's `long` edge the step extends, FLAG-RELATIVE like the twist's sign:
+      `max` is the `+long` end; mirrors never flip it, because `long` is itself flag-relative, pinned by a WORLD test on `chiralPart`),
+      `haunchLong` (> 0, how far past the section's long end), `haunchDepth` (> 0, along the axis from the entry face; the step is blind even
+      in a through mortise). ALL THREE or none (`hasStep`); `MORTISE_FIELDS` carries them (inv 40). **`stepCentre(b, m)` is the step piece's
+      reference point: the CENTROID of its 8 corners** (its mouth slid onto the entry face, its bottom parallel to the face, as the main
+      piece's; TT-R14); it PINS the flag convention and the joint reads it. **The step piece exists only when `stepUsable`** (the group present,
+      finite and positive, and `haunchDepth` strictly less than `mortiseDepth`: TT-R10): ONE predicate for every reader; a step failing it is
+      a kept `size` fault and is nowhere else (not judged, not in the box or the hulls, not air, not drawn). A through mortise's step that
+      would reach the far face is therefore a `size` fault, never clamped (TT-R13).
+      **A stepped mortise is TWO convex pieces** (the headed-bore precedent, inv 50): the main prism and the step prism (the same short edge,
+      `haunchLong` past the main section's long end, `haunchDepth` deep). `mortiseFaults` judges each PIECE (`size`, `tilt` on the one axis,
+      `off-flat` at its mouth, `breaks-out`, `meets` against other mortises and holes; the two pieces of one mortise never meet each other),
+      reporting the kinds once. **THE ONE EXEMPTION: the step piece may break out through the receiver's END and nowhere else.** The end is
+      that of the stock dimension the step's long direction points NEAREST to (`stepToward`, `stepEnd`: square, or its ONE end miter,
+      `endCutOf`'s rule); every other corner past a limit is `breaks-out`. **The exemption covers the step's two mouth tests in `off-flat`
+      too** (a step-mouth corner past the entry face's edge AT that end, or on that end's miter's removed side, is not `off-flat`; without it
+      `off-flat` would fault every pocket that runs out the end and the exemption would never change a result), and **a pocket that
+      OVERSHOOTS the end** (the apron's top above the leg's top) is legal under it. The main piece gets NO exemption. TT-R11: the lateral
+      faults of a step that overshoots are over-reported (CONSERVATIVE, never under-reported). A bore meeting either piece is
+      `meets-mortise`, per piece. **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from
+      `off-flat`'s mouth tests.**
+      **Geometry (invs 15, 16, 47, 48, 50, 51):** the mortise is still NOT in the bodies. Every hole-like reader takes both pieces: the mesh
+      (`grainTiling.ts`: a pocket with a step, WATERTIGHT; `mortiseWatertight.test.ts`), caps (each piece subtracted), probes (both pieces
+      are air to `stockProbe`), snap points (both mouths' corners and centres), the Plans drawing (`holeDrawing.ts`) and the memo keys (the
+      mortise's `rt:` term takes `through` and the three step fields; a step-free mortise keeps its string). **`mouthRing(s)` is the whole
+      opening on the entry face as ONE quadrilateral** (the main mouth itself on a step-free mortise; a stepped one's main far corners and the
+      step's outer ones, the shared corners lying on the ring's edges and NOT vertices). **`stepRoles(s, trimmed)` names the step's corners by
+      ROLE per short side** (F, J, Fb, Jb, K, X, Xb), the one source for the mesh and the lines. **`mortiseLines(...).step`** draws the step's
+      own edges; the step's inner edge, where the two mouths meet on a shared edge, is NOT drawn (a line sits on a feature that is actually
+      drawn, inv 16).
+      **A step that runs out through the end (`MortiseShape.haunch.end`, a fault-free step crossing the end plane) is TRIMMED onto the end
+      and drawn EXACTLY to the trim, never clipped as a faulted one is** (`stepTrim`, `mortiseDrawState(b, s, bandTypes?)`: `clean`
+      whole, `runsOut` trimmed, computed ONCE per mortise). **The run-out slot's edges are CLIPPED: `bodies.ts` `withoutRunOutSlots`** takes
+      the part of each body edge segment lying inside a run-out step's prism (`stepPrism`, closed) OUT of `boardEdges`, so the viewport's lines
+      and the Plans drawing alike show no stock edge across the air of the slot (inv 16: no line in air; Task 3 review, the user's ruling
+      to close it in this chunk, TT-R12). A part with no run-out step gets the SAME array (no cost); a PARTIAL run-out (the end plane crossing
+      the step's outer face diagonally, `stepTrim` null) still draws the stock edge across the notch, partly in air: recorded, fu 761.
+      **The joint (condition 7 of `seatedInMortise`, BOTH OR NEITHER):** a haunched tenon is seated only in a stepped mortise and a stepped
+      mortise seats only a haunched tenon. For a haunched pair: the section pairing is `width ↔ long` only (a haunch extends the tenon's
+      width, so it extends the mortise's long edge; the turned pairing seats no haunched pair; pinned by a FAULT-FREE turned fixture, since a faulted mortise would seat nothing and hide the rule); the strip on the step's WORLD side (the strip's world centre on the `stepCentre` side of the axis); its world width equal to
+      `haunchLong` to 1e-9; `haunchLength <= haunchDepth + TOUCH`. Removing a haunch from one side unseats the joint until the other is
+      refitted: loud in the check. **A seated tenon's wood, the strip included, is excluded from overlap against its mortise's part only**
+      (`withoutRunOutSlots`' sibling `withoutRectTenon`, the strip added); a built tenon's wood is never a contact.
+      **Mortise to fit and `mortiseFor` plan the step** (one solver for the apron and Mortise to fit): a haunched tenon FORCES the
+      `width ↔ long` pairing (HT-R8's twist-based choice yields to it; a flat rail whose width runs across the post's face, or a twist
+      that is not finite, refuses in the existing words, never a plain mortise), `haunchLong` the strip's world width, `haunchSide` its
+      side, `haunchDepth = haunchLength + c` (the clearance `c` the main depth leaves); a through-planned haunched tenon reaching the far
+      face is refused by the step's `size` rule. A receiver mortise at the planned place differing only in its step refuses
+      `MORTISE_FIT_STEP_CHANGED` (`stepTwin`, a haunch added to or removed from the tenon after the fit), never as meeting another
+      mortise. **Add apron's `Haunched` (OFF by default; off keeps today's output byte for byte)** gives each apron tenon a haunch toward
+      world-UP, `haunchInset` 0 (to the apron's top), `haunchLength` a third of the tenon's length rounded down (at least one grid step)
+      (`haunchStrip`), and each leg's mortise the step; on a leg flush with the apron's top the pocket leaves through the leg's top (the
+      exemption's reason). **Fit the apron again KEEPS the haunch** (every stored tenon field, `keep.tenons`) and re-steps each mortise
+      through the SAME solver; where it cannot keep the haunch (a different mortise is in the way, or none can take it) it refuses
+      `apronHaunchUnkept` naming the leg, and where a leg is turned so far that no mortise can take the strip's width `apronHaunchAngle`,
+      never a plain mortise (TT-R15: the angle branch is untested, unreachable on an accepted leg posture, fu 763). A mortise with a tilt
+      past the bound keeps `apronMortiseTooSteep` (its sentence), not the haunch refusal.
+      **Authoring:** the Tenons section's **Haunch select starts at `None`** (TT-R16: a new tenon is unhaunched, so Add tenon's output stays
+      byte for byte; choosing a side fills `haunchInset` 0 and a `haunchLength` of a third of the tenon's length rounded down, at least one
+      grid step; the side options are `Toward <the width face on min | max>` in Holes' face words, the default side (`defaultHaunchSide`, which reads the WORLD part's frame) first, with `Tenon haunch length` and `Tenon haunch stops short` fields; a stored tenon's
+      edit keeps the group all-or-none (`withHaunchDefaults`) and reads the store's refusal in its field. **Hand mortises are square and
+      carry no step** (a step, like a slope or a twist, comes only from a planner and is kept by every edit). **Level the ends** CARRIES a
+      stepped mortise but REFUSES (`LEVEL_CUTS_MORTISE`, conservative) when the step reaches an end (it leaves the stock there:
+      `stepInStock`) or lies within the deepest level cut of an end, measured from the NEW end face (`stepLengthRange`); TT-R17: the
+      `!stepInStock` clause is not separately mutatable (the cut-reach clause covers every fixture) and an END-FACE stepped mortise
+      depends on `eF` rounding (fu 764). **`resizeEnd` / `rebaseMortises`** keep a step with its mortise (the pocket rebases with it), and a
+      grow keeps a tenon's haunch from the shoulder (fixed in the world). Stretch, joinery, Repair, Refine, box joints, dovetails and
+      the cam joint refuse or keep exactly as for any rect tenon or mortise; a lean on a rect-tenoned part refuses. **Cut list, Properties
+      and the Plans key** (`rectTenonText.ts`): the tenon line `…, haunched <x> long to <edge>` / `…, stopping <x> short of <edge>`, the mortise line
+      `…, stepped <x> more at <edge>, <depth> deep`, Mortise to fit's readout the same, the fault copy for `'haunch'`. The haunch is NOT a
+      part and adds nothing to Buying; weight counts the strip's wood (inv 63, from the bodies). Generate's schema is byte for byte the same.
+      **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a
+      haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.** Rollback: a 37 build refuses a 38
+      file (the gate; `docs/versioning.md`); a build without haunches would drop the haunch fields silently and the joint would still seat
+      (both lost alike), which is why chunks 1 and 2 ship as ONE schema 38. Residue: fu 758–765.

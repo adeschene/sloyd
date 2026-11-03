@@ -93,7 +93,7 @@ src/
 │   │                     stretcherReadout / stretcherStale (the rung's readout, formatLength with the document's units; the gap rounded UP,
 │   │                     ceilToTick, under "up to"), the
 │   │                     section's heading, fields and buttons; STRETCHER_NOT_A_STRETCHER (internal, ruling T4b)
-│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66; `TenonKeep.depths: number | 'through'` keeps a through mortise's kind and a tenon's kerfs, through-tenons chunk 1; `TenonApronOptions.haunched` gives each tenon a world-UP haunch (inset 0, a third of the length) and each mortise the step via `mortiseFor`'s `haunch`, Fit again re-steps a kept haunch or refuses with `apronHaunchUnkept`, haunched tenons chunk 2), the ONE planner, no → units edge (a TYPE-only `Units`;
+│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66; `TenonKeep.depths: number | 'through'` keeps a through mortise's kind and a tenon's kerfs, through-tenons chunk 1; `TenonApronOptions.haunched` gives each tenon a world-UP haunch (inset 0, a third of the length) and each mortise the step via `mortiseFor`'s `haunch`, Fit again re-steps a kept haunch or refuses with `apronHaunchUnkept` / `apronHaunchAngle`, haunched tenons chunk 2; `haunchStrip` reads a stored haunched tenon as `mortiseFor` takes it: `dir` world up or down along the apron's vertical width edge toward `haunchFrom`'s side, `width` from the section's edge out to `haunchInset` from the part's face there, `depth` the haunch's length plus the clearance), the ONE planner, no → units edge (a TYPE-only `Units`;
 │   │                     its sentences come from apronText.ts); deterministic apart from the ids it mints (nextId): apronFrame (the run through
 │   │                     rungLine at y_m, each end cut ON the leg's entry face plane taken into the apron's frame — a single-slope end miter, `across`
 │   │                     when the leg cants across it, none on a square end —, the long-point length EXACT; out of reach / not square / out of reach
@@ -129,7 +129,7 @@ src/
 │   │                     offset sides differ; else apronClosureDisagrees); backstops mortiseFaults / rectTenonFaults; aprons.test.ts
 │   ├── apronTenonsFixture.ts TEST-ONLY (never import it from a module): the square stool with four tenoned aprons at the defaults
 │   │                     (tenonStoolDocument; STOOL_TENONS; applyApronPlan, the store's write; addTenonApron; pairNamed)
-│   ├── apronText.ts      THE aprons words (→ units: it produces strings), verbatim: the refusals (APRON_SIZE_POSITIVE, APRON_NOT_SQUARE,
+│   ├── apronText.ts      THE aprons words (→ units: it produces strings), verbatim (haunched tenons chunk 2: `haunched` in `APRON_FIELDS`, `apronHaunchUnkept`, `apronHaunchAngle`, `apronTenonWords('haunch')`): the refusals (APRON_SIZE_POSITIVE, APRON_NOT_SQUARE,
 │   │                     apronMirrored, APRON_TOO_FEW, apronLegBoreFaulted, apronBoreFaulted, apronTooSteep, apronEndTooSteep, apronTaken, apronDifferentHoles, apronClosureDisagrees,
 │   │                     apronTurned, apronAmbiguous; the tenon branch's APRON_TENON_SIZE_POSITIVE, APRON_TENON_OFFSET_RANGE, apronMortiseFaulted,
 │   │                     apronMortiseTooSteep, apronTenonFaulted, apronDifferentMortise with apronMortiseWords / apronTenonWords), apronLinkNote,
@@ -307,7 +307,7 @@ src/
 │   │                     the one rebase home; a shrink driving a station or inset negative is refused through `storableMortise`) and refuses with a
 │   │                     typed `EndCutIntoError` (growForTenon catches it by type, never by sentence); stretchPart calls the last three ONE FEATURE AT A TIME on a one-feature
 │   │                     copy (near → the far end, far → the fixed end, inv 64) — never `resizeEnd` itself (inv 64's prohibition)
-│   ├── levelEnds.ts      Level the ends (splayed legs §5, inv 57): levelPlan (two end miters along seamFree's face — on a SQUARE-SET
+│   ├── levelEnds.ts      Level the ends (splayed legs §5, inv 57; haunched tenons chunk 2: a stepped mortise whose step reaches an end or lies within the deepest level cut of an end, measured from the NEW end face, refuses `LEVEL_CUTS_MORTISE`, via `stepInStock` / `stepLengthRange`; fu 764): levelPlan (two end miters along seamFree's face — on a SQUARE-SET
 │   │                     lean, inv 59, one compound miter per end along the larger slope, ties width, `across` the rest, its line
 │   │                     through the through centre; dirOf: a dimension's world direction signed by `reversed` —, each end's
 │   │                     length change rounded UP to the grid, top through R — the recognised top cut on the axis, else the pivot),
@@ -402,7 +402,8 @@ src/
 │   │                     its ONE end miter's kept half-space — moved `length` back; null with no tip), tenonHalfSpaces, rectTenonFaults (THE
 │   │                     decider: size — strict both sides —, end, length, clear through roundTenons' featuresMeeting), builtRectTenons (THE list
 │   │                     that builds, judged on profileView, memoised per board object, frozen), onRectTenonSurface (the drawing tag, by geometry,
-│   │                     ruling R2), rectTenonWaste (stockProbe's air: the waste and a built tenon's kerfs), rectTenonCorners (snap points); bodies.ts' last step builds it (inv 48);
+│   │                     ruling R2), rectTenonWaste (stockProbe's air: the waste and a built tenon's kerfs, a haunch strip as wood), rectTenonCorners (snap points; the strip's corners are not, fu 762); bodies.ts' last step builds it (inv 48);
+│   │                     haunched tenons chunk 2 (inv 67, schema 38): `hasHaunch` (the group is all-or-none, `haunchFrom` tells), `sectionOf` (EXPORTED: the tenon's `[lo, hi]` across width and thickness, each placed by side flag and inset), `haunchHalfSpaces` (the strip: six half-spaces — shoulder, haunch end, the tenon's width face and the outer face `haunchInset` in from the PART's face on `haunchFrom`'s side, the two thickness faces; null without a haunch or a tip), the `'haunch'` fault (`haunchFault`, after `wedges`, before `clear`), `mirrorRectTenons` flipping `haunchFrom` with `widthFrom`;
 │   │                     rectTenons.test.ts; hand authoring (spec §3): tenonOffset / tenonPlace (a SIGNED offset toward the max face ↔ a side flag
 │   │                     plus inset, exact round trip on dyadic values), addedRectTenonFaults (an add refuses any fault, an edit only an ADDED
 │   │                     one, by faultOfKey), rectTenonClearHits
@@ -410,7 +411,7 @@ src/
 │   │                     edge; the two refusals' lengths are formatted in rectTenonText.ts): finds the receiver by the shoulder plane's NORMAL (a mitred shoulder on a raked leg) with kept wood TOUCH past the shoulder toward the tip (a proud tip needs no stock), plans THROUGH first for D then through (L ≥ D − TOUCH) / blind (L + c < D) / BETWEEN refusal, a wedged tenon refusing blind, plans through aprons.ts'
 │   │                     `mortiseFor` in BOTH section pairings (width edge first; the thickness edge as `up` when the width edge gives a non-finite or
 │   │                     larger-magnitude twist, a tie takes the width edge), searches the receiver's KEPT wood for the face, and refuses unless
-│   │                     `seatedInMortise` holds (legRefusal with Mortise to fit's own container/mirror sentences, `MORTISE_FIT_*`; a shallower twin of the planned mortise refuses `MORTISE_FIT_SHALLOW`, a blind one at a planned through one's place `MORTISE_FIT_NOW_THROUGH`); FitPlan; the store's `mortiseToFitCheck` runs it plus the store gates, `mortiseToFit` edits; mortiseFit.test.ts
+│   │                     `seatedInMortise` holds (legRefusal with Mortise to fit's own container/mirror sentences, `MORTISE_FIT_*`; a shallower twin of the planned mortise refuses `MORTISE_FIT_SHALLOW`, a blind one at a planned through one's place `MORTISE_FIT_NOW_THROUGH`; haunched tenons chunk 2: a haunched tenon FORCES the `width ↔ long` pairing and plans the step through `mortiseFor`'s `haunch`, `stepTwin` (a mortise at the planned place differing only in its step: `MORTISE_FIT_STEP_CHANGED`)); FitPlan; the store's `mortiseToFitCheck` runs it plus the store gates, `mortiseToFit` edits; mortiseFit.test.ts
 │   ├── tenonGrow.ts      growForTenon (hand-placed tenons spec §3.1): Add tenon's and a tenon edit's grow — resizeEnd at the tenoned end
 │   │                     (shoulder on the old end, exact; the end's miter kept, so it moves out as the tip), every Shape user grown at its
 │   │                     own end with the list mirrored through sideAt/mirrorDim, writeBackParts (keepWorld), the link post-condition;
@@ -421,9 +422,10 @@ src/
 │   │                     flag-relative σ and the stored twist), insideMortise, mortiseRegion, mortiseFaults (THE decider: size, tilt, off-flat —
 │   │                     the PRISM's box against cuts, zones, curves and profiles; bands with or without `bandTypes` (bandsMeet) —, breaks-out,
 │   │                     meets — hullsMeet against other prisms and holes' boreHull), boreMeetsMortise (holeFaults' meets-mortise), builtMortises;
+│   │                     the step (haunched tenons chunk 2, inv 67; a second convex piece): `hasStep` (the group is all-or-none, `haunchSide` tells), `stepUsable` (THE existence predicate: group present, finite, positive and `haunchDepth` short of `mortiseDepth`; a failing step is a kept `size` fault and nowhere else), `stepCentre` (the centroid of the step piece's 8 corners; PINS `haunchSide`'s flag convention), `stepToward` (the stock side the long step points nearest to; the text and the exemption read the same answer), `stepEnd` / `stepTrim` / `stepInStock` / `stepLengthRange` (the receiver's end the step may run out through, the trim onto it, whether it stays inside, its extent along the length for Level the ends), the per-piece `piecesHulls` and faults with the ONE exemption;
 │   │                     the mesh/drawing/probe side: MortiseShape, mortiseShapes, mortisePrism (holePrism's form, caps pushed out by PRISM_EPS),
 │   │                     mortiseTouches, inMortiseAir (the mouth is air), mortiseInStock, shapeRegion, mortiseLines (a faulted one clipped to the
-│   │                     stock), onStock; hand authoring (spec §4): addedMortiseFaults(before, after, id) (the differential rule behind updateMortise and
+│   │                     stock; `.step` the step's own edges, its inner edge undrawn), `mortiseDrawState` (`clean` / `runsOut`, the faults computed ONCE), `stepRoles` (the step's corners by ROLE per short side), `mouthRing` (the whole opening on the entry face as ONE quad, memoised), `stepPrism` (the step piece's half-spaces; `withoutRunOutSlots` clips by it), onStock; hand authoring (spec §4): addedMortiseFaults(before, after, id) (the differential rule behind updateMortise and
 │   │                     panels/curveRefusal.ts' `mortiseRefusal`); mortises.test.ts, store.mortises.test.ts (store: links, removal, lean, level, round-tenon gates)
 │   ├── tenonJoints.ts    THE tenon joint (round tenons §5, invs 38, 39; the FIRST exception to "holes are ignored", dowelJoints.ts the second): seatedIn (builds, single bore, same diameter, boreAlongAxis,
 │   │                     enters by > TOUCH, a blind bottom not passed by the tip's FURTHEST point, tipFarthest — exported; a compound tip's
@@ -433,7 +435,7 @@ src/
 │   │                     half-space: the overlap waiver and checkedLevelFaces), tenonMeetsBore (the overlap's mismatch hint)
 │   ├── mortiseJoints.ts  THE mortise joint (apron tenons spec §5.1, invs 38, 39, 67; the THIRD exception to "holes are ignored"), in
 │   │                     the WORLD: seatedInMortise (built, fault-free with the band types, a DIRECTED parallel axis, edges parallel and sizes
-│   │                     equal in either pairing at 1e-9, centre line and shoulder plane within TOUCH, length ≤ depth + TOUCH for a BLIND mortise only; a THROUGH one has no length condition; condition 7, the haunch BOTH or NEITHER: width ↔ long only, the strip on the step's WORLD side (`stepCentre`), its world width = `haunchLong` at 1e-9, `haunchLength ≤ haunchDepth + TOUCH`),
+│   │                     equal in either pairing at 1e-9, centre line and shoulder plane within TOUCH, length ≤ depth + TOUCH for a BLIND mortise only; a THROUGH one has no length condition; condition 7 (`haunchSeated`), the haunch BOTH or NEITHER: width ↔ long only, the strip on the step's WORLD side (`stepCentre`), its world width = `haunchLong` at 1e-9, `haunchLength ≤ haunchDepth + TOUCH`),
 │   │                     throughRelation / throughRelations / relationKey (THE lookup key) (flush, proud or short by |length − mortiseDepth|; Properties tenon line and Plans key only, never the cut list), planRelations (the Plans key's lookup, from the WHOLE document's world parts mapped back to the stored tenon; none unless every definition copy / Shape user agrees), mortiseJointsOf (the joints over parts + band types, for a caller with no document), mortiseJoints
 │   │                     (world order, one joint per tenon and per mortise; `[]` with no mortise), withoutRectTenon (world bodies clipped to the
 │   │                     shoulder's kept side: the overlap waiver); mortiseJoints.test.ts (posts and a raked pair; mortiseFor-derived mortises)
@@ -506,11 +508,11 @@ src/
 │   │                     (THE shoulder number, bench line and Properties readout), TENON_END_TAKEN / TENON_END_FIXED /
 │   │                     TENON_SIZE_POSITIVE (the store's non-fault refusals, ruling T8b), tenonStale, legTenonFaulted
 │   ├── rectTenonText.ts  THE rectangular tenon and mortise words (→ units): rectTenonLine / mortiseLine (the bench lines; a faulted one's
-│   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), throughRelationText (the relation words: Properties tenon line and Plans key only), the fault copy;
+│   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), throughRelationText (the relation words: Properties tenon line and Plans key only), the fault copy (the `'haunch'` sentence), the haunch / step words in `rectTenonLine`, `mortiseText`, `mortiseFitText` (`stepToward`'s edge), `MORTISE_FIT_STEP_CHANGED`, the Haunch select's `HAUNCH_NONE` / `haunchOption`;
 │   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
 │   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
 │   ├── holeDrawing.ts    mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
-│   │                     visibleOnly a clean mortise's mouth only; the band types passed) and
+│   │                     visibleOnly a clean mortise's mouth only; the band types passed; a stepped mortise's step lines, a run-out step drawn to its trim via `mortiseDrawState`) and
 │   │                     holeDrawingSegments: one part's hole lines for the Plans sheet (inv 50), world space — every rim as a
 │   │                     an entering bore's mouth rim on the cut plane (cutMouthLines: the slid ellipse, one segment edge-on; aprons inv 50)
 │   │                     Headed rows: the head rim (R) and the step or cone-to-bore rim (r), stepped or tapered side silhouettes via holePieces; visibleOnly keeps a clean headed hole's mouth rim only (fu 570)
@@ -684,7 +686,7 @@ src/
 │   │                     order; the shorter values list first, antisymmetric)
 │   ├── taperWorld.ts     Dir/WorldTaper: design tapers in world words; dirToLocal/localToDir (inv 44), worldTapers
 │   │                     (stored → design form, structural standard form), taperCutsFor (design → taperCuts, §2.2 rules)
-│   ├── bodies.ts         boardBodies (pocket cells clipped by angle cuts), bodyEdges, boardEdges (inv 16); the geometry key
+│   ├── bodies.ts         boardBodies (pocket cells clipped by angle cuts), bodyEdges, boardEdges (inv 16; `withoutRunOutSlots` takes the part of each body edge inside a run-out step's prism out of a mortised part's edges, the SAME array without one; haunched tenons chunk 2); a haunch strip is ONE extra convex body (inv 48); the geometry key
 │   │                     carries each angle cut's and hole row's ID because a clipped face names its cut (`BodyFace.cut`) and
 │   │                     `bodyMesh` looks it up by id;
 │   │                     partGeometry: THE cached reader of both, plus the frozen `holes` (shared, frozen; see per-file rules);
@@ -995,6 +997,7 @@ src/
 │                     grainTiling.ts' hole path (inv 50): bodyMesh (holed faces; seam faces subtracted only in holed
 │                     bodies), faceTriangles (rings as holes, clip-split fallback), holeMesh (one hole's wall + bottom;
 │                     clean = unclipped), holesMesh (every hole of a part, ONE geometry); holesPerf.test.ts (the guard);
+│                     a STEPPED mortise (haunched tenons chunk 2): `steppedWalls` / `notchOf` build the pocket with its step watertight over `mouthRing`, `stepRoles` and `stepPrism` (a run-out step trimmed to the end, `mortiseWatertight.test.ts`);
 │                     a tilted bore: elliptical rings on the face planes, ringDisc (its conservative disc for the clearance
 │                     tests, fu 451), the far ring at `reach` or the bottom disc square to the bit (holeBottom); watertight
 │                     a cam pair (inv 50): the bolt's band to camLoop, no bottom; the cam's window triangulated in its unrolled plane with
@@ -1078,7 +1081,7 @@ src/
 │                     `doc`), Remove, titled by its end; Add tenon while an end is free (defaults `defaultTenon`, W − 1/2" and min(1", L/3) floored to the
 │                     grid; its grow note and disabled state from `addRectTenonCheck`, fu 749). `Mortises · N`: per mortise its bench line, Mortise station/inset/length/width/depth, a kept-fault note, Remove; Add
 │                     mortise (Face/Along/From/Side, centred until typed, 1" × 1/4" × 1-1/16"). Every decision the store's; every word
-│                     rectTenonText.ts'; through-tenons chunk 1: the tenon form's Wedges select, starting at None, and a stored tenon's Wedges / kerf depth / kerf width fields; a mortise's Through checkbox, which restores the stored blind depth when turned off, with its refusals SHOWN in the field; the relation word on a seated tenon's line); RectTenons.test.tsx; Stretcher (stretchers §4, inv 60): StretcherSection (in the
+│                     rectTenonText.ts'; through-tenons chunk 1: the tenon form's Wedges select, starting at None, and a stored tenon's Wedges / kerf depth / kerf width fields; a mortise's Through checkbox, which restores the stored blind depth when turned off, with its refusals SHOWN in the field; haunched tenons chunk 2: the Haunch select (starts at `None`, TT-R16; `defaultHaunchSide` reads the WORLD part's frame, `withHaunchDefaults` keeps the group all-or-none) with Haunch length and stops-short fields, the group carried by a stored tenon's draft; the relation word on a seated tenon's line); RectTenons.test.tsx; Stretcher (stretchers §4, inv 60): StretcherSection (in the
 │                     multi-selection panel for exactly two upright parts, inside its EditLock: Height — defaultHeight memoised on
 │                     `pairSignature`, ruling T5c —, Rung size, Tenon diameter, `Add stretcher`, the store's refusal as the alert)
 │                     and StretcherReadout (under Round tenons: the readout or the stale line and `Fit the stretcher again`, from
