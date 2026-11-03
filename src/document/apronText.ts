@@ -97,7 +97,7 @@ export const APRON_HEADING = 'Apron';
 export const APRON_FIELDS = {
   top: 'Top', width: 'Width', thickness: 'Thickness', dowels: 'Dowels', diameter: 'Dowel diameter',
   legDepth: 'Depth in leg', apronDepth: 'Depth in apron',
-  joint: 'Joint', tenon: 'Tenon', offset: 'Offset', tenonLength: 'Tenon length',
+  joint: 'Joint', tenon: 'Tenon', offset: 'Offset', tenonLength: 'Tenon length', haunched: 'Haunched',
 } as const;
 /** The Joint select's options (apron tenons spec §4.2). */
 export const APRON_JOINTS = { dowels: 'Dowels', tenons: 'Mortise and tenon' } as const;
@@ -133,6 +133,10 @@ export const apronLinkedSeated = (leg: string, mate: string) =>
 /** A mortise on the tenon's entry face that the planned one would meet but is not the same mortise (as `apronDifferentHoles`);
  *  only when no tenon is seated in it through any user of its Shape (AT-SD10: else taken, or `apronLinkedOutsides`). */
 export const apronDifferentMortise = (leg: string) => `${leg} already has a different mortise there — remove it first.`;
+/** Fit again cannot keep a haunched tenon's step at `leg`: a different mortise is in the way, or the step has no mortise there.
+ *  Never re-planned as a plain mortise (inv 67; haunched tenons spec §6.3). */
+export const apronHaunchUnkept = (leg: string) =>
+  `${leg} has a mortise there that cannot take this apron's haunch — remove it first.`;
 /** One line per part that received a mortise through its link (a Shape's other user, a definition's other placement). */
 export const apronMortiseLinkNote = (part: string) => `${part} got this mortise too, through its link.`;
 

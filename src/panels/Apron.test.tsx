@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { useStore } from '../store/store';
@@ -6,6 +6,7 @@ import { worldParts } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { squareStoolDocument } from '../document/stoolFixture';
 import { linkedTableDocument } from '../document/apronTenonsFixture';
+import { rectTenonsOf } from '../document/rectTenons';
 import { mortiseJoints } from '../document/mortiseJoints';
 import { flatDocument } from '../document/document';
 import { apronOf, defaultLegDepth, defaultTenonLength, defaultTop } from '../document/aprons';
@@ -168,6 +169,25 @@ describe('the Joint select (tenons spec §4.2)', () => {
     expect(screen.getByText(/· tenons /)).toBeInTheDocument();
     act(() => s().undo());
     expect(aprons()).toHaveLength(0);
+  });
+
+  it('Haunched (default off) shows only under Mortise and tenon; on, Add writes haunched tenons and stepped mortises', async () => {
+    const user = userEvent.setup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    expect(screen.queryByRole('checkbox', { name: 'Haunched' })).toBeNull();
+    await toTenons(user);
+    const box = screen.getByRole('checkbox', { name: 'Haunched' }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    await user.click(addButton());
+    expect(rectTenonsOf(aprons()[0]!).every((t) => t.haunchFrom === undefined)).toBe(true);
+    act(() => s().undo());
+    cleanup();
+    open(squareStoolDocument(), 'Front right', 'Front left');
+    await toTenons(user);
+    await user.click(screen.getByRole('checkbox', { name: 'Haunched' }));
+    await user.click(addButton());
+    expect(rectTenonsOf(aprons()[0]!).every((t) => t.haunchInset === 0 && t.haunchLength === 1 / 8)).toBe(true);
+    expect(apronOf(world(), aprons()[0]!)!.seated).toBe(true);
   });
 
   it('an offset of 1/4" on a 3/4" apron with a 1/4" tenon refuses in the field and disables Add', async () => {

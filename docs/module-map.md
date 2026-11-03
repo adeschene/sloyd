@@ -93,7 +93,7 @@ src/
 │   │                     stretcherReadout / stretcherStale (the rung's readout, formatLength with the document's units; the gap rounded UP,
 │   │                     ceilToTick, under "up to"), the
 │   │                     section's heading, fields and buttons; STRETCHER_NOT_A_STRETCHER (internal, ruling T4b)
-│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66; `TenonKeep.depths: number | 'through'` keeps a through mortise's kind and a tenon's kerfs, through-tenons chunk 1), the ONE planner, no → units edge (a TYPE-only `Units`;
+│   ├── aprons.ts         Add apron and Fit the apron again (fu 480, inv 66; `TenonKeep.depths: number | 'through'` keeps a through mortise's kind and a tenon's kerfs, through-tenons chunk 1; `TenonApronOptions.haunched` gives each tenon a world-UP haunch (inset 0, a third of the length) and each mortise the step via `mortiseFor`'s `haunch`, Fit again re-steps a kept haunch or refuses with `apronHaunchUnkept`, haunched tenons chunk 2), the ONE planner, no → units edge (a TYPE-only `Units`;
 │   │                     its sentences come from apronText.ts); deterministic apart from the ids it mints (nextId): apronFrame (the run through
 │   │                     rungLine at y_m, each end cut ON the leg's entry face plane taken into the apron's frame — a single-slope end miter, `across`
 │   │                     when the leg cants across it, none on a square end —, the long-point length EXACT; out of reach / not square / out of reach
