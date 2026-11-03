@@ -704,6 +704,10 @@ src/
 │   │                     dovetails (inv 62): setupLines prints one dovetailLine per STORED dovetail (after the finger-set lines, before the
 │   │                     square-tenon lines), rowKey appends dovetailSignature only when the part has one, and a row with a fault-free
 │   │                     tails dovetail carries `benches` (dovetailBenches; the key absent otherwise)
+│   │                     miter slots (splined miters §6): one miterSlotLine per stored slot after the mortises; rowKey appends slotRowSignature
+│   │                     (MITER_SLOT_FIELDS multiset, ids ignored) only when the part has one; `splines` (rows: one per EXACT (material, long,
+│   │                     width, short), numbered after the last part row; pieces: plain Boards, grain `width`, ids `#spline:<row>.<k>`, isSplinePiece)
+│   │                     from splineJoints/splineOf, present only with a spline joint; never in `groups`, never weighed (C7)
 │   ├── depthField.ts     buildDepthField (inv 20)
 │   ├── diagram.ts        buildDiagrams, one view per (face, from); per view `holes` (circles down the axis), `holeSides`
 │   │                     an entering bore's side band starts on the cut plane (a quad; aprons inv 50)
@@ -768,6 +772,8 @@ src/
 │                         that still holds them — a heuristic, sheets × price), every string built here (→ units);
 │                         glue-ups (fu 268): gluePlan (N equal strips, GLUE_WIDTH_/GLUE_LENGTH_ALLOWANCE; the thickness needing the fewest, ≤ GLUE_MAX_STRIPS, fu 564) ONLY where a part's
 │                         reason is `too wide` and it is not an edging strip; glueStripPart (the `#glue:` id → its part)
+│                         splines (splined miters §6): `list.splines.pieces` are packed with their material's parts by the piece (a row's
+│                         note said once); board-foot and sheet buy them on their own line per thickness (`<material> — <t> splines`, its own nesting)
 │   ├── snapPoints.ts     board/cut/guide snap points (and sameSnapPoint, here because the store needs it), towardFor, offsetPoint (inv 26); toWorld (then the lean) and its
 │   │                     a counterbore adds its floor centre (inv 50)
 │   │                     inverse fromWorld (exact for an unleaned part; ~1e-15 through a lean); a leaning part's lattice is built and stockProbe-filtered pre-lean, then mapped;
@@ -857,6 +863,8 @@ src/
 │   │                     designCheck.curves.test.ts (the Shaker table pinned before curves joined), designCheckPerf.test.ts (the hall table, 40 ms)
 │   ├── featureKeys.ts    THE feature keys (feature callouts spec §3): partFeatures (identity, owned segment tags, key line; an optional 4th argument `relationOf(tenonId)` appends a seated through tenon's `, flush | proud x | x short of the far face` to its tenon key line, supplied by the Plans sheet through `planRelations` — a mortise's
 │   │                     `featureTag(id, 'mortise', m.id)` through mortiseText, judged with the band types (inv 67);
+│   │                     a miter slot keys `featureTag(id, 'slot', s.id)` through splineText's miterSlotKeyText (`Spline slot <long> × <kerf>, <depth>
+│   │                     deep`, no end words), off the STORED part, trueNormal its miter face's (splined miters §5; the callouts' `Spline` tag deferred);
 │   │                     a short bench line, no positions; hole sizes through holeSizeText/holePitchText, the bench line's own home (an entering bore's
 │   │                     depth from the cut face, entryInWood); the
 │   │                     four-corner collapse through curveLineEntries —, fault suffix, true axis/normal), featureTag, FAULT_SUFFIX; b2: every stopped

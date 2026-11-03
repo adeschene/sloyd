@@ -1,0 +1,43 @@
+import { createHash } from 'node:crypto';
+import { render } from '@testing-library/react';
+import { expect, it } from 'vitest';
+import { useStore } from '../store/store';
+import { buildCutList, createBoard, createDocument, flatDocument } from '../document/document';
+import type { Board, SloydDocument } from '../document/document';
+import { buildPurchase, defaultShop } from '../document/purchase';
+import { partFeatures } from '../document/featureKeys';
+import { frameParts } from '../document/splineFixtures';
+import { CutList } from './CutList';
+
+/**
+ * Splined miters Task 9 (spec G5): a slot-free project's cut list, Buying, Plans key and sheet are byte for byte as before this
+ * task. Every hash was taken from this exact file BEFORE Task 9 touched `cutlist.ts`, `purchase.ts`, `CutList.tsx`,
+ * `featureKeys.ts` or `splineText.ts`. Never re-capture. The fixture is the UNSPLINED mitered frame (pine: Buying by the piece)
+ * plus an oak shelf with a dado (board-foot) and a plywood panel (sheet), so every Buying mode and a setup line are exercised.
+ * One render in this file only (`useId` counts renders; CutList.dovetailIdentity's reason).
+ */
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+
+function slotFree(): SloydDocument {
+  const extra: Board[] = [
+    createBoard({ id: 'S', name: 'Shelf', material: 'oak', thickness: 0.75, length: 24, width: 8, position: [20, 0, 0],
+      cuts: [{ id: 'c1', face: 'thickness', from: 'min', across: 'width', offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 }] }),
+    createBoard({ id: 'P', name: 'Panel', material: 'plywood', thickness: 0.75, length: 30, width: 20, position: [50, 0, 0] }),
+  ];
+  return { ...createDocument('Id'), boards: [...frameParts(), ...extra] };
+}
+
+it('identity: a slot-free cut list, Buying and Plans key are unchanged (JSON)', () => {
+  const flat = flatDocument(slotFree());
+  const list = buildCutList(flat);
+  expect(sha(JSON.stringify(list))).toBe('3c8de5f69d23be0d4f3c5d69c51050b8584ac179e509a1953bddd6e06fbec668');
+  expect(sha(JSON.stringify(buildPurchase(flat, list, defaultShop())))).toBe('a29cf6cc8b5e3bac949b978ce440476c83cb3f0e963222b6d02a55aa556231c8');
+  expect(sha(JSON.stringify(flat.boards.map((b) => partFeatures(b, flat.units, flat.bandTypes))))).toBe('48db9c516b24a506848b25e82affb456c4402220cbc1f800b3ce83508c91146e');
+});
+
+it('identity: a slot-free sheet renders byte for byte as before (the one render in this file)', () => {
+  useStore.getState().replaceDocument(slotFree());
+  const { container } = render(<CutList onClose={() => {}} />);
+  expect(container.querySelector('.cutlist-buying')).not.toBeNull();
+  expect(sha(container.innerHTML)).toBe('8ab47bd7961f516535038f0a71e8e97fa3fa5d3876c6c223a351fd6b3ac493c5');
+});

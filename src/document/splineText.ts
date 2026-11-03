@@ -114,3 +114,31 @@ export const SPLINE_PARSE_LENGTH = 'Enter a length more than zero.';
 /** The single-part slot list's heading and its Remove button. */
 export const MITER_SLOTS_HEADING = 'Miter slots';
 export const MITER_SLOT_REMOVE = 'Remove';
+
+/*
+ * ---- The splines as wood to cut and buy (spec §5, §6; Task 9). Copy draft, copy review owed. ----
+ */
+
+/** The cut list's Splines block heading (after Hardware). */
+export const SPLINES_HEADING = 'Splines';
+
+/** One Splines row (spec §6): `N × <long> × <width> × <short>, <material>, grain across the joint`, every length through the
+ *  document's units (inv 52); `material` is the catalog label. The row's numbers are exact; only this text rounds. */
+export function splineRowLine(qty: number, s: { long: number; width: number; short: number }, material: string, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  return `${qty} × ${f(s.long)} × ${f(s.width)} × ${f(s.short)}, ${material}, grain across the joint`;
+}
+
+/** A spline piece's name in Buying (its planing note, a board layout's key), shared by every piece of Splines row `n` so the
+ *  row's note is printed once. */
+export const splinePieceName = (n: number) => `Splines, row ${n}`;
+
+/** Buying's label for one material's splines at one thickness (board-foot and sheet lines): `Oak — 1/8" splines`. */
+export const splineStockLabel = (material: string, thickness: number, units: Units) => `${material} — ${formatLength(thickness, units)} splines`;
+
+/** A slot's Plans key line (feature callouts spec §3: what it is and its key size, never where): `Spline slot <long> ×
+ *  <kerf>, <depth> deep` — no end words, so a corner's two parts print one string and share a letter. */
+export function miterSlotKeyText(s: MiterSlot, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  return `Spline slot ${f(s.long)} × ${f(s.short)}, ${f(s.depth)} deep`;
+}

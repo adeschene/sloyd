@@ -1486,13 +1486,15 @@ select.input { cursor: pointer; }
 }
 
 /* The cut list's Buying section (lumber yield and cost spec §4). */
-.cutlist-hardware { margin-top: 28px; padding-top: 12px; border-top: 2px solid var(--rule-strong); break-inside: avoid; }
-.cutlist-hardware h3 { margin: 0 0 8px; }
+.cutlist-hardware, .cutlist-splines { margin-top: 28px; padding-top: 12px; border-top: 2px solid var(--rule-strong); break-inside: avoid; }
+.cutlist-hardware h3, .cutlist-splines h3 { margin: 0 0 8px; }
 /* The hardware table, shared by the cut list's section and the Plans sheet's (fu 671); the Plans one adds a header row. */
-.cutlist-hardware table, .plans-hardware table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.cutlist-hardware td, .plans-hardware td { padding: 3px 12px 3px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
+.cutlist-hardware table, .plans-hardware table, .cutlist-splines table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.cutlist-hardware td, .plans-hardware td, .cutlist-splines td { padding: 3px 12px 3px 0; vertical-align: top; border-bottom: 1px solid var(--rule); }
 .cutlist-hardware-total, .plans-hardware-total { text-align: right; font-weight: 600; }
 .cutlist-hardware-uses, .plans-hardware-uses { color: var(--ink-dim); }
+/* The Splines block (splined miters spec §6): the hardware table's look, the row number in the cut list's own column style. */
+.cutlist-splines .cutlist-num { width: 2.5em; }
 .plans-hardware th { padding: 3px 12px 3px 0; text-align: left; font-weight: 600; border-bottom: 2px solid var(--rule-strong); }
 .plans-hardware th:nth-child(2) { text-align: right; }
 .cutlist-buying { margin-top: 28px; padding-top: 12px; border-top: 2px solid var(--rule-strong); }

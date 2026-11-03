@@ -9,6 +9,8 @@ import { catalogOf } from './materials';
 import { ARCH } from './curveFixtures';
 import { halfBlindCorner } from './dovetailFixtures';
 import { boardExtents } from './geometry';
+import { FRAME, frameParts } from './splineFixtures';
+import { applySplines, splinePlan } from './splines';
 import type { BandType, Board, CustomMaterial, FlatDocument, ProfileCut, SloydDocument } from './types';
 
 type V3 = [number, number, number];
@@ -184,5 +186,19 @@ describe('the tenon haunch (through-tenons spec §7.2)', () => {
     const lb = (b: Board) => weightOf(flat([b])).pounds;
     expect(lb(haunched) - lb(plain)).toBeCloseTo((strip / 1728) * 44, 12);
     expect(worstOverlap(haunched)).toBeLessThan(1e-12);
+  });
+});
+
+describe('weight of a splined part (splined miters spec §6, C7): neither the slot nor the spline is weighed', () => {
+  it('the splined frame weighs exactly the unsplined frame, part by part and in all', () => {
+    const doc = { ...createDocument('F'), boards: frameParts() };
+    const p = splinePlan(doc, FRAME, { count: 2, kerf: null, depth: null, stops: [null, null] });
+    if (typeof p === 'string') throw new Error(p);
+    const splined = applySplines(doc, p);
+    expect((splined.boards as Board[]).every((b) => (b.miterSlots ?? []).length === 4)).toBe(true);
+    expect(weightOf(flatDocument(splined))).toEqual(weightOf(flatDocument(doc)));
+    const catalog = catalogOf(doc);
+    expect((splined.boards as Board[]).map((b) => coreWeight(b, [], catalog))).toEqual((doc.boards as Board[]).map((b) => coreWeight(b, [], catalog)));
+    expect((splined.boards as Board[]).map(woodVolume)).toEqual((doc.boards as Board[]).map(woodVolume));
   });
 });
