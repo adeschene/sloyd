@@ -39,16 +39,16 @@ describe('the wedge kerf words (through-tenons spec §7.3)', () => {
   const wedged: RectTenon = { ...tenon, length: 2, width: 2.25, wedges: 2, wedgeDepth: 1.5, wedgeKerf: 0.0625 };
   it('says how many kerfs, how deep, how wide and how many wedges to make', () => {
     expect(rectTenonLine(apron({ rectTenons: [wedged] }), wedged, IMPERIAL))
-      .toBe('Tenon 1/4" × 2-1/4", 2" long — length includes it, 2 wedge kerfs 1-1/2" deep, 1/16" kerf — make 2 wedges');
+      .toBe('Tenon 1/4" × 2-1/4", 2" long — length includes it, 2 wedge kerfs 1-1/2" deep, 1/16" kerf — make 2 wedges per tenon');
   });
   it('one kerf is singular', () => {
     const one = { ...wedged, wedges: 1 as const };
     expect(rectTenonLine(apron({ rectTenons: [one] }), one, IMPERIAL))
-      .toBe('Tenon 1/4" × 2-1/4", 2" long — length includes it, 1 wedge kerf 1-1/2" deep, 1/16" kerf — make 1 wedge');
+      .toBe('Tenon 1/4" × 2-1/4", 2" long — length includes it, 1 wedge kerf 1-1/2" deep, 1/16" kerf — make 1 wedge per tenon');
   });
   it('metric prints whole millimetres', () => {
     expect(rectTenonLine(apron({ rectTenons: [wedged] }), wedged, METRIC))
-      .toBe('Tenon 6 mm × 57 mm, 51 mm long — length includes it, 2 wedge kerfs 38 mm deep, 2 mm kerf — make 2 wedges');
+      .toBe('Tenon 6 mm × 57 mm, 51 mm long — length includes it, 2 wedge kerfs 38 mm deep, 2 mm kerf — make 2 wedges per tenon');
   });
   it('a wedges fault has its own words', () => {
     const bad = { ...wedged, wedgeDepth: 2 };

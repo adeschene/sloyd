@@ -210,3 +210,67 @@ describe('addRectTenonCheck (fu 749): the decision the click runs, for the reado
   });
 });
 
+
+describe('wedge kerfs (through-tenons spec §6.1)', () => {
+  const W = { wedges: 2 as const, wedgeDepth: 0.75, wedgeKerf: 0.0625 };
+
+  it('addRectTenon with wedges stores the three fields; with none stores no wedge key at all (the old stored tenon, byte for byte)', () => {
+    expect(s().addRectTenon('r', 'max', { ...F, ...W })).toBeNull();
+    const t = rectTenonsOf(part())[0]!;
+    expect([t.wedges, t.wedgeDepth, t.wedgeKerf]).toEqual([2, 0.75, 0.0625]);
+    setup(docOf(rail()));
+    expect(s().addRectTenon('r', 'max', F)).toBeNull();
+    expect(Object.keys(rectTenonsOf(part())[0]!).sort()).toEqual(['end', 'id', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'width', 'widthFrom', 'widthInset'].sort());
+    // `undefined` inputs are none, never a stored `undefined`.
+    setup(docOf(rail()));
+    expect(s().addRectTenon('r', 'max', { ...F, wedges: undefined, wedgeDepth: undefined, wedgeKerf: undefined })).toBeNull();
+    expect('wedges' in rectTenonsOf(part())[0]!).toBe(false);
+  });
+
+  it('a partial or faulted wedge input refuses with the wedges words, before edit()', () => {
+    expect(s().addRectTenon('r', 'max', { ...F, wedges: 2 })).toBe(rectTenonFaultText('wedges'));
+    expect(s().addRectTenon('r', 'max', { ...F, ...W, wedgeDepth: 1 })).toBe(rectTenonFaultText('wedges'));
+    expect(s().addRectTenonCheck('r', 'max', { ...F, ...W, wedgeKerf: 1 })).toBe(rectTenonFaultText('wedges'));
+    expect(part().length).toBe(20);
+    expect(s().past.length).toBe(0);
+  });
+
+  describe('updateRectTenon on a wedged tenon', () => {
+    beforeEach(() => setup(docOf(rail({ length: 21, rectTenons: [T('max', W)] }))));
+
+    it('a Length SHRINK to at or under the kerf depth refuses with the wedges words and changes nothing', () => {
+      const before = structuredClone(s().doc);
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...W, length: 0.75 })).toBe(rectTenonFaultText('wedges'));
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...W, length: 0.5 })).toBe(rectTenonFaultText('wedges'));
+      expect(s().past.length).toBe(0);
+      expect(s().doc).toEqual(before);
+      // Just above the depth is fine.
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...W, length: 0.875 })).toBeNull();
+      expect(rectTenonsOf(part())[0]!.length).toBe(0.875);
+    });
+
+    it('a GROW keeps wedgeDepth (measured from the new tip)', () => {
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...W, length: 1.5 })).toBeNull();
+      const t = rectTenonsOf(part())[0]!;
+      expect([t.length, t.wedges, t.wedgeDepth, t.wedgeKerf]).toEqual([1.5, 2, 0.75, 0.0625]);
+      expect(s().past.length).toBe(1);
+    });
+
+    it('setting Wedges to None removes all three keys, one undo entry', () => {
+      expect(s().updateRectTenon('r', 't-max', F)).toBeNull();
+      const t = rectTenonsOf(part())[0]!;
+      expect(['wedges', 'wedgeDepth', 'wedgeKerf'].filter((k) => k in t)).toEqual([]);
+      expect(s().past.length).toBe(1);
+      s().undo();
+      expect(rectTenonsOf(part())[0]!.wedges).toBe(2);
+    });
+
+    it('changing the count or the kerf width is an edit; the same values are a no-op', () => {
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...W })).toBeNull();
+      expect(s().past.length).toBe(0);
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...W, wedges: 3, wedgeKerf: 0.125 })).toBeNull();
+      const t = rectTenonsOf(part())[0]!;
+      expect([t.wedges, t.wedgeKerf]).toEqual([3, 0.125]);
+    });
+  });
+});

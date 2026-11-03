@@ -98,7 +98,7 @@ export function rectTenonText(b: Board, t: RectTenon, units: Units): string {
   const mitred = cut !== null && cut !== 'other';
   const n = t.wedges;
   // Through-tenons spec §7.3 (new copy, to the copy-review follow-up): the kerfs to saw and the wedges to make.
-  const kerfs = n === undefined ? '' : `, ${n} wedge kerf${n > 1 ? 's' : ''} ${f(t.wedgeDepth ?? 0)} deep, ${f(t.wedgeKerf ?? 0)} kerf — make ${n} wedge${n > 1 ? 's' : ''}`;
+  const kerfs = n === undefined ? '' : `, ${n} wedge kerf${n > 1 ? 's' : ''} ${f(t.wedgeDepth ?? 0)} deep, ${f(t.wedgeKerf ?? 0)} kerf — make ${n} wedge${n > 1 ? 's' : ''} per tenon`;
   return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
@@ -190,7 +190,12 @@ export const MORTISE_TO_FIT = 'Mortise to fit';
 /** The tenon fields (spec §3.1). Each names its feature: Properties shows the part's own Length, Width and Thickness, and
  *  the Add forms are always mounted, so a bare label would be a second field of the same name on the page. The offsets are
  *  labelled by the face a positive value pushes toward (`tenonOffsetLabel`). */
-export const TENON_FIELDS = { end: 'Tenon end', thickness: 'Tenon thickness', width: 'Tenon width', length: 'Tenon length' } as const;
+export const TENON_FIELDS = {
+  end: 'Tenon end', thickness: 'Tenon thickness', width: 'Tenon width', length: 'Tenon length',
+  wedges: 'Tenon wedges', wedgeDepth: 'Tenon kerf depth', wedgeKerf: 'Tenon kerf width',
+} as const;
+/** The Wedges select's None option (through-tenons spec §6.1); the others print as the count. */
+export const WEDGES_NONE = 'None';
 /** A signed offset's label (spec §3.1): positive toward the `max` face of `dim`, 0 centred — "Offset toward the width max side". */
 export const tenonOffsetLabel = (dim: Extract<Dimension, 'width' | 'thickness'>) => `Offset toward ${edgeName({ dim, side: 'max' })}`;
 /** An End select's option: `Length min end` (the Holes panel's end words). */
@@ -201,7 +206,7 @@ export const tenonEndOption = (end: RectTenon['end']) => `Length ${end} ${endWor
  *  `short` are the shop's length and width of a mortise, as the bench line prints them (`<short> × <long> × <depth>`). */
 export const MORTISE_FIELDS_TEXT = {
   face: 'Mortise face', along: 'Mortise along', alongFrom: 'Mortise from', acrossFrom: 'Mortise side', station: 'Mortise station',
-  inset: 'Mortise inset', long: 'Mortise length', short: 'Mortise width', depth: 'Mortise depth',
+  inset: 'Mortise inset', long: 'Mortise length', short: 'Mortise width', depth: 'Mortise depth', through: 'Mortise through',
 } as const;
 
 /** The four shoulders a tenon leaves (spec §3.1), each side by its stored flag and inset: the `min` side's shoulder is the inset

@@ -355,3 +355,102 @@ describe('the relation words (through-tenons spec §7.3)', () => {
     expect(screen.getByText(rectTenonLine(b, tenon, IMPERIAL))).toBeInTheDocument();
   });
 });
+
+describe('Wedges and Through (through-tenons spec §6.1)', () => {
+  const metricOpen = (b: Board) => {
+    reset();
+    useStore.getState().replaceDocument(migrateDocument({ ...createDocument('T'), units: METRIC, boards: [b] }));
+    useStore.getState().selectBoard(b.id);
+    render(<Properties />);
+  };
+  it('the Wedges select starts at None with no kerf fields; choosing 2 shows 3/4 of the length and a 1/16" kerf', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    const form = group('Add tenon');
+    const select = within(form).getByLabelText('Tenon wedges') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.text)).toEqual(['None', '1', '2', '3']);
+    expect(select).toHaveValue('0');
+    expect(within(form).queryByLabelText('Tenon kerf depth')).toBeNull();
+    expect(within(form).queryByLabelText('Tenon kerf width')).toBeNull();
+    await user.selectOptions(select, '2');
+    expect(within(form).getByLabelText('Tenon kerf depth')).toHaveValue('3/4"');
+    expect(within(form).getByLabelText('Tenon kerf width')).toHaveValue('1/16"');
+    // The depth follows the length until typed.
+    await type(user, within(form).getByLabelText('Tenon length'), '1-1/2');
+    expect(within(form).getByLabelText('Tenon kerf depth')).toHaveValue('1-1/8"');
+    await user.selectOptions(select, '0');
+    expect(within(form).queryByLabelText('Tenon kerf depth')).toBeNull();
+  });
+  it('metric: the kerf width defaults to 2 mm', async () => {
+    const user = userEvent.setup();
+    metricOpen(rail());
+    const form = group('Add tenon');
+    await user.selectOptions(within(form).getByLabelText('Tenon wedges'), '2');
+    expect(within(form).getByLabelText('Tenon kerf width')).toHaveValue('2 mm');
+  });
+  it('Add tenon with 3 wedges stores the three fields; with None stores none', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    const form = group('Add tenon');
+    await user.selectOptions(within(form).getByLabelText('Tenon wedges'), '3');
+    await user.click(within(form).getByRole('button', { name: 'Add tenon' }));
+    const t = rectTenonsOf(stored())[0]!;
+    expect([t.wedges, t.wedgeDepth, t.wedgeKerf]).toEqual([3, 0.75, 1 / 16]);
+    expect(screen.getByText(/3 wedge kerfs 3\/4" deep, 1\/16" kerf — make 3 wedges per tenon/)).toBeInTheDocument();
+  });
+  it('a stored wedged tenon: None removes the keys; a Length shrink under the kerf depth is refused at the field', async () => {
+    const user = userEvent.setup();
+    open(part({ length: 20, rectTenons: [{ ...tenon, length: 1, width: 1, thickness: 0.25, wedges: 2, wedgeDepth: 0.75, wedgeKerf: 1 / 16 }] }));
+    const row = () => group('Tenon at the length min end');
+    expect(within(row()).getByLabelText('Tenon kerf depth')).toHaveValue('3/4"');
+    await type(user, within(row()).getByLabelText('Tenon length'), '1/2');
+    expect(within(row()).getByRole('alert')).toHaveTextContent(rectTenonFaultText('wedges'));
+    expect(rectTenonsOf(stored())[0]!.length).toBe(1);
+    await user.selectOptions(within(row()).getByLabelText('Tenon wedges'), '0');
+    const t = rectTenonsOf(stored())[0]!;
+    expect(['wedges', 'wedgeDepth', 'wedgeKerf'].filter((k) => k in t)).toEqual([]);
+    expect(useStore.getState().past.length).toBe(1);
+  });
+  const blind: Mortise = { ...mortise, depth: 0.625 };
+  it('Through disables Depth and shows the derived depth; unchecking restores the blind depth, one undo entry each', async () => {
+    const user = userEvent.setup();
+    open(part({ mortises: [blind] }));
+    const row = () => group('Mortise 1');
+    expect(within(row()).getByLabelText('Mortise depth')).toBeEnabled();
+    await user.click(within(row()).getByLabelText('Mortise through'));
+    const m = mortisesOf(stored())[0]!;
+    expect(m.through).toBe(true);
+    expect('depth' in m).toBe(false);
+    // The 1-1/2" part along the width face.
+    expect(within(row()).getByLabelText('Mortise depth')).toBeDisabled();
+    expect(within(row()).getByLabelText('Mortise depth')).toHaveValue('1-1/2"');
+    expect(useStore.getState().past.length).toBe(1);
+    await user.click(within(row()).getByLabelText('Mortise through'));
+    const back = mortisesOf(stored())[0]!;
+    expect('through' in back).toBe(false);
+    expect(back.depth).toBe(1 + 1 / 16);
+    expect(useStore.getState().past.length).toBe(2);
+  });
+  it('a depth typed on a blind mortise is the one Through OFF restores', async () => {
+    const user = userEvent.setup();
+    open(part({ mortises: [blind] }));
+    const row = () => group('Mortise 1');
+    await type(user, within(row()).getByLabelText('Mortise depth'), '3/4');
+    await user.click(within(row()).getByLabelText('Mortise through'));
+    await user.click(within(row()).getByLabelText('Mortise through'));
+    expect(mortisesOf(stored())[0]!.depth).toBe(0.75);
+  });
+  it('Add mortise: Through disables Depth (shows the part\'s depth) and stores a mortise with no depth', async () => {
+    const user = userEvent.setup();
+    open(part());
+    const form = group('Add mortise');
+    await user.click(within(form).getByLabelText('Mortise through'));
+    expect(within(form).getByLabelText('Mortise depth')).toBeDisabled();
+    expect(within(form).getByLabelText('Mortise depth')).toHaveValue('1-1/2"');
+    await user.click(within(form).getByRole('button', { name: 'Add mortise' }));
+    const m = mortisesOf(stored())[0]!;
+    expect(m.through).toBe(true);
+    expect('depth' in m).toBe(false);
+    expect(within(form).getByLabelText('Mortise through')).not.toBeChecked();
+  });
+});
