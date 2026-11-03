@@ -215,9 +215,9 @@ commit). **Status: AWAITING the user's approval.** Each line says what was decid
   fault refuses anyway.
 - **HT-R2 (Task 3): `growForTenon` restores the end miter's stored numbers so the miter moves out with the end as the TIP** (`resizeEnd` keeps
   it in the world). Spec §3.1. *Cost if wrong:* a miter misplaced on a grown end; pinned by the miter test.
-- **HT-R3 (Task 3): two brief tests replaced by reachable equivalents** (an add producing a `length` fault; an update adding `clear`). The
-  shoulder is fixed in the world, so neither fault can be added (reviewer confirmed via `clearZone`/`crosses`). *Cost:* none; the two
-  refusals stand as unreachable backstops.
+- **HT-R3 (Task 3; corrected in the final review): two brief tests replaced by reachable equivalents** (an add producing a `length` fault; an update adding `clear`). The
+  shoulder is fixed in the world, so a tenon EDIT cannot add either fault (reviewer confirmed via `clearZone`/`crosses`); Add tenon CAN
+  (refused and tested at `rectTenonActions.test.ts`). *Cost:* none; the two edit refusals stand as unreachable backstops.
 - **HT-R4 (Task 3): a Length SHRINK is refused when the tenon has a KEPT `clear` fault.** The trimmed band lies inside the tenon zone, so
   with no `clear` fault nothing can be clipped; with one, `rebaseCuts` would clip or drop silently. *Cost if wrong:* a refusal on a rare
   kept-fault case.

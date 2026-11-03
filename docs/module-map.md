@@ -404,8 +404,8 @@ src/
 │   │                     that builds, judged on profileView, memoised per board object, frozen), onRectTenonSurface (the drawing tag, by geometry,
 │   │                     ruling R2), rectTenonWaste (stockProbe's air), rectTenonCorners (snap points); bodies.ts' last step builds it (inv 48);
 │   │                     rectTenons.test.ts; hand authoring (spec §3): tenonOffset / tenonPlace (a SIGNED offset toward the max face ↔ a side flag
-│                     plus inset, exact round trip on dyadic values), addedRectTenonFaults (an add refuses any fault, an edit only an ADDED
-│                     one, by faultOfKey), rectTenonClearHits
+│   │                     plus inset, exact round trip on dyadic values), addedRectTenonFaults (an add refuses any fault, an edit only an ADDED
+│   │                     one, by faultOfKey), rectTenonClearHits
 │   ├── mortiseFit.ts     Mortise to fit (hand-placed tenons spec §5, inv 67): THE fitting planner. mortiseToFitPlan (pure, in the WORLD, no → units
 │   │                     edge): finds the receiver by the shoulder plane's NORMAL (a mitred shoulder on a raked leg), plans through aprons.ts'
 │   │                     `mortiseFor` in BOTH section pairings (width edge first; the thickness edge as `up` when the width edge gives a non-finite or

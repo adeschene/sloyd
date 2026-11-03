@@ -2994,8 +2994,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       write-back is `keepWorld` (inv 46). Refused before any mutation: a LEANING part (square shoulders), a typed `resizeEnd`
       refusal (`EndCutIntoError`, a cut or feature the grown end would run into), and **a SHRINK on a tenon with a KEPT `clear`
       fault** (the trimmed band lies inside the tenon's zone, so with no clear fault nothing can be clipped; with one, `rebaseCuts`
-      would clip or drop silently). The `length` and `clear` faults cannot be ADDED by an add or an edit (the shoulder is fixed in the
-      world), so those two refusals are unreachable and are not tested as reachable; an add refuses any fault, an edit only an ADDED
+      would clip or drop silently). A tenon EDIT cannot add a `length` or `clear` fault (the shoulder is fixed in the world, and the clear
+      zone depends only on the shoulder), so those two EDIT refusals are unreachable and untested as reachable; Add tenon refuses either
+      (tested, `rectTenonActions.test.ts`); an add refuses any fault, an edit only an ADDED
       one (`addedRectTenonFaults`, `faultOfKey`; a fault already there is not blamed).
       **`resizeEnd` now rebases mortises** (`holeRebase.ts` `rebaseMortises`, fu 721's remedy: the one rebase home, array-returning),
       pinned by a world-prism test; the corner planners still refuse a mortised part (fu 721, narrowed). A shrink that would drive a
