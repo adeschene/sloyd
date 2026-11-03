@@ -399,8 +399,9 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  * 4. per corner, the values (C10–C12): kerf (Auto 1/8", 3 mm); depth FIRST (Auto `min(T/2, 1/2")` with `T` the thinner part,
  *    cut back to leave the wall to the thickness faces on both sides, rounded DOWN to the lattice); then each stop over BOTH
  *    sides (Auto the larger need plus the allowance, rounded UP); a run too short for the stops and the count. Each slot is
- *    `(run − stop0 − stop1) / (2N − 1)` long, slot k placed from the run's start at `stop0 + 2k·long` (never a running sum,
- *    inv 25), centred across the shared face's v. Each side lays it out in its OWN face coordinates (the shared face read
+ *    `(run − stop0 − stop1) / (2N − 1)` long SNAPPED DOWN to the lattice (round 1's ruling: equal corners, bitwise-equal slots),
+ *    slot k placed from the `stops[0]` end at its stop plus `2k·long` (never a running sum, inv 25), the remainder at the
+ *    `stops[1]` end; centred across the shared face's v. Each side lays it out in its OWN face coordinates (the shared face read
  *    there through world points, `Side`), its world u with or against `a`'s;
  * 5. every planned slot confirmed by `miterSlotFaults`, the ONE decider (named by kind, the decider's order);
  * 6. one storage target per group (a Shape's users; a stored part's placements): every member must plan the same slots in
@@ -441,11 +442,15 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
       return stopNeed(s, e, sigma, y0(s), kerf, depth);
     })) + rules.allowance);
     const [s0, s1] = [stop(0), stop(1)];
-    const long = (runLen - s0 - s1) / (2 * N - 1);
+    // The slot length SNAPPED DOWN to the lattice (1/16", or 1 mm in a metric project; round 1's ruling), so equal corners write
+    // bitwise-equal slots and one Splines row. The slots are laid from the `stops[0]` end (`c.first`), slot k at its stop plus
+    // `2k·long` (never a running sum, inv 25); the snap's remainder joins the `stops[1]` end.
+    const long = floorTo((runLen - s0 - s1) / (2 * N - 1));
     if (!(long > 0)) return splineTooShort(A.b.name, B.b.name);
     for (const s of c.sides) {
       const slots = Array.from({ length: N }, (_, k): SideSlot => {
-        const from = s0 + 2 * k * long;
+        // `from`: the slot's start along the run, from run[0].
+        const from = c.first === 0 ? s0 + 2 * k * long : runLen - s1 - (2 * k + 1) * long;
         const x0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - long;
         return { x0, long, y0: y0(s), short: kerf, depth };
       });

@@ -484,6 +484,8 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     const notes: string[] = [];
     const layouts: PurchaseEntry['layouts'] = [];
     const sheet = catalog.get(m)?.sheet;
+    // The guard is for the type only: this branch is reached only by a sheet good (`validateBuying` pairs sheet mode with sheet
+    // goods, and a solid material falls to its default board-foot or piece mode above), and every sheet good has a `sheet`.
     for (const ps of sheet ? splinesIn(m) : []) {
       const what = splineStockLabel(label, ps[0]!.thickness, doc.units);
       const nesting = buildNesting(ps, sheet!, doc.stock.kerf, doc.units);

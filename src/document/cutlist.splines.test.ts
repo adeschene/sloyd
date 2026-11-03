@@ -5,7 +5,7 @@ import { FRAME, frameParts } from './splineFixtures';
 import { applySplines, splineJoints, splineOf, splinePlan, type SplineFields } from './splines';
 import { flatDocument } from './tree';
 import { miterSlotLine } from './splineText';
-import { IMPERIAL } from '../units/length';
+import { formatLength, IMPERIAL } from '../units/length';
 
 // Splined miters spec §6 (Task 9): the cut list's slot lines, the row identity and the Splines block.
 
@@ -30,11 +30,11 @@ describe('the Splines block (spec §6)', () => {
     const rows = listOf(doc).splines!.rows;
     expect(rows).toHaveLength(1);
     const r = rows[0]!;
-    expect(r.line).toBe('4 × 1-1/2" × 3/4" × 1/8", Pine, grain across the joint');
+    // The long is the planner's (snapped to 1/16", fix round 1), printed through the document's units.
+    expect(r.line).toBe(`4 × ${formatLength(s.long, IMPERIAL)} × 3/4" × 1/8", Pine, grain across the joint`);
     expect(r.qty).toBe(4);
     // Exact (inv 18: machined, never rounded): the slot's own long and kerf, the width 3/8 + 3/8.
     expect(r.long).toBe(s.long);
-    expect(r.long).not.toBe(1.5);
     expect(r.width).toBe(0.375 + 0.375);
     expect(r.short).toBe(0.125);
     expect(r.material).toBe('pine');
@@ -71,14 +71,13 @@ describe('the Splines block (spec §6)', () => {
     expect(list.splines!.rows.map((r) => r.number)).toEqual([last + 1]);
   });
 
-  it('a metric project prints whole mm; rows stay EXACT (the metric planner\'s longs differ by an ulp per corner: two rows)', () => {
-    const rows = listOf(splined(frameParts(), AUTO, { units: { display: 'metric-mm', precision: 16 } })).splines!.rows;
-    // Pinned as found: Auto's metric slot length is `(run − stops) / (2N − 1)` over runs an ulp apart, so the frame's two kinds of
-    // corner give longs 2.2e-16 apart. Exact grouping (inv 18) keeps them two rows that print alike — a planner matter (Task 9
-    // report), never a reason to round here.
-    expect(rows.map((r) => r.line)).toEqual(['2 × 39 mm × 18 mm × 3 mm, Pine, grain across the joint', '2 × 39 mm × 18 mm × 3 mm, Pine, grain across the joint']);
-    expect(Math.abs(rows[0]!.long - rows[1]!.long)).toBeLessThan(1e-12);
-    expect(rows[0]!.long).not.toBe(rows[1]!.long);
+  it('a metric project: ONE row of 4, whole mm (the planner snaps the slot length, so equal corners are bitwise equal)', () => {
+    const METRIC = { display: 'metric-mm', precision: 16 } as const;
+    const doc = splined(frameParts(), AUTO, { units: METRIC });
+    const rows = listOf(doc).splines!.rows;
+    const long = (doc.boards as Board[])[0]!.miterSlots![0]!.long;
+    expect(rows.map((r) => r.line)).toEqual([`4 × ${formatLength(long, METRIC)} × 18 mm × 3 mm, Pine, grain across the joint`]);
+    expect(rows[0]!.line).toMatch(/^4 × \d+ mm × /);
   });
 
   it('an unmatched slot is no spline: a lone slotted part has slot lines but no Splines block', () => {
@@ -102,7 +101,7 @@ describe('a slotted part\'s row (spec §6)', () => {
     const lines = left.miterSlots!.map((s) => miterSlotLine(s, IMPERIAL));
     expect(lines).toHaveLength(2);
     expect(setup.slice(-2)).toEqual(lines);
-    expect(lines[0]).toMatch(/^Spline slot 1-1\/2" × 1\/8", 3\/8" deep, in the (min|max) end miter$/);
+    expect(lines[0]).toBe(`Spline slot ${formatLength(left.miterSlots![0]!.long, IMPERIAL)} × 1/8", 3/8" deep, in the min end miter`);
   });
 
   it('two parts differing only in their slots are two rows; slot ids are ignored', () => {

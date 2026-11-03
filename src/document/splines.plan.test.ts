@@ -16,6 +16,13 @@ import { splineDifferentWays, splineLeaning, splineTwoParts, SPLINE_COUNT, SPLIN
 const docOf = (boards: Board[], over: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('Frame'), boards, ...over });
 const AUTO: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null] };
 const METRIC = { units: { display: 'metric-mm', precision: 16 } } as const;
+/** The planner's slot-length snap (Task 9 fix round 1, the controller's ruling): DOWN to 1/16" (`per` 16) or 1 mm (`per` 25.4),
+ *  the planner's own `floorTo` tolerance. The remainder lands at the `stops[1]` end. */
+const snap = (x: number, per = 16) => Math.floor(x * per + 1e-9) / per;
+const runOf = (doc: SloydDocument, a: string, b: string) => {
+  const [c] = miterCorners(flatDocument(doc), [a, b]) as MiterCorner[];
+  return c!.run[1] - c!.run[0];
+};
 function planOf(doc: SloydDocument, ids: readonly string[], f: SplineFields = AUTO): SplinePlan {
   const p = splinePlan(doc, ids, f);
   if (typeof p === 'string') throw new Error(p);
@@ -96,10 +103,15 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
     const L = p.parts.get('L')!;
     const T = p.parts.get('T')!;
     const [long, short] = [[0, 12, 0], [1.5, 10.5, 0]];
+    const run = runOf(doc, 'L', 'T');
     for (const [b, end] of [[L, 'max'], [T, 'min']] as const) {
-      const [atLong, atShort] = along(b, b.miterSlots!.find((s) => s.end === end)!, long, short);
+      const slot = b.miterSlots!.find((s) => s.end === end)!;
+      const [atLong, atShort] = along(b, slot, long, short);
       expect(atLong).toBeCloseTo(0.5, 12);
-      expect(atShort).toBeCloseTo(0.125, 12);
+      // The slot's length snapped DOWN to 1/16"; the remainder joins the 1/8" stop at the short point.
+      expect(slot.long).toBe(snap(run - 0.5 - 0.125));
+      expect(atShort).toBeCloseTo(run - 0.5 - slot.long, 12);
+      expect(atShort).toBeGreaterThanOrEqual(0.125);
     }
     // The stile's u runs from its outer (long-point) edge, so its stored station is the stop itself, exactly.
     expect(L.miterSlots!.map((s) => s.station)).toEqual([0.5, 0.5]);
@@ -112,14 +124,15 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
     const [a] = slotsOf(p, 'A');
     const U = slotFace(doc.boards[0] as Board, 'max')!.U;
     expect(a!.station).toBe(0.375);                         // A's u runs from its long point (width min)
-    expect(a!.long).toBe((U - 0.375 - 0.125) / 1);
+    expect(a!.long).toBe(snap(U - 0.375 - 0.125));
     expect(a!.depth).toBe(0.375);
     // At 45° the same fixture gives 1/2 and 1/8; a plain scarf (both long points in the run) gives both stops at the long-point value.
     const [a45] = slotsOf(planOf(docOf(scarf(1, 2)), ['A', 'B']), 'A');
-    expect([a45!.station, slotFace(scarf(1, 2)[0]!, 'max')!.U - a45!.station - a45!.long]).toEqual([0.5, expect.closeTo(0.125, 12)]);
+    const U45 = slotFace(scarf(1, 2)[0]!, 'max')!.U;
+    expect([a45!.station, a45!.long]).toEqual([0.5, snap(U45 - 0.5 - 0.125)]);
     const [both] = slotsOf(planOf(docOf(scarf(r)), ['A', 'B']), 'A');
     expect(both!.station).toBe(0.375);
-    expect(U - both!.station - both!.long).toBeCloseTo(0.375, 12);
+    expect(both!.long).toBe(snap(U - 0.375 - 0.375));
   });
 
   it('3/4" case at 45°: depth 3/8 (the wall it leaves is 0.0656"); 1/2" case: depth 3/16', () => {
@@ -146,7 +159,8 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
     expect(s!.depth).toBe(mm(9));              // 19/2 = 9.5 mm, rounded DOWN
     expect(s!.station).toBe(mm(12));           // 9 mm at 45° + 3 mm, at the long point
     const U = slotFace(L, 'max')!.U;
-    expect(s!.long).toBe(U - mm(12) - mm(3));  // 3 mm at the other end
+    expect(s!.long).toBe(snap(U - mm(12) - mm(3), 25.4));  // whole mm; 3 mm (plus the snap's remainder) at the other end
+    expect(s!.long * 25.4).toBeCloseTo(Math.round(s!.long * 25.4), 9);
   });
 
   it('metric, thick stock (30 mm): the 1/2" depth cap, rounded down to 12 mm', () => {
@@ -163,7 +177,7 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
     const doc = docOf(frameParts());
     const p = planOf(doc, FRAME, { ...AUTO, count: 3 });
     const [{ run }] = miterCorners(flatDocument(doc), ['L', 'T']) as MiterCorner[] as [MiterCorner];
-    const long = (run[1] - run[0] - 0.5 - 0.125) / 5;
+    const long = snap((run[1] - run[0] - 0.5 - 0.125) / 5);
     const top = slotsOf(p, 'L').filter((s) => s.end === 'max');
     expect(top.map((s) => s.long)).toEqual([long, long, long]);
     expect(top.map((s) => s.station)).toEqual([0, 1, 2].map((k) => 0.5 + 2 * k * long));
@@ -176,7 +190,7 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
     const s = slotsOf(p, 'L').find((x) => x.end === 'max')!;
     expect([s.short, s.depth, s.station, s.inset]).toEqual([0.25, 0.25, 0.75, 0.25]);
     const U = slotFace(frameParts()[0]!, 'max')!.U;
-    expect(U - s.station - s.long).toBeCloseTo(0.125, 12);
+    expect(s.long).toBe(snap(U - 0.75 - 0.125));
   });
 });
 
@@ -200,8 +214,11 @@ describe('typed stops are PHYSICAL per corner (Task 7 fix round 1)', () => {
           return near > -1e-9 && near < 3;
         })!;
         const [atLong, atShort] = along(part, slot, outer, inner);
+        const run = runOf(doc, a, b);
         expect(atLong, `${a}-${b} ${id}`).toBeCloseTo(0.75, 12);
-        expect(atShort, `${a}-${b} ${id}`).toBeCloseTo(0.125, 12);
+        // The typed stop is exact at the long point; the remainder of the 1/16" snap joins the Auto stop.
+        expect(slot.long, `${a}-${b} ${id}`).toBe(snap(run - 0.75 - 0.125));
+        expect(atShort, `${a}-${b} ${id}`).toBeCloseTo(run - 0.75 - slot.long, 12);
       }
     }
   });
@@ -222,6 +239,38 @@ describe('typed stops are PHYSICAL per corner (Task 7 fix round 1)', () => {
     const firstsOf = (parts: Board[]) => (miterCorners(flatDocument(docOf(parts)), SLEEVE) as MiterCorner[]).map((c) => c.first);
     const [t, b, l, r] = sleeveParts();
     expect(firstsOf(sleeveParts())).not.toEqual(firstsOf([l!, r!, t!, b!]));
+  });
+});
+
+describe('the slot length snapped to the grid (Task 9 fix round 1)', () => {
+  it('a metric frame: every corner\'s slots are bitwise equal (`===` longs), whole mm', () => {
+    const doc = docOf(frameParts(), METRIC);
+    for (const count of [1, 3]) {
+      const p = planOf(doc, FRAME, { ...AUTO, count });
+      const longs = FRAME.flatMap((id) => slotsOf(p, id).map((s) => s.long));
+      expect(longs).toHaveLength(8 * count);
+      for (const l of longs) expect(l).toBe(longs[0]);
+      expect(longs[0]! * 25.4).toBe(Math.round(longs[0]! * 25.4));
+    }
+  });
+
+  it('Count 3 laid from the stops[0] end whichever way `a`\'s u runs: a sleeve in both orders, slot k at 13/16 + 2k·long', () => {
+    // (4 − 13/16 − 1/8) / 5 = 0.6125 snaps to 9/16: a 1/4" remainder, which must land at the stops[1] (upper) end.
+    for (const parts of [sleeveParts(), (() => { const [t, b, l, r] = sleeveParts(); return [l!, r!, t!, b!]; })()]) {
+      const doc = docOf(parts);
+      const p = planOf(doc, SLEEVE, { ...AUTO, count: 3, stops: [0.8125, null] });
+      for (const id of SLEEVE) {
+        const b = p.parts.get(id)!;
+        const long = b.miterSlots![0]!.long;
+        expect(long).toBe(9 / 16);
+        for (const end of ['min', 'max'] as const) {
+          const lows = b.miterSlots!.filter((s) => s.end === end)
+            .map((s) => Math.min(...slotPrism(b, s)!.mouth.map((q) => toWorld(b, { length: q[0], width: q[1], thickness: q[2] })[2])))
+            .sort((x, y) => x - y);
+          expect(lows.map((z, k) => z - (0.8125 + 2 * k * long)).every((d) => Math.abs(d) < 1e-12), `${id} ${end}`).toBe(true);
+        }
+      }
+    }
   });
 });
 
