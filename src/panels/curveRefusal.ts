@@ -35,7 +35,7 @@ export function holeRefusal(board: Board, after: Board): string | null {
   return null;
 }
 
-/** The curve or profile an edit changed or added (by id, whole value), as `curveWord` words it; a profile by its own name. */
+/** The curve or profile an edit changed or added (by id, whole value), as `curveWord` words it; a profile by its own name. A combined curve + profile edit names the curve. */
 function editedCurveWord(board: Board, after: Board): string {
   const same = (a: object, b: object | undefined) => b !== undefined && JSON.stringify(a) === JSON.stringify(b);
   const c = after.curves.find((x) => !same(x, board.curves.find((y) => y.id === x.id)));
