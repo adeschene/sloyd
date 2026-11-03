@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `a2871fb1`, bundle `index-EaE0XVBz.js`, CSS `index-BpAzAjZt.css`, SCHEMA 38** (copy review fu 756 over
-  through, wedged and haunched tenons, fu 709, 710; deployed 2026-11-03; earlier: `docs/rounds.md`). Rolling back to `e8ef893f` is free.
+- **Production: `a2871fb1`, bundle `index-EaE0XVBz.js`, CSS `index-BpAzAjZt.css`, SCHEMA 38** (through/wedged/haunched
+  tenons, fu 709, 710, 756; deployed 2026-11-03; earlier: `docs/rounds.md`). Rolling back to `e8ef893f` is free.
 - **Rollback:** the nearest refusing boundary is `c772d815` (`index-D1MZ1Ywc.js`, schema 37) — it refuses every project saved at 38;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-03):** the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
