@@ -326,11 +326,11 @@ const cross = (p: readonly number[], q: readonly number[]): Vec3 => [p[1]! * q[2
 /**
  * One part's mortise lines for a view looking along `toward` (apron tenons spec §5.2, beside `holeDrawingSegments`), in
  * world space, no explode offset, each with its mortise's id: per mortise its MOUTH outline (the four edges on the entry
- * face), then its four WALL edges (mouth corner to bottom corner) and its BOTTOM outline. Built only from `toWorld` of the
+ * face), then its four WALL edges (mouth corner to bottom corner) and its BOTTOM outline (a THROUGH mortise's: its EXIT outline, which `visibleOnly` also draws). Built only from `toWorld` of the
  * shape's board-local corners (inv 44). drawView decides what is hidden — the occluders are the mortise-free bodies, so
  * the walls and bottom of a clean mortise are always hidden and the mouth is visible where the face is. An outline whose
  * plane is edge-on to the view is the ONE segment it projects to (ruling R2), between its extremes along the in-plane line
- * square to the view. `visibleOnly` (fu 344): a CLEAN mortise (`mortiseInStock`, judged with `bandTypes`) draws its mouth only.
+ * square to the view. `visibleOnly` (fu 344): a CLEAN mortise (`mortiseInStock`, judged with `bandTypes`) draws its mouth only (a through mortise: its mouth and its exit).
  * A FAULTED one draws every line clipped to the stock (`mortiseLines`: no line in air, inv 16), edges as they are.
  */
 export function mortiseDrawingSegments(b: Board, toward: readonly number[], visibleOnly = false, bandTypes?: readonly BandType[]): { A: Vec3; E: Vec3; id: string }[] {
@@ -347,10 +347,15 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
       push(l.mouth);
       push(l.walls);
       push(l.bottom);
+      push(l.exit);   // a through mortise's exit outline (its bottom list is empty); a blind one's is empty
       continue;
     }
     out.push(...outline(m.mouth.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
-    if (visibleOnly) continue;
+    // A clean THROUGH mortise's exit is a drawn mouth too (through-tenons spec §7.2): seen from the far face it is visible.
+    if (visibleOnly) {
+      if (m.through) out.push(...outline(m.bottom.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
+      continue;
+    }
     const bottom = m.bottom.map(P);
     for (let i = 0; i < 4; i += 1) out.push({ A: P(m.mouth[i]!), E: bottom[i]!, id: m.id });
     out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));

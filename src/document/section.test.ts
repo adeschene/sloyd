@@ -889,6 +889,16 @@ describe('sectionCaps: mortises (apron tenons spec §5.2, Task 4)', () => {
     // The outline goes round the notch: its length is the box's 2 × (20 + 1.5) plus the two walls (1 each).
     expect(len(cap.outline as [P3, P3][])).toBeCloseTo(2 * 21.5 + 2, 6);
   });
+  it('a THROUGH mortise (through-tenons spec §7.2): the cap loses its full section, face to face', () => {
+    const { depth: _d, ...rest } = MT;
+    const thr = createBoard({ id: 'mt', length: 20, width: 6, thickness: 1.5, position: [0, 0, 0], mortises: [{ ...rest, through: true }] });
+    // Anywhere between the faces, even at 0.25 (below where the blind one ends): 2 × 0.5 gone.
+    for (const at of [0.25, 0.75, 1.25]) expect(totalArea(sectionCaps(thr, { axis: 'top', at, flip: false })!.pieces as P3[][]), `${at}`).toBeCloseTo(120 - 2 * 0.5, 9);
+    // Cut along its axis: the notch runs the whole thickness, leaving two pieces; area 20 × 1.5 − 2 × 1.5.
+    const cap = sectionCaps(thr, { axis: 'front', at: 3, flip: false })!;
+    expect(totalArea(cap.pieces as P3[][])).toBeCloseTo(20 * 1.5 - 2 * 1.5, 6);
+    expect(len(cap.outline as [P3, P3][])).toBeCloseTo(2 * 18 + 4 * 1.5, 6);
+  });
   it('below the bottom: untouched', () => {
     expect(totalArea(sectionCaps(post, { axis: 'top', at: 0.25, flip: false })!.pieces as P3[][])).toBeCloseTo(120, 9);
   });

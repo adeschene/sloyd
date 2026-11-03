@@ -271,7 +271,8 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     // Each mortise's MOUTH outline (apron tenons spec §5.2, inv 16: the mouth, no wall facets), beside the holes' rims; a
     // faulted one's clipped to the stock (`mortiseLines`), so no rim sits in air.
     for (const m of partGeometry(board).mortises) {
-      for (const [a, b] of mortiseLines(board, m, mortiseInStock(board, m.id, bandTypes)).mouth) {
+      const l = mortiseLines(board, m, mortiseInStock(board, m.id, bandTypes));
+      for (const [a, b] of [...l.mouth, ...l.exit]) {   // a through mortise's exit outline beside its mouth
         rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
       }
     }

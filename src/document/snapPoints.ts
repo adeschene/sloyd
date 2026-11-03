@@ -240,13 +240,17 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
   // A FAULTED mortise (inv 16): its mouth outline clipped to the stock (`mortiseLines`), the clipped outline's ends offered
   // as its corners, and its centre only when it lies on the stock.
   for (const m of geometry.mortises) {
-    const c = [0, 1, 2].map((i) => (m.mouth[0][i]! + m.mouth[1][i]! + m.mouth[2][i]! + m.mouth[3][i]!) / 4);
     const clean = mortiseInStock(board, m.id);
-    const corners = clean ? m.mouth : mortiseLines(board, m, false).mouth.flat();
-    const marks = [...corners.map((q) => [q, 'corner'] as const), ...(clean || onStock(board, c) ? [[c, 'face-center'] as const] : [])];
-    for (const [p, kind] of marks) {
-      const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
-      if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind, at, owner });
+    const lines = clean ? null : mortiseLines(board, m, false);
+    // A THROUGH mortise's exit is a drawn mouth too (through-tenons spec §7.2): its four corners and centre, the same way.
+    for (const ring of m.through ? [m.mouth, m.bottom] : [m.mouth]) {
+      const c = [0, 1, 2].map((i) => (ring[0][i]! + ring[1][i]! + ring[2][i]! + ring[3][i]!) / 4);
+      const corners = clean ? ring : (ring === m.mouth ? lines!.mouth : lines!.exit).flat();
+      const marks = [...corners.map((q) => [q, 'corner'] as const), ...(clean || onStock(board, c) ? [[c, 'face-center'] as const] : [])];
+      for (const [p, kind] of marks) {
+        const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+        if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind, at, owner });
+      }
     }
   }
   // A rect tenon's corners (controller ruling, Task 4 fix 1): its section's on the shoulder and the tip, and the shoulder face's

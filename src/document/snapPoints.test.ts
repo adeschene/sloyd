@@ -1267,3 +1267,30 @@ describe('a faulted mortise\'s mouth snaps sit on the stock (Task 4 review fix 4
     for (const p of mouthPts) if (p.kind === 'corner') expect(probe(fromWorld(b, p.at))).toBe(true);
   });
 });
+
+describe('a through mortise: snap points at its exit (through-tenons spec §7.2)', () => {
+  // The blind fixture's mortise, through the 1" thickness: the mouth on the top face (y 3), the exit on the bottom (y 2).
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 7, acrossFrom: 'min' as const, inset: 2, long: 2, short: 0.5, through: true as const };
+  const b = board({ mortises: [MT] });
+  const has = (at: readonly number[], kind?: string) =>
+    boardSnapPoints(b).some((p) => (kind === undefined || p.kind === kind) && p.at.every((v, i) => Math.abs(v - at[i]!) < 1e-9));
+  it('offers the exit\'s four corners and its centre beside the mouth\'s', () => {
+    for (const x of [16, 18]) for (const z of [-3.25, -2.75]) {
+      expect(has([x, 3, z], 'corner'), `mouth ${x},${z}`).toBe(true);
+      expect(has([x, 2, z], 'corner'), `exit ${x},${z}`).toBe(true);
+    }
+    expect(has([17, 3, -3], 'face-center')).toBe(true);
+    expect(has([17, 2, -3], 'face-center')).toBe(true);
+  });
+  it('a blind mortise offers nothing on the far face', () => {
+    const blind = board({ mortises: [{ ...MT, through: undefined, depth: 0.75 } as never] });
+    expect(boardSnapPoints(blind).some((p) => p.at[1] === 2 && p.at[0] > 16 && p.at[0] < 18 && p.kind === 'face-center')).toBe(false);
+  });
+  it('the probe reads air through the whole tunnel, the exit mouth included; wood beside it', () => {
+    const probe = stockProbe(b);
+    expect(probe({ length: 7, width: 2, thickness: 0.5 })).toBe(false);
+    expect(probe({ length: 7, width: 2, thickness: 0 })).toBe(false);
+    expect(probe({ length: 7, width: 2, thickness: 1 })).toBe(false);
+    expect(probe({ length: 7, width: 3, thickness: 0 })).toBe(true);
+  });
+});
