@@ -495,7 +495,7 @@ describe('a through mortise (through-tenons spec §5, §7.3)', () => {
     expect(partFeatures(r, IN, doc.bandTypes).find((f) => f.tags[0]!.includes(':tenon:t0'))!.text).toBe(rectTenonText(r, r.rectTenons![0]!, IN));
   });
   it('mortiseText of a through mortise has no depth; a blind one is unchanged', () => {
-    expect(mortiseText(tA, IN)).toBe('Mortise 1/2" × 1/2", through in the width face (max side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side');
+    expect(mortiseText(tA, IN)).toBe('Mortise 1/2" × 1/2", through, in the width face (max side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side');
     expect(mortiseText(mA, IN)).toBe('Mortise 1/2" × 1/2" × 1-1/16" deep in the width face (max side), centred 11-1/2" from the length min end and 3/4" in from the thickness min side');
   });
 });
