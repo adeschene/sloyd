@@ -29,6 +29,7 @@ export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
     case 'end': return 'A tenon needs a square end or one end miter, and no other joint on that end.';
     case 'length': return 'The tenons would meet — shorten one.';
     case 'wedges': return 'The wedge kerfs must be 1 to 3, each with a width, shallower than the tenon is long, and leave wood between them and at both edges.';
+    case 'haunch': return 'The haunch must be shorter than the tenon, leave a width beside the tenon, and stay inside the part.';
     case 'clear': {
       const noun = hit === undefined ? undefined : CLEAR_NOUN[hit];
       return noun === undefined
@@ -99,7 +100,11 @@ export function rectTenonText(b: Board, t: RectTenon, units: Units): string {
   const n = t.wedges;
   // Through-tenons spec §7.3 (new copy, to the copy-review follow-up): the kerfs to saw and the wedges to make.
   const kerfs = n === undefined ? '' : `, ${n} wedge kerf${n > 1 ? 's' : ''} ${f(t.wedgeDepth ?? 0)} deep, ${f(t.wedgeKerf ?? 0)} kerf — make ${n} wedge${n > 1 ? 's' : ''} per tenon`;
-  return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${mitred ? '; shoulders at the end-cut angle' : ''}`;
+  // Through-tenons spec §7.3 (new copy, to the copy-review follow-up): the haunch to saw, to the edge or stopping short of it.
+  const edge = edgeName({ dim: 'width', side: t.haunchFrom ?? 'min' });
+  const haunch = t.haunchFrom === undefined || t.haunchLength === undefined ? ''
+    : `, haunched ${f(t.haunchLength)} long${(t.haunchInset ?? 0) > 0 ? `, stopping ${f(t.haunchInset!)} short of ${edge}` : ` to ${edge}`}`;
+  return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${haunch}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
 /** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */

@@ -14,7 +14,7 @@ import type { CurveCut, ProfileCut } from './types';
 import { builtPath } from './profilePath';
 import { faceCover, twinFaces } from './seams';
 import { sweptSmoothPair } from './sweptEdges';
-import { builtRectTenons, kerfBottomPlane, kerfSlabs, rectTenonValues, shoulderPlane, tenonHalfSpaces } from './rectTenons';
+import { builtRectTenons, haunchHalfSpaces, kerfBottomPlane, kerfSlabs, rectTenonValues, shoulderPlane, tenonHalfSpaces } from './rectTenons';
 import { mortiseShapes, mortiseValues, type MortiseShape } from './mortises';
 
 /** Inches. Below any bench precision, above float drift on part-sized numbers. */
@@ -293,15 +293,25 @@ function buildBodies(board: Board, opts?: { events?: boolean }): Body[] {
       const slabs = kerfSlabs(board, t);
       const bottom = slabs.length > 0 ? kerfBottomPlane(board, t)! : null;
       const above = bottom && { n: [-bottom.n[0], -bottom.n[1], -bottom.n[2]] as V3, d: -bottom.d };
+      // The haunch (through-tenons spec §4.3, §7.2): a SEPARATE convex strip beside the main tenon, cut from the same end-side
+      // body; it is never kerfed, and the main tenon's pieces are exactly a haunch-free tenon's.
+      const strip = haunchHalfSpaces(board, t);
       bodies = bodies.flatMap((body) => {
         const main = clip(body.faces, sh, tag);
         if (main === body.faces) return [body];
         const out: Body[] = main.length >= 4 ? [{ box: null, faces: main }] : [];
-        let end = clip(body.faces, back, tag);
+        const endSide = clip(body.faces, back, tag);
+        let end = endSide;
         for (const h of sides) { if (end.length === 0) break; end = clip(end, h, tag); }
+        let haunch: BodyFace[] = [];
+        if (strip) {
+          haunch = endSide;
+          for (const h of strip.slice(1)) { if (haunch.length === 0) break; haunch = clip(haunch, h, tag); }
+        }
         if (!bottom) {
           if (end === body.faces) out.push(body);
           else if (end.length >= 4) out.push({ box: null, faces: end });
+          if (haunch.length >= 4) out.push({ box: null, faces: haunch });
           return out;
         }
         const root = end.length === 0 ? end : clip(end, bottom, tag);
@@ -312,6 +322,7 @@ function buildBodies(board: Board, opts?: { events?: boolean }): Body[] {
           const s = clip(clip(tipSide, { n: [0, 1, 0], d: -lo }, tag), { n: [0, -1, 0], d: hi }, tag);
           if (s.length >= 4) out.push({ box: null, faces: s });
         }
+        if (haunch.length >= 4) out.push({ box: null, faces: haunch });
         return out;
       });
     }

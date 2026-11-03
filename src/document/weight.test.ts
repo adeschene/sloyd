@@ -173,3 +173,16 @@ describe('wedge kerfs (through-tenons spec §7.2)', () => {
     expect(worstOverlap(wedged)).toBeLessThan(1e-12);
   });
 });
+
+describe('the tenon haunch (through-tenons spec §7.2)', () => {
+  it('a haunched apron weighs more than its plain twin by exactly the strip volume × density, and no two bodies overlap', () => {
+    const t = { id: 't', end: 'max', length: 2, width: 3, widthFrom: 'min', widthInset: 1, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.25 } as const;
+    const plain = createBoard({ material: 'oak', length: 20, width: 5, thickness: 1, rectTenons: [t] });
+    const haunched = { ...plain, rectTenons: [{ ...t, haunchFrom: 'min', haunchInset: 0.25, haunchLength: 0.5 }] } as Board;
+    const strip = (1 - 0.25) * 0.5 * 0.5;
+    expect(woodVolume(haunched) - woodVolume(plain)).toBeCloseTo(strip, 9);
+    const lb = (b: Board) => weightOf(flat([b])).pounds;
+    expect(lb(haunched) - lb(plain)).toBeCloseTo((strip / 1728) * 44, 12);
+    expect(worstOverlap(haunched)).toBeLessThan(1e-12);
+  });
+});

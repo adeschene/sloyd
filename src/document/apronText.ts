@@ -148,12 +148,13 @@ export function apronMortiseWords(f: 'size' | 'tilt' | 'off-flat' | 'breaks-out'
 }
 
 /** The `<words>` of a rectangular tenon fault. */
-export function apronTenonWords(f: 'size' | 'end' | 'length' | 'wedges' | 'clear'): string {
+export function apronTenonWords(f: 'size' | 'end' | 'length' | 'wedges' | 'haunch' | 'clear'): string {
   switch (f) {
     case 'size': return 'leave no shoulder';
     case 'end': return 'sit on an end that has another joint';
     case 'length': return 'meet the other tenon';
     case 'wedges': return 'have wedge kerfs that do not fit';
+    case 'haunch': return 'have a haunch that does not fit';
     case 'clear': return 'run into another feature';
   }
 }
