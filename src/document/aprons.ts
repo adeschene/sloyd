@@ -19,7 +19,7 @@ import { builtTenons } from './roundTenons';
 import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
-import { MORTISE_FIELDS, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { MORTISE_FIELDS, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
 import { builtRectTenons, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, withRectTenons } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
@@ -1180,7 +1180,7 @@ function tenonLegAtEnd(world: readonly Board[], apron: Board, t: RectTenon, band
   for (const b of uprights) {
     const ms = mortisesOf(b);
     if (ms.length === 0) continue;
-    const reach = Math.max(...ms.map((m) => m.depth));
+    const reach = Math.max(...ms.map((m) => mortiseDepth(b, m)));
     if (bodySpans(b, p, u).some(([lo, hi]) => Math.min(reach, hi) - Math.max(0, lo) > TOUCH)) return { leg: b, seated: false };
   }
   return null;
@@ -1285,7 +1285,7 @@ export function apronOf(world: readonly Board[], apron: Board, bandTypes?: reado
     const depthPast = (i: 0 | 1): number | null => {
       const m = usedMortise(world, apron, ts[i], legs[i], own, bandTypes);
       const one = m && 'tied' in m ? m.tied[0]! : m;
-      return one ? one.depth - ts[i].length : null;
+      return one ? mortiseDepth(legs[i], one) - ts[i].length : null;
     };
     const d0 = depthPast(0);
     const d1 = depthPast(1);
@@ -1375,6 +1375,7 @@ function mortisesAgree(a: Omit<Mortise, 'id'>, b: Omit<Mortise, 'id'>): boolean 
     const x = a[k];
     const y = b[k];
     if (typeof x === 'string' || typeof y === 'string') return x === y;
+    if (typeof x === 'boolean' || typeof y === 'boolean') return x === y;
     return Math.abs((x ?? 0) - (y ?? 0)) <= EPS;
   });
 }
@@ -1534,7 +1535,7 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
         joint: 'tenons', top: f.top, width: e[1], thickness, tenon: f.tenon, tenonLength: f.tenonLength, offset: f.tenonOffset,
       }, {
         offset: f.offset, tenons: f.tenons, name: nameOf(apron),
-        depths: [m.mortises[0]?.depth ?? f.tenons[0].length + f.clearance[0], m.mortises[1]?.depth ?? f.tenons[1].length + f.clearance[1]],
+        depths: [(m.mortises[0] ? mortiseDepth(legs[0], m.mortises[0]) : undefined) ?? f.tenons[0].length + f.clearance[0], (m.mortises[1] ? mortiseDepth(legs[1], m.mortises[1]) : undefined) ?? f.tenons[1].length + f.clearance[1]],
       }, except)
       : apronPlan(base, ids, {
         top: f.top, width: e[1], thickness, dowels: f.dowels, diameter: f.diameter, legDepth: f.legDepth, apronDepth: f.apronDepth,

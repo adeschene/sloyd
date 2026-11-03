@@ -108,7 +108,7 @@ export function mortiseText(m: Mortise, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const across = acrossOf(m);
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
-  return `Mortise ${f(m.short)} × ${f(m.long)} × ${f(m.depth)} deep in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m }, 'chopped')}${turn}`;
+  return `Mortise ${f(m.short)} × ${f(m.long)} × ${m.through ? 'through' : `${f(m.depth ?? 0)} deep`} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}`;
 }
 
 /** One mortise as a bench line, judged with the document's band types (an edged face is its finished size). */
@@ -154,7 +154,7 @@ export function mortiseFitText(p: { mortise: Pick<Mortise, 'long' | 'short' | 'd
   receiver: string, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const where = p.copies > 1 ? `in all ${p.copies} copies of ${receiver}` : `in ${receiver}`;
-  return `Cuts a ${f(p.mortise.short)} × ${f(p.mortise.long)}, ${f(p.mortise.depth)} deep mortise ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
+  return `Cuts a ${f(p.mortise.short)} × ${f(p.mortise.long)}, ${f(p.mortise.depth ?? 0)} deep mortise ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
 }
 
 // ---- The Tenons and Mortises sections' controls (hand-placed tenons spec §3, §4; new copy, to the copy-review follow-up) -----

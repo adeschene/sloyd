@@ -13,16 +13,19 @@ import { profileView } from './profiles';
  */
 export const RECT_TENON_FIELDS = {
   end: true, length: true, width: true, widthFrom: true, widthInset: true, thickness: true, thicknessFrom: true, thicknessInset: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true,
 } as const satisfies Record<Exclude<keyof RectTenon, 'id'>, true>;
 
 const KEYS = Object.keys(RECT_TENON_FIELDS) as (keyof typeof RECT_TENON_FIELDS)[];
+/** The fields every tenon has, in the positional form of schema 37; a later field is appended BY NAME and only when present
+ *  (the `HOLE_FIELDS` head precedent, inv 40), so an entry without them keeps its old string. */
+const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf'] as const;
+const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
 export function rectTenonValues(t: Omit<RectTenon, 'id'>): string {
-  return KEYS.map((k) => {
-    const v = t[k];
-    return typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v);
-  }).join('|');
+  const text = (v: unknown) => (typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v));
+  return [...BASE_KEYS.map((k) => text(t[k])), ...OPTIONAL_KEYS.filter((k) => t[k] !== undefined).map((k) => `${k}=${text(t[k])}`)].join('|');
 }
 
 /** Exact equality on every RECT_TENON_FIELDS field (stored values, invariant 18). */

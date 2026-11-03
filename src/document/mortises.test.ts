@@ -8,7 +8,8 @@ import { tenonFaults } from './roundTenons';
 import { resizeEnd } from './resizeEnd';
 import { axisDimensions, endFacing, toWorldOffset } from './geometry';
 import { mortiseShapes } from './mortises';
-import { MORTISE_FIELDS, addedMortiseFaults, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises } from './mortises';
+import { DIMENSION_ORDER } from './geometry';
+import { MORTISE_FIELDS, isThrough, mortiseDepth, addedMortiseFaults, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises } from './mortises';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 const m1: Mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1 };
@@ -16,7 +17,7 @@ const m2: Mortise = { ...m1, id: 'm2', tiltAlong: 0.25, tiltAcross: -0.5, twist:
 
 describe('mortises: the stored form (apron tenons spec §3.3)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(MORTISE_FIELDS).sort()).toEqual(['along', 'alongFrom', 'acrossFrom', 'depth', 'face', 'from', 'inset', 'long', 'short', 'station', 'tiltAcross', 'tiltAlong', 'twist'].sort());
+    expect(Object.keys(MORTISE_FIELDS).sort()).toEqual(['along', 'alongFrom', 'acrossFrom', 'depth', 'face', 'from', 'inset', 'long', 'short', 'station', 'through', 'tiltAcross', 'tiltAlong', 'twist'].sort());
   });
   it('a part with no key reads as none; withMortises(b, []) has no key', () => {
     const b = createBoard({ name: 'Leg' });
@@ -31,7 +32,7 @@ describe('mortises: the stored form (apron tenons spec §3.3)', () => {
     expect(sameMortise(m2, { ...m2, id: 'z' } as Mortise)).toBe(true);
     for (const k of Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[]) {
       const v = m2[k];
-      const changed = { ...m2, [k]: typeof v === 'number' ? v + 1 : k === 'face' ? 'thickness' : k === 'along' ? 'width' : v === 'min' ? 'max' : 'min' } as Mortise;
+      const changed = { ...m2, [k]: typeof v === 'number' ? v + 1 : k === 'through' ? true : k === 'face' ? 'thickness' : k === 'along' ? 'width' : v === 'min' ? 'max' : 'min' } as Mortise;
       expect(sameMortise(m2, changed), k).toBe(false);
     }
     expect(sameMortise(m1, { ...m1, twist: 0.5 })).toBe(false);
@@ -119,7 +120,7 @@ describe('mortiseFrame (apron tenons spec §3.3)', () => {
       f.mouth.forEach((p, i) => {
         expect(p[1]).toBe(m.from === 'min' ? 0 : b.width); // the mouth lies ON the face plane, exactly
         const g = sub(f.bottom[i]!, p);
-        for (let k = 0; k < 3; k += 1) expect(Math.abs(g[k]! - m.depth * f.axis[k]!)).toBeLessThan(1e-12);
+        for (let k = 0; k < 3; k += 1) expect(Math.abs(g[k]! - m.depth! * f.axis[k]!)).toBeLessThan(1e-12);
       });
     }
   });
@@ -362,5 +363,54 @@ describe('addedMortiseFaults (hand-placed tenons spec §4: an edit is refused on
     expect(addedMortiseFaults(kept, post({ mortises: [{ ...bad, station: 22 }] }), 'q')).toEqual([]);
     expect(addedMortiseFaults(kept, post({ mortises: [{ ...bad, long: 0 }] }), 'q')).toEqual(['size']);
     expect(addedMortiseFaults(kept, post(), 'q')).toEqual([]);
+  });
+});
+
+describe('through mortises (through-tenons spec §4.1, schema 38)', () => {
+  const thr = (m: Mortise): Mortise => { const { depth: _d, ...rest } = m; return { ...rest, through: true }; };
+  const face = (_b: Board, m: Mortise) => DIMENSION_ORDER.indexOf(m.face) as 0 | 1 | 2;
+  const leg = (): Board => createBoard({ name: 'Leg', length: 29, width: 3.5, thickness: 1.5 });
+
+  it('a blind mortise reads its stored depth; a square through one reads the face-to-face distance, exactly', () => {
+    const b = leg();
+    const sq: Mortise = { ...m1, face: 'thickness', along: 'length', alongFrom: 'max' };
+    expect(mortiseDepth(b, sq)).toBe(1);
+    const t = thr(sq);
+    expect(isThrough(t)).toBe(true);
+    expect(isThrough(sq)).toBe(false);
+    expect(mortiseDepth(b, t)).toBe(1.5);
+  });
+  it('a tilted through mortise: b[face] / |axis[face]|, and every mouth-to-bottom edge that long', () => {
+    const b = leg();
+    const t = thr({ ...m2, face: 'thickness', along: 'length', alongFrom: 'max' });
+    const d = mortiseDepth(b, t);
+    expect(d).toBe(b.thickness / Math.abs(mortiseAxis(b, t)[face(b, t)]!));
+    expect(d).toBeGreaterThan(b.thickness);
+    const fr = mortiseFrame(b, t);
+    for (let i = 0; i < 4; i += 1) expect(Math.hypot(...fr.bottom[i]!.map((x, k) => x - fr.mouth[i]![k]!) as V3)).toBeCloseTo(d, 9);
+    // the bottom lies on the opposite face's plane
+    for (const p of fr.bottom) expect(p[face(b, t)]).toBeCloseTo(t.from === 'min' ? b.thickness : 0, 9);
+  });
+  it('the mortise frame of a through mortise equals a blind one of the derived depth', () => {
+    const b = leg();
+    const t = thr({ ...m1, face: 'thickness', along: 'length', alongFrom: 'max' });
+    expect(mortiseFrame(b, t)).toEqual(mortiseFrame(b, { ...t, through: undefined, depth: 1.5 } as Mortise));
+  });
+  it('the old strings are unchanged for a field-free entry; through is appended by name only when present', () => {
+    expect(mortiseValues(m1)).toBe('width|min|length|max|3|min|0.5|2|0.25|1|undefined|undefined|undefined');
+    expect(mortiseValues(m2)).toBe('width|min|length|max|3|min|0.5|2|0.25|1|0.25|-0.5|0.125');
+    expect(mortiseValues(thr(m1))).toBe('width|min|length|max|3|min|0.5|2|0.25|undefined|undefined|undefined|undefined|through=true');
+    expect(sameMortise(m1, { ...m1, through: true })).toBe(false);
+  });
+  it('mirrors keep through and never add a depth; lower is the exact inverse', () => {
+    const t = thr(m2);
+    for (const d of DIMS) {
+      const mm = mirrorMortise(t, d);
+      expect(mm.through, d).toBe(true);
+      expect('depth' in mm, d).toBe(false);
+      expect(mirrorMortise(mm, d), d).toEqual(t);
+      const draft = { mortises: mirrorMortises([t], d) };
+      expect(lowerMortises([t], draft, d).mortises, d).toEqual([t]);
+    }
   });
 });

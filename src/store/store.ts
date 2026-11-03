@@ -2688,7 +2688,7 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(doc0).find((b) => b.id === boardId);
       if (!board) return null;
       const added: Mortise = { id: nextId(), face: m.face, from: m.from, along: m.along, alongFrom: m.alongFrom, station: m.station,
-        acrossFrom: m.acrossFrom, inset: m.inset, long: m.long, short: m.short, depth: m.depth };
+        acrossFrom: m.acrossFrom, inset: m.inset, long: m.long, short: m.short, ...(m.depth !== undefined ? { depth: m.depth } : {}) };
       const trial = withMortises(board, [...mortisesOf(board), added]);
       const fault = mortiseFaults(trial, added, doc0.bandTypes)[0];
       if (fault) return mortiseFaultText(fault);
@@ -2730,7 +2730,7 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(doc0).find((b) => b.id === boardId);
       const cur = board && mortisesOf(board).find((x) => x.id === mortiseId);
       if (!board || !cur) return null;
-      const next: Mortise = { ...cur, station: p.station, inset: p.inset, long: p.long, short: p.short, depth: p.depth };
+      const next: Mortise = { ...cur, station: p.station, inset: p.inset, long: p.long, short: p.short, ...(cur.through ? {} : { depth: p.depth }) };
       if (sameMortise(cur, next)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const trial = withMortises(board, mortisesOf(board).map((x) => (x.id === mortiseId ? next : x)));
       const fault = addedMortiseFaults(board, trial, mortiseId, doc0.bandTypes)[0];

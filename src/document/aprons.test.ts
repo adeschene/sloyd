@@ -1067,7 +1067,7 @@ describe('apronPlan, the tenon branch (apron tenons spec §4.1)', () => {
       const n = Math.hypot(run[0]!, run[1]!, run[2]!);
       const hits = parts.flatMap((leg) => mortisesOf(leg).map((m) => ({ leg, m }))).filter(({ leg, m }) => {
         const fr = mortiseFrame(leg, m);
-        const bottom = mouth.map((p): V3 => [p[0] + (m.depth * run[0]!) / n, p[1] + (m.depth * run[1]!) / n, p[2] + (m.depth * run[2]!) / n]);
+        const bottom = mouth.map((p): V3 => [p[0] + (m.depth! * run[0]!) / n, p[1] + (m.depth! * run[1]!) / n, p[2] + (m.depth! * run[2]!) / n]);
         return sameSet(fr.mouth.map((p) => w(leg, p)), mouth) && sameSet(fr.bottom.map((p) => w(leg, p)), bottom);
       });
       return { apron, t, hits };
@@ -1569,7 +1569,7 @@ describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', ()
       const fl = named(d0, 'Front left');
       const deep = mortisesOf(fl)[0]!;
       const deepened = mapWorld(d0, (w) => w.map((b) => (b.id === fl.id
-        ? withMortises(b, mortisesOf(b).map((m) => (m.id === deep.id ? { ...m, depth: m.depth + 1 / 32 } : m))) : b)));
+        ? withMortises(b, mortisesOf(b).map((m) => (m.id === deep.id ? { ...m, depth: m.depth! + 1 / 32 } : m))) : b)));
       const f0 = tenonFound(deepened, apronNamed(deepened, 'Apron'));
       expect(f0.seated).toBe(true);
       // Front left is the front apron's MIN end's leg.

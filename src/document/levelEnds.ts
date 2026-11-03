@@ -166,6 +166,8 @@ export function levelPlan(world: Board, units: Units, opts?: { topAt?: number; n
   if (!holes.every(storableRow)) return LEVEL_CUTS_HOLE;
   // Apron tenons spec §6: the mortises follow the wood by the same rule (a cut-away one refuses, as a row does).
   const mortises = hasMortises(world) ? levelEndMortises(mortisesOf(world), eF, eT) : null;
+  // A through mortise entering a moving end face would have to follow it to the far face: refused (through-tenons spec §8, conservative).
+  if (mortisesOf(world).some((m) => m.through && m.face === 'length')) return LEVEL_CUTS_MORTISE;
   if (mortises && !mortises.every(storableMortise)) return LEVEL_CUTS_MORTISE;
   const pivot: Vec3 = [lm.pivot[0] + eT * u[0], lm.pivot[1] + eT * u[1], lm.pivot[2] + eT * u[2]];
   const [e0, , e2] = boardExtents({ ...world, length });

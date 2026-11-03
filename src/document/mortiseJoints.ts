@@ -2,7 +2,7 @@ import type { BandType, Board, FlatDocument, Mortise, RectTenon } from './types'
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
 import { builtRectTenons, rectTenonCorners, sameRectTenon, shoulderPlane } from './rectTenons';
-import { mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 
@@ -72,7 +72,7 @@ const planeNormal = (b: Board, p0: P, p1: P, p3: P): V3 => {
 export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes?: readonly BandType[]): boolean {
   if (a === b || a.id === b.id) return false;
   if (!builtRectTenons(a).some((x) => x === t || (x.id === t.id && sameRectTenon(x, t)))) return false;
-  if (t.length > m.depth + TOUCH) return false;
+  if (t.length > mortiseDepth(b, m) + TOUCH) return false;
   if (mortiseFaults(b, m, bandTypes).length > 0) return false;
   const sh = rectTenonCorners(a, t);
   if (sh.length < 4) return false;

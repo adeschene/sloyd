@@ -1,4 +1,5 @@
 import { createBoard } from './document';
+import { sameShared } from './links';
 import type { AngleCut, Board, Dimension, HoleRow, Mortise, RectTenon, SloydDocument } from './types';
 import {
   RECT_TENON_FIELDS, builtRectTenons, copyRectTenon, hasRectTenons, lowerRectTenons, mirrorRectTenons, rectTenonAt, rectTenonFaults, rectTenonValues, tenonOffset, tenonPlace, rectTenonClearHits, addedRectTenonFaults,
@@ -18,7 +19,7 @@ const hi: RectTenon = { id: 'r2', end: 'max', length: 1.25, width: 1.5, widthFro
 
 describe('rect tenons: the stored form (apron tenons spec §3.1)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'width', 'widthFrom', 'widthInset']);
+    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'width', 'widthFrom', 'widthInset']);
   });
   it('a part with no key reads as none', () => {
     const b = createBoard({ name: 'Leg' });
@@ -342,5 +343,35 @@ describe('rectTenonClearHits / addedRectTenonFaults (hand tenons, fu 712)', () =
     const bad = { ...t, width: 99 };
     expect(addedRectTenonFaults(bar(), tenoned([bad]), 'max')).toContain('size');
     expect(addedRectTenonFaults(tenoned([t]), bar(), 'max')).toEqual([]);
+  });
+});
+
+describe('wedge kerf fields (through-tenons spec §4.2, schema 38)', () => {
+  const w: RectTenon = { ...lo, wedges: 2, wedgeDepth: 0.5, wedgeKerf: 0.125 };
+  it('the old string is unchanged for a field-free entry; each wedge key is appended by name only when present', () => {
+    expect(rectTenonValues(lo)).toBe('min|1|2|min|0.25|0.25|max|0.5');
+    expect(rectTenonValues(hi)).toBe('max|1.25|1.5|max|0.125|0.25|min|0.25');
+    expect(rectTenonValues(w)).toBe('min|1|2|min|0.25|0.25|max|0.5|wedges=2|wedgeDepth=0.5|wedgeKerf=0.125');
+  });
+  it('sameRectTenon tells apart every wedge field', () => {
+    expect(sameRectTenon(lo, w)).toBe(false);
+    expect(sameRectTenon(w, { ...w, id: 'z' } as Omit<RectTenon, 'id'>)).toBe(true);
+    for (const patch of [{ wedges: 3 }, { wedgeDepth: 0.75 }, { wedgeKerf: 0.0625 }]) expect(sameRectTenon(w, { ...w, ...patch } as RectTenon), JSON.stringify(patch)).toBe(false);
+    expect(Object.keys(RECT_TENON_FIELDS)).toEqual(expect.arrayContaining(['wedges', 'wedgeDepth', 'wedgeKerf']));
+  });
+  it('mirrors keep the wedge fields unchanged along every dimension; lower is the exact inverse', () => {
+    for (const d of DIMS) {
+      const m = mirrorRectTenons([w], d);
+      expect(m[0]!.wedges, d).toBe(2);
+      expect(m[0]!.wedgeDepth, d).toBe(0.5);
+      expect(m[0]!.wedgeKerf, d).toBe(0.125);
+      expect(mirrorRectTenons(m, d), d).toEqual([w]);
+      expect(lowerRectTenons([w], { rectTenons: m }, d).rectTenons, d).toEqual([w]);
+    }
+  });
+  it('a Shape whose users differ only in wedges is not the same shared set', () => {
+    const a = createBoard({ name: 'A', rectTenons: [lo] });
+    expect(sameShared(a, { ...a, rectTenons: [w] })).toBe(false);
+    expect(sameShared(a, { ...a, rectTenons: [{ ...lo }] })).toBe(true);
   });
 });

@@ -185,7 +185,7 @@ function StoredMortise({ board, mortise, index }: { board: Board; mortise: Morti
         <DimensionField label={MF.inset} value={inset} min={0} units={units} onCommit={(v) => attempt({ inset: v })} />
         <DimensionField label={MF.long} value={long} units={units} onCommit={(v) => attempt({ long: v })} />
         <DimensionField label={MF.short} value={short} units={units} onCommit={(v) => attempt({ short: v })} />
-        <DimensionField label={MF.depth} value={depth} units={units} onCommit={(v) => attempt({ depth: v })} />
+        <DimensionField label={MF.depth} value={depth ?? null} units={units} onCommit={(v) => attempt({ depth: v })} />
       </div>
       <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
     </div>
@@ -223,7 +223,7 @@ function AddMortise({ board, onRefused }: { board: Board; onRefused: (r: string 
   const flag = (k: keyof MortiseDraft) => (r: boolean) => setRefused((f) => (!!f[k] === r ? f : { ...f, [k]: r }));
   const id = (k: string) => `mortise-${k}-${board.id}`;
   const dim = (k: keyof MortiseDraft, min?: number) => (
-    <DimensionField label={MF[k]} value={draft[k]} units={units} commitUnchanged min={min} onCommit={commit(k)} onErrorChange={flag(k)} />
+    <DimensionField label={MF[k]} value={draft[k] ?? null} units={units} commitUnchanged min={min} onCommit={commit(k)} onErrorChange={flag(k)} />
   );
   return (
     <div className="cut" role="group" aria-label={ADD_MORTISE}>

@@ -91,7 +91,7 @@ function shallowerTwin(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
   if (x.face !== m.face || x.from !== m.from || x.along !== m.along || x.alongFrom !== m.alongFrom || x.acrossFrom !== m.acrossFrom) return false;
   if (NUM_KEYS.some((k) => Math.abs(x[k] - m[k]) > EPS)) return false;
   if (SLOPE_KEYS.some((k) => Math.abs((x[k] ?? 0) - (m[k] ?? 0)) > EPS)) return false;
-  return x.depth < m.depth - EPS;
+  return !x.through && !m.through && (x.depth as number) < (m.depth as number) - EPS;
 }
 
 /**
