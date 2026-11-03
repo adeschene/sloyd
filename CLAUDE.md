@@ -35,7 +35,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
   review, fu 716; deployed 2026-11-02; earlier rounds: `docs/rounds.md`). Rolling back to `5e5d88f7` is free.
 - **Rollback:** the nearest refusing boundary is `56116af9` (`index-FaAGWnSD.js`, schema 36) — it refuses every project saved at 37;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-02):** the user's Plans refining session (soon; takes fu 654's Plans half). Owed: apron tenons by eye; the list below. Then the feature-sized list, ask first.
+- **NEXT (2026-11-03):** the user's Plans refining session (takes fu 654's Plans half). Owed: apron and hand tenons by eye; fu 737. Then the feature-sized list, ask first.
 - **The deployed commit always trails `HEAD`** (docs-only commits are not unreleased work; some rounds ship byte-identical
   bundles): check what a later commit touches before reading `git log` as a pending release.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -556,11 +556,11 @@ changes.
     exact equality; a closure holds ONE joint kind; Fit keeps tenons, depths and offset, NO length search.
 
 67. **A rect tenon and a mortise are STORED features (schema 37); `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
-    fault decider (`rectTenonFaults`, `mortiseFaults`); `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser (invs 38, 39 (d)).** A project with neither is byte for byte as before (no key, never `[]`). The
+    fault decider (`rectTenonFaults`, `mortiseFaults`); `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser (invs 38, 39 (d)).** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). The
     tenon's tip is the END (square or ONE end miter), its shoulder the tip plane moved `length` back; BUILT inside the stock; a faulted
     tenon builds NOTHING. The mortise is hole-like (NOT in the bodies): axis `bitVector`, a STORED twist, faults
     CONSERVATIVE. Seated: fault-free, a DIRECTED axis, either edge pairing, `TOUCH` on the centre line and shoulder; one seated tenon is
-    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole). **By hand (fu 712):** Add tenon and a Length edit GROW the part via `resizeEnd` (`tenonGrow.ts`), shoulder fixed; Mortise to fit (`mortiseFit.ts`) is the ONE fitting planner, refuses unless SEATED. Full text: `docs/invariants.md`.
+    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole). **By hand (fu 712):** Add tenon and a Length edit GROW the part via `resizeEnd` (`tenonGrow.ts`), shoulder fixed; Mortise to fit (`mortiseFit.ts`) is the ONE fitting planner, refuses unless SEATED; its readout and click share `mortiseToFitCheck`. Hand mortises are square; slopes and twist come only from a planner and are kept by every edit. Full text: `docs/invariants.md`.
 
 ## Commands
 
@@ -576,7 +576,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–736). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–747). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 
