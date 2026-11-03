@@ -2980,5 +2980,41 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       ADDS an `end` or `clear` fault to a rect tenon on the part (judged by `rectTenonFaults` itself; a fault already there is not
       blamed); a new mortise touching a joint zone refuses (`mortiseZoneHit`). Hardware, labels, Buying and placed dimensions are
       unchanged; Generate's schema is byte for byte the same, and the model never sees or writes either key.
-    - **Who makes them:** only Add apron with `Mortise and tenon` and Fit the apron again (inv 66's tenon branch). Hand-authoring
-      (fu 712), mitred tips where two mortises meet (fu 707), and the rest of the residue: follow-ups 707–734.
+    - **Who makes them:** Add apron with `Mortise and tenon` and Fit the apron again (inv 66's tenon branch), and BY HAND (below).
+      Mitred tips where two mortises meet (fu 707), and the rest of the residue: follow-ups 707–747.
+    - **Hand authoring (fu 712; spec `2026-11-02-sloyd-hand-tenons-design.md` and its *Amended (build)* block; no schema change).**
+      The Tenons and Mortises sections (`panels/RectTenons.tsx`) author both on any part; the store actions are `addRectTenon`,
+      `updateRectTenon`, `addMortise`, `updateMortise`, `mortiseToFit` (and its read-only twin `mortiseToFitCheck`).
+      **Add tenon and a tenon Length edit GROW the part** (`tenonGrow.ts` `growForTenon`, the ONE grow): the end face moves out by the
+      tenon length through `resizeEnd` (exact, inv 25), so **the shoulder stays exactly where the end was** and the tenon's `length`
+      is the grown stock. `resizeEnd` keeps every OTHER feature in the world; the end's own miter, which `resizeEnd` would keep in the
+      world, is RESTORED to its stored numbers so it moves out with the end and becomes the TIP (the shoulder is then the tip plane
+      moved `length` back, as stored). The grow reaches every world user of the part's Shape, each at its own end with the list
+      reflected through its mirror (`sideAt`, `mirrorRectTenons`; inv 44), and every Definition copy (one edit per storage target);
+      write-back is `keepWorld` (inv 46). Refused before any mutation: a LEANING part (square shoulders), a typed `resizeEnd`
+      refusal (`EndCutIntoError`, a cut or feature the grown end would run into), and **a SHRINK on a tenon with a KEPT `clear`
+      fault** (the trimmed band lies inside the tenon's zone, so with no clear fault nothing can be clipped; with one, `rebaseCuts`
+      would clip or drop silently). A tenon EDIT cannot add a `length` or `clear` fault (the shoulder is fixed in the world, and the clear
+      zone depends only on the shoulder), so those two EDIT refusals are unreachable and untested as reachable; Add tenon refuses either
+      (tested, `rectTenonActions.test.ts`); an add refuses any fault, an edit only an ADDED
+      one (`addedRectTenonFaults`, `faultOfKey`; a fault already there is not blamed).
+      **`resizeEnd` now rebases mortises** (`holeRebase.ts` `rebaseMortises`, fu 721's remedy: the one rebase home, array-returning),
+      pinned by a world-prism test; the corner planners still refuse a mortised part (fu 721, narrowed). A shrink that would drive a
+      mortise's station or inset negative is refused through `storableMortise`.
+      **An edit keeps an untouched dimension's stored placement:** `updateRectTenon` keeps the stored `from`/`inset` of a dimension
+      whose size AND offset are exactly unchanged, so an edit of one dimension never flips a max flag or drifts a metric value through
+      `tenonPlace` (the store seam, not the panel, owns it). A hand mortise edit keeps its slope and twist (`tiltAlong`, `tiltAcross`,
+      `twist`) and its zone gate is DIFFERENTIAL (a zone hit already there is not blamed; `updateMortise`).
+      **Hand mortises are square** (no slope, no twist: those come only from a planner and are kept by every edit).
+      **Mortise to fit** (`mortiseFit.ts` `mortiseToFitPlan`, THE fitting planner) finds the receiver (the part whose face the
+      shoulder plane lies on, matched by the shoulder plane's NORMAL, so a mitred shoulder on a raked leg finds its face) in the WORLD,
+      plans the mortise through `mortiseFor` in **both section pairings** (the width edge as the mortise's long edge, else the
+      thickness edge as `up` when the width edge gives a non-finite or larger-magnitude twist; a tie takes the width edge;
+      `seatedInMortise` accepts either), and **refuses unless the result is SEATED**. **The readout and the click share ONE decision,
+      `mortiseToFitCheck`** (plan plus the store's gates, `rectTenonHit` and `holesZoneRefusal`, editing nothing); `mortiseToFit` calls
+      it and then edits, ONE undo entry. A receiver with Shape mates or copies is judged once and the mortise lands in all of them;
+      a mirrored pair reads `already has its mortise` where the mate's copy seats the tenon. Its sentences are `rectTenonText.ts`'
+      (`MORTISE_FIT_*`).
+      **A curve or profile edit adding a mortise fault is refused** (fu 735): `panels/curveRefusal.ts` `mortiseRefusal` beside
+      `holeRefusal`, judged by `mortiseFaults`, refusing only an ADDED fault, wired at every Curves and Profiles site.
+      **Remove** (`removeRectTenon`) does not shorten the part (fu 740). **Exploded** locks both sections (`EditLock`, inv 47).

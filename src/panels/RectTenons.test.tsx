@@ -1,30 +1,58 @@
+import { vi } from 'vitest';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
-import { createBoard, createDocument } from '../document/document';
+import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import type { Board, Mortise, RectTenon } from '../document/document';
-import { mortiseLine, rectTenonLine } from '../document/rectTenonText';
+import {
+  MORTISE_FIT_DONE, mortiseLine, rectTenonFaultText, rectTenonLine, rectTenonShoulders,
+} from '../document/rectTenonText';
+import { rectTenonsOf, sameRectTenon } from '../document/rectTenons';
+import { mortisesOf } from '../document/mortises';
 import { IMPERIAL } from '../units/length';
+const METRIC = { display: 'metric-mm' as const, precision: 16 };
 import { Properties } from './Properties';
+import { RectTenons } from './RectTenons';
 
-/** Apron tenons Task 6: the Tenons and Mortises sections of Properties (spec §5.4). */
+/** Apron tenons Task 6 (spec §5.4) and hand-placed tenons Task 6 (spec §3, §4, §5.2): the Tenons and Mortises sections. */
 const tenon: RectTenon = { id: 't1', end: 'min', length: 0.5, width: 2, widthFrom: 'min', widthInset: 0.5, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
 const mortise: Mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 1, short: 0.25, depth: 0.625 };
 const mortise2: Mortise = { ...mortise, id: 'm2', from: 'max', station: 6 };
 const part = (over: Partial<Board> = {}) => createBoard({ id: 'p', name: 'Leg', length: 16, width: 1.5, thickness: 1.5, ...over });
-const open = (b: Board) => {
-  useStore.getState().replaceDocument({ ...createDocument('T'), boards: [b] });
-  useStore.getState().selectBoard(b.id);
+const reset = () => useStore.setState({ selectedIds: [], hiddenIds: [], past: [], future: [], tool: 'select', grabbed: null,
+  tapeAnchor: null, tapeHover: null, explode: 0, gesturing: false, gestureSnapshotTaken: false });
+const openAll = (boards: Board[], id: string) => {
+  reset();
+  useStore.getState().replaceDocument(migrateDocument({ ...createDocument('T'), boards }));
+  useStore.getState().selectBoard(id);
   render(<Properties />);
 };
+const open = (b: Board) => openAll([b], b.id);
 const stored = () => useStore.getState().doc.boards[0] as Board;
+const world = (id: string) => worldParts(useStore.getState().doc).find((b) => b.id === id)!;
+const group = (name: string) => screen.getByRole('group', { name });
+/** Types into a field and commits it with Enter. */
+const type = async (user: ReturnType<typeof userEvent.setup>, input: HTMLElement, text: string) => {
+  await user.clear(input);
+  await user.type(input, `${text}{Enter}`);
+};
+
+/** A door frame (Task 5's): two upright stiles 30 × 3 × 3/4 at x = 0 and x = 17, an on-edge rail 14 × 3 × 3/4 between them. */
+const stile = (id: string, name: string, x: number) =>
+  createBoard({ id, name, posture: 'upright', length: 30, width: 3, thickness: 0.75, position: [x, 0, 0] });
+const doorRail = () => createBoard({ id: 'r', name: 'Rail', posture: 'on-edge', length: 14, width: 3, thickness: 0.75, position: [3, 10, 0] });
+const F = { length: 1, width: 2, thickness: 0.25, widthOffset: 0, thicknessOffset: 0 };
+/** A 20 × 3 × 3/4 rail, standing alone. */
+const rail = () => createBoard({ id: 'p', name: 'Rail', length: 20, width: 3, thickness: 0.75 });
 
 describe('the Tenons and Mortises sections (apron tenons spec §5.4)', () => {
-  it('a part with neither lists nothing', () => {
+  it('a part with neither still shows both sections, each with its Add form', () => {
     open(part());
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(headings).not.toContain('Tenons');
-    expect(headings.some((h) => h?.startsWith('Mortises'))).toBe(false);
+    expect(headings).toContain('Tenons');
+    expect(headings).toContain('Mortises');
+    expect(within(group('Add tenon')).getByRole('button', { name: 'Add tenon' })).toBeInTheDocument();
+    expect(within(group('Add mortise')).getByRole('button', { name: 'Add mortise' })).toBeInTheDocument();
   });
   it('lists a tenon with the cut list\'s own line, after Round tenons', () => {
     const b = part({ rectTenons: [tenon] });
@@ -39,7 +67,7 @@ describe('the Tenons and Mortises sections (apron tenons spec §5.4)', () => {
     open(b);
     expect(screen.getByText(mortiseLine(b, mortise, IMPERIAL, []))).toBeInTheDocument();
     const before = structuredClone(stored());
-    await user.click(within(screen.getByRole('group', { name: 'Mortise 1' })).getByRole('button', { name: 'Remove' }));
+    await user.click(within(group('Mortise 1')).getByRole('button', { name: 'Remove' }));
     expect(stored().mortises).toEqual([mortise2]);
     expect(useStore.getState().past.length).toBe(1);
     act(() => useStore.getState().undo());
@@ -48,9 +76,9 @@ describe('the Tenons and Mortises sections (apron tenons spec §5.4)', () => {
   it('removing the last one of a kind drops the key (never [])', async () => {
     const user = userEvent.setup();
     open(part({ rectTenons: [tenon], mortises: [mortise] }));
-    await user.click(within(screen.getByRole('group', { name: 'Tenon at the length min end' })).getByRole('button', { name: 'Remove' }));
+    await user.click(within(group('Tenon at the length min end')).getByRole('button', { name: 'Remove' }));
     expect('rectTenons' in stored()).toBe(false);
-    await user.click(within(screen.getByRole('group', { name: 'Mortise 1' })).getByRole('button', { name: 'Remove' }));
+    await user.click(within(group('Mortise 1')).getByRole('button', { name: 'Remove' }));
     expect('mortises' in stored()).toBe(false);
   });
   it('a removal is not refused for a stale id and does nothing while exploded', () => {
@@ -61,6 +89,217 @@ describe('the Tenons and Mortises sections (apron tenons spec §5.4)', () => {
     act(() => useStore.getState().setExplode(1));
     act(() => useStore.getState().removeMortise('p', 'm1'));
     expect(stored().mortises).toEqual([mortise]);
+    act(() => useStore.getState().setExplode(0));
+  });
+});
+
+describe('Add tenon and tenon edits (hand-placed tenons spec §3)', () => {
+  it('Add tenon with the defaults on a 20 × 3 × 3/4 rail: 1/4 × 2-1/2 × 1, centred; the rail grows to 21 in one undo entry', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    const form = group('Add tenon');
+    expect(within(form).getByLabelText('Tenon thickness')).toHaveValue('1/4"');
+    expect(within(form).getByLabelText('Tenon width')).toHaveValue('2-1/2"');
+    expect(within(form).getByLabelText('Tenon length')).toHaveValue('1"');
+    expect(within(form).getByLabelText('Offset toward the width max side')).toHaveValue('0"');
+    expect(within(form).getByLabelText('Offset toward the thickness max side')).toHaveValue('0"');
+    // The shoulders it would leave: 1/4" each width side, 1/4" each thickness side.
+    const draft: RectTenon = { id: 'x', end: 'min', length: 1, width: 2.5, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 };
+    expect(within(form).getByText(rectTenonShoulders(rail(), draft, IMPERIAL))).toBeInTheDocument();
+    await user.click(within(form).getByRole('button', { name: 'Add tenon' }));
+    const ts = rectTenonsOf(stored());
+    expect(ts).toEqual([{ ...draft, id: expect.any(String) }]);
+    expect(stored().length).toBe(21);
+    expect(useStore.getState().past.length).toBe(1);
+    // The other end is still free: the End select now offers only it.
+    const ends = within(group('Add tenon')).getByLabelText('Tenon end') as HTMLSelectElement;
+    expect([...ends.options].map((o) => o.value)).toEqual(['max']);
+  });
+  it('typing Width 4 on the 3"-wide rail: Add refuses with the size words and stores nothing', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    const form = group('Add tenon');
+    await type(user, within(form).getByLabelText('Tenon width'), '4');
+    await user.click(within(form).getByRole('button', { name: 'Add tenon' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(rectTenonFaultText('size'));
+    expect('rectTenons' in stored()).toBe(false);
+    expect(stored().length).toBe(20);
+    expect(useStore.getState().past.length).toBe(0);
+  });
+  it('a signed offset: -1/8" toward the thickness max side stores the min flag with the smaller inset', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    const form = group('Add tenon');
+    await type(user, within(form).getByLabelText('Offset toward the thickness max side'), '-1/8');
+    expect(within(form).getByLabelText('Offset toward the thickness max side')).toHaveValue('-1/8"');
+    await user.click(within(form).getByRole('button', { name: 'Add tenon' }));
+    const t = rectTenonsOf(stored())[0]!;
+    expect([t.thicknessFrom, t.thicknessInset]).toEqual(['min', 0.125]);
+  });
+  it('with both ends tenoned there is no Add form', () => {
+    open(part({ rectTenons: [tenon, { ...tenon, id: 't2', end: 'max' }] }));
+    expect(screen.queryByRole('group', { name: 'Add tenon' })).toBeNull();
+  });
+  it('a stored tenon\'s Length edit 1 → 1-1/2 moves the tip: the part grows by 1/2', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    act(() => { expect(useStore.getState().addRectTenon('p', 'max', F)).toBeNull(); });
+    expect(stored().length).toBe(21);
+    const row = group('Tenon at the length max end');
+    expect(within(row).getByLabelText('Tenon width')).toHaveValue('2"');
+    await type(user, within(row).getByLabelText('Tenon length'), '1-1/2');
+    expect(stored().length).toBe(21.5);
+    expect(rectTenonsOf(stored())[0]!.length).toBe(1.5);
+    expect(useStore.getState().past.length).toBe(2);
+  });
+  it('fix round 1, metric: Add a tenon on a 20 × 45 mm part (a 20 mm thickness is one whose centred inset drifts an ulp through tenonOffset → tenonPlace), Length 25 → 30 → 25 mm: the tenon is its original exactly', async () => {
+    const user = userEvent.setup();
+    reset();
+    useStore.getState().replaceDocument(migrateDocument({ ...createDocument('T'), units: METRIC,
+      boards: [createBoard({ id: 'p', name: 'Rail', length: 500 / 25.4, width: 45 / 25.4, thickness: 20 / 25.4 })] }));
+    useStore.getState().selectBoard('p');
+    render(<Properties />);
+    await user.click(within(group('Add tenon')).getByRole('button', { name: 'Add tenon' }));
+    const original = rectTenonsOf(stored())[0]!;
+    expect(original.length).toBe(25 / 25.4);
+    const row = () => group(`Tenon at the length ${original.end} end`);
+    await type(user, within(row()).getByLabelText('Tenon length'), '30');
+    expect(rectTenonsOf(stored())[0]!.length).toBe(30 / 25.4);
+    await type(user, within(row()).getByLabelText('Tenon length'), '25');
+    const back = rectTenonsOf(stored())[0]!;
+    expect(sameRectTenon(back, original)).toBe(true);
+    expect(back).toEqual(original);
+  });
+  it('a stored tenon edit that adds a fault is refused at the field, stores nothing', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    act(() => { expect(useStore.getState().addRectTenon('p', 'max', F)).toBeNull(); });
+    const before = structuredClone(stored());
+    const row = group('Tenon at the length max end');
+    await type(user, within(row).getByLabelText('Tenon width'), '3');
+    expect(within(row).getByText(rectTenonFaultText('size'))).toBeInTheDocument();
+    expect(stored()).toEqual(before);
+  });
+  it('a kept fault is noted under the tenon: it builds nothing', () => {
+    // A tenon wider than the part leaves no shoulder: kept as stored, noted.
+    open(part({ rectTenons: [{ ...tenon, width: 1.5, widthInset: 0 }] }));
+    const row = group('Tenon at the length min end');
+    expect(within(row).getByRole('status')).toHaveTextContent(rectTenonFaultText('size'));
+    expect(within(row).getByRole('status')).toHaveTextContent('builds nothing');
+  });
+});
+
+describe('Mortise to fit (hand-placed tenons spec §5.2)', () => {
+  it('on the door: the readout names the stile, the click adds the mortise to it, then the readout says it is done', async () => {
+    const user = userEvent.setup();
+    openAll([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), doorRail()], 'r');
+    act(() => { expect(useStore.getState().addRectTenon('r', 'max', F)).toBeNull(); });
+    const row = group('Tenon at the length max end');
+    expect(within(row).getByText('Cuts a 1/4" × 2", 1-1/16" deep mortise in Right stile')).toBeInTheDocument();
+    const fit = within(row).getByRole('button', { name: 'Mortise to fit' });
+    expect(fit).toBeEnabled();
+    await user.click(fit);
+    expect(mortisesOf(world('R'))).toHaveLength(1);
+    expect(mortisesOf(world('L'))).toHaveLength(0);
+    // The memo on `doc` recomputes: the same decision now refuses, and the button is disabled.
+    const after = group('Tenon at the length max end');
+    expect(within(after).getByText(MORTISE_FIT_DONE('Rail'))).toBeInTheDocument();
+    expect(within(after).getByRole('button', { name: 'Mortise to fit' })).toBeDisabled();
+  });
+  it('a refusal is the readout and the button is disabled (a rail with no stile at its end)', () => {
+    open(rail());
+    act(() => { expect(useStore.getState().addRectTenon('p', 'max', F)).toBeNull(); });
+    const row = group('Tenon at the length max end');
+    const said = useStore.getState().mortiseToFitCheck('p', rectTenonsOf(stored())[0]!.id);
+    expect(typeof said).toBe('string');
+    expect(within(row).getByText(said as string)).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Mortise to fit' })).toBeDisabled();
+  });
+});
+
+describe('Add mortise and mortise edits (hand-placed tenons spec §4)', () => {
+  it('Add mortise with the defaults on a stile: its width min face, centred, 1 × 1/4, 1-1/16 deep, square', async () => {
+    const user = userEvent.setup();
+    open(createBoard({ id: 'p', name: 'Stile', posture: 'upright', length: 30, width: 3, thickness: 0.75 }));
+    const form = group('Add mortise');
+    expect(within(form).getByLabelText('Mortise face')).toHaveValue('width|min');
+    expect(within(form).getByLabelText('Mortise along')).toHaveValue('length');
+    expect(within(form).getByLabelText('Station')).toHaveValue('15"');
+    expect(within(form).getByLabelText('Inset')).toHaveValue('3/8"');
+    await user.click(within(form).getByRole('button', { name: 'Add mortise' }));
+    expect(mortisesOf(stored())).toEqual([{ id: expect.any(String), face: 'width', from: 'min', along: 'length', alongFrom: 'min',
+      station: 15, acrossFrom: 'min', inset: 0.375, long: 1, short: 0.25, depth: 1 + 1 / 16 }]);
+    expect(useStore.getState().past.length).toBe(1);
+  });
+  it('the centred defaults follow Face and Along until typed; a Face onto the Along swaps them', async () => {
+    const user = userEvent.setup();
+    open(createBoard({ id: 'p', name: 'Stile', posture: 'upright', length: 30, width: 3, thickness: 0.75 }));
+    const form = group('Add mortise');
+    await user.selectOptions(within(form).getByLabelText('Mortise along'), 'thickness');
+    expect(within(form).getByLabelText('Station')).toHaveValue('3/8"');
+    expect(within(form).getByLabelText('Inset')).toHaveValue('15"');
+    await user.selectOptions(within(form).getByLabelText('Mortise face'), 'thickness|max');
+    expect(within(form).getByLabelText('Mortise along')).toHaveValue('width');
+    expect(within(form).getByLabelText('Station')).toHaveValue('1-1/2"');
+  });
+  it('a stored mortise edits Station, Inset and sizes; its line stays the bench line', async () => {
+    const user = userEvent.setup();
+    const b = part({ mortises: [mortise] });
+    open(b);
+    const row = group('Mortise 1');
+    expect(within(row).getByText(mortiseLine(b, mortise, IMPERIAL, []))).toBeInTheDocument();
+    await type(user, within(row).getByLabelText('Station'), '4');
+    expect(mortisesOf(stored())[0]!.station).toBe(4);
+    await type(user, within(row).getByLabelText('Mortise depth'), '20');
+    expect(within(row).getByRole('alert')).toBeInTheDocument();
+    expect(mortisesOf(stored())[0]!.depth).toBe(0.625);
+  });
+});
+
+describe('fix round 1 minors', () => {
+  it('the Add mortise frame resets to its default when another part is selected', async () => {
+    const user = userEvent.setup();
+    // Rendered bare (Properties remounts per part with `key={board.id}`, which would hide the effect): one instance, two parts.
+    reset();
+    useStore.getState().replaceDocument(migrateDocument({ ...createDocument('T'), boards: [stile('L', 'Left stile', 0), stile('R', 'Right stile', 17)] }));
+    const { rerender } = render(<RectTenons board={world('L')} />);
+    await user.selectOptions(within(group('Add mortise')).getByLabelText('Mortise face'), 'thickness|max');
+    expect(within(group('Add mortise')).getByLabelText('Mortise face')).toHaveValue('thickness|max');
+    rerender(<RectTenons board={world('R')} />);
+    expect(within(group('Add mortise')).getByLabelText('Mortise face')).toHaveValue('width|min');
+    expect(within(group('Add mortise')).getByLabelText('Mortise along')).toHaveValue('length');
+  });
+  it('a Mortise to fit check that throws for a live part and tenon is rethrown, never shown as nothing', () => {
+    reset();
+    useStore.getState().replaceDocument(migrateDocument({ ...createDocument('T'), boards: [rail()] }));
+    act(() => { expect(useStore.getState().addRectTenon('p', 'max', F)).toBeNull(); });
+    useStore.getState().selectBoard('p');
+    const real = useStore.getState().mortiseToFitCheck;
+    useStore.setState({ mortiseToFitCheck: () => { throw new Error('boom'); } });
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(() => render(<Properties />)).toThrow('boom');
+    } finally {
+      quiet.mockRestore();
+      useStore.setState({ mortiseToFitCheck: real });
+    }
+  });
+});
+
+describe('exploded is read-only (inv 47)', () => {
+  it('every control of both sections is enabled, then disabled while exploded', () => {
+    openAll([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), doorRail()], 'r');
+    act(() => { expect(useStore.getState().addRectTenon('r', 'max', F)).toBeNull(); });
+    act(() => { expect(useStore.getState().addMortise('r', { face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', station: 4,
+      acrossFrom: 'min', inset: 1.5, long: 1, short: 0.25, depth: 0.25 })).toBeNull(); });
+    const controls = () => ['Tenon at the length max end', 'Add tenon', 'Mortise 1', 'Add mortise'].flatMap((n) => {
+      const g = group(n);
+      return [...within(g).queryAllByRole('button'), ...within(g).queryAllByRole('textbox'), ...within(g).queryAllByRole('combobox')];
+    });
+    expect(controls().length).toBeGreaterThan(15);
+    for (const c of controls()) expect(c).toBeEnabled();
+    act(() => useStore.getState().setExplode(1));
+    for (const c of controls()) expect(c).toBeDisabled();
     act(() => useStore.getState().setExplode(0));
   });
 });

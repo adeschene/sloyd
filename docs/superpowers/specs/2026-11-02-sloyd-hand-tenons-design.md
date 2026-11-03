@@ -1,6 +1,6 @@
 # Hand-placed mortise and tenon (fu 712) — design
 
-Status: DRAFT, awaiting the user's approval. Builder check taken 2026-11-02 (seven questions: five settled as my calls and marked, two ruled by the user — the grow, fu 735). The user chose this round ("Hand-placed M&T (fu 712)") and asked to skip the design
+Status: APPROVED 2026-11-02; built on branch `hand-tenons` (commits 789a0919..3d8dd57d, plus the records commit), not yet merged. Builder check taken 2026-11-02 (seven questions: five settled as my calls and marked, two ruled by the user — the grow, fu 735). The user chose this round ("Hand-placed M&T (fu 712)") and asked to skip the design
 questions ("skip the questions"), so every decision below is **my call** unless quoted, with what it costs if wrong (§9).
 Production `8257c75a`, schema 37. **No schema change** (§6).
 
@@ -204,3 +204,51 @@ the recogniser, or its own `mortiseFit.ts`, the builder's call)
 7. **`resizeEnd` learns mortises** (fu 721's remedy, which this round needs for the grow). Cost: if the rebase is wrong, a
    tenoned-and-mortised part's mortises drift; pinned by a world-prism test.
 8. **Hand fitting into a leaning leg is out of reach by hand** (§2 G3). Cost: splayed work still goes through Add apron.
+
+## Amended (build)
+
+Rulings and differences from the build (2026-11-02/03, branch `hand-tenons`, commits `789a0919..3d8dd57d`; this record follows in its own
+commit). **Status: AWAITING the user's approval.** Each line says what was decided, why, and what it costs if wrong.
+
+- **HT-R1 (Task 2): `resizeEnd` reuses `holeRebase.ts`' array-returning `rebaseMortises`, not a new mutating one in `mortises.ts`.** One rebase
+  home beats a twin. *Cost if wrong:* its end-face rule (Level the ends) may move a mortise entering the grown end, which the tenon's `clear`
+  fault refuses anyway.
+- **HT-R2 (Task 3): `growForTenon` restores the end miter's stored numbers so the miter moves out with the end as the TIP** (`resizeEnd` keeps
+  it in the world). Spec §3.1. *Cost if wrong:* a miter misplaced on a grown end; pinned by the miter test.
+- **HT-R3 (Task 3; corrected in the final review): two brief tests replaced by reachable equivalents** (an add producing a `length` fault; an update adding `clear`). The
+  shoulder is fixed in the world, so a tenon EDIT cannot add either fault (reviewer confirmed via `clearZone`/`crosses`); Add tenon CAN
+  (refused and tested at `rectTenonActions.test.ts`). *Cost:* none; the two edit refusals stand as unreachable backstops.
+- **HT-R4 (Task 3): a Length SHRINK is refused when the tenon has a KEPT `clear` fault.** The trimmed band lies inside the tenon zone, so
+  with no `clear` fault nothing can be clipped; with one, `rebaseCuts` would clip or drop silently. *Cost if wrong:* a refusal on a rare
+  kept-fault case.
+- **HT-R5 (Task 3 fix round): reviewer minors 1–5 taken** (the shrink refusal, a typed `EndCutIntoError`, `faultOfKey`, two mirror tests, the
+  copy's shoulder assert); cheap now, latent otherwise. *Cost:* one round.
+- **HT-R6 (Task 4 fix round): `updateMortise`'s zone gate is differential** (inv 67's edit rule: a hit already there is not blamed), with zone
+  refusal tests. *Cost if wrong:* a zone hit an edit CAUSES slips through at the kind level (fu 741).
+- **HT-R7 (Task 5): the receiver face is matched by the shoulder plane's NORMAL, not `−into`** (a mitred shoulder on a raked leg;
+  mutation-confirmed). Spec §5.1's "plane IS the shoulder plane". *Cost:* none.
+- **HT-R8 (Task 5): Mortise to fit plans BOTH section pairings.** When the width edge gives a non-finite or larger-magnitude twist the
+  thickness edge is `up` (long = thickness, short = width); a tie takes the width edge. `seatedInMortise` accepts either pairing, so the joint
+  is the same; the spec's "up = width edge" was a convenience. *Cost if wrong:* a flat rail's mortise stored turned, printed the same
+  short × long. The tie is untested (fu 742).
+- **HT-R9 (Task 5): the readout and the click share ONE decision, `mortiseToFitCheck(boardId, tenonId): FitPlan | string`.** It runs the plan
+  and the store gates without editing; `mortiseToFit` calls it, then edits; the panel's readout uses it. Spec §5.2 "button disabled on
+  refusal". *Cost:* one more store export.
+- **HT-R10 (Task 5): the receiver search uses the receiver's KEPT wood** (a face cut away does not count), and a turned-twist and a
+  store-level copies test were added. *Cost:* none.
+- **HT-R11 (Task 5 pre-flight): Mortise to fit reuses `legRefusal`'s stretcher-worded container sentence** and passes its own mirrored
+  sentence. One refusal home beats new wording now. *Cost:* one odd sentence until the copy review (fu 737).
+- **HT-R12 (Task 6): the Tenons and Mortises fields carry feature-prefixed labels** (`Tenon width`, `Mortise depth` …). The always-mounted
+  Add forms collided with other sections' label queries, and the prefix reads clearer. *Cost:* copy review (fu 737).
+- **HT-R13 (Task 6): `updateRectTenon` keeps the stored `from`/`inset` of any dimension whose size AND offset are exactly unchanged.** A
+  tenon edit had re-placed untouched dimensions through `tenonPlace` (flipping max flags, metric ulp drift). The store seam, not the panel,
+  owns it. *Cost:* none.
+- **HT-R14 (Task 6 fix round): the panel's bare `catch` is narrowed to `EndCutIntoError`, and the Add mortise frame resets** after Add.
+  *Cost:* none.
+- **HT-R15 (Task 7): a wiring-coverage test per `mortiseRefusal` call site** (four were untested; a dropped call would pass silently).
+  *Cost:* one round.
+- **HT-R16 (spec §1, ruling 6): Editing a tenon's Length resizes the part; Remove does not** (fu 740). *Cost:* an asymmetry.
+- **HT-R17 (spec §1, ruling 8): hand fitting into a leaning leg stays out of reach by hand** (Add tenon refuses a leaning part). Splayed work
+  still goes through Add apron (fu 739).
+
+Records: inv 67 (hand-authoring clause); fu 712 and 735 closed, 721 narrowed, 737–747 new.

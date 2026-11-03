@@ -12,6 +12,9 @@ export const endWord = (d: Dimension) => (d === 'length' ? 'end' : 'side');
 const end = endWord;
 /** An edge a hole can run past, e.g. "the length max end" (the fault text and the Properties refusal share it). */
 export const edgeName = (e: { dim: Dimension; side: CutFrom }) => `the ${e.dim} ${e.side} ${endWord(e.dim)}`;
+/** A face choice in the Holes and Mortises panels' Face select, e.g. "Width face — min side" (one home for both). */
+export const faceOptionText = (d: Dimension, side: CutFrom) =>
+  (d === 'length' ? `Length — ${side} end` : `${d[0]!.toUpperCase()}${d.slice(1)} face — ${side} side`);
 
 const PROFILE_WORD: Record<ProfileKind, string> = { roundover: 'the roundover', cove: 'the cove', ogee: 'the Roman ogee', bead: 'the bead', thumbnail: 'the thumbnail' };
 /** A curve a hole runs into, in words: THE one home, read by the fault text and the Properties hole-into-waste refusal.

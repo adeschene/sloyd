@@ -12,7 +12,7 @@ import { endWord } from '../document/holeText';
 import { formatLength } from '../units/length';
 import { DimensionField } from './DimensionField';
 import { Popover } from './Popover';
-import { curveEditRefusal, holeRefusal, optionReason, refusalFor, PROFILE_REFUSAL } from './curveRefusal';
+import { curveEditRefusal, holeRefusal, mortiseRefusal, optionReason, refusalFor, PROFILE_REFUSAL } from './curveRefusal';
 import { clearPlacement, jointZones } from '../document/jointOverlap';
 import type { Control, Draft } from './curveRefusal';
 
@@ -69,6 +69,7 @@ function useReasons<K extends string>(curve: object, board: Board, keys: readonl
 }
 
 function ProfileRow({ board: stored_, profile }: { board: Board; profile: ProfileCut }) {
+  const bandTypes = useStore((s) => s.doc.bandTypes);
   const units = useStore((s) => s.doc.units);
   const updateProfile = useStore((s) => s.updateProfile);
   const removeProfile = useStore((s) => s.removeProfile);
@@ -137,9 +138,9 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
       if (hit) return curveEditRefusal(hit, q);
     }
     const nextView = geometryBoard(after);
-    if (nextView.profiles.some((x) => x.id === profile.id)) return holeRefusal(board, after);
+    if (nextView.profiles.some((x) => x.id === profile.id)) return holeRefusal(board, after) ?? mortiseRefusal(stored_, after, bandTypes);
     const nextCurve = nextView.curves.find((c) => c.id === profile.id)!;
-    return refusalFor(board, curve, nextCurve, control, after);
+    return refusalFor(board, curve, nextCurve, control, after) ?? mortiseRefusal(stored_, after, bandTypes);
   };
   /** Tries the edit: the refusal text when it is refused (nothing stored), else null. */
   const attempt = (next: Next, control: Control | null): string | null => {
@@ -411,7 +412,7 @@ export function Profiles({ board: stored }: { board: Board }) {
     const after: Board = { ...stored, profiles: [...stored.profiles, preset] };
     // Nor one that would overlap a profile already on its edge (P12).
     if (profileFaults(after, preset).length > 0) return false;
-    return holeRefusal(board, after) === null;
+    return holeRefusal(board, after) === null && mortiseRefusal(stored, after, bandTypes) === null;
   };
   const rows = stored.profiles;
   // Each kind on the FIRST preset edge its default fits (spec I1); withheld only when none does. Judged once per stored part

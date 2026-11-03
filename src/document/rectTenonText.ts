@@ -1,9 +1,9 @@
-import type { BandType, Board, Mortise, RectTenon } from './types';
+import type { BandType, Board, Dimension, Mortise, RectTenon } from './types';
 import { endCutOf } from './roundTenons';
 import { rectTenonFaults, type RectTenonFault } from './rectTenons';
 import { mortiseFaults, type MortiseFault } from './mortises';
 import { acrossOf } from './holes';
-import { endWord, holeFaceText, tiltText } from './holeText';
+import { edgeName, endWord, holeFaceText, tiltText } from './holeText';
 import { formatLength, type Units } from '../units/length';
 
 /**
@@ -27,6 +27,27 @@ export function rectTenonFaultText(f: RectTenonFault): string {
  *  new copy, to the copy-review follow-up). A mortised leg leans as before. */
 export const rectTenonRemoveFirst = (part: string) => `${part} has a tenon — remove it first.`;
 
+// ---- Add tenon and tenon edits (hand-placed tenons spec §3; new copy, to the copy-review follow-up) ------------------------
+
+/** Add tenon on a leaning part (spec §3.1: the lean refusal's words). */
+export const rectTenonLeaning = (part: string) => `${part} leans — a tenon needs square shoulders; clear the lean first.`;
+
+/** Add tenon on an end that already has one (at most one per end). */
+export const RECT_TENON_END_TAKEN = 'This end already has a tenon.';
+
+/** The grow would split a Shape's users (inv 61's link post-condition). */
+export const rectTenonLinkSplit = (parts: readonly string[]) =>
+  `A tenon here can't keep these linked parts linked: ${parts.join(', ')}. Unlink them first.`;
+
+/** A shorter tenon (the part shrinks) on a tenon with a KEPT `clear` fault (controller ruling, Task 3 fix 1): the trimmed band
+ *  lies inside the old clear zone, so the feature there could be clipped silently. Refused before any resize. */
+export const rectTenonShrinkClear = (part: string) =>
+  `${part} has a feature where the tenon is — remove it before shortening the tenon.`;
+
+/** A shorter tenon (the part shrinks) would cut a hole or mortise off the part's end. */
+export const rectTenonShrinkCuts = (part: string) =>
+  `Shortening the tenon would cut a hole or mortise off ${part} — move or remove it first.`;
+
 export function mortiseFaultText(f: MortiseFault): string {
   switch (f) {
     case 'size': return 'A mortise needs a size and a depth more than zero.';
@@ -36,6 +57,13 @@ export function mortiseFaultText(f: MortiseFault): string {
     case 'meets': return 'The mortise would meet another mortise or a hole — move it or remove it first.';
   }
 }
+
+/** A curve or profile edit that would ADD a mortise fault (fu 735; the hole twin is `Puts hole … into …`): `n` is the
+ *  mortise's 1-based place in its stored order, `curve` the curve word (`curveWord`, holeText.ts). */
+export const mortiseIntoCurveText = (n: number, curve: string) => `Puts mortise ${n} into ${curve} — move it first.`;
+
+/** A mortise added or edited into a rectangular tenon's zone (hand-placed tenons spec §4; new copy, to the copy-review follow-up). */
+export const MORTISE_MEETS_RECT = 'The mortise would run into the tenon at the end of this part — move it or shorten the tenon.';
 
 const checked = (base: string, words: string[]) =>
   words.length === 0 ? base : `${base} — check: ${words[0]!}${words.length > 1 ? ` (and ${words.length - 1} more)` : ''}`;
@@ -67,3 +95,82 @@ export function mortiseText(m: Mortise, units: Units): string {
 export function mortiseLine(b: Board, m: Mortise, units: Units, bandTypes?: readonly BandType[]): string {
   return checked(mortiseText(m, units), mortiseFaults(b, m, bandTypes).map(mortiseFaultText));
 }
+
+// ---- Mortise to fit (hand-placed tenons spec §5; new copy beyond the spec's quoted words, to the copy-review follow-up) ------
+
+/** No other part's flat face lies on the tenon's shoulder with the tip inside its wood (spec §5.1). `part` names the tenoned
+ *  part. */
+export const MORTISE_FIT_NO_FACE = (part: string) => `${part}'s tenon shoulder doesn't sit on another part's face.`;
+
+/** The shoulder sits on two parts' faces (spec §5.1: "more than one: refuse naming two"). */
+export const MORTISE_FIT_TWO = (a: string, b: string) => `The tenon's shoulder sits on both ${a} and ${b} — move one apart.`;
+
+/** A mortise of the receiver's already seats the tenon (spec §5.1). */
+export const MORTISE_FIT_DONE = (part: string) => `${part}'s tenon already has its mortise.`;
+
+/** The planned mortise faults nothing but does not seat the tenon: an internal error (spec §5.1). */
+export const MORTISE_FIT_INTERNAL = 'The mortise would not hold the tenon — please report this.';
+
+/** A part reached through a mirrored instance (`legRefusal`'s mirrored sentence; `part` is the tenoned part). */
+export const mortiseFitMirrored = (part: string) => `Mortise to fit can't reach a part inside a mirrored copy yet: ${part}.`;
+
+/** The mortise past the ONE tilt bound (`mortiseFor` null): `apronMortiseTooSteep`'s form, naming the receiver. */
+export const mortiseFitTooSteep = (part: string) => `${part}'s mortise would tilt past 45° — square the tenon to it.`;
+
+/** The ready readout (spec §5.2): `Cuts a <short> × <long>, <depth> deep mortise in <Receiver>`, `in all N copies of
+ *  <Receiver>` for a receiver placed more than once, `and its linked parts` for one with Shape mates, `, tilted` when the
+ *  mortise has a slope or a twist. */
+export function mortiseFitText(p: { mortise: Pick<Mortise, 'long' | 'short' | 'depth'>; tilted: boolean; copies: number; linked: boolean },
+  receiver: string, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  const where = p.copies > 1 ? `in all ${p.copies} copies of ${receiver}` : `in ${receiver}`;
+  return `Cuts a ${f(p.mortise.short)} × ${f(p.mortise.long)}, ${f(p.mortise.depth)} deep mortise ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
+}
+
+// ---- The Tenons and Mortises sections' controls (hand-placed tenons spec §3, §4; new copy, to the copy-review follow-up) -----
+
+export const ADD_TENON = 'Add tenon';
+export const ADD_MORTISE = 'Add mortise';
+export const MORTISE_TO_FIT = 'Mortise to fit';
+
+/** The tenon fields (spec §3.1). Each names its feature: Properties shows the part's own Length, Width and Thickness, and
+ *  the Add forms are always mounted, so a bare label would be a second field of the same name on the page. The offsets are
+ *  labelled by the face a positive value pushes toward (`tenonOffsetLabel`). */
+export const TENON_FIELDS = { end: 'Tenon end', thickness: 'Tenon thickness', width: 'Tenon width', length: 'Tenon length' } as const;
+/** A signed offset's label (spec §3.1): positive toward the `max` face of `dim`, 0 centred — "Offset toward the width max side". */
+export const tenonOffsetLabel = (dim: Extract<Dimension, 'width' | 'thickness'>) => `Offset toward ${edgeName({ dim, side: 'max' })}`;
+/** An End select's option: `Length min end` (the Holes panel's end words). */
+export const tenonEndOption = (end: RectTenon['end']) => `Length ${end} ${endWord('length')}`;
+
+/** The mortise fields (spec §4.1): Face, Along, the station's end and the inset's side (Holes' words), then the placement and
+ *  size; a label Holes also uses names the mortise (as `TENON_FIELDS`). */
+export const MORTISE_FIELDS_TEXT = {
+  face: 'Mortise face', along: 'Mortise along', alongFrom: 'Mortise from', acrossFrom: 'Mortise side', station: 'Station', inset: 'Inset',
+  long: 'Long', short: 'Short', depth: 'Mortise depth',
+} as const;
+
+/** The four shoulders a tenon leaves (spec §3.1), each side by its stored flag and inset: the `min` side's shoulder is the inset
+ *  when the flag is `min`, else what the section and the inset leave of the dimension. */
+export function rectTenonShoulders(b: Pick<Board, 'width' | 'thickness'>,
+  t: Pick<RectTenon, 'width' | 'widthFrom' | 'widthInset' | 'thickness' | 'thicknessFrom' | 'thicknessInset'>, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  const pair = (dim: number, size: number, from: RectTenon['widthFrom'], inset: number) => {
+    const far = dim - size - inset;
+    return from === 'min' ? [inset, far] : [far, inset];
+  };
+  const [w0, w1] = pair(b.width, t.width, t.widthFrom, t.widthInset);
+  const [t0, t1] = pair(b.thickness, t.thickness, t.thicknessFrom, t.thicknessInset);
+  return `Shoulders ${f(w0!)} and ${f(w1!)} on the width min and max sides, ${f(t0!)} and ${f(t1!)} on the thickness min and max sides`;
+}
+
+/** The Add form's grow note (spec §3.1: the part grows by the tenon; its length then includes it, as the cut list says). */
+export const rectTenonGrows = (length: number, units: Units) =>
+  `The part grows by ${formatLength(length, units)} — its length includes the tenon.`;
+
+const more = (n: number) => (n > 1 ? ` (and ${n - 1} more)` : '');
+/** The note under a stored tenon with a KEPT fault (spec §3.2, inv 67: a faulted tenon builds nothing). */
+export const rectTenonKept = (faults: readonly RectTenonFault[]) =>
+  `${rectTenonFaultText(faults[0]!)}${more(faults.length)} This tenon builds nothing until it is fixed.`;
+/** The note under a stored mortise with a KEPT fault (spec §4.2). */
+export const mortiseKept = (faults: readonly MortiseFault[]) =>
+  `${mortiseFaultText(faults[0]!)}${more(faults.length)} Kept as stored until it is fixed.`;

@@ -250,15 +250,65 @@ export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
     : x >= far[i]! - EPS || x <= EPS));
   if (crosses) out.push('length');
 
-  const finite = mine.filter(Number.isFinite);
-  const zone: Region = {
+  if (clearHits(b, t).length > 0) out.push('clear');
+  return out;
+}
+
+/** The ONE `clear` zone (spec §3.4): the slab from the shoulder's deepest corner to the end, over the full section. */
+function clearZone(b: Board, t: RectTenon): Region {
+  const finite = shoulderXs(b, t).filter(Number.isFinite);
+  return {
     length: t.end === 'max' ? [Math.max(0, Math.min(b.length, ...finite)), b.length] : [0, Math.min(b.length, Math.max(0, ...finite))],
     width: [0, b.width],
     thickness: [0, b.thickness],
   };
-  const joints = [...tenonsOf(b).map((r) => tenonZone(b, r)), ...dovetails.map((z) => z.region), ...fingers.map((z) => z.region)];
-  if (featuresMeeting(b, zone, t.end, endCut).length > 0 || joints.some((r) => meets(r, zone))) out.push('clear');
-  return out;
+}
+
+function clearHits(b: Board, t: RectTenon): string[] {
+  const zone = clearZone(b, t);
+  const hits: string[] = featuresMeeting(b, zone, t.end, endCutOf(b, t.end));
+  const joint = (key: string, rs: readonly Region[]) => { if (rs.some((r) => meets(r, zone))) hits.push(key); };
+  joint('tenon', tenonsOf(b).map((r) => tenonZone(b, r)));
+  joint('dovetail', dovetailJointZones(b).map((z) => z.region));
+  joint('box', fingerJointZones(b).map((z) => z.region));
+  return hits;
+}
+
+/** What `clear` met, as keys: each `TenonFeature` plus `'tenon' | 'dovetail' | 'box'` for the joint zones. Empty iff `clear`
+ *  is not in `rectTenonFaults(b, t)` (one zone, one reader). */
+export function rectTenonClearHits(b: Board, t: RectTenon): string[] {
+  return clearHits(b, t);
+}
+
+/** The signed offset of the section's centre from the stock's centre along a dimension, positive toward the `max` face. */
+export function tenonOffset(size: number, from: CutFrom, inset: number, dim: number): number {
+  return from === 'min' ? inset + size / 2 - dim / 2 : dim / 2 - inset - size / 2;
+}
+
+/** `tenonOffset`'s inverse: the flag names the side whose shoulder shrinks (`min` for offset <= 0), so the barefaced limit is `inset -> 0`. */
+export function tenonPlace(size: number, offset: number, dim: number): { from: CutFrom; inset: number } {
+  return { from: offset <= 0 ? 'min' : 'max', inset: (dim - size) / 2 - Math.abs(offset) };
+}
+
+const faultKey = (kind: RectTenonFault, hit?: string) => (hit ? `${kind}|${hit}` : kind);
+
+/** The fault kind of a key `addedRectTenonFaults` returns (`faultKey`'s inverse on the kind: `size`, or `clear|<hit>`). */
+export function faultOfKey(key: string): RectTenonFault {
+  return key.split('|')[0] as RectTenonFault;
+}
+
+function tenonFaultKeys(b: Board, t: RectTenon): string[] {
+  return rectTenonFaults(b, t).flatMap((k) => (k === 'clear' ? clearHits(b, t).map((h) => faultKey('clear', h)) : [k]));
+}
+
+/** The fault keys `after`'s tenon at `end` has that `before`'s did not (the edit rule: refused only when it ADDS one). A
+ *  tenon absent after has none; one absent before added them all. */
+export function addedRectTenonFaults(before: Board, after: Board, end: RectTenon['end']): string[] {
+  const t = rectTenonAt(after, end);
+  if (!t) return [];
+  const old = rectTenonAt(before, end);
+  const had = new Set(old ? tenonFaultKeys(before, old) : []);
+  return tenonFaultKeys(after, t).filter((k) => !had.has(k));
 }
 
 const BUILT = new WeakMap<object, readonly RectTenon[]>();

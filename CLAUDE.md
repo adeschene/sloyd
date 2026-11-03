@@ -31,20 +31,19 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `8257c75a`, bundle `index-DqsNdpG-.js`, CSS `index-BpAzAjZt.css`, SCHEMA 37** (apron tenons, fu 673, and its copy
-  review, fu 716; deployed 2026-11-02; earlier rounds: `docs/rounds.md`). Rolling back to `5e5d88f7` is free.
+- **Production: `8257c75a`, bundle `index-DqsNdpG-.js`, CSS `index-BpAzAjZt.css`, SCHEMA 37** (apron tenons, fu 673, + copy
+  review fu 716; deployed 2026-11-02; earlier: `docs/rounds.md`). Rolling back to `5e5d88f7` is free.
 - **Rollback:** the nearest refusing boundary is `56116af9` (`index-FaAGWnSD.js`, schema 36) — it refuses every project saved at 37;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-02):** the user's Plans refining session (soon; takes fu 654's Plans half). Owed: apron tenons by eye; the list below. Then the feature-sized list, ask first.
-- **The deployed commit always trails `HEAD`** (a deploy's record is committed after it; docs-only commits are not unreleased
-  work; some rounds ship byte-identical bundles): check what a later commit touches before reading `git log` as a pending release.
-- **Do not re-propose** two items declined on purpose: CSV/clipboard export and name
-  run-collapsing (`Leg 1..4`).
+- **NEXT (2026-11-03):** the user's Plans refining session (takes fu 654's Plans half). Owed: apron and hand tenons by eye; fu 737. Then the feature-sized list, ask first.
+- **The deployed commit always trails `HEAD`** (docs-only commits are not unreleased work; some rounds ship byte-identical
+  bundles): check what a later commit touches before reading `git log` as a pending release.
+- **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
 ### The deployment rule
 
 **Production is verified by loading the page only.** Sloyd has no server-side state:
-`localStorage` in the user's browser *is* their project, and exercising a feature against
+`localStorage` in the user's browser *is* their project; exercising a feature on
 production would overwrite it with nothing to restore from. So new behaviour is verified
 against the **dev server** in the USER's own Chrome (a MobaXterm tunnel to `localhost:5199`, Claude driving through
 claude-in-chrome, the user watching on real hardware), and
@@ -52,13 +51,10 @@ the deploy is confirmed by **bundle hash** at the edge and in-network, plus the 
 **CSP header** (`connect-src 'self' https://api.anthropic.com`), which the dev server does
 not send. On PRODUCTION, `localStorage` is confirmed cleared in the verifying browser afterward, checked
 rather than assumed. On the DEV server, test projects a check creates are LEFT in place (the user's ruling, 2026-10-17); never clear the dev profile wholesale either (it holds the user's API key and projects). Paid Generate/joinery runs for testing are approved up to 10 per feature
-without asking (the user's ruling, 2026-10-22); ask before an 11th. The key never goes into chat or a committed file. (Generate was once run on production, inv 36; not a precedent.)
+without asking (the user's ruling, 2026-10-22); ask before an 11th. The key never goes into chat or a committed file.
 
-**Rollback cost is a schema question.** A build understanding less than the file's version (34)
-refuses the document. Rolling back past a schema bump strands every project saved since;
-export first. A round with no schema change costs nothing to roll back. The library
-round changed the storage *layout*, not the schema: rolling past it loses only projects
-created after adoption (inv 30).
+**Rollback cost is a schema question.** Rolling back past a schema bump strands every project saved since;
+export first. A round with no schema change costs nothing to roll back.
 
 ## Architecture
 
@@ -142,7 +138,7 @@ or its role changes. Where a file's own doc comment is the stated single source 
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
 | aprons, dowel joints | `aprons.ts` (both joints), `apronText.ts`; `dowelJoints.ts`; entering bore `holeFaults.ts` `cutEntry` (inv 66) |
-| rect tenons, mortises | `rectTenons.ts`, `mortises.ts`; the joint `mortiseJoints.ts`; text `rectTenonText.ts` (inv 67) |
+| rect tenons, mortises | `rectTenons.ts`, `mortises.ts`; the joint `mortiseJoints.ts`; hand grow `tenonGrow.ts`, fit `mortiseFit.ts`; text `rectTenonText.ts` (inv 67) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
@@ -561,14 +557,14 @@ changes.
     tenon's tip is the END (square or ONE end miter), its shoulder the tip plane moved `length` back; BUILT inside the stock; a faulted
     tenon builds NOTHING. The mortise is hole-like (NOT in the bodies): axis `bitVector`, a STORED twist, faults
     CONSERVATIVE. Seated: fault-free, a DIRECTED axis, either edge pairing, `TOUCH` on the centre line and shoulder; one seated tenon is
-    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole; Level the ends CARRIES mortises). Full text: `docs/invariants.md`.
+    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole; Level the ends CARRIES mortises). **By hand (fu 712):** Add tenon and a Length edit GROW the part via `resizeEnd` (`tenonGrow.ts`), shoulder fixed, every Shape user and copy alike; Mortise to fit (`mortiseFit.ts`) is the ONE fitting planner, refuses unless SEATED; its readout and click share `mortiseToFitCheck`. Hand mortises are square; slopes and twist come only from a planner and are kept by every edit. Full text: `docs/invariants.md`.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 12933 tests (2 todo) across 354 files (timing guards can fail under load; re-run quiet before claiming a regression)
+npm test           # Vitest, currently 13028 tests (2 todo) across 359 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -577,7 +573,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–736). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–748). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 

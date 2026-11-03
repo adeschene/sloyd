@@ -11,7 +11,7 @@ Ordered by what I would actually do first.
 
 Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first); record-only 495 (494 closed 2026-11-02). Dovetails: 504, 507 and 510 (ask first), 514, 515; record-only 513 (505, 506, 508, 509 closed 2026-11-02). Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 659 (copy review owed; 664 closed 2026-11-02); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (deployed 2026-11-02, `aa83f752`): 665, 666, 667 (all feature-sized; ask first), 668 (ask first); record-only 670 (669, 671 closed 2026-11-02). Latent fixes (2026-11-02): 672 (ask first). Aprons (fu 480, deployed 2026-11-02): 676–678, 682, 696 (ask first), 688, 691, 692, 694, 697, 702, 703, 704 and 705 (ask first), 706; record-only 683–687, 689, 690, 693, 698, 701 (674, 675, 679, 680 are feature-sized; 673 closed 2026-11-02 for plumb tenoned aprons; 682 narrowed to dowelled aprons; 695, 699, 700 closed). Apron tenons (fu 673, deployed 2026-11-02): 708, 719, 735, 736 (ask first), 723–725, 734, 726–729 (hygiene); record-only 715, 720, 730–733 (707, 709–714, 717, 718, 721, 722 are feature-sized; 716 closed).
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first); record-only 495 (494 closed 2026-11-02). Dovetails: 504, 507 and 510 (ask first), 514, 515; record-only 513 (505, 506, 508, 509 closed 2026-11-02). Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 659 (copy review owed; 664 closed 2026-11-02); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (deployed 2026-11-02, `aa83f752`): 665, 666, 667 (all feature-sized; ask first), 668 (ask first); record-only 670 (669, 671 closed 2026-11-02). Latent fixes (2026-11-02): 672 (ask first). Aprons (fu 480, deployed 2026-11-02): 676–678, 682, 696 (ask first), 688, 691, 692, 694, 697, 702, 703, 704 and 705 (ask first), 706; record-only 683–687, 689, 690, 693, 698, 701 (674, 675, 679, 680 are feature-sized; 673 closed 2026-11-02 for plumb tenoned aprons; 682 narrowed to dowelled aprons; 695, 699, 700 closed). Hand-placed tenons (fu 712, 735, branch `hand-tenons`, not yet merged; both closed 2026-11-03): 737 (copy review; take first), 738, 739, 740 (ask first); record-only 741–748. Apron tenons (fu 673, deployed 2026-11-02): 708, 719, 736 (ask first; 735 closed 2026-11-03), 723–725, 734, 726–729 (hygiene); record-only 715, 720, 730–733 (707, 709–711, 713, 714, 717, 718, 721 (narrowed 2026-11-03), 722 are feature-sized; 712 and 735 closed 2026-11-03; 716 closed).
 
 ## Open by decision (index)
 
@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Owed to the user, not code:** by eye — counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
+- **Owed to the user, not code:** by eye — hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list and the browser run) and 737 (their copy review, take first); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
   (Brave, metric), 402(2), joint callouts; joint callouts' corner tags (638); lipped fronts by eye (644); uneven corners' Plans tags (654, deferred to the user's Plans refining session); joints on featured parts' copy review (659); apron tenons' by-eye items (`docs/browser-verification-apron-tenons.md`); hardware links' Plans table, a real print (`docs/browser-verification-hardware-links.md`; latent fixes shared its CSS with the cut list's, so the same print covers `docs/browser-verification-latent-fixes.md`); paid runs 172, 177. 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
@@ -36,7 +36,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-line summary), with the by-eye list that followed the "Owed to the user" bullet.
 
 - **Feature-sized (need a spec):** 265 (schema bump; 253 closed 2026-10-31, shipped as placed dimensions, schema 33); 257, 268, 270, 271, 274; 405, 407 (hardware); 665–667 (hardware links; ask first); angle cuts
-  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480 (closed 2026-11-02 for dowelled plumb aprons, merged `99e4c3c4`), 481; aprons 674, 675, 679, 680 (ask first; 673 closed 2026-11-02 for plumb tenoned aprons, merged `5e5d88f7`, deployed); apron tenons 707, 709–714, 717, 718, 721, 722 (ask first); round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
+  275, 276 (joint kinds only), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480 (closed 2026-11-02 for dowelled plumb aprons, merged `99e4c3c4`), 481; aprons 674, 675, 679, 680 (ask first; 673 closed 2026-11-02 for plumb tenoned aprons, merged `5e5d88f7`, deployed); apron tenons 707, 709–711, 713, 714, 717, 718, 721 (narrowed 2026-11-03), 722 (ask first; 712 closed 2026-11-03 on branch `hand-tenons`); hand-placed tenons 738, 739, 740 (ask first); round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
   dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 38 now: 37 went to apron tenons; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first).
 
 By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial), Lipped fronts (fu 644), Uneven corners (fu 654, the Plans half only, deferred to a Plans refining session), Hardware links (a Plans print).
@@ -9554,6 +9554,8 @@ is not weakened. A second, shorter section on the tenon and a stepped mortise.
 with Remove (`RectTenons.tsx`). A Tenons/Mortises section authoring them on any part (its refusals: `rectTenonFaults`, `mortiseFaults`,
 `addedTenonFaults`' edit rule).
 **Status:** open (feature-sized; ask first).
+**Status:** CLOSED 2026-11-03 on branch `hand-tenons` (spec `2026-11-02-sloyd-hand-tenons-design.md`; not yet merged): the Tenons and
+Mortises sections author both on any part, Add tenon grows the part, Mortise to fit plans the mortise (inv 67, hand authoring). Residue 737–747.
 
 **713. A per-feature stretch rebase for tenons and mortises (spec §6, §11).** Stretch refuses a spanning part with either (inv 64:
 `rectTenonsText`, `mortisesText`); a part moving wholly is stretched. A per-side rule for each (a tenon follows its end; a mortise its
@@ -9641,6 +9643,9 @@ a rect tenon or a mortise (`featureOf`), and the cam joint a rect-tenoned end (`
 `resizeEnd`, which rebases holes but not mortises, and test holes against the corner region but never mortises. A mortise rebase in
 `resizeEnd` and a mortise test in the corner planners would allow both.
 **Status:** open (feature; ask first).
+**Status:** NARROWED 2026-11-03 on branch `hand-tenons`, not yet merged: `resizeEnd` now rebases mortises (`rebaseMortises`, the
+hand-tenon grow needed it). What is left: the corner planners (box joints, dovetails, the cam joint) still refuse a tenoned or mortised
+part, because they test holes against the corner region but never mortises. Ask first.
 
 **722. Joinery, Repair and a joined Refine on a project with a tenon or mortise (spec §6; Amended (build) AT-R9).** All three refuse the
 whole document (`rectJointRefusal`, inv 41); an unjoined Refine keeps the parts. Per-site ruling-out (fu 460's form) would let joinery
@@ -9719,6 +9724,8 @@ fault. The mortise is KEPT and noted (spec §3.4's "kept, noted", inv 50's rule)
 its seat with no refusal until the checks report the overlap. The remedy (a hypothesis): a `mortiseRefusal` twin beside `holeRefusal`,
 judged by `mortiseFaults` (THE decider), refusing only an ADDED fault.
 **Status:** open (ask first: a new refusal on the Curves and Profiles sections).
+**Status:** CLOSED 2026-11-03 on branch `hand-tenons`, not yet merged: `curveRefusal.ts` `mortiseRefusal`, wired at every Curves and
+Profiles site, with a panel test per site (`mortiseRefusal.test.tsx`).
 
 **736. An apron between the two legs of a MIRROR-linked pair refuses, for both joints (final review; predates the apron tenons round).**
 With Front left and Front right one Shape (Front right `mirrored`), Add apron refuses `Front left's mortise would meet another mortise …`
@@ -9727,3 +9734,65 @@ carries the first end's mortise (or rows) through the Shape (`tenonPlan`'s loop 
 aprons round's dowel path, inherited by the tenon path. The remedy (a hypothesis): plan the second end against `worldParts(trial)`, so a
 mirrored mate's copy of the first end's feature is seen, and reused where it is the second end's own.
 **Status:** open (ask first; beside fu 720).
+
+## From the hand-placed tenons round (fu 712, 735) — 2026-11-03
+
+Built on branch `hand-tenons` (spec `docs/superpowers/specs/2026-11-02-sloyd-hand-tenons-design.md`, commits `789a0919..3d8dd57d`, no schema
+change; inv 67 extended); not yet merged. 737 the copy review; 738–741 features the build leaves for later; 742–748 the task
+reviews' deferred minors and the final review's record, grouped.
+
+**737. Hand-placed tenons copy review (for the user; take FIRST).** Every new string is the builder's call: the Tenons and Mortises section
+labels (feature-prefixed on purpose: `Tenon width`, `Mortise depth` …, Task 6 ruling, because the always-mounted Add forms collided with
+other sections' label queries), the Mortise to fit readout and its refusals, `MORTISE_FIT_NO_FACE`, `MORTISE_FIT_INTERNAL`, the grow
+and shrink refusals in `rectTenonText.ts`. Known odd spots: `legRefusal`'s container and turned sentences are STRETCHER-worded and leg-worded
+(reused on purpose, Task 5 ruling: one refusal home beat new wording), and a faulted tenon or mortise shows its fault words twice (the bench
+line and the kept-fault note).
+**Status:** open (for the user).
+
+**738. Fit again for a hand-fitted mortise (spec §11).** Fit the apron again re-fits an apron and its closure; a mortise made by Mortise to
+fit has no re-fit when the part's lean or length changes after, only Remove and fit again.
+**Status:** open (feature; ask first).
+
+**739. A shoulder-to-leg helper for raked legs (spec §11).** Hand fitting into a LEANING part is out of reach by hand (spec §2 G3: Add tenon
+refuses a leaning part, whose shoulders could not be square). Mortise to fit lands a mortise in a raked leg, but making the apron end that
+meets it (end cut on the leg's face) is still Add apron's. A helper that cuts a hand-placed tenon's shoulder to a leg's face would close it.
+**Status:** open (feature; ask first).
+
+**740. Remove does not shorten the part (spec §3, ruling 6).** Editing a tenon's Length grows or shrinks the part; Remove leaves the stock the
+tenon grew. An asymmetry the spec accepted.
+**Status:** open (ask first: a Remove that shortens).
+
+**741. Per-feature mortise added faults (Task 4 review).** `updateMortise`'s zone gate is differential at the KIND level: a dovetail zone at
+one end followed by an edit into ANOTHER dovetail zone is not refused. Judge per zone, not per kind.
+**Status:** open (record-only).
+
+**742. The 45-degree pairing tie is untested (Task 5 review).** `mortiseToFitPlan` takes the width edge on a tie of the two twists' magnitudes;
+no fixture can produce a tie, so a mutation of the rule survives.
+**Status:** open (record-only).
+
+**743. The Mortise to fit memo recomputes on every document change, drags included (Task 6 review).** Spec-compliant (§5.2: the readout is the
+click's decision), but a drag recomputes it for every tenon. A memo keyed on the tenon, its part and the receiver's signature would spare it.
+**Status:** open (performance; record-only until seen).
+
+**744. The Add tenon shoulders readout can show a negative shoulder before Add refuses it (Task 6 review).** Typing a width at or past the part's
+width reads a negative shoulder, then Add refuses with its sentence.
+**Status:** open (cosmetic; record-only).
+
+**745. `holeRefusal` in `Profiles.tsx` mixes the geometry view (before) with the stored board (after) (Task 7 review).** Pre-existing, not
+investigated; it may under- or over-report a profile-caused hole fault.
+**Status:** open (investigate; record-only).
+
+**746. No store-level finger-zone mortise test (Task 4 review).** `mortiseZoneHit` is tested at the helper level, and the store's differential
+zone gate for dovetail and box-joint zones is exercised, but a finger (box-joint) zone through `addMortise` has no store test.
+**Status:** open (record-only).
+
+**747. Hygiene (task reviews).** `rectTenonClearHits` is a pass-through to private `clearHits` (two names, one function); `faultKey`'s optional
+hit parameter could be inlined; the clear-hits test covers a hole and a round tenon only (no dovetail or box-zone case, no barely-clear
+case); the mortise entering the moving end is filtered out of the `resizeEnd` mortise test, never asserted unchanged; `addRectTenon`
+consumes a `nextId()` on a refusal (as `addTenon`; harmless); `addMortise` returns null for both success and a stale id (house pattern);
+`rectTenonHit`'s `TENON_END_RECT` branch would show round-tenon words if a mortise ever caused an `end` fault (believed impossible: mortises
+feed only `clear`); two store tests live in a document test file; `const METRIC` sits between imports in `RectTenons.test.tsx`; an END-FACE mortise or hole (`face === d`) moves out with a grown end (`rebaseMortises` leaves `face === d`), reachable only through a kept `clear` fault from an end-face feature, and the Task 2 test filtered it out without asserting it unchanged.
+**Status:** open (hygiene; record-only).
+
+**748. A min-end grow moves a placed dimension's `local` anchor (final review).** Add tenon, or a Length edit, on the MIN end moves the part's origin; a placed dimension's `local` anchor (inv 65) goes with the origin while holes and mortises keep their world place, so a dimension to a hole centre drifts by the grow. Joinery's `resizeEnd` and Level the ends already do the same; it is now a one-click action. The remedy (a hypothesis): re-anchor the part's `local` anchors by the origin shift in the grow's write-back.
+**Status:** open (record-only).

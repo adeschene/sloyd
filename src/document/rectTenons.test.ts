@@ -1,7 +1,7 @@
 import { createBoard } from './document';
 import type { AngleCut, Board, Dimension, HoleRow, Mortise, RectTenon, SloydDocument } from './types';
 import {
-  RECT_TENON_FIELDS, builtRectTenons, copyRectTenon, hasRectTenons, lowerRectTenons, mirrorRectTenons, rectTenonAt, rectTenonFaults, rectTenonValues,
+  RECT_TENON_FIELDS, builtRectTenons, copyRectTenon, hasRectTenons, lowerRectTenons, mirrorRectTenons, rectTenonAt, rectTenonFaults, rectTenonValues, tenonOffset, tenonPlace, rectTenonClearHits, addedRectTenonFaults,
   onRectTenonSurface, rectTenonsOf, sameRectTenon, shoulderPlane, tenonHalfSpaces, withRectTenons,
 } from './rectTenons';
 import { boardBodies, bodyVerts, partGeometry, type Body } from './bodies';
@@ -300,5 +300,47 @@ describe('onRectTenonSurface (controller ruling R2, Task 4)', () => {
     expect(on([1.5, 0.75, 0.3])).toBe(false);    // on the stock's side of the shoulder
     expect(on([0.5, 0.75, 0.1])).toBe(false);    // the width-min plane, below the section
     expect(on([1, 0, 0])).toBe(false);           // the stock's corner at the shoulder
+  });
+});
+
+describe('tenonOffset / tenonPlace (hand tenons, fu 712)', () => {
+  it('round-trips exactly for 0, +-1/8, 3/32, both flags', () => {
+    for (const off of [0, 1 / 8, -1 / 8, 3 / 32]) {
+      const p = tenonPlace(0.25, off, 0.75);
+      expect(tenonOffset(0.25, p.from, p.inset, 0.75)).toBe(off);
+    }
+  });
+  it('centred is min-side with equal shoulders', () => expect(tenonPlace(0.25, 0, 0.75)).toEqual({ from: 'min', inset: 0.25 }));
+  it('mirrors by flag flip: flipping from negates the offset', () =>
+    expect(tenonOffset(0.25, 'max', 0.125, 0.75)).toBe(-tenonOffset(0.25, 'min', 0.125, 0.75)));
+  it('a positive offset is max-side and its inset is the shrinking shoulder', () =>
+    expect(tenonPlace(0.25, 1 / 8, 0.75)).toEqual({ from: 'max', inset: 0.125 }));
+});
+
+describe('rectTenonClearHits / addedRectTenonFaults (hand tenons, fu 712)', () => {
+  const hole: HoleRow = { id: 'h', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.25, along: 'length', alongFrom: 'max', station: 0.5, count: 1, pitch: 1, acrossFrom: 'min', inset: 1.5 };
+  const arch = { id: 'c', through: 'thickness' as const, uFrom: 'min' as const, vFrom: 'min' as const, start: [9.25, 0] as [number, number],
+    segments: [{ type: 'line' as const, to: [10, 0] as [number, number] }, { type: 'line' as const, to: [10, 0.5] as [number, number] }, { type: 'line' as const, to: [9.25, 0] as [number, number] }] };
+  const t = centred('max');
+  it('hits are empty iff clear is not a fault, and name what met', () => {
+    expect(rectTenonClearHits(bar(), t)).toEqual([]);
+    expect(rectTenonClearHits(bar({ holes: [hole] }), t)).toEqual(['hole']);
+    expect(rectTenonFaults(bar({ holes: [hole] }), t)).toContain('clear');
+    const withRound = bar({ tenons: [{ id: 'r', end: 'max', diameter: 0.5, length: 1 }] });
+    expect(rectTenonClearHits(withRound, t)).toContain('tenon');
+  });
+  it('a tenon already meeting a hole, edited to also meet a curve, ADDS clear|curve', () => {
+    const before = tenoned([t], { holes: [hole] });
+    const after = tenoned([t], { holes: [hole], curves: [arch] });
+    expect(rectTenonClearHits(after, t)).toContain('curve');
+    expect(addedRectTenonFaults(before, after, 'max')).toEqual(['clear|curve']);
+  });
+  it('an edit keeping the same hit adds nothing', () => {
+    expect(addedRectTenonFaults(tenoned([t], { holes: [hole] }), tenoned([t], { holes: [hole] }), 'max')).toEqual([]);
+  });
+  it('a tenon absent before adds all its faults; absent after adds none', () => {
+    const bad = { ...t, width: 99 };
+    expect(addedRectTenonFaults(bar(), tenoned([bad]), 'max')).toContain('size');
+    expect(addedRectTenonFaults(tenoned([t]), bar(), 'max')).toEqual([]);
   });
 });

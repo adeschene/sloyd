@@ -505,7 +505,7 @@ describe('cuts', () => {
     await userEvent.click(screen.getByRole('button', { name: /add cut/i }));
     expect(screen.getByLabelText(/from the end/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/cut width/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/depth/i)).toBeInTheDocument();
+    expect(screen.getByLabelText('Depth')).toBeInTheDocument();
   });
 
   it('never offers the face dimension as the across dimension', async () => {
@@ -532,7 +532,7 @@ describe('cuts', () => {
     const id = renderWithBoard();
     await userEvent.click(screen.getByRole('button', { name: /add cut/i }));
     const before = worldParts(useStore.getState().doc).find((b) => b.id === id)!.cuts[0].depth;
-    const depth = screen.getByLabelText(/depth/i);
+    const depth = screen.getByLabelText('Depth');
     await userEvent.clear(depth);
     await userEvent.type(depth, '4');
     await userEvent.tab();
@@ -550,8 +550,8 @@ describe('cuts', () => {
     await userEvent.clear(screen.getByLabelText(/cut width/i));
     await userEvent.type(screen.getByLabelText(/cut width/i), '24');
     await userEvent.tab();
-    await userEvent.clear(screen.getByLabelText(/depth/i));
-    await userEvent.type(screen.getByLabelText(/depth/i), '3/4');
+    await userEvent.clear(screen.getByLabelText('Depth'));
+    await userEvent.type(screen.getByLabelText('Depth'), '3/4');
     await userEvent.tab();
     expect(screen.getByText(/would remove the whole board/i)).toBeInTheDocument();
   });
@@ -569,7 +569,7 @@ describe('cuts', () => {
     renderWithBoard();
     await userEvent.click(screen.getByRole('button', { name: /add cut/i }));
     await userEvent.click(screen.getByRole('button', { name: /remove cut/i }));
-    expect(screen.queryByLabelText(/depth/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Depth')).not.toBeInTheDocument();
   });
 
   it('does not leak a whole-board-removal error across a selection change and back', async () => {
@@ -587,8 +587,8 @@ describe('cuts', () => {
     await userEvent.clear(screen.getByLabelText(/cut width/i));
     await userEvent.type(screen.getByLabelText(/cut width/i), '24');
     await userEvent.tab();
-    await userEvent.clear(screen.getByLabelText(/depth/i));
-    await userEvent.type(screen.getByLabelText(/depth/i), '3/4');
+    await userEvent.clear(screen.getByLabelText('Depth'));
+    await userEvent.type(screen.getByLabelText('Depth'), '3/4');
     await userEvent.tab();
     expect(screen.getByText(/would remove the whole board/i)).toBeInTheDocument();
 
@@ -646,8 +646,8 @@ describe('cuts', () => {
     await userEvent.clear(screen.getByLabelText(/cut width/i));
     await userEvent.type(screen.getByLabelText(/cut width/i), '24');
     await userEvent.tab();
-    await userEvent.clear(screen.getByLabelText(/depth/i));
-    await userEvent.type(screen.getByLabelText(/depth/i), '3/4');
+    await userEvent.clear(screen.getByLabelText('Depth'));
+    await userEvent.type(screen.getByLabelText('Depth'), '3/4');
     await userEvent.tab();
     expect(screen.getByText(/would remove the whole board/i)).toBeInTheDocument();
 
@@ -661,7 +661,7 @@ describe('cuts', () => {
     // must display that real stored value, not the rejected "3/4" text.
     const stored = worldParts(useStore.getState().doc).find((b) => b.id === id)!.cuts[0].depth;
     expect(stored).not.toBe(0.75);
-    expect((screen.getByLabelText(/depth/i) as HTMLInputElement).value)
+    expect((screen.getByLabelText('Depth') as HTMLInputElement).value)
       .toBe(formatLength(stored, IMPERIAL));
   });
 
@@ -674,8 +674,8 @@ describe('cuts', () => {
     await userEvent.clear(screen.getByLabelText(/cut width/i));
     await userEvent.type(screen.getByLabelText(/cut width/i), '24');
     await userEvent.tab();
-    await userEvent.clear(screen.getByLabelText(/depth/i));
-    await userEvent.type(screen.getByLabelText(/depth/i), '3/4');
+    await userEvent.clear(screen.getByLabelText('Depth'));
+    await userEvent.type(screen.getByLabelText('Depth'), '3/4');
     await userEvent.tab();
     expect(screen.getByText(/would remove the whole board/i)).toBeInTheDocument();
 

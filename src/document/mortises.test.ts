@@ -5,7 +5,10 @@ import { holeFaultText, socketFaultWords } from './holeText';
 import type { V3 } from './angleCuts';
 import { chiralPart } from './turnFixtures';
 import { tenonFaults } from './roundTenons';
-import { MORTISE_FIELDS, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises } from './mortises';
+import { resizeEnd } from './resizeEnd';
+import { axisDimensions, endFacing, toWorldOffset } from './geometry';
+import { mortiseShapes } from './mortises';
+import { MORTISE_FIELDS, addedMortiseFaults, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises } from './mortises';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 const m1: Mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1 };
@@ -321,5 +324,43 @@ describe('holeFaults faults a bore meeting a mortise (apron tenons spec §6, inv
     const f = holeFaults({ ...leg, holes: [bore(20)] }, bore(20))[0]!;
     expect(holeFaultText(f, bore(20))).toBe('hole 1 meets a mortise');
     expect(socketFaultWords(f)).toBe('meet a mortise');
+  });
+});
+
+describe('resizeEnd keeps mortises (fu 721)', () => {
+  /** Part-local point → world, through the axis helpers (inv 44). */
+  const world = (b: Board, p: V3): V3 => [0, 1, 2].map((k) => {
+    const d = axisDimensions(b)[k]!;
+    return b.position[k]! + toWorldOffset(b, k, p[['length', 'width', 'thickness'].indexOf(d)]!);
+  }) as V3;
+  const worldVerts = (b: Board) => mortiseShapes(b).map((s) => [...s.mouth, ...s.bottom].map((p) => world(b, p)));
+
+  it("resizeEnd keeps every mortise's world prism (square, tilted, twisted) to 1e-9", () => {
+    const a: Mortise = { ...sq, id: 'a', station: 3, alongFrom: 'min' };
+    const c: Mortise = { ...tw, id: 'c', alongFrom: 'max', station: 5 };
+    const e: Mortise = { ...tw, id: 'e', acrossFrom: 'max', station: 12, inset: 0.5, tiltAlong: -0.25, twist: -0.2 };
+    for (const side of [-1, 1] as const) for (let k = 0; k < 3; k++) {
+      const b = post({ rotation: 90, mortises: [a, c, e] });
+      // A mortise entering the moving end face moves with it (it is in a tenon's zone; Task 3 refuses before it); skip it.
+      const d = axisDimensions(b)[k]!;
+      const end = endFacing(b, k, side);
+      const kept = [a, c, e].map((m) => !(m.face === d && m.from === end));
+      const before = worldVerts(b).filter((_, i) => kept[i]);
+      resizeEnd(b, k, side, 0.5);
+      const after = worldVerts(b).filter((_, i) => kept[i]);
+      expect(after.length).toBeGreaterThanOrEqual(1);
+      after.forEach((vs, i) => vs.forEach((p, j) => p.forEach((x, n) => expect(Math.abs(x - before[i]![j]![n]!)).toBeLessThan(1e-9))));
+    }
+  });
+});
+
+describe('addedMortiseFaults (hand-placed tenons spec §4: an edit is refused only for what it adds)', () => {
+  it('a mortise new in `after` has all its faults added; a kept fault is not added again; a new kind is', () => {
+    const bad: Mortise = { ...sq, inset: 0.1 };
+    expect(addedMortiseFaults(post(), post({ mortises: [bad] }), 'q')).toEqual(['off-flat', 'breaks-out']);
+    const kept = post({ mortises: [bad] });
+    expect(addedMortiseFaults(kept, post({ mortises: [{ ...bad, station: 22 }] }), 'q')).toEqual([]);
+    expect(addedMortiseFaults(kept, post({ mortises: [{ ...bad, long: 0 }] }), 'q')).toEqual(['size']);
+    expect(addedMortiseFaults(kept, post(), 'q')).toEqual([]);
   });
 });
