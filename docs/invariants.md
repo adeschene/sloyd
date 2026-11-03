@@ -226,7 +226,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     shape), and so angle-cut, hole, curve, round-tenon (schema 24, inv 58) and dovetail ids (schema 26, inv 62); profile ids share the part's CURVE scope (curves validated first), so the
     geometry view never holds two curves with one id. Rectangular-tenon ids (schema 37, inv 67) share the ROUND tenons' scope (one
     `seen` set, round tenons validated first, so a Plans tag `featureTag(id, 'tenon', tid)` never names two tenons; the store mints both
-    through the global `nextId()`); mortise ids are their own per-board (per-Shape) scope. Band type ids per document (one `seen` set; the built-in's id fixed);
+    through the global `nextId()`); mortise ids are their own per-board (per-Shape) scope, and so are miter slot ids (schema 39, inv 68). Band type ids per document (one `seen` set; the built-in's id fixed);
     bands carry no id (keyed by side); saved-view ids per document (one `seen` set, `validateViews`). `/` in an id is re-minted. A guide with no id is dropped. A construction line (schema 31) is a guide, so a line and a point share the one `guides` scope (one `seen` set, `validateGuides`); a duplicate line is kept by content and its id re-minted. An OBLIQUE line (schema 32, `to`) shares that scope too: all three kinds (point, axis line, oblique line) run through the one `validateGuides` and the one `seen` set. References
     (`Instance.definition`, `ShapedBoard.shape`) are resolved by DROPPING the duplicate or
     the dangling part, never by re-minting, so nothing is rewritten. A future field pointing
@@ -263,8 +263,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     contact (the user's ruling: a miter does not hold). `faceContacts` stays on boxes. Joinery refuses any angle cut running
     into a joint (`joineryRefusal`); Refine accepts every kind in standard form (`worldTapers`, `worldAngles`) and refuses the rest (`'taper-form'`, `'angle-form'`). Do not raise `TOUCH` to make joints
     pass; do not drop the check. **Holes are ignored** by overlap, held/hangs, tip, contact and grounding: a hole never
-    decides support — with THREE exceptions, each a JOINT: a seated round tenon (below, inv 58), a dowel joint (below, inv 66) and a
-    seated rectangular tenon in a mortise (below, inv 67).
+    decides support — with FOUR exceptions, each a JOINT: a seated round tenon (below, inv 58), a dowel joint (below, inv 66), a
+    seated rectangular tenon in a mortise (below, inv 67) and a spline joint's matched miter slots (below, inv 68).
     **A LEANING part (splayed legs §7, inv 57) is measured on its real, leaned bodies:** a pair with a leaning part always takes the
     real-bodies overlap path (`worldBodyFaces`, now in `leanContacts.ts` with the lean composed; gated on the leaning part's REAL
     bounds, never its pre-lean solids, and never falling back to boxes), even with no angle cut; `partMass` weighs leaned bodies (the
@@ -311,6 +311,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     widens the gates (`partners`, `sideBodies`, `stands`), and `mortised = anyRect ? mortiseJoints(doc) : []`; `anyTenon` still
     means ROUND tenons only (`mismatch` and `TENON_HINT` untouched). A document with no rect tenon takes every path as before
     (`leanFreeChecks.test.ts`: the eight fixtures' sha reused, and a mortised-only frame pinned by its own sha taken before the change).
+    **A SPLINE JOINT is THE FOURTH EXCEPTION to "holes are ignored"** (splined miters spec §6, inv 68; `splines.ts`, THE recogniser
+    `splineJoints`): a miter slot is hole-like (bodies stay slot-free) and the spline no body and no part, so the one way a slot
+    reaches the checks is as half of a matched pair, which joins its two parts in `partners` (inv 39 (d)) and does nothing else:
+    overlap, contact, the footprint and the weight do not change, and a sloped miter face is still never a contact (a splined frame
+    is held by its joints, not its miters). A slot's KEPT faults are listed after every other check, one `slot-fault` per slot and
+    fault kind (`ViolationKind` gains `'slot-fault'`; `problemKey` keys it by message, as `hole-fault`). One scan (`anySlot`): a
+    slot-free document passes `partners` and `joint` exactly as before.
     **A part with a BUILT DOVETAIL is measured on its real bodies too** (dovetails spec §5.3, the user's ruling 2026-10-27, inv 62):
     `realBodied` = `isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0`, so a dovetailed corner's two
     interpenetrating boxes never read as overlap (its bodies partition the corner). Its contacts (`contactRegions`' last step,
@@ -385,8 +392,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     T7g), so two parts never hold each other up off the ground and a peg in a hanging shelf holds nothing. **A dowel joint (inv 66) is
     the second kind of `partners` entry**, pushed both ways as a tenon joint is, with exactly the same rule (only toward the floor, any
     part, no coverage threshold); **a mortise joint (inv 67: a rect tenon seated by `seatedInMortise`; one seated tenon is a joint)
-    is the THIRD kind**, pushed both ways with the same rule; `partners` and `joint` are built when there is a built round tenon, a
-    dowel pair or a mortise joint. `without` is excluded as
+    is the THIRD kind**, pushed both ways with the same rule; **a spline joint (inv 68: matched fault-free miter slots on two parts'
+    coinciding miter faces, `splineJoints`; one pair is a joint) is the FOURTH kind**, pushed both ways with the same rule; `partners`
+    and `joint` are built when there is a built round tenon, a dowel pair, a mortise joint or a spline joint. `without` is excluded as
     for every clause. (d) is a full alternative to (a)–(c), for ANY part, leaning or not, with no coverage threshold (that belongs to
     the contact clauses), and it is asked BEFORE the leaning rule in `isHeld`, so **a leaning part is held by a joint too** (its own
     tenon or one seated in it), not only by resting. `groundedSet` stays the ONE walk: its `joint` predicate connects a seated pair,
@@ -438,6 +446,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     order, ids included; `groupSignature` carries their sorted values. Fit the apron again compares a planned mortise with a stored one
     by `MORTISE_FIELDS` at 1e-9 (`mortisesAgree`, an absent slope read as 0), never exact equality on independently computed numbers;
     Level the ends' no-op test likewise (`changesNothing`, `sameStoredFit`).
+    Miter slots (schema 39, inv 68) have `MITER_SLOT_FIELDS` (`miterSlots.ts`, `satisfies`: every field but `id`), exact
+    (`miterSlotValues`: `-0` told apart from 0): `sameMiterSlot`; the cut list keys by `slotRowSignature` (the multiset, ids ignored,
+    appended to `rowKey` only when the part has one); `sameShared` compares in order, ids included; `groupSignature` carries the
+    values IN STORED ORDER, unsorted, which is sound only because every list is canonical (`withMiterSlots`, inv 68's C13 rule). The
+    planner compares two planned slot lists at 1e-9 (`splines.ts` `agree`, planned values: inv 61's rule).
 41. **Joinery has one converter (`pocketFor`), never adopts, and is blamed only for what it
     caused.** `pocketFor` is tested against the box in every pose, stores via
     `storedAsShape`. Problems compare by `kind` + `parts`, never message text. Every
@@ -496,6 +509,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     end out from under a mortise's station. `featureAllowed` also rules mortises out per site (`featureZones.ts`' `boreHit`: holes,
     then mortises, judged on the part as `flatDocument` gave it and shifted into the trial's frame, as curves and bands are; the word
     `mortises`, verb `are`), reached only by the estimate (`joineryShape`), since `joineryRefusal` refuses first.
+    **A part with a MITER SLOT is refused, never joined (splined miters spec §9, C8, inv 68), by the decider's FOURTH step**
+    (`compoundRefusal` is now the fifth): `splineRefusal(entry, flat)` — the first part in flat order carrying `miterSlots` (a faulted
+    one counts; a Shape's slots count for every user), one sentence per caller (`SPLINE_TEXT`: `Add joinery can't join a part with a
+    splined miter yet: <name>.`, `Repair can't join a part with a splined miter yet: <name>.`, `Refine can't keep joints with a part
+    with a splined miter yet: <name>.`). Repair's chain and `plainForRefine` call it after `rectJointRefusal` (reason `'lean-joint'`,
+    before the gate). Why: a slot is not a cut, and a re-join would move a miter out from under its slots. Exempting mitered ends
+    from joinery is a follow-up if it bites.
 42. **A group move rounds the GROUP's min corner once and adds one delta
     (`moveGroupTo` → `translateBoards`); one selected part keeps the separate single-part
     path.** Do not unify them; do not round inside `translateBoards`. `selectionPatch` is
@@ -670,6 +690,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the linked mates gain the mortise too (`<Part> got this mortise too, through its link.`), and a linked leg's existing mortise is
     REUSED when the planned tenon would be seated in it (`seatedInMortise`, never exact equality: off the fixture's coordinates the
     numbers differ by ulps; Amended (build) AT-SD3).
+    **`miterSlots` is SHARED** (splined miters spec §3, inv 68; an optional list, excluded from `_sharedPrimitives` as `tenons` is),
+    with every rule above for `tenons` word for word: `copyMiterSlot`, never stored empty, a present `[]` or `undefined` a REMOVAL,
+    `sameShared` in order with ids (`sameMiterSlot`), `resolveBoard` copies it (a skip line when absent; a mirrored user through
+    `mirrorFeatures`), `groupSignature` carries its values in stored (canonical) order. **A shape-mate's patch never carries it** (the
+    store strips it beside `lean`, `tenons`, `dovetails`, `rectTenons` and `mortises`; fu 505's rule, fu 672's list). Spline the miters
+    writes a Shape's slots ONCE through `writeBackParts`, refusing when its users would want different slots or the write would split
+    the link.
 46. **The tree has ONE composition (`placeBoard`/`placeInstance`), ONE walk
     (`worldParts`), and every edit is written back through `treeEdit.ts`**, changed fields
     only, a moved position lowered as a delta. Path names come only from `flatDocument`.
@@ -719,7 +746,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **A lean is lowered exactly through every turn and mirror on the path** (splayed legs §3.4, inv 57): `lowerLean` applies
       `leanFlip` once per mirror (each mirrored instance, plus the part's own flag in `lowerOwnMirror`); `withShapeFeatures` carries
       `shape.lean`. **Removing a lean:** a patch whose `lean` key is present with value `undefined` deletes the stored key everywhere
-      (`storedValue` reads it ABSENT, the Shape path included); scoped to `lean`, and to `tenons` and `dovetails` (`storedValue`, inv 45, 62) — any other key set to `undefined` is still a write.
+      (`storedValue` reads it ABSENT, the Shape path included); scoped to `lean`, and to `tenons` and `dovetails` (`storedValue`, inv 45, 62), and to `rectTenons`, `mortises` and `miterSlots` (invs 67, 68) — any other key set to `undefined` is still a write.
       A leaning part's resize lowers a position delta alongside the size (`pivotKeptPosition`, inv 57): a third case beside the two
       write-back rules, per user for a shared size. Level the ends writes the shared length and cuts once and each storage target's
       own position (`oneEditPerTarget`).
@@ -1160,6 +1187,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A MORTISE (inv 67) is subtracted from the caps as a bore is:** `buildLocalPieces` drops the rings fast outline when the plane
     meets a mortise's box (the outline is the pieces' union) and subtracts each prism near its box; `buildLeaningPieces` subtracts it
     board-local, before the pieces are carried into the pivot frame. A rect tenon needs nothing: its wood is in the bodies.
+    **A MITER SLOT (inv 68) is subtracted the same way** (`slotPlanes`, its prism pushed out by `PRISM_EPS`); the local-cap cache keys on
+    `capGeometryKey` (`geometryKey` plus `miterSlotSignature`, appended only for a slotted part, so every other key is as before).
 52. **A length becomes text — and text becomes a length — only through `units/length.ts`, with the DOCUMENT's own `Units`**
     (`formatLength`/`parseLength` take `Units`; there is no module- or browser-level unit setting, so a background run or a
     sheet formats with its own document). Stored values are inches always; a units switch (`setUnitsDisplay`, one edit,
@@ -1489,6 +1518,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (`rectJointRefusal` in `plainForRefine`, before the gate, inv 41): the joined-Refine allowance (corner-jointed and headed parts) does
     NOT gain them, because the re-join refuses any document holding one. `turnCandidates` and role linking skip such a part
     (`keepsExactly`). Kept parts never pass through the design or the converter, so neither key is ever rebuilt field by field.
+    **A part with a MITER SLOT (schema 39, inv 68) is KEPT exactly, and its ASSEMBLY whole, the same route:** `keptWhole(b)` =
+    `cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b)`, read only at the same keep sites. The
+    words: `keptWhy` `splined miters`, `whyKept` `has splined miters`, `keptNote`'s header `have splined miters`, `definitionKind` kind
+    `splined miters`. A joined Refine refuses such a part up front (`splineRefusal`, inv 41). So no slot reaches the model.
 57. **A lean is placement, and `lean.ts` is its ONE home** (splayed legs chunk 1, schema 22; spec
     `2026-10-24-sloyd-splayed-legs-design.md` §3–§8 and its *Amended (build)* block). `Board.lean` (`{ x, z, face, square? }`, a SHARED
     field, `LINK_FIELDS.lean = 'shared'`, so a Shape carries it too) stores two SLOPES — the foot's travel per inch of drop along X
@@ -2079,6 +2112,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     zone reaching it; a mortise reaching a finger zone faults `off-flat`. A NEW mortise touching a box-joint zone refuses
     (`mortiseZoneHit`, closed; through `holesZoneRefusal`), and one a later edit brings there is noted (`A mortise reaches the box joints
     at …`). The cam joint refuses a rect-tenoned end (`camJoint.ts` `endFeature` → `'tenon'`).
+    **Miter slots (inv 68):** `featureOf` returns `'miter slots'` for a slotted part (after mortises), so Box joint the corners refuses
+    it on its OTHER end too (C15: an end move would leave the slots behind, as mortises); a slot reaching a finger zone faults `meets`.
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34; uneven corners' `plainMin` and `plainMax`, schema 35), and `dovetails.ts` is its ONE fault decider, ONE
     view-curve source and ONE planner; the ONE layout is `dovetailLayout` in the leaf `dovetailModel.ts`, laid over the ONE J span `dovetailSpan`** (dovetails chunk 2,
     through dovetails; spec `2026-10-27-sloyd-dovetails-design.md` and its *Amended (build)* block; half-blind dovetails, chunk 3, spec
@@ -2556,6 +2591,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     a dovetail zone faults `off-flat` (`mortiseFaults`); a new one touching a zone refuses (`mortiseZoneHit`, closed; Add apron and Fit
     refuse with the zone's own sentence, `dovetailMoveClear`), and one a later edit brings there is noted (`A mortise
     reaches the dovetails at …`).
+    **Miter slots (inv 68):** `featureOf` refuses Dovetail the corners on a slotted part (`'miter slots'`, C15, inv 61's reason); a
+    slot reaching a dovetail zone faults `meets`.
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,
     any other by `bodyVolume`), memoised on the cached `PartGeometry` object (keyed by `geometryKey`, inv 15/50 — never a
@@ -2664,6 +2701,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     stretch (`stretchPart`, after the compound refusal and before too short: `<Part> has tenons, so it can't be stretched — move the
     line off it.`, `<Part> has mortises, so …`); a part moving wholly moves as a placement, its features untouched. A per-feature
     rebase is fu 713.
+    **Miter slots (inv 68):** a SPANNING part with a slot refuses the whole stretch likewise (`stretchPart`, after mortises: `<Part>
+    has splined miters, so it can't be stretched — move the line off it.`); a part moving wholly moves as a placement.
 65. **A placed dimension stores WHAT it measures, never its value: two anchors and a world axis (schema 33; fu 253; spec
     `2026-10-31-sloyd-placed-dimensions-design.md`).** `SloydDocument.dimensions: PlacedDimension[]` (`{ id, a, b, axis }`; always present,
     `[]` when none), each anchor exactly one of `{ part, frac }`, `{ part, local }`, `{ at }` (`types.ts`).
@@ -3179,3 +3218,122 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.** Rollback: a 37 build refuses a 38
       file (the gate; `docs/versioning.md`); a build without haunches would drop the haunch fields silently and the joint would still seat
       (both lost alike), which is why chunks 1 and 2 ship as ONE schema 38. Residue: fu 758–765.
+
+68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`); `miterSlots.ts` is its ONE home (the
+    field table, the canonical order, the mirrors, the face frame and the prism), `miterSlotFaults.ts` `miterSlotFaults` its ONE fault
+    decider (CONSERVATIVE), and `splines.ts` `splineJoints` the ONE recogniser of the SPLINE JOINT — the FOURTH exception to "holes are
+    ignored" (inv 38) and the fourth kind of `partners` entry (inv 39 (d))** (fu 276 chunk 1, hidden splines; spec
+    `2026-11-03-sloyd-splined-miters-design.md` and its *Amended (build)* block). **A slot-free project is byte for byte as before: no
+    `miterSlots` key on any part — never `[]`, never `undefined` — and every reader takes its old path** (each new term gated on
+    `hasMiterSlots`; the fault snapshots, `drawingIdentity`, the cut-list identity shas and `leanFreeChecks` unchanged). **Every reader is
+    correct or refuses** (the inv 59/62/67 rule), before any mutation. **Support is never granted by proximity:** two slots that only
+    roughly line up are not a joint.
+    - **The stored slot** (`MiterSlot`: `id`, `end`, `stationFrom`, `station`, `long`, `insetFrom`, `inset`, `short`, `depth`): a
+      rectangular slot square into the miter face at `end`, STOPPED (both ends inside the face), its floor PARALLEL to the face at the
+      typed WOOD depth. Every number is measured ON the face, so a slot means the same thing at any miter angle (a `Mortise`, whose
+      floor is parallel to a stock face, could not express it: spec C1). Positions are a side flag plus a distance, never signed
+      offsets, so a mirror is a flag flip (inv 44): along `length` flip `end`, along `width` `stationFrom`, along `thickness`
+      `insetFrom` (`mirrorMiterSlot`, its own inverse; `lowerMiterSlots` the write-back's inverse; `chiralPart` tests).
+      `MITER_SLOT_FIELDS` (every field but `id`, `satisfies`; inv 40), exact (`miterSlotValues`: `-0` told apart from 0).
+    - **ONE canonical form and order (C13).** The four flag choices express the same slot, so the planner writes every slot with
+      `stationFrom: 'min'` and `insetFrom: 'min'`, and a part's list is in ONE order: `end` (`min` first), then `station`, a stable sort
+      (`withMiterSlots`, which also REMOVES the key on an empty list). **Slots are written ONLY through `withMiterSlots`** (the loader,
+      the planner, Remove, the mirror re-sort): `groupSignature` and `lowerMiterSlots` compare lists IN ORDER (no sort of their own), so
+      a list stored out of canonical order would read two equal Shapes as different.
+    - **The face frame** (`slotFace(b, end)`; `slotMiter(b, end)` the usable miter): the end's ONE end miter by `endCutOf`'s rule (now in
+      `angleCuts.ts`, re-exported by `roundTenons.ts`), single-slope (`across` absent), `face 'length'`, `from === end`, `miterFields`
+      non-null (not an offset line); else no face. `n` is the kept half-space's normal (into the wood); `u` (the long axis) is square
+      to the thickness axis in the face, signed toward +width (on a frame miter the face's diagonal, on a case miter the width); `v` is
+      ±(n × u) signed toward +thickness; `o` the face's (`min`, `min`) corner; `U × V` the face rectangle. EXACT orthogonality by
+      construction (a single slope's n has an exact 0; u is not normalised on a frame miter, so every dot is a sum of exact zeros).
+      **The prism** (`slotPrism(b, s)`): the mouth `[station, station + long] × [inset, inset + short]` in (u, v) from the face's corner on
+      (`stationFrom`, `insetFrom`) (a `max` side measured from the far edge), the floor the mouth moved `depth` along n. `slotHull` (the
+      separating-axis hull, `hulls.ts`), `slotPlanes` (the half-spaces `sectionCaps` subtracts, pushed out by `PRISM_EPS`).
+    - **`miterSlotFaults(b, s, bandTypes?)`**, in order: `size` (`long`, `short` or `depth` not positive, `station` or `inset` negative,
+      or a non-finite number; a non-finite number stops here); `no-miter` (no usable miter; stops: there is no prism); `off-face` (the
+      mouth past the face rectangle, tangent allowed, or a mouth corner on any OTHER angle cut's removed side); `breaks-out` (a prism
+      corner outside the stock box, tangent allowed; **a FLOOR corner on or past a box face — zero skin breaks through, holes'
+      `tooDeep`**; or a corner on any angle cut's removed side, **the face's own miter INCLUDED**); `meets` (the hull meets a bore
+      piece's `boreHull`, a mortise piece's hull or another slot's hull, touching included; or the WHOLE prism's box touches a
+      rectangular cut region, a dovetail or finger zone, a round or rect tenon's zone, a curve or profile (`featureMeetsBox`), or a band:
+      with `bandTypes`, a band on the slot's own end, a band of unknown type or a strip touching the box; without them, ANY band).
+      **Every plane is tested at `HOLE_EPS`** (C9: the mouth corners lie ON the own miter to rounding, −1.8e-15 measured, so a strict
+      test would fault the planner's own output). CONSERVATIVE: may over-report, never under-report. The decider lives apart from
+      `miterSlots.ts` because it reads mortises, holes and the joint zones, which reach `frames.ts`, which imports `miterSlots.ts`.
+      `miterSlotInStock` (no `off-face`, `breaks-out` or `no-miter`) decides how a slot is drawn.
+    - **Authoring refuses ANY fault; a fault a later edit causes is KEPT and noted** (the checks' `slot-fault`, one per slot and fault
+      kind, as `hole-fault`; the Plans key's faulted flag. Spec §4 also names Properties and the cut list: their slot lines do NOT note a
+      fault yet, fu 787). **The other deciders see slots:** every Add-feature action and
+      every edit that judges what it ADDS refuses when it ADDS a fault to any slot (`addedMiterSlotFaults`, `addedMortiseFaults`' pattern;
+      the store's `slotRefusal`, gated on `hasMiterSlots`): adding or editing a rectangular cut, hole row, curve or profile, `addAngleCuts`,
+      a round tenon add or edit, a rect tenon add, edit or grow, a mortise add or edit, Mortise to fit, banding, Bore leg sockets, Add
+      stretcher and Fit the stretcher again, Add apron and Fit the apron again, Add joint (cam) — the Fit actions differentially, so a
+      fault the re-fit leaves where it was is KEPT. **NOT guarded, a caused fault KEPT and noted:** `updateAngleCut` (an angle EDIT keeps the
+      slots' numbers, spec §9), a resize (`updateBoards`), Level the ends, and a band TYPE's thickness edit (it reaches every banded part
+      at once). **A faulted slot is still drawn** — as a faulted mortise is: its lines CLIPPED to the stock, in the ordinary edge colour,
+      never red — **and joins nothing.**
+    - **Geometry is hole-like** (invs 48, 50): `boardBodies` stays slot-free and convex, so contact, overlap, footprint and weight do not
+      change (inv 63: the slot is not subtracted and the spline not added; for one material that is exact). Lines (`miterSlotLines`;
+      inv 16): the mouth outline on the miter face (a real wood edge), the four wall edges and the floor outline, a faulted slot's each
+      clipped to the stock (no line in air); the viewport draws them in the edge set (X-ray shows them); drawings take them through
+      `holeDrawingSegments` / `miterSlotDrawingSegments` (tagged by slot id; occluders the slot-free bodies, so a clean slot's walls and
+      floor are always hidden, inv 47). Section caps subtract the prism (inv 51; `capGeometryKey` appends `miterSlotSignature`, '' for a
+      slot-free part). Snaps: the mouth's corners and its centre, never the floor (a faulted slot's clipped mouth ends, its centre only on
+      the stock). Caches whose inputs a slot changes but whose keys do not read it append `miterSlotSignature` (`sectionCaps`' local
+      caps; BoardMesh's edge and cap memos, `slotSig`); `boardUVSignature` does NOT take it (slots are not in the meshes, inv 15).
+    - **The joint** (`splineJoints(flat)`, in the WORLD: every point through `toWorld`, mirrors and assemblies composed): parts `a < b`
+      (world order) are joined through slot `sa` on `a` and `sb` on `b` when (1) both slots are fault-free (`miterSlotFaults` empty);
+      (2) the faces coincide: kept normals opposite to 1e-9, `sb`'s face within `TOUCH` of `sa`'s plane; (3) the two mouths' world corners
+      coincide as SETS within `TOUCH`, BOTH ways round (the reverse cover is load-bearing: a side of 2·`TOUCH` or less lets two corners
+      of one mouth match one of the other). `TOUCH` is the checks' own contact tolerance, never a looser one. First match wins, each slot
+      in at most ONE pair (as `dowelJoints`); only parts whose `partBounds` come within `TOUCH` are compared. **One pair is a joint**
+      (C3). The checks (inv 38, 39 (d)): `partners` gains `a ↔ b`, toward the floor only (`groundedWithout`); nothing else changes, since
+      the slot is no body and the spline is no part. ONE scan (`anySlot`): a slot-free document passes `partners` and `joint` as before.
+    - **The spline is DERIVED, never stored, never a part** (`splineOf`): `sa.long` × (`sa.depth + sb.depth`) × `sa.short`, EXACT (inv
+      18: machined, never rounded), part `a`'s material (C4), grain across the joint. The cut list prints a `Splines` block after
+      Hardware (one row per EXACT (material, long, width, short), numbered after the last part row, `N × <long> × <width> × <short>,
+      <material>, grain across the joint`); each slotted part's line prints its slots (`miterSlotLine`, `slotRowSignature` appended to
+      `rowKey` only when the part has one: the multiset by `MITER_SLOT_FIELDS`, ids ignored). Buying buys every spline: by the piece
+      packed with its material's parts; board-foot and sheet modes on their own line per thickness (`<material> — <t> splines`).
+      Never in `groups`, never weighed. The part diagram lists slots as HTML notes (inv 19); the Plans key keys each slot
+      (`featureTag(id, 'slot', …)`, `Spline slot <long> × <kerf>, <depth> deep`, true edge-on to its miter face); the joint callouts'
+      `Spline` tag is deferred.
+    - **Spline the miters** (`splines.ts` `miterCorners`, `splinePlan`, `applySplines`; the store's `splineMiters`; the multi-selection
+      panel's `panels/SplineMiters.tsx`): **ONE planner, every refusal before `edit()`, ONE undo entry.** A corner is two selected world
+      parts' usable end miters whose kept planes coincide (§6's condition 2), with equal ratios (1e-9), whose face rectangles overlap with
+      positive area and whose u axes are parallel (a frame-type miter against a case-type one refuses); an end in two corners refuses;
+      a collinear scarf counts. Refusals, in order: the fields (Count a whole number 1..8; a typed kerf, depth or stop finite and > 0);
+      the corners (a leaning part, a compound or offset miter, ratios that differ, frame against case, an end in two corners, none at
+      all); an end already slotted (C5: remove its slots first); the values (run too short); every planned slot confirmed by
+      `miterSlotFaults`, the ONE decider (named by kind); a Shape's users or a stored part's placements planning different slots
+      (compared in stored form to 1e-9, planned values never recognised ones: inv 61's rule; the FIRST's written); a corner across a
+      definition's boundary (C14) unless every placement on that side is splined by the same plan; the link post-condition (no Shape
+      split, inv 61's). Exploded or gesturing: null, nothing done (the panel sits in `EditLock`). **The planner ASSERTS its output:**
+      every planned corner is a `splineJoints` joint with one pair per slot, or it throws (the stretcher precedent). Values (C10–C12):
+      kerf Auto 1/8" (3 mm); depth FIRST, Auto `min(T/2, 1/2")` (metric cap 12 mm) for the thinner part's `T`, cut back to leave 1/16"
+      (2 mm) of wall to the thickness faces, rounded DOWN to the lattice (1/16", 1 mm); then TWO stops, **PHYSICAL per corner**:
+      `stops[0]` at a frame-type corner's LONG POINT (the outside; a scarf: `a`'s long point), on a case-type corner at the run end
+      LOWER along the world axis the run is nearest; `stops[1]` at the other end; each Auto the larger of the two parts' least clear stop
+      plus 1/8" (3 mm), rounded UP; then `long = (run − stop0 − stop1) / (2N − 1)` **SNAPPED DOWN to the lattice** (so equal corners write
+      bitwise-equal slots and give ONE Splines row; inv 18 forbids fuzzy grouping), slot k placed from the `stops[0]` end at its stop
+      plus `2k·long` (never a running sum, inv 25), the remainder joining `stops[1]`; centred across the shared face's v. Write-back
+      through `writeBackParts` with `keepWorld` (inv 46), so every Definition copy and Shape user follows. The success note:
+      `Splined N corners, M slots each`. **Properties' Miter slots list is read-only with Remove** (`removeMiterSlot`, C6: editing one
+      side would break the pair silently; one undo entry, never refused, nothing while exploded or gesturing; the last removed drops the
+      key). No re-plan in v1: a resize or angle edit keeps the slots' numbers and a caused fault is KEPT and noted.
+    - **Every other reader:** load (`validateMiterSlots`: DROPPED, never clamped, when not an object, an unknown `end`/`stationFrom`/
+      `insetFrom`, a non-finite or negative `station`/`inset`, or a non-finite or non-positive `long`/`short`/`depth`; `station` 0 and
+      `inset` 0 load and are KEPT; a faulted well-formed slot KEPT; re-sorted canonically; ids per inv 33, their own per-board, per-Shape
+      scope); versioning (38→39, document-level, no step: a 38 build would drop every slot silently); links SHARED, never on a shape-mate's
+      patch (inv 45); write-back, a key present as `undefined` REMOVES it (inv 46); Group and Ungroup copy (never share one array);
+      the mirrored-instance step of the composition (`mirrorMiterSlots`, inv 46). **Refusals and keeps:** joinery and Repair refuse a
+      project with a slot, and a joined Refine refuses one up front (`splineRefusal`, `joineryRefusal`'s step after `rectJointRefusal`,
+      inv 41, C8); an unjoined Refine keeps every slotted part exactly and its assembly whole (`keptWhole` gains `hasMiterSlots`, inv 56;
+      words `splined miters` / `has splined miters` / `have splined miters`); stretch refuses a SPANNING slotted part whole
+      (`stretchPart`, `<Part> has splined miters, so it can't be stretched — move the line off it.`; inv 64); Box joint and Dovetail the
+      corners refuse a slotted part (`featureOf` → `'miter slots'`, C15: an end move would leave them behind, as mortises; invs 61,
+      62); the planner refuses a leaning part, and a part leaned later keeps its slots (judged in the part frame, which a lean does not
+      move). Hardware, labels and placed dimensions are unchanged; Generate never authors a slot and its schema is byte for byte the
+      same (fu 322); Refine keeps slotted parts whole, so no slot reaches the model.
+    - Residue and the next chunks (through splines, keyed and dowelled miters, biscuits, a spline material, re-plan): follow-ups 680
+      (redefined), 767–787.

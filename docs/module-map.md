@@ -320,8 +320,8 @@ src/
 │   │                     there; the lean composed; a body face's `curve` tag carried, no other tag — AI-curves B5, spec Amended (build) A1), levelFaces (±Y within
 │   │                     LEVEL_EPS 1e-9; still sees arc chords, fu 633), overlapArea (plan polygons)
 │   ├── leanKeep.ts       Refine's keep (inv 56, 57): keepsExactly (THE predicate: leans, a tilted hole row — angled holes §9 —, a
-│   │                     hasHeads / keptWhole (cornerJointed || hasHeads || hasRectTenons || hasMortises, inv 67; read ONLY at Refine's keep sites: keepsExactly, keptParts' definitions filter,
-│   │                     run.ts' guardedKept; inv 56), CornerKind is a string (definitionKind lists box joints, dovetails, counterbores or countersinks, tenons, mortises; kindHasTenons / kindHasMortises), headJoinChanged
+│   │                     hasHeads / keptWhole (cornerJointed || hasHeads || hasRectTenons || hasMortises || hasMiterSlots, invs 67, 68; read ONLY at Refine's keep sites: keepsExactly, keptParts' definitions filter,
+│   │                     run.ts' guardedKept; inv 56), CornerKind is a string (definitionKind lists box joints, dovetails, counterbores or countersinks, tenons, mortises, splined miters; kindHasTenons / kindHasMortises / kindHasSplines), headJoinChanged
 │   │                     round tenon, hasTenons, faulted included — round tenons §9 — or a compound end cut, hasCompoundCut — inv 59),
 │   │                     whyKept (the note's reason words; `has a compound end cut` only when nothing else applies, a cleared leg),
 │   │                     keptWhy (the done view's per-name reasons, nouns — `leaning`, `round tenon`, `dovetails`, a placement's kind —
@@ -376,7 +376,8 @@ src/
 │   │                     (the box a cut can remove) / splitRegion (a cell split around it: contact's flat wood),
 │   │                     mirrorAngleCut (inv 44), deriveKind; the shop-field conversions per kind — taperFields,
 │   │                     MiterFields/BevelFields (stored slope RATIO, miterRatio 45° → 1; miterFields null for a compound miter; compoundLongCorner, its long corner for the bench line, TFa), ChamferFields (12 canonical
-│   │                     CHAMFER_EDGES, exact legs) — each with its xCut writer and default; imports only types/geometry
+│   │                     CHAMFER_EDGES, exact legs) — each with its xCut writer and default; endCutOf (THE end's own cut: none, its one end miter —
+│   │                     a round or rect tenon's tip, a miter slot's face —, or 'other'; moved here from roundTenons.ts, splined miters Task 3); imports only types/geometry
 │   ├── angleText.ts      angleLine (THE bench line for every angle cut; faceName: a length face is an END),
 │   │                     shortPointLine (corner minimum, fu 281, a compound end's corners through depthAtCross; an end chamfer leaving a tongue
 │   │                     excluded, fu 385), angleDegrees (→ units); the compound miter's bench line (inv 59)
@@ -388,7 +389,7 @@ src/
 │   ├── roundTenons.ts    THE round tenon (schema 24, inv 58): TENON_FIELDS (inv 40) / tenonValues / sameTenon / copyTenon, tenonsOf,
 │   │                     hasTenons, tenonAt, withTenons (canonical order; an empty list REMOVES the key), mirrorTenons / lowerTenons
 │   │                     (inv 44: the ends swap along the length), TENON_STEP / tenonStep (1/64", 0.1 mm; a TYPE-only Units import, no
-│   │                     → units edge), endCutOf (the end's own cut: none, its one miter — the tip —, or 'other'), shoulderAt,
+│   │                     → units edge), endCutOf (RE-EXPORTED from angleCuts.ts since splined miters, so miterSlots.ts reads it without a cycle), shoulderAt,
 │   │                     tenonZone, tenonFaults (THE fault decider: too-wide, too-long, cut-reaches-shoulder, meets-feature —
 │   │                     conservative boxes, curves and profiles through featureRegions' shapedFeatures over profileView),
 │   │                     addedTenonFaults (the edit rule), defaultTenon (spec §4; a `metric` boolean, not Units), builtTenons (THE list
@@ -421,7 +422,7 @@ src/
 │   │                     flips), mortiseAxis (bitVector normalised), mortiseFrame (THE frame: centre, axis, long, short, mouth, bottom; the
 │   │                     flag-relative σ and the stored twist), insideMortise, mortiseRegion, mortiseFaults (THE decider: size, tilt, off-flat —
 │   │                     the PRISM's box against cuts, zones, curves and profiles; bands with or without `bandTypes` (bandsMeet) —, breaks-out,
-│   │                     meets — hullsMeet against other prisms and holes' boreHull), boreMeetsMortise (holeFaults' meets-mortise), builtMortises;
+│   │                     meets — hulls.ts' hullsMeet against other prisms and holes' boreHull; `mortiseHulls` exported for miterSlotFaults), boreMeetsMortise (holeFaults' meets-mortise), builtMortises;
 │   │                     the step (haunched tenons chunk 2, inv 67; a second convex piece): `hasStep` (the group is all-or-none, `haunchSide` tells), `stepUsable` (THE existence predicate: group present, finite, positive and `haunchDepth` short of `mortiseDepth`; a failing step is a kept `size` fault and nowhere else), `stepCentre` (the centroid of the step piece's 8 corners; PINS `haunchSide`'s flag convention), `stepToward` (the stock side the long step points nearest to; the text and the exemption read the same answer), `stepEnd` / `stepTrim` / `stepInStock` / `stepLengthRange` (the receiver's end the step may run out through, the trim onto it, whether it stays inside, its extent along the length for Level the ends), the per-piece `piecesHulls` and faults with the ONE exemption;
 │   │                     the mesh/drawing/probe side: MortiseShape, mortiseShapes, mortisePrism (holePrism's form, caps pushed out by PRISM_EPS),
 │   │                     mortiseTouches, inMortiseAir (the mouth is air), mortiseInStock, shapeRegion, mortiseLines (a faulted one clipped to the
@@ -439,6 +440,34 @@ src/
 │   │                     throughRelation / throughRelations / relationKey (THE lookup key) (flush, proud or short by |length − mortiseDepth|; Properties tenon line and Plans key only, never the cut list), planRelations (the Plans key's lookup, from the WHOLE document's world parts mapped back to the stored tenon; none unless every definition copy / Shape user agrees), mortiseJointsOf (the joints over parts + band types, for a caller with no document), mortiseJoints
 │   │                     (world order, one joint per tenon and per mortise; `[]` with no mortise), withoutRectTenon (world bodies clipped to the
 │   │                     shoulder's kept side: the overlap waiver); mortiseJoints.test.ts (posts and a raked pair; mortiseFor-derived mortises)
+│   ├── hulls.ts          Convex-prism hulls and the separating-axis test (splined miters Task 3, moved verbatim from mortises.ts): dot / cross /
+│   │                     len / unit / at, SIGNS, Quad, Hull, hullOf, boreHull, hullsMeet (touching is meeting); prismPlanes and clipSegment (moved Task 5).
+│   │                     A LEAF: imports types, geometry.ts and holes.ts only, never mortises.ts or holeFaults.ts (so mortises and miter slots share it, no cycle)
+│   ├── miterSlots.ts     THE miter slot (schema 39, inv 68; hole-like, NOT in the bodies), no → units edge: MITER_SLOT_FIELDS (inv 40) /
+│   │                     miterSlotValues / sameMiterSlot / copyMiterSlot, miterSlotsOf, hasMiterSlots, withMiterSlots (THE canonical order, C13, its private `canonical`:
+│   │                     end min first, then station, stable; an empty list REMOVES the key), mirrorMiterSlot(s) / lowerMiterSlots (inv 44: one flag flip per
+│   │                     dimension, re-sorted), MiterSlotFault (the kinds; the decider is miterSlotFaults.ts); the face and the prism: slotMiter (the usable end
+│   │                     miter: endCutOf's one miter, single slope, face 'length', miterFields non-null), slotFace (THE face frame: o, u, v, n, U × V; exact
+│   │                     orthogonality, u not normalised on a frame miter), slotPrism (mouth and floor), slotHull, slotPlanes (sectionCaps' half-spaces, PRISM_EPS),
+│   │                     slotStockPlanes (private; duplicates mortises' stockPlanes, fu 785), miterSlotLines (mouth, walls, floor; a faulted slot's clipped to the stock), miterSlotSignature (a cache key's tail, ''
+│   │                     slot-free); miterSlots.test.ts, miterSlots.frame / .mirror / .lines tests, treeEdit.miterSlots.test.ts, store.miterSlots.test.ts
+│   ├── miterSlotFaults.ts THE miter slot fault decider (inv 68), apart from miterSlots.ts (it reads mortises, holes and the joint zones,
+│   │                     which reach frames.ts, which imports miterSlots.ts): miterSlotFaults (CONSERVATIVE, every plane at HOLE_EPS: size, no-miter, off-face,
+│   │                     breaks-out — a floor corner on a box face included —, meets — hulls against bores, mortise pieces and other slots; the prism's box
+│   │                     against cut regions, joint zones, curves, profiles and bands), addedMiterSlotFaults (THE edit rule: a fault kind the before-self lacked;
+│   │                     the store's slotRefusal), miterSlotInStock (the drawing's clean test); miterSlots.faults.test.ts
+│   ├── splines.ts        THE spline joint and Spline the miters (splined miters §6–§7, invs 38, 39 (d), 68), numbers only (no → units edge):
+│   │                     splineJoints (THE recogniser, WORLD: fault-free, normals opposite to 1e-9, planes and mouth sets within TOUCH both ways, first match,
+│   │                     each slot once; `[]` slot-free), splineOf (THE derived spline: long × (depth a + depth b) × kerf, part a's material), miterCorners
+│   │                     (THE corner finder: refusals in order; MiterCorner.first, the PHYSICAL stops[0] end), SplineFields, splinePlan (THE planner, pure:
+│   │                     fields, corners, already-slotted, Auto depth then stops then `long` snapped DOWN to the lattice, the decider, storage-target agreement
+│   │                     at 1e-9, C14, the link post-condition, then the recogniser ASSERTION), applySplines (writeBackParts, keepWorld); splines.plan /
+│   │                     .joints tests, store.splines.test.ts
+│   ├── splineText.ts     THE splined-miter words (→ units): slotFaultSentence (the edit refusal), miterSlotLine (the bench line: cut list and
+│   │                     part diagram note), slotFaultNote (the checks' `slot-fault`), the planner's refusals and success note, the panel's labels, the Splines
+│   │                     block's heading and row (splineRowLine), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText)
+│   ├── splineFixtures.ts TEST-ONLY (never import it from a module): stile / rail / frameParts (a 4-part 45° frame), boxParts (a case-mitered box),
+│   │                     scarf (a collinear splice), sleeveParts (a standing case sleeve)
 │   ├── checkTolerances.ts TOUCH and REST_AREA, in a LEAF module (imports nothing): legSockets.ts, tenonJoints.ts and dowelJoints.ts read them, and
 │   │                     designCheck.ts (which re-exports both, so every old import site stays valid) imports tenonJoints, so taking them
 │   │                     from designCheck would cycle (designCheck → tenonJoints → legSockets → designCheck; ruling T7d)
@@ -511,7 +540,8 @@ src/
 │   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), throughRelationText (the relation words: Properties tenon line and Plans key only), the fault copy (the `'haunch'` sentence), the haunch / step words in `rectTenonLine` (top / bottom edge from the world frame), `mortiseText`, `mortiseFitText` (ONE `stepWords`: the slot clause, top / bottom end from `stepDirection`; `mortiseFaultText`'s step-alone `size` sentence; `mortiseFitHaunchAcross`), `MORTISE_FIT_STEP_CHANGED`, the Haunch select's `HAUNCH_NONE` / `haunchOption`; `verticalWordsOf` (a cut-list row says top / bottom only when every member gives the same words, fu 756);
 │   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
 │   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
-│   ├── holeDrawing.ts    mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
+│   ├── holeDrawing.ts    miterSlotDrawingSegments (inv 68: per slot its mouth outline, wall edges and floor, tagged by slot id; a clean slot visibleOnly its mouth,
+│   │                     a faulted one clipped to the stock; holeDrawingSegments appends them for a slotted part only); mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
 │   │                     visibleOnly a clean mortise's mouth only; the band types passed; a stepped mortise's step lines, a run-out step drawn to its trim via `mortiseDrawState`) and
 │   │                     holeDrawingSegments: one part's hole lines for the Plans sheet (inv 50), world space — every rim as a
 │   │                     an entering bore's mouth rim on the cut plane (cutMouthLines: the slid ellipse, one segment edge-on; aprons inv 50)
@@ -843,7 +873,7 @@ src/
 │   │                     frame's centre — a placement's own parts, else the piece; centred → left/right/front/back, +z the
 │   │                     front), endWord (absolute), facesText, centreOf (shop-words spec)
 │   ├── designCheck.ts    checkDesign; worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
-│   │                     `partners`/`joint` from tenonJoints AND dowelJoints (inv 39 (d); built when any tenon or dowel pair; tenon-only paths gated on anyTenon)
+│   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints (inv 39 (d); built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68)
 │   │                     for angled parts (fu 302/303); jointViolations (the model-facing `angle-joint` fault);
 │   │                     contactRegions / contactSolids / isAngled: the checks' flat-wood-only reader (invs 38, 48); leaning parts
 │   │                     (inv 39, 57): LeanView (floor / rests / unlevelled / feet), the `Level the ends` hint; TOUCH and REST_AREA
@@ -893,7 +923,7 @@ src/
 │   │                     caps subtract a headed bore's stepped profile (head radius within its span, bore past it)
 │   │                     sectionCaps (board-local caps minus bores, a per-part local cache; a leaning part's caps clipped in the
 │   │                     pivot frame, its bores subtracted board-local first, and returned in leaned WORLD coordinates,
-│   │                     buildLeaningPieces, inv 51; a tilted bore the plane meets skips fu 348's rings fast outline; a mortise's prism subtracted
+│   │                     buildLeaningPieces, inv 51; a tilted bore the plane meets skips fu 348's rings fast outline; a miter slot's prism subtracted (slotPlanes; the cache keys on capGeometryKey = geometryKey + miterSlotSignature, slotted parts only, inv 68); a mortise's prism subtracted
 │   │                     the same way, local and leaning, inv 67), unionOutline
 │   │                     (moved to outline.ts and re-exported)
 │   ├── dimensions.ts     overall + chain dimension values and strings per axis (fitting is panels/planDims.ts)
@@ -1125,6 +1155,12 @@ src/
 │                     pattern: any change to the part retires it) — AngleCuts' Add, Curves' Add, Profiles' Add, Banding's selects and
 │                     menu, Properties' `+ Add cut` (AddCut) and a cut row's edit (its fields remounted from the stored cut); RefineDialog's
 │                     kept line `Kept exactly as is: <name> (<reasons>), …` through keptLine (each name with its own `why`; copy review 2026-10-27);
+│                     SplineMiters (splined miters §7.2, inv 68): SplineMiters (in the multi-selection panel for two or more parts, after Dovetails,
+│                     inside its EditLock; renders nothing without a mitered corner (`miterCorners`): `N mitered corners`, Count, Kerf, Depth and the two
+│                     PHYSICAL stops — `Stop at the long point` / `Stop at the other end`, the case-miter meaning under them — each blank for Auto; the
+│                     store's `splineMiters` refusal as the alert, the success note held in section state) and MiterSlotsPart (the single-part `Miter
+│                     slots` list after DovetailsPart, only on a slotted part: each slot's bench line, read-only, with Remove — `removeMiterSlot`, C6);
+│                     SplineMiters.test.tsx
 │                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);
 │                     Apron (aprons §4, inv 66): ApronSection (in the multi-selection panel beside Stretcher, the same gate, inside its EditLock: Top,
 │                     Width, Thickness, Dowels — CountField, 1 to 8 —, Dowel diameter, Depth in leg, Depth in apron, `Add apron` disabled while a
@@ -1179,8 +1215,8 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   `viewport/TapeTool.tsx` (`parseLength`, for the live preview), `viewport/PlacedDims.tsx` and `viewport/LiveDims.tsx` (`formatLength`, their labels), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
   fu 355; its model `message` stays decimal inches), `sectionView.ts` (the section's heading), `dovetailBench.ts` (the bench
   drawings' strings, `formatLengthBare`), and the copy homes `bandText.ts`, `tenonText.ts`, `rectTenonText.ts`, `stretcherText.ts`, `apronText.ts`, `boxJointText.ts`,
-  `cornerText.ts`, `dovetailText.ts` and `stretchText.ts`, and `labels.ts` (part labels' strings) (`banding.ts` and
-  `roundTenons.ts`, `rectTenons.ts` and `mortises.ts` stay numbers-only).
+  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts` and `splineText.ts` (splined miters: every slot and spline string), and `labels.ts` (part labels' strings) (`banding.ts` and
+  `roundTenons.ts`, `rectTenons.ts`, `mortises.ts`, `miterSlots.ts`, `miterSlotFaults.ts` and `splines.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
   `quantity.ts`'), and `jointClear.ts` and `jointOverlap.ts` (`jointClear.ts`' `CLEAR_WORDS` and `jointOverlap.ts`' notes name a
   feature and an end, never a length).
@@ -1190,16 +1226,28 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
 
 ## Per-file rules not covered by an invariant
 
-Files with an entry below (moved from `CLAUDE.md` 2026-11-01; add a file's name here with its rule): `snapPoints.ts`, `cutlist.ts`/`diagram.ts`, `bodies.ts`, `angleCuts.ts`, `AngleCuts.tsx`, `nesting.ts`, `SheetLayout.tsx`, `plans.ts`, `featureKeys.ts`/`planKeys.ts`, `pocket.ts`, `prompt.ts`/`concepts.ts`, `SettingsDialog.tsx`, `useGenerations.ts`, `store.ts`, `MoveTool`, `TapeTool.tsx`, `BoardMesh.tsx`, `Viewport.tsx`, `DimensionField.tsx`, `ProjectMenu.tsx`, `GuidesList.tsx`/`GuidePicker.tsx`, `Popover.tsx`, `styles.css`, `App.tsx` keys, `labels.ts`/`LabelsSheet.tsx`.
+Files with an entry below (moved from `CLAUDE.md` 2026-11-01; add a file's name here with its rule): `snapPoints.ts`, `cutlist.ts`/`diagram.ts`, `bodies.ts`, `angleCuts.ts`, `AngleCuts.tsx`, `nesting.ts`, `SheetLayout.tsx`, `plans.ts`, `featureKeys.ts`/`planKeys.ts`, `pocket.ts`, `prompt.ts`/`concepts.ts`, `SettingsDialog.tsx`, `useGenerations.ts`, `store.ts`, `MoveTool`, `TapeTool.tsx`, `BoardMesh.tsx`, `Viewport.tsx`, `DimensionField.tsx`, `ProjectMenu.tsx`, `GuidesList.tsx`/`GuidePicker.tsx`, `Popover.tsx`, `styles.css`, `App.tsx` keys, `labels.ts`/`LabelsSheet.tsx`, `miterSlots.ts`, `hulls.ts`, `section.ts`/`BoardMesh.tsx` slot cache keys.
 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
 `dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners),
-`featuredJointFixtures.ts` (joints on featured parts), `apronTenonsFixture.ts` (mortise-and-tenon aprons).
+`featuredJointFixtures.ts` (joints on featured parts), `apronTenonsFixture.ts` (mortise-and-tenon aprons), `splineFixtures.ts` (splined miters).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).
 
+- **`miterSlots.ts`** (splined miters, inv 68): a part's stored `miterSlots` list is CANONICAL (C13: every slot `stationFrom: 'min'`,
+  `insetFrom: 'min'` as the planner writes it; ordered by `end`, min first, then `station`). **Write a list ONLY through
+  `withMiterSlots`** (the loader, the planner, Remove and `mirrorMiterSlots` all do): `groupSignature` and `lowerMiterSlots` compare in
+  stored order with no sort of their own, so a list written any other way reads two equal Shapes as different and splits a link.
+  `miterSlotFaults` lives in `miterSlotFaults.ts`, never here (an import cycle through `frames.ts`).
+- **`hulls.ts`**: a LEAF (types, `geometry.ts`, `holes.ts` only). Never import `mortises.ts`, `holeFaults.ts` or `miterSlots.ts` from it;
+  the hull math, `prismPlanes` and `clipSegment` moved here verbatim from `mortises.ts` so mortises and miter slots share them without a
+  cycle. `endCutOf` likewise moved to `angleCuts.ts` (a leaf), and `roundTenons.ts` re-exports it, so old import sites stay valid.
+- **`section.ts` / `BoardMesh.tsx` slot cache keys**: a slot is cut out of the caps and drawn as edges but is NOT in `partGeometry` or the
+  meshes, so `geometryKey` and `boardUVSignature` never see it. `sectionCaps`' local cache keys on `capGeometryKey` (`geometryKey` plus
+  `miterSlotSignature`), and BoardMesh's edge and cap memos take `slotSig` as a dep; each is `''` on a slot-free part, so every other key
+  is byte for byte as before. A new cache over caps or edges takes the same tail; never add slots to `boardUVSignature` (inv 15).
 - **`labels.ts` / `LabelsSheet.tsx`** (part labels spec §6): `labels.ts` is the ONE home of label strings and sticker-sheet
   geometry. A label's number is `CutListRow.number`, never recounted; its size is ONE `formatSize` over the row's cut length and
   width and the group's thickness (never `row.dims` plus a thickness: a metric `row.dims` already carries ` mm`). The sheet formats

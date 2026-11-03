@@ -127,7 +127,8 @@ export function repairDocument(doc: SloydDocument): RepairCheck {
     // cuts left to read (box joints claimed) has nothing to repair (null), so a leaning prototype never shows a second
     // refusal beside joinery's.
     // A part with a round tenon likewise (round tenons spec §9), after the lean, then a part with a rectangular tenon or a
-    // mortise (apron tenons spec §6), and then a part with a compound end cut (square-set legs spec §4), as in `joineryRefusal`.
+    // mortise (apron tenons spec §6), then a part with a miter slot (splined miters spec §9, C8), and then a part with a
+    // compound end cut (square-set legs spec §4), as in `joineryRefusal`.
     const leaning = joined
       ? leaningRefusal('repair', flat) ?? tenonRefusal('repair', flat) ?? rectJointRefusal('repair', flat) ?? splineRefusal('repair', flat) ?? compoundRefusal('repair', flat)
       : null;

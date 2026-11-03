@@ -87,7 +87,7 @@ export interface MiterSlot {
 }
 ```
 
-**The face frame** (`slotFrame(b, s)`, the ONE reader of a slot's geometry). The face is the kept face of the end's ONE end
+**The face frame** (`slotFace(b, end)`, with `slotPrism(b, s)` the slot's prism over it: the ONE readers of a slot's geometry; named `slotFrame(b, s)` in the draft, SM-R13). The face is the kept face of the end's ONE end
 miter (`endCutOf`'s rule). It must be a single-slope miter with `face 'length'`, `from === s.end`, no `across`, and
 `miterFields` non-null. Otherwise the slot has no face and is faulted `no-miter` (§4). The face is a rectangle:
 - **u**, the long axis: the in-face direction square to the part's `thickness` axis. On a frame miter (`miter.along ===
@@ -330,7 +330,7 @@ branch and a test**, because each falls through to a generic `b[k]` read or a sp
 ## 12. Verification
 
 - **Unit (TDD)**:
-  - `slotFrame` on frame and case miters at 45° and 30°;
+  - `slotFace` / `slotPrism` on frame and case miters at 45° and 30°;
   - `miterSlotFaults`, each kind mutated;
   - G5 identity across every fault decider and reader;
   - mirrors by flag flips on `chiralPart` with exact inverses;
@@ -353,3 +353,52 @@ branch and a test**, because each falls through to a generic `b[k]` read or a sp
 
   The by-eye list goes to the user.
 - **Build and suite**: `npm run build` (the typecheck gate), the full suite, perf guards quiet.
+
+## Amended (build)
+
+Rulings and differences from the build (2026-11-03, branch `splined-miters` off `847d09b2`, commits `29eb513b..9b102ab3`, 10 code
+tasks each reviewed; the controller's ledger `.superpowers/sdd/2026-11-03-sloyd-splined-miters/progress.md`). **Status: awaiting the
+user's approval.** Each line says what was decided, why, and what it costs if wrong. Inv 68 (`docs/invariants.md`) states the build.
+
+- **SM-R1 (Task 4): the decider lives in `miterSlotFaults.ts`, not `miterSlots.ts`** (§2 G1, §4). It reads mortises, holes and the joint
+  zones, which reach `frames.ts`, which imports `miterSlots.ts`: an import cycle otherwise. `miterSlots.ts` keeps the fault KIND type.
+  *Cost if wrong:* one more file; every reader imports the decider from there.
+- **SM-R2 (Task 4): EVERY plane is tested at `HOLE_EPS`**, not only the face's own miter (§4, C9), as mortises' are. *Cost if wrong:* a
+  corner within 1e-9 past another angle cut's plane reads as inside (never under 1e-9 of real wood).
+- **SM-R3 (Task 4): a FLOOR corner on a box face is `breaks-out`** (zero skin breaks through), following holes' `tooDeep` code, which
+  faults zero skin; §4's "with zero skin allowed at the box" misread it. *Cost if wrong:* a slot exactly to a face is refused rather than
+  allowed.
+- **SM-R4 (Task 4): which edits are guarded** (§4 "every Add-feature refusal that judges what this edit ADDS", §9 "angle edits … KEPT").
+  `updateAngleCut` is NOT guarded (§9 binds over the plan's list: an edited chamfer may run into a slot, kept and noted); `addAngleCuts`
+  IS (adding a chamfer into a slot is an Add); Mortise to fit, Add stretcher, Add apron, Bore leg sockets, Add joint (cam), Fit the
+  stretcher again and Fit the apron again are guarded too (the Fit actions differentially, so a fault the re-fit leaves is kept). A band
+  TYPE's thickness edit is not guarded; a fault it causes is KEPT (fu 781). *Cost if wrong:* a few extra refusals on rare layouts.
+- **SM-R5 (Task 5): a faulted slot draws as a faulted mortise does today: clipped to the stock, in the ordinary edge colour, NOT red**
+  (§4's "red as a faulted mortise is" rested on a false premise: a faulted mortise is not red). *Cost if wrong:* a faulted slot is less
+  visible in the viewport; Properties, the cut list and the checks still note it.
+- **SM-R6 (Task 6): a kept slot fault is reported as `slot-fault` inside `checkDesign`** (beside the other checks), not in
+  `evaluateDesign` where `hole-fault` is; no model authors a slot, and `problemKey` keys it by message. *Cost if wrong:* joinery's paths
+  see a fault kind they never cause (unreachable after C8's refusal).
+- **SM-R7 (Task 7): the metric depth cap is 12 mm** (1/2" rounded down; §7.2 gave no mm value). *Cost if wrong:* a 12 vs 13 mm default.
+- **SM-R8 (Task 7): exploded makes Spline the miters return null, a silent no-op** (Box joint the corners' precedent), not a sentence;
+  the panel is disabled by `EditLock` anyway. *Cost if wrong:* none visible.
+- **SM-R9 (Task 7): the typed stops are PHYSICAL per corner** (§7.2 measures stops physically; fields keyed to document order would land
+  a typed stop on different ends at different corners). A frame-type corner: `stops[0]` at the LONG POINT (outside) end, `stops[1]` at the
+  short point; a case-type corner: `stops[0]` at the run end LOWER along the world axis the run is nearest to; a collinear scarf: part
+  `a`'s long point. The panel's labels `Stop at the long point` / `Stop at the other end`, with the case meaning stated under them.
+  *Cost if wrong:* a typed stop's end differs from what the user meant on case corners (Auto unaffected).
+- **SM-R10 (Task 9): Buying buys splines in board-foot and sheet modes too, a line per thickness** (the anti-goal "a spline missing from
+  Buying" binds), and the Splines rows are NUMBERED after the last part row. *Cost if wrong:* tiny board-foot lines and a whole sheet at the
+  spline thickness (fu 786); a numbering the copy review may change (fu 777).
+- **SM-R11 (Task 9 fix round): the planner snaps each slot's `long` DOWN to the grid (1/16", 1 mm) and the remainder joins the second
+  stop**, so equal corners write bitwise-equal slots (metric Auto produced longs 1 ulp apart, giving duplicate Splines rows; inv 18 forbids
+  fuzzy grouping, so the fix is at the source). §7.2's `(run − stopA − stopB) / (2N − 1)` is the length BEFORE the snap. *Cost if wrong:*
+  slots up to one grid step shorter than the exact fit.
+- **SM-R12 (Tasks 2, 5): slots are written only through `withMiterSlots`, in the C13 canonical order, and `groupSignature` and
+  `lowerMiterSlots` compare in that order (no sort of their own)**; the joint callouts' `Spline` tag (§5) is DEFERRED (fu 778).
+  *Cost if wrong:* a writer bypassing `withMiterSlots` would read equal Shapes as different.
+- **SM-R13 (Task 3): `slotFrame(b, s)` is built as `slotFace(b, end)` (the face: corner, u, v, n, U × V) and `slotPrism(b, s)` (the mouth
+  and floor)**, with `slotMiter(b, end)` the usable-miter test and `slotHull` / `slotPlanes` over the prism; §3 and §12 now say so. `endCutOf`
+  moved to `angleCuts.ts` (re-exported by `roundTenons.ts`) and the mortise hull math to `hulls.ts`, so `miterSlots.ts` needs no cycle.
+  *Cost if wrong:* names only.
+

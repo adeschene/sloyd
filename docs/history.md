@@ -8128,3 +8128,25 @@ records. Inv 67 is new.
 - The dev profile keeps "Through tenons check" (left broken: the setup script wrote a malformed position), "Through tenons check 2"
   (the trestle) and "Haunched tenons check" (the table). CLAUDE.md sits at its ~60KB cap: the next round's records need a trim first.
 
+
+## Splined miters, chunk 1: hidden splines (fu 276; 2026-11-03, branch `splined-miters`, SCHEMA 39; merged, not deployed)
+
+- Picked by the user ("Splined/biscuited miters (fu 276)"); the user skipped the design questions, so every decision is a call with
+  its cost (spec §11). Two builder checks before approval. The first overturned the draft's "a slot is a `Mortise`": a mortise's floor
+  is parallel to its stored face (the end plane), so on a frame miter one end of the slot would be a slot-length deeper than the other.
+  The second executed the face frame on the real `miterCut` / `keptHalfSpace` / `endCutOf` and settled seven questions (C9–C15). Also
+  corrected: fu 680's entering bore does not make dowelled miters "close to free" (it is untilted; a dowel square to a miter is tilted).
+- Built subagent-driven, 10 code tasks each reviewed, then the records. The stored `MiterSlot` (every number on the face, flag flips for
+  mirrors, one canonical form), `slotFace` / `slotPrism` (exact orthogonality by construction), `miterSlotFaults` (moved to its own file
+  to break an import cycle; every plane at `HOLE_EPS`, since the mouth lies on the miter to −1.8e-15), the lines, caps, drawings and
+  snaps, the spline joint (inv 39 (d)'s fourth kind), Spline the miters, the Splines block and Buying, then joinery / Refine / Stretch.
+- Reviews caught: slot guards missing on several Add and Fit actions (all added; an angle EDIT deliberately left unguarded, spec §9);
+  a recogniser whose forward-only mouth cover passed a mouth far narrower than its partner's for a thin kerf (the reverse cover is
+  load-bearing); typed stops keyed to document order, which would land a stop on different ends at different corners (now physical:
+  the long point on a frame corner, the lower end on a case corner); metric Auto lengths 1 ulp apart giving duplicate Splines rows (the
+  planner now snaps `long` down to the grid, never a fuzzy group); Repair and a joined Refine missing the splined refusal.
+- Found while writing these records: a kept slot fault is noted only in the checks and the Plans key, not on Properties or the cut-list
+  line as spec §4 says (fu 787).
+- CLAUDE.md was at its ~60KB cap (60,009 bytes). Condensed detail of invs 33, 47, 48, 50, 59–67 (field names, the asymmetric cases,
+  rulings' dates) moved to the full text, which already held it, but inv 68 still left it at 60,416 bytes, OVER the 60,000 line: the
+  next round must trim before adding records. Residue fu 767–787 (copy review 777).
