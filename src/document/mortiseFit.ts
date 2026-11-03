@@ -1,7 +1,6 @@
 import type { Board, CutFrom, Dimension, Mortise, RectTenon, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER, snapStep } from './geometry';
-import { formatLength } from '../units/length';
 import { mortiseClearance, mortiseFor, type WorldTenon } from './aprons';
 import { seatedInMortise } from './mortiseJoints';
 import { mortiseDepth, mortiseFaults, mortisesOf, withMortises } from './mortises';
@@ -20,7 +19,8 @@ import {
 /**
  * Mortise to fit (hand-placed tenons spec §5): the ONE fitting planner for a hand-placed rect tenon. Pure; reads the WORLD
  * (`worldParts`: the lean composed, inv 57 R1; hidden parts counted, inv 43). Its sentences are `rectTenonText.ts`'; it takes
- * a `→ units` edge only for the two lengths `MORTISE_FIT_BETWEEN` / `MORTISE_FIT_WEDGED_BLIND` print (the readout's are `mortiseFitText`'s). Every refusal is decided here, before
+ * no `→ units` edge (they name parts only; the lengths the BETWEEN / WEDGED_BLIND sentences and the readout print are formatted in
+ * `rectTenonText.ts`, from numbers and the document's `Units`). Every refusal is decided here, before
  * anything is written; the store re-runs it and adds its own gates (`rectTenonHit`, `holesZoneRefusal`).
  */
 
@@ -131,13 +131,9 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   if (fault) return fault;
 
   const { w, turned, shoulderN } = worldTenonOf(part, t, t.length + mortiseClearance(doc.units));
-  const inside: V3 = [w.centre[0] + TOUCH * w.into[0], w.centre[1] + TOUCH * w.into[1], w.centre[2] + TOUCH * w.into[2]];
   const hits: { b: Board; entry: { face: Dimension; from: CutFrom } }[] = [];
   for (const b of all) {
     if (b.id === part.id) continue;
-    // The receiver holds the centre line just INSIDE the shoulder (TOUCH toward the tip) in KEPT wood — the tip may be in the
-    // stock, on its far face or past it (a proud tenon).
-    if (!stockProbe(withMortises({ ...b, holes: [] }, []))(fromWorld(b, inside))) continue;
     for (const face of DIMENSION_ORDER) for (const from of ['min', 'max'] as const) {
       const f = stockFace(b, face, from);
       const opposed = Math.hypot(...[0, 1, 2].map((i) => f.n[i]! + shoulderN[i]!)) <= EPS;
@@ -149,7 +145,11 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
       // judges those; a seated one is DONE, below).
       const on = fromWorld(b, [w.centre[0] - off * f.n[0], w.centre[1] - off * f.n[1], w.centre[2] - off * f.n[2]]);
       on[face] = from === 'max' ? b[face] : 0;
-      if (stockProbe(withMortises({ ...b, holes: [] }, []))(on)) hits.push({ b, entry: { face, from } });
+      // And the centre line just INSIDE the shoulder (`TOUCH` toward the tip, from the face-projected centre) is kept wood too:
+      // the tip may be in the stock, on its far face or past it (a proud tenon).
+      const kept = stockProbe(withMortises({ ...b, holes: [] }, []));
+      const inner = fromWorld(b, [0, 1, 2].map((i) => w.centre[i]! - off * f.n[i]! + TOUCH * w.into[i]!) as unknown as V3);
+      if (kept(on) && kept(inner)) hits.push({ b, entry: { face, from } });
     }
   }
   if (hits.length === 0) return MORTISE_FIT_NO_FACE(nameOf(part));
@@ -175,10 +175,11 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   const L = t.length;
   const D = mortiseDepth(receiver, { ...thru, id: TRIAL });
   const c = mortiseClearance(doc.units);
-  const f = (n: number) => formatLength(n, doc.units);
   const isThru = L >= D - TOUCH;
-  if (!isThru && !(L + c < D)) return MORTISE_FIT_BETWEEN(nameOf(part), nameOf(receiver), f(D - L), f(L + c - D + snapStep(doc.units)));
-  if (!isThru && t.wedges !== undefined) return MORTISE_FIT_WEDGED_BLIND(nameOf(part), f(D - L));
+  // A wedged tenon that does not plan through needs the far face, whatever the band (the between band's "shorten it" would
+  // lead straight into this refusal).
+  if (!isThru && t.wedges !== undefined) return MORTISE_FIT_WEDGED_BLIND(nameOf(part), D - L, doc.units);
+  if (!isThru && !(L + c < D)) return MORTISE_FIT_BETWEEN(nameOf(part), nameOf(receiver), D - L, L + c - D + snapStep(doc.units), doc.units);
   const { through: _t, ...rest } = thru;
   const m: Omit<Mortise, 'id'> = isThru ? thru : { ...rest, depth: L + c };
   // The tenon's own mortise, too shallow (a Length edit after the fit): every stored key the planned one's but a smaller depth.

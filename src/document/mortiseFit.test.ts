@@ -19,7 +19,6 @@ import {
   rectTenonFaultText,
 } from './rectTenonText';
 import { useStore } from '../store/store';
-import { formatLength } from '../units/length';
 import { snapStep } from './geometry';
 
 /** Hand-placed tenons Task 5 (spec §5): Mortise to fit. A door frame: two upright stiles 30 × 3 × 3/4 (width along world X) at
@@ -386,17 +385,33 @@ describe('Mortise to fit: through or blind from the tenon length (through spec �
     expect(s().mortiseToFit('r', id)).toBeNull();
   });
 
-  it('L between D - c and D - TOUCH refuses with both numbers, through formatLength', () => {
+  it('L between D - c and D - TOUCH refuses with both numbers (literal strings)', () => {
     const { doc, id } = post(1.45);
-    const lengthen = formatLength(1.5 - 1.45, doc.units);
-    const shorten = formatLength(1.45 + c - 1.5 + snapStep(doc.units), doc.units);
-    expect(mortiseToFitPlan(doc, 'r', id)).toBe(MORTISE_FIT_BETWEEN('Rail', 'Post', lengthen, shorten));
-    expect(MORTISE_FIT_BETWEEN('Rail', 'Post', '1/16"', '1/8"')).toContain('stops 1/16" short of Post');
+    // D = 1-1/2, L = 1.45: lengthen 0.05 -> 1/16"; shorten L + c - D + grid = 0.0125 + 1/32 -> 1/16". Metric c is larger (2 mm), so 2 mm.
+    expect(mortiseToFitPlan(doc, 'r', id)).toBe(
+      "Rail's tenon stops 1/16\" short of Post's far face: lengthen it by that for a through tenon, or shorten it by 1/16\" for a blind one.");
+    expect(MORTISE_FIT_BETWEEN('Rail', 'Post', 0.05, 0.0125 + snapStep(doc.units), doc.units)).toBe(mortiseToFitPlan(doc, 'r', id));
+  });
+
+  it('metric: BETWEEN and WEDGED_BLIND print whole mm', () => {
+    const m = post(1.45);
+    const metric = { ...m.doc, units: { display: 'metric-mm', precision: 1 } } as SloydDocument;
+    expect(mortiseToFitPlan(metric, 'r', m.id)).toBe(
+      "Rail's tenon stops 1 mm short of Post's far face: lengthen it by that for a through tenon, or shorten it by 2 mm for a blind one.");
+    const w = post(1, { wedges: 2, wedgeDepth: 0.75, wedgeKerf: 1 / 16 });
+    const wm = { ...w.doc, units: { display: 'metric-mm', precision: 1 } } as SloydDocument;
+    expect(mortiseToFitPlan(wm, 'r', w.id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 13 mm.");
   });
 
   it('a wedged tenon at L = 1 refuses blind, naming 1/2"', () => {
     const { doc, id } = post(1, { wedges: 2, wedgeDepth: 0.75, wedgeKerf: 1 / 16 });
-    expect(mortiseToFitPlan(doc, 'r', id)).toBe(MORTISE_FIT_WEDGED_BLIND('Rail', '1/2"'));
+    expect(mortiseToFitPlan(doc, 'r', id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 1/2\".");
+  });
+
+  it('a wedged tenon in the between band gets WEDGED_BLIND, never the "shorten it" advice', () => {
+    const { doc, id } = post(1.45, { wedges: 2, wedgeDepth: 1, wedgeKerf: 1 / 16 });
+    expect(mortiseToFitPlan(doc, 'r', id)).toBe(MORTISE_FIT_WEDGED_BLIND('Rail', 0.05, doc.units));
+    expect(mortiseToFitPlan(doc, 'r', id)).toBe("Rail's wedged tenon needs a through mortise: lengthen it by 1/16\".");
   });
 
   it('a wedged flush tenon plans through', () => {

@@ -406,8 +406,8 @@ src/
 │   │                     rectTenons.test.ts; hand authoring (spec §3): tenonOffset / tenonPlace (a SIGNED offset toward the max face ↔ a side flag
 │   │                     plus inset, exact round trip on dyadic values), addedRectTenonFaults (an add refuses any fault, an edit only an ADDED
 │   │                     one, by faultOfKey), rectTenonClearHits
-│   ├── mortiseFit.ts     Mortise to fit (hand-placed tenons spec §5, inv 67): THE fitting planner. mortiseToFitPlan (pure, in the WORLD; → units only for the
-│   │                     two lengths MORTISE_FIT_BETWEEN / _WEDGED_BLIND print): finds the receiver by the shoulder plane's NORMAL (a mitred shoulder on a raked leg) with kept wood TOUCH past the shoulder toward the tip (a proud tip needs no stock), plans THROUGH first for D then through (L ≥ D − TOUCH) / blind (L + c < D) / BETWEEN refusal, a wedged tenon refusing blind, plans through aprons.ts'
+│   ├── mortiseFit.ts     Mortise to fit (hand-placed tenons spec §5, inv 67): THE fitting planner. mortiseToFitPlan (pure, in the WORLD, no → units
+│   │                     edge; the two refusals' lengths are formatted in rectTenonText.ts): finds the receiver by the shoulder plane's NORMAL (a mitred shoulder on a raked leg) with kept wood TOUCH past the shoulder toward the tip (a proud tip needs no stock), plans THROUGH first for D then through (L ≥ D − TOUCH) / blind (L + c < D) / BETWEEN refusal, a wedged tenon refusing blind, plans through aprons.ts'
 │   │                     `mortiseFor` in BOTH section pairings (width edge first; the thickness edge as `up` when the width edge gives a non-finite or
 │   │                     larger-magnitude twist, a tie takes the width edge), searches the receiver's KEPT wood for the face, and refuses unless
 │   │                     `seatedInMortise` holds (legRefusal with Mortise to fit's own container/mirror sentences, `MORTISE_FIT_*`; a shallower twin of the planned mortise refuses `MORTISE_FIT_SHALLOW`); FitPlan; the store's `mortiseToFitCheck` runs it plus the store gates, `mortiseToFit` edits; mortiseFit.test.ts

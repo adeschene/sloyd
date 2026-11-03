@@ -161,13 +161,13 @@ export const mortiseFitMirrored = (part: string) => `Mortise to fit can't reach 
 export const mortiseFitTooSteep = (part: string) => `${part}'s mortise would tilt past 45° — square the tenon to it.`;
 
 /** The tenon stops short of the receiver's far face by more than the clearance and less than a through tenon needs (through
- *  spec §6.2; copy-review candidate). `lengthen` / `shorten` are lengths already through `formatLength`. */
-export const MORTISE_FIT_BETWEEN = (part: string, receiver: string, lengthen: string, shorten: string) =>
-  `${part}'s tenon stops ${lengthen} short of ${receiver}'s far face: lengthen it by that for a through tenon, or shorten it by ${shorten} for a blind one.`;
+ *  spec §6.2; copy-review candidate). `lengthen` / `shorten` are inches, text through `formatLength`. */
+export const MORTISE_FIT_BETWEEN = (part: string, receiver: string, lengthen: number, shorten: number, units: Units) =>
+  `${part}'s tenon stops ${formatLength(lengthen, units)} short of ${receiver}'s far face: lengthen it by that for a through tenon, or shorten it by ${formatLength(shorten, units)} for a blind one.`;
 
 /** A wedged tenon would plan a blind mortise (through spec §6.2; copy-review candidate): wedges need the far face. */
-export const MORTISE_FIT_WEDGED_BLIND = (part: string, lengthen: string) =>
-  `${part}'s wedged tenon needs a through mortise: lengthen it by ${lengthen}.`;
+export const MORTISE_FIT_WEDGED_BLIND = (part: string, lengthen: number, units: Units) =>
+  `${part}'s wedged tenon needs a through mortise: lengthen it by ${formatLength(lengthen, units)}.`;
 
 /** The ready readout (spec §5.2): `Cuts a <short> × <long>, <depth> deep mortise in <Receiver>` (`<short> × <long> through mortise in <Receiver>` when through), `in all N copies of
  *  <Receiver>` for a receiver placed more than once, `and its linked parts` for one with Shape mates, `, tilted` when the
