@@ -1,6 +1,8 @@
 import type { AngleCut, Board, CutFrom, Dimension, MiterSlot } from './types';
 import { depthAt, endCutOf, keptHalfSpace, miterFields, type V3 } from './angleCuts';
-import { at, cross, hullOf, len, SIGNS, unit, type Hull, type Quad } from './hulls';
+import { at, clipSegment, cross, hullOf, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
+import { DIMENSION_ORDER } from './geometry';
+import type { Plane } from './holes';
 
 /**
  * Every field of `MiterSlot` that decides "same slot": all but `id` (splined miters spec §3, invariant 40). A TABLE CHECKED
@@ -170,4 +172,59 @@ export function slotHull(b: Part, s: MiterSlot): Hull | null {
   const p = slotPrism(b, s);
   const f = p && slotFace(b, s.end);
   return p && f ? hullOf(p.mouth, p.floor, f.n) : null;
+}
+
+/*
+ * ---- Lines and the section prism (splined miters spec §5; invs 16, 47, 51) ----
+ */
+
+/** The slot's prism as half-spaces (`n·x + d ≥ 0` inside; `mortisePrism`'s form and order: the four walls, then the mouth's and
+ *  the floor's planes, each pushed OUT by PRISM_EPS, so a cap lying on the miter face to rounding is still opened). Null with no
+ *  usable miter. What `sectionCaps` subtracts (inv 51), as a mortise's prism. */
+export function slotPlanes(b: Part, s: MiterSlot): Plane[] | null {
+  const p = slotPrism(b, s);
+  return p ? prismPlanes(p.mouth, p.floor) : null;
+}
+
+/** The stock's convex, board-local: the box's six faces, then every angle cut's kept half-space (`n·x + d ≥ 0` inside). The
+ *  planes `mortises.ts`' `stockPlanes` reads through `stockChecks` (whose `geometryBoard` never touches angle cuts). */
+function slotStockPlanes(b: Part): Plane[] {
+  const box: Plane[] = [];
+  DIMENSION_ORDER.forEach((d, i) => {
+    const n0: V3 = [0, 0, 0]; n0[i] = 1;
+    const n1: V3 = [0, 0, 0]; n1[i] = -1;
+    box.push({ n: n0, d: 0 }, { n: n1, d: b[d] });
+  });
+  return [...box, ...b.angleCuts.flatMap((c) => { const h = keptHalfSpace(b, c); return h ? [{ n: h.n, d: h.d }] : []; })];
+}
+
+/** A slot's drawn lines, board-local. */
+export interface SlotLines { mouth: [V3, V3][]; walls: [V3, V3][]; floor: [V3, V3][] }
+
+const NO_LINES: SlotLines = { mouth: [], walls: [], floor: [] };
+
+/**
+ * A slot's lines, board-local (spec §5; inv 16: a line sits on a feature that is drawn), `mortiseLines`' visibility rule: its
+ * MOUTH outline on the miter face (four edges, a real wood edge), its four WALL edges (mouth corner to floor corner, in
+ * `SIGNS`' order) and its FLOOR outline. A clean slot's (`miterSlotInStock`, `miterSlotFaults.ts`: the decider lives there) are
+ * its corners' own; a faulted one's are each clipped to the stock (the box and every angle cut's kept side), so a mouth run off
+ * the face or a floor through a face draws no line in air; a segment wholly outside draws nothing. No usable miter: no lines.
+ */
+export function miterSlotLines(b: Part, s: MiterSlot, clean: boolean): SlotLines {
+  const p = slotPrism(b, s);
+  if (!p) return NO_LINES;
+  const loop = (q: readonly V3[]) => q.map((x, i) => [x, q[(i + 1) % q.length]!] as [V3, V3]);
+  const raw: SlotLines = { mouth: loop(p.mouth), walls: p.mouth.map((x, i) => [x, p.floor[i]!] as [V3, V3]), floor: loop(p.floor) };
+  if (clean) return raw;
+  const planes = slotStockPlanes(b);
+  const clip = (segs: [V3, V3][]) => segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; });
+  return { mouth: clip(raw.mouth), walls: clip(raw.walls), floor: clip(raw.floor) };
+}
+
+/** A part's slots as a cache key's tail, exact, ids included (`miterSlotValues`), or '' for a slot-free part, so a key that
+ *  appends it is byte for byte as before there (G5). The caches whose inputs a slot changes but whose keys do not read it
+ *  (`sectionCaps`' local caps, BoardMesh's edge and cap memos) append it. */
+export function miterSlotSignature(b: Pick<Board, 'miterSlots'>): string {
+  if (!hasMiterSlots(b)) return '';
+  return `ms:${b.miterSlots!.map((s) => `${JSON.stringify(s.id)}:${miterSlotValues(s)}`).join(';')}`;
 }

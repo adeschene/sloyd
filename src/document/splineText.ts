@@ -1,8 +1,11 @@
+import type { MiterSlot } from './types';
 import type { MiterSlotFault } from './miterSlots';
+import { endWord } from './holeText';
+import { formatLength, type Units } from '../units/length';
 
 /**
  * The words for splined miters (splined miters spec §4, §7): THE one home (invariant 19) of the slot's fault copy and, later,
- * the planner's sentences. No length is printed here yet, so the module takes no `→ units` edge; a sentence that prints one
+ * the planner's sentences. It takes the `→ units` edge (it produces strings a person reads with lengths in them): every length
  * goes through `units/length.ts` with the document's units (inv 52). Copy draft, copy review owed.
  */
 
@@ -15,4 +18,11 @@ export function slotFaultSentence(name: string, f: MiterSlotFault): string {
     case 'breaks-out': return `This would make ${name}'s spline slot break out of the part — move or remove the slot first.`;
     case 'meets': return `This would run into ${name}'s spline slot — keep it clear or remove the slot first.`;
   }
+}
+
+/** One slot as a bench line (spec §9, the part diagram's note; inv 19): `Spline slot <long> × <kerf>, <depth> deep, in the
+ *  <end> miter`, `<end>` in the tenon panels' end words (`min end` / `max end`, `endWord`). */
+export function miterSlotLine(s: MiterSlot, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  return `Spline slot ${f(s.long)} × ${f(s.short)}, ${f(s.depth)} deep, in the ${s.end} ${endWord('length')} miter`;
 }

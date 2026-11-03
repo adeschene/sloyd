@@ -15,6 +15,8 @@ import { bandedMesh, bandLooks, bandViewSignature } from './bandFaces';
 import type { ThreeEvent } from '@react-three/fiber';
 import { faceGrainKinds, grainFamily } from './grainFaces';
 import { mortiseInStock, mortiseLines } from '../document/mortises';
+import { miterSlotLines, miterSlotsOf, miterSlotSignature } from '../document/miterSlots';
+import { miterSlotInStock } from '../document/miterSlotFaults';
 import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh } from './grainTiling';
 import { capFill } from './capFill';
 import { geometryBoard, shapedPart } from '../document/profiles';
@@ -139,6 +141,9 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   }, [color]);
   // Edge banding chunk 2 (Q2, Q3): each unfaulted band's look; none on a band-free part, which draws exactly as before.
   const bandSig = bandViewSignature(board, bandTypes);
+  // Miter slots (splined miters spec §5) are lines only, never in the meshes, so they are not in boardUVSignature (inv 15); the
+  // edge and cap memos take them as their own dep, '' on a slot-free part.
+  const slotSig = miterSlotSignature(board);
   const looks = bandLooks(board, bandTypes);
   const fadedEdgeColor = useMemo(
     () => fadedColor.clone().multiplyScalar(EDGE_DARKEN),
@@ -277,13 +282,21 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
         rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
       }
     }
+    // Each miter slot's lines (splined miters spec §5, inv 16): its mouth on the miter face, its walls and its floor, so X-ray
+    // shows its depth; a faulted one's clipped to the stock (`miterSlotLines`), as a faulted mortise's. A slot-free part: none.
+    for (const s of miterSlotsOf(board)) {
+      const l = miterSlotLines(board, s, miterSlotInStock(board, s, bandTypes));
+      for (const [a, b] of [...l.mouth, ...l.walls, ...l.floor]) {
+        rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
+      }
+    }
     // A solid band's glue lines (edge banding chunk 2, Q4/Q5), board-local points like the part's own edges; the same
     // material, so the section plane clips them too (inv 51). A band-free part adds nothing.
     const glue = glueLines(board, bandTypes).flatMap(({ a, b }) => [...pointToLocalXYZ(board, a), ...pointToLocalXYZ(board, b)]);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute([...points, ...rims, ...glue], 3));
     return geo;
-  }, [extents[0], extents[1], extents[2], boardUVSignature(board), geometries, bandSig]);
+  }, [extents[0], extents[1], extents[2], boardUVSignature(board), geometries, bandSig, slotSig]);
 
   useEffect(() => () => edges.dispose(), [edges]);
 
@@ -356,7 +369,9 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   }, [section, offset?.[0], offset?.[1], offset?.[2], board.position[0], board.position[1], board.position[2],
     board.rotation, board.posture, extents[0], extents[1], extents[2], boardUVSignature(board),
     // The lean: not in boardUVSignature (UVs are part-local, splayed legs spec §6.2), but a leaning cap is cut by it.
-    board.lean?.x, board.lean?.z, board.lean?.face, board.lean?.square]);
+    board.lean?.x, board.lean?.z, board.lean?.face, board.lean?.square,
+    // The miter slots: cut out of the cap (inv 51) but not in boardUVSignature (they are not in the meshes).
+    slotSig]);
   useEffect(() => () => { cap?.fillGeo.dispose(); cap?.lineGeo.dispose(); }, [cap]);
   const capColor = useMemo(
     () => (faded ? fadedColor : new THREE.Color(color)).clone().multiplyScalar(CAP_DARKEN),

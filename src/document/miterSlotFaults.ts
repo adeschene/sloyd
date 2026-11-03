@@ -126,3 +126,11 @@ export function addedMiterSlotFaults(before: Board, after: Board, bandTypes?: re
   }
   return null;
 }
+
+/** Whether the slot lies wholly in the stock: no `off-face` and no `breaks-out` (`mortiseInStock`'s rule; a `meets` does not
+ *  put a line in air). A clean slot's lines are drawn whole (`miterSlotLines`); its walls and floor lie inside the hole-free
+ *  bodies, so they are always hidden on paper. `bandTypes` as `miterSlotFaults`'. */
+export function miterSlotInStock(b: Board, s: MiterSlot, bandTypes?: readonly BandType[]): boolean {
+  const f = miterSlotFaults(b, s, bandTypes);
+  return !f.includes('off-face') && !f.includes('breaks-out') && !f.includes('no-miter');
+}

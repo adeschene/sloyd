@@ -3,7 +3,7 @@ import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { acrossOf, bitVector, withinTiltBound } from './holeTilt';
 import { boardHoles, holeEnvelope, HOLE_EPS, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
-import { at, boreHull, cross, dot, hullOf, hullsMeet, len, SIGNS, unit, type Hull, type Quad } from './hulls';
+import { at, boreHull, clipSegment, cross, dot, hullOf, hullsMeet, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
 import { stockChecks } from './holeFaults';
 import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
@@ -684,31 +684,6 @@ function upperPrism(s: MortiseShape): Plane[] {
   return hit;
 }
 
-/** `mortisePrism`'s construction for any prism given by its mouth and bottom corners (each a mouth corner + depth along the
- *  axis). */
-function prismPlanes(mouth: Quad, bottom: Quad): Plane[] {
-  const c: V3 = [0, 0, 0];
-  for (const p of [...mouth, ...bottom]) for (let i = 0; i < 3; i += 1) c[i] += p[i]! / 8;
-  const axis = unit([bottom[0][0] - mouth[0][0], bottom[0][1] - mouth[0][1], bottom[0][2] - mouth[0][2]]);
-  const inward = (n: V3, p: V3, push: number): Plane => {
-    const u = unit(n);
-    const k = dot(u, c) - dot(u, p) < 0 ? -1 : 1;
-    const nn: V3 = [k * u[0], k * u[1], k * u[2]];
-    return { n: nn, d: -dot(nn, p) + push };
-  };
-  const out: Plane[] = [];
-  for (let i = 0; i < 4; i += 1) {
-    const a = mouth[i]!, b = mouth[(i + 1) % 4]!;
-    out.push(inward(cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], axis), a, 0));
-  }
-  // The caps: the mouth's and the bottom's planes are parallel (the bottom is parallel to the face).
-  const fn = cross([mouth[1][0] - mouth[0][0], mouth[1][1] - mouth[0][1], mouth[1][2] - mouth[0][2]],
-    [mouth[3][0] - mouth[0][0], mouth[3][1] - mouth[0][1], mouth[3][2] - mouth[0][2]]);
-  out.push(inward(fn, mouth[0], PRISM_EPS));
-  out.push(inward(fn, bottom[0], PRISM_EPS));
-  return out;
-}
-
 /**
  * Whether a convex face polygon meets the mortise's prism: holes' `holeTouches` rule — a box reject (a mortise prism carries
  * no `prismInfo` box for `touchesPrism`), then the prism's own planes as separators — plus the polygon's OWN plane as a
@@ -851,16 +826,3 @@ function stockPlanes(b: Board): Plane[] {
   return [...box, ...stockChecks(b).planes.map((q) => ({ n: q.n, d: q.d }))];
 }
 
-/** A segment clipped to the half-spaces' intersection (closed, EPS), or null when nothing of it is left. */
-function clipSegment(planes: readonly Plane[], A: V3, E: V3): [V3, V3] | null {
-  let t0 = 0, t1 = 1;
-  for (const q of planes) {
-    const ga = dot(q.n, A) + q.d, ge = dot(q.n, E) + q.d;
-    if (ga < -EPS && ge < -EPS) return null;
-    if (ga < -EPS) t0 = Math.max(t0, ga / (ga - ge));
-    else if (ge < -EPS) t1 = Math.min(t1, ga / (ga - ge));
-  }
-  if (t1 - t0 <= EPS) return null;
-  const at = (t: number): V3 => (t === 0 ? A : t === 1 ? E : [A[0] + t * (E[0] - A[0]), A[1] + t * (E[1] - A[1]), A[2] + t * (E[2] - A[2])]);
-  return [at(t0), at(t1)];
-}
