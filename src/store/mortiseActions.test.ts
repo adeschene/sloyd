@@ -197,6 +197,7 @@ describe('Through (through-tenons spec §6.1)', () => {
     setup(docOf(post({ mortises: [stored()] })));
     useStore.setState({ explode: 0.5 });
     expect(s().updateMortise('p', 'm', { ...E, through: true })).toBeNull();
+    expect(s().addMortise('p', { ...M, station: 5, through: true })).toBeNull();
     useStore.setState({ explode: 0, gesturing: true });
     expect(s().updateMortise('p', 'm', { ...E, through: true })).toBeNull();
     expect(s().addMortise('p', { ...M, station: 5, through: true })).toBeNull();

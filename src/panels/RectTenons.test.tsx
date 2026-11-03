@@ -5,7 +5,7 @@ import { useStore } from '../store/store';
 import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
 import type { Board, Mortise, RectTenon } from '../document/document';
 import {
-  MORTISE_FIT_DONE, mortiseLine, rectTenonFaultText, rectTenonGrows, rectTenonLeaning, rectTenonLine, rectTenonShoulders,
+  MORTISE_FIT_DONE, mortiseFaultText, mortiseLine, rectTenonFaultText, rectTenonGrows, rectTenonLeaning, rectTenonLine, rectTenonShoulders,
 } from '../document/rectTenonText';
 import { rectTenonsOf, sameRectTenon } from '../document/rectTenons';
 import { mortisesOf } from '../document/mortises';
@@ -428,7 +428,7 @@ describe('Wedges and Through (through-tenons spec §6.1)', () => {
     await user.click(within(row()).getByLabelText('Mortise through'));
     const back = mortisesOf(stored())[0]!;
     expect('through' in back).toBe(false);
-    expect(back.depth).toBe(1 + 1 / 16);
+    expect(back.depth).toBe(0.625);
     expect(useStore.getState().past.length).toBe(2);
   });
   it('a depth typed on a blind mortise is the one Through OFF restores', async () => {
@@ -452,5 +452,41 @@ describe('Wedges and Through (through-tenons spec §6.1)', () => {
     expect(m.through).toBe(true);
     expect('depth' in m).toBe(false);
     expect(within(form).getByLabelText('Mortise through')).not.toBeChecked();
+  });
+  it('Through off that the store refuses shows its sentence on the mortise section and stays through', async () => {
+    const user = userEvent.setup();
+    // 3/4" thick: the 1-1/16" size default depth breaks out.
+    open(part({ width: 0.75, thickness: 1.5, mortises: [{ ...mortise, through: true, depth: undefined } as Mortise] }));
+    delete (stored().mortises![0] as { depth?: number }).depth;
+    await user.click(within(group('Mortise 1')).getByLabelText('Mortise through'));
+    expect(screen.getByRole('alert')).toHaveTextContent(mortiseFaultText('breaks-out'));
+    expect(mortisesOf(stored())[0]!.through).toBe(true);
+    expect(useStore.getState().past.length).toBe(0);
+  });
+  it('a refused typed depth is not the one Through off restores', async () => {
+    const user = userEvent.setup();
+    open(part({ mortises: [blind] }));
+    const row = () => group('Mortise 1');
+    await type(user, within(row()).getByLabelText('Mortise depth'), '9');
+    await user.click(within(row()).getByLabelText('Mortise through'));
+    await user.click(within(row()).getByLabelText('Mortise through'));
+    expect(mortisesOf(stored())[0]!.depth).toBe(0.625);
+  });
+  it('a Wedges choice the store refuses shows its sentence', async () => {
+    const user = userEvent.setup();
+    open(part({ length: 20, rectTenons: [{ ...tenon, length: 1 / 16, width: 1, thickness: 0.25 }] }));
+    await user.selectOptions(within(group('Tenon at the length min end')).getByLabelText('Tenon wedges'), '2');
+    expect(screen.getByRole('alert')).toHaveTextContent(rectTenonFaultText('wedges'));
+    expect(rectTenonsOf(stored())[0]!.wedges).toBeUndefined();
+  });
+  it('Add tenon is not left disabled by a refused kerf field once Wedges is None', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    const form = group('Add tenon');
+    await user.selectOptions(within(form).getByLabelText('Tenon wedges'), '2');
+    await type(user, within(form).getByLabelText('Tenon kerf depth'), 'abc');
+    expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeDisabled();
+    await user.selectOptions(within(form).getByLabelText('Tenon wedges'), '0');
+    expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeEnabled();
   });
 });

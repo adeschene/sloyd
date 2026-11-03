@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { Board, CutFrom, Dimension, Mortise, RectTenon } from '../document/document';
 import { acrossOf, displayNames, mm, worldParts } from '../document/document';
 import { useStore } from '../store/store';
@@ -83,8 +83,10 @@ const placed = (b: Board, d: TenonDraft) => {
 const WEDGE_COUNTS = [1, 2, 3] as const;
 
 /** The tenon fields, for the Add form and a stored tenon alike (the Wedges select, and its two fields while not None). `onCommit` returns a refusal for the field to show. */
-function TenonFields({ draft, units, commitUnchanged, onCommit, onErrorChange }: {
+function TenonFields({ draft, units, commitUnchanged, onCommit, onErrorChange, onRefused }: {
   draft: TenonDraft; units: Units; commitUnchanged?: boolean;
+  /** Where the Wedges select shows a refusal of its own edit (a field shows its own). */
+  onRefused?: (r: string | null) => void;
   onCommit: (patch: Partial<TenonDraft>) => string | undefined; onErrorChange?: (k: keyof TenonDraft) => (r: boolean) => void;
 }) {
   const field = (k: keyof TenonDraft, label: string, signed = false) => (
@@ -102,7 +104,7 @@ function TenonFields({ draft, units, commitUnchanged, onCommit, onErrorChange }:
       <div className="field">
         <label htmlFor={wedgesId}>{TF.wedges}</label>
         <select id={wedgesId} className="input" value={draft.wedges ?? 0}
-          onChange={(e) => { const n = Number(e.target.value); onCommit(n === 0 ? { wedges: undefined, wedgeDepth: undefined, wedgeKerf: undefined } : { wedges: n as 1 | 2 | 3 }); }}>
+          onChange={(e) => { const n = Number(e.target.value); const r = onCommit(n === 0 ? { wedges: undefined, wedgeDepth: undefined, wedgeKerf: undefined } : { wedges: n as 1 | 2 | 3 }); onRefused?.(r ?? null); }}>
           <option value={0}>{WEDGES_NONE}</option>
           {WEDGE_COUNTS.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
@@ -145,7 +147,7 @@ function StoredTenon({ board, tenon, relation, onRefused }: { board: Board; teno
     <div className="cut" role="group" aria-label={`Tenon at the length ${tenon.end} end`}>
       <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
       <p className="field-note">{rectTenonLine(board, tenon, units)}{relation ? `, ${throughRelationText(relation, units)}` : ''}</p>
-      <TenonFields draft={draft} units={units} onCommit={attempt} />
+      <TenonFields draft={draft} units={units} onCommit={attempt} onRefused={onRefused} />
       <p className="field-note">{rectTenonShoulders(board, tenon, units)}</p>
       {kept.length > 0 && <p className="field-note" role="status">{rectTenonKept(kept)}</p>}
       {fit && <p className="field-note">{fit.text}</p>}
@@ -191,7 +193,7 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
         onCommit={(patch) => { setTyped((t) => ({ ...t, ...patch })); onRefused(null); return undefined; }} />
       <p className="field-note">{rectTenonShoulders(board, placed(board, draft), units)}</p>
       <p className="field-note">{check ?? rectTenonGrows(draft.length, units)}</p>
-      <button className="add-cut" disabled={check !== null || Object.values(refused).some(Boolean)}
+      <button className="add-cut" disabled={check !== null || Object.entries(refused).some(([k, r]) => r && !(draft.wedges === undefined && (k === 'wedgeDepth' || k === 'wedgeKerf')))}
         onClick={() => { const r = addRectTenon(board.id, at, draft); onRefused(r); if (r === null) setTyped({}); }}>{ADD_TENON}</button>
     </div>
   );
@@ -199,7 +201,7 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
 
 /** One stored mortise: Station, Inset and the sizes editable (`updateMortise`, refused only for what the edit ADDS), its frame,
  *  tilt and twist read-only in the bench line (`mortiseLine`, the cut list's own string), a kept fault noted, Remove. */
-function StoredMortise({ board, mortise, index }: { board: Board; mortise: Mortise; index: number }) {
+function StoredMortise({ board, mortise, index, onRefused }: { board: Board; mortise: Mortise; index: number; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
   const bandTypes = useStore((s) => s.doc.bandTypes);
   const updateMortise = useStore((s) => s.updateMortise);
@@ -207,8 +209,11 @@ function StoredMortise({ board, mortise, index }: { board: Board; mortise: Morti
   const kept = useMemo(() => mortiseFaults(board, mortise, bandTypes), [board, mortise, bandTypes]);
   const { station, inset, long, short, depth, through } = mortise;
   // The blind depth Through OFF restores (spec §6.1): the stored one, else the last typed, else the size defaults'. Never stored on a through mortise.
-  const [typedDepth, setTypedDepth] = useState<number | undefined>(undefined);
-  const blindDepth = depth ?? typedDepth ?? mortiseSizeDefaults(units).depth;
+  // The mortise's own blind depth is remembered while it is through (the stored one is gone then), and a typed one replaces it
+  // only once the store took it.
+  const lastBlind = useRef<number | undefined>(depth);
+  if (depth !== undefined) lastBlind.current = depth;
+  const blindDepth = lastBlind.current ?? mortiseSizeDefaults(units).depth;
   const attempt = (patch: Partial<Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'depth'>> & { through?: boolean }) => {
     const { through: asThrough = through === true, depth: asDepth = blindDepth, ...rest } = patch;
     return updateMortise(board.id, mortise.id, { station, inset, long, short, ...rest, ...(asThrough ? { through: true as const } : { depth: asDepth }) }) ?? undefined;
@@ -223,11 +228,11 @@ function StoredMortise({ board, mortise, index }: { board: Board; mortise: Morti
         <DimensionField label={MF.long} value={long} units={units} onCommit={(v) => attempt({ long: v })} />
         <DimensionField label={MF.short} value={short} units={units} onCommit={(v) => attempt({ short: v })} />
         <DimensionField label={MF.depth} value={through ? mortiseDepth(board, mortise) : depth ?? null} units={units} disabled={through === true}
-          onCommit={(v) => { setTypedDepth(v); return attempt({ depth: v }); }} />
+          onCommit={(v) => { const r = attempt({ depth: v }); if (r === undefined) lastBlind.current = v; return r; }} />
         <div className="field">
           <label htmlFor={`mortise-through-${mortise.id}`}>{MF.through}</label>
           <input id={`mortise-through-${mortise.id}`} type="checkbox" checked={through === true}
-            onChange={(e) => attempt({ through: e.target.checked })} />
+            onChange={(e) => onRefused(attempt({ through: e.target.checked }) ?? null)} />
         </div>
       </div>
       <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
@@ -351,7 +356,7 @@ export function RectTenons({ board }: { board: Board }) {
       {free && <AddTenon board={board} onRefused={setTenonError} />}
       {tenonError && <p className="field-error" role="alert">{tenonError}</p>}
       <h3>Mortises{mortises.length > 0 && <span className="h3-count"> · {mortises.length}</span>}</h3>
-      {mortises.map((m, i) => <StoredMortise key={m.id} board={board} mortise={m} index={i} />)}
+      {mortises.map((m, i) => <StoredMortise key={m.id} board={board} mortise={m} index={i} onRefused={setMortiseError} />)}
       <AddMortise board={board} onRefused={setMortiseError} />
       {mortiseError && <p className="field-error" role="alert">{mortiseError}</p>}
     </>
