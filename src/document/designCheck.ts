@@ -20,6 +20,10 @@ import { uvDims, wasteBounds } from './curves';
 import { tenonJoints, tenonMeetsBore, withoutTenon, type TenonJoint } from './tenonJoints';
 import { dowelJoints, type DowelJoint } from './dowelJoints';
 import { mortiseJoints, withoutRectTenon, type MortiseJoint } from './mortiseJoints';
+import { splineJoints, type SplineJoint } from './splines';
+import { hasMiterSlots, miterSlotsOf } from './miterSlots';
+import { miterSlotFaults } from './miterSlotFaults';
+import { slotFaultNote } from './splineText';
 import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../units/length';
 
 /**
@@ -78,8 +82,14 @@ import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../un
  * tenon, seated or not, is trimmed out of `contactRegions` at its shoulder's innermost corner and out of
  * `checkedLevelFaces` at its shoulder, so its wood, its cheeks' and shoulders' waste and its tip are never a contact, and a
  * part with one stands on that trimmed wood (`stands`). A document with no built rect tenon takes every path as before.
+ *
+ * A SPLINE JOINT (splined miters spec §6: matched fault-free miter slots on two parts' coinciding miter faces, `splineJoints`)
+ * is the FOURTH exception: ONE pair joins its two parts in `partners` (clause (d), only toward the floor; the walk's `joint`)
+ * and nothing else. A slot is hole-like and the spline no body, so overlap, contact, footprint and weight do not change. A
+ * slot's KEPT faults are listed, one `slot-fault` per slot and fault kind (spec §9, as `hole-fault`), after every other
+ * check. A slot-free document scans once and takes every path as before.
  */
-export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault' | 'curve-fault';
+export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault' | 'curve-fault' | 'slot-fault';
 export interface Violation {
   kind: ViolationKind;
   message: string;
@@ -812,8 +822,12 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   // joins its two parts. ONE scan (`anyRect`): none, and `mortised` is empty and every path below is as before.
   const anyRect = doc.boards.some((b) => builtRectTenons(b).length > 0);
   const mortised: MortiseJoint[] = anyRect ? mortiseJoints(doc) : [];
-  const partners: number[][] | null = anyTenon || dowels.length > 0 || mortised.length > 0 ? doc.boards.map(() => []) : null;
-  for (const j of [...joints, ...dowels]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
+  // Splined miters §6: the spline joint, the fourth kind of `partners` entry (inv 39 (d)): ONE matched slot pair joins its two
+  // parts. ONE scan (`anySlot`): none, and `splined` is empty and every path below is as before.
+  const anySlot = doc.boards.some(hasMiterSlots);
+  const splined: SplineJoint[] = anySlot ? splineJoints(doc) : [];
+  const partners: number[][] | null = anyTenon || dowels.length > 0 || mortised.length > 0 || splined.length > 0 ? doc.boards.map(() => []) : null;
+  for (const j of [...joints, ...dowels, ...splined]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
   for (const j of mortised) { partners![j.tenonPart]!.push(j.mortisePart); partners![j.mortisePart]!.push(j.tenonPart); }
   const joint = partners ? (i: number, j: number) => partners[i]!.includes(j) : null;
   const out: Violation[] = [];
@@ -962,6 +976,15 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
     (i) => (lean?.leaning[i] ? lean.feet(i) : tapered[i] ? touching[i].filter((s) => s.min[1] <= TOUCH) : [boxes[i]]),
     (i) => (tapered[i] || leanAt(i) ? partMass(doc.boards[i]!) : null));
   if (tip) out.push({ kind: 'tips', ...worded(display, tip), parts: [] });
+  // Splined miters §9: a faulted slot is KEPT (inv 50's rule, as a hole row) and listed, one `slot-fault` per slot and fault
+  // kind in the decider's order (one fault, one report); it builds no joint (`splineJoints`' condition 1).
+  if (anySlot) {
+    for (const b of doc.boards) {
+      for (const s of miterSlotsOf(b)) {
+        for (const f of new Set(miterSlotFaults(b, s, doc.bandTypes))) out.push({ kind: 'slot-fault', message: slotFaultNote(b.name, s, f), parts: [b.name] });
+      }
+    }
+  }
   return out;
 }
 

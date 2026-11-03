@@ -26,3 +26,16 @@ export function miterSlotLine(s: MiterSlot, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   return `Spline slot ${f(s.long)} × ${f(s.short)}, ${f(s.depth)} deep, in the ${s.end} ${endWord('length')} miter`;
 }
+
+/** A KEPT slot fault as the checks list it (`slot-fault`, spec §9: one per slot and fault kind, as `hole-fault`), the slot named
+ *  by its end: `<name>'s spline slot in the <end> end miter <phrase>.` No length is printed. */
+export function slotFaultNote(name: string, s: Pick<MiterSlot, 'end'>, f: MiterSlotFault): string {
+  const phrase: Record<MiterSlotFault, string> = {
+    size: 'needs a length, a kerf and a depth more than zero',
+    'no-miter': 'has no end miter to sit in',
+    'off-face': 'runs off its miter face',
+    'breaks-out': 'breaks out of the part',
+    meets: 'runs into another cut, hole or joint',
+  };
+  return `${name}'s spline slot in the ${s.end} ${endWord('length')} miter ${phrase[f]}.`;
+}
