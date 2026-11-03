@@ -386,7 +386,7 @@ costs if wrong.
 
 ### Chunk 2 (the haunch; 2026-11-03, branch `haunched-tenons`, commits `9a89c6b0..0ff95fdf` plus the records)
 
-**Status: awaiting the user's approval.** Chunk 2 folds into schema 38 (chunk 1 is merged, not deployed), so the two chunks ship as ONE bump. Each line says what was
+**Status: APPROVED 2026-11-03 (the user: "approve TT-R10 to TT-R17").** Chunk 2 folds into schema 38 (chunk 1 is merged, not deployed), so the two chunks ship as ONE bump. Each line says what was
 decided, why, and what it costs if wrong.
 
 - **TT-R10 (Task 3): a step as deep as its mortise is no step: `haunchDepth >= mortiseDepth` is a kept `size` fault.** The step piece exists
