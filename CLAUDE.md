@@ -35,7 +35,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
   fu 712, 735, 737, 749; deployed 2026-11-03; earlier: `docs/rounds.md`). Rolling back to `8257c75a` is free.
 - **Rollback:** the nearest refusing boundary is `56116af9` (`index-FaAGWnSD.js`, schema 36) — it refuses every project saved at 37;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-03):** the Plans session (fu 654's half). Owed: tenons by eye; HT-R1–R20. Then the feature-sized list (ask first).
+- **NEXT (2026-11-03):** the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
 - **The deployed commit always trails `HEAD`** (docs-only commits are not unreleased work; some rounds ship byte-identical
   bundles): check what a later commit touches before reading `git log` as a pending release.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).

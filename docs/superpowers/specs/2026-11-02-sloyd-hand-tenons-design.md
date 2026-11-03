@@ -208,7 +208,7 @@ the recogniser, or its own `mortiseFit.ts`, the builder's call)
 ## Amended (build)
 
 Rulings and differences from the build (2026-11-02/03, branch `hand-tenons`, commits `789a0919..3d8dd57d`; this record follows in its own
-commit). **Status: AWAITING the user's approval.** Each line says what was decided, why, and what it costs if wrong.
+commit). **Status: APPROVED 2026-11-03 (the user: "Approve HT-R1 to HT-R20").** Each line says what was decided, why, and what it costs if wrong.
 
 - **HT-R1 (Task 2): `resizeEnd` reuses `holeRebase.ts`' array-returning `rebaseMortises`, not a new mutating one in `mortises.ts`.** One rebase
   home beats a twin. *Cost if wrong:* its end-face rule (Level the ends) may move a mortise entering the grown end, which the tenon's `clear`
