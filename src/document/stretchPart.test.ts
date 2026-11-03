@@ -394,3 +394,15 @@ describe('rectangular tenons and mortises (apron tenons spec §6): a spanning pa
     expect(refused(run(rail({ rectTenons: [RT] }), 0, 15, -40))).toBe("Rail has tenons, so it can't be stretched — move the line off it.");
   });
 });
+
+describe('splined miters (spec §9): a spanning slotted part refuses whole', () => {
+  const SLOT = { id: 's1', end: 'max' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25 };
+  const WORDS = "Rail has splined miters, so it can't be stretched — move the line off it.";
+  it('refuses wherever the line is; the same rail without slots stretches', () => {
+    for (const s of [5, 15, 25]) expect(refused(run(rail({ miterSlots: [SLOT] }), 0, s, 2))).toBe(WORDS);
+    expect(ok(run(rail(), 0, 15, 2)).length).toBe(32);
+  });
+  it('the order: before too short', () => {
+    expect(refused(run(rail({ miterSlots: [SLOT] }), 0, 15, -40))).toBe(WORDS);
+  });
+});

@@ -10,6 +10,7 @@ import { endPos, runDim } from './profiles';
 import { tenonZone } from './roundTenons';
 import { hasRectTenons } from './rectTenons';
 import { hasMortises } from './mortises';
+import { hasMiterSlots } from './miterSlots';
 import { dovetailZones } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { fingerSets } from './boxJoints';
@@ -17,7 +18,7 @@ import { leans } from './lean';
 import { axisDimensions, endFacing, fromWorldOffset } from './geometry';
 import { partBounds } from './worldBounds';
 import {
-  boxJointsAcross, compoundText, crosses, curvesAndProfiles, dovetailsAcross, leansText, mortisesText, rectTenonsText, tenonCentred,
+  boxJointsAcross, compoundText, crosses, curvesAndProfiles, dovetailsAcross, leansText, mortisesText, rectTenonsText, splinedText, tenonCentred,
   thicker, tooShort,
 } from './stretchText';
 
@@ -55,6 +56,8 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   // return below spreads `b`, so a far mortise would keep its old station: nothing here rebases either).
   if (hasRectTenons(b)) return refuse(rectTenonsText(name));
   if (hasMortises(b)) return refuse(mortisesText(name));
+  // Splined miters spec §9: a slot's stations ride the miter, which a stretch would move; refuse whole like a mortise.
+  if (hasMiterSlots(b)) return refuse(splinedText(name));
   const box = partBounds(b);
   if (delta < 0 && box.max[k] < s - delta - EPS) return refuse(tooShort(name, delta, units));
 
