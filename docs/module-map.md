@@ -434,7 +434,7 @@ src/
 │   ├── mortiseJoints.ts  THE mortise joint (apron tenons spec §5.1, invs 38, 39, 67; the THIRD exception to "holes are ignored"), in
 │   │                     the WORLD: seatedInMortise (built, fault-free with the band types, a DIRECTED parallel axis, edges parallel and sizes
 │   │                     equal in either pairing at 1e-9, centre line and shoulder plane within TOUCH, length ≤ depth + TOUCH for a BLIND mortise only; a THROUGH one has no length condition),
-│   │                     throughRelation / throughRelations (flush, proud or short by |length − mortiseDepth|; Properties tenon line and Plans key only, never the cut list), mortiseJoints
+│   │                     throughRelation / throughRelations / relationKey (THE lookup key) (flush, proud or short by |length − mortiseDepth|; Properties tenon line and Plans key only, never the cut list), planRelations (the Plans key's lookup, from the WHOLE document's world parts mapped back to the stored tenon; none unless every definition copy / Shape user agrees), mortiseJointsOf (the joints over parts + band types, for a caller with no document), mortiseJoints
 │   │                     (world order, one joint per tenon and per mortise; `[]` with no mortise), withoutRectTenon (world bodies clipped to the
 │   │                     shoulder's kept side: the overlap waiver); mortiseJoints.test.ts (posts and a raked pair; mortiseFor-derived mortises)
 │   ├── checkTolerances.ts TOUCH and REST_AREA, in a LEAF module (imports nothing): legSockets.ts, tenonJoints.ts and dowelJoints.ts read them, and
@@ -506,7 +506,7 @@ src/
 │   │                     (THE shoulder number, bench line and Properties readout), TENON_END_TAKEN / TENON_END_FIXED /
 │   │                     TENON_SIZE_POSITIVE (the store's non-fault refusals, ruling T8b), tenonStale, legTenonFaulted
 │   ├── rectTenonText.ts  THE rectangular tenon and mortise words (→ units): rectTenonLine / mortiseLine (the bench lines; a faulted one's
-│   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), the fault copy;
+│   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), throughRelationText (the relation words: Properties tenon line and Plans key only), the fault copy;
 │   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
 │   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
 │   ├── holeDrawing.ts    mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
@@ -853,7 +853,7 @@ src/
 │   │                     part with curves, contactRegions' curve step (each waste's wasteBounds box through `through`, split out by splitRegion),
 │   │                     `stands` built for tenons OR curves (B3), checkedLevelFaces skips a `curve`-tagged face (B5); 'curve-fault' ViolationKind;
 │   │                     designCheck.curves.test.ts (the Shaker table pinned before curves joined), designCheckPerf.test.ts (the hall table, 40 ms)
-│   ├── featureKeys.ts    THE feature keys (feature callouts spec §3): partFeatures (identity, owned segment tags, key line — a mortise's
+│   ├── featureKeys.ts    THE feature keys (feature callouts spec §3): partFeatures (identity, owned segment tags, key line; an optional 4th argument `relationOf(tenonId)` appends a seated through tenon's `, flush | proud x | x short of the far face` to its tenon key line, supplied by the Plans sheet through `planRelations` — a mortise's
 │   │                     `featureTag(id, 'mortise', m.id)` through mortiseText, judged with the band types (inv 67);
 │   │                     a short bench line, no positions; hole sizes through holeSizeText/holePitchText, the bench line's own home (an entering bore's
 │   │                     depth from the cut face, entryInWood); the

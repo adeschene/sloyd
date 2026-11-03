@@ -14,7 +14,7 @@ import { builtRectTenons, rectTenonCorners, rectTenonFaults, shoulderPlane } fro
 import { mortiseFaults, mortiseFrame } from './mortises';
 import { worldBodyFaces } from './leanContacts';
 import { BUILT_IN_BAND_ID } from './bandModel';
-import { mortiseJoints, seatedInMortise, throughRelation, throughRelations, withoutRectTenon } from './mortiseJoints';
+import { mortiseJoints, seatedInMortise, relationKey, throughRelation, throughRelations, withoutRectTenon } from './mortiseJoints';
 import { partFeatures } from './featureKeys';
 import { rectTenonLine, rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
 import { buildCutList } from './cutlist';
@@ -490,7 +490,7 @@ describe('a through mortise (through-tenons spec §5, §7.3)', () => {
     const doc = through(1.75);
     const r = doc.boards[2]!;
     const rels = throughRelations(doc.boards, doc.bandTypes);
-    const key = partFeatures(r, IN, doc.bandTypes, (id) => rels.get(`2\u0000${id}`)).find((f) => f.tags[0]!.includes(':tenon:t0'))!;
+    const key = partFeatures(r, IN, doc.bandTypes, (id) => rels.get(relationKey(r.id, id))).find((f) => f.tags[0]!.includes(':tenon:t0'))!;
     expect(key.text).toBe(`${rectTenonText(r, r.rectTenons![0]!, IN)}, proud 1/4"`);
     expect(partFeatures(r, IN, doc.bandTypes).find((f) => f.tags[0]!.includes(':tenon:t0'))!.text).toBe(rectTenonText(r, r.rectTenons![0]!, IN));
   });

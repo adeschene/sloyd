@@ -1,4 +1,5 @@
-import type { BandType, Board, FlatDocument, Mortise, RectTenon } from './types';
+import type { BandType, Board, FlatDocument, Mortise, RectTenon, SloydDocument } from './types';
+import { PATH_SEPARATOR, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
 import { builtRectTenons, rectTenonCorners, sameRectTenon, shoulderPlane } from './rectTenons';
@@ -145,7 +146,10 @@ export function mortiseJointsOf(boards: readonly Board[], bandTypes?: readonly B
  *  else `proud` or `short` by `|length − mortiseDepth|` along the axis. */
 export type ThroughRelation = { kind: 'flush' } | { kind: 'proud' | 'short'; by: number };
 
-/** The relation of every tenon seated in a through mortise of `boards`, keyed `<board index>\0<tenon id>`. */
+/** THE key of a relation lookup: a world part's id and a tenon id (the one accessor; never hand-build it). */
+export const relationKey = (partId: string, tenonId: string) => `${partId}\u0000${tenonId}`;
+
+/** The relation of every tenon seated in a through mortise of `boards`, keyed `relationKey(board.id, tenon id)`. */
 export function throughRelations(boards: readonly Board[], bandTypes?: readonly BandType[]): Map<string, ThroughRelation> {
   const out = new Map<string, ThroughRelation>();
   for (const j of mortiseJointsOf(boards, bandTypes)) {
@@ -154,15 +158,74 @@ export function throughRelations(boards: readonly Board[], bandTypes?: readonly 
     const m = mortisesOf(b).find((x) => x.id === j.mortise);
     if (!t || !m || !isThrough(m)) continue;
     const by = Math.abs(t.length - mortiseDepth(b, m));
-    out.set(`${j.tenonPart}\u0000${t.id}`, by <= TOUCH ? { kind: 'flush' } : { kind: t.length > mortiseDepth(b, m) ? 'proud' : 'short', by });
+    out.set(relationKey(boards[j.tenonPart]!.id, t.id), by <= TOUCH ? { kind: 'flush' } : { kind: t.length > mortiseDepth(b, m) ? 'proud' : 'short', by });
   }
   return out;
+}
+
+const sameRelation = (a: ThroughRelation, b: ThroughRelation) =>
+  a.kind === b.kind && (a.kind === 'flush' || Math.abs(a.by - (b as { by: number }).by) <= EPS);
+
+const groupCache = new WeakMap<SloydDocument, Map<string, ThroughRelation | null>>();
+
+/** Where a world part id is STORED: its container (the document, or a definition) and the stored part, walked like `keyedHere`;
+ *  the group key is the storage place (`<container id>/<part id>`), or the Shape for a shaped part (its users share the tenon). */
+function storedGroup(doc: SloydDocument, c: Container, cId: string, worldId: string): string | null {
+  let cur: Container = c;
+  let at = cId;
+  const segs = worldId.split(PATH_SEPARATOR);
+  for (const seg of segs.slice(0, -1)) {
+    const d = doc.definitions.find((x) => x.id === cur.instances.find((i) => i.id === seg)?.definition);
+    if (!d) return null;
+    cur = d;
+    at = d.id;
+  }
+  const stored = cur.boards.find((x) => x.id === segs.at(-1));
+  if (!stored) return null;
+  return 'shape' in stored && stored.shape ? `shape:${stored.shape}` : `${at}${PATH_SEPARATOR}${stored.id}`;
+}
+
+/** Per STORED tenon (stored part, or its Shape, plus tenon id): the one relation all its world copies share, else null. An
+ *  unseated copy, or one in a different relation (same kind, `by` within 1e-9), makes the group null. */
+function groupRelations(doc: SloydDocument): Map<string, ThroughRelation | null> {
+  const hit = groupCache.get(doc);
+  if (hit) return hit;
+  const parts = worldParts(doc);
+  const rels = throughRelations(parts, doc.bandTypes);
+  const out = new Map<string, ThroughRelation | null>();
+  for (const b of parts) {
+    const g = storedGroup(doc, doc, '', b.id);
+    if (g === null) continue;
+    for (const t of b.rectTenons ?? []) {
+      const key = relationKey(g, t.id);
+      const r = rels.get(relationKey(b.id, t.id)) ?? null;
+      if (!out.has(key)) out.set(key, r);
+      else {
+        const prev = out.get(key)!;
+        if (prev === null || r === null || !sameRelation(prev, r)) out.set(key, null);
+      }
+    }
+  }
+  groupCache.set(doc, out);
+  return out;
+}
+
+/** The Plans key's lookup for the trio of `container` (null: the whole piece; else a definition, its id): for a part id in that
+ *  trio's frame and a tenon id, the relation words' source, computed from the WHOLE document's world parts and mapped back to
+ *  the stored tenon the key line describes. undefined unless every world copy of that stored tenon is seated in a through
+ *  mortise in the SAME relation. */
+export function planRelations(doc: SloydDocument, container: (Container & { id: string }) | null): (partId: string, tenonId: string) => ThroughRelation | undefined {
+  const groups = groupRelations(doc);
+  return (partId, tenonId) => {
+    const g = storedGroup(doc, container ?? doc, container?.id ?? '', partId);
+    return g === null ? undefined : groups.get(relationKey(g, tenonId)) ?? undefined;
+  };
 }
 
 /** Tenon `tenonId` of `doc.boards[boardIndex]` against the far face of the through mortise it is seated in; null unless it is
  *  SEATED (`mortiseJoints`) in a THROUGH mortise (a blind seat, an unseated or unknown tenon: null). */
 export function throughRelation(doc: FlatDocument, boardIndex: number, tenonId: string): ThroughRelation | null {
-  return throughRelations(doc.boards, doc.bandTypes).get(`${boardIndex}\u0000${tenonId}`) ?? null;
+  return throughRelations(doc.boards, doc.bandTypes).get(relationKey(doc.boards[boardIndex]?.id ?? '', tenonId)) ?? null;
 }
 
 /**
