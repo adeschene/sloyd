@@ -1,10 +1,22 @@
-import type { Board, FlatDocument, MiterSlot } from './types';
+import type { AngleCut, Board, CutFrom, FlatDocument, MiterSlot, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
-import { hasMiterSlots, miterSlotsOf, slotFace, slotPrism } from './miterSlots';
+import { endCutOf, keptHalfSpace, miterFields } from './angleCuts';
+import { DIMENSION_ORDER } from './geometry';
+import { hasMiterSlots, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, withMiterSlots, type SlotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { toWorld } from './snapPoints';
 import { partBounds } from './worldBounds';
 import { TOUCH } from './checkTolerances';
+import { leans } from './lean';
+import { nextId } from './ids';
+import { mirrorDim } from './frames';
+import { flatDocument, instanceAt, parentPath, partAt, sideAt, worldParts } from './tree';
+import { storageKey, writeBackParts } from './treeEdit';
+import {
+  SPLINE_COUNT, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE, splineAlready, splineCompound, splineDifferentWays, splineFault,
+  splineLeaning, splineLinkedDisagree, splineLinkSplit, splineOffset, splineOutsideDefinition, splineRatios, splineTooShort,
+  splineTwoParts,
+} from './splineText';
 
 /**
  * The SPLINE JOINT (splined miters spec §6; invs 38, 39 (d)): THE recogniser, in the WORLD (`worldParts` entries, so the two
@@ -123,4 +135,381 @@ export function splineOf(doc: FlatDocument, j: SplineJoint, k: number): { long: 
   const sa = miterSlotsOf(a).find((s) => s.id === pair.sa)!;
   const sb = miterSlotsOf(doc.boards[j.b]!).find((s) => s.id === pair.sb)!;
   return { long: sa.long, width: sa.depth + sb.depth, short: sa.short, material: a.material };
+}
+
+/*
+ * ---- Spline the miters (splined miters spec §7): the corners, the Auto values and the plan. Pure and numbers-only (its
+ *      sentences are `splineText.ts`'; no → units edge). ----
+ */
+
+/**
+ * One mitered corner (spec §7.1): world parts `a` (the earlier in world order) and `b`, the ends whose usable miters meet, and
+ * `run`, the SHARED face's extent along `a`'s face axis u (from `a`'s face corner `o`; u runs toward `a`'s +width).
+ * `SplineFields.stops[0]` is the stop at `run[0]`, `stops[1]` at `run[1]`.
+ */
+export interface MiterCorner { a: string; b: string; endA: CutFrom; endB: CutFrom; run: [number, number] }
+
+/** One side of a corner: the world part, its end, its face, the face's world axes, and the shared face in ITS OWN face
+ *  coordinates (`r` along its u, `q` along its v; each clamped to its face, an end within 1e-9 of the face's edge snapped
+ *  onto it, so a full-face overlap reads the face's own numbers exactly). `dir` is +1 when its world u runs with `a`'s. */
+interface Side { b: Board; end: CutFrom; f: SlotFace; o: V3; u: V3; v: V3; n: V3; r: [number, number]; q: [number, number]; dir: 1 | -1 }
+interface FoundCorner { sides: [Side, Side] }
+
+const add = (p: readonly number[], q: readonly number[]): V3 => [p[0]! + q[0]!, p[1]! + q[1]!, p[2]! + q[2]!];
+const scale = (p: readonly number[], k: number): V3 => [p[0]! * k, p[1]! * k, p[2]! * k];
+/** The world image of part-local direction `d` at part-local point `p` (the difference of two `toWorld` images: inv 44). */
+const worldDir = (b: Board, p: V3, d: V3): V3 => sub(world(b, add(p, d)), world(b, p));
+
+/** A mitered end's kept plane in the world: a point on it and its unit normal into the wood (compound and offset miters
+ *  included: the candidate test reads planes only, so their refusals are reached). Null with no end miter. */
+function endPlane(b: Board, end: CutFrom): { p: V3; n: V3 } | null {
+  const c = endCutOf(b, end);
+  if (!c || c === 'other') return null;
+  const k = keptHalfSpace(b, c);
+  if (!k) return null;
+  const x0 = scale(k.n, -k.d);
+  return { p: world(b, x0), n: worldDir(b, x0, k.n) };
+}
+
+/** Two parts' world bounds within `TOUCH` of each other on every axis (`partBounds`, the lean included). */
+function boundsMeet(a: Board, b: Board): boolean {
+  const p = partBounds(a);
+  const q = partBounds(b);
+  return [0, 1, 2].every((k) => p.min[k]! <= q.max[k]! + TOUCH && q.min[k]! <= p.max[k]! + TOUCH);
+}
+
+/** [lo, hi] of `xs` clamped to [0, max], an end within 1e-9 of 0 or `max` snapped onto it. */
+function clampRange(xs: readonly number[], max: number): [number, number] {
+  const snap = (x: number) => (Math.abs(x) <= EPS ? 0 : Math.abs(x - max) <= EPS ? max : x);
+  return [snap(Math.max(0, Math.min(...xs))), snap(Math.min(max, Math.max(...xs)))];
+}
+
+/** The face's four corners, world. */
+function faceCorners(s: Pick<Side, 'o' | 'u' | 'v' | 'f'>): V3[] {
+  const { o, u, v, f } = s;
+  return [o, add(o, scale(u, f.U)), add(add(o, scale(u, f.U)), scale(v, f.V)), add(o, scale(v, f.V))];
+}
+
+/** Face `x`'s side record with the shared face read in its own coordinates against the other face's world corners. */
+function sideOf(b: Board, end: CutFrom, f: SlotFace): Omit<Side, 'r' | 'q' | 'dir'> {
+  return { b, end, f, o: world(b, f.o), u: worldDir(b, f.o, f.u), v: worldDir(b, f.o, f.v), n: worldDir(b, f.o, f.n) };
+}
+function sharedOn(x: Omit<Side, 'r' | 'q' | 'dir'>, other: readonly V3[]): { r: [number, number]; q: [number, number] } {
+  const rel = other.map((p) => sub(p, x.o));
+  return { r: clampRange(rel.map((p) => dot(p, x.u)), x.f.U), q: clampRange(rel.map((p) => dot(p, x.v)), x.f.V) };
+}
+
+/**
+ * The corners among world parts `ids` (spec §7.1), or the first refusal. A CANDIDATE is two selected parts' mitered ends
+ * (`endCutOf`'s one end miter, usable or not) whose kept planes coincide (normals opposite to 1e-9, `b`'s plane within `TOUCH`
+ * of `a`'s: §6's condition 2) and whose parts' bounds meet within `TOUCH`. Each candidate, in world order, then refuses on:
+ * a leaning part; a compound or offset miter (`slotMiter` null); ratios that differ (to 1e-9). A candidate whose two face
+ * rectangles do not overlap with positive area (each extent > 1e-9) is no corner. A corner whose two u axes are not parallel
+ * (to 1e-9, either sense: a frame-type miter against a case-type one) refuses. Last, an end in two corners refuses.
+ */
+function findCorners(flat: FlatDocument, ids: readonly string[]): FoundCorner[] | string {
+  const want = new Set(ids);
+  const sel = flat.boards.filter((b) => want.has(b.id));
+  const ENDS: CutFrom[] = ['min', 'max'];
+  const planes = new Map(sel.map((b) => [b.id, ENDS.map((e) => endPlane(b, e))]));
+  const out: FoundCorner[] = [];
+  for (let i = 0; i < sel.length; i += 1) {
+    for (let j = i + 1; j < sel.length; j += 1) {
+      const [A, B] = [sel[i]!, sel[j]!];
+      for (const [ia, ea] of ENDS.entries()) {
+        for (const [ib, eb] of ENDS.entries()) {
+          const pa = planes.get(A.id)![ia];
+          const pb = planes.get(B.id)![ib];
+          if (!pa || !pb) continue;
+          if (![0, 1, 2].every((k) => Math.abs(pa.n[k]! + pb.n[k]!) <= EPS)) continue;
+          if (Math.abs(dot(pa.n, sub(pb.p, pa.p))) > TOUCH || !boundsMeet(A, B)) continue;
+          for (const x of [A, B]) if (leans(x)) return splineLeaning(x.name);
+          for (const [x, e] of [[A, ea], [B, eb]] as const) {
+            if (!slotMiter(x, e)) return (endCutOf(x, e) as AngleCut).across ? splineCompound(x.name, e) : splineOffset(x.name, e);
+          }
+          const ra = miterFields(slotMiter(A, ea)!, A)!.ratio;
+          const rb = miterFields(slotMiter(B, eb)!, B)!.ratio;
+          if (Math.abs(ra - rb) > EPS) return splineRatios(A.name, B.name);
+          const xa = sideOf(A, ea, slotFace(A, ea)!);
+          const xb = sideOf(B, eb, slotFace(B, eb)!);
+          const sa = sharedOn(xa, faceCorners(xb));
+          const sb = sharedOn(xb, faceCorners(xa));
+          if (!(sa.r[1] - sa.r[0] > EPS && sa.q[1] - sa.q[0] > EPS)) continue;
+          const cu = dot(xa.u, xb.u);
+          if (Math.abs(Math.abs(cu) - 1) > EPS) return splineDifferentWays(A.name, B.name);
+          out.push({ sides: [{ ...xa, ...sa, dir: 1 }, { ...xb, ...sb, dir: cu > 0 ? 1 : -1 }] });
+        }
+      }
+    }
+  }
+  const seen = new Set<string>();
+  for (const c of out) {
+    for (const s of c.sides) {
+      const key = `${s.b.id}\u0000${s.end}`;
+      if (seen.has(key)) return splineTwoParts(s.b.name, s.end);
+      seen.add(key);
+    }
+  }
+  return out;
+}
+
+/** The mitered corners among world parts `ids` of `flat` (spec §7.1), or a refusal sentence. Ids that are not world parts are
+ *  skipped. */
+export function miterCorners(flat: FlatDocument, ids: readonly string[]): MiterCorner[] | string {
+  const found = findCorners(flat, ids);
+  if (typeof found === 'string') return found;
+  return found.map(({ sides: [a, b] }) => ({ a: a.b.id, b: b.b.id, endA: a.end, endB: b.end, run: a.r }));
+}
+
+/** The action's fields (spec §7.2): `null` is Auto. `stops[0]` is the stop at the corner's `run[0]`, `stops[1]` at `run[1]`. */
+export interface SplineFields { count: number; kerf: number | null; depth: number | null; stops: [number | null, number | null] }
+
+/** The plan: every slotted WORLD part (its occurrence id) with its full new world board; `corners` splined, `perCorner` slots
+ *  in each. */
+export interface SplinePlan { parts: Map<string, Board>; corners: number; perCorner: number }
+
+/** The Auto rules' numbers (spec §7.2, C10–C12), each in inches: imperial 1/16" lattice, metric whole mm (metric values its
+ *  own, never the imperial ones converted; stored as `k / 25.4`). */
+interface AutoRules { per: number; kerf: number; wall: number; allowance: number }
+const AUTO_IMPERIAL: AutoRules = { per: 16, kerf: 2 / 16, wall: 1 / 16, allowance: 2 / 16 };
+const AUTO_METRIC: AutoRules = { per: 25.4, kerf: 3 / 25.4, wall: 2 / 25.4, allowance: 3 / 25.4 };
+const DEPTH_CAP = 0.5;
+const COUNT_MAX = 8;
+
+/** A part-local point on side `s`'s face at face coordinates (x along u, y along v), `d` deep along n. */
+const facePoint = (f: SlotFace, x: number, y: number, d: number): V3 => add(add(add(f.o, scale(f.u, x)), scale(f.v, y)), scale(f.n, d));
+
+/**
+ * Auto depth (C10), before rounding: per side, the deepest that leaves `wall` to the THICKNESS faces (the faces the slot's
+ * v-walls approach: on a frame miter n has no thickness component and nothing binds; on a case miter the inside and outside
+ * faces). Each limit is a plane, linear in the depth: over the mouth's two v-edges (u has no thickness component, so the
+ * station does not enter). Infinity where nothing binds.
+ */
+function depthLimit(s: Side, y0: number, kerf: number, wall: number): number {
+  const t = DIMENSION_ORDER.indexOf('thickness');
+  const T = s.b.thickness;
+  let lim = Infinity;
+  for (const y of [y0, y0 + kerf]) {
+    const at = s.f.o[t]! + y * s.f.v[t]!;
+    const nt = s.f.n[t]!;
+    if (nt < -1e-12) lim = Math.min(lim, (at - wall) / -nt);
+    else if (nt > 1e-12) lim = Math.min(lim, (T - wall - at) / nt);
+  }
+  return lim;
+}
+
+/**
+ * The least stop (C11), before the allowance and rounding, at one end of the shared run on side `s`: the slot's end there sits
+ * at face coordinate `e` and moves inward by `sigma` per unit of stop. Every prism corner at that end (the mouth's and the
+ * floor's two v-edges) must keep inside each stock plane: the box's six faces and every angle cut's kept half-space but the
+ * face's own miter. Each is linear in the stop: a plane the corner approaches as the stop grows is never the binding one (it
+ * is judged at the run's other end). 0 where nothing binds.
+ */
+function stopNeed(s: Side, e: number, sigma: 1 | -1, y0: number, kerf: number, depth: number): number {
+  const b = s.b;
+  const own = slotMiter(b, s.end)!;
+  const planes: { n: V3; d: number }[] = [];
+  DIMENSION_ORDER.forEach((dim, i) => {
+    const n0: V3 = [0, 0, 0]; n0[i] = 1;
+    const n1: V3 = [0, 0, 0]; n1[i] = -1;
+    planes.push({ n: n0, d: 0 }, { n: n1, d: b[dim] });
+  });
+  for (const c of b.angleCuts) {
+    if (c.id === own.id) continue;
+    const k = keptHalfSpace(b, c);
+    if (k) planes.push(k);
+  }
+  let need = 0;
+  for (const y of [y0, y0 + kerf]) {
+    for (const d of [0, depth]) {
+      const base = facePoint(s.f, e, y, d);
+      for (const q of planes) {
+        const g0 = dot(q.n, base) + q.d;
+        const g1 = sigma * dot(q.n, s.f.u);
+        if (g1 > 1e-12 && g0 < 0) need = Math.max(need, -g0 / g1);
+      }
+    }
+  }
+  return need;
+}
+
+/** The planned slots of one side, part-local, before any mirror flag: `[x0, x1]` along u and `[y0, y0 + kerf]` along v. */
+interface SideSlot { x0: number; long: number; y0: number; short: number; depth: number }
+
+/** A world part's slot at face range (x0..x0 + long) × (y0..y0 + short), in the WORLD part's flags chosen so the STORED slot
+ *  is canonical (C13: `'min'` both): a part seen across an odd number of mirrors (`sideAt`) along `width` stores its station
+ *  from the other edge, along `thickness` its inset, so the world slot is measured from that edge (`U − x1`, `V − y1`) and
+ *  the write-back's flag flip (`lowerMiterSlots`) lands on `'min'`. Along `length` the end flips, which needs nothing here. */
+function worldSlot0(doc: SloydDocument, s: Side, p: SideSlot, id: string): MiterSlot {
+  const flipped = sideAt(doc, s.b.id) ? mirrorDim(s.b) : null;
+  const station = flipped === 'width' ? s.f.U - (p.x0 + p.long) : p.x0;
+  const inset = flipped === 'thickness' ? s.f.V - (p.y0 + p.short) : p.y0;
+  return {
+    id, end: s.end, stationFrom: flipped === 'width' ? 'max' : 'min', station, long: p.long,
+    insetFrom: flipped === 'thickness' ? 'max' : 'min', inset, short: p.short, depth: p.depth,
+  };
+}
+
+/** A world part's slots in its storage target's own form, canonical order: the flag flips of `sideAt`'s mirror (inv 44). A
+ *  flip is its own inverse, so the same call RAISES a stored form back into the world part's flags. */
+const storedForm = (doc: SloydDocument, b: Board, ss: MiterSlot[]): MiterSlot[] =>
+  (sideAt(doc, b.id) ? mirrorMiterSlots(ss, mirrorDim(b)) : withMiterSlots<Pick<Board, 'miterSlots'>>({}, ss).miterSlots ?? []);
+
+/** Two stored-form slot lists equal to 1e-9 (planned values, inv 61's rule): the same ends and flags, numbers within 1e-9. */
+function agree(x: readonly MiterSlot[], y: readonly MiterSlot[]): boolean {
+  const NUMS = ['station', 'long', 'inset', 'short', 'depth'] as const;
+  return x.length === y.length && x.every((s, i) => {
+    const t = y[i]!;
+    return s.end === t.end && s.stationFrom === t.stationFrom && s.insetFrom === t.insetFrom && NUMS.every((k) => Math.abs(s[k] - t[k]) <= EPS);
+  });
+}
+
+const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) && x > 0);
+
+/**
+ * Spline the miters (spec §7.3) among world parts `ids`: the plan, or the first refusal sentence. Pure; every refusal is
+ * decided here, before any `edit()`, in this order:
+ * 1. the fields: Count a whole number 1..8; a typed kerf, depth or stop finite and more than zero;
+ * 2. the corners (`findCorners`: a leaning part, a compound or offset miter, ratios that differ, frame against case, an end
+ *    in two corners), none at all;
+ * 3. an end already slotted (C5);
+ * 4. per corner, the values (C10–C12): kerf (Auto 1/8", 3 mm); depth FIRST (Auto `min(T/2, 1/2")` with `T` the thinner part,
+ *    cut back to leave the wall to the thickness faces on both sides, rounded DOWN to the lattice); then each stop over BOTH
+ *    sides (Auto the larger need plus the allowance, rounded UP); a run too short for the stops and the count. Each slot is
+ *    `(run − stop0 − stop1) / (2N − 1)` long, slot k placed from the run's start at `stop0 + 2k·long` (never a running sum,
+ *    inv 25), centred across the shared face's v. Each side lays it out in its OWN face coordinates (the shared face read
+ *    there through world points, `Side`), its world u with or against `a`'s;
+ * 5. every planned slot confirmed by `miterSlotFaults`, the ONE decider (named by kind, the decider's order);
+ * 6. one storage target per group (a Shape's users; a stored part's placements): every member must plan the same slots in
+ *    stored form to 1e-9 (else `splineLinkedDisagree`), and every member is written the FIRST's (ids too);
+ * 7. a corner across a definition's boundary (C14): every placement of the stored part on the definition's side must itself be
+ *    splined by this plan;
+ * 8. on the written trial: the link post-condition (no Shape split, inv 61's); then the recogniser ASSERTION (stretchers'
+ *    pattern): every planned corner is a `splineJoints` joint with one pair per slot, or the planner throws.
+ */
+export function splinePlan(doc: SloydDocument, ids: readonly string[], f: SplineFields): SplinePlan | string {
+  if (!(Number.isInteger(f.count) && f.count >= 1 && f.count <= COUNT_MAX)) return SPLINE_COUNT;
+  if (![f.kerf, f.depth, ...f.stops].every(positiveOrAuto)) return SPLINE_SIZE_POSITIVE;
+  const flat = flatDocument(doc);
+  const found = findCorners(flat, ids);
+  if (typeof found === 'string') return found;
+  if (found.length === 0) return SPLINE_NO_CORNER;
+  for (const c of found) for (const s of c.sides) if (miterSlotsOf(s.b).some((x) => x.end === s.end)) return splineAlready(s.b.name, s.end);
+
+  const rules: AutoRules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
+  const floorTo = (x: number) => Math.floor(x * rules.per + 1e-9) / rules.per;
+  const ceilTo = (x: number) => Math.ceil(x * rules.per - 1e-9) / rules.per;
+  const N = f.count;
+  const kerf = f.kerf ?? rules.kerf;
+
+  // Per side, its planned slots (part-local) in shared order k = 0..N−1.
+  const planned = new Map<string, { s: Side; slots: SideSlot[] }[]>();   // world id -> its planned ends
+  for (const c of found) {
+    const [A, B] = c.sides;
+    const runLen = A.r[1] - A.r[0];
+    const y0 = (s: Side) => (s.q[0] + s.q[1] - kerf) / 2;
+    const depth = f.depth ?? floorTo(Math.min(DEPTH_CAP, Math.min(A.b.thickness, B.b.thickness) / 2,
+      ...c.sides.map((s) => depthLimit(s, y0(s), kerf, rules.wall))));
+    // The run's two ends on each side: where run[0] (stop 0) and run[1] (stop 1) sit in its own u, and the inward sense.
+    const endAt = (s: Side, which: 0 | 1): [number, 1 | -1] =>
+      ((which === 0) === (s.dir === 1) ? [s.r[0], 1] : [s.r[1], -1]);
+    const stop = (which: 0 | 1) => f.stops[which] ?? ceilTo(Math.max(...c.sides.map((s) => {
+      const [e, sigma] = endAt(s, which);
+      return stopNeed(s, e, sigma, y0(s), kerf, depth);
+    })) + rules.allowance);
+    const [s0, s1] = [stop(0), stop(1)];
+    const long = (runLen - s0 - s1) / (2 * N - 1);
+    if (!(long > 0)) return splineTooShort(A.b.name, B.b.name);
+    for (const s of c.sides) {
+      const slots = Array.from({ length: N }, (_, k): SideSlot => {
+        const from = s0 + 2 * k * long;
+        const x0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - long;
+        return { x0, long, y0: y0(s), short: kerf, depth };
+      });
+      planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, slots }]);
+    }
+  }
+
+  // World slots per planned part, ids minted; confirmed by the ONE decider.
+  const world0 = worldParts(doc);
+  const byId = new Map(world0.map((b) => [b.id, b]));
+  const fresh = new Map<string, MiterSlot[]>();   // world id -> its NEW world slots
+  for (const [id, ends] of planned) {
+    const b = byId.get(id)!;
+    const added = ends.flatMap(({ s, slots }) => slots.map((p) => worldSlot0(doc, s, p, nextId())));
+    const after = withMiterSlots(b, [...miterSlotsOf(b), ...added]);
+    for (const x of added) {
+      const fault = miterSlotFaults(after, x, doc.bandTypes)[0];
+      if (fault) return splineFault(flat.boards.find((w) => w.id === id)!.name, x.end, fault);
+    }
+    fresh.set(id, added);
+  }
+
+  // One storage target per group: a Shape's users, or a stored part's placements (C13's planned values compared at 1e-9).
+  const nameOf = (id: string) => flat.boards.find((w) => w.id === id)?.name ?? byId.get(id)!.name;
+  const groupOf = (b: Board) => (b.shape !== undefined ? `shape:${b.shape}` : `key:${storageKey(doc, b.id)}`);
+  const groups = new Map<string, string[]>();
+  for (const id of fresh.keys()) {
+    const g = groupOf(byId.get(id)!);
+    groups.set(g, [...(groups.get(g) ?? []), id]);
+  }
+  for (const members of groups.values()) {
+    const rep = members[0]!;
+    const repStored = storedForm(doc, byId.get(rep)!, fresh.get(rep)!);
+    for (const m of members.slice(1)) {
+      if (!agree(storedForm(doc, byId.get(m)!, fresh.get(m)!), repStored)) return splineLinkedDisagree(members.map(nameOf));
+      fresh.set(m, storedForm(doc, byId.get(m)!, repStored.map((s) => ({ ...s }))));
+    }
+  }
+
+  // C14: a corner across a definition's boundary needs every placement of its stored part on the definition's side splined.
+  for (const c of found) {
+    const [A, B] = c.sides;
+    if (parentPath(A.b.id) === parentPath(B.b.id)) continue;
+    for (const x of [A, B]) {
+      const path = parentPath(x.b.id);
+      if (path === null) continue;
+      const key = storageKey(doc, x.b.id);
+      const unplanned = world0.some((w) => w.id !== x.b.id && storageKey(doc, w.id) === key && !planned.has(w.id));
+      if (unplanned) return splineOutsideDefinition(x.b.name, instanceAt(doc, path)?.name ?? path);
+    }
+  }
+
+  const parts = new Map<string, Board>();
+  for (const [id, added] of fresh) {
+    const b = byId.get(id)!;
+    parts.set(id, withMiterSlots(b, [...miterSlotsOf(b), ...added]));
+  }
+  const plan: SplinePlan = { parts, corners: found.length, perCorner: N };
+  const after = applySplines(doc, plan);
+
+  // The link post-condition (inv 61's, reused): every Shape with two or more stored users keeps them all.
+  for (const sh of doc.shapes) {
+    const users = world0.filter((w) => w.shape === sh.id);
+    const keys = [...new Set(users.map((u) => storageKey(doc, u.id)))];
+    if (keys.length < 2) continue;
+    const now = new Set(users.map((u) => {
+      const p = partAt(after, u.id);
+      return p && 'shape' in p && !('length' in p) ? p.shape : `plain:${u.id}`;
+    }));
+    if (now.size > 1) return splineLinkSplit(users.map((u) => nameOf(u.id)));
+  }
+
+  // The recogniser asserts the planner's output (stretchers' pattern): every corner a joint, one pair per slot.
+  const afterFlat = flatDocument(after);
+  const index = new Map(afterFlat.boards.map((b, i) => [b.id, i]));
+  const joints = splineJoints(afterFlat);
+  for (const { sides: [A, B] } of found) {
+    const [i, j] = [index.get(A.b.id)!, index.get(B.b.id)!];
+    const joint = joints.find((x) => x.a === Math.min(i, j) && x.b === Math.max(i, j));
+    if (!joint || joint.pairs.length < N) throw new Error(`splinePlan: ${A.b.id} and ${B.b.id} are not a spline joint`);
+  }
+  return plan;
+}
+
+/** Write a plan (spec §7.3): `writeBackParts`, one `{ before, after }` per planned world part, with `keepWorld` (inv 46), so
+ *  every placement of a definition and every user of a Shape follows. */
+export function applySplines(doc: SloydDocument, plan: SplinePlan): SloydDocument {
+  const world = worldParts(doc);
+  return writeBackParts(doc, [...plan.parts].map(([id, after]) => ({ before: world.find((b) => b.id === id)!, after })));
 }

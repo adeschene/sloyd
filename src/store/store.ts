@@ -35,7 +35,8 @@ import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLi
 import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
-import { copyMiterSlot, hasMiterSlots } from '../document/miterSlots';
+import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
+import { applySplines, splinePlan, type SplineFields } from '../document/splines';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
 import { slotFaultSentence } from '../document/splineText';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
@@ -652,6 +653,10 @@ interface StoreState {
    *  editable. A no-op returns null and pushes no entry (inv 4); a stale part or tenon id is null. */
   updateRectTenon: (boardId: string, tenonId: string, t: RectTenonInput) => string | null;
   removeMortise: (boardId: string, mortiseId: string) => void;
+  /** Remove one miter slot (splined miters spec §7.3, C6: slots are read-only, Remove only), written through `mapWorld` as
+   *  removeMortise; the last one removed drops the key (`withMiterSlots`, G5). Refused while exploded or gesturing; a stale
+   *  part or slot id does nothing. Held points re-judged (inv 24). */
+  removeMiterSlot: (boardId: string, slotId: string) => void;
   /**
    * Add mortise by hand (hand-placed tenons spec §4): no slopes or twist are written. Refused, before `edit()`, in order: any
    * `mortiseFaults` of the new mortise (authoring refuses any fault, inv 67), a rectangular tenon of the part it would run into
@@ -776,6 +781,13 @@ interface StoreState {
    * stale id.
    */
   boxJointCorners: (ids: string[], width: number, swap: boolean) => string | null;
+  /**
+   * Spline the miters (splined miters spec §7) among world parts `ids`: as `boxJointCorners` — `splinePlan` decides every
+   * refusal before `edit()` (its sentence returned), ONE `edit` writes the plan (`applySplines`, through the write-back, inv
+   * 46), then held points are re-judged on the written document (inv 24). Null on success; null and nothing done while
+   * exploded (inv 47) or gesturing, and for a stale id.
+   */
+  splineMiters: (ids: string[], f: SplineFields) => string | null;
   /**
    * Dovetail the corners (dovetails spec §4, §6) among world parts `ids`, at slope `1:slope`, `count` tails (null: Auto per
    * corner, or the kept count on a re-plan, G3), `swap` inverting which part takes the tails: as `boxJointCorners` —
@@ -2729,6 +2741,15 @@ export const useStore = create<StoreState>((set, get) => {
       judgeHeld();
     },
 
+    removeMiterSlot: (boardId, slotId) => {
+      if (readOnly() || get().gesturing) return;
+      const board = worldParts(get().doc).find((b) => b.id === boardId);
+      if (!board || !miterSlotsOf(board).some((x) => x.id === slotId)) return;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) =>
+        b.id === boardId ? withMiterSlots(b, miterSlotsOf(b).filter((x) => x.id !== slotId)) : b)));
+      judgeHeld();
+    },
+
     // Add mortise / mortise edits (hand-placed tenons spec §4): decided on the WORLD part before edit(), written through mapWorld
     // as removeMortise. Held points re-judged (inv 24).
     addMortise: (boardId, m) => {
@@ -3296,6 +3317,19 @@ export const useStore = create<StoreState>((set, get) => {
       if (typeof plan === 'string') return plan;
       edit((doc) => applyBoxJoints(doc, plan));
       // Inv 24: ends moved and notches were cut; judged on the written document, not on the plan's keys.
+      judgeHeld();
+      return null;
+    },
+
+    splineMiters: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = splinePlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applySplines(doc, plan));
+      // Inv 24: slots were cut in miter faces (their mouths are snap points); judged on the written document.
       judgeHeld();
       return null;
     },

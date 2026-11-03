@@ -39,3 +39,60 @@ export function slotFaultNote(name: string, s: Pick<MiterSlot, 'end'>, f: MiterS
   };
   return `${name}'s spline slot in the ${s.end} ${endWord('length')} miter ${phrase[f]}.`;
 }
+
+/*
+ * ---- Spline the miters: the planner's sentences (spec §7; inv 41's style, one sentence per part). Copy draft, copy
+ *      review owed. The planner (`splines.ts` `splinePlan`) is numbers-only and returns these. ----
+ */
+
+/** No two selected parts' end miters meet. */
+export const SPLINE_NO_CORNER = 'Select two or more parts whose end miters meet.';
+/** Count is not a whole number in 1..8 (spec §7.2). */
+export const SPLINE_COUNT = 'Count is a whole number from 1 to 8.';
+/** A typed kerf, depth or stop that is not a number more than zero. */
+export const SPLINE_SIZE_POSITIVE = 'Kerf, depth and stops need to be more than zero.';
+
+const endMiter = (end: 'min' | 'max') => `${end} ${endWord('length')} miter`;
+
+/** An end whose miter plane meets two other parts' (spec §7.1). */
+export const splineTwoParts = (name: string, end: 'min' | 'max') => `${name}'s ${endMiter(end)} meets two parts.`;
+/** A frame-type miter against a case-type one (spec §7.1: their u axes are square to each other). */
+export const splineDifferentWays = (a: string, b: string) => `${a} and ${b}'s miters would run their slots different ways.`;
+/** Two meeting miters cut at different angles (spec §7.1, §7.3). */
+export const splineRatios = (a: string, b: string) => `${a} and ${b} are mitered at different angles — a spline needs a matching pair.`;
+/** A compound end miter (spec §7.3: not in v1). */
+export const splineCompound = (name: string, end: 'min' | 'max') => `${name}'s ${endMiter(end)} is compound — a spline needs a single miter.`;
+/** An offset end miter: its line runs to neither corner of the end (`miterFields` null; spec §7.3). */
+export const splineOffset = (name: string, end: 'min' | 'max') => `${name}'s ${endMiter(end)} doesn't run to a corner of the end — a spline needs a plain miter.`;
+/** A leaning part (spec §7.3). */
+export const splineLeaning = (name: string) => `${name} leans — clear the lean before splining its miters.`;
+/** An end that already has slots (C5: no re-plan over existing slots). */
+export const splineAlready = (name: string, end: 'min' | 'max') => `${name}'s ${endMiter(end)} is already splined; remove its slots first.`;
+/** The stops (and the count's gaps) leave no slot on the shared face. */
+export const splineTooShort = (a: string, b: string) => `${a} and ${b}'s miter is too short for these stops and this count.`;
+
+/** A planned slot the decider faults (spec §7.3: named by kind, in the decider's order). */
+export function splineFault(name: string, end: 'min' | 'max', f: MiterSlotFault): string {
+  const at = `The spline slot in ${name}'s ${endMiter(end)}`;
+  switch (f) {
+    case 'size': return `${at} would have no depth — the stock is too thin for it.`;
+    case 'no-miter': return `${at} would have no miter face to sit in.`;
+    case 'off-face': return `${at} would run off its miter face — make it shorter or narrower.`;
+    case 'breaks-out': return `${at} would break out of the part — make it shallower or move it in.`;
+    case 'meets': return `${at} would run into another cut, hole or joint — keep it clear first.`;
+  }
+}
+
+/** A corner across a definition's boundary (C14). */
+export const splineOutsideDefinition = (name: string, definition: string) =>
+  `${name}'s partner is outside ${definition}, so its other copies would get a slot with no spline.`;
+/** A Shape (or a stored part placed twice) whose corners would give it different slots (spec §7.3). */
+export const splineLinkedDisagree = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, but their corners would give them different slots — unlink them first.`;
+/** The write would split a link: a linked user with no corner here (inv 61's link post-condition, reused). */
+export const splineLinkSplit = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, and not all of them would get the same slots — select every one's corners or unlink first.`;
+
+/** The success note (spec §7.3): `Splined N corners, M slots each`. */
+export const splinedNote = (corners: number, perCorner: number) =>
+  `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'}, ${perCorner} ${perCorner === 1 ? 'slot' : 'slots'} each`;
