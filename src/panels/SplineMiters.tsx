@@ -1,0 +1,155 @@
+import { useId, useMemo, useRef, useState } from 'react';
+import { useStore } from '../store/store';
+import type { Board } from '../document/document';
+import { flatDocument } from '../document/tree';
+import { miterCorners, splinePlan } from '../document/splines';
+import { miterSlotsOf } from '../document/miterSlots';
+import {
+  MITER_SLOTS_HEADING, MITER_SLOT_REMOVE, SPLINE_BUTTON, SPLINE_COUNT, SPLINE_FIELD_COUNT, SPLINE_FIELD_DEPTH, SPLINE_FIELD_KERF,
+  SPLINE_FIELD_STOP_FIRST, SPLINE_FIELD_STOP_SECOND, SPLINE_HEADING, SPLINE_NO_CORNER, SPLINE_PARSE_LENGTH, SPLINE_PLACEHOLDER,
+  SPLINE_STOPS_NOTE, miterSlotLine, splineCornersLine, splinedNote,
+} from '../document/splineText';
+import { formatLength, parseLength } from '../units/length';
+
+/**
+ * One Auto-or-typed field (spec §7.2): blank is Auto (null), else `parse` of the text; a refusal is the field's own error
+ * (`onErrorChange` disables the section's button). Inv 5's draft rules: commit on blur or Enter only when typed in; an
+ * untouched blur resyncs from `value`; Escape reverts. As Dovetails' `LengthField`, over an injected parse.
+ */
+function AutoField({ label, value, show, parse, error: errorText, onCommit, onErrorChange }: {
+  label: string; value: number | null; show: (v: number) => string; parse: (text: string) => number | null; error: string;
+  onCommit: (n: number | null) => void; onErrorChange: (bad: boolean) => void;
+}) {
+  const id = useId();
+  const shown = (v: number | null) => (v === null ? '' : show(v));
+  const [text, setText] = useState(() => shown(value));
+  const [error, setError] = useState<string | null>(null);
+  const dirty = useRef(false);
+  const settled = useRef(false);
+  const fail = (m: string | null) => { setError(m); onErrorChange(m !== null); };
+  const commit = (): boolean => {
+    const t = text.trim();
+    const n = t === '' ? null : parse(t);
+    if (t !== '' && n === null) { fail(errorText); return false; }
+    fail(null);
+    setText(shown(n));
+    dirty.current = false;
+    if (n !== value) onCommit(n);
+    return true;
+  };
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} className={error ? 'input invalid' : 'input'} value={text} placeholder={SPLINE_PLACEHOLDER}
+        aria-invalid={error ? 'true' : 'false'}
+        onChange={(e) => { dirty.current = true; setText(e.target.value); }}
+        onBlur={() => {
+          if (settled.current) { settled.current = false; return; }
+          if (!dirty.current) { setText(shown(value)); fail(null); return; }
+          commit();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            if (dirty.current && !commit()) return;
+            settled.current = true;
+            (e.target as HTMLInputElement).blur();
+          } else if (e.key === 'Escape') {
+            settled.current = true;
+            dirty.current = false;
+            fail(null);
+            setText(shown(value));
+            (e.target as HTMLInputElement).blur();
+          }
+        }} />
+      {error && <span role="alert" className="field-error">{error}</span>}
+    </div>
+  );
+}
+
+/**
+ * The Spline the miters section (spec §7.2), in the multi-selection panel (the caller gates on two or more parts and
+ * wraps it in `EditLock`, inv 47). Not rendered with no mitered corner among the selection. When `miterCorners` REFUSES (a
+ * miter meeting two parts, ...), the section shows with that sentence and a disabled button. The store's refusal is shown
+ * verbatim; on success the note is `Splined N corners, M slots each` from the plan made on the same document object.
+ * Any field change clears the notes.
+ */
+export function SplineMiters({ ids }: { ids: string[] }) {
+  const doc = useStore((s) => s.doc);
+  const units = doc.units;
+  const splineMiters = useStore((s) => s.splineMiters);
+  const corners = useMemo(() => miterCorners(flatDocument(doc), ids), [doc, ids]);
+  const [count, setCount] = useState<number | null>(null);
+  const [kerf, setKerf] = useState<number | null>(null);
+  const [depth, setDepth] = useState<number | null>(null);
+  const [stops, setStops] = useState<[number | null, number | null]>([null, null]);
+  const [bad, setBad] = useState<[boolean, boolean, boolean, boolean, boolean]>([false, false, false, false, false]);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const clear = () => { setError(null); setNote(null); };
+  const flag = (i: number) => (b: boolean) => setBad((p) => (p[i] === b ? p : (p.map((x, j) => (j === i ? b : x)) as typeof p)));
+    if (Array.isArray(corners) && corners.length === 0) return null;
+  if (corners === SPLINE_NO_CORNER) return null;
+  const refusal = typeof corners === 'string' ? corners : null;
+  const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
+  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 8 ? Number(t) : null);
+  const showLen = (v: number) => formatLength(v, units);
+  const run = () => {
+    const before = useStore.getState().doc;
+    const f = { count: count ?? 1, kerf, depth, stops };
+    const plan = splinePlan(before, ids, f);
+    const r = splineMiters(ids, f);
+    setError(r);
+    setNote(r === null && typeof plan !== 'string' && useStore.getState().doc !== before ? splinedNote(plan.corners, plan.perCorner) : null);
+  };
+  return (
+    <>
+      <h3>{SPLINE_HEADING}</h3>
+      {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{splineCornersLine((corners as unknown[]).length)}</p>}
+      <div className="field-grid field-grid-2">
+        <AutoField label={SPLINE_FIELD_COUNT} value={count} show={String} parse={parseCount} error={SPLINE_COUNT}
+          onCommit={(n) => { setCount(n); clear(); }} onErrorChange={flag(0)} />
+        <AutoField label={SPLINE_FIELD_KERF} value={kerf} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
+          onCommit={(n) => { setKerf(n); clear(); }} onErrorChange={flag(1)} />
+      </div>
+      <div className="field-grid field-grid-2">
+        <AutoField label={SPLINE_FIELD_DEPTH} value={depth} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
+          onCommit={(n) => { setDepth(n); clear(); }} onErrorChange={flag(2)} />
+      </div>
+      <div className="field-grid field-grid-2">
+        <AutoField label={SPLINE_FIELD_STOP_FIRST} value={stops[0]} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
+          onCommit={(n) => { setStops([n, stops[1]]); clear(); }} onErrorChange={flag(3)} />
+        <AutoField label={SPLINE_FIELD_STOP_SECOND} value={stops[1]} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
+          onCommit={(n) => { setStops([stops[0], n]); clear(); }} onErrorChange={flag(4)} />
+      </div>
+      <p className="field-note">{SPLINE_STOPS_NOTE}</p>
+      <button className="add-cut" disabled={refusal !== null || bad.some(Boolean)} onClick={run}>{SPLINE_BUTTON}</button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {note && <p className="link-note">{note}</p>}
+    </>
+  );
+}
+
+/**
+ * The single-part Miter slots list (spec §7.3, C6): one read-only row per slot (`miterSlotLine`) with Remove only (editing one
+ * side would break the pair silently). Not shown on a slot-free part.
+ */
+export function MiterSlotsPart({ board }: { board: Board }) {
+  const units = useStore((s) => s.doc.units);
+  const removeMiterSlot = useStore((s) => s.removeMiterSlot);
+  const list = miterSlotsOf(board);
+  if (list.length === 0) return null;
+  return (
+    <>
+      <h3>{MITER_SLOTS_HEADING}<span className="h3-count"> · {list.length}</span></h3>
+      {list.map((s) => {
+        const line = miterSlotLine(s, units);
+        return (
+          <div key={s.id} className="cut" role="group" aria-label={line}>
+            <p className="field-note">{line}</p>
+            <div className="row"><button onClick={() => removeMiterSlot(board.id, s.id)}>{MITER_SLOT_REMOVE}</button></div>
+          </div>
+        );
+      })}
+    </>
+  );
+}

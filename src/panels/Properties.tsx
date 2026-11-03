@@ -16,6 +16,7 @@ import { RectTenons } from './RectTenons';
 import { Lean } from './Lean';
 import { BoxJointOverlapNotes, BoxJointsSection } from './BoxJoints';
 import { DovetailsPart, DovetailsSection } from './Dovetails';
+import { MiterSlotsPart, SplineMiters } from './SplineMiters';
 import { CamJointReadout, CamJointSection } from './CamJoint';
 import { StretcherReadout, StretcherSection } from './Stretcher';
 import type { AddedStretcher } from './Stretcher';
@@ -556,6 +557,8 @@ function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdd
       {boards.length >= 2 && <BoxJointsSection ids={selectedIds} />}
       {/* Dovetails spec §4: beside Box joints, two or more parts. */}
       {boards.length >= 2 && <DovetailsSection ids={selectedIds} />}
+      {/* Splined miters spec §7.2: beside Dovetails; renders nothing without a mitered corner. */}
+      {boards.length >= 2 && <SplineMiters ids={selectedIds} />}
       {/* Cam-and-bolt joint spec §4: exactly two parts. */}
       {boards.length === 2 && <CamJointSection ids={[boards[0]!.id, boards[1]!.id]} />}
       <Banding boards={boards} onNewBandType={onNewBandType} />
@@ -848,6 +851,7 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
       <RoundTenons board={board} />
       <RectTenons board={board} />
       <DovetailsPart board={board} />
+      <MiterSlotsPart board={board} />
       <StretcherReadout board={board} notes={addedNotes} />
       <ApronReadout board={board} notes={apronNotes} />
       <CamJointReadout board={board} />

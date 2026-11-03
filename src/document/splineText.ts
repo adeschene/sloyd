@@ -96,3 +96,21 @@ export const splineLinkSplit = (names: readonly string[]) =>
 /** The success note (spec §7.3): `Splined N corners, M slots each`. */
 export const splinedNote = (corners: number, perCorner: number) =>
   `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'}, ${perCorner} ${perCorner === 1 ? 'slot' : 'slots'} each`;
+
+/*
+ * ---- The Spline the miters panel (spec §7.2, §7.3; Task 8). Copy draft, copy review owed. ----
+ */
+export const SPLINE_HEADING = 'Spline the miters';
+export const SPLINE_BUTTON = 'Spline the miters';
+export const splineCornersLine = (n: number) => `${n} mitered ${n === 1 ? 'corner' : 'corners'}`;
+export const SPLINE_FIELD_COUNT = 'Count';
+export const SPLINE_FIELD_KERF = 'Kerf';
+export const SPLINE_FIELD_DEPTH = 'Depth';
+export const SPLINE_FIELD_STOP_FIRST = 'Stop at the long point';
+export const SPLINE_FIELD_STOP_SECOND = 'Stop at the other end';
+export const SPLINE_PLACEHOLDER = 'Auto';
+export const SPLINE_STOPS_NOTE = 'On a case miter: the lower end, then the upper.';
+export const SPLINE_PARSE_LENGTH = 'Enter a length more than zero.';
+/** The single-part slot list's heading and its Remove button. */
+export const MITER_SLOTS_HEADING = 'Miter slots';
+export const MITER_SLOT_REMOVE = 'Remove';
