@@ -2711,7 +2711,7 @@ export const useStore = create<StoreState>((set, get) => {
         ...(m.through ? { through: true as const } : m.depth !== undefined ? { depth: m.depth } : {}) };
       const trial = withMortises(board, [...mortisesOf(board), added]);
       const fault = mortiseFaults(trial, added, doc0.bandTypes)[0];
-      if (fault) return mortiseFaultText(fault);
+      if (fault) return mortiseFaultText(fault, trial, added);
       const rect = rectTenonHit(board, trial, MORTISE_MEETS_RECT);
       if (rect) return rect;
       const zone = holesZoneRefusal(doc0, board, [], [added]);
@@ -2760,7 +2760,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (sameMortise(cur, next)) return null; // a no-op edit pushes no undo entry (invariant 4)
       const trial = withMortises(board, mortisesOf(board).map((x) => (x.id === mortiseId ? next : x)));
       const fault = addedMortiseFaults(board, trial, mortiseId, doc0.bandTypes)[0];
-      if (fault) return mortiseFaultText(fault);
+      if (fault) return mortiseFaultText(fault, trial, next);
       const rect = rectTenonHit(board, trial, MORTISE_MEETS_RECT);
       if (rect) return rect;
       // Differential (inv 67): a mortise a later dovetail or box-joint edit left in a zone stays editable there; refused only

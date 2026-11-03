@@ -13,7 +13,7 @@ import { displayNames, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import {
   MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
-  mortiseFitMirrored, mortiseFitTooSteep, rectTenonFaultWords,
+  mortiseFitHaunchAcross, mortiseFitMirrored, mortiseFitTooSteep, rectTenonFaultWords,
 } from './rectTenonText';
 
 /**
@@ -206,7 +206,12 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   const [tw, tt] = [twistOf(byWidth), twistOf(byThickness)];
   const useTurned = Number.isFinite(tt) && !(tw <= tt);
   const thru = useTurned ? byThickness : byWidth;
-  if (thru === null) return mortiseFitTooSteep(nameOf(receiver));
+  if (thru === null) {
+    // Copy review fu 756 F: a null with the haunch but not without it is the haunch pairing (the width edge across the face: an
+    // infinite twist); the tilt bound does not read the haunch, so a null without it is the real tilt-bound refusal.
+    if (w.haunch && mortiseFor(receiver, entry, { ...w, haunch: undefined, through: true }) !== null) return mortiseFitHaunchAcross(nameOf(part), nameOf(receiver));
+    return mortiseFitTooSteep(nameOf(receiver));
+  }
   const pairing = useTurned ? turned : w;
   // Through or blind from the tenon's length `L` against the receiver's through depth `D` and the clearance `c` (spec §6.2).
   const L = t.length;
@@ -228,7 +233,7 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   const row: Mortise = { ...m, id: TRIAL };
   const trial = withMortises(receiver, [...mortisesOf(receiver), row]);
   const faults = mortiseFaults(trial, row, doc.bandTypes);
-  if (faults.length > 0) return mortiseFaultText(faults[0]!);
+  if (faults.length > 0) return mortiseFaultText(faults[0]!, trial, row);
   if (!seatedInMortise(part, t, trial, row, doc.bandTypes)) return MORTISE_FIT_INTERNAL;
 
   const key = storageKey(doc, receiver.id);

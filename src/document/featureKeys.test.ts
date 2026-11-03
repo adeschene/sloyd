@@ -424,3 +424,12 @@ describe('partFeatures: rectangular tenons and mortises (apron tenons spec §5.3
     expect(key().endsWith(FAULT_SUFFIX)).toBe(true);
   });
 });
+
+
+describe('partFeatures: the stepped mortise key line reads the world (copy review fu 756 wiring)', () => {
+  it('an upright leg: the slot is at the top end', () => {
+    const m = { id: 'm', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'max' as const, station: 1.375, acrossFrom: 'min' as const, inset: 0.75, long: 1, short: 0.25, depth: 0.625, haunchSide: 'min' as const, haunchLong: 0.75, haunchDepth: 0.4375 };
+    const leg = createBoard({ id: 'l', name: 'Leg', posture: 'upright', length: 16, width: 1.5, thickness: 1.5, mortises: [m] });
+    expect(texts(leg).join('\n')).toMatch(/haunch slot at the top end, 7\/16" deep/);
+  });
+});

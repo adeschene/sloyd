@@ -1,6 +1,8 @@
 import { createBoard } from './document';
 import type { AngleCut, Mortise, RectTenon } from './types';
-import { rectTenonLine, mortiseLine, mortiseText } from './rectTenonText';
+import { rectTenonLine, mortiseLine, mortiseText, mortiseFaultText, rectTenonFaultText, haunchOption, TENON_FIELDS } from './rectTenonText';
+import { buildCutList, createDocument } from './document';
+import type { FlatDocument } from './document';
 import { IMPERIAL } from '../units/length';
 
 const METRIC = { display: 'metric-mm' as const, precision: 16 };
@@ -52,7 +54,7 @@ describe('the wedge kerf words (through-tenons spec §7.3)', () => {
   });
   it('a wedges fault has its own words', () => {
     const bad = { ...wedged, wedgeDepth: 2 };
-    expect(rectTenonLine(apron({ rectTenons: [bad] }), bad, IMPERIAL)).toMatch(/check: The wedge kerfs must be 1 to 3/);
+    expect(rectTenonLine(apron({ rectTenons: [bad] }), bad, IMPERIAL)).toMatch(/check: The wedge kerfs don't fit: use 1 to 3/);
   });
 });
 
@@ -82,38 +84,121 @@ describe('the mortise line (apron tenons spec §5.3)', () => {
   });
 });
 
-describe('the haunch words (through-tenons spec §7.3)', () => {
+describe('the haunch words (through-tenons spec §7.3; copy review fu 756 A)', () => {
   const haunched: RectTenon = { ...tenon, length: 1.5, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.375 };
-  it('to the edge', () => {
+  // A flat apron's width is horizontal: the face words stay.
+  it('to the edge (a flat part: the face words)', () => {
     expect(rectTenonLine(apron({ rectTenons: [haunched] }), haunched, IMPERIAL))
-      .toBe('Tenon 1/4" × 2-1/4", 1-1/2" long — length includes it, haunched 3/8" long to the width max side');
+      .toBe('Tenon 1/4" × 2-1/4", 1-1/2" long — length includes it, with a 3/8" haunch to the width max side');
   });
-  it('stopping short of the edge', () => {
+  it('stopping short of the edge (a flat part)', () => {
     const t = { ...haunched, haunchFrom: 'min' as const, haunchInset: 0.25 };
     expect(rectTenonLine(apron({ rectTenons: [t] }), t, IMPERIAL))
-      .toBe('Tenon 1/4" × 2-1/4", 1-1/2" long — length includes it, haunched 3/8" long, stopping 1/4" short of the width min side');
+      .toBe('Tenon 1/4" × 2-1/4", 1-1/2" long — length includes it, with a 3/8" haunch stopping 1/4" short of the width min side');
+  });
+  it('an on-edge part (width runs up): the top edge and the bottom edge', () => {
+    const up = apron({ posture: 'on-edge', rectTenons: [haunched] });
+    expect(rectTenonLine(up, haunched, IMPERIAL))
+      .toBe('Tenon 1/4" × 2-1/4", 1-1/2" long — length includes it, with a 3/8" haunch to the top edge');
+    const t = { ...haunched, haunchFrom: 'min' as const, haunchInset: 0.25 };
+    expect(rectTenonLine(apron({ posture: 'on-edge', rectTenons: [t] }), t, IMPERIAL))
+      .toBe('Tenon 1/4" × 2-1/4", 1-1/2" long — length includes it, with a 3/8" haunch stopping 1/4" short of the bottom edge');
+    const m = { ...haunched, haunchInset: 0.25 };
+    expect(rectTenonLine(apron({ posture: 'on-edge', rectTenons: [m] }), m, IMPERIAL)).toMatch(/with a 3\/8" haunch stopping 1\/4" short of the top edge$/);
   });
   it('metric prints whole millimetres', () => {
     const t = { ...haunched, haunchInset: 0.25 };
     expect(rectTenonLine(apron({ rectTenons: [t] }), t, METRIC))
-      .toBe('Tenon 6 mm × 57 mm, 38 mm long — length includes it, haunched 10 mm long, stopping 6 mm short of the width max side');
+      .toBe('Tenon 6 mm × 57 mm, 38 mm long — length includes it, with a 10 mm haunch stopping 6 mm short of the width max side');
   });
   it('a haunch-free line is unchanged byte for byte', () => {
     expect(rectTenonLine(apron({ rectTenons: [tenon] }), tenon, IMPERIAL)).toBe('Tenon 1/4" × 2-1/4", 9/16" long — length includes it');
   });
   it('a haunch fault has its own words', () => {
     const bad = { ...haunched, haunchLength: 2 };
-    expect(rectTenonLine(apron({ rectTenons: [bad] }), bad, IMPERIAL)).toMatch(/check: The haunch must be shorter than the tenon/);
+    expect(rectTenonLine(apron({ rectTenons: [bad] }), bad, IMPERIAL)).toMatch(/check: The haunch doesn't fit: it must be shorter than the tenon/);
+  });
+  it('G and H: the wedge and haunch fault sentences, verbatim', () => {
+    expect(rectTenonFaultText('wedges')).toBe("The wedge kerfs don't fit: use 1 to 3, each shallower than the tenon, with wood between them and at both edges.");
+    expect(rectTenonFaultText('haunch')).toBe("The haunch doesn't fit: it must be shorter than the tenon, have some width beside it, and stay inside the part.");
+  });
+  it('C: the Haunch select options use the same rule', () => {
+    const up = apron({ posture: 'on-edge' });
+    expect(haunchOption('max', up)).toBe('Toward the top edge');
+    expect(haunchOption('min', up)).toBe('Toward the bottom edge');
+    expect(haunchOption('max', apron())).toBe('Toward the width max side');
+    expect(haunchOption('min')).toBe('Toward the width min side');
+  });
+  it('I: the stops-short label says by how much', () => {
+    expect(TENON_FIELDS.haunchInset).toBe('Tenon haunch stops short by');
   });
 });
 
-describe('mortiseText: a stepped mortise (haunched tenons spec §7.3)', () => {
-  it('adds how far, toward which end and how deep the step runs; a step-free line is unchanged', () => {
+describe('mortiseText: a stepped mortise (haunched tenons spec §7.3; copy review fu 756 B)', () => {
+  const slot = { haunchLong: 0.75, haunchDepth: 0.4375 };
+  it('adds the slot clause: how far, at which end, how deep; a step-free line is unchanged', () => {
     // alongFrom max: long runs toward length min, so the `min` side steps toward the length max end.
-    expect(mortiseText({ ...mortise, haunchSide: 'min', haunchLong: 0.75, haunchDepth: 0.4375 }, IMPERIAL)).toBe(
-      'Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 1-3/8" from the length max end and 3/4" in from the thickness min side, stepped 3/4" more at the length max end, 7/16" deep');
-    expect(mortiseText({ ...mortise, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.4375 }, IMPERIAL)).toMatch(/, stepped 3\/4" more at the length min end, 7\/16" deep$/);
+    expect(mortiseText({ ...mortise, haunchSide: 'min', ...slot }, IMPERIAL)).toBe(
+      'Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 1-3/8" from the length max end and 3/4" in from the thickness min side, with a 3/4" haunch slot at the length max end, 7/16" deep');
+    expect(mortiseText({ ...mortise, haunchSide: 'max', ...slot }, IMPERIAL)).toMatch(/, with a 3\/4" haunch slot at the length min end, 7\/16" deep$/);
     expect(mortiseText(mortise, IMPERIAL)).toBe('Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 1-3/8" from the length max end and 3/4" in from the thickness min side');
   });
+  it('an upright part: the top end and the bottom end (world), flat: the face words', () => {
+    const up = leg({ posture: 'upright', mortises: [mortise] });
+    expect(mortiseText({ ...mortise, haunchSide: 'min', ...slot }, IMPERIAL, up)).toMatch(/, with a 3\/4" haunch slot at the top end, 7\/16" deep$/);
+    expect(mortiseText({ ...mortise, haunchSide: 'max', ...slot }, IMPERIAL, up)).toMatch(/, with a 3\/4" haunch slot at the bottom end, 7\/16" deep$/);
+    expect(mortiseText({ ...mortise, haunchSide: 'min', ...slot }, IMPERIAL, leg({ posture: 'flat' }))).toMatch(/slot at the length max end, /);
+  });
+  it('a size-faulted step (as deep as its mortise) prints no slot clause', () => {
+    const up = leg({ posture: 'upright' });
+    const bad = { ...mortise, haunchSide: 'min' as const, haunchLong: 0.75, haunchDepth: 0.625 };
+    expect(mortiseText(bad, IMPERIAL, up)).not.toMatch(/haunch slot/);
+    expect(mortiseText({ ...bad, haunchDepth: 0.4375 }, IMPERIAL, up)).toMatch(/haunch slot/);
+  });
+  it('E: a step that is too deep says so; any other size fault keeps the old sentence', () => {
+    const up = leg({ posture: 'upright' });
+    const deep = { ...mortise, haunchSide: 'min' as const, haunchLong: 0.75, haunchDepth: 0.625 };
+    expect(mortiseFaultText('size', up, deep)).toBe('The haunch slot must be shallower than the mortise.');
+    expect(mortiseFaultText('size', up, { ...deep, long: 0 })).toBe('A mortise needs a size and a depth more than zero.');
+    expect(mortiseFaultText('size')).toBe('A mortise needs a size and a depth more than zero.');
+    expect(mortiseFaultText('size', up, mortise)).toBe('A mortise needs a size and a depth more than zero.');
+    expect(mortiseLine(leg({ posture: 'upright', mortises: [deep] }), deep, IMPERIAL, [])).toMatch(/— check: The haunch slot must be shallower than the mortise\.$/);
+  });
 });
 
+
+
+describe('the cut list says top / bottom only when every member of the row agrees (copy review fu 756, the user\'s ruling)', () => {
+  const setups = (boards: ReturnType<typeof createBoard>[]) => {
+    const list = buildCutList({ ...createDocument('T'), boards } as FlatDocument);
+    const rows = list.groups.flatMap((g) => g.rows);
+    return { rows, lines: rows.flatMap((r) => r.setup) };
+  };
+  const haunched: RectTenon = { ...tenon, length: 1.5, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.375 };
+  const mk = (id: string, posture: 'on-edge' | 'flat') => apron({ id, name: id, posture, rectTenons: [haunched] });
+  it('one on-edge, one flat: ONE row, face words, in both member orders', () => {
+    for (const order of [['x', 'y'], ['y', 'x']]) {
+      const boards = order.map((id) => mk(id, id === 'x' ? 'on-edge' : 'flat'));
+      const { rows, lines } = setups(boards);
+      expect(rows).toHaveLength(1);
+      expect(lines.find((l) => l.startsWith('Tenon'))).toMatch(/haunch to the width max side$/);
+    }
+  });
+  it('two on-edge: top edge', () => {
+    const { rows, lines } = setups([mk('x', 'on-edge'), mk('y', 'on-edge')]);
+    expect(rows).toHaveLength(1);
+    expect(lines.find((l) => l.startsWith('Tenon'))).toMatch(/haunch to the top edge$/);
+  });
+  const slot = { haunchSide: 'min' as const, haunchLong: 0.75, haunchDepth: 0.4375 };
+  const mleg = (id: string, posture: 'upright' | 'flat') => leg({ id, name: id, posture, mortises: [{ ...mortise, ...slot }] });
+  it('a stepped mortise: both upright says top end; one upright, one flat says face words (both orders)', () => {
+    const both = setups([mleg('x', 'upright'), mleg('y', 'upright')]);
+    expect(both.rows).toHaveLength(1);
+    expect(both.lines.find((l) => l.startsWith('Mortise'))).toMatch(/slot at the top end, /);
+    for (const order of [['x', 'y'], ['y', 'x']]) {
+      const { rows, lines } = setups(order.map((id) => mleg(id, id === 'x' ? 'upright' : 'flat')));
+      expect(rows).toHaveLength(1);
+      expect(lines.find((l) => l.startsWith('Mortise'))).toMatch(/slot at the length max end, /);
+    }
+  });
+});

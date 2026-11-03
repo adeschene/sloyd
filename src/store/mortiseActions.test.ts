@@ -246,7 +246,9 @@ describe('a stepped mortise (haunched tenons spec §4.3, §6.1): a hand edit kee
   it('a Depth edit that leaves no room for the step (the step as deep as the mortise) is refused: it ADDS a fault', () => {
     setup(docOf(post({ mortises: [stored(step)] })));
     const before = structuredClone(s().doc);
-    expect(s().updateMortise('p', 'm', { ...E, depth: 0.5 })).not.toBeNull();
+    // Copy review fu 756 E: the refusal carries the step's own sentence (the wiring passes the trial board and mortise).
+    // `addMortise` takes no step key (MortiseInput), so its `mortiseFaultText(fault, trial, added)` can never reach this sentence.
+    expect(s().updateMortise('p', 'm', { ...E, depth: 0.5 })).toBe('The haunch slot must be shallower than the mortise.');
     expect(s().doc).toEqual(before);
     expect(s().past.length).toBe(0);
   });

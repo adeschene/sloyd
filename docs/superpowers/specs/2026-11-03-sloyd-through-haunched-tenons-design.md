@@ -425,6 +425,10 @@ decided, why, and what it costs if wrong.
   mutatable (the cut-reach clause covers every fixture), so it stands as a backstop; an END-FACE stepped mortise may be carried or refused
   depending on `eF` rounding (fixture itself faulted; reachability unconfirmed): fu 764. *Cost if wrong:* a level that could have carried a
   mortise near an end is refused, or the reverse on one end-face fixture.
+- **TT-R18 (copy review fu 756): A–I approved by the user** (2026-11-03). Words only, no schema change and no decision changed: the haunch
+  clause (`with a <len> haunch to the top edge`), the slot clause (`with a … haunch slot at the top end, … deep`, before `, tilted`), the Haunch
+  select's top / bottom edge, Level the ends' `levelCutsStep`, the step-alone `size` sentence, `mortiseFitHaunchAcross`, the wedge and haunch
+  fault sentences, and `Tenon haunch stops short by`. Supersedes the "stepped … more at" and `haunched … long` wording described below.
 - **Differences, not rulings.** The Haunch select's side options read `Toward <the width face on min | max>` (copy review, fu 756); Mortise to
   fit's blind mortises are now stored in canonical key order (values unchanged; a scope extension, defensible); the strip's corners are not
   snap points (fu 762); `haunch.end` is a key on `MortiseShape` (the trimmed step's end), not a stored field.

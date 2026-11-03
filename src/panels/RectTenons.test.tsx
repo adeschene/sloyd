@@ -505,7 +505,7 @@ describe('Haunch (haunched tenons spec §6.1)', () => {
     expect(within(form).queryByLabelText('Tenon haunch length')).toBeNull();
     await user.selectOptions(select, 'max');
     expect(within(form).getByLabelText('Tenon haunch length')).toHaveValue('5/16"');
-    expect(within(form).getByLabelText('Tenon haunch stops short')).toHaveValue('0"');
+    expect(within(form).getByLabelText('Tenon haunch stops short by')).toHaveValue('0"');
     await user.click(within(form).getByRole('button', { name: 'Add tenon' }));
     const t = rectTenonsOf(stored())[0]!;
     expect([t.haunchFrom, t.haunchInset, t.haunchLength]).toEqual(['max', 0, 0.3125]);
@@ -522,7 +522,7 @@ describe('Haunch (haunched tenons spec §6.1)', () => {
     open(createBoard({ id: 'e', name: 'Apron', posture: 'on-edge', length: 14, width: 3, thickness: 0.75 }));
     await type(user, within(group('Add tenon')).getByLabelText('Offset toward the width max side'), '1/4');
     // The same offset, but the width runs vertically: the first side is the top one, not the larger shoulder's.
-    expect(haunchOptions(within(group('Add tenon')).getByLabelText('Tenon haunch'))[1]).toBe('Toward the width max side');
+    expect(haunchOptions(within(group('Add tenon')).getByLabelText('Tenon haunch'))).toEqual(['None', 'Toward the top edge', 'Toward the bottom edge']);
   });
 
   it('a stored haunched tenon: editing another field keeps the haunch; None removes all three keys in one undo entry', async () => {
@@ -532,7 +532,7 @@ describe('Haunch (haunched tenons spec §6.1)', () => {
     const row = () => group('Tenon at the length min end');
     expect(within(row()).getByLabelText('Tenon haunch')).toHaveValue('max');
     expect(within(row()).getByLabelText('Tenon haunch length')).toHaveValue('1/2"');
-    await type(user, within(row()).getByLabelText('Tenon haunch stops short'), '1/8');
+    await type(user, within(row()).getByLabelText('Tenon haunch stops short by'), '1/8');
     expect(rectTenonsOf(stored())[0]!.haunchInset).toBe(0.125);
     await type(user, within(row()).getByLabelText('Tenon thickness'), '3/8');
     expect(keys(rectTenonsOf(stored())[0]!)).toEqual(['haunchFrom', 'haunchInset', 'haunchLength']);
@@ -546,14 +546,14 @@ describe('Haunch (haunched tenons spec §6.1)', () => {
     const user = userEvent.setup();
     open(part({ length: 20, width: 3, rectTenons: [{ ...tenon, length: 1, haunchFrom: 'max', haunchInset: 0.125, haunchLength: 0.5 }] }));
     const row = group('Tenon at the length min end');
-    await type(user, within(row).getByLabelText('Tenon haunch stops short'), '0');
+    await type(user, within(row).getByLabelText('Tenon haunch stops short by'), '0');
     expect(within(row).queryByRole('alert')).toBeNull();
     expect(rectTenonsOf(stored())[0]!.haunchInset).toBe(0);
     cleanup();
     open(rail());
     const form = group('Add tenon');
     await user.selectOptions(within(form).getByLabelText('Tenon haunch'), 'max');
-    await type(user, within(form).getByLabelText('Tenon haunch stops short'), '0');
+    await type(user, within(form).getByLabelText('Tenon haunch stops short by'), '0');
     expect(within(form).queryByRole('alert')).toBeNull();
     expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeEnabled();
   });
@@ -590,10 +590,31 @@ describe('Haunch (haunched tenons spec §6.1)', () => {
   it('a stepped mortise shows its step in the bench line, read-only (no haunch control); the controls are locked while exploded', () => {
     const b = part({ length: 20, width: 3, mortises: [{ ...mortise, haunchSide: 'max', haunchLong: 0.5, haunchDepth: 0.25 }] });
     open(b);
-    expect(screen.getByText(/stepped 1\/2" more at the .* 1\/4" deep/)).toBeInTheDocument();
+    expect(screen.getByText(/with a 1\/2" haunch slot at the .*, 1\/4" deep/)).toBeInTheDocument();
     expect(within(group('Mortise 1')).queryByLabelText(/haunch/i)).toBeNull();
     act(() => useStore.getState().setExplode(1));
     expect(within(group('Add tenon')).getByLabelText('Tenon haunch')).toBeDisabled();
     act(() => useStore.getState().setExplode(0));
+  });
+});
+
+
+describe('copy review fu 756: the panel passes the world to the words', () => {
+  it('the Mortise to fit readout reads the slot at the top end for an upright receiver', () => {
+    openAll([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), doorRail()], 'r');
+    act(() => { expect(useStore.getState().addRectTenon('r', 'max', F)).toBeNull(); });
+    act(() => {
+      const d = useStore.getState().doc;
+      const hauncher = (b: Board): Board => ({ ...b, rectTenons: rectTenonsOf(b).map((t) => ({ ...t, haunchFrom: 'max' as const, haunchInset: 0, haunchLength: 0.25 })) });
+      useStore.getState().replaceDocument({ ...d, boards: d.boards.map((b) => (b.id === 'r' ? hauncher(b as Board) : b)) });
+      useStore.getState().selectBoard('r');
+    });
+    const row = group('Tenon at the length max end');
+    expect(within(row).getByText(/haunch slot at the (top|bottom) end, /)).toBeInTheDocument();
+    expect(within(row).getByText(/haunch slot at the top end, /)).toBeInTheDocument();
+  });
+  it('a kept stepped-mortise fault is noted with the step sentence', () => {
+    open(part({ mortises: [{ ...mortise, haunchSide: 'min', haunchLong: 0.75, haunchDepth: 0.75 }] }));
+    expect(within(group('Mortise 1')).getByRole('status')).toHaveTextContent('The haunch slot must be shallower than the mortise.');
   });
 });

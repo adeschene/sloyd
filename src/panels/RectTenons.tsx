@@ -150,7 +150,7 @@ function TenonFields({ board, draft, units, commitUnchanged, onCommit, onErrorCh
             onRefused?.(r ?? null);
           }}>
           <option value="">{HAUNCH_NONE}</option>
-          {[first, first === 'min' ? 'max' : 'min'].map((s) => <option key={s} value={s}>{haunchOption(s as CutFrom)}</option>)}
+          {[first, first === 'min' ? 'max' : 'min'].map((s) => <option key={s} value={s}>{haunchOption(s as CutFrom, board)}</option>)}
         </select>
       </div>
       {draft.haunchFrom !== undefined && field('haunchLength', TF.haunchLength)}
@@ -185,7 +185,7 @@ function StoredTenon({ board, tenon, relation, onRefused }: { board: Board; teno
     }
     if (typeof check === 'string') return { ready: false, text: check };
     const name = displayNames(doc).get(check.receiverId) ?? check.receiverId;
-    return { ready: true, text: mortiseFitText(check, name, doc.units) };
+    return { ready: true, text: mortiseFitText(check, name, doc.units, worldParts(doc).find((b) => b.id === check.receiverId)) };
   }, [doc, board.id, tenon.id, mortiseToFitCheck]);
   return (
     <div className="cut" role="group" aria-label={`Tenon at the length ${tenon.end} end`}>
@@ -265,7 +265,7 @@ function StoredMortise({ board, mortise, index, onRefused }: { board: Board; mor
   return (
     <div className="cut" role="group" aria-label={`Mortise ${index + 1}`}>
       <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
-      {kept.length > 0 && <p className="field-note" role="status">{mortiseKept(kept)}</p>}
+      {kept.length > 0 && <p className="field-note" role="status">{mortiseKept(kept, { board, mortise })}</p>}
       <div className="field-grid field-grid-2">
         <DimensionField label={MF.station} value={station} min={0} units={units} onCommit={(v) => attempt({ station: v })} />
         <DimensionField label={MF.inset} value={inset} min={0} units={units} onCommit={(v) => attempt({ inset: v })} />

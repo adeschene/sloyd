@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { isLevelled, levelCutOf, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
+import { isLevelled, levelCutOf, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, levelCutsStep, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
 import { levelEndHoles, levelEndMortises, rebaseMortises, storableMortise, storableRow } from './holeRebase';
 import { mortiseFrame, stepCentre } from './mortises';
 import { holeInstances } from './holes';
@@ -712,17 +712,26 @@ describe('mortises are carried as hole rows are (apron tenons spec §6, the cont
       expect(Object.keys(m)).toEqual(Object.keys(stepped(8)));
     });
 
+    it('D: the step refusal names the haunch slot and the end; its words are verbatim, and a mortise cut away keeps the old sentence', () => {
+      expect(levelCutsStep('the top')).toBe('Levelling the ends would cut into a haunch slot at the top — level the legs before adding haunched aprons.');
+      expect(levelCutsStep('the length max end')).toBe('Levelling the ends would cut into a haunch slot at the length max end — level the legs before adding haunched aprons.');
+      expect(levelPlan(withMortise(stepped(15.5)), IN)).not.toBe(LEVEL_CUTS_MORTISE);
+      // A plain mortise the new foot cuts away is still the old sentence.
+      const lv = squareStoolLegs()[0]!;
+      expect(levelPlan({ ...lv, lean: { ...lv.lean!, x: lv.lean!.x * 0.5 }, mortises: [{ ...MS[0]!, station: 0.25, long: 0.25 }] }, IN)).toBe(LEVEL_CUTS_MORTISE);
+    });
+
     it('a step that leaves through the top end refuses (it would not leave through the new one); so does one the new end cut would reach', () => {
       // 1-1/2" more past the long end: the main prism ends inside the part, the step runs out through the 17-1/8" top.
-      expect(levelPlan(withMortise(stepped(15.5, { haunchLong: 1.5 })), IN)).toBe(LEVEL_CUTS_MORTISE);
+      expect(levelPlan(withMortise(stepped(15.5, { haunchLong: 1.5 })), IN)).toBe(levelCutsStep('the top'));
       // Stopping 3/8" short of the old top: the grown top's cut (up to 0.51" deep) would take it.
-      expect(levelPlan(withMortise(stepped(15.5)), IN)).toBe(LEVEL_CUTS_MORTISE);
+      expect(levelPlan(withMortise(stepped(15.5)), IN)).toBe(levelCutsStep('the top'));
       // The same step toward the FOOT end (min) at the bottom refuses likewise.
-      expect(levelPlan(withMortise(stepped(1.5, { haunchSide: 'min', haunchLong: 0.5 })), IN)).toBe(LEVEL_CUTS_MORTISE);
+      expect(levelPlan(withMortise(stepped(1.5, { haunchSide: 'min', haunchLong: 0.5 })), IN)).toBe(levelCutsStep('the bottom'));
       // Re-leaned much further the top grows by more than its cut is deep, so the cut alone would not take a step that left through
       // the OLD top: it refuses anyway (it no longer leaves through the new end).
       const far = (m: Mortise): Board => { const b = withMortise(m); return { ...b, lean: { ...b.lean!, x: b.lean!.x * 4 } }; };
-      expect(levelPlan(far(stepped(15.5, { haunchLong: 1.5 })), IN)).toBe(LEVEL_CUTS_MORTISE);
+      expect(levelPlan(far(stepped(15.5, { haunchLong: 1.5 })), IN)).toBe(levelCutsStep('the top'));
       // The step pointing the other way, clear of the top, is carried.
       expect(typeof levelPlan(withMortise(stepped(15.5, { haunchSide: 'min' })), IN)).not.toBe('string');
     });
