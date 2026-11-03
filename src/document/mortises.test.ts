@@ -9,7 +9,7 @@ import { resizeEnd } from './resizeEnd';
 import { axisDimensions, endFacing, toWorldOffset } from './geometry';
 import { mortiseShapes, mortiseLines } from './mortises';
 import { DIMENSION_ORDER } from './geometry';
-import { MORTISE_FIELDS, isThrough, mortiseDepth, addedMortiseFaults, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises } from './mortises';
+import { MORTISE_FIELDS, isThrough, mortiseDepth, addedMortiseFaults, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises, hasStep, stepCentre } from './mortises';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 const m1: Mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1 };
@@ -17,7 +17,7 @@ const m2: Mortise = { ...m1, id: 'm2', tiltAlong: 0.25, tiltAcross: -0.5, twist:
 
 describe('mortises: the stored form (apron tenons spec §3.3)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(MORTISE_FIELDS).sort()).toEqual(['along', 'alongFrom', 'acrossFrom', 'depth', 'face', 'from', 'inset', 'long', 'short', 'station', 'through', 'tiltAcross', 'tiltAlong', 'twist'].sort());
+    expect(Object.keys(MORTISE_FIELDS).sort()).toEqual(['along', 'alongFrom', 'acrossFrom', 'depth', 'face', 'from', 'inset', 'long', 'short', 'station', 'through', 'haunchSide', 'haunchLong', 'haunchDepth', 'tiltAcross', 'tiltAlong', 'twist'].sort());
   });
   it('a part with no key reads as none; withMortises(b, []) has no key', () => {
     const b = createBoard({ name: 'Leg' });
@@ -488,5 +488,59 @@ describe('a through mortise\'s exit and faults (through-tenons spec §4.1, §7.1
     expect(mortiseShapes(bb)[0]!.through).toBe(false);
     expect(lb.exit).toEqual([]);
     expect(lb.bottom).toHaveLength(4);
+  });
+});
+
+describe('stepped mortises (through-tenons spec §4.3, schema 38)', () => {
+  const step: Mortise = { ...tw, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.5 };
+  it('the old string is unchanged for a step-free entry; each step key is appended by name only when present', () => {
+    expect(mortiseValues(m1)).toBe('width|min|length|max|3|min|0.5|2|0.25|1|undefined|undefined|undefined');
+    expect(mortiseValues({ ...m1, haunchSide: 'min', haunchLong: 0.5, haunchDepth: 0.25 })).toBe('width|min|length|max|3|min|0.5|2|0.25|1|undefined|undefined|undefined|haunchSide=min|haunchLong=0.5|haunchDepth=0.25');
+    expect(mortiseValues({ ...m1, through: true, depth: undefined })).toContain('|through=true');
+  });
+  it('sameMortise tells apart every step field; the table lists all six new keys', () => {
+    const a = { ...m1, haunchSide: 'min' as const, haunchLong: 0.5, haunchDepth: 0.25 };
+    expect(sameMortise(m1, a)).toBe(false);
+    for (const patch of [{ haunchSide: 'max' }, { haunchLong: 0.75 }, { haunchDepth: 0.5 }]) expect(sameMortise(a, { ...a, ...patch } as Mortise), JSON.stringify(patch)).toBe(false);
+    expect(Object.keys(MORTISE_FIELDS)).toEqual(expect.arrayContaining(['haunchSide', 'haunchLong', 'haunchDepth']));
+  });
+  it('hasStep reads the group', () => {
+    expect(hasStep(m1)).toBe(false);
+    expect(hasStep(step)).toBe(true);
+    expect(stepCentre(post(), sq)).toBeNull();
+  });
+  it('stepCentre is the main centre moved (long + haunchLong)/2 along long and haunchDepth/2 along the axis', () => {
+    const b = post();
+    const m: Mortise = { ...sq, haunchSide: 'max', haunchLong: 1, haunchDepth: 0.5 };
+    const f = mortiseFrame(b, m);
+    expect(stepCentre(b, m)).toEqual([f.centre[0] + 1.5 * f.long[0], f.centre[1] + 1.5 * f.long[1], f.centre[2] + 1.5 * f.long[2] + 0.25]);
+    const lo = stepCentre(b, { ...m, haunchSide: 'min' })!;
+    expect(lo[0]).toBeCloseTo(f.centre[0] - 1.5 * f.long[0], 12);
+  });
+  it('mirror equivariance on chiralPart: the step centre reflects with the part, along every dimension (pins haunchSide)', () => {
+    const allMax: Mortise = { ...step, from: 'max', alongFrom: 'max', acrossFrom: 'max' };
+    for (const posture of POSTURES) {
+      const b = chiralPart(posture);
+      for (const m0 of [step, allMax]) for (const side of ['min', 'max'] as const) {
+        const m = { ...m0, haunchSide: side };
+        for (const d of DIMS) {
+          const i = DIMS.indexOf(d);
+          const c = stepCentre(b, m)!;
+          const want = [...c]; want[i] = b[d] - want[i]!;
+          const got = stepCentre(b, mirrorMortise(m, d))!;
+          for (let k = 0; k < 3; k += 1) expect(Math.abs(got[k]! - want[k]!), `${posture} ${m.from} ${side} ${d}`).toBeLessThan(1e-12);
+        }
+      }
+    }
+  });
+  it('mirrors keep the step numbers; lower is the exact inverse', () => {
+    for (const d of DIMS) {
+      const mm = mirrorMortise(step, d);
+      expect(mm.haunchLong, d).toBe(0.75);
+      expect(mm.haunchDepth, d).toBe(0.5);
+      expect(mirrorMortise(mm, d), d).toEqual(step);
+      const draft = { mortises: mirrorMortises([step], d) };
+      expect(lowerMortises([step], draft, d).mortises, d).toEqual([step]);
+    }
   });
 });

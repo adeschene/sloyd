@@ -15,23 +15,29 @@ import { tenonsOf, tenonZone } from './roundTenons';
  */
 export const MORTISE_FIELDS = {
   face: true, from: true, along: true, alongFrom: true, station: true, acrossFrom: true, inset: true,
-  long: true, short: true, depth: true, through: true, tiltAlong: true, tiltAcross: true, twist: true,
+  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true,
 } as const satisfies Record<Exclude<keyof Mortise, 'id'>, true>;
 
 const KEYS = Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[];
-/** Schema 37's positional form; `through` is appended BY NAME only when present (inv 40, the head precedent). */
-const BASE_KEYS = KEYS.filter((k) => k !== 'through');
+/** Schema 37's positional form; `through` and the haunch group are appended BY NAME only when present (inv 40, the head precedent). */
+const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth'] as const;
+const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One mortise's comparable values as a string, exact: `String()` round-trips a double, `-0` is told apart from 0, and an
  *  absent optional reads `undefined` (told apart from every number). */
 export function mortiseValues(m: Omit<Mortise, 'id'>): string {
   const text = (v: unknown) => (typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v));
-  return [...BASE_KEYS.map((k) => text(m[k])), ...(m.through ? [`through=${text(m.through)}`] : [])].join('|');
+  return [...BASE_KEYS.map((k) => text(m[k])), ...OPTIONAL_KEYS.filter((k) => (k === 'through' ? m.through : m[k] !== undefined)).map((k) => `${k}=${text(m[k])}`)].join('|');
 }
 
 /** Exact equality on every MORTISE_FIELDS field (stored values, invariant 18). */
 export function sameMortise(a: Omit<Mortise, 'id'>, b: Omit<Mortise, 'id'>): boolean {
   return mortiseValues(a) === mortiseValues(b);
+}
+
+/** Whether the mortise is stepped (schema 38; the group is all-or-none, so one key tells). */
+export function hasStep(m: Pick<Mortise, 'haunchSide'>): boolean {
+  return m.haunchSide !== undefined;
 }
 
 /** A copy that is not the same object, so no two parts ever hold one mortise. */
@@ -61,7 +67,8 @@ const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 
 /** A mortise reflected along dimension `d` (apron tenons spec §3.3, inv 44): the flag of `d`'s role flips (`from` if `d` is
  *  the face, `alongFrom` if it is `along`, else `acrossFrom`). Every number stays: the slopes and the twist are flag-relative.
- *  Its own inverse. */
+ *  `haunchSide` is flag-relative too and NEVER flips: a reflection maps the frame's `long` to the new frame's `long` (the σ argument
+ *  below), so the step stays at the same end; `stepCentre`'s mirror test pins it. Its own inverse. */
 export function mirrorMortise(m: Mortise, d: Dimension): Mortise {
   if (d === m.face) return { ...m, from: flip(m.from) };
   if (d === m.along) return { ...m, alongFrom: flip(m.alongFrom) };
@@ -181,6 +188,19 @@ export function mortiseFrame(b: Pick<Board, Dimension>, m: Mortise): MortiseFram
     return e;
   }) as MortiseFrame['bottom'];
   return { centre, axis, long, short, mouth, bottom };
+}
+
+/**
+ * The step's reference point (spec §4.3), board-local, or null for a mortise without a step: the main section's centre on the
+ * entry face, moved `(long/2 + haunchLong/2)` along the frame's `long` vector (`+` for `haunchSide: 'max'`, `-` for `'min'`) and
+ * `haunchDepth/2` along the axis. It is the centroid of the step piece Task 3 builds, and PINS `haunchSide`'s convention: the
+ * mirror test compares its world position before and after each `mirrorMortise`.
+ */
+export function stepCentre(b: Pick<Board, Dimension>, m: Mortise): V3 | null {
+  if (m.haunchSide === undefined) return null;
+  const fr = mortiseFrame(b, m);
+  const k = ((m.long + (m.haunchLong as number)) / 2) * (m.haunchSide === 'max' ? 1 : -1);
+  return at(at(fr.centre, k, fr.long), (m.haunchDepth as number) / 2, fr.axis);
 }
 
 /** A board-local point strictly inside the mortise's prism: within both half-sizes of the section and strictly between the

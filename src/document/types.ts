@@ -315,6 +315,13 @@ export interface RectTenon {
   wedges?: 1 | 2 | 3;
   wedgeDepth?: number;
   wedgeKerf?: number;
+  /** A haunch (through-tenons spec §4.3, schema 38): the short extra shoulder-side prism at one WIDTH edge of the tenon.
+   *  `haunchFrom` the width side of the part it stands toward, `haunchInset` (>= 0, 0 = to the edge: a real value) the
+   *  distance from that side's face of the PART to the haunch's outer face, `haunchLength` (> 0) from the shoulder toward
+   *  the tip. All three keys or none. */
+  haunchFrom?: CutFrom;
+  haunchInset?: number;
+  haunchLength?: number;
 }
 
 /**
@@ -337,6 +344,12 @@ export interface Mortise {
   depth?: number;
   /** Present (and `true`) only on a through mortise (schema 38): it runs to the opposite face. Never `false`. */
   through?: true;
+  /** A stepped mortise (spec §4.3, schema 38): `haunchSide` which end of the frame's `long` edge the step extends (flag-relative,
+   *  `max` = the +long end), `haunchLong` (> 0) how far past the section's long end, `haunchDepth` (> 0) along the axis from the
+   *  entry face (the pocket is blind even in a through mortise). All three keys or none. */
+  haunchSide?: CutFrom;
+  haunchLong?: number;
+  haunchDepth?: number;
   tiltAlong?: number;
   tiltAcross?: number;
   twist?: number;

@@ -2069,3 +2069,46 @@ describe('schema 38: through mortises and wedge kerfs (through-tenons spec §4, 
     expect(JSON.stringify(doc)).not.toMatch(/wedge|through/);
   });
 });
+
+describe('schema 38: haunch fields (through-tenons spec §4.3, §8)', () => {
+  const part = { id: 'b1', name: 'Leg', length: 29, width: 1.75, thickness: 1.75, position: [0, 0, 0], rotation: 0, posture: 'upright', grain: 'length', material: 'oak', cuts: [], angleCuts: [], holes: [] };
+  const tenon = { id: 'r1', end: 'min', length: 1, width: 2, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'max', thicknessInset: 0.5 };
+  const mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1 };
+  const haunched = { ...tenon, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.25 };
+  const stepped = { ...mortise, haunchSide: 'min', haunchLong: 0.5, haunchDepth: 0.25 };
+  const at = (version: number, extra: Record<string, unknown> = {}) => migrateDocument({ ...createDocument('T'), version, boards: [{ ...part, ...extra }] });
+  const first = (doc: { boards: unknown[] }) => doc.boards[0] as Board;
+
+  it('round-trips both groups exactly, a zero inset included', () => {
+    const doc = at(38, { rectTenons: [haunched], mortises: [stepped] });
+    expect(first(doc).rectTenons).toEqual([haunched]);
+    expect(first(doc).mortises).toEqual([stepped]);
+    expect(JSON.stringify(migrateDocument(JSON.parse(JSON.stringify(doc))))).toBe(JSON.stringify(doc));
+  });
+  it('drops a partial or malformed tenon group, keeps a faulted well-formed one', () => {
+    const bad = [{ haunchFrom: 'top' }, { haunchInset: -0.1 }, { haunchLength: 0 }, { haunchLength: -1 }, { haunchInset: NaN }, { haunchFrom: undefined }, { haunchInset: undefined }, { haunchLength: undefined }];
+    for (const b of bad) expect('rectTenons' in first(at(38, { rectTenons: [{ ...haunched, ...b }] })), JSON.stringify(b)).toBe(false);
+    for (const partial of [{ haunchFrom: 'min' }, { haunchInset: 0 }, { haunchLength: 0.25 }, { haunchFrom: 'min', haunchInset: 0 }]) {
+      expect('rectTenons' in first(at(38, { rectTenons: [{ ...tenon, ...partial }] })), JSON.stringify(partial)).toBe(false);
+    }
+    const faulted = { ...haunched, haunchLength: 5 };
+    expect(first(at(38, { rectTenons: [faulted] })).rectTenons).toEqual([faulted]);
+  });
+  it('drops a partial or malformed mortise step group, keeps a faulted well-formed one', () => {
+    const bad = [{ haunchSide: 'top' }, { haunchLong: 0 }, { haunchLong: -1 }, { haunchDepth: -1 }, { haunchDepth: 0 }, { haunchDepth: NaN }, { haunchSide: undefined }, { haunchLong: undefined }, { haunchDepth: undefined }];
+    for (const b of bad) expect('mortises' in first(at(38, { mortises: [{ ...stepped, ...b }] })), JSON.stringify(b)).toBe(false);
+    for (const partial of [{ haunchSide: 'min' }, { haunchLong: 0.5 }, { haunchDepth: 0.25 }, { haunchSide: 'min', haunchLong: 0.5 }]) {
+      expect('mortises' in first(at(38, { mortises: [{ ...mortise, ...partial }] })), JSON.stringify(partial)).toBe(false);
+    }
+    const faulted = { ...stepped, haunchLong: 50, haunchDepth: 40 };
+    expect(first(at(38, { mortises: [faulted] })).mortises).toEqual([faulted]);
+  });
+  it('a 37 project and a chunk-1 38 project load to the same bytes as before (no haunch key written)', () => {
+    for (const v of [37, 38]) {
+      const doc = at(v, { rectTenons: [tenon], mortises: [mortise] });
+      expect(JSON.stringify(doc)).not.toMatch(/haunch/);
+      expect(first(doc).rectTenons).toEqual([tenon]);
+      expect(first(doc).mortises).toEqual([mortise]);
+    }
+  });
+});

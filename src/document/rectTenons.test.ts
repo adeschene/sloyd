@@ -3,7 +3,7 @@ import { sameShared } from './links';
 import type { AngleCut, Board, Dimension, HoleRow, Mortise, RectTenon, SloydDocument } from './types';
 import {
   RECT_TENON_FIELDS, builtRectTenons, copyRectTenon, hasRectTenons, lowerRectTenons, mirrorRectTenons, rectTenonAt, rectTenonFaults, rectTenonValues, tenonOffset, tenonPlace, rectTenonClearHits, addedRectTenonFaults, faultOfKey, kerfSlabs,
-  onRectTenonSurface, rectTenonsOf, sameRectTenon, shoulderPlane, tenonHalfSpaces, withRectTenons,
+  onRectTenonSurface, rectTenonsOf, sameRectTenon, hasHaunch, shoulderPlane, tenonHalfSpaces, withRectTenons,
 } from './rectTenons';
 import { boardBodies, bodyVerts, bodyVolume, partGeometry, type Body } from './bodies';
 import { keptHalfSpace, type V3 } from './angleCuts';
@@ -19,7 +19,7 @@ const hi: RectTenon = { id: 'r2', end: 'max', length: 1.25, width: 1.5, widthFro
 
 describe('rect tenons: the stored form (apron tenons spec §3.1)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'width', 'widthFrom', 'widthInset']);
+    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'width', 'widthFrom', 'widthInset', 'haunchFrom', 'haunchInset', 'haunchLength'].sort());
   });
   it('a part with no key reads as none', () => {
     const b = createBoard({ name: 'Leg' });
@@ -357,7 +357,7 @@ describe('wedge kerf fields (through-tenons spec §4.2, schema 38)', () => {
     expect(sameRectTenon(lo, w)).toBe(false);
     expect(sameRectTenon(w, { ...w, id: 'z' } as Omit<RectTenon, 'id'>)).toBe(true);
     for (const patch of [{ wedges: 3 }, { wedgeDepth: 0.75 }, { wedgeKerf: 0.0625 }]) expect(sameRectTenon(w, { ...w, ...patch } as RectTenon), JSON.stringify(patch)).toBe(false);
-    expect(Object.keys(RECT_TENON_FIELDS)).toEqual(expect.arrayContaining(['wedges', 'wedgeDepth', 'wedgeKerf']));
+    expect(Object.keys(RECT_TENON_FIELDS)).toEqual(expect.arrayContaining(['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength']));
   });
   it('mirrors keep the wedge fields unchanged along every dimension; lower is the exact inverse', () => {
     for (const d of DIMS) {
@@ -460,5 +460,30 @@ describe('rect tenons: wedge kerfs (through-tenons spec §4.2, §7.1)', () => {
     const on = (v: readonly number[]) => Math.abs(bottom.n[0] * v[0]! + bottom.n[1] * v[1]! + bottom.n[2] * v[2]! + bottom.d) < 1e-9;
     const rootFaced = boardBodies(b).filter((body) => body.faces.some((f) => f.verts.every(on)));
     expect(rootFaced).toHaveLength(4);                                   // the root piece's tip side and each slab's root face
+  });
+});
+
+describe('haunch fields (through-tenons spec §4.3, schema 38)', () => {
+  const h: RectTenon = { ...lo, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.25 };
+  it('the old string is unchanged for a haunch-free entry; each haunch key is appended by name, a zero inset included', () => {
+    expect(rectTenonValues(lo)).toBe('min|1|2|min|0.25|0.25|max|0.5');
+    expect(rectTenonValues(h)).toBe('min|1|2|min|0.25|0.25|max|0.5|haunchFrom=max|haunchInset=0|haunchLength=0.25');
+    expect(rectTenonValues({ ...h, wedges: 1, wedgeDepth: 0.5, wedgeKerf: 0.125 })).toBe('min|1|2|min|0.25|0.25|max|0.5|wedges=1|wedgeDepth=0.5|wedgeKerf=0.125|haunchFrom=max|haunchInset=0|haunchLength=0.25');
+  });
+  it('sameRectTenon tells apart every haunch field; hasHaunch reads the group', () => {
+    expect(sameRectTenon(lo, h)).toBe(false);
+    for (const patch of [{ haunchFrom: 'min' }, { haunchInset: 0.125 }, { haunchLength: 0.5 }]) expect(sameRectTenon(h, { ...h, ...patch } as RectTenon), JSON.stringify(patch)).toBe(false);
+    expect(hasHaunch(lo)).toBe(false);
+    expect(hasHaunch(h)).toBe(true);
+  });
+  it('mirroring along the width flips haunchFrom and keeps the inset and length; the others keep all three; lower is the exact inverse', () => {
+    for (const d of DIMS) {
+      const m = mirrorRectTenons([h], d)[0]!;
+      expect(m.haunchFrom, d).toBe(d === 'width' ? 'min' : 'max');
+      expect(m.haunchInset, d).toBe(0);
+      expect(m.haunchLength, d).toBe(0.25);
+      expect(mirrorRectTenons(mirrorRectTenons([h], d), d), d).toEqual([h]);
+      expect(lowerRectTenons([h], { rectTenons: mirrorRectTenons([h], d) }, d).rectTenons, d).toEqual([h]);
+    }
   });
 });

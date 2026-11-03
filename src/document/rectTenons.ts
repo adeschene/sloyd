@@ -13,13 +13,13 @@ import { profileView } from './profiles';
  */
 export const RECT_TENON_FIELDS = {
   end: true, length: true, width: true, widthFrom: true, widthInset: true, thickness: true, thicknessFrom: true, thicknessInset: true,
-  wedges: true, wedgeDepth: true, wedgeKerf: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true, haunchFrom: true, haunchInset: true, haunchLength: true,
 } as const satisfies Record<Exclude<keyof RectTenon, 'id'>, true>;
 
 const KEYS = Object.keys(RECT_TENON_FIELDS) as (keyof typeof RECT_TENON_FIELDS)[];
 /** The fields every tenon has, in the positional form of schema 37; a later field is appended BY NAME and only when present
  *  (the `HOLE_FIELDS` head precedent, inv 40), so an entry without them keeps its old string. */
-const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf'] as const;
+const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
@@ -31,6 +31,11 @@ export function rectTenonValues(t: Omit<RectTenon, 'id'>): string {
 /** Exact equality on every RECT_TENON_FIELDS field (stored values, invariant 18). */
 export function sameRectTenon(a: Omit<RectTenon, 'id'>, b: Omit<RectTenon, 'id'>): boolean {
   return rectTenonValues(a) === rectTenonValues(b);
+}
+
+/** Whether the tenon carries a haunch (schema 38; the group is all-or-none, so one key tells). */
+export function hasHaunch(t: Pick<RectTenon, 'haunchFrom'>): boolean {
+  return t.haunchFrom !== undefined;
 }
 
 /** A copy that is not the same object, so no two parts ever hold one tenon. */
@@ -68,12 +73,12 @@ export function withRectTenons<B extends Pick<Board, 'rectTenons'>>(b: B, ts: re
 const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 
 /** Rectangular tenons reflected along dimension `d` (apron tenons spec §3.1, inv 44): a FLAG FLIP, never arithmetic. Along the
- *  length each `end` swaps and the list is re-sorted, `min` first; along the width the `widthFrom` flips, along the thickness
- *  the `thicknessFrom`. The SAME array comes back when there is nothing to change. Its own inverse. */
+ *  length each `end` swaps and the list is re-sorted, `min` first; along the width the `widthFrom` flips (and the haunch's `haunchFrom` with it; its inset and length are
+ *  side-relative and stay), along the thickness the `thicknessFrom`. The SAME array comes back when there is nothing to change. Its own inverse. */
 export function mirrorRectTenons(ts: RectTenon[], d: Dimension): RectTenon[] {
   if (ts.length === 0) return ts;
   if (d === 'length') return ts.map((t): RectTenon => ({ ...t, end: flip(t.end) })).sort(byEnd);
-  if (d === 'width') return ts.map((t): RectTenon => ({ ...t, widthFrom: flip(t.widthFrom) }));
+  if (d === 'width') return ts.map((t): RectTenon => ({ ...t, widthFrom: flip(t.widthFrom), ...(t.haunchFrom !== undefined ? { haunchFrom: flip(t.haunchFrom) } : {}) }));
   return ts.map((t): RectTenon => ({ ...t, thicknessFrom: flip(t.thicknessFrom) }));
 }
 
