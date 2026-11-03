@@ -226,7 +226,7 @@ function stepPiece(fr: MortiseFrame, m: Mortise): { mouth: Quad; bottom: Quad } 
  *  the air, the shape): the group present, finite and positive, and `haunchDepth` short of the mortise's depth
  *  (`mortiseDepth`). A step failing it is a kept `size` fault and is nowhere else: not judged, not in the box or the hulls, not
  *  air, not drawn. */
-const stepUsable = (b: Pick<Board, Dimension>, m: Mortise) => hasStep(m)
+export const stepUsable = (b: Pick<Board, Dimension>, m: Mortise) => hasStep(m)
   && [m.haunchLong, m.haunchDepth].every((x) => Number.isFinite(x) && (x as number) > 0)
   && (m.haunchDepth as number) < mortiseDepth(b, m) - EPS;
 
@@ -254,6 +254,24 @@ export function stepToward(m: Mortise): { dim: Dimension; side: CutFrom } | null
   let i = 0;
   for (let j = 1; j < 3; j += 1) if (Math.abs(long[j]!) > Math.abs(long[i]!)) i = j;
   return { dim: DIMENSION_ORDER[i]!, side: k * long[i]! > 0 ? 'max' : 'min' };
+}
+
+/** The board-local unit vector the step points along (the frame's `long` edge toward `haunchSide`), or null without a step
+ *  (copy review fu 756 B: the words read its world direction through `axisFrame`). Index order is `DIMENSION_ORDER`. */
+export function stepDirection(m: Mortise): V3 | null {
+  if (!hasStep(m)) return null;
+  const k = m.haunchSide === 'max' ? 1 : -1;
+  return frameVectors(m).long.map((x) => k * x + 0) as V3;
+}
+
+/** Whether a mortise's `size` fault is the STEP's alone (copy review fu 756 E): a step is present and not `stepUsable` while
+ *  the main section, its depth and its numbers are fine. Reads the same predicates `mortiseFaults` does; decides nothing. */
+export function sizeFaultIsStep(b: Pick<Board, Dimension>, m: Mortise): boolean {
+  if (!hasStep(m) || stepUsable(b, m)) return false;
+  const positive = (x: number) => Number.isFinite(x) && x > 0;
+  const main = positive(m.long) && positive(m.short) && (isThrough(m) ? m.depth === undefined : positive(m.depth as number))
+    && [m.station, m.inset, ...(isThrough(m) ? [] : [m.depth ?? NaN]), m.tiltAlong ?? 0, m.tiltAcross ?? 0, m.twist ?? 0].every(Number.isFinite);
+  return main;
 }
 
 /**

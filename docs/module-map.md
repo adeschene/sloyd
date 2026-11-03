@@ -307,7 +307,7 @@ src/
 │   │                     the one rebase home; a shrink driving a station or inset negative is refused through `storableMortise`) and refuses with a
 │   │                     typed `EndCutIntoError` (growForTenon catches it by type, never by sentence); stretchPart calls the last three ONE FEATURE AT A TIME on a one-feature
 │   │                     copy (near → the far end, far → the fixed end, inv 64) — never `resizeEnd` itself (inv 64's prohibition)
-│   ├── levelEnds.ts      Level the ends (splayed legs §5, inv 57; haunched tenons chunk 2: a stepped mortise whose step reaches an end or lies within the deepest level cut of an end, measured from the NEW end face, refuses `LEVEL_CUTS_MORTISE`, via `stepInStock` / `stepLengthRange`; fu 764): levelPlan (two end miters along seamFree's face — on a SQUARE-SET
+│   ├── levelEnds.ts      Level the ends (splayed legs §5, inv 57; haunched tenons chunk 2: a stepped mortise whose step reaches an end or lies within the deepest level cut of an end, measured from the NEW end face, refuses with `levelCutsStep` (the end, `the top` / `the bottom`; fu 756 D), via `stepInStock` / `stepLengthRange`; fu 764): levelPlan (two end miters along seamFree's face — on a SQUARE-SET
 │   │                     lean, inv 59, one compound miter per end along the larger slope, ties width, `across` the rest, its line
 │   │                     through the through centre; dirOf: a dimension's world direction signed by `reversed` —, each end's
 │   │                     length change rounded UP to the grid, top through R — the recognised top cut on the axis, else the pivot),
@@ -508,7 +508,7 @@ src/
 │   │                     (THE shoulder number, bench line and Properties readout), TENON_END_TAKEN / TENON_END_FIXED /
 │   │                     TENON_SIZE_POSITIVE (the store's non-fault refusals, ruling T8b), tenonStale, legTenonFaulted
 │   ├── rectTenonText.ts  THE rectangular tenon and mortise words (→ units): rectTenonLine / mortiseLine (the bench lines; a faulted one's
-│   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), throughRelationText (the relation words: Properties tenon line and Plans key only), the fault copy (the `'haunch'` sentence), the haunch / step words in `rectTenonLine`, `mortiseText`, `mortiseFitText` (`stepToward`'s edge), `MORTISE_FIT_STEP_CHANGED`, the Haunch select's `HAUNCH_NONE` / `haunchOption`;
+│   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), throughRelationText (the relation words: Properties tenon line and Plans key only), the fault copy (the `'haunch'` sentence), the haunch / step words in `rectTenonLine` (top / bottom edge from the world frame), `mortiseText`, `mortiseFitText` (ONE `stepWords`: the slot clause, top / bottom end from `stepDirection`; `mortiseFaultText`'s step-alone `size` sentence; `mortiseFitHaunchAcross`), `MORTISE_FIT_STEP_CHANGED`, the Haunch select's `HAUNCH_NONE` / `haunchOption`;
 │   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
 │   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
 │   ├── holeDrawing.ts    mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;

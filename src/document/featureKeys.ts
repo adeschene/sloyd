@@ -238,7 +238,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
     push('curve', e.ids, curveText(cs[0]!, b, units, e.ids.length === 4), cs.some((c) => curveFaulted(b, c)), axisOf(b, cs[0]!.through), null);
   }
   // Mortises (apron tenons spec §5.3): a hole-like feature, true looking down its face when square; judged with the band types.
-  for (const m of b.mortises ?? []) push('mortise', [m.id], mortiseText(m, units), mortiseFaults(b, m, bandTypes).length > 0, m.tiltAlong || m.tiltAcross || m.twist ? null : axisOf(b, m.face), null);
+  for (const m of b.mortises ?? []) push('mortise', [m.id], mortiseText(m, units, b), mortiseFaults(b, m, bandTypes).length > 0, m.tiltAlong || m.tiltAcross || m.twist ? null : axisOf(b, m.face), null);
   out.push(...joints, ...bands);
   return out;
 }

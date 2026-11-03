@@ -15,7 +15,7 @@ import { STRETCHER_CONTAINERS, stretcherTurnedLeg } from './stretcherText';
 import { chooseFace, slopeOf } from './lean';
 import { toWorld } from './snapPoints';
 import {
-  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText, mortiseFitTooSteep,
+  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText, mortiseFitHaunchAcross,
   rectTenonFaultText,
 } from './rectTenonText';
 import { useStore } from '../store/store';
@@ -489,7 +489,7 @@ describe('Mortise to fit plans the step (haunched tenons spec §6.2)', () => {
     expect(stepOf(p.mortise)).toEqual([expect.stringMatching(/^(min|max)$/), 0.5, 0.25 + 1 / 16]);
     expect(Object.keys(p.mortise)).toEqual(['face', 'from', 'along', 'alongFrom', 'station', 'acrossFrom', 'inset', 'long', 'short', 'depth', 'haunchSide', 'haunchLong', 'haunchDepth']);
     expect(p.mortise.depth).toBe(1 + 1 / 16);
-    expect(mortiseFitText(p, 'Right stile', doc.units)).toMatch(/^Cuts a 1\/4" × 2", 1-1\/16" deep mortise in Right stile, stepped 1\/2" more at the .+, 5\/16" deep$/);
+    expect(mortiseFitText(p, 'Right stile', doc.units)).toMatch(/^Cuts a 1\/4" × 2", 1-1\/16" deep mortise in Right stile, with a 1\/2" haunch slot at the .+, 5\/16" deep$/);
     expect(s().mortiseToFit('r', t.id)).toBeNull();
     const m = mortisesOf(part('R'))[0]!;
     expect(seatedInMortise(part('r'), tenonAt('r', 'max'), part('R'), m, s().doc.bandTypes)).toBe(true);
@@ -508,6 +508,19 @@ describe('Mortise to fit plans the step (haunched tenons spec §6.2)', () => {
       const y = (p: readonly number[]) => toWorld(r, { length: p[0]!, width: p[1]!, thickness: p[2]! })[1]!;
       expect(Math.sign(y(stepCentre(r, m)!) - y(fr.centre)), side).toBe(side === 'up' ? 1 : -1);
       expect(seatedInMortise(part('r'), tenonAt('r', 'max'), r, m, s().doc.bandTypes), side).toBe(true);
+    }
+  });
+
+  it('B: with the world receiver the slot sits at the top end for an up haunch and the bottom end for a down one; without it, the face words; a tilt follows the slot', () => {
+    for (const side of ['up', 'down'] as const) {
+      const d0 = door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()]);
+      const doc = haunched(d0, 'r', tenonAt('r', 'max').id, 0.25, 0, side);
+      const p = planOf(doc, 'r', tenonAt('r', 'max').id);
+      const recv = worldParts(doc).find((b) => b.id === 'R')!;
+      expect(mortiseFitText(p, 'Right stile', doc.units, recv), side).toBe(
+        `Cuts a 1/4" × 2", 1-1/16" deep mortise in Right stile, with a 1/2" haunch slot at the ${side === 'up' ? 'top' : 'bottom'} end, 5/16" deep`);
+      expect(mortiseFitText(p, 'Right stile', doc.units), side).toMatch(/, with a 1\/2" haunch slot at the length (min|max) end, 5\/16" deep$/);
+      expect(mortiseFitText({ ...p, tilted: true }, 'Right stile', doc.units, recv), side).toMatch(/haunch slot at the (top|bottom) end, 5\/16" deep, tilted$/);
     }
   });
 
@@ -530,7 +543,8 @@ describe('Mortise to fit plans the step (haunched tenons spec §6.2)', () => {
     expect(typeof mortiseToFitPlan(plain.doc, 'r', plain.id)).not.toBe('string');
     const h = flat(0.25);
     expect(rectTenonFaults(worldParts(h.doc).find((b) => b.id === 'r')!, rectTenonsOf(worldParts(h.doc).find((b) => b.id === 'r')!).find((x) => x.id === h.id)!)).toEqual([]);
-    expect(mortiseToFitPlan(h.doc, 'r', h.id)).toBe(mortiseFitTooSteep('Right stile'));
+    expect(mortiseToFitPlan(h.doc, 'r', h.id)).toBe(mortiseFitHaunchAcross('Rail', 'Right stile'));
+    expect(mortiseFitHaunchAcross('Rail', 'Right stile')).toBe("Rail's haunch would run across Right stile's face — a haunch needs the tenon's width along the mortise; clear the haunch.");
   });
 
   it('the haunch removed after the fit: the stepped mortise no longer fits (not "meets another mortise"); remove it, and the plain fit works', () => {
@@ -571,7 +585,7 @@ describe('Mortise to fit plans the step (haunched tenons spec §6.2)', () => {
     expect(p.mortise.depth).toBeUndefined();
     expect(p.mortise.haunchDepth).toBe(1 + 1 / 16);
     expect(Object.keys(p.mortise)).toEqual(['face', 'from', 'along', 'alongFrom', 'station', 'acrossFrom', 'inset', 'long', 'short', 'through', 'haunchSide', 'haunchLong', 'haunchDepth']);
-    expect(mortiseFitText(p, 'Right stile', doc.units)).toMatch(/^Cuts a 1\/4" × 2" through mortise in Right stile, stepped /);
+    expect(mortiseFitText(p, 'Right stile', doc.units)).toMatch(/^Cuts a 1\/4" × 2" through mortise in Right stile, with a 1\/2" haunch slot at /);
     setup(doc);
     expect(s().mortiseToFit('r', id)).toBeNull();
     expect(seatedInMortise(part('r'), tenonAt('r', 'max'), part('R'), mortisesOf(part('R'))[0]!, s().doc.bandTypes)).toBe(true);

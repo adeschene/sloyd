@@ -1,4 +1,4 @@
-import type { AngleCut, Board, Dimension, HoleRow, Lean, Mortise } from './types';
+import type { AngleCut, Board, CutFrom, Dimension, HoleRow, Lean, Mortise } from './types';
 import type { Units } from '../units/length';
 import { axisFrame, boardExtents, snapStep } from './geometry';
 import { depthAt } from './angleCuts';
@@ -7,7 +7,8 @@ import { toWorld } from './snapPoints';
 import { nextId } from './ids';
 import { levelEndHoles, levelEndMortises, storableMortise, storableRow } from './holeRebase';
 import type { Vec3 } from './frames';
-import { hasMortises, mortisesOf, stepInStock, stepLengthRange } from './mortises';
+import { hasMortises, mortisesOf, stepInStock, stepLengthRange, stepToward } from './mortises';
+import { edgeName } from './holeText';
 import { hasRectTenons, withRectTenons } from './rectTenons';
 
 /**
@@ -37,6 +38,10 @@ export const LEVEL_CUTS_HOLE = 'Levelling the ends would cut away a hole — mov
  *  carried instead, as hole rows are (`levelEndMortises`), and refused only when the new end would cut one away. */
 export const levelRemoveTenons = (part: string) => `Remove ${part}'s tenons first, then level the ends.`;
 export const LEVEL_CUTS_MORTISE = 'Levelling the ends would cut away a mortise — move it or remove it first.';
+/** A stepped mortise's step the new end would not keep (copy review fu 756 D): `where` is `the top` / `the bottom` (the length end that
+ *  is world up / down) or the face words (`the length min end`). The old sentence named a mortise cut away, which was not what happened. */
+export const levelCutsStep = (where: string) =>
+  `Levelling the ends would cut into a haunch slot at ${where} — level the legs before adding haunched aprons.`;
 export const levelUsersDisagree = (names: readonly string[]): string =>
   `These linked parts' tops are at different heights, so one length can't level them all: ${names.join(', ')}.`;
 
@@ -198,11 +203,21 @@ export function levelPlan(world: Board, units: Units, opts?: { topAt?: number; n
   // would not leave through the new one, and one the new end cut could reach would be cut away. So a step refuses when it
   // reaches an end or lies within the deepest level cut of an end, measured from the NEW end face (`eF` / `eT` move it).
   const deepest = (c: AngleCut) => Math.max(...c.points.map((p) => p[1])) + (c.across ? c.across.rise * T : 0);
-  const stepCut = mortisesOf(world).some((m) => {
+  // Which length end the first offending step is at (copy review fu 756 D): the end it leaves through, else the nearer end its cut reaches.
+  const stepEndOf = (m: Mortise): CutFrom | null => {
     const range = stepLengthRange(world, m);
-    return range !== null && (!stepInStock(world, m) || range[0] + eF <= deepest(footNew) + EPS || L - range[1] + eT <= deepest(topNew) + EPS);
-  });
-  if (stepCut) return LEVEL_CUTS_MORTISE;
+    if (range === null) return null;
+    if (!stepInStock(world, m)) return stepToward(m)!.side;
+    if (range[0] + eF <= deepest(footNew) + EPS) return 'min';
+    if (L - range[1] + eT <= deepest(topNew) + EPS) return 'max';
+    return null;
+  };
+  const stepSide = mortisesOf(world).map(stepEndOf).find((x) => x !== null);
+  if (stepSide !== undefined) {
+    const y = axisFrame(world)[1]!;
+    const up = y.dim === 'length' ? (y.reversed ? -1 : 1) * (stepSide === 'max' ? 1 : -1) : 0;
+    return levelCutsStep(up > 0 ? 'the top' : up < 0 ? 'the bottom' : edgeName({ dim: 'length', side: stepSide }));
+  }
   // Recognised cuts are replaced in place, the first per end; any FURTHER recognised cut on that end (only a hand-edited
   // file has one) is removed, deliberately: an end holds one level cut, never a stack. New ones append.
   const out: AngleCut[] = [];
