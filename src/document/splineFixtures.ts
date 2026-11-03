@@ -46,3 +46,18 @@ export function scarf(ratio: number, bWidth = 1.5): Board[] {
   const B0 = createBoard({ id: 'B', name: 'B', posture: 'on-edge', position: [x0, 0, 0], length: 20 - x0, width: bWidth, thickness: 0.75 });
   return [A, { ...B0, angleCuts: [{ id: 'm', ...miterCut({ end: 'min', across: 'width', longSide: 'max', ratio }, B0) }] }];
 }
+
+/** A case-miter SLEEVE standing in the X-Y plane (outside 12 x 12, 4 deep along Z, stock 3/4): a flat top and bottom (width
+ *  along +Z) and two upright sides turned 90 (thickness along X, width along −Z), so the two kinds of part run their face u
+ *  (toward +width) opposite ways along world Z. Every corner is case-type, its run along Z. */
+export function sleeveParts(): Board[] {
+  const t = 0.75;
+  const miters = (b: Board, axis: 0 | 1, thicknessAxis: 0 | 1, outer: -1 | 1): Board => ({ ...b, angleCuts: ([-1, 1] as const).map((s, i) =>
+    ({ id: `m${i}`, ...miterCut({ end: endFacing(b, axis, s), across: 'thickness', longSide: endFacing(b, thicknessAxis, outer), ratio: 1 }, b) })) });
+  const flat = (id: string, name: string, y: number, outer: -1 | 1) =>
+    miters(createBoard({ id, name, posture: 'flat', rotation: 0, length: 12, width: 4, thickness: t, position: [0, y, 0] }), 0, 1, outer);
+  const side = (id: string, name: string, x: number, outer: -1 | 1) =>
+    miters(createBoard({ id, name, posture: 'upright', rotation: 90, length: 12, width: 4, thickness: t, position: [x, 0, 0] }), 1, 0, outer);
+  return [flat('t', 'Top', 12 - t, 1), flat('b', 'Bottom', 0, -1), side('l', 'Left', 0, -1), side('r', 'Right', 12 - t, 1)];
+}
+export const SLEEVE = ['t', 'b', 'l', 'r'];

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import { createDocument, flatDocument, worldParts } from '../document/document';
-import type { Board, Definition, SloydDocument } from '../document/document';
+import type { Board, Definition, MiterSlot, ShapedBoard, SloydDocument } from '../document/document';
+import { sharedOf } from '../document/links';
 import { BOX, boxParts, FRAME, frameParts, rail, scarf, stile } from '../document/splineFixtures';
 import type { SplineFields } from '../document/splines';
 import {
@@ -143,6 +144,29 @@ describe('splineMiters (spec §7.3)', () => {
       it('a Shape whose two corners plan different slots (a 1/2" stile at the second): refused', () => {
         twoCorners(0.5);
         refuses(['L1', 'T1', 'L2', 'T2'], AUTO, splineLinkedDisagree(['Top 1', 'Top 2']));
+      });
+
+      it('a MIRRORED Shape user (own flag): the stiles linked as a mirrored pair, Count 1 and 2 — one Shape, its slots min and sorted', () => {
+        const [L, , T, B] = frameParts();
+        const { id: _id, name: _n, position: _p, rotation: _r, ...shared } = L!;
+        const shapeDoc = (): SloydDocument => docOf([
+          { id: 'L', name: 'Left', position: [0, 0, 0], rotation: 0, shape: 's1' } satisfies ShapedBoard,
+          { id: 'R', name: 'Right', position: [10.5, 0, 0], rotation: 0, shape: 's1', mirrored: true } satisfies ShapedBoard,
+          T!, B!,
+        ] as unknown as Board[], { shapes: [{ id: 's1', ...sharedOf(shared as Board) }] });
+        for (const count of [1, 2]) {
+          setup(shapeDoc());
+          // The mirrored user resolves to the right stile: its long points on the outside (world X max).
+          expect(worldParts(s().doc).find((b) => b.id === 'R')!.angleCuts).toEqual(stile('R', 'Right', 10.5, 1).angleCuts);
+          expect(s().splineMiters(FRAME, { ...AUTO, count })).toBeNull();
+          expect(s().doc.shapes).toHaveLength(1);
+          const ss = s().doc.shapes[0]!.miterSlots!;
+          expect(ss).toHaveLength(2 * count);
+          expect(ss.every((x) => x.stationFrom === 'min' && x.insetFrom === 'min')).toBe(true);
+          const rank = (x: MiterSlot) => (x.end === 'min' ? 0 : 1);
+          expect([...ss].sort((x, y) => rank(x) - rank(y) || x.station - y.station)).toEqual(ss);
+          expect(stored().filter((b) => b.id === 'L' || b.id === 'R').every((b) => !('miterSlots' in b))).toBe(true);
+        }
       });
 
       it('a Shape user with no corner here would split the link: refused', () => {

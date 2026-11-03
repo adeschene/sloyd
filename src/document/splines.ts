@@ -1,6 +1,6 @@
 import type { AngleCut, Board, CutFrom, FlatDocument, MiterSlot, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
-import { endCutOf, keptHalfSpace, miterFields } from './angleCuts';
+import { endCutOf, keptHalfSpace, miterFields, miterLongSide } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { hasMiterSlots, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, withMiterSlots, type SlotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
@@ -145,15 +145,18 @@ export function splineOf(doc: FlatDocument, j: SplineJoint, k: number): { long: 
 /**
  * One mitered corner (spec §7.1): world parts `a` (the earlier in world order) and `b`, the ends whose usable miters meet, and
  * `run`, the SHARED face's extent along `a`'s face axis u (from `a`'s face corner `o`; u runs toward `a`'s +width).
- * `SplineFields.stops[0]` is the stop at `run[0]`, `stops[1]` at `run[1]`.
+ * `first` is the end of `run` (index 0 or 1) where `SplineFields.stops[0]` sits, PHYSICALLY, never by document order: on a
+ * frame-type corner (a collinear scarf included) `a`'s long point (the outside of a frame corner); on a case-type corner the
+ * end lower along the world axis the run is most nearly parallel to. `stops[1]` is at the other end.
  */
-export interface MiterCorner { a: string; b: string; endA: CutFrom; endB: CutFrom; run: [number, number] }
+export interface MiterCorner { a: string; b: string; endA: CutFrom; endB: CutFrom; run: [number, number]; first: 0 | 1 }
 
 /** One side of a corner: the world part, its end, its face, the face's world axes, and the shared face in ITS OWN face
  *  coordinates (`r` along its u, `q` along its v; each clamped to its face, an end within 1e-9 of the face's edge snapped
  *  onto it, so a full-face overlap reads the face's own numbers exactly). `dir` is +1 when its world u runs with `a`'s. */
 interface Side { b: Board; end: CutFrom; f: SlotFace; o: V3; u: V3; v: V3; n: V3; r: [number, number]; q: [number, number]; dir: 1 | -1 }
-interface FoundCorner { sides: [Side, Side] }
+/** A corner's two sides and `first`, the end of the run (`run[0]` or `run[1]` on side 0's u) where `stops[0]` sits. */
+interface FoundCorner { sides: [Side, Side]; first: 0 | 1 }
 
 const add = (p: readonly number[], q: readonly number[]): V3 => [p[0]! + q[0]!, p[1]! + q[1]!, p[2]! + q[2]!];
 const scale = (p: readonly number[], k: number): V3 => [p[0]! * k, p[1]! * k, p[2]! * k];
@@ -169,6 +172,14 @@ function endPlane(b: Board, end: CutFrom): { p: V3; n: V3 } | null {
   if (!k) return null;
   const x0 = scale(k.n, -k.d);
   return { p: world(b, x0), n: worldDir(b, x0, k.n) };
+}
+
+/** Two parts' world bounds overlapping by more than 1e-9 on at least two axes (the stand-in face overlap of an end with no
+ *  usable miter: `findCorners`). */
+function boundsOverlap(a: Board, b: Board): boolean {
+  const p = partBounds(a);
+  const q = partBounds(b);
+  return [0, 1, 2].filter((k) => Math.min(p.max[k]!, q.max[k]!) - Math.max(p.min[k]!, q.min[k]!) > EPS).length >= 2;
 }
 
 /** Two parts' world bounds within `TOUCH` of each other on every axis (`partBounds`, the lean included). */
@@ -223,21 +234,32 @@ function findCorners(flat: FlatDocument, ids: readonly string[]): FoundCorner[] 
           if (!pa || !pb) continue;
           if (![0, 1, 2].every((k) => Math.abs(pa.n[k]! + pb.n[k]!) <= EPS)) continue;
           if (Math.abs(dot(pa.n, sub(pb.p, pa.p))) > TOUCH || !boundsMeet(A, B)) continue;
+          // The positive-overlap test FIRST, so a coplanar pair whose faces do not overlap is skipped, never refused. Two usable
+          // miters: their face rectangles; otherwise (a compound or offset miter has no face) the parts' world bounds
+          // overlapping with positive extent on two axes or more, a conservative stand-in.
+          const usable = slotMiter(A, ea) !== null && slotMiter(B, eb) !== null;
+          const xa = usable ? sideOf(A, ea, slotFace(A, ea)!) : null;
+          const xb = usable ? sideOf(B, eb, slotFace(B, eb)!) : null;
+          const sa = xa && xb ? sharedOn(xa, faceCorners(xb)) : null;
+          const sb = xa && xb ? sharedOn(xb, faceCorners(xa)) : null;
+          if (sa ? !(sa.r[1] - sa.r[0] > EPS && sa.q[1] - sa.q[0] > EPS) : !boundsOverlap(A, B)) continue;
           for (const x of [A, B]) if (leans(x)) return splineLeaning(x.name);
           for (const [x, e] of [[A, ea], [B, eb]] as const) {
             if (!slotMiter(x, e)) return (endCutOf(x, e) as AngleCut).across ? splineCompound(x.name, e) : splineOffset(x.name, e);
           }
-          const ra = miterFields(slotMiter(A, ea)!, A)!.ratio;
+          const ma = slotMiter(A, ea)!;
+          const ra = miterFields(ma, A)!.ratio;
           const rb = miterFields(slotMiter(B, eb)!, B)!.ratio;
           if (Math.abs(ra - rb) > EPS) return splineRatios(A.name, B.name);
-          const xa = sideOf(A, ea, slotFace(A, ea)!);
-          const xb = sideOf(B, eb, slotFace(B, eb)!);
-          const sa = sharedOn(xa, faceCorners(xb));
-          const sb = sharedOn(xb, faceCorners(xa));
-          if (!(sa.r[1] - sa.r[0] > EPS && sa.q[1] - sa.q[0] > EPS)) continue;
-          const cu = dot(xa.u, xb.u);
+          const cu = dot(xa!.u, xb!.u);
           if (Math.abs(Math.abs(cu) - 1) > EPS) return splineDifferentWays(A.name, B.name);
-          out.push({ sides: [{ ...xa, ...sa, dir: 1 }, { ...xb, ...sb, dir: cu > 0 ? 1 : -1 }] });
+          // Where `stops[0]` sits, PHYSICALLY (the controller's ruling, Task 7 fix round 1): a frame-type corner (a scarf
+          // included) at `a`'s LONG POINT, which is at its face's u = 0 when the long point is on its width min side (u runs
+          // toward +width); a case-type corner (no long point along the run) at the run end LOWER along the world axis the run
+          // is most nearly parallel to.
+          const k = [0, 1, 2].reduce((m, i) => (Math.abs(xa!.u[i]!) > Math.abs(xa!.u[m]!) ? i : m), 0);
+          const first: 0 | 1 = ma.along === 'width' ? (miterLongSide(ma, A) === 'min' ? 0 : 1) : (xa!.u[k]! > 0 ? 0 : 1);
+          out.push({ sides: [{ ...xa!, ...sa!, dir: 1 }, { ...xb!, ...sb!, dir: cu > 0 ? 1 : -1 }], first });
         }
       }
     }
@@ -258,10 +280,11 @@ function findCorners(flat: FlatDocument, ids: readonly string[]): FoundCorner[] 
 export function miterCorners(flat: FlatDocument, ids: readonly string[]): MiterCorner[] | string {
   const found = findCorners(flat, ids);
   if (typeof found === 'string') return found;
-  return found.map(({ sides: [a, b] }) => ({ a: a.b.id, b: b.b.id, endA: a.end, endB: b.end, run: a.r }));
+  return found.map(({ sides: [a, b], first }) => ({ a: a.b.id, b: b.b.id, endA: a.end, endB: b.end, run: a.r, first }));
 }
 
-/** The action's fields (spec §7.2): `null` is Auto. `stops[0]` is the stop at the corner's `run[0]`, `stops[1]` at `run[1]`. */
+/** The action's fields (spec §7.2): `null` is Auto. The stops are PHYSICAL per corner (`MiterCorner.first`): `stops[0]` at a
+ *  frame corner's long point (outside) end, or a case corner's lower end; `stops[1]` at the other. */
 export interface SplineFields { count: number; kerf: number | null; depth: number | null; stops: [number | null, number | null] }
 
 /** The plan: every slotted WORLD part (its occurrence id) with its full new world board; `corners` splined, `perCorner` slots
@@ -410,10 +433,10 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     const y0 = (s: Side) => (s.q[0] + s.q[1] - kerf) / 2;
     const depth = f.depth ?? floorTo(Math.min(DEPTH_CAP, Math.min(A.b.thickness, B.b.thickness) / 2,
       ...c.sides.map((s) => depthLimit(s, y0(s), kerf, rules.wall))));
-    // The run's two ends on each side: where run[0] (stop 0) and run[1] (stop 1) sit in its own u, and the inward sense.
+    // The run's two ends on each side: where run[0] and run[1] sit in its own u, and the inward sense.
     const endAt = (s: Side, which: 0 | 1): [number, 1 | -1] =>
       ((which === 0) === (s.dir === 1) ? [s.r[0], 1] : [s.r[1], -1]);
-    const stop = (which: 0 | 1) => f.stops[which] ?? ceilTo(Math.max(...c.sides.map((s) => {
+    const stop = (which: 0 | 1) => f.stops[which === c.first ? 0 : 1] ?? ceilTo(Math.max(...c.sides.map((s) => {
       const [e, sigma] = endAt(s, which);
       return stopNeed(s, e, sigma, y0(s), kerf, depth);
     })) + rules.allowance);
@@ -502,7 +525,7 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   for (const { sides: [A, B] } of found) {
     const [i, j] = [index.get(A.b.id)!, index.get(B.b.id)!];
     const joint = joints.find((x) => x.a === Math.min(i, j) && x.b === Math.max(i, j));
-    if (!joint || joint.pairs.length < N) throw new Error(`splinePlan: ${A.b.id} and ${B.b.id} are not a spline joint`);
+    if (!joint || joint.pairs.length !== N) throw new Error(`splinePlan: ${A.b.id} and ${B.b.id} are not a spline joint`);
   }
   return plan;
 }

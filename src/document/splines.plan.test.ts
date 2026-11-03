@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
-import { BOX, boxParts, FRAME, frameParts, rail, scarf } from './splineFixtures';
+import { BOX, boxParts, FRAME, frameParts, rail, scarf, SLEEVE, sleeveParts } from './splineFixtures';
 import type { Board, Definition, MiterSlot, SloydDocument } from './document';
-import { miterCut } from './angleCuts';
+import { miterCut, miterLongSide } from './angleCuts';
 import { endFacing } from './geometry';
 import { flatDocument, worldParts } from './tree';
 import { slotFace, slotPrism } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { toWorld } from './snapPoints';
 import { applySplines, miterCorners, splineJoints, splinePlan, type MiterCorner, type SplineFields, type SplinePlan } from './splines';
-import { splineDifferentWays, splineTwoParts, SPLINE_COUNT, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE } from './splineText';
+import { splineDifferentWays, splineLeaning, splineTwoParts, SPLINE_COUNT, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE } from './splineText';
 
 // Splined miters spec §7 (Task 7): the corners, the Auto values (C10–C12) and the plan (C13, C14), on `splineFixtures.ts`.
 
@@ -51,7 +51,7 @@ describe('miterCorners (spec §7.1)', () => {
   it('a collinear 45° scarf counts (and its run is A\'s whole face)', () => {
     const doc = docOf(scarf(1));
     const m = miterCorners(flatDocument(doc), ['A', 'B']);
-    expect(m).toEqual([{ a: 'A', b: 'B', endA: 'max', endB: 'min', run: [0, slotFace(doc.boards[0] as Board, 'max')!.U] }]);
+    expect(m).toEqual([{ a: 'A', b: 'B', endA: 'max', endB: 'min', run: [0, slotFace(doc.boards[0] as Board, 'max')!.U], first: 0 }]);
   });
 
   it('only selected parts count; no corner at all is an empty list', () => {
@@ -62,6 +62,16 @@ describe('miterCorners (spec §7.1)', () => {
   it('an end meeting two parts refuses', () => {
     const boards = [...frameParts(), { ...rail('T', 'Top', true), id: 'T2', name: 'Top copy' }];
     expect(miterCorners(flatDocument(docOf(boards)), [...FRAME, 'T2'])).toBe(splineTwoParts('Left', 'max'));
+  });
+
+  it('a coplanar pair whose faces only touch (no positive overlap) is skipped, never refused (here: a leaning stile)', () => {
+    // The rail slid down its own miter plane by one face length: its face meets the stile's at the short point only.
+    const [L] = frameParts();
+    const T = rail('T', 'Top', true);
+    const slid = { ...T, position: [1.5, 9, 0] as [number, number, number] };
+    const leaning = { ...L!, lean: { x: 1e-12, z: 0, face: 'width' as const } };
+    expect(miterCorners(flatDocument(docOf([leaning, slid])), ['L', 'T'])).toEqual([]);
+    expect(miterCorners(flatDocument(docOf([leaning, T])), ['L', 'T'])).toBe(splineLeaning('Left'));   // overlapping: refused
   });
 
   it('a frame-type miter against a case-type one refuses: "…would run their slots different ways"', () => {
@@ -139,6 +149,16 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
     expect(s!.long).toBe(U - mm(12) - mm(3));  // 3 mm at the other end
   });
 
+  it('metric, thick stock (30 mm): the 1/2" depth cap, rounded down to 12 mm', () => {
+    const mm = (n: number) => n / 25.4;
+    const L0 = createBoard({ id: 'L', name: 'Left', posture: 'upright', position: [0, 0, 0], length: mm(300), width: mm(50), thickness: mm(30) });
+    const L = { ...L0, angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'width', longSide: endFacing(L0, 0, -1), ratio: 1 }, L0) }] };
+    const T0 = createBoard({ id: 'T', name: 'Top', posture: 'on-edge', position: [0, mm(250), 0], length: mm(300), width: mm(50), thickness: mm(30) });
+    const T = { ...T0, angleCuts: [{ id: 'm', ...miterCut({ end: endFacing(T0, 0, -1), across: 'width', longSide: endFacing(T0, 1, 1), ratio: 1 }, T0) }] };
+    const p = planOf(docOf([L, T], METRIC), ['L', 'T']);
+    for (const id of ['L', 'T']) expect(slotsOf(p, id)[0]!.depth).toBe(mm(12));   // 15 mm by T/2, capped at 12.7, floored
+  });
+
   it('Count 3: each slot is (run − stopA − stopB) / 5 long, gaps one slot long, placed from the first', () => {
     const doc = docOf(frameParts());
     const p = planOf(doc, FRAME, { ...AUTO, count: 3 });
@@ -157,6 +177,51 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
     expect([s.short, s.depth, s.station, s.inset]).toEqual([0.25, 0.25, 0.75, 0.25]);
     const U = slotFace(frameParts()[0]!, 'max')!.U;
     expect(U - s.station - s.long).toBeCloseTo(0.125, 12);
+  });
+});
+
+describe('typed stops are PHYSICAL per corner (Task 7 fix round 1)', () => {
+  it('a frame whose corners\' a parts have long points on DIFFERENT width sides: stops [3/4, Auto] land at the long point everywhere', () => {
+    const doc = docOf(frameParts());
+    // The stiles are each corner's `a`; the left one's long points are on its width min side, the right one's on its max.
+    const [L, R] = doc.boards as Board[];
+    expect([miterLongSide(L!.angleCuts[0]!, L!), miterLongSide(R!.angleCuts[0]!, R!)]).toEqual(['min', 'max']);
+    const p = planOf(doc, FRAME, { ...AUTO, stops: [0.75, null] });
+    // Each corner: the outer (long) point and the inner (short) point, world, and its two parts.
+    const corners: [string, string, number[], number[]][] = [
+      ['L', 'T', [0, 12, 0], [1.5, 10.5, 0]], ['L', 'B', [0, 0, 0], [1.5, 1.5, 0]],
+      ['R', 'T', [12, 12, 0], [10.5, 10.5, 0]], ['R', 'B', [12, 0, 0], [10.5, 1.5, 0]],
+    ];
+    for (const [a, b, outer, inner] of corners) {
+      for (const id of [a, b]) {
+        const part = p.parts.get(id)!;
+        const slot = part.miterSlots!.find((s) => {
+          const [near] = along(part, s, outer, inner);
+          return near > -1e-9 && near < 3;
+        })!;
+        const [atLong, atShort] = along(part, slot, outer, inner);
+        expect(atLong, `${a}-${b} ${id}`).toBeCloseTo(0.75, 12);
+        expect(atShort, `${a}-${b} ${id}`).toBeCloseTo(0.125, 12);
+      }
+    }
+  });
+
+  it('a case sleeve (the run along world Z): stops [3/4, Auto] land on the LOWER Z end, in either document order', () => {
+    for (const parts of [sleeveParts(), (() => { const [t, b, l, r] = sleeveParts(); return [l!, r!, t!, b!]; })()]) {
+      const doc = docOf(parts);
+      expect(miterCorners(flatDocument(doc), SLEEVE)).toHaveLength(4);
+      const p = planOf(doc, SLEEVE, { ...AUTO, stops: [0.75, null] });
+      for (const id of SLEEVE) for (const s of slotsOf(p, id)) {
+        const b = p.parts.get(id)!;
+        const z = slotPrism(b, s)!.mouth.map((q) => toWorld(b, { length: q[0], width: q[1], thickness: q[2] })[2]);
+        expect(Math.min(...z), id).toBeCloseTo(0.75, 12);
+        expect(4 - Math.max(...z), id).toBeCloseTo(0.125, 12);
+      }
+    }
+    // The order really flips which part is `a` and so which way its u runs: the two orders give different `first`s.
+    const firstsOf = (parts: Board[]) => (miterCorners(flatDocument(docOf(parts)), SLEEVE) as MiterCorner[]).map((c) => c.first);
+    const [t, b, l, r] = sleeveParts();
+    expect(firstsOf(sleeveParts())).not.toEqual(firstsOf([l!, r!, t!, b!]));
   });
 });
 
