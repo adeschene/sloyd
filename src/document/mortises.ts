@@ -222,8 +222,13 @@ function stepPiece(fr: MortiseFrame, m: Mortise): { mouth: Quad; bottom: Quad } 
   return { mouth, bottom };
 }
 
-/** The step piece's numbers are usable: the group present, finite and positive. */
-const stepUsable = (m: Mortise) => hasStep(m) && [m.haunchLong, m.haunchDepth].every((x) => Number.isFinite(x) && (x as number) > 0);
+/** THE test that a mortise's step piece exists (review fix 2: one predicate for every reader — the faults, the box, the hulls,
+ *  the air, the shape): the group present, finite and positive, and `haunchDepth` short of the mortise's depth
+ *  (`mortiseDepth`). A step failing it is a kept `size` fault and is nowhere else: not judged, not in the box or the hulls, not
+ *  air, not drawn. */
+const stepUsable = (b: Pick<Board, Dimension>, m: Mortise) => hasStep(m)
+  && [m.haunchLong, m.haunchDepth].every((x) => Number.isFinite(x) && (x as number) > 0)
+  && (m.haunchDepth as number) < mortiseDepth(b, m) - EPS;
 
 /**
  * The step's reference point (spec §4.3), board-local, or null for a mortise without a step: the CENTROID of the step piece's
@@ -304,11 +309,11 @@ function stepTrim(b: Board, m: Mortise, piece: { mouth: Quad; bottom: Quad }): {
 
 /** The step's corners strictly inside the stock at its end (`stepEnd`'s limits, by more than EPS): a step that reaches
  *  its end, flush or past, leaves the stock there (fault-free, but not in the stock). True for a step-free mortise. */
-function stepInStock(b: Board, m: Mortise): boolean {
-  if (!stepUsable(m)) return true;
+function stepInStock(b: Board, m: Mortise, piece?: { mouth: Quad; bottom: Quad }): boolean {
+  if (!stepUsable(b, m)) return true;
   const end = stepEnd(b, m);
   if (!end) return true;   // no exemption: a corner past any limit is already a fault
-  const { mouth, bottom } = stepPiece(mortiseFrame(b, m), m);
+  const { mouth, bottom } = piece ?? stepPiece(mortiseFrame(b, m), m);
   const planes = endPlanes(b, end);
   return [...mouth, ...bottom].every((p) => planes.every((q) => dot(q.n, p) + q.d > EPS));
 }
@@ -325,7 +330,7 @@ export function insideMortise(b: Pick<Board, Dimension>, m: Mortise, p: V3): boo
   const a = dot(q, fr.long);
   const across = Math.abs(dot(q, fr.short)) < m.short / 2 - EPS;
   if (Math.abs(a) < m.long / 2 - EPS && across && t > EPS && t < mortiseDepth(b, m) * Math.abs(fr.axis[f]) - EPS) return true;
-  if (!stepUsable(m)) return false;
+  if (!stepUsable(b, m)) return false;
   const k = m.haunchSide === 'max' ? 1 : -1;
   const s = k * a;
   return s > -m.long / 2 + EPS && s < m.long / 2 + (m.haunchLong as number) - EPS && across
@@ -348,7 +353,7 @@ function boxOf(ps: readonly V3[]): Region {
  *  the box is exact). The region a reader that judges features by boxes takes (round tenons' `featuresMeeting`). */
 export function mortiseRegion(b: Pick<Board, Dimension>, m: Mortise): Region {
   const fr = mortiseFrame(b, m);
-  if (!stepUsable(m)) return boxOf(prismCorners(fr));
+  if (!stepUsable(b, m)) return boxOf(prismCorners(fr));
   const st = stepPiece(fr, m);
   return boxOf([...prismCorners(fr), ...st.mouth, ...st.bottom]);
 }
@@ -451,7 +456,7 @@ const finite = (m: Mortise) => [m.station, m.inset, m.long, m.short, ...(isThrou
 /** A hull of each of the mortise's pieces: the main prism, then a stepped one's step piece (spec §4.3: judged per piece). */
 function piecesHulls(b: Pick<Board, Dimension>, m: Mortise, fr: MortiseFrame = mortiseFrame(b, m)): Hull[] {
   const main = mortiseHull(fr);
-  if (!stepUsable(m)) return [main];
+  if (!stepUsable(b, m)) return [main];
   const st = stepPiece(fr, m);
   return [main, hullOf(st.mouth, st.bottom, fr.axis)];
 }
@@ -503,7 +508,7 @@ export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandTyp
   const checks = stockChecks(b);
   const below = (p: V3, q: { n: V3; d: number }) => dot(q.n, p) + q.d < -EPS;
   const outside = (p: V3, i: number) => p[i]! < -EPS || p[i]! > b[DIMENSION_ORDER[i]!] + EPS;
-  const st = stepUsable(m) ? stepPiece(fr, m) : null;
+  const st = stepUsable(b, m) ? stepPiece(fr, m) : null;
   // The step's ONE exemption (spec §7.1): its end's box plane (length, on that side) and that end's one miter.
   const end = st ? stepEnd(b, m) : null;
   const pastEnd = (p: V3, i: number) => end !== null && i === 0 && (end.side === 'max' ? p[0]! > b.length + EPS : p[0]! < -EPS);
@@ -607,7 +612,7 @@ export function mortiseShapes(b: Board): MortiseShape[] {
     const { mouth, bottom } = fr;
     if (![...mouth, ...bottom].every((p) => p.every(Number.isFinite))) continue;
     const shape: MortiseShape = { id: m.id, mouth, bottom, through: isThrough(m) };
-    if (stepUsable(m) && (m.haunchDepth as number) < mortiseDepth(b, m) - EPS) {
+    if (stepUsable(b, m)) {
       const piece = stepPiece(fr, m);
       if ([...piece.mouth, ...piece.bottom].every((p) => p.every(Number.isFinite))) {
         const end = stepTrim(b, m, piece);
@@ -797,14 +802,19 @@ export function mortiseInStock(b: Board, id: string, bandTypes?: readonly BandTy
   return !f.includes('off-flat') && !f.includes('breaks-out') && stepInStock(b, m);
 }
 
-/** A fault-free mortise whose step runs out through the part's end, trimmed there (`MortiseShape.haunch.end`): drawn EXACTLY
- *  to the trim (spec §7.2), not clipped as a faulted one is. `bandTypes` as `mortiseInStock`'s. */
-export function mortiseRunsOut(b: Board, s: MortiseShape, bandTypes?: readonly BandType[]): boolean {
-  if (!s.haunch?.end) return false;
+/**
+ * How a drawn mortise is drawn, its faults computed ONCE (review fix 3; inv 50, rebuild performance): `clean` is
+ * `mortiseInStock` (drawn whole), `runsOut` a fault-free one whose step runs out through the part's end, trimmed there
+ * (`MortiseShape.haunch.end`: drawn EXACTLY to the trim, spec §7.2, not clipped as a faulted one is). The step's corners are
+ * the shape's own (no frame rebuilt). `bandTypes` as `mortiseInStock`'s.
+ */
+export function mortiseDrawState(b: Board, s: MortiseShape, bandTypes?: readonly BandType[]): { clean: boolean; runsOut: boolean } {
   const m = mortisesOf(b).find((x) => x.id === s.id);
-  if (!m) return false;
+  if (!m) return { clean: false, runsOut: false };
   const f = mortiseFaults(b, m, bandTypes);
-  return !f.includes('off-flat') && !f.includes('breaks-out');
+  if (f.includes('off-flat') || f.includes('breaks-out')) return { clean: false, runsOut: false };
+  const inside = !s.haunch || stepInStock(b, m, s.haunch);
+  return { clean: inside, runsOut: !inside && s.haunch?.end !== undefined };
 }
 
 /** The prism's board-local box, from its shape (`mortiseRegion`'s, without the frame; a stepped one's step piece included). */
@@ -840,7 +850,8 @@ export function mortiseLines(b: Board, s: MortiseShape, clean: boolean): { mouth
       walls: [[lo.F, lo.Fb], [lo.K, lo.Jb], [hi.K, hi.Jb], [hi.F, hi.Fb], [lo.X, lo.Xb], [hi.X, hi.Xb]] as [V3, V3][],
       bottom: [...(s.through ? [] : loop(s.bottom)), ...loop([lo.K, lo.Xb, hi.Xb, hi.K])],
       exit: s.through ? loop(s.bottom) : [],
-      step: [[lo.J, lo.X], [lo.X, hi.X], [hi.X, hi.J]] as [V3, V3][],
+      // A step run out through the end: its trimmed outer edge lies on the stock's edge across the slot, in air (inv 16).
+      step: (s.haunch!.end ? [[lo.J, lo.X], [hi.X, hi.J]] : [[lo.J, lo.X], [lo.X, hi.X], [hi.X, hi.J]]) as [V3, V3][],
     };
   })();
   if (clean) return raw;

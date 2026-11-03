@@ -7,6 +7,7 @@ import { chiralPart } from './turnFixtures';
 import { tenonFaults } from './roundTenons';
 import { resizeEnd } from './resizeEnd';
 import { squareStoolLegs } from './stoolFixture';
+import { boardEdges, partGeometry } from './bodies';
 import { axisDimensions, endFacing, toWorldOffset } from './geometry';
 import { mortiseShapes, mortiseLines } from './mortises';
 import { DIMENSION_ORDER } from './geometry';
@@ -725,7 +726,7 @@ describe('the mortise\'s step: lines (spec §7.2, inv 16)', () => {
   const st = (over: Partial<Mortise> = {}): Mortise => ({ ...sq, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.5, ...over });
   const same = (a: [V3, V3], b: [V3, V3]) => (a[0] === b[0] && a[1] === b[1]) || (a[0] === b[1] && a[1] === b[0]);
   const eq = (p: V3, q: V3) => p.every((v, i) => Math.abs(v - q[i]!) < 1e-12);
-  it('a step-free mortise\'s lines are as before; its step list is empty', () => {
+  it('a step-free mortise\'s lines deep-equal its corners\' own loops (as before); its step list is empty', () => {
     const b = post({ mortises: [sq] });
     const s = mortiseShapes(b)[0]!;
     const l = mortiseLines(b, s, true);
@@ -765,5 +766,57 @@ describe('the mortise\'s step: lines (spec §7.2, inv 16)', () => {
     const e = s.haunch!.end!;
     const pts = [...l.step, ...l.walls, ...l.bottom].flat();
     for (const p of [...e.mouth, ...e.bottom]) expect(pts.some((q) => eq(q, p))).toBe(true);
+  });
+});
+
+describe('the mortise\'s step: a run-out slot draws no line in air (inv 16; Task 3 review fix 1)', () => {
+  const st = (over: Partial<Mortise> = {}): Mortise => ({ ...sq, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.5, ...over });
+  const mitred = post({ angleCuts: [{ id: 'a', kind: 'miter', face: 'length', from: 'max', along: 'thickness', alongFrom: 'min', points: [[0, 0.5], [1.5, 0]] }] });
+  const cases: [string, Board, number][] = [
+    ['flush', post({ mortises: [st({ haunchLong: 2 })] }), 28],
+    ['overshoot', post({ mortises: [st({ haunchLong: 3 })] }), 28],
+    ['an end miter', { ...mitred, mortises: [st({ haunchLong: 2 })] }, 27.5],
+  ];
+  const mid = (a: { length: number; width: number; thickness: number }, b: typeof a) => [(a.length + b.length) / 2, (a.width + b.width) / 2, (a.thickness + b.thickness) / 2];
+  it.each(cases)('%s: no edge midpoint in the slot\'s air; the stock edge either side kept, cut at the slot\'s walls', (_n, b, top) => {
+    const s = mortiseShapes(b)[0]!;
+    expect(s.haunch!.end).toBeDefined();
+    for (const edges of [boardEdges(b), partGeometry(b).edges]) {
+      for (const [p, q] of edges) expect(inMortiseAir(s, mid(p, q)), `${JSON.stringify([p, q])}`).toBe(false);
+      // The stock edge on the entry face (thickness 0) at the end (length `top`), across the width: two pieces, to 0.625 and from 0.875.
+      const onTop = edges.filter(([p, q]) => [p, q].every((x) => Math.abs(x.thickness) < 1e-9 && Math.abs(x.length - top) < 1e-9));
+      const ws = onTop.map(([p, q]) => [Math.min(p.width, q.width), Math.max(p.width, q.width)]).sort((x, y) => x[0]! - y[0]!);
+      expect(ws).toHaveLength(2);
+      expect(ws[0]![0]).toBeCloseTo(0, 12);
+      expect(Math.abs(ws[0]![1]! - 0.625)).toBeLessThan(1e-9);
+      expect(Math.abs(ws[1]![0]! - 0.875)).toBeLessThan(1e-9);
+      expect(ws[1]![1]).toBeCloseTo(1.5, 12);
+    }
+    // The step's outline omits its trimmed outer edge (on the stock edge across the slot, in air).
+    const l = mortiseLines(b, s, false);
+    expect(l.step).toHaveLength(2);
+    const [e0, e1] = s.haunch!.end!.mouth;
+    expect([...l.mouth, ...l.step].some(([a, c]) => (a === e0 && c === e1) || (a === e1 && c === e0))).toBe(false);
+  });
+  it('a part with no run-out step keeps its edges exactly (a blind step, a step-free mortise, none)', () => {
+    const plain = boardEdges(post());
+    expect(boardEdges(post({ mortises: [sq] }))).toEqual(plain);
+    expect(boardEdges(post({ mortises: [st()] }))).toEqual(plain);
+    expect(partGeometry(post({ mortises: [st()] })).edges).toEqual(plain);
+  });
+});
+
+describe('the mortise\'s step: ONE existence test (Task 3 review fix 2)', () => {
+  it('a step as deep as its mortise is a kept size fault and nowhere else: not inside, not in the box or the hulls, not drawn', () => {
+    const deep: Mortise = { ...sq, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 1 };
+    const b = post({ mortises: [deep] });
+    expect(mortiseFaults(b, deep)).toEqual(['size']);
+    expect(insideMortise(b, deep, [26.4, 0.75, 0.25])).toBe(false);
+    expect(mortiseRegion(b, deep)).toEqual(mortiseRegion(b, sq));
+    expect('haunch' in mortiseShapes(b)[0]!).toBe(false);
+    // Not in the hulls: a bore where the step would be meets nothing.
+    const pin: HoleRow = { id: 'h', face: 'thickness', from: 'min', diameter: 0.125, depth: 0.25, along: 'length', alongFrom: 'min', station: 26.4, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 };
+    expect(holeFaults(post({ holes: [pin], mortises: [deep] }), pin).map((f) => f.kind)).toEqual([]);
+    expect(mortiseFaults(post({ holes: [pin] }), deep)).toEqual(['size']);
   });
 });

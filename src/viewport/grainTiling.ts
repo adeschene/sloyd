@@ -19,7 +19,7 @@ import { oneSideCurve, sweptNormals, sweptRunouts, sweptStops } from '../documen
 import { spanOf } from '../document/curves';
 import { camLoop, mateHole } from '../document/holes';
 import { builtRectTenons, rectTenonValues } from '../document/rectTenons';
-import { mortiseInStock, mortisePrism, mortiseRunsOut, mortiseTouches, mortiseValues, mouthRing, shapeRegion, stepPrism, stepRoles, type MortiseShape } from '../document/mortises';
+import { mortiseDrawState, mortiseInStock, mortisePrism, mortiseTouches, mortiseValues, mouthRing, shapeRegion, stepPrism, stepRoles, type MortiseShape } from '../document/mortises';
 import { partGeometry } from '../document/bodies';
 import { axisDimensions, faceGrainKinds, grainFamily } from './grainFaces';
 import type { Dimension, GrainFamily, GrainKind } from './grainFaces';
@@ -1427,7 +1427,8 @@ export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bo
   for (const m of mortises) {
     const prism = mortisePrism(m);
     // A fault-free step run out through the end (haunched tenons spec §7.2) is drawn EXACTLY to its trim, as a clean one is.
-    const clean = mortiseInStock(board, m.id, bandTypes) || mortiseRunsOut(board, m, bandTypes);
+    const state = mortiseDrawState(board, m, bandTypes);
+    const clean = state.clean || state.runsOut;
     if (!clean && !planes) planes = bodies.map((b) => bodyPlanes(b.faces));
     const polys: [V3[], V3][] = m.haunch ? steppedWalls(m, prism, clean)
       : [0, 1, 2, 3].map((i) => [[m.mouth[i]!, m.mouth[(i + 1) % 4]!, m.bottom[(i + 1) % 4]!, m.bottom[i]!], prism[i]!.n]);
