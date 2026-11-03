@@ -111,7 +111,7 @@ describe('miterSlots on a Shape (SHARED, inv 45)', () => {
     expect(shape(grown).miterSlots).toBe(before);
   });
 
-  it.each([[], undefined])('a removal (%j) on a user stores no key on the Shape (storedValue: ABSENT)', (v) => {
+  it.each<[MiterSlot[] | undefined]>([[[]], [undefined]])('a removal (%j) on a user stores no key on the Shape (storedValue: ABSENT)', (v) => {
     for (const id of ['a', 'b']) {
       const doc = linked([W], true);
       const out = mapWorld(doc, (ws) => ws.map((b) => (b.id === id ? { ...b, miterSlots: v } : b)));

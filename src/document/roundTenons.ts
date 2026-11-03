@@ -2,7 +2,7 @@ import { type AngleCut, type Board, type CurveSegment, type Dimension, type Regi
 import type { CurveSpan, ViewCurve } from './curves';
 import { DIMENSION_ORDER } from './geometry';
 import { clippedRegion, cutRemovesNothing } from './cuts';
-import { angleCutRemovesNothing, deepestCorner, depthAt, touchedRegion } from './angleCuts';
+import { deepestCorner, depthAt, endCutOf, touchedRegion } from './angleCuts';
 import { boardHoles, holeRegion, mm } from './holes';
 import { featureMeetsBox, shapedFeatures } from './featureRegions';
 import { mortiseRegion, mortisesOf } from './mortises';
@@ -96,16 +96,8 @@ export const tenonStep = (units: Units): number => (units.display === 'metric-mm
 
 const EPS = 1e-9;
 
-/**
- * The end's own cut (spec §3.3): null for a square end, the miter when the end carries exactly one end miter (`kind
- * 'miter'`, `face 'length'`, `from` that end: what Level the ends writes), `'other'` for anything else on that end (a
- * bevel, a chamfer, a second cut). A cut that removes nothing is not on the end.
- */
-export function endCutOf(b: Pick<Board, Dimension | 'angleCuts'>, end: RoundTenon['end']): AngleCut | null | 'other' {
-  const on = b.angleCuts.filter((c) => c.face === 'length' && c.from === end && !angleCutRemovesNothing(b, c));
-  if (on.length === 0) return null;
-  return on.length === 1 && on[0]!.kind === 'miter' ? on[0]! : 'other';
-}
+/** The end's own cut: moved to `angleCuts.ts` (a leaf, so `miterSlots.ts` reads it without an import cycle); re-exported. */
+export { endCutOf } from './angleCuts';
 
 /** Depth into the length from the end face at the centre of the section (where the miter plane meets the axis, as
  *  `levelPlan` reads it); 0 for a square end or an `'other'` one. EXACT on a compound miter too, by construction: its

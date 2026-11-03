@@ -145,6 +145,17 @@ export function angleCutRemovesNothing(board: Pick<Board, Dimension>, c: AngleCu
   return !(deepestCorner(c, board) > 0);
 }
 
+/**
+ * The end's own cut (spec §3.3): null for a square end, the miter when the end carries exactly one end miter (`kind
+ * 'miter'`, `face 'length'`, `from` that end: what Level the ends writes), `'other'` for anything else on that end (a
+ * bevel, a chamfer, a second cut). A cut that removes nothing is not on the end.
+ */
+export function endCutOf(b: Pick<Board, Dimension | 'angleCuts'>, end: CutFrom): AngleCut | null | 'other' {
+  const on = b.angleCuts.filter((c) => c.face === 'length' && c.from === end && !angleCutRemovesNothing(b, c));
+  if (on.length === 0) return null;
+  return on.length === 1 && on[0]!.kind === 'miter' ? on[0]! : 'other';
+}
+
 /** The angle cuts that actually remove stock — what the cut list prints and groups by. */
 export function angleCutsThatRemoveStock(board: Board): AngleCut[] {
   return board.angleCuts.filter((c) => !angleCutRemovesNothing(board, c));

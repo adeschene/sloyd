@@ -3,6 +3,7 @@ import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { acrossOf, bitVector, withinTiltBound } from './holeTilt';
 import { boardHoles, holeEnvelope, HOLE_EPS, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
+import { at, boreHull, cross, dot, hullOf, hullsMeet, len, SIGNS, unit, type Hull, type Quad } from './hulls';
 import { stockChecks } from './holeFaults';
 import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
@@ -113,12 +114,6 @@ export function lowerMortises(stored: Mortise[] | undefined, draft: Pick<Board, 
 const EPS = HOLE_EPS;
 const sgn = (f: CutFrom): 1 | -1 => (f === 'min' ? 1 : -1);
 const ix = (d: Dimension) => DIMENSION_ORDER.indexOf(d);
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
-/** `+ 0` turns a `-0` component into `+0` (a square mortise's vectors and corners are exact, compared with toEqual). */
-const unit = (a: V3): V3 => { const l = len(a); return [a[0] / l + 0, a[1] / l + 0, a[2] / l + 0]; };
-const at = (p: V3, k: number, v: V3): V3 => [p[0] + k * v[0] + 0, p[1] + k * v[1] + 0, p[2] + k * v[2] + 0];
 
 /** Whether the mortise runs through to the opposite face (schema 38). */
 export function isThrough(m: Pick<Mortise, 'through'>): boolean {
@@ -150,8 +145,6 @@ export interface MortiseFrame {
   mouth: [V3, V3, V3, V3];
   bottom: [V3, V3, V3, V3];
 }
-
-const SIGNS: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 
 /** The frame's unit vectors, which read no size of the part: the axis, `long` (the twisted along direction) and `short`. */
 function frameVectors(m: Mortise): { axis: V3; long: V3; short: V3 } {
@@ -201,8 +194,6 @@ export function mortiseFrame(b: Pick<Board, Dimension>, m: Mortise): MortiseFram
 /*
  * ---- The step (haunched tenons, spec §4.3) ----
  */
-
-type Quad = [V3, V3, V3, V3];
 
 /**
  * The step piece of a stepped mortise, board-local, in the main's corner order (−long−short, +long−short, +long+short,
@@ -400,67 +391,8 @@ export function mortiseRegion(b: Pick<Board, Dimension>, m: Mortise): Region {
 
 export type MortiseFault = 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets';
 
-/** A convex prism as a hull for the separating-axis test: its vertices and its three edge directions. */
-interface Hull { verts: V3[]; edges: V3[] }
-
 function mortiseHull(fr: MortiseFrame): Hull {
   return hullOf(fr.mouth, fr.bottom, fr.axis);
-}
-
-/** A piece's hull from its mouth and bottom corners (each a mouth corner + depth along the axis). */
-function hullOf(mouth: Quad, bottom: Quad, axis: V3): Hull {
-  const d = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  return { verts: [...mouth, ...bottom], edges: [axis, d(mouth[1], mouth[0]), d(mouth[3], mouth[0])] };
-}
-
-/**
- * A bore piece's BOUNDING prism along its bit (spec §3.4, conservative): the square of half-width r about the bit's line
- * (orthonormal w1, w2 square to the bit: Gram–Schmidt from the face's in-plane axes, so a square bore's prism is its
- * box), between face-parallel caps — the mouth plane and the far one, at axial `reach` (through: the exit) or `reach +
- * r·sin θ` (blind: the bottom disc's deepest point, holeFaults' `tooDeep`). The bore is the hull of its two end curves, each
- * within r of the bit's line and between those planes, so it lies inside. A countersink is judged as its mouth cylinder
- * (`holeEnvelope`).
- */
-function boreHull(h: Hole): Hull {
-  const a = ix(h.axis);
-  const [u, v] = [0, 1, 2].filter((i) => i !== a) as [number, number];
-  const bl = len(h.bit);
-  const bh: V3 = [h.bit[0] / bl, h.bit[1] / bl, h.bit[2] / bl];
-  const eu: V3 = [0, 0, 0]; eu[u] = 1;
-  const w1 = unit(at(eu, -bh[u], bh));
-  const ev: V3 = [0, 0, 0]; ev[v] = 1;
-  const w2 = unit(at(at(ev, -bh[v], bh), -w1[v], w1));
-  const sin = Math.hypot(h.bit[u], h.bit[v]) / bl;
-  const far = h.through ? h.reach : h.reach + h.radius * sin;
-  const mouth = SIGNS.map(([s1, s2]) => {
-    const q = at(at(h.centre, s1 * h.radius, w1), s2 * h.radius, w2);
-    const p = at(q, h.dir * (h.centre[a] - q[a]), h.bit);
-    p[a] = h.centre[a];
-    return p;
-  });
-  const sub = (x: V3, y: V3): V3 => [x[0] - y[0], x[1] - y[1], x[2] - y[2]];
-  return { verts: [...mouth, ...mouth.map((p) => at(p, far, h.bit))], edges: [h.bit, sub(mouth[1]!, mouth[0]!), sub(mouth[3]!, mouth[0]!)] };
-}
-
-/** Two convex hulls meet (touching is meeting, holeFaults' rule): no separating axis among each hull's face normals (the
- *  cross products of its own edge pairs) and the cross products of one edge from each, with a gap above EPS. A degenerate
- *  axis (parallel edges, a zero-size edge) is skipped, which can only fail to separate: conservative. */
-function hullsMeet(A: Hull, B: Hull): boolean {
-  const ea = A.edges.filter((e) => len(e) > EPS).map(unit);
-  const eb = B.edges.filter((e) => len(e) > EPS).map(unit);
-  const axes: V3[] = [];
-  const pairs = (es: V3[]) => { for (let i = 0; i < es.length; i += 1) for (let j = i + 1; j < es.length; j += 1) axes.push(cross(es[i]!, es[j]!)); };
-  pairs(ea);
-  pairs(eb);
-  for (const x of ea) for (const y of eb) axes.push(cross(x, y));
-  for (const n0 of axes) {
-    if (len(n0) < 1e-9) continue;
-    const n = unit(n0);
-    const pa = A.verts.map((p) => dot(p, n));
-    const pb = B.verts.map((p) => dot(p, n));
-    if (Math.max(...pa) < Math.min(...pb) - EPS || Math.max(...pb) < Math.min(...pa) - EPS) return false;
-  }
-  return true;
 }
 
 /**
