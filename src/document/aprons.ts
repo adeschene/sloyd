@@ -604,7 +604,9 @@ export function outsideSign(doc: SloydDocument, legIds: [string, string], frame:
 
 /** A tenon's prism in the world, as `mortiseFor` reads it: a point on its centre line, the unit direction INTO the leg along
  *  that line, the unit world direction of the section's `long` edge, the section's two sizes, and the mortise's depth. */
-export interface WorldTenon { centre: V3; into: V3; up: V3; long: number; short: number; depth: number }
+export interface WorldTenon { centre: V3; into: V3; up: V3; long: number; short: number; depth: number;
+  /** Plan a THROUGH mortise (schema 38: no `depth`, face to face); `depth` is then ignored. Absent: blind. */
+  through?: boolean }
 
 const sgn = (f: CutFrom): 1 | -1 => (f === 'min' ? 1 : -1);
 const dotL = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -632,7 +634,7 @@ export function mortiseFor(leg: Board, entry: { face: Dimension; from: CutFrom }
   if (!withinTiltBound(r.tiltAlong ?? 0, r.tiltAcross ?? 0)) return null;
   const base: Omit<Mortise, 'id'> = {
     face: r.face, from: r.from, along: r.along, alongFrom: r.alongFrom, station: r.station, acrossFrom: r.acrossFrom, inset: r.inset,
-    long: w.long, short: w.short, depth: w.depth,
+    long: w.long, short: w.short, ...(w.through ? { through: true as const } : { depth: w.depth }),
     ...(r.tiltAlong !== undefined ? { tiltAlong: r.tiltAlong } : {}),
     ...(r.tiltAcross !== undefined ? { tiltAcross: r.tiltAcross } : {}),
   };

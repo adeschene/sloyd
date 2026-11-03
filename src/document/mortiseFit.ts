@@ -1,9 +1,10 @@
 import type { Board, CutFrom, Dimension, Mortise, RectTenon, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
-import { DIMENSION_ORDER } from './geometry';
+import { DIMENSION_ORDER, snapStep } from './geometry';
+import { formatLength } from '../units/length';
 import { mortiseClearance, mortiseFor, type WorldTenon } from './aprons';
 import { seatedInMortise } from './mortiseJoints';
-import { mortiseFaults, mortisesOf, onStock, withMortises } from './mortises';
+import { mortiseDepth, mortiseFaults, mortisesOf, withMortises } from './mortises';
 import { rectTenonCorners, rectTenonsOf } from './rectTenons';
 import { legRefusal } from './stretchers';
 import { fromWorld, toWorld } from './snapPoints';
@@ -12,14 +13,14 @@ import { TOUCH } from './checkTolerances';
 import { displayNames, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import {
-  MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, mortiseFaultText, mortiseFitContainers,
+  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
   mortiseFitMirrored, mortiseFitTooSteep, rectTenonFaultWords,
 } from './rectTenonText';
 
 /**
  * Mortise to fit (hand-placed tenons spec §5): the ONE fitting planner for a hand-placed rect tenon. Pure; reads the WORLD
  * (`worldParts`: the lean composed, inv 57 R1; hidden parts counted, inv 43). Its sentences are `rectTenonText.ts`'; it takes
- * no `→ units` edge (they name parts only; the readout's lengths are `mortiseFitText`'s). Every refusal is decided here, before
+ * a `→ units` edge only for the two lengths `MORTISE_FIT_BETWEEN` / `MORTISE_FIT_WEDGED_BLIND` print (the readout's are `mortiseFitText`'s). Every refusal is decided here, before
  * anything is written; the store re-runs it and adds its own gates (`rectTenonHit`, `holesZoneRefusal`).
  */
 
@@ -100,13 +101,16 @@ function shallowerTwin(x: Mortise, m: Omit<Mortise, 'id'>): boolean {
  * 2. the receiver: every OTHER world part with a stock face whose world plane IS the shoulder plane — the shoulder's section
  *    centre on it within `TOUCH`, the face's outward normal the shoulder normal's exact opposite (1e-9), the centre taken onto
  *    the plane on KEPT wood (`stockProbe` without holes and mortises: a face cut away there is no candidate) — and whose
- *    stock (`onStock`: the box and its angle cuts' kept sides) holds the tip's centre. None: `MORTISE_FIT_NO_FACE`; two or more:
+ *    wood (`stockProbe`, holes and mortises left out) holds the centre line `TOUCH` past the shoulder toward the tip (through spec §6.2:
+ *    the tip may be in the stock, on its far face or past it — a proud tenon). None: `MORTISE_FIT_NO_FACE`; two or more:
  *    `MORTISE_FIT_TWO`, naming the first two in world order. On a mitred end (a raked leg) the shoulder is not square to the
  *    tenon, so the plane is compared with the SHOULDER's normal, never `−into` (as `seatedInMortise`'s check 5);
  * 3. the two parts' checks (`legRefusal`, called with `[part, receiver]`: a turned-twist lean, the container, a mirrored
  *    instance on the chain, `mortiseFitMirrored`);
  * 4. a mortise of the receiver's already seating the tenon (`seatedInMortise`): `MORTISE_FIT_DONE`;
- * 5. the mortise (`mortiseFor`, depth the tenon's length plus `mortiseClearance`, planned in both section pairings and the
+ * 5. the mortise (`mortiseFor`, planned THROUGH first for the receiver's depth `D`: `L ≥ D − TOUCH` stays through; `L + c < D` is
+ *    blind, depth `L + c` (`c` = `mortiseClearance`; a wedged tenon refuses it, `MORTISE_FIT_WEDGED_BLIND`); between them
+ *    `MORTISE_FIT_BETWEEN`; planned in both section pairings and the
  *    one with the finite, smaller twist taken, a tie to the width edge's) past the tilt bound: `mortiseFitTooSteep`;
  * 5a. a mortise of the receiver's that is the planned one but shallower (`shallowerTwin`: a tenon lengthened after its fit):
  *    `MORTISE_FIT_SHALLOW` (copy review fu 737; it would otherwise read as meeting another mortise);
@@ -126,12 +130,14 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   const fault = rectTenonFaultWords(part, t)[0];
   if (fault) return fault;
 
-  const { w, turned, tip, shoulderN } = worldTenonOf(part, t, t.length + mortiseClearance(doc.units));
+  const { w, turned, shoulderN } = worldTenonOf(part, t, t.length + mortiseClearance(doc.units));
+  const inside: V3 = [w.centre[0] + TOUCH * w.into[0], w.centre[1] + TOUCH * w.into[1], w.centre[2] + TOUCH * w.into[2]];
   const hits: { b: Board; entry: { face: Dimension; from: CutFrom } }[] = [];
   for (const b of all) {
     if (b.id === part.id) continue;
-    const local = fromWorld(b, tip);
-    if (!onStock(b, [local.length, local.width, local.thickness])) continue;
+    // The receiver holds the centre line just INSIDE the shoulder (TOUCH toward the tip) in KEPT wood — the tip may be in the
+    // stock, on its far face or past it (a proud tenon).
+    if (!stockProbe(withMortises({ ...b, holes: [] }, []))(fromWorld(b, inside))) continue;
     for (const face of DIMENSION_ORDER) for (const from of ['min', 'max'] as const) {
       const f = stockFace(b, face, from);
       const opposed = Math.hypot(...[0, 1, 2].map((i) => f.n[i]! + shoulderN[i]!)) <= EPS;
@@ -157,12 +163,24 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   // Both pairings (ruling 1): the one whose twist is finite and smaller in magnitude, a tie to the width edge's. A width edge
   // lying along the face's across axis (a flat rail into a post) gives the width pairing an infinite twist. The slopes are
   // the bore's, the same for both, so both are null or neither.
-  const byWidth = mortiseFor(receiver, entry, w);
-  const byThickness = mortiseFor(receiver, entry, turned);
+  // Planned THROUGH first: its axis length `D` (mortiseDepth) decides through / blind / refuse below; the pairing and the
+  // slopes do not depend on the depth.
+  const byWidth = mortiseFor(receiver, entry, { ...w, through: true });
+  const byThickness = mortiseFor(receiver, entry, { ...turned, through: true });
   const twistOf = (x: Omit<Mortise, 'id'> | null) => (x === null ? Number.NaN : Math.abs(x.twist ?? 0));
   const [tw, tt] = [twistOf(byWidth), twistOf(byThickness)];
-  const m = Number.isFinite(tt) && !(tw <= tt) ? byThickness : byWidth;
-  if (m === null) return mortiseFitTooSteep(nameOf(receiver));
+  const thru = Number.isFinite(tt) && !(tw <= tt) ? byThickness : byWidth;
+  if (thru === null) return mortiseFitTooSteep(nameOf(receiver));
+  // Through or blind from the tenon's length `L` against the receiver's through depth `D` and the clearance `c` (spec §6.2).
+  const L = t.length;
+  const D = mortiseDepth(receiver, { ...thru, id: TRIAL });
+  const c = mortiseClearance(doc.units);
+  const f = (n: number) => formatLength(n, doc.units);
+  const isThru = L >= D - TOUCH;
+  if (!isThru && !(L + c < D)) return MORTISE_FIT_BETWEEN(nameOf(part), nameOf(receiver), f(D - L), f(L + c - D + snapStep(doc.units)));
+  if (!isThru && t.wedges !== undefined) return MORTISE_FIT_WEDGED_BLIND(nameOf(part), f(D - L));
+  const { through: _t, ...rest } = thru;
+  const m: Omit<Mortise, 'id'> = isThru ? thru : { ...rest, depth: L + c };
   // The tenon's own mortise, too shallow (a Length edit after the fit): every stored key the planned one's but a smaller depth.
   if (mortisesOf(receiver).some((x) => shallowerTwin(x, m))) return MORTISE_FIT_SHALLOW(nameOf(part), nameOf(receiver));
   const row: Mortise = { ...m, id: TRIAL };

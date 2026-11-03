@@ -160,14 +160,25 @@ export const mortiseFitMirrored = (part: string) => `Mortise to fit can't reach 
 /** The mortise past the ONE tilt bound (`mortiseFor` null): `apronMortiseTooSteep`'s form, naming the receiver. */
 export const mortiseFitTooSteep = (part: string) => `${part}'s mortise would tilt past 45° — square the tenon to it.`;
 
-/** The ready readout (spec §5.2): `Cuts a <short> × <long>, <depth> deep mortise in <Receiver>`, `in all N copies of
+/** The tenon stops short of the receiver's far face by more than the clearance and less than a through tenon needs (through
+ *  spec §6.2; copy-review candidate). `lengthen` / `shorten` are lengths already through `formatLength`. */
+export const MORTISE_FIT_BETWEEN = (part: string, receiver: string, lengthen: string, shorten: string) =>
+  `${part}'s tenon stops ${lengthen} short of ${receiver}'s far face: lengthen it by that for a through tenon, or shorten it by ${shorten} for a blind one.`;
+
+/** A wedged tenon would plan a blind mortise (through spec §6.2; copy-review candidate): wedges need the far face. */
+export const MORTISE_FIT_WEDGED_BLIND = (part: string, lengthen: string) =>
+  `${part}'s wedged tenon needs a through mortise: lengthen it by ${lengthen}.`;
+
+/** The ready readout (spec §5.2): `Cuts a <short> × <long>, <depth> deep mortise in <Receiver>` (`<short> × <long> through mortise in <Receiver>` when through), `in all N copies of
  *  <Receiver>` for a receiver placed more than once, `and its linked parts` for one with Shape mates, `, tilted` when the
  *  mortise has a slope or a twist. */
-export function mortiseFitText(p: { mortise: Pick<Mortise, 'long' | 'short' | 'depth'>; tilted: boolean; copies: number; linked: boolean },
+export function mortiseFitText(p: { mortise: Pick<Mortise, 'long' | 'short' | 'depth' | 'through'>; tilted: boolean; copies: number; linked: boolean },
   receiver: string, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const where = p.copies > 1 ? `in all ${p.copies} copies of ${receiver}` : `in ${receiver}`;
-  return `Cuts a ${f(p.mortise.short)} × ${f(p.mortise.long)}, ${f(p.mortise.depth ?? 0)} deep mortise ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
+  const size = `${f(p.mortise.short)} × ${f(p.mortise.long)}`;
+  const kind = p.mortise.through ? `${size} through mortise` : `${size}, ${f(p.mortise.depth ?? 0)} deep mortise`;
+  return `Cuts a ${kind} ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
 }
 
 // ---- The Tenons and Mortises sections' controls (hand-placed tenons spec §3, §4; new copy, to the copy-review follow-up) -----
