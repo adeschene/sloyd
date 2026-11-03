@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `c772d815`, bundle `index-D1MZ1Ywc.js`, CSS `index-BpAzAjZt.css`, SCHEMA 37** (hand-placed M&T,
-  fu 712, 735, 737, 749; deployed 2026-11-03; earlier: `docs/rounds.md`). Rolling back to `8257c75a` is free.
-- **Rollback:** the nearest refusing boundary is `56116af9` (`index-FaAGWnSD.js`, schema 36) — it refuses every project saved at 37;
+- **Production: `e8ef893f`, bundle `index-DwyNXlrp.js`, CSS `index-BpAzAjZt.css`, SCHEMA 38** (through, wedged and haunched
+  tenons, fu 709, 710; deployed 2026-11-03; earlier: `docs/rounds.md`).
+- **Rollback:** the nearest refusing boundary is `c772d815` (`index-D1MZ1Ywc.js`, schema 37) — it refuses every project saved at 38;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-03):** the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
 - **The deployed commit always trails `HEAD`** (docs-only commits are not unreleased work; some rounds ship byte-identical
