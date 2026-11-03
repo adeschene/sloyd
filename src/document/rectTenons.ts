@@ -217,7 +217,7 @@ function shoulderXs(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<RectTenon, 
 /** The two boxes overlap with positive extent on every dimension (round tenons' `meets`). */
 const meets = (a: Region, z: Region) => DIMENSION_ORDER.every((d) => Math.min(a[d][1], z[d][1]) - Math.max(a[d][0], z[d][0]) > EPS);
 
-export type RectTenonFault = 'size' | 'end' | 'length' | 'clear';
+export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'clear';
 
 /**
  * THE rectangular tenon fault decider (apron tenons spec §3.4), CONSERVATIVE, in order:
@@ -228,6 +228,9 @@ export type RectTenonFault = 'size' | 'end' | 'length' | 'clear';
  *   or a box joint;
  * - `length`: at a section corner or the axis, the shoulder reaches the other end's shoulder (or, with none, the other end's
  *   wood), or lies outside the part;
+ * - `wedges` (through-tenons spec §7.1): the wedge fields not all present, a count not 1-3, a depth or kerf not finite and
+ *   positive, `wedgeDepth` at or past `length` (the planes are parallel, so exact on every length line), or a slab between
+ *   kerfs or at the edges not strictly positive;
  * - `clear`: any other feature meets the tenon's zone — the slab from the shoulder's deepest corner to the end, over the full
  *   section: cuts, angle cuts, holes, curves, profiles, bands and mortises (`featuresMeeting`, round tenons' own boxes), and
  *   any round tenon's, dovetail's or box joint's zone.
@@ -253,8 +256,46 @@ export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
     : x >= far[i]! - EPS || x <= EPS));
   if (crosses) out.push('length');
 
+  if (wedgesFault(b, t)) out.push('wedges');
+
   if (clearHits(b, t).length > 0) out.push('clear');
   return out;
+}
+
+/** The `wedges` fault (spec §7.1). A tenon with none of the three fields has none. */
+function wedgesFault(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): boolean {
+  if (t.wedges === undefined && t.wedgeDepth === undefined && t.wedgeKerf === undefined) return false;
+  const { wedges: n, wedgeDepth: d, wedgeKerf: k } = t;
+  if (n !== 1 && n !== 2 && n !== 3) return true;
+  if (d === undefined || k === undefined || !Number.isFinite(d) || !Number.isFinite(k) || d <= 0 || k <= 0) return true;
+  if (d >= t.length) return true;
+  return kerfSlabs(b, t).some(([lo, hi]) => !(hi - lo > EPS));
+}
+
+/**
+ * A wedged tenon's slabs (spec §4.2), board-local across the width: the wood between kerfs and at the section's edges, in
+ * order, `n + 1` of them. Kerf k (1..n) is centred at `t.width · k/(n+1)` from the tenon's min width face and is `wedgeKerf`
+ * wide. `[]` for a tenon without kerfs.
+ */
+export function kerfSlabs(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): [number, number][] {
+  const n = t.wedges;
+  if (n === undefined || t.wedgeKerf === undefined) return [];
+  const [w0, w1] = sectionOf(b, t).width;
+  const edges: number[] = [w0];
+  for (let k = 1; k <= n; k += 1) {
+    const c = w0 + t.width * k / (n + 1);
+    edges.push(c - t.wedgeKerf / 2, c + t.wedgeKerf / 2);
+  }
+  edges.push(w1);
+  return Array.from({ length: n + 1 }, (_, i): [number, number] => [edges[2 * i]!, edges[2 * i + 1]!]);
+}
+
+/** The kerf bottom (spec §4.2): the tip plane moved `wedgeDepth` back, wood (the root side) on `n·x + d ≥ 0`. Null for a tenon
+ *  without kerfs or an end with no tip. */
+export function kerfBottomPlane(b: Pick<Board, Dimension | 'angleCuts'>, t: RectTenon): Plane | null {
+  if (t.wedgeDepth === undefined) return null;
+  const tip = tipPlane(b, t.end);
+  return tip && { n: tip.n, d: tip.d - Math.abs(tip.n[0]) * t.wedgeDepth };
 }
 
 /** The ONE `clear` zone (spec §3.4): the slab from the shoulder's deepest corner to the end, over the full section. */

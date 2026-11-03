@@ -28,6 +28,7 @@ export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
     case 'size': return "A tenon needs a size and a length more than zero, and must leave a shoulder all round the part's end.";
     case 'end': return 'A tenon needs a square end or one end miter, and no other joint on that end.';
     case 'length': return 'The tenons would meet — shorten one.';
+    case 'wedges': return 'The wedge kerfs must be 1 to 3, each with a width, shallower than the tenon is long, and leave wood between them and at both edges.';
     case 'clear': {
       const noun = hit === undefined ? undefined : CLEAR_NOUN[hit];
       return noun === undefined
@@ -95,7 +96,10 @@ export function rectTenonText(b: Board, t: RectTenon, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const cut = endCutOf(b, t.end);
   const mitred = cut !== null && cut !== 'other';
-  return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${mitred ? '; shoulders at the end-cut angle' : ''}`;
+  const n = t.wedges;
+  // Through-tenons spec §7.3 (new copy, to the copy-review follow-up): the kerfs to saw and the wedges to make.
+  const kerfs = n === undefined ? '' : `, ${n} wedge kerf${n > 1 ? 's' : ''} ${f(t.wedgeDepth ?? 0)} deep, ${f(t.wedgeKerf ?? 0)} kerf — make ${n} wedge${n > 1 ? 's' : ''}`;
+  return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
 /** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */

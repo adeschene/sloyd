@@ -160,3 +160,16 @@ describe('what counts (weight spec §4.3)', () => {
     expect(selectionWeight(flat([a, b]), new Set(['b'])).pounds).toBeCloseTo((box(b) / 1728) * 28, 12);
   });
 });
+
+describe('wedge kerfs (through-tenons spec §7.2)', () => {
+  it('a wedged apron weighs less than its plain twin by exactly the kerf volume × density, and no two bodies overlap', () => {
+    const t = { id: 't', end: 'max', length: 2, width: 3, widthFrom: 'min', widthInset: 1, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.25 } as const;
+    const plain = createBoard({ material: 'oak', length: 20, width: 5, thickness: 1, rectTenons: [t] });
+    const wedged = { ...plain, rectTenons: [{ ...t, wedges: 2, wedgeDepth: 1.5, wedgeKerf: 0.0625 }] } as Board;
+    const kerfs = 2 * 0.0625 * 0.5 * 1.5;
+    expect(woodVolume(plain) - woodVolume(wedged)).toBeCloseTo(kerfs, 9);
+    const lb = (b: Board) => weightOf(flat([b])).pounds;
+    expect(lb(plain) - lb(wedged)).toBeCloseTo((kerfs / 1728) * 44, 12);
+    expect(worstOverlap(wedged)).toBeLessThan(1e-12);
+  });
+});

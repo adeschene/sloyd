@@ -2,10 +2,10 @@ import { createBoard } from './document';
 import { sameShared } from './links';
 import type { AngleCut, Board, Dimension, HoleRow, Mortise, RectTenon, SloydDocument } from './types';
 import {
-  RECT_TENON_FIELDS, builtRectTenons, copyRectTenon, hasRectTenons, lowerRectTenons, mirrorRectTenons, rectTenonAt, rectTenonFaults, rectTenonValues, tenonOffset, tenonPlace, rectTenonClearHits, addedRectTenonFaults,
+  RECT_TENON_FIELDS, builtRectTenons, copyRectTenon, hasRectTenons, lowerRectTenons, mirrorRectTenons, rectTenonAt, rectTenonFaults, rectTenonValues, tenonOffset, tenonPlace, rectTenonClearHits, addedRectTenonFaults, faultOfKey, kerfSlabs,
   onRectTenonSurface, rectTenonsOf, sameRectTenon, shoulderPlane, tenonHalfSpaces, withRectTenons,
 } from './rectTenons';
-import { boardBodies, bodyVerts, partGeometry, type Body } from './bodies';
+import { boardBodies, bodyVerts, bodyVolume, partGeometry, type Body } from './bodies';
 import { keptHalfSpace, type V3 } from './angleCuts';
 import { apronPlan } from './aprons';
 import { squareStoolDocument } from './stoolFixture';
@@ -373,5 +373,92 @@ describe('wedge kerf fields (through-tenons spec §4.2, schema 38)', () => {
     const a = createBoard({ name: 'A', rectTenons: [lo] });
     expect(sameShared(a, { ...a, rectTenons: [w] })).toBe(false);
     expect(sameShared(a, { ...a, rectTenons: [{ ...lo }] })).toBe(true);
+  });
+});
+
+describe('rect tenons: wedge kerfs (through-tenons spec §4.2, §7.1)', () => {
+  const part = () => createBoard({ id: 'a', name: 'Apron', length: 20, width: 5, thickness: 1 });
+  const base: RectTenon = { id: 'w', end: 'max', length: 2, width: 3, widthFrom: 'min', widthInset: 1, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.25 };
+  const wedged: RectTenon = { ...base, wedges: 2, wedgeDepth: 1.5, wedgeKerf: 0.0625 };
+  const faults = (t: RectTenon) => rectTenonFaults({ ...part(), rectTenons: [t] }, t);
+
+  it('a good 2-kerf tenon has no fault, and a kerf-free one none either', () => {
+    expect(faults(wedged)).toEqual([]);
+    expect(faults(base)).toEqual([]);
+  });
+  it('wedgeDepth at or past length faults, equal included', () => {
+    expect(faults({ ...wedged, wedgeDepth: 2 })).toEqual(['wedges']);
+    expect(faults({ ...wedged, wedgeDepth: 2.5 })).toEqual(['wedges']);
+    expect(faults({ ...wedged, wedgeDepth: 1.999 })).toEqual([]);
+  });
+  it('n kerfs filling the width, a kerf not positive and a count of 4 fault', () => {
+    expect(faults({ ...wedged, wedgeKerf: 1.5 })).toEqual(['wedges']);           // slabs 0 wide
+    expect(faults({ ...wedged, wedgeKerf: 3 })).toEqual(['wedges']);
+    expect(faults({ ...wedged, wedgeKerf: 0 })).toEqual(['wedges']);
+    expect(faults({ ...wedged, wedgeKerf: -1 })).toEqual(['wedges']);
+    expect(faults({ ...wedged, wedges: 4 as 3 })).toEqual(['wedges']);
+    expect(faults({ ...wedged, wedgeDepth: undefined })).toEqual(['wedges']);
+  });
+  it('wedges is judged after length and before clear, and faultOfKey reads it', () => {
+    const t = { ...wedged, length: 1, wedgeDepth: 1 };
+    expect(faults(t)).toEqual(['wedges']);
+    expect(faultOfKey('wedges')).toBe('wedges');
+  });
+  it('a faulted wedge builds nothing', () => {
+    const b = { ...part(), rectTenons: [{ ...wedged, wedgeDepth: 2 }] };
+    expect(builtRectTenons(b)).toEqual([]);
+  });
+  it('kerfSlabs: width 3, 2 kerfs of 1/16", centred at 1 and 2 from the tenon\'s min face', () => {
+    const s = kerfSlabs(part(), wedged);
+    expect(s).toHaveLength(3);
+    const w0 = 1;
+    expect(s[0]![0]).toBeCloseTo(w0, 12);
+    expect(s[0]![1]).toBeCloseTo(w0 + 1 - 0.03125, 12);
+    expect(s[1]![0]).toBeCloseTo(w0 + 1 + 0.03125, 12);
+    expect(s[1]![1]).toBeCloseTo(w0 + 2 - 0.03125, 12);
+    expect(s[2]![0]).toBeCloseTo(w0 + 2 + 0.03125, 12);
+    expect(s[2]![1]).toBeCloseTo(w0 + 3, 12);
+    expect(kerfSlabs(part(), base)).toEqual([]);
+  });
+  it('kerfSlabs follows a max-sided tenon: stations measured from the tenon\'s own min face', () => {
+    const t = { ...wedged, widthFrom: 'max' as const, widthInset: 0.5, wedges: 1 as const };
+    const s = kerfSlabs(part(), t);                                      // section [1.5, 4.5], centre 3
+    expect(s[0]![1]).toBeCloseTo(3 - 0.03125, 12);
+    expect(s[1]![0]).toBeCloseTo(3 + 0.03125, 12);
+  });
+  it('wedged bodies: root piece plus slabs, convex, none crossing a kerf, volume exact', () => {
+    const b = { ...part(), rectTenons: [wedged] };
+    const plain = { ...part(), rectTenons: [base] };
+    const bodies = boardBodies(b);
+    const plainBodies = boardBodies(plain);
+    expect(bodies).toHaveLength(plainBodies.length + 3);                   // the tenon's one piece becomes root + 3 slabs
+    const vol = (xs: readonly Body[]) => xs.reduce((a, x) => a + bodyVolume(x), 0);
+    expect(vol(plainBodies) - vol(bodies)).toBeCloseTo(2 * 0.0625 * 0.5 * 1.5, 9);
+    const slabs = kerfSlabs(b, wedged);
+    for (const body of bodies) {
+      for (const f of body.faces) {
+        for (const v of body.faces.flatMap((g) => g.verts)) expect(f.n[0] * v[0] + f.n[1] * v[1] + f.n[2] * v[2] - (f.n[0] * f.verts[0]![0] + f.n[1] * f.verts[0]![1] + f.n[2] * f.verts[0]![2])).toBeLessThanOrEqual(1e-9);
+      }
+      const vs = bodyVerts(body);
+      const tip = vs.filter((v) => v[0] > 18.5 + 1e-9);                    // past the kerf bottom
+      if (tip.length === 0) continue;
+      const ys = tip.map((v) => v[1]);
+      const inSlab = slabs.some(([lo2, hi2]) => Math.min(...ys) >= lo2 - 1e-9 && Math.max(...ys) <= hi2 + 1e-9);
+      expect(inSlab).toBe(true);
+    }
+  });
+  it('a kerf-free tenon\'s bodies keep their object identity run to run', () => {
+    const b = { ...part(), rectTenons: [base] };
+    expect(partGeometry(b).bodies).toBe(partGeometry({ ...b }).bodies);
+  });
+  it('a mitred tip: every slab\'s root face lies on the tip plane moved wedgeDepth back', () => {
+    const miter: AngleCut = { id: 'c', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0], [5, 1]] } as AngleCut;
+    const b = { ...part(), angleCuts: [miter], rectTenons: [wedged] };
+    expect(builtRectTenons(b)).toHaveLength(1);
+    const tip = keptHalfSpace(b, miter)!;
+    const bottom = { n: tip.n, d: tip.d - Math.abs(tip.n[0]) * 1.5 };
+    const on = (v: readonly number[]) => Math.abs(bottom.n[0] * v[0]! + bottom.n[1] * v[1]! + bottom.n[2] * v[2]! + bottom.d) < 1e-9;
+    const rootFaced = boardBodies(b).filter((body) => body.faces.some((f) => f.verts.every(on)));
+    expect(rootFaced).toHaveLength(4);                                   // the root piece's tip side and each slab's root face
   });
 });
