@@ -605,6 +605,10 @@ export function outsideSign(doc: SloydDocument, legIds: [string, string], frame:
 /** A tenon's prism in the world, as `mortiseFor` reads it: a point on its centre line, the unit direction INTO the leg along
  *  that line, the unit world direction of the section's `long` edge, the section's two sizes, and the mortise's depth. */
 export interface WorldTenon { centre: V3; into: V3; up: V3; long: number; short: number; depth: number;
+  /** A haunched tenon's strip (haunched tenons spec §6.2): `dir` the unit world direction from the section's centre toward the
+   *  haunch along `up` (`±up`), `width` the strip's world width (the mortise's `haunchLong`), `depth` the step's depth from the
+   *  entry face (`haunchDepth`). Forces the pairing `width ↔ long`: `up` must be the tenon's WIDTH edge. */
+  haunch?: { dir: V3; width: number; depth: number };
   /** Plan a THROUGH mortise (schema 38: no `depth`, face to face); `depth` is then ignored. Absent: blind. */
   through?: boolean }
 
@@ -622,6 +626,9 @@ const dotL = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  *   `long` is `e0` and its `short` is `e1 = axis × e0`, and a twisted long edge is `cos θ·e0 + σ·sin θ·e1` with
  *   `σ = sign(from)·sign(alongFrom)·sign(acrossFrom)`; so for the local direction `ℓ` of `w.up`,
  *   `twist = tan θ = σ·(ℓ·e1)/(ℓ·e0)` (the sign of `ℓ` cancels).
+ * - a haunched tenon's step (`w.haunch`, haunched tenons spec §6.2): `haunchSide` the end of the (twisted) frame's `long` edge
+ *   the strip lies toward, `haunchLong` its world width, `haunchDepth` its depth; null when `w.up` is across the frame's
+ *   `long` axis (an infinite twist: no `width ↔ long` mortise).
  * A zero slope or twist is omitted (an unleaned leg's mortise stores neither). Null past the ONE tilt bound
  * (`withinTiltBound`): the caller words it (`apronMortiseTooSteep`, naming the leg by its display name).
  */
@@ -644,7 +651,23 @@ export function mortiseFor(leg: Board, entry: { face: Dimension; from: CutFrom }
   const l: V3 = [p1.length - p0.length, p1.width - p0.width, p1.thickness - p0.thickness];
   const sigma = sgn(base.from) * sgn(base.alongFrom) * sgn(base.acrossFrom);
   const twist = (sigma * dotL(l, fr.short)) / dotL(l, fr.long) + 0;
-  return twist !== 0 ? { ...base, twist } : base;
+  if (!w.haunch) return twist !== 0 ? { ...base, twist } : base;
+  // A haunch needs `up` along the frame's `long` edge: a width edge across the face's `long` axis (an infinite twist) has no
+  // such mortise (spec §10 item 14; the caller words it as a tilt past the bound).
+  if (!Number.isFinite(twist)) return null;
+  // Which end of the (twisted) frame's `long` edge the strip lies toward: `haunchSide` is flag-relative, so read it off the
+  // frame itself, never from the world direction alone.
+  const twisted = twist !== 0 ? mortiseFrame(leg, { ...base, twist, id: '' }) : fr;
+  const q = fromWorld(leg, [w.centre[0] + w.haunch.dir[0], w.centre[1] + w.haunch.dir[1], w.centre[2] + w.haunch.dir[2]]);
+  const toward: V3 = [q.length - p0.length, q.width - p0.width, q.thickness - p0.thickness];
+  // In `MORTISE_FIELDS` order (face .. short, depth / through, the step, the slopes, twist).
+  const { tiltAlong, tiltAcross, ...head } = base;
+  return {
+    ...head,
+    haunchSide: dotL(toward, twisted.long) > 0 ? 'max' : 'min', haunchLong: w.haunch.width, haunchDepth: w.haunch.depth,
+    ...(tiltAlong !== undefined ? { tiltAlong } : {}), ...(tiltAcross !== undefined ? { tiltAcross } : {}),
+    ...(twist !== 0 ? { twist } : {}),
+  };
 }
 
 /** The tenon's section in the world at one apron (spec §4.1): its centre's world Y (the bottom shoulder up from the apron's

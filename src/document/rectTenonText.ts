@@ -157,6 +157,11 @@ export const MORTISE_FIT_SHALLOW = (part: string, receiver: string) =>
 export const MORTISE_FIT_NOW_THROUGH = (part: string, receiver: string) =>
   `${part}'s tenon now runs through ${receiver} — tick Through on its mortise there, or remove that mortise first.`;
 
+/** The receiver has a mortise at the planned place that differs from the planned one only in its step (a haunch added to or
+ *  removed from the tenon after the fit; haunched tenons spec §6.2, copy-review candidate): it holds the tenon no longer. */
+export const MORTISE_FIT_STEP_CHANGED = (part: string, receiver: string) =>
+  `${part}'s mortise in ${receiver} no longer fits its tenon — remove it, then Mortise to fit.`;
+
 /** The tenoned part and the part its shoulder meets sit in different assemblies (`legRefusal`'s container check, in Mortise
  *  to fit's words: copy review fu 737, the stretcher's `Select two legs …` read wrong here). */
 export const mortiseFitContainers = (part: string, receiver: string) =>
@@ -185,14 +190,17 @@ export const MORTISE_FIT_WEDGED_BLIND = (part: string, lengthen: number, units: 
 
 /** The ready readout (spec §5.2): `Cuts a <short> × <long>, <depth> deep mortise in <Receiver>` (`<short> × <long> through mortise in <Receiver>` when through), `in all N copies of
  *  <Receiver>` for a receiver placed more than once, `and its linked parts` for one with Shape mates, `, tilted` when the
- *  mortise has a slope or a twist. */
-export function mortiseFitText(p: { mortise: Pick<Mortise, 'long' | 'short' | 'depth' | 'through'>; tilted: boolean; copies: number; linked: boolean },
+ *  mortise has a slope or a twist, `, stepped <by> more at <edge>, <depth> deep` for a haunched tenon's. */
+export function mortiseFitText(p: { mortise: Omit<Mortise, 'id'>; tilted: boolean; copies: number; linked: boolean },
   receiver: string, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const where = p.copies > 1 ? `in all ${p.copies} copies of ${receiver}` : `in ${receiver}`;
   const size = `${f(p.mortise.short)} × ${f(p.mortise.long)}`;
   const kind = p.mortise.through ? `${size} through mortise` : `${size}, ${f(p.mortise.depth ?? 0)} deep mortise`;
-  return `Cuts a ${kind} ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
+  // A stepped mortise (haunched tenons spec §6.2; copy-review candidate): how far past the section, toward which end, how deep.
+  const toward = stepToward(p.mortise as Mortise);
+  const step = toward ? `, stepped ${f(p.mortise.haunchLong as number)} more at ${edgeName(toward)}, ${f(p.mortise.haunchDepth as number)} deep` : '';
+  return `Cuts a ${kind} ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}${step}`;
 }
 
 // ---- The Tenons and Mortises sections' controls (hand-placed tenons spec §3, §4; new copy, to the copy-review follow-up) -----

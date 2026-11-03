@@ -1123,6 +1123,23 @@ describe('apronPlan, the tenon branch (apron tenons spec §4.1)', () => {
     expect(fr.mouth.map((p) => w(a, p)[0])).toEqual([-5.25, -5.25, -5.25, -5.25]);
   });
 
+  it('mortiseFor with a haunch: the step in MORTISE_FIELDS order, its side following the world direction; an up/down pair gives opposite sides; a width edge across the face is null', () => {
+    const a = worldParts(postsDoc()).find((b) => b.id === 'a')!;
+    const entry = { face: rungEntryOf(a, [1, 0, 0]).face, from: rungEntryOf(a, [1, 0, 0]).from };
+    const base = { centre: [0, 18, 0.125] as [number, number, number], into: [-1, 0, 0] as [number, number, number], up: [0, 1, 0] as [number, number, number], long: 2.25, short: 0.25, depth: 9 / 16 };
+    const up = mortiseFor(a, entry, { ...base, haunch: { dir: [0, 1, 0], width: 0.5, depth: 5 / 16 } });
+    const down = mortiseFor(a, entry, { ...base, haunch: { dir: [0, -1, 0], width: 0.5, depth: 5 / 16 } });
+    if (up === null || down === null) throw new Error('too steep');
+    expect(Object.keys(up)).toEqual(['face', 'from', 'along', 'alongFrom', 'station', 'acrossFrom', 'inset', 'long', 'short', 'depth', 'haunchSide', 'haunchLong', 'haunchDepth']);
+    expect([up.haunchLong, up.haunchDepth]).toEqual([0.5, 5 / 16]);
+    expect(up.haunchSide).not.toBe(down.haunchSide);
+    // Without a haunch nothing changes (no haunch key).
+    expect(Object.keys(mortiseFor(a, entry, base)!).some((k) => k.startsWith('haunch'))).toBe(false);
+    // The width edge across the face (world Z, the post's thickness): no finite twist, so no `width ↔ long` mortise.
+    expect(mortiseFor(a, entry, { ...base, up: [0, 0, 1], haunch: { dir: [0, 0, 1], width: 0.5, depth: 5 / 16 } })).toBeNull();
+    expect(mortiseFor(a, entry, { ...base, up: [0, 0, 1] })).not.toBeNull();
+  });
+
   it('each mortise is deeper than its tenon by the clearance: depth === tenonLength + 1/16, exactly', () => {
     const d = tenonStoolDocument();
     const ms = worldParts(d).flatMap((b) => [...mortisesOf(b)]);
