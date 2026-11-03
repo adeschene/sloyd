@@ -1,4 +1,4 @@
-import type { BandType, Board, Dimension, Mortise, RectTenon } from './types';
+import type { BandType, Board, CutFrom, Dimension, Mortise, RectTenon } from './types';
 import { endCutOf } from './roundTenons';
 import { faultOfKey, rectTenonClearHits, rectTenonFaults, type RectTenonFault } from './rectTenons';
 import { mortiseFaults, stepToward, type MortiseFault } from './mortises';
@@ -215,9 +215,14 @@ export const MORTISE_TO_FIT = 'Mortise to fit';
 export const TENON_FIELDS = {
   end: 'Tenon end', thickness: 'Tenon thickness', width: 'Tenon width', length: 'Tenon length',
   wedges: 'Tenon wedges', wedgeDepth: 'Tenon kerf depth', wedgeKerf: 'Tenon kerf width',
+  // Haunched tenons spec §6.1 (copy-review candidates, fu 756): the select, the haunch's length and how far short of the edge it stops (0 = to the edge).
+  haunch: 'Tenon haunch', haunchLength: 'Tenon haunch length', haunchInset: 'Tenon haunch stops short',
 } as const;
 /** The Wedges select's None option (through-tenons spec §6.1); the others print as the count. */
 export const WEDGES_NONE = 'None';
+/** The Haunch select's None option, and its side options in Holes' face words (haunched tenons spec §6.1; copy-review candidate): "Toward the width max side". */
+export const HAUNCH_NONE = 'None';
+export const haunchOption = (side: CutFrom) => `Toward ${edgeName({ dim: 'width', side })}`;
 /** A signed offset's label (spec §3.1): positive toward the `max` face of `dim`, 0 centred — "Offset toward the width max side". */
 export const tenonOffsetLabel = (dim: Extract<Dimension, 'width' | 'thickness'>) => `Offset toward ${edgeName({ dim, side: 'max' })}`;
 /** An End select's option: `Length min end` (the Holes panel's end words). */

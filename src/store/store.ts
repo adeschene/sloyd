@@ -885,6 +885,9 @@ export interface RectTenonInput {
   length: number; width: number; thickness: number; widthOffset: number; thicknessOffset: number;
   /** Wedge kerfs (through-tenons spec §6.1): all three or none; ABSENT means none, so an edit that omits them removes them. */
   wedges?: RectTenon['wedges']; wedgeDepth?: number; wedgeKerf?: number;
+  /** The haunch (haunched tenons spec §4.3): all three or none, like the wedges; ABSENT means none, so an edit that omits them removes
+   *  the haunch (the panel's draft carries a stored one). `haunchInset: 0` is a real value (to the edge). */
+  haunchFrom?: RectTenon['haunchFrom']; haunchInset?: number; haunchLength?: number;
 }
 
 /** Add tenon's decision (fu 749: `addRectTenon` and `addRectTenonCheck` both run it, so the readout is the click's) on `doc`
@@ -915,6 +918,10 @@ function rectTenonOf(b: Board, id: string, end: RectTenon['end'], t: RectTenonIn
     ...(t.wedges !== undefined ? { wedges: t.wedges } : {}),
     ...(t.wedgeDepth !== undefined ? { wedgeDepth: t.wedgeDepth } : {}),
     ...(t.wedgeKerf !== undefined ? { wedgeKerf: t.wedgeKerf } : {}),
+    // The haunch group likewise, in RECT_TENON_FIELDS' order; `haunchInset: 0` is kept (`!== undefined`, never truthiness).
+    ...(t.haunchFrom !== undefined ? { haunchFrom: t.haunchFrom } : {}),
+    ...(t.haunchInset !== undefined ? { haunchInset: t.haunchInset } : {}),
+    ...(t.haunchLength !== undefined ? { haunchLength: t.haunchLength } : {}),
   };
 }
 

@@ -8,11 +8,11 @@ import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/
 import { mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon, mortiseClearance } from '../document/aprons';
 import { floorToGrid } from '../document/stretchers';
-import { snapToGrid } from '../document/geometry';
+import { axisFrame, snapStep, snapToGrid } from '../document/geometry';
 import { endWord, faceOptionText } from '../document/holeText';
 import {
-  ADD_MORTISE, ADD_TENON, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseKept, mortiseLine,
-  rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
+  ADD_MORTISE, ADD_TENON, HAUNCH_NONE, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseKept, mortiseLine,
+  rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, haunchOption, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
 } from '../document/rectTenonText';
 import { isMetric, type Units } from '../units/length';
 import { DimensionField } from './DimensionField';
@@ -27,6 +27,7 @@ const cap = (d: string) => d[0]!.toUpperCase() + d.slice(1);
 interface TenonDraft {
   length: number; width: number; thickness: number; widthOffset: number; thicknessOffset: number;
   wedges?: RectTenon['wedges']; wedgeDepth?: number; wedgeKerf?: number;
+  haunchFrom?: CutFrom; haunchInset?: number; haunchLength?: number;
 }
 
 /** The wedge defaults (through-tenons spec §6.1): kerf width 1/16" (2 mm), kerf depth 3/4 of the tenon's length rounded DOWN to the grid. */
@@ -40,6 +41,32 @@ function withWedgeDefaults(d: TenonDraft, units: Units): TenonDraft {
   if (wedges === undefined) return rest;
   const def = wedgeDefaults(d.length, units);
   return { ...rest, wedges, wedgeDepth: d.wedgeDepth ?? def.wedgeDepth, wedgeKerf: d.wedgeKerf ?? def.wedgeKerf };
+}
+
+/** The haunch group all-or-none (haunched tenons spec §6.1): none when `haunchFrom` is unset (the other two dropped, the keys
+ *  absent), else inset 0 (to the edge) and length a third of the tenon's, rounded DOWN to the grid, at least one grid step. */
+function withHaunchDefaults(d: TenonDraft, units: Units): TenonDraft {
+  const { haunchFrom, haunchInset, haunchLength, ...rest } = d;
+  if (haunchFrom === undefined) return rest;
+  return { ...rest, haunchFrom, haunchInset: haunchInset ?? 0, haunchLength: haunchLength ?? Math.max(floorToGrid(d.length / 3, units), snapStep(units)) };
+}
+
+/** The world PRE-lean direction in which dimension `d`'s local coordinate grows (`axisFrame`, inv 44). */
+function worldDir(b: Board, d: Dimension): number[] {
+  const frame = axisFrame(b);
+  const i = frame.findIndex((a) => a.dim === d);
+  return [0, 1, 2].map((j) => (j === i ? (frame[i]!.reversed ? -1 : 1) : 0));
+}
+
+/** The side the Haunch select offers first (spec §6.1's default): toward world-UP when the part's width runs within 45° of
+ *  vertical, else the larger width shoulder (a tie: `max`). `d` is the draft whose shoulders decide the second case. */
+function defaultHaunchSide(b: Board, d: TenonDraft): CutFrom {
+  const up = worldDir(b, 'width')[1]!;
+  if (up !== 0) return up > 0 ? 'max' : 'min';
+  const w = tenonPlace(d.width, d.widthOffset, b.width);
+  const far = b.width - d.width - w.inset;
+  const [w0, w1] = w.from === 'min' ? [w.inset, far] : [far, w.inset];
+  return w1 >= w0 ? 'max' : 'min';
 }
 
 /** The Add tenon defaults (spec §3.1): Thickness `defaultTenon`; Width the part's width less 1/2" (12 mm), rounded DOWN to
@@ -69,6 +96,7 @@ function mortiseSizeDefaults(units: Units): Pick<Mortise, 'long' | 'short' | 'de
 const draftOf = (b: Board, t: RectTenon): TenonDraft => ({
   length: t.length, width: t.width, thickness: t.thickness,
   ...(t.wedges !== undefined ? { wedges: t.wedges, wedgeDepth: t.wedgeDepth, wedgeKerf: t.wedgeKerf } : {}),
+  ...(t.haunchFrom !== undefined ? { haunchFrom: t.haunchFrom, haunchInset: t.haunchInset, haunchLength: t.haunchLength } : {}),
   widthOffset: tenonOffset(t.width, t.widthFrom, t.widthInset, b.width),
   thicknessOffset: tenonOffset(t.thickness, t.thicknessFrom, t.thicknessInset, b.thickness),
 });
@@ -83,17 +111,19 @@ const placed = (b: Board, d: TenonDraft) => {
 const WEDGE_COUNTS = [1, 2, 3] as const;
 
 /** The tenon fields, for the Add form and a stored tenon alike (the Wedges select, and its two fields while not None). `onCommit` returns a refusal for the field to show. */
-function TenonFields({ draft, units, commitUnchanged, onCommit, onErrorChange, onRefused }: {
-  draft: TenonDraft; units: Units; commitUnchanged?: boolean;
+function TenonFields({ board, draft, units, commitUnchanged, onCommit, onErrorChange, onRefused }: {
+  board: Board; draft: TenonDraft; units: Units; commitUnchanged?: boolean;
   /** Where the Wedges select shows a refusal of its own edit (a field shows its own). */
   onRefused?: (r: string | null) => void;
   onCommit: (patch: Partial<TenonDraft>) => string | undefined; onErrorChange?: (k: keyof TenonDraft) => (r: boolean) => void;
 }) {
-  const field = (k: keyof TenonDraft, label: string, signed = false) => (
+  const field = (k: Exclude<keyof TenonDraft, 'wedges' | 'haunchFrom'>, label: string, signed = false) => (
     <DimensionField label={label} value={draft[k] ?? null} units={units} commitUnchanged={commitUnchanged} allowNegative={signed}
       onCommit={(v) => onCommit({ [k]: v })} onErrorChange={onErrorChange?.(k)} />
   );
   const wedgesId = useId();
+  const haunchId = useId();
+  const first = defaultHaunchSide(board, draft);
   return (
     <div className="field-grid field-grid-2">
       {field('thickness', TF.thickness)}
@@ -111,6 +141,20 @@ function TenonFields({ draft, units, commitUnchanged, onCommit, onErrorChange, o
       </div>
       {draft.wedges !== undefined && field('wedgeDepth', TF.wedgeDepth)}
       {draft.wedges !== undefined && field('wedgeKerf', TF.wedgeKerf)}
+      <div className="field">
+        <label htmlFor={haunchId}>{TF.haunch}</label>
+        <select id={haunchId} className="input" value={draft.haunchFrom ?? ''}
+          onChange={(e) => {
+            const v = e.target.value as CutFrom | '';
+            const r = onCommit(v === '' ? { haunchFrom: undefined, haunchInset: undefined, haunchLength: undefined } : { haunchFrom: v });
+            onRefused?.(r ?? null);
+          }}>
+          <option value="">{HAUNCH_NONE}</option>
+          {[first, first === 'min' ? 'max' : 'min'].map((s) => <option key={s} value={s}>{haunchOption(s as CutFrom)}</option>)}
+        </select>
+      </div>
+      {draft.haunchFrom !== undefined && field('haunchLength', TF.haunchLength)}
+      {draft.haunchFrom !== undefined && field('haunchInset', TF.haunchInset)}
     </div>
   );
 }
@@ -125,7 +169,7 @@ function StoredTenon({ board, tenon, relation, onRefused }: { board: Board; teno
   const mortiseToFitCheck = useStore((s) => s.mortiseToFitCheck);
   const mortiseToFit = useStore((s) => s.mortiseToFit);
   const draft = draftOf(board, tenon);
-  const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, withWedgeDefaults({ ...draft, ...patch }, units)) ?? undefined;
+  const attempt = (patch: Partial<TenonDraft>) => updateRectTenon(board.id, tenon.id, withHaunchDefaults(withWedgeDefaults({ ...draft, ...patch }, units), units)) ?? undefined;
   // A fault the stored tenon already has (a later edit caused it) is KEPT and noted: it builds nothing (inv 67).
   const kept = useMemo(() => rectTenonFaultWords(board, tenon), [board, tenon]);
   // Mortise to fit's readout and the button's state come from the ONE decision the click runs (`mortiseToFitCheck`, controller
@@ -147,7 +191,7 @@ function StoredTenon({ board, tenon, relation, onRefused }: { board: Board; teno
     <div className="cut" role="group" aria-label={`Tenon at the length ${tenon.end} end`}>
       <div className="cut-head"><span className="cut-label">{tenonEndOption(tenon.end)}</span></div>
       <p className="field-note">{rectTenonLine(board, tenon, units)}{relation ? `, ${throughRelationText(relation, units)}` : ''}</p>
-      <TenonFields draft={draft} units={units} onCommit={attempt} onRefused={onRefused} />
+      <TenonFields board={board} draft={draft} units={units} onCommit={attempt} onRefused={onRefused} />
       <p className="field-note">{rectTenonShoulders(board, tenon, units)}</p>
       {kept.length > 0 && <p className="field-note" role="status">{rectTenonKept(kept)}</p>}
       {fit && <p className="field-note">{fit.text}</p>}
@@ -175,11 +219,11 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
   // The drafts belong to the part they were typed for: another part retires them.
   useEffect(() => { setTyped({}); setRefused({}); }, [board.id]);
   const at = free.includes(end) ? end : free[0]!;
-  const draft = withWedgeDefaults({ ...tenonDefaults(board, units), ...typed }, units);
-  const { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf } = draft;
+  const draft = withHaunchDefaults(withWedgeDefaults({ ...tenonDefaults(board, units), ...typed }, units), units);
+  const { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength } = draft;
   // Recomputed per document and per draft value (never a selector returning a fresh object, inv 43's rule).
-  const check = useMemo(() => addRectTenonCheck(board.id, at, { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf }),
-    [doc, board.id, at, length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, addRectTenonCheck]);
+  const check = useMemo(() => addRectTenonCheck(board.id, at, { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength }),
+    [doc, board.id, at, length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength, addRectTenonCheck]);
   const flag = (k: keyof TenonDraft) => (r: boolean) => setRefused((f) => (!!f[k] === r ? f : { ...f, [k]: r }));
   return (
     <div className="cut" role="group" aria-label={ADD_TENON}>
@@ -189,11 +233,11 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
           {free.map((e) => <option key={e} value={e}>{tenonEndOption(e)}</option>)}
         </select>
       </div>
-      <TenonFields draft={draft} units={units} commitUnchanged onErrorChange={flag}
+      <TenonFields board={board} draft={draft} units={units} commitUnchanged onErrorChange={flag}
         onCommit={(patch) => { setTyped((t) => ({ ...t, ...patch })); onRefused(null); return undefined; }} />
       <p className="field-note">{rectTenonShoulders(board, placed(board, draft), units)}</p>
       <p className="field-note">{check ?? rectTenonGrows(draft.length, units)}</p>
-      <button className="add-cut" disabled={check !== null || Object.entries(refused).some(([k, r]) => r && !(draft.wedges === undefined && (k === 'wedgeDepth' || k === 'wedgeKerf')))}
+      <button className="add-cut" disabled={check !== null || Object.entries(refused).some(([k, r]) => r && !(draft.wedges === undefined && (k === 'wedgeDepth' || k === 'wedgeKerf')) && !(draft.haunchFrom === undefined && (k === 'haunchInset' || k === 'haunchLength')))}
         onClick={() => { const r = addRectTenon(board.id, at, draft); onRefused(r); if (r === null) setTyped({}); }}>{ADD_TENON}</button>
     </div>
   );

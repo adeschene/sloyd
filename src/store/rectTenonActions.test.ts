@@ -274,3 +274,60 @@ describe('wedge kerfs (through-tenons spec §6.1)', () => {
     });
   });
 });
+
+describe('haunched tenons (haunched tenons spec §4.3, §6.1, §8)', () => {
+  const H = { haunchFrom: 'max' as const, haunchInset: 0, haunchLength: 0.5 };
+
+  it('addRectTenon stores the group in field order, `haunchInset: 0` (to the edge) included; none stores no haunch key', () => {
+    expect(s().addRectTenon('r', 'max', { ...F, ...H })).toBeNull();
+    const t = rectTenonsOf(part())[0]!;
+    expect([t.haunchFrom, t.haunchInset, t.haunchLength]).toEqual(['max', 0, 0.5]);
+    expect(Object.keys(t).slice(-3)).toEqual(['haunchFrom', 'haunchInset', 'haunchLength']);
+    expect(rectTenonFaults(part(), t)).toEqual([]);
+    setup(docOf(rail()));
+    expect(s().addRectTenon('r', 'max', { ...F, haunchFrom: undefined, haunchInset: undefined, haunchLength: undefined })).toBeNull();
+    expect(Object.keys(rectTenonsOf(part())[0]!).some((k) => k.startsWith('haunch'))).toBe(false);
+  });
+
+  it('a faulted haunch refuses with the haunch words, before edit() (add and check alike)', () => {
+    // Longer than the tenon, partial group.
+    expect(s().addRectTenon('r', 'max', { ...F, ...H, haunchLength: 1 })).toBe(rectTenonFaultText('haunch'));
+    expect(s().addRectTenonCheck('r', 'max', { ...F, haunchFrom: 'max' })).toBe(rectTenonFaultText('haunch'));
+    expect(s().past.length).toBe(0);
+  });
+
+  describe('updateRectTenon on a haunched tenon', () => {
+    beforeEach(() => setup(docOf(rail({ length: 21, rectTenons: [T('max', H)] }))));
+
+    it('a Length SHRINK to at or under the haunch length refuses with the haunch words and changes nothing', () => {
+      const before = structuredClone(s().doc);
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...H, length: 0.5 })).toBe(rectTenonFaultText('haunch'));
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...H, length: 0.25 })).toBe(rectTenonFaultText('haunch'));
+      expect(s().past.length).toBe(0);
+      expect(s().doc).toEqual(before);
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...H, length: 0.75 })).toBeNull();
+      expect(rectTenonsOf(part())[0]!.length).toBe(0.75);
+    });
+
+    it('a GROW keeps haunchLength, measured from the fixed shoulder', () => {
+      const shoulder = part().length - 1;
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...H, length: 1.5 })).toBeNull();
+      const t = rectTenonsOf(part())[0]!;
+      expect([t.length, t.haunchFrom, t.haunchInset, t.haunchLength]).toEqual([1.5, 'max', 0, 0.5]);
+      expect(part().length - t.length).toBe(shoulder);
+      expect(s().past.length).toBe(1);
+    });
+
+    it('setting Haunch to None removes all three keys, one undo entry; an edit that keeps the group keeps it exactly', () => {
+      expect(s().updateRectTenon('r', 't-max', F)).toBeNull();
+      expect(Object.keys(rectTenonsOf(part())[0]!).some((k) => k.startsWith('haunch'))).toBe(false);
+      expect(s().past.length).toBe(1);
+      s().undo();
+      expect(rectTenonsOf(part())[0]!.haunchLength).toBe(0.5);
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...H, haunchInset: 0.25 })).toBeNull();
+      expect(rectTenonsOf(part())[0]!.haunchInset).toBe(0.25);
+      expect(s().updateRectTenon('r', 't-max', { ...F, ...H })).toBeNull();
+      expect(rectTenonsOf(part())[0]!.haunchInset).toBe(0);
+    });
+  });
+});

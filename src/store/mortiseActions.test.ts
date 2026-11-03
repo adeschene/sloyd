@@ -225,3 +225,29 @@ describe('Through (through-tenons spec §6.1)', () => {
     expect(s().past.length).toBe(0);
   });
 });
+
+describe('a stepped mortise (haunched tenons spec §4.3, §6.1): a hand edit keeps the step exactly', () => {
+  const step = { haunchSide: 'max' as const, haunchLong: 0.5, haunchDepth: 0.5 };
+
+  it('a station / size edit keeps haunchSide, haunchLong and haunchDepth and the canonical key order, and loads back the same', () => {
+    setup(docOf(post({ mortises: [stored(step)] })));
+    expect(s().updateMortise('p', 'm', { ...E, station: 13, depth: 1.25 })).toBeNull();
+    const m = mortisesOf(part())[0]!;
+    expect([m.station, m.depth, m.haunchSide, m.haunchLong, m.haunchDepth]).toEqual([13, 1.25, 'max', 0.5, 0.5]);
+    expect(Object.keys(m)).toEqual(['id', 'face', 'from', 'along', 'alongFrom', 'station', 'acrossFrom', 'inset', 'long', 'short', 'depth', 'haunchSide', 'haunchLong', 'haunchDepth']);
+    const loaded = mortisesOf(worldParts(migrateDocument(JSON.parse(JSON.stringify(s().doc))))[0]!)[0]!;
+    expect(Object.keys(loaded)).toEqual(Object.keys(m));
+    expect(loaded).toEqual(m);
+    // Through on, then off: the step survives both, still in order.
+    expect(s().updateMortise('p', 'm', { ...E, station: 13, through: true })).toBeNull();
+    expect(Object.keys(mortisesOf(part())[0]!)).toEqual(['id', 'face', 'from', 'along', 'alongFrom', 'station', 'acrossFrom', 'inset', 'long', 'short', 'through', 'haunchSide', 'haunchLong', 'haunchDepth']);
+  });
+
+  it('a Depth edit that leaves no room for the step (the step as deep as the mortise) is refused: it ADDS a fault', () => {
+    setup(docOf(post({ mortises: [stored(step)] })));
+    const before = structuredClone(s().doc);
+    expect(s().updateMortise('p', 'm', { ...E, depth: 0.5 })).not.toBeNull();
+    expect(s().doc).toEqual(before);
+    expect(s().past.length).toBe(0);
+  });
+});

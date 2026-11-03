@@ -1,5 +1,5 @@
 import type { Board, CutFrom, Dimension, HoleRow, Mortise } from './types';
-import { isThrough } from './mortises';
+import { hasStep, isThrough } from './mortises';
 import { acrossOf, isTilted } from './holeTilt';
 import { headProblem } from './holes';
 
@@ -98,8 +98,11 @@ export function levelEndMortises(ms: readonly Mortise[], eF: number, eT: number)
       if (e === 0) return m;
       const a = m.tiltAlong ?? 0;
       const c = m.tiltAcross ?? 0;
-      const depth = isThrough(m) ? {} : { depth: (m.depth as number) + (isTilted(m) ? e * Math.hypot(1, a, c) : e) };
-      return { ...m, ...depth, station: a ? m.station - e * a : m.station, inset: c ? m.inset - e * c : m.inset };
+      const along = isTilted(m) ? e * Math.hypot(1, a, c) : e;
+      const depth = isThrough(m) ? {} : { depth: (m.depth as number) + along };
+      // A step is measured from the same entry face (haunched tenons spec §8): its floor stays where it was in the wood too.
+      const step = hasStep(m) ? { haunchDepth: (m.haunchDepth as number) + along } : {};
+      return { ...m, ...depth, ...step, station: a ? m.station - e * a : m.station, inset: c ? m.inset - e * c : m.inset };
     }
     const s = m.along === 'length' ? at(m.alongFrom) : 0;
     const q = acrossOf(m) === 'length' ? at(m.acrossFrom) : 0;
@@ -111,5 +114,5 @@ export function levelEndMortises(ms: readonly Mortise[], eF: number, eT: number)
 
 /** Whether the loader would keep a mortise's re-anchored numbers (`validateMortises`: station and inset ≥ 0, depth > 0). */
 export function storableMortise(m: Mortise): boolean {
-  return m.station >= 0 && m.inset >= 0 && (isThrough(m) || (m.depth ?? 0) > 0);
+  return m.station >= 0 && m.inset >= 0 && (isThrough(m) || (m.depth ?? 0) > 0) && (!hasStep(m) || (m.haunchDepth ?? 0) > 0);
 }

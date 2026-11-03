@@ -9,6 +9,7 @@ import { toWorld } from './snapPoints';
 import { endCutOf } from './roundTenons';
 import { rectTenonsOf, shoulderPlane } from './rectTenons';
 import { growForTenon } from './tenonGrow';
+import { stepCentre } from './mortises';
 import { rectTenonLeaning, rectTenonShrinkClear, rectTenonShrinkCuts } from './rectTenonText';
 import type { AngleCut, Dimension } from './types';
 
@@ -236,5 +237,28 @@ describe('growForTenon (hand-placed tenons spec §3.1)', () => {
     const row: HoleRow = { id: 'h', face: 'thickness', from: 'min', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'max', station: 0.1, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.5 };
     expect(growForTenon(docOf(rail({ holes: [row] })), 'r', 'max', -0.25, keep)).toBe(rectTenonShrinkCuts('Rail'));
     expect(typeof growForTenon(docOf(rail({ holes: [{ ...row, station: 0.3 }] })), 'r', 'max', -0.25, keep)).toBe('object');
+  });
+});
+
+describe('a stepped mortise through a grow (haunched tenons spec §8)', () => {
+  const stepped: Board['mortises'] = [{ id: 'ms', face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', station: 8, acrossFrom: 'min', inset: 1.5, long: 2, short: 0.25, depth: 0.5, haunchSide: 'max', haunchLong: 0.5, haunchDepth: 0.25 }];
+
+  it('growing the end its station is measured from rebases the station only: the step group is untouched and its world centre stays to 1e-9', () => {
+    const doc = docOf(rail({ mortises: stepped }));
+    const before = part(doc);
+    const after = part(ok(growForTenon(doc, 'r', 'min', 1, adding(T('min')))));
+    const m = after.mortises![0]!;
+    expect(m.station).toBe(9);
+    expect([m.haunchSide, m.haunchLong, m.haunchDepth]).toEqual(['max', 0.5, 0.25]);
+    const c0 = stepCentre(before, before.mortises![0]!)!;
+    const c1 = stepCentre(after, m)!;
+    expect(Math.abs(worldAlong(after, c1[0]) - worldAlong(before, c0[0]))).toBeLessThan(1e-9);
+    expect(c1[1]).toBeCloseTo(c0[1], 9);
+    expect(c1[2]).toBeCloseTo(c0[2], 9);
+  });
+
+  it('a shrink that would leave the station under zero is refused with the cuts words (a stored step is no exception)', () => {
+    const doc = docOf(rail({ length: 21, mortises: [{ ...stepped[0]!, station: 0.5 }] }));
+    expect(growForTenon(doc, 'r', 'min', -1, keep)).toBe(rectTenonShrinkCuts('Rail'));
   });
 });

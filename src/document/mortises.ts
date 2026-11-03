@@ -309,13 +309,22 @@ function stepTrim(b: Board, m: Mortise, piece: { mouth: Quad; bottom: Quad }): {
 
 /** The step's corners strictly inside the stock at its end (`stepEnd`'s limits, by more than EPS): a step that reaches
  *  its end, flush or past, leaves the stock there (fault-free, but not in the stock). True for a step-free mortise. */
-function stepInStock(b: Board, m: Mortise, piece?: { mouth: Quad; bottom: Quad }): boolean {
+export function stepInStock(b: Board, m: Mortise, piece?: { mouth: Quad; bottom: Quad }): boolean {
   if (!stepUsable(b, m)) return true;
   const end = stepEnd(b, m);
   if (!end) return true;   // no exemption: a corner past any limit is already a fault
   const { mouth, bottom } = piece ?? stepPiece(mortiseFrame(b, m), m);
   const planes = endPlanes(b, end);
   return [...mouth, ...bottom].every((p) => planes.every((q) => dot(q.n, p) + q.d > EPS));
+}
+
+/** The step piece's extent along the length (board-local x: `[min, max]` of its 8 corners), or null for a mortise without a
+ *  usable step (`stepUsable`). Level the ends reads it: a step clear of a moving end is carried, one near it refuses. */
+export function stepLengthRange(b: Board, m: Mortise): [number, number] | null {
+  if (!stepUsable(b, m)) return null;
+  const { mouth, bottom } = stepPiece(mortiseFrame(b, m), m);
+  const xs = [...mouth, ...bottom].map((p) => p[0]);
+  return [Math.min(...xs), Math.max(...xs)];
 }
 
 /** A board-local point strictly inside the mortise: strictly inside its main prism (within both half-sizes of the section and
