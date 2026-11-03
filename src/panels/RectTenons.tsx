@@ -118,7 +118,7 @@ function TenonFields({ board, draft, units, commitUnchanged, onCommit, onErrorCh
   onCommit: (patch: Partial<TenonDraft>) => string | undefined; onErrorChange?: (k: keyof TenonDraft) => (r: boolean) => void;
 }) {
   const field = (k: Exclude<keyof TenonDraft, 'wedges' | 'haunchFrom'>, label: string, signed = false) => (
-    <DimensionField label={label} value={draft[k] ?? null} units={units} commitUnchanged={commitUnchanged} allowNegative={signed}
+    <DimensionField label={label} value={draft[k] ?? null} units={units} commitUnchanged={commitUnchanged} allowNegative={signed} min={k === 'haunchInset' ? 0 : undefined}
       onCommit={(v) => onCommit({ [k]: v })} onErrorChange={onErrorChange?.(k)} />
   );
   const wedgesId = useId();

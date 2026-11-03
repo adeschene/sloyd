@@ -542,6 +542,22 @@ describe('Haunch (haunched tenons spec §6.1)', () => {
     expect(useStore.getState().past.length).toBe(past + 1);
   });
 
+  it('Tenon haunch stops short accepts 0 (to the edge): stored on a stopped haunch, and in the Add form', async () => {
+    const user = userEvent.setup();
+    open(part({ length: 20, width: 3, rectTenons: [{ ...tenon, length: 1, haunchFrom: 'max', haunchInset: 0.125, haunchLength: 0.5 }] }));
+    const row = group('Tenon at the length min end');
+    await type(user, within(row).getByLabelText('Tenon haunch stops short'), '0');
+    expect(within(row).queryByRole('alert')).toBeNull();
+    expect(rectTenonsOf(stored())[0]!.haunchInset).toBe(0);
+    cleanup();
+    open(rail());
+    const form = group('Add tenon');
+    await user.selectOptions(within(form).getByLabelText('Tenon haunch'), 'max');
+    await type(user, within(form).getByLabelText('Tenon haunch stops short'), '0');
+    expect(within(form).queryByRole('alert')).toBeNull();
+    expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeEnabled();
+  });
+
   it('a Length shrink under the haunch is refused at the field with the haunch sentence', async () => {
     const user = userEvent.setup();
     open(part({ length: 20, width: 3, rectTenons: [{ ...tenon, length: 1, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.5 }] }));
