@@ -20,7 +20,7 @@ import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
 import { MORTISE_FIELDS, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
-import { builtRectTenons, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, withRectTenons } from './rectTenons';
+import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sectionOf, withRectTenons } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
 import { containerAt, displayNames, parentPath, worldParts } from './tree';
@@ -31,7 +31,7 @@ import {
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
-  apronLinkedSeated,
+  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle,
 } from './apronText';
 
 /**
@@ -569,6 +569,9 @@ export interface TenonApronOptions {
   /** Each tenon's length, shoulder to tip (the stored apron length includes both). */
   tenonLength: number;
   offset: number;
+  /** Haunched tenons spec §6.3: each tenon gets a haunch toward world-UP to the apron's top (`haunchInset` 0), a third of the
+   *  tenon length (rounded down, at least a grid step) long, and each leg mortise the matching step. Absent or false: today's plan. */
+  haunched?: boolean;
 }
 
 /** The panel's default Tenon (spec §4.2): the apron thickness ÷ 3 rounded to the drag grid (`snapToGrid`): 1/4" for 3/4",
@@ -605,6 +608,10 @@ export function outsideSign(doc: SloydDocument, legIds: [string, string], frame:
 /** A tenon's prism in the world, as `mortiseFor` reads it: a point on its centre line, the unit direction INTO the leg along
  *  that line, the unit world direction of the section's `long` edge, the section's two sizes, and the mortise's depth. */
 export interface WorldTenon { centre: V3; into: V3; up: V3; long: number; short: number; depth: number;
+  /** A haunched tenon's strip (haunched tenons spec §6.2): `dir` the unit world direction from the section's centre toward the
+   *  haunch along `up` (`±up`), `width` the strip's world width (the mortise's `haunchLong`), `depth` the step's depth from the
+   *  entry face (`haunchDepth`). Forces the pairing `width ↔ long`: `up` must be the tenon's WIDTH edge. */
+  haunch?: { dir: V3; width: number; depth: number };
   /** Plan a THROUGH mortise (schema 38: no `depth`, face to face); `depth` is then ignored. Absent: blind. */
   through?: boolean }
 
@@ -622,6 +629,9 @@ const dotL = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  *   `long` is `e0` and its `short` is `e1 = axis × e0`, and a twisted long edge is `cos θ·e0 + σ·sin θ·e1` with
  *   `σ = sign(from)·sign(alongFrom)·sign(acrossFrom)`; so for the local direction `ℓ` of `w.up`,
  *   `twist = tan θ = σ·(ℓ·e1)/(ℓ·e0)` (the sign of `ℓ` cancels).
+ * - a haunched tenon's step (`w.haunch`, haunched tenons spec §6.2): `haunchSide` the end of the (twisted) frame's `long` edge
+ *   the strip lies toward, `haunchLong` its world width, `haunchDepth` its depth; null when `w.up` is across the frame's
+ *   `long` axis (an infinite twist: no `width ↔ long` mortise).
  * A zero slope or twist is omitted (an unleaned leg's mortise stores neither). Null past the ONE tilt bound
  * (`withinTiltBound`): the caller words it (`apronMortiseTooSteep`, naming the leg by its display name).
  */
@@ -644,7 +654,23 @@ export function mortiseFor(leg: Board, entry: { face: Dimension; from: CutFrom }
   const l: V3 = [p1.length - p0.length, p1.width - p0.width, p1.thickness - p0.thickness];
   const sigma = sgn(base.from) * sgn(base.alongFrom) * sgn(base.acrossFrom);
   const twist = (sigma * dotL(l, fr.short)) / dotL(l, fr.long) + 0;
-  return twist !== 0 ? { ...base, twist } : base;
+  if (!w.haunch) return twist !== 0 ? { ...base, twist } : base;
+  // A haunch needs `up` along the frame's `long` edge: a width edge across the face's `long` axis (an infinite twist) has no
+  // such mortise (spec §10 item 14; the caller words it as a tilt past the bound).
+  if (!Number.isFinite(twist)) return null;
+  // Which end of the (twisted) frame's `long` edge the strip lies toward: `haunchSide` is flag-relative, so read it off the
+  // frame itself, never from the world direction alone.
+  const twisted = twist !== 0 ? mortiseFrame(leg, { ...base, twist, id: '' }) : fr;
+  const q = fromWorld(leg, [w.centre[0] + w.haunch.dir[0], w.centre[1] + w.haunch.dir[1], w.centre[2] + w.haunch.dir[2]]);
+  const toward: V3 = [q.length - p0.length, q.width - p0.width, q.thickness - p0.thickness];
+  // In `MORTISE_FIELDS` order (face .. short, depth / through, the step, the slopes, twist).
+  const { tiltAlong, tiltAcross, ...head } = base;
+  return {
+    ...head,
+    haunchSide: dotL(toward, twisted.long) > 0 ? 'max' : 'min', haunchLong: w.haunch.width, haunchDepth: w.haunch.depth,
+    ...(tiltAlong !== undefined ? { tiltAlong } : {}), ...(tiltAcross !== undefined ? { tiltAcross } : {}),
+    ...(twist !== 0 ? { twist } : {}),
+  };
 }
 
 /** The tenon's section in the world at one apron (spec §4.1): its centre's world Y (the bottom shoulder up from the apron's
@@ -652,6 +678,17 @@ export function mortiseFor(leg: Board, entry: { face: Dimension; from: CutFrom }
 function tenonCentre(o: Omit<TenonApronOptions, 'tenonLength'>, units: Units, cc: number, out: 1 | -1): { y: number; cross: number; width: number } {
   const width = o.width - apronTopShoulder(units) - apronBottomShoulder(units);
   return { y: o.top - o.width + apronBottomShoulder(units) + width / 2, cross: cc + out * o.offset, width };
+}
+
+/** A stored haunched tenon's strip as `mortiseFor` reads it (haunched tenons spec §6.3): `dir` world up or down along the
+ *  apron's vertical width edge toward `haunchFrom`'s side, `width` from the section's edge out to `haunchInset` from the part's
+ *  face there, `depth` the haunch's length plus the clearance the main depth leaves (`depth − length`, as Mortise to fit). */
+function haunchStrip(apron: Board, t: RectTenon, depth: number): WorldTenon['haunch'] | undefined {
+  if (!hasHaunch(t) || t.haunchInset === undefined || t.haunchLength === undefined) return undefined;
+  const [w0, w1] = sectionOf(apron, t).width;
+  const up = dirOf(apron, 'width')[1] > 0 ? 1 : -1;
+  return { dir: [0, (t.haunchFrom === 'max' ? 1 : -1) * up, 0],
+    width: t.haunchFrom === 'max' ? apron.width - t.haunchInset - w1 : w0 - t.haunchInset, depth: t.haunchLength + (depth - t.length) };
 }
 
 /** Each end's world tenon at depth `depth` (the apron's `min` end first): on the leg's side, so a linked leg's mortise is
@@ -890,9 +927,13 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   // The section's flags through the frame (inv 44): the width end that is world-low, the thickness side that faces outside.
   const widthFrom: CutFrom = dirOf(plain, 'width')[1] > 0 ? 'min' : 'max';
   const thicknessFrom: CutFrom = dirOf(plain, 'thickness')[c] === out ? 'max' : 'min';
+  // Haunched (spec §6.3): toward world-UP, to the apron's top, a third of the length rounded down (at least a grid step).
+  const haunch = o.haunched
+    ? { haunchFrom: (widthFrom === 'min' ? 'max' : 'min') as CutFrom, haunchInset: 0, haunchLength: Math.max(floorToGrid(L / 3, units), snapStep(units)) }
+    : {};
   const tenons: RectTenon[] = kept ? [kept[0], kept[1]] : (['min', 'max'] as const).map((end) => ({
     id: nextId(), end, length: L, width: tw, widthFrom, widthInset: apronBottomShoulder(units),
-    thickness: o.tenon, thicknessFrom, thicknessInset: (T - o.tenon) / 2 - o.offset,
+    thickness: o.tenon, thicknessFrom, thicknessInset: (T - o.tenon) / 2 - o.offset, ...haunch,
   }));
   const apron = withRectTenons(plain, tenons);
 
@@ -907,8 +948,15 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     const through = kept_ === 'through';
     const depth = typeof kept_ === 'number' ? kept_ : L + mortiseClearance(units);
     const at = kept ? keptCentre(apron, tenon, c) : sec;
-    const m = mortiseFor(leg, f.entries[i], { ...worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth), ...(through ? { through: true } : {}) });
-    if (m === null) return apronMortiseTooSteep(nameOf(leg));
+    const strip = haunchStrip(apron, tenon, depth);
+    const m = mortiseFor(leg, f.entries[i], { ...worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth),
+      ...(through ? { through: true } : {}), ...(strip ? { haunch: strip } : {}) });
+    if (m === null) {
+      // Null for two reasons: the tilt bound (today's sentence), or only the step (the same mortise without it plans): an
+      // infinite twist, the haunch's width edge across the face's `long` axis.
+      const plainTry = strip ? mortiseFor(leg, f.entries[i], worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth)) : null;
+      return plainTry !== null ? apronHaunchAngle(nameOf(leg)) : apronMortiseTooSteep(nameOf(leg));
+    }
     const same = mortisesOf(leg).find((x) => seatedInMortise(apron, tenon, leg, x, doc.bandTypes));
     if (same) {
       // Fit again keeps each end's mortise KIND (inv 67; final review item 3): a seated mortise of the other kind is not reused
@@ -924,7 +972,7 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
     const sameFace = mortisesOf(leg).filter((x) => x.face === row.face && x.from === row.from);
     const met = sameFace.filter((x) => mortiseFaults({ ...leg, holes: [], mortises: [x] }, row, doc.bandTypes).includes('meets'));
     const clash = () => linkedOutsideClash(doc, legs, f, { top: o.top, width: o.width, thickness: T, tenon: tenon.thickness }) !== null;
-    if (met.length > 0) return metMortise(doc, world, leg, met, nameOf, clash, except) ?? apronDifferentMortise(nameOf(leg));
+    if (met.length > 0) return metMortise(doc, world, leg, met, nameOf, clash, except) ?? (strip && kept ? apronHaunchUnkept(nameOf(leg)) : apronDifferentMortise(nameOf(leg)));
     trial = mapWorld(trial, (ws) => ws.map((b) => (b.id === leg.id ? withMortises(b, [...mortisesOf(b), row]) : b)));
     placed.push({ legId: leg.id, id: row.id });
     written.add(holesKey(doc, leg));

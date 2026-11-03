@@ -2,8 +2,8 @@ import type { BandType, Board, FlatDocument, Mortise, RectTenon, SloydDocument }
 import { PATH_SEPARATOR, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
-import { builtRectTenons, rectTenonCorners, sameRectTenon, shoulderPlane } from './rectTenons';
-import { isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { builtRectTenons, hasHaunch, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane } from './rectTenons';
+import { hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, stepCentre } from './mortises';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 
@@ -67,6 +67,10 @@ const planeNormal = (b: Board, p0: P, p1: P, p3: P): V3 => {
  * 4. the tenon's centre line is the mortise's axis, within `TOUCH` (the shoulder's section centre from the axis line);
  * 5. the shoulder plane IS the mortise's face plane: the normals parallel (1e-9), the shoulder's section centre within
  *    `TOUCH` of the face plane;
+ * 7. the haunch, BOTH or NEITHER (through-tenons spec §5): a haunched tenon seats only in a stepped mortise and a stepped mortise
+ *    only a haunched tenon, and then only with the pairing `width ↔ long` (the turned pairing never seats a haunched pair), the
+ *    strip on the step's WORLD side of the axis (its world centre and the step's `stepCentre` on one side of the mortise's
+ *    centre plane along `long`), the strip's world width `haunchLong` to 1e-9, and `haunchLength ≤ haunchDepth + TOUCH`;
  * 6. `length ≤ depth + TOUCH` (both along the one axis: the tenon's every length line runs `length`, the mortise's every
  *    corner line `depth`) — for a BLIND mortise only: a THROUGH mortise has no length condition (through-tenons spec §5), a
  *    flush, proud or short tenon being engaged over its length either way (`throughRelation` says which).
@@ -90,9 +94,12 @@ export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, ba
   const long = worldDir(b, fr.centre, fr.long);
   const short = worldDir(b, fr.centre, fr.short);
   const same = (x: number, y: number) => Math.abs(x - y) <= EPS;
-  const matched = (parallel(tw, long) && parallel(tt, short) && same(t.width, m.long) && same(t.thickness, m.short))
+  const widthLong = parallel(tw, long) && parallel(tt, short) && same(t.width, m.long) && same(t.thickness, m.short);
+  const matched = widthLong
     || (parallel(tw, short) && parallel(tt, long) && same(t.width, m.short) && same(t.thickness, m.long));
   if (!matched) return false;
+  if (hasHaunch(t) !== hasStep(m)) return false;
+  if (hasHaunch(t) && !(widthLong && haunchSeated(a, t, c, b, m, world(b, fr.centre), long))) return false;
 
   const cw = world(a, c);
   const mc = world(b, fr.centre);
@@ -104,6 +111,26 @@ export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, ba
   const shoulder = planeNormal(a, s0, s1, s3);
   if (!parallel(face, shoulder)) return false;
   return Math.abs(dot(face, d)) <= TOUCH;
+}
+
+/**
+ * Condition 7's haunch half (spec §5), for a pairing already known to be `width ↔ long`: the tenon's strip (its board-local
+ * centre: the section centre `c` moved half `haunchLength` toward the tip and out to the strip's width midpoint) lies on the
+ * same WORLD side of the mortise's centre as the step (`stepCentre`, taken along the world `long`), the strip's world width is
+ * `haunchLong` to 1e-9, and `haunchLength ≤ haunchDepth + TOUCH`.
+ */
+function haunchSeated(a: Board, t: RectTenon, c: P, b: Board, m: Mortise, mc: P, long: P): boolean {
+  const step = stepCentre(b, m);
+  if (!step || t.haunchLength === undefined || t.haunchInset === undefined || m.haunchLong === undefined || m.haunchDepth === undefined) return false;
+  if (t.haunchLength > m.haunchDepth + TOUCH) return false;
+  const [w0, w1] = sectionOf(a, t).width;
+  const [from, to] = t.haunchFrom === 'min' ? [w0, t.haunchInset] : [w1, a.width - t.haunchInset];
+  const tip = t.end === 'max' ? 1 : -1;
+  const mid: V3 = [c[0]! + (tip * t.haunchLength) / 2, (from + to) / 2, c[2]!];
+  const side = dot(sub(world(a, mid), mc), long) * dot(sub(world(b, step), mc), long);
+  if (!(side > 0)) return false;
+  const edge = (w: number) => world(a, [mid[0], w, mid[2]]);
+  return Math.abs(norm(sub(edge(from), edge(to))) - m.haunchLong) <= EPS;
 }
 
 /**

@@ -37,6 +37,7 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
   const addApron = useStore((s) => s.addApron);
   const [typed, setTyped] = useState<{ top?: number; width?: number; thickness?: number; dowels?: number; diameter?: number;
     legDepth?: number; apronDepth?: number; tenon?: number; offset?: number; tenonLength?: number }>({});
+  const [haunched, setHaunched] = useState(false);
   const [joint, setJoint] = useState<keyof typeof APRON_JOINTS>('dowels');
   const [error, setError] = useState<string | null>(null);
   const [refused, setRefused] = useState<Record<string, boolean>>({});
@@ -75,7 +76,7 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
   const add = () => {
     const before = useStore.getState().doc;
     const o = joint === 'tenons'
-      ? { joint: 'tenons' as const, top, width, thickness, tenon, tenonLength, offset }
+      ? { joint: 'tenons' as const, top, width, thickness, tenon, tenonLength, offset, ...(haunched ? { haunched: true as const } : {}) }
       : { top, width, thickness, dowels, diameter, legDepth, apronDepth: depthInApron };
     const plan = apronPlan(before, [a, b], o);
     const r = addApron([a, b], o);
@@ -125,6 +126,10 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
                 commit('offset')(v);
               }} onErrorChange={flag('offset')} />
             {dim('tenonLength', tenonLength)}
+            <label className="checkbox">
+              <input type="checkbox" checked={haunched} onChange={(e) => { setHaunched(e.target.checked); setError(null); }} />
+              {APRON_FIELDS.haunched}
+            </label>
           </>
         )}
       </div>

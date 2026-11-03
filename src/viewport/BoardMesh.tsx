@@ -272,7 +272,8 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     // faulted one's clipped to the stock (`mortiseLines`), so no rim sits in air.
     for (const m of partGeometry(board).mortises) {
       const l = mortiseLines(board, m, mortiseInStock(board, m.id, bandTypes));
-      for (const [a, b] of [...l.mouth, ...l.exit]) {   // a through mortise's exit outline beside its mouth
+      // A through mortise's exit outline beside its mouth; a stepped one's step outline (haunched tenons spec §7.2).
+      for (const [a, b] of [...l.mouth, ...l.step, ...l.exit]) {
         rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
       }
     }

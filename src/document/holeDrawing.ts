@@ -5,7 +5,7 @@ import { partGeometry } from './bodies';
 import { camLoop, holeBottom, holePieces, holeRing, tiltedHole, type Hole } from './holes';
 import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { toWorld } from './snapPoints';
-import { mortiseInStock, mortiseLines } from './mortises';
+import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
 
 type Vec3 = [number, number, number];
 
@@ -345,15 +345,26 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
       // A faulted mortise (inv 16): every line clipped to the stock (`mortiseLines`), none in air; nothing hidden by default.
       const l = mortiseLines(b, m, false);
       push(l.mouth);
+      push(l.step);   // a stepped mortise's step outline (haunched tenons spec §7.2); a step-free one's is empty
       push(l.walls);
       push(l.bottom);
       push(l.exit);   // a through mortise's exit outline (its bottom list is empty); a blind one's is empty
       continue;
     }
-    out.push(...outline(m.mouth.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
+    // A stepped mortise's mouth is its whole opening (`mouthRing`: main and step as one outline, the shared edge not drawn).
+    out.push(...outline(mouthRing(m).map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
     // A clean THROUGH mortise's exit is a drawn mouth too (through-tenons spec §7.2): seen from the far face it is visible.
     if (visibleOnly) {
       if (m.through) out.push(...outline(m.bottom.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
+      continue;
+    }
+    if (m.haunch) {
+      // A clean stepped mortise (haunched tenons spec §7.2): its creases (`mortiseLines`' walls: none down the flat L-shaped
+      // side walls), the main's floor or exit, and the step's floor, each outline as one segment when edge-on.
+      const l = mortiseLines(b, m, true);
+      out.push(...l.walls.map(([A, E]) => ({ A: P(A), E: P(E), id: m.id })));
+      out.push(...outline(m.bottom.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
+      out.push(...outline(m.haunch.bottom.map(P), toward).map(([A, E]) => ({ A, E, id: m.id })));
       continue;
     }
     const bottom = m.bottom.map(P);

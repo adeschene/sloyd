@@ -22,6 +22,7 @@ import { dowelJoints } from './dowelJoints';
 import { checkDesign, type DesignLimits } from './designCheck';
 import { boreAlongAxis } from './legSockets';
 import { squareStoolDocument } from './stoolFixture';
+import { mortiseDrawState, mortiseFaults, mortiseShapes } from './mortises';
 import { rungLine, stretcherPlan } from './stretchers';
 import { STRETCHER_NOT_SQUARE } from './stretcherText';
 import {
@@ -37,7 +38,7 @@ import { mm } from './holes';
 import {
   APRON_CONTAINERS, APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronLinkedDisagree,
   apronBoreFaulted, apronEndTooSteep, apronLegBoreFaulted, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
-  apronTurnedLeg, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote,
+  apronTurnedLeg, APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronHaunchUnkept, apronMortiseFaulted, apronMortiseTooSteep, apronMortiseLinkNote,
   apronTenonFaulted, apronAmbiguousMortise, apronLinkedTenons, apronReadout, apronLinkedOutsides, apronLinkedSeated, apronMortiseWords,
 } from './apronText';
 import { formatLength } from '../units/length';
@@ -1123,6 +1124,23 @@ describe('apronPlan, the tenon branch (apron tenons spec §4.1)', () => {
     expect(fr.mouth.map((p) => w(a, p)[0])).toEqual([-5.25, -5.25, -5.25, -5.25]);
   });
 
+  it('mortiseFor with a haunch: the step in MORTISE_FIELDS order, its side following the world direction; an up/down pair gives opposite sides; a width edge across the face is null', () => {
+    const a = worldParts(postsDoc()).find((b) => b.id === 'a')!;
+    const entry = { face: rungEntryOf(a, [1, 0, 0]).face, from: rungEntryOf(a, [1, 0, 0]).from };
+    const base = { centre: [0, 18, 0.125] as [number, number, number], into: [-1, 0, 0] as [number, number, number], up: [0, 1, 0] as [number, number, number], long: 2.25, short: 0.25, depth: 9 / 16 };
+    const up = mortiseFor(a, entry, { ...base, haunch: { dir: [0, 1, 0], width: 0.5, depth: 5 / 16 } });
+    const down = mortiseFor(a, entry, { ...base, haunch: { dir: [0, -1, 0], width: 0.5, depth: 5 / 16 } });
+    if (up === null || down === null) throw new Error('too steep');
+    expect(Object.keys(up)).toEqual(['face', 'from', 'along', 'alongFrom', 'station', 'acrossFrom', 'inset', 'long', 'short', 'depth', 'haunchSide', 'haunchLong', 'haunchDepth']);
+    expect([up.haunchLong, up.haunchDepth]).toEqual([0.5, 5 / 16]);
+    expect(up.haunchSide).not.toBe(down.haunchSide);
+    // Without a haunch nothing changes (no haunch key).
+    expect(Object.keys(mortiseFor(a, entry, base)!).some((k) => k.startsWith('haunch'))).toBe(false);
+    // The width edge across the face (world Z, the post's thickness): no finite twist, so no `width ↔ long` mortise.
+    expect(mortiseFor(a, entry, { ...base, up: [0, 0, 1], haunch: { dir: [0, 0, 1], width: 0.5, depth: 5 / 16 } })).toBeNull();
+    expect(mortiseFor(a, entry, { ...base, up: [0, 0, 1] })).not.toBeNull();
+  });
+
   it('each mortise is deeper than its tenon by the clearance: depth === tenonLength + 1/16, exactly', () => {
     const d = tenonStoolDocument();
     const ms = worldParts(d).flatMap((b) => [...mortisesOf(b)]);
@@ -1427,6 +1445,9 @@ describe('linked legs whose aprons\' outsides face opposite ways (AT-SD10)', () 
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Finding a tenoned apron and Fit again (apron tenons spec §4.3; aprons spec §6.2–§6.4, AP-R10, AP-R13, AP-R18).
+
+/** `apronPlan(squareStoolDocument(), Front right + Front left, STOOL_TENONS)` as JSON at 8eed8a94 (before Haunched), ids masked. */
+const TODAYS_PLAN = "{\"apron\":{\"id\":\"_\",\"name\":\"Apron\",\"length\":10.747089306575539,\"width\":3,\"thickness\":0.75,\"position\":[-5.3735446532877695,13,4.8358112520535865],\"rotation\":0,\"posture\":\"on-edge\",\"grain\":\"length\",\"material\":\"pine\",\"cuts\":[],\"angleCuts\":[{\"id\":\"_\",\"kind\":\"miter\",\"face\":\"length\",\"from\":\"min\",\"along\":\"width\",\"alongFrom\":\"min\",\"points\":[[0,0.005460003718222417],[3,0.636990860887992]],\"across\":{\"rise\":0.014560009915259778,\"from\":\"min\"}},{\"id\":\"_\",\"kind\":\"miter\",\"face\":\"length\",\"from\":\"max\",\"along\":\"width\",\"alongFrom\":\"min\",\"points\":[[0,0.005460003718222417],[3,0.636990860887992]],\"across\":{\"rise\":0.014560009915259778,\"from\":\"min\"}}],\"holes\":[],\"curves\":[],\"profiles\":[],\"bands\":[],\"cornerRule\":\"long\",\"hardware\":[],\"rectTenons\":[{\"id\":\"_\",\"end\":\"min\",\"length\":0.5,\"width\":2.25,\"widthFrom\":\"min\",\"widthInset\":0.25,\"thickness\":0.25,\"thicknessFrom\":\"min\",\"thicknessInset\":0.125},{\"id\":\"_\",\"end\":\"max\",\"length\":0.5,\"width\":2.25,\"widthFrom\":\"min\",\"widthInset\":0.25,\"thickness\":0.25,\"thicknessFrom\":\"min\",\"thicknessInset\":0.125}]},\"container\":null,\"legs\":[{\"id\":\"_\",\"holes\":[],\"mortises\":[{\"face\":\"width\",\"from\":\"min\",\"along\":\"length\",\"alongFrom\":\"max\",\"station\":1.8464981506438551,\"acrossFrom\":\"max\",\"inset\":0.632681845505207,\"long\":2.25,\"short\":0.25,\"depth\":0.5625,\"tiltAlong\":0.21051028572325678,\"tiltAcross\":0.01456000991525975,\"twist\":-0.14054083470239156,\"id\":\"_\"}]},{\"id\":\"_\",\"holes\":[],\"mortises\":[{\"face\":\"width\",\"from\":\"max\",\"along\":\"length\",\"alongFrom\":\"max\",\"station\":1.8464981506438551,\"acrossFrom\":\"max\",\"inset\":0.632681845505207,\"long\":2.25,\"short\":0.25,\"depth\":0.5625,\"tiltAlong\":0.21051028572325678,\"tiltAcross\":0.01456000991525975,\"twist\":-0.14054083470239156,\"id\":\"_\"}]}],\"notes\":[\"Back left got this mortise too, through its link.\",\"Back right got this mortise too, through its link.\"],\"stagger\":0}";
 
 describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', () => {
   /** The stool translated by (dx, dz): every stored part (the reviewer's off-the-fixture coordinates, Task 8). */
@@ -2032,6 +2053,129 @@ describe('the tenoned apron: finder and Fit again (apron tenons spec §4.3)', ()
       const blocker: Mortise = { ...rest, id: 'blocker', station: m0.station + 0.25, depth: 1 / 4 };
       const bad = moved(mapWorld(d, (w) => w.map((b) => (b.id === fl.id ? withMortises(b, [...mortisesOf(b), blocker]) : b))), 'Apron', [0, 0.5, 0]);
       expect(apronRefitPlan(bad, apronNamed(bad, 'Apron').id)).toBe(apronDifferentMortise('Front left'));
+    });
+  });
+
+  describe('Haunched (haunched tenons spec §6.3)', () => {
+    const HAUNCHED: TenonApronOptions = { ...STOOL_TENONS, haunched: true };
+    const front = (doc: SloydDocument, o: TenonApronOptions) => applyApronPlan(doc, tplanOf(doc, pairNamed(doc, 'Front right', 'Front left'), o));
+    const wdir = (b: Board, v: V3): number => {
+      const o = toWorld(b, { length: 0, width: 0, thickness: 0 });
+      return toWorld(b, { length: v[0], width: v[1], thickness: v[2] })[1] - o[1];
+    };
+    const dirOfWidth = (b: Board): V3 => [0, wdir(b, [0, 1, 0]), 0];
+    /** Whether the mortise's step lies toward world UP (its `haunchSide` end of the frame's `long` edge). */
+    const worldStepUp = (leg: Board, m: Mortise): boolean => (m.haunchSide === 'max' ? 1 : -1) * wdir(leg, mortiseFrame(leg, m).long) > 0;
+    const stools = () => [['plumb', squareStoolDocument()], ['raked 8', stoolWithRake(8)], ['raked 12', stoolWithRake(12)]] as const;
+
+    it('every tenon gets a haunch toward world-UP, inset 0, a third of the length rounded down; each mortise the step; seated; clean', () => {
+      for (const [label, s0] of stools()) {
+        const d = front(s0, HAUNCHED);
+        const apron = apronNamed(d, 'Apron');
+        for (const t of rectTenonsOf(apron)) {
+          const up = dirOfWidth(apron)[1] > 0 ? 'max' : 'min';
+          expect([label, t.haunchFrom, t.haunchInset, t.haunchLength]).toEqual([label, up, 0, 1 / 8]);
+        }
+        for (const leg of ['Front right', 'Front left']) {
+          const ms = mortisesOf(named(d, leg));
+          expect(ms, label).toHaveLength(1);
+          expect(ms[0]!.haunchSide, label).toBeDefined();
+          expect(ms[0]!.haunchDepth, label).toBeCloseTo(1 / 8 + 1 / 16, 9);
+          expect(ms[0]!.haunchLong, label).toBeCloseTo(0.5, 9);
+          expect(Object.keys(ms[0]!).filter((k) => k.startsWith('haunch')), label).toEqual(['haunchSide', 'haunchLong', 'haunchDepth']);
+        }
+        expect(tenonFound(d, apronNamed(d, 'Apron')).seated, label).toBe(true);
+      }
+    });
+
+    it('the metric default length rounds down to the grid (at least one step)', () => {
+      const s0: SloydDocument = { ...squareStoolDocument(), units: MM };
+      const p = apronPlan(s0, pairNamed(s0, 'Front right', 'Front left'), HAUNCHED);
+      if (typeof p === 'string') throw new Error(p);
+      const t = rectTenonsOf(p.apron)[0]!;
+      expect(t.haunchLength! * 25.4).toBeCloseTo(4, 6);
+    });
+
+    it('legs level with the apron top: the step leaves through the leg top, no fault; taller legs: a blind step, no fault', () => {
+      const s0 = squareStoolDocument();
+      // top 16 = the legs' levelled tops: the step runs out through the leg's top, and is not a fault.
+      const level = front(s0, HAUNCHED);
+      // top 14: the legs stand 2" taller than the apron top, the pocket stays inside the leg (blind step).
+      const tall = front(s0, { ...HAUNCHED, top: 14 });
+      for (const [label, d, runsOut] of [['level', level, true], ['taller', tall, false]] as const) {
+        expect(tenonFound(d, apronNamed(d, 'Apron')).seated, label).toBe(true);
+        for (const leg of ['Front right', 'Front left']) {
+          const l = named(d, leg);
+          expect(mortiseFaults(l, mortisesOf(l)[0]!, d.bandTypes), `${label} ${leg}`).toEqual([]);
+          expect(mortiseDrawState(l, mortiseShapes(l)[0]!, d.bandTypes).runsOut, `${label} ${leg}`).toBe(runsOut);
+        }
+      }
+    });
+
+    it('mirror-linked legs: both seat, the step up on both', () => {
+      const d = tenonStool(0, 0, HAUNCHED);
+      for (const a of ['Apron', 'Apron (1)', 'Apron (2)', 'Apron (3)']) expect(tenonFound(d, apronNamed(d, a)).seated, a).toBe(true);
+      for (const leg of ['Front right', 'Front left', 'Back left', 'Back right']) {
+        for (const m of mortisesOf(named(d, leg))) {
+          expect(m.haunchSide, leg).toBeDefined();
+          const l = named(d, leg);
+          expect(worldStepUp(l, m), leg).toBe(true);
+        }
+      }
+    });
+
+    it('Haunched off (or false) is JSON-equal to today\'s plan (pinned from the base commit 8eed8a94, ids masked)', () => {
+      const s0 = squareStoolDocument();
+      const ids = pairNamed(s0, 'Front right', 'Front left');
+      const strip = (p: ApronPlan) => JSON.stringify(p).replace(/"id":"[^"]*"/g, '"id":"_"');
+      for (const o of [STOOL_TENONS, { ...STOOL_TENONS, haunched: false }]) expect(strip(tplanOf(s0, ids, o))).toBe(TODAYS_PLAN);
+      expect(TODAYS_PLAN).not.toContain('haunch');
+    });
+
+    it('Fit after a leg move keeps the haunch fields exactly, re-plans the steps, stays seated; a no-op re-fit changes nothing', () => {
+      const s0 = squareStoolDocument();
+      const d0 = front(s0, { ...HAUNCHED, top: 14 });
+      const apron = apronNamed(d0, 'Apron');
+      expect(applyRefit(d0, refitOf(d0, apron.id))).toEqual(d0);
+      const d = moved(d0, 'Apron', [0, 0.5, 0]);
+      const next = applyRefit(d, refitOf(d, apron.id));
+      const keys = (t: RectTenon) => [t.haunchFrom, t.haunchInset, t.haunchLength];
+      expect(rectTenonsOf(apronNamed(next, 'Apron')).map(keys)).toEqual(rectTenonsOf(apron).map(keys));
+      for (const leg of ['Front right', 'Front left']) {
+        const ms = mortisesOf(named(next, leg));
+        expect(ms).toHaveLength(1);
+        expect(ms[0]!.haunchDepth).toBeCloseTo(1 / 8 + 1 / 16, 9);
+      }
+      expect(tenonFound(next, apronNamed(next, 'Apron')).seated).toBe(true);
+      mouthsExact(next);
+    });
+
+    it('Fit on a haunched apron whose legs were splayed past 45°: the tilt sentence (never the haunch\'s), writes nothing', () => {
+      const mk = (deg: number): SloydDocument => {
+        const x = slopeOf(deg);
+        const leg = (id: string, name: string, c: number, sx: number) => createBoard({ id, name, posture: 'upright', length: 30, width: 1.5,
+          thickness: 1.5, position: [c - 0.75, 0, -0.75], lean: { x: sx, z: 0, face: chooseFace(createBoard({ posture: 'upright' }), sx, 0) } });
+        return { ...createDocument('Splay'), boards: [leg('a', 'A', -20, -x), leg('b', 'B', 20, x)] } as SloydDocument;
+      };
+      const o: TenonApronOptions = { ...HAUNCHED, top: 22 };
+      const d0 = applyApronPlan(mk(30), tplanOf(mk(30), ['a', 'b'], o));
+      const f = tenonFound(d0, apronNamed(d0, 'Apron'));
+      // Fit again's re-plan (as `apronRefitPlan` calls it) of the kept haunched tenons on the legs as they now are.
+      const refit = (doc: SloydDocument) => apronPlan(doc, ['a', 'b'], { ...o, tenon: f.tenon, tenonLength: f.tenonLength, offset: f.tenonOffset },
+        { offset: f.offset, tenons: f.tenons, name: 'Apron', depths: [9 / 16, 9 / 16] }, new Set());
+      expect(typeof refit(mk(30))).toBe('object');
+      expect(refit(mk(46))).toBe(apronMortiseTooSteep('A'));
+    });
+
+    it('Fit never drops a haunch: a hand mortise in the way of a kept haunched tenon\'s step refuses, naming the leg and the haunch', () => {
+      const s0 = squareStoolDocument();
+      const d0 = front(s0, { ...HAUNCHED, top: 14 });
+      const fl = named(d0, 'Front left');
+      const m0 = mortisesOf(fl)[0]!;
+      const { haunchSide: _a, haunchLong: _b, haunchDepth: _c, depth: _d, ...rest } = m0;
+      const blocker: Mortise = { ...rest, id: 'blocker', station: m0.station + 0.25, depth: 1 / 4 };
+      const bad = moved(mapWorld(d0, (w) => w.map((b) => (b.id === fl.id ? withMortises(b, [...mortisesOf(b), blocker]) : b))), 'Apron', [0, 0.5, 0]);
+      expect(apronRefitPlan(bad, apronNamed(bad, 'Apron').id)).toBe(apronHaunchUnkept('Front left'));
     });
   });
 

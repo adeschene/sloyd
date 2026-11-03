@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Board, Definition, RectTenon, SloydDocument } from './types';
+import type { Board, Definition, Mortise, RectTenon, SloydDocument } from './types';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
 import { displayNames, worldParts } from './tree';
 import { mapWorld } from './treeEdit';
 import { linkByRole } from './roleLinks';
 import { checkDesign, type DesignLimits } from './designCheck';
-import { isThrough, mortiseDepth, mortisesOf, withMortises } from './mortises';
+import { isThrough, mortiseDepth, mortiseFrame, mortisesOf, stepCentre, withMortises } from './mortises';
 import { rectTenonFaults, rectTenonsOf } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { squareStoolDocument } from './stoolFixture';
@@ -15,7 +15,7 @@ import { STRETCHER_CONTAINERS, stretcherTurnedLeg } from './stretcherText';
 import { chooseFace, slopeOf } from './lean';
 import { toWorld } from './snapPoints';
 import {
-  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText,
+  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText, mortiseFitTooSteep,
   rectTenonFaultText,
 } from './rectTenonText';
 import { useStore } from '../store/store';
@@ -457,5 +457,142 @@ describe('Mortise to fit: through or blind from the tenon length (through spec �
     expect(s().mortiseToFit(apron.id, t.id)).toBeNull();
     const recv = part(p.receiverId);
     expect(seatedInMortise(part(apron.id), rectTenonsOf(part(apron.id)).find((x) => x.id === t.id)!, recv, mortisesOf(recv).find(isThrough)!, s().doc.bandTypes)).toBe(true);
+  });
+});
+
+// ---- Haunched tenons (haunched tenons spec §6.2) ----------------------------------------------------------------------------
+
+/** Rail tenon `end` of `doc` gains a haunch on the width side that points toward world UP (the side whose world Y is larger),
+ *  `inset` short of the part's face, `len` long. */
+const haunched = (doc: SloydDocument, partId: string, tenonId: string, len: number, inset = 0, side: 'up' | 'down' = 'up'): SloydDocument =>
+  mapWorld(doc, (w) => w.map((b) => {
+    if (b.id !== partId) return b;
+    const y = (width: number) => toWorld(b, { length: 0, width, thickness: 0 })[1]!;
+    const from = (y(1) > y(0)) === (side === 'up') ? 'max' : 'min';
+    return { ...b, rectTenons: rectTenonsOf(b).map((t) => (t.id === tenonId ? { ...t, haunchFrom: from, haunchInset: inset, haunchLength: len } : t)) };
+  }));
+const stepOf = (m: Omit<Mortise, 'id'>) => [m.haunchSide, m.haunchLong, m.haunchDepth];
+
+describe('Mortise to fit plans the step (haunched tenons spec §6.2)', () => {
+  const base = () => {
+    const d0 = door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()]);
+    return haunched(d0, 'r', tenonAt('r', 'max').id, 0.25);
+  };
+
+  it('a haunched rail tenon into a plumb post: a stepped mortise, haunchLong the strip, haunchDepth = haunchLength + clearance, seated', () => {
+    const doc = base();
+    setup(doc);
+    const t = tenonAt('r', 'max');
+    expect(rectTenonFaults(part('r'), t)).toEqual([]);
+    const p = planOf(doc, 'r', t.id);
+    // The strip: the 2-wide tenon centred in the 3-wide rail leaves 1/2 beside it; the step reaches 1/4 + 1/16 deep.
+    expect(stepOf(p.mortise)).toEqual([expect.stringMatching(/^(min|max)$/), 0.5, 0.25 + 1 / 16]);
+    expect(Object.keys(p.mortise)).toEqual(['face', 'from', 'along', 'alongFrom', 'station', 'acrossFrom', 'inset', 'long', 'short', 'depth', 'haunchSide', 'haunchLong', 'haunchDepth']);
+    expect(p.mortise.depth).toBe(1 + 1 / 16);
+    expect(mortiseFitText(p, 'Right stile', doc.units)).toMatch(/^Cuts a 1\/4" × 2", 1-1\/16" deep mortise in Right stile, stepped 1\/2" more at the .+, 5\/16" deep$/);
+    expect(s().mortiseToFit('r', t.id)).toBeNull();
+    const m = mortisesOf(part('R'))[0]!;
+    expect(seatedInMortise(part('r'), tenonAt('r', 'max'), part('R'), m, s().doc.bandTypes)).toBe(true);
+    expect(mortiseToFitPlan(s().doc, 'r', t.id)).toBe(MORTISE_FIT_DONE('Rail'));
+  });
+
+  it('the step lies on the haunch\'s world side: toward up for an up haunch, toward down for a down one', () => {
+    for (const side of ['up', 'down'] as const) {
+      const d0 = door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()]);
+      const doc = haunched(d0, 'r', tenonAt('r', 'max').id, 0.25, 0, side);
+      setup(doc);
+      expect(s().mortiseToFit('r', tenonAt('r', 'max').id), side).toBeNull();
+      const r = part('R');
+      const m = mortisesOf(r)[0]!;
+      const fr = mortiseFrame(r, m);
+      const y = (p: readonly number[]) => toWorld(r, { length: p[0]!, width: p[1]!, thickness: p[2]! })[1]!;
+      expect(Math.sign(y(stepCentre(r, m)!) - y(fr.centre)), side).toBe(side === 'up' ? 1 : -1);
+      expect(seatedInMortise(part('r'), tenonAt('r', 'max'), r, m, s().doc.bandTypes), side).toBe(true);
+    }
+  });
+
+  it('a haunch stopping short of the edge plans the narrower strip', () => {
+    const d0 = door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()]);
+    const doc = haunched(d0, 'r', tenonAt('r', 'max').id, 0.25, 0.25);
+    expect(stepOf(planOf(doc, 'r', tenonAt('r', 'max').id).mortise)[1]).toBe(0.25);
+  });
+
+  it('a flat rail whose width runs across the post\'s face refuses (HT-R8 would turn it; a haunch forces width ↔ long); without the haunch it plans', () => {
+    const flat = (len?: number) => {
+      door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail({ posture: 'flat', width: 0.75, thickness: 0.75 })], []);
+      expect(s().addRectTenon('r', 'max', { ...F, width: 1 / 2, thickness: 1 / 4 })).toBeNull();
+      const d0 = s().doc;
+      const t = tenonAt('r', 'max');
+      if (len === undefined) return { doc: d0, id: t.id };
+      return { doc: mapWorld(d0, (w) => w.map((b) => (b.id === 'r' ? { ...b, rectTenons: rectTenonsOf(b).map((x) => (x.id === t.id ? { ...x, haunchFrom: 'max' as const, haunchInset: 0, haunchLength: len } : x)) } : b))), id: t.id };
+    };
+    const plain = flat();
+    expect(typeof mortiseToFitPlan(plain.doc, 'r', plain.id)).not.toBe('string');
+    const h = flat(0.25);
+    expect(rectTenonFaults(worldParts(h.doc).find((b) => b.id === 'r')!, rectTenonsOf(worldParts(h.doc).find((b) => b.id === 'r')!).find((x) => x.id === h.id)!)).toEqual([]);
+    expect(mortiseToFitPlan(h.doc, 'r', h.id)).toBe(mortiseFitTooSteep('Right stile'));
+  });
+
+  it('the haunch removed after the fit: the stepped mortise no longer fits (not "meets another mortise"); remove it, and the plain fit works', () => {
+    const doc = base();
+    setup(doc);
+    const id = tenonAt('r', 'max').id;
+    expect(s().mortiseToFit('r', id)).toBeNull();
+    const stripped = mapWorld(s().doc, (w) => w.map((b) => (b.id === 'r'
+      ? { ...b, rectTenons: rectTenonsOf(b).map((t) => { const { haunchFrom: _a, haunchInset: _b, haunchLength: _c, ...rest } = t; return rest; }) } : b)));
+    expect(mortiseToFitPlan(stripped, 'r', id)).toBe(MORTISE_FIT_STEP_CHANGED('Rail', 'Right stile'));
+    const cleared = mapWorld(stripped, (w) => w.map((b) => (b.id === 'R' ? withMortises(b, []) : b)));
+    const p = planOf(cleared, 'r', id);
+    expect(p.mortise.haunchSide).toBeUndefined();
+  });
+
+  it('a haunch ADDED after a plain fit reads the same way, and a changed haunch width too', () => {
+    const d0 = door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()]);
+    setup(d0);
+    const id = tenonAt('r', 'max').id;
+    expect(s().mortiseToFit('r', id)).toBeNull();
+    const added = haunched(s().doc, 'r', id, 0.25);
+    expect(mortiseToFitPlan(added, 'r', id)).toBe(MORTISE_FIT_STEP_CHANGED('Rail', 'Right stile'));
+    setup(haunched(d0, 'r', id, 0.25));
+    expect(s().mortiseToFit('r', id)).toBeNull();
+    const narrower = haunched(s().doc, 'r', id, 0.25, 0.25);
+    expect(mortiseToFitPlan(narrower, 'r', id)).toBe(MORTISE_FIT_STEP_CHANGED('Rail', 'Right stile'));
+  });
+
+  it('through + haunched: the main piece through, the step blind', () => {
+    // A 3/4"-thick... the rail's tenon runs the stile's 3" width: a proud tenon (length 3) planned through.
+    const d0 = door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()]);
+    setup(d0);
+    const id = tenonAt('r', 'max').id;
+    expect(s().updateRectTenon('r', id, { length: 3, width: 2, thickness: 0.25, widthOffset: 0, thicknessOffset: 0 })).toBeNull();
+    const doc = haunched(s().doc, 'r', id, 1);
+    const p = planOf(doc, 'r', id);
+    expect(p.mortise.through).toBe(true);
+    expect(p.mortise.depth).toBeUndefined();
+    expect(p.mortise.haunchDepth).toBe(1 + 1 / 16);
+    expect(Object.keys(p.mortise)).toEqual(['face', 'from', 'along', 'alongFrom', 'station', 'acrossFrom', 'inset', 'long', 'short', 'through', 'haunchSide', 'haunchLong', 'haunchDepth']);
+    expect(mortiseFitText(p, 'Right stile', doc.units)).toMatch(/^Cuts a 1\/4" × 2" through mortise in Right stile, stepped /);
+    setup(doc);
+    expect(s().mortiseToFit('r', id)).toBeNull();
+    expect(seatedInMortise(part('r'), tenonAt('r', 'max'), part('R'), mortisesOf(part('R'))[0]!, s().doc.bandTypes)).toBe(true);
+  });
+
+  it('a raked stool leg with a haunched apron tenon: stepped, tilted, and it seats', () => {
+    let d = addTenonApron(squareStoolDocument(), 'Front right', 'Front left');
+    const apron = worldParts(d).find((b) => b.name === 'Apron')!;
+    const t = rectTenonsOf(apron).find((x) => x.end === 'min')!;
+    const leg = worldParts(d).find((b) => mortisesOf(b).some((m) => seatedInMortise(apron, t, b, m, d.bandTypes)))!;
+    d = mapWorld(d, (w) => w.map((b) => (b.id === leg.id ? withMortises(b, []) : b)));
+    d = haunched(d, apron.id, t.id, 0.25);
+    const ap = worldParts(d).find((b) => b.id === apron.id)!;
+    expect(rectTenonFaults(ap, rectTenonsOf(ap).find((x) => x.id === t.id)!)).toEqual([]);
+    const p = planOf(d, apron.id, t.id);
+    expect(p.tilted).toBe(true);
+    expect(p.mortise.haunchSide).toBeDefined();
+    setup(d);
+    expect(s().mortiseToFit(apron.id, t.id)).toBeNull();
+    const recv = part(p.receiverId);
+    const ap2 = part(apron.id);
+    expect(mortisesOf(recv).some((m) => seatedInMortise(ap2, rectTenonsOf(ap2).find((x) => x.id === t.id)!, recv, m, s().doc.bandTypes && s().doc.bandTypes))).toBe(true);
   });
 });

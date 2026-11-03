@@ -81,3 +81,39 @@ describe('the mortise line (apron tenons spec §5.3)', () => {
       `${mortiseText(big, IMPERIAL)} — check: The mortise would run off its face or into another feature — move it or make it smaller. (and 1 more)`);
   });
 });
+
+describe('the haunch words (through-tenons spec §7.3)', () => {
+  const haunched: RectTenon = { ...tenon, length: 1.5, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.375 };
+  it('to the edge', () => {
+    expect(rectTenonLine(apron({ rectTenons: [haunched] }), haunched, IMPERIAL))
+      .toBe('Tenon 1/4" × 2-1/4", 1-1/2" long — length includes it, haunched 3/8" long to the width max side');
+  });
+  it('stopping short of the edge', () => {
+    const t = { ...haunched, haunchFrom: 'min' as const, haunchInset: 0.25 };
+    expect(rectTenonLine(apron({ rectTenons: [t] }), t, IMPERIAL))
+      .toBe('Tenon 1/4" × 2-1/4", 1-1/2" long — length includes it, haunched 3/8" long, stopping 1/4" short of the width min side');
+  });
+  it('metric prints whole millimetres', () => {
+    const t = { ...haunched, haunchInset: 0.25 };
+    expect(rectTenonLine(apron({ rectTenons: [t] }), t, METRIC))
+      .toBe('Tenon 6 mm × 57 mm, 38 mm long — length includes it, haunched 10 mm long, stopping 6 mm short of the width max side');
+  });
+  it('a haunch-free line is unchanged byte for byte', () => {
+    expect(rectTenonLine(apron({ rectTenons: [tenon] }), tenon, IMPERIAL)).toBe('Tenon 1/4" × 2-1/4", 9/16" long — length includes it');
+  });
+  it('a haunch fault has its own words', () => {
+    const bad = { ...haunched, haunchLength: 2 };
+    expect(rectTenonLine(apron({ rectTenons: [bad] }), bad, IMPERIAL)).toMatch(/check: The haunch must be shorter than the tenon/);
+  });
+});
+
+describe('mortiseText: a stepped mortise (haunched tenons spec §7.3)', () => {
+  it('adds how far, toward which end and how deep the step runs; a step-free line is unchanged', () => {
+    // alongFrom max: long runs toward length min, so the `min` side steps toward the length max end.
+    expect(mortiseText({ ...mortise, haunchSide: 'min', haunchLong: 0.75, haunchDepth: 0.4375 }, IMPERIAL)).toBe(
+      'Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 1-3/8" from the length max end and 3/4" in from the thickness min side, stepped 3/4" more at the length max end, 7/16" deep');
+    expect(mortiseText({ ...mortise, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.4375 }, IMPERIAL)).toMatch(/, stepped 3\/4" more at the length min end, 7\/16" deep$/);
+    expect(mortiseText(mortise, IMPERIAL)).toBe('Mortise 1/4" × 1" × 5/8" deep in the width face (min side), centred 1-3/8" from the length max end and 3/4" in from the thickness min side');
+  });
+});
+

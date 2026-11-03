@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { createBoard, createDocument, migrateDocument, worldParts } from '../document/document';
@@ -488,5 +488,112 @@ describe('Wedges and Through (through-tenons spec §6.1)', () => {
     expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeDisabled();
     await user.selectOptions(within(form).getByLabelText('Tenon wedges'), '0');
     expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeEnabled();
+  });
+});
+
+describe('Haunch (haunched tenons spec §6.1)', () => {
+  const haunchOptions = (select: HTMLElement) => Array.from((select as HTMLSelectElement).options).map((o) => o.textContent);
+  const keys = (t: RectTenon) => Object.keys(t).filter((k) => k.startsWith('haunch'));
+
+  it('the Haunch select starts at None with no haunch fields; a side shows Haunch length (a third of the tenon, to the grid) and stops short 0', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    const form = group('Add tenon');
+    const select = within(form).getByLabelText('Tenon haunch') as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect(haunchOptions(select)).toEqual(['None', 'Toward the width max side', 'Toward the width min side']);
+    expect(within(form).queryByLabelText('Tenon haunch length')).toBeNull();
+    await user.selectOptions(select, 'max');
+    expect(within(form).getByLabelText('Tenon haunch length')).toHaveValue('5/16"');
+    expect(within(form).getByLabelText('Tenon haunch stops short')).toHaveValue('0"');
+    await user.click(within(form).getByRole('button', { name: 'Add tenon' }));
+    const t = rectTenonsOf(stored())[0]!;
+    expect([t.haunchFrom, t.haunchInset, t.haunchLength]).toEqual(['max', 0, 0.3125]);
+    expect(keys(t)).toEqual(['haunchFrom', 'haunchInset', 'haunchLength']);
+  });
+
+  it('the side offered first is the larger shoulder on a flat rail, and world-up on an on-edge one', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    // Offset toward the width max side: the min shoulder is the larger one.
+    await type(user, within(group('Add tenon')).getByLabelText('Offset toward the width max side'), '1/4');
+    expect(haunchOptions(within(group('Add tenon')).getByLabelText('Tenon haunch'))[1]).toBe('Toward the width min side');
+    cleanup();
+    open(createBoard({ id: 'e', name: 'Apron', posture: 'on-edge', length: 14, width: 3, thickness: 0.75 }));
+    await type(user, within(group('Add tenon')).getByLabelText('Offset toward the width max side'), '1/4');
+    // The same offset, but the width runs vertically: the first side is the top one, not the larger shoulder's.
+    expect(haunchOptions(within(group('Add tenon')).getByLabelText('Tenon haunch'))[1]).toBe('Toward the width max side');
+  });
+
+  it('a stored haunched tenon: editing another field keeps the haunch; None removes all three keys in one undo entry', async () => {
+    const user = userEvent.setup();
+    const H = { haunchFrom: 'max' as const, haunchInset: 0, haunchLength: 0.5 };
+    open(part({ length: 20, width: 3, rectTenons: [{ ...tenon, length: 1, ...H }] }));
+    const row = () => group('Tenon at the length min end');
+    expect(within(row()).getByLabelText('Tenon haunch')).toHaveValue('max');
+    expect(within(row()).getByLabelText('Tenon haunch length')).toHaveValue('1/2"');
+    await type(user, within(row()).getByLabelText('Tenon haunch stops short'), '1/8');
+    expect(rectTenonsOf(stored())[0]!.haunchInset).toBe(0.125);
+    await type(user, within(row()).getByLabelText('Tenon thickness'), '3/8');
+    expect(keys(rectTenonsOf(stored())[0]!)).toEqual(['haunchFrom', 'haunchInset', 'haunchLength']);
+    const past = useStore.getState().past.length;
+    await user.selectOptions(within(row()).getByLabelText('Tenon haunch'), '');
+    expect(keys(rectTenonsOf(stored())[0]!)).toEqual([]);
+    expect(useStore.getState().past.length).toBe(past + 1);
+  });
+
+  it('Tenon haunch stops short accepts 0 (to the edge): stored on a stopped haunch, and in the Add form', async () => {
+    const user = userEvent.setup();
+    open(part({ length: 20, width: 3, rectTenons: [{ ...tenon, length: 1, haunchFrom: 'max', haunchInset: 0.125, haunchLength: 0.5 }] }));
+    const row = group('Tenon at the length min end');
+    await type(user, within(row).getByLabelText('Tenon haunch stops short'), '0');
+    expect(within(row).queryByRole('alert')).toBeNull();
+    expect(rectTenonsOf(stored())[0]!.haunchInset).toBe(0);
+    cleanup();
+    open(rail());
+    const form = group('Add tenon');
+    await user.selectOptions(within(form).getByLabelText('Tenon haunch'), 'max');
+    await type(user, within(form).getByLabelText('Tenon haunch stops short'), '0');
+    expect(within(form).queryByRole('alert')).toBeNull();
+    expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeEnabled();
+  });
+
+  it('a Length shrink under the haunch is refused at the field with the haunch sentence', async () => {
+    const user = userEvent.setup();
+    open(part({ length: 20, width: 3, rectTenons: [{ ...tenon, length: 1, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.5 }] }));
+    await type(user, within(group('Tenon at the length min end')).getByLabelText('Tenon length'), '1/2');
+    expect(within(group('Tenon at the length min end')).getByRole('alert')).toHaveTextContent(rectTenonFaultText('haunch'));
+    expect(rectTenonsOf(stored())[0]!.length).toBe(1);
+  });
+
+  it('a Haunch choice the store refuses shows its sentence', async () => {
+    const user = userEvent.setup();
+    open(part({ length: 20, width: 3, rectTenons: [{ ...tenon, length: 1 / 16 }] }));
+    await user.selectOptions(within(group('Tenon at the length min end')).getByLabelText('Tenon haunch'), 'max');
+    expect(screen.getByRole('alert')).toHaveTextContent(rectTenonFaultText('haunch'));
+    expect(keys(rectTenonsOf(stored())[0]!)).toEqual([]);
+  });
+
+  it('Add tenon shows the haunch refusal in place of the grow note and disables Add; a refused field is ignored once Haunch is None', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    const form = group('Add tenon');
+    await user.selectOptions(within(form).getByLabelText('Tenon haunch'), 'max');
+    await type(user, within(form).getByLabelText('Tenon haunch length'), '1');
+    expect(within(form).getByText(rectTenonFaultText('haunch'))).toBeInTheDocument();
+    expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeDisabled();
+    await type(user, within(form).getByLabelText('Tenon haunch length'), 'abc');
+    await user.selectOptions(within(form).getByLabelText('Tenon haunch'), '');
+    expect(within(form).getByRole('button', { name: 'Add tenon' })).toBeEnabled();
+  });
+
+  it('a stepped mortise shows its step in the bench line, read-only (no haunch control); the controls are locked while exploded', () => {
+    const b = part({ length: 20, width: 3, mortises: [{ ...mortise, haunchSide: 'max', haunchLong: 0.5, haunchDepth: 0.25 }] });
+    open(b);
+    expect(screen.getByText(/stepped 1\/2" more at the .* 1\/4" deep/)).toBeInTheDocument();
+    expect(within(group('Mortise 1')).queryByLabelText(/haunch/i)).toBeNull();
+    act(() => useStore.getState().setExplode(1));
+    expect(within(group('Add tenon')).getByLabelText('Tenon haunch')).toBeDisabled();
+    act(() => useStore.getState().setExplode(0));
   });
 });

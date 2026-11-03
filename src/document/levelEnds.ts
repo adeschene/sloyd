@@ -7,7 +7,7 @@ import { toWorld } from './snapPoints';
 import { nextId } from './ids';
 import { levelEndHoles, levelEndMortises, storableMortise, storableRow } from './holeRebase';
 import type { Vec3 } from './frames';
-import { hasMortises, mortisesOf } from './mortises';
+import { hasMortises, mortisesOf, stepInStock, stepLengthRange } from './mortises';
 import { hasRectTenons, withRectTenons } from './rectTenons';
 
 /**
@@ -194,6 +194,15 @@ export function levelPlan(world: Board, units: Units, opts?: { topAt?: number; n
   const foot = world.angleCuts.find((c) => levelCutOf(c) === 'foot');
   const footNew = cut('min', foot?.id, footDepth, -gt / uy);
   const topNew = cut('max', topCut?.id, topDepth, gt / uy);
+  // Haunched tenons spec §8 (conservative): a mortise's step that reaches an end (it leaves the stock there: `stepInStock`)
+  // would not leave through the new one, and one the new end cut could reach would be cut away. So a step refuses when it
+  // reaches an end or lies within the deepest level cut of an end, measured from the NEW end face (`eF` / `eT` move it).
+  const deepest = (c: AngleCut) => Math.max(...c.points.map((p) => p[1])) + (c.across ? c.across.rise * T : 0);
+  const stepCut = mortisesOf(world).some((m) => {
+    const range = stepLengthRange(world, m);
+    return range !== null && (!stepInStock(world, m) || range[0] + eF <= deepest(footNew) + EPS || L - range[1] + eT <= deepest(topNew) + EPS);
+  });
+  if (stepCut) return LEVEL_CUTS_MORTISE;
   // Recognised cuts are replaced in place, the first per end; any FURTHER recognised cut on that end (only a hand-edited
   // file has one) is removed, deliberately: an end holds one level cut, never a stack. New ones append.
   const out: AngleCut[] = [];

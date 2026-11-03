@@ -16,8 +16,13 @@ import { mirrorPart } from './frames';
 import { partBounds } from './worldBounds';
 import type { AngleCut, SloydDocument, StoredBoard } from './types';
 import { mapWorld } from './treeEdit';
+import { rectTenonFaults } from './rectTenons';
 import { socketPlan } from './legSockets';
 import { stoolDocument, stoolLegs, stoolSeat } from './stoolFixture';
+import { addTenonApron, linkedTableDocument } from './apronTenonsFixture';
+import { mortiseJoints } from './mortiseJoints';
+import { mortiseFaults, mortiseFrame, stepCentre } from './mortises';
+import { toWorld } from './snapPoints';
 
 const NO_LIMITS: DesignLimits = { width: null, depth: null, height: null, maxParts: 100 };
 
@@ -792,5 +797,53 @@ describe('a rect tenon\'s wood, cheeks and shoulder waste are never a contact (a
     const foot = { ...post, rectTenons: [{ ...tenon, end: 'min' as const, widthInset: 0.5, thicknessInset: 0.5 }] };
     expect(names(flat(post))).toEqual([]);
     expect(names(flat(foot))).toEqual(['unsupported:Post']);
+  });
+});
+
+describe('a four-legged table with haunched apron tenons in stepped mortises (haunched tenons spec §5)', () => {
+  /** The table with four tenoned aprons; `haunch` gives every apron tenon a haunch toward world UP and its leg's mortise the
+   *  matching step (built by hand: Mortise to fit learns the step in Task 5). */
+  const table = (haunch: boolean, stepped = true): FlatDocument => {
+    let d = linkedTableDocument(false);
+    for (const [a, b] of [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front right', 'Back right'], ['Front left', 'Back left']] as const) d = addTenonApron(d, a, b);
+    const plain = flatDocument(d);
+    if (!haunch) return plain;
+    const joints = mortiseJoints(plain);
+    expect(joints).toHaveLength(8);
+    const worldY = (b: Board, p: { length: number; width: number; thickness: number }) => toWorld(b, p)[1]!;
+    const yOf = (b: Board, p: readonly number[]) => worldY(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+    const boards = plain.boards.map((b) => ({ ...b }));
+    for (const j of joints) {
+      const a = boards[j.tenonPart]!;
+      const t = a.rectTenons!.find((x) => x.id === j.tenon)!;
+      const mid = { length: a.length / 2, thickness: a.thickness / 2 };
+      const from = worldY(a, { ...mid, width: a.width }) > worldY(a, { ...mid, width: 0 }) ? 'max' : 'min';
+      const hLen = Math.max(1 / 16, Math.floor((t.length / 3) * 16) / 16);
+      const strip = from === 'max' ? a.width - (t.widthInset + t.width) : t.widthInset;
+      a.rectTenons = a.rectTenons!.map((x) => (x === t ? { ...x, haunchFrom: from, haunchInset: 0, haunchLength: hLen } : x));
+      if (!stepped) continue;
+      const leg = boards[j.mortisePart]!;
+      const m = leg.mortises!.find((x) => x.id === j.mortise)!;
+      const withSide = (side: 'min' | 'max'): typeof m => ({ ...m, haunchSide: side, haunchLong: strip, haunchDepth: hLen + 1 / 16 });
+      const up = (side: 'min' | 'max') => yOf(leg, stepCentre(leg, withSide(side))!) > yOf(leg, mortiseFrame(leg, m).centre);
+      leg.mortises = leg.mortises!.map((x) => (x === m ? withSide(up('max') ? 'max' : 'min') : x));
+    }
+    return { ...plain, boards };
+  };
+  it('the haunched tenons build and every stepped mortise is fault-free (the fixture says what it claims)', () => {
+    const doc = table(true);
+    for (const b of doc.boards) {
+      for (const t of b.rectTenons ?? []) { expect(rectTenonFaults(b, t)).toEqual([]); expect(t.haunchFrom).toBeDefined(); }
+      for (const m of b.mortises ?? []) { expect(mortiseFaults(b, m, doc.bandTypes)).toEqual([]); expect(m.haunchSide).toBeDefined(); }
+    }
+    expect(mortiseJoints(doc)).toHaveLength(8);
+  });
+  it('is clean: no overlap, no unsupported', () => {
+    expect(checkDesign(table(true), NO_LIMITS).map((v) => v.kind)).toEqual([]);
+  });
+  it('with the mortises left plain the haunched tenons are no joint: overlap is reported', () => {
+    const doc = table(true, false);
+    expect(mortiseJoints(doc)).toEqual([]);
+    expect(checkDesign(doc, NO_LIMITS).map((v) => v.kind)).toContain('overlap');
   });
 });

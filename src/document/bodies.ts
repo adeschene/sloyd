@@ -14,8 +14,8 @@ import type { CurveCut, ProfileCut } from './types';
 import { builtPath } from './profilePath';
 import { faceCover, twinFaces } from './seams';
 import { sweptSmoothPair } from './sweptEdges';
-import { builtRectTenons, kerfBottomPlane, kerfSlabs, rectTenonValues, shoulderPlane, tenonHalfSpaces } from './rectTenons';
-import { mortiseShapes, mortiseValues, type MortiseShape } from './mortises';
+import { builtRectTenons, haunchHalfSpaces, kerfBottomPlane, kerfSlabs, rectTenonValues, shoulderPlane, tenonHalfSpaces } from './rectTenons';
+import { hasStep, mortiseShapes, mortiseValues, stepLeavesStock, stepPrism, type MortiseShape } from './mortises';
 
 /** Inches. Below any bench precision, above float drift on part-sized numbers. */
 export const BODY_EPS = 1e-9;
@@ -293,15 +293,25 @@ function buildBodies(board: Board, opts?: { events?: boolean }): Body[] {
       const slabs = kerfSlabs(board, t);
       const bottom = slabs.length > 0 ? kerfBottomPlane(board, t)! : null;
       const above = bottom && { n: [-bottom.n[0], -bottom.n[1], -bottom.n[2]] as V3, d: -bottom.d };
+      // The haunch (through-tenons spec §4.3, §7.2): a SEPARATE convex strip beside the main tenon, cut from the same end-side
+      // body; it is never kerfed, and the main tenon's pieces are exactly a haunch-free tenon's.
+      const strip = haunchHalfSpaces(board, t);
       bodies = bodies.flatMap((body) => {
         const main = clip(body.faces, sh, tag);
         if (main === body.faces) return [body];
         const out: Body[] = main.length >= 4 ? [{ box: null, faces: main }] : [];
-        let end = clip(body.faces, back, tag);
+        const endSide = clip(body.faces, back, tag);
+        let end = endSide;
         for (const h of sides) { if (end.length === 0) break; end = clip(end, h, tag); }
+        let haunch: BodyFace[] = [];
+        if (strip) {
+          haunch = endSide;
+          for (const h of strip.slice(1)) { if (haunch.length === 0) break; haunch = clip(haunch, h, tag); }
+        }
         if (!bottom) {
           if (end === body.faces) out.push(body);
           else if (end.length >= 4) out.push({ box: null, faces: end });
+          if (haunch.length >= 4) out.push({ box: null, faces: haunch });
           return out;
         }
         const root = end.length === 0 ? end : clip(end, bottom, tag);
@@ -312,6 +322,7 @@ function buildBodies(board: Board, opts?: { events?: boolean }): Body[] {
           const s = clip(clip(tipSide, { n: [0, 1, 0], d: -lo }, tag), { n: [0, -1, 0], d: hi }, tag);
           if (s.length >= 4) out.push({ box: null, faces: s });
         }
+        if (haunch.length >= 4) out.push({ box: null, faces: haunch });
         return out;
       });
     }
@@ -1269,7 +1280,10 @@ function minusCovered(seg: [V3, V3], u: V3, cover: readonly [V3, V3][]): [V3, V3
 
 /** The three-way choice over a part's bodies: pocketEdges' grid for a plain part, curvedEdges for a curved one,
  *  bodyEdges for an angled one. */
-function edgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
+function edgesOf(board: Board, bodies: () => readonly Body[], mortises: readonly MortiseShape[]): Segment[] {
+  return withoutRunOutSlots(bodyEdgesOf(board, bodies), board, mortises);
+}
+function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
   // A built rectangular tenon (apron tenons spec §3.2) takes the bodies path: pocketEdges' grid knows only rectangular cuts.
   if (board.angleCuts.length === 0 && !shapedPart(board) && builtRectTenons(board).length === 0) return pocketEdges(board);
   const b = bodies();
@@ -1278,6 +1292,39 @@ function edgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
   const edges = curvedEdges(board, b, joins).map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
   if (joins.length > 0) joinsOf.set(b, deepFreeze(joins));
   return edges;
+}
+
+/**
+ * The edges with every RUN-OUT slot taken out (haunched tenons spec §7.2, inv 16; Task 3 review fix 1b; final review: fu 761): a mortise's step
+ * that leaves the stock through its end (`stepLeavesStock`: trimmed there or only partly, its end plane crossing the outer face) removes the wood the hole-free bodies' edges run along there, so the
+ * part of each segment inside the step piece's prism (`stepPrism`, CLOSED: a segment on its boundary planes is inside only
+ * where it crosses the slot's air — the stock edge across the slot's top lies on the mouth's cap and the end plane) is
+ * dropped and the parts outside kept, cut exactly at the slot's walls. A part with no such step gets the SAME array.
+ */
+function withoutRunOutSlots(edges: Segment[], board: Board, mortises: readonly MortiseShape[]): Segment[] {
+  const slots = mortises.flatMap((m) => (stepLeavesStock(board, m) ? [stepPrism(m)!] : []));
+  if (slots.length === 0) return edges;
+  const EPS = 1e-9;
+  const cut = ([P, Q]: Segment, prism: readonly { n: V3; d: number }[]): Segment[] => {
+    const A: V3 = [P.length, P.width, P.thickness];
+    const E: V3 = [Q.length, Q.width, Q.thickness];
+    let t0 = 0, t1 = 1;
+    for (const q of prism) {
+      const ga = q.n[0] * A[0] + q.n[1] * A[1] + q.n[2] * A[2] + q.d;
+      const ge = q.n[0] * E[0] + q.n[1] * E[1] + q.n[2] * E[2] + q.d;
+      if (ga >= -EPS && ge >= -EPS) continue;
+      if (ga < -EPS && ge < -EPS) return [[P, Q]];
+      const t = ga / (ga - ge);
+      if (ga < -EPS) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+    }
+    if (t1 - t0 <= EPS) return [[P, Q]];
+    const at = (t: number): Point => ({ length: A[0] + t * (E[0] - A[0]), width: A[1] + t * (E[1] - A[1]), thickness: A[2] + t * (E[2] - A[2]) });
+    const out: Segment[] = [];
+    if (t0 > EPS) out.push([P, at(t0)]);
+    if (t1 < 1 - EPS) out.push([at(t1), Q]);
+    return out;
+  };
+  return edges.flatMap((seg) => slots.reduce<Segment[]>((pieces, prism) => pieces.flatMap((x) => cut(x, prism)), [seg]));
 }
 
 /** The smooth joins curvedEdges found while building a part's edges, keyed by the bodies they were built from. */
@@ -1301,7 +1348,8 @@ export function smoothJoins(board: Board): readonly SmoothJoin[] {
  */
 export function boardEdges(board: Board): Segment[] {
   board = geometryBoard(board);
-  return edgesOf(board, () => boardBodies(board));
+  // A run-out step's slot is taken out of the edges (review fix 1b); a part without a step never builds shapes here.
+  return edgesOf(board, () => boardBodies(board), board.mortises?.some(hasStep) ? mortiseShapes(board) : NO_MORTISES);
 }
 
 /** A part's board-local geometry, shared by every part with the same geometry key. NEVER mutate it (frozen). */
@@ -1405,7 +1453,7 @@ export function partGeometry(board: Board): PartGeometry {
     mortises,
     get edges() {
       if (!edges) {
-        edges = deepFreeze(edgesOf(board, () => bodies));
+        edges = deepFreeze(edgesOf(board, () => bodies, mortises));
       }
       return edges;
     },

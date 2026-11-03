@@ -1,6 +1,6 @@
 # Through, wedged and haunched tenons (fu 709, 710) — design
 
-Status: APPROVED 2026-11-03 (the user: "approved, write the plan"). Chunk 1 (through + wedges) built on branch `through-tenons`, merged to master 2026-11-03 (`95083076`), NOT deployed; chunk 2 (haunches) next. The user chose this round ("Through/wedged + haunched") from the
+Status: APPROVED 2026-11-03 (the user: "approved, write the plan"). Chunk 1 (through + wedges) built on branch `through-tenons`, merged to master 2026-11-03 (`95083076`), NOT deployed; chunk 2 (haunches) built on branch `haunched-tenons`, records written, merge pending. The user chose this round ("Through/wedged + haunched") from the
 residue of the feature gaps and asked to skip the design questions ("skip the questions, write the spec"), so every decision
 below is **my call** unless quoted, with what it costs if wrong (§10). Production `c772d815`, schema 37.
 
@@ -340,8 +340,7 @@ Field order and labels (copy review), the kerf slab construction inside `buildBo
 
 ## Amended (build)
 
-Rulings and differences from the build of **chunk 1** (2026-11-03, branch `through-tenons`, commits `b802d5e8..a16bb784`; chunk 2, the haunch, is
-not built; this record follows in its own commit). **Status: APPROVED 2026-11-03 (the user: "approve TT-R1 to TT-R9").** Each line says what was decided, why, and what it
+Rulings and differences from the build of **chunk 1** (2026-11-03, branch `through-tenons`, commits `b802d5e8..a16bb784`; chunk 2, the haunch, follows below). **Status: APPROVED 2026-11-03 (the user: "approve TT-R1 to TT-R9").** Each line says what was decided, why, and what it
 costs if wrong.
 
 - **TT-R1 (Tasks 1, 8): `TenonKeep.depths` was numeric in Task 1 and widened to `number | 'through'` in Task 8.** Task 6 is what gives
@@ -384,3 +383,51 @@ costs if wrong.
   shoulder toward the tip, so a proud tip needs no stock); Through off restores the mortise's stored blind depth (a fix after review);
   the new controls show the store's refusals in their field; Add tenon is not disabled by an unmounted kerf field's error flag.
 - **Cost-if-wrong items 1–3, 8–9, 11 and 13 of §10 stand as built.** Chunk 1 adds no PROHIBITION.
+
+### Chunk 2 (the haunch; 2026-11-03, branch `haunched-tenons`, commits `9a89c6b0..0ff95fdf` plus the records)
+
+**Status: APPROVED 2026-11-03 (the user: "approve TT-R10 to TT-R17").** Chunk 2 folds into schema 38 (chunk 1 is merged, not deployed), so the two chunks ship as ONE bump. Each line says what was
+decided, why, and what it costs if wrong.
+
+- **TT-R10 (Task 3): a step as deep as its mortise is no step: `haunchDepth >= mortiseDepth` is a kept `size` fault.** The step piece exists
+  only when `stepUsable` (one predicate for every reader). A step failing it is judged nowhere else, drawn nowhere, and is not air. The spec
+  names no such rule; without it a step would coincide with the main piece's bottom (or pass it, in a blind mortise) and a through mortise's
+  step would have a second exit. *Cost if wrong:* a haunch that exactly fills a blind mortise's depth is refused where it could have been a
+  degenerate step; the user shortens the haunch (it is always shorter than the tenon anyway, `haunch` fault).
+- **TT-R11 (Task 3): the lateral faults of a step that OVERSHOOTS the end are over-reported.** The exemption is of the end plane only, so a
+  pocket whose step reaches past the end can also report `off-flat` / `breaks-out` at its sides on a part whose end is mitred. CONSERVATIVE,
+  never under-reported (inv 67). *Cost if wrong:* an unusual raked top refuses a haunch it could have taken; the user levels the top.
+- **TT-R12 (Task 3 review, the user's standing preference to close a latent bug now): a step that runs out through the end draws no line in
+  air, in BOTH halves.** (a) `mortiseLines().step` omits the step's inner edge on the end side when the shape carries `haunch.end`; (b)
+  `boardEdges` loses, for any run-out step, the part of each body edge segment inside the step's prism (`withoutRunOutSlots`, clipped exactly
+  at the slot's walls), so the viewport lines and the Plans drawing agree (inv 16, spec §7.2). A part with no run-out step gets the same array.
+  *Cost if wrong:* one extra clip pass over a part whose step runs out (a contained or absent step skips it; the perf guards were re-run). A
+  PARTIAL run-out (the end plane crossing the step's outer face diagonally) is NOT clipped and keeps a stock edge across the notch, partly in
+  air: fu 761.
+- **TT-R13 (Task 5): a haunched tenon planned THROUGH whose step would reach the far face is refused by the `size` rule, not clamped; and the
+  spec's "pairing past the tilt bound" has no separate case.** The tilt is the bore's and is judged before the pairing is read; the only
+  pairing-dependent refusals (a non-finite twist, a flat rail) are tested. *Cost if wrong:* the refusal reads `size` and does not name the haunch
+  (copy review, fu 756).
+- **TT-R14 (Tasks 1 and 3): `stepCentre(b, m)` means the centroid of the step piece's 8 corners.** Task 1 added a helper to pin
+  `haunchSide`'s flag convention before the step piece existed (its first body left the face plane on a tilted axis); Task 3 rewrote the body to
+  the centroid, kept the mirror test green, and a test now says the built piece's centroid equals it. The convention: `haunchSide` is
+  flag-relative (`max` = the frame's `+long` end), so it never flips under a mirror. *Cost if wrong:* none; the mirror pin holds for any
+  equivariant definition.
+- **TT-R15 (Task 6): the `apronHaunchAngle` branch is accepted untested.** It fires when `mortiseFor`'s twist is null (the haunch's width cannot
+  be taken at this angle); no accepted leg posture reaches it through Add apron or Fit again (the implementer scanned 10–44 degrees of splay
+  and rake), and the twist-null branch of `mortiseFor` itself is tested (Task 5, the flat rail). A stool whose lean is square-set is the
+  default (inv 59), so the raked fixtures are square-set unless they say otherwise. *Cost if wrong:* an unseen sentence on an unusual leg;
+  fu 763 asks for a forged-`WorldTenon` unit test.
+- **TT-R16 (Task 7): the Haunch select starts at `None`** (as Wedges, TT-R6). The spec's default side is the first side option and fills when a
+  side is chosen; a new tenon is unhaunched, so Add tenon's output stays byte for byte. *Cost if wrong:* one pick per haunched hand tenon.
+- **TT-R17 (Task 7): Level the ends refuses a stepped mortise whose step reaches an end or lies within the deepest level cut of an end,
+  measured from the NEW end face** (`stepLengthRange`, `stepInStock`), conservative (spec §8). The `!stepInStock` clause is not separately
+  mutatable (the cut-reach clause covers every fixture), so it stands as a backstop; an END-FACE stepped mortise may be carried or refused
+  depending on `eF` rounding (fixture itself faulted; reachability unconfirmed): fu 764. *Cost if wrong:* a level that could have carried a
+  mortise near an end is refused, or the reverse on one end-face fixture.
+- **Differences, not rulings.** The Haunch select's side options read `Toward <the width face on min | max>` (copy review, fu 756); Mortise to
+  fit's blind mortises are now stored in canonical key order (values unchanged; a scope extension, defensible); the strip's corners are not
+  snap points (fu 762); `haunch.end` is a key on `MortiseShape` (the trimmed step's end), not a stored field.
+- **Cost-if-wrong items 4–7, 10, 12 and 14 of §10 stand as built.** Chunk 2 adds two PROHIBITIONS (inv 67): the exemption is the receiver's END
+  and the step piece only; a haunched tenon seats only in a stepped mortise (both or neither, `width ↔ long`) and a plain mortise is never planned
+  for it.

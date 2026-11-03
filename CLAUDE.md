@@ -551,19 +551,17 @@ changes.
     **Tenons** (inv 67): a linked leg's mortise REUSED by `seatedInMortise`, never
     exact equality; a closure holds ONE joint kind; Fit keeps tenons, depths and offset, NO length search.
 
-67. **A rect tenon and a mortise are STORED features (schema 37; through and wedges 38); `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
-    fault decider (`rectTenonFaults`, `mortiseFaults`); `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser (invs 38, 39 (d)).** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). The
-    tenon's tip is the END (square or ONE end miter), its shoulder the tip plane moved `length` back; BUILT inside the stock; a faulted
-    tenon builds NOTHING. The mortise is hole-like (NOT in the bodies): axis `bitVector`, a STORED twist, faults
-    CONSERVATIVE. Seated: fault-free, a DIRECTED axis, either edge pairing, `TOUCH` on the centre line and shoulder; one seated tenon is
-    a joint. Every reader correct or refuses (joinery refuses; Refine keeps whole; Level the ends CARRIES mortises). **By hand (fu 712):** Add tenon and a Length edit GROW the part via `resizeEnd` (`tenonGrow.ts`), shoulder fixed, every Shape user and copy alike; Mortise to fit (`mortiseFit.ts`) is the ONE fitting planner, refuses unless SEATED; its readout and click share `mortiseToFitCheck` (Add tenon: `addRectTenonCheck`). Hand mortises are square; slopes and twist come only from a planner and are kept by every edit. **Through (schema 38, fu 710):** `Mortise.through?: true`, NO `depth` (`mortiseDepth` the ONE reader); no length condition in the joint; `throughRelation(s)` the ONE relation decider, its `flush`/`proud`/`short` only where ONE part is described (Properties; Plans key from the WHOLE document, none when copies disagree), NEVER the cut list. **Wedge kerfs:** `wedges`/`wedgeDepth`/`wedgeKerf` all-or-none, the `'wedges'` fault; wedges are not parts; a wedged tenon not planning through refuses `MORTISE_FIT_WEDGED_BLIND` first. Full text: `docs/invariants.md`.
+67. **A rect tenon and a mortise are STORED features (schema 37; through, wedges and haunches 38); `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
+    fault decider (`rectTenonFaults`, `mortiseFaults`); `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser (invs 38, 39 (d)).** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
+    tenon is BUILT inside the stock and a faulted one builds NOTHING; the mortise is hole-like (NOT in the bodies), faults CONSERVATIVE. Seated:
+    fault-free, DIRECTED axis, `TOUCH` fit. Every reader correct or refuses. **By hand (fu 712):** Add tenon GROWS the part; Mortise to fit (`mortiseFit.ts`) is the ONE fitting planner, refuses unless SEATED. Hand mortises are square (no step). **Through (fu 710):** `Mortise.through?: true`, NO `depth` (`mortiseDepth` the ONE reader); no length condition; `throughRelation(s)` decides, NEVER on the cut list. **Wedge kerfs:** all-or-none; wedged tenons need a through mortise (TT-R5). **Haunch (fu 709):** `haunchFrom`/`haunchInset`/`haunchLength` on the tenon (inset from the PART's face) and `haunchSide`/`haunchLong`/`haunchDepth` on the mortise (a second convex piece; `stepUsable` the ONE test), each all-or-none; **ONE exemption: the step piece may break out through the receiver's END and nowhere else**; a run-out step draws no line in air (`withoutRunOutSlots`, inv 16); the joint's condition 7: BOTH or NEITHER. **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.** **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.** Full text: `docs/invariants.md`.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 13146 tests (2 todo) across 359 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 13282 tests (2 todo) across 359 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -572,7 +570,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–757). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–765). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 This list is the triage's open set — when an entry's status changes, change it here too, or delete the number; some entries close mid-line, so read an entry whole.
 

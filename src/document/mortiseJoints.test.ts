@@ -11,7 +11,7 @@ import { mirrorPart } from './frames';
 import { fromWorld, toWorld } from './snapPoints';
 import { apronFrame } from './aprons';
 import { builtRectTenons, rectTenonCorners, rectTenonFaults, shoulderPlane } from './rectTenons';
-import { mortiseFaults, mortiseFrame } from './mortises';
+import { mortiseFaults, mortiseFrame, stepCentre } from './mortises';
 import { worldBodyFaces } from './leanContacts';
 import { BUILT_IN_BAND_ID } from './bandModel';
 import { mortiseJoints, seatedInMortise, relationKey, throughRelation, throughRelations, withoutRectTenon } from './mortiseJoints';
@@ -264,6 +264,113 @@ describe('withoutRectTenon', () => {
     expect(Math.max(...xs(kept))).toBeCloseTo(5.25, 12);
     expect(Math.min(...xs(kept))).toBeCloseTo(-5.25 - TL, 12);
     for (const body of kept) expect(body.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+// ---- Haunch: both or neither (haunched tenons spec §5, condition 7) --------------------------------------------------------
+
+/** The rail's tenons haunched toward world UP (the width's max side: width runs along Y): a 1.25 strip, 1/4 long. */
+const haunchT = (id: string, end: 'min' | 'max', over: Partial<RectTenon> = {}): RectTenon =>
+  sqTenon(id, end, { haunchFrom: 'max', haunchInset: 0, haunchLength: 0.25, ...over });
+/** A step on `m` toward world UP, whichever flag that is on this post's frame (found by the step's world centre, not assumed). */
+function upStep(post0: Board, m: Mortise, over: Partial<Mortise> = {}): Mortise {
+  const up = (side: 'min' | 'max') => {
+    const s: Mortise = { ...m, haunchSide: side, haunchLong: 1.25, haunchDepth: 0.3125 };
+    return W(post0, stepCentre(post0, s)!)[1]! > W(post0, mortiseFrame(post0, s).centre)[1]!;
+  };
+  const side = up('max') ? 'max' : 'min';
+  expect(up(side)).toBe(true);
+  return { ...m, haunchSide: side, haunchLong: 1.25, haunchDepth: 0.3125, ...over };
+}
+const bare = (name: string, x: number) => post(name, x);
+const hs = (over: Partial<RectTenon> = {}, stepOver: Partial<Mortise> = {}, plainTenon = false, plainMortise = false) => {
+  const t = (id: string, end: 'min' | 'max') => (plainTenon ? sqTenon(id, end) : haunchT(id, end, over));
+  const a = bare('Post A', -6);
+  const bb = bare('Post B', 6);
+  const sa = plainMortise ? mA : upStep(a, mA, stepOver);
+  const sb = plainMortise ? mB : upStep(bb, mB, stepOver);
+  const doc = plainWith([sa], [sb], rail([t('t0', 'min'), t('t1', 'max')]));
+  return { doc, a: doc.boards[0]!, b: doc.boards[1]!, r: doc.boards[2]! };
+};
+const seatedBoth = (x: ReturnType<typeof hs>) => [
+  seatedInMortise(x.r, x.r.rectTenons![0]!, x.a, x.a.mortises![0]!, x.doc.bandTypes),
+  seatedInMortise(x.r, x.r.rectTenons![1]!, x.b, x.b.mortises![0]!, x.doc.bandTypes)];
+
+describe('seatedInMortise: a haunch is BOTH or NEITHER (spec §5)', () => {
+  it('the fixture is what it claims: haunched tenons build, stepped mortises are fault-free, the step is up', () => {
+    const x = hs();
+    expect(builtRectTenons(x.r)).toHaveLength(2);
+    for (const [p, m] of [[x.a, x.a.mortises![0]!], [x.b, x.b.mortises![0]!]] as const) expect(mortiseFaults(p, m, x.doc.bandTypes)).toEqual([]);
+    expect(rectTenonFaults(x.r, x.r.rectTenons![0]!)).toEqual([]);
+  });
+  it('a haunched tenon in a matching stepped mortise is seated', () => {
+    expect(seatedBoth(hs())).toEqual([true, true]);
+    expect(mortiseJoints(hs().doc)).toHaveLength(2);
+  });
+  it('a haunched tenon in a plain mortise is NOT seated', () => {
+    expect(seatedBoth(hs({}, {}, false, true))).toEqual([false, false]);
+  });
+  it('a plain tenon in a stepped mortise is NOT seated', () => {
+    expect(seatedBoth(hs({}, {}, true, false))).toEqual([false, false]);
+  });
+  it('the haunch on the wrong world side (strip down, step up) is NOT seated', () => {
+    const x = hs({ haunchFrom: 'min' });
+    expect(rectTenonFaults(x.r, x.r.rectTenons![0]!)).toEqual([]);
+    expect(mortiseFaults(x.a, x.a.mortises![0]!, x.doc.bandTypes)).toEqual([]);
+    expect(seatedBoth(x)).toEqual([false, false]);
+  });
+  it('the step on the wrong side (step down, strip up) is NOT seated', () => {
+    const x = hs();
+    const flip = (p: Board) => ({ ...p, mortises: [{ ...p.mortises![0]!, haunchSide: p.mortises![0]!.haunchSide === 'max' ? 'min' : 'max' } as Mortise] });
+    const doc = flatOf(flip(x.a), flip(x.b), x.r);
+    expect(mortiseFaults(doc.boards[0]!, doc.boards[0]!.mortises![0]!, doc.bandTypes)).toEqual([]);
+    expect(rectTenonFaults(doc.boards[2]!, doc.boards[2]!.rectTenons![0]!)).toEqual([]);
+    expect(seatedInMortise(doc.boards[2]!, doc.boards[2]!.rectTenons![0]!, doc.boards[0]!, doc.boards[0]!.mortises![0]!, doc.bandTypes)).toBe(false);
+  });
+  it('the turned pairing (width ↔ short) with a haunch is NOT seated, though the same pair without one is (also with the tenon off-axis by TOUCH/2 either way)', () => {
+    // A 0.5-wide x 0.625-thick tenon in a mortise whose long edge (0.625) runs along the post's Z: the tenon's thickness lies on
+    // `long` and its width on `short`. The strip (1.75..2 of the rail's width, 0.25 wide) equals the step's haunchLong, and the
+    // stepped mortise is fault-free, so only the pairing rule can unseat the haunched pair. Off-axis by up to TOUCH along `long`
+    // (condition 4 allows it) the side test alone would be fooled: the pairing rule is not redundant.
+    const turned = (haunch: boolean, shift: number): boolean => {
+      const t = sqTenon('t0', 'min', { thickness: 0.625, thicknessInset: 0.0625 + shift, ...(haunch ? { haunchFrom: 'max', haunchInset: 1, haunchLength: 0.25 } : {}) });
+      const m: Mortise = { id: 'ma', face: 'width', from: 'max', along: 'thickness', alongFrom: 'min', station: 0.75, acrossFrom: 'min', inset: 11.5, long: 0.625, short: 0.5, depth: TL + CLEAR,
+        ...(haunch ? { haunchSide: 'max', haunchLong: 0.25, haunchDepth: 0.3125 } : {}) };
+      const doc = flatOf(post('Post A', -6, [m]), post('Post B', 6), rail([t]));
+      const [pa, , r] = doc.boards as [Board, Board, Board];
+      expect(builtRectTenons(r)).toHaveLength(1);
+      expect(rectTenonFaults(r, r.rectTenons![0]!)).toEqual([]);
+      expect(mortiseFaults(pa, pa.mortises![0]!, doc.bandTypes)).toEqual([]);
+      return seatedInMortise(r, r.rectTenons![0]!, pa, pa.mortises![0]!, doc.bandTypes);
+    };
+    for (const shift of [0, TOUCH / 2, -TOUCH / 2]) {
+      expect(turned(false, shift), `plain ${shift}`).toBe(true);
+      expect(turned(true, shift), `haunched ${shift}`).toBe(false);
+    }
+  });
+  it('haunchLength past haunchDepth + TOUCH is NOT seated; exactly haunchDepth + TOUCH is', () => {
+    expect(seatedBoth(hs({ haunchLength: 0.3125 + TOUCH + 1e-4 }))).toEqual([false, false]);
+    expect(seatedBoth(hs({ haunchLength: 0.3125 + TOUCH - 1e-4 }))).toEqual([true, true]);
+  });
+  it('the strip\'s world width differs from haunchLong by 2e-9: NOT seated; by 5e-10: seated', () => {
+    expect(seatedBoth(hs({}, { haunchLong: 1.25 + 2e-9 }))).toEqual([false, false]);
+    expect(seatedBoth(hs({}, { haunchLong: 1.25 + 5e-10 }))).toEqual([true, true]);
+  });
+  it('withoutRectTenon drops the haunch strip\'s wood with the tenon (the shoulder clip is past both)', () => {
+    const { r } = hs();
+    const faces = worldBodyFaces(r);
+    const xs = (fs: typeof faces) => fs.flatMap((body) => body.flatMap((f) => f.verts.map((v) => v[0]!)));
+    expect(Math.max(...xs(faces))).toBeCloseTo(5.25 + TL, 12);
+    expect(Math.max(...xs(withoutRectTenon(faces, r, r.rectTenons![1]!)))).toBeCloseTo(5.25, 12);
+  });
+});
+
+describe('checkDesign: a haunched rail in stepped mortises', () => {
+  it('is clean: no overlap, no unsupported', () => {
+    expect(checks(hs().doc)).toEqual([]);
+  });
+  it('with the steps taken away the strips and tenons overlap the posts (the exemption is the seat\'s)', () => {
+    expect(checks(hs({}, {}, false, true).doc).filter((k) => k.startsWith('overlap'))).toContain('overlap:Rail,Post A');
   });
 });
 

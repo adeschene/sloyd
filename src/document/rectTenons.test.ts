@@ -3,7 +3,7 @@ import { sameShared } from './links';
 import type { AngleCut, Board, Dimension, HoleRow, Mortise, RectTenon, SloydDocument } from './types';
 import {
   RECT_TENON_FIELDS, builtRectTenons, copyRectTenon, hasRectTenons, lowerRectTenons, mirrorRectTenons, rectTenonAt, rectTenonFaults, rectTenonValues, tenonOffset, tenonPlace, rectTenonClearHits, addedRectTenonFaults, faultOfKey, kerfSlabs,
-  onRectTenonSurface, rectTenonsOf, sameRectTenon, shoulderPlane, tenonHalfSpaces, withRectTenons,
+  onRectTenonSurface, rectTenonsOf, haunchHalfSpaces, rectTenonWaste, sameRectTenon, hasHaunch, shoulderPlane, tenonHalfSpaces, withRectTenons,
 } from './rectTenons';
 import { boardBodies, bodyVerts, bodyVolume, partGeometry, type Body } from './bodies';
 import { keptHalfSpace, type V3 } from './angleCuts';
@@ -19,7 +19,7 @@ const hi: RectTenon = { id: 'r2', end: 'max', length: 1.25, width: 1.5, widthFro
 
 describe('rect tenons: the stored form (apron tenons spec §3.1)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'width', 'widthFrom', 'widthInset']);
+    expect(Object.keys(RECT_TENON_FIELDS).sort()).toEqual(['end', 'length', 'thickness', 'thicknessFrom', 'thicknessInset', 'wedgeDepth', 'wedgeKerf', 'wedges', 'width', 'widthFrom', 'widthInset', 'haunchFrom', 'haunchInset', 'haunchLength'].sort());
   });
   it('a part with no key reads as none', () => {
     const b = createBoard({ name: 'Leg' });
@@ -357,7 +357,7 @@ describe('wedge kerf fields (through-tenons spec §4.2, schema 38)', () => {
     expect(sameRectTenon(lo, w)).toBe(false);
     expect(sameRectTenon(w, { ...w, id: 'z' } as Omit<RectTenon, 'id'>)).toBe(true);
     for (const patch of [{ wedges: 3 }, { wedgeDepth: 0.75 }, { wedgeKerf: 0.0625 }]) expect(sameRectTenon(w, { ...w, ...patch } as RectTenon), JSON.stringify(patch)).toBe(false);
-    expect(Object.keys(RECT_TENON_FIELDS)).toEqual(expect.arrayContaining(['wedges', 'wedgeDepth', 'wedgeKerf']));
+    expect(Object.keys(RECT_TENON_FIELDS)).toEqual(expect.arrayContaining(['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength']));
   });
   it('mirrors keep the wedge fields unchanged along every dimension; lower is the exact inverse', () => {
     for (const d of DIMS) {
@@ -460,5 +460,165 @@ describe('rect tenons: wedge kerfs (through-tenons spec §4.2, §7.1)', () => {
     const on = (v: readonly number[]) => Math.abs(bottom.n[0] * v[0]! + bottom.n[1] * v[1]! + bottom.n[2] * v[2]! + bottom.d) < 1e-9;
     const rootFaced = boardBodies(b).filter((body) => body.faces.some((f) => f.verts.every(on)));
     expect(rootFaced).toHaveLength(4);                                   // the root piece's tip side and each slab's root face
+  });
+});
+
+describe('haunch fields (through-tenons spec §4.3, schema 38)', () => {
+  const h: RectTenon = { ...lo, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.25 };
+  it('the old string is unchanged for a haunch-free entry; each haunch key is appended by name, a zero inset included', () => {
+    expect(rectTenonValues(lo)).toBe('min|1|2|min|0.25|0.25|max|0.5');
+    expect(rectTenonValues(h)).toBe('min|1|2|min|0.25|0.25|max|0.5|haunchFrom=max|haunchInset=0|haunchLength=0.25');
+    expect(rectTenonValues({ ...h, wedges: 1, wedgeDepth: 0.5, wedgeKerf: 0.125 })).toBe('min|1|2|min|0.25|0.25|max|0.5|wedges=1|wedgeDepth=0.5|wedgeKerf=0.125|haunchFrom=max|haunchInset=0|haunchLength=0.25');
+  });
+  it('sameRectTenon tells apart every haunch field; hasHaunch reads the group', () => {
+    expect(sameRectTenon(lo, h)).toBe(false);
+    for (const patch of [{ haunchFrom: 'min' }, { haunchInset: 0.125 }, { haunchLength: 0.5 }]) expect(sameRectTenon(h, { ...h, ...patch } as RectTenon), JSON.stringify(patch)).toBe(false);
+    expect(hasHaunch(lo)).toBe(false);
+    expect(hasHaunch(h)).toBe(true);
+  });
+  it('mirroring along the width flips haunchFrom and keeps the inset and length; the others keep all three; lower is the exact inverse', () => {
+    for (const d of DIMS) {
+      const m = mirrorRectTenons([h], d)[0]!;
+      expect(m.haunchFrom, d).toBe(d === 'width' ? 'min' : 'max');
+      expect(m.haunchInset, d).toBe(0);
+      expect(m.haunchLength, d).toBe(0.25);
+      expect(mirrorRectTenons(mirrorRectTenons([h], d), d), d).toEqual([h]);
+      expect(lowerRectTenons([h], { rectTenons: mirrorRectTenons([h], d) }, d).rectTenons, d).toEqual([h]);
+    }
+  });
+});
+
+describe('rect tenons: the haunch (through-tenons spec §4.3, §7.1, §7.2)', () => {
+  const part = () => createBoard({ id: 'a', name: 'Apron', length: 20, width: 5, thickness: 1 });
+  const base: RectTenon = { id: 'h', end: 'max', length: 2, width: 3, widthFrom: 'min', widthInset: 1, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.25 };
+  const haunched: RectTenon = { ...base, haunchFrom: 'min', haunchInset: 0, haunchLength: 0.5 };
+  const faults = (t: RectTenon, over: Partial<Board> = {}) => rectTenonFaults({ ...part(), ...over, rectTenons: [t] }, t);
+  const vol = (xs: readonly Body[]) => xs.reduce((a, x) => a + bodyVolume(x), 0);
+  const key = (v: readonly number[]) => v.map((x) => x.toFixed(9)).join(',');
+
+  it('a to-the-edge haunch on a tenon with both shoulders positive is fault-free; the tenon\'s own zero shoulder still faults size', () => {
+    expect(faults(haunched)).toEqual([]);
+    expect(faults({ ...haunched, haunchFrom: 'max' as const, widthInset: 0, width: 4 })).toEqual(['size']);
+    expect(faults({ ...haunched, widthFrom: 'max' as const, haunchFrom: 'max' as const })).toEqual([]);
+  });
+  it('haunchLength at or past length faults, equal included', () => {
+    expect(faults({ ...haunched, haunchLength: 2 })).toEqual(['haunch']);
+    expect(faults({ ...haunched, haunchLength: 2.5 })).toEqual(['haunch']);
+    expect(faults({ ...haunched, haunchLength: 1.999 })).toEqual([]);
+  });
+  it('a haunch with no width left faults, on either side', () => {
+    expect(faults({ ...haunched, haunchInset: 1 })).toEqual(['haunch']);          // shoulder 1, inset 1
+    expect(faults({ ...haunched, haunchInset: 1.5 })).toEqual(['haunch']);
+    expect(faults({ ...haunched, haunchInset: 0.999 })).toEqual([]);
+    const mx = { ...haunched, haunchFrom: 'max' as const };                        // far shoulder 1
+    expect(faults({ ...mx, haunchInset: 1 })).toEqual(['haunch']);
+    expect(faults({ ...mx, haunchInset: 0.5 })).toEqual([]);
+  });
+  it('a partial, negative or non-finite group faults', () => {
+    expect(faults({ ...haunched, haunchLength: undefined })).toEqual(['haunch']);
+    expect(faults({ ...haunched, haunchFrom: undefined })).toEqual(['haunch']);
+    expect(faults({ ...haunched, haunchInset: -0.1 })).toEqual(['haunch']);
+    expect(faults({ ...haunched, haunchLength: 0 })).toEqual(['haunch']);
+    expect(faults({ ...haunched, haunchLength: NaN })).toEqual(['haunch']);
+    expect(faults({ ...haunched, haunchFrom: 'up' as 'min' })).toEqual(['haunch']);
+  });
+  it('a haunch end outside the stock (an end miter running out past the end at the strip) faults; a short haunch there does not', () => {
+    const miter = { id: 'c', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 2], [2, 0]] } as AngleCut;
+    // The 45 degree tip plane is at x = 18 at width 0 and 23 at width 5 (past the end); the shoulder stays inside, the strip's end does not.
+    const t = { ...base, length: 4, haunchFrom: 'max' as const, haunchInset: 0, haunchLength: 3.5 };
+    expect(faults(t, { angleCuts: [miter] })).toEqual(['haunch']);
+    expect(faults({ ...t, haunchLength: 1 }, { angleCuts: [miter] })).toEqual([]);
+    // the same at the min end: the tip plane runs out past x = 0
+    const lowMiter = { ...miter, from: 'min' } as AngleCut;
+    const lowT = { ...t, end: 'min' as const };
+    expect(faults(lowT, { angleCuts: [lowMiter] })).toEqual(['haunch']);
+    expect(faults({ ...lowT, haunchLength: 1 }, { angleCuts: [lowMiter] })).toEqual([]);
+  });
+  it('haunch is judged after wedges and before clear; faultOfKey reads it', () => {
+    const t = { ...haunched, haunchLength: 2, wedges: 1 as const, wedgeDepth: 2, wedgeKerf: 0.0625 };
+    expect(faults(t)).toEqual(['wedges', 'haunch']);
+    expect(faultOfKey('haunch')).toBe('haunch');
+    const hole: HoleRow = { id: 'x', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.75, along: 'length', alongFrom: 'max', station: 1.75, count: 1, pitch: 1, acrossFrom: 'min', inset: 0.5 };
+    expect(faults({ ...haunched, haunchLength: 2 }, { holes: [hole] })).toEqual(expect.arrayContaining(['haunch']));
+  });
+  it('clear: a hole in the haunch strip\'s region faults clear (the full-width slab covers it)', () => {
+    const hole: HoleRow = { id: 'x', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.75, along: 'length', alongFrom: 'max', station: 1.75, count: 1, pitch: 1, acrossFrom: 'min', inset: 0.5 };
+    expect(faults(haunched, { holes: [hole] })).toEqual(['clear']);
+    expect(faults({ ...haunched, haunchLength: 0.25 }, { holes: [{ ...hole, station: 0.5 }] })).toEqual(['clear']);   // a hole elsewhere in the slab: the same fault
+  });
+  it('a faulted haunch builds nothing', () => {
+    expect(builtRectTenons({ ...part(), rectTenons: [{ ...haunched, haunchLength: 2 }] })).toEqual([]);
+  });
+  it('haunchHalfSpaces: six planes, null without a haunch, the strip box exactly', () => {
+    expect(haunchHalfSpaces(part(), base)).toBeNull();
+    const hs = haunchHalfSpaces(part(), haunched)!;
+    expect(hs).toHaveLength(6);
+    const inside = (p: V3, eps = 1e-9) => hs.every((q) => q.n[0] * p[0] + q.n[1] * p[1] + q.n[2] * p[2] + q.d >= -eps);
+    expect(inside([18.25, 0.5, 0.5])).toBe(true);
+    expect(inside([17.9, 0.5, 0.5])).toBe(false);           // stock side of the shoulder (18)
+    expect(inside([18.6, 0.5, 0.5])).toBe(false);          // past the haunch end (18.5)
+    expect(inside([18.2, 1.1, 0.5])).toBe(false);           // inside the tenon's width, not the strip
+    expect(inside([18.2, 0.5, 0.1])).toBe(false);           // outside the tenon's thickness
+    expect(inside([18.2, -0.1, 0.5])).toBe(false);          // outside the part
+    const mx = haunchHalfSpaces(part(), { ...haunched, widthFrom: 'max', haunchFrom: 'max', haunchInset: 0.25 })!;
+    const inMx = (p: V3) => mx.every((q) => q.n[0] * p[0] + q.n[1] * p[1] + q.n[2] * p[2] + q.d >= -1e-9);
+    expect(inMx([18.2, 4.5, 0.5])).toBe(true);
+    expect(inMx([18.2, 4.8, 0.5])).toBe(false);             // 1/4 short of the edge at 5
+  });
+  it('bodies: the haunch-free twin\'s bodies plus ONE strip, convex, volume exact', () => {
+    const b = { ...part(), rectTenons: [haunched] };
+    const twin = boardBodies({ ...part(), rectTenons: [base] });
+    const bodies = boardBodies(b);
+    expect(bodies).toHaveLength(twin.length + 1);
+    const verts = (xs: readonly Body[]) => new Set(xs.flatMap((x) => bodyVerts(x).map(key)));
+    for (const v of verts(twin)) expect(verts(bodies.slice(0, twin.length)).has(v)).toBe(true);
+    expect(vol(bodies) - vol(twin)).toBeCloseTo(1 * 0.5 * 0.5, 9);
+    const strip = bodies[bodies.length - 1]!;
+    const sv = bodyVerts(strip);
+    expect(Math.min(...sv.map((v) => v[1]))).toBeCloseTo(0, 12);
+    expect(Math.max(...sv.map((v) => v[1]))).toBeCloseTo(1, 12);
+    expect(Math.min(...sv.map((v) => v[0]))).toBeCloseTo(18, 12);
+    expect(Math.max(...sv.map((v) => v[0]))).toBeCloseTo(18.5, 12);
+    for (const body of bodies) for (const f of body.faces) for (const v of bodyVerts(body)) {
+      expect(f.n[0] * (v[0] - f.verts[0]![0]) + f.n[1] * (v[1] - f.verts[0]![1]) + f.n[2] * (v[2] - f.verts[0]![2])).toBeLessThanOrEqual(1e-9);
+    }
+    // no body crosses the tenon's width face (y = 1) inside the haunch zone
+    for (const body of bodies) {
+      const vs = bodyVerts(body).filter((v) => v[0] > 18 + 1e-9 && v[0] < 18.5 - 1e-9);
+      if (vs.length) expect(vs.every((v) => v[1] <= 1 + 1e-9) || vs.every((v) => v[1] >= 1 - 1e-9)).toBe(true);
+    }
+  });
+  it('a haunch-free tenon\'s bodies are unchanged: same objects run to run', () => {
+    const b = { ...part(), rectTenons: [base] };
+    expect(partGeometry(b).bodies).toBe(partGeometry({ ...b }).bodies);
+  });
+  it('haunched and kerfed: kerfs only in the main tenon, the strip one piece, volume exact', () => {
+    const k = { ...haunched, wedges: 2 as const, wedgeDepth: 1.5, wedgeKerf: 0.0625 };
+    const bodies = boardBodies({ ...part(), rectTenons: [k] });
+    const kerfOnly = boardBodies({ ...part(), rectTenons: [{ ...base, wedges: 2, wedgeDepth: 1.5, wedgeKerf: 0.0625 }] });
+    expect(bodies).toHaveLength(kerfOnly.length + 1);
+    expect(vol(bodies) - vol(kerfOnly)).toBeCloseTo(0.25, 9);
+    const strip = bodies[bodies.length - 1]!;
+    expect(bodyVerts(strip).every((v) => v[1] <= 1 + 1e-9)).toBe(true);
+  });
+  it('a width resize keeps a to-the-edge strip\'s outer face on the part\'s face', () => {
+    for (const width of [5, 6.5]) {
+      const b = { ...createBoard({ id: 'a', name: 'Apron', length: 20, width, thickness: 1 }), rectTenons: [{ ...haunched, widthInset: 1 }] };
+      const strip = boardBodies(b).pop()!;
+      expect(Math.min(...bodyVerts(strip).map((v) => v[1]))).toBeCloseTo(0, 12);
+    }
+    const mx = { ...haunched, widthFrom: 'max' as const, haunchFrom: 'max' as const };
+    for (const width of [5, 6.5]) {
+      const strip = boardBodies({ ...createBoard({ id: 'a', name: 'Apron', length: 20, width, thickness: 1 }), rectTenons: [mx] }).pop()!;
+      expect(Math.max(...bodyVerts(strip).map((v) => v[1]))).toBeCloseTo(width, 12);
+    }
+  });
+  it('the haunch strip is wood, not the shoulder\'s waste (inv 16); the rest of the shoulder waste stays', () => {
+    const waste = rectTenonWaste({ ...part(), rectTenons: [haunched] })!;
+    const plain = rectTenonWaste({ ...part(), rectTenons: [base] })!;
+    expect(plain([18.25, 0.5, 0.5])).toBe(true);
+    expect(waste([18.25, 0.5, 0.5])).toBe(false);
+    expect(waste([18.75, 0.5, 0.5])).toBe(true);     // past the haunch's end
+    expect(waste([18.25, 4.5, 0.5])).toBe(true);     // the far side, no haunch
   });
 });

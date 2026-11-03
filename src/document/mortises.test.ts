@@ -6,10 +6,12 @@ import type { V3 } from './angleCuts';
 import { chiralPart } from './turnFixtures';
 import { tenonFaults } from './roundTenons';
 import { resizeEnd } from './resizeEnd';
+import { squareStoolLegs } from './stoolFixture';
+import { boardEdges, partGeometry } from './bodies';
 import { axisDimensions, endFacing, toWorldOffset } from './geometry';
-import { mortiseShapes, mortiseLines } from './mortises';
+import { mortiseShapes, mortiseLines, stepLeavesStock } from './mortises';
 import { DIMENSION_ORDER } from './geometry';
-import { MORTISE_FIELDS, isThrough, mortiseDepth, addedMortiseFaults, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises } from './mortises';
+import { MORTISE_FIELDS, isThrough, mortiseDepth, addedMortiseFaults, builtMortises, insideMortise, mortiseAxis, mortiseFaults, mortiseFrame, copyMortise, hasMortises, lowerMortises, mirrorMortise, mirrorMortises, mortiseValues, mortisesOf, sameMortise, withMortises, hasStep, stepCentre, inMortiseAir, mortiseInStock, mortisePrism, mortiseRegion, shapeRegion, stepPrism } from './mortises';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
 const m1: Mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1 };
@@ -17,7 +19,7 @@ const m2: Mortise = { ...m1, id: 'm2', tiltAlong: 0.25, tiltAcross: -0.5, twist:
 
 describe('mortises: the stored form (apron tenons spec §3.3)', () => {
   it('lists every field but id in the table', () => {
-    expect(Object.keys(MORTISE_FIELDS).sort()).toEqual(['along', 'alongFrom', 'acrossFrom', 'depth', 'face', 'from', 'inset', 'long', 'short', 'station', 'through', 'tiltAcross', 'tiltAlong', 'twist'].sort());
+    expect(Object.keys(MORTISE_FIELDS).sort()).toEqual(['along', 'alongFrom', 'acrossFrom', 'depth', 'face', 'from', 'inset', 'long', 'short', 'station', 'through', 'haunchSide', 'haunchLong', 'haunchDepth', 'tiltAcross', 'tiltAlong', 'twist'].sort());
   });
   it('a part with no key reads as none; withMortises(b, []) has no key', () => {
     const b = createBoard({ name: 'Leg' });
@@ -488,5 +490,374 @@ describe('a through mortise\'s exit and faults (through-tenons spec §4.1, §7.1
     expect(mortiseShapes(bb)[0]!.through).toBe(false);
     expect(lb.exit).toEqual([]);
     expect(lb.bottom).toHaveLength(4);
+  });
+});
+
+describe('stepped mortises (through-tenons spec §4.3, schema 38)', () => {
+  const step: Mortise = { ...tw, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.5 };
+  it('the old string is unchanged for a step-free entry; each step key is appended by name only when present', () => {
+    expect(mortiseValues(m1)).toBe('width|min|length|max|3|min|0.5|2|0.25|1|undefined|undefined|undefined');
+    expect(mortiseValues({ ...m1, haunchSide: 'min', haunchLong: 0.5, haunchDepth: 0.25 })).toBe('width|min|length|max|3|min|0.5|2|0.25|1|undefined|undefined|undefined|haunchSide=min|haunchLong=0.5|haunchDepth=0.25');
+    expect(mortiseValues({ ...m1, through: true, depth: undefined })).toContain('|through=true');
+  });
+  it('sameMortise tells apart every step field; the table lists all six new keys', () => {
+    const a = { ...m1, haunchSide: 'min' as const, haunchLong: 0.5, haunchDepth: 0.25 };
+    expect(sameMortise(m1, a)).toBe(false);
+    for (const patch of [{ haunchSide: 'max' }, { haunchLong: 0.75 }, { haunchDepth: 0.5 }]) expect(sameMortise(a, { ...a, ...patch } as Mortise), JSON.stringify(patch)).toBe(false);
+    expect(Object.keys(MORTISE_FIELDS)).toEqual(expect.arrayContaining(['haunchSide', 'haunchLong', 'haunchDepth']));
+  });
+  it('hasStep reads the group', () => {
+    expect(hasStep(m1)).toBe(false);
+    expect(hasStep(step)).toBe(true);
+    expect(stepCentre(post(), sq)).toBeNull();
+  });
+  it('stepCentre is the main centre moved (long + haunchLong)/2 along long and haunchDepth/2 along the axis', () => {
+    const b = post();
+    const m: Mortise = { ...sq, haunchSide: 'max', haunchLong: 1, haunchDepth: 0.5 };
+    const f = mortiseFrame(b, m);
+    expect(stepCentre(b, m)).toEqual([f.centre[0] + 1.5 * f.long[0], f.centre[1] + 1.5 * f.long[1], f.centre[2] + 1.5 * f.long[2] + 0.25]);
+    const lo = stepCentre(b, { ...m, haunchSide: 'min' })!;
+    expect(lo[0]).toBeCloseTo(f.centre[0] - 1.5 * f.long[0], 12);
+  });
+  it('stepCentre against HAND-COMPUTED board-local points: haunchSide is relative to the frame\'s long: toward +length for alongFrom min, toward -length for alongFrom max', () => {
+    // sq: centre at length 25 (station 25 from min, or 3 from max), width 0.75, on the thickness=0 face (so z = 0 at the mouth); long 2 (±1 about the centre).
+    // A step of haunchLong 1, haunchDepth 0.5: its centroid is 1 + 0.5 = 1.5 along long from the centre, and 0.25 into the stock.
+    const at = (alongFrom: 'min' | 'max', station: number, side: 'min' | 'max'): V3 => stepCentre(post(), { ...sq, alongFrom, station, haunchSide: side, haunchLong: 1, haunchDepth: 0.5 })!;
+    const close = (got: readonly number[], want: readonly number[]) => want.forEach((w, i) => expect(Math.abs(got[i]! - w)).toBeLessThan(1e-12));
+    close(at('min', 25, 'max'), [26.5, 0.75, 0.25]);
+    close(at('min', 25, 'min'), [23.5, 0.75, 0.25]);
+    // alongFrom max measures the station from the far end, so the frame's long runs toward -length: `max` is now the low end.
+    close(at('max', 3, 'max'), [23.5, 0.75, 0.25]);
+    close(at('max', 3, 'min'), [26.5, 0.75, 0.25]);
+  });
+  it('mirror equivariance on chiralPart: the step centre reflects with the part, along every dimension (pins haunchSide)', () => {
+    const allMax: Mortise = { ...step, from: 'max', alongFrom: 'max', acrossFrom: 'max' };
+    for (const posture of POSTURES) {
+      const b = chiralPart(posture);
+      for (const m0 of [step, allMax]) for (const side of ['min', 'max'] as const) {
+        const m = { ...m0, haunchSide: side };
+        for (const d of DIMS) {
+          const i = DIMS.indexOf(d);
+          const c = stepCentre(b, m)!;
+          const want = [...c]; want[i] = b[d] - want[i]!;
+          const got = stepCentre(b, mirrorMortise(m, d))!;
+          for (let k = 0; k < 3; k += 1) expect(Math.abs(got[k]! - want[k]!), `${posture} ${m.from} ${side} ${d}`).toBeLessThan(1e-12);
+        }
+      }
+    }
+  });
+  it('mirrors keep the step numbers; lower is the exact inverse', () => {
+    for (const d of DIMS) {
+      const mm = mirrorMortise(step, d);
+      expect(mm.haunchLong, d).toBe(0.75);
+      expect(mm.haunchDepth, d).toBe(0.5);
+      expect(mirrorMortise(mm, d), d).toEqual(step);
+      const draft = { mortises: mirrorMortises([step], d) };
+      expect(lowerMortises([step], draft, d).mortises, d).toEqual([step]);
+    }
+  });
+});
+
+// ---- Haunched tenons chunk 2, Task 3: the mortise's step (spec §4.3, §7.1, §7.2) ----
+
+describe('the mortise\'s step: its piece (spec §4.3)', () => {
+  // sq on the 28" post: the thickness-min face, length 24..26 (long = +length), width 0.625..0.875, 1 deep.
+  const st = (over: Partial<Mortise> = {}): Mortise => ({ ...sq, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.5, ...over });
+  const shapeOf = (m: Mortise, over: Partial<Board> = {}) => mortiseShapes(post({ mortises: [m], ...over }))[0]!;
+  it('shares the main section\'s long-end face: its inner corners ARE the main mouth\'s, its mouth on the face, its bottom parallel', () => {
+    const s = shapeOf(st());
+    const h = s.haunch!;
+    expect(h.mouth[0]).toBe(s.mouth[1]);
+    expect(h.mouth[3]).toBe(s.mouth[2]);
+    expect(h.mouth[1]).toEqual([26.75, 0.625, 0]);
+    expect(h.mouth[2]).toEqual([26.75, 0.875, 0]);
+    expect(h.bottom).toEqual(h.mouth.map((p) => [p[0], p[1], 0.5]));
+    const lo = shapeOf(st({ haunchSide: 'min' }));
+    expect(lo.haunch!.mouth[1]).toBe(lo.mouth[0]);
+    expect(lo.haunch!.mouth[2]).toBe(lo.mouth[3]);
+    expect(lo.haunch!.mouth[0]).toEqual([23.25, 0.625, 0]);
+    expect(lo.haunch!.mouth[3]).toEqual([23.25, 0.875, 0]);
+  });
+  it('a step-free mortise\'s shape is as before: no haunch key', () => {
+    const s = shapeOf(sq);
+    expect('haunch' in s).toBe(false);
+    expect(Object.keys(s).sort()).toEqual(['bottom', 'id', 'mouth', 'through']);
+  });
+  it('on a tilted, twisted mortise the step follows the frame: on the main\'s short-side planes, its bottom haunchDepth along the axis', () => {
+    for (const m0 of [{ ...tw, twist: 0 }, tw]) for (const side of ['min', 'max'] as const) {
+      const m: Mortise = { ...m0, haunchSide: side, haunchLong: 0.75, haunchDepth: 0.5 };
+      const b = post({ mortises: [m] });
+      const s = mortiseShapes(b)[0]!;
+      const fr = mortiseFrame(b, m);
+      const h = s.haunch!;
+      for (const p of h.mouth) expect(p[1]).toBe(0);   // the width-min face, assigned exactly
+      for (let i = 0; i < 4; i += 1) for (let k = 0; k < 3; k += 1) expect(h.bottom[i]![k]).toBeCloseTo(h.mouth[i]![k]! + 0.5 * fr.axis[k]!, 12);
+      // The −short corners on the main's −short side plane (side 0), the +short ones on side 2.
+      const [p0, , p2] = mortisePrism(s);
+      const g = (q: { n: V3; d: number }, p: V3) => dot(q.n, p) + q.d;
+      for (const p of [...h.mouth, ...h.bottom]) expect(Math.min(Math.abs(g(p0!, p)), Math.abs(g(p2!, p)))).toBeLessThan(1e-12);
+      // The outer corners haunchLong along `long` past the main section, measured square to the axis.
+      const outer = side === 'max' ? [1, 2] : [0, 3];
+      const inner = side === 'max' ? [0, 3] : [1, 2];
+      for (let k = 0; k < 2; k += 1) {
+        const d = sub(h.mouth[outer[k]!]!, h.mouth[inner[k]!]!);
+        expect(dot(d, fr.long) * (side === 'max' ? 1 : -1)).toBeCloseTo(0.75, 12);
+      }
+    }
+  });
+  it('stepCentre is the centroid of the built step piece\'s 8 corners (plain, tilted, twisted)', () => {
+    for (const m0 of [sq, { ...tw, twist: 0 }, tw]) for (const side of ['min', 'max'] as const) {
+      const m: Mortise = { ...m0, haunchSide: side, haunchLong: 0.75, haunchDepth: 0.5 };
+      const b = post({ mortises: [m] });
+      const h = mortiseShapes(b)[0]!.haunch!;
+      const ps = [...h.mouth, ...h.bottom];
+      const c = [0, 1, 2].map((k) => ps.reduce((s, p) => s + p[k]!, 0) / 8);
+      const got = stepCentre(b, m)!;
+      for (let k = 0; k < 3; k += 1) expect(Math.abs(got[k]! - c[k]!)).toBeLessThan(1e-12);
+    }
+  });
+  it('a step running out through the end is trimmed onto it (flush, overshoot); a blind one carries no trim', () => {
+    expect('end' in shapeOf(st()).haunch!).toBe(false);
+    const flush = shapeOf(st({ haunchLong: 2 })).haunch!;
+    expect(flush.end!.mouth).toEqual([[28, 0.625, 0], [28, 0.875, 0]]);
+    expect(flush.end!.bottom).toEqual([[28, 0.625, 0.5], [28, 0.875, 0.5]]);
+    const over = shapeOf(st({ haunchLong: 3 })).haunch!;
+    expect(over.mouth[1]).toEqual([29, 0.625, 0]);
+    expect(over.end!.mouth).toEqual([[28, 0.625, 0], [28, 0.875, 0]]);
+    expect(over.end!.bottom).toEqual([[28, 0.625, 0.5], [28, 0.875, 0.5]]);
+  });
+  it('mortiseRegion and shapeRegion cover both pieces', () => {
+    const b = post({ mortises: [st()] });
+    expect(mortiseRegion(b, b.mortises![0]!)).toEqual({ length: [24, 26.75], width: [0.625, 0.875], thickness: [0, 1] });
+    expect(shapeRegion(mortiseShapes(b)[0]!)).toEqual({ length: [24, 26.75], width: [0.625, 0.875], thickness: [0, 1] });
+  });
+  it('the step is air: insideMortise and inMortiseAir read it, the shared face\'s interior over [0, haunchDepth] included', () => {
+    const m = st();
+    const b = post({ mortises: [m] });
+    const s = mortiseShapes(b)[0]!;
+    expect(insideMortise(b, m, [26.4, 0.75, 0.25])).toBe(true);    // in the step
+    expect(insideMortise(b, m, [26, 0.75, 0.25])).toBe(true);      // on the shared face, above the step's floor
+    expect(insideMortise(b, m, [26, 0.75, 0.75])).toBe(false);     // on the main's end wall, below the step's floor
+    expect(insideMortise(b, m, [26.4, 0.75, 0.75])).toBe(false);   // below the step's floor
+    expect(insideMortise(b, m, [26.8, 0.75, 0.25])).toBe(false);   // past the step's outer end
+    expect(inMortiseAir(s, [26.4, 0.75, 0.25])).toBe(true);
+    expect(inMortiseAir(s, [26, 0.75, 0.25])).toBe(true);
+    expect(inMortiseAir(s, [26.4, 0.75, 0])).toBe(true);           // the mouth's plane over the step's opening
+    expect(inMortiseAir(s, [26.4, 0.75, 0.75])).toBe(false);
+    expect(inMortiseAir(s, [26.8, 0.75, 0.25])).toBe(false);
+    expect(inMortiseAir(mortiseShapes(post({ mortises: [sq] }))[0]!, [26.4, 0.75, 0.25])).toBe(false);
+  });
+  it('stepPrism: the step piece\'s half-spaces (null without a step), memoised per shape', () => {
+    const s = shapeOf(st());
+    const q = stepPrism(s)!;
+    expect(q).toHaveLength(6);
+    expect(stepPrism(s)).toBe(q);
+    const g = (p: V3) => q.map((x) => dot(x.n, p) + x.d);
+    expect(g([26.4, 0.75, 0.25]).every((v) => v > 0)).toBe(true);
+    expect(g([26.8, 0.75, 0.25]).some((v) => v < 0)).toBe(true);
+    expect(stepPrism(shapeOf(sq))).toBeNull();
+  });
+});
+
+describe('the mortise\'s step: faults per piece, and the ONE exemption (spec §7.1)', () => {
+  const st = (over: Partial<Mortise> = {}): Mortise => ({ ...sq, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.5, ...over });
+  it('a step inside the stock faults nothing: the two pieces of one mortise never meet each other', () => {
+    expect(mortiseFaults(post(), st())).toEqual([]);
+    expect(mortiseFaults(post(), st({ haunchSide: 'min' }))).toEqual([]);
+  });
+  it('a step leaving through a SIDE face breaks out and runs off the flat: no exemption there', () => {
+    const across: Mortise = { ...sq, along: 'width', alongFrom: 'min', station: 0.75, inset: 25, long: 0.5 };
+    expect(mortiseFaults(post(), across)).toEqual([]);
+    expect(mortiseFaults(post(), { ...across, haunchSide: 'max', haunchLong: 0.6, haunchDepth: 0.5 })).toEqual(['off-flat', 'breaks-out']);
+  });
+  it('leaving through the part\'s END (square): flush and an overshoot fault nothing', () => {
+    expect(mortiseFaults(post(), st({ haunchLong: 2 }))).toEqual([]);
+    expect(mortiseFaults(post(), st({ haunchLong: 3 }))).toEqual([]);
+    // The bottom end too: the step toward length min, out through 0.
+    expect(mortiseFaults(post(), { ...st({ haunchSide: 'min', haunchLong: 30 }) })).toEqual([]);
+  });
+  it('leaving through the end\'s ONE end miter: no fault; a bevel beside it still faults', () => {
+    const mitred = post({ angleCuts: [{ id: 'a', kind: 'miter', face: 'length', from: 'max', along: 'thickness', alongFrom: 'min', points: [[0, 0.5], [1.5, 0]] }] });
+    expect(mortiseFaults(mitred, sq)).toEqual([]);
+    expect(mortiseFaults(mitred, st({ haunchLong: 2 }))).toEqual([]);
+    expect(mortiseFaults(mitred, st({ haunchLong: 3 }))).toEqual([]);
+    // Any other cut at that end: endCutOf's 'other', no exemption — even where only the box's end plane is passed (a small
+    // bevel off the far corner, its plane clear of the step at 28.375 there; the step out to 28.2).
+    const other = post({ angleCuts: [{ id: 'b', kind: 'bevel', face: 'length', from: 'max', along: 'width', alongFrom: 'max', points: [[0, 0.25], [0.25, 0]] }] });
+    expect(mortiseFaults(other, st({ haunchLong: 2 }))).toEqual([]);
+    expect(mortiseFaults(other, st({ haunchLong: 2.2 }))).toEqual(['off-flat', 'breaks-out']);
+    expect(mortiseFaults(post(), st({ haunchLong: 2.2 }))).toEqual([]);
+    const twoCuts = post({ angleCuts: [...mitred.angleCuts, ...other.angleCuts] });
+    expect(mortiseFaults(twoCuts, st({ haunchLong: 3 }))).toContain('breaks-out');
+  });
+  it('the MAIN piece leaving through that same end breaks out (no exemption for it)', () => {
+    expect(mortiseFaults(post(), st({ station: 27.5, haunchLong: 0.5 }))).toEqual(['off-flat', 'breaks-out']);
+    expect(mortiseFaults(post(), { ...sq, station: 27.5 })).toEqual(['off-flat', 'breaks-out']);
+  });
+  it('a tilted step leaving through a raked leg\'s unlevelled top, and overshooting it: no fault', () => {
+    const leg0 = squareStoolLegs()[0]!;
+    const leg = { ...leg0, angleCuts: leg0.angleCuts.filter((c) => !(c.face === 'length' && c.from === 'max')) };
+    const m: Mortise = { id: 'w', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 2.5, acrossFrom: 'min', inset: 0.75, long: 2, short: 0.375, depth: 0.75, tiltAlong: 0.1, tiltAcross: -0.15, twist: 0.2 };
+    expect(mortiseFaults(leg, m)).toEqual([]);
+    // long = −length here (alongFrom max): the `min` side steps toward the top.
+    for (const haunchLong of [1.5, 1.75]) {
+      expect(mortiseFaults(leg, { ...m, haunchSide: 'min', haunchLong, haunchDepth: 0.4 }), String(haunchLong)).toEqual([]);
+    }
+    // Toward the foot, past the main piece's room on the face: well inside, no fault either.
+    expect(mortiseFaults(leg, { ...m, haunchSide: 'max', haunchLong: 1, haunchDepth: 0.4 })).toEqual([]);
+  });
+  it('meets is judged per piece: a bore or a mortise reaching only the step meets it, and the bore says so', () => {
+    const pin: HoleRow = { id: 'h', face: 'thickness', from: 'min', diameter: 0.125, depth: 0.25, along: 'length', alongFrom: 'min', station: 26.4, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 };
+    expect(mortiseFaults(post({ holes: [pin] }), sq)).toEqual([]);
+    expect(mortiseFaults(post({ holes: [pin] }), st())).toEqual(['meets']);
+    expect(holeFaults(post({ holes: [pin], mortises: [st()] }), pin).map((f) => f.kind)).toEqual(['meets-mortise']);
+    expect(holeFaults(post({ holes: [pin], mortises: [sq] }), pin).map((f) => f.kind)).toEqual([]);
+    const other: Mortise = { ...sq, id: 'o', station: 27.25, long: 0.5 };
+    const b = post({ mortises: [st({ haunchLong: 1.25 }), other] });
+    expect(mortiseFaults(b, b.mortises![0]!)).toEqual(['meets']);
+    expect(mortiseFaults(b, other)).toEqual(['meets']);
+    const clear = post({ mortises: [st(), other] });
+    expect(mortiseFaults(clear, other)).toEqual([]);
+  });
+  it('size: a step not positive, or as deep as the mortise (blind or through), is a size fault', () => {
+    expect(mortiseFaults(post(), st({ haunchDepth: 1 }))).toContain('size');
+    expect(mortiseFaults(post(), st({ haunchLong: 0 }))).toContain('size');
+    const { depth: _d, ...rest } = st({ haunchDepth: 1.5 });
+    expect(mortiseFaults(post(), { ...rest, through: true })).toContain('size');
+    expect(mortiseFaults(post(), { ...rest, through: true, haunchDepth: 1 })).toEqual([]);
+  });
+  it('mortiseInStock: a fault-free step that runs out through the end is NOT in the stock (it is drawn trimmed, never whole)', () => {
+    expect(mortiseInStock(post({ mortises: [st()] }), 'q')).toBe(true);
+    expect(mortiseInStock(post({ mortises: [st({ haunchLong: 2 })] }), 'q')).toBe(false);
+    expect(mortiseInStock(post({ mortises: [st({ haunchLong: 3 })] }), 'q')).toBe(false);
+  });
+});
+
+describe('the mortise\'s step: lines (spec §7.2, inv 16)', () => {
+  const st = (over: Partial<Mortise> = {}): Mortise => ({ ...sq, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.5, ...over });
+  const same = (a: [V3, V3], b: [V3, V3]) => (a[0] === b[0] && a[1] === b[1]) || (a[0] === b[1] && a[1] === b[0]);
+  const eq = (p: V3, q: V3) => p.every((v, i) => Math.abs(v - q[i]!) < 1e-12);
+  it('a step-free mortise\'s lines deep-equal its corners\' own loops (as before); its step list is empty', () => {
+    const b = post({ mortises: [sq] });
+    const s = mortiseShapes(b)[0]!;
+    const l = mortiseLines(b, s, true);
+    expect(l.step).toEqual([]);
+    expect(l.mouth).toEqual(s.mouth.map((p, i) => [p, s.mouth[(i + 1) % 4]]));
+    expect(l.walls).toEqual(s.mouth.map((p, i) => [p, s.bottom[i]]));
+    expect(l.bottom).toEqual(s.bottom.map((p, i) => [p, s.bottom[(i + 1) % 4]]));
+  });
+  for (const side of ['max', 'min'] as const) {
+    it(`the combined mouth outline (main + step), the shared edge never drawn; walls at the real creases; both floors (${side})`, () => {
+      const b = post({ mortises: [st({ haunchSide: side })] });
+      const s = mortiseShapes(b)[0]!;
+      const h = s.haunch!;
+      const l = mortiseLines(b, s, true);
+      const shared: [V3, V3] = side === 'max' ? [s.mouth[1], s.mouth[2]] : [s.mouth[3], s.mouth[0]];
+      expect(l.mouth).toHaveLength(3);
+      expect(l.step).toHaveLength(3);
+      for (const seg of [...l.mouth, ...l.step, ...l.walls, ...l.bottom]) expect(same(seg, shared)).toBe(false);
+      // The six outline segments chain into one loop through the combined mouth's 4 corners and the 2 shared ones.
+      const ends = [...l.mouth, ...l.step].flat();
+      for (const p of [...s.mouth, ...h.mouth]) expect(ends.filter((q) => q === p).length).toBe(2);
+      // Walls: the main's two far corners from the mouth; the two shared corners from the step's floor; the step's two outer.
+      expect(l.walls).toHaveLength(6);
+      const floor = side === 'max' ? [h.bottom[0], h.bottom[3]] : [h.bottom[1], h.bottom[2]];
+      for (const k of floor) expect(l.walls.some(([a]) => a === k)).toBe(true);
+      expect(l.walls.some(([a]) => a === shared[0] || a === shared[1])).toBe(false);
+      // Both floors: the main's 4 edges and the step's 4 (its inner edge is a crease against the main's end wall).
+      expect(l.bottom).toHaveLength(8);
+      expect(l.bottom.some((seg) => same(seg, [floor[0]!, floor[1]!] as [V3, V3]))).toBe(true);
+    });
+  }
+  it('a step run out through the end: its outline and walls stop on the end plane (trimmed), nothing past it', () => {
+    const b = post({ mortises: [st({ haunchLong: 3 })] });
+    const s = mortiseShapes(b)[0]!;
+    const l = mortiseLines(b, s, false);
+    for (const [a, e] of [...l.mouth, ...l.step, ...l.walls, ...l.bottom]) expect(Math.max(a[0], e[0])).toBeLessThanOrEqual(28 + 1e-12);
+    const e = s.haunch!.end!;
+    const pts = [...l.step, ...l.walls, ...l.bottom].flat();
+    for (const p of [...e.mouth, ...e.bottom]) expect(pts.some((q) => eq(q, p))).toBe(true);
+  });
+});
+
+describe('the mortise\'s step: a run-out slot draws no line in air (inv 16; Task 3 review fix 1)', () => {
+  const st = (over: Partial<Mortise> = {}): Mortise => ({ ...sq, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.5, ...over });
+  const mitred = post({ angleCuts: [{ id: 'a', kind: 'miter', face: 'length', from: 'max', along: 'thickness', alongFrom: 'min', points: [[0, 0.5], [1.5, 0]] }] });
+  const cases: [string, Board, number][] = [
+    ['flush', post({ mortises: [st({ haunchLong: 2 })] }), 28],
+    ['overshoot', post({ mortises: [st({ haunchLong: 3 })] }), 28],
+    ['an end miter', { ...mitred, mortises: [st({ haunchLong: 2 })] }, 27.5],
+  ];
+  const mid = (a: { length: number; width: number; thickness: number }, b: typeof a) => [(a.length + b.length) / 2, (a.width + b.width) / 2, (a.thickness + b.thickness) / 2];
+  it.each(cases)('%s: no edge midpoint in the slot\'s air; the stock edge either side kept, cut at the slot\'s walls', (_n, b, top) => {
+    const s = mortiseShapes(b)[0]!;
+    expect(s.haunch!.end).toBeDefined();
+    for (const edges of [boardEdges(b), partGeometry(b).edges]) {
+      for (const [p, q] of edges) expect(inMortiseAir(s, mid(p, q)), `${JSON.stringify([p, q])}`).toBe(false);
+      // The stock edge on the entry face (thickness 0) at the end (length `top`), across the width: two pieces, to 0.625 and from 0.875.
+      const onTop = edges.filter(([p, q]) => [p, q].every((x) => Math.abs(x.thickness) < 1e-9 && Math.abs(x.length - top) < 1e-9));
+      const ws = onTop.map(([p, q]) => [Math.min(p.width, q.width), Math.max(p.width, q.width)]).sort((x, y) => x[0]! - y[0]!);
+      expect(ws).toHaveLength(2);
+      expect(ws[0]![0]).toBeCloseTo(0, 12);
+      expect(Math.abs(ws[0]![1]! - 0.625)).toBeLessThan(1e-9);
+      expect(Math.abs(ws[1]![0]! - 0.875)).toBeLessThan(1e-9);
+      expect(ws[1]![1]).toBeCloseTo(1.5, 12);
+    }
+    // The step's outline omits its trimmed outer edge (on the stock edge across the slot, in air).
+    const l = mortiseLines(b, s, false);
+    expect(l.step).toHaveLength(2);
+    const [e0, e1] = s.haunch!.end!.mouth;
+    expect([...l.mouth, ...l.step].some(([a, c]) => (a === e0 && c === e1) || (a === e1 && c === e0))).toBe(false);
+  });
+  it('a part with no run-out step keeps its edges exactly (a blind step, a step-free mortise, none)', () => {
+    const plain = boardEdges(post());
+    expect(boardEdges(post({ mortises: [sq] }))).toEqual(plain);
+    expect(boardEdges(post({ mortises: [st()] }))).toEqual(plain);
+    expect(partGeometry(post({ mortises: [st()] })).edges).toEqual(plain);
+  });
+});
+
+describe('the mortise\'s step: a PARTIAL run-out draws no stock edge in the step\'s air (final review; fu 761)', () => {
+  const st = (over: Partial<Mortise> = {}): Mortise => ({ ...sq, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 0.5, ...over });
+  // An end miter slanting along the WIDTH: its plane crosses the step's outer face diagonally (one outer corner in, one out).
+  const slant = post({ angleCuts: [{ id: 'a', kind: 'miter', face: 'length', from: 'max', along: 'width', alongFrom: 'min', points: [[0, 0.5], [1.5, 0]] }] });
+  const mid = (a: { length: number; width: number; thickness: number }, b: typeof a) => [(a.length + b.length) / 2, (a.width + b.width) / 2, (a.thickness + b.thickness) / 2];
+  it('the end plane crosses the outer face diagonally: no trim, still leaves the stock; no edge midpoint in the step\'s air; the rest kept', () => {
+    // Find a haunchLong whose outer face straddles the slanted end.
+    const cases = Array.from({ length: 100 }, (_, i) => 1 + i * 0.02).map((haunchLong) => ({ haunchLong, b: { ...slant, mortises: [st({ haunchLong })] } }));
+    const partial = cases.filter(({ b }) => { const s = mortiseShapes(b)[0]!; return s.haunch && !s.haunch.end && stepLeavesStock(b, s); });
+    expect(partial.length).toBeGreaterThan(0);
+    for (const { b } of partial) {
+      const s = mortiseShapes(b)[0]!;
+      const plain = boardEdges({ ...b, mortises: [] });
+      for (const edges of [boardEdges(b), partGeometry(b).edges]) {
+        for (const [p, q] of edges) expect(inMortiseAir(s, mid(p, q)), `${JSON.stringify([p, q])}`).toBe(false);
+      }
+      // Every plain edge the step's air does not cross is still there, the same object-for-value.
+      const mine = boardEdges(b);
+      let kept = 0;
+      for (const [p, q] of plain) {
+        const crosses = Array.from({ length: 41 }, (_, i) => i / 40).some((t) => inMortiseAir(s, [p.length + t * (q.length - p.length), p.width + t * (q.width - p.width), p.thickness + t * (q.thickness - p.thickness)]));
+        if (crosses) continue;
+        kept++;
+        expect(mine.some(([a, c]) => JSON.stringify([a, c]) === JSON.stringify([p, q]))).toBe(true);
+      }
+      expect(kept).toBeGreaterThan(plain.length / 2);
+    }
+  });
+});
+
+describe('the mortise\'s step: ONE existence test (Task 3 review fix 2)', () => {
+  it('a step as deep as its mortise is a kept size fault and nowhere else: not inside, not in the box or the hulls, not drawn', () => {
+    const deep: Mortise = { ...sq, haunchSide: 'max', haunchLong: 0.75, haunchDepth: 1 };
+    const b = post({ mortises: [deep] });
+    expect(mortiseFaults(b, deep)).toEqual(['size']);
+    expect(insideMortise(b, deep, [26.4, 0.75, 0.25])).toBe(false);
+    expect(mortiseRegion(b, deep)).toEqual(mortiseRegion(b, sq));
+    expect('haunch' in mortiseShapes(b)[0]!).toBe(false);
+    // Not in the hulls: a bore where the step would be meets nothing.
+    const pin: HoleRow = { id: 'h', face: 'thickness', from: 'min', diameter: 0.125, depth: 0.25, along: 'length', alongFrom: 'min', station: 26.4, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 };
+    expect(holeFaults(post({ holes: [pin], mortises: [deep] }), pin).map((f) => f.kind)).toEqual([]);
+    expect(mortiseFaults(post({ holes: [pin] }), deep)).toEqual(['size']);
   });
 });

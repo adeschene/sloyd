@@ -1,11 +1,13 @@
 import { createBoard, defaultArch, defaultShelfPinRow, holeInStock, holeTouches, partGeometry, stockChecks } from '../document/document';
 import type { Board, HoleRow, Mortise } from '../document/types';
+import type { V3 } from '../document/angleCuts';
 import { geometryBoard, shapedPart } from '../document/profiles';
-import { mortiseFaults, mortiseTouches } from '../document/mortises';
+import { mortiseFaults, mortiseTouches, stepRoles } from '../document/mortises';
+import { axisFrame, boardExtents, DIMENSION_ORDER, toWorldOffset } from '../document/geometry';
 import { leans } from '../document/lean';
 import { squareStoolLegs, stoolLegs } from '../document/stoolFixture';
 import { tenonFaults } from '../document/roundTenons';
-import { bodyMesh, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh } from './grainTiling';
+import { bodyMesh, boardUVSignature, drawsAsBox, faceTriangles, holesMesh, mortisesMesh, partMesh } from './grainTiling';
 import { geometryKey } from '../document/bodies';
 
 /**
@@ -155,5 +157,103 @@ describe('a mortised part\'s mesh is watertight (every directed edge matched, ex
     expect(boardUVSignature({ ...post, mortises: [{ ...square, twist: 0.1 }] })).not.toBe(boardUVSignature(post));
     expect(geometryKey(bare)).not.toContain('mt:');
     expect(boardUVSignature(bare)).not.toContain('mt:');
+  });
+});
+
+// ---- Haunched tenons chunk 2, Task 3: a STEPPED mortise (spec §4.3, §7.2) ----
+describe('a stepped mortise\'s mesh is watertight (the step a second piece; the shared wall open over [0, haunchDepth])', () => {
+  // `square` runs long = −length (alongFrom max): its `min` step points at the post's top (16), its `max` step at the foot.
+  const step = (m: Mortise, haunchSide: 'min' | 'max', haunchLong: number, haunchDepth = 0.5): Mortise => ({ ...m, haunchSide, haunchLong, haunchDepth });
+  const thr = (m: Mortise): Mortise => { const { depth: _d, ...rest } = m; return { ...rest, through: true }; };
+  const legTop = { ...leg0, angleCuts: leg0.angleCuts.filter((c) => !(c.face === 'length' && c.from === 'max')) };
+  const mitred = { ...post, angleCuts: [{ id: 'a', kind: 'miter' as const, face: 'length' as const, from: 'max' as const, along: 'thickness' as const, alongFrom: 'min' as const, points: [[0, 0.25], [1.5, 0]] as [[number, number], [number, number]] }] };
+  const cases: [string, Board, number][] = [
+    // [name, board, the stepped mortise's own triangles]: a blind step inside the stock draws 9 quads (the main's far wall, two
+    // L-shaped side walls as two quads each, the shared wall below the step's floor, the step's outer wall, both floors).
+    ['a step toward the post\'s top, inside the stock', { ...post, mortises: [step(square, 'min', 0.5)] }, 18],
+    ['a step toward the foot', { ...post, mortises: [step(square, 'max', 0.5)] }, 18],
+    ['a stepped mortise beside a second mortise and a pin row', { ...busy, mortises: [step(square, 'min', 0.5), second] }, 18],
+    ['a tilted, twisted stepped mortise on a leaning stool leg', { ...leg0, mortises: [step(twisted, 'max', 0.5, 0.4)] }, 18],
+    ['a stepped mortise on a split arch', { ...archedAlone, mortises: [step(archMortise, 'max', 1, 0.25)] }, 18],
+    // A through mortise's step is blind: no main floor.
+    ['a THROUGH mortise with a step', { ...post, mortises: [step(thr(square), 'min', 0.5)] }, 16],
+    // The step run out through the top end: its outer wall is the end face's opening (no wall there).
+    ['a step run out FLUSH through the post\'s top', { ...post, mortises: [step(square, 'min', 1.25)] }, 16],
+    ['a step OVERSHOOTING the post\'s top', { ...post, mortises: [step(square, 'min', 2)] }, 16],
+    ['a through mortise\'s step run out through the top', { ...post, mortises: [step(thr(square), 'min', 2)] }, 14],
+    ['a step run out through an END MITER', { ...mitred, mortises: [step(square, 'min', 2)] }, 16],
+    ['a tilted, twisted step run out through a raked leg\'s unlevelled top', { ...legTop, mortises: [step(twisted, 'min', 1.75, 0.4)] }, 16],
+  ];
+  it('the fixtures are what they claim: fault-free, the run-out ones trimmed onto the end', () => {
+    for (const [name, b] of cases) for (const m of b.mortises!) expect(mortiseFaults(b, m), `${name} ${m.id}`).toEqual([]);
+    for (const [name, b] of cases.slice(6)) expect(partGeometry(b).mortises[0]!.haunch!.end, name).toBeDefined();
+    for (const [name, b] of cases.slice(0, 6)) expect(partGeometry(b).mortises[0]!.haunch!.end, name).toBeUndefined();
+  });
+  it.each(cases)('%s', (_name, board, own) => {
+    const { triangles, unmatched, mortiseTriangles } = unmatchedEdges(board);
+    expect(triangles).toBeGreaterThan(0);
+    const others = board.mortises!.slice(1).reduce((n, m) => n + (m.through ? 8 : 10), 0);
+    expect(mortiseTriangles).toBe(own + others);
+    expect(unmatched).toBe(0);
+  });
+  it('no body face over the step\'s mouth, and no mortise wall on the shared plane above the step\'s floor', () => {
+    const b = { ...post, mortises: [step(square, 'min', 0.5)] };
+    const { bodies, holes, mortises } = partGeometry(b);
+    const s = mortises[0]!;
+    const h = s.haunch!;
+    // Board-local → the meshes' (centred, world-axis) positions: the meshes' own mapping (axisFrame, toWorldOffset).
+    const frame = axisFrame(b);
+    const ext = boardExtents(b);
+    const W = (p: readonly number[]) => [0, 1, 2].map((j) => toWorldOffset(b, j, p[DIMENSION_ORDER.indexOf(frame[j]!.dim)]!, frame) - ext[j]! / 2);
+    const tris = (p: Float32Array) => Array.from({ length: p.length / 9 }, (_, t) => [0, 3, 6].map((o) => [p[9 * t + o]!, p[9 * t + o + 1]!, p[9 * t + o + 2]!]));
+    // The step's mouth, in mesh terms: the axis it is flat on, and its box on the other two.
+    const ws = h.mouth.map(W);
+    const a = [0, 1, 2].find((k) => ws.every((q) => Math.abs(q[k]! - ws[0]![k]!) < 1e-9))!;
+    const lo = [0, 1, 2].map((k) => Math.min(...ws.map((q) => q[k]!)));
+    const hi = [0, 1, 2].map((k) => Math.max(...ws.map((q) => q[k]!)));
+    let over = 0;
+    let onFace = 0;
+    for (const body of bodies) {
+      for (const t of tris(bodyMesh(b, body, holes, bodies).positions)) {
+        if (!t.every((q) => Math.abs(q[a]! - lo[a]!) < 1e-6)) continue;
+        onFace += 1;
+        const c = [0, 1, 2].map((k) => (t[0]![k]! + t[1]![k]! + t[2]![k]!) / 3);
+        if ([0, 1, 2].every((k) => k === a || (c[k]! > lo[k]! + 1e-6 && c[k]! < hi[k]! - 1e-6))) over += 1;
+      }
+    }
+    expect(onFace).toBeGreaterThan(0);
+    expect(over).toBe(0);
+    // The shared plane (the main's end the step opens): no mortise triangle on it with its centroid above the step's floor,
+    // and the main's end wall below the floor (two triangles) on it.
+    const { shared } = stepRoles(s, false)!;
+    const J = [s.mouth[shared]!, s.mouth[(shared + 1) % 4]!].map(W);
+    const ax = [0, 1, 2].find((k) => k !== a && Math.abs(J[0]![k]! - J[1]![k]!) < 1e-9 && Math.abs(W(s.bottom[shared]!)[k]! - J[0]![k]!) < 1e-9)!;
+    const floor = W(h.bottom[0]!)[a]!;
+    let above = 0;
+    let below = 0;
+    for (const t of tris(mortisesMesh(b, mortises, bodies)!.positions)) {
+      if (!t.every((q) => Math.abs(q[ax]! - J[0]![ax]!) < 1e-6)) continue;
+      const c = (t[0]![a]! + t[1]![a]! + t[2]![a]!) / 3;
+      if (Math.abs(c - lo[a]!) < Math.abs(floor - lo[a]!)) above += 1; else below += 1;
+    }
+    expect(above).toBe(0);
+    expect(below).toBe(2);
+  });
+  it('a FAULTED stepped mortise (its step out through a side): the entry face loses both mouths, the step\'s clipped to it', () => {
+    // Across the post's 1.5" thickness on its width-min face: the main 0.5 long, the step 0.6 past it, out through thickness max.
+    const m: Mortise = { id: 'f', face: 'width', from: 'min', along: 'thickness', alongFrom: 'min', station: 0.75, acrossFrom: 'min', inset: 8, long: 0.5, short: 0.25, depth: 1, haunchSide: 'max', haunchLong: 0.6, haunchDepth: 0.5 };
+    const b = { ...post, mortises: [m] };
+    expect(mortiseFaults(b, m)).toEqual(['off-flat', 'breaks-out']);
+    const { bodies, mortises } = partGeometry(b);
+    const face = bodies.flatMap((body) => body.faces).find((f) => f.n[1] === -1 && f.verts.every((p) => p[1] === 0))!;
+    const area = (t: V3[]) => { const u = [t[1]![0] - t[0]![0], t[1]![1] - t[0]![1], t[1]![2] - t[0]![2]]; const w = [t[2]![0] - t[0]![0], t[2]![1] - t[0]![1], t[2]![2] - t[0]![2]]; return Math.hypot(u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!) / 2; };
+    // 16 × 1.5, less the main mouth (0.5 × 0.25) and the step's within the face (1.5 − 1.0 = 0.5 × 0.25).
+    expect(faceTriangles(face, [], mortises).reduce((s, t) => s + area(t), 0)).toBeCloseTo(24 - 0.125 - 0.125, 6);
+  });
+  it('the UV signature and the geometry key carry the step (inv 15)', () => {
+    const a = { ...post, mortises: [step(square, 'min', 0.5)] };
+    expect(boardUVSignature(a)).not.toBe(boardUVSignature(post));
+    expect(boardUVSignature({ ...post, mortises: [step(square, 'min', 0.75)] })).not.toBe(boardUVSignature(a));
+    expect(geometryKey({ ...post, mortises: [step(square, 'max', 0.5)] })).not.toBe(geometryKey(a));
   });
 });

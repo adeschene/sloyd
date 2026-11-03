@@ -1,7 +1,7 @@
-import type { BandType, Board, Dimension, Mortise, RectTenon } from './types';
+import type { BandType, Board, CutFrom, Dimension, Mortise, RectTenon } from './types';
 import { endCutOf } from './roundTenons';
 import { faultOfKey, rectTenonClearHits, rectTenonFaults, type RectTenonFault } from './rectTenons';
-import { mortiseFaults, type MortiseFault } from './mortises';
+import { mortiseFaults, stepToward, type MortiseFault } from './mortises';
 import { acrossOf } from './holes';
 import type { ThroughRelation } from './mortiseJoints';
 import { edgeName, endWord, holeFaceText, tiltText } from './holeText';
@@ -29,6 +29,7 @@ export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
     case 'end': return 'A tenon needs a square end or one end miter, and no other joint on that end.';
     case 'length': return 'The tenons would meet — shorten one.';
     case 'wedges': return 'The wedge kerfs must be 1 to 3, each with a width, shallower than the tenon is long, and leave wood between them and at both edges.';
+    case 'haunch': return 'The haunch must be shorter than the tenon, leave a width beside the tenon, and stay inside the part.';
     case 'clear': {
       const noun = hit === undefined ? undefined : CLEAR_NOUN[hit];
       return noun === undefined
@@ -99,7 +100,11 @@ export function rectTenonText(b: Board, t: RectTenon, units: Units): string {
   const n = t.wedges;
   // Through-tenons spec §7.3 (new copy, to the copy-review follow-up): the kerfs to saw and the wedges to make.
   const kerfs = n === undefined ? '' : `, ${n} wedge kerf${n > 1 ? 's' : ''} ${f(t.wedgeDepth ?? 0)} deep, ${f(t.wedgeKerf ?? 0)} kerf — make ${n} wedge${n > 1 ? 's' : ''} per tenon`;
-  return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${mitred ? '; shoulders at the end-cut angle' : ''}`;
+  // Through-tenons spec §7.3 (new copy, to the copy-review follow-up): the haunch to saw, to the edge or stopping short of it.
+  const edge = edgeName({ dim: 'width', side: t.haunchFrom ?? 'min' });
+  const haunch = t.haunchFrom === undefined || t.haunchLength === undefined ? ''
+    : `, haunched ${f(t.haunchLength)} long${(t.haunchInset ?? 0) > 0 ? `, stopping ${f(t.haunchInset!)} short of ${edge}` : ` to ${edge}`}`;
+  return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${haunch}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
 /** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */
@@ -114,7 +119,11 @@ export function mortiseText(m: Mortise, units: Units): string {
   const across = acrossOf(m);
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
   const size = m.through ? `${f(m.short)} × ${f(m.long)}, through,` : `${f(m.short)} × ${f(m.long)} × ${f(m.depth ?? 0)} deep`;
-  return `Mortise ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}`;
+  // A stepped mortise (haunched tenons spec §7.3; copy-review candidate, fu 756): how far past the section, toward which end
+  // (`stepToward`, the end the fault exemption reads), how deep.
+  const toward = stepToward(m);
+  const step = toward ? `, stepped ${f(m.haunchLong as number)} more at ${edgeName(toward)}, ${f(m.haunchDepth as number)} deep` : '';
+  return `Mortise ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}`;
 }
 
 /** Where a tenon seated in a THROUGH mortise ends against the far face (through-tenons spec §7.3; new copy, to the copy-review
@@ -148,6 +157,11 @@ export const MORTISE_FIT_SHALLOW = (part: string, receiver: string) =>
 export const MORTISE_FIT_NOW_THROUGH = (part: string, receiver: string) =>
   `${part}'s tenon now runs through ${receiver} — tick Through on its mortise there, or remove that mortise first.`;
 
+/** The receiver has a mortise at the planned place that differs from the planned one only in its step (a haunch added to or
+ *  removed from the tenon after the fit; haunched tenons spec §6.2, copy-review candidate): it holds the tenon no longer. */
+export const MORTISE_FIT_STEP_CHANGED = (part: string, receiver: string) =>
+  `${part}'s mortise in ${receiver} no longer fits its tenon — remove it, then Mortise to fit.`;
+
 /** The tenoned part and the part its shoulder meets sit in different assemblies (`legRefusal`'s container check, in Mortise
  *  to fit's words: copy review fu 737, the stretcher's `Select two legs …` read wrong here). */
 export const mortiseFitContainers = (part: string, receiver: string) =>
@@ -176,14 +190,17 @@ export const MORTISE_FIT_WEDGED_BLIND = (part: string, lengthen: number, units: 
 
 /** The ready readout (spec §5.2): `Cuts a <short> × <long>, <depth> deep mortise in <Receiver>` (`<short> × <long> through mortise in <Receiver>` when through), `in all N copies of
  *  <Receiver>` for a receiver placed more than once, `and its linked parts` for one with Shape mates, `, tilted` when the
- *  mortise has a slope or a twist. */
-export function mortiseFitText(p: { mortise: Pick<Mortise, 'long' | 'short' | 'depth' | 'through'>; tilted: boolean; copies: number; linked: boolean },
+ *  mortise has a slope or a twist, `, stepped <by> more at <edge>, <depth> deep` for a haunched tenon's. */
+export function mortiseFitText(p: { mortise: Omit<Mortise, 'id'>; tilted: boolean; copies: number; linked: boolean },
   receiver: string, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   const where = p.copies > 1 ? `in all ${p.copies} copies of ${receiver}` : `in ${receiver}`;
   const size = `${f(p.mortise.short)} × ${f(p.mortise.long)}`;
   const kind = p.mortise.through ? `${size} through mortise` : `${size}, ${f(p.mortise.depth ?? 0)} deep mortise`;
-  return `Cuts a ${kind} ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}`;
+  // A stepped mortise (haunched tenons spec §6.2; copy-review candidate): how far past the section, toward which end, how deep.
+  const toward = stepToward(p.mortise as Mortise);
+  const step = toward ? `, stepped ${f(p.mortise.haunchLong as number)} more at ${edgeName(toward)}, ${f(p.mortise.haunchDepth as number)} deep` : '';
+  return `Cuts a ${kind} ${where}${p.linked ? ' and its linked parts' : ''}${p.tilted ? ', tilted' : ''}${step}`;
 }
 
 // ---- The Tenons and Mortises sections' controls (hand-placed tenons spec §3, §4; new copy, to the copy-review follow-up) -----
@@ -198,9 +215,14 @@ export const MORTISE_TO_FIT = 'Mortise to fit';
 export const TENON_FIELDS = {
   end: 'Tenon end', thickness: 'Tenon thickness', width: 'Tenon width', length: 'Tenon length',
   wedges: 'Tenon wedges', wedgeDepth: 'Tenon kerf depth', wedgeKerf: 'Tenon kerf width',
+  // Haunched tenons spec §6.1 (copy-review candidates, fu 756): the select, the haunch's length and how far short of the edge it stops (0 = to the edge).
+  haunch: 'Tenon haunch', haunchLength: 'Tenon haunch length', haunchInset: 'Tenon haunch stops short',
 } as const;
 /** The Wedges select's None option (through-tenons spec §6.1); the others print as the count. */
 export const WEDGES_NONE = 'None';
+/** The Haunch select's None option, and its side options in Holes' face words (haunched tenons spec §6.1; copy-review candidate): "Toward the width max side". */
+export const HAUNCH_NONE = 'None';
+export const haunchOption = (side: CutFrom) => `Toward ${edgeName({ dim: 'width', side })}`;
 /** A signed offset's label (spec §3.1): positive toward the `max` face of `dim`, 0 centred — "Offset toward the width max side". */
 export const tenonOffsetLabel = (dim: Extract<Dimension, 'width' | 'thickness'>) => `Offset toward ${edgeName({ dim, side: 'max' })}`;
 /** An End select's option: `Length min end` (the Holes panel's end words). */

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
 import { isLevelled, levelCutOf, levelPlan, sameLevelLine, LEVEL_CUTS_MORTISE, LEVEL_BELOW_FLOOR, LEVEL_CUTS_HOLE, LEVEL_FOOT_CUT, LEVEL_TOP_CUT, type LevelPlan } from './levelEnds';
-import { levelEndHoles, levelEndMortises, rebaseMortises, storableRow } from './holeRebase';
-import { mortiseFrame } from './mortises';
+import { levelEndHoles, levelEndMortises, rebaseMortises, storableMortise, storableRow } from './holeRebase';
+import { mortiseFrame, stepCentre } from './mortises';
 import { holeInstances } from './holes';
 import { leanMap, slopeOf } from './lean';
 import { depthAt, depthAtCross, miterFields, mirrorAngleCut, taperCut, throughOf } from './angleCuts';
@@ -694,6 +694,59 @@ describe('mortises are carried as hole rows are (apron tenons spec §6, the cont
     expect(carried.through).toBe(true);
     expect('depth' in carried).toBe(false);
     expect(levelPlan(half({ ...side, face: 'length', along: 'width' }), IN)).toBe(LEVEL_CUTS_MORTISE);
+  });
+
+  describe('a stepped mortise (haunched tenons spec §8)', () => {
+    /** A side-face mortise along the length with a step toward the top (`max`): 1/2" past its long end, 0.4" deep. */
+    const stepped = (station: number, over: Partial<Mortise> = {}): Mortise =>
+      ({ ...MS[0]!, id: 'ms', station, haunchSide: 'max', haunchLong: 0.5, haunchDepth: 0.4, ...over });
+    const withMortise = (m: Mortise): Board => ({ ...releaned(), mortises: [m] });
+
+    it('a step clear of both ends is carried: its fields unchanged, its world centre kept to 1e-9', () => {
+      const b = withMortise(stepped(8));
+      const p = ok(levelPlan(b, IN));
+      const nb: Board = { ...b, length: p.length, position: p.position, angleCuts: p.angleCuts, holes: p.holes, mortises: p.mortises };
+      const m = p.mortises![0]!;
+      expect([m.haunchSide, m.haunchLong, m.haunchDepth]).toEqual(['max', 0.5, 0.4]);
+      close([toWorld(nb, P(stepCentre(nb, m)!))], [toWorld(b, P(stepCentre(b, b.mortises![0]!)!))]);
+      expect(Object.keys(m)).toEqual(Object.keys(stepped(8)));
+    });
+
+    it('a step that leaves through the top end refuses (it would not leave through the new one); so does one the new end cut would reach', () => {
+      // 1-1/2" more past the long end: the main prism ends inside the part, the step runs out through the 17-1/8" top.
+      expect(levelPlan(withMortise(stepped(15.5, { haunchLong: 1.5 })), IN)).toBe(LEVEL_CUTS_MORTISE);
+      // Stopping 3/8" short of the old top: the grown top's cut (up to 0.51" deep) would take it.
+      expect(levelPlan(withMortise(stepped(15.5)), IN)).toBe(LEVEL_CUTS_MORTISE);
+      // The same step toward the FOOT end (min) at the bottom refuses likewise.
+      expect(levelPlan(withMortise(stepped(1.5, { haunchSide: 'min', haunchLong: 0.5 })), IN)).toBe(LEVEL_CUTS_MORTISE);
+      // Re-leaned much further the top grows by more than its cut is deep, so the cut alone would not take a step that left through
+      // the OLD top: it refuses anyway (it no longer leaves through the new end).
+      const far = (m: Mortise): Board => { const b = withMortise(m); return { ...b, lean: { ...b.lean!, x: b.lean!.x * 4 } }; };
+      expect(levelPlan(far(stepped(15.5, { haunchLong: 1.5 })), IN)).toBe(LEVEL_CUTS_MORTISE);
+      // The step pointing the other way, clear of the top, is carried.
+      expect(typeof levelPlan(withMortise(stepped(15.5, { haunchSide: 'min' })), IN)).not.toBe('string');
+    });
+
+    it('an end-face mortise deepens its step with its depth (the step floor stays in the wood)', () => {
+      const m: Mortise = { ...MS[3]!, id: 'me', haunchSide: 'max', haunchLong: 0.25, haunchDepth: 0.25 };
+      const [out] = levelEndMortises([m], 0.25, 0.5);
+      expect(out!.depth).toBe(0.5 + 0.25 * Math.hypot(1, 0.0625, 0));
+      expect(out!.haunchDepth).toBe(0.25 + 0.25 * Math.hypot(1, 0.0625, 0));
+      expect(out!.haunchLong).toBe(0.25);
+    });
+
+    it('a shortened end-face mortise whose step floor reaches the new face is not storable (the loader would drop the step)', () => {
+      const m: Mortise = { ...MS[3]!, id: 'me', haunchSide: 'max', haunchLong: 0.25, haunchDepth: 0.25 };
+      expect(storableMortise(m)).toBe(true);
+      const [short] = levelEndMortises([m], -0.3, 0);
+      expect(short!.depth).toBeGreaterThan(0);
+      expect(storableMortise(short!)).toBe(false);
+    });
+
+    it('rebaseMortises keeps the step group untouched while the station moves', () => {
+      const [out] = rebaseMortises([stepped(8)], 'length', 'min', 0.5);
+      expect([out!.station, out!.haunchSide, out!.haunchLong, out!.haunchDepth]).toEqual([8.5, 'max', 0.5, 0.4]);
+    });
   });
 
   it('isLevelled judges the ends, not the rect tenon\'s refusal', () => {

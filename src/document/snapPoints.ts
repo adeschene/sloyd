@@ -243,9 +243,13 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     const clean = mortiseInStock(board, m.id);
     const lines = clean ? null : mortiseLines(board, m, false);
     // A THROUGH mortise's exit is a drawn mouth too (through-tenons spec §7.2): its four corners and centre, the same way.
+    // A STEPPED mortise's mouth (haunched tenons spec §7.2) adds the step's two outer corners (its outline's; none inside the
+    // shared edge, which is not drawn); the centre stays the main mouth's.
+    const h = m.haunch;
+    const outer = h ? (h.mouth[0] === m.mouth[1] ? [h.mouth[1], h.mouth[2]] : [h.mouth[0], h.mouth[3]]) : [];
     for (const ring of m.through ? [m.mouth, m.bottom] : [m.mouth]) {
       const c = [0, 1, 2].map((i) => (ring[0][i]! + ring[1][i]! + ring[2][i]! + ring[3][i]!) / 4);
-      const corners = clean ? ring : (ring === m.mouth ? lines!.mouth : lines!.exit).flat();
+      const corners = clean ? (ring === m.mouth ? [...ring, ...outer] : ring) : (ring === m.mouth ? [...lines!.mouth, ...lines!.step] : lines!.exit).flat();
       const marks = [...corners.map((q) => [q, 'corner'] as const), ...(clean || onStock(board, c) ? [[c, 'face-center'] as const] : [])];
       for (const [p, kind] of marks) {
         const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });

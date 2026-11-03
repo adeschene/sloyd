@@ -1200,6 +1200,30 @@ describe('mortises: snap points and the stock probe (apron tenons spec §5.2, Ta
   });
 });
 
+describe('a stepped mortise: snap points and the stock probe (haunched tenons spec §7.2)', () => {
+  // The blind fixture's mortise (length 6 … 8 from the top face) stepped 1" further along +length, 1/2" deep.
+  const MT = { id: 'm', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 7, acrossFrom: 'min' as const, inset: 2, long: 2, short: 0.5, depth: 0.75, haunchSide: 'max' as const, haunchLong: 1, haunchDepth: 0.5 };
+  const b = board({ mortises: [MT] });
+  const pts = boardSnapPoints(b);
+  const has = (at: readonly number[], kind?: string) => pts.some((p) => (kind === undefined || p.kind === kind) && p.at.every((v, i) => Math.abs(v - at[i]!) < 1e-9));
+  it('offers the step mouth\'s two outer corners beside the main mouth\'s, and nothing inside the shared edge', () => {
+    // The step's outer end: length 9 → world x 19.
+    for (const z of [-3.25, -2.75]) expect(has([19, 3, z], 'corner'), `${z}`).toBe(true);
+    for (const x of [16, 18]) for (const z of [-3.25, -2.75]) expect(has([x, 3, z], 'corner')).toBe(true);
+    // The shared edge (x 18, z −3.25 … −2.75): only its two ends.
+    expect(pts.some((p) => Math.abs(p.at[0] - 18) < 1e-9 && Math.abs(p.at[1] - 3) < 1e-9 && p.at[2] > -3.25 + 1e-9 && p.at[2] < -2.75 - 1e-9)).toBe(false);
+  });
+  it('the probe reads the step as air (the shared face\'s interior above its floor included), wood below the step\'s floor', () => {
+    const probe = stockProbe(b);
+    expect(probe({ length: 8.5, width: 2, thickness: 0.75 })).toBe(false);
+    expect(probe({ length: 8.5, width: 2, thickness: 1 })).toBe(false);     // on the mouth's plane over the step
+    expect(probe({ length: 8, width: 2, thickness: 0.75 })).toBe(false);    // the shared face, above the step's floor
+    expect(probe({ length: 8.5, width: 2, thickness: 0.4 })).toBe(true);    // below the step's floor
+    expect(probe({ length: 9.5, width: 2, thickness: 0.75 })).toBe(true);   // past its outer end
+    expect(stockProbe(board({ mortises: [{ ...MT, haunchSide: undefined, haunchLong: undefined, haunchDepth: undefined } as never] }))({ length: 8.5, width: 2, thickness: 0.75 })).toBe(true);
+  });
+});
+
 describe('rect tenons: waste is air, the tenon\'s corners are offered (Task 4 review fix 2)', () => {
   const T = (end: 'min' | 'max'): RectTenon => ({ id: `t-${end}`, end, length: 1, width: 2.5, widthFrom: 'min', widthInset: 0.75, thickness: 0.25, thicknessFrom: 'min', thicknessInset: 0.25 });
   // A 20 × 4 × 0.75 apron at [10, 2, -5], flat (length X, thickness Y, width Z), a centred tenon on each end.

@@ -13,13 +13,13 @@ import { profileView } from './profiles';
  */
 export const RECT_TENON_FIELDS = {
   end: true, length: true, width: true, widthFrom: true, widthInset: true, thickness: true, thicknessFrom: true, thicknessInset: true,
-  wedges: true, wedgeDepth: true, wedgeKerf: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true, haunchFrom: true, haunchInset: true, haunchLength: true,
 } as const satisfies Record<Exclude<keyof RectTenon, 'id'>, true>;
 
 const KEYS = Object.keys(RECT_TENON_FIELDS) as (keyof typeof RECT_TENON_FIELDS)[];
 /** The fields every tenon has, in the positional form of schema 37; a later field is appended BY NAME and only when present
  *  (the `HOLE_FIELDS` head precedent, inv 40), so an entry without them keeps its old string. */
-const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf'] as const;
+const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
@@ -31,6 +31,11 @@ export function rectTenonValues(t: Omit<RectTenon, 'id'>): string {
 /** Exact equality on every RECT_TENON_FIELDS field (stored values, invariant 18). */
 export function sameRectTenon(a: Omit<RectTenon, 'id'>, b: Omit<RectTenon, 'id'>): boolean {
   return rectTenonValues(a) === rectTenonValues(b);
+}
+
+/** Whether the tenon carries a haunch (schema 38; the group is all-or-none, so one key tells). */
+export function hasHaunch(t: Pick<RectTenon, 'haunchFrom'>): boolean {
+  return t.haunchFrom !== undefined;
 }
 
 /** A copy that is not the same object, so no two parts ever hold one tenon. */
@@ -68,12 +73,12 @@ export function withRectTenons<B extends Pick<Board, 'rectTenons'>>(b: B, ts: re
 const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
 
 /** Rectangular tenons reflected along dimension `d` (apron tenons spec §3.1, inv 44): a FLAG FLIP, never arithmetic. Along the
- *  length each `end` swaps and the list is re-sorted, `min` first; along the width the `widthFrom` flips, along the thickness
- *  the `thicknessFrom`. The SAME array comes back when there is nothing to change. Its own inverse. */
+ *  length each `end` swaps and the list is re-sorted, `min` first; along the width the `widthFrom` flips (and the haunch's `haunchFrom` with it; its inset and length are
+ *  side-relative and stay), along the thickness the `thicknessFrom`. The SAME array comes back when there is nothing to change. Its own inverse. */
 export function mirrorRectTenons(ts: RectTenon[], d: Dimension): RectTenon[] {
   if (ts.length === 0) return ts;
   if (d === 'length') return ts.map((t): RectTenon => ({ ...t, end: flip(t.end) })).sort(byEnd);
-  if (d === 'width') return ts.map((t): RectTenon => ({ ...t, widthFrom: flip(t.widthFrom) }));
+  if (d === 'width') return ts.map((t): RectTenon => ({ ...t, widthFrom: flip(t.widthFrom), ...(t.haunchFrom !== undefined ? { haunchFrom: flip(t.haunchFrom) } : {}) }));
   return ts.map((t): RectTenon => ({ ...t, thicknessFrom: flip(t.thicknessFrom) }));
 }
 
@@ -121,7 +126,7 @@ export function shoulderPlane(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<R
 }
 
 /** The tenon's section: its `[lo, hi]` across the width and the thickness (each placed by its side flag and inset). */
-function sectionOf(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): { width: [number, number]; thickness: [number, number] } {
+export function sectionOf(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): { width: [number, number]; thickness: [number, number] } {
   const span = (dim: number, from: CutFrom, inset: number, size: number): [number, number] =>
     (from === 'min' ? [inset, inset + size] : [dim - inset - size, dim - inset]);
   return {
@@ -170,12 +175,14 @@ export function rectTenonWaste(b: Board): ((p: readonly number[]) => boolean) | 
   const tests = built.map((t) => {
     const slabs = kerfSlabs(b, t);
     const gaps = slabs.slice(1).map((s, i): [number, number] => [slabs[i]![1], s[0]]);
-    return { sh: shoulderPlane(b, t)!, sides: tenonHalfSpaces(b, t), bottom: gaps.length > 0 ? kerfBottomPlane(b, t) : null, gaps };
+    return { sh: shoulderPlane(b, t)!, sides: tenonHalfSpaces(b, t), bottom: gaps.length > 0 ? kerfBottomPlane(b, t) : null, gaps, strip: haunchHalfSpaces(b, t) };
   });
   const g = (q: Plane, p: readonly number[]) => q.n[0] * p[0]! + q.n[1] * p[1]! + q.n[2] * p[2]! + q.d;
   const inKerf = (bottom: Plane | null, gaps: readonly [number, number][], p: readonly number[]) =>
     bottom !== null && g(bottom, p) < -EPS && gaps.some(([lo, hi]) => p[1]! > lo + EPS && p[1]! < hi - EPS);
-  return (p) => tests.some(({ sh, sides, bottom, gaps }) => g(sh, p) < -EPS && (sides.some((q) => g(q, p) < -EPS) || inKerf(bottom, gaps, p)));
+  // A haunch's strip is wood (closed): a point inside it is not the shoulder's waste.
+  return (p) => tests.some(({ sh, sides, bottom, gaps, strip }) => g(sh, p) < -EPS && (sides.some((q) => g(q, p) < -EPS) || inKerf(bottom, gaps, p))
+    && !(strip !== null && strip.every((q) => g(q, p) >= -EPS)));
 }
 
 /**
@@ -226,7 +233,7 @@ function shoulderXs(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<RectTenon, 
 /** The two boxes overlap with positive extent on every dimension (round tenons' `meets`). */
 const meets = (a: Region, z: Region) => DIMENSION_ORDER.every((d) => Math.min(a[d][1], z[d][1]) - Math.max(a[d][0], z[d][0]) > EPS);
 
-export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'clear';
+export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'haunch' | 'clear';
 
 /**
  * THE rectangular tenon fault decider (apron tenons spec §3.4), CONSERVATIVE, in order:
@@ -240,6 +247,9 @@ export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'clear';
  * - `wedges` (through-tenons spec §7.1): the wedge fields not all present, a count not 1-3, a depth or kerf not finite and
  *   positive, `wedgeDepth` at or past `length` (the planes are parallel, so exact on every length line), or a slab between
  *   kerfs or at the edges not strictly positive;
+ * - `haunch` (through-tenons spec §4.3, §7.1): the haunch group partial or malformed, `haunchLength` at or past `length`, the
+ *   haunch no wider than zero (the tenon's shoulder on that side, less `haunchInset`), or a corner of the haunch's end outside
+ *   the stock (an end miter steep enough);
  * - `clear`: any other feature meets the tenon's zone — the slab from the shoulder's deepest corner to the end, over the full
  *   section: cuts, angle cuts, holes, curves, profiles, bands and mortises (`featuresMeeting`, round tenons' own boxes), and
  *   any round tenon's, dovetail's or box joint's zone.
@@ -267,6 +277,8 @@ export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
 
   if (wedgesFault(b, t)) out.push('wedges');
 
+  if (haunchFault(b, t)) out.push('haunch');
+
   if (clearHits(b, t).length > 0) out.push('clear');
   return out;
 }
@@ -279,6 +291,51 @@ function wedgesFault(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): boole
   if (d === undefined || k === undefined || !Number.isFinite(d) || !Number.isFinite(k) || d <= 0 || k <= 0) return true;
   if (d >= t.length) return true;
   return kerfSlabs(b, t).some(([lo, hi]) => !(hi - lo > EPS));
+}
+
+/** The `haunch` fault (spec §7.1). A tenon with none of the three fields has none. */
+function haunchFault(b: Pick<Board, Dimension | 'angleCuts'>, t: RectTenon): boolean {
+  if (t.haunchFrom === undefined && t.haunchInset === undefined && t.haunchLength === undefined) return false;
+  const { haunchFrom: from, haunchInset: inset, haunchLength: len } = t;
+  if ((from !== 'min' && from !== 'max') || inset === undefined || len === undefined) return true;
+  if (!Number.isFinite(inset) || inset < 0 || !Number.isFinite(len) || len <= 0) return true;
+  if (len >= t.length) return true;
+  const w = sectionOf(b, t).width;
+  if ((from === 'min' ? w[0] : b.width - w[1]) - inset <= EPS) return true;
+  const planes = haunchHalfSpaces(b, t);
+  if (!planes) return false; // no tip: the `end` fault speaks
+  // The haunch's end plane (index 1) at the strip's four corners: each must lie inside the stock along the length.
+  const e = planes[1]!;
+  const ys = from === 'min' ? [inset, w[0]] : [w[1], b.width - inset];
+  const ts = sectionOf(b, t).thickness;
+  return ys.some((y) => ts.some((z) => {
+    const x = -(e.n[1] * y + e.n[2] * z + e.d) / e.n[0];
+    return !Number.isFinite(x) || x < -EPS || x > b.length + EPS;
+  }));
+}
+
+/**
+ * A haunched tenon's strip (spec §4.3, §7.2) as six half-spaces, `n·x + d ≥ 0` inside, in this order: the shoulder (the end's
+ * side), the haunch's end (the shoulder moved `haunchLength` toward the tip, parallel to it), the tenon's width face on
+ * `haunchFrom`'s side, the outer face (`haunchInset` in from the part's face on that side), the tenon's two thickness faces.
+ * Null without a haunch or on an end with no tip. The strip is the stock beside the tenon, so it is cut from the end's side
+ * body (already clipped by any end miter); the kerfs never reach it.
+ */
+export function haunchHalfSpaces(b: Pick<Board, Dimension | 'angleCuts'>, t: RectTenon): Plane[] | null {
+  if (!hasHaunch(t) || t.haunchInset === undefined || t.haunchLength === undefined) return null;
+  const sh = shoulderPlane(b, t);
+  if (!sh) return null;
+  const s = sectionOf(b, t);
+  const [w0, w1] = s.width;
+  const side: Plane[] = t.haunchFrom === 'min'
+    ? [{ n: [0, -1, 0], d: w0 }, { n: [0, 1, 0], d: -t.haunchInset }]
+    : [{ n: [0, 1, 0], d: -w1 }, { n: [0, -1, 0], d: b.width - t.haunchInset }];
+  const th = tenonHalfSpaces(b, t);
+  return [
+    { n: [-sh.n[0], -sh.n[1], -sh.n[2]], d: -sh.d },
+    { n: sh.n, d: sh.d + Math.abs(sh.n[0]) * t.haunchLength },
+    ...side, th[2]!, th[3]!,
+  ];
 }
 
 /**

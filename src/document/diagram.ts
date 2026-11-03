@@ -1,7 +1,7 @@
 import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
 import { holeInstances, tiltedHole, type Hole } from './holes';
 import { holeLine } from './holeText';
-import { mortisesOf } from './mortises';
+import { mortisesOf, mouthRing } from './mortises';
 import { cutEntry, slideToCut } from './holeFaults';
 import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
@@ -474,7 +474,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
     const view = ensure(m.face, m.from);
     const hi = DIMENSION_ORDER.indexOf(view.horizontal);
     const vi = DIMENSION_ORDER.indexOf(view.vertical);
-    (view.mortises ??= []).push({ id: m.id, poly: shape.mouth.map((p) => [p[hi]!, p[vi]!] as [number, number]) });
+    (view.mortises ??= []).push({ id: m.id, poly: mouthRing(shape).map((p) => [p[hi]!, p[vi]!] as [number, number]) });   // a stepped one's whole opening
   }
   // Curves (curves spec §5.2, ruling Q5): a curve opens its through face's min side when neither side exists — after
   // every hole has opened its entry view, so a hole's view takes the curve instead of a second view appearing.
