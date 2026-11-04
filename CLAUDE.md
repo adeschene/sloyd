@@ -35,7 +35,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
   tenons, fu 709, 710, 756; deployed 2026-11-03; earlier: `docs/rounds.md`). Rolling back to `e8ef893f` is free.
 - **Rollback:** the nearest refusing boundary is `c772d815` (`index-D1MZ1Ywc.js`, schema 37) — it refuses every project saved at 38;
   export first. Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-03):** the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
+- **MERGED, NOT DEPLOYED: splined miters** (fu 276 chunk 1, hidden splines; merge `4c1623f4`, **SCHEMA 39**: deploying makes `a2871fb1` refuse projects saved after; export first). Owed: SM-R1–R16 approval, copy review fu 777, by eye (selected-line colour, cherry).
+- **NEXT (2026-11-04):** deploy splined miters when the user says; then the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
 - **The deployed commit always trails `HEAD`** (docs-only commits are not unreleased work; some rounds ship byte-identical
   bundles): check what a later commit touches before reading `git log` as a pending release.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
