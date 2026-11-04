@@ -8150,3 +8150,25 @@ records. Inv 67 is new.
 - CLAUDE.md was at its ~60KB cap (60,009 bytes). Condensed detail of invs 33, 47, 48, 50, 59–67 (field names, the asymmetric cases,
   rulings' dates) moved to the full text, which already held it, but inv 68 still left it at 60,416 bytes, OVER the 60,000 line: the
   next round must trim before adding records. Residue fu 767–787 (copy review 777).
+
+## Through splines (fu 767, 770; 2026-11-04, branch `through-splines`, SCHEMA 40; merged, not deployed)
+
+- Picked by the user ("Through splines (fu 767)"), who skipped the design questions; at the first hand-over they ruled in a spline
+  material ("Add a spline material", fu 770) and, on refusing a rabbeted frame, "it seems like a splined picture frame should be possible",
+  so a through slot may open into a rectangular cut (G7). Two builder checks before approval executed §4 and §5.1 on the real modules and the
+  `splineFixtures` frame, box and scarf (four questions, C9–C12), then §4a and §6a (four more: C13 revised, C15, C16, and the `materialUses`
+  note); the second check also caught a stale `meets` bullet in §4.
+- Built subagent-driven, 10 code tasks. A through slot stores no run, so `slotPrism` computes it: the mouth is the whole face and the floor
+  is SHEARED along u so its corners land on the width faces (`throughShear`); the decider's one exemption is that corner's WIDTH zero-skin
+  check (the plan's wording skipped the whole corner; the spec governed, TS-R3). A rabbet is the one `meets` waiver, so the slot's wood is the
+  prism minus the region boxes (`throughSlotPieces`, in `miterSlotFaults.ts` to avoid a cycle through `stockChecks`). The spline's blank is the
+  own-frame union of the two sheared floors, rounded UP (cut oversize, trimmed flush), and is drawn as wood in each part's own group.
+- Reviews caught: the half meshes first drawn `DoubleSide` against the spec's void (C12; the ruling was reversed and the user kept the
+  void by eye); a no-density spline material that left its part's weight unsubtracted (the fill now comes off at the part's density);
+  and, in the final review, lines and snap corners drawn in the air of a rabbet (the stock's own face is no wood edge: regions are GROWN
+  past it), a 45° sliver segment, Buying packing the unrounded blank, and a stale picked material after its custom material was removed.
+- Browser check on a walnut-through-splined box and a rabbeted cherry frame, 12 PASS; the user approved the shade, the section void, the
+  rabbet lines and X-ray by eye. Test projects left in the dev profile. The dev module caveat for future checks: after long HMR a bare
+  `/src/store/store.ts` import is a different instance from the app's; import it with the `?t=` URL the app loaded.
+- CLAUDE.md was 60,730 bytes at the start; invs 61, 62, 67, 50, 24, 25 and the Versioning bullets condensed (full text already in
+  `docs/invariants.md`), ending at 59,977 bytes with inv 68 extended. Residue fu 788–800.

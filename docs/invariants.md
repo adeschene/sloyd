@@ -925,6 +925,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     converter gets them BEFORE `migrateDocument` (`designToDocument(…, { materials })`), or they become pine. Generate's
     schema stays byte-identical (built-in catalog, fixture-pinned); Refine's adds the project's ids (fu 322: a per-project
     grammar, compiled live 2026-10-14). The library and prices are browser state: undo reverts a project's copy only.
+    **`materialUses` counts a miter slot's spline `material`** (through splines, schema 40): a part's own slots, a definition's boards' and a
+    shape's (the slots are SHARED, inv 45), so a custom spline material is carried and never pruned while a slot names it, and a slot
+    naming an unknown id drops the key on load (judged as a part's material is).
     **Nominal names** (chunk 2) show only for a material whose catalog entry is `nominal` (pine; a custom solid with the
     switch), only on an EXACT section match (in a METRIC project: both sides read the same whole mm, fu 354 — a 38 × 89 mm part is a
     2×4; Buying and sheet nesting likewise fit a metric part when it READS no more than the stock at whole mm — `fitsStock`, one
@@ -2615,6 +2618,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
 
     **Rectangular tenons and mortises (inv 67):** a rect tenon's wood is weighed through the bodies (it is in them); a mortise is
     ignored, as holes are (an over-count of the pocket, about 0.1 in³ each on the stool; fu 715).
+
+    **Splines (inv 68, through splines):** a spline with NO stored `material` changes nothing (the slot is not subtracted, the spline not
+    added; exact for one material, so every existing splined project weighs as before). A JOINED slot whose pair stores a `material` takes
+    its wood off its own part and adds the spline at the spline material's density: each slot adds `vol · (ρ_spline − ρ_part)` to its OWN
+    part, by the slot's filled volume (`splineFills`: pairs whose `sa` stores a material only; a through slot's volume is its
+    `throughSlotPieces`, a stopped one's the prism), applied in the SAME visit as the part's core (`fillDelta`, so the cut list's total is
+    still exactly the sum of its groups). A spline material with NO density: the fill comes off at the PART's density, the project line and
+    Properties name the material (`not counting <material>`), the part's group prints its number with no partial mark (spline wood belongs to
+    the Splines rows, as an edging strip is its own piece), and the project total stays partial — never a silent undercount (TS-R9). An
+    unjoined or faulted slot is not subtracted (fu 794). A part whose own material has no density takes no delta.
 64. **`stretch.ts` `stretchPlan` is the ONE stretch decider** (parametric resize, "stretch"; spec
     `2026-10-28-sloyd-parametric-resize-design.md`), for both the panel's live preview and the store action (`stretchItems`): the two
     call it on the SAME three numbers (axis, size, line), so they cannot disagree. **Nothing is stored and there is no schema
@@ -3219,7 +3232,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       file (the gate; `docs/versioning.md`); a build without haunches would drop the haunch fields silently and the joint would still seat
       (both lost alike), which is why chunks 1 and 2 ship as ONE schema 38. Residue: fu 758–765.
 
-68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`); `miterSlots.ts` is its ONE home (the
+68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`; `through` and `material`, schema 40); `miterSlots.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the face frame and the prism), `miterSlotFaults.ts` `miterSlotFaults` its ONE fault
     decider (CONSERVATIVE), and `splines.ts` `splineJoints` the ONE recogniser of the SPLINE JOINT — the FOURTH exception to "holes are
     ignored" (inv 38) and the fourth kind of `partners` entry (inv 39 (d))** (fu 276 chunk 1, hidden splines; spec
@@ -3276,7 +3289,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       at once). **A faulted slot is still drawn** — as a faulted mortise is: its lines CLIPPED to the stock, in the ordinary edge colour,
       never red — **and joins nothing.**
     - **Geometry is hole-like** (invs 48, 50): `boardBodies` stays slot-free and convex, so contact, overlap, footprint and weight do not
-      change (inv 63: the slot is not subtracted and the spline not added; for one material that is exact). Lines (`miterSlotLines`;
+      change (inv 63: for a spline with no `material` the slot is not subtracted and the spline not added, which is exact for one material; a JOINED slot with a picked `material` is weighed through `splineFills`). Lines (`miterSlotLines`;
       inv 16): the mouth outline on the miter face (a real wood edge), the four wall edges and the floor outline, a faulted slot's each
       clipped to the stock (no line in air); the viewport draws them with the hole rims and mortise lines in BoardMesh's `featureLines`
       (split from the body edges, same segments), and in X-ray the SELECTED part's feature lines draw on top, its body edges still
@@ -3348,5 +3361,57 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       62); the planner refuses a leaning part, and a part leaned later keeps its slots (judged in the part frame, which a lean does not
       move). Hardware, labels and placed dimensions are unchanged; Generate never authors a slot and its schema is byte for byte the
       same (fu 322); Refine keeps slotted parts whole, so no slot reaches the model.
-    - Residue and the next chunks (through splines, keyed and dowelled miters, biscuits, a spline material, re-plan): follow-ups 680
-      (redefined), 767–787.
+    - **THROUGH slots and the spline material (schema 40; fu 767, 770; spec `2026-11-04-sloyd-through-splines-design.md` and its *Amended (build)*
+      TS-R1–R15).** A THROUGH slot is `{ id, end, through: true, insetFrom, inset, short, depth }`: it stores NO `stationFrom`, `station` or
+      `long` (so a width resize or an angle edit keeps it through) and runs the whole face along u, out through both of the part's WIDTH
+      faces; a stopped slot has no `through` key — never `false`, never `undefined`. `isThroughSlot` is the ONE predicate; `stoppedRun` the
+      narrowing helper that THROWS on a through slot (every caller is behind an `isThroughSlot` guard), so a missed site fails loudly.
+      **`slotPrism` is the ONE reader of a through slot's geometry**: its mouth the whole face, its floor the mouth moved `depth` along n and
+      SHEARED along u (`throughShear`, per end, so the floor corners land on the width faces); `slotHull` takes its wall-edge axis from
+      `floor[0] − mouth[0]` for every slot (TS-R2). **Its own fault rule, gated on the flag**: a floor corner ON a width face is the ONE
+      exemption from zero skin, and it skips only the WIDTH check of that corner (`floorBreaksBox`; the other four faces keep zero skin,
+      TS-R3); a RECTANGULAR cut region is the ONE exemption from `meets` (the slot opens into a rabbet, groove, dado or notch: G7), its wood
+      the prism minus every region (`throughSlotPieces`, in `miterSlotFaults.ts` beside the decider because `stockChecks` reaches
+      `miterSlots.ts`: TS-R1; `ConvexPiece`, `convexPiece`, `piecesMinusBox` in the leaf `hulls.ts`), judged by the whole-mouth test (`meets`
+      whenever no mouth is left in wood, an empty piece list included: TS-R4). A chamfer, bevel, edge profile, curve, band or bore still faults as
+      before. **PROHIBITION: do not widen inv 67's haunch exemption, or any existing fault rule, to let a through slot pass: the through rule
+      is gated on the flag, the width-face exemption is the WIDTH zero-skin clause only, and the region waiver is for rectangular cuts only.**
+      **PROHIBITION: never store a through slot's run (`station`, `long`) and never pair a through slot with a stopped one (C3).** A
+      through slot pairs only with a through slot (`splineJoints`' condition 0), both fault-free, faces and mouths coinciding as chunk 1's.
+      **Lines and snaps (inv 16):** a through slot's lines are clipped by every rectangular region box GROWN past each stock face it reaches
+      (`grownRegion`), so a rabbet's outer face (the stock's own face, air on both sides) is no wood edge, and a remainder whose free end lies in
+      the closed box is dropped (`segmentMinusBox`: the `HOLE_EPS·√2` sliver on a 45° segment: TS-R14); snap corners come from the drawn mouth
+      lines, the centre dropped inside a grown region (`inRegionClosed`); in no-hidden-line views the edges lying ON a width face (both endpoints on
+      the SAME face, TS-R5) draw so an exploded isometric shows the spline's end (C11). Caps subtract the prism, no cap fill (C12).
+      **The spline of a through pair** (`splineOf`): `long` × (`sa.depth + sb.depth`) × `short`, EXACT in the other two, and `long` is the
+      OWN-FRAME union of the two parts' sheared floors, `U + max(0, sa, sb) − min(0, sa, sb)` over the `throughShear`s (never world
+      corners; `throughSplineSpan` the unrounded number), **rounded UP to the grid** (C9: it is cut as a blank and trimmed flush, so it must
+      never be short; inv 18's "never round what is machined" does not bind a blank). The cut list's row adds `, trim flush` and prints the
+      blank never shorter than stored (rounded up at display precision: TS-R10); Buying packs a through piece at its rounded-up length, so
+      nesting and board feet buy the blank cut (TS-R13). **The spline is DRAWN as wood** (viewport only; `throughSplineHalves(flat)`): per
+      half, in each part's own group (so it explodes split at the joint, C4), each half the part's `throughSlotPieces` in board-local
+      coordinates, in the spline's material's flat colour, `FrontSide` so a section shows the kerf's void (TS-R11). In X-ray the selected part's halves draw full in the spline's colour and its neighbours' fade; a faulted or unpaired through slot is an empty kerf, lines only. The viewport computes the halves
+      once per document and only when some part has a through slot (inv 50: TS-R12).
+      **Spline the miters, Through** (`splinePlan`): the panel's `Slots` select (`Stopped` default, chunk 1 byte for byte, or `Through`):
+      one slot per side, Count and both stops hidden, Kerf and Depth as before; refuses unless both miter faces are whole and equal along u
+      (`splineThroughLengths`); a through slot's non-`meets` fault keeps `splineFault`'s sentence, `meets` names its kind
+      (`splineThroughMeets`: TS-R8); ONE undo entry, every refusal before `edit()`. A wider rail widened alone loses its corners (a through
+      mouth spans the whole face: TS-R7).
+      **The spline material (`MiterSlot.material?`, a material id, stopped and through alike):** present only when the user PICKED one
+      (`Same as the part` stores nothing and is chunk 1's behaviour byte for byte), on BOTH slots of a pair or neither (never a joint
+      condition: the joint is derived, not stored); picking an explicit species fixes it even when it equals a part's (C16). An unknown id
+      on load drops the KEY and keeps the slot (judged as a part's is). `splineOf` takes `sa.material ?? part a's`; a spline-only material is
+      listed, bought (C14) and weighed as itself; the panel resets a pick that leaves `catalogOf(doc).ids` (TS-R15). Both optional
+      keys are in `sameMiterSlot`'s and the signature's reads (absent is absent, never `undefined`; fu 800: the lists are not yet derived from `MITER_SLOT_FIELDS`). Loads: a through entry
+      carrying `station`, `long` or `stationFrom`, a `through` that is not `true`, or a stopped entry lacking any of the three is DROPPED
+      (`validateMiterSlots`); a through slot sorts first at its end (C13).
+    - **Every other reader sees a through slot** (each pinned by a through-slot test where it reads a stopped-only key): joinery, Repair and
+      a joined Refine refuse (C8); Refine keeps the part whole (`hasMiterSlots`); Stretch refuses a spanning part; box joints and dovetails
+      refuse the other end (C15); a resize or angle edit keeps the slot with a caused fault KEPT and noted; the cut list's slot line,
+      Properties (`miterSlotPropertiesLine`), the Plans key (`Through spline slot …`), the diagram's note, `miterSlotValues`,
+      `miterSlotSignature`, `copyMiterSlot`, `mirrorMiterSlot`, `lowerMiterSlots`, the planner's `agree` and `storedForm`, `finiteSlot`;
+      chunk 1's list of silent sites (spreads and generic reads: `links.ts`, `shapes.ts`, `treeEdit.ts`, `treeOps.ts`, `frames.ts`,
+      `document.ts`) re-walked with a through slot. Versioning 39→40 (`docs/versioning.md`): a 39 build would drop every through slot on
+      load and the next save writes the part without it.
+    - Residue and the next chunks (keyed and dowelled miters, biscuits, a glue clearance, re-plan, through into a profile): follow-ups 680
+      (redefined), 768–800 (767 and 770 closed 2026-11-04).

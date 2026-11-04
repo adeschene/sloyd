@@ -451,7 +451,7 @@ src/
 │   │                     dimension, re-sorted), MiterSlotFault (the kinds; the decider is miterSlotFaults.ts); the face and the prism: slotMiter (the usable end
 │   │                     miter: endCutOf's one miter, single slope, face 'length', miterFields non-null), slotFace (THE face frame: o, u, v, n, U × V; exact
 │   │                     orthogonality, u not normalised on a frame miter), slotPrism (mouth and floor; a THROUGH slot's mouth the whole face, its floor sheared along u onto the width faces), slotHull (its wall-edge axis floor[0] − mouth[0]), slotPlanes (sectionCaps' half-spaces, PRISM_EPS),
-│   │                     slotStockPlanes (private; duplicates mortises' stockPlanes, fu 785), miterSlotLines (mouth, walls, floor; a faulted slot's clipped to the stock; a THROUGH slot's also minus every rectangular region box, passed in by the caller, `stockChecks` being unimportable here, each GROWN past the stock faces it reaches, `grownRegion`, so only a region face interior to the stock is a wood edge; a sliver within HOLE_EPS of a box is dropped), grownRegion / inRegionClosed (snapPoints.ts' through-slot centre test), miterSlotSignature (a cache key's tail, ''
+│   │                     slotStockPlanes (private; duplicates mortises' stockPlanes, fu 785), segmentMinusBox (private; a segment minus a closed region box, dropping a remainder within HOLE_EPS of the box: the 45° sliver, TS-R14), miterSlotLines (mouth, walls, floor; a faulted slot's clipped to the stock; a THROUGH slot's also minus every rectangular region box, passed in by the caller, `stockChecks` being unimportable here, each GROWN past the stock faces it reaches, `grownRegion`, so only a region face interior to the stock is a wood edge; a sliver within HOLE_EPS of a box is dropped), grownRegion / inRegionClosed (snapPoints.ts' through-slot centre test), miterSlotSignature (a cache key's tail, ''
 │   │                     slot-free); miterSlots.test.ts, miterSlots.frame / .mirror / .lines tests, treeEdit.miterSlots.test.ts, store.miterSlots.test.ts
 │   ├── miterSlotFaults.ts THE miter slot fault decider (inv 68), apart from miterSlots.ts (it reads mortises, holes and the joint zones,
 │   │                     which reach frames.ts, which imports miterSlots.ts): miterSlotFaults (CONSERVATIVE, every plane at HOLE_EPS: size, no-miter, off-face,
@@ -474,7 +474,7 @@ src/
 │   │                     at 1e-9, C14, the link post-condition, then the recogniser ASSERTION), applySplines (writeBackParts, keepWorld); splines.plan /
 │   │                     .joints tests, store.splines.test.ts
 │   ├── splineText.ts     THE splined-miter words (→ units): slotFaultSentence (the edit refusal), miterSlotLine(b, s, units, bandTypes) (the bench line:
-│   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), slotFaultNote
+│   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), miterSlotPropertiesLine (Properties' Miter slots list: a through slot `Through slot <kerf>, <depth> deep`, a picked material named, `— check:` as miterSlotLine), slotFaultNote
 │   │                     (the checks' `slot-fault`, `slot k of n` on a many-slot end, fu 779), the planner's refusals and success notes (splinedThroughNote), the panel's labels, the Splines
 │   │                     block's heading and row (splineRowLine; a through row adds `, trim flush`), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText)
 │   ├── splineFixtures.ts TEST-ONLY (never import it from a module): stile / rail / frameParts (a 4-part 45° frame), boxParts (a case-mitered box),
@@ -770,7 +770,7 @@ src/
 │                         grain locked, largest size opened first) and grainFootprint
 │   ├── materials.ts      custom materials (inv 49): validateCustomMaterial(s), mintMaterialId, MaterialCatalog —
 │   │                     catalogOf(doc) (built-ins + doc.materials, memoised on the array) / builtInCatalog; materialUses (band
-│   │                     types' solid materials included, inv 54),
+│   │                     types' solid materials included, inv 54; a miter slot's spline `material` too, on a part, a definition's board and a shape: through splines, inv 49),
 │   │                     pruneMaterials, upsertMaterials (same object when unchanged), pickerLibrary (one label per picker)
 │   ├── align.ts          align and space evenly (align spec): AlignItem, alignDeltas (to the item selected first), distributeDeltas
 │   │                     (equal gaps, outer two fixed, inner placed from the first), itemExtents (partsBounds, leaned); alignText.ts the copy
@@ -807,7 +807,7 @@ src/
 │   ├── labels.ts         THE part-label home (part labels): LABEL_STOCKS (Avery 5160/5163, L7160/L7163, exact geometry), defaultStock,
 │   │                     stockCells, cellBox, labelsOf (one PartLabel per piece, from buildCutList), pagesOf (startAt) (→ units)
 │   ├── weight.ts         THE weight home (inv 63): woodVolume (boardBodies volumes, memoised on PartGeometry), stripVolume, coreWeight,
-│   │                     stripWeight, weightOf / selectionWeight (WeightSummary); numbers only (no → units)
+│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; no density: off at the part's density, the material named in `missing`; inv 63), weightOf / selectionWeight (WeightSummary); numbers only (no → units)
 │   ├── purchase.ts       (by the piece: the cheapest of a plan per preferred opener when priced, fu 269) ShopSettings + defaultShop/validateShop (browser-level prices; built-in AND custom-shaped ids
 │   │                     validated by kind; a top-level `extra` folded back on read); buildPurchase: the cut
 │                         list's Buying section (bd ft × waste, packed boards swapped down to the cheapest size
@@ -1033,7 +1033,7 @@ src/
 │                     and its twin the same stored part; evidence rule); joints/fixtures/ = damaged docs made by the buggy 4a340f7
 ├── useGenerations.ts, useJoinery.ts, useRefine.ts, useRepair.ts   write only via createProject(…, {activate:false}) (inv 36); they sit beside App.tsx, not in
 │                     generate/, because they own React state and storage writes (moved from CLAUDE.md's layer order, 2026-10-30)
-├── viewport/         NO unit tests by design. Viewport (its StretchGuide: the stretch line's translucent plane, inv 64 — no raycast, no depth
+├── viewport/         NO unit tests by design. Viewport (its `splineHalves` memo: `throughSplineHalves(flatDocument(doc))` once per document and only when some part has a through slot, TS-R12; BoardMesh draws each half in the spline's flat colour, `FrontSide` so a section shows the kerf's void, TS-R11; its StretchGuide: the stretch line's translucent plane, inv 64 — no raycast, no depth
 │                     write, no clipping plane), BoardMesh (inv 21), MoveTool +
 │                     moveCandidates, TapeTool, Gizmo (invs 3, 10, 42; dragTarget rounds a leaning part's DELTA, the handle at partBounds' centre, inv 57) + gizmoPatch.ts (the flip fix and size ceiling, tested), GuideMarkers, GuideLines (construction lines), LiveDims + liveDims.ts (fu 258: the selection's overall world size on its box, live; `liveBox` = `partsBounds` over the covered world parts, hidden ones counted; `sideFor` pushes each line to the camera's side, OUTWARD from the piece on an axis the view is square-on to; an edge-on axis is skipped; mounted under `showSizes && tool === 'select' && explode === 0 && !clean`; the pure helper is tested), dimDraw.ts (the ONE home of the dimension drawing contract — `COMMON`, `LABEL_Z`, `TICK`, `tokenColor` — shared by PlacedDims and LiveDims), PlacedDims (inv 65: placed dimensions in the viewport — segment A to A′, dashed leg, ticks, a drei `Html` label, `--dim-placed`; mounted under `explode === 0 && !clean`, no raycast, not a snap source, skips detached and hidden-part dimensions; hover from the list; labels at `zIndexRange` `LABEL_Z = [1, 0]`, never drei's default, which drew them over the Plans sheet and every dialog),
 │                     GuidePicker (fu 591: the Select tool's guide click, below), projector.ts (`projectorFor`, `ndcDepth`: the ONE
