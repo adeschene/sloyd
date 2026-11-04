@@ -442,3 +442,31 @@ describe('miterSlots: SHARED (splined miters spec §3 "Links", inv 45)', () => {
     }
   });
 });
+
+describe('a through slot and a slot material through links (through splines Task 2)', () => {
+  const stopped = { id: 'k1', end: 'min', stationFrom: 'min', station: 0.5, long: 2, insetFrom: 'min', inset: 0.375, short: 0.125, depth: 0.25 } as const;
+  const through = { id: 'k1', end: 'min', through: true, insetFrom: 'min', inset: 0.375, short: 0.125, depth: 0.25, material: 'ash1' } as const;
+  const user = { id: 'u', name: 'U', position: [0, 0, 0] as [number, number, number], rotation: 0 as const, shape: 's1' };
+  it('sameShared reads a through slot and a stopped slot of equal shared numbers as DIFFERENT', () => {
+    const { material: _m, ...bare } = through;
+    expect(sameShared(leg({ miterSlots: [bare] }), leg({ miterSlots: [{ ...stopped }] }))).toBe(false);
+    expect(sameShared(leg({ miterSlots: [through] }), leg({ miterSlots: [{ ...through }] }))).toBe(true);
+  });
+  it('sameShared reads a material and none as DIFFERENT, and two materials as different', () => {
+    const { material: _m, ...bare } = through;
+    expect(sameShared(leg({ miterSlots: [through] }), leg({ miterSlots: [bare] }))).toBe(false);
+    expect(sameShared(leg({ miterSlots: [through] }), leg({ miterSlots: [{ ...through, material: 'pine' }] }))).toBe(false);
+  });
+  it('sharedOf, sharedPatch, Link and resolveBoard carry through and material, never the same objects', () => {
+    const a = leg({ id: 'a', miterSlots: [through] });
+    expect(sharedOf(a).miterSlots).toEqual([through]);
+    expect(sharedOf(a).miterSlots![0]).not.toBe(through);
+    expect(sharedPatch({ miterSlots: [through] }).miterSlots).toEqual([through]);
+    const plan = ok(linkPlan([a, leg({ id: 'b' })], ['a', 'b']));
+    const shape = { id: 's1', ...sharedOf(plan.source) } as Shape;
+    const r = resolveBoard(new Map([['s1', shape]]), user)!;
+    expect(r.miterSlots).toEqual([through]);
+    expect(r.miterSlots![0]).not.toBe(shape.miterSlots![0]);
+    expect('stationFrom' in r.miterSlots![0]!).toBe(false);
+  });
+});

@@ -11,7 +11,7 @@ Ordered by what I would actually do first.
 
 Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first); record-only 495 (494 closed 2026-11-02). Dovetails: 504, 507 and 510 (ask first), 514, 515; record-only 513 (505, 506, 508, 509 closed 2026-11-02). Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 659 (copy review owed; 664 closed 2026-11-02); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (deployed 2026-11-02, `aa83f752`): 665, 666, 667 (all feature-sized; ask first), 668 (ask first); record-only 670 (669, 671 closed 2026-11-02). Latent fixes (2026-11-02): 672 (ask first). Aprons (fu 480, deployed 2026-11-02): 676–678, 682, 696 (ask first), 688, 691, 692, 694, 697, 702, 703, 704 and 705 (ask first), 706; record-only 683–687, 689, 690, 693, 698, 701 (674, 675, 679, 680 are feature-sized; 673 closed 2026-11-02 for plumb tenoned aprons; 682 narrowed to dowelled aprons; 695, 699, 700 closed). Hand-placed tenons (fu 712, 735, deployed 2026-11-03 `c772d815`; both closed 2026-11-03): 738, 739, 740 (ask first); record-only 741–748 (737, 749 closed 2026-11-03). Haunched tenons (fu 709, chunk 2, deployed 2026-11-03 `e8ef893f`): 758, 759, 760 (all feature-sized; ask first), 756 (copy review, closed and deployed 2026-11-03 `a2871fb1`), record-only 756a; record-only 761 (mesh half, until seen), 762, 763, 764, 765 (hygiene), 766 (pre-existing). Apron tenons (fu 673, deployed 2026-11-02): 708, 719, 736 (ask first; 735 closed 2026-11-03), 723–725, 734, 726–729 (hygiene); record-only 715, 720, 730–733 (707, 710, 711, 713, 714, 717, 718, 721 (narrowed 2026-11-03), 722 are feature-sized; 709 closed 2026-11-03 for square haunches; 712 and 735 closed 2026-11-03; 716 closed). Splined miters (fu 276 chunk 1, hidden splines; branch `splined-miters`, schema 39, NOT deployed): 777 (copy review, closed 2026-11-04), 778 and 786 (ask first), 780 and 781 (record-only; ask first); record-only 782–785 (779 and 787 closed 2026-11-04) (767–776 are feature-sized; 680 redefined).
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first); record-only 495 (494 closed 2026-11-02). Dovetails: 504, 507 and 510 (ask first), 514, 515; record-only 513 (505, 506, 508, 509 closed 2026-11-02). Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 659 (copy review owed; 664 closed 2026-11-02); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (deployed 2026-11-02, `aa83f752`): 665, 666, 667 (all feature-sized; ask first), 668 (ask first); record-only 670 (669, 671 closed 2026-11-02). Latent fixes (2026-11-02): 672 (ask first). Aprons (fu 480, deployed 2026-11-02): 676–678, 682, 696 (ask first), 688, 691, 692, 694, 697, 702, 703, 704 and 705 (ask first), 706; record-only 683–687, 689, 690, 693, 698, 701 (674, 675, 679, 680 are feature-sized; 673 closed 2026-11-02 for plumb tenoned aprons; 682 narrowed to dowelled aprons; 695, 699, 700 closed). Hand-placed tenons (fu 712, 735, deployed 2026-11-03 `c772d815`; both closed 2026-11-03): 738, 739, 740 (ask first); record-only 741–748 (737, 749 closed 2026-11-03). Haunched tenons (fu 709, chunk 2, deployed 2026-11-03 `e8ef893f`): 758, 759, 760 (all feature-sized; ask first), 756 (copy review, closed and deployed 2026-11-03 `a2871fb1`), record-only 756a; record-only 761 (mesh half, until seen), 762, 763, 764, 765 (hygiene), 766 (pre-existing). Apron tenons (fu 673, deployed 2026-11-02): 708, 719, 736 (ask first; 735 closed 2026-11-03), 723–725, 734, 726–729 (hygiene); record-only 715, 720, 730–733 (707, 710, 711, 713, 714, 717, 718, 721 (narrowed 2026-11-03), 722 are feature-sized; 709 closed 2026-11-03 for square haunches; 712 and 735 closed 2026-11-03; 716 closed). Splined miters (fu 276 chunk 1, hidden splines; branch `splined-miters`, schema 39, NOT deployed): 777 (copy review, closed 2026-11-04), 778 and 786 (ask first), 780 and 781 (record-only; ask first); record-only 782–785 (779 and 787 closed 2026-11-04) (768, 769, 771–776 are feature-sized; 680 redefined; 767 and 770 closed 2026-11-04). Through splines (fu 767, 770; branch `through-splines`, schema 40, MERGED 2026-11-04): 789 (copy review, for the user), 788, 790–794 and 796 (ask first), 795, 797, 798 and 799 (record-only); 800 (hygiene; record-only).
 
 ## Open by decision (index)
 
@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Owed to the user, not code:** by eye — splined miters (`docs/browser-verification-splined-miters.md`'s by-eye list — the selected-line colour on every wood, cherry; its copy review fu 777 closed 2026-11-04, with 778 and 786 still open; the spec's *Amended (build)* block SM-R1–SM-R17 awaits approval; DEPLOYED 2026-11-04, `11f12c95`); through, wedged and haunched tenons (the by-eye lists of `docs/browser-verification-through-tenons.md` and `docs/browser-verification-haunched-tenons.md`; deployed 2026-11-03, `a2871fb1`; copy review fu 756 done); hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list; the browser run passed 9/9 and 737 closed, 2026-11-03); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
+- **Owed to the user, not code:** by eye — splined miters (`docs/browser-verification-splined-miters.md`'s by-eye list — the selected-line colour on every wood, cherry; its copy review fu 777 closed 2026-11-04, with 778 and 786 still open; the spec's *Amended (build)* block SM-R1–SM-R17 awaits approval; DEPLOYED 2026-11-04, `11f12c95`); through splines (`docs/browser-verification-through-splines.md`; the by-eye items approved 2026-11-04; its copy review fu 789 open); through, wedged and haunched tenons (the by-eye lists of `docs/browser-verification-through-tenons.md` and `docs/browser-verification-haunched-tenons.md`; deployed 2026-11-03, `a2871fb1`; copy review fu 756 done); hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list; the browser run passed 9/9 and 737 closed, 2026-11-03); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
   (Brave, metric), 402(2), joint callouts; joint callouts' corner tags (638); lipped fronts by eye (644); uneven corners' Plans tags (654, deferred to the user's Plans refining session); joints on featured parts' copy review (659); apron tenons' by-eye items (`docs/browser-verification-apron-tenons.md`); hardware links' Plans table, a real print (`docs/browser-verification-hardware-links.md`; latent fixes shared its CSS with the cut list's, so the same print covers `docs/browser-verification-latent-fixes.md`); paid runs 172, 177. 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
@@ -37,7 +37,7 @@ Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-lin
 
 - **Feature-sized (need a spec):** 265 (schema bump; 253 closed 2026-10-31, shipped as placed dimensions, schema 33); 257, 268, 270, 271, 274; 405, 407 (hardware); 665–667 (hardware links; ask first); angle cuts
   275, 276 (narrowed 2026-11-03: hidden splines done, schema 39, deployed 2026-11-04 `11f12c95`), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480 (closed 2026-11-02 for dowelled plumb aprons, merged `99e4c3c4`), 481; aprons 674, 675, 679, 680 (ask first; 673 closed 2026-11-02 for plumb tenoned aprons, merged `5e5d88f7`, deployed); apron tenons 707, 710, 711, 713, 714, 717, 718, 721 (narrowed 2026-11-03), 722 (ask first; 709 closed 2026-11-03 for square haunches, deployed `e8ef893f`; 712 closed 2026-11-03, deployed `c772d815`); hand-placed tenons 738, 739, 740 (ask first); round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
-  through and wedged tenons (fu 710 narrowed 2026-11-03: through + kerfs done; flare 750, wedges as parts 751, grain note 752, fox wedging 753, through round tenon 754, Add apron Through 755; copy review 756; hygiene 757; fu 714 widened again by haunches; haunched tenons (chunk 2): sloped haunches 758, panel-groove haunch 759, thickness-side haunch 760 (all ask first), partial run-out line 761, snaps 762, apronHaunchAngle test 763, Level the ends end-face 764, hygiene 765, copy review 756 widened); dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 38 now: 37 went to apron tenons; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first); splined miters (fu 276 chunk 1): through splines 767, keyed miters 768, dowelled miters 680 (redefined: a tilted entering bore), biscuits 769, a spline material 770, Spline the miters again 771, an across offset 772, splines as solids 773, Generate 774, joinery choosing a spline 775, compound and offset miters 776 (all ask first).
+  through and wedged tenons (fu 710 narrowed 2026-11-03: through + kerfs done; flare 750, wedges as parts 751, grain note 752, fox wedging 753, through round tenon 754, Add apron Through 755; copy review 756; hygiene 757; fu 714 widened again by haunches; haunched tenons (chunk 2): sloped haunches 758, panel-groove haunch 759, thickness-side haunch 760 (all ask first), partial run-out line 761, snaps 762, apronHaunchAngle test 763, Level the ends end-face 764, hygiene 765, copy review 756 widened); dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 38 now: 37 went to apron tenons; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first); splined miters (fu 276 chunk 1): keyed miters 768, dowelled miters 680 (redefined: a tilted entering bore), biscuits 769, Spline the miters again 771, an across offset 772, splines as solids 773 (widened: section cap fill 796), Generate 774, joinery choosing a spline 775, compound and offset miters 776 (all ask first); through splines (fu 767, 770 closed 2026-11-04): glue clearance 788, a through slot into a chamfer or profile or band 790, the kerf's outline on a rabbet's faces 791, changing a spline's material in place 792, stopped ↔ through 793, weighing an unjoined slot 794, section cap fill and Plans fill 796, a double through spline 798 (all ask first).
 
 By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial), Lipped fronts (fu 644), Uneven corners (fu 654, the Plans half only, deferred to a Plans refining session), Hardware links (a Plans print).
 
@@ -9964,6 +9964,7 @@ both ends inside the face). The table-saw box spline runs out through both edges
 drawn as WOOD at the edges (v1 draws no spline, C2) and the cut list's piece trimmed flush. A `through` flag on `MiterSlot` (a schema bump)
 with its own fault rule — its own rule, never a widening of inv 67's haunch exemption. Chunk 2's natural first job.
 **Status:** open (feature-sized; ask first).
+**Status:** CLOSED 2026-11-04 (branch `through-splines`, commits `b7444ede..3f29cd16`, SCHEMA 40; merged, not yet deployed; spec `2026-11-04-sloyd-through-splines-design.md`, its *Amended (build)* TS-R1–R15 APPROVED 2026-11-04): `MiterSlot.through?: true` (no stored run; `slotPrism` the one reader), its own fault rule (a floor corner on a width face is the one zero-skin exemption; a rectangular cut region the one `meets` waiver, so a rabbeted picture frame splines), the through spline joint (both through or neither), the spline drawn as wood in the viewport (`throughSplineHalves`) and its blank, trimmed flush, on the cut list and in Buying; inv 68 extended. Residue fu 788–800.
 
 **768. Keyed miters (spec §2, §10).** Kerfs sawn across the ASSEMBLED corner's outside, keys glued in and trimmed flush. The kerf crosses both
 parts from the outside edge, so the geometry is not a slot in one face: a new stored form, and the joint read off two parts' kerfs.
@@ -9978,6 +9979,7 @@ clearance, and weight is unchanged (the slot not subtracted, the spline not adde
 material field (stored on the slot pair? on the joint?), the spline weighed at its own density with the slot's wood subtracted, and a
 clearance that makes the slot wider than the spline.
 **Status:** open (feature; ask first).
+**Status:** CLOSED 2026-11-04 for the material and its weight (branch `through-splines`, commits `b7444ede..3f29cd16`, SCHEMA 40, with fu 767): `MiterSlot.material?` on BOTH slots of a pair (or neither), picked in Spline the miters (`Same as the part` stores nothing), listed, bought and weighed as that material (`materialUses` counts it, inv 49; a joined slot's wood comes off its part and the spline is weighed at its own density, inv 63; no density: the fill comes off at the part's density and the project total names the material). Still open: the glue clearance, fu 788; changing it in place, fu 792; weighing an unjoined slot, fu 794.
 
 **771. Spline the miters again (spec §2, C5).** A resize or an angle edit keeps the slots' numbers and a caused fault is KEPT and noted; the
 action refuses an end that already has slots (`splineAlready`: remove its slots first). A re-plan over existing slots (Fit again's
@@ -9992,6 +9994,7 @@ pattern, the stretcher and apron precedents) would replace them in one undo entr
 floor in the edge set; no cavity in the mesh) and no spline solid anywhere. X-ray could show the spline as wood (it is hidden inside the
 joint by definition), and the slot could be cut out of the mesh as a mortise's tunnel is. The browser check judges the lines by eye.
 **Status:** open (feature; ask first).
+**Status:** NARROWED 2026-11-04 (through splines, branch `through-splines`): a THROUGH spline is drawn as wood in the viewport and in X-ray (per half, in each part's group, flat colour; a section shows the kerf's void, C12); a stopped spline stays hidden, and the cavity in the mesh, the section cap fill and the Plans fill are still open (widened: fu 796).
 
 **774. Generate authoring splines (spec §2, §10; fu 322).** Generate and Refine never author a slot; the design schema is byte for byte the
 same, and Refine keeps every slotted part whole so no slot reaches the model. Any `DESIGN_SCHEMA` change is its own round (fu 322).
@@ -10068,6 +10071,7 @@ there lands on the slot's open mouth plane, not on wood.
 `miterSlotInStock` without the document's `bandTypes`. Harmless today: `miterSlotInStock` reads only `off-face`, `breaks-out` and `no-miter`,
 and band types change only `meets`. Pass them anyway if `miterSlotInStock` ever reads `meets`.
 **Status:** open (record-only; latent).
+**Widened 2026-11-04 (through splines final review):** `snapPoints.ts` judges a slot clean without `bandTypes` while `holeDrawing` passes them (pre-existing), and this round's change makes it reach a THROUGH slot's snap corners (taken from the drawn mouth lines). Same remedy: pass the band types through.
 
 **784. The no-miter stand-in may refuse a rare non-corner (Task 7 review).** `miterCorners` reaches the compound/offset refusals through a
 stand-in face overlap for an end with no usable miter (two parts' bounds overlapping on two axes). A part whose compound or offset end
@@ -10103,3 +10107,89 @@ therefore seen only in the checks. Add the note through the decider (`miterSlotF
 with `mortiseLine`); Properties' Miter slots list, the cut list's setup line and the part diagram's slot note all use it. A fault-free
 slot's line is unchanged. Pinned on a frame resized through the store (`SplineMiters.test.tsx`); browser check 9 updated.
 
+## From the through splines round (fu 767, 770) — 2026-11-04
+
+Built on branch `through-splines` (spec `docs/superpowers/specs/2026-11-04-sloyd-through-splines-design.md`, commits `b7444ede..3f29cd16`,
+SCHEMA 40; inv 68 extended, invs 63 and 49 widened); merged 2026-11-04. 788–798 features and decisions the build leaves for later (spec §9);
+789 the copy review (take FIRST); 799–800 the task reviews' deferred minors and the final review's record, grouped.
+
+**788. A glue clearance (spec §9; fu 770's other half).** A spline sits in a slot exactly as wide as itself (kerf = spline thickness), so
+there is no room for glue. A clearance field would make the slot wider than the spline, and the blank, the weight and the Splines row would
+read the thinner of the two.
+**Status:** open (feature; ask first).
+
+**789. Through splines copy review (for the user; take FIRST).** Every new string is the builder's call, all in `splineText.ts` (its ONE
+home) unless noted: (1) **the panel** — `SPLINE_FIELD_SLOTS` (`Slots`) with `Stopped` / `Through`, `SPLINE_FIELD_MATERIAL` (`Spline`) with
+`Same as the part` and the catalog's labels (`panels/SplineMiters.tsx`); (2) **the success note** `splinedThroughNote`
+(`Splined N corners with through splines`); (3) **the refusals** — `splineThroughLengths` (`<A>'s and <B>'s miters are different lengths, so
+a through spline would stop inside one of them — use stopped slots.`), `splineThroughMeets` (`The through slot in <the miter> would run
+into a <cut|hole|joint|edge profile|band> — a through slot runs the whole miter, so use stopped slots or remove the <kind>.`, or the
+kind-less `another cut, hole or joint` form; the noun `cut` also covers a curve: Task 7 minor), `SPLINE_MATERIAL_UNKNOWN` (a guard,
+unreachable from the panel), and a non-`meets` through fault keeping chunk 1's `splineFault` sentence (TS-R8); (4) **the bench
+lines** — the cut list's setup line and the part diagram's note, `Through spline slot <kerf>, <depth> deep, in the miter at <Part>'s length
+<end> end`; Properties' list, `Through slot <kerf>, <depth> deep` and its `, <material> spline` tail (`miterSlotPropertiesLine`); the
+checks' note, `<Part>'s through spline slot … in the miter at the length <end> end <phrase>.` (`slotFaultNote`); (5) **the Splines row**
+(`splineRowLine`) — a through row adds `, trim flush`, its blank printed never shorter than stored (TS-R10); Buying's `<material> — <t>
+splines` line (`splineStockLabel`) for a picked material; (6) **the Plans key** (`miterSlotKeyText`) — `Through spline slot <kerf>, <depth>
+deep`, which does not name the picked material (Task 9 minor). Drafts for each are in spec §6 and the build's tests.
+**Status:** open (for the user; with the by-eye items, none owed).
+
+**790. A through slot running into a chamfer, bevel, edge profile or band (spec §2, §9, C6).** Each is still refused (`off-face`,
+`breaks-out` or `meets`); only a RECTANGULAR cut may be run through (TS-R4, R14). A frame with a moulded or chamfered edge is the next
+case to bite: its slot's wood is a convex piece minus a non-box region, and the lines and snaps need the same "air" treatment as a rabbet.
+**Status:** open (feature; ask first).
+
+**791. The kerf's outline on a rabbet's faces as drawn lines (spec §4a, §9).** A through slot opens into a rectangular cut; the kerf's
+outline on the rabbet's own faces is not a drawn line (the mouth, floor and walls are clipped by the grown regions, TS-R14), so the Plans
+sheet shows no kerf where it meets a rabbet. Needs the outline of the slot against each region face.
+**Status:** open (feature; ask first).
+
+**792. Changing a spline's material in place (spec §2, §9).** Today: Remove the slots, then Spline the miters again. A Properties select on
+one slot would break the pair's both-or-neither rule unless it wrote both halves in one edit (a joint-level action, not a part's).
+**Status:** open (feature; ask first).
+
+**793. Converting a slot between stopped and through (spec §9).** Today: Remove, then Spline again. A through slot stores no run and a
+stopped one stores three numbers, so a conversion is a re-plan of both halves of a pair (C3: a through slot never pairs with a stopped one).
+**Status:** open (feature; ask first).
+
+**794. Weighing an unjoined slot as removed wood (spec §9; inv 63).** A JOINED slot's wood comes off its part; an unjoined or faulted one is
+an empty kerf that weighs as the full part (the pocket is ignored as a hole is, inv 50). Real wood is gone, about one kerf of volume per
+slot.
+**Status:** open (ask first).
+
+**795. A skin rule between a through slot and a rectangular region, and the sub-`VOL_EPS` sliver (spec §10 C15; Task 4 review).** A sliver
+of wood between the kerf and a rabbet is allowed (it sits behind the glass). A piece whose volume is under `VOL_EPS` is DROPPED from
+`throughSlotPieces`, so a sliver-thin through slot reads CONSERVATIVELY as `meets` (undocumented in the decider's comment; the whole-mouth
+area threshold `EPS·(U + short)` is unexplained there too). A wall rule per region face is the alternative.
+**Status:** open (record-only until seen).
+
+**796. The spline as a fill in section caps and on the Plans sheet (spec §9; fu 773 widened).** A section through a through spline shows the
+kerf's void (C12, TS-R11, kept by the user's eye); the cap fill and the Plans sheet's fill (hatched, in the spline's material) are
+fu 773's, widened.
+**Status:** open (feature; ask first).
+
+**797. Doubled edge-on strokes of a through slot's drawing segments (Task 5 review; spec R2).** A through slot's drawing segments bypass
+`outline`'s edge-on collapse, so a face seen exactly edge-on can draw two strokes for one line. Not seen on the Plans sheet.
+**Status:** open (record-only until seen).
+
+**798. A double through spline (spec §10 C7).** Count is 1 for a through slot; two through slots on one face are two parallel kerfs, a
+double spline, which the planner never makes and the recogniser would take pair by pair. Rare.
+**Status:** open (feature; ask first).
+
+**799. A rabbeted picture frame's one undo is not pinned at the store level (Task 7 review).** The browser check confirmed one undo entry
+(check 7 on the box, check 8 on the frame); `store.splines.test.ts` pins it on the box only.
+**Status:** open (record-only; small).
+
+**800. Through splines hygiene (task and final reviews; record-only).** From the ledger: `sameMiterSlot` reads `BASE_KEYS` and
+`OPTIONAL_KEYS` lists, not a list derived from `MITER_SLOT_FIELDS` (inv 40's letter); `miterSlotValues` writes the literal `undefined` for a
+through slot's absent stopped keys; `validateMiterSlots(raw, known = BUILT_IN_MATERIAL_IDS)`'s default is unused (make it required);
+`materials.test.ts` fixtures cast `as never`; a slot whose `depth` is at most 1e-9 loses its hull edge (TS-R2); `frame.test.ts` (about 253)
+is near-tautological and `through.test.ts` (about 446) duplicates one; `convexPiece`'s SAT tolerance is an absolute 1e-12 (check a 96" part's
+through slot); `stockChecks` runs twice per through-slot fault call, and `BoardMesh` recomputes `stockChecks(board).regions` per slot (hoist,
+only when a slot is through; inv 50); the per-kind fixtures are narrow (no break-out on a frame or scarf sheared floor); the material is
+resolved twice (`splineOf`, `throughSplineHalves`) and `splineJoints` is recomputed by the halves and the fills (share one); `splines.ts` has a
+duplicated push helper; the unrounded-span float literal pin is brittle; `cutlist.splines.test.ts` (about 105) asserts its own arithmetic;
+`catalogOf` is rebuilt per slot in `MiterSlotsPart`; the halves' hulls rebuild per document edit for a part that has halves; X-ray's faded
+halves can show sort artefacts (by eye, none seen); `inRegionClosed` drops a mouth centre lying on a region's interior face (withholds a
+snap only); `fillDelta`'s no-density case is judged by the project line, not a group mark (TS-R9).
+**Status:** open (hygiene; record-only).

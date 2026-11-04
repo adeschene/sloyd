@@ -439,7 +439,7 @@ describe('partFeatures: the stepped mortise key line reads the world (copy revie
 });
 
 describe('partFeatures: a spline slot (splined miters spec §5)', () => {
-  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null] };
+  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null };
   const splined = () => {
     const doc = { ...createDocument('F'), boards: frameParts() };
     const p = splinePlan(doc, FRAME, AUTO);
@@ -452,7 +452,7 @@ describe('partFeatures: a spline slot (splined miters spec §5)', () => {
     for (const b of doc.boards) {
       const fs = partFeatures(b, IMPERIAL).filter((f) => f.text.startsWith('Spline slot'));
       expect(fs.map((f) => f.key)).toEqual(b.miterSlots!.map((s) => featureTag(b.id, 'slot', s.id)));
-      for (const [i, f] of fs.entries()) expect(f.text).toBe(`Spline slot ${formatLength(b.miterSlots![i]!.long, IMPERIAL)} × 1/8", 3/8" deep`);
+      for (const [i, f] of fs.entries()) expect(f.text).toBe(`Spline slot ${formatLength(b.miterSlots![i]!.long!, IMPERIAL)} × 1/8", 3/8" deep`);
     }
   });
 
@@ -465,7 +465,7 @@ describe('partFeatures: a spline slot (splined miters spec §5)', () => {
     const bad = { ...b, miterSlots: [{ ...b.miterSlots![0]!, depth: 5 }, ...b.miterSlots!.slice(1)] };
     expect(miterSlotFaults(bad, bad.miterSlots[0]!).length).toBeGreaterThan(0);
     expect(partFeatures(bad, IMPERIAL).find((f) => f.key === featureTag(b.id, 'slot', bad.miterSlots[0]!.id))!.text)
-      .toBe(`Spline slot ${formatLength(b.miterSlots![0]!.long, IMPERIAL)} × 1/8", 5" deep${FAULT_SUFFIX}`);
+      .toBe(`Spline slot ${formatLength(b.miterSlots![0]!.long!, IMPERIAL)} × 1/8", 5" deep${FAULT_SUFFIX}`);
   });
 
   it('true edge-on to the miter face (as an angle cut): `trueNormal` is the face\'s world normal', () => {

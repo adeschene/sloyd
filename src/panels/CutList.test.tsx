@@ -486,7 +486,7 @@ describe('Splines (splined miters spec §6)', () => {
   const splinedFrame = (withHardware: boolean) => {
     const doc = { ...createDocument('Frame'), boards: frameParts().map((b) => (withHardware && b.id === 'L' ? { ...b, hardware: [{ type: 'h1', count: 1 }] } : b)),
       hardwareTypes: withHardware ? [{ id: 'h1', name: 'Hanger', packSize: 1, pricePerPack: null }] : [] };
-    const p = splinePlan(doc, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null] });
+    const p = splinePlan(doc, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null });
     if (typeof p === 'string') throw new Error(p);
     return applySplines(doc, p);
   };
@@ -497,7 +497,7 @@ describe('Splines (splined miters spec §6)', () => {
     const section = screen.getByRole('region', { name: 'Splines' });
     expect(within(section).getByRole('heading', { name: 'Splines' })).toBeInTheDocument();
     const long = (useStore.getState().doc.boards[0] as Board).miterSlots![0]!.long;
-    const row = within(section).getByText(`4 × ${formatLength(long, IMPERIAL)} × 3/4" × 1/8", Pine, grain across the joint`).closest('tr')!;
+    const row = within(section).getByText(`4 × ${formatLength(long!, IMPERIAL)} × 3/4" × 1/8", Pine, grain across the joint`).closest('tr')!;
     const last = Math.max(...[...document.querySelectorAll('.cutlist-group .cutlist-num')].map((e) => Number(e.textContent)));
     expect(within(row).getByText(String(last + 1))).toBeInTheDocument();
     expect(section.previousElementSibling?.classList.contains('cutlist-hardware')).toBe(true);

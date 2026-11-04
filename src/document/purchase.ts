@@ -435,8 +435,9 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
   const stock = cutStock(doc);
   // Edging strips follow the parts in `cutStock`; they are never glued up (glue-ups spec §3).
   const edging = new Set(stock.slice(doc.boards.length).map((b) => b.id));
-  const materials = [...new Set(list.groups.map((g) => g.material))];
-  // The splines (splined miters spec §6): each a piece of its material (part a's, C4, always a material with a group), packed
+  // Groups' materials first, then a spline-only one (a picked spline material, through splines spec §6a), in piece order.
+  const materials = [...new Set([...list.groups.map((g) => g.material), ...(list.splines?.pieces ?? []).map((b) => b.material)])];
+  // The splines (splined miters spec §6): each a piece of its material (its picked material, else part a's, C4: a spline-only material has no group), packed
   // as any part. Board-foot and sheet materials buy them at their own thickness: a 1/8" spline never shares a 3/4" sheet.
   const splinePieces = list.splines?.pieces ?? [];
   const splinesIn = (m: string) => {

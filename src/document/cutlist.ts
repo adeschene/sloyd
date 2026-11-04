@@ -18,10 +18,10 @@ import { buildDiagrams, stripDiagrams } from './diagram';
 import type { DiagramView } from './diagram';
 import { buildNesting } from './nesting';
 import type { Nesting } from './nesting';
-import { formatLength, formatSize, type Units } from '../units/length';
+import { ceilToTick, formatLength, formatSize, type Units } from '../units/length';
 import { nominalName } from '../units/nominal';
 import { approxWeight, formatBoardFeet, formatSquareFeet, formatWeight } from '../units/quantity';
-import { coreWeight, stripWeight, type WeightSummary } from './weight';
+import { coreWeight, fillDelta, stripWeight, type WeightSummary } from './weight';
 import { geometryBoard, profileValues, sweptProfiles } from './profiles';
 import { bandSignature, coreSize, cutStock, stripBoard, strips } from './banding';
 import type { Strip } from './banding';
@@ -37,7 +37,7 @@ import { dovetailsOf, dovetailValues, hasDovetails } from './dovetailModel';
 import { dovetailBenches } from './dovetailBench';
 import type { DovetailBench } from './dovetailBench';
 import { hasMiterSlots, miterSlotsOf, miterSlotValues } from './miterSlots';
-import { splineJoints, splineOf } from './splines';
+import { splineFills, splineJoints, splineOf } from './splines';
 import { miterSlotLine, splinePieceName, splineRowLine } from './splineText';
 
 /**
@@ -163,8 +163,9 @@ export interface CutListGroup {
 }
 
 /**
- * One row of the Splines block (splined miters spec §6): every spline of one (material, long, width, short), EXACT (inv 18: a
- * spline is machined, so two sizes 1e-6 apart are two rows even when they print alike). Not a part: derived from the spline
+ * One row of the Splines block (splined miters spec §6): every spline of one (material, long, width, short, through), EXACT (inv
+ * 18: a spline is machined, so two sizes 1e-6 apart are two rows even when they print alike; a through spline's `long` is its
+ * blank, rounded UP once by `splineOf`, through splines spec §5.1, C9). Not a part: derived from the spline
  * joints (`splineJoints`, `splineOf`), never stored. Numbered after the cut list's last row, so a Buying layout labels a
  * spline piece with the number printed here (one series).
  */
@@ -178,7 +179,7 @@ export interface SplineRow {
   /** The kerf: the spline's thickness. */
   short: number;
   material: string;
-  /** `4 × 1-1/2" × 3/4" × 1/8", Pine, grain across the joint` (`splineRowLine`). */
+  /** `4 × 1-1/2" × 3/4" × 1/8", Pine, grain across the joint` (`splineRowLine`; a through spline's adds `, trim flush`). */
   line: string;
   /** The row's pieces' ids (`CutListSplines.pieces`), in joint order. */
   pieceIds: string[];
@@ -186,7 +187,8 @@ export interface SplineRow {
 
 /** The Splines block: its rows, and every spline as a plain solid PIECE (a `Board`, never a document part) for Buying to pack. A
  *  piece is `long` × `width` × `short` with its grain along `width` (across the joint, `grain: 'width'`), so `grainFootprint`
- *  lays the across-the-joint size along the stock. */
+ *  lays the across-the-joint size along the stock. A THROUGH piece's length is its blank rounded UP to the display tick
+ *  (`ceilToTick`, C9: a blank never reads short); the row's `long` stays exact. */
 export interface CutListSplines { rows: SplineRow[]; pieces: Board[] }
 
 export interface CutList {
@@ -468,6 +470,9 @@ export function buildCutList(doc: FlatDocument): CutList {
   const units = doc.units;
   const catalog = catalogOf(doc);
   const groups = new Map<string, CutListGroup>();
+  // The spline fills, recognised ONCE for the whole build (the joints are found once, never per part).
+  const fills = doc.boards.some(hasMiterSlots) ? splineFills(doc) : new Map<string, { volume: number; material: string }[]>();
+  const splineUnweighed = new Set<string>();
   const rows = new Map<string, CutListRow>();
   // Boards per group, kept beside the groups rather than on them: nesting
   // needs every board's exact footprint, and CutListGroup deliberately
@@ -552,6 +557,13 @@ export function buildCutList(doc: FlatDocument): CutList {
     // its box at its band material's density, so edging lands in the edging's group; an unweighed material nulls its group.
     const w = strip !== null ? stripWeight(strip, catalog) : coreWeight(board, doc.bandTypes, catalog);
     group.pounds = w === null || group.pounds === null ? null : group.pounds + w;
+    // A spline's filled wood weighs as the SPLINE's material (through splines spec §6a, C13): the delta lands in this part's
+    // group, so the total stays the sum of its groups; a spline material with no density is named on the project line.
+    if (strip === null) {
+      const f = fillDelta(board, fills, catalog);
+      if (group.pounds !== null) group.pounds += f.delta;
+      for (const m of f.missing) splineUnweighed.add(m);
+    }
   };
 
   // What is cut from stock (banding.ts): every part at its core size, index for index with `doc.boards`. Nesting reads
@@ -626,7 +638,7 @@ export function buildCutList(doc: FlatDocument): CutList {
   const notes = doc.boards.some((b) => b.bands.length > 0)
     ? ['Cut sizes are before banding; band before machining — every cut, hole and curve is measured on the banded part.']
     : [];
-  const unweighed = [...new Set(out.filter((g) => g.pounds === null).map((g) => g.material))]
+  const unweighed = [...new Set([...out.filter((g) => g.pounds === null).map((g) => g.material), ...splineUnweighed])]
     .sort((a, b) => catalog.ids.indexOf(a) - catalog.ids.indexOf(b));
   const pounds = out.reduce((s, g) => s + (g.pounds ?? 0), 0);
   const weight = doc.boards.length === 0 ? null : projectWeightLine({ pounds, unweighed }, catalog, units);
@@ -636,19 +648,23 @@ export function buildCutList(doc: FlatDocument): CutList {
   return { groups: out, ...(splines ? { splines } : {}), notes, pounds, weight };
 }
 
-/** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short), rows
- *  numbered from `last + 1`; null when there is none. */
+/** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short,
+ *  through), rows numbered from `last + 1`; null when there is none. A through spline's `long` is its blank, already rounded UP
+ *  to the document's grid by `splineOf` (through splines spec §5.1, C9), its row's line `trim flush`. */
 function splinesOf(doc: FlatDocument, last: number): CutListSplines | null {
   const catalog = catalogOf(doc);
   const byKey = new Map<string, { s: ReturnType<typeof splineOf>; pieces: Board[] }>();
   for (const j of splineJoints(doc)) {
     for (let k = 0; k < j.pairs.length; k += 1) {
       const s = splineOf(doc, j, k);
-      const key = [s.material, String(s.long), String(s.width), String(s.short)].join('|');
+      // A through spline's key adds `through` (a stopped row's key is byte for byte chunk 1's).
+      const key = [s.material, String(s.long), String(s.width), String(s.short), ...(s.through ? ['through'] : [])].join('|');
       let row = byKey.get(key);
       if (!row) { row = { s, pieces: [] }; byKey.set(key, row); }
+      // C9 (final review fix 5): a THROUGH piece is its blank rounded UP to the display tick (`ceilToTick`, as `splineRowLine`
+      // prints it), so Buying's labels, nesting and board feet never read short; a stopped piece is its exact `long`.
       row.pieces.push({
-        id: '', name: '', length: s.long, width: s.width, thickness: s.short, position: [0, 0, 0], rotation: 0, posture: 'flat',
+        id: '', name: '', length: s.through ? ceilToTick(s.long, doc.units) : s.long, width: s.width, thickness: s.short, position: [0, 0, 0], rotation: 0, posture: 'flat',
         grain: 'width', material: s.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
       });
     }

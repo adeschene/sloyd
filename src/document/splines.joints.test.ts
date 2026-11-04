@@ -178,7 +178,7 @@ describe('splineJoints: the spline joint holds a mitered part (spec §6)', () =>
     const boards = [{ ...l!, material: 'walnut' }, r!, rail!];
     const flat = flatDocument(docOf(boards));
     const [j] = splineJoints(flat);
-    expect(splineOf(flat, j!, 0)).toEqual({ long: 1, width: 0.3125 + 0.375, short: 0.125, material: 'walnut' });
+    expect(splineOf(flat, j!, 0)).toEqual({ long: 1, width: 0.3125 + 0.375, short: 0.125, material: 'walnut', through: false });
   });
 
   it('Review Focus 1: resizing the rail\'s width faults its slots (KEPT, listed as slot-fault), and the rail is unsupported again', () => {

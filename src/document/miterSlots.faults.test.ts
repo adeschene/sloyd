@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { addedMiterSlotFaults, miterSlotFaults } from './miterSlotFaults';
+import { addedMiterSlotFaults, floorBreaksBox, miterSlotFaults, throughSlotPieces } from './miterSlotFaults';
 import { slotFace, slotPrism } from './miterSlots';
-import { keptHalfSpace, miterCut, type MiterFields, type V3 } from './angleCuts';
+import { keptHalfSpace, miterCut, miterRatio, type MiterFields, type V3 } from './angleCuts';
+import { HOLE_EPS } from './holes';
+import { boxParts, frameParts, rabbetedFrameParts, rail, scarf, stile } from './splineFixtures';
 import { dot } from './hulls';
 import { createBoard } from './document';
 import { slotFaultSentence } from './splineText';
@@ -78,7 +80,7 @@ describe('off-face', () => {
     const b = frame();
     const U = slotFace(b, 'max')!.U;
     expect(faults(b, { ...SLOT, station: U - 0.4 })).toContain('off-face');
-    expect(faults(b, { ...SLOT, station: U - SLOT.long })).not.toContain('off-face');
+    expect(faults(b, { ...SLOT, station: U - SLOT.long! })).not.toContain('off-face');
   });
   it('inset + short > V is off the face', () => {
     expect(faults(frame(), { ...SLOT, inset: 0.7 })).toContain('off-face');
@@ -210,5 +212,163 @@ describe('addedMiterSlotFaults — the edit rule (what an edit ADDS)', () => {
 describe('slotFaultSentence', () => {
   it('names the part for every kind', () => {
     for (const f of ['size', 'no-miter', 'off-face', 'breaks-out', 'meets'] as const) expect(slotFaultSentence('Side', f)).toContain("Side's spline slot");
+  });
+});
+
+/*
+ * Through splines Task 4 (spec §4, §4a): a THROUGH slot's faults. `size` and `off-face` read no stored run; `breaks-out` exempts
+ * a floor corner ON a width face (the slot exits there) and nothing else; `meets` waives rectangular cut regions (the rabbeted
+ * frame) but faults a region that leaves no mouth in wood.
+ */
+const THROUGH_KERF = 0.125;
+const THROUGH_DEPTH = 0.375;
+/** A centred through slot on `end` (a copy of miterSlots.through.test.ts' helper: a test module is never imported). */
+function through(b: Board, end: 'min' | 'max', o: { depth?: number; kerf?: number; inset?: number } = {}): MiterSlot {
+  const f = slotFace(b, end)!;
+  const short = o.kerf ?? THROUGH_KERF;
+  return { id: 'th', end, through: true, insetFrom: 'min', inset: o.inset ?? (f.V - short) / 2, short, depth: o.depth ?? THROUGH_DEPTH };
+}
+const T30 = miterRatio(30);
+/** Every mitered end of the planner's fixtures: the 45° and 30° frames, the box (case miters), the scarf at ratio 1 and tan 30°. */
+function* throughEnds(): Generator<[string, Board, 'min' | 'max']> {
+  const frame30 = [stile('L', 'Left', 0, -1, { ratio: T30 }), stile('R', 'Right', 10.5, 1, { ratio: T30 }),
+    rail('T', 'Top', true, { ratio: T30 }), rail('B', 'Bottom', false, { ratio: T30 })];
+  for (const [name, parts] of [['frame 45', frameParts()], ['frame 30', frame30], ['box', boxParts(0.75)]] as const) {
+    for (const b of parts) for (const end of ['min', 'max'] as const) yield [`${name} ${b.id}.${end}`, b, end];
+  }
+  for (const r of [1, Math.tan(Math.PI / 6)]) {
+    const [A, B] = scarf(r);
+    yield [`scarf ${r} A.max`, A!, 'max'];
+    yield [`scarf ${r} B.min`, B!, 'min'];
+  }
+}
+
+describe('a through slot — the planned shape is fault-free', () => {
+  it('a centred 1/8" kerf 3/8" deep on every mitered end of the frame (45°, 30°), box and scarf: no fault', () => {
+    for (const [l, b, end] of throughEnds()) expect(faults(b, through(b, end)), l).toEqual([]);
+  });
+  it('and on the test frame part, at its max end', () => {
+    expect(faults(frame(), through(frame(), 'max'))).toEqual([]);
+  });
+});
+
+describe('a through slot — each kind', () => {
+  it('size: a non-positive short or depth, a negative inset, a non-finite number (no stored run read)', () => {
+    const b = frame();
+    const s = through(b, 'max');
+    expect(faults(b, { ...s, short: 0 })).toContain('size');
+    expect(faults(b, { ...s, depth: 0 })).toContain('size');
+    expect(faults(b, { ...s, inset: -0.1 })).toContain('size');
+    expect(faults(b, { ...s, depth: NaN })).toEqual(['size']);
+    expect(faults(b, { ...s, inset: Infinity })).toEqual(['size']);
+    expect(faults(b, { ...s, inset: 0 })).not.toContain('size');
+  });
+  it('off-face: inset + short > V; exactly V is tangent', () => {
+    const b = frame();
+    const V = slotFace(b, 'max')!.V;
+    expect(faults(b, through(b, 'max', { inset: V - THROUGH_KERF + 0.01 }))).toContain('off-face');
+    expect(faults(b, through(b, 'max', { inset: V - THROUGH_KERF }))).not.toContain('off-face');
+  });
+  it('off-face: a chamfer on that end clipping a mouth corner; without the chamfer it is not off-face', () => {
+    const chamfer: AngleCut = { id: 'c', kind: 'chamfer', face: 'thickness', from: 'max', along: 'length', alongFrom: 'max', points: [[0, 0.6], [2.5, 0]] };
+    const b = frame();
+    const high: MiterSlot = { ...through(b, 'max'), insetFrom: 'max', inset: 0.0625 };
+    expect(faults({ ...b, angleCuts: [...b.angleCuts, chamfer] }, high)).toContain('off-face');
+    expect(faults(b, high)).not.toContain('off-face');
+  });
+  it('breaks-out: depth past the part (a case miter, n with a thickness component); the planned depth does not', () => {
+    const [f] = boxParts(0.75);
+    expect(faults(f!, through(f!, 'max', { depth: 1 }))).toContain('breaks-out');
+    expect(faults(f!, through(f!, 'max'))).not.toContain('breaks-out');
+  });
+  it('meets: a bore across the kerf; the bore elsewhere does not', () => {
+    const b = frame();
+    const s = through(b, 'max');
+    const [cx, cy] = centre(b, s);
+    const row: HoleRow = { id: 'h', face: 'thickness', from: 'max', diameter: 0.25, depth: 'through', along: 'length', alongFrom: 'min', station: cx, count: 1, pitch: 0, acrossFrom: 'min', inset: cy };
+    expect(faults({ ...b, holes: [row] }, s)).toEqual(['meets']);
+    expect(faults({ ...b, holes: [{ ...row, station: 5 }] }, s)).toEqual([]);
+  });
+  it('meets: a stopped slot and a through slot on one end each meet the other (a through slot is an OTHER slot too)', () => {
+    const b = frame();
+    const t = through(b, 'max');
+    const both = { ...b, miterSlots: [t, SLOT] };
+    expect(faults(both, SLOT)).toEqual(['meets']);
+    expect(faults(both, t)).toEqual(['meets']);
+  });
+});
+
+describe('a through slot — the width-face exemption (breaks-out)', () => {
+  it('a floor corner ON a width face is exempt, through slots only; 2·EPS past either width face breaks out', () => {
+    const b = frame();
+    for (const w of [0, b.width]) {
+      const out = w === 0 ? -1 : 1;
+      const p = (dw: number): V3 => [b.length - 1, w + out * dw, 0.3];
+      expect(floorBreaksBox(b, p(0), true), `${w} on`).toBe(false);
+      expect(floorBreaksBox(b, p(0.5 * HOLE_EPS), true), `${w} half EPS`).toBe(false);
+      expect(floorBreaksBox(b, p(-0.5 * HOLE_EPS), true), `${w} half EPS inside`).toBe(false);
+      expect(floorBreaksBox(b, p(2 * HOLE_EPS), true), `${w} 2 EPS past`).toBe(true);
+      // A stopped slot keeps SM-R3: on the width face is zero skin.
+      expect(floorBreaksBox(b, p(0), false), `${w} stopped`).toBe(true);
+    }
+    // The exemption is the width faces only: on a thickness or length face still breaks out.
+    expect(floorBreaksBox(b, [b.length - 1, 0, 0], true)).toBe(true);
+    expect(floorBreaksBox(b, [b.length - 1, 1, b.thickness], true)).toBe(true);
+    expect(floorBreaksBox(b, [b.length, 1, 0.3], true)).toBe(true);
+    expect(floorBreaksBox(b, [b.length - 1, 1, 0.3], true)).toBe(false);
+  });
+  it('a through floor corner ON a thickness face (inset 0 on a frame miter, whose v is the thickness) still breaks out', () => {
+    const b = frame();
+    expect(slotPrism(b, through(b, 'max', { inset: 0 }))!.floor[0][2]).toBe(0);
+    expect(faults(b, through(b, 'max', { inset: 0 }))).toContain('breaks-out');
+  });
+  it('SM-R3 intact: a STOPPED slot over the whole case-miter face (station 0, long U: its floor exactly ON the width faces) breaks out', () => {
+    const [f] = boxParts(0.75);
+    const t = through(f!, 'max');
+    const { through: _t, ...rest } = t;
+    const stopped: MiterSlot = { ...rest, stationFrom: 'min', station: 0, long: slotFace(f!, 'max')!.U };
+    expect(slotPrism(f!, stopped)!.floor[0][1]).toBe(0);
+    expect(faults(f!, stopped)).toContain('breaks-out');
+  });
+});
+
+describe('a through slot — rectangular cut regions (§4a)', () => {
+  it('a through slot across the rabbeted frame\'s rabbet has no fault (and the rabbet does take part of its mouth)', () => {
+    for (const b of rabbetedFrameParts()) for (const end of ['min', 'max'] as const) {
+      const s = through(b, end);
+      expect(throughSlotPieces(b, s).length, `${b.id}.${end}`).toBeGreaterThan(1);
+      expect(faults(b, s), `${b.id}.${end}`).toEqual([]);
+    }
+  });
+  it('a STOPPED slot across the rabbet still meets it; on the plain frame the same slot does not', () => {
+    const plain = frameParts();
+    for (const b of rabbetedFrameParts()) for (const end of ['min', 'max'] as const) {
+      const U = slotFace(b, end)!.U;
+      const s: MiterSlot = { id: 'st', end, stationFrom: 'min', station: 0.2 * U, long: 0.6 * U, insetFrom: 'min', inset: (0.75 - THROUGH_KERF) / 2, short: THROUGH_KERF, depth: 0.25 };
+      // The mouth runs over width 0.3..1.2 of 1.5: into the 3/8" rabbet at either edge.
+      expect(faults(b, s), `${b.id}.${end}`).toContain('meets');
+      expect(faults(plain.find((p) => p.id === b.id)!, s), `${b.id}.${end} plain`).toEqual([]);
+    }
+  });
+  it('a region removing the whole mouth but leaving floor wood is meets', () => {
+    const b = frame();
+    const s = through(b, 'max');
+    const mouth = boxOf(slotPrism(b, s)!.mouth);
+    // A dado on the thickness min face, across the width, over the mouth's whole length run, deeper than the kerf's far wall.
+    const notch: Cut = { id: 'n', face: 'thickness', from: 'min', across: 'width', offset: mouth.length[0], width: b.length - mouth.length[0], depth: s.inset + s.short + 0.05, stopMin: 0, stopMax: 0 };
+    const cut = { ...b, cuts: [notch] };
+    expect(throughSlotPieces(cut, s).length).toBeGreaterThan(0);
+    expect(faults(cut, s)).toEqual(['meets']);
+    // A shallower notch leaves a strip of mouth: no fault.
+    expect(faults({ ...b, cuts: [{ ...notch, depth: s.inset + s.short / 2 }] }, s)).toEqual([]);
+  });
+  it('a region swallowing the whole prism (no pieces left) is meets', () => {
+    const b = frame();
+    const s = through(b, 'max');
+    const box = prismBox(b, s);
+    const notch: Cut = { id: 'n', face: 'thickness', from: 'min', across: 'width', offset: box.length[0] - 0.1, width: b.length, depth: s.inset + s.short + 0.05, stopMin: 0, stopMax: 0 };
+    const cut = { ...b, cuts: [notch] };
+    expect(throughSlotPieces(cut, s)).toEqual([]);
+    expect(faults(cut, s)).toEqual(['meets']);
   });
 });

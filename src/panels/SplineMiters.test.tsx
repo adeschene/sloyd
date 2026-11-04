@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
@@ -112,7 +113,7 @@ describe('the Spline the miters section', () => {
     const user = userEvent.setup();
     const d = frame();
     s().replaceDocument(d);
-    expect(s().splineMiters(FRAME, { count: 1, kerf: null, depth: null, stops: [null, null] })).toEqual({ corners: 4, perCorner: 1 });
+    expect(s().splineMiters(FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null })).toEqual({ corners: 4, perCorner: 1 });
     s().selectBoard('L');
     render(<Properties />);
     expect(screen.getByRole('heading', { name: /^Miter slots/ })).toBeTruthy();
@@ -131,7 +132,7 @@ describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot lis
    *  slots 2 and 3 at each end break out, slot 1 stays clean (read off the decider below). */
   const resized = () => {
     s().replaceDocument(frame());
-    expect(s().splineMiters(FRAME, { count: 3, kerf: null, depth: null, stops: [null, null] })).toEqual({ corners: 4, perCorner: 3 });
+    expect(s().splineMiters(FRAME, { count: 3, kerf: null, depth: null, stops: [null, null], through: false, material: null })).toEqual({ corners: 4, perCorner: 3 });
     expect(s().updateBoard('T', { width: 1 })).toBeUndefined();
     const T = (s().doc.boards as Board[]).find((b) => b.id === 'T')!;
     const faults = T.miterSlots!.map((x) => miterSlotFaults(T, x, s().doc.bandTypes));
@@ -142,7 +143,7 @@ describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot lis
   it('a faulted slot\'s line carries `— check: <phrase>` in all three; a fault-free slot\'s line is unchanged', () => {
     const { T, faults } = resized();
     const lines = T.miterSlots!.map((x) => miterSlotLine(T, x, IMPERIAL, s().doc.bandTypes));
-    const plain = (x: MiterSlot) => `Spline slot ${formatLength(x.long, IMPERIAL)} × 1/8", 3/8" deep, in the miter at the length ${x.end} end`;
+    const plain = (x: MiterSlot) => `Spline slot ${formatLength(x.long!, IMPERIAL)} × 1/8", 3/8" deep, in the miter at the length ${x.end} end`;
     T.miterSlots!.forEach((x, k) => {
       if (faults[k]!.length === 0) expect(lines[k]).toBe(plain(x));
       else expect(lines[k]).toMatch(new RegExp(`^${plain(x).replace(/[.*+?^${}()|[\]\\"]/g, '\\$&')} — check: `));
@@ -170,5 +171,65 @@ describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot lis
       'Top\'s spline slot 3 of 3 in the miter at the length min end breaks out of the part.',
     ]);
     expect(new Set(out.map(problemKey)).size).toBe(out.length);
+  });
+});
+
+describe('Slots and Spline selects (through splines Task 9)', () => {
+  const spy = () => { const fn = vi.fn(() => ({ corners: 4, perCorner: 1 })); act(() => useStore.setState({ splineMiters: fn })); return fn; };
+  it('Through hides Count, both Stop fields and the stops note; Kerf and Depth stay', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    await user.selectOptions(screen.getByLabelText('Slots'), 'Through');
+    for (const l of ['Count', 'Stop at the long point', 'Stop at the other end']) expect(screen.queryByLabelText(l)).toBeNull();
+    expect(screen.queryByText('On a case miter, the first stop is at the lower end.')).toBeNull();
+    expect(screen.getByLabelText('Kerf')).toBeTruthy();
+    expect(screen.getByLabelText('Depth')).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Slots'), 'Stopped');
+    expect(screen.getByLabelText('Count')).toBeTruthy();
+  });
+  it('Through and Walnut submit through: true, material: walnut', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    const fn = spy();
+    await user.selectOptions(screen.getByLabelText('Slots'), 'Through');
+    await user.selectOptions(screen.getByLabelText('Spline'), 'Walnut');
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(FRAME, expect.objectContaining({ through: true, material: 'walnut' }));
+    expect(screen.getByText('Splined 4 corners with through splines')).toBeTruthy();
+  });
+  it('the default submits through: false, material: null; the select lists Same as the part first', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    const fn = spy();
+    const opts = Array.from((screen.getByLabelText('Spline') as HTMLSelectElement).options).map((o) => o.text);
+    expect(opts[0]).toBe('Same as the part');
+    expect(opts).toContain('Walnut');
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(FRAME, expect.objectContaining({ through: false, material: null }));
+  });
+  it('a picked custom material that leaves the catalog (its last user changed) resets to Same as the part (final review fix 6)', async () => {
+    const user = userEvent.setup();
+    const ash = { id: 'm-s-ash1', label: 'Ash', color: '#d8c8a8', kind: 'solid' as const };
+    const doc: SloydDocument = { ...frame(), materials: [ash] };
+    doc.boards = [...doc.boards, { ...frameParts()[0]!, id: 'X', name: 'Spare', position: [40, 0, 0], material: ash.id }];
+    open(doc, FRAME);
+    const fn = spy();
+    const select = () => screen.getByLabelText('Spline') as HTMLSelectElement;
+    await user.selectOptions(select(), 'Ash');
+    expect(select().value).toBe(ash.id);
+    // The spare is Ash's only user: re-materialled, the material is pruned from the document (inv 49) and leaves the select.
+    act(() => { s().updateBoard('X', { material: 'pine' }); });
+    expect(s().doc.materials).toEqual([]);
+    expect(select().value).toBe('');
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(FRAME, expect.objectContaining({ material: null }));
+  });
+  it('a through slot with a picked material reads in the Properties list', () => {
+    const doc = frame();
+    doc.boards = doc.boards.map((b) => (b.id !== 'L' ? b : { ...b, miterSlots: [{ id: 'q', end: 'min', through: true, insetFrom: 'min', inset: 0.3125, short: 0.125, depth: 0.375, material: 'walnut' }] }));
+    s().replaceDocument(doc);
+    s().selectBoard('L');
+    render(<Properties />);
+    expect(screen.getByText('Through slot 1/8", 3/8" deep, Walnut spline')).toBeTruthy();
   });
 });

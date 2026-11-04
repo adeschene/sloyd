@@ -784,9 +784,11 @@ interface StoreState {
   /**
    * Spline the miters (splined miters spec §7) among world parts `ids`: as `boxJointCorners` — `splinePlan` decides every
    * refusal before `edit()` (its sentence returned), ONE `edit` writes the plan (`applySplines`, through the write-back, inv
-   * 46), then held points are re-judged on the written document (inv 24). On success the counts the plan used (the panel's
-   * note, `splinedNote`, built from them so the panel never plans twice); null and nothing done while exploded (inv 47) or
-   * gesturing, and for a stale id.
+   * 46), then held points are re-judged on the written document (inv 24). The fields go to the planner as given, `through` and
+   * `material` included (through splines spec §6, §6a: the planner ignores Count and the stops for through, and refuses a
+   * material not in the catalog). On success the counts the plan used (the panel's note, `splinedNote`, or `splinedThroughNote`
+   * for through, built from them so the panel never plans twice; `perCorner` is 1 for through); null and nothing done while
+   * exploded (inv 47) or gesturing, and for a stale id.
    */
   splineMiters: (ids: string[], f: SplineFields) => { corners: number; perCorner: number } | string | null;
   /**

@@ -1,27 +1,48 @@
-import type { AngleCut, Board, CutFrom, Dimension, MiterSlot } from './types';
+import type { AngleCut, Board, CutFrom, Dimension, MiterSlot, Region } from './types';
 import { depthAt, endCutOf, keptHalfSpace, miterFields, type V3 } from './angleCuts';
 import { at, clipSegment, cross, hullOf, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
 import { DIMENSION_ORDER } from './geometry';
-import type { Plane } from './holes';
+import { HOLE_EPS, type Plane } from './holes';
 
 /**
  * Every field of `MiterSlot` that decides "same slot": all but `id` (splined miters spec §3, invariant 40). A TABLE CHECKED
  * AGAINST THE TYPE: a new `MiterSlot` field fails `tsc` here until it is listed.
  */
 export const MITER_SLOT_FIELDS = {
-  end: true, stationFrom: true, station: true, long: true, insetFrom: true, inset: true, short: true, depth: true,
+  end: true, through: true, stationFrom: true, station: true, long: true, insetFrom: true, inset: true, short: true, depth: true, material: true,
 } as const satisfies Record<Exclude<keyof MiterSlot, 'id'>, true>;
 
 /** A slot's fault kinds, in the decider's order (spec §4). The decider is `miterSlotFaults.ts` `miterSlotFaults`: it reads
  *  mortises, holes and the joint zones, which reach `frames.ts`, which imports this module, so it lives apart (no cycle). */
 export type MiterSlotFault = 'size' | 'no-miter' | 'off-face' | 'breaks-out' | 'meets';
 
-const KEYS = Object.keys(MITER_SLOT_FIELDS) as (keyof typeof MITER_SLOT_FIELDS)[];
+/** The keys every slot reads positionally (chunk 1's string, byte for byte); `through` and `material` are the OPTIONAL keys,
+ *  appended by name only when present (`HOLE_FIELDS`' head-key pattern). A through slot reads `undefined` at the three stopped-only
+ *  positions, which no stopped slot can. */
+const BASE_KEYS = ['end', 'stationFrom', 'station', 'long', 'insetFrom', 'inset', 'short', 'depth'] as const;
+const OPTIONAL_KEYS = ['through', 'material'] as const;
+// Every table key is read by one of the two lists: a new field fails `tsc` here until it joins one.
+const _covered: Exclude<keyof typeof MITER_SLOT_FIELDS, (typeof BASE_KEYS)[number] | (typeof OPTIONAL_KEYS)[number]> extends never ? true : never = true;
+void _covered;
 
-/** One slot's comparable values as a string, exact: `String()` round-trips a double and `-0` is told apart from 0. */
+/** The ONE through predicate (through splines spec §3): `through` is stored only as `true`, never `false`. */
+export function isThroughSlot(s: Pick<MiterSlot, 'through'>): boolean {
+  return s.through === true;
+}
+
+/** A STOPPED slot's run along u, the narrowing helper. THROWS on a through slot: every remaining caller reads it only on a slot
+ *  already known stopped (behind an `isThroughSlot` guard), so the throw is a type-narrowing backstop, never a path taken. */
+export function stoppedRun(s: MiterSlot): { stationFrom: CutFrom; station: number; long: number } {
+  if (s.stationFrom === undefined || s.station === undefined || s.long === undefined) throw new Error('stoppedRun: a through miter slot has no stopped run');
+  return { stationFrom: s.stationFrom, station: s.station, long: s.long };
+}
+
+/** One slot's comparable values as a string, exact: `String()` round-trips a double and `-0` is told apart from 0. A slot without
+ *  `through` or `material` returns exactly chunk 1's string; each present optional key is appended, name then value. */
 export function miterSlotValues(s: Omit<MiterSlot, 'id'>): string {
   const text = (v: unknown) => (typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v));
-  return KEYS.map((k) => text(s[k])).join('|');
+  const base = BASE_KEYS.map((k) => text(s[k])).join('|');
+  return OPTIONAL_KEYS.reduce((acc, k) => (s[k] === undefined ? acc : `${acc}|${k}:${text(s[k])}`), base);
 }
 
 /** Exact equality on every MITER_SLOT_FIELDS field (stored values, invariant 18). */
@@ -47,9 +68,11 @@ export function hasMiterSlots(b: Pick<Board, 'miterSlots'>): boolean {
 
 const endRank = (e: CutFrom): number => (e === 'min' ? 0 : 1);
 
-/** The ONE canonical order (C13): by `end`, min first, then `station`; a stable sort, so ties keep their order. A new array. */
+/** The ONE canonical order (C13): by `end`, min first, then `station` (a through slot first at its end); a stable sort, so ties keep their order. A new array. */
 function canonical(ss: readonly MiterSlot[]): MiterSlot[] {
-  return [...ss].sort((x, y) => endRank(x.end) - endRank(y.end) || x.station - y.station);
+  // A through slot sorts first at its end (it is alone there when fault-free): `-Infinity` for its absent station.
+  const at = (s: MiterSlot) => (isThroughSlot(s) ? -Infinity : s.station!);
+  return [...ss].sort((x, y) => endRank(x.end) - endRank(y.end) || (at(x) === at(y) ? 0 : at(x) < at(y) ? -1 : 1));
 }
 
 /** The part with these slots, canonical order (C13: by `end`, min first, then `station`; ties keep their order). An empty list
@@ -66,7 +89,8 @@ const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
  *  `width` `stationFrom`, along `thickness` `insetFrom`. Every number stays. Its own inverse. */
 export function mirrorMiterSlot(s: MiterSlot, d: Dimension): MiterSlot {
   if (d === 'length') return { ...s, end: flip(s.end) };
-  if (d === 'width') return { ...s, stationFrom: flip(s.stationFrom) };
+  // A through slot has no `stationFrom` to flip: along `width` it is unchanged (and gains no key).
+  if (d === 'width') return isThroughSlot(s) ? { ...s } : { ...s, stationFrom: flip(s.stationFrom!) };
   return { ...s, insetFrom: flip(s.insetFrom) };
 }
 
@@ -112,6 +136,7 @@ export function slotMiter(b: Part, end: CutFrom): AngleCut | null {
 export interface SlotFace { o: V3; u: V3; v: V3; n: V3; U: number; V: number }
 
 const E_T: V3 = [0, 0, 1];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 /**
  * The face frame (spec §3) of the end's usable miter, null when it has none (`slotMiter`).
@@ -150,28 +175,49 @@ export function slotFace(b: Part, end: CutFrom): SlotFace | null {
   return { o, u, v, n, U: d(onFace(b.width, 0)), V: d(onFace(0, b.thickness)) };
 }
 
-/** The slot's mouth on the face and its floor `depth` along n, corners in `SIGNS`' order (−u−v, +u−v, +u+v, −u+v). */
+/** The slot's mouth on the face and its floor `depth` along n (sheared along u onto the width faces for a through slot), corners
+ *  in `SIGNS`' order (−u−v, +u−v, +u+v, −u+v). */
 export interface SlotPrism { mouth: Quad; floor: Quad }
 
 /**
  * The slot's prism (spec §3): the mouth `[station, station + long] × [inset, inset + short]` in (u, v) from the face's corner on
  * (`stationFrom`, `insetFrom`), so a `max` side is measured from the FAR edge (`U − station − long`, `V − inset − short`); the
  * floor is the mouth moved `depth` along n. Null when the end has no usable miter. Numbers are not judged here (Task 4's faults).
+ *
+ * A THROUGH slot (through splines spec §4): the mouth is `[0, U] × [b0, b0 + short]`, the same quad (bit for bit) a stopped slot
+ * at station 0, long U builds, its −u corners on width 0 and its +u corners on `b.width` (the face's u ends lie on the width
+ * faces). Each floor corner is its mouth corner moved `depth` along n and then along u back onto ITS width plane: the shift
+ * `−depth · n_W / u_W`, one number for all four corners (a frame miter's u has `u_W > 0`), so the floor stays parallel to the face
+ * and the prism is the parallelepiped between the face and the floor, the kerf's two walls and the two width faces. On a case
+ * miter `n_W` is exactly 0: no shear, the floor is `mouth + depth·n` exactly.
  */
 export function slotPrism(b: Part, s: MiterSlot): SlotPrism | null {
   const f = slotFace(b, s.end);
   if (!f) return null;
-  const a0 = s.stationFrom === 'min' ? s.station : f.U - s.station - s.long;
   const b0 = s.insetFrom === 'min' ? s.inset : f.V - s.inset - s.short;
-  const mouth = SIGNS.map(([su, sv]) => at(at(f.o, su < 0 ? a0 : a0 + s.long, f.u), sv < 0 ? b0 : b0 + s.short, f.v)) as Quad;
+  if (isThroughSlot(s)) {
+    const mouth = SIGNS.map(([su, sv]) => at(at(f.o, su < 0 ? 0 : f.U, f.u), sv < 0 ? b0 : b0 + s.short, f.v)) as Quad;
+    const shear = throughShear(f, s.depth);
+    return { mouth, floor: mouth.map((p) => (shear === 0 ? at(p, s.depth, f.n) : at(at(p, s.depth, f.n), shear, f.u))) as Quad };
+  }
+  const run = stoppedRun(s);
+  const a0 = run.stationFrom === 'min' ? run.station : f.U - run.station - run.long;
+  const mouth = SIGNS.map(([su, sv]) => at(at(f.o, su < 0 ? a0 : a0 + run.long, f.u), sv < 0 ? b0 : b0 + s.short, f.v)) as Quad;
   return { mouth, floor: mouth.map((p) => at(p, s.depth, f.n)) as Quad };
 }
 
-/** The slot's prism as a hull for the separating-axis test (`hulls.ts`), its axis n; null with no usable miter. */
+/** A through slot's floor shift along its face's u (spec §4): `−depth · n_W / u_W`, the ONE expression (`slotPrism`'s floor and
+ *  `splineOf`'s blank, §5.1, read the same number bit for bit); exactly 0 on a case miter (`n_W` is 0). */
+export function throughShear(f: SlotFace, depth: number): number {
+  return f.n[1] === 0 ? 0 : -(depth * f.n[1]) / f.u[1];
+}
+
+/** The slot's prism as a hull for the separating-axis test (`hulls.ts`), its wall-edge axis the REAL floor's, `floor[0] −
+ *  mouth[0]` (through splines spec §4): a through slot's floor is sheared, so n would test a wrong face normal for its u-end
+ *  walls and over-report; a stopped slot's is `depth·n`, n's direction, so its verdicts are as before. Null with no usable miter. */
 export function slotHull(b: Part, s: MiterSlot): Hull | null {
   const p = slotPrism(b, s);
-  const f = p && slotFace(b, s.end);
-  return p && f ? hullOf(p.mouth, p.floor, f.n) : null;
+  return p ? hullOf(p.mouth, p.floor, sub(p.floor[0], p.mouth[0])) : null;
 }
 
 /*
@@ -210,15 +256,62 @@ const NO_LINES: SlotLines = { mouth: [], walls: [], floor: [] };
  * its corners' own; a faulted one's are each clipped to the stock (the box and every angle cut's kept side), so a mouth run off
  * the face or a floor through a face draws no line in air; a segment wholly outside draws nothing. No usable miter: no lines.
  */
-export function miterSlotLines(b: Part, s: MiterSlot, clean: boolean): SlotLines {
+export function miterSlotLines(b: Part, s: MiterSlot, clean: boolean, regions: readonly Region[] = []): SlotLines {
   const p = slotPrism(b, s);
   if (!p) return NO_LINES;
   const loop = (q: readonly V3[]) => q.map((x, i) => [x, q[(i + 1) % q.length]!] as [V3, V3]);
   const raw: SlotLines = { mouth: loop(p.mouth), walls: p.mouth.map((x, i) => [x, p.floor[i]!] as [V3, V3]), floor: loop(p.floor) };
-  if (clean) return raw;
+  // A THROUGH slot opens into a rectangular cut (through splines spec §4a): a line there is in air (inv 16), so every segment
+  // loses the stretch inside each region box, GROWN past the stock faces it reaches (`grownRegion`). A stopped slot never reads
+  // `regions` (byte for byte as before).
+  const open = isThroughSlot(s) && regions.length > 0 ? regions.map((r) => grownRegion(b, r)) : [];
+  const minusRegions = (segs: [V3, V3][]) => (open.length === 0 ? segs : segs.flatMap((seg) => open.reduce<[V3, V3][]>((acc, r) => acc.flatMap(([A, E]) => segmentMinusBox(A, E, r)), [seg])));
+  if (clean) return open.length === 0 ? raw : { mouth: minusRegions(raw.mouth), walls: minusRegions(raw.walls), floor: minusRegions(raw.floor) };
   const planes = slotStockPlanes(b);
-  const clip = (segs: [V3, V3][]) => segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; });
+  const clip = (segs: [V3, V3][]) => minusRegions(segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; }));
   return { mouth: clip(raw.mouth), walls: clip(raw.walls), floor: clip(raw.floor) };
+}
+
+/**
+ * A rectangular cut's region GROWN past every stock box face it reaches (final review fix 1, inv 16): a span ending on the stock's
+ * own face (within `HOLE_EPS`) runs on to infinity there, so only a region face INTERIOR to the stock bounds it. A region face
+ * on the stock's face has air on both sides (a rabbet's outer width face): a line lying on it is in air, never a wood edge.
+ * `miterSlotLines` subtracts these, and snapPoints.ts drops a through slot's mouth centre inside one.
+ */
+export function grownRegion(b: Pick<Board, Dimension>, r: Region): Region {
+  const grow = (d: Dimension): [number, number] => [r[d][0] <= HOLE_EPS ? -Infinity : r[d][0], r[d][1] >= b[d] - HOLE_EPS ? Infinity : r[d][1]];
+  return { length: grow('length'), width: grow('width'), thickness: grow('thickness') };
+}
+
+/** Whether `p` lies in a region's CLOSED box (its boundary included), to `HOLE_EPS`. */
+export function inRegionClosed(r: Region, p: readonly number[]): boolean {
+  return DIMENSION_ORDER.every((d, i) => p[i]! >= r[d][0] - HOLE_EPS && p[i]! <= r[d][1] + HOLE_EPS);
+}
+
+/** A segment minus a box's OPEN interior (a segment lying on the box's boundary stays: it is a wood edge): zero, one or two
+ *  segments. Slab clipping on the box shrunk by `HOLE_EPS`. A remaining stretch is dropped when it is shorter than `HOLE_EPS`
+ *  or lies wholly within `HOLE_EPS` of the box (its free end in the closed box: a slanted segment's sliver between the shrunk
+ *  and the true face, `HOLE_EPS / cos θ` long, final review fix 2). */
+function segmentMinusBox(A: V3, E: V3, r: Region): [V3, V3][] {
+  let t0 = 0, t1 = 1;
+  for (let i = 0; i < 3; i += 1) {
+    const [lo, hi] = r[DIMENSION_ORDER[i]!];
+    const a = A[i]!, d = E[i]! - a;
+    if (Math.abs(d) <= 1e-15) {
+      if (a <= lo + HOLE_EPS || a >= hi - HOLE_EPS) return [[A, E]];
+      continue;
+    }
+    const ta = (lo + HOLE_EPS - a) / d, tb = (hi - HOLE_EPS - a) / d;
+    t0 = Math.max(t0, Math.min(ta, tb));
+    t1 = Math.min(t1, Math.max(ta, tb));
+  }
+  if (t1 - t0 <= 1e-12) return [[A, E]];
+  const at = (t: number): V3 => (t === 0 ? A : t === 1 ? E : [A[0] + t * (E[0] - A[0]), A[1] + t * (E[1] - A[1]), A[2] + t * (E[2] - A[2])]);
+  const len = Math.hypot(E[0] - A[0], E[1] - A[1], E[2] - A[2]);
+  const out: [V3, V3][] = [];
+  if (t0 * len > HOLE_EPS && !inRegionClosed(r, A)) out.push([A, at(t0)]);
+  if ((1 - t1) * len > HOLE_EPS && !inRegionClosed(r, E)) out.push([at(t1), E]);
+  return out;
 }
 
 /** A part's slots as a cache key's tail, exact, ids included (`miterSlotValues`), or '' for a slot-free part, so a key that

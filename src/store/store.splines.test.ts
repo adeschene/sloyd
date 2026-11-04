@@ -7,7 +7,7 @@ import { BOX, boxParts, FRAME, frameParts, rail, scarf, stile } from '../documen
 import type { SplineFields } from '../document/splines';
 import {
   splineAlready, splineCompound, splineFault, splineLeaning, splineLinkedDisagree, splineLinkSplit, splineOutsideDefinition,
-  splineOffset, splineRatios, splineTooShort,
+  splineOffset, splineRatios, splineTooShort, SPLINE_MATERIAL_UNKNOWN, splineThroughLengths,
 } from '../document/splineText';
 
 /**
@@ -19,7 +19,7 @@ const setup = (doc: SloydDocument) => {
   useStore.setState({ doc, selectedIds: [], openPath: null, hiddenIds: [], past: [], future: [], tool: 'select', grabbed: null, tapeAnchor: null, tapeHover: null, tapeAxis: null, explode: 0, gesturing: false, gestureSnapshotTaken: false });
 };
 const docOf = (boards: Board[], over: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('Frame'), boards, ...over });
-const AUTO: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null] };
+const AUTO: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null };
 const stored = () => s().doc.boards as Board[];
 /** Success: the counts the plan used (any). */
 const DONE = { corners: expect.any(Number), perCorner: expect.any(Number) };
@@ -96,7 +96,7 @@ describe('splineMiters (spec §7.3)', () => {
     });
 
     it('a slot fault (typed depth past the long point), named by kind', () => {
-      refuses(FRAME, { count: 1, kerf: null, depth: 0.6, stops: [0.5, 0.125] }, splineFault('Left', 'max', 'breaks-out'));
+      refuses(FRAME, { count: 1, kerf: null, depth: 0.6, stops: [0.5, 0.125], through: false, material: null }, splineFault('Left', 'max', 'breaks-out'));
     });
 
     it('exploded, gesturing and a stale id: null, nothing done', () => {
@@ -166,7 +166,7 @@ describe('splineMiters (spec §7.3)', () => {
           expect(ss).toHaveLength(2 * count);
           expect(ss.every((x) => x.stationFrom === 'min' && x.insetFrom === 'min')).toBe(true);
           const rank = (x: MiterSlot) => (x.end === 'min' ? 0 : 1);
-          expect([...ss].sort((x, y) => rank(x) - rank(y) || x.station - y.station)).toEqual(ss);
+          expect([...ss].sort((x, y) => rank(x) - rank(y) || x.station! - y.station!)).toEqual(ss);
           expect(stored().filter((b) => b.id === 'L' || b.id === 'R').every((b) => !('miterSlots' in b))).toBe(true);
         }
       });
@@ -211,3 +211,101 @@ describe('removeMiterSlot (C6)', () => {
   });
 });
 
+
+describe('splineMiters, Through and the spline material (through splines spec §6, §6a)', () => {
+  const THROUGH: SplineFields = { ...AUTO, through: true };
+
+  it('the frame, the box and the scarf through: ONE undo entry each, one slot per end; undo leaves no miterSlots key', () => {
+    for (const [doc, ids, n] of [[docOf(frameParts()), FRAME, 4], [docOf(boxParts(0.75)), BOX, 4], [docOf(scarf(1)), ['A', 'B'], 1]] as const) {
+      setup(doc);
+      const before = s().doc;
+      expect(s().splineMiters([...ids], THROUGH)).toEqual({ corners: n, perCorner: 1 });
+      expect(s().past.length).toBe(1);
+      expect(stored().filter((b) => b.miterSlots).every((b) => b.miterSlots!.every((x) => x.through === true))).toBe(true);
+      s().undo();
+      expect(s().doc).toEqual(before);
+      expect(stored().some((b) => 'miterSlots' in b)).toBe(false);
+    }
+  });
+
+  it('a different-length miter or an unknown material refuses before edit()', () => {
+    setup(docOf(frameParts({ railWidth: 1.25 })));
+    refuses(FRAME, THROUGH, splineThroughLengths('Left', 'Top'));
+    setup(docOf(frameParts()));
+    refuses(FRAME, { ...THROUGH, material: 'm-s-wenge' }, SPLINE_MATERIAL_UNKNOWN);
+  });
+
+  it('Review Focus 5: a custom spline material is kept by the slots alone, gone after undo, and pruned once the slots go', () => {
+    // A custom material is in the catalog only while something uses it (edit() prunes), so it is seeded with setState on the
+    // stiles; they go to pine AFTER the spline, leaving wenge used by the spline slots alone.
+    const wenge = { id: 'm-s-wenge', kind: 'solid' as const, label: 'Wenge', color: '#3a2a20' };
+    setup(docOf(frameParts().map((b) => (b.id === 'L' || b.id === 'R' ? { ...b, material: wenge.id } : b)), { materials: [wenge] }));
+    const before = s().doc;
+    for (const through of [false, true]) {
+      expect(s().splineMiters(FRAME, { ...AUTO, through, material: wenge.id })).toEqual({ corners: 4, perCorner: 1 });
+      expect(stored().every((b) => b.miterSlots!.every((x) => x.material === wenge.id))).toBe(true);
+      s().updateBoards(['L', 'R'], { material: 'pine' });
+      expect(stored().every((b) => b.material === 'pine')).toBe(true);
+      expect(s().doc.materials).toEqual([wenge]);   // kept by the spline slots alone (materialUses counts them)
+      s().undo();
+      s().undo();
+      expect(s().doc).toEqual(before);
+      expect(stored().some((b) => 'miterSlots' in b)).toBe(false);
+    }
+    // Redo both; then remove every slot: the custom material goes with the last of them.
+    s().redo();
+    s().redo();
+    for (const b of stored()) for (const x of b.miterSlots ?? []) s().removeMiterSlot(b.id, x.id);
+    expect(stored().some((b) => 'miterSlots' in b)).toBe(false);
+    expect(s().doc.materials).toEqual([]);
+  });
+
+  it('a corner across a definition boundary (C14) refuses through as stopped does', () => {
+    const d: Definition = { id: 'd', boards: [rail('T', 'Top', true)], instances: [], hardware: [] };
+    const inst = (id: string, y: number) => ({ id, name: `Rail ${id}`, definition: 'd', position: [0, y, 0] as [number, number, number], rotation: 0 as const });
+    const twice = docOf([stile('L', 'Left', 0, -1)], { definitions: [d], instances: [inst('i1', 0), inst('i2', 40)] });
+    setup(twice);
+    const name = flatDocument(twice).boards.find((b) => b.id === 'i1/T')!.name;
+    refuses(['L', 'i1/T'], THROUGH, splineOutsideDefinition(name, 'Rail i1'));
+    setup(docOf([stile('L', 'Left', 0, -1)], { definitions: [d], instances: [inst('i1', 0)] }));
+    expect(s().splineMiters(['L', 'i1/T'], THROUGH)).toEqual(DONE);
+    expect((s().doc.definitions[0]!.boards[0] as Board).miterSlots![0]!.through).toBe(true);
+  });
+
+  describe('links (agree)', () => {
+    function twoCorners(t2 = 0.75) {
+      const far = (b: Board, id: string, name: string): Board => ({ ...b, id, name, position: [b.position[0] + 50, b.position[1], b.position[2]] });
+      setup(docOf([stile('L1', 'Left 1', 0, -1), rail('T1', 'Top 1', true), far(stile('x', 'x', 0, -1, { thickness: t2 }), 'L2', 'Left 2'), far(rail('x', 'x', true), 'T2', 'Top 2')]));
+      s().linkBoards(['T1', 'T2']);
+      useStore.setState({ past: [], future: [] });
+    }
+
+    it('a Shape\'s two users get EQUAL through slots, with the material: one Shape still, one through slot on it', () => {
+      twoCorners();
+      expect(s().splineMiters(['L1', 'T1', 'L2', 'T2'], { ...THROUGH, material: 'walnut' })).toEqual(DONE);
+      expect(s().doc.shapes).toHaveLength(1);
+      const [x] = s().doc.shapes[0]!.miterSlots!;
+      expect(s().doc.shapes[0]!.miterSlots).toHaveLength(1);
+      expect([x!.through, x!.material]).toEqual([true, 'walnut']);
+    });
+
+    it('a Shape whose corners would plan different through slots (a 1/2" stile at the second): refused (mutated: agree true, red)', () => {
+      twoCorners(0.5);
+      refuses(['L1', 'T1', 'L2', 'T2'], THROUGH, splineLinkedDisagree(['Top 1', 'Top 2']));
+    });
+
+    it('a MIRRORED Shape user: the stiles linked as a mirrored pair — one Shape, its through slots insetFrom min', () => {
+      const [L, , T, B] = frameParts();
+      const { id: _id, name: _n, position: _p, rotation: _r, ...shared } = L!;
+      setup(docOf([
+        { id: 'L', name: 'Left', position: [0, 0, 0], rotation: 0, shape: 's1' } satisfies ShapedBoard,
+        { id: 'R', name: 'Right', position: [10.5, 0, 0], rotation: 0, shape: 's1', mirrored: true } satisfies ShapedBoard,
+        T!, B!,
+      ] as unknown as Board[], { shapes: [{ id: 's1', ...sharedOf(shared as Board) }] }));
+      expect(s().splineMiters(FRAME, THROUGH)).toEqual({ corners: 4, perCorner: 1 });
+      expect(s().doc.shapes).toHaveLength(1);
+      const ss = s().doc.shapes[0]!.miterSlots!;
+      expect(ss.map((x) => [x.end, x.through, x.insetFrom])).toEqual([['min', true, 'min'], ['max', true, 'min']]);
+    });
+  });
+});

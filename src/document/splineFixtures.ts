@@ -9,8 +9,8 @@ import { endFacing } from './geometry';
  * mitered box of case miters, and collinear scarfs.
  */
 
-export function stile(id: string, name: string, x: number, outer: -1 | 1, o: { ratio?: number; thickness?: number } = {}): Board {
-  const b = createBoard({ id, name, posture: 'upright', position: [x, 0, 0], length: 12, width: 1.5, thickness: o.thickness ?? 0.75 });
+export function stile(id: string, name: string, x: number, outer: -1 | 1, o: { ratio?: number; thickness?: number; width?: number } = {}): Board {
+  const b = createBoard({ id, name, posture: 'upright', position: [x, 0, 0], length: 12, width: o.width ?? 1.5, thickness: o.thickness ?? 0.75 });
   return { ...b, angleCuts: ([1, -1] as const).map((s, i) =>
     ({ id: `m${i}`, ...miterCut({ end: endFacing(b, 1, s), across: 'width', longSide: endFacing(b, 0, outer), ratio: o.ratio ?? 1 }, b) })) };
 }

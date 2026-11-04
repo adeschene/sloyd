@@ -190,3 +190,78 @@ describe('copies never share a slot array (Ungroup, Make Unique, a split definit
     expect(u.definitions.every((d) => d.boards.every((b) => !('miterSlots' in b)))).toBe(true);
   });
 });
+
+/*
+ * Through splines Task 2: a THROUGH slot (no stopped run, `through: true`) and a slot `material` through the same sites.
+ */
+const T: MiterSlot = { id: 't', end: 'min', through: true, insetFrom: 'min', inset: 0.375, short: 0.125, depth: 0.25, material: 'ash1' };
+
+describe('a through slot through the tree sites', () => {
+  it.each([
+    ['flat', { ...T, end: 'max' }],
+    ['upright', { ...T }],
+  ] as [Posture, MiterSlot][])('%s: a mirrored instance stores the lowered form, gaining no stationFrom key', (posture, stored) => {
+    const doc = mirroredInstance(posture);
+    const w = worldParts(doc)[0]!;
+    const out = writeBackParts(doc, [{ before: w, after: { ...w, miterSlots: [T] } }]);
+    expect(defPart(out).miterSlots).toEqual([stored]);
+    for (const s of defPart(out).miterSlots!) {
+      expect('stationFrom' in s || 'station' in s || 'long' in s).toBe(false);
+      expect(s.through).toBe(true);
+      expect(s.material).toBe('ash1');
+    }
+    expect(worldParts(out)[0]!.miterSlots).toEqual([T]);
+  });
+
+  it('a Shape user: the through slot and material are shared, copied through resolveBoard', () => {
+    const plain = createBoard({ id: 'a', name: 'Side', length: 20, width: 6, thickness: 0.75 });
+    const doc: SloydDocument = {
+      ...createDocument('L'),
+      shapes: [{ id: 's1', ...sharedOf(withMiterSlots(plain, [T])) }],
+      boards: [{ id: 'a', name: 'A', position: [0, 0, 0], rotation: 0, shape: 's1' } satisfies ShapedBoard],
+    };
+    const got = worldParts(doc)[0]!.miterSlots![0]!;
+    expect(got).toEqual(T);
+    expect(got).not.toBe(doc.shapes[0]!.miterSlots![0]);
+  });
+
+  const leg = { id: 's1', length: 28, width: 1.75, thickness: 1.75, material: 'oak', grain: 'length' as const, posture: 'flat' as const, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long' as const, hardware: [] };
+  const four = (): SloydDocument => ({ ...createDocument(), shapes: [leg],
+    boards: [0, 1, 2, 3].map((k) => ({ id: `l${k}`, name: `Leg ${k}`, position: [k * 10, 0, 0] as [number, number, number], rotation: 0 as const, shape: 's1' })) });
+  const stopped: MiterSlot = { ...W, depth: 0.25 };
+  // A stopped slot whose numbers equal the through slot's shared ones: only `through` and the stopped run tell them apart.
+  const variants: [string, (k: number) => MiterSlot][] = [
+    ['through vs stopped', (k) => (k === 1 ? { ...stopped, id: 'x', inset: T.inset, short: T.short } : { id: 'x', end: 'min', through: true, insetFrom: 'min', inset: T.inset, short: T.short, depth: 0.25 })],
+    ['material vs none', (k) => { const { material: _m, ...rest } = T; return { ...(k === 1 ? rest : T), id: 'x' } as MiterSlot; }],
+  ];
+  it.each(variants)('groupSignature: %s makes its own Shape', (_n, make) => {
+    const doc = four();
+    const before = flatDocument(doc).boards;
+    const out = writeBackFlat(doc, before, before.map((b, k) => ({ ...b, miterSlots: [make(k)] })));
+    expect(out.shapes).toHaveLength(2);
+  });
+  it('groupSignature: equal through slots with equal material stay one Shape', () => {
+    const doc = four();
+    const before = flatDocument(doc).boards;
+    const out = writeBackFlat(doc, before, before.map((b, k) => ({ ...b, miterSlots: [{ ...T, id: `m${k}` }] })));
+    expect(out.shapes).toHaveLength(1);
+  });
+
+  it('Ungroup and Make Unique never share the through slot object or array', () => {
+    const doc: SloydDocument = {
+      ...createDocument('T'),
+      instances: [0, 1].map((k) => ({ id: `i${k}`, name: `D${k}`, definition: 'd1', position: [k * 30, 0, 0] as [number, number, number], rotation: 0 as const })),
+      definitions: [{ id: 'd1', boards: [withMiterSlots({ ...chiralAngled('flat'), id: 'p' }, [T])], instances: [], hardware: [] }],
+    };
+    const lifted = ungroupItem(doc, 'i0')!.doc.boards[0] as Board;
+    const orig = doc.definitions[0]!.boards[0] as Board;
+    expect(lifted.miterSlots).toEqual(orig.miterSlots);
+    expect(lifted.miterSlots).not.toBe(orig.miterSlots);
+    expect(lifted.miterSlots![0]).not.toBe(orig.miterSlots![0]);
+    const u = makeUniqueItem(doc, 'i1')!;
+    const copy = u.definitions.find((d) => d.id === u.instances[1]!.definition)!.boards[0] as Board;
+    const o2 = u.definitions.find((d) => d.id === 'd1')!.boards[0] as Board;
+    expect(copy.miterSlots).toEqual(o2.miterSlots);
+    expect(copy.miterSlots![0]).not.toBe(o2.miterSlots![0]);
+  });
+});

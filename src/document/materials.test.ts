@@ -156,3 +156,21 @@ describe('density (weight spec §3.2–3.3)', () => {
     expect(next.materials[0]!.density).toBe(40);
   });
 });
+
+describe('a slot material counts as a use (through splines Task 2)', () => {
+  const slot = (material?: string) => ({ id: 'k', end: 'min' as const, through: true as const, insetFrom: 'min' as const, inset: 0.375, short: 0.125, depth: 0.25, ...(material ? { material } : {}) });
+  const base = () => ({ ...createDocument(), materials: [ash] });
+  const onPart = (m?: string) => ({ ...base(), boards: [{ ...createBoard({ id: 'b', name: 'P' }), miterSlots: [slot(m)] }] });
+  const onShape = (m?: string) => {
+    const { id: _i, name: _n, position: _p, rotation: _r, ...shared } = createBoard({ id: 'q' });
+    return { ...base(), shapes: [{ ...shared, id: 's1', miterSlots: [slot(m)] }] };
+  };
+  const inDef = (m?: string) => ({ ...base(), definitions: [{ id: 'd1', boards: [{ ...createBoard({ id: 'q' }), miterSlots: [slot(m)] }], instances: [], hardware: [] }] });
+  it.each([['a part', onPart], ['a Shape', onShape], ['a definition', inDef]] as const)('%s: materialUses counts it, pruneMaterials keeps it, and drops it once the slot goes', (_n, make) => {
+    expect(materialUses(make('m-s-ash1' as string) as never).has('m-s-ash1')).toBe(true);
+    const kept = pruneMaterials(make('m-s-ash1') as never) as { materials: unknown[] };
+    expect(kept.materials).toEqual([ash]);
+    const gone = pruneMaterials(make() as never) as { materials: unknown[] };
+    expect(gone.materials).toEqual([]);
+  });
+});

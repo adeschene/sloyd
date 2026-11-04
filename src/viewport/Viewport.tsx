@@ -5,10 +5,13 @@ import { Grid, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@rea
 import * as THREE from 'three';
 import { useStore } from '../store/store';
 import { visibleBoards } from '../store/visibility';
-import { catalogOf, isCovered, worldParts } from '../document/document';
+import { catalogOf, flatDocument, isCovered, worldParts } from '../document/document';
+import { throughSplineHalves } from '../document/splines';
+import { isThroughSlot, miterSlotsOf } from '../document/miterSlots';
 import { fadedFor } from './xray';
 import { itemExtents } from '../document/align';
 import type { Board } from '../document/document';
+import type { ConvexPiece } from '../document/hulls';
 import { explodeOffsets, EXPLODE_SPREAD } from '../document/explode';
 import { BoardMesh } from './BoardMesh';
 import { Gizmo } from './Gizmo';
@@ -487,6 +490,9 @@ export interface ViewportHandle {
   setCamera(c: SavedViewCamera): void;
 }
 
+/** The stable empty halves map (never written to): a through-slot-free document's, so no BoardMesh prop churns. */
+const NO_SPLINE_HALVES: ReadonlyMap<string, { pieces: ConvexPiece[]; material: string }[]> = new Map();
+
 export function Viewport({
   orthographic = false,
   showGrid = true,
@@ -510,6 +516,12 @@ export function Viewport({
   const openPath = useStore((s) => s.openPath);
   const hiddenIds = useStore((s) => s.hiddenIds);
   const shown = useMemo(() => visibleBoards(boards, hiddenIds), [boards, hiddenIds]);
+  // The through spline halves (through splines spec §5.2), ONCE per document (never per part or per frame): a view-state change
+  // (explode, hide, X-ray, section) rebuilds nothing. Keyed by flat id, which is a world part's id. A document with no through
+  // slot (every drag frame of most projects) skips the flatten and the joint search and gets ONE shared empty map.
+  const splineHalves = useMemo(
+    () => (boards.some((b) => miterSlotsOf(b).some(isThroughSlot)) ? throughSplineHalves(flatDocument(doc)) : NO_SPLINE_HALVES),
+    [boards, doc]);
   const selectedIds = useStore((s) => s.selectedIds);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const xray = useStore((s) => s.xray);
@@ -663,6 +675,7 @@ export function Viewport({
           bandTypes={doc.bandTypes}
           catalog={catalog}
           xray={xray}
+          splineHalves={splineHalves.get(board.id)}
         />
       ))}
 

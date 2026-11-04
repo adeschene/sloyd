@@ -2,10 +2,11 @@ import { createBoard, createDocument, buildCutList, flatDocument } from './docum
 import { BOX, boxParts, FRAME, frameParts } from './splineFixtures';
 import { applySplines, splinePlan } from './splines';
 import { packOnto } from './nesting';
-import type { Board, CustomMaterial, FlatDocument } from './types';
+import type { Board, CustomMaterial, FlatDocument, MiterSlot } from './types';
 import { buildPurchase, defaultBuying, defaultShop, GLUE_MAX_STRIPS, gluePlan, glueStripPart, validateShop, type GluePlan, type MaterialBuying, type ShopSettings, type StockBoard } from './purchase';
 import { nominalName } from '../units/nominal';
-import { IMPERIAL, type Units } from '../units/length';
+import { IMPERIAL, imperialAt, type Units } from '../units/length';
+import { slotFace } from './miterSlots';
 
 const size = (id: string, thickness: number, width: number, length: number, price: number | null): StockBoard =>
   ({ id, thickness, width, length, price });
@@ -677,7 +678,7 @@ describe('byThePiece glues up a too-wide part, and only that (glue-ups spec §3�
 });
 
 describe('Buying buys the splines (splined miters spec §6)', () => {
-  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null] };
+  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null };
   /** The splined frame (splineFixtures.ts) in `material`; its 4 splines are <long> (exact: the slot's) × 3/4 × 1/8. */
   function frame(material: string, splinedToo = true): FlatDocument {
     const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material })) };
@@ -753,5 +754,74 @@ describe('Buying buys the splines (splined miters spec §6)', () => {
     const plain = buy(frame('plywood', false), shop).p;
     expect(plain.entries[0]!.layouts).toEqual([]);
     expect(e.cost! - plain.entries[0]!.cost!).toBe(20);
+  });
+});
+
+describe('Buying buys a spline of its OWN material (through splines spec §6a)', () => {
+  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null as string | null };
+  function maple(spline: string): FlatDocument {
+    const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'maple' })) };
+    const p = splinePlan(doc, FRAME, { ...AUTO, material: spline });
+    if (typeof p === 'string') throw new Error(p);
+    return flatDocument(applySplines(doc, p));
+  }
+  const buy = (doc: FlatDocument, shop: ShopSettings) => buildPurchase(doc, buildCutList(doc), shop);
+
+  it('board foot: a walnut entry with a splines line, the maple entry untouched', () => {
+    const shop = shopWith({ walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.2 } });
+    const p = buy(maple('walnut'), shop);
+    expect(p.entries.map((e) => e.material)).toEqual(['maple', 'walnut']);
+    expect(p.entries[1]!.lines).toHaveLength(1);
+    expect(p.entries[1]!.lines[0]).toMatch(/^Walnut — 1\/8" splines: buy /);
+  });
+  it('by the piece: the splines are pieces on a walnut entry', () => {
+    const shop = shopWith({ walnut: { mode: 'piece', stock: [{ id: 'w', thickness: 0.75, width: 6, length: 96, price: null }] } });
+    const p = buy(maple('walnut'), shop);
+    const e = p.entries.find((x) => x.material === 'walnut')!;
+    expect(e.layouts.flatMap((l) => l.nesting.sheets.flatMap((s) => s.parts))).toHaveLength(4);
+  });
+  it('sheet: a plywood spline gets its own sheet line', () => {
+    const shop = shopWith({ plywood: { mode: 'sheet', pricePerSheet: 20 } });
+    const e = buy(maple('plywood'), shop).entries.find((x) => x.material === 'plywood')!;
+    expect(e.lines).toEqual(['Plywood — 1/8" splines: buy 1 sheet · $20.00']);
+  });
+});
+
+describe('a through spline\'s blank never reads short in Buying (C9, final review fix 5)', () => {
+  // A 4-1/16"-tall case-mitered box, through slots by hand: each blank is the part's width, 4-1/16", which a 1/4" display
+  // precision would print to the NEAREST tick as 4" — short. A through piece's length is rounded UP (`ceilToTick`): 4-1/4".
+  const coarse = imperialAt(4);
+  const through = (parts: Board[]): Board[] => parts.map((b) => ({ ...b, miterSlots: (['min', 'max'] as const).map((end) => {
+    const f = slotFace(b, end)!;
+    return { id: `t${end}`, end, through: true as const, insetFrom: 'min' as const, inset: (f.V - 0.125) / 2, short: 0.125, depth: 0.375 };
+  }) }));
+  const docAt = (boards: Board[], units: Units): FlatDocument => ({ ...createDocument('Box'), units, stock: { kerf: 0.125 }, boards: boards.map((b) => ({ ...b, material: 'pine' })) });
+  const splinePlaced = (p: ReturnType<typeof buildPurchase>) =>
+    p.entries.flatMap((e) => e.layouts.flatMap((l) => l.nesting.sheets.flatMap((s) => s.parts))).filter((q) => q.boardId.startsWith('#spline:'));
+
+  it('the pieces, their nesting labels and the board-foot line read 4-1/4", never 4"; the row stays exact', () => {
+    const doc = docAt(through(boxParts(0.75, 4.0625)), coarse);
+    const list = buildCutList(doc);
+    expect(list.splines!.rows.map((r) => r.long)).toEqual([4.0625]);
+    expect(list.splines!.rows[0]!.line.startsWith('4 × 4-1/4" × 3/4"')).toBe(true);   // splineRowLine's own ceil
+    expect(list.splines!.pieces.map((b) => b.length)).toEqual([4.25, 4.25, 4.25, 4.25]);
+    const placed = splinePlaced(buildPurchase(doc, list, defaultShop()));
+    expect(placed).toHaveLength(4);
+    for (const q of placed) expect(q.dims).toMatch(/^4-1\/4" × 3\/4"( turned)?$/);
+    const shop = shopWith({ pine: { mode: 'board-foot', pricePerBoardFoot: null, wasteFactor: 1 } });
+    const net = 4 * 4.25 * 0.75 * 0.125;
+    expect(buildPurchase(doc, list, shop).entries[0]!.lines.at(-1)).toContain(`(${(net / 144).toFixed(2)} bd ft net`);
+  });
+  it('at 1/16" the blank is already on the grid: the pieces are 4-1/16", unchanged', () => {
+    const doc = docAt(through(boxParts(0.75, 4.0625)), IMPERIAL);
+    expect(buildCutList(doc).splines!.pieces.map((b) => b.length)).toEqual([4.0625, 4.0625, 4.0625, 4.0625]);
+  });
+  it('a STOPPED spline\'s piece is its exact length at any precision', () => {
+    const stopped = boxParts(0.75, 4.25).map((b) => ({ ...b, miterSlots: (['min', 'max'] as const).map((end): MiterSlot => {
+      const f = slotFace(b, end)!;
+      return { id: `s${end}`, end, stationFrom: 'min', station: 0.0625, long: 4.0625, insetFrom: 'min', inset: (f.V - 0.125) / 2, short: 0.125, depth: 0.375 };
+    }) }));
+    const doc = docAt(stopped, coarse);
+    expect(buildCutList(doc).splines!.pieces.map((b) => b.length)).toEqual([4.0625, 4.0625, 4.0625, 4.0625]);
   });
 });

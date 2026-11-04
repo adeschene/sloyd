@@ -1,6 +1,6 @@
 # Through splines (fu 767, splined miters chunk 2) — design
 
-Status: APPROVED 2026-11-04 ("Approved, continue"). Builder check taken 2026-11-04: it EXECUTED §4 and §5.1 on the real
+Status: APPROVED 2026-11-04 ("Approved, continue"). **Build: Amended (build) TS-R1–TS-R15 APPROVED by the user 2026-11-04 (by eye: "Everything looks okay, go ahead and merge/deploy"; browser check 12 PASS).** Builder check taken 2026-11-04: it EXECUTED §4 and §5.1 on the real
 modules and the `splineFixtures` frame, box and scarf, and raised four questions, all settled as my calls (C9–C12). A second check (§4a, §6a) raised four more, settled as C13 (revised),
 C15, C16, and the `materialUses` and drawing-path notes, and caught §4's stale `meets` bullet. **The user's rulings on the first hand-over (2026-11-04):** "Add a spline
 material" (fu 770 joins this round, §6a) and, on refusing a rabbeted frame, "it seems like a splined picture frame should be
@@ -365,3 +365,56 @@ its part, and its spline is weighed at its own material's density. Inv 49 gains:
   - one undo.
   The spline's shade goes to the user by eye.
 - **Build and suite**: `npm run build`, the full suite, perf guards quiet.
+
+## Amended (build)
+
+Rulings and differences from the build (2026-11-04, branch `through-splines` off `b7444ede`, commits `b7444ede..3f29cd16`, 11 code
+tasks each reviewed, a final whole-branch review and one fix wave; the controller's ledger
+`.superpowers/sdd/2026-11-04-sloyd-through-splines/progress.md`). **Status: APPROVED by the user 2026-11-04 (by eye: "Everything
+looks okay, go ahead and merge/deploy"; the spline's shade, the section's void, the rabbet's lines and X-ray judged on real hardware).**
+Each line says what was decided, why, and what it costs if wrong. Inv 68 (`docs/invariants.md`) states the build.
+
+- **TS-R1 (Task 3): `throughSlotPieces` lives in `miterSlotFaults.ts`; `ConvexPiece`, `convexPiece` and `piecesMinusBox` live in
+  `hulls.ts`** (§4a says "or beside it"). `stockChecks` reaches `miterSlots.ts`, so importing it there is a cycle. *Cost if wrong:* one
+  import path differs from the plan's Interfaces.
+- **TS-R2 (Task 3): `slotHull` takes its wall-edge axis from `floor[0] − mouth[0]` for EVERY slot.** A stopped slot of depth at most
+  1e-9 loses that hull edge, which can only over-report `meets`, and depth 0 already faults `size`. *Cost if wrong:* a degenerate
+  stopped slot may gain a spurious `meets`.
+- **TS-R3 (Task 4): the width-face exemption skips only the WIDTH zero-skin check of a through slot's floor corner**, not the whole
+  corner: the other four faces keep zero skin (§4 as written; the plan's "skips a floor corner" was too wide). The spec governs. *Cost
+  if wrong:* none found; stricter than the plan text.
+- **TS-R4 (Task 4): the whole-mouth `meets` test runs whenever there is no `size` fault, including when `throughSlotPieces` is empty**
+  (a region swallowing the prism: §4a's case). The plan's "non-empty" guard would have passed it. *Cost if wrong:* none.
+- **TS-R5 (Task 5): `visibleOnly` through segments on a width face are those with BOTH endpoints on the SAME width face** (C11 means
+  edges lying ON a width face; the plan's "within `HOLE_EPS` of 0 or `b.width`" would also take the floor's long edges, which span
+  both faces and lie hidden inside the wood). *Cost if wrong:* none.
+- **TS-R6 (Task 6): `throughSplineSpan` (the UNROUNDED own-frame union) is exported for tests**, so the world-corners mutation is
+  observable (`ceil` hides it). *Cost if wrong:* one test-facing export.
+- **TS-R7 (Task 6): "every part of a corner widened alike stays joined; one rail widened alone loses its corners."** A through mouth
+  spans the whole face, so a wider rail's face can never match a narrower stile's. The plan's wording was wrong. *Cost if wrong:* none.
+- **TS-R8 (Task 7): a through slot's non-`meets` planner fault (`breaks-out`, `off-face`, `size`) keeps chunk 1's `splineFault`
+  sentence; only `meets` gets `splineThroughMeets`** ("would run into" is wrong for a break-out). Narrows §6's "any fault". *Cost if
+  wrong:* the copy review sees it (fu 789).
+- **TS-R9 (Task 8 review): a JOINED slot whose spline material has NO density subtracts its fill at the PART's density** (`fillDelta`),
+  so the project line's "not counting <material>" is literally true. The part's group prints its number with no partial mark (the
+  spline wood belongs to the Splines rows, as edging strips are their own pieces); the project total names the material (inv 63's
+  never-silent rule held at the total). *Cost if wrong:* a group's number omits a sliver of spline wood with no mark at group level.
+- **TS-R10 (Task 9): a through spline's blank `long` PRINTS never shorter than stored** (rounded UP at display precision, through
+  `units/length.ts`): the stored number is rounded up to 1/16 and `formatLength` rounds to nearest, so a coarse display could print
+  it short (C9 "never short"). *Cost if wrong:* a blank printed one display step longer than needed.
+- **TS-R11 (Task 10 and its fix round): the spline halves are `FrontSide`**, so a section through one shows the kerf's void as §10
+  C12 says. The builder first chose `DoubleSide` (spline-coloured inside faces); the review pointed at C12, the ruling was reversed,
+  and `DoubleSide` was offered to the user at the browser check. The user kept the void. *Cost if wrong:* one line.
+- **TS-R12 (Task 10 fix round): the viewport's halves memo skips `flatDocument` and `splineJoints` unless some world part has a
+  through slot** (inv 50: drag frames run it for every document), returning one stable empty map. *Cost if wrong:* none.
+- **TS-R13 (final review): Buying packs a THROUGH spline piece at its rounded-UP blank length**, not only its label, so nesting and
+  board feet buy the blank you cut (C9). *Cost if wrong:* board feet over by at most 1/16" per through spline.
+- **TS-R14 (final review fixes 1 and 2): a through slot's lines are minus every rectangular region GROWN past each stock face it reaches
+  (`grownRegion`), so a rabbet's outer face (the stock's own face, air on both sides) is no wood edge; its snap corners come from
+  the drawn mouth lines and its centre is dropped inside a grown region (`inRegionClosed`); `segmentMinusBox` drops a remainder
+  whose free end lies in the closed box (a `HOLE_EPS·√2` sliver on a 45° segment).** §4a said "lines minus regions" and missed that
+  a region box reaching the stock face leaves the face's own edge in air. *Cost if wrong:* a stray line or a snap in rabbet air.
+- **TS-R15 (final review fix 6; a latent one): the panel resets a picked spline material that leaves `catalogOf(doc).ids`** (a deleted
+  custom material would otherwise be submitted as a stale id). *Cost if wrong:* none.
+- **Kept by decision, no ruling needed:** the spline's flat shade (C5; by eye 2026-11-04); the cap fill stays fu 773's (C12). Closed
+  by this round: fu 767 and fu 770 (all but the glue clearance, fu 788). Residue: fu 788–800.

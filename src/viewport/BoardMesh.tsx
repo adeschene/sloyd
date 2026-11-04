@@ -1,6 +1,7 @@
 import type { ToggleModifiers } from '../store/selectionGesture';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { CAP_DARKEN, EDGE_DARKEN, capOutlineColor } from './capOutline';
 import {
   boardCenter, boardExtents, cutHoleRims, keptBySection, leanMap, partGeometry, pointToLocalXYZ, sectionCaps,
@@ -15,7 +16,8 @@ import { bandedMesh, bandLooks, bandViewSignature } from './bandFaces';
 import type { ThreeEvent } from '@react-three/fiber';
 import { faceGrainKinds, grainFamily } from './grainFaces';
 import { mortiseInStock, mortiseLines } from '../document/mortises';
-import { miterSlotLines, miterSlotsOf, miterSlotSignature } from '../document/miterSlots';
+import { isThroughSlot, miterSlotLines, miterSlotsOf, miterSlotSignature } from '../document/miterSlots';
+import type { ConvexPiece } from '../document/hulls';
 import { miterSlotInStock } from '../document/miterSlotFaults';
 import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh } from './grainTiling';
 import { capFill } from './capFill';
@@ -130,9 +132,23 @@ interface Props {
   catalog: MaterialCatalog;
   /** The store's X-ray (view state, inv 43/47): a selected part's feature lines draw on top (SM-R16). Viewport reads it. */
   xray: boolean;
+  /**
+   * This part's through spline halves (through splines spec §5.2, C4): `throughSplineHalves`' entry for its flat id, each half's
+   * convex pieces board-local, in the spline's material. Viewport computes the map ONCE per document; absent on a part with
+   * none, which then draws exactly as before (no object, material or memo churn).
+   */
+  splineHalves?: readonly { pieces: ConvexPiece[]; material: string }[];
 }
 
-export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable, offset, color, section, bandTypes, catalog, xray }: Props) {
+/** A faded look (a part's, a spline half's): the material's hue at FADED_SATURATION of its saturation. */
+function fadedOf(color: string): THREE.Color {
+  const c = new THREE.Color(color);
+  const hsl = { h: 0, s: 0, l: 0 };
+  c.getHSL(hsl);
+  return c.setHSL(hsl.h, hsl.s * FADED_SATURATION, hsl.l);
+}
+
+export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable, offset, color, section, bandTypes, catalog, xray, splineHalves }: Props) {
   // Geometry is derived from the document on every render — the mesh is never
   // the source of truth. Extents already account for rotation and posture,
   // so the mesh itself is axis-aligned and never carries a rotation.
@@ -142,12 +158,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     () => new THREE.Color(color).multiplyScalar(EDGE_DARKEN),
     [color],
   );
-  const fadedColor = useMemo(() => {
-    const c = new THREE.Color(color);
-    const hsl = { h: 0, s: 0, l: 0 };
-    c.getHSL(hsl);
-    return c.setHSL(hsl.h, hsl.s * FADED_SATURATION, hsl.l);
-  }, [color]);
+  const fadedColor = useMemo(() => fadedOf(color), [color]);
   // Edge banding chunk 2 (Q2, Q3): each unfaulted band's look; none on a band-free part, which draws exactly as before.
   const bandSig = bandViewSignature(board, bandTypes);
   // Miter slots (splined miters spec §5) are lines only, never in the meshes, so they are not in boardUVSignature (inv 15); the
@@ -299,8 +310,12 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     }
     // Each miter slot's lines (splined miters spec §5, inv 16): its mouth on the miter face, its walls and its floor, so X-ray
     // shows its depth; a faulted one's clipped to the stock (`miterSlotLines`), as a faulted mortise's. A slot-free part: none.
-    for (const s of miterSlotsOf(board)) {
-      const l = miterSlotLines(board, s, miterSlotInStock(board, s, bandTypes));
+    // The rectangular cut regions only a THROUGH slot reads (through splines spec §4a): computed once, and only when some slot is
+    // through; a stopped slot's lines never read them (`[]` is miterSlotLines' own default).
+    const slots = miterSlotsOf(board);
+    const regions = slots.some(isThroughSlot) ? stockChecks(board).regions : [];
+    for (const s of slots) {
+      const l = miterSlotLines(board, s, miterSlotInStock(board, s, bandTypes), regions);
       for (const [a, b] of [...l.mouth, ...l.walls, ...l.floor]) {
         rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
       }
@@ -319,6 +334,24 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   }, [extents[0], extents[1], extents[2], boardUVSignature(board), geometries, bandSig, slotSig]);
 
   useEffect(() => () => { lines.edges.dispose(); lines.featureLines?.dispose(); }, [lines]);
+
+  // The through spline halves (through splines spec §5.2, C4): each convex piece a hull of its vertices, mapped into the group's
+  // frame by `pointToLocalXYZ` FIRST (so a turn's or mirror's reflection never flips the winding: the hull is built where it is
+  // drawn), inside the part's group so explode, hide, X-ray fade and the section plane follow. Not in the part's bodies (inv 48).
+  // Keyed on the halves' identity: Viewport rebuilds the map per document, from the same document `board` comes from, so
+  // nothing a piece reads can change without it. Null with no halves: no geometry, no material.
+  const splines = useMemo(() => {
+    if (!splineHalves || splineHalves.length === 0) return null;
+    return splineHalves.flatMap((h) => {
+      const splineColor = catalog.color(h.material);
+      const faded = fadedOf(splineColor);
+      return h.pieces.map((p) => {
+        const pts = p.verts.map((v) => new THREE.Vector3(...pointToLocalXYZ(board, { length: v[0], width: v[1], thickness: v[2] })));
+        return { geo: new ConvexGeometry(pts), color: splineColor, faded };
+      });
+    });
+  }, [splineHalves, board, catalog]);
+  useEffect(() => () => splines?.forEach(({ geo }) => geo.dispose()), [splines]);
 
   // One pair of handlers for the part's meshes AND its section cap, so a cap click selects exactly as a face does.
   const onClick = (e: ThreeEvent<MouseEvent>) => {
@@ -547,6 +580,21 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
               clipShadows
             />
           ))]}
+        </mesh>
+      ))}
+
+      {/* The through spline halves (spec §5.2): flat colour, no grain (C5), pulled toward the camera by a polygon offset so a half
+          wins where it shows on the part's width faces; inside the wood the part's faces hide it. Front faces only, so a section
+          through it shows the kerf's void (C12). Clickable as the part (the same handlers, raycast and tag). Keyed on `faded`, as the grain
+          materials are (three bakes `transparent` into the program). */}
+      {splines?.map(({ geo, color: c, faded: fc }, index) => (
+        <mesh key={`spline-${index}`} geometry={geo} receiveShadow renderOrder={faded ? FADED_RENDER_ORDER : 0}
+          raycast={raycast} onClick={onClick} onDoubleClick={onDoubleClick} userData={PART_MESH_DATA}>
+          <meshStandardMaterial key={`spline-${faded}`} color={faded ? fc : c} roughness={0.72} metalness={0}
+            emissive={selected ? SELECTED : '#000000'} emissiveIntensity={selected ? 0.16 : 0}
+            transparent={faded} opacity={faded ? FADED_OPACITY : 1}
+            polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-4}
+            clippingPlanes={clip} clipShadows />
         </mesh>
       ))}
 

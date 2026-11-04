@@ -6,9 +6,10 @@ import { miterCorners } from '../document/splines';
 import { miterSlotsOf } from '../document/miterSlots';
 import {
   MITER_SLOTS_HEADING, MITER_SLOT_REMOVE, SPLINE_BUTTON, SPLINE_COUNT, SPLINE_FIELD_COUNT, SPLINE_FIELD_DEPTH, SPLINE_FIELD_KERF,
-  SPLINE_FIELD_STOP_FIRST, SPLINE_FIELD_STOP_SECOND, SPLINE_HEADING, SPLINE_NO_CORNER, SPLINE_PARSE_LENGTH, SPLINE_PLACEHOLDER,
-  SPLINE_STOPS_NOTE, miterSlotLine, splineCornersLine, splinedNote,
+  SPLINE_FIELD_MATERIAL, SPLINE_FIELD_SLOTS, SPLINE_FIELD_STOP_FIRST, SPLINE_FIELD_STOP_SECOND, SPLINE_HEADING, SPLINE_MATERIAL_SAME, SPLINE_NO_CORNER, SPLINE_PARSE_LENGTH, SPLINE_PLACEHOLDER,
+  SPLINE_SLOTS_STOPPED, SPLINE_SLOTS_THROUGH, SPLINE_STOPS_NOTE, miterSlotPropertiesLine, splineCornersLine, splinedNote, splinedThroughNote,
 } from '../document/splineText';
+import { catalogOf } from '../document/materials';
 import { formatLength, parseLength } from '../units/length';
 
 /**
@@ -76,6 +77,7 @@ function AutoField({ label, value, show, parse, error: errorText, onCommit, onEr
 export function SplineMiters({ ids }: { ids: string[] }) {
   const doc = useStore((s) => s.doc);
   const units = doc.units;
+  const catalog = catalogOf(doc);
   const splineMiters = useStore((s) => s.splineMiters);
   const corners = useMemo(() => miterCorners(flatDocument(doc), ids), [doc, ids]);
   const [count, setCount] = useState<number | null>(null);
@@ -83,6 +85,13 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const [depth, setDepth] = useState<number | null>(null);
   const [stops, setStops] = useState<[number | null, number | null]>([null, null]);
   const [bad, setBad] = useState<[boolean, boolean, boolean, boolean, boolean]>([false, false, false, false, false]);
+  const [through, setThrough] = useState(false);
+  const [material, setMaterial] = useState<string | null>(null);
+  // A picked material that has left the catalog (a custom material deleted, or pruned with its last user, inv 49) resets to
+  // Same as the part: adjusted during render, so no render submits or shows the stale id (final review fix 6).
+  if (material !== null && !catalog.ids.includes(material)) setMaterial(null);
+  const slotsId = useId();
+  const materialId = useId();
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const clear = () => { setError(null); setNote(null); };
@@ -94,17 +103,33 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 8 ? Number(t) : null);
   const showLen = (v: number) => formatLength(v, units);
   const run = () => {
-    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops });
+    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops, through, material });
     setError(typeof r === 'string' ? r : null);
-    setNote(r !== null && typeof r === 'object' ? splinedNote(r.corners, r.perCorner) : null);
+    setNote(r !== null && typeof r === 'object' ? (through ? splinedThroughNote(r.corners) : splinedNote(r.corners, r.perCorner)) : null);
   };
   return (
     <>
       <h3>{SPLINE_HEADING}</h3>
       {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{splineCornersLine((corners as unknown[]).length)}</p>}
       <div className="field-grid field-grid-2">
-        <AutoField label={SPLINE_FIELD_COUNT} value={count} show={String} parse={parseCount} error={SPLINE_COUNT}
-          onCommit={(n) => { setCount(n); clear(); }} onErrorChange={flag(0)} />
+        <div className="field">
+          <label htmlFor={slotsId}>{SPLINE_FIELD_SLOTS}</label>
+          <select id={slotsId} className="input" value={through ? 'through' : 'stopped'} onChange={(e) => { setThrough(e.target.value === 'through'); setBad((p) => [false, p[1], p[2], false, false]); clear(); }}>
+            <option value="stopped">{SPLINE_SLOTS_STOPPED}</option>
+            <option value="through">{SPLINE_SLOTS_THROUGH}</option>
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={materialId}>{SPLINE_FIELD_MATERIAL}</label>
+          <select id={materialId} className="input" value={material ?? ''} onChange={(e) => { setMaterial(e.target.value === '' ? null : e.target.value); clear(); }}>
+            <option value="">{SPLINE_MATERIAL_SAME}</option>
+            {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="field-grid field-grid-2">
+        {!through && <AutoField label={SPLINE_FIELD_COUNT} value={count} show={String} parse={parseCount} error={SPLINE_COUNT}
+          onCommit={(n) => { setCount(n); clear(); }} onErrorChange={flag(0)} />}
         <AutoField label={SPLINE_FIELD_KERF} value={kerf} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setKerf(n); clear(); }} onErrorChange={flag(1)} />
       </div>
@@ -112,13 +137,13 @@ export function SplineMiters({ ids }: { ids: string[] }) {
         <AutoField label={SPLINE_FIELD_DEPTH} value={depth} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setDepth(n); clear(); }} onErrorChange={flag(2)} />
       </div>
-      <div className="field-grid field-grid-2">
+      {!through && <div className="field-grid field-grid-2">
         <AutoField label={SPLINE_FIELD_STOP_FIRST} value={stops[0]} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setStops([n, stops[1]]); clear(); }} onErrorChange={flag(3)} />
         <AutoField label={SPLINE_FIELD_STOP_SECOND} value={stops[1]} show={showLen} parse={parseLen} error={SPLINE_PARSE_LENGTH}
           onCommit={(n) => { setStops([stops[0], n]); clear(); }} onErrorChange={flag(4)} />
-      </div>
-      <p className="field-note">{SPLINE_STOPS_NOTE}</p>
+      </div>}
+      {!through && <p className="field-note">{SPLINE_STOPS_NOTE}</p>}
       <button className="add-cut" disabled={refusal !== null || bad.some(Boolean)} onClick={run}>{SPLINE_BUTTON}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
       {note && <p className="link-note">{note}</p>}
@@ -133,6 +158,7 @@ export function SplineMiters({ ids }: { ids: string[] }) {
 export function MiterSlotsPart({ board }: { board: Board }) {
   const units = useStore((s) => s.doc.units);
   const bandTypes = useStore((s) => s.doc.bandTypes);
+  const materials = useStore((s) => s.doc.materials);
   const removeMiterSlot = useStore((s) => s.removeMiterSlot);
   const list = miterSlotsOf(board);
   if (list.length === 0) return null;
@@ -140,7 +166,7 @@ export function MiterSlotsPart({ board }: { board: Board }) {
     <>
       <h3>{MITER_SLOTS_HEADING}<span className="h3-count"> · {list.length}</span></h3>
       {list.map((s) => {
-        const line = miterSlotLine(board, s, units, bandTypes);
+        const line = miterSlotPropertiesLine(board, s, units, bandTypes, s.material === undefined ? undefined : catalogOf({ materials }).label(s.material));
         return (
           <div key={s.id} className="cut" role="group" aria-label={line}>
             <p className="field-note">{line}</p>

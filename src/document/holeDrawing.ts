@@ -2,11 +2,11 @@ import type { BandType, Board } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { partGeometry } from './bodies';
-import { camLoop, holeBottom, holePieces, holeRing, tiltedHole, type Hole } from './holes';
+import { camLoop, HOLE_EPS, holeBottom, holePieces, holeRing, tiltedHole, type Hole } from './holes';
 import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { toWorld } from './snapPoints';
 import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
-import { hasMiterSlots, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
+import { hasMiterSlots, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
 
 type Vec3 = [number, number, number];
@@ -393,6 +393,18 @@ export function miterSlotDrawingSegments(b: Board, toward: readonly number[], vi
     const prism = slotPrism(b, s);
     if (!prism) continue;   // no usable miter: no face, nothing drawn
     const push = (segs: [V3, V3][]) => out.push(...segs.map(([A, E]) => ({ A: P(A), E: P(E), id: s.id })));
+    if (isThroughSlot(s)) {
+      // A THROUGH slot opens into a rectangular cut and exits on the width faces (through splines spec §4a, C11): always the
+      // lines minus the cut regions, never the raw prism. Visible-only keeps the mouth and the segments lying ON a width face
+      // (the u-end walls and the floor's u-end edges, visible wood edges), which no-hidden-line views would otherwise lose.
+      const clean = miterSlotInStock(b, s, bandTypes);
+      const l = miterSlotLines(b, s, clean, stockChecks(b).regions);
+      // ON one width face: both endpoints on the SAME plane (a floor's long edge runs from one width face to the other).
+      const onWidth = ([A, E]: [V3, V3]) => [0, b.width].some((w) => Math.abs(A[1]! - w) <= HOLE_EPS && Math.abs(E[1]! - w) <= HOLE_EPS);
+      push(l.mouth);
+      push(visibleOnly ? [...l.walls, ...l.floor].filter(onWidth) : [...l.walls, ...l.floor]);
+      continue;
+    }
     if (!miterSlotInStock(b, s, bandTypes)) {
       const l = miterSlotLines(b, s, false);
       push(l.mouth);

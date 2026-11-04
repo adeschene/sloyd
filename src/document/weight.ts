@@ -2,6 +2,7 @@ import type { BandType, Board, FlatDocument } from './types';
 import { bodyVolume, partGeometry, type PartGeometry } from './bodies';
 import { strips, type Strip } from './banding';
 import { catalogOf, type MaterialCatalog } from './materials';
+import { splineFills } from './splines';
 
 /**
  * Weight (weight spec §4; invariant 63): the ONE place it is computed. The wood the MODEL keeps — every body
@@ -61,10 +62,37 @@ export function stripWeight(s: Strip, catalog: MaterialCatalog): number | null {
   return density === undefined ? null : pounds(stripVolume(s), density);
 }
 
+/** One spline fill of a part (`splineFills`): cubic inches of its wood a spline of `material` fills. */
+export type SplineFill = { volume: number; material: string };
+/** Every part's fills, by flat board id (`splineFills`); computed ONCE per weighing and passed down. */
+export type SplineFills = ReadonlyMap<string, readonly SplineFill[]>;
+
+/**
+ * The change a part's spline fills make to its weight (through splines spec §6a, C13): per fill, `pounds(volume, ρ_spline) −
+ * pounds(volume, ρ_part)`, the filled wood weighed as the spline's material instead of the part's. A fill whose material has no
+ * density SUBTRACTS `pounds(volume, ρ_part)` (its wood is removed from the part, never weighed as the part's: the ruling) and
+ * names its spline material in `missing`. A part whose own material has no density takes no delta from any fill (the part is
+ * unweighed already). No fills: `{ delta: 0, missing: [] }`.
+ */
+export function fillDelta(part: Board, fills: SplineFills | undefined, catalog: MaterialCatalog): { delta: number; missing: string[] } {
+  const own = catalog.get(part.material)?.density;
+  let delta = 0;
+  const missing: string[] = [];
+  for (const f of fills?.get(part.id) ?? []) {
+    const d = catalog.get(f.material)?.density;
+    if (d === undefined) {
+      // Spline wood we cannot weigh: removed from the part (ruling), and the material named.
+      missing.push(f.material);
+      if (own !== undefined) delta -= pounds(f.volume, own);
+    } else if (own !== undefined) delta += pounds(f.volume, d) - pounds(f.volume, own);
+  }
+  return { delta, missing };
+}
+
 /** A weight, and the materials it could not weigh: their ids, in catalog order ([] when complete). */
 export interface WeightSummary { pounds: number; unweighed: string[] }
 
-function summarise(parts: readonly Board[], types: readonly BandType[], catalog: MaterialCatalog): WeightSummary {
+function summarise(parts: readonly Board[], types: readonly BandType[], catalog: MaterialCatalog, fills: SplineFills): WeightSummary {
   let total = 0;
   const missing = new Set<string>();
   const add = (w: number | null, material: string) => {
@@ -73,6 +101,9 @@ function summarise(parts: readonly Board[], types: readonly BandType[], catalog:
   };
   for (const part of parts) {
     add(coreWeight(part, types, catalog), part.material);
+    const f = fillDelta(part, fills, catalog);
+    total += f.delta;
+    for (const m of f.missing) missing.add(m);
     for (const s of strips(part, types)) add(stripWeight(s, catalog), s.type.material);
   }
   const order = catalog.ids;
@@ -85,12 +116,14 @@ const rank = (ids: readonly string[], id: string) => {
   return i < 0 ? ids.length : i;
 };
 
+const fillsOf = (flat: FlatDocument): SplineFills => (flat.boards.some((b) => b.miterSlots?.length) ? splineFills(flat) : new Map());
+
 /** The piece: every part of the FLAT document (every Definition copy; hidden parts too, inv 43), cores and strips. */
 export function weightOf(flat: FlatDocument): WeightSummary {
-  return summarise(flat.boards, flat.bandTypes, catalogOf(flat));
+  return summarise(flat.boards, flat.bandTypes, catalogOf(flat), fillsOf(flat));
 }
 
 /** The parts `partIds` names (flat ids), each core plus its own strips. */
 export function selectionWeight(flat: FlatDocument, partIds: ReadonlySet<string>): WeightSummary {
-  return summarise(flat.boards.filter((b) => partIds.has(b.id)), flat.bandTypes, catalogOf(flat));
+  return summarise(flat.boards.filter((b) => partIds.has(b.id)), flat.bandTypes, catalogOf(flat), fillsOf(flat));
 }

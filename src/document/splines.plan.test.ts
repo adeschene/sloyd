@@ -8,14 +8,18 @@ import { flatDocument, worldParts } from './tree';
 import { slotFace, slotPrism } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { toWorld } from './snapPoints';
-import { applySplines, miterCorners, splineJoints, splinePlan, type MiterCorner, type SplineFields, type SplinePlan } from './splines';
-import { splineCutInTheWay, splineDifferentWays, splineLeaning, splineMeetsAt, splineTwoParts, SPLINE_COUNT, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE } from './splineText';
+import { applySplines, miterCorners, splineJoints, splineOf, splinePlan, type MiterCorner, type SplineFields, type SplinePlan } from './splines';
+import {
+  splineCutInTheWay, splineDifferentWays, splineLeaning, splineMeetsAt, splineThroughLengths, splineThroughMeets, splineTwoParts, SPLINE_COUNT,
+  SPLINE_MATERIAL_UNKNOWN, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE, splinedThroughNote,
+} from './splineText';
+import type { HoleRow } from './types';
 import { clippedRegion } from './cuts';
 
 // Splined miters spec §7 (Task 7): the corners, the Auto values (C10–C12) and the plan (C13, C14), on `splineFixtures.ts`.
 
 const docOf = (boards: Board[], over: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('Frame'), boards, ...over });
-const AUTO: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null] };
+const AUTO: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null };
 const METRIC = { units: { display: 'metric-mm', precision: 16 } } as const;
 /** The planner's slot-length snap (Task 9 fix round 1, the controller's ruling): DOWN to 1/16" (`per` 16) or 1 mm (`per` 25.4),
  *  the planner's own `floorTo` tolerance. The remainder lands at the `stops[1]` end. */
@@ -112,7 +116,7 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
       expect(atLong).toBeCloseTo(0.5, 12);
       // The slot's length snapped DOWN to 1/16"; the remainder joins the 1/8" stop at the short point.
       expect(slot.long).toBe(snap(run - 0.5 - 0.125));
-      expect(atShort).toBeCloseTo(run - 0.5 - slot.long, 12);
+      expect(atShort).toBeCloseTo(run - 0.5 - slot.long!, 12);
       expect(atShort).toBeGreaterThanOrEqual(0.125);
     }
     // The stile's u runs from its outer (long-point) edge, so its stored station is the stop itself, exactly.
@@ -162,7 +166,7 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
     expect(s!.station).toBe(mm(12));           // 9 mm at 45° + 3 mm, at the long point
     const U = slotFace(L, 'max')!.U;
     expect(s!.long).toBe(snap(U - mm(12) - mm(3), 25.4));  // whole mm; 3 mm (plus the snap's remainder) at the other end
-    expect(s!.long * 25.4).toBeCloseTo(Math.round(s!.long * 25.4), 9);
+    expect(s!.long! * 25.4).toBeCloseTo(Math.round(s!.long! * 25.4), 9);
   });
 
   it('metric, thick stock (30 mm): the 1/2" depth cap, rounded down to 12 mm', () => {
@@ -188,7 +192,7 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
   });
 
   it('typed values are used as typed; one typed stop leaves the other Auto', () => {
-    const p = planOf(docOf(frameParts()), FRAME, { count: 1, kerf: 0.25, depth: 0.25, stops: [0.75, null] });
+    const p = planOf(docOf(frameParts()), FRAME, { count: 1, kerf: 0.25, depth: 0.25, stops: [0.75, null], through: false, material: null });
     const s = slotsOf(p, 'L').find((x) => x.end === 'max')!;
     expect([s.short, s.depth, s.station, s.inset]).toEqual([0.25, 0.25, 0.75, 0.25]);
     const U = slotFace(frameParts()[0]!, 'max')!.U;
@@ -220,7 +224,7 @@ describe('typed stops are PHYSICAL per corner (Task 7 fix round 1)', () => {
         expect(atLong, `${a}-${b} ${id}`).toBeCloseTo(0.75, 12);
         // The typed stop is exact at the long point; the remainder of the 1/16" snap joins the Auto stop.
         expect(slot.long, `${a}-${b} ${id}`).toBe(snap(run - 0.75 - 0.125));
-        expect(atShort, `${a}-${b} ${id}`).toBeCloseTo(run - 0.75 - slot.long, 12);
+        expect(atShort, `${a}-${b} ${id}`).toBeCloseTo(run - 0.75 - slot.long!, 12);
       }
     }
   });
@@ -269,7 +273,7 @@ describe('the slot length snapped to the grid (Task 9 fix round 1)', () => {
           const lows = b.miterSlots!.filter((s) => s.end === end)
             .map((s) => Math.min(...slotPrism(b, s)!.mouth.map((q) => toWorld(b, { length: q[0], width: q[1], thickness: q[2] })[2])))
             .sort((x, y) => x - y);
-          expect(lows.map((z, k) => z - (0.8125 + 2 * k * long)).every((d) => Math.abs(d) < 1e-12), `${id} ${end}`).toBe(true);
+          expect(lows.map((z, k) => z - (0.8125 + 2 * k * long!)).every((d) => Math.abs(d) < 1e-12), `${id} ${end}`).toBe(true);
         }
       }
     }
@@ -310,7 +314,7 @@ describe('the plan (spec §7.3)', () => {
       const ss = b.miterSlots!;
       expect(ss.every((s) => s.stationFrom === 'min' && s.insetFrom === 'min')).toBe(true);
       const key = (s: MiterSlot) => [s.end === 'min' ? 0 : 1, s.station] as const;
-      expect([...ss].sort((x, y) => key(x)[0] - key(y)[0] || key(x)[1] - key(y)[1])).toEqual(ss);
+      expect([...ss].sort((x, y) => key(x)[0] - key(y)[0] || key(x)[1]! - key(y)[1]!)).toEqual(ss);
       expect(ss).toHaveLength(4);
     }
   });
@@ -331,7 +335,7 @@ describe('the plan (spec §7.3)', () => {
     mirrored.forEach((ss, i) => ss.forEach((s, k) => {
       const t = plain[i]![k]!;
       expect(s.end).toBe(t.end);
-      for (const key of ['station', 'long', 'inset', 'short', 'depth'] as const) expect(s[key]).toBeCloseTo(t[key], 12);
+      for (const key of ['station', 'long', 'inset', 'short', 'depth'] as const) expect(s[key]).toBeCloseTo(t[key]!, 12);
     }));
   });
 
@@ -427,5 +431,154 @@ describe('SM-R14: Auto\'s stops clear rectangular cut regions (a rabbeted frame)
     const plain = planOf(docOf(frameParts()), FRAME);
     const p = planOf(docOf(front), FRAME);
     for (const id of FRAME) expect(slotsOf(p, id).map(({ id: _, ...s }) => s)).toEqual(slotsOf(plain, id).map(({ id: _, ...s }) => s));
+  });
+});
+
+describe('Through (through splines spec §6, C7, C13)', () => {
+  const THROUGH: SplineFields = { ...AUTO, through: true };
+  /** The plan written: every corner a joint by `splineJoints` with ONE pair, every slot fault-free and THROUGH (the recogniser
+   *  assertion, from outside the planner). */
+  const joinedThrough = (doc: SloydDocument, ids: readonly string[], p: SplinePlan) => {
+    expect(p.perCorner).toBe(1);
+    const after = applySplines(doc, p);
+    const flat = flatDocument(after);
+    const joints = splineJoints(flat);
+    const corners = miterCorners(flatDocument(doc), ids) as MiterCorner[];
+    expect(joints).toHaveLength(corners.length);
+    for (const c of corners) {
+      const [i, j] = [flat.boards.findIndex((b) => b.id === c.a), flat.boards.findIndex((b) => b.id === c.b)];
+      expect(joints.find((x) => x.a === Math.min(i, j) && x.b === Math.max(i, j))?.pairs.length).toBe(1);
+    }
+    for (const b of flat.boards) for (const s of b.miterSlots ?? []) {
+      expect(s.through).toBe(true);
+      expect(miterSlotFaults(b, s, after.bandTypes)).toEqual([]);
+    }
+    return { after, flat, joints };
+  };
+
+  it('the frame: one slot per mitered end, the canonical through form (C13) — keys in order, insetFrom min, centred, Auto depth', () => {
+    const doc = docOf(frameParts());
+    const p = planOf(doc, FRAME, THROUGH);
+    joinedThrough(doc, FRAME, p);
+    for (const id of FRAME) {
+      const ss = slotsOf(p, id);
+      expect(ss.map((s) => s.end)).toEqual(['min', 'max']);
+      for (const s of ss) {
+        expect(Object.keys(s)).toEqual(['id', 'end', 'through', 'insetFrom', 'inset', 'short', 'depth']);
+        expect([s.through, s.insetFrom, s.inset, s.short, s.depth]).toEqual([true, 'min', 0.3125, 0.125, 0.375]);
+      }
+    }
+  });
+
+  it('the box, the scarf and the rabbeted frame: every corner a through joint (the rabbet is waived, never stopped clear of)', () => {
+    joinedThrough(docOf(boxParts(0.75)), BOX, planOf(docOf(boxParts(0.75)), BOX, THROUGH));
+    for (const r of [1, Math.tan(Math.PI / 6)]) joinedThrough(docOf(scarf(r)), ['A', 'B'], planOf(docOf(scarf(r)), ['A', 'B'], THROUGH));
+    joinedThrough(docOf(rabbetedFrameParts()), FRAME, planOf(docOf(rabbetedFrameParts()), FRAME, THROUGH));
+    // Auto depth is chunk 1's rule, unchanged: the case's 3/8 and the 1/2" case's 3/16.
+    for (const s of slotsOf(planOf(docOf(boxParts(0.5)), BOX, THROUGH), 'f')) expect(s.depth).toBe(0.1875);
+  });
+
+  it('the rabbeted frame, STOPPED, still gets SM-R14\'s stops (11/16 at the inside)', () => {
+    const doc = docOf(rabbetedFrameParts());
+    const L = planOf(doc, FRAME).parts.get('L')!;
+    const slot = L.miterSlots!.find((s) => s.end === 'max')!;
+    expect(slot.through).toBeUndefined();
+    expect(slot.long).toBe(snap(runOf(doc, 'L', 'T') - 0.5 - 11 / 16));
+  });
+
+  it('Count is 1 and the stops are ignored: a typed Count 3 (or 0) and typed stops write the Auto through slots', () => {
+    const doc = docOf(frameParts());
+    const plain = planOf(doc, FRAME, THROUGH);
+    const strip = (p: SplinePlan) => FRAME.map((id) => slotsOf(p, id).map(({ id: _, ...s }) => s));
+    for (const f of [{ ...THROUGH, count: 3 }, { ...THROUGH, count: 0 }, { ...THROUGH, stops: [5, 0.25] as [number, number] }, { ...THROUGH, stops: [-1, NaN] as [number, number] }]) {
+      const p = planOf(doc, FRAME, f);
+      expect(p.perCorner).toBe(1);
+      for (const id of FRAME) expect(slotsOf(p, id)).toHaveLength(2);
+      expect(strip(p)).toEqual(strip(plain));
+    }
+  });
+
+  it('the success note', () => {
+    expect(splinedThroughNote(4)).toBe('Splined 4 corners with through splines');
+    expect(splinedThroughNote(1)).toBe('Splined 1 corner with through splines');
+  });
+
+  it('typed kerf and depth are used as typed', () => {
+    const s = slotsOf(planOf(docOf(frameParts()), FRAME, { ...THROUGH, kerf: 0.25, depth: 0.25 }), 'L')[0]!;
+    expect([s.short, s.depth, s.inset]).toEqual([0.25, 0.25, 0.25]);
+  });
+
+  it('refuses miters of different lengths: a rail narrower than its stiles, and a scarf whose B is wider (mutated: dropped, red)', () => {
+    expect(splinePlan(docOf(frameParts({ railWidth: 1.25 })), FRAME, THROUGH)).toBe(splineThroughLengths('Left', 'Top'));
+    expect(splinePlan(docOf(scarf(1, 2)), ['A', 'B'], THROUGH)).toBe(splineThroughLengths('A', 'B'));
+    // Stopped, the same corners plan (the shared face is the overlap).
+    expect(typeof splinePlan(docOf(frameParts({ railWidth: 1.25 })), FRAME, AUTO)).toBe('object');
+    expect(splineThroughLengths('Left', 'Top')).toBe('Left\'s and Top\'s miters are different lengths, so a through spline would stop inside one of them — use stopped slots.');
+  });
+
+  it('refuses a bore across the kerf, naming the hole (mutated: dropped, red); the bore elsewhere plans', () => {
+    const doc = docOf(frameParts());
+    const L = planOf(doc, FRAME, THROUGH).parts.get('L')!;
+    const pr = slotPrism(L, L.miterSlots!.find((s) => s.end === 'max')!)!;
+    const all = [...pr.mouth, ...pr.floor];
+    const c = [0, 1].map((i) => all.reduce((a, q) => a + q[i]!, 0) / all.length);
+    const row: HoleRow = { id: 'h', face: 'thickness', from: 'max', diameter: 0.25, depth: 'through', along: 'length', alongFrom: 'min', station: c[0]!, count: 1, pitch: 0, acrossFrom: 'min', inset: c[1]! };
+    const holed = (r: HoleRow) => docOf(frameParts().map((b) => (b.id === 'L' ? { ...b, holes: [r] } : b)));
+    expect(splinePlan(holed(row), FRAME, THROUGH)).toBe(splineThroughMeets('Left', 'max', 'hole'));
+    expect(typeof splinePlan(holed({ ...row, station: 6 }), FRAME, THROUGH)).toBe('object');
+    expect(splineThroughMeets('Left', 'max', 'hole')).toBe('The through slot in the miter at Left\'s length max end would run into a hole — a through slot runs the whole miter, so use stopped slots or remove the hole.');
+    expect(splineThroughMeets('Left', 'max', null)).toBe('The through slot in the miter at Left\'s length max end would run into another cut, hole or joint — a through slot runs the whole miter, so use stopped slots.');
+  });
+});
+
+describe('the spline material (through splines spec §6a, C16)', () => {
+  const corner = (doc: SloydDocument) => {
+    const flat = flatDocument(doc);
+    const j = splineJoints(flat).find((x) => flat.boards[x.a]!.id === 'L' && flat.boards[x.b]!.id === 'T')!;
+    return splineOf(flat, j, 0);
+  };
+  /** A two-species frame: the stiles maple (each corner's part `a`), the rails pine. */
+  const twoSpecies = () => docOf(frameParts().map((b) => (b.id === 'L' || b.id === 'R' ? { ...b, material: 'maple' } : b)));
+
+  it('null (Same as the part) writes no `material` key, and the spline is part a\'s', () => {
+    for (const through of [false, true]) {
+      const doc = twoSpecies();
+      const p = planOf(doc, FRAME, { ...AUTO, through });
+      for (const id of FRAME) for (const s of slotsOf(p, id)) expect('material' in s).toBe(false);
+      expect(corner(applySplines(doc, p)).material).toBe('maple');
+    }
+  });
+
+  it('Walnut picked: BOTH slots of every pair store walnut, stopped or through, and the spline is walnut (mutated: one side only, red)', () => {
+    for (const through of [false, true]) {
+      const doc = twoSpecies();
+      const p = planOf(doc, FRAME, { ...AUTO, through, material: 'walnut' });
+      for (const id of FRAME) for (const s of slotsOf(p, id)) expect(s.material, `${id} ${through}`).toBe('walnut');
+      const after = applySplines(doc, p);
+      const flat = flatDocument(after);
+      for (const j of splineJoints(flat)) for (const pr of j.pairs) {
+        const [sa, sb] = [flat.boards[j.a]!.miterSlots!.find((s) => s.id === pr.sa)!, flat.boards[j.b]!.miterSlots!.find((s) => s.id === pr.sb)!];
+        expect([sa.material, sb.material]).toEqual(['walnut', 'walnut']);
+      }
+      expect(corner(after).material).toBe('walnut');
+      // A stopped slot is chunk 1's nine keys then `material`, last.
+      if (!through) expect(Object.keys(slotsOf(p, 'L')[0]!)).toEqual(['id', 'end', 'stationFrom', 'station', 'long', 'insetFrom', 'inset', 'short', 'depth', 'material']);
+      else expect(Object.keys(slotsOf(p, 'L')[0]!)).toEqual(['id', 'end', 'through', 'insetFrom', 'inset', 'short', 'depth', 'material']);
+    }
+  });
+
+  it('a picked material equal to a part\'s is still stored (C16); a custom one in the catalog is allowed', () => {
+    const p = planOf(twoSpecies(), FRAME, { ...AUTO, material: 'pine' });
+    expect(slotsOf(p, 'T')[0]!.material).toBe('pine');
+    const wenge = { id: 'm-s-wenge', kind: 'solid' as const, label: 'Wenge', color: '#3a2a20' };
+    const doc = docOf(frameParts().map((b) => (b.id === 'T' ? { ...b, material: wenge.id } : b)), { materials: [wenge] });
+    expect(slotsOf(planOf(doc, FRAME, { ...AUTO, material: wenge.id }), 'L')[0]!.material).toBe(wenge.id);
+  });
+
+  it('an id not in the catalog refuses, before anything (mutated: dropped, red)', () => {
+    for (const through of [false, true]) {
+      expect(splinePlan(docOf(frameParts()), FRAME, { ...AUTO, through, material: 'm-s-wenge' })).toBe(SPLINE_MATERIAL_UNKNOWN);
+      expect(splinePlan(docOf(frameParts()), FRAME, { ...AUTO, through, material: 'unobtainium' })).toBe(SPLINE_MATERIAL_UNKNOWN);
+    }
   });
 });

@@ -22,8 +22,8 @@ import { leanMap } from './lean';
 import { tiltedHole } from './holes';
 import { builtRectTenons, rectTenonCorners } from './rectTenons';
 import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
-import { cutMouthT } from './holeFaults';
-import { miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
+import { cutMouthT, stockChecks } from './holeFaults';
+import { grownRegion, inRegionClosed, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
 
 /**
@@ -269,8 +269,14 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     const clean = miterSlotInStock(stored, s);
     const ring = prism.mouth;
     const c = [0, 1, 2].map((i) => (ring[0][i]! + ring[1][i]! + ring[2][i]! + ring[3][i]!) / 4);
-    const corners = clean ? ring : miterSlotLines(stored, s, false).mouth.flat();
-    const marks = [...corners.map((q) => [q, 'corner'] as const), ...(clean || onStock(stored, c) ? [[c, 'face-center'] as const] : [])];
+    // A THROUGH slot opens into a rectangular cut (through splines spec §4a, inv 16): its corners are the ends of its mouth lines
+    // minus the GROWN regions (`miterSlotLines`, as drawn), and its centre is dropped inside a grown region's closed box (air).
+    // A stopped slot is byte for byte as before.
+    const through = isThroughSlot(s);
+    const regions = through ? stockChecks(stored).regions : [];
+    const corners = clean && !through ? ring : miterSlotLines(stored, s, clean, regions).mouth.flat();
+    const inCut = regions.some((r) => inRegionClosed(grownRegion(stored, r), c));
+    const marks = [...corners.map((q) => [q, 'corner'] as const), ...((clean || onStock(stored, c)) && !inCut ? [[c, 'face-center'] as const] : [])];
     for (const [p, kind] of marks) {
       const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind, at, owner });
