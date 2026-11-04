@@ -20,6 +20,8 @@ import { geometryBoard } from './profiles';
 import { builtSwept, sweptInnerLine } from './sweep';
 import { bandFaults, sameSide, stripBoard, type Strip } from './banding';
 import { bandLine, coreNote } from './bandText';
+import { miterSlotsOf, slotMiter } from './miterSlots';
+import { miterSlotLine } from './splineText';
 import { faceOutline, sideStretch } from './profilePath';
 
 /** One angle cut in a view (spec §4.3): the wedge it removes, in (h, v) board inches, and its bench line. */
@@ -233,6 +235,10 @@ export interface DiagramView {
   /** One bench line per box-joint finger set at this view's end (box joints §5.2), the cut list's own line; the notches
    *  carry no leaders. Present only on a view that has one, so every other part's views are byte for byte as they were. */
   fingerNotes?: { key: string; text: string }[];
+  /** One bench line per miter slot (splined miters spec §9, inv 19: built in splineText.ts), on the view that draws its
+   *  miter (the first view when none does). Present only on a view that has one, so every other part's views are byte for
+   *  byte as they were. No slot polygon in v1. */
+  slotNotes?: { key: string; text: string }[];
   /** Swept profiles' inner lines (profile runs b1, Q8): the path offset by the reach, in this face's (h, v), board inches.
    *  Present only on a view that draws one, so every other part's views are byte for byte as they were. */
   sweeps?: { id: string; pts: [number, number][]; closed: boolean }[];
@@ -709,6 +715,13 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       DIMENSION_ORDER.indexOf(a.face) - DIMENSION_ORDER.indexOf(b.face) ||
       FROM_ORDER.indexOf(a.from) - FROM_ORDER.indexOf(b.from),
   );
+  // Miter slots (spec §9): a note each, in stored order, on the first view (final order) that draws the slot's miter, else the
+  // first view; a slot opens no view of its own, so no other feature's view choice moves.
+  for (const sl of miterSlotsOf(stored)) {
+    const miter = slotMiter(stored, sl.end);
+    const view = (miter ? out.find((v) => v.angles.some((a) => a.id === miter.id)) : undefined) ?? out[0]!;
+    (view.slotNotes ??= []).push({ key: sl.id, text: miterSlotLine(stored, sl, u, bandTypes) });
+  }
   if (banded) {
     // The notes ride on the FIRST thickness view in the final order, once (Q1).
     const note = [bandLine(stored, bandTypes, units)!, coreNote(stored, bandTypes, units)].filter((x): x is string => x !== null);

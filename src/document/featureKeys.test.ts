@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { archCurve, bowCurve, chamferCut, createBoard, defaultBevel, defaultHingeCup, defaultHole, defaultShelfPinRow, miterCut, taperCut } from './document';
 import { cornerCurve, defaultCorners } from './curves';
 import { mirrorPart } from './frames';
-import { IMPERIAL } from '../units/length';
+import { formatLength, IMPERIAL } from '../units/length';
 import { canonicalRun, profileCurve, profileFromFields } from './profiles';
 import { ARCH } from './curveFixtures';
 import { apronArch, frontAndEnds, frontOnly, loop, plainLoop, stopOnArch, stopOnCorner, topCorners, twoSide, twoSideSharp } from './sweepFixtures';
@@ -19,6 +19,10 @@ import { fingerSets } from './boxJoints';
 import { tenonFaults } from './roundTenons';
 import { mortiseFaults } from './mortises';
 import type { SloydDocument } from './types';
+import { createDocument } from './document';
+import { FRAME, frameParts } from './splineFixtures';
+import { applySplines, splinePlan } from './splines';
+import { miterSlotFaults } from './miterSlotFaults';
 
 const MM = { display: 'metric-mm' as const, precision: 16 };
 const side = createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75 });
@@ -431,5 +435,45 @@ describe('partFeatures: the stepped mortise key line reads the world (copy revie
     const m = { id: 'm', face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'max' as const, station: 1.375, acrossFrom: 'min' as const, inset: 0.75, long: 1, short: 0.25, depth: 0.625, haunchSide: 'min' as const, haunchLong: 0.75, haunchDepth: 0.4375 };
     const leg = createBoard({ id: 'l', name: 'Leg', posture: 'upright', length: 16, width: 1.5, thickness: 1.5, mortises: [m] });
     expect(texts(leg).join('\n')).toMatch(/haunch slot at the top end, 7\/16" deep/);
+  });
+});
+
+describe('partFeatures: a spline slot (splined miters spec §5)', () => {
+  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null] };
+  const splined = () => {
+    const doc = { ...createDocument('F'), boards: frameParts() };
+    const p = splinePlan(doc, FRAME, AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    return { boards: applySplines(doc, p).boards as Board[] };
+  };
+
+  it('one `Spline slot` key per slot, tagged `part:slot:id`, no end words (a corner\'s two parts share the line)', () => {
+    const doc = splined();
+    for (const b of doc.boards) {
+      const fs = partFeatures(b, IMPERIAL).filter((f) => f.text.startsWith('Spline slot'));
+      expect(fs.map((f) => f.key)).toEqual(b.miterSlots!.map((s) => featureTag(b.id, 'slot', s.id)));
+      for (const [i, f] of fs.entries()) expect(f.text).toBe(`Spline slot ${formatLength(b.miterSlots![i]!.long, IMPERIAL)} × 1/8", 3/8" deep`);
+    }
+  });
+
+  it('only when slots exist: the unsplined frame has no slot key', () => {
+    for (const b of frameParts()) expect(partFeatures(b, IMPERIAL).some((f) => f.text.startsWith('Spline slot') || f.key.includes(':slot:'))).toBe(false);
+  });
+
+  it('a faulted slot carries the fault suffix', () => {
+    const b = splined().boards[0]!;
+    const bad = { ...b, miterSlots: [{ ...b.miterSlots![0]!, depth: 5 }, ...b.miterSlots!.slice(1)] };
+    expect(miterSlotFaults(bad, bad.miterSlots[0]!).length).toBeGreaterThan(0);
+    expect(partFeatures(bad, IMPERIAL).find((f) => f.key === featureTag(b.id, 'slot', bad.miterSlots[0]!.id))!.text)
+      .toBe(`Spline slot ${formatLength(b.miterSlots![0]!.long, IMPERIAL)} × 1/8", 5" deep${FAULT_SUFFIX}`);
+  });
+
+  it('true edge-on to the miter face (as an angle cut): `trueNormal` is the face\'s world normal', () => {
+    const b = splined().boards[0]!;
+    const f = partFeatures(b, IMPERIAL).find((x) => x.key.includes(':slot:'))!;
+    expect(f.trueAxis).toBeNull();
+    expect(Math.hypot(...f.trueNormal!)).toBeCloseTo(1, 12);
+    // The frame lies in the X-Y plane: every miter face's normal is square to Z (the Front view's sightline).
+    expect(Math.abs(f.trueNormal![2])).toBeLessThan(1e-12);
   });
 });

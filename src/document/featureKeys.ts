@@ -24,6 +24,9 @@ import { dovetailFaults } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { slopeText, tailWord } from './dovetailText';
 import { fingerSets } from './boxJoints';
+import { miterSlotsOf, slotFace } from './miterSlots';
+import { miterSlotFaults } from './miterSlotFaults';
+import { miterSlotKeyText } from './splineText';
 
 /**
  * The Plans sheet's feature keys (feature callouts spec §2.2, §3): ONE home for a feature's identity, the segment tags it
@@ -31,7 +34,7 @@ import { fingerSets } from './boxJoints';
  * and the part diagram has the stations) and the directions it shows true from. Lengths through the document's units
  * (inv 52); every string built here (inv 19).
  */
-export type FeatureKind = 'hole' | 'angle' | 'curve' | 'band' | 'tenon' | 'dovetail' | 'box' | 'mortise';
+export type FeatureKind = 'hole' | 'angle' | 'curve' | 'band' | 'tenon' | 'dovetail' | 'box' | 'mortise' | 'slot';
 export const featureTag = (part: string, kind: FeatureKind, id: string) => `${part}:${kind}:${id}`;
 export const FAULT_SUFFIX = ' — check the cut list';
 
@@ -212,6 +215,13 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   relationOf?: (tenonId: string) => ThroughRelation | null | undefined): PartFeature[] {
   const bands = bandFeatures(b, units, bandTypes);
   const joints = jointFeatures(b, units, relationOf);
+  // Miter slots (splined miters spec §5): one key per stored slot, read off the STORED part (the one `miterSlotFaults` judges),
+  // `Spline slot <long> × <kerf>, <depth> deep`; true edge-on to its miter face (an angle cut's rule: the depth and the miter
+  // show true there). A slot-free part adds nothing.
+  const slots = miterSlotsOf(b).map((s) => {
+    const face = slotFace(b, s.end);
+    return jointFeature(b, 'slot', s.id, miterSlotKeyText(s, units), miterSlotFaults(b, s, bandTypes).length > 0, null, face ? worldDir(b, face.n) : null);
+  });
   b = geometryBoard(b);
   const out: PartFeature[] = [];
   const push = (kind: FeatureKind, ids: string[], text: string, faulted: boolean, trueAxis: Vec3 | null, trueNormal: Vec3 | null) => {
@@ -239,7 +249,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   }
   // Mortises (apron tenons spec §5.3): a hole-like feature, true looking down its face when square; judged with the band types.
   for (const m of b.mortises ?? []) push('mortise', [m.id], mortiseText(m, units, b), mortiseFaults(b, m, bandTypes).length > 0, m.tiltAlong || m.tiltAcross || m.twist ? null : axisOf(b, m.face), null);
-  out.push(...joints, ...bands);
+  out.push(...joints, ...slots, ...bands);
   return out;
 }
 

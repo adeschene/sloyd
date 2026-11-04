@@ -662,6 +662,7 @@ export function Viewport({
           section={section}
           bandTypes={doc.bandTypes}
           catalog={catalog}
+          xray={xray}
         />
       ))}
 

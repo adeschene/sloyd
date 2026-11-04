@@ -36,6 +36,9 @@ import { dovetailLine } from './dovetailText';
 import { dovetailsOf, dovetailValues, hasDovetails } from './dovetailModel';
 import { dovetailBenches } from './dovetailBench';
 import type { DovetailBench } from './dovetailBench';
+import { hasMiterSlots, miterSlotsOf, miterSlotValues } from './miterSlots';
+import { splineJoints, splineOf } from './splines';
+import { miterSlotLine, splinePieceName, splineRowLine } from './splineText';
 
 /**
  * One row of the cut list: every part that is cut from the same stock, in the
@@ -159,8 +162,41 @@ export interface CutListGroup {
   sheet?: SheetStock;
 }
 
+/**
+ * One row of the Splines block (splined miters spec §6): every spline of one (material, long, width, short), EXACT (inv 18: a
+ * spline is machined, so two sizes 1e-6 apart are two rows even when they print alike). Not a part: derived from the spline
+ * joints (`splineJoints`, `splineOf`), never stored. Numbered after the cut list's last row, so a Buying layout labels a
+ * spline piece with the number printed here (one series).
+ */
+export interface SplineRow {
+  key: string;
+  number: number;
+  qty: number;
+  long: number;
+  /** Across the joint: `sa.depth + sb.depth`, exact. */
+  width: number;
+  /** The kerf: the spline's thickness. */
+  short: number;
+  material: string;
+  /** `4 × 1-1/2" × 3/4" × 1/8", Pine, grain across the joint` (`splineRowLine`). */
+  line: string;
+  /** The row's pieces' ids (`CutListSplines.pieces`), in joint order. */
+  pieceIds: string[];
+}
+
+/** The Splines block: its rows, and every spline as a plain solid PIECE (a `Board`, never a document part) for Buying to pack. A
+ *  piece is `long` × `width` × `short` with its grain along `width` (across the joint, `grain: 'width'`), so `grainFootprint`
+ *  lays the across-the-joint size along the stock. */
+export interface CutListSplines { rows: SplineRow[]; pieces: Board[] }
+
 export interface CutList {
   groups: CutListGroup[];
+  /**
+   * The Splines block (splined miters spec §6): present ONLY when the document has a spline joint, absent — never `[]` or
+   * `undefined` — otherwise, so a slot-free cut list keeps its shape byte for byte (G5). Not in `groups`: neither weighed (C7)
+   * nor nested with the parts.
+   */
+  splines?: CutListSplines;
   /** The piece's weighed pounds: exactly the sum of the groups' non-null `pounds` (weight spec §4.3). */
   pounds: number;
   /** `Weight: about 47 lb`, partial or not known (weight spec §5.1); null when the document has no parts. */
@@ -287,6 +323,8 @@ function setupLines(board: Board, units: Units, types: readonly BandType[], vert
   }
   // Mortises (apron tenons spec §5.3): after the holes, judged with the document's band types.
   for (const m of mortisesOf(board)) lines.push(mortiseLine(board, m, units, types, vertical));
+  // Miter slots (splined miters spec §6): after the mortises, every stored one, faulted or not, in canonical order.
+  for (const s of miterSlotsOf(board)) lines.push(miterSlotLine(board, s, units, types));
   lines.push(...curveLines(board, units));
   const band = bandLine(board, types, units);
   if (band) lines.push(band);
@@ -335,6 +373,12 @@ export function mortiseSignature(board: Board): string {
  *  (`DOVETAIL_FIELDS`, ids ignored; a faulted one is kept and still printed), self-identifying like `tenonSignature`. */
 function dovetailSignature(board: Board): string {
   return `dovetails:${dovetailsOf(board).map((d) => dovetailValues(d).split('|').join(':')).sort().join(';')}`;
+}
+
+/** The miter-slot half of a row's identity (splined miters spec §6, inv 40): `MITER_SLOT_FIELDS` (`miterSlotValues`), ids
+ *  ignored, exact, order-independent (a multiset), self-identifying like `tenonSignature`. */
+function slotRowSignature(board: Board): string {
+  return `miterSlots:${miterSlotsOf(board).map((s) => miterSlotValues(s).split('|').join(':')).sort().join(';')}`;
 }
 
 /**
@@ -392,6 +436,8 @@ function rowKey(board: Board, units: Units, types: readonly BandType[]): string 
     // Rectangular tenons and mortises (apron tenons): the same rule.
     ...(hasRectTenons(board) ? [rectTenonSignature(board)] : []),
     ...(hasMortises(board) ? [mortiseSignature(board)] : []),
+    // Miter slots: the same rule, so a slot-free key is byte for byte what it was.
+    ...(hasMiterSlots(board) ? [slotRowSignature(board)] : []),
   ].join('|');
 }
 
@@ -584,8 +630,49 @@ export function buildCutList(doc: FlatDocument): CutList {
     .sort((a, b) => catalog.ids.indexOf(a) - catalog.ids.indexOf(b));
   const pounds = out.reduce((s, g) => s + (g.pounds ?? 0), 0);
   const weight = doc.boards.length === 0 ? null : projectWeightLine({ pounds, unweighed }, catalog, units);
-  return { groups: out, notes, pounds, weight };
+  // The Splines block (splined miters spec §6): after the numbering and the weight, so it neither renumbers a part row nor
+  // weighs anything (C7); the key absent on a document with no spline joint.
+  const splines = doc.boards.some(hasMiterSlots) ? splinesOf(doc, n) : null;
+  return { groups: out, ...(splines ? { splines } : {}), notes, pounds, weight };
 }
+
+/** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short), rows
+ *  numbered from `last + 1`; null when there is none. */
+function splinesOf(doc: FlatDocument, last: number): CutListSplines | null {
+  const catalog = catalogOf(doc);
+  const byKey = new Map<string, { s: ReturnType<typeof splineOf>; pieces: Board[] }>();
+  for (const j of splineJoints(doc)) {
+    for (let k = 0; k < j.pairs.length; k += 1) {
+      const s = splineOf(doc, j, k);
+      const key = [s.material, String(s.long), String(s.width), String(s.short)].join('|');
+      let row = byKey.get(key);
+      if (!row) { row = { s, pieces: [] }; byKey.set(key, row); }
+      row.pieces.push({
+        id: '', name: '', length: s.long, width: s.width, thickness: s.short, position: [0, 0, 0], rotation: 0, posture: 'flat',
+        grain: 'width', material: s.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
+      });
+    }
+  }
+  if (byKey.size === 0) return null;
+  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
+    catalog.label(a.s.material).localeCompare(catalog.label(b.s.material))
+    || b.s.long - a.s.long || b.s.width - a.s.width || b.s.short - a.s.short || ka.localeCompare(kb));
+  const rows: SplineRow[] = [];
+  const pieces: Board[] = [];
+  for (const [key, { s, pieces: own }] of sorted) {
+    const number = last + rows.length + 1;
+    // Ids carry a tag no stored or flat id holds (`#`), and the row number, so Buying maps a piece back to its row.
+    own.forEach((p, i) => { p.id = `${SPLINE_TAG}${number}.${i + 1}`; p.name = splinePieceName(number); });
+    rows.push({ key, number, qty: own.length, long: s.long, width: s.width, short: s.short, material: s.material,
+      line: splineRowLine(own.length, s, catalog.label(s.material), doc.units), pieceIds: own.map((p) => p.id) });
+    pieces.push(...own);
+  }
+  return { rows, pieces };
+}
+
+const SPLINE_TAG = '#spline:';
+/** Whether `id` is a spline piece's (`CutListSplines.pieces`). */
+export const isSplinePiece = (id: string) => id.startsWith(SPLINE_TAG);
 
 /** `A`, `A and B`, `A, B and C` (weight spec §5.1). */
 const joinLabels = (ids: readonly string[], catalog: MaterialCatalog) => {

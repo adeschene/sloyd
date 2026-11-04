@@ -119,7 +119,8 @@ export const mortiseIntoCurveText = (n: number, curve: string) => `Puts mortise 
 /** A mortise added or edited into a rectangular tenon's zone (hand-placed tenons spec §4; new copy, to the copy-review follow-up). */
 export const MORTISE_MEETS_RECT = 'The mortise would run into the tenon at the end of this part — move it or shorten the tenon.';
 
-const checked = (base: string, words: string[]) =>
+/** A bench line with its kept faults NOTED: ` — check: <first>` and `(and N more)` (mortises; miter slots, fu 787). */
+export const checked = (base: string, words: string[]) =>
   words.length === 0 ? base : `${base} — check: ${words[0]!}${words.length > 1 ? ` (and ${words.length - 1} more)` : ''}`;
 
 /** A tenon without its fault words: `Tenon <thickness> × <width>, <length> long — length includes it`, and, when the tenon's

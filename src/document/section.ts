@@ -6,6 +6,7 @@ import { partBounds } from './worldBounds';
 import { clipConvex, geometryKey, partGeometry, BODY_EPS, type BodyFace } from './bodies';
 import { HOLE_EPS, type Hole, holePieces, holePrism, holeRegion, holeRing, minusPrism, ringInside, tiltedHole } from './holes';
 import { mortisePrism, shapeRegion, stepPrism } from './mortises';
+import { miterSlotsOf, miterSlotSignature, slotPlanes, slotPrism } from './miterSlots';
 import { SECTION_EPS, unionOutline } from './outline';
 
 /**
@@ -87,7 +88,7 @@ export function localCapPieces(
 interface LocalCap { pieces: readonly (readonly V3[])[]; outline: readonly (readonly [V3, V3])[]; li: number; u: number }
 
 /**
- * The local cap depends only on the part's geometry (`geometryKey`, what `partGeometry` reads), the local axis `li`,
+ * The local cap depends only on the part's geometry (`capGeometryKey`: what `partGeometry` reads, and any miter slots), the local axis `li`,
  * the plane's local place `u` (exact) and the kept side. A move that leaves `u` alone (a gizmo or group move across the
  * plane's direction, a resize along another axis) only translates the cap, so the pieces and outline are kept and only
  * the world map is redone (section-cut final review I3, measured in sectionPerf.test.ts: about 12-14 ms -> 0.5 ms).
@@ -102,6 +103,13 @@ interface LocalCap { pieces: readonly (readonly V3[])[]; outline: readonly (read
  * is reachable outside this module — `sectionCaps` maps every point into new world arrays and `localCapPieces` copies —
  * so freezing the 6000-odd points of a drilled side's cap (measured: about 1 ms, and slower reads after) buys nothing.
  */
+/** What a cap is built from: `geometryKey`, and a slotted part's miter slots (splined miters spec §5: a slot is cut out of the
+ *  cap, inv 51, but is not in `partGeometry`), appended only when it has one, so every other part's key is as before. */
+function capGeometryKey(board: Board): string {
+  const slots = miterSlotSignature(board);
+  return slots === '' ? geometryKey(board) : `${geometryKey(board)}|${slots}`;
+}
+
 const LOCAL_CAPS = new Map<string, { geo: string; u: number; cap: LocalCap | null }>();
 const LOCAL_CAPS_MAX = 64;
 
@@ -115,7 +123,7 @@ function localCap(board: Board, s: Section, offset?: readonly number[]): LocalCa
   // Kept side in local terms: the world kept side, reflected when this axis runs reversed.
   const keepLow = s.flip === reversed;
   const key = `${li}|${keepLow ? 'lo' : 'hi'}|${board.id}`;
-  const geo = geometryKey(board);
+  const geo = capGeometryKey(board);
   const hit = LOCAL_CAPS.get(key);
   if (hit) LOCAL_CAPS.delete(key);                     // re-inserted below: most recently used
   // Object.is: exact, and -0 is not 0 (the halfspace's `d` would differ in sign).
@@ -205,6 +213,16 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
   }
   // A mortise the plane meets (apron tenons spec §5.2): the pieces' own union decides the outline, as a tilted bore's.
   if (rings && mortises.some((m) => { const [lo, hi] = shapeRegion(m)[DIMENSION_ORDER[li]!]; return u >= lo - 1e-6 && u <= hi + 1e-6; })) rings = null;
+  // A miter slot (splined miters spec §5): its prism's corners bound it; the plane reaching that box leaves the outline to the
+  // pieces' own union, as a mortise's. A slot-free part has none.
+  const slots = miterSlotsOf(board).flatMap((s) => {
+    const p = slotPrism(board, s);
+    const planes = p && slotPlanes(board, s);
+    if (!p || !planes) return [];
+    const all = [...p.mouth, ...p.floor];
+    return [{ planes, lo: [0, 1, 2].map((k) => Math.min(...all.map((q) => q[k]!)) - 1e-4), hi: [0, 1, 2].map((k) => Math.max(...all.map((q) => q[k]!)) + 1e-4) }];
+  });
+  if (rings && slots.some((x) => u >= x.lo[li]! && u <= x.hi[li]!)) rings = null;
   if (rings) {
     const [i, j] = [0, 1, 2].filter((k) => k !== li) as [number, number];
     const c = rings.map((r) => [r.reduce((s2, p) => s2 + p[i]!, 0) / r.length, r.reduce((s2, p) => s2 + p[j]!, 0) / r.length]);
@@ -253,6 +271,18 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
       }
       boxed = next;
     }
+  }
+  // Each miter slot's prism (spec §5, inv 51), as a mortise's: only the pieces near its box, and only when the plane can reach it.
+  for (const x of slots) {
+    if (u < x.lo[li]! || u > x.hi[li]!) continue;
+    const next: typeof boxed = [];
+    for (const b of boxed) {
+      let near = true;
+      for (let k = 0; k < 3; k += 1) if (b.hi[k]! < x.lo[k]! || b.lo[k]! > x.hi[k]!) { near = false; break; }
+      if (!near) next.push(b);
+      else for (const q of minusPrism(b.poly, x.planes)) next.push(q === b.poly ? b : boxOf(q));
+    }
+    boxed = next;
   }
   pieces = boxed.map((b) => b.poly);
   if (!pieces.length) return null;
@@ -351,6 +381,11 @@ function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, fl
   for (const m of mortises) {
     for (const prism of [mortisePrism(m), stepPrism(m)]) if (prism) local = local.flatMap((poly) => minusPrism(poly, prism));
   }
+  // The miter slots, board-local, as the mortises (splined miters spec §5).
+  for (const s of miterSlotsOf(board)) {
+    const prism = slotPlanes(board, s);
+    if (prism) local = local.flatMap((poly) => minusPrism(poly, prism));
+  }
   let pieces = local.map((poly) => poly.map(toPivot));
   if (!pieces.length) return null;
   // ONE winding, counter-clockwise about the cap's normal −N (it faces the removed side), for unionOutline's cancellation.
@@ -373,7 +408,7 @@ function leaningCap(board: Board, map: LeanMap, s: Section, offset?: readonly nu
   const u = s.at - (offset?.[k] ?? 0) - map.pivot[k]!;
   const lean = board.lean!;
   const key = `lean|${k}|${s.flip ? 'near' : 'far'}|${board.id}`;
-  const geo = `${geometryKey(board)}|${exact(lean.x)},${exact(lean.z)},${lean.face}${lean.square ? ',square' : ''}|${board.rotation}|${board.posture}`;
+  const geo = `${capGeometryKey(board)}|${exact(lean.x)},${exact(lean.z)},${lean.face}${lean.square ? ',square' : ''}|${board.rotation}|${board.posture}`;
   const hit = LOCAL_CAPS.get(key);
   if (hit) LOCAL_CAPS.delete(key);
   if (hit && hit.geo === geo && Object.is(hit.u, u)) { LOCAL_CAPS.set(key, hit); return hit.cap; }

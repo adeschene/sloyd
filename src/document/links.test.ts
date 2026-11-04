@@ -6,7 +6,7 @@ import type { LinkPlan } from './links';
 import { ARCH } from './curveFixtures';
 import { linkByRole } from './roleLinks';
 import { resolveBoard } from './shapes';
-import { createDocument } from './document';
+import { createDocument, migrateDocument } from './document';
 import type { RoundTenon, Shape, SloydDocument } from './types';
 
 /** The plan, failing the test when linkPlan gave none or refused. */
@@ -20,8 +20,8 @@ const leg = (over: Partial<Board> = {}): Board =>
 const cut = { id: 'c1', face: 'width', from: 'max', across: 'length', offset: 0.5, width: 0.75, depth: 1, stopMin: 22, stopMax: 2 } as const;
 
 describe('LINK_FIELDS', () => {
-  it('shares exactly the spec\'s ten fields plus profiles, bands, cornerRule, hardware, lean, tenons, dovetails, rectTenons and mortises', () => {
-    expect([...SHARED_KEYS].sort()).toEqual(['angleCuts', 'bands', 'cornerRule', 'curves', 'cuts', 'dovetails', 'grain', 'hardware', 'holes', 'lean', 'length', 'material', 'mortises', 'posture', 'profiles', 'rectTenons', 'tenons', 'thickness', 'width']);
+  it('shares exactly the spec\'s ten fields plus profiles, bands, cornerRule, hardware, lean, tenons, dovetails, rectTenons, mortises and miterSlots', () => {
+    expect([...SHARED_KEYS].sort()).toEqual(['angleCuts', 'bands', 'cornerRule', 'curves', 'cuts', 'dovetails', 'grain', 'hardware', 'holes', 'lean', 'length', 'material', 'miterSlots', 'mortises', 'posture', 'profiles', 'rectTenons', 'tenons', 'thickness', 'width']);
     expect(LINK_FIELDS.rotation).toBe('own');
     expect(LINK_FIELDS.position).toBe('own');
     expect(LINK_FIELDS.shape).toBe('own');
@@ -376,5 +376,69 @@ describe('sameShared: rectTenons and mortises (apron tenons spec §3)', () => {
     const { mortises: _m, rectTenons: _r, ...bare } = shape;
     const plain = resolveBoard(new Map([['s1', bare as Shape]]), user)!;
     expect('mortises' in plain || 'rectTenons' in plain).toBe(false);
+  });
+});
+
+describe('miterSlots: SHARED (splined miters spec §3 "Links", inv 45)', () => {
+  const ms = { id: 'k1', end: 'min', stationFrom: 'min', station: 0.5, long: 2, insetFrom: 'min', inset: 0.375, short: 0.125, depth: 0.25 } as const;
+  const user = { id: 'u', name: 'U', position: [0, 0, 0] as [number, number, number], rotation: 0 as const, shape: 's1' };
+  it('sharedOf copies (never the part\'s array or objects); a slot-free part gains no key', () => {
+    const a = leg({ miterSlots: [ms] });
+    const s = sharedOf(a);
+    expect(s.miterSlots).toEqual([ms]);
+    expect(s.miterSlots).not.toBe(a.miterSlots);
+    expect(s.miterSlots![0]).not.toBe(ms);
+    expect('miterSlots' in sharedOf(leg())).toBe(false);
+    expect('miterSlots' in sharedOf(leg({ miterSlots: [] }))).toBe(false);
+  });
+  it('sharedPatch copies; a present [] or undefined is a REMOVAL; an absent key is untouched', () => {
+    const p = sharedPatch({ miterSlots: [ms] });
+    expect(p.miterSlots).toEqual([ms]);
+    expect(p.miterSlots![0]).not.toBe(ms);
+    for (const removal of [{ miterSlots: [] }, { miterSlots: undefined }]) {
+      const q = sharedPatch(removal);
+      expect('miterSlots' in q).toBe(true);
+      expect(q.miterSlots).toBeUndefined();
+    }
+    expect('miterSlots' in sharedPatch({ length: 20 })).toBe(false);
+  });
+  it('sameShared compares by value in order, ids included; absent equals absent only', () => {
+    const a = leg({ miterSlots: [ms] });
+    expect(sameShared(a, leg({ miterSlots: [{ ...ms }] }))).toBe(true);
+    expect(sameShared(a, leg({ miterSlots: [{ ...ms, id: 'k2' }] }))).toBe(false);
+    expect(sameShared(a, leg({ miterSlots: [{ ...ms, depth: 0.375 }] }))).toBe(false);
+    expect(sameShared(a, leg({ miterSlots: [{ ...ms, insetFrom: 'max' }] }))).toBe(false);
+    expect(sameShared(a, leg())).toBe(false);
+    expect(sameShared(leg(), leg())).toBe(true);
+  });
+  it('Link makes a Shape carrying the slots; resolveBoard gives each user equal values, never the Shape\'s objects', () => {
+    const a = leg({ id: 'a', miterSlots: [ms] });
+    const plan = ok(linkPlan([a, leg({ id: 'b' })], ['a', 'b']));
+    const shape = { id: 's1', ...sharedOf(plan.source) } as Shape;
+    expect(shape.miterSlots).toEqual([ms]);
+    const r1 = resolveBoard(new Map([['s1', shape]]), user)!;
+    const r2 = resolveBoard(new Map([['s1', shape]]), { ...user, id: 'v' })!;
+    expect(r1.miterSlots).toEqual([ms]);
+    expect(r1.miterSlots).not.toBe(shape.miterSlots);
+    expect(r1.miterSlots![0]).not.toBe(shape.miterSlots![0]);
+    expect(r1.miterSlots).not.toBe(r2.miterSlots);
+    expect(sameShared(r1, r2)).toBe(true);
+  });
+  it('resolveBoard on a slot-free Shape, or one holding [] or undefined, gives a user with no key (G5)', () => {
+    const { miterSlots: _m, ...bare } = { id: 's1', ...sharedOf(leg()) } as Shape;
+    expect('miterSlots' in resolveBoard(new Map([['s1', bare as Shape]]), user)!).toBe(false);
+    for (const v of [[], undefined]) {
+      const odd = { ...bare, miterSlots: v } as Shape;
+      expect('miterSlots' in resolveBoard(new Map([['s1', odd]]), user)!, JSON.stringify(v)).toBe(false);
+    }
+  });
+  it('a Shape-level miterSlots loads (validateSharedFields), ids repaired PER SHAPE, a malformed entry dropped', () => {
+    const shape = (id: string) => ({ id, ...sharedOf(leg()), miterSlots: [ms, { ...ms, station: 3 }, { ...ms, end: 'top' }] });
+    const doc = migrateDocument({ ...createDocument('L'), shapes: [shape('s1'), shape('s2')], boards: [{ ...user, id: 'u1' }, { ...user, id: 'u2', shape: 's2' }] });
+    for (const s of doc.shapes) {
+      expect(s.miterSlots!.map((x) => x.station)).toEqual([0.5, 3]);
+      expect(s.miterSlots![0]!.id).toBe('k1');
+      expect(s.miterSlots![1]!.id).not.toBe('k1');
+    }
   });
 });

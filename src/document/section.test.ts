@@ -955,3 +955,49 @@ describe('sectionCaps: mortises (apron tenons spec §5.2, Task 4)', () => {
     expect(plain - cut).toBeCloseTo(hullArea, 6);
   });
 });
+
+describe('sectionCaps: miter slots (splined miters spec §5, inv 51)', () => {
+  // A flat 20 × 10 × 0.75 case side (length on x, thickness on y, width on z), its max end mitered across the thickness; a slot
+  // across the width 5 … 7, 1/8" kerf, 1/4" deep, square into the miter face.
+  const side = (over: Partial<Board> = {}): Board => {
+    const b = createBoard({ id: 'cs', length: 20, width: 10, thickness: 0.75, position: [0, 0, 0] });
+    return { ...b, angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'thickness', longSide: 'min', ratio: 1 }, b) }], ...over };
+  };
+  const SL = { id: 's', end: 'max' as const, stationFrom: 'max' as const, station: 3, long: 2, insetFrom: 'min' as const, inset: 0.4, short: 0.125, depth: 0.25 };
+  const at6: Section = { axis: 'front', at: 6, flip: false };
+  it('a section through the slot, square to its length, has the slot\'s hole in its cap: short × depth gone, the outline round it', () => {
+    const plain = sectionCaps(side(), at6)!;
+    const cut = sectionCaps(side({ miterSlots: [SL] }), at6)!;
+    // To 1e-6: the prism's caps are pushed out by PRISM_EPS (the mortise's rule).
+    expect(totalArea(plain.pieces as P3[][]) - totalArea(cut.pieces as P3[][])).toBeCloseTo(0.125 * 0.25, 6);
+    // The outline leaves the miter face at the mouth and goes round the notch: plus its two walls (depth each).
+    expect(len(cut.outline as [P3, P3][]) - len(plain.outline as [P3, P3][])).toBeCloseTo(2 * 0.25, 6);
+  });
+  it('with a bore cut across beside it, the outline still goes round the slot (no ring fast path)', () => {
+    // A pin bored from the width min face (z = 0) at length 3, mid-thickness, 8 deep: the plane z = 6 cuts it across.
+    const pin: HoleRow = { id: 'r', face: 'width', from: 'min', diameter: 0.25, depth: 8, along: 'length', alongFrom: 'min', station: 3, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.375 };
+    const plain = sectionCaps(side({ holes: [pin] }), at6)!;
+    const cut = sectionCaps(side({ holes: [pin], miterSlots: [SL] }), at6)!;
+    expect(len(cut.outline as [P3, P3][]) - len(plain.outline as [P3, P3][])).toBeCloseTo(2 * 0.25, 6);
+  });
+  it('a plane beside the slot leaves the cap as it was', () => {
+    const s: Section = { axis: 'front', at: 4, flip: false };
+    expect(totalArea(sectionCaps(side({ miterSlots: [SL] }), s)!.pieces as P3[][])).toBeCloseTo(totalArea(sectionCaps(side(), s)!.pieces as P3[][]), 12);
+  });
+  it('the local cap cache reads the slots: an edited depth gives a new cap (same id, same geometryKey)', () => {
+    const a = totalArea(sectionCaps(side({ miterSlots: [SL] }), at6)!.pieces as P3[][]);
+    const b = totalArea(sectionCaps(side({ miterSlots: [{ ...SL, depth: 0.125 }] }), at6)!.pieces as P3[][]);
+    expect(b - a).toBeCloseTo(0.125 * 0.125, 6);
+    expect(totalArea(sectionCaps(side(), at6)!.pieces as P3[][]) - a).toBeCloseTo(0.125 * 0.25, 6);
+  });
+  it('a LEANING slotted part\'s cap loses the slot too', () => {
+    // Upright (length on y), leaned along x; its bottom end mitered across the width.
+    const base = createBoard({ id: 'lean-slot', length: 28, width: 4, thickness: 1.5, posture: 'upright', position: [1, 0, 2] });
+    const mitred: Board = { ...base, angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 1 }, base) }], lean: { x: slopeOf(8), z: 0, face: 'width' } };
+    const slot = { ...SL, station: 1.5, long: 2, inset: 0.5, short: 0.25, depth: 0.5 };
+    const plain = sectionCaps(mitred, { axis: 'top', at: 26, flip: false });
+    const cut = sectionCaps({ ...mitred, miterSlots: [slot] }, { axis: 'top', at: 26, flip: false });
+    expect(plain && cut).toBeTruthy();
+    expect(totalArea(plain!.pieces as P3[][]) - totalArea(cut!.pieces as P3[][])).toBeGreaterThan(0.01);
+  });
+});

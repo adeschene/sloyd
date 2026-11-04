@@ -8,6 +8,7 @@ import { SheetLayout } from './SheetLayout';
 import { DimensionField } from './DimensionField';
 import { hardwareTotals, hardwareUseText } from '../document/hardware';
 import { buildPurchase, defaultShop, glueStripPart, type ShopSettings } from '../document/purchase';
+import { SPLINES_HEADING } from '../document/splineText';
 
 const DEFAULT_SHOP = defaultShop();
 
@@ -57,9 +58,11 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   const purchase = buildPurchase(flat, list, shop, hardware);
   // Buying's layouts also number each glue strip with its PART's row (glue-ups spec §5), as two parts of one row share one.
   const boardNumbers = new Map(rowNumbers);
+  // A spline piece (splined miters spec §6) is labelled with its Splines row's number, the series' tail.
+  for (const r of list.splines?.rows ?? []) for (const id of r.pieceIds) boardNumbers.set(id, r.number);
   for (const e of purchase.entries) for (const l of e.layouts) for (const sheet of l.nesting.sheets) for (const p of sheet.parts) {
     const part = glueStripPart(p.boardId);
-    const n = part === null ? undefined : rowNumbers.get(part);
+    const n = part === null ? undefined : boardNumbers.get(part);
     if (n !== undefined) boardNumbers.set(p.boardId, n);
   }
   const sheet = useRef<HTMLDivElement>(null);
@@ -212,6 +215,24 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
                     <td className="cutlist-hardware-name">{t.type.name}</td>
                     <td className="cutlist-hardware-total">{t.total}</td>
                     <td className="cutlist-hardware-uses">{hardwareUseText(t)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {/* The Splines block (splined miters spec §6), after Hardware: absent with no spline joint, so a slot-free sheet renders
+            exactly as before. Numbered in the cut list's series (its tail), never balloons. */}
+        {list.splines && (
+          <section className="cutlist-splines" aria-label={SPLINES_HEADING}>
+            <h3>{SPLINES_HEADING}</h3>
+            <table>
+              <tbody>
+                {list.splines.rows.map((r) => (
+                  <tr key={r.key}>
+                    <td className="cutlist-num">{r.number}</td>
+                    <td className="cutlist-splines-line">{r.line}</td>
                   </tr>
                 ))}
               </tbody>

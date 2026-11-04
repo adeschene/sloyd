@@ -1,4 +1,6 @@
-import { createBoard, createDocument, buildCutList } from './document';
+import { createBoard, createDocument, buildCutList, flatDocument } from './document';
+import { BOX, boxParts, FRAME, frameParts } from './splineFixtures';
+import { applySplines, splinePlan } from './splines';
 import { packOnto } from './nesting';
 import type { Board, CustomMaterial, FlatDocument } from './types';
 import { buildPurchase, defaultBuying, defaultShop, GLUE_MAX_STRIPS, gluePlan, glueStripPart, validateShop, type GluePlan, type MaterialBuying, type ShopSettings, type StockBoard } from './purchase';
@@ -671,5 +673,85 @@ describe('byThePiece glues up a too-wide part, and only that (glue-ups spec §3�
     expect(walnut.notes).toHaveLength(1);
     expect(walnut.notes[0]).toMatch(/fits no walnut stock — too wide$/);
     expect(walnut.unplaceable).toBe(1);
+  });
+});
+
+describe('Buying buys the splines (splined miters spec §6)', () => {
+  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null] };
+  /** The splined frame (splineFixtures.ts) in `material`; its 4 splines are <long> (exact: the slot's) × 3/4 × 1/8. */
+  function frame(material: string, splinedToo = true): FlatDocument {
+    const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material })) };
+    if (!splinedToo) return flatDocument(doc);
+    const p = splinePlan(doc, FRAME, AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    return flatDocument(applySplines(doc, p));
+  }
+  const buy = (doc: FlatDocument, shop = defaultShop()) => {
+    const list = buildCutList(doc);
+    return { list, p: buildPurchase(doc, list, shop) };
+  };
+  const placedIds = (p: ReturnType<typeof buildPurchase>) =>
+    p.entries.flatMap((e) => e.layouts.flatMap((l) => l.nesting.sheets.flatMap((s) => s.parts.map((q) => q.boardId))));
+
+  it('by the piece (pine): each spline is a piece packed onto the stock with the parts, its planing note once', () => {
+    const { list, p } = buy(frame('pine'));
+    const pieces = list.splines!.pieces.map((b) => b.id);
+    expect(pieces).toHaveLength(4);
+    expect(placedIds(p)).toEqual(expect.arrayContaining([...pieces, 'L', 'R', 'T', 'B']));
+    expect(placedIds(p)).toHaveLength(8);
+    const n = list.splines!.rows[0]!.number;
+    expect(p.entries[0]!.notes.filter((s) => s.includes('Splines'))).toEqual([`Splines, row ${n}: plane 3/4" stock to 1/8"`]);
+  });
+
+  it('only a spline\'s note is said once: two other parts printing one note keep both (nothing else is merged)', () => {
+    // Unreachable through the app (flat names are unique, inv 8), so a same-named pair is the only way to show the merge is
+    // the splines' alone.
+    const p = purchase([pine('a', 20, 3, 0.5), { ...pine('b', 20, 3, 0.5), name: 'a' }], defaultShop());
+    expect(p.entries[0]!.notes).toEqual(['a: plane 3/4" stock to 1/2"', 'a: plane 3/4" stock to 1/2"']);
+  });
+
+  it('a spline is never glued up from strips: a 12"-tall case-mitered pine box\'s splines (grain across, too wide) say so plainly', () => {
+    // The box's case miters run 12" up the corners, so each spline is ~11" across its grain: wider than any pine stock listed,
+    // the case that would send a part to the glue-up path. A spline is one piece of cross-grain stock; gluing it up is wrong.
+    const doc = { ...createDocument('Box'), boards: boxParts(0.75, 12).map((b) => ({ ...b, material: 'pine' })) };
+    const plan = splinePlan(doc, BOX, AUTO);
+    if (typeof plan === 'string') throw new Error(plan);
+    const { list, p } = buy(flatDocument(applySplines(doc, plan)));
+    expect(list.splines!.pieces).toHaveLength(4);
+    const notes = p.entries.flatMap((e) => e.notes);
+    const splineNotes = notes.filter((n) => n.startsWith('Splines'));
+    expect(splineNotes.filter((n) => n.includes('glue up'))).toEqual([]);
+    expect(notes.filter((n) => n.includes('glue up'))).toHaveLength(4);   // the 12"-wide box parts still glue up
+    expect(splineNotes.some((n) => /fits no pine stock — too wide$/.test(n))).toBe(true);
+    expect(placedIds(p).filter((id) => list.splines!.pieces.some((b) => b.id === id || id.startsWith(`${b.id}#`)))).toEqual([]);
+  });
+
+  it('by the piece: the unsplined frame packs only its four parts (the splines are what was added)', () => {
+    expect(placedIds(buy(frame('pine', false)).p)).toHaveLength(4);
+  });
+
+  it('by the board foot (oak): a splines line at the splines\' own thickness, net × waste, priced', () => {
+    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3 } });
+    const { list, p } = buy(frame('oak'), shop);
+    const net = list.splines!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
+    const lines = p.entries[0]!.lines;
+    expect(lines).toHaveLength(2);
+    const bf = (x: number) => (x / 144).toFixed(2);
+    expect(lines[1]).toBe(`Oak — 1/8" splines: buy ${bf(net * 1.3)} bd ft (${bf(net)} bd ft net × 1.3) · $${((net * 1.3 / 144) * 1000).toFixed(2)}`);
+    const plain = buy(frame('oak', false), shop).p;
+    expect(lines[0]).toBe(plain.entries[0]!.lines[0]);
+    expect(p.entries[0]!.cost! - plain.entries[0]!.cost!).toBeCloseTo((net * 1.3 / 144) * 1000, 9);
+  });
+
+  it('by the sheet (plywood): the splines nest on their own sheet (another thickness never shares one)', () => {
+    const shop = shopWith({ plywood: { mode: 'sheet', pricePerSheet: 20 } });
+    const { list, p } = buy(frame('plywood'), shop);
+    const e = p.entries[0]!;
+    expect(e.lines.at(-1)).toBe('Plywood — 1/8" splines: buy 1 sheet · $20.00');
+    expect(e.layouts).toHaveLength(1);
+    expect(e.layouts[0]!.nesting.sheets[0]!.parts.map((q) => q.boardId).sort()).toEqual(list.splines!.pieces.map((b) => b.id).sort());
+    const plain = buy(frame('plywood', false), shop).p;
+    expect(plain.entries[0]!.layouts).toEqual([]);
+    expect(e.cost! - plain.entries[0]!.cost!).toBe(20);
   });
 });

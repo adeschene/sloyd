@@ -6,6 +6,8 @@ import { camLoop, holeBottom, holePieces, holeRing, tiltedHole, type Hole } from
 import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { toWorld } from './snapPoints';
 import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
+import { hasMiterSlots, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
+import { miterSlotInStock } from './miterSlotFaults';
 
 type Vec3 = [number, number, number];
 
@@ -370,6 +372,39 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
     const bottom = m.bottom.map(P);
     for (let i = 0; i < 4; i += 1) out.push({ A: P(m.mouth[i]!), E: bottom[i]!, id: m.id });
     out.push(...outline(bottom, toward).map(([A, E]) => ({ A, E, id: m.id })));
+  }
+  return out;
+}
+
+/**
+ * One part's miter slot lines for a view looking along `toward` (splined miters spec §5, beside `mortiseDrawingSegments`), in
+ * world space, no explode offset, each with its slot's id: per slot its MOUTH outline (the four edges on the miter face), then
+ * its four WALL edges and its FLOOR outline. Built only from `toWorld` of the prism's board-local corners (inv 44). drawView
+ * decides what is hidden: the occluders are the slot-free bodies, so a clean slot's walls and floor are always hidden and the
+ * mouth is visible where the face is. An outline edge-on to the view is the ONE segment it projects to (ruling R2).
+ * `visibleOnly` (fu 344): a CLEAN slot (`miterSlotInStock`, judged with `bandTypes`) draws its mouth only. A FAULTED one draws
+ * every line clipped to the stock (`miterSlotLines`: no line in air, inv 16), edges as they are. A slot-free part: `[]`.
+ */
+export function miterSlotDrawingSegments(b: Board, toward: readonly number[], visibleOnly = false, bandTypes?: readonly BandType[]): { A: Vec3; E: Vec3; id: string }[] {
+  if (!hasMiterSlots(b)) return [];
+  const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+  const out: { A: Vec3; E: Vec3; id: string }[] = [];
+  for (const s of miterSlotsOf(b)) {
+    const prism = slotPrism(b, s);
+    if (!prism) continue;   // no usable miter: no face, nothing drawn
+    const push = (segs: [V3, V3][]) => out.push(...segs.map(([A, E]) => ({ A: P(A), E: P(E), id: s.id })));
+    if (!miterSlotInStock(b, s, bandTypes)) {
+      const l = miterSlotLines(b, s, false);
+      push(l.mouth);
+      push(l.walls);
+      push(l.floor);
+      continue;
+    }
+    out.push(...outline(prism.mouth.map(P), toward).map(([A, E]) => ({ A, E, id: s.id })));
+    if (visibleOnly) continue;
+    const floor = prism.floor.map(P);
+    for (let i = 0; i < 4; i += 1) out.push({ A: P(prism.mouth[i]!), E: floor[i]!, id: s.id });
+    out.push(...outline(floor, toward).map(([A, E]) => ({ A, E, id: s.id })));
   }
   return out;
 }

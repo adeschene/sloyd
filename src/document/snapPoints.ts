@@ -23,6 +23,8 @@ import { tiltedHole } from './holes';
 import { builtRectTenons, rectTenonCorners } from './rectTenons';
 import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
 import { cutMouthT } from './holeFaults';
+import { miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
+import { miterSlotInStock } from './miterSlotFaults';
 
 /**
  * What a snap point sits on. Drives the marker's colour, and nothing else —
@@ -255,6 +257,23 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
         const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
         if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind, at, owner });
       }
+    }
+  }
+  // A miter slot's mouth (splined miters spec §5): its four corners ('corner', on the drawn mouth outline) and its centre
+  // ('face-center', the mortise's centre exception to invariant 16: the centre of a drawn outline), never the floor (inside the
+  // wood). A FAULTED slot: its mouth clipped to the stock (`miterSlotLines`), the clipped outline's ends, and the centre only
+  // when it lies on the stock. Deduped against the lattice. A slot-free part has none.
+  for (const s of miterSlotsOf(stored)) {
+    const prism = slotPrism(stored, s);
+    if (!prism) continue;
+    const clean = miterSlotInStock(stored, s);
+    const ring = prism.mouth;
+    const c = [0, 1, 2].map((i) => (ring[0][i]! + ring[1][i]! + ring[2][i]! + ring[3][i]!) / 4);
+    const corners = clean ? ring : miterSlotLines(stored, s, false).mouth.flat();
+    const marks = [...corners.map((q) => [q, 'corner'] as const), ...(clean || onStock(stored, c) ? [[c, 'face-center'] as const] : [])];
+    for (const [p, kind] of marks) {
+      const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+      if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind, at, owner });
     }
   }
   // A rect tenon's corners (controller ruling, Task 4 fix 1): its section's on the shoulder and the tip, and the shoulder face's

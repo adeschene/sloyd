@@ -3,7 +3,7 @@ import { createBoard, createDocument, flatDocument, migrateDocument } from './do
 import type { Board, Mortise, RectTenon, SloydDocument, StoredBoard } from './types';
 import { applyBoxJoints, boxJointPlan, fingerSets } from './boxJoints';
 import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
-import { cornerJointed, hasHeads, keepsExactly, keptAssemblyLinkRefusal, keptNote, keptParts, keptWhole, keptWhy, leaningInAssembly } from './leanKeep';
+import { cornerJointed, definitionKind, hasHeads, keepsExactly, keptAssemblyLinkRefusal, keptNote, keptParts, keptWhole, keptWhy, leaningInAssembly } from './leanKeep';
 import { builtRectTenons } from './rectTenons';
 import { mortiseFaults } from './mortises';
 import { documentToDesign } from './refineDesign';
@@ -370,5 +370,37 @@ describe('Refine keeps a tenoned apron and its mortised legs exactly, and their 
     const linked = migrateDocument(linksToShapes(raw, new Map([[inner, 'L'], [outer, 'L']])));
     expect(linked.shapes).toHaveLength(1);
     expect(keptAssemblyLinkRefusal(linked)).toBe("Refine can't keep an assembly with tenons and mortises whose parts are linked to parts outside it — Unlink first: Spare shelf.");
+  });
+});
+
+describe('Refine keeps a splined part and its assembly whole (splined miters spec §9)', () => {
+  const SLOT = { id: 's1', end: 'max' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25 };
+  const rail = (): Board => ({ ...createBoard({ id: 'sr', name: 'Rail', posture: 'on-edge', length: 12, width: 3, thickness: 0.75, position: [0, 0, 0] }), miterSlots: [{ ...SLOT }] });
+  const plain = (): Board => createBoard({ id: 'pl', name: 'Plain', posture: 'flat', length: 12, width: 3, thickness: 0.75, position: [0, 10, 0] });
+  it('keptWhole and keepsExactly read the slots; cornerJointed does not', () => {
+    expect(keptWhole(rail())).toBe(true);
+    expect(keepsExactly(rail())).toBe(true);
+    expect(cornerJointed(rail())).toBe(false);
+    expect(keptWhole(plain())).toBe(false);
+  });
+  it('at the root: kept verbatim, the note says why', () => {
+    const doc = migrateDocument({ ...createDocument('T'), boards: [plain(), rail()] });
+    const kept = keptParts(doc);
+    expect(kept.names).toEqual(['Rail']);
+    expect(kept.boards[0]).toBe(doc.boards[1]);
+    expect(keptWhy(doc, kept)).toEqual(['splined miters']);
+    const lines = keptNote(doc)!.split('\n');
+    expect(lines[0]).toBe(`These parts lean, have angled holes or have splined miters${HEADER_TAIL}`);
+    expect(lines[1]).toMatch(/^"Rail" has splined miters and is kept as is: /);
+  });
+  it('inside an assembly: the definition and placements kept whole, named by kind', () => {
+    const doc = migrateDocument({ ...createDocument('T'), boards: [plain()],
+      definitions: [{ id: 'dd', boards: [rail()], instances: [], hardware: [] }],
+      instances: [{ id: 'i1', name: 'Frame', definition: 'dd', position: [0, 0, 0], rotation: 0 }] });
+    const kept = keptParts(doc);
+    expect(kept.definitions).toHaveLength(1);
+    expect(kept.placements).toEqual(['Frame']);
+    expect(definitionKind(doc, doc.definitions[0]!)).toBe('splined miters');
+    expect(keptNote(doc)!.split('\n')[1]).toMatch(/^"Frame" is an assembly with splined miters and is kept as is: /);
   });
 });

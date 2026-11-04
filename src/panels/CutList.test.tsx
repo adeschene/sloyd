@@ -9,6 +9,9 @@ import { CutList } from './CutList';
 import { anchorsFor, layoutBalloons } from './planBalloons';
 import { hardwareTotals } from '../document/hardware';
 import { defaultShop, type ShopSettings } from '../document/purchase';
+import { FRAME, frameParts } from '../document/splineFixtures';
+import { applySplines, splinePlan } from '../document/splines';
+import { formatLength, IMPERIAL } from '../units/length';
 
 const load = (...boards: Partial<Board>[]) =>
   useStore.getState().replaceDocument({
@@ -476,5 +479,50 @@ describe('Labels… (part labels spec §4.1)', () => {
     first.unmount();
     render(<CutList onClose={() => {}} />);
     expect(screen.queryByRole('button', { name: 'Labels…' })).toBeNull();
+  });
+});
+
+describe('Splines (splined miters spec §6)', () => {
+  const splinedFrame = (withHardware: boolean) => {
+    const doc = { ...createDocument('Frame'), boards: frameParts().map((b) => (withHardware && b.id === 'L' ? { ...b, hardware: [{ type: 'h1', count: 1 }] } : b)),
+      hardwareTypes: withHardware ? [{ id: 'h1', name: 'Hanger', packSize: 1, pricePerPack: null }] : [] };
+    const p = splinePlan(doc, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null] });
+    if (typeof p === 'string') throw new Error(p);
+    return applySplines(doc, p);
+  };
+
+  it('a Splines block after Hardware and before Buying: one numbered row, the series\' tail', () => {
+    useStore.getState().replaceDocument(splinedFrame(true));
+    render(<CutList onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Splines' });
+    expect(within(section).getByRole('heading', { name: 'Splines' })).toBeInTheDocument();
+    const long = (useStore.getState().doc.boards[0] as Board).miterSlots![0]!.long;
+    const row = within(section).getByText(`4 × ${formatLength(long, IMPERIAL)} × 3/4" × 1/8", Pine, grain across the joint`).closest('tr')!;
+    const last = Math.max(...[...document.querySelectorAll('.cutlist-group .cutlist-num')].map((e) => Number(e.textContent)));
+    expect(within(row).getByText(String(last + 1))).toBeInTheDocument();
+    expect(section.previousElementSibling?.classList.contains('cutlist-hardware')).toBe(true);
+    expect(section.nextElementSibling?.classList.contains('cutlist-buying')).toBe(true);
+  });
+
+  it('hidden parts count (inv 43): every part hidden, the block is unchanged', () => {
+    useStore.getState().replaceDocument(splinedFrame(false));
+    useStore.setState({ hiddenIds: FRAME });
+    render(<CutList onClose={() => {}} />);
+    expect(within(screen.getByRole('region', { name: 'Splines' })).getByText(/^4 × /)).toBeInTheDocument();
+  });
+
+  it('Buying\'s board layout labels each spline piece with its Splines row number, never the sheet\'s own counter', () => {
+    useStore.getState().replaceDocument(splinedFrame(false));
+    render(<CutList onClose={() => {}} />);
+    const n = within(screen.getByRole('region', { name: 'Splines' })).getByText(/^4 × /).closest('tr')!.querySelector('.cutlist-num')!.textContent;
+    const keys = within(screen.getByRole('region', { name: 'Buying' })).getAllByText(/^\d+\. Splines, row/, { selector: 'li' }).map((li) => li.textContent!);
+    expect(keys).toHaveLength(4);
+    for (const k of keys) expect(k.startsWith(`${n}. Splines, row ${n} — `)).toBe(true);
+  });
+
+  it('absent with no slot', () => {
+    useStore.getState().replaceDocument({ ...createDocument('Frame'), boards: frameParts() });
+    render(<CutList onClose={() => {}} />);
+    expect(screen.queryByRole('region', { name: 'Splines' })).toBeNull();
   });
 });

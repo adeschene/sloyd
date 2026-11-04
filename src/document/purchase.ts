@@ -3,8 +3,9 @@ import { cutStock, tapeRuns } from './banding';
 import { MATERIALS, isCustomMaterialId, isSheetGood } from './types';
 import type { HardwareTotal } from './hardware';
 import { catalogOf } from './materials';
-import type { CutList } from './cutlist';
-import { fitsStock, packOnto, grainFootprint, type Nesting, type PlacedPart } from './nesting';
+import { isSplinePiece, type CutList } from './cutlist';
+import { buildNesting, fitsStock, packOnto, grainFootprint, type Nesting, type PlacedPart } from './nesting';
+import { splineStockLabel } from './splineText';
 import { formatLength, formatLengthBare, formatSize, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
 import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT } from '../units/quantity';
@@ -239,6 +240,9 @@ export function glueStripPart(id: string): string | null {
 
 function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], kerf: number, units: Units, nominal: boolean, edging: ReadonlySet<string>): PurchaseEntry {
   const notes: string[] = [];
+  // A spline piece's note is its Splines ROW's (every piece of a row shares its name, `splinePieceName`), so it is said once;
+  // every other note is pushed as before (no two other parts share a name, inv 8, so nothing else is ever merged).
+  const note = (text: string, part?: Board) => { if (!(part && isSplinePiece(part.id) && notes.includes(text))) notes.push(text); };
   let unplaceable = 0;
   const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b);
   const groups = new Map<number, Board[]>();
@@ -246,13 +250,13 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   // or a 0.748" part from 3/4" stock (both 3/4" at display precision; fu 359, the user's ruling — imperial too).
   const planeNote = (part: Board, t: number) => {
     const same = formatLengthBare(t, units) === formatLengthBare(part.thickness, units);
-    if (t > part.thickness + EPS && !same) notes.push(`${part.name}: plane ${tradeLength(t, units)} stock to ${formatLength(part.thickness, units)}`);
+    if (t > part.thickness + EPS && !same) note(`${part.name}: plane ${tradeLength(t, units)} stock to ${formatLength(part.thickness, units)}`, part);
   };
   for (const part of parts) {
     // End grain (grain through the thickness) cannot come out of a board along its length; pricing it as long
     // grain would buy stock that cannot yield it. Refused with its reason until it is modelled (final review).
     if (part.grain === 'thickness') {
-      notes.push(`${part.name} (${partDims(part, units)}) has end grain — not priced as ${label.toLowerCase()} stock`);
+      note(`${part.name} (${partDims(part, units)}) has end grain — not priced as ${label.toLowerCase()} stock`, part);
       unplaceable += 1;
       continue;
     }
@@ -265,14 +269,15 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       const reason = stock.length === 0 ? `no ${label.toLowerCase()} sizes listed`
         : thick.length === 0 ? 'too thick'
         : stock.some((s) => thickEnough(s.thickness, part.thickness, units) && fitsStock(f.h, s.width, units)) ? 'too long' : 'too wide';
-      // Glue-ups (glue-ups spec §3): ONLY where the answer is `too wide`, and never an edging strip, so every part that gets a
-      // board today gets exactly the same board. End grain was refused above.
-      const glue = reason === 'too wide' && !edging.has(part.id) ? gluePlan(part, stock, units) : null;
+      // Glue-ups (glue-ups spec §3): ONLY where the answer is `too wide`, and never an edging strip or a spline piece (a spline
+      // is one piece of cross-grain stock, never a glue-up: it says it fits no stock instead), so every part that gets a board
+      // today gets exactly the same board. End grain was refused above.
+      const glue = reason === 'too wide' && !edging.has(part.id) && !isSplinePiece(part.id) ? gluePlan(part, stock, units) : null;
       if (glue !== null && typeof glue !== 'string') {
         const n = glue.strips.length;
         const strip = glue.strips[0]!;
-        notes.push(`${part.name} (${partDims(part, units)}): glue up from ${n} strips, ${formatSize([strip.thickness, strip.width, strip.length], units)}`
-          + ` — no ${label.toLowerCase()} stock is ${formatLength(glue.across, units)} wide`);
+        note(`${part.name} (${partDims(part, units)}): glue up from ${n} strips, ${formatSize([strip.thickness, strip.width, strip.length], units)}`
+          + ` — no ${label.toLowerCase()} stock is ${formatLength(glue.across, units)} wide`, part);
         planeNote(part, glue.thickness);
         groups.set(glue.thickness, [...(groups.get(glue.thickness) ?? []), ...glue.strips]);
         continue;
@@ -280,7 +285,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       const why = glue === 'too long' ? `too wide, and too long to glue up (strips need ${formatLength(GLUE_LENGTH_ALLOWANCE, units)} to trim)`
         : glue === 'too many' ? `too wide, and it would take more than ${GLUE_MAX_STRIPS} strips to glue up`
         : reason;
-      notes.push(`${part.name} (${partDims(part, units)}) fits no ${label.toLowerCase()} stock — ${why}`);
+      note(`${part.name} (${partDims(part, units)}) fits no ${label.toLowerCase()} stock — ${why}`, part);
       unplaceable += 1;
       continue;
     }
@@ -341,7 +346,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   }
 
   for (const { priced, smaller, boards } of cheaperUnknown.values()) {
-    notes.push(boards === 1
+    note(boards === 1
       ? `1 board priced as ${sizeDims(priced, units, nominal)} — a ${sizeDims(smaller, units, nominal)} would hold its parts (no price set)`
       : `${boards} boards priced as ${sizeDims(priced, units, nominal)} — a ${sizeDims(smaller, units, nominal)} would hold each one's parts (no price set)`);
   }
@@ -428,36 +433,72 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
   // Edging strips follow the parts in `cutStock`; they are never glued up (glue-ups spec §3).
   const edging = new Set(stock.slice(doc.boards.length).map((b) => b.id));
   const materials = [...new Set(list.groups.map((g) => g.material))];
+  // The splines (splined miters spec §6): each a piece of its material (part a's, C4, always a material with a group), packed
+  // as any part. Board-foot and sheet materials buy them at their own thickness: a 1/8" spline never shares a 3/4" sheet.
+  const splinePieces = list.splines?.pieces ?? [];
+  const splinesIn = (m: string) => {
+    const by = new Map<string, Board[]>();
+    for (const b of splinePieces) {
+      if (b.material !== m) continue;
+      const t = formatLength(b.thickness, doc.units);
+      by.set(t, [...(by.get(t) ?? []), b]);
+    }
+    return [...by.values()].sort((a, b) => b[0]!.thickness - a[0]!.thickness);
+  };
   const entries: PurchaseEntry[] = materials.map((m) => {
     const label = catalog.label(m);
     const nominal = catalog.get(m)?.nominal === true;
     const buying = shop.materials[m] ?? defaultBuying(m, nominal);
     const groups = list.groups.filter((g) => g.material === m);
     if (buying.mode === 'piece' && !isSheetGood(m)) {
-      return byThePiece(m, label, stock.filter((b) => b.material === m), buying.stock, doc.stock.kerf, doc.units, nominal, edging);
+      const parts = [...stock.filter((b) => b.material === m), ...splinePieces.filter((b) => b.material === m)];
+      return byThePiece(m, label, parts, buying.stock, doc.stock.kerf, doc.units, nominal, edging);
     }
     if (buying.mode === 'board-foot' && !isSheetGood(m)) {
       const price = buying.pricePerBoardFoot;
       let sum = 0;
-      const lines = groups.map((g) => {
-        const buy = g.stockInches * buying.wasteFactor;
+      const line = (what: string, net: number) => {
+        const buy = net * buying.wasteFactor;
         const cost = price === null ? null : (buy / INCHES_PER_BOARD_FOOT) * price;
         sum += cost ?? 0;
-        return `${g.label}: buy ${formatBoardFeet(buy)} (${formatBoardFeet(g.stockInches)} net × ${buying.wasteFactor}) · ${priceText(cost)}`;
-      });
+        return `${what}: buy ${formatBoardFeet(buy)} (${formatBoardFeet(net)} net × ${buying.wasteFactor}) · ${priceText(cost)}`;
+      };
+      const lines = groups.map((g) => line(g.label, g.stockInches));
+      // Splines: one line per thickness, after the parts' (a spline-free material prints exactly the lines above).
+      for (const ps of splinesIn(m)) {
+        lines.push(line(splineStockLabel(label, ps[0]!.thickness, doc.units), ps.reduce((n, b) => n + b.length * b.width * b.thickness, 0)));
+      }
       return { material: m, label, mode: 'board-foot', lines, notes: [], layouts: [], cost: price === null ? null : sum, unplaceable: 0 };
     }
     const price = buying.mode === 'sheet' ? buying.pricePerSheet : null;
     let sum = 0;
     let unplaceable = 0;
-    const lines = groups.map((g) => {
-      const n = g.nesting?.sheets.length ?? 0;
-      unplaceable += g.nesting?.unplaceable.length ?? 0;
+    const line = (what: string, nesting: Nesting | undefined) => {
+      const n = nesting?.sheets.length ?? 0;
+      unplaceable += nesting?.unplaceable.length ?? 0;
       const cost = price === null ? null : n * price;
       sum += cost ?? 0;
-      return `${g.label}: buy ${n} sheet${n === 1 ? '' : 's'} · ${priceText(cost)}`;
-    });
-    return { material: m, label, mode: 'sheet', lines, notes: [], layouts: [], cost: price === null ? null : sum, unplaceable };
+      return `${what}: buy ${n} sheet${n === 1 ? '' : 's'} · ${priceText(cost)}`;
+    };
+    const lines = groups.map((g) => line(g.label, g.nesting));
+    // Splines: their own nesting per thickness on the material's sheet, drawn in Buying (a cut-list group draws its own).
+    const notes: string[] = [];
+    const layouts: PurchaseEntry['layouts'] = [];
+    const sheet = catalog.get(m)?.sheet;
+    // The guard is for the type only: this branch is reached only by a sheet good (`validateBuying` pairs sheet mode with sheet
+    // goods, and a solid material falls to its default board-foot or piece mode above), and every sheet good has a `sheet`.
+    for (const ps of sheet ? splinesIn(m) : []) {
+      const what = splineStockLabel(label, ps[0]!.thickness, doc.units);
+      const nesting = buildNesting(ps, sheet!, doc.stock.kerf, doc.units);
+      lines.push(line(what, nesting));
+      // Said once per Splines row: its pieces share one name (`splinePieceName`).
+      for (const p of nesting.unplaceable) {
+        const text = `${p.name} (${p.dims}) does not fit a ${nesting.sheet} sheet.`;
+        if (!notes.includes(text)) notes.push(text);
+      }
+      if (nesting.sheets.length > 0) layouts.push({ key: `splines|${ps[0]!.thickness}`, title: `${what} — sheet`, stock: sheet!, nesting });
+    }
+    return { material: m, label, mode: 'sheet', lines, notes, layouts, cost: price === null ? null : sum, unplaceable };
   });
 
   const { banding, unpriced: tapeUnpriced } = tapeToBuy(doc);

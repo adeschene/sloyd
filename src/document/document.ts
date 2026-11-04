@@ -1,7 +1,7 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
 import { DEFAULT_MATERIAL, DEFAULT_KERF, isSheetGood } from './types';
 import type {
-  Board, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
+  Board, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
 } from './types';
 import type { SharedField } from './links';
@@ -17,6 +17,7 @@ import { ANGLE_KINDS, deriveKind } from './angleCuts';
 import { HOLE_COUNT_MAX, headProblem } from './holes';
 import { withTenons } from './roundTenons';
 import { withRectTenons } from './rectTenons';
+import { withMiterSlots } from './miterSlots';
 import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
 import { PROFILE_KINDS, profileOf, profileAsymmetric, canonicalRun } from './profiles';
@@ -317,8 +318,13 @@ export type { Section, SectionAxis, SectionCap } from './section';
  * no step. Harm in a build without haunches: it drops the haunch fields, so the tenon builds without its haunch and the mortise
  * without its step, the joint still seats (both lost alike), nothing warns, and the next autosave loses both for good: a wrong
  * joint, silently. So it must be refused by the older build.
+ *
+ * v39 (splined miters spec §3, §8): a part's `miterSlots?: MiterSlot[]`, absent when none (never `[]`, never `undefined`); document-level,
+ * no step. A malformed entry is dropped (`validateMiterSlots`), a faulted well-formed one kept, ids repaired per board. Harm a v38
+ * build would do: `validateBoard` rebuilds each part field by field, so it would drop every miter slot on load and on save (the
+ * splined joint silently becomes a plain miter, and the next autosave loses the slots for good). So a v39 file must be refused by a v38 build.
  */
-export const CURRENT_VERSION = 38;
+export const CURRENT_VERSION = 39;
 
 export class DocumentError extends Error {
   /**
@@ -783,6 +789,29 @@ function validateMortises(raw: unknown): Mortise[] | undefined {
     });
   }
   return out.length ? out : undefined;
+}
+
+/**
+ * A part's miter slots (splined miters spec §3, schema 39), or undefined (no key). Dropped, never clamped: not an object, an
+ * `end`, `stationFrom` or `insetFrom` that is not min | max, a non-finite or negative `station` or `inset` (0 is KEPT: well-formed,
+ * faulted later), a non-finite or non-positive `long`, `short` or `depth`. A FAULTED but well-formed slot is KEPT. Ids are scoped to
+ * this board (invariant 33). Stored in canonical order.
+ */
+function validateMiterSlots(raw: unknown): MiterSlot[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const seen = new Set<string>();
+  const out: MiterSlot[] = [];
+  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const nonNeg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue;
+    const s = item as Record<string, unknown>;
+    if (!side(s.end) || !side(s.stationFrom) || !side(s.insetFrom)) continue;
+    if (!nonNeg(s.station) || !nonNeg(s.inset) || !positive(s.long) || !positive(s.short) || !positive(s.depth)) continue;
+    out.push({ id: takeId(s.id, seen), end: s.end, stationFrom: s.stationFrom, station: s.station, long: s.long, insetFrom: s.insetFrom, inset: s.inset, short: s.short, depth: s.depth });
+  }
+  return out.length ? withMiterSlots({} as Pick<Board, 'miterSlots'>, out).miterSlots : undefined;
 }
 
 /** A segment `type` this build cannot draw (spec §2.4): the whole document is refused, as a newer version is. */
@@ -1274,6 +1303,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const dovetails = validateDovetails(b.dovetails);
   const rectTenons = validateRectTenons(b.rectTenons, tenonIds);
   const mortises = validateMortises(b.mortises);
+  const miterSlots = validateMiterSlots(b.miterSlots);
   // validateCuts reads only the dimensions; its `seen` set is its own, so a
   // shape's cut ids are scoped to the shape (invariant 33's per-board rule).
   // Profile runs spec §3.2/P7/P8: curves and profiles share one id scope; every curve profileOf recognises moves into
@@ -1285,7 +1315,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const moved = allCurves.flatMap((c) => { const p = profileOf(c); return p ? [{ id: c.id, ...p }] : []; });
   // Holes validate FIRST: a hardware link resolves against these rows' final ids (takeId keeps the FIRST of a duplicate).
   const holes = validateHoleRows(b.holes);
-  return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes, curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds, new Set(holes.map((r) => r.id))), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}), ...(rectTenons ? { rectTenons } : {}), ...(mortises ? { mortises } : {}) } };
+  return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes, curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds, new Set(holes.map((r) => r.id))), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}), ...(rectTenons ? { rectTenons } : {}), ...(mortises ? { mortises } : {}), ...(miterSlots ? { miterSlots } : {}) } };
 }
 
 /**

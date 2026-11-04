@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { checkDesign, partMass, worldBodyFaces, worldBox } from './designCheck';
 import { partGeometry } from './bodies';
 import { createBoard, createDocument } from './document';
-import type { Board, Posture, Rotation } from './document';
+import type { Board, MiterSlot, Posture, Rotation } from './document';
+import { slotFace } from './miterSlots';
 import { chamferCut, miterCut, taperCut } from './angleCuts';
 import { axisFrame, endFacing } from './geometry';
 import { pocketCells } from './cuts';
@@ -148,5 +149,28 @@ describe('the checks on mitered and chamfered parts (AI-angles spec §2)', () =>
     const out = reports([stile('Left', 0, -1), stile('Right', 10.5, 1), rail]);
     expect(out.some((k) => k.startsWith('overlap'))).toBe(false);   // the real bodies meet only on the diagonals
     expect(out).toContain('unsupported:Top rail');                   // a sloped face is never a contact
+  });
+
+  it('the same frame with one spline slot per corner on both parts is held by its spline joints (splined miters spec §6)', () => {
+    const stile = (name: string, x: number, outer: -1 | 1): Board => {
+      const b = createBoard({ name, posture: 'upright', position: [x, 0, 0], length: 12, width: 1.5, thickness: 0.75 });
+      return { ...b, angleCuts: [{ id: 'm', ...miterCut({ end: endFacing(b, 1, 1), across: 'width', longSide: endFacing(b, 0, outer), ratio: 1 }, b) }] };
+    };
+    const b = createBoard({ name: 'Top rail', posture: 'on-edge', position: [0, 10.5, 0], length: 12, width: 1.5, thickness: 0.75 });
+    const rail: Board = { ...b, angleCuts: ([-1, 1] as const).map((s, i) =>
+      ({ id: `m${i}`, ...miterCut({ end: endFacing(b, 0, s), across: 'width', longSide: endFacing(b, 1, 1), ratio: 1 }, b) })) };
+    // 1 long, 1/8 kerf centred on the 3/4 thickness, 3/8 deep. At the left corner the stile's face axes both run opposite
+    // the rail's (its station is U − 0.5 − 1); at the right one u runs the same way (the inset is centred, so it agrees).
+    const slot = (end: 'min' | 'max', station: number): MiterSlot =>
+      ({ id: `s-${end}`, end, stationFrom: 'min', station, long: 1, insetFrom: 'min', inset: 0.3125, short: 0.125, depth: 0.375 });
+    const left = stile('Left', 0, -1);
+    const U = slotFace(left, 'max')!.U;
+    const out = reports([
+      { ...left, miterSlots: [slot('max', U - 1.5)] },
+      { ...stile('Right', 10.5, 1), miterSlots: [slot('max', 0.5)] },
+      { ...rail, miterSlots: [slot('min', 0.5), slot('max', 0.5)] },
+    ]);
+    expect(out).not.toContain('unsupported:Top rail');
+    expect(out).toEqual([]);
   });
 });

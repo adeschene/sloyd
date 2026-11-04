@@ -66,7 +66,7 @@ export function collapseViolations(violations: readonly Violation[], authored: A
     // Two DIFFERENT hole (band, profile or curve) faults on one part are two problems (AI-holes spec §3.1; AI-bands spec §3.2): the
     // message joins the key, less the flat name it starts with, which differs per placement (the same row in every
     // placement still merges).
-    const own = (v.kind === 'hole-fault' || v.kind === 'band-fault' || v.kind === 'profile-fault' || v.kind === 'curve-fault') && v.parts.length === 1 && v.message.startsWith(v.parts[0]!) ? v.message.slice(v.parts[0]!.length) : null;
+    const own = (v.kind === 'hole-fault' || v.kind === 'band-fault' || v.kind === 'profile-fault' || v.kind === 'curve-fault' || v.kind === 'slot-fault') && v.parts.length === 1 && v.message.startsWith(v.parts[0]!) ? v.message.slice(v.parts[0]!.length) : null;
     const key = JSON.stringify([v.kind, internal, [...labels].sort(), own]);
     let g = groups.get(key);
     if (!g) {
