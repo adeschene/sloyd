@@ -1,6 +1,6 @@
 # Dowelled miters (fu 680) — design
 
-Status: DRAFT 2026-11-04, awaiting the user's approval. The user picked this round ("Dowelled miters (fu 680)") and skipped the
+Status: APPROVED 2026-11-04 ("approved"). Builder check taken 2026-11-04 (Q1 the user's ruling "Shift dowels inward"; Q2–Q4 my calls C10, C11 and §3.2, §7.2). The user picked this round ("Dowelled miters (fu 680)") and skipped the
 design questions ("skip the questions"), so every decision below is **my call** unless quoted, with what it costs if wrong (§11).
 Production `44d2b28a`, schema 41. **No schema change** (§8).
 
