@@ -112,7 +112,7 @@ describe('the Spline the miters section', () => {
     const user = userEvent.setup();
     const d = frame();
     s().replaceDocument(d);
-    expect(s().splineMiters(FRAME, { count: 1, kerf: null, depth: null, stops: [null, null] })).toEqual({ corners: 4, perCorner: 1 });
+    expect(s().splineMiters(FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null })).toEqual({ corners: 4, perCorner: 1 });
     s().selectBoard('L');
     render(<Properties />);
     expect(screen.getByRole('heading', { name: /^Miter slots/ })).toBeTruthy();
@@ -131,7 +131,7 @@ describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot lis
    *  slots 2 and 3 at each end break out, slot 1 stays clean (read off the decider below). */
   const resized = () => {
     s().replaceDocument(frame());
-    expect(s().splineMiters(FRAME, { count: 3, kerf: null, depth: null, stops: [null, null] })).toEqual({ corners: 4, perCorner: 3 });
+    expect(s().splineMiters(FRAME, { count: 3, kerf: null, depth: null, stops: [null, null], through: false, material: null })).toEqual({ corners: 4, perCorner: 3 });
     expect(s().updateBoard('T', { width: 1 })).toBeUndefined();
     const T = (s().doc.boards as Board[]).find((b) => b.id === 'T')!;
     const faults = T.miterSlots!.map((x) => miterSlotFaults(T, x, s().doc.bandTypes));

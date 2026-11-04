@@ -439,7 +439,7 @@ describe('partFeatures: the stepped mortise key line reads the world (copy revie
 });
 
 describe('partFeatures: a spline slot (splined miters spec §5)', () => {
-  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null] };
+  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null };
   const splined = () => {
     const doc = { ...createDocument('F'), boards: frameParts() };
     const p = splinePlan(doc, FRAME, AUTO);

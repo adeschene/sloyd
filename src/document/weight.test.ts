@@ -192,7 +192,7 @@ describe('the tenon haunch (through-tenons spec §7.2)', () => {
 describe('weight of a splined part (splined miters spec §6, C7): neither the slot nor the spline is weighed', () => {
   it('the splined frame weighs exactly the unsplined frame, part by part and in all', () => {
     const doc = { ...createDocument('F'), boards: frameParts() };
-    const p = splinePlan(doc, FRAME, { count: 2, kerf: null, depth: null, stops: [null, null] });
+    const p = splinePlan(doc, FRAME, { count: 2, kerf: null, depth: null, stops: [null, null], through: false, material: null });
     if (typeof p === 'string') throw new Error(p);
     const splined = applySplines(doc, p);
     expect((splined.boards as Board[]).every((b) => (b.miterSlots ?? []).length === 4)).toBe(true);

@@ -18,7 +18,7 @@ import { formatLength, IMPERIAL } from '../units/length';
 
 // Splined miters spec §6 (Task 9): the cut list's slot lines, the row identity and the Splines block.
 
-const AUTO: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null] };
+const AUTO: SplineFields = { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null };
 const docOf = (boards: Board[], over: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('Frame'), boards, ...over });
 function splined(boards: Board[] = frameParts(), f: SplineFields = AUTO, over: Partial<SloydDocument> = {}): SloydDocument {
   const doc = docOf(boards, over);
@@ -147,6 +147,24 @@ describe('the Splines block, through (through splines spec §5.1)', () => {
     const parts = throughAll(frameParts()).map((b) => (b.id !== 'L' ? b : { ...b, miterSlots: b.miterSlots!.map((s) => ({ ...s, material: 'walnut' })) }));
     const rows = listOf(docOf(parts)).splines!.rows;
     expect(rows.map((r) => [r.material, r.qty])).toEqual([['pine', 2], ['walnut', 2]]);
+  });
+});
+
+describe('the planner\'s through splines in the cut list (through splines Task 7, Review Focus 4)', () => {
+  it('metric, through: the depth whole mm (9: 19.05/2 rounded down) and the blank long a whole mm, rounded UP (63, by hand)', () => {
+    const doc = splined(frameParts(), { ...AUTO, through: true }, { units: { display: 'metric-mm', precision: 16 } });
+    for (const b of doc.boards as Board[]) for (const x of b.miterSlots!) {
+      expect(x.through).toBe(true);
+      expect(x.depth * 25.4).toBeCloseTo(9, 9);
+      expect(x.short * 25.4).toBeCloseTo(3, 9);
+    }
+    // By hand, at 45° the blank is U + depth: 1.5·√2" (53.88 mm) + 9 mm = 62.88 mm, UP to 63 mm (never down: it must reach the edge).
+    expect((1.5 * Math.SQRT2 + 9 / 25.4) * 25.4).toBeCloseTo(62.88, 2);
+    const rows = listOf(doc).splines!.rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.qty).toBe(4);
+    expect(rows[0]!.long * 25.4).toBeCloseTo(63, 9);
+    expect(rows[0]!.width * 25.4).toBeCloseTo(18, 9);
   });
 });
 

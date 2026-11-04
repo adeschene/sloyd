@@ -677,7 +677,7 @@ describe('byThePiece glues up a too-wide part, and only that (glue-ups spec §3�
 });
 
 describe('Buying buys the splines (splined miters spec §6)', () => {
-  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null] };
+  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null };
   /** The splined frame (splineFixtures.ts) in `material`; its 4 splines are <long> (exact: the slot's) × 3/4 × 1/8. */
   function frame(material: string, splinedToo = true): FlatDocument {
     const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material })) };

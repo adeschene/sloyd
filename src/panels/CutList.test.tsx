@@ -486,7 +486,7 @@ describe('Splines (splined miters spec §6)', () => {
   const splinedFrame = (withHardware: boolean) => {
     const doc = { ...createDocument('Frame'), boards: frameParts().map((b) => (withHardware && b.id === 'L' ? { ...b, hardware: [{ type: 'h1', count: 1 }] } : b)),
       hardwareTypes: withHardware ? [{ id: 'h1', name: 'Hanger', packSize: 1, pricePerPack: null }] : [] };
-    const p = splinePlan(doc, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null] });
+    const p = splinePlan(doc, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null });
     if (typeof p === 'string') throw new Error(p);
     return applySplines(doc, p);
   };

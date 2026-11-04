@@ -107,6 +107,27 @@ export function splineMeetsAt(name: string, end: 'min' | 'max', stop: 0 | 1): st
 /** A cut on the part the slots would meet that no stop can clear with a slot left (SM-R14). */
 export const splineCutInTheWay = (name: string) => `A cut in ${name} sits where the spline slots would go, and no stop clears it — move or remove the cut first.`;
 
+/** Spline the miters, Through (through splines spec §6): the two sides' miter faces are not each whole and equal along u, so a
+ *  through spline would stop inside one of them. */
+export const splineThroughLengths = (a: string, b: string) =>
+  `${a}'s and ${b}'s miters are different lengths, so a through spline would stop inside one of them — use stopped slots.`;
+
+/** What a planned through slot would meet, as a short noun (`splinePlan`'s diagnosis by the ONE decider), or null when no one
+ *  kind is to blame. */
+export type ThroughMeetsKind = 'cut' | 'hole' | 'joint' | 'edge profile' | 'band';
+
+/** A planned through slot the decider faults `meets` (through splines spec §6): it runs the whole miter, so no stop can clear
+ *  what it meets. With no single `kind` to blame, the generic sentence. */
+export function splineThroughMeets(name: string, end: 'min' | 'max', kind: ThroughMeetsKind | null): string {
+  const at = `The through slot in ${endMiter(name, end)} would run into`;
+  return kind === null
+    ? `${at} another cut, hole or joint — a through slot runs the whole miter, so use stopped slots.`
+    : `${at} ${kind === 'edge profile' ? 'an' : 'a'} ${kind} — a through slot runs the whole miter, so use stopped slots or remove the ${kind}.`;
+}
+
+/** A picked spline material that is not in the project's catalog (through splines spec §6a): a guard, unreachable from the panel. */
+export const SPLINE_MATERIAL_UNKNOWN = 'The spline material is not in this project — pick another.';
+
 /** A corner across a definition's boundary (C14). */
 export const splineOutsideDefinition = (name: string, definition: string) =>
   `${name}'s partner is outside ${definition}, so ${definition}'s other copies would get a slot with no spline — spline the copies together or make this one unique.`;
@@ -120,6 +141,9 @@ export const splineLinkSplit = (names: readonly string[]) =>
 /** The success note (spec §7.3): `Splined N corners, M splines each`. */
 export const splinedNote = (corners: number, perCorner: number) =>
   `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'}, ${perCorner} ${perCorner === 1 ? 'spline' : 'splines'} each`;
+
+/** The success note for through splines (through splines spec §6): `Splined N corners with through splines`. */
+export const splinedThroughNote = (corners: number) => `Splined ${corners} ${corners === 1 ? 'corner' : 'corners'} with through splines`;
 
 /*
  * ---- The Spline the miters panel (spec §7.2, §7.3; Task 8). Copy draft, copy review owed. ----

@@ -94,7 +94,8 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 8 ? Number(t) : null);
   const showLen = (v: number) => formatLength(v, units);
   const run = () => {
-    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops });
+    // TODO(through-splines Task 8): the Through toggle and the Spline material select.
+    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops, through: false, material: null });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? splinedNote(r.corners, r.perCorner) : null);
   };
