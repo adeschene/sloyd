@@ -524,7 +524,10 @@ function worldSlot0(doc: SloydDocument, s: Side, p: SideSlot, id: string, k: Slo
  *  clears the `meets`, or null when none or more than one does. Box-joint fingers are cuts. */
 function throughMeetsKind(b: Board, x: MiterSlot, bandTypes: SloydDocument['bandTypes']): ThroughMeetsKind | null {
   const without: [ThroughMeetsKind, Board][] = [
-    ['cut', { ...b, cuts: [], curves: [] }],
+    // Copy review fu 789 D: a rectangular cut never meets a through slot (§4a), so what removing them clears is a box joint's
+    // fingers (rectangular cuts recognised by shape); a curve is named a curve.
+    ['curve', { ...b, curves: [] }],
+    ['box joint', { ...b, cuts: [] }],
     ['hole', { ...b, holes: [] }],
     ['joint', (({ mortises: _m, dovetails: _d, tenons: _t, rectTenons: _r, ...rest }) => ({ ...rest, miterSlots: [x] }))(b)],
     ['edge profile', { ...b, profiles: [] }],

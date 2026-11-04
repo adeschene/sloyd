@@ -37,26 +37,22 @@ const FAULT_PHRASE: Record<MiterSlotFault, string> = {
  *  types) is NOTED as `mortiseLine` notes one: ` — check: <phrase>` (fu 787); a fault-free slot's line is unchanged. */
 export function miterSlotLine(b: Board, s: MiterSlot, units: Units, bandTypes?: readonly BandType[]): string {
   const f = (n: number) => formatLength(n, units);
-  // A through slot (through splines spec §6): no run, the part named as its bench line reads (`Through spline slot ...`).
+  // A through slot (through splines spec §6): no run; the end named as a stopped slot's is (copy review fu 789 B).
   const base = isThroughSlot(s)
-    ? `Through spline slot ${f(s.short)}, ${f(s.depth)} deep, in the miter at ${b.name}'s length ${s.end} ${endWord('length')}`
+    ? `Through spline slot ${f(s.short)}, ${f(s.depth)} deep, in the miter at the length ${s.end} ${endWord('length')}`
     : `Spline slot ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep, in the miter at the length ${s.end} ${endWord('length')}`;
   return checked(base, miterSlotFaults(b, s, bandTypes).map((x) => FAULT_PHRASE[x]));
 }
 
-/** One slot as the single-part Properties list reads it (through splines spec §6): a stopped slot is `miterSlotLine` (its `—
- *  check:` too), a through one `Through slot <kerf>, <depth> deep`; a PICKED spline material is named, `, <material> spline`
- *  (`material` is its catalog label, undefined for none). A kept fault is noted as `miterSlotLine` notes one. */
+/** One slot as the single-part Properties list reads it (through splines spec §6): `miterSlotLine` (its `— check:` too), so a
+ *  through slot names its end like a stopped one (copy review fu 789 A: two through slots on one part must not read alike); a
+ *  PICKED spline material is named before any check, `, <material> spline` (`material` is its catalog label, undefined for none). */
 export function miterSlotPropertiesLine(b: Board, s: MiterSlot, units: Units, bandTypes: readonly BandType[] | undefined, material: string | undefined): string {
-  const f = (n: number) => formatLength(n, units);
   const named = material === undefined ? '' : `, ${material} spline`;
-  if (!isThroughSlot(s)) {
-    const line = miterSlotLine(b, s, units, bandTypes);
-    if (named === '') return line;
-    const i = line.indexOf(' — check: ');
-    return i < 0 ? line + named : line.slice(0, i) + named + line.slice(i);
-  }
-  return checked(`Through slot ${f(s.short)}, ${f(s.depth)} deep${named}`, miterSlotFaults(b, s, bandTypes).map((x) => FAULT_PHRASE[x]));
+  const line = miterSlotLine(b, s, units, bandTypes);
+  if (named === '') return line;
+  const i = line.indexOf(' — check: ');
+  return i < 0 ? line + named : line.slice(0, i) + named + line.slice(i);
 }
 
 /** A KEPT slot fault as the checks list it (`slot-fault`, spec §9: one per slot and fault kind, as `hole-fault`), the slot named
@@ -127,19 +123,19 @@ export const splineCutInTheWay = (name: string) => `A cut in ${name} sits where 
 /** Spline the miters, Through (through splines spec §6): the two sides' miter faces are not each whole and equal along u, so a
  *  through spline would stop inside one of them. */
 export const splineThroughLengths = (a: string, b: string) =>
-  `${a}'s and ${b}'s miters are different lengths, so a through spline would stop inside one of them — use stopped slots.`;
+  `${a}'s and ${b}'s miters are different lengths, so a through spline would stop inside one of them — set Slots to Stopped.`;
 
 /** What a planned through slot would meet, as a short noun (`splinePlan`'s diagnosis by the ONE decider), or null when no one
  *  kind is to blame. */
-export type ThroughMeetsKind = 'cut' | 'hole' | 'joint' | 'edge profile' | 'band';
+export type ThroughMeetsKind = 'curve' | 'box joint' | 'hole' | 'joint' | 'edge profile' | 'band';
 
 /** A planned through slot the decider faults `meets` (through splines spec §6): it runs the whole miter, so no stop can clear
  *  what it meets. With no single `kind` to blame, the generic sentence. */
 export function splineThroughMeets(name: string, end: 'min' | 'max', kind: ThroughMeetsKind | null): string {
   const at = `The through slot in ${endMiter(name, end)} would run into`;
   return kind === null
-    ? `${at} another cut, hole or joint — a through slot runs the whole miter, so use stopped slots.`
-    : `${at} ${kind === 'edge profile' ? 'an' : 'a'} ${kind} — a through slot runs the whole miter, so use stopped slots or remove the ${kind}.`;
+    ? `${at} another cut, hole or joint — a through slot runs the whole miter, so set Slots to Stopped.`
+    : `${at} ${kind === 'edge profile' ? 'an' : 'a'} ${kind} — a through slot runs the whole miter, so set Slots to Stopped, or remove the ${kind}.`;
 }
 
 /** A picked spline material that is not in the project's catalog (through splines spec §6a): a guard, unreachable from the panel. */
@@ -176,7 +172,7 @@ export const SPLINE_FIELD_STOP_SECOND = 'Stop at the other end';
 export const SPLINE_FIELD_SLOTS = 'Slots';
 export const SPLINE_SLOTS_STOPPED = 'Stopped';
 export const SPLINE_SLOTS_THROUGH = 'Through';
-export const SPLINE_FIELD_MATERIAL = 'Spline';
+export const SPLINE_FIELD_MATERIAL = 'Spline material';
 export const SPLINE_MATERIAL_SAME = 'Same as the part';
 export const SPLINE_PLACEHOLDER = 'Auto';
 export const SPLINE_STOPS_NOTE = 'On a case miter, the first stop is at the lower end.';

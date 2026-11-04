@@ -513,7 +513,7 @@ describe('Through (through splines spec §6, C7, C13)', () => {
     expect(splinePlan(docOf(scarf(1, 2)), ['A', 'B'], THROUGH)).toBe(splineThroughLengths('A', 'B'));
     // Stopped, the same corners plan (the shared face is the overlap).
     expect(typeof splinePlan(docOf(frameParts({ railWidth: 1.25 })), FRAME, AUTO)).toBe('object');
-    expect(splineThroughLengths('Left', 'Top')).toBe('Left\'s and Top\'s miters are different lengths, so a through spline would stop inside one of them — use stopped slots.');
+    expect(splineThroughLengths('Left', 'Top')).toBe('Left\'s and Top\'s miters are different lengths, so a through spline would stop inside one of them — set Slots to Stopped.');
   });
 
   it('refuses a bore across the kerf, naming the hole (mutated: dropped, red); the bore elsewhere plans', () => {
@@ -526,8 +526,12 @@ describe('Through (through splines spec §6, C7, C13)', () => {
     const holed = (r: HoleRow) => docOf(frameParts().map((b) => (b.id === 'L' ? { ...b, holes: [r] } : b)));
     expect(splinePlan(holed(row), FRAME, THROUGH)).toBe(splineThroughMeets('Left', 'max', 'hole'));
     expect(typeof splinePlan(holed({ ...row, station: 6 }), FRAME, THROUGH)).toBe('object');
-    expect(splineThroughMeets('Left', 'max', 'hole')).toBe('The through slot in the miter at Left\'s length max end would run into a hole — a through slot runs the whole miter, so use stopped slots or remove the hole.');
-    expect(splineThroughMeets('Left', 'max', null)).toBe('The through slot in the miter at Left\'s length max end would run into another cut, hole or joint — a through slot runs the whole miter, so use stopped slots.');
+    expect(splineThroughMeets('Left', 'max', 'hole')).toBe('The through slot in the miter at Left\'s length max end would run into a hole — a through slot runs the whole miter, so set Slots to Stopped, or remove the hole.');
+    expect(splineThroughMeets('Left', 'max', null)).toBe('The through slot in the miter at Left\'s length max end would run into another cut, hole or joint — a through slot runs the whole miter, so set Slots to Stopped.');
+    // Copy review fu 789 D: a curve and a box joint's fingers are named for what they are (a rectangular cut never meets a
+    // through slot, §4a, so removing the cuts clears only fingers).
+    expect(splineThroughMeets('Left', 'max', 'curve')).toBe('The through slot in the miter at Left\'s length max end would run into a curve — a through slot runs the whole miter, so set Slots to Stopped, or remove the curve.');
+    expect(splineThroughMeets('Left', 'max', 'box joint')).toBe('The through slot in the miter at Left\'s length max end would run into a box joint — a through slot runs the whole miter, so set Slots to Stopped, or remove the box joint.');
   });
 });
 
