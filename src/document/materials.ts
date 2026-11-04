@@ -135,7 +135,7 @@ export function catalogOf(doc: { materials: readonly CustomMaterial[] }): Materi
 
 const plainMaterial = (b: StoredBoard): string | undefined => ('material' in b ? (b as Board).material : undefined);
 
-/** Every material id a stored part (root or definition), a shape, a miter slot (part or Shape) or a solid band type names. */
+/** Every material id a stored part (root or definition), a shape, a miter slot or key kerf (part or Shape) or a solid band type names. */
 export function materialUses(doc: Pick<SloydDocument, 'boards' | 'definitions' | 'shapes'> & { bandTypes?: readonly BandType[] }): Set<string> {
   const out = new Set<string>();
   for (const b of [...doc.boards, ...doc.definitions.flatMap((d) => d.boards)]) {
@@ -143,10 +143,13 @@ export function materialUses(doc: Pick<SloydDocument, 'boards' | 'definitions' |
     if (m !== undefined) out.add(m);
     // A slot's spline `material` (through splines spec §3) is a use: a part's own, or a definition's.
     for (const sl of ('miterSlots' in b ? (b as Board).miterSlots ?? [] : [])) if (sl.material !== undefined) out.add(sl.material);
+    // A key kerf's `material` (keyed miters spec §3) likewise.
+    for (const k of ('miterKeys' in b ? (b as Board).miterKeys ?? [] : [])) if (k.material !== undefined) out.add(k.material);
   }
   for (const s of doc.shapes) {
     out.add(s.material);
     for (const sl of s.miterSlots ?? []) if (sl.material !== undefined) out.add(sl.material);
+    for (const k of s.miterKeys ?? []) if (k.material !== undefined) out.add(k.material);
   }
   for (const t of doc.bandTypes ?? []) if (t.kind === 'solid') out.add(t.material);
   return out;

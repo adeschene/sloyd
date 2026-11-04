@@ -1,4 +1,4 @@
-import type { Board, CutFrom, MiterKey } from './types';
+import type { Board, CutFrom, Dimension, MiterKey } from './types';
 
 /**
  * Every field of `MiterKey` that decides "same kerf": all but `id` (keyed miters spec §3, invariant 40). A TABLE CHECKED
@@ -56,4 +56,35 @@ export function withMiterKeys<B extends Pick<Board, 'miterKeys'>>(b: B, ks: read
   const { miterKeys: _drop, ...rest } = b;
   if (ks.length === 0) return rest as B;
   return { ...rest, miterKeys: canonical(ks) } as B;
+}
+
+const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
+
+/** A kerf reflected along dimension `d` (keyed miters spec §3, inv 44), by ONE flag flip: along `length` the `end`, along its
+ *  own `line` `from`; along the third dimension nothing (the miter's own flags flip, and the long point follows them). Every
+ *  number stays. Its own inverse. */
+export function mirrorMiterKey(k: MiterKey, d: Dimension): MiterKey {
+  if (d === 'length') return { ...k, end: flip(k.end) };
+  if (d === k.line) return { ...k, from: flip(k.from) };
+  return { ...k };
+}
+
+/** Kerfs reflected along `d`, then re-sorted canonically (an `end` flip changes the order); the SAME array when empty. */
+export function mirrorMiterKeys(ks: MiterKey[], d: Dimension): MiterKey[] {
+  return ks.length === 0 ? ks : canonical(ks.map((k) => mirrorMiterKey(k, d)));
+}
+
+/**
+ * A part's kerfs lowered back through ONE mirror along `d` (inv 44, 46; `lowerMiterSlots`' pattern): `mirrorMiterKeys`, its own
+ * inverse; a kerf equal to the stored one with the same id maps back to THAT object, and when all are reused in the stored
+ * (canonical) order, the stored array. A draft with none adds no key.
+ */
+export function lowerMiterKeys(stored: MiterKey[] | undefined, draft: Pick<Board, 'miterKeys'>, d: Dimension): { miterKeys?: MiterKey[] } {
+  if (!draft.miterKeys || draft.miterKeys.length === 0) return {};
+  const byId = new Map((stored ?? []).map((k) => [k.id, k]));
+  const out = mirrorMiterKeys(draft.miterKeys, d).map((k) => {
+    const s = byId.get(k.id);
+    return s && sameMiterKey(s, k) ? s : k;
+  });
+  return { miterKeys: stored && out.length === stored.length && out.every((k, i) => k === stored[i]) ? stored : out };
 }
