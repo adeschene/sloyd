@@ -12,7 +12,7 @@ Newest first; update with every deploy (CLAUDE.md keeps only the nearest refusin
 
 | Roll back to | Bundle | Schema | Cost |
 |---|---|---|---|
-| (through splines fu 767, 770; merge of `through-splines`; hash and bundle filled at deploy) | (not deployed yet) | 40 | current once deployed |
+| `6cf976fc` (through splines fu 767, 770; merge of `through-splines`; DEPLOYED 2026-11-04) | `index-CtP972Jx.js` (CSS `index-BQTfninl.css`) | 40 | current |
 | `f2095c1a` (copy review fu 777; merge of `copy-review-777`) | `index-MHRC22J5.js` (CSS `index-BQTfninl.css`) | 39 | REFUSES every project saved at 40 (a miter slot's `through` and `material`) — export first |
 | `11f12c95` (splined miters fu 276 chunk 1; merge `4c1623f4`) | `index-CgEceEsD.js` (CSS `index-BQTfninl.css`) | 39 | free (no schema change; copy only) |
 | `a2871fb1` (copy review fu 756; merge of `copy-review-756`) | `index-EaE0XVBz.js` (CSS `index-BpAzAjZt.css`) | 38 | REFUSES every project saved at 39 — export first |

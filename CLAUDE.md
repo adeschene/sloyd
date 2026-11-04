@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `f2095c1a`, bundle `index-MHRC22J5.js`, CSS `index-BQTfninl.css`, SCHEMA 39** (copy review fu 777; deployed 2026-11-04; earlier: `docs/rounds.md`).
-  **THROUGH SPLINES (fu 767, 770; SCHEMA 40) MERGED, not deployed** (`b7444ede..3f29cd16`; browser 12 PASS, approved 2026-11-04).
-- **Rollback:** once deployed, the nearest refusing boundary is `f2095c1a` (`index-MHRC22J5.js`, schema 39) — it refuses every project saved at 40; export first.
+- **Production: `6cf976fc`, bundle `index-CtP972Jx.js`, CSS `index-BQTfninl.css`, SCHEMA 40** (through splines and the spline material, fu 767, 770;
+  deployed 2026-11-04; browser 12 PASS, approved by eye; earlier: `docs/rounds.md`). Owed: the copy review (fu 789).
+- **Rollback:** the nearest refusing boundary is `f2095c1a` (`index-MHRC22J5.js`, schema 39) — it refuses every project saved at 40; export first.
   Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-04):** the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as a pending release.
