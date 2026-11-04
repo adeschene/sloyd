@@ -495,7 +495,9 @@ src/
 │   │                     block's heading and row (splineRowLine; a through row adds `, trim flush`), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText)
 │   ├── keyedMiters.ts    THE key joint and Key the miters (keyed miters §6–§7, invs 38, 39 (d), 69), numbers only (no → units edge): keyJoints
 │   │                     (THE recogniser, WORLD: fault-free, kept normals opposite to 1e-9, planes within TOUCH, the four miter-face vertices as sets within
-│   │                     TOUCH both ways, first match, each kerf once; a frame-type end may pair with a case-type one; `[]` key-free), keyOf (THE derived key:
+│   │                     TOUCH both ways, first match, each kerf once; a frame-type end may pair with a case-type one; `[]` key-free; the fault-free
+│   │                     kerfs through cleanKerfIds, a per-part-id slot cache keyed on everything but position/id/name plus bandTypes, so a drag re-judges
+│   │                     no kerf; guard viewport/keysPerf.test.ts, the minimum of 9), keyOf (THE derived key:
 │   │                     base ka.depth·tan θa + kb.depth·tan θb (KM-R5) × height ka.depth, each ceilToGrid'd UP, ka.kerf thick, `ka.material ?? part a's`),
 │   │                     keyFills (joined pairs whose ka stores a material only: each kerf's keyVolume, for weight via weight.ts jointFills), keyHalves (the
 │   │                     key drawn as wood: each joined part's kerf prism as a ConvexPiece, board-local, by flat id), keyCorners (THE corner finder:
@@ -503,7 +505,7 @@ src/
 │   │                     refused, keyScarf), KeyFields, keyPlan (THE planner, pure: fields, corners, already keyed or splined, per corner Count / kerf / gap
 │   │                     (C13) / `at` rounded once in a's STORED frame (KM-R6) / Auto depth clear of rect regions (regionDepth; keyCutInTheWay, KM-R7), the
 │   │                     decider, oneTargetPerGroup, outsideDefinition, linkSplit, then the keyJoints ASSERTION; KeyPlan.perCorner null when the corners'
-│   │                     counts differ, KM-R8), applyKeys (splines.ts writePlanned: writeBackParts, keepWorld); keys.joints / .plan / .halves tests,
+│   │                     counts differ, KM-R8), applyKeys (splines.ts writePlanned: writeBackParts, keepWorld); keys.joints / .plan / .halves / .cache tests,
 │   │                     cutlist.keys.test.ts, store.keys.test.ts, store.miterKeys.test.ts
 │   ├── keyText.ts        THE keyed-miter words (→ units; inv 19; copy draft, fu 801): keyFaultSentence (the edit refusal), keyFaultNote (the
 │   │                     checks' `key-fault`, `key kerf k of n`), miterKeyLine (the bench line: Properties and the part diagram's note; a kept fault ` — check:`),

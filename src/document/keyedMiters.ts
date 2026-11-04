@@ -1,4 +1,4 @@
-import type { Board, CutFrom, FlatDocument, MiterKey, SloydDocument } from './types';
+import type { BandType, Board, CutFrom, FlatDocument, MiterKey, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { hasMiterKeys, keyEdge, keyPlanes, keyPrism, keyVolume, miterKeysOf, mirrorMiterKeys, withMiterKeys, type KeyEdge } from './miterKeys';
 import { miterKeyFaults } from './miterKeyFaults';
@@ -86,8 +86,33 @@ function isKeyPair(x: WorldKey, y: WorldKey): boolean {
 }
 
 /**
+ * The ids of `b`'s FAULT-FREE kerfs (`miterKeyFaults` empty, judged with `bandTypes`), CACHED (final review I1): the decider is
+ * part-local, so a drag (the gizmo writes the document every pointer move, and `keyJoints` runs per document: the viewport's key
+ * halves, the checks) need not re-judge every kerf every frame — measured 5.7 ms a move on a box keyed 8 to a corner (64 kerfs),
+ * `viewport/keysPerf.test.ts`. The key is EVERYTHING the part holds but its place (`position`), its `id` (which only picks the
+ * slot) and its `name`, plus `bandTypes`: conservative by construction, never a hand-written field list (inv 15's lesson), so a
+ * new feature the decider reads cannot go stale. `geometryKey` alone would NOT do: it leaves out bands, band types, miter slots
+ * and faulted tenons, all of which the decider reads. Non-finite numbers are kept apart (JSON would write NaN and Infinity alike
+ * as `null`). `section.ts`' local-cap pattern: ONE slot per part id, a hit needs the same key, least recently used evicted past
+ * `CLEAN_KERFS_MAX`. The returned set is shared: never mutated.
+ */
+export function cleanKerfIds(b: Board, bandTypes: readonly BandType[] | undefined): ReadonlySet<string> {
+  const { position: _p, id: _i, name: _n, ...local } = b;
+  const key = JSON.stringify([local, bandTypes], (_k, v: unknown) => (typeof v === 'number' && !Number.isFinite(v) ? `\u0000${v}` : v));
+  const hit = CLEAN_KERFS.get(b.id);
+  if (hit) CLEAN_KERFS.delete(b.id);                     // re-inserted below: most recently used
+  if (hit && hit.key === key) { CLEAN_KERFS.set(b.id, hit); return hit.ids; }
+  const ids: ReadonlySet<string> = new Set(miterKeysOf(b).filter((k) => miterKeyFaults(b, k, bandTypes).length === 0).map((k) => k.id));
+  CLEAN_KERFS.set(b.id, { key, ids });
+  if (CLEAN_KERFS.size > CLEAN_KERFS_MAX) CLEAN_KERFS.delete(CLEAN_KERFS.keys().next().value!);
+  return ids;
+}
+const CLEAN_KERFS = new Map<string, { key: string; ids: ReadonlySet<string> }>();
+const CLEAN_KERFS_MAX = 256;
+
+/**
  * Every key JOINT in `doc` (spec §6): each pair of parts (in world order, `a < b`) joined by ONE OR MORE key pairs (C3: one
- * glued key is a joint). Only FAULT-FREE kerfs take part (`miterKeyFaults`, the ONE decider, condition 1). Kerfs are matched in
+ * glued key is a joint). Only FAULT-FREE kerfs take part (`miterKeyFaults`, the ONE decider, through `cleanKerfIds`' cache; condition 1). Kerfs are matched in
  * world order — `a`'s kerfs in stored order, each against the later parts' kerfs in world and stored order — and each kerf is
  * used in at most ONE pair, the first match (`splineJoints`' rule). Only parts whose bounds come within `TOUCH` (`partBounds`,
  * the lean included) are compared, and a part with no fault-free kerf is skipped before any pair geometry. A frame-type end
@@ -97,8 +122,9 @@ export function keyJoints(doc: FlatDocument): KeyJoint[] {
   const boards = doc.boards;
   const keys: (WorldKey[] | null)[] = boards.map((b) => {
     if (!hasMiterKeys(b)) return null;
+    const clean = cleanKerfIds(b, doc.bandTypes);
     const ws = miterKeysOf(b).flatMap((k) => {
-      if (miterKeyFaults(b, k, doc.bandTypes).length > 0) return [];
+      if (!clean.has(k.id)) return [];
       const w = worldKey(b, k);
       return w ? [w] : [];
     });

@@ -524,11 +524,17 @@ export function Viewport({
   // The keyed miters' key halves (keyed miters spec §5) join the same map: a key is drawn as a through spline half is (flat colour,
   // FrontSide, polygon offset, inside the part's group), so BoardMesh's one `splineHalves` prop carries both. A key-free document
   // adds nothing and keeps the spline map (or the shared empty one) as it was.
+  // The document is flattened ONCE here (final review I1), and a keyed part's fault-free kerfs come from `cleanKerfIds`' cache,
+  // so a drag frame re-judges no kerf (viewport/keysPerf.test.ts).
   const splineHalves = useMemo(() => {
-    const through = boards.some((b) => miterSlotsOf(b).some(isThroughSlot)) ? throughSplineHalves(flatDocument(doc)) : NO_SPLINE_HALVES;
-    if (!boards.some(hasMiterKeys)) return through;
+    const slotted = boards.some((b) => miterSlotsOf(b).some(isThroughSlot));
+    const keyed = boards.some(hasMiterKeys);
+    if (!slotted && !keyed) return NO_SPLINE_HALVES;
+    const flat = flatDocument(doc);
+    const through = slotted ? throughSplineHalves(flat) : NO_SPLINE_HALVES;
+    if (!keyed) return through;
     const merged = new Map(through);
-    for (const [id, hs] of keyHalves(flatDocument(doc))) merged.set(id, [...(merged.get(id) ?? []), ...hs]);
+    for (const [id, hs] of keyHalves(flat)) merged.set(id, [...(merged.get(id) ?? []), ...hs]);
     return merged;
   }, [boards, doc]);
   const selectedIds = useStore((s) => s.selectedIds);
