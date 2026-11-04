@@ -1,6 +1,6 @@
 import type { Board, CutFrom, FlatDocument, MiterKey, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
-import { hasMiterKeys, keyEdge, keyPrism, miterKeysOf, mirrorMiterKeys, withMiterKeys, type KeyEdge } from './miterKeys';
+import { hasMiterKeys, keyEdge, keyPrism, keyVolume, miterKeysOf, mirrorMiterKeys, withMiterKeys, type KeyEdge } from './miterKeys';
 import { miterKeyFaults } from './miterKeyFaults';
 import { miterSlotsOf, slotFace } from './miterSlots';
 import {
@@ -159,6 +159,26 @@ export function keyOf(doc: FlatDocument, j: KeyJoint, k: number): Key {
   const tb = keyEdge(b, kb.end)!.theta;
   const base = ka.depth * Math.tan(ta) + kb.depth * Math.tan(tb);
   return { base: ceilToGrid(base, doc.units), height: ceilToGrid(ka.depth, doc.units), kerf: ka.kerf, material: ka.material ?? a.material };
+}
+
+/**
+ * Every part's KEY FILLS (spec §6, inv 63, C7), by flat board id: per JOINED pair whose kerfs carry a stored `material`, each
+ * part's own kerf volume (`keyVolume`, `½·depth²·tan θ·kerf`) filled by a key of that material, `splineFills`' shape. With NO
+ * stored material the pair adds nothing, so the weight stays byte for byte (the net change would be zero, but only skipping the
+ * term keeps the bits: G5). An unjoined or faulted kerf is an empty kerf: never subtracted, no key. Empty for a key-free document.
+ */
+export function keyFills(flat: FlatDocument): Map<string, { volume: number; material: string }[]> {
+  const out = new Map<string, { volume: number; material: string }[]>();
+  const push = (id: string, v: { volume: number; material: string }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
+  for (const j of keyJoints(flat)) {
+    for (let k = 0; k < j.pairs.length; k += 1) {
+      const { a, ka, b, kb } = pairKeys(flat, j, k);
+      if (ka.material === undefined) continue;
+      push(a.id, { volume: keyVolume(a, ka), material: ka.material });
+      push(b.id, { volume: keyVolume(b, kb), material: ka.material });
+    }
+  }
+  return out;
 }
 
 /*

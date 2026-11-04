@@ -2,7 +2,7 @@ import type { BandType, Board, MiterKey } from './types';
 import { miterKeysOf, type MiterKeyFault } from './miterKeys';
 import { miterKeyFaults } from './miterKeyFaults';
 import { checked } from './rectTenonText';
-import { formatLength, type Units } from '../units/length';
+import { ceilToTick, formatLength, type Units } from '../units/length';
 import { endWord } from './holeText';
 import { cap, endMiter, splineAlready } from './splineText';
 
@@ -143,3 +143,51 @@ export const keyCornersLine = (n: number) => `${n} mitered ${n === 1 ? 'corner' 
 /** Properties' kerf list (spec §7.3). */
 export const MITER_KEYS_HEADING = 'Miter keys';
 export const MITER_KEY_REMOVE = 'Remove';
+
+/*
+ * ---- The cut list's and Buying's words (spec §6, C6). Copy draft, copy review owed. ----
+ */
+
+/**
+ * A keyed part's kerfs as its cut-list setup lines (spec §6): one line per run of EQUAL kerfs at one end — same end, kerf,
+ * depth and kept faults — `N keys <kerf> wide, <depth> deep, in the miter at the length <end> end` (`1 key` for one), groups in
+ * stored (canonical) order of first appearance. The spec's draft names `<Part>'s` end; a cut-list row collapses several parts, so
+ * the line names the end as `miterKeyLine` and the slot line do (no part name). A KEPT fault is noted as `miterKeyLine` notes
+ * it (` — check: <phrase>`), never merged into a clean group. Positions (`at`) are the bench line's, not the cut list's. A
+ * key-free part: [].
+ */
+export function miterKeyCutLines(b: Board, units: Units, bandTypes?: readonly BandType[]): string[] {
+  const f = (n: number) => formatLength(n, units);
+  const groups = new Map<string, { k: MiterKey; n: number; faults: string[] }>();
+  for (const k of miterKeysOf(b)) {
+    const faults = miterKeyFaults(b, k, bandTypes).map((x) => FAULT_PHRASE[x]);
+    const id = [k.end, String(k.kerf), String(k.depth), ...faults].join('|');
+    const g = groups.get(id);
+    if (g) g.n += 1;
+    else groups.set(id, { k, n: 1, faults });
+  }
+  return [...groups.values()].map(({ k, n, faults }) => checked(
+    `${n} ${n === 1 ? 'key' : 'keys'} ${f(k.kerf)} wide, ${f(k.depth)} deep, in the miter at the length ${k.end} ${endWord('length')}`, faults));
+}
+
+/** The cut list's Keys block heading (spec §6). */
+export const KEYS_HEADING = 'Keys';
+
+/** One Keys row (spec §6, C6): `N × <base> × <height> × <kerf>, <material>, cut to a triangle, trim flush`, every length through
+ *  the document's units (inv 52); `material` is the catalog label. The blank is already rounded UP to the grid (`keyOf`); a
+ *  coarser display precision rounds it UP again (`ceilToTick`: a blank never reads short, TS's C9). */
+export function keyRowLine(qty: number, k: { base: number; height: number; kerf: number }, material: string, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  return `${qty} × ${f(ceilToTick(k.base, units))} × ${f(ceilToTick(k.height, units))} × ${f(k.kerf)}, ${material}, cut to a triangle, trim flush`;
+}
+
+/** A key piece's name in Buying (its planing note, a board layout's key), shared by every piece of Keys row `n`. */
+export const keyPieceName = (n: number) => `Keys, row ${n}`;
+
+/** Buying's planing note for a key piece: `Keys, row 5: resaw or plane 3/4" stock to 1/8", then cut the keys with the grain
+ *  across the joint`. `stock` and `thickness` are the caller's length texts. */
+export const keyPlaneNote = (name: string, stock: string, thickness: string) =>
+  `${name}: resaw or plane ${stock} stock to ${thickness}, then cut the keys with the grain across the joint`;
+
+/** Buying's label for one material's keys at one thickness (board-foot and sheet lines): `Oak — 1/8" keys`. */
+export const keyStockLabel = (material: string, thickness: number, units: Units) => `${material} — ${formatLength(thickness, units)} keys`;

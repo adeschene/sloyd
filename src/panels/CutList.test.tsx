@@ -11,6 +11,7 @@ import { hardwareTotals } from '../document/hardware';
 import { defaultShop, type ShopSettings } from '../document/purchase';
 import { FRAME, frameParts } from '../document/splineFixtures';
 import { applySplines, splinePlan } from '../document/splines';
+import { applyKeys, keyPlan } from '../document/keyedMiters';
 import { formatLength, IMPERIAL } from '../units/length';
 
 const load = (...boards: Partial<Board>[]) =>
@@ -524,5 +525,48 @@ describe('Splines (splined miters spec §6)', () => {
     useStore.getState().replaceDocument({ ...createDocument('Frame'), boards: frameParts() });
     render(<CutList onClose={() => {}} />);
     expect(screen.queryByRole('region', { name: 'Splines' })).toBeNull();
+  });
+});
+
+describe('Keys (keyed miters spec §6)', () => {
+  const keyedFrame = () => {
+    const doc = { ...createDocument('Frame'), boards: frameParts() };
+    const p = keyPlan(doc, FRAME, { count: 1, kerf: 0.125, depth: 0.5, material: null });
+    if (typeof p === 'string') throw new Error(p);
+    return applyKeys(doc, p);
+  };
+  const LINE = '4 × 1" × 1/2" × 1/8", Pine, cut to a triangle, trim flush';
+
+  it('a Keys block before Buying: one numbered row, the series\' tail', () => {
+    useStore.getState().replaceDocument(keyedFrame());
+    render(<CutList onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Keys' });
+    expect(within(section).getByRole('heading', { name: 'Keys' })).toBeInTheDocument();
+    const row = within(section).getByText(LINE).closest('tr')!;
+    const last = Math.max(...[...document.querySelectorAll('.cutlist-group .cutlist-num')].map((e) => Number(e.textContent)));
+    expect(within(row).getByText(String(last + 1))).toBeInTheDocument();
+    expect(section.nextElementSibling?.classList.contains('cutlist-buying')).toBe(true);
+  });
+
+  it('hidden parts count (inv 43): every part hidden, the block is unchanged', () => {
+    useStore.getState().replaceDocument(keyedFrame());
+    useStore.setState({ hiddenIds: FRAME });
+    render(<CutList onClose={() => {}} />);
+    expect(within(screen.getByRole('region', { name: 'Keys' })).getByText(LINE)).toBeInTheDocument();
+  });
+
+  it('Buying\'s board layout labels each key piece with its Keys row number', () => {
+    useStore.getState().replaceDocument(keyedFrame());
+    render(<CutList onClose={() => {}} />);
+    const n = within(screen.getByRole('region', { name: 'Keys' })).getByText(LINE).closest('tr')!.querySelector('.cutlist-num')!.textContent;
+    const keys = within(screen.getByRole('region', { name: 'Buying' })).getAllByText(/^\d+\. Keys, row/, { selector: 'li' }).map((li) => li.textContent!);
+    expect(keys).toHaveLength(4);
+    for (const k of keys) expect(k.startsWith(`${n}. Keys, row ${n} — `)).toBe(true);
+  });
+
+  it('absent with no kerf', () => {
+    useStore.getState().replaceDocument({ ...createDocument('Frame'), boards: frameParts() });
+    render(<CutList onClose={() => {}} />);
+    expect(screen.queryByRole('region', { name: 'Keys' })).toBeNull();
   });
 });

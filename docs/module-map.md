@@ -752,6 +752,11 @@ src/
 │   │                     (MITER_SLOT_FIELDS multiset, ids ignored) only when the part has one; `splines` (rows: one per EXACT (material, long,
 │   │                     width, short), numbered after the last part row; pieces: plain Boards, grain `width`, ids `#spline:<row>.<k>`, isSplinePiece)
 │   │                     from splineJoints/splineOf, present only with a spline joint; never in `groups`, never weighed (C7)
+│   │                     miter keys (keyed miters §6): `miterKeyCutLines` (keyText.ts) after the slot lines, one `N keys` line per run of equal
+│   │                     kerfs at one end (faults kept apart); rowKey appends keyRowSignature (MITER_KEY_FIELDS multiset) only when the part
+│   │                     has one; `keys` (rows: one per EXACT (material, base, height, kerf) blank from keyJoints/keyOf, JOINED kerfs only,
+│   │                     numbered after the Splines rows; pieces: `height` × `base` × `kerf`, each ceilToTick'd, grain `width`, ids
+│   │                     `#key:<row>.<k>`, isKeyPiece), present only with a key joint; weight's fills from weight.ts `jointFills`
 │   ├── depthField.ts     buildDepthField (inv 20)
 │   ├── diagram.ts        buildDiagrams, one view per (face, from); per view `holes` (circles down the axis), `holeSides`
 │   │                     an entering bore's side band starts on the cut plane (a quad; aprons inv 50)
@@ -809,7 +814,7 @@ src/
 │   ├── labels.ts         THE part-label home (part labels): LABEL_STOCKS (Avery 5160/5163, L7160/L7163, exact geometry), defaultStock,
 │   │                     stockCells, cellBox, labelsOf (one PartLabel per piece, from buildCutList), pagesOf (startAt) (→ units)
 │   ├── weight.ts         THE weight home (inv 63): woodVolume (boardBodies volumes, memoised on PartGeometry), stripVolume, coreWeight,
-│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; no density: off at the part's density, the material named in `missing`; inv 63), weightOf / selectionWeight (WeightSummary); numbers only (no → units)
+│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; no density: off at the part's density, the material named in `missing`; inv 63), jointFills (THE fills source for the cut list, weightOf and selectionWeight: splineFills then keyedMiters' keyFills, JOINED per part, each gated on its feature), weightOf / selectionWeight (WeightSummary); numbers only (no → units)
 │   ├── purchase.ts       (by the piece: the cheapest of a plan per preferred opener when priced, fu 269) ShopSettings + defaultShop/validateShop (browser-level prices; built-in AND custom-shaped ids
 │   │                     validated by kind; a top-level `extra` folded back on read); buildPurchase: the cut
 │                         list's Buying section (bd ft × waste, packed boards swapped down to the cheapest size
@@ -818,6 +823,8 @@ src/
 │                         reason is `too wide` and it is not an edging strip; glueStripPart (the `#glue:` id → its part)
 │                         splines (splined miters §6): `list.splines.pieces` are packed with their material's parts by the piece (a row's
 │                         note said once); board-foot and sheet buy them on their own line per thickness (`<material> — <t> splines`, its own nesting)
+│                         keys (keyed miters §6): `list.keys.pieces` the same way, after the splines (`<material> — <t> keys`, layout key `keys|<t>`);
+│                         a key-only material gets its own entry; a spline or key piece (`thinPiece`) is never glued up
 │   ├── snapPoints.ts     board/cut/guide snap points (and sameSnapPoint, here because the store needs it), towardFor, offsetPoint (inv 26); toWorld (then the lean) and its
 │   │                     a counterbore adds its floor centre (inv 50)
 │   │                     inverse fromWorld (exact for an unleaned part; ~1e-15 through a lean); a leaning part's lattice is built and stockProbe-filtered pre-lean, then mapped;
