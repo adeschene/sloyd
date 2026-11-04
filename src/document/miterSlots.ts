@@ -136,6 +136,7 @@ export function slotMiter(b: Part, end: CutFrom): AngleCut | null {
 export interface SlotFace { o: V3; u: V3; v: V3; n: V3; U: number; V: number }
 
 const E_T: V3 = [0, 0, 1];
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 /**
  * The face frame (spec §3) of the end's usable miter, null when it has none (`slotMiter`).
@@ -174,30 +175,43 @@ export function slotFace(b: Part, end: CutFrom): SlotFace | null {
   return { o, u, v, n, U: d(onFace(b.width, 0)), V: d(onFace(0, b.thickness)) };
 }
 
-/** The slot's mouth on the face and its floor `depth` along n, corners in `SIGNS`' order (−u−v, +u−v, +u+v, −u+v). */
+/** The slot's mouth on the face and its floor `depth` along n (sheared along u onto the width faces for a through slot), corners
+ *  in `SIGNS`' order (−u−v, +u−v, +u+v, −u+v). */
 export interface SlotPrism { mouth: Quad; floor: Quad }
 
 /**
  * The slot's prism (spec §3): the mouth `[station, station + long] × [inset, inset + short]` in (u, v) from the face's corner on
  * (`stationFrom`, `insetFrom`), so a `max` side is measured from the FAR edge (`U − station − long`, `V − inset − short`); the
  * floor is the mouth moved `depth` along n. Null when the end has no usable miter. Numbers are not judged here (Task 4's faults).
+ *
+ * A THROUGH slot (through splines spec §4): the mouth is `[0, U] × [b0, b0 + short]`, the same quad (bit for bit) a stopped slot
+ * at station 0, long U builds, its −u corners on width 0 and its +u corners on `b.width` (the face's u ends lie on the width
+ * faces). Each floor corner is its mouth corner moved `depth` along n and then along u back onto ITS width plane: the shift
+ * `−depth · n_W / u_W`, one number for all four corners (a frame miter's u has `u_W > 0`), so the floor stays parallel to the face
+ * and the prism is the parallelepiped between the face and the floor, the kerf's two walls and the two width faces. On a case
+ * miter `n_W` is exactly 0: no shear, the floor is `mouth + depth·n` exactly.
  */
 export function slotPrism(b: Part, s: MiterSlot): SlotPrism | null {
   const f = slotFace(b, s.end);
   if (!f) return null;
-  // TODO(through-splines Task 3): a through slot's extent is derived from the face (U), not stored; `stoppedRun` throws on one.
+  const b0 = s.insetFrom === 'min' ? s.inset : f.V - s.inset - s.short;
+  if (isThroughSlot(s)) {
+    const mouth = SIGNS.map(([su, sv]) => at(at(f.o, su < 0 ? 0 : f.U, f.u), sv < 0 ? b0 : b0 + s.short, f.v)) as Quad;
+    const shear = f.n[1] === 0 ? 0 : -(s.depth * f.n[1]) / f.u[1];
+    return { mouth, floor: mouth.map((p) => (shear === 0 ? at(p, s.depth, f.n) : at(at(p, s.depth, f.n), shear, f.u))) as Quad };
+  }
   const run = stoppedRun(s);
   const a0 = run.stationFrom === 'min' ? run.station : f.U - run.station - run.long;
-  const b0 = s.insetFrom === 'min' ? s.inset : f.V - s.inset - s.short;
   const mouth = SIGNS.map(([su, sv]) => at(at(f.o, su < 0 ? a0 : a0 + run.long, f.u), sv < 0 ? b0 : b0 + s.short, f.v)) as Quad;
   return { mouth, floor: mouth.map((p) => at(p, s.depth, f.n)) as Quad };
 }
 
-/** The slot's prism as a hull for the separating-axis test (`hulls.ts`), its axis n; null with no usable miter. */
+/** The slot's prism as a hull for the separating-axis test (`hulls.ts`), its wall-edge axis the REAL floor's, `floor[0] −
+ *  mouth[0]` (through splines spec §4): a through slot's floor is sheared, so n would test a wrong face normal for its u-end
+ *  walls and over-report; a stopped slot's is `depth·n`, n's direction, so its verdicts are as before. Null with no usable miter. */
 export function slotHull(b: Part, s: MiterSlot): Hull | null {
   const p = slotPrism(b, s);
-  const f = p && slotFace(b, s.end);
-  return p && f ? hullOf(p.mouth, p.floor, f.n) : null;
+  return p ? hullOf(p.mouth, p.floor, sub(p.floor[0], p.mouth[0])) : null;
 }
 
 /*

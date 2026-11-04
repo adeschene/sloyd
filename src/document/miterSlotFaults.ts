@@ -2,7 +2,7 @@ import type { BandType, Board, MiterSlot, Region } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { boardHoles, holeEnvelope, HOLE_EPS } from './holes';
-import { boreHull, dot, hullsMeet } from './hulls';
+import { boreHull, convexPiece, dot, hullsMeet, piecesMinusBox, prismPlanes, type ConvexPiece } from './hulls';
 import { stockChecks } from './holeFaults';
 import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
@@ -10,7 +10,7 @@ import { fingerJointZones } from './boxJoints';
 import { tenonsOf, tenonZone } from './roundTenons';
 import { rectTenonsOf } from './rectTenons';
 import { mortiseHulls } from './mortises';
-import { miterSlotsOf, slotFace, slotHull, slotMiter, slotPrism, stoppedRun, type MiterSlotFault } from './miterSlots';
+import { isThroughSlot, miterSlotsOf, slotFace, slotHull, slotMiter, slotPrism, stoppedRun, type MiterSlotFault } from './miterSlots';
 
 /*
  * THE miter slot fault decider (splined miters spec §4), apart from `miterSlots.ts` because it reads mortises, holes and the
@@ -30,6 +30,22 @@ function boxOf(ps: readonly V3[]): Region {
 /** Closed box overlap on every dimension: touching meets (spec §4). */
 function boxTouches(a: Region, r: Region): boolean {
   return DIMENSION_ORDER.every((d) => Math.min(a[d][1], r[d][1]) - Math.max(a[d][0], r[d][0]) >= -EPS);
+}
+
+/**
+ * A slot's WOOD as convex pieces, board-local (through splines spec §4a): the exact prism (`prismPlanes` with no push) minus every
+ * rectangular cut region (`stockChecks`' `regions`) whose box touches the prism's, each subtracted by `piecesMinusBox`. A STOPPED
+ * slot, or a through one no region touches, is one piece, the prism. No usable miter, or an empty prism (a `size` fault): none.
+ * What a through spline half fills and what its weight counts. It lives here, not in `miterSlots.ts`, because `stockChecks`
+ * (`holeFaults.ts`) reaches `miterSlots.ts` (through `mortises.ts` and `boxJoints.ts`): an import cycle otherwise.
+ */
+export function throughSlotPieces(b: Board, s: MiterSlot): ConvexPiece[] {
+  const p = slotPrism(b, s);
+  const prism = p && convexPiece(prismPlanes(p.mouth, p.floor, 0));
+  if (!p || !prism) return [];
+  if (!isThroughSlot(s)) return [prism];
+  const box = boxOf([...p.mouth, ...p.floor]);
+  return stockChecks(b).regions.filter((r) => boxTouches(box, r)).reduce<ConvexPiece[]>((ps, r) => piecesMinusBox(ps, r), [prism]);
 }
 
 /** A band reaching the slot (mortises' `bandsMeet` rule, CONSERVATIVE): without `bandTypes` ANY band; with them a band whose

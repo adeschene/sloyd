@@ -190,6 +190,7 @@ describe('slotPrism — the mouth on the face, the floor `depth` along n', () =>
     expect(slotHull(b, slot())).toBeNull();
     const m = mitered(FRAME, { end: 'max', across: 'width', longSide: 'min', ratio: 1 });
     const p = slotPrism(m, slot())!;
-    expect(slotHull(m, slot())).toEqual(hullOf(p.mouth, p.floor, slotFace(m, 'max')!.n));
+    // The wall-edge axis is the real floor's (through splines Task 3): floor[0] − mouth[0], for a stopped slot depth·n.
+    expect(slotHull(m, slot())).toEqual(hullOf(p.mouth, p.floor, sub(p.floor[0], p.mouth[0])));
   });
 });

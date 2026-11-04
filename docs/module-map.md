@@ -441,21 +441,24 @@ src/
 │   │                     (world order, one joint per tenon and per mortise; `[]` with no mortise), withoutRectTenon (world bodies clipped to the
 │   │                     shoulder's kept side: the overlap waiver); mortiseJoints.test.ts (posts and a raked pair; mortiseFor-derived mortises)
 │   ├── hulls.ts          Convex-prism hulls and the separating-axis test (splined miters Task 3, moved verbatim from mortises.ts): dot / cross /
-│   │                     len / unit / at, SIGNS, Quad, Hull, hullOf, boreHull, hullsMeet (touching is meeting); prismPlanes and clipSegment (moved Task 5).
+│   │                     len / unit / at, SIGNS, Quad, Hull, hullOf, boreHull, hullsMeet (touching is meeting); prismPlanes (caps pushed PRISM_EPS, or `push`) and clipSegment (moved Task 5);
+│   │                     ConvexPiece, convexPiece (planes → vertices from plane triples, volume as pyramids from the centroid; null when empty), piecesMinusBox
+│   │                     (a piece minus an axis-aligned box: outside(face i) ∩ inside(faces 1..i−1); through splines §4a).
 │   │                     A LEAF: imports types, geometry.ts and holes.ts only, never mortises.ts or holeFaults.ts (so mortises and miter slots share it, no cycle)
 │   ├── miterSlots.ts     THE miter slot (schema 39, `through`/`material` 40, inv 68; `isThroughSlot` the ONE through predicate, `stoppedRun` the narrowing helper that throws on a through slot (TEMPORARY: every caller is a `TODO(through-splines Task N)`); hole-like, NOT in the bodies), no → units edge: MITER_SLOT_FIELDS (inv 40) /
 │   │                     miterSlotValues / sameMiterSlot / copyMiterSlot, miterSlotsOf, hasMiterSlots, withMiterSlots (THE canonical order, C13, its private `canonical`:
 │   │                     end min first, then station, stable; an empty list REMOVES the key), mirrorMiterSlot(s) / lowerMiterSlots (inv 44: one flag flip per
 │   │                     dimension, re-sorted), MiterSlotFault (the kinds; the decider is miterSlotFaults.ts); the face and the prism: slotMiter (the usable end
 │   │                     miter: endCutOf's one miter, single slope, face 'length', miterFields non-null), slotFace (THE face frame: o, u, v, n, U × V; exact
-│   │                     orthogonality, u not normalised on a frame miter), slotPrism (mouth and floor), slotHull, slotPlanes (sectionCaps' half-spaces, PRISM_EPS),
+│   │                     orthogonality, u not normalised on a frame miter), slotPrism (mouth and floor; a THROUGH slot's mouth the whole face, its floor sheared along u onto the width faces), slotHull (its wall-edge axis floor[0] − mouth[0]), slotPlanes (sectionCaps' half-spaces, PRISM_EPS),
 │   │                     slotStockPlanes (private; duplicates mortises' stockPlanes, fu 785), miterSlotLines (mouth, walls, floor; a faulted slot's clipped to the stock), miterSlotSignature (a cache key's tail, ''
 │   │                     slot-free); miterSlots.test.ts, miterSlots.frame / .mirror / .lines tests, treeEdit.miterSlots.test.ts, store.miterSlots.test.ts
 │   ├── miterSlotFaults.ts THE miter slot fault decider (inv 68), apart from miterSlots.ts (it reads mortises, holes and the joint zones,
 │   │                     which reach frames.ts, which imports miterSlots.ts): miterSlotFaults (CONSERVATIVE, every plane at HOLE_EPS: size, no-miter, off-face,
 │   │                     breaks-out — a floor corner on a box face included —, meets — hulls against bores, mortise pieces and other slots; the prism's box
 │   │                     against cut regions, joint zones, curves, profiles and bands), addedMiterSlotFaults (THE edit rule: a fault kind the before-self lacked;
-│   │                     the store's slotRefusal), miterSlotInStock (the drawing's clean test); miterSlots.faults.test.ts
+│   │                     the store's slotRefusal), miterSlotInStock (the drawing's clean test), throughSlotPieces (a slot's wood as ConvexPieces: the prism minus
+│   │                     stockChecks' regions for a through slot, here because stockChecks reaches miterSlots.ts: a cycle there); miterSlots.faults.test.ts, miterSlots.through.test.ts
 │   ├── splines.ts        THE spline joint and Spline the miters (splined miters §6–§7, invs 38, 39 (d), 68), numbers only (no → units edge):
 │   │                     splineJoints (THE recogniser, WORLD: fault-free, normals opposite to 1e-9, planes and mouth sets within TOUCH both ways, first match,
 │   │                     each slot once; `[]` slot-free), splineOf (THE derived spline: long × (depth a + depth b) × kerf, part a's material), miterCorners

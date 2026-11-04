@@ -1,4 +1,4 @@
-import type { Dimension } from './types';
+import type { Dimension, Region } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { HOLE_EPS, PRISM_EPS, type Hole, type Plane } from './holes';
@@ -83,8 +83,8 @@ export function hullsMeet(A: Hull, B: Hull): boolean {
 }
 
 /** `mortisePrism`'s construction for any prism given by its mouth and bottom corners (each a mouth corner + depth along the
- *  axis). */
-export function prismPlanes(mouth: Quad, bottom: Quad): Plane[] {
+ *  axis). The caps are pushed OUT by `push` (PRISM_EPS by default; `0`, the exact prism, for `throughSlotPieces`). */
+export function prismPlanes(mouth: Quad, bottom: Quad, push = PRISM_EPS): Plane[] {
   const c: V3 = [0, 0, 0];
   for (const p of [...mouth, ...bottom]) for (let i = 0; i < 3; i += 1) c[i] += p[i]! / 8;
   const axis = unit([bottom[0][0] - mouth[0][0], bottom[0][1] - mouth[0][1], bottom[0][2] - mouth[0][2]]);
@@ -102,8 +102,8 @@ export function prismPlanes(mouth: Quad, bottom: Quad): Plane[] {
   // The caps: the mouth's and the bottom's planes are parallel (the bottom is parallel to the face).
   const fn = cross([mouth[1][0] - mouth[0][0], mouth[1][1] - mouth[0][1], mouth[1][2] - mouth[0][2]],
     [mouth[3][0] - mouth[0][0], mouth[3][1] - mouth[0][1], mouth[3][2] - mouth[0][2]]);
-  out.push(inward(fn, mouth[0], PRISM_EPS));
-  out.push(inward(fn, bottom[0], PRISM_EPS));
+  out.push(inward(fn, mouth[0], push));
+  out.push(inward(fn, bottom[0], push));
   return out;
 }
 
@@ -119,4 +119,94 @@ export function clipSegment(planes: readonly Plane[], A: V3, E: V3): [V3, V3] | 
   if (t1 - t0 <= EPS) return null;
   const at = (t: number): V3 => (t === 0 ? A : t === 1 ? E : [A[0] + t * (E[0] - A[0]), A[1] + t * (E[1] - A[1]), A[2] + t * (E[2] - A[2])]);
   return [at(t0), at(t1)];
+}
+
+/*
+ * ---- Convex pieces (through splines spec §4a) ----
+ */
+
+/** A convex polytope as half-spaces (`n·x + d ≥ 0` inside, unit n), its vertices and its volume. */
+export interface ConvexPiece { planes: Plane[]; verts: V3[]; volume: number }
+
+/** A vertex satisfies every plane to this (the brief's 1e-12); two vertices closer than VERT_TOL are one; a piece of at most
+ *  VOL_EPS cubic inches is empty (a sliver left where a region's face lies on one of the piece's own). */
+const SAT = 1e-12;
+const VERT_TOL = 1e-10;
+const ON_FACE = 1e-9;
+const VOL_EPS = 1e-12;
+
+/** The planes with coincident duplicates dropped (same unit normal and offset): a duplicate would count its face twice. */
+function uniquePlanes(planes: readonly Plane[]): Plane[] {
+  const out: Plane[] = [];
+  for (const q of planes) if (!out.some((p) => dot(p.n, q.n) > 1 - 1e-12 && Math.abs(p.d - q.d) <= VERT_TOL)) out.push(q);
+  return out;
+}
+
+/**
+ * The convex piece the planes bound, or null when it is empty (fewer than four vertices, or volume ≤ VOL_EPS). Its vertices
+ * are the intersection points of every three planes that satisfy all of them (to SAT), deduplicated. Its volume is the hull's,
+ * summed as pyramids from the vertices' centroid over each face (each face fanned into triangles: tetrahedra from the centroid).
+ */
+export function convexPiece(planes: readonly Plane[]): ConvexPiece | null {
+  const ps = uniquePlanes(planes);
+  const verts: V3[] = [];
+  for (let i = 0; i < ps.length; i += 1) for (let j = i + 1; j < ps.length; j += 1) for (let k = j + 1; k < ps.length; k += 1) {
+    const [a, b, c] = [ps[i]!, ps[j]!, ps[k]!];
+    const bc = cross(b.n, c.n);
+    const det = dot(a.n, bc);
+    if (!(Math.abs(det) > 1e-12)) continue;
+    // n_a·x = −d_a etc.: Cramer's rule in cross-product form.
+    const ca = cross(c.n, a.n), ab = cross(a.n, b.n);
+    const x: V3 = [0, 1, 2].map((m) => (-a.d * bc[m]! - b.d * ca[m]! - c.d * ab[m]!) / det) as V3;
+    if (!ps.every((q) => dot(q.n, x) + q.d >= -SAT)) continue;
+    if (!verts.some((v) => len([v[0] - x[0], v[1] - x[1], v[2] - x[2]]) <= VERT_TOL)) verts.push(x);
+  }
+  if (verts.length < 4) return null;
+  const c: V3 = [0, 0, 0];
+  for (const v of verts) for (let m = 0; m < 3; m += 1) c[m] += v[m]! / verts.length;
+  let volume = 0;
+  for (const q of ps) {
+    const on = verts.filter((v) => Math.abs(dot(q.n, v) + q.d) <= ON_FACE);
+    if (on.length < 3) continue;
+    // Order the face's vertices about its centroid, in the plane's own basis, and sum the fan's areas.
+    const fc: V3 = [0, 0, 0];
+    for (const v of on) for (let m = 0; m < 3; m += 1) fc[m] += v[m]! / on.length;
+    const e1 = unit(Math.abs(q.n[0]) < 0.9 ? cross(q.n, [1, 0, 0]) : cross(q.n, [0, 1, 0]));
+    const e2 = cross(q.n, e1);
+    const ang = (v: V3) => { const r: V3 = [v[0] - fc[0], v[1] - fc[1], v[2] - fc[2]]; return Math.atan2(dot(r, e2), dot(r, e1)); };
+    const ring = [...on].sort((x, y) => ang(x) - ang(y));
+    let area = 0;
+    for (let m = 0; m < ring.length; m += 1) {
+      const p0 = ring[m]!, p1 = ring[(m + 1) % ring.length]!;
+      area += dot(cross([p0[0] - fc[0], p0[1] - fc[1], p0[2] - fc[2]], [p1[0] - fc[0], p1[1] - fc[1], p1[2] - fc[2]]), q.n) / 2;
+    }
+    volume += (Math.abs(area) * (dot(q.n, c) + q.d)) / 3;
+  }
+  if (!(volume > VOL_EPS)) return null;
+  return { planes: ps, verts, volume };
+}
+
+/** The box's six faces as planes facing INTO it, in DIMENSION_ORDER, min face then max face. */
+function boxFaces(r: Region): Plane[] {
+  const out: Plane[] = [];
+  DIMENSION_ORDER.forEach((d, i) => {
+    const lo: V3 = [0, 0, 0]; lo[i] = 1;
+    const hi: V3 = [0, 0, 0]; hi[i] = -1;
+    out.push({ n: lo, d: -r[d][0] }, { n: hi, d: r[d][1] });
+  });
+  return out;
+}
+const flipPlane = (q: Plane): Plane => ({ n: [-q.n[0] + 0, -q.n[1] + 0, -q.n[2] + 0], d: -q.d + 0 });
+
+/**
+ * Convex pieces minus an axis-aligned box (spec §4a): each piece P is replaced by `P ∩ outside(face i) ∩ inside(faces 1..i−1)`
+ * over the box's six faces i, so the new pieces are convex, disjoint but for shared faces, and their union is P minus the box's
+ * open interior. Empty pieces are dropped.
+ */
+export function piecesMinusBox(pieces: readonly ConvexPiece[], r: Region): ConvexPiece[] {
+  const faces = boxFaces(r);
+  return pieces.flatMap((p) => faces.flatMap((f, i) => {
+    const q = convexPiece([...p.planes, flipPlane(f), ...faces.slice(0, i)]);
+    return q ? [q] : [];
+  }));
 }
