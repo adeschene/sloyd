@@ -140,7 +140,7 @@ export interface Spline { long: number; width: number; short: number; material: 
 
 /** `x` rounded UP to the planner's grid (`AutoRules.per`: 1/16", or 1 mm in a metric project), the planner's own 1e-9 slack, so a
  *  value on the grid to rounding stays on it. */
-function ceilToGrid(x: number, units: SloydDocument['units']): number {
+export function ceilToGrid(x: number, units: SloydDocument['units']): number {
   const per = (units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL).per;
   return Math.ceil(x * per - 1e-9) / per;
 }

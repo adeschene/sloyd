@@ -24,6 +24,10 @@ import { splineJoints, type SplineJoint } from './splines';
 import { hasMiterSlots, miterSlotsOf } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { slotFaultNote } from './splineText';
+import { keyJoints, type KeyJoint } from './keyedMiters';
+import { hasMiterKeys, miterKeysOf } from './miterKeys';
+import { miterKeyFaults } from './miterKeyFaults';
+import { keyFaultNote } from './keyText';
 import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../units/length';
 
 /**
@@ -88,8 +92,13 @@ import { floorToTick, formatLength, formatMm, isMetric, type Units } from '../un
  * and nothing else. A slot is hole-like and the spline no body, so overlap, contact, footprint and weight do not change. A
  * slot's KEPT faults are listed, one `slot-fault` per slot and fault kind (spec §9, as `hole-fault`), after every other
  * check. A slot-free document scans once and takes every path as before.
+ *
+ * A KEY JOINT (keyed miters spec §6: matched fault-free key kerfs on two parts' coinciding miter faces, `keyJoints`) is the
+ * FIFTH exception, on the spline joint's terms: ONE pair joins its two parts in `partners` (clause (d), only toward the floor;
+ * the walk's `joint`) and nothing else. A kerf's KEPT faults are listed, one `key-fault` per kerf and fault kind, after the
+ * slot faults. A key-free document scans once and takes every path as before.
  */
-export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault' | 'curve-fault' | 'slot-fault';
+export type ViolationKind = 'too-small' | 'overlap' | 'unsupported' | 'too-large' | 'too-many-parts' | 'hangs' | 'tips' | 'angle-joint' | 'feature-turned' | 'hole-fault' | 'band-fault' | 'profile-fault' | 'curve-fault' | 'slot-fault' | 'key-fault';
 export interface Violation {
   kind: ViolationKind;
   message: string;
@@ -826,8 +835,12 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   // parts. ONE scan (`anySlot`): none, and `splined` is empty and every path below is as before.
   const anySlot = doc.boards.some(hasMiterSlots);
   const splined: SplineJoint[] = anySlot ? splineJoints(doc) : [];
-  const partners: number[][] | null = anyTenon || dowels.length > 0 || mortised.length > 0 || splined.length > 0 ? doc.boards.map(() => []) : null;
-  for (const j of [...joints, ...dowels, ...splined]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
+  // Keyed miters §6: the key joint, the fifth kind of `partners` entry (inv 39 (d)): ONE matched kerf pair joins its two parts.
+  // ONE scan (`anyKey`): none, and `keyed` is empty and every path below is as before.
+  const anyKey = doc.boards.some(hasMiterKeys);
+  const keyed: KeyJoint[] = anyKey ? keyJoints(doc) : [];
+  const partners: number[][] | null = anyTenon || dowels.length > 0 || mortised.length > 0 || splined.length > 0 || keyed.length > 0 ? doc.boards.map(() => []) : null;
+  for (const j of [...joints, ...dowels, ...splined, ...keyed]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
   for (const j of mortised) { partners![j.tenonPart]!.push(j.mortisePart); partners![j.mortisePart]!.push(j.tenonPart); }
   const joint = partners ? (i: number, j: number) => partners[i]!.includes(j) : null;
   const out: Violation[] = [];
@@ -982,6 +995,15 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
     for (const b of doc.boards) {
       for (const s of miterSlotsOf(b)) {
         for (const f of new Set(miterSlotFaults(b, s, doc.bandTypes))) out.push({ kind: 'slot-fault', message: slotFaultNote(b.name, b, s, f), parts: [b.name] });
+      }
+    }
+  }
+  // Keyed miters §4, §9: a faulted kerf is KEPT and listed, one `key-fault` per kerf and fault kind in the decider's order, after
+  // the slot faults; it builds no joint (`keyJoints`' condition 1).
+  if (anyKey) {
+    for (const b of doc.boards) {
+      for (const k of miterKeysOf(b)) {
+        for (const f of new Set(miterKeyFaults(b, k, doc.bandTypes))) out.push({ kind: 'key-fault', message: keyFaultNote(b.name, b, k, f), parts: [b.name] });
       }
     }
   }
