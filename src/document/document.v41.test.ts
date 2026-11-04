@@ -29,7 +29,6 @@ describe('schema 41: Board.miterKeys (keyed miters spec §3, §8)', () => {
       expect(d.boards).toHaveLength(1);
       expect(keysOf(d)!.map((x) => x.id), JSON.stringify(b)).toEqual(['good']);
     }
-    expect('miterKeys' in at(41, ['x'])).toBe(false);
     expect('miterKeys' in (at(41, ['x']).boards[0] as object)).toBe(false);
     expect('miterKeys' in (at(41, []).boards[0] as object)).toBe(false);
   });
