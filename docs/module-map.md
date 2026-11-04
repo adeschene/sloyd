@@ -460,14 +460,17 @@ src/
 │   │                     splineJoints (THE recogniser, WORLD: fault-free, normals opposite to 1e-9, planes and mouth sets within TOUCH both ways, first match,
 │   │                     each slot once; `[]` slot-free), splineOf (THE derived spline: long × (depth a + depth b) × kerf, part a's material), miterCorners
 │   │                     (THE corner finder: refusals in order; MiterCorner.first, the PHYSICAL stops[0] end), SplineFields, splinePlan (THE planner, pure:
-│   │                     fields, corners, already-slotted, Auto depth then stops then `long` snapped DOWN to the lattice, the decider, storage-target agreement
+│   │                     fields, corners, already-slotted, Auto depth then stops (stock faces, angle cuts and rect cut regions: regionNeed, SM-R14) then `long`
+│   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt), storage-target agreement
 │   │                     at 1e-9, C14, the link post-condition, then the recogniser ASSERTION), applySplines (writeBackParts, keepWorld); splines.plan /
 │   │                     .joints tests, store.splines.test.ts
-│   ├── splineText.ts     THE splined-miter words (→ units): slotFaultSentence (the edit refusal), miterSlotLine (the bench line: cut list and
-│   │                     part diagram note), slotFaultNote (the checks' `slot-fault`), the planner's refusals and success note, the panel's labels, the Splines
+│   ├── splineText.ts     THE splined-miter words (→ units): slotFaultSentence (the edit refusal), miterSlotLine(b, s, units, bandTypes) (the bench line:
+│   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), slotFaultNote
+│   │                     (the checks' `slot-fault`, `slot k of n` on a many-slot end, fu 779), the planner's refusals and success note, the panel's labels, the Splines
 │   │                     block's heading and row (splineRowLine), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText)
 │   ├── splineFixtures.ts TEST-ONLY (never import it from a module): stile / rail / frameParts (a 4-part 45° frame), boxParts (a case-mitered box),
-│   │                     scarf (a collinear splice), sleeveParts (a standing case sleeve)
+│   │                     rabbetedFrameParts (the frame rabbeted at the inside, or outside, back edge: SM-R14), scarf (a collinear splice), sleeveParts
+│   │                     (a standing case sleeve)
 │   ├── checkTolerances.ts TOUCH and REST_AREA, in a LEAF module (imports nothing): legSockets.ts, tenonJoints.ts and dowelJoints.ts read them, and
 │   │                     designCheck.ts (which re-exports both, so every old import site stays valid) imports tenonJoints, so taking them
 │   │                     from designCheck would cycle (designCheck → tenonJoints → legSockets → designCheck; ruling T7d)
@@ -541,7 +544,7 @@ src/
 │   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
 │   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
 │   ├── holeDrawing.ts    miterSlotDrawingSegments (inv 68: per slot its mouth outline, wall edges and floor, tagged by slot id; a clean slot visibleOnly its mouth,
-│   │                     a faulted one clipped to the stock; holeDrawingSegments appends them for a slotted part only); mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
+│   │                     a faulted one clipped to the stock; drawView's only source of slot lines: holeDrawingSegments stays the holes' alone); mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
 │   │                     visibleOnly a clean mortise's mouth only; the band types passed; a stepped mortise's step lines, a run-out step drawn to its trim via `mortiseDrawState`) and
 │   │                     holeDrawingSegments: one part's hole lines for the Plans sheet (inv 50), world space — every rim as a
 │   │                     an entering bore's mouth rim on the cut plane (cutMouthLines: the slid ellipse, one segment edge-on; aprons inv 50)
@@ -1158,7 +1161,7 @@ src/
 │                     SplineMiters (splined miters §7.2, inv 68): SplineMiters (in the multi-selection panel for two or more parts, after Dovetails,
 │                     inside its EditLock; renders nothing without a mitered corner (`miterCorners`): `N mitered corners`, Count, Kerf, Depth and the two
 │                     PHYSICAL stops — `Stop at the long point` / `Stop at the other end`, the case-miter meaning under them — each blank for Auto; the
-│                     store's `splineMiters` refusal as the alert, the success note held in section state) and MiterSlotsPart (the single-part `Miter
+│                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state) and MiterSlotsPart (the single-part `Miter
 │                     slots` list after DovetailsPart, only on a slotted part: each slot's bench line, read-only, with Remove — `removeMiterSlot`, C6);
 │                     SplineMiters.test.tsx
 │                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);

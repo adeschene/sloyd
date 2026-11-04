@@ -1,5 +1,5 @@
 import { createBoard, createDocument, buildCutList, flatDocument } from './document';
-import { FRAME, frameParts } from './splineFixtures';
+import { BOX, boxParts, FRAME, frameParts } from './splineFixtures';
 import { applySplines, splinePlan } from './splines';
 import { packOnto } from './nesting';
 import type { Board, CustomMaterial, FlatDocument } from './types';
@@ -708,6 +708,22 @@ describe('Buying buys the splines (splined miters spec §6)', () => {
     // the splines' alone.
     const p = purchase([pine('a', 20, 3, 0.5), { ...pine('b', 20, 3, 0.5), name: 'a' }], defaultShop());
     expect(p.entries[0]!.notes).toEqual(['a: plane 3/4" stock to 1/2"', 'a: plane 3/4" stock to 1/2"']);
+  });
+
+  it('a spline is never glued up from strips: a 12"-tall case-mitered pine box\'s splines (grain across, too wide) say so plainly', () => {
+    // The box's case miters run 12" up the corners, so each spline is ~11" across its grain: wider than any pine stock listed,
+    // the case that would send a part to the glue-up path. A spline is one piece of cross-grain stock; gluing it up is wrong.
+    const doc = { ...createDocument('Box'), boards: boxParts(0.75, 12).map((b) => ({ ...b, material: 'pine' })) };
+    const plan = splinePlan(doc, BOX, AUTO);
+    if (typeof plan === 'string') throw new Error(plan);
+    const { list, p } = buy(flatDocument(applySplines(doc, plan)));
+    expect(list.splines!.pieces).toHaveLength(4);
+    const notes = p.entries.flatMap((e) => e.notes);
+    const splineNotes = notes.filter((n) => n.startsWith('Splines'));
+    expect(splineNotes.filter((n) => n.includes('glue up'))).toEqual([]);
+    expect(notes.filter((n) => n.includes('glue up'))).toHaveLength(4);   // the 12"-wide box parts still glue up
+    expect(splineNotes.some((n) => /fits no pine stock — too wide$/.test(n))).toBe(true);
+    expect(placedIds(p).filter((id) => list.splines!.pieces.some((b) => b.id === id || id.startsWith(`${b.id}#`)))).toEqual([]);
   });
 
   it('by the piece: the unsplined frame packs only its four parts (the splines are what was added)', () => {

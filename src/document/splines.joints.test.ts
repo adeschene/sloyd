@@ -191,13 +191,13 @@ describe('splineJoints: the spline joint holds a mitered part (spec §6)', () =>
     expect(out.some((v) => v.kind === 'overlap')).toBe(false);   // so `unsupported` is not withheld (one fault, one report)
     expect(out.map((v) => `${v.kind}:${v.parts.join(',')}`)).toContain('unsupported:Top rail');
     const listed = out.filter((v) => v.kind === 'slot-fault');
-    expect(listed.map((v) => v.message)).toEqual(rail.miterSlots!.flatMap((s, k) => faults[k]!.map((f) => slotFaultNote('Top rail', s, f))));
+    expect(listed.map((v) => v.message)).toEqual(rail.miterSlots!.flatMap((s, k) => faults[k]!.map((f) => slotFaultNote('Top rail', rail, s, f))));
     expect(listed.every((v) => v.parts.length === 1 && v.parts[0] === 'Top rail')).toBe(true);
   });
 
   it('the slot-fault words', () => {
-    expect(slotFaultNote('Top rail', { end: 'min' }, 'off-face')).toBe('Top rail\'s spline slot in the min end miter runs off its miter face.');
-    expect(slotFaultNote('Top rail', { end: 'max' }, 'breaks-out')).toBe('Top rail\'s spline slot in the max end miter breaks out of the part.');
+    expect(slotFaultNote('Top rail', {}, { id: 'x', end: 'min' }, 'off-face')).toBe('Top rail\'s spline slot in the min end miter runs off its miter face.');
+    expect(slotFaultNote('Top rail', {}, { id: 'x', end: 'max' }, 'breaks-out')).toBe('Top rail\'s spline slot in the max end miter breaks out of the part.');
   });
 
   it('a slot-free document: no joint, partners as before (an empty scan)', () => {

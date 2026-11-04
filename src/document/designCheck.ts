@@ -981,7 +981,7 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   if (anySlot) {
     for (const b of doc.boards) {
       for (const s of miterSlotsOf(b)) {
-        for (const f of new Set(miterSlotFaults(b, s, doc.bandTypes))) out.push({ kind: 'slot-fault', message: slotFaultNote(b.name, s, f), parts: [b.name] });
+        for (const f of new Set(miterSlotFaults(b, s, doc.bandTypes))) out.push({ kind: 'slot-fault', message: slotFaultNote(b.name, b, s, f), parts: [b.name] });
       }
     }
   }

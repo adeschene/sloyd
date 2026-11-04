@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
-import { BOX, boxParts, FRAME, frameParts, rail, scarf, SLEEVE, sleeveParts } from './splineFixtures';
+import { BOX, boxParts, FRAME, frameParts, rabbetedFrameParts, rail, scarf, SLEEVE, sleeveParts } from './splineFixtures';
 import type { Board, Definition, MiterSlot, SloydDocument } from './document';
 import { miterCut, miterLongSide } from './angleCuts';
 import { endFacing } from './geometry';
@@ -9,7 +9,8 @@ import { slotFace, slotPrism } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { toWorld } from './snapPoints';
 import { applySplines, miterCorners, splineJoints, splinePlan, type MiterCorner, type SplineFields, type SplinePlan } from './splines';
-import { splineDifferentWays, splineLeaning, splineTwoParts, SPLINE_COUNT, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE } from './splineText';
+import { splineCutInTheWay, splineDifferentWays, splineLeaning, splineMeetsAt, splineTwoParts, SPLINE_COUNT, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE } from './splineText';
+import { clippedRegion } from './cuts';
 
 // Splined miters spec §7 (Task 7): the corners, the Auto values (C10–C12) and the plan (C13, C14), on `splineFixtures.ts`.
 
@@ -343,5 +344,87 @@ describe('the plan (spec §7.3)', () => {
       expect(splinePlan(doc, FRAME, { ...AUTO, stops: [null, bad] })).toBe(SPLINE_SIZE_POSITIVE);
     }
     expect(splinePlan(doc, ['L', 'R'], AUTO)).toBe(SPLINE_NO_CORNER);
+  });
+});
+
+describe('SM-R14: Auto\'s stops clear rectangular cut regions (a rabbeted frame)', () => {
+  const ROOT2 = Math.SQRT2;
+  /** Each part's rabbet region's world centre: the band 3/16" inside the opening's edge (x or y at 1.5 or 10.5), at the back. */
+  it('the fixture: every rabbet at its own part\'s INSIDE back edge (asserted in the world, so an outside rabbet cannot pass)', () => {
+    for (const b of rabbetedFrameParts()) {
+      const r = clippedRegion(b, b.cuts[0]!);
+      const c = toWorld(b, { length: (r.length[0] + r.length[1]) / 2, width: (r.width[0] + r.width[1]) / 2, thickness: (r.thickness[0] + r.thickness[1]) / 2 });
+      const fromOpening = Math.min(...[c[0], c[1]].flatMap((x) => [Math.abs(x - 1.5), Math.abs(x - 10.5)]));
+      const fromOutside = Math.min(...[c[0], c[1]].flatMap((x) => [Math.abs(x), Math.abs(x - 12)]));
+      expect(fromOpening).toBeCloseTo(0.1875, 12);
+      expect(fromOutside).toBeGreaterThan(1);
+      expect(c[2]).toBeCloseTo(0.1875, 12);   // the back (z 0 … 3/8)
+    }
+  });
+
+  it('Auto plans the rabbeted frame, fault-free, every corner a joint; the inside stop is the least that clears the rabbet', () => {
+    // By hand, the left stile's top miter (45°, 1.5 wide): its face's u runs from the long point (width 0) toward the inside at
+    // 1/√2 of width per unit, and its depth direction carries the floor AWAY from the inside, so the mouth's inside corners
+    // bind. The slot (thickness 5/16 … 7/16) straddles the rabbet's 3/8 line and the rabbet runs the full length, so only width
+    // separates: the mouth's inside end at width < 1.5 − 3/8, i.e. a stop > (3/8)·√2 = 0.5303 from the short point. Plus 1/8"
+    // = 0.6553, UP to 1/16": 11/16. The long point keeps its 1/2" (the rabbet is nowhere near it).
+    const inside = Math.ceil(((3 / 8) * ROOT2 + 1 / 8) * 16) / 16;
+    expect(inside).toBe(11 / 16);
+    const doc = docOf(rabbetedFrameParts());
+    const p = planOf(doc, FRAME);
+    const run = runOf(doc, 'L', 'T');
+    expect(run).toBeCloseTo(1.5 * ROOT2, 12);
+    const L = p.parts.get('L')!;
+    const T = p.parts.get('T')!;
+    for (const [b, end] of [[L, 'max'], [T, 'min']] as const) {
+      const slot = b.miterSlots!.find((s) => s.end === end)!;
+      const [atLong, atShort] = along(b, slot, [0, 12, 0], [1.5, 10.5, 0]);
+      expect(atLong).toBeCloseTo(0.5, 12);
+      expect(slot.long).toBe(snap(run - 0.5 - inside));
+      expect(atShort).toBeGreaterThanOrEqual(inside - 1e-12);
+    }
+    const after = applySplines(doc, p);
+    const flat = flatDocument(after);
+    for (const b of flat.boards) for (const s of b.miterSlots ?? []) expect(miterSlotFaults(b, s, after.bandTypes)).toEqual([]);
+    expect(splineJoints(flat)).toHaveLength(4);
+    expect(splineJoints(flat).every((j) => j.pairs.length === 1)).toBe(true);
+    // `long` = 14/16 pins the inside stop to 11/16 exactly: 10/16 would give 15/16 and 12/16 13/16 (the snap's remainder joins
+    // the inside stop). The hand need, 0.5303, against the ONE decider: the slot with its inside end just past it is clean, just
+    // short of it meets.
+    const slot = L.miterSlots!.find((s) => s.end === 'max')!;
+    const face = slotFace(L, 'max')!;
+    for (const [d, faults] of [[1e-6, []], [-1e-6, ['meets']]] as const) {
+      const long = face.U - 0.5 - ((3 / 8) * ROOT2 + d);
+      const trial = { ...slot, long };
+      expect(miterSlotFaults({ ...L, miterSlots: [trial] }, trial, after.bandTypes)).toEqual(faults);
+    }
+    // A typed inside stop that leaves the slot over the rabbet (3/8: the slot runs to 0.434 from the short point) is refused,
+    // naming the stop to raise.
+    expect(splinePlan(doc, FRAME, { ...AUTO, stops: [null, 3 / 8] })).toBe(splineMeetsAt('Left', 'max', 1));
+  });
+
+  it('an OUTSIDE back rabbet is cleared at the long point instead; a short typed long-point stop names that stop', () => {
+    // By hand: the long-point floor corner sits at width (x0 − 3/8)/√2 (depth 3/8 carries it toward width 0), and must clear
+    // 3/8: x0 > 3/8 + (3/8)·√2 = 0.9053; plus 1/8, UP to 1/16": 17/16.
+    const doc = docOf(rabbetedFrameParts({ edge: 'outside' }));
+    const p = planOf(doc, FRAME);
+    const L = p.parts.get('L')!;
+    const slot = L.miterSlots!.find((s) => s.end === 'max')!;
+    expect(along(L, slot, [0, 12, 0], [1.5, 10.5, 0])[0]).toBeCloseTo(Math.ceil((3 / 8 + (3 / 8) * ROOT2 + 1 / 8) * 16) / 16, 12);
+    expect(splinePlan(doc, FRAME, { ...AUTO, stops: [0.5, null] })).toBe(splineMeetsAt('Left', 'max', 0));
+  });
+
+  it('a cut no stop can clear with a slot left refuses, naming its part (a groove down the middle of the back)', () => {
+    const boards = frameParts().map((b) => (b.id === 'L'
+      ? { ...b, cuts: [{ id: 'g', face: 'thickness' as const, from: 'min' as const, across: 'length' as const, offset: 0.5, width: 0.5, depth: 0.375, stopMin: 0, stopMax: 0 }] }
+      : b));
+    expect(splinePlan(docOf(boards), FRAME, AUTO)).toBe(splineCutInTheWay('Left'));
+  });
+
+  it('a rabbet on the FRONT (clear of the centred slot) changes nothing: the plain frame\'s numbers', () => {
+    const front = rabbetedFrameParts().map((b) => ({ ...b, cuts: b.cuts.map((c) => ({ ...c, from: 'max' as const, depth: 0.25 })) }));
+    const plain = planOf(docOf(frameParts()), FRAME);
+    const p = planOf(docOf(front), FRAME);
+    for (const id of FRAME) expect(slotsOf(p, id).map(({ id: _, ...s }) => s)).toEqual(slotsOf(plain, id).map(({ id: _, ...s }) => s));
   });
 });

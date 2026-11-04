@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument } from '../document/tree';
-import { miterCorners, splinePlan } from '../document/splines';
+import { miterCorners } from '../document/splines';
 import { miterSlotsOf } from '../document/miterSlots';
 import {
   MITER_SLOTS_HEADING, MITER_SLOT_REMOVE, SPLINE_BUTTON, SPLINE_COUNT, SPLINE_FIELD_COUNT, SPLINE_FIELD_DEPTH, SPLINE_FIELD_KERF,
@@ -70,7 +70,7 @@ function AutoField({ label, value, show, parse, error: errorText, onCommit, onEr
  * The Spline the miters section (spec §7.2), in the multi-selection panel (the caller gates on two or more parts and
  * wraps it in `EditLock`, inv 47). Not rendered with no mitered corner among the selection. When `miterCorners` REFUSES (a
  * miter meeting two parts, ...), the section shows with that sentence and a disabled button. The store's refusal is shown
- * verbatim; on success the note is `Splined N corners, M slots each` from the plan made on the same document object.
+ * verbatim; on success the note is `Splined N corners, M slots each` from the counts the store's plan used.
  * Any field change clears the notes.
  */
 export function SplineMiters({ ids }: { ids: string[] }) {
@@ -87,19 +87,16 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const [note, setNote] = useState<string | null>(null);
   const clear = () => { setError(null); setNote(null); };
   const flag = (i: number) => (b: boolean) => setBad((p) => (p[i] === b ? p : (p.map((x, j) => (j === i ? b : x)) as typeof p)));
-    if (Array.isArray(corners) && corners.length === 0) return null;
+  if (Array.isArray(corners) && corners.length === 0) return null;
   if (corners === SPLINE_NO_CORNER) return null;
   const refusal = typeof corners === 'string' ? corners : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 8 ? Number(t) : null);
   const showLen = (v: number) => formatLength(v, units);
   const run = () => {
-    const before = useStore.getState().doc;
-    const f = { count: count ?? 1, kerf, depth, stops };
-    const plan = splinePlan(before, ids, f);
-    const r = splineMiters(ids, f);
-    setError(r);
-    setNote(r === null && typeof plan !== 'string' && useStore.getState().doc !== before ? splinedNote(plan.corners, plan.perCorner) : null);
+    const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops });
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? splinedNote(r.corners, r.perCorner) : null);
   };
   return (
     <>
@@ -135,6 +132,7 @@ export function SplineMiters({ ids }: { ids: string[] }) {
  */
 export function MiterSlotsPart({ board }: { board: Board }) {
   const units = useStore((s) => s.doc.units);
+  const bandTypes = useStore((s) => s.doc.bandTypes);
   const removeMiterSlot = useStore((s) => s.removeMiterSlot);
   const list = miterSlotsOf(board);
   if (list.length === 0) return null;
@@ -142,7 +140,7 @@ export function MiterSlotsPart({ board }: { board: Board }) {
     <>
       <h3>{MITER_SLOTS_HEADING}<span className="h3-count"> · {list.length}</span></h3>
       {list.map((s) => {
-        const line = miterSlotLine(s, units);
+        const line = miterSlotLine(board, s, units, bandTypes);
         return (
           <div key={s.id} className="cut" role="group" aria-label={line}>
             <p className="field-note">{line}</p>

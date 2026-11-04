@@ -1,9 +1,10 @@
-import type { AngleCut, Board, CutFrom, FlatDocument, MiterSlot, SloydDocument } from './types';
+import type { AngleCut, Board, CutFrom, FlatDocument, MiterSlot, Region, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { endCutOf, keptHalfSpace, miterFields, miterLongSide } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { hasMiterSlots, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, withMiterSlots, type SlotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
+import { stockChecks } from './holeFaults';
 import { toWorld } from './snapPoints';
 import { partBounds } from './worldBounds';
 import { TOUCH } from './checkTolerances';
@@ -14,8 +15,8 @@ import { flatDocument, instanceAt, parentPath, partAt, sideAt, worldParts } from
 import { storageKey, writeBackParts } from './treeEdit';
 import {
   SPLINE_COUNT, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE, splineAlready, splineCompound, splineDifferentWays, splineFault,
-  splineLeaning, splineLinkedDisagree, splineLinkSplit, splineOffset, splineOutsideDefinition, splineRatios, splineTooShort,
-  splineTwoParts,
+  splineCutInTheWay, splineLeaning, splineLinkedDisagree, splineLinkSplit, splineMeetsAt, splineOffset, splineOutsideDefinition,
+  splineRatios, splineTooShort, splineTwoParts,
 } from './splineText';
 
 /**
@@ -356,6 +357,44 @@ function stopNeed(s: Side, e: number, sigma: 1 | -1, y0: number, kerf: number, d
   return need;
 }
 
+/** Clear of a region by more than the decider's touching tolerance (`boxTouches`: touching meets). */
+const CLEAR = 2e-9;
+
+/** The box of side `s`'s slot run over the WHOLE shared run (no stops): every slot the plan can lay lies inside it, so a
+ *  region it does not touch can meet no planned slot. */
+function runBox(s: Side, y0: number, kerf: number, depth: number): Region {
+  const ps = [s.r[0], s.r[1]].flatMap((x) => [y0, y0 + kerf].flatMap((y) => [0, depth].map((d) => facePoint(s.f, x, y, d))));
+  const out = {} as Region;
+  DIMENSION_ORDER.forEach((dim, i) => { out[dim] = [Math.min(...ps.map((p) => p[i]!)), Math.max(...ps.map((p) => p[i]!))]; });
+  return out;
+}
+const touches = (a: Region, r: Region) => DIMENSION_ORDER.every((d) => Math.min(a[d][1], r[d][1]) - Math.max(a[d][0], r[d][0]) >= -EPS);
+
+/**
+ * The least stop (SM-R14), before the allowance and rounding, at one end of the shared run on side `s` (`e`, `sigma` as
+ * `stopNeed`'s) that clears rectangular cut region `r` (`stockChecks`' regions, part-local: what the decider's `meets` reads),
+ * or Infinity when moving this end cannot. The decider tests the WHOLE prism's box against the region, so the slot is clear
+ * when, on ONE dimension, every prism corner lies past the region's far side; a dimension `u` moves along at `sigma·u_i` per
+ * unit of stop is a candidate, linear in the stop, and the corners at THIS end bind (the slot's other end lies further along
+ * the same way). The least over the candidates; closed form, never a search over the decider.
+ */
+function regionNeed(s: Side, e: number, sigma: 1 | -1, y0: number, kerf: number, depth: number, r: Region): number {
+  let best = Infinity;
+  DIMENSION_ORDER.forEach((dim, i) => {
+    const ui = sigma * s.f.u[i]!;
+    if (Math.abs(ui) <= 1e-12) return;
+    let need = 0;
+    for (const y of [y0, y0 + kerf]) {
+      for (const d of [0, depth]) {
+        const p = facePoint(s.f, e, y, d)[i]!;
+        need = Math.max(need, (ui > 0 ? r[dim][1] + CLEAR - p : p - (r[dim][0] - CLEAR)) / Math.abs(ui));
+      }
+    }
+    best = Math.min(best, need);
+  });
+  return best;
+}
+
 /** The planned slots of one side, part-local, before any mirror flag: `[x0, x1]` along u and `[y0, y0 + kerf]` along v. */
 interface SideSlot { x0: number; long: number; y0: number; short: number; depth: number }
 
@@ -427,7 +466,7 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   const kerf = f.kerf ?? rules.kerf;
 
   // Per side, its planned slots (part-local) in shared order k = 0..N−1.
-  const planned = new Map<string, { s: Side; slots: SideSlot[] }[]>();   // world id -> its planned ends
+  const planned = new Map<string, { s: Side; c: FoundCorner; slots: SideSlot[] }[]>();   // world id -> its planned ends
   for (const c of found) {
     const [A, B] = c.sides;
     const runLen = A.r[1] - A.r[0];
@@ -437,7 +476,24 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     // The run's two ends on each side: where run[0] and run[1] sit in its own u, and the inward sense.
     const endAt = (s: Side, which: 0 | 1): [number, 1 | -1] =>
       ((which === 0) === (s.dir === 1) ? [s.r[0], 1] : [s.r[1], -1]);
-    const stop = (which: 0 | 1) => f.stops[which === c.first ? 0 : 1] ?? ceilTo(Math.max(...c.sides.map((s) => {
+    // SM-R14: the rectangular cut regions the slot run would meet (a rabbet at a frame's inside back edge), each one more
+    // limit at the run end that clears it with the smaller stop, over BOTH sides as the stock limits are. A region neither
+    // end can clear within the run refuses, naming its part.
+    const cutStop: [number, number] = [0, 0];
+    let cutPart: string | null = null;
+    for (const s of c.sides) {
+      const box = runBox(s, y0(s), kerf, depth);
+      for (const r of stockChecks(s.b).regions) {
+        if (!touches(box, r)) continue;
+        const [n0, n1] = ([0, 1] as const).map((w) => { const [e, sigma] = endAt(s, w); return regionNeed(s, e, sigma, y0(s), kerf, depth, r); });
+        const w: 0 | 1 = n0! <= n1! ? 0 : 1;
+        const need = Math.min(n0!, n1!);
+        if (!(need < runLen)) return splineCutInTheWay(s.b.name);
+        cutStop[w] = Math.max(cutStop[w], need);
+        cutPart ??= s.b.name;
+      }
+    }
+    const stop = (which: 0 | 1) => f.stops[which === c.first ? 0 : 1] ?? ceilTo(Math.max(cutStop[which], ...c.sides.map((s) => {
       const [e, sigma] = endAt(s, which);
       return stopNeed(s, e, sigma, y0(s), kerf, depth);
     })) + rules.allowance);
@@ -446,7 +502,7 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     // bitwise-equal slots and one Splines row. The slots are laid from the `stops[0]` end (`c.first`), slot k at its stop plus
     // `2k·long` (never a running sum, inv 25); the snap's remainder joins the `stops[1]` end.
     const long = floorTo((runLen - s0 - s1) / (2 * N - 1));
-    if (!(long > 0)) return splineTooShort(A.b.name, B.b.name);
+    if (!(long > 0)) return cutPart !== null ? splineCutInTheWay(cutPart) : splineTooShort(A.b.name, B.b.name);
     for (const s of c.sides) {
       const slots = Array.from({ length: N }, (_, k): SideSlot => {
         // `from`: the slot's start along the run, from run[0].
@@ -454,7 +510,7 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
         const x0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - long;
         return { x0, long, y0: y0(s), short: kerf, depth };
       });
-      planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, slots }]);
+      planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, c, slots }]);
     }
   }
 
@@ -464,11 +520,22 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   const fresh = new Map<string, MiterSlot[]>();   // world id -> its NEW world slots
   for (const [id, ends] of planned) {
     const b = byId.get(id)!;
-    const added = ends.flatMap(({ s, slots }) => slots.map((p) => worldSlot0(doc, s, p, nextId())));
+    const meta = ends.flatMap(({ s, c, slots }) => slots.map((p) => ({ s, c, p, x: worldSlot0(doc, s, p, nextId()) })));
+    const added = meta.map((m) => m.x);
     const after = withMiterSlots(b, [...miterSlotsOf(b), ...added]);
-    for (const x of added) {
+    for (const { s, c, p, x } of meta) {
       const fault = miterSlotFaults(after, x, doc.bandTypes)[0];
-      if (fault) return splineFault(flat.boards.find((w) => w.id === id)!.name, x.end, fault);
+      if (!fault) continue;
+      const name = flat.boards.find((w) => w.id === id)!.name;
+      if (fault !== 'meets') return splineFault(name, x.end, fault);
+      // Which stop to raise (SM-R14 (b)): the slot's half toward each run end, judged by the ONE decider (a diagnosis of the
+      // planned slot, never a search over stop values); exactly one half meeting names its end's stop, else the plain sentence.
+      const halves = ([0, 1] as const).filter((w) => {
+        const low = (w === 0) === (s.dir === 1);   // run[w] sits at this side's low u
+        const half: SideSlot = { ...p, x0: low ? p.x0 : p.x0 + p.long / 2, long: p.long / 2 };
+        return miterSlotFaults(after, worldSlot0(doc, s, half, x.id), doc.bandTypes).includes('meets');
+      });
+      return halves.length === 1 ? splineMeetsAt(name, x.end, halves[0] === c.first ? 0 : 1) : splineFault(name, x.end, fault);
     }
     fresh.set(id, added);
   }

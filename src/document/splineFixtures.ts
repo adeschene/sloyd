@@ -25,14 +25,29 @@ export const frameParts = (o: { railWidth?: number } = {}) =>
   [stile('L', 'Left', 0, -1), stile('R', 'Right', 10.5, 1), rail('T', 'Top', true, { width: o.railWidth }), rail('B', 'Bottom', false)];
 export const FRAME = ['L', 'R', 'T', 'B'];
 
-/** A box of case miters: Front/Back along X, the sides along Z, outside 12 x 16, 4 tall, stock `t` thick. */
-export function boxParts(t: number): Board[] {
+/** The frame rabbeted at the INSIDE BACK edge (SM-R14): 3/8" × 3/8" (`size`), run the full length, at the back (world z = 0:
+ *  the stiles' thickness MIN face, the on-edge rails' thickness MAX face, their thickness running down world Z) and each part's
+ *  own inside edge (the left stile's and bottom rail's width max, the right stile's and
+ *  top rail's width min: the short points' side); `edge: 'outside'` puts it at the outside back edge (the long points' side)
+ *  instead. `offset` is along the width (the cut enters the thickness face). */
+export function rabbetedFrameParts(o: { size?: number; edge?: 'inside' | 'outside' } = {}): Board[] {
+  const size = o.size ?? 0.375;
+  const inside: Record<string, 'min' | 'max'> = { L: 'max', R: 'min', T: 'min', B: 'max' };
+  const side = (id: string) => (o.edge === 'outside' ? (inside[id] === 'max' ? 'min' : 'max') : inside[id]!);
+  return frameParts().map((b) => ({ ...b, cuts: [{
+    id: 'rb', face: 'thickness' as const, from: (b.id === 'L' || b.id === 'R' ? 'min' : 'max') as 'min' | 'max', across: 'length' as const,
+    offset: side(b.id) === 'max' ? b.width - size : 0, width: size, depth: size, stopMin: 0, stopMax: 0,
+  }] }));
+}
+
+/** A box of case miters: Front/Back along X, the sides along Z, outside 12 x 16, `height` tall (4 by default), stock `t` thick. */
+export function boxParts(t: number, height = 4): Board[] {
   const miters = (b: Board, axis: 0 | 2, thicknessAxis: 0 | 2, outer: -1 | 1): Board => ({ ...b, angleCuts: ([-1, 1] as const).map((s, i) =>
     ({ id: `m${i}`, ...miterCut({ end: endFacing(b, axis, s), across: 'thickness', longSide: endFacing(b, thicknessAxis, outer), ratio: 1 }, b) })) });
   const fb = (id: string, name: string, z: number, outer: -1 | 1) =>
-    miters(createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: 4, thickness: t, position: [0, 0, z] }), 0, 2, outer);
+    miters(createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: height, thickness: t, position: [0, 0, z] }), 0, 2, outer);
   const side = (id: string, name: string, x: number, outer: -1 | 1) =>
-    miters(createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 16, width: 4, thickness: t, position: [x, 0, 0] }), 2, 0, outer);
+    miters(createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 16, width: height, thickness: t, position: [x, 0, 0] }), 2, 0, outer);
   return [fb('f', 'Front', 0, -1), fb('k', 'Back', 16 - t, 1), side('l', 'Side left', 0, -1), side('r', 'Side right', 12 - t, 1)];
 }
 export const BOX = ['f', 'k', 'l', 'r'];

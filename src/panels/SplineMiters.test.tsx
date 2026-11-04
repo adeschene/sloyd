@@ -2,9 +2,16 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { createDocument, worldParts } from '../document/document';
-import type { SloydDocument } from '../document/document';
+import { buildCutList } from '../document/document';
+import type { Board, MiterSlot, SloydDocument } from '../document/document';
 import { BOX, FRAME, boxParts, frameParts } from '../document/splineFixtures';
-import { SPLINE_PARSE_LENGTH, SPLINE_NO_CORNER } from '../document/splineText';
+import { miterSlotLine, SPLINE_PARSE_LENGTH, SPLINE_NO_CORNER } from '../document/splineText';
+import { miterSlotFaults } from '../document/miterSlotFaults';
+import { flatDocument } from '../document/tree';
+import { buildDiagrams } from '../document/diagram';
+import { checkDesign } from '../document/designCheck';
+import { problemKey } from '../generate/run';
+import { formatLength, IMPERIAL } from '../units/length';
 import { Properties } from './Properties';
 
 /** Splined miters Task 8 (spec §7.2, §7.3): the Spline the miters section and the single-part slot list. */
@@ -105,7 +112,7 @@ describe('the Spline the miters section', () => {
     const user = userEvent.setup();
     const d = frame();
     s().replaceDocument(d);
-    expect(s().splineMiters(FRAME, { count: 1, kerf: null, depth: null, stops: [null, null] })).toBeNull();
+    expect(s().splineMiters(FRAME, { count: 1, kerf: null, depth: null, stops: [null, null] })).toEqual({ corners: 4, perCorner: 1 });
     s().selectBoard('L');
     render(<Properties />);
     expect(screen.getByRole('heading', { name: /^Miter slots/ })).toBeTruthy();
@@ -116,5 +123,52 @@ describe('the Spline the miters section', () => {
     await user.click(screen.getAllByRole('button', { name: 'Remove' })[0]!);
     expect(s().past.length).toBe(before + 1);
     expect(worldParts(s().doc).find((b) => b.id === 'L')!.miterSlots?.length).toBe(1);
+  });
+});
+
+describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot list, the cut-list slot line and the part diagram', () => {
+  /** The splined frame, Count 3, then the top rail resized to 1" wide through the store (a resize KEEPS the faults it causes):
+   *  slots 2 and 3 at each end break out, slot 1 stays clean (read off the decider below). */
+  const resized = () => {
+    s().replaceDocument(frame());
+    expect(s().splineMiters(FRAME, { count: 3, kerf: null, depth: null, stops: [null, null] })).toEqual({ corners: 4, perCorner: 3 });
+    expect(s().updateBoard('T', { width: 1 })).toBeUndefined();
+    const T = (s().doc.boards as Board[]).find((b) => b.id === 'T')!;
+    const faults = T.miterSlots!.map((x) => miterSlotFaults(T, x, s().doc.bandTypes));
+    expect(faults.map((f) => f.length > 0)).toEqual([false, true, true, false, true, true]);
+    return { T, faults };
+  };
+
+  it('a faulted slot\'s line carries `— check: <phrase>` in all three; a fault-free slot\'s line is unchanged', () => {
+    const { T, faults } = resized();
+    const lines = T.miterSlots!.map((x) => miterSlotLine(T, x, IMPERIAL, s().doc.bandTypes));
+    const plain = (x: MiterSlot) => `Spline slot ${formatLength(x.long, IMPERIAL)} × 1/8", 3/8" deep, in the ${x.end} end miter`;
+    T.miterSlots!.forEach((x, k) => {
+      if (faults[k]!.length === 0) expect(lines[k]).toBe(plain(x));
+      else expect(lines[k]).toMatch(new RegExp(`^${plain(x).replace(/[.*+?^${}()|[\]\\"]/g, '\\$&')} — check: `));
+    });
+    expect(lines[1]).toBe(`${plain(T.miterSlots![1]!)} — check: breaks out of the part`);
+    expect(lines[2]).toBe(`${plain(T.miterSlots![2]!)} — check: runs off its miter face (and 1 more)`);
+    // Properties' slot list (the single-part panel).
+    s().selectBoard('T');
+    render(<Properties />);
+    for (const l of lines) expect(screen.getAllByText(l).length).toBeGreaterThan(0);
+    // The cut list's setup line.
+    const row = buildCutList(flatDocument(s().doc)).groups.flatMap((g) => g.rows).find((r) => r.names.includes('Top'))!;
+    for (const l of lines) expect(row.setup).toContain(l);
+    // The part diagram's slot note.
+    const notes = buildDiagrams(T, IMPERIAL, s().doc.bandTypes).flatMap((v) => v.slotNotes ?? []).map((n) => n.text);
+    expect(notes).toEqual(lines);
+  });
+
+  it('fu 779: two slots at one end faulted ALIKE are two reports (the slot\'s place on its end), never merged by problemKey', () => {
+    resized();
+    const out = checkDesign(flatDocument(s().doc), { width: null, depth: null, height: null, maxParts: 20 }).filter((v) => v.kind === 'slot-fault');
+    const breaks = out.filter((v) => v.message.includes('min end miter breaks out'));
+    expect(breaks.map((v) => v.message)).toEqual([
+      'Top\'s spline slot 2 of 3 in the min end miter breaks out of the part.',
+      'Top\'s spline slot 3 of 3 in the min end miter breaks out of the part.',
+    ]);
+    expect(new Set(out.map(problemKey)).size).toBe(out.length);
   });
 });

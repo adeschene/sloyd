@@ -720,7 +720,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   for (const sl of miterSlotsOf(stored)) {
     const miter = slotMiter(stored, sl.end);
     const view = (miter ? out.find((v) => v.angles.some((a) => a.id === miter.id)) : undefined) ?? out[0]!;
-    (view.slotNotes ??= []).push({ key: sl.id, text: miterSlotLine(sl, u) });
+    (view.slotNotes ??= []).push({ key: sl.id, text: miterSlotLine(stored, sl, u, bandTypes) });
   }
   if (banded) {
     // The notes ride on the FIRST thickness view in the final order, once (Q1).

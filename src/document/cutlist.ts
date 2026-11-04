@@ -324,7 +324,7 @@ function setupLines(board: Board, units: Units, types: readonly BandType[], vert
   // Mortises (apron tenons spec §5.3): after the holes, judged with the document's band types.
   for (const m of mortisesOf(board)) lines.push(mortiseLine(board, m, units, types, vertical));
   // Miter slots (splined miters spec §6): after the mortises, every stored one, faulted or not, in canonical order.
-  for (const s of miterSlotsOf(board)) lines.push(miterSlotLine(s, units));
+  for (const s of miterSlotsOf(board)) lines.push(miterSlotLine(board, s, units, types));
   lines.push(...curveLines(board, units));
   const band = bandLine(board, types, units);
   if (band) lines.push(band);

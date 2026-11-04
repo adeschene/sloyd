@@ -98,7 +98,7 @@ describe('a slotted part\'s row (spec §6)', () => {
     const doc = splined();
     const left = (doc.boards as Board[]).find((b) => b.id === 'L')!;
     const setup = rowOf(doc, 'Left').setup;
-    const lines = left.miterSlots!.map((s) => miterSlotLine(s, IMPERIAL));
+    const lines = left.miterSlots!.map((s) => miterSlotLine(left, s, IMPERIAL));
     expect(lines).toHaveLength(2);
     expect(setup.slice(-2)).toEqual(lines);
     expect(lines[0]).toBe(`Spline slot ${formatLength(left.miterSlots![0]!.long, IMPERIAL)} × 1/8", 3/8" deep, in the min end miter`);

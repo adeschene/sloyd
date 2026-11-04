@@ -269,9 +269,10 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       const reason = stock.length === 0 ? `no ${label.toLowerCase()} sizes listed`
         : thick.length === 0 ? 'too thick'
         : stock.some((s) => thickEnough(s.thickness, part.thickness, units) && fitsStock(f.h, s.width, units)) ? 'too long' : 'too wide';
-      // Glue-ups (glue-ups spec §3): ONLY where the answer is `too wide`, and never an edging strip, so every part that gets a
-      // board today gets exactly the same board. End grain was refused above.
-      const glue = reason === 'too wide' && !edging.has(part.id) ? gluePlan(part, stock, units) : null;
+      // Glue-ups (glue-ups spec §3): ONLY where the answer is `too wide`, and never an edging strip or a spline piece (a spline
+      // is one piece of cross-grain stock, never a glue-up: it says it fits no stock instead), so every part that gets a board
+      // today gets exactly the same board. End grain was refused above.
+      const glue = reason === 'too wide' && !edging.has(part.id) && !isSplinePiece(part.id) ? gluePlan(part, stock, units) : null;
       if (glue !== null && typeof glue !== 'string') {
         const n = glue.strips.length;
         const strip = glue.strips[0]!;

@@ -32,11 +32,7 @@ const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]
  * into air).
  */
 export function holeDrawingSegments(b: Board, toward: readonly number[], visibleOnly = false): [Vec3, Vec3][] {
-  const holes = holeDrawingTagged(b, toward, visibleOnly).map(({ A, E }): [Vec3, Vec3] => [A, E]);
-  // A slotted part's miter slots after the holes (splined miters spec §5, `miterSlotDrawingSegments`); a slot-free part's list
-  // is the holes' alone, as before. `drawView` takes the slots through `miterSlotDrawingSegments` itself, with their tag.
-  if (!hasMiterSlots(b)) return holes;
-  return [...holes, ...miterSlotDrawingSegments(b, toward, visibleOnly).map(({ A, E }): [Vec3, Vec3] => [A, E])];
+  return holeDrawingTagged(b, toward, visibleOnly).map(({ A, E }) => [A, E]);
 }
 
 /** `holeDrawingSegments` with each segment's ROW id, so the Plans sheet can key a row's lines (feature callouts spec §4.1). */

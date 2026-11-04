@@ -78,16 +78,16 @@ describe('miterSlotLines (spec §5)', () => {
 });
 
 describe('drawing segments (spec §5, inv 47)', () => {
-  it('holeDrawingSegments on a slotted part includes the slot\'s 12 lines after the holes; a slot-free part\'s is the holes\' alone', () => {
+  it('miterSlotDrawingSegments: a slot\'s 12 lines, each tagged with it; a slot-free part\'s `[]`; holeDrawingSegments is the holes\' alone', () => {
     const pin: HoleRow = { id: 'r', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min', station: 3, count: 1, pitch: 0, acrossFrom: 'min', inset: 2 };
     const toward = [0.3, 0.5, 0.8];
-    const plain = holeDrawingSegments(mitered({ holes: [pin] }), toward);
-    expect(plain.length).toBeGreaterThan(0);
-    const withSlot = holeDrawingSegments(slotted(SLOT, { holes: [pin] }), toward);
-    expect(withSlot.slice(0, plain.length)).toEqual(plain);
-    expect(withSlot).toHaveLength(plain.length + 12);
-    expect(holeDrawingSegments(mitered(), toward)).toEqual([]);
+    const segs = miterSlotDrawingSegments(slotted(SLOT, { holes: [pin] }), toward);
+    expect(segs).toHaveLength(12);
+    expect(segs.every((s) => s.id === SLOT.id)).toBe(true);
     expect(miterSlotDrawingSegments(mitered(), toward)).toEqual([]);
+    // The holes' list never carries a slot (drawView takes the slots through `miterSlotDrawingSegments`, with their tag).
+    expect(holeDrawingSegments(slotted(SLOT, { holes: [pin] }), toward)).toEqual(holeDrawingSegments(mitered({ holes: [pin] }), toward));
+    expect(holeDrawingSegments(slotted(), toward)).toEqual([]);
   });
   it('visibleOnly: a clean slot draws its mouth only; a faulted one every clipped line', () => {
     const toward = [0.3, 0.5, 0.8];
@@ -156,7 +156,7 @@ describe('the part diagram\'s note (spec §9, inv 19)', () => {
       { key: 's1', text: 'Spline slot 2" × 1/8", 1/4" deep, in the max end miter' },
       { key: 's2', text: 'Spline slot 1" × 1/8", 1/4" deep, in the max end miter' },
     ]);
-    expect(miterSlotLine(SLOT, IMPERIAL)).toBe('Spline slot 2" × 1/8", 1/4" deep, in the max end miter');
+    expect(miterSlotLine(slotted(), SLOT, IMPERIAL)).toBe('Spline slot 2" × 1/8", 1/4" deep, in the max end miter');
   });
   it('a slot-free part\'s views carry no slotNotes key, and a slotted part opens no extra view', () => {
     const plain = buildDiagrams(mitered(), IMPERIAL);

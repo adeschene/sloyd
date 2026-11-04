@@ -385,7 +385,7 @@ changes.
     `drawView` takes lines from `boardEdges` and `holeDrawingSegments`,
     occluders from the HOLE-FREE `worldBodies`; TAGGING a segment changes nothing else. A curved part's visibility is judged on the MODEL chord; ONE facing test (`EDGE_ON`).
     Non-curved drawings are byte-for-byte unchanged (`drawingIdentity`).
-48. **`boardBodies` is the ONE place angle cuts, curves, profiles, round tenons, dovetails and rect tenons (inv 67) become geometry, and bodies
+48. **`boardBodies` is the ONE place angle cuts, curves, profiles, round tenons, dovetails and rect tenons (its own last clip step, inv 67) become geometry, and bodies
     stay CONVEX; `pocketCells` is stock minus RECTANGULAR cuts only.** Anything that draws, edges,
     occludes or probes reads bodies (through `partGeometry`); anything that describes or joins
     rectangular cuts stays on `pocketCells`. A body no feature touches keeps its object/bytes. A
@@ -558,9 +558,10 @@ changes.
     its ONE fault decider (CONSERVATIVE, every plane at `HOLE_EPS`), `splines.ts` `splineJoints` the ONE recogniser and `splinePlan` the ONE planner.**
     Slot-free is byte for byte as before (no key, never `[]` or `undefined`). Hole-like; every number ON the miter face. **Written only through
     `withMiterSlots`** (C13 form and order; readers compare in order). Authoring refuses ANY fault, an edit one it ADDS; an angle edit, a resize or a
-    band type's thickness KEEPS a caused fault, noted; a faulted slot draws clipped and joins nothing. Joint: both fault-free, faces coincident, mouths
+    band type's thickness KEEPS a caused fault, noted (checks, Properties, cut list, diagram: `miterSlotLine`'s `— check:`); a faulted slot draws clipped and joins nothing. Joint: both fault-free, faces coincident, mouths
     equal as sets within `TOUCH` both ways; one pair joins; never by proximity. The spline is DERIVED (cut list, Buying), never stored or weighed.
-    Planner: refusals before `edit()`, ONE undo entry, stops PHYSICAL, `long` snapped DOWN, output ASSERTED. Joinery, Repair, a joined Refine,
+    Planner: refusals before `edit()`, ONE undo entry, stops PHYSICAL, Auto stops clear stock faces, angle cuts AND rect cut regions (SM-R14),
+    `long` snapped DOWN, output ASSERTED. Joinery, Repair, a joined Refine,
     Stretch, box joints and dovetails refuse a slotted part; Refine keeps it whole. Full text: `docs/invariants.md`.
 
 ## Commands
@@ -568,7 +569,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 13537 tests (2 todo) across 373 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 13545 tests (2 todo) across 373 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

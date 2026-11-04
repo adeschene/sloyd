@@ -784,10 +784,11 @@ interface StoreState {
   /**
    * Spline the miters (splined miters spec §7) among world parts `ids`: as `boxJointCorners` — `splinePlan` decides every
    * refusal before `edit()` (its sentence returned), ONE `edit` writes the plan (`applySplines`, through the write-back, inv
-   * 46), then held points are re-judged on the written document (inv 24). Null on success; null and nothing done while
-   * exploded (inv 47) or gesturing, and for a stale id.
+   * 46), then held points are re-judged on the written document (inv 24). On success the counts the plan used (the panel's
+   * note, `splinedNote`, built from them so the panel never plans twice); null and nothing done while exploded (inv 47) or
+   * gesturing, and for a stale id.
    */
-  splineMiters: (ids: string[], f: SplineFields) => string | null;
+  splineMiters: (ids: string[], f: SplineFields) => { corners: number; perCorner: number } | string | null;
   /**
    * Dovetail the corners (dovetails spec §4, §6) among world parts `ids`, at slope `1:slope`, `count` tails (null: Auto per
    * corner, or the kept count on a re-plan, G3), `swap` inverting which part takes the tails: as `boxJointCorners` —
@@ -3331,7 +3332,7 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => applySplines(doc, plan));
       // Inv 24: slots were cut in miter faces (their mouths are snap points); judged on the written document.
       judgeHeld();
-      return null;
+      return { corners: plan.corners, perCorner: plan.perCorner };
     },
 
     dovetailCorners: (ids, slope, count, swap, joint = 'keep', lap = null, lip = null, lipEdges = 'ends-top') => {

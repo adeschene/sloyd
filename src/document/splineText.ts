@@ -1,6 +1,8 @@
-import type { MiterSlot } from './types';
-import type { MiterSlotFault } from './miterSlots';
+import type { BandType, Board, MiterSlot } from './types';
+import { miterSlotsOf, type MiterSlotFault } from './miterSlots';
+import { miterSlotFaults } from './miterSlotFaults';
 import { endWord } from './holeText';
+import { checked } from './rectTenonText';
 import { formatLength, type Units } from '../units/length';
 
 /**
@@ -20,24 +22,34 @@ export function slotFaultSentence(name: string, f: MiterSlotFault): string {
   }
 }
 
-/** One slot as a bench line (spec §9, the part diagram's note; inv 19): `Spline slot <long> × <kerf>, <depth> deep, in the
- *  <end> miter`, `<end>` in the tenon panels' end words (`min end` / `max end`, `endWord`). */
-export function miterSlotLine(s: MiterSlot, units: Units): string {
+/** A kept fault's phrase, shared by the checks' note (`slotFaultNote`) and the bench line's `— check:` (`miterSlotLine`). */
+const FAULT_PHRASE: Record<MiterSlotFault, string> = {
+  size: 'needs a length, a kerf and a depth more than zero',
+  'no-miter': 'has no end miter to sit in',
+  'off-face': 'runs off its miter face',
+  'breaks-out': 'breaks out of the part',
+  meets: 'runs into another cut, hole or joint',
+};
+
+/** One slot as a bench line (spec §4, §9: Properties' slot list, the cut list's setup line, the part diagram's note; inv 19):
+ *  `Spline slot <long> × <kerf>, <depth> deep, in the <end> miter`, `<end>` in the tenon panels' end words (`min end` /
+ *  `max end`, `endWord`). A KEPT fault (`miterSlotFaults` on `b`, the part the slot is stored on, with the document's band
+ *  types) is NOTED as `mortiseLine` notes one: ` — check: <phrase>` (fu 787); a fault-free slot's line is unchanged. */
+export function miterSlotLine(b: Board, s: MiterSlot, units: Units, bandTypes?: readonly BandType[]): string {
   const f = (n: number) => formatLength(n, units);
-  return `Spline slot ${f(s.long)} × ${f(s.short)}, ${f(s.depth)} deep, in the ${s.end} ${endWord('length')} miter`;
+  const base = `Spline slot ${f(s.long)} × ${f(s.short)}, ${f(s.depth)} deep, in the ${s.end} ${endWord('length')} miter`;
+  return checked(base, miterSlotFaults(b, s, bandTypes).map((x) => FAULT_PHRASE[x]));
 }
 
 /** A KEPT slot fault as the checks list it (`slot-fault`, spec §9: one per slot and fault kind, as `hole-fault`), the slot named
- *  by its end: `<name>'s spline slot in the <end> end miter <phrase>.` No length is printed. */
-export function slotFaultNote(name: string, s: Pick<MiterSlot, 'end'>, f: MiterSlotFault): string {
-  const phrase: Record<MiterSlotFault, string> = {
-    size: 'needs a length, a kerf and a depth more than zero',
-    'no-miter': 'has no end miter to sit in',
-    'off-face': 'runs off its miter face',
-    'breaks-out': 'breaks out of the part',
-    meets: 'runs into another cut, hole or joint',
-  };
-  return `${name}'s spline slot in the ${s.end} ${endWord('length')} miter ${phrase[f]}.`;
+ *  by its end and, when that end has more than one slot, its place among them in stored order (fu 779: `problemKey` keys a
+ *  slot-fault by message, so two slots at one end faulted alike must not read the same): `<name>'s spline slot[ <k> of <n>]
+ *  in the <end> end miter <phrase>.` `b` is the part the slot is stored on. No length is printed. */
+export function slotFaultNote(name: string, b: Pick<Board, 'miterSlots'>, s: Pick<MiterSlot, 'id' | 'end'>, f: MiterSlotFault): string {
+  const atEnd = miterSlotsOf(b).filter((o) => o.end === s.end);
+  const k = atEnd.findIndex((o) => o.id === s.id);
+  const which = atEnd.length > 1 && k >= 0 ? ` ${k + 1} of ${atEnd.length}` : '';
+  return `${name}'s spline slot${which} in the ${s.end} ${endWord('length')} miter ${FAULT_PHRASE[f]}.`;
 }
 
 /*
@@ -82,6 +94,14 @@ export function splineFault(name: string, end: 'min' | 'max', f: MiterSlotFault)
     case 'meets': return `${at} would run into another cut, hole or joint — keep it clear first.`;
   }
 }
+
+/** A planned slot that would meet another cut, hole or joint toward ONE end of its run (SM-R14 (b)): the stop to raise, by its
+ *  field's words (`stop` 0: `Stop at the long point`, 1: `Stop at the other end`; SM-R9's physical stops). */
+export function splineMeetsAt(name: string, end: 'min' | 'max', stop: 0 | 1): string {
+  return `The spline slot in ${name}'s ${endMiter(end)} would run into another cut, hole or joint — raise the stop at ${stop === 0 ? 'the long point' : 'the other end'}.`;
+}
+/** A cut on the part the slots would meet that no stop can clear with a slot left (SM-R14). */
+export const splineCutInTheWay = (name: string) => `A cut in ${name} sits where the spline slots would go, and no stop clears it — move or remove the cut first.`;
 
 /** A corner across a definition's boundary (C14). */
 export const splineOutsideDefinition = (name: string, definition: string) =>

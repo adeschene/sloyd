@@ -3262,8 +3262,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `miterSlots.ts` because it reads mortises, holes and the joint zones, which reach `frames.ts`, which imports `miterSlots.ts`.
       `miterSlotInStock` (no `off-face`, `breaks-out` or `no-miter`) decides how a slot is drawn.
     - **Authoring refuses ANY fault; a fault a later edit causes is KEPT and noted** (the checks' `slot-fault`, one per slot and fault
-      kind, as `hole-fault`; the Plans key's faulted flag. Spec §4 also names Properties and the cut list: their slot lines do NOT note a
-      fault yet, fu 787). **The other deciders see slots:** every Add-feature action and
+      kind, as `hole-fault`, the slot named by its end and, when the end has more than one, its place there in stored order, `slot 2
+      of 3` (fu 779: `problemKey` keys a slot-fault by message); the Plans key's faulted flag; and the bench line, `miterSlotLine(b, s,
+      units, bandTypes)`, judged through `miterSlotFaults` on the stored part with the document's band types and noted ` — check:
+      <phrase>` as `mortiseLine` notes one, on Properties' Miter slots list, the cut list's slot line and the part diagram's slot note,
+      fu 787; a fault-free slot's line unchanged). **The other deciders see slots:** every Add-feature action and
       every edit that judges what it ADDS refuses when it ADDS a fault to any slot (`addedMiterSlotFaults`, `addedMortiseFaults`' pattern;
       the store's `slotRefusal`, gated on `hasMiterSlots`): adding or editing a rectangular cut, hole row, curve or profile, `addAngleCuts`,
       a round tenon add or edit, a rect tenon add, edit or grow, a mortise add or edit, Mortise to fit, banding, Bore leg sockets, Add
@@ -3276,7 +3279,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       change (inv 63: the slot is not subtracted and the spline not added; for one material that is exact). Lines (`miterSlotLines`;
       inv 16): the mouth outline on the miter face (a real wood edge), the four wall edges and the floor outline, a faulted slot's each
       clipped to the stock (no line in air); the viewport draws them in the edge set (X-ray shows them); drawings take them through
-      `holeDrawingSegments` / `miterSlotDrawingSegments` (tagged by slot id; occluders the slot-free bodies, so a clean slot's walls and
+      `miterSlotDrawingSegments` alone (tagged by slot id; `holeDrawingSegments` stays the holes' alone; occluders the slot-free bodies, so a clean slot's walls and
       floor are always hidden, inv 47). Section caps subtract the prism (inv 51; `capGeometryKey` appends `miterSlotSignature`, '' for a
       slot-free part). Snaps: the mouth's corners and its centre, never the floor (a faulted slot's clipped mouth ends, its centre only on
       the stock). Caches whose inputs a slot changes but whose keys do not read it append `miterSlotSignature` (`sectionCaps`' local
@@ -3294,7 +3297,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       Hardware (one row per EXACT (material, long, width, short), numbered after the last part row, `N × <long> × <width> × <short>,
       <material>, grain across the joint`); each slotted part's line prints its slots (`miterSlotLine`, `slotRowSignature` appended to
       `rowKey` only when the part has one: the multiset by `MITER_SLOT_FIELDS`, ids ignored). Buying buys every spline: by the piece
-      packed with its material's parts; board-foot and sheet modes on their own line per thickness (`<material> — <t> splines`).
+      packed with its material's parts, NEVER glued up from strips (`isSplinePiece` skips the glue-up path: a spline is one piece of
+      cross-grain stock); board-foot and sheet modes on their own line per thickness (`<material> — <t> splines`).
       Never in `groups`, never weighed. The part diagram lists slots as HTML notes (inv 19); the Plans key keys each slot
       (`featureTag(id, 'slot', …)`, `Spline slot <long> × <kerf>, <depth> deep`, true edge-on to its miter face); the joint callouts'
       `Spline` tag is deferred.
@@ -3314,11 +3318,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (2 mm) of wall to the thickness faces, rounded DOWN to the lattice (1/16", 1 mm); then TWO stops, **PHYSICAL per corner**:
       `stops[0]` at a frame-type corner's LONG POINT (the outside; a scarf: `a`'s long point), on a case-type corner at the run end
       LOWER along the world axis the run is nearest; `stops[1]` at the other end; each Auto the larger of the two parts' least clear stop
-      plus 1/8" (3 mm), rounded UP; then `long = (run − stop0 − stop1) / (2N − 1)` **SNAPPED DOWN to the lattice** (so equal corners write
+      plus 1/8" (3 mm), rounded UP. **The least clear stop clears the stock faces, every other angle cut AND every rectangular cut
+      region (SM-R14: a rabbet at a frame's inside back edge)**: a region the slot run's box would touch (`stockChecks`' regions, what
+      the decider's `meets` reads) is one more closed-form limit along u — the least stop putting every prism corner at that end past
+      the region's far side on ONE dimension u moves along (linear; the end's corners bind), at the run end that clears it with the
+      smaller stop — over BOTH parts; never a search over the decider. A region no end clears within the run, or whose stop leaves no
+      slot, refuses naming its part (`splineCutInTheWay`). A planned slot that `meets` something toward ONE end of its run (its two
+      halves judged by the decider, a diagnosis, not a search) names the stop to raise (`splineMeetsAt`: `raise the stop at the long
+      point` / `at the other end`); else the plain fault sentence; then `long = (run − stop0 − stop1) / (2N − 1)` **SNAPPED DOWN to the lattice** (so equal corners write
       bitwise-equal slots and give ONE Splines row; inv 18 forbids fuzzy grouping), slot k placed from the `stops[0]` end at its stop
       plus `2k·long` (never a running sum, inv 25), the remainder joining `stops[1]`; centred across the shared face's v. Write-back
       through `writeBackParts` with `keepWorld` (inv 46), so every Definition copy and Shape user follows. The success note:
-      `Splined N corners, M slots each`. **Properties' Miter slots list is read-only with Remove** (`removeMiterSlot`, C6: editing one
+      `Splined N corners, M slots each`, from the counts the store's `splineMiters` returns (the panel never plans twice). **Properties' Miter slots list is read-only with Remove** (`removeMiterSlot`, C6: editing one
       side would break the pair silently; one undo entry, never refused, nothing while exploded or gesturing; the last removed drops the
       key). No re-plan in v1: a resize or angle edit keeps the slots' numbers and a caused fault is KEPT and noted.
     - **Every other reader:** load (`validateMiterSlots`: DROPPED, never clamped, when not an object, an unknown `end`/`stationFrom`/

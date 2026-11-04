@@ -402,3 +402,15 @@ user's approval.** Each line says what was decided, why, and what it costs if wr
   moved to `angleCuts.ts` (re-exported by `roundTenons.ts`) and the mortise hull math to `hulls.ts`, so `miterSlots.ts` needs no cycle.
   *Cost if wrong:* names only.
 
+- **SM-R14 (final review fix wave): Auto's stops also clear RECTANGULAR CUT REGIONS** (§7.2's "clear of their stock faces" widened: on
+  a 4-part 3/4" frame rabbeted 3/8" × 3/8" at the inside back edge, the commonest picture frame, Auto refused "would run into another
+  cut…"). (a) A region the slot run's box would touch (`stockChecks`' regions, the ones the decider's `meets` reads) is one more
+  closed-form limit along u: the least stop putting every prism corner at that end past the region's far side on one dimension u moves
+  along (linear in the stop; still never a search over the decider), taken at the run end that clears it with the smaller stop and over
+  BOTH parts, as the other limits are; then the allowance and the rounding as before. On the rabbeted frame: 11/16" at the inside
+  (`(3/8)·√2 + 1/8` up to 1/16"), 1/2" at the long point. A region no end clears within the run, or whose stop leaves no slot, refuses
+  naming its part (`A cut in <part> sits where the spline slots would go, and no stop clears it — move or remove the cut first.`).
+  (b) A planned slot that `meets` something toward one end of its run (its two halves judged by the decider: a diagnosis of the planned
+  slot, not a search) says which stop to raise (`… would run into another cut, hole or joint — raise the stop at the long point.` /
+  `… at the other end.`); else §7.3's sentence. Copy drafts, to the copy review (fu 777). *Cost if wrong:* Auto's stops longer than the
+  user wanted on cut parts (typed stops still override).
