@@ -22,7 +22,7 @@ import { leanMap } from './lean';
 import { tiltedHole } from './holes';
 import { builtRectTenons, rectTenonCorners } from './rectTenons';
 import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
-import { cutMouthT, stockChecks } from './holeFaults';
+import { cutEntry, cutMouthT, stockChecks } from './holeFaults';
 import { grownRegion, inRegionClosed, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
 import { keyPrism, miterKeyLineSet, miterKeysOf } from './miterKeys';
@@ -233,7 +233,11 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     const ends = h.through ? [0, h.depth] : [0];
     for (const t of ends) {
       const c = [...h.centre];
-      if (t !== 0 && tiltedHole(h)) for (let i = 0; i < 3; i += 1) c[i] = h.centre[i]! + h.reach * h.bit[i]!;
+      // A TILTED bore entering through its end miter (dowelled miters spec §5): the mouth centre on the plane, `run` (axial)
+      // along the bit; a square entering bore's run is along its axis, the line below, as before.
+      const te = t === 0 && tiltedHole(h) ? cutEntry(board, h) : null;
+      if (te) for (let i = 0; i < 3; i += 1) c[i] = h.centre[i]! + te.run * h.bit[i]!;
+      else if (t !== 0 && tiltedHole(h)) for (let i = 0; i < 3; i += 1) c[i] = h.centre[i]! + h.reach * h.bit[i]!;
       else c[DIMENSION_ORDER.indexOf(h.axis)] += h.dir * (t + (t === 0 ? cutMouthT(board, h) : 0));
       const at = placed(board, { length: c[0]!, width: c[1]!, thickness: c[2]! });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'face-center', at, owner });

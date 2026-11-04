@@ -1,10 +1,10 @@
 import type { Board, CutFrom, Dimension, HoleRow } from './types';
 import { formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
 import { faceName } from './angleText';
-import { acrossOf, holeInstances } from './holes';
+import { acrossOf } from './holes';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { curveKindWord } from './curves';
-import { cutEntry, holeFaults, type FaultCurve, type HoleFault } from './holeFaults';
+import { entryWoodDepth, holeFaults, type FaultCurve, type HoleFault } from './holeFaults';
 import type { ProfileKind } from './profiles';
 
 /** "end" for the length, "side" for width and thickness: THE one home of the word (the Properties labels read it too). */
@@ -182,15 +182,13 @@ export function holeTiltReadout(r: HoleRow): string | null {
 }
 
 /**
- * A single-hole row's in-wood depth when its bore enters through an end cut's face (aprons spec §3.4): the stored depth
- * less the waste run (`cutEntry`). Undefined for every other row, so its line is byte for byte as before. Only a
- * single-hole row's bore enters (`cutEntry`); a row of several through an end cut stays off-flat, its line noted.
+ * A single-hole row's in-wood depth when its bore enters through an end cut's face (aprons spec §3.4): from the cut face
+ * along the bit (`entryWoodDepth`, the ONE formula; a tilted bore's, dowelled miters spec §5). Undefined for every other
+ * row, so its line is byte for byte as before. Only a single-hole row's bore enters (`cutEntry`); a row of several through
+ * an end cut stays off-flat, its line noted.
  */
 export function entryInWood(board: Board, r: HoleRow): number | undefined {
-  if (r.count !== 1 || r.depth === 'through' || r.face !== 'length') return undefined;
-  // holeFaults judges `r` whether or not `board.holes` holds it; so does this (cutEntry finds the row on the board).
-  const e = cutEntry({ ...board, holes: [...board.holes.filter((x) => x.id !== r.id), r] }, holeInstances(board, r)[0]!);
-  return e ? r.depth - e.run : undefined;
+  return entryWoodDepth(board, r);
 }
 
 function holeLineBase(r: HoleRow, units: Units, inWood?: number): string {

@@ -5,7 +5,7 @@ import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camPartners } from './camBolt';
-import { HOLE_EPS, holeEnvelope, holeInstances, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type Hole } from './holes';
+import { HOLE_EPS, holeBottom, holeEnvelope, holeInstances, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -330,8 +330,14 @@ function woodOffFlat({ regions, planes }: Pick<StockChecks, 'regions' | 'planes'
 export const cutMouthT = (board: Board, h: Hole): number => cutEntry(board, h)?.run ?? 0;
 
 /** A board-local point slid ALONG the bore's axis onto the cut's plane: the one move that takes a mouth-ring point (or a
- *  wall generator's start) from the stock end to the cut face. */
+ *  wall generator's start) from the stock end to the cut face. A TILTED bore's slides along its BIT (dowelled miters spec
+ *  §5): `q = p + s·bit`, `s = −(n·p + d)/(n·bit)`, so a point on the cylinder stays on it. The square branch keeps
+ *  `q[a] += dir·s` byte for byte (G4). */
 export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
+  if (tiltedHole(h)) {
+    const s = -(e.n[0] * p[0]! + e.n[1] * p[1]! + e.n[2] * p[2]! + e.d) / (e.n[0] * h.bit[0] + e.n[1] * h.bit[1] + e.n[2] * h.bit[2]);
+    return [p[0]! + s * h.bit[0], p[1]! + s * h.bit[1], p[2]! + s * h.bit[2]];
+  }
   const a = idx(h.axis);
   const s = -(e.n[0] * p[0]! + e.n[1] * p[1]! + e.n[2] * p[2]! + e.d) / (h.dir * e.n[a]!);
   const q: V3 = [p[0]!, p[1]!, p[2]!];
@@ -339,12 +345,29 @@ export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
   return q;
 }
 
-/** A hole's rim segments for the edge lines (`holeRims`), the entering bore's mouth ring on the cut plane. */
+/** A hole's rim segments for the edge lines (`holeRims`), the entering bore's mouth ring on the cut plane. A TILTED
+ *  entering bore's far loop is its bottom disc square to the bit (`holeBottom`, as `holeRims`): an entering bore is blind. */
 export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
   const e = cutEntry(board, h);
   if (!e) return holeRims(h);
   const loop = (r: V3[]) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]);
-  return [...loop(holeRing(h, 0).map((p) => slideToCut(e, h, p))), ...loop(holeRing(h, h.depth))];
+  return [...loop(holeRing(h, 0).map((p) => slideToCut(e, h, p))), ...loop(tiltedHole(h) ? holeBottom(h) : holeRing(h, h.depth))];
+}
+
+/**
+ * A single-hole row's depth IN THE WOOD when its bore enters through an end cut's face (aprons spec §3.4; dowelled miters
+ * spec §5): measured from the cut face along the bit, `(reach − run)·‖bit‖` (both axial). A square bore's bit is unit and
+ * its reach its depth, so its value is `depth − run`, computed as exactly that (G4: byte for byte as before). Undefined
+ * for every other row. The ONE formula: the bench line (`holeText` `entryInWood`) and Add apron (`aprons.ts`) read it.
+ * `r` is judged whether or not `board.holes` holds it, as holeFaults judges it (cutEntry finds the row on the board).
+ */
+export function entryWoodDepth(board: Board, r: HoleRow): number | undefined {
+  if (r.count !== 1 || r.depth === 'through' || r.face !== 'length') return undefined;
+  const h = holeInstances(board, r)[0]!;
+  const e = cutEntry({ ...board, holes: [...board.holes.filter((x) => x.id !== r.id), r] }, h);
+  if (!e) return undefined;
+  if (!tiltedHole(h)) return r.depth - e.run;
+  return (h.reach - e.run) * Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
 }
 
 /** breaks-out: the face edge the circle runs past (tangent allowed), or null. A curve's waste is `intoCurve`, the same fault kind. */
