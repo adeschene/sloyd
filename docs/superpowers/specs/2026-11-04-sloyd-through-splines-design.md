@@ -418,3 +418,7 @@ Each line says what was decided, why, and what it costs if wrong. Inv 68 (`docs/
   custom material would otherwise be submitted as a stale id). *Cost if wrong:* none.
 - **Kept by decision, no ruling needed:** the spline's flat shade (C5; by eye 2026-11-04); the cap fill stays fu 773's (C12). Closed
   by this round: fu 767 and fu 770 (all but the glue clearance, fu 788). Residue: fu 788–800.
+- **TS-R16 (copy review fu 789; the user's approval 2026-11-04, items A–E): the wording.** Properties' through row is the bench line
+  (it names the end; two through slots on one part read apart); the bench line drops the part name, as the stopped line does; the
+  refusals end `set Slots to Stopped`; a through slot meeting a curve or a box joint names it (`curve`, `box joint`), never `a cut`;
+  the material select reads `Spline material`. Strings in `splineText.ts`, and the kind split in `splines.ts` `throughMeetsKind`.

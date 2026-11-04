@@ -13,12 +13,12 @@ const part = (s: MiterSlot[]): Board => ({ id: 'P', name: 'Rail', length: 10, wi
 
 describe('through slot words', () => {
   it('the bench line', () => {
-    expect(miterSlotLine(part([]), through, IMPERIAL)).toBe(`Through spline slot 1/8", 3/8" deep, in the miter at Rail's length max end${CHECK}`);
+    expect(miterSlotLine(part([]), through, IMPERIAL)).toBe(`Through spline slot 1/8", 3/8" deep, in the miter at the length max end${CHECK}`);
   });
   it('the Plans key', () => { expect(miterSlotKeyText(through, IMPERIAL)).toBe('Through spline slot 1/8", 3/8" deep'); });
   it('Properties, with and without a picked material', () => {
-    expect(miterSlotPropertiesLine(part([]), through, IMPERIAL, undefined, undefined)).toBe(`Through slot 1/8", 3/8" deep${CHECK}`);
-    expect(miterSlotPropertiesLine(part([]), { ...through, material: 'walnut' }, IMPERIAL, undefined, 'Walnut')).toBe(`Through slot 1/8", 3/8" deep, Walnut spline${CHECK}`);
+    expect(miterSlotPropertiesLine(part([]), through, IMPERIAL, undefined, undefined)).toBe(`Through spline slot 1/8", 3/8" deep, in the miter at the length max end${CHECK}`);
+    expect(miterSlotPropertiesLine(part([]), { ...through, material: 'walnut' }, IMPERIAL, undefined, 'Walnut')).toBe(`Through spline slot 1/8", 3/8" deep, in the miter at the length max end, Walnut spline${CHECK}`);
   });
   it('Properties: a stopped slot is unchanged without a material, and names one with it', () => {
     expect(miterSlotPropertiesLine(part([]), stopped, IMPERIAL, undefined, undefined)).toBe(miterSlotLine(part([]), stopped, IMPERIAL));

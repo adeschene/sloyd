@@ -192,7 +192,7 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     open(frame(), FRAME);
     const fn = spy();
     await user.selectOptions(screen.getByLabelText('Slots'), 'Through');
-    await user.selectOptions(screen.getByLabelText('Spline'), 'Walnut');
+    await user.selectOptions(screen.getByLabelText('Spline material'), 'Walnut');
     await user.click(button());
     expect(fn).toHaveBeenCalledWith(FRAME, expect.objectContaining({ through: true, material: 'walnut' }));
     expect(screen.getByText('Splined 4 corners with through splines')).toBeTruthy();
@@ -201,7 +201,7 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
     const fn = spy();
-    const opts = Array.from((screen.getByLabelText('Spline') as HTMLSelectElement).options).map((o) => o.text);
+    const opts = Array.from((screen.getByLabelText('Spline material') as HTMLSelectElement).options).map((o) => o.text);
     expect(opts[0]).toBe('Same as the part');
     expect(opts).toContain('Walnut');
     await user.click(button());
@@ -214,7 +214,7 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     doc.boards = [...doc.boards, { ...frameParts()[0]!, id: 'X', name: 'Spare', position: [40, 0, 0], material: ash.id }];
     open(doc, FRAME);
     const fn = spy();
-    const select = () => screen.getByLabelText('Spline') as HTMLSelectElement;
+    const select = () => screen.getByLabelText('Spline material') as HTMLSelectElement;
     await user.selectOptions(select(), 'Ash');
     expect(select().value).toBe(ash.id);
     // The spare is Ash's only user: re-materialled, the material is pruned from the document (inv 49) and leaves the select.
@@ -230,6 +230,6 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     s().replaceDocument(doc);
     s().selectBoard('L');
     render(<Properties />);
-    expect(screen.getByText('Through slot 1/8", 3/8" deep, Walnut spline')).toBeTruthy();
+    expect(screen.getByText(/^Through spline slot 1\/8", 3\/8" deep, in the miter at the length (min|max) end, Walnut spline$/)).toBeTruthy();
   });
 });
