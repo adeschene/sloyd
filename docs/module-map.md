@@ -455,8 +455,8 @@ src/
 │   │                     slot-free); miterSlots.test.ts, miterSlots.frame / .mirror / .lines tests, treeEdit.miterSlots.test.ts, store.miterSlots.test.ts
 │   ├── miterSlotFaults.ts THE miter slot fault decider (inv 68), apart from miterSlots.ts (it reads mortises, holes and the joint zones,
 │   │                     which reach frames.ts, which imports miterSlots.ts): miterSlotFaults (CONSERVATIVE, every plane at HOLE_EPS: size, no-miter, off-face,
-│   │                     breaks-out — a floor corner on a box face included —, meets — hulls against bores, mortise pieces and other slots; the prism's box
-│   │                     against cut regions, joint zones, curves, profiles and bands), addedMiterSlotFaults (THE edit rule: a fault kind the before-self lacked;
+│   │                     breaks-out — a floor corner on a box face included (floorBreaksBox; a THROUGH slot's on a width face exempt) —, meets — hulls against bores, mortise pieces and other slots; the prism's box
+│   │                     against cut regions (waived for a through slot unless no mouth is left in wood: mouthAreaLeft), joint zones, curves, profiles and bands), addedMiterSlotFaults (THE edit rule: a fault kind the before-self lacked;
 │   │                     the store's slotRefusal), miterSlotInStock (the drawing's clean test), throughSlotPieces (a slot's wood as ConvexPieces: the prism minus
 │   │                     stockChecks' regions for a through slot, here because stockChecks reaches miterSlots.ts: a cycle there); miterSlots.faults.test.ts, miterSlots.through.test.ts
 │   ├── splines.ts        THE spline joint and Spline the miters (splined miters §6–§7, invs 38, 39 (d), 68), numbers only (no → units edge):

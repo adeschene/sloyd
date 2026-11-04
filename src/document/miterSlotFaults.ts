@@ -58,8 +58,48 @@ function bandsMeet(b: Board, s: MiterSlot, box: Region, bandTypes: readonly Band
     || bandRegions(b, bandTypes).some(({ region }) => region !== null && boxTouches(box, region));
 }
 
-// TODO(through-splines Task 4): reads the stopped run; a through slot is handled by its own decider.
-const finiteSlot = (s: MiterSlot) => [s.station, s.long, s.inset, s.short, s.depth].every(Number.isFinite);
+/** Every number of the slot finite: a through slot's three (it stores no run), a stopped slot's five. */
+const finiteSlot = (s: MiterSlot) => (isThroughSlot(s) ? [s.inset, s.short, s.depth] : [s.station, s.long, s.inset, s.short, s.depth]).every(Number.isFinite);
+
+/**
+ * A FLOOR corner breaks the stock box (`breaks-out`'s box terms, spec §4; SM-R3): outside the box (tangent allowed, `HOLE_EPS`),
+ * or ON or past a box face (zero skin breaks through, holes' `tooDeep`). ONE exemption, for a THROUGH slot only (through splines
+ * spec §4): its width coordinate within `HOLE_EPS` of 0 or `b.width` is not zero skin, because the slot exits there by
+ * definition. The exemption skips that ONE clause, never the corner: zero skin on a length or thickness face still breaks out,
+ * and a corner more than `HOLE_EPS` past a width face is outside. Not a widening of inv 67's haunch exemption.
+ */
+export function floorBreaksBox(b: Board, p: V3, through: boolean): boolean {
+  return DIMENSION_ORDER.some((d, i) => {
+    if (p[i]! < -EPS || p[i]! > b[d] + EPS) return true;
+    if (through && d === 'width' && (Math.abs(p[i]!) <= EPS || Math.abs(p[i]! - b.width) <= EPS)) return false;
+    return p[i]! <= EPS || p[i]! >= b[d] - EPS;
+  });
+}
+
+/**
+ * The mouth area a through slot keeps in wood (spec §4a's whole-mouth rule), closed form: the pieces (`throughSlotPieces`) are
+ * disjoint convex pieces whose union is the prism minus the regions, so the mouth left is the sum over the pieces of each one's
+ * face ON the mouth plane (`n·x = n·mouth[0]`, its vertices within `HOLE_EPS`), each a convex polygon in the face's (u, v),
+ * shoelaced about its centroid. A piece touching the plane at an edge or a vertex adds nothing.
+ */
+function mouthAreaLeft(pieces: readonly ConvexPiece[], f: { u: V3; v: V3; n: V3 }, m0: V3): number {
+  const level = dot(f.n, m0);
+  let area = 0;
+  for (const piece of pieces) {
+    const on = piece.verts.filter((x) => Math.abs(dot(f.n, x) - level) <= EPS)
+      .map((x): [number, number] => [dot(f.u, x) - dot(f.u, m0), dot(f.v, x) - dot(f.v, m0)]);
+    if (on.length < 3) continue;
+    const c = [on.reduce((a, q) => a + q[0], 0) / on.length, on.reduce((a, q) => a + q[1], 0) / on.length];
+    const ring = on.sort((x, y) => Math.atan2(x[1] - c[1]!, x[0] - c[0]!) - Math.atan2(y[1] - c[1]!, y[0] - c[0]!));
+    let twice = 0;
+    for (let i = 0; i < ring.length; i += 1) {
+      const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
+      twice += (p[0] - c[0]!) * (q[1] - c[1]!) - (q[0] - c[0]!) * (p[1] - c[1]!);
+    }
+    area += Math.abs(twice) / 2;
+  }
+  return area;
+}
 
 /**
  * THE miter slot fault decider (spec §4), CONSERVATIVE (may over-report, never under-report), never sampled; faults in the
@@ -77,14 +117,20 @@ const finiteSlot = (s: MiterSlot) => [s.station, s.long, s.inset, s.short, s.dep
  *   (`mortiseHulls`) or another slot's hull (`hullsMeet`, touching included); or the WHOLE prism's box touches a rectangular
  *   cut region (`stockChecks`), a dovetail or finger zone, a round or rect tenon's zone (`tenonZone`), a curve or profile
  *   (`featureMeetsBox`) or a band (`bandsMeet`).
+ * A THROUGH slot (through splines spec §4, §4a; a stopped slot is judged exactly as above): `size` and `off-face` read no run
+ * (it stores none: its u run is the face by construction); `breaks-out` exempts a floor corner ON a width face, the ONE
+ * exemption (`floorBreaksBox`); `meets` waives rectangular cut regions (the kerf opens into a rabbet) but is a fault when they
+ * leave no mouth in wood (`mouthAreaLeft` of `throughSlotPieces` at most `HOLE_EPS · (U + short)`; a slot with a `size` fault is
+ * not judged so, its prism being empty or meaningless).
  */
 export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly BandType[]): MiterSlotFault[] {
   const out: MiterSlotFault[] = [];
   const positive = (x: number) => Number.isFinite(x) && x > 0;
   const nonNegative = (x: number) => Number.isFinite(x) && x >= 0;
-  // TODO(through-splines Task 4): a through slot has no stored run; its faults are its own.
-  const run = stoppedRun(s);
-  if (!positive(run.long) || !positive(s.short) || !positive(s.depth) || !nonNegative(run.station) || !nonNegative(s.inset)) out.push('size');
+  const through = isThroughSlot(s);
+  // A through slot stores no run (its u run is the face by construction); a stopped slot's is judged as chunk 1's.
+  const run = through ? null : stoppedRun(s);
+  if ((run && (!positive(run.long) || !nonNegative(run.station))) || !positive(s.short) || !positive(s.depth) || !nonNegative(s.inset)) out.push('size');
   if (!finiteSlot(s)) return out;
   const miter = slotMiter(b, s.end);
   const face = slotFace(b, s.end);
@@ -101,14 +147,13 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
   // rounding, −1.8e-15 measured), so a strict test there would fault the planner's own output.
   const below = (p: V3, q: { n: V3; d: number }) => dot(q.n, p) + q.d < -EPS;
 
-  const offFace = run.station + run.long > face.U + EPS || s.inset + s.short > face.V + EPS
+  const offFace = (run !== null && run.station + run.long > face.U + EPS) || s.inset + s.short > face.V + EPS
     || others.some((q) => prism.mouth.some((p) => below(p, q)));
   if (offFace) out.push('off-face');
 
   const corners = [...prism.mouth, ...prism.floor];
   const outside = (p: V3) => DIMENSION_ORDER.some((d, i) => p[i]! < -EPS || p[i]! > b[d] + EPS);
-  const zeroSkin = (p: V3) => DIMENSION_ORDER.some((d, i) => p[i]! <= EPS || p[i]! >= b[d] - EPS);
-  const breaks = corners.some(outside) || prism.floor.some(zeroSkin)
+  const breaks = corners.some(outside) || prism.floor.some((p) => floorBreaksBox(b, p, through))
     || others.some((q) => corners.some((p) => below(p, q)))
     || own.some((q) => corners.some((p) => below(p, q)));
   if (breaks) out.push('breaks-out');
@@ -121,14 +166,16 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
   ];
   const box = boxOf(corners);
   const { view, features } = shapedFeatures(b);
+  // A through slot waives rectangular cut regions (spec §4a: the kerf opens into a rabbet), unless they leave no mouth in wood.
   const zones = [
-    ...checks.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region),
+    ...(through ? [] : checks.regions), ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region),
     ...tenonsOf(b).map((t) => tenonZone(b, t)), ...rectTenonsOf(b).map((t) => tenonZone(b, t)),
   ];
   const meets = hulls.some((h) => hullsMeet(hull, h))
     || zones.some((r) => boxTouches(box, r))
     || features.some((x) => featureMeetsBox(view, x, box))
-    || bandsMeet(b, s, box, bandTypes);
+    || bandsMeet(b, s, box, bandTypes)
+    || (through && !out.includes('size') && mouthAreaLeft(throughSlotPieces(b, s), face, prism.mouth[0]) <= EPS * (face.U + s.short));
   if (meets) out.push('meets');
   return out;
 }
