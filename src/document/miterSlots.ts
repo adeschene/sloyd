@@ -1,8 +1,8 @@
-import type { AngleCut, Board, CutFrom, Dimension, MiterSlot } from './types';
+import type { AngleCut, Board, CutFrom, Dimension, MiterSlot, Region } from './types';
 import { depthAt, endCutOf, keptHalfSpace, miterFields, type V3 } from './angleCuts';
 import { at, clipSegment, cross, hullOf, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
 import { DIMENSION_ORDER } from './geometry';
-import type { Plane } from './holes';
+import { HOLE_EPS, type Plane } from './holes';
 
 /**
  * Every field of `MiterSlot` that decides "same slot": all but `id` (splined miters spec §3, invariant 40). A TABLE CHECKED
@@ -250,15 +250,43 @@ const NO_LINES: SlotLines = { mouth: [], walls: [], floor: [] };
  * its corners' own; a faulted one's are each clipped to the stock (the box and every angle cut's kept side), so a mouth run off
  * the face or a floor through a face draws no line in air; a segment wholly outside draws nothing. No usable miter: no lines.
  */
-export function miterSlotLines(b: Part, s: MiterSlot, clean: boolean): SlotLines {
+export function miterSlotLines(b: Part, s: MiterSlot, clean: boolean, regions: readonly Region[] = []): SlotLines {
   const p = slotPrism(b, s);
   if (!p) return NO_LINES;
   const loop = (q: readonly V3[]) => q.map((x, i) => [x, q[(i + 1) % q.length]!] as [V3, V3]);
   const raw: SlotLines = { mouth: loop(p.mouth), walls: p.mouth.map((x, i) => [x, p.floor[i]!] as [V3, V3]), floor: loop(p.floor) };
-  if (clean) return raw;
+  // A THROUGH slot opens into a rectangular cut (through splines spec §4a): a line there is in air (inv 16), so every segment
+  // loses the stretch inside each region box. A stopped slot never reads `regions` (byte for byte as before).
+  const open = isThroughSlot(s) && regions.length > 0 ? regions : [];
+  const minusRegions = (segs: [V3, V3][]) => (open.length === 0 ? segs : segs.flatMap((seg) => open.reduce<[V3, V3][]>((acc, r) => acc.flatMap(([A, E]) => segmentMinusBox(A, E, r)), [seg])));
+  if (clean) return open.length === 0 ? raw : { mouth: minusRegions(raw.mouth), walls: minusRegions(raw.walls), floor: minusRegions(raw.floor) };
   const planes = slotStockPlanes(b);
-  const clip = (segs: [V3, V3][]) => segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; });
+  const clip = (segs: [V3, V3][]) => minusRegions(segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; }));
   return { mouth: clip(raw.mouth), walls: clip(raw.walls), floor: clip(raw.floor) };
+}
+
+/** A segment minus a box's OPEN interior (a segment lying on the box's boundary stays: it is a wood edge): zero, one or two
+ *  segments. Slab clipping on the box shrunk by `HOLE_EPS`; a stretch shorter than `HOLE_EPS` is dropped. */
+function segmentMinusBox(A: V3, E: V3, r: Region): [V3, V3][] {
+  let t0 = 0, t1 = 1;
+  for (let i = 0; i < 3; i += 1) {
+    const [lo, hi] = r[DIMENSION_ORDER[i]!];
+    const a = A[i]!, d = E[i]! - a;
+    if (Math.abs(d) <= 1e-15) {
+      if (a <= lo + HOLE_EPS || a >= hi - HOLE_EPS) return [[A, E]];
+      continue;
+    }
+    const ta = (lo + HOLE_EPS - a) / d, tb = (hi - HOLE_EPS - a) / d;
+    t0 = Math.max(t0, Math.min(ta, tb));
+    t1 = Math.min(t1, Math.max(ta, tb));
+  }
+  if (t1 - t0 <= 1e-12) return [[A, E]];
+  const at = (t: number): V3 => (t === 0 ? A : t === 1 ? E : [A[0] + t * (E[0] - A[0]), A[1] + t * (E[1] - A[1]), A[2] + t * (E[2] - A[2])]);
+  const len = Math.hypot(E[0] - A[0], E[1] - A[1], E[2] - A[2]);
+  const out: [V3, V3][] = [];
+  if (t0 * len > HOLE_EPS) out.push([A, at(t0)]);
+  if ((1 - t1) * len > HOLE_EPS) out.push([at(t1), E]);
+  return out;
 }
 
 /** A part's slots as a cache key's tail, exact, ids included (`miterSlotValues`), or '' for a slot-free part, so a key that

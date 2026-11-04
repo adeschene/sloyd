@@ -451,7 +451,7 @@ src/
 │   │                     dimension, re-sorted), MiterSlotFault (the kinds; the decider is miterSlotFaults.ts); the face and the prism: slotMiter (the usable end
 │   │                     miter: endCutOf's one miter, single slope, face 'length', miterFields non-null), slotFace (THE face frame: o, u, v, n, U × V; exact
 │   │                     orthogonality, u not normalised on a frame miter), slotPrism (mouth and floor; a THROUGH slot's mouth the whole face, its floor sheared along u onto the width faces), slotHull (its wall-edge axis floor[0] − mouth[0]), slotPlanes (sectionCaps' half-spaces, PRISM_EPS),
-│   │                     slotStockPlanes (private; duplicates mortises' stockPlanes, fu 785), miterSlotLines (mouth, walls, floor; a faulted slot's clipped to the stock), miterSlotSignature (a cache key's tail, ''
+│   │                     slotStockPlanes (private; duplicates mortises' stockPlanes, fu 785), miterSlotLines (mouth, walls, floor; a faulted slot's clipped to the stock; a THROUGH slot's also minus every rectangular region box, passed in by the caller, `stockChecks` being unimportable here), miterSlotSignature (a cache key's tail, ''
 │   │                     slot-free); miterSlots.test.ts, miterSlots.frame / .mirror / .lines tests, treeEdit.miterSlots.test.ts, store.miterSlots.test.ts
 │   ├── miterSlotFaults.ts THE miter slot fault decider (inv 68), apart from miterSlots.ts (it reads mortises, holes and the joint zones,
 │   │                     which reach frames.ts, which imports miterSlots.ts): miterSlotFaults (CONSERVATIVE, every plane at HOLE_EPS: size, no-miter, off-face,

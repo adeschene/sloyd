@@ -300,7 +300,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     // Each miter slot's lines (splined miters spec §5, inv 16): its mouth on the miter face, its walls and its floor, so X-ray
     // shows its depth; a faulted one's clipped to the stock (`miterSlotLines`), as a faulted mortise's. A slot-free part: none.
     for (const s of miterSlotsOf(board)) {
-      const l = miterSlotLines(board, s, miterSlotInStock(board, s, bandTypes));
+      const l = miterSlotLines(board, s, miterSlotInStock(board, s, bandTypes), stockChecks(board).regions);
       for (const [a, b] of [...l.mouth, ...l.walls, ...l.floor]) {
         rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
       }
