@@ -558,7 +558,7 @@ changes.
     its ONE fault decider (CONSERVATIVE, every plane at `HOLE_EPS`), `splines.ts` `splineJoints` the ONE recogniser and `splinePlan` the ONE planner.**
     Slot-free is byte for byte as before (no key, never `[]` or `undefined`). Hole-like; every number ON the miter face. **Written only through
     `withMiterSlots`** (C13 form and order; readers compare in order). Authoring refuses ANY fault, an edit one it ADDS; an angle edit, a resize or a
-    band type's thickness KEEPS a caused fault, noted (checks, Properties, cut list, diagram: `miterSlotLine`'s `— check:`); a faulted slot draws clipped and joins nothing. Joint: both fault-free, faces coincident, mouths
+    band type's thickness KEEPS a caused fault, noted (checks, Properties, cut list, diagram: `miterSlotLine`'s `— check:`); a faulted slot draws clipped and joins nothing; X-ray draws the selected part's feature lines on top (SM-R16). Joint: both fault-free, faces coincident, mouths
     equal as sets within `TOUCH` both ways; one pair joins; never by proximity. The spline is DERIVED (cut list, Buying), never stored or weighed.
     Planner: refusals before `edit()`, ONE undo entry, stops PHYSICAL, Auto stops clear stock faces, angle cuts AND rect cut regions (SM-R14),
     `long` snapped DOWN, output ASSERTED. Joinery, Repair, a joined Refine,
@@ -569,7 +569,7 @@ changes.
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 13545 tests (2 todo) across 373 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 13557 tests (2 todo) across 374 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

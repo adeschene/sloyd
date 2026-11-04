@@ -3278,7 +3278,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Geometry is hole-like** (invs 48, 50): `boardBodies` stays slot-free and convex, so contact, overlap, footprint and weight do not
       change (inv 63: the slot is not subtracted and the spline not added; for one material that is exact). Lines (`miterSlotLines`;
       inv 16): the mouth outline on the miter face (a real wood edge), the four wall edges and the floor outline, a faulted slot's each
-      clipped to the stock (no line in air); the viewport draws them in the edge set (X-ray shows them); drawings take them through
+      clipped to the stock (no line in air); the viewport draws them with the hole rims and mortise lines in BoardMesh's `featureLines`
+      (split from the body edges, same segments), and in X-ray the SELECTED part's feature lines draw on top, its body edges still
+      depth-tested (SM-R16); a selected part's lines take `selectedEdgeColor`, by contrast with the wood (SM-R15); drawings take them through
       `miterSlotDrawingSegments` alone (tagged by slot id; `holeDrawingSegments` stays the holes' alone; occluders the slot-free bodies, so a clean slot's walls and
       floor are always hidden, inv 47). Section caps subtract the prism (inv 51; `capGeometryKey` appends `miterSlotSignature`, '' for a
       slot-free part). Snaps: the mouth's corners and its centre, never the floor (a faulted slot's clipped mouth ends, its centre only on

@@ -414,3 +414,16 @@ user's approval.** Each line says what was decided, why, and what it costs if wr
   slot, not a search) says which stop to raise (`… would run into another cut, hole or joint — raise the stop at the long point.` /
   `… at the other end.`); else §7.3's sentence. Copy drafts, to the copy review (fu 777). *Cost if wrong:* Auto's stops longer than the
   user wanted on cut parts (typed stops still override).
+
+- **SM-R15 (Task 12; the user's ruling 2026-11-04, browser checks 3 and 4): a selected part's LINE colour is chosen by contrast.**
+  The selected line was `#c8955a` on every part, nearly lit pine, so every line on a selected light part's faces (hole rims, mortise
+  mouths, miter slots) vanished. `edgeContrast.ts` `selectedEdgeColor(color)` takes whichever of `#4a3520` (dark) and `#c8955a` (light)
+  has the higher WCAG contrast ratio against the part's colour (a tie: dark); every built-in wood takes the dark line but walnut
+  (pine 6.18 : 1.42, oak 4.60 : 1.06, MDF 4.19 : 1.04, cherry 2.15 : 2.02 — close). The emissive glow keeps `#c8955a`. *Cost if
+  wrong:* the selected outline reads darker than before on light woods (the user judges by eye).
+- **SM-R16 (Task 12; the user's ruling 2026-11-04, "Feature lines on top"): in X-ray only, the SELECTED part's FEATURE lines (hole
+  rims, mortise mouth/step/exit, miter slot mouth/walls/floor) draw on top** — no depth test, after everything faded — in the selected
+  line colour; its body edges and glue lines stay depth-tested (a live preview with every line on top also showed the hidden back
+  edges). BoardMesh splits its one edge geometry into `edges` and `featureLines` (one build; the same segments, inv 16); outside X-ray
+  the feature lines take exactly the edges' material. View state only (invs 43, 47); a section still clips them (inv 51). *Cost if
+  wrong:* a selected part's hidden feature lines (a far rim, a buried slot) show through in X-ray, which is the point.

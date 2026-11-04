@@ -1049,7 +1049,8 @@ src/
 │                     grainTiling's drawsAsBox (THE BoxGeometry-or-bodyMesh routing: a box no hole reaches,
 │                     on a part WITHOUT curves), bodyMesh's radial normals on chord faces and curvedPart (seams dropped, welded,
 │                     conformed); conform.ts (insertOnEdges, centroidFan, welder, CONFORM_EPS 1e-7); capOutline.ts (CAP_DARKEN, EDGE_DARKEN, capOutlineColor: a cap's outline legible on
-│                     a dark cap; fu 347); capFill.ts (THE cap fan,
+│                     a dark cap; fu 347); edgeContrast.ts (SELECTED_EDGE_LIGHT/DARK, relativeLuminance, contrastRatio,
+│                     selectedEdgeColor: a selected part's line colour by WCAG contrast, SM-R15; edgeContrast.test.ts); capFill.ts (THE cap fan,
 │                     moved out of BoardMesh; conformed for a curved part); curvesPerf.test.ts (the guard),
 │                     curvesWatertight.test.ts (every directed edge matched), bodyMeshIdentity.test.ts (holed, uncurved: master's bytes)
 │                     mortises (inv 50, 67): grainTiling's mortisedFace (rings and mouths cut as holes, else the convex split), mortisesMesh
@@ -1322,6 +1323,13 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
   is a no-op); `selectable` is required so Move's commit click cannot select its target. A part's solid meshes and its
   section cap carry `userData.sloydPart` (`isPartMesh`), GuidePicker's occluders; the empty-solids ghost gets an explicit
   EMPTY `userData` (R3F skips an `undefined` prop and would leave a stale tag), so a line behind a ghost stays clickable.
+  Its lines are TWO geometries from ONE memo (one point build, split, never computed twice; the edge memo's dep list, `slotSig`
+  included, inv 15): `edges` (body edges and glue lines) and `featureLines` (hole rims, mortise mouth/step/exit, miter slot
+  mouth/walls/floor; null on a part with none). In X-ray (the `xray` prop, from Viewport) the SELECTED, unfaded part's feature lines draw
+  ON TOP (`depthTest={false}`, `XRAY_FEATURE_RENDER_ORDER` above `FADED_RENDER_ORDER`, still section-clipped); its body edges and glue
+  lines stay depth-tested, and outside X-ray `featureLines` takes exactly the edges' material (SM-R16). A selected part's LINE colour
+  (edges, feature lines, cap outline) is `edgeContrast.ts` `selectedEdgeColor(color)`, dark or light by WCAG contrast with the wood;
+  `SELECTED` stays the emissive glow only (SM-R15).
 - **`Viewport.tsx`**: the projection swap re-frames only once `controls.object === camera`,
   or it aims the new camera at the origin. A pending saved-view pose (`setCamera`) REPLACES that projection swap's re-frame
   (a swap a view restore caused must not re-frame over the saved pose); `up` is never written.

@@ -23,12 +23,13 @@ import { geometryBoard, shapedPart } from '../document/profiles';
 import { grainTexture } from './grainTexture';
 import { CLICK_DRAG_SLOP_PX, clickPairStartedWithDrag } from './pointer';
 import { NO_PLANES, SECTION_PLANES } from './sectionPlane';
+import { selectedEdgeColor } from './edgeContrast';
 
 /** Inches a section cap's outline sits in front of the cut plane, toward the viewer: above the depth precision at viewing distance
  *  (about 1.5e-3" at 50" with near 0.1), far below anything visible. */
 const CAP_LINE_LIFT = 0.01;
 
-/** Oak — the one live colour in the app. */
+/** Oak — the one live colour in the app: the selected part's EMISSIVE glow. Its lines take `selectedEdgeColor` (SM-R15). */
 const SELECTED = '#c8955a';
 
 /**
@@ -88,6 +89,12 @@ const FADED_OPACITY = 0.15;
 const FADED_EDGE_OPACITY = 0.3;
 const FADED_SATURATION = 0.15;
 const FADED_RENDER_ORDER = -1;
+/**
+ * X-ray's "feature lines on top" (SM-R16, the user's ruling 2026-11-04): the SELECTED part's feature lines draw with no depth test,
+ * after everything faded (FADED_RENDER_ORDER) and the grid (0), so a slot, rim or mortise buried in a joint shows. Below the shadow
+ * receiver (2), guides and axes (3) and the markers, which keep drawing over them.
+ */
+const XRAY_FEATURE_RENDER_ORDER = 1;
 
 interface Props {
   /** View-only exploded translation (plans-sheet spec §4.3); never written back (invariant 1). */
@@ -121,9 +128,11 @@ interface Props {
   bandTypes: readonly BandType[];
   /** The document's catalog: a solid band's colour is its own material's. */
   catalog: MaterialCatalog;
+  /** The store's X-ray (view state, inv 43/47): a selected part's feature lines draw on top (SM-R16). Viewport reads it. */
+  xray: boolean;
 }
 
-export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable, offset, color, section, bandTypes, catalog }: Props) {
+export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable, offset, color, section, bandTypes, catalog, xray }: Props) {
   // Geometry is derived from the document on every render — the mesh is never
   // the source of truth. Extents already account for rotation and posture,
   // so the mesh itself is axis-aligned and never carries a rotation.
@@ -149,6 +158,8 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     () => fadedColor.clone().multiplyScalar(EDGE_DARKEN),
     [fadedColor],
   );
+  // A selected part's LINES (edges, feature lines, cap outline): dark or light by contrast with the wood (SM-R15).
+  const selectedEdge = useMemo(() => selectedEdgeColor(color), [color]);
 
   // One geometry per solid — or, for a shaped part, one for all of them (chunk c2). Keyed on boardUVSignature — see its doc comment —
   // which now covers cuts, so adding a dado rebuilds these. extents stay in
@@ -260,9 +271,13 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   // what actually carries the part's shape; the translucent fill only makes it
   // pickable across its whole face rather than within a line's raycast
   // threshold.
-  const edges = useMemo(() => {
+  //
+  // TWO geometries from ONE build (SM-R16): `edges` (the body's edges and glue lines) and `featureLines` (hole rims, mortise
+  // mouth/step/exit, miter slot mouth/walls/floor), so X-ray can draw the selected part's feature lines on top while its body
+  // edges stay depth-tested. The same segments as before, only split (inv 16); null when the part has no feature lines.
+  const lines = useMemo(() => {
     if (geometries.placeholder) {
-      return new THREE.EdgesGeometry(geometries.items[0].geo);
+      return { edges: new THREE.EdgesGeometry(geometries.items[0].geo), featureLines: null };
     }
     const points = partGeometry(board).edges.flatMap(([a, b]) => [
       ...pointToLocalXYZ(board, a),
@@ -293,12 +308,17 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     // A solid band's glue lines (edge banding chunk 2, Q4/Q5), board-local points like the part's own edges; the same
     // material, so the section plane clips them too (inv 51). A band-free part adds nothing.
     const glue = glueLines(board, bandTypes).flatMap(({ a, b }) => [...pointToLocalXYZ(board, a), ...pointToLocalXYZ(board, b)]);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute([...points, ...rims, ...glue], 3));
-    return geo;
+    const edges = new THREE.BufferGeometry();
+    edges.setAttribute('position', new THREE.Float32BufferAttribute([...points, ...glue], 3));
+    let featureLines: THREE.BufferGeometry | null = null;
+    if (rims.length > 0) {
+      featureLines = new THREE.BufferGeometry();
+      featureLines.setAttribute('position', new THREE.Float32BufferAttribute(rims, 3));
+    }
+    return { edges, featureLines };
   }, [extents[0], extents[1], extents[2], boardUVSignature(board), geometries, bandSig, slotSig]);
 
-  useEffect(() => () => edges.dispose(), [edges]);
+  useEffect(() => () => { lines.edges.dispose(); lines.featureLines?.dispose(); }, [lines]);
 
   // One pair of handlers for the part's meshes AND its section cap, so a cap click selects exactly as a face does.
   const onClick = (e: ThreeEvent<MouseEvent>) => {
@@ -436,7 +456,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
           polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
       </mesh>
       <lineSegments geometry={cap.lineGeo}>
-        <lineBasicMaterial color={selected ? SELECTED : faded ? fadedEdgeColor : capOutline}
+        <lineBasicMaterial color={selected ? selectedEdge : faded ? fadedEdgeColor : capOutline}
           transparent opacity={faded ? FADED_EDGE_OPACITY : selected ? 1 : 0.8} />
       </lineSegments>
     </>
@@ -532,14 +552,32 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
 
       {/* THREE.Color cannot parse 8-digit hex — it warns and falls back — so
           the edge's softness lives on the material, not in the colour string. */}
-      <lineSegments geometry={edges}>
+      <lineSegments geometry={lines.edges}>
         <lineBasicMaterial
-          color={selected ? SELECTED : faded ? fadedEdgeColor : edgeColor}
+          color={selected ? selectedEdge : faded ? fadedEdgeColor : edgeColor}
           transparent
           opacity={faded ? FADED_EDGE_OPACITY : selected ? 1 : 0.8}
           clippingPlanes={clip}
         />
       </lineSegments>
+
+      {/* The feature lines (SM-R16): in X-ray, the SELECTED part's draw on top (no depth test, after everything faded), so a
+          slot buried in a joint shows; still clipped by a section (inv 51). Otherwise exactly the edges' material. */}
+      {lines.featureLines && (xray && selected && !faded ? (
+        // Keyed, so leaving X-ray remounts the plain line and no depthTest/renderOrder lingers on a reused object.
+        <lineSegments key="feature-top" geometry={lines.featureLines} renderOrder={XRAY_FEATURE_RENDER_ORDER}>
+          <lineBasicMaterial color={selectedEdge} transparent opacity={1} depthTest={false} clippingPlanes={clip} />
+        </lineSegments>
+      ) : (
+        <lineSegments key="feature" geometry={lines.featureLines}>
+          <lineBasicMaterial
+            color={selected ? selectedEdge : faded ? fadedEdgeColor : edgeColor}
+            transparent
+            opacity={faded ? FADED_EDGE_OPACITY : selected ? 1 : 0.8}
+            clippingPlanes={clip}
+          />
+        </lineSegments>
+      ))}
 
       {capNode && !leaned && (
         <group position={offset

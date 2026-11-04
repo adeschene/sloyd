@@ -5639,7 +5639,9 @@ done — `Board.miterSlots` (stopped slots square into each miter face, `miterSl
 inv 39 (d)'s fourth kind, inv 38's fourth exception), Spline the miters (one action, every mitered corner of the selection, Auto or typed
 count, kerf, depth and two stops), the Splines block in the cut list and Buying; inv 68; spec
 `2026-11-03-sloyd-splined-miters-design.md`. Still open, each its own number: through splines 767, keyed miters 768, dowelled miters 680
-(redefined), biscuits 769, and the rest of the residue 770–787.
+(redefined), biscuits 769, and the rest of the residue 770–787. Viewport visibility fixed 2026-11-04 (browser checks 3 and 4, the
+user's rulings): a selected part's lines are dark or light by contrast with the wood (SM-R15), and X-ray draws the selected part's
+feature lines on top (SM-R16).
 
 **277. Generate emitting tapers and miters.** `designToDocument` emits `angleCuts: []`. **Status:** closed 2026-10-14 — tapers
 (AI tapers chunk 2) and miters, bevels and chamfers (AI-angles chunk 2, merge `a4914f1`, deployed 2026-10-14): Generate and Refine write them in
