@@ -8177,7 +8177,7 @@ records. Inv 67 is new.
 - Copy review fu 789 the same day (`copy-review-789`, merge `8ff7fcac`): items A–E approved and merged; the deploy was stopped by the
   session's permission check (a production deploy the user had not asked for that turn) and awaits the user.
 
-## Keyed miters (fu 768; 2026-11-04, branch `keyed-miters`, SCHEMA 41; MERGE PENDING, not deployed)
+## Keyed miters (fu 768; 2026-11-04, branch `keyed-miters`, SCHEMA 41; merged `95c45429`, not deployed)
 
 - Picked by the user ("Keyed miters (fu 768)"), who skipped the design questions, so every decision was the spec's call (C1–C13). A
   builder check before approval executed §3 and §7.1 on the real modules and the `splineFixtures` frame and box (θ exact at 45°, 60°,
@@ -8206,5 +8206,15 @@ records. Inv 67 is new.
   SHARED / mirror / field-table clause, said in invs 40, 44, 45; geometry as inv 48's), 63 (solid edging), 65 (the two guarantees named,
   not explained), 68 (the through slot's geometry) and the Versioning, Status and Deployment wording. Every PROHIBITION verbatim
   (checked). Ending at 59,983 bytes.
-  Residue fu 801–813 (copy review 801). Owed: the final whole-branch review, the browser check in the user's Chrome, the by-eye
-  approval, the merge and the deploy.
+  Residue fu 801–813 (copy review 801).
+- Final whole-branch review: no correctness defects (a 2,754-case planner matrix and mirrored placements all joined and fault-free);
+  one Important, drag-time cost (`keyJoints` re-judged every kerf per pointer move, 10.9 ms on an 8-keys-per-corner box), fixed by a
+  per-part cache of fault-free kerfs on the part's local geometry and one flatten, guarded by `viewport/keysPerf.test.ts` (0.9 ms median);
+  the panels' stale parse flags, inv 69's and inv 54's wording and two vacuous tests fixed in the same wave. Parked: the half meshes
+  rebuilding every drag frame (fu 814, as through splines do) and inv 68's matching over-claim (fu 815).
+- Browser check in the user's Chrome (dev `localhost:5199`), 8 PASS: a cherry frame keyed with walnut, a 6" maple box keyed three to a
+  corner, X-ray, explode, a section's void, Plans, the Keys block and Buying, undo/redo, a resize's kept fault. The user approved
+  KM-R1–R11; merged `95c45429` (13974 + 2 todo across 395 files on the merged tree).
+- Copy review fu 801 (with fu 816), items A–E approved (KM-R12): the bench line names the side's dimension, the rabbet refusal drops
+  `or type a depth`, one edge-mismatch sentence for scarfs and mismatched corners, the Plans note `Not lettered (no room)`. Merged
+  `05167701`. Owed: the deploy (with fu 789), the user's call.

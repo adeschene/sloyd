@@ -36,7 +36,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
   **Keyed miters (fu 768, SCHEMA 41) + copy review fu 801 MERGED to master, not deployed** (browser 8 PASS; KM-R1–R12 approved); once deployed, `6cf976fc`/`8ff7fcac` refuse 41.
 - **Rollback:** the nearest refusing boundary is `f2095c1a` (`index-MHRC22J5.js`, schema 39) — it refuses every project saved at 40; export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-04):** keyed miters (above); then the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
+- **NEXT (2026-11-04):** deploy `05167701` (fu 789, 768, 801; the user's call); then the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
