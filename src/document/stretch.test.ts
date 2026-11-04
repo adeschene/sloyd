@@ -16,6 +16,7 @@ import { builtTenons } from './roundTenons';
 import { itemExtents } from './align';
 import { flatDocument, partAt, worldParts } from './tree';
 import { mapWorld } from './treeEdit';
+import { keyedAcross } from './keyText';
 import {
   copiesDiffer, crosses, dovetailsAcross, inRemovedBand, leansText, linkDiffers, STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, thicker,
 } from './stretchText';
@@ -625,6 +626,25 @@ describe('splined miters (spec §9): a slotted part wholly on one side of the li
     const now = partAt(p.doc, idOf(doc, 'Right apron')) as Board;
     expect(now.position[0]).toBe(was.position[0] + 6);
     expect(now.miterSlots).toEqual(was.miterSlots);
+    expect(partAt(p.doc, idOf(doc, 'Left apron'))).toBe(partAt(doc, idOf(doc, 'Left apron')));
+  });
+});
+
+describe('keyed miters (spec §9): a keyed part across the line refuses; wholly on one side it is placed', () => {
+  const KERF = { id: 'k1', end: 'max' as const, line: 'thickness' as const, from: 'min' as const, at: 0.3, kerf: 0.125, depth: 0.5 };
+  const base = apronTable();
+  const keyed = (names: string[]) => ({ ...base, boards: base.boards.map((b) => (names.includes(b.name) ? { ...b, miterKeys: [{ ...KERF }] } : b)) }) as SloydDocument;
+  it('across a keyed long apron: refused whole, naming it', () => {
+    const doc = keyed(['Front apron']);
+    expect(refusal(stretchPlan(doc, rootIds(doc), 0, 54, 24))).toBe(keyedAcross('Front apron'));
+  });
+  it('wholly on one side: the far keyed apron moves +6 keeping its kerfs, the near one stays the same object', () => {
+    const doc = keyed(['Right apron', 'Left apron']);
+    const p = ok(stretchPlan(doc, rootIds(doc), 0, 54, 24));
+    const was = partAt(doc, idOf(doc, 'Right apron')) as Board;
+    const now = partAt(p.doc, idOf(doc, 'Right apron')) as Board;
+    expect(now.position[0]).toBe(was.position[0] + 6);
+    expect(now.miterKeys).toEqual(was.miterKeys);
     expect(partAt(p.doc, idOf(doc, 'Left apron'))).toBe(partAt(doc, idOf(doc, 'Left apron')));
   });
 });

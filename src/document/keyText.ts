@@ -191,3 +191,14 @@ export const keyPlaneNote = (name: string, stock: string, thickness: string) =>
 
 /** Buying's label for one material's keys at one thickness (board-foot and sheet lines): `Oak — 1/8" keys`. */
 export const keyStockLabel = (material: string, thickness: number, units: Units) => `${material} — ${formatLength(thickness, units)} keys`;
+
+/** Joinery, Repair and a joined Refine refuse a document with a keyed part (keyed miters spec §9), naming the first in flat order,
+ *  in the entry's words (`splineRefusal`'s shape). A kerf is not a cut, and a re-join would move the miter out from under it. */
+export const KEY_REFUSAL: Record<'joinery' | 'repair' | 'refine', (name: string) => string> = {
+  joinery: (n) => `Add joinery can't join a part with a keyed miter yet: ${n}.`,
+  repair: (n) => `Repair can't join a part with a keyed miter yet: ${n}.`,
+  refine: (n) => `Refine can't keep joints with a part with a keyed miter yet: ${n}.`,
+};
+
+/** Stretch refuses a keyed part across its line (keyed miters spec §9), as a splined one. */
+export const keyedAcross = (part: string) => `${part} has keyed miters, so it can't be stretched — move the line off it.`;

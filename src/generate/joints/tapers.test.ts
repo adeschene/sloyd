@@ -13,7 +13,7 @@ import { worldTapers } from '../../document/taperWorld';
 import { formatLength, imperialAt } from '../../units/length';
 import { findSites } from './sites';
 import { linkByRole } from '../../document/roleLinks';
-import { angleConflicts, compoundRefusal, joineryRefusal, rectJointRefusal, splineRefusal, taperConflicts, jointFaults } from './tapers';
+import { angleConflicts, compoundRefusal, joineryRefusal, keyRefusal, rectJointRefusal, splineRefusal, taperConflicts, jointFaults } from './tapers';
 import { plainForRefine } from '../refine';
 import type { Mortise, RectTenon } from '../../document/document';
 import { taperJointRefusal } from '../../document/angledRefusal';
@@ -770,6 +770,46 @@ describe('splined miters (spec §9, C8): joinery, Repair and a joined Refine ref
     const complete = vi.fn();
     const client = { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient;
     expect(await runJoinery(client, doc, new AbortController().signal, () => {})).toEqual({ refused: "Add joinery can't join a part with a splined miter yet: Rail." });
+    expect(complete).not.toHaveBeenCalled();
+  });
+});
+
+describe('keyed miters (spec §9): joinery, Repair and a joined Refine refuse, one decider', () => {
+  const KERF = { id: 'k1', end: 'max' as const, line: 'thickness' as const, from: 'min' as const, at: 0.3, kerf: 0.125, depth: 0.5 };
+  const part = (name: string, keyed: boolean): Board => ({ ...createBoard({ name, posture: 'flat', length: 12, width: 3, thickness: 0.75, position: [0, 0, 0] }), ...(keyed ? { miterKeys: [{ ...KERF }] } : {}) });
+  const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('T'), boards });
+  const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
+
+  it('refuses in each entry\'s words, naming the first keyed part in flat order', () => {
+    const doc = docOf(part('Plain', false), part('Rail', true), part('Rail 2', true));
+    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with a keyed miter yet: Rail.");
+    expect(joineryRefusal('repair', doc)).toBe("Repair can't join a part with a keyed miter yet: Rail.");
+    expect(joineryRefusal('refine', doc)).toBe("Refine can't keep joints with a part with a keyed miter yet: Rail.");
+    expect(keyRefusal('joinery', flatDocument(doc))).toBe("Add joinery can't join a part with a keyed miter yet: Rail.");
+  });
+  it('Repair refuses a joined project with a keyed part in its own words, mutating nothing; one with no cuts has nothing to repair', () => {
+    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Rail', true));
+    const before = JSON.stringify(joined);
+    expect(repairDocument(joined)).toEqual({ refused: "Repair can't join a part with a keyed miter yet: Rail." });
+    expect(JSON.stringify(joined)).toBe(before);
+    expect(repairDocument(docOf(part('Top', false), part('Rail', true)))).toBeNull();
+  });
+  it('a joined Refine refuses up front in Refine\'s words; an unjoined one is not refused by it', () => {
+    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Rail', true));
+    const before = JSON.stringify(joined);
+    expect(plainForRefine(joined)).toEqual({ refused: { reason: 'lean-joint', message: "Refine can't keep joints with a part with a keyed miter yet: Rail." } });
+    expect(JSON.stringify(joined)).toBe(before);
+    const plain = docOf(part('Top', false), part('Rail', true));
+    expect(plainForRefine(plain)).toEqual({ plain, joints: null });
+  });
+  it('a key-free document is not refused by it', () => {
+    expect(keyRefusal('joinery', flatDocument(docOf(part('Plain', false))))).toBeNull();
+  });
+  it('runJoinery refuses before any call', async () => {
+    const doc = docOf(part('Rail', true));
+    const complete = vi.fn();
+    const client = { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient;
+    expect(await runJoinery(client, doc, new AbortController().signal, () => {})).toEqual({ refused: "Add joinery can't join a part with a keyed miter yet: Rail." });
     expect(complete).not.toHaveBeenCalled();
   });
 });

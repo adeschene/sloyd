@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { DESIGN_SCHEMA } from '../document/generated';
 import { NAME_SEPARATOR } from '../document/tree';
 import { SYSTEM_PROMPT, limitsOf, placedCeiling, repairMessage, userMessage } from './prompt';
 import type { GenerateSettings } from './prompt';
@@ -168,5 +170,11 @@ describe('prompt', () => {
   it('teaches the feedback path format and ends the rules before the assemblies block (F5)', () => {
     expect(SYSTEM_PROMPT).toContain(`Placement${NAME_SEPARATOR}Part`);
     expect(SYSTEM_PROMPT.indexOf('Stay within any limits')).toBeLessThan(SYSTEM_PROMPT.indexOf('Assemblies:'));
+  });
+});
+
+describe('keyed miters (spec §9): Generate is unchanged', () => {
+  it('DESIGN_SCHEMA is byte-identical to its pre-keys pin (fu 322: no key in the design format)', () => {
+    expect(createHash('sha256').update(JSON.stringify(DESIGN_SCHEMA)).digest('hex')).toBe('de90c315ae5985fde3c51fc796271db0e045511b9d107b926fd162af8b8893ef');
   });
 });

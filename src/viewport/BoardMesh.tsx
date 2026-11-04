@@ -137,7 +137,8 @@ interface Props {
   /**
    * This part's through spline halves (through splines spec §5.2, C4): `throughSplineHalves`' entry for its flat id, each half's
    * convex pieces board-local, in the spline's material. Viewport computes the map ONCE per document; absent on a part with
-   * none, which then draws exactly as before (no object, material or memo churn).
+   * none, which then draws exactly as before (no object, material or memo churn). A keyed miter's key halves (`keyHalves`,
+   * keyed miters spec §5) ride the same prop and are drawn the same way.
    */
   splineHalves?: readonly { pieces: ConvexPiece[]; material: string }[];
 }

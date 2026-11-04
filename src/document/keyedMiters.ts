@@ -1,7 +1,8 @@
 import type { Board, CutFrom, FlatDocument, MiterKey, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
-import { hasMiterKeys, keyEdge, keyPrism, keyVolume, miterKeysOf, mirrorMiterKeys, withMiterKeys, type KeyEdge } from './miterKeys';
+import { hasMiterKeys, keyEdge, keyPlanes, keyPrism, keyVolume, miterKeysOf, mirrorMiterKeys, withMiterKeys, type KeyEdge } from './miterKeys';
 import { miterKeyFaults } from './miterKeyFaults';
+import { convexPiece, type ConvexPiece } from './hulls';
 import { miterSlotsOf, slotFace } from './miterSlots';
 import {
   ceilToGrid, clampRange, CLEAR, cornerCandidates, linkSplit, oneTargetPerGroup, outsideDefinition, writePlanned, type CornerWords,
@@ -176,6 +177,32 @@ export function keyFills(flat: FlatDocument): Map<string, { volume: number; mate
       if (ka.material === undefined) continue;
       push(a.id, { volume: keyVolume(a, ka), material: ka.material });
       push(b.id, { volume: keyVolume(b, kb), material: ka.material });
+    }
+  }
+  return out;
+}
+
+/**
+ * The key drawn as WOOD (keyed miters spec §5; viewport only), `throughSplineHalves`' keying: for every JOINED pair, each part's
+ * kerf prism as one convex piece (`convexPiece` over `keyPlanes`' EXACT planes, push 0), board-local to that part, keyed by the
+ * flat board id (the world occurrence), with the key's material (`keyOf`'s: `ka.material ?? a.material`, on both halves). A
+ * faulted or unpaired kerf is in no joint, so it draws nothing (lines only). Empty for a key-free document. Never read the
+ * pieces' count.
+ */
+export function keyHalves(flat: FlatDocument): Map<string, { pieces: ConvexPiece[]; material: string }[]> {
+  const out = new Map<string, { pieces: ConvexPiece[]; material: string }[]>();
+  const push = (id: string, v: { pieces: ConvexPiece[]; material: string }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
+  const piece = (b: Board, k: MiterKey): ConvexPiece[] => {
+    const planes = keyPlanes(b, k, 0);
+    const p = planes && convexPiece(planes);
+    return p ? [p] : [];
+  };
+  for (const j of keyJoints(flat)) {
+    for (let k = 0; k < j.pairs.length; k += 1) {
+      const { a, ka, b, kb } = pairKeys(flat, j, k);
+      const material = keyOf(flat, j, k).material;
+      push(a.id, { pieces: piece(a, ka), material });
+      push(b.id, { pieces: piece(b, kb), material });
     }
   }
   return out;

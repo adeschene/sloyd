@@ -11,6 +11,8 @@ import { tenonZone } from './roundTenons';
 import { hasRectTenons } from './rectTenons';
 import { hasMortises } from './mortises';
 import { hasMiterSlots } from './miterSlots';
+import { hasMiterKeys } from './miterKeys';
+import { keyedAcross } from './keyText';
 import { dovetailZones } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { fingerSets } from './boxJoints';
@@ -58,6 +60,8 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   if (hasMortises(b)) return refuse(mortisesText(name));
   // Splined miters spec §9: a slot's stations ride the miter, which a stretch would move; refuse whole like a mortise.
   if (hasMiterSlots(b)) return refuse(splinedText(name));
+  // Keyed miters spec §9: a kerf's `at` rides the corner's edge, which a stretch would move; refuse whole, as a slot.
+  if (hasMiterKeys(b)) return refuse(keyedAcross(name));
   const box = partBounds(b);
   if (delta < 0 && box.max[k] < s - delta - EPS) return refuse(tooShort(name, delta, units));
 
