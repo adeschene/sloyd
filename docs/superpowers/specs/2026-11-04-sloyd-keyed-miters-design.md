@@ -364,3 +364,7 @@ if wrong. Inv 69 (`docs/invariants.md`) states the build.
 **Differences from the text above, recorded (not rulings):** §6's draft part line `in the miter at <Part>'s length <end> end` is built
 without the part name (KM-R10); §7.2's "rounded … in the corner's own frame" is built relative to the edge run's start in `a`'s stored
 line (fu 811). Residue: follow-ups 801–813 (`docs/follow-ups.md`).
+- **KM-R12 (copy review fu 801; the user's approval 2026-11-04, items A–E): the wording.** The bench line names the side's dimension
+  (`<at> from the thickness min side`, the house's `the width max side` form); the rabbet refusal drops `or type a depth`; the edge-mismatch
+  refusal is one sentence true of a scarf and of mismatched corners (`… don't share an outside corner edge, so there's nowhere to saw a
+  key.`); the Plans note `Not keyed (no room)` reads `Not lettered (no room)` (fu 816); every other string kept as drafted. Strings only.

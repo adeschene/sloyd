@@ -52,12 +52,12 @@ export const keyAlready = (name: string, end: 'min' | 'max') => `${cap(endMiter(
 export const splineAlreadyKeyed = keyAlready;
 
 /** One kerf as a bench line (spec §5, §6, §8: Properties' key list, the part diagram's note; inv 19):
- *  `Key <kerf> wide, <depth> deep, <at> from the <side> side, in the miter at the length <end> end`, `<side>`/`<end>` as stored
- *  (`min` / `max`). A KEPT fault (`miterKeyFaults` on `b`, the part the kerf is stored on, with the document's band types) is
+ *  `Key <kerf> wide, <depth> deep, <at> from the <line> <side> side, in the miter at the length <end> end`, `<line>` the kerf's
+ *  `line` dimension and `<side>`/`<end>` as stored (`min` / `max`; copy review fu 801 A: the house's `the width max side` form). A KEPT fault (`miterKeyFaults` on `b`, the part the kerf is stored on, with the document's band types) is
  *  NOTED as `miterSlotLine` notes one: ` — check: <phrase>`; a fault-free kerf's line is unchanged. Draft, copy review owed. */
 export function miterKeyLine(b: Board, k: MiterKey, units: Units, bandTypes?: readonly BandType[]): string {
   const f = (n: number) => formatLength(n, units);
-  const base = `Key ${f(k.kerf)} wide, ${f(k.depth)} deep, ${f(k.at)} from the ${k.from} side, in the miter at the length ${k.end} ${endWord('length')}`;
+  const base = `Key ${f(k.kerf)} wide, ${f(k.depth)} deep, ${f(k.at)} from the ${k.line} ${k.from} side, in the miter at the length ${k.end} ${endWord('length')}`;
   return checked(base, miterKeyFaults(b, k, bandTypes).map((x) => FAULT_PHRASE[x]));
 }
 
@@ -92,8 +92,9 @@ export const keyOffset = (name: string, end: 'min' | 'max') => `${cap(endMiter(n
 export const keyRatios = (a: string, b: string) => `${a} and ${b} are mitered at different angles — a key needs a matching pair.`;
 /** An end whose miter plane meets two other parts' (spec §7.1). */
 export const keyTwoParts = (name: string, end: 'min' | 'max') => `${cap(endMiter(name, end))} meets two parts — select only the pair to key.`;
-/** A collinear scarf: the two corner edges do not coincide, so there is no outside corner (spec §7.1, draft verbatim). */
-export const keyScarf = (a: string, b: string) => `${a} and ${b} meet in a straight line, so there's no outside corner to key.`;
+/** The two corner edges do not coincide: a collinear scarf, or two mismatched corners (spec §7.1; copy review fu 801 C: one
+ *  sentence true of both). */
+export const keyScarf = (a: string, b: string) => `${a} and ${b} don't share an outside corner edge, so there's nowhere to saw a key.`;
 /** An end that already has slots (spec §7.3: keys and splines on one miter are a non-goal, C8); the spline planner's sentence,
  *  which is the spec's draft. */
 export const keyAlreadySplined = splineAlready;
@@ -101,7 +102,7 @@ export const keyAlreadySplined = splineAlready;
 export const keyTooShort = (a: string, b: string) => `The corner between ${a} and ${b} is too short for this many keys.`;
 /** A rectangular cut on the part that sits at the corner's edge where a kerf goes, so Auto depth has no room (SM-R14's rule
  *  turned to depth). New copy (not drafted in the spec). */
-export const keyCutInTheWay = (name: string) => `A cut in ${name} sits where the key kerfs would go — move or remove the cut, or type a depth.`;
+export const keyCutInTheWay = (name: string) => `A cut in ${name} sits at the corner where the key kerfs would go — move or remove the cut first.`;
 
 /** A planned kerf the decider faults (spec §7.3: named by kind, in the decider's order; `meets` is the spec's draft). */
 export function keyFault(name: string, end: 'min' | 'max', f: MiterKeyFault): string {

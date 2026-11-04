@@ -60,7 +60,7 @@ describe('keyCorners (spec §7.1)', () => {
 
   it('a collinear scarf refuses with the §7.1 sentence (mutated: the edge test dropped, red)', () => {
     expect(keyCorners(flatDocument(docOf(scarf(1))), ['A', 'B'])).toBe(keyScarf('A', 'B'));
-    expect(keyScarf('A', 'B')).toBe('A and B meet in a straight line, so there\'s no outside corner to key.');
+    expect(keyScarf('A', 'B')).toBe('A and B don\'t share an outside corner edge, so there\'s nowhere to saw a key.');
   });
 
   it('an end meeting two parts refuses', () => {
@@ -127,6 +127,7 @@ describe('the Auto values (spec §7.2, C4): exact', () => {
       offset: inside[b.id] === 'max' ? 0 : b.width - 0.375, width: 0.375, depth: 0.375, stopMin: 0, stopMax: 0,
     }] }));
     expect(keyPlan(docOf(outside), FRAME, AUTO)).toBe(keyCutInTheWay('Left'));
+    expect(keyCutInTheWay('Left')).toBe('A cut in Left sits at the corner where the key kerfs would go — move or remove the cut first.');
   });
 });
 
