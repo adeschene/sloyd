@@ -8177,7 +8177,7 @@ records. Inv 67 is new.
 - Copy review fu 789 the same day (`copy-review-789`, merge `8ff7fcac`): items A–E approved and merged; the deploy was stopped by the
   session's permission check (a production deploy the user had not asked for that turn) and awaits the user.
 
-## Keyed miters (fu 768; 2026-11-04, branch `keyed-miters`, SCHEMA 41; merged `95c45429`, not deployed)
+## Keyed miters (fu 768; 2026-11-04, branch `keyed-miters`, SCHEMA 41; merged `95c45429`, DEPLOYED `44d2b28a`)
 
 - Picked by the user ("Keyed miters (fu 768)"), who skipped the design questions, so every decision was the spec's call (C1–C13). A
   builder check before approval executed §3 and §7.1 on the real modules and the `splineFixtures` frame and box (θ exact at 45°, 60°,
@@ -8217,4 +8217,6 @@ records. Inv 67 is new.
   KM-R1–R11; merged `95c45429` (13974 + 2 todo across 395 files on the merged tree).
 - Copy review fu 801 (with fu 816), items A–E approved (KM-R12): the bench line names the side's dimension, the rabbet refusal drops
   `or type a depth`, one edge-mismatch sentence for scarfs and mismatched corners, the Plans note `Not lettered (no room)`. Merged
-  `05167701`. Owed: the deploy (with fu 789), the user's call.
+  `05167701`.
+- Deployed 2026-11-04 at the user's word ("go ahead and deploy") as `44d2b28a` (`index-Jg05hM9p.js`, CSS `index-CHdJmVk3.css`), with
+  copy review fu 789. Verified: `200` on `/` and a deep route in-network and at the edge; `index-Jg05hM9p.js` (CSS `index-CHdJmVk3.css`) at both, sha256 matching `dist/` (c30644a340c6a222…); the old `index-CtP972Jx.js` 404s in-network; CSP at the edge (`connect-src 'self' https://api.anthropic.com`); the edge bundle carries `Key the miters`, `cut to a triangle, trim flush`, `nowhere to saw a key`, `Not lettered (no room)` and `set Slots to Stopped`; a HEADLESS throwaway-profile load (playwright-core, `/opt/google/chrome/chrome`, swiftshader flags, DISPLAY unset): the new bundle, 0 errors, Add board; the load's two keys removed, read back empty after 3s; the profile deleted.

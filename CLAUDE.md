@@ -31,12 +31,11 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `6cf976fc`, bundle `index-CtP972Jx.js`, CSS `index-BQTfninl.css`, SCHEMA 40** (through splines, deployed 2026-11-04).
-  **Copy review fu 789 MERGED `8ff7fcac`, not deployed** (strings only; rollback free).
-  **Keyed miters (fu 768, SCHEMA 41) + copy review fu 801 MERGED to master, not deployed** (browser 8 PASS; KM-R1–R12 approved); once deployed, `6cf976fc`/`8ff7fcac` refuse 41.
-- **Rollback:** the nearest refusing boundary is `f2095c1a` (`index-MHRC22J5.js`, schema 39) — it refuses every project saved at 40; export first.
+- **Production: `44d2b28a`, bundle `index-Jg05hM9p.js`, CSS `index-CHdJmVk3.css`, SCHEMA 41** (keyed miters fu 768, copy reviews fu 789 and 801;
+  deployed 2026-11-04; browser 8 PASS, KM-R1–R12 approved; earlier: `docs/rounds.md`).
+- **Rollback:** the nearest refusing boundary is `6cf976fc` (`index-CtP972Jx.js`, schema 40) — it refuses every project saved at 41; export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-04):** deploy `05167701` (fu 789, 768, 801; the user's call); then the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
+- **NEXT (2026-11-04):** the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
