@@ -3483,8 +3483,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       bisector, which lies in the miter face). `keyHull` (hand-built with S − Q: `hullOf` would drop the bottom normal), `keyPlanes`
       (`sectionCaps`' half-spaces: the two stock-lying walls pushed by `PRISM_EPS`, or `push`; the bottom exact), `keyVolume`
       (`½·depth²·tan θ·kerf`; 0 with no prism) — KM-R3.
-    - **ONE canonical form and order:** written ONLY through `withMiterKeys` (the loader, the planner, Remove, the mirror re-sort), with
-      `from: 'min'`, ordered by `end` (`min` first) then `at`, stable; an empty list REMOVES the key (SM-R12's rule for slots). **Mirrors
+    - **ONE canonical order:** by `end` (`min` first) then `at`, stable (`canonical`, private to `miterKeys.ts`). Every path that
+      writes a list keeps it: the loader, the planner (`applyKeys`, `storedKeys`) and Remove write through `withMiterKeys`, which sorts
+      and REMOVES the key on an empty list (SM-R12's rule for slots); the mirror (`mirrorMiterKeys`, hence `lowerMiterKeys`) re-sorts
+      through `canonical` directly; every copy (Duplicate, a new Shape, the tree's and the write-back's copies) maps a stored list kerf
+      by kerf (`copyMiterKey`; Duplicate spreads it with a fresh id), so it stays canonical, order kept. **`from: 'min'` is the PLANNER's guarantee only** (C13: `worldKey0` picks the world flag so the STORED kerf
+      lands on `min`); the loader keeps a file's `from: 'max'` as stored (a legal kerf, judged and drawn as any other). **Mirrors
       are flag flips** (inv 44; `mirrorMiterKey(s)`, `lowerMiterKeys` the write-back's exact inverse; `chiralPart` tests): along `length`
       flip `end`, along `line` flip `from`, along the third dimension nothing (the miter's own flags flip and the long point follows them).
     - **`miterKeyFaults(b, k, bandTypes?)`**, in order: `size` (`kerf` or `depth` not positive, `at` negative, or a non-finite number; a
