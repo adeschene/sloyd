@@ -286,6 +286,9 @@ export interface Board {
   /** Stopped slots square into the part's end miter face (splined miters spec §3, schema 39), canonical order (end min first, then
    *  station). Absent on a part with none (never `[]`, never `undefined`). A shared field (inv 45). */
   miterSlots?: MiterSlot[];
+  /** Key kerfs sawn square into the outside corner of the part's end miters (keyed miters spec §3, schema 41), canonical order (end
+   *  min first, then `at`). Absent on a part with none (never `[]`, never `undefined`). A shared field (inv 45). */
+  miterKeys?: MiterKey[];
   /**
    * The Shape this part uses (components spec §2). Set ONLY on a RESOLVED part
    * (`resolveBoard`, `worldParts`); a stored plain part never has it, and a
@@ -347,6 +350,18 @@ export interface MiterSlot {
   depth: number;         // the WOOD depth, square to the face, from the face (> 0); the floor is parallel to the face
   /** The spline's material (schema 40, spec §6a): present exactly when the user PICKED one; absent means the part's own. */
   material?: string;
+}
+
+/** A key kerf sawn square into the outside corner of the miter at one end of the part's length (keyed miters spec §3, schema 41). */
+export interface MiterKey {
+  id: string;                    // inv 33: scope per board (per Shape for a Shape), as slots
+  end: 'min' | 'max';            // which end of `length`; that end's ONE usable end miter
+  line: 'width' | 'thickness';   // the dimension the corner's edge runs along (the miter's other cross dimension)
+  from: CutFrom;                 // the side of `line` that `at` is measured from
+  at: number;                    // from that side to the kerf's near face, along `line` (>= 0)
+  kerf: number;                  // the kerf's width along `line` (> 0)
+  depth: number;                 // how far in from the corner's edge, measured ON the miter face, square to the edge (> 0)
+  material?: string;             // the key's material, present only when picked (the spline material's rule, through splines spec §6a)
 }
 
 /**
