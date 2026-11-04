@@ -346,7 +346,7 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
   const leaning = useMemo(() => leanNotes(parts, keyed), [parts, keyed]);
   notes.push(...leaning);
   if (keys.notShown.length > 0) notes.push(`Not shown in these views: ${keys.notShown.join('; ')}.`);
-  if (keys.unkeyed.length > 0) notes.push(`Not keyed (no room): ${keys.unkeyed.join(', ')}.`);
+  if (keys.unkeyed.length > 0) notes.push(`Not lettered (no room): ${keys.unkeyed.join(', ')}.`);
   notes.push(...fit.notes);
   if (placedLines && placedLines.detached > 0) notes.push(detachedNote(placedLines.detached));
   return (

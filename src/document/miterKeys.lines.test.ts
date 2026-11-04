@@ -193,7 +193,7 @@ describe('the part diagram\'s note and the Plans key (spec §5, inv 19)', () => 
     expect(noted).toHaveLength(1);
     expect(noted[0]!.angles.some((a) => a.id === 'm')).toBe(true);
     expect(noted[0]!.keyNotes).toEqual([{ key: 'k1', text: miterKeyLine(b, KEY, IMPERIAL) }]);
-    expect(miterKeyLine(b, KEY, IMPERIAL)).toBe('Key 1/8" wide, 5/16" deep, 3" from the min side, in the miter at the length max end');
+    expect(miterKeyLine(b, KEY, IMPERIAL)).toBe('Key 1/8" wide, 5/16" deep, 3" from the width min side, in the miter at the length max end');
     const plain = buildDiagrams(mitered(), IMPERIAL);
     expect(plain.every((v) => !('keyNotes' in v))).toBe(true);
     expect(views.map((v) => v.key)).toEqual(plain.map((v) => v.key));

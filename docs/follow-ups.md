@@ -10233,7 +10233,7 @@ drops the spec's `<Part>'s` (a row covers several parts, KM-R10): reconcile the 
 keys with the grain across the joint` (KM-R9) and `<material> — <t> keys`; (6) **the Plans key** `Miter key <kerf>, <depth> deep`; (7)
 **the other readers** — `KEY_REFUSAL` (`Add joinery can't join a part with a keyed miter yet: <name>.`, Repair's, Refine's), Stretch's
 `keyedAcross`, Refine's kept words `keyed miters` / `has keyed miters` / `have keyed miters`, Box joint and Dovetail's `miter keys`.
-**Status:** open (copy review; take first).
+**Status:** CLOSED 2026-11-04 (branch `copy-review-801`; the user approved items A–E): A, the bench line names the side's dimension (`<at> from the thickness min side`); B, `keyCutInTheWay` drops `or type a depth` (`A cut in <Part> sits at the corner where the key kerfs would go — move or remove the cut first.`); C, `keyScarf` is one sentence true of a scarf and of mismatched corners (`<A> and <B> don't share an outside corner edge, so there's nowhere to saw a key.`); D, fu 816; E, every other string kept as drafted (the shared already-keyed/already-splined sentences included).
 
 **802. Keys together with a spline on one miter (spec §2, C8).** Each planner refuses an end that has the other's feature, and the
 deciders' `meets` refuses a kerf through a slot. Possible in the shop (a hidden spline and a decorative key), rare.
@@ -10313,4 +10313,4 @@ half meshes on each pointer move (the deployed through-spline code does the same
 
 **816. The Plans sheet's `Not keyed (no room)` note (browser check, keyed miters).** The callout note uses "keyed" for balloon letters,
 which now reads ambiguously beside keyed miters (`Miter key` rows on the same sheet). Joins the copy review, fu 801.
-**Status:** open (copy; with fu 801).
+**Status:** CLOSED 2026-11-04 with fu 801 (item D): the Plans note reads `Not lettered (no room): …` (`PlanFigure.tsx`), pinned in `PlansSheet.test.tsx`.

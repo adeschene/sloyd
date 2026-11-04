@@ -18,6 +18,8 @@ import { dovetailedDrawer } from '../document/jointCalloutFixtures';
 import type { Board, Definition, Mortise, RectTenon } from '../document/types';
 import { createBoard as mkBoard } from '../document/document';
 import { planRelations } from '../document/mortiseJoints';
+import { frameParts, FRAME } from '../document/splineFixtures';
+import { applyKeys, keyPlan } from '../document/keyedMiters';
 
 beforeEach(() => useStore.getState().replaceDocument(createDocument('Test')));
 
@@ -649,5 +651,16 @@ describe('the Plans key: a through tenon\'s relation words (through-tenons spec 
     const posts = (w2: number) => [postA(), { ...postA(w2, 40), id: 'pz' }];
     expect(dr({ ...base, boards: posts(1.75), instances: [inst('i1', 0), inst('i2', 40)] })).toBeUndefined();
     expect(dr({ ...base, boards: posts(1.5), instances: [inst('i1', 0), inst('i2', 40)] })).toEqual({ kind: 'flush' });
+  });
+
+  it('a feature the key has no letter room for is noted `Not lettered (no room)` (copy review fu 801 D; never `Not keyed`)', () => {
+    const doc = { ...createDocument('Keyed frame'), boards: frameParts() };
+    const plan = keyPlan(doc, FRAME, { count: null, kerf: null, depth: null, material: null });
+    if (typeof plan === 'string') throw new Error(plan);
+    act(() => useStore.getState().replaceDocument(applyKeys(doc, plan)));
+    const { container } = render(<PlansSheet onClose={() => {}} />);
+    const notes = [...container.querySelectorAll('.plans-notes li')].map((li) => li.textContent!);
+    expect(notes.some((n) => /^Not lettered \(no room\): /.test(n))).toBe(true);
+    expect(notes.some((n) => n.startsWith('Not keyed'))).toBe(false);
   });
 });
