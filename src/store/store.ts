@@ -36,8 +36,12 @@ import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTe
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
+import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
+import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applySplines, splinePlan, type SplineFields } from '../document/splines';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
+import { addedMiterKeyFaults } from '../document/miterKeyFaults';
+import { keyFaultSentence } from '../document/keyText';
 import { slotFaultSentence } from '../document/splineText';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
@@ -657,6 +661,10 @@ interface StoreState {
    *  removeMortise; the last one removed drops the key (`withMiterSlots`, G5). Refused while exploded or gesturing; a stale
    *  part or slot id does nothing. Held points re-judged (inv 24). */
   removeMiterSlot: (boardId: string, slotId: string) => void;
+  /** Remove one key kerf (keyed miters spec §7.3: kerfs are read-only, Remove only), written through `mapWorld` as
+   *  removeMiterSlot; the last one removed drops the key (`withMiterKeys`, G5). Refused while exploded or gesturing; a stale
+   *  part or kerf id does nothing. Held points re-judged (inv 24). */
+  removeMiterKey: (boardId: string, keyId: string) => void;
   /**
    * Add mortise by hand (hand-placed tenons spec §4): no slopes or twist are written. Refused, before `edit()`, in order: any
    * `mortiseFaults` of the new mortise (authoring refuses any fault, inv 67), a rectangular tenon of the part it would run into
@@ -792,6 +800,13 @@ interface StoreState {
    */
   splineMiters: (ids: string[], f: SplineFields) => { corners: number; perCorner: number } | string | null;
   /**
+   * Key the miters (keyed miters spec §7) among world parts `ids`: as `splineMiters` — `keyPlan` decides every refusal before
+   * `edit()` (its sentence returned), ONE `edit` writes the plan (`applyKeys`, through the write-back, inv 46), then held points
+   * are re-judged on the written document (inv 24). On success the counts the plan used (the panel's note, `keyedNote`); null
+   * and nothing done while exploded (inv 47, SM-R8: a silent no-op) or gesturing, and for a stale id.
+   */
+  keyMiters: (ids: string[], f: KeyFields) => { corners: number; perCorner: number | null } | string | null;
+  /**
    * Dovetail the corners (dovetails spec §4, §6) among world parts `ids`, at slope `1:slope`, `count` tails (null: Auto per
    * corner, or the kept count on a re-plan, G3), `swap` inverting which part takes the tails: as `boxJointCorners` —
    * `dovetailPlan` decides every refusal before `edit()` (its sentence returned), ONE `edit` writes the plan
@@ -850,10 +865,14 @@ const nameOf = (doc: SloydDocument, b: Board): string => displayNames(doc).get(b
 
 /** Splined miters spec §4: an edit of world part `before` into `after` that ADDS a fault to one of its miter slots
  *  (`addedMiterSlotFaults`) refuses with `slotFaultSentence`, decided before edit(); else null. Gated on slots being present,
- *  so a slot-free part's actions are exactly as before (G5). A resize (`updateBoards`) never calls it: a caused fault is KEPT. */
+ *  so a slot-free part's actions are exactly as before (G5). A resize (`updateBoards`) never calls it: a caused fault is KEPT.
+ *  Keyed miters spec §4: the SAME edits (SM-R4's list: every caller of this one helper) refuse an ADDED kerf fault
+ *  (`addedMiterKeyFaults`) with `keyFaultSentence`, slots judged first; gated on kerfs being present (G5). */
 function slotRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
   const hit = hasMiterSlots(after) ? addedMiterSlotFaults(before, after, doc.bandTypes) : null;
-  return hit ? slotFaultSentence(nameOf(doc, before), hit.fault) : null;
+  if (hit) return slotFaultSentence(nameOf(doc, before), hit.fault);
+  const key = hasMiterKeys(after) ? addedMiterKeyFaults(before, after, doc.bandTypes) : null;
+  return key ? keyFaultSentence(nameOf(doc, before), key.fault) : null;
 }
 
 /** A cut (after the edit) reaching a dovetailed end's zone, a groove running straight through exempt
@@ -1623,6 +1642,8 @@ export const useStore = create<StoreState>((set, get) => {
       ...(source.mortises ? { mortises: source.mortises.map((m) => ({ ...copyMortise(m), id: nextId() })) } : {}),
       // Optional (splined miters spec §3, inv 33), as mortises.
       ...(source.miterSlots ? { miterSlots: source.miterSlots.map((m) => ({ ...copyMiterSlot(m), id: nextId() })) } : {}),
+      // Optional (keyed miters spec §3, inv 33), as miter slots.
+      ...(source.miterKeys ? { miterKeys: source.miterKeys.map((k) => ({ ...copyMiterKey(k), id: nextId() })) } : {}),
     });
   };
 
@@ -1970,8 +1991,8 @@ export const useStore = create<StoreState>((set, get) => {
       // disagreeing edit); and a lean moves no min corner, so a mate has nothing to re-pivot. The target's own write
       // into the Shape reaches every user, a removal (`lean: undefined`, sharedPatch) included. `tenons` and `dovetails`
       // are left out for the same reason (fu 505): each is in its part's own hand and moves no min corner. So are
-      // `rectTenons`, `mortises` and `miterSlots` (splined miters spec §3, fu 672's list).
-      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, miterSlots: _miterSlots, ...shared } = sharedPatch(patch);
+      // `rectTenons`, `mortises` and `miterSlots` (splined miters spec §3, fu 672's list), and `miterKeys` (keyed miters spec §3).
+      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, miterSlots: _miterSlots, miterKeys: _miterKeys, ...shared } = sharedPatch(patch);
       const others = Object.keys(shared).length === 0 ? new Set<string>() : shapeMates(world, targets);
       // Through mapWorld (assemblies spec §5.1): patchBoard runs on WORLD parts,
       // and only what it changed is written back, position as a delta.
@@ -2753,6 +2774,15 @@ export const useStore = create<StoreState>((set, get) => {
       judgeHeld();
     },
 
+    removeMiterKey: (boardId, keyId) => {
+      if (readOnly() || get().gesturing) return;
+      const board = worldParts(get().doc).find((b) => b.id === boardId);
+      if (!board || !miterKeysOf(board).some((x) => x.id === keyId)) return;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) =>
+        b.id === boardId ? withMiterKeys(b, miterKeysOf(b).filter((x) => x.id !== keyId)) : b)));
+      judgeHeld();
+    },
+
     // Add mortise / mortise edits (hand-placed tenons spec §4): decided on the WORLD part before edit(), written through mapWorld
     // as removeMortise. Held points re-judged (inv 24).
     addMortise: (boardId, m) => {
@@ -3333,6 +3363,19 @@ export const useStore = create<StoreState>((set, get) => {
       if (typeof plan === 'string') return plan;
       edit((doc) => applySplines(doc, plan));
       // Inv 24: slots were cut in miter faces (their mouths are snap points); judged on the written document.
+      judgeHeld();
+      return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    keyMiters: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = keyPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applyKeys(doc, plan));
+      // Inv 24: kerfs were sawn in the corners (their outside vertices are snap points); judged on the written document.
       judgeHeld();
       return { corners: plan.corners, perCorner: plan.perCorner };
     },

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkDesign, partMass, worldBodyFaces, worldBox } from './designCheck';
 import { partGeometry } from './bodies';
 import { createBoard, createDocument } from './document';
-import type { Board, MiterSlot, Posture, Rotation } from './document';
+import type { Board, MiterKey, MiterSlot, Posture, Rotation } from './document';
 import { slotFace } from './miterSlots';
 import { chamferCut, miterCut, taperCut } from './angleCuts';
 import { axisFrame, endFacing } from './geometry';
@@ -171,6 +171,25 @@ describe('the checks on mitered and chamfered parts (AI-angles spec §2)', () =>
       { ...rail, miterSlots: [slot('min', 0.5), slot('max', 0.5)] },
     ]);
     expect(out).not.toContain('unsupported:Top rail');
+    expect(out).toEqual([]);
+  });
+
+  it('the same frame keyed with one kerf per corner on both parts is held by its key joints (keyed miters spec §6)', () => {
+    const stile = (name: string, x: number, outer: -1 | 1): Board => {
+      const b = createBoard({ name, posture: 'upright', position: [x, 0, 0], length: 12, width: 1.5, thickness: 0.75 });
+      return { ...b, angleCuts: [{ id: 'm', ...miterCut({ end: endFacing(b, 1, 1), across: 'width', longSide: endFacing(b, 0, outer), ratio: 1 }, b) }] };
+    };
+    const b = createBoard({ name: 'Top rail', posture: 'on-edge', position: [0, 10.5, 0], length: 12, width: 1.5, thickness: 0.75 });
+    const rail: Board = { ...b, angleCuts: ([-1, 1] as const).map((s, i) =>
+      ({ id: `m${i}`, ...miterCut({ end: endFacing(b, 0, s), across: 'width', longSide: endFacing(b, 1, 1), ratio: 1 }, b) })) };
+    // A 1/8 kerf centred on the 3/4 thickness (the corner's edge runs along it, world Z), 1/2 deep on the miter face: the same
+    // stored kerf on both parts of a corner.
+    const key = (end: 'min' | 'max'): MiterKey => ({ id: `k-${end}`, end, line: 'thickness', from: 'min', at: 0.3125, kerf: 0.125, depth: 0.5 });
+    const out = reports([
+      { ...stile('Left', 0, -1), miterKeys: [key('max')] },
+      { ...stile('Right', 10.5, 1), miterKeys: [key('max')] },
+      { ...rail, miterKeys: [key('min'), key('max')] },
+    ]);
     expect(out).toEqual([]);
   });
 });

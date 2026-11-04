@@ -8,6 +8,8 @@ import { toWorld } from './snapPoints';
 import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
 import { hasMiterSlots, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
+import { hasMiterKeys, miterKeyLineSet, miterKeysOf } from './miterKeys';
+import { miterKeyInStock } from './miterKeyFaults';
 
 type Vec3 = [number, number, number];
 
@@ -417,6 +419,27 @@ export function miterSlotDrawingSegments(b: Board, toward: readonly number[], vi
     const floor = prism.floor.map(P);
     for (let i = 0; i < 4; i += 1) out.push({ A: P(prism.mouth[i]!), E: floor[i]!, id: s.id });
     out.push(...outline(floor, toward).map(([A, E]) => ({ A, E, id: s.id })));
+  }
+  return out;
+}
+
+/**
+ * One part's miter KEY kerf lines for a view looking along `toward` (keyed miters spec §5, beside `miterSlotDrawingSegments`), in
+ * world space, no explode offset, each with its kerf's id: the nine prism segments (`miterKeyLineSet`; inv 44: only `toWorld` of
+ * board-local points). drawView decides what is hidden: the occluders are the kerf-free bodies. `visibleOnly` (no hidden lines):
+ * a CLEAN kerf draws the edges lying ON the outside face (they show; TS's C11 for through slots), a FAULTED one every line clipped
+ * to the stock. A key-free part: `[]` (drawingIdentity).
+ */
+export function miterKeyDrawingSegments(b: Board, visibleOnly = false, bandTypes?: readonly BandType[]): { A: Vec3; E: Vec3; id: string }[] {
+  if (!hasMiterKeys(b)) return [];
+  const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+  const out: { A: Vec3; E: Vec3; id: string }[] = [];
+  for (const k of miterKeysOf(b)) {
+    const clean = miterKeyInStock(b, k, bandTypes);
+    for (const l of miterKeyLineSet(b, k, clean)) {
+      if (visibleOnly && clean && !l.outside) continue;
+      out.push({ A: P(l.seg[0]), E: P(l.seg[1]), id: k.id });
+    }
   }
   return out;
 }

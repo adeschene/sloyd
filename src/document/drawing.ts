@@ -4,7 +4,7 @@ import { partGeometry } from './bodies';
 import { worldBox } from './designCheck';
 import { axisFrame, boardExtents } from './geometry';
 import { toWorld } from './snapPoints';
-import { holeDrawingTagged, miterSlotDrawingSegments, mortiseDrawingSegments } from './holeDrawing';
+import { holeDrawingTagged, miterKeyDrawingSegments, miterSlotDrawingSegments, mortiseDrawingSegments } from './holeDrawing';
 import { angleCutRemovesNothing, keptHalfSpace } from './angleCuts';
 import { featureTag } from './featureKeys';
 import { curveDrawEdges, curveEdgeLifts, ownWoodLift, profileSilhouettes, silhouetteLines } from './curveDrawing';
@@ -479,6 +479,8 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
       ...mortiseDrawingSegments(b, view.toward, visibleOnly, bandTypes).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'mortise', id) })),
       // Miter slots (splined miters spec §5): hole-like, the same pass and occluders (the slot-free bodies); none on a slot-free part.
       ...miterSlotDrawingSegments(b, view.toward, visibleOnly, bandTypes).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'slot', id) })),
+      // Miter key kerfs (keyed miters spec §5): the same pass and occluders; none on a key-free part.
+      ...miterKeyDrawingSegments(b, visibleOnly, bandTypes).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'key', id) })),
       // A round tenon's silhouettes (its round side) carry the tenon's tag, as its edges (joint callouts spec §5).
       ...silhouetteLines(b, view.toward).map(({ curve, ...s }) => {
         const tenon = tenonOfViewCurve(curve);

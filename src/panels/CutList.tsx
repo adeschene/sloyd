@@ -9,6 +9,7 @@ import { DimensionField } from './DimensionField';
 import { hardwareTotals, hardwareUseText } from '../document/hardware';
 import { buildPurchase, defaultShop, glueStripPart, type ShopSettings } from '../document/purchase';
 import { SPLINES_HEADING } from '../document/splineText';
+import { KEYS_HEADING } from '../document/keyText';
 
 const DEFAULT_SHOP = defaultShop();
 
@@ -60,6 +61,8 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   const boardNumbers = new Map(rowNumbers);
   // A spline piece (splined miters spec §6) is labelled with its Splines row's number, the series' tail.
   for (const r of list.splines?.rows ?? []) for (const id of r.pieceIds) boardNumbers.set(id, r.number);
+  // A key piece (keyed miters spec §6) likewise, with its Keys row's number.
+  for (const r of list.keys?.rows ?? []) for (const id of r.pieceIds) boardNumbers.set(id, r.number);
   for (const e of purchase.entries) for (const l of e.layouts) for (const sheet of l.nesting.sheets) for (const p of sheet.parts) {
     const part = glueStripPart(p.boardId);
     const n = part === null ? undefined : boardNumbers.get(part);
@@ -233,6 +236,24 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
                   <tr key={r.key}>
                     <td className="cutlist-num">{r.number}</td>
                     <td className="cutlist-splines-line">{r.line}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {/* The Keys block (keyed miters spec §6), after Splines: absent with no key joint, so a key-free sheet renders exactly
+            as before. Numbered in the cut list's series (its tail), never balloons. */}
+        {list.keys && (
+          <section className="cutlist-keys" aria-label={KEYS_HEADING}>
+            <h3>{KEYS_HEADING}</h3>
+            <table>
+              <tbody>
+                {list.keys.rows.map((r) => (
+                  <tr key={r.key}>
+                    <td className="cutlist-num">{r.number}</td>
+                    <td className="cutlist-keys-line">{r.line}</td>
                   </tr>
                 ))}
               </tbody>

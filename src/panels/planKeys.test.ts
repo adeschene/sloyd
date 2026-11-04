@@ -4,7 +4,9 @@ import { partFeatures, type PartFeature } from '../document/featureKeys';
 import { topCorners } from '../document/sweepFixtures';
 import { IMPERIAL } from '../units/length';
 import { trioDrawings } from './PlanFigure';
-import { createBoard } from '../document/document';
+import { createBoard, createDocument } from '../document/document';
+import { FRAME, frameParts } from '../document/splineFixtures';
+import { applyKeys, keyPlan } from '../document/keyedMiters';
 import type { BandType, Board } from '../document/types';
 import { KEY_LEADER, chooseView, letterOf, planKeys, type KeyView } from './planKeys';
 import { boxJointedDrawer, dovetailedDrawer, tenonedLeg } from '../document/jointCalloutFixtures';
@@ -242,5 +244,23 @@ describe('joint callouts on the trio (joint callouts spec §3, §6, §9)', () =>
     const { plan } = keyOf([tenonedLeg({ diameter: 3 })]);
     expect(plan.notShown).toEqual(['Round tenon 3" dia × 3" long — check the cut list']);
     expect(plan.lines.map((l) => l.text)).not.toContain('Round tenon 3" dia × 3" long — check the cut list');
+  });
+});
+
+describe('the Plans key\'s Miter key row (keyed miters spec §5)', () => {
+  const trio = (parts: readonly Board[]) => {
+    const [front, side, plan] = trioDrawings(parts, []);
+    return views(plan, front, side);
+  };
+  const linesOf = (parts: readonly Board[]) =>
+    planKeys(parts.flatMap((b) => partFeatures(b, IMPERIAL)), trio(parts), 10, { width: 2000, height: 2000 });
+  it('a keyed frame keys its eight kerfs under one `Miter key` letter; the unkeyed frame has no such row', () => {
+    const doc = { ...createDocument('F'), boards: frameParts() };
+    const p = keyPlan(doc, FRAME, { count: 1, kerf: 0.125, depth: 0.5, material: null });
+    if (typeof p === 'string') throw new Error(p);
+    const keyed = linesOf(worldParts(applyKeys(doc, p)));
+    expect(keyed.lines.filter((l) => l.text.startsWith('Miter key')).map((l) => [l.text, l.count])).toEqual([['Miter key 1/8", 1/2" deep', 8]]);
+    expect(keyed.notShown).toEqual([]);
+    expect(linesOf(frameParts()).lines.some((l) => l.text.startsWith('Miter key'))).toBe(false);
   });
 });

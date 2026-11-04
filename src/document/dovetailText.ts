@@ -37,9 +37,9 @@ export const dovetailHoleInTheWay = (part: string) => `${part} has a hole where 
 export const dovetailFeatureInTheWay = (part: string, f: ClearKind) => `${part} has ${CLEAR_WORDS[f]} where the dovetails go — move or remove it first.`;
 /** What a part may not carry yet (spec §3.6; joints on featured parts spec §4.1: angle cuts, curves, profiles and bands are
  *  judged by `dovetailFeatureInTheWay` instead), in the order the planner tests them. */
-export type DovetailFeature = 'lean' | 'round tenon' | 'tenon' | 'mortises' | 'miter slots' | 'box joints';
+export type DovetailFeature = 'lean' | 'round tenon' | 'tenon' | 'mortises' | 'miter slots' | 'miter keys' | 'box joints';
 const FEATURE_WORDS: Record<DovetailFeature, string> = {
-  lean: 'a lean', 'round tenon': 'a round tenon', tenon: 'a tenon', mortises: 'mortises', 'miter slots': 'spline slots', 'box joints': 'box joints',
+  lean: 'a lean', 'round tenon': 'a round tenon', tenon: 'a tenon', mortises: 'mortises', 'miter slots': 'spline slots', 'miter keys': 'miter keys', 'box joints': 'box joints',
 };
 export const dovetailPlainStock = (part: string, f: DovetailFeature) => `${part} has ${FEATURE_WORDS[f]} — dovetails work on plain stock for now.`;
 /** A part reached through a mirrored instance. */

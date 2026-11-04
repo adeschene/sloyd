@@ -21,7 +21,7 @@ import type { Nesting } from './nesting';
 import { ceilToTick, formatLength, formatSize, type Units } from '../units/length';
 import { nominalName } from '../units/nominal';
 import { approxWeight, formatBoardFeet, formatSquareFeet, formatWeight } from '../units/quantity';
-import { coreWeight, fillDelta, stripWeight, type WeightSummary } from './weight';
+import { coreWeight, fillDelta, jointFills, stripWeight, type WeightSummary } from './weight';
 import { geometryBoard, profileValues, sweptProfiles } from './profiles';
 import { bandSignature, coreSize, cutStock, stripBoard, strips } from './banding';
 import type { Strip } from './banding';
@@ -37,8 +37,11 @@ import { dovetailsOf, dovetailValues, hasDovetails } from './dovetailModel';
 import { dovetailBenches } from './dovetailBench';
 import type { DovetailBench } from './dovetailBench';
 import { hasMiterSlots, miterSlotsOf, miterSlotValues } from './miterSlots';
-import { splineFills, splineJoints, splineOf } from './splines';
+import { splineJoints, splineOf } from './splines';
 import { miterSlotLine, splinePieceName, splineRowLine } from './splineText';
+import { hasMiterKeys, miterKeysOf, miterKeyValues } from './miterKeys';
+import { keyJoints, keyOf as keyBlankOf, type Key } from './keyedMiters';
+import { keyPieceName, keyRowLine, miterKeyCutLines } from './keyText';
 
 /**
  * One row of the cut list: every part that is cut from the same stock, in the
@@ -191,6 +194,32 @@ export interface SplineRow {
  *  (`ceilToTick`, C9: a blank never reads short); the row's `long` stays exact. */
 export interface CutListSplines { rows: SplineRow[]; pieces: Board[] }
 
+/**
+ * One row of the Keys block (keyed miters spec §6, C6): every key of one (material, base, height, kerf), EXACT (inv 18). Not a
+ * part: derived from the key joints (`keyJoints`, `keyOf`), never stored. `base` × `height` is the key's BLANK, already rounded
+ * UP to the grid by `keyOf`. Numbered after the Splines block's rows (one series), so a Buying layout labels a key piece with
+ * the number printed here.
+ */
+export interface KeyRow {
+  key: string;
+  number: number;
+  qty: number;
+  /** The blank across the joint: the triangle's base, rounded UP. */
+  base: number;
+  /** The blank along the joint: the key's height (the kerf's depth), rounded UP. */
+  height: number;
+  /** The kerf: the key's thickness. */
+  kerf: number;
+  material: string;
+  /** `4 × 1" × 1/2" × 1/8", Pine, cut to a triangle, trim flush` (`keyRowLine`). */
+  line: string;
+  /** The row's pieces' ids (`CutListKeys.pieces`), in joint order. */
+  pieceIds: string[];
+}
+
+/** The Keys block: its rows, and every key blank as a plain solid PIECE (a `Board`, never a document part) for Buying to pack. */
+export interface CutListKeys { rows: KeyRow[]; pieces: Board[] }
+
 export interface CutList {
   groups: CutListGroup[];
   /**
@@ -199,6 +228,9 @@ export interface CutList {
    * nor nested with the parts.
    */
   splines?: CutListSplines;
+  /** The Keys block (keyed miters spec §6): present ONLY when the document has a key joint, absent otherwise (G5); not weighed
+   *  here (the key's weight is its kerfs' fills, `jointFills`) nor nested with the parts. */
+  keys?: CutListKeys;
   /** The piece's weighed pounds: exactly the sum of the groups' non-null `pounds` (weight spec §4.3). */
   pounds: number;
   /** `Weight: about 47 lb`, partial or not known (weight spec §5.1); null when the document has no parts. */
@@ -327,6 +359,8 @@ function setupLines(board: Board, units: Units, types: readonly BandType[], vert
   for (const m of mortisesOf(board)) lines.push(mortiseLine(board, m, units, types, vertical));
   // Miter slots (splined miters spec §6): after the mortises, every stored one, faulted or not, in canonical order.
   for (const s of miterSlotsOf(board)) lines.push(miterSlotLine(board, s, units, types));
+  // Miter key kerfs (keyed miters spec §6): after the slots, equal kerfs at one end as one `N keys` line; key-free adds none.
+  lines.push(...miterKeyCutLines(board, units, types));
   lines.push(...curveLines(board, units));
   const band = bandLine(board, types, units);
   if (band) lines.push(band);
@@ -381,6 +415,12 @@ function dovetailSignature(board: Board): string {
  *  ignored, exact, order-independent (a multiset), self-identifying like `tenonSignature`. */
 function slotRowSignature(board: Board): string {
   return `miterSlots:${miterSlotsOf(board).map((s) => miterSlotValues(s).split('|').join(':')).sort().join(';')}`;
+}
+
+/** The miter-key half of a row's identity (keyed miters spec §6, inv 40): `MITER_KEY_FIELDS` (`miterKeyValues`), ids ignored,
+ *  exact, order-independent (a multiset), self-identifying like `slotRowSignature`. */
+function keyRowSignature(board: Board): string {
+  return `miterKeys:${miterKeysOf(board).map((k) => miterKeyValues(k).split('|').join(':')).sort().join(';')}`;
 }
 
 /**
@@ -440,6 +480,8 @@ function rowKey(board: Board, units: Units, types: readonly BandType[]): string 
     ...(hasMortises(board) ? [mortiseSignature(board)] : []),
     // Miter slots: the same rule, so a slot-free key is byte for byte what it was.
     ...(hasMiterSlots(board) ? [slotRowSignature(board)] : []),
+    // Miter keys: the same rule, so a key-free key is byte for byte what it was.
+    ...(hasMiterKeys(board) ? [keyRowSignature(board)] : []),
   ].join('|');
 }
 
@@ -470,8 +512,9 @@ export function buildCutList(doc: FlatDocument): CutList {
   const units = doc.units;
   const catalog = catalogOf(doc);
   const groups = new Map<string, CutListGroup>();
-  // The spline fills, recognised ONCE for the whole build (the joints are found once, never per part).
-  const fills = doc.boards.some(hasMiterSlots) ? splineFills(doc) : new Map<string, { volume: number; material: string }[]>();
+  // The spline and key fills, recognised ONCE for the whole build (the joints are found once, never per part): `jointFills`,
+  // the ONE source `weightOf` and `selectionWeight` read too.
+  const fills = jointFills(doc);
   const splineUnweighed = new Set<string>();
   const rows = new Map<string, CutListRow>();
   // Boards per group, kept beside the groups rather than on them: nesting
@@ -645,7 +688,9 @@ export function buildCutList(doc: FlatDocument): CutList {
   // The Splines block (splined miters spec §6): after the numbering and the weight, so it neither renumbers a part row nor
   // weighs anything (C7); the key absent on a document with no spline joint.
   const splines = doc.boards.some(hasMiterSlots) ? splinesOf(doc, n) : null;
-  return { groups: out, ...(splines ? { splines } : {}), notes, pounds, weight };
+  // The Keys block (keyed miters spec §6): after the Splines block, numbered after its rows (one series); absent with no key joint.
+  const keys = doc.boards.some(hasMiterKeys) ? keysOf(doc, n + (splines?.rows.length ?? 0)) : null;
+  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), notes, pounds, weight };
 }
 
 /** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short,
@@ -685,6 +730,46 @@ function splinesOf(doc: FlatDocument, last: number): CutListSplines | null {
   }
   return { rows, pieces };
 }
+
+/** Every key of `doc`'s key joints (JOINED kerfs only: an unjoined or faulted kerf is an empty kerf; hidden parts count, inv
+ *  43), collapsed EXACTLY by (material, base, height, kerf), rows numbered from `last + 1`; null when there is none. A piece is
+ *  the key's BLANK (`keyOf`: the triangle's bounding rectangle, rounded UP to the grid, C6), `height` long along the joint and
+ *  `base` wide across it, its grain across the joint (`grain: 'width'`, the spline piece's convention), each size rounded UP
+ *  again to the display tick (`ceilToTick`, as `keyRowLine` prints it) so Buying never reads a blank short. */
+function keysOf(doc: FlatDocument, last: number): CutListKeys | null {
+  const catalog = catalogOf(doc);
+  const byKey = new Map<string, { k: Key; pieces: Board[] }>();
+  for (const j of keyJoints(doc)) {
+    for (let i = 0; i < j.pairs.length; i += 1) {
+      const k = keyBlankOf(doc, j, i);
+      const key = [k.material, String(k.base), String(k.height), String(k.kerf)].join('|');
+      let row = byKey.get(key);
+      if (!row) { row = { k, pieces: [] }; byKey.set(key, row); }
+      row.pieces.push({
+        id: '', name: '', length: ceilToTick(k.height, doc.units), width: ceilToTick(k.base, doc.units), thickness: k.kerf, position: [0, 0, 0], rotation: 0,
+        posture: 'flat', grain: 'width', material: k.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
+      });
+    }
+  }
+  if (byKey.size === 0) return null;
+  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
+    catalog.label(a.k.material).localeCompare(catalog.label(b.k.material))
+    || b.k.base - a.k.base || b.k.height - a.k.height || b.k.kerf - a.k.kerf || ka.localeCompare(kb));
+  const rows: KeyRow[] = [];
+  const pieces: Board[] = [];
+  for (const [key, { k, pieces: own }] of sorted) {
+    const number = last + rows.length + 1;
+    own.forEach((p, i) => { p.id = `${KEY_TAG}${number}.${i + 1}`; p.name = keyPieceName(number); });
+    rows.push({ key, number, qty: own.length, base: k.base, height: k.height, kerf: k.kerf, material: k.material,
+      line: keyRowLine(own.length, k, catalog.label(k.material), doc.units), pieceIds: own.map((p) => p.id) });
+    pieces.push(...own);
+  }
+  return { rows, pieces };
+}
+
+const KEY_TAG = '#key:';
+/** Whether `id` is a key piece's (`CutListKeys.pieces`). */
+export const isKeyPiece = (id: string) => id.startsWith(KEY_TAG);
 
 const SPLINE_TAG = '#spline:';
 /** Whether `id` is a spline piece's (`CutListSplines.pieces`). */

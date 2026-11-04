@@ -7,6 +7,8 @@ import { useStore } from '../store/store';
 import { visibleBoards } from '../store/visibility';
 import { catalogOf, flatDocument, isCovered, worldParts } from '../document/document';
 import { throughSplineHalves } from '../document/splines';
+import { keyHalves } from '../document/keyedMiters';
+import { hasMiterKeys } from '../document/miterKeys';
 import { isThroughSlot, miterSlotsOf } from '../document/miterSlots';
 import { fadedFor } from './xray';
 import { itemExtents } from '../document/align';
@@ -519,9 +521,22 @@ export function Viewport({
   // The through spline halves (through splines spec §5.2), ONCE per document (never per part or per frame): a view-state change
   // (explode, hide, X-ray, section) rebuilds nothing. Keyed by flat id, which is a world part's id. A document with no through
   // slot (every drag frame of most projects) skips the flatten and the joint search and gets ONE shared empty map.
-  const splineHalves = useMemo(
-    () => (boards.some((b) => miterSlotsOf(b).some(isThroughSlot)) ? throughSplineHalves(flatDocument(doc)) : NO_SPLINE_HALVES),
-    [boards, doc]);
+  // The keyed miters' key halves (keyed miters spec §5) join the same map: a key is drawn as a through spline half is (flat colour,
+  // FrontSide, polygon offset, inside the part's group), so BoardMesh's one `splineHalves` prop carries both. A key-free document
+  // adds nothing and keeps the spline map (or the shared empty one) as it was.
+  // The document is flattened ONCE here (final review I1), and a keyed part's fault-free kerfs come from `cleanKerfIds`' cache,
+  // so a drag frame re-judges no kerf (viewport/keysPerf.test.ts).
+  const splineHalves = useMemo(() => {
+    const slotted = boards.some((b) => miterSlotsOf(b).some(isThroughSlot));
+    const keyed = boards.some(hasMiterKeys);
+    if (!slotted && !keyed) return NO_SPLINE_HALVES;
+    const flat = flatDocument(doc);
+    const through = slotted ? throughSplineHalves(flat) : NO_SPLINE_HALVES;
+    if (!keyed) return through;
+    const merged = new Map(through);
+    for (const [id, hs] of keyHalves(flat)) merged.set(id, [...(merged.get(id) ?? []), ...hs]);
+    return merged;
+  }, [boards, doc]);
   const selectedIds = useStore((s) => s.selectedIds);
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const xray = useStore((s) => s.xray);

@@ -20,8 +20,8 @@ const leg = (over: Partial<Board> = {}): Board =>
 const cut = { id: 'c1', face: 'width', from: 'max', across: 'length', offset: 0.5, width: 0.75, depth: 1, stopMin: 22, stopMax: 2 } as const;
 
 describe('LINK_FIELDS', () => {
-  it('shares exactly the spec\'s ten fields plus profiles, bands, cornerRule, hardware, lean, tenons, dovetails, rectTenons, mortises and miterSlots', () => {
-    expect([...SHARED_KEYS].sort()).toEqual(['angleCuts', 'bands', 'cornerRule', 'curves', 'cuts', 'dovetails', 'grain', 'hardware', 'holes', 'lean', 'length', 'material', 'miterSlots', 'mortises', 'posture', 'profiles', 'rectTenons', 'tenons', 'thickness', 'width']);
+  it('shares exactly the spec\'s ten fields plus profiles, bands, cornerRule, hardware, lean, tenons, dovetails, rectTenons, mortises, miterSlots and miterKeys', () => {
+    expect([...SHARED_KEYS].sort()).toEqual(['angleCuts', 'bands', 'cornerRule', 'curves', 'cuts', 'dovetails', 'grain', 'hardware', 'holes', 'lean', 'length', 'material', 'miterKeys', 'miterSlots', 'mortises', 'posture', 'profiles', 'rectTenons', 'tenons', 'thickness', 'width']);
     expect(LINK_FIELDS.rotation).toBe('own');
     expect(LINK_FIELDS.position).toBe('own');
     expect(LINK_FIELDS.shape).toBe('own');
@@ -468,5 +468,61 @@ describe('a through slot and a slot material through links (through splines Task
     expect(r.miterSlots).toEqual([through]);
     expect(r.miterSlots![0]).not.toBe(shape.miterSlots![0]);
     expect('stationFrom' in r.miterSlots![0]!).toBe(false);
+  });
+});
+
+describe('miterKeys: SHARED (keyed miters spec §3 "Links", inv 45)', () => {
+  const mk = { id: 'k1', end: 'min', line: 'width', from: 'min', at: 0.5, kerf: 0.125, depth: 0.375 } as const;
+  const user = { id: 'u', name: 'U', position: [0, 0, 0] as [number, number, number], rotation: 0 as const, shape: 's1' };
+  it('sharedOf copies (never the part\'s array or objects); a key-free part gains no key', () => {
+    const a = leg({ miterKeys: [mk] });
+    const s = sharedOf(a);
+    expect(s.miterKeys).toEqual([mk]);
+    expect(s.miterKeys).not.toBe(a.miterKeys);
+    expect(s.miterKeys![0]).not.toBe(mk);
+    expect('miterKeys' in sharedOf(leg())).toBe(false);
+    expect('miterKeys' in sharedOf(leg({ miterKeys: [] }))).toBe(false);
+  });
+  it('sharedPatch copies; a present [] or undefined is a REMOVAL; an absent key is untouched', () => {
+    const p = sharedPatch({ miterKeys: [mk] });
+    expect(p.miterKeys).toEqual([mk]);
+    expect(p.miterKeys![0]).not.toBe(mk);
+    for (const removal of [{ miterKeys: [] }, { miterKeys: undefined }]) {
+      const q = sharedPatch(removal);
+      expect('miterKeys' in q).toBe(true);
+      expect(q.miterKeys).toBeUndefined();
+    }
+    expect('miterKeys' in sharedPatch({ length: 20 })).toBe(false);
+  });
+  it('sameShared compares by value in order, ids included; absent equals absent only', () => {
+    const a = leg({ miterKeys: [mk] });
+    expect(sameShared(a, leg({ miterKeys: [{ ...mk }] }))).toBe(true);
+    expect(sameShared(a, leg({ miterKeys: [{ ...mk, id: 'k2' }] }))).toBe(false);
+    expect(sameShared(a, leg({ miterKeys: [{ ...mk, depth: 0.5 }] }))).toBe(false);
+    expect(sameShared(a, leg({ miterKeys: [{ ...mk, line: 'thickness' }] }))).toBe(false);
+    expect(sameShared(a, leg({ miterKeys: [{ ...mk, material: 'walnut' }] }))).toBe(false);
+    expect(sameShared(a, leg())).toBe(false);
+    expect(sameShared(leg(), leg())).toBe(true);
+  });
+  it('Link makes a Shape carrying the kerfs; resolveBoard gives each user equal values, never the Shape\'s objects', () => {
+    const a = leg({ id: 'a', miterKeys: [mk] });
+    const plan = ok(linkPlan([a, leg({ id: 'b' })], ['a', 'b']));
+    const shape = { id: 's1', ...sharedOf(plan.source) } as Shape;
+    expect(shape.miterKeys).toEqual([mk]);
+    const r1 = resolveBoard(new Map([['s1', shape]]), user)!;
+    const r2 = resolveBoard(new Map([['s1', shape]]), { ...user, id: 'v' })!;
+    expect(r1.miterKeys).toEqual([mk]);
+    expect(r1.miterKeys).not.toBe(shape.miterKeys);
+    expect(r1.miterKeys![0]).not.toBe(shape.miterKeys![0]);
+    expect(r1.miterKeys).not.toBe(r2.miterKeys);
+    expect(sameShared(r1, r2)).toBe(true);
+  });
+  it('resolveBoard on a key-free Shape, or one holding [] or undefined, gives a user with no key (G5)', () => {
+    const { miterKeys: _m, ...bare } = { id: 's1', ...sharedOf(leg()) } as Shape;
+    expect('miterKeys' in resolveBoard(new Map([['s1', bare as Shape]]), user)!).toBe(false);
+    for (const v of [[], undefined]) {
+      const odd = { ...bare, miterKeys: v } as Shape;
+      expect('miterKeys' in resolveBoard(new Map([['s1', odd]]), user)!, JSON.stringify(v)).toBe(false);
+    }
   });
 });

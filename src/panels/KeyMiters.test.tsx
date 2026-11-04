@@ -1,0 +1,144 @@
+import { vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useStore } from '../store/store';
+import { createDocument, worldParts } from '../document/document';
+import type { SloydDocument } from '../document/document';
+import { BOX, FRAME, boxParts, frameParts } from '../document/splineFixtures';
+import { KEY_COUNT, KEY_NO_CORNER, KEY_PARSE_LENGTH } from '../document/keyText';
+import { Properties } from './Properties';
+
+/** Keyed miters Task 8 (spec §7.2, §7.3): the Key the miters section and the single-part kerf list. */
+const s = () => useStore.getState();
+const frame = (): SloydDocument => ({ ...createDocument('Frame'), boards: frameParts() });
+const open = (doc: SloydDocument, ids: string[]) => {
+  s().replaceDocument(doc);
+  s().selectBoard(ids[0]!);
+  for (const i of ids.slice(1)) s().toggleSelected(i);
+  render(<Properties />);
+};
+const button = () => screen.getByRole('button', { name: 'Key the miters' }) as HTMLButtonElement;
+const AUTO = { count: null, kerf: null, depth: null, material: null };
+const realKeyMiters = s().keyMiters;
+afterEach(() => { act(() => { s().setExplode(0); useStore.setState({ keyMiters: realKeyMiters }); }); });
+
+describe('the Key the miters section', () => {
+  it('four frame parts: 4 mitered corners, Auto fields, Same as the part, an enabled button', () => {
+    open(frame(), FRAME);
+    expect(screen.getAllByText('4 mitered corners').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: 'Key the miters' })).toBeTruthy();
+    for (const l of ['Count', 'Kerf', 'Depth']) {
+      const all = screen.getAllByLabelText(l) as HTMLInputElement[];
+      expect(all.some((i) => i.placeholder === 'Auto')).toBe(true);
+    }
+    const sel = screen.getByLabelText('Key material') as HTMLSelectElement;
+    const opts = Array.from(sel.options).map((o) => o.text);
+    expect(opts[0]).toBe('Same as the part');
+    expect(opts).toContain('Walnut');
+    expect(button().disabled).toBe(false);
+  });
+
+  it('a parse error disables the button; clearing it enables again', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    const kerf = screen.getAllByLabelText('Kerf').at(-1)!;
+    await user.type(kerf, 'abc');
+    await user.tab();
+    expect(screen.getByRole('alert').textContent).toBe(KEY_PARSE_LENGTH);
+    expect(button().disabled).toBe(true);
+    await user.clear(kerf);
+    await user.tab();
+    expect(button().disabled).toBe(false);
+  });
+
+  it('success reads Keyed 4 corners, 1 key each; typed lengths are in document units; one undo entry', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    await user.type(screen.getAllByLabelText('Kerf').at(-1)!, '3/16');
+    await user.tab();
+    await user.click(button());
+    expect(screen.getByText('Keyed 4 corners, 1 key each')).toBeTruthy();
+    expect(s().past.length).toBe(1);
+    const keys = worldParts(s().doc).find((b) => b.id === 'L')!.miterKeys!;
+    expect(keys[0]!.kerf).toBeCloseTo(0.1875, 9);
+  });
+
+  it('the success note without a per-corner number when Auto counts differ (ruling)', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    act(() => useStore.setState({ keyMiters: vi.fn(() => ({ corners: 4, perCorner: null })) }));
+    await user.click(button());
+    expect(screen.getByText('Keyed 4 corners')).toBeTruthy();
+  });
+
+  it('submits the picked material and Auto fields; a field change clears the note', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    const fn = vi.fn(() => ({ corners: 4, perCorner: 1 }));
+    act(() => useStore.setState({ keyMiters: fn }));
+    await user.selectOptions(screen.getByLabelText('Key material'), 'Walnut');
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(FRAME, { ...AUTO, material: 'walnut' });
+    expect(screen.getByText('Keyed 4 corners, 1 key each')).toBeTruthy();
+    await user.type(screen.getAllByLabelText('Depth').at(-1)!, '1/4');
+    await user.tab();
+    expect(screen.queryByText(/^Keyed/)).toBeNull();
+  });
+
+  it('a refusal shows the store sentence and changes nothing', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    await user.type(screen.getAllByLabelText('Depth').at(-1)!, '5');
+    await user.tab();
+    await user.click(button());
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    expect(s().past.length).toBe(0);
+  });
+
+  it('a case miter box shows the section too', () => {
+    open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
+    expect(screen.getByRole('button', { name: 'Key the miters' })).toBeTruthy();
+  });
+
+  it('is absent with no mitered corner', () => {
+    open({ ...frame(), boards: frameParts().map((b) => ({ ...b, angleCuts: [] })) }, FRAME);
+    expect(screen.queryByRole('heading', { name: 'Key the miters' })).toBeNull();
+    expect(screen.queryByText(KEY_NO_CORNER)).toBeNull();
+  });
+
+  it('a parse error does not outlive the section: the corners gone (the same selection: an undo), then back, the button is enabled, no error (final review)', async () => {
+    const user = userEvent.setup();
+    const doc = frame();
+    open(doc, FRAME);
+    await user.type(screen.getAllByLabelText('Count').at(-1)!, '9');
+    await user.tab();
+    expect(button().disabled).toBe(true);
+    // The document changes under the same selection (as an undo of the miters would), so the panel is not remounted.
+    act(() => useStore.setState({ doc: { ...doc, boards: frameParts().map((b) => ({ ...b, angleCuts: [] })) } }));
+    expect(screen.queryByRole('heading', { name: 'Key the miters' })).toBeNull();
+    act(() => useStore.setState({ doc }));
+    expect(screen.queryByText(KEY_COUNT)).toBeNull();
+    expect(button().disabled).toBe(false);
+  });
+
+  it('is disabled while exploded (inside EditLock)', () => {
+    open(frame(), FRAME);
+    act(() => s().setExplode(0.5));
+    expect(button().closest('fieldset')!.disabled).toBe(true);
+  });
+
+  it('on one part, each kerf is a read-only line with only Remove', async () => {
+    const user = userEvent.setup();
+    s().replaceDocument(frame());
+    expect(s().keyMiters(FRAME, AUTO)).toEqual({ corners: 4, perCorner: 1 });
+    s().selectBoard('L');
+    render(<Properties />);
+    expect(screen.getByRole('heading', { name: /^Miter keys/ })).toBeTruthy();
+    const rows = screen.getAllByRole('group', { name: /^Key / });
+    expect(rows.length).toBe(2);
+    expect(rows[0]!.querySelectorAll('input').length).toBe(0);
+    const before = worldParts(s().doc).find((b) => b.id === 'L')!.miterKeys!.length;
+    await user.click(rows[0]!.querySelector('button')!);
+    expect(worldParts(s().doc).find((b) => b.id === 'L')?.miterKeys?.length ?? 0).toBeLessThan(before);
+  });
+});

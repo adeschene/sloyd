@@ -17,7 +17,7 @@ import { formatLength, parseLength } from '../units/length';
  * (`onErrorChange` disables the section's button). Inv 5's draft rules: commit on blur or Enter only when typed in; an
  * untouched blur resyncs from `value`; Escape reverts. As Dovetails' `LengthField`, over an injected parse.
  */
-function AutoField({ label, value, show, parse, error: errorText, onCommit, onErrorChange }: {
+export function AutoField({ label, value, show, parse, error: errorText, onCommit, onErrorChange }: {
   label: string; value: number | null; show: (v: number) => string; parse: (text: string) => number | null; error: string;
   onCommit: (n: number | null) => void; onErrorChange: (bad: boolean) => void;
 }) {
@@ -96,8 +96,12 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const [note, setNote] = useState<string | null>(null);
   const clear = () => { setError(null); setNote(null); };
   const flag = (i: number) => (b: boolean) => setBad((p) => (p[i] === b ? p : (p.map((x, j) => (j === i ? b : x)) as typeof p)));
-  if (Array.isArray(corners) && corners.length === 0) return null;
-  if (corners === SPLINE_NO_CORNER) return null;
+  const hidden = (Array.isArray(corners) && corners.length === 0) || corners === SPLINE_NO_CORNER;
+  // Hidden, the fields unmount and their drafts go, so their parse errors go too (final review; Through's own reset of the fields
+  // it hides is the same rule): adjusted during render, as the material above, or a stale flag would keep the button disabled
+  // with no error shown once the corners come back.
+  if (hidden && bad.some(Boolean)) setBad([false, false, false, false, false]);
+  if (hidden) return null;
   const refusal = typeof corners === 'string' ? corners : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 8 ? Number(t) : null);

@@ -635,6 +635,9 @@ export function PartDiagram({ view }: { view: DiagramView }) {
       {(view.slotNotes ?? []).map((n) => (
         <p className="cutlist-diagram-hole-note" key={n.key}>{n.text}</p>
       ))}
+      {(view.keyNotes ?? []).map((n) => (
+        <p className="cutlist-diagram-hole-note" key={n.key}>{n.text}</p>
+      ))}
       {(view.bandNotes ?? []).map((text, i) => (
         <p className="cutlist-diagram-band-note" key={i}>{text}</p>
       ))}

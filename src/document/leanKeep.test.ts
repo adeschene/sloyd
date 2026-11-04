@@ -404,3 +404,39 @@ describe('Refine keeps a splined part and its assembly whole (splined miters spe
     expect(keptNote(doc)!.split('\n')[1]).toMatch(/^"Frame" is an assembly with splined miters and is kept as is: /);
   });
 });
+
+describe('Refine keeps a keyed part and its assembly whole (keyed miters spec §9)', () => {
+  const KERF = { id: 'k1', end: 'max' as const, line: 'thickness' as const, from: 'min' as const, at: 0.3, kerf: 0.125, depth: 0.5 };
+  const rail = (): Board => ({ ...createBoard({ id: 'kr', name: 'Rail', posture: 'on-edge', length: 12, width: 3, thickness: 0.75, position: [0, 0, 0] }), miterKeys: [{ ...KERF }] });
+  const plain = (): Board => createBoard({ id: 'pl', name: 'Plain', posture: 'flat', length: 12, width: 3, thickness: 0.75, position: [0, 10, 0] });
+  it('keptWhole and keepsExactly read the kerfs; cornerJointed does not', () => {
+    expect(keptWhole(rail())).toBe(true);
+    expect(keepsExactly(rail())).toBe(true);
+    expect(cornerJointed(rail())).toBe(false);
+  });
+  it('at the root: kept verbatim, the note names the keys', () => {
+    const doc = migrateDocument({ ...createDocument('T'), boards: [plain(), rail()] });
+    const kept = keptParts(doc);
+    expect(kept.names).toEqual(['Rail']);
+    expect(kept.boards[0]).toBe(doc.boards[1]);
+    expect(keptWhy(doc, kept)).toEqual(['keyed miters']);
+    const lines = keptNote(doc)!.split('\n');
+    expect(lines[0]).toBe(`These parts lean, have angled holes or have keyed miters${HEADER_TAIL}`);
+    expect(lines[1]).toMatch(/^"Rail" has keyed miters and is kept as is: /);
+  });
+  it('inside an assembly: the definition and placements kept whole, named by kind', () => {
+    const doc = migrateDocument({ ...createDocument('T'), boards: [plain()],
+      definitions: [{ id: 'dd', boards: [rail()], instances: [], hardware: [] }],
+      instances: [{ id: 'i1', name: 'Frame', definition: 'dd', position: [0, 0, 0], rotation: 0 }] });
+    const kept = keptParts(doc);
+    expect(kept.definitions).toHaveLength(1);
+    expect(kept.placements).toEqual(['Frame']);
+    expect(definitionKind(doc, doc.definitions[0]!)).toBe('keyed miters');
+    expect(keptNote(doc)!.split('\n')[1]).toMatch(/^"Frame" is an assembly with keyed miters and is kept as is: /);
+  });
+  it('a part with both slots and keys names both', () => {
+    const b = { ...rail(), miterSlots: [{ id: 's1', end: 'min' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25 }] };
+    const doc = migrateDocument({ ...createDocument('T'), boards: [b] });
+    expect(keptWhy(doc, keptParts(doc))).toEqual(['splined miters, keyed miters']);
+  });
+});

@@ -11,6 +11,7 @@ import { halfBlindCorner } from './dovetailFixtures';
 import { boardExtents } from './geometry';
 import { FRAME, frameParts } from './splineFixtures';
 import { applySplines, splineFills, splinePlan } from './splines';
+import { applyKeys, keyFills, keyPlan } from './keyedMiters';
 import type { BandType, Board, CustomMaterial, FlatDocument, ProfileCut, SloydDocument } from './types';
 
 type V3 = [number, number, number];
@@ -252,5 +253,40 @@ describe('splines weighed as their own material (through splines spec §6a, C13)
     const rho = catalogOf(f).get('maple')!.density as number;
     const l = f.boards.find((b) => b.id === 'L')!;
     expect(selectionWeight(f, new Set(['L'])).pounds).toBeCloseTo((woodVolume(l) * rho + fill * (20 - rho)) / 1728, 12);
+  });
+});
+
+describe('keys weighed as their own material (keyed miters spec §6, inv 63, C7)', () => {
+  function keyedFrame(material: string | null, mats: CustomMaterial[] = []): FlatDocument {
+    const doc: SloydDocument = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'maple' })), materials: mats };
+    const p = keyPlan(doc, FRAME, { count: 1, kerf: 0.125, depth: 0.5, material });
+    if (typeof p === 'string') throw new Error(p);
+    return flatDocument(applyKeys(doc, p));
+  }
+  const unkeyed = (f: FlatDocument) => ({ ...f, boards: f.boards.map((b) => ({ ...b, miterKeys: undefined })) } as FlatDocument);
+  it('no material: weightOf and every selection are exactly the unkeyed frame\'s', () => {
+    const f = keyedFrame(null);
+    expect(weightOf(f)).toEqual(weightOf(flat(frameParts().map((b) => ({ ...b, material: 'maple' })))));
+    for (const b of f.boards) expect(selectionWeight(f, new Set([b.id])).pounds).toBe(selectionWeight(unkeyed(f), new Set([b.id])).pounds);
+  });
+  it('walnut keys: weightOf is the sum of the parts, each wood·ρ_maple + Σ keyVolume·(ρ_walnut − ρ_maple)', () => {
+    const f = keyedFrame('walnut');
+    const fills = keyFills(f);
+    const rw = catalogOf(f).get('walnut')!.density as number;
+    const rm = catalogOf(f).get('maple')!.density as number;
+    let sum = 0;
+    for (const b of f.boards) {
+      const expected = (woodVolume(b) * rm) / 1728 + fills.get(b.id)!.reduce((t, x) => t + (x.volume * (rw - rm)) / 1728, 0);
+      expect(selectionWeight(f, new Set([b.id])).pounds).toBeCloseTo(expected, 12);
+      sum += expected;
+    }
+    expect(weightOf(f).pounds).toBeCloseTo(sum, 10);
+    expect(weightOf(f).pounds).not.toBeCloseTo(weightOf(unkeyed(f)).pounds, 6);
+  });
+  it('a no-density key material is named in unweighed', () => {
+    const nd = { id: 'm-s-key00002', label: 'NoDens', color: '#a08060', kind: 'solid' as const };
+    const f = keyedFrame(nd.id, [nd]);
+    expect(weightOf(f).unweighed).toEqual([nd.id]);
+    expect(selectionWeight(f, new Set(['L'])).unweighed).toEqual([nd.id]);
   });
 });

@@ -1,6 +1,7 @@
 import { createBoard, createDocument, buildCutList, flatDocument } from './document';
 import { BOX, boxParts, FRAME, frameParts } from './splineFixtures';
 import { applySplines, splinePlan } from './splines';
+import { applyKeys, keyPlan } from './keyedMiters';
 import { packOnto } from './nesting';
 import type { Board, CustomMaterial, FlatDocument, MiterSlot } from './types';
 import { buildPurchase, defaultBuying, defaultShop, GLUE_MAX_STRIPS, gluePlan, glueStripPart, validateShop, type GluePlan, type MaterialBuying, type ShopSettings, type StockBoard } from './purchase';
@@ -823,5 +824,84 @@ describe('a through spline\'s blank never reads short in Buying (C9, final revie
     }) }));
     const doc = docAt(stopped, coarse);
     expect(buildCutList(doc).splines!.pieces.map((b) => b.length)).toEqual([4.0625, 4.0625, 4.0625, 4.0625]);
+  });
+});
+
+describe('Buying buys the keys (keyed miters spec §6, C6; TS C14)', () => {
+  const ONE = { count: 1, kerf: 0.125, depth: 0.5, material: null as string | null };
+  /** The frame (splineFixtures.ts) in `material`, keyed once per corner: four keys, blanks 1/2" × 1" × 1/8" (grain across). */
+  function frame(material: string, keyedToo = true, key: string | null = null): FlatDocument {
+    const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material })) };
+    if (!keyedToo) return flatDocument(doc);
+    const p = keyPlan(doc, FRAME, { ...ONE, material: key });
+    if (typeof p === 'string') throw new Error(p);
+    return flatDocument(applyKeys(doc, p));
+  }
+  const buy = (doc: FlatDocument, shop = defaultShop()) => {
+    const list = buildCutList(doc);
+    return { list, p: buildPurchase(doc, list, shop) };
+  };
+  const placedIds = (p: ReturnType<typeof buildPurchase>) =>
+    p.entries.flatMap((e) => e.layouts.flatMap((l) => l.nesting.sheets.flatMap((s) => s.parts.map((q) => q.boardId))));
+
+  it('by the piece (pine): each key blank is a piece packed with the parts, its planing note said once', () => {
+    const { list, p } = buy(frame('pine'));
+    const pieces = list.keys!.pieces.map((b) => b.id);
+    expect(pieces).toHaveLength(4);
+    expect(placedIds(p)).toEqual(expect.arrayContaining([...pieces, 'L', 'R', 'T', 'B']));
+    expect(placedIds(p)).toHaveLength(8);
+    const n = list.keys!.rows[0]!.number;
+    expect(p.entries[0]!.notes.filter((s) => s.includes('Keys'))).toEqual([`Keys, row ${n}: resaw or plane 3/4" stock to 1/8", then cut the keys with the grain across the joint`]);
+  });
+
+  it('a key blank is never glued up from strips: on stock narrower than the blank it says it fits no stock', () => {
+    const shop = shopWith({ pine: { mode: 'piece', stock: [size('N', 0.75, 0.25, 96, 1)] } });
+    const { list, p } = buy(frame('pine'), shop);
+    const notes = p.entries.flatMap((e) => e.notes);
+    const keyNotes = notes.filter((n) => n.startsWith('Keys'));
+    expect(keyNotes.filter((n) => n.includes('glue up'))).toEqual([]);
+    expect(keyNotes.some((n) => /fits no pine stock — too wide$/.test(n))).toBe(true);
+    expect(placedIds(p).filter((id) => list.keys!.pieces.some((b) => b.id === id || id.startsWith(`${b.id}#`)))).toEqual([]);
+  });
+
+  it('by the board foot (oak): a keys line at the keys\' own thickness, after the parts\' line, net × waste, priced', () => {
+    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 1000, wasteFactor: 1.3 } });
+    const { list, p } = buy(frame('oak'), shop);
+    const net = list.keys!.pieces.reduce((n, b) => n + b.length * b.width * b.thickness, 0);
+    expect(net).toBe(4 * 0.5 * 1 * 0.125);
+    const lines = p.entries[0]!.lines;
+    expect(lines).toHaveLength(2);
+    const bf = (x: number) => (x / 144).toFixed(2);
+    expect(lines[1]).toBe(`Oak — 1/8" keys: buy ${bf(net * 1.3)} bd ft (${bf(net)} bd ft net × 1.3) · $${((net * 1.3 / 144) * 1000).toFixed(2)}`);
+    expect(lines[0]).toBe(buy(frame('oak', false), shop).p.entries[0]!.lines[0]);
+  });
+
+  it('walnut keys in a maple frame buy walnut (a key-only material), the maple entry untouched', () => {
+    const shop = shopWith({ walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.2 } });
+    const p = buy(frame('maple', true, 'walnut'), shop).p;
+    expect(p.entries.map((e) => e.material)).toEqual(['maple', 'walnut']);
+    expect(p.entries[1]!.lines).toHaveLength(1);
+    expect(p.entries[1]!.lines[0]).toMatch(/^Walnut — 1\/8" keys: buy /);
+    expect(p.entries[0]).toEqual(buy(frame('maple', false), shop).p.entries[0]);
+  });
+
+  it('by the sheet (plywood): the keys nest on their own sheet', () => {
+    const shop = shopWith({ plywood: { mode: 'sheet', pricePerSheet: 20 } });
+    const { list, p } = buy(frame('plywood'), shop);
+    const e = p.entries[0]!;
+    expect(e.lines.at(-1)).toBe('Plywood — 1/8" keys: buy 1 sheet · $20.00');
+    expect(e.layouts.map((l) => l.key)).toEqual(['keys|0.125']);
+    expect(e.layouts[0]!.nesting.sheets[0]!.parts.map((q) => q.boardId).sort()).toEqual(list.keys!.pieces.map((b) => b.id).sort());
+  });
+
+  it('a splined frame beside a keyed one: the splines line, then the keys line', () => {
+    const shop = shopWith({ oak: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.3 } });
+    const sp = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'oak' })) };
+    const plan = splinePlan(sp, FRAME, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null });
+    if (typeof plan === 'string') throw new Error(plan);
+    const keyedBoards = frame('oak').boards.map((b) => ({ ...b, id: `${b.id}k`, name: `${b.name} k`, position: [b.position[0] + 30, b.position[1], b.position[2]] as Board['position'] }));
+    const doc: FlatDocument = { ...createDocument('F'), boards: [...(applySplines(sp, plan).boards as Board[]), ...keyedBoards] };
+    const lines = buy(doc, shop).p.entries[0]!.lines;
+    expect(lines.map((l) => l.split(':')[0])).toEqual(['Oak — 3/4"', 'Oak — 1/8" splines', 'Oak — 1/8" keys']);
   });
 });

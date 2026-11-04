@@ -198,3 +198,12 @@ describe('collapseViolations — hole faults (AI-holes spec §3.1)', () => {
     ]);
   });
 });
+
+describe('collapseViolations — key faults (keyed miters spec §6, beside slot-fault)', () => {
+  it('two DIFFERENT key faults on one assembly part both survive; the same kerf in every placement merges', () => {
+    const fault = (p: string, phrase: string): Violation =>
+      ({ kind: 'key-fault', message: `${p}${S}Side's key kerf in the miter at the length max end ${phrase}.`, parts: [`${p}${S}Side`] });
+    const out = collapseViolations([fault('D1', 'runs off its miter face'), fault('D1', 'breaks out of the part'), fault('D2', 'runs off its miter face')], index(['D1', 'D2']));
+    expect(out).toHaveLength(2);
+  });
+});

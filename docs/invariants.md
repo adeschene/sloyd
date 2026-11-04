@@ -226,7 +226,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     shape), and so angle-cut, hole, curve, round-tenon (schema 24, inv 58) and dovetail ids (schema 26, inv 62); profile ids share the part's CURVE scope (curves validated first), so the
     geometry view never holds two curves with one id. Rectangular-tenon ids (schema 37, inv 67) share the ROUND tenons' scope (one
     `seen` set, round tenons validated first, so a Plans tag `featureTag(id, 'tenon', tid)` never names two tenons; the store mints both
-    through the global `nextId()`); mortise ids are their own per-board (per-Shape) scope, and so are miter slot ids (schema 39, inv 68). Band type ids per document (one `seen` set; the built-in's id fixed);
+    through the global `nextId()`); mortise ids are their own per-board (per-Shape) scope, and so are miter slot ids (schema 39, inv 68) and miter key ids (schema 41, inv 69, a scope apart from slots'). Band type ids per document (one `seen` set; the built-in's id fixed);
     bands carry no id (keyed by side); saved-view ids per document (one `seen` set, `validateViews`). `/` in an id is re-minted. A guide with no id is dropped. A construction line (schema 31) is a guide, so a line and a point share the one `guides` scope (one `seen` set, `validateGuides`); a duplicate line is kept by content and its id re-minted. An OBLIQUE line (schema 32, `to`) shares that scope too: all three kinds (point, axis line, oblique line) run through the one `validateGuides` and the one `seen` set. References
     (`Instance.definition`, `ShapedBoard.shape`) are resolved by DROPPING the duplicate or
     the dangling part, never by re-minting, so nothing is rewritten. A future field pointing
@@ -263,8 +263,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     contact (the user's ruling: a miter does not hold). `faceContacts` stays on boxes. Joinery refuses any angle cut running
     into a joint (`joineryRefusal`); Refine accepts every kind in standard form (`worldTapers`, `worldAngles`) and refuses the rest (`'taper-form'`, `'angle-form'`). Do not raise `TOUCH` to make joints
     pass; do not drop the check. **Holes are ignored** by overlap, held/hangs, tip, contact and grounding: a hole never
-    decides support — with FOUR exceptions, each a JOINT: a seated round tenon (below, inv 58), a dowel joint (below, inv 66), a
-    seated rectangular tenon in a mortise (below, inv 67) and a spline joint's matched miter slots (below, inv 68).
+    decides support — with FIVE exceptions, each a JOINT: a seated round tenon (below, inv 58), a dowel joint (below, inv 66), a
+    seated rectangular tenon in a mortise (below, inv 67), a spline joint's matched miter slots (below, inv 68) and a key joint's
+    matched key kerfs (below, inv 69).
     **A LEANING part (splayed legs §7, inv 57) is measured on its real, leaned bodies:** a pair with a leaning part always takes the
     real-bodies overlap path (`worldBodyFaces`, now in `leanContacts.ts` with the lean composed; gated on the leaning part's REAL
     bounds, never its pre-lean solids, and never falling back to boxes), even with no angle cut; `partMass` weighs leaned bodies (the
@@ -318,6 +319,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     is held by its joints, not its miters). A slot's KEPT faults are listed after every other check, one `slot-fault` per slot and
     fault kind (`ViolationKind` gains `'slot-fault'`; `problemKey` keys it by message, as `hole-fault`). One scan (`anySlot`): a
     slot-free document passes `partners` and `joint` exactly as before.
+    **A KEY JOINT is THE FIFTH EXCEPTION** (keyed miters spec §6, inv 69; `keyedMiters.ts`, THE recogniser `keyJoints`), on the
+    spline joint's terms word for word: a key kerf is hole-like (bodies stay kerf-free) and the key no body and no part, so a kerf
+    reaches the checks only as half of a matched pair, which joins its two parts in `partners` (inv 39 (d)) and does nothing else
+    (overlap, contact, the footprint unchanged; a sloped miter face still never a contact). A kerf's KEPT faults are listed after the
+    slot faults, one `key-fault` per kerf and fault kind (`ViolationKind` gains `'key-fault'`, also keyed in `assemblyChecks.ts` and
+    `generate/run.ts`). One scan (`anyKey`): a key-free document passes `partners` and `joint` exactly as before.
     **A part with a BUILT DOVETAIL is measured on its real bodies too** (dovetails spec §5.3, the user's ruling 2026-10-27, inv 62):
     `realBodied` = `isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0`, so a dovetailed corner's two
     interpenetrating boxes never read as overlap (its bodies partition the corner). Its contacts (`contactRegions`' last step,
@@ -393,8 +400,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     the second kind of `partners` entry**, pushed both ways as a tenon joint is, with exactly the same rule (only toward the floor, any
     part, no coverage threshold); **a mortise joint (inv 67: a rect tenon seated by `seatedInMortise`; one seated tenon is a joint)
     is the THIRD kind**, pushed both ways with the same rule; **a spline joint (inv 68: matched fault-free miter slots on two parts'
-    coinciding miter faces, `splineJoints`; one pair is a joint) is the FOURTH kind**, pushed both ways with the same rule; `partners`
-    and `joint` are built when there is a built round tenon, a dowel pair, a mortise joint or a spline joint. `without` is excluded as
+    coinciding miter faces, `splineJoints`; one pair is a joint) is the FOURTH kind**, pushed both ways with the same rule; **a key
+    joint (inv 69: matched fault-free key kerfs on two parts' coinciding miter faces, `keyJoints`; one pair is a joint) is the FIFTH
+    kind**, pushed both ways with the same rule; `partners` and `joint` are built when there is a built round tenon, a dowel pair, a
+    mortise joint, a spline joint or a key joint. `without` is excluded as
     for every clause. (d) is a full alternative to (a)–(c), for ANY part, leaning or not, with no coverage threshold (that belongs to
     the contact clauses), and it is asked BEFORE the leaning rule in `isHeld`, so **a leaning part is held by a joint too** (its own
     tenon or one seated in it), not only by resting. `groundedSet` stays the ONE walk: its `joint` predicate connects a seated pair,
@@ -451,6 +460,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     appended to `rowKey` only when the part has one); `sameShared` compares in order, ids included; `groupSignature` carries the
     values IN STORED ORDER, unsorted, which is sound only because every list is canonical (`withMiterSlots`, inv 68's C13 rule). The
     planner compares two planned slot lists at 1e-9 (`splines.ts` `agree`, planned values: inv 61's rule).
+    Miter keys (schema 41, inv 69) have `MITER_KEY_FIELDS` (`miterKeys.ts`, `satisfies`: every field but `id`; `material` appended by
+    name only when present), exact (`miterKeyValues`): `sameMiterKey`; the cut list keys by `keyRowSignature` (the multiset, ids
+    ignored, appended to `rowKey` only when the part has one); `sameShared` in order with ids; canonical lists (`withMiterKeys`). The
+    planner compares two planned kerf lists at 1e-9 (planned values, inv 61's rule).
 41. **Joinery has one converter (`pocketFor`), never adopts, and is blamed only for what it
     caused.** `pocketFor` is tested against the box in every pose, stores via
     `storedAsShape`. Problems compare by `kind` + `parts`, never message text. Every
@@ -516,6 +529,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     with a splined miter yet: <name>.`). Repair's chain and `plainForRefine` call it after `rectJointRefusal` (reason `'lean-joint'`,
     before the gate). Why: a slot is not a cut, and a re-join would move a miter out from under its slots. Exempting mitered ends
     from joinery is a follow-up if it bites.
+    **A part with a MITER KEY kerf is refused the same way (keyed miters spec §9, inv 69), by the decider's FIFTH step**
+    (`compoundRefusal` is now the sixth): `keyRefusal(entry, flat)` after `splineRefusal` — the first part in flat order carrying
+    `miterKeys` (a faulted one counts), one sentence per caller (`KEY_REFUSAL`: `Add joinery can't join a part with a keyed miter yet:
+    <name>.`, `Repair …`, `Refine can't keep joints with a part with a keyed miter yet: <name>.`); Repair's chain and a joined Refine
+    call it after `splineRefusal`. The same reason: a kerf is not a cut.
 42. **A group move rounds the GROUP's min corner once and adds one delta
     (`moveGroupTo` → `translateBoards`); one selected part keeps the separate single-part
     path.** Do not unify them; do not round inside `translateBoards`. `selectionPatch` is
@@ -696,7 +714,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `mirrorFeatures`), `groupSignature` carries its values in stored (canonical) order. **A shape-mate's patch never carries it** (the
     store strips it beside `lean`, `tenons`, `dovetails`, `rectTenons` and `mortises`; fu 505's rule, fu 672's list). Spline the miters
     writes a Shape's slots ONCE through `writeBackParts`, refusing when its users would want different slots or the write would split
-    the link.
+    the link. **`miterKeys` is SHARED the same way** (keyed miters spec §3, inv 69): `copyMiterKey`, never stored empty, `[]` or
+    `undefined` a removal, `sameShared` by `sameMiterKey`, `resolveBoard` copies it (a skip line when absent), never on a shape-mate's
+    patch; Key the miters writes a Shape's kerfs once.
 46. **The tree has ONE composition (`placeBoard`/`placeInstance`), ONE walk
     (`worldParts`), and every edit is written back through `treeEdit.ts`**, changed fields
     only, a moved position lowered as a delta. Path names come only from `flatDocument`.
@@ -746,7 +766,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **A lean is lowered exactly through every turn and mirror on the path** (splayed legs §3.4, inv 57): `lowerLean` applies
       `leanFlip` once per mirror (each mirrored instance, plus the part's own flag in `lowerOwnMirror`); `withShapeFeatures` carries
       `shape.lean`. **Removing a lean:** a patch whose `lean` key is present with value `undefined` deletes the stored key everywhere
-      (`storedValue` reads it ABSENT, the Shape path included); scoped to `lean`, and to `tenons` and `dovetails` (`storedValue`, inv 45, 62), and to `rectTenons`, `mortises` and `miterSlots` (invs 67, 68) — any other key set to `undefined` is still a write.
+      (`storedValue` reads it ABSENT, the Shape path included); scoped to `lean`, and to `tenons` and `dovetails` (`storedValue`, inv 45, 62), and to `rectTenons`, `mortises`, `miterSlots` and `miterKeys` (invs 67, 68, 69; a mirrored instance's kerfs lowered through `lowerMiterKeys`) — any other key set to `undefined` is still a write.
       A leaning part's resize lowers a position delta alongside the size (`pivotKeptPosition`, inv 57): a third case beside the two
       write-back rules, per user for a shared size. Level the ends writes the shared length and cuts once and each storage target's
       own position (`oneEditPerTarget`).
@@ -927,7 +947,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     grammar, compiled live 2026-10-14). The library and prices are browser state: undo reverts a project's copy only.
     **`materialUses` counts a miter slot's spline `material`** (through splines, schema 40): a part's own slots, a definition's boards' and a
     shape's (the slots are SHARED, inv 45), so a custom spline material is carried and never pruned while a slot names it, and a slot
-    naming an unknown id drops the key on load (judged as a part's material is).
+    naming an unknown id drops the key on load (judged as a part's material is). **It counts a miter key's `material` the same way**
+    (keyed miters, schema 41, inv 69: a part's own kerfs, a definition's boards' and a shape's), so a key-only material is carried and
+    bought.
     **Nominal names** (chunk 2) show only for a material whose catalog entry is `nominal` (pine; a custom solid with the
     switch), only on an EXACT section match (in a METRIC project: both sides read the same whole mm, fu 354 — a 38 × 89 mm part is a
     2×4; Buying and sheet nesting likewise fit a metric part when it READS no more than the stock at whole mm — `fitsStock`, one
@@ -1192,6 +1214,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     board-local, before the pieces are carried into the pivot frame. A rect tenon needs nothing: its wood is in the bodies.
     **A MITER SLOT (inv 68) is subtracted the same way** (`slotPlanes`, its prism pushed out by `PRISM_EPS`); the local-cap cache keys on
     `capGeometryKey` (`geometryKey` plus `miterSlotSignature`, appended only for a slotted part, so every other key is as before).
+    **A MITER KEY kerf (inv 69) likewise** (`keyPlanes`, the stock-lying walls pushed out by `PRISM_EPS`, the bottom exact; the void, no
+    key fill: fu 805); `capGeometryKey` also appends `miterKeySignature` ('' for a key-free part).
 52. **A length becomes text — and text becomes a length — only through `units/length.ts`, with the DOCUMENT's own `Units`**
     (`formatLength`/`parseLength` take `Units`; there is no module- or browser-level unit setting, so a background run or a
     sheet formats with its own document). Stored values are inches always; a units switch (`setUnitsDisplay`, one edit,
@@ -1522,9 +1546,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     NOT gain them, because the re-join refuses any document holding one. `turnCandidates` and role linking skip such a part
     (`keepsExactly`). Kept parts never pass through the design or the converter, so neither key is ever rebuilt field by field.
     **A part with a MITER SLOT (schema 39, inv 68) is KEPT exactly, and its ASSEMBLY whole, the same route:** `keptWhole(b)` =
-    `cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b)`, read only at the same keep sites. The
-    words: `keptWhy` `splined miters`, `whyKept` `has splined miters`, `keptNote`'s header `have splined miters`, `definitionKind` kind
-    `splined miters`. A joined Refine refuses such a part up front (`splineRefusal`, inv 41). So no slot reaches the model.
+    `cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b)`, read only at the same
+    keep sites. The words: `keptWhy` `splined miters`, `whyKept` `has splined miters`, `keptNote`'s header `have splined miters`,
+    `definitionKind` kind `splined miters`. A joined Refine refuses such a part up front (`splineRefusal`, inv 41). So no slot reaches
+    the model. **A part with a MITER KEY kerf (schema 41, inv 69) is kept the same way** (`hasMiterKeys` in `keptWhole`; the words
+    `keyed miters`, `has keyed miters`, `have keyed miters`; a joined Refine refuses it up front, `keyRefusal`). So no kerf reaches the
+    model.
 57. **A lean is placement, and `lean.ts` is its ONE home** (splayed legs chunk 1, schema 22; spec
     `2026-10-24-sloyd-splayed-legs-design.md` §3–§8 and its *Amended (build)* block). `Board.lean` (`{ x, z, face, square? }`, a SHARED
     field, `LINK_FIELDS.lean = 'shared'`, so a Shape carries it too) stores two SLOPES — the foot's travel per inch of drop along X
@@ -2117,6 +2144,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     at …`). The cam joint refuses a rect-tenoned end (`camJoint.ts` `endFeature` → `'tenon'`).
     **Miter slots (inv 68):** `featureOf` returns `'miter slots'` for a slotted part (after mortises), so Box joint the corners refuses
     it on its OTHER end too (C15: an end move would leave the slots behind, as mortises); a slot reaching a finger zone faults `meets`.
+    **Miter keys (inv 69):** likewise, `featureOf` returns `'miter keys'` for a keyed part (after slots); a kerf reaching a finger zone
+    faults `meets`.
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34; uneven corners' `plainMin` and `plainMax`, schema 35), and `dovetails.ts` is its ONE fault decider, ONE
     view-curve source and ONE planner; the ONE layout is `dovetailLayout` in the leaf `dovetailModel.ts`, laid over the ONE J span `dovetailSpan`** (dovetails chunk 2,
     through dovetails; spec `2026-10-27-sloyd-dovetails-design.md` and its *Amended (build)* block; half-blind dovetails, chunk 3, spec
@@ -2595,7 +2624,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     refuse with the zone's own sentence, `dovetailMoveClear`), and one a later edit brings there is noted (`A mortise
     reaches the dovetails at …`).
     **Miter slots (inv 68):** `featureOf` refuses Dovetail the corners on a slotted part (`'miter slots'`, C15, inv 61's reason); a
-    slot reaching a dovetail zone faults `meets`.
+    slot reaching a dovetail zone faults `meets`. **Miter keys (inv 69):** likewise (`'miter keys'`); a kerf reaching a dovetail zone
+    faults `meets`.
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,
     any other by `bodyVolume`), memoised on the cached `PartGeometry` object (keyed by `geometryKey`, inv 15/50 — never a
@@ -2628,6 +2658,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Properties name the material (`not counting <material>`), the part's group prints its number with no partial mark (spline wood belongs to
     the Splines rows, as an edging strip is its own piece), and the project total stays partial — never a silent undercount (TS-R9). An
     unjoined or faulted slot is not subtracted (fu 794). A part whose own material has no density takes no delta.
+
+    **Keys (inv 69, keyed miters):** the same rule. A JOINED kerf whose pair stores a `material` takes its wood off its own part and its
+    half of the key is weighed at the key material's density, by the kerf's exact volume (`keyVolume`, `½·depth²·tan θ·kerf`;
+    `keyFills`, `splineFills`' shape); with NO stored material the term is skipped (the net change would be zero, but only skipping it
+    keeps the bits); a no-density key material comes off at the part's density and the total names it, partial; an unjoined or
+    faulted kerf is not subtracted (fu 809). **`jointFills` (`weight.ts`) is the ONE fills source** for the cut list, `weightOf` and
+    `selectionWeight`: `splineFills` then `keyFills`, JOINED per part (a part may carry slots at one end and kerfs at the other), each
+    gated on its feature, so the three agree and a key-free document computes exactly what it did.
 64. **`stretch.ts` `stretchPlan` is the ONE stretch decider** (parametric resize, "stretch"; spec
     `2026-10-28-sloyd-parametric-resize-design.md`), for both the panel's live preview and the store action (`stretchItems`): the two
     call it on the SAME three numbers (axis, size, line), so they cannot disagree. **Nothing is stored and there is no schema
@@ -2716,6 +2754,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     rebase is fu 713.
     **Miter slots (inv 68):** a SPANNING part with a slot refuses the whole stretch likewise (`stretchPart`, after mortises: `<Part>
     has splined miters, so it can't be stretched — move the line off it.`); a part moving wholly moves as a placement.
+    **Miter keys (inv 69):** likewise (`keyedAcross`: `<Part> has keyed miters, so it can't be stretched — move the line off it.`).
 65. **A placed dimension stores WHAT it measures, never its value: two anchors and a world axis (schema 33; fu 253; spec
     `2026-10-31-sloyd-placed-dimensions-design.md`).** `SloydDocument.dimensions: PlacedDimension[]` (`{ id, a, b, axis }`; always present,
     `[]` when none), each anchor exactly one of `{ part, frac }`, `{ part, local }`, `{ at }` (`types.ts`).
@@ -3269,8 +3308,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `tooDeep`**; or a corner on any angle cut's removed side, **the face's own miter INCLUDED**); `meets` (the hull meets a bore
       piece's `boreHull`, a mortise piece's hull or another slot's hull, touching included; or the WHOLE prism's box touches a
       rectangular cut region, a dovetail or finger zone, a round or rect tenon's zone, a curve or profile (`featureMeetsBox`), or a band:
-      with `bandTypes`, a band on the slot's own end, a band of unknown type or a strip touching the box; without them, ANY band).
-      **Every plane is tested at `HOLE_EPS`** (C9: the mouth corners lie ON the own miter to rounding, −1.8e-15 measured, so a strict
+      with `bandTypes`, a band on the slot's own end, a band of unknown type or a strip touching the box; without them, ANY band);
+      **and, on a part with key kerfs (keyed miters C12, inv 69), the hull meets a kerf's hull (`keyHull`)** — a term GATED on
+      `miterKeys` being present, so a key-free part's slots are judged byte for byte as before. **Every plane is tested at `HOLE_EPS`** (C9: the mouth corners lie ON the own miter to rounding, −1.8e-15 measured, so a strict
       test would fault the planner's own output). CONSERVATIVE: may over-report, never under-report. The decider lives apart from
       `miterSlots.ts` because it reads mortises, holes and the joint zones, which reach `frames.ts`, which imports `miterSlots.ts`.
       `miterSlotInStock` (no `off-face`, `breaks-out` or `no-miter`) decides how a slot is drawn.
@@ -3323,7 +3363,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       positive area and whose u axes are parallel (a frame-type miter against a case-type one refuses); an end in two corners refuses;
       a collinear scarf counts. Refusals, in order: the fields (Count a whole number 1..8; a typed kerf, depth or stop finite and > 0);
       the corners (a leaning part, a compound or offset miter, ratios that differ, frame against case, an end in two corners, none at
-      all); an end already slotted (C5: remove its slots first); the values (run too short); every planned slot confirmed by
+      all); an end already slotted (C5: remove its slots first) or already keyed (keyed miters C12, `splineAlreadyKeyed`: remove its keys
+      first; keys and splines on one miter are a non-goal, fu 802); the values (run too short); every planned slot confirmed by
       `miterSlotFaults`, the ONE decider (named by kind); a Shape's users or a stored part's placements planning different slots
       (compared in stored form to 1e-9, planned values never recognised ones: inv 61's rule; the FIRST's written); a corner across a
       definition's boundary (C14) unless every placement on that side is splined by the same plan; the link post-condition (no Shape
@@ -3413,5 +3454,121 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       chunk 1's list of silent sites (spreads and generic reads: `links.ts`, `shapes.ts`, `treeEdit.ts`, `treeOps.ts`, `frames.ts`,
       `document.ts`) re-walked with a through slot. Versioning 39→40 (`docs/versioning.md`): a 39 build would drop every through slot on
       load and the next save writes the part without it.
-    - Residue and the next chunks (keyed and dowelled miters, biscuits, a glue clearance, re-plan, through into a profile): follow-ups 680
-      (redefined), 768–800 (767 and 770 closed 2026-11-04).
+    - Residue and the next chunks (dowelled miters, biscuits, a glue clearance, re-plan, through into a profile): follow-ups 680
+      (redefined), 769–800 (767 and 770 closed 2026-11-04). Keyed miters (fu 768) are inv 69.
+
+69. **A miter key kerf is a STORED feature of a part's mitered end (schema 41: `Board.miterKeys?`); `miterKeys.ts` is its ONE home (the
+    field table, the canonical order, the mirrors, the corner's edge and the prism, `keyPrism` the ONE reader of a kerf's geometry),
+    `miterKeyFaults.ts` `miterKeyFaults` its ONE fault decider (CONSERVATIVE, plain containment at `HOLE_EPS`, NO zero-skin rule),
+    `keyedMiters.ts` `keyJoints` the ONE recogniser of the KEY JOINT — the FIFTH exception to "holes are ignored" (inv 38) and the
+    fifth kind of `partners` entry (inv 39 (d)) — and `keyPlan` the ONE planner** (fu 768; spec `2026-11-04-sloyd-keyed-miters-design.md`
+    and its *Amended (build)* block KM-R1–R11). Inv 68's sibling, built from its parts (`slotMiter`, `slotFace`, the candidate test, the
+    hulls, the spline material, the halves drawn as wood). **A key-free project is byte for byte as before: no `miterKeys` key on any
+    part — never `[]`, never `undefined` — and every reader takes its old path** (each new term gated on `hasMiterKeys`, the slot
+    decider's kerf term included). **Every reader is correct or refuses**, before any mutation. **Support is never granted by
+    proximity:** two kerfs that only roughly line up are not a joint. **The KEY is DERIVED, never stored, never a part:** drawn as wood
+    per half, listed rounded UP, weighed at its material only when one is stored.
+    - **The stored kerf** (`MiterKey`: `id`, `end`, `line`, `from`, `at`, `kerf`, `depth`, `material?`): a slab sawn square into the
+      outside corner of the miter at `end` (that end's ONE usable end miter, `slotMiter`'s rule), square to the corner's EDGE. The edge
+      is where the miter face meets the part's OUTSIDE face at the LONG POINT (the side of the miter's slope dimension where the miter
+      removes no wood); it runs along `line`: `thickness` on a frame miter, `width` on a case miter (`keyEdge(b, end)`: the edge point
+      `p0`, the unit directions `l` along the edge, `e` in the miter face square to it, `w` in the outside face into the part, the face
+      run `R` along `e`, the edge length `L`). A kerf whose `line` disagrees with its miter has no frame (`no-miter`). `at` runs from the
+      `from` side of `line` to the kerf's near face, `kerf` is its width along `line`, `depth` how far in from the edge, measured ON the
+      miter face square to the edge: every number is measured on the face or the edge, so a kerf means the same thing at any miter angle.
+      `MITER_KEY_FIELDS` (every field but `id`, `satisfies`; inv 40), exact (`miterKeyValues`), `material` compared by name when present.
+    - **The prism** (`keyPrism(b, k)`, part-local, closed form, six vertices, convex): the triangle P, Q = P + depth·e (on the miter face)
+      and S = P + (depth / cos θ)·w (on the outside face), θ the wedge of wood at the long point between e and w, swept along `line` over
+      `[a0, a0 + kerf]` (`a0 = at` from `min`, else `b[line] − at − kerf`); its bottom is square to e (the blade saws along the corner's
+      bisector, which lies in the miter face). `keyHull` (hand-built with S − Q: `hullOf` would drop the bottom normal), `keyPlanes`
+      (`sectionCaps`' half-spaces: the two stock-lying walls pushed by `PRISM_EPS`, or `push`; the bottom exact), `keyVolume`
+      (`½·depth²·tan θ·kerf`; 0 with no prism) — KM-R3.
+    - **ONE canonical order:** by `end` (`min` first) then `at`, stable (`canonical`, private to `miterKeys.ts`). Every path that
+      writes a list keeps it: the loader, the planner (`applyKeys`, `storedKeys`) and Remove write through `withMiterKeys`, which sorts
+      and REMOVES the key on an empty list (SM-R12's rule for slots); the mirror (`mirrorMiterKeys`, hence `lowerMiterKeys`) re-sorts
+      through `canonical` directly; every copy (Duplicate, a new Shape, the tree's and the write-back's copies) maps a stored list kerf
+      by kerf (`copyMiterKey`; Duplicate spreads it with a fresh id), so it stays canonical, order kept. **`from: 'min'` is the PLANNER's guarantee only** (C13: `worldKey0` picks the world flag so the STORED kerf
+      lands on `min`); the loader keeps a file's `from: 'max'` as stored (a legal kerf, judged and drawn as any other). **Mirrors
+      are flag flips** (inv 44; `mirrorMiterKey(s)`, `lowerMiterKeys` the write-back's exact inverse; `chiralPart` tests): along `length`
+      flip `end`, along `line` flip `from`, along the third dimension nothing (the miter's own flags flip and the long point follows them).
+    - **`miterKeyFaults(b, k, bandTypes?)`**, in order: `size` (`kerf` or `depth` not positive, `at` negative, or a non-finite number; a
+      non-finite number stops here); `no-miter` (no usable miter at `end`, or `line` not its edge's dimension; stops: there is no prism);
+      `off-face` (the run outside `[0, b[line]]`, tangent allowed, or `depth ≥ R` within `HOLE_EPS`, or a miter-face vertex on any OTHER
+      angle cut's removed side); `breaks-out` (any of the six vertices outside the stock box, or on any angle cut's removed side, the end's
+      own miter INCLUDED); `meets` (the hull meets a bore piece's `boreHull`, a mortise piece's hull, a miter slot's hull or another
+      kerf's, touching included; or the prism's box touches a rectangular cut region, a dovetail or finger zone, a round or rect tenon's
+      zone, a curve or profile (`featureMeetsBox`) or a band (`bandsMeet`, the slot decider's rule)). **Every plane is tested at
+      `HOLE_EPS`. There is NO zero-skin rule for a kerf (C11):** a kerf is sawn in from the outside, so P lies ON two box faces (the outside
+      face and the length end face, since `depthAt` is 0 at the long point) and S ON the outside face by construction — that is the kerf's
+      own shape, not an exemption from a slot rule — and the slot decider's zero-skin clauses (`floorBreaksBox`) are never called; plain
+      containment at `HOLE_EPS` is exact for a triangle sawn from outside (made strict, the planner's own kerfs fault: their edge vertices
+      lie on the end face only to rounding). A chamfer or roundover along the corner's edge puts P on a removed side, so it is refused
+      (CONSERVATIVE: may over-report, never under-report). The decider lives apart from `miterKeys.ts` (it reads mortises, holes and the
+      joint zones, which reach `frames.ts`, which imports `miterKeys.ts`: SM-R1's reason). `miterKeyInStock` decides how a kerf is drawn.
+    - **Authoring refuses ANY fault; a fault a later edit causes is KEPT and noted:** the checks' `key-fault` (one per kerf and fault kind,
+      after the slot faults; `key kerf k of n` on a many-kerf end), the bench line (`miterKeyLine`) and the cut list's kerf line, each
+      ` — check: <phrase>`. **The other deciders see kerfs as they see slots:** the store's `slotRefusal` guard also refuses an edit that
+      ADDS a kerf fault (`addedMiterKeyFaults`, gated on `hasMiterKeys`), on the same guarded edits; `mortises.ts` and `holeFaults.ts` get
+      no kerf term of their own, as they have none for slots (KM-R4). A resize, an angle edit, Level the ends and a band type's thickness
+      edit keep the kerfs' numbers; a caused fault is KEPT and noted. A faulted kerf draws clipped to the stock and joins nothing.
+      **The slot side sees kerfs (C12):** `miterSlotFaults`' `meets` includes every kerf's hull, gated on `miterKeys` being present (inv
+      68); Spline the miters refuses an end that already has kerfs (`splineAlreadyKeyed`), and Key the miters one with slots.
+    - **Geometry is hole-like** (invs 48, 50): bodies stay kerf-free and convex, so contact, overlap and the footprint do not change.
+      Lines (`miterKeyLines`, inv 16): the triangle at each end of the run and the three edges along `line` (on the edge, and at the bottom
+      on the miter face and on the outside face); a faulted kerf's clipped to the stock. Drawings take them through
+      `miterKeyDrawingSegments` beside the slots' (`featureTag(id, 'key', …)`; `holeDrawingSegments` unchanged, `drawingIdentity` for
+      key-free drawings); in views without hidden lines the edges lying on the outside face draw. Section caps subtract the prism, the void
+      with no key fill (inv 51; `capGeometryKey` and BoardMesh's memos append `miterKeySignature`, '' for a key-free part). Snaps: the
+      vertices on the outside face and on the edge (drawn wood), never the bottom on the miter face (inside a glued joint).
+    - **The joint** (`keyJoints(flat)`, in the WORLD, `splineJoints`' structure): parts `a < b` (world order) are joined through kerf `ka`
+      on `a` and `kb` on `b` when (1) both are fault-free; (2) the miter faces coincide: kept normals opposite to 1e-9, planes within
+      `TOUCH`; (3) the two kerfs' four MITER-FACE vertices coincide as SETS within `TOUCH`, both ways round (the reverse cover is
+      load-bearing, `isSplinePair`'s reason), so the edges, the depths and the runs agree. First match wins, each kerf in at most ONE pair;
+      only parts whose `partBounds` come within `TOUCH` are compared. **One pair is a joint** (C3). **A frame-type end may pair with a
+      case-type end** (C9: the kerf follows the edge, not the face's u). `partners` gains `a ↔ b`, toward the floor only (inv 39 (d)).
+    - **The key** (`keyOf`, per pair): the union of the two triangles, apex on the edge, height `ka.depth` along the bisector, base
+      `ka.depth·tan θa + kb.depth·tan θb` (the true union; `2·depth·tan θ` on every joinable corner, KM-R5). Its BLANK is the bounding
+      rectangle `base × height`, each **rounded UP** to the grid (1/16", 1 mm; `ceilToGrid`): a key is cut oversize and trimmed flush, so it
+      is never short (C6, TS's C9 reasoning; inv 18's "never round what is machined" does not bind a blank), `ka.kerf` thick, in
+      `ka.material ?? part a's material`, grain across the joint (KM-R9). The cut list's `Keys` block after Splines: one row per EXACT
+      (material, base, height, kerf), `N × <base> × <height> × <kerf>, <material>, cut to a triangle, trim flush` (`ceilToTick` at display
+      precision); each keyed part's line `N keys <kerf> wide, <depth> deep, in the miter at the length <end> end` (no part name: a row
+      covers several parts, KM-R10), `keyRowSignature` appended to `rowKey` only when the part has one. Buying packs the blanks with
+      their material by the piece, a key-only material its own entry, never glued up (`thinPiece`); board-foot and sheet lines
+      `<material> — <t> keys`. Weight: inv 63 (`keyFills` through `jointFills`). **Drawn as wood** (viewport only, `keyHalves`): for every
+      JOINED pair, each part's kerf prism as one convex piece, board-local, in the part's own group (it explodes, fades, hides and clips
+      with its part), in the key's material's flat colour, `FrontSide`, merged into the through-spline halves' map; an unjoined or faulted
+      kerf is an empty kerf, lines only. The Plans key: `Miter key <kerf>, <depth> deep`, no fill.
+    - **Key the miters** (`keyCorners`, `keyPlan`, `applyKeys`; the store's `keyMiters`; `panels/KeyMiters.tsx`, below Spline the miters):
+      **ONE planner, every refusal before `edit()`, ONE undo entry.** A corner is `cornerCandidates`' (Spline the miters' candidate test)
+      WITHOUT its u-parallel refusal, and its two corner EDGES must coincide in the world (each of `b`'s edge ends within `TOUCH` of `a`'s
+      edge line, overlapping with positive length: the EDGE RUN `L`); a collinear scarf has no outside corner and refuses (`keyScarf`).
+      Refusals, in order: the fields (Count a whole number 1..8; a typed kerf or depth finite and more than zero; a picked material in the
+      catalog); the corners (a leaning part, a compound or offset miter, ratios that differ, a scarf, an end in two corners, none at all);
+      an end already keyed or already splined (C8); per corner, `L < 2N·kerf` (C13: gaps of at least one kerf on the spacing planned) and a
+      rectangular cut region leaving Auto no depth (`keyCutInTheWay`, KM-R7; a typed depth skips it); every planned kerf confirmed by
+      `miterKeyFaults`, the ONE decider (named by kind); one storage target per group (planned values at 1e-9); a corner across a
+      definition's boundary (C14 there); the link post-condition; then **the recogniser ASSERTION** (every planned corner a `keyJoints`
+      joint with one pair per key, or the planner throws). Values (C4, C5): Count Auto `floor(L / 1.5")` (38 mm), clamped to 1..8; kerf
+      Auto 1/8" (3 mm); depth Auto the deepest leaving 1/8" (3 mm) of face beyond the bottom over both parts, capped at 3/4" (19 mm),
+      kept clear of every rectangular cut region in closed form (`regionDepth`, SM-R14's rule turned to depth, never a search over the
+      decider), rounded DOWN to the grid; key i's near face at `L·(2i + 1)/(2N) − kerf/2`, rounded to the NEAREST grid step ONCE in part
+      `a`'s STORED frame (KM-R6: the world frame split mirrored copies on half steps), then mapped into each side's line through world
+      points and `fromWorld` (never a hand reflection). `material` on both kerfs of a corner or neither (`Same as the part` stores
+      nothing). Written through `writePlanned` (`writeBackParts`, keepWorld; shared with `splinePlan`), so every Definition copy and
+      Shape user follows. The success note `Keyed N corners, M keys each`, without `M` when Auto gave the corners different counts
+      (`perCorner` null, KM-R8). Exploded or gesturing: nothing done. **Properties' `Miter keys` list is read-only with Remove**
+      (`removeMiterKey`; one undo entry; the last removed drops the key). No re-plan in v1 (fu 806).
+    - **Every other reader:** load (`validateMiterKeys`: DROPPED, never clamped, when not an object, an unknown `end`/`line`/`from`, a
+      non-finite or negative `at` (0 kept), a non-finite or non-positive `kerf`/`depth`; an unknown `material` drops the FIELD and keeps
+      the kerf; a faulted well-formed kerf KEPT; re-sorted canonically; ids per inv 33, their own per-board, per-Shape scope); versioning
+      40→41 (document-level, no step: a 40 build drops every kerf on load and on save, `docs/versioning.md`); links SHARED, never on a
+      shape-mate's patch (inv 45); write-back, a key present as `undefined` REMOVES it (inv 46; a mirrored instance's kerfs lowered through
+      `lowerMiterKeys`); Group, Ungroup and Duplicate copy (Duplicate with fresh ids); the mirrored-instance step of the composition.
+      **Refusals and keeps:** joinery, Repair and a joined Refine refuse a keyed project (`keyRefusal`, inv 41); an unjoined Refine keeps a
+      keyed part exactly and its assembly whole (`keptWhole` gains `hasMiterKeys`, inv 56); Stretch refuses a SPANNING keyed part whole
+      (`keyedAcross`, inv 64); Box joint and Dovetail the corners refuse a keyed part (`featureOf` → `'miter keys'`, invs 61, 62); the
+      planner refuses a leaning part, and a part leaned later keeps its kerfs (judged in the part frame). The part diagram lists the kerfs
+      as HTML notes (inv 19); `materialUses` counts kerf materials (inv 49). Hardware, labels and placed dimensions are unchanged; Generate
+      never authors a kerf and its schema is byte for byte the same (fu 322).
+    - Residue: follow-ups 801–813 (copy review 801).

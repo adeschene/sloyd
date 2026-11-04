@@ -19,6 +19,8 @@ import { mortiseInStock, mortiseLines } from '../document/mortises';
 import { isThroughSlot, miterSlotLines, miterSlotsOf, miterSlotSignature } from '../document/miterSlots';
 import type { ConvexPiece } from '../document/hulls';
 import { miterSlotInStock } from '../document/miterSlotFaults';
+import { miterKeyLines, miterKeysOf, miterKeySignature } from '../document/miterKeys';
+import { miterKeyInStock } from '../document/miterKeyFaults';
 import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh } from './grainTiling';
 import { capFill } from './capFill';
 import { geometryBoard, shapedPart } from '../document/profiles';
@@ -135,7 +137,8 @@ interface Props {
   /**
    * This part's through spline halves (through splines spec §5.2, C4): `throughSplineHalves`' entry for its flat id, each half's
    * convex pieces board-local, in the spline's material. Viewport computes the map ONCE per document; absent on a part with
-   * none, which then draws exactly as before (no object, material or memo churn).
+   * none, which then draws exactly as before (no object, material or memo churn). A keyed miter's key halves (`keyHalves`,
+   * keyed miters spec §5) ride the same prop and are drawn the same way.
    */
   splineHalves?: readonly { pieces: ConvexPiece[]; material: string }[];
 }
@@ -163,7 +166,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   const bandSig = bandViewSignature(board, bandTypes);
   // Miter slots (splined miters spec §5) are lines only, never in the meshes, so they are not in boardUVSignature (inv 15); the
   // edge and cap memos take them as their own dep, '' on a slot-free part.
-  const slotSig = miterSlotSignature(board);
+  const slotSig = miterSlotSignature(board) + miterKeySignature(board);
   const looks = bandLooks(board, bandTypes);
   const fadedEdgeColor = useMemo(
     () => fadedColor.clone().multiplyScalar(EDGE_DARKEN),
@@ -317,6 +320,13 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     for (const s of slots) {
       const l = miterSlotLines(board, s, miterSlotInStock(board, s, bandTypes), regions);
       for (const [a, b] of [...l.mouth, ...l.walls, ...l.floor]) {
+        rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
+      }
+    }
+    // Each miter key kerf's lines (keyed miters spec §5, inv 16): the nine prism segments in the FEATURE-line set (SM-R16's split, so
+    // X-ray's on-top rule covers them); a faulted kerf's clipped to the stock. A key-free part: none.
+    for (const k of miterKeysOf(board)) {
+      for (const [a, b] of miterKeyLines(board, k, miterKeyInStock(board, k, bandTypes))) {
         rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
       }
     }

@@ -3,9 +3,10 @@ import { cutStock, tapeRuns } from './banding';
 import { MATERIALS, isCustomMaterialId, isSheetGood } from './types';
 import type { HardwareTotal } from './hardware';
 import { catalogOf } from './materials';
-import { isSplinePiece, type CutList } from './cutlist';
+import { isKeyPiece, isSplinePiece, type CutList } from './cutlist';
 import { buildNesting, fitsStock, packOnto, grainFootprint, type Nesting, type PlacedPart } from './nesting';
 import { splinePlaneNote, splineStockLabel } from './splineText';
+import { keyPlaneNote, keyStockLabel } from './keyText';
 import { formatLength, formatLengthBare, formatSize, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
 import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT } from '../units/quantity';
@@ -238,11 +239,14 @@ export function glueStripPart(id: string): string | null {
   return i < 0 ? null : id.slice(0, i);
 }
 
+/** A spline or key piece (`CutList.splines`, `CutList.keys`): one cross-grain piece, its note said once per row, never glued up. */
+const thinPiece = (id: string) => isSplinePiece(id) || isKeyPiece(id);
+
 function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], kerf: number, units: Units, nominal: boolean, edging: ReadonlySet<string>): PurchaseEntry {
   const notes: string[] = [];
-  // A spline piece's note is its Splines ROW's (every piece of a row shares its name, `splinePieceName`), so it is said once;
-  // every other note is pushed as before (no two other parts share a name, inv 8, so nothing else is ever merged).
-  const note = (text: string, part?: Board) => { if (!(part && isSplinePiece(part.id) && notes.includes(text))) notes.push(text); };
+  // A spline or key piece's note is its ROW's (every piece of a row shares its name, `splinePieceName`, `keyPieceName`), so it is
+  // said once; every other note is pushed as before (no two other parts share a name, inv 8, so nothing else is ever merged).
+  const note = (text: string, part?: Board) => { if (!(part && thinPiece(part.id) && notes.includes(text))) notes.push(text); };
   let unplaceable = 0;
   const thicknesses = [...new Set(stock.map((s) => s.thickness))].sort((a, b) => a - b);
   const groups = new Map<number, Board[]>();
@@ -252,7 +256,9 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
     const same = formatLengthBare(t, units) === formatLengthBare(part.thickness, units);
     if (t > part.thickness + EPS && !same) {
       const stockText = tradeLength(t, units), to = formatLength(part.thickness, units);
-      note(isSplinePiece(part.id) ? splinePlaneNote(part.name, stockText, to) : `${part.name}: plane ${stockText} stock to ${to}`, part);
+      note(isSplinePiece(part.id) ? splinePlaneNote(part.name, stockText, to)
+        : isKeyPiece(part.id) ? keyPlaneNote(part.name, stockText, to)
+        : `${part.name}: plane ${stockText} stock to ${to}`, part);
     }
   };
   for (const part of parts) {
@@ -275,7 +281,8 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       // Glue-ups (glue-ups spec §3): ONLY where the answer is `too wide`, and never an edging strip or a spline piece (a spline
       // is one piece of cross-grain stock, never a glue-up: it says it fits no stock instead), so every part that gets a board
       // today gets exactly the same board. End grain was refused above.
-      const glue = reason === 'too wide' && !edging.has(part.id) && !isSplinePiece(part.id) ? gluePlan(part, stock, units) : null;
+      // A key blank is the same (keyed miters spec §6): one cross-grain piece, never glued up.
+      const glue = reason === 'too wide' && !edging.has(part.id) && !thinPiece(part.id) ? gluePlan(part, stock, units) : null;
       if (glue !== null && typeof glue !== 'string') {
         const n = glue.strips.length;
         const strip = glue.strips[0]!;
@@ -435,27 +442,33 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
   const stock = cutStock(doc);
   // Edging strips follow the parts in `cutStock`; they are never glued up (glue-ups spec §3).
   const edging = new Set(stock.slice(doc.boards.length).map((b) => b.id));
-  // Groups' materials first, then a spline-only one (a picked spline material, through splines spec §6a), in piece order.
-  const materials = [...new Set([...list.groups.map((g) => g.material), ...(list.splines?.pieces ?? []).map((b) => b.material)])];
+  // Groups' materials first, then a spline-only one (a picked spline material, through splines spec §6a), then a key-only one
+  // (a picked key material, keyed miters spec §6), in piece order.
+  const keyPieces = list.keys?.pieces ?? [];
+  const materials = [...new Set([...list.groups.map((g) => g.material), ...(list.splines?.pieces ?? []).map((b) => b.material),
+    ...keyPieces.map((b) => b.material)])];
   // The splines (splined miters spec §6): each a piece of its material (its picked material, else part a's, C4: a spline-only material has no group), packed
   // as any part. Board-foot and sheet materials buy them at their own thickness: a 1/8" spline never shares a 3/4" sheet.
   const splinePieces = list.splines?.pieces ?? [];
-  const splinesIn = (m: string) => {
+  // One material's pieces of one kind (splines, or keys: keyed miters spec §6, packed as a spline is), by thickness, thickest first.
+  const piecesIn = (pieces: readonly Board[], m: string) => {
     const by = new Map<string, Board[]>();
-    for (const b of splinePieces) {
+    for (const b of pieces) {
       if (b.material !== m) continue;
       const t = formatLength(b.thickness, doc.units);
       by.set(t, [...(by.get(t) ?? []), b]);
     }
     return [...by.values()].sort((a, b) => b[0]!.thickness - a[0]!.thickness);
   };
+  const splinesIn = (m: string) => piecesIn(splinePieces, m);
+  const keysIn = (m: string) => piecesIn(keyPieces, m);
   const entries: PurchaseEntry[] = materials.map((m) => {
     const label = catalog.label(m);
     const nominal = catalog.get(m)?.nominal === true;
     const buying = shop.materials[m] ?? defaultBuying(m, nominal);
     const groups = list.groups.filter((g) => g.material === m);
     if (buying.mode === 'piece' && !isSheetGood(m)) {
-      const parts = [...stock.filter((b) => b.material === m), ...splinePieces.filter((b) => b.material === m)];
+      const parts = [...stock.filter((b) => b.material === m), ...splinePieces.filter((b) => b.material === m), ...keyPieces.filter((b) => b.material === m)];
       return byThePiece(m, label, parts, buying.stock, doc.stock.kerf, doc.units, nominal, edging);
     }
     if (buying.mode === 'board-foot' && !isSheetGood(m)) {
@@ -472,6 +485,10 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
       for (const ps of splinesIn(m)) {
         lines.push(line(splineStockLabel(label, ps[0]!.thickness, doc.units), ps.reduce((n, b) => n + b.length * b.width * b.thickness, 0)));
       }
+      // Keys: the same, after the splines' (a key-free material prints exactly the lines above).
+      for (const ps of keysIn(m)) {
+        lines.push(line(keyStockLabel(label, ps[0]!.thickness, doc.units), ps.reduce((n, b) => n + b.length * b.width * b.thickness, 0)));
+      }
       return { material: m, label, mode: 'board-foot', lines, notes: [], layouts: [], cost: price === null ? null : sum, unplaceable: 0 };
     }
     const price = buying.mode === 'sheet' ? buying.pricePerSheet : null;
@@ -485,22 +502,25 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
       return `${what}: buy ${n} sheet${n === 1 ? '' : 's'} · ${priceText(cost)}`;
     };
     const lines = groups.map((g) => line(g.label, g.nesting));
-    // Splines: their own nesting per thickness on the material's sheet, drawn in Buying (a cut-list group draws its own).
+    // Splines, then keys: their own nesting per thickness on the material's sheet, drawn in Buying (a cut-list group draws its own).
     const notes: string[] = [];
     const layouts: PurchaseEntry['layouts'] = [];
     const sheet = catalog.get(m)?.sheet;
     // The guard is for the type only: this branch is reached only by a sheet good (`validateBuying` pairs sheet mode with sheet
     // goods, and a solid material falls to its default board-foot or piece mode above), and every sheet good has a `sheet`.
-    for (const ps of sheet ? splinesIn(m) : []) {
-      const what = splineStockLabel(label, ps[0]!.thickness, doc.units);
+    const thin = sheet ? [
+      ...splinesIn(m).map((ps) => ({ ps, kind: 'splines', what: splineStockLabel(label, ps[0]!.thickness, doc.units) })),
+      ...keysIn(m).map((ps) => ({ ps, kind: 'keys', what: keyStockLabel(label, ps[0]!.thickness, doc.units) })),
+    ] : [];
+    for (const { ps, kind, what } of thin) {
       const nesting = buildNesting(ps, sheet!, doc.stock.kerf, doc.units);
       lines.push(line(what, nesting));
-      // Said once per Splines row: its pieces share one name (`splinePieceName`).
+      // Said once per Splines or Keys row: its pieces share one name (`splinePieceName`, `keyPieceName`).
       for (const p of nesting.unplaceable) {
         const text = `${p.name} (${p.dims}) does not fit a ${nesting.sheet} sheet.`;
         if (!notes.includes(text)) notes.push(text);
       }
-      if (nesting.sheets.length > 0) layouts.push({ key: `splines|${ps[0]!.thickness}`, title: `${what} — sheet`, stock: sheet!, nesting });
+      if (nesting.sheets.length > 0) layouts.push({ key: `${kind}|${ps[0]!.thickness}`, title: `${what} — sheet`, stock: sheet!, nesting });
     }
     return { material: m, label, mode: 'sheet', lines, notes, layouts, cost: price === null ? null : sum, unplaceable };
   });

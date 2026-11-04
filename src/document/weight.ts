@@ -3,6 +3,8 @@ import { bodyVolume, partGeometry, type PartGeometry } from './bodies';
 import { strips, type Strip } from './banding';
 import { catalogOf, type MaterialCatalog } from './materials';
 import { splineFills } from './splines';
+import { keyFills } from './keyedMiters';
+import { hasMiterKeys } from './miterKeys';
 
 /**
  * Weight (weight spec §4; invariant 63): the ONE place it is computed. The wood the MODEL keeps — every body
@@ -16,6 +18,9 @@ import { splineFills } from './splines';
  *   core is the finished part's wood less each solid strip's FINISHED box (allowances trimmed off), so core + strips is the finished wood exactly. Tape is
  *   weighed as core.
  * - `partMass` (the tip check) never reads density and is untouched: the checks are byte for byte as before.
+ * - Joint fills (inv 63): a JOINED miter slot's spline and a JOINED key kerf's key, each only when its pair stores a `material`,
+ *   take their wood off the part and are weighed at their own material (`fillDelta`). `jointFills` is the ONE fills source
+ *   (`splineFills` then `keyedMiters.ts` `keyFills`, each gated on its feature), so a slot-free, key-free document is as before.
  */
 
 const CUBIC_INCHES_PER_FOOT = 1728;
@@ -116,14 +121,25 @@ const rank = (ids: readonly string[], id: string) => {
   return i < 0 ? ids.length : i;
 };
 
-const fillsOf = (flat: FlatDocument): SplineFills => (flat.boards.some((b) => b.miterSlots?.length) ? splineFills(flat) : new Map());
+/**
+ * Every part's fills, by flat board id: its spline fills (`splineFills`) then its key fills (`keyedMiters.ts` `keyFills`, keyed
+ * miters spec §6), the lists JOINED per part (a part may carry slots at one end and kerfs at the other: never one replacing the
+ * other). Each term is gated on its feature's presence, so a slot-free or key-free document computes exactly what it did. The ONE
+ * fills source for the cut list, `weightOf` and `selectionWeight`, so the three agree.
+ */
+export function jointFills(flat: FlatDocument): SplineFills {
+  const out = flat.boards.some((b) => b.miterSlots?.length) ? splineFills(flat) : new Map<string, SplineFill[]>();
+  if (!flat.boards.some(hasMiterKeys)) return out;
+  for (const [id, l] of keyFills(flat)) out.set(id, [...(out.get(id) ?? []), ...l]);
+  return out;
+}
 
 /** The piece: every part of the FLAT document (every Definition copy; hidden parts too, inv 43), cores and strips. */
 export function weightOf(flat: FlatDocument): WeightSummary {
-  return summarise(flat.boards, flat.bandTypes, catalogOf(flat), fillsOf(flat));
+  return summarise(flat.boards, flat.bandTypes, catalogOf(flat), jointFills(flat));
 }
 
 /** The parts `partIds` names (flat ids), each core plus its own strips. */
 export function selectionWeight(flat: FlatDocument, partIds: ReadonlySet<string>): WeightSummary {
-  return summarise(flat.boards.filter((b) => partIds.has(b.id)), flat.bandTypes, catalogOf(flat), fillsOf(flat));
+  return summarise(flat.boards.filter((b) => partIds.has(b.id)), flat.bandTypes, catalogOf(flat), jointFills(flat));
 }
