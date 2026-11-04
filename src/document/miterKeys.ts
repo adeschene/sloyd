@@ -1,8 +1,8 @@
 import type { Board, CutFrom, Dimension, MiterKey } from './types';
 import { miterLongSide, type V3 } from './angleCuts';
-import { at, cross, dot, unit, type Hull } from './hulls';
+import { at, clipSegment, cross, dot, unit, type Hull } from './hulls';
 import { PRISM_EPS, type Plane } from './holes';
-import { slotFace, slotMiter } from './miterSlots';
+import { slotFace, slotMiter, slotStockPlanes } from './miterSlots';
 
 /**
  * Every field of `MiterKey` that decides "same kerf": all but `id` (keyed miters spec §3, invariant 40). A TABLE CHECKED
@@ -220,4 +220,44 @@ export function keyVolume(b: Part, k: MiterKey): number {
   const g = keyEdge(b, k.end);
   if (!g || k.line !== g.line) return 0;
   return 0.5 * k.depth * k.depth * Math.tan(g.theta) * k.kerf;
+}
+
+/** A kerf's drawn line: `outside` when it lies ON the outside face (both ends on its plane: the edge, the bottom's outside end
+ *  and the two triangles' sides P–S), the lines a view without hidden lines still shows (spec §5, TS's C11). */
+export interface KeyLine { seg: [V3, V3]; outside: boolean }
+
+/**
+ * A kerf's lines with their face tag (spec §5; inv 16: a line sits on a feature that is drawn), board-local: the NINE segments
+ * of its prism, the triangle P–Q–S at each end of the run (P–Q on the miter face, Q–S the bottom, S–P on the outside face) and
+ * the three edges along `line` (P–P' the corner's edge, Q–Q' the bottom on the miter face, S–S' the bottom on the outside
+ * face), each endpoint a `keyPrism` vertex. A CLEAN kerf (`miterKeyInStock`) draws them whole; a faulted one clips each to the stock
+ * (the box and every angle cut's kept side, `slotStockPlanes`) so no line is in air, a segment wholly outside drawing nothing.
+ * No usable miter: none.
+ */
+export function miterKeyLineSet(b: Part, k: MiterKey, clean: boolean): KeyLine[] {
+  const p = keyPrism(b, k);
+  if (!p) return [];
+  const [P, Q, S] = p.near;
+  const [P2, Q2, S2] = p.far;
+  const raw: KeyLine[] = [
+    { seg: [P, Q], outside: false }, { seg: [Q, S], outside: false }, { seg: [S, P], outside: true },
+    { seg: [P2, Q2], outside: false }, { seg: [Q2, S2], outside: false }, { seg: [S2, P2], outside: true },
+    { seg: [P, P2], outside: true }, { seg: [Q, Q2], outside: false }, { seg: [S, S2], outside: true },
+  ];
+  if (clean) return raw;
+  const planes = slotStockPlanes(b);
+  return raw.flatMap((l) => { const c = clipSegment(planes, l.seg[0], l.seg[1]); return c ? [{ seg: c, outside: l.outside }] : []; });
+}
+
+/** `miterKeyLineSet`'s segments only (the viewport's feature lines). */
+export function miterKeyLines(b: Part, k: MiterKey, clean: boolean): [V3, V3][] {
+  return miterKeyLineSet(b, k, clean).map((l) => l.seg);
+}
+
+/** A part's kerfs as a cache key's tail, exact, ids included, or '' for a key-free part (G5), so a key that appends it is
+ *  byte for byte as before there. The caches whose inputs a kerf changes but whose keys do not read it (`sectionCaps`' local
+ *  caps, BoardMesh's edge and cap memos) append it. */
+export function miterKeySignature(b: Pick<Board, 'miterKeys'>): string {
+  if (!hasMiterKeys(b)) return '';
+  return `mk:${b.miterKeys!.map((k) => `${JSON.stringify(k.id)}:${miterKeyValues(k)}`).join(';')}`;
 }

@@ -1,5 +1,8 @@
-import type { Board, MiterKey } from './types';
+import type { BandType, Board, MiterKey } from './types';
 import { miterKeysOf, type MiterKeyFault } from './miterKeys';
+import { miterKeyFaults } from './miterKeyFaults';
+import { checked } from './rectTenonText';
+import { formatLength, type Units } from '../units/length';
 import { endWord } from './holeText';
 import { cap, endMiter } from './splineText';
 
@@ -47,3 +50,20 @@ export const keyAlready = (name: string, end: 'min' | 'max') => `${cap(endMiter(
 /** Spline the miters: an end that already has kerfs (spec §4, C12; keys and splines on one miter are a non-goal, C8). The
  *  spec's one draft for both planners, so the same sentence as `keyAlready`. */
 export const splineAlreadyKeyed = keyAlready;
+
+/** One kerf as a bench line (spec §5, §6, §8: Properties' key list, the part diagram's note; inv 19):
+ *  `Key <kerf> wide, <depth> deep, <at> from the <side> side, in the miter at the length <end> end`, `<side>`/`<end>` as stored
+ *  (`min` / `max`). A KEPT fault (`miterKeyFaults` on `b`, the part the kerf is stored on, with the document's band types) is
+ *  NOTED as `miterSlotLine` notes one: ` — check: <phrase>`; a fault-free kerf's line is unchanged. Draft, copy review owed. */
+export function miterKeyLine(b: Board, k: MiterKey, units: Units, bandTypes?: readonly BandType[]): string {
+  const f = (n: number) => formatLength(n, units);
+  const base = `Key ${f(k.kerf)} wide, ${f(k.depth)} deep, ${f(k.at)} from the ${k.from} side, in the miter at the length ${k.end} ${endWord('length')}`;
+  return checked(base, miterKeyFaults(b, k, bandTypes).map((x) => FAULT_PHRASE[x]));
+}
+
+/** A kerf's Plans key line (feature callouts spec §3: what it is and its key size, never where): `Miter key <kerf>, <depth>
+ *  deep` — no end words, so a corner's two parts print one string and share a letter. */
+export function miterKeyKeyText(k: MiterKey, units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  return `Miter key ${f(k.kerf)}, ${f(k.depth)} deep`;
+}

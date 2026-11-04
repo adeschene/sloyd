@@ -7,6 +7,7 @@ import { clipConvex, geometryKey, partGeometry, BODY_EPS, type BodyFace } from '
 import { HOLE_EPS, type Hole, holePieces, holePrism, holeRegion, holeRing, minusPrism, ringInside, tiltedHole } from './holes';
 import { mortisePrism, shapeRegion, stepPrism } from './mortises';
 import { miterSlotsOf, miterSlotSignature, slotPlanes, slotPrism } from './miterSlots';
+import { keyPlanes, keyPrism, miterKeysOf, miterKeySignature } from './miterKeys';
 import { SECTION_EPS, unionOutline } from './outline';
 
 /**
@@ -106,7 +107,7 @@ interface LocalCap { pieces: readonly (readonly V3[])[]; outline: readonly (read
 /** What a cap is built from: `geometryKey`, and a slotted part's miter slots (splined miters spec §5: a slot is cut out of the
  *  cap, inv 51, but is not in `partGeometry`), appended only when it has one, so every other part's key is as before. */
 function capGeometryKey(board: Board): string {
-  const slots = miterSlotSignature(board);
+  const slots = miterSlotSignature(board) + miterKeySignature(board);
   return slots === '' ? geometryKey(board) : `${geometryKey(board)}|${slots}`;
 }
 
@@ -222,6 +223,15 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
     const all = [...p.mouth, ...p.floor];
     return [{ planes, lo: [0, 1, 2].map((k) => Math.min(...all.map((q) => q[k]!)) - 1e-4), hi: [0, 1, 2].map((k) => Math.max(...all.map((q) => q[k]!)) + 1e-4) }];
   });
+  // A miter key kerf (keyed miters spec §5, inv 51): the void, as a slot's, bounded by its prism's six vertices. A key-free part
+  // adds nothing.
+  for (const k of miterKeysOf(board)) {
+    const p = keyPrism(board, k);
+    const planes = p && keyPlanes(board, k);
+    if (!p || !planes) continue;
+    const all = [...p.near, ...p.far];
+    slots.push({ planes, lo: [0, 1, 2].map((a) => Math.min(...all.map((q) => q[a]!)) - 1e-4), hi: [0, 1, 2].map((a) => Math.max(...all.map((q) => q[a]!)) + 1e-4) });
+  }
   if (rings && slots.some((x) => u >= x.lo[li]! && u <= x.hi[li]!)) rings = null;
   if (rings) {
     const [i, j] = [0, 1, 2].filter((k) => k !== li) as [number, number];
@@ -384,6 +394,11 @@ function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, fl
   // The miter slots, board-local, as the mortises (splined miters spec §5).
   for (const s of miterSlotsOf(board)) {
     const prism = slotPlanes(board, s);
+    if (prism) local = local.flatMap((poly) => minusPrism(poly, prism));
+  }
+  // The miter key kerfs, board-local, as the slots (keyed miters spec §5).
+  for (const k of miterKeysOf(board)) {
+    const prism = keyPlanes(board, k);
     if (prism) local = local.flatMap((poly) => minusPrism(poly, prism));
   }
   let pieces = local.map((poly) => poly.map(toPivot));

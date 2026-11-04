@@ -234,7 +234,7 @@ export function slotPlanes(b: Part, s: MiterSlot): Plane[] | null {
 
 /** The stock's convex, board-local: the box's six faces, then every angle cut's kept half-space (`n·x + d ≥ 0` inside). The
  *  planes `mortises.ts`' `stockPlanes` reads through `stockChecks` (whose `geometryBoard` never touches angle cuts). */
-function slotStockPlanes(b: Part): Plane[] {
+export function slotStockPlanes(b: Part): Plane[] {
   const box: Plane[] = [];
   DIMENSION_ORDER.forEach((d, i) => {
     const n0: V3 = [0, 0, 0]; n0[i] = 1;

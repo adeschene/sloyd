@@ -25,6 +25,8 @@ import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
 import { cutMouthT, stockChecks } from './holeFaults';
 import { grownRegion, inRegionClosed, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
+import { keyPrism, miterKeyLineSet, miterKeysOf } from './miterKeys';
+import { miterKeyInStock } from './miterKeyFaults';
 
 /**
  * What a snap point sits on. Drives the marker's colour, and nothing else —
@@ -280,6 +282,20 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     for (const [p, kind] of marks) {
       const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind, at, owner });
+    }
+  }
+  // A miter key kerf's vertices (keyed miters spec §5): the ones on the OUTSIDE face and on the corner's edge (P and S of each end's
+  // triangle: drawn wood, inv 16), never the bottom on the miter face Q (inside a glued joint). A FAULTED kerf: the ends of its lines
+  // clipped to the stock (`miterKeyLineSet`), minus those on the Q lines. Deduped against the lattice. A key-free part has none.
+  for (const k of miterKeysOf(stored)) {
+    const prism = keyPrism(stored, k);
+    if (!prism) continue;
+    const pts: (readonly number[])[] = miterKeyInStock(stored, k)
+      ? [prism.near[0], prism.near[2], prism.far[0], prism.far[2]]
+      : miterKeyLineSet(stored, k, false).filter((l) => l.outside).flatMap((l) => l.seg);
+    for (const p of pts) {
+      const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+      if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'corner', at, owner });
     }
   }
   // A rect tenon's corners (controller ruling, Task 4 fix 1): its section's on the shoulder and the tip, and the shoulder face's
