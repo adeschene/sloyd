@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `6cf976fc`, bundle `index-CtP972Jx.js`, CSS `index-BQTfninl.css`, SCHEMA 40** (through splines and the spline material, fu 767, 770;
   deployed 2026-11-04; browser 12 PASS, approved by eye; earlier: `docs/rounds.md`).
-  **Copy review fu 789 (items A–E) MERGED, not deployed** (strings only, no schema change: rolling back to `6cf976fc` is free).
+  **Copy review fu 789 MERGED `8ff7fcac`, not deployed** (strings only; rollback free).
 - **Rollback:** the nearest refusing boundary is `f2095c1a` (`index-MHRC22J5.js`, schema 39) — it refuses every project saved at 40; export first.
   Every older boundary: the table in `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-04):** the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).

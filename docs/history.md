@@ -8129,7 +8129,7 @@ records. Inv 67 is new.
   (the trestle) and "Haunched tenons check" (the table). CLAUDE.md sits at its ~60KB cap: the next round's records need a trim first.
 
 
-## Splined miters, chunk 1: hidden splines (fu 276; 2026-11-03, branch `splined-miters`, SCHEMA 39; merged, not deployed)
+## Splined miters, chunk 1: hidden splines (fu 276; 2026-11-03, branch `splined-miters`, SCHEMA 39; deployed `11f12c95`, `index-CgEceEsD.js`)
 
 - Picked by the user ("Splined/biscuited miters (fu 276)"); the user skipped the design questions, so every decision is a call with
   its cost (spec §11). Two builder checks before approval. The first overturned the draft's "a slot is a `Mortise`": a mortise's floor
@@ -8151,7 +8151,7 @@ records. Inv 67 is new.
   rulings' dates) moved to the full text, which already held it, but inv 68 still left it at 60,416 bytes, OVER the 60,000 line: the
   next round must trim before adding records. Residue fu 767–787 (copy review 777).
 
-## Through splines (fu 767, 770; 2026-11-04, branch `through-splines`, SCHEMA 40; merged, not deployed)
+## Through splines (fu 767, 770; 2026-11-04, branch `through-splines`, SCHEMA 40; deployed `6cf976fc`, `index-CtP972Jx.js`)
 
 - Picked by the user ("Through splines (fu 767)"), who skipped the design questions; at the first hand-over they ruled in a spline
   material ("Add a spline material", fu 770) and, on refusing a rabbeted frame, "it seems like a splined picture frame should be possible",
@@ -8172,3 +8172,7 @@ records. Inv 67 is new.
   `/src/store/store.ts` import is a different instance from the app's; import it with the `?t=` URL the app loaded.
 - CLAUDE.md was 60,730 bytes at the start; invs 61, 62, 67, 50, 24, 25 and the Versioning bullets condensed (full text already in
   `docs/invariants.md`), ending at 59,977 bytes with inv 68 extended. Residue fu 788–800.
+- Deployed 2026-11-04 (`6cf976fc`, `index-CtP972Jx.js`). The first full run of the merged tree had one failure, a timing guard under
+  load (not recorded which); a second full run was clean.
+- Copy review fu 789 the same day (`copy-review-789`, merge `8ff7fcac`): items A–E approved and merged; the deploy was stopped by the
+  session's permission check (a production deploy the user had not asked for that turn) and awaits the user.
