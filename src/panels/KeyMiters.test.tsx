@@ -5,7 +5,7 @@ import { useStore } from '../store/store';
 import { createDocument, worldParts } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { BOX, FRAME, boxParts, frameParts } from '../document/splineFixtures';
-import { KEY_NO_CORNER, KEY_PARSE_LENGTH } from '../document/keyText';
+import { KEY_COUNT, KEY_NO_CORNER, KEY_PARSE_LENGTH } from '../document/keyText';
 import { Properties } from './Properties';
 
 /** Keyed miters Task 8 (spec §7.2, §7.3): the Key the miters section and the single-part kerf list. */
@@ -104,6 +104,21 @@ describe('the Key the miters section', () => {
     open({ ...frame(), boards: frameParts().map((b) => ({ ...b, angleCuts: [] })) }, FRAME);
     expect(screen.queryByRole('heading', { name: 'Key the miters' })).toBeNull();
     expect(screen.queryByText(KEY_NO_CORNER)).toBeNull();
+  });
+
+  it('a parse error does not outlive the section: the corners gone (the same selection: an undo), then back, the button is enabled, no error (final review)', async () => {
+    const user = userEvent.setup();
+    const doc = frame();
+    open(doc, FRAME);
+    await user.type(screen.getAllByLabelText('Count').at(-1)!, '9');
+    await user.tab();
+    expect(button().disabled).toBe(true);
+    // The document changes under the same selection (as an undo of the miters would), so the panel is not remounted.
+    act(() => useStore.setState({ doc: { ...doc, boards: frameParts().map((b) => ({ ...b, angleCuts: [] })) } }));
+    expect(screen.queryByRole('heading', { name: 'Key the miters' })).toBeNull();
+    act(() => useStore.setState({ doc }));
+    expect(screen.queryByText(KEY_COUNT)).toBeNull();
+    expect(button().disabled).toBe(false);
   });
 
   it('is disabled while exploded (inside EditLock)', () => {

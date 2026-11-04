@@ -6,7 +6,7 @@ import { createDocument, worldParts } from '../document/document';
 import { buildCutList } from '../document/document';
 import type { Board, MiterSlot, SloydDocument } from '../document/document';
 import { BOX, FRAME, boxParts, frameParts } from '../document/splineFixtures';
-import { miterSlotLine, SPLINE_PARSE_LENGTH, SPLINE_NO_CORNER } from '../document/splineText';
+import { miterSlotLine, SPLINE_COUNT, SPLINE_PARSE_LENGTH, SPLINE_NO_CORNER } from '../document/splineText';
 import { miterSlotFaults } from '../document/miterSlotFaults';
 import { flatDocument } from '../document/tree';
 import { buildDiagrams } from '../document/diagram';
@@ -103,6 +103,21 @@ describe('the Spline the miters section', () => {
     open(doc, FRAME);
     expect(screen.queryByRole('heading', { name: 'Spline the miters' })).toBeNull();
     expect(screen.queryByText(SPLINE_NO_CORNER)).toBeNull();
+  });
+
+  it('a parse error does not outlive the section: the corners gone (the same selection: an undo), then back, the button is enabled, no error (final review)', async () => {
+    const user = userEvent.setup();
+    const doc = frame();
+    open(doc, FRAME);
+    await user.type(field('Count'), '9');
+    await user.tab();
+    expect(button().disabled).toBe(true);
+    // The document changes under the same selection (as an undo of the miters would), so the panel is not remounted.
+    act(() => useStore.setState({ doc: { ...doc, boards: frameParts().map((b) => ({ ...b, angleCuts: [] })) } }));
+    expect(screen.queryByRole('heading', { name: 'Spline the miters' })).toBeNull();
+    act(() => useStore.setState({ doc }));
+    expect(screen.queryByText(SPLINE_COUNT)).toBeNull();
+    expect(button().disabled).toBe(false);
   });
 
   it('is disabled while exploded (inside EditLock)', () => {
