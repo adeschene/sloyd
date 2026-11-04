@@ -147,10 +147,11 @@ export const MITER_SLOT_REMOVE = 'Remove';
 export const SPLINES_HEADING = 'Splines';
 
 /** One Splines row (spec §6): `N × <long> × <width> × <short>, <material>, grain across the joint`, every length through the
- *  document's units (inv 52); `material` is the catalog label. The row's numbers are exact; only this text rounds. */
-export function splineRowLine(qty: number, s: { long: number; width: number; short: number }, material: string, units: Units): string {
+ *  document's units (inv 52); `material` is the catalog label. The row's numbers are exact; only this text rounds. A THROUGH
+ *  spline's row (through splines spec §5.1) adds `, trim flush`: its `long` is a blank, rounded up. Copy draft, copy review owed. */
+export function splineRowLine(qty: number, s: { long: number; width: number; short: number; through?: boolean }, material: string, units: Units): string {
   const f = (n: number) => formatLength(n, units);
-  return `${qty} × ${f(s.long)} × ${f(s.width)} × ${f(s.short)}, ${material}, grain across the joint`;
+  return `${qty} × ${f(s.long)} × ${f(s.width)} × ${f(s.short)}, ${material}, grain across the joint${s.through ? ', trim flush' : ''}`;
 }
 
 /** A spline piece's name in Buying (its planing note, a board layout's key), shared by every piece of Splines row `n` so the

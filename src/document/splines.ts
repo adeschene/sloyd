@@ -2,8 +2,11 @@ import type { AngleCut, Board, CutFrom, FlatDocument, MiterSlot, Region, SloydDo
 import type { V3 } from './angleCuts';
 import { endCutOf, keptHalfSpace, miterFields, miterLongSide } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
-import { hasMiterSlots, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, stoppedRun, withMiterSlots, type SlotFace } from './miterSlots';
-import { miterSlotFaults } from './miterSlotFaults';
+import {
+  hasMiterSlots, isThroughSlot, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, stoppedRun, throughShear, withMiterSlots, type SlotFace,
+} from './miterSlots';
+import { miterSlotFaults, throughSlotPieces } from './miterSlotFaults';
+import type { ConvexPiece } from './hulls';
 import { stockChecks } from './holeFaults';
 import { toWorld } from './snapPoints';
 import { partBounds } from './worldBounds';
@@ -45,8 +48,9 @@ const sub = (p: readonly number[], q: readonly number[]): V3 => [p[0]! - q[0]!, 
 const dot = (p: readonly number[], q: readonly number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
 const world = (b: Board, p: readonly number[]): V3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
 
-/** A slot in the world: its mouth's four corners, a point on its face's plane and its kept normal (into the wood). */
-interface WorldSlot { id: string; mouth: V3[]; o: V3; n: V3 }
+/** A slot in the world: its mouth's four corners, a point on its face's plane, its kept normal (into the wood) and whether it is
+ *  THROUGH (through splines spec §5's condition 0). */
+interface WorldSlot { id: string; through: boolean; mouth: V3[]; o: V3; n: V3 }
 
 /**
  * The slot in world terms, null when it has no prism. Every point goes through `toWorld` (the turn, the lean, the min corner);
@@ -58,7 +62,7 @@ function worldSlot(b: Board, s: MiterSlot): WorldSlot | null {
   const p = f && slotPrism(b, s);
   if (!f || !p) return null;
   const o = world(b, f.o);
-  return { id: s.id, mouth: p.mouth.map((q) => world(b, q)), o, n: sub(world(b, [f.o[0] + f.n[0], f.o[1] + f.n[1], f.o[2] + f.n[2]]), o) };
+  return { id: s.id, through: isThroughSlot(s), mouth: p.mouth.map((q) => world(b, q)), o, n: sub(world(b, [f.o[0] + f.n[0], f.o[1] + f.n[1], f.o[2] + f.n[2]]), o) };
 }
 
 /** Every corner of `p` within `TOUCH` of some corner of `q`. */
@@ -66,6 +70,7 @@ const covered = (p: readonly V3[], q: readonly V3[]) => p.every((x) => q.some((y
 
 /**
  * Whether world slots `x` (on part a) and `y` (on part b) are a SPLINE PAIR (spec §6), both already fault-free:
+ * 0. both THROUGH or neither (through splines spec §5, C3: a through kerf against a stopped one is a mistake, not a joint);
  * 2. the faces coincide: the kept normals opposite to 1e-9 (each component of their sum), and `y`'s face within `TOUCH` of
  *    `x`'s plane;
  * 3. the two mouths' corners coincide as SETS within `TOUCH`, both ways round (so `long` and `short` agree to `TOUCH`).
@@ -74,6 +79,7 @@ const covered = (p: readonly V3[], q: readonly V3[]) => p.every((x) => q.some((y
  * of its corners can match ONE of `y`'s, so the forward cover passes a mouth far narrower than `y`'s.
  */
 function isSplinePair(x: WorldSlot, y: WorldSlot): boolean {
+  if (x.through !== y.through) return false;
   if (![0, 1, 2].every((k) => Math.abs(x.n[k]! + y.n[k]!) <= EPS)) return false;
   if (Math.abs(dot(x.n, sub(y.o, x.o))) > TOUCH) return false;
   return covered(x.mouth, y.mouth) && covered(y.mouth, x.mouth);
@@ -125,18 +131,103 @@ export function splineJoints(doc: FlatDocument): SplineJoint[] {
   return out;
 }
 
-/**
- * The spline of pair `k` of joint `j` (spec §6), derived, never stored, not a part: `sa.long` × (`sa.depth + sb.depth`) ×
- * `sa.short`, EXACT (inv 18: machined, never rounded; the pair's `long` and `short` agree to `TOUCH` by the recogniser), in
- * part `a`'s material (C4), its grain across the joint.
- */
-export function splineOf(doc: FlatDocument, j: SplineJoint, k: number): { long: number; width: number; short: number; material: Board['material'] } {
+/** The spline of a joint pair: its blank's `long` × `width` (across the joint) × `short` (the kerf), its material, and whether it
+ *  is a THROUGH spline (trimmed flush, through splines spec §5.1). */
+export interface Spline { long: number; width: number; short: number; material: Board['material']; through: boolean }
+
+/** `x` rounded UP to the planner's grid (`AutoRules.per`: 1/16", or 1 mm in a metric project), the planner's own 1e-9 slack, so a
+ *  value on the grid to rounding stays on it. */
+function ceilToGrid(x: number, units: SloydDocument['units']): number {
+  const per = (units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL).per;
+  return Math.ceil(x * per - 1e-9) / per;
+}
+
+/** The pair's two slots, resolved: part `a` and its slot `sa`, part `b` and its slot `sb`. */
+function pairSlots(doc: FlatDocument, j: SplineJoint, k: number): { a: Board; sa: MiterSlot; b: Board; sb: MiterSlot } {
   const pair = j.pairs[k]!;
   const a = doc.boards[j.a]!;
-  const sa = miterSlotsOf(a).find((s) => s.id === pair.sa)!;
-  const sb = miterSlotsOf(doc.boards[j.b]!).find((s) => s.id === pair.sb)!;
-  // TODO(through-splines Task 6): a through slot's spline spans the face; `stoppedRun` throws on one.
-  return { long: stoppedRun(sa).long, width: sa.depth + sb.depth, short: sa.short, material: a.material };
+  const b = doc.boards[j.b]!;
+  return { a, sa: miterSlotsOf(a).find((s) => s.id === pair.sa)!, b, sb: miterSlotsOf(b).find((s) => s.id === pair.sb)! };
+}
+
+/**
+ * The spline of pair `k` of joint `j` (spec §6), derived, never stored, not a part, its grain across the joint, in `sa`'s
+ * stored `material`, else part `a`'s (through splines spec §6a, C16; chunk 1's C4): the material is never a joint condition, so
+ * two slots that disagree (a hand-edited file) take part `a`'s slot's.
+ * - STOPPED: `sa.long` × (`sa.depth + sb.depth`) × `sa.short`, EXACT (inv 18: machined, never rounded; the pair's `long` and
+ *   `short` agree to `TOUCH` by the recogniser).
+ * - THROUGH (spec §5.1, C9, C10): the blank, trimmed flush. `long` is the union of the two prisms along the shared face's u, in
+ *   each part's OWN face frame, never from world corners (four identical corners must read one number): the face run `[0, U]`
+ *   (`U` part `a`'s) and each floor's `[s, U + s]`, `s` its shear (`throughShear`) signed in `a`'s u (part `b`'s flipped when its
+ *   world u runs against `a`'s), so `U + max(0, sa, sb) − min(0, sa, sb)`, rounded UP to the grid (a blank must reach the edge).
+ *   A case miter: the width exactly; a 45° frame: `U + depth` (both floors toward the short point); a scarf: `U + |sa| + |sb|`.
+ */
+export function splineOf(doc: FlatDocument, j: SplineJoint, k: number): Spline {
+  const { a, sa, b, sb } = pairSlots(doc, j, k);
+  const material = sa.material ?? a.material;
+  const width = sa.depth + sb.depth;
+  if (!isThroughSlot(sa)) return { long: stoppedRun(sa).long, width, short: sa.short, material, through: false };
+  return { long: ceilToGrid(throughSpan(a, sa, b, sb), doc.units), width, short: sa.short, material, through: true };
+}
+
+/** A THROUGH pair's union along the shared u, UNROUNDED (`splineOf`'s blank before the round-up; spec §5.1): the own-frame form,
+ *  so identical corners read one number bit for bit. Exported for its test only. */
+export function throughSplineSpan(doc: FlatDocument, j: SplineJoint, k: number): number {
+  const { a, sa, b, sb } = pairSlots(doc, j, k);
+  return throughSpan(a, sa, b, sb);
+}
+
+function throughSpan(a: Board, sa: MiterSlot, b: Board, sb: MiterSlot): number {
+  // Condition 0: `sb` is through too. Both faces exist (a joined slot is fault-free).
+  const fa = slotFace(a, sa.end)!;
+  const fb = slotFace(b, sb.end)!;
+  const dir = dot(worldDir(a, fa.o, fa.u), worldDir(b, fb.o, fb.u)) < 0 ? -1 : 1;
+  const s0 = throughShear(fa, sa.depth);
+  const s1 = dir * throughShear(fb, sb.depth);
+  return fa.U + Math.max(0, s0, s1) - Math.min(0, s0, s1);
+}
+
+/**
+ * The spline drawn as wood (through splines spec §5.2; the viewport's, Task 10): for every joint pair of two THROUGH slots, its
+ * two halves, each that part's slot's wood (`throughSlotPieces`: the prism, minus any rectangular cut it runs through), board-
+ * local to THAT part, keyed by the flat board id (the world occurrence), in the spline's material (`splineOf`). A stopped pair,
+ * a faulted slot and an unpaired slot draw nothing (no key). The pieces' union is the slot's wood; never read their count.
+ */
+export function throughSplineHalves(flat: FlatDocument): Map<string, { pieces: ConvexPiece[]; material: string }[]> {
+  const out = new Map<string, { pieces: ConvexPiece[]; material: string }[]>();
+  const push = (id: string, v: { pieces: ConvexPiece[]; material: string }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
+  for (const j of splineJoints(flat)) {
+    for (let k = 0; k < j.pairs.length; k += 1) {
+      const { a, sa, b, sb } = pairSlots(flat, j, k);
+      if (!isThroughSlot(sa)) continue;
+      const material = sa.material ?? a.material;
+      push(a.id, { pieces: throughSlotPieces(a, sa), material });
+      push(b.id, { pieces: throughSlotPieces(b, sb), material });
+    }
+  }
+  return out;
+}
+
+/**
+ * The wood each spline fills in its parts, for weight (through splines spec §6a, C13; Task 8 weighs it): keyed by the flat
+ * board id, ONLY for pairs whose `sa` stores a `material` (none stored: no entry, so the weight is chunk 1's C7, byte for byte),
+ * one entry per joined slot, in that material. The volume is the slot's own, never the blank: a STOPPED slot's
+ * `long · short · depth` (fault-free, so wholly in wood); a THROUGH slot's summed `throughSlotPieces` volumes.
+ */
+export function splineFills(flat: FlatDocument): Map<string, { volume: number; material: string }[]> {
+  const out = new Map<string, { volume: number; material: string }[]>();
+  const fill = (part: Board, s: MiterSlot) =>
+    (isThroughSlot(s) ? throughSlotPieces(part, s).reduce((t, p) => t + p.volume, 0) : stoppedRun(s).long * s.short * s.depth);
+  const push = (id: string, v: { volume: number; material: string }) => { const l = out.get(id); if (l) l.push(v); else out.set(id, [v]); };
+  for (const j of splineJoints(flat)) {
+    for (let k = 0; k < j.pairs.length; k += 1) {
+      const { a, sa, b, sb } = pairSlots(flat, j, k);
+      if (sa.material === undefined) continue;
+      push(a.id, { volume: fill(a, sa), material: sa.material });
+      push(b.id, { volume: fill(b, sb), material: sa.material });
+    }
+  }
+  return out;
 }
 
 /*

@@ -197,13 +197,19 @@ export function slotPrism(b: Part, s: MiterSlot): SlotPrism | null {
   const b0 = s.insetFrom === 'min' ? s.inset : f.V - s.inset - s.short;
   if (isThroughSlot(s)) {
     const mouth = SIGNS.map(([su, sv]) => at(at(f.o, su < 0 ? 0 : f.U, f.u), sv < 0 ? b0 : b0 + s.short, f.v)) as Quad;
-    const shear = f.n[1] === 0 ? 0 : -(s.depth * f.n[1]) / f.u[1];
+    const shear = throughShear(f, s.depth);
     return { mouth, floor: mouth.map((p) => (shear === 0 ? at(p, s.depth, f.n) : at(at(p, s.depth, f.n), shear, f.u))) as Quad };
   }
   const run = stoppedRun(s);
   const a0 = run.stationFrom === 'min' ? run.station : f.U - run.station - run.long;
   const mouth = SIGNS.map(([su, sv]) => at(at(f.o, su < 0 ? a0 : a0 + run.long, f.u), sv < 0 ? b0 : b0 + s.short, f.v)) as Quad;
   return { mouth, floor: mouth.map((p) => at(p, s.depth, f.n)) as Quad };
+}
+
+/** A through slot's floor shift along its face's u (spec §4): `−depth · n_W / u_W`, the ONE expression (`slotPrism`'s floor and
+ *  `splineOf`'s blank, §5.1, read the same number bit for bit); exactly 0 on a case miter (`n_W` is 0). */
+export function throughShear(f: SlotFace, depth: number): number {
+  return f.n[1] === 0 ? 0 : -(depth * f.n[1]) / f.u[1];
 }
 
 /** The slot's prism as a hull for the separating-axis test (`hulls.ts`), its wall-edge axis the REAL floor's, `floor[0] −

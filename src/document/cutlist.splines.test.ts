@@ -1,7 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// TODO(through-splines Task 9): `miterSlotLine` (a part row's setup line) has no through words yet and throws on a through slot,
+// so the cut list cannot be built for one. Until Task 9 writes them, a through slot's setup line is stubbed HERE only; a stopped
+// slot's goes to the real function (the tests below that read it are unchanged). Task 9 deletes this mock.
+vi.mock('./splineText', async (orig) => {
+  const real = await orig<typeof import('./splineText')>();
+  return { ...real, miterSlotLine: (...a: Parameters<typeof real.miterSlotLine>) => (a[1].through ? 'through slot (Task 9)' : real.miterSlotLine(...a)) };
+});
 import { buildCutList, createDocument } from './document';
 import type { Board, MiterSlot, SloydDocument } from './document';
-import { FRAME, frameParts } from './splineFixtures';
+import { BOX, FRAME, boxParts, frameParts } from './splineFixtures';
+import { slotFace } from './miterSlots';
 import { applySplines, splineJoints, splineOf, splinePlan, type SplineFields } from './splines';
 import { flatDocument } from './tree';
 import { miterSlotLine } from './splineText';
@@ -90,6 +99,54 @@ describe('the Splines block (spec §6)', () => {
 
   it('identity: a slot-free cut list has no `splines` key', () => {
     expect('splines' in listOf(docOf(frameParts()))).toBe(false);
+  });
+});
+
+describe('the Splines block, through (through splines spec §5.1)', () => {
+  // Hand-placed through slots (the planner writes them in Task 7): one per mitered end, the kerf centred, 3/8 deep.
+  const throughAll = (parts: Board[], over: Partial<MiterSlot> = {}): Board[] => parts.map((b) => ({ ...b, miterSlots: (['min', 'max'] as const).map((end) => {
+    const f = slotFace(b, end)!;
+    return { id: `t${end}`, end, through: true as const, insetFrom: 'min' as const, inset: (f.V - 0.125) / 2, short: 0.125, depth: 0.375, ...over };
+  }) }));
+
+  it('four identical 45° frame corners make ONE row of 4, the blank rounded UP (2-1/2"), trim flush', () => {
+    const rows = listOf(docOf(throughAll(frameParts()))).splines!.rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ qty: 4, long: 2.5, width: 0.75, short: 0.125, material: 'pine' });
+    expect(rows[0]!.line).toBe('4 × 2-1/2" × 3/4" × 1/8", Pine, grain across the joint, trim flush');
+  });
+
+  it('the box: ONE row of 4 at the part\'s width exactly; the pieces are the blanks', () => {
+    const list = listOf(docOf(throughAll(boxParts(0.75))));
+    expect(BOX).toHaveLength(4);
+    expect(list.splines!.rows.map((r) => r.line)).toEqual(['4 × 4" × 3/4" × 1/8", Pine, grain across the joint, trim flush']);
+    expect(list.splines!.pieces.map((p) => p.length)).toEqual([4, 4, 4, 4]);
+  });
+
+  it('a through and a stopped spline of the same numbers are two rows (the key carries `through`)', () => {
+    const t = throughAll(boxParts(0.75));
+    // A stopped spline 4" long in a 4-1/8" tall box (1/16" in from each width face, so fault-free): the same four numbers.
+    const stopped = boxParts(0.75, 4.125).map((b) => ({ ...b, id: `${b.id}2`, name: `${b.name} 2`, position: [b.position[0] + 30, b.position[1], b.position[2]] as Board['position'],
+      miterSlots: (['min', 'max'] as const).map((end): MiterSlot => {
+        const f = slotFace(b, end)!;
+        return { id: `s${end}`, end, stationFrom: 'min', station: 1 / 16, long: 4, insetFrom: 'min', inset: (f.V - 0.125) / 2, short: 0.125, depth: 0.375 };
+      }) }));
+    expect(listOf(docOf(stopped)).splines!.rows.map((r) => r.line)).toEqual(['4 × 4" × 3/4" × 1/8", Pine, grain across the joint']);
+    const rows = listOf(docOf([...t, ...stopped])).splines!.rows;
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.qty)).toEqual([4, 4]);
+    expect(rows.filter((r) => r.line.endsWith(', trim flush'))).toHaveLength(1);
+  });
+
+  it('a stopped row\'s key is unchanged (no through part)', () => {
+    const r = listOf(splined()).splines!.rows[0]!;
+    expect(r.key).toBe(['pine', String(r.long), '0.75', '0.125'].join('|'));
+  });
+
+  it('the spline\'s picked material names the row; two materials are two rows', () => {
+    const parts = throughAll(frameParts()).map((b) => (b.id !== 'L' ? b : { ...b, miterSlots: b.miterSlots!.map((s) => ({ ...s, material: 'walnut' })) }));
+    const rows = listOf(docOf(parts)).splines!.rows;
+    expect(rows.map((r) => [r.material, r.qty])).toEqual([['pine', 2], ['walnut', 2]]);
   });
 });
 

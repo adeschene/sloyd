@@ -460,8 +460,12 @@ src/
 │   │                     the store's slotRefusal), miterSlotInStock (the drawing's clean test), throughSlotPieces (a slot's wood as ConvexPieces: the prism minus
 │   │                     stockChecks' regions for a through slot, here because stockChecks reaches miterSlots.ts: a cycle there); miterSlots.faults.test.ts, miterSlots.through.test.ts
 │   ├── splines.ts        THE spline joint and Spline the miters (splined miters §6–§7, invs 38, 39 (d), 68), numbers only (no → units edge):
-│   │                     splineJoints (THE recogniser, WORLD: fault-free, normals opposite to 1e-9, planes and mouth sets within TOUCH both ways, first match,
-│   │                     each slot once; `[]` slot-free), splineOf (THE derived spline: long × (depth a + depth b) × kerf, part a's material), miterCorners
+│   │                     splineJoints (THE recogniser, WORLD: condition 0 both through or neither, fault-free, normals opposite to 1e-9, planes and mouth sets
+│   │                     within TOUCH both ways, first match, each slot once; `[]` slot-free), splineOf (THE derived spline: long × (depth a + depth b) × kerf,
+│   │                     `sa.material ?? part a's`, `through`; a THROUGH blank's long is the OWN-FRAME union `U + max(0,sa,sb) − min(0,sa,sb)` of the
+│   │                     `throughShear`s, never world corners, rounded UP to the grid; `throughSplineSpan` the unrounded number, for its test),
+│   │                     throughSplineHalves (through pairs only: each part's `throughSlotPieces`, board-local, by flat id, the spline's material),
+│   │                     splineFills (pairs whose `sa` stores a material only: each joined slot's filled volume, for weight), miterCorners
 │   │                     (THE corner finder: refusals in order; MiterCorner.first, the PHYSICAL stops[0] end), SplineFields, splinePlan (THE planner, pure:
 │   │                     fields, corners, already-slotted, Auto depth then stops (stock faces, angle cuts and rect cut regions: regionNeed, SM-R14) then `long`
 │   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt), storage-target agreement
@@ -470,7 +474,7 @@ src/
 │   ├── splineText.ts     THE splined-miter words (→ units): slotFaultSentence (the edit refusal), miterSlotLine(b, s, units, bandTypes) (the bench line:
 │   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), slotFaultNote
 │   │                     (the checks' `slot-fault`, `slot k of n` on a many-slot end, fu 779), the planner's refusals and success note, the panel's labels, the Splines
-│   │                     block's heading and row (splineRowLine), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText)
+│   │                     block's heading and row (splineRowLine; a through row adds `, trim flush`), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText)
 │   ├── splineFixtures.ts TEST-ONLY (never import it from a module): stile / rail / frameParts (a 4-part 45° frame), boxParts (a case-mitered box),
 │   │                     rabbetedFrameParts (the frame rabbeted at the inside, or outside, back edge: SM-R14), scarf (a collinear splice), sleeveParts
 │   │                     (a standing case sleeve)
