@@ -320,8 +320,8 @@ src/
 │   │                     there; the lean composed; a body face's `curve` tag carried, no other tag — AI-curves B5, spec Amended (build) A1), levelFaces (±Y within
 │   │                     LEVEL_EPS 1e-9; still sees arc chords, fu 633), overlapArea (plan polygons)
 │   ├── leanKeep.ts       Refine's keep (inv 56, 57): keepsExactly (THE predicate: leans, a tilted hole row — angled holes §9 —, a
-│   │                     hasHeads / keptWhole (cornerJointed || hasHeads || hasRectTenons || hasMortises || hasMiterSlots, invs 67, 68; read ONLY at Refine's keep sites: keepsExactly, keptParts' definitions filter,
-│   │                     run.ts' guardedKept; inv 56), CornerKind is a string (definitionKind lists box joints, dovetails, counterbores or countersinks, tenons, mortises, splined miters; kindHasTenons / kindHasMortises / kindHasSplines), headJoinChanged
+│   │                     hasHeads / keptWhole (cornerJointed || hasHeads || hasRectTenons || hasMortises || hasMiterSlots || hasMiterKeys, invs 67, 68, 69; read ONLY at Refine's keep sites: keepsExactly, keptParts' definitions filter,
+│   │                     run.ts' guardedKept; inv 56), CornerKind is a string (definitionKind lists box joints, dovetails, counterbores or countersinks, tenons, mortises, splined miters, keyed miters; kindHasTenons / kindHasMortises / kindHasSplines / kindHasKeys), headJoinChanged
 │   │                     round tenon, hasTenons, faulted included — round tenons §9 — or a compound end cut, hasCompoundCut — inv 59),
 │   │                     whyKept (the note's reason words; `has a compound end cut` only when nothing else applies, a cleared leg),
 │   │                     keptWhy (the done view's per-name reasons, nouns — `leaning`, `round tenon`, `dovetails`, a placement's kind —
@@ -459,6 +459,20 @@ src/
 │   │                     against cut regions (waived for a through slot unless no mouth is left in wood: mouthAreaLeft), joint zones, curves, profiles and bands), addedMiterSlotFaults (THE edit rule: a fault kind the before-self lacked;
 │   │                     the store's slotRefusal), miterSlotInStock (the drawing's clean test), throughSlotPieces (a slot's wood as ConvexPieces: the prism minus
 │   │                     stockChecks' regions for a through slot, here because stockChecks reaches miterSlots.ts: a cycle there); miterSlots.faults.test.ts, miterSlots.through.test.ts
+│   ├── miterKeys.ts      THE miter key kerf (schema 41, inv 69; hole-like, NOT in the bodies), no → units edge: MITER_KEY_FIELDS (inv 40) /
+│   │                     miterKeyValues / sameMiterKey / copyMiterKey, MiterKeyFault (the kinds; the decider is miterKeyFaults.ts), miterKeysOf, hasMiterKeys,
+│   │                     withMiterKeys (THE canonical form and order: `from` min, `end` min first, then `at`; an empty list REMOVES the key), mirrorMiterKey(s) /
+│   │                     lowerMiterKeys (inv 44: flip `end` along length, `from` along `line`); the corner and the prism: keyEdge (THE corner's edge at an end: p0,
+│   │                     l, e, w, R, L, from slotMiter / slotFace and the long point), keyPrism (THE ONE reader of a kerf's geometry: the triangle P, Q, S
+│   │                     swept along `line`), keyHull (hand-built with S − Q, KM-R3), keyPlanes (sectionCaps' half-spaces: the stock-lying walls pushed, the
+│   │                     bottom exact), keyVolume (½·depth²·tan θ·kerf), miterKeyLineSet / miterKeyLines (inv 16: the end triangles and three run edges, a
+│   │                     faulted kerf's clipped; `outside` marks the edges on the outside face), miterKeySignature (a cache key's tail, '' key-free);
+│   │                     miterKeys.test.ts, miterKeys.frame / .mirror / .lines tests, treeEdit.miterKeys.test.ts
+│   ├── miterKeyFaults.ts THE miter key fault decider (inv 69), apart from miterKeys.ts (SM-R1's cycle reason): miterKeyFaults (CONSERVATIVE,
+│   │                     every plane at HOLE_EPS, NO zero-skin rule (C11): size, no-miter, off-face, breaks-out, meets — hulls against bores, mortise pieces,
+│   │                     slots and other kerfs; the prism's box against cut regions, joint zones, curves, profiles and bands), addedMiterKeyFaults (THE edit
+│   │                     rule: a fault kind the before-self lacked; the store's slotRefusal, gated on hasMiterKeys), miterKeyInStock (the drawing's clean
+│   │                     test); miterKeys.faults.test.ts
 │   ├── splines.ts        THE spline joint and Spline the miters (splined miters §6–§7, invs 38, 39 (d), 68), numbers only (no → units edge):
 │   │                     splineJoints (THE recogniser, WORLD: condition 0 both through or neither, fault-free, normals opposite to 1e-9, planes and mouth sets
 │   │                     within TOUCH both ways, first match, each slot once; `[]` slot-free), splineOf (THE derived spline: long × (depth a + depth b) × kerf,
@@ -479,6 +493,25 @@ src/
 │   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), miterSlotPropertiesLine (Properties' Miter slots list: a through slot `Through slot <kerf>, <depth> deep`, a picked material named, `— check:` as miterSlotLine), slotFaultNote
 │   │                     (the checks' `slot-fault`, `slot k of n` on a many-slot end, fu 779), the planner's refusals and success notes (splinedThroughNote), the panel's labels, the Splines
 │   │                     block's heading and row (splineRowLine; a through row adds `, trim flush`), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText)
+│   ├── keyedMiters.ts    THE key joint and Key the miters (keyed miters §6–§7, invs 38, 39 (d), 69), numbers only (no → units edge): keyJoints
+│   │                     (THE recogniser, WORLD: fault-free, kept normals opposite to 1e-9, planes within TOUCH, the four miter-face vertices as sets within
+│   │                     TOUCH both ways, first match, each kerf once; a frame-type end may pair with a case-type one; `[]` key-free), keyOf (THE derived key:
+│   │                     base ka.depth·tan θa + kb.depth·tan θb (KM-R5) × height ka.depth, each ceilToGrid'd UP, ka.kerf thick, `ka.material ?? part a's`),
+│   │                     keyFills (joined pairs whose ka stores a material only: each kerf's keyVolume, for weight via weight.ts jointFills), keyHalves (the
+│   │                     key drawn as wood: each joined part's kerf prism as a ConvexPiece, board-local, by flat id), keyCorners (THE corner finder:
+│   │                     splines.ts cornerCandidates WITHOUT the u-parallel refusal, the two corner edges coinciding in the world, the EDGE RUN; a scarf
+│   │                     refused, keyScarf), KeyFields, keyPlan (THE planner, pure: fields, corners, already keyed or splined, per corner Count / kerf / gap
+│   │                     (C13) / `at` rounded once in a's STORED frame (KM-R6) / Auto depth clear of rect regions (regionDepth; keyCutInTheWay, KM-R7), the
+│   │                     decider, oneTargetPerGroup, outsideDefinition, linkSplit, then the keyJoints ASSERTION; KeyPlan.perCorner null when the corners'
+│   │                     counts differ, KM-R8), applyKeys (splines.ts writePlanned: writeBackParts, keepWorld); keys.joints / .plan / .halves tests,
+│   │                     cutlist.keys.test.ts, store.keys.test.ts, store.miterKeys.test.ts
+│   ├── keyText.ts        THE keyed-miter words (→ units; inv 19; copy draft, fu 801): keyFaultSentence (the edit refusal), keyFaultNote (the
+│   │                     checks' `key-fault`, `key kerf k of n`), miterKeyLine (the bench line: Properties and the part diagram's note; a kept fault ` — check:`),
+│   │                     miterKeyKeyText (the Plans key, `Miter key <kerf>, <depth> deep`), the planner's refusals (keyAlready, aliased as splineAlreadyKeyed,
+│   │                     keyAlreadySplined, keyScarf, keyTooShort, keyCutInTheWay, keyFault by kind, …) and success note (keyedNote), the panel's labels,
+│   │                     miterKeyCutLines (the cut list's `N keys …` lines, no part name, KM-R10), the Keys block's heading and row (keyRowLine, `cut to a
+│   │                     triangle, trim flush`), Buying's keyPieceName / keyPlaneNote / keyStockLabel, KEY_REFUSAL (joinery, Repair, a joined Refine),
+│   │                     keyedAcross (Stretch)
 │   ├── splineFixtures.ts TEST-ONLY (never import it from a module): stile / rail / frameParts (a 4-part 45° frame), boxParts (a case-mitered box),
 │   │                     rabbetedFrameParts (the frame rabbeted at the inside, or outside, back edge: SM-R14), scarf (a collinear splice), sleeveParts
 │   │                     (a standing case sleeve)
@@ -555,7 +588,7 @@ src/
 │   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
 │   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
 │   ├── holeDrawing.ts    miterSlotDrawingSegments (inv 68: per slot its mouth outline, wall edges and floor, tagged by slot id; a clean slot visibleOnly its mouth,
-│   │                     a faulted one clipped to the stock; drawView's only source of slot lines: holeDrawingSegments stays the holes' alone); mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
+│   │                     a faulted one clipped to the stock; drawView's only source of slot lines: holeDrawingSegments stays the holes' alone); miterKeyDrawingSegments (inv 69: per kerf its miterKeyLineSet, tagged by kerf id; visibleOnly the edges on the outside face; drawView keys them `featureTag(id, 'key', …)`); mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
 │   │                     visibleOnly a clean mortise's mouth only; the band types passed; a stepped mortise's step lines, a run-out step drawn to its trim via `mortiseDrawState`) and
 │   │                     holeDrawingSegments: one part's hole lines for the Plans sheet (inv 50), world space — every rim as a
 │   │                     an entering bore's mouth rim on the cut plane (cutMouthLines: the slid ellipse, one segment edge-on; aprons inv 50)
@@ -894,7 +927,7 @@ src/
 │   │                     frame's centre — a placement's own parts, else the piece; centred → left/right/front/back, +z the
 │   │                     front), endWord (absolute), facesText, centreOf (shop-words spec)
 │   ├── designCheck.ts    checkDesign; worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
-│   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints (inv 39 (d); built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68)
+│   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND keyJoints (inv 39 (d); built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
 │   │                     for angled parts (fu 302/303); jointViolations (the model-facing `angle-joint` fault);
 │   │                     contactRegions / contactSolids / isAngled: the checks' flat-wood-only reader (invs 38, 48); leaning parts
 │   │                     (inv 39, 57): LeanView (floor / rests / unlevelled / feet), the `Level the ends` hint; TOUCH and REST_AREA
@@ -916,6 +949,7 @@ src/
 │   │                     `featureTag(id, 'mortise', m.id)` through mortiseText, judged with the band types (inv 67);
 │   │                     a miter slot keys `featureTag(id, 'slot', s.id)` through splineText's miterSlotKeyText (`Spline slot <long> × <kerf>, <depth>
 │   │                     deep`, no end words), off the STORED part, trueNormal its miter face's (splined miters §5; the callouts' `Spline` tag deferred);
+│   │                     a miter key kerf keys `featureTag(id, 'key', k.id)` through keyText's miterKeyKeyText (`Miter key <kerf>, <depth> deep`; keyed miters §5, KM-R2);
 │   │                     a short bench line, no positions; hole sizes through holeSizeText/holePitchText, the bench line's own home (an entering bore's
 │   │                     depth from the cut face, entryInWood); the
 │   │                     four-corner collapse through curveLineEntries —, fault suffix, true axis/normal), featureTag, FAULT_SUFFIX; b2: every stopped
@@ -944,7 +978,7 @@ src/
 │   │                     caps subtract a headed bore's stepped profile (head radius within its span, bore past it)
 │   │                     sectionCaps (board-local caps minus bores, a per-part local cache; a leaning part's caps clipped in the
 │   │                     pivot frame, its bores subtracted board-local first, and returned in leaned WORLD coordinates,
-│   │                     buildLeaningPieces, inv 51; a tilted bore the plane meets skips fu 348's rings fast outline; a miter slot's prism subtracted (slotPlanes; the cache keys on capGeometryKey = geometryKey + miterSlotSignature, slotted parts only, inv 68); a mortise's prism subtracted
+│   │                     buildLeaningPieces, inv 51; a tilted bore the plane meets skips fu 348's rings fast outline; a miter slot's prism subtracted (slotPlanes; the cache keys on capGeometryKey = geometryKey + miterSlotSignature, slotted parts only, inv 68); a miter key kerf's likewise (keyPlanes; + miterKeySignature, inv 69); a mortise's prism subtracted
 │   │                     the same way, local and leaning, inv 67), unionOutline
 │   │                     (moved to outline.ts and re-exported)
 │   ├── dimensions.ts     overall + chain dimension values and strings per axis (fitting is panels/planDims.ts)
@@ -1033,7 +1067,7 @@ src/
 │                     chars/token, cached prefix, every repair round high; fu 236), refine.ts (refineMessage — names the project's band types
 │                     (`Edging types in this design`), KEEP_LINE names curves, edging and edge profiles, the design sent through toWireDesign —, detailFor), run.ts (runRepairLoop, evaluateDesign — THE design evaluation
 │                     shared by Generate and Refine, hole, band, profile and curve design faults included — the carried set, carriedInResult per attempt (the kept parts' from carriedAmong, `EvaluateOpts.keptCarried`) —, runRefine — the result's own band types, plain and joined —, runJoinery; dovetails, inv 62: `RefineOutcome.leaning.why` (each kept name's reasons, `keptWhy`; copy review 2026-10-27, replacing the `boxJoints`/`dovetails` flags), the (c) sentence by kind (joinChangedText), `guardedKept` through cornerJointed),
-│                     joints/{pocket,sites,recipes,choose,unjoin,repair,tapers,featureZones,fingerClaim}.ts (tapers.ts: rectJointRefusal / RECT_JOINT_TEXT,
+│                     joints/{pocket,sites,recipes,choose,unjoin,repair,tapers,featureZones,fingerClaim}.ts (tapers.ts: rectJointRefusal / RECT_JOINT_TEXT, splineRefusal and keyRefusal (KEY_REFUSAL, inv 69: joineryRefusal's fifth step),
 │                     joineryRefusal's third step, inv 41, 67; featureZones' boreHit rules mortises out; rectTenonsRefine.test.ts: Refine keeps
 │                     tenoned and mortised parts, a joined Refine refused before any call) (fingerClaim.ts: claimFingerSets / restoreFingerSets, the finger sets taken off before readJoints and put back after, and `claimThenDecide`, the ONE claim-then-decide step (`joined` judged on the CLAIMED flat) shared by Refine's gate and Repair, inv 61; recipes.ts skips or refuses a site that would resize, trim or move a box-jointed or dovetailed part (`cornerJointed`; `leftAlone` words it by kind), and — dovetails, inv 62 — a pocket, rabbet or half-lap notch reaching a dovetailed end's zone (`intoDovetails`: a PROBE pocket judged by the store's `dovetailCutRefusal`, a through groove exempt; the tenon, dado and lap boxes read BEFORE the grow, `tenonBoxes` / `dadoBoxes` / `lapNotches`); fingerClaim.ts' `changedBoxJointed` (the (c) guard) compares a kept part's dovetails too, and its Y less the re-ground's uniform drop (`JoinResult.drop`, signed, the exact drop applied to every part; fu 494); repair.ts' `changedDovetailed` refuses a repair that would change a dovetailed part; pocket.ts: `pocketFor` stores its own numbers on the grid, `onGrid`, because a box arrives through world differences and reflections and the cut list compares stored cuts exactly (an optional `id` for a probe that mints none); featureZones.ts: `featureAllowed` + `RuledOut`, per-site ruling-out of joint kinds by watched trials (inv 41; rabbet and half-lap units; a stopped dado per stop end, `endHits`, narrowing `stopEnds` to the ends that clear — "Offer clear ends", chunk 3; bands judged in the original frame, P9–P11, word `edge band`); recipes' `JoinWatch` (observer of cuts and resizes during a trial) and `rebaseHoles` (from `document/holeRebase.ts`) / `rebaseCurves` / `rebaseProfiles` (re-anchored on resize, undone by `resizeAt`; `sameCurves` / `sameProfiles` in the gate; featureZones judges curves and profiles in the original frame, P5, and exempts a curve or straight profile that only meets a growing end when its waste on an `END_FACE` (1e-6) slab stays out of the tenon section, `meetsOnly`, fu 415; `rebaseCurves` re-stores an arc at the half-circle bound at its new chord's bound, C1; tests: holesOracle / curvesOracle / bandsOracle (the backstops), holesRebase / curvesRebase, featureZones(.curves, .bands), joinWatch); sites.ts `rangesOf`' inset clearance (`bandClearance`, chunk 3 F2: a stop end beside a receiver band raises the smallest inset to clear its strip); `document/ruledOutText.ts` (`FeatureWord`, `profileWord` (`<kind> profile`), `ruledOutLine`: the run-summary notes, one line per ruled-out site, shown in the run's outcome notes; spec §3.5); holes.ts `holeRegion`; tapers.ts: taperConflicts, angleConflicts + clearsTenon, jointFaults (model-facing `angle-joint`, for evaluateDesign), joineryRefusal(entry, …) — the ONE joinery refusal decider, `leaningRefusal` first (JoineryEntry 'joinery' | 'repair' | 'refine', one sentence each; Repair and a joined Refine call it directly, inv 41, 57), then `tenonRefusal` (round tenons §9: a part with any stored tenon, one sentence each; Repair and a joined Refine call it too, after the lean), then `compoundRefusal` (square-set legs §4, inv 59: a part with a compound end cut, `hasCompoundCut`, one sentence each; Repair and a joined Refine call it too, after the tenon); inv 41; recipes' `refaceFromEnd` re-stores an end cut from another face, fu 205, and `rebaseAngleCuts` keeps angle cuts on their wood, fu 307); unjoin + gateUnjoin
 │                     read joints back, proved by an exact (1e-9in) re-join (readJoints = the lenient
@@ -1183,6 +1217,13 @@ src/
 │                     store's `splineMiters` refusal as the alert, the success note built from the counts it returns, held in section state) and MiterSlotsPart (the single-part `Miter
 │                     slots` list after DovetailsPart, only on a slotted part: each slot's bench line, read-only, with Remove — `removeMiterSlot`, C6);
 │                     SplineMiters.test.tsx
+                     KeyMiters (keyed miters §7.2, inv 69): KeyMiters (in the multi-selection panel for two or more parts, below SplineMiters,
+                     inside its EditLock; renders nothing without a mitered corner (`keyCorners`), a keyCorners refusal shown with the button
+                     disabled; `N mitered corners`, Count, Kerf, Depth (each blank for Auto) and `Key material` (`Same as the part` stores
+                     nothing); the store's `keyMiters` refusal verbatim as the alert, the success note `Keyed N corners, M keys each` from the
+                     counts it returns (no `M` when `perCorner` is null); any field change clears the notes) and MiterKeysPart (the single-part
+                     `Miter keys` list after MiterSlotsPart, only on a keyed part: each kerf's bench line, read-only, with Remove —
+                     `removeMiterKey`); KeyMiters.test.tsx
 │                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);
 │                     Apron (aprons §4, inv 66): ApronSection (in the multi-selection panel beside Stretcher, the same gate, inside its EditLock: Top,
 │                     Width, Thickness, Dowels — CountField, 1 to 8 —, Dowel diameter, Depth in leg, Depth in apron, `Add apron` disabled while a
@@ -1270,6 +1311,7 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
   meshes, so `geometryKey` and `boardUVSignature` never see it. `sectionCaps`' local cache keys on `capGeometryKey` (`geometryKey` plus
   `miterSlotSignature`), and BoardMesh's edge and cap memos take `slotSig` as a dep; each is `''` on a slot-free part, so every other key
   is byte for byte as before. A new cache over caps or edges takes the same tail; never add slots to `boardUVSignature` (inv 15).
+  Key kerfs (inv 69) take the same tail: both caches append `miterKeySignature` after `miterSlotSignature` (`''` on a key-free part).
 - **`labels.ts` / `LabelsSheet.tsx`** (part labels spec §6): `labels.ts` is the ONE home of label strings and sticker-sheet
   geometry. A label's number is `CutListRow.number`, never recounted; its size is ONE `formatSize` over the row's cut length and
   width and the group's thickness (never `row.dims` plus a thickness: a metric `row.dims` already carries ` mm`). The sheet formats

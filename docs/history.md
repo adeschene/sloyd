@@ -8176,3 +8176,35 @@ records. Inv 67 is new.
   load (not recorded which); a second full run was clean.
 - Copy review fu 789 the same day (`copy-review-789`, merge `8ff7fcac`): items A–E approved and merged; the deploy was stopped by the
   session's permission check (a production deploy the user had not asked for that turn) and awaits the user.
+
+## Keyed miters (fu 768; 2026-11-04, branch `keyed-miters`, SCHEMA 41; MERGE PENDING, not deployed)
+
+- Picked by the user ("Keyed miters (fu 768)"), who skipped the design questions, so every decision was the spec's call (C1–C13). A
+  builder check before approval executed §3 and §7.1 on the real modules and the `splineFixtures` frame and box (θ exact at 45°, 60°,
+  30°; the two parts' triangles coincide to 6.7e-16; a mixed frame/case corner passes once the frame-against-case refusal is skipped; a
+  scarf's edges a face run apart) and raised three questions, settled as C11 (no zero-skin rule for a kerf: its edge vertex lies on two
+  box faces by construction), C12 (slots see kerfs, gated) and C13 (the gap rule follows the spacing actually planned).
+- Built subagent-driven, 10 code tasks, each reviewed clean (`173dfbd0..32ffac3e`). A kerf is a new stored feature beside `MiterSlot`,
+  not a slot flag (C1): a triangular prism in each part, bounded by the miter face, the outside face and a bottom square to the miter
+  face, every number measured on the face or the edge. The joint matches the two kerfs' four miter-face vertices as sets, both ways,
+  within `TOUCH`; the key is derived per pair, drawn as wood in each part's own group, its blank (the triangle's bounding rectangle)
+  rounded UP for the cut list and Buying, and weighed at its material only when one is stored.
+- The build's rulings (the spec's *Amended (build)* KM-R1–R11): the key's base as the true union of the two triangles; each key's `at`
+  rounded once in part `a`'s STORED frame, because rounding in the world split mirrored copies on half steps; a new refusal when a
+  rabbet at the corner's edge leaves Auto no depth (SM-R14 turned to depth); `perCorner` null when Auto gives corners different counts;
+  the key's grain across the joint; the cut-list kerf line without the part's name; `featureKeys.ts`' `'key'` kind in the drawing task;
+  `mortises.ts` and `holeFaults.ts` seeing kerfs only through the store's guard, as they see slots; the records split from the browser
+  check, the merge waiting for the user's by-eye approval.
+- Task 7's refactor pulled Spline the miters' candidate test, storage-target agreement, definition check, link post-condition and write
+  out of `splinePlan` (`cornerCandidates`, `oneTargetPerGroup`, `outsideDefinition`, `linkSplit`, `writePlanned`) so `keyPlan` reuses them,
+  verified behaviour-preserving. Task 9 made `weight.ts` `jointFills` the one fills source for the cut list, `weightOf` and
+  `selectionWeight`, so a part with slots at one end and kerfs at the other gets both.
+- Records (Task 11's docs half): suite 13962 + 2 todo across 393 files, `npm run build` clean. CLAUDE.md was 59,990 bytes at the start
+  and 61,845 with inv 69 condensed and the cross-references (invs 38–40, 45, 49, 56, 63, 68, the Status block, the row); detail whose
+  full text already sat in `docs/invariants.md` became pointers or shorter forms in invs 25 (the exact-move examples), 43 and 46 (fu and
+  schema tags), 50 (heads and cam pairs, every clause kept in short form), 53–55, 56 (ruling dates), 58, 61, 62 (the dovetail key's
+  SHARED / mirror / field-table clause, said in invs 40, 44, 45; geometry as inv 48's), 63 (solid edging), 65 (the two guarantees named,
+  not explained), 68 (the through slot's geometry) and the Versioning, Status and Deployment wording. Every PROHIBITION verbatim
+  (checked). Ending at 59,983 bytes.
+  Residue fu 801–813 (copy review 801). Owed: the final whole-branch review, the browser check in the user's Chrome, the by-eye
+  approval, the merge and the deploy.

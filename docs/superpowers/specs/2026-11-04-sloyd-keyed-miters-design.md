@@ -323,3 +323,44 @@ weighing an unjoined kerf as removed wood; the copy review of this round's strin
   maple box keyed with three per corner; the keys drawn as wood, X-ray, explode, section (void); the cut list's Keys block and
   Buying; the Plans sheet; one undo. The by-eye list goes to the user (the key's shade among them).
 - **Build and suite**: `npm run build`, the full suite, perf guards quiet.
+
+## Amended (build)
+
+Rulings and differences from the build (2026-11-04, branch `keyed-miters` off `173dfbd0`, commits `173dfbd0..32ffac3e`, 10 code tasks
+each reviewed clean; the controller's ledger `.superpowers/sdd/2026-11-04-sloyd-keyed-miters/progress.md`). **Status: awaiting the user's
+approval** (with the browser check's by-eye items; the merge is the user's call). Each line says what was decided, why, and what it costs
+if wrong. Inv 69 (`docs/invariants.md`) states the build.
+
+- **KM-R1 (pre-flight): Task 7's level-kerfs test is "kerfs square to the corner's world edge"**, asserted on a box that stands with its
+  corner edges vertical (the ±Y form is that box's instance); if `splineFixtures`' box is not built that way the implementer builds or
+  turns one that is. *Cost if wrong:* none (a fixture choice).
+- **KM-R2 (Task 1): `featureKeys.ts` (the Plans key's feature kinds) joins Task 5's files**: a kerf gets the drawing-key kind `'key'`
+  beside slots' `'slot'`, gated on presence; Task 5 owns the drawing side and §5 puts a `Miter key` row in the Plans key. *Cost if
+  wrong:* a Plans-key row built in Task 5 rather than Task 9.
+- **KM-R3 (Task 3): the prism's helpers.** `keyPlanes` pushes only the two stock-lying walls (the mouth's analogue; the bottom exact,
+  interior), its `push` parameter mirroring `prismPlanes`; `keyVolume` is 0 with no prism (no void); `keyHull` is hand-built with S − Q
+  (`hullOf` would drop the bottom's normal); `p0` within `miterFields`' 1e-9. *Cost if wrong:* a 1e-7 section-cap difference at a kerf's
+  bottom.
+- **KM-R4 (Task 4): `mortises.ts` and `holeFaults.ts` get no kerf term.** They never read slots either; they see kerfs through the
+  store's guard (`addedMiterKeyFaults` via `slotRefusal`), exactly as they see slots (§4's "as they see slots"). *Cost if wrong:* a hole
+  or mortise fault list that does not name a kerf it meets (the kerf's own fault does).
+- **KM-R5 (Task 6): the key's base is the true union, `ka.depth·tan θa + kb.depth·tan θb`**, over §6's `2·depth·tan θ`. Equal on every
+  joinable corner (condition 3 and equal ratios). *Cost if wrong:* none observable.
+- **KM-R6 (Task 6): key positions are rounded in part `a`'s STORED frame, not the world.** Rounding in the world split mirrored copies on
+  half steps; tested. *Cost if wrong:* a key up to half a grid step off true centre on one side of a mirror, as C5 already allows.
+- **KM-R7 (Task 6): a new refusal, `keyCutInTheWay`**: a rabbet at the corner's edge that leaves Auto no depth refuses, naming its
+  part (SM-R14's precedent turned to depth; a typed depth skips it). Copy review owed (fu 801). *Cost if wrong:* a refusal where a typed
+  depth would pass.
+- **KM-R8 (Task 6, done in Task 8): when Auto gives corners different counts, `KeyPlan.perCorner` is `null`** and the success note
+  drops "M keys each" (`Keyed N corners`). *Cost if wrong:* one note's wording.
+- **KM-R9 (Task 9): a key blank's grain runs across the joint** (along the base, square to the miter plane), as a spline's: the shop
+  rule for keys. *Cost if wrong:* Buying packs blanks the other way round.
+- **KM-R10 (Task 9): the cut list's kerf line drops `<Part>'s`** (`N keys <kerf> wide, <depth> deep, in the miter at the length <end>
+  end`): a row covers several parts, as the slot line's form. *Cost if wrong:* copy review wording (fu 801).
+- **KM-R11 (after Task 10): Task 11 splits.** The records (docs) by an implementer first; then the final whole-branch review; then the browser
+  check (the controller, in the user's Chrome); the merge waits for the user's by-eye approval (a merge is the user's call, the round
+  precedent). *Cost if wrong:* none.
+
+**Differences from the text above, recorded (not rulings):** §6's draft part line `in the miter at <Part>'s length <end> end` is built
+without the part name (KM-R10); §7.2's "rounded … in the corner's own frame" is built relative to the edge run's start in `a`'s stored
+line (fu 811). Residue: follow-ups 801–813 (`docs/follow-ups.md`).

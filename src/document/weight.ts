@@ -18,6 +18,9 @@ import { hasMiterKeys } from './miterKeys';
  *   core is the finished part's wood less each solid strip's FINISHED box (allowances trimmed off), so core + strips is the finished wood exactly. Tape is
  *   weighed as core.
  * - `partMass` (the tip check) never reads density and is untouched: the checks are byte for byte as before.
+ * - Joint fills (inv 63): a JOINED miter slot's spline and a JOINED key kerf's key, each only when its pair stores a `material`,
+ *   take their wood off the part and are weighed at their own material (`fillDelta`). `jointFills` is the ONE fills source
+ *   (`splineFills` then `keyedMiters.ts` `keyFills`, each gated on its feature), so a slot-free, key-free document is as before.
  */
 
 const CUBIC_INCHES_PER_FOOT = 1728;
