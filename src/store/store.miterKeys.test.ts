@@ -5,7 +5,15 @@ import { sharedOf } from '../document/links';
 import { mirrorDim } from '../document/frames';
 import { mirrorMiterKeys, withMiterKeys } from '../document/miterKeys';
 import { miterCut } from '../document/angleCuts';
-import type { Board, MiterKey, ShapedBoard, SloydDocument } from '../document/document';
+import type { BandType, Board, HoleRow, MiterKey, ShapedBoard, SloydDocument } from '../document/document';
+import { keyPrism } from '../document/miterKeys';
+import { miterKeyFaults } from '../document/miterKeyFaults';
+import { keyFaultSentence, splineAlreadyKeyed } from '../document/keyText';
+import { boxPlainStock } from '../document/boxJointText';
+import { dovetailPlainStock } from '../document/dovetailText';
+import { splinePlan } from '../document/splines';
+import { frameParts, FRAME } from '../document/splineFixtures';
+import type { V3 } from '../document/angleCuts';
 
 /** Keyed miters Task 2 (spec §3 "Links", inv 45): `miterKeys` is SHARED, never in a shape-mate's patch (fu 505/672's list),
  *  and copied with fresh ids by Duplicate (inv 33). */
@@ -88,5 +96,107 @@ describe('miterKeys across a mirrored link: never in a shape-mate\'s patch (fu 5
     s().updateBoard('b', { miterKeys: [] });
     expect('miterKeys' in shape()).toBe(false);
     expect(worldParts(s().doc).every((p) => !('miterKeys' in p))).toBe(true);
+  });
+});
+
+/*
+ * Keyed miters Task 4 (spec §4, §9, C12, C15 there): an authoring action that ADDS a fault to a kerf is refused before edit()
+ * with `keyFaultSentence` (every action SM-R4 guards for slots, through the one `slotRefusal`); a resize is not (the fault is
+ * KEPT); a keyed part takes no box joint or dovetail; Spline the miters refuses a keyed end.
+ */
+describe('the kerf guards on other edits (spec §4)', () => {
+  const KERF: MiterKey = { id: 'k1', end: 'max', line: 'thickness', from: 'min', at: 0.3125, kerf: 0.125, depth: 0.5 };
+  const plain = (): Board => {
+    const b = createBoard({ id: 'a', name: 'Rail', length: 20, width: 2.5, thickness: 0.75 });
+    return { ...b, angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 1 }, b) }] };
+  };
+  const keyed = (): Board => withMiterKeys(plain(), [KERF]);
+  const SOLID: BandType = { id: 'bt-solid', name: 'Maple edging', kind: 'solid', thickness: 1.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+  beforeEach(() => setup({ ...createDocument('T'), bandTypes: [SOLID], boards: [keyed()] }));
+  const centre = (): V3 => {
+    const p = keyPrism(keyed(), KERF)!;
+    const all = [...p.near, ...p.far];
+    return [0, 1, 2].map((i) => all.reduce((a, q) => a + q[i]!, 0) / all.length) as V3;
+  };
+  const refused = (run: () => string | null | undefined, sentence: string) => {
+    const before = s().doc;
+    expect(run()).toBe(sentence);
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(0);
+  };
+  const MEETS = keyFaultSentence('Rail', 'meets');
+
+  it('the fixture kerf is fault-free', () => {
+    expect(miterKeyFaults(keyed(), KERF, [SOLID])).toEqual([]);
+  });
+
+  it('addHoleRows: a bore into the kerf is refused with the kerf sentence (the same row on the key-free part is taken)', () => {
+    const [cx, cy] = centre();
+    const row: Omit<HoleRow, 'id'> = { face: 'thickness', from: 'max', diameter: 0.1, depth: 'through', along: 'length', alongFrom: 'min', station: cx, count: 1, pitch: 0, acrossFrom: 'min', inset: cy };
+    refused(() => s().addHoleRows('a', [row]), MEETS);
+    expect(s().addHoleRows('a', [{ ...row, station: 5 }])).toBeNull();
+    expect(s().past.length).toBe(1);
+    setup({ ...createDocument('T'), bandTypes: [SOLID], boards: [plain()] });
+    expect(s().addHoleRows('a', [row])).toBeNull();
+  });
+
+  it('setBands: edging on the kerf\'s own end is refused; a thin strip on the far edge is not', () => {
+    refused(() => s().setBands(['a'], [{ across: 'length', from: 'max' }], SOLID.id), MEETS);
+    expect(s().setBands(['a'], [{ across: 'width', from: 'max' }], SOLID.id)).toBeNull();
+  });
+
+  it('addTenon: a round tenon on the keyed end is refused', () => {
+    refused(() => s().addTenon('a', 'max', 0.5, 3), MEETS);
+  });
+
+  it('a resize that faults a kerf is NOT refused: the fault is kept', () => {
+    expect(s().updateBoards(['a'], { thickness: 0.375 })).toBeUndefined();
+    const after = worldParts(s().doc).find((b) => b.id === 'a')!;
+    expect(after.thickness).toBe(0.375);
+    expect(after.miterKeys).toEqual([KERF]);
+    expect(miterKeyFaults(after, after.miterKeys![0]!, [SOLID])).toContain('off-face');
+  });
+
+  it('Spline the miters refuses a keyed end with splineAlreadyKeyed; the key-free frame plans', () => {
+    const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null };
+    const parts = frameParts();
+    const L = parts.find((b) => b.id === 'L')!;
+    const kerf: MiterKey = { id: 'k', end: 'max', line: 'thickness', from: 'min', at: 0.25, kerf: 0.125, depth: 0.25 };
+    const keyedDoc = { ...createDocument('Frame'), boards: parts.map((b) => (b.id === 'L' ? withMiterKeys(L, [kerf]) : b)) };
+    expect(splinePlan(keyedDoc, FRAME, AUTO)).toBe(splineAlreadyKeyed('Left', 'max'));
+    expect(splineAlreadyKeyed('Left', 'max')).toBe('The miter at Left\'s length max end is already keyed; remove its keys first.');
+    expect(typeof splinePlan({ ...createDocument('Frame'), boards: parts }, FRAME, AUTO)).not.toBe('string');
+  });
+});
+
+describe('C15 there: a keyed part takes no box joint or dovetail', () => {
+  /** The dovetail tests' drawer: Front/Back on edge between the sides. Side left carries a kerf (judged by presence only). */
+  function drawer(keyedSide: boolean): SloydDocument {
+    const h = 6, tS = 0.5, tFB = 0.75, iw = 12, id = 16;
+    const fb = (i: string, name: string, z: number) => createBoard({ id: i, name, posture: 'on-edge', rotation: 0, length: iw, width: h, thickness: tFB, position: [tS, 0, z] });
+    const side = (i: string, name: string, x: number) => createBoard({ id: i, name, posture: 'on-edge', rotation: 90, length: id + 2 * tFB, width: h, thickness: tS, position: [x, 0, 0] });
+    const left = side('l', 'Side left', 0);
+    return { ...createDocument('Drawer'), boards: [fb('f', 'Front', 0), fb('b', 'Back', id + tFB), keyedSide ? withMiterKeys(left, [lo]) : left, side('r', 'Side right', iw + tS)] };
+  }
+  const IDS = ['f', 'b', 'l', 'r'];
+  const refused = (run: () => string | null, sentence: string) => {
+    const before = s().doc;
+    expect(run()).toBe(sentence);
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(0);
+  };
+  it('boxJointCorners: refused with the plain-stock sentence naming the keys; the key-free drawer joins', () => {
+    setup(drawer(true));
+    refused(() => s().boxJointCorners(IDS, 0.5, false), boxPlainStock('Side left', 'miter keys'));
+    expect(boxPlainStock('Side left', 'miter keys')).toBe('Side left has miter keys — box joints work on plain stock for now.');
+    setup(drawer(false));
+    expect(s().boxJointCorners(IDS, 0.5, false)).toBeNull();
+  });
+  it('dovetailCorners: likewise', () => {
+    setup(drawer(true));
+    refused(() => s().dovetailCorners(IDS, 8, null, false), dovetailPlainStock('Side left', 'miter keys'));
+    expect(dovetailPlainStock('Side left', 'miter keys')).toBe('Side left has miter keys — dovetails work on plain stock for now.');
+    setup(drawer(false));
+    expect(s().dovetailCorners(IDS, 8, null, false)).toBeNull();
   });
 });

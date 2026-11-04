@@ -11,6 +11,7 @@ import { tenonsOf, tenonZone } from './roundTenons';
 import { rectTenonsOf } from './rectTenons';
 import { mortiseHulls } from './mortises';
 import { isThroughSlot, miterSlotsOf, slotFace, slotHull, slotMiter, slotPrism, stoppedRun, type MiterSlotFault } from './miterSlots';
+import { hasMiterKeys, keyHull, miterKeysOf } from './miterKeys';
 
 /*
  * THE miter slot fault decider (splined miters spec §4), apart from `miterSlots.ts` because it reads mortises, holes and the
@@ -20,15 +21,15 @@ import { isThroughSlot, miterSlotsOf, slotFace, slotHull, slotMiter, slotPrism, 
 
 const EPS = HOLE_EPS;
 
-/** The box of a point set, as a Region. */
-function boxOf(ps: readonly V3[]): Region {
+/** The box of a point set, as a Region (also the kerf decider's, `miterKeyFaults.ts`). */
+export function boxOf(ps: readonly V3[]): Region {
   const out = {} as Region;
   DIMENSION_ORDER.forEach((d, i) => { out[d] = [Math.min(...ps.map((p) => p[i]!)), Math.max(...ps.map((p) => p[i]!))]; });
   return out;
 }
 
-/** Closed box overlap on every dimension: touching meets (spec §4). */
-function boxTouches(a: Region, r: Region): boolean {
+/** Closed box overlap on every dimension: touching meets (spec §4; also the kerf decider's). */
+export function boxTouches(a: Region, r: Region): boolean {
   return DIMENSION_ORDER.every((d) => Math.min(a[d][1], r[d][1]) - Math.max(a[d][0], r[d][0]) >= -EPS);
 }
 
@@ -50,16 +51,19 @@ export function throughSlotPieces(b: Board, s: MiterSlot): ConvexPiece[] {
 
 /** A band reaching the slot (mortises' `bandsMeet` rule, CONSERVATIVE): without `bandTypes` ANY band; with them a band whose
  *  type is unknown, a band on the slot's own end (the face would be cut through the edging), or a strip (`bandRegions`)
- *  touching the prism's box. */
-function bandsMeet(b: Board, s: MiterSlot, box: Region, bandTypes: readonly BandType[] | undefined): boolean {
+ *  touching the prism's box. Reads only the feature's `end`, so the kerf decider shares it (keyed miters spec §4). */
+export function bandsMeet(b: Board, s: { end: MiterSlot['end'] }, box: Region, bandTypes: readonly BandType[] | undefined): boolean {
   if (b.bands.length === 0) return false;
   if (bandTypes === undefined) return true;
   return b.bands.some((band) => (band.side.across === 'length' && band.side.from === s.end) || !bandTypes.some((t) => t.id === band.type))
     || bandRegions(b, bandTypes).some(({ region }) => region !== null && boxTouches(box, region));
 }
 
+/** Every number of the kerf finite (a non-finite kerf has no hull to judge; keyed miters spec §4). */
+export const finiteKey = (k: { at: number; kerf: number; depth: number }) => [k.at, k.kerf, k.depth].every(Number.isFinite);
+
 /** Every number of the slot finite: a through slot's three (it stores no run), a stopped slot's five. */
-const finiteSlot = (s: MiterSlot) => (isThroughSlot(s) ? [s.inset, s.short, s.depth] : [s.station, s.long, s.inset, s.short, s.depth]).every(Number.isFinite);
+export const finiteSlot = (s: MiterSlot) => (isThroughSlot(s) ? [s.inset, s.short, s.depth] : [s.station, s.long, s.inset, s.short, s.depth]).every(Number.isFinite);
 
 /**
  * A FLOOR corner breaks the stock box (`breaks-out`'s box terms, spec §4; SM-R3): outside the box (tangent allowed, `HOLE_EPS`),
@@ -114,7 +118,8 @@ function mouthAreaLeft(pieces: readonly ConvexPiece[], f: { u: V3; v: V3; n: V3 
  *   through, holes' `tooDeep`), or a corner on any angle cut's removed side, the face's own miter INCLUDED at `HOLE_EPS` (C9:
  *   the mouth corners lie ON it to rounding, −1.8e-15 measured; a strict test would fault the planner's own output).
  * - `meets`: the prism's hull (`slotHull`) meets a bore (`boreHull` of each `holeEnvelope` piece), a mortise piece
- *   (`mortiseHulls`) or another slot's hull (`hullsMeet`, touching included); or the WHOLE prism's box touches a rectangular
+ *   (`mortiseHulls`), another slot's hull or a key kerf's (`keyHull`, keyed miters C12: gated on kerfs being present) (`hullsMeet`,
+ *   touching included); or the WHOLE prism's box touches a rectangular
  *   cut region (`stockChecks`), a dovetail or finger zone, a round or rect tenon's zone (`tenonZone`), a curve or profile
  *   (`featureMeetsBox`) or a band (`bandsMeet`).
  * A THROUGH slot (through splines spec §4, §4a; a stopped slot is judged exactly as above): `size` and `off-face` read no run
@@ -163,6 +168,8 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
     ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
     ...mortiseHulls(b),
     ...miterSlotsOf(b).filter((o) => o.id !== s.id && finiteSlot(o)).flatMap((o) => slotHull(b, o) ?? []),
+    // Keyed miters C12: a kerf's hull, gated on kerfs being present, so a key-free part's slots are judged byte for byte as before.
+    ...(hasMiterKeys(b) ? miterKeysOf(b).filter(finiteKey).flatMap((k) => keyHull(b, k) ?? []) : []),
   ];
   const box = boxOf(corners);
   const { view, features } = shapedFeatures(b);

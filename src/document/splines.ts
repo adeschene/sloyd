@@ -5,6 +5,8 @@ import { DIMENSION_ORDER } from './geometry';
 import {
   hasMiterSlots, isThroughSlot, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, stoppedRun, throughShear, withMiterSlots, type SlotFace,
 } from './miterSlots';
+import { miterKeysOf } from './miterKeys';
+import { splineAlreadyKeyed } from './keyText';
 import { miterSlotFaults, throughSlotPieces } from './miterSlotFaults';
 import type { ConvexPiece } from './hulls';
 import { stockChecks } from './holeFaults';
@@ -592,7 +594,12 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   const found = findCorners(flat, ids);
   if (typeof found === 'string') return found;
   if (found.length === 0) return SPLINE_NO_CORNER;
-  for (const c of found) for (const s of c.sides) if (miterSlotsOf(s.b).some((x) => x.end === s.end)) return splineAlready(s.b.name, s.end);
+  for (const c of found) for (const s of c.sides) {
+    if (miterSlotsOf(s.b).some((x) => x.end === s.end)) return splineAlready(s.b.name, s.end);
+    // Keyed miters C12 (C8: keys and splines on one miter are a non-goal): an end with kerfs refuses, as Key the miters refuses
+    // an end with slots.
+    if (miterKeysOf(s.b).some((x) => x.end === s.end)) return splineAlreadyKeyed(s.b.name, s.end);
+  }
 
   const rules: AutoRules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
   const floorTo = (x: number) => Math.floor(x * rules.per + 1e-9) / rules.per;

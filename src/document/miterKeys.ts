@@ -37,6 +37,9 @@ export function copyMiterKey(k: MiterKey): MiterKey {
   return { ...k };
 }
 
+/** A kerf fault (keyed miters spec §4), in the decider's order (`miterKeyFaults`, in `miterKeyFaults.ts`). */
+export type MiterKeyFault = 'size' | 'no-miter' | 'off-face' | 'breaks-out' | 'meets';
+
 const NONE: readonly MiterKey[] = [];
 
 /** The part's key kerfs in stored order; an absent key reads as none. */

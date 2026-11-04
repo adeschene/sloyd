@@ -79,8 +79,8 @@ export const SPLINE_COUNT = 'Count is a whole number from 1 to 8.';
 export const SPLINE_SIZE_POSITIVE = 'Kerf, depth and stops need to be more than zero.';
 
 /** `the miter at <Part>'s length <end> end` (lower-case; a sentence-initial use capitalises it with `cap`). */
-const endMiter = (name: string, end: 'min' | 'max') => `the miter at ${name}'s length ${end} ${endWord('length')}`;
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+export const endMiter = (name: string, end: 'min' | 'max') => `the miter at ${name}'s length ${end} ${endWord('length')}`;
+export const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 /** An end whose miter plane meets two other parts' (spec §7.1). */
 export const splineTwoParts = (name: string, end: 'min' | 'max') => `${cap(endMiter(name, end))} meets two parts — select only the pair to spline.`;

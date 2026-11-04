@@ -36,9 +36,11 @@ import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTe
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
-import { copyMiterKey } from '../document/miterKeys';
+import { copyMiterKey, hasMiterKeys } from '../document/miterKeys';
 import { applySplines, splinePlan, type SplineFields } from '../document/splines';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
+import { addedMiterKeyFaults } from '../document/miterKeyFaults';
+import { keyFaultSentence } from '../document/keyText';
 import { slotFaultSentence } from '../document/splineText';
 import { mortiseToFitPlan, type FitPlan } from '../document/mortiseFit';
 import { addedTenonFaults, copyTenon, sameTenon, tenonAt, tenonFaults, tenonsOf, withTenons } from '../document/roundTenons';
@@ -851,10 +853,14 @@ const nameOf = (doc: SloydDocument, b: Board): string => displayNames(doc).get(b
 
 /** Splined miters spec §4: an edit of world part `before` into `after` that ADDS a fault to one of its miter slots
  *  (`addedMiterSlotFaults`) refuses with `slotFaultSentence`, decided before edit(); else null. Gated on slots being present,
- *  so a slot-free part's actions are exactly as before (G5). A resize (`updateBoards`) never calls it: a caused fault is KEPT. */
+ *  so a slot-free part's actions are exactly as before (G5). A resize (`updateBoards`) never calls it: a caused fault is KEPT.
+ *  Keyed miters spec §4: the SAME edits (SM-R4's list: every caller of this one helper) refuse an ADDED kerf fault
+ *  (`addedMiterKeyFaults`) with `keyFaultSentence`, slots judged first; gated on kerfs being present (G5). */
 function slotRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
   const hit = hasMiterSlots(after) ? addedMiterSlotFaults(before, after, doc.bandTypes) : null;
-  return hit ? slotFaultSentence(nameOf(doc, before), hit.fault) : null;
+  if (hit) return slotFaultSentence(nameOf(doc, before), hit.fault);
+  const key = hasMiterKeys(after) ? addedMiterKeyFaults(before, after, doc.bandTypes) : null;
+  return key ? keyFaultSentence(nameOf(doc, before), key.fault) : null;
 }
 
 /** A cut (after the edit) reaching a dovetailed end's zone, a groove running straight through exempt
