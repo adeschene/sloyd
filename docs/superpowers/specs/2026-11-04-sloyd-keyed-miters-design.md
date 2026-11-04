@@ -1,6 +1,6 @@
 # Keyed miters (fu 768) — design
 
-Status: DRAFT 2026-11-04. Builder check taken 2026-11-04: it EXECUTED §3 and §7.1 on the real modules and the `splineFixtures`
+Status: APPROVED 2026-11-04 ("approved"). Builder check taken 2026-11-04: it EXECUTED §3 and §7.1 on the real modules and the `splineFixtures`
 frame and box (θ exact at 45°, 60°, 30°; the two parts' triangles coincide to 6.7e-16; a mixed frame/case corner passes once
 `splineDifferentWays` is skipped; a scarf's edges are `U` apart) and raised three questions, settled as my calls C11–C13. The user picked this round ("Keyed miters (fu 768)") and skipped the design questions ("skip the
 questions"), so every decision below is **my call** unless quoted, with what it costs if wrong (§11). Production `6cf976fc`,
