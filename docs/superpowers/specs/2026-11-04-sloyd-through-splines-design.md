@@ -1,6 +1,6 @@
 # Through splines (fu 767, splined miters chunk 2) — design
 
-Status: DRAFT 2026-11-04, awaiting the user's approval. Builder check taken 2026-11-04: it EXECUTED §4 and §5.1 on the real
+Status: APPROVED 2026-11-04 ("Approved, continue"). Builder check taken 2026-11-04: it EXECUTED §4 and §5.1 on the real
 modules and the `splineFixtures` frame, box and scarf, and raised four questions, all settled as my calls (C9–C12). A second check (§4a, §6a) raised four more, settled as C13 (revised),
 C15, C16, and the `materialUses` and drawing-path notes, and caught §4's stale `meets` bullet. **The user's rulings on the first hand-over (2026-11-04):** "Add a spline
 material" (fu 770 joins this round, §6a) and, on refusing a rabbeted frame, "it seems like a splined picture frame should be
