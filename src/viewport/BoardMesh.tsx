@@ -140,7 +140,7 @@ interface Props {
   splineHalves?: readonly { pieces: ConvexPiece[]; material: string }[];
 }
 
-/** A spline half's faded look: the material's hue at FADED_SATURATION, as the part's own faded faces. */
+/** A faded look (a part's, a spline half's): the material's hue at FADED_SATURATION of its saturation. */
 function fadedOf(color: string): THREE.Color {
   const c = new THREE.Color(color);
   const hsl = { h: 0, s: 0, l: 0 };
@@ -158,12 +158,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     () => new THREE.Color(color).multiplyScalar(EDGE_DARKEN),
     [color],
   );
-  const fadedColor = useMemo(() => {
-    const c = new THREE.Color(color);
-    const hsl = { h: 0, s: 0, l: 0 };
-    c.getHSL(hsl);
-    return c.setHSL(hsl.h, hsl.s * FADED_SATURATION, hsl.l);
-  }, [color]);
+  const fadedColor = useMemo(() => fadedOf(color), [color]);
   // Edge banding chunk 2 (Q2, Q3): each unfaulted band's look; none on a band-free part, which draws exactly as before.
   const bandSig = bandViewSignature(board, bandTypes);
   // Miter slots (splined miters spec §5) are lines only, never in the meshes, so they are not in boardUVSignature (inv 15); the
@@ -348,12 +343,11 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   const splines = useMemo(() => {
     if (!splineHalves || splineHalves.length === 0) return null;
     return splineHalves.flatMap((h) => {
-      const color = catalog.color(h.material);
-      const faded = fadedOf(color);
-      return h.pieces.flatMap((p) => {
-        if (p.verts.length < 4) return [];
+      const splineColor = catalog.color(h.material);
+      const faded = fadedOf(splineColor);
+      return h.pieces.map((p) => {
         const pts = p.verts.map((v) => new THREE.Vector3(...pointToLocalXYZ(board, { length: v[0], width: v[1], thickness: v[2] })));
-        return [{ geo: new ConvexGeometry(pts), color, faded }];
+        return { geo: new ConvexGeometry(pts), color: splineColor, faded };
       });
     });
   }, [splineHalves, board, catalog]);
@@ -590,14 +584,13 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
       ))}
 
       {/* The through spline halves (spec §5.2): flat colour, no grain (C5), pulled toward the camera by a polygon offset so a half
-          wins where it shows on the part's width faces; inside the wood the part's faces hide it. DoubleSide so a section through
-          it reads as spline wood. Clickable as the part (the same handlers, raycast and tag). Keyed on `faded`, as the grain
+          wins where it shows on the part's width faces; inside the wood the part's faces hide it. Front faces only, so a section
+          through it shows the kerf's void (C12). Clickable as the part (the same handlers, raycast and tag). Keyed on `faded`, as the grain
           materials are (three bakes `transparent` into the program). */}
       {splines?.map(({ geo, color: c, faded: fc }, index) => (
         <mesh key={`spline-${index}`} geometry={geo} receiveShadow renderOrder={faded ? FADED_RENDER_ORDER : 0}
           raycast={raycast} onClick={onClick} onDoubleClick={onDoubleClick} userData={PART_MESH_DATA}>
           <meshStandardMaterial key={`spline-${faded}`} color={faded ? fc : c} roughness={0.72} metalness={0}
-            side={THREE.DoubleSide}
             emissive={selected ? SELECTED : '#000000'} emissiveIntensity={selected ? 0.16 : 0}
             transparent={faded} opacity={faded ? FADED_OPACITY : 1}
             polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-4}
