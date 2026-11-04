@@ -427,3 +427,8 @@ user's approval.** Each line says what was decided, why, and what it costs if wr
   edges). BoardMesh splits its one edge geometry into `edges` and `featureLines` (one build; the same segments, inv 16); outside X-ray
   the feature lines take exactly the edges' material. View state only (invs 43, 47); a section still clips them (inv 51). *Cost if
   wrong:* a selected part's hidden feature lines (a far rim, a buried slot) show through in X-ray, which is the point.
+- **SM-R17 (copy review fu 777; the user's approval 2026-11-04, items A–I): the wording.** An end is named `the miter at <Part>'s length
+  <end> end` everywhere (the bench line, the refusals, the checks' note); Buying's spline note reads `resaw or plane … stock to …, then cut
+  the splines across its grain`; the success note counts `splines`; the frame-against-case refusal names each part's across dimension; the
+  two-parts refusal says to select only the pair; the too-short refusal says `slots`; the case-miter note says `the first stop is at the
+  lower end`; the definition refusal names the other copies and the remedy. Strings only (all in `splineText.ts`); no behaviour changes.

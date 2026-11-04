@@ -5,7 +5,7 @@ import type { HardwareTotal } from './hardware';
 import { catalogOf } from './materials';
 import { isSplinePiece, type CutList } from './cutlist';
 import { buildNesting, fitsStock, packOnto, grainFootprint, type Nesting, type PlacedPart } from './nesting';
-import { splineStockLabel } from './splineText';
+import { splinePlaneNote, splineStockLabel } from './splineText';
 import { formatLength, formatLengthBare, formatSize, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
 import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT } from '../units/quantity';
@@ -250,7 +250,10 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
   // or a 0.748" part from 3/4" stock (both 3/4" at display precision; fu 359, the user's ruling — imperial too).
   const planeNote = (part: Board, t: number) => {
     const same = formatLengthBare(t, units) === formatLengthBare(part.thickness, units);
-    if (t > part.thickness + EPS && !same) note(`${part.name}: plane ${tradeLength(t, units)} stock to ${formatLength(part.thickness, units)}`, part);
+    if (t > part.thickness + EPS && !same) {
+      const stockText = tradeLength(t, units), to = formatLength(part.thickness, units);
+      note(isSplinePiece(part.id) ? splinePlaneNote(part.name, stockText, to) : `${part.name}: plane ${stockText} stock to ${to}`, part);
+    }
   };
   for (const part of parts) {
     // End grain (grain through the thickness) cannot come out of a board along its length; pricing it as long

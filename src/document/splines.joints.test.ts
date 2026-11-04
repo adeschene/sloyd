@@ -196,8 +196,8 @@ describe('splineJoints: the spline joint holds a mitered part (spec §6)', () =>
   });
 
   it('the slot-fault words', () => {
-    expect(slotFaultNote('Top rail', {}, { id: 'x', end: 'min' }, 'off-face')).toBe('Top rail\'s spline slot in the min end miter runs off its miter face.');
-    expect(slotFaultNote('Top rail', {}, { id: 'x', end: 'max' }, 'breaks-out')).toBe('Top rail\'s spline slot in the max end miter breaks out of the part.');
+    expect(slotFaultNote('Top rail', {}, { id: 'x', end: 'min' }, 'off-face')).toBe('Top rail\'s spline slot in the miter at the length min end runs off its miter face.');
+    expect(slotFaultNote('Top rail', {}, { id: 'x', end: 'max' }, 'breaks-out')).toBe('Top rail\'s spline slot in the miter at the length max end breaks out of the part.');
   });
 
   it('a slot-free document: no joint, partners as before (an empty scan)', () => {

@@ -32,7 +32,7 @@ describe('the Spline the miters section', () => {
     expect(screen.getByText('4 mitered corners')).toBeTruthy();
     for (const l of ['Count', 'Kerf', 'Depth', 'Stop at the long point', 'Stop at the other end'])
       expect((screen.getByLabelText(l) as HTMLInputElement).placeholder).toBe('Auto');
-    expect(screen.getByText('On a case miter: the lower end, then the upper.')).toBeTruthy();
+    expect(screen.getByText('On a case miter, the first stop is at the lower end.')).toBeTruthy();
     expect(button().disabled).toBe(false);
   });
 
@@ -63,7 +63,7 @@ describe('the Spline the miters section', () => {
     await user.type(screen.getByLabelText('Kerf'), '1/8');
     await user.tab();
     await user.click(button());
-    expect(screen.getByText('Splined 4 corners, 2 slots each')).toBeTruthy();
+    expect(screen.getByText('Splined 4 corners, 2 splines each')).toBeTruthy();
     expect(s().past.length).toBe(1);
     const slots = worldParts(s().doc).find((b) => b.id === 'L')!.miterSlots!;
     expect(slots.length).toBe(4);
@@ -142,7 +142,7 @@ describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot lis
   it('a faulted slot\'s line carries `— check: <phrase>` in all three; a fault-free slot\'s line is unchanged', () => {
     const { T, faults } = resized();
     const lines = T.miterSlots!.map((x) => miterSlotLine(T, x, IMPERIAL, s().doc.bandTypes));
-    const plain = (x: MiterSlot) => `Spline slot ${formatLength(x.long, IMPERIAL)} × 1/8", 3/8" deep, in the ${x.end} end miter`;
+    const plain = (x: MiterSlot) => `Spline slot ${formatLength(x.long, IMPERIAL)} × 1/8", 3/8" deep, in the miter at the length ${x.end} end`;
     T.miterSlots!.forEach((x, k) => {
       if (faults[k]!.length === 0) expect(lines[k]).toBe(plain(x));
       else expect(lines[k]).toMatch(new RegExp(`^${plain(x).replace(/[.*+?^${}()|[\]\\"]/g, '\\$&')} — check: `));
@@ -164,10 +164,10 @@ describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot lis
   it('fu 779: two slots at one end faulted ALIKE are two reports (the slot\'s place on its end), never merged by problemKey', () => {
     resized();
     const out = checkDesign(flatDocument(s().doc), { width: null, depth: null, height: null, maxParts: 20 }).filter((v) => v.kind === 'slot-fault');
-    const breaks = out.filter((v) => v.message.includes('min end miter breaks out'));
+    const breaks = out.filter((v) => v.message.includes('length min end breaks out'));
     expect(breaks.map((v) => v.message)).toEqual([
-      'Top\'s spline slot 2 of 3 in the min end miter breaks out of the part.',
-      'Top\'s spline slot 3 of 3 in the min end miter breaks out of the part.',
+      'Top\'s spline slot 2 of 3 in the miter at the length min end breaks out of the part.',
+      'Top\'s spline slot 3 of 3 in the miter at the length min end breaks out of the part.',
     ]);
     expect(new Set(out.map(problemKey)).size).toBe(out.length);
   });
