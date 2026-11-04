@@ -1,7 +1,8 @@
 # Through splines (fu 767, splined miters chunk 2) — design
 
 Status: DRAFT 2026-11-04, awaiting the user's approval. Builder check taken 2026-11-04: it EXECUTED §4 and §5.1 on the real
-modules and the `splineFixtures` frame, box and scarf, and raised four questions, all settled as my calls (C9–C12). **The user's rulings on the first hand-over (2026-11-04):** "Add a spline
+modules and the `splineFixtures` frame, box and scarf, and raised four questions, all settled as my calls (C9–C12). A second check (§4a, §6a) raised four more, settled as C13 (revised),
+C15, C16, and the `materialUses` and drawing-path notes, and caught §4's stale `meets` bullet. **The user's rulings on the first hand-over (2026-11-04):** "Add a spline
 material" (fu 770 joins this round, §6a) and, on refusing a rabbeted frame, "it seems like a splined picture frame should be
 possible" (a through slot opens into a rectangular cut, §4a). The user chose this round ("Through splines (fu 767)") and asked to skip the
 design questions ("skip the questions"), so every decision below is **my call** unless quoted, with what it costs if wrong (§10).
@@ -116,8 +117,8 @@ derives it that way). The builder lists the rest.
   through slot exits there by definition. Past a width face, at `HOLE_EPS`, it still breaks out, and every other face, the zero-skin
   rule on the other four box faces and every angle cut stay as they are. This rule belongs to through slots only. It is not a
   widening of inv 67's haunch exemption, and a stopped slot keeps SM-R3 unchanged.
-- `meets`: as now, over the through prism's hull and box. A through slot running into a rabbet, a chamfer or profile on an edge, a
-  band on a width face, or a bore is faulted (non-goal; §10 C6).
+- `meets`: as now, over the through prism's hull and box, EXCEPT rectangular cut regions (§4a). A through slot running into a
+  chamfer or profile on an edge, a band on a width face, or a bore is faulted (non-goal; §10 C6).
 
 **Lines** (`miterSlotLines`, inv 16): the mouth, the four walls and the floor, as now. A clean through slot's two u-end walls and
 the floor's u-end edges lie ON the width faces, so they are drawn wood edges: the outline of the spline's end where it shows.
@@ -143,6 +144,10 @@ trimmed flush to the rabbet's faces with the rest.
   `prism ∩ outside(face i) ∩ inside(faces 1..i−1)` over the box's six faces, each convex; repeat per region. This is what the
   spline half fills (§5.2), what weight subtracts (§6a), and what the section subtracts (as before, the whole prism is fine: the
   region is air anyway).
+- **Every line path:** this applies to `miterSlotLines` AND to `holeDrawing.ts` `miterSlotDrawingSegments`, which draws a clean
+  slot straight from `slotPrism` (a rabbet-crossing through slot is clean).
+- **No skin rule against a region (C15):** a rabbet face 0.002" short of the kerf wall passes, leaving a sliver. Recorded as a
+  follow-up.
 - **Lines:** a through slot's mouth, wall and floor segments are clipped to the kept wood, the box's planes AND minus every region
   (a segment minus a box is up to two segments), so no line is drawn in the rabbet's air. The kerf's outline on the rabbet's faces
   (where the spline shows there) is drawn by the spline half's mesh, not by lines (follow-up: the outline as lines, for drawings).
@@ -196,8 +201,9 @@ also draws its edges that lie ON the width faces (the u-end walls and the floor'
 
 ## 6a. The spline material (G6, fu 770)
 
-- **Stored**: `MiterSlot.material?: MaterialId`, present only when it is not the part's own (absent: chunk 1's behaviour, G5). The
-  planner writes the SAME value on both slots of a pair, or neither. `MITER_SLOT_FIELDS` gains it (present key by name). Mirrors,
+- **Stored**: `MiterSlot.material?: MaterialId`, present exactly when the user PICKED a material in the select, even one equal to
+  either part's (C16). `Same as the part` stores nothing: the spline is part `a`'s material (chunk 1's C4) and follows an edit of
+  it. A picked material is fixed. The planner writes the SAME value on both slots of a pair, or neither. `MITER_SLOT_FIELDS` gains it (present key by name). Mirrors,
   links and copies carry it as any shared field. Load: an unknown material id DROPS the key (the slot is kept, the spline falls back
   to part `a`'s material), as a part's unknown material falls back.
 - **The spline's material** (`splineOf`): `sa.material ?? partA.material`. If the two slots disagree (a hand-edited file), part `a`'s
@@ -212,14 +218,15 @@ also draws its edges that lie ON the width faces (the u-end walls and the floor'
   only inside a material that has a cut-list group (its comment says part `a`'s material "always a material with a group"). It gains
   a section for spline-only materials, priced as that material's other pieces would be (board foot, sheet or by the piece). This
   binds chunk 1's anti-goal: no spline missing from Buying.
-- **Weight (inv 63, replaces chunk 1's C7 for joined slots)**: each spline is weighed at its OWN material's density, and the wood its
-  slots remove is taken off each part at the part's density. A joined slot's removed wood is its piece volume: `long·short·depth`
-  for a stopped slot (fault-free, so wholly in wood), and the summed volume of `throughSlotPieces` for a through one (a
-  parallelepiped's volume is its mouth area times depth, before any region). The part's row weighs its wood less its joined slots;
-  the Splines row weighs its splines; the cut list's total is still exactly the sum of its groups and rows. For a same-species
-  spline this moves weight from the part rows to the Splines row and leaves the total the same (to rounding). A spline material
-  with no density makes the total partial and names it (inv 63's rule). An UNJOINED slot is not subtracted (an empty kerf, as
-  today; recorded). Properties' Weight for a selected part follows its row.
+- **Weight (inv 63; chunk 1's C7 kept where no material is stored)**: a joined slot with NO stored `material` is weighed as today
+  (C7: not subtracted, the spline not added; byte for byte, `cutlist.splines.test.ts`' exact equality stands). A joined slot WITH
+  a stored `material` adds to ITS OWN PART's weight `vol · (ρ_spline − ρ_part)`: its wood is the spline's, not the part's. `vol` is
+  the wood the spline fills there, never the blank: `long·short·depth` for a stopped slot (fault-free, so wholly in wood), the
+  summed volume of `throughSlotPieces` for a through one. Each half of a spline therefore weighs with its part (C13), so the cut
+  list's total stays exactly the sum of its groups, the Splines rows carry no weight, and Properties' Weight (`selectionWeight`)
+  follows each selected part with no joint lookup. A spline material with no density makes the total partial and names it (inv 63's
+  rule). An UNJOINED slot is not subtracted (an empty kerf, as today; recorded).
+- **`materialUses`** counts slot materials on parts, on Shapes (`shape.miterSlots`: slots are SHARED) and inside definitions.
 
 ## 6. Spline the miters, Through
 
@@ -283,6 +290,7 @@ its part, and its spline is weighed at its own material's density. Inv 49 gains:
 - A through slot running into a chamfer, bevel, edge profile or band (a frame with a moulded or chamfered edge).
 - The kerf's outline on a rabbet's faces as drawn lines (for the Plans sheet), §4a.
 - A glue clearance; changing a spline's material in place; weighing an unjoined slot as removed wood.
+- A skin rule between a through slot and a rectangular region (C15).
 - The spline as a fill in section caps and on the Plans sheet.
 - Converting a slot between stopped and through in Properties (today: Remove, then Spline again).
 - The copy review of this round's strings.
@@ -304,10 +312,15 @@ its part, and its spline is weighed at its own material's density. Inv 49 gains:
 - **C6, rectangular cuts only.** The user ruled the rabbeted frame in. Rectangular regions are axis-aligned boxes, so the slot's
   wood stays a union of convex pieces. A chamfer or profile on a frame's edge is still refused; that is the next frame case to
   bite, filed as a follow-up.
-- **C13, weight subtracts joined slots** (replaces chunk 1's C7 for joined slots). A spline of another species makes C7's
-  "unchanged" wrong, so the slot's wood comes off the part and the spline is weighed at its own density. The same rule for a
-  same-species spline, so there is ONE rule: the part rows of an already-splined project weigh a little less and the Splines rows
-  gain that weight; the total is unchanged.
+- **C13, a picked spline material's weight goes with each half's part, by filled volume.** A walnut spline in maple makes C7's
+  "unchanged" wrong, so each slot adds `vol · (ρ_spline − ρ_part)` to its own part. Weighing by the blank would count the
+  trimmed-off wood; weighing in the Splines row would make Properties disagree with the cut list. Where no material is stored,
+  C7 stands, so every existing splined project weighs exactly as before (G5). If wrong: a part row carries its spline halves' weight
+  rather than a Splines row carrying it.
+- **C15, no skin rule between a through slot and a region.** A sliver between the kerf and a rabbet is allowed (it sits behind the
+  glass). The alternative is a wall rule per region face; a follow-up if it bites.
+- **C16, `material` stored when picked.** Picking an explicit species fixes it even when it equals a part's; `Same as the part`
+  follows part `a`. Which part is `a` is world order (chunk 1), and that only matters for `Same as the part` on a two-species corner.
 - **C14, a spline-only material is bought.** Without it, walnut splines in a maple box would print in the cut list and go unbought.
 - **C7, Count 1 for through.** Two through slots on one face are two parallel kerfs (a double spline). That is rare and is a
   follow-up.
