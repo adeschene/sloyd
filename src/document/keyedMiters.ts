@@ -221,8 +221,8 @@ export function keyCorners(flat: FlatDocument, ids: readonly string[]): KeyCorne
 export interface KeyFields { count: number | null; kerf: number | null; depth: number | null; material: string | null }
 
 /** The plan: every keyed WORLD part (its occurrence id) with its full new world board; `corners` keyed, `perCorner` keys in
- *  each (the count of the LAST corner planned when Auto counts differ; the success note's number). */
-export interface KeyPlan { parts: Map<string, Board>; corners: number; perCorner: number }
+ *  each (`null` when Auto gave the corners different counts: the success note then names no number). */
+export interface KeyPlan { parts: Map<string, Board>; corners: number; perCorner: number | null }
 
 /** The Auto rules' numbers (spec §7.2, C4), each in inches: imperial on the 1/16" grid, metric whole mm (its own values, never
  *  the imperial ones converted; stored as `k / 25.4`). `unit` is the run one key is counted per; `margin` the face left beyond
@@ -331,13 +331,13 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
 
   // Per side, its planned kerfs (near faces, part-local line coordinate, from min), with the corner's depth.
   const planned = new Map<string, { s: KeySide; a0s: number[]; depth: number }[]>();
-  let perCorner = 0;
+  let perCorner: number | null | undefined;
   for (const { sides, run } of found) {
     const [A, B] = sides;
     const L = run[1] - run[0];
     const N = f.count ?? Math.min(COUNT_MAX, Math.max(1, Math.floor(L / rules.unit + 1e-9)));
     if (L + EPS < 2 * N * kerf) return keyTooShort(A.b.name, B.b.name);
-    perCorner = N;
+    perCorner = perCorner === undefined || perCorner === N ? N : null;
     // The near faces along `a`'s line, rounded ONCE in the corner's frame (C5): `a`'s STORED line, from its min side, so a
     // mirrored placement (`sideAt` along the line) plans the stored kerfs an unmirrored one does, even where a near face sits
     // on a half step (the even spacing is symmetric about the run's middle; the rounding is not). Then world points on `a`'s
@@ -396,7 +396,7 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
     const b = byId.get(id)!;
     parts.set(id, withMiterKeys(b, [...miterKeysOf(b), ...added]));
   }
-  const plan: KeyPlan = { parts, corners: found.length, perCorner };
+  const plan: KeyPlan = { parts, corners: found.length, perCorner: perCorner ?? null };
   const after = applyKeys(doc, plan);
   const split = linkSplit(doc, after, world0, nameOf, keyLinkSplit);
   if (split) return split;

@@ -805,7 +805,7 @@ interface StoreState {
    * are re-judged on the written document (inv 24). On success the counts the plan used (the panel's note, `keyedNote`); null
    * and nothing done while exploded (inv 47, SM-R8: a silent no-op) or gesturing, and for a stale id.
    */
-  keyMiters: (ids: string[], f: KeyFields) => { corners: number; perCorner: number } | string | null;
+  keyMiters: (ids: string[], f: KeyFields) => { corners: number; perCorner: number | null } | string | null;
   /**
    * Dovetail the corners (dovetails spec §4, §6) among world parts `ids`, at slope `1:slope`, `count` tails (null: Auto per
    * corner, or the kept count on a re-plan, G3), `swap` inverting which part takes the tails: as `boxJointCorners` —

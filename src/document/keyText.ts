@@ -126,5 +126,20 @@ export const keyLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same key kerfs — select every one's corners or unlink first.`;
 
 /** The success note (spec §7.3, draft): `Keyed N corners, M keys each`. */
-export const keyedNote = (corners: number, perCorner: number) =>
-  `Keyed ${corners} ${corners === 1 ? 'corner' : 'corners'}, ${perCorner} ${perCorner === 1 ? 'key' : 'keys'} each`;
+export const keyedNote = (corners: number, perCorner: number | null) =>
+  `Keyed ${corners} ${corners === 1 ? 'corner' : 'corners'}${perCorner === null ? '' : `, ${perCorner} ${perCorner === 1 ? 'key' : 'keys'} each`}`;
+
+/** The Key the miters section (spec §7.2). Drafts; copy review owed. */
+export const KEY_HEADING = 'Key the miters';
+export const KEY_BUTTON = 'Key the miters';
+export const KEY_FIELD_COUNT = 'Count';
+export const KEY_FIELD_KERF = 'Kerf';
+export const KEY_FIELD_DEPTH = 'Depth';
+export const KEY_FIELD_MATERIAL = 'Key material';
+export const KEY_MATERIAL_SAME = 'Same as the part';
+export const KEY_PLACEHOLDER = 'Auto';
+export const KEY_PARSE_LENGTH = 'Enter a length more than zero.';
+export const keyCornersLine = (n: number) => `${n} mitered ${n === 1 ? 'corner' : 'corners'}`;
+/** Properties' kerf list (spec §7.3). */
+export const MITER_KEYS_HEADING = 'Miter keys';
+export const MITER_KEY_REMOVE = 'Remove';

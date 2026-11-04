@@ -17,7 +17,7 @@ import { formatLength, parseLength } from '../units/length';
  * (`onErrorChange` disables the section's button). Inv 5's draft rules: commit on blur or Enter only when typed in; an
  * untouched blur resyncs from `value`; Escape reverts. As Dovetails' `LengthField`, over an injected parse.
  */
-function AutoField({ label, value, show, parse, error: errorText, onCommit, onErrorChange }: {
+export function AutoField({ label, value, show, parse, error: errorText, onCommit, onErrorChange }: {
   label: string; value: number | null; show: (v: number) => string; parse: (text: string) => number | null; error: string;
   onCommit: (n: number | null) => void; onErrorChange: (bad: boolean) => void;
 }) {

@@ -171,6 +171,15 @@ describe('spacing (spec §7.2, C5)', () => {
     }
   });
 
+  it('Auto counts that differ between corners give perCorner null (the controller ruling); equal counts give the number', () => {
+    // Thick stiles and a thick top rail meet in 3" corners (2 keys); the thin bottom rail makes 3/4" corners (1 key).
+    const thick = [stile('L', 'Left', 0, -1, { thickness: 3 }), stile('R', 'Right', 10.5, 1, { thickness: 3 }), { ...rail('T', 'Top', true), thickness: 3 }, rail('B', 'Bottom', false)];
+    const p = planOf(docOf(thick), FRAME);
+    expect(new Set([...p.parts.values()].map((b) => b.miterKeys!.length)).size).toBeGreaterThan(1);
+    expect(p.perCorner).toBeNull();
+    expect(planOf(docOf(frameParts()), FRAME).perCorner).toBe(1);
+  });
+
   it('C13: Count 3 on a 3/4" frame (L = 2N·kerf exactly, gaps of one kerf) plans; Count 4 refuses (tested in the store)', () => {
     const p = planOf(docOf(frameParts()), FRAME, { ...AUTO, count: 3 });
     expect(p.perCorner).toBe(3);

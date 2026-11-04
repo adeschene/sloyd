@@ -24,15 +24,17 @@ const open = (doc: SloydDocument, ids: string[]) => {
   for (const i of ids.slice(1)) s().toggleSelected(i);
   render(<Properties />);
 };
+// Key the miters (below it) has its own Count, Kerf and Depth: Spline the miters' are the first of each.
+const field = (l: string) => screen.getAllByLabelText(l)[0] as HTMLInputElement;
 const button = () => screen.getByRole('button', { name: 'Spline the miters' }) as HTMLButtonElement;
 afterEach(() => { act(() => s().setExplode(0)); });
 
 describe('the Spline the miters section', () => {
   it('four frame parts: 4 mitered corners, Auto fields, an enabled button', () => {
     open(frame(), FRAME);
-    expect(screen.getByText('4 mitered corners')).toBeTruthy();
+    expect(screen.getAllByText('4 mitered corners')[0]!).toBeTruthy();
     for (const l of ['Count', 'Kerf', 'Depth', 'Stop at the long point', 'Stop at the other end'])
-      expect((screen.getByLabelText(l) as HTMLInputElement).placeholder).toBe('Auto');
+      expect(field(l).placeholder).toBe('Auto');
     expect(screen.getByText('On a case miter, the first stop is at the lower end.')).toBeTruthy();
     expect(button().disabled).toBe(false);
   });
@@ -40,11 +42,11 @@ describe('the Spline the miters section', () => {
   it('a typed parse error disables the button; clearing it enables again', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
-    await user.type(screen.getByLabelText('Kerf'), 'abc');
+    await user.type(field('Kerf'), 'abc');
     await user.tab();
     expect(screen.getByRole('alert').textContent).toBe(SPLINE_PARSE_LENGTH);
     expect(button().disabled).toBe(true);
-    await user.clear(screen.getByLabelText('Kerf'));
+    await user.clear(field('Kerf'));
     await user.tab();
     expect(button().disabled).toBe(false);
   });
@@ -52,7 +54,7 @@ describe('the Spline the miters section', () => {
   it('a count over 8 is a parse error', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
-    await user.type(screen.getByLabelText('Count'), '9');
+    await user.type(field('Count'), '9');
     await user.tab();
     expect(button().disabled).toBe(true);
   });
@@ -60,8 +62,8 @@ describe('the Spline the miters section', () => {
   it('success notes the corners and slots, takes typed lengths in the document units, one undo entry', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
-    await user.type(screen.getByLabelText('Count'), '2');
-    await user.type(screen.getByLabelText('Kerf'), '1/8');
+    await user.type(field('Count'), '2');
+    await user.type(field('Kerf'), '1/8');
     await user.tab();
     await user.click(button());
     expect(screen.getByText('Splined 4 corners, 2 splines each')).toBeTruthy();
@@ -76,7 +78,7 @@ describe('the Spline the miters section', () => {
     open(frame(), FRAME);
     await user.click(button());
     expect(screen.queryByText(/^Splined 4 corners/)).toBeTruthy();
-    await user.type(screen.getByLabelText('Depth'), '1/4');
+    await user.type(field('Depth'), '1/4');
     await user.tab();
     expect(screen.queryByText(/^Splined/)).toBeNull();
   });
@@ -84,7 +86,7 @@ describe('the Spline the miters section', () => {
   it('a refusal shows the store sentence and changes nothing', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
-    await user.type(screen.getByLabelText('Depth'), '5'); // 5" deep through 3/4" stock
+    await user.type(field('Depth'), '5'); // 5" deep through 3/4" stock
     await user.tab();
     await user.click(button());
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
@@ -93,7 +95,7 @@ describe('the Spline the miters section', () => {
 
   it('a case miter box shows the section too', () => {
     open({ ...createDocument('Box'), boards: boxParts(0.75) }, BOX);
-    expect(screen.getByText('4 mitered corners')).toBeTruthy();
+    expect(screen.getAllByText('4 mitered corners')[0]!).toBeTruthy();
   });
 
   it('is absent with no mitered corner', () => {
@@ -180,12 +182,13 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
     await user.selectOptions(screen.getByLabelText('Slots'), 'Through');
-    for (const l of ['Count', 'Stop at the long point', 'Stop at the other end']) expect(screen.queryByLabelText(l)).toBeNull();
+    expect(screen.getAllByLabelText('Count').length).toBe(1); // only Key the miters' remains
+    for (const l of ['Stop at the long point', 'Stop at the other end']) expect(screen.queryByLabelText(l)).toBeNull();
     expect(screen.queryByText('On a case miter, the first stop is at the lower end.')).toBeNull();
-    expect(screen.getByLabelText('Kerf')).toBeTruthy();
-    expect(screen.getByLabelText('Depth')).toBeTruthy();
+    expect(field('Kerf')).toBeTruthy();
+    expect(field('Depth')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Slots'), 'Stopped');
-    expect(screen.getByLabelText('Count')).toBeTruthy();
+    expect(field('Count')).toBeTruthy();
   });
   it('Through and Walnut submit through: true, material: walnut', async () => {
     const user = userEvent.setup();
