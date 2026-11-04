@@ -253,7 +253,7 @@ function findCorners(flat: FlatDocument, ids: readonly string[]): FoundCorner[] 
           const rb = miterFields(slotMiter(B, eb)!, B)!.ratio;
           if (Math.abs(ra - rb) > EPS) return splineRatios(A.name, B.name);
           const cu = dot(xa!.u, xb!.u);
-          if (Math.abs(Math.abs(cu) - 1) > EPS) return splineDifferentWays(A.name, B.name);
+          if (Math.abs(Math.abs(cu) - 1) > EPS) return splineDifferentWays(A.name, ma.along as 'width' | 'thickness', B.name, slotMiter(B, eb)!.along as 'width' | 'thickness');
           // Where `stops[0]` sits, PHYSICALLY (the controller's ruling, Task 7 fix round 1): a frame-type corner (a scarf
           // included) at `a`'s LONG POINT, which is at its face's u = 0 when the long point is on its width min side (u runs
           // toward +width); a case-type corner (no long point along the run) at the run end LOWER along the world axis the run

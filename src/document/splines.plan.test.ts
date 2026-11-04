@@ -82,12 +82,13 @@ describe('miterCorners (spec §7.1)', () => {
     expect(miterCorners(flatDocument(docOf([leaning, T])), ['L', 'T'])).toBe(splineLeaning('Left'));   // overlapping: refused
   });
 
-  it('a frame-type miter against a case-type one refuses: "…would run their slots different ways"', () => {
+  it('a frame-type miter against a case-type one refuses: "…a spline needs both mitered the same way"', () => {
     // The left stile modelled with its thickness (1.5, along X) larger than its width (3/4, along Z): its miter runs along its
     // thickness (a case miter), on the same plane as the rail's frame miter, so its u (its width, world Z) is square to the rail's.
     const b = createBoard({ id: 'L', name: 'Left', posture: 'upright', rotation: 90, position: [0, 0, 0], length: 12, width: 0.75, thickness: 1.5 });
     const L = { ...b, angleCuts: [{ id: 'm', ...miterCut({ end: endFacing(b, 1, 1), across: 'thickness', longSide: endFacing(b, 0, -1), ratio: 1 }, b) }] };
-    expect(miterCorners(flatDocument(docOf([L, rail('T', 'Top', true)])), ['L', 'T'])).toBe(splineDifferentWays('Left', 'Top'));
+    expect(miterCorners(flatDocument(docOf([L, rail('T', 'Top', true)])), ['L', 'T'])).toBe(splineDifferentWays('Left', 'thickness', 'Top', 'width'));
+    expect(splineDifferentWays('Left', 'thickness', 'Top', 'width')).toBe('Left is mitered across its thickness and Top across its width — a spline needs both mitered the same way.');
   });
 });
 

@@ -70,7 +70,7 @@ function AutoField({ label, value, show, parse, error: errorText, onCommit, onEr
  * The Spline the miters section (spec §7.2), in the multi-selection panel (the caller gates on two or more parts and
  * wraps it in `EditLock`, inv 47). Not rendered with no mitered corner among the selection. When `miterCorners` REFUSES (a
  * miter meeting two parts, ...), the section shows with that sentence and a disabled button. The store's refusal is shown
- * verbatim; on success the note is `Splined N corners, M slots each` from the counts the store's plan used.
+ * verbatim; on success the note is `Splined N corners, M splines each` from the counts the store's plan used.
  * Any field change clears the notes.
  */
 export function SplineMiters({ ids }: { ids: string[] }) {

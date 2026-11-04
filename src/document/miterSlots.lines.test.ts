@@ -153,10 +153,10 @@ describe('the part diagram\'s note (spec §9, inv 19)', () => {
     expect(noted[0]).not.toBe(views[views.length - 1]);
     expect(noted[0]!.angles.some((a) => a.id === 'm')).toBe(true);
     expect(noted[0]!.slotNotes).toEqual([
-      { key: 's1', text: 'Spline slot 2" × 1/8", 1/4" deep, in the max end miter' },
-      { key: 's2', text: 'Spline slot 1" × 1/8", 1/4" deep, in the max end miter' },
+      { key: 's1', text: 'Spline slot 2" × 1/8", 1/4" deep, in the miter at the length max end' },
+      { key: 's2', text: 'Spline slot 1" × 1/8", 1/4" deep, in the miter at the length max end' },
     ]);
-    expect(miterSlotLine(slotted(), SLOT, IMPERIAL)).toBe('Spline slot 2" × 1/8", 1/4" deep, in the max end miter');
+    expect(miterSlotLine(slotted(), SLOT, IMPERIAL)).toBe('Spline slot 2" × 1/8", 1/4" deep, in the miter at the length max end');
   });
   it('a slot-free part\'s views carry no slotNotes key, and a slotted part opens no extra view', () => {
     const plain = buildDiagrams(mitered(), IMPERIAL);

@@ -700,7 +700,7 @@ describe('Buying buys the splines (splined miters spec §6)', () => {
     expect(placedIds(p)).toEqual(expect.arrayContaining([...pieces, 'L', 'R', 'T', 'B']));
     expect(placedIds(p)).toHaveLength(8);
     const n = list.splines!.rows[0]!.number;
-    expect(p.entries[0]!.notes.filter((s) => s.includes('Splines'))).toEqual([`Splines, row ${n}: plane 3/4" stock to 1/8"`]);
+    expect(p.entries[0]!.notes.filter((s) => s.includes('Splines'))).toEqual([`Splines, row ${n}: resaw or plane 3/4" stock to 1/8", then cut the splines across its grain`]);
   });
 
   it('only a spline\'s note is said once: two other parts printing one note keep both (nothing else is merged)', () => {
