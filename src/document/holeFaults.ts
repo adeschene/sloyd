@@ -1,7 +1,7 @@
 import type { AngleCut, Board, CutFrom, Dimension, HoleRow } from './types';
 import { DIMENSION_ORDER } from './geometry';
 import { clippedRegion } from './cuts';
-import { keptHalfSpace, type V3 } from './angleCuts';
+import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camPartners } from './camBolt';
@@ -149,7 +149,13 @@ function meets(A: Hole, B: Hole): boolean {
  *  degenerate one dropped) and every angle cut's kept half-space, each carrying the cut it came from (`cut`), so a bore
  *  entering through an end cut's face (`cutEntry`) can be told from one that runs into it. */
 export interface StockPlane { n: V3; d: number; cut: Pick<AngleCut, 'id' | 'kind' | 'face' | 'from'> }
-export interface StockChecks { regions: ReturnType<typeof clippedRegion>[]; planes: StockPlane[] }
+export interface StockChecks {
+  regions: ReturnType<typeof clippedRegion>[];
+  planes: StockPlane[];
+  /** Each end's END MITER id (`endCutOf`: the one length-face cut there that removes stock, a miter), else null — the cut a
+   *  TILTED bore enters through (`tiltedEntryOf`; a cut that removes nothing is no end cut). */
+  endCuts: Record<CutFrom, string | null>;
+}
 export function stockChecks(board: Board): StockChecks {
   board = geometryBoard(board);
   return {
@@ -158,8 +164,14 @@ export function stockChecks(board: Board): StockChecks {
       const h = keptHalfSpace(board, c);
       return h ? [{ n: h.n, d: h.d, cut: { id: c.id, kind: c.kind, face: c.face, from: c.from } }] : [];
     }),
+    endCuts: { min: endMiterId(board, 'min'), max: endMiterId(board, 'max') },
   };
 }
+
+const endMiterId = (board: Board, end: CutFrom): string | null => {
+  const c = board.angleCuts.length > 0 ? endCutOf(board, end) : null;
+  return c && c !== 'other' ? c.id : null;
+};
 
 /**
  * A bore ENTERING THROUGH AN END CUT'S FACE (aprons spec §3.4): the end miter's id, its kept half-space (`n·x + d ≥ 0`,
@@ -190,9 +202,9 @@ export function cutEntry(board: Board, h: Hole): CutEntry | null {
 const entryCandidate = (h: Hole) => !h.head && !h.through && h.axis === 'length';
 /** The hole's row is on the board and has one hole. */
 const singleRow = (board: Pick<Board, 'holes'>, h: Hole) => board.holes.find((r) => r.id === h.row)?.count === 1;
-function entryOf({ planes }: StockChecks, h: Hole, single: boolean): CutEntry | null {
+function entryOf({ planes, endCuts }: StockChecks, h: Hole, single: boolean): CutEntry | null {
   if (!single || !entryCandidate(h)) return null;
-  if (tiltedHole(h)) return tiltedEntryOf(planes, h);
+  if (tiltedHole(h)) return tiltedEntryOf(planes, endCuts, h);
   const reached = planes.filter((p) => squareReaches(p, h));
   if (reached.length !== 1) return null;
   const p = reached[0]!;
@@ -211,19 +223,19 @@ function entryOf({ planes }: StockChecks, h: Hole, single: boolean): CutEntry | 
  * A TILTED bore entering through its end's miter (dowelled miters spec §3.1, C10): its own recogniser, never the square
  * branch's "exactly one plane reached" count — a tilted bore's stored mouth often overhangs into air past an edge, where a
  * chamfer or bevel would be "reached" by the air run alone. So:
- * - the entered cut is THE end cut at the bore's own end: the one angle cut on the `length` face at `from`, a `miter`
- *   (`endCutOf`'s rule, over the kept half-spaces); any other plane is no reason to refuse entry (the fault rules judge it);
+ * - the entered cut is THE end miter at the bore's own end (`endCutOf`, read once in `stockChecks`: the one length-face cut
+ *   there that removes stock, a miter; one that removes nothing is not counted); any other plane is no reason to refuse
+ *   entry (the fault rules judge it);
  * - into the wood: `n·bit > HOLE_EPS`, `bit` unnormalised (face component ±1, so a parameter along it is AXIAL);
  * - along the axis `n·x + d = f0 + t·(n·bit)`: the axis crosses at `run = −f0 / (n·bit)` (axial), and a generator offset
  *   `w ⟂ b̂`, `|w| ≤ r`, at `run − n·w / (n·bit)`, so over the disc at `run ± r·‖n − (n·b̂)·b̂‖ / (n·bit)`; both strictly inside
  *   `(HOLE_EPS, reach − HOLE_EPS)`, `reach` the axial reach. The NORM form, never `r·√(1 − (n·b̂)²)`: a dowel square to the
  *   miter face has `n·b̂` = 0.9999999999999999 in floats, and the root form's 1.3e-9 spread is above HOLE_EPS.
  */
-function tiltedEntryOf(planes: StockPlane[], h: Hole): CutEntry | null {
-  const from: CutFrom = h.dir === 1 ? 'min' : 'max';
-  const atEnd = planes.filter((p) => p.cut.face === 'length' && p.cut.from === from);
-  if (atEnd.length !== 1 || atEnd[0]!.cut.kind !== 'miter') return null;
-  const p = atEnd[0]!;
+function tiltedEntryOf(planes: StockPlane[], endCuts: StockChecks['endCuts'], h: Hole): CutEntry | null {
+  const id = endCuts[h.dir === 1 ? 'min' : 'max'];
+  const p = id === null ? undefined : planes.find((q) => q.cut.id === id);
+  if (!p) return null;
   const nb = p.n[0] * h.bit[0] + p.n[1] * h.bit[1] + p.n[2] * h.bit[2];
   if (!(nb > HOLE_EPS)) return null;
   // n − (n·b̂)·b̂ with b̂ = bit/L: n − (n·bit)·bit/L².
@@ -386,7 +398,7 @@ function pieceOffFlat({ regions, planes }: StockChecks, h: Hole, skip?: string):
  * cut is judged off the flat. Against an angle cut EXACT: the minimum of `n·x + d` over the bore is over its end curves
  * (the closed forms above: `ringMin` at the mouth and a through exit, `discMin` at a blind bottom).
  */
-function tiltedOffFlat({ regions, planes }: StockChecks, h: Hole): boolean {
+function tiltedOffFlat({ regions, planes }: Pick<StockChecks, 'regions' | 'planes'>, h: Hole): boolean {
   if (regions.some((r) => holeTouchesBox(h, r))) return true;
   return planes.some((p) => Math.min(ringMin(h, p.n, p.d, h.centre), h.through ? ringMin(h, p.n, p.d, farOf(h)) : discMin(h, p.n, p.d)) < -HOLE_EPS);
 }

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, cutEntry, migrateDocument } from './document';
 import { HOLE_EPS, holeInstances, type Hole } from './holes';
-import { keptHalfSpace, type V3 } from './angleCuts';
+import { angleCutRemovesNothing, keptHalfSpace, mirrorAngleCut, type V3 } from './angleCuts';
+import { mirrorHoleRow } from './holes';
+import { mirrorDim, mirrorFeatures } from './frames';
+import { stockChecks } from './holeFaults';
 import { slotFace } from './miterSlots';
-import type { AngleCut, Board, CutFrom, HoleRow } from './types';
+import type { AngleCut, Board, CutFrom, Dimension, HoleRow } from './types';
 import snapshotRaw from './cutEntrySquare.snapshot.json?raw';
 import { caseMiterPart, frameMiterPart, identityRecord, squareToMiterRow } from './dowelledMiterFixtures';
 
@@ -269,6 +272,65 @@ describe('cutEntry, tilted: not at the mitered end', () => {
     const second: AngleCut = { id: 'b2', kind: 'bevel', face: 'length', from: 'max', along: 'thickness', alongFrom: 'min', points: [[0, 0], [0.75, 0.05]] };
     const b = { ...b0, angleCuts: [...b0.angleCuts, second] };
     expect(entry(b, r)).toBeNull();
+  });
+});
+
+describe('cutEntry, tilted: the end cut is endCutOf\'s (fix round 1)', () => {
+  it('a length-face cut at the dowel\'s end that removes NOTHING does not stop entry', () => {
+    const b0 = frameMiterPart({ width: 2.5, thickness: 0.75, ratio: 1, end: 'max' });
+    const r = squareToMiterRow(b0, 'max', mid(b0, 'max'), 0.25, 0.5);
+    // a bevel line wholly outside the part (negative depth everywhere): a kept half-space, but no stock removed
+    const idle: AngleCut = { id: 'z', kind: 'bevel', face: 'length', from: 'max', along: 'thickness', alongFrom: 'min', points: [[0, -0.2], [0.75, -0.1]] };
+    const b = { ...b0, angleCuts: [...b0.angleCuts, idle] };
+    expect(angleCutRemovesNothing(b, idle)).toBe(true);
+    expect(stockChecks(b).planes.some((p) => p.cut.id === 'z')).toBe(true);
+    const e = entry(b, r);
+    expect(e?.cut).toBe('m');
+    expect(Math.abs(e!.run - entry(b0, r)!.run)).toBeLessThan(1e-12);
+  });
+});
+
+describe('cutEntry, tilted: mirrored (inv 44 flag flips, spec §12)', () => {
+  // Chiral parts: an off-centre dowel (0.6U, 0.3V) and, on the frame, a chamfer on one edge only; a mirror is a different part.
+  const parts = (end: CutFrom): [string, Board][] => {
+    const f = frameMiterPart({ width: 2.5, thickness: 0.75, ratio: 1, end, chamferSight: true });
+    const c = caseMiterPart({ width: 2.5, thickness: 0.75, ratio: Math.tan(Math.PI / 6), end });
+    return [['frame', { ...f, holes: [squareToMiterRow(f, end, mid(f, end, 0.6, 0.3), 0.25, 0.5)] }],
+      ['case', { ...c, holes: [squareToMiterRow(c, end, mid(c, end, 0.6, 0.3), 0.25, 0.5)] }]];
+  };
+  const mirrorAlong = (b: Board, d: Dimension): Board =>
+    ({ ...b, angleCuts: b.angleCuts.map((c) => mirrorAngleCut(c, d)), holes: b.holes.map((r) => mirrorHoleRow(r, d)) });
+  const runOf = (b: Board) => cutEntry(b, holeInstances(b, b.holes[0]!)[0]!);
+
+  for (const end of ENDS)
+    for (const d of ['length', 'width', 'thickness'] as const)
+      it(`along ${d}, ${end} end: the mirrored row still enters with the same axial run, and mirrors back exactly`, () => {
+        for (const [name, b] of parts(end)) {
+          const m = mirrorAlong(b, d);
+          // chiral: the mirrored bore is elsewhere in the part
+          const c0 = holeInstances(b, b.holes[0]!)[0]!.centre;
+          const c1 = holeInstances(m, m.holes[0]!)[0]!.centre;
+          expect(Math.hypot(c0[0] - c1[0], c0[1] - c1[1], c0[2] - c1[2]), name).toBeGreaterThan(1e-3);
+          const e0 = runOf(b);
+          const e1 = runOf(m);
+          expect(e0?.cut, name).toBe('m');
+          expect(e1?.cut, name).toBe('m');
+          expect(Math.abs(e1!.run - e0!.run), name).toBeLessThan(1e-12);
+          // the exact inverse: the flips are involutions
+          const back = mirrorAlong(m, d);
+          expect(back.holes, name).toEqual(b.holes);
+          expect(back.angleCuts, name).toEqual(b.angleCuts);
+        }
+      });
+
+  it('mirrorFeatures (the part\'s own mirror, along mirrorDim): enters with the same run; mirrored twice is the original row', () => {
+    for (const end of ENDS) for (const [name, b] of parts(end)) {
+      const m = mirrorFeatures(b);
+      expect(m.holes[0], name).not.toEqual(b.holes[0]);
+      expect(runOf(m)?.cut, `${name} ${mirrorDim(b)}`).toBe('m');
+      expect(Math.abs(runOf(m)!.run - runOf(b)!.run), name).toBeLessThan(1e-12);
+      expect(mirrorFeatures(m).holes, name).toEqual(b.holes);
+    }
   });
 });
 
