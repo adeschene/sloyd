@@ -424,7 +424,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band
     adds nothing.** Authoring refuses an ADDED fault; a later one is KEPT. **Generate and Refine AUTHOR bands
     through `bandWorld.ts`, the ONE converter**, except on a part whose ORIGINAL had curves (invs 53, 56); `cornerRule`
-    is always carried. A strip, tape run and glue line count only the VISIBLE run (`visibleRun`). A strip row has no `boardIds`. A band-free document is byte for byte as before. The viewport paints
+    is always carried. A strip, tape run and glue line count only the VISIBLE run (`visibleRun`). A strip row has no `boardIds`: handle an empty list. A band-free document is byte for byte as before. The viewport paints
     a band by MOVING triangles, never by recolouring a slot; `glueLines` is the ONE glue-line geometry.
 55. **`hardware.ts` is the ONE place hardware is counted** (`placementsOf`; hidden
     parts count). **Hardware never groups the cut list, never touches geometry, and every Definition copy carries
@@ -540,9 +540,9 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **`material?`** (both slots of a pair or neither, only when picked): the spline is listed, bought and weighed as it (invs 63, 49). Full text: `docs/invariants.md`.
 
 69. **A miter key kerf is a STORED feature of a part's mitered end (schema 41); `miterKeys.ts` its ONE home (`keyPrism` the ONE geometry reader), `miterKeyFaults.ts`
-    `miterKeyFaults` its ONE decider (CONSERVATIVE, plain containment at `HOLE_EPS`, NO zero-skin rule: C11), `keyedMiters.ts` `keyJoints` the ONE recogniser and `keyPlan` the ONE planner.**
+    `miterKeyFaults` its ONE decider (CONSERVATIVE, plain containment, NO zero-skin rule), `keyedMiters.ts` `keyJoints` the ONE recogniser and `keyPlan` the ONE planner.**
     Key-free is byte for byte as before (no key, never `[]` or `undefined`). Otherwise as inv 68 (hole-like, `withMiterKeys`, faults, the joint on the
-    four miter-face vertices, planner, readers). A kerf follows the corner's EDGE: a frame-type end may key to a case-type end; a scarf is refused. The key is
+    four miter-face vertices, planner, readers). A kerf follows the corner's EDGE: a frame-type end may key to a case-type end; never a scarf. The key is
     DERIVED: drawn as wood per half, its blank listed rounded UP, weighed at its material only when one is stored.
 
 ## Commands
