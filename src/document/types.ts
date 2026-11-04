@@ -327,17 +327,26 @@ export interface RectTenon {
   haunchLength?: number;
 }
 
-/** A stopped slot square into the miter face at one end of the part's length (splined miters spec §3, schema 39). */
+/**
+ * A slot square into the miter face at one end of the part's length (splined miters spec §3, schema 39; through slots and
+ * `material`, through splines spec §3, §6a, schema 40). STOPPED (no `through`): all of `stationFrom`, `station`, `long`. THROUGH
+ * (`through: true`): it runs the whole face along u and out through both width faces, and stores none of the three
+ * (`isThroughSlot`, `miterSlots.ts`, is the ONE predicate; a stopped-run reader narrows with `stoppedRun`).
+ */
 export interface MiterSlot {
   id: string;            // inv 33: scope per board (per Shape for a Shape), as tenons
   end: 'min' | 'max';    // which end of `length`; that end's ONE end miter is the face
-  stationFrom: CutFrom;  // the side of the WIDTH dimension `station` is measured from
-  station: number;       // along the face's long axis u, from that edge of the face to the slot's near end (>= 0 on load; > 0 for a stopped slot)
-  long: number;          // the slot's length along u (> 0)
+  /** Present (and `true`) only on a THROUGH slot (schema 40); never `false`; a through slot carries no `stationFrom`, `station`, `long`. */
+  through?: true;
+  stationFrom?: CutFrom; // stopped only: the side of the WIDTH dimension `station` is measured from
+  station?: number;      // stopped only: along the face's long axis u, from that edge of the face to the slot's near end (>= 0 on load; > 0 for a stopped slot)
+  long?: number;         // stopped only: the slot's length along u (> 0)
   insetFrom: CutFrom;    // the side of the THICKNESS dimension `inset` is measured from
   inset: number;         // along the face's across axis v, from that edge of the face to the slot's near side (>= 0 on load; the planner writes > 0)
   short: number;         // the kerf, along v (> 0)
   depth: number;         // the WOOD depth, square to the face, from the face (> 0); the floor is parallel to the face
+  /** The spline's material (schema 40, spec §6a): present exactly when the user PICKED one; absent means the part's own. */
+  material?: string;
 }
 
 /**

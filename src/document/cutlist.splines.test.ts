@@ -76,7 +76,7 @@ describe('the Splines block (spec §6)', () => {
     const doc = splined(frameParts(), AUTO, { units: METRIC });
     const rows = listOf(doc).splines!.rows;
     const long = (doc.boards as Board[])[0]!.miterSlots![0]!.long;
-    expect(rows.map((r) => r.line)).toEqual([`4 × ${formatLength(long, METRIC)} × 18 mm × 3 mm, Pine, grain across the joint`]);
+    expect(rows.map((r) => r.line)).toEqual([`4 × ${formatLength(long!, METRIC)} × 18 mm × 3 mm, Pine, grain across the joint`]);
     expect(rows[0]!.line).toMatch(/^4 × \d+ mm × /);
   });
 
@@ -101,7 +101,7 @@ describe('a slotted part\'s row (spec §6)', () => {
     const lines = left.miterSlots!.map((s) => miterSlotLine(left, s, IMPERIAL));
     expect(lines).toHaveLength(2);
     expect(setup.slice(-2)).toEqual(lines);
-    expect(lines[0]).toBe(`Spline slot ${formatLength(left.miterSlots![0]!.long, IMPERIAL)} × 1/8", 3/8" deep, in the miter at the length min end`);
+    expect(lines[0]).toBe(`Spline slot ${formatLength(left.miterSlots![0]!.long!, IMPERIAL)} × 1/8", 3/8" deep, in the miter at the length min end`);
   });
 
   it('two parts differing only in their slots are two rows; slot ids are ignored', () => {
@@ -109,7 +109,7 @@ describe('a slotted part\'s row (spec §6)', () => {
     const slots = left.miterSlots!;
     const twin = (id: string, ss: MiterSlot[]): Board => ({ ...left, id, name: id, miterSlots: ss });
     const sameButIds = twin('A', slots.map((s, i) => ({ ...s, id: `other${i}` })));
-    const moved = twin('B', slots.map((s, i) => (i === 0 ? { ...s, station: s.station + 1e-6 } : s)));
+    const moved = twin('B', slots.map((s, i) => (i === 0 ? { ...s, station: s.station! + 1e-6 } : s)));
     const unslotted: Board = (() => { const { miterSlots: _, ...rest } = left; return { ...rest, id: 'C', name: 'C' }; })();
     const rows = listOf(docOf([left, sameButIds, moved, unslotted])).groups.flatMap((g) => g.rows);
     expect(rows.map((r) => r.names.slice().sort())).toEqual(expect.arrayContaining([['A', 'Left'], ['B'], ['C']]));

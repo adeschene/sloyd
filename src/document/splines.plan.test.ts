@@ -112,7 +112,7 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
       expect(atLong).toBeCloseTo(0.5, 12);
       // The slot's length snapped DOWN to 1/16"; the remainder joins the 1/8" stop at the short point.
       expect(slot.long).toBe(snap(run - 0.5 - 0.125));
-      expect(atShort).toBeCloseTo(run - 0.5 - slot.long, 12);
+      expect(atShort).toBeCloseTo(run - 0.5 - slot.long!, 12);
       expect(atShort).toBeGreaterThanOrEqual(0.125);
     }
     // The stile's u runs from its outer (long-point) edge, so its stored station is the stop itself, exactly.
@@ -162,7 +162,7 @@ describe('the Auto values (spec §7.2, C10–C12): the measured numbers, exact',
     expect(s!.station).toBe(mm(12));           // 9 mm at 45° + 3 mm, at the long point
     const U = slotFace(L, 'max')!.U;
     expect(s!.long).toBe(snap(U - mm(12) - mm(3), 25.4));  // whole mm; 3 mm (plus the snap's remainder) at the other end
-    expect(s!.long * 25.4).toBeCloseTo(Math.round(s!.long * 25.4), 9);
+    expect(s!.long! * 25.4).toBeCloseTo(Math.round(s!.long! * 25.4), 9);
   });
 
   it('metric, thick stock (30 mm): the 1/2" depth cap, rounded down to 12 mm', () => {
@@ -220,7 +220,7 @@ describe('typed stops are PHYSICAL per corner (Task 7 fix round 1)', () => {
         expect(atLong, `${a}-${b} ${id}`).toBeCloseTo(0.75, 12);
         // The typed stop is exact at the long point; the remainder of the 1/16" snap joins the Auto stop.
         expect(slot.long, `${a}-${b} ${id}`).toBe(snap(run - 0.75 - 0.125));
-        expect(atShort, `${a}-${b} ${id}`).toBeCloseTo(run - 0.75 - slot.long, 12);
+        expect(atShort, `${a}-${b} ${id}`).toBeCloseTo(run - 0.75 - slot.long!, 12);
       }
     }
   });
@@ -269,7 +269,7 @@ describe('the slot length snapped to the grid (Task 9 fix round 1)', () => {
           const lows = b.miterSlots!.filter((s) => s.end === end)
             .map((s) => Math.min(...slotPrism(b, s)!.mouth.map((q) => toWorld(b, { length: q[0], width: q[1], thickness: q[2] })[2])))
             .sort((x, y) => x - y);
-          expect(lows.map((z, k) => z - (0.8125 + 2 * k * long)).every((d) => Math.abs(d) < 1e-12), `${id} ${end}`).toBe(true);
+          expect(lows.map((z, k) => z - (0.8125 + 2 * k * long!)).every((d) => Math.abs(d) < 1e-12), `${id} ${end}`).toBe(true);
         }
       }
     }
@@ -310,7 +310,7 @@ describe('the plan (spec §7.3)', () => {
       const ss = b.miterSlots!;
       expect(ss.every((s) => s.stationFrom === 'min' && s.insetFrom === 'min')).toBe(true);
       const key = (s: MiterSlot) => [s.end === 'min' ? 0 : 1, s.station] as const;
-      expect([...ss].sort((x, y) => key(x)[0] - key(y)[0] || key(x)[1] - key(y)[1])).toEqual(ss);
+      expect([...ss].sort((x, y) => key(x)[0] - key(y)[0] || key(x)[1]! - key(y)[1]!)).toEqual(ss);
       expect(ss).toHaveLength(4);
     }
   });
@@ -331,7 +331,7 @@ describe('the plan (spec §7.3)', () => {
     mirrored.forEach((ss, i) => ss.forEach((s, k) => {
       const t = plain[i]![k]!;
       expect(s.end).toBe(t.end);
-      for (const key of ['station', 'long', 'inset', 'short', 'depth'] as const) expect(s[key]).toBeCloseTo(t[key], 12);
+      for (const key of ['station', 'long', 'inset', 'short', 'depth'] as const) expect(s[key]).toBeCloseTo(t[key]!, 12);
     }));
   });
 

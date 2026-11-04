@@ -10,7 +10,7 @@ import { fingerJointZones } from './boxJoints';
 import { tenonsOf, tenonZone } from './roundTenons';
 import { rectTenonsOf } from './rectTenons';
 import { mortiseHulls } from './mortises';
-import { miterSlotsOf, slotFace, slotHull, slotMiter, slotPrism, type MiterSlotFault } from './miterSlots';
+import { miterSlotsOf, slotFace, slotHull, slotMiter, slotPrism, stoppedRun, type MiterSlotFault } from './miterSlots';
 
 /*
  * THE miter slot fault decider (splined miters spec §4), apart from `miterSlots.ts` because it reads mortises, holes and the
@@ -42,6 +42,7 @@ function bandsMeet(b: Board, s: MiterSlot, box: Region, bandTypes: readonly Band
     || bandRegions(b, bandTypes).some(({ region }) => region !== null && boxTouches(box, region));
 }
 
+// TODO(through-splines Task 4): reads the stopped run; a through slot is handled by its own decider.
 const finiteSlot = (s: MiterSlot) => [s.station, s.long, s.inset, s.short, s.depth].every(Number.isFinite);
 
 /**
@@ -65,7 +66,9 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
   const out: MiterSlotFault[] = [];
   const positive = (x: number) => Number.isFinite(x) && x > 0;
   const nonNegative = (x: number) => Number.isFinite(x) && x >= 0;
-  if (!positive(s.long) || !positive(s.short) || !positive(s.depth) || !nonNegative(s.station) || !nonNegative(s.inset)) out.push('size');
+  // TODO(through-splines Task 4): a through slot has no stored run; its faults are its own.
+  const run = stoppedRun(s);
+  if (!positive(run.long) || !positive(s.short) || !positive(s.depth) || !nonNegative(run.station) || !nonNegative(s.inset)) out.push('size');
   if (!finiteSlot(s)) return out;
   const miter = slotMiter(b, s.end);
   const face = slotFace(b, s.end);
@@ -82,7 +85,7 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
   // rounding, −1.8e-15 measured), so a strict test there would fault the planner's own output.
   const below = (p: V3, q: { n: V3; d: number }) => dot(q.n, p) + q.d < -EPS;
 
-  const offFace = s.station + s.long > face.U + EPS || s.inset + s.short > face.V + EPS
+  const offFace = run.station + run.long > face.U + EPS || s.inset + s.short > face.V + EPS
     || others.some((q) => prism.mouth.some((p) => below(p, q)));
   if (offFace) out.push('off-face');
 

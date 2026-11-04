@@ -2,7 +2,7 @@ import type { AngleCut, Board, CutFrom, FlatDocument, MiterSlot, Region, SloydDo
 import type { V3 } from './angleCuts';
 import { endCutOf, keptHalfSpace, miterFields, miterLongSide } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
-import { hasMiterSlots, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, withMiterSlots, type SlotFace } from './miterSlots';
+import { hasMiterSlots, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, stoppedRun, withMiterSlots, type SlotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { stockChecks } from './holeFaults';
 import { toWorld } from './snapPoints';
@@ -135,7 +135,8 @@ export function splineOf(doc: FlatDocument, j: SplineJoint, k: number): { long: 
   const a = doc.boards[j.a]!;
   const sa = miterSlotsOf(a).find((s) => s.id === pair.sa)!;
   const sb = miterSlotsOf(doc.boards[j.b]!).find((s) => s.id === pair.sb)!;
-  return { long: sa.long, width: sa.depth + sb.depth, short: sa.short, material: a.material };
+  // TODO(through-splines Task 6): a through slot's spline spans the face; `stoppedRun` throws on one.
+  return { long: stoppedRun(sa).long, width: sa.depth + sb.depth, short: sa.short, material: a.material };
 }
 
 /*
@@ -420,9 +421,11 @@ const storedForm = (doc: SloydDocument, b: Board, ss: MiterSlot[]): MiterSlot[] 
 /** Two stored-form slot lists equal to 1e-9 (planned values, inv 61's rule): the same ends and flags, numbers within 1e-9. */
 function agree(x: readonly MiterSlot[], y: readonly MiterSlot[]): boolean {
   const NUMS = ['station', 'long', 'inset', 'short', 'depth'] as const;
+  // TODO(through-splines Task 7): a through slot's planned form has no stopped run; `stoppedRun` throws on one.
+  const num = (s: MiterSlot, k: (typeof NUMS)[number]): number => (k === 'station' || k === 'long' ? stoppedRun(s)[k] : s[k]);
   return x.length === y.length && x.every((s, i) => {
     const t = y[i]!;
-    return s.end === t.end && s.stationFrom === t.stationFrom && s.insetFrom === t.insetFrom && NUMS.every((k) => Math.abs(s[k] - t[k]) <= EPS);
+    return s.end === t.end && s.stationFrom === t.stationFrom && s.insetFrom === t.insetFrom && NUMS.every((k) => Math.abs(num(s, k) - num(t, k)) <= EPS);
   });
 }
 

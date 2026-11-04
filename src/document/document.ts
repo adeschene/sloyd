@@ -323,8 +323,14 @@ export type { Section, SectionAxis, SectionCap } from './section';
  * no step. A malformed entry is dropped (`validateMiterSlots`), a faulted well-formed one kept, ids repaired per board. Harm a v38
  * build would do: `validateBoard` rebuilds each part field by field, so it would drop every miter slot on load and on save (the
  * splined joint silently becomes a plain miter, and the next autosave loses the slots for good). So a v39 file must be refused by a v38 build.
+ *
+ * v40 (through splines spec §3, §6a, §7): a miter slot's `through?: true` (a through slot stores none of `stationFrom`, `station`,
+ * `long`) and `material?: string`; document-level, no step (absent `through` means stopped). Harm a v39 build would do: its
+ * `validateMiterSlots` drops a slot missing `station` or `long`, so every through slot vanishes on load and the next save
+ * writes the part without it, and it rebuilds a slot from known keys only, so a stopped slot's `material` is dropped silently
+ * and the spline reverts to the part's species. So a v40 file must be refused by a v39 build.
  */
-export const CURRENT_VERSION = 39;
+export const CURRENT_VERSION = 40;
 
 export class DocumentError extends Error {
   /**
@@ -792,12 +798,12 @@ function validateMortises(raw: unknown): Mortise[] | undefined {
 }
 
 /**
- * A part's miter slots (splined miters spec §3, schema 39), or undefined (no key). Dropped, never clamped: not an object, an
+ * A part's miter slots (splined miters spec §3, schema 39; through and `material`, schema 40), or undefined (no key). Dropped, never clamped: not an object, an
  * `end`, `stationFrom` or `insetFrom` that is not min | max, a non-finite or negative `station` or `inset` (0 is KEPT: well-formed,
  * faulted later), a non-finite or non-positive `long`, `short` or `depth`. A FAULTED but well-formed slot is KEPT. Ids are scoped to
  * this board (invariant 33). Stored in canonical order.
  */
-function validateMiterSlots(raw: unknown): MiterSlot[] | undefined {
+function validateMiterSlots(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): MiterSlot[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const seen = new Set<string>();
   const out: MiterSlot[] = [];
@@ -807,9 +813,20 @@ function validateMiterSlots(raw: unknown): MiterSlot[] | undefined {
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const s = item as Record<string, unknown>;
-    if (!side(s.end) || !side(s.stationFrom) || !side(s.insetFrom)) continue;
-    if (!nonNeg(s.station) || !nonNeg(s.inset) || !positive(s.long) || !positive(s.short) || !positive(s.depth)) continue;
-    out.push({ id: takeId(s.id, seen), end: s.end, stationFrom: s.stationFrom, station: s.station, long: s.long, insetFrom: s.insetFrom, inset: s.inset, short: s.short, depth: s.depth });
+    if (!side(s.end) || !side(s.insetFrom)) continue;
+    if (!nonNeg(s.inset) || !positive(s.short) || !positive(s.depth)) continue;
+    // Schema 40: `through` is `true` or absent, and a through slot carries none of the stopped-only keys.
+    if (s.through !== undefined && s.through !== true) continue;
+    const stopped = s.through === undefined;
+    if (stopped ? !side(s.stationFrom) || !nonNeg(s.station) || !positive(s.long) : s.stationFrom !== undefined || s.station !== undefined || s.long !== undefined) continue;
+    // An unknown material id drops the KEY (the slot is kept), as a part's unknown material falls back (validateSharedFields).
+    const material = typeof s.material === 'string' && known.has(s.material) ? s.material : undefined;
+    out.push({
+      id: takeId(s.id, seen), end: s.end,
+      ...(stopped ? { stationFrom: s.stationFrom as CutFrom, station: s.station as number, long: s.long as number } : { through: true as const }),
+      insetFrom: s.insetFrom, inset: s.inset, short: s.short, depth: s.depth,
+      ...(material !== undefined ? { material } : {}),
+    });
   }
   return out.length ? withMiterSlots({} as Pick<Board, 'miterSlots'>, out).miterSlots : undefined;
 }
@@ -1303,7 +1320,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const dovetails = validateDovetails(b.dovetails);
   const rectTenons = validateRectTenons(b.rectTenons, tenonIds);
   const mortises = validateMortises(b.mortises);
-  const miterSlots = validateMiterSlots(b.miterSlots);
+  const miterSlots = validateMiterSlots(b.miterSlots, known);
   // validateCuts reads only the dimensions; its `seen` set is its own, so a
   // shape's cut ids are scoped to the shape (invariant 33's per-board rule).
   // Profile runs spec §3.2/P7/P8: curves and profiles share one id scope; every curve profileOf recognises moves into

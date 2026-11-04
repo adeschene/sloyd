@@ -153,9 +153,9 @@ describe('slotPrism — the mouth on the face, the floor `depth` along n', () =>
       });
       const e1 = sub(p.mouth[1], p.mouth[0]);
       const e3 = sub(p.mouth[3], p.mouth[0]);
-      expect(close(e1, f.u.map((x) => x * s.long) as V3)).toBe(true);
+      expect(close(e1, f.u.map((x) => x * s.long!) as V3)).toBe(true);
       expect(close(e3, f.v.map((x) => x * s.short) as V3)).toBe(true);
-      expect(close(sub(p.mouth[0], f.o), [0, 1, 2].map((i) => s.station * f.u[i]! + s.inset * f.v[i]!) as V3)).toBe(true);
+      expect(close(sub(p.mouth[0], f.o), [0, 1, 2].map((i) => s.station! * f.u[i]! + s.inset * f.v[i]!) as V3)).toBe(true);
     }
   });
 
@@ -167,7 +167,7 @@ describe('slotPrism — the mouth on the face, the floor `depth` along n', () =>
       for (const stationFrom of SIDES) for (const insetFrom of SIDES) {
         const enc = slot({
           end, stationFrom, insetFrom,
-          station: stationFrom === 'min' ? base.station : f.U - base.station - base.long,
+          station: stationFrom === 'min' ? base.station : f.U - base.station! - base.long!,
           inset: insetFrom === 'min' ? base.inset : f.V - base.inset - base.short,
         });
         const got = slotPrism(b, enc)!.mouth;

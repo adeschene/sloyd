@@ -443,7 +443,7 @@ src/
 │   ├── hulls.ts          Convex-prism hulls and the separating-axis test (splined miters Task 3, moved verbatim from mortises.ts): dot / cross /
 │   │                     len / unit / at, SIGNS, Quad, Hull, hullOf, boreHull, hullsMeet (touching is meeting); prismPlanes and clipSegment (moved Task 5).
 │   │                     A LEAF: imports types, geometry.ts and holes.ts only, never mortises.ts or holeFaults.ts (so mortises and miter slots share it, no cycle)
-│   ├── miterSlots.ts     THE miter slot (schema 39, inv 68; hole-like, NOT in the bodies), no → units edge: MITER_SLOT_FIELDS (inv 40) /
+│   ├── miterSlots.ts     THE miter slot (schema 39, `through`/`material` 40, inv 68; `isThroughSlot` the ONE through predicate, `stoppedRun` the narrowing helper that throws on a through slot (TEMPORARY: every caller is a `TODO(through-splines Task N)`); hole-like, NOT in the bodies), no → units edge: MITER_SLOT_FIELDS (inv 40) /
 │   │                     miterSlotValues / sameMiterSlot / copyMiterSlot, miterSlotsOf, hasMiterSlots, withMiterSlots (THE canonical order, C13, its private `canonical`:
 │   │                     end min first, then station, stable; an empty list REMOVES the key), mirrorMiterSlot(s) / lowerMiterSlots (inv 44: one flag flip per
 │   │                     dimension, re-sorted), MiterSlotFault (the kinds; the decider is miterSlotFaults.ts); the face and the prism: slotMiter (the usable end
@@ -1241,7 +1241,7 @@ Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this 
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).
 
 - **`miterSlots.ts`** (splined miters, inv 68): a part's stored `miterSlots` list is CANONICAL (C13: every slot `stationFrom: 'min'`,
-  `insetFrom: 'min'` as the planner writes it; ordered by `end`, min first, then `station`). **Write a list ONLY through
+  `insetFrom: 'min'` as the planner writes it; ordered by `end`, min first, then `station`; a THROUGH slot (schema 40) is written `{ id, end, through, insetFrom: 'min', inset, short, depth }` and sorts first at its end). **Write a list ONLY through
   `withMiterSlots`** (the loader, the planner, Remove and `mirrorMiterSlots` all do): `groupSignature` and `lowerMiterSlots` compare in
   stored order with no sort of their own, so a list written any other way reads two equal Shapes as different and splits a link.
   `miterSlotFaults` lives in `miterSlotFaults.ts`, never here (an import cycle through `frames.ts`).

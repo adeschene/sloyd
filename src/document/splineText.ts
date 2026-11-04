@@ -1,5 +1,5 @@
 import type { BandType, Board, MiterSlot } from './types';
-import { miterSlotsOf, type MiterSlotFault } from './miterSlots';
+import { miterSlotsOf, stoppedRun, type MiterSlotFault } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { endWord } from './holeText';
 import { checked } from './rectTenonText';
@@ -37,7 +37,8 @@ const FAULT_PHRASE: Record<MiterSlotFault, string> = {
  *  types) is NOTED as `mortiseLine` notes one: ` — check: <phrase>` (fu 787); a fault-free slot's line is unchanged. */
 export function miterSlotLine(b: Board, s: MiterSlot, units: Units, bandTypes?: readonly BandType[]): string {
   const f = (n: number) => formatLength(n, units);
-  const base = `Spline slot ${f(s.long)} × ${f(s.short)}, ${f(s.depth)} deep, in the miter at the length ${s.end} ${endWord('length')}`;
+  // TODO(through-splines Task 9): a through slot's words.
+  const base = `Spline slot ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep, in the miter at the length ${s.end} ${endWord('length')}`;
   return checked(base, miterSlotFaults(b, s, bandTypes).map((x) => FAULT_PHRASE[x]));
 }
 
@@ -168,5 +169,6 @@ export const splineStockLabel = (material: string, thickness: number, units: Uni
  *  <kerf>, <depth> deep` — no end words, so a corner's two parts print one string and share a letter. */
 export function miterSlotKeyText(s: MiterSlot, units: Units): string {
   const f = (n: number) => formatLength(n, units);
-  return `Spline slot ${f(s.long)} × ${f(s.short)}, ${f(s.depth)} deep`;
+  // TODO(through-splines Task 9): a through slot's words.
+  return `Spline slot ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep`;
 }

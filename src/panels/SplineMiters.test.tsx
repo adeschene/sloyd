@@ -142,7 +142,7 @@ describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot lis
   it('a faulted slot\'s line carries `— check: <phrase>` in all three; a fault-free slot\'s line is unchanged', () => {
     const { T, faults } = resized();
     const lines = T.miterSlots!.map((x) => miterSlotLine(T, x, IMPERIAL, s().doc.bandTypes));
-    const plain = (x: MiterSlot) => `Spline slot ${formatLength(x.long, IMPERIAL)} × 1/8", 3/8" deep, in the miter at the length ${x.end} end`;
+    const plain = (x: MiterSlot) => `Spline slot ${formatLength(x.long!, IMPERIAL)} × 1/8", 3/8" deep, in the miter at the length ${x.end} end`;
     T.miterSlots!.forEach((x, k) => {
       if (faults[k]!.length === 0) expect(lines[k]).toBe(plain(x));
       else expect(lines[k]).toMatch(new RegExp(`^${plain(x).replace(/[.*+?^${}()|[\]\\"]/g, '\\$&')} — check: `));

@@ -166,7 +166,7 @@ describe('splineMiters (spec §7.3)', () => {
           expect(ss).toHaveLength(2 * count);
           expect(ss.every((x) => x.stationFrom === 'min' && x.insetFrom === 'min')).toBe(true);
           const rank = (x: MiterSlot) => (x.end === 'min' ? 0 : 1);
-          expect([...ss].sort((x, y) => rank(x) - rank(y) || x.station - y.station)).toEqual(ss);
+          expect([...ss].sort((x, y) => rank(x) - rank(y) || x.station! - y.station!)).toEqual(ss);
           expect(stored().filter((b) => b.id === 'L' || b.id === 'R').every((b) => !('miterSlots' in b))).toBe(true);
         }
       });

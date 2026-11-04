@@ -90,3 +90,27 @@ describe('withMiterSlots (Task 1 minor)', () => {
     expect(out.map((s) => s.id)).toEqual(['t2', 't1', 'y', 'x']);
   });
 });
+
+describe('a THROUGH slot and a material (schema 40, inv 44)', () => {
+  const through: MiterSlot = { id: 't1', end: 'max', through: true, insetFrom: 'min', inset: 0.375, short: 0.125, depth: 0.25, material: 'oak' };
+  const tpart = (): Board => withMiterSlots(chiralAngled('flat'), [through]);
+  it('along width it is unchanged and gains no stationFrom key', () => {
+    const [m] = mirrorMiterSlots(tpart().miterSlots!, 'width');
+    expect(m).toEqual(through);
+    expect('stationFrom' in m!).toBe(false);
+    expect('station' in m!).toBe(false);
+  });
+  it.each(['length', 'thickness'] as const)('along %s it flips its flag, carrying material and through', (d) => {
+    const [m] = mirrorMiterSlots(tpart().miterSlots!, d);
+    const flag = d === 'length' ? 'end' : 'insetFrom';
+    expect(m).toEqual({ ...through, [flag]: flip(through[flag]) });
+    expect(m!.material).toBe('oak');
+    expect(m!.through).toBe(true);
+  });
+  it.each(DIMS)('mirror along %s then lower returns the stored list exactly', (d) => {
+    const stored = tpart().miterSlots!;
+    const lowered = lowerMiterSlots(stored, { miterSlots: mirrorMiterSlots(stored, d) }, d);
+    expect(lowered.miterSlots).toBe(stored);
+    expect(lowered.miterSlots![0]!.material).toBe('oak');
+  });
+});

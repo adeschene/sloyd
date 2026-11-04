@@ -10,7 +10,7 @@ describe('schema 39: Board.miterSlots (splined miters spec §3)', () => {
     migrateDocument({ ...createDocument('T'), version, boards: [{ ...base, ...(miterSlots === undefined ? {} : { miterSlots }) }, ...extra] });
   const slotsOf = (doc: { boards: unknown[] }, i = 0) => (doc.boards[i] as Board).miterSlots;
 
-  it('this build writes 39', () => expect(CURRENT_VERSION).toBe(39));
+  it('this build writes 40 (schema 40 is document.v40.test.ts)', () => expect(CURRENT_VERSION).toBe(40));
 
   it('round-trips a slot', () => {
     expect(slotsOf(at(39, [slot]))).toEqual([slot]);
@@ -48,14 +48,14 @@ describe('schema 39: Board.miterSlots (splined miters spec §3)', () => {
 
   it('a schema-38 document loads byte for byte as before (version aside), with no miterSlots key', () => {
     const doc = at(38);
-    expect(doc.version).toBe(39);
+    expect(doc.version).toBe(40);
     expect(JSON.stringify(doc.boards)).toBe(
       '[{"id":"b1","name":"Front","position":[0,0,0],"rotation":0,"length":20,"width":6,"thickness":0.75,"posture":"flat","grain":"length","material":"oak","cuts":[],"angleCuts":[],"holes":[],"curves":[],"profiles":[],"bands":[],"cornerRule":"long","hardware":[]}]',
     );
     expect(JSON.stringify(doc)).not.toContain('miterSlots');
   });
 
-  it('a document saved at 40 is refused', () => {
-    expect(() => at(40, [slot])).toThrow(/newer version/);
+  it('a document saved at 41 is refused', () => {
+    expect(() => at(41, [slot])).toThrow(/newer version/);
   });
 });

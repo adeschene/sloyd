@@ -9,19 +9,40 @@ import type { Plane } from './holes';
  * AGAINST THE TYPE: a new `MiterSlot` field fails `tsc` here until it is listed.
  */
 export const MITER_SLOT_FIELDS = {
-  end: true, stationFrom: true, station: true, long: true, insetFrom: true, inset: true, short: true, depth: true,
+  end: true, through: true, stationFrom: true, station: true, long: true, insetFrom: true, inset: true, short: true, depth: true, material: true,
 } as const satisfies Record<Exclude<keyof MiterSlot, 'id'>, true>;
 
 /** A slot's fault kinds, in the decider's order (spec §4). The decider is `miterSlotFaults.ts` `miterSlotFaults`: it reads
  *  mortises, holes and the joint zones, which reach `frames.ts`, which imports this module, so it lives apart (no cycle). */
 export type MiterSlotFault = 'size' | 'no-miter' | 'off-face' | 'breaks-out' | 'meets';
 
-const KEYS = Object.keys(MITER_SLOT_FIELDS) as (keyof typeof MITER_SLOT_FIELDS)[];
+/** The keys every slot reads positionally (chunk 1's string, byte for byte); `through` and `material` are the OPTIONAL keys,
+ *  appended by name only when present (`HOLE_FIELDS`' head-key pattern). A through slot reads `undefined` at the three stopped-only
+ *  positions, which no stopped slot can. */
+const BASE_KEYS = ['end', 'stationFrom', 'station', 'long', 'insetFrom', 'inset', 'short', 'depth'] as const;
+const OPTIONAL_KEYS = ['through', 'material'] as const;
+// Every table key is read by one of the two lists: a new field fails `tsc` here until it joins one.
+const _covered: Exclude<keyof typeof MITER_SLOT_FIELDS, (typeof BASE_KEYS)[number] | (typeof OPTIONAL_KEYS)[number]> extends never ? true : never = true;
+void _covered;
 
-/** One slot's comparable values as a string, exact: `String()` round-trips a double and `-0` is told apart from 0. */
+/** The ONE through predicate (through splines spec §3): `through` is stored only as `true`, never `false`. */
+export function isThroughSlot(s: Pick<MiterSlot, 'through'>): boolean {
+  return s.through === true;
+}
+
+/** A STOPPED slot's run along u, for a reader not yet taught the through form. THROWS on a through slot: every such caller is a
+ *  `TODO(through-splines Task N)` that the owning task replaces (Task 11 greps that none is left). */
+export function stoppedRun(s: MiterSlot): { stationFrom: CutFrom; station: number; long: number } {
+  if (s.stationFrom === undefined || s.station === undefined || s.long === undefined) throw new Error('stoppedRun: a through miter slot has no stopped run');
+  return { stationFrom: s.stationFrom, station: s.station, long: s.long };
+}
+
+/** One slot's comparable values as a string, exact: `String()` round-trips a double and `-0` is told apart from 0. A slot without
+ *  `through` or `material` returns exactly chunk 1's string; each present optional key is appended, name then value. */
 export function miterSlotValues(s: Omit<MiterSlot, 'id'>): string {
   const text = (v: unknown) => (typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v));
-  return KEYS.map((k) => text(s[k])).join('|');
+  const base = BASE_KEYS.map((k) => text(s[k])).join('|');
+  return OPTIONAL_KEYS.reduce((acc, k) => (s[k] === undefined ? acc : `${acc}|${k}:${text(s[k])}`), base);
 }
 
 /** Exact equality on every MITER_SLOT_FIELDS field (stored values, invariant 18). */
@@ -47,9 +68,11 @@ export function hasMiterSlots(b: Pick<Board, 'miterSlots'>): boolean {
 
 const endRank = (e: CutFrom): number => (e === 'min' ? 0 : 1);
 
-/** The ONE canonical order (C13): by `end`, min first, then `station`; a stable sort, so ties keep their order. A new array. */
+/** The ONE canonical order (C13): by `end`, min first, then `station` (a through slot first at its end); a stable sort, so ties keep their order. A new array. */
 function canonical(ss: readonly MiterSlot[]): MiterSlot[] {
-  return [...ss].sort((x, y) => endRank(x.end) - endRank(y.end) || x.station - y.station);
+  // A through slot sorts first at its end (it is alone there when fault-free): `-Infinity` for its absent station.
+  const at = (s: MiterSlot) => (isThroughSlot(s) ? -Infinity : s.station!);
+  return [...ss].sort((x, y) => endRank(x.end) - endRank(y.end) || (at(x) === at(y) ? 0 : at(x) < at(y) ? -1 : 1));
 }
 
 /** The part with these slots, canonical order (C13: by `end`, min first, then `station`; ties keep their order). An empty list
@@ -66,7 +89,8 @@ const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
  *  `width` `stationFrom`, along `thickness` `insetFrom`. Every number stays. Its own inverse. */
 export function mirrorMiterSlot(s: MiterSlot, d: Dimension): MiterSlot {
   if (d === 'length') return { ...s, end: flip(s.end) };
-  if (d === 'width') return { ...s, stationFrom: flip(s.stationFrom) };
+  // A through slot has no `stationFrom` to flip: along `width` it is unchanged (and gains no key).
+  if (d === 'width') return isThroughSlot(s) ? { ...s } : { ...s, stationFrom: flip(s.stationFrom!) };
   return { ...s, insetFrom: flip(s.insetFrom) };
 }
 
@@ -161,9 +185,11 @@ export interface SlotPrism { mouth: Quad; floor: Quad }
 export function slotPrism(b: Part, s: MiterSlot): SlotPrism | null {
   const f = slotFace(b, s.end);
   if (!f) return null;
-  const a0 = s.stationFrom === 'min' ? s.station : f.U - s.station - s.long;
+  // TODO(through-splines Task 3): a through slot's extent is derived from the face (U), not stored; `stoppedRun` throws on one.
+  const run = stoppedRun(s);
+  const a0 = run.stationFrom === 'min' ? run.station : f.U - run.station - run.long;
   const b0 = s.insetFrom === 'min' ? s.inset : f.V - s.inset - s.short;
-  const mouth = SIGNS.map(([su, sv]) => at(at(f.o, su < 0 ? a0 : a0 + s.long, f.u), sv < 0 ? b0 : b0 + s.short, f.v)) as Quad;
+  const mouth = SIGNS.map(([su, sv]) => at(at(f.o, su < 0 ? a0 : a0 + run.long, f.u), sv < 0 ? b0 : b0 + s.short, f.v)) as Quad;
   return { mouth, floor: mouth.map((p) => at(p, s.depth, f.n)) as Quad };
 }
 

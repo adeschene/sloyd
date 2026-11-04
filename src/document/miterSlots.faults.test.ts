@@ -78,7 +78,7 @@ describe('off-face', () => {
     const b = frame();
     const U = slotFace(b, 'max')!.U;
     expect(faults(b, { ...SLOT, station: U - 0.4 })).toContain('off-face');
-    expect(faults(b, { ...SLOT, station: U - SLOT.long })).not.toContain('off-face');
+    expect(faults(b, { ...SLOT, station: U - SLOT.long! })).not.toContain('off-face');
   });
   it('inset + short > V is off the face', () => {
     expect(faults(frame(), { ...SLOT, inset: 0.7 })).toContain('off-face');
