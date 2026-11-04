@@ -1,7 +1,9 @@
 # Through splines (fu 767, splined miters chunk 2) — design
 
 Status: DRAFT 2026-11-04, awaiting the user's approval. Builder check taken 2026-11-04: it EXECUTED §4 and §5.1 on the real
-modules and the `splineFixtures` frame, box and scarf, and raised four questions, all settled as my calls (C9–C12). The user chose this round ("Through splines (fu 767)") and asked to skip the
+modules and the `splineFixtures` frame, box and scarf, and raised four questions, all settled as my calls (C9–C12). **The user's rulings on the first hand-over (2026-11-04):** "Add a spline
+material" (fu 770 joins this round, §6a) and, on refusing a rabbeted frame, "it seems like a splined picture frame should be
+possible" (a through slot opens into a rectangular cut, §4a). The user chose this round ("Through splines (fu 767)") and asked to skip the
 design questions ("skip the questions"), so every decision below is **my call** unless quoted, with what it costs if wrong (§10).
 Production `f2095c1a`, schema 39. **SCHEMA 40** (§7).
 
@@ -34,13 +36,20 @@ Two things chunk 1 could not do follow from that:
   or `Through`. With Through, one slot per corner, Count and both Stop fields are hidden, Kerf and Depth work as now.
 - (G4) **The spline is drawn as wood** in the viewport where it shows. The cut list prints the blank to cut (its length taken
   over the trimmed-flush shape, §5.1), and Buying buys it.
+- (G6) **A spline material** (fu 770, the user's ruling): Spline the miters picks the spline's material, for stopped and through
+  slots alike. `Same as the part` (the default) stores nothing and is chunk 1's behaviour byte for byte. Any other material is
+  stored on both slots of the pair, and the spline is listed, bought and weighed as that material (§6a).
+- (G7) **A through spline on a rabbeted frame** (the user's ruling): a through slot may run through a RECTANGULAR cut region (a
+  rabbet, groove, dado or notch), opening into it, and the spline is trimmed flush there too (§4a).
 - (G5) **Identity**: a project with no through slot is byte for byte as before in every reader (chunk 1's G5 widened). A stopped
   slot has no `through` key, never `false` and never `undefined`.
 
 **Non-goals** (follow-ups, §9)
-- A through slot opening into a rabbet, chamfer, profile, band or any other feature. It is refused as `meets` and
-  `breaks-out` refuse it today. The commonest picture frame is rabbeted, so this will bite on frames (§10 C6).
-- A spline of another species (fu 770). The spline stays part `a`'s material (chunk 1's C4).
+- A through slot running into a chamfer, bevel or other angle cut, an edge profile, a curve, a band or a bore. Each is still
+  refused (`off-face`, `breaks-out`, `meets` as today). A rectangular cut is the one exception (G7). A picture frame with a
+  roundover or chamfer on its edges is therefore refused (§10 C6; follow-up).
+- A glue clearance (the slot wider than the spline; fu 770's other half) and changing a spline's material after the fact (Remove,
+  then Spline again).
 - The spline drawn in section caps, on the Plans sheet as a fill, or as wood when hidden (fu 773's other half).
 - Keyed miters (fu 768), biscuits (769) and every other chunk 1 follow-up.
 
@@ -118,6 +127,29 @@ the floor's u-end edges lie ON the width faces, so they are drawn wood edges: th
 **Section** (inv 51): `sectionCaps` subtract the through prism as they do a stopped one (a void in the cap, as a hidden spline's
 is today; fu 773).
 
+### 4a. A through slot through a rectangular cut (G7)
+
+The rabbeted picture frame: a 3/8" × 3/8" rabbet at the inside back edge, the commonest frame (SM-R14 measured it). A centred
+through slot crosses the rabbet near the inside end of its run. In the shop the kerf just opens into the rabbet, and the spline is
+trimmed flush to the rabbet's faces with the rest.
+
+- **The rule (through slots only):** in `meets`, a rectangular cut region (`stockChecks`' `regions`) is NOT a fault for a through
+  slot. Every other `meets` term stays: bores, mortises, other slots, dovetail and finger zones, tenon zones, curves, profiles,
+  bands. A stopped slot is judged exactly as now (SM-R14's stops still clear regions).
+- **One fault it still has:** when the regions remove the WHOLE mouth (no mouth area left in wood), there is no slot, so it is a
+  `meets`. The builder states the test (for example, the mouth quad minus the regions' boxes has zero area).
+- **The slot's wood** (`throughSlotPieces(b, s)`, `miterSlots.ts` or beside it): the through prism MINUS every rectangular cut
+  region, split into convex pieces. Each region is an axis-aligned box in part-local coordinates. Prism minus box is the union of
+  `prism ∩ outside(face i) ∩ inside(faces 1..i−1)` over the box's six faces, each convex; repeat per region. This is what the
+  spline half fills (§5.2), what weight subtracts (§6a), and what the section subtracts (as before, the whole prism is fine: the
+  region is air anyway).
+- **Lines:** a through slot's mouth, wall and floor segments are clipped to the kept wood, the box's planes AND minus every region
+  (a segment minus a box is up to two segments), so no line is drawn in the rabbet's air. The kerf's outline on the rabbet's faces
+  (where the spline shows there) is drawn by the spline half's mesh, not by lines (follow-up: the outline as lines, for drawings).
+- **The joint** is unchanged: mouths compared as full quads (both parts are rabbeted alike on a real frame, and the mouth is the
+  slot's position, not its wood). **The blank** (§5.1) is unchanged: it is cut before the rabbet trims it.
+- **Auto Depth** is unchanged (the wall rule reads the thickness faces only).
+
 ## 5. The joint and the spline
 
 `splineJoints` adds one condition: **both slots are through, or neither is** (condition 0). Every other condition is unchanged.
@@ -136,19 +168,19 @@ The trimmed spline is the union of the two prisms, part `a`'s and part `b`'s, in
   directions, so it is `U + sa + sb` in magnitude (measured: `U + 2d` at ratio 1).
 - **width**: `sa.depth + sb.depth`, as now;
 - **short**: the kerf, as now;
-- material part `a`'s, grain across the joint, as now.
+- material: the slots' stored `material` (§6a), else part `a`'s (chunk 1's C4); grain across the joint, as now.
 
 The Splines block row for a through spline says it is trimmed flush. Words to the copy review (draft:
 `N × <long> × <width> × <short>, <material>, grain across the joint, trim flush`). Buying packs the blank as any spline.
-**Weight** is unchanged (chunk 1's C7 holds for a through spline: the slot is not subtracted, the spline not added).
+**Weight**: §6a.
 
 ### 5.2 The spline drawn as wood (viewport only)
 
 `throughSplineHalves(flat)` is a pure helper in `splines.ts`. For every joint pair of two through slots it returns two halves:
-each part's through prism, board-local to that part, keyed by the part's world occurrence, with the spline's material (part
-`a`'s). It draws nothing for a stopped pair, a faulted slot or an unpaired slot (anti-goal).
+each part's through slot pieces (`throughSlotPieces`, §4a; one piece, the prism, when no region crosses it), board-local to that
+part, keyed by the part's world occurrence, with the spline's material (§5.1). It draws nothing for a stopped pair, a faulted slot or an unpaired slot (anti-goal).
 
-`BoardMesh` draws its halves as solid convex meshes (8 vertices each) in the spline material's colour, flat (no grain texture),
+`BoardMesh` draws its halves as solid convex meshes in the spline material's colour, flat (no grain texture),
 inside the part's group. So a half explodes with its part, fades with it in X-ray, hides with it (inv 43) and is clipped by the
 section plane. The part's mesh is not cut (inv 48: bodies stay slot-free). The half therefore coincides with the part's width
 faces where the spline shows, and wins there by a polygon offset toward the camera. Inside the wood the part's own faces hide
@@ -161,6 +193,33 @@ equal `slotPrism`'s, keyed right across assemblies and mirrors).
 **Plans and drawings**: the spline's end shows as the slot outline on the edge (§4 lines). No fill (non-goal). In views drawn
 without hidden lines (the exploded isometric), `miterSlotDrawingSegments` draws only a clean slot's mouth today; a THROUGH slot
 also draws its edges that lie ON the width faces (the u-end walls and the floor's u-end edges), which are visible wood edges (C11).
+
+## 6a. The spline material (G6, fu 770)
+
+- **Stored**: `MiterSlot.material?: MaterialId`, present only when it is not the part's own (absent: chunk 1's behaviour, G5). The
+  planner writes the SAME value on both slots of a pair, or neither. `MITER_SLOT_FIELDS` gains it (present key by name). Mirrors,
+  links and copies carry it as any shared field. Load: an unknown material id DROPS the key (the slot is kept, the spline falls back
+  to part `a`'s material), as a part's unknown material falls back.
+- **The spline's material** (`splineOf`): `sa.material ?? partA.material`. If the two slots disagree (a hand-edited file), part `a`'s
+  slot wins and the joint still forms: the material is never a joint condition.
+- **Custom materials (inv 49)**: `materialUses` counts every slot's `material`, so `pruneMaterials` keeps a custom material used only
+  by splines, and every path that makes a project from another carries it.
+- **The panel**: a `Spline` select in Spline the miters, listing `Same as the part` then every catalog material (built-in and the
+  project's custom ones, `catalogOf(doc)`), the cut list's labels. Any kind is allowed: solid wood, plywood or MDF (plywood
+  splines are common).
+- **Cut list**: the Splines row names the spline's material, as now. Splines of two materials are two rows.
+- **Buying**: a spline material that NO part uses (walnut splines in a maple box) is bought too. Today `purchase.ts` buys splines
+  only inside a material that has a cut-list group (its comment says part `a`'s material "always a material with a group"). It gains
+  a section for spline-only materials, priced as that material's other pieces would be (board foot, sheet or by the piece). This
+  binds chunk 1's anti-goal: no spline missing from Buying.
+- **Weight (inv 63, replaces chunk 1's C7 for joined slots)**: each spline is weighed at its OWN material's density, and the wood its
+  slots remove is taken off each part at the part's density. A joined slot's removed wood is its piece volume: `long·short·depth`
+  for a stopped slot (fault-free, so wholly in wood), and the summed volume of `throughSlotPieces` for a through one (a
+  parallelepiped's volume is its mouth area times depth, before any region). The part's row weighs its wood less its joined slots;
+  the Splines row weighs its splines; the cut list's total is still exactly the sum of its groups and rows. For a same-species
+  spline this moves weight from the part rows to the Splines row and leaves the total the same (to rounding). A spline material
+  with no density makes the total partial and names it (inv 63's rule). An UNJOINED slot is not subtracted (an empty kerf, as
+  today; recorded). Properties' Weight for a selected part follows its row.
 
 ## 6. Spline the miters, Through
 
@@ -180,6 +239,8 @@ also draws its edges that lie ON the width faces (the u-end walls and the floor'
   "raise the stop" diagnosis does not apply (there are no stops). The builder may name the kind generically if naming it is
   awkward.
 
+**The `Spline` material select** (§6a) applies to both Stopped and Through.
+
 Everything else is chunk 1's: one undo entry, links and copies through `writeBackParts`, C14's definition rule, an end that
 already has slots refuses, exploded is a silent no-op (SM-R8). The success note: `Splined N corners with through splines` (draft).
 
@@ -191,7 +252,8 @@ already has slots refuses, exploded is a silent no-op (SM-R8). The success note:
 ## 7. Schema 40
 
 What does a schema-39 build (`f2095c1a`) do with a schema-40 document? Its `validateMiterSlots` drops a slot missing `station`
-or `long`, so every through slot vanishes on load and the next save writes the part without it. The frame reads unsupported
+or `long`, so every through slot vanishes on load and the next save writes the part without it. It also builds a slot from known
+keys only, so a stopped slot's `material` is dropped silently and the spline reverts to the part's species. The frame reads unsupported
 again. That is silent data loss, which the gate exists to stop. **Bump to 40.** The `39 → 40` step adds nothing (absent `through`
 means stopped); only the validator widens. `docs/versioning.md` gets its row ("a build one version back would drop every through
 slot on load and on save"). **Rollback**: `f2095c1a` refuses projects saved at 40; export first. `docs/rounds.md`'s table gets the
@@ -211,12 +273,16 @@ reads: `links.ts`, `shapes.ts`, `treeEdit.ts`, `treeOps.ts`, `frames.ts`, `docum
 
 **Inv 68** gains, in full in `docs/invariants.md` and condensed in CLAUDE.md: a THROUGH slot (schema 40) stores no station or long
 and runs the whole face out through both width faces (`slotPrism` the ONE reader); a floor corner ON a width face is its ONE
-exemption from zero skin; it pairs only with a through slot; its spline is drawn as wood (`throughSplineHalves`), and the blank is
-the union's extent.
+exemption from zero skin, and a rectangular cut region its ONE exemption from `meets` (its wood `throughSlotPieces`); it pairs only
+with a through slot; its spline is drawn as wood (`throughSplineHalves`), and the blank is the union's extent, rounded UP. A slot may
+carry a spline `material` (both slots of a pair or neither; never a joint condition). Inv 63 gains: a JOINED slot's wood comes off
+its part, and its spline is weighed at its own material's density. Inv 49 gains: `materialUses` counts slot materials.
 
 ## 9. Follow-ups to file
 
-- A through slot opening into a rabbet, chamfer, profile or band (the rabbeted picture frame).
+- A through slot running into a chamfer, bevel, edge profile or band (a frame with a moulded or chamfered edge).
+- The kerf's outline on a rabbet's faces as drawn lines (for the Plans sheet), §4a.
+- A glue clearance; changing a spline's material in place; weighing an unjoined slot as removed wood.
 - The spline as a fill in section caps and on the Plans sheet.
 - Converting a slot between stopped and through in Properties (today: Remove, then Spline again).
 - The copy review of this round's strings.
@@ -232,11 +298,17 @@ the union's extent.
 - **C4, the spline drawn per half in each part's group.** It explodes with its parts, so an exploded view shows the spline split
   at the joint line. The alternative (one solid with part `a`) needs a joint-level mesh outside every part's group. If the split
   looks wrong by eye, that is a follow-up.
-- **C5, part `a`'s material, flat colour.** A same-species through spline reads only by its outline and shade. Most through splines
-  are a contrasting species, which is fu 770 (a material field, the spline weighed at its own density with the slot subtracted).
-  If the user wants contrast now, fu 770 joins this round and grows it by its weight rule.
-- **C6, conservative refusals.** A through slot into a rabbet, chamfer, profile, band or bore is refused. Correct where the slot
-  would cut a feature off; overly strict for a rabbet the slot merely opens into.
+- **C5, the spline material on the slots, flat colour.** The user ruled the material in. Storing it on both slots (not on a joint
+  record, which does not exist: the joint is recognised, never stored) keeps the joint derived. The viewport draws the half in the
+  material's flat colour; the shade is judged by eye.
+- **C6, rectangular cuts only.** The user ruled the rabbeted frame in. Rectangular regions are axis-aligned boxes, so the slot's
+  wood stays a union of convex pieces. A chamfer or profile on a frame's edge is still refused; that is the next frame case to
+  bite, filed as a follow-up.
+- **C13, weight subtracts joined slots** (replaces chunk 1's C7 for joined slots). A spline of another species makes C7's
+  "unchanged" wrong, so the slot's wood comes off the part and the spline is weighed at its own density. The same rule for a
+  same-species spline, so there is ONE rule: the part rows of an already-splined project weigh a little less and the Splines rows
+  gain that weight; the total is unchanged.
+- **C14, a spline-only material is bought.** Without it, walnut splines in a maple box would print in the cut list and go unbought.
 - **C7, Count 1 for through.** Two through slots on one face are two parallel kerfs (a double spline). That is rare and is a
   follow-up.
 - **C8, schema 40.** Rolling back past it strands every project saved since; export first.
@@ -263,12 +335,17 @@ the union's extent.
   - `splineJoints` with condition 0 mutated; `splineOf`'s through blank on a case (W), frame 45° (`U + depth`, up to the grid)
     and scarf (opposite shears) corner, and four identical frame corners giving ONE Splines row;
   - `splinePlan` with `through`: the assertion, both new refusals, one undo entry, a definition and a linked pair;
-  - `throughSplineHalves`;
+  - `throughSplineHalves`; `throughSlotPieces` on the rabbeted frame (piece volumes summing to the prism's minus the overlap);
+  - `miterSlotFaults` for a through slot across a rabbet: no `meets`; the regions removing the whole mouth: `meets`; a stopped slot
+    across the same rabbet: still `meets` (mutated both ways);
+  - the spline material: load (unknown id drops the key), `pruneMaterials` keeping a spline-only custom material, the Splines row,
+    Buying of a spline-only material (board foot, sheet, by the piece), weight (part less slots, spline at its density; the total
+    equal for same species; a density-less spline material named), the planner writing both slots or neither;
   - the upright mitered frame and a mitered box, through-splined, check clean;
   - the cut list's Splines row and Buying;
   - the v39 → v40 migration and the refusal of 41.
 - **Browser** (the user's Chrome, dev server `localhost:5199`):
-  - a mitered box and a picture frame (no rabbet), each through-splined in one action;
+  - a mitered box with walnut splines, and a RABBETED picture frame, each through-splined in one action;
   - the spline showing as wood at the edges, in X-ray and exploded; in section, the half clipped by the plane and the cap's void
     (C12: the cap fill is a follow-up, so the cut face reads as a kerf, not wood);
   - the Plans sheet and the cut list;
