@@ -64,6 +64,9 @@ describe('miterKeyLines (spec §5)', () => {
     expect(miterKeyInStock(b, OFF)).toBe(false);
     const lines = miterKeyLines(b, OFF, false);
     expect(lines.length).toBeGreaterThan(0);
+    // Fewer than the 9 a clean kerf draws: the segments wholly past the width face are dropped, not clipped to a point.
+    expect(lines.length).toBeLessThan(miterKeyLines(b, OFF, true).length);
+    expect(miterKeyLines(b, OFF, true)).toHaveLength(9);
     for (const [A, E] of lines) { expect(inStock(b, A)).toBe(true); expect(inStock(b, E)).toBe(true); }
     // The unclipped prism has points past the width face.
     const raw = miterKeyLines(b, OFF, true).flat();
@@ -108,9 +111,26 @@ describe('drawings (spec §5, inv 47)', () => {
   it('drawView carries the kerf\'s lines tagged `side:key:k1`, and a key-free part carries none', () => {
     const toward: [number, number, number] = [1, 0, 0];
     const view: View = { toward, right: [0, 0, 1], up: [0, 1, 0], title: 'End', rightName: '', upName: '' };
-    const d = drawView([keyed()], view);
-    const tagged = [...d.visible, ...d.hidden].filter((s) => s.feature === 'side:key:k1');
-    expect(tagged.length).toBeGreaterThan(0);
+    const b = keyed();
+    const d = drawView([b], view);
+    const mine = (s: { feature?: string }) => s.feature === 'side:key:k1';
+    // From the mitered end (+x; right = z = width, up = y = thickness) the miter face is in view and the outside face is not:
+    // the miter-face lines (each triangle's P–Q side, the corner edge P–P and the bottom Q–Q) are VISIBLE; the lines through
+    // the wood behind it (each triangle's Q–S side and the outside-face bottom S–S) are HIDDEN. Each split pinned as a set.
+    const p = keyPrism(b, KEY)!;
+    const [Pn, Qn, Sn] = p.near;
+    const [Pf, Qf, Sf] = p.far;
+    const flat = (q: readonly number[]) => [q[1]!, q[2]!];   // part-local (length, width, thickness) -> (right, up)
+    const same = (got: { a: readonly number[]; b: readonly number[] }[], want: [readonly number[], readonly number[]][]) => {
+      expect(got).toHaveLength(want.length);
+      const near = (x: readonly number[], y: readonly number[]) => close(x, y, 1e-5);
+      for (const [A, E] of want) {
+        const [a, e] = [flat(A), flat(E)];
+        expect(got.some((g) => (near(g.a, a) && near(g.b, e)) || (near(g.a, e) && near(g.b, a))), JSON.stringify([a, e])).toBe(true);
+      }
+    };
+    same(d.visible.filter(mine), [[Pn, Qn], [Pf, Qf], [Pn, Pf], [Qn, Qf]]);
+    same(d.hidden.filter(mine), [[Qn, Sn], [Qf, Sf], [Sn, Sf]]);
     const plain = drawView([mitered()], view);
     expect([...plain.visible, ...plain.hidden].some((s) => s.feature?.includes(':key:'))).toBe(false);
   });
