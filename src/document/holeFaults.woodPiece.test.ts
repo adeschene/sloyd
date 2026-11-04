@@ -220,6 +220,29 @@ describe('off-flat on the wood piece (spec §4)', () => {
   });
 });
 
+describe('into a curve on the wood piece (spec §4)', () => {
+  // Curves through the thickness, (u, v) = (length, width), both from min: a waste rectangle of lines. The planned dowel at
+  // u = 0.6U: P's box is x ∈ [10.058, 10.588], width [1.058, 1.588] (E: x = 12 − w, width (u ± r)/√2; D: E's centre moved
+  // 0.5/√2 down both, ± r/√2); the AIR run's box runs from the stored mouth (x 12, width 3.0) to E.
+  const rect = (x0: number, x1: number, w0: number, w1: number) => ({
+    id: 'k', through: 'thickness' as const, uFrom: 'min' as const, vFrom: 'min' as const, start: [x0, w0] as [number, number],
+    segments: [{ type: 'line' as const, to: [x1, w0] as [number, number] }, { type: 'line' as const, to: [x1, w1] as [number, number] },
+      { type: 'line' as const, to: [x0, w1] as [number, number] }, { type: 'line' as const, to: [x0, w0] as [number, number] }],
+  });
+  const r = squareToMiterRow(FRAME(), 'max', at(0.6 * 2.5 * R2), 2 * R, 0.5);
+
+  it('a curve\'s waste only the AIR run\'s box reaches (x [11.5, 12], width [2.2, 2.5]) is clean', () => {
+    // P's box: width ≤ 1.588 < 2.2. The air run's axis passes x 11.5–12 at width 2.5–3.0, so its box covers the corner.
+    const b: Board = { ...FRAME(), curves: [rect(11.5, 12, 2.2, 2.5)] };
+    expect(faults(b, r)).toEqual([]);
+  });
+
+  it('a curve\'s waste P reaches (D\'s centre x 10.146, width 1.146 inside x [10, 10.3], width [1, 1.15]) is breaks-out on the curve', () => {
+    const b: Board = { ...FRAME(), curves: [rect(10, 10.3, 1, 1.15)] };
+    expect(faults(b, r)).toEqual([{ index: 0, kind: 'breaks-out', curve: { id: 'k', kind: null } }]);
+  });
+});
+
 describe('meets-hole on the wood piece (spec §4)', () => {
   it('two dowels whose wood pieces meet (parallel, square to the face, axes 0.2 apart < 2r) are faulted', () => {
     const b = FRAME();
