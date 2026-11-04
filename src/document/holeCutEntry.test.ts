@@ -109,11 +109,12 @@ describe('cutEntry: a bore through an end cut face (aprons spec §3.4)', () => {
     expect(kinds(b, deep)).toEqual(['0:off-flat']);
   });
 
-  it('a tilted bore through the same miter: no entry (out of scope), off-flat', () => {
+  it('a tilted bore through the same miter now enters (dowelled miters spec §3.1; the ruled change, §8)', () => {
+    // Out of scope (null, off-flat) before the dowelled miters round; its tilted branch is `holeFaults.tiltedEntry.test.ts`'s,
+    // and its fault rules on the wood piece are spec §4's.
     const b = part([MITER]);
     const r = bore({ depth: RUN + 1, tiltAlong: 0.1 });
-    expect(cutEntry(withRow(b, r), hole(b, r))).toBeNull();
-    expect(kinds(b, r)).toEqual(['0:off-flat']);
+    expect(cutEntry(withRow(b, r), hole(b, r))?.cut).toBe('m');
   });
 
   it('a miter AND a bevel both reached: no entry', () => {

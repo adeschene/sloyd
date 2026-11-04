@@ -169,15 +169,15 @@ export function stockChecks(board: Board): StockChecks {
 export interface CutEntry { cut: string; n: V3; d: number; run: number }
 
 /**
- * The entry, or null. Non-null exactly when `h` is square, headless and blind on the `length` face, exactly ONE angle
+ * The entry, or null. A SQUARE bore: non-null exactly when `h` is headless and blind on the `length` face, exactly ONE angle
  * cut's removed side is reached by the bore (`squareReaches`, the very test `offFlat` faults on, counted over cuts of ANY
  * kind, so a reached bevel or chamfer beside the miter disqualifies it), that cut is an end miter at the bore's own end
  * (`kind 'miter'`, `face 'length'`, `from` the bore's `from`), and EVERY generator line crosses its plane strictly inside
  * `(0, depth)`. Closed form: along the axis `n·x + d` is `f0 + dir·n_a·t` (f0 at the mouth centre), so the axis crosses at
  * `run = −f0 / (dir·n_a)` and a generator `w` off it (`|w| ≤ r`, in-plane) at `run − n·w / (dir·n_a)`: over the mouth
  * disc `run ± r·hypot(n_u, n_v) / (dir·n_a)`, both in `(HOLE_EPS, depth − HOLE_EPS)`. `dir·n_a > 0` (the waste at the
- * mouth, the wood below it) is required. No flag: the shape is recognised from the stored row and cut. A tilted bore is
- * out of scope (null): it stays off-flat. ONLY a SINGLE-HOLE row's bore enters (controller ruling, Task 1 review): a row's
+ * mouth, the wood below it) is required. No flag: the shape is recognised from the stored row and cut. A TILTED bore takes
+ * its own branch (`tiltedEntryOf`, dowelled miters spec §3.1; the square path above is untouched). ONLY a SINGLE-HOLE row's bore enters (controller ruling, Task 1 review): a row's
  * holes share one stored depth but their runs through the waste differ, so no one depth from the cut face is true of a
  * row of several; such a row stays off-flat exactly as before. The row is looked up on `board` by the hole's `row` id
  * (`singleRow`); a hole whose row is not on the board never enters.
@@ -186,11 +186,13 @@ export function cutEntry(board: Board, h: Hole): CutEntry | null {
   if (!entryCandidate(h) || board.angleCuts.length === 0) return null;
   return entryOf(stockChecks(board), h, singleRow(board, h));
 }
-const entryCandidate = (h: Hole) => !tiltedHole(h) && !h.head && !h.through && h.axis === 'length';
+/** Headless and blind on the `length` face, square or tilted (a tilted one takes `tiltedEntryOf`). */
+const entryCandidate = (h: Hole) => !h.head && !h.through && h.axis === 'length';
 /** The hole's row is on the board and has one hole. */
 const singleRow = (board: Pick<Board, 'holes'>, h: Hole) => board.holes.find((r) => r.id === h.row)?.count === 1;
 function entryOf({ planes }: StockChecks, h: Hole, single: boolean): CutEntry | null {
   if (!single || !entryCandidate(h)) return null;
+  if (tiltedHole(h)) return tiltedEntryOf(planes, h);
   const reached = planes.filter((p) => squareReaches(p, h));
   if (reached.length !== 1) return null;
   const p = reached[0]!;
@@ -202,6 +204,35 @@ function entryOf({ planes }: StockChecks, h: Hole, single: boolean): CutEntry | 
   const run = -f0 / na;
   const spread = (h.radius * Math.hypot(p.n[u]!, p.n[v]!)) / na;
   if (!(run - spread > HOLE_EPS && run + spread < h.depth - HOLE_EPS)) return null;
+  return { cut: p.cut.id, n: [p.n[0], p.n[1], p.n[2]], d: p.d, run };
+}
+
+/**
+ * A TILTED bore entering through its end's miter (dowelled miters spec §3.1, C10): its own recogniser, never the square
+ * branch's "exactly one plane reached" count — a tilted bore's stored mouth often overhangs into air past an edge, where a
+ * chamfer or bevel would be "reached" by the air run alone. So:
+ * - the entered cut is THE end cut at the bore's own end: the one angle cut on the `length` face at `from`, a `miter`
+ *   (`endCutOf`'s rule, over the kept half-spaces); any other plane is no reason to refuse entry (the fault rules judge it);
+ * - into the wood: `n·bit > HOLE_EPS`, `bit` unnormalised (face component ±1, so a parameter along it is AXIAL);
+ * - along the axis `n·x + d = f0 + t·(n·bit)`: the axis crosses at `run = −f0 / (n·bit)` (axial), and a generator offset
+ *   `w ⟂ b̂`, `|w| ≤ r`, at `run − n·w / (n·bit)`, so over the disc at `run ± r·‖n − (n·b̂)·b̂‖ / (n·bit)`; both strictly inside
+ *   `(HOLE_EPS, reach − HOLE_EPS)`, `reach` the axial reach. The NORM form, never `r·√(1 − (n·b̂)²)`: a dowel square to the
+ *   miter face has `n·b̂` = 0.9999999999999999 in floats, and the root form's 1.3e-9 spread is above HOLE_EPS.
+ */
+function tiltedEntryOf(planes: StockPlane[], h: Hole): CutEntry | null {
+  const from: CutFrom = h.dir === 1 ? 'min' : 'max';
+  const atEnd = planes.filter((p) => p.cut.face === 'length' && p.cut.from === from);
+  if (atEnd.length !== 1 || atEnd[0]!.cut.kind !== 'miter') return null;
+  const p = atEnd[0]!;
+  const nb = p.n[0] * h.bit[0] + p.n[1] * h.bit[1] + p.n[2] * h.bit[2];
+  if (!(nb > HOLE_EPS)) return null;
+  // n − (n·b̂)·b̂ with b̂ = bit/L: n − (n·bit)·bit/L².
+  const L2 = h.bit[0] ** 2 + h.bit[1] ** 2 + h.bit[2] ** 2;
+  const g = [0, 1, 2].map((i) => p.n[i]! - (nb * h.bit[i]!) / L2);
+  const spread = (h.radius * Math.hypot(g[0]!, g[1]!, g[2]!)) / nb;
+  const f0 = p.n[0] * h.centre[0] + p.n[1] * h.centre[1] + p.n[2] * h.centre[2] + p.d;
+  const run = -f0 / nb;
+  if (!(run - spread > HOLE_EPS && run + spread < h.reach - HOLE_EPS)) return null;
   return { cut: p.cut.id, n: [p.n[0], p.n[1], p.n[2]], d: p.d, run };
 }
 
@@ -331,7 +362,8 @@ function squareReaches(p: StockPlane, h: Hole): boolean {
     return p.n[0] * c[0]! + p.n[1] * c[1]! + p.n[2] * c[2]! + p.d - h.radius * perp < -HOLE_EPS;
   });
 }
-/** `skip`: the id of the cut the bore enters through (`cutEntry`), whose waste run is air. Only a square bore enters. */
+/** `skip`: the id of the cut the bore enters through (`cutEntry`), whose waste run is air. A tilted bore's off-flat
+ *  (`tiltedOffFlat`) takes no `skip`. */
 function pieceOffFlat({ regions, planes }: StockChecks, h: Hole, skip?: string): boolean {
   if (tiltedHole(h)) return tiltedOffFlat({ regions, planes }, h);
   const [u, v] = inPlane(h);
