@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
@@ -170,5 +171,48 @@ describe('a KEPT slot fault is NOTED (spec §4, fu 787) on Properties\' slot lis
       'Top\'s spline slot 3 of 3 in the miter at the length min end breaks out of the part.',
     ]);
     expect(new Set(out.map(problemKey)).size).toBe(out.length);
+  });
+});
+
+describe('Slots and Spline selects (through splines Task 9)', () => {
+  const spy = () => { const fn = vi.fn(() => ({ corners: 4, perCorner: 1 })); act(() => useStore.setState({ splineMiters: fn })); return fn; };
+  it('Through hides Count, both Stop fields and the stops note; Kerf and Depth stay', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    await user.selectOptions(screen.getByLabelText('Slots'), 'Through');
+    for (const l of ['Count', 'Stop at the long point', 'Stop at the other end']) expect(screen.queryByLabelText(l)).toBeNull();
+    expect(screen.queryByText('On a case miter, the first stop is at the lower end.')).toBeNull();
+    expect(screen.getByLabelText('Kerf')).toBeTruthy();
+    expect(screen.getByLabelText('Depth')).toBeTruthy();
+    await user.selectOptions(screen.getByLabelText('Slots'), 'Stopped');
+    expect(screen.getByLabelText('Count')).toBeTruthy();
+  });
+  it('Through and Walnut submit through: true, material: walnut', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    const fn = spy();
+    await user.selectOptions(screen.getByLabelText('Slots'), 'Through');
+    await user.selectOptions(screen.getByLabelText('Spline'), 'Walnut');
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(FRAME, expect.objectContaining({ through: true, material: 'walnut' }));
+    expect(screen.getByText('Splined 4 corners with through splines')).toBeTruthy();
+  });
+  it('the default submits through: false, material: null; the select lists Same as the part first', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    const fn = spy();
+    const opts = Array.from((screen.getByLabelText('Spline') as HTMLSelectElement).options).map((o) => o.text);
+    expect(opts[0]).toBe('Same as the part');
+    expect(opts).toContain('Walnut');
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(FRAME, expect.objectContaining({ through: false, material: null }));
+  });
+  it('a through slot with a picked material reads in the Properties list', () => {
+    const doc = frame();
+    doc.boards = doc.boards.map((b) => (b.id !== 'L' ? b : { ...b, miterSlots: [{ id: 'q', end: 'min', through: true, insetFrom: 'min', inset: 0.3125, short: 0.125, depth: 0.375, material: 'walnut' }] }));
+    s().replaceDocument(doc);
+    s().selectBoard('L');
+    render(<Properties />);
+    expect(screen.getByText('Through slot 1/8", 3/8" deep, Walnut spline')).toBeTruthy();
   });
 });

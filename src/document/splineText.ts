@@ -1,9 +1,9 @@
 import type { BandType, Board, MiterSlot } from './types';
-import { miterSlotsOf, stoppedRun, type MiterSlotFault } from './miterSlots';
+import { isThroughSlot, miterSlotsOf, stoppedRun, type MiterSlotFault } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { endWord } from './holeText';
 import { checked } from './rectTenonText';
-import { formatLength, type Units } from '../units/length';
+import { ceilToTick, formatLength, type Units } from '../units/length';
 
 /**
  * The words for splined miters (splined miters spec §4, §7): THE one home (invariant 19) of the slot's fault copy and, later,
@@ -37,20 +37,37 @@ const FAULT_PHRASE: Record<MiterSlotFault, string> = {
  *  types) is NOTED as `mortiseLine` notes one: ` — check: <phrase>` (fu 787); a fault-free slot's line is unchanged. */
 export function miterSlotLine(b: Board, s: MiterSlot, units: Units, bandTypes?: readonly BandType[]): string {
   const f = (n: number) => formatLength(n, units);
-  // TODO(through-splines Task 9): a through slot's words.
-  const base = `Spline slot ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep, in the miter at the length ${s.end} ${endWord('length')}`;
+  // A through slot (through splines spec §6): no run, the part named as its bench line reads (`Through spline slot ...`).
+  const base = isThroughSlot(s)
+    ? `Through spline slot ${f(s.short)}, ${f(s.depth)} deep, in the miter at ${b.name}'s length ${s.end} ${endWord('length')}`
+    : `Spline slot ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep, in the miter at the length ${s.end} ${endWord('length')}`;
   return checked(base, miterSlotFaults(b, s, bandTypes).map((x) => FAULT_PHRASE[x]));
+}
+
+/** One slot as the single-part Properties list reads it (through splines spec §6): a stopped slot is `miterSlotLine` (its `—
+ *  check:` too), a through one `Through slot <kerf>, <depth> deep`; a PICKED spline material is named, `, <material> spline`
+ *  (`material` is its catalog label, undefined for none). A kept fault is noted as `miterSlotLine` notes one. */
+export function miterSlotPropertiesLine(b: Board, s: MiterSlot, units: Units, bandTypes: readonly BandType[] | undefined, material: string | undefined): string {
+  const f = (n: number) => formatLength(n, units);
+  const named = material === undefined ? '' : `, ${material} spline`;
+  if (!isThroughSlot(s)) {
+    const line = miterSlotLine(b, s, units, bandTypes);
+    if (named === '') return line;
+    const i = line.indexOf(' — check: ');
+    return i < 0 ? line + named : line.slice(0, i) + named + line.slice(i);
+  }
+  return checked(`Through slot ${f(s.short)}, ${f(s.depth)} deep${named}`, miterSlotFaults(b, s, bandTypes).map((x) => FAULT_PHRASE[x]));
 }
 
 /** A KEPT slot fault as the checks list it (`slot-fault`, spec §9: one per slot and fault kind, as `hole-fault`), the slot named
  *  by its end and, when that end has more than one slot, its place among them in stored order (fu 779: `problemKey` keys a
  *  slot-fault by message, so two slots at one end faulted alike must not read the same): `<name>'s spline slot[ <k> of <n>]
  *  in the miter at the length <end> end <phrase>.` `b` is the part the slot is stored on. No length is printed. */
-export function slotFaultNote(name: string, b: Pick<Board, 'miterSlots'>, s: Pick<MiterSlot, 'id' | 'end'>, f: MiterSlotFault): string {
+export function slotFaultNote(name: string, b: Pick<Board, 'miterSlots'>, s: Pick<MiterSlot, 'id' | 'end' | 'through'>, f: MiterSlotFault): string {
   const atEnd = miterSlotsOf(b).filter((o) => o.end === s.end);
   const k = atEnd.findIndex((o) => o.id === s.id);
   const which = atEnd.length > 1 && k >= 0 ? ` ${k + 1} of ${atEnd.length}` : '';
-  return `${name}'s spline slot${which} in the miter at the length ${s.end} ${endWord('length')} ${FAULT_PHRASE[f]}.`;
+  return `${name}'s ${isThroughSlot(s) ? 'through spline slot' : 'spline slot'}${which} in the miter at the length ${s.end} ${endWord('length')} ${FAULT_PHRASE[f]}.`;
 }
 
 /*
@@ -156,6 +173,11 @@ export const SPLINE_FIELD_KERF = 'Kerf';
 export const SPLINE_FIELD_DEPTH = 'Depth';
 export const SPLINE_FIELD_STOP_FIRST = 'Stop at the long point';
 export const SPLINE_FIELD_STOP_SECOND = 'Stop at the other end';
+export const SPLINE_FIELD_SLOTS = 'Slots';
+export const SPLINE_SLOTS_STOPPED = 'Stopped';
+export const SPLINE_SLOTS_THROUGH = 'Through';
+export const SPLINE_FIELD_MATERIAL = 'Spline';
+export const SPLINE_MATERIAL_SAME = 'Same as the part';
 export const SPLINE_PLACEHOLDER = 'Auto';
 export const SPLINE_STOPS_NOTE = 'On a case miter, the first stop is at the lower end.';
 export const SPLINE_PARSE_LENGTH = 'Enter a length more than zero.';
@@ -175,7 +197,9 @@ export const SPLINES_HEADING = 'Splines';
  *  spline's row (through splines spec §5.1) adds `, trim flush`: its `long` is a blank, rounded up. Copy draft, copy review owed. */
 export function splineRowLine(qty: number, s: { long: number; width: number; short: number; through?: boolean }, material: string, units: Units): string {
   const f = (n: number) => formatLength(n, units);
-  return `${qty} × ${f(s.long)} × ${f(s.width)} × ${f(s.short)}, ${material}, grain across the joint${s.through ? ', trim flush' : ''}`;
+  // C9: a blank must never read short, so a through spline's `long` prints rounded UP at the display precision.
+  const long = s.through ? ceilToTick(s.long, units) : s.long;
+  return `${qty} × ${f(long)} × ${f(s.width)} × ${f(s.short)}, ${material}, grain across the joint${s.through ? ', trim flush' : ''}`;
 }
 
 /** A spline piece's name in Buying (its planing note, a board layout's key), shared by every piece of Splines row `n` so the
@@ -194,6 +218,6 @@ export const splineStockLabel = (material: string, thickness: number, units: Uni
  *  <kerf>, <depth> deep` — no end words, so a corner's two parts print one string and share a letter. */
 export function miterSlotKeyText(s: MiterSlot, units: Units): string {
   const f = (n: number) => formatLength(n, units);
-  // TODO(through-splines Task 9): a through slot's words.
+  if (isThroughSlot(s)) return `Through spline slot ${f(s.short)}, ${f(s.depth)} deep`;
   return `Spline slot ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep`;
 }

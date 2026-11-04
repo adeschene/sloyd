@@ -1,12 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-
-// TODO(through-splines Task 9): `miterSlotLine` (a part row's setup line) has no through words yet and throws on a through slot,
-// so the cut list cannot be built for one. Until Task 9 writes them, a through slot's setup line is stubbed HERE only; a stopped
-// slot's goes to the real function (the tests below that read it are unchanged). Task 9 deletes this mock.
-vi.mock('./splineText', async (orig) => {
-  const real = await orig<typeof import('./splineText')>();
-  return { ...real, miterSlotLine: (...a: Parameters<typeof real.miterSlotLine>) => (a[1].through ? 'through slot (Task 9)' : real.miterSlotLine(...a)) };
-});
+import { describe, expect, it } from 'vitest';
 import { buildCutList, createDocument, selectionWeight, weightOf } from './document';
 import type { Board, MiterSlot, SloydDocument } from './document';
 import { BOX, FRAME, boxParts, frameParts } from './splineFixtures';
