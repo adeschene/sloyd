@@ -4,7 +4,7 @@ import { miterKeyFaults } from './miterKeyFaults';
 import { checked } from './rectTenonText';
 import { formatLength, type Units } from '../units/length';
 import { endWord } from './holeText';
-import { cap, endMiter } from './splineText';
+import { cap, endMiter, splineAlready } from './splineText';
 
 /**
  * The words for keyed miters (keyed miters spec §4, §6, §7): THE one home (invariant 19) of the kerf's fault copy and, later,
@@ -67,3 +67,64 @@ export function miterKeyKeyText(k: MiterKey, units: Units): string {
   const f = (n: number) => formatLength(n, units);
   return `Miter key ${f(k.kerf)}, ${f(k.depth)} deep`;
 }
+
+/*
+ * ---- Key the miters: the planner's sentences (spec §7.1, §7.3; inv 41's style, one sentence per part). Copy draft, copy
+ *      review owed. The planner (`keyedMiters.ts` `keyPlan`) is numbers-only and returns these. ----
+ */
+
+/** No two selected parts' end miters meet. */
+export const KEY_NO_CORNER = 'Select two or more parts whose end miters meet.';
+/** A typed Count that is not a whole number in 1..8 (spec §7.2). */
+export const KEY_COUNT = 'Count is a whole number from 1 to 8.';
+/** A typed kerf or depth that is not a number more than zero. */
+export const KEY_SIZE_POSITIVE = 'Kerf and depth need to be more than zero.';
+/** A picked key material that is not in the project's catalog (spec §7.3): a guard, unreachable from the panel. */
+export const KEY_MATERIAL_UNKNOWN = 'The key material is not in this project — pick another.';
+
+/** A leaning part (spec §7.3). */
+export const keyLeaning = (name: string) => `${name} leans — clear the lean before keying its miters.`;
+/** A compound end miter (spec §7.3). */
+export const keyCompound = (name: string, end: 'min' | 'max') => `${cap(endMiter(name, end))} is compound — a key needs a single miter.`;
+/** An offset end miter: its line runs to neither corner of the end (spec §7.3). */
+export const keyOffset = (name: string, end: 'min' | 'max') => `${cap(endMiter(name, end))} doesn't run to a corner of the end — a key needs a plain miter.`;
+/** Two meeting miters cut at different angles (spec §7.3). */
+export const keyRatios = (a: string, b: string) => `${a} and ${b} are mitered at different angles — a key needs a matching pair.`;
+/** An end whose miter plane meets two other parts' (spec §7.1). */
+export const keyTwoParts = (name: string, end: 'min' | 'max') => `${cap(endMiter(name, end))} meets two parts — select only the pair to key.`;
+/** A collinear scarf: the two corner edges do not coincide, so there is no outside corner (spec §7.1, draft verbatim). */
+export const keyScarf = (a: string, b: string) => `${a} and ${b} meet in a straight line, so there's no outside corner to key.`;
+/** An end that already has slots (spec §7.3: keys and splines on one miter are a non-goal, C8); the spline planner's sentence,
+ *  which is the spec's draft. */
+export const keyAlreadySplined = splineAlready;
+/** `N` keys not fitting the corner's edge run: `L < 2N·kerf` (C13, draft verbatim). */
+export const keyTooShort = (a: string, b: string) => `The corner between ${a} and ${b} is too short for this many keys.`;
+/** A rectangular cut on the part that sits at the corner's edge where a kerf goes, so Auto depth has no room (SM-R14's rule
+ *  turned to depth). New copy (not drafted in the spec). */
+export const keyCutInTheWay = (name: string) => `A cut in ${name} sits where the key kerfs would go — move or remove the cut, or type a depth.`;
+
+/** A planned kerf the decider faults (spec §7.3: named by kind, in the decider's order; `meets` is the spec's draft). */
+export function keyFault(name: string, end: 'min' | 'max', f: MiterKeyFault): string {
+  const at = `The key kerf in ${endMiter(name, end)}`;
+  switch (f) {
+    case 'size': return `${at} would have no depth — the stock is too thin for it.`;
+    case 'no-miter': return `${at} would have no miter face to sit in.`;
+    case 'off-face': return `${at} would run off its miter face — make it shallower or use fewer keys.`;
+    case 'breaks-out': return `${at} would break out of the part — make it shallower.`;
+    case 'meets': return `${at} would run into another cut, hole or joint.`;
+  }
+}
+
+/** A corner across a definition's boundary (C14). */
+export const keyOutsideDefinition = (name: string, definition: string) =>
+  `${name}'s partner is outside ${definition}, so ${definition}'s other copies would get a kerf with no key — key the copies together or make this one unique.`;
+/** A Shape (or a stored part placed twice) whose corners would give it different kerfs (spec §7.3). */
+export const keyLinkedDisagree = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, but their corners would give them different key kerfs — unlink them first.`;
+/** The write would split a link: a linked user with no corner here (inv 61's link post-condition, reused). */
+export const keyLinkSplit = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, and not all of them would get the same key kerfs — select every one's corners or unlink first.`;
+
+/** The success note (spec §7.3, draft): `Keyed N corners, M keys each`. */
+export const keyedNote = (corners: number, perCorner: number) =>
+  `Keyed ${corners} ${corners === 1 ? 'corner' : 'corners'}, ${perCorner} ${perCorner === 1 ? 'key' : 'keys'} each`;

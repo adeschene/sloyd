@@ -466,12 +466,14 @@ src/
 │   │                     `throughShear`s, never world corners, rounded UP to the grid; `throughSplineSpan` the unrounded number, for its test),
 │   │                     throughSplineHalves (through pairs only: each part's `throughSlotPieces`, board-local, by flat id, the spline's material),
 │   │                     splineFills (pairs whose `sa` stores a material only: each joined slot's filled volume, for weight), miterCorners
-│   │                     (THE corner finder: refusals in order; MiterCorner.first, the PHYSICAL stops[0] end), SplineFields, splinePlan (THE planner, pure:
+│   │                     (THE corner finder: refusals in order; MiterCorner.first, the PHYSICAL stops[0] end; its candidate test is cornerCandidates, shared
+│   │                     with keyedMiters' keyCorners, each planner's words a CornerWords), SplineFields, splinePlan (THE planner, pure:
 │   │                     fields, corners, already-slotted, Auto depth then stops (stock faces, angle cuts and rect cut regions: regionNeed, SM-R14) then `long`
 │   │                     snapped DOWN to the lattice, the decider (a `meets` localised to a run end by halves: splineMeetsAt); THROUGH: whole equal faces
 │   │                     (splineThroughLengths), one slot per side, no stops, a `meets` named by kind (splineThroughMeets); `material` on both slots or
 │   │                     neither, a catalog id (SPLINE_MATERIAL_UNKNOWN); storage-target agreement
-│   │                     at 1e-9, C14, the link post-condition, then the recogniser ASSERTION), applySplines (writeBackParts, keepWorld); splines.plan /
+│   │                     at 1e-9, C14, the link post-condition, then the recogniser ASSERTION; those three and the write are the shared oneTargetPerGroup,
+│   │                     outsideDefinition, linkSplit, writePlanned, which keyPlan reuses), applySplines (writePlanned: writeBackParts, keepWorld); splines.plan /
 │   │                     .joints tests, store.splines.test.ts
 │   ├── splineText.ts     THE splined-miter words (→ units): slotFaultSentence (the edit refusal), miterSlotLine(b, s, units, bandTypes) (the bench line:
 │   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), miterSlotPropertiesLine (Properties' Miter slots list: a through slot `Through slot <kerf>, <depth> deep`, a picked material named, `— check:` as miterSlotLine), slotFaultNote
