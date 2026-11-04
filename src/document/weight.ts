@@ -70,7 +70,9 @@ export type SplineFills = ReadonlyMap<string, readonly SplineFill[]>;
 /**
  * The change a part's spline fills make to its weight (through splines spec §6a, C13): per fill, `pounds(volume, ρ_spline) −
  * pounds(volume, ρ_part)`, the filled wood weighed as the spline's material instead of the part's. A fill whose material has no
- * density (or a part whose own has none) adds nothing and its spline material is `missing`. No fills: `{ delta: 0, missing: [] }`.
+ * density SUBTRACTS `pounds(volume, ρ_part)` (its wood is removed from the part, never weighed as the part's: the ruling) and
+ * names its spline material in `missing`. A part whose own material has no density takes no delta from any fill (the part is
+ * unweighed already). No fills: `{ delta: 0, missing: [] }`.
  */
 export function fillDelta(part: Board, fills: SplineFills | undefined, catalog: MaterialCatalog): { delta: number; missing: string[] } {
   const own = catalog.get(part.material)?.density;

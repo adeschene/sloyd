@@ -30,8 +30,8 @@ export function isThroughSlot(s: Pick<MiterSlot, 'through'>): boolean {
   return s.through === true;
 }
 
-/** A STOPPED slot's run along u, for a reader not yet taught the through form. THROWS on a through slot: every such caller is a
- *  `TODO(through-splines Task N)` that the owning task replaces (Task 11 greps that none is left). */
+/** A STOPPED slot's run along u, the narrowing helper. THROWS on a through slot: every remaining caller reads it only on a slot
+ *  already known stopped (behind an `isThroughSlot` guard), so the throw is a type-narrowing backstop, never a path taken. */
 export function stoppedRun(s: MiterSlot): { stationFrom: CutFrom; station: number; long: number } {
   if (s.stationFrom === undefined || s.station === undefined || s.long === undefined) throw new Error('stoppedRun: a through miter slot has no stopped run');
   return { stationFrom: s.stationFrom, station: s.station, long: s.long };
@@ -262,8 +262,9 @@ export function miterSlotLines(b: Part, s: MiterSlot, clean: boolean, regions: r
   const loop = (q: readonly V3[]) => q.map((x, i) => [x, q[(i + 1) % q.length]!] as [V3, V3]);
   const raw: SlotLines = { mouth: loop(p.mouth), walls: p.mouth.map((x, i) => [x, p.floor[i]!] as [V3, V3]), floor: loop(p.floor) };
   // A THROUGH slot opens into a rectangular cut (through splines spec §4a): a line there is in air (inv 16), so every segment
-  // loses the stretch inside each region box. A stopped slot never reads `regions` (byte for byte as before).
-  const open = isThroughSlot(s) && regions.length > 0 ? regions : [];
+  // loses the stretch inside each region box, GROWN past the stock faces it reaches (`grownRegion`). A stopped slot never reads
+  // `regions` (byte for byte as before).
+  const open = isThroughSlot(s) && regions.length > 0 ? regions.map((r) => grownRegion(b, r)) : [];
   const minusRegions = (segs: [V3, V3][]) => (open.length === 0 ? segs : segs.flatMap((seg) => open.reduce<[V3, V3][]>((acc, r) => acc.flatMap(([A, E]) => segmentMinusBox(A, E, r)), [seg])));
   if (clean) return open.length === 0 ? raw : { mouth: minusRegions(raw.mouth), walls: minusRegions(raw.walls), floor: minusRegions(raw.floor) };
   const planes = slotStockPlanes(b);
@@ -271,8 +272,26 @@ export function miterSlotLines(b: Part, s: MiterSlot, clean: boolean, regions: r
   return { mouth: clip(raw.mouth), walls: clip(raw.walls), floor: clip(raw.floor) };
 }
 
+/**
+ * A rectangular cut's region GROWN past every stock box face it reaches (final review fix 1, inv 16): a span ending on the stock's
+ * own face (within `HOLE_EPS`) runs on to infinity there, so only a region face INTERIOR to the stock bounds it. A region face
+ * on the stock's face has air on both sides (a rabbet's outer width face): a line lying on it is in air, never a wood edge.
+ * `miterSlotLines` subtracts these, and snapPoints.ts drops a through slot's mouth centre inside one.
+ */
+export function grownRegion(b: Pick<Board, Dimension>, r: Region): Region {
+  const grow = (d: Dimension): [number, number] => [r[d][0] <= HOLE_EPS ? -Infinity : r[d][0], r[d][1] >= b[d] - HOLE_EPS ? Infinity : r[d][1]];
+  return { length: grow('length'), width: grow('width'), thickness: grow('thickness') };
+}
+
+/** Whether `p` lies in a region's CLOSED box (its boundary included), to `HOLE_EPS`. */
+export function inRegionClosed(r: Region, p: readonly number[]): boolean {
+  return DIMENSION_ORDER.every((d, i) => p[i]! >= r[d][0] - HOLE_EPS && p[i]! <= r[d][1] + HOLE_EPS);
+}
+
 /** A segment minus a box's OPEN interior (a segment lying on the box's boundary stays: it is a wood edge): zero, one or two
- *  segments. Slab clipping on the box shrunk by `HOLE_EPS`; a stretch shorter than `HOLE_EPS` is dropped. */
+ *  segments. Slab clipping on the box shrunk by `HOLE_EPS`. A remaining stretch is dropped when it is shorter than `HOLE_EPS`
+ *  or lies wholly within `HOLE_EPS` of the box (its free end in the closed box: a slanted segment's sliver between the shrunk
+ *  and the true face, `HOLE_EPS / cos θ` long, final review fix 2). */
 function segmentMinusBox(A: V3, E: V3, r: Region): [V3, V3][] {
   let t0 = 0, t1 = 1;
   for (let i = 0; i < 3; i += 1) {
@@ -290,8 +309,8 @@ function segmentMinusBox(A: V3, E: V3, r: Region): [V3, V3][] {
   const at = (t: number): V3 => (t === 0 ? A : t === 1 ? E : [A[0] + t * (E[0] - A[0]), A[1] + t * (E[1] - A[1]), A[2] + t * (E[2] - A[2])]);
   const len = Math.hypot(E[0] - A[0], E[1] - A[1], E[2] - A[2]);
   const out: [V3, V3][] = [];
-  if (t0 * len > HOLE_EPS) out.push([A, at(t0)]);
-  if ((1 - t1) * len > HOLE_EPS) out.push([at(t1), E]);
+  if (t0 * len > HOLE_EPS && !inRegionClosed(r, A)) out.push([A, at(t0)]);
+  if ((1 - t1) * len > HOLE_EPS && !inRegionClosed(r, E)) out.push([at(t1), E]);
   return out;
 }
 

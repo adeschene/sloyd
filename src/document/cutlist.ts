@@ -18,7 +18,7 @@ import { buildDiagrams, stripDiagrams } from './diagram';
 import type { DiagramView } from './diagram';
 import { buildNesting } from './nesting';
 import type { Nesting } from './nesting';
-import { formatLength, formatSize, type Units } from '../units/length';
+import { ceilToTick, formatLength, formatSize, type Units } from '../units/length';
 import { nominalName } from '../units/nominal';
 import { approxWeight, formatBoardFeet, formatSquareFeet, formatWeight } from '../units/quantity';
 import { coreWeight, fillDelta, stripWeight, type WeightSummary } from './weight';
@@ -187,7 +187,8 @@ export interface SplineRow {
 
 /** The Splines block: its rows, and every spline as a plain solid PIECE (a `Board`, never a document part) for Buying to pack. A
  *  piece is `long` × `width` × `short` with its grain along `width` (across the joint, `grain: 'width'`), so `grainFootprint`
- *  lays the across-the-joint size along the stock. */
+ *  lays the across-the-joint size along the stock. A THROUGH piece's length is its blank rounded UP to the display tick
+ *  (`ceilToTick`, C9: a blank never reads short); the row's `long` stays exact. */
 export interface CutListSplines { rows: SplineRow[]; pieces: Board[] }
 
 export interface CutList {
@@ -660,8 +661,10 @@ function splinesOf(doc: FlatDocument, last: number): CutListSplines | null {
       const key = [s.material, String(s.long), String(s.width), String(s.short), ...(s.through ? ['through'] : [])].join('|');
       let row = byKey.get(key);
       if (!row) { row = { s, pieces: [] }; byKey.set(key, row); }
+      // C9 (final review fix 5): a THROUGH piece is its blank rounded UP to the display tick (`ceilToTick`, as `splineRowLine`
+      // prints it), so Buying's labels, nesting and board feet never read short; a stopped piece is its exact `long`.
       row.pieces.push({
-        id: '', name: '', length: s.long, width: s.width, thickness: s.short, position: [0, 0, 0], rotation: 0, posture: 'flat',
+        id: '', name: '', length: s.through ? ceilToTick(s.long, doc.units) : s.long, width: s.width, thickness: s.short, position: [0, 0, 0], rotation: 0, posture: 'flat',
         grain: 'width', material: s.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
       });
     }

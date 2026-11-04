@@ -207,6 +207,23 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     await user.click(button());
     expect(fn).toHaveBeenCalledWith(FRAME, expect.objectContaining({ through: false, material: null }));
   });
+  it('a picked custom material that leaves the catalog (its last user changed) resets to Same as the part (final review fix 6)', async () => {
+    const user = userEvent.setup();
+    const ash = { id: 'm-s-ash1', label: 'Ash', color: '#d8c8a8', kind: 'solid' as const };
+    const doc: SloydDocument = { ...frame(), materials: [ash] };
+    doc.boards = [...doc.boards, { ...frameParts()[0]!, id: 'X', name: 'Spare', position: [40, 0, 0], material: ash.id }];
+    open(doc, FRAME);
+    const fn = spy();
+    const select = () => screen.getByLabelText('Spline') as HTMLSelectElement;
+    await user.selectOptions(select(), 'Ash');
+    expect(select().value).toBe(ash.id);
+    // The spare is Ash's only user: re-materialled, the material is pruned from the document (inv 49) and leaves the select.
+    act(() => { s().updateBoard('X', { material: 'pine' }); });
+    expect(s().doc.materials).toEqual([]);
+    expect(select().value).toBe('');
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(FRAME, expect.objectContaining({ material: null }));
+  });
   it('a through slot with a picked material reads in the Properties list', () => {
     const doc = frame();
     doc.boards = doc.boards.map((b) => (b.id !== 'L' ? b : { ...b, miterSlots: [{ id: 'q', end: 'min', through: true, insetFrom: 'min', inset: 0.3125, short: 0.125, depth: 0.375, material: 'walnut' }] }));

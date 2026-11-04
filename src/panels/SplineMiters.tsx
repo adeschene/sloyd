@@ -87,6 +87,9 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   const [bad, setBad] = useState<[boolean, boolean, boolean, boolean, boolean]>([false, false, false, false, false]);
   const [through, setThrough] = useState(false);
   const [material, setMaterial] = useState<string | null>(null);
+  // A picked material that has left the catalog (a custom material deleted, or pruned with its last user, inv 49) resets to
+  // Same as the part: adjusted during render, so no render submits or shows the stale id (final review fix 6).
+  if (material !== null && !catalog.ids.includes(material)) setMaterial(null);
   const slotsId = useId();
   const materialId = useId();
   const [error, setError] = useState<string | null>(null);
