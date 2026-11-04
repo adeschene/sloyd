@@ -207,3 +207,21 @@ describe('weight (C7): neither the slot nor the spline is weighed', () => {
     expect(withSplines.weight).toBe(plain.weight);
   });
 });
+
+describe('weight with a spline material (through splines spec §6a, C13)', () => {
+  it('a maple frame with walnut splines: the total is exactly the sum of its groups, and differs from the plain frame', () => {
+    const maple = frameParts().map((b) => ({ ...b, material: 'maple' }));
+    const plain = listOf(docOf(maple));
+    const list = listOf(splined(maple, { ...AUTO, material: 'walnut' }));
+    expect(list.pounds).toBe(list.groups.reduce((s, g) => s + (g.pounds ?? 0), 0));
+    expect(list.pounds).not.toBe(plain.pounds);
+    expect(list.weight).not.toBeNull();
+  });
+  it('a spline material with no density is named by the project line, not by a group', () => {
+    const nd = { id: 'm-s-spl00002', label: 'NoDens', color: '#a08060', kind: 'solid' as const };
+    const maple = frameParts().map((b) => ({ ...b, material: 'maple' }));
+    const list = listOf(splined(maple, { ...AUTO, material: nd.id }, { materials: [nd] }));
+    expect(list.groups.every((g) => g.pounds !== null)).toBe(true);
+    expect(list.weight).toContain('NoDens');
+  });
+});

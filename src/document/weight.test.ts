@@ -10,7 +10,7 @@ import { ARCH } from './curveFixtures';
 import { halfBlindCorner } from './dovetailFixtures';
 import { boardExtents } from './geometry';
 import { FRAME, frameParts } from './splineFixtures';
-import { applySplines, splinePlan } from './splines';
+import { applySplines, splineFills, splinePlan } from './splines';
 import type { BandType, Board, CustomMaterial, FlatDocument, ProfileCut, SloydDocument } from './types';
 
 type V3 = [number, number, number];
@@ -200,5 +200,50 @@ describe('weight of a splined part (splined miters spec §6, C7): neither the sl
     const catalog = catalogOf(doc);
     expect((splined.boards as Board[]).map((b) => coreWeight(b, [], catalog))).toEqual((doc.boards as Board[]).map((b) => coreWeight(b, [], catalog)));
     expect((splined.boards as Board[]).map(woodVolume)).toEqual((doc.boards as Board[]).map(woodVolume));
+  });
+});
+
+describe('splines weighed as their own material (through splines spec §6a, C13)', () => {
+  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null as string | null };
+  const dens: CustomMaterial = { id: 'm-s-spl00001', label: 'Spl', color: '#a08060', kind: 'solid', density: 20 };
+  const nodens: CustomMaterial = { id: 'm-s-spl00002', label: 'NoDens', color: '#a08060', kind: 'solid' };
+  function splinedFrame(material: string | null, through: boolean, mats: CustomMaterial[] = []): FlatDocument {
+    let doc: SloydDocument = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'maple' })), materials: mats };
+    const p = splinePlan(doc, FRAME, { ...AUTO, material, through });
+    if (typeof p === 'string') throw new Error(p);
+    doc = applySplines(doc, p);
+    return flatDocument(doc);
+  }
+  for (const through of [false, true]) {
+    it(`${through ? 'through' : 'stopped'}: each part is wood·ρ_maple + Σ fill·(ρ_walnut − ρ_maple), exactly, and a selection equals its row`, () => {
+      const f = splinedFrame('walnut', through);
+      const fills = splineFills(f);
+      expect(fills.size).toBeGreaterThan(0);
+      let sum = 0;
+      for (const b of f.boards) {
+        const rho = catalogOf(f).get('maple')!.density as number;
+        const delta = (fills.get(b.id) ?? []).reduce((t, x) => t + (x.volume * (38 - rho)) / 1728, 0);
+        const expected = (woodVolume(b) * rho) / 1728 + delta;
+        expect(selectionWeight(f, new Set([b.id])).pounds).toBeCloseTo(expected, 12);
+        sum += expected;
+      }
+      expect(weightOf(f).pounds).toBeCloseTo(sum, 10);
+      expect(weightOf(f).pounds).not.toBeCloseTo(weightOf({ ...f, boards: f.boards.map((b) => ({ ...b, miterSlots: undefined })) } as FlatDocument).pounds, 6);
+      expect(weightOf(f).unweighed).toEqual([]);
+    });
+  }
+  it('a spline material with no density is named in unweighed, and its fill adds nothing', () => {
+    const f = splinedFrame(nodens.id, false, [nodens]);
+    expect(weightOf(f).unweighed).toEqual([nodens.id]);
+    expect(selectionWeight(f, new Set(['L'])).unweighed).toEqual([nodens.id]);
+    const plain = weightOf({ ...f, boards: f.boards.map((b) => ({ ...b, miterSlots: undefined })) } as FlatDocument);
+    expect(weightOf(f).pounds).toBeCloseTo(plain.pounds, 12);
+  });
+  it('a custom spline material with a density weighs at it', () => {
+    const f = splinedFrame(dens.id, true, [dens]);
+    const fill = splineFills(f).get('L')!.reduce((s, x) => s + x.volume, 0);
+    const rho = catalogOf(f).get('maple')!.density as number;
+    const l = f.boards.find((b) => b.id === 'L')!;
+    expect(selectionWeight(f, new Set(['L'])).pounds).toBeCloseTo((woodVolume(l) * rho + fill * (20 - rho)) / 1728, 12);
   });
 });

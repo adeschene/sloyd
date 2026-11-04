@@ -755,3 +755,33 @@ describe('Buying buys the splines (splined miters spec §6)', () => {
     expect(e.cost! - plain.entries[0]!.cost!).toBe(20);
   });
 });
+
+describe('Buying buys a spline of its OWN material (through splines spec §6a)', () => {
+  const AUTO = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null as string | null };
+  function maple(spline: string): FlatDocument {
+    const doc = { ...createDocument('F'), boards: frameParts().map((b) => ({ ...b, material: 'maple' })) };
+    const p = splinePlan(doc, FRAME, { ...AUTO, material: spline });
+    if (typeof p === 'string') throw new Error(p);
+    return flatDocument(applySplines(doc, p));
+  }
+  const buy = (doc: FlatDocument, shop: ShopSettings) => buildPurchase(doc, buildCutList(doc), shop);
+
+  it('board foot: a walnut entry with a splines line, the maple entry untouched', () => {
+    const shop = shopWith({ walnut: { mode: 'board-foot', pricePerBoardFoot: 10, wasteFactor: 1.2 } });
+    const p = buy(maple('walnut'), shop);
+    expect(p.entries.map((e) => e.material)).toEqual(['maple', 'walnut']);
+    expect(p.entries[1]!.lines).toHaveLength(1);
+    expect(p.entries[1]!.lines[0]).toMatch(/^Walnut — 1\/8" splines: buy /);
+  });
+  it('by the piece: the splines are pieces on a walnut entry', () => {
+    const shop = shopWith({ walnut: { mode: 'piece', stock: [{ id: 'w', thickness: 0.75, width: 6, length: 96, price: null }] } });
+    const p = buy(maple('walnut'), shop);
+    const e = p.entries.find((x) => x.material === 'walnut')!;
+    expect(e.layouts.flatMap((l) => l.nesting.sheets.flatMap((s) => s.parts))).toHaveLength(4);
+  });
+  it('sheet: a plywood spline gets its own sheet line', () => {
+    const shop = shopWith({ plywood: { mode: 'sheet', pricePerSheet: 20 } });
+    const e = buy(maple('plywood'), shop).entries.find((x) => x.material === 'plywood')!;
+    expect(e.lines).toEqual(['Plywood — 1/8" splines: buy 1 sheet · $20.00']);
+  });
+});

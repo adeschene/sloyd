@@ -21,7 +21,7 @@ import type { Nesting } from './nesting';
 import { formatLength, formatSize, type Units } from '../units/length';
 import { nominalName } from '../units/nominal';
 import { approxWeight, formatBoardFeet, formatSquareFeet, formatWeight } from '../units/quantity';
-import { coreWeight, stripWeight, type WeightSummary } from './weight';
+import { coreWeight, fillDelta, stripWeight, type WeightSummary } from './weight';
 import { geometryBoard, profileValues, sweptProfiles } from './profiles';
 import { bandSignature, coreSize, cutStock, stripBoard, strips } from './banding';
 import type { Strip } from './banding';
@@ -37,7 +37,7 @@ import { dovetailsOf, dovetailValues, hasDovetails } from './dovetailModel';
 import { dovetailBenches } from './dovetailBench';
 import type { DovetailBench } from './dovetailBench';
 import { hasMiterSlots, miterSlotsOf, miterSlotValues } from './miterSlots';
-import { splineJoints, splineOf } from './splines';
+import { splineFills, splineJoints, splineOf } from './splines';
 import { miterSlotLine, splinePieceName, splineRowLine } from './splineText';
 
 /**
@@ -469,6 +469,9 @@ export function buildCutList(doc: FlatDocument): CutList {
   const units = doc.units;
   const catalog = catalogOf(doc);
   const groups = new Map<string, CutListGroup>();
+  // The spline fills, recognised ONCE for the whole build (the joints are found once, never per part).
+  const fills = doc.boards.some(hasMiterSlots) ? splineFills(doc) : new Map<string, { volume: number; material: string }[]>();
+  const splineUnweighed = new Set<string>();
   const rows = new Map<string, CutListRow>();
   // Boards per group, kept beside the groups rather than on them: nesting
   // needs every board's exact footprint, and CutListGroup deliberately
@@ -553,6 +556,13 @@ export function buildCutList(doc: FlatDocument): CutList {
     // its box at its band material's density, so edging lands in the edging's group; an unweighed material nulls its group.
     const w = strip !== null ? stripWeight(strip, catalog) : coreWeight(board, doc.bandTypes, catalog);
     group.pounds = w === null || group.pounds === null ? null : group.pounds + w;
+    // A spline's filled wood weighs as the SPLINE's material (through splines spec §6a, C13): the delta lands in this part's
+    // group, so the total stays the sum of its groups; a spline material with no density is named on the project line.
+    if (strip === null) {
+      const f = fillDelta(board, fills, catalog);
+      if (group.pounds !== null) group.pounds += f.delta;
+      for (const m of f.missing) splineUnweighed.add(m);
+    }
   };
 
   // What is cut from stock (banding.ts): every part at its core size, index for index with `doc.boards`. Nesting reads
@@ -627,7 +637,7 @@ export function buildCutList(doc: FlatDocument): CutList {
   const notes = doc.boards.some((b) => b.bands.length > 0)
     ? ['Cut sizes are before banding; band before machining — every cut, hole and curve is measured on the banded part.']
     : [];
-  const unweighed = [...new Set(out.filter((g) => g.pounds === null).map((g) => g.material))]
+  const unweighed = [...new Set([...out.filter((g) => g.pounds === null).map((g) => g.material), ...splineUnweighed])]
     .sort((a, b) => catalog.ids.indexOf(a) - catalog.ids.indexOf(b));
   const pounds = out.reduce((s, g) => s + (g.pounds ?? 0), 0);
   const weight = doc.boards.length === 0 ? null : projectWeightLine({ pounds, unweighed }, catalog, units);
