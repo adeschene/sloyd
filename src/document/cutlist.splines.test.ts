@@ -7,7 +7,7 @@ vi.mock('./splineText', async (orig) => {
   const real = await orig<typeof import('./splineText')>();
   return { ...real, miterSlotLine: (...a: Parameters<typeof real.miterSlotLine>) => (a[1].through ? 'through slot (Task 9)' : real.miterSlotLine(...a)) };
 });
-import { buildCutList, createDocument } from './document';
+import { buildCutList, createDocument, selectionWeight, weightOf } from './document';
 import type { Board, MiterSlot, SloydDocument } from './document';
 import { BOX, FRAME, boxParts, frameParts } from './splineFixtures';
 import { slotFace } from './miterSlots';
@@ -209,19 +209,31 @@ describe('weight (C7): neither the slot nor the spline is weighed', () => {
 });
 
 describe('weight with a spline material (through splines spec §6a, C13)', () => {
-  it('a maple frame with walnut splines: the total is exactly the sum of its groups, and differs from the plain frame', () => {
-    const maple = frameParts().map((b) => ({ ...b, material: 'maple' }));
-    const plain = listOf(docOf(maple));
-    const list = listOf(splined(maple, { ...AUTO, material: 'walnut' }));
-    expect(list.pounds).toBe(list.groups.reduce((s, g) => s + (g.pounds ?? 0), 0));
-    expect(list.pounds).not.toBe(plain.pounds);
-    expect(list.weight).not.toBeNull();
-  });
-  it('a spline material with no density is named by the project line, not by a group', () => {
+  const maple = () => frameParts().map((b) => ({ ...b, material: 'maple' }));
+  for (const through of [false, true]) {
+    it(`${through ? 'through' : 'stopped'} walnut splines: the cut list, weightOf and selectionWeight agree`, () => {
+      const plain = listOf(docOf(maple()));
+      const doc = splined(maple(), { ...AUTO, material: 'walnut', through });
+      const flat = flatDocument(doc);
+      const list = buildCutList(flat);
+      expect(list.pounds).not.toBe(plain.pounds);
+      expect(list.pounds).toBeCloseTo(weightOf(flat).pounds, 12);
+      for (const g of list.groups) {
+        const ids = new Set(g.rows.flatMap((r) => r.boardIds));
+        expect(g.pounds).toBeCloseTo(selectionWeight(flat, ids).pounds, 12);
+      }
+    });
+  }
+  it('a spline material with no density: the part loses that wood, the material is named, no group is marked', () => {
     const nd = { id: 'm-s-spl00002', label: 'NoDens', color: '#a08060', kind: 'solid' as const };
-    const maple = frameParts().map((b) => ({ ...b, material: 'maple' }));
-    const list = listOf(splined(maple, { ...AUTO, material: nd.id }, { materials: [nd] }));
+    const doc = splined(maple(), { ...AUTO, material: nd.id }, { materials: [nd] });
+    const flat = flatDocument(doc);
+    const list = buildCutList(flat);
+    const plain = buildCutList(flatDocument(docOf(maple())));
     expect(list.groups.every((g) => g.pounds !== null)).toBe(true);
     expect(list.weight).toContain('NoDens');
+    expect(list.pounds).toBeLessThan(plain.pounds);
+    expect(list.pounds).toBeCloseTo(weightOf(flat).pounds, 12);
+    expect(weightOf(flat).unweighed).toEqual([nd.id]);
   });
 });

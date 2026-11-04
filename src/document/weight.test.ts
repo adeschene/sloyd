@@ -222,7 +222,7 @@ describe('splines weighed as their own material (through splines spec §6a, C13)
       let sum = 0;
       for (const b of f.boards) {
         const rho = catalogOf(f).get('maple')!.density as number;
-        const delta = (fills.get(b.id) ?? []).reduce((t, x) => t + (x.volume * (38 - rho)) / 1728, 0);
+        const delta = (fills.get(b.id) ?? []).reduce((t, x) => t + (x.volume * (catalogOf(f).get('walnut')!.density as number - rho)) / 1728, 0);
         const expected = (woodVolume(b) * rho) / 1728 + delta;
         expect(selectionWeight(f, new Set([b.id])).pounds).toBeCloseTo(expected, 12);
         sum += expected;
@@ -232,12 +232,19 @@ describe('splines weighed as their own material (through splines spec §6a, C13)
       expect(weightOf(f).unweighed).toEqual([]);
     });
   }
-  it('a spline material with no density is named in unweighed, and its fill adds nothing', () => {
+  it('a spline material with no density is named in unweighed, and its wood leaves the part (ruling)', () => {
     const f = splinedFrame(nodens.id, false, [nodens]);
     expect(weightOf(f).unweighed).toEqual([nodens.id]);
     expect(selectionWeight(f, new Set(['L'])).unweighed).toEqual([nodens.id]);
+    const rho = catalogOf(f).get('maple')!.density as number;
+    const fills = splineFills(f);
+    const removed = [...fills.values()].flat().reduce((t, x) => t + (x.volume * rho) / 1728, 0);
     const plain = weightOf({ ...f, boards: f.boards.map((b) => ({ ...b, miterSlots: undefined })) } as FlatDocument);
-    expect(weightOf(f).pounds).toBeCloseTo(plain.pounds, 12);
+    expect(removed).toBeGreaterThan(0);
+    expect(weightOf(f).pounds).toBeCloseTo(plain.pounds - removed, 12);
+    const l = selectionWeight(f, new Set(['L'])).pounds;
+    const lPlain = selectionWeight({ ...f, boards: f.boards.map((b) => ({ ...b, miterSlots: undefined })) } as FlatDocument, new Set(['L'])).pounds;
+    expect(l).toBeCloseTo(lPlain - fills.get('L')!.reduce((t, x) => t + (x.volume * rho) / 1728, 0), 12);
   });
   it('a custom spline material with a density weighs at it', () => {
     const f = splinedFrame(dens.id, true, [dens]);

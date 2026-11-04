@@ -78,8 +78,11 @@ export function fillDelta(part: Board, fills: SplineFills | undefined, catalog: 
   const missing: string[] = [];
   for (const f of fills?.get(part.id) ?? []) {
     const d = catalog.get(f.material)?.density;
-    if (d === undefined) missing.push(f.material);
-    else if (own !== undefined) delta += pounds(f.volume, d) - pounds(f.volume, own);
+    if (d === undefined) {
+      // Spline wood we cannot weigh: removed from the part (ruling), and the material named.
+      missing.push(f.material);
+      if (own !== undefined) delta -= pounds(f.volume, own);
+    } else if (own !== undefined) delta += pounds(f.volume, d) - pounds(f.volume, own);
   }
   return { delta, missing };
 }
