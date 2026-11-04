@@ -9975,6 +9975,7 @@ parts from the outside edge, so the geometry is not a slot in one face: a new st
 `Board.miterKeys` (a kerf sawn square into a miter's outside corner, `keyPrism` the one reader, `miterKeyFaults` the one decider with no
 zero-skin rule), the key joint (`keyJoints`, inv 39 (d)'s fifth kind), Key the miters (`keyPlan`), the key drawn as wood, the Keys block,
 Buying and weight; inv 69. Close this entry at the deploy. Residue fu 801–813.
+**Status:** BUILT and MERGED to master 2026-11-04 (browser check 8 PASS; spec KM-R1–R11 APPROVED by the user, "Yes, approve KM-R1-R11"); NOT deployed — production stays `6cf976fc` (schema 40); the deploy is the user's call. Close at deploy.
 
 **769. Biscuits (spec §2, §10).** The plate cutter's slot is a circular segment (a lens), not a prism, and counting biscuits wants hardware
 linked to a slot (as a hole row's hardware, inv 55, `row`). Needs its own slot shape in `miterSlotFaults`' terms and a hardware link.
@@ -10299,3 +10300,17 @@ KeyMiters' `bad` flags persist when the section hides (Spline's pattern) and its
 material, so two rows can print alike (spline precedent); the Viewport memo computes `flatDocument` twice when both through slots and
 kerfs are present, its merge is untested (viewport), and `keyHalves` may push `pieces: []` if `convexPiece` were null (unreachable).
 **Status:** open (hygiene; record-only).
+
+**814. Key and spline halves rebuild every drag frame (final review, keyed miters).** `BoardMesh`'s `splines` memo keys on the
+`splineHalves` map's identity, which `Viewport` rebuilds on every document change, so every keyed or through-splined part rebuilds its
+half meshes on each pointer move (the deployed through-spline code does the same). `keyJoints` itself is cached and guarded
+(`viewport/keysPerf.test.ts`); the mesh rebuild is not. Measure on a large keyed project before changing anything (fu 140, 160).
+**Status:** open (perf; measure first).
+
+**815. Inv 68's full text over-claims `withMiterSlots` (final review, keyed miters).** It says slots are written ONLY through
+`withMiterSlots`; the mirror re-sort and Duplicate's copy write them otherwise, as inv 69's text did before its fix (`576d1056`). Docs only.
+**Status:** open (docs).
+
+**816. The Plans sheet's `Not keyed (no room)` note (browser check, keyed miters).** The callout note uses "keyed" for balloon letters,
+which now reads ambiguously beside keyed miters (`Miter key` rows on the same sheet). Joins the copy review, fu 801.
+**Status:** open (copy; with fu 801).

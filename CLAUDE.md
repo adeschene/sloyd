@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `6cf976fc`, bundle `index-CtP972Jx.js`, CSS `index-BQTfninl.css`, SCHEMA 40** (through splines, deployed 2026-11-04).
   **Copy review fu 789 MERGED `8ff7fcac`, not deployed** (strings only; rollback free).
-  **Keyed miters (fu 768, SCHEMA 41) MERGE PENDING on `keyed-miters`** (review, browser check, KM-R1–R11 approval owed); once deployed, `6cf976fc`/`8ff7fcac` refuse 41.
+  **Keyed miters (fu 768, SCHEMA 41) MERGED to master, not deployed** (browser 8 PASS; KM-R1–R11 approved); once deployed, `6cf976fc`/`8ff7fcac` refuse 41.
 - **Rollback:** the nearest refusing boundary is `f2095c1a` (`index-MHRC22J5.js`, schema 39) — it refuses every project saved at 40; export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-04):** keyed miters (above); then the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
@@ -94,7 +94,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **41** on `keyed-miters` (miter keys; 40 through slots; each step: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **41** (miter keys; 40 through slots; each step: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.

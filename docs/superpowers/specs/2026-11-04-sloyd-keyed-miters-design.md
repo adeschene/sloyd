@@ -327,8 +327,8 @@ weighing an unjoined kerf as removed wood; the copy review of this round's strin
 ## Amended (build)
 
 Rulings and differences from the build (2026-11-04, branch `keyed-miters` off `173dfbd0`, commits `173dfbd0..32ffac3e`, 10 code tasks
-each reviewed clean; the controller's ledger `.superpowers/sdd/2026-11-04-sloyd-keyed-miters/progress.md`). **Status: awaiting the user's
-approval** (with the browser check's by-eye items; the merge is the user's call). Each line says what was decided, why, and what it costs
+each reviewed clean; the controller's ledger `.superpowers/sdd/2026-11-04-sloyd-keyed-miters/progress.md`). **Status: APPROVED by the user
+2026-11-04** ("Yes, approve KM-R1-R11"; browser check 8 PASS, `docs/browser-verification-keyed-miters.md`). Each line says what was decided, why, and what it costs
 if wrong. Inv 69 (`docs/invariants.md`) states the build.
 
 - **KM-R1 (pre-flight): Task 7's level-kerfs test is "kerfs square to the corner's world edge"**, asserted on a box that stands with its
