@@ -47,7 +47,7 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
   // Per hole: its rims, then its wall silhouettes; the sheet takes every hole's rims first, then every wall.
   const lines = holes.map((h): { rims: Line[]; walls: Line[] } => {
     if (h.mate && !h.head && !tiltedHole(h)) return h.mate.role === 'cam' ? boltLines(h, P, toward, inside(h)) : camLines(h, P, toward, inside(h));
-    if (tiltedHole(h)) return tiltedLines(h, P, toward, inside(h));
+    if (tiltedHole(h)) return tiltedLines(h, P, toward, inside(h), b.angleCuts.length > 0 ? cutEntry(b, h) : null);
     // A bore entering through an end cut's face (aprons spec §3.4) draws its mouth on the cut plane; every other hole is as ever.
     return h.head ? headedLines(h, P, toward, inside(h)) : squareLines(h, P, toward, inside(h), true, b.angleCuts.length > 0 ? cutEntry(b, h) : null);
   });
@@ -271,9 +271,12 @@ function frameLines(h: Hole, P: ToWorld, toward: readonly number[]): { C: Vec3; 
  * square to the view: the two rim points `c ± (P0·s P0 + Q0·s Q0) / hypot(P0·s, Q0·s)`. The silhouettes are the general
  * cylinder's: the generators at `±r·(b̂ × toward)/|b̂ × toward|` off the bit's line (none looking down the bit), each run
  * from the mouth plane to the far rim's plane — slid along the bit onto a face plane, square to the bit already on a
- * bottom disc.
+ * bottom disc. A tilted bore ENTERING through its end miter (`cut`, dowelled miters spec §5): its mouth is the ring slid
+ * along the bit onto the cut plane (`cutMouthLines`, as a square entering bore's), and each silhouette runs from where it
+ * meets that plane — slid along the bit onto it, the plane through the slid mouth's centre with the slid ring's own normal,
+ * all from mapped points — to the bottom. Nothing is drawn in the waste (inv 16). Without `cut`, as before.
  */
-function tiltedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean): { rims: Line[]; walls: Line[] } {
+function tiltedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: boolean, cut: CutEntry | null = null): { rims: Line[]; walls: Line[] } {
   const rims: Line[] = [];
   const walls: Line[] = [];
   const a = DIMENSION_ORDER.indexOf(h.axis);
@@ -286,9 +289,10 @@ function tiltedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
   const axisLocal: V3 = [h.centre[0], h.centre[1], h.centre[2]]; axisLocal[a] += h.dir;
   const N = minus(P(axisLocal), C);                         // the face normal, entry toward the far face (unit)
   const far = minus(P(local(h.reach, 1)), C);               // mouth centre → far rim's centre, `reach` along the bit
-  const rimsOf: { ring: Vec3[]; centre: Vec3; normal: Vec3 }[] = [
+  const rimsOf: { ring: Vec3[]; centre: Vec3; normal: Vec3 }[] = cut ? [] : [
     { ring: holeRing(h, 0, DRAWING_HOLE_SEGMENTS).map(P), centre: C, normal: N },
   ];
+  if (cut) rims.push(...cutMouthLines(h, cut, P, toward));
   const farCentre: Vec3 = [C[0] + far[0], C[1] + far[1], C[2] + far[2]];
   if (h.through) rimsOf.push({ ring: holeRing(h, h.reach, DRAWING_HOLE_SEGMENTS).map(P), centre: farCentre, normal: N });
   else if (!clean) rimsOf.push({ ring: holeBottom(h, DRAWING_HOLE_SEGMENTS).map(P), centre: farCentre, normal: bHat });   // visibleOnly: a clean blind bottom is always hidden
@@ -311,10 +315,17 @@ function tiltedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
   const gn = Math.hypot(g[0], g[1], g[2]);
   if (gn > 1e-9 && !clean) {   // looking down the bit: the rims cover the wall; visibleOnly: a clean hole's wall is hidden
     const bn = dot(B, N);                                   // ±… exactly the bit's axial component, through the map
+    // An entering bore's start plane (`cut`): through the slid mouth centre E, normal M from two slid ring points.
+    const E = cut ? P(slideToCut(cut, h, h.centre)) : null;
+    const M = cut ? (() => {
+      const ring = holeRing(h, 0, DRAWING_HOLE_SEGMENTS);
+      return cross(minus(P(slideToCut(cut, h, ring[0]!)), E!), minus(P(slideToCut(cut, h, ring[DRAWING_HOLE_SEGMENTS / 4]!)), E!));
+    })() : null;
     for (const sg of [1, -1]) {
       const w = [0, 1, 2].map((i) => (sg * h.radius * g[i]!) / gn);
-      // Slid along the bit onto the entry plane (and onto a through exit's): λ with (w + λB)·N = 0.
-      const lam = -dot(w, N) / bn;
+      // Slid along the bit onto the entry plane (and onto a through exit's): λ with (w + λB)·N = 0; an entering bore's
+      // onto the cut plane: λ with (C + w + λB − E)·M = 0.
+      const lam = M ? -dot(minus([C[0] + w[0]!, C[1] + w[1]!, C[2] + w[2]!], E!), M) / dot(B, M) : -dot(w, N) / bn;
       const p0: Vec3 = [C[0] + w[0]! + lam * B[0], C[1] + w[1]! + lam * B[1], C[2] + w[2]! + lam * B[2]];
       const k = h.through ? lam : 0;                        // a blind bottom is square to the bit: w is already in it
       const p1: Vec3 = [farCentre[0] + w[0]! + k * B[0], farCentre[1] + w[1]! + k * B[1], farCentre[2] + w[2]! + k * B[2]];

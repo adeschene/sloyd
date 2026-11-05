@@ -97,6 +97,9 @@ export const splineOffset = (name: string, end: 'min' | 'max') => `${cap(endMite
 export const splineLeaning = (name: string) => `${name} leans — clear the lean before splining its miters.`;
 /** An end that already has slots (C5: no re-plan over existing slots). */
 export const splineAlready = (name: string, end: 'min' | 'max') => `${cap(endMiter(name, end))} is already splined; remove its slots first.`;
+/** An end that already has an entering dowel bore (dowelled miters spec §9: the C8 rule both ways; the sentence is
+ *  `dowelText.ts`' `dowelAlready`, written out here: dowelText imports this module). */
+export const splineAlreadyDowelled = (name: string, end: 'min' | 'max') => `${cap(endMiter(name, end))} is already dowelled; remove its dowels first.`;
 /** The stops (and the count's gaps) leave no slot on the shared face. */
 export const splineTooShort = (a: string, b: string) => `The miter between ${a} and ${b} is too short for these stops and this many slots.`;
 

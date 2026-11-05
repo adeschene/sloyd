@@ -10,14 +10,14 @@ import {
 import { fromWorld, toWorld } from './snapPoints';
 import { partBounds } from './worldBounds';
 import { TOUCH } from './checkTolerances';
-import { stockChecks } from './holeFaults';
+import { hasEnteringBore, stockChecks } from './holeFaults';
 import { DIMENSION_ORDER } from './geometry';
 import { nextId } from './ids';
 import { mirrorDim } from './frames';
 import { flatDocument, sideAt, worldParts } from './tree';
 import { catalogOf } from './materials';
 import {
-  KEY_COUNT, KEY_MATERIAL_UNKNOWN, KEY_NO_CORNER, KEY_SIZE_POSITIVE, keyAlready, keyAlreadySplined, keyCompound, keyCutInTheWay, keyFault,
+  KEY_COUNT, KEY_MATERIAL_UNKNOWN, KEY_NO_CORNER, KEY_SIZE_POSITIVE, keyAlready, keyAlreadyDowelled, keyAlreadySplined, keyCompound, keyCutInTheWay, keyFault,
   keyLeaning, keyLinkedDisagree, keyLinkSplit, keyOffset, keyOutsideDefinition, keyRatios, keyScarf, keyTooShort, keyTwoParts,
 } from './keyText';
 
@@ -395,6 +395,8 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
   for (const c of found) for (const s of c.sides) {
     if (miterKeysOf(s.b).some((x) => x.end === s.end)) return keyAlready(s.b.name, s.end);
     if (miterSlotsOf(s.b).some((x) => x.end === s.end)) return keyAlreadySplined(s.b.name, s.end);
+    // Dowelled miters §9 (C8 both ways): an end with an entering bore refuses.
+    if (hasEnteringBore(s.b, s.end)) return keyAlreadyDowelled(s.b.name, s.end);
   }
 
   const rules = doc.units.display === 'metric-mm' ? KEY_METRIC : KEY_IMPERIAL;

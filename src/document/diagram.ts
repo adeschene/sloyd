@@ -1,8 +1,8 @@
 import type { AngleCut, BandType, Board, CurveCut, CutFrom, Dimension, HoleRow, ProfileSide, RoundTenon, Span } from './types';
-import { holeInstances, tiltedHole, type Hole } from './holes';
+import { holeInstances, holeRing, tiltedHole, type Hole } from './holes';
 import { holeLine } from './holeText';
 import { mortisesOf, mouthRing } from './mortises';
-import { cutEntry, slideToCut } from './holeFaults';
+import { cutEntry, slideToCut, type CutEntry } from './holeFaults';
 import { partGeometry } from './bodies';
 import { DIMENSION_ORDER } from './geometry';
 import { pocketCells, clippedRegion, cutShape, cutRemovesNothing, type CutKind } from './cuts';
@@ -69,7 +69,8 @@ export interface DiagramCut {
  * through bore's exit) is an ellipse (angled holes spec §8), and only then carries `rx`, `ry` and `rot`: `rx = r` across
  * the tilt, `ry = r / cos θ` along it, and `rot` the degrees SVG's `rotate()` turns the ellipse's rx axis by from +h
  * toward +v, in (−90, 90] — so the ry axis lies along the bit's lateral travel, at the sightline. A square hole's entry
- * has none of them (diagramIdentity). A HEADED row's entry circle also carries `headR`, the counterbore's or countersink's
+ * has none of them (diagramIdentity). A tilted bore ENTERING through its end miter (dowelled miters spec §5) draws its
+ * mouth on the cut plane instead (`slidEllipse`: centred on `c + run·bit`, `rx` the major semi-axis). A HEADED row's entry circle also carries `headR`, the counterbore's or countersink's
  * radius, concentric with `r` (counterbores spec §8); the exit circle never does, and a headless hole has no such key.
  */
 export interface DiagramHole { row: string; index: number; h: number; v: number; r: number; rx?: number; ry?: number; rot?: number; headR?: number }
@@ -111,20 +112,47 @@ function tiltedEllipse(h: Hole, hi: number, vi: number): { rx: number; ry: numbe
 }
 
 /**
+ * A tilted ENTERING bore's mouth seen down its face axis (dowelled miters spec §5): the ring slid along the bit onto the cut
+ * plane (`slideToCut`) is the image of the bore's circle under a linear map, so ring vertices 0 and ¼ (radii square to each
+ * other) slid and projected are CONJUGATE semi-diameters p, q of the drawn ellipse. Its semi-axes are the square roots of
+ * the eigenvalues of `ppᵀ + qqᵀ`, `rot` the major axis's angle from +h toward +v in (−90, 90] (`rx` along it). Centre: the
+ * slid mouth centre, `c + run·bit`.
+ */
+function slidEllipse(h: Hole, cut: CutEntry, hi: number, vi: number): { h: number; v: number; r: number; rx: number; ry: number; rot: number } {
+  const ring = holeRing(h, 0);
+  const c = slideToCut(cut, h, h.centre);
+  const semi = (k: number) => { const m = slideToCut(cut, h, ring[k]!); return [m[hi]! - c[hi]!, m[vi]! - c[vi]!] as const; };
+  const [p, q] = [semi(0), semi(ring.length / 4)];
+  const a = p[0] * p[0] + q[0] * q[0]; const b = p[0] * p[1] + q[0] * q[1]; const d = p[1] * p[1] + q[1] * q[1];
+  const mid = (a + d) / 2; const half = Math.hypot((a - d) / 2, b);
+  let rot = (Math.atan2(2 * b, a - d) * 90) / Math.PI;
+  if (rot <= -90) rot += 180;
+  return { h: c[hi]!, v: c[vi]!, r: h.radius, rx: Math.sqrt(mid + half), ry: Math.sqrt(Math.max(0, mid - half)), rot };
+}
+
+/**
  * A tilted bore seen across its axis, in the view of (axial `a`, in-plane `d`): the cylinder's orthographic silhouette is
  * a band 2r wide square to the bit's projection `(dir, bit[d])`, whatever the bit's component along the view. Its walls
  * are the lines ±r·n off the projected axis (n the unit normal to it); each meets the entry face at a mouth corner, a
  * through bore's exit face `reach` further along the bit, and a blind bore's bottom disc at its projected centre ± r·n.
- * Corners as `[axial, d]`.
+ * Corners as `[axial, d]`. A bore ENTERING through its end miter (`entry`, dowelled miters spec §5): each wall's mouth
+ * corner is where its generator meets the cut plane instead, the offset point slid along the bit onto it (`slideToCut`);
+ * the stored mouth lies in the waste. Without `entry`, as before.
  */
-function tiltedBand(h: Hole, a: number, d: number): [number, number][] {
+function tiltedBand(h: Hole, a: number, d: number, entry: CutEntry | null = null): [number, number][] {
   const bd = h.bit[d]!;
   const L = Math.hypot(1, bd);
   const n = [-bd / L, h.dir / L];
   const s0 = h.centre[a]!; const c = h.centre[d]!;
+  const onCut = (k: 1 | -1): [number, number] => {
+    const p: [number, number, number] = [h.centre[0], h.centre[1], h.centre[2]];
+    p[a] += k * h.radius * n[0]!; p[d] += k * h.radius * n[1]!;
+    const m = slideToCut(entry!, h, p);
+    return [m[a]!, m[d]!];
+  };
   const wall = (k: 1 | -1): [[number, number], [number, number]] => {
     const t = (-k * h.radius * n[0]!) / h.dir;   // slide the offset point along the bit back onto the entry face
-    const mouth: [number, number] = [s0, c + k * h.radius * n[1]! + t * bd];
+    const mouth: [number, number] = entry ? onCut(k) : [s0, c + k * h.radius * n[1]! + t * bd];
     const far: [number, number] = h.through
       ? [s0 + h.dir * h.reach, mouth[1] + h.reach * bd]
       // A blind bottom is the straight chord between the disc's two silhouette points: exact when the bit lies in the
@@ -515,7 +543,12 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       if (!view) continue;
       const hi = DIMENSION_ORDER.indexOf(view.horizontal);
       const vi = DIMENSION_ORDER.indexOf(view.vertical);
-      if (tiltedHole(h)) {
+      // A tilted bore ENTERING through its end miter (dowelled miters spec §5): its mouth is on the cut plane, not at the
+      // stored mouth (in the waste, often off the end face): the slid ring seen down the face axis.
+      const cut = view === entry && tiltedHole(h) && board.angleCuts.length > 0 ? cutEntry(board, h) : null;
+      if (cut) {
+        view.holes.push({ row: r.id, index: h.index, ...slidEllipse(h, cut, hi, vi) });
+      } else if (tiltedHole(h)) {
         // The exit ellipse sits `reach` along the bit: T·tan θ along the tilt (angled holes spec §8).
         const k = view === exit ? h.reach : 0;
         view.holes.push({ row: r.id, index: h.index, h: h.centre[hi]! + k * h.bit[hi]!, v: h.centre[vi]! + k * h.bit[vi]!, r: h.radius, ...tiltedEllipse(h, hi, vi) });
@@ -568,7 +601,7 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       const bottomAt = h.through || paired ? null : axisIsH ? (h.dir > 0 ? 'hmax' : 'hmin') : (h.dir > 0 ? 'vmax' : 'vmin');
       if (tiltedHole(h)) {
         const d = DIMENSION_ORDER.indexOf(axisIsH ? view.vertical : view.horizontal);
-        const quad = tiltedBand(h, a, d).map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]);
+        const quad = tiltedBand(h, a, d, board.angleCuts.length > 0 ? cutEntry(board, h) : null).map(([s, t]) => (axisIsH ? [s, t] : [t, s]) as [number, number]);
         const box = (i: 0 | 1): Span => [Math.min(...quad.map((p) => p[i])), Math.max(...quad.map((p) => p[i]))];
         view.holeSides.push({ row: r.id, index: h.index, h: box(0), v: box(1), axis: axisIsH ? 'h' : 'v', bottomAt, quad: quad as NonNullable<DiagramHoleSide['quad']> });
         mark(view, r);

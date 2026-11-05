@@ -1,0 +1,567 @@
+[
+ {
+  "key": "dowelled aprons, square stool | Front right | row 0#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Front right | row 1#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Front right | row 2#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Front right | row 3#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Front left | row 0#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Front left | row 1#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Front left | row 2#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Front left | row 3#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Back left | row 0#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Back left | row 1#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Back left | row 2#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Back left | row 3#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Back right | row 0#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Back right | row 1#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Back right | row 2#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Back right | row 3#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[0]\",\"n\":[0.9784536400085195,-0.20597455532515382,-0.014246294700146066],\"d\":0,\"run\":0.47910814659554957},\"mouthT\":0.47910814659554957,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[0]\",\"n\":[0.9784536400085195,-0.20597455532515382,-0.014246294700146066],\"d\":0,\"run\":0.1633427180106648},\"mouthT\":0.1633427180106648,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[1]\",\"n\":[-0.9784536400085195,-0.20597455532515382,-0.014246294700146066],\"d\":9.537075011506953,\"run\":0.47910814659554984},\"mouthT\":0.47910814659554984,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[1]\",\"n\":[-0.9784536400085195,-0.20597455532515382,-0.014246294700146066],\"d\":9.537075011506953,\"run\":0.1633427180106654},\"mouthT\":0.1633427180106654,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (1) | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[0]\",\"n\":[0.9784536400085195,-0.20597455532515382,0.014246294700146066],\"d\":-0.010684721025109551,\"run\":0.47910814659554957},\"mouthT\":0.47910814659554957,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (1) | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[0]\",\"n\":[0.9784536400085195,-0.20597455532515382,0.014246294700146066],\"d\":-0.010684721025109551,\"run\":0.16334271801066483},\"mouthT\":0.16334271801066483,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (1) | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[1]\",\"n\":[-0.9784536400085195,-0.20597455532515382,0.014246294700146066],\"d\":9.526390290481842,\"run\":0.47910814659554984},\"mouthT\":0.47910814659554984,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (1) | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[1]\",\"n\":[-0.9784536400085195,-0.20597455532515382,0.014246294700146066],\"d\":9.526390290481842,\"run\":0.1633427180106654},\"mouthT\":0.1633427180106654,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (2) | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[0]\",\"n\":[0.9905804547606345,-0.1361888605339334,-0.014246294700144494],\"d\":4.3990609144756587e-16,\"run\":0.31473192835128155},\"mouthT\":0.31473192835128155,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (2) | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[0]\",\"n\":[0.9905804547606345,-0.1361888605339334,-0.014246294700144494],\"d\":4.3990609144756587e-16,\"run\":0.10850608387884697},\"mouthT\":0.10850608387884697,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (2) | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[1]\",\"n\":[-0.9905804547606345,-0.1361888605339334,-0.014246294700144494],\"d\":9.242706862089056,\"run\":0.31473192835128233},\"mouthT\":0.31473192835128233,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (2) | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[1]\",\"n\":[-0.9905804547606345,-0.1361888605339334,-0.014246294700144494],\"d\":9.242706862089056,\"run\":0.10850608387884786},\"mouthT\":0.10850608387884786,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (3) | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[0]\",\"n\":[0.9905804547606345,-0.1361888605339334,0.014246294700144494],\"d\":-0.01068472102510793,\"run\":0.3147319283512815},\"mouthT\":0.3147319283512815,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (3) | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[0]\",\"n\":[0.9905804547606345,-0.1361888605339334,0.014246294700144494],\"d\":-0.01068472102510793,\"run\":0.10850608387884697},\"mouthT\":0.10850608387884697,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (3) | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[1]\",\"n\":[-0.9905804547606345,-0.1361888605339334,0.014246294700144494],\"d\":9.232022141063949,\"run\":0.31473192835128233},\"mouthT\":0.31473192835128233,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, square stool | Apron (3) | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[1]\",\"n\":[-0.9905804547606345,-0.1361888605339334,0.014246294700144494],\"d\":9.232022141063949,\"run\":0.10850608387884786},\"mouthT\":0.10850608387884786,\"inStock\":false}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front left | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front left | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front left | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front left | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front left | row 4#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front left | row 5#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front left | row 6#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front left | row 7#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front right | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front right | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front right | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front right | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front right | row 4#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front right | row 5#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front right | row 6#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Front right | row 7#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back left | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back left | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back left | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back left | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back left | row 4#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back left | row 5#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back left | row 6#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back left | row 7#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back right | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back right | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back right | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back right | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back right | row 4#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back right | row 5#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back right | row 6#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Back right | row 7#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (1) | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (1) | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (1) | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (1) | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (2) | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (2) | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (2) | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (2) | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (3) | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (3) | row 1#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (3) | row 2#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "dowelled aprons, plain table | Apron (3) | row 3#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "leg sockets, stool | Seat | row 0#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "leg sockets, stool | Seat | row 1#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "leg sockets, stool | Seat | row 2#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "leg sockets, stool | Seat | row 3#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "leg sockets, square stool, tenoned legs | Seat | row 0#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "leg sockets, square stool, tenoned legs | Seat | row 1#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "leg sockets, square stool, tenoned legs | Seat | row 2#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "leg sockets, square stool, tenoned legs | Seat | row 3#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "square: blind, broad face from max | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "square: blind, broad face from max | Board | row 0#1",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "square: blind, broad face from max | Board | row 0#2",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "square: through, broad face from max | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "square: through, broad face from max | Board | row 0#1",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "square: blind, end face from min | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "square: through, edge face from min | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "square: through, edge face from min | Board | row 0#1",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: enters | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[0]\",\"n\":[-0.9781476007338057,-0.20791169081775931,0],\"d\":19.562952014676114,\"run\":0.3188348425050336},\"mouthT\":0.3188348425050336,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: compound enters | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":{\"cut\":\"angleCuts[0]\",\"n\":[-0.9599509683854683,-0.2040438772118232,-0.19199019367709366],\"d\":19.271015690338274,\"run\":0.30383484250503767},\"mouthT\":0.30383484250503767,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: short of the run | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: bottom straddles | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: bottom at the bound | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: mouth straddles | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: other end | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "end cut: other end deep | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: tilted through the miter | Board | row 0#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: tilted across, through the miter | Board | row 0#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: tilted at the other end | Board | row 0#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ },
+ {
+  "key": "end cut: miter and bevel | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: row of two | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: row of two | Board | row 0#1",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: through | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: headed | Board | row 0#0",
+  "tilted": false,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":false}"
+ },
+ {
+  "key": "end cut: broad-face tilt (holeTilt ROW) | Board | row 0#0",
+  "tilted": true,
+  "value": "{\"entry\":null,\"mouthT\":0,\"inStock\":true}"
+ }
+]

@@ -1,11 +1,11 @@
-import type { AngleCut, Board, CutFrom, Dimension, HoleRow } from './types';
+import type { AngleCut, Board, CutFrom, Dimension, HoleRow, Region } from './types';
 import { DIMENSION_ORDER } from './geometry';
 import { clippedRegion } from './cuts';
-import { keptHalfSpace, type V3 } from './angleCuts';
+import { endCutOf, keptHalfSpace, type V3 } from './angleCuts';
 import { circleMeetsWaste, deriveCurveKind, localSegments, rectMeetsWaste, spanOf, squareSpan, uvDims, type CurveKind, type ViewCurve } from './curves';
 import { runoutReach } from './runout';
 import { camPartners } from './camBolt';
-import { HOLE_EPS, holeEnvelope, holeInstances, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type Hole } from './holes';
+import { HOLE_EPS, holeBottom, holeEnvelope, holeInstances, holeRegion, holeRims, holeRing, holeTouchesBox, tiltedHole, type Hole } from './holes';
 import { geometryBoard, profileFields, type ProfileKind } from './profiles';
 import { builtSwept, sweptWasteMeets, sweptWasteMeetsBox } from './sweep';
 import { boreMeetsMortise } from './mortises';
@@ -140,16 +140,33 @@ function meetsCylinders(A: Hole, B: Hole): boolean {
 
 /** Two holes meet when any envelope piece of one meets any of the other (counterbores spec §6.3): a head counts only over
  *  its own span. A headless hole's envelope is itself, so this is `meetsCylinders` exactly. */
-function meets(A: Hole, B: Hole): boolean {
-  const eb = holeEnvelope(B);
-  return holeEnvelope(A).some((a) => eb.some((b) => meetsCylinders(a, b)));
+function meets(A: Hole, B: Hole, ea?: CutEntry | null, eb?: CutEntry | null): boolean {
+  const wa = woodEntry(A, ea);
+  const wb = woodEntry(B, eb);
+  if (wa || wb) return woodMeets(A, B, wa, wb);
+  const envB = holeEnvelope(B);
+  return holeEnvelope(A).some((a) => envB.some((b) => meetsCylinders(a, b)));
+}
+/** meets-hole with a tilted entering bore on either side (spec §4): its capsule is its wood piece's (`woodPiece`, from axial
+ *  `run − spread`, never the air run from the stored mouth); the other hole's pieces keep theirs (`capsuleOf`). CONSERVATIVE. */
+function woodMeets(A: Hole, B: Hole, ea: CutEntry | null, eb: CutEntry | null): boolean {
+  const caps = (h: Hole, e: CutEntry | null): { c: [V3, V3]; r: number }[] =>
+    e ? [{ c: woodPiece(h, e).capsule, r: h.radius }] : holeEnvelope(h).map((p) => ({ c: capsuleOf(p), r: p.radius }));
+  const cb = caps(B, eb);
+  return caps(A, ea).some((a) => cb.some((b) => segmentDistance(a.c[0], a.c[1], b.c[0], b.c[1]) <= a.r + b.r + HOLE_EPS));
 }
 
 /** What the per-hole stock checks read off the board, computed once per board: every rectangular cut's region (a
  *  degenerate one dropped) and every angle cut's kept half-space, each carrying the cut it came from (`cut`), so a bore
  *  entering through an end cut's face (`cutEntry`) can be told from one that runs into it. */
 export interface StockPlane { n: V3; d: number; cut: Pick<AngleCut, 'id' | 'kind' | 'face' | 'from'> }
-export interface StockChecks { regions: ReturnType<typeof clippedRegion>[]; planes: StockPlane[] }
+export interface StockChecks {
+  regions: ReturnType<typeof clippedRegion>[];
+  planes: StockPlane[];
+  /** Each end's END MITER id (`endCutOf`: the one length-face cut there that removes stock, a miter), else null — the cut a
+   *  TILTED bore enters through (`tiltedEntryOf`; a cut that removes nothing is no end cut). */
+  endCuts: Record<CutFrom, string | null>;
+}
 export function stockChecks(board: Board): StockChecks {
   board = geometryBoard(board);
   return {
@@ -158,8 +175,14 @@ export function stockChecks(board: Board): StockChecks {
       const h = keptHalfSpace(board, c);
       return h ? [{ n: h.n, d: h.d, cut: { id: c.id, kind: c.kind, face: c.face, from: c.from } }] : [];
     }),
+    endCuts: { min: endMiterId(board, 'min'), max: endMiterId(board, 'max') },
   };
 }
+
+const endMiterId = (board: Board, end: CutFrom): string | null => {
+  const c = board.angleCuts.length > 0 ? endCutOf(board, end) : null;
+  return c && c !== 'other' ? c.id : null;
+};
 
 /**
  * A bore ENTERING THROUGH AN END CUT'S FACE (aprons spec §3.4): the end miter's id, its kept half-space (`n·x + d ≥ 0`,
@@ -169,15 +192,15 @@ export function stockChecks(board: Board): StockChecks {
 export interface CutEntry { cut: string; n: V3; d: number; run: number }
 
 /**
- * The entry, or null. Non-null exactly when `h` is square, headless and blind on the `length` face, exactly ONE angle
+ * The entry, or null. A SQUARE bore: non-null exactly when `h` is headless and blind on the `length` face, exactly ONE angle
  * cut's removed side is reached by the bore (`squareReaches`, the very test `offFlat` faults on, counted over cuts of ANY
  * kind, so a reached bevel or chamfer beside the miter disqualifies it), that cut is an end miter at the bore's own end
  * (`kind 'miter'`, `face 'length'`, `from` the bore's `from`), and EVERY generator line crosses its plane strictly inside
  * `(0, depth)`. Closed form: along the axis `n·x + d` is `f0 + dir·n_a·t` (f0 at the mouth centre), so the axis crosses at
  * `run = −f0 / (dir·n_a)` and a generator `w` off it (`|w| ≤ r`, in-plane) at `run − n·w / (dir·n_a)`: over the mouth
  * disc `run ± r·hypot(n_u, n_v) / (dir·n_a)`, both in `(HOLE_EPS, depth − HOLE_EPS)`. `dir·n_a > 0` (the waste at the
- * mouth, the wood below it) is required. No flag: the shape is recognised from the stored row and cut. A tilted bore is
- * out of scope (null): it stays off-flat. ONLY a SINGLE-HOLE row's bore enters (controller ruling, Task 1 review): a row's
+ * mouth, the wood below it) is required. No flag: the shape is recognised from the stored row and cut. A TILTED bore takes
+ * its own branch (`tiltedEntryOf`, dowelled miters spec §3.1; the square path above is untouched). ONLY a SINGLE-HOLE row's bore enters (controller ruling, Task 1 review): a row's
  * holes share one stored depth but their runs through the waste differ, so no one depth from the cut face is true of a
  * row of several; such a row stays off-flat exactly as before. The row is looked up on `board` by the hole's `row` id
  * (`singleRow`); a hole whose row is not on the board never enters.
@@ -186,11 +209,13 @@ export function cutEntry(board: Board, h: Hole): CutEntry | null {
   if (!entryCandidate(h) || board.angleCuts.length === 0) return null;
   return entryOf(stockChecks(board), h, singleRow(board, h));
 }
-const entryCandidate = (h: Hole) => !tiltedHole(h) && !h.head && !h.through && h.axis === 'length';
+/** Headless and blind on the `length` face, square or tilted (a tilted one takes `tiltedEntryOf`). */
+const entryCandidate = (h: Hole) => !h.head && !h.through && h.axis === 'length';
 /** The hole's row is on the board and has one hole. */
 const singleRow = (board: Pick<Board, 'holes'>, h: Hole) => board.holes.find((r) => r.id === h.row)?.count === 1;
-function entryOf({ planes }: StockChecks, h: Hole, single: boolean): CutEntry | null {
+function entryOf({ planes, endCuts }: StockChecks, h: Hole, single: boolean): CutEntry | null {
   if (!single || !entryCandidate(h)) return null;
+  if (tiltedHole(h)) return tiltedEntryOf(planes, endCuts, h);
   const reached = planes.filter((p) => squareReaches(p, h));
   if (reached.length !== 1) return null;
   const p = reached[0]!;
@@ -205,13 +230,114 @@ function entryOf({ planes }: StockChecks, h: Hole, single: boolean): CutEntry | 
   return { cut: p.cut.id, n: [p.n[0], p.n[1], p.n[2]], d: p.d, run };
 }
 
+/**
+ * A TILTED bore entering through its end's miter (dowelled miters spec §3.1, C10): its own recogniser, never the square
+ * branch's "exactly one plane reached" count — a tilted bore's stored mouth often overhangs into air past an edge, where a
+ * chamfer or bevel would be "reached" by the air run alone. So:
+ * - the entered cut is THE end miter at the bore's own end (`endCutOf`, read once in `stockChecks`: the one length-face cut
+ *   there that removes stock, a miter; one that removes nothing is not counted); any other plane is no reason to refuse
+ *   entry (the fault rules judge it);
+ * - into the wood: `n·bit > HOLE_EPS`, `bit` unnormalised (face component ±1, so a parameter along it is AXIAL);
+ * - along the axis `n·x + d = f0 + t·(n·bit)`: the axis crosses at `run = −f0 / (n·bit)` (axial), and a generator offset
+ *   `w ⟂ b̂`, `|w| ≤ r`, at `run − n·w / (n·bit)`, so over the disc at `run ± r·‖n − (n·b̂)·b̂‖ / (n·bit)`; both strictly inside
+ *   `(HOLE_EPS, reach − HOLE_EPS)`, `reach` the axial reach. The NORM form, never `r·√(1 − (n·b̂)²)`: a dowel square to the
+ *   miter face has `n·b̂` = 0.9999999999999999 in floats, and the root form's 1.3e-9 spread is above HOLE_EPS.
+ */
+function tiltedEntryOf(planes: StockPlane[], endCuts: StockChecks['endCuts'], h: Hole): CutEntry | null {
+  const id = endCuts[h.dir === 1 ? 'min' : 'max'];
+  const p = id === null ? undefined : planes.find((q) => q.cut.id === id);
+  if (!p) return null;
+  const nb = p.n[0] * h.bit[0] + p.n[1] * h.bit[1] + p.n[2] * h.bit[2];
+  if (!(nb > HOLE_EPS)) return null;
+  // n − (n·b̂)·b̂ with b̂ = bit/L: n − (n·bit)·bit/L².
+  const L2 = h.bit[0] ** 2 + h.bit[1] ** 2 + h.bit[2] ** 2;
+  const g = [0, 1, 2].map((i) => p.n[i]! - (nb * h.bit[i]!) / L2);
+  const spread = (h.radius * Math.hypot(g[0]!, g[1]!, g[2]!)) / nb;
+  const f0 = p.n[0] * h.centre[0] + p.n[1] * h.centre[1] + p.n[2] * h.centre[2] + p.d;
+  const run = -f0 / nb;
+  if (!(run - spread > HOLE_EPS && run + spread < h.reach - HOLE_EPS)) return null;
+  return { cut: p.cut.id, n: [p.n[0], p.n[1], p.n[2]], d: p.d, run };
+}
+
+/**
+ * A TILTED entering bore's WOOD PIECE `P` (dowelled miters spec §4): the cylinder from the miter plane's crossing curve `E` to
+ * the bottom disc `D` — what every fault rule judges on such a bore; the stored mouth (in the miter's waste, often off the stock
+ * face, §3.2) is never read as wood. A linear function's extreme over `P` is over `E ∪ D` (convexity):
+ * - `ec`: E's centre, `c + run·bit` (on the plane).
+ * - `extent(g)`: E's half-extent along `g` (any length; linear in g). E's points are `ec + w − ((n·w)/(n·b̂))·b̂` over
+ *   `w ⟂ b̂`, `|w| ≤ r`, so `g·(x − ec) = w·h` with `h = g − n·(g·b̂)/(n·b̂)`, and the half-extent is `r·|h − (h·b̂)·b̂|`. Exact.
+ *   (h·b̂ is 0 by construction; the projection is kept as the spec states it, harmless in floats.)
+ * - `discExtent(i)`: D's half-extent on axis i, `r·√(1 − b̂_i²)` (today's tilted bottom-disc form).
+ * - `box`: `E ∪ D`'s axis-aligned box (exact for P).
+ * - `capsule`: the axis segment from axial `run − spread` (§3.1's half-range: the nearest generator's crossing) to the far
+ *   centre; every point of P is within `r` of it (a point of P is `c + t·bit + w`, `t` past its generator's crossing), so the
+ *   capsule of radius r contains P. CONSERVATIVE.
+ */
+interface WoodPiece { ec: V3; extent(g: V3): number; box: { lo: V3; hi: V3 }; capsule: [V3, V3] }
+function woodPiece(h: Hole, e: CutEntry): WoodPiece {
+  const L = lenOf(h);
+  const b: V3 = [h.bit[0] / L, h.bit[1] / L, h.bit[2] / L];
+  const n = e.n;
+  const nb = n[0] * b[0] + n[1] * b[1] + n[2] * b[2];
+  const at = (t: number): V3 => [h.centre[0] + t * h.bit[0], h.centre[1] + t * h.bit[1], h.centre[2] + t * h.bit[2]];
+  const ec = at(e.run);
+  const extent = (g: V3): number => {
+    const k = (g[0] * b[0] + g[1] * b[1] + g[2] * b[2]) / nb;
+    const hv: V3 = [g[0] - k * n[0], g[1] - k * n[1], g[2] - k * n[2]];
+    const hb = hv[0] * b[0] + hv[1] * b[1] + hv[2] * b[2];
+    return h.radius * Math.hypot(hv[0] - hb * b[0], hv[1] - hb * b[1], hv[2] - hb * b[2]);
+  };
+  const far = farOf(h);
+  const lo: V3 = [0, 0, 0]; const hi: V3 = [0, 0, 0];
+  for (let i = 0; i < 3; i += 1) {
+    const g: V3 = [0, 0, 0]; g[i] = 1;
+    const eh = extent(g);
+    const dh = h.radius * Math.sqrt(Math.max(0, 1 - b[i]! * b[i]!));
+    lo[i] = Math.min(ec[i]! - eh, far[i]! - dh);
+    hi[i] = Math.max(ec[i]! + eh, far[i]! + dh);
+  }
+  // §3.1's spread, the norm form: r·‖n − (n·b̂)·b̂‖ / (n·bit), axial.
+  const spread = (h.radius * Math.hypot(n[0] - nb * b[0], n[1] - nb * b[1], n[2] - nb * b[2])) / (nb * L);
+  return { ec, extent, box: { lo, hi }, capsule: [at(e.run - spread), far] };
+}
+/** The tilted entering bore's entry, or null — the ONE gate of every wood-piece branch below (a square entering bore keeps
+ *  today's `skip` path; a tilted non-entering bore today's tilted rules). */
+const woodEntry = (h: Hole, e: CutEntry | null | undefined): CutEntry | null => (e && tiltedHole(h) ? e : null);
+
+/** breaks-out on the wood piece (spec §4): P inside the stock box on ALL THREE axes (E's and D's extents), tangent allowed.
+ *  Exact. The in-plane axes are judged first (an edge), then the face axis (the far end). */
+function woodBreaksOut(board: Board, h: Hole, p: WoodPiece): { dim: Dimension; side: CutFrom } | null {
+  for (const i of [...inPlane(h), idx(h.axis)]) {
+    const d = DIMENSION_ORDER[i]!;
+    if (p.box.lo[i]! < -HOLE_EPS) return { dim: d, side: 'min' };
+    if (p.box.hi[i]! > board[d] + HOLE_EPS) return { dim: d, side: 'max' };
+  }
+  return null;
+}
+
+/** off-flat on the wood piece (spec §4): the entered cut skipped; every other angle cut's plane by the minimum over E ∪ D
+ *  (exact: `n·ec + d − extent(n)` over E, `discMin` over D); a rectangular cut by P's box touching its region, closed
+ *  (CONSERVATIVE, as `tiltedOffFlat`). */
+function woodOffFlat({ regions, planes }: Pick<StockChecks, 'regions' | 'planes'>, h: Hole, e: CutEntry, p: WoodPiece): boolean {
+  const { lo, hi } = p.box;
+  if (regions.some((r) => DIMENSION_ORDER.every((d, i) => lo[i]! <= r[d][1] + HOLE_EPS && hi[i]! >= r[d][0] - HOLE_EPS))) return true;
+  return planes.some((q) => q.cut.id !== e.cut
+    && Math.min(q.n[0] * p.ec[0] + q.n[1] * p.ec[1] + q.n[2] * p.ec[2] + q.d - p.extent(q.n), discMin(h, q.n, q.d)) < -HOLE_EPS);
+}
+
 /** The axial offset of the drawn mouth along the axis (aprons spec §3.4): `run` for a bore entering through an end cut's
  *  face, 0 for every other hole (its mouth is the stock face). */
 export const cutMouthT = (board: Board, h: Hole): number => cutEntry(board, h)?.run ?? 0;
 
 /** A board-local point slid ALONG the bore's axis onto the cut's plane: the one move that takes a mouth-ring point (or a
- *  wall generator's start) from the stock end to the cut face. */
+ *  wall generator's start) from the stock end to the cut face. A TILTED bore's slides along its BIT (dowelled miters spec
+ *  §5): `q = p + s·bit`, `s = −(n·p + d)/(n·bit)`, so a point on the cylinder stays on it. The square branch keeps
+ *  `q[a] += dir·s` byte for byte (G4). */
 export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
+  if (tiltedHole(h)) {
+    const s = -(e.n[0] * p[0]! + e.n[1] * p[1]! + e.n[2] * p[2]! + e.d) / (e.n[0] * h.bit[0] + e.n[1] * h.bit[1] + e.n[2] * h.bit[2]);
+    return [p[0]! + s * h.bit[0], p[1]! + s * h.bit[1], p[2]! + s * h.bit[2]];
+  }
   const a = idx(h.axis);
   const s = -(e.n[0] * p[0]! + e.n[1] * p[1]! + e.n[2] * p[2]! + e.d) / (h.dir * e.n[a]!);
   const q: V3 = [p[0]!, p[1]!, p[2]!];
@@ -219,16 +345,52 @@ export function slideToCut(e: CutEntry, h: Hole, p: readonly number[]): V3 {
   return q;
 }
 
-/** A hole's rim segments for the edge lines (`holeRims`), the entering bore's mouth ring on the cut plane. */
+/** A hole's rim segments for the edge lines (`holeRims`), the entering bore's mouth ring on the cut plane. A TILTED
+ *  entering bore's far loop is its bottom disc square to the bit (`holeBottom`, as `holeRims`): an entering bore is blind. */
 export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
   const e = cutEntry(board, h);
   if (!e) return holeRims(h);
   const loop = (r: V3[]) => r.map((p, i) => [p, r[(i + 1) % r.length]!] as [V3, V3]);
-  return [...loop(holeRing(h, 0).map((p) => slideToCut(e, h, p))), ...loop(holeRing(h, h.depth))];
+  return [...loop(holeRing(h, 0).map((p) => slideToCut(e, h, p))), ...loop(tiltedHole(h) ? holeBottom(h) : holeRing(h, h.depth))];
+}
+
+/**
+ * A single-hole row's depth IN THE WOOD when its bore enters through an end cut's face (aprons spec §3.4; dowelled miters
+ * spec §5): measured from the cut face along the bit, `(reach − run)·‖bit‖` (both axial). A square bore's bit is unit and
+ * its reach its depth, so its value is `depth − run`, computed as exactly that (G4: byte for byte as before). Undefined
+ * for every other row. The ONE formula: the bench line (`holeText` `entryInWood`) and Add apron (`aprons.ts`) read it.
+ * `r` is judged whether or not `board.holes` holds it, as holeFaults judges it (cutEntry finds the row on the board).
+ */
+export function entryWoodDepth(board: Board, r: HoleRow): number | undefined {
+  const x = rowEntry(board, r);
+  if (!x) return undefined;
+  const { h, e } = x;
+  if (!tiltedHole(h)) return (r.depth as number) - e.run;
+  return (h.reach - e.run) * Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+}
+
+/** A single-hole row's bore and its entry through an end cut's face (`cutEntry`), or null: `entryWoodDepth`'s lookup, shared
+ *  with the bench line's miter-face position (`holeText` `miterFaceWhere`). `r` is judged whether or not `board.holes` holds it. */
+export function rowEntry(board: Board, r: HoleRow): { h: Hole; e: CutEntry } | null {
+  if (r.count !== 1 || r.depth === 'through' || r.face !== 'length') return null;
+  const h = holeInstances(board, r)[0]!;
+  const e = cutEntry({ ...board, holes: [...board.holes.filter((x) => x.id !== r.id), r] }, h);
+  return e ? { h, e } : null;
+}
+
+/**
+ * Whether part `b`'s `end` already has a bore ENTERING through its end cut's face (`entryWoodDepth` defined: a single blind
+ * headless row on the `length` face at that end that `cutEntry` recognises, square or tilted). Dowel the miters refuses such an
+ * end, and so do Spline the miters and Key the miters (dowelled miters spec §7.4, §9: the C8 rule both ways).
+ */
+export function hasEnteringBore(b: Board, end: CutFrom): boolean {
+  return b.holes.some((r) => r.face === 'length' && r.from === end && entryWoodDepth(b, r) !== undefined);
 }
 
 /** breaks-out: the face edge the circle runs past (tangent allowed), or null. A curve's waste is `intoCurve`, the same fault kind. */
-export function breaksOut(board: Board, h: Hole): { dim: Dimension; side: CutFrom } | null {
+export function breaksOut(board: Board, h: Hole, entry?: CutEntry | null): { dim: Dimension; side: CutFrom } | null {
+  const we = woodEntry(h, entry);
+  if (we) return woodBreaksOut(board, h, woodPiece(h, we));
   for (const p of holeEnvelope(h)) { const e = pieceBreaksOut(board, p); if (e) return e; }
   return null;
 }
@@ -264,12 +426,20 @@ function tiltedBreaksOut(board: Board, h: Hole): { dim: Dimension; side: CutFrom
  *  rectangle it projects to on (u, v). The first such curve, or null. A round tenon's square-span view curves are skipped
  *  (final review M2, ruling TFa): they are not curve cuts, and a hole meeting the tenon's zone is the TENON's fault
  *  (`tenonFaults`' meets-feature, KEPT and noted, inv 58), never a hole's breaks-out into "a curve cut". */
-export function intoCurve(board: Board, h: Hole): FaultCurve | null {
+export function intoCurve(board: Board, h: Hole, entry?: CutEntry | null): FaultCurve | null {
   board = geometryBoard(board);
+  // A tilted entering bore (spec §4): its wood piece's box, the tilted path's box test (CONSERVATIVE).
+  const we = woodEntry(h, entry);
+  if (we) {
+    const { lo, hi } = woodPiece(h, we).box;
+    const box = {} as Region;
+    DIMENSION_ORDER.forEach((d, i) => { box[d] = [lo[i]!, hi[i]!]; });
+    return pieceIntoCurve(board, h, box);
+  }
   for (const p of holeEnvelope(h)) { const c = pieceIntoCurve(board, p); if (c) return c; }
   return null;
 }
-function pieceIntoCurve(board: Board, h: Hole): FaultCurve | null {
+function pieceIntoCurve(board: Board, h: Hole, woodBox?: Region): FaultCurve | null {
   for (const c of board.curves) {
     if (squareSpan(c)) continue;
     const [u, v] = uvDims(c.through);
@@ -278,7 +448,7 @@ function pieceIntoCurve(board: Board, h: Hole): FaultCurve | null {
     const segs = localSegments(board, c);
     let hit: boolean;
     // A tilted bore (spec §6.3, conservative): its true box (holeRegion) projected on (u, v), whichever way it runs.
-    const box = tiltedHole(h) ? holeRegion(h) : null;
+    const box = woodBox ?? (tiltedHole(h) ? holeRegion(h) : null);
     if (box) hit = rectMeetsWaste(segs, [box[u][0], box[v][0]], [box[u][1], box[v][1]]);
     else if (h.axis === c.through) hit = circleMeetsWaste(segs, [h.centre[iu]!, h.centre[iv]!], h.radius);
     else {
@@ -303,7 +473,7 @@ function pieceIntoCurve(board: Board, h: Hole): FaultCurve | null {
   // A swept profile (profile runs b1, §4.1, P14): only those boardBodies builds; keyed by its id through `curve` (P7). A
   // tilted bore takes the box footprint test on its true box (spec §6.3, conservative; sweptWasteMeetsBox is closed).
   if (board.profiles.length > 0) {
-    const box = tiltedHole(h) ? holeRegion(h) : null;
+    const box = woodBox ?? (tiltedHole(h) ? holeRegion(h) : null);
     for (const p of builtSwept(board)) if (box ? sweptWasteMeetsBox(board, p, box) : sweptWasteMeets(board, p, h)) return { id: p.id, kind: null, profile: p.kind };
   }
   return null;
@@ -316,7 +486,9 @@ function pieceIntoCurve(board: Board, h: Hole): FaultCurve | null {
  * or a point of the cylinder lies on an angle cut's removed side (the linear minimum over each end disc) — except the
  * cut a bore enters through (`skip`, `cutEntry`'s id: its waste run is air; aprons spec §3.4).
  */
-export function offFlat(checks: StockChecks, h: Hole, skip?: string): boolean {
+export function offFlat(checks: StockChecks, h: Hole, skip?: string, entry?: CutEntry | null): boolean {
+  const we = woodEntry(h, entry);
+  if (we) return woodOffFlat(checks, h, we, woodPiece(h, we));
   return holeEnvelope(h).some((p) => pieceOffFlat(checks, p, skip));
 }
 /** A SQUARE bore has a point on the plane's removed side: the linear minimum over each end disc. THE one test, read by
@@ -331,7 +503,8 @@ function squareReaches(p: StockPlane, h: Hole): boolean {
     return p.n[0] * c[0]! + p.n[1] * c[1]! + p.n[2] * c[2]! + p.d - h.radius * perp < -HOLE_EPS;
   });
 }
-/** `skip`: the id of the cut the bore enters through (`cutEntry`), whose waste run is air. Only a square bore enters. */
+/** `skip`: the id of the cut the bore enters through (`cutEntry`), whose waste run is air. A tilted bore's off-flat
+ *  (`tiltedOffFlat`) takes no `skip`. */
 function pieceOffFlat({ regions, planes }: StockChecks, h: Hole, skip?: string): boolean {
   if (tiltedHole(h)) return tiltedOffFlat({ regions, planes }, h);
   const [u, v] = inPlane(h);
@@ -354,7 +527,7 @@ function pieceOffFlat({ regions, planes }: StockChecks, h: Hole, skip?: string):
  * cut is judged off the flat. Against an angle cut EXACT: the minimum of `n·x + d` over the bore is over its end curves
  * (the closed forms above: `ringMin` at the mouth and a through exit, `discMin` at a blind bottom).
  */
-function tiltedOffFlat({ regions, planes }: StockChecks, h: Hole): boolean {
+function tiltedOffFlat({ regions, planes }: Pick<StockChecks, 'regions' | 'planes'>, h: Hole): boolean {
   if (regions.some((r) => holeTouchesBox(h, r))) return true;
   return planes.some((p) => Math.min(ringMin(h, p.n, p.d, h.centre), h.through ? ringMin(h, p.n, p.d, farOf(h)) : discMin(h, p.n, p.d)) < -HOLE_EPS);
 }
@@ -408,19 +581,27 @@ export function holeFaults(board: Board, row: HoleRow, opts?: { camPairs?: boole
   const others = board.holes.filter((r) => r.id !== row.id).flatMap((r) => holeInstances(board, r));
   const checks = stockChecks(board);
   const partners = opts?.camPairs === false ? undefined : camPartners([...mine, ...others]);
+  // Each hole's entry, once (`row` may not be on the board: its own count decides; the others are the board's rows).
+  const entries = new Map<Hole, CutEntry | null>([
+    ...mine.map((h) => [h, entryOf(checks, h, row.count === 1)] as const),
+    ...others.map((o) => [o, entryOf(checks, o, singleRow(board, o))] as const),
+  ]);
   const out: HoleFault[] = [];
   for (const h of mine) {
-    const edge = breaksOut(board, h);
+    const e = entries.get(h) ?? null;
+    const edge = breaksOut(board, h, e);
     if (edge) out.push({ index: h.index, kind: 'breaks-out', edge });
-    const curve = intoCurve(board, h);
+    const curve = intoCurve(board, h, e);
     if (curve) out.push({ index: h.index, kind: 'breaks-out', curve });
-    if (offFlat(checks, h, entryOf(checks, h, row.count === 1)?.cut)) out.push({ index: h.index, kind: 'off-flat' });
-    const hit = [...mine.filter((o) => o.index !== h.index), ...others].find((o) => partners?.get(h) !== o && meets(h, o));
+    if (offFlat(checks, h, e?.cut, e)) out.push({ index: h.index, kind: 'off-flat' });
+    const hit = [...mine.filter((o) => o.index !== h.index), ...others].find((o) => partners?.get(h) !== o && meets(h, o, e, entries.get(o)));
     if (hit) out.push({ index: h.index, kind: 'meets-hole', other: { row: hit.row, index: hit.index } });
     // Apron tenons spec §6: a bore meeting one of the part's mortises (`boreMeetsMortise`, `mortiseFaults`' own `meets` test).
     if (boreMeetsMortise(board, h)) out.push({ index: h.index, kind: 'meets-mortise' });
     if (tooDeep(board, h)) out.push({ index: h.index, kind: 'too-deep' });
-    if (tooShallow(h)) out.push({ index: h.index, kind: 'too-shallow' });
+    // too-shallow is not judged on a tilted entering bore (spec §4): its entry face is the miter, and §3.1's strict crossing
+    // condition is its analogue.
+    if (!woodEntry(h, e) && tooShallow(h)) out.push({ index: h.index, kind: 'too-shallow' });
   }
   return out;
 }

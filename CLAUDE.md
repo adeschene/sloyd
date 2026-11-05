@@ -31,11 +31,10 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `44d2b28a`, bundle `index-Jg05hM9p.js`, CSS `index-CHdJmVk3.css`, SCHEMA 41** (keyed miters fu 768, copy reviews fu 789 and 801;
-  deployed 2026-11-04; browser 8 PASS, KM-R1–R12 approved; earlier: `docs/rounds.md`).
+- **Production: `44d2b28a`, bundle `index-Jg05hM9p.js`, CSS `index-CHdJmVk3.css`, SCHEMA 41** (deployed 2026-11-04; detail: `docs/rounds.md`).
 - **Rollback:** the nearest refusing boundary is `6cf976fc` (`index-CtP972Jx.js`, schema 40) — it refuses every project saved at 41; export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-04):** the Plans session (fu 654's half). Owed: tenons by eye. Then the feature-sized list (ask first).
+- **NEXT (2026-11-05):** dowelled miters (fu 680) is on branch `dowelled-miters` (no schema; not merged or deployed), awaiting the browser check. Then the Plans session (fu 654's half); owed: tenons by eye; then the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -132,6 +131,7 @@ or its role changes; where a file's own doc comment is its single source of trut
 | aprons, dowel joints | `aprons.ts` (both joints), `apronText.ts`; `dowelJoints.ts`; entering bore `holeFaults.ts` `cutEntry` (inv 66) |
 | rect tenons, mortises | `rectTenons.ts`, `mortises.ts`; the joint `mortiseJoints.ts`; hand grow `tenonGrow.ts`, fit `mortiseFit.ts`; text `rectTenonText.ts` (inv 67) |
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
+| dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
 | miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
@@ -392,7 +392,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     convex. `holeFaults` is the ONE strict-rule decider.** An add is refused on any fault, an edit only
     when it ADDS one; a fault a later edit causes is KEPT, noted, never clamped. **A row may TILT (schema 23);
     `holeTilt.ts` is the ONE home of tilt math**; square rows keep their paths byte for byte. **A tilted row's
-    faults are EXACT or CONSERVATIVE, never under-reported**. Leg sockets: `legSockets.ts` the ONE decider; `boreRow` the ONE bore core; `cutEntry` the ONE entering-bore recogniser; `boreAlongAxis`, `tenonInSeat` the ONE coaxial and tenoned-leg tests. **Generate and Refine AUTHOR holes through `holeWorld.ts`, the ONE converter**
+    faults are EXACT or CONSERVATIVE, never under-reported**. Leg sockets: `legSockets.ts` the ONE decider; `boreRow` the ONE bore core; `cutEntry` the ONE entering-bore recogniser (a TILTED bore enters through an end miter too: every fault rule and reader judges it on its wood piece `P`, crossing curve ∪ bottom disc, never the stored mouth (slot, kerf and mortise deciders: the stored mouth, CONSERVATIVE, fu 826); the square branch byte for byte); `boreAlongAxis`, `tenonInSeat` the ONE coaxial and tenoned-leg tests. **Generate and Refine AUTHOR holes through `holeWorld.ts`, the ONE converter**
     (untouched rows EXACT; a strict model fault KEPT and flagged). `drawsAsBox` is the ONE BoxGeometry routing.
     **A curved part's mesh is WATERTIGHT**; a shaped part is ONE geometry
     (`partMesh`), never memoised on the shared bodies. **Rebuild performance breaks silently** (`docs/invariants.md`). Perf guards are the MINIMUM of 9, lowered only, never raised.
@@ -516,7 +516,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     length is EXACT. **`dowelJoints.ts` is THE dowel-joint recogniser** (two or more pairs; inv 39 (d)); **`cutEntry` the ONE recogniser of a bore entering through an end cut's face** (inv 50). A dowel-free project is byte for
     byte as before, but for inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the CLOSURE.
     **Tenons** (inv 67): a linked leg's mortise REUSED by `seatedInMortise`, never
-    exact equality; a closure holds ONE joint kind (Fit: the full text).
+    exact equality; a closure holds ONE joint kind (Fit: the full text). **`dowelledMiters.ts` `dowelPlan` is the ONE planner of Dowel the miters** (tilted entering rows; refusals before `edit()`; pairs ASSERTED against `dowelJoints`; ONE undo entry).
 
 67. **A rect tenon and a mortise are STORED features (schema 37; through, wedges and haunches 38); `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
     fault decider (`rectTenonFaults`, `mortiseFaults`); `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser (invs 38, 39 (d)).** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
@@ -549,7 +549,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 13975 tests (2 todo) across 395 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 14175 tests (2 todo) across 405 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

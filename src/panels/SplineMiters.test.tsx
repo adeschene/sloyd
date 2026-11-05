@@ -197,7 +197,7 @@ describe('Slots and Spline selects (through splines Task 9)', () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
     await user.selectOptions(screen.getByLabelText('Slots'), 'Through');
-    expect(screen.getAllByLabelText('Count').length).toBe(1); // only Key the miters' remains
+    expect(screen.getAllByLabelText('Count').length).toBe(2); // only Key the miters' and Dowel the miters' remain
     for (const l of ['Stop at the long point', 'Stop at the other end']) expect(screen.queryByLabelText(l)).toBeNull();
     expect(screen.queryByText('On a case miter, the first stop is at the lower end.')).toBeNull();
     expect(field('Kerf')).toBeTruthy();

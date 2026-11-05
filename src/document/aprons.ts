@@ -8,8 +8,8 @@ import { createBoard } from './document';
 import { nextId } from './ids';
 import { uniqueName } from './names';
 import { leanMap, leans } from './lean';
-import { holeInstances, mm } from './holes';
-import { cutEntry, holeFaults } from './holeFaults';
+import { mm } from './holes';
+import { entryWoodDepth, holeFaults } from './holeFaults';
 import { socketFaultWords } from './holeText';
 import { fromWorld, toWorld } from './snapPoints';
 import { boreAlongAxis, boreEnds, boreRow, dowelLegRow, faceCrossing, partAxis, rungEntryOf, type WorldAxis } from './legSockets';
@@ -1370,7 +1370,7 @@ export function apronOf(world: readonly Board[], apron: Board, bandTypes?: reado
   const used = usedRows(world, apron, [first], a.leg, new Set([apron.id]))[0];
   const legRow = used && 'tied' in used ? used.tied[0]! : used;
   if (!legRow) return null;
-  const inWood = (first.depth as number) - (cutEntry(apron, holeInstances(apron, first)[0]!)?.run ?? 0);
+  const inWood = entryWoodDepth(apron, first) ?? (first.depth as number);
   const stagger = dowelMouth(apron, first).m[1] - (top - width / (2 * n));
   return {
     joint: 'dowels', legs: [a.leg, b.leg], top, offset, seated: a.seated && b.seated, dowels: n, diameter: d,

@@ -80,7 +80,7 @@ describe('the Key the miters section', () => {
     await user.click(button());
     expect(fn).toHaveBeenCalledWith(FRAME, { ...AUTO, material: 'walnut' });
     expect(screen.getByText('Keyed 4 corners, 1 key each')).toBeTruthy();
-    await user.type(screen.getAllByLabelText('Depth').at(-1)!, '1/4');
+    await user.type(screen.getAllByLabelText('Depth').at(-2)!, '1/4');
     await user.tab();
     expect(screen.queryByText(/^Keyed/)).toBeNull();
   });
@@ -88,7 +88,7 @@ describe('the Key the miters section', () => {
   it('a refusal shows the store sentence and changes nothing', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
-    await user.type(screen.getAllByLabelText('Depth').at(-1)!, '5');
+    await user.type(screen.getAllByLabelText('Depth').at(-2)!, '5');
     await user.tab();
     await user.click(button());
     expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
@@ -110,7 +110,7 @@ describe('the Key the miters section', () => {
     const user = userEvent.setup();
     const doc = frame();
     open(doc, FRAME);
-    await user.type(screen.getAllByLabelText('Count').at(-1)!, '9');
+    await user.type(screen.getAllByLabelText('Count').at(-2)!, '9');
     await user.tab();
     expect(button().disabled).toBe(true);
     // The document changes under the same selection (as an undo of the miters would), so the panel is not remounted.

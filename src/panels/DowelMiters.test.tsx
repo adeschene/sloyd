@@ -1,0 +1,102 @@
+import { vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useStore } from '../store/store';
+import { createDocument } from '../document/document';
+import type { SloydDocument } from '../document/document';
+import { FRAME, frameParts } from '../document/splineFixtures';
+import { DOWEL_COUNT, DOWEL_SIZE_POSITIVE } from '../document/dowelText';
+import { IMPERIAL, type Units } from '../units/length';
+import { Properties } from './Properties';
+
+/** Dowelled miters Task 7 (spec §7.3): the Dowel the miters section. */
+const s = () => useStore.getState();
+const frame = (): SloydDocument => ({ ...createDocument('Frame'), boards: frameParts() });
+const open = (doc: SloydDocument, ids: string[]) => {
+  s().replaceDocument(doc);
+  s().selectBoard(ids[0]!);
+  for (const i of ids.slice(1)) s().toggleSelected(i);
+  render(<Properties />);
+};
+const button = () => screen.getByRole('button', { name: 'Dowel the miters' }) as HTMLButtonElement;
+const realDowel = s().dowelMiters;
+afterEach(() => { act(() => { s().setExplode(0); useStore.setState({ dowelMiters: realDowel }); }); });
+
+describe('the Dowel the miters section', () => {
+  it('four frame parts: 4 mitered corners, three Auto fields, an enabled button', () => {
+    open(frame(), FRAME);
+    expect(screen.getAllByText('4 mitered corners').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: 'Dowel the miters' })).toBeTruthy();
+    for (const l of ['Count', 'Diameter', 'Depth']) {
+      expect((screen.getAllByLabelText(l) as HTMLInputElement[]).some((i) => i.placeholder === 'Auto')).toBe(true);
+    }
+    expect(button().disabled).toBe(false);
+  });
+
+  it('hidden with fewer than two parts', () => {
+    open(frame(), ['L']);
+    expect(screen.queryByRole('button', { name: 'Dowel the miters' })).toBeNull();
+  });
+
+  it('hidden with no mitered corner among the selection', () => {
+    open(frame(), ['L', 'R']);
+    expect(screen.queryByRole('button', { name: 'Dowel the miters' })).toBeNull();
+  });
+
+  it('a count of 9 shows DOWEL_COUNT, disables the button and writes nothing', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    await user.type(screen.getAllByLabelText('Count').at(-1)!, '9');
+    await user.tab();
+    expect(screen.getByRole('alert').textContent).toBe(DOWEL_COUNT);
+    expect(button().disabled).toBe(true);
+    expect(s().past.length).toBe(0);
+  });
+
+  it('a zero diameter shows DOWEL_SIZE_POSITIVE', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    await user.type(screen.getAllByLabelText('Diameter').at(-1)!, '0');
+    await user.tab();
+    expect(screen.getByRole('alert').textContent).toBe(DOWEL_SIZE_POSITIVE);
+  });
+
+  it('the button applies once and shows the dowelDone note', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    await user.click(button());
+    expect(screen.getByText(/^Dowelled 4 corners, \d+ dowels? each, .+ × .+\.$/)).toBeTruthy();
+    expect(s().past.length).toBe(1);
+  });
+
+  it('a note without per-corner numbers when Auto differed; a field change clears it', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    act(() => useStore.setState({ dowelMiters: vi.fn(() => ({ corners: 4, perCorner: null, d: null, depth: null })) }));
+    await user.click(button());
+    expect(screen.getByText('Dowelled 4 corners.')).toBeTruthy();
+    await user.type(screen.getAllByLabelText('Depth').at(-1)!, '1/4');
+    await user.tab();
+    expect(screen.queryByText(/^Dowelled/)).toBeNull();
+  });
+
+  it('a store refusal shows its sentence and changes nothing', async () => {
+    const user = userEvent.setup();
+    open(frame(), FRAME);
+    await user.type(screen.getAllByLabelText('Depth').at(-1)!, '5');
+    await user.tab();
+    await user.click(button());
+    expect(screen.getAllByRole('alert').length).toBeGreaterThan(0);
+    expect(s().past.length).toBe(0);
+  });
+});
+
+describe('dowelDone with Auto-mixed values', () => {
+  it('leaves out what differs and prints diameters at 0.1 mm in metric', async () => {
+    const { dowelDone } = await import('../document/dowelText');
+    expect(dowelDone(4, 2, 0.375, 1.5, IMPERIAL)).toMatch(/^Dowelled 4 corners, 2 dowels each, .+ × .+\.$/);
+    expect(dowelDone(1, 1, null, null, IMPERIAL)).toBe('Dowelled 1 corner, 1 dowel each.');
+    expect(dowelDone(2, null, 0.375, null, IMPERIAL)).toMatch(/^Dowelled 2 corners, .+ diameter\.$/);
+    expect(dowelDone(2, null, 6.35 / 25.4, 1.5, { display: 'metric-mm', precision: 16 } as Units)).toContain('6.4');
+  });
+});
