@@ -28,10 +28,10 @@ the action. Record PASS or FAIL per check, with what was seen; the by-eye items 
 | 11 | Refusals both ways: Spline the miters, Key the miters and Dowel the miters on the biscuited frame. | Each refuses with the biscuit words (`… is already biscuited; remove its biscuit slots first`). | PASS — Spline, Key and Dowel the miters each: `The miter at Left's length max end is already biscuited; remove its biscuit slots first.` |
 | 12 | Editing: on the biscuited frame, resize one rail's width so a slot no longer fits. | The resize is NOT refused; the slot's fault is KEPT and noted: a `slot-fault` in the design checks naming a biscuit slot, ` — check: …` on Properties' row. | PASS (run on the box's Front, width 12" → 9") — not refused; slots kept; rows end `— check: runs off its miter face (and 1 more)`; design checks: four `slot-fault`s, e.g. `Front's #20 biscuit slot 3 of 3 in the miter at the length max end runs off its miter face.` |
 
-**By eye (the user's):**
+**By eye (the user's): APPROVED 2026-11-05 ("All good, go ahead and merge, then deploy").**
 - The edge-on arc: on the Plans sheet (and a drawing) a biscuit slot whose arc plane is edge-on to the view is drawn as ONE segment, not a
-  thick doubled line (`arcOutline`, ledger Task 4). PENDING.
+  thick doubled line (`arcOutline`, ledger Task 4). APPROVED.
 - A faulted biscuit's edge-on segments (check 12's part on Plans): the faulted convention draws about ten collinear hidden segments edge-on;
-  confirm it does not read as clutter. PENDING.
-- The arc's look in the viewport (X-ray) and the section cap, on real hardware (26a). PENDING.
-- The slot's place across the miter face (slid versus centred) reads right at the bench on the 3/4" box. PENDING.
+  confirm it does not read as clutter. APPROVED.
+- The arc's look in the viewport (X-ray) and the section cap, on real hardware (26a). APPROVED.
+- The slot's place across the miter face (slid versus centred) reads right at the bench on the 3/4" box. APPROVED.
