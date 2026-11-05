@@ -346,7 +346,7 @@ strings.
 
 ## 12. Verification
 
-- **Unit (TDD)**: `biscuitPrism` on frame and case miters at 45° and 30°, both ends, every flag (`chiralPart`), the arc through the
+- **Unit (TDD)**: `biscuitLens` (both kinds) on frame and case miters at 45° and 30°, both ends, every flag (`chiralPart`), the arc through the
   chord's ends and the depth point, `r` = 50 mm from the planned numbers; the box contains the lens; `size`'s biscuit clauses, each
   mutated; load (an unknown size or a through biscuit dropped; a material dropped from the slot only; a too-short slot kept and
   faulted); `isSplinePair` condition 0 (spline vs biscuit, #10 vs #20, each refused); `splineJoints` excludes biscuit pairs and
