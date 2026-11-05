@@ -1,0 +1,497 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > box 1/2 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "f",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.2910533905932738,"short":0.125,"depth":0.1875},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.2910533905932738,"short":0.125,"depth":0.1875}]",
+    ],
+    [
+      "l",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.2910533905932738,"short":0.125,"depth":0.1875},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.2910533905932738,"short":0.125,"depth":0.1875}]",
+    ],
+    [
+      "r",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.2910533905932738,"short":0.125,"depth":0.1875},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.2910533905932738,"short":0.125,"depth":0.1875}]",
+    ],
+    [
+      "k",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.2910533905932738,"short":0.125,"depth":0.1875},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.2910533905932738,"short":0.125,"depth":0.1875}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > box 3/4 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "f",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "l",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "r",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "k",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":3.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > box 3/4 12 tall count 4 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "f",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":3.375,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":6.625,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":9.875,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":3.375,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":6.625,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":9.875,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "l",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":3.375,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":6.625,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":9.875,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":3.375,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":6.625,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":9.875,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "r",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":3.375,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":6.625,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":9.875,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":3.375,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":6.625,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":9.875,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "k",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":3.375,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":6.625,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":9.875,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":3.375,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":6.625,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":9.875,"long":1.625,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 4,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > count 0 1`] = `"Count is a whole number from 1 to 8."`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > frame 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.18382034355964283,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.18382034355964283,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.18382034355964283,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.18382034355964283,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > frame count 3 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.5,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.5,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.37132034355964283,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.8713203435596428,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.3713203435596428,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.37132034355964283,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.8713203435596428,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.3713203435596428,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.5,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.5,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.37132034355964283,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.8713203435596428,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.3713203435596428,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.37132034355964283,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.8713203435596428,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.3713203435596428,"long":0.25,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 3,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > frame metric 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.4724409448818898,"long":1.4960629921259843,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":0.4724409448818898,"long":1.4960629921259843,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.15281640655176876,"long":1.4960629921259843,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":0.15281640655176876,"long":1.4960629921259843,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.4724409448818898,"long":1.4960629921259843,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":0.4724409448818898,"long":1.4960629921259843,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.15281640655176876,"long":1.4960629921259843,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":0.15281640655176876,"long":1.4960629921259843,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > frame metric count 2 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.4724409448818898,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"min","stationFrom":"min","station":1.4173228346456694,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":0.4724409448818898,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":1.4173228346456694,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.23155656403208358,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"min","stationFrom":"min","station":1.1764384537958632,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":0.23155656403208358,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":1.1764384537958632,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.4724409448818898,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"min","stationFrom":"min","station":1.4173228346456694,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":0.4724409448818898,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":1.4173228346456694,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.23155656403208358,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"min","stationFrom":"min","station":1.1764384537958632,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":0.23155656403208358,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736},{"id":"#","end":"max","stationFrom":"min","station":1.1764384537958632,"long":0.4724409448818898,"insetFrom":"min","inset":0.3159448818897638,"short":0.11811023622047245,"depth":0.35433070866141736}]",
+    ],
+  ],
+  "perCorner": 2,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > frame narrow rail 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":1.125,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.14276695296636888,"long":1.125,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.14276695296636888,"long":1.125,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.18382034355964283,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.49632034355964283,"long":1.125,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > frame typed 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.75,"long":1.1875,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.25},{"id":"#","end":"max","stationFrom":"min","station":0.75,"long":1.1875,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.25}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.18382034355964283,"long":1.1875,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.25},{"id":"#","end":"max","stationFrom":"min","station":0.18382034355964283,"long":1.1875,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.25}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.75,"long":1.1875,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.25},{"id":"#","end":"max","stationFrom":"min","station":0.75,"long":1.1875,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.25}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.18382034355964283,"long":1.1875,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.25},{"id":"#","end":"max","stationFrom":"min","station":0.18382034355964283,"long":1.1875,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.25}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > groove 1`] = `"A cut in Left sits where the spline slots would go, and no stop clears it — move or remove the cut first."`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > mirrored instance 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "i/L",
+      "[{"id":"#","end":"min","stationFrom":"max","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"max","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "i/T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.18382034355964283,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.18382034355964283,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "i/B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "i/R",
+      "[{"id":"#","end":"min","stationFrom":"max","station":0.18382034355964283,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"max","station":0.18382034355964283,"long":1.4375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > no corner 1`] = `"Select two or more parts whose end miters meet."`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > outside rabbet meets at long point 1`] = `"The spline slot in the miter at Left's length max end would run into another cut, hole or joint — raise the stop at the long point."`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > rabbet inside 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.7463203435596428,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.7463203435596428,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.7463203435596428,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.7463203435596428,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > rabbet outside 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","stationFrom":"min","station":1.0625,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.0625,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.18382034355964283,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.18382034355964283,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":1.0625,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.0625,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.18382034355964283,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.18382034355964283,"long":0.875,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > rabbet outside short stop 1`] = `"The spline slot in the miter at Left's length max end would break out of the part — make it shallower or move it in."`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > scarf 1 1`] = `
+{
+  "corners": 1,
+  "parts": [
+    [
+      "A",
+      "[{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":1.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":1.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > scarf 30 1`] = `
+{
+  "corners": 1,
+  "parts": [
+    [
+      "A",
+      "[{"id":"#","end":"max","stationFrom":"min","station":0.375,"long":0.9375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.375,"long":0.9375,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > sleeve count 3 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "t",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.625,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":3.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.625,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":3.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "l",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.625,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":3.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.625,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":3.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "r",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.625,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":3.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.625,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":3.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "b",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.625,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":3.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.625,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":3.125,"long":0.75,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 3,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > through box 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "f",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "l",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "r",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "k",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.4678300858899107,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > through frame 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > through narrow rail 1`] = `"Left's and Top's miters are different lengths, so a through spline would stop inside one of them — set Slots to Stopped."`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > through rabbet 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","through":true,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 1,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > too short 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.625,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.75,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.875,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.125,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.25,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.375,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.625,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.75,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.875,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.125,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.25,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.375,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.6838203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.8088203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.9338203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.0588203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.1838203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.3088203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.4338203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.5588203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.6838203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.8088203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.9338203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.0588203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.1838203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.3088203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.4338203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.5588203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.625,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.75,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.875,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.125,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.25,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.375,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.625,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.75,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.875,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.125,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.25,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.375,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.6838203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.8088203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.9338203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.0588203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.1838203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.3088203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.4338203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.5588203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.6838203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.8088203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.9338203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.0588203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.1838203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.3088203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.4338203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.5588203435596428,"long":0.0625,"insetFrom":"min","inset":0.3125,"short":0.125,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 8,
+}
+`;
+
+exports[`splinePlan is unchanged by the corner planner's factoring (biscuits Task 7) > too short typed 1`] = `
+{
+  "corners": 4,
+  "parts": [
+    [
+      "L",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.625,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.75,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.875,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.125,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.25,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.375,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.625,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.75,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.875,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.125,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.25,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.375,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375}]",
+    ],
+    [
+      "T",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.6838203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.8088203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.9338203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.0588203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.1838203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.3088203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.4338203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.5588203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.6838203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.8088203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.9338203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.0588203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.1838203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.3088203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.4338203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.5588203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375}]",
+    ],
+    [
+      "B",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.5,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.625,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.75,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.875,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.125,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.25,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.375,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.5,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.625,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.75,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.875,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.125,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.25,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.375,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375}]",
+    ],
+    [
+      "R",
+      "[{"id":"#","end":"min","stationFrom":"min","station":0.6838203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.8088203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":0.9338203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.0588203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.1838203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.3088203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.4338203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"min","stationFrom":"min","station":1.5588203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.6838203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.8088203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":0.9338203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.0588203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.1838203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.3088203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.4338203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375},{"id":"#","end":"max","stationFrom":"min","station":1.5588203435596428,"long":0.0625,"insetFrom":"min","inset":0.25,"short":0.25,"depth":0.375}]",
+    ],
+  ],
+  "perCorner": 8,
+}
+`;
