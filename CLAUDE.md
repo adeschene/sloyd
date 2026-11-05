@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Production: `44d2b28a`, bundle `index-Jg05hM9p.js`, CSS `index-CHdJmVk3.css`, SCHEMA 41** (deployed 2026-11-04; detail: `docs/rounds.md`).
 - **Rollback:** the nearest refusing boundary is `6cf976fc` (`index-CtP972Jx.js`, schema 40) — it refuses every project saved at 41; export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-05):** dowelled miters (fu 680) is on branch `dowelled-miters` (no schema; not merged or deployed), awaiting the browser check. Then the Plans session (fu 654's half); owed: tenons by eye; then the feature-sized list (ask first).
+- **NEXT (2026-11-05):** dowelled miters (fu 680) MERGED `3ba13c0d`, not deployed (no schema; deploy awaits the user; by eye owed; Amended DM-R1–R9 await approval). Then the Plans session (fu 654's half); owed: tenons by eye; then the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
