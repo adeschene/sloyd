@@ -40,6 +40,7 @@ import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../docum
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
 import { applySplines, splinePlan, type SplineFields } from '../document/splines';
+import { applyBiscuits, biscuitPlan, type BiscuitFields } from '../document/biscuits';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
 import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
@@ -814,6 +815,14 @@ interface StoreState {
    * part); null and nothing done while exploded (inv 47: a silent no-op) or gesturing, and for a stale id.
    */
   dowelMiters: (ids: string[], f: DowelFields) => { corners: number; perCorner: number | null; d: number | null; depth: number | null } | string | null;
+  /**
+   * Biscuit the miters (biscuits spec §8.3; ruling R4: `keyMiters`' signature and return) among world parts `ids`: `biscuitPlan`
+   * decides every refusal before `edit()` (its sentence returned), ONE `edit` writes the plan (`applyBiscuits`: the slots through
+   * the write-back, inv 46, and a created biscuit hardware type, so one undo removes both), then held points are re-judged (inv
+   * 24). On success the counts the plan used (the panel's note, `biscuitedNote`); null and nothing done while exploded (inv 47,
+   * SM-R8: a silent no-op) or gesturing, and for a stale id.
+   */
+  biscuitMiters: (ids: string[], f: BiscuitFields) => { corners: number; perCorner: number | null } | string | null;
   /**
    * Dovetail the corners (dovetails spec §4, §6) among world parts `ids`, at slope `1:slope`, `count` tails (null: Auto per
    * corner, or the kept count on a re-plan, G3), `swap` inverting which part takes the tails: as `boxJointCorners` —
@@ -3400,6 +3409,19 @@ export const useStore = create<StoreState>((set, get) => {
       // Inv 24: bores were drilled in the corners (their rims are snap points); judged on the written document.
       judgeHeld();
       return { corners: plan.corners, perCorner: plan.perCorner, d: plan.d, depth: plan.depth };
+    },
+
+    biscuitMiters: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = biscuitPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applyBiscuits(doc, plan));
+      // Inv 24: slots were cut in miter faces (their mouths are snap points); judged on the written document.
+      judgeHeld();
+      return { corners: plan.corners, perCorner: plan.perCorner };
     },
 
     dovetailCorners: (ids, slope, count, swap, joint = 'keep', lap = null, lip = null, lipEdges = 'ends-top') => {

@@ -6,6 +6,8 @@ import {
   hasMiterSlots, isThroughSlot, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, stoppedRun, throughShear, withMiterSlots, type SlotFace,
 } from './miterSlots';
 import { miterKeysOf } from './miterKeys';
+import { isBiscuitSlot } from './biscuitModel';
+import { splineAlreadyBiscuited } from './biscuitText';
 import { splineAlreadyKeyed } from './keyText';
 import { miterSlotFaults, throughSlotPieces } from './miterSlotFaults';
 import type { MiterSlotFault } from './miterSlots';
@@ -610,8 +612,9 @@ export const autoStopNeed = (c: FoundCorner, which: 0 | 1, cutStop: readonly [nu
  *  THROUGH slot's `x0`, `long` are the whole face (`0`, `U`) and are not written. */
 export interface SideSlot { x0: number; long: number; y0: number; short: number; depth: number }
 
-/** What the plan writes on every slot besides its numbers: THROUGH or stopped, and the picked spline material (null: none). */
-export interface SlotKind { through: boolean; material: string | null }
+/** What the plan writes on every slot besides its numbers: THROUGH or stopped, the picked spline material (null: none), and a
+ *  BISCUIT slot's size (biscuits spec §3: present only from Biscuit the miters; such a slot is stopped, with no material). */
+export interface SlotKind { through: boolean; material: string | null; biscuit?: BiscuitSize }
 
 /** A world part's slot at face range (x0..x0 + long) × (y0..y0 + short), in the WORLD part's flags chosen so the STORED slot
  *  is canonical (C13: `'min'` both): a part seen across an odd number of mirrors (`sideAt`) along `width` stores its station
@@ -619,7 +622,8 @@ export interface SlotKind { through: boolean; material: string | null }
  *  the write-back's flag flip (`lowerMiterSlots`) lands on `'min'`. Along `length` the end flips, which needs nothing here.
  *  A THROUGH slot (through splines spec §3, C13) is written `{ id, end, through, insetFrom, inset, short, depth }`: the
  *  thickness flip as a stopped slot's, no width flip (it has no station; its mirror along width changes nothing). A picked
- *  `material` is appended LAST on either form, and only when picked (G5: never `undefined`). */
+ *  `material` is appended LAST on either form, and only when picked (G5: never `undefined`). A BISCUIT slot (biscuits spec §3.2)
+ *  is the stopped form with `biscuit` right after `depth`, written only when `k.biscuit` is given. */
 export function worldSlot0(doc: SloydDocument, s: Side, p: SideSlot, id: string, k: SlotKind): MiterSlot {
   const flipped = sideAt(doc, s.b.id) ? mirrorDim(s.b) : null;
   const station = flipped === 'width' ? s.f.U - (p.x0 + p.long) : p.x0;
@@ -629,7 +633,7 @@ export function worldSlot0(doc: SloydDocument, s: Side, p: SideSlot, id: string,
   if (k.through) return { id, end: s.end, through: true, insetFrom, inset, short: p.short, depth: p.depth, ...material };
   return {
     id, end: s.end, stationFrom: flipped === 'width' ? 'max' : 'min', station, long: p.long,
-    insetFrom, inset, short: p.short, depth: p.depth, ...material,
+    insetFrom, inset, short: p.short, depth: p.depth, ...(k.biscuit !== undefined ? { biscuit: k.biscuit } : {}), ...material,
   };
 }
 
@@ -656,14 +660,14 @@ function throughMeetsKind(b: Board, x: MiterSlot, bandTypes: SloydDocument['band
 export const storedForm = (doc: SloydDocument, b: Board, ss: MiterSlot[]): MiterSlot[] =>
   (sideAt(doc, b.id) ? mirrorMiterSlots(ss, mirrorDim(b)) : withMiterSlots<Pick<Board, 'miterSlots'>>({}, ss).miterSlots ?? []);
 
-/** Two stored-form slot lists equal to 1e-9 (planned values, inv 61's rule): the same ends, `through`, flags and `material`,
+/** Two stored-form slot lists equal to 1e-9 (planned values, inv 61's rule): the same ends, `through`, flags, `material` and `biscuit`,
  *  numbers within 1e-9 — a THROUGH slot's `inset`, `short` and `depth` (it has no station or long), a stopped slot's all five. */
 function agree(x: readonly MiterSlot[], y: readonly MiterSlot[]): boolean {
   const STOPPED = ['station', 'long', 'inset', 'short', 'depth'] as const;
   const THROUGH = ['inset', 'short', 'depth'] as const;
   return x.length === y.length && x.every((s, i) => {
     const t = y[i]!;
-    if (s.end !== t.end || isThroughSlot(s) !== isThroughSlot(t) || s.stationFrom !== t.stationFrom || s.insetFrom !== t.insetFrom || s.material !== t.material) return false;
+    if (s.end !== t.end || isThroughSlot(s) !== isThroughSlot(t) || s.stationFrom !== t.stationFrom || s.insetFrom !== t.insetFrom || s.material !== t.material || s.biscuit !== t.biscuit) return false;
     return (isThroughSlot(s) ? THROUGH : STOPPED).every((k) => Math.abs(s[k]! - t[k]!) <= EPS);
   });
 }
@@ -677,7 +681,7 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  *    are neither validated nor read); a picked `material` in the catalog (`catalogOf`), else `SPLINE_MATERIAL_UNKNOWN`;
  * 2. the corners (`findCorners`: a leaning part, a compound or offset miter, ratios that differ, frame against case, an end
  *    in two corners), none at all;
- * 3. an end already slotted (C5);
+ * 3. an end already biscuited (biscuits spec §8.3, the biscuit words), slotted (C5), keyed or dowelled;
  * 4. per corner, the values (C10–C12): kerf (Auto 1/8", 3 mm); depth FIRST (Auto `min(T/2, 1/2")` with `T` the thinner part,
  *    cut back to leave the wall to the thickness faces on both sides, rounded DOWN to the lattice); then each stop over BOTH
  *    sides (Auto the larger need plus the allowance, rounded UP); a run too short for the stops and the count. Each slot is
@@ -707,6 +711,8 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
   if (typeof found === 'string') return found;
   if (found.length === 0) return SPLINE_NO_CORNER;
   for (const c of found) for (const s of c.sides) {
+    // Biscuits spec §8.3 (C13, both ways): an end with biscuit slots says so, before the slot test would call it splined.
+    if (miterSlotsOf(s.b).some((x) => x.end === s.end && isBiscuitSlot(x))) return splineAlreadyBiscuited(s.b.name, s.end);
     if (miterSlotsOf(s.b).some((x) => x.end === s.end)) return splineAlready(s.b.name, s.end);
     // Keyed miters C12 (C8: keys and splines on one miter are a non-goal): an end with kerfs refuses, as Key the miters refuses
     // an end with slots.

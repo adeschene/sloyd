@@ -51,3 +51,73 @@ export const BISCUIT_JOINTS_HOLDER = 'Biscuit joints';
 
 /** The Materials dialog's note under a marked biscuit type (biscuits spec §7): its count is read from the joints, never typed. */
 export const BISCUIT_TYPE_NOTE = 'Counted from the biscuit joints';
+
+/*
+ * ---- Biscuit the miters: the planner's sentences (biscuits spec §8; inv 41's style, one sentence per part). Copy draft, copy
+ *      review owed. The planner (`biscuits.ts` `biscuitPlan`) is numbers-only and returns these. ----
+ */
+
+/** `the miter at <Part>'s length <end> end`: `splineText.ts`' `endMiter`, written out (that module imports this one; a test
+ *  pins the two equal). */
+const endMiter = (name: string, end: CutFrom) => `the miter at ${name}'s length ${end} end`;
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** The hardware type the planner creates when none is marked with the size (spec §8.3, C8): `#10 biscuits`. */
+export const biscuitTypeName = (size: BiscuitSize) => `#${size} biscuits`;
+
+/** No two selected parts' end miters meet. */
+export const BISCUIT_NO_CORNER = 'Select two or more parts whose end miters meet.';
+/** A typed Count that is not a whole number in 1..8 (spec §8.1). */
+export const BISCUIT_COUNT = 'Count is a whole number from 1 to 8.';
+
+/** The corner finder's refusals in biscuit words (C13: never `splining` on a biscuit action). Drafts beyond §8's list. */
+export const biscuitLeaning = (name: string) => `${name} leans — clear the lean before biscuiting its miters.`;
+export const biscuitCompound = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is compound — a biscuit needs a single miter.`;
+export const biscuitOffset = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} doesn't run to a corner of the end — a biscuit needs a plain miter.`;
+export const biscuitRatios = (a: string, b: string) => `${a} and ${b} are mitered at different angles — a biscuit needs a matching pair.`;
+export const biscuitTwoParts = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} meets two parts — select only the pair to biscuit.`;
+export const biscuitDifferentWays = (a: string, aAcross: 'width' | 'thickness', b: string, bAcross: 'width' | 'thickness') =>
+  `${a} is mitered across its ${aAcross} and ${b} across its ${bAcross} — a biscuit needs both mitered the same way.`;
+
+/** An end that already has biscuit slots (spec §8.3); the same sentence from Spline, Key and Dowel the miters (both ways). */
+export const biscuitAlready = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is already biscuited; remove its biscuit slots first.`;
+export const splineAlreadyBiscuited = biscuitAlready;
+export const keyAlreadyBiscuited = biscuitAlready;
+export const dowelAlreadyBiscuited = biscuitAlready;
+/** An end that already has spline slots, key kerfs or an entering dowel bore (spec §8.3): the other planners' own words. */
+export const biscuitAlreadySplined = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is already splined; remove its slots first.`;
+export const biscuitAlreadyKeyed = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is already keyed; remove its keys first.`;
+export const biscuitAlreadyDowelled = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is already dowelled; remove its dowels first.`;
+
+/** No room on the miter for one biscuit of `size` (Auto: `#0`, the smallest) across or along it (spec §8.2). */
+export const biscuitTooSmall = (a: string, b: string, size: BiscuitSize) => `The miter between ${a} and ${b} is too small for a #${size} biscuit.`;
+/** A typed Count that does not fit the miter's run with its gaps (spec §8.2). */
+export const biscuitTooShort = (a: string, b: string, n: number, size: BiscuitSize) =>
+  `The miter between ${a} and ${b} is too short for ${n} #${size} ${n === 1 ? 'biscuit' : 'biscuits'}.`;
+/** A rectangular cut on the part where the biscuit slots would go that no stop clears (SM-R14's rule; a draft beyond §8's list). */
+export const biscuitCutInTheWay = (name: string) => `A cut in ${name} sits where the biscuit slots would go — move or remove the cut first.`;
+
+/** A planned biscuit slot the decider faults (spec §8.3: named by kind, in the decider's order). */
+export function biscuitFault(name: string, end: CutFrom, f: MiterSlotFault): string {
+  const at = `The biscuit slot in ${endMiter(name, end)}`;
+  switch (f) {
+    case 'size': return `${at} would be the wrong size for its biscuit.`;
+    case 'no-miter': return `${at} would have no miter face to sit in.`;
+    case 'off-face': return `${at} would run off its miter face.`;
+    case 'breaks-out': return `${at} would break out of the part.`;
+    case 'meets': return `${at} would run into another cut, hole or joint.`;
+  }
+}
+
+/** A corner across a definition's boundary (C14), a Shape whose corners disagree, and the link post-condition. */
+export const biscuitOutsideDefinition = (name: string, definition: string) =>
+  `${name}'s partner is outside ${definition}, so ${definition}'s other copies would get a slot with no biscuit — biscuit the copies together or make this one unique.`;
+export const biscuitLinkedDisagree = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, but their corners would give them different biscuit slots — unlink them first.`;
+export const biscuitLinkSplit = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, and not all of them would get the same biscuit slots — select every one's corners or unlink first.`;
+
+/** The success note (spec §8.3): `Biscuited N corners, M biscuits each`; `Biscuited N corners` when Auto gave the corners
+ *  different counts (KM-R8). */
+export const biscuitedNote = (corners: number, perCorner: number | null) =>
+  `Biscuited ${corners} ${corners === 1 ? 'corner' : 'corners'}${perCorner === null ? '' : `, ${perCorner} ${perCorner === 1 ? 'biscuit' : 'biscuits'} each`}`;

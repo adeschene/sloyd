@@ -532,6 +532,16 @@ src/
 │   │                     dowelOutsideDefinition, dowelFault by kind), the success note (dowelDone), the panel's heading, button and field labels
 │   ├── dowelledMiterFixtures.ts TEST-ONLY (never import it from a module): frameMiterPart / caseMiterPart (a mitered part of either corner kind), squareToMiterRow
 │   │                     (the independent oracle of dowelRowAt, DM-R1), and the cases of the square-bore identity snapshot (cutEntrySquare.snapshot.json, G4)
+│   ├── biscuits.ts       Biscuit the miters (biscuits §8, invs 41, 45, 46, 68), numbers only (no → units edge): BiscuitFields, autoBiscuitCount
+│   │                     (round(run / 4"), 1..8, reduced until the PLANNED gap run/N − long ≥ 1/4", 6 mm: ruling R11), biscuitPlan (THE planner, pure:
+│   │                     Count; splines.ts findCorners with biscuit words; already biscuited / splined / keyed / dowelled, in that order; ONE size per
+│   │                     action, the largest that fits EVERY corner (R10); across: centred, or the least slide (depthLimit's wall, the mouth one wall
+│   │                     inside the edge) rounded as the distance FROM THE EDGE IT SLIDES TOWARD to the nearest step (R9: one fence setting, never a's
+│   │                     stored frame); Auto stops over the JUDGED lens's vertices (biscuitLens, cutStops, autoStopNeed); stations rounded once in a's
+│   │                     stored frame (KM-R6); confirmSlots, finishSlotPlan against biscuitJoints; the hardware type reused when one is marked with the
+│   │                     size, else `#<size> biscuits` pack 100 through uniqueName), applyBiscuits (writePlanned plus the new type: one document, one
+│   │                     undo); biscuits.plan.test.ts, store.biscuits.test.ts. Its sentences are biscuitText.ts' (which also gives Spline, Key and Dowel
+│   │                     the miters their `already biscuited` refusal, checked before their slot test)
 │   ├── biscuitFixtures.ts TEST-ONLY (never import it from a module): `biscuitFrame(size)`, the four-corner frame with a centred fault-free biscuit slot per end (hardware.biscuits.test.ts, MaterialsDialog.test.tsx).
 │   ├── splineFixtures.ts TEST-ONLY (never import it from a module): stile / rail / frameParts (a 4-part 45° frame), boxParts (a case-mitered box),
 │   │                     rabbetedFrameParts (the frame rabbeted at the inside, or outside, back edge: SM-R14), scarf (a collinear splice), sleeveParts

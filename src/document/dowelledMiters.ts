@@ -3,6 +3,8 @@ import type { V3 } from './angleCuts';
 import { miterFields, miterLongSide } from './angleCuts';
 import { keyEdge, miterKeysOf } from './miterKeys';
 import { miterSlotsOf, slotFace, slotMiter } from './miterSlots';
+import { isBiscuitSlot } from './biscuitModel';
+import { dowelAlreadyBiscuited } from './biscuitText';
 import { hasEnteringBore, holeFaults, stockChecks } from './holeFaults';
 import { mirrorHoleRow } from './holes';
 import { formatLength } from '../units/length';
@@ -421,7 +423,7 @@ const same = <T>(xs: readonly T[]): T | null => (xs.length > 0 && xs.every((x) =
  * 1. the typed fields (`fieldRefusal`: Count a whole number 2..8, a diameter or depth more than zero), before the finder;
  * 2. the corners (`dowelCorners`: a leaning part, a compound or offset miter, ratios that differ, a miter past 45°, a collinear
  *    scarf, an end in two corners), none at all;
- * 3. an end already dowelled (an entering bore, `hasEnteringBore`), splined or keyed (C8);
+ * 3. an end already dowelled (an entering bore, `hasEnteringBore`), biscuited (biscuits spec §8.3), splined or keyed (C8);
  * 4. per corner, the layout (`dowelLayout`: the Auto rules, even or packed, too many, too thin);
  * 5. the rows: per dowel, `dowelRowAt` on each side, at the layout's face point (side b's through world points: `toWorld` /
  *    `fromWorld`, inv 44), the flags picked in the STORED frame (`sideAt`'s mirror), each part's rows in canonical order;
@@ -443,6 +445,8 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
   for (const c of found) for (const [id, end] of [[c.a, c.endA], [c.b, c.endB]] as const) {
     const b = boardOf(id);
     if (hasEnteringBore(b, end)) return dowelAlready(b.name, end);
+    // Biscuits spec §8.3 (both ways): biscuit slots say so, before the slot test would call them splined.
+    if (miterSlotsOf(b).some((x) => x.end === end && isBiscuitSlot(x))) return dowelAlreadyBiscuited(b.name, end);
     if (miterSlotsOf(b).some((x) => x.end === end)) return dowelAlreadySplined(b.name, end);
     if (miterKeysOf(b).some((x) => x.end === end)) return dowelAlreadyKeyed(b.name, end);
   }
