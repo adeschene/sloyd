@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hardwareFieldValid, hardwareRowRefusal, initialHardwareRows, newHardwareRow, planHardwareTypes, rebaseHardwareRows } from './hardwareTypesDraft';
-import { HARDWARE_PRESETS } from '../document/hardwareModel';
+import { HARDWARE_PRESETS, sameHardwareType } from '../document/hardwareModel';
 import type { HardwareType } from '../document/types';
 
 const hinge: HardwareType = { id: 'h', name: 'Hinge', packSize: 2, pricePerPack: 3.5 };
@@ -91,5 +91,23 @@ describe('the Hardware section (hardware spec §5.2)', () => {
     const next = rebaseHardwareRows(rows, [hinge, stored]);
     expect(next.map((r) => r.id)).toEqual(['h', added.id]);
     expect(next[1]!.original).toEqual(stored);
+  });
+});
+
+describe('the biscuit marker (biscuits spec §7, Q3)', () => {
+  const marked: HardwareType = { id: 'b', name: 'Biscuit #20', packSize: 100, pricePerPack: 8, biscuit: '20' };
+  it('sameHardwareType tells a marker change apart', () => {
+    expect(sameHardwareType(marked, { ...marked })).toBe(true);
+    const { biscuit: _b, ...stripped } = marked;
+    expect(sameHardwareType(marked, stripped)).toBe(false);
+    expect(sameHardwareType(marked, { ...marked, biscuit: '10' })).toBe(false);
+  });
+  it('Save after editing ANOTHER row returns the marked type with its marker', () => {
+    const orig = [hinge, marked];
+    const rows = initialHardwareRows(orig).map((r) => (r.id === 'h' ? { ...r, draft: { ...r.draft, pricePerPack: '4' } } : r));
+    const plan = planHardwareTypes(rows, orig, none) as HardwareType[];
+    expect(plan.find((t) => t.id === 'b')).toEqual(marked);
+    expect(plan.find((t) => t.id === 'h')).toEqual({ ...hinge, pricePerPack: 4 });
+    expect('biscuit' in plan.find((t) => t.id === 'h')!).toBe(false);
   });
 });

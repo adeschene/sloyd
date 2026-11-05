@@ -1,7 +1,7 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
 import { DEFAULT_MATERIAL, DEFAULT_KERF, isSheetGood } from './types';
 import type {
-  Board, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
+  Board, BiscuitSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
 } from './types';
 import type { SharedField } from './links';
@@ -18,6 +18,7 @@ import { HOLE_COUNT_MAX, headProblem } from './holes';
 import { withTenons } from './roundTenons';
 import { withRectTenons } from './rectTenons';
 import { withMiterSlots } from './miterSlots';
+import { BISCUIT_SIZES } from './biscuitModel';
 import { withMiterKeys } from './miterKeys';
 import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
@@ -336,8 +337,14 @@ export type { Section, SectionAxis, SectionCap } from './section';
  * per board. Harm a v40 build would do: `validateBoard` rebuilds each part from known keys only, so it would drop every miter key on
  * load and on save (the keyed joint silently reads unsupported again, and the next autosave loses the kerfs for good). So a v41 file
  * must be refused by a v40 build.
+ *
+ * v42 (biscuits spec §3, §4, §7): a miter slot's `biscuit?: '0' | '10' | '20'` (a STOPPED slot only; its floor is a circular arc) and a
+ * hardware type's `biscuit?` marker; document-level, no step (absent means a plain slot / an ordinary type). Harm a v41 build would do:
+ * its `validateMiterSlots` rebuilds each slot from known keys, so a biscuit slot would load as a plain flat-floored kerf (a different
+ * shape, wrongly judged) and the next save would lose the size for good, and its `validateHardwareTypes` would drop the marker. So a
+ * v42 file must be refused by a v41 build.
  */
-export const CURRENT_VERSION = 41;
+export const CURRENT_VERSION = 42;
 
 export class DocumentError extends Error {
   /**
@@ -825,13 +832,17 @@ function validateMiterSlots(raw: unknown, known: ReadonlySet<string> = BUILT_IN_
     // Schema 40: `through` is `true` or absent, and a through slot carries none of the stopped-only keys.
     if (s.through !== undefined && s.through !== true) continue;
     const stopped = s.through === undefined;
+    // Schema 42: `biscuit` is one of the three sizes, on a STOPPED slot; anything else drops the SLOT (never a guessed size).
+    if (s.biscuit !== undefined && (!stopped || !(typeof s.biscuit === 'string' && BISCUIT_SIZES.includes(s.biscuit as BiscuitSize)))) continue;
     if (stopped ? !side(s.stationFrom) || !nonNeg(s.station) || !positive(s.long) : s.stationFrom !== undefined || s.station !== undefined || s.long !== undefined) continue;
     // An unknown material id drops the KEY (the slot is kept), as a part's unknown material falls back (validateSharedFields).
-    const material = typeof s.material === 'string' && known.has(s.material) ? s.material : undefined;
+    // A biscuit slot carries no material (a biscuit is bought, not cut): the field drops, the slot stays.
+    const material = s.biscuit === undefined && typeof s.material === 'string' && known.has(s.material) ? s.material : undefined;
     out.push({
       id: takeId(s.id, seen), end: s.end,
       ...(stopped ? { stationFrom: s.stationFrom as CutFrom, station: s.station as number, long: s.long as number } : { through: true as const }),
       insetFrom: s.insetFrom, inset: s.inset, short: s.short, depth: s.depth,
+      ...(s.biscuit !== undefined ? { biscuit: s.biscuit as BiscuitSize } : {}),
       ...(material !== undefined ? { material } : {}),
     });
   }
@@ -1090,6 +1101,7 @@ function validateBandTypes(raw: unknown, known: ReadonlySet<string>): BandType[]
  */
 function validateHardwareTypes(raw: unknown): HardwareType[] {
   const out: HardwareType[] = [];
+  const marked = new Set<string>();
   const seen = new Set<string>();
   for (const item of Array.isArray(raw) ? raw : []) {
     if (typeof item !== 'object' || item === null) continue;
@@ -1098,7 +1110,10 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
     if (typeof t.packSize !== 'number' || !Number.isInteger(t.packSize) || t.packSize < 1 || t.packSize > PACK_SIZE_MAX) continue;
     const price = t.pricePerPack === undefined ? null : t.pricePerPack;
     if (price !== null && !(typeof price === 'number' && Number.isFinite(price) && price >= 0)) continue;
-    out.push({ id: takeId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price });
+    // Schema 42: the biscuit marker is one of the three sizes, once per size (the FIRST type keeps it; a later one is kept without it).
+    const marker = typeof t.biscuit === 'string' && BISCUIT_SIZES.includes(t.biscuit as BiscuitSize) && !marked.has(t.biscuit) ? (t.biscuit as BiscuitSize) : undefined;
+    if (marker !== undefined) marked.add(marker);
+    out.push({ id: takeId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}) });
   }
   return dedupeNames(out);
 }

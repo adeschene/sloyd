@@ -12,7 +12,7 @@ describe('schema 27: Dovetail.lap (half-blind dovetails spec §8)', () => {
     migrateDocument({ ...createDocument('T'), version, boards: [{ ...side, ...(dovetails === undefined ? {} : { dovetails }) }] });
   const dovetailsOf = (doc: { boards: unknown[] }) => (doc.boards[0] as Board).dovetails;
 
-  it('this build writes 41', () => expect(CURRENT_VERSION).toBe(41));
+  it('this build writes 42', () => expect(CURRENT_VERSION).toBe(42));
 
   it('a v26 document with through dovetails loads as its v26 self: no lap key anywhere', () => {
     const doc = at(26, [tails, pins]);
@@ -45,6 +45,6 @@ describe('schema 27: Dovetail.lap (half-blind dovetails spec §8)', () => {
   });
 
   it('a version 39 document is refused', () => {
-    expect(() => at(42, [pins])).toThrow(/newer version/);
+    expect(() => at(43, [pins])).toThrow(/newer version/);
   });
 });

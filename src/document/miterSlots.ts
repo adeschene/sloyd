@@ -9,18 +9,18 @@ import { HOLE_EPS, type Plane } from './holes';
  * AGAINST THE TYPE: a new `MiterSlot` field fails `tsc` here until it is listed.
  */
 export const MITER_SLOT_FIELDS = {
-  end: true, through: true, stationFrom: true, station: true, long: true, insetFrom: true, inset: true, short: true, depth: true, material: true,
+  end: true, through: true, stationFrom: true, station: true, long: true, insetFrom: true, inset: true, short: true, depth: true, biscuit: true, material: true,
 } as const satisfies Record<Exclude<keyof MiterSlot, 'id'>, true>;
 
 /** A slot's fault kinds, in the decider's order (spec §4). The decider is `miterSlotFaults.ts` `miterSlotFaults`: it reads
  *  mortises, holes and the joint zones, which reach `frames.ts`, which imports this module, so it lives apart (no cycle). */
 export type MiterSlotFault = 'size' | 'no-miter' | 'off-face' | 'breaks-out' | 'meets';
 
-/** The keys every slot reads positionally (chunk 1's string, byte for byte); `through` and `material` are the OPTIONAL keys,
+/** The keys every slot reads positionally (chunk 1's string, byte for byte); `through`, `biscuit` and `material` are the OPTIONAL keys,
  *  appended by name only when present (`HOLE_FIELDS`' head-key pattern). A through slot reads `undefined` at the three stopped-only
  *  positions, which no stopped slot can. */
 const BASE_KEYS = ['end', 'stationFrom', 'station', 'long', 'insetFrom', 'inset', 'short', 'depth'] as const;
-const OPTIONAL_KEYS = ['through', 'material'] as const;
+const OPTIONAL_KEYS = ['through', 'biscuit', 'material'] as const;
 // Every table key is read by one of the two lists: a new field fails `tsc` here until it joins one.
 const _covered: Exclude<keyof typeof MITER_SLOT_FIELDS, (typeof BASE_KEYS)[number] | (typeof OPTIONAL_KEYS)[number]> extends never ? true : never = true;
 void _covered;
@@ -38,7 +38,7 @@ export function stoppedRun(s: MiterSlot): { stationFrom: CutFrom; station: numbe
 }
 
 /** One slot's comparable values as a string, exact: `String()` round-trips a double and `-0` is told apart from 0. A slot without
- *  `through` or `material` returns exactly chunk 1's string; each present optional key is appended, name then value. */
+ *  `through`, `biscuit` or `material` returns exactly chunk 1's string; each present optional key is appended, name then value. */
 export function miterSlotValues(s: Omit<MiterSlot, 'id'>): string {
   const text = (v: unknown) => (typeof v === 'number' && Object.is(v, -0) ? '-0' : String(v));
   const base = BASE_KEYS.map((k) => text(s[k])).join('|');

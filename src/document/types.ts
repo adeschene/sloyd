@@ -350,7 +350,13 @@ export interface MiterSlot {
   depth: number;         // the WOOD depth, square to the face, from the face (> 0); the floor is parallel to the face
   /** The spline's material (schema 40, spec §6a): present exactly when the user PICKED one; absent means the part's own. */
   material?: string;
+  /** Present only on a BISCUIT slot (schema 42): the size of the biscuit it takes. A biscuit slot is STOPPED (never `through`), carries no
+   *  `material` (a biscuit is bought, not cut), and its floor is a circular arc, not a plane. Written right after `depth`. */
+  biscuit?: BiscuitSize;
 }
+
+/** A biscuit's size number (biscuits spec §1, schema 42): #0, #10, #20. */
+export type BiscuitSize = '0' | '10' | '20';
 
 /** A key kerf sawn square into the outside corner of the miter at one end of the part's length (keyed miters spec §3, schema 41). */
 export interface MiterKey {
@@ -593,6 +599,8 @@ export interface HardwareType {
   name: string;
   packSize: number;
   pricePerPack: number | null;
+  /** Present only on a project's BISCUIT type (schema 42): this type counts the biscuits of that size from the biscuit joints. */
+  biscuit?: BiscuitSize;
 }
 
 /** `count` of hardware type `type` carried by a part, an assembly or the project. With `row`, a LINK: `count` per hole of that

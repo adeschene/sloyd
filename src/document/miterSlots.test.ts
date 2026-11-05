@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { MITER_SLOT_FIELDS, copyMiterSlot, isThroughSlot, stoppedRun, hasMiterSlots, miterSlotValues, miterSlotsOf, sameMiterSlot, withMiterSlots } from './miterSlots';
 import type { Board, MiterSlot } from './types';
+import { mirrorMiterSlot } from './miterSlots';
+import { DIMENSION_ORDER } from './geometry';
 
 const slot: MiterSlot = { id: 's1', end: 'min', stationFrom: 'min', station: 0.5, long: 2, insetFrom: 'min', inset: 0.25, short: 0.125, depth: 0.25 };
 const part = { id: 'b1', length: 20 } as unknown as Board;
 
 describe('MiterSlot field table (inv 40)', () => {
   it('lists every field but id', () => {
-    expect(Object.keys(MITER_SLOT_FIELDS).sort()).toEqual(['depth', 'end', 'inset', 'insetFrom', 'long', 'material', 'short', 'station', 'stationFrom', 'through']);
+    expect(Object.keys(MITER_SLOT_FIELDS).sort()).toEqual(['biscuit', 'depth', 'end', 'inset', 'insetFrom', 'long', 'material', 'short', 'station', 'stationFrom', 'through']);
   });
   it('sameMiterSlot tells apart two slots differing only in each field, and ignores the id', () => {
-    const other: Record<string, unknown> = { end: 'max', stationFrom: 'max', station: 0.75, long: 3, insetFrom: 'max', inset: 0.5, short: 0.25, depth: 0.5, through: true, material: 'walnut' };
+    const other: Record<string, unknown> = { end: 'max', stationFrom: 'max', station: 0.75, long: 3, insetFrom: 'max', inset: 0.5, short: 0.25, depth: 0.5, through: true, biscuit: '10', material: 'walnut' };
     for (const k of Object.keys(MITER_SLOT_FIELDS)) {
       expect(sameMiterSlot(slot, { ...slot, [k]: other[k] }), k).toBe(false);
       expect(miterSlotValues(slot)).not.toBe(miterSlotValues({ ...slot, [k]: other[k] }));
@@ -75,5 +77,25 @@ describe('schema 40: through slots and material in the field table (inv 40)', ()
   it('copyMiterSlot carries both new keys', () => {
     const c = copyMiterSlot({ ...through, material: 'oak' });
     expect(c).toEqual({ ...through, material: 'oak' });
+  });
+});
+
+describe('schema 42: biscuit in the field table (inv 40, biscuits spec §3.2)', () => {
+  const b10: MiterSlot = { ...slot, biscuit: '10' };
+  it('a chunk-1 slot still reads chunk 1\'s string; biscuit is told apart by name', () => {
+    expect(miterSlotValues(slot)).toBe('min|min|0.5|2|min|0.25|0.125|0.25');
+    expect(miterSlotValues(b10)).toBe('min|min|0.5|2|min|0.25|0.125|0.25|biscuit:10');
+    expect(sameMiterSlot(slot, b10)).toBe(false);
+    expect(sameMiterSlot(b10, { ...b10, biscuit: '20' })).toBe(false);
+    const { id: _id, ...noId } = b10;
+    expect(sameMiterSlot(b10, { ...noId })).toBe(true);
+  });
+  it('copyMiterSlot keeps it', () => expect(copyMiterSlot(b10)).toEqual(b10));
+  it('mirroring along each dimension keeps it, and is its own inverse', () => {
+    for (const d of DIMENSION_ORDER) {
+      const m = mirrorMiterSlot(b10, d);
+      expect(m.biscuit).toBe('10');
+      expect(mirrorMiterSlot(m, d)).toEqual(b10);
+    }
   });
 });
