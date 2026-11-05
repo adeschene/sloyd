@@ -588,7 +588,7 @@ src/
 │   │                     faceOptionText (THE Face select's option words, Holes and Mortises),
 │   │                     holeHeadText (THE head words in the bench line; metric whole mm), holeSizeText carries it; headless lines byte for byte;
 │   │                     holeSizeText's `inWood` (`… deep from the end cut`) and entryInWood (an entering single-hole row's depth from the cut face)
-│   │                     miterFaceWhere (an entering TILTED bore's position ON THE MITER FACE: from the long point, and from a side; DM-R9)
+│   │                     miterFaceWhere (an entering TILTED bore's position ON THE MITER FACE: from the long point, and from a side; DM-R9; a bit square to the face reads `bored square to the miter face`, fu 824 D)
 │   │                     holeFaultText (THE fault words), distinctFaults (too-deep and too-shallow once), endWord/edgeName (→ units);
 │   │                     a tilted row's words (the angle off square and sightline, or the end/side a one-plane tilt leans toward;
 │   │                     a blind one's `, depth measured along the bit`); socketFaultWords (a fault as what a socket would do);

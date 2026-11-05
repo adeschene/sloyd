@@ -10353,6 +10353,7 @@ review: the refusals (steeper than 45°, too thin, too many, already dowelled / 
 the order in which a steep miter and a scarf are named (which refusal wins when both apply), and the three drafts for a linked, copied or
 definition-bound corner (`dowelLinkedDisagree`, `dowelLinkSplit`, `dowelOutsideDefinition`).
 **Status:** open (copy review; owed to the user).
+**Status:** CLOSED 2026-11-05 (branch `copy-review-824`; the user approved items A–F): A, off-flat names another cut; B, breaks-out offers a smaller diameter or shallower depth; C, too-thin offers a smaller diameter or a typed depth; D, a dowel square to its miter reads `… deep, bored square to the miter face at the length <end> end, <x> from the long point and <y> from the <dim> <side> side`; E, a scarf is named before a steep miter; F, every other string kept.
 
 **825. Mirrored and plain dowel rows agree only to about 1e-15 across separate documents (build ledger).** Equal corners in one document
 write bitwise-equal rows (positions are rounded from the run's physical first end, a ruling), but a mirrored copy and a plain one planned

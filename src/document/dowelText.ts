@@ -41,7 +41,7 @@ export const dowelAlreadySplined = (name: string, end: CutFrom) => `${cap(endMit
 export const dowelAlreadyKeyed = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is already keyed; remove its keys first.`;
 
 /** Auto depth below the diameter (spec §7.3, draft verbatim): `d` is the diameter, formatted with the document's units. */
-export const dowelTooThin = (a: string, b: string, d: string) => `The miter between ${a} and ${b} is too thin for ${d} dowels.`;
+export const dowelTooThin = (a: string, b: string, d: string) => `The miter between ${a} and ${b} is too thin for ${d} dowels — try a smaller diameter or type a depth.`;
 /** `N` dowels not fitting the run: gaps or end margins less than one diameter (spec §7.4). */
 export const dowelTooMany = (a: string, b: string) => `The corner between ${a} and ${b} is too short for this many dowels.`;
 
@@ -59,8 +59,8 @@ export const dowelLinkSplit = (names: readonly string[]) =>
 export function dowelFault(name: string, end: CutFrom, kind: HoleFaultKind): string {
   const at = `The dowel bore in ${endMiter(name, end)}`;
   switch (kind) {
-    case 'breaks-out': return `${at} would break out of the part — make it shallower.`;
-    case 'off-flat': return `${at} would not run square to the miter face.`;
+    case 'breaks-out': return `${at} would break out of the part — try a smaller diameter or a shallower depth.`;
+    case 'off-flat': return `${at} would run into another cut on the part — move or remove the cut first.`;
     case 'meets-hole': return `${at} would run into another hole.`;
     case 'meets-mortise': return `${at} would run into a mortise.`;
     case 'too-deep': return `${at} would be too deep for the part.`;
