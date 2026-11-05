@@ -367,7 +367,7 @@ strings.
 ## Amended (build)
 
 Rulings and differences from the build (2026-11-05, branch `biscuits` off master `e81d91b0`, commits `e81d91b0..61ec208d`, 9 code tasks each
-reviewed clean; the controller's ledger `.superpowers/sdd/2026-11-05-sloyd-biscuits/progress.md`, the measured table in
+reviewed clean, then the final review's fix wave (R16, R17); the controller's ledger `.superpowers/sdd/2026-11-05-sloyd-biscuits/progress.md`, the measured table in
 `.superpowers/sdd/2026-11-05-sloyd-biscuits/task-10-brief.md`). **Status: awaits the user's approval** (built, not merged; the browser check,
 `docs/browser-verification-biscuits.md`, and the merge await the user). Each line says what was decided, why, and what it costs if wrong.
 Inv 68 and inv 55 (`docs/invariants.md`) state the build.
@@ -409,6 +409,18 @@ Inv 68 and inv 55 (`docs/invariants.md`) state the build.
   (the physical need). Doc and inline comments corrected. *Cost if wrong:* a wording fix.
 - **BI-R15 (Task 8, words in Task 9): the Properties biscuit row names its end** (`… in the miter at the length <end> end`), fu 789 A's
   rule that two slots on one part never read alike; the brief's draft omitted it. *Cost if wrong:* a longer row.
+- **BI-R16 (final review, controller ruling): a SLID slot prints its fence setting.** When a biscuit slot is not centred across its face (to
+  1e-9), the cut-list line, the part diagram's note and the Properties row add the distance from the face edge it slid toward, in the house
+  form `<d> from the thickness <min|max> side` (`units/length.ts`, the document's units): `1 #20 biscuit slot, 5/16" from the thickness max
+  side, in the miter at the length min end`; the row puts it after the station. The number is `miterSlots.ts` `biscuitFence` (numbers only,
+  either `insetFrom` encoding); the words are `biscuitText.ts`'. A centred slot prints nothing extra (byte for byte as before). The cut list
+  groups by it exactly (inv 18), so slots at different settings never share a line. Why: a woodworker reading a line with no setting
+  centres the fence, and a centred #20 does not fit a 3/4" box (C11's cost line assumed the inset is read). *Cost if wrong:* a longer line.
+- **BI-R17 (final review, controller ruling): a marked type is "used" while ANY biscuit slot of its size is stored, joined or not**
+  (`hardwareUsedBy`: on a project part, a definition's part placed or not, or a Shape), replacing §7's "while any joint of that size exists".
+  Otherwise moving a rail apart, deleting the type and moving it back would leave the joint uncounted with no way to recreate the marker
+  (§7's own sentence, "With every biscuit slot of that size removed, the type deletes", reads as a slot gate). `hardwareTotals` still
+  counts only the joined pairs. *Cost if wrong:* a type that cannot be deleted while an unjoined slot remains.
 
 **Measured Auto values (re-measured 2026-11-05 under R9–R13, through the planner itself, every corner; 3/4" frames 12" outside, 12 × 16
 boxes, 45°):** 1 1/2" frame refused for every size (a #0 needs a 2.14" chord against a 2.12" face); 2" frame #10 × 1 (#20 refused), centred
@@ -419,7 +431,8 @@ refused); 1/2" box, 12": #10 × 3; 3/4" box, 4": #20 × 1 slid to 5/16" (typed #
 to a thickness face: 0.0661" (1/2" box, #10), 0.0753" (3/4" box, #20), 0.0951" (3/4" box, typed #10), 2.58 mm metric (#20).
 
 **Differences from the text above, recorded (not rulings):** §8.2's rounding frame ("part `a`'s stored frame") is replaced by R9/R13;
-§8.2's count formula by R11; §7's "Hardware dialog" is `MaterialsDialog` (R8); §8.3's Properties draft gains the end (R15); the planner's
+§8.2's count formula by R11; §7's "Hardware dialog" is `MaterialsDialog` (R8); §8.3's Properties draft gains the end (R15) and, with
+§9's lines, a slid slot's fence setting (R16); §7's delete gate is the slots, not the joints (R17); the planner's
 refusals add sentences beyond §8.3's drafts (R12); a centred metric slot's inset is not whole mm (§8.2 as written: it is centred, the
 mm rule is for the slid stop and the stations); `b`'s stored station is off-grid when its run opposes `a`'s (as KM-R6: rounded in `a`'s
 frame once); `agree`'s biscuit comparison cannot be mutation-tested, because one plan writes every linked part. Task 2's `section.ts`

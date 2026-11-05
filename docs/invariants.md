@@ -3521,7 +3521,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `document.ts`) re-walked with a through slot. Versioning 39→40 (`docs/versioning.md`): a 39 build would drop every through slot on
       load and the next save writes the part without it.
     - **A BISCUIT slot** (schema 42: `MiterSlot.biscuit?: '0' | '10' | '20'`; fu 769; spec `2026-11-05-sloyd-biscuits-design.md` and its *Amended (build)*
-      block BI-R1–R15). A STOPPED slot (never `through`, no `material`: a biscuit is bought) whose floor is a MINOR circular arc of the plate
+      block BI-R1–R17). A STOPPED slot (never `through`, no `material`: a biscuit is bought) whose floor is a MINOR circular arc of the plate
       joiner's 100 mm blade, not a plane; its other fields mean exactly what a stopped slot's do (`long` the chord at the face, `depth` the
       deepest point at the run's middle, `short` the cutter's 4 mm). The arc's radius is DERIVED (`biscuitArcRadius`), never stored. Hole-like,
       never in the bodies (inv 48). `biscuitModel.ts` holds the size table (#0, #10, #20: Lamello's biscuits, Makita's depths) and THE predicate
@@ -3565,9 +3565,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `biscuited miters` when every slot on the part is a biscuit slot), Refine keeps the part whole, Stretch refuses a spanning part, a resize
       or angle edit keeps the slot with a caused fault KEPT and noted, and the cut list's slot line, Properties' read-only row (which names
       its end, BI-R15), the Plans key (`'biscuit'` beside `'slot'`), the diagram's note and the design checks (`slot-fault`) name it a biscuit
-      slot. Versioning 41→42 (`docs/versioning.md`): a 41 build would drop `biscuit`, keep the slot as a flat-floored stopped slot, and read
+      slot; the line, the row and the note of a SLID slot (not centred across its face, to 1e-9) also print its fence setting, `<d> from the
+      thickness <min|max> side` (BI-R16: `miterSlots.ts` `biscuitFence`, numbers only; the cut list groups by it exactly), a centred
+      slot's lines byte for byte as before. Versioning 41→42 (`docs/versioning.md`): a 41 build would drop `biscuit`, keep the slot as a flat-floored stopped slot, and read
       two matched slots as a phantom spline (a spline blank per biscuit in the cut list and Buying), and would drop the hardware type's marker.
-    - Residue: follow-ups 831–846 (831 the copy review). The BI-R1–R15 block in the spec awaits the user's approval.
+    - Residue: follow-ups 831–846 (831 the copy review). The BI-R1–R17 block in the spec awaits the user's approval (R16, R17 from the final review's fix wave; fu 844 closed by it).
     - Residue and the next chunks (dowelled miters, biscuits, a glue clearance, re-plan, through into a profile): follow-ups 680
       (redefined), 769–800 (767 and 770 closed 2026-11-04). Keyed miters (fu 768) are inv 69.
 
