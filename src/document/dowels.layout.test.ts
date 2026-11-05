@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Board, FlatDocument } from './types';
 import { chamferCut, type V3 } from './angleCuts';
 import { createDocument } from './document';
-import { boxParts, frameParts, rail, stile } from './splineFixtures';
+import { boxParts, frameParts, rail, sleeveParts, stile } from './splineFixtures';
 import { flatDocument } from './tree';
 import { slotFace } from './miterSlots';
 import { fromWorld, toWorld } from './snapPoints';
@@ -137,43 +137,45 @@ describe('dowelLayout (spec §7.2, §7.3)', () => {
     const A = flat.boards.find((b) => b.id === c.a)!;
     const f = slotFace(A, c.endA)!;
     expect(f.o[0] + f.V * f.v[0]).toBeCloseTo(0, 12);
-    // Count floor(4/2) = 2: u at 4/4 = 1 and 3. v: the face point at v has thickness v/s2... measured from the long point,
-    // the bit runs toward the outside (thickness-max) face. E keeps 1/8 from both broad faces (reach r/s2): v ∈
-    // [r + s2/8, V − r − s2/8] = [0.30178, 0.75888]. Depth bound (V − v) − r − s2/8 falls with v: best at v = 0.30178,
-    // rounded INWARD (up) to 5/16 = 0.3125 (nearest, 5/16, is the same here). Depth (1.06066 − 0.3125) − 0.30178 = 0.44638 →
-    // ×16 = 7.14 → 7/16.
+    // Count floor(4/2) = 2: u at 4/4 = 1 and 3. v is measured from the LONG POINT (x = V − v, the physical edge, fix round 1):
+    // the bit runs toward the long point's (outside) face. E keeps 1/8 from both broad faces (reach r/s2): x ∈
+    // [r + s2/8, V − r − s2/8] = [0.30178, 0.75888]. Depth bound x − r − s2/8 grows with x: best at x = 0.75888, rounded
+    // INWARD (down) to 12/16 (nearest, 12/16, is the same here), so v = V − 3/4 = 0.31066. Depth 0.75 − 0.30178 = 0.44822 →
+    // ×16 = 7.17 → 7/16.
     const l = ok(dowelLayout(flat, c, AUTO, IMPERIAL));
     expect(l.packed).toBe(false);
-    expect(l.at).toEqual([{ u: 1, v: 5 / 16 }, { u: 3, v: 5 / 16 }]);
+    expect(l.at.map((p) => p.u)).toEqual([1, 3]);
+    for (const p of l.at) expect(f.V - p.v).toBeCloseTo(3 / 4, 12);
     expect(l.depth).toBe(7 / 16);
     expect(Math.min(...eClearances(box(0.75), BOX_IDS, l))).toBeGreaterThanOrEqual(1 / 8 - 1e-9);
   });
 
   it('a 19 mm metric box, Auto 6 mm: every E keeps 3 mm from each face (Review Focus 4)', () => {
-    // r = 3, skin 3 mm: v ∈ [3 + 3·s2, 19·s2 − 3 − 3·s2] = [7.2426, 19.6274] mm. Best at the low edge (as the 3/4" box);
-    // rounded INWARD to 8 mm (nearest, 7 mm, leaves E 7/s2 − 3/s2 = 2.83 mm from the outside face: under the skin).
-    // Depth (26.8701 − 8) − 7.2426 = 11.6275 → 11 mm.
+    // r = 3, skin 3 mm, from the long point: x ∈ [3 + 3·s2, 19·s2 − 3 − 3·s2] = [7.2426, 19.6274] mm. Best at the far edge
+    // (as the 3/4" box); rounded INWARD to 19 mm (nearest, 20 mm, leaves E (26.8701 − 20)/s2 − 3/s2 = 2.74 mm from the
+    // inside face: under the skin). v = 19·s2 − 19 = 7.8701 mm. Depth 19 − 7.2426 = 11.757 → 11 mm.
     const l = ok(layoutOf(box(19 * MM), BOX_IDS, {}, METRIC));
     expect(l.d).toBeCloseTo(6 * MM, 15);
-    expect(l.at.map((p) => p.v * 25.4)).toEqual([expect.closeTo(8, 9), expect.closeTo(8, 9)]);
+    expect(l.at.map((p) => p.v * 25.4)).toEqual([expect.closeTo(19 * S2 - 19, 9), expect.closeTo(19 * S2 - 19, 9)]);
     expect(l.depth * 25.4).toBeCloseTo(11, 9);
     expect(Math.min(...eClearances(box(19 * MM), BOX_IDS, l))).toBeGreaterThanOrEqual(3 * MM - 1e-9);
   });
 
   it('5/16" dowels on a 3/4" box keep 1/8" the same way', () => {
-    // r = 5/32: v ∈ [0.15625 + 0.17678, …] = [0.33303, 0.72763]: inward (up) to 6/16 (nearest, 5/16 = 0.3125, is out).
-    // Depth (1.06066 − 0.375) − 0.33303 = 0.35263 → 5/16 = d: not below the diameter.
+    // r = 5/32, from the long point: x ∈ [0.15625 + 0.17678, 1.06066 − 0.33303] = [0.33303, 0.72763]: inward (down) to
+    // 11/16 (nearest, 12/16, is out). Depth 0.6875 − 0.33303 = 0.35447 → 5/16 = d: not below the diameter.
     const l = ok(layoutOf(box(0.75), BOX_IDS, { diameter: 5 / 16 }));
-    expect(l.at.map((p) => p.v)).toEqual([6 / 16, 6 / 16]);
+    expect(l.at.map((p) => 0.75 * S2 - p.v)).toEqual([expect.closeTo(11 / 16, 12), expect.closeTo(11 / 16, 12)]);
     expect(l.depth).toBe(5 / 16);
     expect(Math.min(...eClearances(box(0.75), BOX_IDS, l))).toBeGreaterThanOrEqual(1 / 8 - 1e-9);
   });
 
   it('an Auto depth below the diameter refuses (dowelTooThin); packing does not rescue a frame that is still too thin', () => {
-    // Box, 1/2": v ∈ [0.25 + 0.17678, …] → 7/16; depth (1.06066 − 0.4375) − 0.42678 = 0.19638 < 1/2.
+    // Box, 1/2": from the long point x ∈ [0.25 + 0.17678, 1.06066 − 0.42678] = [0.42678, 0.63388] → 10/16; depth 0.625 −
+    // 0.42678 = 0.19822 < 1/2.
     expect(layoutOf(box(0.75), BOX_IDS, { diameter: 1 / 2 })).toBe(dowelTooThin('Front', 'Side left', '1/2"'));
-    // 1/2" box stock, Auto: 1/2 / 3 < 1/4, so the smallest, 1/4". v from 0.30178 → 5/16; depth (0.70711 − 0.3125) − 0.30178
-    // = 0.09283 < 1/4.
+    // 1/2" box stock, Auto: 1/2 / 3 < 1/4, so the smallest, 1/4". x ∈ [0.30178, 0.70711 − 0.30178 = 0.40533] → 6/16; depth
+    // 0.375 − 0.30178 = 0.07322 < 1/4.
     expect(layoutOf(box(0.5), BOX_IDS)).toBe(dowelTooThin('Front', 'Side left', '1/4"'));
     // A 0.55"-wide frame, 1/8" typed: L = 0.55·s2 = 0.77782. Even: L/4 = 0.19445 → 3/16, 3L/4 = 0.58336 → 9/16; edges
     // 0.125 and 0.15282 from the ends: it fits. The first's bound 0.1875 − 0.0625 − 0.17678 < 0, so it packs: pitch 1/4, the
@@ -184,7 +186,8 @@ describe('dowelLayout (spec §7.2, §7.3)', () => {
   it('a TYPED depth below the diameter is accepted (C11: judged by the decider only), and does not move the row', () => {
     const l = ok(layoutOf(box(0.75), BOX_IDS, { depth: 3 / 16 }));
     expect(l.depth).toBe(3 / 16);
-    expect(l.at).toEqual([{ u: 1, v: 5 / 16 }, { u: 3, v: 5 / 16 }]);
+    expect(l.at.map((p) => p.u)).toEqual([1, 3]);
+    for (const p of l.at) expect(0.75 * S2 - p.v).toBeCloseTo(3 / 4, 12);
     // A case miter never packs, even when its Auto depth is too shallow: the 1/2" dowels above, depth typed.
     const thin = ok(layoutOf(box(0.75), BOX_IDS, { diameter: 1 / 2, depth: 1 / 4 }));
     expect(thin.packed).toBe(false);
@@ -229,5 +232,77 @@ describe('dowelLayout (spec §7.2, §7.3)', () => {
     // Metric: a 150 mm box, floor(150 / 50) = 3; 149 mm, 2.
     expect(ok(layoutOf(box(19 * MM, 150 * MM), BOX_IDS, {}, METRIC)).at).toHaveLength(3);
     expect(ok(layoutOf(box(19 * MM, 149 * MM), BOX_IDS, {}, METRIC)).at).toHaveLength(2);
+  });
+
+  describe('positions are measured from the PHYSICAL first end, so equal corners write equal rows (fix round 1)', () => {
+    /** The dowels' distances from the end of `run` at a's long point (fixture geometry: the face end that lies on the end
+     *  plane), ascending. */
+    function fromLongPoint(boards: Board[], ids: string[]): { x: number[]; l: DowelLayout } {
+      const { flat, c } = cornerOf(boards, ids);
+      const A = flat.boards.find((b) => b.id === c.a)!;
+      const f = slotFace(A, c.endA)!;
+      const plane = c.endA === 'min' ? 0 : A.length;
+      const atStart = Math.abs(f.o[0] + c.run[0] * f.u[0] - plane) < 1e-9;
+      const atEnd = Math.abs(f.o[0] + c.run[1] * f.u[0] - plane) < 1e-9;
+      expect(atStart !== atEnd).toBe(true);
+      const l = ok(dowelLayout(flat, c, AUTO, IMPERIAL));
+      return { x: l.at.map((p) => (atStart ? p.u - c.run[0] : c.run[1] - p.u)).sort((p, q) => p - q), l };
+    }
+    const rightFrame = (w: number): Board[] => [stile('R', 'Right', 12 - w, 1, { width: w }), rail('T', 'Top', true, { width: w })];
+
+    it('the right stile\'s corner (u from the SHORT point) matches the left\'s: 2 1/2" even, 1 1/2" packed', () => {
+      // 2 1/2": as the left corner, 14/16 and 42/16 from the long point, depth 9/16. (In the right stile's own u, which runs
+      // from its short point, rounding there would give L − 42/16 = 0.91053 and L − 14/16 = 2.66053.)
+      const right = fromLongPoint(rightFrame(2.5), ['R', 'T']);
+      expect(right.l.packed).toBe(false);
+      expect(right.x).toEqual([14 / 16, 42 / 16]);
+      expect(right.l.depth).toBe(9 / 16);
+      expect(fromLongPoint(frame(2.5), FRAME_IDS).x).toEqual([14 / 16, 42 / 16]);
+      // 1 1/2": packed as the left corner, 21/16 and 29/16 from the long point, the 1" cap. (Rounded in the right stile's u,
+      // the even row 8/16 from its start is 1.62132 from the long point and the 25/16 one 0.55882: depth 0.25704 → 4/16, NOT
+      // below 1/4, so it would stay even at 1/4".)
+      const packed = fromLongPoint(rightFrame(1.5), ['R', 'T']);
+      expect(packed.l.packed).toBe(true);
+      expect(packed.x).toEqual([21 / 16, 29 / 16]);
+      expect(packed.l.depth).toBe(1);
+      const all = fromLongPoint(frameParts(), ['R', 'T']);
+      expect(all.x).toEqual([21 / 16, 29 / 16]);
+      expect(all.l.depth).toBe(1);
+    });
+
+    it('a case corner whose u runs DOWN its world axis rounds from the lower end, as one whose u runs up', () => {
+      // The sleeve (4.1 deep, so L/4 is off the grid): the top and the left side's u run opposite ways along world Z. From the
+      // lower end (z = 0): L/4 = 1.025 → 16/16, 3L/4 = 3.075 → 49/16 (from the upper end it would be 4.1 − 49/16 = 1.0375).
+      const deep = sleeveParts().map((b) => ({ ...b, width: 4.1 }));
+      const centres = (order: Board[], a: string) => {
+        const { flat, c } = cornerOf(order, ['t', 'l']);
+        expect(c.a).toBe(a);
+        const A = flat.boards.find((b) => b.id === c.a)!;
+        const f = slotFace(A, c.endA)!;
+        const l = ok(dowelLayout(flat, c, AUTO, IMPERIAL));
+        return l.at.map(({ u, v }) => toWorld(A, { length: f.o[0] + u * f.u[0] + v * f.v[0], width: f.o[1] + u * f.u[1] + v * f.v[1], thickness: f.o[2] + u * f.u[2] + v * f.v[2] }))
+          .sort((p, q) => p[2] - q[2]);
+      };
+      const up = centres(deep, 't');
+      const down = centres([...deep.filter((b) => b.id === 'l'), ...deep.filter((b) => b.id !== 'l')], 'l');
+      expect(up.map((p) => p[2])).toEqual([expect.closeTo(1, 12), expect.closeTo(49 / 16, 12)]);
+      down.forEach((p, i) => p.forEach((x, k) => expect(x).toBeCloseTo(up[i]![k]!, 9)));
+    });
+
+    it('a box\'s Back corner (long point at v = 0) rounds v from the long point as the Front\'s (long point at v = V)', () => {
+      // Both 3/4 from the long point (the 3/4" box test's x). Back's o IS at its long point; Front's is at its short point,
+      // where rounding from o would give 5/16 (V − 5/16 = 0.74816 from the long point), so Front's and Back's rows would differ.
+      const parts = boxParts(0.75);
+      for (const [ids, longAtV] of [[['f', 'l'], true], [['k', 'l'], false]] as const) {
+        const { flat, c } = cornerOf(parts, [...ids]);
+        const A = flat.boards.find((b) => b.id === c.a)!;
+        const f = slotFace(A, c.endA)!;
+        const plane = c.endA === 'min' ? 0 : A.length;
+        expect(Math.abs(f.o[0] + f.V * f.v[0] - plane) < 1e-9).toBe(longAtV);
+        const l = ok(dowelLayout(flat, c, AUTO, IMPERIAL));
+        for (const p of l.at) expect(longAtV ? f.V - p.v : p.v).toBeCloseTo(3 / 4, 12);
+        expect(l.depth).toBe(7 / 16);
+      }
+    });
   });
 });

@@ -1,6 +1,6 @@
 import type { Board, CutFrom, FlatDocument, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
-import { miterFields } from './angleCuts';
+import { miterFields, miterLongSide } from './angleCuts';
 import { keyEdge } from './miterKeys';
 import { slotFace, slotMiter } from './miterSlots';
 import { stockChecks } from './holeFaults';
@@ -85,6 +85,14 @@ const AUTO_COUNT_MAX = 6;
 /** A half-space `m·x + c ≥ 0` in a part's own frame, `m` unit and into the wood. */
 interface Plane { m: V3; c: number }
 
+/** Where positions along one face axis are MEASURED and ROUNDED from (Task 5 fix round 1, the controller's ruling): `fromStart`
+ *  the coordinate's low end (`start`), else its high end (`end`), so equal corners write equal rows whichever way `slotFace`'s
+ *  axis happens to run. */
+interface AxisRef { fromStart: boolean; start: number; end: number }
+
+/** The world axis `w` is most nearly parallel to, and whether `w` runs up it (+): the low end along it is the coordinate's start. */
+const runsUp = (w: V3) => w[[0, 1, 2].reduce((m, i) => (Math.abs(w[i]!) > Math.abs(w[m]!) ? i : m), 0)]! > 0;
+
 /** One side of a corner as the layout sees it: the part, its bit (`slotFace`'s inward `n`, unit), the planes that bound its
  *  wood (the stock faces but the entered end's, and every angle cut but the entered miter; rectangular cuts are left to the
  *  decider, spec §11), and `local`, a face point of `a` (u, v) in this part's frame. */
@@ -133,10 +141,12 @@ const eSlack = (s: LayoutSide, pl: Plane, u: number, v: number, d: number, skin:
  * The row's v (spec §7.2) for dowels at `us`: over the range where every `E` keeps the skin from every plane of both parts
  * (linear in v), the v whose least depth limit is greatest, a 1D max-min of linear functions solved exactly (the range ends,
  * the middle and every pairwise crossing are the candidates; ties to the middle), then rounded to the grid TOWARD THE INSIDE
- * (the nearer of the two grid points that lie in the range; never out of it, builder check Q2). Null when no grid point keeps
- * the skin. `limit` is the least depth limit at the rounded v, uncapped.
+ * (the nearer of the two grid points that lie in the range; never out of it, builder check Q2), the grid measured from
+ * `vRef`'s physical edge. Null when no grid point keeps the skin. `limit` is the least depth limit at the rounded v, uncapped.
  */
-function solveV(sides: readonly LayoutSide[], us: readonly number[], d: number, rules: DowelRules): { v: number; limit: number } | null {
+function solveV(
+  sides: readonly LayoutSide[], us: readonly number[], d: number, rules: DowelRules, vRef: AxisRef,
+): { v: number; limit: number } | null {
   let lo = -Infinity;
   let hi = Infinity;
   const fns: { a: number; k: number }[] = [];         // depth limits a + k·v
@@ -175,7 +185,10 @@ function solveV(sides: readonly LayoutSide[], us: readonly number[], d: number, 
     const [fv, fb] = [F(v), F(best)];
     if (fv > fb + EPS || (Math.abs(fv - fb) <= EPS && Math.abs(v - mid) < Math.abs(best - mid))) best = v;
   }
-  const grid = [Math.floor(best * rules.per), Math.ceil(best * rules.per)].map((k) => k / rules.per)
+  // The grid is measured from the face's PHYSICAL reference edge (`vRef`), so equal corners round alike.
+  const x = vRef.fromStart ? best : vRef.end - best;
+  const grid = [Math.floor(x * rules.per), Math.ceil(x * rules.per)].map((k) => k / rules.per)
+    .map((g) => (vRef.fromStart ? g : vRef.end - g))
     .filter((v) => v >= lo - EPS && v <= hi + EPS)
     .sort((x, y) => Math.abs(x - best) - Math.abs(y - best));
   const v = grid[0];
@@ -188,13 +201,15 @@ function solveV(sides: readonly LayoutSide[], us: readonly number[], d: number, 
  * 1. the typed fields: a Count a whole number 2..8 (`DOWEL_COUNT`), a diameter or depth finite and more than zero;
  * 2. the diameter (Auto: the largest standard size at most a third of the THINNER part's thickness, else the smallest) and the
  *    count (Auto: `floor(L / 2")`, 50 mm, clamped to 2..6), `L` the shared run;
- * 3. EVEN spacing: dowel i of N at `r0 + L·(2i + 1)/(2N)`, rounded to the NEAREST grid step once in `a`'s frame; a gap under
+ * 3. EVEN spacing: dowel i of N at `L·(2i + 1)/(2N)` from the run's PHYSICAL first end (`uRef`), that distance rounded to the
+ *    NEAREST grid step once, so equal corners write equal rows (spec §7.2's purpose; the controller's ruling); a gap under
  *    one diameter between two dowels' edges, or from an edge to the run's end, refuses (`dowelTooMany`);
  * 4. v by `solveV`; the even row's Auto depth is its least limit over every dowel and both parts, capped, rounded DOWN;
  * 5. PACKED, when that depth is below the diameter on a FRAME miter (either side's `along` is the width; only there does the
  *    depth vary along u): pitch `2·d`, the last dowel slid toward one end of the run until its `E` keeps exactly the skin
- *    from every plane (at the even row's v), the row then rounded to the grid away from that end (toward the long point,
- *    inside the range); both ends are tried and the deeper kept (the end where depth grows). v is solved again;
+ *    from every plane (at the even row's v), each distance from the first end then rounded away from that end (toward
+ *    the long point, inside the range); both ends are tried and the deeper kept (the end where depth grows). v is solved
+ *    again, its grid measured from `vRef` (a case miter's long point, a frame miter's lower world face);
  * 6. an Auto depth still below the diameter refuses (`dowelTooThin`); a TYPED depth is judged by the decider only (C11), so it
  *    is not compared, and it does not change the positions (the switch reads the Auto depth). No v keeping the skin refuses
  *    `dowelTooThin` whatever the depth.
@@ -215,6 +230,21 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
     layoutSide(A, c.endA, onA),
     layoutSide(B, c.endB, (u, v) => { const q = fromWorld(B, world(A, onA(u, v))); return [q.length, q.width, q.thickness]; }),
   ];
+  // The PHYSICAL first ends (controller's ruling, Task 5 fix round 1; `splines.ts` `findCorners`' `first`). Along u: on a
+  // frame miter (a scarf included) a's LONG POINT, at u = 0 when it is on the width min side (u runs toward +width); on a case
+  // miter the run end lower along the world axis the run is most nearly parallel to. Along v the same two rules swapped: on
+  // a case miter (v the diagonal across the thickness, toward +thickness) the long point, on a frame miter (v the thickness)
+  // the lower world end.
+  const ma = slotMiter(A, c.endA)!;
+  const wo = world(A, onA(0, 0));
+  const [wu, wv] = [world(A, onA(1, 0)), world(A, onA(0, 1))].map((w) => sub(w, wo));
+  const longMin = miterLongSide(ma, A) === 'min';
+  const frameA = ma.along === 'width';
+  const uRef: AxisRef = { fromStart: frameA ? longMin : runsUp(wu!), start: c.run[0], end: c.run[1] };
+  const vRef: AxisRef = { fromStart: frameA ? runsUp(wv!) : longMin, start: 0, end: fa.V };
+  /** A distance from uRef's first end ↔ a's u. */
+  const uAt = (x: number) => (uRef.fromStart ? uRef.start + x : uRef.end - x);
+  const xAt = (u: number) => (uRef.fromStart ? u - uRef.start : uRef.end - u);
   const thinner = Math.min(A.thickness, B.thickness);
   const d = f.diameter ?? [...rules.sizes].reverse().find((s) => s <= thinner / 3 + EPS) ?? rules.sizes[0]!;
   const [r0, r1] = c.run;
@@ -222,16 +252,16 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
   const N = f.count ?? Math.min(AUTO_COUNT_MAX, Math.max(COUNT_MIN, Math.floor(L / rules.unit + 1e-9)));
   const tooThin = dowelTooThin(A.name, B.name, formatLength(d, units));
 
-  const even = Array.from({ length: N }, (_, i) => roundTo(r0 + (L * (2 * i + 1)) / (2 * N)));
+  const even = Array.from({ length: N }, (_, i) => uAt(roundTo((L * (2 * i + 1)) / (2 * N)))).sort((x, y) => x - y);
   const margins = [even[0]! - d / 2 - r0, r1 - even[N - 1]! - d / 2, ...even.slice(1).map((u, i) => u - even[i]! - d)];
   if (margins.some((m) => m < d - EPS)) return dowelTooMany(A.name, B.name);
 
   const autoOf = (limit: number) => floorTo(Math.min(rules.cap, limit));
-  const ev = solveV(sides, even, d, rules);
+  const ev = solveV(sides, even, d, rules, vRef);
   let pick: { us: number[]; v: number; limit: number; packed: boolean } | null = ev && { us: even, ...ev, packed: false };
   const frame = [[A, c.endA], [B, c.endB]].some(([b, end]) => slotMiter(b as Board, end as CutFrom)!.along === 'width');
   if (frame && !(pick && autoOf(pick.limit) >= d - EPS)) {
-    const v0 = ev?.v ?? roundTo(fa.V / 2);
+    const v0 = ev?.v ?? fa.V / 2;
     let packed: { us: number[]; v: number; limit: number; packed: boolean } | null = null;
     for (const dir of [1, -1] as const) {
       // The last dowel's extreme u toward `dir`: the nearest bound of every plane whose E clearance falls that way.
@@ -242,8 +272,13 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
         if (dir * k < -EPS) s = dir > 0 ? Math.min(s, -g0 / k) : Math.max(s, -g0 / k);
       }
       if (!Number.isFinite(s)) continue;
-      const us = Array.from({ length: N }, (_, i) => s - dir * (N - 1 - i) * 2 * d).map(dir > 0 ? floorTo : ceilTo).sort((x, y) => x - y);
-      const pv = solveV(sides, us, d, rules);
+      // Rounded in the distance from the first end, AWAY from the end slid to (toward the long point on a frame), so inside
+      // the range: down when that end is the far one. The packed row's margin from the long point is not checked: depth
+      // governs there (the user's ruling, "Shift dowels inward").
+      const farEnd = (dir > 0) === uRef.fromStart;
+      const us = Array.from({ length: N }, (_, i) => s - dir * (N - 1 - i) * 2 * d)
+        .map((u) => uAt((farEnd ? floorTo : ceilTo)(xAt(u)))).sort((x, y) => x - y);
+      const pv = solveV(sides, us, d, rules, vRef);
       if (pv && (!packed || pv.limit > packed.limit + EPS)) packed = { us, ...pv, packed: true };
     }
     pick = packed ?? pick;
