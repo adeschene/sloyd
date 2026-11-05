@@ -87,9 +87,9 @@ function lensPoints(s: Side, size: BiscuitSize, y0: number, sigma: 1 | -1): Slot
  * slide `δ` from the shared face's middle along side 0's v (side 1's v is ±side 0's in the world). Each limit is linear in `δ`:
  * the size's depth within `depthLimit` (the spline planner's wall, 1/16" or 2 mm, to the thickness faces) on both sides, and the
  * mouth at least one wall inside the shared face's edges. Centred (`δ` 0, unrounded, as the spline planner centres) when that
- * fits; otherwise the least slide that fits, rounded as the mouth's distance from the edge it slides toward to the NEAREST grid
- * step (ruling R9: one fence setting per corner, never part `a`'s stored frame) and re-checked inside the stock (the decider
- * confirms every slot after).
+ * fits; otherwise the least slide that fits, rounded as the mouth's distance from the edge it slides toward (ruling R9: one fence
+ * setting per corner, never part `a`'s stored frame) to the NEAREST grid step that keeps both walls, else the step the other way
+ * (R13); the decider confirms every slot after.
  */
 function across(doc: SloydDocument, c: FoundCorner, size: BiscuitSize): [number, number] | null {
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
@@ -119,16 +119,20 @@ function across(doc: SloydDocument, c: FoundCorner, size: BiscuitSize): [number,
   if (!(lo <= hi + EPS)) return null;
   if (lo <= EPS && hi >= -EPS) return [y0At(0, 0), y0At(1, 0)];
   // Ruling R9: the least slide is rounded as the mouth's DISTANCE FROM THE EDGE IT SLIDES TOWARD (of the shared face, read on side
-  // 0), to the NEAREST grid step: one fence setting for every corner, whichever face each part's frame measures from. The edge's
-  // wall is on the grid, so the rounding never crosses it; a rounding back toward the middle may take up to half a step of the
-  // planner's wall to the thickness face, never the stock: re-checked here with no wall to the thickness faces, then by the decider (`confirmSlots`).
+  // 0), one fence setting for every corner, whichever face each part's frame measures from. Ruling R13: to the NEAREST grid step
+  // that keeps BOTH walls (the band above: `depthLimit`'s wall to the thickness faces and the mouth one wall inside the edge);
+  // when the nearest step leaves the band, the step the other way; neither: no place. Rounding never undoes a wall.
   const want = lo > 0 ? lo : hi;
   const toLow = want < 0;
   const y = y0At(0, want);
-  const dist = Math.round((toLow ? y - A.q[0] : A.q[1] - (y + sp.short)) * rules.per) / rules.per;
-  const d = (toLow ? A.q[0] + dist : A.q[1] - dist - sp.short) - y0At(0, 0);
-  const [lo0, hi0] = band(0);
-  return d >= lo0 - EPS && d <= hi0 + EPS ? [y0At(0, d), y0At(1, d)] : null;
+  const raw = toLow ? y - A.q[0] : A.q[1] - (y + sp.short);
+  const near = Math.round(raw * rules.per) / rules.per;
+  const other = near + (raw >= near ? 1 : -1) / rules.per;
+  for (const dist of [near, other]) {
+    const d = (toLow ? A.q[0] + dist : A.q[1] - dist - sp.short) - y0At(0, 0);
+    if (d >= lo - EPS && d <= hi + EPS) return [y0At(0, d), y0At(1, d)];
+  }
+  return null;
 }
 
 /** One corner's layout for one size: each side's inset, the two stops (index as `run`) and the available run; or why not. */

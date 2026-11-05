@@ -124,7 +124,7 @@ describe('the rules (spec §8.2)', () => {
     expect(aSlots(doc, planOf(doc, BOX), c).map((s) => s.station)).toEqual(want);
   });
 
-  it('R9: the slide is the least that fits, its distance from the edge it slides toward rounded to the NEAREST 1/16" (5/16 on a 3/4" box, #20); one wall inside the edge (1/16 on a 1/2" box, #10)', () => {
+  it('R9/R13: the slide\'s distance from the edge it slides toward is the NEAREST 1/16" to the least slide that KEEPS the 1/16" wall, else the step the other way (5/16 for #20 and 3/8 for #10 on a 3/4" box); one wall inside the edge (1/16 on a 1/2" box)', () => {
     // The wall the slot's floor leaves to the thickness faces, read off the face frame by hand (not the planner's depthLimit).
     const wall = (b: Board, s: MiterSlot) => {
       const f = slotFace(b, s.end)!;
@@ -144,16 +144,22 @@ describe('the rules (spec §8.2)', () => {
         const at = (dist: number) => wall(A, { ...s, inset: toLow ? dist : V - dist - s.short });
         const [w0, w1] = [at(0), at(1)];
         const least = (1 / 16 - w0) / (w1 - w0);
-        expect(edgeDist(A, s)).toBeCloseTo(Math.round(least * 16) / 16, 12);
-        expect(wall(A, s)).toBeGreaterThan(0);   // inside the stock (the decider's own test is the gate)
+        const near = Math.round(least * 16) / 16;
+        const want = at(near) >= 1 / 16 - 1e-9 ? near : near + (least >= near ? 1 : -1) / 16;
+        expect(edgeDist(A, s)).toBeCloseTo(want, 12);
+        expect(wall(A, s)).toBeGreaterThanOrEqual(1 / 16 - 1e-9);   // R13: rounding never undoes the wall
       }
     }
-    // Measured: #20 at 5/16 from the outside edge, #10 at 7/16.
+    // Measured: #20 at 5/16 from the outside edge (the nearest step keeps the wall); #10's least slide is 0.426 from the edge, its
+    // nearest step 7/16 would leave a 0.051" wall, so R13 takes the step the other way, 3/8 (a 0.095" wall).
     const c0 = cornersOf(doc, BOX)[0]!;
     const p20 = planOf(doc, BOX, { size: '20', count: null });
     expect(edgeDist(p20.parts.get(c0.a)!, aSlots(doc, p20, c0)[0]!)).toBeCloseTo(5 / 16, 12);
     const p10 = planOf(doc, BOX, { size: '10', count: null });
-    expect(edgeDist(p10.parts.get(c0.a)!, aSlots(doc, p10, c0)[0]!)).toBeCloseTo(7 / 16, 12);
+    const s10 = aSlots(doc, p10, c0)[0]!;
+    expect(edgeDist(p10.parts.get(c0.a)!, s10)).toBeCloseTo(3 / 8, 12);
+    expect(wall(p10.parts.get(c0.a)!, s10)).toBeGreaterThanOrEqual(1 / 16);
+    expect(wall(p10.parts.get(c0.a)!, { ...s10, inset: s10.inset + Math.sign((slotFace(p10.parts.get(c0.a)!, s10.end)!.V - s10.short) / 2 - s10.inset) / 16 })).toBeLessThan(1 / 16);
     // Centred, #0 fits with no slide (unrounded, the face's middle).
     const p0 = planOf(doc, BOX, { size: '0', count: null });
     const s0 = aSlots(doc, p0, c0)[0]!;
@@ -200,8 +206,9 @@ describe('the rules (spec §8.2)', () => {
     expect([m!.long, m!.depth, m!.short]).toEqual([i!.long, i!.depth, i!.short]);
     const mm = (x: number) => Math.abs(x * 25.4 - Math.round(x * 25.4)) <= 1e-9;
     expect(mm(m!.station!)).toBe(true);
-    // R9: every slot's distance from the edge it slid toward is a whole mm, the same on every part (measured: #20 at 8 mm).
-    for (const b of met.parts.values()) for (const x of b.miterSlots!) expect(edgeDist(b, x)).toBeCloseTo(8 / 25.4, 12);
+    // R9: every slot's distance from the edge it slid toward is a whole mm, the same on every part. Measured: #20 at 7 mm (R13:
+    // the nearest step, 8 mm, would leave less than the 2 mm wall, so the step the other way).
+    for (const b of met.parts.values()) for (const x of b.miterSlots!) expect(edgeDist(b, x)).toBeCloseTo(7 / 25.4, 12);
     expect(mm(edgeDist(met.parts.get(c.a)!, m!))).toBe(true);
   });
 

@@ -536,7 +536,7 @@ src/
 │   │                     (round(run / 4"), 1..8, reduced until the PLANNED gap run/N − long ≥ 1/4", 6 mm: ruling R11), biscuitPlan (THE planner, pure:
 │   │                     Count; splines.ts findCorners with biscuit words; already biscuited / splined / keyed / dowelled, in that order; ONE size per
 │   │                     action, the largest that fits EVERY corner (R10); across: centred, or the least slide (depthLimit's wall, the mouth one wall
-│   │                     inside the edge) rounded as the distance FROM THE EDGE IT SLIDES TOWARD to the nearest step (R9: one fence setting, never a's
+│   │                     inside the edge) rounded as the distance FROM THE EDGE IT SLIDES TOWARD to the nearest step keeping both walls, else the step the other way (R9, R13: one fence setting, never a's
 │   │                     stored frame); Auto stops over the JUDGED lens's vertices (biscuitLens, cutStops, autoStopNeed); stations rounded once in a's
 │   │                     stored frame (KM-R6); confirmSlots, finishSlotPlan against biscuitJoints; the hardware type reused when one is marked with the
 │   │                     size, else `#<size> biscuits` pack 100 through uniqueName), applyBiscuits (writePlanned plus the new type: one document, one
