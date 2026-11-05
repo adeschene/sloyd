@@ -6,8 +6,9 @@ import { camLoop, HOLE_EPS, holeBottom, holePieces, holeRing, tiltedHole, type H
 import { cutEntry, holeInStock, slideToCut, stockChecks, type CutEntry } from './holeFaults';
 import { toWorld } from './snapPoints';
 import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
-import { hasMiterSlots, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
+import { biscuitLens, hasMiterSlots, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
+import { isBiscuitSlot } from './biscuitModel';
 import { hasMiterKeys, miterKeyLineSet, miterKeysOf } from './miterKeys';
 import { miterKeyInStock } from './miterKeyFaults';
 
@@ -397,6 +398,9 @@ export function mortiseDrawingSegments(b: Board, toward: readonly number[], visi
  * mouth is visible where the face is. An outline edge-on to the view is the ONE segment it projects to (ruling R2).
  * `visibleOnly` (fu 344): a CLEAN slot (`miterSlotInStock`, judged with `bandTypes`) draws its mouth only. A FAULTED one draws
  * every line clipped to the stock (`miterSlotLines`: no line in air, inv 16), edges as they are. A slot-free part: `[]`.
+ * A BISCUIT slot (biscuits spec §5) draws its mouth and then, unless `visibleOnly`, its two DRAWN arcs (`miterSlotLines`' walls;
+ * an arc whose plane is edge-on to the view is the ONE segment it projects to, `arcOutline`, ruling R2's rule for an outline):
+ * no box wall or floor. A faulted one takes the clipped path above, whose lines are already the lens's, edges as they are.
  */
 export function miterSlotDrawingSegments(b: Board, toward: readonly number[], visibleOnly = false, bandTypes?: readonly BandType[]): { A: Vec3; E: Vec3; id: string }[] {
   if (!hasMiterSlots(b)) return [];
@@ -427,6 +431,13 @@ export function miterSlotDrawingSegments(b: Board, toward: readonly number[], vi
     }
     out.push(...outline(prism.mouth.map(P), toward).map(([A, E]) => ({ A, E, id: s.id })));
     if (visibleOnly) continue;
+    // A clean BISCUIT slot (biscuits spec §5): after its mouth, its two DRAWN arcs (`miterSlotLines`' walls, `arcOutline`'s
+    // edge-on rule), never the box's walls and floor. Every other slot's segments are byte for byte as before.
+    if (isBiscuitSlot(s)) {
+      const lens = biscuitLens(b, s, 'drawn')!;
+      for (const arc of [lens.near, lens.far]) out.push(...arcOutline(arc.map(P), toward).map(([A, E]) => ({ A, E, id: s.id })));
+      continue;
+    }
     const floor = prism.floor.map(P);
     for (let i = 0; i < 4; i += 1) out.push({ A: P(prism.mouth[i]!), E: floor[i]!, id: s.id });
     out.push(...outline(floor, toward).map(([A, E]) => ({ A, E, id: s.id })));
@@ -453,6 +464,24 @@ export function miterKeyDrawingSegments(b: Board, visibleOnly = false, bandTypes
     }
   }
   return out;
+}
+
+/** A planar ARC polyline's sides, chord end to chord end (a biscuit lens's near or far polygon, its chord left to the mouth), or —
+ *  its plane edge-on to the view — the ONE segment between its extremes along the in-plane direction square to the view (ruling
+ *  R2's rule, as `outline`'s: no sides folded back along one line). The plane's normal is the chord's cross the middle vertex's. */
+function arcOutline(q: Vec3[], toward: readonly number[]): [Vec3, Vec3][] {
+  const a = q[0]!, m = q[q.length >> 1]!, z = q[q.length - 1]!;
+  const n = cross([z[0] - a[0], z[1] - a[1], z[2] - a[2]], [m[0] - a[0], m[1] - a[1], m[2] - a[2]]);
+  const nn = Math.hypot(n[0], n[1], n[2]);
+  const s = cross(n, toward);
+  const sn = Math.hypot(s[0], s[1], s[2]);
+  if (nn > 0 && Math.abs(dot(n, toward)) <= 1e-9 * nn && sn > 0) {
+    const along = q.map((p) => dot(p, s) / sn);
+    const lo = along.indexOf(Math.min(...along));
+    const hi = along.indexOf(Math.max(...along));
+    return [[q[lo]!, q[hi]!]];
+  }
+  return q.slice(0, -1).map((p, i) => [p, q[i + 1]!] as [Vec3, Vec3]);
 }
 
 /** A planar quadrilateral's edges, or — its plane edge-on to the view — the ONE segment between its extremes along the

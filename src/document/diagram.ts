@@ -22,6 +22,9 @@ import { bandFaults, sameSide, stripBoard, type Strip } from './banding';
 import { bandLine, coreNote } from './bandText';
 import { miterSlotsOf, slotMiter } from './miterSlots';
 import { miterSlotLine } from './splineText';
+import { isBiscuitSlot } from './biscuitModel';
+import { biscuitSlotNote } from './biscuitText';
+import { miterSlotFaults } from './miterSlotFaults';
 import { miterKeysOf } from './miterKeys';
 import { miterKeyLine } from './keyText';
 import { faceOutline, sideStretch } from './profilePath';
@@ -758,7 +761,9 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   for (const sl of miterSlotsOf(stored)) {
     const miter = slotMiter(stored, sl.end);
     const view = (miter ? out.find((v) => v.angles.some((a) => a.id === miter.id)) : undefined) ?? out[0]!;
-    (view.slotNotes ??= []).push({ key: sl.id, text: miterSlotLine(stored, sl, u, bandTypes) });
+    // A BISCUIT slot's note names its size (biscuits spec §9, Ruling R3: `biscuitText.ts`' words); every other slot's is unchanged.
+    const text = isBiscuitSlot(sl) ? biscuitSlotNote(sl.biscuit!, sl.end, miterSlotFaults(stored, sl, bandTypes)) : miterSlotLine(stored, sl, u, bandTypes);
+    (view.slotNotes ??= []).push({ key: sl.id, text });
   }
   // Miter key kerfs (keyed miters spec §5): a note each, in stored order, on the view a slot's note would take (the first that draws
   // the kerf's miter, else the first); a kerf opens no view of its own.

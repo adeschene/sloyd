@@ -7,6 +7,8 @@ import { toWorld } from './snapPoints';
 import { holeDrawingTagged, miterKeyDrawingSegments, miterSlotDrawingSegments, mortiseDrawingSegments } from './holeDrawing';
 import { angleCutRemovesNothing, keptHalfSpace } from './angleCuts';
 import { featureTag } from './featureKeys';
+import { miterSlotsOf } from './miterSlots';
+import { isBiscuitSlot } from './biscuitModel';
 import { curveDrawEdges, curveEdgeLifts, ownWoodLift, profileSilhouettes, silhouetteLines } from './curveDrawing';
 import { sectionAxisIndex, sectionCaps, SECTION_EPS, type Section } from './section';
 import { geometryBoard, shapedPart } from './profiles';
@@ -472,13 +474,16 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
     if (section && !keptBox(boardBox(b, off), section)) continue;
     // Board edges (invariant 16) and hole lines (holes spec §3.4): one list, one hidden-line pass, the same occluders —
     // the hole-free bodies, so a through-bore's far rim seen down its axis is hidden (spec §3.4, pinned by test).
+    // The part's BISCUIT slots' ids (biscuits spec §5): their segments are tagged `'biscuit'`; empty on a biscuit-free part.
+    const biscuits = new Set(miterSlotsOf(b).filter(isBiscuitSlot).map((sl) => sl.id));
     const segments: Seg3[] = [
       ...partSegments(b, view.toward, bandTypes),
       ...holeDrawingTagged(b, view.toward, visibleOnly).map(({ A, E, row }) => ({ A, E, feature: featureTag(b.id, 'hole', row) })),
       // Mortises (apron tenons spec §5.2): a hole-like pass, the same occluders (the mortise-free bodies).
       ...mortiseDrawingSegments(b, view.toward, visibleOnly, bandTypes).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'mortise', id) })),
       // Miter slots (splined miters spec §5): hole-like, the same pass and occluders (the slot-free bodies); none on a slot-free part.
-      ...miterSlotDrawingSegments(b, view.toward, visibleOnly, bandTypes).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'slot', id) })),
+      // A BISCUIT slot's segments carry its Plans key's kind, `'biscuit'` (biscuits spec §5), so its letter sits on its own lines.
+      ...miterSlotDrawingSegments(b, view.toward, visibleOnly, bandTypes).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, biscuits.has(id) ? 'biscuit' : 'slot', id) })),
       // Miter key kerfs (keyed miters spec §5): the same pass and occluders; none on a key-free part.
       ...miterKeyDrawingSegments(b, visibleOnly, bandTypes).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'key', id) })),
       // A round tenon's silhouettes (its round side) carry the tenon's tag, as its edges (joint callouts spec §5).

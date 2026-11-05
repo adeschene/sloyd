@@ -330,6 +330,23 @@ export function slotPlanes(b: Part, s: MiterSlot): Plane[] | null {
   return p ? prismPlanes(p.mouth, p.floor) : null;
 }
 
+/**
+ * What a section cap cuts out for a slot (inv 51; biscuits spec §3.1, C5: everything drawn or cut away reads the DRAWN lens),
+ * board-local: its half-spaces and the vertices that bound it (the plane-reaches-it test). A BISCUIT slot's are its DRAWN lens's
+ * (`lensPlanes`, the mouth pushed out by PRISM_EPS as a prism's), never the judged lens `slotPlanes` gives the deciders, and never
+ * the box (a major arc, kept faulted, bulges past the chord's ends); every other slot's are `slotPlanes` and its prism's eight
+ * corners, byte for byte as before. Null with no usable miter.
+ */
+export function slotVoid(b: Part, s: MiterSlot): { planes: Plane[]; verts: V3[] } | null {
+  if (isBiscuitSlot(s)) {
+    const d = biscuitLens(b, s, 'drawn');
+    return d ? { planes: lensPlanes(d), verts: [...d.near, ...d.far] } : null;
+  }
+  const p = slotPrism(b, s);
+  const planes = p && slotPlanes(b, s);
+  return p && planes ? { planes, verts: [...p.mouth, ...p.floor] } : null;
+}
+
 /** The stock's convex, board-local: the box's six faces, then every angle cut's kept half-space (`n·x + d ≥ 0` inside). The
  *  planes `mortises.ts`' `stockPlanes` reads through `stockChecks` (whose `geometryBoard` never touches angle cuts). */
 export function slotStockPlanes(b: Part): Plane[] {
@@ -353,12 +370,14 @@ const NO_LINES: SlotLines = { mouth: [], walls: [], floor: [] };
  * `SIGNS`' order) and its FLOOR outline. A clean slot's (`miterSlotInStock`, `miterSlotFaults.ts`: the decider lives there) are
  * its corners' own; a faulted one's are each clipped to the stock (the box and every angle cut's kept side), so a mouth run off
  * the face or a floor through a face draws no line in air; a segment wholly outside draws nothing. No usable miter: no lines.
+ * A BISCUIT slot (biscuits spec §5) draws its DRAWN lens instead of the box: `biscuitRawLines` (gated on `biscuit`, so every other
+ * slot's lines are byte for byte as before).
  */
 export function miterSlotLines(b: Part, s: MiterSlot, clean: boolean, regions: readonly Region[] = []): SlotLines {
   const p = slotPrism(b, s);
   if (!p) return NO_LINES;
   const loop = (q: readonly V3[]) => q.map((x, i) => [x, q[(i + 1) % q.length]!] as [V3, V3]);
-  const raw: SlotLines = { mouth: loop(p.mouth), walls: p.mouth.map((x, i) => [x, p.floor[i]!] as [V3, V3]), floor: loop(p.floor) };
+  const raw: SlotLines = isBiscuitSlot(s) ? biscuitRawLines(b, s, loop(p.mouth)) : { mouth: loop(p.mouth), walls: p.mouth.map((x, i) => [x, p.floor[i]!] as [V3, V3]), floor: loop(p.floor) };
   // A THROUGH slot opens into a rectangular cut (through splines spec §4a): a line there is in air (inv 16), so every segment
   // loses the stretch inside each region box, GROWN past the stock faces it reaches (`grownRegion`). A stopped slot never reads
   // `regions` (byte for byte as before).
@@ -368,6 +387,16 @@ export function miterSlotLines(b: Part, s: MiterSlot, clean: boolean, regions: r
   const planes = slotStockPlanes(b);
   const clip = (segs: [V3, V3][]) => minusRegions(segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; }));
   return { mouth: clip(raw.mouth), walls: clip(raw.walls), floor: clip(raw.floor) };
+}
+
+/** A BISCUIT slot's raw lines (biscuits spec §5, inv 16), off its DRAWN lens: the mouth's four edges (`slotPrism`'s mouth, the
+ *  lens's exactly), as `walls` the arc on each v-wall (the near and far polygons' arc sides, an OPEN chain from one chord end to
+ *  the other: the chord is a mouth edge, drawn once), and no `floor` (no line across the curved floor: no facet lines, as a
+ *  curve). Clipping a faulted slot to the stock is `miterSlotLines`' own, unchanged. */
+function biscuitRawLines(b: Part, s: MiterSlot, mouth: [V3, V3][]): SlotLines {
+  const d = biscuitLens(b, s, 'drawn')!;
+  const chain = (q: readonly V3[]) => q.slice(0, -1).map((x, i) => [x, q[i + 1]!] as [V3, V3]);
+  return { mouth, walls: [...chain(d.near), ...chain(d.far)], floor: [] };
 }
 
 /**
