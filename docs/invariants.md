@@ -1488,6 +1488,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     prunes a link whose row is gone (`pruneHardwareLinks`), in the same undo entry as the edit that removed the row. A plain copy's links follow its re-minted
     hole ids (`copyBoard`, a controller ruling at build (spec §6, Amended)). Refine keeps a link only on a RESTORED row (the same id) and `carriedSummary` names a dropped one,
     so a link never vanishes without notice. Hardware is still never derived from hole geometry: the user links, the program multiplies. Generate never writes a link.
+    - **A BISCUIT type is counted from the joints, not linked** (biscuits, fu 769; schema 42; spec C6). `HardwareType.biscuit?: '0' | '10' | '20'`
+      marks a project's type that counts the biscuits of that size, ONE marked type per size (on load a later type marking an already-marked
+      size loses its marker, the type is kept; the marker is never shown, set or cleared by the user: `hardwareTypesDraft.ts` `fromDraft` carries it
+      through a kept row and `sameHardwareType` compares it, each pinned by a test). `hardwareTotals` adds, for a marked type, ONE derived
+      where-used line, holder `Biscuit joints`, whose count is the number of PAIRS of that size in `biscuitJoints(flatDocument(doc))` (inv 68),
+      added to any typed placements of the same type; every copy counts per copy, hidden parts count (inv 43), and an unjoined slot counts
+      nothing. `hardwareUsedBy` counts those joints as a use, so the dialog's existing delete refusal protects a marked type while any joint of
+      its size exists. With NO marked type, `hardwareTotals` never builds the flat document or runs the matcher (a biscuit-free project is the same
+      path as before). It is the one hardware that is RECOGNISED rather than linked, and nothing is guessed: the size is DECLARED on both
+      slots by the user's action and read back, never inferred from their numbers. **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest). Never `orient` either otherwise.**
     The carry (`featureCarry.ts` `carryFromOriginal`, by FLAT NAME, onto the returned part in the ORIGINAL part's frame; refine-features spec
@@ -3501,6 +3511,54 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       chunk 1's list of silent sites (spreads and generic reads: `links.ts`, `shapes.ts`, `treeEdit.ts`, `treeOps.ts`, `frames.ts`,
       `document.ts`) re-walked with a through slot. Versioning 39→40 (`docs/versioning.md`): a 39 build would drop every through slot on
       load and the next save writes the part without it.
+    - **A BISCUIT slot** (schema 42: `MiterSlot.biscuit?: '0' | '10' | '20'`; fu 769; spec `2026-11-05-sloyd-biscuits-design.md` and its *Amended (build)*
+      block BI-R1–R15). A STOPPED slot (never `through`, no `material`: a biscuit is bought) whose floor is a MINOR circular arc of the plate
+      joiner's 100 mm blade, not a plane; its other fields mean exactly what a stopped slot's do (`long` the chord at the face, `depth` the
+      deepest point at the run's middle, `short` the cutter's 4 mm). The arc's radius is DERIVED (`biscuitArcRadius`), never stored. Hole-like,
+      never in the bodies (inv 48). `biscuitModel.ts` holds the size table (#0, #10, #20: Lamello's biscuits, Makita's depths) and THE predicate
+      `isBiscuitSlot`. `MITER_SLOT_FIELDS` gains `biscuit` (inv 40: a #10 and a #20 slot never share a cut-list row); a mirror never flips it
+      (`mirrorMiterSlot`, `lowerMiterSlots` copy it); it rides on the SHARED `miterSlots` (inv 45). Load (`validateMiterSlots`) DROPS a slot
+      whose `biscuit` is unknown or that is also `through`, drops a `material` from a biscuit slot only, and KEEPS a slot too short for its
+      biscuit, faulted `size`. A slot-free OR biscuit-free project is byte for byte as before: no `biscuit` key on a slot or a hardware
+      type, never `undefined`.
+    - **Two lenses, ONE reader.** `biscuitLens(b, s, kind)` (`miterSlots.ts`) is the ONE reader of a biscuit slot's curved shape, part-local, over
+      ONE angular sampling (`BISCUIT_ARC_STEP`, the `curves.ts` chord rule at the blade's radius; the count rounded up to even so a sample
+      falls on the middle). The **JUDGED** lens is circumscribed (the chord plus the intersections of the samples' tangents): it CONTAINS the true
+      lens, so every test on it is CONSERVATIVE. Every fault test reads it, this slot's own (`miterSlotFaults`) and every other decider's
+      `meets`: `slotHull` and `slotPlanes` return the judged lens's hull and planes for a biscuit slot, so holes, kerfs, other slots and tenons
+      see the lens through the readers they already call; the planner's stops are computed on its vertices. The **DRAWN** lens is inscribed
+      (vertices ON the arc): everything drawn or cut away reads it: `miterSlotLines` (the mouth, and the arc on each v-wall; no lines across the
+      floor, inv 16), `holeDrawingSegments` (an arc whose plane is edge-on to the view is ONE segment, `arcOutline`), the section caps
+      (`slotVoid`, inv 51), the part diagram's figure. Neither: weight and the bodies. **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.**
+    - **The faults** (`miterSlotFaults`, the same ORDER): `size` adds the biscuit's fit (`long ≥ L`, `depth ≥ W/2`, `short ≥ T`, each to 1e-9)
+      and the minor-arc rule (`depth < long/2`); `no-miter` and `off-face` read the mouth (the same); `breaks-out` takes the stopped slot's terms
+      over the judged lens's vertices, and EVERY vertex of it, the chord ends (= the four mouth corners) included, is a FLOOR vertex for
+      `floorBreaksBox` (BI-R5: the chord ends are where the floor meets the face, so a slot touching a face edge faults, as a stopped slot's
+      does); `meets` takes the judged hull and the box of the judged vertices. A biscuit slot is never through, so the through rule and
+      its exemptions are not reached. **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
+    - **The joint.** `isSplinePair`'s condition 0 requires EQUAL `biscuit` fields (both absent, or the same size) on top of "both through or neither".
+      `splineJoints` returns only pairs WITHOUT `biscuit` (so every spline reader, the Splines block, `splineFills`, `throughSplineHalves`, is
+      unchanged by construction); **`biscuitJoints` is THE recogniser of the BISCUIT JOINT**, the same structure and matching order from one
+      matcher with a filter (`BiscuitJoint { a, b, pairs: { sa, sb, size }[] }`). It holds either part toward the floor (inv 39 (d)'s `partners`)
+      and joins inv 38's list of exceptions to "holes are ignored" beside the spline slot. Never granted by proximity. **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.** Weight is
+      UNCHANGED (inv 63: a biscuit slot's wood is not subtracted and the biscuit is not added; hardware has no weight, fu 522).
+    - **`biscuits.ts` `biscuitPlan` is the ONE planner of Biscuit the miters** (spec §8; the spline planner's steps 1–3 and 5–8 FACTORED, never
+      copied: `findCorners`, `confirmSlots`, `finishSlotPlan`; every refusal before `edit()`, ONE undo entry, the output ASSERTED against
+      `biscuitJoints`, one pair per slot). Closed-form numbers, never a search over the decider: ONE size per action, the largest of #20, #10, #0
+      that fits EVERY corner (BI-R10); across, the slot is centred or SLIDES toward the side that loosens the binding wall, rounded as a DISTANCE
+      FROM THE EDGE IT SLIDES TOWARD to the nearest grid step that keeps BOTH the wall and the mouth a wall inside the face's edge, else the
+      step the other way, else that size does not fit (BI-R9, R13, R14: one fence setting per corner, mirror-stable); the count is
+      `round(run / 4")`, 1 to 8, reduced until the PLANNED gap `run/N − long` is at least 1/4" (6 mm) (BI-R11); stations rounded once in part
+      `a`'s stored frame (KM-R6). The plan adds the hardware type `#<size> biscuits` (pack 100, no price, marked) in the SAME `edit()` when no
+      type is marked with the size (inv 55). Refusals both ways: an end with slots, kerfs, an entering bore or biscuit slots is refused by
+      Biscuit the miters, and Spline, Key and Dowel the miters refuse an end with biscuit slots with the biscuit words (`biscuitText.ts`, the
+      ONE home of the words, inv 19). Every other reader sees a biscuit slot as it sees a slot: joinery, Repair and a joined Refine refuse (with
+      `biscuited miters` when every slot on the part is a biscuit slot), Refine keeps the part whole, Stretch refuses a spanning part, a resize
+      or angle edit keeps the slot with a caused fault KEPT and noted, and the cut list's slot line, Properties' read-only row (which names
+      its end, BI-R15), the Plans key (`'biscuit'` beside `'slot'`), the diagram's note and the design checks (`slot-fault`) name it a biscuit
+      slot. Versioning 41→42 (`docs/versioning.md`): a 41 build would drop `biscuit`, keep the slot as a flat-floored stopped slot, and read
+      two matched slots as a phantom spline (a spline blank per biscuit in the cut list and Buying), and would drop the hardware type's marker.
+    - Residue: follow-ups 831–846 (831 the copy review). The BI-R1–R15 block in the spec awaits the user's approval.
     - Residue and the next chunks (dowelled miters, biscuits, a glue clearance, re-plan, through into a profile): follow-ups 680
       (redefined), 769–800 (767 and 770 closed 2026-11-04). Keyed miters (fu 768) are inv 69.
 

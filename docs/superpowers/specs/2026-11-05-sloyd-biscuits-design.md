@@ -363,3 +363,64 @@ strings.
   lines and Hardware row; Buying; the Plans key and Hardware table; one undo removes the slots and the new type. The by-eye items go
   to the user.
 - **Build and suite**: `npm run build`, the full suite, perf guards quiet.
+
+## Amended (build)
+
+Rulings and differences from the build (2026-11-05, branch `biscuits` off master `e81d91b0`, commits `e81d91b0..61ec208d`, 9 code tasks each
+reviewed clean; the controller's ledger `.superpowers/sdd/2026-11-05-sloyd-biscuits/progress.md`, the measured table in
+`.superpowers/sdd/2026-11-05-sloyd-biscuits/task-10-brief.md`). **Status: awaits the user's approval** (built, not merged; the browser check,
+`docs/browser-verification-biscuits.md`, and the merge await the user). Each line says what was decided, why, and what it costs if wrong.
+Inv 68 and inv 55 (`docs/invariants.md`) state the build.
+
+- **BI-R1–R4 (process, pre-flight and Tasks 3–7).** R1: `biscuitText.ts` is created by Task 3 (its first user), Task 6 adds to it (a plan
+  ordering slip). R2: the Plans key text for a biscuit slot lives in `biscuitText.ts` (all new sentences there). R3: `diagram.ts`' biscuit
+  bench note is Task 4's; Task 9 only confirmed. R4: the store action `biscuitMiters` mirrors the key action's signature and return.
+  *Cost if wrong:* a moved function or a rename.
+- **BI-R5 (Task 3): on a biscuit slot EVERY judged-lens vertex is a FLOOR vertex for `floorBreaksBox`, the chord ends (= the four mouth
+  corners) included.** The builder's first cut treated the mouth corners as mouth vertices, so a chord end on a box face (station 0) passed
+  where the stopped slot's rule faults it (zero skin breaks through); the chord ends are where the floor meets the face, so they ARE the
+  floor's ends. Restores SM-R3's verdict at station 0 and is CONSERVATIVE (§3.3: "no rule widened"). *Cost if wrong:* a biscuit slot
+  touching a face edge is refused (the planner's stops keep it off anyway).
+- **BI-R6 (Task 3): `store.ts`' `slotRefusal` passes the slot so a biscuit edit refusal is worded for a biscuit slot** (outside Task 3's
+  file list, but the sentence would otherwise name a spline); tested. *Cost if wrong:* none.
+- **BI-R7 (Task 3, done in Task 9): `miterSlotLine`'s `— check:` words go with the cut-list words** (one shared `checked`, now in
+  `checkedText.ts`). *Cost if wrong:* none.
+- **BI-R8 (Task 6): the "Hardware dialog" of §7 is `MaterialsDialog` (with `hardwareTypesDraft.ts`), not `Hardware.tsx`**; the marked-row note
+  (`Counted from the biscuit joints`) and the dialog tests live there. *Cost if wrong:* none (the plan named the wrong file).
+- **BI-R9 (Task 7): the slid inset is rounded as a DISTANCE FROM THE EDGE IT SLIDES TOWARD, not in part `a`'s stored frame (replaces §8.2's
+  "rounded to the NEAREST grid step in part `a`'s stored frame").** Measured: the stored-frame rounding made the size depend on the world
+  order of the two parts and gave equal box corners different fence settings and dropped sizes. A physical reference is the same on every
+  corner (one fence setting, the woodworker's practice) and is mirror-stable because geometry defines it, not flags; KM-R6's half-step
+  concern across mirrors does not arise. *Cost if wrong:* a slot up to half a step off the least slide.
+- **BI-R10 (Task 7): one size per action, the largest that fits EVERY corner** (§8.1 has one Size field). *Cost if wrong:* a mixed-size
+  selection gets the smaller size everywhere.
+- **BI-R11 (Task 7): the count fits when the PLANNED gap `run/N − long` is at least 1/4" (6 mm)** (keys' C13 precedent), replacing §8.2's
+  `N·long + (N − 1)·gap ≤ run`. With even spacing the gap between slots is `run/N − long`; the spec's form tests the wrong spacing. *Cost
+  if wrong:* one fewer biscuit than the formula on some runs. The gap is judged on the unrounded centres, so a written gap can be up to a
+  step below 1/4" after the stations round (record-only, fu 842).
+- **BI-R12 (Task 7): extra corner sentences beyond §8's drafts are accepted into `biscuitText.ts` for the copy review; the created type's
+  name passes through `uniqueName`** (an unmarked type already named `#10 biscuits` is left alone, the new one is `#10 biscuits 2`). *Cost
+  if wrong:* a type the user renames.
+- **BI-R13 (Task 7, fix round 1): the slide distance is rounded to the NEAREST grid step that keeps BOTH the wall (`depthLimit`, 1/16",
+  2 mm) and the mouth a wall inside the face's edge; if the nearest fails, the step the other way; if neither holds, that size does not
+  fit** (Auto moves to the next size; a typed size refuses). §8.2 says the Auto wall binds, and rounding must not undo it (a typed #10 on a
+  3/4" box at the nearest step 7/16 left 0.051"; it takes 3/8, 0.0951"). *Cost if wrong:* a slot up to one step further than the least slide.
+- **BI-R14 (Task 7): R9's one fence setting is PER CORNER**: equal corners share one; a mixed-thickness selection gets one per stock
+  (the physical need). Doc and inline comments corrected. *Cost if wrong:* a wording fix.
+- **BI-R15 (Task 8, words in Task 9): the Properties biscuit row names its end** (`… in the miter at the length <end> end`), fu 789 A's
+  rule that two slots on one part never read alike; the brief's draft omitted it. *Cost if wrong:* a longer row.
+
+**Measured Auto values (re-measured 2026-11-05 under R9–R13, through the planner itself, every corner; 3/4" frames 12" outside, 12 × 16
+boxes, 45°):** 1 1/2" frame refused for every size (a #0 needs a 2.14" chord against a 2.12" face); 2" frame #10 × 1 (#20 refused), centred
+(0.2963" from each edge), station 1/4; 2 1/2" frame #20 × 1 centred, station 1/2; 1/2" box, 4": #10 × 1 slid to 1/16" from the edge (#20
+refused); 1/2" box, 12": #10 × 3; 3/4" box, 4": #20 × 1 slid to 5/16" (typed #10: 3/8", R13's other step); 3/4" box, 12": #20 × 3; metric
+3/4" box, 4": #20 × 1 slid 7 mm (8 mm would leave under 2 mm; #10: 10 mm); a mirrored instance of the 3/4" box agrees with the plain one
+(stored min-flagged). Every planned layout is fault-free and every corner a `biscuitJoints` joint, one pair per slot. The least wall left
+to a thickness face: 0.0661" (1/2" box, #10), 0.0753" (3/4" box, #20), 0.0951" (3/4" box, typed #10), 2.58 mm metric (#20).
+
+**Differences from the text above, recorded (not rulings):** §8.2's rounding frame ("part `a`'s stored frame") is replaced by R9/R13;
+§8.2's count formula by R11; §7's "Hardware dialog" is `MaterialsDialog` (R8); §8.3's Properties draft gains the end (R15); the planner's
+refusals add sentences beyond §8.3's drafts (R12); a centred metric slot's inset is not whole mm (§8.2 as written: it is centred, the
+mm rule is for the slid stop and the stations); `b`'s stored station is off-grid when its run opposes `a`'s (as KM-R6: rounded in `a`'s
+frame once); `agree`'s biscuit comparison cannot be mutation-tested, because one plan writes every linked part. Task 2's `section.ts`
+switch to the DRAWN lens is the `slotVoid` helper (§3.1). Residue: follow-ups 831–846 (`docs/follow-ups.md`), the copy review fu 831.

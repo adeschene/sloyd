@@ -35,6 +35,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Rollback:** to `87be2425` or `44d2b28a` is free (no schema change); the nearest refusing boundary is `6cf976fc` (`index-CtP972Jx.js`, schema 40) — it refuses every project saved at 41; export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-05):** the Plans session (fu 654's half); owed: tenons by eye; then the feature-sized list (ask first).
+- **Biscuits (fu 769) are BUILT on branch `biscuits` (schema 42), NOT merged or deployed:** the browser check (`docs/browser-verification-biscuits.md`) and the user's by-eye items come first; production stays at schema 41 until a deploy.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -92,7 +93,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **41** (miter keys; 40 through slots; each step: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **42** on the `biscuits` branch (biscuit slots and the hardware marker; production 41 = miter keys; 40 through slots; each step: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.
@@ -133,6 +134,7 @@ or its role changes; where a file's own doc comment is its single source of trut
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
 | dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
 | miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
+| biscuits | `biscuitModel.ts` (sizes, `isBiscuitSlot`), `miterSlots.ts` `biscuitLens` / `slotVoid`; joint `splines.ts` `biscuitJoints`; planner `biscuits.ts`; text `biscuitText.ts`; count `hardware.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
@@ -413,7 +415,9 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     it**; `hardware` is SHARED (inv 45). **`holderHardware` returns STORED arrays, never `resolveBoard`'s copy**. **A hole row's hardware is LINKED, never recognised:** a part's entry may name one of its own
     rows (`row`), its `count` then PER HOLE; `hardware.ts` multiplies by the row's `count` at read time and nothing stores the product.
     **PROHIBITION: never store a linked count's product. `per hole × row.count` is computed only in `hardware.ts`.** `edit()` prunes a link whose row is
-    gone; links exist only on parts.
+    gone; links exist only on parts. **A BISCUIT type (`HardwareType.biscuit`, ONE marked per size) is counted, not linked:** `hardwareTotals` adds one
+    derived `Biscuit joints` line, the PAIRS of its size in `biscuitJoints` (every copy, hidden parts too), read now in `hardware.ts`; `hardwareUsedBy` counts
+    them, so the dialog's delete refusal protects it; no marked type, no matcher run; the dialog carries the marker. **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**
 56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame` (the prohibition below).** The carry (`featureCarry.ts`, by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
     A leaning, tilted-row, round-tenoned or compound-cut part is KEPT exactly (`keepsExactly`); one in an assembly refuses
     Refine, as does a joined Refine. A box-jointed, dovetailed, headed, rect-tenoned, mortised, slotted or keyed part is kept
@@ -506,6 +510,13 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     is gated on the flag, the width-face exemption is the WIDTH zero-skin clause only, and the region waiver is for rectangular cuts only.**
     **PROHIBITION: never store a through slot's run (`station`, `long`) and never pair a through slot with a stopped one (C3).** Its spline blank is
     ROUNDED UP (never short). `material?`: on both slots of a pair or neither.
+    **BISCUIT slot (`biscuit?: '0'|'10'|'20'`, schema 42):** a STOPPED slot (never through, no `material`) whose floor is a MINOR circular arc; `isBiscuitSlot` the ONE
+    predicate, `biscuitLens` the ONE reader of its curved shape: the JUDGED (circumscribed) lens read by every fault test, its own and every other decider's
+    (CONSERVATIVE, through `slotHull`/`slotPlanes`) and by the planner's stops, the DRAWN (inscribed) lens by everything drawn or cut away (lines, `arcOutline`,
+    `slotVoid` caps, the diagram). **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.** `size` adds the biscuit's fit and the minor arc; every judged vertex is a FLOOR vertex (R5). **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
+    It pairs only with a slot of its own size; `splineJoints` never returns it, `biscuitJoints` is THE recogniser (holds toward the floor, inv 39 (d); inv 38). **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.**
+    `biscuitPlan` (`biscuits.ts`) the ONE planner (the spline planner's steps factored): one size per action, the slide rounded from its edge, the count by the PLANNED
+    gap (BI-R9–R13); the marked type is made in the SAME `edit()` (inv 55); refusals both ways; weight unchanged. Words: `biscuitText.ts`. Full text: `docs/invariants.md`.
 
 69. **A miter key kerf is a STORED feature of a part's mitered end; `miterKeys.ts` its ONE home (`keyPrism` the ONE geometry
     reader), `miterKeyFaults` its ONE decider (CONSERVATIVE, plain containment, NO zero-skin rule), `keyedMiters.ts` `keyJoints`
@@ -518,7 +529,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 14175 tests (2 todo) across 405 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 14359 tests (2 todo) across 418 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
