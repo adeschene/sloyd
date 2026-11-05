@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument } from './document';
 import type { Board, Definition, HardwareType, MiterSlot, SloydDocument } from './document';
-import { BOX, boxParts, rail, stile } from './splineFixtures';
+import { BOX, boxParts, rail, scarf, stile } from './splineFixtures';
+import { createBoard } from './document';
+import { miterCut } from './angleCuts';
+import { endFacing } from './geometry';
 import { flatDocument, worldParts } from './tree';
 import { slotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
@@ -9,10 +12,10 @@ import { biscuitJoints, applySplines, miterCorners, splinePlan, type MiterCorner
 import { applyKeys, keyPlan } from './keyedMiters';
 import { applyDowels, dowelPlan } from './dowelledMiters';
 import { biscuitSpec } from './biscuitModel';
-import { applyBiscuits, autoBiscuitCount, biscuitPlan, type BiscuitFields, type BiscuitPlan } from './biscuits';
+import { applyBiscuits, autoBiscuitCount, biscuitCorners, biscuitPlan, type BiscuitFields, type BiscuitPlan } from './biscuits';
 import {
-  BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitedNote,
-  biscuitFault, biscuitLeaning, biscuitRatios, biscuitTooShort, biscuitTooSmall, biscuitTypeName, dowelAlreadyBiscuited, keyAlreadyBiscuited,
+  BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
+  biscuitDifferentWays, biscuitedNote, biscuitFault, biscuitLeaning, biscuitOffset, biscuitRatios, biscuitTwoParts, biscuitTooShort, biscuitTooSmall, biscuitTypeName, dowelAlreadyBiscuited, keyAlreadyBiscuited,
   splineAlreadyBiscuited,
 } from './biscuitText';
 import { endMiter } from './splineText';
@@ -254,6 +257,35 @@ describe('the refusals, each before any write (spec §8.3)', () => {
     const [L, ...rest] = frame(2);
     expect(biscuitPlan(docOf([{ ...L!, lean: { x: 1e-12, z: 0, face: 'width' } }, ...rest]), FR, AUTO)).toBe(biscuitLeaning('Left'));
     expect(biscuitPlan(docOf([stile('L', 'Left', 0, -1, { ratio: 2 }), rail('T', 'Top', true, { ratio: 0.5 })]), ['L', 'T'], AUTO)).toBe(biscuitRatios('Left', 'Top'));
+  });
+
+  it('fu 844(1): the corner finder\'s other refusals speak biscuit words, through biscuitCorners and biscuitPlan alike', () => {
+    /** The sentence both entry points return (the panel's gate reads `biscuitCorners`, the action `biscuitPlan`). */
+    const both = (boards: Board[], ids: string[]) => {
+      const d = docOf(boards);
+      const viaCorners = biscuitCorners(flatDocument(d), ids);
+      expect(biscuitPlan(d, ids, AUTO)).toBe(viaCorners);
+      return viaCorners;
+    };
+    // A compound miter (a scarf tilted across its thickness).
+    const [A, B] = scarf(1);
+    const tilt = (b: Board, from: 'min' | 'max'): Board => ({ ...b, angleCuts: [{ ...b.angleCuts[0]!, across: { rise: 0.2, from } }] });
+    expect(both([tilt(A!, 'min'), tilt(B!, 'max')], ['A', 'B'])).toBe(biscuitCompound('A', 'max'));
+    expect(biscuitCompound('A', 'max')).toBe('The miter at A\'s length max end is compound — a biscuit needs a single miter.');
+    // An offset miter (its line runs to neither corner of the end).
+    const c = A!.angleCuts[0]!;
+    const offset: Board = { ...A!, angleCuts: [{ ...c, points: c.points.map(([p, q]) => [p, q + 0.2]) as typeof c.points }] };
+    expect(both([offset, { ...B!, position: [B!.position[0] - 0.2, 0, 0] }], ['A', 'B'])).toBe(biscuitOffset('A', 'max'));
+    expect(biscuitOffset('A', 'max')).toBe('The miter at A\'s length max end doesn\'t run to a corner of the end — a biscuit needs a plain miter.');
+    // An end meeting two parts (a second top rail on the first).
+    const two = [...frame(2), { ...rail('T', 'Top', true, { width: 2 }), id: 'T2', name: 'Top copy' }];
+    expect(both(two, [...FR, 'T2'])).toBe(biscuitTwoParts('Left', 'max'));
+    expect(biscuitTwoParts('Left', 'max')).toBe('The miter at Left\'s length max end meets two parts — select only the pair to biscuit.');
+    // A frame-type miter against a case-type one (the stile modelled thickness-wide: its miter runs along its thickness).
+    const b = createBoard({ id: 'L', name: 'Left', posture: 'upright', rotation: 90, position: [0, 0, 0], length: 12, width: 0.75, thickness: 1.5 });
+    const L = { ...b, angleCuts: [{ id: 'm', ...miterCut({ end: endFacing(b, 1, 1), across: 'thickness', longSide: endFacing(b, 0, -1), ratio: 1 }, b) }] };
+    expect(both([L, rail('T', 'Top', true)], ['L', 'T'])).toBe(biscuitDifferentWays('Left', 'thickness', 'Top', 'width'));
+    expect(biscuitDifferentWays('Left', 'thickness', 'Top', 'width')).toBe('Left is mitered across its thickness and Top across its width — a biscuit needs both mitered the same way.');
   });
 
   it('an end already biscuited, splined, keyed or dowelled', () => {
