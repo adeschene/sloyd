@@ -10376,3 +10376,9 @@ reached" count (G4), so a square bore next to a chamfer or bevel is off-flat; on
 miter-face position (user ruling DM-R9) needs `slotFace`, which is null on a compound or offset miter, so such a bore (reachable only by
 hand: Dowel the miters refuses those miters) still prints the stored mouth's numbers, which can lie off the part.
 **Status:** open (narrow; ask first).
+
+**830. X-ray shows a selected part's holes as lines, not the holes (the user, dowelled miters by eye).** In X-ray the selected (solid) part's
+bore rims, bottoms included, are drawn through its faces as edge lines. The user: "I don't love the x-ray hole lines and would prefer to just
+see the holes themselves, but it's fine for now." Wanted: the holes drawn as holes (a void you can see into) rather than rim lines through the
+solid. Viewport only; verify on real hardware (26a).
+**Status:** open (the user's preference; not urgent).

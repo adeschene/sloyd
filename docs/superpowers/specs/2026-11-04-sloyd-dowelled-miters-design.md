@@ -298,9 +298,9 @@ and offset miters; Generate and joinery authoring dowelled miters; the copy revi
 ## Amended (build)
 
 Rulings and differences from the build (2026-11-04/05, branch `dowelled-miters` off master `2cad09f3`, commits `bcef266e..f22b7009`, 7 code
-tasks each reviewed clean; the controller's ledger `.superpowers/sdd/2026-11-04-sloyd-dowelled-miters/progress.md`). **Status: awaits the
-user's approval** (the branch is NOT merged and NOT deployed; the browser check, `docs/browser-verification-dowelled-miters.md`, is
-pending). Each line says what was decided, why, and what it costs if wrong. Inv 50 and inv 66 (`docs/invariants.md`) state the build. No
+tasks each reviewed clean; the controller's ledger `.superpowers/sdd/2026-11-04-sloyd-dowelled-miters/progress.md`). **Status: APPROVED by the
+user 2026-11-05 ("Approved")**; merged `3ba13c0d`, DEPLOYED 2026-11-05 as `87be2425`; browser check 13 PASS
+(`docs/browser-verification-dowelled-miters.md`). Each line says what was decided, why, and what it costs if wrong. Inv 50 and inv 66 (`docs/invariants.md`) state the build. No
 schema change (still 41).
 
 - **DM-R1 (pre-flight): production row construction is `dowelRowAt(...)` in `dowelledMiters.ts`**, written independently of the fixture's
