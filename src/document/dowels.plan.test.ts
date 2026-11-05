@@ -14,7 +14,7 @@ import { applyDowels, dowelPlan, dowelRowAt, hasEnteringBore, type DowelFields, 
 import { applySplines, splinePlan, type SplineFields } from './splines';
 import { applyKeys, keyPlan, type KeyFields } from './keyedMiters';
 import {
-  DOWEL_COUNT, DOWEL_NO_CORNER, DOWEL_SIZE_POSITIVE, dowelAlready, dowelAlreadyKeyed, dowelAlreadySplined, dowelFault,
+  DOWEL_COUNT, DOWEL_NO_CORNER, DOWEL_SIZE_POSITIVE, dowelAlready, dowelAlreadyKeyed, dowelAlreadySplined, dowelFault, dowelTooThin,
   dowelLinkedDisagree, dowelLinkSplit, dowelOutsideDefinition,
 } from './dowelText';
 import { splineAlreadyDowelled } from './splineText';
@@ -346,6 +346,12 @@ describe('refusals before any mutation (spec §7.4), the document unchanged', ()
 
   it('a typed depth that adds a fault (3" on the 2 1/2" frame: the bore runs out of the stile)', () => {
     refuses(docOf(frame(2.5)), FRAME, { ...AUTO, depth: 3 }, dowelFault('Left', 'min', 'breaks-out'));
+  });
+
+  it('the fault and too-thin words (copy review fu 824 items A–C)', () => {
+    expect(dowelFault('Left', 'min', 'off-flat')).toBe('The dowel bore in the miter at Left\'s length min end would run into another cut on the part — move or remove the cut first.');
+    expect(dowelFault('Left', 'min', 'breaks-out')).toBe('The dowel bore in the miter at Left\'s length min end would break out of the part — try a smaller diameter or a shallower depth.');
+    expect(dowelTooThin('Front', 'Side left', '1/2"')).toBe('The miter between Front and Side left is too thin for 1/2" dowels — try a smaller diameter or type a depth.');
   });
 });
 

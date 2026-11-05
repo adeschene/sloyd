@@ -90,13 +90,13 @@ describe('dowelCorners (spec §7.1)', () => {
     expect(find([stile('L', 'Left', 0, -1, { ratio: 0.8 }), rail('T', 'Top', true, { ratio: 1 / 0.8 })], ['L', 'T'])).toBe(dowelRatios('Left', 'Top'));
   });
 
-  it('a miter steeper than 45° off square refuses (mutated: dropped, red); 45° and shallower pass', () => {
+  it('a collinear STEEP pair is named a scarf, not steep (copy review fu 824 item E; mutated: steep test before the scarf test, red)', () => {
     const t60 = Math.tan(Math.PI / 3);
-    // Equal ratios on a square corner are always 45°, so a steep pair is a collinear one (the scarf fixture), which reads steep.
-    expect(find(scarf(t60), ['A', 'B'])).toBe(dowelSteep('A'));
+    // Equal ratios on a square corner are always 45°, so a steep pair is a collinear one (the scarf fixture): the scarf wins.
+    expect(find(scarf(t60), ['A', 'B'])).toBe(dowelScarf('A', 'B'));
+    expect(find(scarf(1 + 1e-6), ['A', 'B'])).toBe(dowelScarf('A', 'B'));
     expect(dowelSteep('A')).toBe('A\'s miter is more than 45° off square, so a dowel square to it can\'t be bored from the end.');
-    expect(find(scarf(1), ['A', 'B'])).toBe(dowelScarf('A', 'B'));   // 45° exactly: past the bound's allowance, not steep
-    expect(find(scarf(1 + 1e-6), ['A', 'B'])).toBe(dowelSteep('A'));
+    expect(find(scarf(1), ['A', 'B'])).toBe(dowelScarf('A', 'B'));   // 45° exactly
     expect(find(scarf(Math.tan(Math.PI / 6)), ['A', 'B'])).toBe(dowelScarf('A', 'B'));
   });
 });

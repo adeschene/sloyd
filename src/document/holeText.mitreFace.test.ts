@@ -33,7 +33,7 @@ function lines(doc: SloydDocument): Map<string, string[]> {
 }
 /** The two distances the miter-face clause prints, as numbers (fractional inches). */
 function faceNumbers(line: string): [number, number] {
-  const m = / on the miter face (\S+)" from the long point and (\S+)" from the (width|thickness) (min|max) side,/.exec(line);
+  const m = /(?: on the miter face|end,) (\S+)" from the long point and (\S+)" from the (width|thickness) (min|max) side(?:,|$)/.exec(line);
   if (!m) throw new Error(`no miter-face clause: ${line}`);
   const num = (s: string) => { const [w, f] = s.includes('-') ? s.split('-') : s.includes('/') ? ['0', s] : [s, '0/1']; const [a, b] = f!.split('/'); return Number(w) + Number(a) / Number(b); };
   return [num(m[1]!), num(m[2]!)];
@@ -45,17 +45,15 @@ describe('an entering dowel\'s bench line reads on the miter face (user ruling 2
     // Hand-checked (inv 23), the left stile's min end: the stored mouth (length 0, width 1.856) runs along the bit (1, −1, 0)
     // onto the face length = width at t = 0.928, so the mouth is (0.928, 0.928): 0.928·√2 = 1 5/16 from the long point (0, 0);
     // the other at 2.563 / 2·√2 = 1 13/16. The diagonal is 1.5·√2 = 2.121. The thickness centre, 3/8 from the min side.
+    // Copy review fu 824 item D: a dowel square to its miter face reads `bored square to the miter face`, no tilt words.
     const want = [
-      'Hole 1/4" dia × 1" deep from the end cut in the length max end, on the miter face 1-13/16" from the long point and 3/8" from the thickness min side, bored 45.0° off square toward the width M side, depth measured along the bit',
-      'Hole 1/4" dia × 1" deep from the end cut in the length max end, on the miter face 1-5/16" from the long point and 3/8" from the thickness min side, bored 45.0° off square toward the width M side, depth measured along the bit',
-      'Hole 1/4" dia × 1" deep from the end cut in the length min end, on the miter face 1-13/16" from the long point and 3/8" from the thickness min side, bored 45.0° off square toward the width M side, depth measured along the bit',
-      'Hole 1/4" dia × 1" deep from the end cut in the length min end, on the miter face 1-5/16" from the long point and 3/8" from the thickness min side, bored 45.0° off square toward the width M side, depth measured along the bit',
+      'Hole 1/4" dia × 1" deep, bored square to the miter face at the length max end, 1-13/16" from the long point and 3/8" from the thickness min side',
+      'Hole 1/4" dia × 1" deep, bored square to the miter face at the length max end, 1-5/16" from the long point and 3/8" from the thickness min side',
+      'Hole 1/4" dia × 1" deep, bored square to the miter face at the length min end, 1-13/16" from the long point and 3/8" from the thickness min side',
+      'Hole 1/4" dia × 1" deep, bored square to the miter face at the length min end, 1-5/16" from the long point and 3/8" from the thickness min side',
     ];
     const got = lines(doc);
-    expect(got.get('Left')).toEqual(want.map((s) => s.replace('width M', 'width min')));
-    expect(got.get('Bottom')).toEqual(want.map((s) => s.replace('width M', 'width min')));
-    expect(got.get('Right')).toEqual(want.map((s) => s.replace('width M', 'width max')));
-    expect(got.get('Top')).toEqual(want.map((s) => s.replace('width M', 'width max')));
+    for (const name of ['Left', 'Bottom', 'Right', 'Top']) expect(got.get(name)).toEqual(want);
     for (const l of [...got.values()].flat()) {
       const [along, across] = faceNumbers(l);
       expect(along).toBeLessThanOrEqual(1.5 * Math.SQRT2);
@@ -71,7 +69,7 @@ describe('an entering dowel\'s bench line reads on the miter face (user ruling 2
     for (const name of ['Left', 'Right', 'Top', 'Bottom']) {
       const nums = got.get(name)!.map(faceNumbers).map(([a, b]) => `${a},${b}`).sort();
       expect(nums).toEqual(['0.875,0.375', '0.875,0.375', '2.625,0.375', '2.625,0.375']);
-      for (const l of got.get(name)!) expect(l).toContain('9/16" deep from the end cut');
+      for (const l of got.get(name)!) expect(l).toMatch(/^Hole 1\/4" dia × 9\/16" deep, bored square to the miter face at /);
     }
   });
 
@@ -85,7 +83,7 @@ describe('an entering dowel\'s bench line reads on the miter face (user ruling 2
         expect(along).toBe(0.75);
         expect(along).toBeLessThanOrEqual(0.75 * Math.SQRT2);
         expect([1, 3]).toContain(across);
-        expect(l).toContain(`from the long point and ${across}" from the width min side, bored 45.0° off square toward the thickness`);
+        expect(l).toMatch(new RegExp(`^Hole 1/4" dia × \\S+ deep, bored square to the miter face at the length (min|max) end, 3/4" from the long point and ${across}" from the width min side$`));
       }
     }
   });
@@ -113,7 +111,7 @@ describe('an entering dowel\'s bench line reads on the miter face (user ruling 2
             const fromSide = acrossFrom === 'min' ? coord : b[acrossDim] - coord;
             const round = (x: number) => Math.round(x * 16) / 16;
             expect(faceNumbers(holeLine(b, r, IMPERIAL))).toEqual([round(fromLong), round(fromSide)]);
-            expect(holeLine(b, r, IMPERIAL)).toContain(`from the ${acrossDim} ${acrossFrom} side, bored`);
+            expect(holeLine(b, r, IMPERIAL)).toMatch(new RegExp(`, bored square to the miter face at the length ${end} end, .* from the ${acrossDim} ${acrossFrom} side$`));
             // The part reflected across its own `acrossDim` (flag flips only, inv 44): the dowel now sits `coord` from the OTHER
             // side, and the line names that side with the same number (at 0.4 of the face, never the centre, so a line that
             // ignored the flag would print the complement).
@@ -121,7 +119,7 @@ describe('an entering dowel\'s bench line reads on the miter face (user ruling 2
             const m = { ...b, angleCuts: b.angleCuts.map((cut) => mirrorAngleCut(cut, acrossDim)), holes: [mirrorHoleRow(r, acrossDim)] };
             const mr = m.holes[0]!;
             expect(faceNumbers(holeLine(m, mr, IMPERIAL))).toEqual([round(fromLong), round(fromSide)]);
-            expect(holeLine(m, mr, IMPERIAL)).toContain(`from the ${acrossDim} ${flip(acrossFrom)} side, bored`);
+            expect(holeLine(m, mr, IMPERIAL)).toMatch(new RegExp(` from the ${acrossDim} ${flip(acrossFrom)} side$`));
           }
         }
       }
@@ -145,6 +143,10 @@ describe('an entering dowel\'s bench line reads on the miter face (user ruling 2
       const m = [0, 1, 2].map((i) => c[i]! + t * bit[i]!);
       const round = (x: number) => Math.round(x * 16) / 16;
       expect(faceNumbers(holeLine(b, r, IMPERIAL))).toEqual([round(m[1]! * Math.SQRT2), round(m[2]!)]);
+      // Copy review fu 824 item D: only a bit square to the face takes the new form; this one keeps the a8015777 line whole
+      // (mutated: the square test always true, red).
+      expect(holeLine(b, r, IMPERIAL)).toMatch(/^Hole 1\/4" dia × \S+ deep from the end cut in the length max end, on the miter face \S+ from the long point and \S+ from the thickness min side, bored \d+\.\d° off square (toward|on) .*, depth measured along the bit( — check: .*)?$/);
+      expect(holeLine(b, r, IMPERIAL)).not.toContain('bored square to the miter face');
       // and the stored mouth's projection would print another number along the face (so the case can tell them apart)
       expect(round(c[1]! / Math.SQRT2)).not.toBe(round(m[1]! * Math.SQRT2));
     }

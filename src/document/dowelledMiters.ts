@@ -52,18 +52,18 @@ const steep = (b: Board, end: CutFrom) => miterFields(slotMiter(b, end)!, b)!.ra
  * The dowelled corners among world parts `ids` (spec §7.1), or the first refusal: `cornerCandidates` with Dowel the miters'
  * words and Key the miters' two changes (`findKeyCorners`: the u axes need not be parallel; a collinear scarf, whose two corner
  * edges are a face run apart, is `dowelScarf`). A miter steeper than 45° off square refuses (`dowelSteep`, spec §3.3), judged
- * per side inside the take callback, after the candidate's own refusals and BEFORE the scarf test (equal ratios on a real, square
- * corner are always 45°, so a steep pair is a collinear one: it says steep, not scarf). The run is the shared run along `a`'s face u.
+ * per side inside the take callback, after the candidate's own refusals and AFTER the scarf test (copy review fu 824 item E: a
+ * collinear steep pair is a scarf, and is named as one; a steep corner that is not a scarf still says steep). The run is the shared run along `a`'s face u.
  */
 export function dowelCorners(flat: FlatDocument, ids: readonly string[]): DowelCorner[] | string {
   const found = cornerCandidates<{ xa: CornerSide; xb: CornerSide; run: [number, number] }>(flat, ids, DOWEL_WORDS, (xa, xb) => {
-    for (const x of [xa, xb]) if (steep(x.b, x.end)) return dowelSteep(x.b.name);
     const A = edgeOf(xa.b, xa.end);
     const B = edgeOf(xb.b, xb.end);
     const ends = [B.P, add(B.P, scale(B.l, B.L))];
     const t = ends.map((p) => dot(sub(p, A.P), A.l));
     const offLine = ends.some((p, i) => Math.hypot(...sub(sub(p, A.P), scale(A.l, t[i]!))) > TOUCH);
     if (offLine || !(clampRange(t, A.L)[1] - clampRange(t, A.L)[0] > EPS)) return dowelScarf(xa.b.name, xb.b.name);
+    for (const x of [xa, xb]) if (steep(x.b, x.end)) return dowelSteep(x.b.name);
     return { xa, xb, run: xa.r };
   });
   if (typeof found === 'string') return found;

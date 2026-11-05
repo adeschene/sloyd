@@ -89,7 +89,8 @@ export function holeLengthText(v: number, units: Units, kind: 'diameter' | 'pitc
  * ends with its first fault and how many more — the user's ruling: the bench must not read a wrong row silently.
  */
 export function holeLine(board: Board, r: HoleRow, units: Units): string {
-  const base = holeLineBase(r, units, entryInWood(board, r), miterFaceWhere(board, r, units));
+  const face = miterFacePlace(board, r);
+  const base = face?.square ? squareDowelLine(board, r, units, face) : holeLineBase(r, units, entryInWood(board, r), miterFaceWhere(board, r, units));
   const faults = distinctFaults(holeFaults(board, r));
   if (faults.length === 0) return base;
   return `${base} — check: ${holeFaultText(faults[0]!, r)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
@@ -208,6 +209,14 @@ export function entryInWood(board: Board, r: HoleRow): number | undefined {
  * and for an end cut with no face frame (`slotFace` null: a compound or offset miter).
  */
 export function miterFaceWhere(board: Board, r: HoleRow, units: Units): string | null {
+  const p = miterFacePlace(board, r);
+  if (!p) return null;
+  return `on the miter face ${formatLength(p.fromLong, units)} from the long point and ${formatLength(p.fromSide, units)} from the ${p.across} ${p.side} ${end(p.across)}`;
+}
+
+/** `miterFaceWhere`'s numbers (the ONE computation), plus whether the bit is SQUARE TO THE MITER FACE: parallel to the
+ *  entered cut's normal `n` to 1e-9 (the planner's dowels, copy review fu 824 item D). Null exactly when `miterFaceWhere` is. */
+function miterFacePlace(board: Board, r: HoleRow): { fromLong: number; fromSide: number; across: Dimension; side: CutFrom; square: boolean } | null {
   const x = rowEntry(board, r);
   if (!x || !tiltedHole(x.h)) return null;
   const c = slotMiter(board, r.from);
@@ -223,7 +232,20 @@ export function miterFaceWhere(board: Board, r: HoleRow, units: Units): string |
   const side = r.along === across ? r.alongFrom : r.acrossFrom;
   const coord = frameMiter ? on(f.v) : on(f.u);
   const fromSide = side === 'min' ? coord : board[across] - coord;
-  return `on the miter face ${formatLength(fromLong, units)} from the long point and ${formatLength(fromSide, units)} from the ${across} ${side} ${end(across)}`;
+  const [b, n] = [h.bit, e.n];
+  const cross = Math.hypot(b[1]! * n[2]! - b[2]! * n[1]!, b[2]! * n[0]! - b[0]! * n[2]!, b[0]! * n[1]! - b[1]! * n[0]!);
+  const square = cross <= 1e-9 * Math.hypot(b[0]!, b[1]!, b[2]!) * Math.hypot(n[0]!, n[1]!, n[2]!);
+  return { fromLong, fromSide, across, side, square };
+}
+
+/** A dowel SQUARE TO ITS MITER FACE (copy review fu 824 item D): `Hole <dia> dia × <wood depth> deep, bored square to the
+ *  miter face at the length <end> end, <x> from the long point and <y> from the <dim> <side> side`. The depth is the in-wood
+ *  depth from the face (`entryInWood`), which, the bit being square to the face, is the depth the jig sets; no tilt words. */
+function squareDowelLine(board: Board, r: HoleRow, units: Units, p: NonNullable<ReturnType<typeof miterFacePlace>>): string {
+  const f = (n: number) => formatLength(n, units);
+  const inWood = entryInWood(board, r)!;
+  return `Hole ${diameterText(r.diameter, units)} dia × ${f(inWood)} deep, bored square to the miter face at ${holeFaceText(r)}, `
+    + `${f(p.fromLong)} from the long point and ${f(p.fromSide)} from the ${p.across} ${p.side} ${end(p.across)}`;
 }
 
 function holeLineBase(r: HoleRow, units: Units, inWood?: number, onFace?: string | null): string {
