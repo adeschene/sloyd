@@ -474,7 +474,7 @@ src/
 │   │                     rule: a fault kind the before-self lacked; the store's slotRefusal, gated on hasMiterKeys), miterKeyInStock (the drawing's clean
 │   │                     test); miterKeys.faults.test.ts
 │   ├── splines.ts        THE spline joint and Spline the miters (splined miters §6–§7, invs 38, 39 (d), 68), numbers only (no → units edge):
-│   │                     splineJoints (THE recogniser, WORLD: condition 0 both through or neither, fault-free, normals opposite to 1e-9, planes and mouth sets
+│   │                     splineJoints (THE recogniser, WORLD: condition 0 both through or neither AND the same `biscuit` (biscuits §6: `splineJoints` = `slotJoints(doc, false)`, `biscuitJoints` = the biscuit pairs of the same matcher, `[]` at once with no biscuit slot; designCheck's `partners` takes both), fault-free, normals opposite to 1e-9, planes and mouth sets
 │   │                     within TOUCH both ways, first match, each slot once; `[]` slot-free), splineOf (THE derived spline: long × (depth a + depth b) × kerf,
 │   │                     `sa.material ?? part a's`, `through`; a THROUGH blank's long is the OWN-FRAME union `U + max(0,sa,sb) − min(0,sa,sb)` of the
 │   │                     `throughShear`s, never world corners, rounded UP to the grid; `throughSplineSpan` the unrounded number, for its test),

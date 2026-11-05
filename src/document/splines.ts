@@ -1,4 +1,4 @@
-import type { AngleCut, Board, CutFrom, FlatDocument, MiterSlot, Region, SloydDocument } from './types';
+import type { AngleCut, BiscuitSize, Board, CutFrom, FlatDocument, MiterSlot, Region, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { endCutOf, keptHalfSpace, miterFields, miterLongSide } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
@@ -53,7 +53,7 @@ const world = (b: Board, p: readonly number[]): V3 => toWorld(b, { length: p[0]!
 
 /** A slot in the world: its mouth's four corners, a point on its face's plane, its kept normal (into the wood) and whether it is
  *  THROUGH (through splines spec §5's condition 0). */
-interface WorldSlot { id: string; through: boolean; mouth: V3[]; o: V3; n: V3 }
+interface WorldSlot { id: string; through: boolean; biscuit: BiscuitSize | null; mouth: V3[]; o: V3; n: V3 }
 
 /**
  * The slot in world terms, null when it has no prism. Every point goes through `toWorld` (the turn, the lean, the min corner);
@@ -65,7 +65,7 @@ function worldSlot(b: Board, s: MiterSlot): WorldSlot | null {
   const p = f && slotPrism(b, s);
   if (!f || !p) return null;
   const o = world(b, f.o);
-  return { id: s.id, through: isThroughSlot(s), mouth: p.mouth.map((q) => world(b, q)), o, n: sub(world(b, [f.o[0] + f.n[0], f.o[1] + f.n[1], f.o[2] + f.n[2]]), o) };
+  return { id: s.id, through: isThroughSlot(s), biscuit: s.biscuit ?? null, mouth: p.mouth.map((q) => world(b, q)), o, n: sub(world(b, [f.o[0] + f.n[0], f.o[1] + f.n[1], f.o[2] + f.n[2]]), o) };
 }
 
 /** Every corner of `p` within `TOUCH` of some corner of `q`. */
@@ -73,7 +73,9 @@ const covered = (p: readonly V3[], q: readonly V3[]) => p.every((x) => q.some((y
 
 /**
  * Whether world slots `x` (on part a) and `y` (on part b) are a SPLINE PAIR (spec §6), both already fault-free:
- * 0. both THROUGH or neither (through splines spec §5, C3: a through kerf against a stopped one is a mistake, not a joint);
+ * 0. both THROUGH or neither (through splines spec §5, C3: a through kerf against a stopped one is a mistake, not a joint), and
+ *    the SAME `biscuit` size or both none (biscuits spec §6: a biscuit slot pairs only with a slot of its own size, never with a
+ *    spline slot of the same mouth; the mouth is identical, so pairing on it is right);
  * 2. the faces coincide: the kept normals opposite to 1e-9 (each component of their sum), and `y`'s face within `TOUCH` of
  *    `x`'s plane;
  * 3. the two mouths' corners coincide as SETS within `TOUCH`, both ways round (so `long` and `short` agree to `TOUCH`).
@@ -82,7 +84,7 @@ const covered = (p: readonly V3[], q: readonly V3[]) => p.every((x) => q.some((y
  * of its corners can match ONE of `y`'s, so the forward cover passes a mouth far narrower than `y`'s.
  */
 function isSplinePair(x: WorldSlot, y: WorldSlot): boolean {
-  if (x.through !== y.through) return false;
+  if (x.through !== y.through || x.biscuit !== y.biscuit) return false;
   if (![0, 1, 2].every((k) => Math.abs(x.n[k]! + y.n[k]!) <= EPS)) return false;
   if (Math.abs(dot(x.n, sub(y.o, x.o))) > TOUCH) return false;
   return covered(x.mouth, y.mouth) && covered(y.mouth, x.mouth);
@@ -97,6 +99,32 @@ function isSplinePair(x: WorldSlot, y: WorldSlot): boolean {
  * Empty for a slot-free document.
  */
 export function splineJoints(doc: FlatDocument): SplineJoint[] {
+  return slotJoints(doc, false);
+}
+
+/** A BISCUIT joint (biscuits spec §6): the same recogniser over slots that carry `biscuit` (both the same size); it holds its two
+ *  parts in `partners` as a spline does (inv 39 (d)). Nothing is stored; the biscuit is derived (hardware, never a part). */
+export interface BiscuitJoint {
+  a: number;
+  b: number;
+  pairs: { sa: string; sb: string; size: BiscuitSize }[];
+}
+
+/** Every biscuit joint in `doc` (biscuits spec §6), in `splineJoints`' order. An early `[]` when no slot carries `biscuit`. */
+export function biscuitJoints(doc: FlatDocument): BiscuitJoint[] {
+  if (!doc.boards.some((b) => miterSlotsOf(b).some((s) => s.biscuit !== undefined))) return [];
+  return slotJoints(doc, true).map((j) => ({ a: j.a, b: j.b, pairs: j.pairs.map((p) => ({ sa: p.sa, sb: p.sb, size: p.size! })) }));
+}
+
+/** `slotJoints`' result: a joint whose pairs carry the biscuit size when they are biscuit pairs. */
+interface SlotJoint { a: number; b: number; pairs: { sa: string; sb: string; size?: BiscuitSize }[] }
+
+/**
+ * The ONE matcher behind both joints: every fault-free slot pair (condition 0 keeps a biscuit slot from pairing with anything but
+ * its own size), then only the pairs of the wanted kind. Same order, first match wins, each slot used once; so a spline-only
+ * document is matched exactly as before.
+ */
+function slotJoints(doc: FlatDocument, wantBiscuit: boolean): SlotJoint[] {
   const boards = doc.boards;
   const slots: (WorldSlot[] | null)[] = boards.map((b) => {
     if (!hasMiterSlots(b)) return null;
@@ -114,19 +142,19 @@ export function splineJoints(doc: FlatDocument): SplineJoint[] {
     return [0, 1, 2].every((k) => p.min[k]! <= q.max[k]! + TOUCH && q.min[k]! <= p.max[k]! + TOUCH);
   };
   const used = boards.map(() => new Set<string>());
-  const out: SplineJoint[] = [];
+  const out: SlotJoint[] = [];
   for (let i = 0; i < boards.length; i += 1) {
     if (!slots[i]) continue;
     for (let j = i + 1; j < boards.length; j += 1) {
       if (!slots[j] || !near(i, j)) continue;
-      const pairs: SplineJoint['pairs'] = [];
+      const pairs: { sa: string; sb: string; size?: BiscuitSize }[] = [];
       for (const x of slots[i]!) {
         if (used[i]!.has(x.id)) continue;
         const y = slots[j]!.find((w) => !used[j]!.has(w.id) && isSplinePair(x, w));
         if (!y) continue;
         used[i]!.add(x.id);
         used[j]!.add(y.id);
-        pairs.push({ sa: x.id, sb: y.id });
+        if ((x.biscuit !== null) === wantBiscuit) pairs.push(x.biscuit === null ? { sa: x.id, sb: y.id } : { sa: x.id, sb: y.id, size: x.biscuit });
       }
       if (pairs.length >= 1) out.push({ a: i, b: j, pairs });
     }

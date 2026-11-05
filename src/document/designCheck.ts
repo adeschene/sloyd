@@ -20,7 +20,7 @@ import { uvDims, wasteBounds } from './curves';
 import { tenonJoints, tenonMeetsBore, withoutTenon, type TenonJoint } from './tenonJoints';
 import { dowelJoints, type DowelJoint } from './dowelJoints';
 import { mortiseJoints, withoutRectTenon, type MortiseJoint } from './mortiseJoints';
-import { splineJoints, type SplineJoint } from './splines';
+import { biscuitJoints, splineJoints, type BiscuitJoint, type SplineJoint } from './splines';
 import { hasMiterSlots, miterSlotsOf } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { slotFaultNote } from './splineText';
@@ -835,12 +835,15 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   // parts. ONE scan (`anySlot`): none, and `splined` is empty and every path below is as before.
   const anySlot = doc.boards.some(hasMiterSlots);
   const splined: SplineJoint[] = anySlot ? splineJoints(doc) : [];
+  // Biscuits §6: the biscuit joint, a sixth kind of `partners` entry on the spline's terms (inv 39 (d), toward the floor only);
+  // `biscuitJoints` is `[]` at once for a document with no biscuit slot.
+  const biscuited: BiscuitJoint[] = anySlot ? biscuitJoints(doc) : [];
   // Keyed miters §6: the key joint, the fifth kind of `partners` entry (inv 39 (d)): ONE matched kerf pair joins its two parts.
   // ONE scan (`anyKey`): none, and `keyed` is empty and every path below is as before.
   const anyKey = doc.boards.some(hasMiterKeys);
   const keyed: KeyJoint[] = anyKey ? keyJoints(doc) : [];
-  const partners: number[][] | null = anyTenon || dowels.length > 0 || mortised.length > 0 || splined.length > 0 || keyed.length > 0 ? doc.boards.map(() => []) : null;
-  for (const j of [...joints, ...dowels, ...splined, ...keyed]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
+  const partners: number[][] | null = anyTenon || dowels.length > 0 || mortised.length > 0 || splined.length > 0 || biscuited.length > 0 || keyed.length > 0 ? doc.boards.map(() => []) : null;
+  for (const j of [...joints, ...dowels, ...splined, ...biscuited, ...keyed]) { partners![j.a]!.push(j.b); partners![j.b]!.push(j.a); }
   for (const j of mortised) { partners![j.tenonPart]!.push(j.mortisePart); partners![j.mortisePart]!.push(j.tenonPart); }
   const joint = partners ? (i: number, j: number) => partners[i]!.includes(j) : null;
   const out: Violation[] = [];
