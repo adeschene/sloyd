@@ -1,6 +1,6 @@
 # Browser verification: biscuits (fu 769)
 
-**Status: RUN 2026-11-05 — 12/12 PASS.** Branch `biscuits` at `ef93ec4a` (schema 42), not merged; the by-eye items below await the user. Run in the
+**Status: RUN 2026-11-05 — 12/12 PASS.** Branch `biscuits` at `ef93ec4a` (schema 42); MERGED `13a4f3fd` and DEPLOYED 2026-11-05 (`index-DCBDQ72R.js`); the by-eye items below APPROVED by the user. The copy review fu 831 (deployed `e955dd19`) later reworded the slot positions (to the slot's centre, along the slope from the long point), so the slid-slot lines quoted below are the pre-review drafts. Run in the
 user's Chrome (claude-in-chrome, tunnel to `localhost:5199`; the dev server was the long-running one, serving the working tree: the page read
 schema 42). Test projects LEFT in the dev profile: `Biscuit check — frame 2.5` and `Biscuit check — box 3/4 x 12` (the box's Front left
 resized to 9" with two kept faults, and one slot removed, from checks 10 and 12). One harness slip, not a defect: a store write with an
