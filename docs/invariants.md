@@ -3565,11 +3565,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `biscuited miters` when every slot on the part is a biscuit slot), Refine keeps the part whole, Stretch refuses a spanning part, a resize
       or angle edit keeps the slot with a caused fault KEPT and noted, and the cut list's slot line, Properties' read-only row (which names
       its end, BI-R15), the Plans key (`'biscuit'` beside `'slot'`), the diagram's note and the design checks (`slot-fault`) name it a biscuit
-      slot; the line, the row and the note of a SLID slot (not centred across its face, to 1e-9) also print its fence setting, `<d> from the
-      thickness <min|max> side` (BI-R16: `miterSlots.ts` `biscuitFence`, numbers only; the cut list groups by it exactly), a centred
-      slot's lines byte for byte as before. Versioning 41→42 (`docs/versioning.md`): a 41 build would drop `biscuit`, keep the slot as a flat-floored stopped slot, and read
+      slot; the row and the note print the slot's place on its miter face, every distance to its CENTRE, along the face's slope from the
+      LONG POINT and the other way from a named stock side (copy review fu 831, superseding BI-R16's fence wording: `miterSlots.ts`
+      `biscuitPlace`, numbers only, over `miterFacePoint`, the dowels' one long-point reading, fu 824 D), and the cut list's line a SLID
+      group's across setting (`centres <d> from …`; the cut list groups by it exactly), a slot centred across printing no across setting. Versioning 41→42 (`docs/versioning.md`): a 41 build would drop `biscuit`, keep the slot as a flat-floored stopped slot, and read
       two matched slots as a phantom spline (a spline blank per biscuit in the cut list and Buying), and would drop the hardware type's marker.
-    - Residue: follow-ups 831–846 (831 the copy review). The BI-R1–R17 block in the spec awaits the user's approval (R16, R17 from the final review's fix wave; fu 844 closed by it).
+    - Residue: follow-ups 831–846 (831 the copy review, closed 2026-11-05). The BI-R1–R17 block in the spec was APPROVED by the user 2026-11-05 (fu 844 closed by its fix wave).
     - Residue and the next chunks (dowelled miters, biscuits, a glue clearance, re-plan, through into a profile): follow-ups 680
       (redefined), 769–800 (767 and 770 closed 2026-11-04). Keyed miters (fu 768) are inv 69.
 
