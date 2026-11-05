@@ -786,7 +786,7 @@ part, box-jointed ends unprotected). No refusing boundary is added; `babc4b36` s
 
 ## Owed to the user: spec amendments awaiting review (moved from CLAUDE.md, 2026-10-22)
 
-**Awaiting review (2026-11-05, deployed `13a4f3fd`):** the biscuits spec's *Amended (build)* block (`2026-11-05-sloyd-biscuits-design.md`: BI-R1–R17; fu 769, 831): R5 every judged vertex of a biscuit slot is a floor vertex; R9/R13 the slide is rounded from the edge it slides toward, keeping both walls; R10 one size per action; R11 the count fits by the planned gap; R14 one fence setting per corner; R16 a slid slot prints its fence setting; R17 a marked biscuit type is used while any slot of its size is stored. (The by-eye items in `docs/browser-verification-biscuits.md` are approved.)
+**APPROVED 2026-11-05 ("approved"), after the deploy `13a4f3fd`:** the biscuits spec's *Amended (build)* block (`2026-11-05-sloyd-biscuits-design.md`: BI-R1–R17; fu 769, 831): R5 every judged vertex of a biscuit slot is a floor vertex; R9/R13 the slide is rounded from the edge it slides toward, keeping both walls; R10 one size per action; R11 the count fits by the planned gap; R14 one fence setting per corner; R16 a slid slot prints its fence setting; R17 a marked biscuit type is used while any slot of its size is stored. (The by-eye items in `docs/browser-verification-biscuits.md` are approved.)
 
 **APPROVED 2026-11-04 ("Yes, approve KM-R1-R11"; the copy review's items A–E "Approved", KM-R12):** the keyed-miters spec's *Amended (build)* block (`2026-11-04-sloyd-keyed-miters-design.md`: KM-R1–R12; fu 768, 801, 816), merged `95c45429` and `05167701`, DEPLOYED 2026-11-04 as `44d2b28a` (`index-Jg05hM9p.js`); browser check 8/8.
 

@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Production: `13a4f3fd`, bundle `index-DCBDQ72R.js`, CSS `index-CHdJmVk3.css`, SCHEMA 42** (biscuited miters fu 769; deployed 2026-11-05; detail: `docs/rounds.md`).
 - **Rollback:** the nearest refusing boundary is `8cc50b87` (`index-BrRYIdwx.js`, schema 41) — it refuses every project saved at 42; export first. Below it, `87be2425` or `44d2b28a` are free of the 41 boundary; `6cf976fc` (`index-CtP972Jx.js`, schema 40) refuses every project saved at 41.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-05):** biscuits deployed; owed: the approval of the spec's Amended (build) block BI-R1–R17 and the copy review fu 831; then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **NEXT (2026-11-05):** biscuits deployed; owed: the copy review fu 831 (in progress; BI-R1–R17 approved); then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 

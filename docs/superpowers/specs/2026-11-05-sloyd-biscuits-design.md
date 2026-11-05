@@ -368,8 +368,8 @@ strings.
 
 Rulings and differences from the build (2026-11-05, branch `biscuits` off master `e81d91b0`, commits `e81d91b0..61ec208d`, 9 code tasks each
 reviewed clean, then the final review's fix wave (R16, R17); the controller's ledger `.superpowers/sdd/2026-11-05-sloyd-biscuits/progress.md`, the measured table in
-`.superpowers/sdd/2026-11-05-sloyd-biscuits/task-10-brief.md`). **Status: awaits the user's approval** (built, not merged; the browser check,
-`docs/browser-verification-biscuits.md`, and the merge await the user). Each line says what was decided, why, and what it costs if wrong.
+`.superpowers/sdd/2026-11-05-sloyd-biscuits/task-10-brief.md`). **Status: APPROVED by the user 2026-11-05** ("approved"), after the deploy (merged `13a4f3fd`, deployed
+`index-DCBDQ72R.js`; browser check `docs/browser-verification-biscuits.md` 12/12 PASS, by eye approved). Each line says what was decided, why, and what it costs if wrong.
 Inv 68 and inv 55 (`docs/invariants.md`) state the build.
 
 - **BI-R1–R4 (process, pre-flight and Tasks 3–7).** R1: `biscuitText.ts` is created by Task 3 (its first user), Task 6 adds to it (a plan
