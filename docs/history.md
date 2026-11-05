@@ -8244,3 +8244,5 @@ records. Inv 67 is new.
 - Found along the way: Task 4's drawing of an arc edge-on to the view is ONE segment (`arcOutline`), by eye in the browser check; a faulted
   biscuit draws about ten collinear hidden segments edge-on (the existing faulted convention). Residue fu 831–846 (831 the copy review, whose
   mixed-assembly wording candidate is inconsistent between two sites).
+
+**Biscuits closed (2026-11-05).** The biscuits branch was merged `--no-ff` as `13a4f3fd` (`npm run build` clean; 14374 + 2 todo across 418 files) and deployed as `index-DCBDQ72R.js` (schema 42). The browser check passed 12/12 in the user's Chrome and the user approved the by-eye items ("All good, go ahead and merge, then deploy"); the spec's Amended (build) block BI-R1–R17 still awaits approval. Rollback to `8cc50b87` refuses every project saved at 42.
