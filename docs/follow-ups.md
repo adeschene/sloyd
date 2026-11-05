@@ -10371,3 +10371,8 @@ mortise, slot or kerf on the same part may be refused when only its air run touc
 **828. A square entering bore beside a chamfer still does not enter (spec §11, C10).** The square branch keeps today's "exactly one plane
 reached" count (G4), so a square bore next to a chamfer or bevel is off-flat; only the tilted branch names the entered cut first.
 **Status:** open (ask first; small).
+
+**829. A tilted entering bore on a compound miter prints its stored-mouth position (final review, dowelled miters).** The bench line's
+miter-face position (user ruling DM-R9) needs `slotFace`, which is null on a compound or offset miter, so such a bore (reachable only by
+hand: Dowel the miters refuses those miters) still prints the stored mouth's numbers, which can lie off the part.
+**Status:** open (narrow; ask first).
