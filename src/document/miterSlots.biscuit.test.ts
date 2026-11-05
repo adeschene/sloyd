@@ -148,6 +148,31 @@ describe('biscuitLens (biscuits spec §3.1)', () => {
     }
   });
 
+  it('judged: the TRUE arc, sampled densely (240 points a wall), lies inside the judged polygon, a major arc included', () => {
+    // Containment between the drawn vertices, not only at them (Task 2 review). The major arc (depth 0.75·long, which `size`
+    // faults) is the case where the lens leaves slotPrism's box: it must still contain the true segment.
+    const wide = mitered({ length: 20, width: 8, thickness: 0.75 }, { end: 'max', across: 'width', longSide: 'min', ratio: 1 });
+    const major = { ...slotOn(wide, 'max'), depth: 0.75 * S10.long };
+    const all = [...cases(), { label: 'major arc', b: wide, s: major }];
+    const K = 240;
+    for (const { label, b, s } of all) {
+      const judged = biscuitLens(b, s, 'judged')!;
+      const r = biscuitArcRadius(s.long!, s.depth);
+      const toFrame = frameOf(b, s);
+      for (const [jp, near] of [[judged.near, true], [judged.far, false]] as const) {
+        const c = toFrame(centreOf(b, s, near));
+        const poly = jp.map((p) => { const q = toFrame(p); return [q[0], q[2]] as [number, number]; });
+        // The arc's ends in the (u, n) plane from the centre: the chord's ends at n = 0, u = 0 and long.
+        const a0 = Math.atan2(0 - c[0], 0 - c[2]), a1 = Math.atan2(s.long! - c[0], 0 - c[2]);
+        for (let i = 0; i <= K; i += 1) {
+          const phi = a0 + ((a1 - a0) * i) / K;
+          const q: [number, number] = [c[0] + r * Math.sin(phi), c[2] + r * Math.cos(phi)];
+          expect(inPolygon(poly, q), `${label} ${near ? 'near' : 'far'} ${i}`).toBe(true);
+        }
+      }
+    }
+  });
+
   it('both kinds lie inside slotPrism\'s box, near at v = 0 and far at v = short', () => {
     for (const { label, b, s } of cases()) {
       const toFrame = frameOf(b, s);

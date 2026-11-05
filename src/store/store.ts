@@ -878,7 +878,8 @@ const nameOf = (doc: SloydDocument, b: Board): string => displayNames(doc).get(b
  *  (`addedMiterKeyFaults`) with `keyFaultSentence`, slots judged first; gated on kerfs being present (G5). */
 function slotRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
   const hit = hasMiterSlots(after) ? addedMiterSlotFaults(before, after, doc.bandTypes) : null;
-  if (hit) return slotFaultSentence(nameOf(doc, before), hit.fault);
+  // Biscuits spec §3.3: the slot itself, so a biscuit slot's refusal names a biscuit slot (`slotFaultSentence`'s `s`).
+  if (hit) return slotFaultSentence(nameOf(doc, before), hit.fault, miterSlotsOf(after).find((o) => o.id === hit.id));
   const key = hasMiterKeys(after) ? addedMiterKeyFaults(before, after, doc.bandTypes) : null;
   return key ? keyFaultSentence(nameOf(doc, before), key.fault) : null;
 }
