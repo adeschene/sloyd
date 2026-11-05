@@ -1,6 +1,6 @@
 # Biscuits (fu 769) — design
 
-Status: DRAFT 2026-11-05, awaiting the user's approval. Builder check taken 2026-11-05: it ran the slot decider on real mitered
+Status: APPROVED 2026-11-05 ("Approved, continue"). Builder check taken 2026-11-05: it ran the slot decider on real mitered
 boards and raised four questions, settled as my calls C5 (revised), C11–C13. The user picked this round ("Biscuits (fu 769)") and
 skipped the design questions ("skip the questions"), so every decision below is **my call** unless quoted, with what it costs if
 wrong (§11). Production `8cc50b87`, schema 41. **SCHEMA 42** (§8).
