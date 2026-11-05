@@ -1,6 +1,10 @@
 import type { Definition, HardwareType, HardwareUse, HoleRow, SloydDocument } from './types';
 import { NAME_SEPARATOR, definitionAt, parentPath, partAt, placementsOf } from './tree';
 import { resolveBoard, shapeMap } from './shapes';
+import { flatDocument } from './tree';
+import { biscuitJoints } from './splines';
+import { BISCUIT_JOINTS_HOLDER } from './biscuitText';
+import type { BiscuitSize } from './types';
 
 /** What a hardware entry list is read from (hardware spec §3): a part by occurrence path, an assembly by instance path, or the project. */
 export type HardwareTarget = { kind: 'part'; id: string } | { kind: 'assembly'; path: string } | { kind: 'project' };
@@ -73,6 +77,21 @@ function holdersOf(doc: SloydDocument): Holder[] {
 }
 
 const cache = new WeakMap<SloydDocument, readonly HardwareTotal[]>();
+const biscuitCache = new WeakMap<SloydDocument, ReadonlyMap<BiscuitSize, number>>();
+
+/** The biscuit joints' pairs per size (biscuits spec §7; inv 55): ONE biscuit per PAIR of mating slots, read now off the flat
+ *  document (every copy, hidden parts included), never stored. THE gate: with no marked type this returns the empty map WITHOUT
+ *  building the flat document or calling `biscuitJoints`. Memoised per document object. */
+function biscuitPairs(doc: SloydDocument): ReadonlyMap<BiscuitSize, number> {
+  const hit = biscuitCache.get(doc);
+  if (hit) return hit;
+  const out = new Map<BiscuitSize, number>();
+  if (doc.hardwareTypes.some((t) => t.biscuit !== undefined)) {
+    for (const j of biscuitJoints(flatDocument(doc))) for (const p of j.pairs) out.set(p.size, (out.get(p.size) ?? 0) + 1);
+  }
+  biscuitCache.set(doc, out);
+  return out;
+}
 
 /** THE hardware counter (spec §3): per type, the total over placed parts, assemblies (once per placement) and the
  *  project, with one where-used line per stored holder. Memoised per document object, deep-frozen; types with no use
@@ -98,6 +117,9 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
       }
       if (any) uses.push({ holder: h.name, each, times: h.times, fromHoles });
     }
+    // A marked type's derived line, after its stored-holder lines (biscuits spec §7): one biscuit per joint pair.
+    const biscuits = type.biscuit !== undefined ? biscuitPairs(doc).get(type.biscuit) ?? 0 : 0;
+    if (biscuits > 0) uses.push({ holder: BISCUIT_JOINTS_HOLDER, each: biscuits, times: 1, fromHoles: 0 });
     const total = uses.reduce((s, l) => s + l.each * l.times, 0);
     if (total > 0) out.push({ type, total, uses });
   }
@@ -106,9 +128,11 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
   return frozen;
 }
 
-/** The number of PLACED holders using a type (a part placed twice counts twice; the project once). */
+/** The number of PLACED holders using a type (a part placed twice counts twice; the project once), plus one for a marked biscuit type while a biscuit joint of its size exists. */
 export function hardwareUsedBy(doc: SloydDocument, typeId: string): number {
-  return holdersOf(doc).reduce((s, h) => s + (h.hardware.some((u) => u.type === typeId) ? h.times : 0), 0);
+  const stored = holdersOf(doc).reduce((s, h) => s + (h.hardware.some((u) => u.type === typeId) ? h.times : 0), 0);
+  const size = doc.hardwareTypes.find((t) => t.id === typeId)?.biscuit;
+  return stored + (size !== undefined && (biscuitPairs(doc).get(size) ?? 0) > 0 ? 1 : 0);
 }
 
 /** How many times a target is placed: 1 for the project; a part's container's placements, an assembly's definition's. */

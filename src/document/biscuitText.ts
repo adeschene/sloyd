@@ -45,3 +45,9 @@ export function biscuitSlotNote(size: BiscuitSize, end: CutFrom, faults: readonl
   const base = `${biscuitSlotNoun(size)} in the miter at the length ${end} end`;
   return faults.length === 0 ? base : `${base} — check: ${BISCUIT_FAULT_PHRASE[faults[0]!]}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
 }
+
+/** The where-used holder of a marked biscuit type's derived count (biscuits spec §7): `Biscuit joints: 4` on the cut list. */
+export const BISCUIT_JOINTS_HOLDER = 'Biscuit joints';
+
+/** The Materials dialog's note under a marked biscuit type (biscuits spec §7): its count is read from the joints, never typed. */
+export const BISCUIT_TYPE_NOTE = 'Counted from the biscuit joints';

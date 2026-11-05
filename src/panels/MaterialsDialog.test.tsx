@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MaterialsDialog } from './MaterialsDialog';
 import { defaultBuying, defaultShop, type ShopSettings } from '../document/purchase';
@@ -8,7 +8,10 @@ import { EXPLODED_TITLE } from './ViewportControls';
 import { BUILT_IN_BAND } from '../document/banding';
 import { useStore } from '../store/store';
 import { createDocument } from '../document/document';
-import type { HardwareType } from '../document/types';
+import type { Board, HardwareType } from '../document/types';
+import { biscuitFrame } from '../document/biscuitFixtures';
+import { BISCUIT_TYPE_NOTE } from '../document/biscuitText';
+import { hardwareTotals, hardwareUsedBy } from '../document/hardware';
 
 type SaveOut = { shop: ShopSettings; plan: SavePlan };
 const fixed = { project: [], library: [], libraryReadFailed: false, locked: false, newFor: null };
@@ -640,5 +643,50 @@ describe('MaterialsDialog — the Hardware section (hardware spec §5.2)', () =>
     s.undo();
     expect(useStore.getState().doc.hardwareTypes[0]!.packSize).toBe(2);
     expect(useStore.getState().doc.bandTypes[0]!.thickness).toBe(BUILT_IN_BAND.thickness);
+  });
+});
+
+describe('MaterialsDialog — a marked biscuit type (biscuits spec §7; Review Focus 2)', () => {
+  const marked: HardwareType = { id: 'b', name: '#10 biscuit', packSize: 100, pricePerPack: 12, biscuit: '10' };
+  const hinge: HardwareType = { id: 'h', name: 'Hinge', packSize: 2, pricePerPack: 3.5 };
+  const section = () => within(screen.getByRole('group', { name: 'Hardware' }));
+  const frameDoc = (slots: boolean) => ({ ...createDocument('Frame'), hardwareTypes: [hinge, marked],
+    boards: biscuitFrame('10').map((b) => { if (slots) return b; const { miterSlots: _m, ...rest } = b; return rest as Board; }) });
+  const openFrame = (slots: boolean) => {
+    useStore.getState().replaceDocument(frameDoc(slots));
+    const doc = useStore.getState().doc;
+    const onSave = vi.fn(async (_: SaveOut) => null);
+    render(<MaterialsDialog shop={defaultShop()} readFailed={false} {...fixed} hardwareTypes={doc.hardwareTypes}
+      hardwareUsedBy={(id) => hardwareUsedBy(useStore.getState().doc, id)} onSave={onSave} onClose={() => {}} />);
+    return { onSave };
+  };
+
+  it('the marked row shows its note; an ordinary row does not', () => {
+    openFrame(true);
+    expect(section().getAllByText(BISCUIT_TYPE_NOTE)).toHaveLength(1);
+  });
+  it('Review Focus 2: editing ANOTHER type\'s price and saving keeps the marker and the count of 4', async () => {
+    const { onSave } = openFrame(true);
+    fireEvent.change(section().getByRole('textbox', { name: 'Hinge: price per pack' }), { target: { value: '9' } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const plan = onSave.mock.calls[0]![0].plan;
+    act(() => useStore.getState().applyMaterials(plan.project, plan.assign ?? undefined, plan.bandTypes ?? undefined, plan.hardwareTypes ?? undefined));
+    const doc = useStore.getState().doc;
+    expect(doc.hardwareTypes.find((t) => t.id === 'h')!.pricePerPack).toBe(9);
+    expect(doc.hardwareTypes.find((t) => t.id === 'b')!.biscuit).toBe('10');
+    expect(hardwareTotals(doc).find((t) => t.type.id === 'b')!.total).toBe(4);
+  });
+  it('Delete is refused with the Used by sentence while joints exist, and allowed once every biscuit slot is gone', async () => {
+    openFrame(true);
+    fireEvent.click(section().getByRole('button', { name: 'Delete #10 biscuit' }));
+    expect(screen.getByText('Used by 1 — remove it from them first.')).toBeInTheDocument();
+    expect(saveBtn()).toBeDisabled();
+    cleanup();
+    const { onSave } = openFrame(false);
+    fireEvent.click(section().getByRole('button', { name: 'Delete #10 biscuit' }));
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0].plan.hardwareTypes).toEqual([hinge]);
   });
 });
