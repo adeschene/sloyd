@@ -74,6 +74,29 @@ describe('biscuits counted from the joints (spec §7; inv 55)', () => {
     expect(hardwareUsedBy(docOf(typed), 'b10')).toBe(2);   // one holder + the joints
   });
 
+  it('ruling R17: a separated pair still uses the type (the gate is the slots): Left and Top moved apart count 0 but are used by 1', () => {
+    const [L, , T] = biscuitFrame('10');
+    const apart = { ...T!, position: [T!.position[0] + 50, T!.position[1], T!.position[2]] as [number, number, number] };
+    const together = docOf([L!, T!]);
+    expect(hardwareTotals(together)[0]!.total).toBe(1);
+    const separated = docOf([L!, apart]);
+    expect(splines.biscuitJoints(flatDocument(separated))).toEqual([]);
+    expect(hardwareTotals(separated)).toEqual([]);   // the count is still the joined pairs
+    expect(hardwareUsedBy(separated, 'b10')).toBe(1);
+    // One slot left anywhere keeps it: on a lone part, on an UNPLACED definition's part, on a Shape (slots are shared there).
+    expect(hardwareUsedBy(docOf([L!]), 'b10')).toBe(1);
+    const bare = (b: Board) => { const { miterSlots: _m, ...rest } = b; return rest as Board; };
+    const unplaced: Definition = { id: 'd', boards: [L!], instances: [], hardware: [] };
+    expect(hardwareUsedBy(docOf([bare(T!)], { definitions: [unplaced] }), 'b10')).toBe(1);
+    const { id: _id, name: _n, position: _p, rotation: _r, ...shared } = L!;
+    const shaped = docOf([{ id: 'L', name: 'Left', position: L!.position, rotation: L!.rotation, shape: 's' } as unknown as Board],
+      { shapes: [{ id: 's', ...shared } as unknown as SloydDocument['shapes'][number]] });
+    expect(hardwareUsedBy(shaped, 'b10')).toBe(1);
+    // A slot of another size does not hold it; with none left it is free.
+    expect(hardwareUsedBy(docOf(biscuitFrame('20')), 'b10')).toBe(0);
+    expect(hardwareUsedBy(docOf([bare(L!), bare(apart)]), 'b10')).toBe(0);
+  });
+
   it('memoised per document object', () => {
     const doc = docOf(biscuitFrame('10'));
     expect(hardwareTotals(doc)).toBe(hardwareTotals(doc));

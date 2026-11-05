@@ -1494,8 +1494,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       through a kept row and `sameHardwareType` compares it, each pinned by a test). `hardwareTotals` adds, for a marked type, ONE derived
       where-used line, holder `Biscuit joints`, whose count is the number of PAIRS of that size in `biscuitJoints(flatDocument(doc))` (inv 68),
       added to any typed placements of the same type; every copy counts per copy, hidden parts count (inv 43), and an unjoined slot counts
-      nothing. `hardwareUsedBy` counts those joints as a use, so the dialog's existing delete refusal protects a marked type while any joint of
-      its size exists. With NO marked type, `hardwareTotals` never builds the flat document or runs the matcher (a biscuit-free project is the same
+      nothing. `hardwareUsedBy` counts a use while any STORED biscuit slot of that size exists, joined or not (ruling BI-R17: on a part of
+      the project or of any definition, or on a Shape), so the dialog's existing delete refusal protects a marked type while its slots remain
+      (a pair moved apart and back counts again, never with its type gone). With NO marked type, `hardwareTotals` never builds the flat document or runs the matcher (a biscuit-free project is the same
       path as before). It is the one hardware that is RECOGNISED rather than linked, and nothing is guessed: the size is DECLARED on both
       slots by the user's action and read back, never inferred from their numbers. **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**
 

@@ -689,4 +689,15 @@ describe('MaterialsDialog — a marked biscuit type (biscuits spec §7; Review F
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0]![0].plan.hardwareTypes).toEqual([hinge]);
   });
+  it('ruling R17: with the frame pulled apart (no joint left, every slot kept) Delete is still refused', () => {
+    const apart = biscuitFrame('10').map((b, i) => ({ ...b, position: [b.position[0] + 50 * i, b.position[1], b.position[2]] as [number, number, number] }));
+    useStore.getState().replaceDocument({ ...createDocument('Frame'), hardwareTypes: [hinge, marked], boards: apart });
+    expect(hardwareTotals(useStore.getState().doc)).toEqual([]);
+    const doc = useStore.getState().doc;
+    render(<MaterialsDialog shop={defaultShop()} readFailed={false} {...fixed} hardwareTypes={doc.hardwareTypes}
+      hardwareUsedBy={(id) => hardwareUsedBy(useStore.getState().doc, id)} onSave={vi.fn(async (_: SaveOut) => null)} onClose={() => {}} />);
+    fireEvent.click(section().getByRole('button', { name: 'Delete #10 biscuit' }));
+    expect(screen.getByText('Used by 1 — remove it from them first.')).toBeInTheDocument();
+    expect(saveBtn()).toBeDisabled();
+  });
 });

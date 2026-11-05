@@ -1,4 +1,4 @@
-import type { Definition, HardwareType, HardwareUse, HoleRow, SloydDocument } from './types';
+import type { Board, Definition, HardwareType, HardwareUse, HoleRow, SloydDocument } from './types';
 import { NAME_SEPARATOR, definitionAt, parentPath, partAt, placementsOf } from './tree';
 import { resolveBoard, shapeMap } from './shapes';
 import { flatDocument } from './tree';
@@ -128,11 +128,20 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
   return frozen;
 }
 
-/** The number of PLACED holders using a type (a part placed twice counts twice; the project once), plus one for a marked biscuit type while a biscuit joint of its size exists. */
+/** Whether any STORED biscuit slot of `size` exists, joined or not (ruling R17): on a part of the project or of any definition (placed
+ *  or not), or on a Shape (slots are SHARED, inv 45: a shaped part stores none). */
+function hasBiscuitSlotOf(doc: SloydDocument, size: BiscuitSize): boolean {
+  const has = (x: object) => 'miterSlots' in x && ((x as Pick<Board, 'miterSlots'>).miterSlots ?? []).some((sl) => sl.biscuit === size);
+  return doc.boards.some(has) || doc.definitions.some((d) => d.boards.some(has)) || doc.shapes.some(has);
+}
+
+/** The number of PLACED holders using a type (a part placed twice counts twice; the project once), plus one for a marked biscuit
+ *  type while ANY biscuit slot of its size is stored, joined or not (ruling R17: the delete refusal's gate is the slots, so a pair
+ *  moved apart keeps its type and moving it back counts again; `hardwareTotals` still counts only the joined pairs). */
 export function hardwareUsedBy(doc: SloydDocument, typeId: string): number {
   const stored = holdersOf(doc).reduce((s, h) => s + (h.hardware.some((u) => u.type === typeId) ? h.times : 0), 0);
   const size = doc.hardwareTypes.find((t) => t.id === typeId)?.biscuit;
-  return stored + (size !== undefined && (biscuitPairs(doc).get(size) ?? 0) > 0 ? 1 : 0);
+  return stored + (size !== undefined && hasBiscuitSlotOf(doc, size) ? 1 : 0);
 }
 
 /** How many times a target is placed: 1 for the project; a part's container's placements, an assembly's definition's. */
