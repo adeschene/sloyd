@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MATERIALS, isSheetGood, type BandType, type Board, type CustomMaterial, type HardwareType, type MaterialKind } from '../document/types';
+import { BISCUIT_TYPE_NOTE } from '../document/biscuitText';
 import { HARDWARE_PRESETS } from '../document/hardwareModel';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID } from '../document/banding';
 import {
@@ -454,6 +455,7 @@ export function MaterialsDialog({
                 {hardwareInput(r, name, 'pricePerPack', 'Price per pack')}
               </>
             )}
+            {r.original?.biscuit !== undefined && !r.deleted && <span className="material-note">{BISCUIT_TYPE_NOTE}</span>}
             {r.original === null ? (
               <button aria-label={`Remove ${name}`} onClick={() => setHardwareRows((all) => all.filter((x) => x.id !== r.id))}>✕</button>
             ) : r.deleted ? (

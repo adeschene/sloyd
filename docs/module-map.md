@@ -453,12 +453,22 @@ src/
 │   │                     orthogonality, u not normalised on a frame miter), slotPrism (mouth and floor; a THROUGH slot's mouth the whole face, its floor sheared along u onto the width faces), slotHull (its wall-edge axis floor[0] − mouth[0]), slotPlanes (sectionCaps' half-spaces, PRISM_EPS),
 │   │                     slotStockPlanes (private; duplicates mortises' stockPlanes, fu 785), segmentMinusBox (private; a segment minus a closed region box, dropping a remainder within HOLE_EPS of the box: the 45° sliver, TS-R14), miterSlotLines (mouth, walls, floor; a faulted slot's clipped to the stock; a THROUGH slot's also minus every rectangular region box, passed in by the caller, `stockChecks` being unimportable here, each GROWN past the stock faces it reaches, `grownRegion`, so only a region face interior to the stock is a wood edge; a sliver within HOLE_EPS of a box is dropped), grownRegion / inRegionClosed (snapPoints.ts' through-slot centre test), miterSlotSignature (a cache key's tail, ''
 │   │                     slot-free); miterSlots.test.ts, miterSlots.frame / .mirror / .lines tests, treeEdit.miterSlots.test.ts, store.miterSlots.test.ts
+│   │                     BISCUITS (biscuits spec §3, inv 68, schema 42): `biscuit` in MITER_SLOT_FIELDS (copied by miterSlotValues / sameMiterSlot / copyMiterSlot, never flipped by the
+│   │                     mirrors); BISCUIT_ARC_STEP (the curves.ts chord rule at the blade's radius, about 0.143 rad); biscuitLens(b, s, 'judged' | 'drawn') THE ONE reader of a biscuit
+│   │                     slot's curved shape (BiscuitLens {near, far, mouth}; ONE sampling, an even count so a sample falls on the middle; judged = circumscribed, drawn = inscribed);
+│   │                     slotHull / slotPlanes return the JUDGED lens for a biscuit slot (the deciders' view, via lensPlanes); slotVoid(b, s) what a section cap cuts out (the DRAWN lens
+│   │                     for a biscuit slot, else slotPlanes and the prism's corners); miterSlotLines' biscuit branch (the mouth, and the DRAWN arc on each v-wall; no floor lines);
+│   │                     biscuitFence(b, s) (ruling R16, numbers only: a SLID biscuit slot's distance from the thickness side it slid toward, read in either
+│   │                     insetFrom encoding; null centred to 1e-9; biscuitText's lines print it, splineText's miterSlotCutLines groups by it exactly);
+│   │                     tests miterSlots.biscuit / .biscuitFaults / .biscuitLines .test.ts, section.biscuit.test.ts
 │   ├── miterSlotFaults.ts THE miter slot fault decider (inv 68), apart from miterSlots.ts (it reads mortises, holes and the joint zones,
 │   │                     which reach frames.ts, which imports miterSlots.ts): miterSlotFaults (CONSERVATIVE, every plane at HOLE_EPS: size, no-miter, off-face,
 │   │                     breaks-out — a floor corner on a box face included (floorBreaksBox; a THROUGH slot's on a width face exempt) —, meets — hulls against bores, mortise pieces and other slots; the prism's box
 │   │                     against cut regions (waived for a through slot unless no mouth is left in wood: mouthAreaLeft), joint zones, curves, profiles and bands), addedMiterSlotFaults (THE edit rule: a fault kind the before-self lacked;
 │   │                     the store's slotRefusal), miterSlotInStock (the drawing's clean test), throughSlotPieces (a slot's wood as ConvexPieces: the prism minus
 │   │                     stockChecks' regions for a through slot, here because stockChecks reaches miterSlots.ts: a cycle there); miterSlots.faults.test.ts, miterSlots.through.test.ts
+│   │                     BISCUIT branch (inv 68, gated on `biscuit`): corners read off the JUDGED lens; `size` adds biscuitMisfits (the biscuit's fit and the minor arc); `breaks-out` takes
+│   │                     every judged vertex, chord ends included, as a FLOOR vertex (BI-R5); `meets` takes the judged hull and box; a slot without `biscuit` is judged byte for byte as before
 │   ├── miterKeys.ts      THE miter key kerf (schema 41, inv 69; hole-like, NOT in the bodies), no → units edge: MITER_KEY_FIELDS (inv 40) /
 │   │                     miterKeyValues / sameMiterKey / copyMiterKey, MiterKeyFault (the kinds; the decider is miterKeyFaults.ts), miterKeysOf, hasMiterKeys,
 │   │                     withMiterKeys (THE canonical form and order: `from` min, `end` min first, then `at`; an empty list REMOVES the key), mirrorMiterKey(s) /
@@ -474,7 +484,7 @@ src/
 │   │                     rule: a fault kind the before-self lacked; the store's slotRefusal, gated on hasMiterKeys), miterKeyInStock (the drawing's clean
 │   │                     test); miterKeys.faults.test.ts
 │   ├── splines.ts        THE spline joint and Spline the miters (splined miters §6–§7, invs 38, 39 (d), 68), numbers only (no → units edge):
-│   │                     splineJoints (THE recogniser, WORLD: condition 0 both through or neither, fault-free, normals opposite to 1e-9, planes and mouth sets
+│   │                     splineJoints (THE recogniser, WORLD: condition 0 both through or neither AND the same `biscuit` (biscuits §6: `splineJoints` = `slotJoints(doc, false)`, `biscuitJoints` = the biscuit pairs of the same matcher, `[]` at once with no biscuit slot; designCheck's `partners` takes both), fault-free, normals opposite to 1e-9, planes and mouth sets
 │   │                     within TOUCH both ways, first match, each slot once; `[]` slot-free), splineOf (THE derived spline: long × (depth a + depth b) × kerf,
 │   │                     `sa.material ?? part a's`, `through`; a THROUGH blank's long is the OWN-FRAME union `U + max(0,sa,sb) − min(0,sa,sb)` of the
 │   │                     `throughShear`s, never world corners, rounded UP to the grid; `throughSplineSpan` the unrounded number, for its test),
@@ -487,8 +497,12 @@ src/
 │   │                     (splineThroughLengths), one slot per side, no stops, a `meets` named by kind (splineThroughMeets); `material` on both slots or
 │   │                     neither, a catalog id (SPLINE_MATERIAL_UNKNOWN); storage-target agreement
 │   │                     at 1e-9, C14, the link post-condition, then the recogniser ASSERTION; those three and the write are the shared oneTargetPerGroup,
-│   │                     outsideDefinition, linkSplit, writePlanned, which keyPlan reuses), applySplines (writePlanned: writeBackParts, keepWorld); splines.plan /
-│   │                     .joints tests, store.splines.test.ts
+│   │                     outsideDefinition, linkSplit, writePlanned, which keyPlan reuses), applySplines (writePlanned: writeBackParts, keepWorld). The steps
+│   │                     Biscuit the miters shares are FACTORED, never copied (biscuits §8.3): findCorners (with the planner's SlotCornerWords), depthLimit,
+│   │                     stopNeed / regionNeed over a list of SlotPoints from the slot's end (a spline's prism corners, `boxEnd`; a biscuit's judged lens),
+│   │                     cutStops / autoStopNeed (step 4's stops), confirmSlots (step 5: the decider, the planner's fault words) and finishSlotPlan (steps
+│   │                     6–8, the assertion against the planner's recogniser); splines.plan / .joints / .refactor (splinePlan's output pinned across the
+│   │                     factoring) tests, store.splines.test.ts
 │   ├── splineText.ts     THE splined-miter words (→ units): slotFaultSentence (the edit refusal), miterSlotLine(b, s, units, bandTypes) (the bench line:
 │   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), miterSlotPropertiesLine (Properties' Miter slots list: a through slot `Through slot <kerf>, <depth> deep`, a picked material named, `— check:` as miterSlotLine), slotFaultNote
 │   │                     (the checks' `slot-fault`, `slot k of n` on a many-slot end, fu 779), the planner's refusals and success notes (splinedThroughNote), the panel's labels, the Splines
@@ -528,6 +542,28 @@ src/
 │   │                     dowelOutsideDefinition, dowelFault by kind), the success note (dowelDone), the panel's heading, button and field labels
 │   ├── dowelledMiterFixtures.ts TEST-ONLY (never import it from a module): frameMiterPart / caseMiterPart (a mitered part of either corner kind), squareToMiterRow
 │   │                     (the independent oracle of dowelRowAt, DM-R1), and the cases of the square-bore identity snapshot (cutEntrySquare.snapshot.json, G4)
+│   ├── biscuits.ts       Biscuit the miters (biscuits §8, invs 41, 45, 46, 68), numbers only (no → units edge): BiscuitFields, autoBiscuitCount
+│   │                     (round(run / 4"), 1..8, reduced until the PLANNED gap run/N − long ≥ 1/4", 6 mm: ruling R11), biscuitPlan (THE planner, pure:
+│   │                     Count; splines.ts findCorners with biscuit words; already biscuited / splined / keyed / dowelled, in that order; ONE size per
+│   │                     action, the largest that fits EVERY corner (R10); across: centred, or the least slide (depthLimit's wall, the mouth one wall
+│   │                     inside the edge) rounded as the distance FROM THE EDGE IT SLIDES TOWARD to the nearest step keeping both walls, else the step the other way (R9, R13: one fence setting, never a's
+│   │                     stored frame); Auto stops over the JUDGED lens's vertices (biscuitLens, cutStops, autoStopNeed); stations rounded once in a's
+│   │                     stored frame (KM-R6); confirmSlots, finishSlotPlan against biscuitJoints; the hardware type reused when one is marked with the
+│   │                     size, else `#<size> biscuits` pack 100 through uniqueName), applyBiscuits (writePlanned plus the new type: one document, one
+│   │                     undo); biscuits.plan.test.ts, store.biscuits.test.ts. Its sentences are biscuitText.ts' (which also gives Spline, Key and Dowel
+│   │                     the miters their `already biscuited` refusal, checked before their slot test)
+│   ├── biscuitFixtures.ts TEST-ONLY (never import it from a module): `biscuitFrame(size)`, the four-corner frame with a centred fault-free biscuit slot per end (hardware.biscuits.test.ts, MaterialsDialog.test.tsx).
+│   ├── biscuitModel.ts   THE biscuit size table (biscuits spec §1; imports only types, so miterSlots.ts and document.ts read it without a cycle): BISCUIT_SIZES (largest first),
+│   │                     BLADE_RADIUS (50 mm, inches), biscuitSpec(size) (L, W, T, depth, and `long` = the 100 mm blade's chord at that depth; inches), isBiscuitSlot (THE predicate:
+│   │                     `biscuit` present), biscuitArcRadius (derived, never stored); biscuitModel.test.ts
+│   ├── biscuitText.ts    THE biscuit words (inv 19; copy draft, fu 831; takes the → units edge for biscuitSlotRow's station and a SLID slot's fence setting, ruling R16): biscuitSlotNoun, BISCUIT_FAULT_PHRASE /
+│   │                     biscuitSlotFaultSentence (the edit refusal), biscuitSlotKeyText (the Plans key), biscuitSlotNote (the diagram's note) / biscuitSlotCutLine (the cut list's line; each, and biscuitSlotRow, adds a SLID slot's fence setting `<d> from the thickness <min|max> side` from miterSlots.ts' biscuitFence, nothing for a centred slot: ruling R16),
+│   │                     slotKindWord (`splined` / `biscuited` / mixed, the joinery, Refine and Stretch words), BISCUIT_JOINTS_HOLDER / BISCUIT_TYPE_NOTE / biscuitTypeName (hardware),
+│   │                     the planner's refusals (biscuitLeaning … biscuitLinkSplit, biscuitCutInTheWay) and the both-ways pair (biscuitAlready, and the splineAlready… / keyAlready… /
+│   │                     dowelAlready… aliases Spline, Key and Dowel the miters use), biscuitedNote, the panel's labels, biscuitSlotRow (Properties' read-only row, naming its end,
+│   │                     BI-R15). Never imports splineText.ts (a cycle: splineText reads these)
+│   ├── checkedText.ts    the two bench-line builders every slot/hole/tenon line shares, importing nothing (biscuits Task 9): endWord, `checked` (the ` — check: <first> (and N more)`
+│   │                     suffix); holeText.endWord and rectTenonText.checked re-export them
 │   ├── splineFixtures.ts TEST-ONLY (never import it from a module): stile / rail / frameParts (a 4-part 45° frame), boxParts (a case-mitered box),
 │   │                     rabbetedFrameParts (the frame rabbeted at the inside, or outside, back edge: SM-R14), scarf (a collinear splice), sleeveParts
 │   │                     (a standing case sleeve)
@@ -605,6 +641,8 @@ src/
 │   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
 │   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
 │   ├── holeDrawing.ts    miterSlotDrawingSegments (inv 68: per slot its mouth outline, wall edges and floor, tagged by slot id; a clean slot visibleOnly its mouth,
+│   │                     BISCUIT slots (biscuits spec §5): after the mouth, the two DRAWN arcs (`miterSlotLines`' walls) through `arcOutline` (a chain whose plane is edge-on to the view is ONE
+│   │                     segment; a faulted biscuit draws its edge-on segments as other faulted lines do); drawing.ts tags the segments `biscuit`
 │   │                     a faulted one clipped to the stock; drawView's only source of slot lines: holeDrawingSegments stays the holes' alone); miterKeyDrawingSegments (inv 69: per kerf its miterKeyLineSet, tagged by kerf id; visibleOnly the edges on the outside face; drawView keys them `featureTag(id, 'key', …)`); mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
 │   │                     visibleOnly a clean mortise's mouth only; the band types passed; a stepped mortise's step lines, a run-out step drawn to its trim via `mortiseDrawState`) and
 │   │                     holeDrawingSegments: one part's hole lines for the Plans sheet (inv 50), world space — every rim as a
@@ -771,7 +809,7 @@ src/
 │   ├── hardware.ts       THE hardware arithmetic (inv 55; no `units`): hardwareTotals (a part per placement, an assembly per placement of
 │   │                     its definition, the project once; hidden parts count; where-used lines per STORED holder), hardwareUsedBy, holderHardware
 │   │                     (STORED arrays, never resolveBoard's copy: live bug c9d5c08), holderPlacements; `linkedCount` (per hole × the row's `count`, computed
-│   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); `holderEach` (one holder's per-type each-copy total, typed + linked: Properties' per-copy note); memoised and deep-frozen (a WeakMap per document: PlansSheet and CutList call it directly, no `useMemo`); a link whose row is not on the holder adds nothing and prints no line (fu 671; unreachable past load and `edit()`)
+│   │                     HERE ONLY, inv 55's PROHIBITION) and `fromHoles` (the where-used text's ` (N from holes)`); `holderEach` (one holder's per-type each-copy total, typed + linked: Properties' per-copy note); memoised and deep-frozen (a WeakMap per document: PlansSheet and CutList call it directly, no `useMemo`); a link whose row is not on the holder adds nothing and prints no line (fu 671; unreachable past load and `edit()`); a type marked `biscuit` adds ONE derived line `Biscuit joints` (`each` = the biscuit joints' PAIRS of its size over `flatDocument`, `times` 1, after its stored lines; hidden parts and every copy count), `hardwareUsedBy` +1 while that count is > 0; with NO marked type neither `flatDocument` nor `biscuitJoints` is called (pinned), and the count is read now, never stored (biscuits spec §7)
 │   ├── outline.ts        unionOutline + SECTION_EPS, moved from section.ts (re-exported there): the caps' and
 │   │                     curvedEdges' boundary of coplanar convex pieces
 │   ├── angleWorld.ts     WorldMiter/WorldBevel/WorldChamfer: design miters, bevels, chamfers in world words; angleCutsFor (design →
@@ -963,6 +1001,7 @@ src/
 │   │                     `stands` built for tenons OR curves (B3), checkedLevelFaces skips a `curve`-tagged face (B5); 'curve-fault' ViolationKind;
 │   │                     designCheck.curves.test.ts (the Shaker table pinned before curves joined), designCheckPerf.test.ts (the hall table, 40 ms)
 │   ├── featureKeys.ts    THE feature keys (feature callouts spec §3): partFeatures (identity, owned segment tags, key line; an optional 4th argument `relationOf(tenonId)` appends a seated through tenon's `, flush | proud x | x short of the far face` to its tenon key line, supplied by the Plans sheet through `planRelations` — a mortise's
+│   │                     a BISCUIT slot keys the kind `'biscuit'` (`Biscuit slot #<size>`, biscuitText's biscuitSlotKeyText) beside `'slot'`, same place in the list, gated on presence
 │   │                     `featureTag(id, 'mortise', m.id)` through mortiseText, judged with the band types (inv 67);
 │   │                     a miter slot keys `featureTag(id, 'slot', s.id)` through splineText's miterSlotKeyText (`Spline slot <long> × <kerf>, <depth>
 │   │                     deep`, no end words), off the STORED part, trueNormal its miter face's (splined miters §5; the callouts' `Spline` tag deferred);
@@ -1169,7 +1208,7 @@ src/
 │                     (THE pure band rows: newBandRow, fromDraft, bandRowRefusal — an ADDED fault judged against the STORED band
 │                     types, a name clash refused only when typed —, planBandTypes, rebaseBandRows; kind from `+ Add band type ▾`,
 │                     never a select, P3; delete refused while used, `Used by N parts` in world parts); its Hardware section on hardwareTypesDraft.ts (THE pure
-│                     hardware rows/refusals: name, clash, pack size, price; delete refused while used, `Used by N — remove it from them first.`); CutList's Buying section
+│                     hardware rows/refusals: name, clash, pack size, price; delete refused while used, `Used by N — remove it from them first.`); CutList's Buying section A type marked `biscuit` (inv 55) shows the note `Counted from the biscuit joints` in MaterialsDialog (BI-R8: the plan named Hardware.tsx); `fromDraft` carries the marker through a kept row and `sameHardwareType` compares it (each tested).
 │                     AngleCuts (the Angles section: "+ Add ▾" — Taper, Miter, Miter both ends, Bevel, Chamfer —
 │                     and one row per kind; joints on featured parts: `updateAngleCut`'s refusal reaches the row alert, a typed field's own
 │                     error keeping its text), AngleField (DimensionField with a degree parse/format; max floored to 0.1°; `min0`, a mixed
@@ -1245,6 +1284,11 @@ src/
                      its EditLock; renders nothing without a mitered corner (`dowelCorners`), a refusal shown with the button disabled; `N mitered corners`,
                      Count, Diameter, Depth (each blank for Auto, AutoField from SplineMiters); the store's `dowelMiters` refusal verbatim as the alert, the
                      success note `Dowelled N corners, M dowels each, <d> × <2·depth>`; any field change clears the notes); DowelMiters.test.tsx
+                     BiscuitMiters (biscuits §8.1, invs 55, 68): BiscuitMiters (in the multi-selection panel below Dowel the miters, gated on two or more parts, inside its EditLock;
+                     renders nothing without a mitered corner; a `biscuitCorners` refusal shows its sentence with the button disabled): Size (Auto, #0, #10, #20; AutoField from
+                     SplineMiters) and Count (blank for Auto, 1 to 8); the store's `biscuitMiters` refusal verbatim as the alert; success note `Biscuited N corners, M biscuits each`
+                     (no `M` when Auto gave the corners different counts); any field change clears the notes; BiscuitMiters.test.tsx. Properties' Miter slots list shows a biscuit slot
+                     as a read-only row with Remove (biscuitSlotRow).
 │                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);
 │                     Apron (aprons §4, inv 66): ApronSection (in the multi-selection panel beside Stretcher, the same gate, inside its EditLock: Top,
 │                     Width, Thickness, Dowels — CountField, 1 to 8 —, Dowel diameter, Depth in leg, Depth in apron, `Add apron` disabled while a
@@ -1299,7 +1343,7 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   `viewport/TapeTool.tsx` (`parseLength`, for the live preview), `viewport/PlacedDims.tsx` and `viewport/LiveDims.tsx` (`formatLength`, their labels), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
   fu 355; its model `message` stays decimal inches), `sectionView.ts` (the section's heading), `dovetailBench.ts` (the bench
   drawings' strings, `formatLengthBare`), and the copy homes `bandText.ts`, `tenonText.ts`, `rectTenonText.ts`, `stretcherText.ts`, `apronText.ts`, `boxJointText.ts`,
-  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts` and `splineText.ts` (splined miters: every slot and spline string), and `labels.ts` (part labels' strings) (`banding.ts` and
+  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts`, `splineText.ts` (splined miters: every slot and spline string) and `biscuitText.ts` (the Properties row's station and a slid slot's fence setting, ruling R16), and `labels.ts` (part labels' strings) (`banding.ts` and
   `roundTenons.ts`, `rectTenons.ts`, `mortises.ts`, `miterSlots.ts`, `miterSlotFaults.ts` and `splines.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
   `quantity.ts`'), and `jointClear.ts` and `jointOverlap.ts` (`jointClear.ts`' `CLEAR_WORDS` and `jointOverlap.ts`' notes name a
@@ -1315,7 +1359,7 @@ Files with an entry below (moved from `CLAUDE.md` 2026-11-01; add a file's name 
 **Test-only modules** (never import one from a module: it re-registers its suite): `treeFixtures.ts`, `dowelledMiterFixtures.ts`, `turnFixtures.ts`, `curveFixtures.ts`,
 `sweepFixtures.ts`, `meshCases.ts`, `shakerTableFixture.ts`, `stoolFixture.ts`, `holesSquareCases.ts` (with `holesSquare.snapshot.json`),
 `dovetailFixtures.ts`, `stretchFixtures.ts`, `camBoltFixtures.ts`, `camJointFixtures.ts` (moved here from `CLAUDE.md` 2026-10-31), `hallTableFixture.ts` (AI curves), `jointCalloutFixtures.ts` (joint callouts), `boxJointsUnevenFixtures.ts` (uneven corners),
-`featuredJointFixtures.ts` (joints on featured parts), `apronTenonsFixture.ts` (mortise-and-tenon aprons), `splineFixtures.ts` (splined miters).
+`featuredJointFixtures.ts` (joints on featured parts), `apronTenonsFixture.ts` (mortise-and-tenon aprons), `splineFixtures.ts` (splined miters), `biscuitFixtures.ts` (biscuited frame).
 
 Moved from `CLAUDE.md` on 2026-10-26, verbatim except that its pointers to this file now read "the tree" (the
 annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invariants are in `docs/invariants.md`).

@@ -4,6 +4,8 @@ import { hasMiterKeys, keyEdge, keyPlanes, keyPrism, keyVolume, miterKeysOf, mir
 import { miterKeyFaults } from './miterKeyFaults';
 import { convexPiece, type ConvexPiece } from './hulls';
 import { miterSlotsOf, slotFace } from './miterSlots';
+import { isBiscuitSlot } from './biscuitModel';
+import { keyAlreadyBiscuited } from './biscuitText';
 import {
   ceilToGrid, clampRange, CLEAR, cornerCandidates, linkSplit, oneTargetPerGroup, outsideDefinition, writePlanned, type CornerWords,
 } from './splines';
@@ -371,7 +373,7 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  *    catalog (`catalogOf`);
  * 2. the corners (`findKeyCorners`: a leaning part, a compound or offset miter, ratios that differ, a collinear scarf, an end in
  *    two corners), none at all;
- * 3. an end already keyed, or already splined (C8);
+ * 3. an end already keyed, biscuited (biscuits spec §8.3) or splined (C8), or dowelled;
  * 4. per corner, the values (§7.2, C4, C5, C13), `L` its edge run: Count (Auto `floor(L / 1.5")`, 38 mm, clamped to 1..8);
  *    kerf (Auto 1/8", 3 mm); `L < 2N·kerf` refuses (C13); key i's near face at `L·(2i+1)/(2N) − kerf/2` from the run's start,
  *    rounded to the NEAREST grid step ONCE in the corner's frame (`a`'s STORED line), then mapped into each side's own line
@@ -394,6 +396,8 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
   if (found.length === 0) return KEY_NO_CORNER;
   for (const c of found) for (const s of c.sides) {
     if (miterKeysOf(s.b).some((x) => x.end === s.end)) return keyAlready(s.b.name, s.end);
+    // Biscuits spec §8.3 (both ways): biscuit slots say so, before the slot test would call them splined.
+    if (miterSlotsOf(s.b).some((x) => x.end === s.end && isBiscuitSlot(x))) return keyAlreadyBiscuited(s.b.name, s.end);
     if (miterSlotsOf(s.b).some((x) => x.end === s.end)) return keyAlreadySplined(s.b.name, s.end);
     // Dowelled miters §9 (C8 both ways): an end with an entering bore refuses.
     if (hasEnteringBore(s.b, s.end)) return keyAlreadyDowelled(s.b.name, s.end);

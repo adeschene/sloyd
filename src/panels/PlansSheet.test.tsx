@@ -20,6 +20,7 @@ import { createBoard as mkBoard } from '../document/document';
 import { planRelations } from '../document/mortiseJoints';
 import { frameParts, FRAME } from '../document/splineFixtures';
 import { applyKeys, keyPlan } from '../document/keyedMiters';
+import { biscuitFrame } from '../document/biscuitFixtures';
 
 beforeEach(() => useStore.getState().replaceDocument(createDocument('Test')));
 
@@ -662,5 +663,16 @@ describe('the Plans key: a through tenon\'s relation words (through-tenons spec 
     const notes = [...container.querySelectorAll('.plans-notes li')].map((li) => li.textContent!);
     expect(notes.some((n) => /^Not lettered \(no room\): /.test(n))).toBe(true);
     expect(notes.some((n) => n.startsWith('Not keyed'))).toBe(false);
+  });
+});
+
+describe('PlansSheet Hardware table: derived biscuits (biscuits spec §7, §9)', () => {
+  it('a biscuited frame with a #10 type lists `#10 biscuits`, 4, used by `Biscuit joints: 4`', () => {
+    const doc = { ...createDocument('Frame'), boards: biscuitFrame('10'), hardwareTypes: [{ id: 'b10', name: '#10 biscuits', packSize: 100, pricePerPack: 12, biscuit: '10' as const }] };
+    act(() => useStore.getState().replaceDocument(doc));
+    render(<PlansSheet onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Hardware' });
+    const rows = within(section).getAllByRole('row').slice(1).map((r) => Array.from(r.querySelectorAll('td')).map((c) => c.textContent));
+    expect(rows).toEqual([['#10 biscuits', '4', 'Biscuit joints: 4']]);
   });
 });

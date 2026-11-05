@@ -1,9 +1,11 @@
 import type { BandType, Board, MiterSlot } from './types';
-import { isThroughSlot, miterSlotsOf, stoppedRun, type MiterSlotFault } from './miterSlots';
+import { biscuitFence, isThroughSlot, miterSlotsOf, stoppedRun, type BiscuitFence, type MiterSlotFault } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { endWord } from './holeText';
 import { checked } from './rectTenonText';
 import { ceilToTick, formatLength, type Units } from '../units/length';
+import { isBiscuitSlot } from './biscuitModel';
+import { BISCUIT_FAULT_PHRASE, biscuitSlotCutLine, biscuitSlotFaultSentence, biscuitSlotNote, biscuitSlotNoun } from './biscuitText';
 
 /**
  * The words for splined miters (splined miters spec §4, §7): THE one home (invariant 19) of the slot's fault copy and, later,
@@ -11,8 +13,11 @@ import { ceilToTick, formatLength, type Units } from '../units/length';
  * goes through `units/length.ts` with the document's units (inv 52). Copy draft, copy review owed.
  */
 
-/** A slot fault an edit would ADD (`addedMiterSlotFaults`), as the refusal: `name` is the slotted part's display name. */
-export function slotFaultSentence(name: string, f: MiterSlotFault): string {
+/** A slot fault an edit would ADD (`addedMiterSlotFaults`), as the refusal: `name` is the slotted part's display name. A BISCUIT
+ *  slot (`s` given and carrying `biscuit`, biscuits spec §3.3) reads `biscuitText.ts`' words; without `s`, or for a spline slot,
+ *  the sentence is chunk 1's, byte for byte. */
+export function slotFaultSentence(name: string, f: MiterSlotFault, s?: Pick<MiterSlot, 'biscuit'>): string {
+  if (s && isBiscuitSlot(s)) return biscuitSlotFaultSentence(name, f);
   switch (f) {
     case 'size': return `${name}'s spline slot needs a length, a kerf and a depth more than zero.`;
     case 'no-miter': return `This would leave ${name}'s spline slot without its end miter — remove the slot first.`;
@@ -37,11 +42,32 @@ const FAULT_PHRASE: Record<MiterSlotFault, string> = {
  *  types) is NOTED as `mortiseLine` notes one: ` — check: <phrase>` (fu 787); a fault-free slot's line is unchanged. */
 export function miterSlotLine(b: Board, s: MiterSlot, units: Units, bandTypes?: readonly BandType[]): string {
   const f = (n: number) => formatLength(n, units);
+  // A biscuit slot (biscuits spec §9): `biscuitText.ts`' note, the ONE builder (its ` — check:` is the shared `checked`).
+  if (isBiscuitSlot(s)) return biscuitSlotNote(s.biscuit!, s.end, miterSlotFaults(b, s, bandTypes), biscuitFence(b, s), units);
   // A through slot (through splines spec §6): no run; the end named as a stopped slot's is (copy review fu 789 B).
   const base = isThroughSlot(s)
     ? `Through spline slot ${f(s.short)}, ${f(s.depth)} deep, in the miter at the length ${s.end} ${endWord('length')}`
     : `Spline slot ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep, in the miter at the length ${s.end} ${endWord('length')}`;
   return checked(base, miterSlotFaults(b, s, bandTypes).map((x) => FAULT_PHRASE[x]));
+}
+
+/** A part's miter slots as the cut list's setup lines (biscuits spec §9): a spline slot one line each (`miterSlotLine`); biscuit slots
+ *  grouped by size, end, fence setting (ruling R16: `biscuitFence`, compared EXACTLY, inv 18: slots at different insets never share
+ *  a line) and kept faults (`1 #10 biscuit slot in the miter at the length min end`), at the first one's place. */
+export function miterSlotCutLines(b: Board, slots: readonly MiterSlot[], units: Units, bandTypes?: readonly BandType[]): string[] {
+  const out: string[] = [];
+  const groups = new Map<string, { n: number; i: number; size: NonNullable<MiterSlot['biscuit']>; end: MiterSlot['end']; faults: MiterSlotFault[]; fence: BiscuitFence | null }>();
+  for (const s of slots) {
+    if (!isBiscuitSlot(s)) { out.push(miterSlotLine(b, s, units, bandTypes)); continue; }
+    const faults = miterSlotFaults(b, s, bandTypes);
+    const fence = biscuitFence(b, s);
+    const k = `${s.biscuit}|${s.end}|${fence === null ? '' : `${fence.from}:${fence.d}`}|${faults.join(',')}`;
+    const g = groups.get(k);
+    if (g) g.n++;
+    else { groups.set(k, { n: 1, i: out.length, size: s.biscuit!, end: s.end, faults, fence }); out.push(''); }
+  }
+  for (const g of groups.values()) out[g.i] = biscuitSlotCutLine(g.n, g.size, g.end, g.faults, g.fence, units);
+  return out;
 }
 
 /** One slot as the single-part Properties list reads it (through splines spec §6): `miterSlotLine` (its `— check:` too), so a
@@ -58,12 +84,16 @@ export function miterSlotPropertiesLine(b: Board, s: MiterSlot, units: Units, ba
 /** A KEPT slot fault as the checks list it (`slot-fault`, spec §9: one per slot and fault kind, as `hole-fault`), the slot named
  *  by its end and, when that end has more than one slot, its place among them in stored order (fu 779: `problemKey` keys a
  *  slot-fault by message, so two slots at one end faulted alike must not read the same): `<name>'s spline slot[ <k> of <n>]
- *  in the miter at the length <end> end <phrase>.` `b` is the part the slot is stored on. No length is printed. */
-export function slotFaultNote(name: string, b: Pick<Board, 'miterSlots'>, s: Pick<MiterSlot, 'id' | 'end' | 'through'>, f: MiterSlotFault): string {
+ *  in the miter at the length <end> end <phrase>.` `b` is the part the slot is stored on. No length is printed. A BISCUIT slot
+ *  (biscuits spec §3.3, §9) is named `#<size> biscuit slot` with `biscuitText.ts`' phrase; every other slot's note is unchanged. */
+export function slotFaultNote(name: string, b: Pick<Board, 'miterSlots'>, s: Pick<MiterSlot, 'id' | 'end' | 'through' | 'biscuit'>, f: MiterSlotFault): string {
   const atEnd = miterSlotsOf(b).filter((o) => o.end === s.end);
   const k = atEnd.findIndex((o) => o.id === s.id);
   const which = atEnd.length > 1 && k >= 0 ? ` ${k + 1} of ${atEnd.length}` : '';
-  return `${name}'s ${isThroughSlot(s) ? 'through spline slot' : 'spline slot'}${which} in the miter at the length ${s.end} ${endWord('length')} ${FAULT_PHRASE[f]}.`;
+  const biscuit = isBiscuitSlot(s);
+  const noun = biscuit ? biscuitSlotNoun(s.biscuit!) : isThroughSlot(s) ? 'through spline slot' : 'spline slot';
+  const phrase = biscuit ? BISCUIT_FAULT_PHRASE[f] : FAULT_PHRASE[f];
+  return `${name}'s ${noun}${which} in the miter at the length ${s.end} ${endWord('length')} ${phrase}.`;
 }
 
 /*

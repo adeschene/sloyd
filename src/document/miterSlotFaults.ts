@@ -10,7 +10,8 @@ import { fingerJointZones } from './boxJoints';
 import { tenonsOf, tenonZone } from './roundTenons';
 import { rectTenonsOf } from './rectTenons';
 import { mortiseHulls } from './mortises';
-import { isThroughSlot, miterSlotsOf, slotFace, slotHull, slotMiter, slotPrism, stoppedRun, type MiterSlotFault } from './miterSlots';
+import { biscuitLens, isThroughSlot, miterSlotsOf, slotFace, slotHull, slotMiter, slotPrism, stoppedRun, type MiterSlotFault } from './miterSlots';
+import { biscuitSpec, isBiscuitSlot } from './biscuitModel';
 import { hasMiterKeys, keyHull, miterKeysOf } from './miterKeys';
 
 /*
@@ -105,6 +106,18 @@ function mouthAreaLeft(pieces: readonly ConvexPiece[], f: { u: V3; v: V3; n: V3 
   return area;
 }
 
+/** The tolerance of a biscuit's fit in its slot (biscuits spec §3.3: `long ≥ L`, `depth ≥ W/2`, `short ≥ T`, `depth < long/2`,
+ *  each to 1e-9), so the planner's own numbers (`short` is `T` exactly) never fault. */
+const BISCUIT_FIT = 1e-9;
+
+/** Whether a biscuit slot's numbers fail to take its biscuit, or its arc is not minor (biscuits spec §3.3's `size` clauses):
+ *  `long < L`, `depth < W/2`, `short < T`, or `depth ≥ long/2` (a half circle or more), each to `BISCUIT_FIT`. A non-finite
+ *  number compares false here; the stopped slot's clauses fault it. */
+function biscuitMisfits(s: MiterSlot, long: number): boolean {
+  const k = biscuitSpec(s.biscuit!);
+  return long < k.L - BISCUIT_FIT || s.depth < k.W / 2 - BISCUIT_FIT || s.short < k.T - BISCUIT_FIT || s.depth >= long / 2 - BISCUIT_FIT;
+}
+
 /**
  * THE miter slot fault decider (spec §4), CONSERVATIVE (may over-report, never under-report), never sampled; faults in the
  * order `size`, `no-miter`, `off-face`, `breaks-out`, `meets`. `s` is judged on `b` (stored there or not; the OTHER slots are
@@ -127,6 +140,16 @@ function mouthAreaLeft(pieces: readonly ConvexPiece[], f: { u: V3; v: V3; n: V3 
  * exemption (`floorBreaksBox`); `meets` waives rectangular cut regions (the kerf opens into a rabbet) but is a fault when they
  * leave no mouth in wood (`mouthAreaLeft` of `throughSlotPieces` at most `HOLE_EPS · (U + short)`; a slot with a `size` fault is
  * not judged so, its prism being empty or meaningless).
+ * A BISCUIT slot (biscuits spec §3.3; gated on `biscuit`, as the through branch is on `through`, so every other slot is judged
+ * byte for byte as before) is judged by the stopped slot's rules, in the same order, with its corners read off the JUDGED lens
+ * (`biscuitLens(b, s, 'judged')`: circumscribed, so it CONTAINS the true arc and never under-reports) instead of the box: `size`
+ * adds the biscuit's fit and the minor-arc rule (`biscuitMisfits`); `no-miter` and `off-face` read the mouth (the same);
+ * `breaks-out` tests every judged vertex as a corner AND as a FLOOR vertex for `floorBreaksBox`, the four mouth corners included
+ * (ruling R5: they are the arc's ends, so a chord end ON a box face is zero skin, SM-R3's verdict), with `through` false (no
+ * exemption is reachable); `meets` uses `slotHull` (the judged lens) and
+ * the judged vertices' box. No rule is widened: the lens is a tighter CONTAINING shape for the same rules. A `size`-faulted
+ * biscuit slot is judged on, as every stopped slot is: a major arc's lens reaches past the chord's ends (outside `slotPrism`'s
+ * box) and still contains the true segment, so its `breaks-out` and `meets` over-report at worst.
  */
 export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly BandType[]): MiterSlotFault[] {
   const out: MiterSlotFault[] = [];
@@ -135,7 +158,9 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
   const through = isThroughSlot(s);
   // A through slot stores no run (its u run is the face by construction); a stopped slot's is judged as chunk 1's.
   const run = through ? null : stoppedRun(s);
-  if ((run && (!positive(run.long) || !nonNegative(run.station))) || !positive(s.short) || !positive(s.depth) || !nonNegative(s.inset)) out.push('size');
+  const biscuit = isBiscuitSlot(s);
+  if ((run && (!positive(run.long) || !nonNegative(run.station))) || !positive(s.short) || !positive(s.depth) || !nonNegative(s.inset)
+    || (biscuit && run !== null && biscuitMisfits(s, run.long))) out.push('size');
   if (!finiteSlot(s)) return out;
   const miter = slotMiter(b, s.end);
   const face = slotFace(b, s.end);
@@ -156,9 +181,13 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
     || others.some((q) => prism.mouth.some((p) => below(p, q)));
   if (offFace) out.push('off-face');
 
-  const corners = [...prism.mouth, ...prism.floor];
+  // A biscuit slot's corners are its judged lens's vertices, and EVERY one is a floor vertex (ruling R5): its mouth corners are
+  // the arc's ends, so a chord end ON a box face is zero skin (SM-R3's verdict, as the box's floor corner there).
+  const lens = biscuit ? biscuitLens(b, s, 'judged') : null;
+  const corners = lens ? [...lens.near, ...lens.far] : [...prism.mouth, ...prism.floor];
+  const floor = lens ? corners : prism.floor;
   const outside = (p: V3) => DIMENSION_ORDER.some((d, i) => p[i]! < -EPS || p[i]! > b[d] + EPS);
-  const breaks = corners.some(outside) || prism.floor.some((p) => floorBreaksBox(b, p, through))
+  const breaks = corners.some(outside) || floor.some((p) => floorBreaksBox(b, p, through && !lens))
     || others.some((q) => corners.some((p) => below(p, q)))
     || own.some((q) => corners.some((p) => below(p, q)));
   if (breaks) out.push('breaks-out');

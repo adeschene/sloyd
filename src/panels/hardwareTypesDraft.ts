@@ -50,7 +50,8 @@ function fromDraft(r: HardwareRow): HardwareType | null {
   const name = cleanName(r.draft.name.trim());
   const packSize = packOf(r.draft.packSize), pricePerPack = priceOf(r.draft.pricePerPack);
   if (!name || packSize === undefined || pricePerPack === undefined) return null;
-  return { id: r.id, name, packSize, pricePerPack };
+  // The biscuit marker is never shown or edited (biscuits spec §7): a kept row carries its original's, or Save would strip it.
+  return { id: r.id, name, packSize, pricePerPack, ...(r.original?.biscuit !== undefined ? { biscuit: r.original.biscuit } : {}) };
 }
 
 /** Keyed AFTER `cleanName` (the loader renames `›` to `>`, so `A›B` and `A>B` are one name). */

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { splineRefusal } from '../generate/joints/tapers';
+import { splinedText } from './stretchText';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
 import type { Board, Mortise, RectTenon, SloydDocument, StoredBoard } from './types';
 import { applyBoxJoints, boxJointPlan, fingerSets } from './boxJoints';
@@ -438,5 +440,39 @@ describe('Refine keeps a keyed part and its assembly whole (keyed miters spec §
     const b = { ...rail(), miterSlots: [{ id: 's1', end: 'min' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25 }] };
     const doc = migrateDocument({ ...createDocument('T'), boards: [b] });
     expect(keptWhy(doc, keptParts(doc))).toEqual(['splined miters, keyed miters']);
+  });
+});
+
+describe('Refine keeps a biscuited part by its own words (biscuits spec §9)', () => {
+  const slot = (biscuit?: '10') => ({ id: 's1', end: 'max' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25, ...(biscuit ? { biscuit } : {}) });
+  const rail = (slots: ReturnType<typeof slot>[]): Board => ({ ...createBoard({ id: 'sr', name: 'Rail', posture: 'on-edge', length: 12, width: 3, thickness: 0.75, position: [0, 0, 0] }), miterSlots: slots });
+  const docOf = (...slots: ReturnType<typeof slot>[]) => migrateDocument({ ...createDocument('T'), boards: [rail(slots)] });
+  it('every slot a biscuit slot: `biscuited miters` at all four sites', () => {
+    const doc = docOf(slot('10'));
+    expect(keptWhy(doc, keptParts(doc))).toEqual(['biscuited miters']);
+    const lines = keptNote(doc)!.split('\n');
+    expect(lines[0]).toBe(`These parts lean, have angled holes or have biscuited miters${HEADER_TAIL}`);
+    expect(lines[1]).toMatch(/^"Rail" has biscuited miters and is kept as is: /);
+  });
+  it('mixed: both kinds named', () => {
+    const doc = docOf(slot(), { ...slot('10'), id: 's2' });
+    expect(keptWhy(doc, keptParts(doc))).toEqual(['splined and biscuited miters']);
+    expect(keptNote(doc)!.split('\n')[1]).toMatch(/^"Rail" has splined and biscuited miters and is kept as is: /);
+    expect(keptNote(doc)!.split('\n')[0]).toBe(`These parts lean, have angled holes, have splined miters or have biscuited miters${HEADER_TAIL}`);
+  });
+  it('a biscuited assembly: `biscuited miters`', () => {
+    const def = { id: 'd', boards: [rail([slot('10')])], instances: [], hardware: [] };
+    const doc = migrateDocument({ ...createDocument('T'), definitions: [def], instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [0, 0, 0] as [number, number, number], rotation: 0 as const }] });
+    expect(definitionKind(doc, def)).toBe('biscuited miters');
+    expect(keptNote(doc)!.split('\n')[1]).toMatch(/^"Frame" is an assembly with biscuited miters and is kept as is: /);
+  });
+  it('the joinery refusal and Stretch say biscuited; a splined part\'s words are unchanged', () => {
+    const flat = (d: ReturnType<typeof docOf>) => flatDocument(d);
+    expect(splineRefusal('joinery', flat(docOf(slot('10'))))).toBe("Add joinery can't join a part with a biscuited miter yet: Rail.");
+    expect(splineRefusal('refine', flat(docOf(slot('10'))))).toBe("Refine can't keep joints with a part with a biscuited miter yet: Rail.");
+    expect(splineRefusal('repair', flat(docOf(slot(), { ...slot('10'), id: 's2' })))).toBe("Repair can't join a part with a splined and biscuited miter yet: Rail.");
+    expect(splineRefusal('joinery', flat(docOf(slot())))).toBe("Add joinery can't join a part with a splined miter yet: Rail.");
+    expect(splinedText('Rail')).toBe("Rail has splined miters, so it can't be stretched — move the line off it.");
+    expect(splinedText('Rail', 'biscuited')).toBe("Rail has biscuited miters, so it can't be stretched — move the line off it.");
   });
 });

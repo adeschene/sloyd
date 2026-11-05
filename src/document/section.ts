@@ -6,7 +6,7 @@ import { partBounds } from './worldBounds';
 import { clipConvex, geometryKey, partGeometry, BODY_EPS, type BodyFace } from './bodies';
 import { HOLE_EPS, type Hole, holePieces, holePrism, holeRegion, holeRing, minusPrism, ringInside, tiltedHole } from './holes';
 import { mortisePrism, shapeRegion, stepPrism } from './mortises';
-import { miterSlotsOf, miterSlotSignature, slotPlanes, slotPrism } from './miterSlots';
+import { miterSlotsOf, miterSlotSignature, slotVoid } from './miterSlots';
 import { keyPlanes, keyPrism, miterKeysOf, miterKeySignature } from './miterKeys';
 import { SECTION_EPS, unionOutline } from './outline';
 
@@ -215,12 +215,12 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
   // A mortise the plane meets (apron tenons spec §5.2): the pieces' own union decides the outline, as a tilted bore's.
   if (rings && mortises.some((m) => { const [lo, hi] = shapeRegion(m)[DIMENSION_ORDER[li]!]; return u >= lo - 1e-6 && u <= hi + 1e-6; })) rings = null;
   // A miter slot (splined miters spec §5): its prism's corners bound it; the plane reaching that box leaves the outline to the
-  // pieces' own union, as a mortise's. A slot-free part has none.
+  // pieces' own union, as a mortise's. A BISCUIT slot is cut out and bounded by its DRAWN lens (`slotVoid`, biscuits spec §3.1).
+  // A slot-free part has none.
   const slots = miterSlotsOf(board).flatMap((s) => {
-    const p = slotPrism(board, s);
-    const planes = p && slotPlanes(board, s);
-    if (!p || !planes) return [];
-    const all = [...p.mouth, ...p.floor];
+    const v = slotVoid(board, s);
+    if (!v) return [];
+    const { planes, verts: all } = v;
     return [{ planes, lo: [0, 1, 2].map((k) => Math.min(...all.map((q) => q[k]!)) - 1e-4), hi: [0, 1, 2].map((k) => Math.max(...all.map((q) => q[k]!)) + 1e-4) }];
   });
   // A miter key kerf (keyed miters spec §5, inv 51): the void, as a slot's, bounded by its prism's six vertices. A key-free part
@@ -391,9 +391,9 @@ function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, fl
   for (const m of mortises) {
     for (const prism of [mortisePrism(m), stepPrism(m)]) if (prism) local = local.flatMap((poly) => minusPrism(poly, prism));
   }
-  // The miter slots, board-local, as the mortises (splined miters spec §5).
+  // The miter slots, board-local, as the mortises (splined miters spec §5); a biscuit slot's DRAWN lens (`slotVoid`).
   for (const s of miterSlotsOf(board)) {
-    const prism = slotPlanes(board, s);
+    const prism = slotVoid(board, s)?.planes;
     if (prism) local = local.flatMap((poly) => minusPrism(poly, prism));
   }
   // The miter key kerfs, board-local, as the slots (keyed miters spec §5).

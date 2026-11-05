@@ -1,5 +1,6 @@
 import type { AngleConflict, AngleCut, Board, FlatDocument, Region, SloydDocument, TaperConflict } from '../../document/document';
 import { flatDocument, jointRefusal } from '../../document/document';
+import { slotKindWord } from '../../document/biscuitText';
 import { hasCompoundCut, taperFields, throughOf, touchedRegion } from '../../document/angleCuts';
 import { axisDimensions, endFacing, spanFromWorldOffset } from '../../document/geometry';
 import { TOUCH, jointViolations, worldBox } from '../../document/designCheck';
@@ -184,10 +185,10 @@ export function rectJointRefusal(entry: JoineryEntry, flat: FlatDocument): strin
   return b ? RECT_JOINT_TEXT[entry](b.name) : null;
 }
 
-const SPLINE_TEXT: Record<JoineryEntry, (name: string) => string> = {
-  joinery: (n) => `Add joinery can't join a part with a splined miter yet: ${n}.`,
-  repair: (n) => `Repair can't join a part with a splined miter yet: ${n}.`,
-  refine: (n) => `Refine can't keep joints with a part with a splined miter yet: ${n}.`,
+const SPLINE_TEXT: Record<JoineryEntry, (name: string, kind: string) => string> = {
+  joinery: (n, k) => `Add joinery can't join a part with a ${k} miter yet: ${n}.`,
+  repair: (n, k) => `Repair can't join a part with a ${k} miter yet: ${n}.`,
+  refine: (n, k) => `Refine can't keep joints with a part with a ${k} miter yet: ${n}.`,
 };
 
 /**
@@ -198,7 +199,7 @@ const SPLINE_TEXT: Record<JoineryEntry, (name: string) => string> = {
  */
 export function splineRefusal(entry: JoineryEntry, flat: FlatDocument): string | null {
   const b = flat.boards.find(hasMiterSlots);
-  return b ? SPLINE_TEXT[entry](b.name) : null;
+  return b ? SPLINE_TEXT[entry](b.name, slotKindWord(b.miterSlots)!) : null;
 }
 
 /**

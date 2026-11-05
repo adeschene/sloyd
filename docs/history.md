@@ -8220,3 +8220,27 @@ records. Inv 67 is new.
   `05167701`.
 - Deployed 2026-11-04 at the user's word ("go ahead and deploy") as `44d2b28a` (`index-Jg05hM9p.js`, CSS `index-CHdJmVk3.css`), with
   copy review fu 789. Verified: `200` on `/` and a deep route in-network and at the edge; `index-Jg05hM9p.js` (CSS `index-CHdJmVk3.css`) at both, sha256 matching `dist/` (c30644a340c6a222…); the old `index-CtP972Jx.js` 404s in-network; CSP at the edge (`connect-src 'self' https://api.anthropic.com`); the edge bundle carries `Key the miters`, `cut to a triangle, trim flush`, `nowhere to saw a key`, `Not lettered (no room)` and `set Slots to Stopped`; a HEADLESS throwaway-profile load (playwright-core, `/opt/google/chrome/chrome`, swiftshader flags, DISPLAY unset): the new bundle, 0 errors, Add board; the load's two keys removed, read back empty after 3s; the profile deleted.
+
+
+## Biscuits (fu 769; 2026-11-05, branch `biscuits`, SCHEMA 42; built, not merged)
+
+- Picked by the user ("Biscuits (fu 769)"); the user skipped the design questions, so every decision is a call with its cost (spec §11).
+  Miters only (C2): butt, edge and T biscuits need a slot on a square end or a long face and are the first follow-up (fu 832).
+- The builder check before approval ran the slot decider on real mitered boards and found the box-versus-lens finding: judged on the slot's
+  BOX, a 2" frame at 45° takes only a #0 and a 1 1/2" frame nothing, while a #10 physically clears a 2" frame, because the arc is zero deep
+  at the chord's ends. That settled C5 (revised): faults on a circumscribed lens (it contains the true arc, so still CONSERVATIVE), drawing on an
+  inscribed one; the same check raised the slide across the face (C11), the dialog stripping a marker on Save (C12) and the `splined miters`
+  words on a biscuited part (C13).
+- Built subagent-driven, 9 code tasks each reviewed clean. Task 3's implementer found a chord end on a box face (station 0) passed where the box
+  faulted; ruling R5 made every judged vertex a floor vertex (conservative, no rule widened). Task 7 MEASURED the planner before writing tests and
+  stopped: spec §8.2's slid inset rounded in part `a`'s stored frame made the size depend on the world order of the two parts and gave equal
+  box corners different fence settings. Rulings R9–R14 settled it: the slide rounded as a distance from the edge it slides toward (one fence
+  setting per corner, mirror-stable), one size per action, the count fitted by the PLANNED gap run/N − long, and a fix round (R13) after the
+  nearest step undid the wall on a typed #10 in 3/4" stock (0.051" against 1/16"). The measured Auto values are recorded in the spec's Amended
+  block.
+- The hardware count is RECOGNISED from the joints through a marked type, not linked (C6): the size is declared on the slots and one joined
+  pair is one biscuit, so removing one side's slot cannot lose the count. Inv 55 grows one clause; inv 68 grows the biscuit slot, the two lenses
+  and the planner. No new invariant: biscuits are slots (C1).
+- Found along the way: Task 4's drawing of an arc edge-on to the view is ONE segment (`arcOutline`), by eye in the browser check; a faulted
+  biscuit draws about ten collinear hidden segments edge-on (the existing faulted convention). Residue fu 831–846 (831 the copy review, whose
+  mixed-assembly wording candidate is inconsistent between two sites).

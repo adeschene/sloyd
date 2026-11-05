@@ -23,6 +23,8 @@ import { createDocument } from './document';
 import { FRAME, frameParts } from './splineFixtures';
 import { applySplines, splinePlan } from './splines';
 import { miterSlotFaults } from './miterSlotFaults';
+import { biscuitSpec } from './biscuitModel';
+import { slotFace } from './miterSlots';
 
 const MM = { display: 'metric-mm' as const, precision: 16 };
 const side = createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75 });
@@ -475,5 +477,55 @@ describe('partFeatures: a spline slot (splined miters spec §5)', () => {
     expect(Math.hypot(...f.trueNormal!)).toBeCloseTo(1, 12);
     // The frame lies in the X-Y plane: every miter face's normal is square to Z (the Front view's sightline).
     expect(Math.abs(f.trueNormal![2])).toBeLessThan(1e-12);
+  });
+});
+
+describe('partFeatures: a biscuit slot (biscuits spec §5)', () => {
+  // A 20 × 2 × 3/4" rail, its max end frame-mitered at 45°, a #10 biscuit slot centred on the miter face (fault-free).
+  const rail = (over: Partial<Board> = {}): Board => {
+    const b = createBoard({ id: 'rail', name: 'Rail', length: 20, width: 2, thickness: 0.75 });
+    return { ...b, angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 1 }, b) }], ...over };
+  };
+  const slot = (size: '0' | '10' | '20' = '10') => {
+    const sp = biscuitSpec(size);
+    const f = slotFace(rail(), 'max')!;
+    return { id: 'b1', end: 'max' as const, stationFrom: 'min' as const, station: (f.U - sp.long) / 2, long: sp.long, insetFrom: 'min' as const, inset: (f.V - sp.short) / 2, short: sp.short, depth: sp.depth, biscuit: size };
+  };
+
+  it('a biscuited part has one `biscuit` key, `Biscuit slot #10`, and no `slot` key', () => {
+    const b = rail({ miterSlots: [slot()] });
+    expect(miterSlotFaults(b, b.miterSlots![0]!)).toEqual([]);
+    const fs = partFeatures(b, IMPERIAL);
+    const k = fs.filter((f) => f.key.includes(':biscuit:'));
+    expect(k.map((f) => [f.key, f.text])).toEqual([[featureTag(b.id, 'biscuit', 'b1'), 'Biscuit slot #10']]);
+    expect(fs.some((f) => f.key.includes(':slot:'))).toBe(false);
+    expect(partFeatures(rail({ miterSlots: [slot('20')] }), IMPERIAL).find((f) => f.key.includes(':biscuit:'))!.text).toBe('Biscuit slot #20');
+  });
+
+  it('the same in a metric project (a size, not a length)', () => {
+    expect(partFeatures(rail({ miterSlots: [slot()] }), MM).find((f) => f.key.includes(':biscuit:'))!.text).toBe('Biscuit slot #10');
+  });
+
+  it('a faulted biscuit slot carries the fault suffix', () => {
+    const bad = rail({ miterSlots: [{ ...slot(), depth: 0.05 }] });
+    expect(miterSlotFaults(bad, bad.miterSlots![0]!).length).toBeGreaterThan(0);
+    expect(partFeatures(bad, IMPERIAL).find((f) => f.key.includes(':biscuit:'))!.text).toBe(`Biscuit slot #10${FAULT_SUFFIX}`);
+  });
+
+  it('a slot-only (spline) part has no `biscuit` row; a biscuit-free part has neither', () => {
+    const { biscuit: _b, ...plain } = slot();
+    const fs = partFeatures(rail({ miterSlots: [plain] }), IMPERIAL);
+    expect(fs.some((f) => f.key.includes(':biscuit:'))).toBe(false);
+    expect(fs.filter((f) => f.key.includes(':slot:'))).toHaveLength(1);
+    expect(partFeatures(rail(), IMPERIAL).some((f) => f.key.includes(':biscuit:') || f.key.includes(':slot:'))).toBe(false);
+  });
+
+  it('true edge-on to the miter face, as a spline slot\'s', () => {
+    const b = rail({ miterSlots: [slot()] });
+    const f = partFeatures(b, IMPERIAL).find((x) => x.key.includes(':biscuit:'))!;
+    const { biscuit: _b, ...plain } = slot();
+    const g = partFeatures(rail({ miterSlots: [plain] }), IMPERIAL).find((x) => x.key.includes(':slot:'))!;
+    expect(f.trueAxis).toBeNull();
+    expect(f.trueNormal).toEqual(g.trueNormal);
   });
 });

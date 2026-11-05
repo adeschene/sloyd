@@ -46,7 +46,7 @@ describe('the Dowel the miters section', () => {
   it('a count of 9 shows DOWEL_COUNT, disables the button and writes nothing', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
-    await user.type(screen.getAllByLabelText('Count').at(-1)!, '9');
+    await user.type(screen.getAllByLabelText('Count').at(-2)!, '9');
     await user.tab();
     expect(screen.getByRole('alert').textContent).toBe(DOWEL_COUNT);
     expect(button().disabled).toBe(true);

@@ -114,3 +114,14 @@ describe('a THROUGH slot and a material (schema 40, inv 44)', () => {
     expect(lowered.miterSlots![0]!.material).toBe('oak');
   });
 });
+
+describe('schema 42: a biscuit slot mirrors by the same flag flips and keeps its size (inv 44)', () => {
+  const biscuit: MiterSlot = { ...slot, biscuit: '10' };
+  it.each(DIMS)('along %s: flips its own flag only, keeps biscuit, lower returns the stored list', (d) => {
+    const stored = withMiterSlots(chiralAngled('flat'), [biscuit]).miterSlots!;
+    const [m] = mirrorMiterSlots(stored, d);
+    expect(m).toEqual({ ...biscuit, [FLAG[d]]: flip(biscuit[FLAG[d]]) });
+    expect(m!.biscuit).toBe('10');
+    expect(lowerMiterSlots(stored, { miterSlots: mirrorMiterSlots(stored, d) }, d).miterSlots).toBe(stored);
+  });
+});

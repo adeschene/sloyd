@@ -6,6 +6,7 @@ import { hasStep, mortiseFaults, mortisesOf, sizeFaultIsStep, stepDirection, ste
 import { DIMENSION_ORDER, axisFrame } from './geometry';
 import { acrossOf } from './holes';
 import type { ThroughRelation } from './mortiseJoints';
+import { checked } from './checkedText';
 import { edgeName, endWord, holeFaceText, tiltText } from './holeText';
 import { formatLength, type Units } from '../units/length';
 
@@ -120,8 +121,7 @@ export const mortiseIntoCurveText = (n: number, curve: string) => `Puts mortise 
 export const MORTISE_MEETS_RECT = 'The mortise would run into the tenon at the end of this part — move it or shorten the tenon.';
 
 /** A bench line with its kept faults NOTED: ` — check: <first>` and `(and N more)` (mortises; miter slots, fu 787). */
-export const checked = (base: string, words: string[]) =>
-  words.length === 0 ? base : `${base} — check: ${words[0]!}${words.length > 1 ? ` (and ${words.length - 1} more)` : ''}`;
+export { checked };
 
 /** A tenon without its fault words: `Tenon <thickness> × <width>, <length> long — length includes it`, and, when the tenon's
  *  end carries an end miter, `; shoulders at the end-cut angle` (the shoulder is parallel to the tip). */

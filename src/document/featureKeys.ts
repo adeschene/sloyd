@@ -27,6 +27,8 @@ import { fingerSets } from './boxJoints';
 import { miterSlotsOf, slotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { miterSlotKeyText } from './splineText';
+import { isBiscuitSlot } from './biscuitModel';
+import { biscuitSlotKeyText } from './biscuitText';
 import { miterKeysOf } from './miterKeys';
 import { miterKeyFaults } from './miterKeyFaults';
 import { miterKeyKeyText } from './keyText';
@@ -37,7 +39,7 @@ import { miterKeyKeyText } from './keyText';
  * and the part diagram has the stations) and the directions it shows true from. Lengths through the document's units
  * (inv 52); every string built here (inv 19).
  */
-export type FeatureKind = 'hole' | 'angle' | 'curve' | 'band' | 'tenon' | 'dovetail' | 'box' | 'mortise' | 'slot' | 'key';
+export type FeatureKind = 'hole' | 'angle' | 'curve' | 'band' | 'tenon' | 'dovetail' | 'box' | 'mortise' | 'slot' | 'biscuit' | 'key';
 export const featureTag = (part: string, kind: FeatureKind, id: string) => `${part}:${kind}:${id}`;
 export const FAULT_SUFFIX = ' — check the cut list';
 
@@ -220,10 +222,12 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
   const joints = jointFeatures(b, units, relationOf);
   // Miter slots (splined miters spec §5): one key per stored slot, read off the STORED part (the one `miterSlotFaults` judges),
   // `Spline slot <long> × <kerf>, <depth> deep`; true edge-on to its miter face (an angle cut's rule: the depth and the miter
-  // show true there). A slot-free part adds nothing.
+  // show true there). A BISCUIT slot (biscuits spec §5) is its own kind, `'biscuit'`, `Biscuit slot #<size>` (`biscuitText.ts`),
+  // in the same place in the list; a biscuit-free part's keys are byte for byte as before. A slot-free part adds nothing.
   const slots = miterSlotsOf(b).map((s) => {
     const face = slotFace(b, s.end);
-    return jointFeature(b, 'slot', s.id, miterSlotKeyText(s, units), miterSlotFaults(b, s, bandTypes).length > 0, null, face ? worldDir(b, face.n) : null);
+    const [kind, text] = isBiscuitSlot(s) ? ['biscuit' as const, biscuitSlotKeyText(s.biscuit!)] : ['slot' as const, miterSlotKeyText(s, units)];
+    return jointFeature(b, kind, s.id, text, miterSlotFaults(b, s, bandTypes).length > 0, null, face ? worldDir(b, face.n) : null);
   });
   // Miter key kerfs (keyed miters spec §5): one key per stored kerf, `Miter key <kerf>, <depth> deep`, true edge-on to its miter
   // face as a slot's. A key-free part adds nothing.
