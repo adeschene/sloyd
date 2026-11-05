@@ -370,6 +370,15 @@ export function entryWoodDepth(board: Board, r: HoleRow): number | undefined {
   return (h.reach - e.run) * Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
 }
 
+/**
+ * Whether part `b`'s `end` already has a bore ENTERING through its end cut's face (`entryWoodDepth` defined: a single blind
+ * headless row on the `length` face at that end that `cutEntry` recognises, square or tilted). Dowel the miters refuses such an
+ * end, and so do Spline the miters and Key the miters (dowelled miters spec §7.4, §9: the C8 rule both ways).
+ */
+export function hasEnteringBore(b: Board, end: CutFrom): boolean {
+  return b.holes.some((r) => r.face === 'length' && r.from === end && entryWoodDepth(b, r) !== undefined);
+}
+
 /** breaks-out: the face edge the circle runs past (tangent allowed), or null. A curve's waste is `intoCurve`, the same fault kind. */
 export function breaksOut(board: Board, h: Hole, entry?: CutEntry | null): { dim: Dimension; side: CutFrom } | null {
   const we = woodEntry(h, entry);

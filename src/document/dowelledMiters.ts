@@ -1,20 +1,28 @@
-import type { Board, CutFrom, FlatDocument, SloydDocument } from './types';
+import type { Board, CutFrom, Dimension, FlatDocument, HoleRow, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { miterFields, miterLongSide } from './angleCuts';
-import { keyEdge } from './miterKeys';
-import { slotFace, slotMiter } from './miterSlots';
-import { stockChecks } from './holeFaults';
+import { keyEdge, miterKeysOf } from './miterKeys';
+import { miterSlotsOf, slotFace, slotMiter } from './miterSlots';
+import { hasEnteringBore, holeFaults, stockChecks } from './holeFaults';
+import { mirrorHoleRow } from './holes';
 import { formatLength } from '../units/length';
-import { clampRange, cornerCandidates, type CornerSide, type CornerWords } from './splines';
+import {
+  clampRange, cornerCandidates, linkSplit, oneTargetPerGroup, outsideDefinition, writePlanned, type CornerSide, type CornerWords,
+} from './splines';
 import { fromWorld, toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
+import { nextId } from './ids';
+import { mirrorDim } from './frames';
+import { flatDocument, sideAt, worldParts } from './tree';
+import { dowelJoints } from './dowelJoints';
 import {
-  DOWEL_COUNT, DOWEL_SIZE_POSITIVE, dowelTooMany, dowelTooThin,
+  DOWEL_COUNT, DOWEL_NO_CORNER, DOWEL_SIZE_POSITIVE, dowelAlready, dowelAlreadyKeyed, dowelAlreadySplined, dowelFault,
+  dowelLinkedDisagree, dowelLinkSplit, dowelOutsideDefinition, dowelTooMany, dowelTooThin,
   dowelCompound, dowelLeaning, dowelOffset, dowelRatios, dowelScarf, dowelSteep, dowelTwoParts,
 } from './dowelText';
 
 /**
- * Dowel the miters (dowelled miters spec §7; fu 680): the corner finder. The planner and the layout follow in later tasks.
+ * Dowel the miters (dowelled miters spec §7; fu 680): the corner finder, the layout and the planner.
  */
 
 /** One dowelled corner (spec §7.1): world parts `a` (the earlier in world order) and `b`, the ends whose usable miters meet, and
@@ -81,6 +89,14 @@ const DOWEL_METRIC: DowelRules = { per: 25.4, unit: 50 * MM, sizes: [6 * MM, 8 *
 const COUNT_MIN = 2;
 const COUNT_MAX = 8;
 const AUTO_COUNT_MAX = 6;
+
+/** The typed fields' refusal (spec §7.3), or null: a Count a whole number 2..8 (`DOWEL_COUNT`), a diameter or depth finite
+ *  and more than zero (`DOWEL_SIZE_POSITIVE`). The layout and the plan (first, before the finder) both read it. */
+function fieldRefusal(f: DowelFields): string | null {
+  if (f.count !== null && !(Number.isInteger(f.count) && f.count >= COUNT_MIN && f.count <= COUNT_MAX)) return DOWEL_COUNT;
+  if (![f.diameter, f.depth].every((x) => x === null || (Number.isFinite(x) && x > 0))) return DOWEL_SIZE_POSITIVE;
+  return null;
+}
 
 /** A half-space `m·x + c ≥ 0` in a part's own frame, `m` unit and into the wood. */
 interface Plane { m: V3; c: number }
@@ -215,8 +231,8 @@ function solveV(
  *    `dowelTooThin` whatever the depth.
  */
 export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, units: SloydDocument['units']): DowelLayout | string {
-  if (f.count !== null && !(Number.isInteger(f.count) && f.count >= COUNT_MIN && f.count <= COUNT_MAX)) return DOWEL_COUNT;
-  if (![f.diameter, f.depth].every((x) => x === null || (Number.isFinite(x) && x > 0))) return DOWEL_SIZE_POSITIVE;
+  const bad = fieldRefusal(f);
+  if (bad) return bad;
   const rules = units.display === 'metric-mm' ? DOWEL_METRIC : DOWEL_IMPERIAL;
   const floorTo = (x: number) => Math.floor(x * rules.per + 1e-9) / rules.per;
   const ceilTo = (x: number) => Math.ceil(x * rules.per - 1e-9) / rules.per;
@@ -287,4 +303,234 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
   const auto = autoOf(pick.limit);
   if (f.depth === null && auto < d - EPS) return tooThin;
   return { d, depth: f.depth ?? auto, at: pick.us.map((u) => ({ u, v: pick!.v })), packed: pick.packed };
+}
+
+/* ------------------------------------------------------------------------------------------------------------------------
+ * The plan and the action (spec §7.4).
+ */
+
+/** The plan: every dowelled WORLD part (its occurrence id) with its full new world board; `corners` dowelled; `perCorner`
+ *  dowels in each, `d` the diameter and `depth` the depth in the wood (each `null` when the corners' values differ: the
+ *  success note then cannot name one). */
+export interface DowelPlan { parts: Map<string, Board>; corners: number; perCorner: number | null; d: number | null; depth: number | null }
+
+export { hasEnteringBore };
+
+const flipFrom = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
+/** A stored coordinate or slope this close to 0 is written as exactly 0 (a mouth exactly on an edge, spec §3.2) or absent (a
+ *  slope): world round-trip noise of a few ulps, never geometry. */
+const NOISE = 1e-12;
+
+/**
+ * THE planned dowel row (spec §7.2's stored row; ruling R1: written independently of the tests' `squareToMiterRow`): a single
+ * bore of diameter `d` in world part `b`, centred at `p` (b-local, on the miter face at `end`), the bit `slotFace(b, end).n`
+ * (b's OWN kept normal, square to the miter face), `woodDepth` past the face. The row:
+ * - `face 'length'`, `from` the end, `along 'width'` (`acrossOf`: thickness), `count 1`, `pitch 0`;
+ * - the bit unnormalised with its length component ±1 (`holeInstances`' convention): `bit = n / |n_length|`;
+ * - the mouth is the axis traced back along the bit to the end's plane (through the waste: air, spec §3.2), `t` the axial run
+ *   from there to `p`; `depth` = `t·‖bit‖ + woodDepth` (along the bit, `entryWoodDepth` gives `woodDepth` back);
+ * - `station` (width) and `inset` (thickness) ≥ 0 (the loader drops a negative one): each flag picked in the STORED frame — the
+ *   coordinate as the storage target measures it from its min side (`flip`, the dimension `sideAt`'s mirror reflects, measures
+ *   it from the world part's max side), `max` only when that is negative — then raised into the world part's flags (a flip of
+ *   the flag on `flip`'s dimension, the number kept), so a mirrored placement and a plain one write one stored row;
+ * - each slope the bit's lateral component signed by the WORLD flag (inv 44: relative to the flags, so the write-back's flag
+ *   flip carries it), absent when zero.
+ */
+export function dowelRowAt(b: Board, end: CutFrom, p: readonly number[], d: number, woodDepth: number, flip: Dimension | null): HoleRow {
+  const n = slotFace(b, end)!.n;
+  const bit = scale(n, 1 / Math.abs(n[0]!));
+  const t = ((end === 'min' ? 0 : b.length) - p[0]!) / -bit[0]!;
+  const mouth = sub(p, scale(bit, t));
+  const place = (dim: 'width' | 'thickness', i: 1 | 2) => {
+    const raw = flip === dim ? b[dim] - mouth[i]! : mouth[i]!;
+    const at = Math.abs(raw) <= NOISE ? 0 : raw;
+    const stored: CutFrom = at >= 0 ? 'min' : 'max';
+    const from = flip === dim ? flipFrom(stored) : stored;
+    const slope = (from === 'min' ? 1 : -1) * bit[i]!;
+    return { from, value: stored === 'min' ? at : b[dim] - at, slope: Math.abs(slope) <= NOISE ? 0 : slope };
+  };
+  const w = place('width', 1);
+  const k = place('thickness', 2);
+  return {
+    id: nextId(), face: 'length', from: end, diameter: d, depth: t * Math.hypot(...bit) + woodDepth,
+    along: 'width', alongFrom: w.from, station: w.value, count: 1, pitch: 0, acrossFrom: k.from, inset: k.value,
+    ...(w.slope !== 0 ? { tiltAlong: w.slope } : {}), ...(k.slope !== 0 ? { tiltAcross: k.slope } : {}),
+  };
+}
+
+/** A world part's rows in its storage target's own form: the flag flips of `sideAt`'s mirror (inv 44). A flip is its own
+ *  inverse, so the same call raises a stored form back into the world part's flags. */
+const storedRows = (doc: SloydDocument, b: Board, rs: HoleRow[]): HoleRow[] =>
+  (sideAt(doc, b.id) ? rs.map((r) => mirrorHoleRow(r, mirrorDim(b))) : rs);
+
+/** Two stored-form row lists equal to 1e-9 (planned values, `keysAgree`' rule): the same flags and tilt keys, every number
+ *  within 1e-9 (a world round trip's noise; `oneTargetPerGroup` then copies the representative's numbers exactly). */
+function rowsAgree(x: readonly HoleRow[], y: readonly HoleRow[]): boolean {
+  return x.length === y.length && x.every((r, i) => {
+    const s = y[i]!;
+    if (r.from !== s.from || r.alongFrom !== s.alongFrom || r.acrossFrom !== s.acrossFrom) return false;
+    if ((r.tiltAlong === undefined) !== (s.tiltAlong === undefined) || (r.tiltAcross === undefined) !== (s.tiltAcross === undefined)) return false;
+    const nums = (q: HoleRow) => [q.diameter, q.depth as number, q.station, q.inset, q.tiltAlong ?? 0, q.tiltAcross ?? 0];
+    const [a, c] = [nums(r), nums(s)];
+    return a.every((v, j) => Math.abs(v - c[j]!) <= EPS);
+  });
+}
+
+/** The canonical order of a part's planned rows (so two users of one target compare in order): by STORED end, then station,
+ *  then inset. */
+function canonical(doc: SloydDocument, b: Board, rs: HoleRow[]): HoleRow[] {
+  const st = storedRows(doc, b, rs);
+  const key = rs.map((_, i) => st[i]!);
+  return rs.map((r, i) => ({ r, k: key[i]! }))
+    .sort((x, y) => (x.k.from === y.k.from ? 0 : x.k.from === 'min' ? -1 : 1) || x.k.station - y.k.station || x.k.inset - y.k.inset)
+    .map(({ r }) => r);
+}
+
+/** Within this of a grid point, a face coordinate on side b IS that grid point (world round-trip noise, a few ulps of the
+ *  parts' positions); far below the joint's 1e-9 coaxial tolerance, so a snap never moves a pair apart. */
+const SNAP = 1e-11;
+/** `x` in [0, extent], snapped onto the grid measured from either end of the face when within `SNAP` of it, else as is. */
+function snapFace(x: number, extent: number, per: number): number {
+  const g = Math.round(x * per) / per;
+  if (Math.abs(g - x) <= SNAP) return g;
+  const h = Math.round((extent - x) * per) / per;
+  return Math.abs(h - (extent - x)) <= SNAP ? extent - h : x;
+}
+
+/**
+ * World point `w` (side a's dowel centre) as a point of part `b`'s miter face at `end`, b-local, computed from b's OWN face frame
+ * (`slotFace`): its face coordinates (the world round trip's), each snapped onto the grid from either end of the face (`snapFace`),
+ * then `o + u·fu + v·fv`. In an equal corner the dowel sits on the grid from b's physical ends too (spec §7.2: the positions are
+ * distances from the run's physical first end), so b's row is computed from b's geometry alone and identical frames anywhere in
+ * the world write bitwise-identical rows (inv 40: the cut list groups by exact fields); otherwise the coordinate is kept as is.
+ */
+function facePointOn(b: Board, end: CutFrom, w: V3, per: number): V3 {
+  const f = slotFace(b, end)!;
+  const q = fromWorld(b, w);
+  const rel = sub([q.length, q.width, q.thickness], f.o);
+  const u = snapFace(dot(rel, f.u), f.U, per);
+  const v = snapFace(dot(rel, f.v), f.V, per);
+  return add(add(f.o, scale(f.u, u)), scale(f.v, v));
+}
+
+const same = <T>(xs: readonly T[]): T | null => (xs.length > 0 && xs.every((x) => x === xs[0]) ? xs[0]! : null);
+
+/**
+ * Dowel the miters (spec §7.4) among world parts `ids`: the plan, or the first refusal sentence. Pure; every refusal is decided
+ * here, before any `edit()`, in `keyPlan`'s order:
+ * 1. the typed fields (`fieldRefusal`: Count a whole number 2..8, a diameter or depth more than zero), before the finder;
+ * 2. the corners (`dowelCorners`: a leaning part, a compound or offset miter, ratios that differ, a miter past 45°, a collinear
+ *    scarf, an end in two corners), none at all;
+ * 3. an end already dowelled (an entering bore, `hasEnteringBore`), splined or keyed (C8);
+ * 4. per corner, the layout (`dowelLayout`: the Auto rules, even or packed, too many, too thin);
+ * 5. the rows: per dowel, `dowelRowAt` on each side, at the layout's face point (side b's through world points: `toWorld` /
+ *    `fromWorld`, inv 44), the flags picked in the STORED frame (`sideAt`'s mirror), each part's rows in canonical order;
+ * 6. every planned row confirmed by `holeFaults` (`camPairs: false`), the ONE decider, the first fault named by kind;
+ * 7. one storage target per group (`oneTargetPerGroup`, `rowsAgree`), a corner across a definition's boundary
+ *    (`outsideDefinition`);
+ * 8. on the written trial: the link post-condition (`linkSplit`); then the recogniser ASSERTION (C9): every planned corner is a
+ *    `dowelJoints` joint whose pairs are EXACTLY the planned ones, or the planner throws (a planner bug never ships a joint the
+ *    checks don't see).
+ */
+export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFields): DowelPlan | string {
+  const bad = fieldRefusal(f);
+  if (bad) return bad;
+  const flat = flatDocument(doc);
+  const found = dowelCorners(flat, ids);
+  if (typeof found === 'string') return found;
+  if (found.length === 0) return DOWEL_NO_CORNER;
+  const boardOf = (id: string) => flat.boards.find((b) => b.id === id)!;
+  for (const c of found) for (const [id, end] of [[c.a, c.endA], [c.b, c.endB]] as const) {
+    const b = boardOf(id);
+    if (hasEnteringBore(b, end)) return dowelAlready(b.name, end);
+    if (miterSlotsOf(b).some((x) => x.end === end)) return dowelAlreadySplined(b.name, end);
+    if (miterKeysOf(b).some((x) => x.end === end)) return dowelAlreadyKeyed(b.name, end);
+  }
+
+  const layouts: DowelLayout[] = [];
+  for (const c of found) {
+    const l = dowelLayout(flat, c, f, doc.units);
+    if (typeof l === 'string') return l;
+    layouts.push(l);
+  }
+
+  // Rows per world part, ids minted; per corner the planned pairs (row ids, a's and b's, dowel by dowel).
+  const world0 = worldParts(doc);
+  const byId = new Map(world0.map((b) => [b.id, b]));
+  const nameOf = (id: string) => boardOf(id)?.name ?? byId.get(id)!.name;
+  const flipOf = (b: Board) => (sideAt(doc, b.id) ? mirrorDim(b) : null);
+  const per = (doc.units.display === 'metric-mm' ? DOWEL_METRIC : DOWEL_IMPERIAL).per;
+  const fresh = new Map<string, HoleRow[]>();
+  const pairs: [string, string][][] = [];
+  found.forEach((c, k) => {
+    const l = layouts[k]!;
+    const A = boardOf(c.a);
+    const B = boardOf(c.b);
+    const fa = slotFace(A, c.endA)!;
+    const cornerPairs: [string, string][] = [];
+    for (const { u, v } of l.at) {
+      const pa = add(add(fa.o, scale(fa.u, u)), scale(fa.v, v));
+      const ra = dowelRowAt(A, c.endA, pa, l.d, l.depth, flipOf(A));
+      const rb = dowelRowAt(B, c.endB, facePointOn(B, c.endB, world(A, pa), per), l.d, l.depth, flipOf(B));
+      fresh.set(A.id, [...(fresh.get(A.id) ?? []), ra]);
+      fresh.set(B.id, [...(fresh.get(B.id) ?? []), rb]);
+      cornerPairs.push([ra.id, rb.id]);
+    }
+    pairs.push(cornerPairs);
+  });
+  for (const [id, rs] of fresh) fresh.set(id, canonical(doc, byId.get(id)!, rs));
+
+  // Every planned row confirmed by the ONE decider (named by kind, the decider's order).
+  for (const [id, added] of fresh) {
+    const b = byId.get(id)!;
+    const after = { ...b, holes: [...b.holes, ...added] };
+    for (const r of added) {
+      const fault = holeFaults(after, r, { camPairs: false })[0];
+      if (fault) return dowelFault(nameOf(id), r.from, fault.kind);
+    }
+  }
+
+  // One storage target per group; the members' rows are then the representative's (its ids too): rename the planned pairs.
+  const minted = new Map([...fresh].map(([id, rs]) => [id, rs.map((r) => r.id)]));
+  const disagree = oneTargetPerGroup(doc, byId, fresh, (b, rs) => storedRows(doc, b, rs), rowsAgree, nameOf, dowelLinkedDisagree);
+  if (disagree) return disagree;
+  const rename = new Map<string, Map<string, string>>();
+  for (const [id, rs] of fresh) rename.set(id, new Map(minted.get(id)!.map((x, i) => [x, rs[i]!.id])));
+  const planned = new Set(fresh.keys());
+  const outside = outsideDefinition(doc, world0, found.map((c) => [boardOf(c.a), boardOf(c.b)] as const), planned, dowelOutsideDefinition);
+  if (outside) return outside;
+
+  const parts = new Map<string, Board>();
+  for (const [id, added] of fresh) {
+    const b = byId.get(id)!;
+    parts.set(id, { ...b, holes: [...b.holes, ...added] });
+  }
+  const plan: DowelPlan = {
+    parts, corners: found.length,
+    perCorner: same(layouts.map((l) => l.at.length)), d: same(layouts.map((l) => l.d)), depth: same(layouts.map((l) => l.depth)),
+  };
+  const after = applyDowels(doc, plan);
+  const split = linkSplit(doc, after, world0, nameOf, dowelLinkSplit);
+  if (split) return split;
+
+  // The recogniser asserts the planner's output (C9; stretchers' and keyPlan's pattern): every corner a dowel joint whose
+  // pairs are exactly the planned ones.
+  const afterFlat = flatDocument(after);
+  const index = new Map(afterFlat.boards.map((b, i) => [b.id, i]));
+  const joints = dowelJoints(afterFlat);
+  found.forEach((c, k) => {
+    const [i, j] = [index.get(c.a)!, index.get(c.b)!];
+    const joint = joints.find((x) => x.a === Math.min(i, j) && x.b === Math.max(i, j));
+    const key = (x: string, y: string) => `${x}|${y}`;
+    const want = new Set(pairs[k]!.map(([x, y]) => key(rename.get(c.a)!.get(x)!, rename.get(c.b)!.get(y)!)));
+    const got = new Set((joint?.pairs ?? []).map((p) => (i < j ? key(p.rowA, p.rowB) : key(p.rowB, p.rowA))));
+    if (got.size !== want.size || [...want].some((x) => !got.has(x))) throw new Error(`dowelPlan: ${c.a} and ${c.b} are not the planned dowel joint`);
+  });
+  return plan;
+}
+
+/** Write a dowel plan (spec §7.4): `writePlanned` (`writeBackParts`, keepWorld, inv 46), so every placement of a definition
+ *  and every user of a Shape follows. */
+export function applyDowels(doc: SloydDocument, plan: DowelPlan): SloydDocument {
+  return writePlanned(doc, plan.parts);
 }

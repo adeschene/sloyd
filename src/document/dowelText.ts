@@ -44,6 +44,16 @@ export const dowelTooThin = (a: string, b: string, d: string) => `The miter betw
 /** `N` dowels not fitting the run: gaps or end margins less than one diameter (spec §7.4). */
 export const dowelTooMany = (a: string, b: string) => `The corner between ${a} and ${b} is too short for this many dowels.`;
 
+/** A corner across a definition's boundary (spec §7.4, as Key the miters' C14). */
+export const dowelOutsideDefinition = (name: string, definition: string) =>
+  `${name}'s partner is outside ${definition}, so ${definition}'s other copies would get dowel holes with no partner — dowel the copies together or make this one unique.`;
+/** A Shape (or a stored part placed twice) whose corners would give it different dowel holes (spec §7.4). */
+export const dowelLinkedDisagree = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, but their corners would give them different dowel holes — unlink them first.`;
+/** The write would split a link: a linked user with no corner here (inv 61's link post-condition, reused). */
+export const dowelLinkSplit = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, and not all of them would get the same dowel holes — select every one's corners or unlink first.`;
+
 /** A planned bore the decider faults (spec §7.4: named by kind, in the decider's order). */
 export function dowelFault(name: string, end: CutFrom, kind: HoleFaultKind): string {
   const at = `The dowel bore in ${endMiter(name, end)}`;

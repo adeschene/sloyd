@@ -9,7 +9,7 @@ import { miterKeysOf } from './miterKeys';
 import { splineAlreadyKeyed } from './keyText';
 import { miterSlotFaults, throughSlotPieces } from './miterSlotFaults';
 import type { ConvexPiece } from './hulls';
-import { stockChecks } from './holeFaults';
+import { hasEnteringBore, stockChecks } from './holeFaults';
 import { toWorld } from './snapPoints';
 import { partBounds } from './worldBounds';
 import { TOUCH } from './checkTolerances';
@@ -20,7 +20,7 @@ import { flatDocument, instanceAt, parentPath, partAt, sideAt, worldParts } from
 import { storageKey, writeBackParts } from './treeEdit';
 import { catalogOf } from './materials';
 import {
-  SPLINE_COUNT, SPLINE_MATERIAL_UNKNOWN, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE, splineAlready, splineCompound, splineDifferentWays, splineFault,
+  SPLINE_COUNT, SPLINE_MATERIAL_UNKNOWN, SPLINE_NO_CORNER, SPLINE_SIZE_POSITIVE, splineAlready, splineAlreadyDowelled, splineCompound, splineDifferentWays, splineFault,
   splineCutInTheWay, splineLeaning, splineLinkedDisagree, splineLinkSplit, splineMeetsAt, splineOffset, splineOutsideDefinition,
   splineRatios, splineThroughLengths, splineThroughMeets, splineTooShort, splineTwoParts, type ThroughMeetsKind,
 } from './splineText';
@@ -631,6 +631,8 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     // Keyed miters C12 (C8: keys and splines on one miter are a non-goal): an end with kerfs refuses, as Key the miters refuses
     // an end with slots.
     if (miterKeysOf(s.b).some((x) => x.end === s.end)) return splineAlreadyKeyed(s.b.name, s.end);
+    // Dowelled miters §9 (C8 both ways): an end with an entering bore refuses, as Dowel the miters refuses an end with slots.
+    if (hasEnteringBore(s.b, s.end)) return splineAlreadyDowelled(s.b.name, s.end);
   }
 
   const rules: AutoRules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;

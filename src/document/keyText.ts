@@ -4,7 +4,7 @@ import { miterKeyFaults } from './miterKeyFaults';
 import { checked } from './rectTenonText';
 import { ceilToTick, formatLength, type Units } from '../units/length';
 import { endWord } from './holeText';
-import { cap, endMiter, splineAlready } from './splineText';
+import { cap, endMiter, splineAlready, splineAlreadyDowelled } from './splineText';
 
 /**
  * The words for keyed miters (keyed miters spec §4, §6, §7): THE one home (invariant 19) of the kerf's fault copy and, later,
@@ -50,6 +50,10 @@ export const keyAlready = (name: string, end: 'min' | 'max') => `${cap(endMiter(
 /** Spline the miters: an end that already has kerfs (spec §4, C12; keys and splines on one miter are a non-goal, C8). The
  *  spec's one draft for both planners, so the same sentence as `keyAlready`. */
 export const splineAlreadyKeyed = keyAlready;
+
+/** Key the miters: an end that already has an entering dowel bore (dowelled miters spec §9: the C8 rule both ways). The one
+ *  sentence of all three planners, so `splineAlreadyDowelled`. */
+export const keyAlreadyDowelled = splineAlreadyDowelled;
 
 /** One kerf as a bench line (spec §5, §6, §8: Properties' key list, the part diagram's note; inv 19):
  *  `Key <kerf> wide, <depth> deep, <at> from the <line> <side> side, in the miter at the length <end> end`, `<line>` the kerf's
