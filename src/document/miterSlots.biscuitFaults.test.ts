@@ -253,6 +253,54 @@ describe('meets — the judged lens, not the box', () => {
   });
 });
 
+describe('inv 68: judged on the JUDGED lens, never the drawn one (final review I2)', () => {
+  // The judged lens (circumscribed) reaches past the drawn one (inscribed) by about twice the sagitta. Each case below sits in
+  // that gap, so a decider reading the drawn lens would clear it: the PROHIBITION "do not judge it on the drawn lens".
+  const least = (l: { near: V3[]; far: V3[] }, k: number) => Math.min(...[...l.near, ...l.far].map((p) => p[k]!));
+  const sharp = () => mitered({ length: 20, width: 2, thickness: 0.75 }, { end: 'max', across: 'width', longSide: 'min', ratio: miterRatio(60) });
+
+  it('breaks-out: a #10 at station 0.0292 on the 30° long point puts a JUDGED vertex past the width face while every DRAWN vertex is inside', () => {
+    const b = sharp();
+    const s = biscuitSlot(b, { station: 0.0292 });
+    // Measured: judged least width −0.00057, drawn +0.00054 (the drawn mouth corners and arc samples all inside the wood).
+    expect(least(biscuitLens(b, s, 'judged')!, 1)).toBeLessThan(-1e-4);
+    expect(least(biscuitLens(b, s, 'drawn')!, 1)).toBeGreaterThan(1e-4);
+    expect(miterSlotFaults(b, s)).toEqual(['breaks-out']);
+  });
+
+  it('meets (the zone box): a back rabbet at the long-point edge ending between the drawn and the judged lens\'s least width meets the slot', () => {
+    const b = sharp();
+    const s = biscuitSlot(b, { station: 0.2 });
+    const [j, d] = [least(biscuitLens(b, s, 'judged')!, 1), least(biscuitLens(b, s, 'drawn')!, 1)];
+    expect(d - j).toBeGreaterThan(1e-3);   // measured 0.00112
+    const rabbet = (w: number): Cut => ({ id: 'r', face: 'thickness', from: 'min', across: 'length', offset: 0, width: w, depth: 0.375, stopMin: 0, stopMax: 0 });
+    expect(miterSlotFaults(b, s)).toEqual([]);
+    expect(miterSlotFaults({ ...b, cuts: [rabbet((j + d) / 2)] }, s)).toEqual(['meets']);
+    // Short of the judged lens: clear.
+    expect(miterSlotFaults({ ...b, cuts: [rabbet(j - 1e-4)] }, s)).toEqual([]);
+  });
+
+  it('meets (the hull): a fine bore on the TRUE arc, inside the judged lens and outside the drawn one, meets the slot', () => {
+    const b = FRAME2();
+    const s = biscuitSlot(b, { station: 0.45 });
+    const j = biscuitLens(b, s, 'judged')!;
+    const d = biscuitLens(b, s, 'drawn')!;
+    // A middle tangent vertex J of the judged near polygon (its i-th arc vertex) and the drawn chord it stands over (drawn vertices
+    // i and i + 1, the samples whose tangents meet at J): halfway between J and that chord's middle M lies the true arc, outside
+    // the drawn lens and inside the judged one.
+    const i = (j.near.length - 2) / 2;
+    const J = j.near[1 + i]!;
+    const M = [0, 1, 2].map((k) => (d.near[i]![k]! + d.near[i + 1]![k]!) / 2) as V3;
+    const P = [0, 1, 2].map((k) => (J[k]! + M[k]!) / 2) as V3;
+    const gap = Math.hypot(J[0] - M[0], J[1] - M[1], J[2] - M[2]) / 2;
+    const D = 0.003;
+    // Measured gap 0.0041: the bore's square hull (half-diagonal 0.0021) stays clear of the drawn chord, its centre inside J.
+    expect((D / 2) * Math.SQRT2 * 1.5).toBeLessThan(gap);
+    expect(miterSlotFaults(b, s)).toEqual([]);
+    expect(miterSlotFaults({ ...b, holes: [boreAt(P, D)] }, s)).toEqual(['meets']);
+  });
+});
+
 describe('a slot without biscuit is judged byte for byte as before (G5)', () => {
   it('a hard-coded spline slot\'s fault list, pinned from the decider before biscuits Task 3 (0132c8a5)', () => {
     const b0 = createBoard({ name: 'Side', length: 20, width: 2.5, thickness: 0.75 });
