@@ -6,6 +6,7 @@ import { createBoard } from './document';
 import { miterCut } from './angleCuts';
 import { endFacing } from './geometry';
 import { flatDocument, worldParts } from './tree';
+import { mirrorDim } from './frames';
 import { slotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { biscuitJoints, applySplines, miterCorners, splinePlan, type MiterCorner, type SplineFields } from './splines';
@@ -235,6 +236,36 @@ describe('the rules (spec §8.2)', () => {
     // R9 through the mirror: the slid #20 is 5/16 from its edge on every stored slot.
     const after = applyBiscuits(placed(true), planOf(placed(true), worldParts(placed(true)).map((b) => b.id)));
     for (const b of after.definitions[0]!.boards as Board[]) for (const x of b.miterSlots!) expect(edgeDist(b, x)).toBeCloseTo(5 / 16, 12);
+  });
+});
+
+describe('fu 844(2): a width-mirrored UPRIGHT part rounds its station once, on the grid (flipW)', () => {
+  it('the 2" frame through a MIRRORED instance: every corner\'s part `a` stores its stations on the 1/16" grid, equal to the unmirrored plan\'s', () => {
+    const d: Definition = { id: 'd', boards: frame(2), instances: [], hardware: [] };
+    const placed = (mirrored: boolean) => docOf([], { definitions: [d],
+      instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [3, 0, 2], rotation: 0, ...(mirrored ? { mirrored: true as const } : {}) }] });
+    /** Every stored (definition) slot's station by part and end, and each corner's part `a` with its mirror dimension. */
+    const run = (doc: SloydDocument) => {
+      const ids = worldParts(doc).map((b) => b.id);
+      const after = applyBiscuits(doc, planOf(doc, ids));
+      const stations = new Map((after.definitions[0]!.boards as Board[]).flatMap((b) => b.miterSlots!.map((x) => [`${b.id}.${x.end}`, x] as const)));
+      const as = cornersOf(doc, ids).map((c) => ({ key: `${c.a.split('/').pop()}.${c.endA}`, dim: mirrorDim(worldParts(doc).find((b) => b.id === c.a)!) }));
+      return { stations, as };
+    };
+    const plain = run(placed(false));
+    const mirrored = run(placed(true));
+    // The premise: through the mirror some corner's `a` is an upright stile (mirrored along its WIDTH), where flipW applies.
+    const flipped = mirrored.as.filter((x) => x.dim === 'width');
+    expect(flipped.length).toBeGreaterThan(0);
+    // The 2" frame's face is U = 2√2 and a #10 is 2.362 long: U − long is off the 1/16" grid, so a station rounded in the
+    // mirrored frame lands off it.
+    expect(Math.abs(((2 * Math.SQRT2 - biscuitSpec('10').long) * 16) % 1)).toBeGreaterThan(0.1);
+    for (const { key } of flipped) {
+      const x = mirrored.stations.get(key)!;
+      expect(x.stationFrom, key).toBe('min');
+      expect(Number.isInteger(x.station! * 16), `${key} at ${x.station}`).toBe(true);
+      expect(x.station, key).toBe(plain.stations.get(key)!.station);
+    }
   });
 });
 
