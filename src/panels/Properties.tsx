@@ -19,6 +19,7 @@ import { DovetailsPart, DovetailsSection } from './Dovetails';
 import { MiterSlotsPart, SplineMiters } from './SplineMiters';
 import { KeyMiters, MiterKeysPart } from './KeyMiters';
 import { DowelMiters } from './DowelMiters';
+import { BiscuitMiters } from './BiscuitMiters';
 import { CamJointReadout, CamJointSection } from './CamJoint';
 import { StretcherReadout, StretcherSection } from './Stretcher';
 import type { AddedStretcher } from './Stretcher';
@@ -565,6 +566,7 @@ function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdd
       {boards.length >= 2 && <KeyMiters ids={selectedIds} />}
       {/* Dowelled miters spec §7.3: directly below Key the miters; renders nothing without a mitered corner. */}
       {boards.length >= 2 && <DowelMiters ids={selectedIds} />}
+      {boards.length >= 2 && <BiscuitMiters ids={selectedIds} />}
       {/* Cam-and-bolt joint spec §4: exactly two parts. */}
       {boards.length === 2 && <CamJointSection ids={[boards[0]!.id, boards[1]!.id]} />}
       <Banding boards={boards} onNewBandType={onNewBandType} />

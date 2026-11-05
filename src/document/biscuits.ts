@@ -1,4 +1,4 @@
-import type { BiscuitSize, HardwareType, MiterSlot, SloydDocument } from './types';
+import type { BiscuitSize, FlatDocument, HardwareType, MiterSlot, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import {
   AUTO_IMPERIAL, AUTO_METRIC, autoStopNeed, biscuitJoints, confirmSlots, COUNT_MAX, cutStops, depthLimit, findCorners, finishSlotPlan,
@@ -48,6 +48,10 @@ const PACK = 100;
 const WORDS: SlotCornerWords = {
   leaning: biscuitLeaning, compound: biscuitCompound, offset: biscuitOffset, ratios: biscuitRatios, twoParts: biscuitTwoParts, differentWays: biscuitDifferentWays,
 };
+/** The mitered corners among world parts `ids`, in biscuit words (the panel's section gate and its refusal sentence). */
+export function biscuitCorners(flat: FlatDocument, ids: readonly string[]): FoundCorner[] | string {
+  return findCorners(flat, ids, WORDS);
+}
 const PLAN_WORDS: SlotPlanWords = { linkedDisagree: biscuitLinkedDisagree, outsideDefinition: biscuitOutsideDefinition, linkSplit: biscuitLinkSplit };
 
 /** Whether `n` biscuits of chord `long` fit `run` as PLANNED (ruling R11): `long` within the run, and with even spacing (centres

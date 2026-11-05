@@ -1,12 +1,13 @@
 import type { BiscuitSize, CutFrom } from './types';
 import type { MiterSlotFault } from './miterSlots';
+import { formatLength, type Units } from '../units/length';
 
 /**
  * The words for biscuits (biscuits spec §3.3, §8.3, §9): THE one home (invariant 19) of every biscuit sentence. Copy draft, copy
  * review owed. Imports only types: `splineText.ts` reads these when a slot is a biscuit slot, so this module must never import
  * `splineText.ts` (a cycle). A later sentence that needs `endMiter` writes it out here, as `splineAlreadyDowelled` does there.
- * No length is printed (a biscuit slot is named by its size, the joiner's setting), so no `→ units` edge; one that prints a length
- * takes it (inv 52).
+ * The Properties row (`biscuitSlotRow`) prints the slot's station, so this module takes the `→ units` edge (inv 52); the other
+ * sentences print no length (a biscuit slot is named by its size, the joiner's setting).
  */
 
 /** A biscuit slot's noun with its size: `#10 biscuit slot`. */
@@ -121,3 +122,22 @@ export const biscuitLinkSplit = (names: readonly string[]) =>
  *  different counts (KM-R8). */
 export const biscuitedNote = (corners: number, perCorner: number | null) =>
   `Biscuited ${corners} ${corners === 1 ? 'corner' : 'corners'}${perCorner === null ? '' : `, ${perCorner} ${perCorner === 1 ? 'biscuit' : 'biscuits'} each`}`;
+
+/*
+ * ---- The Biscuit the miters panel and the Properties row (biscuits spec §8.1, §8.3). Copy draft, copy review owed. ----
+ */
+
+export const BISCUIT_HEADING = 'Biscuit the miters';
+export const BISCUIT_BUTTON = 'Biscuit the miters';
+export const BISCUIT_FIELD_SIZE = 'Size';
+export const BISCUIT_FIELD_COUNT = 'Count';
+export const BISCUIT_SIZE_AUTO = 'Auto';
+/** The size select's labels, by size. */
+export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10': '#10', '20': '#20' };
+
+/** A biscuit slot's Properties row (spec §8.3): `#10 biscuit slot, 1/2" from the width min side`, then a KEPT fault as the spline
+ *  rows note one (` — check: <phrase>`, then `(and N more)`). Read-only; `station` is from the `stationFrom` side of the width. */
+export function biscuitSlotRow(s: { biscuit: BiscuitSize; stationFrom?: CutFrom; station?: number }, units: Units, faults: readonly MiterSlotFault[] = []): string {
+  const base = `${biscuitSlotNoun(s.biscuit)}, ${formatLength(s.station ?? 0, units)} from the width ${s.stationFrom ?? 'min'} side`;
+  return faults.length === 0 ? base : `${base} — check: ${BISCUIT_FAULT_PHRASE[faults[0]!]}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
+}

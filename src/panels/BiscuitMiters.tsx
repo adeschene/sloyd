@@ -1,0 +1,61 @@
+import { useId, useMemo, useState } from 'react';
+import { useStore } from '../store/store';
+import { flatDocument } from '../document/tree';
+import { biscuitCorners } from '../document/biscuits';
+import { BISCUIT_SIZES } from '../document/biscuitModel';
+import type { BiscuitSize } from '../document/types';
+import {
+  BISCUIT_BUTTON, BISCUIT_COUNT, BISCUIT_FIELD_COUNT, BISCUIT_FIELD_SIZE, BISCUIT_HEADING, BISCUIT_SIZE_AUTO, BISCUIT_SIZE_LABEL, biscuitedNote,
+} from '../document/biscuitText';
+import { splineCornersLine } from '../document/splineText';
+import { AutoField } from './SplineMiters';
+
+/**
+ * The Biscuit the miters section (biscuits spec §8.1), in the multi-selection panel below Dowel the miters (the caller gates on
+ * two or more parts and wraps it in `EditLock`, inv 47). Not rendered with no mitered corner among the selection; a refusal of
+ * `biscuitCorners` shows its sentence with a disabled button. The store's refusal is shown verbatim; on success the note is
+ * `Biscuited N corners, M biscuits each` (no `M` when Auto gave the corners different counts). Any field change clears notes.
+ */
+export function BiscuitMiters({ ids }: { ids: string[] }) {
+  const doc = useStore((s) => s.doc);
+  const biscuitMiters = useStore((s) => s.biscuitMiters);
+  const corners = useMemo(() => biscuitCorners(flatDocument(doc), ids), [doc, ids]);
+  const [size, setSize] = useState<BiscuitSize | null>(null);
+  const [count, setCount] = useState<number | null>(null);
+  const [bad, setBad] = useState(false);
+  const sizeId = useId();
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const clear = () => { setError(null); setNote(null); };
+  const hidden = Array.isArray(corners) && corners.length === 0;
+  // Hidden, the Count field unmounts and its draft goes, so its parse error goes too (as Key the miters).
+  if (hidden && bad) setBad(false);
+  if (hidden) return null;
+  const refusal = typeof corners === 'string' ? corners : null;
+  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 8 ? Number(t) : null);
+  const run = () => {
+    const r = biscuitMiters(ids, { size, count });
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? biscuitedNote(r.corners, r.perCorner) : null);
+  };
+  return (
+    <>
+      <h3>{BISCUIT_HEADING}</h3>
+      {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{splineCornersLine((corners as unknown[]).length)}</p>}
+      <div className="field-grid field-grid-2">
+        <div className="field">
+          <label htmlFor={sizeId}>{BISCUIT_FIELD_SIZE}</label>
+          <select id={sizeId} className="input" value={size ?? ''} onChange={(e) => { setSize(e.target.value === '' ? null : (e.target.value as BiscuitSize)); clear(); }}>
+            <option value="">{BISCUIT_SIZE_AUTO}</option>
+            {[...BISCUIT_SIZES].reverse().map((z) => <option key={z} value={z}>{BISCUIT_SIZE_LABEL[z]}</option>)}
+          </select>
+        </div>
+        <AutoField label={BISCUIT_FIELD_COUNT} value={count} show={String} parse={parseCount} error={BISCUIT_COUNT}
+          onCommit={(n) => { setCount(n); clear(); }} onErrorChange={setBad} />
+      </div>
+      <button className="add-cut" disabled={refusal !== null || bad} onClick={run}>{BISCUIT_BUTTON}</button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {note && <p className="link-note">{note}</p>}
+    </>
+  );
+}

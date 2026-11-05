@@ -110,7 +110,7 @@ describe('the Key the miters section', () => {
     const user = userEvent.setup();
     const doc = frame();
     open(doc, FRAME);
-    await user.type(screen.getAllByLabelText('Count').at(-2)!, '9');
+    await user.type(screen.getAllByLabelText('Count').at(-3)!, '9');
     await user.tab();
     expect(button().disabled).toBe(true);
     // The document changes under the same selection (as an undo of the miters would), so the panel is not remounted.
