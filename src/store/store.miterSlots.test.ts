@@ -396,3 +396,34 @@ describe('the planners\' slot guards (fix round 1)', () => {
     expectSlotRefusal(slotted(doc, 'Left side', act), 'Left side', act);
   });
 });
+
+/*
+ * Biscuits Task 3 (ruling R6): the store's slot guard (`slotRefusal`) passes the faulted slot to `slotFaultSentence`, so an edit
+ * refused for a BISCUIT slot names a biscuit slot (`biscuitText.ts`), and a spline slot's refusal is unchanged.
+ */
+describe('the slot guard names a biscuit slot (biscuits spec §3.3, R6)', () => {
+  const part = (): Board => {
+    const b = createBoard({ id: 'a', name: 'Rail', length: 20, width: 2.5, thickness: 0.75 });
+    const mitered = { ...b, angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 1 }, b) }] };
+    const f = slotFace(mitered, 'max')!;
+    // A #10 biscuit slot at its planned numbers, centred on the face.
+    const long = 60 / 25.4, short = 4 / 25.4;
+    const slot: MiterSlot = { id: 'b1', end: 'max', stationFrom: 'min', station: (f.U - long) / 2, long, insetFrom: 'min', inset: (f.V - short) / 2, short, depth: 10 / 25.4, biscuit: '10' };
+    return withMiterSlots(mitered, [slot]);
+  };
+  beforeEach(() => setup({ ...createDocument('T'), boards: [part()] }));
+
+  it('a bore into the biscuit slot is refused with the biscuit sentence, before any edit', () => {
+    const b = part();
+    expect(miterSlotFaults(b, b.miterSlots![0]!)).toEqual([]);
+    const p = slotPrism(b, b.miterSlots![0]!)!;
+    const all = [...p.mouth, ...p.floor];
+    const [cx, cy] = [0, 1].map((i) => all.reduce((a, q) => a + q[i]!, 0) / all.length);
+    const row: Omit<HoleRow, 'id'> = { face: 'thickness', from: 'max', diameter: 0.1, depth: 'through', along: 'length', alongFrom: 'min', station: cx!, count: 1, pitch: 0, acrossFrom: 'min', inset: cy! };
+    const before = s().doc;
+    expect(s().addHoleRows('a', [row])).toBe("This would run into Rail's biscuit slot — keep it clear or remove the slot first.");
+    expect(s().addHoleRows('a', [row])).not.toBe(slotFaultSentence('Rail', 'meets'));
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(0);
+  });
+});

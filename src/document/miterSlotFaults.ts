@@ -144,8 +144,9 @@ function biscuitMisfits(s: MiterSlot, long: number): boolean {
  * byte for byte as before) is judged by the stopped slot's rules, in the same order, with its corners read off the JUDGED lens
  * (`biscuitLens(b, s, 'judged')`: circumscribed, so it CONTAINS the true arc and never under-reports) instead of the box: `size`
  * adds the biscuit's fit and the minor-arc rule (`biscuitMisfits`); `no-miter` and `off-face` read the mouth (the same);
- * `breaks-out` tests every judged vertex as a corner and every one but the four mouth corners (each polygon's ends) as a FLOOR
- * vertex for `floorBreaksBox`, with `through` false (no exemption is reachable); `meets` uses `slotHull` (the judged lens) and
+ * `breaks-out` tests every judged vertex as a corner AND as a FLOOR vertex for `floorBreaksBox`, the four mouth corners included
+ * (ruling R5: they are the arc's ends, so a chord end ON a box face is zero skin, SM-R3's verdict), with `through` false (no
+ * exemption is reachable); `meets` uses `slotHull` (the judged lens) and
  * the judged vertices' box. No rule is widened: the lens is a tighter CONTAINING shape for the same rules. A `size`-faulted
  * biscuit slot is judged on, as every stopped slot is: a major arc's lens reaches past the chord's ends (outside `slotPrism`'s
  * box) and still contains the true segment, so its `breaks-out` and `meets` over-report at worst.
@@ -180,10 +181,11 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
     || others.some((q) => prism.mouth.some((p) => below(p, q)));
   if (offFace) out.push('off-face');
 
-  // A biscuit slot's corners are its judged lens's vertices; its floor every one but the mouth corners (each polygon's ends).
+  // A biscuit slot's corners are its judged lens's vertices, and EVERY one is a floor vertex (ruling R5): its mouth corners are
+  // the arc's ends, so a chord end ON a box face is zero skin (SM-R3's verdict, as the box's floor corner there).
   const lens = biscuit ? biscuitLens(b, s, 'judged') : null;
   const corners = lens ? [...lens.near, ...lens.far] : [...prism.mouth, ...prism.floor];
-  const floor = lens ? [...lens.near.slice(1, -1), ...lens.far.slice(1, -1)] : prism.floor;
+  const floor = lens ? corners : prism.floor;
   const outside = (p: V3) => DIMENSION_ORDER.some((d, i) => p[i]! < -EPS || p[i]! > b[d] + EPS);
   const breaks = corners.some(outside) || floor.some((p) => floorBreaksBox(b, p, through && !lens))
     || others.some((q) => corners.some((p) => below(p, q)))

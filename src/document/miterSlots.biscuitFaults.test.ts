@@ -154,6 +154,43 @@ describe('breaks-out — on the judged lens (the builder check\'s sweep)', () =>
   });
 });
 
+describe('ruling R5: every judged vertex is a floor vertex, the mouth corners (the arc\'s ends) included', () => {
+  it('station 0 (a chord end ON a box face) breaks out, as the box version does (SM-R3): the case miter and the 2" frame', () => {
+    const c = mitered({ length: 20, width: 10, thickness: 0.75 }, { end: 'max', across: 'thickness', longSide: 'min', ratio: 1 });
+    const cs = biscuitSlot(c, { station: 0 });
+    // On the case miter the box version faults ONLY by zero skin (its floor corner exactly ON the width face, SM-R3) …
+    expect(slotPrism(c, plainOf(cs))!.floor[0][1]).toBe(0);
+    expect(miterSlotFaults(c, plainOf(cs))).toEqual(['breaks-out']);
+    // … and the lens's only vertices on that face are its mouth corners: the arc's interior vertices are inside the wood.
+    const j = biscuitLens(c, cs, 'judged')!;
+    expect([...j.near.slice(1, -1), ...j.far.slice(1, -1)].every((p) => p[1] > HOLE_EPS)).toBe(true);
+    expect(Math.min(...j.mouth.map((p) => p[1]))).toBe(0);
+    expect(miterSlotFaults(c, cs)).toEqual(['breaks-out']);
+    const f = FRAME2();
+    expect(miterSlotFaults(f, plainOf(biscuitSlot(f, { station: 0 })))).toEqual(['breaks-out']);
+    expect(miterSlotFaults(f, biscuitSlot(f, { station: 0 }))).toEqual(['breaks-out']);
+    // Moved in off the face, the case-miter slot is clean.
+    expect(miterSlotFaults(c, biscuitSlot(c, { station: 0.01 }))).toEqual([]);
+  });
+
+  it('no mouth corner of a fault-free slot here lies within 10·HOLE_EPS of a box face (so R5 costs them nothing)', () => {
+    const wide = mitered({ length: 20, width: 10, thickness: 3 }, { end: 'max', across: 'thickness', longSide: 'min', ratio: 1 });
+    const sharp = mitered({ length: 20, width: 2, thickness: 0.75 }, { end: 'max', across: 'width', longSide: 'min', ratio: miterRatio(60) });
+    const b = FRAME2();
+    const clean: [string, Board, MiterSlot][] = [
+      ['2" centred', b, biscuitSlot(b)], ['2" #0 0.1385', b, biscuitSlot(b, { size: '0', station: 0.1385 })],
+      ['2" #10 0.0932', b, biscuitSlot(b, { station: 0.0932 })], ['2" #20 0.0969', b, biscuitSlot(b, { size: '20', station: 0.0969 })],
+      ['2" #10 0.45', b, biscuitSlot(b, { station: 0.45 })], ['2" inset 0.001', b, biscuitSlot(b, { inset: 0.001 })],
+      ['case 10x3', wide, biscuitSlot(wide)], ['30° long point centred', sharp, biscuitSlot(sharp)],
+    ];
+    for (const [label, part, s] of clean) {
+      expect(miterSlotFaults(part, s), label).toEqual([]);
+      const gap = Math.min(...slotPrism(part, s)!.mouth.flatMap((p) => (['length', 'width', 'thickness'] as const).map((d, i) => Math.min(Math.abs(p[i]!), Math.abs(part[d] - p[i]!)))));
+      expect(gap, label).toBeGreaterThan(10 * HOLE_EPS);
+    }
+  });
+});
+
 describe('meets — the judged lens, not the box', () => {
   const b = FRAME2();
   // A station where the plain box is clean too (the table above), so the bore alone decides.
