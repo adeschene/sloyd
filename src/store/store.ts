@@ -38,6 +38,7 @@ import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortise
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
+import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
 import { applySplines, splinePlan, type SplineFields } from '../document/splines';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
 import { addedMiterKeyFaults } from '../document/miterKeyFaults';
@@ -806,6 +807,13 @@ interface StoreState {
    * and nothing done while exploded (inv 47, SM-R8: a silent no-op) or gesturing, and for a stale id.
    */
   keyMiters: (ids: string[], f: KeyFields) => { corners: number; perCorner: number | null } | string | null;
+  /**
+   * Dowel the miters (dowelled miters spec §7.4) among world parts `ids`: as `keyMiters` — `dowelPlan` decides every refusal
+   * before `edit()` (its sentence returned), ONE `edit` writes the plan (`applyDowels`, inv 46), then held points are re-judged
+   * (inv 24). On success the counts the plan used (each `null` where Auto differed between corners; `depth` is the depth in one
+   * part); null and nothing done while exploded (inv 47: a silent no-op) or gesturing, and for a stale id.
+   */
+  dowelMiters: (ids: string[], f: DowelFields) => { corners: number; perCorner: number | null; d: number | null; depth: number | null } | string | null;
   /**
    * Dovetail the corners (dovetails spec §4, §6) among world parts `ids`, at slope `1:slope`, `count` tails (null: Auto per
    * corner, or the kept count on a re-plan, G3), `swap` inverting which part takes the tails: as `boxJointCorners` —
@@ -3378,6 +3386,19 @@ export const useStore = create<StoreState>((set, get) => {
       // Inv 24: kerfs were sawn in the corners (their outside vertices are snap points); judged on the written document.
       judgeHeld();
       return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    dowelMiters: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = dowelPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applyDowels(doc, plan));
+      // Inv 24: bores were drilled in the corners (their rims are snap points); judged on the written document.
+      judgeHeld();
+      return { corners: plan.corners, perCorner: plan.perCorner, d: plan.d, depth: plan.depth };
     },
 
     dovetailCorners: (ids, slope, count, swap, joint = 'keep', lap = null, lip = null, lipEdges = 'ends-top') => {

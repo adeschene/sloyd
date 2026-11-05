@@ -2,6 +2,7 @@ import type { CutFrom } from './types';
 import type { HoleFaultKind } from './holeFaults';
 import { cap, endMiter } from './splineText';
 import { formatLength, type Units } from '../units/length';
+import { holeLengthText } from './holeText';
 
 /**
  * The words for dowelled miters (dowelled miters spec §7; fu 680): THE one home (invariant 19) of Dowel the miters' sentences.
@@ -68,6 +69,20 @@ export function dowelFault(name: string, end: CutFrom, kind: HoleFaultKind): str
 }
 
 /** The success note (spec §7.4, draft): `Dowelled N corners, M dowels each, <d> × <length>.` `length` is the dowel's length
- *  (twice its depth in one part). */
-export const dowelDone = (corners: number, perCorner: number, d: number, length: number, units: Units) =>
-  `Dowelled ${corners} ${corners === 1 ? 'corner' : 'corners'}, ${perCorner} ${perCorner === 1 ? 'dowel' : 'dowels'} each, ${formatLength(d, units)} × ${formatLength(length, units)}.`;
+ *  (twice its depth in one part). Each of `perCorner`, `d` and `length` is `null` when Auto gave the corners different values
+ *  (mixed stock): that piece is then left out rather than naming one corner's. */
+export const dowelDone = (corners: number, perCorner: number | null, d: number | null, length: number | null, units: Units) => {
+  const each = perCorner === null ? '' : `, ${perCorner} ${perCorner === 1 ? 'dowel' : 'dowels'} each`;
+  const size = d !== null && length !== null ? `, ${holeLengthText(d, units, 'diameter')} × ${formatLength(length, units)}`
+    : d !== null ? `, ${holeLengthText(d, units, 'diameter')} diameter`
+    : length !== null ? `, ${formatLength(length, units)} long` : '';
+  return `Dowelled ${corners} ${corners === 1 ? 'corner' : 'corners'}${each}${size}.`;
+};
+
+/** The Dowel the miters section (spec §7.3). Drafts; copy review owed. */
+export const DOWEL_HEADING = 'Dowel the miters';
+export const DOWEL_BUTTON = 'Dowel the miters';
+export const DOWEL_FIELD_COUNT = 'Count';
+export const DOWEL_FIELD_DIAMETER = 'Diameter';
+export const DOWEL_FIELD_DEPTH = 'Depth';
+export const dowelCornersLine = (n: number) => `${n} mitered ${n === 1 ? 'corner' : 'corners'}`;
