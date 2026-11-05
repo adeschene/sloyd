@@ -31,10 +31,10 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `87be2425`, bundle `index-CLUIEvol.js`, CSS `index-CHdJmVk3.css`, SCHEMA 41** (dowelled miters fu 680; deployed 2026-11-05; detail: `docs/rounds.md`).
-- **Rollback:** to `44d2b28a` is free (no schema change); the nearest refusing boundary is `6cf976fc` (`index-CtP972Jx.js`, schema 40) — it refuses every project saved at 41; export first.
+- **Production: `8cc50b87`, bundle `index-BrRYIdwx.js`, CSS `index-CHdJmVk3.css`, SCHEMA 41** (dowelled miters fu 680 + copy review fu 824; deployed 2026-11-05; detail: `docs/rounds.md`).
+- **Rollback:** to `87be2425` or `44d2b28a` is free (no schema change); the nearest refusing boundary is `6cf976fc` (`index-CtP972Jx.js`, schema 40) — it refuses every project saved at 41; export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-05):** the dowelled miters copy review (fu 824). Then the Plans session (fu 654's half); owed: tenons by eye; then the feature-sized list (ask first).
+- **NEXT (2026-11-05):** the Plans session (fu 654's half); owed: tenons by eye; then the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
