@@ -362,12 +362,20 @@ export function cutHoleRims(board: Board, h: Hole): [V3, V3][] {
  * `r` is judged whether or not `board.holes` holds it, as holeFaults judges it (cutEntry finds the row on the board).
  */
 export function entryWoodDepth(board: Board, r: HoleRow): number | undefined {
-  if (r.count !== 1 || r.depth === 'through' || r.face !== 'length') return undefined;
+  const x = rowEntry(board, r);
+  if (!x) return undefined;
+  const { h, e } = x;
+  if (!tiltedHole(h)) return (r.depth as number) - e.run;
+  return (h.reach - e.run) * Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+}
+
+/** A single-hole row's bore and its entry through an end cut's face (`cutEntry`), or null: `entryWoodDepth`'s lookup, shared
+ *  with the bench line's miter-face position (`holeText` `miterFaceWhere`). `r` is judged whether or not `board.holes` holds it. */
+export function rowEntry(board: Board, r: HoleRow): { h: Hole; e: CutEntry } | null {
+  if (r.count !== 1 || r.depth === 'through' || r.face !== 'length') return null;
   const h = holeInstances(board, r)[0]!;
   const e = cutEntry({ ...board, holes: [...board.holes.filter((x) => x.id !== r.id), r] }, h);
-  if (!e) return undefined;
-  if (!tiltedHole(h)) return r.depth - e.run;
-  return (h.reach - e.run) * Math.hypot(h.bit[0], h.bit[1], h.bit[2]);
+  return e ? { h, e } : null;
 }
 
 /**

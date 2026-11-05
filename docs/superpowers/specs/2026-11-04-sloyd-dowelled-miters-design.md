@@ -329,6 +329,10 @@ schema change (still 41).
 - **DM-R8 (Task 8): the task splits.** The records (Steps 1 and 3) by an implementer first; the browser check (Step 2) is driven by the
   controller with the user watching, after the final review (the user must watch on real hardware); the merge and deploy wait for the user.
   *Cost if wrong:* none. Awaits the user's approval.
+- **DM-R9 (final review; the USER's ruling 2026-11-05, "On the miter face"): an entering TILTED bore's bench line prints where the dowel
+  sits ON THE MITER FACE** (`holeText` `miterFaceWhere`): from the miter's long point along the face's slope, and from the row's named
+  stock side across it, the mouth centre `c + run·bit` (§5); every other hole line byte for byte as before. *Cost if wrong:* wording only
+  (copy review owed). Ruled by the user.
 
 **Differences from the text above, recorded (not rulings):** the follow-ups §10 names are fu 817–823 and 828, with 824 (the copy review of
 `dowelText.ts`), 825 (mirrored vs plain rows agree only to about 1e-15 across separate documents), 826 (DM-R4) and 827 (the swept-profile

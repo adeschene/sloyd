@@ -4,7 +4,10 @@ import { faceName } from './angleText';
 import { acrossOf } from './holes';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
 import { curveKindWord } from './curves';
-import { entryWoodDepth, holeFaults, type FaultCurve, type HoleFault } from './holeFaults';
+import { entryWoodDepth, holeFaults, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
+import { tiltedHole } from './holes';
+import { miterLongSide } from './angleCuts';
+import { slotFace, slotMiter } from './miterSlots';
 import type { ProfileKind } from './profiles';
 
 /** "end" for the length, "side" for width and thickness: THE one home of the word (the Properties labels read it too). */
@@ -86,7 +89,7 @@ export function holeLengthText(v: number, units: Units, kind: 'diameter' | 'pitc
  * ends with its first fault and how many more — the user's ruling: the bench must not read a wrong row silently.
  */
 export function holeLine(board: Board, r: HoleRow, units: Units): string {
-  const base = holeLineBase(r, units, entryInWood(board, r));
+  const base = holeLineBase(r, units, entryInWood(board, r), miterFaceWhere(board, r, units));
   const faults = distinctFaults(holeFaults(board, r));
   if (faults.length === 0) return base;
   return `${base} — check: ${holeFaultText(faults[0]!, r)}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
@@ -191,14 +194,47 @@ export function entryInWood(board: Board, r: HoleRow): number | undefined {
   return entryWoodDepth(board, r);
 }
 
-function holeLineBase(r: HoleRow, units: Units, inWood?: number): string {
-  return holeLineSquare(r, units, inWood) + tiltText(r);
+/**
+ * Where a TILTED bore entering through its end miter (a planned dowel, dowelled miters spec §5) sits ON THE MITER FACE, as a
+ * doweling jig is set (the user's ruling 2026-11-05, "On the miter face"): its distance from the miter's LONG POINT along the
+ * face's slope direction, and from a named stock side across the face, e.g. `on the miter face 7/8" from the long point and
+ * 3/8" from the thickness min side`. Its stored mouth (spec §3.2) is the axis traced back through the waste and may lie off
+ * the part, so it is not printed. The mouth centre on the plane is `c + run·bit` (`cutEntry`'s axial run; `snapPoints.ts`'
+ * point). `slotFace`'s frame: on a frame miter `u` is the face's diagonal and `v` the thickness, on a case miter `u` the width
+ * and `v` the diagonal; `o` at width 0, thickness 0, both axes pointing away from it, so a coordinate is its distance from the
+ * min side. The long point is `miterLongSide`'s side of the miter's `along` (the angle cut's own flags, flipped with the part's
+ * mirror, inv 44). The side across is named by the row's own flag on that dimension, as the stored line names it, so a mirrored
+ * part (its flags flipped, its geometry reflected) prints the same numbers. Null for every other row (byte for byte as before),
+ * and for an end cut with no face frame (`slotFace` null: a compound or offset miter).
+ */
+export function miterFaceWhere(board: Board, r: HoleRow, units: Units): string | null {
+  const x = rowEntry(board, r);
+  if (!x || !tiltedHole(x.h)) return null;
+  const c = slotMiter(board, r.from);
+  const f = slotFace(board, r.from);
+  if (!c || !f) return null;
+  const { h, e } = x;
+  const rel = [0, 1, 2].map((i) => h.centre[i]! + e.run * h.bit[i]! - f.o[i]!);
+  const on = (w: readonly number[]) => rel[0]! * w[0]! + rel[1]! * w[1]! + rel[2]! * w[2]!;
+  const frameMiter = c.along === 'width';
+  const slope = frameMiter ? on(f.u) : on(f.v);
+  const fromLong = miterLongSide(c, board) === 'min' ? slope : (frameMiter ? f.U : f.V) - slope;
+  const across: Dimension = frameMiter ? 'thickness' : 'width';
+  const side = r.along === across ? r.alongFrom : r.acrossFrom;
+  const coord = frameMiter ? on(f.v) : on(f.u);
+  const fromSide = side === 'min' ? coord : board[across] - coord;
+  return `on the miter face ${formatLength(fromLong, units)} from the long point and ${formatLength(fromSide, units)} from the ${across} ${side} ${end(across)}`;
 }
 
-function holeLineSquare(r: HoleRow, units: Units, inWood?: number): string {
+function holeLineBase(r: HoleRow, units: Units, inWood?: number, onFace?: string | null): string {
+  return holeLineSquare(r, units, inWood, onFace) + tiltText(r);
+}
+
+function holeLineSquare(r: HoleRow, units: Units, inWood?: number, onFace?: string | null): string {
   const f = (n: number) => formatLength(n, units);
   const size = holeSizeText(r, units, inWood);
   const where = `in ${holeFaceText(r)}`;
+  if (onFace) return `Hole ${size} ${where}, ${onFace}`;            // a single-hole row (only one enters)
   const across = acrossOf(r);
   const inset = `${f(r.inset)} in from the ${across} ${r.acrossFrom} ${end(across)}`;
   if (r.count === 1) return `Hole ${size} ${where}, ${f(r.station)} from the ${r.along} ${r.alongFrom} ${end(r.along)}, ${inset}`;
