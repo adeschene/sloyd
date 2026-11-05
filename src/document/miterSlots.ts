@@ -285,6 +285,27 @@ export function biscuitLens(b: Part, s: MiterSlot, kind: 'judged' | 'drawn'): Bi
   return { near: poly(mouth[0], mouth[1]), far: poly(mouth[3], mouth[2]), mouth };
 }
 
+/** Where a slid biscuit slot sits across its face (ruling R16): the fence setting, `d` from the thickness `from` side. */
+export interface BiscuitFence { from: CutFrom; d: number }
+
+/**
+ * The fence setting of a biscuit slot that is NOT centred across its face (ruling R16; biscuits spec C11, the slide): the mouth's
+ * distance from the face edge it slid toward (the NEARER thickness side along v, `slotFace`'s `v` signed toward +thickness, so
+ * v = 0 is the thickness `min` side), read in both encodings (`insetFrom` min or max) to the same answer. Null for a centred slot
+ * (its two distances equal to 1e-9: the planner centres unrounded on the face's middle), a slot with no face, or one that is not a
+ * biscuit slot. Numbers only; the words are `biscuitText.ts`'. A woodworker centres the fence unless told otherwise, so every
+ * biscuit line prints this when it is not null.
+ */
+export function biscuitFence(b: Part, s: MiterSlot): BiscuitFence | null {
+  if (!isBiscuitSlot(s)) return null;
+  const f = slotFace(b, s.end);
+  if (!f) return null;
+  const dMin = s.insetFrom === 'max' ? f.V - s.inset - s.short : s.inset;
+  const dMax = f.V - s.short - dMin;
+  if (Math.abs(dMin - dMax) <= 1e-9) return null;
+  return dMin < dMax ? { from: 'min', d: dMin } : { from: 'max', d: dMax };
+}
+
 /** A lens's hull for the separating-axis test: every near and far vertex, and as edges the sweep (`far[0] − near[0]`) and each
  *  side of the near polygon, the chord included. Built by hand (`keyHull`'s precedent, KM-R3): `hullOf` takes quads and would
  *  drop the arc sides' face normals. */

@@ -248,7 +248,7 @@ describe('fu 844(2): a width-mirrored UPRIGHT part rounds its station once, on t
     const run = (doc: SloydDocument) => {
       const ids = worldParts(doc).map((b) => b.id);
       const after = applyBiscuits(doc, planOf(doc, ids));
-      const stations = new Map((after.definitions[0]!.boards as Board[]).flatMap((b) => b.miterSlots!.map((x) => [`${b.id}.${x.end}`, x] as const)));
+      const stations = new Map<string, MiterSlot>((after.definitions[0]!.boards as Board[]).flatMap((b) => b.miterSlots!.map((x) => [`${b.id}.${x.end}`, x] as [string, MiterSlot])));
       const as = cornersOf(doc, ids).map((c) => ({ key: `${c.a.split('/').pop()}.${c.endA}`, dim: mirrorDim(worldParts(doc).find((b) => b.id === c.a)!) }));
       return { stations, as };
     };
