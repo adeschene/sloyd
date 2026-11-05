@@ -1020,6 +1020,35 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     ellipse, ONE segment when edge-on), the part diagram's side view (the bore starts on the cut plane). **Its bench line and Plans key
     print the depth FROM THE CUT FACE** (`entryInWood`, then `holeSizeText`'s `… deep from the end cut`, the ONE home of a hole's size
     text); every other hole's text is byte for byte as before.
+    **A TILTED bore may enter too (dowelled miters, fu 680; NO schema change; spec `2026-11-04-sloyd-dowelled-miters-design.md` and its
+    *Amended (build)* block).** `cutEntry`'s tilted branch (`tiltedEntryOf`) is a recogniser of its own shape; the square branch above is
+    untouched and byte for byte as before (`cutEntrySquare.snapshot.json`; Add apron's bores are pinned by it). For a headless, blind,
+    single-hole tilted bore on the `length` face it names the ENTERED cut first: the end miter at the bore's own end (`endCutOf`, read once
+    in `stockChecks`; at most one), and NO other plane is a reason to refuse entry (a tilted bore's stored mouth often overhangs into air
+    past an edge, where a chamfer or bevel would be "reached" by the air run alone; the fault rules judge every other plane on the wood).
+    It enters when `n·bit > HOLE_EPS` (`bit` unnormalised, its face component ±1, so a parameter along it is AXIAL) and every generator
+    crosses strictly inside `(HOLE_EPS, reach − HOLE_EPS)`: the axis at `run = −f0/(n·bit)`, a generator offset `w` at
+    `run − n·w/(n·bit)`, so the disc spans `run ± r·‖n − (n·b̂)·b̂‖/(n·bit)` (the NORM form, never `r·√(1 − (n·b̂)²)`: a dowel square to its
+    miter face has `n·b̂` = 0.9999999999999999 in floats and the root form's spread is above `HOLE_EPS`). **The stored mouth may lie OFF the
+    stock face** (the axis back-projected through the miter's waste to the end plane: on a 45° frame miter a centred dowel lands on the
+    end face's edge, one past the centre beyond it); the row keeps its stored form with `station` and `inset` ≥ 0 (the loader drops a negative
+    one), and **no rule may read the stored mouth as wood.** **Every fault rule and every reader judges a tilted entering bore on its WOOD
+    PIECE `P`** (`woodPiece`): the cylinder from the plane's crossing curve `E` (an ellipse; the cylinder cut by the miter's plane) to the
+    bottom disc `D`; a linear function's extreme over `P` is over `E ∪ D` (convexity). `E`'s half-extent along `g` is
+    `r·|h − (h·b̂)·b̂|` with `h = g − n·(g·b̂)/(n·b̂)`, exact. `breaks-out`: `P`'s box inside the stock on all three axes, tangent allowed
+    (exact). `off-flat`: the entered cut skipped, every other angle cut's plane by the minimum over `E ∪ D` (exact), a rectangular cut by
+    `P`'s box touching its region (CONSERVATIVE, as `tiltedOffFlat`); `into-curve` and the swept-profile test on `P`'s box
+    (CONSERVATIVE); `too-deep` unchanged (the bottom disc); `too-shallow` not judged (the entry face is the miter, and the strict
+    crossing condition is its analogue). `meets-hole` reads the capsule of `P` (axial `run − spread` to the far end; CONSERVATIVE). The
+    slot, kerf and mortise deciders (`boreHull`, `boreMeetsMortise`) still read the whole bore from its STORED mouth: the air run can
+    only over-report (CONSERVATIVE, accepted, fu 826). `holeInStock` stays false for every entering bore. Readers: `slideToCut` slides along
+    the BIT (`q = p + s·bit`, `s = −(n·p + d)/(n·bit)`); rims (`cutHoleRims`), the drawings' hole pass and the part diagram draw the
+    mouth ring slid onto the plane and walls from the plane, nothing in the waste (inv 16); `snapPoints` puts the mouth centre at
+    `c + run·bit`; `cutMouthT` and the dowel joint's `dowelMouth` read `run` axially; the bench line prints the depth from the miter face
+    along the bit, `(reach − run)·‖bit‖` (`entryWoodDepth`, the ONE formula, which Add apron's square bores also read, their result
+    unchanged). `hasEnteringBore` is the ONE test that an end already has one. A project with no tilted bore entering an end miter is
+    byte for byte as before in every reader; the ONE ruled change: a stored tilted, single, blind, headless bore on the `length` face
+    that enters by these conditions was faulted `off-flat` before and is now an entering bore (pinned).
     **A row may TILT (angled holes, schema 23; spec `2026-10-24-sloyd-angled-holes-design.md` and its *Amended (build)* block).**
     `HoleRow.tiltAlong` / `tiltAcross` are the bit's travel per inch of axial travel (along the face's normal), relative to the
     row's own flags (positive toward the far end from `alongFrom`, the far side from `acrossFrom`), stored only when non-zero,
@@ -2995,6 +3024,21 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       with a compound end cut exactly (`hasCompoundCut`, inv 56); a rake-free apron is described to the model like any part (spec §7's
       check, fu 682). A TENONED apron and its mortised legs are refused by joinery and Repair and kept whole by Refine (inv 41, 56, 67).
       Follow-ups 673–706; the tenon branch's 707–734.
+    - **Dowelled miters (fu 680; NO schema change; spec `2026-11-04-sloyd-dowelled-miters-design.md`).** **`dowelledMiters.ts` `dowelPlan` is the
+      ONE planner of Dowel the miters, and nothing about a dowelled miter is stored beyond ordinary tilted hole rows** (a dowel square to the
+      miter face is a single-hole row tilted by the miter angle, its bore a TILTED ENTERING bore, inv 50; the joint is `dowelJoints`, unchanged
+      in its conditions; the pairs are never granted by proximity). Pure `(doc, ids, fields)`; every refusal BEFORE `edit()`, one sentence
+      per part, in `keyPlan`'s order: typed fields, then the corners (`dowelCorners`: `cornerCandidates` with Key the miters' two changes,
+      u axes need not be parallel and a collinear scarf is refused; a leaning part, a compound or offset miter, ratios that differ, a miter
+      past 45°), an end already dowelled, splined or keyed, the layout (`dowelLayout`: Count, Diameter and Depth Auto or typed, EVEN
+      spacing or, when even spacing's Auto depth is below the diameter, a PACKED row — a frame miter only —, too many, too thin), every
+      planned row's fault by `holeFaults` (`camPairs: false`), one storage target per group, the link post-condition. **The planned pairs
+      are ASSERTED**: `dowelJoints` on the planned document must return exactly the planned pairs for each corner, or the plan throws
+      (a planner bug never ships a joint the checks do not see). ONE undo entry (`applyDowels`); exploded, a silent no-op; links and copies
+      through `writeBackParts` (keepWorld). Positions are measured and rounded from the run's PHYSICAL first end (the splines' `first` rule),
+      so equal corners write equal rows; each stored row's `station` and `inset` are chosen ≥ 0 (inv 50); a typed depth is judged by
+      faults only. Spline the miters and Key the miters refuse an end that is dowelled, and Dowel the miters one that is splined or keyed
+      (the both-ways rule). Words: `dowelText.ts`.
 67. **A rectangular tenon and a mortise are STORED features of a part (schema 37: `Board.rectTenons?`, `Board.mortises?`);
     `rectTenons.ts` is the tenon's ONE home and ONE fault decider (`rectTenonFaults`), `mortises.ts` the mortise's ONE geometry home
     and ONE fault decider (`mortiseFaults`), and `mortiseJoints.ts` `seatedInMortise` the ONE recogniser of the joint — the THIRD

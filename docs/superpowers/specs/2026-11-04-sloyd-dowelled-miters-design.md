@@ -294,3 +294,42 @@ and offset miters; Generate and joinery authoring dowelled miters; the copy revi
   bores drawn only in the wood (rims on the miter face, X-ray, explode, section); the Plans sheet and part diagrams; the cut
   list's hole lines; the design check clean on a standing frame; one undo. The by-eye list goes to the user.
 - **Build and suite**: `npm run build`, the full suite, perf guards quiet.
+
+## Amended (build)
+
+Rulings and differences from the build (2026-11-04/05, branch `dowelled-miters` off master `2cad09f3`, commits `bcef266e..f22b7009`, 7 code
+tasks each reviewed clean; the controller's ledger `.superpowers/sdd/2026-11-04-sloyd-dowelled-miters/progress.md`). **Status: awaits the
+user's approval** (the branch is NOT merged and NOT deployed; the browser check, `docs/browser-verification-dowelled-miters.md`, is
+pending). Each line says what was decided, why, and what it costs if wrong. Inv 50 and inv 66 (`docs/invariants.md`) state the build. No
+schema change (still 41).
+
+- **DM-R1 (pre-flight): production row construction is `dowelRowAt(...)` in `dowelledMiters.ts`**, written independently of the fixture's
+  `squareToMiterRow`, which stays a test oracle (no task named a production row builder). *Cost if wrong:* two implementations of one
+  back-projection (the tests compare them, which is the point). Awaits the user's approval.
+- **DM-R2 (pre-flight): `entryWoodDepth(board, r)` lives in `holeFaults.ts`** beside `cutEntry`, imported by `holeText.ts` and `aprons.ts`
+  (§5's one formula), avoiding a `holeText` <-> `aprons` import cycle. *Cost if wrong:* one function in a different file than the plan says.
+  Awaits the user's approval.
+- **DM-R3 (Task 2): the plan's mutation "drop `extent`'s `(h·b̂)b̂` term" is unkillable.** `h·b̂` is 0 by algebra (`h = g − n(g·b̂)/(n·b̂)`),
+  so the half-extent is `r·‖h‖`; the term is kept as §4 states it, and no rounding fixture is demanded. *Cost if wrong:* none (the term is
+  identically zero). Awaits the user's approval.
+- **DM-R4 (Task 2): `boreMeetsMortise` and the slot, kerf and mortise deciders keep reading the whole bore from the STORED mouth**
+  (CONSERVATIVE, over-report only), although §4's table lists meets-mortise on the capsule; this is §11's builder-check residue (fu 826).
+  *Cost if wrong:* a dowel near a mortise, slot or kerf on the same part may be refused when only its air run touches. Awaits the user's
+  approval.
+- **DM-R5 (Task 5 review): positions are measured and rounded from the run's PHYSICAL first end**, the splines' `first` rule (frame or scarf:
+  `a`'s long point; case: the end lower along the world axis the run is most nearly parallel to), so equal corners write equal rows. §7.2's
+  stated purpose wins over its wording "in `a`'s frame". *Cost if wrong:* rows shift by up to half a grid step versus `a`'s-frame rounding;
+  nothing joins differently. Awaits the user's approval.
+- **DM-R6 (Task 5 review): the implementer's readings of §7.2–7.3 stand**: the last dowel's `E` clearance is perpendicular; packing is decided
+  by the Auto depth even when a depth is typed; an empty skin range refuses `dowelTooThin`; a corner is a frame miter if either side is one.
+  *Cost if wrong:* a typed-depth corner may pack when the user expected an even row. Awaits the user's approval.
+- **DM-R7 (Task 5 review): the implementer's `vRef` is accepted** (`v` measured and rounded from a physical edge: a case miter from its long
+  point, a frame miter from its lower world face), as within DM-R5 (same root cause, the box's Front/Back split). *Cost if wrong:* `v`
+  shifts by under half a grid step. Awaits the user's approval.
+- **DM-R8 (Task 8): the task splits.** The records (Steps 1 and 3) by an implementer first; the browser check (Step 2) is driven by the
+  controller with the user watching, after the final review (the user must watch on real hardware); the merge and deploy wait for the user.
+  *Cost if wrong:* none. Awaits the user's approval.
+
+**Differences from the text above, recorded (not rulings):** the follow-ups §10 names are fu 817–823 and 828, with 824 (the copy review of
+`dowelText.ts`), 825 (mirrored vs plain rows agree only to about 1e-15 across separate documents), 826 (DM-R4) and 827 (the swept-profile
+wood-box call site has no own test); fu 680 is closed for square-to-face dowels (`docs/follow-ups.md`).

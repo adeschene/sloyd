@@ -514,6 +514,20 @@ src/
 │   │                     miterKeyCutLines (the cut list's `N keys …` lines, no part name, KM-R10), the Keys block's heading and row (keyRowLine, `cut to a
 │   │                     triangle, trim flush`), Buying's keyPieceName / keyPlaneNote / keyStockLabel, KEY_REFUSAL (joinery, Repair, a joined Refine),
 │   │                     keyedAcross (Stretch)
+│   ├── dowelledMiters.ts Dowel the miters (dowelled miters §7, invs 50, 66; fu 680): dowelCorners (THE corner finder: splines.ts cornerCandidates with
+│   │                     Key the miters' two changes, the u axes need not be parallel, a collinear scarf refused (dowelScarf); a leaning part, a compound or offset
+│   │                     miter, differing ratios, a miter past 45° refused), DowelFields, dowelLayout (the Auto Count / Diameter / Depth rules, EVEN spacing or
+│   │                     PACKED on a frame miter, positions rounded once from the run's PHYSICAL first end (DM-R5), v the deepest row inside the skin range;
+│   │                     dowelTooThin / dowelTooMany), dowelRowAt (THE row builder, DM-R1: a single-hole row square to the miter face, its station and inset the
+│   │                     axis back-projected onto the end plane and chosen ≥ 0, the flags by sideAt), dowelPlan (THE planner, pure: fields, corners, already
+│   │                     dowelled / splined / keyed, per-corner layout, rows, holeFaults (camPairs false), oneTargetPerGroup, outsideDefinition, linkSplit,
+│   │                     then the dowelJoints ASSERTION), applyDowels (splines.ts writePlanned: writeBackParts, keepWorld); dowels.corners / .layout / .plan /
+│   │                     .assert tests, store/dowelMiters.test.ts
+│   ├── dowelText.ts      THE dowel-miter words (→ units; inv 19; copy draft, fu 824): the planner's refusals (dowelLeaning, dowelCompound, dowelOffset,
+│   │                     dowelRatios, dowelScarf, dowelSteep, dowelAlready / Splined / Keyed, dowelTooThin, dowelTooMany, dowelLinkedDisagree, dowelLinkSplit,
+│   │                     dowelOutsideDefinition, dowelFault by kind), the success note (dowelDone), the panel's heading, button and field labels
+│   ├── dowelledMiterFixtures.ts TEST-ONLY (never import it from a module): frameMiterPart / caseMiterPart (a mitered part of either corner kind), squareToMiterRow
+│   │                     (the independent oracle of dowelRowAt, DM-R1), and the cases of the square-bore identity snapshot (cutEntrySquare.snapshot.json, G4)
 │   ├── splineFixtures.ts TEST-ONLY (never import it from a module): stile / rail / frameParts (a 4-part 45° frame), boxParts (a case-mitered box),
 │   │                     rabbetedFrameParts (the frame rabbeted at the inside, or outside, back edge: SM-R14), scarf (a collinear splice), sleeveParts
 │   │                     (a standing case sleeve)
@@ -1226,6 +1240,10 @@ src/
                      counts it returns (no `M` when `perCorner` is null); any field change clears the notes) and MiterKeysPart (the single-part
                      `Miter keys` list after MiterSlotsPart, only on a keyed part: each kerf's bench line, read-only, with Remove —
                      `removeMiterKey`); KeyMiters.test.tsx
+                     DowelMiters (dowelled miters §7, invs 50, 66): DowelMiters (in the multi-selection panel for two or more parts, below KeyMiters, inside
+                     its EditLock; renders nothing without a mitered corner (`dowelCorners`), a refusal shown with the button disabled; `N mitered corners`,
+                     Count, Diameter, Depth (each blank for Auto, AutoField from SplineMiters); the store's `dowelMiters` refusal verbatim as the alert, the
+                     success note `Dowelled N corners, M dowels each, <d> × <2·depth>`; any field change clears the notes); DowelMiters.test.tsx
 │                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);
 │                     Apron (aprons §4, inv 66): ApronSection (in the multi-selection panel beside Stretcher, the same gate, inside its EditLock: Top,
 │                     Width, Thickness, Dowels — CountField, 1 to 8 —, Dowel diameter, Depth in leg, Depth in apron, `Add apron` disabled while a
