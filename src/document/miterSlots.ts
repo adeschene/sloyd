@@ -1,8 +1,10 @@
 import type { AngleCut, Board, CutFrom, Dimension, MiterSlot, Region } from './types';
 import { depthAt, endCutOf, keptHalfSpace, miterFields, type V3 } from './angleCuts';
-import { at, clipSegment, cross, hullOf, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
+import { at, clipSegment, cross, dot, hullOf, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
 import { DIMENSION_ORDER } from './geometry';
-import { HOLE_EPS, type Plane } from './holes';
+import { HOLE_EPS, PRISM_EPS, type Plane } from './holes';
+import { CURVE_TOLERANCE } from './curves';
+import { BLADE_RADIUS, biscuitArcRadius, isBiscuitSlot } from './biscuitModel';
 
 /**
  * Every field of `MiterSlot` that decides "same slot": all but `id` (splined miters spec §3, invariant 40). A TABLE CHECKED
@@ -214,10 +216,101 @@ export function throughShear(f: SlotFace, depth: number): number {
 
 /** The slot's prism as a hull for the separating-axis test (`hulls.ts`), its wall-edge axis the REAL floor's, `floor[0] −
  *  mouth[0]` (through splines spec §4): a through slot's floor is sheared, so n would test a wrong face normal for its u-end
- *  walls and over-report; a stopped slot's is `depth·n`, n's direction, so its verdicts are as before. Null with no usable miter. */
+ *  walls and over-report; a stopped slot's is `depth·n`, n's direction, so its verdicts are as before. Null with no usable miter.
+ *  A BISCUIT slot's (biscuits spec §3.1, C5) is its JUDGED lens's (`biscuitLens`, `lensHull`), so every decider's `meets` sees the
+ *  circumscribed arc, never the box; the branch is gated on `biscuit`, so every other slot's hull is byte for byte as before. */
 export function slotHull(b: Part, s: MiterSlot): Hull | null {
+  if (isBiscuitSlot(s)) {
+    const j = biscuitLens(b, s, 'judged');
+    return j ? lensHull(j) : null;
+  }
   const p = slotPrism(b, s);
   return p ? hullOf(p.mouth, p.floor, sub(p.floor[0], p.mouth[0])) : null;
+}
+
+/*
+ * ---- The biscuit lens (biscuits spec §3.1) ----
+ */
+
+/**
+ * The angular step of a biscuit slot's arc sampling: `curves.ts`' `arcChords` rule (the chord whose sagitta is `CURVE_TOLERANCE`,
+ * `2·acos(1 − tol / r)`) for an arc of the joiner's blade radius (`BLADE_RADIUS`), so a biscuit's arc is sampled as finely as a
+ * drawn curve of that radius. `curves.ts` has no angular constant of its own (it derives the step per arc); this is that
+ * derivation, fixed at the one radius a planned slot has. About 0.143 rad (8.2°): 10 segments for a #10, 12 for a #20.
+ */
+export const BISCUIT_ARC_STEP = 2 * Math.acos(1 - CURVE_TOLERANCE / BLADE_RADIUS);
+
+/** A biscuit slot's lens, part-local: the segment polygon at `v = inset` (`near`) and at `v = inset + short` (`far`), each from the
+ *  chord's −u end through the arc to its +u end; `mouth` is `slotPrism`'s mouth exactly. */
+export interface BiscuitLens { near: V3[]; far: V3[]; mouth: Quad }
+
+/**
+ * THE ONE reader of a biscuit slot's curved shape (biscuits spec §3.1), part-local; null when `s` has no `biscuit` or no prism
+ * (`slotPrism` null: no usable miter). In the plane of the blade (u and n), the chord is the mouth's run at depth 0 and the arc
+ * passes through its two ends and the point `depth` deep at its middle: radius `biscuitArcRadius` (derived, never stored), centre
+ * on the run's middle line `r − depth` OUTSIDE the face. The arc's half-angle is `atan2(long/2, r − depth)` (past π/2 for a major
+ * arc, which `size` faults); its range is sampled in N equal steps, N = ⌈range / BISCUIT_ARC_STEP⌉ rounded UP TO EVEN, so a
+ * sample falls on the middle: the drawn lens reaches `depth` exactly there, and the judged lens's two vertices beside it lie on
+ * that sample's tangent, the floor's own plane, so it stays inside `slotPrism`'s box.
+ * - `'drawn'`: the chord's ends (the mouth corners, exactly) and the N − 1 interior samples ON the arc: inscribed.
+ * - `'judged'`: the chord's ends and the N intersections of consecutive samples' TANGENTS (radius `r / cos(Δ/2)` at the
+ *   mid-angle): circumscribed, so it CONTAINS the true lens (CONSERVATIVE, inv 68) and lies within `r·(1/cos(Δ/2) − 1)` of it.
+ * Built from the mouth corners along the face's `u` and `n` (inv 44: no stored station is re-read here), so both encodings
+ * (`stationFrom`, `insetFrom` min or max) build the same points. A slot with no positive `long` or `depth` (faulted `size`) has
+ * no arc: its lens is the box's outline (mouth corner, floor corner, floor corner, mouth corner).
+ */
+export function biscuitLens(b: Part, s: MiterSlot, kind: 'judged' | 'drawn'): BiscuitLens | null {
+  if (!isBiscuitSlot(s)) return null;
+  const p = slotPrism(b, s);
+  if (!p) return null;
+  const f = slotFace(b, s.end)!;
+  const { mouth, floor } = p;
+  const long = stoppedRun(s).long;
+  const depth = s.depth;
+  if (!(long > 0 && depth > 0 && Number.isFinite(long) && Number.isFinite(depth))) {
+    return { near: [mouth[0], floor[0], floor[1], mouth[1]], far: [mouth[3], floor[3], floor[2], mouth[2]], mouth };
+  }
+  const r = biscuitArcRadius(long, depth);
+  const half = Math.atan2(long / 2, r - depth);
+  const n = Math.max(2, 2 * Math.ceil(Math.ceil((2 * half) / BISCUIT_ARC_STEP - 1e-9) / 2));
+  const dphi = (2 * half) / n;
+  // A point at angle φ (0 at the middle) and distance ρ from the centre, measured from the chord's −u end `A`.
+  const point = (A: V3, phi: number, rho: number): V3 => at(at(A, long / 2 + rho * Math.sin(phi), f.u), depth - r + rho * Math.cos(phi), f.n);
+  const poly = (A: V3, B: V3): V3[] => {
+    const mid: V3[] = [];
+    if (kind === 'drawn') for (let i = 1; i < n; i += 1) mid.push(point(A, -half + i * dphi, r));
+    else for (let i = 0; i < n; i += 1) mid.push(point(A, -half + (i + 0.5) * dphi, r / Math.cos(dphi / 2)));
+    return [A, ...mid, B];
+  };
+  return { near: poly(mouth[0], mouth[1]), far: poly(mouth[3], mouth[2]), mouth };
+}
+
+/** A lens's hull for the separating-axis test: every near and far vertex, and as edges the sweep (`far[0] − near[0]`) and each
+ *  side of the near polygon, the chord included. Built by hand (`keyHull`'s precedent, KM-R3): `hullOf` takes quads and would
+ *  drop the arc sides' face normals. */
+function lensHull(l: BiscuitLens): Hull {
+  const k = l.near.length;
+  return { verts: [...l.near, ...l.far], edges: [sub(l.far[0]!, l.near[0]!), ...l.near.map((q, i) => sub(l.near[(i + 1) % k]!, q))] };
+}
+
+/** A lens's half-spaces (`n·x + d ≥ 0` inside, unit n, oriented by the centroid: `prismPlanes`' convention). Order: each side
+ *  wall of the near polygon from its −u end (the arc's sides, then the chord's, the MOUTH plane), then the near and far caps.
+ *  Only the mouth plane lies on the stock (the miter face), so only it is pushed OUT by `push` (PRISM_EPS by default; `keyPlanes`'
+ *  call): a cap lying on the face to rounding is still opened. The arc's sides and the two caps are interior and exact. */
+function lensPlanes(l: BiscuitLens, push = PRISM_EPS): Plane[] {
+  const verts = [...l.near, ...l.far];
+  const c: V3 = [0, 0, 0];
+  for (const q of verts) for (let i = 0; i < 3; i += 1) c[i] += q[i]! / verts.length;
+  const sweep = sub(l.far[0]!, l.near[0]!);
+  const plane = (n0: V3, on: V3, out: number): Plane => {
+    const u = unit(n0);
+    const sg = dot(u, c) - dot(u, on) < 0 ? -1 : 1;
+    const nn: V3 = [sg * u[0] + 0, sg * u[1] + 0, sg * u[2] + 0];
+    return { n: nn, d: -dot(nn, on) + out };
+  };
+  const k = l.near.length;
+  const walls = l.near.map((q, i) => plane(cross(sub(l.near[(i + 1) % k]!, q), sweep), q, i === k - 1 ? push : 0));
+  return [...walls, plane(sweep, l.near[0]!, 0), plane(sweep, l.far[0]!, 0)];
 }
 
 /*
@@ -226,8 +319,13 @@ export function slotHull(b: Part, s: MiterSlot): Hull | null {
 
 /** The slot's prism as half-spaces (`n·x + d ≥ 0` inside; `mortisePrism`'s form and order: the four walls, then the mouth's and
  *  the floor's planes, each pushed OUT by PRISM_EPS, so a cap lying on the miter face to rounding is still opened). Null with no
- *  usable miter. What `sectionCaps` subtracts (inv 51), as a mortise's prism. */
+ *  usable miter. What `sectionCaps` subtracts (inv 51), as a mortise's prism. A BISCUIT slot's are its JUDGED lens's (`lensPlanes`,
+ *  biscuits spec §3.1), gated on `biscuit`: every other slot's planes are byte for byte as before. */
 export function slotPlanes(b: Part, s: MiterSlot): Plane[] | null {
+  if (isBiscuitSlot(s)) {
+    const j = biscuitLens(b, s, 'judged');
+    return j ? lensPlanes(j) : null;
+  }
   const p = slotPrism(b, s);
   return p ? prismPlanes(p.mouth, p.floor) : null;
 }
