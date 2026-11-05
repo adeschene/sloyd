@@ -38,7 +38,7 @@ import { dovetailBenches } from './dovetailBench';
 import type { DovetailBench } from './dovetailBench';
 import { hasMiterSlots, miterSlotsOf, miterSlotValues } from './miterSlots';
 import { splineJoints, splineOf } from './splines';
-import { miterSlotLine, splinePieceName, splineRowLine } from './splineText';
+import { miterSlotCutLines, splinePieceName, splineRowLine } from './splineText';
 import { hasMiterKeys, miterKeysOf, miterKeyValues } from './miterKeys';
 import { keyJoints, keyOf as keyBlankOf, type Key } from './keyedMiters';
 import { keyPieceName, keyRowLine, miterKeyCutLines } from './keyText';
@@ -358,7 +358,7 @@ function setupLines(board: Board, units: Units, types: readonly BandType[], vert
   // Mortises (apron tenons spec §5.3): after the holes, judged with the document's band types.
   for (const m of mortisesOf(board)) lines.push(mortiseLine(board, m, units, types, vertical));
   // Miter slots (splined miters spec §6): after the mortises, every stored one, faulted or not, in canonical order.
-  for (const s of miterSlotsOf(board)) lines.push(miterSlotLine(board, s, units, types));
+  lines.push(...miterSlotCutLines(board, miterSlotsOf(board), units, types));
   // Miter key kerfs (keyed miters spec §6): after the slots, equal kerfs at one end as one `N keys` line; key-free adds none.
   lines.push(...miterKeyCutLines(board, units, types));
   lines.push(...curveLines(board, units));

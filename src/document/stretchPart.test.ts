@@ -406,3 +406,11 @@ describe('splined miters (spec §9): a spanning slotted part refuses whole', () 
     expect(refused(run(rail({ miterSlots: [SLOT] }), 0, 15, -40))).toBe(WORDS);
   });
 });
+
+describe('biscuited miters (biscuits spec §9): a spanning slotted part refuses in biscuit words', () => {
+  const SLOT = { id: 's1', end: 'max' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25 };
+  it('every slot a biscuit slot reads biscuited; mixed names both', () => {
+    expect(refused(run(rail({ miterSlots: [{ ...SLOT, biscuit: '10' }] }), 0, 15, 2))).toBe("Rail has biscuited miters, so it can't be stretched — move the line off it.");
+    expect(refused(run(rail({ miterSlots: [SLOT, { ...SLOT, id: 's2', biscuit: '10' }] }), 0, 15, 2))).toBe("Rail has splined and biscuited miters, so it can't be stretched — move the line off it.");
+  });
+});

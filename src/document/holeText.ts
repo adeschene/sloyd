@@ -1,5 +1,6 @@
 import type { Board, CutFrom, Dimension, HoleRow } from './types';
 import { formatLength, formatMm, imperialAt, isMetric, type Units } from '../units/length';
+import { endWord } from './checkedText';
 import { faceName } from './angleText';
 import { acrossOf } from './holes';
 import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './holeTilt';
@@ -11,7 +12,7 @@ import { slotFace, slotMiter } from './miterSlots';
 import type { ProfileKind } from './profiles';
 
 /** "end" for the length, "side" for width and thickness: THE one home of the word (the Properties labels read it too). */
-export const endWord = (d: Dimension) => (d === 'length' ? 'end' : 'side');
+export { endWord };
 const end = endWord;
 /** An edge a hole can run past, e.g. "the length max end" (the fault text and the Properties refusal share it). */
 export const edgeName = (e: { dim: Dimension; side: CutFrom }) => `the ${e.dim} ${e.side} ${endWord(e.dim)}`;

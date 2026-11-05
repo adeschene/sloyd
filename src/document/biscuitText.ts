@@ -1,5 +1,6 @@
 import type { BiscuitSize, CutFrom } from './types';
 import type { MiterSlotFault } from './miterSlots';
+import { checked, endWord } from './checkedText';
 import { formatLength, type Units } from '../units/length';
 
 /**
@@ -43,8 +44,21 @@ export const biscuitSlotKeyText = (size: BiscuitSize) => `Biscuit slot #${size}`
  *  the part the slot is stored on, passed in, so this module stays free of the decider) noted as `miterSlotLine` notes a spline
  *  slot's: ` — check: <phrase>` with `BISCUIT_FAULT_PHRASE`, then `(and N more)`. */
 export function biscuitSlotNote(size: BiscuitSize, end: CutFrom, faults: readonly MiterSlotFault[]): string {
-  const base = `${biscuitSlotNoun(size)} in the miter at the length ${end} end`;
-  return faults.length === 0 ? base : `${base} — check: ${BISCUIT_FAULT_PHRASE[faults[0]!]}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
+  return checked(`${biscuitSlotNoun(size)} in the miter at the length ${end} ${endWord('length')}`, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
+}
+
+/** The cut list's biscuit slot line (biscuits spec §9): `<N> #<size> biscuit slot(s) in the miter at the length <end> end`, equal
+ *  slots at one end counted together, a KEPT fault noted as the note and the Properties row do (the one `checked`). */
+export function biscuitSlotCutLine(n: number, size: BiscuitSize, end: CutFrom, faults: readonly MiterSlotFault[]): string {
+  return checked(`${n} ${biscuitSlotNoun(size)}${n === 1 ? '' : 's'} in the miter at the length ${end} ${endWord('length')}`, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
+}
+
+/** The kinds of miter slot a part carries, in words for the Refine note, joinery and Stretch (biscuits spec §9): `splined`,
+ *  `biscuited`, or `splined and biscuited` when mixed; `null` for none. */
+export function slotKindWord(slots: readonly { biscuit?: unknown }[] | undefined): 'splined' | 'biscuited' | 'splined and biscuited' | null {
+  if (!slots || slots.length === 0) return null;
+  const b = slots.filter((x) => x.biscuit !== undefined).length;
+  return b === 0 ? 'splined' : b === slots.length ? 'biscuited' : 'splined and biscuited';
 }
 
 /** The where-used holder of a marked biscuit type's derived count (biscuits spec §7): `Biscuit joints: 4` on the cut list. */
@@ -135,9 +149,9 @@ export const BISCUIT_SIZE_AUTO = 'Auto';
 /** The size select's labels, by size. */
 export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10': '#10', '20': '#20' };
 
-/** A biscuit slot's Properties row (spec §8.3): `#10 biscuit slot, 1/2" from the width min side`, then a KEPT fault as the spline
+/** A biscuit slot's Properties row (spec §8.3): `#10 biscuit slot, 1/2" from the width min side, in the miter at the length max end`, then a KEPT fault as the spline
  *  rows note one (` — check: <phrase>`, then `(and N more)`). Read-only; `station` is from the `stationFrom` side of the width. */
-export function biscuitSlotRow(s: { biscuit: BiscuitSize; stationFrom?: CutFrom; station?: number }, units: Units, faults: readonly MiterSlotFault[] = []): string {
-  const base = `${biscuitSlotNoun(s.biscuit)}, ${formatLength(s.station ?? 0, units)} from the width ${s.stationFrom ?? 'min'} side`;
-  return faults.length === 0 ? base : `${base} — check: ${BISCUIT_FAULT_PHRASE[faults[0]!]}${faults.length > 1 ? ` (and ${faults.length - 1} more)` : ''}`;
+export function biscuitSlotRow(s: { biscuit: BiscuitSize; end: CutFrom; stationFrom?: CutFrom; station?: number }, units: Units, faults: readonly MiterSlotFault[] = []): string {
+  const base = `${biscuitSlotNoun(s.biscuit)}, ${formatLength(s.station ?? 0, units)} from the width ${s.stationFrom ?? 'min'} side, in the miter at the length ${s.end} ${endWord('length')}`;
+  return checked(base, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
 }

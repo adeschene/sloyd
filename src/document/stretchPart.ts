@@ -1,5 +1,6 @@
 import type { Board, CutFrom, ProfileCut, ProfileEnd } from './types';
 import type { Units } from '../units/length';
+import { slotKindWord } from './biscuitText';
 import { stretchCut } from './cuts';
 import { rebaseAngleCuts, rebaseCurves, rebaseProfiles } from './resizeEnd';
 import { rebaseHoles } from './holeRebase';
@@ -59,7 +60,7 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   if (hasRectTenons(b)) return refuse(rectTenonsText(name));
   if (hasMortises(b)) return refuse(mortisesText(name));
   // Splined miters spec §9: a slot's stations ride the miter, which a stretch would move; refuse whole like a mortise.
-  if (hasMiterSlots(b)) return refuse(splinedText(name));
+  if (hasMiterSlots(b)) return refuse(splinedText(name, slotKindWord(b.miterSlots)!));
   // Keyed miters spec §9: a kerf's `at` rides the corner's edge, which a stretch would move; refuse whole, as a slot.
   if (hasMiterKeys(b)) return refuse(keyedAcross(name));
   const box = partBounds(b);
