@@ -7,8 +7,7 @@ import { isTilted, tiltDegrees, tiltResultantDeg, tiltSightlineDeg } from './hol
 import { curveKindWord } from './curves';
 import { entryWoodDepth, holeFaults, rowEntry, type FaultCurve, type HoleFault } from './holeFaults';
 import { tiltedHole } from './holes';
-import { miterLongSide } from './angleCuts';
-import { slotFace, slotMiter } from './miterSlots';
+import { miterFacePoint, slotFace } from './miterSlots';
 import type { ProfileKind } from './profiles';
 
 /** "end" for the length, "side" for width and thickness: THE one home of the word (the Properties labels read it too). */
@@ -204,7 +203,7 @@ export function entryInWood(board: Board, r: HoleRow): number | undefined {
  * the part, so it is not printed. The mouth centre on the plane is `c + run·bit` (`cutEntry`'s axial run; `snapPoints.ts`'
  * point). `slotFace`'s frame: on a frame miter `u` is the face's diagonal and `v` the thickness, on a case miter `u` the width
  * and `v` the diagonal; `o` at width 0, thickness 0, both axes pointing away from it, so a coordinate is its distance from the
- * min side. The long point is `miterLongSide`'s side of the miter's `along` (the angle cut's own flags, flipped with the part's
+ * min side. The long point is `miterLongSide`'s side of the miter's `along`, read through `miterSlots.ts` `miterFacePoint` (the angle cut's own flags, flipped with the part's
  * mirror, inv 44). The side across is named by the row's own flag on that dimension, as the stored line names it, so a mirrored
  * part (its flags flipped, its geometry reflected) prints the same numbers. Null for every other row (byte for byte as before),
  * and for an end cut with no face frame (`slotFace` null: a compound or offset miter).
@@ -220,18 +219,17 @@ export function miterFaceWhere(board: Board, r: HoleRow, units: Units): string |
 function miterFacePlace(board: Board, r: HoleRow): { fromLong: number; fromSide: number; across: Dimension; side: CutFrom; square: boolean } | null {
   const x = rowEntry(board, r);
   if (!x || !tiltedHole(x.h)) return null;
-  const c = slotMiter(board, r.from);
   const f = slotFace(board, r.from);
-  if (!c || !f) return null;
+  if (!f) return null;
   const { h, e } = x;
   const rel = [0, 1, 2].map((i) => h.centre[i]! + e.run * h.bit[i]! - f.o[i]!);
   const on = (w: readonly number[]) => rel[0]! * w[0]! + rel[1]! * w[1]! + rel[2]! * w[2]!;
-  const frameMiter = c.along === 'width';
-  const slope = frameMiter ? on(f.u) : on(f.v);
-  const fromLong = miterLongSide(c, board) === 'min' ? slope : (frameMiter ? f.U : f.V) - slope;
-  const across: Dimension = frameMiter ? 'thickness' : 'width';
+  // The long point and the face's other axis: `miterSlots.ts` `miterFacePoint`, the ONE reading (the biscuits' too, fu 831).
+  const p = miterFacePoint(board, r.from, on(f.u), on(f.v));
+  if (!p) return null;
+  const { fromLong, across } = p;
   const side = r.along === across ? r.alongFrom : r.acrossFrom;
-  const coord = frameMiter ? on(f.v) : on(f.u);
+  const coord = p.acrossAt;
   const fromSide = side === 'min' ? coord : board[across] - coord;
   const [b, n] = [h.bit, e.n];
   const cross = Math.hypot(b[1]! * n[2]! - b[2]! * n[1]!, b[2]! * n[0]! - b[0]! * n[2]!, b[0]! * n[1]! - b[1]! * n[0]!);

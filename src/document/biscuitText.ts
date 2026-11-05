@@ -1,5 +1,5 @@
 import type { BiscuitSize, CutFrom } from './types';
-import type { BiscuitFence, MiterSlotFault } from './miterSlots';
+import type { BiscuitPlace, BiscuitSetting, MiterSlotFault } from './miterSlots';
 import { checked, endWord } from './checkedText';
 import { formatLength, type Units } from '../units/length';
 
@@ -7,24 +7,30 @@ import { formatLength, type Units } from '../units/length';
  * The words for biscuits (biscuits spec §3.3, §8.3, §9): THE one home (invariant 19) of every biscuit sentence. Copy draft, copy
  * review owed. Imports only types: `splineText.ts` reads these when a slot is a biscuit slot, so this module must never import
  * `splineText.ts` (a cycle). A later sentence that needs `endMiter` writes it out here, as `splineAlreadyDowelled` does there.
- * The Properties row (`biscuitSlotRow`) prints the slot's station, and the row, the diagram's note and the cut-list line print a
- * SLID slot's fence setting (ruling R16, `fenceText`), so this module takes the `→ units` edge (inv 52); the other sentences print
- * no length (a biscuit slot is named by its size, the joiner's setting).
+ * The Properties row and the diagram's note print the slot's place on its miter face, and the cut-list line a SLID slot's across
+ * setting (copy review fu 831: `miterSlots.ts` `biscuitPlace`, every distance to the slot's CENTRE, along the slope from the long
+ * point), so this module takes the `→ units` edge (inv 52); the other sentences print no length (a biscuit slot is named by its
+ * size, the joiner's setting).
  */
 
 /** A biscuit slot's noun with its size: `#10 biscuit slot`. */
 export const biscuitSlotNoun = (size: BiscuitSize) => `#${size} biscuit slot`;
 
-/** A SLID slot's fence setting (ruling R16: `miterSlots.ts` `biscuitFence`) as the house form, with a leading comma:
- *  `, 5/16" from the thickness max side`; '' for a centred slot (null), so its line is byte for byte as before. A woodworker
- *  reading a line with no setting centres the fence. */
-const fenceText = (fence: BiscuitFence | null, units: Units) => (fence === null ? '' : `, ${formatLength(fence.d, units)} from the thickness ${fence.from} side`);
+/** One setting in the house form (copy review fu 831 B): `1-13/16" from the long point`, `2-1/8" from the width min side`. */
+const settingText = (p: BiscuitSetting, units: Units) =>
+  `${formatLength(p.d, units)} from ${p.from === 'long' ? 'the long point' : `the ${p.from.dim} ${p.from.side} side`}`;
+
+/** A slot's place after its noun (copy review fu 831 A–C): `, its centre <along>[ and <across>],`, or '' when it has no place
+ *  (`biscuitPlace` null: no usable miter, a kept `no-miter` fault). A centred-across slot prints no across setting: a woodworker
+ *  centres the fence unless told otherwise. */
+const placeText = (place: BiscuitPlace | null, units: Units) =>
+  (place === null ? '' : `, its centre ${settingText(place.along, units)}${place.across === null ? '' : ` and ${settingText(place.across, units)}`},`);
 
 /** A kept biscuit slot fault's phrase (the checks' `slot-fault` note). `size` is the biscuit's fit or the arc's (spec §3.3):
  *  never the spline's `a length, a kerf and a depth` words. */
 export const BISCUIT_FAULT_PHRASE: Record<MiterSlotFault, string> = {
   size: 'is the wrong size for its biscuit',
-  'no-miter': 'has no end miter to sit in',
+  'no-miter': 'has no miter face to sit in',
   'off-face': 'runs off its miter face',
   'breaks-out': 'breaks out of the part',
   meets: 'runs into another cut, hole or joint',
@@ -34,7 +40,7 @@ export const BISCUIT_FAULT_PHRASE: Record<MiterSlotFault, string> = {
 export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault): string {
   switch (f) {
     case 'size': return `This would make ${name}'s biscuit slot the wrong size for its biscuit — remove the slot first.`;
-    case 'no-miter': return `This would leave ${name}'s biscuit slot without its end miter — remove the slot first.`;
+    case 'no-miter': return `This would leave ${name}'s biscuit slot without a miter face to sit in — remove the slot first.`;
     case 'off-face': return `This would leave ${name}'s biscuit slot off its miter face — move or remove the slot first.`;
     case 'breaks-out': return `This would make ${name}'s biscuit slot break out of the part — move or remove the slot first.`;
     case 'meets': return `This would run into ${name}'s biscuit slot — keep it clear or remove the slot first.`;
@@ -45,23 +51,28 @@ export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault): strin
  *  (a corner's two parts share the line, as a spline slot's key), no length (the size says it). */
 export const biscuitSlotKeyText = (size: BiscuitSize) => `Biscuit slot #${size}`;
 
-/** A biscuit slot's note under the part diagram's figure (biscuits spec §9, Ruling R3; inv 19: the HTML note, never a measured
- *  label): `#<size> biscuit slot in the miter at the length <end> end`, `<end>` as stored; a SLID slot names its fence setting
- *  after the noun (ruling R16: `#20 biscuit slot, 5/16" from the thickness max side, in the miter …`; `fence` is `biscuitFence`'s,
- *  `units` the document's). Its KEPT faults (`miterSlotFaults` on the part the slot is stored on, passed in, so this module stays
- *  free of the decider) noted as `miterSlotLine` notes a spline slot's: ` — check: <phrase>` with `BISCUIT_FAULT_PHRASE`, then
- *  `(and N more)`. */
-export function biscuitSlotNote(size: BiscuitSize, end: CutFrom, faults: readonly MiterSlotFault[], fence: BiscuitFence | null, units: Units): string {
-  const slid = fenceText(fence, units);
-  return checked(`${biscuitSlotNoun(size)}${slid}${slid ? ',' : ''} in the miter at the length ${end} ${endWord('length')}`, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
+/** A biscuit slot's line (biscuits spec §9, Ruling R3; copy review fu 831 A–C): the part diagram's note (inv 19: the HTML note,
+ *  never a measured label) and, through `biscuitSlotRow`, Properties' row. `#<size> biscuit slot, its centre <along>[ and
+ *  <across>], in the miter at the length <end> end`, `<end>` as stored, `place` `biscuitPlace`'s (along the slope from the long
+ *  point, the other way from a named side; no across setting when centred across), `units` the document's:
+ *  `#20 biscuit slot, its centre 1-13/16" from the long point, in the miter at the length min end` (a frame miter),
+ *  `#20 biscuit slot, its centre 2-1/8" from the width min side and 11/16" from the long point, in the miter …` (a slid case
+ *  miter). No place (null) prints none: `#20 biscuit slot in the miter …`. Its KEPT faults (`miterSlotFaults` on the part the slot
+ *  is stored on, passed in, so this module stays free of the decider) noted as `miterSlotLine` notes a spline slot's:
+ *  ` — check: <phrase>` with `BISCUIT_FAULT_PHRASE`, then `(and N more)`. */
+export function biscuitSlotNote(size: BiscuitSize, end: CutFrom, faults: readonly MiterSlotFault[], place: BiscuitPlace | null, units: Units): string {
+  const at = placeText(place, units);
+  return checked(`${biscuitSlotNoun(size)}${at} in the miter at the length ${end} ${endWord('length')}`, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
 }
 
-/** The cut list's biscuit slot line (biscuits spec §9): `<N> #<size> biscuit slot(s) in the miter at the length <end> end`, equal
- *  slots at one end counted together (the caller groups by the fence too, exactly), a SLID group's fence setting after the noun
- *  as the note prints it (ruling R16), a KEPT fault noted as the note and the Properties row do (the one `checked`). */
-export function biscuitSlotCutLine(n: number, size: BiscuitSize, end: CutFrom, faults: readonly MiterSlotFault[], fence: BiscuitFence | null, units: Units): string {
-  const slid = fenceText(fence, units);
-  return checked(`${n} ${biscuitSlotNoun(size)}${n === 1 ? '' : 's'}${slid}${slid ? ',' : ''} in the miter at the length ${end} ${endWord('length')}`, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
+/** The cut list's biscuit slot line (biscuits spec §9; copy review fu 831 B): `<N> #<size> biscuit slot(s) in the miter at the
+ *  length <end> end`, equal slots at one end counted together (the caller groups by the across setting too, exactly); no
+ *  along-position (the slots of a group sit at different stations); a SLID group's across setting after the noun, to the centres:
+ *  `3 #20 biscuit slots, centres 11/16" from the long point, in the miter …` (`1 #20 biscuit slot, centre …` for one), `across` being
+ *  `biscuitPlace`'s (null: centred, nothing printed); a KEPT fault noted as the note and the Properties row do (the one `checked`). */
+export function biscuitSlotCutLine(n: number, size: BiscuitSize, end: CutFrom, faults: readonly MiterSlotFault[], across: BiscuitSetting | null, units: Units): string {
+  const slid = across === null ? '' : `, ${n === 1 ? 'centre' : 'centres'} ${settingText(across, units)},`;
+  return checked(`${n} ${biscuitSlotNoun(size)}${n === 1 ? '' : 's'}${slid} in the miter at the length ${end} ${endWord('length')}`, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
 }
 
 /** The kinds of miter slot a part carries, in words for the Refine note, joinery and Stretch (biscuits spec §9): `splined`,
@@ -160,11 +171,9 @@ export const BISCUIT_SIZE_AUTO = 'Auto';
 /** The size select's labels, by size. */
 export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10': '#10', '20': '#20' };
 
-/** A biscuit slot's Properties row (spec §8.3): `#10 biscuit slot, 1/2" from the width min side, in the miter at the length max end`; a
- *  SLID slot adds its fence setting after the station (ruling R16: `…, 1/2" from the width min side, 5/16" from the thickness max side,
- *  in the miter …`), then a KEPT fault as the spline rows note one (` — check: <phrase>`, then `(and N more)`). Read-only; `station`
- *  is from the `stationFrom` side of the width; `fence` is `biscuitFence`'s (null: centred). */
-export function biscuitSlotRow(s: { biscuit: BiscuitSize; end: CutFrom; stationFrom?: CutFrom; station?: number }, units: Units, fence: BiscuitFence | null, faults: readonly MiterSlotFault[] = []): string {
-  const base = `${biscuitSlotNoun(s.biscuit)}, ${formatLength(s.station ?? 0, units)} from the width ${s.stationFrom ?? 'min'} side${fenceText(fence, units)}, in the miter at the length ${s.end} ${endWord('length')}`;
-  return checked(base, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
+/** A biscuit slot's Properties row (spec §8.3; copy review fu 831 A–C): read-only, the diagram's note's words exactly
+ *  (`biscuitSlotNote`: `#20 biscuit slot, its centre 1-13/16" from the long point, in the miter at the length min end`), then a
+ *  KEPT fault as the spline rows note one (` — check: <phrase>`, then `(and N more)`). `place` is `biscuitPlace`'s. */
+export function biscuitSlotRow(s: { biscuit: BiscuitSize; end: CutFrom }, units: Units, place: BiscuitPlace | null, faults: readonly MiterSlotFault[] = []): string {
+  return biscuitSlotNote(s.biscuit, s.end, faults, place, units);
 }

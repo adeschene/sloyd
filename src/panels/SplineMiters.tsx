@@ -3,7 +3,7 @@ import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument } from '../document/tree';
 import { miterCorners } from '../document/splines';
-import { biscuitFence, miterSlotsOf } from '../document/miterSlots';
+import { biscuitPlace, miterSlotsOf } from '../document/miterSlots';
 import { miterSlotFaults } from '../document/miterSlotFaults';
 import { biscuitSlotRow } from '../document/biscuitText';
 import {
@@ -172,7 +172,7 @@ export function MiterSlotsPart({ board }: { board: Board }) {
     <>
       <h3>{MITER_SLOTS_HEADING}<span className="h3-count"> · {list.length}</span></h3>
       {list.map((s) => {
-        const line = s.biscuit !== undefined ? biscuitSlotRow({ ...s, biscuit: s.biscuit }, units, biscuitFence(board, s), miterSlotFaults(board, s, bandTypes)) : miterSlotPropertiesLine(board, s, units, bandTypes, s.material === undefined ? undefined : catalogOf({ materials }).label(s.material));
+        const line = s.biscuit !== undefined ? biscuitSlotRow({ ...s, biscuit: s.biscuit }, units, biscuitPlace(board, s), miterSlotFaults(board, s, bandTypes)) : miterSlotPropertiesLine(board, s, units, bandTypes, s.material === undefined ? undefined : catalogOf({ materials }).label(s.material));
         return (
           <div key={s.id} className="cut" role="group" aria-label={line}>
             <p className="field-note">{line}</p>

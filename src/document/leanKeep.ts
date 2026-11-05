@@ -170,13 +170,19 @@ const TENONS_KIND = 'tenons';
 const MORTISES_KIND = 'mortises';
 const SPLINES_KIND = 'splined miters';
 const BISCUITS_KIND = 'biscuited miters';
-/** A part's slot-kind words (`slotKindWord`): `splined miters`, `biscuited miters`, or both. */
+/** A definition holding both slot kinds (copy review fu 831 D): the ONE joined form, `slotKindWord`'s mixed word, never
+ *  `splined miters and biscuited miters`. `kindHasSplines` and `kindHasBiscuits` both read it. */
+const MIXED_SLOTS_KIND = 'splined and biscuited miters';
+/** A part's slot-kind words (`slotKindWord`): `splined miters`, `biscuited miters`, or both (`splined and biscuited miters`). */
 const slotsKind = (b: Pick<Board, 'miterSlots'>) => `${slotKindWord(b.miterSlots)} miters`;
 const slotsHas = (b: Pick<Board, 'miterSlots'>) => `has ${slotsKind(b)}`;
 /** A part carries a SPLINE slot / a BISCUIT slot (a mixed part, both). */
 const hasSplineSlot = (b: Pick<Board, 'miterSlots'>) => (b.miterSlots ?? []).some((s) => s.biscuit === undefined);
 const hasBiscuitSlot = (b: Pick<Board, 'miterSlots'>) => (b.miterSlots ?? []).some((s) => s.biscuit !== undefined);
 const KEYS_KIND = 'keyed miters';
+/** A definition's slot kind: splines, biscuits, or both as the ONE joined form (fu 831 D); false for neither. */
+const slotsKindOf = (splines: boolean, biscuits: boolean): string | false =>
+  splines && biscuits ? MIXED_SLOTS_KIND : splines ? SPLINES_KIND : biscuits ? BISCUITS_KIND : false;
 
 /** A definition's kept-kind words, read off its own parts resolved (as `keptParts` decides it): the kinds present, in order;
  *  none (a definition `keptParts` would not keep) reads `box joints`, as before. The three corner-joint outputs (`box joints`,
@@ -185,7 +191,7 @@ export function definitionKind(doc: SloydDocument, def: Definition): CornerKind 
   const shapes = shapeMap(doc);
   const own = def.boards.map((b) => resolveBoard(shapes, b)).filter((b): b is Board => b !== null);
   const kinds = [own.some((b) => fingerSets(b).length > 0) && 'box joints', own.some(hasDovetails) && 'dovetails',
-    own.some(hasHeads) && HEADS_KIND, own.some(hasRectTenons) && TENONS_KIND, own.some(hasMortises) && MORTISES_KIND, own.some(hasSplineSlot) && SPLINES_KIND, own.some(hasBiscuitSlot) && BISCUITS_KIND, own.some(hasMiterKeys) && KEYS_KIND]
+    own.some(hasHeads) && HEADS_KIND, own.some(hasRectTenons) && TENONS_KIND, own.some(hasMortises) && MORTISES_KIND, slotsKindOf(own.some(hasSplineSlot), own.some(hasBiscuitSlot)), own.some(hasMiterKeys) && KEYS_KIND]
     .filter((w): w is string => w !== false);
   if (kinds.length === 0) return 'box joints';
   return kinds.length === 1 ? kinds[0]! : `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`;
@@ -220,7 +226,7 @@ export const kindHasDovetails = (k: CornerKind) => k.includes('dovetails');
 export const kindHasHeads = (k: CornerKind) => k.includes(HEADS_KIND);
 export const kindHasTenons = (k: CornerKind) => k.includes(TENONS_KIND);
 export const kindHasMortises = (k: CornerKind) => k.includes(MORTISES_KIND);
-export const kindHasSplines = (k: CornerKind) => k.includes(SPLINES_KIND);
+export const kindHasSplines = (k: CornerKind) => k.includes(SPLINES_KIND) || k.includes(MIXED_SLOTS_KIND);
 export const kindHasBiscuits = (k: CornerKind) => k.includes(BISCUITS_KIND);
 export const kindHasKeys = (k: CornerKind) => k.includes(KEYS_KIND);
 
