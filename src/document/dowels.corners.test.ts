@@ -32,11 +32,23 @@ describe('dowelCorners (spec §7.1)', () => {
     expect(cornersOf(boxParts(0.75), BOX)).toHaveLength(4);
   });
 
-  it('the run is the shared run along a\'s face u: a 1/2" stile against a 3/4" rail is shorter than the rail\'s', () => {
+  it('the run is the shared run along a\'s face u, exact: a narrower partner clamps it; a thinner one does not', () => {
+    const S2 = Math.SQRT2;
+    // Both 1 1/2" wide: a's whole face diagonal, [0, 1.5·s2] (u from the stile's long point at width 0).
     const full = cornersOf([stile('L', 'Left', 0, -1), rail('T', 'Top', true)], ['L', 'T'])[0]!;
-    const half = cornersOf([stile('L', 'Left', 0, -1, { thickness: 0.5 }), rail('T', 'Top', true)], ['L', 'T'])[0]!;
-    expect(full.run[1] - full.run[0]).toBeGreaterThan(0);
-    expect(half.run[1] - half.run[0]).toBeGreaterThan(0);
+    expect(full.run[0]).toBe(0);
+    expect(full.run[1]).toBeCloseTo(1.5 * S2, 12);
+    // A 1/2"-thick stile: on a frame miter the thickness is the face's v, so the u run is unchanged (the plan's "half <
+    // full" does not hold: thickness narrows v only).
+    const thin = cornersOf([stile('L', 'Left', 0, -1, { thickness: 0.5 }), rail('T', 'Top', true)], ['L', 'T'])[0]!;
+    expect(thin.run[0]).toBe(0);
+    expect(thin.run[1]).toBeCloseTo(1.5 * S2, 12);
+    // A 1"-wide rail (its outer edge on the frame's): the shared run along the 1 1/2" stile's face is the rail's diagonal,
+    // [0, 1·s2], not the stile's 1.5·s2 (mutated: `run` = a's whole face, red).
+    const narrow = cornersOf([stile('L', 'Left', 0, -1), rail('T', 'Top', true, { width: 1 })], ['L', 'T'])[0]!;
+    expect(narrow.a).toBe('L');
+    expect(narrow.run[0]).toBeCloseTo(0, 12);
+    expect(narrow.run[1]).toBeCloseTo(S2, 12);
   });
 
   it('a mixed frame/case corner is ONE corner (no u-parallel refusal)', () => {
