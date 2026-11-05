@@ -466,6 +466,20 @@ describe('Refine keeps a biscuited part by its own words (biscuits spec §9)', (
     expect(definitionKind(doc, def)).toBe('biscuited miters');
     expect(keptNote(doc)!.split('\n')[1]).toMatch(/^"Frame" is an assembly with biscuited miters and is kept as is: /);
   });
+  it('copy review fu 831 D: a MIXED assembly is `splined and biscuited miters`, the one joined form; the header still lists both', () => {
+    const def = { id: 'd', boards: [rail([slot(), { ...slot('10'), id: 's2' }])], instances: [], hardware: [] };
+    const doc = migrateDocument({ ...createDocument('T'), definitions: [def], instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [0, 0, 0] as [number, number, number], rotation: 0 as const }] });
+    expect(definitionKind(doc, def)).toBe('splined and biscuited miters');
+    const lines = keptNote(doc)!.split('\n');
+    expect(lines[1]).toMatch(/^"Frame" is an assembly with splined and biscuited miters and is kept as is: /);
+    expect(lines[0]).toBe(`These parts lean, have angled holes, have splined miters or have biscuited miters${HEADER_TAIL}`);
+    expect(keptWhy(doc, keptParts(doc))).toEqual(['splined and biscuited miters']);
+    // Beside another kind, still the one form.
+    const b = { ...rail([slot(), { ...slot('10'), id: 's2' }]), miterKeys: [{ id: 'k1', end: 'min' as const, line: 'width' as const, from: 'min' as const, at: 0.5, kerf: 0.125, depth: 0.25 }] };
+    const def2 = { id: 'd2', boards: [b], instances: [], hardware: [] };
+    const doc2 = migrateDocument({ ...createDocument('T'), definitions: [def2], instances: [{ id: 'i2', name: 'Frame', definition: 'd2', position: [0, 0, 0] as [number, number, number], rotation: 0 as const }] });
+    expect(definitionKind(doc2, def2)).toBe('splined and biscuited miters and keyed miters');
+  });
   it('the joinery refusal and Stretch say biscuited; a splined part\'s words are unchanged', () => {
     const flat = (d: ReturnType<typeof docOf>) => flatDocument(d);
     expect(splineRefusal('joinery', flat(docOf(slot('10'))))).toBe("Add joinery can't join a part with a biscuited miter yet: Rail.");

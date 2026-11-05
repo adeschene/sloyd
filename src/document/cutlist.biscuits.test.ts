@@ -6,7 +6,7 @@ import { hardwareTotals, hardwareUseText } from './hardware';
 import { buildPurchase, defaultShop } from './purchase';
 import { flatDocument } from './tree';
 import { biscuitSlotCutLine, biscuitSlotNote, biscuitSlotRow } from './biscuitText';
-import { biscuitFence, slotFace } from './miterSlots';
+import { biscuitPlace, slotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { boxParts } from './splineFixtures';
 import { applyBiscuits, biscuitPlan } from './biscuits';
@@ -66,10 +66,11 @@ describe('one home for the `— check:` suffix and the end word (Ruling R15)', (
   const b = biscuitFrame('10')[2]!;
   const min = b.miterSlots!.find((s) => s.end === 'min')!;
   const max = b.miterSlots!.find((s) => s.end === 'max')!;
-  it('the Properties row names its end: two slots at one station on opposite ends read differently', () => {
-    const at = (s: typeof min) => biscuitSlotRow({ ...s, station: 1, biscuit: '10' }, IMPERIAL, null);
-    expect(at(min)).toBe('#10 biscuit slot, 1" from the width min side, in the miter at the length min end');
-    expect(at(max)).toBe('#10 biscuit slot, 1" from the width min side, in the miter at the length max end');
+  it('the Properties row names its end: two slots at one place on opposite ends read differently', () => {
+    const place = { along: { from: 'long' as const, d: 1 }, across: null };
+    const at = (s: typeof min) => biscuitSlotRow({ ...s, biscuit: '10' }, IMPERIAL, place);
+    expect(at(min)).toBe('#10 biscuit slot, its centre 1" from the long point, in the miter at the length min end');
+    expect(at(max)).toBe('#10 biscuit slot, its centre 1" from the long point, in the miter at the length max end');
     expect(at(min)).not.toBe(at(max));
   });
   it('the cut-list line, the note and miterSlotLine share the suffix (one faulted slot)', () => {
@@ -79,12 +80,12 @@ describe('one home for the `— check:` suffix and the end word (Ruling R15)', (
     expect(note).toBe('#10 biscuit slot in the miter at the length min end — check: is the wrong size for its biscuit (and 1 more)');
     expect(note.endsWith(' — check: is the wrong size for its biscuit (and 1 more)')).toBe(true);
     expect(biscuitSlotRow({ ...s, biscuit: '10' }, IMPERIAL, null, ['size', 'meets'])).toContain(' — check: is the wrong size for its biscuit (and 1 more)');
-    expect(miterSlotLine(b, min, IMPERIAL)).toBe(biscuitSlotNote('10', 'min', [], null, IMPERIAL));
+    expect(miterSlotLine(b, min, IMPERIAL)).toBe(biscuitSlotNote('10', 'min', [], biscuitPlace(b, min), IMPERIAL));
   });
 });
 
-describe('ruling R16: a SLID slot prints its fence setting; a centred one prints nothing extra', () => {
-  /** The 3/4" box, 4" tall, Auto: #20 slid to 5/16" from the edge (the measured table), written. */
+describe('ruling R16 as copy review fu 831 rewords it: a SLID slot prints its across setting to the CENTRE; a centred one none', () => {
+  /** The 3/4" box, 4" tall, Auto: #20 slid to 5/16" from the inside edge (the measured table), written. */
   const slidBox = () => {
     const doc = { ...createDocument('Box'), boards: boxParts(0.75, 4), hardwareTypes: [TEN] };
     const p = biscuitPlan(doc, ['f', 'k', 'l', 'r'], { size: null, count: null });
@@ -92,50 +93,53 @@ describe('ruling R16: a SLID slot prints its fence setting; a centred one prints
     return applyBiscuits(doc, p);
   };
 
-  it('biscuitFence: null centred (the 2" frame); the slid #20 5/16" from the edge it slid toward, the same in both encodings', () => {
+  it('biscuitPlace: across null centred (the 2" frame); the slid #20\'s across from the long point, the same in both encodings', () => {
     const t = biscuitFrame('10')[2]!;
-    for (const s of t.miterSlots!) expect(biscuitFence(t, s)).toBeNull();
+    for (const s of t.miterSlots!) expect(biscuitPlace(t, s)!.across).toBeNull();
     const front = (slidBox().boards as Board[]).find((b) => b.id === 'f')!;
     for (const s of front.miterSlots!) {
-      const fence = biscuitFence(front, s)!;
-      expect(fence.d).toBeCloseTo(5 / 16, 12);
-      // The SAME slot written from the other side (`insetFrom: 'max'`, inset measured from the far edge) reads the same fence.
+      const across = biscuitPlace(front, s)!.across!;
       const V = slotFace(front, s.end)!.V;
-      const flipped = biscuitFence(front, { ...s, insetFrom: 'max', inset: V - s.inset - s.short })!;
-      expect(flipped.from).toBe(fence.from);
-      expect(flipped.d).toBeCloseTo(fence.d, 12);
-      // And slid the other way by the same distance: the other side.
-      const across = biscuitFence(front, { ...s, inset: V - s.inset - s.short })!;
-      expect(across.from).toBe(fence.from === 'min' ? 'max' : 'min');
-      expect(across.d).toBeCloseTo(fence.d, 12);
+      // A case miter: v is the diagonal; Front's long point is thickness max (v = V), the slot 5/16" from v = 0 (the inside).
+      expect(across.from).toBe('long');
+      expect(across.d).toBeCloseTo(V - 5 / 16 - s.short / 2, 12);
+      // The SAME slot written from the other side (`insetFrom: 'max'`, inset measured from the far edge) reads the same.
+      const flipped = biscuitPlace(front, { ...s, insetFrom: 'max', inset: V - s.inset - s.short })!.across!;
+      expect(flipped.from).toBe('long');
+      expect(flipped.d).toBeCloseTo(across.d, 12);
+      // And slid the other way by the same distance: its centre 5/16" + short/2 from the long point.
+      const other = biscuitPlace(front, { ...s, inset: V - s.inset - s.short })!.across!;
+      expect(other.d).toBeCloseTo(5 / 16 + s.short / 2, 12);
     }
   });
 
-  it('the three lines name the slid setting in the house form; the centred frame\'s lines are byte for byte as before', () => {
+  it('the three lines name the setting in the house form; the centred frame\'s cut-list lines are byte for byte as before', () => {
     const doc = slidBox();
     const front = (doc.boards as Board[]).find((b) => b.id === 'f')!;
     const s = front.miterSlots![0]!;
-    const side = biscuitFence(front, s)!.from;
-    const at = `5/16" from the thickness ${side} side`;
-    expect(biscuitSlotNote('20', s.end, [], biscuitFence(front, s), IMPERIAL)).toBe(`#20 biscuit slot, ${at}, in the miter at the length ${s.end} end`);
-    expect(biscuitSlotCutLine(1, '20', s.end, [], biscuitFence(front, s), IMPERIAL)).toBe(`1 #20 biscuit slot, ${at}, in the miter at the length ${s.end} end`);
-    expect(biscuitSlotRow({ ...s, biscuit: '20' }, IMPERIAL, biscuitFence(front, s)))
-      .toBe(`#20 biscuit slot, 11/16" from the width min side, ${at}, in the miter at the length ${s.end} end`);
+    // Centre 0.3125 + 0.0787 = 0.3912 from the inside; V − 0.3912 = 0.6695 from the long point (11/16"). Station 11/16":
+    // the width centre 0.6875 + 1.2931 = 1.9806 (2").
+    const at = '11/16" from the long point';
+    const row = `#20 biscuit slot, its centre 2" from the width min side and ${at}, in the miter at the length ${s.end} end`;
+    expect(biscuitSlotNote('20', s.end, [], biscuitPlace(front, s), IMPERIAL)).toBe(row);
+    expect(biscuitSlotCutLine(1, '20', s.end, [], biscuitPlace(front, s)!.across, IMPERIAL)).toBe(`1 #20 biscuit slot, centre ${at}, in the miter at the length ${s.end} end`);
+    expect(biscuitSlotRow({ ...s, biscuit: '20' }, IMPERIAL, biscuitPlace(front, s))).toBe(row);
     // On the cut list and the part's diagram note, read off the document.
     expect(rowOf(doc, 'Front').setup.filter((l) => l.includes('biscuit'))).toEqual([
-      `1 #20 biscuit slot, ${at}, in the miter at the length min end`, `1 #20 biscuit slot, 5/16" from the thickness ${biscuitFence(front, front.miterSlots![1]!)!.from} side, in the miter at the length max end`]);
-    expect(miterSlotLine(front, s, IMPERIAL)).toBe(`#20 biscuit slot, ${at}, in the miter at the length ${s.end} end`);
+      `1 #20 biscuit slot, centre ${at}, in the miter at the length min end`, `1 #20 biscuit slot, centre ${at}, in the miter at the length max end`]);
+    expect(miterSlotLine(front, s, IMPERIAL)).toBe(row);
     const notes = buildDiagrams(front, doc.units, doc.bandTypes).flatMap((v) => v.slotNotes ?? []).map((n) => n.text);
-    expect(notes).toContain(`#20 biscuit slot, ${at}, in the miter at the length ${s.end} end`);
+    expect(notes).toContain(row);
     // Metric: the setting in whole mm through units/length.ts (the document's units).
-    expect(biscuitSlotNote('20', 'min', [], { from: 'min', d: 7 / 25.4 }, { display: 'metric-mm', precision: 16 })).toBe('#20 biscuit slot, 7 mm from the thickness min side, in the miter at the length min end');
-    // Centred: nothing extra (the pins above in this file are unchanged).
+    expect(biscuitSlotCutLine(1, '20', 'min', [], { from: { dim: 'thickness', side: 'min' }, d: 7 / 25.4 }, { display: 'metric-mm', precision: 16 }))
+      .toBe('1 #20 biscuit slot, centre 7 mm from the thickness min side, in the miter at the length min end');
+    // Centred: nothing extra on the cut list (the pins above in this file are unchanged).
     expect(rowOf(docOf(biscuitFrame('10')), 'Top').setup.filter((l) => l.includes('biscuit')))
       .toEqual(['1 #10 biscuit slot in the miter at the length min end', '1 #10 biscuit slot in the miter at the length max end']);
   });
 
   it('the cut list never groups slots at different settings into one line (inv 18: exact)', () => {
-    // The 3/4" box, 12" tall: three #20 per corner, every one 5/16" from its edge, fault-free (the measured table).
+    // The 3/4" box, 12" tall: three #20 per corner, every one 5/16" from its inside edge, fault-free (the measured table).
     const doc0 = { ...createDocument('Box'), boards: boxParts(0.75, 12), hardwareTypes: [TEN] };
     const p = biscuitPlan(doc0, ['f', 'k', 'l', 'r'], { size: null, count: null });
     if (typeof p === 'string') throw new Error(p);
@@ -143,15 +147,14 @@ describe('ruling R16: a SLID slot prints its fence setting; a centred one prints
     const front = (doc.boards as Board[]).find((b) => b.id === 'f')!;
     const atMin = front.miterSlots!.filter((x) => x.end === 'min');
     expect(atMin).toHaveLength(3);
-    const side = biscuitFence(front, atMin[0]!)!.from;
     const lines = (boards: Board[]) => rowOf({ ...doc, boards }, 'Front').setup.filter((l) => l.includes('biscuit') && l.includes('length min end'));
-    expect(lines(doc.boards as Board[])).toEqual([`3 #20 biscuit slots, 5/16" from the thickness ${side} side, in the miter at the length min end`]);
-    // The middle slot moved 1/16" further from its edge (toward the middle, still fault-free): its own line.
-    const moved = front.miterSlots!.map((x) => (x.id === atMin[1]!.id ? { ...x, inset: x.inset + (side === 'min' ? 1 / 16 : -1 / 16) } : x));
+    expect(lines(doc.boards as Board[])).toEqual(['3 #20 biscuit slots, centres 11/16" from the long point, in the miter at the length min end']);
+    // The middle slot moved 1/16" toward the long point (still fault-free): its own line, 5/8" from the long point.
+    const moved = front.miterSlots!.map((x) => (x.id === atMin[1]!.id ? { ...x, inset: x.inset + 1 / 16 } : x));
     expect(miterSlotFaults(front, moved.find((x) => x.id === atMin[1]!.id)!)).toEqual([]);
     expect(lines((doc.boards as Board[]).map((b) => (b.id === 'f' ? { ...b, miterSlots: moved } : b)))).toEqual([
-      `2 #20 biscuit slots, 5/16" from the thickness ${side} side, in the miter at the length min end`,
-      `1 #20 biscuit slot, 3/8" from the thickness ${side} side, in the miter at the length min end`,
+      '2 #20 biscuit slots, centres 11/16" from the long point, in the miter at the length min end',
+      '1 #20 biscuit slot, centre 5/8" from the long point, in the miter at the length min end',
     ]);
   });
 });

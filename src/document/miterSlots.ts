@@ -1,5 +1,5 @@
 import type { AngleCut, Board, CutFrom, Dimension, MiterSlot, Region } from './types';
-import { depthAt, endCutOf, keptHalfSpace, miterFields, type V3 } from './angleCuts';
+import { depthAt, endCutOf, keptHalfSpace, miterFields, miterLongSide, type V3 } from './angleCuts';
 import { at, clipSegment, cross, dot, hullOf, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
 import { DIMENSION_ORDER } from './geometry';
 import { HOLE_EPS, PRISM_EPS, type Plane } from './holes';
@@ -285,25 +285,61 @@ export function biscuitLens(b: Part, s: MiterSlot, kind: 'judged' | 'drawn'): Bi
   return { near: poly(mouth[0], mouth[1]), far: poly(mouth[3], mouth[2]), mouth };
 }
 
-/** Where a slid biscuit slot sits across its face (ruling R16): the fence setting, `d` from the thickness `from` side. */
-export interface BiscuitFence { from: CutFrom; d: number }
+/**
+ * Where a point on an end's miter face sits as a woodworker measures it (the dowels' ruling, copy review fu 824 D; the biscuits'
+ * fu 831 B): THE one home of the long-point reading. `u`, `v` are the point's face coordinates (`slotFace`'s frame, from its
+ * corner `o`). On a frame miter (`along` the width) `u` is the face's slope (the diagonal) and `v` the thickness; on a case miter
+ * `u` is the width and `v` the slope. `fromLong` is the point's distance along the slope from the miter's LONG POINT
+ * (`miterLongSide`'s side of `along`: the angle cut's own flags, flipped with the part's mirror, inv 44, so a mirrored part reads
+ * the same number); `across` names the other face axis's stock dimension and `acrossAt` the point's coordinate on it, from that
+ * dimension's min side. Null when the end has no usable miter (`slotFace` null).
+ */
+export function miterFacePoint(b: Part, end: CutFrom, u: number, v: number): { fromLong: number; across: 'width' | 'thickness'; acrossAt: number } | null {
+  const c = slotMiter(b, end);
+  const f = slotFace(b, end);
+  if (!c || !f) return null;
+  const frameMiter = c.along === 'width';
+  const slope = frameMiter ? u : v;
+  const fromLong = miterLongSide(c, b) === 'min' ? slope : (frameMiter ? f.U : f.V) - slope;
+  return { fromLong, across: frameMiter ? 'thickness' : 'width', acrossAt: frameMiter ? v : u };
+}
+
+/** One printed biscuit-slot setting (copy review fu 831): a distance `d` to the slot's CENTRE, from the miter's long point
+ *  (`'long'`) or from a named stock side. */
+export interface BiscuitSetting { from: 'long' | { dim: 'width' | 'thickness'; side: CutFrom }; d: number }
+/** Where a biscuit slot sits on its miter face (copy review fu 831 A, B): `along` the slot's run (u), `across` it (v); `across` is
+ *  null for a slot centred across its face (a woodworker centres the fence unless told otherwise). */
+export interface BiscuitPlace { along: BiscuitSetting; across: BiscuitSetting | null }
 
 /**
- * The fence setting of a biscuit slot that is NOT centred across its face (ruling R16; biscuits spec C11, the slide): the mouth's
- * distance from the face edge it slid toward (the NEARER thickness side along v, `slotFace`'s `v` signed toward +thickness, so
- * v = 0 is the thickness `min` side), read in both encodings (`insetFrom` min or max) to the same answer. Null for a centred slot
- * (its two distances equal to 1e-9: the planner centres unrounded on the face's middle), a slot with no face, or one that is not a
- * biscuit slot. Numbers only; the words are `biscuitText.ts`'. A woodworker centres the fence unless told otherwise, so every
- * biscuit line prints this when it is not null.
+ * A biscuit slot's place on its miter face as the plate joiner is set (copy review fu 831, items A and B; the user's approval
+ * 2026-11-05): every distance is to the slot's CENTRE (the joiner's centre mark and fence sit on the blade's centre line), never its
+ * start (`station`) nor its near wall. Along the face's SLOPE it is from the LONG POINT (`miterFacePoint`, the dowels' one reading);
+ * the other way from a named stock side:
+ * - a frame miter (u the slope): `along` from the long point; `across` (v, the thickness) from the NEARER thickness side (ruling
+ *   R16's side), read in both encodings (`insetFrom` min or max) to the same answer;
+ * - a case miter (u the width): `along` from the slot's own `stationFrom` side of the width (as the stored slot names it, so a
+ *   mirrored part's flipped flag prints the same number); `across` (v, the slope) from the long point.
+ * `across` is null when the slot is centred across (its two wall distances equal to 1e-9: the planner centres unrounded). Null for
+ * a slot that is not a biscuit slot or whose end has no usable miter. Numbers only; the words are `biscuitText.ts`'.
  */
-export function biscuitFence(b: Part, s: MiterSlot): BiscuitFence | null {
-  if (!isBiscuitSlot(s)) return null;
+export function biscuitPlace(b: Part, s: MiterSlot): BiscuitPlace | null {
+  if (!isBiscuitSlot(s) || isThroughSlot(s)) return null;
   const f = slotFace(b, s.end);
   if (!f) return null;
+  const run = stoppedRun(s);
+  const a0 = run.stationFrom === 'min' ? run.station : f.U - run.station - run.long;
   const dMin = s.insetFrom === 'max' ? f.V - s.inset - s.short : s.inset;
   const dMax = f.V - s.short - dMin;
-  if (Math.abs(dMin - dMax) <= 1e-9) return null;
-  return dMin < dMax ? { from: 'min', d: dMin } : { from: 'max', d: dMax };
+  const p = miterFacePoint(b, s.end, a0 + run.long / 2, dMin + s.short / 2)!;
+  const centred = Math.abs(dMin - dMax) <= 1e-9;
+  const long = (d: number): BiscuitSetting => ({ from: 'long', d });
+  if (p.across === 'thickness') {
+    const across: BiscuitSetting | null = centred ? null
+      : dMin < dMax ? { from: { dim: 'thickness', side: 'min' }, d: dMin + s.short / 2 } : { from: { dim: 'thickness', side: 'max' }, d: dMax + s.short / 2 };
+    return { along: long(p.fromLong), across };
+  }
+  return { along: { from: { dim: 'width', side: run.stationFrom }, d: run.station + run.long / 2 }, across: centred ? null : long(p.fromLong) };
 }
 
 /** A lens's hull for the separating-axis test: every near and far vertex, and as edges the sweep (`far[0] − near[0]`) and each

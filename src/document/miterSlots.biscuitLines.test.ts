@@ -159,16 +159,19 @@ describe('snap points (spec §5, inv 16)', () => {
 });
 
 describe('the part diagram\'s note (spec §9, inv 19; Ruling R3)', () => {
-  it('a biscuit slot is named by its size and end, never as a spline slot', () => {
+  it('a biscuit slot is named by its size, centre and end, never as a spline slot', () => {
+    // Copy review fu 831 C: the note carries the slot's centre. The rail's face diagonal U = 2·√2 = 2.828, the slot centred on it:
+    // its centre U/2 = 1.414 (1-7/16") from the long point (width min, `longSide: 'min'`).
     const views = buildDiagrams(slotted(), IMPERIAL);
     const noted = views.filter((v) => v.slotNotes);
     expect(noted).toHaveLength(1);
-    expect(noted[0]!.slotNotes).toEqual([{ key: 'b1', text: '#10 biscuit slot in the miter at the length max end' }]);
+    expect(noted[0]!.slotNotes).toEqual([{ key: 'b1', text: '#10 biscuit slot, its centre 1-7/16" from the long point, in the miter at the length max end' }]);
   });
   it('a faulted one notes its fault in biscuit words', () => {
     const views = buildDiagrams(slotted(OFF), IMPERIAL);
     const note = views.find((v) => v.slotNotes)!.slotNotes![0]!;
-    expect(note.text).toBe('#10 biscuit slot in the miter at the length max end — check: runs off its miter face (and 1 more)');
+    // OFF's centre sits on the face's +u end: U = 2.828 (2-13/16") from the long point.
+    expect(note.text).toBe('#10 biscuit slot, its centre 2-13/16" from the long point, in the miter at the length max end — check: runs off its miter face (and 1 more)');
   });
   it('a spline slot of the same numbers keeps its spline line', () => {
     const plain = plainOf(SLOT);

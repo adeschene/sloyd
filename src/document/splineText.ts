@@ -1,5 +1,5 @@
 import type { BandType, Board, MiterSlot } from './types';
-import { biscuitFence, isThroughSlot, miterSlotsOf, stoppedRun, type BiscuitFence, type MiterSlotFault } from './miterSlots';
+import { biscuitPlace, isThroughSlot, miterSlotsOf, stoppedRun, type BiscuitSetting, type MiterSlotFault } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { endWord } from './holeText';
 import { checked } from './rectTenonText';
@@ -43,7 +43,7 @@ const FAULT_PHRASE: Record<MiterSlotFault, string> = {
 export function miterSlotLine(b: Board, s: MiterSlot, units: Units, bandTypes?: readonly BandType[]): string {
   const f = (n: number) => formatLength(n, units);
   // A biscuit slot (biscuits spec §9): `biscuitText.ts`' note, the ONE builder (its ` — check:` is the shared `checked`).
-  if (isBiscuitSlot(s)) return biscuitSlotNote(s.biscuit!, s.end, miterSlotFaults(b, s, bandTypes), biscuitFence(b, s), units);
+  if (isBiscuitSlot(s)) return biscuitSlotNote(s.biscuit!, s.end, miterSlotFaults(b, s, bandTypes), biscuitPlace(b, s), units);
   // A through slot (through splines spec §6): no run; the end named as a stopped slot's is (copy review fu 789 B).
   const base = isThroughSlot(s)
     ? `Through spline slot ${f(s.short)}, ${f(s.depth)} deep, in the miter at the length ${s.end} ${endWord('length')}`
@@ -52,21 +52,22 @@ export function miterSlotLine(b: Board, s: MiterSlot, units: Units, bandTypes?: 
 }
 
 /** A part's miter slots as the cut list's setup lines (biscuits spec §9): a spline slot one line each (`miterSlotLine`); biscuit slots
- *  grouped by size, end, fence setting (ruling R16: `biscuitFence`, compared EXACTLY, inv 18: slots at different insets never share
- *  a line) and kept faults (`1 #10 biscuit slot in the miter at the length min end`), at the first one's place. */
+ *  grouped by size, end, across setting (copy review fu 831: `biscuitPlace`'s `across`, its side and centre distance compared
+ *  EXACTLY, inv 18: slots at different insets never share a line) and kept faults (`1 #10 biscuit slot in the miter at the length min end`), at the first one's place. */
 export function miterSlotCutLines(b: Board, slots: readonly MiterSlot[], units: Units, bandTypes?: readonly BandType[]): string[] {
   const out: string[] = [];
-  const groups = new Map<string, { n: number; i: number; size: NonNullable<MiterSlot['biscuit']>; end: MiterSlot['end']; faults: MiterSlotFault[]; fence: BiscuitFence | null }>();
+  const groups = new Map<string, { n: number; i: number; size: NonNullable<MiterSlot['biscuit']>; end: MiterSlot['end']; faults: MiterSlotFault[]; across: BiscuitSetting | null }>();
   for (const s of slots) {
     if (!isBiscuitSlot(s)) { out.push(miterSlotLine(b, s, units, bandTypes)); continue; }
     const faults = miterSlotFaults(b, s, bandTypes);
-    const fence = biscuitFence(b, s);
-    const k = `${s.biscuit}|${s.end}|${fence === null ? '' : `${fence.from}:${fence.d}`}|${faults.join(',')}`;
+    const across = biscuitPlace(b, s)?.across ?? null;
+    const from = across === null ? '' : across.from === 'long' ? 'long' : `${across.from.dim}:${across.from.side}`;
+    const k = `${s.biscuit}|${s.end}|${across === null ? '' : `${from}:${across.d}`}|${faults.join(',')}`;
     const g = groups.get(k);
     if (g) g.n++;
-    else { groups.set(k, { n: 1, i: out.length, size: s.biscuit!, end: s.end, faults, fence }); out.push(''); }
+    else { groups.set(k, { n: 1, i: out.length, size: s.biscuit!, end: s.end, faults, across }); out.push(''); }
   }
-  for (const g of groups.values()) out[g.i] = biscuitSlotCutLine(g.n, g.size, g.end, g.faults, g.fence, units);
+  for (const g of groups.values()) out[g.i] = biscuitSlotCutLine(g.n, g.size, g.end, g.faults, g.across, units);
   return out;
 }
 

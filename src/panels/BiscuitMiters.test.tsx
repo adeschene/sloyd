@@ -91,7 +91,7 @@ describe('the Biscuit the miters section', () => {
     s().replaceDocument({ ...createDocument('F'), boards: biscuitFrame('10') });
     s().selectBoard('L');
     render(<Properties />);
-    const rows = screen.getAllByRole('group', { name: /^#10 biscuit slot, .* from the width (min|max) side/ });
+    const rows = screen.getAllByRole('group', { name: /^#10 biscuit slot, its centre .* from the long point, in the miter at the length (min|max) end$/ });
     expect(rows.length).toBe(2);
     expect(rows[0]!.querySelectorAll('input').length).toBe(0);
     await user.click(rows[0]!.querySelector('button')!);
