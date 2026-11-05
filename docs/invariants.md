@@ -263,9 +263,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     contact (the user's ruling: a miter does not hold). `faceContacts` stays on boxes. Joinery refuses any angle cut running
     into a joint (`joineryRefusal`); Refine accepts every kind in standard form (`worldTapers`, `worldAngles`) and refuses the rest (`'taper-form'`, `'angle-form'`). Do not raise `TOUCH` to make joints
     pass; do not drop the check. **Holes are ignored** by overlap, held/hangs, tip, contact and grounding: a hole never
-    decides support — with FIVE exceptions, each a JOINT: a seated round tenon (below, inv 58), a dowel joint (below, inv 66), a
-    seated rectangular tenon in a mortise (below, inv 67), a spline joint's matched miter slots (below, inv 68) and a key joint's
-    matched key kerfs (below, inv 69).
+    decides support — with SIX exceptions, each a JOINT: a seated round tenon (below, inv 58), a dowel joint (below, inv 66), a
+    seated rectangular tenon in a mortise (below, inv 67), a spline joint's matched miter slots (below, inv 68), a key joint's
+    matched key kerfs (below, inv 69) and a biscuit joint's matched biscuit slots (inv 68: `biscuitJoints`, the same size on both).
     **A LEANING part (splayed legs §7, inv 57) is measured on its real, leaned bodies:** a pair with a leaning part always takes the
     real-bodies overlap path (`worldBodyFaces`, now in `leanContacts.ts` with the lean composed; gated on the leaning part's REAL
     bounds, never its pre-lean solids, and never falling back to boxes), even with no angle cut; `partMass` weighs leaned bodies (the
@@ -325,6 +325,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (overlap, contact, the footprint unchanged; a sloped miter face still never a contact). A kerf's KEPT faults are listed after the
     slot faults, one `key-fault` per kerf and fault kind (`ViolationKind` gains `'key-fault'`, also keyed in `assemblyChecks.ts` and
     `generate/run.ts`). One scan (`anyKey`): a key-free document passes `partners` and `joint` exactly as before.
+    **A BISCUIT JOINT is THE SIXTH EXCEPTION** (biscuits spec §6, inv 68; `splines.ts`, THE recogniser `biscuitJoints`), on the spline
+    joint's terms word for word: a biscuit slot is hole-like (bodies stay slot-free) and the biscuit no body and no part, so a biscuit
+    slot reaches the checks only as half of a matched pair of ONE size (never paired with a spline slot, which `splineJoints` keeps),
+    which joins its two parts in `partners` (inv 39 (d)) and does nothing else (overlap, contact, the footprint and the weight
+    unchanged; a sloped miter face still never a contact). Its KEPT faults are `slot-fault`s naming a biscuit slot. It rides the
+    spline joint's one scan (`anySlot`): a slot-free document passes `partners` and `joint` exactly as before.
     **A part with a BUILT DOVETAIL is measured on its real bodies too** (dovetails spec §5.3, the user's ruling 2026-10-27, inv 62):
     `realBodied` = `isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0`, so a dovetailed corner's two
     interpenetrating boxes never read as overlap (its bodies partition the corner). Its contacts (`contactRegions`' last step,
@@ -402,8 +408,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     is the THIRD kind**, pushed both ways with the same rule; **a spline joint (inv 68: matched fault-free miter slots on two parts'
     coinciding miter faces, `splineJoints`; one pair is a joint) is the FOURTH kind**, pushed both ways with the same rule; **a key
     joint (inv 69: matched fault-free key kerfs on two parts' coinciding miter faces, `keyJoints`; one pair is a joint) is the FIFTH
-    kind**, pushed both ways with the same rule; `partners` and `joint` are built when there is a built round tenon, a dowel pair, a
-    mortise joint, a spline joint or a key joint. `without` is excluded as
+    kind**, pushed both ways with the same rule; **a biscuit joint (inv 68: matched fault-free biscuit slots of ONE size on two parts'
+    coinciding miter faces, `biscuitJoints`, never a spline joint; one pair is a joint) is the SIXTH kind**, pushed both ways with the
+    same rule; `partners` and `joint` are built when there is a built round tenon, a dowel pair, a mortise joint, a spline joint, a
+    biscuit joint or a key joint. `without` is excluded as
     for every clause. (d) is a full alternative to (a)–(c), for ANY part, leaning or not, with no coverage threshold (that belongs to
     the contact clauses), and it is asked BEFORE the leaning rule in `isHeld`, so **a leaning part is held by a joint too** (its own
     tenon or one seated in it), not only by resting. `groundedSet` stays the ONE walk: its `joint` predicate connects a seated pair,
