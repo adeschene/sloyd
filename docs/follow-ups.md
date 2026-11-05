@@ -10360,7 +10360,7 @@ in SEPARATE documents differ by floating-point noise. The joint's `TOUCH` and 1e
 **Status:** open (record-only).
 
 **826. Slot, kerf, mortise and meets-mortise deciders read a dowel from its stored mouth (build ledger; spec §11 residue).** `boreHull`
-and `boreMeetsMortise` (and meets-hole when the dowel is the OTHER hole) read the whole bore, not the wood piece, so a dowel near a
+and `boreMeetsMortise` read the whole bore, not the wood piece, so a dowel near a
 mortise, slot or kerf on the same part may be refused when only its air run touches. CONSERVATIVE (over-report only), as spec §11 left it.
 **Status:** open (record-only; conservative).
 

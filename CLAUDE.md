@@ -31,11 +31,11 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `44d2b28a`, bundle `index-Jg05hM9p.js`, CSS `index-CHdJmVk3.css`, SCHEMA 41** (keyed miters; deployed 2026-11-04; earlier: `docs/rounds.md`).
+- **Production: `44d2b28a`, bundle `index-Jg05hM9p.js`, CSS `index-CHdJmVk3.css`, SCHEMA 41** (deployed 2026-11-04; detail: `docs/rounds.md`).
 - **Rollback:** the nearest refusing boundary is `6cf976fc` (`index-CtP972Jx.js`, schema 40) — it refuses every project saved at 41; export first.
-  Older: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-05):** dowelled miters (fu 680) is built on branch `dowelled-miters` (no schema; NOT merged or deployed), awaiting the browser check. Then the Plans session (fu 654's half); owed: tenons by eye; then the feature-sized list (ask first).
-- **The deployed commit trails `HEAD`**: docs-only commits are not unreleased work.
+  Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
+- **NEXT (2026-11-05):** dowelled miters (fu 680) is on branch `dowelled-miters` (no schema; not merged or deployed), awaiting the browser check. Then the Plans session (fu 654's half); owed: tenons by eye; then the feature-sized list (ask first).
+- **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
 ### The deployment rule
@@ -392,7 +392,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     convex. `holeFaults` is the ONE strict-rule decider.** An add is refused on any fault, an edit only
     when it ADDS one; a fault a later edit causes is KEPT, noted, never clamped. **A row may TILT (schema 23);
     `holeTilt.ts` is the ONE home of tilt math**; square rows keep their paths byte for byte. **A tilted row's
-    faults are EXACT or CONSERVATIVE, never under-reported**. Leg sockets: `legSockets.ts` the ONE decider; `boreRow` the ONE bore core; `cutEntry` the ONE entering-bore recogniser (a TILTED bore enters through an end miter too: every fault rule and reader judges it on its wood piece `P`, crossing curve ∪ bottom disc, never the stored mouth; the square branch byte for byte); `boreAlongAxis`, `tenonInSeat` the ONE coaxial and tenoned-leg tests. **Generate and Refine AUTHOR holes through `holeWorld.ts`, the ONE converter**
+    faults are EXACT or CONSERVATIVE, never under-reported**. Leg sockets: `legSockets.ts` the ONE decider; `boreRow` the ONE bore core; `cutEntry` the ONE entering-bore recogniser (a TILTED bore enters through an end miter too: every fault rule and reader judges it on its wood piece `P`, crossing curve ∪ bottom disc, never the stored mouth (slot, kerf and mortise deciders: the stored mouth, CONSERVATIVE, fu 826); the square branch byte for byte); `boreAlongAxis`, `tenonInSeat` the ONE coaxial and tenoned-leg tests. **Generate and Refine AUTHOR holes through `holeWorld.ts`, the ONE converter**
     (untouched rows EXACT; a strict model fault KEPT and flagged). `drawsAsBox` is the ONE BoxGeometry routing.
     **A curved part's mesh is WATERTIGHT**; a shaped part is ONE geometry
     (`partMesh`), never memoised on the shared bodies. **Rebuild performance breaks silently** (`docs/invariants.md`). Perf guards are the MINIMUM of 9, lowered only, never raised.
@@ -549,12 +549,12 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 14167 tests (2 todo) across 404 files (timing guards: quiet)
+npm test           # Vitest, currently 14167 tests (2 todo) across 404 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
 
-`npm test` does **not** typecheck; run `npm run build` first.
+`npm test` does **not** typecheck; run `npm run build` before claiming anything compiles.
 
 ## Open follow-ups
 
@@ -562,10 +562,10 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
-- **Feature-sized (need a spec; ask first where marked):** `docs/follow-ups.md`, "Feature-sized set".
-- **Owed to the user, not code** (by eye, a real print, paid runs; 654) and the cosmetic 33: `docs/follow-ups.md`, "Owed to the user (index)".
+- **Feature-sized (need a spec; ask first where marked):** every round's residue: `docs/follow-ups.md`, "Feature-sized set (moved from CLAUDE.md)".
+- **Owed to the user, not code** (by eye, a real print, paid runs; 654: Plans session) and the cosmetic 33: `docs/follow-ups.md`, "Owed to the user (index)".
 - **Open by decision:** ask first: 349, 389, 413, 417, 429, 433; do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
-- **Open, per round:** `docs/follow-ups.md`, "Open, per round (index)".
+- **Open, per round** (with ask-first and by-eye marks): `docs/follow-ups.md`, "Open, per round (index)".
 - **Read before touching:** 26a before the viewport (software GL hides shader behaviour); invs 38, 41 and fu 180–206
   before `generate/joints/`; 322 before any `DESIGN_SCHEMA` change (one live compile); 76 (hatch vs cross-hatch: the
   legend carries it).
@@ -580,7 +580,7 @@ before deploying.** Verify per the deployment rule above.
 ## Working agreements
 
 - Build incrementally: small v1, then widen. Prefer shipping a narrow thing that works.
-- Design docs: `docs/superpowers/specs/<date>-sloyd-<slug>-design.md` (plans beside; live checks
+- Design docs: `docs/superpowers/specs/<date>-sloyd-<slug>-design.md` (plans beside them; live checks
   `docs/browser-verification-<slug>.md`); read the latest before changing behaviour.
 - **No pull requests.** Commit to `master`, or branch and merge locally
   (`git merge --no-ff`, verify the merged tree, delete the branch).

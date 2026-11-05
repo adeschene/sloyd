@@ -22,3 +22,4 @@ Every item is PENDING until the controller runs the check with the user.
 | 11 | The design check is clean on the standing dowelled frame (and the same frame undowelled still reports) | PENDING |
 | 12 | ONE undo entry: a single Undo removes every dowel of every corner; Redo restores them | PENDING |
 | 13 | By eye (the user's): the packed row's look on the miter face, the Dowel the miters panel, its words | PENDING |
+| 14 | The bench line (cut list, Plans key, part-diagram notes) for a planned dowel: its position words read the stored mouth back-projected through the waste and can be off the part (e.g. `1-7/8" from the width min side` on a 1 1/2" stile) — shown to the user for a ruling | PENDING |
