@@ -1,11 +1,11 @@
 # Browser verification: dowelled miters (fu 680)
 
 Spec `docs/superpowers/specs/2026-11-04-sloyd-dowelled-miters-design.md` §12. Branch `dowelled-miters` (off `2cad09f3`, commits
-`bcef266e..f22b7009`), no schema change. Run in the USER's Chrome over the MobaXterm tunnel (`localhost:5199`, `npm run dev -- --port 5199`),
+`bcef266e..f22b7009`), no schema change; merged `3ba13c0d`, DEPLOYED 2026-11-05 (`87be2425`; copy review fu 824 `8cc50b87`). Run in the USER's Chrome over the MobaXterm tunnel (`localhost:5199`, `npm run dev -- --port 5199`),
 Claude driving claude-in-chrome, the user watching on real hardware (software GL hides shader behaviour, fu 26a). Test projects are LEFT in
 place on dev (the user's ruling, 2026-10-17); never clear the dev profile.
 
-**RUN 2026-11-05 — 13 PASS, 1 by eye owed to the user (item 13).** Test projects left in the dev profile: `Dowelled miters check — face frame`, `— 2-1/2" picture frame`, `— 3/4" box`.
+**RUN 2026-11-05 — 14 PASS** (item 13 by the user's eye, "fine for now"; the X-ray hole lines → fu 830). Test projects left in the dev profile: `Dowelled miters check — face frame`, `— 2-1/2" picture frame`, `— 3/4" box`.
 
 | # | Item | Result |
 |---|---|---|

@@ -1046,7 +1046,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     mouth ring slid onto the plane and walls from the plane, nothing in the waste (inv 16); `snapPoints` puts the mouth centre at
     `c + run·bit`; `cutMouthT` and the dowel joint's `dowelMouth` read `run` axially; the bench line prints the depth from the miter face
     along the bit, `(reach − run)·‖bit‖` (`entryWoodDepth`, the ONE formula, which Add apron's square bores also read, their result
-    unchanged). `hasEnteringBore` is the ONE test that an end already has one. A project with no tilted bore entering an end miter is
+    unchanged), and its POSITION on the miter face (`miterFacePlace` in `holeText.ts`, the ONE computation: from the long point along the
+    slope, from the row's named side across it — never the stored mouth, the user's ruling DM-R9); a bore SQUARE to its miter face reads
+    `… deep, bored square to the miter face at the length <end> end, <x> from the long point and <y> from the <dim> <side> side` (copy
+    review fu 824). `hasEnteringBore` is the ONE test that an end already has one. A project with no tilted bore entering an end miter is
     byte for byte as before in every reader; the ONE ruled change: a stored tilted, single, blind, headless bore on the `length` face
     that enters by these conditions was faulted `off-flat` before and is now an entering bore (pinned).
     **A row may TILT (angled holes, schema 23; spec `2026-10-24-sloyd-angled-holes-design.md` and its *Amended (build)* block).**
