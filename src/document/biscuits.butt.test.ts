@@ -14,7 +14,7 @@ import {
   applyButtBiscuits, buttBiscuitPlan, buttJoints, type BiscuitFields, type ButtPlan,
 } from './biscuits';
 import {
-  BUTT_COUNT, BUTT_NO_JOINT, buttAlreadyBiscuited, buttAlreadyJoined, buttBiscuitedNote, buttFault, buttInTheWay, buttLeaning,
+  BUTT_COUNT, BUTT_NO_JOINT, buttAlreadyBiscuited, buttAlreadyJoined, buttBiscuitedNote, buttFaultReason, buttInTheWay, buttLeaning,
   buttOutsideDefinition, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
 } from './biscuitText';
 
@@ -59,6 +59,20 @@ function sound(doc: SloydDocument, p: ButtPlan) {
   expect(planned.length).toBeGreaterThan(0);
   for (const k of planned) expect(paired.has(k)).toBe(true);
   return after;
+}
+/** Every NEW slot on world part `a` has a slot on world part `b` whose world mouth corners coincide with its own to 1e-9 (both
+ *  ways round: the same four corners). */
+function mouthsCoincide(doc: SloydDocument, p: ButtPlan, after: SloydDocument, a: string, b: string) {
+  const flat = flatDocument(after);
+  const [A, B] = [flat.boards.find((x) => x.id === a)!, flat.boards.find((x) => x.id === b)!];
+  const near = (q: number[], r: number[]) => Math.hypot(q[0]! - r[0]!, q[1]! - r[1]!, q[2]! - r[2]!) <= 1e-9;
+  const mine = new Set(fresh(doc, p, a).map((x) => x.id));
+  const slots = biscuitSlotsOf(A).filter((x) => mine.has(x.id));
+  expect(slots.length).toBeGreaterThan(0);
+  for (const x of slots) {
+    const m = mouthWorld(A, x);
+    expect(biscuitSlotsOf(B).some((y) => { const n = mouthWorld(B, y); return m.every((q) => n.some((r) => near(q, r))) && n.every((q) => m.some((r) => near(q, r))); })).toBe(true);
+  }
 }
 const stations = (doc: SloydDocument, p: ButtPlan, id: string) => fresh(doc, p, id).map((s) => s.station);
 const sizes = (doc: SloydDocument, p: ButtPlan, id: string) => [...new Set(fresh(doc, p, id).map((s) => s.biscuit))];
@@ -114,7 +128,9 @@ describe('the measured rows (spec §8.2; the plan\'s "Measured Auto values")', (
     // Board 3 sits back at x = 0: the same world mouths as board 1's (the overlap runs x 2..30 on both).
     expect(stations(doc, p, '3')).toEqual([87, 235, 383].map(g16));
     expect(stations(doc, p, '2')).toEqual([55, 203, 351, 55, 203, 351].map(g16));
-    sound(doc, p);
+    const after = sound(doc, p);
+    mouthsCoincide(doc, p, after, '1', '2');
+    mouthsCoincide(doc, p, after, '3', '2');
   });
 
   describe('face-frame rails into 1 1/2" stiles (end-edge)', () => {
@@ -157,7 +173,9 @@ describe('the measured rows (spec §8.2; the plan\'s "Measured Auto values")', (
     expect(p.joints).toBe(2);
     expect(p.sizes).toEqual(['20']);
     expect(fresh(doc, p, 'L').map((s) => [s.face, s.station])).toEqual([41, 160, 279, 398].map((n) => ['width', g16(n)]));
-    sound(doc, p);
+    const after = sound(doc, p);
+    mouthsCoincide(doc, p, after, 'L', 'FL');
+    mouthsCoincide(doc, p, after, 'R', 'FR');
   });
 
   it('a 1/2" back on the back edges is not offered (THIN_PANEL); a back 1/64" thicker is', () => {
@@ -233,6 +251,32 @@ describe('a MIRRORED instance (inv 44: flags, not arithmetic)', () => {
         expect([x.alongFrom, x.acrossFrom]).toEqual(['min', 'min']);
       }
     }
+  });
+});
+
+describe('a mirrored definition whose mirror axis is the CONTACT NORMAL', () => {
+  it('a side and a shelf (its end on the side\'s face, across X) placed plain and mirrored across X: both joints pair; the shelf ends flip', () => {
+    const L = createBoard({ id: 'L', name: 'Side', length: 30, width: 11.25, thickness: T, posture: 'upright', rotation: 90, position: [0, 0, 0] });
+    const S = createBoard({ id: 'S', name: 'Shelf', length: 20, width: 11.25, thickness: T, position: [T, 15, 0] });
+    const d: Definition = { id: 'd', boards: [L, S], instances: [], hardware: [] };
+    const doc = docOf([], { definitions: [d], instances: [
+      { id: 'i1', name: 'A', definition: 'd', position: [0, 0, 0], rotation: 0 },
+      { id: 'i2', name: 'B', definition: 'd', position: [60, 0, 0], rotation: 0, mirrored: true }] });
+    const p = plan(doc);
+    expect(p.joints).toBe(2);
+    const after = sound(doc, p);
+    const flat = flatDocument(after);
+    const js = biscuitJoints(flat).filter((j) => j.pairs.every((x) => x.kind === 'face'));
+    expect(js.map((j) => [flat.boards[j.a]!.id, flat.boards[j.b]!.id, j.pairs.length])).toEqual([['i1/L', 'i1/S', 2], ['i2/L', 'i2/S', 2]]);
+    const flags = (id: string) => biscuitSlotsOf(flat.boards.find((b) => b.id === id)!).map((x) => `${x.face} ${x.from} ${x.alongFrom}`);
+    // The shelf's length runs along the mirror axis: its slotted END flips (min in the plain copy, max in the mirrored one). The
+    // side's thickness runs along it too, but the mirror negates its turn (90 -> 270), so its face keeps `max` and its chord's
+    // side flips instead (inv 44: flag flips only). Measured, fix round 1.
+    expect(flags('i1/S')).toEqual(['length min min', 'length min min']);
+    expect(flags('i2/S')).toEqual(['length max min', 'length max min']);
+    expect(flags('i1/L')).toEqual(['thickness max min', 'thickness max min']);
+    expect(flags('i2/L')).toEqual(['thickness max max', 'thickness max max']);
+    mouthsCoincide(doc, p, after, 'i2/S', 'i2/L');
   });
 });
 
@@ -360,12 +404,30 @@ describe('whole-action refusals (before any edit)', () => {
 });
 
 describe('the decider is the backstop (spec §8.3, C8)', () => {
-  it('a blind bore from the top\'s upper face, clear of the contact face but where the top\'s slot goes: refused, named by kind', () => {
+  it('a blind bore from the top\'s upper face, clear of the contact face but where the top\'s slot goes: that joint SKIPPED and named by the fault, the others cut', () => {
     // 1/2" bore, 0.6" deep from the top face (reaches 0.15" above the underside), over the Right side's centre and the middle
-    // of the run: nothing AT the contact (the probe is one wall deep), so nothing skips; the planned slot (0.484" deep) meets it.
+    // of the run: nothing AT the contact (the probe is one wall deep), so no contact test skips it; the planned slot (0.484"
+    // deep) meets it, and only the decider sees that (the controller's ruling, fix round 1: a planned fault skips, C11).
     const bore: HoleRow = { id: 'h', face: 'thickness', from: 'max', diameter: 0.5, depth: 0.6, along: 'width', alongFrom: 'min', station: 8.37, count: 1, pitch: 0, acrossFrom: 'min', inset: 36 - T / 2 };
     const doc = docOf(carcase({ T: { holes: [bore] } }));
-    expect(buttBiscuitPlan(doc, ALL(doc), AUTO)).toBe(buttFault('Top', 'thickness', 'min', 'meets'));
+    const p = plan(doc);
+    expect(p.skipped).toEqual([{ a: 'Right', b: 'Top', reason: buttFaultReason('Top', 'thickness', 'min', 'meets') }]);
+    expect(p.joints).toBe(3);
+    expect(fresh(doc, p, 'R')).toHaveLength(2);   // Right – Bottom only
+    expect(fresh(doc, p, 'T')).toHaveLength(2);   // Left – Top only
+    sound(doc, p);
+    expect(buttFaultReason('Top', 'thickness', 'min', 'meets')).toBe('the biscuit slot in Top\'s thickness min face would run into another cut, hole or joint');
+  });
+
+  it('every joint faulted: nothing written, each named', () => {
+    const bore = (id: string, inset: number): HoleRow => ({ id, face: 'thickness', from: 'max', diameter: 0.5, depth: 0.6, along: 'width', alongFrom: 'min', station: 8.37, count: 1, pitch: 0, acrossFrom: 'min', inset });
+    const doc = docOf([side('L', 'Left', 0), side('R', 'Right', 36 - T), flatP('T', 'Top', 30 + T, { holes: [bore('a', T / 2), bore('b', 36 - T / 2)] })]);
+    const p = plan(doc);
+    expect(p.joints).toBe(0);
+    expect(p.parts.size).toBe(0);
+    expect(p.newTypes).toEqual([]);
+    expect(p.skipped.map((x) => x.a)).toEqual(['Left', 'Right']);
+    expect(applyButtBiscuits(doc, p)).toBe(doc);
   });
 });
 

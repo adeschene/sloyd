@@ -28,7 +28,7 @@ import { nextId } from './ids';
 import { uniqueName } from './names';
 import type { Board } from './types';
 import {
-  BUTT_COUNT, BUTT_NO_JOINT, buttAlreadyBiscuited, buttAlreadyJoined, buttFault, buttInTheWay, buttLeaning, buttLinkedDisagree,
+  BUTT_COUNT, BUTT_NO_JOINT, buttAlreadyBiscuited, buttAlreadyJoined, buttFaultReason, buttInTheWay, buttLeaning, buttLinkedDisagree,
   buttLinkSplit, buttOutsideDefinition, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
   BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
   biscuitCutInTheWay, biscuitDifferentWays, biscuitFault, biscuitLeaning, biscuitLinkedDisagree, biscuitLinkSplit, biscuitOffset,
@@ -424,7 +424,12 @@ function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize): ButtLa
   if (j.sides.some((s) => s.b[s.face] < sp.depth + rules.wall - EPS)) return { why: buttTooThin(size) };
   if (j.sides.some((s) => s.q[1] - s.q[0] < sp.short + 2 * rules.wall - EPS)) return { why: buttTooNarrow(size) };
   const y0 = j.sides.map((s) => (s.q[0] + s.q[1]) / 2 - sp.short / 2) as [number, number];
-  const yOf = (s: Side) => y0[j.sides.indexOf(s as FaceSide)]!;
+  // By the side's index, never silently: a side that is not one of this joint's two (a helper's copy) fails loudly.
+  const yOf = (s: Side) => {
+    const k = j.sides.indexOf(s as FaceSide);
+    if (k < 0) throw new Error('buttLayout: a side that is not the joint\'s');
+    return y0[k]!;
+  };
   const pts = (s: Side, sigma: 1 | -1) => faceLensPoints(s as FaceSide, size, yOf(s), sigma);
   const c: FoundCorner = { sides: j.sides, first: 0 };
   const strips = (s: Side) => bandRegions(s.b, doc.bandTypes).flatMap((x) => (x.region ? [x.region] : []));
@@ -487,8 +492,9 @@ function agreeFace(x: readonly BiscuitSlot[], y: readonly BiscuitSlot[]): boolea
  *    if one is given (the reason the smallest tried gives); the Count typed (skipped when it does not fit, `buttTooShortFor`)
  *    or Auto (`autoButtCount`); biscuit i of N centred at `stop0 + run·(2i+1)/(2N)`, its station rounded to the NEAREST grid
  *    step in part `a`'s STORED frame, part `b`'s slot from the same distance along the run (the same world mouth);
- * 4. every planned slot confirmed by `biscuitSlotFaults` on its part with every new slot on it, the first fault refusing
- *    (`buttFault`, by kind in the decider's order: the backstop for a feature just outside the contact, C8);
+ * 4. every planned slot confirmed by `biscuitSlotFaults` on its part with every new slot on it; a faulted slot's joint is
+ *    SKIPPED and named (`buttFaultReason`, the decider's first fault: the backstop for a feature the contact tests miss, C8, C11),
+ *    and the rest judged again;
  * 5. one storage target per group, a joint across a definition's boundary, the link post-condition (the miter planner's rules,
  *    in joint words); then the recogniser ASSERTION: every planned slot is in a FACE pair of `biscuitJoints` with its partner on
  *    the joint's other part, or the planner throws.
@@ -506,7 +512,6 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
 
   const skipped: ButtPlan['skipped'] = [];
   const planned = new Map<string, { s: FaceSide; p: SideSlot; size: BiscuitSize; k: number; joint: number }[]>();
-  const used = new Set<BiscuitSize>();
   const taken: ButtJoint[] = [];
   for (const j of found) {
     const [A, B] = j.sides;
@@ -527,7 +532,6 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     if (!chosen) { skip(why); continue; }
     const { size, l, N } = chosen;
     const sp = biscuitSpec(size);
-    used.add(size);
     const joint = taken.push(j) - 1;
     // Each slot's start along the run from run[0], its station rounded ONCE in a's STORED frame (side 0's dir is +1).
     const flip = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.along;
@@ -541,29 +545,40 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
       });
     }
   }
-  const sizes = BISCUIT_SIZES.filter((z) => used.has(z));
-  if (taken.length === 0) return { parts: new Map(), joints: 0, sizes, skipped, newTypes: [] };
-
-  // Step 4: the world slots, ids minted (one scope per part across both slot lists: `nextId` is unique), each confirmed.
+  // Step 4: the world slots, ids minted ONCE (one scope per part across both slot lists: `nextId` is unique), each confirmed by
+  // `biscuitSlotFaults` on its part with every live joint's new slots on it. A planned fault SKIPS the faulted slot's joint and
+  // names it (the user's skip-and-name ruling, C11; the decider is the backstop for what the contact tests do not see, C8), and the
+  // rest are judged again without it (one joint's slots can fault another's), until none faults.
   const world0 = worldParts(doc);
   const byId = new Map(world0.map((b) => [b.id, b]));
-  const fresh = new Map<string, BiscuitSlot[]>();
-  for (const [id, list] of planned) {
-    const b = byId.get(id)!;
-    const added = list.map(({ s, p, size }) => ({ s, x: worldFaceSlot0(doc, s, p, nextId(), size) }));
-    const after = withBiscuitSlots(b, [...biscuitSlotsOf(b), ...added.map((a) => a.x)]);
-    for (const { s, x } of added) {
-      const fault = biscuitSlotFaults(after, x, doc.bandTypes)[0];
-      if (fault) return buttFault(s.b.name, s.face, s.from, fault);
+  const minted = new Map([...planned].map(([id, list]) => [id, list.map((e) => ({ ...e, x: worldFaceSlot0(doc, e.s, e.p, nextId(), e.size) }))]));
+  const live = new Set(taken.map((_, k) => k));
+  for (;;) {
+    let bad: { joint: number; name: string; face: Dimension; from: CutFrom; fault: Parameters<typeof buttFaultReason>[3] } | null = null;
+    for (const [id, list] of minted) {
+      const mine = list.filter((e) => live.has(e.joint));
+      if (mine.length === 0) continue;
+      const b = byId.get(id)!;
+      const after = withBiscuitSlots(b, [...biscuitSlotsOf(b), ...mine.map((e) => e.x)]);
+      const hit = mine.find((e) => biscuitSlotFaults(after, e.x, doc.bandTypes).length > 0);
+      if (hit) { bad = { joint: hit.joint, name: hit.s.b.name, face: hit.s.face, from: hit.s.from, fault: biscuitSlotFaults(after, hit.x, doc.bandTypes)[0]! }; break; }
     }
-    fresh.set(id, added.map((a) => a.x));
+    if (!bad) break;
+    live.delete(bad.joint);
+    const [A, B] = taken[bad.joint]!.sides;
+    skipped.push({ a: A.b.name, b: B.b.name, reason: buttFaultReason(bad.name, bad.face, bad.from, bad.fault) });
   }
+  const sizes = BISCUIT_SIZES.filter((z) => [...minted.values()].some((l) => l.some((e) => live.has(e.joint) && e.size === z)));
+  if (live.size === 0) return { parts: new Map(), joints: 0, sizes: [], skipped, newTypes: [] };
+  const kept = new Map([...minted].map(([id, l]) => [id, l.filter((e) => live.has(e.joint))] as const).filter(([, l]) => l.length > 0));
+  const fresh = new Map([...kept].map(([id, l]) => [id, l.map((e) => e.x)]));
+  const joints = taken.filter((_, k) => live.has(k));
 
   // Step 5: the document rules (the miter planner's, in joint words).
   const nameOf = (id: string) => flat.boards.find((w) => w.id === id)?.name ?? byId.get(id)!.name;
   const disagree = oneTargetPerGroup(doc, byId, fresh, (b, ss) => storedFaceForm(doc, b, ss), agreeFace, nameOf, buttLinkedDisagree);
   if (disagree) return disagree;
-  const outside = outsideDefinition(doc, world0, taken.map(({ sides: [A, B] }) => [A.b, B.b] as const), planned, buttOutsideDefinition);
+  const outside = outsideDefinition(doc, world0, joints.map(({ sides: [A, B] }) => [A.b, B.b] as const), kept, buttOutsideDefinition);
   if (outside) return outside;
   const parts = new Map<string, Board>();
   for (const [id, added] of fresh) {
@@ -581,13 +596,14 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
   const index = new Map(afterFlat.boards.map((b, i) => [b.id, i]));
   const found0 = biscuitJoints(afterFlat);
   taken.forEach((j, joint) => {
+    if (!live.has(joint)) return;
     const [A, B] = j.sides;
     const [ia, ib] = [index.get(A.b.id)!, index.get(B.b.id)!];
     const idsOn = (id: string) => new Set(fresh.get(id)!.map((x) => x.id));
     const [na, nb] = ia < ib ? [idsOn(A.b.id), idsOn(B.b.id)] : [idsOn(B.b.id), idsOn(A.b.id)];
     const got = found0.filter((x) => x.a === Math.min(ia, ib) && x.b === Math.max(ia, ib))
       .flatMap((x) => x.pairs.filter((q) => q.kind === 'face' && na.has(q.sa) && nb.has(q.sb)));
-    const want = planned.get(A.b.id)!.filter((e) => e.joint === joint).length;
+    const want = kept.get(A.b.id)!.filter((e) => e.joint === joint).length;
     if (got.length !== want) throw new Error(`buttBiscuitPlan: ${A.b.id} and ${B.b.id} are not a biscuit joint`);
   });
 
@@ -596,7 +612,7 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     if (doc.hardwareTypes.some((t) => t.biscuit === z)) continue;
     newTypes.push({ id: nextId(), name: uniqueName(biscuitTypeName(z), [...doc.hardwareTypes, ...newTypes]), packSize: PACK, pricePerPack: null, biscuit: z });
   }
-  return { parts, joints: taken.length, sizes, skipped, newTypes };
+  return { parts, joints: live.size, sizes, skipped, newTypes };
 }
 
 /** Write a butt plan (spec §8.3): the parts through `writePlanned` (`writeBackParts`, keepWorld, inv 46) and `newTypes` appended,

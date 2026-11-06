@@ -270,14 +270,16 @@ export const buttTooShortFor = (n: number, size: BiscuitSize) => `too short for 
 /** A rectangular cut or an edging no stop clears (a draft beyond §8's list). */
 export const buttInTheWay = (name: string) => `a cut or edging on ${name} is in the way`;
 
-/** A planned face slot the decider faults (spec §8.3: a whole-action refusal, named by kind in the decider's order). */
-export function buttFault(name: string, face: Dimension, from: CutFrom, f: 'size' | 'off-face' | 'breaks-out' | 'meets'): string {
-  const at = `The biscuit slot in ${name}'s ${faceWord(face, from)}`;
+/** A planned face slot the decider faults (spec §8.3): a skip reason (the controller's ruling, fix round 1: the user's skip-and-name
+ *  rule covers it, C11), named by the decider's first fault: `the biscuit slot in Top's thickness min face would run into another
+ *  cut, hole or joint`. */
+export function buttFaultReason(name: string, face: Dimension, from: CutFrom, f: 'size' | 'off-face' | 'breaks-out' | 'meets'): string {
+  const at = `the biscuit slot in ${name}'s ${faceWord(face, from)}`;
   switch (f) {
-    case 'size': return `${at} would be the wrong size for its biscuit.`;
-    case 'off-face': return `${at} would run off the ${FACE_NOUN[face]}.`;
-    case 'breaks-out': return `${at} would break out of the part.`;
-    case 'meets': return `${at} would run into another cut, hole or joint.`;
+    case 'size': return `${at} would be the wrong size for its biscuit`;
+    case 'off-face': return `${at} would run off the ${FACE_NOUN[face]}`;
+    case 'breaks-out': return `${at} would break out of the part`;
+    case 'meets': return `${at} would run into another cut, hole or joint`;
   }
 }
 
