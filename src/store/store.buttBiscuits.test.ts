@@ -3,7 +3,7 @@ import { useStore } from './store';
 import { createBoard, createDocument } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
 import type { BiscuitFields } from '../document/biscuits';
-import { BUTT_COUNT, buttBiscuitedNote, buttLeaning, buttLinkSplit, buttTooNarrow } from '../document/biscuitText';
+import { BUTT_COUNT, buttBiscuitedNote, buttLeaning, buttLinkSplit } from '../document/biscuitText';
 
 /*
  * Butt biscuits Task 6: the store action `biscuitButts` (spec §8.3, `biscuitMiters`' gates). Every refusal before `edit()` (the
@@ -70,7 +70,7 @@ describe('biscuitButts (spec §8.3)', () => {
       createBoard({ id: 'R', name: 'Top rail', length: 20, width: 2, thickness: T, posture: 'on-edge', position: [1.5, 28, 0] }),
     ]));
     const before = s().doc;
-    const note = buttBiscuitedNote(0, [], [{ a: 'Top rail', b: 'Left stile', reason: buttTooNarrow('0') }]);
+    const note = 'Nothing biscuited. Skipped Top rail – Left stile: the joint is 2" long, and a #0 biscuit needs 2-7/16".';
     expect(s().biscuitButts(['S', 'R'], AUTO)).toEqual({ joints: 0, skipped: 1, note });
     expect(s().doc).toBe(before);
     expect(s().past.length).toBe(0);

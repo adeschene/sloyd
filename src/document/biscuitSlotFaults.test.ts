@@ -9,7 +9,7 @@ import { miterCut } from './angleCuts';
 import { HOLE_EPS } from './holes';
 import { checkDesign } from './designCheck';
 import { createBoard, createDocument } from './document';
-import { biscuitSlotFaultNote, biscuitSlotFaultSentence, faceSlotCheckNote } from './biscuitText';
+import { BISCUIT_FAULT_PHRASE, biscuitSlotFaultNote, biscuitSlotFaultSentence, faceSlotCheckNote } from './biscuitText';
 import type { AngleCut, BandType, Cut, BiscuitSize, BiscuitSlot, Board, CutFrom, Dimension, HoleRow, MiterKey, MiterSlot, Mortise } from './types';
 
 /*
@@ -371,9 +371,24 @@ describe('words and the design check', () => {
     for (const f of ['size', 'off-face', 'breaks-out', 'meets'] as const) {
       expect(biscuitSlotFaultSentence('Top', f, slotOn(top))).toContain("Top's biscuit slot in the thickness min face");
       expect(biscuitSlotFaultSentence('Top', f, slotOn(top))).not.toContain('miter');
-      expect(biscuitSlotFaultNote(f)).not.toContain('miter');
-      expect(faceSlotCheckNote('Top', {}, { ...slotOn(top), biscuit: '10' }, f)).toBe(`Top's #10 biscuit slot in the thickness min face ${biscuitSlotFaultNote(f)}.`);
+      expect(biscuitSlotFaultNote(f, 'thickness')).not.toContain('miter');
+      expect(faceSlotCheckNote('Top', {}, { ...slotOn(top), biscuit: '10' }, f)).toBe(`Top's #10 biscuit slot in the thickness min face ${biscuitSlotFaultNote(f, 'thickness')}.`);
     }
+    // fu 847 F: `off-face` names the slot's own face noun; the other phrases do not depend on it.
+    expect(biscuitSlotFaultNote('off-face', 'length')).toBe('runs off its end');
+    expect(biscuitSlotFaultNote('off-face', 'width')).toBe('runs off its edge');
+    expect(biscuitSlotFaultNote('off-face', 'thickness')).toBe('runs off its face');
+    expect(faceSlotCheckNote('Rail', {}, { ...slotOn(FRAMES[2]!), biscuit: '0' }, 'off-face')).toBe("Rail's #0 biscuit slot in the width max edge runs off its edge.");
+    for (const d of ['length', 'width', 'thickness'] as const) {
+      expect(biscuitSlotFaultNote('meets', d)).toBe('runs into another cut, hole or joint');
+      expect(biscuitSlotFaultNote('size', d)).toBe('is the wrong size for its biscuit');
+      expect(biscuitSlotFaultNote('breaks-out', d)).toBe('breaks out of the part');
+    }
+    // The miter biscuit slot's phrases are byte for byte as before.
+    expect(BISCUIT_FAULT_PHRASE).toEqual({
+      size: 'is the wrong size for its biscuit', 'no-miter': 'has no miter face to sit in', 'off-face': 'runs off its miter face',
+      'breaks-out': 'breaks out of the part', meets: 'runs into another cut, hole or joint',
+    });
     expect(biscuitSlotFaultSentence('Rail', 'meets')).toBe("This would run into Rail's biscuit slot — keep it clear or remove the slot first.");
     // A face slot has no miter: `no-miter` with a face slot does not typecheck (the overload takes BiscuitSlotFault).
     // @ts-expect-error — 'no-miter' is not a BiscuitSlotFault

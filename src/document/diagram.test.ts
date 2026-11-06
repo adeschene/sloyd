@@ -1000,7 +1000,7 @@ describe('a face biscuit slot in the part diagrams (butt biscuits spec §8.4, §
   it('a faulted one notes its fault in face words, never a miter\'s', () => {
     const b = side({ biscuitSlots: [slot({ station: 11.25 - sp.long / 2 })] });
     const text = notesOf(b)[0]!.text;
-    expect(text).toContain(' — check: runs off its face');
+    expect(text).toContain(' — check: runs off its end');
     expect(text).not.toContain('miter');
   });
   it('the note rides the view of the slot\'s own face when it is drawn there, else the first view (it opens none of its own)', () => {

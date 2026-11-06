@@ -1,7 +1,7 @@
 import type { BiscuitSize, BiscuitSlot, CutFrom, Dimension, FlatDocument, HardwareType, MiterSlot, Region, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import {
-  AUTO_IMPERIAL, AUTO_METRIC, autoStopNeed, biscuitJoints, confirmSlots, COUNT_MAX, cutStops, depthLimit, findCorners, finishSlotPlan,
+  AUTO_IMPERIAL, AUTO_METRIC, autoStopNeed, biscuitJoints, ceilToGrid, confirmSlots, COUNT_MAX, cutStops, depthLimit, findCorners, finishSlotPlan,
   linkSplit, oneTargetPerGroup, outsideDefinition, runBox, sharedOn, sideOf, writePlanned, type FoundCorner, type PlannedEnd, type Side,
   type SideSlot, type SlotCornerWords, type SlotPlanWords, type SlotPoint,
 } from './splines';
@@ -29,7 +29,7 @@ import { uniqueName } from './names';
 import type { Board } from './types';
 import {
   BUTT_COUNT, BUTT_NO_JOINT, buttAlreadyBiscuited, buttAlreadyJoined, buttFaultReason, buttInTheWay, buttLeaning, buttLinkedDisagree,
-  buttLinkSplit, buttOutsideDefinition, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
+  buttLinkSplit, buttOutsideDefinition, buttPartTooThin, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
   BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
   biscuitCutInTheWay, biscuitDifferentWays, biscuitFault, biscuitLeaning, biscuitLinkedDisagree, biscuitLinkSplit, biscuitOffset,
   biscuitOutsideDefinition, biscuitRatios, biscuitTooShort, biscuitTooSmall, biscuitTwoParts, biscuitTypeName,
@@ -414,17 +414,20 @@ type ButtLayout = { y0: [number, number]; stops: [number, number]; avail: number
 
 /**
  * The joint's numbers for `size` (spec §8.2), closed form: each part's extent along its own normal at least the depth and a wall
- * (else `buttTooThin`); the across at least `short` and a wall each side (else `buttTooThin` too, BB-R26), the slot centred EXACTLY on it
+ * (else `buttPartTooThin`, naming the FIRST failing side's part, its need `depth + wall` rounded UP to the grid); the across at least
+ * `short` and a wall each side (else `buttTooThin`, BB-R26, its need `short + 2 × wall` rounded UP), the slot centred EXACTLY on it
  * (C4: no slide, no rounding); the Auto stops at each run end (`cutStops` over the stock's rectangular cuts and the BAND strips,
  * C9, then `autoStopNeed` over the JUDGED lens, plus the allowance, rounded UP); a region no stop clears is `buttInTheWay`; the
- * run left must hold `long` once (else `buttTooNarrow`).
+ * run left must hold `long` once (else `buttTooNarrow`, copy review fu 847 C: the run FLOORED to the grid, the need `long` plus
+ * the two stops USED, raised ones included, rounded UP, so the printed need is never below the real one).
  */
 function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize): ButtLayout {
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
   const ceilTo = (x: number) => Math.ceil(x * rules.per - 1e-9) / rules.per;
   const sp = biscuitSpec(size);
-  if (j.sides.some((s) => s.b[s.face] < sp.depth + rules.wall - EPS)) return { why: buttTooThin(size) };
-  if (j.sides.some((s) => s.q[1] - s.q[0] < sp.short + 2 * rules.wall - EPS)) return { why: buttTooThin(size) };
+  const thin = j.sides.find((s) => s.b[s.face] < sp.depth + rules.wall - EPS);
+  if (thin) return { why: buttPartTooThin(thin.b.name, size, ceilToGrid(sp.depth + rules.wall, doc.units), doc.units) };
+  if (j.sides.some((s) => s.q[1] - s.q[0] < sp.short + 2 * rules.wall - EPS)) return { why: buttTooThin(size, ceilToGrid(sp.short + 2 * rules.wall, doc.units), doc.units) };
   const y0 = j.sides.map((s) => (s.q[0] + s.q[1]) / 2 - sp.short / 2) as [number, number];
   // By the side's index, never silently: a side that is not one of this joint's two (a helper's copy) fails loudly.
   const yOf = (s: Side) => {
@@ -440,7 +443,10 @@ function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize): ButtLa
   const stops = ([0, 1] as const).map((w) => ceilTo(autoStopNeed(c, w, cuts.cutStop, pts) + rules.allowance)) as [number, number];
   const A = j.sides[0];
   const avail = A.r[1] - A.r[0] - stops[0] - stops[1];
-  if (!(sp.long <= avail + EPS)) return { why: buttTooNarrow(size) };
+  if (!(sp.long <= avail + EPS)) {
+    const run = Math.floor((A.r[1] - A.r[0]) * rules.per + 1e-9) / rules.per;
+    return { why: buttTooNarrow(size, run, ceilToGrid(sp.long + stops[0] + stops[1], doc.units), doc.units) };
+  }
   return { y0, stops, avail };
 }
 
