@@ -459,3 +459,30 @@ A site found later that the walk missed goes in the task that owns its area, rec
 ## Measured Auto values
 
 (Task 6 Step 1 fills this table through the planner's own math before any planner test is written.)
+
+Measured 2026-11-06 (a throwaway script over the real primitives: `faceContacts`, `stockFace`, `sideOf`/`sharedOn`, `cutStops` with
+the band strips, `autoStopNeed` over the JUDGED lens, then `biscuitSlotFaults` and `biscuitJoints` on the written slots). Imperial
+lengths in 1/16"; A is the end or edge part, its stations in its own frame (alongFrom min). Every planned slot fault-free, and
+every joint a face pair of `biscuitJoints` with one pair per slot, in every row.
+
+| Fixture | Joint | Class | Size | N | Run | Stops | A's stations | Across (y0) |
+|---|---|---|---|---|---|---|---|---|
+| 3/4" carcase (sides 11 1/4" × 30", top, bottom; 36" wide) | each side – top and – bottom (4) | end-face | #20 | 2 | 180/16 | 2/16, 2/16 | 25/16, 113/16 | centred: (3/4" − 4 mm)/2 |
+| + 1/2" divider (end into top and bottom) | Divider – Top, – Bottom | end-face | **#20** | 2 | 180/16 | 2/16, 2/16 | 25/16, 113/16 | (1/2" − 4 mm)/2 |
+| + 3/4" shelf, Left to the divider | Shelf – Left | end-face | #20 | 2 | 180/16 | 2/16, 2/16 | 25/16, 113/16 | centred |
+|  | Shelf – Divider (the 1/2" part RECEIVES) | end-face | **#10** | 2 | 180/16 | 2/16, 2/16 | 27/16, 115/16 | centred |
+| glued-up top, three 3/4" × 6" × 30", the middle one 2" over | Board 1 – Board 2, Board 2 – Board 3 | edge-edge | #20 | 3 | 448/16 (28") | 2/16, 2/16 | 87, 235, 383 /16; 55, 203, 351 /16 | centred |
+| 3" rail into a 1 1/2" stile | Top rail – Left stile | end-edge | #20 | 1 | 48/16 | 2/16, 2/16 | 3/16 | centred |
+| 2 1/2" rail | same | end-edge | #0 | 1 | 40/16 | 2/16, 2/16 | 3/16 | centred |
+| 2" rail | same | end-edge | skipped: too narrow (#0 needs 2.136" in 1.75" left) | – | 32/16 | – | – | – |
+| face-frame stiles (3/4" × 1 1/2") on the sides' front edges | side – stile (2) | edge-face | #20 | 4 | 480/16 | 2/16, 2/16 | 41, 160, 279, 398 /16 | centred on the SIDE's 3/4" edge (the stile's own y0 offset where it overhangs) |
+| 1/2" back on the back edges | – | edge-face | not offered (THIN_PANEL) | | | | | |
+| banded side (3/4" solid edging on its front edge, width max) into the top | Left – Top | end-face | #20 | 2 | 180/16 | 2/16 at the back; **15/16** at the band (raw need 3/4" + 2e-9, `CLEAR`, so 7/8" rounds UP one more step) | 22/16, 104/16 | centred |
+| metric carcase (18 mm, 300 deep, 720 tall, 900 wide) | each side – top and – bottom | end-face | #20 | 2 | 300 mm | 3 mm, 3 mm | 44 mm, 191 mm | centred |
+| 3/4" carcase, Left side at rotation 270 (Review Focus 2) | as the carcase | end-face | #20 | 2 | 180/16 | 2/16, 2/16 | 25/16, 113/16 | centred; 8 of 8 pairs |
+
+Against spec §8.2: no row contradicts the "what fits" table (3" rail #20, 2 1/2" rail #0, 2" rail nothing; a 1/2" RECEIVING part
+takes #10). The brief's "a carcase plus a 1/2" divider gives #20 and #10" holds only where the 1/2" part receives (a shelf into
+the divider's face): a 1/2" divider's END into a 3/4" top measures #20 (its extent along its normal is its length). The Auto count
+is never reduced by the gap at these spacings (N = round(run/6") ≥ 2 needs run ≥ 9", so run/N ≥ 4.5" > the #20 chord plus 1/4");
+only a typed count meets the gap rule.

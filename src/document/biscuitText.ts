@@ -233,3 +233,66 @@ export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10'
 export function biscuitSlotRow(s: { biscuit: BiscuitSize; end: CutFrom }, units: Units, place: BiscuitPlace | null, faults: readonly MiterSlotFault[] = []): string {
   return biscuitSlotNote(s.biscuit, s.end, faults, place, units);
 }
+
+/*
+ * ---- Biscuit the joints (butt biscuits spec §8): the planner's sentences. Copy draft, copy review owed. The planner
+ *      (`biscuits.ts` `buttBiscuitPlan`) is numbers-only and returns these; it prints no length (a joint is named by its parts, a
+ *      slot by its size). ----
+ */
+
+/** A stock face in words, as stored: `length min end`, `width max edge`, `thickness min face`. */
+export const faceWord = (face: Dimension, from: CutFrom) => `${face} ${from} ${FACE_NOUN[face]}`;
+
+/** The section's count of offered joints (spec §8.1): `N butt joints`. */
+export const buttJointsCount = (n: number) => `${n} butt ${n === 1 ? 'joint' : 'joints'}`;
+/** No offered joint among the selected parts (spec §8.1). */
+export const BUTT_NO_JOINT = 'Select two or more parts that meet square: an end or an edge against a face or an edge.';
+/** A typed Count that is not a whole number in 1..24 (spec §8.2). */
+export const BUTT_COUNT = 'Count is a whole number from 1 to 24.';
+/** A leaning part in an offered joint (spec §8.1, a whole-action refusal). */
+export const buttLeaning = (name: string) => `${name} leans — clear the lean before biscuiting its joints.`;
+
+/** A skipped joint (spec §8.1, the user's ruling 2026-11-06), one sentence: `Skipped Top rail – Left stile: too narrow for a #0
+ *  biscuit.` */
+export const buttSkipped = (a: string, b: string, reason: string) => `Skipped ${a} – ${b}: ${reason}.`;
+/** Its reasons. The run or the across has no room for the size's chord or its width with the walls. */
+export const buttTooNarrow = (size: BiscuitSize) => `too narrow for a #${size} biscuit`;
+/** A part's extent along its slot's normal is less than the size's depth and a wall. */
+export const buttTooThin = (size: BiscuitSize) => `too thin for a #${size} biscuit`;
+/** A face slot already inside the contact. */
+export const buttAlreadyBiscuited = 'already biscuited; remove its biscuit slots first';
+/** A slot, kerf, bore, mortise, tenon, dovetail or box-joint cut at the contact. */
+export const buttAlreadyJoined = (name: string, face: Dimension, from: CutFrom) => `${name}'s ${faceWord(face, from)} is already joined`;
+/** An angle cut, curve or profile whose waste meets the contact. */
+export const buttShaped = (name: string, face: Dimension, from: CutFrom) => `${name}'s ${faceWord(face, from)} is shaped where they meet`;
+/** A typed Count that does not fit the run with its gaps. */
+export const buttTooShortFor = (n: number, size: BiscuitSize) => `too short for ${n} #${size} ${n === 1 ? 'biscuit' : 'biscuits'}`;
+/** A rectangular cut or an edging no stop clears (a draft beyond §8's list). */
+export const buttInTheWay = (name: string) => `a cut or edging on ${name} is in the way`;
+
+/** A planned face slot the decider faults (spec §8.3: a whole-action refusal, named by kind in the decider's order). */
+export function buttFault(name: string, face: Dimension, from: CutFrom, f: 'size' | 'off-face' | 'breaks-out' | 'meets'): string {
+  const at = `The biscuit slot in ${name}'s ${faceWord(face, from)}`;
+  switch (f) {
+    case 'size': return `${at} would be the wrong size for its biscuit.`;
+    case 'off-face': return `${at} would run off the ${FACE_NOUN[face]}.`;
+    case 'breaks-out': return `${at} would break out of the part.`;
+    case 'meets': return `${at} would run into another cut, hole or joint.`;
+  }
+}
+
+/** The document rules (spec §8.1: the miter planner's, in joint words). */
+export const buttOutsideDefinition = (name: string, definition: string) =>
+  `${name}'s partner is outside ${definition}, so ${definition}'s other copies would get a slot with no biscuit — biscuit the copies together or make this one unique.`;
+export const buttLinkedDisagree = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, but their joints would give them different biscuit slots — unlink them first.`;
+export const buttLinkSplit = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, and not all of them would get the same biscuit slots — select every one's joints or unlink first.`;
+
+/** The action's note (spec §8.3): `Biscuited N joints.`, with the sizes when more than one was used (`Biscuited 6 joints with #20 and
+ *  #10 biscuits.`), or `Nothing biscuited.` when every joint was skipped; then each skipped joint, one sentence each. */
+export function buttBiscuitedNote(joints: number, sizes: readonly BiscuitSize[], skipped: readonly { a: string; b: string; reason: string }[]): string {
+  const head = joints === 0 ? 'Nothing biscuited.'
+    : `Biscuited ${joints} ${joints === 1 ? 'joint' : 'joints'}${sizes.length > 1 ? ` with ${sizes.map((z) => `#${z}`).join(' and ')} biscuits` : ''}.`;
+  return [head, ...skipped.map((s) => buttSkipped(s.a, s.b, s.reason))].join(' ');
+}

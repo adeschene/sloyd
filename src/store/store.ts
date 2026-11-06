@@ -39,11 +39,11 @@ import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../d
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
 import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots } from '../document/biscuitSlots';
 import { addedBiscuitSlotFaults } from '../document/biscuitSlotFaults';
-import { biscuitSlotFaultSentence } from '../document/biscuitText';
+import { biscuitSlotFaultSentence, buttBiscuitedNote } from '../document/biscuitText';
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
 import { applySplines, splinePlan, type SplineFields } from '../document/splines';
-import { applyBiscuits, biscuitPlan, type BiscuitFields } from '../document/biscuits';
+import { applyBiscuits, applyButtBiscuits, biscuitPlan, buttBiscuitPlan, type BiscuitFields } from '../document/biscuits';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
 import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
@@ -826,6 +826,15 @@ interface StoreState {
    * SM-R8: a silent no-op) or gesturing, and for a stale id.
    */
   biscuitMiters: (ids: string[], f: BiscuitFields) => { corners: number; perCorner: number | null } | string | null;
+  /**
+   * Biscuit the joints (butt biscuits spec §8.3) among world parts `ids`: `buttBiscuitPlan` decides every whole-action refusal
+   * before `edit()` (its sentence returned) and SKIPS the joints that cannot take a biscuit; ONE `edit` writes the plan
+   * (`applyButtBiscuits`: the face slots through the write-back, inv 46, and every created biscuit hardware type, so one undo
+   * removes them all), then held points are re-judged (inv 24). A plan that biscuits nothing writes nothing (no undo entry). On
+   * success the joints biscuited, the joints skipped and the note (`buttBiscuitedNote`); null and nothing done while exploded
+   * (inv 47: a silent no-op) or gesturing, and for a stale id.
+   */
+  biscuitButts: (ids: string[], f: BiscuitFields) => { joints: number; skipped: number; note: string } | string | null;
   /**
    * Dovetail the corners (dovetails spec §4, §6) among world parts `ids`, at slope `1:slope`, `count` tails (null: Auto per
    * corner, or the kept count on a re-plan, G3), `swap` inverting which part takes the tails: as `boxJointCorners` —
@@ -3431,6 +3440,22 @@ export const useStore = create<StoreState>((set, get) => {
       // Inv 24: slots were cut in miter faces (their mouths are snap points); judged on the written document.
       judgeHeld();
       return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    biscuitButts: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = buttBiscuitPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped);
+      // Every joint skipped: nothing to write, so no undo entry (spec §8.1: the note names them all).
+      if (plan.joints === 0) return { joints: 0, skipped: plan.skipped.length, note };
+      edit((doc) => applyButtBiscuits(doc, plan));
+      // Inv 24: slots were cut in stock faces (their mouths are snap points); judged on the written document.
+      judgeHeld();
+      return { joints: plan.joints, skipped: plan.skipped.length, note };
     },
 
     dovetailCorners: (ids, slope, count, swap, joint = 'keep', lap = null, lip = null, lipEdges = 'ends-top') => {
