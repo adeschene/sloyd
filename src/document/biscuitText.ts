@@ -2,6 +2,7 @@ import type { BiscuitSize, BiscuitSlot, Board, CutFrom, Dimension } from './type
 import type { BiscuitSlotFault } from './biscuitSlotFaults';
 import type { BiscuitPlace, BiscuitSetting, MiterSlotFault } from './miterSlots';
 import type { FacePlace, FaceSetting } from './biscuitSlots';
+import { faceSlotEndKind } from './biscuitSlots';
 import { checked, endWord } from './checkedText';
 import { formatLength, type Units } from '../units/length';
 
@@ -335,6 +336,22 @@ export const FACE_SLOT_REFUSAL: Record<'joinery' | 'repair' | 'refine', (name: s
 };
 /** Stretch (inv 64): a spanning part with face slots refuses whole. */
 export const biscuitSlotsAcross = (part: string) => `${part} has biscuit slots, so it can't be stretched — move the line off it.`;
-/** Dovetails and box joints (C10): a face slot on the jointed end, or set out from it, would be left behind by the end's move. */
-export const faceSlotsAtJointEnd = (part: string, joint: 'dovetails' | 'box joints') =>
-  `${part} has biscuit slots set out from the end where the ${joint} go — remove them first.`;
+/** Dovetails and box joints (C10): a face slot ON the end's (or a lipped J edge's) face, where the joint goes:
+ *  `Back has biscuit slots in its length min end, where the dovetails go — remove them first.` */
+export const faceSlotsOnJointEnd = (part: string, joint: 'dovetails' | 'box joints', d: Dimension, end: CutFrom) =>
+  `${part} has biscuit slots in its ${d} ${end} ${FACE_NOUN[d]}, where the ${joint} go — remove them first.`;
+/** …and one SET OUT from it (its `station` or `inset` measured from that end), which the end's move would carry along:
+ *  `Back has biscuit slots set out from its length min end, which the dovetails move — remove them first.` */
+export const faceSlotsFromJointEnd = (part: string, joint: 'dovetails' | 'box joints', d: Dimension, end: CutFrom) =>
+  `${part} has biscuit slots set out from its ${d} ${end} ${FACE_NOUN[d]}, which the ${joint} move — remove them first.`;
+/** THE `JointKind.endRefusal` of dovetails and box joints (C10, fix round 1): the ON or SET OUT sentence for end `end` of `d`,
+ *  or null (`faceSlotEndKind`). Here rather than in `biscuitSlots.ts` (which prints nothing, no → units edge): it returns words. */
+export const faceSlotEndRefusal = (joint: 'dovetails' | 'box joints') => (b: Pick<Board, 'biscuitSlots'>, d: Dimension, end: CutFrom, name: string): string | null => {
+  const kind = faceSlotEndKind(b, end, d);
+  return kind === null ? null : kind === 'on' ? faceSlotsOnJointEnd(name, joint, d, end) : faceSlotsFromJointEnd(name, joint, d, end);
+};
+/** A face slot the planned joint would cut into (fix round 1 ruling: the planners confirm every face slot on the trial parts,
+ *  `addedBiscuitSlotFaults`): `The dovetails would cut into Side left's biscuit slot in the thickness min face — move or remove
+ *  the slot first.` */
+export const faceSlotCutByJoint = (part: string, joint: 'dovetails' | 'box joints', s: Pick<BiscuitSlot, 'face' | 'from'>) =>
+  `The ${joint} would cut into ${part}'s biscuit slot in ${faceWords(s)} — move or remove the slot first.`;

@@ -241,6 +241,14 @@ export function faceSlotPlace(b: Pick<Board, Dimension>, s: BiscuitSlot): FacePl
  * clause is the same harm measured the third way (a carcase side's broad-face slot sets its height with `inset`).
  */
 export function faceSlotsAtEnd(b: Pick<Board, 'biscuitSlots'>, end: CutFrom, dim: Dimension = 'length'): boolean {
-  return biscuitSlotsOf(b).some((s) => (s.face === dim && s.from === end) || (s.along === dim && s.alongFrom === end)
-    || (acrossDim(s) === dim && s.acrossFrom === end));
+  return faceSlotEndKind(b, end, dim) !== null;
+}
+
+/** How `faceSlotsAtEnd` holds (fix round 1, for the words): `'on'` when some slot's mouth is on that end's face, else `'from'`
+ *  when one is set out from it, else null. */
+export function faceSlotEndKind(b: Pick<Board, 'biscuitSlots'>, end: CutFrom, dim: Dimension = 'length'): 'on' | 'from' | null {
+  const ss = biscuitSlotsOf(b);
+  if (ss.some((s) => s.face === dim && s.from === end)) return 'on';
+  if (ss.some((s) => (s.along === dim && s.alongFrom === end) || (acrossDim(s) === dim && s.acrossFrom === end))) return 'from';
+  return null;
 }

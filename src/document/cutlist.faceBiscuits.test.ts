@@ -66,11 +66,17 @@ describe('face biscuit slots on the cut list (butt biscuits spec §9, inv 18)', 
       endSlot('c', 3, { face: 'width', along: 'length' }),
       endSlot('d', 6, { biscuit: '10', long: ten.long, depth: ten.depth }),
       endSlot('e', 9, { depth: SP.depth + 1 / 64 }),
-      endSlot('f', 7, { inset: centre + 1e-6 }),
+      endSlot('f', 3, { from: 'min', inset: centre + 1e-6 }), // apart from b only by inset (station is not in the key)
     ];
-    const lines = biscuitLines(docOf([sideOf('Side', slots)]), 'Side');
+    const b = sideOf('Side', slots);
+    // Every slot fault-free, so no split can pass for a fault in the group key (fix round 1, minor 3).
+    for (const sl of b.biscuitSlots!) expect(biscuitSlotFaults(b, sl), sl.id).toEqual([]);
+    const lines = biscuitLines(docOf([b]), 'Side');
     expect(lines).toHaveLength(6);
-    for (const l of lines) expect(l).toMatch(/^1 #(20|10) biscuit slot /);
+    for (const l of lines) {
+      expect(l).toMatch(/^1 #(20|10) biscuit slot /);
+      expect(l).not.toContain(' — check');
+    }
   });
 
   it('a kept fault splits a group and is noted on the line, as the miter slot lines note theirs', () => {

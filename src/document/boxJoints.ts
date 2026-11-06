@@ -1,6 +1,6 @@
 import type { Board, Cut, CutFrom, Dimension, Region, SloydDocument } from './types';
-import { faceSlotsAtEnd } from './biscuitSlots';
-import { faceSlotsAtJointEnd } from './biscuitText';
+import { faceSlotEndRefusal } from './biscuitText';
+import { faceSlotJointRefusal } from './biscuitSlotFaults';
 import type { Units } from '../units/length';
 import type { JointZone } from './jointClear';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
@@ -322,7 +322,7 @@ function boxKind(opts: BoxJointOptions): JointKind<FingerCornerPlan, BoxFeature>
     featureOf,
     // Butt biscuits spec §12 C10: a face slot refuses only at the end it lies on or is set out from; a slot set out wholly from
     // the other end keeps its world place through the end move, so a carcase side biscuited on its broad face can be jointed.
-    endRefusal: (b, d, end, name) => (faceSlotsAtEnd(b, end, d) ? faceSlotsAtJointEnd(name, 'box joints') : null),
+    endRefusal: faceSlotEndRefusal('box joints'),
     jointedDims: (b) => fingerSets(b).map((x) => x.dim),
     removeAt(b, d, end) {
       const set = fingerSetAt(b, d, end);
@@ -415,6 +415,9 @@ export function boxJointPlan(doc: SloydDocument, ids: readonly string[], opts: B
   const names = displayNames(doc);
   const byId = new Map(worldParts(doc).map((b) => [b.id, b]));
   const nameOf = (id: string) => names.get(id) ?? byId.get(id)!.name;
+  // Fix round 1 ruling (butt biscuits C10): a face slot the planned fingers cut into, or any other face slot fault they ADD, refuses.
+  const faceSlotHit = faceSlotJointRefusal(byId, planned.parts, doc.bandTypes, nameOf, 'box joints');
+  if (faceSlotHit) return faceSlotHit;
   const corners = planned.corners.map(({ a, b, plan }) => ({ a, b, layout: plan.layout }));
   // Uneven corners spec §4.2: one line per uneven corner Swap fingers left alone, in corner order, naming Hi then Lo.
   const kept = planned.corners.filter(({ plan }) => plan.swapKept).map(({ a, b, plan }) => {

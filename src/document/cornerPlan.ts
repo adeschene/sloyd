@@ -417,7 +417,8 @@ function shapeFields(s: Shape): Omit<Shape, 'id'> {
  *    featured parts spec §4.1) an angle cut, a curve, an edge profile, a band, through `notClear` with the end's planned
  *    show-face slab (`kind.slab`), the first not clear refusing with `copy.featureInTheWay`.
  * 4b. Then, for a part with a J move (lipped fronts spec §3.5), its world J faces moved EXACTLY to the other part's J span
- *    `[T0 − below, T1 + above]` (`moveJ`: `resizeEnd` on `J` with its rebase, a face already on its target not moved);
+ *    `[T0 − below, T1 + above]` (each moving J face first read by `kind.endRefusal` as an end of the J dimension;
+ *    `moveJ`: `resizeEnd` on `J` with its rebase, a face already on its target not moved);
  *    `resizeEnd`'s one refusal returns the cut-in-the-way sentence. Each J strip is judged as a corner region (cuts, holes,
  *    then `notClear` with the slab and the `dim`/`end` of the corner end whose `jLips` gave the move).
  * 5. Per corner, `kind.planCorner` (a string refuses), then `kind.addAt` for each side.
@@ -596,6 +597,14 @@ export function planCorners<P, F extends string>(
     // 4b. The J move (lipped fronts spec §3.5), after every run end of the part has moved.
     const move = jMoves.get(b.id);
     if (move) {
+      // Fix round 1 (butt biscuits C10): each J face that moves is an end of the J dimension for `endRefusal` (`moveJ`'s
+      // `resizeEnd` rebases no face slot), judged on the ORIGINAL part before the move.
+      const [q0, q1] = spanOn(clone, move.J);
+      const jd = axisDimensions(b)[move.J]!;
+      for (const [side, moves] of [[-1, move.lo !== q0], [1, move.hi !== q1]] as const) {
+        const jRefused = moves ? kind.endRefusal?.(b, jd, endFacing(b, move.J, side), nameOf(b)) ?? null : null;
+        if (jRefused !== null) return jRefused;
+      }
       const steps = moveJ(clone, move);
       if (steps === null) return copy.cutInTheWay(nameOf(b));
       // Each J strip the move leaves (the `below`/`above` lip inside each lipped J face, the whole run and thickness) judged

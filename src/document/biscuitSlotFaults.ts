@@ -4,7 +4,8 @@ import { HOLE_EPS } from './holes';
 import { dot } from './hulls';
 import { stockChecks } from './holeFaults';
 import { biscuitMisfits, boxOf, finiteSlot, floorBreaksBox, slotMeets } from './miterSlotFaults';
-import { biscuitSlotsOf, faceBiscuitLens, faceSlotFace, faceSlotHull } from './biscuitSlots';
+import { biscuitSlotsOf, faceBiscuitLens, faceSlotFace, faceSlotHull, hasBiscuitSlots } from './biscuitSlots';
+import { biscuitSlotFaultSentence, faceSlotCutByJoint } from './biscuitText';
 
 /*
  * THE face biscuit slot fault decider (butt biscuits spec §3.2), apart from `biscuitSlots.ts` for `miterSlotFaults.ts`' reason
@@ -82,4 +83,23 @@ export function addedBiscuitSlotFaults(before: Board, after: Board, bandTypes?: 
 export function biscuitSlotInStock(b: Board, s: BiscuitSlot, bandTypes?: readonly BandType[]): boolean {
   const f = biscuitSlotFaults(b, s, bandTypes);
   return !f.includes('off-face') && !f.includes('breaks-out');
+}
+
+/**
+ * The corner planners' face slot confirmation (fix round 1 ruling: dovetails and box joints, before edit()): every planned WORLD
+ * part (`parts`, the planner's trial result) against its original (`before`), `addedBiscuitSlotFaults` with the band types. The
+ * first ADDED fault refuses: a `meets` (the pins, tails or fingers cutting into the slot) in the joint's words
+ * (`faceSlotCutByJoint`), any other in the face slot's edit words (`biscuitSlotFaultSentence`). Gated on face slots (G5): a
+ * face-slot-free plan is judged by nothing new. `nameOf` gives a world part's display name by id.
+ */
+export function faceSlotJointRefusal(before: ReadonlyMap<string, Board>, parts: ReadonlyMap<string, Board>, bandTypes: readonly BandType[],
+  nameOf: (id: string) => string, joint: 'dovetails' | 'box joints'): string | null {
+  for (const [id, after] of parts) {
+    if (!hasBiscuitSlots(after)) continue;
+    const hit = addedBiscuitSlotFaults(before.get(id)!, after, bandTypes);
+    if (!hit) continue;
+    const s = biscuitSlotsOf(after).find((o) => o.id === hit.id)!;
+    return hit.fault === 'meets' ? faceSlotCutByJoint(nameOf(id), joint, s) : biscuitSlotFaultSentence(nameOf(id), hit.fault, s);
+  }
+  return null;
 }
