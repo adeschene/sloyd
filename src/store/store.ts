@@ -37,7 +37,9 @@ import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
-import { copyBiscuitSlot } from '../document/biscuitSlots';
+import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots } from '../document/biscuitSlots';
+import { addedBiscuitSlotFaults } from '../document/biscuitSlotFaults';
+import { biscuitSlotFaultSentence } from '../document/biscuitText';
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
 import { applySplines, splinePlan, type SplineFields } from '../document/splines';
@@ -885,11 +887,15 @@ const nameOf = (doc: SloydDocument, b: Board): string => displayNames(doc).get(b
  *  (`addedMiterSlotFaults`) refuses with `slotFaultSentence`, decided before edit(); else null. Gated on slots being present,
  *  so a slot-free part's actions are exactly as before (G5). A resize (`updateBoards`) never calls it: a caused fault is KEPT.
  *  Keyed miters spec §4: the SAME edits (SM-R4's list: every caller of this one helper) refuse an ADDED kerf fault
- *  (`addedMiterKeyFaults`) with `keyFaultSentence`, slots judged first; gated on kerfs being present (G5). */
+ *  (`addedMiterKeyFaults`) with `keyFaultSentence`, slots judged first; gated on kerfs being present (G5).
+ *  Butt biscuits spec §3.2: the SAME edits refuse an ADDED face slot fault (`addedBiscuitSlotFaults`) with
+ *  `biscuitSlotFaultSentence`'s face words, after the miter slots and before the kerfs; gated on face slots being present (G5). */
 function slotRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
   const hit = hasMiterSlots(after) ? addedMiterSlotFaults(before, after, doc.bandTypes) : null;
   // Biscuits spec §3.3: the slot itself, so a biscuit slot's refusal names a biscuit slot (`slotFaultSentence`'s `s`).
   if (hit) return slotFaultSentence(nameOf(doc, before), hit.fault, miterSlotsOf(after).find((o) => o.id === hit.id));
+  const face = hasBiscuitSlots(after) ? addedBiscuitSlotFaults(before, after, doc.bandTypes) : null;
+  if (face) return biscuitSlotFaultSentence(nameOf(doc, before), face.fault, biscuitSlotsOf(after).find((o) => o.id === face.id)!);
   const key = hasMiterKeys(after) ? addedMiterKeyFaults(before, after, doc.bandTypes) : null;
   return key ? keyFaultSentence(nameOf(doc, before), key.fault) : null;
 }

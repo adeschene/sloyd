@@ -12,6 +12,7 @@ import { rectTenonsOf } from './rectTenons';
 import { mortiseHulls } from './mortises';
 import { miterSlotsOf, slotHull, slotMiter } from './miterSlots';
 import { bandsMeet, boxOf, boxTouches, finiteKey, finiteSlot } from './miterSlotFaults';
+import { biscuitSlotsOf, faceSlotHull, hasBiscuitSlots } from './biscuitSlots';
 import { keyEdge, keyHull, keyPrism, miterKeysOf, type MiterKeyFault } from './miterKeys';
 
 /*
@@ -38,7 +39,8 @@ const EPS = HOLE_EPS;
  *   from outside, not an exemption; the miter-face vertices lie on the own miter only to rounding, so a strict test there
  *   would fault the planner's own output.
  * - `meets`: the prism's hull (`keyHull`) meets a bore (`boreHull` of each `holeEnvelope` piece), a mortise piece
- *   (`mortiseHulls`), a miter slot's hull or another kerf's (`hullsMeet`, touching included); or the prism's box touches a
+ *   (`mortiseHulls`), a miter slot's hull, a FACE biscuit slot's judged hull (`faceSlotHull`, butt biscuits spec §3.2: gated
+ *   on face slots being present) or another kerf's (`hullsMeet`, touching included); or the prism's box touches a
  *   rectangular cut region (`stockChecks`), a dovetail or finger zone, a round or rect tenon's zone (`tenonZone`), a curve or
  *   profile (`featureMeetsBox`) or a band (`bandsMeet`, the slot decider's rule with the kerf's end).
  */
@@ -80,6 +82,8 @@ export function miterKeyFaults(b: Board, k: MiterKey, bandTypes?: readonly BandT
     ...mortiseHulls(b),
     ...miterSlotsOf(b).filter(finiteSlot).flatMap((o) => slotHull(b, o) ?? []),
     ...miterKeysOf(b).filter((o) => o.id !== k.id && finiteKey(o)).flatMap((o) => keyHull(b, o) ?? []),
+    // Butt biscuits spec §3.2: a face slot's JUDGED hull, gated on face slots being present (G5).
+    ...(hasBiscuitSlots(b) ? biscuitSlotsOf(b).filter(finiteSlot).map((o) => faceSlotHull(b, o)) : []),
   ];
   const box = boxOf(corners);
   const { view, features } = shapedFeatures(b);

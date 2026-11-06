@@ -23,6 +23,9 @@ import { mortiseJoints, withoutRectTenon, type MortiseJoint } from './mortiseJoi
 import { biscuitJoints, splineJoints, type BiscuitJoint, type SplineJoint } from './splines';
 import { hasMiterSlots, miterSlotsOf } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
+import { biscuitSlotsOf, hasBiscuitSlots } from './biscuitSlots';
+import { biscuitSlotFaults } from './biscuitSlotFaults';
+import { faceSlotCheckNote } from './biscuitText';
 import { slotFaultNote } from './splineText';
 import { keyJoints, type KeyJoint } from './keyedMiters';
 import { hasMiterKeys, miterKeysOf } from './miterKeys';
@@ -998,6 +1001,15 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
     for (const b of doc.boards) {
       for (const s of miterSlotsOf(b)) {
         for (const f of new Set(miterSlotFaults(b, s, doc.bandTypes))) out.push({ kind: 'slot-fault', message: slotFaultNote(b.name, b, s, f), parts: [b.name] });
+      }
+    }
+  }
+  // Butt biscuits §9: a faulted FACE slot is KEPT and listed the same way, one `slot-fault` per slot and fault kind, named as a
+  // biscuit slot by its face; gated on face slots being present (G5), apart from `anySlot` (which also gates the joint readers).
+  if (doc.boards.some(hasBiscuitSlots)) {
+    for (const b of doc.boards) {
+      for (const s of biscuitSlotsOf(b)) {
+        for (const f of new Set(biscuitSlotFaults(b, s, doc.bandTypes))) out.push({ kind: 'slot-fault', message: faceSlotCheckNote(b.name, b, s, f), parts: [b.name] });
       }
     }
   }

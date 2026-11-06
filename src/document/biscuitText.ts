@@ -1,4 +1,5 @@
-import type { BiscuitSize, CutFrom } from './types';
+import type { BiscuitSize, BiscuitSlot, Board, CutFrom, Dimension } from './types';
+import type { BiscuitSlotFault } from './biscuitSlotFaults';
 import type { BiscuitPlace, BiscuitSetting, MiterSlotFault } from './miterSlots';
 import { checked, endWord } from './checkedText';
 import { formatLength, type Units } from '../units/length';
@@ -36,8 +37,25 @@ export const BISCUIT_FAULT_PHRASE: Record<MiterSlotFault, string> = {
   meets: 'runs into another cut, hole or joint',
 };
 
-/** A biscuit slot fault an edit would ADD (`addedMiterSlotFaults`), as the refusal: `name` is the slotted part's display name. */
-export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault): string {
+/** A face slot's face in words (butt biscuits spec §9's `end / edge / face`): `the length min end`, `the width max edge`,
+ *  `the thickness min face`, the side as stored (as a miter slot's `the length min end`). */
+const FACE_NOUN: Record<Dimension, string> = { length: 'end', width: 'edge', thickness: 'face' };
+const faceWords = (s: Pick<BiscuitSlot, 'face' | 'from'>) => `the ${s.face} ${s.from} ${FACE_NOUN[s.face]}`;
+
+/** A biscuit slot fault an edit would ADD, as the refusal: `name` is the slotted part's display name. A miter biscuit slot
+ *  (`addedMiterSlotFaults`; no `s`) reads the miter words, byte for byte as before. A FACE slot (`s`, `addedBiscuitSlotFaults`,
+ *  butt biscuits spec §3.2) is named by its face and never by a miter: `This would run into Top's biscuit slot in the thickness
+ *  min face — keep it clear or remove the slot first.` */
+export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault, s?: Pick<BiscuitSlot, 'face' | 'from'>): string {
+  if (s) {
+    const slot = `${name}'s biscuit slot in ${faceWords(s)}`;
+    switch (f as BiscuitSlotFault) {
+      case 'size': return `This would make ${slot} the wrong size for its biscuit — remove the slot first.`;
+      case 'off-face': return `This would leave ${slot} running off the ${FACE_NOUN[s.face]} — move or remove the slot first.`;
+      case 'breaks-out': return `This would make ${slot} break out of the part — move or remove the slot first.`;
+      case 'meets': return `This would run into ${slot} — keep it clear or remove the slot first.`;
+    }
+  }
   switch (f) {
     case 'size': return `This would make ${name}'s biscuit slot the wrong size for its biscuit — remove the slot first.`;
     case 'no-miter': return `This would leave ${name}'s biscuit slot without a miter face to sit in — remove the slot first.`;
@@ -45,6 +63,27 @@ export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault): strin
     case 'breaks-out': return `This would make ${name}'s biscuit slot break out of the part — move or remove the slot first.`;
     case 'meets': return `This would run into ${name}'s biscuit slot — keep it clear or remove the slot first.`;
   }
+}
+
+/** A KEPT face slot fault's phrase (butt biscuits spec §9: the checks' `slot-fault` and, later, the bench lines' ` — check:`):
+ *  the miter biscuit slot's phrases, but `off-face` never names a miter face. */
+const FACE_FAULT_PHRASE: Record<BiscuitSlotFault, string> = {
+  size: BISCUIT_FAULT_PHRASE.size,
+  'off-face': 'runs off its face',
+  'breaks-out': BISCUIT_FAULT_PHRASE['breaks-out'],
+  meets: BISCUIT_FAULT_PHRASE.meets,
+};
+export const biscuitSlotFaultNote = (f: BiscuitSlotFault): string => FACE_FAULT_PHRASE[f];
+
+/** A KEPT face slot fault as the checks list it (`slot-fault`, butt biscuits spec §9: one per slot and fault kind), named by
+ *  size and face and, when that face has more than one face slot, its place among them in stored order (fu 779: `problemKey`
+ *  keys a slot-fault by message): `<name>'s #<size> biscuit slot[ <k> of <n>] in the thickness min face <phrase>.` `b` is the
+ *  part the slot is stored on. No length is printed. */
+export function faceSlotCheckNote(name: string, b: Pick<Board, 'biscuitSlots'>, s: Pick<BiscuitSlot, 'id' | 'face' | 'from' | 'biscuit'>, f: BiscuitSlotFault): string {
+  const onFace = (b.biscuitSlots ?? []).filter((o) => o.face === s.face && o.from === s.from);
+  const k = onFace.findIndex((o) => o.id === s.id);
+  const which = onFace.length > 1 && k >= 0 ? ` ${k + 1} of ${onFace.length}` : '';
+  return `${name}'s ${biscuitSlotNoun(s.biscuit)}${which} in ${faceWords(s)} ${biscuitSlotFaultNote(f)}.`;
 }
 
 /** A biscuit slot's Plans key line (biscuits spec §5, `featureKeys.ts` kind `'biscuit'`): `Biscuit slot #<size>`. No end words
