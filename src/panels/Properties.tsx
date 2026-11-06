@@ -20,6 +20,7 @@ import { MiterSlotsPart, SplineMiters } from './SplineMiters';
 import { KeyMiters, MiterKeysPart } from './KeyMiters';
 import { DowelMiters } from './DowelMiters';
 import { BiscuitMiters } from './BiscuitMiters';
+import { BiscuitJoints, FaceSlotsPart } from './BiscuitJoints';
 import { CamJointReadout, CamJointSection } from './CamJoint';
 import { StretcherReadout, StretcherSection } from './Stretcher';
 import type { AddedStretcher } from './Stretcher';
@@ -567,6 +568,8 @@ function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdd
       {/* Dowelled miters spec §7.3: directly below Key the miters; renders nothing without a mitered corner. */}
       {boards.length >= 2 && <DowelMiters ids={selectedIds} />}
       {boards.length >= 2 && <BiscuitMiters ids={selectedIds} />}
+      {/* Butt biscuits spec §8.1: below Biscuit the miters; renders nothing when no butt, edge or T joint is offered. */}
+      {boards.length >= 2 && <BiscuitJoints ids={selectedIds} />}
       {/* Cam-and-bolt joint spec §4: exactly two parts. */}
       {boards.length === 2 && <CamJointSection ids={[boards[0]!.id, boards[1]!.id]} />}
       <Banding boards={boards} onNewBandType={onNewBandType} />
@@ -860,6 +863,7 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
       <RectTenons board={board} />
       <DovetailsPart board={board} />
       <MiterSlotsPart board={board} />
+      <FaceSlotsPart board={board} />
       <MiterKeysPart board={board} />
       <StretcherReadout board={board} notes={addedNotes} />
       <ApronReadout board={board} notes={apronNotes} />

@@ -243,6 +243,11 @@ export function biscuitSlotRow(s: { biscuit: BiscuitSize; end: CutFrom }, units:
 /** A stock face in words, as stored: `length min end`, `width max edge`, `thickness min face`. */
 export const faceWord = (face: Dimension, from: CutFrom) => `${face} ${from} ${FACE_NOUN[face]}`;
 
+/** The section's heading, button and list heading (spec §8.1, §8.4). */
+export const BUTT_HEADING = 'Biscuit the joints';
+export const BUTT_BUTTON = 'Biscuit the joints';
+export const FACE_SLOTS_HEADING = 'Biscuit slots';
+
 /** The section's count of offered joints (spec §8.1): `N butt joints`. */
 export const buttJointsCount = (n: number) => `${n} butt ${n === 1 ? 'joint' : 'joints'}`;
 /** No offered joint among the selected parts (spec §8.1). */

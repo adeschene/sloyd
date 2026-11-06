@@ -37,7 +37,7 @@ import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
-import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots } from '../document/biscuitSlots';
+import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots, withBiscuitSlots } from '../document/biscuitSlots';
 import { addedBiscuitSlotFaults } from '../document/biscuitSlotFaults';
 import { biscuitSlotFaultSentence, buttBiscuitedNote } from '../document/biscuitText';
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
@@ -666,6 +666,8 @@ interface StoreState {
    *  removeMortise; the last one removed drops the key (`withMiterSlots`, G5). Refused while exploded or gesturing; a stale
    *  part or slot id does nothing. Held points re-judged (inv 24). */
   removeMiterSlot: (boardId: string, slotId: string) => void;
+  /** Remove one face biscuit slot (butt biscuits spec §8.4): one undo entry; the last one removed drops the key (`withBiscuitSlots`, G5). */
+  removeBiscuitSlot: (boardId: string, slotId: string) => void;
   /** Remove one key kerf (keyed miters spec §7.3: kerfs are read-only, Remove only), written through `mapWorld` as
    *  removeMiterSlot; the last one removed drops the key (`withMiterKeys`, G5). Refused while exploded or gesturing; a stale
    *  part or kerf id does nothing. Held points re-judged (inv 24). */
@@ -2807,6 +2809,15 @@ export const useStore = create<StoreState>((set, get) => {
       if (!board || !miterSlotsOf(board).some((x) => x.id === slotId)) return;
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId ? withMiterSlots(b, miterSlotsOf(b).filter((x) => x.id !== slotId)) : b)));
+      judgeHeld();
+    },
+
+    removeBiscuitSlot: (boardId, slotId) => {
+      if (readOnly() || get().gesturing) return;
+      const board = worldParts(get().doc).find((b) => b.id === boardId);
+      if (!board || !biscuitSlotsOf(board).some((x) => x.id === slotId)) return;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) =>
+        b.id === boardId ? withBiscuitSlots(b, biscuitSlotsOf(b).filter((x) => x.id !== slotId)) : b)));
       judgeHeld();
     },
 
