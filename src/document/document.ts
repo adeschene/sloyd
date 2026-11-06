@@ -863,9 +863,9 @@ function validateMiterSlots(raw: unknown, known: ReadonlySet<string> = BUILT_IN_
  * min | max; a non-finite or negative `station` or `inset` (0 is KEPT); a non-finite or non-positive `long`, `short` or `depth`;
  * a `biscuit` missing or not one of the three sizes; an extra `through` or `material` (a face slot has neither). A well-formed
  * slot whose numbers do not take its biscuit is KEPT (faulted later, `size`). Ids share ONE scope with the part's miter slots
- * (`seen`, invariant 33): the first keeps its id, a later one is re-minted. Stored in canonical order against the part's sizes.
+ * (`seen`, invariant 33): the first keeps its id, a later one is re-minted. Stored in canonical order (size-independent).
  */
-function validateBiscuitSlots(raw: unknown, seen: Set<string>, sizes: Pick<Board, Dimension>): BiscuitSlot[] | undefined {
+function validateBiscuitSlots(raw: unknown, seen: Set<string>): BiscuitSlot[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out: BiscuitSlot[] = [];
   const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -886,7 +886,7 @@ function validateBiscuitSlots(raw: unknown, seen: Set<string>, sizes: Pick<Board
       acrossFrom: s.acrossFrom, inset: s.inset, short: s.short, depth: s.depth, biscuit: s.biscuit as BiscuitSize,
     });
   }
-  return out.length ? withBiscuitSlots({ ...sizes } as Pick<Board, 'biscuitSlots' | Dimension>, out).biscuitSlots : undefined;
+  return out.length ? withBiscuitSlots({} as Pick<Board, 'biscuitSlots'>, out).biscuitSlots : undefined;
 }
 
 /**
@@ -1410,7 +1410,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   // slot). The miter slots take their ids first.
   const slotIds = new Set<string>();
   const miterSlots = validateMiterSlots(b.miterSlots, known, slotIds);
-  const biscuitSlots = validateBiscuitSlots(b.biscuitSlots, slotIds, fields);
+  const biscuitSlots = validateBiscuitSlots(b.biscuitSlots, slotIds);
   const miterKeys = validateMiterKeys(b.miterKeys, known);
   // validateCuts reads only the dimensions; its `seen` set is its own, so a
   // shape's cut ids are scoped to the shape (invariant 33's per-board rule).

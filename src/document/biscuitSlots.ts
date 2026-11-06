@@ -29,9 +29,12 @@ export function sameBiscuitSlot(a: Omit<BiscuitSlot, 'id'>, b: Omit<BiscuitSlot,
   return biscuitSlotValues(a) === biscuitSlotValues(b);
 }
 
-/** A copy that is not the same object, so no two parts ever hold one slot. */
+/** A copy that is not the same object, so no two parts ever hold one slot; its fields written in the declared order (spec §3). */
 export function copyBiscuitSlot(s: BiscuitSlot): BiscuitSlot {
-  return { ...s };
+  return {
+    id: s.id, face: s.face, from: s.from, along: s.along, alongFrom: s.alongFrom, station: s.station, long: s.long,
+    acrossFrom: s.acrossFrom, inset: s.inset, short: s.short, depth: s.depth, biscuit: s.biscuit,
+  };
 }
 
 const NONE: readonly BiscuitSlot[] = [];
@@ -50,42 +53,39 @@ export function acrossDim(s: Pick<BiscuitSlot, 'face' | 'along'>): Dimension {
   return positionAxisOf(s.face, s.along);
 }
 
-type Sizes = Pick<Board, Dimension>;
-
 const dimRank = (d: Dimension): number => DIMENSION_ORDER.indexOf(d);
 const sideRank = (f: CutFrom): number => (f === 'min' ? 0 : 1);
 
-/** The mouth's centre along `along`, measured from that dimension's MIN side: the canonical order's last key. */
-const centreFromMin = (s: BiscuitSlot, b: Sizes): number =>
-  (s.alongFrom === 'min' ? s.station + s.long / 2 : b[s.along] - s.station - s.long / 2);
-
-/** The slot with its fields written in the declared order (spec §3), whatever order they came in. */
-const ordered = (s: BiscuitSlot): BiscuitSlot => ({
-  id: s.id, face: s.face, from: s.from, along: s.along, alongFrom: s.alongFrom, station: s.station, long: s.long,
-  acrossFrom: s.acrossFrom, inset: s.inset, short: s.short, depth: s.depth, biscuit: s.biscuit,
-});
+/** One field's order: a dimension by `DIMENSION_ORDER`, a side min first, a number or a size ascending. */
+function compareField(k: keyof typeof BISCUIT_SLOT_FIELDS, x: BiscuitSlot, y: BiscuitSlot): number {
+  if (k === 'face' || k === 'along') return dimRank(x[k]) - dimRank(y[k]);
+  if (k === 'from' || k === 'alongFrom' || k === 'acrossFrom') return sideRank(x[k]) - sideRank(y[k]);
+  const a = k === 'biscuit' ? Number(x[k]) : x[k];
+  const b = k === 'biscuit' ? Number(y[k]) : y[k];
+  return a === b ? 0 : a < b ? -1 : 1;
+}
 
 /**
- * The ONE canonical order (spec §3.1): by `face`, then `from` (min first), then `along` (slots on one face may run along either of
- * its two dimensions, whose centres are not comparable), then the mouth's centre along `along` from the min side. A stable sort,
- * so ties keep their order. A new array of the SAME objects.
+ * The ONE canonical order (spec §3.1, controller ruling on Task 1): SIZE-INDEPENDENT, so a resize never leaves a stored list
+ * non-canonical (a load would then reorder it: a write with no edit). By `face`, `from`, `along`, `alongFrom`, `station`, then the
+ * remaining fields in the declared order as a tiebreak. A stable sort, so a full tie keeps its order. A new array of the SAME objects.
  */
-function canonical(ss: readonly BiscuitSlot[], b: Sizes): BiscuitSlot[] {
+function canonical(ss: readonly BiscuitSlot[]): BiscuitSlot[] {
   return [...ss].sort((x, y) => {
-    const k = dimRank(x.face) - dimRank(y.face) || sideRank(x.from) - sideRank(y.from) || dimRank(x.along) - dimRank(y.along);
-    if (k !== 0) return k;
-    const cx = centreFromMin(x, b);
-    const cy = centreFromMin(y, b);
-    return cx === cy ? 0 : cx < cy ? -1 : 1;
+    for (const k of FIELD_KEYS) {
+      const c = compareField(k, x, y);
+      if (c !== 0) return c;
+    }
+    return 0;
   });
 }
 
-/** The part with these slots, canonical order, fields in the declared order. An empty list REMOVES the key (never `[]`, never
- *  `undefined`, G5). The part's sizes order the slots (a mouth's centre measured from a `max` side reads its extent). */
-export function withBiscuitSlots<B extends Pick<Board, 'biscuitSlots' | Dimension>>(b: B, ss: readonly BiscuitSlot[]): B {
+/** The part with these slots (the SAME objects), canonical order. An empty list REMOVES the key (never `[]`, never `undefined`,
+ *  G5). Field order is the constructors' duty (`validateBiscuitSlots`, `copyBiscuitSlot`). */
+export function withBiscuitSlots<B extends Pick<Board, 'biscuitSlots'>>(b: B, ss: readonly BiscuitSlot[]): B {
   const { biscuitSlots: _drop, ...rest } = b;
   if (ss.length === 0) return rest as B;
-  return { ...rest, biscuitSlots: canonical(ss.map(ordered), b) } as B;
+  return { ...rest, biscuitSlots: canonical(ss) } as B;
 }
 
 const flip = (f: CutFrom): CutFrom => (f === 'min' ? 'max' : 'min');
@@ -98,21 +98,20 @@ export function mirrorBiscuitSlot(s: BiscuitSlot, d: Dimension): BiscuitSlot {
   return { ...s, acrossFrom: flip(s.acrossFrom) };
 }
 
-/** Slots reflected along `d`, then re-sorted canonically against the part's sizes `b` (a flip of `from` or `alongFrom` changes
- *  the order; a mirror keeps the sizes); the SAME array when empty. */
-export function mirrorBiscuitSlots(ss: BiscuitSlot[], d: Dimension, b: Sizes): BiscuitSlot[] {
-  return ss.length === 0 ? ss : canonical(ss.map((s) => mirrorBiscuitSlot(s, d)), b);
+/** Slots reflected along `d`, then re-sorted canonically (a flip of a sorted flag changes the order); the SAME array when empty. */
+export function mirrorBiscuitSlots(ss: BiscuitSlot[], d: Dimension): BiscuitSlot[] {
+  return ss.length === 0 ? ss : canonical(ss.map((s) => mirrorBiscuitSlot(s, d)));
 }
 
 /**
  * A part's slots lowered back through ONE mirror along `d` (inv 44, 46; `lowerMiterSlots`' pattern): `mirrorBiscuitSlots`, its own
- * inverse, sorted against the draft's sizes (a mirror keeps them); a slot equal to the stored one with the same id maps back to
+ * inverse; a slot equal to the stored one with the same id maps back to
  * THAT object, and when all are reused in the stored (canonical) order, the stored array. A draft with none adds no key.
  */
-export function lowerBiscuitSlots(stored: BiscuitSlot[] | undefined, draft: Pick<Board, 'biscuitSlots' | Dimension>, d: Dimension): { biscuitSlots?: BiscuitSlot[] } {
+export function lowerBiscuitSlots(stored: BiscuitSlot[] | undefined, draft: Pick<Board, 'biscuitSlots'>, d: Dimension): { biscuitSlots?: BiscuitSlot[] } {
   if (!draft.biscuitSlots || draft.biscuitSlots.length === 0) return {};
   const byId = new Map((stored ?? []).map((s) => [s.id, s]));
-  const out = mirrorBiscuitSlots(draft.biscuitSlots, d, draft).map((s) => {
+  const out = mirrorBiscuitSlots(draft.biscuitSlots, d).map((s) => {
     const k = byId.get(s.id);
     return k && sameBiscuitSlot(k, s) ? k : s;
   });

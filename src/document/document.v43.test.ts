@@ -55,7 +55,7 @@ describe('schema 43: Board.biscuitSlots (butt biscuits spec §3)', () => {
     expect(slotsOf(at(43, { biscuitSlots: [{ ...end, station: 0, inset: 0 }] }))).toEqual([{ ...end, station: 0, inset: 0 }]);
   });
 
-  it('stores the canonical order (face, from, along, centre from min)', () => {
+  it('stores the canonical order (face, from, along, alongFrom, station)', () => {
     expect(slotsOf(at(43, { biscuitSlots: [broad, edge, end] }))!.map((s) => s.id)).toEqual(['e', 'g', 't']);
   });
 

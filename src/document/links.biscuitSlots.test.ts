@@ -318,7 +318,7 @@ describe('biscuitSlots through the store (Duplicate, Copy in a row, Link, a shap
       const edited = occ('a').biscuitSlots!.map((x) => (x.id === 't' ? { ...x, depth: 0.375 } : x));
       s().updateBoard('a', { biscuitSlots: edited });
       expect(s().doc.shapes[0]!.biscuitSlots).toEqual(edited);
-      expect(occ('b').biscuitSlots).toEqual(mirrorBiscuitSlots(edited, mirrorDim(occ('b')), occ('b')));
+      expect(occ('b').biscuitSlots).toEqual(mirrorBiscuitSlots(edited, mirrorDim(occ('b'))));
     });
 
     it('a removal writes no key on the Shape or any user', () => {

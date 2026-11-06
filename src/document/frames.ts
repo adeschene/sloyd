@@ -114,8 +114,8 @@ export function mirrorFeatures(b: Board): Board {
     // Keyed miters spec §3: along length `end`, along the kerf's own `line` `from`, else nothing; re-sorted canonically.
     ...(b.miterKeys ? { miterKeys: mirrorMiterKeys(b.miterKeys, d) } : {}),
     // Butt biscuits spec §3.1: `from` along the face's dim, `alongFrom` along `along`, `acrossFrom` along the third; re-sorted
-    // canonically against the part's sizes (a mirror keeps them).
-    ...(b.biscuitSlots ? { biscuitSlots: mirrorBiscuitSlots(b.biscuitSlots, d, b) } : {}),
+    // canonically.
+    ...(b.biscuitSlots ? { biscuitSlots: mirrorBiscuitSlots(b.biscuitSlots, d) } : {}),
   };
 }
 

@@ -74,15 +74,14 @@ describe('BISCUIT_SLOT_FIELDS, values, same, copy (inv 40)', () => {
   });
 });
 
-describe('withBiscuitSlots: the canonical form (spec §3.1)', () => {
+describe('withBiscuitSlots: the canonical form (spec §3.1, size-independent by ruling)', () => {
   it('an empty list REMOVES the key (never [], never undefined)', () => {
     const b = withBiscuitSlots(part(), []);
     expect('biscuitSlots' in b).toBe(false);
     expect('biscuitSlots' in withBiscuitSlots(chiralPart('flat'), [])).toBe(false);
   });
 
-  it('orders by face, from, along, then the mouth centre along `along` from the min side; stable on ties', () => {
-    // chiralPart: 20 × 6 × 1.5. Centres along width from min: a 1.5 (min, 0.5 + 2/2), b 6 − 2 − 1 = 3 (max), c 4.5 (min).
+  it('orders by face, from, along, alongFrom, station (size-independent); stable on a full tie', () => {
     const base = { ...slot, face: 'thickness' as const, from: 'min' as const, along: 'width' as const, long: 2 };
     const a: BiscuitSlot = { ...base, id: 'a', alongFrom: 'min', station: 0.5 };
     const b: BiscuitSlot = { ...base, id: 'b', alongFrom: 'max', station: 2 };
@@ -92,13 +91,33 @@ describe('withBiscuitSlots: the canonical form (spec §3.1)', () => {
     const f: BiscuitSlot = { ...slot, id: 'f' };
     const g: BiscuitSlot = { ...slot, id: 'g', face: 'width', along: 'length' };
     const tie: BiscuitSlot = { ...a, id: 'tie' };
-    expect(part([e, c, tie, g, b, f, d, a]).biscuitSlots!.map((s) => s.id)).toEqual(['f', 'g', 'd', 'tie', 'a', 'b', 'c', 'e']);
+    expect(part([e, c, tie, g, b, f, d, a]).biscuitSlots!.map((s) => s.id)).toEqual(['f', 'g', 'd', 'tie', 'a', 'c', 'b', 'e']);
   });
 
-  it('writes the fields in the declared order whatever order they came in', () => {
+  it('under max flags the key is the STATION, not the geometric place: a resize never reorders', () => {
+    // On chiralPart (width 6), measured from width max: p's mouth centre from min is 6 − 1 − 1 = 4, q's 6 − 3 − 1 = 2, so the
+    // geometric order would be q, p; the stored order is by station, p then q, at any width.
+    const base = { ...slot, face: 'thickness' as const, from: 'min' as const, along: 'width' as const, alongFrom: 'max' as const, long: 2 };
+    const p: BiscuitSlot = { ...base, id: 'p', station: 1 };
+    const q: BiscuitSlot = { ...base, id: 'q', station: 3 };
+    expect(part([q, p]).biscuitSlots!.map((s) => s.id)).toEqual(['p', 'q']);
+    expect(withBiscuitSlots({ ...chiralPart('flat'), width: 40 }, [q, p]).biscuitSlots!.map((s) => s.id)).toEqual(['p', 'q']);
+  });
+
+  it('ties on the leading keys break on the remaining fields in declared order', () => {
+    const deep: BiscuitSlot = { ...slot, id: 'deep', depth: 0.625 };
+    const shallow: BiscuitSlot = { ...slot, id: 'shallow', depth: 0.375 };
+    const big: BiscuitSlot = { ...slot, id: 'big', depth: 0.375, biscuit: '20' };
+    const small: BiscuitSlot = { ...slot, id: 'small', depth: 0.375, biscuit: '0' };
+    const across: BiscuitSlot = { ...slot, id: 'across', acrossFrom: 'max' };
+    expect(part([across, deep, big, shallow, small]).biscuitSlots!.map((s) => s.id)).toEqual(['small', 'big', 'shallow', 'deep', 'across']);
+  });
+
+  it('keeps the slot OBJECTS (no field rewriting); copyBiscuitSlot writes the declared order', () => {
     const shuffled = { biscuit: '20', depth: 0.5, short: 0.15625, inset: 0.5, acrossFrom: 'min', long: 2.125, station: 0.75, alongFrom: 'max', along: 'width', from: 'max', face: 'length', id: 'f1' } as BiscuitSlot;
-    const [s] = part([shuffled]).biscuitSlots!;
-    expect(JSON.stringify(s)).toBe(JSON.stringify(slot));
+    expect(part([shuffled]).biscuitSlots![0]).toBe(shuffled);
+    expect(JSON.stringify(copyBiscuitSlot(shuffled))).toBe(JSON.stringify(slot));
+    expect(Object.keys(copyBiscuitSlot(shuffled))).toEqual(['id', ...Object.keys(BISCUIT_SLOT_FIELDS)]);
   });
 });
 
@@ -122,31 +141,31 @@ describe('mirrorBiscuitSlot(s) / lowerBiscuitSlots (inv 44, by flag flips)', () 
   it.each(DIMS)('on chiralPart, along %s: mirror then lower returns the stored list exactly (the SAME array)', (d) => {
     const b = part(cases);
     const stored = b.biscuitSlots!;
-    const mirrored = mirrorBiscuitSlots(stored, d, b);
+    const mirrored = mirrorBiscuitSlots(stored, d);
     expect(mirrored).not.toEqual(stored);
     const lowered = lowerBiscuitSlots(stored, { ...b, biscuitSlots: mirrored }, d);
     expect(lowered.biscuitSlots).toBe(stored);
   });
 
-  it('a flip along `along` re-sorts mixed alongFrom slots by their centre; lowering restores the stored order', () => {
+  it('a flip along `along` re-sorts mixed alongFrom slots (min first); lowering restores the stored order', () => {
     const base = { ...slot, face: 'thickness' as const, from: 'min' as const, along: 'width' as const, long: 2 };
-    const a: BiscuitSlot = { ...base, id: 'a', alongFrom: 'min', station: 0.5 }; // centre 1.5
-    const z: BiscuitSlot = { ...base, id: 'z', alongFrom: 'max', station: 0.75 }; // centre 6 − 0.75 − 1 = 4.25
+    const a: BiscuitSlot = { ...base, id: 'a', alongFrom: 'min', station: 0.5 };
+    const z: BiscuitSlot = { ...base, id: 'z', alongFrom: 'max', station: 0.75 };
     const b = part([z, a]);
     const stored = b.biscuitSlots!;
     expect(stored.map((s) => s.id)).toEqual(['a', 'z']);
-    const m = mirrorBiscuitSlots(stored, 'width', b);
-    // Mirrored: a is alongFrom max (centre 4.5), z alongFrom min (centre 1.75): z first.
+    const m = mirrorBiscuitSlots(stored, 'width');
+    // Mirrored: a is alongFrom max, z alongFrom min: z first.
     expect(m.map((s) => [s.id, s.alongFrom])).toEqual([['z', 'min'], ['a', 'max']]);
     expect(lowerBiscuitSlots(stored, { ...b, biscuitSlots: m }, 'width').biscuitSlots).toBe(stored);
   });
 
   it('the SAME array when empty; an edited draft lowers to a fresh slot, an untouched one to its stored object; none adds no key', () => {
     const none: BiscuitSlot[] = [];
-    expect(mirrorBiscuitSlots(none, 'length', chiralPart('flat'))).toBe(none);
+    expect(mirrorBiscuitSlots(none, 'length')).toBe(none);
     const b = part(cases);
     const stored = b.biscuitSlots!;
-    const draft = mirrorBiscuitSlots(stored, 'width', b).map((s) => (s.id === 'length-width' ? { ...s, depth: 0.625 } : s));
+    const draft = mirrorBiscuitSlots(stored, 'width').map((s) => (s.id === 'length-width' ? { ...s, depth: 0.625 } : s));
     const out = lowerBiscuitSlots(stored, { ...b, biscuitSlots: draft }, 'width').biscuitSlots!;
     expect(out).not.toBe(stored);
     for (const s of out) {
@@ -155,14 +174,14 @@ describe('mirrorBiscuitSlot(s) / lowerBiscuitSlots (inv 44, by flag flips)', () 
       else expect(s).toBe(k);
     }
     const { biscuitSlots: _b, ...bare } = b;
-    expect('biscuitSlots' in lowerBiscuitSlots(stored, bare, 'length')).toBe(false);
+    expect('biscuitSlots' in lowerBiscuitSlots(stored, bare as Board, 'length')).toBe(false);
     expect('biscuitSlots' in lowerBiscuitSlots(stored, { ...b, biscuitSlots: [] }, 'length')).toBe(false);
   });
 
   it('mirrorFeatures carries the slots along mirrorDim (flipped, canonical); a slot-free part gains no key', () => {
     const b = part(cases);
     const m = mirrorFeatures(b);
-    expect(m.biscuitSlots).toEqual(mirrorBiscuitSlots(b.biscuitSlots!, mirrorDim(b), b));
+    expect(m.biscuitSlots).toEqual(mirrorBiscuitSlots(b.biscuitSlots!, mirrorDim(b)));
     expect('biscuitSlots' in mirrorFeatures(chiralPart('flat'))).toBe(false);
   });
 });

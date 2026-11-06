@@ -290,7 +290,7 @@ export interface Board {
    *  min first, then `at`). Absent on a part with none (never `[]`, never `undefined`). A shared field (inv 45). */
   miterKeys?: MiterKey[];
   /** FACE biscuit slots on the part's six stock faces (butt biscuits spec §3, schema 43), canonical order (`face`, `from`, `along`,
-   *  then the mouth's centre along `along` from the min side). Absent on a part with none (never `[]`, never `undefined`). A shared
+   *  `alongFrom`, `station`, then the other fields; size-independent). Absent on a part with none (never `[]`, never `undefined`). A shared
    *  field (inv 45). Ids share ONE scope with `miterSlots` (inv 33). */
   biscuitSlots?: BiscuitSlot[];
   /**
