@@ -2,7 +2,7 @@ import type { BandType, Board, CutFrom, Dimension, MiterSlot, Region } from './t
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
 import { boardHoles, holeEnvelope, HOLE_EPS } from './holes';
-import { boreHull, convexPiece, dot, hullsMeet, piecesMinusBox, prismPlanes, type ConvexPiece } from './hulls';
+import { boreHull, convexPiece, dot, hullsMeet, piecesMinusBox, prismPlanes, type ConvexPiece, type Hull } from './hulls';
 import { stockChecks } from './holeFaults';
 import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
@@ -51,16 +51,10 @@ export function throughSlotPieces(b: Board, s: MiterSlot): ConvexPiece[] {
   return stockChecks(b).regions.filter((r) => boxTouches(box, r)).reduce<ConvexPiece[]>((ps, r) => piecesMinusBox(ps, r), [prism]);
 }
 
-/** A band reaching the slot (mortises' `bandsMeet` rule, CONSERVATIVE): without `bandTypes` ANY band; with them a band whose
- *  type is unknown, a band on the slot's own end (the face would be cut through the edging), or a strip (`bandRegions`)
- *  touching the prism's box. Reads only the feature's `end`, so the kerf decider shares it (keyed miters spec §4). */
-export function bandsMeet(b: Board, s: { end: MiterSlot['end'] }, box: Region, bandTypes: readonly BandType[] | undefined): boolean {
-  return bandsMeetSide(b, { across: 'length', from: s.end }, box, bandTypes);
-}
-
-/** `bandsMeet`'s rule with the feature's OWN side named outright (butt biscuits spec §3.2): a band on `own` (the side the slot is
- *  cut into: a miter slot's or kerf's length end, a face slot's end or edge) meets it; `null` for a broad face, which no band
- *  covers (its strips are still tested by box). `bandsMeet` is this with `{ across: 'length', from: end }`, byte for byte. */
+/** A band reaching a slot-like feature (mortises' `bandsMeet` rule, CONSERVATIVE; `slotMeets`' band term): without `bandTypes`
+ *  ANY band; with them a band whose type is unknown, a band on the feature's OWN side `own` (the side it is cut into, so the face
+ *  would be cut through the edging: a miter slot's or kerf's length end, `{ across: 'length', from: end }`, as before; a face
+ *  slot's end or edge; `null` for a broad face, which no band covers), or a strip (`bandRegions`) touching `box`. */
 export function bandsMeetSide(b: Board, own: { across: Dimension; from: CutFrom } | null, box: Region, bandTypes: readonly BandType[] | undefined): boolean {
   if (b.bands.length === 0) return false;
   if (bandTypes === undefined) return true;
@@ -136,6 +130,39 @@ export function biscuitMisfits(s: Pick<MiterSlot, 'biscuit' | 'depth' | 'short'>
 }
 
 /**
+ * THE one "what a slot meets" composition (butt biscuits Task 3 review: one list, so a new feature kind is added once and no
+ * decider silently under-reports), shared by the three slot-like deciders: `miterSlotFaults`, `miterKeyFaults` and
+ * `biscuitSlotFaults`. True when `hull` (the feature's judged hull) meets, `hullsMeet` touching included, a bore (`boreHull` of
+ * each `holeEnvelope` piece), a mortise piece (`mortiseHulls`), a miter slot's hull, a kerf's (`keyHull`, gated on kerfs being
+ * present) or a face slot's (`faceSlotHull`, gated on face slots being present: G5), each but the feature itself (`except…`, one
+ * id scope per part for miter and face slots); or `box` (the feature's box) touches one of `regions` (the caller's
+ * `stockChecks` regions, `[]` where waived: a through slot), a dovetail or finger zone, a round or rect tenon's zone, a curve
+ * or profile (`featureMeetsBox`), or a band (`bandsMeetSide` with the feature's `own` side). Non-finite features have no hull
+ * and contribute none.
+ */
+export function slotMeets(b: Board, hull: Hull, box: Region, o: {
+  regions: readonly Region[]; own: { across: Dimension; from: CutFrom } | null; bandTypes: readonly BandType[] | undefined;
+  exceptSlot?: string; exceptKey?: string; exceptFaceSlot?: string;
+}): boolean {
+  const hulls = [
+    ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
+    ...mortiseHulls(b),
+    ...miterSlotsOf(b).filter((x) => x.id !== o.exceptSlot && finiteSlot(x)).flatMap((x) => slotHull(b, x) ?? []),
+    ...(hasMiterKeys(b) ? miterKeysOf(b).filter((x) => x.id !== o.exceptKey && finiteKey(x)).flatMap((x) => keyHull(b, x) ?? []) : []),
+    ...(hasBiscuitSlots(b) ? biscuitSlotsOf(b).filter((x) => x.id !== o.exceptFaceSlot && finiteSlot(x)).map((x) => faceSlotHull(b, x)) : []),
+  ];
+  const { view, features } = shapedFeatures(b);
+  const zones = [
+    ...o.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region),
+    ...tenonsOf(b).map((t) => tenonZone(b, t)), ...rectTenonsOf(b).map((t) => tenonZone(b, t)),
+  ];
+  return hulls.some((h) => hullsMeet(hull, h))
+    || zones.some((r) => boxTouches(box, r))
+    || features.some((x) => featureMeetsBox(view, x, box))
+    || bandsMeetSide(b, o.own, box, o.bandTypes);
+}
+
+/**
  * THE miter slot fault decider (spec §4), CONSERVATIVE (may over-report, never under-report), never sampled; faults in the
  * order `size`, `no-miter`, `off-face`, `breaks-out`, `meets`. `s` is judged on `b` (stored there or not; the OTHER slots are
  * `b`'s with a different id).
@@ -152,7 +179,7 @@ export function biscuitMisfits(s: Pick<MiterSlot, 'biscuit' | 'depth' | 'short'>
  *   FACE biscuit slot's judged hull (`faceSlotHull`, butt biscuits spec §3.2: gated on face slots being present) (`hullsMeet`,
  *   touching included); or the WHOLE prism's box touches a rectangular
  *   cut region (`stockChecks`), a dovetail or finger zone, a round or rect tenon's zone (`tenonZone`), a curve or profile
- *   (`featureMeetsBox`) or a band (`bandsMeet`).
+ *   (`featureMeetsBox`) or a band (`bandsMeetSide` with the slot's end). All of it is `slotMeets`, the ONE composition.
  * A THROUGH slot (through splines spec §4, §4a; a stopped slot is judged exactly as above): `size` and `off-face` read no run
  * (it stores none: its u run is the face by construction); `breaks-out` exempts a floor corner ON a width face, the ONE
  * exemption (`floorBreaksBox`); `meets` waives rectangular cut regions (the kerf opens into a rabbet) but is a fault when they
@@ -210,28 +237,8 @@ export function miterSlotFaults(b: Board, s: MiterSlot, bandTypes?: readonly Ban
     || own.some((q) => corners.some((p) => below(p, q)));
   if (breaks) out.push('breaks-out');
 
-  const hull = slotHull(b, s)!;
-  const hulls = [
-    ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
-    ...mortiseHulls(b),
-    ...miterSlotsOf(b).filter((o) => o.id !== s.id && finiteSlot(o)).flatMap((o) => slotHull(b, o) ?? []),
-    // Keyed miters C12: a kerf's hull, gated on kerfs being present, so a key-free part's slots are judged byte for byte as before.
-    ...(hasMiterKeys(b) ? miterKeysOf(b).filter(finiteKey).flatMap((k) => keyHull(b, k) ?? []) : []),
-    // Butt biscuits spec §3.2: a face slot's JUDGED hull, gated on face slots being present (G5: a face-slot-free part's slots
-    // are judged byte for byte as before). Face and miter slots share one id scope, so no face slot is this slot.
-    ...(hasBiscuitSlots(b) ? biscuitSlotsOf(b).filter(finiteSlot).map((o) => faceSlotHull(b, o)) : []),
-  ];
-  const box = boxOf(corners);
-  const { view, features } = shapedFeatures(b);
   // A through slot waives rectangular cut regions (spec §4a: the kerf opens into a rabbet), unless they leave no mouth in wood.
-  const zones = [
-    ...(through ? [] : checks.regions), ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region),
-    ...tenonsOf(b).map((t) => tenonZone(b, t)), ...rectTenonsOf(b).map((t) => tenonZone(b, t)),
-  ];
-  const meets = hulls.some((h) => hullsMeet(hull, h))
-    || zones.some((r) => boxTouches(box, r))
-    || features.some((x) => featureMeetsBox(view, x, box))
-    || bandsMeet(b, s, box, bandTypes)
+  const meets = slotMeets(b, slotHull(b, s)!, boxOf(corners), { regions: through ? [] : checks.regions, own: { across: 'length', from: s.end }, bandTypes, exceptSlot: s.id })
     || (through && !out.includes('size') && mouthAreaLeft(throughSlotPieces(b, s), face, prism.mouth[0]) <= EPS * (face.U + s.short));
   if (meets) out.push('meets');
   return out;

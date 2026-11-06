@@ -46,10 +46,12 @@ const faceWords = (s: Pick<BiscuitSlot, 'face' | 'from'>) => `the ${s.face} ${s.
  *  (`addedMiterSlotFaults`; no `s`) reads the miter words, byte for byte as before. A FACE slot (`s`, `addedBiscuitSlotFaults`,
  *  butt biscuits spec §3.2) is named by its face and never by a miter: `This would run into Top's biscuit slot in the thickness
  *  min face — keep it clear or remove the slot first.` */
+export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault): string;
+export function biscuitSlotFaultSentence(name: string, f: BiscuitSlotFault, s: Pick<BiscuitSlot, 'face' | 'from'>): string;
 export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault, s?: Pick<BiscuitSlot, 'face' | 'from'>): string {
-  if (s) {
+  if (s && f !== 'no-miter') {
     const slot = `${name}'s biscuit slot in ${faceWords(s)}`;
-    switch (f as BiscuitSlotFault) {
+    switch (f) {
       case 'size': return `This would make ${slot} the wrong size for its biscuit — remove the slot first.`;
       case 'off-face': return `This would leave ${slot} running off the ${FACE_NOUN[s.face]} — move or remove the slot first.`;
       case 'breaks-out': return `This would make ${slot} break out of the part — move or remove the slot first.`;

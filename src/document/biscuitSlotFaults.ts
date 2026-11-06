@@ -1,17 +1,9 @@
 import type { BandType, BiscuitSlot, Board } from './types';
 import type { V3 } from './angleCuts';
-import { boardHoles, holeEnvelope, HOLE_EPS } from './holes';
-import { boreHull, dot, hullsMeet } from './hulls';
+import { HOLE_EPS } from './holes';
+import { dot } from './hulls';
 import { stockChecks } from './holeFaults';
-import { featureMeetsBox, shapedFeatures } from './featureRegions';
-import { dovetailZones } from './dovetails';
-import { fingerJointZones } from './boxJoints';
-import { tenonsOf, tenonZone } from './roundTenons';
-import { rectTenonsOf } from './rectTenons';
-import { mortiseHulls } from './mortises';
-import { miterSlotsOf, slotHull } from './miterSlots';
-import { hasMiterKeys, keyHull, miterKeysOf } from './miterKeys';
-import { bandsMeetSide, biscuitMisfits, boxOf, boxTouches, finiteKey, finiteSlot, floorBreaksBox } from './miterSlotFaults';
+import { biscuitMisfits, boxOf, finiteSlot, floorBreaksBox, slotMeets } from './miterSlotFaults';
 import { biscuitSlotsOf, faceBiscuitLens, faceSlotFace, faceSlotHull } from './biscuitSlots';
 
 /*
@@ -42,7 +34,7 @@ export type BiscuitSlotFault = 'size' | 'off-face' | 'breaks-out' | 'meets';
  * - `meets`: `miterSlotFaults`' terms with the judged hull (`faceSlotHull`): a bore, a mortise piece, a miter slot's hull, another
  *   face slot's, a kerf's (gated on kerfs, as there); or the judged vertices' box touching a rectangular cut region, a dovetail or
  *   finger zone, a tenon's zone, a curve or profile, or a band (`bandsMeetSide`: a band ON the slot's own end or edge; a broad
- *   face has none, its strips tested by box).
+ *   face has none, its strips tested by box). All of it is `slotMeets`, the ONE composition the three deciders share.
  */
 export function biscuitSlotFaults(b: Board, s: BiscuitSlot, bandTypes?: readonly BandType[]): BiscuitSlotFault[] {
   const out: BiscuitSlotFault[] = [];
@@ -65,25 +57,9 @@ export function biscuitSlotFaults(b: Board, s: BiscuitSlot, bandTypes?: readonly
   const breaks = corners.some((p) => floorBreaksBox(b, p, false, entry)) || checks.planes.some((q) => corners.some((p) => below(p, q)));
   if (breaks) out.push('breaks-out');
 
-  const hull = faceSlotHull(b, s);
-  const hulls = [
-    ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
-    ...mortiseHulls(b),
-    ...miterSlotsOf(b).filter(finiteSlot).flatMap((o) => slotHull(b, o) ?? []),
-    ...biscuitSlotsOf(b).filter((o) => o.id !== s.id && finiteSlot(o)).map((o) => faceSlotHull(b, o)),
-    ...(hasMiterKeys(b) ? miterKeysOf(b).filter(finiteKey).flatMap((k) => keyHull(b, k) ?? []) : []),
-  ];
-  const box = boxOf(corners);
-  const { view, features } = shapedFeatures(b);
-  const zones = [
-    ...checks.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region),
-    ...tenonsOf(b).map((t) => tenonZone(b, t)), ...rectTenonsOf(b).map((t) => tenonZone(b, t)),
-  ];
+  // A broad face has no band side of its own (its strips are still tested by box).
   const own = s.face === 'thickness' ? null : { across: s.face, from: s.from };
-  const meets = hulls.some((h) => hullsMeet(hull, h))
-    || zones.some((r) => boxTouches(box, r))
-    || features.some((x) => featureMeetsBox(view, x, box))
-    || bandsMeetSide(b, own, box, bandTypes);
+  const meets = slotMeets(b, faceSlotHull(b, s), boxOf(corners), { regions: checks.regions, own, bandTypes, exceptFaceSlot: s.id });
   if (meets) out.push('meets');
   return out;
 }

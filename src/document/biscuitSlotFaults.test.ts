@@ -76,6 +76,14 @@ describe.each(FRAMES)('size, on $name', (f) => {
     expect(biscuitSlotFaults(b, { ...base, depth: base.long / 2 - STEP })).toEqual(deep);
   });
 
+  it('the minor-arc bound to its tolerance (1e-9): ON it is size, just past it inside is not', () => {
+    const deep = b[f.face] < 2 ? ['breaks-out'] : [];
+    // `depth ≥ long/2 − 1e-9` (biscuitMisfits' BISCUIT_FIT): the bound itself faults (a `>` would let it pass) ...
+    expect(biscuitSlotFaults(b, { ...base, depth: base.long / 2 - 1e-9 })).toEqual(['size', ...deep]);
+    // ... and 1e-9 further inside does not.
+    expect(biscuitSlotFaults(b, { ...base, depth: base.long / 2 - 2e-9 })).toEqual(deep);
+  });
+
   it('a non-finite number: size, and nothing after it (no lens to judge)', () => {
     for (const k of ['station', 'long', 'inset', 'short', 'depth'] as const) expect(biscuitSlotFaults(b, { ...base, [k]: NaN }), k).toEqual(['size']);
     expect(biscuitSlotFaults(b, { ...base, station: Infinity })).toEqual(['size']);
@@ -173,53 +181,68 @@ describe('breaks-out — the far face and the angle cuts', () => {
   });
 });
 
-describe('meets', () => {
-  const top = FRAMES[1]!;
-  const b = top.part();
-  const s = slotOn(top, { station: 3, inset: 5 });
-  /** A through-thickness bore of radius `r` whose square hull's min-width side is at `w` (the bore's centre at w + r). */
-  const bore = (w: number, r = 0.125): HoleRow => ({
-    id: 'h', face: 'thickness', from: 'max', diameter: 2 * r, depth: 'through', along: 'length', alongFrom: 'min', station: 3 + SP.long / 2,
+describe.each(FRAMES)('meets, on $name', (f) => {
+  const b = f.part();
+  const s = slotOn(f);
+  const wall = s.inset + s.short;
+  /** A bore square to the slot's own face, centred on the slot along `along`; its square hull's near side across at `w`. */
+  const bore = (w: number, r = 0.0625): HoleRow => ({
+    id: 'h', face: f.face, from: f.from, diameter: 2 * r, depth: 0.75, along: f.along, alongFrom: 'min', station: s.station + s.long / 2,
     count: 1, pitch: 0, acrossFrom: 'min', inset: w + r,
+  });
+  /** A mortise in the slot's own face (station and inset place its CENTRE): its near side across at `w`. */
+  const mortise = (w: number): Mortise => ({
+    id: 'm', face: f.face, from: f.from, along: f.along, alongFrom: 'min', station: s.station + s.long / 2, acrossFrom: 'min', inset: w + 0.0625,
+    long: 1, short: 0.125, depth: 0.375,
   });
 
   it('the base slot is clean', () => {
     expect(biscuitSlotFaults(b, s)).toEqual([]);
   });
 
-  it('a hole row touching the slot\'s wall meets it; 1/64 clear does not', () => {
-    const wall = s.inset + s.short;
+  it('a hole row 2e-9 into the slot\'s wall meets it, touching meets it; 1/64 clear does not', () => {
+    expect(biscuitSlotFaults({ ...b, holes: [bore(wall - PAST)] }, s)).toEqual(['meets']);
     expect(biscuitSlotFaults({ ...b, holes: [bore(wall)] }, s)).toEqual(['meets']);
     expect(biscuitSlotFaults({ ...b, holes: [bore(wall + STEP)] }, s)).toEqual([]);
   });
 
-  it('a mortise beside the slot meets it touching; 1/64 clear does not', () => {
-    // A mortise's station and inset place its CENTRE: its 1/4" side at `w` puts the centre at w + 1/8.
-    const m = (w: number): Mortise => ({ id: 'm', face: 'thickness', from: 'min', along: 'length', alongFrom: 'min', station: 4, acrossFrom: 'min', inset: w + 0.125, long: 2, short: 0.25, depth: 0.5 });
-    const wall = s.inset + s.short;
-    expect(biscuitSlotFaults({ ...b, mortises: [m(wall)] }, s)).toEqual(['meets']);
-    expect(biscuitSlotFaults({ ...b, mortises: [m(wall + STEP)] }, s)).toEqual([]);
+  it('a mortise 2e-9 into the slot\'s wall meets it, touching meets it; 1/64 clear does not', () => {
+    expect(biscuitSlotFaults({ ...b, mortises: [mortise(wall - PAST)] }, s)).toEqual(['meets']);
+    expect(biscuitSlotFaults({ ...b, mortises: [mortise(wall)] }, s)).toEqual(['meets']);
+    expect(biscuitSlotFaults({ ...b, mortises: [mortise(wall + STEP)] }, s)).toEqual([]);
   });
+
+  it('another face slot on the same face: 2e-9 over, or chord ends touching, meets (both ways); 1/64 apart does not', () => {
+    // Two #0 slots side by side along the face (a #20 pair would not fit the end's 11 1/4" twice off-centre on every frame).
+    const a = slotOn(f, { size: '0', station: 0.25 });
+    const next = (gap: number): BiscuitSlot => ({ ...a, id: 'f2', station: a.station + a.long + gap });
+    for (const gap of [-PAST, 0]) {
+      expect(biscuitSlotFaults(withSlots(b, [a, next(gap)]), a), String(gap)).toEqual(['meets']);
+      expect(biscuitSlotFaults(withSlots(b, [a, next(gap)]), next(gap)), String(gap)).toEqual(['meets']);
+    }
+    expect(biscuitSlotFaults(withSlots(b, [a, next(STEP)]), a)).toEqual([]);
+    expect(biscuitSlotFaults(withSlots(b, [a, next(STEP)]), next(STEP))).toEqual([]);
+    // A slot never meets itself (the id self-exclusion).
+    expect(biscuitSlotFaults(withSlots(b, [a]), a)).toEqual([]);
+  });
+});
+
+describe('meets — cuts and bands', () => {
+  const top = FRAMES[1]!;
+  const b = top.part();
+  const s = slotOn(top, { station: 3, inset: 5 });
 
   it('a rectangular cut (a dado) touching the slot\'s judged box meets it; 1/64 clear does not', () => {
     const dado = (offset: number): Cut => ({ id: 'd', face: 'thickness', from: 'min', across: 'width', offset, width: 0.5, depth: 0.25, stopMin: 0, stopMax: 0 });
+    expect(biscuitSlotFaults({ ...b, cuts: [dado(3 + SP.long - PAST)] }, s)).toEqual(['meets']);
     expect(biscuitSlotFaults({ ...b, cuts: [dado(3 + SP.long)] }, s)).toEqual(['meets']);
     expect(biscuitSlotFaults({ ...b, cuts: [dado(3 + SP.long + STEP)] }, s)).toEqual([]);
-  });
-
-  it('another face slot on the same face: chord ends touching meets (both ways); 1/64 apart does not', () => {
-    const next = (gap: number): BiscuitSlot => ({ ...s, id: 'f2', station: s.station + s.long + gap });
-    expect(biscuitSlotFaults(withSlots(b, [s, next(0)]), s)).toEqual(['meets']);
-    expect(biscuitSlotFaults(withSlots(b, [s, next(0)]), next(0))).toEqual(['meets']);
-    expect(biscuitSlotFaults(withSlots(b, [s, next(STEP)]), s)).toEqual([]);
-    expect(biscuitSlotFaults(withSlots(b, [s, next(STEP)]), next(STEP))).toEqual([]);
-    // A slot never meets itself (the id self-exclusion).
-    expect(biscuitSlotFaults(withSlots(b, [s]), s)).toEqual([]);
   });
 
   it('a band strip on the broad face\'s edge (by box): touching meets; 1/64 clear does not; without bandTypes ANY band meets', () => {
     const tape: BandType = { id: 'bt', name: 'Edging', kind: 'solid', thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
     const banded: Board = { ...b, bands: [{ side: { across: 'width', from: 'min' }, type: 'bt' }] };
+    expect(biscuitSlotFaults(banded, slotOn(top, { inset: 0.25 - PAST }), [tape])).toEqual(['meets']);
     expect(biscuitSlotFaults(banded, slotOn(top, { inset: 0.25 }), [tape])).toEqual(['meets']);
     expect(biscuitSlotFaults(banded, slotOn(top, { inset: 0.25 + STEP }), [tape])).toEqual([]);
     expect(biscuitSlotFaults(banded, slotOn(top, { inset: 0.25 + STEP }))).toEqual(['meets']);
@@ -237,54 +260,53 @@ describe('meets', () => {
 });
 
 /*
- * Both ways (spec §3.2): a miter slot and a face slot on one part are each other's features. A 6" x 3" case piece, its max end
- * mitered across the thickness (45°, long point at thickness 0, so the top face ends at length 17); a #20 miter biscuit slot
- * near the top of the miter, and a #20 face slot in the top face just behind the miter, both centred across the width.
+ * Both ways (spec §3.2): a miter slot, a kerf and a face slot on one part are each other's features. A 2 1/2" x 3/4" frame rail,
+ * its max end mitered across the width (45°, long point at width 0); a #0 face slot in the outside edge (width min) running to
+ * 1/16" short of the long point. Over its run, a #0 miter biscuit slot near the long point and a kerf at the corner
+ * (miterKeys.faults.test.ts' KEY) overlap it in plan, so only the thickness separates them: each wall is a thickness plane, and
+ * each case slides the face slot across the thickness from 2e-9 into the obstacle to 1/64 clear.
  */
 describe('miter slots, kerfs and face slots see each other', () => {
-  const base = createBoard({ id: 'a', name: 'Case', length: 20, width: 6, thickness: 3 });
-  const cased: Board = { ...base, angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'thickness', longSide: 'min', ratio: 1 }, base) }] };
-  const f = slotFace(cased, 'max')!;
-  const miterSlot: MiterSlot = {
-    id: 'm1', end: 'max', stationFrom: 'min', station: (f.U - SP.long) / 2, long: SP.long, insetFrom: 'max', inset: 0.0625, short: SP.short, depth: SP.depth, biscuit: '20',
-  };
-  const topFrame: Frame = { name: 'top', part: () => cased, face: 'thickness', from: 'max', along: 'width' };
-  /** The face slot's mouth ending (toward the miter) at length `lengthMax`; the top face ends at 17. */
-  const faceAt = (lengthMax: number): BiscuitSlot => slotOn(topFrame, { acrossFrom: 'max', inset: 20 - lengthMax });
-
-  it('each alone is clean', () => {
-    expect(miterSlotFaults(withMiterSlots(cased, [miterSlot]), miterSlot)).toEqual([]);
-    expect(biscuitSlotFaults(cased, faceAt(17 - 0.1))).toEqual([]);
-  });
-
-  it('a face slot crossing the miter slot: the miter slot meets it, and it meets the miter slot; moved clear, neither', () => {
-    const near = faceAt(17 - 0.1);
-    const both = withSlots(withMiterSlots(cased, [miterSlot]), [near]);
-    expect(miterSlotFaults(both, miterSlot)).toEqual(['meets']);
-    expect(biscuitSlotFaults(both, near)).toEqual(['meets']);
-    const clear = faceAt(17 - 1);
-    const apart = withSlots(withMiterSlots(cased, [miterSlot]), [clear]);
-    expect(miterSlotFaults(apart, miterSlot)).toEqual([]);
-    expect(biscuitSlotFaults(apart, clear)).toEqual([]);
-  });
-
-  // A frame kerf at the outside corner of a 2 1/2" frame's max-end miter (miterKeys.faults.test.ts' KEY), and a #0 face slot in
-  // the outside edge (width min) running to 1/16" short of the long point.
+  const S0 = biscuitSpec('0');
   const frame0 = createBoard({ id: 'a', name: 'Frame', length: 20, width: 2.5, thickness: 0.75 });
   const frame: Board = { ...frame0, angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 1 }, frame0) }] };
-  const KEY: MiterKey = { id: 'k1', end: 'max', line: 'thickness', from: 'min', at: 0.3125, kerf: 0.125, depth: 0.5 };
   const edge: Frame = { name: 'edge', part: () => frame, face: 'width', from: 'min', along: 'length' };
-  const edgeSlot = (station: number) => slotOn(edge, { size: '0', alongFrom: 'max', station, inset: 0.3 });
+  /** The face slot with its thickness band starting at `inset`. */
+  const edgeSlot = (inset: number) => slotOn(edge, { size: '0', alongFrom: 'max', station: 0.0625, inset });
+  /** The miter slot: thickness band [0.1, 0.1 + T]. */
+  const miterSlot: MiterSlot = {
+    id: 'm1', end: 'max', stationFrom: 'min', station: 0.05, long: S0.long, insetFrom: 'min', inset: 0.1, short: S0.short, depth: S0.depth, biscuit: '0',
+  };
+  const mWall = miterSlot.inset + miterSlot.short;
+  const KEY: MiterKey = { id: 'k1', end: 'max', line: 'thickness', from: 'min', at: 0.3125, kerf: 0.125, depth: 0.5 };
+  const kWall = KEY.at + KEY.kerf;
 
-  it('a kerf and a face slot over it: the kerf meets it, and it meets the kerf; moved clear, neither', () => {
+  it('each alone is clean', () => {
+    expect(miterSlotFaults(withMiterSlots(frame, [miterSlot]), miterSlot)).toEqual([]);
     expect(miterKeyFaults({ ...frame, miterKeys: [KEY] }, KEY)).toEqual([]);
-    expect(biscuitSlotFaults(frame, edgeSlot(0.0625))).toEqual([]);
-    const over = { ...frame, miterKeys: [KEY], biscuitSlots: [edgeSlot(0.0625)] };
-    expect(miterKeyFaults(over, KEY)).toEqual(['meets']);
-    expect(biscuitSlotFaults(over, edgeSlot(0.0625))).toEqual(['meets']);
-    const clear = { ...frame, miterKeys: [KEY], biscuitSlots: [edgeSlot(2)] };
+    for (const w of [mWall - PAST, mWall + STEP, kWall - PAST, kWall + STEP]) expect(biscuitSlotFaults(frame, edgeSlot(w)), String(w)).toEqual([]);
+  });
+
+  it('a miter slot and a face slot 2e-9 into it, or touching: each meets the other; 1/64 clear, neither', () => {
+    for (const w of [mWall - PAST, mWall]) {
+      const both = withSlots(withMiterSlots(frame, [miterSlot]), [edgeSlot(w)]);
+      expect(miterSlotFaults(both, miterSlot), String(w)).toEqual(['meets']);
+      expect(biscuitSlotFaults(both, edgeSlot(w)), String(w)).toEqual(['meets']);
+    }
+    const apart = withSlots(withMiterSlots(frame, [miterSlot]), [edgeSlot(mWall + STEP)]);
+    expect(miterSlotFaults(apart, miterSlot)).toEqual([]);
+    expect(biscuitSlotFaults(apart, edgeSlot(mWall + STEP))).toEqual([]);
+  });
+
+  it('a kerf and a face slot 2e-9 into it, or touching: each meets the other; 1/64 clear, neither', () => {
+    for (const w of [kWall - PAST, kWall]) {
+      const over = { ...frame, miterKeys: [KEY], biscuitSlots: [edgeSlot(w)] };
+      expect(miterKeyFaults(over, KEY), String(w)).toEqual(['meets']);
+      expect(biscuitSlotFaults(over, edgeSlot(w)), String(w)).toEqual(['meets']);
+    }
+    const clear = { ...frame, miterKeys: [KEY], biscuitSlots: [edgeSlot(kWall + STEP)] };
     expect(miterKeyFaults(clear, KEY)).toEqual([]);
-    expect(biscuitSlotFaults(clear, edgeSlot(2))).toEqual([]);
+    expect(biscuitSlotFaults(clear, edgeSlot(kWall + STEP))).toEqual([]);
   });
 });
 
@@ -353,5 +375,8 @@ describe('words and the design check', () => {
       expect(faceSlotCheckNote('Top', {}, { ...slotOn(top), biscuit: '10' }, f)).toBe(`Top's #10 biscuit slot in the thickness min face ${biscuitSlotFaultNote(f)}.`);
     }
     expect(biscuitSlotFaultSentence('Rail', 'meets')).toBe("This would run into Rail's biscuit slot — keep it clear or remove the slot first.");
+    // A face slot has no miter: `no-miter` with a face slot does not typecheck (the overload takes BiscuitSlotFault).
+    // @ts-expect-error — 'no-miter' is not a BiscuitSlotFault
+    biscuitSlotFaultSentence('Top', 'no-miter', slotOn(top));
   });
 });
