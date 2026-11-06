@@ -91,6 +91,9 @@ and two thin entry points. The `'judged'` and `'drawn'` kinds keep their meaning
 - **Field table** (inv 40): `BISCUIT_SLOT_FIELDS`, every field but `id`, checked by `satisfies`. The cut list groups by it.
 - **Canonical form**: through `withBiscuitSlots`, ordered by (`face`, `from`, then the mouth's centre along `along` from the
   min side). Fields are written in the declared order, and an empty list removes the key (G5).
+  *[Amended (build), BB-R3 and BB-R4, awaiting approval: the order is SIZE-INDEPENDENT (`face`, `from`, `along`, `alongFrom`,
+  `station`, then the remaining fields in declared order), not the mouth's centre from the min side, and `withBiscuitSlots` keeps
+  the slot objects and rewrites no field; the constructors write the declared order.]*
 - **Mirrors** (inv 44), by flag flips only. Along `d`: `from` flips when `face === d`, `alongFrom` when `along === d`,
   `acrossFrom` when the third dimension is `d`. The `lower…` inverse is exact. Tested on `chiralPart` and kin, never a symmetric
   fixture.
@@ -340,6 +343,9 @@ slots on thick stock (widen fu 833); Biscuit the joints again (widen fu 836); jo
 - **C10, dovetails and box joints refuse a face slot only on or measured from the moved end** (builder check Q3). Carrying the
   miter rule over wholesale would block dovetailing any carcase side with biscuited shelves. *Cost if wrong:* a narrower rule to
   test; a slot it misses is still judged by `slotRefusal`.
+  *[Amended (build), BB-R24, awaiting approval: the last clause is FALSE. `dovetailCorners` / `boxJointCorners` never call
+  `slotRefusal`. The fix: both planners confirm every face slot on the TRIAL parts (`faceSlotJointRefusal`, an ADDED fault refuses
+  with biscuit words), and lipped dovetails' moved J faces read the same end rule. See below.]*
 
 ## 13. Questions for the user
 
@@ -374,3 +380,152 @@ slots on thick stock (widen fu 833); Biscuit the joints again (widen fu 836); jo
   Check the slot arcs in X-ray, a section through a slot and explode; the cut list's part lines and Hardware row; Buying; the Plans
   key and Hardware table; and that one undo removes the slots and the new type. The by-eye items go to the user.
 - **Build and suite**: `npm run build`, the full suite, perf guards quiet.
+
+## Amended (build)
+
+Rulings and differences from the build: 2026-11-06, branch `butt-biscuits` off master `348f4009`, commits `348f4009..c8adb506`.
+There were 8 code tasks, each reviewed clean, and Tasks 3, 6 and 8 each took one fix round. The sources are the controller's ledger
+`.superpowers/sdd/2026-11-06-sloyd-butt-biscuits/progress.md` and the measured table in the plan,
+`docs/superpowers/plans/2026-11-06-sloyd-butt-biscuits.md`, "Measured Auto values". **Status: awaiting the user's approval.**
+Each line says what was decided, why, and what it costs if wrong. Inv 70, and the widened invs 33, 38, 39 (d), 40, 41, 45, 55, 56, 61,
+62, 64 and 68 (`docs/invariants.md`), state the build.
+
+- **BB-R1 (pre-flight): the import direction.** `biscuitSlots.ts` imports only `types`, `geometry`, `miterSlots.ts` (the lens core and
+  `SlotFace`) and leaf helpers. The deciders import it, never the reverse. This keeps the module graph acyclic, as `miterSlots.ts` ↛
+  `miterSlotFaults.ts` does. *Cost if wrong:* a moved helper.
+- **BB-R2 (pre-flight): `worldFaceSlot0` and the face side.** `biscuits.ts` gains `worldFaceSlot0(doc, s, p, id, size)`, the face
+  analogue of `worldSlot0`, which lowers by the same flag flips through `axisFrame` and mirror parity, with the station rounded in part
+  `a`'s stored frame. It also gains `FaceSide = Side & { plain: true; face; from; along }`. `stopNeed` exempts the own miter only on a
+  miter side (`plain` absent). The miter planners' outputs are unchanged. *Cost if wrong:* a refactor of the side type.
+- **BB-R3 (Task 1): the canonical order is SIZE-INDEPENDENT.** The order is (`face` rank, `from`, `along` rank, `alongFrom`, `station`,
+  then the remaining fields in declared order). This replaces §3.1's "the mouth's centre along `along` from the min side". The spec's key
+  needs the part's extent, so a resize would leave a stored list non-canonical, and the next load would reorder it: a write with no edit.
+  The spec's order was my call and bought nothing. `withBiscuitSlots`, `mirrorBiscuitSlots` and `lowerBiscuitSlots` take no part sizes.
+  *Cost if wrong:* the list order is not left to right along the face. That order is display only, and Properties may sort for display.
+- **BB-R4 (Task 1): `withBiscuitSlots` keeps the slot OBJECTS** (as `withMiterSlots`) and rewrites no field. Writing fields in the
+  declared order is the constructors' duty: the loader, `copyBiscuitSlot` and the planner build in that order. Object identity feeds
+  memos and treeEdit's change tests (invs 15, 46). *Cost if wrong:* a slot built out of order serialises its keys in another order.
+  Task 1's round-trip and key-order tests catch it.
+- **BB-R5 (Task 3): a face slot's ENTRY face is its MOUTH PLANE** (`floorBreaksBox(b, p, through, entry)`). For a face slot, on the
+  entry face's dimension, only the FAR face counts as zero skin. Every judged vertex is still a floor vertex, and is still tested:
+  - for leaving the box on all three dimensions;
+  - for zero skin on the two in-plane dimensions (BI-R5 holds: a chord end on the face's edge breaks out);
+  - for zero skin at the far face.
+
+  This is the analogue of the miter slot's own miter face, whose kept half-space the mouth may lie on at `HOLE_EPS`. No miter or
+  through caller passes `entry`. Without it, every face slot faults, the planner's included, because its mouth lies on a box face by
+  definition. §3.2's "nothing is exempted" meant no OWN-MITER exemption. **An inv 68 PROHIBITION question for the user** ("do not
+  exempt any judged vertex from the floor test"). The reading is that this is not an exemption: the mouth plane is where the slot's
+  wood begins, as a miter face is. *Cost if wrong:* the decider moves the clause into `biscuitSlotFaults.ts`, or the PROHIBITION's
+  text changes.
+- **BB-R6 (Task 3): `off-face` reads the face rectangle `[0, U] × [0, V]` only.** A mouth on wood an angle cut removed reports
+  `breaks-out` (§3.2's own wording), not `off-face` as the miter decider's angle clause would. *Cost if wrong:* the fault's word
+  differs from the miter decider's.
+- **BB-R7 (Task 4): `faceSlotPlace(b, s)` in `biscuitSlots.ts`** (numbers only) and `faceBiscuitNote(s, place, faults, units)`. The
+  place needs the part's extent, which the slot alone does not carry. Every distance is to the slot's CENTRE: `along` from the stored
+  `alongFrom` side, and `across` null when centred to 1e-9, else from the NEARER side. *Cost if wrong:* a signature.
+- **BB-R8 (Task 4): the words add "its centre"** (`… in the length min end, its centre 3" from the width min side`), the BI-R16 / fu
+  831 reading. §8.4's draft lacked it. The copy review is owed (fu 847). *Cost if wrong:* a copy edit.
+- **BB-R9 (Task 4): a face slot's diagram note goes under the view of its own face when that view is already open, else under the
+  first view.** A face slot opens no view of its own (the miter precedent), so every other view stays byte for byte. *Cost if wrong:*
+  the note under a less apt view.
+- **BB-R10 (Task 4): `preLeanSnapPoints`' early return also requires `!hasBiscuitSlots`.** A face-slotted plain board has no cut, angle
+  cut, hole, mortise or rect tenon, so it returned before its mouth corners were offered. A miter slot always has an angle cut, so it
+  never hit this. A real gap, closed. *Cost if wrong:* none.
+- **BB-R11 (Task 5): `BiscuitPair` keeps slot IDS** (`sa`/`sb: string`) and board indices `a`/`b`, as last round's pairs did, plus
+  `kind: 'miter' | 'face'`. The plan's object types could not meet the requirement that the miter output deep-equal last round's.
+  Readers resolve an id through `biscuitSlotsOf` / `miterSlotsOf` by `kind`. *Cost if wrong:* a lookup per reader.
+- **BB-R12 (Task 5): face pairs are SEPARATE `BiscuitJoint` entries**, after every miter joint, never merged into an (a, b) miter
+  entry. This keeps the miter output deep-equal and keeps `finishSlotPlan`'s per-corner assertion sound. A reader wanting every pair
+  between a and b reads every entry for (a, b); `partners` and the count already do. *Cost if wrong:* two entries for a part pair with
+  both kinds. The count and support are unaffected.
+- **BB-R13 (Task 5): three brief cases are unreachable by construction, recorded and not faked:**
+  - two slots on one part pairing (coincident opposed mouths on one part need TOUCH-thin stock, and every such slot faults);
+  - a miter mouth coinciding with a face mouth (a miter face is never axis-aligned, a face mouth always is; the passes read their own
+    lists);
+  - a top held only by two biscuited sides (it RESTS on their ends; the joint-only case is the T-joint shelf).
+
+  *Cost if wrong:* an untested branch, which the final review may ask to pin with a unit stub.
+- **BB-R14 (Task 6): the created type's duplicate name is `uniqueName`'s `#10 biscuits (1)`**, as the shipped miter planner writes
+  (inv 8's house form). BI-R12's example `#10 biscuits 2` was a wording slip. The biscuits spec now carries a dated correction under
+  BI-R12. *Cost if wrong:* a name the user renames.
+- **BB-R15 (Task 6): the divider is as MEASURED.** A 1/2" divider's END into a 3/4" top takes #20, because its extent along its normal
+  is its length. #10 arises only where the 1/2" part RECEIVES (a shelf into the divider's face). C3's example and the brief's bullet
+  said "a 1/2" divider takes #10" loosely; the measurement governs. *Cost if wrong:* none.
+- **BB-R16 (Task 6): a banded side's stop at the band is 15/16", not 7/8".** `regionNeed` adds `CLEAR` (2e-9), which crosses the
+  round-up's 1e-9 slack, so 3/4" + 1/8" rounds UP one more step. This is the shared miter math (SM-R14's rabbet case), and changing it
+  would change miter outputs. *Cost if wrong:* a biscuit 1/16" further from the edging.
+- **BB-R17 (Task 6, fix round): a PLANNED decider fault SKIPS that joint and names it** with the fault's words
+  (`buttFaultReason`). The other joints are judged again without it, in a loop, since one joint's slots can fault another's. This
+  replaces §8.3's "any planned fault refusing". The user's skip-and-name ruling (§13 Q1) covers per-joint conditions (C11), and §8.3
+  predates it. *Cost if wrong:* a planner gap reads as a skip, not a refusal; the note still names it.
+- **BB-R18 (Task 6 review): the Auto count's "run" is the span BETWEEN THE STOPS** (`avail`), as the miter planner and §8.2's own
+  spacing formula read it, not the raw contact length. A 28" glue-up takes 3, not 4. *Cost if wrong:* one biscuit fewer on runs near a
+  half step.
+- **BB-R19 (Task 6 review): B's mouth is recomputed from B's own run.** It coincides with A's to 1e-9, but is not bit-identical, which
+  §8.2's "bit for bit" over-claimed. The recogniser pairs within `TOUCH`. *Cost if wrong:* none observed.
+- **BB-R20 (Task 7): Properties' `Biscuit slots` row reuses `faceBiscuitNote`**, which already has the §8.4 wording with kept faults,
+  rather than a separate row builder. There is one string home, so the row and the diagram note cannot diverge. *Cost if wrong:* the
+  copy review cannot word them apart.
+- **BB-R21 (Task 8): cut-list groups leave `station` out of the key**, as the miter slot lines do, and the line prints EVERY centre
+  (`2 #20 biscuit slots in the length max end, centres 3" and 8-1/4" from the width min side`). Every other field and the kept faults
+  still split a group, and the row key (`biscuitSlots:`) is exact over every field, ids ignored. Nothing machined is merged (inv 18).
+  This replaces §9's "grouped by `BISCUIT_SLOT_FIELDS` exactly", which could never give N > 1. *Cost if wrong:* one line where the
+  user wanted one per slot.
+- **BB-R22 (Task 8): `faceSlotsAtEnd(b, end, dim = 'length')` is widened.** It also catches a slot whose `inset` is measured from that
+  end (`acrossDim(s) === dim && acrossFrom === end`), besides the face and `along` clauses. `resizeEnd` rebases no face slot, so such a
+  slot travels with the end. That is the usual carcase side, whose height is set by `inset`. `dim` is any dimension, because a dovetail
+  `dim` may be `width` and a finger set's any. *Cost if wrong:* an over-refusal the user can clear by removing the slot.
+- **BB-R23 (Task 8): the optional `JointKind.endRefusal(b, d, end, name)` hook in `cornerPlan.ts`**, called in step 4 per end on the
+  original part (after `featureOf`, before the move). `featureOf` is per part and cannot say a per-end rule. Dovetails and box joints
+  implement it with the ONE `biscuitText.ts` `faceSlotEndRefusal(joint)`, over `biscuitSlots.ts` `faceSlotEndKind`. The hook lies
+  outside the brief's file list. *Cost if wrong:* one hook to fold back.
+- **BB-R24 (Task 8, fix round; load-bearing): C10's backstop line was FALSE, and is fixed.** `dovetailCorners` and `boxJointCorners`
+  never call `slotRefusal`. So a slot set out from the FAR end but inside the joint zone would be cut by pins or fingers silently. The
+  fix has two parts:
+  - **The trial-part check.** `dovetailPlan` (after its own fault check) and `boxJointPlan` (after `planCorners`) confirm every face
+    slot on the TRIAL parts with `addedBiscuitSlotFaults`, through `biscuitSlotFaults.ts` `faceSlotJointRefusal`, before `edit()`. An
+    added `meets` refuses with `faceSlotCutByJoint` (`The dovetails would cut into <part>'s biscuit slot in the thickness min face —
+    move or remove the slot first.`), and any other added fault with the slot's own face words.
+  - **Lipped J faces.** Step 4b reads every J face that `moveJ` moves through `endRefusal`, as an end of the J dimension.
+
+  *Cost if wrong:* a refusal where a joint would have cleared by a hair (CONSERVATIVE).
+
+**Measured Auto values (2026-11-06, through the real primitives; the full table is in the plan's "Measured Auto values").** Every
+planned slot is fault-free, and every joint a face pair of `biscuitJoints` with one pair per slot:
+- 3/4" carcase sides into top and bottom: #20 × 2, stops 1/8", stations 1 9/16" and 7 1/16".
+- A 1/2" divider's end: #20 (BB-R15). A shelf into the divider's face: #10.
+- A glued-up top of three 6" boards, the middle 2" over: #20 × 3 per joint over a 28" run (BB-R18).
+- A 3" rail into a 1 1/2" stile: #20 × 1. A 2 1/2" rail: #0 × 1. A 2" rail: skipped, too narrow (a #0 needs 2.136" against the 1.75"
+  left).
+- Face-frame stiles on the sides' front edges: #20 × 4. A 1/2" back: not offered (THIN_PANEL).
+- A banded side: stop 15/16" at the band (BB-R16).
+- A metric carcase: #20 × 2, stops 3 mm, stations 44 mm and 191 mm.
+- A side at turn 270: as the carcase, 8 of 8 pairs.
+
+No row contradicts §8.2's "what fits" table. The Auto count is never reduced by the gap rule at 6" or 8" spacings: N ≥ 2 needs a run
+of at least 9"; only a typed count meets the rule.
+
+**Differences from the text above, recorded (not rulings):**
+- §3.1's canonical order is BB-R3's, and `withBiscuitSlots` keeps objects (BB-R4).
+- §3.2's "nothing is exempted" is read with BB-R5's entry plane, and `off-face` is BB-R6's.
+- §3.2's `meets` composition is ONE helper. `miterSlotFaults.ts` `slotMeets` is shared by the three slot deciders (miter slot, kerf,
+  face slot), and `bandsMeet` became `bandsMeetSide` (`own` null on a broad face).
+- §6's "the same array as before" holds for the miter entries. Face pairs are appended as separate entries (BB-R12), with ids, not
+  objects (BB-R11). `designCheck.ts`' joint gate is `anySlot || anyFaceSlot`, because a face-only carcase never reached `partners`.
+- §8.2's run is the span between the stops (BB-R18), and B's mouth coincides to 1e-9, not bit for bit (BB-R19).
+- §8.3's "any planned fault refusing" is BB-R17's skip.
+- §8.4's draft row gains "its centre" (BB-R8), and the row is `faceBiscuitNote` (BB-R20).
+- §9's cut-list grouping leaves `station` out (BB-R21). The dovetail / box-joint row is BB-R22–R24.
+- C10's cost line is false (BB-R24). C3's and §14's divider expectation is BB-R15's.
+- The planner's skips add sentences beyond §8.1's drafts (`buttInTheWay`: a cut or edging no stop clears, and an edging on the
+  contact face; `buttTooThin`, `buttTooShortFor`, `BUTT_NO_JOINT`, `BUTT_COUNT`, joint-worded link and definition sentences), and
+  `faceSlotCheckNote` builds the checks' message (`k of n`, fu 779). All are copy drafts for fu 847.
+- The probe for "shaped" and "joined" at a contact is one wall deep (1/16", 2 mm); anything deeper is the decider's.
+- `THIN_PANEL` moved to `document/geometry.ts`, and `generate/joints/sites.ts` imports and re-exports it.
+
+Process note: in Tasks 3 and 4 the code was written before the tests (RED was an import failure, or none), and the mutations were
+accepted as evidence. From Task 5 on, tests first was mandatory and each report shows a real RED. Residue: follow-ups 847–856
+(`docs/follow-ups.md`), 847 the copy review.
+
+**Status: awaiting the user's approval.**

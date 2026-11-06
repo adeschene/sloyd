@@ -361,7 +361,7 @@ A site found later that the walk missed goes in the task that owns its area, rec
   - Whole-action refusals, before `edit()` with the document object identical: a leaning part, a link split, a definition
     boundary.
   - Hardware: the created types (`#20 biscuits` and `#10 biscuits`, pack 100, no price, marked) are made once each and reused on a
-    second run, and a type named `#10 biscuits` that is not marked gives `#10 biscuits 2` (BI-R12).
+    second run, and a type named `#10 biscuits` that is not marked gives `#10 biscuits 2` (BI-R12) [built: `#10 biscuits (1)`, `uniqueName`'s form; BB-R14].
   - Review Focus 3: biscuiting a new shelf in a biscuited carcase skips the old joints by name and the count rises by the new
     biscuits only.
   - Miter planners: every `biscuits.plan.test.ts` and `splines.plan.test.ts` fixture output unchanged (the `plain` guard).

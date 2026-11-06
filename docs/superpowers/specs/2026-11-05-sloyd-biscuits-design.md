@@ -401,6 +401,9 @@ Inv 68 and inv 55 (`docs/invariants.md`) state the build.
 - **BI-R12 (Task 7): extra corner sentences beyond §8's drafts are accepted into `biscuitText.ts` for the copy review; the created type's
   name passes through `uniqueName`** (an unmarked type already named `#10 biscuits` is left alone, the new one is `#10 biscuits 2`). *Cost
   if wrong:* a type the user renames.
+  *[Correction 2026-11-06 (butt biscuits, BB-R14): the example was a slip. `uniqueName` writes `#10 biscuits (1)` (inv 8's house
+  form), as the shipped `biscuitPlan` does (the same call; `biscuits.butt.test.ts` pins it for the butt planner); the ruling is otherwise
+  unchanged.]*
 - **BI-R13 (Task 7, fix round 1): the slide distance is rounded to the NEAREST grid step that keeps BOTH the wall (`depthLimit`, 1/16",
   2 mm) and the mouth a wall inside the face's edge; if the nearest fails, the step the other way; if neither holds, that size does not
   fit** (Auto moves to the next size; a typed size refuses). §8.2 says the Auto wall binds, and rounding must not undo it (a typed #10 on a
