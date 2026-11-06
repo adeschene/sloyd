@@ -183,7 +183,7 @@ stock boxes, axis-aligned since every part is turned by quarter turns; inv 44). 
 A contact that is not offered is skipped silently. Most selections hold some, such as a back panel lying on a shelf. The section
 shows when at least one joint is offered, with `N butt joints` (draft).
 
-**Refused before anything is planned** (one sentence each, the miter planner's style, words in `biscuitText.ts`):
+**The conditions** (one sentence each, the miter planner's style, words in `biscuitText.ts`; which skip and which refuse: below):
 - a leaning part in an offered contact (its box is not where its wood is);
 - a contact face that is already shaped at the contact: an angle cut, curve or profile whose removed region meets the contact
   rectangle on that face (an end cut on A's end, a chamfer or taper across the contact). **Every refusal in this list reads the
