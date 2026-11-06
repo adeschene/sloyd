@@ -22,6 +22,7 @@ import { copyRectTenon, hasRectTenons, lowerRectTenons, rectTenonValues } from '
 import { copyMortise, hasMortises, lowerMortises, mortiseValues } from './mortises';
 import { copyMiterSlot, hasMiterSlots, lowerMiterSlots, miterSlotValues } from './miterSlots';
 import { copyMiterKey, hasMiterKeys, lowerMiterKeys, miterKeyValues } from './miterKeys';
+import { biscuitSlotValues, copyBiscuitSlot, hasBiscuitSlots, lowerBiscuitSlots } from './biscuitSlots';
 import type { Container } from './tree';
 import { PATH_SEPARATOR, containerLinear, definitionAt, instanceAt, instancesOn, isCovered, itemPaths, lastSegment, parentPath, partAt, sideAt, worldParts } from './tree';
 
@@ -210,6 +211,7 @@ function lower(inst: Instance, upperBefore: Board, lowerBefore: Board, upperAfte
     ...lowerMortises(lowerBefore.mortises, draft, mirrorDim(draft)),
     ...lowerMiterSlots(lowerBefore.miterSlots, draft, mirrorDim(draft)),
     ...lowerMiterKeys(lowerBefore.miterKeys, draft, mirrorDim(draft)),
+    ...lowerBiscuitSlots(lowerBefore.biscuitSlots, draft, mirrorDim(draft)),
   };
 }
 
@@ -432,16 +434,20 @@ function lowerEdit(doc: SloydDocument, shapes: ReadonlyMap<string, Shape>, befor
       // As miter slots (keyed miters spec §9): `lowerMiterKeys` maps an untouched list back to the stored (or Shape's) array.
       return rec(before)[k] !== rec(after)[k] || (cur.miterKeys !== after.miterKeys && cur.miterKeys !== ref.miterKeys);
     }
+    if (k === 'biscuitSlots') {
+      // As miter slots (butt biscuits spec §3.1): `lowerBiscuitSlots` maps an untouched list back to the stored (or Shape's) array.
+      return rec(before)[k] !== rec(after)[k] || (cur.biscuitSlots !== after.biscuitSlots && cur.biscuitSlots !== ref.biscuitSlots);
+    }
     return k === 'cuts' ? cur.cuts !== ref.cuts : rec(before)[k] !== rec(after)[k];
   });
-  const valueOf = (k: string) => (k === 'position' ? [...cur.position] : k === 'rotation' ? cur.rotation : k === 'cuts' ? cur.cuts : k === 'angleCuts' ? cur.angleCuts : k === 'holes' ? cur.holes : k === 'curves' ? cur.curves : k === 'profiles' ? cur.profiles : k === 'bands' ? cur.bands : k === 'hardware' ? cur.hardware : k === 'lean' ? cur.lean : k === 'tenons' ? cur.tenons : k === 'dovetails' ? cur.dovetails : k === 'rectTenons' ? cur.rectTenons : k === 'mortises' ? cur.mortises : k === 'miterSlots' ? cur.miterSlots : k === 'miterKeys' ? cur.miterKeys : rec(after)[k]);
+  const valueOf = (k: string) => (k === 'position' ? [...cur.position] : k === 'rotation' ? cur.rotation : k === 'cuts' ? cur.cuts : k === 'angleCuts' ? cur.angleCuts : k === 'holes' ? cur.holes : k === 'curves' ? cur.curves : k === 'profiles' ? cur.profiles : k === 'bands' ? cur.bands : k === 'hardware' ? cur.hardware : k === 'lean' ? cur.lean : k === 'tenons' ? cur.tenons : k === 'dovetails' ? cur.dovetails : k === 'rectTenons' ? cur.rectTenons : k === 'mortises' ? cur.mortises : k === 'miterSlots' ? cur.miterSlots : k === 'miterKeys' ? cur.miterKeys : k === 'biscuitSlots' ? cur.biscuitSlots : rec(after)[k]);
   return { stored, defId, key: `${defId}:${stored.id}`, changedKeys, valueOf, after };
 }
 
 /** `b` carrying the Shape's OWN feature arrays (the Shape's hand): the reference a mirrored user's features are lowered
  *  against, so an untouched feature maps back to the Shape's object (no drift, inv 44). */
 function withShapeFeatures(b: Board, shape: Shape): Board {
-  return { ...b, cuts: shape.cuts, angleCuts: shape.angleCuts, holes: shape.holes, curves: shape.curves, profiles: shape.profiles, bands: shape.bands, ...(shape.lean ? { lean: shape.lean } : {}), ...(shape.tenons ? { tenons: shape.tenons } : {}), ...(shape.dovetails ? { dovetails: shape.dovetails } : {}), ...(shape.rectTenons ? { rectTenons: shape.rectTenons } : {}), ...(shape.mortises ? { mortises: shape.mortises } : {}), ...(shape.miterSlots ? { miterSlots: shape.miterSlots } : {}), ...(shape.miterKeys ? { miterKeys: shape.miterKeys } : {}) };
+  return { ...b, cuts: shape.cuts, angleCuts: shape.angleCuts, holes: shape.holes, curves: shape.curves, profiles: shape.profiles, bands: shape.bands, ...(shape.lean ? { lean: shape.lean } : {}), ...(shape.tenons ? { tenons: shape.tenons } : {}), ...(shape.dovetails ? { dovetails: shape.dovetails } : {}), ...(shape.rectTenons ? { rectTenons: shape.rectTenons } : {}), ...(shape.mortises ? { mortises: shape.mortises } : {}), ...(shape.miterSlots ? { miterSlots: shape.miterSlots } : {}), ...(shape.miterKeys ? { miterKeys: shape.miterKeys } : {}), ...(shape.biscuitSlots ? { biscuitSlots: shape.biscuitSlots } : {}) };
 }
 
 /**
@@ -466,6 +472,7 @@ function lowerOwnMirror(ref: Board, cur: Board, keepWorld: boolean): Board {
     ...lowerMortises(ref.mortises, cur, mirrorDim(cur)),
     ...lowerMiterSlots(ref.miterSlots, cur, mirrorDim(cur)),
     ...lowerMiterKeys(ref.miterKeys, cur, mirrorDim(cur)),
+    ...lowerBiscuitSlots(ref.biscuitSlots, cur, mirrorDim(cur)),
   };
 }
 
@@ -493,7 +500,9 @@ function storedValue(l: Lowered, k: string): unknown {
   // `miterSlots` (splined miters spec §3, schema 39), as mortises.
   if (k === 'miterSlots' && !hasMiterSlots({ miterSlots: v as Board['miterSlots'] })) return ABSENT;
   // `miterKeys` (keyed miters spec §3, schema 41), as miter slots.
-  return k === 'miterKeys' && !hasMiterKeys({ miterKeys: v as Board['miterKeys'] }) ? ABSENT : v;
+  if (k === 'miterKeys' && !hasMiterKeys({ miterKeys: v as Board['miterKeys'] })) return ABSENT;
+  // `biscuitSlots` (butt biscuits spec §3.1, schema 43), as miter slots.
+  return k === 'biscuitSlots' && !hasBiscuitSlots({ biscuitSlots: v as Board['biscuitSlots'] }) ? ABSENT : v;
 }
 
 /** Field-by-field merge of every edit into one record: a field written twice
@@ -625,13 +634,13 @@ function plainWithMarkers(doc: SloydDocument): SloydDocument {
 
 /** A part's shared fields as comparable values, each cut by GEOMETRY (CUT_GEOMETRY_KEYS, in order) and NOT by id:
  *  pocketFor mints fresh cut ids per board, so identical mortises differ only by id (spec §5); angle cuts likewise by
- *  ANGLE_CUT_FIELDS, holes, curves, tenons and dovetails by their tables (miter slots by `miterSlotValues` and key kerfs by `miterKeyValues`, IN ORDER: every write
+ *  ANGLE_CUT_FIELDS, holes, curves, tenons and dovetails by their tables (miter slots by `miterSlotValues`, key kerfs by `miterKeyValues` and face biscuit slots by `biscuitSlotValues`, IN ORDER: every write
  *  is canonical, C13). Each list SORTED: the order cuts were stored in is not geometry
  *  (joinery appends mortises in site order, a turned user's list differs from its mate's). Used to group a shape's users
  *  (regroupShapes) and to compare placements of one definition (resultSignature, fu 316). */
 function groupSignature(b: Board): unknown[] {
   const sorted = (xs: unknown[]) => xs.map((x) => JSON.stringify(x)).sort();
-  return SHARED_KEYS.map((k) => (k === 'cuts' ? sorted(b.cuts.map((c) => CUT_GEOMETRY_KEYS.map((f) => c[f]))) : k === 'angleCuts' ? sorted(b.angleCuts.map(angleCutValues)) : k === 'holes' ? sorted(b.holes.map(holeRowValues)) : k === 'curves' ? sorted(b.curves.map(curveValues)) : k === 'profiles' ? sorted(b.profiles.map(profileValues)) : k === 'bands' ? b.bands.map(bandValues).join(';') : k === 'hardware' ? b.hardware.map((u) => `${u.type}:${u.count}`).join(';') : k === 'lean' ? (b.lean ? `${b.lean.x},${b.lean.z},${b.lean.face}${b.lean.square ? ',square' : ''}` : '') : k === 'tenons' ? sorted((b.tenons ?? []).map(tenonValues)) : k === 'dovetails' ? sorted((b.dovetails ?? []).map(dovetailValues)) : k === 'rectTenons' ? sorted((b.rectTenons ?? []).map(rectTenonValues)) : k === 'mortises' ? sorted((b.mortises ?? []).map(mortiseValues)) : k === 'miterSlots' ? (b.miterSlots ?? []).map(miterSlotValues).join(';') : k === 'miterKeys' ? (b.miterKeys ?? []).map(miterKeyValues).join(';') : b[k]));
+  return SHARED_KEYS.map((k) => (k === 'cuts' ? sorted(b.cuts.map((c) => CUT_GEOMETRY_KEYS.map((f) => c[f]))) : k === 'angleCuts' ? sorted(b.angleCuts.map(angleCutValues)) : k === 'holes' ? sorted(b.holes.map(holeRowValues)) : k === 'curves' ? sorted(b.curves.map(curveValues)) : k === 'profiles' ? sorted(b.profiles.map(profileValues)) : k === 'bands' ? b.bands.map(bandValues).join(';') : k === 'hardware' ? b.hardware.map((u) => `${u.type}:${u.count}`).join(';') : k === 'lean' ? (b.lean ? `${b.lean.x},${b.lean.z},${b.lean.face}${b.lean.square ? ',square' : ''}` : '') : k === 'tenons' ? sorted((b.tenons ?? []).map(tenonValues)) : k === 'dovetails' ? sorted((b.dovetails ?? []).map(dovetailValues)) : k === 'rectTenons' ? sorted((b.rectTenons ?? []).map(rectTenonValues)) : k === 'mortises' ? sorted((b.mortises ?? []).map(mortiseValues)) : k === 'miterSlots' ? (b.miterSlots ?? []).map(miterSlotValues).join(';') : k === 'miterKeys' ? (b.miterKeys ?? []).map(miterKeyValues).join(';') : k === 'biscuitSlots' ? (b.biscuitSlots ?? []).map(biscuitSlotValues).join(';') : b[k]));
 }
 
 /** A lowered result as compared across placements: own position and rotation
@@ -672,7 +681,7 @@ function copyDefinition(d: Definition): Definition {
     id: nextId(),
     boards: d.boards.map((b) => (isShaped(b)
       ? { ...b, position: [...b.position] as [number, number, number] }
-      : { ...b, position: [...b.position] as [number, number, number], cuts: b.cuts.map((c) => ({ ...c })), angleCuts: b.angleCuts.map(copyAngleCut), holes: b.holes.map(copyHoleRow), curves: b.curves.map(copyCurve), profiles: b.profiles.map(copyProfile), bands: b.bands.map(copyBand), hardware: b.hardware.map(copyHardwareUse), ...(b.tenons ? { tenons: b.tenons.map(copyTenon) } : {}), ...(b.dovetails ? { dovetails: b.dovetails.map(copyDovetail) } : {}), ...(b.rectTenons ? { rectTenons: b.rectTenons.map(copyRectTenon) } : {}), ...(b.mortises ? { mortises: b.mortises.map(copyMortise) } : {}), ...(b.miterSlots ? { miterSlots: b.miterSlots.map(copyMiterSlot) } : {}), ...(b.miterKeys ? { miterKeys: b.miterKeys.map(copyMiterKey) } : {}) })),
+      : { ...b, position: [...b.position] as [number, number, number], cuts: b.cuts.map((c) => ({ ...c })), angleCuts: b.angleCuts.map(copyAngleCut), holes: b.holes.map(copyHoleRow), curves: b.curves.map(copyCurve), profiles: b.profiles.map(copyProfile), bands: b.bands.map(copyBand), hardware: b.hardware.map(copyHardwareUse), ...(b.tenons ? { tenons: b.tenons.map(copyTenon) } : {}), ...(b.dovetails ? { dovetails: b.dovetails.map(copyDovetail) } : {}), ...(b.rectTenons ? { rectTenons: b.rectTenons.map(copyRectTenon) } : {}), ...(b.mortises ? { mortises: b.mortises.map(copyMortise) } : {}), ...(b.miterSlots ? { miterSlots: b.miterSlots.map(copyMiterSlot) } : {}), ...(b.miterKeys ? { miterKeys: b.miterKeys.map(copyMiterKey) } : {}), ...(b.biscuitSlots ? { biscuitSlots: b.biscuitSlots.map(copyBiscuitSlot) } : {}) })),
     instances: d.instances.map((j) => ({ ...j, position: [...j.position] as [number, number, number] })),
     hardware: d.hardware.map(copyHardwareUse),
   };

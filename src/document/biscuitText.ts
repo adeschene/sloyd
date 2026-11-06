@@ -1,5 +1,8 @@
-import type { BiscuitSize, CutFrom } from './types';
+import type { BiscuitSize, BiscuitSlot, Board, CutFrom, Dimension } from './types';
+import type { BiscuitSlotFault } from './biscuitSlotFaults';
 import type { BiscuitPlace, BiscuitSetting, MiterSlotFault } from './miterSlots';
+import type { FacePlace, FaceSetting } from './biscuitSlots';
+import { faceSlotEndKind } from './biscuitSlots';
 import { checked, endWord } from './checkedText';
 import { formatLength, type Units } from '../units/length';
 
@@ -36,8 +39,27 @@ export const BISCUIT_FAULT_PHRASE: Record<MiterSlotFault, string> = {
   meets: 'runs into another cut, hole or joint',
 };
 
-/** A biscuit slot fault an edit would ADD (`addedMiterSlotFaults`), as the refusal: `name` is the slotted part's display name. */
-export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault): string {
+/** A face slot's face in words (butt biscuits spec §9's `end / edge / face`): `the length min end`, `the width max edge`,
+ *  `the thickness min face`, the side as stored (as a miter slot's `the length min end`). */
+const FACE_NOUN: Record<Dimension, string> = { length: 'end', width: 'edge', thickness: 'face' };
+const faceWords = (s: Pick<BiscuitSlot, 'face' | 'from'>) => `the ${s.face} ${s.from} ${FACE_NOUN[s.face]}`;
+
+/** A biscuit slot fault an edit would ADD, as the refusal: `name` is the slotted part's display name. A miter biscuit slot
+ *  (`addedMiterSlotFaults`; no `s`) reads the miter words, byte for byte as before. A FACE slot (`s`, `addedBiscuitSlotFaults`,
+ *  butt biscuits spec §3.2) is named by its face and never by a miter: `This would run into Top's biscuit slot in the thickness
+ *  min face — keep it clear or remove the slot first.` */
+export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault): string;
+export function biscuitSlotFaultSentence(name: string, f: BiscuitSlotFault, s: Pick<BiscuitSlot, 'face' | 'from'>): string;
+export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault, s?: Pick<BiscuitSlot, 'face' | 'from'>): string {
+  if (s && f !== 'no-miter') {
+    const slot = `${name}'s biscuit slot in ${faceWords(s)}`;
+    switch (f) {
+      case 'size': return `This would make ${slot} the wrong size for its biscuit — remove the slot first.`;
+      case 'off-face': return `This would leave ${slot} running off the ${FACE_NOUN[s.face]} — move or remove the slot first.`;
+      case 'breaks-out': return `This would make ${slot} break out of the part — move or remove the slot first.`;
+      case 'meets': return `This would run into ${slot} — keep it clear or remove the slot first.`;
+    }
+  }
   switch (f) {
     case 'size': return `This would make ${name}'s biscuit slot the wrong size for its biscuit — remove the slot first.`;
     case 'no-miter': return `This would leave ${name}'s biscuit slot without a miter face to sit in — remove the slot first.`;
@@ -45,6 +67,27 @@ export function biscuitSlotFaultSentence(name: string, f: MiterSlotFault): strin
     case 'breaks-out': return `This would make ${name}'s biscuit slot break out of the part — move or remove the slot first.`;
     case 'meets': return `This would run into ${name}'s biscuit slot — keep it clear or remove the slot first.`;
   }
+}
+
+/** A KEPT face slot fault's phrase (butt biscuits spec §9: the checks' `slot-fault` and, later, the bench lines' ` — check:`):
+ *  the miter biscuit slot's phrases, but `off-face` never names a miter face. */
+const FACE_FAULT_PHRASE: Record<BiscuitSlotFault, string> = {
+  size: BISCUIT_FAULT_PHRASE.size,
+  'off-face': 'runs off its face',
+  'breaks-out': BISCUIT_FAULT_PHRASE['breaks-out'],
+  meets: BISCUIT_FAULT_PHRASE.meets,
+};
+export const biscuitSlotFaultNote = (f: BiscuitSlotFault): string => FACE_FAULT_PHRASE[f];
+
+/** A KEPT face slot fault as the checks list it (`slot-fault`, butt biscuits spec §9: one per slot and fault kind), named by
+ *  size and face and, when that face has more than one face slot, its place among them in stored order (fu 779: `problemKey`
+ *  keys a slot-fault by message): `<name>'s #<size> biscuit slot[ <k> of <n>] in the thickness min face <phrase>.` `b` is the
+ *  part the slot is stored on. No length is printed. */
+export function faceSlotCheckNote(name: string, b: Pick<Board, 'biscuitSlots'>, s: Pick<BiscuitSlot, 'id' | 'face' | 'from' | 'biscuit'>, f: BiscuitSlotFault): string {
+  const onFace = (b.biscuitSlots ?? []).filter((o) => o.face === s.face && o.from === s.from);
+  const k = onFace.findIndex((o) => o.id === s.id);
+  const which = onFace.length > 1 && k >= 0 ? ` ${k + 1} of ${onFace.length}` : '';
+  return `${name}'s ${biscuitSlotNoun(s.biscuit)}${which} in ${faceWords(s)} ${biscuitSlotFaultNote(f)}.`;
 }
 
 /** A biscuit slot's Plans key line (biscuits spec §5, `featureKeys.ts` kind `'biscuit'`): `Biscuit slot #<size>`. No end words
@@ -63,6 +106,20 @@ export const biscuitSlotKeyText = (size: BiscuitSize) => `Biscuit slot #${size}`
 export function biscuitSlotNote(size: BiscuitSize, end: CutFrom, faults: readonly MiterSlotFault[], place: BiscuitPlace | null, units: Units): string {
   const at = placeText(place, units);
   return checked(`${biscuitSlotNoun(size)}${at} in the miter at the length ${end} ${endWord('length')}`, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
+}
+
+/** One face-slot setting in the house form: `3" from the width min side`. */
+const faceSettingText = (p: FaceSetting, units: Units) => `${formatLength(p.d, units)} from the ${p.dim} ${p.side} side`;
+
+/** A FACE biscuit slot's line (butt biscuits spec §8.4, BI-R16's form, every distance to the slot's CENTRE; the part diagram's
+ *  note, inv 19: the HTML note, never a measured label): `#20 biscuit slot in the length min end, its centre 3" from the width min
+ *  side` and, only when the slot is not centred across its face, ` and 1/2" from the thickness min side`. The face is named as
+ *  `faceWords` names it (`end` / `edge` / `face`), `place` is `faceSlotPlace`'s. Its KEPT faults (`biscuitSlotFaults`, passed in,
+ *  so this module stays free of the decider) are noted as the miter slot's are: ` — check: <phrase>`, then `(and N more)`. Copy
+ *  draft, copy review owed. */
+export function faceBiscuitNote(s: Pick<BiscuitSlot, 'face' | 'from' | 'biscuit'>, place: FacePlace, faults: readonly BiscuitSlotFault[], units: Units): string {
+  const across = place.across === null ? '' : ` and ${faceSettingText(place.across, units)}`;
+  return checked(`${biscuitSlotNoun(s.biscuit)} in ${faceWords(s)}, its centre ${faceSettingText(place.along, units)}${across}`, faults.map(biscuitSlotFaultNote));
 }
 
 /** The cut list's biscuit slot line (biscuits spec §9; copy review fu 831 B): `<N> #<size> biscuit slot(s) in the miter at the
@@ -177,3 +234,125 @@ export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10'
 export function biscuitSlotRow(s: { biscuit: BiscuitSize; end: CutFrom }, units: Units, place: BiscuitPlace | null, faults: readonly MiterSlotFault[] = []): string {
   return biscuitSlotNote(s.biscuit, s.end, faults, place, units);
 }
+
+/*
+ * ---- Biscuit the joints (butt biscuits spec §8): the planner's sentences. Copy draft, copy review owed. The planner
+ *      (`biscuits.ts` `buttBiscuitPlan`) is numbers-only and returns these; it prints no length (a joint is named by its parts, a
+ *      slot by its size). ----
+ */
+
+/** A stock face in words, as stored: `length min end`, `width max edge`, `thickness min face`. */
+export const faceWord = (face: Dimension, from: CutFrom) => `${face} ${from} ${FACE_NOUN[face]}`;
+
+/** The section's heading, button and list heading (spec §8.1, §8.4). */
+export const BUTT_HEADING = 'Biscuit the joints';
+export const BUTT_BUTTON = 'Biscuit the joints';
+export const FACE_SLOTS_HEADING = 'Biscuit slots';
+
+/** The section's count of offered joints (spec §8.1): `N butt joints`. */
+export const buttJointsCount = (n: number) => `${n} butt ${n === 1 ? 'joint' : 'joints'}`;
+/** No offered joint among the selected parts (spec §8.1). */
+export const BUTT_NO_JOINT = 'Select two or more parts that meet square: an end or an edge against a face or an edge.';
+/** A typed Count that is not a whole number in 1..24 (spec §8.2). */
+export const BUTT_COUNT = 'Count is a whole number from 1 to 24.';
+/** A leaning part in an offered joint (spec §8.1, a whole-action refusal). */
+export const buttLeaning = (name: string) => `${name} leans — clear the lean before biscuiting its joints.`;
+
+/** A skipped joint (spec §8.1, the user's ruling 2026-11-06), one sentence: `Skipped Top rail – Left stile: too narrow for a #0
+ *  biscuit.` */
+export const buttSkipped = (a: string, b: string, reason: string) => `Skipped ${a} – ${b}: ${reason}.`;
+/** Its reasons. The run left between the stops has no room for the size's chord. */
+export const buttTooNarrow = (size: BiscuitSize) => `too narrow for a #${size} biscuit`;
+/** A part's extent along its slot's normal is less than the size's depth and a wall, or the contact's SHORT side cannot hold the
+ *  slot's width and a wall each side (BB-R26). */
+export const buttTooThin = (size: BiscuitSize) => `too thin for a #${size} biscuit`;
+/** A face slot already inside the contact. */
+export const buttAlreadyBiscuited = 'already biscuited; remove its biscuit slots first';
+/** A slot, kerf, bore, mortise, tenon, dovetail or box-joint cut at the contact. */
+export const buttAlreadyJoined = (name: string, face: Dimension, from: CutFrom) => `${name}'s ${faceWord(face, from)} is already joined`;
+/** An angle cut, curve or profile whose waste meets the contact. */
+export const buttShaped = (name: string, face: Dimension, from: CutFrom) => `${name}'s ${faceWord(face, from)} is shaped where they meet`;
+/** A typed Count that does not fit the run with its gaps. */
+export const buttTooShortFor = (n: number, size: BiscuitSize) => `too short for ${n} #${size} ${n === 1 ? 'biscuit' : 'biscuits'}`;
+/** A rectangular cut or an edging no stop clears (a draft beyond §8's list). */
+export const buttInTheWay = (name: string) => `a cut or edging on ${name} is in the way`;
+
+/** A planned face slot the decider faults (spec §8.3): a skip reason (the controller's ruling, fix round 1: the user's skip-and-name
+ *  rule covers it, C11), named by the decider's first fault: `the biscuit slot in Top's thickness min face would run into another
+ *  cut, hole or joint`. */
+export function buttFaultReason(name: string, face: Dimension, from: CutFrom, f: 'size' | 'off-face' | 'breaks-out' | 'meets'): string {
+  const at = `the biscuit slot in ${name}'s ${faceWord(face, from)}`;
+  switch (f) {
+    case 'size': return `${at} would be the wrong size for its biscuit`;
+    case 'off-face': return `${at} would run off the ${FACE_NOUN[face]}`;
+    case 'breaks-out': return `${at} would break out of the part`;
+    case 'meets': return `${at} would run into another cut, hole or joint`;
+  }
+}
+
+/** The document rules (spec §8.1: the miter planner's, in joint words). */
+export const buttOutsideDefinition = (name: string, definition: string) =>
+  `${name}'s partner is outside ${definition}, so ${definition}'s other copies would get a slot with no biscuit — biscuit the copies together or make this one unique.`;
+export const buttLinkedDisagree = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, but their joints would give them different biscuit slots — unlink them first.`;
+export const buttLinkSplit = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, and not all of them would get the same biscuit slots — select every one's joints or unlink first.`;
+
+/** The action's note (spec §8.3): `Biscuited N joints.`, with the sizes when more than one was used (`Biscuited 6 joints with #20 and
+ *  #10 biscuits.`), or `Nothing biscuited.` when every joint was skipped; then each skipped joint, one sentence each. */
+export function buttBiscuitedNote(joints: number, sizes: readonly BiscuitSize[], skipped: readonly { a: string; b: string; reason: string }[]): string {
+  const head = joints === 0 ? 'Nothing biscuited.'
+    : `Biscuited ${joints} ${joints === 1 ? 'joint' : 'joints'}${sizes.length > 1 ? ` with ${sizes.map((z) => `#${z}`).join(' and ')} biscuits` : ''}.`;
+  return [head, ...skipped.map((s) => buttSkipped(s.a, s.b, s.reason))].join(' ');
+}
+
+/*
+ * ---- Every other reader (butt biscuits spec §9). Copy draft, copy review owed. ----
+ */
+
+/** `a`, `a and b`, `a, b and c`. */
+const listed = (xs: readonly string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** The cut list's face slot line (butt biscuits spec §9, BI-R16's form, to the CENTRES): one group of a part's face slots that
+ *  agree on every stored field but `station` (the caller groups, `cutlist.ts`), so they share one face, one chord direction and
+ *  one across place, and every centre is printed (inv 18: nothing machined is hidden): `2 #20 biscuit slots in the length max
+ *  end, centres 3" and 8-1/4" from the width min side`, `1 #20 biscuit slot …, centre 5" from …`, and, only when the group is
+ *  not centred across its face, `, 1/4" from the thickness min side`. `places` are `faceSlotPlace`'s, one per slot in stored
+ *  order; a KEPT fault noted as every bench line notes one (`checked`). Copy draft, copy review owed. */
+export function faceBiscuitCutLine(s: Pick<BiscuitSlot, 'face' | 'from' | 'biscuit'>, places: readonly FacePlace[], faults: readonly BiscuitSlotFault[], units: Units): string {
+  const n = places.length;
+  const first = places[0]!;
+  const centres = listed(places.map((p) => formatLength(p.along.d, units)));
+  const along = `${n === 1 ? 'centre' : 'centres'} ${centres} from the ${first.along.dim} ${first.along.side} side`;
+  const across = first.across === null ? '' : `, ${faceSettingText(first.across, units)}`;
+  return checked(`${n} ${biscuitSlotNoun(s.biscuit)}${n === 1 ? '' : 's'} in ${faceWords(s)}, ${along}${across}`, faults.map(biscuitSlotFaultNote));
+}
+/** Refine's kept-kind word for a part with face slots (`leanKeep.ts`): never containing `biscuited miters`. */
+export const FACE_BISCUITS_KIND = 'biscuited joints';
+/** Joinery, Repair and a joined Refine (inv 41, `joineryRefusal`): a part with face slots, in each entry's words. */
+export const FACE_SLOT_REFUSAL: Record<'joinery' | 'repair' | 'refine', (name: string) => string> = {
+  joinery: (n) => `Add joinery can't join a part with biscuit slots yet: ${n}.`,
+  repair: (n) => `Repair can't join a part with biscuit slots yet: ${n}.`,
+  refine: (n) => `Refine can't keep joints with a part with biscuit slots yet: ${n}.`,
+};
+/** Stretch (inv 64): a spanning part with face slots refuses whole. */
+export const biscuitSlotsAcross = (part: string) => `${part} has biscuit slots, so it can't be stretched — move the line off it.`;
+/** Dovetails and box joints (C10): a face slot ON the end's (or a lipped J edge's) face, where the joint goes:
+ *  `Back has biscuit slots in its length min end, where the dovetails go — remove them first.` */
+export const faceSlotsOnJointEnd = (part: string, joint: 'dovetails' | 'box joints', d: Dimension, end: CutFrom) =>
+  `${part} has biscuit slots in its ${d} ${end} ${FACE_NOUN[d]}, where the ${joint} go — remove them first.`;
+/** …and one SET OUT from it (its `station` or `inset` measured from that end), which the end's move would carry along:
+ *  `Back has biscuit slots set out from its length min end, which the dovetails move — remove them first.` */
+export const faceSlotsFromJointEnd = (part: string, joint: 'dovetails' | 'box joints', d: Dimension, end: CutFrom) =>
+  `${part} has biscuit slots set out from its ${d} ${end} ${FACE_NOUN[d]}, which the ${joint} move — remove them first.`;
+/** THE `JointKind.endRefusal` of dovetails and box joints (C10, fix round 1): the ON or SET OUT sentence for end `end` of `d`,
+ *  or null (`faceSlotEndKind`). Here rather than in `biscuitSlots.ts` (which prints nothing, no → units edge): it returns words. */
+export const faceSlotEndRefusal = (joint: 'dovetails' | 'box joints') => (b: Pick<Board, 'biscuitSlots'>, d: Dimension, end: CutFrom, name: string): string | null => {
+  const kind = faceSlotEndKind(b, end, d);
+  return kind === null ? null : kind === 'on' ? faceSlotsOnJointEnd(name, joint, d, end) : faceSlotsFromJointEnd(name, joint, d, end);
+};
+/** A face slot the planned joint would cut into (fix round 1 ruling: the planners confirm every face slot on the trial parts,
+ *  `addedBiscuitSlotFaults`): `The dovetails would cut into Side left's biscuit slot in the thickness min face — move or remove
+ *  the slot first.` */
+export const faceSlotCutByJoint = (part: string, joint: 'dovetails' | 'box joints', s: Pick<BiscuitSlot, 'face' | 'from'>) =>
+  `The ${joint} would cut into ${part}'s biscuit slot in ${faceWords(s)} — move or remove the slot first.`;

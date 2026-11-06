@@ -967,3 +967,60 @@ describe('the part diagram draws a mortise\'s mouth (apron tenons spec §5.2, Ta
     expect(buildDiagrams(createBoard({ length: 20, width: 6, thickness: 1.5 }), IMPERIAL).every((x) => !('mortises' in x))).toBe(true);
   });
 });
+
+import { biscuitSpec } from './biscuitModel';
+import type { BiscuitSlot } from './types';
+import { faceBiscuitNote } from './biscuitText';
+import { faceSlotPlace } from './biscuitSlots';
+
+describe('a face biscuit slot in the part diagrams (butt biscuits spec §8.4, §9; inv 19)', () => {
+  const sp = biscuitSpec('20');
+  const side = (over: Partial<Board> = {}): Board => ({ ...createBoard({ id: 'cs', name: 'Side', length: 30, width: 11.25, thickness: 0.75 }), ...over });
+  const slot = (o: Partial<BiscuitSlot> = {}): BiscuitSlot => ({
+    id: 'f1', face: 'length', from: 'min', along: 'width', alongFrom: 'min', station: 3 - sp.long / 2, long: sp.long,
+    acrossFrom: 'min', inset: (0.75 - sp.short) / 2, short: sp.short, depth: sp.depth, biscuit: '20', ...o,
+  });
+  const notesOf = (b: Board) => buildDiagrams(b, IMPERIAL).flatMap((v) => (v.slotNotes ?? []).map((n) => ({ view: v.key, ...n })));
+
+  it('names the face and the centre\'s place along it; a centred slot prints no across place', () => {
+    const b = side({ biscuitSlots: [slot()] });
+    expect(notesOf(b)).toEqual([{ view: 'thickness|min', key: 'f1', text: '#20 biscuit slot in the length min end, its centre 3" from the width min side' }]);
+  });
+  it('a slot not centred across its face names that place too, from the nearer side', () => {
+    const b = side({ biscuitSlots: [slot({ inset: 1 / 16 })] });
+    const text = notesOf(b)[0]!.text;
+    expect(text).toBe(`#20 biscuit slot in the length min end, its centre 3" from the width min side and 1/8" from the thickness min side`);
+  });
+  it('an edge and a face are named as such, the side as stored', () => {
+    const edge = side({ biscuitSlots: [slot({ face: 'width', from: 'max', along: 'length', alongFrom: 'max', station: 2, acrossFrom: 'min', inset: (0.75 - sp.short) / 2 })] });
+    expect(notesOf(edge)[0]!.text).toMatch(/^#20 biscuit slot in the width max edge, its centre /);
+    const face = side({ biscuitSlots: [slot({ face: 'thickness', from: 'min', along: 'length', inset: (11.25 - sp.short) / 2, station: 4 })] });
+    expect(notesOf(face)[0]!.text).toMatch(/^#20 biscuit slot in the thickness min face, its centre /);
+  });
+  it('a faulted one notes its fault in face words, never a miter\'s', () => {
+    const b = side({ biscuitSlots: [slot({ station: 11.25 - sp.long / 2 })] });
+    const text = notesOf(b)[0]!.text;
+    expect(text).toContain(' — check: runs off its face');
+    expect(text).not.toContain('miter');
+  });
+  it('the note rides the view of the slot\'s own face when it is drawn there, else the first view (it opens none of its own)', () => {
+    const b = side({ biscuitSlots: [slot()] });
+    expect(buildDiagrams(b, IMPERIAL).map((v) => v.key)).toEqual(['thickness|min']);
+    expect(buildDiagrams(b, IMPERIAL).filter((v) => v.slotNotes).map((v) => v.key)).toEqual(['thickness|min']);
+    // With two views open (a cut on the end face and a dado on the broad face), the note goes to the slot's own, not the first.
+    const end = dado({ id: 'c2', face: 'length', from: 'min', across: 'thickness', offset: 8, width: 0.5, depth: 0.25 });
+    const two = side({ biscuitSlots: [slot({ face: 'thickness', from: 'min', along: 'length', station: 4, inset: (11.25 - sp.short) / 2 })], cuts: [end, dado({ offset: 20 })] });
+    expect(buildDiagrams(two, IMPERIAL).map((v) => v.key)).toEqual(['length|min', 'thickness|min']);
+    expect(buildDiagrams(two, IMPERIAL).filter((v) => v.slotNotes).map((v) => v.key)).toEqual(['thickness|min']);
+    const endSlot = side({ biscuitSlots: [slot()], cuts: [end, dado({ offset: 20 })] });
+    expect(buildDiagrams(endSlot, IMPERIAL).filter((v) => v.slotNotes).map((v) => v.key)).toEqual(['length|min']);
+  });
+  it('a face-slot-free part\'s views carry no slotNotes', () => {
+    expect(buildDiagrams(side(), IMPERIAL).some((v) => v.slotNotes !== undefined)).toBe(false);
+  });
+  it('faceBiscuitNote prints the centre in the document\'s own units (metric: whole mm)', () => {
+    const b = side({ biscuitSlots: [slot()] });
+    const note = faceBiscuitNote(slot(), faceSlotPlace(b, slot()), [], { display: 'metric-mm', precision: 16 });
+    expect(note).toBe('#20 biscuit slot in the length min end, its centre 76 mm from the width min side');
+  });
+});

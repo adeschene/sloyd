@@ -9,7 +9,8 @@ import { hasDovetails } from './dovetailModel';
 import { hasRectTenons } from './rectTenons';
 import { hasMortises } from './mortises';
 import { hasMiterSlots } from './miterSlots';
-import { slotKindWord } from './biscuitText';
+import { FACE_BISCUITS_KIND, slotKindWord } from './biscuitText';
+import { hasBiscuitSlots } from './biscuitSlots';
 import { hasMiterKeys } from './miterKeys';
 import { DOVETAIL_KEPT_WHY, dovetailedAssemblyLinked, mixedAssemblyLinked } from './dovetailText';
 import { partBounds } from './worldBounds';
@@ -77,8 +78,8 @@ export const hasHeads = (b: Board): boolean => b.holes.some(hasHead);
  *  does NOT take the head, tenon or mortise clauses: its other readers (joinery's size-and-place rule, Repair's
  *  `changedDovetailed`, the finger claim sites) keep their meaning, so joinery may still resize a headed part, its rows
  *  keeping their stations, as for any holed part (spec §9's boundary); a tenoned or mortised part never reaches joinery
- *  (`rectJointRefusal`). */
-export const keptWhole = (b: Board): boolean => cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b);
+ *  (`rectJointRefusal`). A face biscuit slot (butt biscuits spec §9) likewise: the design format has no word for one. */
+export const keptWhole = (b: Board): boolean => cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b);
 
 /** `keepsExactly` without its box-joint clause: the kinds that, inside an assembly, still refuse (`leaningInAssembly`; box-joints
  *  spec §7, Amended: widening those is a follow-up). */
@@ -191,7 +192,7 @@ export function definitionKind(doc: SloydDocument, def: Definition): CornerKind 
   const shapes = shapeMap(doc);
   const own = def.boards.map((b) => resolveBoard(shapes, b)).filter((b): b is Board => b !== null);
   const kinds = [own.some((b) => fingerSets(b).length > 0) && 'box joints', own.some(hasDovetails) && 'dovetails',
-    own.some(hasHeads) && HEADS_KIND, own.some(hasRectTenons) && TENONS_KIND, own.some(hasMortises) && MORTISES_KIND, slotsKindOf(own.some(hasSplineSlot), own.some(hasBiscuitSlot)), own.some(hasMiterKeys) && KEYS_KIND]
+    own.some(hasHeads) && HEADS_KIND, own.some(hasRectTenons) && TENONS_KIND, own.some(hasMortises) && MORTISES_KIND, slotsKindOf(own.some(hasSplineSlot), own.some(hasBiscuitSlot)), own.some(hasBiscuitSlots) && FACE_BISCUITS_KIND, own.some(hasMiterKeys) && KEYS_KIND]
     .filter((w): w is string => w !== false);
   if (kinds.length === 0) return 'box joints';
   return kinds.length === 1 ? kinds[0]! : `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`;
@@ -213,7 +214,7 @@ export function keptWhy(doc: SloydDocument, kept: KeptParts): string[] {
     if (!r) return '';
     return [leans(r) && 'leaning', r.holes.some(isTilted) && 'angled holes', hasTenons(r) && 'round tenon',
       hasCompoundCut(r) && 'compound end cut', fingerSets(r).length > 0 && 'box joints', hasDovetails(r) && 'dovetails',
-      hasHeads(r) && HEADS_KIND, hasRectTenons(r) && 'tenon', hasMortises(r) && 'mortise', hasMiterSlots(r) && slotsKind(r), hasMiterKeys(r) && KEYS_KIND]
+      hasHeads(r) && HEADS_KIND, hasRectTenons(r) && 'tenon', hasMortises(r) && 'mortise', hasMiterSlots(r) && slotsKind(r), hasBiscuitSlots(r) && FACE_BISCUITS_KIND, hasMiterKeys(r) && KEYS_KIND]
       .filter((w): w is string => typeof w === 'string').join(', ');
   };
   return [...kept.boards.map(part), ...kept.instances.map((i) => assemblyKind(doc, i))];
@@ -229,6 +230,7 @@ export const kindHasMortises = (k: CornerKind) => k.includes(MORTISES_KIND);
 export const kindHasSplines = (k: CornerKind) => k.includes(SPLINES_KIND) || k.includes(MIXED_SLOTS_KIND);
 export const kindHasBiscuits = (k: CornerKind) => k.includes(BISCUITS_KIND);
 export const kindHasKeys = (k: CornerKind) => k.includes(KEYS_KIND);
+export const kindHasFaceBiscuits = (k: CornerKind) => k.includes(FACE_BISCUITS_KIND);
 
 /** Why a kept part is kept, in the note's words: the existing two-reason forms unchanged, a round tenon and then box
  *  joints, dovetails, heads, tenons and mortises appended (box-joints spec §7, dovetails spec §7, counterbores spec §9,
@@ -238,7 +240,7 @@ export const kindHasKeys = (k: CornerKind) => k.includes(KEYS_KIND);
 function whyKept(b: Board): string {
   const why = [leans(b) && 'leans', b.holes.some(isTilted) && 'has angled holes', hasTenons(b) && 'has round tenons',
     fingerSets(b).length > 0 && 'has box joints', hasDovetails(b) && DOVETAIL_KEPT_WHY, hasHeads(b) && 'has counterbores or countersinks',
-    hasRectTenons(b) && 'has tenons', hasMortises(b) && 'has mortises', hasMiterSlots(b) && slotsHas(b), hasMiterKeys(b) && 'has keyed miters']
+    hasRectTenons(b) && 'has tenons', hasMortises(b) && 'has mortises', hasMiterSlots(b) && slotsHas(b), hasBiscuitSlots(b) && `has ${FACE_BISCUITS_KIND}`, hasMiterKeys(b) && 'has keyed miters']
     .filter((w): w is string => w !== false);
   if (why.length === 0) return 'has a compound end cut';
   if (why.length === 1) return why[0]!;
@@ -286,6 +288,8 @@ export function keptNote(doc: SloydDocument): string | null {
     ...(keptBoards.some(hasMortises) || asmKinds.some(kindHasMortises) ? ['have mortises'] : []),
     ...(keptBoards.some(hasSplineSlot) || asmKinds.some(kindHasSplines) ? ['have splined miters'] : []),
     ...(keptBoards.some(hasBiscuitSlot) || asmKinds.some(kindHasBiscuits) ? ['have biscuited miters'] : []),
+    // Face biscuit slots (butt biscuits spec §9): named only when one is kept, so a face-slot-free header is as before.
+    ...(keptBoards.some(hasBiscuitSlots) || asmKinds.some(kindHasFaceBiscuits) ? [`have ${FACE_BISCUITS_KIND}`] : []),
     ...(keptBoards.some(hasMiterKeys) || asmKinds.some(kindHasKeys) ? ['have keyed miters'] : [])];
   return [
     `These parts ${kinds.slice(0, -1).join(', ')} or ${kinds[kinds.length - 1]}, which the design format cannot describe, so they are not in the design above. Sloyd keeps each exactly where it is; the bounds are world inches:`,

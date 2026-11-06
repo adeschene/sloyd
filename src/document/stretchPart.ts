@@ -1,6 +1,7 @@
 import type { Board, CutFrom, ProfileCut, ProfileEnd } from './types';
 import type { Units } from '../units/length';
-import { slotKindWord } from './biscuitText';
+import { biscuitSlotsAcross, slotKindWord } from './biscuitText';
+import { hasBiscuitSlots } from './biscuitSlots';
 import { stretchCut } from './cuts';
 import { rebaseAngleCuts, rebaseCurves, rebaseProfiles } from './resizeEnd';
 import { rebaseHoles } from './holeRebase';
@@ -41,7 +42,8 @@ import {
  *
  * Refusal order (Global Constraints; the corner joints moved ahead of the per-feature lists by the controller's ruling,
  * because finger notches are rectangular cuts that `stretchCut` would otherwise lengthen silently or refuse with the
- * generic `cut` sentence): thickness, lean, compound, rectangular tenons, mortises (apron tenons spec §6: refused whole),
+ * generic `cut` sentence): thickness, lean, compound, rectangular tenons, mortises (apron tenons spec §6: refused whole), miter slots, miter keys,
+ * face biscuit slots (butt biscuits spec §9: each refused whole),
  * too short, finger sets, dovetails, cuts, angle cuts, holes, curves,
  * curves-and-profiles, profiles, tenons. Exact: the grown dimension is `was + delta`, every shifted number one addition;
  * `position` is kept (the min corner is before the line). A list nothing changes is the SAME array, an entry nothing
@@ -63,6 +65,8 @@ export function stretchPart(b: Board, k: 0 | 1 | 2, s: number, delta: number, un
   if (hasMiterSlots(b)) return refuse(splinedText(name, slotKindWord(b.miterSlots)!));
   // Keyed miters spec §9: a kerf's `at` rides the corner's edge, which a stretch would move; refuse whole, as a slot.
   if (hasMiterKeys(b)) return refuse(keyedAcross(name));
+  // Butt biscuits spec §9: a face slot's numbers are measured from a face or an end the stretch would move; refuse whole, as a slot.
+  if (hasBiscuitSlots(b)) return refuse(biscuitSlotsAcross(name));
   const box = partBounds(b);
   if (delta < 0 && box.max[k] < s - delta - EPS) return refuse(tooShort(name, delta, units));
 

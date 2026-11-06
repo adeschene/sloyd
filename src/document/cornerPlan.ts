@@ -135,6 +135,9 @@ export interface CornerCopy<F extends string> {
  * second.
  * - `featureOf`: the first feature a part may not carry for this kind, or null (joints on featured parts spec §4.1: a lean,
  *   a round tenon or the other corner kind; angle cuts, curves, profiles and bands are judged by `notClear` instead).
+ * - `endRefusal` (optional; butt biscuits spec §12 C10): what END `end` of dimension `d` of world part `b` may not carry, as the
+ *   refusal sentence (`name` its display name), or null. Read in step 4 per end, on the corner's ORIGINAL part, right after
+ *   `featureOf` and before the end's old joint is removed or the end moves: a feature only one end's move would leave behind.
  * - `jointedDims`: the dimensions of this kind's joints STORED on a part (dovetails' `dim`, finger sets' `dim`), read by step
  *   3's three-way refusal (fu 509); the other kind's joints are `featureOf`'s (step 4).
  * - `removeAt`: remove this kind's existing joint at one end (before the end moves).
@@ -179,6 +182,7 @@ export interface CornerCopy<F extends string> {
 export interface JointKind<P, F extends string = string> {
   copy: CornerCopy<F>;
   featureOf(b: Board): F | null;
+  endRefusal?(b: Board, d: Dimension, end: CutFrom, name: string): string | null;
   jointedDims(b: Board): Dimension[];
   removeAt(b: Board, d: Dimension, end: CutFrom): void;
   planCorner(c: Corner, ops: [EndOp, EndOp], doc: SloydDocument, nameOf: (b: Board) => string): P | string;
@@ -406,13 +410,15 @@ function shapeFields(s: Shape): Omit<Shape, 'id'> {
  *    corner the kind's `jLips` (a string refuses); then, once, the kind's `agree` over every corner (a string refuses). All
  *    before any end moves. A part's J move is taken from its first corner's `jLips` (corner order).
  * 4. Per jointed part, then per end: a feature it may not carry (`kind.featureOf`: a lean, a round tenon, the other corner
- *    kind); then that end's old joint is removed (`kind.removeAt`), the end moved exactly to the other part's outside face
+ *    kind), then one that END may not carry (`kind.endRefusal`, C10: a face biscuit slot set out from it); then that end's
+ *    old joint is removed (`kind.removeAt`), the end moved exactly to the other part's outside face
  *    (`resizeEnd`, whose rebase keeps every feature's world place), or to `inset` short of it, or to `outset` past it, and
  *    the corner region judged AFTER the move: a cut not running through it, then a hole touching it, then (joints on
  *    featured parts spec §4.1) an angle cut, a curve, an edge profile, a band, through `notClear` with the end's planned
  *    show-face slab (`kind.slab`), the first not clear refusing with `copy.featureInTheWay`.
  * 4b. Then, for a part with a J move (lipped fronts spec §3.5), its world J faces moved EXACTLY to the other part's J span
- *    `[T0 − below, T1 + above]` (`moveJ`: `resizeEnd` on `J` with its rebase, a face already on its target not moved);
+ *    `[T0 − below, T1 + above]` (each moving J face first read by `kind.endRefusal` as an end of the J dimension;
+ *    `moveJ`: `resizeEnd` on `J` with its rebase, a face already on its target not moved);
  *    `resizeEnd`'s one refusal returns the cut-in-the-way sentence. Each J strip is judged as a corner region (cuts, holes,
  *    then `notClear` with the slab and the `dim`/`end` of the corner end whose `jLips` gave the move).
  * 5. Per corner, `kind.planCorner` (a string refuses), then `kind.addAt` for each side.
@@ -564,6 +570,8 @@ export function planCorners<P, F extends string>(
     for (const e of endsOf.get(b.id)!) {
       const d = axisDimensions(b)[e.k]!;
       const end = endFacing(b, e.k, e.side);
+      const endRefused = kind.endRefusal?.(b, d, end, nameOf(b)) ?? null;
+      if (endRefused !== null) return endRefused;
       const [p0, p1] = spanOn(clone, e.k);
       // An inset end stops `L` short of the other part's outside face: `far` moves `L` back into it (so a moving MIN face
       // lands exactly there, `moveEnd`), the size is computed from that `far`, and the depth is `L` less. An outset end
@@ -589,6 +597,14 @@ export function planCorners<P, F extends string>(
     // 4b. The J move (lipped fronts spec §3.5), after every run end of the part has moved.
     const move = jMoves.get(b.id);
     if (move) {
+      // Fix round 1 (butt biscuits C10): each J face that moves is an end of the J dimension for `endRefusal` (`moveJ`'s
+      // `resizeEnd` rebases no face slot), judged on the ORIGINAL part before the move.
+      const [q0, q1] = spanOn(clone, move.J);
+      const jd = axisDimensions(b)[move.J]!;
+      for (const [side, moves] of [[-1, move.lo !== q0], [1, move.hi !== q1]] as const) {
+        const jRefused = moves ? kind.endRefusal?.(b, jd, endFacing(b, move.J, side), nameOf(b)) ?? null : null;
+        if (jRefused !== null) return jRefused;
+      }
       const steps = moveJ(clone, move);
       if (steps === null) return copy.cutInTheWay(nameOf(b));
       // Each J strip the move leaves (the `below`/`above` lip inside each lipped J face, the whole run and thickness) judged

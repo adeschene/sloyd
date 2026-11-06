@@ -8248,3 +8248,30 @@ records. Inv 67 is new.
 **Biscuits closed (2026-11-05).** The biscuits branch was merged `--no-ff` as `13a4f3fd` (`npm run build` clean; 14374 + 2 todo across 418 files) and deployed as `index-DCBDQ72R.js` (schema 42). The browser check passed 12/12 in the user's Chrome and the user approved the by-eye items ("All good, go ahead and merge, then deploy"); the spec's Amended (build) block BI-R1–R17 still awaits approval. Rollback to `8cc50b87` refuses every project saved at 42.
 
 **Biscuits copy review (fu 831, 2026-11-05).** Items A–F approved and deployed as `e955dd19` (`index-Ce8Hk-5Q.js`, no schema change). The main finding: every printed slot position had been the slot's start or its near wall, where a plate joiner is set to the blade's centre; positions now read to the slot's centre, along the miter's slope from the long point (the dowels' rule, now one helper `miterFacePoint`). My approval text said the 3/4" box's slots sat 3/8" from the long point; the implementer found they sit near the SHORT point (Auto slides toward the deeper wood behind it), 11/16" from the long point, and the user chose to keep the long-point reading. The browser record's "outside face" slip was corrected the same way.
+
+
+## Butt biscuits (fu 832; 2026-11-06, branch `butt-biscuits`, SCHEMA 43; built, not merged)
+
+- The user asked to skip the brainstorming questions (2026-11-06), so every decision is a call with its cost (spec §12). The builder
+  check raised one question. The user answered it 2026-11-06: skip a joint that does not fit or is already biscuited and name it, rather
+  than refuse the action, and never biscuit a thin panel (a back) unasked.
+- A new stored feature, not a flag on the miter slot (C1): `end`, `slotFace` and the (u, v) frame all change meaning off a miter. The
+  lens, the joint rule, the count and the planner's steps are the miter round's, generalised over a face frame. Task 2 moved the lens body
+  into one core (`lensOn`) and pinned the miter readers bit for bit against a snapshot recorded on the pre-refactor tree.
+- Built subagent-driven, 8 code tasks, each reviewed clean. Rulings BB-R1–R24 are in the spec's Amended block. The ones that cost
+  something:
+  - Task 1: the spec's canonical order needed the part's sizes, so a resize would reorder a stored list on the next load. Ruling R3 made
+    the order size-independent.
+  - Task 3: run unchanged, the floor rule faulted every face slot, because the mouth lies on a box face by definition. Ruling R5 reads
+    the entry face as the mouth plane, the analogue of a miter face. Every vertex is still tested. It is left to the user as an inv 68
+    PROHIBITION question, and was not settled silently.
+  - Task 6: measured first. A 1/2" divider's END takes #20 (only a part that RECEIVES on a 1/2" face takes #10). A banded side stops at
+    15/16", not 7/8" (the shared CLEAR crosses the round-up). The Auto run is the span between the stops. In its fix round, a planned
+    decider fault became a named skip (R17), under the user's skip-and-name ruling.
+  - Task 8: found spec C10's backstop line false. Dovetail and box-joint planners never ran `slotRefusal`, so a slot set out from the
+    far end but inside the joint zone would have been cut silently. The fix round (R24) checks every face slot on the trial parts, and
+    lipped fronts' moved J faces read the end rule.
+- In Tasks 3 and 4 the code was written before the tests, and mutation runs were accepted as the evidence. From Task 5 on, tests first
+  was mandatory, and every report shows a real RED.
+- Residue fu 847–856 (847 the copy review). Owed: the final review, the browser check (`docs/browser-verification-butt-biscuits.md`),
+  the user's approval of BB-R1–R24, and the merge.

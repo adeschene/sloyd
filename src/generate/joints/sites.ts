@@ -1,7 +1,7 @@
 import type { FlatDocument } from '../../document/document';
 import { TOUCH, faceContacts } from '../../document/designCheck';
 import { bandRegions } from '../../document/featureRegions';
-import { SNAP_INCHES, axisDimensions, endFacing, spanToWorldOffset } from '../../document/geometry';
+import { SNAP_INCHES, THIN_PANEL, axisDimensions, endFacing, spanToWorldOffset } from '../../document/geometry';
 import { leans } from '../../document/lean';
 import { boxOf } from './pocket';
 import type { WorldBox } from './pocket';
@@ -23,8 +23,9 @@ export interface Ranges {
   inset(s: StopEnd): [number, number];
 }
 
-/** A face-against-edge panel is at most this thick: back and bottom panels, never tops (spec §3.2). */
-export const THIN_PANEL = 0.5;
+/** A face-against-edge panel is at most `THIN_PANEL` thick (`document/geometry.ts`): back and bottom panels, never tops (spec
+ *  §3.2). Re-exported for the joinery's other readers. */
+export { THIN_PANEL };
 
 const AXES = ['X', 'Y', 'Z'] as const;
 const KIND_TEXT: Record<SiteKind, string> = {

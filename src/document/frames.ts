@@ -12,6 +12,7 @@ import { mirrorRectTenons } from './rectTenons';
 import { mirrorMortises } from './mortises';
 import { mirrorMiterSlots } from './miterSlots';
 import { mirrorMiterKeys } from './miterKeys';
+import { mirrorBiscuitSlots } from './biscuitSlots';
 // A cycle (lean.ts imports rotateVec from here): safe, as `leanFlip` is only called, never used at module init.
 import { leanFlip } from './lean';
 
@@ -91,7 +92,7 @@ export function mirrorPart(b: Board): Board {
  * (dovetails spec §3.4: an end along its own dim, a pins entry's outside along the thickness, nothing along J); nothing
  * else changed — sizes, posture, turn, position, material, grain, cornerRule and hardware are the part's. A part with no
  * lean gets no `lean` key, one with no tenons no `tenons` key, one with no dovetails no `dovetails` key, one with no miter slots no `miterSlots` key (`mirrorMiterSlots`: one flag flip
- * per slot, re-sorted, splined miters spec §3), one with no key kerfs no `miterKeys` key (`mirrorMiterKeys`, keyed miters spec §3). `resolveBoard` reads a mirrored user through it.
+ * per slot, re-sorted, splined miters spec §3), one with no key kerfs no `miterKeys` key (`mirrorMiterKeys`, keyed miters spec §3), one with no face biscuit slots no `biscuitSlots` key (`mirrorBiscuitSlots`, butt biscuits spec §3.1). `resolveBoard` reads a mirrored user through it.
  */
 export function mirrorFeatures(b: Board): Board {
   const d = mirrorDim(b);
@@ -112,6 +113,9 @@ export function mirrorFeatures(b: Board): Board {
     ...(b.miterSlots ? { miterSlots: mirrorMiterSlots(b.miterSlots, d) } : {}),
     // Keyed miters spec §3: along length `end`, along the kerf's own `line` `from`, else nothing; re-sorted canonically.
     ...(b.miterKeys ? { miterKeys: mirrorMiterKeys(b.miterKeys, d) } : {}),
+    // Butt biscuits spec §3.1: `from` along the face's dim, `alongFrom` along `along`, `acrossFrom` along the third; re-sorted
+    // canonically.
+    ...(b.biscuitSlots ? { biscuitSlots: mirrorBiscuitSlots(b.biscuitSlots, d) } : {}),
   };
 }
 

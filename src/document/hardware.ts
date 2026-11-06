@@ -79,9 +79,10 @@ function holdersOf(doc: SloydDocument): Holder[] {
 const cache = new WeakMap<SloydDocument, readonly HardwareTotal[]>();
 const biscuitCache = new WeakMap<SloydDocument, ReadonlyMap<BiscuitSize, number>>();
 
-/** The biscuit joints' pairs per size (biscuits spec §7; inv 55): ONE biscuit per PAIR of mating slots, read now off the flat
- *  document (every copy, hidden parts included), never stored. THE gate: with no marked type this returns the empty map WITHOUT
- *  building the flat document or calling `biscuitJoints`. Memoised per document object. */
+/** The biscuit joints' pairs per size (biscuits spec §7; inv 55): ONE biscuit per PAIR of mating slots, miter and face pairs
+ *  alike (butt biscuits spec §7), read now off the flat document (every copy, hidden parts included), never stored. THE gate:
+ *  with no marked type this returns the empty map WITHOUT building the flat document or calling `biscuitJoints`. Memoised per
+ *  document object. */
 function biscuitPairs(doc: SloydDocument): ReadonlyMap<BiscuitSize, number> {
   const hit = biscuitCache.get(doc);
   if (hit) return hit;
@@ -128,10 +129,12 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
   return frozen;
 }
 
-/** Whether any STORED biscuit slot of `size` exists, joined or not (ruling R17): on a part of the project or of any definition (placed
- *  or not), or on a Shape (slots are SHARED, inv 45: a shaped part stores none). */
+/** Whether any STORED biscuit slot of `size` exists, a miter biscuit slot or a FACE slot (butt biscuits spec §7), joined or not
+ *  (ruling R17): on a part of the project or of any definition (placed or not), or on a Shape (slots are SHARED, inv 45: a shaped
+ *  part stores none). */
 function hasBiscuitSlotOf(doc: SloydDocument, size: BiscuitSize): boolean {
-  const has = (x: object) => 'miterSlots' in x && ((x as Pick<Board, 'miterSlots'>).miterSlots ?? []).some((sl) => sl.biscuit === size);
+  const has = (x: object) => ('miterSlots' in x && ((x as Pick<Board, 'miterSlots'>).miterSlots ?? []).some((sl) => sl.biscuit === size))
+    || ('biscuitSlots' in x && ((x as Pick<Board, 'biscuitSlots'>).biscuitSlots ?? []).some((sl) => sl.biscuit === size));
   return doc.boards.some(has) || doc.definitions.some((d) => d.boards.some(has)) || doc.shapes.some(has);
 }
 

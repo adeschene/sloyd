@@ -23,6 +23,9 @@ import { mortiseJoints, withoutRectTenon, type MortiseJoint } from './mortiseJoi
 import { biscuitJoints, splineJoints, type BiscuitJoint, type SplineJoint } from './splines';
 import { hasMiterSlots, miterSlotsOf } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
+import { biscuitSlotsOf, hasBiscuitSlots } from './biscuitSlots';
+import { biscuitSlotFaults } from './biscuitSlotFaults';
+import { faceSlotCheckNote } from './biscuitText';
 import { slotFaultNote } from './splineText';
 import { keyJoints, type KeyJoint } from './keyedMiters';
 import { hasMiterKeys, miterKeysOf } from './miterKeys';
@@ -835,9 +838,12 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   // parts. ONE scan (`anySlot`): none, and `splined` is empty and every path below is as before.
   const anySlot = doc.boards.some(hasMiterSlots);
   const splined: SplineJoint[] = anySlot ? splineJoints(doc) : [];
-  // Biscuits §6: the biscuit joint, a sixth kind of `partners` entry on the spline's terms (inv 39 (d), toward the floor only);
-  // `biscuitJoints` is `[]` at once for a document with no biscuit slot.
-  const biscuited: BiscuitJoint[] = anySlot ? biscuitJoints(doc) : [];
+  // Biscuits §6: the biscuit joint, a sixth kind of `partners` entry on the spline's terms (inv 39 (d), toward the floor only),
+  // its pairs of both kinds (butt biscuits §6: a FACE pair holds as a miter pair does); `biscuitJoints` is `[]` at once for a
+  // document with no biscuit slot. Gated on a slot of either list (`anyFaceSlot`, apart from `anySlot`, which also gates the
+  // spline readers).
+  const anyFaceSlot = doc.boards.some(hasBiscuitSlots);
+  const biscuited: BiscuitJoint[] = anySlot || anyFaceSlot ? biscuitJoints(doc) : [];
   // Keyed miters §6: the key joint, the fifth kind of `partners` entry (inv 39 (d)): ONE matched kerf pair joins its two parts.
   // ONE scan (`anyKey`): none, and `keyed` is empty and every path below is as before.
   const anyKey = doc.boards.some(hasMiterKeys);
@@ -998,6 +1004,15 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
     for (const b of doc.boards) {
       for (const s of miterSlotsOf(b)) {
         for (const f of new Set(miterSlotFaults(b, s, doc.bandTypes))) out.push({ kind: 'slot-fault', message: slotFaultNote(b.name, b, s, f), parts: [b.name] });
+      }
+    }
+  }
+  // Butt biscuits §9: a faulted FACE slot is KEPT and listed the same way, one `slot-fault` per slot and fault kind, named as a
+  // biscuit slot by its face; gated on face slots being present (G5), apart from `anySlot` (which also gates the joint readers).
+  if (anyFaceSlot) {
+    for (const b of doc.boards) {
+      for (const s of biscuitSlotsOf(b)) {
+        for (const f of new Set(biscuitSlotFaults(b, s, doc.bandTypes))) out.push({ kind: 'slot-fault', message: faceSlotCheckNote(b.name, b, s, f), parts: [b.name] });
       }
     }
   }

@@ -226,7 +226,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     shape), and so angle-cut, hole, curve, round-tenon (schema 24, inv 58) and dovetail ids (schema 26, inv 62); profile ids share the part's CURVE scope (curves validated first), so the
     geometry view never holds two curves with one id. Rectangular-tenon ids (schema 37, inv 67) share the ROUND tenons' scope (one
     `seen` set, round tenons validated first, so a Plans tag `featureTag(id, 'tenon', tid)` never names two tenons; the store mints both
-    through the global `nextId()`); mortise ids are their own per-board (per-Shape) scope, and so are miter slot ids (schema 39, inv 68) and miter key ids (schema 41, inv 69, a scope apart from slots'). Band type ids per document (one `seen` set; the built-in's id fixed);
+    through the global `nextId()`); mortise ids are their own per-board (per-Shape) scope, and so are miter slot ids (schema 39, inv 68) and miter key ids (schema 41, inv 69, a scope apart from slots'). Face biscuit slot ids (schema 43, inv 70) share the MITER SLOTS' scope: ONE `seen` set per board (per Shape) across `miterSlots` and `biscuitSlots`, the miter slots validated first, so the first keeps its id and the slot deciders' self-exclusion by id (`o.id !== s.id`) never skips another slot, and a Plans tag `part:biscuit:<id>` never names two slots. Band type ids per document (one `seen` set; the built-in's id fixed);
     bands carry no id (keyed by side); saved-view ids per document (one `seen` set, `validateViews`). `/` in an id is re-minted. A guide with no id is dropped. A construction line (schema 31) is a guide, so a line and a point share the one `guides` scope (one `seen` set, `validateGuides`); a duplicate line is kept by content and its id re-minted. An OBLIQUE line (schema 32, `to`) shares that scope too: all three kinds (point, axis line, oblique line) run through the one `validateGuides` and the one `seen` set. References
     (`Instance.definition`, `ShapedBoard.shape`) are resolved by DROPPING the duplicate or
     the dangling part, never by re-minting, so nothing is rewritten. A future field pointing
@@ -265,7 +265,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     pass; do not drop the check. **Holes are ignored** by overlap, held/hangs, tip, contact and grounding: a hole never
     decides support — with SIX exceptions, each a JOINT: a seated round tenon (below, inv 58), a dowel joint (below, inv 66), a
     seated rectangular tenon in a mortise (below, inv 67), a spline joint's matched miter slots (below, inv 68), a key joint's
-    matched key kerfs (below, inv 69) and a biscuit joint's matched biscuit slots (inv 68: `biscuitJoints`, the same size on both).
+    matched key kerfs (below, inv 69) and a biscuit joint's matched biscuit slots (inv 68: `biscuitJoints`, the same size on both; a
+    FACE biscuit slot's pair on two opposed stock faces, inv 70, is the same exception).
     **A LEANING part (splayed legs §7, inv 57) is measured on its real, leaned bodies:** a pair with a leaning part always takes the
     real-bodies overlap path (`worldBodyFaces`, now in `leanContacts.ts` with the lean composed; gated on the leaning part's REAL
     bounds, never its pre-lean solids, and never falling back to boxes), even with no angle cut; `partMass` weighs leaned bodies (the
@@ -331,6 +332,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     which joins its two parts in `partners` (inv 39 (d)) and does nothing else (overlap, contact, the footprint and the weight
     unchanged; a sloped miter face still never a contact). Its KEPT faults are `slot-fault`s naming a biscuit slot. It rides the
     spline joint's one scan (`anySlot`): a slot-free document passes `partners` and `joint` exactly as before.
+    **A FACE biscuit pair is the same sixth exception** (butt biscuits spec §6, inv 70): a face biscuit slot is hole-like and reaches
+    the checks only as half of a face pair of `biscuitJoints` (two fault-free face slots of ONE size on two parts' opposed faces,
+    mouths coinciding within `TOUCH`; never paired with a miter slot), which joins its two parts in `partners` and does nothing else.
+    Its KEPT faults are `slot-fault`s naming a biscuit slot, after the miter slot faults and before the kerf faults. The joint list is
+    built when `anySlot || anyFaceSlot` (`designCheck.ts`; `anySlot` alone never reached a face-only carcase, and it still gates the
+    spline readers alone), so a document with no slot of either kind passes `partners` and `joint` exactly as before.
     **A part with a BUILT DOVETAIL is measured on its real bodies too** (dovetails spec §5.3, the user's ruling 2026-10-27, inv 62):
     `realBodied` = `isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0`, so a dovetailed corner's two
     interpenetrating boxes never read as overlap (its bodies partition the corner). Its contacts (`contactRegions`' last step,
@@ -410,7 +417,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     joint (inv 69: matched fault-free key kerfs on two parts' coinciding miter faces, `keyJoints`; one pair is a joint) is the FIFTH
     kind**, pushed both ways with the same rule; **a biscuit joint (inv 68: matched fault-free biscuit slots of ONE size on two parts'
     coinciding miter faces, `biscuitJoints`, never a spline joint; one pair is a joint) is the SIXTH kind**, pushed both ways with the
-    same rule; `partners` and `joint` are built when there is a built round tenon, a dowel pair, a mortise joint, a spline joint, a
+    same rule, and so is a FACE biscuit pair (inv 70: two face slots of ONE size on two parts' opposed stock faces, mouths coinciding
+    within `TOUCH`, a separate `biscuitJoints` entry of `kind: 'face'`; never paired with a miter slot; one pair is a joint), only
+    toward the floor, any part, no coverage threshold; `partners` and `joint` are built when there is a built round tenon, a dowel pair, a mortise joint, a spline joint, a
     biscuit joint or a key joint. `without` is excluded as
     for every clause. (d) is a full alternative to (a)–(c), for ANY part, leaning or not, with no coverage threshold (that belongs to
     the contact clauses), and it is asked BEFORE the leaning rule in `isHeld`, so **a leaning part is held by a joint too** (its own
@@ -472,6 +481,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     name only when present), exact (`miterKeyValues`): `sameMiterKey`; the cut list keys by `keyRowSignature` (the multiset, ids
     ignored, appended to `rowKey` only when the part has one); `sameShared` in order with ids; canonical lists (`withMiterKeys`). The
     planner compares two planned kerf lists at 1e-9 (planned values, inv 61's rule).
+    Face biscuit slots (schema 43, inv 70) have `BISCUIT_SLOT_FIELDS` (`biscuitSlots.ts`, `satisfies`: every field but `id`), exact
+    (`biscuitSlotValues`, `-0` told apart): `sameBiscuitSlot`; the cut list's ROW key appends `biscuitSlots:` (the multiset over every
+    field, ids ignored, only when the part has one), while a part LINE groups by every field but `station` plus the kept faults and
+    prints every centre (ruling BB-R21: nothing machined is merged, inv 18); `sameShared` in order with ids; canonical lists
+    (`withBiscuitSlots`, size-independent, BB-R3). The planner compares planned face slots at 1e-9 (`agreeFace`).
 41. **Joinery has one converter (`pocketFor`), never adopts, and is blamed only for what it
     caused.** `pocketFor` is tested against the box in every pose, stores via
     `storedAsShape`. Problems compare by `kind` + `parts`, never message text. Every
@@ -542,6 +556,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `miterKeys` (a faulted one counts), one sentence per caller (`KEY_REFUSAL`: `Add joinery can't join a part with a keyed miter yet:
     <name>.`, `Repair …`, `Refine can't keep joints with a part with a keyed miter yet: <name>.`); Repair's chain and a joined Refine
     call it after `splineRefusal`. The same reason: a kerf is not a cut.
+    **A part with a FACE biscuit slot is refused the same way (butt biscuits spec §9, inv 70), by the decider's SIXTH step**
+    (`compoundRefusal` is now the seventh): `faceSlotRefusal(entry, flat)` after `keyRefusal` — the first part in flat order carrying
+    `biscuitSlots` (a faulted one counts), one sentence per caller (`biscuitText.ts` `FACE_SLOT_REFUSAL`: `Add joinery can't join a
+    part with biscuit slots yet: <name>.`, `Repair …`, `Refine can't keep joints with a part with biscuit slots yet: <name>.`); Repair's
+    chain and a joined Refine call it after `keyRefusal`.
 42. **A group move rounds the GROUP's min corner once and adds one delta
     (`moveGroupTo` → `translateBoards`); one selected part keeps the separate single-part
     path.** Do not unify them; do not round inside `translateBoards`. `selectionPatch` is
@@ -724,7 +743,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     writes a Shape's slots ONCE through `writeBackParts`, refusing when its users would want different slots or the write would split
     the link. **`miterKeys` is SHARED the same way** (keyed miters spec §3, inv 69): `copyMiterKey`, never stored empty, `[]` or
     `undefined` a removal, `sameShared` by `sameMiterKey`, `resolveBoard` copies it (a skip line when absent), never on a shape-mate's
-    patch; Key the miters writes a Shape's kerfs once.
+    patch; Key the miters writes a Shape's kerfs once. **`biscuitSlots` is SHARED the same way** (butt biscuits spec §3.1, inv 70; in
+    `LINK_FIELDS`, excluded from `_sharedPrimitives`): `copyBiscuitSlot`, never stored empty, `[]` or `undefined` a removal (`sharedPatch`),
+    `sameShared` by `sameBiscuitSlot` in order with ids, `resolveBoard` copies it (a skip line when absent; a mirrored user through
+    `mirrorFeatures`), `groupSignature` carries its values in stored (canonical) order, never on a shape-mate's patch (the store strips
+    it beside the other feature lists); Biscuit the joints writes a Shape's slots once through `writeBackParts`, refusing when its users
+    would want different slots or the write would split the link.
 46. **The tree has ONE composition (`placeBoard`/`placeInstance`), ONE walk
     (`worldParts`), and every edit is written back through `treeEdit.ts`**, changed fields
     only, a moved position lowered as a delta. Path names come only from `flatDocument`.
@@ -1507,6 +1531,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (a pair moved apart and back counts again, never with its type gone). With NO marked type, `hardwareTotals` never builds the flat document or runs the matcher (a biscuit-free project is the same
       path as before). It is the one hardware that is RECOGNISED rather than linked, and nothing is guessed: the size is DECLARED on both
       slots by the user's action and read back, never inferred from their numbers. **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**
+      **Both kinds count** (butt biscuits spec §7, schema 43, inv 70): the `Biscuit joints` line counts the size's pairs in
+      `biscuitJoints`, MITER and FACE (one biscuit per joined pair of either kind, one line per type, every copy and hidden parts
+      included), and `hardwareUsedBy` counts a use while any biscuit slot of the size is stored, a miter biscuit slot or a FACE slot
+      (`biscuitSlots`), joined or not, on a project part, a definition's part or a Shape. The gate is unchanged: no marked type, no
+      matcher run. The PROHIBITION above binds both kinds as written.
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest). Never `orient` either otherwise.**
     The carry (`featureCarry.ts` `carryFromOriginal`, by FLAT NAME, onto the returned part in the ORIGINAL part's frame; refine-features spec
@@ -1597,12 +1626,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     NOT gain them, because the re-join refuses any document holding one. `turnCandidates` and role linking skip such a part
     (`keepsExactly`). Kept parts never pass through the design or the converter, so neither key is ever rebuilt field by field.
     **A part with a MITER SLOT (schema 39, inv 68) is KEPT exactly, and its ASSEMBLY whole, the same route:** `keptWhole(b)` =
-    `cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b)`, read only at the same
+    `cornerJointed(b) || hasHeads(b) || hasRectTenons(b) || hasMortises(b) || hasMiterSlots(b) || hasMiterKeys(b) || hasBiscuitSlots(b)`, read only at the same
     keep sites. The words: `keptWhy` `splined miters`, `whyKept` `has splined miters`, `keptNote`'s header `have splined miters`,
     `definitionKind` kind `splined miters`. A joined Refine refuses such a part up front (`splineRefusal`, inv 41). So no slot reaches
     the model. **A part with a MITER KEY kerf (schema 41, inv 69) is kept the same way** (`hasMiterKeys` in `keptWhole`; the words
     `keyed miters`, `has keyed miters`, `have keyed miters`; a joined Refine refuses it up front, `keyRefusal`). So no kerf reaches the
-    model.
+    model. **A part with a FACE biscuit slot (schema 43, inv 70) is kept the same way** (`hasBiscuitSlots` in `keptWhole`; the kind
+    word `biscuited joints` at `keptWhy`, `whyKept`, `definitionKind` and the `keptNote` header, `kindHasFaceBiscuits`, so a
+    face-slot-free header is unchanged; a joined Refine refuses it up front, `faceSlotRefusal`). `cornerJointed` does not read it.
 57. **A lean is placement, and `lean.ts` is its ONE home** (splayed legs chunk 1, schema 22; spec
     `2026-10-24-sloyd-splayed-legs-design.md` §3–§8 and its *Amended (build)* block). `Board.lean` (`{ x, z, face, square? }`, a SHARED
     field, `LINK_FIELDS.lean = 'shared'`, so a Shape carries it too) stores two SLOPES — the foot's travel per inch of drop along X
@@ -2197,6 +2228,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     it on its OTHER end too (C15: an end move would leave the slots behind, as mortises); a slot reaching a finger zone faults `meets`.
     **Miter keys (inv 69):** likewise, `featureOf` returns `'miter keys'` for a keyed part (after slots); a kerf reaching a finger zone
     faults `meets`.
+    **Face biscuit slots (inv 70; butt biscuits C10, BB-R22–R24):** NOT a per-part refusal (a carcase side biscuited on its broad face
+    can still be box jointed). The planner refuses an END that carries a face slot ON its face or SET OUT FROM it (`face`, `along` or
+    `inset` measured from that end: `biscuitSlots.ts` `faceSlotsAtEnd` / `faceSlotEndKind`), through `cornerPlan.ts`'s optional
+    `JointKind.endRefusal(b, d, end, name)` hook (step 4, per end, on the original part; step 4b also reads every J face `moveJ` moves,
+    as an end of the J dimension), worded by the ONE `biscuitText.ts` `faceSlotEndRefusal(joint)`. Then every face slot is confirmed on
+    the TRIAL parts before `edit()` (`biscuitSlotFaults.ts` `faceSlotJointRefusal`, after `planCorners`): an ADDED fault refuses, an
+    added `meets` with `faceSlotCutByJoint` (`The box joints would cut into <part>'s biscuit slot in the <face> — move or remove the
+    slot first.`). The store's `slotRefusal` is NOT on this path, so the trial-part check is the backstop.
 62. **A dovetail is a STORED parametric feature of a part's end (schema 26; half-blind's `lap`, schema 27; lipped fronts' `lip` and `lipEdges`, schema 34; uneven corners' `plainMin` and `plainMax`, schema 35), and `dovetails.ts` is its ONE fault decider, ONE
     view-curve source and ONE planner; the ONE layout is `dovetailLayout` in the leaf `dovetailModel.ts`, laid over the ONE J span `dovetailSpan`** (dovetails chunk 2,
     through dovetails; spec `2026-10-27-sloyd-dovetails-design.md` and its *Amended (build)* block; half-blind dovetails, chunk 3, spec
@@ -2676,7 +2715,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     reaches the dovetails at …`).
     **Miter slots (inv 68):** `featureOf` refuses Dovetail the corners on a slotted part (`'miter slots'`, C15, inv 61's reason); a
     slot reaching a dovetail zone faults `meets`. **Miter keys (inv 69):** likewise (`'miter keys'`); a kerf reaching a dovetail zone
-    faults `meets`.
+    faults `meets`. **Face biscuit slots (inv 70):** inv 61's face-slot END rule word for word (`endRefusal` with
+    `faceSlotEndRefusal('dovetails')`, the lipped front's moved J faces included), and the trial-part check (`faceSlotJointRefusal`,
+    after `dovetailPlan`'s own dovetail fault check, before `edit()`).
 63. **`weight.ts` is the ONE place weight is computed** (weight, schema 28 for the density; spec `2026-10-28-sloyd-weight-design.md`).
     A part's weight is the wood the MODEL keeps: the volume of `boardBodies` (read through `partGeometry`; a box body by its spans,
     any other by `bodyVolume`), memoised on the cached `PartGeometry` object (keyed by `geometryKey`, inv 15/50 — never a
@@ -2806,6 +2847,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **Miter slots (inv 68):** a SPANNING part with a slot refuses the whole stretch likewise (`stretchPart`, after mortises: `<Part>
     has splined miters, so it can't be stretched — move the line off it.`); a part moving wholly moves as a placement.
     **Miter keys (inv 69):** likewise (`keyedAcross`: `<Part> has keyed miters, so it can't be stretched — move the line off it.`).
+    **Face biscuit slots (inv 70):** likewise (`biscuitSlotsAcross`: `<Part> has biscuit slots, so it can't be stretched — move the line
+    off it.`); a part wholly on one side moves with its slots as a placement.
 65. **A placed dimension stores WHAT it measures, never its value: two anchors and a world axis (schema 33; fu 253; spec
     `2026-10-31-sloyd-placed-dimensions-design.md`).** `SloydDocument.dimensions: PlacedDimension[]` (`{ id, a, b, axis }`; always present,
     `[]` when none), each anchor exactly one of `{ part, frac }`, `{ part, local }`, `{ at }` (`types.ts`).
@@ -3530,7 +3573,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       whose `biscuit` is unknown or that is also `through`, drops a `material` from a biscuit slot only, and KEEPS a slot too short for its
       biscuit, faulted `size`. A slot-free OR biscuit-free project is byte for byte as before: no `biscuit` key on a slot or a hardware
       type, never `undefined`.
-    - **Two lenses, ONE reader.** `biscuitLens(b, s, kind)` (`miterSlots.ts`) is the ONE reader of a biscuit slot's curved shape, part-local, over
+    - **Two lenses, ONE reader.** `biscuitLens(b, s, kind)` (`miterSlots.ts`) is the ONE reader of a biscuit slot's curved shape (since
+      butt biscuits, inv 70, a thin miter entry point over the ONE face-frame lens core `lensOn(f, mouth, long, depth, kind)`, which
+      `faceBiscuitLens` shares; the hull, planes, void and lines are `lensHullOf`, `lensPlanesOf`, `lensVoidOf`, `lensLines`; the miter
+      readers are pinned bit for bit, `miterSlots.lensIdentity.test.ts`), part-local, over
       ONE angular sampling (`BISCUIT_ARC_STEP`, the `curves.ts` chord rule at the blade's radius; the count rounded up to even so a sample
       falls on the middle). The **JUDGED** lens is circumscribed (the chord plus the intersections of the samples' tangents): it CONTAINS the true
       lens, so every test on it is CONSERVATIVE. Every fault test reads it, this slot's own (`miterSlotFaults`) and every other decider's
@@ -3548,7 +3594,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **The joint.** `isSplinePair`'s condition 0 requires EQUAL `biscuit` fields (both absent, or the same size) on top of "both through or neither".
       `splineJoints` returns only pairs WITHOUT `biscuit` (so every spline reader, the Splines block, `splineFills`, `throughSplineHalves`, is
       unchanged by construction); **`biscuitJoints` is THE recogniser of the BISCUIT JOINT**, the same structure and matching order from one
-      matcher with a filter (`BiscuitJoint { a, b, pairs: { sa, sb, size }[] }`). It holds either part toward the floor (inv 39 (d)'s `partners`)
+      matcher with a filter (`BiscuitJoint { a, b, pairs: { sa, sb, size }[] }`; since butt biscuits each pair also carries `kind:
+      'miter' | 'face'`, and face pairs follow every miter joint as separate entries, inv 70, BB-R11–R12). It holds either part toward the floor (inv 39 (d)'s `partners`)
       and joins inv 38's list of exceptions to "holes are ignored" beside the spline slot. Never granted by proximity. **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.** Weight is
       UNCHANGED (inv 63: a biscuit slot's wood is not subtracted and the biscuit is not added; hardware has no weight, fu 522).
     - **`biscuits.ts` `biscuitPlan` is the ONE planner of Biscuit the miters** (spec §8; the spline planner's steps 1–3 and 5–8 FACTORED, never
@@ -3614,7 +3661,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       angle cut's removed side); `breaks-out` (any of the six vertices outside the stock box, or on any angle cut's removed side, the end's
       own miter INCLUDED); `meets` (the hull meets a bore piece's `boreHull`, a mortise piece's hull, a miter slot's hull or another
       kerf's, touching included; or the prism's box touches a rectangular cut region, a dovetail or finger zone, a round or rect tenon's
-      zone, a curve or profile (`featureMeetsBox`) or a band (`bandsMeet`, the slot decider's rule)). **Every plane is tested at
+      zone, a curve or profile (`featureMeetsBox`) or a band (`bandsMeetSide`, the slot decider's rule; since butt biscuits all three slot deciders compose `meets` through ONE
+      `miterSlotFaults.ts` `slotMeets`)). **Every plane is tested at
       `HOLE_EPS`. There is NO zero-skin rule for a kerf (C11):** a kerf is sawn in from the outside, so P lies ON two box faces (the outside
       face and the length end face, since `depthAt` is 0 at the long point) and S ON the outside face by construction — that is the kerf's
       own shape, not an exemption from a slot rule — and the slot decider's zero-skin clauses (`floorBreaksBox`) are never called; plain
@@ -3689,3 +3737,98 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       as HTML notes (inv 19); `materialUses` counts kerf materials (inv 49). Hardware, labels and placed dimensions are unchanged; Generate
       never authors a kerf and its schema is byte for byte the same (fu 322).
     - Residue: follow-ups 801–813 (copy review 801).
+
+70. **A face biscuit slot is a STORED feature on one of a part's six stock faces (schema 43: `Board.biscuitSlots?`); `biscuitSlots.ts` is
+    its ONE home (the field table, the canonical order, the mirrors, `stockFace` the ONE face frame, the prism, the place), `biscuitSlotFaults.ts`
+    `biscuitSlotFaults` its ONE fault decider (CONSERVATIVE, every judged vertex a floor vertex), `miterSlots.ts` `lensOn` the ONE lens core
+    under `biscuitLens` (miter) and `faceBiscuitLens` (face), `splines.ts` `biscuitJoints` still THE recogniser (miter and face pairs), and
+    `biscuits.ts` `buttBiscuitPlan` the ONE planner of Biscuit the joints** (fu 832; spec `2026-11-06-sloyd-butt-biscuits-design.md` and
+    its *Amended (build)* block BB-R1–R29, approved by the user 2026-11-06). Inv 68's biscuit slot, generalised over a face frame and not
+    copied: the lens, the joint's rule, the count and the planner's steps are the miter round's. **A face-slot-free project is byte for
+    byte as before: no `biscuitSlots` key on any part or Shape — never `[]`, never `undefined` — and every reader takes its old path**
+    (every new term gated on `hasBiscuitSlots`; `drawingIdentity`, `leanFreeChecks`, `holesSquare.snapshot.json`, the fault snapshots,
+    the cut-list identity pins and every `biscuits*` test from the miter round unchanged; the miter lens readers pinned bit for bit,
+    `miterSlots.lensIdentity.test.ts`). **Every reader is correct or refuses**, before any mutation. **Support is never granted by
+    proximity.** **PROHIBITION: never pair a face slot with a miter slot or with a slot of another size, and never widen a fault rule to let a face slot pass.**
+    - **The stored slot** (`BiscuitSlot`, fields in this order: `id`, `face`, `from`, `along`, `alongFrom`, `station`, `long`,
+      `acrossFrom`, `inset`, `short`, `depth`, `biscuit`). `face` is the dimension the mouth's face is square to (`length` an END, `width`
+      an EDGE, `thickness` a BROAD face), `from` which of its two faces; `along` the chord's direction (never `face`), `station` from the
+      `alongFrom` side to the mouth's near end; `inset` from the `acrossFrom` side of the third dimension (`acrossDim`) to the mouth's
+      near side; `long`, `short`, `depth` the stopped miter biscuit slot's numbers, stored in inches in every project (C2); `biscuit`
+      REQUIRED. No `through`, no `material`. Hole-like, never in the bodies (inv 48). `BISCUIT_SLOT_FIELDS` (every field but `id`,
+      `satisfies`; inv 40), `biscuitSlotValues` / `sameBiscuitSlot` / `copyBiscuitSlot` (built in the declared order).
+    - **ONE canonical order, SIZE-INDEPENDENT** (BB-R3): `face` rank, `from`, `along` rank, `alongFrom`, `station`, then the remaining
+      fields in declared order, stable. **Write a list ONLY through `withBiscuitSlots`**, which keeps the slot OBJECTS (BB-R4) and REMOVES
+      the key on an empty list; the loader, the planner, Remove and `mirrorBiscuitSlots` all do. **Mirrors are flag flips** (inv 44;
+      `mirrorBiscuitSlot(s)`, `lowerBiscuitSlots` the write-back's exact inverse; `chiralPart` tests): along `d`, `from` flips when
+      `face === d`, `alongFrom` when `along === d`, `acrossFrom` when the third dimension is `d`; a mirror never flips `biscuit`.
+    - **The face frame** (`stockFace(b, face, from, along)`, a `SlotFace`): `u` the unit axis of `along`, `v` of the third dimension,
+      `n` the INWARD normal (`+` on a `min` face, `−` on a `max` face), `o` the face's corner at `along` 0 and third 0, `U`, `V` the
+      part's extents; every component an exact 0 or ±1, built from literals (no `-0`), possibly left-handed (the lens core reads only
+      `u` and `n`). The mouth is `mouthOn(f, a0, long, b0, short)` (the ONE stopped-mouth builder, shared with `slotPrism`), `a0`/`b0`
+      from the stored side flags; the floor the mouth moved `depth` along `n` (`faceSlotPrism`).
+    - **ONE lens core** (`lensOn(f, mouth, long, depth, kind)`, inv 68's lens body moved verbatim): `biscuitLens` (miter) is a thin
+      entry point over `slotFace` and the stopped run, `faceBiscuitLens` over `stockFace`; the hull, planes, void and lines likewise
+      (`lensHullOf`, `lensPlanesOf`, `lensVoidOf`, `lensLines`; `faceSlotHull`, `faceSlotPlanes`, `faceSlotVoid`, `faceSlotLines`).
+      The JUDGED (circumscribed) lens is read by every fault test, the DRAWN (inscribed) lens by everything drawn or cut away: the
+      same judged/drawn rule as inv 68's, binding a face slot read through `faceBiscuitLens` over the shared `lensOn` (inv 68's
+      PROHIBITION is unchanged and names the miter reader).
+    - **The faults** (`biscuitSlotFaults(b, s, bandTypes?)`, in order `size`, `off-face`, `breaks-out`, `meets`; every plane at
+      `HOLE_EPS`; every term imported from `miterSlotFaults.ts`, none copied): `size` the miter biscuit slot's clauses exactly
+      (`finiteSlot`, `biscuitMisfits`: the biscuit's fit and the minor arc); `off-face` the mouth inside the face rectangle `[0, U] × [0, V]`
+      only (BB-R6); `breaks-out` every judged-lens vertex inside the stock box and on no angle cut's removed side, and **EVERY vertex is a
+      FLOOR vertex** for `floorBreaksBox` (BI-R5, chord ends included). **The ENTRY face is the slot's MOUTH PLANE** (BB-R5,
+      `floorBreaksBox`'s `entry`, passed only by the face decider): on the entry face's dimension only the FAR face counts as zero skin;
+      every vertex is still tested for leaving the box on all three dimensions, for zero skin on the two in-plane dimensions and at the
+      far face. A plain face has no own miter, so no own-miter exemption is reachable. *(BB-R5, an inv 68 PROHIBITION question, APPROVED by
+      the user 2026-11-06: the reading is that the mouth plane is where the slot's wood begins, as a miter face is, not an exempted
+      vertex.)* **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.** (BB-R28) `meets` through `slotMeets`, the ONE composition of what a slot meets (bores, mortise pieces, miter slots, kerfs, other
+      face slots, rectangular cut regions, dovetail, finger and tenon zones, curves, profiles, bands through `bandsMeetSide` with `own`
+      the slot's own end or edge, `null` on a broad face), self-excluded by id. **Miter slots, kerfs and face slots see each other both
+      ways** (`slotMeets` serves `miterSlotFaults`, `miterKeyFaults` and `biscuitSlotFaults`), which is sound because miter and face slot
+      ids share ONE scope per part (inv 33). **No existing rule is widened.** `biscuitSlotInStock` decides how a slot is drawn.
+    - **Authoring refuses ANY fault; a fault a later edit causes is KEPT and noted.** The store's `slotRefusal` refuses an edit that ADDS
+      a face slot fault (`addedBiscuitSlotFaults`, gated on `hasBiscuitSlots(after)`, after the miter slots and before the kerfs) with
+      `biscuitSlotFaultSentence`'s face words; a resize keeps the numbers. The checks report one `slot-fault` per face slot and fault kind
+      (`faceSlotCheckNote`, `k of n` on a many-slot face, fu 779). A faulted slot draws clipped to the stock and joins nothing.
+    - **The joint** (`biscuitJoints(flat)`): the miter pairs exactly as before, in the same order, with `kind: 'miter'`; then, only when
+      some part has `biscuitSlots`, FACE pairs as separate `BiscuitJoint` entries (BB-R12): two fault-free face slots on two different
+      parts, the SAME `biscuit`, opposed world normals, mouths whose four world corners coincide both ways within `TOUCH` (the miter
+      matcher's `covered`, one `matchSlots` with separate slot lists, so a pair never mixes kinds), first match wins, each slot once.
+      `BiscuitPair = { kind: 'miter' | 'face'; sa; sb; size }`, `sa`/`sb` slot IDS (BB-R11). It holds either part toward the floor
+      (inv 39 (d)) and joins inv 38's exceptions; weight unchanged (inv 63).
+    - **The count** (inv 55): `hardwareTotals`' `Biscuit joints` line counts the size's pairs of BOTH kinds; `hardwareUsedBy` counts a
+      use while any biscuit slot of the size is stored, either kind. Nothing stores a count.
+    - **Biscuit the joints** (`buttJoints`, `buttBiscuitPlan`, `applyButtBiscuits`; the store's `biscuitButts`;
+      `panels/BiscuitJoints.tsx`, below Biscuit the miters): **ONE planner, every whole-action refusal before `edit()` (a leaning part,
+      the link, definition and mirror rules), every per-joint condition SKIPPED and named (the user, 2026-11-06), ONE undo entry, the
+      output ASSERTED against `biscuitJoints` (every planned joint a face pair, one pair per slot, by id set).** The miter planners'
+      `finishSlotPlan` assertion counts MITER pairs only (`kind` `'miter'` or none), so a face entry never stands in for a corner (BB-R29). Joints from
+      `faceContacts` among the selected parts: end ↔ broad face and end ↔ edge (A's whole end in the contact, within `TOUCH`), edge ↔
+      edge and edge ↔ broad face (over the overlap; not offered when EITHER part is `THIN_PANEL`, 1/2", or thinner, by role as the
+      joinery's `sites.ts`, BB-R25; the end classes are ungated, so an inset back's ends are still offered; approved as is by the user 2026-11-06); end ↔ end
+      and face ↔ face never. Skips read the CONTACT RECTANGLE, one wall deep (C8): already biscuited, shaped, joined, an edging on the
+      face; then too thin (a part's extent along the normal under depth plus a wall, or the contact's SHORT side under the slot's
+      width plus two walls, BB-R26), too narrow (the run between the stops under the chord), in the way, too short for a typed count; then a PLANNED decider fault (BB-R17). Numbers in closed
+      form: `short` 4 mm centred EXACTLY across; Auto size the largest that fits EACH joint (C3); stops the miter planner's (`cutStops`
+      with band strips as extra regions, C9; `autoStopNeed` over the judged lens; `Side.plain` exempts no miter); Auto count
+      `round(avail / spacing)` over the span between the stops (BB-R18), 6" (150 mm) end joints, 8" (200 mm) edge joints, 1 to 24,
+      reduced while the planned gap is under 1/4" (6 mm); stations rounded in part `a`'s stored frame, B written from the same world
+      mouth (`worldFaceSlot0`, coincident to 1e-9, BB-R19). The marked type `#<size> biscuits` per size used is made in the SAME `edit()`
+      through `uniqueName` (BB-R14). Words: `biscuitText.ts`.
+    - **Every other reader:** load (`validateBiscuitSlots`: DROPPED when malformed — not an object, an unknown dimension or side,
+      `along === face`, a non-finite or negative `station`/`inset`, a non-positive `long`/`short`/`depth`, a missing or unknown `biscuit`,
+      an extra `through` or `material`; a misfit KEPT, faulted `size`; ids in ONE scope with the part's `miterSlots`, inv 33); versioning
+      42→43 (`docs/versioning.md`); links SHARED, never on a shape-mate's patch (inv 45); write-back, a key present as `undefined` REMOVES
+      it (inv 46); every copy site (Duplicate with fresh ids, Group, Ungroup, Make Unique, `copyDefinition`, `resolveBoard`). Lines (inv
+      16): the mouth's rectangle and the drawn arc on each v-wall, no floor lines, through `biscuitSlotDrawingSegments` (tag `biscuit`,
+      one Plans key row per size across kinds); section caps subtract `faceSlotVoid` (`capGeometryKey` appends `biscuitSlotSignature`);
+      snaps the mouth corners and centre; the diagram's HTML note (BB-R9). The cut list: one line per group, `station` out of the key and
+      every centre printed (BB-R21), the row key exact. Properties: a read-only `Biscuit slots` list with Remove (`faceBiscuitNote`,
+      `faceSlotPlace`, BB-R20). Joinery, Repair and a joined Refine refuse (`faceSlotRefusal`, inv 41); Refine keeps the part whole
+      (`keptWhole`, `biscuited joints`, inv 56); Stretch refuses a spanning part (`biscuitSlotsAcross`, inv 64); dovetails and box joints
+      refuse a slot ON or SET OUT FROM the jointed end (`faceSlotsAtEnd`, face, `along` or `inset` measured from it, BB-R22; the
+      `JointKind.endRefusal` hook, BB-R23), and confirm every face slot on the TRIAL parts before `edit()` (`faceSlotJointRefusal`,
+      BB-R24; invs 61, 62). The `from` clause means a planned carcase side (its slots set out from `acrossFrom: 'min'`) refuses a
+      dovetail or box joint at its BOTTOM end: C10 holds at one end only until `resizeEnd` rebases face slots (BB-R27, fu 857). Weight unchanged; Generate never authors one and its schema is byte for byte the same (fu 322).
+    - Residue: follow-ups 847–858 (847 the copy review).

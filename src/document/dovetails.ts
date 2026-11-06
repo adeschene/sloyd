@@ -1,4 +1,6 @@
 import type { Board, CurveSegment, Cut, CutFrom, Dimension, Dovetail, Region, SloydDocument } from './types';
+import { faceSlotEndRefusal } from './biscuitText';
+import { faceSlotJointRefusal } from './biscuitSlotFaults';
 import type { CurveSpan, ViewCurve } from './curves';
 import { slabOn, type JointZone } from './jointClear';
 import type { Units } from '../units/length';
@@ -725,6 +727,9 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
   return {
     copy: DOVETAIL_COPY,
     featureOf,
+    // Butt biscuits spec §12 C10: a face slot refuses only at the end it lies on or is set out from; a slot set out wholly from
+    // the other end keeps its world place through the end move, so a carcase side biscuited on its broad face can be jointed.
+    endRefusal: faceSlotEndRefusal('dovetails'),
     jointedDims: (b) => dovetailsOf(b).map((x) => x.dim),
     /** The existing dovetail at this end goes (a re-plan re-lays it in place); a part left with none has no key. */
     removeAt(b, d, end) {
@@ -915,6 +920,9 @@ export function dovetailPlan(doc: SloydDocument, ids: readonly string[], opts: D
     const old = new Set(dovetailsOf(byId.get(id)!).map((d) => d.id));
     if (dovetailsOf(after).some((d) => !old.has(d.id) && dovetailFaults(after, d).length > 0)) return dovetailTooShort(nameOf(id));
   }
+  // Fix round 1 ruling (butt biscuits C10): a face slot the planned joint cuts into, or any other face slot fault it ADDS, refuses.
+  const faceSlotHit = faceSlotJointRefusal(byId, planned.parts, doc.bandTypes, nameOf, 'dovetails');
+  if (faceSlotHit) return faceSlotHit;
   const corners = planned.corners.map(({ a, b, plan }) => ({
     a, b, tails: plan.tails === 0 ? a : b, N: plan.N, s: plan.s, lap: plan.lap, lip: plan.lip,
   }));

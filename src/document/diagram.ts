@@ -23,7 +23,9 @@ import { bandLine, coreNote } from './bandText';
 import { biscuitPlace, miterSlotsOf, slotMiter } from './miterSlots';
 import { miterSlotLine } from './splineText';
 import { isBiscuitSlot } from './biscuitModel';
-import { biscuitSlotNote } from './biscuitText';
+import { biscuitSlotNote, faceBiscuitNote } from './biscuitText';
+import { biscuitSlotsOf, faceSlotPlace } from './biscuitSlots';
+import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { miterSlotFaults } from './miterSlotFaults';
 import { miterKeysOf } from './miterKeys';
 import { miterKeyLine } from './keyText';
@@ -764,6 +766,13 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
     // A BISCUIT slot's note names its size (biscuits spec §9, Ruling R3: `biscuitText.ts`' words); every other slot's is unchanged.
     const text = isBiscuitSlot(sl) ? biscuitSlotNote(sl.biscuit!, sl.end, miterSlotFaults(stored, sl, bandTypes), biscuitPlace(stored, sl), u) : miterSlotLine(stored, sl, u, bandTypes);
     (view.slotNotes ??= []).push({ key: sl.id, text });
+  }
+  // FACE biscuit slots (butt biscuits spec §8.4, §9; inv 19): a note each, in stored order, on the view of the slot's own face when
+  // that face is drawn here, else the first view; a slot opens no view of its own. `faceBiscuitNote` is the HTML note under the
+  // figure (never a measured label). A part with none adds nothing.
+  for (const sl of biscuitSlotsOf(stored)) {
+    const view = out.find((v) => v.face === sl.face && v.from === sl.from) ?? out[0]!;
+    (view.slotNotes ??= []).push({ key: sl.id, text: faceBiscuitNote(sl, faceSlotPlace(stored, sl), biscuitSlotFaults(stored, sl, bandTypes), u) });
   }
   // Miter key kerfs (keyed miters spec §5): a note each, in stored order, on the view a slot's note would take (the first that draws
   // the kerf's miter, else the first); a kerf opens no view of its own.

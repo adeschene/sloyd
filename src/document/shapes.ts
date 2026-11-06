@@ -12,6 +12,7 @@ import { copyRectTenon, hasRectTenons } from './rectTenons';
 import { copyMortise, hasMortises } from './mortises';
 import { copyMiterSlot, hasMiterSlots } from './miterSlots';
 import { copyMiterKey, hasMiterKeys } from './miterKeys';
+import { copyBiscuitSlot, hasBiscuitSlots } from './biscuitSlots';
 import { mirrorFeatures } from './frames';
 import type { SharedField } from './links';
 
@@ -48,7 +49,8 @@ export function resolveBoard(shapes: ReadonlyMap<string, Shape>, b: StoredBoard)
     if (k === 'mortises' && !hasMortises(s)) continue;
     if (k === 'miterSlots' && !hasMiterSlots(s)) continue;
     if (k === 'miterKeys' && !hasMiterKeys(s)) continue;
-    shared[k] = k === 'cuts' ? s.cuts.map((c) => ({ ...c })) : k === 'angleCuts' ? s.angleCuts.map(copyAngleCut) : k === 'holes' ? s.holes.map(copyHoleRow) : k === 'curves' ? s.curves.map(copyCurve) : k === 'profiles' ? s.profiles.map(copyProfile) : k === 'bands' ? s.bands.map(copyBand) : k === 'hardware' ? s.hardware.map(copyHardwareUse) : k === 'lean' ? { ...s.lean! } : k === 'tenons' ? s.tenons!.map(copyTenon) : k === 'dovetails' ? s.dovetails!.map(copyDovetail) : k === 'rectTenons' ? s.rectTenons!.map(copyRectTenon) : k === 'mortises' ? s.mortises!.map(copyMortise) : k === 'miterSlots' ? s.miterSlots!.map(copyMiterSlot) : k === 'miterKeys' ? s.miterKeys!.map(copyMiterKey) : s[k];
+    if (k === 'biscuitSlots' && !hasBiscuitSlots(s)) continue;
+    shared[k] = k === 'cuts' ? s.cuts.map((c) => ({ ...c })) : k === 'angleCuts' ? s.angleCuts.map(copyAngleCut) : k === 'holes' ? s.holes.map(copyHoleRow) : k === 'curves' ? s.curves.map(copyCurve) : k === 'profiles' ? s.profiles.map(copyProfile) : k === 'bands' ? s.bands.map(copyBand) : k === 'hardware' ? s.hardware.map(copyHardwareUse) : k === 'lean' ? { ...s.lean! } : k === 'tenons' ? s.tenons!.map(copyTenon) : k === 'dovetails' ? s.dovetails!.map(copyDovetail) : k === 'rectTenons' ? s.rectTenons!.map(copyRectTenon) : k === 'mortises' ? s.mortises!.map(copyMortise) : k === 'miterSlots' ? s.miterSlots!.map(copyMiterSlot) : k === 'miterKeys' ? s.miterKeys!.map(copyMiterKey) : k === 'biscuitSlots' ? s.biscuitSlots!.map(copyBiscuitSlot) : s[k];
   }
   const { shape, mirrored, ...own } = b;
   const base: Board = { ...own, ...(shared as Pick<Board, SharedField>), shape };

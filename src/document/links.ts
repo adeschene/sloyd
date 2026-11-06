@@ -8,6 +8,7 @@ import { copyRectTenon, hasRectTenons, sameRectTenon } from './rectTenons';
 import { copyMortise, hasMortises, sameMortise } from './mortises';
 import { copyMiterSlot, hasMiterSlots, sameMiterSlot } from './miterSlots';
 import { copyMiterKey, hasMiterKeys, sameMiterKey } from './miterKeys';
+import { copyBiscuitSlot, hasBiscuitSlots, sameBiscuitSlot } from './biscuitSlots';
 import { copyCurve, sameCurve } from './curves';
 import { copyProfile, sameProfile } from './profiles';
 import { copyBand, sameBands } from './bandModel';
@@ -24,7 +25,7 @@ export const LINK_FIELDS = {
   length: 'shared', width: 'shared', thickness: 'shared', material: 'shared',
   grain: 'shared', posture: 'shared', cuts: 'shared', angleCuts: 'shared', holes: 'shared', curves: 'shared', profiles: 'shared',
   bands: 'shared', cornerRule: 'shared', hardware: 'shared', lean: 'shared', tenons: 'shared',
-  dovetails: 'shared', rectTenons: 'shared', mortises: 'shared', miterSlots: 'shared', miterKeys: 'shared',
+  dovetails: 'shared', rectTenons: 'shared', mortises: 'shared', miterSlots: 'shared', miterKeys: 'shared', biscuitSlots: 'shared',
 } as const satisfies Record<keyof Board, 'shared' | 'own'>;
 
 export type SharedField = {
@@ -50,9 +51,9 @@ void _shapeMatchesTable;
  * round tenons spec §3.1) likewise: compared in order, ids included, by `sameTenon`; never stored empty. `dovetails` (dovetails
  * spec §3.4) exactly as `tenons`, by `sameDovetail`. `rectTenons` and `mortises` (apron tenons spec §3.1, §3.3, schema 37) likewise, by
  * `sameRectTenon` and `sameMortise`; `miterSlots` (schema 39) and `miterKeys` (keyed miters spec §3, schema 41) by `sameMiterSlot` and
- * `sameMiterKey`.
+ * `sameMiterKey`; `biscuitSlots` (butt biscuits spec §3.1, schema 43) by `sameBiscuitSlot`.
  */
-const _sharedPrimitives: Board[Exclude<SharedField, 'cuts' | 'angleCuts' | 'holes' | 'curves' | 'profiles' | 'bands' | 'hardware' | 'lean' | 'tenons' | 'dovetails' | 'rectTenons' | 'mortises' | 'miterSlots' | 'miterKeys'>] extends string | number ? true : never = true;
+const _sharedPrimitives: Board[Exclude<SharedField, 'cuts' | 'angleCuts' | 'holes' | 'curves' | 'profiles' | 'bands' | 'hardware' | 'lean' | 'tenons' | 'dovetails' | 'rectTenons' | 'mortises' | 'miterSlots' | 'miterKeys' | 'biscuitSlots'>] extends string | number ? true : never = true;
 void _sharedPrimitives;
 
 /** A board's shared fields, cuts copied (same ids, new objects) so no two
@@ -81,6 +82,8 @@ export function sharedOf(b: Board): Pick<Board, SharedField> {
     ...(hasMiterSlots(b) ? { miterSlots: b.miterSlots!.map(copyMiterSlot) } : {}),
     // Optional (keyed miters spec §3, schema 41), as miter slots.
     ...(hasMiterKeys(b) ? { miterKeys: b.miterKeys!.map(copyMiterKey) } : {}),
+    // Optional (butt biscuits spec §3.1, schema 43), as miter slots.
+    ...(hasBiscuitSlots(b) ? { biscuitSlots: b.biscuitSlots!.map(copyBiscuitSlot) } : {}),
   };
 }
 
@@ -112,6 +115,8 @@ export function sharedPatch(patch: Partial<Board>): Partial<Pick<Board, SharedFi
   else if ('miterSlots' in patch) out.miterSlots = undefined;
   if (hasMiterKeys(patch)) out.miterKeys = patch.miterKeys!.map(copyMiterKey);
   else if ('miterKeys' in patch) out.miterKeys = undefined;
+  if (hasBiscuitSlots(patch)) out.biscuitSlots = patch.biscuitSlots!.map(copyBiscuitSlot);
+  else if ('biscuitSlots' in patch) out.biscuitSlots = undefined;
   if (patch.lean) out.lean = { ...patch.lean };
   else if ('lean' in patch && patch.lean === undefined) out.lean = undefined;
   return out;
@@ -190,6 +195,11 @@ export function sameShared(a: Board, b: Board): boolean {
       const x = a.miterKeys ?? [];
       const y = b.miterKeys ?? [];
       if (x.length !== y.length || x.some((m, i) => m.id !== y[i]!.id || !sameMiterKey(m, y[i]!))) return false;
+    } else if (k === 'biscuitSlots') {
+      // As miter slots (butt biscuits spec §3.1), in stored (canonical) order.
+      const x = a.biscuitSlots ?? [];
+      const y = b.biscuitSlots ?? [];
+      if (x.length !== y.length || x.some((m, i) => m.id !== y[i]!.id || !sameBiscuitSlot(m, y[i]!))) return false;
     } else if (k === 'lean') {
       // By value, exact, `square` included (square-set legs spec §3.1); absent equals absent only (spec §3.1).
       if (a.lean === undefined || b.lean === undefined) {

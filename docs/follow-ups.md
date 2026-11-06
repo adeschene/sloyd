@@ -11,7 +11,7 @@ Ordered by what I would actually do first.
 
 Moved from `CLAUDE.md` 2026-10-31 (verbatim, plus the placed-dimensions and AI-curves rounds). The entries below are authoritative; this is the triage's open set by round.
 
-splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first); record-only 495 (494 closed 2026-11-02). Dovetails: 504, 507 and 510 (ask first), 514, 515; record-only 513 (505, 506, 508, 509 closed 2026-11-02). Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 659 (copy review owed; 664 closed 2026-11-02); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (deployed 2026-11-02, `aa83f752`): 665, 666, 667 (all feature-sized; ask first), 668 (ask first); record-only 670 (669, 671 closed 2026-11-02). Latent fixes (2026-11-02): 672 (ask first). Aprons (fu 480, deployed 2026-11-02): 676–678, 682, 696 (ask first), 688, 691, 692, 694, 697, 702, 703, 704 and 705 (ask first), 706; record-only 683–687, 689, 690, 693, 698, 701 (674, 675, 679, 680 are feature-sized; 673 closed 2026-11-02 for plumb tenoned aprons; 682 narrowed to dowelled aprons; 695, 699, 700 closed). Hand-placed tenons (fu 712, 735, deployed 2026-11-03 `c772d815`; both closed 2026-11-03): 738, 739, 740 (ask first); record-only 741–748 (737, 749 closed 2026-11-03). Haunched tenons (fu 709, chunk 2, deployed 2026-11-03 `e8ef893f`): 758, 759, 760 (all feature-sized; ask first), 756 (copy review, closed and deployed 2026-11-03 `a2871fb1`), record-only 756a; record-only 761 (mesh half, until seen), 762, 763, 764, 765 (hygiene), 766 (pre-existing). Apron tenons (fu 673, deployed 2026-11-02): 708, 719, 736 (ask first; 735 closed 2026-11-03), 723–725, 734, 726–729 (hygiene); record-only 715, 720, 730–733 (707, 710, 711, 713, 714, 717, 718, 721 (narrowed 2026-11-03), 722 are feature-sized; 709 closed 2026-11-03 for square haunches; 712 and 735 closed 2026-11-03; 716 closed). Splined miters (fu 276 chunk 1, hidden splines; branch `splined-miters`, schema 39, NOT deployed): 777 (copy review, closed 2026-11-04), 778 and 786 (ask first), 780 and 781 (record-only; ask first); record-only 782–785 (779 and 787 closed 2026-11-04) (768, 769, 771–776 are feature-sized; 680 closed 2026-11-05 for square-to-face dowels; 767 and 770 closed 2026-11-04). Through splines (fu 767, 770; branch `through-splines`, schema 40, DEPLOYED 2026-11-04; copy review 789 closed 2026-11-04): 788, 790–794 and 796 (ask first), 795, 797, 798 and 799 (record-only); 800 (hygiene; record-only). Keyed miters (fu 768; schema 41, DEPLOYED 2026-11-04 `44d2b28a`; copy review 801 and 816 closed 2026-11-04, merged `05167701`): 811 and 812 (ask first); 814 (perf; measure first); 815 (docs); 813 (hygiene; record-only) (802–810 are feature-sized). Dowelled miters (fu 680; DEPLOYED 2026-11-05 as `87be2425`, copy review fu 824 closed and deployed as `8cc50b87`): 817, 818, 819, 820, 821, 822, 823, 828 and 829 (ask first); 830 (the user's X-ray preference); 825, 826 and 827 (record-only). Biscuits (fu 769 narrowed 2026-11-05 to biscuits on miters; DEPLOYED 2026-11-05 as `13a4f3fd`, schema 42): 831 (copy review, closed and DEPLOYED 2026-11-05 as `e955dd19`); 842 and 843 (ask first); 832–840 are feature-sized; 841, 845 and 846 (record-only) (844 closed 2026-11-05 by the final review's fix wave).
+splayed legs 436 and 439 (ask first), 441 (by decision), 442, 443, 445; record-only 440, 446. Angled holes: 448 and 453 (ask first), 451, 452; record-only 455, 456, 469. Round tenons: 459, 463 and 467 (ask first); record-only 461, 462, 466. Square-set legs: record-only 472, 474. Stretchers: 479 (ask first); record-only 483. Box joints: 493 (pre-existing; ask first); record-only 495 (494 closed 2026-11-02). Dovetails: 504, 507 and 510 (ask first), 514, 515; record-only 513 (505, 506, 508, 509 closed 2026-11-02). Half-blind dovetails: 517 (ask first), 519 (left as is 2026-10-28; do not re-open unasked); record-only 521. Weight: 524 and 525 (ask first); record-only 523, 527. Part labels: 528, 529 and 531 (ask first); record-only 530, 533. Align: 534–536 and 537's gesture (ask first); record-only 538. X-ray: 539 (ask first); record-only 543. Saved views: 540–542 (ask first); record-only 544. Stretch: 550 (ask first); record-only 551–555. Glue-ups: record-only 565–567. Counterbores: 570 (exploded-iso step rims, an unapproved build ruling); record-only 574, 576 and 577 (575 closed; 576's residue is its other minors). Construction lines round 2: record-only 589 (590 closed, deployed). Selectable guides: 591 (deployed), 596 (a ruling); record-only 595. Cam-and-bolt: 606; record-only 597, 601, 604, 607, 608, 610, 611, 612. Placed dimensions (fu 253): 615–624 (ask first), 625–627 (record-only until seen), 628 (record-only; a drafting-style question for the user), 629 (ask first: a cross-part dimension turning). AI curves (fu 363): 630, 631, 633 and 634 (ask first); record-only 632, 635, 636. Joint callouts (fu 457, 502): 638 (by eye, the user's); record-only 637. Lipped fronts (fu 516, deployed 2026-11-01): 639–642 (ask first), 643 (copy review, closed 2026-11-01), 644 (by eye, the user's); record-only 645. Uneven corners (fu 485, deployed 2026-11-01): 646–652 (ask first), 653 (copy review, closed 2026-11-01), 654 (Plans half, deferred to the user's Plans refining session); record-only 655. Joints on featured parts (deployed 2026-11-01, `1fd271ac`): 657, 658, 660, 662 (ask first), 659 (copy review owed; 664 closed 2026-11-02); record-only 661 (656 is feature-sized; 663 closed by the final fix wave). Hardware links (deployed 2026-11-02, `aa83f752`): 665, 666, 667 (all feature-sized; ask first), 668 (ask first); record-only 670 (669, 671 closed 2026-11-02). Latent fixes (2026-11-02): 672 (ask first). Aprons (fu 480, deployed 2026-11-02): 676–678, 682, 696 (ask first), 688, 691, 692, 694, 697, 702, 703, 704 and 705 (ask first), 706; record-only 683–687, 689, 690, 693, 698, 701 (674, 675, 679, 680 are feature-sized; 673 closed 2026-11-02 for plumb tenoned aprons; 682 narrowed to dowelled aprons; 695, 699, 700 closed). Hand-placed tenons (fu 712, 735, deployed 2026-11-03 `c772d815`; both closed 2026-11-03): 738, 739, 740 (ask first); record-only 741–748 (737, 749 closed 2026-11-03). Haunched tenons (fu 709, chunk 2, deployed 2026-11-03 `e8ef893f`): 758, 759, 760 (all feature-sized; ask first), 756 (copy review, closed and deployed 2026-11-03 `a2871fb1`), record-only 756a; record-only 761 (mesh half, until seen), 762, 763, 764, 765 (hygiene), 766 (pre-existing). Apron tenons (fu 673, deployed 2026-11-02): 708, 719, 736 (ask first; 735 closed 2026-11-03), 723–725, 734, 726–729 (hygiene); record-only 715, 720, 730–733 (707, 710, 711, 713, 714, 717, 718, 721 (narrowed 2026-11-03), 722 are feature-sized; 709 closed 2026-11-03 for square haunches; 712 and 735 closed 2026-11-03; 716 closed). Splined miters (fu 276 chunk 1, hidden splines; branch `splined-miters`, schema 39, NOT deployed): 777 (copy review, closed 2026-11-04), 778 and 786 (ask first), 780 and 781 (record-only; ask first); record-only 782–785 (779 and 787 closed 2026-11-04) (768, 769, 771–776 are feature-sized; 680 closed 2026-11-05 for square-to-face dowels; 767 and 770 closed 2026-11-04). Through splines (fu 767, 770; branch `through-splines`, schema 40, DEPLOYED 2026-11-04; copy review 789 closed 2026-11-04): 788, 790–794 and 796 (ask first), 795, 797, 798 and 799 (record-only); 800 (hygiene; record-only). Keyed miters (fu 768; schema 41, DEPLOYED 2026-11-04 `44d2b28a`; copy review 801 and 816 closed 2026-11-04, merged `05167701`): 811 and 812 (ask first); 814 (perf; measure first); 815 (docs); 813 (hygiene; record-only) (802–810 are feature-sized). Dowelled miters (fu 680; DEPLOYED 2026-11-05 as `87be2425`, copy review fu 824 closed and deployed as `8cc50b87`): 817, 818, 819, 820, 821, 822, 823, 828 and 829 (ask first); 830 (the user's X-ray preference); 825, 826 and 827 (record-only). Biscuits (fu 769 narrowed 2026-11-05 to biscuits on miters; DEPLOYED 2026-11-05 as `13a4f3fd`, schema 42): 831 (copy review, closed and DEPLOYED 2026-11-05 as `e955dd19`); 842 and 843 (ask first); 832–840 are feature-sized; 841, 845 and 846 (record-only) (844 closed 2026-11-05 by the final review's fix wave). Butt biscuits (fu 832; BUILT 2026-11-06 on branch `butt-biscuits`, schema 43, NOT merged or deployed): 847 (copy review; take first); 857 and 858 (ask first); 855 and 856 (record-only) (848–854 are feature-sized; 852 widened by the final review).
 
 ## Open by decision (index)
 
@@ -25,7 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
-- **Owed to the user, not code:** by eye — biscuits (fu 769, DEPLOYED 2026-11-05 as `13a4f3fd`, schema 42: `docs/browser-verification-biscuits.md` 12/12 PASS, the by-eye items approved by the user; BI-R1–R17 in the spec's *Amended (build)* block APPROVED 2026-11-05; copy review fu 831 closed and DEPLOYED 2026-11-05 as `e955dd19`, `index-Ce8Hk-5Q.js`); dowelled miters (fu 680, DEPLOYED 2026-11-05 with copy review fu 824 as `8cc50b87`: `docs/browser-verification-dowelled-miters.md` 13 PASS + by eye "fine for now"; DM-R1–R9 approved; nothing owed but fu 830, the X-ray hole lines); keyed miters (fu 768, DEPLOYED 2026-11-04 as `44d2b28a`: `docs/browser-verification-keyed-miters.md` 8 PASS, the user approved KM-R1–R12); splined miters (`docs/browser-verification-splined-miters.md`'s by-eye list — the selected-line colour on every wood, cherry; its copy review fu 777 closed 2026-11-04, with 778 and 786 still open; the spec's *Amended (build)* block SM-R1–SM-R17 awaits approval; DEPLOYED 2026-11-04, `11f12c95`); through splines (`docs/browser-verification-through-splines.md`; the by-eye items approved 2026-11-04; its copy review fu 789 closed 2026-11-04); through, wedged and haunched tenons (the by-eye lists of `docs/browser-verification-through-tenons.md` and `docs/browser-verification-haunched-tenons.md`; deployed 2026-11-03, `a2871fb1`; copy review fu 756 done); hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list; the browser run passed 9/9 and 737 closed, 2026-11-03); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
+- **Owed to the user, not code:** by eye — butt biscuits (fu 832, BUILT on branch `butt-biscuits`, schema 43, NOT merged: the final review taken (fix wave `55f1ac0c`), `docs/browser-verification-butt-biscuits.md` pending; BB-R1–R29 in the spec's *Amended (build)* block await approval, BB-R5 an inv 68 PROHIBITION question, BB-R25's residual (a 1/2" inset back's ENDS still offered) a question; copy review fu 847); biscuits (fu 769, DEPLOYED 2026-11-05 as `13a4f3fd`, schema 42: `docs/browser-verification-biscuits.md` 12/12 PASS, the by-eye items approved by the user; BI-R1–R17 in the spec's *Amended (build)* block APPROVED 2026-11-05; copy review fu 831 closed and DEPLOYED 2026-11-05 as `e955dd19`, `index-Ce8Hk-5Q.js`); dowelled miters (fu 680, DEPLOYED 2026-11-05 with copy review fu 824 as `8cc50b87`: `docs/browser-verification-dowelled-miters.md` 13 PASS + by eye "fine for now"; DM-R1–R9 approved; nothing owed but fu 830, the X-ray hole lines); keyed miters (fu 768, DEPLOYED 2026-11-04 as `44d2b28a`: `docs/browser-verification-keyed-miters.md` 8 PASS, the user approved KM-R1–R12); splined miters (`docs/browser-verification-splined-miters.md`'s by-eye list — the selected-line colour on every wood, cherry; its copy review fu 777 closed 2026-11-04, with 778 and 786 still open; the spec's *Amended (build)* block SM-R1–SM-R17 awaits approval; DEPLOYED 2026-11-04, `11f12c95`); through splines (`docs/browser-verification-through-splines.md`; the by-eye items approved 2026-11-04; its copy review fu 789 closed 2026-11-04); through, wedged and haunched tenons (the by-eye lists of `docs/browser-verification-through-tenons.md` and `docs/browser-verification-haunched-tenons.md`; deployed 2026-11-03, `a2871fb1`; copy review fu 756 done); hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list; the browser run passed 9/9 and 737 closed, 2026-11-03); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
   (Brave, metric), 402(2), joint callouts; joint callouts' corner tags (638); lipped fronts by eye (644); uneven corners' Plans tags (654, deferred to the user's Plans refining session); joints on featured parts' copy review (659); apron tenons' by-eye items (`docs/browser-verification-apron-tenons.md`); hardware links' Plans table, a real print (`docs/browser-verification-hardware-links.md`; latent fixes shared its CSS with the cut list's, so the same print covers `docs/browser-verification-latent-fixes.md`); paid runs 172, 177. 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
@@ -37,7 +37,7 @@ Moved verbatim from `CLAUDE.md` 2026-10-31 (its "Open follow-ups" kept a one-lin
 
 - **Feature-sized (need a spec):** 265 (schema bump; 253 closed 2026-10-31, shipped as placed dimensions, schema 33); 257, 268, 270, 271, 274; 405, 407 (hardware); 665–667 (hardware links; ask first); angle cuts
   275, 276 (narrowed 2026-11-03: hidden splines done, schema 39, deployed 2026-11-04 `11f12c95`), 280; holes 330, 331, 334; curves 364–366; banding 399, 400; splayed legs 449, 450; stretchers 475–478, 480 (closed 2026-11-02 for dowelled plumb aprons, merged `99e4c3c4`), 481; aprons 674, 675, 679, 680 (ask first; 673 closed 2026-11-02 for plumb tenoned aprons, merged `5e5d88f7`, deployed); apron tenons 707, 710, 711, 713, 714, 717, 718, 721 (narrowed 2026-11-03), 722 (ask first; 709 closed 2026-11-03 for square haunches, deployed `e8ef893f`; 712 closed 2026-11-03, deployed `c772d815`); hand-placed tenons 738, 739, 740 (ask first); round tenons 458, 460; square-set legs 470, 471; box joints 485 (closed 2026-11-01, uneven corners, deployed), 486 (narrowed 2026-11-01), 487–490, 492;
-  through and wedged tenons (fu 710 narrowed 2026-11-03: through + kerfs done; flare 750, wedges as parts 751, grain note 752, fox wedging 753, through round tenon 754, Add apron Through 755; copy review 756; hygiene 757; fu 714 widened again by haunches; haunched tenons (chunk 2): sloped haunches 758, panel-groove haunch 759, thickness-side haunch 760 (all ask first), partial run-out line 761, snaps 762, apronHaunchAngle test 763, Level the ends end-face 764, hygiene 765, copy review 756 widened); dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 38 now: 37 went to apron tenons; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first); splined miters (fu 276 chunk 1): keyed miters 768 (closed 2026-11-04, deployed `44d2b28a`; residue below), dowelled miters 680 (closed 2026-11-05 for square-to-face dowels, built on `dowelled-miters`, not merged; residue 817–823, 828: miters past 45°, Dowel again, per-dowel depths, the bore's position on the cut face, dowels as hardware, compound and offset miters, Generate and joinery authoring, a square bore beside a chamfer), biscuits 769 (narrowed 2026-11-05: miters done, DEPLOYED 2026-11-05 as `13a4f3fd`; butt, edge and T biscuits 832, doubled 833, other sizes 834, weight 835, again 836, callouts 837, fills 838, Generate and joinery 839, dowels counted 840), Spline the miters again 771, an across offset 772, splines as solids 773 (widened: section cap fill 796), Generate 774, joinery choosing a spline 775, compound and offset miters 776 (all ask first); through splines (fu 767, 770 closed 2026-11-04): glue clearance 788, a through slot into a chamfer or profile or band 790, the kerf's outline on a rabbet's faces 791, changing a spline's material in place 792, stopped ↔ through 793, weighing an unjoined slot 794, section cap fill and Plans fill 796, a double through spline 798 (all ask first); keyed miters (fu 768, merge pending): keys with a spline on one miter 802, angled keys 803, a kerf through a chamfered or rounded edge 804, the key as a section and Plans fill 805, Key the miters again 806, joint callouts naming keys 807, Generate and joinery authoring keys 808, weighing an unjoined kerf 809, editing a kerf in place 810 (all ask first).
+  through and wedged tenons (fu 710 narrowed 2026-11-03: through + kerfs done; flare 750, wedges as parts 751, grain note 752, fox wedging 753, through round tenon 754, Add apron Through 755; copy review 756; hygiene 757; fu 714 widened again by haunches; haunched tenons (chunk 2): sloped haunches 758, panel-groove haunch 759, thickness-side haunch 760 (all ask first), partial run-out line 761, snaps 762, apronHaunchAngle test 763, Level the ends end-face 764, hygiene 765, copy review 756 widened); dovetails 498 (narrowed 2026-11-01), 499–501, 503; joints on featured parts 656 (a feature running through the corner; ask first); half-blind 516 (closed, deployed 2026-11-01); lipped fronts 639, 640, 641, 642 (ask first); uneven corners 646–650 (ask first); weight 522 (hardware weight); stretch 545–549 (ask first); glue-ups 556 (stored, schema 38 now: 37 went to apron tenons; ask first), 557–563; cam-and-bolt 568 (chunk 2 deployed; residue 603–606), 598, 599, 600 (ask first), 605 (ask first), 609, 613, 614 (ask first); counterbores 569 (a head on a tilted row; ask first), 571 (AI authoring a head; ask first), 572 (a head at a through bore's exit), 573 (plugs as parts); construction lines 583, 584, 586–588 (ask first); selectable guides 592 (schema; ask first), 593, 594 (ask first); splined miters (fu 276 chunk 1): keyed miters 768 (closed 2026-11-04, deployed `44d2b28a`; residue below), dowelled miters 680 (closed 2026-11-05 for square-to-face dowels, built on `dowelled-miters`, not merged; residue 817–823, 828: miters past 45°, Dowel again, per-dowel depths, the bore's position on the cut face, dowels as hardware, compound and offset miters, Generate and joinery authoring, a square bore beside a chamfer), biscuits 769 (narrowed 2026-11-05: miters done, DEPLOYED 2026-11-05 as `13a4f3fd`; butt, edge and T biscuits 832 (BUILT 2026-11-06 on branch `butt-biscuits`, not merged; its residue: FF and H9 848, end-to-end 849, a reveal 850, doubled face slots 851, again 852, callouts 853, Generate and joinery 854), doubled 833, other sizes 834, weight 835, again 836, callouts 837, fills 838, Generate and joinery 839, dowels counted 840), Spline the miters again 771, an across offset 772, splines as solids 773 (widened: section cap fill 796), Generate 774, joinery choosing a spline 775, compound and offset miters 776 (all ask first); through splines (fu 767, 770 closed 2026-11-04): glue clearance 788, a through slot into a chamfer or profile or band 790, the kerf's outline on a rabbet's faces 791, changing a spline's material in place 792, stopped ↔ through 793, weighing an unjoined slot 794, section cap fill and Plans fill 796, a double through spline 798 (all ask first); keyed miters (fu 768, merge pending): keys with a spline on one miter 802, angled keys 803, a kerf through a chamfered or rounded edge 804, the key as a section and Plans fill 805, Key the miters again 806, joint callouts naming keys 807, Generate and joinery authoring keys 808, weighing an unjoined kerf 809, editing a kerf in place 810 (all ask first).
 
 By eye, per round (each `docs/browser-verification-*.md`, or `docs/rounds.md` for Saved views): X-ray, Stretch, Saved views, Selectable guides (Save image, A–D), Cam-and-bolt (the window, a Plans print), Placed dimensions (a Plans print preview; check 18 partial), Lipped fronts (fu 644), Uneven corners (fu 654, the Plans half only, deferred to a Plans refining session), Hardware links (a Plans print).
 
@@ -10417,12 +10417,16 @@ biscuited miters" where `slotKindWord` says "splined and biscuited miters"), and
 top: a slot on a square end or on a long face, so a different placement from the miter's (and a planner beside Biscuit the miters). The
 slot shape, the joint recogniser's pairing and the count would be reused; `slotFace` and `miterCorners` are miter-only today.
 **Status:** open (feature-sized; ask first).
+**Status:** BUILT 2026-11-06 on branch `butt-biscuits` (off master `348f4009`, commits `348f4009..c8adb506` plus the records; spec `docs/superpowers/specs/2026-11-06-sloyd-butt-biscuits-design.md`, SCHEMA 43; inv 70 new), NOT merged, NOT deployed: a FACE biscuit slot on any stock face (`Board.biscuitSlots`) and Biscuit the joints (end ↔ broad face, end ↔ edge, edge ↔ edge, edge ↔ broad face). Owed: the final whole-branch review, the browser check (`docs/browser-verification-butt-biscuits.md`), the user's approval of BB-R1–R24 (BB-R5 an inv 68 question) and the by-eye items; then the merge. Residue: 847–856.
+**Status:** BUILT 2026-11-06, final whole-branch review TAKEN (its fix wave `55f1ac0c`: BB-R25 the thin-panel gate reads either part, BB-R26 `too thin` for a short side, BB-R27 C10 at one end only, BB-R28 inv 70's `entry` PROHIBITION, BB-R29 `finishSlotPlan`'s miter-pair filter), NOT merged, NOT deployed. Owed: the browser check (`docs/browser-verification-butt-biscuits.md`), the user's approval of BB-R1–R29 (BB-R5 an inv 68 question; BB-R25's residual: a 1/2" inset back's top and bottom ENDS are still offered) and the by-eye items; then the merge. Residue: 847–858.
 
 **833. Doubled biscuits across a thick miter (spec §2, §10).** Two biscuits side by side across v on a thick stock. v1 cuts one row.
+Widened by fu 851 (doubled FACE slots, butt biscuits).
 **Status:** open (feature-sized; ask first).
 
 **834. Other biscuit sizes and blades (spec §2, §10).** FF, H9, S6, Duplex, Lamello P-System clips and blades other than 100 mm; v1 has #0,
 #10 and #20 from Lamello's sizes and Makita's depth table (C3).
+Widened by fu 848 (FF and H9 for face frames under 2 1/2", butt biscuits).
 **Status:** open (feature-sized; ask first).
 
 **835. Biscuit weight (spec §6, C7, §10; with fu 522).** A biscuit slot's wood is not subtracted and the biscuit is not added (about 2 g a
@@ -10431,9 +10435,11 @@ biscuit against the wood it replaces); hardware has no weight (fu 522). To land 
 
 **836. Biscuit the miters again (spec §2, §10).** An end that already has biscuit slots is refused (`already biscuited`); a re-plan after a
 resize would keep the size and replace the row. Spline and Key have the same follow-up (771, 806).
+Widened by fu 852 (Biscuit the joints again).
 **Status:** open (feature-sized; ask first).
 
 **837. Joint callouts naming biscuits (spec §2, §10).** The callouts' tags do not name a biscuit joint (as keys, fu 807).
+Widened by fu 853 (face biscuit joints).
 **Status:** open (ask first).
 
 **838. A biscuit fill in section caps and on the Plans sheet (spec §2, §10).** The biscuit is not drawn: a section cap shows the slot's void,
@@ -10442,6 +10448,7 @@ the Plans sheet its lines (as a spline's fill, fu 796).
 
 **839. Generate, Refine and joinery authoring biscuits (spec §2, §10; fu 322).** A biscuited part is kept whole by Refine and refused by
 joinery and Repair as any slot is; none of them authors a slot. Generate's schema is byte-identical.
+Widened by fu 854 (face biscuit slots).
 **Status:** open (feature-sized; ask first).
 
 **840. Counting dowels from dowel joints by the same shape (spec §7, §10; with fu 821, 677).** A marked hardware type read from
@@ -10490,3 +10497,143 @@ identity is pinned on one small case (`hardwareFreeIdentity.test.ts` covers the 
 **By eye (browser check):** the edge-on arc is drawn as ONE segment on Plans and drawings (`arcOutline`); a FAULTED biscuit draws about ten
 collinear hidden segments edge-on (the existing faulted convention).
 **Status:** open (hygiene; record-only; the by-eye items are in `docs/browser-verification-biscuits.md`).
+
+## From the butt biscuits round (fu 832) — 2026-11-06
+
+Built on branch `butt-biscuits` off master `348f4009` (spec `docs/superpowers/specs/2026-11-06-sloyd-butt-biscuits-design.md`, commits
+`348f4009..c8adb506` plus the records, SCHEMA 43; inv 70 new; invs 33, 38, 39 (d), 40, 41, 45, 55, 56, 61, 62, 64 and 68 widened); NOT
+merged, NOT deployed. The spec's Amended (build) block BB-R1–R29 awaits the user. 847 is the copy review. 848–854 come from the spec's
+§11 list, each widening a miter-round entry where one exists. 855 is record-only. 856 gathers the ledger's deferred minors. 857 and 858 come
+from the final whole-branch review (852 widened there).
+
+**847. Butt biscuits copy review (for the user; take FIRST).** Every new string is the builder's draft, all in `biscuitText.ts`:
+1. **The panel**: `Biscuit the joints` (`BUTT_HEADING` and `BUTT_BUTTON`, the same string twice), `N butt joints`, Size and Count
+   (1 to 24).
+2. **The success note**: `buttBiscuitedNote` (`Biscuited N joints`, the sizes named when Auto used more than one, then each skipped
+   joint).
+3. **The skip sentence and its reasons**:
+   - `buttSkipped`: `Skipped <A> – <B>: <reason>.`
+   - The reasons: `buttTooNarrow`, `buttTooThin`, `buttAlreadyBiscuited`, `buttAlreadyJoined`, `buttShaped`, `buttTooShortFor`,
+     `buttInTheWay` (an extra reason beyond the spec's drafts: a cut or edging that no stop clears, or an edging on the contact face)
+     and `buttFaultReason` (the planned decider fault, BB-R17).
+4. **The whole-action refusals**: `BUTT_NO_JOINT`, `BUTT_COUNT`, `buttLeaning`, `buttOutsideDefinition`, `buttLinkedDisagree` and
+   `buttLinkSplit`.
+5. **The slot's words**:
+   - The face words (`faceWord`: `the length min end`, `the width max edge`, `the thickness min face`).
+   - The Properties row and diagram note `faceBiscuitNote`, which adds `its centre` (BB-R8, BB-R20).
+   - The cut-list line `faceBiscuitCutLine` (`N #<size> biscuit slots in the <face>, centres …`).
+   - The fault phrases (`FACE_FAULT_PHRASE`, `runs off its face`), the edit refusal (`biscuitSlotFaultSentence`'s face overload) and
+     the checks' message `faceSlotCheckNote` (`k of n`).
+6. **The readers' words**:
+   - `FACE_SLOT_REFUSAL` (joinery, Repair, Refine).
+   - `FACE_BISCUITS_KIND` (`biscuited joints`, Refine's kept list).
+   - `biscuitSlotsAcross` (Stretch).
+   - The dovetail and box-joint sentences `faceSlotsOnJointEnd`, `faceSlotsFromJointEnd` and `faceSlotCutByJoint`.
+
+**Candidates to settle:**
+- `BUTT_HEADING` and `BUTT_BUTTON` are identical.
+- `face` is used both as the general word for a stock face and as the word for a broad face only. The phrase "the thickness min face"
+  reads as the latter.
+
+**Status:** open (copy review; owed to the user).
+
+**848. Face-frame sizes FF and H9 (butt biscuits §2, §8.2, §11; widens fu 834).** A rail under 2 1/2" wide takes no biscuit end ↔
+edge: a #0's least run is 2.386" (2.136" chord plus the 1/8" allowance each side). Common 1 1/2" to 2 1/4" face frames are therefore
+skipped as `too narrow`, measured: a 2" rail leaves 1.75". FF and H9 (or a smaller blade) would cover them. Name the 2 1/2" floor in
+the panel until then.
+**Status:** open (feature-sized; ask first).
+
+**849. End-to-end biscuits (butt biscuits §2, C6, §11).** Lengthening a part end to end is not offered (`buttJoints` skips end ↔ end
+silently), and neither is broad face to broad face (lamination).
+**Status:** open (feature-sized; ask first).
+
+**850. An off-centre face slot for a reveal (butt biscuits C4, §11).** Face slots are centred EXACTLY across the contact. A face frame
+set proud of the case, a reveal, wants a fence setting off centre.
+**Status:** open (feature-sized; ask first).
+
+**851. Doubled face slots across thick stock (butt biscuits §2, §11; widens fu 833).** One row per joint. Thick stock, say a 1 3/4"
+top, would take two rows side by side across.
+**Status:** open (feature-sized; ask first).
+
+**852. Biscuit the joints again (butt biscuits §2, §11; widens fu 836).** A contact with a biscuit slot inside its rectangle is
+skipped as `already biscuited`. Re-planning after a resize would keep the size and replace the row.
+Widened by the final review (2026-11-06): **clear a joint's slots in one action.** Properties' `Biscuit slots` list removes one slot at
+a time, on one part. Clearing a joint means removing every slot on both parts, one by one. One action would remove a joint's slots on
+both parts in ONE undo entry, and the marked type would stay while any slot of its size is stored (BI-R17).
+**Status:** open (feature-sized; ask first).
+
+**853. Joint callouts naming face biscuit joints (butt biscuits §2, §11; widens fu 837).** The callouts' tags name no biscuit joint
+of either kind.
+**Status:** open (ask first).
+
+**854. Generate, Refine and joinery authoring face biscuit slots (butt biscuits §2, §9, §11; widens fu 839; fu 322).** Joinery,
+Repair and a joined Refine refuse a face-slotted part (`faceSlotRefusal`). An unjoined Refine keeps it whole. None of them authors a
+slot, and Generate's schema is byte-identical.
+**Status:** open (feature-sized; ask first).
+
+**855. A contact that is partly cut away (butt biscuits §11, C8; record-only until seen).** The planner's skips read the contact
+rectangle one wall deep, and the stops read rectangular cut regions and band strips. A contact whose wood is partly gone (a notch, a
+rabbet or a chamfer reaching into the rectangle) is skipped as `shaped`, or caught by the decider. It is not planned around.
+**Status:** open (record-only until a real project shows it).
+
+**856. Code and test hygiene from the butt-biscuits task reviews (record-only).** The ledger's deferred minors, grouped.
+
+*Code:*
+- `faceSlotLines` repeats `miterSlotLines`' clip-to-stock lambda, about two lines; a shared `clipToStock` would give it one home.
+  `faceSlotLines`' `_regions` parameter is unused (the brief's call shape).
+- `faceSlotPrism`'s floor repeats `slotPrism`'s stopped floor.
+- `slotRefusal`'s face branch uses `!` where the miter branch passes `undefined`.
+- `snapPoints.ts`' face loop near-copies the miter loop and calls `biscuitSlotInStock` without `bandTypes` (the miter precedent). On a
+  banded part the snaps may disagree with the lines.
+- `faceWorldSlots` repeats `worldSlot`'s o/n construction (a `worldFace` helper).
+- `buttBiscuitPlan`'s step 5 restates `finishSlotPlan`'s sequence (a drift point: parameterising it touches the miter planners).
+- `autoButtCount`'s gap-reduction loop is unreachable at 6" and 8" spacings: dead for now and untested.
+- `faceBlocked`'s band skip reads the whole face, which is fine while bands cover full faces.
+- The signatures `buttAlreadyJoined` and `buttShaped` take (name, face, from).
+- `faceSlotJointRefusal` reports the first added fault in map order, which may be one the planner caused.
+- A runtime import cycle runs dovetails / boxJoints → `biscuitSlotFaults` → `miterSlotFaults` → dovetails. It is call-time only,
+  checked: no top-level reads.
+- `visibleOnly` drawings draw a faulted face slot's clipped walls (the miter precedent).
+
+*Tests:*
+- `compareField` treats `-0` and `0` as a tie while `biscuitSlotValues` tells them apart. This is harmless, since JSON writes `0`.
+- The mirror tests use `chiralPart` nominally (the real chiral checks are in `links.biscuitSlots.test.ts`).
+- The v42 pin covers one board, not the whole document.
+- The 500 KB one-line `miterSlots.lensIdentity.snapshot.json` is unreadable if it ever needs re-recording, and only `32f5f095` can
+  re-record it.
+- The G5 identity test's name overstates what it checks: identity rests on the snapshots and gates.
+- There is no `drawView`-level identity test on a face-slot-free carcase.
+- The mirror joint test asserts the count and the kind only, not `a`/`b`/`sa`/`sb`.
+- The hidden-parts count test cannot go red (the miter round's pattern).
+- No face test isolates the reverse half of `covered`.
+- There is no plan-level `buttLinkedDisagree` test, and mouth coincidence is tested only on Left/Top, the glue-up and the face frame.
+- Panel tests:
+  - the leaning-refusal panel test passes through `buttJoints`' refusal, never the store path, pins no wording, and has a dead `if`;
+  - the EditLock test checks Size only;
+  - a success-test title claims slots it does not check.
+
+*Process:* in Tasks 3 and 4 the code was written before the tests, and the mutations stood in for a RED (recorded for the final
+review).
+
+**Status:** open (hygiene; record-only).
+
+**857. `resizeEnd` rebasing face slots (butt biscuits BB-R22, BB-R27; the real fix for C10's one-end gap).** `resizeEnd` rebases no
+face biscuit slot. A slot set out from an end therefore travels with that end when a dovetail or box joint moves it. So
+`faceSlotsAtEnd`'s `from` clause refuses Dovetail and Box joint at that end. The planner stores `acrossFrom: 'min'`, which sets a
+carcase side's shelf slots out from its BOTTOM, so a biscuited side cannot be dovetailed at its bottom end.
+- The fix: rebase a face slot's `station` or `inset` measured from a moved end, so it stays put in the world. This is each kind's
+  own rebase helper, as inv 64's Stretch does. Then narrow `faceSlotsAtEnd` to the `on` clause and slots inside the joint zone.
+- Measure first: the trial-part check (BB-R24) still has to catch a slot the pins or fingers would cut.
+- Browser check 14 (2026-11-06) found it on the RECEIVING part too: every slot the planner cuts in a carcase top is set out from
+  the top's length min end, so Dovetail Left–Top refuses even with Left's own end slots removed. The workaround today: dovetail
+  first, then Biscuit the joints (the dovetailed corner is no butt contact and is left alone).
+**Status:** open (ask first).
+
+**858. Dowel the miters judging existing face slots on the same part (butt biscuits final review).** `dowelPlan`'s bores are judged
+by `holeFaults`, which sees no face biscuit slot. A part mitered at one end and face-slotted elsewhere can therefore take a planned
+dowel bore through an existing face slot. The planner refuses nothing of its own. The only backstop is the store's `slotRefusal`
+(an ADDED face slot `meets`), which speaks in the slot's words and not the planner's (unverified).
+- The fix: judge the planned bores against `biscuitSlotsOf` on the TRIAL parts before `edit()`, as BB-R24's
+  `faceSlotJointRefusal` does for dovetails and box joints, with a planner sentence.
+- Check Spline and Key the miters the same way: their deciders' `slotMeets` already sees face slots both ways.
+**Status:** open (ask first).

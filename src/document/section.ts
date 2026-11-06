@@ -7,6 +7,7 @@ import { clipConvex, geometryKey, partGeometry, BODY_EPS, type BodyFace } from '
 import { HOLE_EPS, type Hole, holePieces, holePrism, holeRegion, holeRing, minusPrism, ringInside, tiltedHole } from './holes';
 import { mortisePrism, shapeRegion, stepPrism } from './mortises';
 import { miterSlotsOf, miterSlotSignature, slotVoid } from './miterSlots';
+import { biscuitSlotSignature, biscuitSlotsOf, faceSlotVoid } from './biscuitSlots';
 import { keyPlanes, keyPrism, miterKeysOf, miterKeySignature } from './miterKeys';
 import { SECTION_EPS, unionOutline } from './outline';
 
@@ -107,7 +108,7 @@ interface LocalCap { pieces: readonly (readonly V3[])[]; outline: readonly (read
 /** What a cap is built from: `geometryKey`, and a slotted part's miter slots (splined miters spec §5: a slot is cut out of the
  *  cap, inv 51, but is not in `partGeometry`), appended only when it has one, so every other part's key is as before. */
 function capGeometryKey(board: Board): string {
-  const slots = miterSlotSignature(board) + miterKeySignature(board);
+  const slots = miterSlotSignature(board) + miterKeySignature(board) + biscuitSlotSignature(board);
   return slots === '' ? geometryKey(board) : `${geometryKey(board)}|${slots}`;
 }
 
@@ -217,8 +218,8 @@ function buildLocalPieces(board: Board, li: number, u: number, keepLow: boolean)
   // A miter slot (splined miters spec §5): its prism's corners bound it; the plane reaching that box leaves the outline to the
   // pieces' own union, as a mortise's. A BISCUIT slot is cut out and bounded by its DRAWN lens (`slotVoid`, biscuits spec §3.1).
   // A slot-free part has none.
-  const slots = miterSlotsOf(board).flatMap((s) => {
-    const v = slotVoid(board, s);
+  // A FACE biscuit slot (butt biscuits spec §5) is cut out and bounded the same way, by its DRAWN lens (`faceSlotVoid`).
+  const slots = [...miterSlotsOf(board).map((s) => slotVoid(board, s)), ...biscuitSlotsOf(board).map((s) => faceSlotVoid(board, s))].flatMap((v) => {
     if (!v) return [];
     const { planes, verts: all } = v;
     return [{ planes, lo: [0, 1, 2].map((k) => Math.min(...all.map((q) => q[k]!)) - 1e-4), hi: [0, 1, 2].map((k) => Math.max(...all.map((q) => q[k]!)) + 1e-4) }];
@@ -396,6 +397,8 @@ function buildLeaningPieces(board: Board, map: LeanMap, k: number, u: number, fl
     const prism = slotVoid(board, s)?.planes;
     if (prism) local = local.flatMap((poly) => minusPrism(poly, prism));
   }
+  // The FACE biscuit slots, board-local, the same way (butt biscuits spec §5): the DRAWN lens.
+  for (const s of biscuitSlotsOf(board)) local = local.flatMap((poly) => minusPrism(poly, faceSlotVoid(board, s).planes));
   // The miter key kerfs, board-local, as the slots (keyed miters spec §5).
   for (const k of miterKeysOf(board)) {
     const prism = keyPlanes(board, k);

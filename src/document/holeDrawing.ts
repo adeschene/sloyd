@@ -9,6 +9,8 @@ import { mortiseInStock, mortiseLines, mouthRing } from './mortises';
 import { biscuitLens, hasMiterSlots, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
 import { isBiscuitSlot } from './biscuitModel';
+import { biscuitSlotsOf, faceBiscuitLens, faceSlotLines, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
+import { biscuitSlotInStock } from './biscuitSlotFaults';
 import { hasMiterKeys, miterKeyLineSet, miterKeysOf } from './miterKeys';
 import { miterKeyInStock } from './miterKeyFaults';
 
@@ -441,6 +443,31 @@ export function miterSlotDrawingSegments(b: Board, toward: readonly number[], vi
     const floor = prism.floor.map(P);
     for (let i = 0; i < 4; i += 1) out.push({ A: P(prism.mouth[i]!), E: floor[i]!, id: s.id });
     out.push(...outline(floor, toward).map(([A, E]) => ({ A, E, id: s.id })));
+  }
+  return out;
+}
+
+/**
+ * One part's FACE biscuit slot lines for a view looking along `toward` (butt biscuits spec §5, beside `miterSlotDrawingSegments`),
+ * in world space, no explode offset, each with its slot's id: per slot its MOUTH outline on the face (four edges) and then, unless
+ * `visibleOnly`, its two DRAWN arcs (`arcOutline`: an arc edge-on to the view is the ONE segment it projects to), never a box wall
+ * or floor line. A FAULTED slot draws `faceSlotLines` (each line clipped to the stock, inv 16). Built only from `toWorld` of
+ * board-local points (inv 44). A part with no face slot: `[]`, so a face-slot-free drawing is byte for byte as before.
+ */
+export function biscuitSlotDrawingSegments(b: Board, toward: readonly number[], visibleOnly = false, bandTypes?: readonly BandType[]): { A: Vec3; E: Vec3; id: string }[] {
+  if (!hasBiscuitSlots(b)) return [];
+  const P = (p: readonly number[]): Vec3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+  const out: { A: Vec3; E: Vec3; id: string }[] = [];
+  for (const s of biscuitSlotsOf(b)) {
+    if (!biscuitSlotInStock(b, s, bandTypes)) {
+      const l = faceSlotLines(b, s, false);
+      for (const [A, E] of [...l.mouth, ...l.walls, ...l.floor]) out.push({ A: P(A), E: P(E), id: s.id });
+      continue;
+    }
+    out.push(...outline(faceSlotPrism(b, s).mouth.map(P), toward).map(([A, E]) => ({ A, E, id: s.id })));
+    if (visibleOnly) continue;
+    const lens = faceBiscuitLens(b, s, 'drawn');
+    for (const arc of [lens.near, lens.far]) out.push(...arcOutline(arc.map(P), toward).map(([A, E]) => ({ A, E, id: s.id })));
   }
   return out;
 }

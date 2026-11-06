@@ -10,7 +10,7 @@ describe('schema 42: MiterSlot.biscuit and HardwareType.biscuit (biscuits spec Â
     migrateDocument({ ...createDocument('T'), version, ...extra, boards: [{ ...base, ...(miterSlots === undefined ? {} : { miterSlots }) }] });
   const slotsOf = (doc: { boards: unknown[] }) => (doc.boards[0] as Board).miterSlots;
 
-  it('this build writes 42', () => expect(CURRENT_VERSION).toBe(42));
+  it('this build writes 43', () => expect(CURRENT_VERSION).toBe(43));
 
   it('round-trips a biscuit slot byte for byte, the key after depth', () => {
     const out = slotsOf(at(42, [slot]))!;
@@ -57,7 +57,7 @@ describe('schema 42: MiterSlot.biscuit and HardwareType.biscuit (biscuits spec Â
     expect(JSON.stringify(d)).not.toContain('biscuit');
   });
 
-  it('refuses a document at 43', () => {
-    expect(() => migrateDocument({ ...createDocument('T'), version: 43 })).toThrow(DocumentError);
+  it('refuses a document at 44', () => {
+    expect(() => migrateDocument({ ...createDocument('T'), version: 44 })).toThrow(DocumentError);
   });
 });

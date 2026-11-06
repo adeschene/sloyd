@@ -37,10 +37,13 @@ import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
+import { biscuitSlotsOf, copyBiscuitSlot, hasBiscuitSlots, withBiscuitSlots } from '../document/biscuitSlots';
+import { addedBiscuitSlotFaults } from '../document/biscuitSlotFaults';
+import { biscuitSlotFaultSentence, buttBiscuitedNote } from '../document/biscuitText';
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
 import { applySplines, splinePlan, type SplineFields } from '../document/splines';
-import { applyBiscuits, biscuitPlan, type BiscuitFields } from '../document/biscuits';
+import { applyBiscuits, applyButtBiscuits, biscuitPlan, buttBiscuitPlan, type BiscuitFields } from '../document/biscuits';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
 import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
@@ -663,6 +666,8 @@ interface StoreState {
    *  removeMortise; the last one removed drops the key (`withMiterSlots`, G5). Refused while exploded or gesturing; a stale
    *  part or slot id does nothing. Held points re-judged (inv 24). */
   removeMiterSlot: (boardId: string, slotId: string) => void;
+  /** Remove one face biscuit slot (butt biscuits spec §8.4): one undo entry; the last one removed drops the key (`withBiscuitSlots`, G5). */
+  removeBiscuitSlot: (boardId: string, slotId: string) => void;
   /** Remove one key kerf (keyed miters spec §7.3: kerfs are read-only, Remove only), written through `mapWorld` as
    *  removeMiterSlot; the last one removed drops the key (`withMiterKeys`, G5). Refused while exploded or gesturing; a stale
    *  part or kerf id does nothing. Held points re-judged (inv 24). */
@@ -824,6 +829,15 @@ interface StoreState {
    */
   biscuitMiters: (ids: string[], f: BiscuitFields) => { corners: number; perCorner: number | null } | string | null;
   /**
+   * Biscuit the joints (butt biscuits spec §8.3) among world parts `ids`: `buttBiscuitPlan` decides every whole-action refusal
+   * before `edit()` (its sentence returned) and SKIPS the joints that cannot take a biscuit; ONE `edit` writes the plan
+   * (`applyButtBiscuits`: the face slots through the write-back, inv 46, and every created biscuit hardware type, so one undo
+   * removes them all), then held points are re-judged (inv 24). A plan that biscuits nothing writes nothing (no undo entry). On
+   * success the joints biscuited, the joints skipped and the note (`buttBiscuitedNote`); null and nothing done while exploded
+   * (inv 47: a silent no-op) or gesturing, and for a stale id.
+   */
+  biscuitButts: (ids: string[], f: BiscuitFields) => { joints: number; skipped: number; note: string } | string | null;
+  /**
    * Dovetail the corners (dovetails spec §4, §6) among world parts `ids`, at slope `1:slope`, `count` tails (null: Auto per
    * corner, or the kept count on a re-plan, G3), `swap` inverting which part takes the tails: as `boxJointCorners` —
    * `dovetailPlan` decides every refusal before `edit()` (its sentence returned), ONE `edit` writes the plan
@@ -884,11 +898,15 @@ const nameOf = (doc: SloydDocument, b: Board): string => displayNames(doc).get(b
  *  (`addedMiterSlotFaults`) refuses with `slotFaultSentence`, decided before edit(); else null. Gated on slots being present,
  *  so a slot-free part's actions are exactly as before (G5). A resize (`updateBoards`) never calls it: a caused fault is KEPT.
  *  Keyed miters spec §4: the SAME edits (SM-R4's list: every caller of this one helper) refuse an ADDED kerf fault
- *  (`addedMiterKeyFaults`) with `keyFaultSentence`, slots judged first; gated on kerfs being present (G5). */
+ *  (`addedMiterKeyFaults`) with `keyFaultSentence`, slots judged first; gated on kerfs being present (G5).
+ *  Butt biscuits spec §3.2: the SAME edits refuse an ADDED face slot fault (`addedBiscuitSlotFaults`) with
+ *  `biscuitSlotFaultSentence`'s face words, after the miter slots and before the kerfs; gated on face slots being present (G5). */
 function slotRefusal(doc: SloydDocument, before: Board, after: Board): string | null {
   const hit = hasMiterSlots(after) ? addedMiterSlotFaults(before, after, doc.bandTypes) : null;
   // Biscuits spec §3.3: the slot itself, so a biscuit slot's refusal names a biscuit slot (`slotFaultSentence`'s `s`).
   if (hit) return slotFaultSentence(nameOf(doc, before), hit.fault, miterSlotsOf(after).find((o) => o.id === hit.id));
+  const face = hasBiscuitSlots(after) ? addedBiscuitSlotFaults(before, after, doc.bandTypes) : null;
+  if (face) return biscuitSlotFaultSentence(nameOf(doc, before), face.fault, biscuitSlotsOf(after).find((o) => o.id === face.id)!);
   const key = hasMiterKeys(after) ? addedMiterKeyFaults(before, after, doc.bandTypes) : null;
   return key ? keyFaultSentence(nameOf(doc, before), key.fault) : null;
 }
@@ -1662,6 +1680,8 @@ export const useStore = create<StoreState>((set, get) => {
       ...(source.miterSlots ? { miterSlots: source.miterSlots.map((m) => ({ ...copyMiterSlot(m), id: nextId() })) } : {}),
       // Optional (keyed miters spec §3, inv 33), as miter slots.
       ...(source.miterKeys ? { miterKeys: source.miterKeys.map((k) => ({ ...copyMiterKey(k), id: nextId() })) } : {}),
+      // Optional (butt biscuits spec §3.1, inv 33), as miter slots.
+      ...(source.biscuitSlots ? { biscuitSlots: source.biscuitSlots.map((s) => ({ ...copyBiscuitSlot(s), id: nextId() })) } : {}),
     });
   };
 
@@ -2009,8 +2029,8 @@ export const useStore = create<StoreState>((set, get) => {
       // disagreeing edit); and a lean moves no min corner, so a mate has nothing to re-pivot. The target's own write
       // into the Shape reaches every user, a removal (`lean: undefined`, sharedPatch) included. `tenons` and `dovetails`
       // are left out for the same reason (fu 505): each is in its part's own hand and moves no min corner. So are
-      // `rectTenons`, `mortises` and `miterSlots` (splined miters spec §3, fu 672's list), and `miterKeys` (keyed miters spec §3).
-      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, miterSlots: _miterSlots, miterKeys: _miterKeys, ...shared } = sharedPatch(patch);
+      // `rectTenons`, `mortises` and `miterSlots` (splined miters spec §3, fu 672's list), and `miterKeys` (keyed miters spec §3), and `biscuitSlots` (butt biscuits spec §3.1).
+      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, miterSlots: _miterSlots, miterKeys: _miterKeys, biscuitSlots: _biscuitSlots, ...shared } = sharedPatch(patch);
       const others = Object.keys(shared).length === 0 ? new Set<string>() : shapeMates(world, targets);
       // Through mapWorld (assemblies spec §5.1): patchBoard runs on WORLD parts,
       // and only what it changed is written back, position as a delta.
@@ -2792,6 +2812,15 @@ export const useStore = create<StoreState>((set, get) => {
       judgeHeld();
     },
 
+    removeBiscuitSlot: (boardId, slotId) => {
+      if (readOnly() || get().gesturing) return;
+      const board = worldParts(get().doc).find((b) => b.id === boardId);
+      if (!board || !biscuitSlotsOf(board).some((x) => x.id === slotId)) return;
+      edit((doc) => mapWorld(doc, (w) => w.map((b) =>
+        b.id === boardId ? withBiscuitSlots(b, biscuitSlotsOf(b).filter((x) => x.id !== slotId)) : b)));
+      judgeHeld();
+    },
+
     removeMiterKey: (boardId, keyId) => {
       if (readOnly() || get().gesturing) return;
       const board = worldParts(get().doc).find((b) => b.id === boardId);
@@ -3422,6 +3451,22 @@ export const useStore = create<StoreState>((set, get) => {
       // Inv 24: slots were cut in miter faces (their mouths are snap points); judged on the written document.
       judgeHeld();
       return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    biscuitButts: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = buttBiscuitPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped);
+      // Every joint skipped: nothing to write, so no undo entry (spec §8.1: the note names them all).
+      if (plan.joints === 0) return { joints: 0, skipped: plan.skipped.length, note };
+      edit((doc) => applyButtBiscuits(doc, plan));
+      // Inv 24: slots were cut in stock faces (their mouths are snap points); judged on the written document.
+      judgeHeld();
+      return { joints: plan.joints, skipped: plan.skipped.length, note };
     },
 
     dovetailCorners: (ids, slope, count, swap, joint = 'keep', lap = null, lip = null, lipEdges = 'ends-top') => {

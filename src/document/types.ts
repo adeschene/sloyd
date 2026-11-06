@@ -289,6 +289,10 @@ export interface Board {
   /** Key kerfs sawn square into the outside corner of the part's end miters (keyed miters spec §3, schema 41), canonical order (end
    *  min first, then `at`). Absent on a part with none (never `[]`, never `undefined`). A shared field (inv 45). */
   miterKeys?: MiterKey[];
+  /** FACE biscuit slots on the part's six stock faces (butt biscuits spec §3, schema 43), canonical order (`face`, `from`, `along`,
+   *  `alongFrom`, `station`, then the other fields; size-independent). Absent on a part with none (never `[]`, never `undefined`). A shared
+   *  field (inv 45). Ids share ONE scope with `miterSlots` (inv 33). */
+  biscuitSlots?: BiscuitSlot[];
   /**
    * The Shape this part uses (components spec §2). Set ONLY on a RESOLVED part
    * (`resolveBoard`, `worldParts`); a stored plain part never has it, and a
@@ -357,6 +361,23 @@ export interface MiterSlot {
 
 /** A biscuit's size number (biscuits spec §1, schema 42): #0, #10, #20. */
 export type BiscuitSize = '0' | '10' | '20';
+
+/** A biscuit slot on one of a part's six stock faces (butt biscuits spec §3, schema 43): placed as a mortise is, its numbers as a
+ *  stopped miter biscuit slot's. Hole-like (never in the bodies); its floor is the blade's minor circular arc. */
+export interface BiscuitSlot {
+  id: string;            // inv 33: scope per board (per Shape for a Shape), ONE scope with the part's miter slots
+  face: Dimension;       // the dimension the mouth's face is square to: 'length' an END, 'width' an EDGE, 'thickness' a BROAD face
+  from: CutFrom;         // which of that dimension's two faces
+  along: Dimension;      // the chord's direction, one of the face's two in-plane dimensions (never `face`)
+  alongFrom: CutFrom;    // the side of `along` that `station` is measured from
+  station: number;       // to the mouth's near end along `along` (>= 0 on load; the planner writes > 0)
+  long: number;          // the chord, the slot's length at the face (> 0)
+  acrossFrom: CutFrom;   // the side of the third dimension that `inset` is measured from
+  inset: number;         // to the mouth's near side along the third dimension (>= 0 on load)
+  short: number;         // the cutter's width, 4 mm (> 0)
+  depth: number;         // the deepest point, square to the face, into the wood (> 0)
+  biscuit: BiscuitSize;  // the size it takes; REQUIRED (every face slot is a biscuit slot)
+}
 
 /** A key kerf sawn square into the outside corner of the miter at one end of the part's length (keyed miters spec §3, schema 41). */
 export interface MiterKey {

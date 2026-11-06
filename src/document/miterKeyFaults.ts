@@ -1,17 +1,11 @@
 import type { BandType, Board, MiterKey } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER } from './geometry';
-import { boardHoles, holeEnvelope, HOLE_EPS } from './holes';
-import { boreHull, dot, hullsMeet } from './hulls';
+import { HOLE_EPS } from './holes';
+import { dot } from './hulls';
 import { stockChecks } from './holeFaults';
-import { featureMeetsBox, shapedFeatures } from './featureRegions';
-import { dovetailZones } from './dovetails';
-import { fingerJointZones } from './boxJoints';
-import { tenonsOf, tenonZone } from './roundTenons';
-import { rectTenonsOf } from './rectTenons';
-import { mortiseHulls } from './mortises';
-import { miterSlotsOf, slotHull, slotMiter } from './miterSlots';
-import { bandsMeet, boxOf, boxTouches, finiteKey, finiteSlot } from './miterSlotFaults';
+import { slotMiter } from './miterSlots';
+import { boxOf, finiteKey, slotMeets } from './miterSlotFaults';
 import { keyEdge, keyHull, keyPrism, miterKeysOf, type MiterKeyFault } from './miterKeys';
 
 /*
@@ -38,9 +32,10 @@ const EPS = HOLE_EPS;
  *   from outside, not an exemption; the miter-face vertices lie on the own miter only to rounding, so a strict test there
  *   would fault the planner's own output.
  * - `meets`: the prism's hull (`keyHull`) meets a bore (`boreHull` of each `holeEnvelope` piece), a mortise piece
- *   (`mortiseHulls`), a miter slot's hull or another kerf's (`hullsMeet`, touching included); or the prism's box touches a
+ *   (`mortiseHulls`), a miter slot's hull, a FACE biscuit slot's judged hull (`faceSlotHull`, butt biscuits spec §3.2: gated
+ *   on face slots being present) or another kerf's (`hullsMeet`, touching included); or the prism's box touches a
  *   rectangular cut region (`stockChecks`), a dovetail or finger zone, a round or rect tenon's zone (`tenonZone`), a curve or
- *   profile (`featureMeetsBox`) or a band (`bandsMeet`, the slot decider's rule with the kerf's end).
+ *   profile (`featureMeetsBox`) or a band (`bandsMeetSide` with the kerf's end). All of it is `slotMeets`, the ONE composition.
  */
 export function miterKeyFaults(b: Board, k: MiterKey, bandTypes?: readonly BandType[]): MiterKeyFault[] {
   const out: MiterKeyFault[] = [];
@@ -74,23 +69,7 @@ export function miterKeyFaults(b: Board, k: MiterKey, bandTypes?: readonly BandT
     || own.some((q) => corners.some((p) => below(p, q)));
   if (breaks) out.push('breaks-out');
 
-  const hull = keyHull(b, k)!;
-  const hulls = [
-    ...boardHoles(b).flatMap((h) => holeEnvelope(h).map(boreHull)),
-    ...mortiseHulls(b),
-    ...miterSlotsOf(b).filter(finiteSlot).flatMap((o) => slotHull(b, o) ?? []),
-    ...miterKeysOf(b).filter((o) => o.id !== k.id && finiteKey(o)).flatMap((o) => keyHull(b, o) ?? []),
-  ];
-  const box = boxOf(corners);
-  const { view, features } = shapedFeatures(b);
-  const zones = [
-    ...checks.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region),
-    ...tenonsOf(b).map((t) => tenonZone(b, t)), ...rectTenonsOf(b).map((t) => tenonZone(b, t)),
-  ];
-  const meets = hulls.some((h) => hullsMeet(hull, h))
-    || zones.some((r) => boxTouches(box, r))
-    || features.some((x) => featureMeetsBox(view, x, box))
-    || bandsMeet(b, k, box, bandTypes);
+  const meets = slotMeets(b, keyHull(b, k)!, boxOf(corners), { regions: checks.regions, own: { across: 'length', from: k.end }, bandTypes, exceptKey: k.id });
   if (meets) out.push('meets');
   return out;
 }

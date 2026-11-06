@@ -1,0 +1,93 @@
+import { useId, useMemo, useState } from 'react';
+import { useStore } from '../store/store';
+import type { Board } from '../document/document';
+import { flatDocument } from '../document/tree';
+import { buttJoints } from '../document/biscuits';
+import { BISCUIT_SIZES } from '../document/biscuitModel';
+import { biscuitSlotsOf, faceSlotPlace } from '../document/biscuitSlots';
+import { biscuitSlotFaults } from '../document/biscuitSlotFaults';
+import type { BiscuitSize } from '../document/types';
+import {
+  BISCUIT_FIELD_COUNT, BISCUIT_FIELD_SIZE, BISCUIT_SIZE_AUTO, BISCUIT_SIZE_LABEL, BUTT_BUTTON, BUTT_COUNT, BUTT_HEADING, FACE_SLOTS_HEADING,
+  buttJointsCount, faceBiscuitNote,
+} from '../document/biscuitText';
+import { MITER_SLOT_REMOVE } from '../document/splineText';
+import { AutoField } from './SplineMiters';
+
+/**
+ * The Biscuit the joints section (butt biscuits spec §8.1, §8.2), below Biscuit the miters in the multi-selection panel (the
+ * caller gates on two or more parts and wraps it in `EditLock`, inv 47). Not rendered unless `buttJoints` offers at least one
+ * joint; a whole-action refusal shows its sentence with a disabled button. The count names OFFERED joints (skips are known only
+ * after planning). The store's refusal is shown verbatim; on success the store's note (which names every skipped joint). Any
+ * field change clears notes.
+ */
+export function BiscuitJoints({ ids }: { ids: string[] }) {
+  const doc = useStore((s) => s.doc);
+  const biscuitButts = useStore((s) => s.biscuitButts);
+  const joints = useMemo(() => buttJoints(flatDocument(doc), ids), [doc, ids]);
+  const [size, setSize] = useState<BiscuitSize | null>(null);
+  const [count, setCount] = useState<number | null>(null);
+  const [bad, setBad] = useState(false);
+  const sizeId = useId();
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const clear = () => { setError(null); setNote(null); };
+  const hidden = Array.isArray(joints) && joints.length === 0;
+  // Hidden, the Count field unmounts and its draft goes, so its parse error goes too.
+  if (hidden && bad) setBad(false);
+  if (hidden) return null;
+  const refusal = typeof joints === 'string' ? joints : null;
+  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 24 ? Number(t) : null);
+  const run = () => {
+    const r = biscuitButts(ids, { size, count });
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? r.note : null);
+  };
+  return (
+    <>
+      <h3>{BUTT_HEADING}</h3>
+      {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{buttJointsCount((joints as unknown[]).length)}</p>}
+      <div className="field-grid field-grid-2">
+        <div className="field">
+          <label htmlFor={sizeId}>{BISCUIT_FIELD_SIZE}</label>
+          <select id={sizeId} className="input" value={size ?? ''} onChange={(e) => { setSize(e.target.value === '' ? null : (e.target.value as BiscuitSize)); clear(); }}>
+            <option value="">{BISCUIT_SIZE_AUTO}</option>
+            {[...BISCUIT_SIZES].reverse().map((z) => <option key={z} value={z}>{BISCUIT_SIZE_LABEL[z]}</option>)}
+          </select>
+        </div>
+        <AutoField label={BISCUIT_FIELD_COUNT} value={count} show={String} parse={parseCount} error={BUTT_COUNT}
+          onCommit={(n) => { setCount(n); clear(); }} onErrorChange={setBad} />
+      </div>
+      <button className="add-cut" disabled={refusal !== null || bad} onClick={run}>{BUTT_BUTTON}</button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {note && <p className="link-note">{note}</p>}
+    </>
+  );
+}
+
+/**
+ * The single-part Biscuit slots list (butt biscuits spec §8.4): one read-only row per FACE slot (`faceBiscuitNote`, with any KEPT
+ * fault noted) with Remove only (a slot's pair on the other part is found by the recogniser, never edited here). Not shown on a
+ * part with no face slot.
+ */
+export function FaceSlotsPart({ board }: { board: Board }) {
+  const units = useStore((s) => s.doc.units);
+  const bandTypes = useStore((s) => s.doc.bandTypes);
+  const removeBiscuitSlot = useStore((s) => s.removeBiscuitSlot);
+  const list = biscuitSlotsOf(board);
+  if (list.length === 0) return null;
+  return (
+    <>
+      <h3>{FACE_SLOTS_HEADING}<span className="h3-count"> · {list.length}</span></h3>
+      {list.map((s) => {
+        const line = faceBiscuitNote(s, faceSlotPlace(board, s), biscuitSlotFaults(board, s, bandTypes), units);
+        return (
+          <div key={s.id} className="cut" role="group" aria-label={line}>
+            <p className="field-note">{line}</p>
+            <div className="row"><button onClick={() => removeBiscuitSlot(board.id, s.id)}>{MITER_SLOT_REMOVE}</button></div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
