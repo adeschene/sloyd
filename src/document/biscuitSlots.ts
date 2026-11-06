@@ -1,5 +1,12 @@
-import type { BiscuitSlot, Board, CutFrom, Dimension } from './types';
+import type { BiscuitSlot, Board, CutFrom, Dimension, Region } from './types';
 import { DIMENSION_ORDER, positionAxisOf } from './geometry';
+import type { V3 } from './angleCuts';
+import { at, clipSegment, type Hull, type Quad } from './hulls';
+import type { Plane } from './holes';
+import {
+  lensHullOf, lensLines, lensOn, lensPlanesOf, lensVoidOf, mouthOn, slotStockPlanes,
+  type BiscuitLens, type SlotFace, type SlotLines, type SlotPrism,
+} from './miterSlots';
 
 /*
  * THE face biscuit slot (butt biscuits spec §3, schema 43): a lens-shaped slot on one of a part's six stock faces, hole-like
@@ -123,4 +130,86 @@ export function lowerBiscuitSlots(stored: BiscuitSlot[] | undefined, draft: Pick
 export function biscuitSlotSignature(b: Pick<Board, 'biscuitSlots'>): string {
   if (!hasBiscuitSlots(b)) return '';
   return `bs:${b.biscuitSlots!.map((s) => `${JSON.stringify(s.id)}:${biscuitSlotValues(s)}`).join(';')}`;
+}
+
+/*
+ * ---- The face frame and the lens (butt biscuits spec §3, "The face frame", "The lens stays ONE reader"; biscuits spec §3.1) ----
+ */
+
+type Part = Pick<Board, Dimension | 'angleCuts'>;
+
+/** The unit axis of `d`, part-local in DIMENSION_ORDER, times `sign`: literal components, so a zero is +0, never −0. */
+function unitOf(d: Dimension, sign: 1 | -1 = 1): V3 {
+  const e: V3 = [0, 0, 0];
+  e[dimRank(d)] = sign;
+  return e;
+}
+
+/**
+ * THE face frame of a stock face (spec §3), part-local in DIMENSION_ORDER (as `slotFace`; world mapping is the caller's, through
+ * the `toWorld` helpers): the face square to `face` on its `from` side, `u` the unit axis of `along`, `v` the unit axis of the
+ * third dimension (`positionAxisOf`), `n` inward (+ on a `min` face, − on a `max` face), `o` the face's corner at `along` 0 and
+ * third 0, and `U`, `V` the part's extents on `along` and the third. Every component of u, v and n is an exact 0 or ±1, so every
+ * frame dot product is exact. The frame may be left-handed (`u × v` is not always n): the lens core reads only u and n, and
+ * every plane reader orients by the centroid.
+ */
+export function stockFace(b: Pick<Board, Dimension>, face: Dimension, from: CutFrom, along: Dimension): SlotFace {
+  const t = positionAxisOf(face, along);
+  const o: V3 = [0, 0, 0];
+  o[dimRank(face)] = from === 'min' ? 0 : b[face];
+  return { o, u: unitOf(along), v: unitOf(t), n: unitOf(face, from === 'min' ? 1 : -1), U: b[along], V: b[t] };
+}
+
+/** A face slot's frame: `stockFace` of its (face, from, along). */
+export function faceSlotFace(b: Pick<Board, Dimension>, s: BiscuitSlot): SlotFace {
+  return stockFace(b, s.face, s.from, s.along);
+}
+
+/**
+ * A face slot's box (spec §3): the mouth `[a0, a0 + long] × [b0, b0 + short]` in (u, v), `a0` the `station` from `alongFrom`'s side
+ * (`U − station − long` from a `max` side) and `b0` the `inset` from `acrossFrom`'s (`V − inset − short`), corners in `SIGNS`'
+ * order (`mouthOn`, the ONE stopped mouth builder); the floor the mouth moved `depth` along n. Numbers are not judged here.
+ */
+export function faceSlotPrism(b: Pick<Board, Dimension>, s: BiscuitSlot): SlotPrism {
+  const f = faceSlotFace(b, s);
+  const a0 = s.alongFrom === 'min' ? s.station : f.U - s.station - s.long;
+  const b0 = s.acrossFrom === 'min' ? s.inset : f.V - s.inset - s.short;
+  const mouth = mouthOn(f, a0, s.long, b0, s.short);
+  return { mouth, floor: mouth.map((p) => at(p, s.depth, f.n)) as Quad };
+}
+
+/** A face slot's lens (biscuits spec §3.1): the ONE lens core, `miterSlots.ts` `lensOn`, over `stockFace` and its mouth; `'judged'`
+ *  (circumscribed) for every fault test, `'drawn'` (inscribed) for everything drawn or cut away (inv 68). */
+export function faceBiscuitLens(b: Pick<Board, Dimension>, s: BiscuitSlot, kind: 'judged' | 'drawn'): BiscuitLens {
+  return lensOn(faceSlotFace(b, s), faceSlotPrism(b, s).mouth, s.long, s.depth, kind);
+}
+
+/** A face slot's hull for the separating-axis test: its JUDGED lens's (`lensHullOf`), never the box. */
+export function faceSlotHull(b: Pick<Board, Dimension>, s: BiscuitSlot): Hull {
+  return lensHullOf(faceBiscuitLens(b, s, 'judged'));
+}
+
+/** A face slot's half-spaces for the deciders: its JUDGED lens's (`lensPlanesOf`, the mouth plane pushed out by PRISM_EPS). */
+export function faceSlotPlanes(b: Pick<Board, Dimension>, s: BiscuitSlot): Plane[] {
+  return lensPlanesOf(faceBiscuitLens(b, s, 'judged'));
+}
+
+/** What a section cap cuts out for a face slot (inv 51): its DRAWN lens's half-spaces and vertices (`lensVoidOf`). */
+export function faceSlotVoid(b: Pick<Board, Dimension>, s: BiscuitSlot): { planes: Plane[]; verts: V3[] } {
+  return lensVoidOf(faceBiscuitLens(b, s, 'drawn'));
+}
+
+/**
+ * A face slot's lines, board-local (inv 16): the DRAWN lens's (`lensLines`: the mouth outline, the arc on each wall, no floor). A
+ * clean slot's are its own; a faulted one's are each clipped to the stock (the box and every angle cut's kept side,
+ * `slotStockPlanes`), as `miterSlotLines`' rule, so a mouth run off the face draws no line in air. `regions` is the miter reader's
+ * argument kept for one call shape: a face slot is never through, so no region box is ever subtracted.
+ */
+export function faceSlotLines(b: Part, s: BiscuitSlot, clean: boolean, _regions: readonly Region[] = []): SlotLines {
+  const m = faceSlotPrism(b, s).mouth;
+  const raw = lensLines(faceBiscuitLens(b, s, 'drawn'), m.map((x, i) => [x, m[(i + 1) % m.length]!] as [V3, V3]));
+  if (clean) return raw;
+  const planes = slotStockPlanes(b);
+  const clip = (segs: [V3, V3][]) => segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; });
+  return { mouth: clip(raw.mouth), walls: clip(raw.walls), floor: clip(raw.floor) };
 }
