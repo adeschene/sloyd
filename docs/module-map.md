@@ -590,7 +590,8 @@ src/
 │   │                     buttJoints (faceContacts among the selection, classed by axisDimensions; the whole-end rule within TOUCH; THIN_PANEL on EITHER part of an edge ↔ face, BB-R25; a leaning
 │   │                     part refuses), worldFaceSlot0 (worldSlot0's face analogue: flag flips, station rounded in a's stored frame), buttBiscuitPlan (THE
 │   │                     planner, pure: skips named in order (already biscuited, shaped, joined, an edging on the face; too thin, too narrow, in the way, too
-│   │                     short; a planned decider fault, BB-R17, re-judged in a loop), Auto size per joint (C3), centred across exactly, Auto count over the
+│   │                     short; a planned decider fault, BB-R17, re-judged in a loop; too narrow and too thin pass their numbers, fu 847 C: the run floored to
+│   │                     the grid, the need `long` + the two stops USED (or `depth + wall`, `short + 2 × wall`) through splines.ts' ceilToGrid), Auto size per joint (C3), centred across exactly, Auto count over the
 │   │                     span between the stops (BB-R18), oneTargetPerGroup / outsideDefinition / linkSplit / writePlanned reused, the assertion against
 │   │                     biscuitJoints face pairs by id set, the marked types through uniqueName (BB-R14)), applyButtBiscuits (one document, one undo);
 │   │                     biscuits.butt.test.ts, store.buttBiscuits.test.ts
@@ -618,20 +619,24 @@ src/
 │   │                     before the kerfs), biscuitSlotInStock (the drawing's clean test), faceSlotJointRefusal(before, parts, bandTypes, nameOf, joint) (the
 │   │                     dovetail and box-joint planners' TRIAL-part check, BB-R24: an added `meets` worded as the joint cutting the slot; reports the first
 │   │                     added fault in map order); biscuitSlotFaults.test.ts, store.biscuitSlots.test.ts
-│   ├── biscuitText.ts    THE biscuit words (inv 19; copy review fu 831 closed; takes the → units edge for a slot's place on its miter face, `biscuitPlace`): biscuitSlotNoun, BISCUIT_FAULT_PHRASE /
+│   ├── biscuitText.ts    THE biscuit words (inv 19; copy review fu 831 closed; takes the → units edge for a slot's place on its miter face, `biscuitPlace`, a face slot's centres, and the too narrow / too thin skips' lengths, fu 847 C): biscuitSlotNoun, BISCUIT_FAULT_PHRASE /
 │   │                     biscuitSlotFaultSentence (the edit refusal), biscuitSlotKeyText (the Plans key), biscuitSlotNote (the diagram's note and, via biscuitSlotRow, Properties' row: `#20 biscuit slot, its centre <along>[ and <across>], in the miter …`) / biscuitSlotCutLine (the cut list's line: a SLID group's `, centres <across>,`, nothing for a centred one), each from miterSlots.ts' biscuitPlace (fu 831),
 │   │                     slotKindWord (`splined` / `biscuited` / mixed, the joinery, Refine and Stretch words), BISCUIT_JOINTS_HOLDER / BISCUIT_TYPE_NOTE / biscuitTypeName (hardware),
 │   │                     the planner's refusals (biscuitLeaning … biscuitLinkSplit, biscuitCutInTheWay) and the both-ways pair (biscuitAlready, and the splineAlready… / keyAlready… /
 │   │                     dowelAlready… aliases Spline, Key and Dowel the miters use), biscuitedNote, the panel's labels, biscuitSlotRow (Properties' read-only row, naming its end,
 │   │                     BI-R15). Never imports splineText.ts (a cycle: splineText reads these)
-│   │                     BUTT BISCUITS (inv 70; every string a copy draft, fu 847): biscuitSlotFaultSentence overloads ((name, MiterSlotFault) and
-│   │                     (name, BiscuitSlotFault, s) for the face words), biscuitSlotFaultNote / FACE_FAULT_PHRASE (`runs off its face`), faceSlotCheckNote (the
+│   │                     BUTT BISCUITS (inv 70; copy review fu 847): biscuitSlotFaultSentence overloads ((name, MiterSlotFault) and
+│   │                     (name, BiscuitSlotFault, s) for the face words), biscuitSlotFaultNote(f, face) / FACE_FAULT_PHRASE (`runs off its end|edge|face`, by
+│   │                     the slot's face noun, fu 847 F), faceSlotCheckNote (the
 │   │                     checks' message, `k of n`, fu 779), faceWord (`the length min end` / `width … edge` / `thickness … face`), faceBiscuitNote(s, place,
 │   │                     faults, units) (the diagram note AND Properties' row, BB-R20: `#20 biscuit slot in the length min end, its centre 3" from the width min
 │   │                     side`), faceBiscuitCutLine (the cut-list line, every centre), the panel's BUTT_HEADING / BUTT_BUTTON / FACE_SLOTS_HEADING /
-│   │                     buttJointsCount, the planner's BUTT_NO_JOINT, BUTT_COUNT, buttLeaning, buttSkipped and its reasons (buttTooNarrow, buttTooThin,
-│   │                     buttAlreadyBiscuited, buttAlreadyJoined, buttShaped, buttTooShortFor, buttInTheWay, buttFaultReason), buttOutsideDefinition,
-│   │                     buttLinkedDisagree, buttLinkSplit, buttBiscuitedNote; FACE_BISCUITS_KIND (`biscuited joints`), FACE_SLOT_REFUSAL (joinery, Repair,
+│   │                     buttJointsCount(kinds) (`8 joints`, or `8 joints: 6 butt, 2 edge` when mixed, fu 847 A), the planner's BUTT_NO_JOINT, BUTT_COUNT,
+│   │                     buttLeaning, buttSkipped and its reasons (buttTooNarrow(size, run, need, units), buttPartTooThin(name, size, need, units),
+│   │                     buttTooThin(size, need, units): the planner's numbers, the run floored and the need ceiled again to the display tick, fu 847 C;
+│   │                     buttAlreadyBiscuited, buttAlreadyJoined, buttShaped, buttTooShortFor, buttInTheWay, buttFaultReason (`its slot in …`, fu 847 D)),
+│   │                     buttOutsideDefinition, buttLinkedDisagree, buttLinkSplit, buttBiscuitedNote (identical reasons given twice or more grouped into one
+│   │                     sentence, in first-skip order, fu 847 B); FACE_BISCUITS_KIND (`biscuited joints`), FACE_SLOT_REFUSAL (joinery, Repair,
 │   │                     Refine), biscuitSlotsAcross (Stretch), faceSlotsOnJointEnd / faceSlotsFromJointEnd / faceSlotEndRefusal(joint) (THE endRefusal hook
 │   │                     for dovetails and box joints, here because it returns words; it reads biscuitSlots' faceSlotEndKind), faceSlotCutByJoint
 │   ├── checkedText.ts    the two bench-line builders every slot/hole/tenon line shares, importing nothing (biscuits Task 9): endWord, `checked` (the ` — check: <first> (and N more)`
@@ -1384,9 +1389,9 @@ src/
                      as a read-only row with Remove (biscuitSlotRow).
                      BiscuitJoints.tsx (butt biscuits §8, inv 70): BiscuitJoints (in the multi-selection panel after BiscuitMiters, inside the
                      same EditLock; renders nothing when buttJoints finds no offered joint; a whole-action refusal shows its sentence with the
-                     button disabled): `N butt joints`, Size (Auto, #0, #10, #20) and Count (blank for Auto, 1 to 24); the store's
+                     button disabled): the count from the offered joints' kinds (buttJointsCount: `N joints`, `N joints: B butt, E edge` when mixed), Size (Auto, #0, #10, #20) and Count (blank for Auto, 1 to 24); the store's
                      `biscuitButts` note (buttBiscuitedNote: `Biscuited N joints`, the sizes when Auto used more than one, then each skipped
-                     joint named); FaceSlotsPart (Properties' `Biscuit slots` list after the Miter slots list: one read-only row per face slot,
+                     joint named, a reason given twice or more as one sentence listing its joints); FaceSlotsPart (Properties' `Biscuit slots` list after the Miter slots list: one read-only row per face slot,
                      faceBiscuitNote over faceSlotPlace (BB-R20), with Remove: the store's `removeBiscuitSlot`, one undo entry);
                      BiscuitJoints.test.tsx, Properties.biscuitSlots.test.tsx
 │                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);
@@ -1443,7 +1448,7 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   `viewport/TapeTool.tsx` (`parseLength`, for the live preview), `viewport/PlacedDims.tsx` and `viewport/LiveDims.tsx` (`formatLength`, their labels), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
   fu 355; its model `message` stays decimal inches), `sectionView.ts` (the section's heading), `dovetailBench.ts` (the bench
   drawings' strings, `formatLengthBare`), and the copy homes `bandText.ts`, `tenonText.ts`, `rectTenonText.ts`, `stretcherText.ts`, `apronText.ts`, `boxJointText.ts`,
-  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts`, `splineText.ts` (splined miters: every slot and spline string) and `biscuitText.ts` (a biscuit slot's place on its miter face, copy review fu 831), and `labels.ts` (part labels' strings) (`banding.ts` and
+  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts`, `splineText.ts` (splined miters: every slot and spline string) and `biscuitText.ts` (a biscuit slot's place on its miter face, copy review fu 831; a face slot's centres; Biscuit the joints' too narrow and too thin lengths, fu 847), and `labels.ts` (part labels' strings) (`banding.ts` and
   `roundTenons.ts`, `rectTenons.ts`, `mortises.ts`, `miterSlots.ts`, `miterSlotFaults.ts`, `biscuitSlots.ts`, `biscuitSlotFaults.ts` and `splines.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
   `quantity.ts`'), and `jointClear.ts` and `jointOverlap.ts` (`jointClear.ts`' `CLEAR_WORDS` and `jointOverlap.ts`' notes name a

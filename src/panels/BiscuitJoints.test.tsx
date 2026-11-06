@@ -30,11 +30,26 @@ describe('the Biscuit the joints section', () => {
   it('shows with the joint count, Size (Auto, #0, #10, #20) and Count Auto', () => {
     open(docOf(carcase()), ALL);
     expect(screen.getByRole('heading', { name: 'Biscuit the joints' })).toBeTruthy();
-    expect(screen.getByText(buttJointsCount(4))).toBeTruthy();
+    expect(screen.getByText('4 joints')).toBeTruthy();
     const sels = screen.getAllByLabelText('Size') as HTMLSelectElement[];
     expect(Array.from(sels.at(-1)!.options).map((o) => o.text)).toEqual(['Auto', '#0', '#10', '#20']);
     expect((screen.getAllByLabelText('Count').at(-1) as HTMLInputElement).placeholder).toBe('Auto');
     expect(button().disabled).toBe(false);
+  });
+
+  // fu 847 A: one kind group, no breakdown; mixed, `N joints: B butt, E edge` (butt = the end classes, edge = the edge classes).
+  it('the count: one kind group plain, mixed broken down (the carcase and two face-frame stiles: 4 end, 2 edge)', () => {
+    const fs = (id: string, name: string, x: number) => createBoard({ id, name, length: 30, width: 1.5, thickness: T, posture: 'upright', position: [x, T, 11.25] });
+    open(docOf([...carcase(), fs('FL', 'Left stile', 0), fs('FR', 'Right stile', 36 - 1.5)]), [...ALL, 'FL', 'FR']);
+    expect(screen.getByText('6 joints: 4 butt, 2 edge')).toBeTruthy();
+  });
+  it('buttJointsCount: one joint, all butt, all edge, mixed', () => {
+    expect(buttJointsCount(['end-face'])).toBe('1 joint');
+    expect(buttJointsCount(['edge-edge'])).toBe('1 joint');
+    expect(buttJointsCount(['end-face', 'end-edge', 'end-face', 'end-face'])).toBe('4 joints');
+    expect(buttJointsCount(['edge-edge', 'edge-face'])).toBe('2 joints');
+    expect(buttJointsCount(['end-face', 'edge-face', 'end-edge', 'edge-edge', 'end-face', 'end-face', 'end-face', 'end-edge'])).toBe('8 joints: 6 butt, 2 edge');
+    expect(buttJointsCount(['edge-face', 'end-edge'])).toBe('2 joints: 1 butt, 1 edge');
   });
 
   it('is absent when no joint is offered (two parts that do not touch)', () => {

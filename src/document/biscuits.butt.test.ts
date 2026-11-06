@@ -15,7 +15,7 @@ import {
 } from './biscuits';
 import {
   BUTT_COUNT, BUTT_NO_JOINT, buttAlreadyBiscuited, buttAlreadyJoined, buttBiscuitedNote, buttFaultReason, buttInTheWay, buttLeaning,
-  buttOutsideDefinition, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
+  buttOutsideDefinition, buttPartTooThin, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
 } from './biscuitText';
 
 /*
@@ -155,13 +155,30 @@ describe('the measured rows (spec §8.2; the plan\'s "Measured Auto values")', (
       const p = plan(doc);
       expect(p.joints).toBe(0);
       expect(p.parts.size).toBe(0);
-      expect(p.skipped).toEqual([{ a: 'Top rail', b: 'Left stile', reason: buttTooNarrow('0') }]);
+      expect(p.skipped).toEqual([{ a: 'Top rail', b: 'Left stile', reason: 'the joint is 2" long, and a #0 biscuit needs 2-7/16"' }]);
       expect(applyButtBiscuits(doc, p)).toBe(doc);
-      expect(buttBiscuitedNote(p.joints, p.sizes, p.skipped)).toBe('Nothing biscuited. Skipped Top rail – Left stile: too narrow for a #0 biscuit.');
+      expect(buttBiscuitedNote(p.joints, p.sizes, p.skipped)).toBe('Nothing biscuited. Skipped Top rail – Left stile: the joint is 2" long, and a #0 biscuit needs 2-7/16".');
     });
     it('a typed #20 on the 2 1/2" rail: skipped and named', () => {
       const doc = pair(2.5);
-      expect(plan(doc, { size: '20', count: null }).skipped).toEqual([{ a: 'Top rail', b: 'Left stile', reason: buttTooNarrow('20') }]);
+      expect(plan(doc, { size: '20', count: null }).skipped).toEqual([{ a: 'Top rail', b: 'Left stile', reason: 'the joint is 2-1/2" long, and a #20 biscuit needs 2-7/8"' }]);
+    });
+    // fu 847 C: the run is FLOORED to the grid, the need CEILED, so a skipped joint never reads at or above its need. A typed #10
+    // on a 2.6" rail: the real need is 2.362 + 2 × 1/8 = 2.612" (> 2.6, skipped), ceiled 2-5/8"; the run ROUNDED would read
+    // 2-5/8" too, floored it reads 2-9/16". (A 2.43" rail, the ruling's example, takes a #0: its need is 2.386".)
+    it('a typed #10 on a 2.6" rail: the run floored (2-9/16"), the need ceiled (2-5/8"); a 2.37" rail reads 2-5/16" against 2-7/16"', () => {
+      expect(biscuitSpec('10').long + 2 / 8).toBeGreaterThan(2.6);
+      expect(plan(pair(2.6), { size: '10', count: null }).skipped.map((x) => x.reason)).toEqual(['the joint is 2-9/16" long, and a #10 biscuit needs 2-5/8"']);
+      expect(plan(pair(2.37)).skipped.map((x) => x.reason)).toEqual(['the joint is 2-5/16" long, and a #0 biscuit needs 2-7/16"']);
+      expect(plan(pair(2.43)).joints).toBe(1);
+    });
+    it('metric: a 50 mm rail into a 38 mm stile: the joint is 50 mm long, and a #0 needs 61 mm (54.26 + 2 × 3, ceiled)', () => {
+      const mm = (x: number) => x / 25.4;
+      const doc = docOf([
+        createBoard({ id: 'S', name: 'Left stile', length: mm(760), width: mm(38), thickness: mm(18), posture: 'upright', position: [0, 0, 0] }),
+        createBoard({ id: 'R', name: 'Top rail', length: mm(500), width: mm(50), thickness: mm(18), posture: 'on-edge', position: [mm(38), mm(760 - 50), 0] }),
+      ], { units: { display: 'metric-mm', precision: 16 } });
+      expect(plan(doc).skipped.map((x) => x.reason)).toEqual(['the joint is 50 mm long, and a #0 biscuit needs 61 mm']);
     });
   });
 
@@ -213,8 +230,8 @@ describe('the measured rows (spec §8.2; the plan\'s "Measured Auto values")', (
       for (const id of ['L', 'R']) expect(stations(doc, p, id)).toEqual([g16(25), g16(113), g16(25), g16(113)]);
       expect(fresh(doc, p, 'K')).toEqual([]);
       expect(p.skipped).toEqual([
-        { a: 'Back', b: 'Bottom', reason: buttTooThin('0') },
-        { a: 'Back', b: 'Top', reason: buttTooThin('0') },
+        { a: 'Back', b: 'Bottom', reason: 'the joint is too thin for a #0 biscuit (needs 5/16")' },
+        { a: 'Back', b: 'Top', reason: 'the joint is too thin for a #0 biscuit (needs 5/16")' },
       ]);
     });
   });
@@ -235,6 +252,17 @@ describe('the measured rows (spec §8.2; the plan\'s "Measured Auto values")', (
     expect(sizes(doc, p3, 'L')).toEqual(['20']);
     expect(11.25 - last).toBeLessThan(0.75 + 0.75);   // the slot is near the strip: the stop is what keeps it off
     sound(doc, p3);
+  });
+
+  // fu 847 C (the controller's ruling 1): the need is long + the stops the planner USED, so a raised stop (here the 3/4" edging's,
+  // 15/16") is in it: a 3" banded side takes nothing, and its sentence's need (2.136 + 15/16 + 1/8 → 3-1/4") exceeds its run.
+  it('a 3" banded side into the top: too narrow, the printed need includes the raised stop and exceeds the printed run', () => {
+    const edging: BandType = { id: 'e', name: 'Edging', kind: 'solid', thickness: 0.75, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+    const L = side('L', 'Left', 0, { width: 3 });
+    const doc = docOf([flatP('T', 'Top', 30 + T), { ...L, bands: [{ side: { across: 'width', from: 'max' }, type: 'e' }] }], { bandTypes: [edging] });
+    const p = plan(doc);
+    expect(p.joints).toBe(0);
+    expect(p.skipped.map((x) => x.reason)).toEqual(['the joint is 3" long, and a #0 biscuit needs 3-1/4"']);
   });
 
   it('a metric carcase (18 mm): #20, two each at 44 mm and 191 mm, stops 3 mm', () => {
@@ -363,16 +391,28 @@ describe('§8.2: the count and the size', () => {
     const shelf = createBoard({ id: 'S', name: 'Shelf', length: 18 - T, width: 11.25, thickness: T, position: [T, 15, 0] });
     const doc = docOf([...carcase(), div, shelf]);
     const p = plan(doc, AUTO, ['S', 'D']);
-    expect(p.skipped).toEqual([{ a: 'Shelf', b: 'Divider', reason: buttTooThin('0') }]);
+    expect(p.skipped).toEqual([{ a: 'Shelf', b: 'Divider', reason: 'Divider is too thin for a #0 biscuit (needs 7/16")' }]);
+    // A typed #10 (10 mm + 1/16" = 0.456" → 1/2"): the same words for that size.
+    expect(plan(doc, { size: '10', count: null }, ['S', 'D']).skipped.map((x) => x.reason)).toEqual(['Divider is too thin for a #10 biscuit (needs 1/2")']);
   });
   it('too thin, not too narrow: a glue-up of 1/4" boards (the contact\'s short side under 4 mm + two 1/16" walls) takes nothing', () => {
     const g = (id: string, z: number) => createBoard({ id, name: `Board ${id}`, length: 30, width: 6, thickness: 0.25, position: [0, 0, z] });
     const doc = docOf([g('1', 0), g('2', 6)]);
-    expect(plan(doc).skipped).toEqual([{ a: 'Board 1', b: 'Board 2', reason: buttTooThin('0') }]);
-    expect(plan(doc, { size: '20', count: null }).skipped).toEqual([{ a: 'Board 1', b: 'Board 2', reason: buttTooThin('20') }]);
+    expect(plan(doc).skipped).toEqual([{ a: 'Board 1', b: 'Board 2', reason: 'the joint is too thin for a #0 biscuit (needs 5/16")' }]);
+    expect(plan(doc, { size: '20', count: null }).skipped).toEqual([{ a: 'Board 1', b: 'Board 2', reason: 'the joint is too thin for a #20 biscuit (needs 5/16")' }]);
     // The control: 5/16" boards (0.3125 ≥ 0.2825) take a slot.
     const h = (id: string, z: number) => createBoard({ id, name: `Board ${id}`, length: 30, width: 6, thickness: 0.3125, position: [0, 0, z] });
     expect(plan(docOf([h('1', 0), h('2', 6)])).joints).toBe(1);
+  });
+  it('too thin in metric: a part (#20: 12.3 + 2 = 14.3 → 15 mm) and the joint (4 + 2 × 2 = 8 mm)', () => {
+    const mm = (x: number) => x / 25.4;
+    const mside = (id: string, name: string, x: number, t: number) => createBoard({ id, name, length: mm(720), width: mm(300), thickness: mm(t), posture: 'upright', rotation: 90, position: [x, mm(18), 0] });
+    const shelf = createBoard({ id: 'S', name: 'Shelf', length: mm(400), width: mm(300), thickness: mm(18), position: [mm(14), mm(300), 0] });
+    const metric = { units: { display: 'metric-mm' as const, precision: 16 } };
+    const doc = docOf([mside('D', 'Divider', 0, 14), shelf], metric);
+    expect(plan(doc, { size: '20', count: null }, ['S', 'D']).skipped.map((x) => x.reason)).toEqual(['Divider is too thin for a #20 biscuit (needs 15 mm)']);
+    const g = (id: string, z: number) => createBoard({ id, name: `Board ${id}`, length: mm(760), width: mm(150), thickness: mm(7), position: [0, 0, z] });
+    expect(plan(docOf([g('1', 0), g('2', mm(150))], metric)).skipped.map((x) => x.reason)).toEqual(['the joint is too thin for a #0 biscuit (needs 8 mm)']);
   });
 });
 
@@ -385,6 +425,7 @@ describe('§8.1: skips, each named', () => {
     expect(p.joints).toBe(0);
     expect(p.parts.size).toBe(0);
     expect(p.skipped.map((s) => s.reason)).toEqual(Array(4).fill(buttAlreadyBiscuited));
+    expect(buttBiscuitedNote(p.joints, p.sizes, p.skipped)).toBe('Nothing biscuited. Already biscuited (remove the slots there first): Left – Bottom, Right – Bottom, Left – Top and Right – Top.');
   });
   it('already joined: a dowel bore into the Left side\'s top end skips Left – Top only', () => {
     const bore: HoleRow = { id: 'h', face: 'length', from: 'max', diameter: 0.375, depth: 1, along: 'width', alongFrom: 'min', station: 5, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.375 };
@@ -423,8 +464,25 @@ describe('§8.1: skips, each named', () => {
   });
   it('the note names the joints biscuited, the sizes when two, and every skip', () => {
     expect(buttBiscuitedNote(6, ['20', '10'], [{ a: 'Left', b: 'Top', reason: buttAlreadyBiscuited }]))
-      .toBe('Biscuited 6 joints with #20 and #10 biscuits. Skipped Left – Top: already biscuited; remove its biscuit slots first.');
+      .toBe('Biscuited 6 joints with #20 and #10 biscuits. Skipped Left – Top: already biscuited (remove the slots there first).');
     expect(buttBiscuitedNote(1, ['20'], [])).toBe('Biscuited 1 joint.');
+  });
+  // fu 847 B: an IDENTICAL reason given twice or more is one sentence, capitalised, its joints listed; a reason given once keeps
+  // its own `Skipped …` sentence; groups in the order of their first skip.
+  it('skips grouped by identical reason, in the order of the first skip; a single one stays a sentence', () => {
+    const narrow = 'the joint is 2" long, and a #0 biscuit needs 2-7/16"';
+    expect(buttBiscuitedNote(0, [], [
+      { a: 'Left', b: 'Bottom', reason: buttAlreadyBiscuited },
+      { a: 'Rail', b: 'Stile', reason: narrow },
+      { a: 'Right', b: 'Bottom', reason: buttAlreadyBiscuited },
+      { a: 'Divider', b: 'Bottom', reason: buttAlreadyBiscuited },
+    ])).toBe('Nothing biscuited. Already biscuited (remove the slots there first): Left – Bottom, Right – Bottom and Divider – Bottom.'
+      + ' Skipped Rail – Stile: the joint is 2" long, and a #0 biscuit needs 2-7/16".');
+    expect(buttBiscuitedNote(2, ['20'], [
+      { a: 'Rail', b: 'Stile', reason: narrow },
+      { a: 'Left', b: 'Top', reason: buttAlreadyBiscuited },
+      { a: 'Right', b: 'Top', reason: buttAlreadyBiscuited },
+    ])).toBe('Biscuited 2 joints. Skipped Rail – Stile: the joint is 2" long, and a #0 biscuit needs 2-7/16". Already biscuited (remove the slots there first): Left – Top and Right – Top.');
   });
 });
 
@@ -456,7 +514,25 @@ describe('the decider is the backstop (spec §8.3, C8)', () => {
     expect(fresh(doc, p, 'R')).toHaveLength(2);   // Right – Bottom only
     expect(fresh(doc, p, 'T')).toHaveLength(2);   // Left – Top only
     sound(doc, p);
-    expect(buttFaultReason('Top', 'thickness', 'min', 'meets')).toBe('the biscuit slot in Top\'s thickness min face would run into another cut, hole or joint');
+    expect(buttFaultReason('Top', 'thickness', 'min', 'meets')).toBe('its slot in Top\'s thickness min face would meet another slot, hole or cut in Top');
+    expect(buttFaultReason('Top', 'thickness', 'min', 'size')).toBe('its slot in Top\'s thickness min face would be the wrong size for its biscuit');
+    expect(buttFaultReason('Top', 'thickness', 'min', 'breaks-out')).toBe('its slot in Top\'s thickness min face would break out of the part');
+    expect(buttFaultReason('Top', 'thickness', 'min', 'off-face')).toBe('its slot in Top\'s thickness min face would run off the face');
+    expect(buttFaultReason('Rail', 'length', 'max', 'off-face')).toBe('its slot in Rail\'s length max end would run off the end');
+    expect(buttFaultReason('Side', 'width', 'min', 'off-face')).toBe('its slot in Side\'s width min edge would run off the edge');
+  });
+
+  // The words floor the run and ceil the need again to the DISPLAY tick: a project shown to 1/4" never prints a need below the
+  // real one, nor a run at or above it.
+  it('the length words at a coarser display precision (1/4"): run floored, need ceiled to the tick', () => {
+    const q = { display: 'imperial-fractional' as const, precision: 4 };
+    expect(buttTooNarrow('0', 2.2, 2.3125, q)).toBe('the joint is 2" long, and a #0 biscuit needs 2-1/2"');
+    expect(buttPartTooThin('Divider', '0', 0.3125, q)).toBe('Divider is too thin for a #0 biscuit (needs 1/2")');
+    expect(buttTooThin('0', 0.3125, q)).toBe('the joint is too thin for a #0 biscuit (needs 1/2")');
+  });
+
+  it('the already-biscuited reason (fu 847 E)', () => {
+    expect(buttAlreadyBiscuited).toBe('already biscuited (remove the slots there first)');
   });
 
   it('every joint faulted: nothing written, each named', () => {

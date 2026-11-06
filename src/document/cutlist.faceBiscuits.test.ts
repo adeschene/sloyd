@@ -86,7 +86,7 @@ describe('face biscuit slots on the cut list (butt biscuits spec §9, inv 18)', 
     const lines = biscuitLines(docOf([b]), 'Side');
     expect(lines).toHaveLength(2);
     expect(lines[0]).toBe('1 #20 biscuit slot in the length max end, centre 3" from the width min side');
-    expect(lines[1]).toMatch(/^1 #20 biscuit slot in the length max end, centre 11-3\/16" from the width min side — check: runs off its face/);
+    expect(lines[1]).toMatch(/^1 #20 biscuit slot in the length max end, centre 11-3\/16" from the width min side — check: runs off its end/);
   });
 
   it('the line builder alone (`faceBiscuitCutLine`), from `faceSlotPlace`', () => {

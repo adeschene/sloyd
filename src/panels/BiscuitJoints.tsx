@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument } from '../document/tree';
-import { buttJoints } from '../document/biscuits';
+import { buttJoints, type ButtJoint } from '../document/biscuits';
 import { BISCUIT_SIZES } from '../document/biscuitModel';
 import { biscuitSlotsOf, faceSlotPlace } from '../document/biscuitSlots';
 import { biscuitSlotFaults } from '../document/biscuitSlotFaults';
@@ -46,7 +46,7 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
   return (
     <>
       <h3>{BUTT_HEADING}</h3>
-      {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{buttJointsCount((joints as unknown[]).length)}</p>}
+      {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{buttJointsCount((joints as ButtJoint[]).map((j) => j.kind))}</p>}
       <div className="field-grid field-grid-2">
         <div className="field">
           <label htmlFor={sizeId}>{BISCUIT_FIELD_SIZE}</label>
