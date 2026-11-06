@@ -91,7 +91,7 @@ and two thin entry points. The `'judged'` and `'drawn'` kinds keep their meaning
 - **Field table** (inv 40): `BISCUIT_SLOT_FIELDS`, every field but `id`, checked by `satisfies`. The cut list groups by it.
 - **Canonical form**: through `withBiscuitSlots`, ordered by (`face`, `from`, then the mouth's centre along `along` from the
   min side). Fields are written in the declared order, and an empty list removes the key (G5).
-  *[Amended (build), BB-R3 and BB-R4, awaiting approval: the order is SIZE-INDEPENDENT (`face`, `from`, `along`, `alongFrom`,
+  *[Amended (build), BB-R3 and BB-R4, approved: the order is SIZE-INDEPENDENT (`face`, `from`, `along`, `alongFrom`,
   `station`, then the remaining fields in declared order), not the mouth's centre from the min side, and `withBiscuitSlots` keeps
   the slot objects and rewrites no field; the constructors write the declared order.]*
 - **Mirrors** (inv 44), by flag flips only. Along `d`: `from` flips when `face === d`, `alongFrom` when `along === d`,
@@ -343,7 +343,7 @@ slots on thick stock (widen fu 833); Biscuit the joints again (widen fu 836); jo
 - **C10, dovetails and box joints refuse a face slot only on or measured from the moved end** (builder check Q3). Carrying the
   miter rule over wholesale would block dovetailing any carcase side with biscuited shelves. *Cost if wrong:* a narrower rule to
   test; a slot it misses is still judged by `slotRefusal`.
-  *[Amended (build), BB-R24, awaiting approval: the last clause is FALSE. `dovetailCorners` / `boxJointCorners` never call
+  *[Amended (build), BB-R24, approved: the last clause is FALSE. `dovetailCorners` / `boxJointCorners` never call
   `slotRefusal`. The fix: both planners confirm every face slot on the TRIAL parts (`faceSlotJointRefusal`, an ADDED fault refuses
   with biscuit words), and lipped dovetails' moved J faces read the same end rule. See below.]*
   *[Amended (build), BB-R27: C10 holds at ONE end only. A face slot SET OUT FROM an end refuses Dovetail and Box joint at that end,
@@ -390,7 +390,7 @@ slots on thick stock (widen fu 833); Biscuit the joints again (widen fu 836); jo
 Rulings and differences from the build: 2026-11-06, branch `butt-biscuits` off master `348f4009`, commits `348f4009..c8adb506`.
 There were 8 code tasks, each reviewed clean, and Tasks 3, 6 and 8 each took one fix round. The sources are the controller's ledger
 `.superpowers/sdd/2026-11-06-sloyd-butt-biscuits/progress.md` and the measured table in the plan,
-`docs/superpowers/plans/2026-11-06-sloyd-butt-biscuits.md`, "Measured Auto values". **Status: awaiting the user's approval.**
+`docs/superpowers/plans/2026-11-06-sloyd-butt-biscuits.md`, "Measured Auto values". **Status: APPROVED by the user 2026-11-06 ("approved, merge it").**
 Each line says what was decided, why, and what it costs if wrong. Inv 70, and the widened invs 33, 38, 39 (d), 40, 41, 45, 55, 56, 61,
 62, 64 and 68 (`docs/invariants.md`), state the build.
 
@@ -498,7 +498,7 @@ Each line says what was decided, why, and what it costs if wrong. Inv 70, and th
   `THIN_PANEL` (1/2") or thinner, by role, as the joinery's `generate/joints/sites.ts` does. The shipped gate read only the broad-face
   part. So an INSET back between the sides was offered, its edges against the sides' broad faces, and took #20 slots. A back laid on
   the sides' back edges was already gated. End ↔ broad face and end ↔ edge stay UNGATED, because BB-R15's 1/2" divider's end into a
-  top takes #20. *The residual, awaiting the user:* a 1/2" inset back's top and bottom ENDS, into the bottom and the top, are still
+  top takes #20. *The residual (approved as is by the user 2026-11-06):* a 1/2" inset back's top and bottom ENDS, into the bottom and the top, are still
   offered. A 1/4" back's ends are offered too, then skipped as too thin (BB-R26). *Cost if wrong:* the ends gate is one clause, and
   the tests pin the offered list exactly.
 - **BB-R26 (final review): "too thin", not "too narrow", for a short side.** A joint is skipped as `buttTooThin(size)` (`too thin
@@ -555,4 +555,4 @@ Process note: in Tasks 3 and 4 the code was written before the tests (RED was an
 accepted as evidence. From Task 5 on, tests first was mandatory and each report shows a real RED. Residue: follow-ups 847–858
 (`docs/follow-ups.md`), 847 the copy review.
 
-**Status: awaiting the user's approval.**
+**Status: APPROVED by the user 2026-11-06 ("approved, merge it").**

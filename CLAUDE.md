@@ -529,8 +529,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     lens core under `biscuitLens` and `faceBiscuitLens`, `biscuitJoints` THE recogniser, `buttBiscuitPlan` the ONE planner.** Face-slot-free is
     byte for byte as before (no key, never `[]` or `undefined`). Hole-like; written only through `withBiscuitSlots` (size-independent order,
     objects kept); mirrors are flag flips; SHARED (inv 45); ids in ONE scope with `miterSlots` (inv 33). The ENTRY face is the slot's MOUTH
-    PLANE (`floorBreaksBox`'s `entry`: only the far face is zero skin on that dimension; every vertex still tested; BB-R5, an inv 68 question
-    awaiting the user). **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.** `meets` through ONE `slotMeets`: miter slots, kerfs and face slots see each other both ways. Face pairs: the same size,
+    PLANE (`floorBreaksBox`'s `entry`: only the far face is zero skin on that dimension; every vertex still tested; BB-R5, approved by the user
+    2026-11-06). **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.** `meets` through ONE `slotMeets`: miter slots, kerfs and face slots see each other both ways. Face pairs: the same size,
     opposed normals, mouths coinciding within `TOUCH`, separate `kind: 'face'` entries after the miter joints; held toward the floor (inv 39 (d)),
     counted with the miter pairs (inv 55). **PROHIBITION: never pair a face slot with a miter slot or with a slot of another size, and never widen a fault rule to let a face slot pass.**
     Biscuit the joints: whole-action refusals before `edit()`, every per-joint condition (a planned decider fault included) SKIPPED and named,
