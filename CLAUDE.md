@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Production: `5aec920d` (merge `8aa7f2b8`), bundle `index-B1jFzz3W.js`, CSS `index-CHdJmVk3.css`, SCHEMA 43** (butt, edge and T biscuits fu 832; deployed 2026-11-06; detail: `docs/rounds.md`).
 - **Rollback:** the nearest refusing boundary is `e955dd19` (`index-Ce8Hk-5Q.js`, schema 42) — it refuses every project saved at 43 (a 42 build would drop face slots silently); export first. Below it, `13a4f3fd` is free of the 42 boundary; `8cc50b87` (`index-BrRYIdwx.js`, schema 41) refuses every project saved at 42.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-06):** butt, edge and T biscuits (fu 832, SCHEMA 43) MERGED `8aa7f2b8` and DEPLOYED 2026-11-06 as `index-B1jFzz3W.js`; browser check 13 PASS + check 6 and the by-eye items owed; BB-R1–R29 approved by the user 2026-11-06; copy review fu 847 next for this round. Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **NEXT (2026-11-06):** butt, edge and T biscuits (fu 832, SCHEMA 43) MERGED `8aa7f2b8` and DEPLOYED 2026-11-06 as `index-B1jFzz3W.js`; browser check 13 PASS + check 6 and the by-eye items owed; BB-R1–R29 approved by the user 2026-11-06; copy review fu 847 MERGED `bebb862b` (not deployed; no schema change). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
