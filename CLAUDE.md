@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Production: `e955dd19`, bundle `index-Ce8Hk-5Q.js`, CSS `index-CHdJmVk3.css`, SCHEMA 42** (biscuited miters fu 769 + copy review fu 831; deployed 2026-11-05; detail: `docs/rounds.md`).
 - **Rollback:** to `13a4f3fd` (`index-DCBDQ72R.js`) is free (no schema change); the nearest refusing boundary is `8cc50b87` (`index-BrRYIdwx.js`, schema 41) — it refuses every project saved at 42; export first. Below it, `87be2425` or `44d2b28a` are free of the 41 boundary; `6cf976fc` (`index-CtP972Jx.js`, schema 40) refuses every project saved at 41.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-06):** butt, edge and T biscuits (fu 832, SCHEMA 43) are BUILT on branch `butt-biscuits`, NOT merged or deployed: the final whole-branch review, the browser check (`docs/browser-verification-butt-biscuits.md`) and the user's approvals (BB-R1–R24, BB-R5 an inv 68 question; by eye) come first. Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **NEXT (2026-11-06):** butt, edge and T biscuits (fu 832, SCHEMA 43) are BUILT on branch `butt-biscuits`, NOT merged or deployed; the final whole-branch review is taken (fix wave `55f1ac0c`). The browser check (`docs/browser-verification-butt-biscuits.md`) and the user's approvals (BB-R1–R29, BB-R5 an inv 68 question, BB-R25's inset-back ends; by eye) come first. Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -530,7 +530,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     byte for byte as before (no key, never `[]` or `undefined`). Hole-like; written only through `withBiscuitSlots` (size-independent order,
     objects kept); mirrors are flag flips; SHARED (inv 45); ids in ONE scope with `miterSlots` (inv 33). The ENTRY face is the slot's MOUTH
     PLANE (`floorBreaksBox`'s `entry`: only the far face is zero skin on that dimension; every vertex still tested; BB-R5, an inv 68 question
-    awaiting the user). `meets` through ONE `slotMeets`: miter slots, kerfs and face slots see each other both ways. Face pairs: the same size,
+    awaiting the user). **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.** `meets` through ONE `slotMeets`: miter slots, kerfs and face slots see each other both ways. Face pairs: the same size,
     opposed normals, mouths coinciding within `TOUCH`, separate `kind: 'face'` entries after the miter joints; held toward the floor (inv 39 (d)),
     counted with the miter pairs (inv 55). **PROHIBITION: never pair a face slot with a miter slot or with a slot of another size, and never widen a fault rule to let a face slot pass.**
     Biscuit the joints: whole-action refusals before `edit()`, every per-joint condition (a planned decider fault included) SKIPPED and named,
@@ -542,7 +542,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 14882 tests (2 todo) across 437 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 14888 tests (2 todo) across 438 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -551,7 +551,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–856). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–858). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

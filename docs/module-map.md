@@ -529,14 +529,14 @@ src/
 │   │                     Biscuit the miters shares are FACTORED, never copied (biscuits §8.3): findCorners (with the planner's SlotCornerWords), depthLimit,
 │   │                     stopNeed / regionNeed over a list of SlotPoints from the slot's end (a spline's prism corners, `boxEnd`; a biscuit's judged lens),
 │   │                     cutStops / autoStopNeed (step 4's stops), confirmSlots (step 5: the decider, the planner's fault words) and finishSlotPlan (steps
-│   │                     6–8, the assertion against the planner's recogniser); splines.plan / .joints / .refactor (splinePlan's output pinned across the
+│   │                     6–8, the assertion against the planner's recogniser, MITER pairs only, BB-R29); splines.plan / .joints / .refactor (splinePlan's output pinned across the
 │   │                     factoring) tests, store.splines.test.ts
 │   │                     BUTT BISCUITS (inv 70): biscuitJoints keeps its miter pairs as before (`kind: 'miter'` added) and APPENDS face joints as separate
 │   │                     entries (BB-R12) when some part has biscuitSlots; BiscuitPair { kind: 'miter' | 'face'; sa; sb; size } with slot IDS (BB-R11);
 │   │                     matchSlots(boards, slots, wantBiscuit) (the pairing loop factored out of slotJoints, one call per kind, its own used sets);
 │   │                     faceWorldSlots (each part's fault-free face slots, world mouth and inward normal). Side gains `plain?: true` (a stock face: stopNeed
 │   │                     exempts no miter); sideOf and sharedOn exported; cutStops takes optional `extra` regions per side (band strips, C9);
-│   │                     splines.plainSide.test.ts, biscuits.faceJoints.test.ts
+│   │                     splines.plainSide.test.ts, biscuits.faceJoints.test.ts, biscuits.finishAssert.test.ts (finishSlotPlan's miter-pair filter, BB-R29)
 │   ├── splineText.ts     THE splined-miter words (→ units): slotFaultSentence (the edit refusal), miterSlotLine(b, s, units, bandTypes) (the bench line:
 │   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), miterSlotPropertiesLine (Properties' Miter slots list: a through slot `Through slot <kerf>, <depth> deep`, a picked material named, `— check:` as miterSlotLine), slotFaultNote
 │   │                     (the checks' `slot-fault`, `slot k of n` on a many-slot end, fu 779), the planner's refusals and success notes (splinedThroughNote), the panel's labels, the Splines
@@ -587,7 +587,7 @@ src/
 │   │                     undo); biscuits.plan.test.ts, store.biscuits.test.ts. Its sentences are biscuitText.ts' (which also gives Spline, Key and Dowel
 │   │                     the miters their `already biscuited` refusal, checked before their slot test)
 │   │                     BISCUIT THE JOINTS (butt biscuits §8, inv 70): ButtKind, FaceSide (Side & { plain, face, from, along }, R-P2), ButtJoint, ButtPlan;
-│   │                     buttJoints (faceContacts among the selection, classed by axisDimensions; the whole-end rule within TOUCH; THIN_PANEL; a leaning
+│   │                     buttJoints (faceContacts among the selection, classed by axisDimensions; the whole-end rule within TOUCH; THIN_PANEL on EITHER part of an edge ↔ face, BB-R25; a leaning
 │   │                     part refuses), worldFaceSlot0 (worldSlot0's face analogue: flag flips, station rounded in a's stored frame), buttBiscuitPlan (THE
 │   │                     planner, pure: skips named in order (already biscuited, shaped, joined, an edging on the face; too thin, too narrow, in the way, too
 │   │                     short; a planned decider fault, BB-R17, re-judged in a loop), Auto size per joint (C3), centred across exactly, Auto count over the

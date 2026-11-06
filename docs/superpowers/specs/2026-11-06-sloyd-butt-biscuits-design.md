@@ -179,7 +179,7 @@ stock boxes, axis-aligned since every part is turned by quarter turns; inv 44). 
 | end ↔ broad face | carcase side to top or bottom; a fixed shelf (T) | yes, when A's WHOLE end lies in the contact |
 | end ↔ edge | face-frame rail to stile | yes, A's whole end in the contact |
 | edge ↔ edge | glued-up top | yes, over the overlap |
-| edge ↔ broad face | face frame onto the carcase's front edges | yes, over the overlap, unless the broad-face part is 1/2" or thinner (`THIN_PANEL`, the joinery's back-and-bottom rule; the user, 2026-11-06): a back is never biscuited unasked |
+| edge ↔ broad face | face frame onto the carcase's front edges | yes, over the overlap, unless the broad-face part is 1/2" or thinner (`THIN_PANEL`, the joinery's back-and-bottom rule; the user, 2026-11-06): a back is never biscuited unasked. *[Amended (build), BB-R25: unless EITHER part is 1/2" or thinner, so an inset back's edges are not offered either.]* |
 | end ↔ end | lengthening | no (non-goal) |
 | broad face ↔ broad face | lamination | no (non-goal) |
 
@@ -346,6 +346,9 @@ slots on thick stock (widen fu 833); Biscuit the joints again (widen fu 836); jo
   *[Amended (build), BB-R24, awaiting approval: the last clause is FALSE. `dovetailCorners` / `boxJointCorners` never call
   `slotRefusal`. The fix: both planners confirm every face slot on the TRIAL parts (`faceSlotJointRefusal`, an ADDED fault refuses
   with biscuit words), and lipped dovetails' moved J faces read the same end rule. See below.]*
+  *[Amended (build), BB-R27: C10 holds at ONE end only. A face slot SET OUT FROM an end refuses Dovetail and Box joint at that end,
+  and the planner sets every face slot's inset out from `acrossFrom: 'min'`, so a carcase side's shelf slots refuse a joint at the
+  side's bottom end until `resizeEnd` rebases face slots (fu 857).]*
 
 ## 13. Questions for the user
 
@@ -356,6 +359,7 @@ slots on thick stock (widen fu 833); Biscuit the joints again (widen fu 836); jo
   the same geometry as a face frame on the front edges.
   **Answered (the user, 2026-11-06):** "Skip them, name them": every joint that fits is biscuited and each skipped one is named in
   the note (§8.1). "Not thin panels": an edge ↔ broad-face contact whose broad-face part is 1/2" or thinner is not offered.
+  *[Amended (build), BB-R25: read as EITHER part 1/2" or thinner; an inset back's ENDS are still offered, put to the user.]*
 
 ## 14. Verification
 
@@ -490,6 +494,29 @@ Each line says what was decided, why, and what it costs if wrong. Inv 70, and th
   - **Lipped J faces.** Step 4b reads every J face that `moveJ` moves through `endRefusal`, as an end of the J dimension.
 
   *Cost if wrong:* a refusal where a joint would have cleared by a hair (CONSERVATIVE).
+- **BB-R25 (final review): the thin-panel gate reads EITHER part.** An edge ↔ broad-face contact is not offered when either part is
+  `THIN_PANEL` (1/2") or thinner, by role, as the joinery's `generate/joints/sites.ts` does. The shipped gate read only the broad-face
+  part. So an INSET back between the sides was offered, its edges against the sides' broad faces, and took #20 slots. A back laid on
+  the sides' back edges was already gated. End ↔ broad face and end ↔ edge stay UNGATED, because BB-R15's 1/2" divider's end into a
+  top takes #20. *The residual, awaiting the user:* a 1/2" inset back's top and bottom ENDS, into the bottom and the top, are still
+  offered. A 1/4" back's ends are offered too, then skipped as too thin (BB-R26). *Cost if wrong:* the ends gate is one clause, and
+  the tests pin the offered list exactly.
+- **BB-R26 (final review): "too thin", not "too narrow", for a short side.** A joint is skipped as `buttTooThin(size)` (`too thin
+  for a #<size> biscuit`) when the contact's SHORT side cannot hold the slot's width plus a wall each side (4 mm + 2 × 1/16"). The
+  same words cover a part whose extent along the slot's normal is under the depth plus a wall. `buttTooNarrow` stays for a run left
+  between the stops that is too short for the chord (the 2" rail). *Cost if wrong:* a copy edit (fu 847).
+- **BB-R27 (final review): C10 holds at one end only** (annotated at C10, §12). A face slot set out from an end (BB-R22's `from`
+  clause) refuses Dovetail and Box joint at that end. `resizeEnd` rebases no face slot, so the slot would travel with the end. The
+  planner stores `acrossFrom: 'min'`, which sets a carcase side's shelf slots out from its BOTTOM. The side's bottom end therefore
+  refuses a dovetail, and its top end does not. The real fix is `resizeEnd` rebasing face slots (fu 857). *Cost if wrong:* an
+  over-refusal the user clears by removing the slots, which CONSERVATIVE allows.
+- **BB-R28 (final review): BB-R5's entry plane is fenced.** Inv 70 gains, verbatim in `docs/invariants.md` and `CLAUDE.md`:
+  "PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it
+  to a miter, through or kerf caller, or to a second face." *Cost if wrong:* none (records). BB-R5's inv 68 question is unchanged.
+- **BB-R29 (final review): `finishSlotPlan`'s assertion counts MITER pairs only.** The recogniser's pairs for a corner are filtered
+  to `kind === 'miter'`, or no `kind`, since `splineJoints`' and `keyJoints`' pairs carry none. A face pair is a separate
+  `biscuitJoints` entry (BB-R12) and can never stand in for a mitered corner. The miter planner tests are green unedited. *Cost if
+  wrong:* none (an assertion made stricter).
 
 **Measured Auto values (2026-11-06, through the real primitives; the full table is in the plan's "Measured Auto values").** Every
 planned slot is fault-free, and every joint a face pair of `biscuitJoints` with one pair per slot:
@@ -517,7 +544,7 @@ of at least 9"; only a typed count meets the rule.
 - §8.3's "any planned fault refusing" is BB-R17's skip.
 - §8.4's draft row gains "its centre" (BB-R8), and the row is `faceBiscuitNote` (BB-R20).
 - §9's cut-list grouping leaves `station` out (BB-R21). The dovetail / box-joint row is BB-R22–R24.
-- C10's cost line is false (BB-R24). C3's and §14's divider expectation is BB-R15's.
+- C10's cost line is false (BB-R24), and C10 holds at one end only (BB-R27). C3's and §14's divider expectation is BB-R15's.
 - The planner's skips add sentences beyond §8.1's drafts (`buttInTheWay`: a cut or edging no stop clears, and an edging on the
   contact face; `buttTooThin`, `buttTooShortFor`, `BUTT_NO_JOINT`, `BUTT_COUNT`, joint-worded link and definition sentences), and
   `faceSlotCheckNote` builds the checks' message (`k of n`, fu 779). All are copy drafts for fu 847.
@@ -525,7 +552,7 @@ of at least 9"; only a typed count meets the rule.
 - `THIN_PANEL` moved to `document/geometry.ts`, and `generate/joints/sites.ts` imports and re-exports it.
 
 Process note: in Tasks 3 and 4 the code was written before the tests (RED was an import failure, or none), and the mutations were
-accepted as evidence. From Task 5 on, tests first was mandatory and each report shows a real RED. Residue: follow-ups 847–856
+accepted as evidence. From Task 5 on, tests first was mandatory and each report shows a real RED. Residue: follow-ups 847–858
 (`docs/follow-ups.md`), 847 the copy review.
 
 **Status: awaiting the user's approval.**

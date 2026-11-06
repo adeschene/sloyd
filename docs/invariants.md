@@ -3743,7 +3743,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `biscuitSlotFaults` its ONE fault decider (CONSERVATIVE, every judged vertex a floor vertex), `miterSlots.ts` `lensOn` the ONE lens core
     under `biscuitLens` (miter) and `faceBiscuitLens` (face), `splines.ts` `biscuitJoints` still THE recogniser (miter and face pairs), and
     `biscuits.ts` `buttBiscuitPlan` the ONE planner of Biscuit the joints** (fu 832; spec `2026-11-06-sloyd-butt-biscuits-design.md` and
-    its *Amended (build)* block BB-R1–R24, awaiting the user's approval). Inv 68's biscuit slot, generalised over a face frame and not
+    its *Amended (build)* block BB-R1–R29, awaiting the user's approval). Inv 68's biscuit slot, generalised over a face frame and not
     copied: the lens, the joint's rule, the count and the planner's steps are the miter round's. **A face-slot-free project is byte for
     byte as before: no `biscuitSlots` key on any part or Shape — never `[]`, never `undefined` — and every reader takes its old path**
     (every new term gated on `hasBiscuitSlots`; `drawingIdentity`, `leanFreeChecks`, `holesSquare.snapshot.json`, the fault snapshots,
@@ -3782,7 +3782,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       every vertex is still tested for leaving the box on all three dimensions, for zero skin on the two in-plane dimensions and at the
       far face. A plain face has no own miter, so no own-miter exemption is reachable. *(BB-R5 is an inv 68 PROHIBITION question awaiting
       the user's approval: the reading is that the mouth plane is where the slot's wood begins, as a miter face is, not an exempted
-      vertex.)* `meets` through `slotMeets`, the ONE composition of what a slot meets (bores, mortise pieces, miter slots, kerfs, other
+      vertex.)* **PROHIBITION: `floorBreaksBox`'s `entry` is passed only by `biscuitSlotFaults`, only for the slot's own mouth face; never widen it to a miter, through or kerf caller, or to a second face.** (BB-R28) `meets` through `slotMeets`, the ONE composition of what a slot meets (bores, mortise pieces, miter slots, kerfs, other
       face slots, rectangular cut regions, dovetail, finger and tenon zones, curves, profiles, bands through `bandsMeetSide` with `own`
       the slot's own end or edge, `null` on a broad face), self-excluded by id. **Miter slots, kerfs and face slots see each other both
       ways** (`slotMeets` serves `miterSlotFaults`, `miterKeyFaults` and `biscuitSlotFaults`), which is sound because miter and face slot
@@ -3802,11 +3802,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Biscuit the joints** (`buttJoints`, `buttBiscuitPlan`, `applyButtBiscuits`; the store's `biscuitButts`;
       `panels/BiscuitJoints.tsx`, below Biscuit the miters): **ONE planner, every whole-action refusal before `edit()` (a leaning part,
       the link, definition and mirror rules), every per-joint condition SKIPPED and named (the user, 2026-11-06), ONE undo entry, the
-      output ASSERTED against `biscuitJoints` (every planned joint a face pair, one pair per slot, by id set).** Joints from
+      output ASSERTED against `biscuitJoints` (every planned joint a face pair, one pair per slot, by id set).** The miter planners'
+      `finishSlotPlan` assertion counts MITER pairs only (`kind` `'miter'` or none), so a face entry never stands in for a corner (BB-R29). Joints from
       `faceContacts` among the selected parts: end ↔ broad face and end ↔ edge (A's whole end in the contact, within `TOUCH`), edge ↔
-      edge and edge ↔ broad face (over the overlap; not offered when the broad-face part is `THIN_PANEL`, 1/2", or thinner); end ↔ end
+      edge and edge ↔ broad face (over the overlap; not offered when EITHER part is `THIN_PANEL`, 1/2", or thinner, by role as the
+      joinery's `sites.ts`, BB-R25; the end classes are ungated, so an inset back's ends are still offered, awaiting the user); end ↔ end
       and face ↔ face never. Skips read the CONTACT RECTANGLE, one wall deep (C8): already biscuited, shaped, joined, an edging on the
-      face; then too thin, too narrow, in the way, too short for a typed count; then a PLANNED decider fault (BB-R17). Numbers in closed
+      face; then too thin (a part's extent along the normal under depth plus a wall, or the contact's SHORT side under the slot's
+      width plus two walls, BB-R26), too narrow (the run between the stops under the chord), in the way, too short for a typed count; then a PLANNED decider fault (BB-R17). Numbers in closed
       form: `short` 4 mm centred EXACTLY across; Auto size the largest that fits EACH joint (C3); stops the miter planner's (`cutStops`
       with band strips as extra regions, C9; `autoStopNeed` over the judged lens; `Side.plain` exempts no miter); Auto count
       `round(avail / spacing)` over the span between the stops (BB-R18), 6" (150 mm) end joints, 8" (200 mm) edge joints, 1 to 24,
@@ -3826,5 +3829,6 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`keptWhole`, `biscuited joints`, inv 56); Stretch refuses a spanning part (`biscuitSlotsAcross`, inv 64); dovetails and box joints
       refuse a slot ON or SET OUT FROM the jointed end (`faceSlotsAtEnd`, face, `along` or `inset` measured from it, BB-R22; the
       `JointKind.endRefusal` hook, BB-R23), and confirm every face slot on the TRIAL parts before `edit()` (`faceSlotJointRefusal`,
-      BB-R24; invs 61, 62). Weight unchanged; Generate never authors one and its schema is byte for byte the same (fu 322).
-    - Residue: follow-ups 847–856 (847 the copy review).
+      BB-R24; invs 61, 62). The `from` clause means a planned carcase side (its slots set out from `acrossFrom: 'min'`) refuses a
+      dovetail or box joint at its BOTTOM end: C10 holds at one end only until `resizeEnd` rebases face slots (BB-R27, fu 857). Weight unchanged; Generate never authors one and its schema is byte for byte the same (fu 322).
+    - Residue: follow-ups 847–858 (847 the copy review).
