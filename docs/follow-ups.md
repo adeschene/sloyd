@@ -10624,6 +10624,9 @@ carcase side's shelf slots out from its BOTTOM, so a biscuited side cannot be do
 - The fix: rebase a face slot's `station` or `inset` measured from a moved end, so it stays put in the world. This is each kind's
   own rebase helper, as inv 64's Stretch does. Then narrow `faceSlotsAtEnd` to the `on` clause and slots inside the joint zone.
 - Measure first: the trial-part check (BB-R24) still has to catch a slot the pins or fingers would cut.
+- Browser check 14 (2026-11-06) found it on the RECEIVING part too: every slot the planner cuts in a carcase top is set out from
+  the top's length min end, so Dovetail Left–Top refuses even with Left's own end slots removed. The workaround today: dovetail
+  first, then Biscuit the joints (the dovetailed corner is no butt contact and is left alone).
 **Status:** open (ask first).
 
 **858. Dowel the miters judging existing face slots on the same part (butt biscuits final review).** `dowelPlan`'s bores are judged
