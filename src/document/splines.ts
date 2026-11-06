@@ -6,6 +6,8 @@ import {
   hasMiterSlots, isThroughSlot, miterSlotsOf, mirrorMiterSlots, slotFace, slotMiter, slotPrism, stoppedRun, throughShear, withMiterSlots, type SlotFace,
 } from './miterSlots';
 import { miterKeysOf } from './miterKeys';
+import { biscuitSlotsOf, faceSlotFace, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
+import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { isBiscuitSlot } from './biscuitModel';
 import { splineAlreadyBiscuited } from './biscuitText';
 import { splineAlreadyKeyed } from './keyText';
@@ -105,31 +107,68 @@ export function splineJoints(doc: FlatDocument): SplineJoint[] {
   return slotJoints(doc, false);
 }
 
-/** A BISCUIT joint (biscuits spec §6): the same recogniser over slots that carry `biscuit` (both the same size); it holds its two
- *  parts in `partners` as a spline does (inv 39 (d)). Nothing is stored; the biscuit is derived (hardware, never a part). */
+/** One biscuit of a joint: a pair of mating slots of ONE kind (butt biscuits spec §6), by id on each part (`sa` on part `a`, `sb` on
+ *  part `b`): two MITER biscuit slots (`miterSlots`), or two FACE slots (`biscuitSlots`). A pair never mixes the kinds. */
+export type BiscuitPair =
+  | { kind: 'miter'; sa: string; sb: string; size: BiscuitSize }
+  | { kind: 'face'; sa: string; sb: string; size: BiscuitSize };
+
+/** A BISCUIT joint (biscuits spec §6; butt biscuits spec §6): the same recogniser over slots that carry `biscuit` (both the same
+ *  size); it holds its two parts in `partners` as a spline does (inv 39 (d)). Nothing is stored; the biscuit is derived (hardware,
+ *  never a part). Every joint's pairs are of ONE kind: a face joint is its own entry, after every miter joint. */
 export interface BiscuitJoint {
   a: number;
   b: number;
-  pairs: { sa: string; sb: string; size: BiscuitSize }[];
+  pairs: BiscuitPair[];
 }
 
-/** Every biscuit joint in `doc` (biscuits spec §6), in `splineJoints`' order. An early `[]` when no slot carries `biscuit`. */
+/**
+ * Every biscuit joint in `doc`: the MITER joints in `splineJoints`' order (last round's output, each pair `kind: 'miter'`), then
+ * the FACE joints (butt biscuits spec §6), matched apart from the miter slots so a pair never mixes the kinds. An early `[]` when
+ * no slot of either kind carries a biscuit; the face pass runs only when some part has `biscuitSlots` (G5).
+ */
 export function biscuitJoints(doc: FlatDocument): BiscuitJoint[] {
-  if (!doc.boards.some((b) => miterSlotsOf(b).some((s) => s.biscuit !== undefined))) return [];
-  return slotJoints(doc, true).map((j) => ({ a: j.a, b: j.b, pairs: j.pairs.map((p) => ({ sa: p.sa, sb: p.sb, size: p.size! })) }));
+  const anyMiter = doc.boards.some((b) => miterSlotsOf(b).some((s) => s.biscuit !== undefined));
+  const anyFace = doc.boards.some(hasBiscuitSlots);
+  if (!anyMiter && !anyFace) return [];
+  const miter: BiscuitJoint[] = anyMiter
+    ? slotJoints(doc, true).map((j) => ({ a: j.a, b: j.b, pairs: j.pairs.map((p) => ({ kind: 'miter' as const, sa: p.sa, sb: p.sb, size: p.size! })) }))
+    : [];
+  if (!anyFace) return miter;
+  const face = matchSlots(doc.boards, faceWorldSlots(doc), true).map((j) => ({ a: j.a, b: j.b, pairs: j.pairs.map((p) => ({ kind: 'face' as const, sa: p.sa, sb: p.sb, size: p.size! })) }));
+  return [...miter, ...face];
+}
+
+/**
+ * Each part's fault-free FACE slots in the world (butt biscuits spec §6), null for a part with none: the mouth from
+ * `faceSlotPrism`, the inward normal from `faceSlotFace`, through the same part→world helpers as `worldSlot` (a flat document's
+ * parts are already composed, mirrors included). Only fault-free slots (`biscuitSlotFaults`, the ONE decider) take part. Never
+ * THROUGH; always a biscuit, so `isSplinePair`'s condition 0 pairs only equal sizes.
+ */
+function faceWorldSlots(doc: FlatDocument): (WorldSlot[] | null)[] {
+  return doc.boards.map((b) => {
+    if (!hasBiscuitSlots(b)) return null;
+    const ws = biscuitSlotsOf(b).flatMap((s): WorldSlot[] => {
+      if (biscuitSlotFaults(b, s, doc.bandTypes).length > 0) return [];
+      const f = faceSlotFace(b, s);
+      const o = world(b, f.o);
+      const n = sub(world(b, [f.o[0] + f.n[0], f.o[1] + f.n[1], f.o[2] + f.n[2]]), o);
+      return [{ id: s.id, through: false, biscuit: s.biscuit, mouth: faceSlotPrism(b, s).mouth.map((q) => world(b, q)), o, n }];
+    });
+    return ws.length > 0 ? ws : null;
+  });
 }
 
 /** `slotJoints`' result: a joint whose pairs carry the biscuit size when they are biscuit pairs. */
 interface SlotJoint { a: number; b: number; pairs: { sa: string; sb: string; size?: BiscuitSize }[] }
 
 /**
- * The ONE matcher behind both joints: every fault-free slot pair (condition 0 keeps a biscuit slot from pairing with anything but
- * its own size), then only the pairs of the wanted kind. Same order, first match wins, each slot used once; so a spline-only
- * document is matched exactly as before.
+ * The miter slots' matcher behind both joints (its loop, `matchSlots`, also runs the face pass): every fault-free slot pair
+ * (condition 0 keeps a biscuit slot from pairing with anything but its own size), then only the pairs of the wanted kind. Same
+ * order, first match wins, each slot used once; so a spline-only document is matched exactly as before.
  */
 function slotJoints(doc: FlatDocument, wantBiscuit: boolean): SlotJoint[] {
-  const boards = doc.boards;
-  const slots: (WorldSlot[] | null)[] = boards.map((b) => {
+  const slots: (WorldSlot[] | null)[] = doc.boards.map((b) => {
     if (!hasMiterSlots(b)) return null;
     const ws = miterSlotsOf(b).flatMap((s) => {
       if (miterSlotFaults(b, s, doc.bandTypes).length > 0) return [];
@@ -138,6 +177,16 @@ function slotJoints(doc: FlatDocument, wantBiscuit: boolean): SlotJoint[] {
     });
     return ws.length > 0 ? ws : null;
   });
+  return matchSlots(doc.boards, slots, wantBiscuit);
+}
+
+/**
+ * The pairing loop over one kind's world slots (`slots[k]` part k's, null for none): parts in world order (`a < b`), only parts
+ * whose bounds come within `TOUCH` (`partBounds`, the lean included); `a`'s slots in stored order, each against the later part's
+ * in stored order (`isSplinePair`); first match wins and each slot is used once. Only the pairs of the wanted kind (`wantBiscuit`)
+ * are kept, though every pair consumes its slots (a face slot is always a biscuit, so the face pass keeps every pair).
+ */
+function matchSlots(boards: readonly Board[], slots: readonly (WorldSlot[] | null)[], wantBiscuit: boolean): SlotJoint[] {
   const bounds = boards.map((b, k) => (slots[k] ? partBounds(b) : null));
   const near = (i: number, j: number) => {
     const p = bounds[i]!;
