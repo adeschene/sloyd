@@ -261,9 +261,10 @@ export const buttLeaning = (name: string) => `${name} leans — clear the lean b
 /** A skipped joint (spec §8.1, the user's ruling 2026-11-06), one sentence: `Skipped Top rail – Left stile: too narrow for a #0
  *  biscuit.` */
 export const buttSkipped = (a: string, b: string, reason: string) => `Skipped ${a} – ${b}: ${reason}.`;
-/** Its reasons. The run or the across has no room for the size's chord or its width with the walls. */
+/** Its reasons. The run left between the stops has no room for the size's chord. */
 export const buttTooNarrow = (size: BiscuitSize) => `too narrow for a #${size} biscuit`;
-/** A part's extent along its slot's normal is less than the size's depth and a wall. */
+/** A part's extent along its slot's normal is less than the size's depth and a wall, or the contact's SHORT side cannot hold the
+ *  slot's width and a wall each side (BB-R26). */
 export const buttTooThin = (size: BiscuitSize) => `too thin for a #${size} biscuit`;
 /** A face slot already inside the contact. */
 export const buttAlreadyBiscuited = 'already biscuited; remove its biscuit slots first';

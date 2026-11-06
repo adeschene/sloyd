@@ -306,7 +306,7 @@ function stockBox(b: Board): { min: number[]; max: number[] } {
  * The offered joints among world parts `ids` (spec §8.1), or a whole-action refusal: every `faceContacts` contact (whole stock
  * boxes, both parts selected), its two faces read through `axisDimensions` and classed (A the end or edge part): end ↔ broad face
  * and end ↔ edge when A's WHOLE end lies in the contact (its two in-plane spans within `TOUCH`); edge ↔ edge; edge ↔ broad face
- * unless the broad-face part is `THIN_PANEL` or thinner. End ↔ end and broad ↔ broad are not offered (skipped silently). A
+ * unless EITHER part is `THIN_PANEL` or thinner (BB-R25). End ↔ end and broad ↔ broad are not offered (skipped silently). A
  * leaning part in an offered joint refuses (`buttLeaning`: its box is not where its wood is). The contact RECTANGLE is rebuilt
  * from the two boxes' shared spans on the two in-plane axes; its long side is the RUN (a square takes the lower world axis).
  */
@@ -327,7 +327,9 @@ export function buttJoints(flat: FlatDocument, ids: readonly string[]): ButtJoin
     const hi = [0, 0, 0];
     for (const k of [p, q]) { lo[k] = Math.max(ba.min[k]!, bb.min[k]!); hi[k] = Math.min(ba.max[k]!, bb.max[k]!); }
     if (da === 'length' && ![p, q].every((k) => ba.min[k]! >= lo[k]! - TOUCH && ba.max[k]! <= hi[k]! + TOUCH)) continue;
-    if (kind === 'edge-face' && B.thickness <= THIN_PANEL) continue;
+    // BB-R25: an edge ↔ broad face is not offered when EITHER part is a thin panel (by role, as `sites.ts`): a back laid on the
+    // sides' edges (B thin) and an inset back between them (A thin) alike. End classes stay ungated (BB-R15's divider).
+    if (kind === 'edge-face' && (A.thickness <= THIN_PANEL || B.thickness <= THIN_PANEL)) continue;
     for (const x of [A, B]) if (leans(x)) return buttLeaning(x.name);
     const plane = sideA === 1 ? ba.max[c.axis]! : ba.min[c.axis]!;
     const runAxis = hi[q]! - lo[q]! > hi[p]! - lo[p]! + EPS ? q : p;
@@ -412,7 +414,7 @@ type ButtLayout = { y0: [number, number]; stops: [number, number]; avail: number
 
 /**
  * The joint's numbers for `size` (spec §8.2), closed form: each part's extent along its own normal at least the depth and a wall
- * (else `buttTooThin`); the across at least `short` and a wall each side (else `buttTooNarrow`), the slot centred EXACTLY on it
+ * (else `buttTooThin`); the across at least `short` and a wall each side (else `buttTooThin` too, BB-R26), the slot centred EXACTLY on it
  * (C4: no slide, no rounding); the Auto stops at each run end (`cutStops` over the stock's rectangular cuts and the BAND strips,
  * C9, then `autoStopNeed` over the JUDGED lens, plus the allowance, rounded UP); a region no stop clears is `buttInTheWay`; the
  * run left must hold `long` once (else `buttTooNarrow`).
@@ -422,7 +424,7 @@ function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize): ButtLa
   const ceilTo = (x: number) => Math.ceil(x * rules.per - 1e-9) / rules.per;
   const sp = biscuitSpec(size);
   if (j.sides.some((s) => s.b[s.face] < sp.depth + rules.wall - EPS)) return { why: buttTooThin(size) };
-  if (j.sides.some((s) => s.q[1] - s.q[0] < sp.short + 2 * rules.wall - EPS)) return { why: buttTooNarrow(size) };
+  if (j.sides.some((s) => s.q[1] - s.q[0] < sp.short + 2 * rules.wall - EPS)) return { why: buttTooThin(size) };
   const y0 = j.sides.map((s) => (s.q[0] + s.q[1]) / 2 - sp.short / 2) as [number, number];
   // By the side's index, never silently: a side that is not one of this joint's two (a helper's copy) fails loudly.
   const yOf = (s: Side) => {

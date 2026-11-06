@@ -899,7 +899,7 @@ const SPLINE_PLAN_WORDS: SlotPlanWords = { linkedDisagree: splineLinkedDisagree,
  */
 export function finishSlotPlan(
   doc: SloydDocument, flat: FlatDocument, found: readonly FoundCorner[], planned: ReadonlyMap<string, PlannedEnd[]>, confirmed: ConfirmedSlots,
-  words: SlotPlanWords, joints: (flat: FlatDocument) => readonly { a: number; b: number; pairs: readonly unknown[] }[], who: string, what: string,
+  words: SlotPlanWords, joints: (flat: FlatDocument) => readonly { a: number; b: number; pairs: readonly { sa: string; sb: string; kind?: 'miter' | 'face' }[] }[], who: string, what: string,
 ): Map<string, Board> | string {
   const { fresh, world0, byId } = confirmed;
   // One storage target per group: a Shape's users, or a stored part's placements (C13's planned values compared at 1e-9).
@@ -922,15 +922,18 @@ export function finishSlotPlan(
   const split = linkSplit(doc, after, world0, nameOf, words.linkSplit);
   if (split) return split;
 
-  // The recogniser asserts the planner's output (stretchers' pattern): every corner a joint, one pair per slot.
+  // The recogniser asserts the planner's output (stretchers' pattern): every corner a joint, one pair per slot. Only MITER pairs
+  // count (`kind` 'miter', or none: the spline and key recognisers' pairs carry no kind); a face pair is a separate
+  // `biscuitJoints` entry (BB-R12) and never stands in for a mitered corner (BB-R29).
   const afterFlat = flatDocument(after);
   const index = new Map(afterFlat.boards.map((b, i) => [b.id, i]));
   const found0 = joints(afterFlat);
   for (const { sides: [A, B] } of found) {
     const [i, j] = [index.get(A.b.id)!, index.get(B.b.id)!];
-    const joint = found0.find((x) => x.a === Math.min(i, j) && x.b === Math.max(i, j));
+    const miterPairs = found0.filter((x) => x.a === Math.min(i, j) && x.b === Math.max(i, j))
+      .reduce((n, x) => n + x.pairs.filter((p) => p.kind === undefined || p.kind === 'miter').length, 0);
     const want = planned.get(A.b.id)!.find((p) => p.s.end === A.end)!.slots.length;
-    if (!joint || joint.pairs.length !== want) throw new Error(`${who}: ${A.b.id} and ${B.b.id} are not a ${what}`);
+    if (miterPairs === 0 || miterPairs !== want) throw new Error(`${who}: ${A.b.id} and ${B.b.id} are not a ${what}`);
   }
   return parts;
 }

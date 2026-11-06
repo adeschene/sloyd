@@ -188,6 +188,37 @@ describe('the measured rows (spec §8.2; the plan\'s "Measured Auto values")', (
     expect(kinds(0.5 + 1 / 64)).toEqual(['edge-face', 'edge-face']);
   });
 
+  // BB-R25: an edge ↔ broad-face contact is not offered when EITHER part is THIN_PANEL or thinner (by role, as the joinery's
+  // sites.ts): an INSET back between the sides (its EDGES on the sides' broad faces) is never biscuited unasked. Its top and bottom
+  // ENDS into the bottom and top stay offered (end classes are ungated, BB-R15's divider) — the residual, awaiting the user.
+  describe('an INSET back between the sides (BB-R25)', () => {
+    const inset = (t: number) => createBoard({ id: 'K', name: 'Back', length: 30, width: 36 - 2 * T, thickness: t, posture: 'upright', position: [T, T, 0] });
+    const offered = (t: number) => {
+      const doc = docOf([...carcase(), inset(t)]);
+      return (buttJoints(flatDocument(doc), ALL(doc)) as { kind: string; a: string; b: string }[]).map((j) => `${j.a}-${j.b}:${j.kind}`);
+    };
+    for (const t of [0.5, 0.25]) {
+      it(`${t}": no edge ↔ face joint for the back's edges; the carcase's four joints and the back's two ends only`, () => {
+        expect(offered(t)).toEqual(['L-B:end-face', 'R-B:end-face', 'K-B:end-face', 'L-T:end-face', 'R-T:end-face', 'K-T:end-face']);
+      });
+    }
+    it('the control: a back 1/64" thicker than THIN_PANEL is offered on its edges', () => {
+      expect(offered(0.5 + 1 / 64).filter((k) => k.endsWith('edge-face'))).toHaveLength(2);
+    });
+    it('the plan: the carcase biscuited as before; a 1/4" back\'s ends skipped as TOO THIN (its 1/4" short side), never too narrow', () => {
+      const doc = docOf([...carcase(), inset(0.25)]);
+      const p = plan(doc);
+      expect(p.joints).toBe(4);
+      expect(p.sizes).toEqual(['20']);
+      for (const id of ['L', 'R']) expect(stations(doc, p, id)).toEqual([g16(25), g16(113), g16(25), g16(113)]);
+      expect(fresh(doc, p, 'K')).toEqual([]);
+      expect(p.skipped).toEqual([
+        { a: 'Back', b: 'Bottom', reason: buttTooThin('0') },
+        { a: 'Back', b: 'Top', reason: buttTooThin('0') },
+      ]);
+    });
+  });
+
   it('a banded side (3/4" solid edging on its front edge) into the top: the band end stops at 15/16" (the strip, the allowance, CLEAR\'s step), fault-free', () => {
     const edging: BandType = { id: 'e', name: 'Edging', kind: 'solid', thickness: 0.75, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
     const L = side('L', 'Left', 0);
@@ -333,6 +364,15 @@ describe('§8.2: the count and the size', () => {
     const doc = docOf([...carcase(), div, shelf]);
     const p = plan(doc, AUTO, ['S', 'D']);
     expect(p.skipped).toEqual([{ a: 'Shelf', b: 'Divider', reason: buttTooThin('0') }]);
+  });
+  it('too thin, not too narrow: a glue-up of 1/4" boards (the contact\'s short side under 4 mm + two 1/16" walls) takes nothing', () => {
+    const g = (id: string, z: number) => createBoard({ id, name: `Board ${id}`, length: 30, width: 6, thickness: 0.25, position: [0, 0, z] });
+    const doc = docOf([g('1', 0), g('2', 6)]);
+    expect(plan(doc).skipped).toEqual([{ a: 'Board 1', b: 'Board 2', reason: buttTooThin('0') }]);
+    expect(plan(doc, { size: '20', count: null }).skipped).toEqual([{ a: 'Board 1', b: 'Board 2', reason: buttTooThin('20') }]);
+    // The control: 5/16" boards (0.3125 ≥ 0.2825) take a slot.
+    const h = (id: string, z: number) => createBoard({ id, name: `Board ${id}`, length: 30, width: 6, thickness: 0.3125, position: [0, 0, z] });
+    expect(plan(docOf([h('1', 0), h('2', 6)])).joints).toBe(1);
   });
 });
 
