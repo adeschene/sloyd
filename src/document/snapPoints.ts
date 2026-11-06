@@ -25,6 +25,8 @@ import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
 import { cutEntry, cutMouthT, stockChecks } from './holeFaults';
 import { grownRegion, inRegionClosed, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
 import { miterSlotInStock } from './miterSlotFaults';
+import { biscuitSlotsOf, faceSlotLines, faceSlotPrism, hasBiscuitSlots } from './biscuitSlots';
+import { biscuitSlotInStock } from './biscuitSlotFaults';
 import { keyPrism, miterKeyLineSet, miterKeysOf } from './miterKeys';
 import { miterKeyInStock } from './miterKeyFaults';
 
@@ -208,7 +210,7 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     }
   }
 
-  if (board.cuts.length === 0 && board.angleCuts.length === 0 && board.holes.length === 0 && !shapedPart(board) && !hasMortises(board) && !(board.rectTenons && builtRectTenons(board).length > 0)) return points;
+  if (board.cuts.length === 0 && board.angleCuts.length === 0 && board.holes.length === 0 && !shapedPart(board) && !hasMortises(board) && !(board.rectTenons && builtRectTenons(board).length > 0) && !hasBiscuitSlots(board)) return points;
   const geometry = partGeometry(board);
   if (geometry.bodies.length === 0) return points;
 
@@ -283,6 +285,20 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     const corners = clean && !through ? ring : miterSlotLines(stored, s, clean, regions).mouth.flat();
     const inCut = regions.some((r) => inRegionClosed(grownRegion(stored, r), c));
     const marks = [...corners.map((q) => [q, 'corner'] as const), ...((clean || onStock(stored, c)) && !inCut ? [[c, 'face-center'] as const] : [])];
+    for (const [p, kind] of marks) {
+      const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
+      if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind, at, owner });
+    }
+  }
+  // A FACE biscuit slot's mouth (butt biscuits spec §5): its four corners ('corner', on the drawn mouth outline) and its centre
+  // ('face-center'), never the floor or an arc point (inside the wood). A FAULTED slot: its mouth clipped to the stock
+  // (`faceSlotLines`), the clipped outline's ends, and the centre only when it lies on the stock. Deduped against the lattice.
+  for (const s of biscuitSlotsOf(stored)) {
+    const ring = faceSlotPrism(stored, s).mouth;
+    const clean = biscuitSlotInStock(stored, s);
+    const c = [0, 1, 2].map((i) => (ring[0][i]! + ring[1][i]! + ring[2][i]! + ring[3][i]!) / 4);
+    const corners = clean ? ring : faceSlotLines(stored, s, false).mouth.flat();
+    const marks = [...corners.map((q) => [q, 'corner'] as const), ...(clean || onStock(stored, c) ? [[c, 'face-center'] as const] : [])];
     for (const [p, kind] of marks) {
       const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind, at, owner });

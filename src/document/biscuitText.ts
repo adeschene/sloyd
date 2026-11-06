@@ -1,6 +1,7 @@
 import type { BiscuitSize, BiscuitSlot, Board, CutFrom, Dimension } from './types';
 import type { BiscuitSlotFault } from './biscuitSlotFaults';
 import type { BiscuitPlace, BiscuitSetting, MiterSlotFault } from './miterSlots';
+import type { FacePlace, FaceSetting } from './biscuitSlots';
 import { checked, endWord } from './checkedText';
 import { formatLength, type Units } from '../units/length';
 
@@ -104,6 +105,20 @@ export const biscuitSlotKeyText = (size: BiscuitSize) => `Biscuit slot #${size}`
 export function biscuitSlotNote(size: BiscuitSize, end: CutFrom, faults: readonly MiterSlotFault[], place: BiscuitPlace | null, units: Units): string {
   const at = placeText(place, units);
   return checked(`${biscuitSlotNoun(size)}${at} in the miter at the length ${end} ${endWord('length')}`, faults.map((f) => BISCUIT_FAULT_PHRASE[f]));
+}
+
+/** One face-slot setting in the house form: `3" from the width min side`. */
+const faceSettingText = (p: FaceSetting, units: Units) => `${formatLength(p.d, units)} from the ${p.dim} ${p.side} side`;
+
+/** A FACE biscuit slot's line (butt biscuits spec §8.4, BI-R16's form, every distance to the slot's CENTRE; the part diagram's
+ *  note, inv 19: the HTML note, never a measured label): `#20 biscuit slot in the length min end, its centre 3" from the width min
+ *  side` and, only when the slot is not centred across its face, ` and 1/2" from the thickness min side`. The face is named as
+ *  `faceWords` names it (`end` / `edge` / `face`), `place` is `faceSlotPlace`'s. Its KEPT faults (`biscuitSlotFaults`, passed in,
+ *  so this module stays free of the decider) are noted as the miter slot's are: ` — check: <phrase>`, then `(and N more)`. Copy
+ *  draft, copy review owed. */
+export function faceBiscuitNote(s: Pick<BiscuitSlot, 'face' | 'from' | 'biscuit'>, place: FacePlace, faults: readonly BiscuitSlotFault[], units: Units): string {
+  const across = place.across === null ? '' : ` and ${faceSettingText(place.across, units)}`;
+  return checked(`${biscuitSlotNoun(s.biscuit)} in ${faceWords(s)}, its centre ${faceSettingText(place.along, units)}${across}`, faults.map(biscuitSlotFaultNote));
 }
 
 /** The cut list's biscuit slot line (biscuits spec §9; copy review fu 831 B): `<N> #<size> biscuit slot(s) in the miter at the

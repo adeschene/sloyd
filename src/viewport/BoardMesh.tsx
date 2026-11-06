@@ -19,6 +19,8 @@ import { mortiseInStock, mortiseLines } from '../document/mortises';
 import { isThroughSlot, miterSlotLines, miterSlotsOf, miterSlotSignature } from '../document/miterSlots';
 import type { ConvexPiece } from '../document/hulls';
 import { miterSlotInStock } from '../document/miterSlotFaults';
+import { biscuitSlotSignature, biscuitSlotsOf, faceSlotLines } from '../document/biscuitSlots';
+import { biscuitSlotInStock } from '../document/biscuitSlotFaults';
 import { miterKeyLines, miterKeysOf, miterKeySignature } from '../document/miterKeys';
 import { miterKeyInStock } from '../document/miterKeyFaults';
 import { bodyMesh, boardUVs, boardUVSignature, drawsAsBox, holesMesh, mortisesMesh, partMesh } from './grainTiling';
@@ -166,7 +168,7 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
   const bandSig = bandViewSignature(board, bandTypes);
   // Miter slots (splined miters spec §5) are lines only, never in the meshes, so they are not in boardUVSignature (inv 15); the
   // edge and cap memos take them as their own dep, '' on a slot-free part.
-  const slotSig = miterSlotSignature(board) + miterKeySignature(board);
+  const slotSig = miterSlotSignature(board) + miterKeySignature(board) + biscuitSlotSignature(board);
   const looks = bandLooks(board, bandTypes);
   const fadedEdgeColor = useMemo(
     () => fadedColor.clone().multiplyScalar(EDGE_DARKEN),
@@ -319,6 +321,14 @@ export function BoardMesh({ board, selected, faded, onOpen, onSelect, selectable
     const regions = slots.some(isThroughSlot) ? stockChecks(board).regions : [];
     for (const s of slots) {
       const l = miterSlotLines(board, s, miterSlotInStock(board, s, bandTypes), regions);
+      for (const [a, b] of [...l.mouth, ...l.walls, ...l.floor]) {
+        rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
+      }
+    }
+    // Each FACE biscuit slot's lines (butt biscuits spec §5, inv 16): its mouth on the face and the DRAWN arc on each wall, no floor
+    // line; a faulted one's clipped to the stock (`faceSlotLines`). A part with none: nothing.
+    for (const s of biscuitSlotsOf(board)) {
+      const l = faceSlotLines(board, s, biscuitSlotInStock(board, s, bandTypes));
       for (const [a, b] of [...l.mouth, ...l.walls, ...l.floor]) {
         rims.push(...pointToLocalXYZ(board, toPt(a)), ...pointToLocalXYZ(board, toPt(b)));
       }

@@ -213,3 +213,21 @@ export function faceSlotLines(b: Part, s: BiscuitSlot, clean: boolean, _regions:
   const clip = (segs: [V3, V3][]) => segs.flatMap(([A, E]) => { const c = clipSegment(planes, A, E); return c ? [c] : []; });
   return { mouth: clip(raw.mouth), walls: clip(raw.walls), floor: clip(raw.floor) };
 }
+
+/** One distance of a face slot's place: to the slot's CENTRE from the `side` of dimension `dim` (butt biscuits spec §8.4). */
+export interface FaceSetting { dim: Dimension; side: CutFrom; d: number }
+/** Where a face slot sits on its face (spec §8.4, BI-R16's rule, fu 831): `along` its run (from `alongFrom`'s side of `along`, as
+ *  stored, so a mirrored part's flipped flag prints the same number); `across` null for a slot centred across the face (the
+ *  planner centres unrounded: the two wall distances equal to 1e-9), else from the NEARER side of the third dimension. */
+export interface FacePlace { along: FaceSetting; across: FaceSetting | null }
+
+/** A face slot's place, numbers only (the words are `biscuitText.ts`'). Never judges the slot: a faulted one has a place too. */
+export function faceSlotPlace(b: Pick<Board, Dimension>, s: BiscuitSlot): FacePlace {
+  const t = acrossDim(s);
+  const V = b[t];
+  const dMin = s.acrossFrom === 'max' ? V - s.inset - s.short : s.inset;
+  const dMax = V - s.short - dMin;
+  const along: FaceSetting = { dim: s.along, side: s.alongFrom, d: s.station + s.long / 2 };
+  if (Math.abs(dMin - dMax) <= 1e-9) return { along, across: null };
+  return { along, across: dMin < dMax ? { dim: t, side: 'min', d: dMin + s.short / 2 } : { dim: t, side: 'max', d: dMax + s.short / 2 } };
+}

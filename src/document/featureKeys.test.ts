@@ -25,6 +25,9 @@ import { applySplines, splinePlan } from './splines';
 import { miterSlotFaults } from './miterSlotFaults';
 import { biscuitSpec } from './biscuitModel';
 import { slotFace } from './miterSlots';
+import { faceSlotFace } from './biscuitSlots';
+import { biscuitSlotFaults } from './biscuitSlotFaults';
+import type { BiscuitSlot } from './types';
 
 const MM = { display: 'metric-mm' as const, precision: 16 };
 const side = createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75 });
@@ -527,5 +530,51 @@ describe('partFeatures: a biscuit slot (biscuits spec §5)', () => {
     const g = partFeatures(rail({ miterSlots: [plain] }), IMPERIAL).find((x) => x.key.includes(':slot:'))!;
     expect(f.trueAxis).toBeNull();
     expect(f.trueNormal).toEqual(g.trueNormal);
+  });
+});
+
+describe('partFeatures: a FACE biscuit slot (butt biscuits spec §5)', () => {
+  // A 30 x 11 1/4 x 3/4" carcase top with a #10 on its thickness max face, centred.
+  const sp = biscuitSpec('10');
+  const top = (over: Partial<Board> = {}): Board => ({ ...createBoard({ id: 'top', name: 'Top', length: 30, width: 11.25, thickness: 0.75 }), ...over });
+  const slot = (o: Partial<BiscuitSlot> = {}): BiscuitSlot => ({
+    id: 'f1', face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station: 4, long: sp.long, acrossFrom: 'min',
+    inset: (11.25 - sp.short) / 2, short: sp.short, depth: sp.depth, biscuit: '10', ...o,
+  });
+
+  it('one `biscuit` key per slot, tagged `part:biscuit:id`, text `Biscuit slot #10` (a size, not a length; metric the same)', () => {
+    const b = top({ biscuitSlots: [slot(), slot({ id: 'f2', station: 20, biscuit: '10' })] });
+    expect(biscuitSlotFaults(b, b.biscuitSlots![0]!)).toEqual([]);
+    for (const units of [IMPERIAL, MM]) {
+      const k = partFeatures(b, units).filter((f) => f.key.includes(':biscuit:'));
+      expect(k.map((f) => [f.key, f.text])).toEqual([[featureTag('top', 'biscuit', 'f1'), 'Biscuit slot #10'], [featureTag('top', 'biscuit', 'f2'), 'Biscuit slot #10']]);
+    }
+    expect(partFeatures(b, IMPERIAL).some((f) => f.key.includes(':slot:'))).toBe(false);
+  });
+  it('the same text as a MITER biscuit slot of that size, so the Plans key shares one row for either kind', () => {
+    const rail = createBoard({ id: 'rail', name: 'Rail', length: 20, width: 2, thickness: 0.75 });
+    const mitered: Board = { ...rail, angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 1 }, rail) }] };
+    const f = slotFace(mitered, 'max')!;
+    const ms = { id: 'b9', end: 'max' as const, stationFrom: 'min' as const, station: (f.U - sp.long) / 2, long: sp.long, insetFrom: 'min' as const, inset: (f.V - sp.short) / 2, short: sp.short, depth: sp.depth, biscuit: '10' as const };
+    const a = partFeatures({ ...mitered, miterSlots: [ms] }, IMPERIAL).find((x) => x.key.includes(':biscuit:'))!;
+    const c = partFeatures(top({ biscuitSlots: [slot()] }), IMPERIAL).find((x) => x.key.includes(':biscuit:'))!;
+    expect(c.text).toBe(a.text);
+  });
+  it('true edge-on to the slot\'s face: the face normal, in world axes; no true axis', () => {
+    const b = top({ biscuitSlots: [slot()] });
+    const f = partFeatures(b, IMPERIAL).find((x) => x.key.includes(':biscuit:'))!;
+    expect(f.trueAxis).toBeNull();
+    const n = faceSlotFace(b, b.biscuitSlots![0]!).n;
+    expect(n).toEqual([0, 0, -1]);   // a max face: inward is -thickness
+    expect(f.trueNormal!.map(Math.abs)).toEqual([0, 1, 0]);   // thickness is world y
+  });
+  it('a faulted face slot carries the fault suffix; a clean one does not', () => {
+    const bad = top({ biscuitSlots: [slot({ station: 29.9 })] });
+    expect(biscuitSlotFaults(bad, bad.biscuitSlots![0]!).length).toBeGreaterThan(0);
+    expect(partFeatures(bad, IMPERIAL).find((f) => f.key.includes(':biscuit:'))!.text).toBe(`Biscuit slot #10${FAULT_SUFFIX}`);
+    expect(partFeatures(top({ biscuitSlots: [slot()] }), IMPERIAL).find((f) => f.key.includes(':biscuit:'))!.text).toBe('Biscuit slot #10');
+  });
+  it('a part without face slots has no `biscuit` key', () => {
+    expect(partFeatures(top(), IMPERIAL).some((f) => f.key.includes(':biscuit:'))).toBe(false);
   });
 });

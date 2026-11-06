@@ -11,6 +11,9 @@ import type { BandType, Board } from '../document/types';
 import { KEY_LEADER, chooseView, letterOf, planKeys, type KeyView } from './planKeys';
 import { boxJointedDrawer, dovetailedDrawer, tenonedLeg } from '../document/jointCalloutFixtures';
 import { worldParts } from '../document/tree';
+import { biscuitSpec } from '../document/biscuitModel';
+import { slotFace } from '../document/miterSlots';
+import { miterCut } from '../document/angleCuts';
 
 const seg = (a: [number, number], b: [number, number], part: string, feature?: string): Seg2 => (feature ? { a, b, part, feature } : { a, b, part });
 const drawing = (visible: Seg2[], hidden: Seg2[] = []): Drawing => ({ visible, hidden, bounds: { min: [0, 0], max: [10, 10] } });
@@ -262,5 +265,42 @@ describe('the Plans key\'s Miter key row (keyed miters spec §5)', () => {
     expect(keyed.lines.filter((l) => l.text.startsWith('Miter key')).map((l) => [l.text, l.count])).toEqual([['Miter key 1/8", 1/2" deep', 8]]);
     expect(keyed.notShown).toEqual([]);
     expect(linesOf(frameParts()).lines.some((l) => l.text.startsWith('Miter key'))).toBe(false);
+  });
+});
+
+describe('the Plans key\'s Biscuit slot row (butt biscuits spec §5)', () => {
+  const sp = biscuitSpec('10');
+  const trio = (parts: readonly Board[]) => {
+    const [front, side, plan] = trioDrawings(parts, []);
+    return views(plan, front, side);
+  };
+  const keyed = (parts: readonly Board[]) =>
+    planKeys(parts.flatMap((b) => partFeatures(b, IMPERIAL)), trio(parts), 10, { width: 2000, height: 2000 });
+  // A 30 x 11 1/4 x 3/4" top with a #10 on its thickness max face.
+  const top = (): Board => ({
+    ...createBoard({ id: 'top', name: 'Top', length: 30, width: 11.25, thickness: 0.75, position: [0, 0, 0] }),
+    biscuitSlots: [{ id: 'f1', face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station: 4, long: sp.long, acrossFrom: 'min', inset: (11.25 - sp.short) / 2, short: sp.short, depth: sp.depth, biscuit: '10' }],
+  });
+  // A 20 x 2 x 3/4" rail, its max end frame-mitered, a #10 miter slot centred on the miter face, beside the top.
+  const rail = (): Board => {
+    const b = createBoard({ id: 'rail', name: 'Rail', length: 20, width: 2, thickness: 0.75, position: [0, 0, 20] });
+    const withCut: Board = { ...b, angleCuts: [{ id: 'm', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 1 }, b) }] };
+    const f = slotFace(withCut, 'max')!;
+    return { ...withCut, miterSlots: [{ id: 'b9', end: 'max', stationFrom: 'min', station: (f.U - sp.long) / 2, long: sp.long, insetFrom: 'min', inset: (f.V - sp.short) / 2, short: sp.short, depth: sp.depth, biscuit: '10' }] };
+  };
+  const rows = (p: ReturnType<typeof keyed>) => p.lines.filter((l) => l.text.startsWith('Biscuit slot'));
+
+  it('face slots alone key one `Biscuit slot #10` row, the slot lettered on its mouth', () => {
+    const plan = keyed([top()]);
+    expect(rows(plan).map((l) => [l.text, l.count])).toEqual([['Biscuit slot #10', 1]]);
+    expect(plan.notShown).toEqual([]);
+    expect(plan.tags.some((t) => t.letter === rows(plan)[0]!.letter)).toBe(true);
+  });
+  it('face slots and miter slots of one size still key ONE row, counting both', () => {
+    const plan = keyed([top(), rail()]);
+    expect(rows(plan).map((l) => [l.text, l.count])).toEqual([['Biscuit slot #10', 2]]);
+  });
+  it('a part without a biscuit slot has no such row', () => {
+    expect(rows(keyed([createBoard({ id: 'top', name: 'Top', length: 30, width: 11.25, thickness: 0.75, position: [0, 0, 0] })]))).toEqual([]);
   });
 });
