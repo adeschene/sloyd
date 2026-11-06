@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Production: `e955dd19`, bundle `index-Ce8Hk-5Q.js`, CSS `index-CHdJmVk3.css`, SCHEMA 42** (biscuited miters fu 769 + copy review fu 831; deployed 2026-11-05; detail: `docs/rounds.md`).
 - **Rollback:** to `13a4f3fd` (`index-DCBDQ72R.js`) is free (no schema change); the nearest refusing boundary is `8cc50b87` (`index-BrRYIdwx.js`, schema 41) — it refuses every project saved at 42; export first. Below it, `87be2425` or `44d2b28a` are free of the 41 boundary; `6cf976fc` (`index-CtP972Jx.js`, schema 40) refuses every project saved at 41.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-06):** butt, edge and T biscuits (fu 832, SCHEMA 43) are BUILT on branch `butt-biscuits`, NOT merged or deployed; the final whole-branch review is taken (fix wave `55f1ac0c`). The browser check (`docs/browser-verification-butt-biscuits.md`) and the user's approvals (BB-R1–R29, BB-R5 an inv 68 question, BB-R25's inset-back ends; by eye) come first. Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **NEXT (2026-11-06):** butt, edge and T biscuits (fu 832, SCHEMA 43) MERGED to master `8aa7f2b8`, NOT deployed (deploy is a separate ask; on deploy, rollback to `e955dd19` refuses projects saved at 43); browser check 13 PASS + check 6 by eye; BB-R1–R29 approved by the user 2026-11-06. Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -92,7 +92,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **43** on the `butt-biscuits` branch (face biscuit slots, `biscuitSlots`: a 42 build would drop them silently; production 42 = biscuit slots and the hardware marker; 41 miter keys; each step: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **43** on master (merged `8aa7f2b8`, not deployed) (face biscuit slots, `biscuitSlots`: a 42 build would drop them silently; production 42 = biscuit slots and the hardware marker; 41 miter keys; each step: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.
