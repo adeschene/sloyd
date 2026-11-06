@@ -329,8 +329,10 @@ export interface MiterCorner { a: string; b: string; endA: CutFrom; endB: CutFro
 
 /** One side of a corner: the world part, its end, its face, the face's world axes, and the shared face in ITS OWN face
  *  coordinates (`r` along its u, `q` along its v; each clamped to its face, an end within 1e-9 of the face's edge snapped
- *  onto it, so a full-face overlap reads the face's own numbers exactly). `dir` is +1 when its world u runs with `a`'s. */
-export interface Side { b: Board; end: CutFrom; f: SlotFace; o: V3; u: V3; v: V3; n: V3; r: [number, number]; q: [number, number]; dir: 1 | -1 }
+ *  onto it, so a full-face overlap reads the face's own numbers exactly). `dir` is +1 when its world u runs with `a`'s.
+ *  `plain` (butt biscuits ruling R-P2): the face is a STOCK face (`stockFace`), not a miter's, so it has no own miter for the
+ *  stop rules to exempt and `end` is not read by them; absent on every miter side (the miter planners byte for byte). */
+export interface Side { b: Board; end: CutFrom; f: SlotFace; o: V3; u: V3; v: V3; n: V3; r: [number, number]; q: [number, number]; dir: 1 | -1; plain?: true }
 /** A corner's two sides and `first`, the end of the run (`run[0]` or `run[1]` on side 0's u) where `stops[0]` sits. */
 export interface FoundCorner { sides: [Side, Side]; first: 0 | 1 }
 
@@ -377,11 +379,12 @@ function faceCorners(s: Pick<Side, 'o' | 'u' | 'v' | 'f'>): V3[] {
   return [o, add(o, scale(u, f.U)), add(add(o, scale(u, f.U)), scale(v, f.V)), add(o, scale(v, f.V))];
 }
 
-/** Face `x`'s side record with the shared face read in its own coordinates against the other face's world corners. */
-function sideOf(b: Board, end: CutFrom, f: SlotFace): Omit<Side, 'r' | 'q' | 'dir'> {
+/** Face `x`'s side record (`sideOf`), and the shared face read in its own coordinates against the other face's world corners
+ *  (`sharedOn`; the butt planner passes the contact rectangle's). */
+export function sideOf(b: Board, end: CutFrom, f: SlotFace): Omit<Side, 'r' | 'q' | 'dir'> {
   return { b, end, f, o: world(b, f.o), u: worldDir(b, f.o, f.u), v: worldDir(b, f.o, f.v), n: worldDir(b, f.o, f.n) };
 }
-function sharedOn(x: Omit<Side, 'r' | 'q' | 'dir'>, other: readonly V3[]): { r: [number, number]; q: [number, number] } {
+export function sharedOn(x: Omit<Side, 'r' | 'q' | 'dir'>, other: readonly V3[]): { r: [number, number]; q: [number, number] } {
   const rel = other.map((p) => sub(p, x.o));
   return { r: clampRange(rel.map((p) => dot(p, x.u)), x.f.U), q: clampRange(rel.map((p) => dot(p, x.v)), x.f.V) };
 }
@@ -552,13 +555,13 @@ export const boxEnd = (y0: number, kerf: number, depth: number): SlotPoint[] =>
  * The least stop (C11), before the allowance and rounding, at one end of the shared run on side `s`: the slot's end there sits
  * at face coordinate `e` and moves inward by `sigma` per unit of stop. Every slot vertex `pts` (`SlotPoint`: a spline slot's
  * prism corners at that end, the mouth's and the floor's two v-edges; a biscuit slot's judged lens) must keep inside each stock
- * plane: the box's six faces and every angle cut's kept half-space but the face's own miter. Each is linear in the stop: a
- * plane the vertex approaches as the stop grows is never the binding one (it is judged at the run's other end). 0 where
- * nothing binds.
+ * plane: the box's six faces and every angle cut's kept half-space but the face's own miter (a PLAIN side, a stock face, has
+ * none: every angle cut's plane is kept, and `slotMiter` is never read). Each is linear in the stop: a plane the vertex
+ * approaches as the stop grows is never the binding one (it is judged at the run's other end). 0 where nothing binds.
  */
 export function stopNeed(s: Side, e: number, sigma: 1 | -1, pts: readonly SlotPoint[]): number {
   const b = s.b;
-  const own = slotMiter(b, s.end)!;
+  const own = s.plain ? null : slotMiter(b, s.end)!;
   const planes: { n: V3; d: number }[] = [];
   DIMENSION_ORDER.forEach((dim, i) => {
     const n0: V3 = [0, 0, 0]; n0[i] = 1;
@@ -566,7 +569,7 @@ export function stopNeed(s: Side, e: number, sigma: 1 | -1, pts: readonly SlotPo
     planes.push({ n: n0, d: 0 }, { n: n1, d: b[dim] });
   });
   for (const c of b.angleCuts) {
-    if (c.id === own.id) continue;
+    if (own !== null && c.id === own.id) continue;
     const k = keptHalfSpace(b, c);
     if (k) planes.push(k);
   }
@@ -628,15 +631,18 @@ export const endAt = (s: Side, which: 0 | 1): [number, 1 | -1] =>
  * edge), each one more limit at the run end that clears it with the smaller stop, over BOTH sides as the stock limits are
  * (`box` the side's run box, `pts` its slot vertices from the slot's end at a run end of inward sense `sigma`). A region neither end can clear within the run refuses: `{ blocked }`,
  * naming its part. Otherwise the least region stop at each run end (index as `run`) and the first part with a region in the way.
+ * `extra` adds the caller's regions per side after the stock's (butt biscuits C9: band strips), judged by the same rule; none by
+ * default (the miter planners').
  */
-export function cutStops(c: FoundCorner, box: (s: Side) => Region, pts: (s: Side, sigma: 1 | -1) => readonly SlotPoint[]):
-  { cutStop: [number, number]; cutPart: string | null } | { blocked: string } {
+export function cutStops(
+  c: FoundCorner, box: (s: Side) => Region, pts: (s: Side, sigma: 1 | -1) => readonly SlotPoint[], extra: (s: Side) => readonly Region[] = () => [],
+): { cutStop: [number, number]; cutPart: string | null } | { blocked: string } {
   const runLen = c.sides[0].r[1] - c.sides[0].r[0];
   const cutStop: [number, number] = [0, 0];
   let cutPart: string | null = null;
   for (const s of c.sides) {
     const b = box(s);
-    for (const r of stockChecks(s.b).regions) {
+    for (const r of [...stockChecks(s.b).regions, ...extra(s)]) {
       if (!touches(b, r)) continue;
       const [n0, n1] = ([0, 1] as const).map((w) => { const [e, sigma] = endAt(s, w); return regionNeed(s, e, sigma, pts(s, sigma), r); });
       const w: 0 | 1 = n0! <= n1! ? 0 : 1;

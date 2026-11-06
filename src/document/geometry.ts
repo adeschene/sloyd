@@ -12,6 +12,11 @@ export const DIMENSION_ORDER: readonly Dimension[] = ['length', 'width', 'thickn
  */
 export const SNAP_INCHES = 1 / 16;
 
+/** A THIN panel is at most this thick (inches): back and bottom panels, never tops. The joinery's face-against-edge rule
+ *  (`generate/joints/sites.ts`, joinery spec §3.2) and Biscuit the joints' edge-to-broad-face rule (butt biscuits spec §8.1: a
+ *  back is never biscuited unasked) read it; here so `document` code can, without importing `generate`. */
+export const THIN_PANEL = 0.5;
+
 /**
  * Largest |coordinate| or |size| (inches) a model number may have after
  * snapping (generated.ts; a hole row's stored numbers too, holeWorld.ts). Finite but astronomical values overflow the
