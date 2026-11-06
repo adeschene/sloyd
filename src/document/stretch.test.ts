@@ -17,6 +17,7 @@ import { itemExtents } from './align';
 import { flatDocument, partAt, worldParts } from './tree';
 import { mapWorld } from './treeEdit';
 import { keyedAcross } from './keyText';
+import { biscuitSlotsAcross } from './biscuitText';
 import {
   copiesDiffer, crosses, dovetailsAcross, inRemovedBand, leansText, linkDiffers, STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, thicker,
 } from './stretchText';
@@ -645,6 +646,31 @@ describe('keyed miters (spec §9): a keyed part across the line refuses; wholly 
     const now = partAt(p.doc, idOf(doc, 'Right apron')) as Board;
     expect(now.position[0]).toBe(was.position[0] + 6);
     expect(now.miterKeys).toEqual(was.miterKeys);
+    expect(partAt(p.doc, idOf(doc, 'Left apron'))).toBe(partAt(doc, idOf(doc, 'Left apron')));
+  });
+});
+
+describe('face biscuit slots (butt biscuits spec §9; inv 64): a face-slotted part across the line refuses; wholly on one side it is placed', () => {
+  const FACE = { id: 'f1', face: 'thickness' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: 2, long: 2.5,
+    acrossFrom: 'min' as const, inset: 1, short: 0.16, depth: 0.5, biscuit: '20' as const };
+  const base = apronTable();
+  const slotted = (names: string[]) => ({ ...base, boards: base.boards.map((b) => (names.includes(b.name) ? { ...b, biscuitSlots: [{ ...FACE }] } : b)) }) as SloydDocument;
+  it('across a face-slotted long apron: refused whole, naming it, the document untouched', () => {
+    const doc = slotted(['Front apron']);
+    const before = structuredClone(doc);
+    expect(refusal(stretchPlan(doc, rootIds(doc), 0, 54, 24))).toBe(biscuitSlotsAcross('Front apron'));
+    expect(doc).toEqual(before);
+  });
+  it('the same table without the slots stretches (the refusal is the slots\')', () => {
+    ok(stretchPlan(base, rootIds(base), 0, 54, 24));
+  });
+  it('wholly on one side: the far face-slotted apron moves +6 keeping its slots, the near one stays the same object', () => {
+    const doc = slotted(['Right apron', 'Left apron']);
+    const p = ok(stretchPlan(doc, rootIds(doc), 0, 54, 24));
+    const was = partAt(doc, idOf(doc, 'Right apron')) as Board;
+    const now = partAt(p.doc, idOf(doc, 'Right apron')) as Board;
+    expect(now.position[0]).toBe(was.position[0] + 6);
+    expect(now.biscuitSlots).toEqual(was.biscuitSlots);
     expect(partAt(p.doc, idOf(doc, 'Left apron'))).toBe(partAt(doc, idOf(doc, 'Left apron')));
   });
 });

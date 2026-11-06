@@ -1,4 +1,6 @@
 import type { Board, Cut, CutFrom, Dimension, Region, SloydDocument } from './types';
+import { faceSlotsAtEnd } from './biscuitSlots';
+import { faceSlotsAtJointEnd } from './biscuitText';
 import type { Units } from '../units/length';
 import type { JointZone } from './jointClear';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
@@ -318,6 +320,9 @@ function boxKind(opts: BoxJointOptions): JointKind<FingerCornerPlan, BoxFeature>
   return {
     copy: BOX_COPY,
     featureOf,
+    // Butt biscuits spec §12 C10: a face slot refuses only at the end it lies on or is set out from; a slot set out wholly from
+    // the other end keeps its world place through the end move, so a carcase side biscuited on its broad face can be jointed.
+    endRefusal: (b, d, end, name) => (faceSlotsAtEnd(b, end, d) ? faceSlotsAtJointEnd(name, 'box joints') : null),
     jointedDims: (b) => fingerSets(b).map((x) => x.dim),
     removeAt(b, d, end) {
       const set = fingerSetAt(b, d, end);

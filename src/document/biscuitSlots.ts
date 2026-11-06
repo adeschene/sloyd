@@ -231,3 +231,16 @@ export function faceSlotPlace(b: Pick<Board, Dimension>, s: BiscuitSlot): FacePl
   if (Math.abs(dMin - dMax) <= 1e-9) return { along, across: null };
   return { along, across: dMin < dMax ? { dim: t, side: 'min', d: dMin + s.short / 2 } : { dim: t, side: 'max', d: dMax + s.short / 2 } };
 }
+
+/**
+ * A face slot on, or set out from, end `end` of dimension `dim` (butt biscuits spec §12 C10; `dovetails.ts` and `boxJoints.ts`
+ * read it per jointed end): its mouth is on that end's face (`face === dim && from === end`), or its `station` or its `inset` is
+ * measured from that end (`along`/`alongFrom`, or the third dimension and `acrossFrom`). Such a slot would be left behind, or
+ * carried along, by the end's move (`resizeEnd` rebases no face slot). `dim` is the jointed run (`length` unless the corner is
+ * on a width end, which a dovetail's or a finger set's `dim` allows). The brief named the face and `along` clauses; the across
+ * clause is the same harm measured the third way (a carcase side's broad-face slot sets its height with `inset`).
+ */
+export function faceSlotsAtEnd(b: Pick<Board, 'biscuitSlots'>, end: CutFrom, dim: Dimension = 'length'): boolean {
+  return biscuitSlotsOf(b).some((s) => (s.face === dim && s.from === end) || (s.along === dim && s.alongFrom === end)
+    || (acrossDim(s) === dim && s.acrossFrom === end));
+}

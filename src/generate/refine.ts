@@ -15,7 +15,7 @@ import { DETAIL_CAPS, limitLines, placedCeiling } from './prompt';
 import type { Detail } from './prompt';
 import { GATE_REFUSAL, gateUnjoin } from './joints/unjoin';
 import type { RecordedJoint } from './joints/unjoin';
-import { compoundRefusal, joineryRefusal, keyRefusal, leaningRefusal, rectJointRefusal, splineRefusal, tenonRefusal } from './joints/tapers';
+import { compoundRefusal, faceSlotRefusal, joineryRefusal, keyRefusal, leaningRefusal, rectJointRefusal, splineRefusal, tenonRefusal } from './joints/tapers';
 import { findSites } from './joints/sites';
 import { carryFromOriginal } from '../document/featureCarry';
 import { featuredNote } from '../document/carryText';
@@ -104,6 +104,9 @@ export function plainForRefine(doc: SloydDocument): RefineBase {
     // Likewise a kept part with a key kerf (keyed miters spec §9), the decider's step after the slot's.
     const keyed = keyRefusal('refine', flat);
     if (keyed) return { refused: { reason: 'lean-joint', message: keyed } };
+    // Likewise a kept part with a face biscuit slot (butt biscuits spec §9), the decider's step after the kerf's.
+    const faceSlotted = faceSlotRefusal('refine', flat);
+    if (faceSlotted) return { refused: { reason: 'lean-joint', message: faceSlotted } };
     // Likewise a kept part with a compound end cut (square-set legs spec §4), the decider's fifth step: the gate's
     // read-back would re-anchor its cuts field by field (`rebaseAngleCuts`) and a re-join could not keep it exactly.
     const compound = compoundRefusal('refine', flat);

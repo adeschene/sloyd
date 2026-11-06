@@ -1,6 +1,7 @@
 import type { AngleConflict, AngleCut, Board, FlatDocument, Region, SloydDocument, TaperConflict } from '../../document/document';
 import { flatDocument, jointRefusal } from '../../document/document';
-import { slotKindWord } from '../../document/biscuitText';
+import { FACE_SLOT_REFUSAL, slotKindWord } from '../../document/biscuitText';
+import { hasBiscuitSlots } from '../../document/biscuitSlots';
 import { hasCompoundCut, taperFields, throughOf, touchedRegion } from '../../document/angleCuts';
 import { axisDimensions, endFacing, spanFromWorldOffset } from '../../document/geometry';
 import { TOUCH, jointViolations, worldBox } from '../../document/designCheck';
@@ -213,6 +214,17 @@ export function keyRefusal(entry: JoineryEntry, flat: FlatDocument): string | nu
   return b ? KEY_REFUSAL[entry](b.name) : null;
 }
 
+/**
+ * The face-biscuit-slot refusal (butt biscuits spec §9; inv 41), `joineryRefusal`'s step after `keyRefusal`: a document with a part
+ * carrying a face biscuit slot is refused whole, naming its first such part in flat order. A slot is not a cut, and a re-join's
+ * resize would move the face out from under it (or the slot with an end measured from it). A flat part is resolved, so a Shape's
+ * slots count for every user. Exported for the same two callers as `splineRefusal` (Repair and a joined Refine). Pure.
+ */
+export function faceSlotRefusal(entry: JoineryEntry, flat: FlatDocument): string | null {
+  const b = flat.boards.find(hasBiscuitSlots);
+  return b ? FACE_SLOT_REFUSAL[entry](b.name) : null;
+}
+
 const COMPOUND_TEXT: Record<JoineryEntry, (name: string) => string> = {
   joinery: (n) => `Add joinery can't join a part with a compound end cut yet: ${n}.`,
   repair: (n) => `Repair can't join a part with a compound end cut yet: ${n}.`,
@@ -240,7 +252,7 @@ export function compoundRefusal(entry: JoineryEntry, flat: FlatDocument): string
  * call or mutation. `doc` is kept for the callers; only `flat` is read.
  */
 export function joineryRefusal(entry: JoineryEntry, doc: SloydDocument, flat: FlatDocument = flatDocument(doc), sites: readonly Site[] = findSites(flat)): string | null {
-  return leaningRefusal(entry, flat) ?? tenonRefusal(entry, flat) ?? rectJointRefusal(entry, flat) ?? splineRefusal(entry, flat) ?? keyRefusal(entry, flat) ?? compoundRefusal(entry, flat) ?? jointRefusal(flat, taperConflicts(flat, sites), angleConflicts(flat, sites));
+  return leaningRefusal(entry, flat) ?? tenonRefusal(entry, flat) ?? rectJointRefusal(entry, flat) ?? splineRefusal(entry, flat) ?? keyRefusal(entry, flat) ?? faceSlotRefusal(entry, flat) ?? compoundRefusal(entry, flat) ?? jointRefusal(flat, taperConflicts(flat, sites), angleConflicts(flat, sites));
 }
 
 /** The angle-at-joint rule on a DESIGN (AI-tapers spec 5.3; AI-angles spec §5.4): every conflict as an `angle-joint` fault, for evaluateDesign and Refine's preexisting set. */

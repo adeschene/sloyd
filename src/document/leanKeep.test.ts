@@ -490,3 +490,47 @@ describe('Refine keeps a biscuited part by its own words (biscuits spec §9)', (
     expect(splinedText('Rail', 'biscuited')).toBe("Rail has biscuited miters, so it can't be stretched — move the line off it.");
   });
 });
+
+describe('Refine keeps a face-biscuited part and its assembly whole (butt biscuits spec §9; inv 56)', () => {
+  const FACE = { id: 'f1', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 2, long: 2.5,
+    acrossFrom: 'min' as const, inset: 1.4, short: 0.16, depth: 0.5, biscuit: '20' as const };
+  const shelf = (over: Partial<Board> = {}): Board => ({ ...createBoard({ id: 'sh', name: 'Shelf', posture: 'flat', length: 12, width: 3, thickness: 0.75, position: [0, 0, 0] }), biscuitSlots: [{ ...FACE }], ...over });
+  const plain = (): Board => createBoard({ id: 'pl', name: 'Plain', posture: 'flat', length: 12, width: 3, thickness: 0.75, position: [0, 10, 0] });
+  const asm = (b: Board) => migrateDocument({ ...createDocument('T'), boards: [plain()], definitions: [{ id: 'dd', boards: [b], instances: [], hardware: [] }],
+    instances: [{ id: 'i1', name: 'Carcase', definition: 'dd', position: [0, 0, 0], rotation: 0 }] });
+  it('keptWhole and keepsExactly read the face slots; cornerJointed does not', () => {
+    expect(keptWhole(shelf())).toBe(true);
+    expect(keepsExactly(shelf())).toBe(true);
+    expect(cornerJointed(shelf())).toBe(false);
+    expect(keptWhole(plain())).toBe(false);
+  });
+  it('at the root: kept verbatim, `biscuited joints` at the three part sites', () => {
+    const doc = migrateDocument({ ...createDocument('T'), boards: [plain(), shelf()] });
+    const kept = keptParts(doc);
+    expect(kept.names).toEqual(['Shelf']);
+    expect(kept.boards[0]).toBe(doc.boards[1]);
+    expect(keptWhy(doc, kept)).toEqual(['biscuited joints']);
+    const lines = keptNote(doc)!.split('\n');
+    expect(lines[0]).toBe(`These parts lean, have angled holes or have biscuited joints${HEADER_TAIL}`);
+    expect(lines[1]).toMatch(/^"Shelf" has biscuited joints and is kept as is: /);
+  });
+  it('inside an assembly: the definition and placements kept whole, named by kind; the header names it', () => {
+    const doc = asm(shelf());
+    const kept = keptParts(doc);
+    expect(kept.definitions).toHaveLength(1);
+    expect(kept.placements).toEqual(['Carcase']);
+    expect(definitionKind(doc, doc.definitions[0]!)).toBe('biscuited joints');
+    const lines = keptNote(doc)!.split('\n');
+    expect(lines[0]).toBe(`These parts lean, have angled holes or have biscuited joints${HEADER_TAIL}`);
+    expect(lines[1]).toMatch(/^"Carcase" is an assembly with biscuited joints and is kept as is: /);
+  });
+  it('beside biscuited miters: both named, and the miter kind test does not read the face word', () => {
+    const SLOT = { id: 's1', end: 'max' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25, biscuit: '10' as const };
+    const doc = migrateDocument({ ...createDocument('T'), boards: [shelf({ miterSlots: [SLOT] })] });
+    expect(keptWhy(doc, keptParts(doc))).toEqual(['biscuited miters, biscuited joints']);
+    expect(keptNote(doc)!.split('\n')[0]).toBe(`These parts lean, have angled holes, have biscuited miters or have biscuited joints${HEADER_TAIL}`);
+    expect(keptNote(doc)!.split('\n')[1]).toMatch(/^"Shelf" has biscuited miters and has biscuited joints, and is kept as is: /);
+    const only = asm(shelf());
+    expect(keptNote(only)!.split('\n')[0]).not.toContain('biscuited miters');
+  });
+});

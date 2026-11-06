@@ -303,3 +303,38 @@ export function buttBiscuitedNote(joints: number, sizes: readonly BiscuitSize[],
     : `Biscuited ${joints} ${joints === 1 ? 'joint' : 'joints'}${sizes.length > 1 ? ` with ${sizes.map((z) => `#${z}`).join(' and ')} biscuits` : ''}.`;
   return [head, ...skipped.map((s) => buttSkipped(s.a, s.b, s.reason))].join(' ');
 }
+
+/*
+ * ---- Every other reader (butt biscuits spec §9). Copy draft, copy review owed. ----
+ */
+
+/** `a`, `a and b`, `a, b and c`. */
+const listed = (xs: readonly string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** The cut list's face slot line (butt biscuits spec §9, BI-R16's form, to the CENTRES): one group of a part's face slots that
+ *  agree on every stored field but `station` (the caller groups, `cutlist.ts`), so they share one face, one chord direction and
+ *  one across place, and every centre is printed (inv 18: nothing machined is hidden): `2 #20 biscuit slots in the length max
+ *  end, centres 3" and 8-1/4" from the width min side`, `1 #20 biscuit slot …, centre 5" from …`, and, only when the group is
+ *  not centred across its face, `, 1/4" from the thickness min side`. `places` are `faceSlotPlace`'s, one per slot in stored
+ *  order; a KEPT fault noted as every bench line notes one (`checked`). Copy draft, copy review owed. */
+export function faceBiscuitCutLine(s: Pick<BiscuitSlot, 'face' | 'from' | 'biscuit'>, places: readonly FacePlace[], faults: readonly BiscuitSlotFault[], units: Units): string {
+  const n = places.length;
+  const first = places[0]!;
+  const centres = listed(places.map((p) => formatLength(p.along.d, units)));
+  const along = `${n === 1 ? 'centre' : 'centres'} ${centres} from the ${first.along.dim} ${first.along.side} side`;
+  const across = first.across === null ? '' : `, ${faceSettingText(first.across, units)}`;
+  return checked(`${n} ${biscuitSlotNoun(s.biscuit)}${n === 1 ? '' : 's'} in ${faceWords(s)}, ${along}${across}`, faults.map(biscuitSlotFaultNote));
+}
+/** Refine's kept-kind word for a part with face slots (`leanKeep.ts`): never containing `biscuited miters`. */
+export const FACE_BISCUITS_KIND = 'biscuited joints';
+/** Joinery, Repair and a joined Refine (inv 41, `joineryRefusal`): a part with face slots, in each entry's words. */
+export const FACE_SLOT_REFUSAL: Record<'joinery' | 'repair' | 'refine', (name: string) => string> = {
+  joinery: (n) => `Add joinery can't join a part with biscuit slots yet: ${n}.`,
+  repair: (n) => `Repair can't join a part with biscuit slots yet: ${n}.`,
+  refine: (n) => `Refine can't keep joints with a part with biscuit slots yet: ${n}.`,
+};
+/** Stretch (inv 64): a spanning part with face slots refuses whole. */
+export const biscuitSlotsAcross = (part: string) => `${part} has biscuit slots, so it can't be stretched — move the line off it.`;
+/** Dovetails and box joints (C10): a face slot on the jointed end, or set out from it, would be left behind by the end's move. */
+export const faceSlotsAtJointEnd = (part: string, joint: 'dovetails' | 'box joints') =>
+  `${part} has biscuit slots set out from the end where the ${joint} go — remove them first.`;

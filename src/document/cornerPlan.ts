@@ -135,6 +135,9 @@ export interface CornerCopy<F extends string> {
  * second.
  * - `featureOf`: the first feature a part may not carry for this kind, or null (joints on featured parts spec §4.1: a lean,
  *   a round tenon or the other corner kind; angle cuts, curves, profiles and bands are judged by `notClear` instead).
+ * - `endRefusal` (optional; butt biscuits spec §12 C10): what END `end` of dimension `d` of world part `b` may not carry, as the
+ *   refusal sentence (`name` its display name), or null. Read in step 4 per end, on the corner's ORIGINAL part, right after
+ *   `featureOf` and before the end's old joint is removed or the end moves: a feature only one end's move would leave behind.
  * - `jointedDims`: the dimensions of this kind's joints STORED on a part (dovetails' `dim`, finger sets' `dim`), read by step
  *   3's three-way refusal (fu 509); the other kind's joints are `featureOf`'s (step 4).
  * - `removeAt`: remove this kind's existing joint at one end (before the end moves).
@@ -179,6 +182,7 @@ export interface CornerCopy<F extends string> {
 export interface JointKind<P, F extends string = string> {
   copy: CornerCopy<F>;
   featureOf(b: Board): F | null;
+  endRefusal?(b: Board, d: Dimension, end: CutFrom, name: string): string | null;
   jointedDims(b: Board): Dimension[];
   removeAt(b: Board, d: Dimension, end: CutFrom): void;
   planCorner(c: Corner, ops: [EndOp, EndOp], doc: SloydDocument, nameOf: (b: Board) => string): P | string;
@@ -406,7 +410,8 @@ function shapeFields(s: Shape): Omit<Shape, 'id'> {
  *    corner the kind's `jLips` (a string refuses); then, once, the kind's `agree` over every corner (a string refuses). All
  *    before any end moves. A part's J move is taken from its first corner's `jLips` (corner order).
  * 4. Per jointed part, then per end: a feature it may not carry (`kind.featureOf`: a lean, a round tenon, the other corner
- *    kind); then that end's old joint is removed (`kind.removeAt`), the end moved exactly to the other part's outside face
+ *    kind), then one that END may not carry (`kind.endRefusal`, C10: a face biscuit slot set out from it); then that end's
+ *    old joint is removed (`kind.removeAt`), the end moved exactly to the other part's outside face
  *    (`resizeEnd`, whose rebase keeps every feature's world place), or to `inset` short of it, or to `outset` past it, and
  *    the corner region judged AFTER the move: a cut not running through it, then a hole touching it, then (joints on
  *    featured parts spec §4.1) an angle cut, a curve, an edge profile, a band, through `notClear` with the end's planned
@@ -564,6 +569,8 @@ export function planCorners<P, F extends string>(
     for (const e of endsOf.get(b.id)!) {
       const d = axisDimensions(b)[e.k]!;
       const end = endFacing(b, e.k, e.side);
+      const endRefused = kind.endRefusal?.(b, d, end, nameOf(b)) ?? null;
+      if (endRefused !== null) return endRefused;
       const [p0, p1] = spanOn(clone, e.k);
       // An inset end stops `L` short of the other part's outside face: `far` moves `L` back into it (so a moving MIN face
       // lands exactly there, `moveEnd`), the size is computed from that `far`, and the depth is `L` less. An outset end

@@ -813,3 +813,55 @@ describe('keyed miters (spec §9): joinery, Repair and a joined Refine refuse, o
     expect(complete).not.toHaveBeenCalled();
   });
 });
+
+describe('face biscuit slots (butt biscuits spec §9; inv 41): joinery, Repair and a joined Refine refuse, one decider', () => {
+  const FACE = { id: 'f1', face: 'thickness' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: 2, long: 2.5,
+    acrossFrom: 'min' as const, inset: 1.4, short: 0.16, depth: 0.5, biscuit: '20' as const };
+  const part = (name: string, slotted: boolean): Board => ({ ...createBoard({ name, posture: 'flat', length: 12, width: 3, thickness: 0.75, position: [0, 0, 0] }), ...(slotted ? { biscuitSlots: [{ ...FACE }] } : {}) });
+  const docOf = (...boards: Board[]) => migrateDocument({ ...createDocument('T'), boards });
+  const CUT = { id: 'c1', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 6, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 };
+
+  it('refuses in each entry\'s words, naming the first face-slotted part in flat order', () => {
+    const doc = docOf(part('Plain', false), part('Shelf', true), part('Shelf 2', true));
+    expect(doc.boards[1]).toHaveProperty('biscuitSlots');
+    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with biscuit slots yet: Shelf.");
+    expect(joineryRefusal('repair', doc)).toBe("Repair can't join a part with biscuit slots yet: Shelf.");
+    expect(joineryRefusal('refine', doc)).toBe("Refine can't keep joints with a part with biscuit slots yet: Shelf.");
+  });
+  it('a miter slot is named first (the spline step runs before the face step)', () => {
+    const SLOT = { id: 's1', end: 'max' as const, stationFrom: 'min' as const, station: 1, long: 2, insetFrom: 'min' as const, inset: 0.5, short: 0.125, depth: 0.25 };
+    const doc = docOf(part('Shelf', true), { ...part('Rail', false), miterSlots: [SLOT] });
+    expect(joineryRefusal('joinery', doc)).toBe("Add joinery can't join a part with a splined miter yet: Rail.");
+  });
+  it('a LINKED pair (the slots on the Shape) is refused by name, through the resolved part', () => {
+    const linked = linkByRole(docOf(part('Plain', false), { ...part('Left', true), id: 'L' }, { ...part('Right', true), id: 'R' }), new Map([['L', 'side'], ['R', 'side']]));
+    expect(linked.shapes).toHaveLength(1);
+    expect(linked.boards.some((b) => 'biscuitSlots' in b)).toBe(false);
+    expect(joineryRefusal('joinery', linked)).toBe("Add joinery can't join a part with biscuit slots yet: Left.");
+  });
+  it('Repair refuses a joined project with a face-slotted part in its own words, mutating nothing; one with no cuts has nothing to repair', () => {
+    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Shelf', true));
+    const before = JSON.stringify(joined);
+    expect(repairDocument(joined)).toEqual({ refused: "Repair can't join a part with biscuit slots yet: Shelf." });
+    expect(JSON.stringify(joined)).toBe(before);
+    expect(repairDocument(docOf(part('Top', false), part('Shelf', true)))).toBeNull();
+  });
+  it('a joined Refine refuses up front in Refine\'s words; an unjoined one is not refused by it', () => {
+    const joined = docOf({ ...part('Top', false), cuts: [CUT] }, part('Shelf', true));
+    const before = JSON.stringify(joined);
+    expect(plainForRefine(joined)).toEqual({ refused: { reason: 'lean-joint', message: "Refine can't keep joints with a part with biscuit slots yet: Shelf." } });
+    expect(JSON.stringify(joined)).toBe(before);
+    const plain = docOf(part('Top', false), part('Shelf', true));
+    expect(plainForRefine(plain)).toEqual({ plain, joints: null });
+  });
+  it('a face-slot-free document is not refused by it', () => {
+    expect(joineryRefusal('joinery', docOf(part('Plain', false)))).toBeNull();
+  });
+  it('runJoinery refuses before any call', async () => {
+    const doc = docOf(part('Shelf', true));
+    const complete = vi.fn();
+    const client = { userTurn: (text: string) => ({ role: 'user', text }), estimateCostUsd: () => 0, complete } as unknown as LlmClient;
+    expect(await runJoinery(client, doc, new AbortController().signal, () => {})).toEqual({ refused: "Add joinery can't join a part with biscuit slots yet: Shelf." });
+    expect(complete).not.toHaveBeenCalled();
+  });
+});

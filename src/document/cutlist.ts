@@ -1,6 +1,8 @@
 import { isSheetGood, type SheetStock } from './types';
 import { catalogOf, type MaterialCatalog } from './materials';
-import type { BandType, Board, Cut, Grain, Region, FlatDocument } from './types';
+import type { BandType, BiscuitSlot, Board, Cut, Grain, Region, FlatDocument } from './types';
+import type { FacePlace } from './biscuitSlots';
+import type { BiscuitSlotFault } from './biscuitSlotFaults';
 import { CUT_GEOMETRY_KEYS, pocketCells, cutShape, cutsThatRemoveStock } from './cuts';
 import type { CutShape } from './cuts';
 import { angleCutValues, angleCutsThatRemoveStock } from './angleCuts';
@@ -42,6 +44,9 @@ import { miterSlotCutLines, splinePieceName, splineRowLine } from './splineText'
 import { hasMiterKeys, miterKeysOf, miterKeyValues } from './miterKeys';
 import { keyJoints, keyOf as keyBlankOf, type Key } from './keyedMiters';
 import { keyPieceName, keyRowLine, miterKeyCutLines } from './keyText';
+import { biscuitSlotsOf, biscuitSlotValues, faceSlotPlace, hasBiscuitSlots } from './biscuitSlots';
+import { biscuitSlotFaults } from './biscuitSlotFaults';
+import { faceBiscuitCutLine } from './biscuitText';
 
 /**
  * One row of the cut list: every part that is cut from the same stock, in the
@@ -359,12 +364,30 @@ function setupLines(board: Board, units: Units, types: readonly BandType[], vert
   for (const m of mortisesOf(board)) lines.push(mortiseLine(board, m, units, types, vertical));
   // Miter slots (splined miters spec §6): after the mortises, every stored one, faulted or not, in canonical order.
   lines.push(...miterSlotCutLines(board, miterSlotsOf(board), units, types));
+  // Face biscuit slots (butt biscuits spec §9): after the miter slots; a face-slot-free board adds nothing (G5).
+  if (hasBiscuitSlots(board)) lines.push(...faceSlotCutLines(board, units, types));
   // Miter key kerfs (keyed miters spec §6): after the slots, equal kerfs at one end as one `N keys` line; key-free adds none.
   lines.push(...miterKeyCutLines(board, units, types));
   lines.push(...curveLines(board, units));
   const band = bandLine(board, types, units);
   if (band) lines.push(band);
   return lines;
+}
+
+/** A part's face slots as bench lines (butt biscuits spec §9, inv 18): one line per group, the group being every
+ *  `BISCUIT_SLOT_FIELDS` field EXACTLY but `station` (`biscuitSlotValues` with the station blanked) plus the slot's kept faults
+ *  (`biscuitSlotFaults`), in first-appearance order; the group's slots sit at different stations along one run, so the line prints
+ *  every centre (`faceBiscuitCutLine`) and nothing machined is hidden or rounded into another. */
+function faceSlotCutLines(board: Board, units: Units, types: readonly BandType[]): string[] {
+  const groups = new Map<string, { slot: BiscuitSlot; places: FacePlace[]; faults: BiscuitSlotFault[] }>();
+  for (const s of biscuitSlotsOf(board)) {
+    const faults = biscuitSlotFaults(board, s, types);
+    const k = `${biscuitSlotValues({ ...s, station: 0 })}|${faults.join(',')}`;
+    const g = groups.get(k);
+    if (g) g.places.push(faceSlotPlace(board, s));
+    else groups.set(k, { slot: s, places: [faceSlotPlace(board, s)], faults });
+  }
+  return [...groups.values()].map((g) => faceBiscuitCutLine(g.slot, g.places, g.faults, units));
 }
 
 /** The angle-cut half of a row's identity: EXACT and order-independent, like cutSignature, `kind` included (spec §4.2). */
@@ -421,6 +444,12 @@ function slotRowSignature(board: Board): string {
  *  exact, order-independent (a multiset), self-identifying like `slotRowSignature`. */
 function keyRowSignature(board: Board): string {
   return `miterKeys:${miterKeysOf(board).map((k) => miterKeyValues(k).split('|').join(':')).sort().join(';')}`;
+}
+
+/** The face-biscuit-slot half of a row's identity (butt biscuits spec §9, inv 40): `BISCUIT_SLOT_FIELDS` (`biscuitSlotValues`),
+ *  ids ignored, exact, order-independent (a multiset), self-identifying like `slotRowSignature`. */
+function faceSlotRowSignature(board: Board): string {
+  return `biscuitSlots:${biscuitSlotsOf(board).map((s) => biscuitSlotValues(s).split('|').join(':')).sort().join(';')}`;
 }
 
 /**
@@ -482,6 +511,8 @@ function rowKey(board: Board, units: Units, types: readonly BandType[]): string 
     ...(hasMiterSlots(board) ? [slotRowSignature(board)] : []),
     // Miter keys: the same rule, so a key-free key is byte for byte what it was.
     ...(hasMiterKeys(board) ? [keyRowSignature(board)] : []),
+    // Face biscuit slots: the same rule, so a face-slot-free key is byte for byte what it was.
+    ...(hasBiscuitSlots(board) ? [faceSlotRowSignature(board)] : []),
   ].join('|');
 }
 
