@@ -1,7 +1,7 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
 import { DEFAULT_MATERIAL, DEFAULT_KERF, isSheetGood } from './types';
 import type {
-  Board, BiscuitSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
+  Board, BiscuitSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, BiscuitSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
 } from './types';
 import type { SharedField } from './links';
@@ -20,6 +20,7 @@ import { withRectTenons } from './rectTenons';
 import { withMiterSlots } from './miterSlots';
 import { BISCUIT_SIZES } from './biscuitModel';
 import { withMiterKeys } from './miterKeys';
+import { withBiscuitSlots } from './biscuitSlots';
 import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
 import { PROFILE_KINDS, profileOf, profileAsymmetric, canonicalRun } from './profiles';
@@ -343,8 +344,15 @@ export type { Section, SectionAxis, SectionCap } from './section';
  * its `validateMiterSlots` rebuilds each slot from known keys, so a biscuit slot would load as a plain flat-floored kerf (a different
  * shape, wrongly judged) and the next save would lose the size for good, and its `validateHardwareTypes` would drop the marker. So a
  * v42 file must be refused by a v41 build.
+ *
+ * v43 (butt biscuits spec §3, §4): a part's `biscuitSlots?: BiscuitSlot[]`, FACE biscuit slots, absent when none (never `[]`, never
+ * `undefined`); document-level, no step (absent means none). A malformed entry is dropped (`validateBiscuitSlots`), a faulted
+ * well-formed one kept, ids repaired in ONE scope with the part's miter slots. Harm a v42 build would do: `validateBoard` rebuilds
+ * each part from known keys only, so it drops `biscuitSlots` on load with no warning; the next autosave erases them, the marked
+ * type's count falls to the miter pairs (Buying under-buys), and BI-R17's delete protection lapses. So a v43 file must be refused
+ * by a v42 build.
  */
-export const CURRENT_VERSION = 42;
+export const CURRENT_VERSION = 43;
 
 export class DocumentError extends Error {
   /**
@@ -815,11 +823,11 @@ function validateMortises(raw: unknown): Mortise[] | undefined {
  * A part's miter slots (splined miters spec §3, schema 39; through and `material`, schema 40), or undefined (no key). Dropped, never clamped: not an object, an
  * `end`, `stationFrom` or `insetFrom` that is not min | max, a non-finite or negative `station` or `inset` (0 is KEPT: well-formed,
  * faulted later), a non-finite or non-positive `long`, `short` or `depth`. A FAULTED but well-formed slot is KEPT. Ids are scoped to
- * this board (invariant 33). Stored in canonical order.
+ * this board (invariant 33), in ONE scope with its face biscuit slots (`seen`, shared: the miter slots take their ids first).
+ * Stored in canonical order.
  */
-function validateMiterSlots(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): MiterSlot[] | undefined {
+function validateMiterSlots(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS, seen: Set<string> = new Set<string>()): MiterSlot[] | undefined {
   if (!Array.isArray(raw)) return undefined;
-  const seen = new Set<string>();
   const out: MiterSlot[] = [];
   const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
   const nonNeg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -847,6 +855,38 @@ function validateMiterSlots(raw: unknown, known: ReadonlySet<string> = BUILT_IN_
     });
   }
   return out.length ? withMiterSlots({} as Pick<Board, 'miterSlots'>, out).miterSlots : undefined;
+}
+
+/**
+ * A part's FACE biscuit slots (butt biscuits spec §3, §3.1, schema 43), or undefined (no key). Dropped, never clamped: not an
+ * object; a `face` or `along` that is not a dimension, or `along === face`; a `from`, `alongFrom` or `acrossFrom` that is not
+ * min | max; a non-finite or negative `station` or `inset` (0 is KEPT); a non-finite or non-positive `long`, `short` or `depth`;
+ * a `biscuit` missing or not one of the three sizes; an extra `through` or `material` (a face slot has neither). A well-formed
+ * slot whose numbers do not take its biscuit is KEPT (faulted later, `size`). Ids share ONE scope with the part's miter slots
+ * (`seen`, invariant 33): the first keeps its id, a later one is re-minted. Stored in canonical order against the part's sizes.
+ */
+function validateBiscuitSlots(raw: unknown, seen: Set<string>, sizes: Pick<Board, Dimension>): BiscuitSlot[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: BiscuitSlot[] = [];
+  const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const nonNeg = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  const side = (v: unknown): v is CutFrom => v === 'min' || v === 'max';
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) continue;
+    const s = item as Record<string, unknown>;
+    const face = s.face as Dimension;
+    const along = s.along as Dimension;
+    if (!VALID_DIMENSIONS.includes(face) || !VALID_DIMENSIONS.includes(along) || face === along) continue;
+    if (!side(s.from) || !side(s.alongFrom) || !side(s.acrossFrom)) continue;
+    if (!nonNeg(s.station) || !nonNeg(s.inset) || !positive(s.long) || !positive(s.short) || !positive(s.depth)) continue;
+    if (!(typeof s.biscuit === 'string' && BISCUIT_SIZES.includes(s.biscuit as BiscuitSize))) continue;
+    if (s.through !== undefined || s.material !== undefined) continue;
+    out.push({
+      id: takeId(s.id, seen), face, from: s.from, along, alongFrom: s.alongFrom, station: s.station, long: s.long,
+      acrossFrom: s.acrossFrom, inset: s.inset, short: s.short, depth: s.depth, biscuit: s.biscuit as BiscuitSize,
+    });
+  }
+  return out.length ? withBiscuitSlots({ ...sizes } as Pick<Board, 'biscuitSlots' | Dimension>, out).biscuitSlots : undefined;
 }
 
 /**
@@ -1366,7 +1406,11 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const dovetails = validateDovetails(b.dovetails);
   const rectTenons = validateRectTenons(b.rectTenons, tenonIds);
   const mortises = validateMortises(b.mortises);
-  const miterSlots = validateMiterSlots(b.miterSlots, known);
+  // Miter and face biscuit slots share ONE id scope per board (inv 33; the deciders' self-exclusion by id never skips another
+  // slot). The miter slots take their ids first.
+  const slotIds = new Set<string>();
+  const miterSlots = validateMiterSlots(b.miterSlots, known, slotIds);
+  const biscuitSlots = validateBiscuitSlots(b.biscuitSlots, slotIds, fields);
   const miterKeys = validateMiterKeys(b.miterKeys, known);
   // validateCuts reads only the dimensions; its `seen` set is its own, so a
   // shape's cut ids are scoped to the shape (invariant 33's per-board rule).
@@ -1379,7 +1423,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const moved = allCurves.flatMap((c) => { const p = profileOf(c); return p ? [{ id: c.id, ...p }] : []; });
   // Holes validate FIRST: a hardware link resolves against these rows' final ids (takeId keeps the FIRST of a duplicate).
   const holes = validateHoleRows(b.holes);
-  return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes, curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds, new Set(holes.map((r) => r.id))), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}), ...(rectTenons ? { rectTenons } : {}), ...(mortises ? { mortises } : {}), ...(miterSlots ? { miterSlots } : {}), ...(miterKeys ? { miterKeys } : {}) } };
+  return { fields: { ...fields, cuts: validateCuts(b.cuts, fields), angleCuts: validateAngleCuts(b.angleCuts, fields), holes, curves, profiles: [...storedProfiles, ...moved], bands: validateBands(b.bands, bandIds), cornerRule: CORNER_RULES.includes(b.cornerRule as CornerRule) ? (b.cornerRule as CornerRule) : 'long', hardware: validateHardware(b.hardware, hardwareIds, new Set(holes.map((r) => r.id))), ...(lean ? { lean } : {}), ...(tenons ? { tenons } : {}), ...(dovetails ? { dovetails } : {}), ...(rectTenons ? { rectTenons } : {}), ...(mortises ? { mortises } : {}), ...(miterSlots ? { miterSlots } : {}), ...(miterKeys ? { miterKeys } : {}), ...(biscuitSlots ? { biscuitSlots } : {}) } };
 }
 
 /**

@@ -37,6 +37,7 @@ import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
 import { copyMiterKey, hasMiterKeys, miterKeysOf, withMiterKeys } from '../document/miterKeys';
+import { copyBiscuitSlot } from '../document/biscuitSlots';
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
 import { applySplines, splinePlan, type SplineFields } from '../document/splines';
@@ -1662,6 +1663,8 @@ export const useStore = create<StoreState>((set, get) => {
       ...(source.miterSlots ? { miterSlots: source.miterSlots.map((m) => ({ ...copyMiterSlot(m), id: nextId() })) } : {}),
       // Optional (keyed miters spec §3, inv 33), as miter slots.
       ...(source.miterKeys ? { miterKeys: source.miterKeys.map((k) => ({ ...copyMiterKey(k), id: nextId() })) } : {}),
+      // Optional (butt biscuits spec §3.1, inv 33), as miter slots.
+      ...(source.biscuitSlots ? { biscuitSlots: source.biscuitSlots.map((s) => ({ ...copyBiscuitSlot(s), id: nextId() })) } : {}),
     });
   };
 
@@ -2009,8 +2012,8 @@ export const useStore = create<StoreState>((set, get) => {
       // disagreeing edit); and a lean moves no min corner, so a mate has nothing to re-pivot. The target's own write
       // into the Shape reaches every user, a removal (`lean: undefined`, sharedPatch) included. `tenons` and `dovetails`
       // are left out for the same reason (fu 505): each is in its part's own hand and moves no min corner. So are
-      // `rectTenons`, `mortises` and `miterSlots` (splined miters spec §3, fu 672's list), and `miterKeys` (keyed miters spec §3).
-      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, miterSlots: _miterSlots, miterKeys: _miterKeys, ...shared } = sharedPatch(patch);
+      // `rectTenons`, `mortises` and `miterSlots` (splined miters spec §3, fu 672's list), and `miterKeys` (keyed miters spec §3), and `biscuitSlots` (butt biscuits spec §3.1).
+      const { lean: _lean, tenons: _tenons, dovetails: _dovetails, rectTenons: _rectTenons, mortises: _mortises, miterSlots: _miterSlots, miterKeys: _miterKeys, biscuitSlots: _biscuitSlots, ...shared } = sharedPatch(patch);
       const others = Object.keys(shared).length === 0 ? new Set<string>() : shapeMates(world, targets);
       // Through mapWorld (assemblies spec §5.1): patchBoard runs on WORLD parts,
       // and only what it changed is written back, position as a delta.
