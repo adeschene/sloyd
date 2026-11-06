@@ -8250,7 +8250,7 @@ records. Inv 67 is new.
 **Biscuits copy review (fu 831, 2026-11-05).** Items A–F approved and deployed as `e955dd19` (`index-Ce8Hk-5Q.js`, no schema change). The main finding: every printed slot position had been the slot's start or its near wall, where a plate joiner is set to the blade's centre; positions now read to the slot's centre, along the miter's slope from the long point (the dowels' rule, now one helper `miterFacePoint`). My approval text said the 3/4" box's slots sat 3/8" from the long point; the implementer found they sit near the SHORT point (Auto slides toward the deeper wood behind it), 11/16" from the long point, and the user chose to keep the long-point reading. The browser record's "outside face" slip was corrected the same way.
 
 
-## Butt biscuits (fu 832; 2026-11-06, branch `butt-biscuits`, SCHEMA 43; built, not merged)
+## Butt biscuits (fu 832; 2026-11-06, branch `butt-biscuits`, SCHEMA 43; merged `8aa7f2b8`, deployed)
 
 - The user asked to skip the brainstorming questions (2026-11-06), so every decision is a call with its cost (spec §12). The builder
   check raised one question. The user answered it 2026-11-06: skip a joint that does not fit or is already biscuited and name it, rather
@@ -8275,3 +8275,13 @@ records. Inv 67 is new.
   was mandatory, and every report shows a real RED.
 - Residue fu 847–856 (847 the copy review). Owed: the final review, the browser check (`docs/browser-verification-butt-biscuits.md`),
   the user's approval of BB-R1–R24, and the merge.
+- Closed out the same day. The final whole-branch review found five things, all fixed before the merge: a third copy of the `meets`
+  composition (now ONE `slotMeets`), the lipped dovetail J move skipping the end rule, C10's backstop (the trial-part face-slot check),
+  thin inset backs biscuited from the other part (the gate now reads either part), and `finishSlotPlan` needing a miter-pair filter.
+  Rulings R25–R29 came from it. The user approved BB-R1–R29 and the merge (`8aa7f2b8`); deployed as `5aec920d` (`index-B1jFzz3W.js`).
+  The browser check ran 13 PASS; check 6 (the redraw on edit) and three by-eye items stay with the user. Check 14 found fu 857: a face
+  slot set out from an end blocks a dovetail or box joint at that end on the receiving part too, until `resizeEnd` rebases face slots;
+  dovetail first, then biscuit.
+- The copy review fu 847 (items A–F approved; G unchanged on purpose) merged `bebb862b` and deployed as `ae82779b`
+  (`index-CdrDseHq.js`). Its one correction in the build: the too-narrow need is the run plus the stops the planner actually USED, so a
+  raised cut or band stop shows in the number.

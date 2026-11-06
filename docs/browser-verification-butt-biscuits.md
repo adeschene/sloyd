@@ -1,8 +1,8 @@
 # Browser verification: butt, edge and T biscuits (fu 832)
 
-**Status: RUN 2026-11-06 — 13 PASS, 1 owed by eye (6).** Built on branch `butt-biscuits` (schema 43), not merged. Run by the controller
+**Status: RUN 2026-11-06 — 13 PASS, 1 owed by eye (6).** Built on branch `butt-biscuits` (schema 43); MERGED `8aa7f2b8` with the user's approval and DEPLOYED 2026-11-06 (`5aec920d`). Run by the controller
 in the user's Chrome over the tunnel (dev projects `BB check 1 carcase`, `BB check 2 glue-up`, `BB check 3 face frame`, left in place).
-The merge waits for the user's by-eye approval.
+Check 6 and the by-eye items below remain the user's (the merge did not wait on them). Check 4's collision wording was reworded by the copy review fu 847 (D).
 
 **How it runs:**
 - **Where:** the dev server (`npm run dev -- --port 5199`) in the user's own Chrome over the MobaXterm tunnel, driven through

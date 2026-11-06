@@ -10421,6 +10421,7 @@ slot shape, the joint recogniser's pairing and the count would be reused; `slotF
 **Status:** BUILT 2026-11-06, final whole-branch review TAKEN (its fix wave `55f1ac0c`: BB-R25 the thin-panel gate reads either part, BB-R26 `too thin` for a short side, BB-R27 C10 at one end only, BB-R28 inv 70's `entry` PROHIBITION, BB-R29 `finishSlotPlan`'s miter-pair filter), NOT merged, NOT deployed. Owed: the browser check (`docs/browser-verification-butt-biscuits.md`), the user's approval of BB-R1–R29 (BB-R5 an inv 68 question; BB-R25's residual: a 1/2" inset back's top and bottom ENDS are still offered) and the by-eye items; then the merge. Residue: 847–858.
 **Status:** MERGED 2026-11-06 as `8aa7f2b8` (the user: "approved, merge it"; BB-R1–R29 approved, BB-R5 and BB-R25's residual and BB-R27 as built; browser check `docs/browser-verification-butt-biscuits.md` 13 PASS, check 6 and the by-eye items with the user), NOT deployed. Residue: 847–858.
 **Status:** DEPLOYED 2026-11-06 as `index-B1jFzz3W.js` (`5aec920d`, merge `8aa7f2b8`; sha256 matching `dist/`; CSP at the edge; a headless throwaway-profile load clean, its keys removed). Owed: check 6 and the by-eye items; copy review fu 847. Residue: 847–858.
+**Status:** CLOSED 2026-11-06 as a round: copy review fu 847 DEPLOYED as `ae82779b` (`index-CdrDseHq.js`). Owed to the user only: check 6 and the by-eye items (`docs/browser-verification-butt-biscuits.md`). Open residue: 848–858 (857, `resizeEnd` rebasing face slots, the known limit; dovetail first, then biscuit).
 
 **833. Doubled biscuits across a thick miter (spec §2, §10).** Two biscuits side by side across v on a thick stock. v1 cuts one row.
 Widened by fu 851 (doubled FACE slots, butt biscuits).
@@ -10503,8 +10504,8 @@ collinear hidden segments edge-on (the existing faulted convention).
 ## From the butt biscuits round (fu 832) — 2026-11-06
 
 Built on branch `butt-biscuits` off master `348f4009` (spec `docs/superpowers/specs/2026-11-06-sloyd-butt-biscuits-design.md`, commits
-`348f4009..c8adb506` plus the records, SCHEMA 43; inv 70 new; invs 33, 38, 39 (d), 40, 41, 45, 55, 56, 61, 62, 64 and 68 widened); NOT
-merged as `8aa7f2b8` and DEPLOYED 2026-11-06 as `index-B1jFzz3W.js`. The spec's Amended (build) block BB-R1–R29 is approved. 847 is the copy review. 848–854 come from the spec's
+`348f4009..c8adb506` plus the records, SCHEMA 43; inv 70 new; invs 33, 38, 39 (d), 40, 41, 45, 55, 56, 61, 62, 64 and 68 widened); MERGED
+as `8aa7f2b8` and DEPLOYED 2026-11-06 as `index-B1jFzz3W.js` (`5aec920d`); copy review 847 DEPLOYED as `ae82779b` (`index-CdrDseHq.js`). The spec's Amended (build) block BB-R1–R29 is approved. 847 is the copy review. 848–854 come from the spec's
 §11 list, each widening a miter-round entry where one exists. 855 is record-only. 856 gathers the ledger's deferred minors. 857 and 858 come
 from the final whole-branch review (852 widened there).
 
