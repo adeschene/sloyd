@@ -6,6 +6,7 @@ import { axisDimensions, endFacing } from './geometry';
 import { EndCutIntoError, resizeEnd } from './resizeEnd';
 import { leans } from './lean';
 import { storableMortise, storableRow } from './holeRebase';
+import { biscuitSlotsOf, storableBiscuitSlot } from './biscuitSlots';
 import { mirrorRectTenons, rectTenonAt, rectTenonFaults, withRectTenons } from './rectTenons';
 import { endCutOf } from './roundTenons';
 import { rectTenonFaultText, rectTenonLeaning, rectTenonLinkSplit, rectTenonShrinkClear, rectTenonShrinkCuts } from './rectTenonText';
@@ -76,7 +77,10 @@ export function growForTenon(
       // measured from that end; resizeEnd's rebase would have kept it in the world instead.
       const tip = endCutOf(u, uEnd);
       if (tip !== null && tip !== 'other') clone.angleCuts = clone.angleCuts.map((c) => (c.id === tip.id ? structuredClone(tip) : c));
-      if (!clone.holes.every(storableRow) || !(clone.mortises ?? []).every(storableMortise)) return rectTenonShrinkCuts(nameOf(u));
+      // Face biscuit slots too (fu 857): resizeEnd rebases them, so a trim can leave one with a negative station or inset.
+      if (!clone.holes.every(storableRow) || !(clone.mortises ?? []).every(storableMortise) || !biscuitSlotsOf(clone).every(storableBiscuitSlot)) {
+        return rectTenonShrinkCuts(nameOf(u));
+      }
     }
     if (list === null) list = tenons(clone);
     edits.push({ before: u, after: withRectTenons(clone, reflected ? mirrorRectTenons(list, md) : list) });

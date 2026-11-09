@@ -125,6 +125,33 @@ export function lowerBiscuitSlots(stored: BiscuitSlot[] | undefined, draft: Pick
   return { biscuitSlots: stored && out.length === stored.length && out.every((s, i) => s === stored[i]) ? stored : out };
 }
 
+/**
+ * Face slots re-anchored when a part's end moves (fu 857; `rebaseMortises`' rule, `holeRebase.ts`): `b` grew (or, negative, was
+ * trimmed) by `amount` at end `end` of dimension `d`, so a `station` measured from that end along `d` (`along === d`, `alongFrom
+ * === end`) or an `inset` measured from it across (`acrossDim === d`, `acrossFrom === end`) shifts by `amount`, and the slot stays
+ * where it is in the wood. A slot ON a face of `d` (`face === d`) is measured in that face's plane (neither `along` nor the third
+ * dimension is ever `face`), so it is never shifted: on the moved end it moves with the face, which the corner planners' end rule
+ * refuses. One addition per number; entries are REPLACED,
+ * never mutated (flat twins and Shapes share them), and every other slot is the same object. The SAME array when nothing moves.
+ * A rebase never reorders the canonical list (two slots that compare on `station` or `inset` share the side flag that decides
+ * the shift), but the caller still writes the result through `withBiscuitSlots`, the one writer (inv 70).
+ */
+export function rebaseBiscuitSlots(ss: readonly BiscuitSlot[], d: Dimension, end: CutFrom, amount: number): BiscuitSlot[] {
+  const out = ss.map((s) => {
+    const a = s.along === d && s.alongFrom === end ? amount : 0;
+    const q = acrossDim(s) === d && s.acrossFrom === end ? amount : 0;
+    if (a === 0 && q === 0) return s;
+    return { ...s, station: s.station + a, inset: s.inset + q };
+  });
+  return out.every((s, i) => s === ss[i]) ? (ss as BiscuitSlot[]) : out;
+}
+
+/** Whether the loader would keep a face slot's re-anchored numbers (`validateBiscuitSlots`: `station` and `inset` ≥ 0; the rebase
+ *  changes no other number). A slot failing it was cut away by the new end; storing it would drop it silently on the next load. */
+export function storableBiscuitSlot(s: Pick<BiscuitSlot, 'station' | 'inset'>): boolean {
+  return s.station >= 0 && s.inset >= 0;
+}
+
 /** A part's face slots as a cache key's tail, exact, ids included (`biscuitSlotValues`), or '' for a slot-free part, so a key that
  *  appends it is byte for byte as before there (G5); as `miterSlotSignature`. */
 export function biscuitSlotSignature(b: Pick<Board, 'biscuitSlots'>): string {
@@ -233,22 +260,13 @@ export function faceSlotPlace(b: Pick<Board, Dimension>, s: BiscuitSlot): FacePl
 }
 
 /**
- * A face slot on, or set out from, end `end` of dimension `dim` (butt biscuits spec §12 C10; `dovetails.ts` and `boxJoints.ts`
- * read it per jointed end): its mouth is on that end's face (`face === dim && from === end`), or its `station` or its `inset` is
- * measured from that end (`along`/`alongFrom`, or the third dimension and `acrossFrom`). Such a slot would be left behind, or
- * carried along, by the end's move (`resizeEnd` rebases no face slot). `dim` is the jointed run (`length` unless the corner is
- * on a width end, which a dovetail's or a finger set's `dim` allows). The brief named the face and `along` clauses; the across
- * clause is the same harm measured the third way (a carcase side's broad-face slot sets its height with `inset`).
+ * A face slot ON end `end` of dimension `dim` (butt biscuits spec §12 C10, narrowed by fu 857; `biscuitText.ts`'s
+ * `faceSlotEndRefusal` reads it per jointed end for dovetails and box joints): its mouth is on that end's face (`face === dim &&
+ * from === end`), where the joint goes. A slot merely SET OUT from the end (its `station` or `inset` measured from it) is no longer
+ * refused here: `resizeEnd` rebases it (`rebaseBiscuitSlots`), so it keeps its world place, and a slot the pins, tails or fingers
+ * would cut is caught on the trial parts (`biscuitSlotFaults.ts` `faceSlotJointRefusal`). `dim` is the jointed run (`length`
+ * unless the corner is on a width end, which a dovetail's or a finger set's `dim` allows; a lipped front's moving J face too).
  */
 export function faceSlotsAtEnd(b: Pick<Board, 'biscuitSlots'>, end: CutFrom, dim: Dimension = 'length'): boolean {
-  return faceSlotEndKind(b, end, dim) !== null;
-}
-
-/** How `faceSlotsAtEnd` holds (fix round 1, for the words): `'on'` when some slot's mouth is on that end's face, else `'from'`
- *  when one is set out from it, else null. */
-export function faceSlotEndKind(b: Pick<Board, 'biscuitSlots'>, end: CutFrom, dim: Dimension = 'length'): 'on' | 'from' | null {
-  const ss = biscuitSlotsOf(b);
-  if (ss.some((s) => s.face === dim && s.from === end)) return 'on';
-  if (ss.some((s) => (s.along === dim && s.alongFrom === end) || (acrossDim(s) === dim && s.acrossFrom === end))) return 'from';
-  return null;
+  return biscuitSlotsOf(b).some((s) => s.face === dim && s.from === end);
 }

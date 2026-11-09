@@ -2,6 +2,7 @@ import { storedAsShape } from './document';
 import type { Board, Cut, CutFrom, Dimension, ProfileEnd } from './document';
 import { pocketCells, cutRegion } from './cuts';
 import { rebaseHoles, rebaseMortises } from './holeRebase';
+import { rebaseBiscuitSlots, withBiscuitSlots } from './biscuitSlots';
 import { uvDims } from './curves';
 import { runDim } from './profiles';
 import { axisDimensions, endFacing, positionAxisOf } from './geometry';
@@ -37,6 +38,11 @@ export function resizeEnd(
   rebaseHoles(b, d, endFacing(b, k, side), amount);
   // Mortises keep their place in the wood too (fu 721); no key stays no key (inv 67).
   if (b.mortises) b.mortises = rebaseMortises(b.mortises, d, endFacing(b, k, side), amount);
+  // Face biscuit slots too (fu 857), through the ONE writer (inv 70); the stored array is kept when nothing moves (BB-R4).
+  if (b.biscuitSlots) {
+    const ss = rebaseBiscuitSlots(b.biscuitSlots, d, endFacing(b, k, side), amount);
+    if (ss !== b.biscuitSlots) b.biscuitSlots = withBiscuitSlots(b, ss).biscuitSlots;
+  }
   rebaseCurves(b, d, endFacing(b, k, side), amount);
   rebaseProfiles(b, d, endFacing(b, k, side), amount);
 }

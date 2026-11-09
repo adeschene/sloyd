@@ -727,8 +727,9 @@ function dovetailKind(opts: DovetailOptions): JointKind<DovetailCornerPlan, Dove
   return {
     copy: DOVETAIL_COPY,
     featureOf,
-    // Butt biscuits spec §12 C10: a face slot refuses only at the end it lies on or is set out from; a slot set out wholly from
-    // the other end keeps its world place through the end move, so a carcase side biscuited on its broad face can be jointed.
+    // Butt biscuits spec §12 C10, narrowed by fu 857: a face slot refuses here only at the end it lies ON. One set out from either
+    // end keeps its world place through the end move (`resizeEnd` rebases it), and one the joint would cut is refused on the trial
+    // parts (`faceSlotJointRefusal`), so a carcase side biscuited on its broad face can be jointed at either end.
     endRefusal: faceSlotEndRefusal('dovetails'),
     jointedDims: (b) => dovetailsOf(b).map((x) => x.dim),
     /** The existing dovetail at this end goes (a re-plan re-lays it in place); a part left with none has no key. */
