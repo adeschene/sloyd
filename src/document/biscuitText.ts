@@ -374,5 +374,5 @@ export const faceSlotEndRefusal = (joint: 'dovetails' | 'box joints') => (b: Pic
 /** A face slot the planned joint would cut into (fix round 1 ruling: the planners confirm every face slot on the trial parts,
  *  `addedBiscuitSlotFaults`): `The dovetails would cut into Side left's biscuit slot in the thickness min face — move or remove
  *  the slot first.` */
-export const faceSlotCutByJoint = (part: string, joint: 'dovetails' | 'box joints', s: Pick<BiscuitSlot, 'face' | 'from'>) =>
+export const faceSlotCutByJoint = (part: string, joint: 'dovetails' | 'box joints' | 'dowels', s: Pick<BiscuitSlot, 'face' | 'from'>) =>
   `The ${joint} would cut into ${part}'s biscuit slot in ${faceWords(s)} — move or remove the slot first.`;

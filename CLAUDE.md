@@ -534,15 +534,16 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     opposed normals, mouths coinciding within `TOUCH`, separate `kind: 'face'` entries after the miter joints; held toward the floor (inv 39 (d)),
     counted with the miter pairs (inv 55). **PROHIBITION: never pair a face slot with a miter slot or with a slot of another size, and never widen a fault rule to let a face slot pass.**
     Biscuit the joints: whole-action refusals before `edit()`, every per-joint condition (a planned decider fault included) SKIPPED and named,
-    ONE undo entry, the output ASSERTED. Dovetails and box joints refuse a slot on or set out from the jointed end (`endRefusal`) and confirm
-    every face slot on the TRIAL parts (`faceSlotJointRefusal`). Full text: `docs/invariants.md`.
+    ONE undo entry, the output ASSERTED. Dovetails and box joints refuse a slot ON the jointed end (`endRefusal`); `resizeEnd` rebases every other
+    face slot (`rebaseBiscuitSlots`, fu 857); they and Dowel the miters (fu 858) confirm every face slot on the TRIAL parts
+    (`faceSlotJointRefusal`). Full text: `docs/invariants.md`.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 14897 tests (2 todo) across 438 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 14943 tests (2 todo) across 440 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -551,7 +552,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–858). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–859). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

@@ -316,7 +316,8 @@ src/
 │   ├── resizeEnd.ts      resizeEnd (joinery's resize core, moved from generate/joints/recipes.ts, `onResize` where the Tap was) and the
 │   │                     rebase helpers (refaceFromEnd, rebaseAngleCuts, rebaseCurves, rebaseProfiles); recipes.ts still re-exports
 │   │                     the four for the unedited tests (fu 495); rebases MORTISES too (hand-placed tenons spec §3.2, fu 721's remedy: `holeRebase.ts`' `rebaseMortises`,
-│   │                     the one rebase home; a shrink driving a station or inset negative is refused through `storableMortise`) and refuses with a
+│   │                     the one rebase home; a shrink driving a station or inset negative is refused through `storableMortise`) and FACE BISCUIT SLOTS (fu 857:
+│   │                     biscuitSlots.ts' `rebaseBiscuitSlots`, written through `withBiscuitSlots`, the stored array kept when nothing moves) and refuses with a
 │   │                     typed `EndCutIntoError` (growForTenon catches it by type, never by sentence); stretchPart calls the last three ONE FEATURE AT A TIME on a one-feature
 │   │                     copy (near → the far end, far → the fixed end, inv 64) — never `resizeEnd` itself (inv 64's prohibition)
 │   ├── levelEnds.ts      Level the ends (splayed legs §5, inv 57; haunched tenons chunk 2: a stepped mortise whose step reaches an end or lies within the deepest level cut of an end, measured from the NEW end face, refuses with `levelCutsStep` (the end, `the top` / `the bottom`; fu 756 D), via `stepInStock` / `stepLengthRange`; fu 764): levelPlan (two end miters along seamFree's face — on a SQUARE-SET
@@ -568,9 +569,10 @@ src/
 │   │                     PACKED on a frame miter, positions rounded once from the run's PHYSICAL first end (DM-R5), v the deepest row inside the skin range;
 │   │                     dowelTooThin / dowelTooMany), dowelRowAt (THE row builder, DM-R1: a single-hole row square to the miter face, its station and inset the
 │   │                     axis back-projected onto the end plane and chosen ≥ 0, the flags by sideAt), dowelPlan (THE planner, pure: fields, corners, already
-│   │                     dowelled / splined / keyed, per-corner layout, rows, holeFaults (camPairs false), oneTargetPerGroup, outsideDefinition, linkSplit,
+│   │                     dowelled / splined / keyed, per-corner layout, rows, holeFaults (camPairs false), every face slot on the trial parts (faceSlotJointRefusal,
+│   │                     fu 858), oneTargetPerGroup, outsideDefinition, linkSplit,
 │   │                     then the dowelJoints ASSERTION), applyDowels (splines.ts writePlanned: writeBackParts, keepWorld); dowels.corners / .layout / .plan /
-│   │                     .assert tests, store/dowelMiters.test.ts
+│   │                     .assert tests, dowels.faceBiscuits.test.ts (fu 858, and the other miter planners pinned), store/dowelMiters.test.ts
 │   ├── dowelText.ts      THE dowel-miter words (→ units; inv 19; copy draft, fu 824): the planner's refusals (dowelLeaning, dowelCompound, dowelOffset,
 │   │                     dowelRatios, dowelScarf, dowelSteep, dowelAlready / Splined / Keyed, dowelTooThin, dowelTooMany, dowelLinkedDisagree, dowelLinkSplit,
 │   │                     dowelOutsideDefinition, dowelFault by kind), the success note (dowelDone), the panel's heading, button and field labels
@@ -609,15 +611,16 @@ src/
 │   │                     literals), faceSlotFace, faceSlotPrism (mouthOn, floor at depth along n), faceBiscuitLens (lensOn over stockFace), faceSlotHull /
 │   │                     faceSlotPlanes (JUDGED), faceSlotVoid (DRAWN), faceSlotLines(b, s, clean, _regions) (lensLines; clipped to the stock when not clean;
 │   │                     `_regions` unused, the brief's call shape), faceSlotPlace(b, s) (numbers only: along from alongFrom, across null when centred to 1e-9
-│   │                     else from the nearer side, every distance to the CENTRE; BB-R7), faceSlotsAtEnd(b, end, dim = 'length') / faceSlotEndKind ('on' |
-│   │                     'from' | null: a slot on that end's face, or its station or inset measured from it; BB-R22); biscuitSlots.test.ts, .lens / .lines tests,
+│   │                     else from the nearer side, every distance to the CENTRE; BB-R7), faceSlotsAtEnd(b, end, dim = 'length') (a slot ON that end's face;
+│   │                     BB-R22, narrowed by fu 857), rebaseBiscuitSlots(ss, d, end, amount) (resizeEnd's re-anchor, rebaseMortises' rule) / storableBiscuitSlot
+│   │                     (the loader's station, inset ≥ 0); biscuitSlots.test.ts, .lens / .lines / .rebase tests,
 │   │                     links.biscuitSlots.test.ts, document.v43.test.ts
 │   ├── biscuitSlotFaults.ts THE face biscuit slot fault decider (inv 70), apart from biscuitSlots.ts (R-P1): biscuitSlotFaults(b, s, bandTypes?)
 │   │                     (CONSERVATIVE, every plane at HOLE_EPS, in order size, off-face (the face rectangle only, BB-R6), breaks-out (every judged vertex a FLOOR
 │   │                     vertex, the entry face the mouth plane, BB-R5), meets (slotMeets, self-excluded by id)); every term imported from miterSlotFaults.ts, none
 │   │                     copied; addedBiscuitSlotFaults (THE edit rule: a fault kind the before-self lacked; the store's slotRefusal, after the miter slots and
 │   │                     before the kerfs), biscuitSlotInStock (the drawing's clean test), faceSlotJointRefusal(before, parts, bandTypes, nameOf, joint) (the
-│   │                     dovetail and box-joint planners' TRIAL-part check, BB-R24: an added `meets` worded as the joint cutting the slot; reports the first
+│   │                     dovetail, box-joint and Dowel the miters planners' TRIAL-part check, BB-R24, fu 858: an added `meets` worded as the joint cutting the slot; reports the first
 │   │                     added fault in map order); biscuitSlotFaults.test.ts, store.biscuitSlots.test.ts
 │   ├── biscuitText.ts    THE biscuit words (inv 19; copy review fu 831 closed; takes the → units edge for a slot's place on its miter face, `biscuitPlace`, a face slot's centres, and the too narrow / too thin skips' lengths, fu 847 C): biscuitSlotNoun, BISCUIT_FAULT_PHRASE /
 │   │                     biscuitSlotFaultSentence (the edit refusal), biscuitSlotKeyText (the Plans key), biscuitSlotNote (the diagram's note and, via biscuitSlotRow, Properties' row: `#20 biscuit slot, its centre <along>[ and <across>], in the miter …`) / biscuitSlotCutLine (the cut list's line: a SLID group's `, centres <across>,`, nothing for a centred one), each from miterSlots.ts' biscuitPlace (fu 831),
@@ -637,8 +640,8 @@ src/
 │   │                     buttAlreadyBiscuited, buttAlreadyJoined, buttShaped, buttTooShortFor, buttInTheWay, buttFaultReason (`its slot in …`, fu 847 D)),
 │   │                     buttOutsideDefinition, buttLinkedDisagree, buttLinkSplit, buttBiscuitedNote (identical reasons given twice or more grouped into one
 │   │                     sentence, in first-skip order, fu 847 B); FACE_BISCUITS_KIND (`biscuited joints`), FACE_SLOT_REFUSAL (joinery, Repair,
-│   │                     Refine), biscuitSlotsAcross (Stretch), faceSlotsOnJointEnd / faceSlotsFromJointEnd / faceSlotEndRefusal(joint) (THE endRefusal hook
-│   │                     for dovetails and box joints, here because it returns words; it reads biscuitSlots' faceSlotEndKind), faceSlotCutByJoint
+│   │                     Refine), biscuitSlotsAcross (Stretch), faceSlotsOnJointEnd / faceSlotEndRefusal(joint) (THE endRefusal hook
+│   │                     for dovetails and box joints, here because it returns words; it reads biscuitSlots' faceSlotsAtEnd), faceSlotCutByJoint
 │   ├── checkedText.ts    the two bench-line builders every slot/hole/tenon line shares, importing nothing (biscuits Task 9): endWord, `checked` (the ` — check: <first> (and N more)`
 │   │                     suffix); holeText.endWord and rectTenonText.checked re-export them
 │   ├── splineFixtures.ts TEST-ONLY (never import it from a module): stile / rail / frameParts (a 4-part 45° frame), boxParts (a case-mitered box),
