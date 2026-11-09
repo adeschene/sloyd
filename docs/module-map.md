@@ -429,6 +429,7 @@ src/
 │   │                     larger-magnitude twist, a tie takes the width edge), searches the receiver's KEPT wood for the face, and refuses unless
 │   │                     `seatedInMortise` holds (legRefusal with Mortise to fit's own container/mirror sentences, `MORTISE_FIT_*`; a shallower twin of the planned mortise refuses `MORTISE_FIT_SHALLOW`, a blind one at a planned through one's place `MORTISE_FIT_NOW_THROUGH`; haunched tenons chunk 2: a haunched tenon FORCES the `width ↔ long` pairing and plans the step through `mortiseFor`'s `haunch`, `stepTwin` (a mortise at the planned place differing only in its step: `MORTISE_FIT_STEP_CHANGED`)); FitPlan; the store's `mortiseToFitCheck` runs it plus the store gates, `mortiseToFit` edits; mortiseFit.test.ts
 │   ├── tenonGrow.ts      growForTenon (hand-placed tenons spec §3.1): Add tenon's and a tenon edit's grow — resizeEnd at the tenoned end
+│   │                     (a shrink refuses through storableRow, storableMortise and, fu 857, storableBiscuitSlot: rectTenonShrinkCuts)
 │   │                     (shoulder on the old end, exact; the end's miter kept, so it moves out as the tip), every Shape user grown at its
 │   │                     own end with the list mirrored through sideAt/mirrorDim, writeBackParts (keepWorld), the link post-condition;
 │   │                     refuses a leaning part, an unre-faceable end cut, a shrink losing a hole row or mortise; tenonGrow.test.ts

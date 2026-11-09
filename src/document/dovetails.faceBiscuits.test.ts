@@ -284,11 +284,11 @@ describe('a lipped front (dovetails, Ends and top): a face slot set out from the
  */
 describe('a mirrored Shape user with a face slot (fix round 1, item 6)', () => {
   const H = 11;
-  const sd = (id: string, name: string, x: number, rotation: 90 | 270) => createBoard({ id, name, posture: 'upright', rotation, length: 30, width: H, thickness: 0.75, position: [x, 0, 0] });
-  const carcass = (acrossFrom: 'min' | 'max'): SloydDocument => {
-    const l = { ...sd('l', 'Side left', 0, 90), biscuitSlots: [{ id: 'cs', face: 'thickness' as const, from: 'min' as const, along: 'width' as const, alongFrom: 'min' as const,
+  const sd = (id: string, name: string, x: number, rotation: 90 | 270, length = 30) => createBoard({ id, name, posture: 'upright', rotation, length, width: H, thickness: 0.75, position: [x, 0, 0] });
+  const carcass = (acrossFrom: 'min' | 'max', length = 30): SloydDocument => {
+    const l = { ...sd('l', 'Side left', 0, 90, length), biscuitSlots: [{ id: 'cs', face: 'thickness' as const, from: 'min' as const, along: 'width' as const, alongFrom: 'min' as const,
       station: 2, long: TEN.long, acrossFrom, inset: 10, short: TEN.short, depth: TEN.depth, biscuit: '10' as const }] };
-    const r = sd('r', 'Side right', 24.75, 270); // Mirror's own pair: the mirrored user at the inverse turn
+    const r = sd('r', 'Side right', 24.75, 270, length); // Mirror's own pair: the mirrored user at the inverse turn
     const shape: Shape = { id: 's1', ...sharedOf(l) };
     const user = (b: Board, mirrored: boolean): ShapedBoard =>
       ({ id: b.id, name: b.name, position: b.position, rotation: b.rotation, shape: 's1', ...(mirrored ? { mirrored: true as const } : {}) });
@@ -320,6 +320,23 @@ describe('a mirrored Shape user with a face slot (fix round 1, item 6)', () => {
     expectSameWorld(was[1]!, worldSlots('r'));
     expect(s().doc.shapes).toHaveLength(1);
     expect(s().doc.shapes[0]!.biscuitSlots).toHaveLength(1);
+  });
+
+  // The linked path (advisor, fu 857): the sides end 1/2" short of the top's outside face, so the dovetail GROWS each side's top end
+  // (resizeEnd fires on the Shape's own board and on each user's world trial). A slot set out from that top end: the Shape's stored
+  // inset shifts once, by the growth, and each user's world mouth stays put.
+  it('the sides\' top ends grow (a linked, mirrored pair): rebased once on the Shape, every user\'s world slot kept', () => {
+    setup(carcass('max', 29.5));
+    const was = [worldSlots('l'), worldSlots('r')];
+    expect(dt()).toBeNull();
+    expect(part('l').length).toBeCloseTo(30, 12);
+    expect(part('r').length).toBeCloseTo(30, 12);
+    expect(dovetailsOf(part('l')).length).toBeGreaterThan(0);
+    expect(dovetailsOf(part('r')).length).toBeGreaterThan(0);
+    expectSameWorld(was[0]!, worldSlots('l'));
+    expectSameWorld(was[1]!, worldSlots('r'));
+    expect(s().doc.shapes).toHaveLength(1);
+    expect(s().doc.shapes[0]!.biscuitSlots!.map((x) => x.inset)).toEqual([10.5]);
   });
 
   // Browser check 14 (2026-11-06), the RECEIVING part: Biscuit the joints sets every slot in a carcase top out from the top's
