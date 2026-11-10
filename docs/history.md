@@ -8314,3 +8314,14 @@ records. Inv 67 is new.
   wrong rollback boundary (`ae82779b`; it is production `9f20152f`). Browser check 12/12 PASS in the user's Chrome; check 9 found the
   miter note names no size (fu 861, with the tail's wording). The user approved FF-R1–R4 and the merge. Deployed 2026-11-10 as `366547dd`
   (`index-BD020cfP.js`): hash matched `dist/` in-network and at the edge, the old bundle 404s in-network, CSP at the edge.
+
+
+## Biscuit again and Remove biscuits (fu 836 + 852; 2026-11-10, branch `biscuit-again`, no schema change, merged `c0914066`)
+
+- The user skipped the brainstorming questions; calls C1–C9 in the spec. The builder check showed the planners could not be steered as the
+  first draft assumed: they gained one optional `PlanScope` (restrict to chosen joints, a size per joint), a butt Again became a fixed point
+  (a skipped joint's old slots are put back and the rest re-planned against them), a shared-storage refusal (C9) was added, and Remove stopped
+  depending on the finders.
+- Subagent-driven, 4 tasks. The final review found the panels mounted only for two or more parts and only when the finder found a joint, so
+  Remove never showed for one selected part or a broken joint, the cases it exists for; fixed with skipped joints matched by id rather than
+  display name. Rulings BA-R1–R5 approved. Browser check 12/12 PASS (check 8 partial: the miter resize is pinned by the unit test).

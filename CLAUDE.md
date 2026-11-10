@@ -35,7 +35,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Rollback:** no free target at schema 44; the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first. Below it, `ae82779b` and `5aec920d` are free of the 43 boundary; `e955dd19` (`index-Ce8Hk-5Q.js`, schema 42) refuses every project saved at 43.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-10):** face-frame biscuits (fu 848, SCHEMA 44) DEPLOYED as `366547dd`; owed: the FF lens size by eye (check 5) and the
-  copy review (fu 861). BISCUIT AGAIN and REMOVE BISCUITS (fu 836, 852) BUILT on branch `biscuit-again`, not merged (no schema change; browser check owed: `docs/browser-verification-biscuit-again.md`). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+  copy review (fu 861). BISCUIT AGAIN and REMOVE BISCUITS (fu 836, 852) MERGED `c0914066` (no schema change; browser check 12/12 PASS; BA-R1–R5 approved). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
 - **DEPLOYED (2026-11-10):** face-frame biscuits (fu 848: sizes FF and H9, SCHEMA 44) merged `14db11af`; Auto never picks them (C3), a picked one plans; browser check 12/12 PASS (`docs/browser-verification-face-frame-biscuits.md`); FF-R1–R4 approved by the user 2026-11-10. Deployed as `366547dd` (`index-BD020cfP.js`).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -545,7 +545,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15046 tests (2 todo) across 448 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15048 tests (2 todo) across 448 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
