@@ -214,6 +214,8 @@ export const BISCUIT_AGAIN_MIXED = 'These corners have different biscuit sizes �
 export const BISCUIT_AGAIN_NOTHING = 'Nothing to biscuit again: none of these joints has biscuit slots.';
 /** Biscuit again's butt planner (spec §4 step 5, C3): the tail on a skipped joint's reason; `buttSkipped` adds the full stop. */
 export const BISCUIT_AGAIN_KEPT = ' — its old biscuits are kept';
+/** Remove biscuits (spec §5 step 5): no selected part holds a biscuit slot of the panel's kind (copy draft). */
+export const BISCUIT_REMOVE_NOTHING = 'Nothing to remove: none of these parts has biscuit slots.';
 /** Biscuit again and Remove biscuits (spec §4 "Shared storage", C9): a written part's slot list is shared with an unselected
  *  part (`sharedOutsideSelection`'s pair, display names; copy draft). */
 export const biscuitAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;

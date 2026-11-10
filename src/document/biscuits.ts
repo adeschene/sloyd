@@ -33,7 +33,7 @@ import {
   BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
   biscuitCutInTheWay, biscuitDifferentWays, biscuitFault, biscuitLeaning, biscuitLinkedDisagree, biscuitLinkSplit, biscuitOffset,
   biscuitOutsideDefinition, biscuitRatios, biscuitTooShort, biscuitTooSmall, biscuitTwoParts, biscuitTypeName, BISCUIT_AGAIN_MIXED,
-  BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, biscuitAgainLinked,
+  BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, BISCUIT_REMOVE_NOTHING, biscuitAgainLinked,
 } from './biscuitText';
 import { storageKey } from './treeEdit';
 
@@ -825,4 +825,50 @@ export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: Bis
       kept.push({ ...s, reason: s.reason + BISCUIT_AGAIN_KEPT, k: job.k });
     }
   }
+}
+
+/*
+ * ---- Remove biscuits (Biscuit again spec §5, C4, C5, C8): the selection's biscuit slots of ONE kind and each one's recognised
+ *      partner, with NO finder (a leaning part, a compound miter or an end in two corners would refuse it, and those slots would be
+ *      removable only one at a time). Marked hardware types are KEPT (BI-R17). ---- */
+
+/** What Remove biscuits writes: the stripped world parts, and how many slots came off (both sides of every joint). */
+export interface RemovePlan { parts: Map<string, Board>; slots: number }
+
+/**
+ * Remove biscuits among world parts `ids`, of `kind` (miter slots with `isBiscuitSlot`, or face slots): the plan, or the first
+ * refusal sentence (before any mutation). The slots: every one of the kind on a selected part; each one's partner from
+ * `biscuitJoints` wherever it is (a recognised joint is taken whole, C5); a spline slot, kerf or bore is never named. Nothing
+ * found: `BISCUIT_REMOVE_NOTHING`. The shared-storage refusal (C9) runs over every part written, partners included. The lists
+ * are written through the kind's ONE writer (`withoutSlots`: per storage group, so a Shape's users and every placement of a
+ * stored part stay in agreement).
+ */
+export function removeBiscuitsPlan(doc: SloydDocument, ids: readonly string[], kind: 'miter' | 'face'): RemovePlan | string {
+  const flat = flatDocument(doc);
+  const picked = new Set(ids);
+  const slotsOf = (b: Board): readonly { id: string }[] => (kind === 'miter' ? miterSlotsOf(b).filter(isBiscuitSlot) : biscuitSlotsOf(b));
+  const drop = new Map<string, Set<string>>();
+  const take = (part: string, slot: string) => drop.set(part, (drop.get(part) ?? new Set()).add(slot));
+  for (const b of flat.boards) if (picked.has(b.id)) for (const x of slotsOf(b)) take(b.id, x.id);
+  if (drop.size === 0) return BISCUIT_REMOVE_NOTHING;
+  for (const j of biscuitJoints(flat)) {
+    const a = flat.boards[j.a]!.id;
+    const b = flat.boards[j.b]!.id;
+    for (const p of j.pairs) {
+      if (p.kind !== kind) continue;
+      if (drop.get(a)?.has(p.sa)) take(b, p.sb);
+      if (drop.get(b)?.has(p.sb)) take(a, p.sa);
+    }
+  }
+  const linked = linkedOutside(doc, drop.keys(), ids);
+  if (linked) return linked;
+  const { parts } = withoutSlots(doc, drop, kind);
+  let slots = 0;
+  for (const s of drop.values()) slots += s.size;
+  return { parts, slots };
+}
+
+/** Write a Remove plan (spec §5): the stripped parts through `writePlanned` (keepWorld, inv 46), in ONE document (one `edit()`). */
+export function applyRemoveBiscuits(doc: SloydDocument, plan: RemovePlan): SloydDocument {
+  return plan.parts.size === 0 ? doc : writePlanned(doc, plan.parts);
 }
