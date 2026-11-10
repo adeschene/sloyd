@@ -8324,4 +8324,5 @@ records. Inv 67 is new.
   depending on the finders.
 - Subagent-driven, 4 tasks. The final review found the panels mounted only for two or more parts and only when the finder found a joint, so
   Remove never showed for one selected part or a broken joint, the cases it exists for; fixed with skipped joints matched by id rather than
-  display name. Rulings BA-R1–R5 approved. Browser check 12/12 PASS (check 8 partial: the miter resize is pinned by the unit test).
+  display name. Rulings BA-R1–R5 approved. Browser check 12/12 PASS (check 8 partial: the miter resize is pinned by the unit test). Deployed 2026-11-10 as `eb78d1f9`
+  (`index-BfWuEYWb.js`): hash matched `dist/` in-network and at the edge, the old bundle 404s, CSP at the edge.

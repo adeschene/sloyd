@@ -10443,7 +10443,7 @@ biscuit against the wood it replaces); hardware has no weight (fu 522). To land 
 **836. Biscuit the miters again (spec §2, §10).** An end that already has biscuit slots is refused (`already biscuited`); a re-plan after a
 resize would keep the size and replace the row. Spline and Key have the same follow-up (771, 806).
 Widened by fu 852 (Biscuit the joints again).
-**Status:** closed — BUILT 2026-11-10 on branch `biscuit-again`; browser check 12/12 PASS; BA-R1–R5 APPROVED; MERGED `c0914066` (deploy recorded below when done): Biscuit again (Size Auto keeps each joint's size) and Remove biscuits in the Biscuit the miters panel (`biscuits.ts` `biscuitAgainPlan`, `removeBiscuitsPlan`; store `biscuitMitersAgain`, `removeBiscuits`; inv 68). The planners' `PlanScope` argument is the seam fu 771 and 806 would reuse.
+**Status:** closed — BUILT 2026-11-10 on branch `biscuit-again`; browser check 12/12 PASS; BA-R1–R5 APPROVED; MERGED `c0914066`; DEPLOYED 2026-11-10 as `eb78d1f9` (`index-BfWuEYWb.js`): Biscuit again (Size Auto keeps each joint's size) and Remove biscuits in the Biscuit the miters panel (`biscuits.ts` `biscuitAgainPlan`, `removeBiscuitsPlan`; store `biscuitMitersAgain`, `removeBiscuits`; inv 68). The planners' `PlanScope` argument is the seam fu 771 and 806 would reuse.
 
 **837. Joint callouts naming biscuits (spec §2, §10).** The callouts' tags do not name a biscuit joint (as keys, fu 807).
 Widened by fu 853 (face biscuit joints).
@@ -10582,7 +10582,7 @@ skipped as `already biscuited`. Re-planning after a resize would keep the size a
 Widened by the final review (2026-11-06): **clear a joint's slots in one action.** Properties' `Biscuit slots` list removes one slot at
 a time, on one part. Clearing a joint means removing every slot on both parts, one by one. One action would remove a joint's slots on
 both parts in ONE undo entry, and the marked type would stay while any slot of its size is stored (BI-R17).
-**Status:** closed — BUILT 2026-11-10 on branch `biscuit-again`; browser check 12/12 PASS; BA-R1–R5 APPROVED; MERGED `c0914066` (deploy recorded below when done): Biscuit again (`buttAgainPlan`, a skipped joint keeps its old slots) and Remove biscuits (`removeBiscuitsPlan`, both parts' slots, one undo entry, the type kept) in the Biscuit the joints panel; store `biscuitButtsAgain`, `removeBiscuits` (inv 70).
+**Status:** closed — BUILT 2026-11-10 on branch `biscuit-again`; browser check 12/12 PASS; BA-R1–R5 APPROVED; MERGED `c0914066`; DEPLOYED 2026-11-10 as `eb78d1f9` (`index-BfWuEYWb.js`): Biscuit again (`buttAgainPlan`, a skipped joint keeps its old slots) and Remove biscuits (`removeBiscuitsPlan`, both parts' slots, one undo entry, the type kept) in the Biscuit the joints panel; store `biscuitButtsAgain`, `removeBiscuits` (inv 70).
 
 **853. Joint callouts naming face biscuit joints (butt biscuits §2, §11; widens fu 837).** The callouts' tags name no biscuit joint
 of either kind.
