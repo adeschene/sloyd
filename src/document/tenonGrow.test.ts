@@ -11,7 +11,7 @@ import { rectTenonsOf, shoulderPlane } from './rectTenons';
 import { growForTenon } from './tenonGrow';
 import { stepCentre } from './mortises';
 import { rectTenonLeaning, rectTenonShrinkClear, rectTenonShrinkCuts } from './rectTenonText';
-import type { AngleCut, Dimension } from './types';
+import type { AngleCut, BiscuitSlot, Dimension } from './types';
 
 /** Hand-placed tenons Task 3 (spec §3.1): the grow keeps the shoulder on the old end, exact, and every other feature in the world. */
 const rail = (over: Partial<Board> = {}) => createBoard({ id: 'r', name: 'Rail', length: 20, width: 3, thickness: 0.75, ...over });
@@ -237,6 +237,34 @@ describe('growForTenon (hand-placed tenons spec §3.1)', () => {
     const row: HoleRow = { id: 'h', face: 'thickness', from: 'min', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'max', station: 0.1, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.5 };
     expect(growForTenon(docOf(rail({ holes: [row] })), 'r', 'max', -0.25, keep)).toBe(rectTenonShrinkCuts('Rail'));
     expect(typeof growForTenon(docOf(rail({ holes: [{ ...row, station: 0.3 }] })), 'r', 'max', -0.25, keep)).toBe('object');
+  });
+});
+
+/*
+ * Fu 857: the grow's `resizeEnd` rebases face biscuit slots too, so a slot set out from the tenoned end keeps its world place; a
+ * shrink that would leave one unstorable (cut off with the end) refuses with the storability backstop, as a hole row does.
+ */
+describe('face biscuit slots through a grow (fu 857)', () => {
+  const fs = (over: Partial<BiscuitSlot> = {}): BiscuitSlot => ({
+    id: 'fs', face: 'thickness', from: 'min', along: 'length', alongFrom: 'max', station: 4, long: 2.125,
+    acrossFrom: 'min', inset: 1.25, short: 0.1575, depth: 0.5, biscuit: '20', ...over,
+  });
+  it('growing the end its station is measured from rebases the station; the slot\'s world place stays', () => {
+    const doc = docOf(rail({ biscuitSlots: [fs()] }));
+    const after = part(ok(growForTenon(doc, 'r', 'max', 1, adding(T('max')))));
+    const sl = after.biscuitSlots![0]!;
+    expect(sl.station).toBe(5);
+    // Its far end (from max: length − station) in the world: 16 before, 16 after.
+    expect(worldAlong(after, after.length - sl.station)).toBe(worldAlong(part(doc), 20 - 4));
+  });
+  it('a slot measured from the OTHER end is the same object', () => {
+    const sl = fs({ alongFrom: 'min' });
+    const after = part(ok(growForTenon(docOf(rail({ biscuitSlots: [sl] })), 'r', 'max', 1, adding(T('max')))));
+    expect(after.biscuitSlots![0]).toEqual(sl);
+  });
+  it('the storability backstop: a shrink that would cut a face slot off refuses; one that leaves it on the part does not', () => {
+    expect(growForTenon(docOf(rail({ biscuitSlots: [fs({ station: 0.1 })] })), 'r', 'max', -0.25, keep)).toBe(rectTenonShrinkCuts('Rail'));
+    expect(typeof growForTenon(docOf(rail({ biscuitSlots: [fs({ station: 0.3 })] })), 'r', 'max', -0.25, keep)).toBe('object');
   });
 });
 

@@ -86,14 +86,15 @@ export function biscuitSlotInStock(b: Board, s: BiscuitSlot, bandTypes?: readonl
 }
 
 /**
- * The corner planners' face slot confirmation (fix round 1 ruling: dovetails and box joints, before edit()): every planned WORLD
+ * The corner planners' face slot confirmation (fix round 1 ruling: dovetails and box joints, before edit(); Dowel the miters too,
+ * fu 858, whose bores `holeFaults` judges without face slots): every planned WORLD
  * part (`parts`, the planner's trial result) against its original (`before`), `addedBiscuitSlotFaults` with the band types. The
  * first ADDED fault refuses: a `meets` (the pins, tails or fingers cutting into the slot) in the joint's words
  * (`faceSlotCutByJoint`), any other in the face slot's edit words (`biscuitSlotFaultSentence`). Gated on face slots (G5): a
  * face-slot-free plan is judged by nothing new. `nameOf` gives a world part's display name by id.
  */
 export function faceSlotJointRefusal(before: ReadonlyMap<string, Board>, parts: ReadonlyMap<string, Board>, bandTypes: readonly BandType[],
-  nameOf: (id: string) => string, joint: 'dovetails' | 'box joints'): string | null {
+  nameOf: (id: string) => string, joint: 'dovetails' | 'box joints' | 'dowel bores'): string | null {
   for (const [id, after] of parts) {
     if (!hasBiscuitSlots(after)) continue;
     const hit = addedBiscuitSlotFaults(before.get(id)!, after, bandTypes);

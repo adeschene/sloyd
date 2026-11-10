@@ -98,9 +98,9 @@ export const rectTenonLinkSplit = (parts: readonly string[]) =>
 export const rectTenonShrinkClear = (part: string) =>
   `${part} has a feature where the tenon is — remove it before shortening the tenon.`;
 
-/** A shorter tenon (the part shrinks) would cut a hole or mortise off the part's end. */
+/** A shorter tenon (the part shrinks) would cut a hole, mortise or face biscuit slot off the part's end (fu 857). */
 export const rectTenonShrinkCuts = (part: string) =>
-  `Shortening the tenon would cut a hole or mortise off ${part} — move or remove it first.`;
+  `Shortening the tenon would cut a hole, mortise or biscuit slot off ${part} — move or remove it first.`;
 
 export function mortiseFaultText(f: MortiseFault, b?: Board, m?: Mortise): string {
   switch (f) {

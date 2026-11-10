@@ -6,6 +6,7 @@ import { miterSlotsOf, slotFace, slotMiter } from './miterSlots';
 import { isBiscuitSlot } from './biscuitModel';
 import { dowelAlreadyBiscuited } from './biscuitText';
 import { hasEnteringBore, holeFaults, stockChecks } from './holeFaults';
+import { faceSlotJointRefusal } from './biscuitSlotFaults';
 import { mirrorHoleRow } from './holes';
 import { formatLength } from '../units/length';
 import {
@@ -427,7 +428,8 @@ const same = <T>(xs: readonly T[]): T | null => (xs.length > 0 && xs.every((x) =
  * 4. per corner, the layout (`dowelLayout`: the Auto rules, even or packed, too many, too thin);
  * 5. the rows: per dowel, `dowelRowAt` on each side, at the layout's face point (side b's through world points: `toWorld` /
  *    `fromWorld`, inv 44), the flags picked in the STORED frame (`sideAt`'s mirror), each part's rows in canonical order;
- * 6. every planned row confirmed by `holeFaults` (`camPairs: false`), the ONE decider, the first fault named by kind;
+ * 6. every planned row confirmed by `holeFaults` (`camPairs: false`), the ONE decider, the first fault named by kind; then every
+ *    face biscuit slot on the trial parts (`faceSlotJointRefusal`, fu 858: `holeFaults` sees none);
  * 7. one storage target per group (`oneTargetPerGroup`, `rowsAgree`), a corner across a definition's boundary
  *    (`outsideDefinition`);
  * 8. on the written trial: the link post-condition (`linkSplit`); then the recogniser ASSERTION (C9): every planned corner is a
@@ -484,15 +486,24 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
   });
   for (const [id, rs] of fresh) fresh.set(id, canonical(doc, byId.get(id)!, rs));
 
-  // Every planned row confirmed by the ONE decider (named by kind, the decider's order).
+  // The trial parts: each planned world part with its rows added.
+  const parts = new Map<string, Board>();
   for (const [id, added] of fresh) {
     const b = byId.get(id)!;
-    const after = { ...b, holes: [...b.holes, ...added] };
+    parts.set(id, { ...b, holes: [...b.holes, ...added] });
+  }
+  // Every planned row confirmed by the ONE decider (named by kind, the decider's order).
+  for (const [id, added] of fresh) {
+    const after = parts.get(id)!;
     for (const r of added) {
       const fault = holeFaults(after, r, { camPairs: false })[0];
       if (fault) return dowelFault(nameOf(id), r.from, fault.kind);
     }
   }
+  // Fu 858: `holeFaults` sees no face biscuit slot, so every face slot is confirmed on the trial parts too (the corner planners'
+  // check, BB-R24: an ADDED fault refuses, a `meets` in the planner's words). Gated on face slots (G5).
+  const faceSlotHit = faceSlotJointRefusal(byId, parts, doc.bandTypes, nameOf, 'dowel bores');
+  if (faceSlotHit) return faceSlotHit;
 
   // One storage target per group; the members' rows are then the representative's (its ids too): rename the planned pairs.
   const minted = new Map([...fresh].map(([id, rs]) => [id, rs.map((r) => r.id)]));
@@ -504,11 +515,6 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
   const outside = outsideDefinition(doc, world0, found.map((c) => [boardOf(c.a), boardOf(c.b)] as const), planned, dowelOutsideDefinition);
   if (outside) return outside;
 
-  const parts = new Map<string, Board>();
-  for (const [id, added] of fresh) {
-    const b = byId.get(id)!;
-    parts.set(id, { ...b, holes: [...b.holes, ...added] });
-  }
   const plan: DowelPlan = {
     parts, corners: found.length,
     perCorner: same(layouts.map((l) => l.at.length)), d: same(layouts.map((l) => l.d)), depth: same(layouts.map((l) => l.depth)),

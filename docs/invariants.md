@@ -2229,8 +2229,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **Miter keys (inv 69):** likewise, `featureOf` returns `'miter keys'` for a keyed part (after slots); a kerf reaching a finger zone
     faults `meets`.
     **Face biscuit slots (inv 70; butt biscuits C10, BB-R22–R24):** NOT a per-part refusal (a carcase side biscuited on its broad face
-    can still be box jointed). The planner refuses an END that carries a face slot ON its face or SET OUT FROM it (`face`, `along` or
-    `inset` measured from that end: `biscuitSlots.ts` `faceSlotsAtEnd` / `faceSlotEndKind`), through `cornerPlan.ts`'s optional
+    can still be box jointed). The planner refuses an END that carries a face slot ON its face (`face === dim && from === end`:
+    `biscuitSlots.ts` `faceSlotsAtEnd`; fu 857 narrowed it from ON or SET OUT FROM, since `resizeEnd` now rebases every other face
+    slot, `rebaseBiscuitSlots`, so a slot set out from either end keeps its world place), through `cornerPlan.ts`'s optional
     `JointKind.endRefusal(b, d, end, name)` hook (step 4, per end, on the original part; step 4b also reads every J face `moveJ` moves,
     as an end of the J dimension), worded by the ONE `biscuitText.ts` `faceSlotEndRefusal(joint)`. Then every face slot is confirmed on
     the TRIAL parts before `edit()` (`biscuitSlotFaults.ts` `faceSlotJointRefusal`, after `planCorners`): an ADDED fault refuses, an
@@ -3827,8 +3828,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       every centre printed (BB-R21), the row key exact. Properties: a read-only `Biscuit slots` list with Remove (`faceBiscuitNote`,
       `faceSlotPlace`, BB-R20). Joinery, Repair and a joined Refine refuse (`faceSlotRefusal`, inv 41); Refine keeps the part whole
       (`keptWhole`, `biscuited joints`, inv 56); Stretch refuses a spanning part (`biscuitSlotsAcross`, inv 64); dovetails and box joints
-      refuse a slot ON or SET OUT FROM the jointed end (`faceSlotsAtEnd`, face, `along` or `inset` measured from it, BB-R22; the
-      `JointKind.endRefusal` hook, BB-R23), and confirm every face slot on the TRIAL parts before `edit()` (`faceSlotJointRefusal`,
-      BB-R24; invs 61, 62). The `from` clause means a planned carcase side (its slots set out from `acrossFrom: 'min'`) refuses a
-      dovetail or box joint at its BOTTOM end: C10 holds at one end only until `resizeEnd` rebases face slots (BB-R27, fu 857). Weight unchanged; Generate never authors one and its schema is byte for byte the same (fu 322).
-    - Residue: follow-ups 847–858 (847 the copy review).
+      refuse a slot ON the jointed end (`faceSlotsAtEnd`, BB-R22 narrowed by fu 857; the `JointKind.endRefusal` hook, BB-R23), and
+      confirm every face slot on the TRIAL parts before `edit()` (`faceSlotJointRefusal`, BB-R24; invs 61, 62). **`resizeEnd` keeps
+      every face slot in its world place** (fu 857: `biscuitSlots.ts` `rebaseBiscuitSlots`, `rebaseMortises`' rule — a `station`
+      measured from the moved end along it, or an `inset` measured from it across, shifts by the amount; a slot ON a face of the moved
+      dimension is never shifted; written through `withBiscuitSlots`, the stored array kept when nothing moves), so a slot set out from
+      a jointed end is rebased, one the joint would cut is refused by the trial check (`meets`), and one a trim cuts off (a half-blind
+      lap) by its `size` fault; `growForTenon` refuses a shrink leaving one unstorable (`storableBiscuitSlot`, the loader's `station`,
+      `inset` ≥ 0). **Dowel the miters confirms every face slot on its trial parts too** (fu 858: `holeFaults` sees no face slot and
+      its store action has no `slotRefusal`), with `faceSlotCutByJoint(…, 'dowel bores', …)`; Spline, Key and Biscuit the miters see face
+      slots through their deciders' `slotMeets` (pinned, `dowels.faceBiscuits.test.ts`). Weight unchanged; Generate never authors one and its schema is byte for byte the same (fu 322).
+    - Residue: follow-ups 847–859 (847 the copy review; 857 and 858 closed 2026-11-09).
