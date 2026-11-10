@@ -31,12 +31,12 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `9f20152f` (merge `44e11aba`), bundle `index-DuXjTVaW.js`, CSS `index-CHdJmVk3.css`, SCHEMA 43** (face slots through an end move fu 857 + Dowel the miters judging face slots fu 858; deployed 2026-11-10; detail: `docs/rounds.md`).
-- **Rollback:** to `ae82779b` (`index-CdrDseHq.js`) or `5aec920d` (`index-B1jFzz3W.js`) is free (no schema change); the nearest refusing boundary is `e955dd19` (`index-Ce8Hk-5Q.js`, schema 42) — it refuses every project saved at 43 (a 42 build would drop face slots silently); export first. Below it, `13a4f3fd` is free of the 42 boundary; `8cc50b87` (`index-BrRYIdwx.js`, schema 41) refuses every project saved at 42.
+- **Production: `366547dd` (merge `14db11af`), bundle `index-BD020cfP.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (face-frame biscuits FF and H9, fu 848; deployed 2026-11-10; detail: `docs/rounds.md`).
+- **Rollback:** no free target at schema 44; the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first. Below it, `ae82779b` and `5aec920d` are free of the 43 boundary; `e955dd19` (`index-Ce8Hk-5Q.js`, schema 42) refuses every project saved at 43.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-10):** deploying face-frame biscuits (merge `14db11af`, SCHEMA 44) awaits the user; then its copy review (fu 861),
-  the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
-- **MERGED, not deployed (2026-11-10):** face-frame biscuits (fu 848: sizes FF and H9, SCHEMA 44) merged `14db11af`; Auto never picks them (C3), a picked one plans; browser check 12/12 PASS (`docs/browser-verification-face-frame-biscuits.md`); FF-R1–R4 approved by the user 2026-11-10. Deploying moves production to schema 44: rollback to `9f20152f` then refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently).
+- **NEXT (2026-11-10):** face-frame biscuits (fu 848, SCHEMA 44) DEPLOYED as `366547dd`; owed: the FF lens size by eye (check 5) and the
+  copy review (fu 861). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **DEPLOYED (2026-11-10):** face-frame biscuits (fu 848: sizes FF and H9, SCHEMA 44) merged `14db11af`; Auto never picks them (C3), a picked one plans; browser check 12/12 PASS (`docs/browser-verification-face-frame-biscuits.md`); FF-R1–R4 approved by the user 2026-11-10. Deployed as `366547dd` (`index-BD020cfP.js`).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -94,7 +94,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **44** (merged `14db11af`, not deployed; FF and H9 biscuit sizes: a 43 build's size gate would drop every slot naming one silently; production 43 = face biscuit slots, `biscuitSlots`: a 42 build would drop them silently; production 42 = biscuit slots and the hardware marker; 41 miter keys; each step: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **44** (deployed 2026-11-10; FF and H9 biscuit sizes: a 43 build's size gate would drop every slot naming one silently; production 43 = face biscuit slots, `biscuitSlots`: a 42 build would drop them silently; production 42 = biscuit slots and the hardware marker; 41 miter keys; each step: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.

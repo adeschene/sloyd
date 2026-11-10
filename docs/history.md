@@ -8312,4 +8312,5 @@ records. Inv 67 is new.
 - Subagent-driven, 4 tasks, each reviewed clean; rulings FF-R1–R4 (version pins; Auto loops moved early; the Size menus hidden by Task 1
   and restored by Task 4; the tail on six existing expectations). The final review's one real finding: the versioning row named the
   wrong rollback boundary (`ae82779b`; it is production `9f20152f`). Browser check 12/12 PASS in the user's Chrome; check 9 found the
-  miter note names no size (fu 861, with the tail's wording). The user approved FF-R1–R4 and the merge. Not deployed.
+  miter note names no size (fu 861, with the tail's wording). The user approved FF-R1–R4 and the merge. Deployed 2026-11-10 as `366547dd`
+  (`index-BD020cfP.js`): hash matched `dist/` in-network and at the edge, the old bundle 404s in-network, CSP at the edge.

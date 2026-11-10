@@ -12,7 +12,8 @@ Newest first; update with every deploy (CLAUDE.md keeps only the nearest refusin
 
 | Roll back to | Bundle | Schema | Cost |
 |---|---|---|---|
-| `9f20152f` (fu 857, 858, merge `44e11aba`; DEPLOYED 2026-11-10) | `index-DuXjTVaW.js` (CSS `index-CHdJmVk3.css`) | 43 | current; rollback to `ae82779b` free |
+| `366547dd` (face-frame biscuits fu 848, merge `14db11af`; DEPLOYED 2026-11-10) | `index-BD020cfP.js` (CSS `index-CHdJmVk3.css`) | 44 | current; rollback to `9f20152f` REFUSES projects saved at 44 (export first) |
+| `9f20152f` (fu 857, 858, merge `44e11aba`; DEPLOYED 2026-11-10) | `index-DuXjTVaW.js` (CSS `index-CHdJmVk3.css`) | 43 | rollback to `ae82779b` free |
 | `ae82779b` (copy review fu 847, merge `bebb862b`; DEPLOYED 2026-11-06) | `index-CdrDseHq.js` (CSS `index-CHdJmVk3.css`) | 43 | rollback to `5aec920d` free |
 | `5aec920d` (butt biscuits fu 832, merge `8aa7f2b8`; DEPLOYED 2026-11-06) | `index-B1jFzz3W.js` (CSS `index-CHdJmVk3.css`) | 43 | was current; rollback to `e955dd19` refuses projects saved at 43 (a part's `biscuitSlots`) — export first; a 42 build would drop the face slots silently and the next autosave erase them (spec §4) |
 | `e955dd19` (copy review fu 831, merge of `copy-review-831`; DEPLOYED 2026-11-05) | `index-Ce8Hk-5Q.js` (CSS `index-CHdJmVk3.css`) | 42 | was current; rollback to `13a4f3fd` free; to `8cc50b87` REFUSES every project saved at 42 |
