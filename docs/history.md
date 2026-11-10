@@ -8285,3 +8285,16 @@ records. Inv 67 is new.
 - The copy review fu 847 (items A–F approved; G unchanged on purpose) merged `bebb862b` and deployed as `ae82779b`
   (`index-CdrDseHq.js`). Its one correction in the build: the too-narrow need is the run plus the stops the planner actually USED, so a
   raised cut or band stop shows in the number.
+
+
+## Face slots through an end move (fu 857, 858; 2026-11-09/10, branch `face-slot-rebase`, merged `44e11aba`, no schema change)
+
+- The user picked 857 + 858 from the ask-first residue. Both remedies were written down, so no spec; tests first, each mutated.
+- 857: `resizeEnd` now rebases face biscuit slots (`rebaseBiscuitSlots`, `rebaseMortises`' rule), so dovetails and box joints refuse
+  by the end rule only a slot ON the jointed end. Measured first: a slot set out from the jointed end inside the zone is still refused
+  by the trial check (`meets`), and one a half-blind lap trims off by its `size` fault (a plain corner never trims). `growForTenon`'s
+  storability backstop reads face slots. A linked mirrored pair whose ends grow rebases the Shape's slot once (the advisor's case).
+- 858: verified first that the store's Dowel the miters ran no `slotRefusal`, so a bore through a clean face slot was WRITTEN (the
+  follow-up had assumed a backstop). `dowelPlan` now runs `faceSlotJointRefusal`; the user chose the words "The dowel bores would cut
+  into …". Spline, Key and Biscuit the miters already refused; pinned. The other bore planners refuse via `slotRefusal` (fu 859).
+- Browser check 5/5 PASS in the user's Chrome (2026-11-10). Not deployed.
