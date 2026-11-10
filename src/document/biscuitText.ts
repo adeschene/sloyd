@@ -19,7 +19,7 @@ import { ceilToTick, floorToTick, formatLength, type Units } from '../units/leng
  */
 
 /** A biscuit slot's noun with its size: `#10 biscuit slot`. */
-export const biscuitSlotNoun = (size: BiscuitSize) => `#${size} biscuit slot`;
+export const biscuitSlotNoun = (size: BiscuitSize) => `${biscuitSizeLabel(size)} biscuit slot`;
 
 /** One setting in the house form (copy review fu 831 B): `1-13/16" from the long point`, `2-1/8" from the width min side`. */
 const settingText = (p: BiscuitSetting, units: Units) =>
@@ -95,7 +95,7 @@ export function faceSlotCheckNote(name: string, b: Pick<Board, 'biscuitSlots'>, 
 
 /** A biscuit slot's Plans key line (biscuits spec §5, `featureKeys.ts` kind `'biscuit'`): `Biscuit slot #<size>`. No end words
  *  (a corner's two parts share the line, as a spline slot's key), no length (the size says it). */
-export const biscuitSlotKeyText = (size: BiscuitSize) => `Biscuit slot #${size}`;
+export const biscuitSlotKeyText = (size: BiscuitSize) => `Biscuit slot ${biscuitSizeLabel(size)}`;
 
 /** A biscuit slot's line (biscuits spec §9, Ruling R3; copy review fu 831 A–C): the part diagram's note (inv 19: the HTML note,
  *  never a measured label) and, through `biscuitSlotRow`, Properties' row. `#<size> biscuit slot, its centre <along>[ and
@@ -162,7 +162,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const listed = (xs: readonly string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 /** The hardware type the planner creates when none is marked with the size (spec §8.3, C8): `#10 biscuits`. */
-export const biscuitTypeName = (size: BiscuitSize) => `#${size} biscuits`;
+export const biscuitTypeName = (size: BiscuitSize) => `${biscuitSizeLabel(size)} biscuits`;
 
 /** No two selected parts' end miters meet. */
 export const BISCUIT_NO_CORNER = 'Select two or more parts whose end miters meet.';
@@ -189,10 +189,10 @@ export const biscuitAlreadyKeyed = (name: string, end: CutFrom) => `${cap(endMit
 export const biscuitAlreadyDowelled = (name: string, end: CutFrom) => `${cap(endMiter(name, end))} is already dowelled; remove its dowels first.`;
 
 /** No room on the miter for one biscuit of `size` (Auto: `#0`, the smallest) across or along it (spec §8.2). */
-export const biscuitTooSmall = (a: string, b: string, size: BiscuitSize) => `The miter between ${a} and ${b} is too small for a #${size} biscuit.`;
+export const biscuitTooSmall = (a: string, b: string, size: BiscuitSize) => `The miter between ${a} and ${b} is too small for ${biscuitSizeWithArticle(size)} biscuit.`;
 /** A typed Count that does not fit the miter's run with its gaps (spec §8.2). */
 export const biscuitTooShort = (a: string, b: string, n: number, size: BiscuitSize) =>
-  `The miter between ${a} and ${b} is too short for ${n} #${size} ${n === 1 ? 'biscuit' : 'biscuits'}.`;
+  `The miter between ${a} and ${b} is too short for ${n} ${biscuitSizeLabel(size)} ${n === 1 ? 'biscuit' : 'biscuits'}.`;
 /** A rectangular cut on the part where the biscuit slots would go that no stop clears (SM-R14's rule; a draft beyond §8's list). */
 export const biscuitCutInTheWay = (name: string) => `A cut in ${name} sits where the biscuit slots would go — move or remove the cut first.`;
 
@@ -231,7 +231,11 @@ export const BISCUIT_FIELD_SIZE = 'Size';
 export const BISCUIT_FIELD_COUNT = 'Count';
 export const BISCUIT_SIZE_AUTO = 'Auto';
 /** The size select's labels, by size. */
-export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10': '#10', '20': '#20' };
+export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10': '#10', '20': '#20', H9: 'H9', FF: 'FF' };
+/** The ONE printed form of a size (fu 848): `#0`, `#10`, `#20`, `H9`, `FF`; every sentence below reads it. */
+export const biscuitSizeLabel = (size: BiscuitSize): string => BISCUIT_SIZE_LABEL[size];
+/** With its indefinite article: `a #0`, `an FF`, `an H9` (the sound of the first letter: "eff-eff", "aitch"). */
+export const biscuitSizeWithArticle = (size: BiscuitSize): string => `${size === 'H9' || size === 'FF' ? 'an' : 'a'} ${biscuitSizeLabel(size)}`;
 
 /** A biscuit slot's Properties row (spec §8.3; copy review fu 831 A–C): read-only, the diagram's note's words exactly
  *  (`biscuitSlotNote`: `#20 biscuit slot, its centre 1-13/16" from the long point, in the miter at the length min end`), then a
@@ -278,15 +282,18 @@ export const buttSkipped = (a: string, b: string, reason: string) => `Skipped ${
  *  CEILED to the grid by the planner, and again here to the display tick (a coarser precision), so a skipped joint's run never
  *  reads at or above its need, and the need is never understated. */
 export const buttTooNarrow = (size: BiscuitSize, run: number, need: number, units: Units) =>
-  `the joint is ${formatLength(floorToTick(run, units), units)} long, and a #${size} biscuit needs ${formatLength(ceilToTick(need, units), units)}`;
+  `the joint is ${formatLength(floorToTick(run, units), units)} long, and ${biscuitSizeWithArticle(size)} biscuit needs ${formatLength(ceilToTick(need, units), units)}`;
+/** On Auto only, appended to a joint's too-narrow reason at #0, Auto's last size (face-frame biscuits spec §5.3): where to go
+ *  next. Decided by the layout's `narrow` flag, never by the text. */
+export const BUTT_PICK_SMALL = ' — pick FF or H9 in Size';
 /** A part's extent along its slot's normal is less than the size's depth and a wall: `Divider is too thin for a #0 biscuit
  *  (needs 7/16")`, `need` the depth and a wall CEILED (the planner's grid, then the display tick). */
 export const buttPartTooThin = (name: string, size: BiscuitSize, need: number, units: Units) =>
-  `${name} is too thin for a #${size} biscuit (needs ${formatLength(ceilToTick(need, units), units)})`;
+  `${name} is too thin for ${biscuitSizeWithArticle(size)} biscuit (needs ${formatLength(ceilToTick(need, units), units)})`;
 /** The contact's SHORT side cannot hold the slot's width and a wall each side (BB-R26): `the joint is too thin for a #0 biscuit
  *  (needs 5/16")`, `need` the width and two walls CEILED as `buttPartTooThin`'s. */
 export const buttTooThin = (size: BiscuitSize, need: number, units: Units) =>
-  `the joint is too thin for a #${size} biscuit (needs ${formatLength(ceilToTick(need, units), units)})`;
+  `the joint is too thin for ${biscuitSizeWithArticle(size)} biscuit (needs ${formatLength(ceilToTick(need, units), units)})`;
 /** A face slot already inside the contact (copy review fu 847 E; `buttBiscuitedNote` groups it when it repeats). */
 export const buttAlreadyBiscuited = 'already biscuited (remove the slots there first)';
 /** A slot, kerf, bore, mortise, tenon, dovetail or box-joint cut at the contact. */
@@ -294,7 +301,7 @@ export const buttAlreadyJoined = (name: string, face: Dimension, from: CutFrom) 
 /** An angle cut, curve or profile whose waste meets the contact. */
 export const buttShaped = (name: string, face: Dimension, from: CutFrom) => `${name}'s ${faceWord(face, from)} is shaped where they meet`;
 /** A typed Count that does not fit the run with its gaps. */
-export const buttTooShortFor = (n: number, size: BiscuitSize) => `too short for ${n} #${size} ${n === 1 ? 'biscuit' : 'biscuits'}`;
+export const buttTooShortFor = (n: number, size: BiscuitSize) => `too short for ${n} ${biscuitSizeLabel(size)} ${n === 1 ? 'biscuit' : 'biscuits'}`;
 /** A rectangular cut or an edging no stop clears (a draft beyond §8's list). */
 export const buttInTheWay = (name: string) => `a cut or edging on ${name} is in the way`;
 
@@ -326,7 +333,7 @@ export const buttLinkSplit = (names: readonly string[]) =>
  *  its own `buttSkipped` sentence. */
 export function buttBiscuitedNote(joints: number, sizes: readonly BiscuitSize[], skipped: readonly { a: string; b: string; reason: string }[]): string {
   const head = joints === 0 ? 'Nothing biscuited.'
-    : `Biscuited ${joints} ${joints === 1 ? 'joint' : 'joints'}${sizes.length > 1 ? ` with ${sizes.map((z) => `#${z}`).join(' and ')} biscuits` : ''}.`;
+    : `Biscuited ${joints} ${joints === 1 ? 'joint' : 'joints'}${sizes.length > 1 ? ` with ${sizes.map((z) => biscuitSizeLabel(z)).join(' and ')} biscuits` : ''}.`;
   const groups = new Map<string, { a: string; b: string }[]>();
   for (const s of skipped) groups.set(s.reason, [...(groups.get(s.reason) ?? []), s]);
   const lines = [...groups].map(([reason, js]) => (js.length === 1 ? buttSkipped(js[0]!.a, js[0]!.b, reason)

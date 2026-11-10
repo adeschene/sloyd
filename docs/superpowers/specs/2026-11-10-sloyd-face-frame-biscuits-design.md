@@ -192,4 +192,9 @@ hardware `biscuit` marker; this list is the floor, not the ceiling):
 
 ## Amended (build)
 
-(Rulings from the build go here.)
+- **FF-R1 (pre-flight):** tests that pinned 43 as the build's current/saved version moved to 44 (and "too new" probes 44 to 45); tests loading a v43 file kept 43. Cost if wrong: a version pin hiding a real change; every edited line was reviewed.
+- **FF-R2 (Task 1):** the Auto loops switched to `AUTO_BISCUIT_SIZES` in Task 1 rather than Task 3 (needed to keep existing tests green); kept. Cost if wrong: none.
+- **FF-R3 (Task 1/4):** Task 1 also switched both panels' Size selects to the Auto list, hiding FF/H9; Task 4 restored `[...BISCUIT_SIZES].reverse()` with tests pinning Auto, FF, H9, #0, #10, #20. Cost if wrong: none.
+- **FF-R4 (Task 3):** spec section 5.3's tail was appended to six existing Auto too-narrow expectations (biscuits.butt.test.ts ~158, ~160, 172, 181, 265; store.buttBiscuits.test.ts 73), including a banded carcase side's joint, not only face frames; and the tail is shown whenever #0 is too narrow even where FF/H9 would also be too narrow (a 1" rail). Both are copy-review questions. Cost if wrong: a hint that does not help on a very narrow joint.
+
+Awaiting the user's approval.

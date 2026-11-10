@@ -25,6 +25,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open follow-ups" keeps a pointer), plus the uneven-corners round's two. The entries below are authoritative.
 
+- **Face-frame biscuits (fu 848, schema 44):** BUILT on branch `face-frame-biscuits`, NOT merged, NOT deployed; owed: the browser check (`docs/browser-verification-face-frame-biscuits.md`, NOT RUN) and the copy review of the Auto tail; open: 860 (ask first); fu 834 narrowed to S6, Duplex, P-System.
 - **Owed to the user, not code:** by eye — butt biscuits (fu 832, MERGED `8aa7f2b8`, schema 43, DEPLOYED 2026-11-06 as `index-B1jFzz3W.js`: `docs/browser-verification-butt-biscuits.md` 13 PASS, check 6 and three by-eye items owed; BB-R1–R29 APPROVED 2026-11-06; copy review fu 847 DEPLOYED `ae82779b`); biscuits (fu 769, DEPLOYED 2026-11-05 as `13a4f3fd`, schema 42: `docs/browser-verification-biscuits.md` 12/12 PASS, the by-eye items approved by the user; BI-R1–R17 in the spec's *Amended (build)* block APPROVED 2026-11-05; copy review fu 831 closed and DEPLOYED 2026-11-05 as `e955dd19`, `index-Ce8Hk-5Q.js`); dowelled miters (fu 680, DEPLOYED 2026-11-05 with copy review fu 824 as `8cc50b87`: `docs/browser-verification-dowelled-miters.md` 13 PASS + by eye "fine for now"; DM-R1–R9 approved; nothing owed but fu 830, the X-ray hole lines); keyed miters (fu 768, DEPLOYED 2026-11-04 as `44d2b28a`: `docs/browser-verification-keyed-miters.md` 8 PASS, the user approved KM-R1–R12); splined miters (`docs/browser-verification-splined-miters.md`'s by-eye list — the selected-line colour on every wood, cherry; its copy review fu 777 closed 2026-11-04, with 778 and 786 still open; the spec's *Amended (build)* block SM-R1–SM-R17 awaits approval; DEPLOYED 2026-11-04, `11f12c95`); through splines (`docs/browser-verification-through-splines.md`; the by-eye items approved 2026-11-04; its copy review fu 789 closed 2026-11-04); through, wedged and haunched tenons (the by-eye lists of `docs/browser-verification-through-tenons.md` and `docs/browser-verification-haunched-tenons.md`; deployed 2026-11-03, `a2871fb1`; copy review fu 756 done); hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list; the browser run passed 9/9 and 737 closed, 2026-11-03); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
   (Brave, metric), 402(2), joint callouts; joint callouts' corner tags (638); lipped fronts by eye (644); uneven corners' Plans tags (654, deferred to the user's Plans refining session); joints on featured parts' copy review (659); apron tenons' by-eye items (`docs/browser-verification-apron-tenons.md`); hardware links' Plans table, a real print (`docs/browser-verification-hardware-links.md`; latent fixes shared its CSS with the cut list's, so the same print covers `docs/browser-verification-latent-fixes.md`); paid runs 172, 177. 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
@@ -10430,7 +10431,7 @@ Widened by fu 851 (doubled FACE slots, butt biscuits).
 **834. Other biscuit sizes and blades (spec §2, §10).** FF, H9, S6, Duplex, Lamello P-System clips and blades other than 100 mm; v1 has #0,
 #10 and #20 from Lamello's sizes and Makita's depth table (C3).
 Widened by fu 848 (FF and H9 for face frames under 2 1/2", butt biscuits).
-**Status:** open (feature-sized; ask first).
+**Status:** NARROWED 2026-11-10 by fu 848 (FF and H9 built on branch `face-frame-biscuits`, schema 44, not merged). Open: S6, Duplex, Lamello P-System clips and other blades (feature-sized; ask first).
 
 **835. Biscuit weight (spec §6, C7, §10; with fu 522).** A biscuit slot's wood is not subtracted and the biscuit is not added (about 2 g a
 biscuit against the wood it replaces); hardware has no weight (fu 522). To land with hardware weight.
@@ -10559,6 +10560,7 @@ the panel until then.
 **Status:** open (feature-sized; ask first).
 **Status:** open (feature-sized; ask first). The floor is now NAMED per skipped joint (copy review fu 847 C, branch `copy-review-847`):
 `Skipped Top rail – Left stile: the joint is 2" long, and a #0 biscuit needs 2-7/16".` FF and H9 remain the open part.
+**Status:** CLOSED 2026-11-10 (face-frame biscuits, spec `2026-11-10-sloyd-face-frame-biscuits-design.md`, schema 44): FF and H9 are sizes; the planner's stop allowance is the wall for them; Auto never picks them but its too-narrow skip adds ` — pick FF or H9 in Size`. BUILT on branch `face-frame-biscuits`, NOT merged, NOT deployed; browser check NOT RUN.
 
 **849. End-to-end biscuits (butt biscuits §2, C6, §11).** Lengthening a part end to end is not offered (`buttJoints` skips end ↔ end
 silently), and neither is broad face to broad face (lamination).
@@ -10678,3 +10680,8 @@ words; pinned in `dowels.faceBiscuits.test.ts` (mutated: dropping face slots fro
   today: joinery, Repair and a joined Refine refuse a face-slotted or mortised document (`joineryRefusal`, `faceSlotRefusal`) before
   any read-back with joints to undo. If either refusal is ever lifted, add `rebaseBiscuitSlots` and `rebaseMortises` there.
 **Status:** open (record-only).
+
+**860. A "my joiner" shop setting so Auto may use FF or H9 (face-frame biscuits spec §8, C3).** Auto walks #20, #10, #0 only, because
+FF and H9 need a different joiner (Porter-Cable FF, Makita H9 blades) and Auto cannot know the shop owns one. A setting that says so
+would let Auto pick them.
+**Status:** open (feature-sized; ask first).

@@ -13,14 +13,14 @@ const types = (list: object[]) => migrateDocument(raw({ hardwareTypes: list })).
 const typesNoJson = (list: object[]) => migrateDocument({ ...raw({}), hardwareTypes: list }).hardwareTypes;
 
 describe('loading schema 20 (hardware spec §2.3)', () => {
-  it('this build writes 43', () => expect(CURRENT_VERSION).toBe(43));
+  it('this build writes 44', () => expect(CURRENT_VERSION).toBe(44));
 
   it('a v19 document with no hardware fields loads empty everywhere', () => {
     const r = raw({ boards: [part(), users('u1'), users('u2')], shapes: [{ ...createBoard({ id: 's1' }) }], instances: [{ id: 'i1', name: 'A', definition: 'd1', position: [0, 0, 0], rotation: 0 }], definitions: [{ id: 'd1', boards: [part({ id: 'x' })], instances: [] }] });
     for (const o of [r, ...r.boards, ...r.shapes, ...r.definitions]) delete o.hardware;
     delete r.hardwareTypes;
     const d = migrateDocument(r);
-    expect(d.version).toBe(43);
+    expect(d.version).toBe(44);
     expect(d.hardwareTypes).toEqual([]);
     expect(d.hardware).toEqual([]);
     expect(board0(d).hardware).toEqual([]);
@@ -79,7 +79,7 @@ describe('loading schema 20 (hardware spec §2.3)', () => {
       expect(board0(migrateDocument(raw({ hardwareTypes: [type({ packSize: 0 })], boards: [part({ hardware: [{ type: 'h1', count: 1 }] })] }))).hardware).toEqual([]));
   });
 
-  it('refuses a document newer than the current version', () => expect(() => migrateDocument(raw({ version: 44 }))).toThrow(DocumentError));
+  it('refuses a document newer than the current version', () => expect(() => migrateDocument(raw({ version: 45 }))).toThrow(DocumentError));
 });
 
 describe('loading schema 36: hardware links to a part\'s own rows (hardware-from-holes spec §3.3)', () => {
@@ -133,8 +133,8 @@ describe('loading schema 36: hardware links to a part\'s own rows (hardware-from
     expect(hw(b)).toEqual([{ type: 'h2', count: 1 }]);
     expect(hw(b).every((u) => u.row === undefined || b.holes.some((r) => r.id === u.row))).toBe(true);
   });
-  it('CURRENT_VERSION is 43; a v44 file is refused', () => {
-    expect(CURRENT_VERSION).toBe(43);
-    expect(() => migrateDocument(v({ version: 44 }))).toThrow(DocumentError);
+  it('CURRENT_VERSION is 44; a v45 file is refused', () => {
+    expect(CURRENT_VERSION).toBe(44);
+    expect(() => migrateDocument(v({ version: 45 }))).toThrow(DocumentError);
   });
 });

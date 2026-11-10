@@ -1520,7 +1520,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     prunes a link whose row is gone (`pruneHardwareLinks`), in the same undo entry as the edit that removed the row. A plain copy's links follow its re-minted
     hole ids (`copyBoard`, a controller ruling at build (spec §6, Amended)). Refine keeps a link only on a RESTORED row (the same id) and `carriedSummary` names a dropped one,
     so a link never vanishes without notice. Hardware is still never derived from hole geometry: the user links, the program multiplies. Generate never writes a link.
-    - **A BISCUIT type is counted from the joints, not linked** (biscuits, fu 769; schema 42; spec C6). `HardwareType.biscuit?: '0' | '10' | '20'`
+    - **A BISCUIT type is counted from the joints, not linked** (biscuits, fu 769; schema 42; spec C6). `HardwareType.biscuit?: '0' | '10' | '20' | 'H9' | 'FF'`
       marks a project's type that counts the biscuits of that size, ONE marked type per size (on load a later type marking an already-marked
       size loses its marker, the type is kept; the marker is never shown, set or cleared by the user: `hardwareTypesDraft.ts` `fromDraft` carries it
       through a kept row and `sameHardwareType` compares it, each pinned by a test). `hardwareTotals` adds, for a marked type, ONE derived
@@ -3564,11 +3564,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       chunk 1's list of silent sites (spreads and generic reads: `links.ts`, `shapes.ts`, `treeEdit.ts`, `treeOps.ts`, `frames.ts`,
       `document.ts`) re-walked with a through slot. Versioning 39→40 (`docs/versioning.md`): a 39 build would drop every through slot on
       load and the next save writes the part without it.
-    - **A BISCUIT slot** (schema 42: `MiterSlot.biscuit?: '0' | '10' | '20'`; fu 769; spec `2026-11-05-sloyd-biscuits-design.md` and its *Amended (build)*
+    - **A BISCUIT slot** (schema 42: `MiterSlot.biscuit?: '0' | '10' | '20'` (schema 44 adds `'H9' | 'FF'`, below); fu 769; spec `2026-11-05-sloyd-biscuits-design.md` and its *Amended (build)*
       block BI-R1–R17). A STOPPED slot (never `through`, no `material`: a biscuit is bought) whose floor is a MINOR circular arc of the plate
       joiner's 100 mm blade, not a plane; its other fields mean exactly what a stopped slot's do (`long` the chord at the face, `depth` the
       deepest point at the run's middle, `short` the cutter's 4 mm). The arc's radius is DERIVED (`biscuitArcRadius`), never stored. Hole-like,
-      never in the bodies (inv 48). `biscuitModel.ts` holds the size table (#0, #10, #20: Lamello's biscuits, Makita's depths) and THE predicate
+      never in the bodies (inv 48). `biscuitModel.ts` holds the size table (#0, #10, #20: Lamello's biscuits, Makita's depths; FF and H9 since schema 44, each row with its own blade radius and kerf) and THE predicate
       `isBiscuitSlot`. `MITER_SLOT_FIELDS` gains `biscuit` (inv 40: a #10 and a #20 slot never share a cut-list row); a mirror never flips it
       (`mirrorMiterSlot`, `lowerMiterSlots` copy it); it rides on the SHARED `miterSlots` (inv 45). Load (`validateMiterSlots`) DROPS a slot
       whose `biscuit` is unknown or that is also `through`, drops a `material` from a biscuit slot only, and KEEPS a slot too short for its
@@ -3599,6 +3599,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       'miter' | 'face'`, and face pairs follow every miter joint as separate entries, inv 70, BB-R11–R12). It holds either part toward the floor (inv 39 (d)'s `partners`)
       and joins inv 38's list of exceptions to "holes are ignored" beside the spline slot. Never granted by proximity. **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.** Weight is
       UNCHANGED (inv 63: a biscuit slot's wood is not subtracted and the biscuit is not added; hardware has no weight, fu 522).
+    - **FACE-FRAME SIZES** (schema 44; fu 848; spec `2026-11-10-sloyd-face-frame-biscuits-design.md`). `'FF'` (30 × 13 × 4 mm, blade r 25.4, depth 6.75) and
+      `'H9'` (38 × 12 × 3 mm, blade r 39, depth 6.5) join `BISCUIT_SIZES` (`['20','10','0','H9','FF']`, every size the loader accepts); a slot,
+      a hardware marker and a face slot may name either. `biscuitSpec` rows carry `r` and the kerf `k` (the slot's `short`); for the three
+      standard sizes `r = 50` and `k = T`, so their numbers do not move by one bit. The bump exists for the refusal gate: a 43 build's size
+      gate would DROP every slot naming FF or H9 silently. **Auto walks `AUTO_BISCUIT_SIZES` (`['20','10','0']`) and never picks FF or H9
+      (C3); a picked size plans as a picked #0 does** (one size per action, every joint judged at it). Both panels' Size selects list
+      `Auto, FF, H9, #0, #10, #20` (`[...BISCUIT_SIZES].reverse()`; a test pins the six in order). **`allowanceFor(rules, size)` (`splines.ts`)
+      is the ONE stop-allowance rule** read by both planners: `rules.small` (the wall, 1/16"; metric 1 mm, one grid step) for FF and H9, `rules.allowance`
+      otherwise. On Auto, Biscuit the joints' `too narrow` skip adds ` — pick FF or H9 in Size`, decided by a flag on the layout result, never by
+      text. Words: one size label (`biscuitSizeLabel`: `#0 #10 #20 FF H9`, no `#` on the two), `biscuitSizeWithArticle` (`an FF`).
+      Not deployed: built on branch `face-frame-biscuits`, not merged.
     - **`biscuits.ts` `biscuitPlan` is the ONE planner of Biscuit the miters** (spec §8; the spline planner's steps 1–3 and 5–8 FACTORED, never
       copied: `findCorners`, `confirmSlots`, `finishSlotPlan`; every refusal before `edit()`, ONE undo entry, the output ASSERTED against
       `biscuitJoints`, one pair per slot). Closed-form numbers, never a search over the decider: ONE size per action, the largest of #20, #10, #0

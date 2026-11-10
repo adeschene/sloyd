@@ -37,6 +37,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **NEXT (2026-11-10):** fu 857 (`resizeEnd` rebases face slots; the end rule narrowed to a slot ON the end) and fu 858 (Dowel the
   miters judges face slots) MERGED `44e11aba`, DEPLOYED 2026-11-10 as `9f20152f` (`index-DuXjTVaW.js`; no schema change); browser check 5/5 PASS
   (`docs/browser-verification-face-slot-rebase.md`). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **BUILT, not merged (2026-11-10):** face-frame biscuits (fu 848: sizes FF and H9, schema 44) on branch `face-frame-biscuits`; Auto never picks them (C3), a picked one plans; browser check `docs/browser-verification-face-frame-biscuits.md` NOT RUN. A 43 build would drop every FF or H9 slot silently: the 44 build's projects need the bump's refusal.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -94,7 +95,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **43** (deployed 2026-11-06) (face biscuit slots, `biscuitSlots`: a 42 build would drop them silently; production 42 = biscuit slots and the hardware marker; 41 miter keys; each step: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **44** (built on branch `face-frame-biscuits`, not merged; FF and H9 biscuit sizes: a 43 build's size gate would drop every slot naming one silently; production 43 = face biscuit slots, `biscuitSlots`: a 42 build would drop them silently; production 42 = biscuit slots and the hardware marker; 41 miter keys; each step: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.
@@ -135,7 +136,7 @@ or its role changes; where a file's own doc comment is its single source of trut
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
 | dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
 | miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
-| biscuits | `biscuitModel.ts` (sizes, `isBiscuitSlot`), `miterSlots.ts` `biscuitLens` / `slotVoid`; joint `splines.ts` `biscuitJoints`; planner `biscuits.ts`; text `biscuitText.ts`; count `hardware.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68) |
+| biscuits | `biscuitModel.ts` (the size table: per-size blade radius and kerf; `AUTO_BISCUIT_SIZES`; `isBiscuitSlot`), `splines.ts` `allowanceFor` (the stop allowance per size), `miterSlots.ts` `biscuitLens` / `slotVoid`; joint `splines.ts` `biscuitJoints`; planner `biscuits.ts`; text `biscuitText.ts`; count `hardware.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68) |
 | butt biscuits | `biscuitSlots.ts` (`stockFace`, `faceSlotPlace`, `faceSlotsAtEnd`), decider `biscuitSlotFaults.ts`; lens core `miterSlots.ts` `lensOn`; `meets` `miterSlotFaults.ts` `slotMeets`; joint `biscuitJoints`; planner `biscuits.ts` `buttBiscuitPlan`; `panels/BiscuitJoints.tsx` (inv 70) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
@@ -512,13 +513,13 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     is gated on the flag, the width-face exemption is the WIDTH zero-skin clause only, and the region waiver is for rectangular cuts only.**
     **PROHIBITION: never store a through slot's run (`station`, `long`) and never pair a through slot with a stopped one (C3).** Its spline blank is
     ROUNDED UP (never short). `material?`: on both slots of a pair or neither.
-    **BISCUIT slot (`biscuit?: '0'|'10'|'20'`, schema 42):** a STOPPED slot (never through, no `material`) whose floor is a MINOR circular arc; `isBiscuitSlot` the ONE
+    **BISCUIT slot (`biscuit?: '0'|'10'|'20'|'H9'|'FF'`, schema 42; H9 and FF schema 44, face frames):** a STOPPED slot (never through, no `material`) whose floor is a MINOR circular arc; `isBiscuitSlot` the ONE
     predicate, `biscuitLens` the ONE reader of its curved shape (a miter entry point over the ONE lens core `lensOn`, shared with face slots, inv 70): the JUDGED (circumscribed) lens read by every fault test, its own and every other decider's
     (CONSERVATIVE, through `slotHull`/`slotPlanes`) and by the planner's stops, the DRAWN (inscribed) lens by everything drawn or cut away (lines, `arcOutline`,
     `slotVoid` caps, the diagram). **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.** `size` adds the biscuit's fit and the minor arc; every judged vertex is a FLOOR vertex (R5). **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
     It pairs only with a slot of its own size; `splineJoints` never returns it, `biscuitJoints` is THE recogniser (holds toward the floor, inv 39 (d); inv 38). **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.**
     `biscuitPlan` (`biscuits.ts`) the ONE planner (the spline planner's steps factored): one size per action, the slide rounded from its edge, the count by the PLANNED
-    gap (BI-R9–R13); the marked type is made in the SAME `edit()` (inv 55); refusals both ways; weight unchanged. Words: `biscuitText.ts`. Full text: `docs/invariants.md`.
+    gap (BI-R9–R13); the marked type is made in the SAME `edit()` (inv 55); refusals both ways; weight unchanged. **FACE-FRAME SIZES (`'FF'`, `'H9'`, schema 44, fu 848):** the size table carries each size's own blade radius `r` and kerf (`biscuitSpec`); the three standard rows are bit for bit as before. **Auto walks `AUTO_BISCUIT_SIZES` (`#20, #10, #0`) and NEVER picks FF or H9; a picked one plans as a picked #0 does** (both panels list all five, `[...BISCUIT_SIZES].reverse()`). `allowanceFor(rules, size)` (`splines.ts`) is the ONE stop-allowance rule: `rules.small` (the wall; metric 1 mm) for FF and H9, `rules.allowance` for the rest. Words: `biscuitText.ts`. Full text: `docs/invariants.md`.
 
 69. **A miter key kerf is a STORED feature of a part's mitered end; `miterKeys.ts` its ONE home (`keyPrism` the ONE geometry
     reader), `miterKeyFaults` its ONE decider (CONSERVATIVE, plain containment, NO zero-skin rule), `keyedMiters.ts` `keyJoints`
@@ -545,7 +546,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 14945 tests (2 todo) across 440 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 14982 tests (2 todo) across 443 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -554,7 +555,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–859). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–860). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

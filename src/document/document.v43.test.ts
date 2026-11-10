@@ -14,7 +14,7 @@ describe('schema 43: Board.biscuitSlots (butt biscuits spec §3)', () => {
     migrateDocument({ ...createDocument('T'), version, ...extra, boards: [{ ...base, ...boardExtra }] });
   const slotsOf = (doc: { boards: unknown[] }) => (doc.boards[0] as Board).biscuitSlots;
 
-  it('this build writes 43', () => expect(CURRENT_VERSION).toBe(43));
+  it('a 43 file still loads (CURRENT_VERSION is pinned in document.v44.test.ts)', () => expect(at(43).version).toBe(CURRENT_VERSION));
 
   it.each([['an end', end], ['an edge', edge], ['a broad face', broad]])('a well-formed slot on %s round-trips byte for byte, keys in order', (_n, s) => {
     const out = slotsOf(at(43, { biscuitSlots: [s] }))!;
@@ -99,12 +99,12 @@ describe('schema 43: Board.biscuitSlots (butt biscuits spec §3)', () => {
     const miter = { id: 's1', end: 'min', stationFrom: 'min', station: 0.5, long: 2, insetFrom: 'min', inset: 0.25, short: 0.15, depth: 0.4, biscuit: '10' };
     const d = at(42, { miterSlots: [miter] });
     expect(JSON.stringify(d.boards[0])).toBe(PINNED_V42_BOARD);
-    expect(d.version).toBe(43);
+    expect(d.version).toBe(CURRENT_VERSION);
     expect(JSON.stringify(d)).not.toContain('biscuitSlots');
   });
 
-  it('refuses a document at 44', () => {
-    expect(() => at(44)).toThrow(DocumentError);
+  it('refuses a document at 45', () => {
+    expect(() => at(45)).toThrow(DocumentError);
   });
 
   // Review Focus 5: a project saved at 43 with face slots; nothing in a reader writes it. Load → serialise is byte for byte,

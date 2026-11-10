@@ -1,7 +1,7 @@
 import type { BiscuitSize, BiscuitSlot, CutFrom, Dimension, FlatDocument, HardwareType, MiterSlot, Region, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import {
-  AUTO_IMPERIAL, AUTO_METRIC, autoStopNeed, biscuitJoints, ceilToGrid, confirmSlots, COUNT_MAX, cutStops, depthLimit, findCorners, finishSlotPlan,
+  allowanceFor, AUTO_IMPERIAL, AUTO_METRIC, autoStopNeed, biscuitJoints, ceilToGrid, confirmSlots, COUNT_MAX, cutStops, depthLimit, findCorners, finishSlotPlan,
   linkSplit, oneTargetPerGroup, outsideDefinition, runBox, sharedOn, sideOf, writePlanned, type FoundCorner, type PlannedEnd, type Side,
   type SideSlot, type SlotCornerWords, type SlotPlanWords, type SlotPoint,
 } from './splines';
@@ -21,7 +21,7 @@ import { worldParts } from './tree';
 import { biscuitLens, miterSlotsOf } from './miterSlots';
 import { miterKeysOf } from './miterKeys';
 import { hasEnteringBore, stockChecks } from './holeFaults';
-import { BISCUIT_SIZES, biscuitSpec, isBiscuitSlot } from './biscuitModel';
+import { AUTO_BISCUIT_SIZES, BISCUIT_SIZES, biscuitSpec, isBiscuitSlot } from './biscuitModel';
 import { mirrorDim } from './frames';
 import { flatDocument, sideAt } from './tree';
 import { nextId } from './ids';
@@ -29,7 +29,7 @@ import { uniqueName } from './names';
 import type { Board } from './types';
 import {
   BUTT_COUNT, BUTT_NO_JOINT, buttAlreadyBiscuited, buttAlreadyJoined, buttFaultReason, buttInTheWay, buttLeaning, buttLinkedDisagree,
-  buttLinkSplit, buttOutsideDefinition, buttPartTooThin, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
+  BUTT_PICK_SMALL, buttLinkSplit, buttOutsideDefinition, buttPartTooThin, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
   BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
   biscuitCutInTheWay, biscuitDifferentWays, biscuitFault, biscuitLeaning, biscuitLinkedDisagree, biscuitLinkSplit, biscuitOffset,
   biscuitOutsideDefinition, biscuitRatios, biscuitTooShort, biscuitTooSmall, biscuitTwoParts, biscuitTypeName,
@@ -170,7 +170,7 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize): Layout
   const pts = (s: Side, sigma: 1 | -1) => lensPoints(s, size, yOf(s), sigma);
   const cuts = cutStops(c, (s) => runBox(s, yOf(s), sp.short, sp.depth), pts);
   if ('blocked' in cuts) return { blocked: cuts.blocked };
-  const stops = ([0, 1] as const).map((w) => ceilTo(autoStopNeed(c, w, cuts.cutStop, pts) + rules.allowance)) as [number, number];
+  const stops = ([0, 1] as const).map((w) => ceilTo(autoStopNeed(c, w, cuts.cutStop, pts) + allowanceFor(rules, size))) as [number, number];
   const avail = c.sides[0].r[1] - c.sides[0].r[0] - stops[0] - stops[1];
   if (!(sp.long <= avail + EPS)) return { small: true };
   return { y0, stops, avail };
@@ -210,7 +210,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   let size: BiscuitSize | null = null;
   let layouts: Layout[] = [];
   let why: string | null = null;
-  for (const z of f.size !== null ? [f.size] : BISCUIT_SIZES) {
+  for (const z of f.size !== null ? [f.size] : AUTO_BISCUIT_SIZES) {
     const ls = found.map((c) => layoutOf(doc, c, z));
     const bad = ls.findIndex((l) => !('avail' in l));
     if (bad < 0) { size = z; layouts = ls; break; }
@@ -410,7 +410,7 @@ function faceBlocked(s: FaceSide, wall: number, bandTypes: SloydDocument['bandTy
 }
 
 /** One joint's layout for one size: each side's inset, the two stops, the run left; or why not (a skip reason). */
-type ButtLayout = { y0: [number, number]; stops: [number, number]; avail: number } | { why: string };
+type ButtLayout = { y0: [number, number]; stops: [number, number]; avail: number } | { why: string; narrow?: true };
 
 /**
  * The joint's numbers for `size` (spec §8.2), closed form: each part's extent along its own normal at least the depth and a wall
@@ -419,7 +419,8 @@ type ButtLayout = { y0: [number, number]; stops: [number, number]; avail: number
  * (C4: no slide, no rounding); the Auto stops at each run end (`cutStops` over the stock's rectangular cuts and the BAND strips,
  * C9, then `autoStopNeed` over the JUDGED lens, plus the allowance, rounded UP); a region no stop clears is `buttInTheWay`; the
  * run left must hold `long` once (else `buttTooNarrow`, copy review fu 847 C: the run FLOORED to the grid, the need `long` plus
- * the two stops USED, raised ones included, rounded UP, so the printed need is never below the real one).
+ * the two stops USED, raised ones included, rounded UP, so the printed need is never below the real one). `narrow` is set only on
+ * that too-narrow return; the Auto loop reads it (never the text) for the ` — pick FF or H9 in Size` tail.
  */
 function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize): ButtLayout {
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
@@ -440,12 +441,12 @@ function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize): ButtLa
   const strips = (s: Side) => bandRegions(s.b, doc.bandTypes).flatMap((x) => (x.region ? [x.region] : []));
   const cuts = cutStops(c, (s) => runBox(s, yOf(s), sp.short, sp.depth), pts, strips);
   if ('blocked' in cuts) return { why: buttInTheWay(cuts.blocked) };
-  const stops = ([0, 1] as const).map((w) => ceilTo(autoStopNeed(c, w, cuts.cutStop, pts) + rules.allowance)) as [number, number];
+  const stops = ([0, 1] as const).map((w) => ceilTo(autoStopNeed(c, w, cuts.cutStop, pts) + allowanceFor(rules, size))) as [number, number];
   const A = j.sides[0];
   const avail = A.r[1] - A.r[0] - stops[0] - stops[1];
   if (!(sp.long <= avail + EPS)) {
     const run = Math.floor((A.r[1] - A.r[0]) * rules.per + 1e-9) / rules.per;
-    return { why: buttTooNarrow(size, run, ceilToGrid(sp.long + stops[0] + stops[1], doc.units), doc.units) };
+    return { why: buttTooNarrow(size, run, ceilToGrid(sp.long + stops[0] + stops[1], doc.units), doc.units), narrow: true };
   }
   return { y0, stops, avail };
 }
@@ -528,16 +529,18 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     if (blocked) { skip(blocked); continue; }
     let chosen: { size: BiscuitSize; l: Extract<ButtLayout, { avail: number }>; N: number } | null = null;
     let why = '';
-    for (const z of f.size !== null ? [f.size] : BISCUIT_SIZES) {
+    let narrow = false;
+    for (const z of f.size !== null ? [f.size] : AUTO_BISCUIT_SIZES) {
       const l = buttLayout(doc, j, z);
-      if ('why' in l) { why = l.why; continue; }
+      if ('why' in l) { why = l.why; narrow = l.narrow === true; continue; }
       const long = biscuitSpec(z).long;
       const N = f.count ?? autoButtCount(l.avail, long, j.kind, doc.units);
-      if (!countFits(N, l.avail, long, doc.units)) { why = buttTooShortFor(N, z); continue; }
+      if (!countFits(N, l.avail, long, doc.units)) { why = buttTooShortFor(N, z); narrow = false; continue; }
       chosen = { size: z, l, N };
       break;
     }
-    if (!chosen) { skip(why); continue; }
+    // Auto's LAST reason too narrow (at #0): name the small blade's sizes (spec §5.3), by the layout's flag, never the text.
+    if (!chosen) { skip(f.size === null && narrow ? why + BUTT_PICK_SMALL : why); continue; }
     const { size, l, N } = chosen;
     const sp = biscuitSpec(size);
     const joint = taken.push(j) - 1;

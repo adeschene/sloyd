@@ -240,9 +240,10 @@ export function slotHull(b: Part, s: MiterSlot): Hull | null {
 
 /**
  * The angular step of a biscuit slot's arc sampling: `curves.ts`' `arcChords` rule (the chord whose sagitta is `CURVE_TOLERANCE`,
- * `2·acos(1 − tol / r)`) for an arc of the joiner's blade radius (`BLADE_RADIUS`), so a biscuit's arc is sampled as finely as a
- * drawn curve of that radius. `curves.ts` has no angular constant of its own (it derives the step per arc); this is that
- * derivation, fixed at the one radius a planned slot has. About 0.143 rad (8.2°): 10 segments for a #10, 12 for a #20.
+ * `2·acos(1 − tol / r)`) derived at the standard 50 mm blade (`BLADE_RADIUS`). `curves.ts` has no angular constant of its own (it
+ * derives the step per arc); this is that derivation. FF (25.4 mm) and H9 (39 mm) slots have smaller radii, and a fixed angular
+ * step on a smaller radius has a smaller sagitta, so they are sampled at least as finely and every standard lens stays byte for
+ * byte. About 0.143 rad (8.2°): 10 segments for a #10, 12 for a #20.
  */
 export const BISCUIT_ARC_STEP = 2 * Math.acos(1 - CURVE_TOLERANCE / BLADE_RADIUS);
 

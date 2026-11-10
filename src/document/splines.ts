@@ -513,10 +513,16 @@ export interface SplineFields {
 export interface SplinePlan { parts: Map<string, Board>; corners: number; perCorner: number }
 
 /** The Auto rules' numbers (spec §7.2, C10–C12), each in inches: imperial 1/16" lattice, metric whole mm (metric values its
- *  own, never the imperial ones converted; stored as `k / 25.4`). */
-export interface AutoRules { per: number; kerf: number; wall: number; allowance: number }
-export const AUTO_IMPERIAL: AutoRules = { per: 16, kerf: 2 / 16, wall: 1 / 16, allowance: 2 / 16 };
-export const AUTO_METRIC: AutoRules = { per: 25.4, kerf: 3 / 25.4, wall: 2 / 25.4, allowance: 3 / 25.4 };
+ *  own, never the imperial ones converted; stored as `k / 25.4`). `small` is the stop allowance of the small blade's FF and H9
+ *  (`allowanceFor`): the imperial wall, one grid step (1 mm) metric, deliberately not the 2 mm metric wall. */
+export interface AutoRules { per: number; kerf: number; wall: number; allowance: number; small: number }
+const IMPERIAL_WALL = 1 / 16;
+export const AUTO_IMPERIAL: AutoRules = { per: 16, kerf: 2 / 16, wall: IMPERIAL_WALL, allowance: 2 / 16, small: IMPERIAL_WALL };
+export const AUTO_METRIC: AutoRules = { per: 25.4, kerf: 3 / 25.4, wall: 2 / 25.4, allowance: 3 / 25.4, small: 1 / 25.4 };
+/** A biscuit planner's stop allowance past the lens's last contact (face-frame biscuits spec §5.2, C4, C8), the ONE home of the
+ *  rule: `rules.allowance` for #0, #10, #20; for the small blade's FF and H9 `rules.small`, the wall (1/16") imperial, one grid
+ *  step (1 mm) metric (the 2 mm metric wall would leave FF off a 1 1/2" rail). */
+export const allowanceFor = (rules: AutoRules, size: BiscuitSize): number => (size === 'FF' || size === 'H9' ? rules.small : rules.allowance);
 const DEPTH_CAP = 0.5;
 export const COUNT_MAX = 8;
 

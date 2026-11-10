@@ -351,8 +351,14 @@ export type { Section, SectionAxis, SectionCap } from './section';
  * each part from known keys only, so it drops `biscuitSlots` on load with no warning; the next autosave erases them, the marked
  * type's count falls to the miter pairs (Buying under-buys), and BI-R17's delete protection lapses. So a v43 file must be refused
  * by a v42 build.
+ *
+ * v44 (face-frame biscuits spec §3, §4): the `'H9'` and `'FF'` biscuit sizes, on a miter slot's and a face slot's `biscuit` and on
+ * a hardware type's `biscuit` marker; document-level, no step (absent means none, so a project with neither is unchanged but for
+ * `version`). Harm a v43 build would do: its size gate (`BISCUIT_SIZES`) does not know them, so it would DROP every slot naming one
+ * on load (and a marker's size), the next autosave erases them for good, and the joint they cut silently reads unsupported again.
+ * So a v44 file must be refused by a v43 build.
  */
-export const CURRENT_VERSION = 43;
+export const CURRENT_VERSION = 44;
 
 export class DocumentError extends Error {
   /**
