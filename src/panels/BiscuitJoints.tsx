@@ -26,7 +26,7 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
   const biscuitButts = useStore((s) => s.biscuitButts);
   const biscuitButtsAgain = useStore((s) => s.biscuitButtsAgain);
   const removeBiscuits = useStore((s) => s.removeBiscuits);
-  const joints = useMemo(() => buttJoints(flatDocument(doc), ids), [doc, ids]);
+  const joints = useMemo(() => (ids.length < 2 ? [] : buttJoints(flatDocument(doc), ids)), [doc, ids]);
   // Again and Remove are offered while a selected part holds a face slot (a cheap read of the parts, not the finder).
   const held = useMemo(() => worldParts(doc).reduce((n, b) => n + (ids.includes(b.id) ? biscuitSlotsOf(b).length : 0), 0), [doc, ids]);
   const [size, setSize] = useState<BiscuitSize | null>(null);
@@ -36,10 +36,11 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const clear = () => { setError(null); setNote(null); };
-  const hidden = Array.isArray(joints) && joints.length === 0;
+  // One part, or no joint offered: only the Again / Remove row can show (spec §6), and only while a slot is held.
+  const hidden = ids.length < 2 || (Array.isArray(joints) && joints.length === 0);
   // Hidden, the Count field unmounts and its draft goes, so its parse error goes too.
   if (hidden && bad) setBad(false);
-  if (hidden) return null;
+  if (hidden && held === 0 && !error && !note) return null;
   const refusal = typeof joints === 'string' ? joints : null;
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 24 ? Number(t) : null);
   const run = () => {
@@ -57,6 +58,20 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? biscuitsRemovedNote(r.slots) : null);
   };
+  const row = held > 0 && (
+    <div className="row">
+      <button className="add-cut" disabled={bad} onClick={again}>{BISCUIT_AGAIN_BUTTON}</button>
+      <button onClick={remove}>{BISCUIT_REMOVE_BUTTON}</button>
+      <span className="field-note">{biscuitSlotsCount(held)}</span>
+    </div>
+  );
+  const out = (
+    <>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {note && <p className="link-note">{note}</p>}
+    </>
+  );
+  if (hidden) return <>{row}{out}</>;
   return (
     <>
       <h3>{BUTT_HEADING}</h3>
@@ -73,13 +88,7 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
           onCommit={(n) => { setCount(n); clear(); }} onErrorChange={setBad} />
       </div>
       <button className="add-cut" disabled={refusal !== null || bad} onClick={run}>{BUTT_BUTTON}</button>
-      {held > 0 && (
-        <div className="row">
-          <button className="add-cut" disabled={bad} onClick={again}>{BISCUIT_AGAIN_BUTTON}</button>
-          <button onClick={remove}>{BISCUIT_REMOVE_BUTTON}</button>
-          <span className="field-note">{biscuitSlotsCount(held)}</span>
-        </div>
-      )}
+      {row}
       {error && <p className="field-error" role="alert">{error}</p>}
       {note && <p className="link-note">{note}</p>}
     </>

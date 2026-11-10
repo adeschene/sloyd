@@ -203,6 +203,7 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize): Layout
  * 5. every planned slot confirmed by `miterSlotFaults` (`confirmSlots`), named by kind (`biscuitFault`);
  * 6–8. `finishSlotPlan`: one storage target per group, C14, the link post-condition, the `biscuitJoints` ASSERTION.
  * Then the hardware type: reused when one is marked with the size, else a new `#<size> biscuits` (pack 100, no price, marked).
+ * The optional `scope` (`PlanScope`, Biscuit again) restricts the corners planned to those it admits and may fix each one's size.
  */
 export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields, scope?: PlanScope): BiscuitPlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= COUNT_MAX)) return BISCUIT_COUNT;
@@ -306,6 +307,8 @@ export interface ButtJoint { a: string; b: string; kind: ButtKind; sides: [FaceS
  *  skipped joint with its reason (display names); and the marked hardware types to append, one per size with none. */
 export interface ButtPlan {
   parts: Map<string, Board>; joints: number; sizes: BiscuitSize[]; skipped: { a: string; b: string; reason: string }[]; newTypes: HardwareType[];
+  /** Parallel to `skipped`: each skipped joint's two WORLD part ids (`ButtJoint.a`, `.b`), so Again matches a skip back by id, never by display name. */
+  skippedIds?: [string, string][];
 }
 
 /** The Count's cap and spacings (spec §8.2, C5), inches: end joints about 6" (150 mm), edge joints about 8" (200 mm). */
@@ -552,11 +555,12 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
   const roundTo = (x: number) => Math.round(x * rules.per) / rules.per;
 
   const skipped: ButtPlan['skipped'] = [];
+  const skippedIds: [string, string][] = [];
   const planned = new Map<string, { s: FaceSide; p: SideSlot; size: BiscuitSize; k: number; joint: number }[]>();
   const taken: ButtJoint[] = [];
   for (const j of found) {
     const [A, B] = j.sides;
-    const skip = (reason: string) => skipped.push({ a: A.b.name, b: B.b.name, reason });
+    const skip = (reason: string) => { skipped.push({ a: A.b.name, b: B.b.name, reason }); skippedIds.push([j.a, j.b]); };
     const blocked = faceBlocked(A, rules.wall, doc.bandTypes) ?? faceBlocked(B, rules.wall, doc.bandTypes);
     if (blocked) { skip(blocked); continue; }
     let chosen: { size: BiscuitSize; l: Extract<ButtLayout, { avail: number }>; N: number } | null = null;
@@ -611,9 +615,10 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     live.delete(bad.joint);
     const [A, B] = taken[bad.joint]!.sides;
     skipped.push({ a: A.b.name, b: B.b.name, reason: buttFaultReason(bad.name, bad.face, bad.from, bad.fault) });
+    skippedIds.push([taken[bad.joint]!.a, taken[bad.joint]!.b]);
   }
   const sizes = BISCUIT_SIZES.filter((z) => [...minted.values()].some((l) => l.some((e) => live.has(e.joint) && e.size === z)));
-  if (live.size === 0) return { parts: new Map(), joints: 0, sizes: [], skipped, newTypes: [] };
+  if (live.size === 0) return { parts: new Map(), joints: 0, sizes: [], skipped, newTypes: [], skippedIds };
   const kept = new Map([...minted].map(([id, l]) => [id, l.filter((e) => live.has(e.joint))] as const).filter(([, l]) => l.length > 0));
   const fresh = new Map([...kept].map(([id, l]) => [id, l.map((e) => e.x)]));
   const joints = taken.filter((_, k) => live.has(k));
@@ -656,7 +661,7 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     if (doc.hardwareTypes.some((t) => t.biscuit === z)) continue;
     newTypes.push({ id: nextId(), name: uniqueName(biscuitTypeName(z), [...doc.hardwareTypes, ...newTypes]), packSize: PACK, pricePerPack: null, biscuit: z });
   }
-  return { parts, joints: live.size, sizes, skipped, newTypes };
+  return { parts, joints: live.size, sizes, skipped, newTypes, skippedIds };
 }
 
 /** Write a butt plan (spec §8.3): the parts through `writePlanned` (`writeBackParts`, keepWorld, inv 46) and `newTypes` appended,
@@ -700,7 +705,8 @@ export function sharedOutsideSelection(doc: SloydDocument, written: readonly str
 
 /** The largest of `sizes` (`BISCUIT_SIZES` is largest first: #20, #10, #0, H9, FF). */
 const largestSize = (sizes: readonly BiscuitSize[]): BiscuitSize => BISCUIT_SIZES.find((z) => sizes.includes(z))!;
-const jointKey = (sides: readonly string[]) => sides.join('\u0000');
+/** A joint's key from its two world part ids, SORTED so it never depends on the finder's side order. */
+const jointKey = (sides: readonly string[]) => [...sides].sort().join('\u0000');
 
 /**
  * `doc` with the slots `drop` names (world part id → slot ids, of one kind) taken off, through the kind's ONE writer and
@@ -764,6 +770,7 @@ export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: 
     written.push(...c.sides.map((s) => s.b.id));
   }
   if (kept.size === 0) return BISCUIT_AGAIN_NOTHING;
+  // C9 covers every biscuited corner's parts, a superset of those finally written, so every refusal stays before planning.
   const linked = linkedOutside(doc, written, ids);
   if (linked) return linked;
   const { trial, parts: stripped } = withoutSlots(doc, drop, 'miter');
@@ -789,15 +796,16 @@ export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: 
 export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields): ButtPlan | string {
   const all = buttJoints(flatDocument(doc), ids);
   if (typeof all === 'string') return all;
-  type Job = { k: number; key: string; names: string; old: { id: string; slots: BiscuitSlot[] }[]; size: BiscuitSize };
+  type Job = { k: number; key: string; old: { id: string; slots: BiscuitSlot[] }[]; size: BiscuitSize };
   const jobs: Job[] = [];
   all.forEach((j, k) => {
     const old = j.sides.map((s) => ({ id: s.b.id, slots: faceSlotsInContact(s) }));
     const sizes = old.flatMap((o) => o.slots.map((x) => x.biscuit));
     if (sizes.length === 0) return;
-    jobs.push({ k, key: jointKey([j.a, j.b]), names: jointKey(j.sides.map((s) => s.b.name)), old, size: largestSize(sizes) });
+    jobs.push({ k, key: jointKey([j.a, j.b]), old, size: largestSize(sizes) });
   });
   if (jobs.length === 0) return BISCUIT_AGAIN_NOTHING;
+  // C9 covers every biscuited joint's parts: a superset of those finally written (a kept joint drops out), so every refusal stays before planning.
   const linked = linkedOutside(doc, jobs.flatMap((j) => j.old.map((o) => o.id)), ids);
   if (linked) return linked;
 
@@ -816,11 +824,12 @@ export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: Bis
     if (typeof plan === 'string') return plan;
     if (plan.skipped.length === 0) {
       assertCovers(stripped, plan.parts, 'buttAgainPlan');
-      return { ...plan, skipped: named() };
+      const { skippedIds: _ids, ...rest } = plan;
+      return { ...rest, skipped: named() };
     }
-    for (const s of plan.skipped) {
-      const job = [...J.values()].find((j) => j.names === jointKey([s.a, s.b]));
-      if (!job) throw new Error(`buttAgainPlan: skipped ${s.a} – ${s.b} is not a joint being biscuited again`);
+    for (const [i, s] of plan.skipped.entries()) {
+      const job = J.get(jointKey(plan.skippedIds![i]!));
+      if (!job) throw new Error(`buttAgainPlan: skipped ${s.a} – ${s.b} is not a joint being biscuited again`); // invariant: the scope admits only J
       J.delete(job.key);
       kept.push({ ...s, reason: s.reason + BISCUIT_AGAIN_KEPT, k: job.k });
     }

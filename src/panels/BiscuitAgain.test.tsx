@@ -63,6 +63,40 @@ describe('Biscuit the joints: Again and Remove', () => {
     expect(screen.getByText('Removed 16 biscuit slots.')).toBeTruthy();
     expect(s().past.length).toBe(past + 1);
     expect(btn('Remove biscuits')).toBeNull();
+    const slots = () => worldParts(s().doc).reduce((n, b) => n + (b.biscuitSlots?.length ?? 0), 0);
+    expect(slots()).toBe(0);
+    act(() => { s().undo(); });
+    expect(slots()).toBe(16);
+    expect(btn('Remove biscuits')).not.toBeNull();
+  });
+
+  it('ONE selected biscuited part shows Remove, and clicking it calls removeBiscuits with that id', async () => {
+    const user = userEvent.setup();
+    open(carcaseDoc(), ALL);
+    act(() => { s().biscuitButts(ALL, { size: null, count: null }); });
+    act(() => { s().selectBoard('B'); });
+    expect(btn('Biscuit the joints')).toBeNull();
+    expect(btn('Biscuit again')).not.toBeNull();
+    const fn = vi.fn(() => ({ slots: 4 }));
+    act(() => useStore.setState({ removeBiscuits: fn }));
+    await user.click(btn('Remove biscuits')!);
+    expect(fn).toHaveBeenCalledWith(['B'], 'face');
+  });
+
+  it('two parts whose joint the finder no longer finds still show the Again / Remove row, not the main button', () => {
+    open(carcaseDoc(), ALL);
+    act(() => { s().biscuitButts(ALL, { size: null, count: null }); });
+    act(() => { s().selectBoard('B'); s().toggleSelected('T'); });
+    expect(btn('Biscuit the joints')).toBeNull();
+    expect(btn('Biscuit again')).not.toBeNull();
+    expect(btn('Remove biscuits')).not.toBeNull();
+  });
+
+  it('one selected part with no biscuit slots shows nothing of these panels', () => {
+    open(carcaseDoc(), ['B']);
+    expect(btn('Biscuit again')).toBeNull();
+    expect(btn('Remove biscuits')).toBeNull();
+    expect(btn('Biscuit the joints')).toBeNull();
   });
 });
 

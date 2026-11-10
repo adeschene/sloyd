@@ -182,4 +182,23 @@ describe('Remove biscuits, shared storage (C9) and mirrors', () => {
     expect(worldParts(after).every((b) => faceIds(b).length === 0)).toBe(true);
     expect(after.hardwareTypes).toEqual(doc.hardwareTypes);
   });
+
+  it('a definition placed twice: one copy selected refuses (linked); both copies selected remove every copy\'s slots', () => {
+    const d: Definition = { id: 'd', boards: biscuitedCarcase().boards, instances: [], hardware: [] };
+    const inst = (id: string, x: number) => ({ id, name: `Case ${id}`, definition: 'd', position: [x, 0, 0] as [number, number, number], rotation: 0 as const });
+    const doc = docOf([], { definitions: [d], instances: [inst('i1', 0), inst('i2', 100)] });
+    const parts = worldParts(doc);
+    expect(parts).toHaveLength(8);
+    const copyOf = (i: number) => parts.filter((b) => flatDocument(doc).boards.find((x) => x.id === b.id)!.name.includes(`i${i}`)).map((b) => b.id);
+    const one = copyOf(1);
+    expect(one).toHaveLength(4);
+    const r = refusal(doc, () => removeBiscuitsPlan(doc, one, 'face'));
+    expect(typeof r).toBe('string');
+    expect(r).toMatch(/is linked to .*, which isn't selected/);
+    const p = remove(doc, ALL(doc), 'face');
+    expect(p.slots).toBe(32);
+    const after = applyRemoveBiscuits(doc, p);
+    expect(worldParts(after).every((b) => faceIds(b).length === 0)).toBe(true);
+    for (const b of after.definitions[0]!.boards as Board[]) expect(b.biscuitSlots).toBeUndefined();
+  });
 });
