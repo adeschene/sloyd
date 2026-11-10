@@ -567,9 +567,10 @@ function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdd
       {boards.length >= 2 && <KeyMiters ids={selectedIds} />}
       {/* Dowelled miters spec §7.3: directly below Key the miters; renders nothing without a mitered corner. */}
       {boards.length >= 2 && <DowelMiters ids={selectedIds} />}
-      {boards.length >= 2 && <BiscuitMiters ids={selectedIds} />}
+      {/* Biscuit again / Remove (spec §6): mounted for one part too; each panel shows only its Again / Remove row when it holds a slot and no joint is offered. */}
+      {boards.length >= 1 && <BiscuitMiters ids={selectedIds} />}
       {/* Butt biscuits spec §8.1: below Biscuit the miters; renders nothing when no butt, edge or T joint is offered. */}
-      {boards.length >= 2 && <BiscuitJoints ids={selectedIds} />}
+      {boards.length >= 1 && <BiscuitJoints ids={selectedIds} />}
       {/* Cam-and-bolt joint spec §4: exactly two parts. */}
       {boards.length === 2 && <CamJointSection ids={[boards[0]!.id, boards[1]!.id]} />}
       <Banding boards={boards} onNewBandType={onNewBandType} />
@@ -703,6 +704,8 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
   const apronNotes = addedApron && board?.id === addedApron.apron && sameApronDoc ? addedApron.notes : NO_NOTES;
   useEffect(() => { if (addedApron && apronNotes === NO_NOTES) setAddedApron(null); }, [addedApron, apronNotes]);
 
+  const boardId = board?.id;
+  const oneId = useMemo(() => (boardId === undefined ? [] : [boardId]), [boardId]);
   // This component remounts (`key={board.id}` below) on every selection
   // change, including a plain click in the parts list or viewport. Only
   // honor a focus request that addBoard() actually made — consuming it here
@@ -864,6 +867,9 @@ export function Properties({ library = [], onNewMaterial, onNewBandType, onNewHa
       <DovetailsPart board={board} />
       <MiterSlotsPart board={board} />
       <FaceSlotsPart board={board} />
+      {/* Biscuit again / Remove for ONE part (spec §6): only the Again / Remove row, while the part holds a slot of the kind. */}
+      <BiscuitMiters ids={oneId} />
+      <BiscuitJoints ids={oneId} />
       <MiterKeysPart board={board} />
       <StretcherReadout board={board} notes={addedNotes} />
       <ApronReadout board={board} notes={apronNotes} />

@@ -589,6 +589,10 @@ src/
 │   │                     size, else `#<size> biscuits` pack 100 through uniqueName), applyBiscuits (writePlanned plus the new type: one document, one
 │   │                     undo); biscuits.plan.test.ts, store.biscuits.test.ts. Its sentences are biscuitText.ts' (which also gives Spline, Key and Dowel
 │   │                     the miters their `already biscuited` refusal, checked before their slot test)
+│   │                     BISCUIT AGAIN / REMOVE (spec 2026-11-10, invs 68, 70): PlanScope, biscuitAgainPlan, buttAgainPlan (re-plan the biscuited joints on a trial
+│   │                     with their old slots removed; a skipped butt joint keeps its slots by a fixed point), removeBiscuitsPlan / applyRemoveBiscuits (the ONE remover,
+│   │                     partners taken whole, types kept), sharedOutsideSelection (C9); store biscuitMitersAgain / biscuitButtsAgain / removeBiscuits; the panels' buttons
+│   │                     read a selected part's slots (BiscuitMiters.tsx, BiscuitJoints.tsx); tests biscuits.again / biscuits.remove / store.biscuitAgain / panels/BiscuitAgain
 │   │                     BISCUIT THE JOINTS (butt biscuits §8, inv 70): ButtKind, FaceSide (Side & { plain, face, from, along }, R-P2), ButtJoint, ButtPlan;
 │   │                     buttJoints (faceContacts among the selection, classed by axisDimensions; the whole-end rule within TOUCH; THIN_PANEL on EITHER part of an edge ↔ face, BB-R25; a leaning
 │   │                     part refuses), worldFaceSlot0 (worldSlot0's face analogue: flag flips, station rounded in a's stored frame), buttBiscuitPlan (THE
@@ -598,6 +602,17 @@ src/
 │   │                     span between the stops (BB-R18), oneTargetPerGroup / outsideDefinition / linkSplit / writePlanned reused, the assertion against
 │   │                     biscuitJoints face pairs by id set, the marked types through uniqueName (BB-R14)), applyButtBiscuits (one document, one undo);
 │   │                     biscuits.butt.test.ts, store.buttBiscuits.test.ts
+│   │                     BISCUIT AGAIN'S SEAMS (fu 836/852, Task 1): PlanScope ({ only, sizeFor? } over the joint's two world ids in the finder's
+│   │                     order), the optional last argument of BOTH planners, applied right after the finder and BEFORE the "already" checks; sizeFor
+│   │                     wins over the typed Size (null falls back), the miter planner's kept corners must agree (BISCUIT_AGAIN_MIXED); no scope is byte
+│   │                     for byte as before. faceSlotsInContact (faceBlocked's first clause, the ONE "biscuited contact" test); sharedOutsideSelection
+│   │                     (a written world part's Shape users or storageKey copies not selected, by flatDocument names: C9); biscuits.restrict.test.ts
+│   │                     BISCUIT AGAIN (fu 836/852, Task 2): biscuitAgainPlan / buttAgainPlan (pure; the finder, the BISCUITED joints (a biscuit miter
+│   │                     slot at either end; faceSlotsInContact on either side), BISCUIT_AGAIN_NOTHING, the C9 refusal (biscuitAgainLinked), the trial
+│   │                     without the old slots (withoutSlots: the ONE writers per STORAGE GROUP, writePlanned), the planner restricted to them, sizeFor
+│   │                     ONLY on Auto (each joint's kept size, the LARGEST of its old slots, C1); butt: the FIXED POINT (a skipped joint's old slots
+│   │                     put back, re-planned until nothing more skips; BISCUIT_AGAIN_KEPT on each kept joint's reason); parts are full boards relative
+│   │                     to the ORIGINAL (asserted), so applyBiscuits / applyButtBiscuits write removal and plan in one document); biscuits.again.test.ts
 │   ├── biscuitFixtures.ts TEST-ONLY (never import it from a module): `biscuitFrame(size)`, the four-corner frame with a centred fault-free biscuit slot per end (hardware.biscuits.test.ts, MaterialsDialog.test.tsx).
 │   ├── biscuitModel.ts   THE biscuit size table (biscuits spec §1; imports only types, so miterSlots.ts and document.ts read it without a cycle): BISCUIT_SIZES (every valid size, largest first: `20 10 0 H9 FF`; schema 44) and AUTO_BISCUIT_SIZES (`20 10 0`: Auto's walk, never FF or H9),
 │   │                     BLADE_RADIUS (50 mm, inches; the arc-step constant only), biscuitSpec(size) (L, W, T, depth, the row's own blade radius `r` and kerf, and `long` = that blade's chord at that depth; inches; the three standard rows bit for bit as before), isBiscuitSlot (THE predicate:

@@ -155,4 +155,10 @@ or skips biscuited joints). Their result notes follow the main button's (`Biscui
 
 ## Amended (build)
 
-(Rulings from the build go here.)
+- **BA-R1.** The planners let `sizeFor` win over the typed `f.size`; Again passes `sizeFor` only on Auto, so a typed Size still wins. Cost: a future caller passing `sizeFor` with a typed size gets the scope's size, not the typed one.
+- **BA-R2.** `PlanScope` keys joints on the two WORLD part ids (sorted, `jointKey`), not on joint objects, because the fixed-point trial re-runs the finder and yields fresh objects. Cost: two joints between the same pair of parts cannot be told apart (the finder offers one per pair).
+- **BA-R3.** Remove refuses when two UNSELECTED partners share one Shape, even though both would be written consistently (spec §5.2 read literally). Cost: the user must select the Shape's users to remove.
+- **BA-R4.** The panels show the Again / Remove row for ONE selected part, or when the finder no longer finds a joint, whenever a selected part holds a slot of the kind (the final review's fix; spec §6 "a cheap read of the parts, not the finder"). Cost: Again can answer with its own refusal where the finder found nothing.
+- **BA-R5.** Copy drift: `Nothing to remove: none of these parts has biscuit slots.` (parts, not joints: Remove reads parts, with no finder).
+
+**APPROVED by the user 2026-11-10** ("Approved, run the browser check, then merge").

@@ -18,7 +18,7 @@ import { HOLE_EPS } from './holes';
 import { leans } from './lean';
 import { TOUCH } from './checkTolerances';
 import { worldParts } from './tree';
-import { biscuitLens, miterSlotsOf } from './miterSlots';
+import { biscuitLens, miterSlotsOf, withMiterSlots } from './miterSlots';
 import { miterKeysOf } from './miterKeys';
 import { hasEnteringBore, stockChecks } from './holeFaults';
 import { AUTO_BISCUIT_SIZES, BISCUIT_SIZES, biscuitSpec, isBiscuitSlot } from './biscuitModel';
@@ -32,8 +32,10 @@ import {
   BUTT_PICK_SMALL, buttLinkSplit, buttOutsideDefinition, buttPartTooThin, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
   BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
   biscuitCutInTheWay, biscuitDifferentWays, biscuitFault, biscuitLeaning, biscuitLinkedDisagree, biscuitLinkSplit, biscuitOffset,
-  biscuitOutsideDefinition, biscuitRatios, biscuitTooShort, biscuitTooSmall, biscuitTwoParts, biscuitTypeName,
+  biscuitOutsideDefinition, biscuitRatios, biscuitTooShort, biscuitTooSmall, biscuitTwoParts, biscuitTypeName, BISCUIT_AGAIN_MIXED,
+  BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, BISCUIT_REMOVE_NOTHING, biscuitAgainLinked,
 } from './biscuitText';
+import { storageKey } from './treeEdit';
 
 /*
  * Biscuit the miters (biscuits spec §8): the plan and its write. Pure and numbers-only (its sentences are `biscuitText.ts`'; no
@@ -50,6 +52,16 @@ export interface BiscuitFields { size: BiscuitSize | null; count: number | null 
  *  in each (`null` when Auto gave the corners different counts, KM-R8), the ONE `size` used, and the hardware type to append when
  *  none is marked with that size (C8; null when one is). */
 export interface BiscuitPlan { parts: Map<string, Board>; corners: number; perCorner: number | null; size: BiscuitSize; newType: HardwareType | null }
+
+/**
+ * A planner's restriction (Biscuit again spec §4 step 3, C7): applied right after the finder, BEFORE the "already" checks, so a
+ * joint `only` rejects is never looked at, and what the document rules receive is the restricted set. `sides` is the joint's two
+ * world part ids in the finder's side order (a miter corner's `sides[0..1].b.id`; a butt joint's `[a, b]`): two parts meet in at
+ * most one butt joint (whole stock boxes share at most one face) and an end in two corners refuses the miter finder. `sizeFor`
+ * is the joint's size, taking precedence over the typed Size; null falls back to `f.size` (Auto when that is null). The miter
+ * planner is one size per action: the kept corners' sizes must agree, else `BISCUIT_AGAIN_MIXED`. No scope: byte for byte as before.
+ */
+export interface PlanScope { only: (sides: readonly string[]) => boolean; sizeFor?: (sides: readonly string[]) => BiscuitSize | null }
 
 const EPS = 1e-9;
 const sub = (p: readonly number[], q: readonly number[]): V3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
@@ -191,12 +203,15 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize): Layout
  * 5. every planned slot confirmed by `miterSlotFaults` (`confirmSlots`), named by kind (`biscuitFault`);
  * 6–8. `finishSlotPlan`: one storage target per group, C14, the link post-condition, the `biscuitJoints` ASSERTION.
  * Then the hardware type: reused when one is marked with the size, else a new `#<size> biscuits` (pack 100, no price, marked).
+ * The optional `scope` (`PlanScope`, Biscuit again) restricts the corners planned to those it admits and may fix each one's size.
  */
-export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields): BiscuitPlan | string {
+export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields, scope?: PlanScope): BiscuitPlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= COUNT_MAX)) return BISCUIT_COUNT;
   const flat = flatDocument(doc);
-  const found = findCorners(flat, ids, WORDS);
-  if (typeof found === 'string') return found;
+  const all = findCorners(flat, ids, WORDS);
+  if (typeof all === 'string') return all;
+  const sidesOf = (c: FoundCorner) => c.sides.map((s) => s.b.id);
+  const found = scope ? all.filter((c) => scope.only(sidesOf(c))) : all;
   if (found.length === 0) return BISCUIT_NO_CORNER;
   for (const c of found) for (const s of c.sides) {
     const slots = miterSlotsOf(s.b).filter((x) => x.end === s.end);
@@ -206,11 +221,19 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
     if (hasEnteringBore(s.b, s.end)) return biscuitAlreadyDowelled(s.b.name, s.end);
   }
 
+  // The scope's per-corner size: every kept corner's must agree (one size per action, BI-R9; C6).
+  let typed = f.size;
+  if (scope?.sizeFor) {
+    const zs = new Set(found.map((c) => scope.sizeFor!(sidesOf(c)) ?? f.size));
+    if (zs.size > 1) return BISCUIT_AGAIN_MIXED;
+    typed = [...zs][0]!;
+  }
+
   // Step 4: the one size (largest first), every corner laid out with it.
   let size: BiscuitSize | null = null;
   let layouts: Layout[] = [];
   let why: string | null = null;
-  for (const z of f.size !== null ? [f.size] : AUTO_BISCUIT_SIZES) {
+  for (const z of typed !== null ? [typed] : AUTO_BISCUIT_SIZES) {
     const ls = found.map((c) => layoutOf(doc, c, z));
     const bad = ls.findIndex((l) => !('avail' in l));
     if (bad < 0) { size = z; layouts = ls; break; }
@@ -284,6 +307,8 @@ export interface ButtJoint { a: string; b: string; kind: ButtKind; sides: [FaceS
  *  skipped joint with its reason (display names); and the marked hardware types to append, one per size with none. */
 export interface ButtPlan {
   parts: Map<string, Board>; joints: number; sizes: BiscuitSize[]; skipped: { a: string; b: string; reason: string }[]; newTypes: HardwareType[];
+  /** Parallel to `skipped`: each skipped joint's two WORLD part ids (`ButtJoint.a`, `.b`), so Again matches a skip back by id, never by display name. */
+  skippedIds?: [string, string][];
 }
 
 /** The Count's cap and spacings (spec §8.2, C5), inches: end joints about 6" (150 mm), edge joints about 8" (200 mm). */
@@ -375,6 +400,22 @@ const rectAt = (s: FaceSide, d: number): Quad => ([[s.r[0], s.q[0]], [s.r[1], s.
   .map(([x, y]) => [0, 1, 2].map((i) => s.f.o[i]! + x * s.f.u[i]! + y * s.f.v[i]! + d * s.f.n[i]!) as V3) as Quad;
 
 /**
+ * The face slots of side `s`'s part (its WORLD board `s.b`, world form, ids as stored) whose mouth lies on this face inside the
+ * contact rectangle (spec §3: a positive overlap on both face axes): what makes the joint BISCUITED, read by `faceBlocked`'s first
+ * clause and by Biscuit again (its old slots on this side).
+ */
+export function faceSlotsInContact(s: FaceSide): BiscuitSlot[] {
+  const inRect = (lo: number, hi: number, r: readonly [number, number]) => Math.min(hi, r[1]) - Math.max(lo, r[0]) > EPS;
+  return biscuitSlotsOf(s.b).filter((x) => {
+    if (x.face !== s.face || x.from !== s.from) return false;
+    const m = faceSlotPrism(s.b, x).mouth;
+    const us = m.map((p) => dot(sub(p, s.f.o), s.f.u));
+    const vs = m.map((p) => dot(sub(p, s.f.o), s.f.v));
+    return inRect(Math.min(...us), Math.max(...us), s.r) && inRect(Math.min(...vs), Math.max(...vs), s.q);
+  });
+}
+
+/**
  * Why side `s`'s face cannot take a slot at the contact (spec §8.1, C8: every test reads the CONTACT RECTANGLE on the face, never
  * the whole face), or null. In order: a face slot whose mouth lies on this face inside the rectangle (`buttAlreadyBiscuited`);
  * an angle cut whose removed side holds a corner of the rectangle, or a curve or profile meeting the face's probe
@@ -385,14 +426,7 @@ const rectAt = (s: FaceSide, d: number): Quad => ([[s.r[0], s.q[0]], [s.r[1], s.
  */
 function faceBlocked(s: FaceSide, wall: number, bandTypes: SloydDocument['bandTypes']): string | null {
   const b = s.b;
-  const inRect = (lo: number, hi: number, r: readonly [number, number]) => Math.min(hi, r[1]) - Math.max(lo, r[0]) > EPS;
-  for (const x of biscuitSlotsOf(b)) {
-    if (x.face !== s.face || x.from !== s.from) continue;
-    const m = faceSlotPrism(b, x).mouth;
-    const us = m.map((p) => dot(sub(p, s.f.o), s.f.u));
-    const vs = m.map((p) => dot(sub(p, s.f.o), s.f.v));
-    if (inRect(Math.min(...us), Math.max(...us), s.r) && inRect(Math.min(...vs), Math.max(...vs), s.q)) return buttAlreadyBiscuited;
-  }
+  if (faceSlotsInContact(s).length > 0) return buttAlreadyBiscuited;
   const mouth = rectAt(s, 0);
   const floor = rectAt(s, wall);
   const probe = {} as Region;
@@ -510,27 +544,30 @@ function agreeFace(x: readonly BiscuitSlot[], y: readonly BiscuitSlot[]): boolea
  * Then the hardware: per size used (largest first), a type marked with it, else a new `#<size> biscuits` (pack 100, no price,
  * marked, `uniqueName`: BI-R12). A plan that biscuits nothing has no parts and no types.
  */
-export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields): ButtPlan | string {
+export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields, scope?: PlanScope): ButtPlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= BUTT_COUNT_MAX)) return BUTT_COUNT;
   const flat = flatDocument(doc);
-  const found = buttJoints(flat, ids);
-  if (typeof found === 'string') return found;
+  const all = buttJoints(flat, ids);
+  if (typeof all === 'string') return all;
+  const found = scope ? all.filter((j) => scope.only([j.a, j.b])) : all;
   if (found.length === 0) return BUTT_NO_JOINT;
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
   const roundTo = (x: number) => Math.round(x * rules.per) / rules.per;
 
   const skipped: ButtPlan['skipped'] = [];
+  const skippedIds: [string, string][] = [];
   const planned = new Map<string, { s: FaceSide; p: SideSlot; size: BiscuitSize; k: number; joint: number }[]>();
   const taken: ButtJoint[] = [];
   for (const j of found) {
     const [A, B] = j.sides;
-    const skip = (reason: string) => skipped.push({ a: A.b.name, b: B.b.name, reason });
+    const skip = (reason: string) => { skipped.push({ a: A.b.name, b: B.b.name, reason }); skippedIds.push([j.a, j.b]); };
     const blocked = faceBlocked(A, rules.wall, doc.bandTypes) ?? faceBlocked(B, rules.wall, doc.bandTypes);
     if (blocked) { skip(blocked); continue; }
     let chosen: { size: BiscuitSize; l: Extract<ButtLayout, { avail: number }>; N: number } | null = null;
     let why = '';
     let narrow = false;
-    for (const z of f.size !== null ? [f.size] : AUTO_BISCUIT_SIZES) {
+    const typed = scope?.sizeFor?.([j.a, j.b]) ?? f.size;
+    for (const z of typed !== null ? [typed] : AUTO_BISCUIT_SIZES) {
       const l = buttLayout(doc, j, z);
       if ('why' in l) { why = l.why; narrow = l.narrow === true; continue; }
       const long = biscuitSpec(z).long;
@@ -540,7 +577,7 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
       break;
     }
     // Auto's LAST reason too narrow (at #0): name the small blade's sizes (spec §5.3), by the layout's flag, never the text.
-    if (!chosen) { skip(f.size === null && narrow ? why + BUTT_PICK_SMALL : why); continue; }
+    if (!chosen) { skip(typed === null && narrow ? why + BUTT_PICK_SMALL : why); continue; }
     const { size, l, N } = chosen;
     const sp = biscuitSpec(size);
     const joint = taken.push(j) - 1;
@@ -578,9 +615,10 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     live.delete(bad.joint);
     const [A, B] = taken[bad.joint]!.sides;
     skipped.push({ a: A.b.name, b: B.b.name, reason: buttFaultReason(bad.name, bad.face, bad.from, bad.fault) });
+    skippedIds.push([taken[bad.joint]!.a, taken[bad.joint]!.b]);
   }
   const sizes = BISCUIT_SIZES.filter((z) => [...minted.values()].some((l) => l.some((e) => live.has(e.joint) && e.size === z)));
-  if (live.size === 0) return { parts: new Map(), joints: 0, sizes: [], skipped, newTypes: [] };
+  if (live.size === 0) return { parts: new Map(), joints: 0, sizes: [], skipped, newTypes: [], skippedIds };
   const kept = new Map([...minted].map(([id, l]) => [id, l.filter((e) => live.has(e.joint))] as const).filter(([, l]) => l.length > 0));
   const fresh = new Map([...kept].map(([id, l]) => [id, l.map((e) => e.x)]));
   const joints = taken.filter((_, k) => live.has(k));
@@ -623,7 +661,7 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     if (doc.hardwareTypes.some((t) => t.biscuit === z)) continue;
     newTypes.push({ id: nextId(), name: uniqueName(biscuitTypeName(z), [...doc.hardwareTypes, ...newTypes]), packSize: PACK, pricePerPack: null, biscuit: z });
   }
-  return { parts, joints: live.size, sizes, skipped, newTypes };
+  return { parts, joints: live.size, sizes, skipped, newTypes, skippedIds };
 }
 
 /** Write a butt plan (spec §8.3): the parts through `writePlanned` (`writeBackParts`, keepWorld, inv 46) and `newTypes` appended,
@@ -632,4 +670,214 @@ export function applyButtBiscuits(doc: SloydDocument, plan: ButtPlan): SloydDocu
   if (plan.parts.size === 0 && plan.newTypes.length === 0) return doc;
   const written = writePlanned(doc, plan.parts);
   return plan.newTypes.length === 0 ? written : { ...written, hardwareTypes: [...written.hardwareTypes, ...plan.newTypes] };
+}
+
+/**
+ * The shared-storage check (Biscuit again spec §4 "Shared storage", C9): a part's slot lists are SHARED by a Shape's users
+ * (inv 45) and stored once for every placement of a stored part (`storageKey`, inv 46), so writing world part `w` writes every
+ * world part sharing its storage. The first written id (in `written`'s order) with a sharer (in world order) not in `selected`,
+ * both by display name (`flatDocument`'s path names, inv 46), or null when every sharer is selected.
+ */
+export function sharedOutsideSelection(doc: SloydDocument, written: readonly string[], selected: readonly string[]): { part: string; other: string } | null {
+  const flat = flatDocument(doc);
+  const picked = new Set(selected);
+  const keyOf = new Map(flat.boards.map((b) => [b.id, storageKey(doc, b.id)]));
+  for (const id of written) {
+    const w = flat.boards.find((b) => b.id === id);
+    if (!w) continue;
+    const key = keyOf.get(id) ?? null;
+    const other = flat.boards.find((x) => x.id !== id && !picked.has(x.id)
+      && ((w.shape !== undefined && x.shape === w.shape) || (key !== null && keyOf.get(x.id) === key)));
+    if (other) return { part: w.name, other: other.name };
+  }
+  return null;
+}
+
+/*
+ * ---- Biscuit again (Biscuit again spec §4, fu 836 + 852): re-plan the selection's ALREADY-biscuited joints, replacing their
+ *      slots, over the SAME planners (C7): the finder, the biscuited joints (§3), a trial document without their old slots (the
+ *      ONE writers, `withMiterSlots` / `withBiscuitSlots`, through `writePlanned`), then the planner on the trial RESTRICTED to
+ *      them (`PlanScope`). Size Auto keeps each joint's size, the LARGEST of its old slots, never stepping down (C1); a typed Size
+ *      replaces it (so `sizeFor` is passed only on Auto: inside the planners it wins over `f.size`). Count is the fresh plan's
+ *      (Auto re-counts, C2). The plan's `parts` are full boards relative to the ORIGINAL document (every part the trial strips is
+ *      a planned part, asserted), so `applyBiscuits` / `applyButtBiscuits` write the removal and the plan in ONE document. ----
+ */
+
+/** The largest of `sizes` (`BISCUIT_SIZES` is largest first: #20, #10, #0, H9, FF). */
+const largestSize = (sizes: readonly BiscuitSize[]): BiscuitSize => BISCUIT_SIZES.find((z) => sizes.includes(z))!;
+/** A joint's key from its two world part ids, SORTED so it never depends on the finder's side order. */
+const jointKey = (sides: readonly string[]) => [...sides].sort().join('\u0000');
+
+/**
+ * `doc` with the slots `drop` names (world part id → slot ids, of one kind) taken off, through the kind's ONE writer and
+ * `writePlanned` (keepWorld, inv 46). The ids are decided per STORAGE GROUP (a Shape's users, inv 45; every placement of one stored
+ * part, `storageKey`): `writeBackParts` writes a target once, so every member written gets the SAME list, the group's union
+ * taken off (ids are per part, never global: two parts may hold the same slot id). Returns the trial and the stripped world parts.
+ */
+function withoutSlots(doc: SloydDocument, drop: ReadonlyMap<string, ReadonlySet<string>>, kind: 'miter' | 'face'): { trial: SloydDocument; parts: Map<string, Board> } {
+  const world = new Map(worldParts(doc).map((b) => [b.id, b]));
+  const groupOf = (id: string) => {
+    const w = world.get(id)!;
+    return w.shape !== undefined ? `shape:${w.shape}` : `part:${storageKey(doc, id) ?? id}`;
+  };
+  const byGroup = new Map<string, Set<string>>();
+  for (const [id, ss] of drop) {
+    const g = byGroup.get(groupOf(id)) ?? new Set<string>();
+    for (const x of ss) g.add(x);
+    byGroup.set(groupOf(id), g);
+  }
+  const parts = new Map<string, Board>();
+  for (const id of drop.keys()) {
+    const b = world.get(id)!;
+    const off = byGroup.get(groupOf(id))!;
+    parts.set(id, kind === 'miter'
+      ? withMiterSlots(b, miterSlotsOf(b).filter((x) => !off.has(x.id)))
+      : withBiscuitSlots(b, biscuitSlotsOf(b).filter((x) => !off.has(x.id))));
+  }
+  return { trial: writePlanned(doc, parts), parts };
+}
+
+/** Every part the trial stripped is written by the plan, or the planner throws (else the apply would leave the old slots on it). */
+function assertCovers(stripped: ReadonlyMap<string, Board>, planned: ReadonlyMap<string, Board>, who: string): void {
+  for (const id of stripped.keys()) if (!planned.has(id)) throw new Error(`${who}: ${id} lost its old slots but is not in the plan`);
+}
+
+/** The shared-storage refusal (spec §4, C9) over the parts Again would write, or null. */
+function linkedOutside(doc: SloydDocument, written: Iterable<string>, ids: readonly string[]): string | null {
+  const x = sharedOutsideSelection(doc, [...new Set(written)], ids);
+  return x ? biscuitAgainLinked(x.part, x.other) : null;
+}
+
+/**
+ * Biscuit the miters AGAIN (spec §4) among world parts `ids`: the plan, or the first refusal sentence (every refusal before any
+ * mutation). The corners (`findCorners`, biscuit words: a finder refusal refuses as today); the BISCUITED ones, where either
+ * side's end holds a biscuit miter slot (§3), else `BISCUIT_AGAIN_NOTHING`; the shared-storage refusal (C9); the trial without
+ * those ends' biscuit slots; `biscuitPlan` on it restricted to them, on Auto at each corner's kept size (the planner refuses
+ * differing kept sizes, `BISCUIT_AGAIN_MIXED`, C6, and an end that also carries a spline, key or bore, as today). Any planner
+ * refusal refuses the WHOLE action (the miter planner's rule).
+ */
+export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields): BiscuitPlan | string {
+  const all = findCorners(flatDocument(doc), ids, WORDS);
+  if (typeof all === 'string') return all;
+  const kept = new Map<string, BiscuitSize>();
+  const drop = new Map<string, Set<string>>();
+  const written: string[] = [];
+  for (const c of all) {
+    const old = c.sides.flatMap((s) => miterSlotsOf(s.b).filter((x) => x.end === s.end && isBiscuitSlot(x)).map((x) => ({ id: s.b.id, x })));
+    if (old.length === 0) continue;
+    kept.set(jointKey(c.sides.map((s) => s.b.id)), largestSize(old.map((o) => o.x.biscuit!)));
+    for (const { id, x } of old) drop.set(id, (drop.get(id) ?? new Set()).add(x.id));
+    written.push(...c.sides.map((s) => s.b.id));
+  }
+  if (kept.size === 0) return BISCUIT_AGAIN_NOTHING;
+  // C9 covers every biscuited corner's parts, a superset of those finally written, so every refusal stays before planning.
+  const linked = linkedOutside(doc, written, ids);
+  if (linked) return linked;
+  const { trial, parts: stripped } = withoutSlots(doc, drop, 'miter');
+  const plan = biscuitPlan(trial, ids, f, {
+    only: (s) => kept.has(jointKey(s)),
+    ...(f.size === null ? { sizeFor: (s: readonly string[]) => kept.get(jointKey(s)) ?? null } : {}),
+  });
+  if (typeof plan === 'string') return plan;
+  assertCovers(stripped, plan.parts, 'biscuitAgainPlan');
+  return plan;
+}
+
+/**
+ * Biscuit the joints AGAIN (spec §4) among world parts `ids`: the plan, or a whole-action refusal sentence (before any mutation).
+ * The joints (`buttJoints`: a leaning part refuses); the BISCUITED ones, by CONTACT (`faceSlotsInContact` on either side, §3:
+ * never the recogniser, since a resize may have broken the pairing), else `BISCUIT_AGAIN_NOTHING`; the shared-storage refusal
+ * (C9); then the FIXED POINT (step 5, C3): plan on the trial without the old slots of the joint set J, restricted to J (on Auto
+ * at each joint's kept size); a skipped set K gets its old slots back (rebuilt from the original without J − K's), leaves J, and
+ * the plan runs again, until nothing more is skipped (J only shrinks). So the new slots are confirmed WITH the kept old slots
+ * present, and the planner's one-target, link and ASSERTION checks see the final document. Each kept joint is named, its reason
+ * carrying `BISCUIT_AGAIN_KEPT`, in the finder's order.
+ */
+export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields): ButtPlan | string {
+  const all = buttJoints(flatDocument(doc), ids);
+  if (typeof all === 'string') return all;
+  type Job = { k: number; key: string; old: { id: string; slots: BiscuitSlot[] }[]; size: BiscuitSize };
+  const jobs: Job[] = [];
+  all.forEach((j, k) => {
+    const old = j.sides.map((s) => ({ id: s.b.id, slots: faceSlotsInContact(s) }));
+    const sizes = old.flatMap((o) => o.slots.map((x) => x.biscuit));
+    if (sizes.length === 0) return;
+    jobs.push({ k, key: jointKey([j.a, j.b]), old, size: largestSize(sizes) });
+  });
+  if (jobs.length === 0) return BISCUIT_AGAIN_NOTHING;
+  // C9 covers every biscuited joint's parts: a superset of those finally written (a kept joint drops out), so every refusal stays before planning.
+  const linked = linkedOutside(doc, jobs.flatMap((j) => j.old.map((o) => o.id)), ids);
+  if (linked) return linked;
+
+  const J = new Map(jobs.map((j) => [j.key, j]));
+  const kept: (ButtPlan['skipped'][number] & { k: number })[] = [];
+  const named = () => kept.sort((x, y) => x.k - y.k).map(({ k: _k, ...s }) => s);
+  for (;;) {
+    if (J.size === 0) return { parts: new Map(), joints: 0, sizes: [], skipped: named(), newTypes: [] };
+    const drop = new Map<string, Set<string>>();
+    for (const j of J.values()) for (const o of j.old) for (const x of o.slots) drop.set(o.id, (drop.get(o.id) ?? new Set()).add(x.id));
+    const { trial, parts: stripped } = withoutSlots(doc, drop, 'face');
+    const plan = buttBiscuitPlan(trial, ids, f, {
+      only: (s) => J.has(jointKey(s)),
+      ...(f.size === null ? { sizeFor: (s: readonly string[]) => J.get(jointKey(s))?.size ?? null } : {}),
+    });
+    if (typeof plan === 'string') return plan;
+    if (plan.skipped.length === 0) {
+      assertCovers(stripped, plan.parts, 'buttAgainPlan');
+      const { skippedIds: _ids, ...rest } = plan;
+      return { ...rest, skipped: named() };
+    }
+    for (const [i, s] of plan.skipped.entries()) {
+      const job = J.get(jointKey(plan.skippedIds![i]!));
+      if (!job) throw new Error(`buttAgainPlan: skipped ${s.a} – ${s.b} is not a joint being biscuited again`); // invariant: the scope admits only J
+      J.delete(job.key);
+      kept.push({ ...s, reason: s.reason + BISCUIT_AGAIN_KEPT, k: job.k });
+    }
+  }
+}
+
+/*
+ * ---- Remove biscuits (Biscuit again spec §5, C4, C5, C8): the selection's biscuit slots of ONE kind and each one's recognised
+ *      partner, with NO finder (a leaning part, a compound miter or an end in two corners would refuse it, and those slots would be
+ *      removable only one at a time). Marked hardware types are KEPT (BI-R17). ---- */
+
+/** What Remove biscuits writes: the stripped world parts, and how many slots came off (both sides of every joint). */
+export interface RemovePlan { parts: Map<string, Board>; slots: number }
+
+/**
+ * Remove biscuits among world parts `ids`, of `kind` (miter slots with `isBiscuitSlot`, or face slots): the plan, or the first
+ * refusal sentence (before any mutation). The slots: every one of the kind on a selected part; each one's partner from
+ * `biscuitJoints` wherever it is (a recognised joint is taken whole, C5); a spline slot, kerf or bore is never named. Nothing
+ * found: `BISCUIT_REMOVE_NOTHING`. The shared-storage refusal (C9) runs over every part written, partners included. The lists
+ * are written through the kind's ONE writer (`withoutSlots`: per storage group, so a Shape's users and every placement of a
+ * stored part stay in agreement).
+ */
+export function removeBiscuitsPlan(doc: SloydDocument, ids: readonly string[], kind: 'miter' | 'face'): RemovePlan | string {
+  const flat = flatDocument(doc);
+  const picked = new Set(ids);
+  const slotsOf = (b: Board): readonly { id: string }[] => (kind === 'miter' ? miterSlotsOf(b).filter(isBiscuitSlot) : biscuitSlotsOf(b));
+  const drop = new Map<string, Set<string>>();
+  const take = (part: string, slot: string) => drop.set(part, (drop.get(part) ?? new Set()).add(slot));
+  for (const b of flat.boards) if (picked.has(b.id)) for (const x of slotsOf(b)) take(b.id, x.id);
+  if (drop.size === 0) return BISCUIT_REMOVE_NOTHING;
+  for (const j of biscuitJoints(flat)) {
+    const a = flat.boards[j.a]!.id;
+    const b = flat.boards[j.b]!.id;
+    for (const p of j.pairs) {
+      if (p.kind !== kind) continue;
+      if (drop.get(a)?.has(p.sa)) take(b, p.sb);
+      if (drop.get(b)?.has(p.sb)) take(a, p.sa);
+    }
+  }
+  const linked = linkedOutside(doc, drop.keys(), ids);
+  if (linked) return linked;
+  const { parts } = withoutSlots(doc, drop, kind);
+  let slots = 0;
+  for (const s of drop.values()) slots += s.size;
+  return { parts, slots };
+}
+
+/** Write a Remove plan (spec §5): the stripped parts through `writePlanned` (keepWorld, inv 46), in ONE document (one `edit()`). */
+export function applyRemoveBiscuits(doc: SloydDocument, plan: RemovePlan): SloydDocument {
+  return plan.parts.size === 0 ? doc : writePlanned(doc, plan.parts);
 }

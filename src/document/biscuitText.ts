@@ -208,6 +208,18 @@ export function biscuitFault(name: string, end: CutFrom, f: MiterSlotFault): str
   }
 }
 
+/** Biscuit again's miter planner (Biscuit again spec §4 step 4, C6): a scope's kept corners whose sizes differ (copy draft). */
+export const BISCUIT_AGAIN_MIXED = 'These corners have different biscuit sizes — pick a Size to biscuit them again.';
+/** Biscuit again, both planners (spec §4 step 1): no selected joint holds biscuit slots (copy draft). */
+export const BISCUIT_AGAIN_NOTHING = 'Nothing to biscuit again: none of these joints has biscuit slots.';
+/** Biscuit again's butt planner (spec §4 step 5, C3): the tail on a skipped joint's reason; `buttSkipped` adds the full stop. */
+export const BISCUIT_AGAIN_KEPT = ' — its old biscuits are kept';
+/** Remove biscuits (spec §5 step 5): no selected part holds a biscuit slot of the panel's kind (copy draft). */
+export const BISCUIT_REMOVE_NOTHING = 'Nothing to remove: none of these parts has biscuit slots.';
+/** Biscuit again and Remove biscuits (spec §4 "Shared storage", C9): a written part's slot list is shared with an unselected
+ *  part (`sharedOutsideSelection`'s pair, display names; copy draft). */
+export const biscuitAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
+
 /** A corner across a definition's boundary (C14), a Shape whose corners disagree, and the link post-condition. */
 export const biscuitOutsideDefinition = (name: string, definition: string) =>
   `${name}'s partner is outside ${definition}, so ${definition}'s other copies would get a slot with no biscuit — biscuit the copies together or make this one unique.`;
@@ -383,3 +395,11 @@ export const faceSlotEndRefusal = (joint: 'dovetails' | 'box joints') => (b: Pic
  *  the slot first.` */
 export const faceSlotCutByJoint = (part: string, joint: 'dovetails' | 'box joints' | 'dowel bores', s: Pick<BiscuitSlot, 'face' | 'from'>) =>
   `The ${joint} would cut into ${part}'s biscuit slot in ${faceWords(s)} — move or remove the slot first.`;
+
+/** The panels' count beside Biscuit again / Remove biscuits (Biscuit again spec §6): `3 biscuit slots`, `1 biscuit slot`. */
+export const biscuitSlotsCount = (n: number) => `${n} biscuit slot${n === 1 ? '' : 's'}`;
+/** Remove biscuits' note (spec §6): `Removed 3 biscuit slots.` */
+export const biscuitsRemovedNote = (n: number) => `Removed ${biscuitSlotsCount(n)}.`;
+/** The two buttons (spec §6). */
+export const BISCUIT_AGAIN_BUTTON = 'Biscuit again';
+export const BISCUIT_REMOVE_BUTTON = 'Remove biscuits';

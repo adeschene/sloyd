@@ -35,7 +35,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Rollback:** no free target at schema 44; the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first. Below it, `ae82779b` and `5aec920d` are free of the 43 boundary; `e955dd19` (`index-Ce8Hk-5Q.js`, schema 42) refuses every project saved at 43.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-10):** face-frame biscuits (fu 848, SCHEMA 44) DEPLOYED as `366547dd`; owed: the FF lens size by eye (check 5) and the
-  copy review (fu 861). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+  copy review (fu 861). BISCUIT AGAIN and REMOVE BISCUITS (fu 836, 852) BUILT on branch `biscuit-again`, not merged (no schema change; browser check owed: `docs/browser-verification-biscuit-again.md`). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
 - **DEPLOYED (2026-11-10):** face-frame biscuits (fu 848: sizes FF and H9, SCHEMA 44) merged `14db11af`; Auto never picks them (C3), a picked one plans; browser check 12/12 PASS (`docs/browser-verification-face-frame-biscuits.md`); FF-R1–R4 approved by the user 2026-11-10. Deployed as `366547dd` (`index-BD020cfP.js`).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -135,8 +135,8 @@ or its role changes; where a file's own doc comment is its single source of trut
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
 | dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
 | miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
-| biscuits | `biscuitModel.ts` (the size table: per-size blade radius and kerf; `AUTO_BISCUIT_SIZES`; `isBiscuitSlot`), `splines.ts` `allowanceFor` (the stop allowance per size), `miterSlots.ts` `biscuitLens` / `slotVoid`; joint `splines.ts` `biscuitJoints`; planner `biscuits.ts`; text `biscuitText.ts`; count `hardware.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68) |
-| butt biscuits | `biscuitSlots.ts` (`stockFace`, `faceSlotPlace`, `faceSlotsAtEnd`), decider `biscuitSlotFaults.ts`; lens core `miterSlots.ts` `lensOn`; `meets` `miterSlotFaults.ts` `slotMeets`; joint `biscuitJoints`; planner `biscuits.ts` `buttBiscuitPlan`; `panels/BiscuitJoints.tsx` (inv 70) |
+| biscuits | `biscuitModel.ts` (the size table: per-size blade radius and kerf; `AUTO_BISCUIT_SIZES`; `isBiscuitSlot`), `splines.ts` `allowanceFor` (the stop allowance per size), `miterSlots.ts` `biscuitLens` / `slotVoid`; joint `splines.ts` `biscuitJoints`; planner `biscuits.ts`; text `biscuitText.ts`; count `hardware.ts`; again `biscuits.ts` `biscuitAgainPlan`; remove `removeBiscuitsPlan`; `panels/BiscuitMiters.tsx` (invs 55, 68) |
+| butt biscuits | `biscuitSlots.ts` (`stockFace`, `faceSlotPlace`, `faceSlotsAtEnd`), decider `biscuitSlotFaults.ts`; lens core `miterSlots.ts` `lensOn`; `meets` `miterSlotFaults.ts` `slotMeets`; joint `biscuitJoints`; planner `biscuits.ts` `buttBiscuitPlan`; again `buttAgainPlan`; remove `removeBiscuitsPlan`; `panels/BiscuitJoints.tsx` (inv 70) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
@@ -518,7 +518,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     `slotVoid` caps, the diagram). **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.** `size` adds the biscuit's fit and the minor arc; every judged vertex is a FLOOR vertex (R5). **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
     It pairs only with a slot of its own size; `splineJoints` never returns it, `biscuitJoints` is THE recogniser (holds toward the floor, inv 39 (d); inv 38). **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.**
     `biscuitPlan` (`biscuits.ts`) the ONE planner (the spline planner's steps factored): one size per action, the slide rounded from its edge, the count by the PLANNED
-    gap (BI-R9–R13); the marked type is made in the SAME `edit()` (inv 55); refusals both ways; weight unchanged. **FACE-FRAME SIZES (`'FF'`, `'H9'`, schema 44, fu 848):** the size table carries each size's own blade radius `r` and kerf (`biscuitSpec`); the three standard rows are bit for bit as before. **Auto walks `AUTO_BISCUIT_SIZES` (`#20, #10, #0`) and NEVER picks FF or H9; a picked one plans as a picked #0 does** (both panels list all five, `[...BISCUIT_SIZES].reverse()`). `allowanceFor(rules, size)` (`splines.ts`) is the ONE stop-allowance rule: `rules.small` (the wall; metric 1 mm) for FF and H9, `rules.allowance` for the rest. Words: `biscuitText.ts`. Full text: `docs/invariants.md`.
+    gap (BI-R9–R13); the marked type is made in the SAME `edit()` (inv 55); refusals both ways; weight unchanged. **FACE-FRAME SIZES (`'FF'`, `'H9'`, schema 44, fu 848):** the size table carries each size's own blade radius `r` and kerf (`biscuitSpec`); the three standard rows are bit for bit as before. **Auto walks `AUTO_BISCUIT_SIZES` (`#20, #10, #0`) and NEVER picks FF or H9; a picked one plans as a picked #0 does** (both panels list all five, `[...BISCUIT_SIZES].reverse()`). `allowanceFor(rules, size)` (`splines.ts`) is the ONE stop-allowance rule: `rules.small` (the wall; metric 1 mm) for FF and H9, `rules.allowance` for the rest. Words: `biscuitText.ts`. **Again and Remove (fu 836/852):** `biscuitAgainPlan` (miters) and `removeBiscuitsPlan(…, 'miter')` are the ONE homes of Biscuit again / Remove biscuits for miter biscuit slots; a slot list shared with an UNSELECTED world part refuses the whole action (C9). Full text: `docs/invariants.md`.
 
 69. **A miter key kerf is a STORED feature of a part's mitered end; `miterKeys.ts` its ONE home (`keyPrism` the ONE geometry
     reader), `miterKeyFaults` its ONE decider (CONSERVATIVE, plain containment, NO zero-skin rule), `keyedMiters.ts` `keyJoints`
@@ -538,14 +538,14 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     Biscuit the joints: whole-action refusals before `edit()`, every per-joint condition (a planned decider fault included) SKIPPED and named,
     ONE undo entry, the output ASSERTED. Dovetails and box joints refuse a slot ON the jointed end (`endRefusal`); `resizeEnd` rebases every other
     face slot (`rebaseBiscuitSlots`, fu 857); they and Dowel the miters (fu 858) confirm every face slot on the TRIAL parts
-    (`faceSlotJointRefusal`). Full text: `docs/invariants.md`.
+    (`faceSlotJointRefusal`). **Again and Remove:** `buttAgainPlan` and `removeBiscuitsPlan(…, 'face')`, the same C9 refusal. Full text: `docs/invariants.md`.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 14980 tests (2 todo) across 443 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15046 tests (2 todo) across 448 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
