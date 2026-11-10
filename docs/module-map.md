@@ -589,6 +589,10 @@ src/
 │   │                     size, else `#<size> biscuits` pack 100 through uniqueName), applyBiscuits (writePlanned plus the new type: one document, one
 │   │                     undo); biscuits.plan.test.ts, store.biscuits.test.ts. Its sentences are biscuitText.ts' (which also gives Spline, Key and Dowel
 │   │                     the miters their `already biscuited` refusal, checked before their slot test)
+│   │                     BISCUIT AGAIN / REMOVE (spec 2026-11-10, invs 68, 70): PlanScope, biscuitAgainPlan, buttAgainPlan (re-plan the biscuited joints on a trial
+│   │                     with their old slots removed; a skipped butt joint keeps its slots by a fixed point), removeBiscuitsPlan / applyRemoveBiscuits (the ONE remover,
+│   │                     partners taken whole, types kept), sharedOutsideSelection (C9); store biscuitMitersAgain / biscuitButtsAgain / removeBiscuits; the panels' buttons
+│   │                     read a selected part's slots (BiscuitMiters.tsx, BiscuitJoints.tsx); tests biscuits.again / biscuits.remove / store.biscuitAgain / panels/BiscuitAgain
 │   │                     BISCUIT THE JOINTS (butt biscuits §8, inv 70): ButtKind, FaceSide (Side & { plain, face, from, along }, R-P2), ButtJoint, ButtPlan;
 │   │                     buttJoints (faceContacts among the selection, classed by axisDimensions; the whole-end rule within TOUCH; THIN_PANEL on EITHER part of an edge ↔ face, BB-R25; a leaning
 │   │                     part refuses), worldFaceSlot0 (worldSlot0's face analogue: flag flips, station rounded in a's stored frame), buttBiscuitPlan (THE

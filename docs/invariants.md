@@ -3632,6 +3632,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - Residue and the next chunks (dowelled miters, biscuits, a glue clearance, re-plan, through into a profile): follow-ups 680
       (redefined), 769–800 (767 and 770 closed 2026-11-04). Keyed miters (fu 768) are inv 69.
 
+    - **Biscuit again and Remove biscuits (Biscuit again round, fu 836/852; spec `2026-11-10-sloyd-biscuit-again-design.md`, no schema change):**
+      `biscuits.ts` `biscuitAgainPlan` (miters) and `buttAgainPlan` (joints) are the ONE re-planners (the fresh planners over a trial document
+      with the old slots of the biscuited joints removed, restricted by `PlanScope`; Size Auto keeps each joint's size), and
+      `removeBiscuitsPlan` the ONE remover (the selected parts' biscuit slots of the panel's kind plus each one's partner from
+      `biscuitJoints`, written through the kind's ONE writer, the marked types KEPT). Store: `biscuitMitersAgain`, `biscuitButtsAgain`,
+      `removeBiscuits`, each decided before `edit()`, ONE `edit()`, `judgeHeld()` after, silent no-ops while exploded or gesturing.
+      **A slot list shared with a world part that is not selected refuses the whole action (C9, `sharedOutsideSelection`, `biscuitAgainLinked`).**
 69. **A miter key kerf is a STORED feature of a part's mitered end (schema 41: `Board.miterKeys?`); `miterKeys.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the corner's edge and the prism, `keyPrism` the ONE reader of a kerf's geometry),
     `miterKeyFaults.ts` `miterKeyFaults` its ONE fault decider (CONSERVATIVE, plain containment at `HOLE_EPS`, NO zero-skin rule),
@@ -3849,3 +3856,4 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       its store action has no `slotRefusal`), with `faceSlotCutByJoint(…, 'dowel bores', …)`; Spline, Key and Biscuit the miters see face
       slots through their deciders' `slotMeets` (pinned, `dowels.faceBiscuits.test.ts`). Weight unchanged; Generate never authors one and its schema is byte for byte the same (fu 322).
     - Residue: follow-ups 847–859 (847 the copy review; 857 and 858 closed 2026-11-09).
+    - **Biscuit again and Remove biscuits** (Biscuit again round): the face-slot kind of inv 68's clause above: `buttAgainPlan` re-plans the biscuited joints (a joint the re-plan skips keeps its old slots, by a fixed point; the note names it), `removeBiscuitsPlan(…, 'face')` removes a selected part's face slots and each one's partner; the same shared-storage refusal (C9); the panel `BiscuitJoints` shows both buttons only while a selected part holds a face slot.

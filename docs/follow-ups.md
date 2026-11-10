@@ -10000,6 +10000,7 @@ clearance that makes the slot wider than the spline.
 **771. Spline the miters again (spec §2, C5).** A resize or an angle edit keeps the slots' numbers and a caused fault is KEPT and noted; the
 action refuses an end that already has slots (`splineAlready`: remove its slots first). A re-plan over existing slots (Fit again's
 pattern, the stretcher and apron precedents) would replace them in one undo entry.
+Note (2026-11-10): the biscuit planners now take a `PlanScope` argument (`only`, `sizeFor`) for Biscuit again (fu 836); the same seam would serve an "again" here.
 **Status:** open (feature; ask first).
 
 **772. An across offset (spec §7.2, §10).** v1 centres each slot across the shared face's v (not a field). A case spline nearer the heel
@@ -10263,6 +10264,7 @@ kerf's void; the Plans sheet draws the kerf's lines with no fill.
 
 **806. Key the miters again (spec §2).** A resize or angle edit keeps the kerfs' numbers and a caused fault is KEPT and noted (a resized
 rail shows the kerf fault); a re-plan action would re-key the corner (fu 771's sibling).
+Note (2026-11-10): the biscuit planners' `PlanScope` argument (fu 836) is the seam an "again" here would reuse.
 **Status:** open (feature; ask first).
 
 **807. Joint callouts naming keys (spec §2).** The Plans key keys each kerf (`Miter key …`), but the joint callouts name no key joint
@@ -10331,6 +10333,7 @@ only, would allow it.
 
 **818. Dowel the miters again (spec §2, §10).** A corner that already has a slot, a kerf or an entering bore is refused (`already
 dowelled`, `already splined`, `already keyed`; the C8 rule both ways); re-planning or replacing is not built.
+Note (2026-11-10): the biscuit planners' `PlanScope` argument (fu 836) is the seam an "again" here would reuse.
 **Status:** open (feature-sized; ask first).
 
 **819. Per-dowel depths (spec §2, §10).** One depth per corner, the same in both parts and for every dowel (C5).
@@ -10440,7 +10443,7 @@ biscuit against the wood it replaces); hardware has no weight (fu 522). To land 
 **836. Biscuit the miters again (spec §2, §10).** An end that already has biscuit slots is refused (`already biscuited`); a re-plan after a
 resize would keep the size and replace the row. Spline and Key have the same follow-up (771, 806).
 Widened by fu 852 (Biscuit the joints again).
-**Status:** open (feature-sized; ask first).
+**Status:** closed — BUILT 2026-11-10 on branch `biscuit-again`, not merged: Biscuit again (Size Auto keeps each joint's size) and Remove biscuits in the Biscuit the miters panel (`biscuits.ts` `biscuitAgainPlan`, `removeBiscuitsPlan`; store `biscuitMitersAgain`, `removeBiscuits`; inv 68). The planners' `PlanScope` argument is the seam fu 771 and 806 would reuse.
 
 **837. Joint callouts naming biscuits (spec §2, §10).** The callouts' tags do not name a biscuit joint (as keys, fu 807).
 Widened by fu 853 (face biscuit joints).
@@ -10579,7 +10582,7 @@ skipped as `already biscuited`. Re-planning after a resize would keep the size a
 Widened by the final review (2026-11-06): **clear a joint's slots in one action.** Properties' `Biscuit slots` list removes one slot at
 a time, on one part. Clearing a joint means removing every slot on both parts, one by one. One action would remove a joint's slots on
 both parts in ONE undo entry, and the marked type would stay while any slot of its size is stored (BI-R17).
-**Status:** open (feature-sized; ask first).
+**Status:** closed — BUILT 2026-11-10 on branch `biscuit-again`, not merged: Biscuit again (`buttAgainPlan`, a skipped joint keeps its old slots) and Remove biscuits (`removeBiscuitsPlan`, both parts' slots, one undo entry, the type kept) in the Biscuit the joints panel; store `biscuitButtsAgain`, `removeBiscuits` (inv 70).
 
 **853. Joint callouts naming face biscuit joints (butt biscuits §2, §11; widens fu 837).** The callouts' tags name no biscuit joint
 of either kind.
