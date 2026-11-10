@@ -603,6 +603,12 @@ src/
 │   │                     wins over the typed Size (null falls back), the miter planner's kept corners must agree (BISCUIT_AGAIN_MIXED); no scope is byte
 │   │                     for byte as before. faceSlotsInContact (faceBlocked's first clause, the ONE "biscuited contact" test); sharedOutsideSelection
 │   │                     (a written world part's Shape users or storageKey copies not selected, by flatDocument names: C9); biscuits.restrict.test.ts
+│   │                     BISCUIT AGAIN (fu 836/852, Task 2): biscuitAgainPlan / buttAgainPlan (pure; the finder, the BISCUITED joints (a biscuit miter
+│   │                     slot at either end; faceSlotsInContact on either side), BISCUIT_AGAIN_NOTHING, the C9 refusal (biscuitAgainLinked), the trial
+│   │                     without the old slots (withoutSlots: the ONE writers per STORAGE GROUP, writePlanned), the planner restricted to them, sizeFor
+│   │                     ONLY on Auto (each joint's kept size, the LARGEST of its old slots, C1); butt: the FIXED POINT (a skipped joint's old slots
+│   │                     put back, re-planned until nothing more skips; BISCUIT_AGAIN_KEPT on each kept joint's reason); parts are full boards relative
+│   │                     to the ORIGINAL (asserted), so applyBiscuits / applyButtBiscuits write removal and plan in one document); biscuits.again.test.ts
 │   ├── biscuitFixtures.ts TEST-ONLY (never import it from a module): `biscuitFrame(size)`, the four-corner frame with a centred fault-free biscuit slot per end (hardware.biscuits.test.ts, MaterialsDialog.test.tsx).
 │   ├── biscuitModel.ts   THE biscuit size table (biscuits spec §1; imports only types, so miterSlots.ts and document.ts read it without a cycle): BISCUIT_SIZES (every valid size, largest first: `20 10 0 H9 FF`; schema 44) and AUTO_BISCUIT_SIZES (`20 10 0`: Auto's walk, never FF or H9),
 │   │                     BLADE_RADIUS (50 mm, inches; the arc-step constant only), biscuitSpec(size) (L, W, T, depth, the row's own blade radius `r` and kerf, and `long` = that blade's chord at that depth; inches; the three standard rows bit for bit as before), isBiscuitSlot (THE predicate:

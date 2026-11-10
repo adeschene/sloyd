@@ -210,6 +210,13 @@ export function biscuitFault(name: string, end: CutFrom, f: MiterSlotFault): str
 
 /** Biscuit again's miter planner (Biscuit again spec §4 step 4, C6): a scope's kept corners whose sizes differ (copy draft). */
 export const BISCUIT_AGAIN_MIXED = 'These corners have different biscuit sizes — pick a Size to biscuit them again.';
+/** Biscuit again, both planners (spec §4 step 1): no selected joint holds biscuit slots (copy draft). */
+export const BISCUIT_AGAIN_NOTHING = 'Nothing to biscuit again: none of these joints has biscuit slots.';
+/** Biscuit again's butt planner (spec §4 step 5, C3): the tail on a skipped joint's reason; `buttSkipped` adds the full stop. */
+export const BISCUIT_AGAIN_KEPT = ' — its old biscuits are kept';
+/** Biscuit again and Remove biscuits (spec §4 "Shared storage", C9): a written part's slot list is shared with an unselected
+ *  part (`sharedOutsideSelection`'s pair, display names; copy draft). */
+export const biscuitAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
 
 /** A corner across a definition's boundary (C14), a Shape whose corners disagree, and the link post-condition. */
 export const biscuitOutsideDefinition = (name: string, definition: string) =>
