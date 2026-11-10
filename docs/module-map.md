@@ -513,7 +513,7 @@ src/
 │   │                     slots and other kerfs; the prism's box against cut regions, joint zones, curves, profiles and bands), addedMiterKeyFaults (THE edit
 │   │                     rule: a fault kind the before-self lacked; the store's slotRefusal, gated on hasMiterKeys), miterKeyInStock (the drawing's clean
 │   │                     test); miterKeys.faults.test.ts
-│   ├── splines.ts        THE spline joint and Spline the miters (splined miters §6–§7, invs 38, 39 (d), 68), numbers only (no → units edge):
+│   ├── splines.ts        THE spline joint and Spline the miters (splined miters §6–§7, invs 38, 39 (d), 68), numbers only (no → units edge); `allowanceFor(rules, size)` THE stop allowance per size (the wall for FF and H9, fu 848) and `AutoRules.small`:
 │   │                     splineJoints (THE recogniser, WORLD: condition 0 both through or neither AND the same `biscuit` (biscuits §6: `splineJoints` = `slotJoints(doc, false)`, `biscuitJoints` = the biscuit pairs of the same matcher, `[]` at once with no biscuit slot; designCheck's `partners` takes both), fault-free, normals opposite to 1e-9, planes and mouth sets
 │   │                     within TOUCH both ways, first match, each slot once; `[]` slot-free), splineOf (THE derived spline: long × (depth a + depth b) × kerf,
 │   │                     `sa.material ?? part a's`, `through`; a THROUGH blank's long is the OWN-FRAME union `U + max(0,sa,sb) − min(0,sa,sb)` of the
@@ -599,8 +599,8 @@ src/
 │   │                     biscuitJoints face pairs by id set, the marked types through uniqueName (BB-R14)), applyButtBiscuits (one document, one undo);
 │   │                     biscuits.butt.test.ts, store.buttBiscuits.test.ts
 │   ├── biscuitFixtures.ts TEST-ONLY (never import it from a module): `biscuitFrame(size)`, the four-corner frame with a centred fault-free biscuit slot per end (hardware.biscuits.test.ts, MaterialsDialog.test.tsx).
-│   ├── biscuitModel.ts   THE biscuit size table (biscuits spec §1; imports only types, so miterSlots.ts and document.ts read it without a cycle): BISCUIT_SIZES (largest first),
-│   │                     BLADE_RADIUS (50 mm, inches), biscuitSpec(size) (L, W, T, depth, and `long` = the 100 mm blade's chord at that depth; inches), isBiscuitSlot (THE predicate:
+│   ├── biscuitModel.ts   THE biscuit size table (biscuits spec §1; imports only types, so miterSlots.ts and document.ts read it without a cycle): BISCUIT_SIZES (every valid size, largest first: `20 10 0 H9 FF`; schema 44) and AUTO_BISCUIT_SIZES (`20 10 0`: Auto's walk, never FF or H9),
+│   │                     BLADE_RADIUS (50 mm, inches; the arc-step constant only), biscuitSpec(size) (L, W, T, depth, the row's own blade radius `r` and kerf, and `long` = that blade's chord at that depth; inches; the three standard rows bit for bit as before), isBiscuitSlot (THE predicate:
 │   │                     `biscuit` present), biscuitArcRadius (derived, never stored); biscuitModel.test.ts
 │   ├── biscuitSlots.ts   THE face biscuit slot (butt biscuits, schema 43, inv 70; hole-like, NOT in the bodies), numbers only (no → units edge).
 │   │                     Imports only types, geometry.ts, miterSlots.ts (the lens core, SlotFace) and leaf helpers; never a *Faults module (BB-R1: the deciders
@@ -623,7 +623,7 @@ src/
 │   │                     before the kerfs), biscuitSlotInStock (the drawing's clean test), faceSlotJointRefusal(before, parts, bandTypes, nameOf, joint) (the
 │   │                     dovetail, box-joint and Dowel the miters planners' TRIAL-part check, BB-R24, fu 858: an added `meets` worded as the joint cutting the slot; reports the first
 │   │                     added fault in map order); biscuitSlotFaults.test.ts, store.biscuitSlots.test.ts
-│   ├── biscuitText.ts    THE biscuit words (inv 19; copy review fu 831 closed; takes the → units edge for a slot's place on its miter face, `biscuitPlace`, a face slot's centres, and the too narrow / too thin skips' lengths, fu 847 C): biscuitSlotNoun, BISCUIT_FAULT_PHRASE /
+│   ├── biscuitText.ts    THE biscuit words (inv 19; `biscuitSizeLabel` / `biscuitSizeWithArticle` the one size label, fu 848; the Auto too-narrow tail `BUTT_PICK_SMALL`; copy review fu 831 closed; takes the → units edge for a slot's place on its miter face, `biscuitPlace`, a face slot's centres, and the too narrow / too thin skips' lengths, fu 847 C): biscuitSlotNoun, BISCUIT_FAULT_PHRASE /
 │   │                     biscuitSlotFaultSentence (the edit refusal), biscuitSlotKeyText (the Plans key), biscuitSlotNote (the diagram's note and, via biscuitSlotRow, Properties' row: `#20 biscuit slot, its centre <along>[ and <across>], in the miter …`) / biscuitSlotCutLine (the cut list's line: a SLID group's `, centres <across>,`, nothing for a centred one), each from miterSlots.ts' biscuitPlace (fu 831),
 │   │                     slotKindWord (`splined` / `biscuited` / mixed, the joinery, Refine and Stretch words), BISCUIT_JOINTS_HOLDER / BISCUIT_TYPE_NOTE / biscuitTypeName (hardware),
 │   │                     the planner's refusals (biscuitLeaning … biscuitLinkSplit, biscuitCutInTheWay) and the both-ways pair (biscuitAlready, and the splineAlready… / keyAlready… /
@@ -1387,13 +1387,13 @@ src/
                      Count, Diameter, Depth (each blank for Auto, AutoField from SplineMiters); the store's `dowelMiters` refusal verbatim as the alert, the
                      success note `Dowelled N corners, M dowels each, <d> × <2·depth>`; any field change clears the notes); DowelMiters.test.tsx
                      BiscuitMiters (biscuits §8.1, invs 55, 68): BiscuitMiters (in the multi-selection panel below Dowel the miters, gated on two or more parts, inside its EditLock;
-                     renders nothing without a mitered corner; a `biscuitCorners` refusal shows its sentence with the button disabled): Size (Auto, #0, #10, #20; AutoField from
+                     renders nothing without a mitered corner; a `biscuitCorners` refusal shows its sentence with the button disabled): Size (Auto, FF, H9, #0, #10, #20; AutoField from
                      SplineMiters) and Count (blank for Auto, 1 to 8); the store's `biscuitMiters` refusal verbatim as the alert; success note `Biscuited N corners, M biscuits each`
                      (no `M` when Auto gave the corners different counts); any field change clears the notes; BiscuitMiters.test.tsx. Properties' Miter slots list shows a biscuit slot
                      as a read-only row with Remove (biscuitSlotRow).
                      BiscuitJoints.tsx (butt biscuits §8, inv 70): BiscuitJoints (in the multi-selection panel after BiscuitMiters, inside the
                      same EditLock; renders nothing when buttJoints finds no offered joint; a whole-action refusal shows its sentence with the
-                     button disabled): the count from the offered joints' kinds (buttJointsCount: `N joints`, `N joints: B butt, E edge` when mixed), Size (Auto, #0, #10, #20) and Count (blank for Auto, 1 to 24); the store's
+                     button disabled): the count from the offered joints' kinds (buttJointsCount: `N joints`, `N joints: B butt, E edge` when mixed), Size (Auto, FF, H9, #0, #10, #20) and Count (blank for Auto, 1 to 24); the store's
                      `biscuitButts` note (buttBiscuitedNote: `Biscuited N joints`, the sizes when Auto used more than one, then each skipped
                      joint named, a reason given twice or more as one sentence listing its joints); FaceSlotsPart (Properties' `Biscuit slots` list after the Miter slots list: one read-only row per face slot,
                      faceBiscuitNote over faceSlotPlace (BB-R20), with Remove: the store's `removeBiscuitSlot`, one undo entry);
