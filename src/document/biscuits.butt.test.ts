@@ -155,9 +155,9 @@ describe('the measured rows (spec §8.2; the plan\'s "Measured Auto values")', (
       const p = plan(doc);
       expect(p.joints).toBe(0);
       expect(p.parts.size).toBe(0);
-      expect(p.skipped).toEqual([{ a: 'Top rail', b: 'Left stile', reason: 'the joint is 2" long, and a #0 biscuit needs 2-7/16"' }]);
+      expect(p.skipped).toEqual([{ a: 'Top rail', b: 'Left stile', reason: 'the joint is 2" long, and a #0 biscuit needs 2-7/16" — pick FF or H9 in Size' }]);
       expect(applyButtBiscuits(doc, p)).toBe(doc);
-      expect(buttBiscuitedNote(p.joints, p.sizes, p.skipped)).toBe('Nothing biscuited. Skipped Top rail – Left stile: the joint is 2" long, and a #0 biscuit needs 2-7/16".');
+      expect(buttBiscuitedNote(p.joints, p.sizes, p.skipped)).toBe('Nothing biscuited. Skipped Top rail – Left stile: the joint is 2" long, and a #0 biscuit needs 2-7/16" — pick FF or H9 in Size.');
     });
     it('a typed #20 on the 2 1/2" rail: skipped and named', () => {
       const doc = pair(2.5);
@@ -169,7 +169,7 @@ describe('the measured rows (spec §8.2; the plan\'s "Measured Auto values")', (
     it('a typed #10 on a 2.6" rail: the run floored (2-9/16"), the need ceiled (2-5/8"); a 2.37" rail reads 2-5/16" against 2-7/16"', () => {
       expect(biscuitSpec('10').long + 2 / 8).toBeGreaterThan(2.6);
       expect(plan(pair(2.6), { size: '10', count: null }).skipped.map((x) => x.reason)).toEqual(['the joint is 2-9/16" long, and a #10 biscuit needs 2-5/8"']);
-      expect(plan(pair(2.37)).skipped.map((x) => x.reason)).toEqual(['the joint is 2-5/16" long, and a #0 biscuit needs 2-7/16"']);
+      expect(plan(pair(2.37)).skipped.map((x) => x.reason)).toEqual(['the joint is 2-5/16" long, and a #0 biscuit needs 2-7/16" — pick FF or H9 in Size']);
       expect(plan(pair(2.43)).joints).toBe(1);
     });
     it('metric: a 50 mm rail into a 38 mm stile: the joint is 50 mm long, and a #0 needs 61 mm (54.26 + 2 × 3, ceiled)', () => {
@@ -178,7 +178,7 @@ describe('the measured rows (spec §8.2; the plan\'s "Measured Auto values")', (
         createBoard({ id: 'S', name: 'Left stile', length: mm(760), width: mm(38), thickness: mm(18), posture: 'upright', position: [0, 0, 0] }),
         createBoard({ id: 'R', name: 'Top rail', length: mm(500), width: mm(50), thickness: mm(18), posture: 'on-edge', position: [mm(38), mm(760 - 50), 0] }),
       ], { units: { display: 'metric-mm', precision: 16 } });
-      expect(plan(doc).skipped.map((x) => x.reason)).toEqual(['the joint is 50 mm long, and a #0 biscuit needs 61 mm']);
+      expect(plan(doc).skipped.map((x) => x.reason)).toEqual(['the joint is 50 mm long, and a #0 biscuit needs 61 mm — pick FF or H9 in Size']);
     });
   });
 
@@ -262,7 +262,7 @@ describe('the measured rows (spec §8.2; the plan\'s "Measured Auto values")', (
     const doc = docOf([flatP('T', 'Top', 30 + T), { ...L, bands: [{ side: { across: 'width', from: 'max' }, type: 'e' }] }], { bandTypes: [edging] });
     const p = plan(doc);
     expect(p.joints).toBe(0);
-    expect(p.skipped.map((x) => x.reason)).toEqual(['the joint is 3" long, and a #0 biscuit needs 3-1/4"']);
+    expect(p.skipped.map((x) => x.reason)).toEqual(['the joint is 3" long, and a #0 biscuit needs 3-1/4" — pick FF or H9 in Size']);
   });
 
   it('a metric carcase (18 mm): #20, two each at 44 mm and 191 mm, stops 3 mm', () => {

@@ -283,6 +283,9 @@ export const buttSkipped = (a: string, b: string, reason: string) => `Skipped ${
  *  reads at or above its need, and the need is never understated. */
 export const buttTooNarrow = (size: BiscuitSize, run: number, need: number, units: Units) =>
   `the joint is ${formatLength(floorToTick(run, units), units)} long, and ${biscuitSizeWithArticle(size)} biscuit needs ${formatLength(ceilToTick(need, units), units)}`;
+/** On Auto only, appended to a joint's too-narrow reason at #0, Auto's last size (face-frame biscuits spec §5.3): where to go
+ *  next. Decided by the layout's `narrow` flag, never by the text. */
+export const BUTT_PICK_SMALL = ' — pick FF or H9 in Size';
 /** A part's extent along its slot's normal is less than the size's depth and a wall: `Divider is too thin for a #0 biscuit
  *  (needs 7/16")`, `need` the depth and a wall CEILED (the planner's grid, then the display tick). */
 export const buttPartTooThin = (name: string, size: BiscuitSize, need: number, units: Units) =>
