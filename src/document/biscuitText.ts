@@ -231,7 +231,7 @@ export const BISCUIT_FIELD_SIZE = 'Size';
 export const BISCUIT_FIELD_COUNT = 'Count';
 export const BISCUIT_SIZE_AUTO = 'Auto';
 /** The size select's labels, by size. */
-export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10': '#10', '20': '#20' };
+export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10': '#10', '20': '#20', H9: 'H9', FF: 'FF' };
 
 /** A biscuit slot's Properties row (spec §8.3; copy review fu 831 A–C): read-only, the diagram's note's words exactly
  *  (`biscuitSlotNote`: `#20 biscuit slot, its centre 1-13/16" from the long point, in the miter at the length min end`), then a

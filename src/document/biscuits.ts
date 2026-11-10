@@ -21,7 +21,7 @@ import { worldParts } from './tree';
 import { biscuitLens, miterSlotsOf } from './miterSlots';
 import { miterKeysOf } from './miterKeys';
 import { hasEnteringBore, stockChecks } from './holeFaults';
-import { BISCUIT_SIZES, biscuitSpec, isBiscuitSlot } from './biscuitModel';
+import { AUTO_BISCUIT_SIZES, BISCUIT_SIZES, biscuitSpec, isBiscuitSlot } from './biscuitModel';
 import { mirrorDim } from './frames';
 import { flatDocument, sideAt } from './tree';
 import { nextId } from './ids';
@@ -210,7 +210,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   let size: BiscuitSize | null = null;
   let layouts: Layout[] = [];
   let why: string | null = null;
-  for (const z of f.size !== null ? [f.size] : BISCUIT_SIZES) {
+  for (const z of f.size !== null ? [f.size] : AUTO_BISCUIT_SIZES) {
     const ls = found.map((c) => layoutOf(doc, c, z));
     const bad = ls.findIndex((l) => !('avail' in l));
     if (bad < 0) { size = z; layouts = ls; break; }
@@ -528,7 +528,7 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     if (blocked) { skip(blocked); continue; }
     let chosen: { size: BiscuitSize; l: Extract<ButtLayout, { avail: number }>; N: number } | null = null;
     let why = '';
-    for (const z of f.size !== null ? [f.size] : BISCUIT_SIZES) {
+    for (const z of f.size !== null ? [f.size] : AUTO_BISCUIT_SIZES) {
       const l = buttLayout(doc, j, z);
       if ('why' in l) { why = l.why; continue; }
       const long = biscuitSpec(z).long;

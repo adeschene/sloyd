@@ -360,7 +360,7 @@ export interface MiterSlot {
 }
 
 /** A biscuit's size number (biscuits spec §1, schema 42): #0, #10, #20. */
-export type BiscuitSize = '0' | '10' | '20';
+export type BiscuitSize = '0' | '10' | '20' | 'H9' | 'FF';
 
 /** A biscuit slot on one of a part's six stock faces (butt biscuits spec §3, schema 43): placed as a mortise is, its numbers as a
  *  stopped miter biscuit slot's. Hole-like (never in the bodies); its floor is the blade's minor circular arc. */

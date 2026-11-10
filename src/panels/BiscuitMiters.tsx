@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
 import { biscuitCorners } from '../document/biscuits';
-import { BISCUIT_SIZES } from '../document/biscuitModel';
+import { AUTO_BISCUIT_SIZES } from '../document/biscuitModel';
 import type { BiscuitSize } from '../document/types';
 import {
   BISCUIT_BUTTON, BISCUIT_COUNT, BISCUIT_FIELD_COUNT, BISCUIT_FIELD_SIZE, BISCUIT_HEADING, BISCUIT_SIZE_AUTO, BISCUIT_SIZE_LABEL, biscuitedNote,
@@ -47,7 +47,7 @@ export function BiscuitMiters({ ids }: { ids: string[] }) {
           <label htmlFor={sizeId}>{BISCUIT_FIELD_SIZE}</label>
           <select id={sizeId} className="input" value={size ?? ''} onChange={(e) => { setSize(e.target.value === '' ? null : (e.target.value as BiscuitSize)); clear(); }}>
             <option value="">{BISCUIT_SIZE_AUTO}</option>
-            {[...BISCUIT_SIZES].reverse().map((z) => <option key={z} value={z}>{BISCUIT_SIZE_LABEL[z]}</option>)}
+            {[...AUTO_BISCUIT_SIZES].reverse().map((z) => <option key={z} value={z}>{BISCUIT_SIZE_LABEL[z]}</option>)}
           </select>
         </div>
         <AutoField label={BISCUIT_FIELD_COUNT} value={count} show={String} parse={parseCount} error={BISCUIT_COUNT}

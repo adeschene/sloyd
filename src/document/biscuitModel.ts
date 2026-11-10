@@ -5,27 +5,35 @@ import type { BiscuitSize, MiterSlot } from './types';
  * so `miterSlots.ts` and `document.ts` can read it without a cycle. Millimetres are the source; every export is inches.
  */
 
-/** The sizes, largest first (Auto's order). */
-export const BISCUIT_SIZES: readonly BiscuitSize[] = ['20', '10', '0'];
+/** Every size a slot may name (the load gate's list): the three standard sizes largest first, then the face-frame sizes. */
+export const BISCUIT_SIZES: readonly BiscuitSize[] = ['20', '10', '0', 'H9', 'FF'];
 
-/** The joiner's 100 mm blade, as a radius in inches. */
+/** The sizes Auto may choose from: the standard three, largest first. H9 and FF are chosen by hand only. */
+export const AUTO_BISCUIT_SIZES: readonly BiscuitSize[] = ['20', '10', '0'];
+
+/**
+ * The 100 mm blade of the standard joiner, as a radius in inches. Used ONLY for `BISCUIT_ARC_STEP` (the arc sampling step in
+ * `miterSlots.ts`); every size's own floor radius is its row's `r` (`biscuitSpec`), so do not read this as a slot's radius.
+ */
 export const BLADE_RADIUS = 50 / 25.4;
 
 const MM = 25.4;
 
-// L x W x T of the biscuit and the joiner's depth setting (Lamello's sizes, Makita PJ7000's depths); the slot's chord at the face
-// is the chord of the 50 mm blade at that depth: 2 * sqrt(2 * 50 * d - d^2).
-const TABLE: Record<BiscuitSize, { L: number; W: number; T: number; depth: number }> = {
-  '0': { L: 47, W: 15, T: 4, depth: 8 },
-  '10': { L: 53, W: 19, T: 4, depth: 10 },
-  '20': { L: 56, W: 23, T: 4, depth: 12.3 },
+// L x W x T of the biscuit, the joiner's depth setting (Lamello's sizes, Makita PJ7000's depths), the cutter's radius `r` and
+// its kerf `k`; the slot's chord at the face is the chord of the `r` blade at that depth: 2 * sqrt(2 * r * d - d^2).
+const TABLE: Record<BiscuitSize, { L: number; W: number; T: number; depth: number; r: number; k: number }> = {
+  '0': { L: 47, W: 15, T: 4, depth: 8, r: 50, k: 4 },
+  '10': { L: 53, W: 19, T: 4, depth: 10, r: 50, k: 4 },
+  '20': { L: 56, W: 23, T: 4, depth: 12.3, r: 50, k: 4 },
+  H9: { L: 38, W: 12, T: 3, depth: 6.5, r: 39, k: 3 },
+  FF: { L: 30, W: 13, T: 4, depth: 6.75, r: 25.4, k: 4 },
 };
 
-/** One size's biscuit and slot numbers, inches: `long` is the slot's chord at the face, `short` its width (the cutter, 4 mm). */
+/** One size's biscuit and slot numbers, inches: `long` is the slot's chord at the face, `short` its width (the cutter's kerf). */
 export function biscuitSpec(size: BiscuitSize): { L: number; W: number; T: number; depth: number; long: number; short: number } {
   const t = TABLE[size];
-  const longMm = 2 * Math.sqrt(2 * 50 * t.depth - t.depth * t.depth);
-  return { L: t.L / MM, W: t.W / MM, T: t.T / MM, depth: t.depth / MM, long: longMm / MM, short: t.T / MM };
+  const longMm = 2 * Math.sqrt(2 * t.r * t.depth - t.depth * t.depth);
+  return { L: t.L / MM, W: t.W / MM, T: t.T / MM, depth: t.depth / MM, long: longMm / MM, short: t.k / MM };
 }
 
 /** The ONE biscuit predicate: `biscuit` is stored only on a biscuit slot, never `undefined`. */
