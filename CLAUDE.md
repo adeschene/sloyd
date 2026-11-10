@@ -34,10 +34,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Production: `9f20152f` (merge `44e11aba`), bundle `index-DuXjTVaW.js`, CSS `index-CHdJmVk3.css`, SCHEMA 43** (face slots through an end move fu 857 + Dowel the miters judging face slots fu 858; deployed 2026-11-10; detail: `docs/rounds.md`).
 - **Rollback:** to `ae82779b` (`index-CdrDseHq.js`) or `5aec920d` (`index-B1jFzz3W.js`) is free (no schema change); the nearest refusing boundary is `e955dd19` (`index-Ce8Hk-5Q.js`, schema 42) — it refuses every project saved at 43 (a 42 build would drop face slots silently); export first. Below it, `13a4f3fd` is free of the 42 boundary; `8cc50b87` (`index-BrRYIdwx.js`, schema 41) refuses every project saved at 42.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-10):** fu 857 (`resizeEnd` rebases face slots; the end rule narrowed to a slot ON the end) and fu 858 (Dowel the
-  miters judges face slots) MERGED `44e11aba`, DEPLOYED 2026-11-10 as `9f20152f` (`index-DuXjTVaW.js`; no schema change); browser check 5/5 PASS
-  (`docs/browser-verification-face-slot-rebase.md`). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
-- **BUILT, not merged (2026-11-10):** face-frame biscuits (fu 848: sizes FF and H9, schema 44) on branch `face-frame-biscuits`; Auto never picks them (C3), a picked one plans; browser check `docs/browser-verification-face-frame-biscuits.md` NOT RUN. A 43 build would drop every FF or H9 slot silently: the 44 build's projects need the bump's refusal.
+- **NEXT (2026-11-10):** deploying face-frame biscuits (merge `14db11af`, SCHEMA 44) awaits the user; then its copy review (fu 861),
+  the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **MERGED, not deployed (2026-11-10):** face-frame biscuits (fu 848: sizes FF and H9, SCHEMA 44) merged `14db11af`; Auto never picks them (C3), a picked one plans; browser check 12/12 PASS (`docs/browser-verification-face-frame-biscuits.md`); FF-R1–R4 approved by the user 2026-11-10. Deploying moves production to schema 44: rollback to `9f20152f` then refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -95,7 +94,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **44** (built on branch `face-frame-biscuits`, not merged; FF and H9 biscuit sizes: a 43 build's size gate would drop every slot naming one silently; production 43 = face biscuit slots, `biscuitSlots`: a 42 build would drop them silently; production 42 = biscuit slots and the hardware marker; 41 miter keys; each step: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **44** (merged `14db11af`, not deployed; FF and H9 biscuit sizes: a 43 build's size gate would drop every slot naming one silently; production 43 = face biscuit slots, `biscuitSlots`: a 42 build would drop them silently; production 42 = biscuit slots and the hardware marker; 41 miter keys; each step: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.
@@ -546,7 +545,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 14982 tests (2 todo) across 443 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 14980 tests (2 todo) across 443 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -555,7 +554,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–860). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–861). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

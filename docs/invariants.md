@@ -3609,7 +3609,6 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       is the ONE stop-allowance rule** read by both planners: `rules.small` (the wall, 1/16"; metric 1 mm, one grid step) for FF and H9, `rules.allowance`
       otherwise. On Auto, Biscuit the joints' `too narrow` skip adds ` — pick FF or H9 in Size`, decided by a flag on the layout result, never by
       text. Words: one size label (`biscuitSizeLabel`: `#0 #10 #20 FF H9`, no `#` on the two), `biscuitSizeWithArticle` (`an FF`).
-      Not deployed: built on branch `face-frame-biscuits`, not merged.
     - **`biscuits.ts` `biscuitPlan` is the ONE planner of Biscuit the miters** (spec §8; the spline planner's steps 1–3 and 5–8 FACTORED, never
       copied: `findCorners`, `confirmSlots`, `finishSlotPlan`; every refusal before `edit()`, ONE undo entry, the output ASSERTED against
       `biscuitJoints`, one pair per slot). Closed-form numbers, never a search over the decider: ONE size per action, the largest of #20, #10, #0

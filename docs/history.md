@@ -8299,3 +8299,17 @@ records. Inv 67 is new.
   into …". Spline, Key and Biscuit the miters already refused; pinned. The other bore planners refuse via `slotRefusal` (fu 859).
 - Browser check 5/5 PASS in the user's Chrome (2026-11-10). Deployed 2026-11-10 as `9f20152f` (`index-DuXjTVaW.js`): bundle hash matched
   `dist/` in-network and at the edge, the old bundle 404s in-network, CSP at the edge.
+
+
+## Face-frame biscuits (fu 848, fu 834's half; 2026-11-10, branch `face-frame-biscuits`, SCHEMA 44, merged `14db11af`)
+
+- The user skipped the brainstorming questions; every call is in the spec's §9 (C1–C9). Researched first: FF is Porter-Cable's (about
+  30 × 13 mm, the 557's 2" blade), H9 Lamello's (38 × 12 × 3 mm, a 78 mm, 3 mm-kerf cutter); neither maker publishes a depth (C2: H9
+  6.5 mm, FF 6.75 mm, FF set so it fits the 1 1/2" rail Porter-Cable sells it for).
+- The measurement that shaped it: with the planners' 1/8" stop allowance FF needs 1.61" and misses a 1 1/2" rail, so the small sizes'
+  allowance is the wall (1/16"; 1 mm metric, C8, found by the builder check: the 2 mm metric wall missed by 0.4 mm). Auto stays on
+  #20/#10/#0 (C3: a different joiner); its too-narrow skip in Biscuit the joints names FF and H9.
+- Subagent-driven, 4 tasks, each reviewed clean; rulings FF-R1–R4 (version pins; Auto loops moved early; the Size menus hidden by Task 1
+  and restored by Task 4; the tail on six existing expectations). The final review's one real finding: the versioning row named the
+  wrong rollback boundary (`ae82779b`; it is production `9f20152f`). Browser check 12/12 PASS in the user's Chrome; check 9 found the
+  miter note names no size (fu 861, with the tail's wording). The user approved FF-R1–R4 and the merge. Not deployed.
