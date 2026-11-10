@@ -419,7 +419,8 @@ type ButtLayout = { y0: [number, number]; stops: [number, number]; avail: number
  * (C4: no slide, no rounding); the Auto stops at each run end (`cutStops` over the stock's rectangular cuts and the BAND strips,
  * C9, then `autoStopNeed` over the JUDGED lens, plus the allowance, rounded UP); a region no stop clears is `buttInTheWay`; the
  * run left must hold `long` once (else `buttTooNarrow`, copy review fu 847 C: the run FLOORED to the grid, the need `long` plus
- * the two stops USED, raised ones included, rounded UP, so the printed need is never below the real one).
+ * the two stops USED, raised ones included, rounded UP, so the printed need is never below the real one). `narrow` is set only on
+ * that too-narrow return; the Auto loop reads it (never the text) for the ` — pick FF or H9 in Size` tail.
  */
 function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize): ButtLayout {
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
