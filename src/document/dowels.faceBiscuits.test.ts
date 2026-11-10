@@ -43,7 +43,12 @@ describe('Dowel the miters judges existing face slots (fu 858)', () => {
   });
 
   it('a planned bore that meets the slot refuses, in the planner\'s words', () => {
-    expect(dowelPlan(docWith(slot()), IDS, AUTO)).toBe(faceSlotCutByJoint('Top', 'dowels', slot()));
+    expect(dowelPlan(docWith(slot()), IDS, AUTO)).toBe(faceSlotCutByJoint('Top', 'dowel bores', slot()));
+  });
+
+  it('the words (the user, 2026-11-10: "dowel bores")', () => {
+    expect(faceSlotCutByJoint('Top', 'dowel bores', slot()))
+      .toBe("The dowel bores would cut into Top's biscuit slot in the thickness min face — move or remove the slot first.");
   });
 
   it('a slot clear of every bore (3" further along) is planned round, and kept', () => {
@@ -61,7 +66,7 @@ describe('through the store: nothing written, no undo entry (fu 858)', () => {
   });
   it('refused with the sentence; the document the SAME object', () => {
     const before = s().doc;
-    expect(s().dowelMiters(IDS, AUTO)).toBe(faceSlotCutByJoint('Top', 'dowels', slot()));
+    expect(s().dowelMiters(IDS, AUTO)).toBe(faceSlotCutByJoint('Top', 'dowel bores', slot()));
     expect(s().doc).toBe(before);
     expect(s().past.length).toBe(0);
     expect(worldParts(s().doc).find((b) => b.id === 'T')!.holes).toEqual([]);

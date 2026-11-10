@@ -10665,7 +10665,7 @@ dowel bore through an existing face slot. The planner refuses nothing of its own
 **Status:** CLOSED 2026-11-09 (branch `face-slot-rebase`, no schema change; not deployed). Verified first: the store's
 `dowelMiters` runs NO `slotRefusal`, so there was no backstop at all — a bore through a clean face slot was written (the
 "(unverified)" above was wrong). `dowelPlan` now confirms every face slot on its trial parts after `holeFaults`
-(`faceSlotJointRefusal(…, 'dowels')`: `The dowels would cut into Top's biscuit slot in the thickness min face — move or remove the
+(`faceSlotJointRefusal(…, 'dowel bores')`: `The dowel bores would cut into Top's biscuit slot in the thickness min face — move or remove the
 slot first.`). Spline (stopped and through), Key and Biscuit the miters already refuse through `slotMeets`, in their own `meets`
 words; pinned in `dowels.faceBiscuits.test.ts` (mutated: dropping face slots from `slotMeets` turns all four red).
 

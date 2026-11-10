@@ -3836,6 +3836,6 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       a jointed end is rebased, one the joint would cut is refused by the trial check (`meets`), and one a trim cuts off (a half-blind
       lap) by its `size` fault; `growForTenon` refuses a shrink leaving one unstorable (`storableBiscuitSlot`, the loader's `station`,
       `inset` ≥ 0). **Dowel the miters confirms every face slot on its trial parts too** (fu 858: `holeFaults` sees no face slot and
-      its store action has no `slotRefusal`), with `faceSlotCutByJoint(…, 'dowels', …)`; Spline, Key and Biscuit the miters see face
+      its store action has no `slotRefusal`), with `faceSlotCutByJoint(…, 'dowel bores', …)`; Spline, Key and Biscuit the miters see face
       slots through their deciders' `slotMeets` (pinned, `dowels.faceBiscuits.test.ts`). Weight unchanged; Generate never authors one and its schema is byte for byte the same (fu 322).
     - Residue: follow-ups 847–859 (847 the copy review; 857 and 858 closed 2026-11-09).

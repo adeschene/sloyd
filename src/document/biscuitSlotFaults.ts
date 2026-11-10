@@ -94,7 +94,7 @@ export function biscuitSlotInStock(b: Board, s: BiscuitSlot, bandTypes?: readonl
  * face-slot-free plan is judged by nothing new. `nameOf` gives a world part's display name by id.
  */
 export function faceSlotJointRefusal(before: ReadonlyMap<string, Board>, parts: ReadonlyMap<string, Board>, bandTypes: readonly BandType[],
-  nameOf: (id: string) => string, joint: 'dovetails' | 'box joints' | 'dowels'): string | null {
+  nameOf: (id: string) => string, joint: 'dovetails' | 'box joints' | 'dowel bores'): string | null {
   for (const [id, after] of parts) {
     if (!hasBiscuitSlots(after)) continue;
     const hit = addedBiscuitSlotFaults(before.get(id)!, after, bandTypes);

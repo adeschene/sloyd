@@ -502,7 +502,7 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
   }
   // Fu 858: `holeFaults` sees no face biscuit slot, so every face slot is confirmed on the trial parts too (the corner planners'
   // check, BB-R24: an ADDED fault refuses, a `meets` in the planner's words). Gated on face slots (G5).
-  const faceSlotHit = faceSlotJointRefusal(byId, parts, doc.bandTypes, nameOf, 'dowels');
+  const faceSlotHit = faceSlotJointRefusal(byId, parts, doc.bandTypes, nameOf, 'dowel bores');
   if (faceSlotHit) return faceSlotHit;
 
   // One storage target per group; the members' rows are then the representative's (its ids too): rename the planned pairs.
