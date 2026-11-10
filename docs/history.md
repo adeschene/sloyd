@@ -8297,4 +8297,5 @@ records. Inv 67 is new.
 - 858: verified first that the store's Dowel the miters ran no `slotRefusal`, so a bore through a clean face slot was WRITTEN (the
   follow-up had assumed a backstop). `dowelPlan` now runs `faceSlotJointRefusal`; the user chose the words "The dowel bores would cut
   into …". Spline, Key and Biscuit the miters already refused; pinned. The other bore planners refuse via `slotRefusal` (fu 859).
-- Browser check 5/5 PASS in the user's Chrome (2026-11-10). Not deployed.
+- Browser check 5/5 PASS in the user's Chrome (2026-11-10). Deployed 2026-11-10 as `9f20152f` (`index-DuXjTVaW.js`): bundle hash matched
+  `dist/` in-network and at the edge, the old bundle 404s in-network, CSP at the edge.

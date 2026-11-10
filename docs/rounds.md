@@ -12,7 +12,8 @@ Newest first; update with every deploy (CLAUDE.md keeps only the nearest refusin
 
 | Roll back to | Bundle | Schema | Cost |
 |---|---|---|---|
-| `ae82779b` (copy review fu 847, merge `bebb862b`; DEPLOYED 2026-11-06) | `index-CdrDseHq.js` (CSS `index-CHdJmVk3.css`) | 43 | current; rollback to `5aec920d` free |
+| `9f20152f` (fu 857, 858, merge `44e11aba`; DEPLOYED 2026-11-10) | `index-DuXjTVaW.js` (CSS `index-CHdJmVk3.css`) | 43 | current; rollback to `ae82779b` free |
+| `ae82779b` (copy review fu 847, merge `bebb862b`; DEPLOYED 2026-11-06) | `index-CdrDseHq.js` (CSS `index-CHdJmVk3.css`) | 43 | rollback to `5aec920d` free |
 | `5aec920d` (butt biscuits fu 832, merge `8aa7f2b8`; DEPLOYED 2026-11-06) | `index-B1jFzz3W.js` (CSS `index-CHdJmVk3.css`) | 43 | was current; rollback to `e955dd19` refuses projects saved at 43 (a part's `biscuitSlots`) — export first; a 42 build would drop the face slots silently and the next autosave erase them (spec §4) |
 | `e955dd19` (copy review fu 831, merge of `copy-review-831`; DEPLOYED 2026-11-05) | `index-Ce8Hk-5Q.js` (CSS `index-CHdJmVk3.css`) | 42 | was current; rollback to `13a4f3fd` free; to `8cc50b87` REFUSES every project saved at 42 |
 | `13a4f3fd` (biscuits fu 769, merge of `biscuits`; DEPLOYED 2026-11-05) | `index-DCBDQ72R.js` (CSS `index-CHdJmVk3.css`) | 42 | free (the fu 831 wording reverts to the drafts); rollback to `8cc50b87` REFUSES every project saved at 42 (a slot's or a hardware type's `biscuit`) — export first; a 41 build would read biscuit slots as phantom splines (spec §4) |

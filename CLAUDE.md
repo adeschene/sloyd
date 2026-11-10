@@ -31,11 +31,11 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `ae82779b` (merge `bebb862b`), bundle `index-CdrDseHq.js`, CSS `index-CHdJmVk3.css`, SCHEMA 43** (butt, edge and T biscuits fu 832 + copy review fu 847; deployed 2026-11-06; detail: `docs/rounds.md`).
-- **Rollback:** to `5aec920d` (`index-B1jFzz3W.js`) is free (no schema change); the nearest refusing boundary is `e955dd19` (`index-Ce8Hk-5Q.js`, schema 42) — it refuses every project saved at 43 (a 42 build would drop face slots silently); export first. Below it, `13a4f3fd` is free of the 42 boundary; `8cc50b87` (`index-BrRYIdwx.js`, schema 41) refuses every project saved at 42.
+- **Production: `9f20152f` (merge `44e11aba`), bundle `index-DuXjTVaW.js`, CSS `index-CHdJmVk3.css`, SCHEMA 43** (face slots through an end move fu 857 + Dowel the miters judging face slots fu 858; deployed 2026-11-10; detail: `docs/rounds.md`).
+- **Rollback:** to `ae82779b` (`index-CdrDseHq.js`) or `5aec920d` (`index-B1jFzz3W.js`) is free (no schema change); the nearest refusing boundary is `e955dd19` (`index-Ce8Hk-5Q.js`, schema 42) — it refuses every project saved at 43 (a 42 build would drop face slots silently); export first. Below it, `13a4f3fd` is free of the 42 boundary; `8cc50b87` (`index-BrRYIdwx.js`, schema 41) refuses every project saved at 42.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-10):** fu 857 (`resizeEnd` rebases face slots; the end rule narrowed to a slot ON the end) and fu 858 (Dowel the
-  miters judges face slots) MERGED `44e11aba`, NOT deployed (no schema change: deploy and rollback free); browser check 5/5 PASS
+  miters judges face slots) MERGED `44e11aba`, DEPLOYED 2026-11-10 as `9f20152f` (`index-DuXjTVaW.js`; no schema change); browser check 5/5 PASS
   (`docs/browser-verification-face-slot-rebase.md`). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
