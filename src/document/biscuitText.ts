@@ -208,6 +208,9 @@ export function biscuitFault(name: string, end: CutFrom, f: MiterSlotFault): str
   }
 }
 
+/** Biscuit again's miter planner (Biscuit again spec §4 step 4, C6): a scope's kept corners whose sizes differ (copy draft). */
+export const BISCUIT_AGAIN_MIXED = 'These corners have different biscuit sizes — pick a Size to biscuit them again.';
+
 /** A corner across a definition's boundary (C14), a Shape whose corners disagree, and the link post-condition. */
 export const biscuitOutsideDefinition = (name: string, definition: string) =>
   `${name}'s partner is outside ${definition}, so ${definition}'s other copies would get a slot with no biscuit — biscuit the copies together or make this one unique.`;

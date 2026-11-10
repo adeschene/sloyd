@@ -598,6 +598,11 @@ src/
 │   │                     span between the stops (BB-R18), oneTargetPerGroup / outsideDefinition / linkSplit / writePlanned reused, the assertion against
 │   │                     biscuitJoints face pairs by id set, the marked types through uniqueName (BB-R14)), applyButtBiscuits (one document, one undo);
 │   │                     biscuits.butt.test.ts, store.buttBiscuits.test.ts
+│   │                     BISCUIT AGAIN'S SEAMS (fu 836/852, Task 1): PlanScope ({ only, sizeFor? } over the joint's two world ids in the finder's
+│   │                     order), the optional last argument of BOTH planners, applied right after the finder and BEFORE the "already" checks; sizeFor
+│   │                     wins over the typed Size (null falls back), the miter planner's kept corners must agree (BISCUIT_AGAIN_MIXED); no scope is byte
+│   │                     for byte as before. faceSlotsInContact (faceBlocked's first clause, the ONE "biscuited contact" test); sharedOutsideSelection
+│   │                     (a written world part's Shape users or storageKey copies not selected, by flatDocument names: C9); biscuits.restrict.test.ts
 │   ├── biscuitFixtures.ts TEST-ONLY (never import it from a module): `biscuitFrame(size)`, the four-corner frame with a centred fault-free biscuit slot per end (hardware.biscuits.test.ts, MaterialsDialog.test.tsx).
 │   ├── biscuitModel.ts   THE biscuit size table (biscuits spec §1; imports only types, so miterSlots.ts and document.ts read it without a cycle): BISCUIT_SIZES (every valid size, largest first: `20 10 0 H9 FF`; schema 44) and AUTO_BISCUIT_SIZES (`20 10 0`: Auto's walk, never FF or H9),
 │   │                     BLADE_RADIUS (50 mm, inches; the arc-step constant only), biscuitSpec(size) (L, W, T, depth, the row's own blade radius `r` and kerf, and `long` = that blade's chord at that depth; inches; the three standard rows bit for bit as before), isBiscuitSlot (THE predicate:
