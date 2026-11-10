@@ -161,4 +161,4 @@ or skips biscuited joints). Their result notes follow the main button's (`Biscui
 - **BA-R4.** The panels show the Again / Remove row for ONE selected part, or when the finder no longer finds a joint, whenever a selected part holds a slot of the kind (the final review's fix; spec §6 "a cheap read of the parts, not the finder"). Cost: Again can answer with its own refusal where the finder found nothing.
 - **BA-R5.** Copy drift: `Nothing to remove: none of these parts has biscuit slots.` (parts, not joints: Remove reads parts, with no finder).
 
-Awaiting the user's approval.
+**APPROVED by the user 2026-11-10** ("Approved, run the browser check, then merge").
