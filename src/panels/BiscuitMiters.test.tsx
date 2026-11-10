@@ -23,11 +23,11 @@ const realBiscuit = s().biscuitMiters;
 afterEach(() => { act(() => { s().setExplode(0); useStore.setState({ biscuitMiters: realBiscuit }); }); });
 
 describe('the Biscuit the miters section', () => {
-  it('four frame parts: 4 mitered corners, Size select (Auto, #0, #10, #20), Count Auto, an enabled button', () => {
+  it('four frame parts: 4 mitered corners, Size select (Auto, FF, H9, #0, #10, #20), Count Auto, an enabled button', () => {
     open(frame(), FRAME);
     expect(screen.getByRole('heading', { name: 'Biscuit the miters' })).toBeTruthy();
     const sel = screen.getByLabelText('Size') as HTMLSelectElement;
-    expect(Array.from(sel.options).map((o) => o.text)).toEqual(['Auto', '#0', '#10', '#20']);
+    expect(Array.from(sel.options).map((o) => o.text)).toEqual(['Auto', 'FF', 'H9', '#0', '#10', '#20']);
     expect((screen.getAllByLabelText('Count').at(-1) as HTMLInputElement).placeholder).toBe('Auto');
     expect(button().disabled).toBe(false);
   });

@@ -3,7 +3,7 @@ import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument } from '../document/tree';
 import { buttJoints, type ButtJoint } from '../document/biscuits';
-import { AUTO_BISCUIT_SIZES } from '../document/biscuitModel';
+import { BISCUIT_SIZES } from '../document/biscuitModel';
 import { biscuitSlotsOf, faceSlotPlace } from '../document/biscuitSlots';
 import { biscuitSlotFaults } from '../document/biscuitSlotFaults';
 import type { BiscuitSize } from '../document/types';
@@ -52,7 +52,7 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
           <label htmlFor={sizeId}>{BISCUIT_FIELD_SIZE}</label>
           <select id={sizeId} className="input" value={size ?? ''} onChange={(e) => { setSize(e.target.value === '' ? null : (e.target.value as BiscuitSize)); clear(); }}>
             <option value="">{BISCUIT_SIZE_AUTO}</option>
-            {[...AUTO_BISCUIT_SIZES].reverse().map((z) => <option key={z} value={z}>{BISCUIT_SIZE_LABEL[z]}</option>)}
+            {[...BISCUIT_SIZES].reverse().map((z) => <option key={z} value={z}>{BISCUIT_SIZE_LABEL[z]}</option>)}
           </select>
         </div>
         <AutoField label={BISCUIT_FIELD_COUNT} value={count} show={String} parse={parseCount} error={BUTT_COUNT}

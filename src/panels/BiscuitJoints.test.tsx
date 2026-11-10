@@ -27,12 +27,12 @@ const real = s().biscuitButts;
 afterEach(() => { act(() => { s().setExplode(0); useStore.setState({ biscuitButts: real }); }); });
 
 describe('the Biscuit the joints section', () => {
-  it('shows with the joint count, Size (Auto, #0, #10, #20) and Count Auto', () => {
+  it('shows with the joint count, Size (Auto, FF, H9, #0, #10, #20) and Count Auto', () => {
     open(docOf(carcase()), ALL);
     expect(screen.getByRole('heading', { name: 'Biscuit the joints' })).toBeTruthy();
     expect(screen.getByText('4 joints')).toBeTruthy();
     const sels = screen.getAllByLabelText('Size') as HTMLSelectElement[];
-    expect(Array.from(sels.at(-1)!.options).map((o) => o.text)).toEqual(['Auto', '#0', '#10', '#20']);
+    expect(Array.from(sels.at(-1)!.options).map((o) => o.text)).toEqual(['Auto', 'FF', 'H9', '#0', '#10', '#20']);
     expect((screen.getAllByLabelText('Count').at(-1) as HTMLInputElement).placeholder).toBe('Auto');
     expect(button().disabled).toBe(false);
   });
