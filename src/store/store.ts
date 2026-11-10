@@ -43,7 +43,9 @@ import { biscuitSlotFaultSentence, buttBiscuitedNote } from '../document/biscuit
 import { applyKeys, keyPlan, type KeyFields } from '../document/keyedMiters';
 import { applyDowels, dowelPlan, type DowelFields } from '../document/dowelledMiters';
 import { applySplines, splinePlan, type SplineFields } from '../document/splines';
-import { applyBiscuits, applyButtBiscuits, biscuitPlan, buttBiscuitPlan, type BiscuitFields } from '../document/biscuits';
+import {
+  applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
+} from '../document/biscuits';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
 import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
@@ -837,6 +839,18 @@ interface StoreState {
    * (inv 47: a silent no-op) or gesturing, and for a stale id.
    */
   biscuitButts: (ids: string[], f: BiscuitFields) => { joints: number; skipped: number; note: string } | string | null;
+  /**
+   * Biscuit again, miters (Biscuit again spec §4, §6): `biscuitMiters`' gates and return, decided by `biscuitAgainPlan` (the old
+   * slots of the selected biscuited corners replaced, Auto keeping each size) before `edit()`; ONE `edit`, ONE undo entry.
+   */
+  biscuitMitersAgain: (ids: string[], f: BiscuitFields) => { corners: number; perCorner: number | null } | string | null;
+  /** Biscuit again, joints (spec §4): `biscuitButts`' gates and return, decided by `buttAgainPlan`; a joint the re-plan skips keeps its old slots. */
+  biscuitButtsAgain: (ids: string[], f: BiscuitFields) => { joints: number; skipped: number; note: string } | string | null;
+  /**
+   * Remove biscuits (spec §5) of `kind` among world parts `ids`: `removeBiscuitsPlan` decides before `edit()`; ONE `edit`, the
+   * marked hardware types kept. On success the slots removed; null and nothing done while exploded or gesturing, and for a stale id.
+   */
+  removeBiscuits: (ids: string[], kind: 'miter' | 'face') => { slots: number } | string | null;
   /**
    * Dovetail the corners (dovetails spec §4, §6) among world parts `ids`, at slope `1:slope`, `count` tails (null: Auto per
    * corner, or the kept count on a re-plan, G3), `swap` inverting which part takes the tails: as `boxJointCorners` —
@@ -3467,6 +3481,45 @@ export const useStore = create<StoreState>((set, get) => {
       // Inv 24: slots were cut in stock faces (their mouths are snap points); judged on the written document.
       judgeHeld();
       return { joints: plan.joints, skipped: plan.skipped.length, note };
+    },
+
+    biscuitMitersAgain: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = biscuitAgainPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applyBiscuits(doc, plan));
+      judgeHeld(); // Inv 24: slots were re-cut in miter faces; judged on the written document.
+      return { corners: plan.corners, perCorner: plan.perCorner };
+    },
+
+    biscuitButtsAgain: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = buttAgainPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped);
+      // Every joint skipped: nothing to write (the old slots are all kept), so no undo entry.
+      if (plan.joints === 0) return { joints: 0, skipped: plan.skipped.length, note };
+      edit((doc) => applyButtBiscuits(doc, plan));
+      judgeHeld(); // Inv 24: slots were re-cut in stock faces; judged on the written document.
+      return { joints: plan.joints, skipped: plan.skipped.length, note };
+    },
+
+    removeBiscuits: (ids, kind) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = removeBiscuitsPlan(doc0, ids, kind);
+      if (typeof plan === 'string') return plan;
+      edit((doc) => applyRemoveBiscuits(doc, plan));
+      judgeHeld(); // Inv 24: slot mouths were snap points; judged on the written document.
+      return { slots: plan.slots };
     },
 
     dovetailCorners: (ids, slope, count, swap, joint = 'keep', lap = null, lip = null, lipEdges = 'ends-top') => {

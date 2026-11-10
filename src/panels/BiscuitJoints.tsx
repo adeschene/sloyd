@@ -1,14 +1,14 @@
 import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
-import { flatDocument } from '../document/tree';
+import { flatDocument, worldParts } from '../document/tree';
 import { buttJoints, type ButtJoint } from '../document/biscuits';
 import { BISCUIT_SIZES } from '../document/biscuitModel';
 import { biscuitSlotsOf, faceSlotPlace } from '../document/biscuitSlots';
 import { biscuitSlotFaults } from '../document/biscuitSlotFaults';
 import type { BiscuitSize } from '../document/types';
 import {
-  BISCUIT_FIELD_COUNT, BISCUIT_FIELD_SIZE, BISCUIT_SIZE_AUTO, BISCUIT_SIZE_LABEL, BUTT_BUTTON, BUTT_COUNT, BUTT_HEADING, FACE_SLOTS_HEADING,
+  BISCUIT_AGAIN_BUTTON, BISCUIT_FIELD_COUNT, BISCUIT_FIELD_SIZE, BISCUIT_REMOVE_BUTTON, biscuitSlotsCount, biscuitsRemovedNote, BISCUIT_SIZE_AUTO, BISCUIT_SIZE_LABEL, BUTT_BUTTON, BUTT_COUNT, BUTT_HEADING, FACE_SLOTS_HEADING,
   buttJointsCount, faceBiscuitNote,
 } from '../document/biscuitText';
 import { MITER_SLOT_REMOVE } from '../document/splineText';
@@ -24,7 +24,11 @@ import { AutoField } from './SplineMiters';
 export function BiscuitJoints({ ids }: { ids: string[] }) {
   const doc = useStore((s) => s.doc);
   const biscuitButts = useStore((s) => s.biscuitButts);
+  const biscuitButtsAgain = useStore((s) => s.biscuitButtsAgain);
+  const removeBiscuits = useStore((s) => s.removeBiscuits);
   const joints = useMemo(() => buttJoints(flatDocument(doc), ids), [doc, ids]);
+  // Again and Remove are offered while a selected part holds a face slot (a cheap read of the parts, not the finder).
+  const held = useMemo(() => worldParts(doc).reduce((n, b) => n + (ids.includes(b.id) ? biscuitSlotsOf(b).length : 0), 0), [doc, ids]);
   const [size, setSize] = useState<BiscuitSize | null>(null);
   const [count, setCount] = useState<number | null>(null);
   const [bad, setBad] = useState(false);
@@ -43,6 +47,16 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? r.note : null);
   };
+  const again = () => {
+    const r = biscuitButtsAgain(ids, { size, count });
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? r.note : null);
+  };
+  const remove = () => {
+    const r = removeBiscuits(ids, 'face');
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? biscuitsRemovedNote(r.slots) : null);
+  };
   return (
     <>
       <h3>{BUTT_HEADING}</h3>
@@ -59,6 +73,13 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
           onCommit={(n) => { setCount(n); clear(); }} onErrorChange={setBad} />
       </div>
       <button className="add-cut" disabled={refusal !== null || bad} onClick={run}>{BUTT_BUTTON}</button>
+      {held > 0 && (
+        <div className="row">
+          <button className="add-cut" disabled={bad} onClick={again}>{BISCUIT_AGAIN_BUTTON}</button>
+          <button onClick={remove}>{BISCUIT_REMOVE_BUTTON}</button>
+          <span className="field-note">{biscuitSlotsCount(held)}</span>
+        </div>
+      )}
       {error && <p className="field-error" role="alert">{error}</p>}
       {note && <p className="link-note">{note}</p>}
     </>

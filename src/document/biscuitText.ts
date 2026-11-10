@@ -395,3 +395,11 @@ export const faceSlotEndRefusal = (joint: 'dovetails' | 'box joints') => (b: Pic
  *  the slot first.` */
 export const faceSlotCutByJoint = (part: string, joint: 'dovetails' | 'box joints' | 'dowel bores', s: Pick<BiscuitSlot, 'face' | 'from'>) =>
   `The ${joint} would cut into ${part}'s biscuit slot in ${faceWords(s)} — move or remove the slot first.`;
+
+/** The panels' count beside Biscuit again / Remove biscuits (Biscuit again spec §6): `3 biscuit slots`, `1 biscuit slot`. */
+export const biscuitSlotsCount = (n: number) => `${n} biscuit slot${n === 1 ? '' : 's'}`;
+/** Remove biscuits' note (spec §6): `Removed 3 biscuit slots.` */
+export const biscuitsRemovedNote = (n: number) => `Removed ${biscuitSlotsCount(n)}.`;
+/** The two buttons (spec §6). */
+export const BISCUIT_AGAIN_BUTTON = 'Biscuit again';
+export const BISCUIT_REMOVE_BUTTON = 'Remove biscuits';
