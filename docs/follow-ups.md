@@ -10431,6 +10431,7 @@ slot shape, the joint recogniser's pairing and the count would be reused; `slotF
 **833. Doubled biscuits across a thick miter (spec §2, §10).** Two biscuits side by side across v on a thick stock. v1 cuts one row.
 Widened by fu 851 (doubled FACE slots, butt biscuits).
 **Status:** open (feature-sized; ask first).
+**Status:** built on branch `doubled-biscuits` (2026-11-11; two rows across a thick miter, Rows Auto/1/2; no schema change), NOT merged; browser check and merge pending. Three or staggered rows: fu 864.
 
 **834. Other biscuit sizes and blades (spec §2, §10).** FF, H9, S6, Duplex, Lamello P-System clips and blades other than 100 mm; v1 has #0,
 #10 and #20 from Lamello's sizes and Makita's depth table (C3).
@@ -10577,6 +10578,7 @@ set proud of the case, a reveal, wants a fence setting off centre.
 **851. Doubled face slots across thick stock (butt biscuits §2, §11; widens fu 833).** One row per joint. Thick stock, say a 1 3/4"
 top, would take two rows side by side across.
 **Status:** open (feature-sized; ask first).
+**Status:** built on branch `doubled-biscuits` (2026-11-11; two rows of face slots across thick stock; no schema change), NOT merged; browser check and merge pending. Three or staggered rows: fu 864.
 
 **852. Biscuit the joints again (butt biscuits §2, §11; widens fu 836).** A contact with a biscuit slot inside its rectangle is
 skipped as `already biscuited`. Re-planning after a resize would keep the size and replace the row.
@@ -10701,9 +10703,38 @@ would let Auto pick them.
   `<Part> is linked to <other part>, which isn't selected — select it too.`; the skip tail ` — its old biscuits are kept.`; the buttons `Biscuit again`, `Remove biscuits`,
   the count `N biscuit slot(s)` and the note `Removed N biscuit slot(s).` The panel's count can read lower than `Removed N`, which includes the partners' halves (C5): say so, or count both.
 **Status:** open (copy review; ask first).
+**Status:** closed on branch `doubled-biscuits` (2026-11-11): the Auto tail names only the sizes that fit (`buttPickSmall`, never on a typed Rows 2), the miter note names the size, and the `Removed N` / panel count mismatch is gone (the count reads `removeBiscuitsPlan`); the user approved the copy with the doubled-biscuits spec. The remaining items (doc-comment examples; the kept-#0 hint, fu 862) were not taken.
 
 **862. Biscuit again round: deferred minors (fu 836 + 852 final review and task reviews; record-only).**
 - A kept #0 that no longer fits on Again is skipped with the plain skip reason plus ` — its old biscuits are kept.`; the Auto tail ` — pick FF or H9 in Size` is not offered there (Again keeps the size, C1). Whether to hint is a copy question (fu 861).
 - Untested: a PARTIAL Remove on a mirrored instance (the whole-part case is tested); Again and Remove on a compound-mitered corner.
 - The browser check's check 8 (miters) re-planned an unchanged frame; the miter resize case (a #10 frame made 2 1/2" wide) is pinned only by the unit test `biscuits.again.test.ts`.
+**Status:** open (record-only; take with the next biscuit round).
+
+**863. A doubled cut-list line (doubled biscuits spec §10, C7).** The cut list and the hardware total count a doubled joint as `2N` biscuits
+in the one `Biscuit joints` line; nothing says `2 rows of N`. A cut-list line (or a hardware note) could show the rows.
+**Status:** open (feature-sized; ask first).
+
+**864. Three rows and staggered rows (doubled biscuits spec §2, §10; non-goals).** Rows is `Auto`, `1` or `2`, symmetric, on one run. A third
+row on very thick stock, or rows offset along the run, are not built.
+**Status:** open (feature-sized; ask first).
+
+**865. Plans callouts naming doubled biscuits (doubled biscuits spec §10; joined to fu 837 and 853).** The joint callouts' tags name no
+biscuit joint, single or doubled; when 837/853 land, a doubled joint should say so.
+**Status:** open (feature-sized; ask first; take with 837/853).
+
+**866. Biscuit again leaves slots a resize pushed outside the contact (doubled biscuits Task 5 ruling).** A doubled glue-up thinned to
+5/8" leaves row 2 outside the contact rectangle, so Again (which reads the contact, BA spec §3) sees one row and re-plans one; the
+out-of-stock slot stays stored, faulted and noted (inv 70 keeps later faults). Pre-existing Again behaviour, not new in this round. The
+user removes it with Remove biscuits; Again could remove or name it.
+**Status:** open (record-only until seen).
+
+**867. Doubled biscuits round: deferred minors (task reviews; record-only).** Grouped from the ledger:
+- Task 1: no dedicated Shape-user/definition-copy test for the partner check (older mirrored/definition tests cover it incidentally); the per-slot `.some` partner check is not one-to-one (the count check backstops it; revisit with two rows).
+- Task 2: `twoRowNeed`'s `-1e-9` ceil epsilon untested; a garbled comment at `biscuitRows.test.ts:44`; the test casts display `'imperial-frac'` (real: `'imperial-fractional'`); `rowsKept([])` returns 1, undocumented.
+- Task 3: the Rows-1 "byte for byte" test (`biscuits.buttRows.test.ts:182-203`) compares post-change code with itself (existing suites cover parity); the `sound` helper is copied from `biscuits.butt.test.ts`.
+- Task 4: no metric two-row miter test (38 mm / 3 mm / 1 mm); the Rows-1 byte-for-byte test is weaker than its name (canonical compare on a thin frame only); `acrossSigns` is recomputed per `acrossY0` call; one long JSDoc line in `biscuitPlan` step 4.
+- Task 5: the miter kept-rows read uses side 0 only while butt falls back to side 1 (`biscuits.ts` ~l.917); an uncommented `!` on `slotFace(s0.b, s0.end)`; no mirrored/opposed-frame kept-rows test; typed Rows 2 on Again untested.
+- Task 6: the `removable` memo runs `removeBiscuitsPlan` on every document change even when nothing is held (row hidden): gate it (perf); no Rows-clears-note test; the count-matches-Remove test covers 'face' only.
+- Task 7: weak negative assertions in `biscuits.faceFrame.test.ts` (1 1/4" no-tail; typed Rows 2 `not.toContain('pick')`).
 **Status:** open (record-only; take with the next biscuit round).

@@ -589,6 +589,10 @@ src/
 │   │                     size, else `#<size> biscuits` pack 100 through uniqueName), applyBiscuits (writePlanned plus the new type: one document, one
 │   │                     undo); biscuits.plan.test.ts, store.biscuits.test.ts. Its sentences are biscuitText.ts' (which also gives Spline, Key and Dowel
 │   │                     the miters their `already biscuited` refusal, checked before their slot test)
+│   │                     DOUBLED ROWS (spec 2026-11-11, invs 68, 70): Rows Auto/1/2 on biscuitPlan and buttBiscuitPlan; the miter planner's acrossBand, acrossY0 and
+│   │                     stockAcross (a row's centre at q0 + c and q1 - c, one run and one set of stations from the larger stops, the Count per row), buttLayout(doc, j,
+│   │                     size, rows) with rows labelled by WORLD position, buttPickSmall (the FF/H9 tail names only the sizes that fit, never on a typed Rows 2);
+│   │                     PlanScope.rowsFor (Again keeps rows); finishSlotPlan and the butt assertion check each slot against ITS partner (C9, splines.ts slotMouthCentres)
 │   │                     BISCUIT AGAIN / REMOVE (spec 2026-11-10, invs 68, 70): PlanScope, biscuitAgainPlan, buttAgainPlan (re-plan the biscuited joints on a trial
 │   │                     with their old slots removed; a skipped butt joint keeps its slots by a fixed point), removeBiscuitsPlan / applyRemoveBiscuits (the ONE remover,
 │   │                     partners taken whole, types kept), sharedOutsideSelection (C9); store biscuitMitersAgain / biscuitButtsAgain / removeBiscuits; the panels' buttons
@@ -617,6 +621,10 @@ src/
 │   ├── biscuitModel.ts   THE biscuit size table (biscuits spec §1; imports only types, so miterSlots.ts and document.ts read it without a cycle): BISCUIT_SIZES (every valid size, largest first: `20 10 0 H9 FF`; schema 44) and AUTO_BISCUIT_SIZES (`20 10 0`: Auto's walk, never FF or H9),
 │   │                     BLADE_RADIUS (50 mm, inches; the arc-step constant only), biscuitSpec(size) (L, W, T, depth, the row's own blade radius `r` and kerf, and `long` = that blade's chord at that depth; inches; the three standard rows bit for bit as before), isBiscuitSlot (THE predicate:
 │   │                     `biscuit` present), biscuitArcRadius (derived, never stored); biscuitModel.test.ts
+│   ├── biscuitRows.ts    The two-row numbers of doubled biscuits (fu 833, 851; invs 68, 70), numbers only, imports only the document type: RowsField
+│   │                     (1 | 2 | null for Auto), rowConsts(units) (WEB 1/8" or 3 mm; thick 1 1/2" or 38 mm), rowDistance (the grid step `c` inside the
+│   │                     interval nearest w/3, the lower on a tie, null when none), webBound, twoRowNeed (the least width that fits two rows), rowsKept
+│   │                     (Again's read of a joint's old rows: 2 at two or more distinct across places, else 1); biscuitRows.test.ts
 │   ├── biscuitSlots.ts   THE face biscuit slot (butt biscuits, schema 43, inv 70; hole-like, NOT in the bodies), numbers only (no → units edge).
 │   │                     Imports only types, geometry.ts, miterSlots.ts (the lens core, SlotFace) and leaf helpers; never a *Faults module (BB-R1: the deciders
 │   │                     import it). BISCUIT_SLOT_FIELDS (inv 40) / biscuitSlotValues (-0 told apart) / sameBiscuitSlot / copyBiscuitSlot (built in the declared
