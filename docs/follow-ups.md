@@ -10432,6 +10432,7 @@ slot shape, the joint recogniser's pairing and the count would be reused; `slotF
 Widened by fu 851 (doubled FACE slots, butt biscuits).
 **Status:** open (feature-sized; ask first).
 **Status:** built on branch `doubled-biscuits` (2026-11-11; two rows across a thick miter, Rows Auto/1/2; no schema change), NOT merged; browser check and merge pending. Three or staggered rows: fu 864.
+**Status:** closed — DEPLOYED 2026-11-11 as `91ba6f74` (`index-CBJ2xIJR.js`; two rows across a thick miter, Rows Auto/1/2; browser check 10/10 PASS; DB-R1–R10 approved).
 
 **834. Other biscuit sizes and blades (spec §2, §10).** FF, H9, S6, Duplex, Lamello P-System clips and blades other than 100 mm; v1 has #0,
 #10 and #20 from Lamello's sizes and Makita's depth table (C3).
@@ -10579,6 +10580,7 @@ set proud of the case, a reveal, wants a fence setting off centre.
 top, would take two rows side by side across.
 **Status:** open (feature-sized; ask first).
 **Status:** built on branch `doubled-biscuits` (2026-11-11; two rows of face slots across thick stock; no schema change), NOT merged; browser check and merge pending. Three or staggered rows: fu 864.
+**Status:** closed — DEPLOYED 2026-11-11 as `91ba6f74` (`index-CBJ2xIJR.js`; two rows of face slots across thick stock, Rows Auto/1/2; browser check 10/10 PASS; DB-R1–R10 approved).
 
 **852. Biscuit the joints again (butt biscuits §2, §11; widens fu 836).** A contact with a biscuit slot inside its rectangle is
 skipped as `already biscuited`. Re-planning after a resize would keep the size and replace the row.
