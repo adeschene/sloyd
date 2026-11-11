@@ -3474,7 +3474,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
       const plan = buttBiscuitPlan(doc0, ids, f);
       if (typeof plan === 'string') return plan;
-      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped);
+      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped, plan.doubled);
       // Every joint skipped: nothing to write, so no undo entry (spec §8.1: the note names them all).
       if (plan.joints === 0) return { joints: 0, skipped: plan.skipped.length, note };
       edit((doc) => applyButtBiscuits(doc, plan));
@@ -3502,7 +3502,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
       const plan = buttAgainPlan(doc0, ids, f);
       if (typeof plan === 'string') return plan;
-      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped);
+      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped, plan.doubled);
       // Every joint skipped: nothing to write (the old slots are all kept), so no undo entry.
       if (plan.joints === 0) return { joints: 0, skipped: plan.skipped.length, note };
       edit((doc) => applyButtBiscuits(doc, plan));

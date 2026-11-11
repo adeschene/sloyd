@@ -306,6 +306,10 @@ export const buttPartTooThin = (name: string, size: BiscuitSize, need: number, u
  *  (needs 5/16")`, `need` the width and two walls CEILED as `buttPartTooThin`'s. */
 export const buttTooThin = (size: BiscuitSize, need: number, units: Units) =>
   `the joint is too thin for ${biscuitSizeWithArticle(size)} biscuit (needs ${formatLength(ceilToTick(need, units), units)})`;
+/** Two rows do not fit the contact's short side (doubled biscuits spec §8.5): `the joint is too thin for 2 rows of #20 biscuits
+ *  (needs 11/16")`, `need` the least width that takes two rows (`twoRowNeed`), CEILED by the planner's grid, then the display tick. */
+export const buttTooThinRows = (size: BiscuitSize, need: number, units: Units) =>
+  `the joint is too thin for 2 rows of ${biscuitSizeLabel(size)} biscuits (needs ${formatLength(ceilToTick(need, units), units)})`;
 /** A face slot already inside the contact (copy review fu 847 E; `buttBiscuitedNote` groups it when it repeats). */
 export const buttAlreadyBiscuited = 'already biscuited (remove the slots there first)';
 /** A slot, kerf, bore, mortise, tenon, dovetail or box-joint cut at the contact. */
@@ -339,13 +343,15 @@ export const buttLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same biscuit slots — select every one's joints or unlink first.`;
 
 /** The action's note (spec §8.3): `Biscuited N joints.`, with the sizes when more than one was used (`Biscuited 6 joints with #20 and
- *  #10 biscuits.`), or `Nothing biscuited.` when every joint was skipped; then the skips (copy review fu 847 B), grouped by IDENTICAL
+ *  #10 biscuits.`), and the doubled joints (doubled biscuits spec §8: `Biscuited 6 joints in 2 rows.` when every one has two rows,
+ *  `Biscuited 6 joints, 2 in 2 rows.` when some do), or `Nothing biscuited.` when every joint was skipped; then the skips (copy review fu 847 B), grouped by IDENTICAL
  *  reason in the order of each reason's first skip: a reason given twice or more is ONE sentence, capitalised, its joints listed
  *  (`Already biscuited (remove the slots there first): Left – Bottom, Right – Bottom and Divider – Bottom.`), a reason given once
  *  its own `buttSkipped` sentence. */
-export function buttBiscuitedNote(joints: number, sizes: readonly BiscuitSize[], skipped: readonly { a: string; b: string; reason: string }[]): string {
+export function buttBiscuitedNote(joints: number, sizes: readonly BiscuitSize[], skipped: readonly { a: string; b: string; reason: string }[], doubled = 0): string {
+  const rows = doubled > 0 && doubled === joints ? ' in 2 rows' : doubled > 0 && doubled < joints ? `, ${doubled} in 2 rows` : '';
   const head = joints === 0 ? 'Nothing biscuited.'
-    : `Biscuited ${joints} ${joints === 1 ? 'joint' : 'joints'}${sizes.length > 1 ? ` with ${sizes.map((z) => biscuitSizeLabel(z)).join(' and ')} biscuits` : ''}.`;
+    : `Biscuited ${joints} ${joints === 1 ? 'joint' : 'joints'}${sizes.length > 1 ? ` with ${sizes.map((z) => biscuitSizeLabel(z)).join(' and ')} biscuits` : ''}${rows}.`;
   const groups = new Map<string, { a: string; b: string }[]>();
   for (const s of skipped) groups.set(s.reason, [...(groups.get(s.reason) ?? []), s]);
   const lines = [...groups].map(([reason, js]) => (js.length === 1 ? buttSkipped(js[0]!.a, js[0]!.b, reason)
