@@ -129,7 +129,8 @@ slots (BA C3).
 
 Nothing new is stored, so every reader already handles a doubled joint as two slots. What each does, for the builder to confirm by test:
 
-1. **Properties** lists each slot as its own row; the two rows' across settings read the same number from opposite sides.
+1. **Properties** lists each slot as its own row, each with its true across setting (the same number from opposite sides only where
+   the part's across face is the shared span, §3).
 2. **The cut list** groups miter slots by end and EXACT across setting (`biscuitSlotCutLine`) and face slots by every stored field but
    `station` (`faceBiscuitCutLine`), so a doubled joint prints two lines, one per row, each with its across setting. This is correct
    (inv 18: nothing machined is hidden) and stays as is in v1. A one-line "doubled" wording is a follow-up (§10).
