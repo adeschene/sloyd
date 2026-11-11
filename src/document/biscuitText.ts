@@ -93,7 +93,7 @@ export function faceSlotCheckNote(name: string, b: Pick<Board, 'biscuitSlots'>, 
   return `${name}'s ${biscuitSlotNoun(s.biscuit)}${which} in ${faceWords(s)} ${biscuitSlotFaultNote(f, s.face)}.`;
 }
 
-/** A biscuit slot's Plans key line (biscuits spec §5, `featureKeys.ts` kind `'biscuit'`): `Biscuit slot #<size>`. No end words
+/** A biscuit slot's Plans key line (biscuits spec §5, `featureKeys.ts` kind `'biscuit'`): `Biscuit slot #<size>` (`Biscuit slot FF`, `Biscuit slot H9`). No end words
  *  (a corner's two parts share the line, as a spline slot's key), no length (the size says it). */
 export const biscuitSlotKeyText = (size: BiscuitSize) => `Biscuit slot ${biscuitSizeLabel(size)}`;
 
@@ -307,9 +307,13 @@ export const buttSkipped = (a: string, b: string, reason: string) => `Skipped ${
  *  reads at or above its need, and the need is never understated. */
 export const buttTooNarrow = (size: BiscuitSize, run: number, need: number, units: Units) =>
   `the joint is ${formatLength(floorToTick(run, units), units)} long, and ${biscuitSizeWithArticle(size)} biscuit needs ${formatLength(ceilToTick(need, units), units)}`;
-/** On Auto only, appended to a joint's too-narrow reason at #0, Auto's last size (face-frame biscuits spec §5.3): where to go
- *  next. Decided by the layout's `narrow` flag, never by the text. */
-export const BUTT_PICK_SMALL = ' — pick FF or H9 in Size';
+/** On Auto only (Rows Auto or 1), appended to a joint's too-narrow reason at #0, Auto's last size (face-frame biscuits spec §5.3;
+ *  fu 861 items 6, 8): the small sizes that DO fit this joint with one row, in the order given (the planner passes H9 then FF).
+ *  `[]` reads nothing. Decided by the layout's `narrow` flag and a real one-row layout, never by the text. */
+export const buttPickSmall = (fits: readonly BiscuitSize[]): string =>
+  fits.length === 0 ? ''
+    : fits.length === 1 ? ` — ${biscuitSizeWithArticle(fits[0]!)} biscuit fits; pick it in Size`
+      : ` — ${fits.map((z) => BISCUIT_SIZE_LABEL[z]).join(' and ')} biscuits fit; pick one in Size`;
 /** A part's extent along its slot's normal is less than the size's depth and a wall: `Divider is too thin for a #0 biscuit
  *  (needs 7/16")`, `need` the depth and a wall CEILED (the planner's grid, then the display tick). */
 export const buttPartTooThin = (name: string, size: BiscuitSize, need: number, units: Units) =>

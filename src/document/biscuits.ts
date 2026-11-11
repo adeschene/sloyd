@@ -29,7 +29,7 @@ import { uniqueName } from './names';
 import type { Board } from './types';
 import {
   BUTT_COUNT, BUTT_NO_JOINT, buttAlreadyBiscuited, buttAlreadyJoined, buttFaultReason, buttInTheWay, buttLeaning, buttLinkedDisagree,
-  BUTT_PICK_SMALL, buttLinkSplit, buttOutsideDefinition, buttPartTooThin, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
+  buttLinkSplit, buttPickSmall, buttOutsideDefinition, buttPartTooThin, buttShaped, buttTooNarrow, buttTooShortFor, buttTooThin,
   BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
   biscuitCutInTheWay, biscuitDifferentWays, biscuitFault, biscuitLeaning, biscuitLinkedDisagree, biscuitLinkSplit, biscuitOffset,
   biscuitOutsideDefinition, biscuitRatios, biscuitTooShort, biscuitTooSmall, biscuitTwoParts, biscuitTypeName, BISCUIT_AGAIN_MIXED,
@@ -547,7 +547,7 @@ type ButtLayout = { y0: [number, number][]; stops: [number, number]; avail: numb
  * C9, then `autoStopNeed` over the JUDGED lens, plus the allowance, rounded UP; per row, the LARGER at each end); a region no stop clears is `buttInTheWay`; the
  * run left must hold `long` once (else `buttTooNarrow`, copy review fu 847 C: the run FLOORED to the grid, the need `long` plus
  * the two stops USED, raised ones included, rounded UP, so the printed need is never below the real one). `narrow` is set only on
- * that too-narrow return; the Auto loop reads it (never the text) for the ` — pick FF or H9 in Size` tail.
+ * that too-narrow return; the Auto loop reads it (never the text) for the `buttPickSmall` tail.
  */
 function buttLayout(doc: SloydDocument, j: ButtJoint, size: BiscuitSize, rows: 1 | 2): ButtLayout {
   const rules = doc.units.display === 'metric-mm' ? AUTO_METRIC : AUTO_IMPERIAL;
@@ -700,7 +700,19 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
       if (chosen) break;
     }
     // Auto's LAST reason too narrow (at #0): name the small blade's sizes (spec §5.3), by the layout's flag, never the text.
-    if (!chosen) { skip(typed === null && narrow ? why + BUTT_PICK_SMALL : why); continue; }
+    // Never on a typed Rows 2 (the small sizes never take two rows on this path); only the sizes that fit ONE row, H9 then FF.
+    if (!chosen) {
+      let tail = '';
+      if (typed === null && narrow && rowsWanted !== 2) {
+        const fits = (['H9', 'FF'] as const).filter((z) => {
+          const l = buttLayout(doc, j, z, 1);
+          return 'avail' in l && countFits(1, l.avail, biscuitSpec(z).long, doc.units);
+        });
+        tail = buttPickSmall(fits);
+      }
+      skip(why + tail);
+      continue;
+    }
     const { size, l, N, rows } = chosen;
     const sp = biscuitSpec(size);
     const joint = taken.push(j) - 1;

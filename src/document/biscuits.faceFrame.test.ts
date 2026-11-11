@@ -8,7 +8,7 @@ import { hardwareTotals } from './hardware';
 import { AUTO_IMPERIAL, AUTO_METRIC, allowanceFor, biscuitJoints } from './splines';
 import { flatDocument } from './tree';
 import { applyBiscuits, applyButtBiscuits, biscuitPlan, buttBiscuitPlan, type BiscuitFields, type ButtPlan } from './biscuits';
-import { biscuitTooSmall, buttTooShortFor } from './biscuitText';
+import { biscuitTooSmall, buttPickSmall, buttTooShortFor } from './biscuitText';
 import { rail, stile } from './splineFixtures';
 
 /*
@@ -23,7 +23,6 @@ import { rail, stile } from './splineFixtures';
 const T = 0.75;
 const AUTO: BiscuitFields = { size: null, count: null };
 const METRIC = { units: { display: 'metric-mm', precision: 16 } } as const;
-const TAIL = ' — pick FF or H9 in Size';
 const docOf = (boards: Board[], over: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('Frame'), boards, ...over });
 /** `biscuits.butt.test.ts`' face-frame pair: a rail `w` wide on edge, its end on a 1 1/2" × 3/4" stile's edge; `z` moves both. */
 const pairParts = (w: number, z = 0, tag = '') => [
@@ -92,17 +91,33 @@ describe('Biscuit the joints at FF and H9 (spec §5.1–5.3)', () => {
     expect(plan(pair(1.5, METRIC), { size: 'H9', count: null }).skipped.map((x) => x.reason)).toEqual(['the joint is 38 mm long, and an H9 biscuit needs 46 mm']);
   });
 
-  it('Auto on 1 1/2" and 2": skipped with the tail; Auto never plans FF or H9; on 2 1/2" Auto picks #0', () => {
-    for (const [w, run] of [[1.5, '1-1/2"'], [2, '2"']] as const) {
+  it('Auto on 1 1/2" and 2": skipped with the tail naming what fits; Auto never plans FF or H9; on 2 1/2" Auto picks #0', () => {
+    // By hand (chord = 2·sqrt(2·r·d − d²)): FF r 25.4 d 6.75 → 34.49 mm = 1.358"; H9 r 39 d 6.5 → 43.12 mm = 1.6975"; each + two 1/16" stops.
+    //   1 1/2": FF 1.483" fits; H9 1.8225" does not  -> only FF.     2": both fit -> H9 then FF.
+    for (const [w, run, tail] of [[1.5, '1-1/2"', ' — an FF biscuit fits; pick it in Size'], [2, '2"', ' — H9 and FF biscuits fit; pick one in Size']] as const) {
       const p = plan(pair(w), AUTO);
       expect(p.joints).toBe(0);
       expect(p.parts.size).toBe(0);
       expect(p.newTypes).toEqual([]);
-      expect(p.skipped.map((x) => x.reason)).toEqual([`the joint is ${run} long, and a #0 biscuit needs 2-7/16"${TAIL}`]);
+      expect(p.skipped.map((x) => x.reason)).toEqual([`the joint is ${run} long, and a #0 biscuit needs 2-7/16"${tail}`]);
     }
-    expect(plan(pair(1.5, METRIC), AUTO).skipped.map((x) => x.reason)).toEqual([`the joint is 38 mm long, and a #0 biscuit needs 61 mm${TAIL}`]);
+    expect(plan(pair(1.5, METRIC), AUTO).skipped.map((x) => x.reason)).toEqual(['the joint is 38 mm long, and a #0 biscuit needs 61 mm — an FF biscuit fits; pick it in Size']);
     const p = plan(pair(2.5), AUTO);
     expect(p.sizes).toEqual(['0']);
+  });
+
+  it('no tail when neither small size fits (1 1/4": FF needs 1.483"), nor on a typed Rows 2; the four buttPickSmall forms', () => {
+    const r = plan(pair(1.25), AUTO).skipped.map((x) => x.reason);
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatch(/needs 2-7\/16"$/);
+    // Typed Rows 2 on Size Auto: the last try (#0, two rows) is never followed by a tail, even where one row would fit FF.
+    const two = plan(pair(1.5), { size: null, count: null, rows: 2 }).skipped.map((x) => x.reason);
+    expect(two).toHaveLength(1);
+    expect(two[0]).not.toContain('pick');
+    expect(buttPickSmall([])).toBe('');
+    expect(buttPickSmall(['FF'])).toBe(' — an FF biscuit fits; pick it in Size');
+    expect(buttPickSmall(['H9'])).toBe(' — an H9 biscuit fits; pick it in Size');
+    expect(buttPickSmall(['H9', 'FF'])).toBe(' — H9 and FF biscuits fit; pick one in Size');
   });
 
   it('the tail only for too narrow: a part too thin, a joint too thin, a typed count too long take none', () => {
