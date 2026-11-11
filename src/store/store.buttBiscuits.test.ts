@@ -70,7 +70,7 @@ describe('biscuitButts (spec §8.3)', () => {
       createBoard({ id: 'R', name: 'Top rail', length: 20, width: 2, thickness: T, posture: 'on-edge', position: [1.5, 28, 0] }),
     ]));
     const before = s().doc;
-    const note = 'Nothing biscuited. Skipped Top rail – Left stile: the joint is 2" long, and a #0 biscuit needs 2-7/16" — pick FF or H9 in Size.';
+    const note = 'Nothing biscuited. Skipped Top rail – Left stile: the joint is 2" long, and a #0 biscuit needs 2-7/16" — H9 and FF biscuits fit; pick one in Size.';
     expect(s().biscuitButts(['S', 'R'], AUTO)).toEqual({ joints: 0, skipped: 1, note });
     expect(s().doc).toBe(before);
     expect(s().past.length).toBe(0);
