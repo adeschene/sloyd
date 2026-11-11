@@ -8328,7 +8328,7 @@ records. Inv 67 is new.
   (`index-BfWuEYWb.js`): hash matched `dist/` in-network and at the edge, the old bundle 404s, CSP at the edge.
 
 
-## Doubled biscuits (fu 833 + 851 + 861; 2026-11-11, branch `doubled-biscuits`, no schema change, not yet merged)
+## Doubled biscuits (fu 833 + 851 + 861; 2026-11-11, branch `doubled-biscuits`, no schema change; MERGED and DEPLOYED 2026-11-11 as `91ba6f74`, `index-CBJ2xIJR.js`)
 
 - Two rows of biscuit slots across a thick miter (fu 833) or a thick butt, edge or T joint (fu 851), with a Rows field (Auto/1/2) in both panels.
   The rows are symmetric (one fence setting `c` from each across edge, on the grid), share one run and one size, and keep a 1/8" (3 mm) web;
@@ -8337,4 +8337,12 @@ records. Inv 67 is new.
   would pass a crossed pairing). Biscuit again keeps rows (`PlanScope.rowsFor`); the panels' count beside Remove now reads `removeBiscuitsPlan`
   so it equals `Removed N`; fu 861's items were applied (the miter note names the size, the FF/H9 tail names only sizes that fit). A task
   review found a doubled glue-up thinned past row 2 is left stale by Again (pre-existing, fu 866). Task 7's quiet full run reopened five stale
-  old-tail expectations. Residue fu 863–867. The browser check and merge are the controller's, with the user.
+  old-tail expectations. Residue fu 863–868.
+- The final whole-branch review (Opus) found the panels' Remove count rebuilding the whole Remove plan on every drag frame (the panels mount
+  for ONE selected part too); the fix wave gave it a count-only path (`removableBiscuitCount`, one walk shared with `removeBiscuitsPlan`),
+  plus Again's side-1 kept-rows fallback, the miter Count fallback to one row (DB-R9), two-row Shape and definition-copy tests, and corrected
+  inv 68's text: the partner check is by world mouth centre and does NOT cover Key the miters (spec C9's premise was wrong; fu 868).
+- Browser check 10/10 PASS in the user's Chrome (a 1 3/4" glue-up, a 1 1/2" mitered frame, a 1" glue-up at Rows Auto/2/1; the cut list's
+  line per row; `Biscuit joints: 8`; Again after a resize; Remove's count with one part selected; undo; a drag at 60 fps). DB-R1–R10 approved;
+  merged `91ba6f74`, the merged tree green but the curvesPerf timing guard under load (34/34 alone); DEPLOYED 2026-11-11 as
+  `index-CBJ2xIJR.js` (curl only: `200` in-network and at the edge, sha256 = `dist/`, the old bundle 404, CSP, the new strings).
