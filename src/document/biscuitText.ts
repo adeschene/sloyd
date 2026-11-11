@@ -190,6 +190,10 @@ export const biscuitAlreadyDowelled = (name: string, end: CutFrom) => `${cap(end
 
 /** No room on the miter for one biscuit of `size` (Auto: `#0`, the smallest) across or along it (spec §8.2). */
 export const biscuitTooSmall = (a: string, b: string, size: BiscuitSize) => `The miter between ${a} and ${b} is too small for ${biscuitSizeWithArticle(size)} biscuit.`;
+/** Typed Rows 2 with no room for two rows across the miter at `size` (doubled biscuits spec §8.4; with Size Auto, the smallest
+ *  size tried, C10). */
+export const biscuitNoRoomRows = (a: string, b: string, size: BiscuitSize) =>
+  `The miter between ${a} and ${b} has no room for 2 rows of ${biscuitSizeLabel(size)} biscuits.`;
 /** A typed Count that does not fit the miter's run with its gaps (spec §8.2). */
 export const biscuitTooShort = (a: string, b: string, n: number, size: BiscuitSize) =>
   `The miter between ${a} and ${b} is too short for ${n} ${biscuitSizeLabel(size)} ${n === 1 ? 'biscuit' : 'biscuits'}.`;
@@ -228,10 +232,15 @@ export const biscuitLinkedDisagree = (names: readonly string[]) =>
 export const biscuitLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same biscuit slots — select every one's corners or unlink first.`;
 
-/** The success note (spec §8.3): `Biscuited N corners, M biscuits each`; `Biscuited N corners` when Auto gave the corners
- *  different counts (KM-R8). */
-export const biscuitedNote = (corners: number, perCorner: number | null) =>
-  `Biscuited ${corners} ${corners === 1 ? 'corner' : 'corners'}${perCorner === null ? '' : `, ${perCorner} ${perCorner === 1 ? 'biscuit' : 'biscuits'} each`}`;
+/** The success note (spec §8.3; doubled biscuits spec §8.2, fu 861 item 2: it names the size): `Biscuited 4 corners, 3 #20
+ *  biscuits each`; doubled `Biscuited 4 corners, 2 rows of 3 #20 biscuits each`; `Biscuited 4 corners with #20 biscuits` when Auto
+ *  gave the corners different counts or rows (KM-R8's rule widened to rows: `perCorner` or `rows` null). */
+export function biscuitedNote(corners: number, perCorner: number | null, size: BiscuitSize, rows: 1 | 2 | null): string {
+  const head = `Biscuited ${corners} ${corners === 1 ? 'corner' : 'corners'}`;
+  if (perCorner === null || rows === null) return `${head} with ${biscuitSizeLabel(size)} biscuits`;
+  const each = `${perCorner} ${biscuitSizeLabel(size)} ${perCorner === 1 ? 'biscuit' : 'biscuits'} each`;
+  return rows === 2 ? `${head}, 2 rows of ${each}` : `${head}, ${each}`;
+}
 
 /*
  * ---- The Biscuit the miters panel and the Properties row (biscuits spec §8.1, §8.3). Copy draft, copy review owed. ----

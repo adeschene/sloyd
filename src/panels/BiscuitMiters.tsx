@@ -42,12 +42,12 @@ export function BiscuitMiters({ ids }: { ids: string[] }) {
   const run = () => {
     const r = biscuitMiters(ids, { size, count });
     setError(typeof r === 'string' ? r : null);
-    setNote(r !== null && typeof r === 'object' ? biscuitedNote(r.corners, r.perCorner) : null);
+    setNote(r !== null && typeof r === 'object' ? biscuitedNote(r.corners, r.perCorner, r.size, r.rows) : null);
   };
   const again = () => {
     const r = biscuitMitersAgain(ids, { size, count });
     setError(typeof r === 'string' ? r : null);
-    setNote(r !== null && typeof r === 'object' ? biscuitedNote(r.corners, r.perCorner) : null);
+    setNote(r !== null && typeof r === 'object' ? biscuitedNote(r.corners, r.perCorner, r.size, r.rows) : null);
   };
   const remove = () => {
     const r = removeBiscuits(ids, 'miter');

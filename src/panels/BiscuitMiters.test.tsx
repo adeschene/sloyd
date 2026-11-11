@@ -46,7 +46,7 @@ describe('the Biscuit the miters section', () => {
     open(frame(), FRAME);
     await user.selectOptions(screen.getByLabelText('Size'), '#0');
     await user.click(button());
-    expect(screen.getByText('Biscuited 4 corners, 1 biscuit each')).toBeTruthy();
+    expect(screen.getByText('Biscuited 4 corners, 1 #0 biscuit each')).toBeTruthy();
     expect(s().past.length).toBe(1);
     expect(worldParts(s().doc).find((b) => b.id === 'L')!.miterSlots!.every((m) => m.biscuit === '0')).toBe(true);
   });
@@ -54,14 +54,14 @@ describe('the Biscuit the miters section', () => {
   it('submits the picked size and count; a field change clears the note', async () => {
     const user = userEvent.setup();
     open(frame(), FRAME);
-    const fn = vi.fn(() => ({ corners: 4, perCorner: null }));
+    const fn = vi.fn(() => ({ corners: 4, perCorner: null, size: '10' as const, rows: 1 as const }));
     act(() => useStore.setState({ biscuitMiters: fn }));
     await user.selectOptions(screen.getByLabelText('Size'), '#10');
     await user.type(screen.getAllByLabelText('Count').at(-1)!, '2');
     await user.tab();
     await user.click(button());
     expect(fn).toHaveBeenCalledWith(FRAME, { size: '10', count: 2 });
-    expect(screen.getByText('Biscuited 4 corners')).toBeTruthy();
+    expect(screen.getByText('Biscuited 4 corners with #10 biscuits')).toBeTruthy();
     await user.selectOptions(screen.getByLabelText('Size'), 'Auto');
     expect(screen.queryByText(/^Biscuited/)).toBeNull();
   });
