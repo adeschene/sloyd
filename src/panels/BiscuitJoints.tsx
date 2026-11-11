@@ -2,16 +2,17 @@ import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument, worldParts } from '../document/tree';
-import { buttJoints, type ButtJoint } from '../document/biscuits';
+import { buttJoints, removeBiscuitsPlan, type ButtJoint } from '../document/biscuits';
 import { BISCUIT_SIZES } from '../document/biscuitModel';
 import { biscuitSlotsOf, faceSlotPlace } from '../document/biscuitSlots';
 import { biscuitSlotFaults } from '../document/biscuitSlotFaults';
 import type { BiscuitSize } from '../document/types';
 import {
-  BISCUIT_AGAIN_BUTTON, BISCUIT_FIELD_COUNT, BISCUIT_FIELD_SIZE, BISCUIT_REMOVE_BUTTON, biscuitSlotsCount, biscuitsRemovedNote, BISCUIT_SIZE_AUTO, BISCUIT_SIZE_LABEL, BUTT_BUTTON, BUTT_COUNT, BUTT_HEADING, FACE_SLOTS_HEADING,
+  BISCUIT_AGAIN_BUTTON, BISCUIT_FIELD_COUNT, BISCUIT_FIELD_ROWS, BISCUIT_ROWS_LABEL, BISCUIT_FIELD_SIZE, BISCUIT_REMOVE_BUTTON, biscuitSlotsCount, biscuitsRemovedNote, BISCUIT_SIZE_AUTO, BISCUIT_SIZE_LABEL, BUTT_BUTTON, BUTT_COUNT, BUTT_HEADING, FACE_SLOTS_HEADING,
   buttJointsCount, faceBiscuitNote,
 } from '../document/biscuitText';
 import { MITER_SLOT_REMOVE } from '../document/splineText';
+import type { RowsField } from '../document/biscuitRows';
 import { AutoField } from './SplineMiters';
 
 /**
@@ -29,7 +30,11 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
   const joints = useMemo(() => (ids.length < 2 ? [] : buttJoints(flatDocument(doc), ids)), [doc, ids]);
   // Again and Remove are offered while a selected part holds a face slot (a cheap read of the parts, not the finder).
   const held = useMemo(() => worldParts(doc).reduce((n, b) => n + (ids.includes(b.id) ? biscuitSlotsOf(b).length : 0), 0), [doc, ids]);
+  // The number beside Again / Remove is what Remove would take, partners included (fu 861); the selection-only count when it refuses.
+  const removable = useMemo(() => { const r = removeBiscuitsPlan(doc, ids, 'face'); return typeof r === 'string' ? held : r.slots; }, [doc, ids, held]);
   const [size, setSize] = useState<BiscuitSize | null>(null);
+  const [rows, setRows] = useState<RowsField>(null);
+  const rowsId = useId();
   const [count, setCount] = useState<number | null>(null);
   const [bad, setBad] = useState(false);
   const sizeId = useId();
@@ -44,12 +49,12 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
   const refusal = typeof joints === 'string' ? joints : null;
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 24 ? Number(t) : null);
   const run = () => {
-    const r = biscuitButts(ids, { size, count });
+    const r = biscuitButts(ids, { size, count, rows });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? r.note : null);
   };
   const again = () => {
-    const r = biscuitButtsAgain(ids, { size, count });
+    const r = biscuitButtsAgain(ids, { size, count, rows });
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? r.note : null);
   };
@@ -62,7 +67,7 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
     <div className="row">
       <button className="add-cut" disabled={bad} onClick={again}>{BISCUIT_AGAIN_BUTTON}</button>
       <button onClick={remove}>{BISCUIT_REMOVE_BUTTON}</button>
-      <span className="field-note">{biscuitSlotsCount(held)}</span>
+      <span className="field-note">{biscuitSlotsCount(removable)}</span>
     </div>
   );
   const out = (
@@ -76,12 +81,19 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
     <>
       <h3>{BUTT_HEADING}</h3>
       {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{buttJointsCount((joints as ButtJoint[]).map((j) => j.kind))}</p>}
-      <div className="field-grid field-grid-2">
+      <div className="field-grid field-grid-3">
         <div className="field">
           <label htmlFor={sizeId}>{BISCUIT_FIELD_SIZE}</label>
           <select id={sizeId} className="input" value={size ?? ''} onChange={(e) => { setSize(e.target.value === '' ? null : (e.target.value as BiscuitSize)); clear(); }}>
             <option value="">{BISCUIT_SIZE_AUTO}</option>
             {[...BISCUIT_SIZES].reverse().map((z) => <option key={z} value={z}>{BISCUIT_SIZE_LABEL[z]}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={rowsId}>{BISCUIT_FIELD_ROWS}</label>
+          <select id={rowsId} className="input" value={rows === null ? 'auto' : String(rows)}
+            onChange={(e) => { setRows(e.target.value === 'auto' ? null : (Number(e.target.value) as 1 | 2)); clear(); }}>
+            {(['auto', '1', '2'] as const).map((k) => <option key={k} value={k}>{BISCUIT_ROWS_LABEL[k]}</option>)}
           </select>
         </div>
         <AutoField label={BISCUIT_FIELD_COUNT} value={count} show={String} parse={parseCount} error={BUTT_COUNT}

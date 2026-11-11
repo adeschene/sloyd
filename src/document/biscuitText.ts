@@ -250,6 +250,9 @@ export const BISCUIT_HEADING = 'Biscuit the miters';
 export const BISCUIT_BUTTON = 'Biscuit the miters';
 export const BISCUIT_FIELD_SIZE = 'Size';
 export const BISCUIT_FIELD_COUNT = 'Count';
+export const BISCUIT_FIELD_ROWS = 'Rows';
+/** The Rows select's option labels (fu 833, 851): Auto, one row, two rows. */
+export const BISCUIT_ROWS_LABEL: Record<'auto' | '1' | '2', string> = { auto: 'Auto', '1': '1', '2': '2' };
 export const BISCUIT_SIZE_AUTO = 'Auto';
 /** The size select's labels, by size. */
 export const BISCUIT_SIZE_LABEL: Record<BiscuitSize, string> = { '0': '#0', '10': '#10', '20': '#20', H9: 'H9', FF: 'FF' };
