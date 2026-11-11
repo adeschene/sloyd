@@ -18,7 +18,7 @@ import { HOLE_EPS } from './holes';
 import { leans } from './lean';
 import { TOUCH } from './checkTolerances';
 import { worldParts } from './tree';
-import { biscuitLens, miterSlotsOf, withMiterSlots } from './miterSlots';
+import { biscuitLens, miterSlotsOf, slotFace, withMiterSlots } from './miterSlots';
 import { miterKeysOf } from './miterKeys';
 import { hasEnteringBore, stockChecks } from './holeFaults';
 import { AUTO_BISCUIT_SIZES, BISCUIT_SIZES, biscuitSpec, isBiscuitSlot } from './biscuitModel';
@@ -36,7 +36,7 @@ import {
   BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, BISCUIT_REMOVE_NOTHING, biscuitAgainLinked, biscuitNoRoomRows, buttTooThinRows,
 } from './biscuitText';
 import { storageKey } from './treeEdit';
-import { rowConsts, rowDistance, twoRowNeed, webBound, type RowsField } from './biscuitRows';
+import { rowConsts, rowDistance, rowsKept, twoRowNeed, webBound, type RowsField } from './biscuitRows';
 
 /*
  * Biscuit the miters (biscuits spec §8): the plan and its write. Pure and numbers-only (its sentences are `biscuitText.ts`'; no
@@ -64,7 +64,12 @@ export interface BiscuitPlan { parts: Map<string, Board>; corners: number; perCo
  * is the joint's size, taking precedence over the typed Size; null falls back to `f.size` (Auto when that is null). The miter
  * planner is one size per action: the kept corners' sizes must agree, else `BISCUIT_AGAIN_MIXED`. No scope: byte for byte as before.
  */
-export interface PlanScope { only: (sides: readonly string[]) => boolean; sizeFor?: (sides: readonly string[]) => BiscuitSize | null }
+export interface PlanScope {
+  only: (sides: readonly string[]) => boolean;
+  sizeFor?: (sides: readonly string[]) => BiscuitSize | null;
+  /** The joint's rows (doubled biscuits spec §4), taking precedence over the typed Rows as `sizeFor` does Size; null falls back to `f.rows`. */
+  rowsFor?: (sides: readonly string[]) => 1 | 2 | null;
+}
 
 const EPS = 1e-9;
 const sub = (p: readonly number[], q: readonly number[]): V3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
@@ -302,12 +307,13 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
   // Step 4: the one size (largest first), every corner laid out with it and its rows (doubled biscuits spec §4): typed Rows tried
   // alone (a typed 2 that has no place goes to the next size on Size Auto, C10); Auto two rows when the corner is THICK and they
   // fit, else one row at the SAME size (C4: never a smaller size to double).
-  const rowsWanted = f.rows ?? null;
+  const rowsOfCorner = (c: FoundCorner): 1 | 2 | null => scope?.rowsFor?.(sidesOf(c)) ?? f.rows ?? null;
   let size: BiscuitSize | null = null;
   let layouts: Layout[] = [];
   let why: string | null = null;
   for (const z of typed !== null ? [typed] : AUTO_BISCUIT_SIZES) {
     const ls = found.map((c) => {
+      const rowsWanted = rowsOfCorner(c);
       if (rowsWanted !== null) return layoutOf(doc, c, z, rowsWanted);
       if (thickCorner(doc, c)) { const two = layoutOf(doc, c, z, 2); if ('avail' in two) return two; }
       return layoutOf(doc, c, z, 1);
@@ -666,7 +672,6 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
   const planned = new Map<string, { s: FaceSide; p: SideSlot; size: BiscuitSize; k: number; joint: number; row: 0 | 1 }[]>();
   const taken: ButtJoint[] = [];
   const takenRows: (1 | 2)[] = [];   // parallel to `taken`: each joint's rows
-  const rowsWanted = f.rows ?? null;
   const { thick } = rowConsts(doc.units);
   for (const j of found) {
     const [A, B] = j.sides;
@@ -680,6 +685,7 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
     // Rows (doubled biscuits spec §4): typed 1 or 2 is tried alone (a typed 2 that misses goes to the next size on Size Auto, C10);
     // Auto tries two rows first only when the joint is THICK (the contact's short side at least `thick`), then one row at the SAME
     // size, so Auto never takes a smaller size to double (C4).
+    const rowsWanted = scope?.rowsFor?.([j.a, j.b]) ?? f.rows ?? null;
     const tries: (1 | 2)[] = rowsWanted !== null ? [rowsWanted] : A.q[1] - A.q[0] >= thick - EPS ? [2, 1] : [1];
     for (const z of typed !== null ? [typed] : AUTO_BISCUIT_SIZES) {
       for (const rows of tries) {
@@ -900,12 +906,18 @@ export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: 
   const all = findCorners(flatDocument(doc), ids, WORDS);
   if (typeof all === 'string') return all;
   const kept = new Map<string, BiscuitSize>();
+  const keptRows = new Map<string, 1 | 2>();
   const drop = new Map<string, Set<string>>();
   const written: string[] = [];
   for (const c of all) {
     const old = c.sides.flatMap((s) => miterSlotsOf(s.b).filter((x) => x.end === s.end && isBiscuitSlot(x)).map((x) => ({ id: s.b.id, x })));
     if (old.length === 0) continue;
     kept.set(jointKey(c.sides.map((s) => s.b.id)), largestSize(old.map((o) => o.x.biscuit!)));
+    // Rows kept (doubled biscuits spec §4, C5): side 0's old slots' across places (from the face's v = 0), distinct values.
+    const s0 = c.sides[0]!;
+    const V = slotFace(s0.b, s0.end)!.V;
+    keptRows.set(jointKey(c.sides.map((s) => s.b.id)), rowsKept(old.filter((o) => o.id === s0.b.id)
+      .map((o) => (o.x.insetFrom === 'max' ? V - o.x.inset - o.x.short : o.x.inset))));
     for (const { id, x } of old) drop.set(id, (drop.get(id) ?? new Set()).add(x.id));
     written.push(...c.sides.map((s) => s.b.id));
   }
@@ -917,6 +929,7 @@ export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: 
   const plan = biscuitPlan(trial, ids, f, {
     only: (s) => kept.has(jointKey(s)),
     ...(f.size === null ? { sizeFor: (s: readonly string[]) => kept.get(jointKey(s)) ?? null } : {}),
+    ...(f.rows == null ? { rowsFor: (s: readonly string[]) => keptRows.get(jointKey(s)) ?? null } : {}),
   });
   if (typeof plan === 'string') return plan;
   assertCovers(stripped, plan.parts, 'biscuitAgainPlan');
@@ -936,13 +949,17 @@ export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: 
 export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: BiscuitFields): ButtPlan | string {
   const all = buttJoints(flatDocument(doc), ids);
   if (typeof all === 'string') return all;
-  type Job = { k: number; key: string; old: { id: string; slots: BiscuitSlot[] }[]; size: BiscuitSize };
+  type Job = { k: number; key: string; old: { id: string; slots: BiscuitSlot[] }[]; size: BiscuitSize; rows: 1 | 2 };
   const jobs: Job[] = [];
   all.forEach((j, k) => {
     const old = j.sides.map((s) => ({ id: s.b.id, slots: faceSlotsInContact(s) }));
     const sizes = old.flatMap((o) => o.slots.map((x) => x.biscuit));
     if (sizes.length === 0) return;
-    jobs.push({ k, key: jointKey([j.a, j.b]), old, size: largestSize(sizes) });
+    // Rows kept (doubled biscuits spec §4, C5): side 0's old slots' across places, from the across dimension's min side.
+    const w = old[0]!.slots.length > 0 ? 0 : 1;   // side 0, or side 1 when only it holds slots (a resize broke the pairing)
+    const V = j.sides[w]!.b[acrossDim(j.sides[w]!)];
+    const places = old[w]!.slots.map((x) => (x.acrossFrom === 'max' ? V - x.inset - x.short : x.inset));
+    jobs.push({ k, key: jointKey([j.a, j.b]), old, size: largestSize(sizes), rows: places.length > 0 ? rowsKept(places) : 1 });
   });
   if (jobs.length === 0) return BISCUIT_AGAIN_NOTHING;
   // C9 covers every biscuited joint's parts: a superset of those finally written (a kept joint drops out), so every refusal stays before planning.
@@ -960,6 +977,7 @@ export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: Bis
     const plan = buttBiscuitPlan(trial, ids, f, {
       only: (s) => J.has(jointKey(s)),
       ...(f.size === null ? { sizeFor: (s: readonly string[]) => J.get(jointKey(s))?.size ?? null } : {}),
+      ...(f.rows == null ? { rowsFor: (s: readonly string[]) => J.get(jointKey(s))?.rows ?? null } : {}),
     });
     if (typeof plan === 'string') return plan;
     if (plan.skipped.length === 0) {
