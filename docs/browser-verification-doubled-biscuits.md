@@ -14,3 +14,4 @@ Branch `doubled-biscuits`, no schema change. Results are filled in by the contro
 | 7 | Remove biscuits: the count beside it equals `Removed N` | PENDING |
 | 8 | Undo after each action restores one step | PENDING |
 | 9 | The Rows field's place in each panel, by eye (the user's call) | PENDING |
+| 10 | Drag a biscuited part with Properties open (one part selected, the Again / Remove row showing): no stutter (final review: the count is off the drag path) | PENDING |

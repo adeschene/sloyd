@@ -592,11 +592,13 @@ src/
 │   │                     DOUBLED ROWS (spec 2026-11-11, invs 68, 70): Rows Auto/1/2 on biscuitPlan and buttBiscuitPlan; the miter planner's acrossBand, acrossY0 and
 │   │                     stockAcross (a row's centre at q0 + c and q1 - c, one run and one set of stations from the larger stops, the Count per row), buttLayout(doc, j,
 │   │                     size, rows) with rows labelled by WORLD position, buttPickSmall (the FF/H9 tail names only the sizes that fit, never on a typed Rows 2);
-│   │                     PlanScope.rowsFor (Again keeps rows); finishSlotPlan and the butt assertion check each slot against ITS partner (C9, splines.ts slotMouthCentres)
+│   │                     PlanScope.rowsFor (Again keeps rows: side 0's old slots, else side 1's); finishSlotPlan and the butt assertion check each slot against ITS partner
+│   │                     by world mouth centre (C9, splines.ts slotMouthCentres; not keyPlan, fu 868); on Rows Auto a typed Count that two rows' stops leave no room for takes one row
 │   │                     BISCUIT AGAIN / REMOVE (spec 2026-11-10, invs 68, 70): PlanScope, biscuitAgainPlan, buttAgainPlan (re-plan the biscuited joints on a trial
 │   │                     with their old slots removed; a skipped butt joint keeps its slots by a fixed point), removeBiscuitsPlan / applyRemoveBiscuits (the ONE remover,
-│   │                     partners taken whole, types kept), sharedOutsideSelection (C9); store biscuitMitersAgain / biscuitButtsAgain / removeBiscuits; the panels' buttons
-│   │                     read a selected part's slots (BiscuitMiters.tsx, BiscuitJoints.tsx); tests biscuits.again / biscuits.remove / store.biscuitAgain / panels/BiscuitAgain
+│   │                     partners taken whole, types kept), removableBiscuitCount (the same walk, removeDrop, count only: no slot list written; the panels' number,
+│   │                     off the drag path), sharedOutsideSelection (C9); store biscuitMitersAgain / biscuitButtsAgain / removeBiscuits; the panels' buttons
+│   │                     read a selected part's slots (BiscuitMiters.tsx, BiscuitJoints.tsx; the count only while one is held); tests biscuits.again / biscuits.remove / store.biscuitAgain / panels/BiscuitAgain / panels/BiscuitRemoveCount
 │   │                     BISCUIT THE JOINTS (butt biscuits §8, inv 70): ButtKind, FaceSide (Side & { plain, face, from, along }, R-P2), ButtJoint, ButtPlan;
 │   │                     buttJoints (faceContacts among the selection, classed by axisDimensions; the whole-end rule within TOUCH; THIN_PANEL on EITHER part of an edge ↔ face, BB-R25; a leaning
 │   │                     part refuses), worldFaceSlot0 (worldSlot0's face analogue: flag flips, station rounded in a's stored frame), buttBiscuitPlan (THE

@@ -3636,7 +3636,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `biscuits.ts` `biscuitAgainPlan` (miters) and `buttAgainPlan` (joints) are the ONE re-planners (the fresh planners over a trial document
       with the old slots of the biscuited joints removed, restricted by `PlanScope`; Size Auto keeps each joint's size), and
       `removeBiscuitsPlan` the ONE remover (the selected parts' biscuit slots of the panel's kind plus each one's partner from
-      `biscuitJoints`, written through the kind's ONE writer, the marked types KEPT). Store: `biscuitMitersAgain`, `biscuitButtsAgain`,
+      `biscuitJoints`, written through the kind's ONE writer, the marked types KEPT; `removableBiscuitCount` is its count over the SAME walk,
+      `removeDrop`, with nothing written, for the panels' number, read only while a selected part holds a slot of the kind, so a drag
+      never builds the Remove plan per frame). Store: `biscuitMitersAgain`, `biscuitButtsAgain`,
       `removeBiscuits`, each decided before `edit()`, ONE `edit()`, `judgeHeld()` after, silent no-ops while exploded or gesturing.
       **A slot list shared with a world part that is not selected refuses the whole action (C9, `sharedOutsideSelection`, `biscuitAgainLinked`).**
     - **Doubled rows (doubled biscuits, fu 833; no schema change).** A thick miter takes TWO rows of biscuit slots across the shared miter
@@ -3649,9 +3651,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       old planner; a doubled miter does not slide, `c` moving inward is its only adjustment). When two rows do not fit a corner, Rows 2
       refuses the whole action naming the corner; never a silent fall back to one row. The helpers are `biscuitRows.ts` (`rowDistance`,
       `webBound`, `twoRowNeed`, `rowsKept`) and, in the miter planner, `acrossBand`, `acrossY0` and `stockAcross`. The recogniser is unchanged
-      (each row pairs with its own partner row); `finishSlotPlan` now asserts, by id, that every planned slot is paired with ITS planned
-      partner, not only the pair count (Spline and Key the miters get the same check). Biscuit again with Rows Auto keeps each corner's rows
-      (`PlanScope.rowsFor`: two when the old slots stand at two or more distinct across places); a typed Rows wins. The success note names
+      (each row pairs with its own partner row); `finishSlotPlan` now asserts that every planned slot is paired with ITS planned
+      partner, not only the pair count, matching a recognised pair to the planned slots by WORLD MOUTH CENTRE (`slotMouthCentres`, taken
+      before a group rewrites slots into canonical order), never by id or list position. The check covers Spline the miters and Biscuit
+      the miters (both through `finishSlotPlan`) and Biscuit the joints (`buttBiscuitPlan`'s own assertion, the same rule within `TOUCH`);
+      NOT Key the miters: `keyPlan` has its own assertion, which still counts pairs only (fu 868). Biscuit again with Rows Auto keeps each
+      corner's rows (`PlanScope.rowsFor`: two when the old slots stand at two or more distinct across places, read from side 0's old slots,
+      or side 1's when side 0's end holds none, as Biscuit the joints again does); a typed Rows wins. On Rows Auto a typed Count must fit
+      the two rows' run too: when their stops leave no room for it, the corner takes ONE row at the same size (the butt planner's rule). The success note names
       the size (fu 861). Residue: follow-ups 863-867.
 
 69. **A miter key kerf is a STORED feature of a part's mitered end (schema 41: `Board.miterKeys?`); `miterKeys.ts` is its ONE home (the
@@ -3880,5 +3887,5 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       are labelled by WORLD position (`row`), so a mirrored or opposed frame pairs each row with its own partner. A joint where two rows do
       not fit is SKIPPED and named on Rows 2 (never a silent single row); Auto with Size Auto never takes a smaller size just to double
       (`buttPickSmall`: the FF/H9 tail names only the sizes that fit, and is never offered on a typed Rows 2). `buttBiscuitPlan`'s assertion
-      checks each planned slot against ITS planned partner (C9). Biscuit again keeps a joint's rows (a doubled glue-up thinned until row 2
+      checks each planned slot against ITS planned partner (C9), by world mouth centre within `TOUCH`, never by id. Biscuit again keeps a joint's rows (a doubled glue-up thinned until row 2
       lies outside the contact is re-planned as one row; the stale faulted slot stays, see fu 866). Residue: follow-ups 863-867.
