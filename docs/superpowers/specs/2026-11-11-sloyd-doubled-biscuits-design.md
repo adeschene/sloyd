@@ -240,7 +240,7 @@ Fu 861's items:
 ## Amended (build)
 
 The build's rulings, from the ledger (`.superpowers/sdd/2026-11-11-sloyd-doubled-biscuits/progress.md`, every `Ruling:` line), in order.
-Unlike the spec and its §8 copy, these have not yet been put to the user.
+**DB-R1–R10 APPROVED by the user 2026-11-11** ("Rows placement is fine, approved, merge it"). The ledger was session scratch and is gone; this list is the record.
 
 - **DB-R1.** Task 1's mocked miter test uses `frame(6)`, not the brief's `frame(4)` (which refuses Count 2 as too short): the brief's fixture was wrong, the test's intent kept. Cost: nothing.
 - **DB-R2.** Rows are ordered by WORLD position (row 0 on a side whose `v` opposes side 0's is measured from that side's `q1`), not per side from each side's `q0`: the per-side wording would mislabel partner rows and fail the partner check (C9). The spec's geometry is unchanged. Cost: nothing if wrong (labels only).

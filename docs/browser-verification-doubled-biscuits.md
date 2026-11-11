@@ -1,7 +1,7 @@
 # Browser verification: doubled biscuits (fu 833, 851, 861)
 
 Dev server in the user's Chrome (`localhost:5199`, claude-in-chrome). Test projects are LEFT in place on dev; never clear the profile.
-Branch `doubled-biscuits`, no schema change. **Status: RUN 2026-11-11 — 9/10 PASS, check 9 (by eye) owed to the user.** Projects `DB check A glue-up 1-3/4`, `DB check B mitered frame 1-1/2`, `DB check C glue-up 1` LEFT in the dev profile. Setup through the app's store; the actions clicked in the panels. No console errors.
+Branch `doubled-biscuits`, no schema change. **Status: RUN 2026-11-11 — 10/10 PASS (check 9 by the user's eye).** Projects `DB check A glue-up 1-3/4`, `DB check B mitered frame 1-1/2`, `DB check C glue-up 1` LEFT in the dev profile. Setup through the app's store; the actions clicked in the panels. No console errors.
 
 | # | Check | Result |
 |---|---|---|
@@ -13,5 +13,5 @@ Branch `doubled-biscuits`, no schema change. **Status: RUN 2026-11-11 — 9/10 P
 | 6 | Biscuit again on a resized doubled joint | PASS — check A's planks lengthened to 40", Biscuit again at Auto: two rows kept (9/16" from each face), re-counted to 5 stations on the 40" run; one undo entry. |
 | 7 | Remove biscuits: the count beside it equals `Removed N` | PASS — check A with ONLY Plank 1 selected: the count reads `16 biscuit slots` (its 8 and its partner's 8); Remove biscuits: `Removed 16 biscuit slots.`; both planks bare; `#20 biscuits` kept. |
 | 8 | Undo after each action restores one step | PASS — after Remove, undo: document JSON equal to the pre-Remove state, one step; undo again removed the biscuits (one step); redo restored them; every action in checks 1–6 added exactly one entry. |
-| 9 | The Rows field's place in each panel, by eye (the user's call) | PENDING — by eye (the user): Size, Rows, Count in one row of three in both panels. |
+| 9 | The Rows field's place in each panel, by eye (the user's call) | PASS — the user, by eye (2026-11-11): Size, Rows, Count in one row of three in both panels, "Rows placement is fine". |
 | 10 | Drag a biscuited part with Properties open (one part selected, the Again / Remove row showing): no stutter (final review: the count is off the drag path) | PASS (machine) — check C, Board 1 alone selected (Again/Remove row showing, `6 biscuit slots`), dragged up by its Y arrow: frames median 16.7 ms, p95 16.8 ms, max 33.3 ms over 65 frames; drag undone. By eye under a real hand: the user. |

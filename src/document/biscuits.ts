@@ -272,7 +272,7 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: 1
  *    `biscuitCutInTheWay`); Rows (doubled biscuits spec §4) per corner at that size: typed 1 or 2 alone (a typed 2 with no room
  *    across, `acrossRows`, goes to the next size on Size Auto, C10, else refuses `biscuitNoRoomRows`), or Auto two rows when the
  *    corner is THICK (`thickCorner`) and they fit, a typed Count included (their stops leaving room for it), else one row at the
- *    same size (C4; ruling 64: the butt planner's rule); then per corner the Count (typed, refused when it does not fit; or Auto, `autoBiscuitCount`), per row, biscuit
+ *    same size (C4; DB-R9: the butt planner's rule); then per corner the Count (typed, refused when it does not fit; or Auto, `autoBiscuitCount`), per row, biscuit
  *    i centred at `stop0 + run·(2i+1)/(2N)` from `run[0]`, its station rounded to the NEAREST grid step in part `a`'s STORED frame
  *    (KM-R6), laid out on side `b` from the same distance along the run (`splinePlan`'s mapping), every row at every station
  *    (`PlannedEnd.rows` set, so `finishSlotPlan` asserts each slot's partner row by row, C9);
@@ -316,7 +316,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
     const ls = found.map((c) => {
       const rowsWanted = rowsOfCorner(c);
       if (rowsWanted !== null) return layoutOf(doc, c, z, rowsWanted);
-      // Two rows "fit" only with room for a typed Count too (final review, ruling 64, as `buttBiscuitPlan`): else one row.
+      // Two rows "fit" only with room for a typed Count too (final review, DB-R9, as `buttBiscuitPlan`): else one row.
       if (thickCorner(doc, c)) {
         const two = layoutOf(doc, c, z, 2);
         if ('avail' in two && (f.count === null || countFits(f.count, two.avail, biscuitSpec(z).long, doc.units))) return two;

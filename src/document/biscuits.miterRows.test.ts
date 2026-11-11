@@ -226,7 +226,7 @@ describe('two rows across a thick miter (spec §3)', () => {
     }
   });
 
-  it('a typed Count two rows\' stops leave no room for, on Rows Auto: one row at the same size (final review, ruling 64, as the butt planner); typed Rows 2 refuses', () => {
+  it('a typed Count two rows\' stops leave no room for, on Rows Auto: one row at the same size (final review, DB-R9, as the butt planner); typed Rows 2 refuses', () => {
     // A 5" wide, 1 1/2" thick frame (thick), rabbeted 1 1/4" into the width at each part's inside edge (the short points' side),
     // 1/2" deep from the back face: v ∈ [0, 1/2], so it crosses the near row's kerf (centred 1/2", 0.42..0.58) and misses the far
     // row's (1 ± 0.079) and the single centred row's (0.75 ± 0.079, 0.67..0.83). Typed Count 2, #20 (Auto's first size).

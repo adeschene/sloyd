@@ -606,7 +606,7 @@ src/
 │   │                     short; a planned decider fault, BB-R17, re-judged in a loop; too narrow and too thin pass their numbers, fu 847 C: the run floored to
 │   │                     the grid, the need `long` + the two stops USED (or `depth + wall`, `short + 2 × wall`) through splines.ts' ceilToGrid), Auto size per joint (C3), centred across exactly, Auto count over the
 │   │                     span between the stops (BB-R18), oneTargetPerGroup / outsideDefinition / linkSplit / writePlanned reused, the assertion against
-│   │                     biscuitJoints face pairs by id set, the marked types through uniqueName (BB-R14)), applyButtBiscuits (one document, one undo);
+│   │                     biscuitJoints face pairs by id set, each planned slot's partner by world mouth centre (C9), the marked types through uniqueName (BB-R14)), applyButtBiscuits (one document, one undo);
 │   │                     biscuits.butt.test.ts, store.buttBiscuits.test.ts
 │   │                     BISCUIT AGAIN'S SEAMS (fu 836/852, Task 1): PlanScope ({ only, sizeFor? } over the joint's two world ids in the finder's
 │   │                     order), the optional last argument of BOTH planners, applied right after the finder and BEFORE the "already" checks; sizeFor
