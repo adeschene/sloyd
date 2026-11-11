@@ -56,6 +56,7 @@ import { copyDovetail } from '../document/dovetailModel';
 import { TENON_END_FIXED, TENON_END_RECT, TENON_END_TAKEN, TENON_MEETS_RECT, TENON_SIZE_POSITIVE, tenonFaultText } from '../document/tenonText';
 import { MORTISE_MEETS_RECT, RECT_TENON_END_TAKEN, mortiseFaultText, rectTenonFaultText, rectTenonFaultWords, rectTenonKeyText, rectTenonLeaning, rectTenonRemoveFirst } from '../document/rectTenonText';
 import type { HardwareTarget } from '../document/hardware';
+import type { BiscuitSize } from '../document/types';
 import { boardHoles, copyHoleRow, headProblem, holeTouchesBox, sameHoleRow } from '../document/holes';
 import { withinTiltBound } from '../document/holeTilt';
 import { pruneMaterials, upsertMaterials, materialUses } from '../document/materials';
@@ -829,7 +830,7 @@ interface StoreState {
    * 24). On success the counts the plan used (the panel's note, `biscuitedNote`); null and nothing done while exploded (inv 47,
    * SM-R8: a silent no-op) or gesturing, and for a stale id.
    */
-  biscuitMiters: (ids: string[], f: BiscuitFields) => { corners: number; perCorner: number | null } | string | null;
+  biscuitMiters: (ids: string[], f: BiscuitFields) => { corners: number; perCorner: number | null; size: BiscuitSize; rows: 1 | 2 | null } | string | null;
   /**
    * Biscuit the joints (butt biscuits spec §8.3) among world parts `ids`: `buttBiscuitPlan` decides every whole-action refusal
    * before `edit()` (its sentence returned) and SKIPS the joints that cannot take a biscuit; ONE `edit` writes the plan
@@ -843,7 +844,7 @@ interface StoreState {
    * Biscuit again, miters (Biscuit again spec §4, §6): `biscuitMiters`' gates and return, decided by `biscuitAgainPlan` (the old
    * slots of the selected biscuited corners replaced, Auto keeping each size) before `edit()`; ONE `edit`, ONE undo entry.
    */
-  biscuitMitersAgain: (ids: string[], f: BiscuitFields) => { corners: number; perCorner: number | null } | string | null;
+  biscuitMitersAgain: (ids: string[], f: BiscuitFields) => { corners: number; perCorner: number | null; size: BiscuitSize; rows: 1 | 2 | null } | string | null;
   /** Biscuit again, joints (spec §4): `biscuitButts`' gates and return, decided by `buttAgainPlan`; a joint the re-plan skips keeps its old slots. */
   biscuitButtsAgain: (ids: string[], f: BiscuitFields) => { joints: number; skipped: number; note: string } | string | null;
   /**
@@ -3464,7 +3465,7 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => applyBiscuits(doc, plan));
       // Inv 24: slots were cut in miter faces (their mouths are snap points); judged on the written document.
       judgeHeld();
-      return { corners: plan.corners, perCorner: plan.perCorner };
+      return { corners: plan.corners, perCorner: plan.perCorner, size: plan.size, rows: plan.rows };
     },
 
     biscuitButts: (ids, f) => {
@@ -3474,7 +3475,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
       const plan = buttBiscuitPlan(doc0, ids, f);
       if (typeof plan === 'string') return plan;
-      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped);
+      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped, plan.doubled);
       // Every joint skipped: nothing to write, so no undo entry (spec §8.1: the note names them all).
       if (plan.joints === 0) return { joints: 0, skipped: plan.skipped.length, note };
       edit((doc) => applyButtBiscuits(doc, plan));
@@ -3492,7 +3493,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (typeof plan === 'string') return plan;
       edit((doc) => applyBiscuits(doc, plan));
       judgeHeld(); // Inv 24: slots were re-cut in miter faces; judged on the written document.
-      return { corners: plan.corners, perCorner: plan.perCorner };
+      return { corners: plan.corners, perCorner: plan.perCorner, size: plan.size, rows: plan.rows };
     },
 
     biscuitButtsAgain: (ids, f) => {
@@ -3502,7 +3503,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
       const plan = buttAgainPlan(doc0, ids, f);
       if (typeof plan === 'string') return plan;
-      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped);
+      const note = buttBiscuitedNote(plan.joints, plan.sizes, plan.skipped, plan.doubled);
       // Every joint skipped: nothing to write (the old slots are all kept), so no undo entry.
       if (plan.joints === 0) return { joints: 0, skipped: plan.skipped.length, note };
       edit((doc) => applyButtBiscuits(doc, plan));

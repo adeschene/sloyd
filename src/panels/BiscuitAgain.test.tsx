@@ -50,7 +50,7 @@ describe('Biscuit the joints: Again and Remove', () => {
     act(() => useStore.setState({ biscuitButtsAgain: fn }));
     await user.selectOptions(screen.getByLabelText('Size'), '#10');
     await user.click(btn('Biscuit again')!);
-    expect(fn).toHaveBeenCalledWith(ALL, { size: '10', count: null });
+    expect(fn).toHaveBeenCalledWith(ALL, { size: '10', count: null, rows: null });
     expect(screen.getByText('Biscuited again.')).toBeTruthy();
   });
 
@@ -81,6 +81,19 @@ describe('Biscuit the joints: Again and Remove', () => {
     act(() => useStore.setState({ removeBiscuits: fn }));
     await user.click(btn('Remove biscuits')!);
     expect(fn).toHaveBeenCalledWith(['B'], 'face');
+  });
+
+  it('one part of a biscuited carcase: the count is what Remove takes, and Remove says the same N', async () => {
+    const user = userEvent.setup();
+    open(carcaseDoc(), ALL);
+    act(() => { s().biscuitButts(ALL, { size: null, count: null }); });
+    act(() => { s().selectBoard('B'); });
+    const own = (b: { biscuitSlots?: unknown[] }) => b.biscuitSlots?.length ?? 0;
+    const bottom = own(worldParts(s().doc).find((b) => b.id === 'B')!);
+    expect(bottom).toBeLessThan(16);
+    expect(screen.getByText(biscuitSlotsCount(bottom * 2))).toBeTruthy();
+    await user.click(btn('Remove biscuits')!);
+    expect(screen.getByText(biscuitsRemovedNote(bottom * 2))).toBeTruthy();
   });
 
   it('two parts whose joint the finder no longer finds still show the Again / Remove row, not the main button', () => {

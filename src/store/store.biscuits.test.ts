@@ -36,7 +36,7 @@ beforeEach(() => setup(docOf(frame(2))));
 describe('biscuitMiters (spec §8.3)', () => {
   it('ONE undo entry removes the slots and the created type together; redo restores both', () => {
     const before = s().doc;
-    expect(s().biscuitMiters(FR, AUTO)).toEqual({ corners: 4, perCorner: 1 });
+    expect(s().biscuitMiters(FR, AUTO)).toEqual({ corners: 4, perCorner: 1, size: '10', rows: 1 });
     expect(s().past.length).toBe(1);
     expect(stored().every((b) => b.miterSlots!.length === 2 && b.miterSlots!.every((x) => x.biscuit === '10'))).toBe(true);
     expect(s().doc.hardwareTypes.map((t) => [t.name, t.biscuit])).toEqual([['#10 biscuits', '10']]);
@@ -49,9 +49,24 @@ describe('biscuitMiters (spec §8.3)', () => {
     expect(s().doc.hardwareTypes).toHaveLength(1);
   });
 
+  it('two rows (doubled biscuits spec §7): a 1 1/2" thick frame on Auto adds exactly ONE undo entry; undo removes both rows', () => {
+    // 2 1/2" wide, 1 1/2" thick (thick): two rows of #20 at c = 1/2", one biscuit per row per corner (the miterRows table).
+    const thick = [stile('L', 'Left', 0, -1, { width: 2.5, thickness: 1.5 }), stile('R', 'Right', 9.5, 1, { width: 2.5, thickness: 1.5 }),
+      rail('T', 'Top', true, { width: 2.5, thickness: 1.5 }), rail('B', 'Bottom', false, { width: 2.5, thickness: 1.5 })];
+    setup(docOf(thick));
+    const before = s().doc;
+    expect(s().biscuitMiters(FR, AUTO)).toEqual({ corners: 4, perCorner: 1, size: '20', rows: 2 });
+    expect(s().past.length).toBe(1);
+    // Two rows at one station: 4 slots on every part (2 ends × 2 rows).
+    expect(stored().every((b) => b.miterSlots!.length === 4)).toBe(true);
+    s().undo();
+    expect(s().doc).toEqual(before);
+    expect(s().past.length).toBe(0);
+  });
+
   it('a second run on other corners reuses the type: still one type', () => {
-    expect(s().biscuitMiters(['L', 'T'], AUTO)).toEqual({ corners: 1, perCorner: 1 });
-    expect(s().biscuitMiters(['R', 'B'], AUTO)).toEqual({ corners: 1, perCorner: 1 });
+    expect(s().biscuitMiters(['L', 'T'], AUTO)).toEqual({ corners: 1, perCorner: 1, size: '10', rows: 1 });
+    expect(s().biscuitMiters(['R', 'B'], AUTO)).toEqual({ corners: 1, perCorner: 1, size: '10', rows: 1 });
     expect(s().doc.hardwareTypes).toHaveLength(1);
     expect(s().past.length).toBe(2);
   });
@@ -66,13 +81,13 @@ describe('biscuitMiters (spec §8.3)', () => {
   it('every refusal leaves the document object identical and pushes nothing', () => {
     refuses(FR, { size: null, count: 0 }, BISCUIT_COUNT);
     refuses(FR, { size: '20', count: null }, biscuitTooSmall('Left', 'Top', '20'));
-    expect(s().biscuitMiters(['L', 'T'], AUTO)).toEqual({ corners: 1, perCorner: 1 });
+    expect(s().biscuitMiters(['L', 'T'], AUTO)).toEqual({ corners: 1, perCorner: 1, size: '10', rows: 1 });
     refuses(FR, AUTO, biscuitAlready('Left', 'max'));
   });
 });
 
 describe('the shared refusals in biscuit words, end to end (fu 844(1)): each before edit()', () => {
-  const DONE = { corners: expect.any(Number), perCorner: expect.any(Number) };
+  const DONE = { corners: expect.any(Number), perCorner: expect.any(Number), size: expect.any(String), rows: 1 };
 
   it('a rectangular cut no stop clears (the back cut away 3/8" deep across the full width): the cut names its part', () => {
     const boards = frame(2).map((b) => (b.id === 'L'

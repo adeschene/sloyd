@@ -14,10 +14,10 @@ export function stile(id: string, name: string, x: number, outer: -1 | 1, o: { r
   return { ...b, angleCuts: ([1, -1] as const).map((s, i) =>
     ({ id: `m${i}`, ...miterCut({ end: endFacing(b, 1, s), across: 'width', longSide: endFacing(b, 0, outer), ratio: o.ratio ?? 1 }, b) })) };
 }
-export function rail(id: string, name: string, top: boolean, o: { ratio?: number; width?: number; x?: number } = {}): Board {
+export function rail(id: string, name: string, top: boolean, o: { ratio?: number; width?: number; x?: number; thickness?: number } = {}): Board {
   // A narrower rail keeps its outer edge on the frame's (so its miters still lie on the stiles' diagonals).
   const w = o.width ?? 1.5;
-  const b = createBoard({ id, name, posture: 'on-edge', position: [o.x ?? 0, top ? 12 - w : 0, 0], length: 12, width: w, thickness: 0.75 });
+  const b = createBoard({ id, name, posture: 'on-edge', position: [o.x ?? 0, top ? 12 - w : 0, 0], length: 12, width: w, thickness: o.thickness ?? 0.75 });
   return { ...b, angleCuts: ([-1, 1] as const).map((s, i) =>
     ({ id: `m${i}`, ...miterCut({ end: endFacing(b, 0, s), across: 'width', longSide: endFacing(b, 1, top ? 1 : -1), ratio: o.ratio ?? 1 }, b) })) };
 }

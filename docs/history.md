@@ -8326,3 +8326,15 @@ records. Inv 67 is new.
   Remove never showed for one selected part or a broken joint, the cases it exists for; fixed with skipped joints matched by id rather than
   display name. Rulings BA-R1–R5 approved. Browser check 12/12 PASS (check 8 partial: the miter resize is pinned by the unit test). Deployed 2026-11-10 as `eb78d1f9`
   (`index-BfWuEYWb.js`): hash matched `dist/` in-network and at the edge, the old bundle 404s, CSP at the edge.
+
+
+## Doubled biscuits (fu 833 + 851 + 861; 2026-11-11, branch `doubled-biscuits`, no schema change, not yet merged)
+
+- Two rows of biscuit slots across a thick miter (fu 833) or a thick butt, edge or T joint (fu 851), with a Rows field (Auto/1/2) in both panels.
+  The rows are symmetric (one fence setting `c` from each across edge, on the grid), share one run and one size, and keep a 1/8" (3 mm) web;
+  Auto doubles at 1 1/2" (38 mm) on both sides. The single row is byte for byte as before. The numbers live in the new `biscuitRows.ts`.
+- Subagent-driven, 8 tasks. Task 1 first strengthened the planners' assertions to check each slot against ITS planned partner (a count alone
+  would pass a crossed pairing). Biscuit again keeps rows (`PlanScope.rowsFor`); the panels' count beside Remove now reads `removeBiscuitsPlan`
+  so it equals `Removed N`; fu 861's items were applied (the miter note names the size, the FF/H9 tail names only sizes that fit). A task
+  review found a doubled glue-up thinned past row 2 is left stale by Again (pre-existing, fu 866). Task 7's quiet full run reopened five stale
+  old-tail expectations. Residue fu 863–867. The browser check and merge are the controller's, with the user.

@@ -6,7 +6,8 @@ FF-R1–R4) and Biscuit again (fu 836 + 852, `2026-11-10-sloyd-biscuit-again-des
 this round widens the two planners' ACROSS step and changes no slot shape, lens, fault rule, recogniser or count rule.
 
 The user asked to skip the brainstorming questions (2026-11-11). Every choice below is my call, marked **C-n** in §9 with its cost.
-The copy proposals in §8 are drafts awaiting the user's approval, as in earlier copy reviews.
+The copy in §8 was proposed for the user's approval, as in earlier copy reviews, and is **APPROVED by the user 2026-11-11** with the
+spec ("Approved").
 
 ## 1. What and why
 
@@ -174,7 +175,7 @@ single row is byte for byte as before.** No PROHIBITION is added or widened. `do
   on Auto (two rows, by eye); a thick mitered frame; Rows 1 and 2 typed; the cut list's two lines; the hardware count; Biscuit again
   on a resized doubled joint; undo. The Rows field's place in each panel is checked by eye (§8.6).
 
-## 8. Copy (drafts for the user's approval; fu 861 folded in)
+## 8. Copy (APPROVED by the user 2026-11-11 with the spec; fu 861 folded in)
 
 New strings for this round:
 1. The field: label `Rows`, options `Auto`, `1`, `2`.
@@ -235,3 +236,23 @@ Fu 861's items:
 - A doubled cut-list line (`2 rows of …`, C7).
 - Three rows, staggered rows (non-goals).
 - Plans callouts naming doubled biscuits, joined to fu 837/853.
+
+## Amended (build)
+
+The build's rulings, from the ledger (`.superpowers/sdd/2026-11-11-sloyd-doubled-biscuits/progress.md`, every `Ruling:` line), in order.
+**DB-R1–R10 APPROVED by the user 2026-11-11** ("Rows placement is fine, approved, merge it"). The ledger was session scratch and is gone; this list is the record.
+
+- **DB-R1.** Task 1's mocked miter test uses `frame(6)`, not the brief's `frame(4)` (which refuses Count 2 as too short): the brief's fixture was wrong, the test's intent kept. Cost: nothing.
+- **DB-R2.** Rows are ordered by WORLD position (row 0 on a side whose `v` opposes side 0's is measured from that side's `q1`), not per side from each side's `q0`: the per-side wording would mislabel partner rows and fail the partner check (C9). The spec's geometry is unchanged. Cost: nothing if wrong (labels only).
+- **DB-R3.** Between Task 3 and Task 5, Biscuit again on Auto turning a thick single-row joint double was accepted as interim; Task 5 adds `rowsFor` (keep). Cost: nothing once Task 5 landed.
+- **DB-R4.** The butt note uses `, 2 in 2 rows` (the §8.3 examples and the plan) over the one-line `, some in 2 rows`: the examples are concrete and approved copy. Cost: one string if the user prefers "some".
+- **DB-R5.** Task 5 adds a miter test the brief lacked: a single-row thick miter (made with Rows 1) kept single by Again on Auto (both Task 3 and 4 reviews asked for it; §4 C5 requires it). Cost: one test.
+- **DB-R6.** Review Focus 4 (butt) replaced: a doubled glue-up thinned to 5/8" leaves row 2 outside the contact, so Again (the contact read, BA spec §3) sees one row and re-plans one; the out-of-stock slot stays stored, faulted and noted (inv 70 keeps later faults). Pre-existing Again behaviour, filed as fu 866. Cost: a stale faulted slot the user removes with Remove biscuits.
+- **DB-R7.** `keyPlan`'s assertion stays count-only. The docs (inv 68, the `biscuits.pairAssert.ok` test title) say the partner check covers Spline the miters, Biscuit the miters and Biscuit the joints, by world mouth centre. C9 assumed `keyPlan` shared `finishSlotPlan`; it does not, and widening the check into kerfs is new scope: fu 868. Cost: a key-planner partner check deferred.
+- **DB-R8.** §8's copy is marked APPROVED 2026-11-11: the user said "Approved" on the spec, whose §8 asked for approval. Cost: nothing.
+- **DB-R9.** Biscuit the miters with Rows Auto and a typed Count falls back to ONE row at the same size when two rows' stops leave no room for the Count, as the butt planner does ("two rows fit" includes the Count; the planners agree). Cost: a refusal turned into a single-row plan, if the user wanted the refusal.
+- **DB-R10.** The final review's fixes go in this round's fix wave (the reviewer's triage):
+  - the panels' Again / Remove count is gated on a held slot and read through the count-only `removableBiscuitCount` (Remove's own walk), off the drag path;
+  - the miter kept-rows read falls back to side 1;
+  - two-row Shape-user and definition-copy tests (miters both, butt the definition copies) and a two-row one-undo-entry store test for each action.
+  Cost: nothing beyond the fix wave.

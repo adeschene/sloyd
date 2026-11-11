@@ -188,9 +188,10 @@ describe('the rules (spec §8.2)', () => {
     const p = planOf(doc, [...BOX, ...tall.map((b) => b.id)]);
     expect(p.corners).toBe(8);
     expect(p.perCorner).toBeNull();
-    expect(biscuitedNote(8, null)).toBe('Biscuited 8 corners');
-    expect(biscuitedNote(4, 3)).toBe('Biscuited 4 corners, 3 biscuits each');
-    expect(biscuitedNote(1, 1)).toBe('Biscuited 1 corner, 1 biscuit each');
+    // The note names the size (doubled biscuits spec §8.2, fu 861 item 2, approved copy).
+    expect(biscuitedNote(8, null, p.size, p.rows)).toBe(`Biscuited 8 corners with #${p.size} biscuits`);
+    expect(biscuitedNote(4, 3, '20', 1)).toBe('Biscuited 4 corners, 3 #20 biscuits each');
+    expect(biscuitedNote(1, 1, '20', 1)).toBe('Biscuited 1 corner, 1 #20 biscuit each');
   });
 
   it('Auto size is ONE size for the action: the largest that fits every corner (a 2" and a 2 1/2" frame together take #10)', () => {

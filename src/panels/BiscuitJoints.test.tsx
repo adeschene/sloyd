@@ -66,6 +66,18 @@ describe('the Biscuit the joints section', () => {
     expect(button().disabled).toBe(true);
   });
 
+  it('a Rows select (Auto, 1, 2); choosing 2 passes rows: 2', async () => {
+    const user = userEvent.setup();
+    open(docOf(carcase()), ALL);
+    const sel = screen.getAllByLabelText('Rows').at(-1) as HTMLSelectElement;
+    expect(Array.from(sel.options).map((o) => o.text)).toEqual(['Auto', '1', '2']);
+    const fn = vi.fn(() => ({ joints: 3, skipped: 0, note: 'ok' }));
+    act(() => useStore.setState({ biscuitButts: fn }));
+    await user.selectOptions(sel, '2');
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(ALL, { size: null, count: null, rows: 2 });
+  });
+
   it('submits the picked size and count; the note shows the skipped joints; a field change clears it', async () => {
     const user = userEvent.setup();
     open(docOf(carcase()), ALL);
@@ -75,7 +87,7 @@ describe('the Biscuit the joints section', () => {
     await user.type(screen.getAllByLabelText('Count').at(-1)!, '2');
     await user.tab();
     await user.click(button());
-    expect(fn).toHaveBeenCalledWith(ALL, { size: '10', count: 2 });
+    expect(fn).toHaveBeenCalledWith(ALL, { size: '10', count: 2, rows: null });
     expect(screen.getByText(/Skipped Top – Left: too narrow/)).toBeTruthy();
     await user.selectOptions(screen.getAllByLabelText('Size').at(-1)!, 'Auto');
     expect(screen.queryByText(/Skipped Top/)).toBeNull();
