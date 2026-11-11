@@ -8,7 +8,7 @@ import { miterSlotsOf } from './miterSlots';
 import { isBiscuitSlot } from './biscuitModel';
 import { biscuitJoints } from './splines';
 import { flatDocument, worldParts } from './tree';
-import { applyButtBiscuits, buttBiscuitPlan, applyRemoveBiscuits, removeBiscuitsPlan, type BiscuitFields } from './biscuits';
+import { applyButtBiscuits, buttBiscuitPlan, applyRemoveBiscuits, removableBiscuitCount, removeBiscuitsPlan, type BiscuitFields } from './biscuits';
 import { BISCUIT_REMOVE_NOTHING, biscuitAgainLinked } from './biscuitText';
 
 /*
@@ -28,6 +28,8 @@ const setBoard = (doc: SloydDocument, id: string, o: Partial<Board>): SloydDocum
 function remove(doc: SloydDocument, ids: string[], kind: 'miter' | 'face') {
   const p = removeBiscuitsPlan(doc, ids, kind);
   if (typeof p === 'string') throw new Error(`refused: ${p}`);
+  // The panels' count-only path (final review, item 1): the same walk, so the same number, with no slot list written.
+  expect(removableBiscuitCount(doc, ids, kind)).toBe(p.slots);
   return p;
 }
 /** The refusal, asserting the document is untouched. */
@@ -36,6 +38,11 @@ function refusal(doc: SloydDocument, run: () => unknown): unknown {
   const r = run();
   expect(JSON.stringify(doc)).toBe(before);
   return r;
+}
+/** A Remove refusal on both paths: the plan's sentence, and the count-only path's null. */
+function refused(doc: SloydDocument, ids: string[], kind: 'miter' | 'face'): unknown {
+  expect(removableBiscuitCount(doc, ids, kind)).toBeNull();
+  return refusal(doc, () => removeBiscuitsPlan(doc, ids, kind));
 }
 
 const side = (id: string, name: string, x: number, d: number) =>
@@ -91,7 +98,7 @@ describe('Remove biscuits, face slots (spec §5)', () => {
 
   it('kind face leaves miter biscuit slots alone', () => {
     const doc = docOf([...biscuitFrame('10')]);
-    expect(removeBiscuitsPlan(doc, FRAME, 'face')).toBe(BISCUIT_REMOVE_NOTHING);
+    expect(refused(doc, FRAME, 'face')).toBe(BISCUIT_REMOVE_NOTHING);
   });
 });
 
@@ -144,7 +151,7 @@ describe('Remove biscuits, miter slots (spec §5)', () => {
 
   it('nothing biscuited refuses with the copy; the document is untouched', () => {
     const doc = docOf(biscuitFrame('10').map((b) => { const { miterSlots: _m, ...rest } = b; return rest as Board; }));
-    expect(refusal(doc, () => removeBiscuitsPlan(doc, FRAME, 'miter'))).toBe(BISCUIT_REMOVE_NOTHING);
+    expect(refused(doc, FRAME, 'miter')).toBe(BISCUIT_REMOVE_NOTHING);
     expect(BISCUIT_REMOVE_NOTHING).toBe('Nothing to remove: none of these parts has biscuit slots.');
   });
 });
@@ -156,7 +163,7 @@ describe('Remove biscuits, shared storage (C9) and mirrors', () => {
     const raw = docOf([...parts, spare]);
     const doc = migrateDocument(linksToShapes(raw, new Map([[raw.boards[2]!, 'K'], [raw.boards[4]!, 'K']])));
     expect(doc.shapes).toHaveLength(1);
-    expect(refusal(doc, () => removeBiscuitsPlan(doc, FRAME, 'miter'))).toBe(biscuitAgainLinked('Top', 'Spare'));
+    expect(refused(doc, FRAME, 'miter')).toBe(biscuitAgainLinked('Top', 'Spare'));
     const p = remove(doc, [...FRAME, 'X'], 'miter');
     const after = applyRemoveBiscuits(doc, p);
     expect(miterBiscuitIds(part(after, 'T'))).toEqual([]);
@@ -168,7 +175,7 @@ describe('Remove biscuits, shared storage (C9) and mirrors', () => {
     const spare: Board = { ...parts[2]!, id: 'X', name: 'Spare', position: [40, 40, 0] };
     const raw = docOf([...parts, spare]);
     const doc = migrateDocument(linksToShapes(raw, new Map([[raw.boards[2]!, 'K'], [raw.boards[4]!, 'K']])));
-    expect(refusal(doc, () => removeBiscuitsPlan(doc, ['L'], 'miter'))).toBe(biscuitAgainLinked('Top', 'Spare'));
+    expect(refused(doc, ['L'], 'miter')).toBe(biscuitAgainLinked('Top', 'Spare'));
   });
 
   it('a mirrored instance: its slots are removed and the STORED slots are gone', () => {
@@ -192,7 +199,7 @@ describe('Remove biscuits, shared storage (C9) and mirrors', () => {
     const copyOf = (i: number) => parts.filter((b) => flatDocument(doc).boards.find((x) => x.id === b.id)!.name.includes(`i${i}`)).map((b) => b.id);
     const one = copyOf(1);
     expect(one).toHaveLength(4);
-    const r = refusal(doc, () => removeBiscuitsPlan(doc, one, 'face'));
+    const r = refused(doc, one, 'face');
     expect(typeof r).toBe('string');
     expect(r).toMatch(/is linked to .*, which isn't selected/);
     const p = remove(doc, ALL(doc), 'face');

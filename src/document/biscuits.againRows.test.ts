@@ -4,9 +4,9 @@ import type { BiscuitSlot, Board, MiterSlot, SloydDocument } from './types';
 import { biscuitSlotsOf } from './biscuitSlots';
 import { slotFace } from './miterSlots';
 import { rail, stile } from './splineFixtures';
-import { worldParts } from './tree';
+import { flatDocument, worldParts } from './tree';
 import {
-  applyBiscuits, applyButtBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, type BiscuitFields,
+  applyBiscuits, applyButtBiscuits, biscuitAgainPlan, biscuitCorners, biscuitPlan, buttAgainPlan, buttBiscuitPlan, type BiscuitFields,
 } from './biscuits';
 import { biscuitNoRoomRows } from './biscuitText';
 
@@ -141,6 +141,30 @@ describe('Biscuit again on miters keeps the rows', () => {
     expect(p.rows).toBe(1);
     expect(rowCounts(p.parts.values()).every((n) => n === 1)).toBe(true);
     expect(rowCounts(p.parts.values())).toHaveLength(8);
+  });
+
+  it('a doubled corner whose side 0 end lost its slots by hand: Again on Auto reads side 1\'s old slots and keeps TWO rows (as buttAgainPlan does)', () => {
+    // The doubled 1 1/2" frame (c = 1/2": centres 1/2" and 1" on every end). One corner's side 0 (by the finder, never assumed)
+    // has its biscuit slots at that end deleted; side 1's two rows remain, so the corner is still biscuited and its rows kept are
+    // side 1's two distinct places. The corner is planned with two rows, c = 1/2" again.
+    const doc0 = miterDone(docOf(frame(2.5, 1.5)), AUTO);
+    const corners = biscuitCorners(flatDocument(doc0), FR);
+    if (typeof corners === 'string') throw new Error(corners);
+    const s0 = corners[0]!.sides[0]!;
+    const s1 = corners[0]!.sides[1]!;
+    const doc = { ...doc0, boards: (doc0.boards as Board[]).map((b) => (b.id === s0.b.id
+      ? { ...b, miterSlots: (b.miterSlots ?? []).filter((x) => x.end !== s0.end) } : b)) };
+    expect(centresAt(part(doc, s0.b.id), s0.end)).toEqual([]);
+    expect(centresAt(part(doc, s1.b.id), s1.end)).toHaveLength(2);
+    const p = biscuitAgainPlan(doc, FR, AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.rows).toBe(2);
+    for (const s of [s0, s1]) {
+      const cs = centresAt(p.parts.get(s.b.id)!, s.end);
+      expect(cs).toHaveLength(2);
+      expect(cs[0]).toBeCloseTo(0.5, 12);
+      expect(cs[1]).toBeCloseTo(1.0, 12);
+    }
   });
 
   it('a doubled corner made too thin (5/8"): Again on Auto refuses whole, biscuitNoRoomRows; typed Rows 1 plans', () => {

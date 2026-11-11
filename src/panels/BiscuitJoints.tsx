@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument, worldParts } from '../document/tree';
-import { buttJoints, removeBiscuitsPlan, type ButtJoint } from '../document/biscuits';
+import { buttJoints, removableBiscuitCount, type ButtJoint } from '../document/biscuits';
 import { BISCUIT_SIZES } from '../document/biscuitModel';
 import { biscuitSlotsOf, faceSlotPlace } from '../document/biscuitSlots';
 import { biscuitSlotFaults } from '../document/biscuitSlotFaults';
@@ -31,7 +31,7 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
   // Again and Remove are offered while a selected part holds a face slot (a cheap read of the parts, not the finder).
   const held = useMemo(() => worldParts(doc).reduce((n, b) => n + (ids.includes(b.id) ? biscuitSlotsOf(b).length : 0), 0), [doc, ids]);
   // The number beside Again / Remove is what Remove would take, partners included (fu 861); the selection-only count when it refuses.
-  const removable = useMemo(() => { const r = removeBiscuitsPlan(doc, ids, 'face'); return typeof r === 'string' ? held : r.slots; }, [doc, ids, held]);
+  const removable = useMemo(() => (held === 0 ? 0 : removableBiscuitCount(doc, ids, 'face') ?? held), [doc, ids, held]);
   const [size, setSize] = useState<BiscuitSize | null>(null);
   const [rows, setRows] = useState<RowsField>(null);
   const rowsId = useId();

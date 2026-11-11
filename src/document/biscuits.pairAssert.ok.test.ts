@@ -7,7 +7,9 @@ import { biscuitPlan, buttBiscuitPlan } from './biscuits';
 import { splinePlan } from './splines';
 import { keyPlan } from './keyedMiters';
 
-/* C9: with the true recogniser the strengthened assertions still pass (they are not stricter than the truth). */
+/* C9: with the true recogniser the strengthened partner assertions (Spline the miters, Biscuit the miters, Biscuit the joints:
+ * each slot's partner matched by WORLD MOUTH CENTRE) still pass (they are not stricter than the truth). Key the miters is planned
+ * here too, but its assertion is unchanged and still counts pairs (`keyPlan`'s own, fu 868): it passes because it is unchanged. */
 const docOf = (boards: Board[]): SloydDocument => ({ ...createDocument('Doc'), boards });
 const frame = (w: number) => [stile('L', 'Left', 0, -1, { width: w }), stile('R', 'Right', 12 - w, 1, { width: w }), rail('T', 'Top', true, { width: w }), rail('B', 'Bottom', false, { width: w })];
 const IDS = ['L', 'R', 'T', 'B'];
@@ -17,7 +19,7 @@ const side = (id: string, name: string, x: number) =>
 const flatP = (id: string, name: string, y: number) => createBoard({ id, name, length: 36, width: 11.25, thickness: T, position: [0, y, 0] });
 
 describe('the partner assertions pass on the true recogniser (C9)', () => {
-  it('Spline, Key and Biscuit the miters plan on frame(2) and frame(6)', () => {
+  it('Spline and Biscuit the miters (the partner check) and Key the miters (its unchanged count check) plan on frame(2) and frame(6)', () => {
     const doc = docOf(frame(2));
     const wide = docOf(frame(6));
     expect(typeof splinePlan(doc, IDS, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null })).not.toBe('string');

@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildCutList, createDocument } from './document';
+import { buildCutList, createDocument, migrateDocument } from './document';
 import type { Board, Definition, MiterSlot, SloydDocument } from './types';
 import { boxParts, BOX, rail, stile } from './splineFixtures';
 import { biscuitSpec } from './biscuitModel';
 import { hardwareTotals } from './hardware';
+import { linksToShapes } from './linksToShapes';
 import { slotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { biscuitJoints, miterCorners, type MiterCorner } from './splines';
 import { flatDocument, worldParts } from './tree';
 import { applyBiscuits, biscuitCorners, biscuitPlan, type BiscuitFields, type BiscuitPlan } from './biscuits';
-import { biscuitedNote, biscuitNoRoomRows } from './biscuitText';
+import { biscuitedNote, biscuitNoRoomRows, biscuitTooShort } from './biscuitText';
 import type { BiscuitSize } from './types';
 
 /*
@@ -225,6 +226,41 @@ describe('two rows across a thick miter (spec §3)', () => {
     }
   });
 
+  it('a typed Count two rows\' stops leave no room for, on Rows Auto: one row at the same size (final review, ruling 64, as the butt planner); typed Rows 2 refuses', () => {
+    // A 5" wide, 1 1/2" thick frame (thick), rabbeted 1 1/4" into the width at each part's inside edge (the short points' side),
+    // 1/2" deep from the back face: v ∈ [0, 1/2], so it crosses the near row's kerf (centred 1/2", 0.42..0.58) and misses the far
+    // row's (1 ± 0.079) and the single centred row's (0.75 ± 0.079, 0.67..0.83). Typed Count 2, #20 (Auto's first size).
+    // The run: the 45° miter face, 5·√2 = 7.07107". #20 chord long = 2·√(2·50·12.3 − 12.3²) mm = 65.687 mm = 2.58612"; Count 2
+    // fits (R11) when avail ≥ 2·(long + 1/4) = 5.67224".
+    // One row: no rabbet in its box. At the long point (the acute 45° wedge) a lens point x along the face from the slot end and
+    // δ deep is (x − δ)/√2 from the outside edge, least at the chord end (the arc's slope there, tan(asin(1.293/1.9685)) = 0.87,
+    // is under 1), so the stock need is √2·wall = 0.0884; plus the 1/8" allowance, up to the 1/16": ≤ 4/16. At the short point
+    // (the obtuse 135° wedge) the wood only widens inward: the need is the allowance, ≤ 4/16 rounded. avail₁ ≥ 7.07107 − 0.5 =
+    // 6.57107 ≥ 5.67224 (margin 0.90"): Count 2 fits one row.
+    // Two rows: both share the LARGER stop at each end. At the short end the near row's chord end, at the surface (δ = 0), must
+    // clear the rabbet across the width: s0/√2 ≥ 1 1/4", s0 ≥ 1.76777, plus the allowance: ≥ 1.89277; at the long end ≥ the
+    // allowance 1/8". avail₂ ≤ 7.07107 − 1.89277 − 0.125 = 5.05330 < 5.67224 (margin 0.62"): no room for Count 2 in two rows,
+    // though one #20 fits: each stop rounds up less than 1/16" past its need (the long end's need ≤ 0.0884 + 1/8 as above), so
+    // avail₂ ≥ 7.07107 − (1.89277 + 1/16) − 4/16 = 4.86580 ≥ 2.58612; two rows "fit" on Count Auto.
+    const inside: Record<string, 'min' | 'max'> = { L: 'max', R: 'min', T: 'min', B: 'max' };
+    const doc = docOf(frame(5, 1.5).map((b): Board => ({ ...b, cuts: [{
+      id: 'rb', face: 'thickness', from: b.id === 'L' || b.id === 'R' ? 'min' : 'max', across: 'length',
+      offset: inside[b.id] === 'max' ? b.width - 1.25 : 0, width: 1.25, depth: 0.5, stopMin: 0, stopMax: 0,
+    }] })));
+    // Count Auto still doubles (two rows' layout fits the chord): the fixture exercises the two-row path.
+    expect(planOf(doc, FR).rows).toBe(2);
+    const p = planOf(doc, FR, { size: null, count: 2 });
+    expect([p.size, p.perCorner, p.rows, p.corners]).toEqual(['20', 2, 1, 4]);
+    // The fallback IS the single-row plan: byte for byte typed Rows 1 at the same Count.
+    expect(canonical(applyBiscuits(doc, p))).toBe(canonical(applyBiscuits(doc, planOf(doc, FR, { size: null, count: 2, rows: 1 }))));
+    joinedFaultFree(doc, FR, p, '20', 2);
+    // Typed Rows 2 is tried alone: the Count does not fit, the whole action refuses.
+    const r = biscuitPlan(doc, FR, { size: null, count: 2, rows: 2 });
+    // (the first corner the finder offers; the sentence for some pair of the four parts, Count 2, #20)
+    const names = ['Left', 'Right', 'Top', 'Bottom'];
+    expect(names.some((a) => names.some((b) => r === biscuitTooShort(a, b, 2, '20')))).toBe(true);
+  });
+
   it('Auto on a thick corner two rows cannot take: one row at the same size (C4); typed 2 refuses', () => {
     // The 1 1/2" frame with each part's back cut away 1/2" deep across its WHOLE width (no stop clears it): the near row's kerf
     // (centred 1/2" from the back, 0.42..0.58) lies in it, so two rows are blocked; one row centred EXACTLY (0.67..0.83) misses it.
@@ -270,6 +306,52 @@ describe('two rows across a thick miter (spec §3)', () => {
       expect(cs).toHaveLength(2);
       expect(cs[0]).toBeCloseTo(g16(11), 12);
       expect(cs[1]).toBeCloseTo(t * SQ2 - g16(11), 12);
+    }
+  });
+});
+
+describe('copies (spec §7): a Shape\'s two users and a definition\'s copies, two rows', () => {
+  // The 1 1/2" frame doubles at c = 1/2" (w = 1.5 across the thickness, w/3 = 0.5 exactly, inside [0.141240, 0.608760]).
+  const strip = (ss: readonly MiterSlot[]) => ss.map(({ id: _id, ...rest }) => rest);
+  const lone = () => { const d = docOf(frame(2.5, 1.5)); return applyBiscuits(d, planOf(d, FR)); };
+
+  it('two frames whose Top rails are linked as a Shape: one stored list, two rows on each end, every corner sound', () => {
+    const raw = docOf([...frame(2.5, 1.5), ...frame(2.5, 1.5, 30, 'p')]);
+    const doc = migrateDocument(linksToShapes(raw, new Map([[raw.boards[2]!, 'K'], [raw.boards[6]!, 'K']])));
+    expect(doc.shapes).toHaveLength(1);
+    const ids = worldParts(doc).map((b) => b.id);
+    const p = planOf(doc, ids);
+    expect([p.size, p.perCorner, p.rows, p.corners]).toEqual(['20', 1, 2, 8]);
+    const after = joinedFaultFree(doc, ids, p, '20', 2);
+    const shared = after.shapes[0]!.miterSlots!;
+    for (const end of ['min', 'max'] as const) {
+      const cs = shared.filter((s) => s.end === end).map((s) => s.inset + s.short / 2).sort((x, y) => x - y);
+      expect(cs).toHaveLength(2);
+      expect(cs[0]).toBeCloseTo(0.5, 12);
+      expect(cs[1]).toBeCloseTo(1.0, 12);
+    }
+    // The Shape's list equals the unlinked frame's Top list, ids aside.
+    expect(strip(shared)).toEqual(strip(worldParts(lone()).find((b) => b.id === 'T')!.miterSlots!));
+  });
+
+  it('a definition placed twice, both copies selected: the stored lists two rows each, every copy\'s corners sound', () => {
+    const d: Definition = { id: 'd', boards: frame(2.5, 1.5), instances: [], hardware: [] };
+    const inst = (id: string, x: number) => ({ id, name: `Frame ${id}`, definition: 'd', position: [x, 0, 0] as [number, number, number], rotation: 0 as const });
+    const doc = docOf([], { definitions: [d], instances: [inst('i1', 0), inst('i2', 30)] });
+    const ids = worldParts(doc).map((b) => b.id);
+    expect(ids).toHaveLength(8);
+    const p = planOf(doc, ids);
+    expect([p.size, p.perCorner, p.rows, p.corners]).toEqual(['20', 1, 2, 8]);
+    const after = joinedFaultFree(doc, ids, p, '20', 2);
+    const loneDoc = lone();
+    for (const b of after.definitions[0]!.boards as Board[]) {
+      for (const end of ['min', 'max'] as const) {
+        const cs = centresAt(b, end);
+        expect(cs).toHaveLength(2);
+        expect(cs[0]).toBeCloseTo(0.5, 12);
+        expect(cs[1]).toBeCloseTo(1.0, 12);
+      }
+      expect(strip(b.miterSlots!)).toEqual(strip((loneDoc.boards as Board[]).find((x) => x.id === b.id)!.miterSlots!));
     }
   });
 });

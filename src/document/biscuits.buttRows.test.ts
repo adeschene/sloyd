@@ -255,6 +255,25 @@ describe('copies (Review Focus 2)', () => {
     for (const ss of mirrored) expect(centres(ss as BiscuitSlot[], 1.75)).toEqual([g16(9), 1.75 - g16(9)]);
   });
 
+  it('a definition placed twice, both copies selected: one stored list per part, two rows, both copies\' joints sound (spec §7)', () => {
+    // The 1 3/4" glue-up (c = 9/16": hi = 0.73376, w/3 = 0.58333) as a definition placed at x = 0 and x = 50: two world joints, one
+    // storage target per definition part (inv 46), so the stored lists carry ONE joint's slots: two rows, 9/16" and 1 3/16".
+    const d: Definition = { id: 'd', boards: glueUp(1.75), instances: [], hardware: [] };
+    const inst = (id: string, x: number) => ({ id, name: `Top ${id}`, definition: 'd', position: [x, 0, 0] as [number, number, number], rotation: 0 as const });
+    const doc = docOf([], { definitions: [d], instances: [inst('i1', 0), inst('i2', 50)] });
+    expect(worldParts(doc)).toHaveLength(4);
+    const p = plan(doc);
+    expect(p.joints).toBe(2);
+    expect(p.doubled).toBe(2);
+    const after = sound(doc, p);
+    for (const ss of stored(after)) expect(centres(ss as BiscuitSlot[], 1.75)).toEqual([g16(9), 1.75 - g16(9)]);
+    // Each stored list equals the lone glue-up's, ids aside.
+    const lone = docOf(glueUp(1.75));
+    const strip = (ss: readonly BiscuitSlot[]) => ss.map(({ id: _id, ...rest }) => rest);
+    const loneAfter = applyButtBiscuits(lone, plan(lone));
+    stored(after).forEach((ss, i) => expect(strip(ss as BiscuitSlot[])).toEqual(strip(biscuitSlotsOf(loneAfter.boards[i] as Board))));
+  });
+
   it('a Shape\'s two users: one stored list, two rows, both joints sound', () => {
     // Two glue-ups side by side; their two Board 1s linked as a Shape (the same face, the same slots).
     const raw = docOf([board('1', 0, 1.75), board('2', 6, 1.75), board('3', 0, 1.75, { position: [50, 0, 0] }), board('4', 6, 1.75, { position: [50, 0, 6] })]);

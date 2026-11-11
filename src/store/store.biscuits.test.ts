@@ -49,6 +49,21 @@ describe('biscuitMiters (spec §8.3)', () => {
     expect(s().doc.hardwareTypes).toHaveLength(1);
   });
 
+  it('two rows (doubled biscuits spec §7): a 1 1/2" thick frame on Auto adds exactly ONE undo entry; undo removes both rows', () => {
+    // 2 1/2" wide, 1 1/2" thick (thick): two rows of #20 at c = 1/2", one biscuit per row per corner (the miterRows table).
+    const thick = [stile('L', 'Left', 0, -1, { width: 2.5, thickness: 1.5 }), stile('R', 'Right', 9.5, 1, { width: 2.5, thickness: 1.5 }),
+      rail('T', 'Top', true, { width: 2.5, thickness: 1.5 }), rail('B', 'Bottom', false, { width: 2.5, thickness: 1.5 })];
+    setup(docOf(thick));
+    const before = s().doc;
+    expect(s().biscuitMiters(FR, AUTO)).toEqual({ corners: 4, perCorner: 1, size: '20', rows: 2 });
+    expect(s().past.length).toBe(1);
+    // Two rows at one station: 4 slots on every part (2 ends × 2 rows).
+    expect(stored().every((b) => b.miterSlots!.length === 4)).toBe(true);
+    s().undo();
+    expect(s().doc).toEqual(before);
+    expect(s().past.length).toBe(0);
+  });
+
   it('a second run on other corners reuses the type: still one type', () => {
     expect(s().biscuitMiters(['L', 'T'], AUTO)).toEqual({ corners: 1, perCorner: 1, size: '10', rows: 1 });
     expect(s().biscuitMiters(['R', 'B'], AUTO)).toEqual({ corners: 1, perCorner: 1, size: '10', rows: 1 });

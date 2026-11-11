@@ -50,6 +50,20 @@ describe('biscuitButts (spec §8.3)', () => {
     expect(s().doc.hardwareTypes).toHaveLength(1);
   });
 
+  it('a two-row joint (doubled biscuits spec §7): a 1 3/4" glue-up on Auto adds exactly ONE undo entry; undo removes both rows', () => {
+    // Two boards 36" × 6" × 1 3/4", edge to edge: thick (≥ 1 1/2"), so Auto doubles: two rows at c = 9/16" (the buttRows table).
+    const board = (id: string, z: number) => createBoard({ id, name: `Board ${id}`, length: 36, width: 6, thickness: 1.75, position: [0, 0, z] });
+    setup(docOf([board('1', 0), board('2', 6)]));
+    const before = s().doc;
+    expect(s().biscuitButts(['1', '2'], AUTO)).toEqual({ joints: 1, skipped: 0, note: buttBiscuitedNote(1, ['20'], [], 1) });
+    expect(s().past.length).toBe(1);
+    // Two rows: two distinct insets on each board.
+    for (const b of stored()) expect(new Set(b.biscuitSlots!.map((x) => x.inset)).size).toBe(2);
+    s().undo();
+    expect(s().doc).toEqual(before);
+    expect(s().past.length).toBe(0);
+  });
+
   it('two sizes (a shelf into a 1/2" divider): ONE undo entry removes every slot and BOTH created types', () => {
     const div = side('D', 'Divider', 18 - 0.25, { thickness: 0.5 });
     const shelf = createBoard({ id: 'S', name: 'Shelf', length: 18 - 0.25 - T, width: 11.25, thickness: T, position: [T, 15, 0] });

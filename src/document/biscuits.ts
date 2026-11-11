@@ -271,7 +271,8 @@ function layoutOf(doc: SloydDocument, c: FoundCorner, size: BiscuitSize, rows: 1
  *    stops); none refuses `biscuitTooSmall` for the first corner the smallest tried fails (a rectangular cut no stop clears:
  *    `biscuitCutInTheWay`); Rows (doubled biscuits spec §4) per corner at that size: typed 1 or 2 alone (a typed 2 with no room
  *    across, `acrossRows`, goes to the next size on Size Auto, C10, else refuses `biscuitNoRoomRows`), or Auto two rows when the
- *    corner is THICK (`thickCorner`) and they fit, else one row at the same size (C4); then per corner the Count (typed, refused when it does not fit; or Auto, `autoBiscuitCount`), per row, biscuit
+ *    corner is THICK (`thickCorner`) and they fit, a typed Count included (their stops leaving room for it), else one row at the
+ *    same size (C4; ruling 64: the butt planner's rule); then per corner the Count (typed, refused when it does not fit; or Auto, `autoBiscuitCount`), per row, biscuit
  *    i centred at `stop0 + run·(2i+1)/(2N)` from `run[0]`, its station rounded to the NEAREST grid step in part `a`'s STORED frame
  *    (KM-R6), laid out on side `b` from the same distance along the run (`splinePlan`'s mapping), every row at every station
  *    (`PlannedEnd.rows` set, so `finishSlotPlan` asserts each slot's partner row by row, C9);
@@ -306,7 +307,7 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
 
   // Step 4: the one size (largest first), every corner laid out with it and its rows (doubled biscuits spec §4): typed Rows tried
   // alone (a typed 2 that has no place goes to the next size on Size Auto, C10); Auto two rows when the corner is THICK and they
-  // fit, else one row at the SAME size (C4: never a smaller size to double).
+  // fit with room for a typed Count, else one row at the SAME size (C4: never a smaller size to double).
   const rowsOfCorner = (c: FoundCorner): 1 | 2 | null => scope?.rowsFor?.(sidesOf(c)) ?? f.rows ?? null;
   let size: BiscuitSize | null = null;
   let layouts: Layout[] = [];
@@ -315,7 +316,11 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
     const ls = found.map((c) => {
       const rowsWanted = rowsOfCorner(c);
       if (rowsWanted !== null) return layoutOf(doc, c, z, rowsWanted);
-      if (thickCorner(doc, c)) { const two = layoutOf(doc, c, z, 2); if ('avail' in two) return two; }
+      // Two rows "fit" only with room for a typed Count too (final review, ruling 64, as `buttBiscuitPlan`): else one row.
+      if (thickCorner(doc, c)) {
+        const two = layoutOf(doc, c, z, 2);
+        if ('avail' in two && (f.count === null || countFits(f.count, two.avail, biscuitSpec(z).long, doc.units))) return two;
+      }
       return layoutOf(doc, c, z, 1);
     });
     const bad = ls.findIndex((l) => !('avail' in l));
@@ -925,10 +930,12 @@ export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: 
     const old = c.sides.flatMap((s) => miterSlotsOf(s.b).filter((x) => x.end === s.end && isBiscuitSlot(x)).map((x) => ({ id: s.b.id, x })));
     if (old.length === 0) continue;
     kept.set(jointKey(c.sides.map((s) => s.b.id)), largestSize(old.map((o) => o.x.biscuit!)));
-    // Rows kept (doubled biscuits spec §4, C5): side 0's old slots' across places (from the face's v = 0), distinct values.
-    const s0 = c.sides[0]!;
-    const V = slotFace(s0.b, s0.end)!.V;
-    keptRows.set(jointKey(c.sides.map((s) => s.b.id)), rowsKept(old.filter((o) => o.id === s0.b.id)
+    // Rows kept (doubled biscuits spec §4, C5): side 0's old slots' across places (from the face's v = 0), distinct values; side
+    // 1's when side 0's end holds none (slots deleted by hand), as `buttAgainPlan` does. The count of distinct places does not
+    // depend on which side's frame reads them.
+    const sw = c.sides.find((s) => old.some((o) => o.id === s.b.id))!;
+    const V = slotFace(sw.b, sw.end)!.V;
+    keptRows.set(jointKey(c.sides.map((s) => s.b.id)), rowsKept(old.filter((o) => o.id === sw.b.id)
       .map((o) => (o.x.insetFrom === 'max' ? V - o.x.inset - o.x.short : o.x.inset))));
     for (const { id, x } of old) drop.set(id, (drop.get(id) ?? new Set()).add(x.id));
     written.push(...c.sides.map((s) => s.b.id));
@@ -1015,14 +1022,13 @@ export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: Bis
 export interface RemovePlan { parts: Map<string, Board>; slots: number }
 
 /**
- * Remove biscuits among world parts `ids`, of `kind` (miter slots with `isBiscuitSlot`, or face slots): the plan, or the first
- * refusal sentence (before any mutation). The slots: every one of the kind on a selected part; each one's partner from
- * `biscuitJoints` wherever it is (a recognised joint is taken whole, C5); a spline slot, kerf or bore is never named. Nothing
- * found: `BISCUIT_REMOVE_NOTHING`. The shared-storage refusal (C9) runs over every part written, partners included. The lists
- * are written through the kind's ONE writer (`withoutSlots`: per storage group, so a Shape's users and every placement of a
- * stored part stay in agreement).
+ * The slots Remove biscuits takes among world parts `ids`, of `kind` (miter slots with `isBiscuitSlot`, or face slots), as world
+ * part id → slot ids, or the first refusal sentence: the ONE walk under `removeBiscuitsPlan` and `removableBiscuitCount`. The
+ * slots: every one of the kind on a selected part; each one's partner from `biscuitJoints` wherever it is (a recognised joint is
+ * taken whole, C5); a spline slot, kerf or bore is never named. Nothing found: `BISCUIT_REMOVE_NOTHING`. The shared-storage
+ * refusal (C9) runs over every part written, partners included. Nothing is written here.
  */
-export function removeBiscuitsPlan(doc: SloydDocument, ids: readonly string[], kind: 'miter' | 'face'): RemovePlan | string {
+function removeDrop(doc: SloydDocument, ids: readonly string[], kind: 'miter' | 'face'): Map<string, Set<string>> | string {
   const flat = flatDocument(doc);
   const picked = new Set(ids);
   const slotsOf = (b: Board): readonly { id: string }[] => (kind === 'miter' ? miterSlotsOf(b).filter(isBiscuitSlot) : biscuitSlotsOf(b));
@@ -1040,11 +1046,30 @@ export function removeBiscuitsPlan(doc: SloydDocument, ids: readonly string[], k
     }
   }
   const linked = linkedOutside(doc, drop.keys(), ids);
-  if (linked) return linked;
+  return linked ?? drop;
+}
+const dropCount = (drop: ReadonlyMap<string, ReadonlySet<string>>) => [...drop.values()].reduce((n, s) => n + s.size, 0);
+
+/**
+ * Remove biscuits among world parts `ids`, of `kind`: the plan, or the first refusal sentence (before any mutation). The slots
+ * and refusals are `removeDrop`'s; the lists are written through the kind's ONE writer (`withoutSlots`: per storage group, so a
+ * Shape's users and every placement of a stored part stay in agreement).
+ */
+export function removeBiscuitsPlan(doc: SloydDocument, ids: readonly string[], kind: 'miter' | 'face'): RemovePlan | string {
+  const drop = removeDrop(doc, ids, kind);
+  if (typeof drop === 'string') return drop;
   const { parts } = withoutSlots(doc, drop, kind);
-  let slots = 0;
-  for (const s of drop.values()) slots += s.size;
-  return { parts, slots };
+  return { parts, slots: dropCount(drop) };
+}
+
+/**
+ * How many slots Remove biscuits would take among world parts `ids`, of `kind` (both sides of every joint), or null where
+ * `removeBiscuitsPlan` refuses: the panels' number beside Again / Remove (fu 861). The SAME walk (`removeDrop`), with no slot list
+ * written (`withoutSlots` / `writePlanned` never run), so it equals `removeBiscuitsPlan(...).slots` and stays cheap.
+ */
+export function removableBiscuitCount(doc: SloydDocument, ids: readonly string[], kind: 'miter' | 'face'): number | null {
+  const drop = removeDrop(doc, ids, kind);
+  return typeof drop === 'string' ? null : dropCount(drop);
 }
 
 /** Write a Remove plan (spec §5): the stripped parts through `writePlanned` (keepWorld, inv 46), in ONE document (one `edit()`). */
