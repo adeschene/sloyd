@@ -851,7 +851,22 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
 }
 
 /** One planned end of a corner: its side, its corner and its slots (part-local, before any mirror flag), in shared order. */
-export interface PlannedEnd { s: Side; c: FoundCorner; slots: SideSlot[] }
+export interface PlannedEnd { s: Side; c: FoundCorner; slots: SideSlot[]; /** each slot's row index, parallel to `slots` (absent: every slot row 0) */ rows?: number[] }
+
+/** The centre of a world slot's mouth (the mean of its mouth corners): how a recognised slot is matched to a planned one. */
+const mouthCentre = (w: WorldSlot): V3 => {
+  const n = w.mouth.length;
+  return [0, 1, 2].map((a) => w.mouth.reduce((t, q) => t + q[a]!, 0) / n) as V3;
+};
+const sameCentre = (p: V3, q: V3) => [0, 1, 2].every((a) => Math.abs(p[a]! - q[a]!) <= TOUCH);
+
+/** A part's mouth centre per slot id in the world, miter slots and face slots alike (null for a slot with no prism). */
+export function slotMouthCentres(b: Board): Map<string, V3 | null> {
+  const out = new Map<string, V3 | null>();
+  for (const s of miterSlotsOf(b)) { const w = worldSlot(b, s); out.set(s.id, w ? mouthCentre(w) : null); }
+  for (const s of biscuitSlotsOf(b)) out.set(s.id, mouthCentre({ id: s.id, through: false, biscuit: s.biscuit, mouth: faceSlotPrism(b, s).mouth.map((q) => world(b, q)), o: [0, 0, 0], n: [0, 0, 0] }));
+  return out;
+}
 
 /** What a slot planner's step 5 refusal reads: the slotted part's display name, the planned world slot, its FIRST fault (the
  *  decider's order), the world part with every new slot on it, and the slot's side, corner and part-local numbers. */
@@ -910,6 +925,16 @@ export function finishSlotPlan(
   const { fresh, world0, byId } = confirmed;
   // One storage target per group: a Shape's users, or a stored part's placements (C13's planned values compared at 1e-9).
   const nameOf = (id: string) => flat.boards.find((w) => w.id === id)?.name ?? byId.get(id)!.name;
+  // C9: the world mouth centre of every planned slot, per end in planned order, BEFORE a group rewrites slots into canonical
+  // order (a recognised slot is matched to a planned one by where it is, never by list position or id).
+  const plannedAt = new Map<string, V3 | null>();   // `${part id}|${end}|${slot index}` -> mouth centre
+  for (const [id, ends] of planned) {
+    const b = byId.get(id)!;
+    const added = fresh.get(id)!;
+    const centres = slotMouthCentres(withMiterSlots(b, [...miterSlotsOf(b), ...added]));
+    let at = 0;
+    for (const { s, slots } of ends) for (let m = 0; m < slots.length; m += 1) plannedAt.set(`${id}|${s.end}|${m}`, centres.get(added[at++]!.id) ?? null);
+  }
   const disagree = oneTargetPerGroup(doc, byId, fresh, (b, ss) => storedForm(doc, b, ss), agree, nameOf, words.linkedDisagree);
   if (disagree) return disagree;
 
@@ -938,8 +963,24 @@ export function finishSlotPlan(
     const [i, j] = [index.get(A.b.id)!, index.get(B.b.id)!];
     const miterPairs = found0.filter((x) => x.a === Math.min(i, j) && x.b === Math.max(i, j))
       .reduce((n, x) => n + x.pairs.filter((p) => p.kind === undefined || p.kind === 'miter').length, 0);
-    const want = planned.get(A.b.id)!.find((p) => p.s.end === A.end)!.slots.length;
+    const endA = planned.get(A.b.id)!.find((p) => p.s.end === A.end)!;
+    const endB = planned.get(B.b.id)!.find((p) => p.s.end === B.end)!;
+    const want = endA.slots.length;
     if (miterPairs === 0 || miterPairs !== want) throw new Error(`${who}: ${A.b.id} and ${B.b.id} are not a ${what}`);
+    // C9: not only the count: slot m planned on A (same row, `rows`) is recognised as paired with the slot planned on B at m.
+    const [ca, cb] = [slotMouthCentres(afterFlat.boards[i]!), slotMouthCentres(afterFlat.boards[j]!)];
+    const pairs = found0.filter((x) => x.a === Math.min(i, j) && x.b === Math.max(i, j)).flatMap((x) => x.pairs.filter((p) => p.kind === undefined || p.kind === 'miter'));
+    const [on, from] = i < j ? [ca, cb] : [cb, ca];   // `sa` is on the lower-indexed part
+    for (let m = 0; m < want; m += 1) {
+      const [pa, pb] = [plannedAt.get(`${A.b.id}|${A.end}|${m}`), plannedAt.get(`${B.b.id}|${B.end}|${m}`)];
+      const [xa, xb] = i < j ? [pa, pb] : [pb, pa];
+      const rowsAgree = (endA.rows?.[m] ?? 0) === (endB.rows?.[m] ?? 0);
+      const ok = rowsAgree && !!xa && !!xb && pairs.some((p) => {
+        const [qa, qb] = [on.get(p.sa), from.get(p.sb)];
+        return !!qa && !!qb && sameCentre(qa, xa) && sameCentre(qb, xb);
+      });
+      if (!ok) throw new Error(`${who}: ${A.b.id} and ${B.b.id} are not a ${what}`);
+    }
   }
   return parts;
 }

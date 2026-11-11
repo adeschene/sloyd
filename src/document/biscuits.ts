@@ -2,7 +2,7 @@ import type { BiscuitSize, BiscuitSlot, CutFrom, Dimension, FlatDocument, Hardwa
 import type { V3 } from './angleCuts';
 import {
   allowanceFor, AUTO_IMPERIAL, AUTO_METRIC, autoStopNeed, biscuitJoints, ceilToGrid, confirmSlots, COUNT_MAX, cutStops, depthLimit, findCorners, finishSlotPlan,
-  linkSplit, oneTargetPerGroup, outsideDefinition, runBox, sharedOn, sideOf, writePlanned, type FoundCorner, type PlannedEnd, type Side,
+  linkSplit, oneTargetPerGroup, outsideDefinition, runBox, sharedOn, sideOf, slotMouthCentres, writePlanned, type FoundCorner, type PlannedEnd, type Side,
   type SideSlot, type SlotCornerWords, type SlotPlanWords, type SlotPoint,
 } from './splines';
 import { faceContacts } from './designCheck';
@@ -556,7 +556,7 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
 
   const skipped: ButtPlan['skipped'] = [];
   const skippedIds: [string, string][] = [];
-  const planned = new Map<string, { s: FaceSide; p: SideSlot; size: BiscuitSize; k: number; joint: number }[]>();
+  const planned = new Map<string, { s: FaceSide; p: SideSlot; size: BiscuitSize; k: number; joint: number; row: 0 | 1 }[]>();
   const taken: ButtJoint[] = [];
   for (const j of found) {
     const [A, B] = j.sides;
@@ -589,7 +589,7 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
       const from = (flip ? A.f.U - st - sp.long : st) - A.r[0];
       j.sides.forEach((s, w) => {
         const p: SideSlot = { x0: s.dir === 1 ? s.r[0] + from : s.r[1] - from - sp.long, long: sp.long, y0: l.y0[w]!, short: sp.short, depth: sp.depth };
-        planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, p, size, k: i, joint }]);
+        planned.set(s.b.id, [...(planned.get(s.b.id) ?? []), { s, p, size, k: i, joint, row: 0 }]);
       });
     }
   }
@@ -625,6 +625,13 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
 
   // Step 5: the document rules (the miter planner's, in joint words).
   const nameOf = (id: string) => flat.boards.find((w) => w.id === id)?.name ?? byId.get(id)!.name;
+  // C9: each kept entry's world mouth centre, before a group rewrites slots into canonical order.
+  const centreOf = new Map<unknown, V3 | null>();
+  for (const [id, l] of kept) {
+    const b = byId.get(id)!;
+    const centres = slotMouthCentres(withBiscuitSlots(b, [...biscuitSlotsOf(b), ...l.map((e) => e.x)]));
+    for (const e of l) centreOf.set(e, centres.get(e.x.id) ?? null);
+  }
   const disagree = oneTargetPerGroup(doc, byId, fresh, (b, ss) => storedFaceForm(doc, b, ss), agreeFace, nameOf, buttLinkedDisagree);
   if (disagree) return disagree;
   const outside = outsideDefinition(doc, world0, joints.map(({ sides: [A, B] }) => [A.b, B.b] as const), kept, buttOutsideDefinition);
@@ -654,6 +661,19 @@ export function buttBiscuitPlan(doc: SloydDocument, ids: readonly string[], f: B
       .flatMap((x) => x.pairs.filter((q) => q.kind === 'face' && na.has(q.sa) && nb.has(q.sb)));
     const want = kept.get(A.b.id)!.filter((e) => e.joint === joint).length;
     if (got.length !== want) throw new Error(`buttBiscuitPlan: ${A.b.id} and ${B.b.id} are not a biscuit joint`);
+    // C9: not only the count: the slot planned on A at (k, row) is recognised as paired with the slot planned on B at (k, row).
+    const [ca, cb] = [slotMouthCentres(afterFlat.boards[ia]!), slotMouthCentres(afterFlat.boards[ib]!)];
+    const [onLow, onHigh] = ia < ib ? [ca, cb] : [cb, ca];
+    const entries = (id: string) => kept.get(id)!.filter((e) => e.joint === joint);
+    for (const ea of entries(A.b.id)) {
+      const eb = entries(B.b.id).find((e) => e.k === ea.k && e.row === ea.row);
+      const [xa, xb] = ia < ib ? [centreOf.get(ea), eb && centreOf.get(eb)] : [eb && centreOf.get(eb), centreOf.get(ea)];
+      const ok = !!xa && !!xb && got.some((q) => {
+        const [qa, qb] = [onLow.get(q.sa), onHigh.get(q.sb)];
+        return !!qa && !!qb && [0, 1, 2].every((a) => Math.abs(qa[a]! - xa[a]!) <= TOUCH && Math.abs(qb[a]! - xb[a]!) <= TOUCH);
+      });
+      if (!ok) throw new Error(`buttBiscuitPlan: ${A.b.id} and ${B.b.id} are not a biscuit joint`);
+    }
   });
 
   const newTypes: HardwareType[] = [];
