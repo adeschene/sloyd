@@ -3,7 +3,7 @@
 Date: 2026-11-13. Follow-ups 778 (the `Spline` tag), 807 (keys), 837 (miter biscuits), 853 (face biscuits) and 865 (doubled
 biscuits): one gap, one round. Extends the joint callouts round (`2026-10-31-sloyd-joint-callouts-design.md`, "the joint callouts
 spec") and, through it, the feature callouts round (`2026-10-16-sloyd-feature-callouts-design.md`, "the callouts spec"); every rule
-there holds unless this document says otherwise. Status: draft, awaiting the user's approval.
+there holds unless this document says otherwise. Status: approved by the user 2026-11-13.
 
 The user chose this round from the residue (2026-11-13) and skipped the brainstorm questions ("skip the questions, write the
 spec"): every decision below is **Claude's call** unless quoted from an earlier ruling, and they are listed in §9 for review.
