@@ -25,7 +25,7 @@ Both joint runs went through the panel (selection set through the store; the Joi
 | 6 | Metric (140 mm sides, 160 mm front, 18 mm stock, half-blind), computed document | PASS: `M Front runs 20 mm past M Left side above the joint; that wood is left plain.`, `6 mm lap` |
 | 7 | Undo of B's run: one entry, the front back to 12" with no cuts, A's dovetails kept; Redo restores the document exactly | PASS |
 | 8 | Plans: both drawers drawn; callouts `A Box joint, 7 fingers 3/4" wide (4×)`, `B Half-blind dovetails, 4 tails, 1:8, 1/4" lap (4×)` | PASS |
-| 8b | Plans: the callout tags stop at the shared span (spec §3.6, §4.4) | **Deferred** by the user (2026-11-01) to a Plans refining session (fu 654) |
+| 8b | Plans: the callout tags stop at the shared span (spec §3.6, §4.4) | **Deferred** by the user (2026-11-01) to a Plans refining session (fu 654)  **Run 2026-11-13** (the Plans session): dev project `Uneven Plans check` (a copy of this one, each drawer grouped as its own assembly, plus C: lipped `Ends only`, front 1" taller, and D: box joint, front 1/2" above 5-1/4" sides, 3/4" fingers; LEFT in place). C: PASS by the user's eye ("C is fine"). D: the Plans key prints the front as `Box joint, 8 fingers 3/4" wide (one odd finger 1/2")` and the sides as `Box joint, 7 fingers 3/4" wide` (two keys for one corner; the cut list's front line likewise reads 8 fingers, no span words) — the spec's accepted UC-R16 reading; the user RULED 2026-11-13 "make D follow the panel" (`Jointed 2 corners: 7 fingers, 3/4" wide` and the plain 1/2"): fu 869. |
 | 9 | Half-blind tails seen in the viewport | PASS by the user's eye (2026-11-01, "Everything looks good in the viewport"); Claude's side view at this distance was too small to read |
 | 10 | Console | PASS (no errors) |
 

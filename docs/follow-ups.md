@@ -9183,6 +9183,7 @@ clean on the floor with the front 1/2" below. Outcomes go in `docs/browser-verif
 **Status:** viewport half CLOSED 2026-11-01 by the user's eye ("Everything looks good in the viewport"). The Plans half (the two tag
 items above) is DEFERRED by the user to a Plans refining session they are planning soon ("that can be deferred"); take it up there.
 **Status:** open (Plans half only; for the user's Plans refining session).
+**Status:** CLOSED 2026-11-13 in the Plans session (`docs/browser-verification-uneven-corners.md` 8b): the lipped `Ends only` front's tags PASS by the user's eye ("C is fine"); the brief's box-joint drawer (front 1/2" taller) printed as two different joints for one corner, and the user ruled it must follow the panel — that work is fu 869.
 
 **655. Uneven corners: the build's deferred minors (the SDD ledger, by task).**
 - **Task 1.** A Hi = tails partition's share reads `Te` through `dovetailSpan` (add a span-length assertion against the input box); the
@@ -10757,3 +10758,15 @@ joints (`buttBiscuitPlan`) now also match each planned slot to ITS recognised pa
 `keyPlan` shared `finishSlotPlan`; it has its own assertion, so the stricter check never reached it. Give `keyPlan` the same partner check,
 by kerf position. This widens the check into kerfs, which is new scope.
 **Status:** open (ask first; latent: one row of kerfs per corner today, so the count check is not yet weaker than the truth).
+
+## From the Plans session — 2026-11-13
+
+**869. A box-jointed front a little taller than its sides prints a different joint from the one planned (uneven corners UC-R16, fu 654).**
+On an uneven box-joint corner whose plain wood is narrower than `1.25w` (the brief's drawer: a front 1/2" above 5-1/4" sides, 3/4"
+fingers), `fingerSetAt` reads the taller part by pass 1, an `N + 1` set over its whole J with the plain wood taken for an odd finger:
+the Plans key prints the front `Box joint, 8 fingers 3/4" wide (one odd finger 1/2")` beside the sides' `Box joint, 7 fingers 3/4" wide`
+(two keys for one corner), and the cut list's front line reads 8 fingers with no span words, while the panel said `Jointed 2 corners:
+7 fingers, 3/4" wide` and `runs 1/2" past … that wood is left plain`. Per part the shape is genuinely ambiguous (an even corner with an
+even count and its odd finger at a wood edge has the same cuts), so only the mating part can decide. The spec accepted it (§4.3, §9
+item 2, UC-R16); the user RULED 2026-11-13, by eye on the Plans sheet: "make D follow the panel".
+**Status:** open (ruled; needs a short design: a partner-aware reading for the printed words).
