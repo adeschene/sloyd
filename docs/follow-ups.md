@@ -9006,6 +9006,7 @@ separately; their anchors come from different part centres, so they rarely fall 
 drawer corner shows two `A` tags close together (Plan's corners nearly touch). Accepted by the spec (§3); whether it reads as
 clutter is the user's call — a remedy would merge same-letter tags of one CORNER, not by distance.
 **Status:** open (by eye, the user's).
+**Status:** RULED 2026-11-13 by the user in the Plans session (seen on `Uneven Plans check`, drawer B's side view): "One tag per corner" — merge the same-letter tags of ONE box-joint corner (by the corner, never by distance). Built with fu 869 (the same corner pairing) in the Plans round, after the walk.
 
 ## From the lipped drawer fronts round (fu 516) — 2026-11-01
 
@@ -10769,4 +10770,4 @@ the Plans key prints the front `Box joint, 8 fingers 3/4" wide (one odd finger 1
 7 fingers, 3/4" wide` and `runs 1/2" past … that wood is left plain`. Per part the shape is genuinely ambiguous (an even corner with an
 even count and its odd finger at a wood edge has the same cuts), so only the mating part can decide. The spec accepted it (§4.3, §9
 item 2, UC-R16); the user RULED 2026-11-13, by eye on the Plans sheet: "make D follow the panel".
-**Status:** open (ruled; needs a short design: a partner-aware reading for the printed words).
+**Status:** open (ruled; scope ruled 2026-11-13: ALL readers that print words or tags — the Plans key, the drawing's tag zone, the cut list's setup line and the part diagrams — read the panel's set over the shared span with the plain wood named; presence-only callers unchanged. Built with fu 638 in one Plans round after the walk: an amendment to the uneven-corners spec (§4.3, §9 item 2, UC-R16) for approval first.)
