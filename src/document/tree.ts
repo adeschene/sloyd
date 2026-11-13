@@ -125,7 +125,7 @@ export function worldParts(doc: SloydDocument): Board[] {
 }
 
 /** Where a world part id is STORED: its container (the document, or a definition) and the stored part, walked like `keyedHere`;
- *  the group key is the storage place (`<container id>/<part id>`), or the Shape for a shaped part (its users share the tenon). */
+ *  the group key is the storage place (`<container id>/<part id>`), or the Shape for a shaped part (its users share the feature). */
 export function storedGroup(doc: SloydDocument, c: Container, cId: string, worldId: string): string | null {
   let cur: Container = c;
   let at = cId;

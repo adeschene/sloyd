@@ -6,7 +6,9 @@ import { applySplines, splinePlan, type SplineFields } from './splines';
 import { applyKeys, keyPlan } from './keyedMiters';
 import { applyBiscuits, applyButtBiscuits, biscuitPlan, buttBiscuitPlan, type BiscuitFields } from './biscuits';
 import { miterSlotsOf } from './miterSlots';
-import { biscuitSlotsOf } from './biscuitSlots';
+import { biscuitSlotsOf, mirrorBiscuitSlots, withBiscuitSlots } from './biscuitSlots';
+import { biscuitSlotFaults } from './biscuitSlotFaults';
+import { mirrorDim } from './frames';
 import { miterKeysOf } from './miterKeys';
 import { miterSlotFaults } from './miterSlotFaults';
 import { linkByRole } from './roleLinks';
@@ -224,6 +226,38 @@ describe('planSlotJoints: every copy agrees, or no joint (spec §3, C4)', () => 
       expect(plain!(b.id, s.id, 'slot')).toEqual(want);
       expect(mirror!(b.id, s.id, 'slot')).toEqual(want);
     }
+  });
+
+  it('mixed `acrossFrom` at one face, placed plain and mirrored along that across dimension: the copies list the slots in another order and still agree', () => {
+    // A thick T (final review item 1): a 1 1/2" rail on edge, turned 90, its end on an upright stile's broad face; Rows 2 gives the
+    // stile two slots at one station across its WIDTH, which is the upright stile's mirror dimension (`mirrorDim`). The planner
+    // stores both `acrossFrom: 'min'`; the second is re-expressed from the max side (the same mouth: inset 3 − inset − short), so
+    // the canonical order is [min, max] and the mirrored copy's flipped flags sort it [max, min].
+    const plain = docOf([
+      createBoard({ id: 'S', name: 'Stile', length: 30, width: 3, thickness: 0.75, posture: 'upright', position: [0, 0, 0] }),
+      createBoard({ id: 'R', name: 'Rail', length: 20, width: 3, thickness: 1.5, posture: 'on-edge', rotation: 90, position: [0.75, 10, 0.75] }),
+    ]);
+    const p = ok(buttBiscuitPlan(plain, ['S', 'R'], { ...AUTO, rows: 2 }));
+    expect(p.skipped).toEqual([]);
+    const planned = applyButtBiscuits(plain, p).boards as Board[];
+    const S0 = planned.find((b) => b.id === 'S')!;
+    const [lo, hi] = biscuitSlotsOf(S0);
+    expect([lo!.acrossFrom, hi!.acrossFrom, lo!.station, biscuitSlotsOf(S0).length]).toEqual(['min', 'min', hi!.station, 2]);
+    const S = withBiscuitSlots(S0, [lo!, { ...hi!, acrossFrom: 'max', inset: S0.width - hi!.inset - hi!.short }]);
+    const ids = biscuitSlotsOf(S).map((s) => s.id);
+    expect(biscuitSlotsOf(S).map((s) => s.acrossFrom)).toEqual(['min', 'max']);
+    expect(mirrorBiscuitSlots([...biscuitSlotsOf(S)], mirrorDim(S)).map((s) => s.id)).toEqual([...ids].reverse());
+    for (const s of biscuitSlotsOf(S)) expect(biscuitSlotFaults(S, s, [])).toEqual([]);
+    const boards = planned.map((b) => (b.id === 'S' ? S : b));
+    const d: Definition = { id: 'd', boards, instances: [], hardware: [] };
+    const doc = docOf([], { definitions: [d], instances: [
+      { id: 'i1', name: 'T', definition: 'd', position: [0, 0, 0], rotation: 0 },
+      { id: 'i2', name: 'T 2', definition: 'd', position: [40, 0, 0], rotation: 0, mirrored: true },
+    ] });
+    const look = planSlotJoints(doc, { ...d, id: 'd' });
+    for (const id of ids) expect(look('S', id, 'slot')).toEqual({ kind: 'face-biscuit', slots: ids });
+    const R = boards.find((b) => b.id === 'R')!;
+    for (const s of biscuitSlotsOf(R)) expect(look('R', s.id, 'slot')).toEqual({ kind: 'face-biscuit', slots: biscuitSlotsOf(R).map((x) => x.id) });
   });
 });
 

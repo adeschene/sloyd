@@ -17,7 +17,8 @@ import { miterKeysOf } from './miterKeys';
  */
 
 export type SlotJointKind = 'spline' | 'miter-biscuit' | 'face-biscuit' | 'key';
-/** One part's side of one joint: the STORED slot ids (this part's, in stored order) that pair together at one place. */
+/** One part's side of one joint: the STORED slot ids (this part's) that pair together at one place, in the FIRST world copy's
+ *  order (`flatDocument`'s); a mirrored copy may list face slots in another order than stored, so read it as a set. */
 export interface SlotJoint { kind: SlotJointKind; slots: readonly string[] }
 /** Which id scope a slot id is in: `slot` for miter slots and face biscuit slots (ONE scope per part, inv 33), `key` for kerfs. */
 export type SlotFamily = 'slot' | 'key';
@@ -27,8 +28,8 @@ const familyKey = (at: string, family: SlotFamily, id: string) => `${at}|${famil
 /**
  * Per world copy: each paired slot's joint, keyed `familyKey(board index, family, slot id)`. A joint is ONE recogniser entry's
  * slots on one side, split by the slot's own PLACE (its `end` for a miter slot or kerf, its `face` and `from` for a face slot) and
- * listed in the board's stored order. The partner is not part of the key (builder check 1): a rail meeting one Shape's two users
- * at its two ends still has two joints.
+ * listed in that world board's order (a mirrored copy's face slots are re-sorted, `mirrorBiscuitSlots`). The partner is not part
+ * of the key (builder check 1): a rail meeting one Shape's two users at its two ends still has two joints.
  */
 function copyJoints(flat: FlatDocument): Map<string, SlotJoint> {
   const out = new Map<string, SlotJoint>();
@@ -64,7 +65,14 @@ function copyJoints(flat: FlatDocument): Map<string, SlotJoint> {
   return out;
 }
 
-const sameJoint = (a: SlotJoint, b: SlotJoint) => a.kind === b.kind && a.slots.length === b.slots.length && a.slots.every((s, i) => s === b.slots[i]);
+/** Two copies' joints agree: one kind, one slot SET. Compared as sorted copies, never index by index: a copy lists its slots in its
+ *  WORLD order, and a mirrored copy's face slots re-sort canonically under `mirrorBiscuitSlots` (a flipped `acrossFrom` or
+ *  `alongFrom` at one face changes the order), so equal sets can arrive in different orders (final review item 1). */
+const sameJoint = (a: SlotJoint, b: SlotJoint) => {
+  if (a.kind !== b.kind || a.slots.length !== b.slots.length) return false;
+  const [x, y] = [[...a.slots].sort(), [...b.slots].sort()];
+  return x.every((s, i) => s === y[i]);
+};
 
 const groupCache = new WeakMap<SloydDocument, Map<string, SlotJoint | null>>();
 

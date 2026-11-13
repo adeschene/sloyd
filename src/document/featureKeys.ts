@@ -29,7 +29,7 @@ import { miterSlotFaults } from './miterSlotFaults';
 import { miterSlotKeyText, splinedMiterKeyText } from './splineText';
 import { isBiscuitSlot } from './biscuitModel';
 import { biscuitJointKeyText, biscuitSlotKeyText } from './biscuitText';
-import { biscuitSlotsOf, faceSlotFace } from './biscuitSlots';
+import { acrossDim, biscuitSlotsOf, faceSlotFace } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { miterKeysOf } from './miterKeys';
 import { miterKeyFaults } from './miterKeyFaults';
@@ -253,7 +253,6 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
     groups.set(at, entry);
     entries.push(entry);
   };
-  const across = (s: BiscuitSlot): Dimension => DIMENSION_ORDER.find((d) => d !== s.face && d !== s.along)!;
   const jointText = (e: Entry): string => {
     const m = e.members;
     switch (e.joint!.kind) {
@@ -262,7 +261,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
       case 'miter-biscuit': return biscuitJointKeyText('miter', m[0]!.miter!.biscuit!, m.length,
         printedRows(m.map(({ miter: s }) => acrossPlace(s!.inset, s!.insetFrom, s!.short, slotFace(b, s!.end)!.V))));
       case 'face-biscuit': return biscuitJointKeyText('face', m[0]!.face!.biscuit, m.length,
-        printedRows(m.map(({ face: s }) => acrossPlace(s!.inset, s!.acrossFrom, s!.short, b[across(s!)]))));
+        printedRows(m.map(({ face: s }) => acrossPlace(s!.inset, s!.acrossFrom, s!.short, b[acrossDim(s!)]))));
     }
   };
   const settle = (entries: Entry[]) => entries.map((e) => (e.joint ? { ...e.feature, text: jointText(e) } : e.feature));
