@@ -46,3 +46,25 @@ export function rowsKept(acrossPlaces: readonly number[]): 1 | 2 {
   const first = acrossPlaces[0];
   return acrossPlaces.some((p) => Math.abs(p - first) > TOL) ? 2 : 1;
 }
+
+/**
+ * A slot's across place measured from the across dimension's min side (slot joint callouts spec §4.2):
+ * `inset` from the min side, or `V - inset - short` from the max side, `V` the part's across extent.
+ */
+export function acrossPlace(inset: number, from: 'min' | 'max', short: number, V: number): number {
+  return from === 'max' ? V - inset - short : inset;
+}
+
+/**
+ * How many rows a joint PRINTS (spec §4.3): 2 only when the places hold exactly two distinct values (at `TOL`)
+ * and each value holds the same number of entries; anything else (one value, three or more, unequal counts, none) is 1.
+ */
+export function printedRows(places: readonly number[]): 1 | 2 {
+  const groups: { at: number; n: number }[] = [];
+  for (const p of places) {
+    const g = groups.find((q) => Math.abs(q.at - p) <= TOL);
+    if (g) g.n++;
+    else groups.push({ at: p, n: 1 });
+  }
+  return groups.length === 2 && groups[0]!.n === groups[1]!.n ? 2 : 1;
+}

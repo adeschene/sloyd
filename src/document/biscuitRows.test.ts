@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rowConsts, rowDistance, rowsKept, twoRowNeed, webBound } from './biscuitRows';
+import { rowConsts, acrossPlace, printedRows, rowDistance, rowsKept, twoRowNeed, webBound } from './biscuitRows';
 
 describe('rowConsts', () => {
   it('imperial and metric web and thick', () => {
@@ -58,4 +58,21 @@ describe('rowsKept', () => {
   it('one place is one row', () => expect(rowsKept([0.3, 0.3, 0.3])).toBe(1));
   it('two places are two rows', () => expect(rowsKept([0.3, 1.2, 0.3, 1.2])).toBe(2));
   it('places within 1e-9 are one', () => expect(rowsKept([0.3, 0.3 + 1e-12])).toBe(1));
+});
+
+describe('acrossPlace', () => {
+  it('min side is the inset, max side counts from the far edge', () => {
+    expect(acrossPlace(0.25, 'min', 0.15, 1.5)).toBe(0.25);
+    expect(acrossPlace(0.25, 'max', 0.15, 1.5)).toBe(1.5 - 0.25 - 0.15);
+  });
+});
+
+describe('printedRows', () => {
+  it('one value is one row', () => expect(printedRows([0.3, 0.3, 0.3])).toBe(1));
+  it('two values, equal counts, are two rows', () => expect(printedRows([0.3, 0.9, 0.3, 0.9, 0.3, 0.9])).toBe(2));
+  it('unequal counts are one', () => expect(printedRows([0.3, 0.9, 0.3, 0.9, 0.3])).toBe(1));
+  it('3 + 1 is one', () => expect(printedRows([0.3, 0.3, 0.3, 0.9])).toBe(1));
+  it('three places are one', () => expect(printedRows([0.1, 0.5, 0.9])).toBe(1));
+  it('groups at TOL', () => expect(printedRows([0.3, 0.3 + 1e-12, 0.9, 0.9])).toBe(2));
+  it('empty is one', () => expect(printedRows([])).toBe(1));
 });

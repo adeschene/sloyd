@@ -36,7 +36,7 @@ import {
   BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, BISCUIT_REMOVE_NOTHING, biscuitAgainLinked, biscuitNoRoomRows, buttTooThinRows,
 } from './biscuitText';
 import { storageKey } from './treeEdit';
-import { rowConsts, rowDistance, rowsKept, twoRowNeed, webBound, type RowsField } from './biscuitRows';
+import { acrossPlace, rowConsts, rowDistance, rowsKept, twoRowNeed, webBound, type RowsField } from './biscuitRows';
 
 /*
  * Biscuit the miters (biscuits spec §8): the plan and its write. Pure and numbers-only (its sentences are `biscuitText.ts`'; no
@@ -936,7 +936,7 @@ export function biscuitAgainPlan(doc: SloydDocument, ids: readonly string[], f: 
     const sw = c.sides.find((s) => old.some((o) => o.id === s.b.id))!;
     const V = slotFace(sw.b, sw.end)!.V;
     keptRows.set(jointKey(c.sides.map((s) => s.b.id)), rowsKept(old.filter((o) => o.id === sw.b.id)
-      .map((o) => (o.x.insetFrom === 'max' ? V - o.x.inset - o.x.short : o.x.inset))));
+      .map((o) => acrossPlace(o.x.inset, o.x.insetFrom, o.x.short, V))));
     for (const { id, x } of old) drop.set(id, (drop.get(id) ?? new Set()).add(x.id));
     written.push(...c.sides.map((s) => s.b.id));
   }
@@ -977,7 +977,7 @@ export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: Bis
     // Rows kept (doubled biscuits spec §4, C5): side 0's old slots' across places, from the across dimension's min side.
     const w = old[0]!.slots.length > 0 ? 0 : 1;   // side 0, or side 1 when only it holds slots (a resize broke the pairing)
     const V = j.sides[w]!.b[acrossDim(j.sides[w]!)];
-    const places = old[w]!.slots.map((x) => (x.acrossFrom === 'max' ? V - x.inset - x.short : x.inset));
+    const places = old[w]!.slots.map((x) => acrossPlace(x.inset, x.acrossFrom, x.short, V));
     jobs.push({ k, key: jointKey([j.a, j.b]), old, size: largestSize(sizes), rows: places.length > 0 ? rowsKept(places) : 1 });
   });
   if (jobs.length === 0) return BISCUIT_AGAIN_NOTHING;
