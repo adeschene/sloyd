@@ -21,6 +21,16 @@ import { planRelations } from '../document/mortiseJoints';
 import { frameParts, FRAME } from '../document/splineFixtures';
 import { applyKeys, keyPlan } from '../document/keyedMiters';
 import { biscuitFrame } from '../document/biscuitFixtures';
+import { boxParts, BOX } from '../document/splineFixtures';
+import { applyBiscuits, biscuitPlan } from '../document/biscuits';
+import type { SloydDocument } from '../document/types';
+
+// Wraps `partFeatures` in a counting passthrough (an ESM namespace cannot be spied on; no test hook in production code).
+const counted = vi.hoisted(() => ({ partFeatures: 0 }));
+vi.mock('../document/featureKeys', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../document/featureKeys')>();
+  return { ...real, partFeatures: (...a: Parameters<typeof real.partFeatures>) => { counted.partFeatures += 1; return real.partFeatures(...a); } };
+});
 
 beforeEach(() => useStore.getState().replaceDocument(createDocument('Test')));
 
@@ -674,5 +684,58 @@ describe('PlansSheet Hardware table: derived biscuits (biscuits spec §7, §9)',
     const section = screen.getByRole('region', { name: 'Hardware' });
     const rows = within(section).getAllByRole('row').slice(1).map((r) => Array.from(r.querySelectorAll('td')).map((c) => c.textContent));
     expect(rows).toEqual([['#10 biscuits', '4', 'Biscuit joints: 4']]);
+  });
+});
+
+
+describe('PlansSheet: slot joint callouts (slot joint callouts spec §3, §4, §6)', () => {
+  const sections = (c: HTMLElement) => [...c.querySelectorAll('section.plans-section')]
+    .map((sec) => [sec.querySelector('h3')!.textContent, [...sec.querySelectorAll('.plans-key li')].map((li) => li.textContent)] as const);
+  /** A 12" x 16" mitered box, 10" tall (no 4" frame takes three #20s), 3 #20 biscuits per corner: planner output. */
+  const biscuitedBox = (): SloydDocument => {
+    const d: SloydDocument = { ...createDocument('Box'), boards: boxParts(0.75, 10) };
+    const p = biscuitPlan(d, BOX, { size: '20', count: 3 });
+    if (typeof p === 'string') throw new Error(p);
+    return applyBiscuits(d, p);
+  };
+
+  it('a biscuited box lists `Biscuited miter, 3 #20 biscuits` once (all four corners), and no `Biscuit slot #20`', () => {
+    act(() => useStore.getState().replaceDocument(biscuitedBox()));
+    const { container } = render(<PlansSheet onClose={() => {}} />);
+    expect(sections(container).find(([h]) => h === 'Box')![1]).toEqual(['A Miter 45.0° (8×)', 'B Biscuited miter, 3 #20 biscuits (8×)']);
+  });
+
+  it('a corner with one unjoined slot still lists `Biscuit slot #20`', () => {
+    const doc = biscuitedBox();
+    const boards = (doc.boards as Board[]).map((b) => (b.id === 'r' ? { ...b, miterSlots: undefined } : b));
+    act(() => useStore.getState().replaceDocument({ ...doc, boards }));
+    const { container } = render(<PlansSheet onClose={() => {}} />);
+    expect(sections(container).find(([h]) => h === 'Box')![1]).toEqual(['A Miter 45.0° (8×)', 'B Biscuited miter, 3 #20 biscuits (4×)', 'C Biscuit slot #20 (6×)']);
+  });
+
+  it('an assembly trio lists the joint under its own heading', () => {
+    const flat = biscuitedBox();
+    const d: Definition = { id: 'd', boards: flat.boards, instances: [], hardware: [] };
+    const doc: SloydDocument = { ...createDocument('Boxes'), boards: [], definitions: [d], instances: [
+      { id: 'i1', name: 'Box', definition: 'd', position: [0, 0, 0], rotation: 0 },
+      { id: 'i2', name: 'Box 2', definition: 'd', position: [40, 0, 0], rotation: 0 },
+    ] };
+    act(() => useStore.getState().replaceDocument(doc));
+    const { container } = render(<PlansSheet onClose={() => {}} />);
+    expect(sections(container).slice(1)).toEqual([
+      ['Boxes', []],
+      ['Box × 2', ['A Miter 45.0° (8×)', 'B Biscuited miter, 3 #20 biscuits (8×)']],
+    ]);
+  });
+
+  it('stability: moving the Explode slider does not recompute the features of any trio', () => {
+    act(() => useStore.getState().replaceDocument(biscuitedBox()));
+    const { container } = render(<PlansSheet onClose={() => {}} />);
+    const slider = container.querySelector('.plans-explode input') as HTMLInputElement;
+    const before = counted.partFeatures;
+    expect(before).toBeGreaterThan(0);
+    fireEvent.change(slider, { target: { value: '0.3' } });
+    fireEvent.change(slider, { target: { value: '0.8' } });
+    expect(counted.partFeatures).toBe(before);
   });
 });

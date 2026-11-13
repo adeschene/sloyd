@@ -10059,6 +10059,7 @@ other copies and the remedy. Spec SM-R17. Strings in `splineText.ts` only.
 **778. The joint callouts' `Spline` tag (spec §5).** The Plans key keys each slot (`Spline slot …`, `featureTag(id, 'slot', …)`), but the
 joint callouts' `Spline` tag on the drawing was deferred, as the spec allowed ("unless the key's layout needs the copy review first").
 **Status:** open (small; ask first, with the copy review).
+**Status:** closed 2026-11-13 (slot joint callouts, branch `slot-joint-callouts`, not merged).
 
 **779. Two faulted slots at one end merge into one check note (Task 6 review).** `slotFaultNote(name, s, f)` names the part, the slot's end and
 the fault kind, but not the slot's station or ordinal, so two slots at one end with the same fault kind give the SAME message, and the
@@ -10272,6 +10273,7 @@ Note (2026-11-10): the biscuit planners' `PlanScope` argument (fu 836) is the se
 **807. Joint callouts naming keys (spec §2).** The Plans key keys each kerf (`Miter key …`), but the joint callouts name no key joint
 (fu 778's sibling).
 **Status:** open (feature; ask first).
+**Status:** closed 2026-11-13 (slot joint callouts, branch `slot-joint-callouts`, not merged).
 
 **808. Generate and Refine authoring keys, and joinery choosing them (spec §2; fu 322).** Generate never authors a kerf and its schema is
 byte for byte the same; Refine keeps a keyed part whole; joinery refuses a keyed project.
@@ -10452,6 +10454,7 @@ Widened by fu 852 (Biscuit the joints again).
 **837. Joint callouts naming biscuits (spec §2, §10).** The callouts' tags do not name a biscuit joint (as keys, fu 807).
 Widened by fu 853 (face biscuit joints).
 **Status:** open (ask first).
+**Status:** closed 2026-11-13 (slot joint callouts, branch `slot-joint-callouts`, not merged).
 
 **838. A biscuit fill in section caps and on the Plans sheet (spec §2, §10).** The biscuit is not drawn: a section cap shows the slot's void,
 the Plans sheet its lines (as a spline's fill, fu 796).
@@ -10593,6 +10596,7 @@ both parts in ONE undo entry, and the marked type would stay while any slot of i
 **853. Joint callouts naming face biscuit joints (butt biscuits §2, §11; widens fu 837).** The callouts' tags name no biscuit joint
 of either kind.
 **Status:** open (ask first).
+**Status:** closed 2026-11-13 (slot joint callouts, branch `slot-joint-callouts`, not merged).
 
 **854. Generate, Refine and joinery authoring face biscuit slots (butt biscuits §2, §9, §11; widens fu 839; fu 322).** Joinery,
 Repair and a joined Refine refuse a face-slotted part (`faceSlotRefusal`). An unjoined Refine keeps it whole. None of them authors a
@@ -10725,6 +10729,7 @@ row on very thick stock, or rows offset along the run, are not built.
 **865. Plans callouts naming doubled biscuits (doubled biscuits spec §10; joined to fu 837 and 853).** The joint callouts' tags name no
 biscuit joint, single or doubled; when 837/853 land, a doubled joint should say so.
 **Status:** open (feature-sized; ask first; take with 837/853).
+**Status:** closed 2026-11-13 (slot joint callouts, branch `slot-joint-callouts`, not merged).
 
 **866. Biscuit again leaves slots a resize pushed outside the contact (doubled biscuits Task 5 ruling).** A doubled glue-up thinned to
 5/8" leaves row 2 outside the contact rectangle, so Again (which reads the contact, BA spec §3) sees one row and re-plans one; the
