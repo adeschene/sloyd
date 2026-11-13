@@ -3465,8 +3465,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       packed with its material's parts, NEVER glued up from strips (`isSplinePiece` skips the glue-up path: a spline is one piece of
       cross-grain stock); board-foot and sheet modes on their own line per thickness (`<material> — <t> splines`).
       Never in `groups`, never weighed. The part diagram lists slots as HTML notes (inv 19); the Plans key keys each slot
-      (`featureTag(id, 'slot', …)`, `Spline slot <long> × <kerf>, <depth> deep`, true edge-on to its miter face); the joint callouts'
-      `Spline` tag is deferred.
+      (`featureTag(id, 'slot', …)`, `Spline slot <long> × <kerf>, <depth> deep`, true edge-on to its miter face). A slot the ONE recogniser PAIRS is keyed as its JOINT instead (slot joint callouts, 2026-11-13: one feature per (part, joint) through `slotJointKeys.ts` `planSlotJoints`, its tags the slots' own, every world copy agreeing or the slot line): `Splined miter, N slots <long> × <kerf>, <depth> deep` / `Splined miter, through slot …` (`splinedMiterKeyText`; fu 778 closed).
     - **Spline the miters** (`splines.ts` `miterCorners`, `splinePlan`, `applySplines`; the store's `splineMiters`; the multi-selection
       panel's `panels/SplineMiters.tsx`): **ONE planner, every refusal before `edit()`, ONE undo entry.** A corner is two selected world
       parts' usable end miters whose kept planes coincide (§6's condition 2), with equal ratios (1e-9), whose face rectangles overlap with
@@ -3622,7 +3621,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       ONE home of the words, inv 19). Every other reader sees a biscuit slot as it sees a slot: joinery, Repair and a joined Refine refuse (with
       `biscuited miters` when every slot on the part is a biscuit slot), Refine keeps the part whole, Stretch refuses a spanning part, a resize
       or angle edit keeps the slot with a caused fault KEPT and noted, and the cut list's slot line, Properties' read-only row (which names
-      its end, BI-R15), the Plans key (`'biscuit'` beside `'slot'`), the diagram's note and the design checks (`slot-fault`) name it a biscuit
+      its end, BI-R15), the Plans key (`'biscuit'` beside `'slot'`; a PAIRED slot keys as its joint, `Biscuited miter, N #S biscuits`, doubled `2 rows of N #S biscuits each` only for two equal rows, `printedRows`; `biscuitJointKeyText`, fu 837/865 closed), the diagram's note and the design checks (`slot-fault`) name it a biscuit
       slot; the row and the note print the slot's place on its miter face, every distance to its CENTRE, along the face's slope from the
       LONG POINT and the other way from a named stock side (copy review fu 831, superseding BI-R16's fence wording: `miterSlots.ts`
       `biscuitPlace`, numbers only, over `miterFacePoint`, the dowels' one long-point reading, fu 824 D), and the cut list's line a SLID
@@ -3743,7 +3742,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `<material> — <t> keys`. Weight: inv 63 (`keyFills` through `jointFills`). **Drawn as wood** (viewport only, `keyHalves`): for every
       JOINED pair, each part's kerf prism as one convex piece, board-local, in the part's own group (it explodes, fades, hides and clips
       with its part), in the key's material's flat colour, `FrontSide`, merged into the through-spline halves' map; an unjoined or faulted
-      kerf is an empty kerf, lines only. The Plans key: `Miter key <kerf>, <depth> deep`, no fill.
+      kerf is an empty kerf, lines only. The Plans key: `Miter key <kerf>, <depth> deep`, no fill; a kerf the ONE recogniser PAIRS is keyed as its JOINT instead (slot joint callouts, 2026-11-13: one feature per (part, joint) through `slotJointKeys.ts` `planSlotJoints`, its tags the slots' own, every world copy agreeing or the slot line): `Keyed miter, N keys <kerf>, <depth> deep` (`keyedMiterKeyText`; fu 807 closed).
     - **Key the miters** (`keyCorners`, `keyPlan`, `applyKeys`; the store's `keyMiters`; `panels/KeyMiters.tsx`, below Spline the miters):
       **ONE planner, every refusal before `edit()`, ONE undo entry.** A corner is `cornerCandidates`' (Spline the miters' candidate test)
       WITHOUT its u-parallel refusal, and its two corner EDGES must coincide in the world (each of `b`'s edge ends within `TOUCH` of `a`'s
@@ -3862,7 +3861,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       42→43 (`docs/versioning.md`); links SHARED, never on a shape-mate's patch (inv 45); write-back, a key present as `undefined` REMOVES
       it (inv 46); every copy site (Duplicate with fresh ids, Group, Ungroup, Make Unique, `copyDefinition`, `resolveBoard`). Lines (inv
       16): the mouth's rectangle and the drawn arc on each v-wall, no floor lines, through `biscuitSlotDrawingSegments` (tag `biscuit`,
-      one Plans key row per size across kinds); section caps subtract `faceSlotVoid` (`capGeometryKey` appends `biscuitSlotSignature`);
+      one Plans key row per size across kinds; a PAIRED face slot keys as its joint, `Biscuit joint, N #S biscuits`, fu 853 closed); section caps subtract `faceSlotVoid` (`capGeometryKey` appends `biscuitSlotSignature`);
       snaps the mouth corners and centre; the diagram's HTML note (BB-R9). The cut list: one line per group, `station` out of the key and
       every centre printed (BB-R21), the row key exact. Properties: a read-only `Biscuit slots` list with Remove (`faceBiscuitNote`,
       `faceSlotPlace`, BB-R20). Joinery, Repair and a joined Refine refuse (`faceSlotRefusal`, inv 41); Refine keeps the part whole

@@ -542,7 +542,7 @@ src/
 │   ├── splineText.ts     THE splined-miter words (→ units): slotFaultSentence (the edit refusal), miterSlotLine(b, s, units, bandTypes) (the bench line:
 │   │                     Properties, cut list and part diagram note; a kept fault noted `— check:` through rectTenonText's `checked`, fu 787), miterSlotPropertiesLine (Properties' Miter slots list: a through slot `Through slot <kerf>, <depth> deep`, a picked material named, `— check:` as miterSlotLine), slotFaultNote
 │   │                     (the checks' `slot-fault`, `slot k of n` on a many-slot end, fu 779), the planner's refusals and success notes (splinedThroughNote), the panel's labels, the Splines
-│   │                     block's heading and row (splineRowLine; a through row adds `, trim flush`), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText)
+│   │                     block's heading and row (splineRowLine; a through row adds `, trim flush`), Buying's splinePieceName / splineStockLabel, the Plans key line (miterSlotKeyText; a JOINED corner's line, splinedMiterKeyText: `Splined miter, 2 slots …` / `through slot …`, slot joint callouts)
 │   ├── keyedMiters.ts    THE key joint and Key the miters (keyed miters §6–§7, invs 38, 39 (d), 69), numbers only (no → units edge): keyJoints
 │   │                     (THE recogniser, WORLD: fault-free, kept normals opposite to 1e-9, planes within TOUCH, the four miter-face vertices as sets within
 │   │                     TOUCH both ways, first match, each kerf once; a frame-type end may pair with a case-type one; `[]` key-free; the fault-free
@@ -566,7 +566,7 @@ src/
 │   │                     family keeps kerf ids (their own scope, inv 33) apart from slot ids; memoised per document (WeakMap); slotJointKeys.test.ts
 │   ├── keyText.ts        THE keyed-miter words (→ units; inv 19; copy draft, fu 801): keyFaultSentence (the edit refusal), keyFaultNote (the
 │   │                     checks' `key-fault`, `key kerf k of n`), miterKeyLine (the bench line: Properties and the part diagram's note; a kept fault ` — check:`),
-│   │                     miterKeyKeyText (the Plans key, `Miter key <kerf>, <depth> deep`), the planner's refusals (keyAlready, aliased as splineAlreadyKeyed,
+│   │                     miterKeyKeyText (the Plans key, `Miter key <kerf>, <depth> deep`), keyedMiterKeyText (a JOINED corner's key, `Keyed miter, 3 keys …`, slot joint callouts), the planner's refusals (keyAlready, aliased as splineAlreadyKeyed,
 │   │                     keyAlreadySplined, keyScarf, keyTooShort, keyCutInTheWay, keyFault by kind, …) and success note (keyedNote), the panel's labels,
 │   │                     miterKeyCutLines (the cut list's `N keys …` lines, no part name, KM-R10), the Keys block's heading and row (keyRowLine, `cut to a
 │   │                     triangle, trim flush`), Buying's keyPieceName / keyPlaneNote / keyStockLabel, KEY_REFUSAL (joinery, Repair, a joined Refine),
@@ -633,7 +633,9 @@ src/
 │   ├── biscuitRows.ts    The two-row numbers of doubled biscuits (fu 833, 851; invs 68, 70), numbers only, imports only the document type: RowsField
 │   │                     (1 | 2 | null for Auto), rowConsts(units) (WEB 1/8" or 3 mm; thick 1 1/2" or 38 mm), rowDistance (the grid step `c` inside the
 │   │                     interval nearest w/3, the lower on a tie, null when none), webBound, twoRowNeed (the least width that fits two rows), rowsKept
-│   │                     (Again's read of a joint's old rows: 2 at two or more distinct across places, else 1); biscuitRows.test.ts
+│   │                     (Again's read of a joint's old rows: 2 at two or more distinct across places, else 1), acrossPlace(inset, from, short, V) (THE slot's offset from its across
+│   │                     min side, V passed in: both Again planners and the Plans key), printedRows (2 only for exactly two places holding equal counts: whether
+│   │                     a rows split may be PRINTED, slot joint callouts §4.2); biscuitRows.test.ts
 │   ├── biscuitSlots.ts   THE face biscuit slot (butt biscuits, schema 43, inv 70; hole-like, NOT in the bodies), numbers only (no → units edge).
 │   │                     Imports only types, geometry.ts, miterSlots.ts (the lens core, SlotFace) and leaf helpers; never a *Faults module (BB-R1: the deciders
 │   │                     import it). BISCUIT_SLOT_FIELDS (inv 40) / biscuitSlotValues (-0 told apart) / sameBiscuitSlot / copyBiscuitSlot (built in the declared
@@ -656,7 +658,7 @@ src/
 │   │                     dovetail, box-joint and Dowel the miters planners' TRIAL-part check, BB-R24, fu 858: an added `meets` worded as the joint cutting the slot; reports the first
 │   │                     added fault in map order); biscuitSlotFaults.test.ts, store.biscuitSlots.test.ts
 │   ├── biscuitText.ts    THE biscuit words (inv 19; `biscuitSizeLabel` / `biscuitSizeWithArticle` the one size label, fu 848; the Auto too-narrow tail `buttPickSmall(fits)`, naming only the sizes that fit (fu 861); the Rows field `BISCUIT_FIELD_ROWS`, the two-row sentences `biscuitNoRoomRows`, `buttTooThinRows`; copy review fu 831 closed; takes the → units edge for a slot's place on its miter face, `biscuitPlace`, a face slot's centres, and the too narrow / too thin skips' lengths, fu 847 C): biscuitSlotNoun, BISCUIT_FAULT_PHRASE /
-│   │                     biscuitSlotFaultSentence (the edit refusal), biscuitSlotKeyText (the Plans key), biscuitSlotNote (the diagram's note and, via biscuitSlotRow, Properties' row: `#20 biscuit slot, its centre <along>[ and <across>], in the miter …`) / biscuitSlotCutLine (the cut list's line: a SLID group's `, centres <across>,`, nothing for a centred one), each from miterSlots.ts' biscuitPlace (fu 831),
+│   │                     biscuitSlotFaultSentence (the edit refusal), biscuitSlotKeyText (the Plans key), biscuitJointKeyText (a JOINED joint's key: `Biscuited miter, 3 #20 biscuits` / `Biscuit joint, …`, doubled `2 rows of 3 #20 biscuits each`, count the TOTAL; slot joint callouts), biscuitSlotNote (the diagram's note and, via biscuitSlotRow, Properties' row: `#20 biscuit slot, its centre <along>[ and <across>], in the miter …`) / biscuitSlotCutLine (the cut list's line: a SLID group's `, centres <across>,`, nothing for a centred one), each from miterSlots.ts' biscuitPlace (fu 831),
 │   │                     slotKindWord (`splined` / `biscuited` / mixed, the joinery, Refine and Stretch words), BISCUIT_JOINTS_HOLDER / BISCUIT_TYPE_NOTE / biscuitTypeName (hardware),
 │   │                     the planner's refusals (biscuitLeaning … biscuitLinkSplit, biscuitCutInTheWay) and the both-ways pair (biscuitAlready, and the splineAlready… / keyAlready… /
 │   │                     dowelAlready… aliases Spline, Key and Dowel the miters use), biscuitedNote, the panel's labels, biscuitSlotRow (Properties' read-only row, naming its end,

@@ -3,7 +3,7 @@
 Date: 2026-11-13. Follow-ups 778 (the `Spline` tag), 807 (keys), 837 (miter biscuits), 853 (face biscuits) and 865 (doubled
 biscuits): one gap, one round. Extends the joint callouts round (`2026-10-31-sloyd-joint-callouts-design.md`, "the joint callouts
 spec") and, through it, the feature callouts round (`2026-10-16-sloyd-feature-callouts-design.md`, "the callouts spec"); every rule
-there holds unless this document says otherwise. Status: approved by the user 2026-11-13.
+there holds unless this document says otherwise. Status: approved by the user 2026-11-13; MERGED `2c926b46`, DEPLOYED 2026-11-13 as `622d94c1` (`index-DpPY3v-B.js`); browser check 9/9 PASS. Build rulings: the lookup takes a slot/key family (kerf ids are their own scope, inv 33); copies agree on the slot SET (order-insensitive); doubled rows read `… each` (the user, after the browser check).
 
 The user chose this round from the residue (2026-11-13) and skipped the brainstorm questions ("skip the questions, write the
 spec"): every decision below is **Claude's call** unless quoted from an earlier ruling, and they are listed in §9 for review.
