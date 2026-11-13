@@ -1,7 +1,7 @@
 # Browser verification: slot joint callouts (fu 778, 807, 837, 853, 865)
 
 Dev server in the user's Chrome (`localhost:5199`, claude-in-chrome). Test projects are LEFT in place on dev; never clear the profile.
-Branch `slot-joint-callouts`, no schema change. **Status: 8/9 PASS (2026-11-13, claude-in-chrome in the user's Chrome); check 9 (print) and the by-eye item owed to the user.**
+Branch `slot-joint-callouts`, no schema change. **Status: 9/9 PASS (2026-11-13, claude-in-chrome in the user's Chrome; check 9 by the user). The by-eye crowding item below was not ruled on.**
 Setup: each check's document was built in the page by the panels' own planners (`splinePlan`, `keyPlan`, `biscuitPlan`, `buttBiscuitPlan`; the split-frame fixtures `stile`/`rail` from `splineFixtures.ts`), loaded into a NEW project (`+ New project`, then the app's store `replaceDocument`), and Plans opened from the toolbar. Projects `SJC check 1–6` (all six joints side by side) and `SJC check 1` … `SJC check 8` are left on the dev profile.
 Each check shows the right joint line, one letter per corner, the marks on the slots, and nothing new under `Not shown in these views`.
 
