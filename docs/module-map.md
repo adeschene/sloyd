@@ -359,7 +359,7 @@ src/
 │   │                     (features mirrored + turn negated, box kept; the checkbox's operation at chain turn 0, used by tests)
 │   ├── mirrorCut.ts      mirrorCutAlong (moved verbatim), mirrorCut, clamp (inv 44)
 │   ├── tree.ts           occurrence paths, isCovered, worldParts (THE walk), flatDocument; mirroredAt (assembly parity),
-│   │                     sideAt (assembly parity XOR the part's own `mirrored` flag, inv 46); treeRows carries a part's flag
+│   │                     sideAt (assembly parity XOR the part's own `mirrored` flag, inv 46); treeRows carries a part's flag; storedGroup (where a world part id is STORED: `<container id>/<part id>`, or `shape:<id>` for a shaped part; moved from mortiseJoints.ts, slot joint callouts §3: the Plans lookups `planRelations` and `planSlotJoints` both key on it)
 │   ├── treeEdit.ts       every write-back: applyWorldEdits (storageKey), lowerEdit,
 │   │                     translateItems, writeBackFlat (inv 46), writeBackParts (box joints, inv 61: full after-states, keepWorld, one edit per
 │   │                     storage key, regroupShapes); lower/lowerCuts are the exact inverse
@@ -453,7 +453,7 @@ src/
 │   ├── mortiseJoints.ts  THE mortise joint (apron tenons spec §5.1, invs 38, 39, 67; the THIRD exception to "holes are ignored"), in
 │   │                     the WORLD: seatedInMortise (built, fault-free with the band types, a DIRECTED parallel axis, edges parallel and sizes
 │   │                     equal in either pairing at 1e-9, centre line and shoulder plane within TOUCH, length ≤ depth + TOUCH for a BLIND mortise only; a THROUGH one has no length condition; condition 7 (`haunchSeated`), the haunch BOTH or NEITHER: width ↔ long only, the strip on the step's WORLD side (`stepCentre`), its world width = `haunchLong` at 1e-9, `haunchLength ≤ haunchDepth + TOUCH`),
-│   │                     throughRelation / throughRelations / relationKey (THE lookup key) (flush, proud or short by |length − mortiseDepth|; Properties tenon line and Plans key only, never the cut list), planRelations (the Plans key's lookup, from the WHOLE document's world parts mapped back to the stored tenon; none unless every definition copy / Shape user agrees), mortiseJointsOf (the joints over parts + band types, for a caller with no document), mortiseJoints
+│   │                     throughRelation / throughRelations / relationKey (THE lookup key) (flush, proud or short by |length − mortiseDepth|; Properties tenon line and Plans key only, never the cut list), planRelations (the Plans key's lookup, from the WHOLE document's world parts mapped back to the stored tenon through tree.ts' storedGroup; none unless every definition copy / Shape user agrees), mortiseJointsOf (the joints over parts + band types, for a caller with no document), mortiseJoints
 │   │                     (world order, one joint per tenon and per mortise; `[]` with no mortise), withoutRectTenon (world bodies clipped to the
 │   │                     shoulder's kept side: the overlap waiver); mortiseJoints.test.ts (posts and a raked pair; mortiseFor-derived mortises)
 │   ├── hulls.ts          Convex-prism hulls and the separating-axis test (splined miters Task 3, moved verbatim from mortises.ts): dot / cross /
@@ -557,6 +557,13 @@ src/
 │   │                     decider, oneTargetPerGroup, outsideDefinition, linkSplit, then the keyJoints ASSERTION; KeyPlan.perCorner null when the corners'
 │   │                     counts differ, KM-R8), applyKeys (splines.ts writePlanned: writeBackParts, keepWorld); keys.joints / .plan / .halves / .cache tests,
 │   │                     cutlist.keys.test.ts, store.keys.test.ts, store.miterKeys.test.ts
+│   ├── slotJointKeys.ts  THE Plans sheet's slot joint lookup (slot joint callouts spec §3), numbers only (no → units edge): planSlotJoints(doc, container)
+│   │                     → (partId, slotId, family: 'slot' | 'key') => SlotJoint | undefined (`{ kind: spline | miter-biscuit | face-biscuit | key, slots }`:
+│   │                     one part's STORED slot ids of one joint, stored order). Reads the ONE recognisers (splineJoints, biscuitJoints, keyJoints) on
+│   │                     flatDocument, never pairs anything itself; a joint is ONE recogniser entry's slots on one side split by the slot's PLACE (`end`;
+│   │                     a face slot's `face:from`), never by partner (a shape-linked rail meets one Shape at both ends: two joints); mapped back through
+│   │                     tree.ts storedGroup, joined only when EVERY world copy agrees (kind and slot set), else undefined (planRelations' rule); the
+│   │                     family keeps kerf ids (their own scope, inv 33) apart from slot ids; memoised per document (WeakMap); slotJointKeys.test.ts
 │   ├── keyText.ts        THE keyed-miter words (→ units; inv 19; copy draft, fu 801): keyFaultSentence (the edit refusal), keyFaultNote (the
 │   │                     checks' `key-fault`, `key kerf k of n`), miterKeyLine (the bench line: Properties and the part diagram's note; a kept fault ` — check:`),
 │   │                     miterKeyKeyText (the Plans key, `Miter key <kerf>, <depth> deep`), the planner's refusals (keyAlready, aliased as splineAlreadyKeyed,
