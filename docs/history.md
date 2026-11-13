@@ -8346,3 +8346,17 @@ records. Inv 67 is new.
   line per row; `Biscuit joints: 8`; Again after a resize; Remove's count with one part selected; undo; a drag at 60 fps). DB-R1–R10 approved;
   merged `91ba6f74`, the merged tree green but the curvesPerf timing guard under load (34/34 alone); DEPLOYED 2026-11-11 as
   `index-CBJ2xIJR.js` (curl only: `200` in-network and at the edge, sha256 = `dist/`, the old bundle 404, CSP, the new strings).
+
+
+## Slot joint callouts (fu 778, 807, 837, 853, 865; 2026-11-13, branch `slot-joint-callouts`, no schema change; MERGED `2c926b46`, not deployed)
+
+- The Plans key named a slot (`Biscuit slot #20`), never its joint. Now a slot the ONE recogniser pairs is keyed as its joint, one
+  feature per (part, joint): `Splined miter, 2 slots …`, `Keyed miter, 3 keys …`, `Biscuited miter, 2 rows of 3 #20 biscuits each`,
+  `Biscuit joint, …`. Unjoined and faulted slots byte for byte as before; `drawing.ts` untouched (the joint carries its slots' tags).
+- The user skipped the brainstorm questions; Claude's calls C1–C11 in the spec. The builder check found the first draft keyed a
+  joint by its partner's stored group, which merges both corners of a shape-linked rail; a joint is now the recogniser's entry split
+  by place. The lookup (`slotJointKeys.ts` `planSlotJoints`) mirrors `planRelations`: every world copy must agree, or the slot line.
+- Subagent-driven, 5 tasks, each reviewed clean. Rulings: the lookup takes a slot/key family (kerf ids are their own scope); the
+  features group by the SORTED slot set. The final review found a latent order bug (a mirrored copy with mixed face-slot flags lost
+  its joint line), fixed with a test seen red. Browser check 9/9 in the user's Chrome; the user asked for `each` on doubled rows.
+

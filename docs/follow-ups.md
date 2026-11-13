@@ -27,6 +27,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 
 - **Face-frame biscuits (fu 848, schema 44):** MERGED `14db11af`, DEPLOYED 2026-11-10 as `366547dd` (`index-BD020cfP.js`); browser check 12/12 PASS; owed: the size by eye (check 5); the copy review (fu 861) closed, DEPLOYED 2026-11-11 (`91ba6f74`, `index-CBJ2xIJR.js`); open: 860 (ask first); fu 834 narrowed to S6, Duplex, P-System.
 - **Biscuit again and Remove biscuits (fu 836 + 852, no schema change):** MERGED `c0914066`, DEPLOYED 2026-11-10 as `eb78d1f9` (`index-BfWuEYWb.js`); browser check 12/12 PASS (`docs/browser-verification-biscuit-again.md`); BA-R1–R5 APPROVED; its copy, folded into fu 861, approved with the doubled-biscuits spec; residue fu 862 (record-only).
+- **Slot joint callouts (fu 778, 807, 837, 853, 865, no schema change):** MERGED 2026-11-13 as `2c926b46`, NOT deployed (deploy awaits the user); the Plans key names a paired spline, key or biscuit slot by its joint (`Biscuited miter, 2 rows of 3 #20 biscuits each`); browser check 9/9 PASS (`docs/browser-verification-slot-joint-callouts.md`); `each` the user's ruling; owed: the by-eye crowding item; residue none.
 - **Doubled biscuits and the biscuit copy review (fu 833 + 851 + 861, no schema change):** MERGED and DEPLOYED 2026-11-11 as `91ba6f74` (`index-CBJ2xIJR.js`); browser check 10/10 PASS (`docs/browser-verification-doubled-biscuits.md`, check 9 by the user's eye); DB-R1–R10 APPROVED; nothing owed; residue fu 863–868.
 - **Owed to the user, not code:** by eye — butt biscuits (fu 832, MERGED `8aa7f2b8`, schema 43, DEPLOYED 2026-11-06 as `index-B1jFzz3W.js`: `docs/browser-verification-butt-biscuits.md` 13 PASS, check 6 and three by-eye items owed; BB-R1–R29 APPROVED 2026-11-06; copy review fu 847 DEPLOYED `ae82779b`); biscuits (fu 769, DEPLOYED 2026-11-05 as `13a4f3fd`, schema 42: `docs/browser-verification-biscuits.md` 12/12 PASS, the by-eye items approved by the user; BI-R1–R17 in the spec's *Amended (build)* block APPROVED 2026-11-05; copy review fu 831 closed and DEPLOYED 2026-11-05 as `e955dd19`, `index-Ce8Hk-5Q.js`); dowelled miters (fu 680, DEPLOYED 2026-11-05 with copy review fu 824 as `8cc50b87`: `docs/browser-verification-dowelled-miters.md` 13 PASS + by eye "fine for now"; DM-R1–R9 approved; nothing owed but fu 830, the X-ray hole lines); keyed miters (fu 768, DEPLOYED 2026-11-04 as `44d2b28a`: `docs/browser-verification-keyed-miters.md` 8 PASS, the user approved KM-R1–R12); splined miters (`docs/browser-verification-splined-miters.md`'s by-eye list — the selected-line colour on every wood, cherry; its copy review fu 777 closed 2026-11-04, with 786 still open (778 closed 2026-11-13); the spec's *Amended (build)* block SM-R1–SM-R17 awaits approval; DEPLOYED 2026-11-04, `11f12c95`); through splines (`docs/browser-verification-through-splines.md`; the by-eye items approved 2026-11-04; its copy review fu 789 closed 2026-11-04); through, wedged and haunched tenons (the by-eye lists of `docs/browser-verification-through-tenons.md` and `docs/browser-verification-haunched-tenons.md`; deployed 2026-11-03, `a2871fb1`; copy review fu 756 done); hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list; the browser run passed 9/9 and 737 closed, 2026-11-03); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); a real print — 357
@@ -10059,7 +10060,7 @@ other copies and the remedy. Spec SM-R17. Strings in `splineText.ts` only.
 **778. The joint callouts' `Spline` tag (spec §5).** The Plans key keys each slot (`Spline slot …`, `featureTag(id, 'slot', …)`), but the
 joint callouts' `Spline` tag on the drawing was deferred, as the spec allowed ("unless the key's layout needs the copy review first").
 **Status:** open (small; ask first, with the copy review).
-**Status:** closed 2026-11-13 (slot joint callouts, branch `slot-joint-callouts`, not merged).
+**Status:** closed 2026-11-13 (slot joint callouts, MERGED `2c926b46`, not deployed).
 
 **779. Two faulted slots at one end merge into one check note (Task 6 review).** `slotFaultNote(name, s, f)` names the part, the slot's end and
 the fault kind, but not the slot's station or ordinal, so two slots at one end with the same fault kind give the SAME message, and the
@@ -10273,7 +10274,7 @@ Note (2026-11-10): the biscuit planners' `PlanScope` argument (fu 836) is the se
 **807. Joint callouts naming keys (spec §2).** The Plans key keys each kerf (`Miter key …`), but the joint callouts name no key joint
 (fu 778's sibling).
 **Status:** open (feature; ask first).
-**Status:** closed 2026-11-13 (slot joint callouts, branch `slot-joint-callouts`, not merged).
+**Status:** closed 2026-11-13 (slot joint callouts, MERGED `2c926b46`, not deployed).
 
 **808. Generate and Refine authoring keys, and joinery choosing them (spec §2; fu 322).** Generate never authors a kerf and its schema is
 byte for byte the same; Refine keeps a keyed part whole; joinery refuses a keyed project.
@@ -10454,7 +10455,7 @@ Widened by fu 852 (Biscuit the joints again).
 **837. Joint callouts naming biscuits (spec §2, §10).** The callouts' tags do not name a biscuit joint (as keys, fu 807).
 Widened by fu 853 (face biscuit joints).
 **Status:** open (ask first).
-**Status:** closed 2026-11-13 (slot joint callouts, branch `slot-joint-callouts`, not merged).
+**Status:** closed 2026-11-13 (slot joint callouts, MERGED `2c926b46`, not deployed).
 
 **838. A biscuit fill in section caps and on the Plans sheet (spec §2, §10).** The biscuit is not drawn: a section cap shows the slot's void,
 the Plans sheet its lines (as a spline's fill, fu 796).
@@ -10596,7 +10597,7 @@ both parts in ONE undo entry, and the marked type would stay while any slot of i
 **853. Joint callouts naming face biscuit joints (butt biscuits §2, §11; widens fu 837).** The callouts' tags name no biscuit joint
 of either kind.
 **Status:** open (ask first).
-**Status:** closed 2026-11-13 (slot joint callouts, branch `slot-joint-callouts`, not merged).
+**Status:** closed 2026-11-13 (slot joint callouts, MERGED `2c926b46`, not deployed).
 
 **854. Generate, Refine and joinery authoring face biscuit slots (butt biscuits §2, §9, §11; widens fu 839; fu 322).** Joinery,
 Repair and a joined Refine refuse a face-slotted part (`faceSlotRefusal`). An unjoined Refine keeps it whole. None of them authors a
@@ -10729,7 +10730,7 @@ row on very thick stock, or rows offset along the run, are not built.
 **865. Plans callouts naming doubled biscuits (doubled biscuits spec §10; joined to fu 837 and 853).** The joint callouts' tags name no
 biscuit joint, single or doubled; when 837/853 land, a doubled joint should say so.
 **Status:** open (feature-sized; ask first; take with 837/853).
-**Status:** closed 2026-11-13 (slot joint callouts, branch `slot-joint-callouts`, not merged).
+**Status:** closed 2026-11-13 (slot joint callouts, MERGED `2c926b46`, not deployed).
 
 **866. Biscuit again leaves slots a resize pushed outside the contact (doubled biscuits Task 5 ruling).** A doubled glue-up thinned to
 5/8" leaves row 2 outside the contact rectangle, so Again (which reads the contact, BA spec §3) sees one row and re-plans one; the
