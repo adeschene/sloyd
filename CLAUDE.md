@@ -31,10 +31,10 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `91ba6f74` (merge of `doubled-biscuits`), bundle `index-CBJ2xIJR.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (doubled biscuits fu 833 + 851 and the biscuit copy review fu 861, deployed 2026-11-11; detail: `docs/rounds.md`).
-- **Rollback:** to `eb78d1f9` (`index-BfWuEYWb.js`) or `366547dd` (`index-BD020cfP.js`) is free (no schema change); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
+- **Production: `622d94c1` (merge `2c926b46` of `slot-joint-callouts`), bundle `index-DpPY3v-B.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (slot joint callouts fu 778, 807, 837, 853, 865, deployed 2026-11-13; detail: `docs/rounds.md`).
+- **Rollback:** to `91ba6f74` (`index-CBJ2xIJR.js`), `eb78d1f9` or `366547dd` is free (no schema change); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-13):** slot joint callouts (fu 778, 807, 837, 853, 865) MERGED `2c926b46`, NOT deployed (no schema; deploy awaits the user). Owed to the user: the FF lens size by eye (face-frame check 5). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **NEXT (2026-11-13):** nothing built and undeployed (slot joint callouts DEPLOYED 2026-11-13). Owed to the user: the FF lens size by eye (face-frame check 5). Then the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 

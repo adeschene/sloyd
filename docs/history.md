@@ -8348,7 +8348,7 @@ records. Inv 67 is new.
   `index-CBJ2xIJR.js` (curl only: `200` in-network and at the edge, sha256 = `dist/`, the old bundle 404, CSP, the new strings).
 
 
-## Slot joint callouts (fu 778, 807, 837, 853, 865; 2026-11-13, branch `slot-joint-callouts`, no schema change; MERGED `2c926b46`, not deployed)
+## Slot joint callouts (fu 778, 807, 837, 853, 865; 2026-11-13, branch `slot-joint-callouts`, no schema change; MERGED `2c926b46`, DEPLOYED 2026-11-13 as `622d94c1`, `index-DpPY3v-B.js`)
 
 - The Plans key named a slot (`Biscuit slot #20`), never its joint. Now a slot the ONE recogniser pairs is keyed as its joint, one
   feature per (part, joint): `Splined miter, 2 slots …`, `Keyed miter, 3 keys …`, `Biscuited miter, 2 rows of 3 #20 biscuits each`,
@@ -8359,4 +8359,5 @@ records. Inv 67 is new.
 - Subagent-driven, 5 tasks, each reviewed clean. Rulings: the lookup takes a slot/key family (kerf ids are their own scope); the
   features group by the SORTED slot set. The final review found a latent order bug (a mirrored copy with mixed face-slot flags lost
   its joint line), fixed with a test seen red. Browser check 9/9 in the user's Chrome; the user asked for `each` on doubled rows.
-
+- Deployed 2026-11-13 (curl only): `200` on `/` and a deep route in-network and at the edge; `index-DpPY3v-B.js` at both, sha256 = `dist/`
+  (8d65e500…); the old `index-CBJ2xIJR.js` 404s in-network; CSP at the edge; the edge bundle carries the joint words and `` each``.
