@@ -251,3 +251,14 @@ export function miterSlotKeyText(s: MiterSlot, units: Units): string {
   if (isThroughSlot(s)) return `Through spline slot ${f(s.short)}, ${f(s.depth)} deep`;
   return `Spline slot ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep`;
 }
+
+/** A splined corner's Plans key line (slot joint callouts spec §4.1): the joint, its slot count and the one slot's key size, never
+ *  where. `Splined miter, 2 slots 2" × 1/8", 1/2" deep`; a through corner `Splined miter, through slot 1/8", 1/2" deep` (`2 through
+ *  slots …` when more than one). Every slot prints the same `miterSlotKeyText` (the caller guarantees it); the count is `slots.length`. */
+export function splinedMiterKeyText(slots: readonly MiterSlot[], units: Units): string {
+  const n = slots.length;
+  const f = (x: number) => formatLength(x, units);
+  const s = slots[0];
+  if (isThroughSlot(s)) return `Splined miter, ${n > 1 ? `${n} through slots` : 'through slot'} ${f(s.short)}, ${f(s.depth)} deep`;
+  return `Splined miter, ${n} ${n === 1 ? 'slot' : 'slots'} ${f(stoppedRun(s).long)} × ${f(s.short)}, ${f(s.depth)} deep`;
+}

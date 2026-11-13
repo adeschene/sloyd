@@ -207,3 +207,11 @@ export const KEY_REFUSAL: Record<'joinery' | 'repair' | 'refine', (name: string)
 
 /** Stretch refuses a keyed part across its line (keyed miters spec §9), as a splined one. */
 export const keyedAcross = (part: string) => `${part} has keyed miters, so it can't be stretched — move the line off it.`;
+
+/** A keyed corner's Plans key line (slot joint callouts spec §4.1): `Keyed miter, 3 keys 1/8", 3/8" deep`. Every kerf prints the
+ *  same `miterKeyKeyText` (the caller guarantees it); the count is `kerfs.length`. */
+export function keyedMiterKeyText(kerfs: readonly MiterKey[], units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  const n = kerfs.length;
+  return `Keyed miter, ${n} ${n === 1 ? 'key' : 'keys'} ${f(kerfs[0].kerf)}, ${f(kerfs[0].depth)} deep`;
+}
