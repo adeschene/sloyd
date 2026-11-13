@@ -1,4 +1,4 @@
-import type { AngleCut, BandType, Board, CurveCut, Dimension, HoleRow, ProfileCut } from './types';
+import type { AngleCut, BandType, BiscuitSlot, Board, CurveCut, Dimension, HoleRow, MiterKey, MiterSlot, ProfileCut } from './types';
 import type { Vec3 } from './frames';
 import { formatLength, type Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
@@ -26,14 +26,16 @@ import { slopeText, tailWord } from './dovetailText';
 import { fingerSets } from './boxJoints';
 import { miterSlotsOf, slotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
-import { miterSlotKeyText } from './splineText';
+import { miterSlotKeyText, splinedMiterKeyText } from './splineText';
 import { isBiscuitSlot } from './biscuitModel';
-import { biscuitSlotKeyText } from './biscuitText';
+import { biscuitJointKeyText, biscuitSlotKeyText } from './biscuitText';
 import { biscuitSlotsOf, faceSlotFace } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { miterKeysOf } from './miterKeys';
 import { miterKeyFaults } from './miterKeyFaults';
-import { miterKeyKeyText } from './keyText';
+import { keyedMiterKeyText, miterKeyKeyText } from './keyText';
+import { acrossPlace, printedRows } from './biscuitRows';
+import type { SlotFamily, SlotJoint } from './slotJointKeys';
 
 /**
  * The Plans sheet's feature keys (feature callouts spec §2.2, §3): ONE home for a feature's identity, the segment tags it
@@ -219,29 +221,71 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
 }
 
 export function partFeatures(b: Board, units: Units, bandTypes: readonly BandType[] = [],
-  relationOf?: (tenonId: string) => ThroughRelation | null | undefined): PartFeature[] {
+  relationOf?: (tenonId: string) => ThroughRelation | null | undefined,
+  slotJointOf?: (slotId: string, family: SlotFamily) => SlotJoint | undefined): PartFeature[] {
   const bands = bandFeatures(b, units, bandTypes);
   const joints = jointFeatures(b, units, relationOf);
-  // Miter slots (splined miters spec §5): one key per stored slot, read off the STORED part (the one `miterSlotFaults` judges),
-  // `Spline slot <long> × <kerf>, <depth> deep`; true edge-on to its miter face (an angle cut's rule: the depth and the miter
-  // show true there). A BISCUIT slot (biscuits spec §5) is its own kind, `'biscuit'`, `Biscuit slot #<size>` (`biscuitText.ts`),
-  // in the same place in the list; a biscuit-free part's keys are byte for byte as before. A slot-free part adds nothing.
-  const slots = miterSlotsOf(b).map((s) => {
+  /*
+   * Miter slots, face biscuit slots and key kerfs, read off the STORED part (the one each decider judges), in today's walk order:
+   * miter slots, then face slots, then kerfs. An UNJOINED or faulted slot keeps its own key, byte for byte as before:
+   *  - a spline slot `Spline slot <long> × <kerf>, <depth> deep`, kind `'slot'` (splined miters spec §5);
+   *  - a miter or face BISCUIT slot `Biscuit slot #<size>`, kind `'biscuit'` (biscuits spec §5, butt biscuits spec §5);
+   *  - a kerf `Miter key <kerf>, <depth> deep`, kind `'key'` (keyed miters spec §5);
+   * each true edge-on to its miter face or slot face. A JOINED slot (slot joint callouts spec §3–§5; `slotJointOf`, the Plans
+   * sheet's `planSlotJoints`) keys its JOINT instead: one feature per joint and per distinct slot line (§4.2: a hand-mixed joint
+   * splits, each feature counting its own slots), placed where its first slot's key stood, keyed by that slot's tag, its tags
+   * every member's EXISTING tag (§5: no new kinds, so `drawView`'s segments still carry them), its true direction the first slot's.
+   * Its words are the joint's (`splinedMiterKeyText`, `biscuitJointKeyText`, `keyedMiterKeyText`), from its MEMBERS, never from
+   * the lookup's slot list; a biscuit joint prints rows only when `printedRows` allows (§4.3). A faulted slot never takes joint
+   * words (§4.4), whatever the lookup says. Without `slotJointOf`, today's keys exactly.
+   */
+  type Member = { miter?: MiterSlot; face?: BiscuitSlot; kerf?: MiterKey };
+  type Entry = { feature: PartFeature; joint?: SlotJoint; members: Member[] };
+  const walk = (entries: Entry[], groups: Map<string, Entry>, family: SlotFamily, id: string, kind: FeatureKind, text: string,
+    faulted: boolean, trueNormal: Vec3 | null, member: Member) => {
+    const joint = faulted ? undefined : slotJointOf?.(id, family);
+    const feature = jointFeature(b, kind, id, text, faulted, null, trueNormal);
+    if (!joint) { entries.push({ feature, members: [] }); return; }
+    const at = `${joint.kind}|${[...joint.slots].sort().join(',')}|${text}`;
+    const hit = groups.get(at);
+    if (hit) { hit.feature.tags.push(feature.key); hit.members.push(member); return; }
+    const entry: Entry = { feature, joint, members: [member] };
+    groups.set(at, entry);
+    entries.push(entry);
+  };
+  const across = (s: BiscuitSlot): Dimension => DIMENSION_ORDER.find((d) => d !== s.face && d !== s.along)!;
+  const jointText = (e: Entry): string => {
+    const m = e.members;
+    switch (e.joint!.kind) {
+      case 'spline': return splinedMiterKeyText(m.map((x) => x.miter!), units);
+      case 'key': return keyedMiterKeyText(m.map((x) => x.kerf!), units);
+      case 'miter-biscuit': return biscuitJointKeyText('miter', m[0]!.miter!.biscuit!, m.length,
+        printedRows(m.map(({ miter: s }) => acrossPlace(s!.inset, s!.insetFrom, s!.short, slotFace(b, s!.end)!.V))));
+      case 'face-biscuit': return biscuitJointKeyText('face', m[0]!.face!.biscuit, m.length,
+        printedRows(m.map(({ face: s }) => acrossPlace(s!.inset, s!.acrossFrom, s!.short, b[across(s!)]))));
+    }
+  };
+  const settle = (entries: Entry[]) => entries.map((e) => (e.joint ? { ...e.feature, text: jointText(e) } : e.feature));
+  const slotEntries: Entry[] = [];
+  const slotGroups = new Map<string, Entry>();
+  for (const s of miterSlotsOf(b)) {
     const face = slotFace(b, s.end);
     const [kind, text] = isBiscuitSlot(s) ? ['biscuit' as const, biscuitSlotKeyText(s.biscuit!)] : ['slot' as const, miterSlotKeyText(s, units)];
-    return jointFeature(b, kind, s.id, text, miterSlotFaults(b, s, bandTypes).length > 0, null, face ? worldDir(b, face.n) : null);
-  });
-  // FACE biscuit slots (butt biscuits spec §5): the same kind and text as a miter biscuit slot's (one Plans key row, `Biscuit slot
-  // #<size>`, whichever kind a size is cut as), true edge-on to the slot's face. A part with none adds nothing.
-  for (const s of biscuitSlotsOf(b)) {
-    slots.push(jointFeature(b, 'biscuit', s.id, biscuitSlotKeyText(s.biscuit), biscuitSlotFaults(b, s, bandTypes).length > 0, null, worldDir(b, faceSlotFace(b, s).n)));
+    walk(slotEntries, slotGroups, 'slot', s.id, kind, text, miterSlotFaults(b, s, bandTypes).length > 0, face ? worldDir(b, face.n) : null, { miter: s });
   }
-  // Miter key kerfs (keyed miters spec §5): one key per stored kerf, `Miter key <kerf>, <depth> deep`, true edge-on to its miter
-  // face as a slot's. A key-free part adds nothing.
-  const keys = miterKeysOf(b).map((k) => {
+  for (const s of biscuitSlotsOf(b)) {
+    walk(slotEntries, slotGroups, 'slot', s.id, 'biscuit', biscuitSlotKeyText(s.biscuit), biscuitSlotFaults(b, s, bandTypes).length > 0,
+      worldDir(b, faceSlotFace(b, s).n), { face: s });
+  }
+  const keyEntries: Entry[] = [];
+  const keyGroups = new Map<string, Entry>();
+  for (const k of miterKeysOf(b)) {
     const face = slotFace(b, k.end);
-    return jointFeature(b, 'key', k.id, miterKeyKeyText(k, units), miterKeyFaults(b, k, bandTypes).length > 0, null, face ? worldDir(b, face.n) : null);
-  });
+    walk(keyEntries, keyGroups, 'key', k.id, 'key', miterKeyKeyText(k, units), miterKeyFaults(b, k, bandTypes).length > 0,
+      face ? worldDir(b, face.n) : null, { kerf: k });
+  }
+  const slots = settle(slotEntries);
+  const keys = settle(keyEntries);
   b = geometryBoard(b);
   const out: PartFeature[] = [];
   const push = (kind: FeatureKind, ids: string[], text: string, faulted: boolean, trueAxis: Vec3 | null, trueNormal: Vec3 | null) => {
