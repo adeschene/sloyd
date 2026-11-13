@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, MiterSlot } from './types';
-import { miterSlotKeyText, miterSlotLine, miterSlotPropertiesLine, slotFaultNote, splineRowLine } from './splineText';
-import { IMPERIAL, imperialAt } from '../units/length';
+import { miterSlotKeyText, miterSlotLine, miterSlotPropertiesLine, slotFaultNote, splineRowLine, splinedMiterKeyText } from './splineText';
+import { IMPERIAL, imperialAt, formatLength, type Units } from '../units/length';
 
 // Through splines Task 9: the through words, hard-coded; the stopped lines are byte for byte as before.
 const through: MiterSlot = { id: 't', end: 'max', through: true, insetFrom: 'min', inset: 0.3125, short: 0.125, depth: 0.375 };
@@ -42,5 +42,22 @@ describe('a through spline blank never prints short (C9)', () => {
   });
   it('a stopped row prints the nearest, as before', () => {
     expect(splineRowLine(1, { long: 4.01, width: 0.75, short: 0.125 }, 'Pine', IMPERIAL)).toBe('1 × 4" × 3/4" × 1/8", Pine, grain across the joint');
+  });
+});
+
+describe('splinedMiterKeyText (slot joint callouts §4.1)', () => {
+  const st = (id: string): MiterSlot => ({ ...stopped, id, long: 2, depth: 0.5 });
+  const th = (id: string): MiterSlot => ({ ...through, id, depth: 0.5 });
+  const MM: Units = { display: 'metric-mm', precision: 16 } as Units;
+  it('imperial', () => {
+    expect(splinedMiterKeyText([st('a'), st('b')], IMPERIAL)).toBe('Splined miter, 2 slots 2" × 1/8", 1/2" deep');
+    expect(splinedMiterKeyText([st('a')], IMPERIAL)).toBe('Splined miter, 1 slot 2" × 1/8", 1/2" deep');
+    expect(splinedMiterKeyText([th('a')], IMPERIAL)).toBe('Splined miter, through slot 1/8", 1/2" deep');
+    expect(splinedMiterKeyText([th('a'), th('b')], IMPERIAL)).toBe('Splined miter, 2 through slots 1/8", 1/2" deep');
+  });
+  it('metric', () => {
+    const f = (n: number) => formatLength(n, MM);
+    expect(splinedMiterKeyText([st('a'), st('b')], MM)).toBe(`Splined miter, 2 slots ${f(2)} × ${f(0.125)}, ${f(0.5)} deep`);
+    expect(splinedMiterKeyText([th('a')], MM)).toBe(`Splined miter, through slot ${f(0.125)}, ${f(0.5)} deep`);
   });
 });

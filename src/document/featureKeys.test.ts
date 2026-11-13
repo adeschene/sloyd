@@ -28,6 +28,19 @@ import { slotFace } from './miterSlots';
 import { faceSlotFace } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
 import type { BiscuitSlot } from './types';
+import type { PartFeature } from './featureKeys';
+import { BOX, boxParts, rail, stile } from './splineFixtures';
+import { biscuitJoints, splineJoints } from './splines';
+import { applyKeys, keyJoints, keyPlan } from './keyedMiters';
+import { applyBiscuits, applyButtBiscuits, biscuitPlan, buttBiscuitPlan } from './biscuits';
+import { miterSlotsOf } from './miterSlots';
+import { biscuitSlotsOf } from './biscuitSlots';
+import { miterKeysOf } from './miterKeys';
+import { linkByRole } from './roleLinks';
+import { flatDocument } from './tree';
+import { planSlotJoints } from './slotJointKeys';
+import { acrossPlace, rowsKept } from './biscuitRows';
+import { drawView, FRONT, SIDE, TOP } from './drawing';
 
 const MM = { display: 'metric-mm' as const, precision: 16 };
 const side = createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75 });
@@ -576,5 +589,291 @@ describe('partFeatures: a FACE biscuit slot (butt biscuits spec §5)', () => {
   });
   it('a part without face slots has no `biscuit` key', () => {
     expect(partFeatures(top(), IMPERIAL).some((f) => f.key.includes(':biscuit:'))).toBe(false);
+  });
+});
+
+/*
+ * Slot joint callouts Task 4 (spec §3–§5): a part's JOINED slots and kerfs key as ONE feature per joint, from the lookup
+ * (`planSlotJoints`) and the joints' words; unjoined and faulted slots byte for byte as before. Every fixture is planner output.
+ */
+describe('slot joint callouts', () => {
+  const docOf = (boards: Board[], over: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('Frame'), boards, ...over });
+  const ok = <T,>(p: T | string): T => {
+    if (typeof p === 'string') throw new Error(`refused: ${p}`);
+    return p;
+  };
+  const SPLINE = { count: 1, kerf: null, depth: null, stops: [null, null] as [null, null], through: false, material: null };
+  const KEYS = { count: null, kerf: null, depth: null, material: null };
+  const f = (n: number) => formatLength(n, IMPERIAL);
+  /** The 12"-outside frame `w` wide and `t` thick (slotJointKeys.test.ts' own). */
+  const frame = (w: number, t = 0.75) => [
+    stile('L', 'Left', 0, -1, { width: w, thickness: t }), stile('R', 'Right', 12 - w, 1, { width: w, thickness: t }),
+    rail('T', 'Top', true, { width: w, thickness: t }), rail('B', 'Bottom', false, { width: w, thickness: t }),
+  ];
+  const splined = () => { const d = docOf(frameParts()); return applySplines(d, ok(splinePlan(d, FRAME, SPLINE))); };
+  const keyed = () => { const d = docOf(frameParts()); return applyKeys(d, ok(keyPlan(d, FRAME, KEYS))); };
+  /** No 12"-outside frame takes three #20s along its miter, so the Count 3 fixture is a 10"-deep CASE-mitered box `t` thick. */
+  const box = (t: number, rows: 1 | 2) => { const d = docOf(boxParts(t, 10)); return applyBiscuits(d, ok(biscuitPlan(d, BOX, { size: '20', count: 3, rows }))); };
+  const faceFrame = () => {
+    const d = docOf([
+      createBoard({ id: 'S', name: 'Left stile', length: 30, width: 1.5, thickness: 0.75, posture: 'upright', position: [0, 0, 0] }),
+      createBoard({ id: 'R', name: 'Top rail', length: 20, width: 2.5, thickness: 0.75, posture: 'on-edge', position: [1.5, 27.5, 0] }),
+    ]);
+    const p = ok(buttBiscuitPlan(d, ['S', 'R'], { size: null, count: null }));
+    expect(p.skipped).toEqual([]);
+    return applyButtBiscuits(d, p);
+  };
+  /** biscuits.buttRows.test.ts' glue-up: two boards 36" × 6" × `t`, edge to edge along Z. */
+  const glueUp = (t: number) => docOf([1, 2].map((i) =>
+    createBoard({ id: `${i}`, name: `Board ${i}`, length: 36, width: 6, thickness: t, position: [0, 0, (i - 1) * 6] })));
+
+  const JOINT = /^(Splined miter|Biscuited miter|Biscuit joint|Keyed miter),/;
+  /** Every world part's features, with the document's lookup (`look` overrides it, e.g. a stale one). */
+  const keyed$ = (doc: SloydDocument, look = planSlotJoints(doc, null)) => new Map(worldParts(doc).map((b) =>
+    [b.id, { b, with: partFeatures(b, IMPERIAL, doc.bandTypes, undefined, (id, fam) => look(b.id, id, fam)), without: partFeatures(b, IMPERIAL, doc.bandTypes) }]));
+  const jointsOf = (fs: readonly PartFeature[]) => fs.filter((x) => JOINT.test(x.text));
+  const nonEmpty = <T,>(xs: T[]): T[] => { expect(xs.length).toBeGreaterThan(0); return xs; };
+  const owner = (fs: readonly PartFeature[], tag: string) => fs.find((x) => x.tags.includes(tag))!;
+  /** Each recognised pair as two tags, so a corner's two parts can be compared. */
+  const pairsOf = (doc: SloydDocument): [string, string, string, string][] => {
+    const flat = flatDocument(doc);
+    const id = (k: number) => flat.boards[k]!.id;
+    return [
+      ...splineJoints(flat).flatMap((j) => j.pairs.map((p): [string, string, string, string] => [id(j.a), featureTag(id(j.a), 'slot', p.sa), id(j.b), featureTag(id(j.b), 'slot', p.sb)])),
+      ...biscuitJoints(flat).flatMap((j) => j.pairs.map((p): [string, string, string, string] => [id(j.a), featureTag(id(j.a), 'biscuit', p.sa), id(j.b), featureTag(id(j.b), 'biscuit', p.sb)])),
+      ...keyJoints(flat).flatMap((j) => j.pairs.map((p): [string, string, string, string] => [id(j.a), featureTag(id(j.a), 'key', p.ka), id(j.b), featureTag(id(j.b), 'key', p.kb)])),
+    ];
+  };
+  /** Each pair's two parts give the SAME joint line (one string, one letter). */
+  const cornersAgree = (doc: SloydDocument) => {
+    const all = keyed$(doc);
+    const pairs = pairsOf(doc);
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const [a, ta, b, tb] of pairs) {
+      const [fa, fb] = [owner(all.get(a)!.with, ta), owner(all.get(b)!.with, tb)];
+      expect(fa.text).toMatch(JOINT);
+      expect(fa.text).toBe(fb.text);
+    }
+  };
+
+  describe('byte for byte where nothing is joined (spec §3, §4.4)', () => {
+    it('a slot-free part: the lookup changes nothing', () => {
+      for (const { with: w, without } of keyed$(docOf(frameParts())).values()) expect(w).toEqual(without);
+    });
+    it('a part whose slots are all unjoined (its partners\' slots deleted)', () => {
+      const doc = splined();
+      const cut: SloydDocument = { ...doc, boards: (doc.boards as Board[]).map((b) => (b.id === 'T' || b.id === 'B' ? { ...b, miterSlots: undefined } : b)) };
+      const all = keyed$(cut);
+      for (const id of ['L', 'R']) {
+        const { b, with: w, without } = all.get(id)!;
+        expect(miterSlotsOf(b).length).toBe(2);
+        expect(w).toEqual(without);
+      }
+    });
+    it('a faulted part: byte for byte with its own lookup, and with a STALE one that still claims the joints', () => {
+      const doc = splined();
+      const L = doc.boards.find((b) => b.id === 'L') as Board;
+      const bad: Board = { ...L, miterSlots: miterSlotsOf(L).map((s) => ({ ...s, depth: 5 })) };
+      for (const s of bad.miterSlots!) expect(miterSlotFaults(bad, s).length).toBeGreaterThan(0);
+      const faulted: SloydDocument = { ...doc, boards: doc.boards.map((b) => (b.id === 'L' ? bad : b)) };
+      const stale = planSlotJoints(doc, null);
+      // The premise of the stale case: the planned document's lookup joins L's slots.
+      for (const s of bad.miterSlots!) expect(stale('L', s.id, 'slot')?.kind).toBe('spline');
+      for (const look of [planSlotJoints(faulted, null), stale]) {
+        const { with: w, without } = keyed$(faulted, look).get('L')!;
+        expect(w).toEqual(without);
+        expect(w.filter((x) => x.text.endsWith(FAULT_SUFFIX))).toHaveLength(2);
+      }
+    });
+  });
+
+  describe('each planned joint keys one feature per corner (spec §4.1)', () => {
+    it('a splined frame: `Splined miter, 1 slot <long> × <kerf>, <depth> deep`, two per part', () => {
+      const doc = splined();
+      for (const { b, with: w } of keyed$(doc).values()) {
+        const js = jointsOf(w);
+        expect(js).toHaveLength(2);
+        for (const end of ['min', 'max'] as const) {
+          const [s] = miterSlotsOf(b).filter((x) => x.end === end);
+          const j = owner(js, featureTag(b.id, 'slot', s!.id));
+          expect(j.text).toBe(`Splined miter, 1 slot ${f(s!.long!)} × ${f(s!.short)}, ${f(s!.depth)} deep`);
+          expect(j.text).toBe(`Splined miter, 1 slot ${f(s!.long!)} × 1/8", 3/8" deep`);
+        }
+      }
+      cornersAgree(doc);
+    });
+    it('a biscuited box at Count 3, #20: `Biscuited miter, 3 #20 biscuits`, each feature its end\'s three tags', () => {
+      const doc = box(0.75, 1);
+      for (const { b, with: w } of keyed$(doc).values()) {
+        const js = jointsOf(w);
+        expect(js.map((x) => x.text)).toEqual(['Biscuited miter, 3 #20 biscuits', 'Biscuited miter, 3 #20 biscuits']);
+        for (const end of ['min', 'max'] as const) {
+          const at = miterSlotsOf(b).filter((x) => x.end === end).map((s) => featureTag(b.id, 'biscuit', s.id));
+          expect(owner(js, at[0]!).tags).toEqual(at);
+          expect(owner(js, at[0]!).key).toBe(at[0]);
+        }
+      }
+      cornersAgree(doc);
+    });
+    it('a keyed frame: `Keyed miter, 1 key <kerf>, <depth> deep`', () => {
+      const doc = keyed();
+      for (const { b, with: w } of keyed$(doc).values()) {
+        const js = jointsOf(w);
+        expect(js).toHaveLength(2);
+        for (const k of miterKeysOf(b)) expect(owner(js, featureTag(b.id, 'key', k.id)).text).toBe(`Keyed miter, 1 key ${f(k.kerf)}, ${f(k.depth)} deep`);
+      }
+      cornersAgree(doc);
+    });
+    it('a face frame: `Biscuit joint, 1 #0 biscuit`', () => {
+      const doc = faceFrame();
+      for (const { b, with: w } of keyed$(doc).values()) {
+        expect(jointsOf(w).map((x) => [x.key, x.text])).toEqual([[featureTag(b.id, 'biscuit', biscuitSlotsOf(b)[0]!.id), 'Biscuit joint, 1 #0 biscuit']]);
+      }
+      cornersAgree(doc);
+    });
+    it('a joint feature never carries the fault suffix, and its true direction is its first slot\'s', () => {
+      for (const doc of [splined(), box(0.75, 1), keyed(), faceFrame()]) {
+        for (const { with: w, without } of keyed$(doc).values()) for (const j of nonEmpty(jointsOf(w))) {
+          expect(j.text.endsWith(FAULT_SUFFIX)).toBe(false);
+          const today = without.find((x) => x.key === j.key)!;
+          expect([j.trueAxis, j.trueNormal]).toEqual([today.trueAxis, today.trueNormal]);
+        }
+      }
+    });
+  });
+
+  it('tags meet drawn segments: every joint tag is on a segment `drawView` draws, in some view (spec §5)', () => {
+    const docs = [splined(), box(0.75, 1), box(1.5, 2), keyed(), faceFrame(), applyButtBiscuits(glueUp(1.75), ok(buttBiscuitPlan(glueUp(1.75), ['1', '2'], { size: '20', count: 3, rows: 2 })))];
+    let n = 0;
+    for (const doc of docs) for (const { b, with: w } of keyed$(doc).values()) {
+      const drawn = new Set([FRONT, SIDE, TOP].flatMap((v) => {
+        const d = drawView([b], v);
+        return [...d.visible, ...d.hidden].flatMap((s) => (s.feature ? [s.feature] : []));
+      }));
+      for (const j of jointsOf(w)) for (const t of j.tags) { expect(drawn.has(t)).toBe(true); n++; }
+    }
+    expect(n).toBeGreaterThan(40);
+  });
+
+  describe('doubled rows (spec §4.3)', () => {
+    it('a 1 1/2" box at Rows 2, Count 3: `Biscuited miter, 2 rows of 3 #20 biscuits each`; Rows 1: no rows words', () => {
+      const two = box(1.5, 2);
+      for (const { b, with: w } of keyed$(two).values()) {
+        const js = jointsOf(w);
+        expect(js.map((x) => x.text)).toEqual(['Biscuited miter, 2 rows of 3 #20 biscuits each', 'Biscuited miter, 2 rows of 3 #20 biscuits each']);
+        for (const j of js) expect(j.tags).toHaveLength(6);
+        expect(miterSlotsOf(b)).toHaveLength(12);
+      }
+      cornersAgree(two);
+      for (const { with: w } of keyed$(box(1.5, 1)).values()) {
+        expect(jointsOf(w).map((x) => x.text)).toEqual(['Biscuited miter, 3 #20 biscuits', 'Biscuited miter, 3 #20 biscuits']);
+      }
+    });
+    it('a 1 3/4" butt glue-up at Rows 2, Count 3: `Biscuit joint, 2 rows of 3 #20 biscuits each`', () => {
+      const d = glueUp(1.75);
+      const p = ok(buttBiscuitPlan(d, ['1', '2'], { size: '20', count: 3, rows: 2 }));
+      expect([p.doubled, p.skipped]).toEqual([1, []]);
+      const doc = applyButtBiscuits(d, p);
+      for (const { b, with: w } of keyed$(doc).values()) {
+        const js = jointsOf(w);
+        expect(js.map((x) => x.text)).toEqual(['Biscuit joint, 2 rows of 3 #20 biscuits each']);
+        expect(js[0]!.tags).toEqual(biscuitSlotsOf(b).map((s) => featureTag(b.id, 'biscuit', s.id)));
+      }
+      cornersAgree(doc);
+    });
+
+    /** The first corner of the doubled box: its two parts, its pairs, and each slot's across place on its own part. */
+    const corner = (doc: SloydDocument) => {
+      const flat = flatDocument(doc);
+      const j = biscuitJoints(flat)[0]!;
+      const [A, B] = [flat.boards[j.a]!, flat.boards[j.b]!];
+      const place = (b: Board, id: string) => {
+        const s = miterSlotsOf(b).find((x) => x.id === id)!;
+        return acrossPlace(s.inset, s.insetFrom, s.short, slotFace(b, s.end)!.V);
+      };
+      return { A, B, pairs: j.pairs, place };
+    };
+    const without = (doc: SloydDocument, gone: Map<string, Set<string>>): SloydDocument => ({
+      ...doc, boards: (doc.boards as Board[]).map((b) => (gone.has(b.id) ? { ...b, miterSlots: miterSlotsOf(b).filter((s) => !gone.get(b.id)!.has(s.id)) } : b)),
+    });
+    /** The joint line on part `id` at the corner's end (the feature that owns slot `slot`'s end's remaining first slot). */
+    const lineAt = (doc: SloydDocument, id: string, end: 'min' | 'max') => {
+      const { b, with: w } = keyed$(doc).get(id)!;
+      const first = miterSlotsOf(b).find((s) => s.end === end)!;
+      return owner(w, featureTag(id, 'biscuit', first.id));
+    };
+    const endOf = (b: Board, id: string) => miterSlotsOf(b).find((s) => s.id === id)!.end;
+
+    it('unequal rows: one pair deleted from a 2 × 3 corner gives `5 #20 biscuits`; two from one row gives `4`, never `2 rows of 2`', () => {
+      const doc = box(1.5, 2);
+      const { A, B, pairs, place } = corner(doc);
+      expect(pairs).toHaveLength(6);
+      const [ea, eb] = [endOf(A, pairs[0]!.sa), endOf(B, pairs[0]!.sb)];
+      // One pair gone: rows of 3 and 2.
+      const one = without(doc, new Map([[A.id, new Set([pairs[0]!.sa])], [B.id, new Set([pairs[0]!.sb])]]));
+      for (const [id, e] of [[A.id, ea], [B.id, eb]] as const) {
+        const l = lineAt(one, id, e);
+        expect(l.text).toBe('Biscuited miter, 5 #20 biscuits');
+        expect(l.tags).toHaveLength(5);
+      }
+      // Two pairs of ONE row (on A) gone: rows of 3 and 1 on both parts (the partners share a row on B too).
+      const row = pairs.filter((p) => Math.abs(place(A, p.sa) - place(A, pairs[0]!.sa)) < 1e-9).slice(0, 2);
+      expect(row).toHaveLength(2);
+      const two = without(doc, new Map([[A.id, new Set(row.map((p) => p.sa))], [B.id, new Set(row.map((p) => p.sb))]]));
+      const after = corner(two);
+      for (const [b, e] of [[after.A, ea], [after.B, eb]] as const) {
+        const left = miterSlotsOf(b).filter((s) => s.end === e).map((s) => after.place(b, s.id));
+        // The premise: Again's rule still sees two rows, so a rows split would wrongly print `2 rows of 2`.
+        expect(rowsKept(left)).toBe(2);
+        expect(left).toHaveLength(4);
+        expect(lineAt(two, b.id, e).text).toBe('Biscuited miter, 4 #20 biscuits');
+      }
+    });
+
+    it('mixed sizes: a corner hand-set to one #10 pair and two #20 pairs gives two features, each with its own true count', () => {
+      const d0 = docOf(boxParts(0.75, 10));
+      const doc = applyBiscuits(d0, ok(biscuitPlan(d0, BOX, { size: '20', count: 3, rows: 1 })));
+      const { A, B, pairs } = corner(doc);
+      const [s20, s10] = [biscuitSpec('20'), biscuitSpec('10')];
+      const to10 = (b: Board, id: string): Board => ({ ...b, miterSlots: miterSlotsOf(b).map((s) => (s.id !== id ? s
+        : { ...s, biscuit: '10' as const, long: s10.long, depth: s10.depth, station: s.station! + (s20.long - s10.long) / 2 })) });
+      const mixed: SloydDocument = { ...doc, boards: (doc.boards as Board[]).map((b) =>
+        (b.id === A.id ? to10(b, pairs[0]!.sa) : b.id === B.id ? to10(b, pairs[0]!.sb) : b)) };
+      const look = planSlotJoints(mixed, null);
+      for (const [id, s] of [[A.id, pairs[0]!.sa], [B.id, pairs[0]!.sb]] as const) {
+        const b = mixed.boards.find((x) => x.id === id) as Board;
+        // The premises: the hand-set slot is fault-free and still joined, in one joint with the #20s.
+        expect(miterSlotFaults(b, miterSlotsOf(b).find((x) => x.id === s)!)).toEqual([]);
+        expect(look(id, s, 'slot')?.slots).toHaveLength(3);
+        const e = endOf(b, s);
+        const js = jointsOf(keyed$(mixed).get(id)!.with).filter((x) => x.tags.some((t) => miterSlotsOf(b).some((m) => m.end === e && t === featureTag(id, 'biscuit', m.id))));
+        expect(js.map((x) => x.text).sort()).toEqual(['Biscuited miter, 1 #10 biscuit', 'Biscuited miter, 2 #20 biscuits']);
+      }
+      cornersAgree(mixed);
+    });
+  });
+
+  it('a shape-linked frame: each rail keys two joint features of N, never one of 2N (spec §3, builder check 1)', () => {
+    const linked = linkByRole(docOf(frame(2.5, 1.5)), new Map([['L', 'stile'], ['R', 'stile'], ['T', 'rail'], ['B', 'rail']]));
+    const doc = applyBiscuits(linked, ok(biscuitPlan(linked, FRAME, { size: '20', count: 1, rows: 2 })));
+    for (const id of ['T', 'B']) {
+      const { b, with: w } = keyed$(doc).get(id)!;
+      const js = jointsOf(w);
+      expect(js.map((x) => x.text)).toEqual(['Biscuited miter, 2 rows of 1 #20 biscuit each', 'Biscuited miter, 2 rows of 1 #20 biscuit each']);
+      expect(js.map((x) => x.tags.length)).toEqual([2, 2]);
+      expect(new Set(js.flatMap((x) => x.tags))).toEqual(new Set(miterSlotsOf(b).map((s) => featureTag(id, 'biscuit', s.id))));
+    }
+    cornersAgree(doc);
+  });
+
+  it('letter order: a part with a hole, miters and biscuited miters keeps today\'s key order, the joint in its first slot\'s place', () => {
+    const doc = box(0.75, 1);
+    const fb = doc.boards.find((b) => b.id === 'f') as Board;
+    const holed: SloydDocument = { ...doc, boards: doc.boards.map((b) => (b.id === 'f' ? { ...fb, holes: [{ id: 'h', ...defaultHole(fb) }] } : b)) };
+    const { with: w, without: wo } = keyed$(holed).get('f')!;
+    const later = new Set(jointsOf(w).flatMap((j) => j.tags.slice(1)));
+    expect(later.size).toBe(4);
+    expect(w.map((x) => x.key)).toEqual(wo.map((x) => x.key).filter((k) => !later.has(k)));
+    expect(w.map((x) => x.key.split(':')[1])).toEqual(['hole', 'angle', 'angle', 'biscuit', 'biscuit']);
   });
 });

@@ -425,3 +425,14 @@ export const biscuitsRemovedNote = (n: number) => `Removed ${biscuitSlotsCount(n
 /** The two buttons (spec §6). */
 export const BISCUIT_AGAIN_BUTTON = 'Biscuit again';
 export const BISCUIT_REMOVE_BUTTON = 'Remove biscuits';
+
+/** A biscuited corner's Plans key line (slot joint callouts spec §4.1): `Biscuited miter, 3 #20 biscuits` (miter), `Biscuit joint,
+ *  4 FF biscuits` (face). `count` is the TOTAL; `rows` 2 (the caller passes it only from `printedRows`, so `count` is even) prints
+ *  `2 rows of <count / 2> #10 biscuits each` (the user's ruling 2026-11-13: `each`, as `biscuitedNote` says it). The noun is
+ *  plural unless the printed count is 1. */
+export function biscuitJointKeyText(kind: 'miter' | 'face', size: BiscuitSize, count: number, rows: 1 | 2): string {
+  const per = rows === 2 ? count / 2 : count;
+  const noun = per === 1 ? 'biscuit' : 'biscuits';
+  const lead = kind === 'miter' ? 'Biscuited miter' : 'Biscuit joint';
+  return `${lead}, ${rows === 2 ? `2 rows of ${per}` : `${per}`} ${biscuitSizeLabel(size)} ${noun}${rows === 2 ? ' each' : ''}`;
+}

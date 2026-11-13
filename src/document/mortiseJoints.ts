@@ -1,5 +1,5 @@
 import type { BandType, Board, FlatDocument, Mortise, RectTenon, SloydDocument } from './types';
-import { PATH_SEPARATOR, worldParts, type Container } from './tree';
+import { storedGroup, worldParts, type Container } from './tree';
 import type { V3 } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
 import { builtRectTenons, hasHaunch, rectTenonCorners, sameRectTenon, sectionOf, shoulderPlane } from './rectTenons';
@@ -194,23 +194,6 @@ const sameRelation = (a: ThroughRelation, b: ThroughRelation) =>
   a.kind === b.kind && (a.kind === 'flush' || Math.abs(a.by - (b as { by: number }).by) <= EPS);
 
 const groupCache = new WeakMap<SloydDocument, Map<string, ThroughRelation | null>>();
-
-/** Where a world part id is STORED: its container (the document, or a definition) and the stored part, walked like `keyedHere`;
- *  the group key is the storage place (`<container id>/<part id>`), or the Shape for a shaped part (its users share the tenon). */
-function storedGroup(doc: SloydDocument, c: Container, cId: string, worldId: string): string | null {
-  let cur: Container = c;
-  let at = cId;
-  const segs = worldId.split(PATH_SEPARATOR);
-  for (const seg of segs.slice(0, -1)) {
-    const d = doc.definitions.find((x) => x.id === cur.instances.find((i) => i.id === seg)?.definition);
-    if (!d) return null;
-    cur = d;
-    at = d.id;
-  }
-  const stored = cur.boards.find((x) => x.id === segs.at(-1));
-  if (!stored) return null;
-  return 'shape' in stored && stored.shape ? `shape:${stored.shape}` : `${at}${PATH_SEPARATOR}${stored.id}`;
-}
 
 /** Per STORED tenon (stored part, or its Shape, plus tenon id): the one relation all its world copies share, else null. An
  *  unseated copy, or one in a different relation (same kind, `by` within 1e-9), makes the group null. */

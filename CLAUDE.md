@@ -133,7 +133,7 @@ or its role changes; where a file's own doc comment is its single source of trut
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
 | dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
 | miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
-| biscuits | `biscuitModel.ts` (the size table: per-size blade radius and kerf; `AUTO_BISCUIT_SIZES`; `isBiscuitSlot`), `splines.ts` `allowanceFor` (the stop allowance per size), `miterSlots.ts` `biscuitLens` / `slotVoid`; joint `splines.ts` `biscuitJoints`; planner `biscuits.ts`; text `biscuitText.ts`; count `hardware.ts`; again `biscuits.ts` `biscuitAgainPlan`; remove `removeBiscuitsPlan`; `biscuitRows.ts` (the two-row numbers: `rowDistance`, `webBound`, `twoRowNeed`, `rowsKept`); `panels/BiscuitMiters.tsx` (invs 55, 68) |
+| biscuits | `biscuitModel.ts` (the size table: per-size blade radius and kerf; `AUTO_BISCUIT_SIZES`; `isBiscuitSlot`), `splines.ts` `allowanceFor` (the stop allowance per size), `miterSlots.ts` `biscuitLens` / `slotVoid`; joint `splines.ts` `biscuitJoints`; planner `biscuits.ts`; text `biscuitText.ts`; count `hardware.ts`; again `biscuits.ts` `biscuitAgainPlan`; remove `removeBiscuitsPlan`; `biscuitRows.ts` (the two-row numbers: `rowDistance`, `webBound`, `twoRowNeed`, `rowsKept`); Plans key's joint lookup `slotJointKeys.ts` `planSlotJoints`; `panels/BiscuitMiters.tsx` (invs 55, 68) |
 | butt biscuits | `biscuitSlots.ts` (`stockFace`, `faceSlotPlace`, `faceSlotsAtEnd`), decider `biscuitSlotFaults.ts`; lens core `miterSlots.ts` `lensOn`; `meets` `miterSlotFaults.ts` `slotMeets`; joint `biscuitJoints`; planner `biscuits.ts` `buttBiscuitPlan`; again `buttAgainPlan`; remove `removeBiscuitsPlan`; `panels/BiscuitJoints.tsx` (inv 70) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
@@ -543,7 +543,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15114 tests (2 todo) across 455 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15166 tests (2 todo) across 458 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
