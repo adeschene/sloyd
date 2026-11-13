@@ -756,11 +756,11 @@ describe('slot joint callouts', () => {
   });
 
   describe('doubled rows (spec §4.3)', () => {
-    it('a 1 1/2" box at Rows 2, Count 3: `Biscuited miter, 2 rows of 3 #20 biscuits`; Rows 1: no rows words', () => {
+    it('a 1 1/2" box at Rows 2, Count 3: `Biscuited miter, 2 rows of 3 #20 biscuits each`; Rows 1: no rows words', () => {
       const two = box(1.5, 2);
       for (const { b, with: w } of keyed$(two).values()) {
         const js = jointsOf(w);
-        expect(js.map((x) => x.text)).toEqual(['Biscuited miter, 2 rows of 3 #20 biscuits', 'Biscuited miter, 2 rows of 3 #20 biscuits']);
+        expect(js.map((x) => x.text)).toEqual(['Biscuited miter, 2 rows of 3 #20 biscuits each', 'Biscuited miter, 2 rows of 3 #20 biscuits each']);
         for (const j of js) expect(j.tags).toHaveLength(6);
         expect(miterSlotsOf(b)).toHaveLength(12);
       }
@@ -769,14 +769,14 @@ describe('slot joint callouts', () => {
         expect(jointsOf(w).map((x) => x.text)).toEqual(['Biscuited miter, 3 #20 biscuits', 'Biscuited miter, 3 #20 biscuits']);
       }
     });
-    it('a 1 3/4" butt glue-up at Rows 2, Count 3: `Biscuit joint, 2 rows of 3 #20 biscuits`', () => {
+    it('a 1 3/4" butt glue-up at Rows 2, Count 3: `Biscuit joint, 2 rows of 3 #20 biscuits each`', () => {
       const d = glueUp(1.75);
       const p = ok(buttBiscuitPlan(d, ['1', '2'], { size: '20', count: 3, rows: 2 }));
       expect([p.doubled, p.skipped]).toEqual([1, []]);
       const doc = applyButtBiscuits(d, p);
       for (const { b, with: w } of keyed$(doc).values()) {
         const js = jointsOf(w);
-        expect(js.map((x) => x.text)).toEqual(['Biscuit joint, 2 rows of 3 #20 biscuits']);
+        expect(js.map((x) => x.text)).toEqual(['Biscuit joint, 2 rows of 3 #20 biscuits each']);
         expect(js[0]!.tags).toEqual(biscuitSlotsOf(b).map((s) => featureTag(b.id, 'biscuit', s.id)));
       }
       cornersAgree(doc);
@@ -859,7 +859,7 @@ describe('slot joint callouts', () => {
     for (const id of ['T', 'B']) {
       const { b, with: w } = keyed$(doc).get(id)!;
       const js = jointsOf(w);
-      expect(js.map((x) => x.text)).toEqual(['Biscuited miter, 2 rows of 1 #20 biscuit', 'Biscuited miter, 2 rows of 1 #20 biscuit']);
+      expect(js.map((x) => x.text)).toEqual(['Biscuited miter, 2 rows of 1 #20 biscuit each', 'Biscuited miter, 2 rows of 1 #20 biscuit each']);
       expect(js.map((x) => x.tags.length)).toEqual([2, 2]);
       expect(new Set(js.flatMap((x) => x.tags))).toEqual(new Set(miterSlotsOf(b).map((s) => featureTag(id, 'biscuit', s.id))));
     }

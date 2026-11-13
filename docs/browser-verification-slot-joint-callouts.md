@@ -14,13 +14,13 @@ Each check shows the right joint line, one letter per corner, the marks on the s
 - [x] 4. A biscuited frame: `Biscuited miter, N #size biscuits`, and no `Biscuit slot` line.
   PASS — `B Biscuited miter, 1 #20 biscuit (8×)` (a 3" frame takes one #20), no `Biscuit slot` line; B leaders at each lens's outer end on the miter.
 - [x] 5. A doubled-biscuit glue-up (thick stock, two rows): the line says so (`2 rows of N`).
-  PASS — `B Biscuited miter, 2 rows of 1 #20 biscuit (8×)` on a 1 1/2" frame; both rows drawn in front and side. Copy note for the user: `2 rows of 1 #20 biscuit` reads stiffly at one per row.
+  PASS — `B Biscuited miter, 2 rows of 1 #20 biscuit (8×)` on a 1 1/2" frame; both rows drawn in front and side. Copy note: `2 rows of 1 #20 biscuit` read stiffly; the user ruled `each` (`2 rows of 1 #20 biscuit each`), applied after the check.
 - [x] 6. A face frame with butt biscuits: `Biscuit joint, …` for the face slots.
   PASS — `A Biscuit joint, 1 #0 biscuit (2×)`; both A marks at the rail end on the stile edge, on the dashed lens.
 - [x] 7. An assembly with two copies: the joint line sits under the assembly's own heading, once.
   PASS — the piece section keys nothing; `Frame × 2` lists `A Miter 45.0° (8×) | B Biscuited miter, 1 #20 biscuit (8×)` once.
 - [x] 8. A project with a lone unjoined slot (partner's slots deleted): it still reads `Biscuit slot #size`.
   PASS — top rail's slots deleted: `B Biscuit slot #20 (2×)` for the two stile slots left unpaired, `C Biscuited miter, 1 #20 biscuit (4×)` for the two corners still joined.
-- [ ] 9. Print preview of one of them: the key list prints with the joint lines.
-  OWED — Print opens Chrome's native dialog, which would cut the extension off; the user prints `SJC check 8 one corner unjoined` (or any) and checks the key list prints with the joint lines.
+- [x] 9. Print preview of one of them: the key list prints with the joint lines.
+  PASS (the user, 2026-11-13: "print looks fine").
 - [ ] By eye (the user): whether the marks of a 3-biscuit corner crowd the view (they did before this round too; the round does not change mark placement).

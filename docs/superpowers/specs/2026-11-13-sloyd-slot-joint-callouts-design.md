@@ -103,8 +103,8 @@ lengths through the document's units (inv 52), and imperial's straight `"`.
 |---|---|---|
 | Splined miter, stopped | `Splined miter, 2 slots 2" × 1/8", 1/2" deep` · one: `Splined miter, 1 slot 2" × 1/8", 1/2" deep` | the count; the slot words of `miterSlotKeyText` (`stoppedRun(s).long`, `s.short`, `s.depth`) |
 | Splined miter, through | `Splined miter, through slot 1/8", 1/2" deep` · more than one (only a hand-built import): `Splined miter, 2 through slots 1/8", 1/2" deep` | `s.short`, `s.depth` (the planner writes one through slot per corner, `splines.ts` `const N = f.through ? 1 : f.count`; no fault rule forbids two) |
-| Biscuited miter | `Biscuited miter, 3 #20 biscuits` · one: `Biscuited miter, 1 #20 biscuit` · doubled: `Biscuited miter, 2 rows of 3 #20 biscuits` | the count PER ROW, the size label (`biscuitSizeLabel`), rows (§4.3) |
-| Face biscuit joint | `Biscuit joint, 3 #20 biscuits` · doubled `Biscuit joint, 2 rows of 3 #20 biscuits` | as above |
+| Biscuited miter | `Biscuited miter, 3 #20 biscuits` · one: `Biscuited miter, 1 #20 biscuit` · doubled: `Biscuited miter, 2 rows of 3 #20 biscuits each` (`each`: the user's ruling 2026-11-13, after the browser check) | the count PER ROW, the size label (`biscuitSizeLabel`), rows (§4.3) |
+| Face biscuit joint | `Biscuit joint, 3 #20 biscuits` · doubled `Biscuit joint, 2 rows of 3 #20 biscuits each` | as above |
 | Keyed miter | `Keyed miter, 3 keys 1/8", 3/8" deep` · one: `Keyed miter, 1 key 1/8", 3/8" deep` | the count; `k.kerf`, `k.depth` |
 
 The biscuit wording is the panels' own (`biscuitedNote`: `2 rows of 3 #20 biscuits each`), so the sheet and the note under Biscuit
