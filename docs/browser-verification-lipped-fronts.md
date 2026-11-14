@@ -67,6 +67,16 @@ These ran through the store's `dovetailCorners`, the action the panel calls:
   (still on the lap plane).
 - Undo returned the lipped state exactly.
 
+## 3a. By eye — the user, 2026-11-14 (the Plans session)
+
+On the existing `Lipped check` dev project, in the user's Chrome over the tunnel; nothing edited.
+- PASS: the lip on both ends and the top (Front, Iso); a Side section through a front corner (rabbet, sockets behind the shoulder);
+  X-ray of the Front; Tape snapping onto the rabbets' corners; the `Lip` field alone in its `field-grid-2` row.
+- Plans (Claude's screenshot): the key's `A Lipped half-blind dovetails, 4 tails, 1:6, 1/4" lap, 1/4" lip (4×)` line and the
+  J-strip tagging read correct; each corner carries two tags (`A A`, `B B`), fu 638's.
+- Found: no snap at the side boards' shoulders (the socket floors): fu 870.
+- Not shown: the `All round` bottom lip.
+
 ## Owed to the user (fu 644)
 
 - The lip on the ends and top, and the rabbets, by eye from the front and in a Section cut through a corner.
