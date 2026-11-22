@@ -1053,6 +1053,17 @@ describe('project CRUD', () => {
     });
   });
 
+  it('a delete that commits reports available again after an earlier failed write', async () => {
+    const { store, adapter, activeId } = await boot();
+    const other = await adapter.createProject(createDocument('Other'), { activate: false });
+    store.full = true;
+    await adapter.autoSave(activeId, docWithBoard());
+    expect(adapter.available).toBe(false);
+    store.full = false;
+    await adapter.deleteProject(other!);
+    expect(adapter.available).toBe(true);
+  });
+
   it('deleting the last project leaves a fresh Untitled active', async () => {
     // There is never a no-project state, so no component has to render one.
     const { adapter, activeId } = await boot();
@@ -1329,5 +1340,26 @@ describe('exportImage', () => {
     await expect(a.exportImage('Bench', png())).rejects.toThrow('blocked by CSP');
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-url');
     expect(document.body.contains(seen.a!)).toBe(false);
+  });
+});
+
+// Review X2: another tab writing or removing the open project. `storage` events fire only in OTHER tabs.
+describe('watchProject', () => {
+  const fire = (init: StorageEventInit) => window.dispatchEvent(new StorageEvent('storage', init));
+
+  it('calls back for this project’s key and for a clear(), and for nothing else', () => {
+    const adapter = new BrowserStorageAdapter(new FakeStorage());
+    const seen = vi.fn();
+    const stop = adapter.watchProject('p1', seen);
+    fire({ key: PROJECT_PREFIX + 'p2', newValue: '{}' });
+    fire({ key: LIBRARY_KEY, newValue: '{}' });
+    fire({ key: PROJECT_PREFIX + 'p1', newValue: '{}', storageArea: window.sessionStorage });
+    expect(seen).not.toHaveBeenCalled();
+    fire({ key: PROJECT_PREFIX + 'p1', newValue: null });
+    fire({ key: null });
+    expect(seen).toHaveBeenCalledTimes(2);
+    stop();
+    fire({ key: PROJECT_PREFIX + 'p1', newValue: '{}' });
+    expect(seen).toHaveBeenCalledTimes(2);
   });
 });

@@ -475,7 +475,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
       // whatever the caller is currently looking at — and now that the
       // caller is open project is provably untouched, there is nothing for
       // it to adopt.
-      this.writeIndex(remaining);
+      if (this.writeIndex(remaining)) this._available = true;
       return null;
     }
 
@@ -486,7 +486,9 @@ export class BrowserStorageAdapter implements StorageAdapter {
     for (const entry of sortEntries(remaining.projects)) {
       const r = this.readProjectNow(entry.id);
       if ('doc' in r) {
-        this.writeIndex({ ...remaining, activeId: entry.id });
+        // A delete that commits reports it, as every other committed write does: left alone, a failure before it
+        // (a quota-refused autosave of the project just deleted) would keep the banner up over a project that is fine.
+        if (this.writeIndex({ ...remaining, activeId: entry.id })) this._available = true;
         return { activeId: entry.id, doc: r.doc };
       }
     }
@@ -496,6 +498,19 @@ export class BrowserStorageAdapter implements StorageAdapter {
     const newId = await this.createProject(doc);
     if (!newId) return null;
     return { activeId: newId, doc };
+  }
+
+  watchProject(id: string, onChange: () => void): () => void {
+    if (!id || typeof window === 'undefined') return () => {};
+    const key = PROJECT_PREFIX + id;
+    // `storage` fires only in the OTHER tabs of this origin. A null key is `clear()`, which removed this project too.
+    // Another storage area (sessionStorage) is not ours.
+    const on = (e: StorageEvent) => {
+      if (e.storageArea && e.storageArea !== this.store) return;
+      if (e.key === key || e.key === null) onChange();
+    };
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
   }
 
   async setActiveProject(id: string): Promise<void> {

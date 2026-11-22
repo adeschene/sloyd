@@ -275,6 +275,7 @@ vi.mock('./storage', () => ({
     duplicateProject: (...args: unknown[]) => duplicateProject(...(args as [string])),
     deleteProject: (...args: unknown[]) => deleteProject(...(args as [string])),
     setActiveProject: (...args: unknown[]) => setActiveProject(...(args as [string])),
+    watchProject: () => () => {},
     autoSave: (id: string, doc: SloydDocument) => autoSave(id, doc),
     getLlmSettings: () => getLlmSettings(),
     setLlmSettings: (s: import('./storage/types').LlmSettings) => setLlmSettings(s),
@@ -508,16 +509,11 @@ describe('App restore-on-mount', () => {
     }
   });
 
-  // FINDING 1 REGRESSION TEST: an edit landing mid-restore must not
-  // permanently disable autosave for the rest of the session. Before the
-  // fix, `activeId`/`libraryAvailable` were only adopted on the branch that
-  // also calls `replaceDocument` — so the edit-wins branch left `activeId`
-  // at `''` forever, and the `!activeId` guard on the autosave effect
-  // silently killed every later save while SaveIndicator kept claiming
-  // "Saved locally". This mounts with a slow (deferred) restore, lets an
-  // edit land first exactly like the existing "does not clobber" test, and
-  // then proves autosave still arms afterward.
-  it('still autosaves after an edit lands mid-restore', async () => {
+  // An edit landing mid-restore WINS and becomes a NEW project (review L5, D1). It used to adopt the stored project's
+  // id and autosave the scratch document into that project's slot — this test pinned exactly that. It must also not
+  // disable autosave for the rest of the session (Finding 1): a later edit saves, under the NEW id.
+  // MUTATE: adopt `p-mid-restore` in the edit-wins branch — red.
+  it('an edit that lands mid-restore becomes a new project, never written into the restored one', async () => {
     vi.useFakeTimers();
     try {
       const { promise, resolve } = deferred<{ activeId: string; doc: SloydDocument; libraryAvailable: boolean }>();
@@ -525,6 +521,7 @@ describe('App restore-on-mount', () => {
 
       render(<App />);
       act(() => { useStore.getState().addBoard(); });
+      const scratch = useStore.getState().doc;
 
       await act(async () => {
         resolve({ activeId: 'p-mid-restore', doc: createDocument('Saved'), libraryAvailable: true });
@@ -532,51 +529,53 @@ describe('App restore-on-mount', () => {
         await vi.advanceTimersByTimeAsync(0);
       });
 
+      expect(createProject).toHaveBeenCalledWith(scratch, { activate: false });
+      const newId = await createProject.mock.results[0].value;
+      expect(newId).toBeTruthy();
+      expect(setActiveProject).toHaveBeenLastCalledWith(newId);
+      expect(useStore.getState().doc).toBe(scratch);
+
       act(() => { useStore.getState().setDocumentName('Edited after restore'); });
       const editedDoc = useStore.getState().doc;
       await act(async () => { await vi.advanceTimersByTimeAsync(700); });
 
-      expect(autoSave).toHaveBeenCalledWith('p-mid-restore', editedDoc);
+      expect(autoSave).toHaveBeenCalledWith(newId, editedDoc);
+      expect(autoSave.mock.calls.map((c) => c[0])).not.toContain('p-mid-restore');
     } finally {
       vi.useRealTimers();
     }
   });
 
-  // EXIT-CRITERION-2 DISCRIMINATING TEST (added during Task 5, not in the
-  // brief). The brief's Step 7 race test (see "App project switching" below)
-  // cannot fail on its own mutation instruction: `doc` alone is already in
-  // the autosave effect's dep list, every switch calls `replaceDocument` with
-  // a fresh object, so the effect's cleanup clears the outgoing timer before
-  // any fake-timer advance happens — the test never reaches a state where a
-  // timer armed before a switch is still pending after one, no matter how the
-  // id reaches `autoSave`. This test targets the one path where `activeId`
-  // changes and `doc` does NOT: the edit-wins branch of the restore, where
-  // `setActiveId` is adopted but `replaceDocument` is skipped (see the
-  // comment on that branch above). The existing "still autosaves after an
-  // edit lands mid-restore" test masks this by editing the document again
-  // afterward (`setDocumentName('Edited after restore')`), which changes
-  // `doc` and reruns the effect regardless of whether `activeId` is a dep.
-  // This test omits that second edit, so the ONLY thing that can rearm
-  // autosave is `activeId` itself changing — which fails to fire the effect
-  // at all if `activeId` is dropped from `}, [doc, activeId])`.
-  it('arms autosave against the id adopted mid-restore, with no edit afterward', async () => {
+  // The `activeId` dependency of the autosave effect, pinned (inv 29). The one path where `activeId` changes and
+  // `doc` does not: an edit wins the restore, its project is being created, and the user edits AGAIN before the create
+  // resolves. When it does, only `activeId` changes; that second edit must still be saved, under the new id.
+  // MUTATE: drop `activeId` from the autosave effect's deps — red.
+  it('arms autosave when only the id changes: a second edit made while the new project is being created', async () => {
     vi.useFakeTimers();
     try {
       const { promise, resolve } = deferred<{ activeId: string; doc: SloydDocument; libraryAvailable: boolean }>();
       openLibrary.mockReturnValue(promise);
+      const created = deferred<string | null>();
+      createProject.mockReturnValueOnce(created.promise);
 
       render(<App />);
       act(() => { useStore.getState().addBoard(); });
-      const editedDoc = useStore.getState().doc;
 
       await act(async () => {
         resolve({ activeId: 'p-mid', doc: createDocument('Saved'), libraryAvailable: true });
         await promise;
         await vi.advanceTimersByTimeAsync(0);
       });
+      act(() => { useStore.getState().addBoard(); });
+      const editedAgain = useStore.getState().doc;
+      await act(async () => {
+        created.resolve('p-new');
+        await vi.advanceTimersByTimeAsync(0);
+      });
       await act(async () => { await vi.advanceTimersByTimeAsync(700); });
 
-      expect(autoSave).toHaveBeenCalledWith('p-mid', editedDoc);
+      expect(autoSave).toHaveBeenCalledWith('p-new', editedAgain);
+      expect(autoSave.mock.calls.map((c) => c[0])).not.toContain('p-mid');
     } finally {
       vi.useRealTimers();
     }
@@ -1945,6 +1944,27 @@ describe('Generate', () => {
     expect(setActiveProject).not.toHaveBeenCalled();
     expect(useStore.getState().doc).toBe(docBefore);
     expect(useStore.getState().past.length).toBe(pastBefore);
+  });
+
+  // Review L2: the banner read the adapter's one last-write flag, so ANY later small write that succeeded — a
+  // generated project landing — cleared it over an open project that was never saved. MUTATE: show the banner from
+  // `available` alone — red.
+  it('a generation landing does not clear the open project’s failed save', async () => {
+    llmSettings = { provider: 'anthropic', apiKey: 'k', model: 'claude-opus-5-5' };
+    autoSave.mockImplementation(async () => { mockAvailable = false; return false; });
+    await mountWithOneBoard();
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/can.t save/i));
+    createProject.mockImplementation(async (...a: [SloydDocument, { activate?: boolean }?]) => {
+      mockAvailable = true;
+      return fake.createProject(...a);
+    });
+    const user = userEvent.setup();
+    await claudeItem(user, 'Generate…');
+    await user.type(screen.getByLabelText('Description'), 'a bench');
+    await user.click(screen.getByRole('button', { name: 'Generate' }));
+    await screen.findByRole('button', { name: 'Open Bench' });
+    expect(mockAvailable).toBe(true);
+    expect(screen.getByText(/can.t save to this browser/i)).toBeInTheDocument();
   });
 
   it('closing the dialog does not cancel; reopening shows the same rows', async () => {

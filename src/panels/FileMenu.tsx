@@ -87,3 +87,13 @@ export function StorageBanner({ available }: { available: boolean }) {
     </div>
   );
 }
+
+/** The open project was written or removed in another tab, so this tab has stopped saving it (review X2). */
+export function ChangedElsewhereBanner() {
+  return (
+    <div role="alert" className="banner">
+      This project was changed in another tab, so this tab has stopped saving it. Open it again from the project
+      menu to see that version, or use <strong>Export</strong> to keep this one.
+    </div>
+  );
+}

@@ -100,6 +100,11 @@ export interface StorageAdapter {
    * adopted (switch to it); null must not trigger a `replaceDocument` call.
    */
   deleteProject(id: string): Promise<{ activeId: string; doc: SloydDocument } | null>;
+  /**
+   * Call `onChange` when ANOTHER tab writes or removes this project (X2); a tab's own writes never call it. Returns
+   * the unsubscribe. Never throws.
+   */
+  watchProject(id: string, onChange: () => void): () => void;
   /** Record which project is open, so the next boot returns to it. */
   setActiveProject(id: string): Promise<void>;
   /** "Save as" — writes the project out. May prompt the user. */
