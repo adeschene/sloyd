@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { Line, Html } from '@react-three/drei';
+import { Html } from '@react-three/drei';
+import { DimLine } from './DimLine';
 import { useStore } from '../store/store';
 import { formatLength } from '../units/length';
-import { COMMON, LABEL_Z, tokenColor } from './dimDraw';
+import { LABEL_Z, tokenColor } from './dimDraw';
 import { partsBounds, worldParts } from '../document/document';
 import { edgeOn, liveBox, liveDimLines, sideFor, type Side } from './liveDims';
 
@@ -47,8 +48,8 @@ export function LiveDims() {
     <>
       {lines.map((l) => (
         <group key={l.axis}>
-          <Line points={l.line} lineWidth={1.2} color={color} {...COMMON} />
-          {l.ext.map((e, k) => <Line key={k} points={e} lineWidth={1} color={color} {...COMMON} />)}
+          <DimLine points={l.line} lineWidth={1.2} color={color} />
+          {l.ext.map((e, k) => <DimLine key={k} points={e} lineWidth={1} color={color} />)}
           <Html position={l.mid} center zIndexRange={LABEL_Z} className="dim-label dim-label-live" style={{ pointerEvents: 'none' }}>
             {formatLength(l.value, doc.units)}
           </Html>

@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
-import { Line, Html } from '@react-three/drei';
+import { Html } from '@react-three/drei';
+import { DimLine } from './DimLine';
 import { useStore } from '../store/store';
 import { isCovered, worldParts } from '../document/document';
 import { DIM_EPS, dimensionValue, resolveAnchor } from '../document/placedDims';
 import { formatLength } from '../units/length';
-import { COMMON, LABEL_Z, TICK, tokenColor } from './dimDraw';
+import { LABEL_Z, TICK, tokenColor } from './dimDraw';
 
 /** The colour is the CSS token `--dim-placed` (styles.css), read once. */
 const placedColor = () => tokenColor('--dim-placed', '#d9822b');
@@ -73,9 +74,9 @@ export function PlacedDims() {
         const width = on ? 3 : 1.6;
         return (
           <group key={d.id}>
-            <Line points={d.seg} lineWidth={width} color={color} {...COMMON} />
-            {d.ticks.map((t, k) => <Line key={k} points={t} lineWidth={width} color={color} {...COMMON} />)}
-            {d.leg && <Line points={d.legPts} lineWidth={on ? 2 : 1} dashed dashSize={0.4} gapSize={0.4} color={color} {...COMMON} />}
+            <DimLine points={d.seg} lineWidth={width} color={color} />
+            {d.ticks.map((t, k) => <DimLine key={k} points={t} lineWidth={width} color={color} />)}
+            {d.leg && <DimLine points={d.legPts} lineWidth={on ? 2 : 1} dashed dashSize={0.4} gapSize={0.4} color={color} />}
             <Html position={d.mid} center zIndexRange={LABEL_Z} className={on ? 'dim-label dim-label-hover' : 'dim-label'} style={{ pointerEvents: 'none' }}>
               {formatLength(d.value, doc.units)}
             </Html>
