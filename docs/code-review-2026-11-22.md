@@ -1,8 +1,22 @@
 # Sloyd code review, 2026-11-22
 
 Reviewed at `38c161df` (production is `622d94c1`; the commits between are docs only). Nothing in the
-repo was changed by this review except this file. No fix has been made: every finding below is a
-report.
+repo was changed by this review except this file. Line numbers below are at `38c161df`.
+
+**Progress (update with every row):**
+
+| Row | Status | Findings closed | Record |
+|---|---|---|---|
+| R1 | DEPLOYED 2026-11-22 (`5433d84c`, copy `a7ca99a4`) | L1, L2, L3, L5, L6, X1, X2 (D1, D2 built) | fu 871, `docs/browser-verification-persistence-r1.md` |
+| R2 | DEPLOYED 2026-11-22 (`f54b5d80`) | V1, V2, V3, V4, V5, V6, S5, S8 (D4, D5 built; invs 3, 25, 42) | fu 872, `docs/browser-verification-gesture-r2.md` |
+| R3 | next | S1 (and S4, S6 if they fall out) | — |
+
+Every other finding is still a report. Findings fixed out of their row: none. Section 4.4's `CLAUDE.md` rollback-line item
+is closed (R1). Items this file names that have moved: `CLAUDE.md`'s inv 29 condensed text now points to the full text;
+`dimDraw.ts`' `COMMON` is gone (R2, `DimLine.tsx`). Process notes for the next row: the dev server's page exposes the app's
+own store and R3F root through Vite module URLs (`performance.getEntriesByType('resource')`), and a synthetic pointer
+move must carry `button: -1` for three-stdlib to treat it as a drag; gate the build with `npm run build >log || fail`,
+never a grep that matches "error".
 
 **For a session picking this up:** work one row of section 5 per session, in order. Section 6 holds
 the decisions the plan depends on; the owner delegated them to Claude's judgement on 2026-11-22, so

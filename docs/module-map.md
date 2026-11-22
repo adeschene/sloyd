@@ -1308,6 +1308,7 @@ src/
 │                     stop frames only (`stopRunoutNormals`), any other run-out face from `sweptRunouts` only; a vertex ON a stop plane takes the
 │                     band's normal (`stopJunctions`); stopNormals.test.ts
 ├── panels/           DimensionField/NameField (invs 5, 9; optional `label` (aria-label, default `Part name`) and `focusOnMount` (focus and select once on mount) for the Views rows; `className`, `disabled`, `title` for the toolbar's project name, which is a NameField since review R2 (V2, S5): commits once, never owns `gesturing`), Properties (the Mirrored checkbox on a linked part), CopyInRow,
+│                     FileMenu.tsx (Export/Import's error surface; `SaveIndicator`; banners: `StorageBanner` (storage does not work), `SaveFailedBanner` (the open project's save failed and is retried, fu 871 D), `ChangedElsewhereBanner` (another tab wrote it, fu 871 E)), saveText.ts (the ONE home of the unsaved-project refusals: switch, import, duplicate; fu 871 A–C),
 │                     PartsList (a mirrored part's ⇋ badge, `role="img"` "Mirrored"),
 │                     Toolbar, TapeReadout (invs 27, 28), GuidesList, ProjectMenu (its per-file rule below, in full: a row click closes the
 │                     menu at once; `onOpen` resolves null or why the project cannot be opened (`storage.readProject`, asked only
@@ -1472,6 +1473,7 @@ src/
 ├── styles.css        surface ROLES over --grey-*/--walnut-*; palette.test.ts pins contrast (4.5:1); `.input-prefixed` (a prefixed field) and `.cutlist-bench*`
 │                     (the dovetail bench pair: no font-size on its text, inv 19; blackened and kept together in print;
 │                     `.cutlist-bench-lap`, half-blind's lap plane: a dashed line as the baseline, the lap unshaded wood — fu 520)
+├── App.persistence.test.tsx  App over the REAL storage adapter and jsdom localStorage (fu 871): load-is-not-a-save, kept/retried writes, delete, pagehide, another tab; re-imports the module graph per test (`fresh()`) because the adapter singleton keeps `available`
 ├── textEntry.ts      `isTextEntry` (the ONE text-entry test for shortcuts, fu 9); `blurBeforeCanvasPress` (review V1: App's capture-phase pointerdown on `.viewport-stack` blurs a focused field before any tool or the gizmo reads the document; a canvas target only)
 └── App.tsx           layout, autosave/restore, the ONE keydown effect (inv 27), `pending`, `committed`, `writeFailed`,
                       the pagehide/visibility flush and `watchProject` (inv 29), switchToken and `adoptProject` (inv 32), `.app-shell` inert behind any modal; `FEATURE_CHECK_FAILED` (the joinery
