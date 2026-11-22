@@ -8361,3 +8361,26 @@ records. Inv 67 is new.
   its joint line), fixed with a test seen red. Browser check 9/9 in the user's Chrome; the user asked for `each` on doubled rows.
 - Deployed 2026-11-13 (curl only): `200` on `/` and a deep route in-network and at the edge; `index-DpPY3v-B.js` at both, sha256 = `dist/`
   (8d65e500…); the old `index-CBJ2xIJR.js` 404s in-network; CSP at the edge; the edge bundle carries the joint words and `` each``.
+
+## Code review 2026-11-22, R1: persistence failure paths (fu 871; DEPLOYED 2026-11-22 as `5433d84c`, copy `a7ca99a4`)
+
+- A whole-codebase review (`docs/code-review-2026-11-22.md`) found six ways to lose work; four were here. The user chose one
+  review row per session. A load is no longer a save (App's `committed`: write only when the screen differs from what storage
+  holds; an undo back to the last WRITE writes nothing, back to the load after a write does). A failed write is kept, retried and
+  blocks Open/New/Import/Duplicate, tracked per open project rather than read off the adapter's last-write flag. Deleting the open
+  project walks to a project that loads (synchronously, fu 160 held) instead of handing back a blank stand-in that was then saved
+  over a newer build's project. `pagehide`/hidden flush; another tab's write stops this tab saving (`watchProject`).
+- A new harness (`App.persistence.test.tsx`) runs the REAL adapter over jsdom; every App change was mutated red. The advisor caught
+  a latent gap on an async adapter (the restore's flag set after an await), fixed and pinned. Browser check 4/4; the extension
+  cannot hide a tab, so the user did the visibility case by hand with a recorder in the page (73 ms). Copy A–E approved.
+
+## Code review 2026-11-22, R2: gesture ownership and focus (fu 872; built on `gesture-r2`)
+
+- The gizmo used to commit from a proxy positioned for the document BEFORE a field's blur committed (three-stdlib copies its start
+  on pointerdown; the browser blurs on the later mousedown). A capture-phase pointerdown on the viewport now blurs first, the gizmo
+  re-syncs in its own capture listener, and commits are the store's mouse-down corner plus the delta, moved axes only (D5; a still
+  press writes nothing). The name box became a NameField and stopped owning `gesturing`.
+- Measured, not assumed: an A/B with the dispose commented out leaked 17 GPU geometries per select/deselect; a 40-step drag compiled
+  40 shader programs (drei's `<Line>` disposes its material on new points), 0 after `DimLine`. The advisor caught that StrictMode
+  (carried into the Canvas by R3F 9) would have disposed the LIVE controls on the dev server; the dispose is deferred and skipped
+  while the instance is current. A build-gate slip (a grep that matched "error" let a commit through) was fixed in the next commit.

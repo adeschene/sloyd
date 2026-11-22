@@ -4801,3 +4801,56 @@ describe('updateHoleRows (cam-and-bolt spec §4.3)', () => {
     expect(s().past.length).toBe(before);
   });
 });
+
+// Review R2: gesture ownership (V4, S8) and what a gizmo drag may round (D5).
+describe('mid-gesture gates and the moved-axes rule (review R2)', () => {
+  const s = () => useStore.getState();
+
+  // MUTATE: drop setTool's gesturing gate — red.
+  it('setTool is refused mid-gesture (V4: the camera stayed locked after M during a drag)', () => {
+    s().beginGesture();
+    s().setTool('move');
+    expect(s().tool).toBe('select');
+    s().endGesture();
+    s().setTool('move');
+    expect(s().tool).toBe('move');
+  });
+
+  it('removeGuides and removeDimension are refused mid-gesture (S8)', () => {
+    s().replaceDocument({ ...createDocument('T'), guides: [{ id: 'g1', at: [1, 0, 0] }] });
+    s().beginGesture();
+    s().removeGuides(['g1']);
+    expect(s().doc.guides).toHaveLength(1);
+    s().endGesture();
+    s().removeGuides(['g1']);
+    expect(s().doc.guides).toHaveLength(0);
+  });
+
+  it('setDocumentName to the same name writes nothing (no empty undo entry)', () => {
+    s().setDocumentName('Test');
+    expect(s().past).toHaveLength(0);
+  });
+
+  // MUTATE: ignore `moved` in moveGroupTo — the off-grid y and z are pulled onto the grid; red.
+  it('moveGroupTo leaves an axis the drag did not move exactly where it was, off the grid', () => {
+    s().replaceDocument({
+      ...createDocument('T'),
+      boards: [createBoard({ id: 'a', position: [0.01, 0.03, 0.27] }), createBoard({ id: 'b', position: [30.01, 0.03, 0.27] })],
+    });
+    s().moveGroupTo(['a', 'b'], [2.3, 0.03, 0.27], [true, false, false]);
+    const a = worldParts(s().doc).find((p) => p.id === 'a')!;
+    expect(a.position[1]).toBe(0.03);
+    expect(a.position[2]).toBe(0.27);
+    expect(a.position[0]).not.toBe(0.01);
+  });
+
+  // MUTATE: dragTarget ignoring `moved` — red.
+  it('dragTarget keeps an unmoved axis exactly, and rounds the moved one as before', () => {
+    const start = [0.01, 0.03, 0.27];
+    const raw = [2.3, 0.03, 0.27];
+    const to = dragTarget(start, raw, createDocument('x').units, false, [true, false, false]);
+    expect(to[1]).toBe(0.03);
+    expect(to[2]).toBe(0.27);
+    expect(to[0]).toBe(dragTarget(start, raw, createDocument('x').units, false)[0]);
+  });
+});

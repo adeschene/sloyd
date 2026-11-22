@@ -37,7 +37,7 @@ import type { LlmSettings } from './storage/types';
 import type { DuplicateFailure } from './panels/ProjectMenu';
 import { canBeginLength } from './units/length';
 import { tapeAxisFromKey, tapeLineFor, createDocument, DocumentError, flatDocument } from './document/document';
-import { isTextEntry } from './textEntry';
+import { blurBeforeCanvasPress, isTextEntry } from './textEntry';
 import type { SloydDocument } from './document/document';
 import { MATERIALS, isSheetGood, type CustomMaterial, type MaterialKind } from './document/types';
 import { worldParts } from './document/tree';
@@ -1061,7 +1061,7 @@ export default function App() {
             tab order (follow-up 56). Hoisting it to a child of `.app` would
             reopen that defect and lose the print rule as well.
           */}
-          <div className="viewport-stack">
+          <div className="viewport-stack" onPointerDownCapture={(e) => { blurBeforeCanvasPress(e.target); }}>
             <Viewport
               orthographic={orthographic}
               showGrid={showGrid}

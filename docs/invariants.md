@@ -29,7 +29,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (`dovetailCorners`, `removeDovetail`). Dovetail the corners runs parts out on purpose, and writes each part's full after-state,
     size AND position, through `writeBackParts` with `keepWorld` (inv 61's write-back).
 3. **The `dragging` ref guard in `Gizmo.tsx`**: never sync the document into the proxy
-   mid-drag (jitter/drift).
+   mid-drag (jitter/drift). The capture-phase pointerdown resync (review 2026-11-22, V1) runs BEFORE a drag starts and keeps
+   the guard: it moves the proxy only while `dragging` is false, so a field blurred by the press does not leave three-stdlib
+   copying a stale start.
 4. **Gesture snapshots are lazy** — taken on the first `edit()` in a gesture, never in
    `beginGesture()`, or undo gets no-op entries.
 5. **A field with a local draft (`DimensionField`, `NameField`) skips adopting external
@@ -190,6 +192,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A free drag of a LEANING part rounds the drag DELTA, never a corner** (`dragTarget`, Gizmo.tsx; splayed legs §6.2, inv 57): its
     pre-lean corner is off-grid after Level the ends, and its real-bounds corner would move the seat joint. A snap onto a leaning
     part's point moves the moving part by an exact world delta, unrounded, as before.
+    **A free drag rounds ONLY THE AXES IT MOVED (review 2026-11-22, D5).** three-stdlib zeroes the drag's offset on every axis outside
+    the handle's, so an unmoved axis has a delta of exactly 0 and keeps its stored coordinate EXACTLY, off the grid or not (a snap
+    move's result, a typed position, 23/32" stock); a moved axis rounds as before (the corner, or the delta for a leaning part). A
+    press with no travel writes nothing. Every gizmo commit is the mouse-down corner READ FROM THE STORE plus the drag's delta
+    (`dragTarget`'s `moved`; a group passes `moved` to `moveGroupTo`). An on-grid part behaves byte for byte as before.
 26. **`grabbed` is a `BoardSnapPoint`**, so a guide-owned grab cannot be constructed. Do
     not add a runtime owner-type guard to `commitSnapMove`; the self-snap guard's
     `target.owner.type === 'board'` check is real and stays. `tapeAnchor`/`tapeHover` are
@@ -601,6 +608,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **A group with any LEANING part rounds the DELTA instead** (`delta = snap(minCorner − bounds.min)` over `partsBounds`; splayed
     legs §6.2, inv 57): its real min corner is not a grid point, and rounding it would lift a levelled foot off the floor. Still one
     delta through `translateBoards`, never rounded inside it; a lean-free group is unchanged byte for byte.
+    **Only the axes the drag moved (review 2026-11-22, D5):** `moveGroupTo`'s `moved` mask zeroes the delta on every other axis, so
+    a group's off-grid coordinate on an axis the drag did not move stays exact (inv 25). The default (every axis) keeps other callers
+    unchanged.
 43. **Hidden-ness is view state with one gate, and a hide moves nothing.** The user's hide
     actions (four for parts, three for guides) go through `applyHidden` (one entry per run, the SAME `doc`, no autosave); others only
     reconcile. `selectionPatch` drops hidden ids — do not move that to callers. A hide is

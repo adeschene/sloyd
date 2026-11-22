@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 ## Status
 
 - **Production: `a7ca99a4`, bundle `index-6JfBE-iv.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (persistence failure paths, code review R1, fu 871, merge `5433d84c`, and its copy review, deployed 2026-11-22; detail: `docs/rounds.md`).
-- **Rollback:** to `5433d84c` (`index-COBHZhDK.js`), `622d94c1` (`index-DpPY3v-B.js`), `91ba6f74`, `eb78d1f9` or `366547dd` is free (no schema change) — but a build before `5433d84c` rewrites every project it OPENS at its schema (review L3); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first. Before `5433d84c` (2026-11-22), **opening** a project also saved it (review L3), so "saved at 44" includes every project opened on a 44 build before then.
+- **Rollback:** to `5433d84c` (`index-COBHZhDK.js`), `622d94c1` (`index-DpPY3v-B.js`), `91ba6f74`, `eb78d1f9` or `366547dd` is free (no schema change) — but a build before `5433d84c` re-saves every project it opens (L3: `docs/rounds.md`); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-22):** nothing built and undeployed (the persistence round, code review R1, fu 871, and its copy review DEPLOYED 2026-11-22). Next review row: R2 (`docs/code-review-2026-11-22.md` §5). Slot joint callouts DEPLOYED 2026-11-13. The FF lens size by eye PASSED (the user, 2026-11-13). Now: the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **NEXT (2026-11-22):** code review R2 (fu 872) built on `gesture-r2`, NOT merged; browser check 13/13; owed: merge, deploy. Then R3 (`docs/code-review-2026-11-22.md` §5). Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -173,7 +173,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
    so they have their own store actions; a LEANING part's resize or turn keeps its pivot instead (inv 57). A future tool that moves *and* turns in one gesture must carry its own `position`
    in the same patch.
 3. **The `dragging` ref guard in `Gizmo.tsx`**: never sync the document into the proxy
-   mid-drag (jitter/drift).
+   mid-drag (jitter/drift); the pre-drag capture-phase resync keeps it.
 4. **Gesture snapshots are lazy** — taken on the first `edit()` in a gesture, never in
    `beginGesture()`, or undo gets no-op entries.
 5. **A field with a local draft (`DimensionField`, `NameField`) skips adopting external
@@ -241,7 +241,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     - Guide ownership is `ownedByGuide`, never `owner.id` alone; `moveGuideLine` and `removeGuide` drop through ONE helper, `dropHeldOwnedBy`.
 25. **Exact moves are never rounded to the drag grid (`SNAP_INCHES`, or 1 mm in a metric project — `snapToGrid`)**: snap move, click-placed guide, a crossing of two AXIS lines, a typed line edit and an axis line's hit on a square face (the plane's own constant),
     ray-typed guide, axis-placed guide, copy in a row (k·step from the original), align and space evenly (from the first, never a running position), stretch (`δ` once, inv 64). Round what a free drag produced, nothing else; a free drag of a LEANING part
-    rounds the DELTA, never a corner (`dragTarget`, inv 57).
+    rounds the DELTA, never a corner (`dragTarget`, inv 57). **A drag rounds only the axes it MOVED; an unmoved axis stays exact, and a still press writes nothing** (D5).
 26. **`grabbed` is a `BoardSnapPoint`**, so a guide-owned grab cannot be constructed. Do
     not add a runtime owner-type guard to `commitSnapMove`; the self-snap guard's
     `target.owner.type === 'board'` check is real and stays. `tapeAnchor`/`tapeHover` are
@@ -256,10 +256,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     must not disagree.
 29. **`autoSave(id, doc)` takes the id as an argument, never adapter state.** The
     `activeId` dep entry is load-bearing (the edit-wins restore path, which makes a NEW project); do not remove it.
-    **A load is not a save:** autosave arms only when the screen differs from `committed` (last loaded or last
-    WRITTEN); a failed write is kept, retried, and blocks Open/New/Import/Duplicate (not Delete), tracked as
-    `writeFailed`, never read off `available`; `pagehide`/hidden flush synchronously; another tab's write stops
-    this tab saving (`watchProject`). Full text: `docs/invariants.md`.
+    **A load is not a save** (`committed`); a failed write is kept and blocks a switch (`writeFailed`); the rest: the full text.
     Every switch FLUSHES the pending write first. The pending record is `{ write, timer }`
     with `write` a thunk capturing the matched pair. **PROHIBITION: do not split it into
     refs, read `activeId` back in the flush, or put the id or doc back on the record.**
@@ -326,7 +323,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     path.** Do not unify them; do not round inside `translateBoards`. `selectionPatch` is
     the ONE writer of a user's selection change. A selection change mid-drag ends the
     gizmo's gesture and commits nothing. With `guideSelectionPatch` it is a PAIR, the ONE writer: parts OR guides
-    (the rest: the full text). A group with a LEANING part rounds the delta instead (inv 57).
+    (the rest: the full text). A group with a LEANING part rounds the delta instead (inv 57). `moveGroupTo`'s `moved` mask: an unmoved axis moves 0 (D5).
 43. **Hidden-ness is view state with one gate, and a hide moves nothing.** The user's hide
     actions (parts and guides) go through `applyHidden` (one entry per run, the SAME `doc`, no autosave); `goToView` too, its own undo entry. `selectionPatch`
     drops hidden ids — do not move that to callers. A hide is refused while `gesturing`. **PROHIBITION: no hide or show may clear `tapeAnchor` or
@@ -548,7 +545,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15191 tests (2 todo) across 460 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15205 tests (2 todo) across 461 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -557,7 +554,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–871). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–872). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
