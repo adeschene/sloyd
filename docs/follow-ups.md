@@ -10844,4 +10844,4 @@ and S6 red before their fixes. `writeBackParts`/`writeBackFlat` return an equal,
 no store action reaches either with nothing changed (Grow for a tenon is guarded by `sameRectTenon`, stretch skips an empty set,
 the planners write planned parts only, Generate/Refine/Repair make a new project), so that is recorded, not changed. Browser
 check: `docs/browser-verification-noop-r3.md` (old code A/B: every case wrote; fixed: none).
-**Status:** built, browser check PASS; merge and deploy await the user.
+**Status:** closed. MERGED `916b131c` and DEPLOYED 2026-11-22 as `index--yQ39Bo3.js`; browser check PASS.
