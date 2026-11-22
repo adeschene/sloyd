@@ -10805,4 +10805,4 @@ again clears it) rather than "until reload". Residue: (a) **by eye, in the user'
 (it holds the user's projects and key); jsdom only. (b) New copy, for the next copy review: `NOT_SWITCHED` (App.tsx), the
 import refusal, `ChangedElsewhereBanner` (FileMenu.tsx). (c) A delete superseded by a later switch (token moved) leaves the
 deleted project's kept write pending; unreachable on this synchronous adapter (inv 32's own note), recorded for an async one.
-**Status:** open (built on branch `persistence-r1`, NOT merged; owed: the browser check in (a), then the merge and the deploy, the user's call).
+**Status:** open (built on branch `persistence-r1`, NOT merged; browser check 4/4 PASS 2026-11-22, `docs/browser-verification-persistence-r1.md`; owed: the merge and the deploy, the user's call; (b) and (c) stay open).
