@@ -114,3 +114,42 @@ describe('Toolbar while exploded', () => {
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
   });
 });
+
+// Review V2 and S5, decision D4(b): the project name commits once, on blur or Enter, and never owns `gesturing`.
+describe('the project name box', () => {
+  const box = () => screen.getByRole('textbox', { name: 'Project name' });
+
+  it('typing writes nothing until blur; the blur is ONE undo entry', async () => {
+    const user = userEvent.setup();
+    renderToolbar();
+    await user.clear(box());
+    await user.type(box(), 'Kitchen');
+    expect(useStore.getState().doc.name).toBe('Test');
+    expect(useStore.getState().past).toHaveLength(0);
+    act(() => { box().blur(); });
+    expect(useStore.getState().doc.name).toBe('Kitchen');
+    expect(useStore.getState().past).toHaveLength(1);
+  });
+
+  it('an emptied name reverts and writes nothing (S5: it used to store "")', async () => {
+    const user = userEvent.setup();
+    renderToolbar();
+    await user.clear(box());
+    act(() => { box().blur(); });
+    expect(useStore.getState().doc.name).toBe('Test');
+    expect(box()).toHaveValue('Test');
+    expect(useStore.getState().past).toHaveLength(0);
+  });
+
+  // MUTATE: give the box back its onFocus beginGesture / onBlur endGesture — red.
+  it('focus and blur never touch the gesture flag: a gizmo drag begun while it is focused stays one gesture', async () => {
+    const user = userEvent.setup();
+    renderToolbar();
+    await user.click(box());
+    expect(useStore.getState().gesturing).toBe(false);
+    act(() => { useStore.getState().beginGesture(); });   // the gizmo's press
+    act(() => { box().blur(); });                         // the press's blur of the box
+    expect(useStore.getState().gesturing).toBe(true);
+    act(() => { useStore.getState().endGesture(); });
+  });
+});

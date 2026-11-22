@@ -12,6 +12,10 @@ interface Props {
   label?: string;
   /** Focus and select the text on mount (a freshly saved view's name). Off by default. */
   focusOnMount?: boolean;
+  /** The input's class; the toolbar's project name has its own width. */
+  className?: string;
+  disabled?: boolean;
+  title?: string;
 }
 
 /**
@@ -30,7 +34,7 @@ interface Props {
  * instead would miss the case where dedup maps the typed name back onto this
  * board's current name — `value` never changes, so no re-render arrives.
  */
-export function NameField({ value, onCommit, label = 'Part name', focusOnMount = false }: Props) {
+export function NameField({ value, onCommit, label = 'Part name', focusOnMount = false, className = 'input name', disabled, title }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (focusOnMount) { inputRef.current?.focus(); inputRef.current?.select(); }
@@ -73,8 +77,10 @@ export function NameField({ value, onCommit, label = 'Part name', focusOnMount =
   return (
     <input
       ref={inputRef}
-      className="input name"
+      className={className}
       aria-label={label}
+      disabled={disabled}
+      title={title}
       value={text}
       onFocus={() => { editing.current = true; }}
       onChange={(e) => { dirty.current = true; setText(e.target.value); }}

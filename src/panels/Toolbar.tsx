@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { NameField } from './NameField';
 import { useStore } from '../store/store';
 import { EXPLODED_TITLE } from './ViewportControls';
 import { Popover } from './Popover';
@@ -83,15 +84,17 @@ export function Toolbar({
       {/* Left group: the document and the things that change it. */}
       <div className="toolbar-group">
         <span className="brand">Sloyd</span>
-        <input
+        {/* Commits once, on blur or Enter; an emptied name reverts (invs 5, 9). It used to write per keystroke inside
+            a gesture of its own, which made it a second owner of `gesturing`: a gizmo press while it had focus began
+            the gizmo's gesture and the blur then ended it, so every drag step became its own undo entry (review V2),
+            and an emptied box stored '' (review S5). */}
+        <NameField
           className="input doc-name"
-          aria-label="Project name"
+          label="Project name"
           value={name}
           disabled={exploded}
           title={exploded ? EXPLODED_TITLE : undefined}
-          onFocus={() => useStore.getState().beginGesture()}
-          onBlur={() => useStore.getState().endGesture()}
-          onChange={(e) => setDocumentName(e.target.value)}
+          onCommit={(typed) => { setDocumentName(typed); return useStore.getState().doc.name; }}
         />
         {libraryAvailable && (
           <ProjectMenu

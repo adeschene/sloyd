@@ -417,7 +417,8 @@ interface StoreState {
    * exact position). Position only — a group move translates, never turns
    * (invariant 2). A zero delta writes nothing (invariant 4).
    */
-  moveGroupTo: (ids: string[], minCorner: [number, number, number]) => void;
+  /** `moved` names the axes the drag moved (review D5): an unmoved axis is left exactly as it is, never rounded. */
+  moveGroupTo: (ids: string[], minCorner: [number, number, number], moved?: readonly [boolean, boolean, boolean]) => void;
   deleteBoard: (id: string) => void;
   /** Delete every named part, as ONE undo entry. Unknown ids are ignored. */
   deleteBoards: (ids: string[]) => void;
@@ -1783,6 +1784,10 @@ export const useStore = create<StoreState>((set, get) => {
     // hand the next measurement a number the user typed for the previous one.
     setTool: (tool) => {
       if (tool !== 'select' && get().explode > 0) return; // no Move/Tape over an exploded view
+      // Mid-gesture (a gizmo handle held): refused, as explode, delete, undo and hide are. A tool switch unmounts the
+      // gizmo mid-drag, and three-stdlib never fires its 'dragging-changed' false, so the camera stayed locked
+      // (review V4).
+      if (get().gesturing) return;
       set({ tool, grabbed: null, tapeAnchor: null, tapeHover: null, tapeTyped: '', tapeAxis: null });
     },
 
@@ -1902,7 +1907,7 @@ export const useStore = create<StoreState>((set, get) => {
       set({ grabbed: null });
     },
 
-    moveGroupTo: (ids, minCorner) => {
+    moveGroupTo: (ids, minCorner, moved = [true, true, true]) => {
       if (readOnly()) return; // exploded: refuse at entry, before any side effect (spec §4.2)
       const wanted = new Set(ids);
       // Bounds over the WORLD parts under the named items (assemblies spec §4.2).
@@ -1918,13 +1923,16 @@ export const useStore = create<StoreState>((set, get) => {
       // A group holding a LEANING part rounds the DELTA instead (splayed legs spec §6.2): its real-bounds corner moves
       // with the lean and its pre-lean corner is off-grid, so rounding either would lift a levelled foot off the floor
       // or move the seat joint; a grid-multiple delta keeps both exact. A lean-free group is unchanged, byte for byte.
-      const delta = moving.some(leans)
+      const rounded = moving.some(leans)
         ? [0, 1, 2].map((i) => snap(minCorner[i]! - bounds.min[i]!)) as [number, number, number]
         : [
           snap(minCorner[0]) - bounds.min[0],
           snap(minCorner[1]) - bounds.min[1],
           snap(minCorner[2]) - bounds.min[2],
         ] as const;
+      // Round what the drag produced, nothing else (inv 25, review D5): an axis the drag did not move keeps the group
+      // exactly where it is, even off the grid.
+      const delta = [0, 1, 2].map((i) => (moved[i] ? rounded[i]! : 0)) as [number, number, number];
       if (delta[0] === 0 && delta[1] === 0 && delta[2] === 0) return;
       translateBoards(new Set([...wanted].filter((id) => paths.has(id))), delta);
     },
@@ -2431,7 +2439,10 @@ export const useStore = create<StoreState>((set, get) => {
       applyHidden(hiddenIds, hidden ? [...hiddenGuideIds, id] : hiddenGuideIds.filter((x) => x !== id));
     },
 
-    setDocumentName: (name) => edit((doc) => ({ ...doc, name })),
+    setDocumentName: (name) => {
+      if (name === get().doc.name) return; // a no-op writes nothing: no empty undo entry
+      edit((doc) => ({ ...doc, name }));
+    },
     setUnitsDisplay: (display) => {
       if (get().doc.units.display === display) return;
       edit((doc) => ({ ...doc, units: { ...doc.units, display } }));
@@ -3704,7 +3715,7 @@ export const useStore = create<StoreState>((set, get) => {
     },
 
     removeDimension: (id) => {
-      if (readOnly()) return;
+      if (readOnly() || get().gesturing) return; // mid-gesture refused, as addDimension (review S8)
       if (!get().doc.dimensions.some((d) => d.id === id)) return;
       if (get().hoveredDimension === id) set({ hoveredDimension: null });
       edit((doc) => ({ ...doc, dimensions: doc.dimensions.filter((d) => d.id !== id) }));
@@ -3784,7 +3795,7 @@ export const useStore = create<StoreState>((set, get) => {
     removeGuide: (id) => get().removeGuides([id]),
 
     removeGuides: (ids) => {
-      if (readOnly()) return; // exploded: refuse at entry, before any side effect (spec §4.2; inv 47)
+      if (readOnly() || get().gesturing) return; // exploded (inv 47) or mid-gesture (review S8): refused at entry
       // Guarded before the edit, the same rule updateCut, removeCut and
       // commitSnapMove follow: edit() unconditionally pushes an undo snapshot
       // and clears redo, so a no-op would leave a no-op undo entry
