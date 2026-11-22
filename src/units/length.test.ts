@@ -277,3 +277,21 @@ describe('tradeLength / tradeSize', () => {
     expect(tradeSize([0.75, 5.5], imperialAt(64))).toBe('3/4" \u00d7 5-1/2"');
   });
 });
+
+// Code review R4: a number too long for a double parses to Infinity, which reached the store from any length field and
+// made the project refuse to load ("invalid length"). Text that is not a finite length is not a length.
+describe('parseLength — never a non-finite number (R4)', () => {
+  const huge = '9'.repeat(400);
+  const METRIC: Units = { display: 'metric-mm', precision: 16 };
+  it.each([
+    ['N', huge], ['N"', `${huge}"`], ['N mm', `${huge} mm`], ['-N', `-${huge}`], ["N'", `${huge}'`], [`N' 6"`, `${huge}' 6"`],
+    [`1' N"`, `1' ${huge}"`], ['N/1', `${huge}/1`], ['N 1/2', `${huge} 1/2`], ['1 N/1', `1 ${huge}/1`], ['N.5', `${huge}.5`],
+  ])('%s (N = 400 nines) is null in both systems', (_label, text) => {
+    expect(parseLength(text, IMPERIAL)).toBeNull();
+    expect(parseLength(text, METRIC)).toBeNull();
+  });
+  it('the largest finite lengths still parse', () => {
+    expect(parseLength('1' + '0'.repeat(300), IMPERIAL)).toBe(1e300);
+    expect(parseLength(`1/${huge}`, IMPERIAL)).toBe(0);
+  });
+});

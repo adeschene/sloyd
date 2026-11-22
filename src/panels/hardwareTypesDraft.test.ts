@@ -111,3 +111,12 @@ describe('the biscuit marker (biscuits spec §7, Q3)', () => {
     expect('biscuit' in plan.find((t) => t.id === 'h')!).toBe(false);
   });
 });
+
+// Code review R4: 400 digits read as Infinity; a price must be a finite number of dollars.
+describe('a price too long to be a number is refused (R4)', () => {
+  it('hardware', () => {
+    const row = { ...initialHardwareRows([hinge])[0]!, draft: { name: 'Hinge', packSize: '2', pricePerPack: '9'.repeat(400) } };
+    expect(hardwareFieldValid(row, 'pricePerPack')).toBe(false);
+    expect(planHardwareTypes([row], [hinge], none)).not.toEqual([{ ...hinge, pricePerPack: Infinity }]);
+  });
+});

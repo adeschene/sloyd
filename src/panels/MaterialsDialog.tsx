@@ -93,7 +93,8 @@ function toDraft(b: MaterialBuying): Draft {
 function parsePrice(t: string): number | null | undefined {
   const s = t.trim();
   if (s === '') return null;
-  return PRICE_RE.test(s) ? Number(s) : undefined;
+  // Finite too (code review R4): 400 digits match the pattern and read as Infinity.
+  return PRICE_RE.test(s) && Number.isFinite(Number(s)) ? Number(s) : undefined;
 }
 function parseDim(t: string): number | undefined {
   // Ruling P1: typed as inches, as `lengthText` shows them, whatever the project's units.

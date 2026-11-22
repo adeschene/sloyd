@@ -47,7 +47,8 @@ function lengthOf(text: string | undefined, stored: number | undefined): number 
 function priceOf(text: string | undefined): number | null | undefined {
   const s = (text ?? '').trim();
   if (s === '') return null;
-  return PRICE_RE.test(s) ? Number(s) : undefined;
+  // Finite too (code review R4): 400 digits match the pattern and read as Infinity.
+  return PRICE_RE.test(s) && Number.isFinite(Number(s)) ? Number(s) : undefined;
 }
 
 type Field = { key: string; label: string };
