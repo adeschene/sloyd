@@ -273,6 +273,9 @@ export default function App() {
             if (cancelled) return;
             if (newId) {
               committed.current = { id: newId, doc: current };
+              // Before `setActiveId`, not in `finally`: the await below can let React run the autosave effect for
+              // the new id, and an effect that still read "not restored" would never run again.
+              restored.current = true;
               // `activeId` changes here with no `doc` change; if the user edited again while the create was out,
               // `doc` differs from `committed`, and this is the change that arms the autosave (inv 29's dep entry).
               setActiveId(newId);

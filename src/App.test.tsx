@@ -568,6 +568,10 @@ describe('App restore-on-mount', () => {
       });
       act(() => { useStore.getState().addBoard(); });
       const editedAgain = useStore.getState().doc;
+      // `setActiveProject` hangs, as it would on an adapter with real I/O: the effect for the new id runs in that
+      // gap. MUTATE: set `restored.current` only in `finally` — the effect reads "not restored" and never reruns; red.
+      const activated = deferred<void>();
+      setActiveProject.mockReturnValueOnce(activated.promise);
       await act(async () => {
         created.resolve('p-new');
         await vi.advanceTimersByTimeAsync(0);
@@ -576,6 +580,7 @@ describe('App restore-on-mount', () => {
 
       expect(autoSave).toHaveBeenCalledWith('p-new', editedAgain);
       expect(autoSave.mock.calls.map((c) => c[0])).not.toContain('p-mid');
+      await act(async () => { activated.resolve(); await vi.advanceTimersByTimeAsync(0); });
     } finally {
       vi.useRealTimers();
     }
