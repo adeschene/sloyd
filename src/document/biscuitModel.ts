@@ -8,6 +8,12 @@ import type { BiscuitSize, MiterSlot } from './types';
 /** Every size a slot may name (the load gate's list): the three standard sizes largest first, then the face-frame sizes. */
 export const BISCUIT_SIZES: readonly BiscuitSize[] = ['20', '10', '0', 'H9', 'FF'];
 
+/** A size's place in the slot lists' canonical order (code review M6): the standard three smallest first, as they always sorted
+ *  (numerically), then H9 and FF. Total, so a list's order never depends on its input order (`Number('H9')` is NaN). */
+export function biscuitSizeRank(z: BiscuitSize): number {
+  return z === '0' ? 0 : z === '10' ? 1 : z === '20' ? 2 : z === 'H9' ? 3 : 4;
+}
+
 /** The sizes Auto may choose from: the standard three, largest first. H9 and FF are chosen by hand only. */
 export const AUTO_BISCUIT_SIZES: readonly BiscuitSize[] = ['20', '10', '0'];
 

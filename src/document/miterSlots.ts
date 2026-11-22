@@ -1,10 +1,10 @@
-import type { AngleCut, Board, CutFrom, Dimension, MiterSlot, Region } from './types';
+import type { AngleCut, BiscuitSize, Board, CutFrom, Dimension, MiterSlot, Region } from './types';
 import { depthAt, endCutOf, keptHalfSpace, miterFields, miterLongSide, type V3 } from './angleCuts';
 import { at, clipSegment, cross, dot, hullOf, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
 import { DIMENSION_ORDER } from './geometry';
 import { HOLE_EPS, PRISM_EPS, type Plane } from './holes';
 import { CURVE_TOLERANCE } from './curves';
-import { BLADE_RADIUS, biscuitArcRadius, isBiscuitSlot } from './biscuitModel';
+import { BLADE_RADIUS, biscuitArcRadius, biscuitSizeRank, isBiscuitSlot } from './biscuitModel';
 
 /**
  * Every field of `MiterSlot` that decides "same slot": all but `id` (splined miters spec §3, invariant 40). A TABLE CHECKED
@@ -70,14 +70,37 @@ export function hasMiterSlots(b: Pick<Board, 'miterSlots'>): boolean {
 
 const endRank = (e: CutFrom): number => (e === 'min' ? 0 : 1);
 
-/** The ONE canonical order (C13): by `end`, min first, then `station` (a through slot first at its end); a stable sort, so ties keep their order. A new array. */
+/** One tiebreak field's order: absent first, a side min first, a size by `biscuitSizeRank`, a number ascending, a string (a material
+ *  id) by code unit. */
+function compareTie(k: keyof typeof MITER_SLOT_FIELDS, x: MiterSlot, y: MiterSlot): number {
+  const a = x[k], b = y[k];
+  if (a === b) return 0;
+  if (a === undefined) return -1;
+  if (b === undefined) return 1;
+  if (k === 'stationFrom' || k === 'insetFrom') return endRank(a as CutFrom) - endRank(b as CutFrom);
+  if (k === 'biscuit') return biscuitSizeRank(a as BiscuitSize) - biscuitSizeRank(b as BiscuitSize);
+  return a < b ? -1 : 1;
+}
+const TIE_KEYS = (Object.keys(MITER_SLOT_FIELDS) as (keyof typeof MITER_SLOT_FIELDS)[]).filter((k) => k !== 'end' && k !== 'station');
+
+/** The ONE canonical order (C13): by `end`, min first, then `station` (a through slot first at its end), then every other field in
+ *  the table's order (code review M3: doubled rows put two slots at one end and station, and `agree` compares by index, so a tie
+ *  kept by input order made the planned order depend on which part was side 0). Total; a stable sort. A new array. */
 function canonical(ss: readonly MiterSlot[]): MiterSlot[] {
   // A through slot sorts first at its end (it is alone there when fault-free): `-Infinity` for its absent station.
   const at = (s: MiterSlot) => (isThroughSlot(s) ? -Infinity : s.station!);
-  return [...ss].sort((x, y) => endRank(x.end) - endRank(y.end) || (at(x) === at(y) ? 0 : at(x) < at(y) ? -1 : 1));
+  return [...ss].sort((x, y) => {
+    const c = endRank(x.end) - endRank(y.end) || (at(x) === at(y) ? 0 : at(x) < at(y) ? -1 : 1);
+    if (c !== 0) return c;
+    for (const k of TIE_KEYS) {
+      const t = compareTie(k, x, y);
+      if (t !== 0) return t;
+    }
+    return 0;
+  });
 }
 
-/** The part with these slots, canonical order (C13: by `end`, min first, then `station`; ties keep their order). An empty list
+/** The part with these slots, canonical order (C13: by `end`, min first, then `station`, then every other field). An empty list
  *  REMOVES the key (never `[]`, never `undefined`). */
 export function withMiterSlots<B extends Pick<Board, 'miterSlots'>>(b: B, ss: readonly MiterSlot[]): B {
   const { miterSlots: _drop, ...rest } = b;

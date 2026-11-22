@@ -511,6 +511,14 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
   if (disagree) return disagree;
   const rename = new Map<string, Map<string, string>>();
   for (const [id, rs] of fresh) rename.set(id, new Map(minted.get(id)!.map((x, i) => [x, rs[i]!.id])));
+  // The written parts carry each group's REWRITTEN rows (the representative's, code review M1), as `finishSlotPlan` builds
+  // its parts after `oneTargetPerGroup`: built before it, two members of one Shape wrote different rows, so the output
+  // assertion threw or the link split. The trial parts above judged the planned rows; a member's rewritten rows are the
+  // representative's, which agree with its own to 1e-9 (`rowsAgree`).
+  for (const [id, added] of fresh) {
+    const b = byId.get(id)!;
+    parts.set(id, { ...b, holes: [...b.holes, ...added] });
+  }
   const planned = new Set(fresh.keys());
   const outside = outsideDefinition(doc, world0, found.map((c) => [boardOf(c.a), boardOf(c.b)] as const), planned, dowelOutsideDefinition);
   if (outside) return outside;

@@ -1,5 +1,6 @@
 import type { BiscuitSlot, Board, CutFrom, Dimension, Region } from './types';
 import { DIMENSION_ORDER, positionAxisOf } from './geometry';
+import { biscuitSizeRank } from './biscuitModel';
 import type { V3 } from './angleCuts';
 import { at, clipSegment, type Hull, type Quad } from './hulls';
 import type { Plane } from './holes';
@@ -67,8 +68,8 @@ const sideRank = (f: CutFrom): number => (f === 'min' ? 0 : 1);
 function compareField(k: keyof typeof BISCUIT_SLOT_FIELDS, x: BiscuitSlot, y: BiscuitSlot): number {
   if (k === 'face' || k === 'along') return dimRank(x[k]) - dimRank(y[k]);
   if (k === 'from' || k === 'alongFrom' || k === 'acrossFrom') return sideRank(x[k]) - sideRank(y[k]);
-  const a = k === 'biscuit' ? Number(x[k]) : x[k];
-  const b = k === 'biscuit' ? Number(y[k]) : y[k];
+  const a = k === 'biscuit' ? biscuitSizeRank(x[k]) : x[k];
+  const b = k === 'biscuit' ? biscuitSizeRank(y[k]) : y[k];
   return a === b ? 0 : a < b ? -1 : 1;
 }
 
