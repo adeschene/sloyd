@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createBoard, createDocument } from './document';
+import { createBoard, createDocument, migrateDocument } from './document';
+import { rail, sleeveParts, stile } from './splineFixtures';
 import { miterCut } from './angleCuts';
-import { worldParts } from './tree';
-import { dowelPlan } from './dowelledMiters';
+import { flatDocument, worldParts } from './tree';
+import { applyDowels, dowelPlan } from './dowelledMiters';
+import { buildCutList } from './cutlist';
 import { splinePlan } from './splines';
 import { keyPlan } from './keyedMiters';
 import { biscuitPlan } from './biscuits';
@@ -63,4 +65,54 @@ describe('the miter planners over linked corners (R5, M1)', () => {
       });
     }
   }
+});
+
+/**
+ * Code review R5 (M2, M4; D8 narrowed, the user's ruling 2026-11-22): two placements of ONE definition, the second turned 180°,
+ * mirrored or both, plan the same stored numbers, so no planner refuses "linked, but their corners would give …". A frame rounds
+ * from the long point (geometry); a case run and a world-referenced thickness from the nearer end or the exact centre.
+ */
+describe('two placements of one definition plan the same numbers (R5: M2, M4)', () => {
+  const frame = (w: number, t: number): Board[] =>
+    [stile('L', 'Left', 0, -1, { width: w, thickness: t }), stile('R', 'Right', 12 - w, 1, { width: w, thickness: t }), rail('T', 'Top', true, { width: w, thickness: t }), rail('B', 'Bottom', false, { width: w, thickness: t })];
+  const METRIC = { display: 'metric-mm', precision: 16 } as const;
+  const CASES: [string, Board[], boolean][] = [
+    ['frame 2.5 x 23/32', frame(2.5, 23 / 32), false], ['frame 2.5 x 0.7', frame(2.5, 0.7), false], ['frame 2.5 x 3/4 mm', frame(2.5, 0.75), true],
+    ['sleeve 4-1/32', sleeveParts().map((b) => ({ ...b, width: 4 + 1 / 32 })), false], ['sleeve 4.1', sleeveParts().map((b) => ({ ...b, width: 4.1 })), false],
+    ['sleeve mm', sleeveParts(), true],
+  ];
+  for (const [name, boards, metric] of CASES) {
+    for (const [how, second] of [['turned', { rotation: 180 }], ['mirrored', { rotation: 0, mirrored: true }], ['turned and mirrored', { rotation: 180, mirrored: true }]] as const) {
+      it(`${name}, ${how}`, () => {
+        const doc = migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('Two'), ...(metric ? { units: METRIC } : {}),
+          definitions: [{ id: 'd', boards, instances: [], hardware: [] }],
+          instances: [{ id: 'i', name: 'A', definition: 'd', position: [3, 0, 2], rotation: 0 }, { id: 'j', name: 'B', definition: 'd', position: [40, 0, 2], ...second }] })));
+        const ids = worldParts(doc).map((b) => b.id);
+        const answers = {
+          dowel: dowelPlan(doc, ids, { count: null, diameter: null, depth: null }),
+          spline: splinePlan(doc, ids, { count: 1, kerf: null, depth: null, stops: [null, null], through: false, material: null }),
+          spline2: splinePlan(doc, ids, { count: 2, kerf: null, depth: null, stops: [null, null], through: false, material: null }),
+          key: keyPlan(doc, ids, { count: null, kerf: null, depth: null, material: null }),
+          biscuit: biscuitPlan(doc, ids, { size: null, count: null }),
+        };
+        for (const [k, a] of Object.entries(answers)) expect(typeof a === 'string' ? a : 'planned', k).not.toMatch(/linked, but their corners/);
+      });
+    }
+  }
+});
+
+/** Inv 40 under D8: a dowel row centred across a 23/32" thickness is written as the exact centre on BOTH sides (`snapFace`), so two
+ *  unlinked copies, one turned 180°, give ONE cut-list row per part (side b's centre carried a few ulps of world round trip). */
+describe('a centred dowel row is written bitwise on both sides (R5, inv 40)', () => {
+  it('two unlinked 23/32" frames, one turned: two cut-list rows (stiles, rails), four of each', () => {
+    const frame = (): Board[] => [stile('L', 'Left', 0, -1, { width: 2.5, thickness: 23 / 32 }), stile('R', 'Right', 9.5, 1, { width: 2.5, thickness: 23 / 32 }),
+      rail('T', 'Top', true, { width: 2.5, thickness: 23 / 32 }), rail('B', 'Bottom', false, { width: 2.5, thickness: 23 / 32 })];
+    const doc = migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('Two'),
+      definitions: [{ id: 'd', boards: frame(), instances: [], hardware: [] }, { id: 'e', boards: frame(), instances: [], hardware: [] }],
+      instances: [{ id: 'i', name: 'A', definition: 'd', position: [3, 0, 2], rotation: 0 }, { id: 'j', name: 'B', definition: 'e', position: [40, 0, 2], rotation: 180 }] })));
+    const p = dowelPlan(doc, worldParts(doc).map((b) => b.id), { count: null, diameter: null, depth: null });
+    if (typeof p === 'string') throw new Error(p);
+    const rows = buildCutList(flatDocument(applyDowels(doc, p))).groups.flatMap((g) => g.rows);
+    expect(rows.map((r) => r.qty)).toEqual([4, 4]);
+  });
 });

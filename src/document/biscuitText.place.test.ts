@@ -48,20 +48,22 @@ const cutLines = (doc: SloydDocument, name: string) =>
   buildCutList(flatDocument(doc)).groups.flatMap((g) => g.rows).find((r) => r.names.includes(name))!.setup.filter((l) => l.includes('biscuit'));
 
 describe('the 2 1/2" frame (frame miters): the centre along the diagonal from the long point', () => {
-  it('the hand-checked numbers: Left 1-13/16" at both ends, Right 1-3/4" (the long point on the other side)', () => {
+  // D8, narrowed (code review M2, the user's ruling 2026-11-22): a frame corner rounds from the LONG POINT whichever part is side
+  // `a`, so the two stiles read alike (Right read 1-3/4" when its stations were rounded in the other part's frame).
+  it('the hand-checked numbers: 1-13/16" at both ends of both stiles', () => {
     const doc = frame();
     expect(rows(part(doc, 'Left'))).toEqual([
       '#20 biscuit slot, its centre 1-13/16" from the long point, in the miter at the length min end',
       '#20 biscuit slot, its centre 1-13/16" from the long point, in the miter at the length max end',
     ]);
     expect(rows(part(doc, 'Right'))).toEqual([
-      '#20 biscuit slot, its centre 1-3/4" from the long point, in the miter at the length min end',
-      '#20 biscuit slot, its centre 1-3/4" from the long point, in the miter at the length max end',
+      '#20 biscuit slot, its centre 1-13/16" from the long point, in the miter at the length min end',
+      '#20 biscuit slot, its centre 1-13/16" from the long point, in the miter at the length max end',
     ]);
-    // The rails: the station differs end to end (0.4494 at one, 0.5 at the other) and so does the long point's side.
+    // The rails too: every end reads alike (they read 1-3/4" at the end where the rail was side `b`).
     expect(rows(part(doc, 'Top'))).toEqual([
       '#20 biscuit slot, its centre 1-13/16" from the long point, in the miter at the length min end',
-      '#20 biscuit slot, its centre 1-3/4" from the long point, in the miter at the length max end',
+      '#20 biscuit slot, its centre 1-13/16" from the long point, in the miter at the length max end',
     ]);
   });
   it('the place\'s numbers: from the long point, exactly the hand-checked distances; centred across (no across setting)', () => {
@@ -112,12 +114,14 @@ describe('the 2 1/2" frame (frame miters): the centre along the diagonal from th
 });
 
 describe('the 3/4" × 12" box (case miters): the width from its side, across the diagonal from the long point', () => {
-  it('the hand-checked rows: 2-1/8", 6", 9-15/16" from the width min side and 11/16" from the long point', () => {
+  // D8, narrowed: a case corner's run has no long point, so each slot's inset is rounded from its NEARER end and the rows are
+  // symmetric about the middle (the third read 9-15/16", rounded from the world-lower end).
+  it('the hand-checked rows: 2-1/8", 6", 9-7/8" from the width min side and 11/16" from the long point', () => {
     const doc = box();
     const at = (end: 'min' | 'max') => [
       `#20 biscuit slot, its centre 2-1/8" from the width min side and 11/16" from the long point, in the miter at the length ${end} end`,
       `#20 biscuit slot, its centre 6" from the width min side and 11/16" from the long point, in the miter at the length ${end} end`,
-      `#20 biscuit slot, its centre 9-15/16" from the width min side and 11/16" from the long point, in the miter at the length ${end} end`,
+      `#20 biscuit slot, its centre 9-7/8" from the width min side and 11/16" from the long point, in the miter at the length ${end} end`,
     ];
     for (const name of ['Front', 'Back', 'Side left', 'Side right']) expect(rows(part(doc, name))).toEqual([...at('min'), ...at('max')]);
   });

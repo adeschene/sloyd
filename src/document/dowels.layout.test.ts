@@ -270,9 +270,11 @@ describe('dowelLayout (spec §7.2, §7.3)', () => {
       expect(all.l.depth).toBe(1);
     });
 
-    it('a case corner whose u runs DOWN its world axis rounds from the lower end, as one whose u runs up', () => {
-      // The sleeve (4.1 deep, so L/4 is off the grid): the top and the left side's u run opposite ways along world Z. From the
-      // lower end (z = 0): L/4 = 1.025 → 16/16, 3L/4 = 3.075 → 49/16 (from the upper end it would be 4.1 − 49/16 = 1.0375).
+    it('a case corner whose u runs DOWN its world axis plans as one whose u runs up: each dowel inset from its NEARER end (D8)', () => {
+      // The sleeve (4.1 deep, so L/4 is off the grid): the top and the left side's u run opposite ways along world Z. A case run
+      // has no long point, so each centre's distance from its NEARER end is rounded (code review D8, narrowed; it used to round
+      // from the lower WORLD end, 1 and 49/16, which a placement turned over planned differently): L/4 = 1.025 → 1 from the
+      // bottom, 4.1 − 3L/4 = 1.025 → 1 from the top, so 3.1 from the bottom.
       const deep = sleeveParts().map((b) => ({ ...b, width: 4.1 }));
       const centres = (order: Board[], a: string) => {
         const { flat, c } = cornerOf(order, ['t', 'l']);
@@ -285,7 +287,7 @@ describe('dowelLayout (spec §7.2, §7.3)', () => {
       };
       const up = centres(deep, 't');
       const down = centres([...deep.filter((b) => b.id === 'l'), ...deep.filter((b) => b.id !== 'l')], 'l');
-      expect(up.map((p) => p[2])).toEqual([expect.closeTo(1, 12), expect.closeTo(49 / 16, 12)]);
+      expect(up.map((p) => p[2])).toEqual([expect.closeTo(1, 12), expect.closeTo(3.1, 12)]);
       down.forEach((p, i) => p.forEach((x, k) => expect(x).toBeCloseTo(up[i]![k]!, 9)));
     });
 
