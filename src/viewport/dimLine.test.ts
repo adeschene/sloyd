@@ -1,3 +1,4 @@
+import type { InterleavedBufferAttribute } from 'three';
 import { LineGeometry } from 'three-stdlib';
 import { writeLinePoints } from './DimLine';
 
@@ -11,10 +12,11 @@ describe('writeLinePoints', () => {
   it('rewrites the same buffer in place, flagged for upload, with the bounds recomputed', () => {
     const g = new LineGeometry();
     g.setPositions([0, 0, 0, 1, 0, 0]);
-    const buffer = g.attributes.instanceStart.data;
+    const start = () => g.attributes.instanceStart as InterleavedBufferAttribute;
+    const buffer = start().data;
     const version = buffer.version;
     expect(writeLinePoints(g, [[2, 3, 4], [5, 6, 7]])).toBe(true);
-    expect(g.attributes.instanceStart.data).toBe(buffer);
+    expect(start().data).toBe(buffer);
     expect(Array.from(buffer.array as Float32Array)).toEqual([2, 3, 4, 5, 6, 7]);
     expect(buffer.version).toBeGreaterThan(version);
     expect(g.boundingBox!.min.toArray()).toEqual([2, 3, 4]);
