@@ -17,6 +17,9 @@ was wrapped around the context.
 | 8 | V6: drag with Live sizes on, shader programs created/deleted | BEFORE the fix: 40 created + 40 deleted over a 40-step drag; 0 with Live sizes off. AFTER (`DimLine`): 0/0 over 40-, 30-, 30- and 30-step drags; 0 with two placed dimensions on the dragged part. Live sizes, placed dimensions, ticks and the dashed leg drawn as before (by eye in a zoom) |
 | 9 | Regressions: Tape anchor on a corner, X locked, `5` typed (focus moves to the readout), Enter | PASS: guide placed exactly 5" along X |
 | 10 | Regression: a click INTO the tape readout | PASS: it keeps focus and its typed text |
+| 11 | Group path (two parts, one off the grid: (0, 0.03, 0.27) and (0, 3.5, 8)), the X handle dragged (a real drag) | PASS: both +8.25 on X by ONE delta; y 0.03 / z 0.27 exact (moveGroupTo used to round them to 0 and 1/4"); the gap unchanged; 1 undo entry |
+| 12 | Group path: a still click on the group's handle (a counted press) | PASS: no write, no undo entry |
+| 13 | Group path, an assembly (holding one part at (8.25, 0.03, 0.27)), the Z handle dragged | PASS: x and y exact; z moved, the group's min corner on the grid (7-7/16"); 1 undo entry |
 
 Not reachable: V4's other route (a projection toggle mid-drag) has no keyboard shortcut; the dispose path's orbit
 re-enable is exercised by an unmount mid-drag only.

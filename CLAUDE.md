@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 ## Status
 
 - **Production: `a7ca99a4`, bundle `index-6JfBE-iv.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (persistence failure paths, code review R1, fu 871, merge `5433d84c`, and its copy review, deployed 2026-11-22; detail: `docs/rounds.md`).
-- **Rollback:** to `5433d84c` (`index-COBHZhDK.js`), `622d94c1` (`index-DpPY3v-B.js`), `91ba6f74`, `eb78d1f9` or `366547dd` is free (no schema change) — but a build before `5433d84c` rewrites every project it OPENS at its schema (review L3); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first. Before `5433d84c` (2026-11-22), **opening** a project also saved it (review L3), so "saved at 44" includes every project opened on a 44 build before then.
+- **Rollback:** to `5433d84c` (`index-COBHZhDK.js`), `622d94c1` (`index-DpPY3v-B.js`), `91ba6f74`, `eb78d1f9` or `366547dd` is free (no schema change) — but a build before `5433d84c` re-saves every project it opens (L3: `docs/rounds.md`); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-22):** code review R2 (fu 872) built on branch `gesture-r2`, NOT merged; browser check 10/10 PASS; owed: the merge and the deploy. Then review row R3 (`docs/code-review-2026-11-22.md` §5), the Plans session (fu 654), tenons by eye, the feature-sized list (ask first).
+- **NEXT (2026-11-22):** code review R2 (fu 872) built on `gesture-r2`, NOT merged; browser check 13/13; owed: merge, deploy. Then R3 (`docs/code-review-2026-11-22.md` §5). Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -256,10 +256,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     must not disagree.
 29. **`autoSave(id, doc)` takes the id as an argument, never adapter state.** The
     `activeId` dep entry is load-bearing (the edit-wins restore path, which makes a NEW project); do not remove it.
-    **A load is not a save:** autosave arms only when the screen differs from `committed` (last loaded or last
-    WRITTEN); a failed write is kept, retried, and blocks Open/New/Import/Duplicate (not Delete), tracked as
-    `writeFailed`, never read off `available`; `pagehide`/hidden flush synchronously; another tab's write stops
-    this tab saving (`watchProject`). Full text: `docs/invariants.md`.
+    **A load is not a save** (`committed`); a failed write is kept and blocks a switch (`writeFailed`); the rest: the full text.
     Every switch FLUSHES the pending write first. The pending record is `{ write, timer }`
     with `write` a thunk capturing the matched pair. **PROHIBITION: do not split it into
     refs, read `activeId` back in the flush, or put the id or doc back on the record.**

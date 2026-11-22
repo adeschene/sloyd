@@ -10818,11 +10818,11 @@ V4: `setTool` refused mid-gesture; a controls instance dropped mid-drag gives or
 disposed (deferred: StrictMode's simulated remount keeps the live one). V6: `DimLine` replaces drei's `<Line>` for the dimension
 lines, writing points in place. S8: `removeGuides`, `removeDimension` refused mid-gesture. `setDocumentName` to the same name
 writes nothing. MoveTool and TapeTool were read for V1's class: both only record coordinates on pointerdown and act on pointerup,
-after React has re-rendered, so nothing stale. Tests: 7 store/helper mutations red; `writeLinePoints` tested; browser check 10/10
+after React has re-rendered, so nothing stale. Tests: 7 store/helper mutations red; `writeLinePoints` tested; browser check 13/13, the group and assembly paths included
 (`docs/browser-verification-gesture-r2.md`), V3 and V6 measured with A/B. Residue: (a) record-only: a project name typed but not
 blurred is lost on `pagehide`, as every draft field (it used to write per keystroke). (b) Lead, unmeasured: TapeTool's rubber-band
 line and GuideLines still use drei's `<Line>`; the tape line rebuilds on each hover change (not each pointer move); measure before
 moving it to `DimLine`. (c) record-only: `three-stdlib` is imported directly (now also by `DimLine.tsx`) without being a listed
 dependency (review §4.1; the cleanup round pins it). (d) A still click on a gizmo handle DESELECTS the part (the click falls
 through to `onPointerMissed`); seen in the browser check, not checked whether it predates this round; ask first.
-**Status:** open (built on branch `gesture-r2`, NOT merged; browser check 10/10 PASS; owed: the merge and the deploy, the user's call; (a)–(d) stay open).
+**Status:** open (built on branch `gesture-r2`, NOT merged; browser check 13/13 PASS; owed: the merge and the deploy, the user's call; (a)–(d) stay open).
