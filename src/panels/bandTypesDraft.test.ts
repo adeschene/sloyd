@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandRowRefusal, initialBandRows, newBandRow, planBandTypes } from './bandTypesDraft';
+import { bandFieldValid, bandRowRefusal, initialBandRows, newBandRow, planBandTypes } from './bandTypesDraft';
 import { BUILT_IN_BAND } from '../document/banding';
 import { createBoard } from '../document/document';
 import type { BandType } from '../document/types';
@@ -63,5 +63,15 @@ describe('a name clash refuses only a TYPED name (task 9 review)', () => {
     expect(planBandTypes(rows, types, ctx)).toBeNull();
     expect(bandRowRefusal({ ...rows[1]!, draft: { ...rows[1]!.draft, name: 'TAPE ' } }, rows, ctx)).toBeNull(); // the same name, re-cased
     expect(bandRowRefusal({ ...rows[0]!, draft: { ...rows[0]!.draft, name: 'tape' } }, rows, ctx)).toBe('Another band type is called "Tape".');
+  });
+});
+
+// Code review R4: 400 digits read as Infinity; a price must be a finite number of dollars.
+describe('a tape price too long to be a number is refused (R4)', () => {
+  it('tape', () => {
+    const tape = newBandRow('tape', initialBandRows(original));
+    const row = { ...tape, draft: { ...tape.draft, price: '9'.repeat(400) } };
+    expect(bandFieldValid(row, 'price')).toBe(false);
+    expect(bandRowRefusal(row, [row], ctx)).toBe('Price must be dollars or empty.');
   });
 });

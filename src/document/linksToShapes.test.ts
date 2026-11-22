@@ -104,7 +104,8 @@ describe('v10 -> v11: links become shapes', () => {
     expect(doc.shapes).toHaveLength(1);
     const s = doc.shapes[0]!;
     expect([s.id, s.length, s.material, s.posture, s.grain]).toEqual(['s1', 5, 'pine', 'flat', 'thickness']);
-    expect(s.cuts).toEqual([{ id: 'k', face: 'thickness', from: 'max', across: 'length', offset: 0.2, width: 0.8, depth: 0.25, stopMin: 0, stopMax: 0 }]);
+    // The cut's width over the end is kept as stored (R4 (C): a cut past the part is never clamped on load).
+    expect(s.cuts).toEqual([{ id: 'k', face: 'thickness', from: 'max', across: 'length', offset: 0.2, width: 9, depth: 0.25, stopMin: 0, stopMax: 0 }]);
     expect(doc.boards).toEqual([
       { id: 'a', name: 'A', position: [0, 0, 0], rotation: 0, shape: 's1' },
       { id: 'b', name: 'B', position: [3, 0, 0], rotation: 270, shape: 's1' },

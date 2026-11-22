@@ -25,7 +25,7 @@ import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
 import { PROFILE_KINDS, profileOf, profileAsymmetric, canonicalRun } from './profiles';
 import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, halfCircleSlack, segmentsCross, twiceArea } from './curves';
-import { clamp, mirrorCutAlong } from './mirrorCut';
+import { mirrorCutAlong } from './mirrorCut';
 import { dropUnresolved, repairTree } from './treeRepair';
 import { positionAxisOf, horizontalOf } from './geometry';
 import { seamFree, withinBound } from './lean';
@@ -429,6 +429,20 @@ function takeId(raw: unknown, seen: Set<string>): string {
 }
 
 /**
+ * The id of an entry other entries REFERENCE by id (band types by `Band.type`, hardware types by `HardwareUse.type`): `takeId`
+ * but for `/`. A `/` separates OCCURRENCE paths, and a type id never stands in one, so re-minting it only left every use of the
+ * type dangling (code review L8). A duplicate is still re-minted (the first keeps the id, so every use means the first, and the
+ * later type keeps its name and price under a new id: the banding and hardware specs' §2.3), and a missing id is minted.
+ */
+function takeRefId(raw: unknown, seen: Set<string>): string {
+  if (typeof raw === 'string' && raw && !seen.has(raw)) {
+    seen.add(raw);
+    return raw;
+  }
+  return takeId(raw, seen);
+}
+
+/**
  * A board with defaults filled in. Deliberately unaware of the document, so
  * it cannot deduplicate its own name — the caller must pass a name through
  * uniqueName (see store.addBoard / store.duplicateBoard) or accept that the
@@ -498,22 +512,18 @@ const VALID_DIMENSIONS: Dimension[] = ['length', 'width', 'thickness'];
 const VALID_FROMS: CutFrom[] = ['min', 'max'];
 
 /**
- * Cuts that fit the board, with unique ids.
+ * The well-formed rectangular cuts, with unique ids.
  *
- * Clamps rather than rejects, because a saved document must always open and a
- * board whose length was later shrunk below an existing cut is a real case,
- * not a corrupt file. The panel is the half that refuses bad entry (see
- * Properties.tsx); this half brings an existing cut back inside the board.
+ * A cut a shrink has left past the board (an offset past its end, a width over it, a depth deeper than the face, stops that
+ * now cross or outrun the across dimension) is KEPT exactly as stored, as every other feature's later fault is (code review
+ * R4 (C), the user's ruling 2026-11-22; fu 178: shrinking a part and growing it back is ordinary sizing, and dropping the cut
+ * would lose the joint). `cutRemovesNothing` is how every reader treats one. This loader used to clamp them, so a reload
+ * deleted or narrowed what the session still had.
  *
- * The clamp ORDER is load-bearing: offset into [0, dim] first, then width into
- * [0, dim - offset]. The other order gives different results for a cut that
- * starts past the end.
- *
- * Three things are dropped rather than clamped: a cut with nothing left after
- * clamping, a cut whose `across` is its own `face` (unrepresentable through
- * the panel, reachable in a hand-edited file), and a cut that would remove ALL
- * the stock — there is no nearest legal cut for that one, and a board coming
- * back whole is unmistakable where a board coming back invisible is not.
+ * Dropped: a malformed cut (an unknown dimension or side, a non-finite offset, width or depth), a width or depth that is not
+ * positive, a cut whose `across` is its own `face` (unrepresentable through the panel), and a cut that would remove ALL the
+ * stock, judged on its box clipped to the board — there is no nearest legal cut for that one, and a board coming back whole
+ * is unmistakable where a board coming back invisible is not. A negative offset reads as 0 (the panel's own minimum).
  */
 function validateCuts(raw: unknown, board: Pick<Board, Dimension>): Cut[] {
   if (!Array.isArray(raw)) return [];
@@ -536,9 +546,9 @@ function validateCuts(raw: unknown, board: Pick<Board, Dimension>): Cut[] {
     const posDim = board[positionAxisOf(face, across)];
     const faceDim = board[face];
 
-    const offset = clamp(c.offset as number, 0, posDim);
-    const width = clamp(c.width as number, 0, posDim - offset);
-    const depth = clamp(c.depth as number, 0, faceDim);
+    const offset = Math.max(0, c.offset as number);
+    const width = c.width as number;
+    const depth = c.depth as number;
     if (width <= 0 || depth <= 0) continue;
 
     // Defaulted, not refused, like stock.kerf: a missing or bogus stop is "no
@@ -546,16 +556,16 @@ function validateCuts(raw: unknown, board: Pick<Board, Dimension>): Cut[] {
     // is dropped like a zero-width cut — never clamped toward each other,
     // because no nearest legal value keeps both numbers and guessing which stop
     // to shorten moves the mortise.
-    const acrossDim = board[across];
+    // A stop pair that now leaves no length is KEPT, as an offset past the end is: the cut removes nothing until the part
+    // grows back (R4 (C)).
     const stopOf = (v: unknown) =>
-      typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(v, acrossDim) : 0;
+      typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
     const stopMin = stopOf(c.stopMin);
     const stopMax = stopOf(c.stopMax);
-    if (stopMin + stopMax >= acrossDim) continue;
 
-    // The cut's box is the whole board: full depth, the full position axis,
-    // and — only when neither end is stopped — the full across axis.
-    if (depth === faceDim && offset === 0 && width === posDim &&
+    // The cut's box, clipped to the board, is the whole board: full depth, the full position axis, and — only when neither
+    // end is stopped — the full across axis.
+    if (depth >= faceDim && offset === 0 && width >= posDim &&
         stopMin === 0 && stopMax === 0) continue;
 
     // Scoped to THIS board's `seen`, not the document's: `Properties.tsx` keys
@@ -1060,7 +1070,9 @@ function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dim
     const p = item as Record<string, unknown>;
     // Refusals are decided before anything else: a newer build's profile must never be dropped quietly.
     if (typeof p.kind === 'string' && !PROFILE_KINDS.includes(p.kind as ProfileKind)) refuseProfile(`kind "${p.kind}"`);
-    const r = p.run as Record<string, unknown> | null;
+    // An ARRAY is no run any build writes: malformed, so the profile drops below (L8: it used to refuse the project, its
+    // index read as an unknown key).
+    const r = Array.isArray(p.run) ? null : p.run as Record<string, unknown> | null;
     if (typeof r === 'object' && r !== null) {
       for (const k of Object.keys(r)) if (k !== 'loop' && k !== 'start' && k !== 'end') refuseProfile(`run "${k}"`);
       // b1: exactly `{ loop: true }` is All round; `loop` with any other value, or beside an end, is a later build's form.
@@ -1111,7 +1123,7 @@ function refuseBand(why: string): never {
  * non-string or empty name; a non-finite or negative thickness or allowance; a solid thickness of 0 (Amended (planning)
  * P2); a tape width <= 0; a price that is neither null nor a finite number >= 0. A solid type whose material is not a
  * known SOLID material reads pine (inv 49's fallback). REFUSED (the document): an unknown kind string. Ids per document
- * (inv 33, first wins); names deduped (`dedupeNames`). The built-in is re-added FIRST when absent.
+ * (inv 33, first wins; a `/` is kept, `takeRefId`, since uses reference the id); names deduped (`dedupeNames`). The built-in is re-added FIRST when absent.
  */
 function validateBandTypes(raw: unknown, known: ReadonlySet<string>): BandType[] {
   const out: BandType[] = [];
@@ -1129,11 +1141,11 @@ function validateBandTypes(raw: unknown, known: ReadonlySet<string>): BandType[]
       // An ABSENT price reads as unpriced (final review 4); a present one must be null or >= 0, else the type is dropped.
       const price = t.pricePerFoot === undefined ? null : t.pricePerFoot;
       if (price !== null && !nonNeg(price)) continue;
-      out.push({ ...base, id: takeId(t.id, seen), kind: 'tape', tapeWidth: t.tapeWidth, pricePerFoot: price });
+      out.push({ ...base, id: takeRefId(t.id, seen), kind: 'tape', tapeWidth: t.tapeWidth, pricePerFoot: price });
     } else if (t.kind === 'solid') {
       if (t.thickness === 0 || !nonNeg(t.widthAllowance)) continue;
       const material = typeof t.material === 'string' && known.has(t.material) && !isSheetGood(t.material) ? t.material : DEFAULT_MATERIAL;
-      out.push({ ...base, id: takeId(t.id, seen), kind: 'solid', material, widthAllowance: t.widthAllowance });
+      out.push({ ...base, id: takeRefId(t.id, seen), kind: 'solid', material, widthAllowance: t.widthAllowance });
     }
   }
   const named = dedupeNames(out);
@@ -1143,7 +1155,7 @@ function validateBandTypes(raw: unknown, known: ReadonlySet<string>): BandType[]
 /**
  * Hardware types (hardware spec §2.1, §2.3), validated before every holder. Dropped, never clamped: a non-string or empty
  * name; a pack size that is not an integer in [1, PACK_SIZE_MAX]; a price that is neither absent/null nor a finite number
- * >= 0. Ids per document (inv 33, first wins); names deduped (`dedupeNames`).
+ * >= 0. Ids per document (inv 33, first wins; a `/` is kept, `takeRefId`, since uses reference the id); names deduped (`dedupeNames`).
  */
 function validateHardwareTypes(raw: unknown): HardwareType[] {
   const out: HardwareType[] = [];
@@ -1159,7 +1171,7 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
     // Schema 42: the biscuit marker is one of the three sizes, once per size (the FIRST type keeps it; a later one is kept without it).
     const marker = typeof t.biscuit === 'string' && BISCUIT_SIZES.includes(t.biscuit as BiscuitSize) && !marked.has(t.biscuit) ? (t.biscuit as BiscuitSize) : undefined;
     if (marker !== undefined) marked.add(marker);
-    out.push({ id: takeId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}) });
+    out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}) });
   }
   return dedupeNames(out);
 }

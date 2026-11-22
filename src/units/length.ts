@@ -20,11 +20,18 @@ const DECIMAL_RE = /^(?:\d+\.?\d*|\.\d+)$/;
  * Accepts: 3/4 · 0.75 · 1-1/2 · 1 1/2 · 1 1/2" · 2'6" · 18mm
  * Negatives are allowed — positions may be negative. Callers that need a
  * positive dimension must check the sign themselves.
- * Returns null for anything it cannot parse. Never throws, never guesses.
+ * Returns null for anything it cannot parse, and for text whose number is not finite. Never throws, never guesses.
  * The grammar is the same in both modes except a bare number's unit: inches
  * when `units` is imperial, millimetres in a metric project.
  */
 export function parseLength(input: string, units: Units): number | null {
+  const v = parseRaw(input, units);
+  // A number too long for a double reads as Infinity: not a length (code review R4). It reached the store from any
+  // length field, and the loader then refused the whole project.
+  return v === null || Number.isFinite(v) ? v : null;
+}
+
+function parseRaw(input: string, units: Units): number | null {
   if (typeof input !== 'string') return null;
   let rest = input.trim().toLowerCase();
   if (!rest) return null;

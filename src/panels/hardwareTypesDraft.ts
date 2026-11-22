@@ -42,7 +42,8 @@ function packOf(text: string): number | undefined {
 function priceOf(text: string): number | null | undefined {
   const s = text.trim();
   if (s === '') return null;
-  return PRICE_RE.test(s) ? Number(s) : undefined;
+  // Finite too (code review R4): 400 digits match the pattern and read as Infinity.
+  return PRICE_RE.test(s) && Number.isFinite(Number(s)) ? Number(s) : undefined;
 }
 
 /** The type a row's draft describes, or null while any field is refused. */

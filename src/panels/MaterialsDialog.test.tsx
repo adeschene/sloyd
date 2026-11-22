@@ -35,7 +35,8 @@ describe('MaterialsDialog — prices', () => {
 
   it('refuses invalid input rather than clamping: Save is disabled while any field is bad', () => {
     setup();
-    for (const v of ['-1', 'abc']) {
+    // 400 digits read as Infinity (code review R4): not a price.
+    for (const v of ['-1', 'abc', '9'.repeat(400)]) {
       fireEvent.change(field('Oak: price per board foot'), { target: { value: v } });
       expect(saveBtn()).toBeDisabled();
       expect(field('Oak: price per board foot')).toHaveAttribute('aria-invalid', 'true');

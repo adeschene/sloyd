@@ -29,6 +29,7 @@ import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText
 import { displayNames } from '../document/tree';
 import { copyAngleCut, sameAngleCut } from '../document/angleCuts';
 import { CUT_GEOMETRY_KEYS } from '../document/cuts';
+import { allFinite } from '../document/finite';
 import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
@@ -1194,6 +1195,12 @@ export const useStore = create<StoreState>((set, get) => {
     // of `past` is untouched, so a hide run in progress carries on (applyHidden).
     if (next === doc) {
       if (selection) set(selectionPatch(selection(next)));
+      return;
+    }
+    // A non-finite number is refused whole, nothing written (code review R4): JSON stores it as `null` and the loader
+    // then refuses the project. Typed text cannot produce one (parseLength); this catches a computed one.
+    if (!allFinite(next)) {
+      console.error('Sloyd: an edit produced a number that is not finite; it was not applied.');
       return;
     }
 
@@ -3678,13 +3685,15 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => {
         // Each selected shaped part becomes a plain part carrying a copy of
         // its shape's fields, cut ids kept; a shape left with one user
-        // dissolves the same way (components spec §3.2). Nothing moves.
+        // dissolves the same way (components spec §3.2). Nothing moves. A shape left with NO user (every user unlinked at
+        // once) is pruned, as every other caller of dissolveShapes does: dissolveShapes prunes only when it dissolves
+        // one, and a zero-user Shape would keep its custom material in the project until the loader drops both (S2).
         let out = doc;
         for (const occ of drop) {
           const p = resolvedPartAt(out, occ);
           if (p) out = setStored(out, occ, plainOf(p));
         }
-        return dissolveShapes(out);
+        return pruneShapes(dissolveShapes(out));
       });
     },
 

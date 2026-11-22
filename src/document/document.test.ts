@@ -562,16 +562,15 @@ describe('cut validation', () => {
 
   // Clamp order is stated in the spec because the two orders disagree:
   // offset first into [0, dim], then width into [0, dim - offset].
-  it('clamps offset, then width, in that order', () => {
-    // Position axis is length (24). offset 30 clamps to 24, leaving no room,
-    // so width clamps to 0 and the cut is dropped.
-    expect(load([dado({ offset: 30, width: 4 })])).toEqual([]);
-    // offset 22 clamps to itself; width 4 clamps to 2.
-    expect(load([dado({ offset: 22, width: 4 })])[0]).toMatchObject({ offset: 22, width: 2 });
+  // Code review R4 (C), the user's ruling 2026-11-22: a cut past the board is KEPT as stored, never clamped (it used to be).
+  it('keeps an offset past the end, and a width over it, as stored', () => {
+    // Position axis is length (24).
+    expect(load([dado({ offset: 30, width: 4 })])[0]).toMatchObject({ offset: 30, width: 4 });
+    expect(load([dado({ offset: 22, width: 4 })])[0]).toMatchObject({ offset: 22, width: 4 });
   });
 
-  it('clamps depth to the face dimension', () => {
-    expect(load([dado({ depth: 3 })])[0].depth).toBe(0.75);
+  it('keeps a depth deeper than the face, as stored', () => {
+    expect(load([dado({ depth: 3 })])[0].depth).toBe(3);
   });
 
   it('drops a cut with a non-positive width or depth', () => {
@@ -935,12 +934,13 @@ describe('stopped cuts (v7)', () => {
     expect(loaded({ stopMin: 1, stopMax: 2 })[0]).toMatchObject({ stopMin: 1, stopMax: 2 });
   });
 
-  it('drops a cut whose stops pass each other', () => {
-    expect(loaded({ stopMin: 4, stopMax: 3 })).toEqual([]);
+  // R4 (C): a stop pair that leaves no length removes nothing and is KEPT, as an offset past the end is (fu 178's readers).
+  it('keeps a cut whose stops pass each other', () => {
+    expect(loaded({ stopMin: 4, stopMax: 3 })).toHaveLength(1);
   });
 
-  it('drops a cut whose stops exactly use up the across dimension', () => {
-    expect(loaded({ stopMin: 4, stopMax: 2 })).toEqual([]);
+  it('keeps a cut whose stops exactly use up the across dimension', () => {
+    expect(loaded({ stopMin: 4, stopMax: 2 })).toHaveLength(1);
   });
 
   it('keeps a full-depth, full-width cut that stops short — a slot leaving a bridge', () => {

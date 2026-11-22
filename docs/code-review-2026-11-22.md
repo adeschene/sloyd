@@ -10,6 +10,7 @@ repo was changed by this review except this file. Line numbers below are at `38c
 | R1 | DEPLOYED 2026-11-22 (`5433d84c`, copy `a7ca99a4`) | L1, L2, L3, L5, L6, X1, X2 (D1, D2 built) | fu 871, `docs/browser-verification-persistence-r1.md` |
 | R2 | DEPLOYED 2026-11-22 (`f54b5d80`) | V1, V2, V3, V4, V5, V6, S5, S8 (D4, D5 built; invs 3, 25, 42) | fu 872, `docs/browser-verification-gesture-r2.md` |
 | R3 | DEPLOYED 2026-11-22 (`916b131c`) | S1, S4, S6 | fu 873, `docs/browser-verification-noop-r3.md` |
+| R4 | built 2026-11-22 (branch `store-loader-r4`), browser 8/8 PASS | S2, L8 (settled), L9, L10 found and fixed; S9 recorded; M8 handed to R5 | fu 874, `docs/browser-verification-store-loader-r4.md` |
 
 Every other finding is still a report. Findings fixed out of their row: none. Section 4.4's `CLAUDE.md` rollback-line item
 is closed (R1). Items this file names that have moved: `CLAUDE.md`'s inv 29 condensed text now points to the full text;
@@ -109,6 +110,8 @@ IDs are stable for reference. Line numbers are at `38c161df`.
 | **X2** | `storage/browser.ts` | No `storage` event listener: two tabs on one project are last-writer-wins on the whole document. The index is safe (re-read before every write, fu 160). | R |
 | L7 | `document.ts:1693-1696`, `units/length.ts:116` | `units.precision` accepts any positive finite number; the formatter is right only for powers of two. `3` prints 3/4" as `2/3"`, `0.001` prints every length as `0"` and merges cut-list rows. Hand-edited or imported file only. | E |
 | L8 | `document.ts`, sibling validators | Deviations between validators that should agree: `takeId` re-mints band-type and hardware-type ids although `Band.type` and `HardwareUse.type` reference them (a type id containing `/` loses every use; contradicts inv 33); a tilt past 45° drops a hole row but is kept on a mortise, even at 1e300; `headProblem`'s semantic faults drop a well-formed row (against "faulted but well-formed is KEPT"); a bore diameter of 1e300 is kept while a head of 10001 drops; a stray `material` drops a face slot whole but only the field on a miter slot; a round tenon, a rect tenon and a dovetail on one end all load; a profile whose `run` is an array refuses the whole document as "saved by a newer version". | E |
+| **L9** | `units/length.ts` `parseLength`; three price parsers; `store.ts` `edit()` | Found in R4. Text too long for a double (400 typed or pasted digits) parsed to `Infinity` and reached the store from every length field (Length, Width, Position, a cut, a hole) and every price field; the next load REFUSED the whole project ("invalid length — must be a positive number"). The store accepted `NaN`/`±Infinity` from every raw-number action. **Fixed in R4** (fu 874): non-finite text is unparseable, and `edit()` refuses a document holding a non-finite number. | E |
+| L10 | `document.ts` `validateCuts` | Found in R4. A rectangular cut a shrink left past the part was kept in the session but CLAMPED on load: a reload deleted a cut wholly past the end or narrowed one straddling it, so growing the part back no longer restored the joint (fu 178's ruling). The only feature that clamped; the fuzz found no other. **Fixed in R4** to the user's ruling (kept as stored). | E |
 
 Sound under test: `migrateDocument` threw nothing but `DocumentError` across 9,000 fuzzed
 documents, emitted no non-finite number, is idempotent, and is not polluted by `__proto__` keys or
@@ -144,6 +147,7 @@ app-registered listener is removed; pure-helper boundary arithmetic is guarded.
 | S6 | `store.ts:2079-2085` | `applyMaterials`' assign path does not filter unused upserts; the plain path does. No UI route today. | E, latent |
 | S7 | `store.ts:396, 754-865` | Sibling actions disagree on what they return. Six return `null` for both success and a silent no-op, so four panels run the planner a second time to tell them apart. `boreLegSockets` returns refusal and success note as the same string, and `Holes.tsx:403` shows both as an error. | R |
 | S8 | `store.ts`, many | The mid-gesture gate is on newer actions only (`addDimension` gated, `removeDimension` not; `deleteBoards` gated, `removeGuides` not). No reach today. | R |
+| S9 | `store.ts` `addProfiles`, `applyMaterials`, `setUnitsDisplay` | Found in R4, latent (the UI never sends these): the store stores a thumbnail profile with `depth >= size`, a custom material whose id does not match `CUSTOM_MATERIAL_ID`, and any string as a units display; the loader drops or refuses each. The panels guard all three. If closed, reuse the loader's own row predicate (one home). | E, latent |
 
 Sound under fuzz: `edit`, `applyHidden` and its run entry, `restore`, group/ungroup re-keying,
 held-point judging, selection.
@@ -179,6 +183,7 @@ spender, is the only dialog with no estimate.
 | M5 | `miterSlots.ts:402-411`, `biscuitSlots.ts:219-222` | `slotPlanes`' biscuit branch is unreachable in production and `faceSlotPlanes` has no production caller; their comments, and `CLAUDE.md` inv 68 ("through `slotHull`/`slotPlanes`"), describe readers that no longer exist. | R |
 | M6 | `biscuitSlots.ts:66-72` | The size comparator uses `Number(x.biscuit)`, which is `NaN` for `H9` and `FF`: it returns 1 both ways, so the "ONE canonical order" depends on input order for slots tied on everything else. | R, confirmed in node |
 | M7 | the five panels | Count bounds are hard-coded in every panel (`1..8`, `2..8`, `1..24`) while the planners' limits are private constants. A blank Count means "1" in Spline and "computed" in the other four, under the same `Auto` placeholder. | R |
+| **M8** | `document/biscuits.ts` `buttBiscuitPlan`, reached by Biscuit again (butt) | Found in R4, **for R5**. The planner's output assertion THROWS out of the click handler ("… are not a biscuit joint"), as M1 does, when a duplicated apron sits where the original was and both share one leg's face slot. Repro document: `tmp/code-review-2026-11-22-R4-biscuit-again-throw.json` (`biscuitButtsAgain(all ids, { size: null, count: null })`). | E |
 
 Sound: the three fault deciders reported no false "clean" across 20,098 clean verdicts checked
 against sampled true volume. The duplicated private helpers agree, and no caller depends on `-0`.
@@ -333,7 +338,7 @@ From `knip` (default and production mode), each surprising name checked against 
 ## 5. Plan: targeted reviews
 
 Ordered by what they protect. Each is sized for one session. "Browser" means the user's Chrome over
-the tunnel to the dev server, per the deployment rule. R1 is deployed (fu 871); R2 is deployed (fu 872); R3 is deployed (fu 873); none of the others is started.
+the tunnel to the dev server, per the deployment rule. R1 is deployed (fu 871); R2 is deployed (fu 872); R3 is deployed (fu 873); R4 is built (fu 874); none of the others is started.
 
 | # | Review | Scope | Why here | Method |
 |---|---|---|---|---|

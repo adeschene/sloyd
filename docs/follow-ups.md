@@ -10845,3 +10845,37 @@ no store action reaches either with nothing changed (Grow for a tenon is guarded
 the planners write planned parts only, Generate/Refine/Repair make a new project), so that is recorded, not changed. Browser
 check: `docs/browser-verification-noop-r3.md` (old code A/B: every case wrote; fixed: none).
 **Status:** closed. MERGED `916b131c` and DEPLOYED 2026-11-22 as `index--yQ39Bo3.js`; browser check PASS.
+**874. Store against loader (code review 2026-11-22, R4: S2, L8, L9, L10; S9 recorded; M8 to R5).** Built 2026-11-22 on branch
+`store-loader-r4`, no schema change. Method: the review's store fuzz extended with 35 feature actions over 14 real fixtures
+(stools, tables, carcasses, frames, a drawer, a bookcase), most seeds opened by one of their fixture's planners at known-good
+settings (written: spline, butt biscuits, dovetail, key, leg sockets, stretcher, dowel, biscuit again, both aprons; NOT exercised,
+whatever the fuzz tried: cam joint, box joint, biscuit the miters at the opening, `mortiseToFit` (1 write), `fitApron`, `fitStretcher` —
+left to R5, R10 and R11); after every step: reload is identity, undo then redo is identity, no empty undo entry, every number finite, nothing throws
+(280 seeds × 80 steps; the fuzz is kept, renamed so vitest skips it, at `tmp/code-review-r4-fuzz/`). Then non-finite input fed to
+every raw-number action. **S2:** `unlinkBoards` prunes a Shape left with no user. **L9 (new):** 400 typed or pasted digits parsed to
+`Infinity` and reached the store from any length or price field; the next load refused the project. `parseLength` reads non-finite
+text as unparseable, so do the three price parsers, and `edit()` refuses a document holding a non-finite number (`document/finite.ts`
+`allFinite`, 0.33 ms at 700 parts). **L10 (new), the user's ruling 2026-11-22:** a rectangular cut a shrink left past the part is KEPT
+on load as stored (it was clamped: a reload deleted or narrowed it); the removes-all-stock drop stays, on the clipped box.
+**L8, settled by the written rules:** (1) a band or hardware type id holding `/` is kept (`takeRefId`; inv 33 amended), a duplicate
+type id still re-minted (the banding and hardware specs §2.3); (2) a mortise tilt past 45° stays KEPT (its validator's written rule;
+holes chose drop in their own spec) — its 1e300 is a magnitude cap, D3/R7; (3) an illegal head drops the row (the counterbores spec), and
+the store refuses every edit that would make one, so they agree; (4) a bore of 1e300 kept vs a head of 10001 dropped: magnitude caps,
+D3/R7; (5) a stray `material` drops a face slot but only the field on a miter slot: both are approved spec rules and no store path
+writes either, no change; (6) a round tenon, a rect tenon and a dovetail on one end load: the store refuses the second, and the rect
+tenon reports `end` and builds nothing (faulted kept); recorded: a round tenon does not fault on a rect tenon beside it, so it is the
+one that builds; (7) a profile `run` that is an array drops the profile (it refused the project). Found and recorded: **S9** (latent store
+inputs the UI never sends) and **M8** (Biscuit again on butt joints throws out of the click handler; for R5). Tests:
+`store.loader.test.ts`, `loaderRules.test.ts`, `finite.test.ts`, the parse and price tests; every one red before its fix; five
+existing tests that pinned the old clamp rewritten to the ruling (four in `document.test.ts`, one in `linksToShapes.test.ts`); the
+`/` fix was narrowed to keep the specs' duplicate re-mint, so those tests stand unchanged. Stale statements fixed with L10: the
+Properties note under a cut that removes nothing ("It will be dropped when the project is reopened" now reads "It comes back if the board
+grows back to fit it": **copy for the user to review**), and comments in `cuts.ts` and `Properties.tsx`. Checked: a kept cut's row stays
+editable (each field's max follows the others: an offset past the end is typed back first, then width, depth and stops); a `/` in a type
+id is never split (every `/` split reads occurrence paths); a cut past the end inside a MIRRORED assembly reads negative in the world view,
+and an edit there lowers back to the stored positive offset (tested). Residue, record-only: (a) a cut that removes ALL the stock after a
+thickness shrink is kept in the session and dropped on load (the loader's deliberate drop: a board coming back whole is unmistakable);
+(b) a first load and a second load can differ in KEY ORDER only (a dissolved one-user shape; a file without the built-in band), which the
+fuzz cannot see (it compares canonical JSON) and nothing reads since R1 (a load is not a save).
+**Status:** built; browser check 8/8 PASS (`docs/browser-verification-store-loader-r4.md`); merge and deploy await the user; the note's new
+wording awaits the user's copy review.
