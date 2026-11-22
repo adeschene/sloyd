@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Production: `a7ca99a4`, bundle `index-6JfBE-iv.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (persistence failure paths, code review R1, fu 871, merge `5433d84c`, and its copy review, deployed 2026-11-22; detail: `docs/rounds.md`).
 - **Rollback:** to `5433d84c` (`index-COBHZhDK.js`), `622d94c1` (`index-DpPY3v-B.js`), `91ba6f74`, `eb78d1f9` or `366547dd` is free (no schema change) — but a build before `5433d84c` rewrites every project it OPENS at its schema (review L3); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first. Before `5433d84c` (2026-11-22), **opening** a project also saved it (review L3), so "saved at 44" includes every project opened on a 44 build before then.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-22):** nothing built and undeployed (the persistence round, code review R1, fu 871, and its copy review DEPLOYED 2026-11-22). Next review row: R2 (`docs/code-review-2026-11-22.md` §5). Slot joint callouts DEPLOYED 2026-11-13. The FF lens size by eye PASSED (the user, 2026-11-13). Now: the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **NEXT (2026-11-22):** code review R2 (fu 872) built on branch `gesture-r2`, NOT merged; browser check 10/10 PASS; owed: the merge and the deploy. Then review row R3 (`docs/code-review-2026-11-22.md` §5), the Plans session (fu 654), tenons by eye, the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -548,7 +548,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15191 tests (2 todo) across 460 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15205 tests (2 todo) across 461 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -557,7 +557,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–871). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–872). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
