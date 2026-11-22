@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Production: `c48b192e` (merge of `store-loader-r4`), bundle `index-CzTfCq-U.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (store against loader, code review R4, fu 874, deployed 2026-11-22; detail: `docs/rounds.md`).
 - **Rollback:** to `916b131c` (`index--yQ39Bo3.js`) or any build back to `366547dd` is free (no schema change; list: `docs/rounds.md`) — but a build before `5433d84c` re-saves every project it opens (L3: `docs/rounds.md`); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-22):** nothing built and undeployed (code review R4, fu 874, DEPLOYED 2026-11-22; its note's new wording awaits copy review). Next: R5 (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-22):** code review R5a (fu 875) BUILT on branch `planners-r5`, no schema change; browser check, merge and deploy pending. Then R5b (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -546,7 +546,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15577 tests (2 todo) across 466 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15612 tests (2 todo) across 468 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -555,7 +555,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–874). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–875). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

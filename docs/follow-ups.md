@@ -10879,3 +10879,31 @@ thickness shrink is kept in the session and dropped on load (the loader's delibe
 fuzz cannot see (it compares canonical JSON) and nothing reads since R1 (a load is not a save).
 **Status:** MERGED `c48b192e` and DEPLOYED 2026-11-22 as `index-CzTfCq-U.js`; browser check 8/8 PASS. Open only for the copy review of the note under a cut
 that removes nothing ("It comes back if the board grows back to fit it.").
+
+**875. Linked and copied parts through the miter planners (code review 2026-11-22, R5a: M1, M2, M3, M4, M6, M8; M9 found).** Built
+2026-11-22 on branch `planners-r5`, no schema change. **M1:** `dowelPlan` built its trial parts before `oneTargetPerGroup` rewrote a link
+group to its representative's rows, so the output assertion threw (Shape-linked members) or the link split (mirror-linked); it now writes
+the rewritten rows, as `finishSlotPlan` does. **M3, M6:** both slot lists' canonical order is total (miter slots tie-break on every field;
+face slots rank sizes by `biscuitSizeRank`, `Number('H9')` being NaN). **M2, M4 (D8, narrowed; the user's ruling 2026-11-22, after the
+full symmetric rule was measured and parked, `tmp/code-review-r5-d8-symmetric-attempt.diff`: frame runs are diagonals, so it moved nearly
+every frame and broke the 2026-11-05 long-point bench reading):** only references with no geometric anchor changed. A frame run rounds from
+its LONG POINT in all three (Biscuit the miters joins Spline and Dowel; it rounded in part `a`'s stored frame); a case run, whose "first"
+end was the lower WORLD end, rounds each inset from its NEARER end (`splines.ts` `symmetricRound`, a lone middle item exact); Spline splits
+its snap remainder on a case corner when both stops are Auto (a typed stop still starts its slot); a dowel row centred across a
+world-referenced thickness keeps the exact centre (`end / 2`, snapped bitwise on side b, `snapFace`). Keys never disagreed: KM-R6 unchanged.
+Measured over the archived matrices (840 verdicts; baseline `tmp/code-review-r5-baseline/`): nothing that planned now refuses; every
+"linked, but their corners would give …" refusal is gone (39 arrangements now plan). Changed numbers: Biscuit frames read one number at every
+end (the 2 1/2" frame's Right stile 1-13/16" like Left, was 1-3/4"); case corners centre (the 12" box 2-1/8", 6", 9-7/8", was 9-15/16"; a
+single biscuit exactly at mid-height, off the 1/16" grid); a 12" box side with 4 Auto splines 5/16" spare at each end (was 1/8" and 1/2");
+the 4.1" sleeve's dowels 1" from each end (were 1" and 3-1/16" from the bottom). Frame numbers along the run unchanged for Spline and Dowel.
+**M8:** Biscuit again on butt joints that share ONE old slot (two parts overlapping where they meet a third: a coincident copy of an apron)
+re-planned one joint while keeping the other, stripping the kept joint's half of the shared slot, and the output assertion threw out of the
+click handler; refused whole now, before planning (`biscuitAgainShared`: **copy for the user to review**). The miter Again is safe (its finder
+refuses an end in two corners). Tests: `miterPlanners.links.test.ts` (4 planners × 4 pinwheels × 24 orders × link subsets, plain and
+mirrored; two placements of one definition turned, mirrored or both; inv 40's one cut-list row for a turned 23/32" copy), `slotOrder.test.ts`,
+the M8 cases; 14 existing tests that pinned the old rounding rewritten to the ruling (listed by the commit), every D8 piece mutation-checked.
+Found, record-only: **M9**, two UNLINKED copies of a frame, one MIRRORED, still split into separate cut-list rows (quantities 1 and 3, not 4):
+a dowel on the 45° face has irrational stations, and the mirror round trip leaves them a few ulps apart; predates R5. **R5b** (not started):
+the never-throws matrix over box joints, dovetails, corner plans, stretchers, aprons, cam joints and stretch (R4's fuzz ran most of them
+without a throw; cam joint, box joint, `mortiseToFit`, `fitApron` and `fitStretcher` barely ran).
+**Status:** built; browser check pending.

@@ -11,6 +11,8 @@ repo was changed by this review except this file. Line numbers below are at `38c
 | R2 | DEPLOYED 2026-11-22 (`f54b5d80`) | V1, V2, V3, V4, V5, V6, S5, S8 (D4, D5 built; invs 3, 25, 42) | fu 872, `docs/browser-verification-gesture-r2.md` |
 | R3 | DEPLOYED 2026-11-22 (`916b131c`) | S1, S4, S6 | fu 873, `docs/browser-verification-noop-r3.md` |
 | R4 | DEPLOYED 2026-11-22 (`c48b192e`) | S2, L8 (settled), L9, L10 found and fixed; S9 recorded; M8 handed to R5 | fu 874, `docs/browser-verification-store-loader-r4.md` |
+| R5a | built 2026-11-22 (branch `planners-r5`) | M1, M2, M3, M4 (D8 narrowed), M6, M8; M9 found | fu 875 |
+| R5b | next | the never-throws matrix over the other planners | — |
 
 Every other finding is still a report. Findings fixed out of their row: none. Section 4.4's `CLAUDE.md` rollback-line item
 is closed (R1). Items this file names that have moved: `CLAUDE.md`'s inv 29 condensed text now points to the full text;
@@ -184,6 +186,7 @@ spender, is the only dialog with no estimate.
 | M6 | `biscuitSlots.ts:66-72` | The size comparator uses `Number(x.biscuit)`, which is `NaN` for `H9` and `FF`: it returns 1 both ways, so the "ONE canonical order" depends on input order for slots tied on everything else. | R, confirmed in node |
 | M7 | the five panels | Count bounds are hard-coded in every panel (`1..8`, `2..8`, `1..24`) while the planners' limits are private constants. A blank Count means "1" in Spline and "computed" in the other four, under the same `Auto` placeholder. | R |
 | **M8** | `document/biscuits.ts` `buttBiscuitPlan`, reached by Biscuit again (butt) | Found in R4, **for R5**. The planner's output assertion THROWS out of the click handler ("… are not a biscuit joint"), as M1 does, when a duplicated apron sits where the original was and both share one leg's face slot. Repro document: `tmp/code-review-2026-11-22-R4-biscuit-again-throw.json` (`biscuitButtsAgain(all ids, { size: null, count: null })`). | E |
+| M9 | `dowelledMiters.ts` (dowels on a miter face), `cutlist.ts` grouping | Found in R5. Two UNLINKED copies of a frame, one MIRRORED, split into separate cut-list rows (1 and 3, not 4): a dowel on the 45° face has irrational stations and the mirror round trip leaves them a few ulps apart; inv 40 groups exactly. Predates R5. | E |
 
 Sound: the three fault deciders reported no false "clean" across 20,098 clean verdicts checked
 against sampled true volume. The duplicated private helpers agree, and no caller depends on `-0`.
@@ -338,7 +341,7 @@ From `knip` (default and production mode), each surprising name checked against 
 ## 5. Plan: targeted reviews
 
 Ordered by what they protect. Each is sized for one session. "Browser" means the user's Chrome over
-the tunnel to the dev server, per the deployment rule. R1 is deployed (fu 871); R2 is deployed (fu 872); R3 is deployed (fu 873); R4 is deployed (fu 874); none of the others is started.
+the tunnel to the dev server, per the deployment rule. R1 is deployed (fu 871); R2 is deployed (fu 872); R3 is deployed (fu 873); R4 is deployed (fu 874); R5a is built (fu 875); R5b and the rest are not started.
 
 | # | Review | Scope | Why here | Method |
 |---|---|---|---|---|
