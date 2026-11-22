@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Production: `916b131c` (merge of `noop-r3`), bundle `index--yQ39Bo3.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (no-op identity through write-back, code review R3, fu 873, deployed 2026-11-22; detail: `docs/rounds.md`).
 - **Rollback:** to `f54b5d80` (`index-DkQuApUN.js`), `a7ca99a4` (`index-6JfBE-iv.js`), `5433d84c`, `622d94c1` (`index-DpPY3v-B.js`), `91ba6f74`, `eb78d1f9` or `366547dd` is free (no schema change) — but a build before `5433d84c` re-saves every project it opens (L3: `docs/rounds.md`); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-22):** nothing built and undeployed (code review R3, fu 873, DEPLOYED 2026-11-22). Next: R4 (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-22):** code review R4 (fu 874) BUILT on branch `store-loader-r4`, no schema change; browser check, merge and deploy pending. Then R5 (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -103,7 +103,7 @@ update it with every bump.
 - **v8's and v12's steps are NOT idempotent** (they mirror): the `d.version < 8` and `d.version < 12` guards stop a re-mirror on every load.
 - **v10→v11 runs after validation**, guarded by `d.version < 11`, before `repairTree` (`docs/versioning.md`); `link` is read only below v11. `validateShapes`' drops and `repairTree` run on every load (inv 46).
 - A malformed entry is DROPPED; a faulted but well-formed one is KEPT (holes, curves, profiles,
-  bands alike).
+  bands, and rectangular cuts since R4 (C), alike).
 
 ## Where things live
 
@@ -545,7 +545,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15512 tests (2 todo) across 463 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15575 tests (2 todo) across 466 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -554,7 +554,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–873). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–874). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

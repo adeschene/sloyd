@@ -68,7 +68,15 @@ order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11�
   wins); a definition whose id is literally `ROOT` is dropped (the write-back's root id).
   `repairTree(doc, { copyShared: version < 11 })` runs on every load (inv 46).
 - A malformed entry is DROPPED; a faulted but well-formed one is KEPT (holes, curves, profiles,
-  bands alike).
+  bands, and rectangular cuts since R4 (C), alike).
+- **No bump for code review R4's loader changes (2026-11-22; schema stays 44).** (1) A rectangular cut a shrink left past the
+  part (offset past the end, width over it, depth past the face, stops that cross or outrun the across dimension) is KEPT as
+  stored; `validateCuts` used to clamp it, so a reload deleted or narrowed a cut the session still had (the user's ruling; fu 178).
+  A cut removing ALL the stock is still dropped, judged on its clipped box; a negative offset still reads as 0. (2) A band type's or
+  hardware type's id holding `/` is kept (`takeRefId`; inv 33 amended); `takeId` re-minted it and every use dangled. A DUPLICATE type
+  id is still re-minted. (3) A profile whose `run` is an array drops the profile; it used to refuse the project as "saved by a
+  newer version". No field is added and every change only KEEPS what an older build dropped or refused: an older build opening a
+  file saved since clamps, re-mints or refuses exactly as it did before, so rolling back loses nothing it did not already lose.
 - **No bump for cam-and-bolt (chunk 1, 2026-10-30; schema stays 32).** A cam pair is recognised from SHAPE (`camBolt.ts`,
   inv 50); no field is added. A build from before it (`9c3b57b`, schema 32) loading a pair keeps both rows (`validateHoleRows`
   drops only malformed rows; a well-formed faulted row is KEPT), shows a kept `meets-hole` fault and draws the bores through

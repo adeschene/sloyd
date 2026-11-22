@@ -34,6 +34,9 @@ src/
 │   │                     corners): CURRENT_VERSION 35, a present `plainMin`/`plainMax` not finite and > 1e-9 drops the ENTRY, a valid one copied after
 │   │                     `lipEdges`, no key when absent; document.v35.test.ts)
 │   ├── ids.ts            nextId, the one id minter
+│   ├── finite.ts         allFinite, the whole-document finite walk store.ts' edit() refuses on (code review R4; 0.33 ms at 700
+│   │                     parts); finite.test.ts. The store's no-op and loader contracts: store.noop.test.ts (R3), store.loader.test.ts (R4),
+│   │                     loaderRules.test.ts (L8 and R4 (C): what the loader keeps, drops or refuses), treeEdit.noop.test.ts (R3)
 │   ├── names.ts          uniqueName / dedupeNames among siblings (inv 8); derivedName,
 │   │                     the derived-PROJECT name ("— refined 2", fu 237)
 │   ├── geometry.ts       axisFrame, the ONE turn table, and its crossings (inv 44);
@@ -1590,6 +1593,9 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
 - **`store.ts`**: `copyInRow` and `duplicateBoards` share `copyBoard` so they cannot drift.
   `undo`, `redo` and `deleteBoards` are refused while `gesturing` (fu 208/209: mid-drag they lost or merged the drag's entry).
   `setKerf` refuses a kerf outside [0, 1) (fu 98; why: the tree).
+  `edit()` refuses a document holding a non-finite number (`allFinite`, code review R4): JSON stores it as `null` and the loader
+  then refuses the project. Typed text cannot produce one (`parseLength` reads non-finite text as unparseable); this is the backstop.
+  `unlinkBoards` prunes a Shape left with no user (S2), as every other `dissolveShapes` caller does.
   `tapeAxis` is NOT a held point (an enum cannot go stale; do not give it clearing rules).
 - **`snapPoints.ts` (round 2):** `lineDir` and `lineSpan(line, extent)` are the parameter home for every line: an AXIS line's parameter is the WORLD coordinate along it (range `[-extent, extent]`), an oblique line's is the distance from `at` along `lineDir` (clipped against the box, `null` when it misses). `heldRoot(p)` (`p.base ?? p`) and `heldBoard(p)` are what every held-point judgement reads (inv 24): **never read `p.owner` or `p` directly in a held-point clause**, or a stepped anchor or a face hit is judged by the wrong thing. `SnapKind` gains `'line-face'` and `'offset'`; `SnapOwner.board`, `SnapPoint.base`, `sameSnapPoint` compares both; `CROSS_TOLERANCE`; `lineCrossings` keeps axis × axis on its exact path.
 - **`snapPick.ts`**: `pickSnapPoint` stays screen-space nearest, on purpose; `pickOnLine` (THREE-free) slides along a construction line (closest approach to the cursor ray, the along-line coordinate rounded by `snapToGrid`; a ray parallel to the line offers nothing; the slide point is clamped to the drawn end `±SCENE_EXTENT`, so a cursor within the pick radius of the end gets a point AT the end and one farther past it gets none); `pickGuided` composes them: a discrete candidate within the radius always wins, the slide only when none does. **`closestOnLine`** is the ONE closest-approach of the cursor ray to a line (axis or oblique, `t` clamped to the drawn extent, `at` UNROUNDED), shared by `pickOnLine` (which then rounds `t`, inv 25) and **`pickGuide`** (fu 591; never rounds: selection is not placement). `pickGuide` returns the id of the guide under the cursor within `PICK_RADIUS_PX`: a guide POINT in reach beats EVERY line whatever the screen distances (a point on a line is otherwise unclickable; `pickGuided`'s rule; browser check 2026-10-30), by its projected position, never occluded (its marker draws `depthTest: false`), nearest wins, a tie to the nearer depth; only with no point in reach, a line by its projected `closestOnLine` point, dropped when deeper than the caller's occluder depth + `DEPTH_EPS` (NDC, from the same `projectorFor`), nearest wins, a tie to the nearer depth.
