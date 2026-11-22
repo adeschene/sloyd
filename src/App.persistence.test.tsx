@@ -160,7 +160,9 @@ describe('D2: a failed write is kept, retried, and blocks the switch (L2)', () =
     expect(useStore.getState().doc.boards).toHaveLength(3);
     expect(banner()).not.toBeNull();
     expect(indicator()).not.toBe('Saved locally');
-    expect(screen.getByText(/latest changes couldn.t be saved/i)).toBeInTheDocument();
+    // fu 871 copy, items A and D (approved 2026-11-22).
+    expect(screen.getByText("Couldn't switch — your latest changes to “Big project” aren't saved yet. Delete a project you don't need to make room, then try again.")).toBeInTheDocument();
+    expect(banner()).toBe('Sloyd couldn’t save your latest changes — this browser’s storage may be full. It keeps trying; delete a project you don’t need to make room, and use Export before closing this tab.');
     // Room frees up: the kept write is retried without another edit.
     quota.mockRestore();
     await tick(10_000);
@@ -191,7 +193,8 @@ describe('D2: a failed write is kept, retried, and blocks the switch (L2)', () =
     await tick(0);
     fireEvent.click(screen.getByLabelText('Duplicate Other'));
     await tick(50);
-    expect(screen.getByText(/couldn.t duplicate/i)).toBeInTheDocument();
+    // fu 871 copy, item C.
+    expect(screen.getByText("Couldn't duplicate — your latest changes to “Big project” aren't saved yet.")).toBeInTheDocument();
     expect(banner()).not.toBeNull();
     expect(indicator()).not.toBe('Saved locally');
     expect(stored('A').boards).toHaveLength(1);
@@ -286,7 +289,8 @@ describe('X2: the open project changed in another tab', () => {
     const theirs = docJson('First', 5);
     otherTabWrites('A', theirs);
     await tick(0);
-    expect(banner()).toMatch(/another tab/i);
+    // fu 871 copy, item E.
+    expect(banner()).toBe('This project was changed in another tab, so this tab has stopped saving it. To keep this tab’s version, use Export first; opening it again from the project menu loads the other tab’s version.');
     act(() => { useStore.getState().addBoard(); });
     await tick(2000);
     window.dispatchEvent(new Event('pagehide'));

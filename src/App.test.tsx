@@ -1892,6 +1892,22 @@ describe('project library: new, duplicate, delete, import', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('Could not save the imported project.');
   });
+
+  // fu 871 copy, item B: an import while the open project's latest save is failing is refused before anything is
+  // written, and says why where the user acted.
+  it('refuses an import while the open project is unsaved, naming it', async () => {
+    const user = userEvent.setup();
+    importProject.mockResolvedValue(createDocument('Imported'));
+    autoSave.mockImplementation(async () => { mockAvailable = false; return false; });
+    render(<App />);
+    await screen.findByLabelText('Project name');
+    act(() => { useStore.getState().setDocumentName('Kitchen'); });
+    await user.click(await screen.findByLabelText('Open project menu'));
+    await user.click(await screen.findByRole('button', { name: /Import/ }));
+
+    expect(await screen.findByText("Couldn't import — your latest changes to “Kitchen” aren't saved yet. Delete a project you don't need to make room, then import again.")).toBeInTheDocument();
+    expect(createProject).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'Imported' }), expect.anything());
+  });
 });
 
 describe('Generate', () => {
@@ -1958,7 +1974,7 @@ describe('Generate', () => {
     llmSettings = { provider: 'anthropic', apiKey: 'k', model: 'claude-opus-5-5' };
     autoSave.mockImplementation(async () => { mockAvailable = false; return false; });
     await mountWithOneBoard();
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/can.t save/i));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/couldn.t save your latest changes/i));
     createProject.mockImplementation(async (...a: [SloydDocument, { activate?: boolean }?]) => {
       mockAvailable = true;
       return fake.createProject(...a);
@@ -1969,7 +1985,7 @@ describe('Generate', () => {
     await user.click(screen.getByRole('button', { name: 'Generate' }));
     await screen.findByRole('button', { name: 'Open Bench' });
     expect(mockAvailable).toBe(true);
-    expect(screen.getByText(/can.t save to this browser/i)).toBeInTheDocument();
+    expect(screen.getByText(/couldn.t save your latest changes/i)).toBeInTheDocument();
   });
 
   it('closing the dialog does not cancel; reopening shows the same rows', async () => {

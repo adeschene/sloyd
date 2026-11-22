@@ -92,8 +92,18 @@ export function StorageBanner({ available }: { available: boolean }) {
 export function ChangedElsewhereBanner() {
   return (
     <div role="alert" className="banner">
-      This project was changed in another tab, so this tab has stopped saving it. Open it again from the project
-      menu to see that version, or use <strong>Export</strong> to keep this one.
+      This project was changed in another tab, so this tab has stopped saving it. To keep this tab’s version, use{' '}
+      <strong>Export</strong> first; opening it again from the project menu loads the other tab’s version.
+    </div>
+  );
+}
+
+/** The open project's latest save failed and is being retried (fu 871 copy review, item D). */
+export function SaveFailedBanner() {
+  return (
+    <div role="alert" className="banner">
+      Sloyd couldn’t save your latest changes — this browser’s storage may be full. It keeps trying; delete a
+      project you don’t need to make room, and use <strong>Export</strong> before closing this tab.
     </div>
   );
 }

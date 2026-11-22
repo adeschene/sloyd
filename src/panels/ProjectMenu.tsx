@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { duplicateRefused } from './saveText';
 import type { FocusEvent } from 'react';
 import { storage } from '../storage';
 import type { ProjectEntry } from '../storage/types';
@@ -15,12 +16,18 @@ import type { ProjectEntry } from '../storage/types';
  * banner; saying "missing" there would send the user looking for the wrong
  * thing. Same shape as `TapeReadout`'s cause-carrying `TapeError`.
  */
-export type DuplicateFailure = 'source-missing' | 'write-failed';
+export type DuplicateFailure =
+  | 'source-missing'
+  | 'write-failed'
+  // The open project's latest save failed and is being retried: a copy would miss it (fu 871, item C).
+  | { kind: 'unsaved'; name: string };
 
-const DUPLICATE_MESSAGE: Record<DuplicateFailure, string> = {
+const DUPLICATE_MESSAGE: Record<'source-missing' | 'write-failed', string> = {
   'source-missing': "Couldn't duplicate — this project's data is missing.",
   'write-failed': "Couldn't duplicate — storage is unavailable.",
 };
+const duplicateMessage = (cause: DuplicateFailure) =>
+  typeof cause === 'string' ? DUPLICATE_MESSAGE[cause] : duplicateRefused(cause.name);
 
 interface Props {
   activeId: string;
@@ -241,7 +248,7 @@ export function ProjectMenu({ activeId, onOpen, onNew, onDuplicate, onDelete, on
                   // one's message standing, and neither must a success on a
                   // DIFFERENT row — there is one error at a time, and it
                   // belongs to the last duplicate attempted.
-                  setFailed(cause ? { id: p.id, message: DUPLICATE_MESSAGE[cause] } : null);
+                  setFailed(cause ? { id: p.id, message: duplicateMessage(cause) } : null);
                   refresh();
                 }}
               >

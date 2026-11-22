@@ -8,7 +8,8 @@ import { Properties } from './panels/Properties';
 import { GuidesFooter } from './panels/GuidesFooter';
 import { ViewsFooter } from './panels/ViewsFooter';
 import { DimensionsFooter } from './panels/DimensionsFooter';
-import { ChangedElsewhereBanner, FileMenu, SaveIndicator, StorageBanner } from './panels/FileMenu';
+import { ChangedElsewhereBanner, FileMenu, SaveFailedBanner, SaveIndicator, StorageBanner } from './panels/FileMenu';
+import { importRefused, switchRefused } from './panels/saveText';
 import type { FileMenuHandle } from './panels/FileMenu';
 import { CutList } from './panels/CutList';
 import { PlansSheet } from './panels/PlansSheet';
@@ -47,9 +48,6 @@ import { keepTapeDimension, useStore } from './store/store';
 
 /** How soon a failed autosave is tried again (review L2, D2). Every edit also tries again, after the usual debounce. */
 const AUTOSAVE_RETRY_MS = 5000;
-
-/** Why a switch stayed on the open project: its write failed and is being retried (review L2, D2). */
-export const NOT_SWITCHED = "Not opened — your open project's latest changes couldn't be saved. Use Export, or delete a project you don't need, then try again.";
 
 export default function App() {
   const undo = useStore((s) => s.undo);
@@ -450,7 +448,7 @@ export default function App() {
     const token = ++switchToken.current;
     // The open row is a no-op — unless another tab changed it (X2), when opening it again loads that version.
     if (id === activeId && !changedElsewhere) return null;
-    if (!(await flushAutoSave())) return token === switchToken.current ? NOT_SWITCHED : null;
+    if (!(await flushAutoSave())) return token === switchToken.current ? switchRefused(useStore.getState().doc.name) : null;
     const next = await storage.loadProject(id);
     if (token !== switchToken.current) return null;
     if (!next) {
@@ -565,7 +563,7 @@ export default function App() {
   // nothing while feeling protected by it.
   const onDuplicateProject = useCallback(async (id: string): Promise<DuplicateFailure | null> => {
     // A copy taken from storage would be missing the open project's unsaved edits.
-    if (!(await flushAutoSave())) return 'write-failed';
+    if (!(await flushAutoSave())) return { kind: 'unsaved', name: useStore.getState().doc.name };
     const copyId = await storage.duplicateProject(id);
     setAvailable(storage.available);
     if (copyId) return null;
@@ -645,7 +643,7 @@ export default function App() {
   const importIntoLibrary = useCallback(async (doc: SloydDocument) => {
     const token = ++switchToken.current;
     if (!(await flushAutoSave())) {
-      throw new DocumentError("Couldn't import — your open project's latest changes couldn't be saved.");
+      throw new DocumentError(importRefused(useStore.getState().doc.name));
     }
     const id = await storage.createProject(doc, { activate: false });
     // Before the throw below, not after it: the banner must not lag behind
@@ -1042,7 +1040,8 @@ export default function App() {
           <SaveIndicator saving={saving} available={available && !writeFailed && !changedElsewhere} />
           <FileMenu ref={fileMenuRef} onImported={importIntoLibrary} />
         </Toolbar>
-        <StorageBanner available={available && !writeFailed} />
+        {/* A kept, retrying write names itself (fu 871 D); the general banner is for storage that does not work at all. */}
+        {writeFailed ? <SaveFailedBanner /> : <StorageBanner available={available} />}
         {changedElsewhere && <ChangedElsewhereBanner />}
         <main className="workspace">
           {/*
