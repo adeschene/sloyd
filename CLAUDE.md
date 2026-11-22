@@ -276,7 +276,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     index writes stay synchronous with its read. A switch blocked by a failed flush is not a decline (token first).
 33. **Duplicate ids are repaired on LOAD by `takeId`; the FIRST keeps its id**, the later
     is re-minted (never all of them), and `seen.add` lives inside `takeId`. Scopes per id kind:
-    `docs/invariants.md`. `/` in an id is re-minted. A guide with no id is dropped; a construction line (axis or oblique) shares `guides`' scope. Face biscuit slots share ONE scope per part with `miterSlots` (inv 70).
+    `docs/invariants.md`. `/` in an id is re-minted, except a band or hardware type's (`takeRefId`: uses reference it; L8). A guide with no id is dropped; a construction line (axis or oblique) shares `guides`' scope. Face biscuit slots share ONE scope per part with `miterSlots` (inv 70).
     References (`Instance.definition`, `ShapedBoard.shape`) are resolved by DROPPING the
     duplicate or the dangling part, never by re-minting. A future field pointing at a board by id
     breaks the single-pass repair — except `views[].hidden`, a hint never repaired, and so is a placed dimension's `part` (inv 65).
