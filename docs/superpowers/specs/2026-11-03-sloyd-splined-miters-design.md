@@ -432,3 +432,9 @@ user's approval.** Each line says what was decided, why, and what it costs if wr
   the splines across its grain`; the success note counts `splines`; the frame-against-case refusal names each part's across dimension; the
   two-parts refusal says to select only the pair; the too-short refusal says `slots`; the case-miter note says `the first stop is at the
   lower end`; the definition refusal names the other copies and the remedy. Strings only (all in `splineText.ts`); no behaviour changes.
+
+## Amended (code review R5, 2026-11-22; D8 narrowed, the user's ruling)
+
+Station rounding was replaced where its reference was not shared by every placement (code review M2, M4: two placements of one
+part, one turned or mirrored, or either part as side `a`, planned different numbers and the action refused "linked, but their corners
+would give …"). On a CASE corner with both stops Auto, the snap's remainder is split between the two ends (each slot's inset from its nearer stop rounded down), where it used to join the `stops[1]` end (the lower WORLD end decides which that is). A frame corner (the long point) and a typed stop are unchanged. Full text: `docs/invariants.md` inv 68; fu 875.

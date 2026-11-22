@@ -512,6 +512,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     is gated on the flag, the width-face exemption is the WIDTH zero-skin clause only, and the region waiver is for rectangular cuts only.**
     **PROHIBITION: never store a through slot's run (`station`, `long`) and never pair a through slot with a stopped one (C3).** Its spline blank is
     ROUNDED UP (never short). `material?`: on both slots of a pair or neither.
+    **Rounding (D8, R5):** a planner rounds from a reference every placement shares: a FRAME run from its LONG POINT, a CASE run each inset from its NEARER end (`symmetricRound`, a lone middle item exact); Key keeps KM-R6.
     **BISCUIT slot (`biscuit?: '0'|'10'|'20'|'H9'|'FF'`, schema 42; H9 and FF schema 44, face frames):** a STOPPED slot (never through, no `material`) whose floor is a MINOR circular arc; `isBiscuitSlot` the ONE
     predicate, `biscuitLens` the ONE reader of its curved shape (a miter entry point over the ONE lens core `lensOn`, shared with face slots, inv 70): the JUDGED (circumscribed) lens read by every fault test, its own and every other decider's
     (CONSERVATIVE, through `slotHull`/`slotPlanes`) and by the planner's stops, the DRAWN (inscribed) lens by everything drawn or cut away (lines, `arcOutline`,

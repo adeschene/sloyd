@@ -34,7 +34,7 @@ import {
   BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
   biscuitCutInTheWay, biscuitDifferentWays, biscuitFault, biscuitLeaning, biscuitLinkedDisagree, biscuitLinkSplit, biscuitOffset,
   biscuitOutsideDefinition, biscuitRatios, biscuitTooShort, biscuitTooSmall, biscuitTwoParts, biscuitTypeName, BISCUIT_AGAIN_MIXED,
-  BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, BISCUIT_REMOVE_NOTHING, biscuitAgainLinked, biscuitNoRoomRows, buttTooThinRows,
+  BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, BISCUIT_REMOVE_NOTHING, biscuitAgainLinked, biscuitAgainShared, biscuitNoRoomRows, buttTooThinRows,
 } from './biscuitText';
 import { storageKey } from './treeEdit';
 import { acrossPlace, rowConsts, rowDistance, rowsKept, twoRowNeed, webBound, type RowsField } from './biscuitRows';
@@ -985,6 +985,19 @@ export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: Bis
     jobs.push({ k, key: jointKey([j.a, j.b]), old, size: largestSize(sizes), rows: places.length > 0 ? rowsKept(places) : 1 });
   });
   if (jobs.length === 0) return BISCUIT_AGAIN_NOTHING;
+  // Code review M8: one old slot in two joints (two parts overlapping where they meet a third) refuses whole, before planning. Planned
+  // in rounds, a kept joint's half of the shared slot was stripped for the other, and the output assertion threw.
+  const owner = new Map<string, Job>();
+  for (const j of jobs) for (const o of j.old) for (const x of o.slots) {
+    const key = `${o.id}|${x.id}`;
+    const first = owner.get(key);
+    if (first && first !== j) {
+      const other = (job: Job) => all[job.k]!.sides.find((s) => s.b.id !== o.id)!.b.name;
+      const holder = all[j.k]!.sides.find((s) => s.b.id === o.id)!.b.name;
+      return biscuitAgainShared(other(first), other(j), holder);
+    }
+    owner.set(key, j);
+  }
   // C9 covers every biscuited joint's parts: a superset of those finally written (a kept joint drops out), so every refusal stays before planning.
   const linked = linkedOutside(doc, jobs.flatMap((j) => j.old.map((o) => o.id)), ids);
   if (linked) return linked;

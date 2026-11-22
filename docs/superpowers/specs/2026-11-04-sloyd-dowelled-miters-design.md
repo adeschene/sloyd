@@ -337,3 +337,9 @@ schema change (still 41).
 **Differences from the text above, recorded (not rulings):** the follow-ups §10 names are fu 817–823 and 828, with 824 (the copy review of
 `dowelText.ts`), 825 (mirrored vs plain rows agree only to about 1e-15 across separate documents), 826 (DM-R4) and 827 (the swept-profile
 wood-box call site has no own test); fu 680 is closed for square-to-face dowels (`docs/follow-ups.md`).
+
+## Amended (code review R5, 2026-11-22; D8 narrowed, the user's ruling)
+
+Station rounding was replaced where its reference was not shared by every placement (code review M2, M4: two placements of one
+part, one turned or mirrored, or either part as side `a`, planned different numbers and the action refused "linked, but their corners
+would give …"). §7.2's even positions: on a CASE corner each centre's distance from its NEARER run end is rounded (`symmetricRound`), where it was from the lower WORLD end; a frame corner keeps the long point. Across a frame miter's thickness (measured from the lower world face), a row solved at the exact centre keeps it (`end / 2`). Full text: `docs/invariants.md` inv 66; fu 875.

@@ -223,6 +223,8 @@ export const BISCUIT_REMOVE_NOTHING = 'Nothing to remove: none of these parts ha
 /** Biscuit again and Remove biscuits (spec §4 "Shared storage", C9): a written part's slot list is shared with an unselected
  *  part (`sharedOutsideSelection`'s pair, display names; copy draft). */
 export const biscuitAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
+/** Biscuit again (butt joints), code review M8: two joints meet ONE slot of a third part (the two parts overlap there). Refused whole. */
+export const biscuitAgainShared = (a: string, b: string, part: string) => `${a} and ${b} both meet the same biscuit slot in ${part} — they overlap there. Move one of them, then biscuit again.`;
 
 /** A corner across a definition's boundary (C14), a Shape whose corners disagree, and the link post-condition. */
 export const biscuitOutsideDefinition = (name: string, definition: string) =>
