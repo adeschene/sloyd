@@ -438,7 +438,16 @@ function lowerEdit(doc: SloydDocument, shapes: ReadonlyMap<string, Shape>, befor
       // As miter slots (butt biscuits spec §3.1): `lowerBiscuitSlots` maps an untouched list back to the stored (or Shape's) array.
       return rec(before)[k] !== rec(after)[k] || (cur.biscuitSlots !== after.biscuitSlots && cur.biscuitSlots !== ref.biscuitSlots);
     }
-    return k === 'cuts' ? cur.cuts !== ref.cuts : rec(before)[k] !== rec(after)[k];
+    if (k === 'cuts') {
+      // Written when the lowered array is not the stored one AND something produced it: the edit (a new world array) or
+      // a lowering (`lowerCuts` through a mirror or a flag re-reflects; an untouched cut maps back to the stored object).
+      // Not `cur.cuts !== ref.cuts` alone: an unflagged Shape user's `ref` is `resolveBoard`'s fresh copy, never the
+      // world part's, so that test called every edit of a linked part a cuts write — a same-value patch then made a new
+      // document, an empty undo entry and a wiped redo stack (code review S1). Not the siblings' form either: through a
+      // mirror, value-equal fresh cuts map back to the stored array and must stay no write.
+      return cur.cuts !== ref.cuts && (rec(before)[k] !== rec(after)[k] || cur.cuts !== after.cuts);
+    }
+    return rec(before)[k] !== rec(after)[k];
   });
   const valueOf = (k: string) => (k === 'position' ? [...cur.position] : k === 'rotation' ? cur.rotation : k === 'cuts' ? cur.cuts : k === 'angleCuts' ? cur.angleCuts : k === 'holes' ? cur.holes : k === 'curves' ? cur.curves : k === 'profiles' ? cur.profiles : k === 'bands' ? cur.bands : k === 'hardware' ? cur.hardware : k === 'lean' ? cur.lean : k === 'tenons' ? cur.tenons : k === 'dovetails' ? cur.dovetails : k === 'rectTenons' ? cur.rectTenons : k === 'mortises' ? cur.mortises : k === 'miterSlots' ? cur.miterSlots : k === 'miterKeys' ? cur.miterKeys : k === 'biscuitSlots' ? cur.biscuitSlots : rec(after)[k]);
   return { stored, defId, key: `${defId}:${stored.id}`, changedKeys, valueOf, after };
@@ -522,7 +531,8 @@ function mergeField(rec0: Record<string, unknown>, wrote: Map<string, unknown>, 
 
 /**
  * Write world-space edits back into the tree (spec §5.1, §5.2). Only changed
- * fields are written: `position` compared element by element, `cuts` by reference, `angleCuts`, `holes` and `curves` when edited
+ * fields are written: `position` compared element by element, `cuts` when the lowered array is not the stored one and the
+ * edit or a lowering produced it (lowerEdit; never against `resolveBoard`'s fresh copy alone, S1), `angleCuts`, `holes` and `curves` when edited
  * or when a mirror lowering re-reflected them (a posture change that moves d0 keeps the world angle cuts and hole rows as
  * seen, as `lowerCuts` does for cuts; an unmirrored chain never writes a shared world array), everything else by `!==`.
  * `position`, `rotation`, `cuts`, `angleCuts`, `holes` and `curves` go down level by level through `lower` (through a mirror the cuts are
