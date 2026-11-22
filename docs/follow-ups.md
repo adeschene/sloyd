@@ -10826,3 +10826,22 @@ moving it to `DimLine`. (c) record-only: `three-stdlib` is imported directly (no
 dependency (review §4.1; the cleanup round pins it). (d) A still click on a gizmo handle DESELECTS the part (the click falls
 through to `onPointerMissed`); seen in the browser check, not checked whether it predates this round; ask first.
 **Status:** open for (a)–(d) only (d: ask first). MERGED `f54b5d80` and DEPLOYED 2026-11-22 as `index-DkQuApUN.js`; browser check 13/13 PASS.
+
+
+**873. No-op identity through write-back (code review 2026-11-22, R3: S1, S4, S6).** Built 2026-11-22 on branch `noop-r3`, no
+schema change. S1: `lowerEdit` (`treeEdit.ts`) counted `cuts` as changed whenever the lowered array was not `ref`'s, and for
+an unflagged Shape user `ref` is `resolveBoard`'s fresh copy, so every same-value write to a linked part made a new document,
+an empty undo entry and a wiped redo stack. `cuts` is now written only when the lowered array is not the stored one AND the edit
+or a lowering produced it (`cur.cuts !== ref.cuts && (before.cuts !== after.cuts || cur.cuts !== after.cuts)`); through a
+mirror, value-equal fresh cuts still map back to the stored array and write nothing (the siblings' form would have written
+them). S4: `updateCut` returns before any refusal when the patch changes no field (`CUT_GEOMETRY_KEYS`, the id never patched).
+S6: `applyMaterials`' assign path carries only copies in use or the one assigned, as its plain path does. Tests:
+`treeEdit.noop.test.ts` (22 part kinds: plain root, in a definition, nested, in a mirrored instance; linked in three postures as
+an unflagged user, a flagged user, in an assembly and in a mirrored instance; × 12 same-value patches × `applyWorldEdits`,
+keepWorld and `mapWorld`; the mirror guard; write-back of unchanged parts EQUAL) and `store.noop.test.ts` (undo and redo kept,
+plain, linked and linked in an assembly). Mutated: each half of the cuts conjunction alone (72 and 163 red), the S6 clause; S4
+and S6 red before their fixes. `writeBackParts`/`writeBackFlat` return an equal, not identical, document for an unchanged edit;
+no store action reaches either with nothing changed (Grow for a tenon is guarded by `sameRectTenon`, stretch skips an empty set,
+the planners write planned parts only, Generate/Refine/Repair make a new project), so that is recorded, not changed. Browser
+check: `docs/browser-verification-noop-r3.md` (old code A/B: every case wrote; fixed: none).
+**Status:** built, browser check PASS; merge and deploy await the user.

@@ -9,7 +9,7 @@ repo was changed by this review except this file. Line numbers below are at `38c
 |---|---|---|---|
 | R1 | DEPLOYED 2026-11-22 (`5433d84c`, copy `a7ca99a4`) | L1, L2, L3, L5, L6, X1, X2 (D1, D2 built) | fu 871, `docs/browser-verification-persistence-r1.md` |
 | R2 | DEPLOYED 2026-11-22 (`f54b5d80`) | V1, V2, V3, V4, V5, V6, S5, S8 (D4, D5 built; invs 3, 25, 42) | fu 872, `docs/browser-verification-gesture-r2.md` |
-| R3 | next | S1 (and S4, S6 if they fall out) | — |
+| R3 | built 2026-11-22 (branch `noop-r3`), browser PASS; merge/deploy await the user | S1, S4, S6 | fu 873, `docs/browser-verification-noop-r3.md` |
 
 Every other finding is still a report. Findings fixed out of their row: none. Section 4.4's `CLAUDE.md` rollback-line item
 is closed (R1). Items this file names that have moved: `CLAUDE.md`'s inv 29 condensed text now points to the full text;
@@ -333,7 +333,7 @@ From `knip` (default and production mode), each surprising name checked against 
 ## 5. Plan: targeted reviews
 
 Ordered by what they protect. Each is sized for one session. "Browser" means the user's Chrome over
-the tunnel to the dev server, per the deployment rule. R1 is deployed (fu 871); R2 is deployed (fu 872); none of the others is started.
+the tunnel to the dev server, per the deployment rule. R1 is deployed (fu 871); R2 is deployed (fu 872); R3 is built (fu 873); none of the others is started.
 
 | # | Review | Scope | Why here | Method |
 |---|---|---|---|---|

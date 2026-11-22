@@ -28,6 +28,7 @@ import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailMo
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
 import { displayNames } from '../document/tree';
 import { copyAngleCut, sameAngleCut } from '../document/angleCuts';
+import { CUT_GEOMETRY_KEYS } from '../document/cuts';
 import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
@@ -2086,7 +2087,11 @@ export const useStore = create<StoreState>((set, get) => {
       if (readOnly()) return; // exploded: refuse at entry (invariant 47)
       if (assign) {
         const before = get().doc;
-        get().updateBoards(assign.ids, { material: assign.material }, upserts, bandTypes, hardwareTypes);
+        // Only copies something uses or the assignment makes used, as the plain path below: an unused upsert is pruned
+        // straight back out as a NEW object, so an unchanged assignment would push an empty undo entry (code review S6).
+        const usedNow = materialUses(before);
+        const carried = upserts.filter((m) => usedNow.has(m.id) || m.id === assign.material);
+        get().updateBoards(assign.ids, { material: assign.material }, carried, bandTypes, hardwareTypes);
         // updateBoards edits nothing when no id names a part or a posture refusal bails: the upserts must not be
         // lost with it (App reports the Save as done), so fall through to the plain path below.
         if (get().doc !== before) return;
@@ -2587,16 +2592,20 @@ export const useStore = create<StoreState>((set, get) => {
       const board = world.find((b) => b.id === boardId);
       const cur = board?.cuts.find((c) => c.id === cutId);
       if (!board || !cur) return null;
+      // A patch that changes no field is a no-op: no undo entry, redo kept (invariant 4; code review S4). Every field but
+      // `id` is in the inv 40 table, and the id is never patched.
+      const patched: Cut = { ...cur, ...patch, id: cur.id };
+      if (CUT_GEOMETRY_KEYS.every((k) => patched[k] === cur[k])) return null;
       // Dovetails spec §3.6: the edited cut reaching a dovetailed end's zone refuses, before edit().
-      const zone = cutZoneRefusal(get().doc, board, { ...cur, ...patch });
+      const zone = cutZoneRefusal(get().doc, board, patched);
       if (zone) return zone;
-      const slot = slotRefusal(get().doc, board, { ...board, cuts: board.cuts.map((c) => (c.id === cutId ? { ...c, ...patch } : c)) });
+      const slot = slotRefusal(get().doc, board, { ...board, cuts: board.cuts.map((c) => (c.id === cutId ? patched : c)) });
       if (slot) return slot; // splined miters spec §4
       // Through mapWorld (assemblies spec §5.1); a shaped part's cuts are its
       // shape's, so every user sees the edit (components spec §4.1).
       edit((doc) => mapWorld(doc, (w) => w.map((b) =>
         b.id === boardId
-          ? { ...b, cuts: b.cuts.map((c) => (c.id === cutId ? { ...c, ...patch } : c)) }
+          ? { ...b, cuts: b.cuts.map((c) => (c.id === cutId ? { ...patched } : c)) }
           : b)));
       judgeHeld();
       return null;
