@@ -203,10 +203,26 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     clear), and typed capture APPENDS. The displayed text and the next keystroke's effect
     must not disagree.
 29. **`autoSave(id, doc)` takes the id as an argument, never adapter state.** The
-    `activeId` dep entry is load-bearing (the edit-wins restore path); do not remove it.
+    `activeId` dep entry is load-bearing (the edit-wins restore path: an edit that beats the
+    restore becomes a NEW project, and a second edit made while that project is being created
+    is armed only by `activeId` changing); do not remove it.
     Every switch FLUSHES the pending write first. The pending record is `{ write, timer }`
     with `write` a thunk capturing the matched pair. **PROHIBITION: do not split it into
     refs, read `activeId` back in the flush, or put the id or doc back on the record.**
+    **A load is not a save (review 2026-11-22, D1):** `committed` holds what storage holds for
+    the open project — the document last LOADED into it or last WRITTEN to it (by the write
+    thunk, on success) — and autosave arms only when the screen differs from it. Boot, opening
+    a row and every other adoption write nothing; an undo back to the last write writes
+    nothing; an undo back to the loaded document AFTER a write is written (compare with the
+    last write, never only the last load). An edit that beats the restore is never written
+    into the restored project's slot. **A failed write is kept (D2):** `autoSave` resolves its
+    own verdict; a failed flush keeps the record and retries it, and Open, New, Import and
+    Duplicate refuse while it fails (Delete does not: it frees room, and a background delete
+    retries at once). The failure is App state for the open project (`writeFailed`), never
+    read off `available`, which any later write sets true. `pagehide` and the page going hidden
+    flush, and `p.write()` is called before any await so the flush is synchronous on this
+    adapter (X1). Another tab writing or removing the open project (`watchProject`) stops this
+    tab saving it until the project is opened again (X2).
 30. **`sloyd.autosave.v1` is never deleted and never written after adoption; adoption fires
     only when the index key is ABSENT** (raw `getItem`, before parsing). An unusable or
     newer index refuses and writes nothing (read-only, banner shown). A missing `activeId`
@@ -214,12 +230,19 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
 31. **Write the project key, verify it reads back, THEN commit the index — in one
     primitive, `writeVerifiedProject`.** `autoSave` refuses an id with no index row. Every
     mutation reads through `readIndexForWrite` and refuses on an unusable index;
-    `deleteProject` refuses before touching the project key.
+    `deleteProject` refuses before touching the project key. A project key whose index row
+    could not be committed is removed (`createProject`, `adopt`, `addUntitledProject`; review
+    L6). Deleting the open project hands back the first survivor that LOADS, read
+    synchronously (`readProjectNow`) so its index write stays in the run of its read; an
+    unreadable one is skipped and kept as stored, never returned as a blank stand-in, and when
+    none loads a fresh Untitled joins them (review L1).
 32. **Every adopting handler bumps ONE `switchToken`; the last to start owns the
     outcome.** Never decline a second click. The token check sits on the same side as the
     persisted-id write (hence `createProject(…, { activate: false })` then
     `setActiveProject`). `onDeleteProject` is the documented exception; `deleteProject`'s
-    index writes stay synchronous with its read.
+    index writes stay synchronous with its read. A switch blocked by a failed flush (inv 29) is
+    not a decline: the token is bumped BEFORE the flush, so a later click flushes again and
+    wins if the write lands. Every adoption goes through `adoptProject`.
 33. **Duplicate ids are repaired on LOAD by `takeId`; the FIRST keeps its id**, the later
     is re-minted (never all of them), and `seen.add` lives inside `takeId`. Scopes: part and instance ids per
     container; definition and shape ids per document; cut ids per board (per shape for a

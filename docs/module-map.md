@@ -1246,7 +1246,7 @@ src/
 │   ├── selectionGesture.ts  selectByClick, clearOnMiss (shared by viewport and parts list)
 │   └── visibility.ts     visibleBoards, the ONE part visibility filter, and visibleGuides, the ONE guide filter every guide
 │                         drawing/snapping reader uses (inv 43; fu 591)
-├── storage/          index.ts (THE import site: the chosen adapter, fu 8), types.ts (StorageAdapter), browser.ts, libraryIndex.ts (invs 7, 29–31); get/setShopSettings
+├── storage/          index.ts (THE import site: the chosen adapter, fu 8), types.ts (StorageAdapter: `autoSave` resolves its own verdict; `watchProject` for another tab's writes), browser.ts, libraryIndex.ts (invs 7, 29–31); get/setShopSettings
 │                     (`sloyd.shop.v1`: reading never writes, so a newer build's value survives a rollback; a write
 │                     folds `extra` into `materials`); get/setMaterialLibrary (`sloyd.materials.v1`, layout 1; an
 │                     unusable or newer value reads empty with `readFailed`, and the dialog never saves over it);
@@ -1472,8 +1472,8 @@ src/
 ├── styles.css        surface ROLES over --grey-*/--walnut-*; palette.test.ts pins contrast (4.5:1); `.input-prefixed` (a prefixed field) and `.cutlist-bench*`
 │                     (the dovetail bench pair: no font-size on its text, inv 19; blackened and kept together in print;
 │                     `.cutlist-bench-lap`, half-blind's lap plane: a dashed line as the baseline, the lap unshaded wood — fu 520)
-└── App.tsx           layout, autosave/restore, the ONE keydown effect (inv 27), `pending`
-                      (inv 29), switchToken (inv 32), `.app-shell` inert behind any modal; `FEATURE_CHECK_FAILED` (the joinery
+└── App.tsx           layout, autosave/restore, the ONE keydown effect (inv 27), `pending`, `committed`, `writeFailed`,
+                      the pagehide/visibility flush and `watchProject` (inv 29), switchToken and `adoptProject` (inv 32), `.app-shell` inert behind any modal; `FEATURE_CHECK_FAILED` (the joinery
                       dialog REFUSED when checking features against joints throws, fu 244, P8)
 ```
 

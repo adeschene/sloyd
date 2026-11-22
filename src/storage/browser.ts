@@ -39,10 +39,10 @@ export class BrowserStorageAdapter implements StorageAdapter {
     return { recentFiles: false, realPaths: false };
   }
 
-  async autoSave(id: string, doc: SloydDocument): Promise<void> {
+  async autoSave(id: string, doc: SloydDocument): Promise<boolean> {
     if (!this.store || !id) {
       this._available = false;
-      return;
+      return false;
     }
     // Refuse rather than commit an empty index over one that is present but
     // unusable — matches openLibrary's own refuse-don't-clobber rule
@@ -52,7 +52,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
     const index = this.readIndexForWrite();
     if (!index) {
       this._available = false;
-      return;
+      return false;
     }
     // REFUSE an id the index does not name. `touchEntry` only ever updates a
     // row that already exists, so writing here would produce a project key no
@@ -71,7 +71,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
     // `available === false` is precisely the report it asks for.
     if (!index.projects.some((p) => p.id === id)) {
       this._available = false;
-      return;
+      return false;
     }
     try {
       this.store.setItem(PROJECT_PREFIX + id, JSON.stringify(doc));
@@ -79,10 +79,11 @@ export class BrowserStorageAdapter implements StorageAdapter {
       // Quota exceeded, or private browsing. Never throw from an autosave —
       // the UI surfaces `available === false` as a banner instead.
       this._available = false;
-      return;
+      return false;
     }
     const ok = this.writeIndex(touchEntry(index, id, doc.name, this.now()));
     if (ok) this._available = true;
+    return ok;
   }
 
   async loadAutoSaved(): Promise<SloydDocument | null> {
@@ -195,6 +196,15 @@ export class BrowserStorageAdapter implements StorageAdapter {
     if (!this.store!.getItem(PROJECT_PREFIX + id)) throw new Error('project did not persist');
   }
 
+  /** Best-effort removal of a project key whose index row was never committed. Never throws. */
+  private removeProjectKey(id: string): void {
+    try {
+      this.store?.removeItem(PROJECT_PREFIX + id);
+    } catch {
+      // Nothing more to do: the caller already reports the failure through `available`.
+    }
+  }
+
   /**
    * Write new, verify, THEN commit the index. Never overwrite in place, and
    * NEVER delete AUTOSAVE_KEY — it costs a few KB and it is the entire
@@ -216,7 +226,10 @@ export class BrowserStorageAdapter implements StorageAdapter {
     } catch {
       this._available = false;
       // Adoption is retried on the next boot: the absent index is the only
-      // thing that triggers it, so nothing has to remember this failed.
+      // thing that triggers it, so nothing has to remember this failed. The
+      // project key goes with it (L6): left behind, every failed boot would
+      // mint another copy and tighten the quota that failed this one.
+      this.removeProjectKey(id);
       return { activeId: '', doc, libraryAvailable: false };
     }
   }
@@ -248,6 +261,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
       return { activeId: id, doc, libraryAvailable: true };
     } catch {
       this._available = false;
+      this.removeProjectKey(id); // as `adopt` (L6)
       return { activeId: '', doc, libraryAvailable: false };
     }
   }
@@ -361,11 +375,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
       // could add one. Left alone, that key is a permanent, invisible
       // orphan (Finding 1). Best-effort clean it up rather than return an
       // id that looks real but names nothing `listProjects` will ever show.
-      try {
-        this.store.removeItem(PROJECT_PREFIX + id);
-      } catch {
-        // Nothing more to do — `available` below already reports failure.
-      }
+      this.removeProjectKey(id);
       return null;
     }
     this._available = true;
@@ -407,7 +417,9 @@ export class BrowserStorageAdapter implements StorageAdapter {
    * not fabricated for a project that was never stored, and `autoSave`
    * refuses an id the index does not name, so `available` reports the state
    * honestly for every route into it — including one caused by another tab.
-   * Callers need react to none of the three beyond `available`. A
+   * Callers need react to none of the three beyond `available` (App also
+   * retries a kept write after a background delete, which may have freed the
+   * room it needed). A
    * non-null result means the open project changed and must be adopted,
    * e.g. `const next = await deleteProject(id); if (next) { setActiveId(next.activeId);
    * replaceDocument(next.doc); }` — the merged null keeps that the only
@@ -417,8 +429,11 @@ export class BrowserStorageAdapter implements StorageAdapter {
    *
    * DO NOT PUT AN `await` BETWEEN THE INDEX READ AND THE INDEX WRITES BELOW.
    * Every write here lands in the same synchronous run as the
-   * `readIndexForWrite` it derives from — including the last-project branch,
-   * which writes through `createProject`'s synchronous body. That is what
+   * `readIndexForWrite` it derives from — including the walk to a loadable
+   * survivor, which reads through `readProjectNow` (never the async
+   * `loadProject`), and the two branches that add a fresh Untitled (no
+   * survivor, or none loads), which write through `createProject`'s
+   * synchronous body. That is what
    * makes follow-up 160's residue unreachable on this adapter: the index
    * `activeId` cannot move on the far side of a suspension point, so a
    * later-started switch's own write is always the last one. Pinned by two
@@ -465,13 +480,42 @@ export class BrowserStorageAdapter implements StorageAdapter {
       // whatever the caller is currently looking at — and now that the
       // caller is open project is provably untouched, there is nothing for
       // it to adopt.
-      this.writeIndex(remaining);
+      if (this.writeIndex(remaining)) this._available = true;
       return null;
     }
 
-    const next = sortEntries(remaining.projects)[0];
-    this.writeIndex({ ...remaining, activeId: next.id });
-    return { activeId: next.id, doc: (await this.loadProject(next.id)) ?? createDocument(next.name) };
+    // The first survivor that LOADS, most recently saved first, as `openLibrary` walks (L1). Read synchronously, so
+    // the index write below stays in the same run as its read (the prohibition above). An unreadable project (a newer
+    // build's, a damaged one) is skipped and left exactly as stored — never handed back as a blank stand-in, which the
+    // caller would adopt and autosave over its key.
+    for (const entry of sortEntries(remaining.projects)) {
+      const r = this.readProjectNow(entry.id);
+      if ('doc' in r) {
+        // A delete that commits reports it, as every other committed write does: left alone, a failure before it
+        // (a quota-refused autosave of the project just deleted) would keep the banner up over a project that is fine.
+        if (this.writeIndex({ ...remaining, activeId: entry.id })) this._available = true;
+        return { activeId: entry.id, doc: r.doc };
+      }
+    }
+    // None of them loads: a fresh Untitled joins the unreadable rows, as `openLibrary`'s own "none loadable" branch.
+    this.writeIndex(remaining);
+    const doc = createDocument();
+    const newId = await this.createProject(doc);
+    if (!newId) return null;
+    return { activeId: newId, doc };
+  }
+
+  watchProject(id: string, onChange: () => void): () => void {
+    if (!id || typeof window === 'undefined') return () => {};
+    const key = PROJECT_PREFIX + id;
+    // `storage` fires only in the OTHER tabs of this origin. A null key is `clear()`, which removed this project too.
+    // Another storage area (sessionStorage) is not ours.
+    const on = (e: StorageEvent) => {
+      if (e.storageArea && e.storageArea !== this.store) return;
+      if (e.key === key || e.key === null) onChange();
+    };
+    window.addEventListener('storage', on);
+    return () => window.removeEventListener('storage', on);
   }
 
   async setActiveProject(id: string): Promise<void> {
@@ -490,6 +534,12 @@ export class BrowserStorageAdapter implements StorageAdapter {
   }
 
   async readProject(id: string): Promise<{ doc: SloydDocument } | { error: string }> {
+    return this.readProjectNow(id);
+  }
+
+  /** `readProject`'s synchronous body: `deleteProject` walks survivors with it without suspending between its index
+   *  read and its index write. */
+  private readProjectNow(id: string): { doc: SloydDocument } | { error: string } {
     if (!this.store || !id) return { error: UNREADABLE_PROJECT };
     const raw = readJSON(this.store, PROJECT_PREFIX + id);
     if (raw === null) return { error: UNREADABLE_PROJECT };

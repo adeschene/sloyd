@@ -8,7 +8,7 @@ import { Properties } from './panels/Properties';
 import { GuidesFooter } from './panels/GuidesFooter';
 import { ViewsFooter } from './panels/ViewsFooter';
 import { DimensionsFooter } from './panels/DimensionsFooter';
-import { FileMenu, SaveIndicator, StorageBanner } from './panels/FileMenu';
+import { ChangedElsewhereBanner, FileMenu, SaveIndicator, StorageBanner } from './panels/FileMenu';
 import type { FileMenuHandle } from './panels/FileMenu';
 import { CutList } from './panels/CutList';
 import { PlansSheet } from './panels/PlansSheet';
@@ -44,6 +44,12 @@ import { joineryRefusal as decideJoineryRefusal } from './generate/joints/tapers
 import { FEATURE_CHECK_FAILED, featureAllowed } from './generate/joints/featureZones';
 import { storage } from './storage';
 import { keepTapeDimension, useStore } from './store/store';
+
+/** How soon a failed autosave is tried again (review L2, D2). Every edit also tries again, after the usual debounce. */
+const AUTOSAVE_RETRY_MS = 5000;
+
+/** Why a switch stayed on the open project: its write failed and is being retried (review L2, D2). */
+export const NOT_SWITCHED = "Not opened — your open project's latest changes couldn't be saved. Use Export, or delete a project you don't need, then try again.";
 
 export default function App() {
   const undo = useStore((s) => s.undo);
@@ -230,19 +236,28 @@ export default function App() {
   // degrade to TODAY'S APP, not to an empty one or to a menu that lies.
   const [libraryAvailable, setLibraryAvailable] = useState(false);
 
+  // What storage holds for the open project: the document last LOADED into it or last WRITTEN to it (review D1). The
+  // autosave effect writes only when the screen differs from this, so a load is never a save — no rewrite at the
+  // current schema, no `savedAt` bump, nothing a newer loader dropped persisted — and an undo back to what storage
+  // already holds writes nothing. It is "last written", not "last loaded": edit, write, then undo back to the loaded
+  // object, and storage holds the edit, so that undo IS written. Set by `adoptProject` and by the write thunk below on
+  // success, never anywhere else.
+  const committed = useRef<{ id: string; doc: SloydDocument } | null>(null);
+  // The open project's last write FAILED and is being retried (review L2, D2). Per open project and owned here: the
+  // adapter's `available` is one flag for the last write of any kind, which a later small write (a duplicate, a
+  // Generate run landing, `setActiveProject`) sets true again over a project that was never saved.
+  const [writeFailed, setWriteFailed] = useState(false);
+  // Another tab wrote or removed the open project (review X2). This tab stops saving it — no merge — until the project
+  // is opened again, which loads the other tab's version.
+  const [changedElsewhere, setChangedElsewhere] = useState(false);
+
   // Restore once on mount, before any autosave can overwrite it.
   //
-  // Two hazards this guards against:
-  //  - A document edit landing while the restore is still in flight (real
-  //    with a slower storage backend than today's synchronous
-  //    localStorage): if the user's doc has moved on by the time the
-  //    restore resolves, their edit wins and the RESTORED DOCUMENT is
-  //    dropped — but activeId/libraryAvailable are adopted regardless (see
-  //    the comment below), because which project is open is not in
-  //    question just because the document lost the race.
-  //  - StrictMode's double-invoke in dev running two overlapping restores:
-  //    `cancelled` stops a stale continuation from firing after its effect
-  //    was cleaned up.
+  // An edit that lands while the restore is in flight (a slower backend than localStorage) WINS, and becomes a NEW
+  // project: it is never written into the stored project's slot (review L5, D1). If that create fails, `activeId`
+  // stays '' and nothing saves — the banner says so — rather than the scratch landing on a real project.
+  //
+  // `cancelled` stops a stale continuation from StrictMode's double-invoke firing after its effect was cleaned up.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -250,41 +265,32 @@ export default function App() {
       try {
         const { activeId: id, doc: saved, libraryAvailable: libraryOk } = await storage.openLibrary();
         if (cancelled) return;
-        // ADOPTED UNCONDITIONALLY, before the edit-wins check below.
-        // Which DOCUMENT survives is about the user's edit racing the
-        // restore; which PROJECT is open, and whether the library opened at
-        // all, is not in question either way — openLibrary already
-        // resolved, successfully, with a real answer for both. Making this
-        // conditional on the branch below is exactly what silently disabled
-        // autosave for the rest of the session: activeId stayed '' forever,
-        // the !activeId guard on the autosave effect killed every later
-        // save, and SaveIndicator kept claiming "Saved locally" with no
-        // banner to say otherwise. (This is the same hazard the old
-        // loadAutoSaved-based comment here used to name for a different
-        // path — restored below rather than lost.)
-        setActiveId(id);
         setLibraryAvailable(libraryOk);
-        // The user edited while the restore was in flight — their work
-        // wins. Only the DOCUMENT is skipped by this; activeId/
-        // libraryAvailable are already adopted above.
-        if (useStore.getState().doc !== before) {
-          setAvailable(storage.available);
+        const current = useStore.getState().doc;
+        if (current !== before) {
+          if (libraryOk) {
+            const newId = await storage.createProject(current, { activate: false });
+            if (cancelled) return;
+            if (newId) {
+              committed.current = { id: newId, doc: current };
+              // Before `setActiveId`, not in `finally`: the await below can let React run the autosave effect for
+              // the new id, and an effect that still read "not restored" would never run again.
+              restored.current = true;
+              // `activeId` changes here with no `doc` change; if the user edited again while the create was out,
+              // `doc` differs from `committed`, and this is the change that arms the autosave (inv 29's dep entry).
+              setActiveId(newId);
+              await storage.setActiveProject(newId);
+            }
+          }
+          if (!cancelled) setAvailable(storage.available);
           return;
         }
+        if (libraryOk) committed.current = { id, doc: saved };
+        setActiveId(id);
         replaceDocument(saved);
         setAvailable(storage.available);
       } catch {
-        // openLibrary itself carries a documented never-throws contract,
-        // unlike the loadAutoSaved() this replaced, so THIS catch has no
-        // data to adopt when it's openLibrary's own rejection that lands
-        // here — activeId/libraryAvailable correctly stay at their initial
-        // false/'' values (autosave off). Not a claim that nothing between
-        // the two setActiveId/setLibraryAvailable calls above and here can
-        // throw (replaceDocument is a plain store call, not a documented
-        // never-throws one) — only that if it did, activeId would already
-        // be adopted and restored.current would still correctly become
-        // true, which is fine, not the half-adopted state this comment
-        // used to warn about.
+        // openLibrary never throws by contract; this is for anything after it. `activeId` stays '' (autosave off).
         if (!cancelled) setAvailable(storage.available);
       } finally {
         if (!cancelled) restored.current = true;
@@ -297,104 +303,125 @@ export default function App() {
 
   // Debounced autosave on every document change.
   //
-  // TWO SEPARATE THINGS, and it matters which one guards which failure:
+  // The SWITCH RACE is closed by `activeId` being passed as an EXPLICIT ARGUMENT captured in the same closure as
+  // `doc`, never read back off adapter state, plus `doc` changing on every switch, so this effect's cleanup clears
+  // the outgoing project's timer before the incoming one's arms (the race test in App.test.tsx). `activeId` is a
+  // dependency in its own right: the mid-restore path above changes it without changing `doc`.
   //
-  // The protection against the SWITCH RACE is `activeId` being passed as an
-  // EXPLICIT ARGUMENT captured in the same closure as `doc` — not read back
-  // off adapter state — PLUS `doc` changing on every switch (openProject and
-  // onNewProject both call `replaceDocument` with a fresh object). That
-  // combination is what makes this effect's cleanup clear the outgoing
-  // project's pending timer before the incoming one's ever arms: `doc`
-  // alone, already in the dep list, is enough to force the rerun-and-cleanup
-  // on every switch. See the race test in App.test.tsx — and see its own
-  // comment for why `activeId`'s presence or absence in THIS dep list does
-  // not, on its own, change whether that specific race is reachable.
-  //
-  // `activeId`'s OWN reason to be a dependency is different and is not
-  // redundant: it is what arms autosave AT ALL after a mid-restore adoption,
-  // the one path where `activeId` changes without `doc` changing (the
-  // restore effect's edit-wins branch above adopts `activeId` but skips
-  // `replaceDocument`, since the user's in-flight edit is what should win).
-  // Drop `activeId` from this dep list and that adoption never reruns this
-  // effect, so autosave silently never arms for the rest of the session
-  // until some unrelated later edit happens to change `doc` on its own. See
-  // "arms autosave against the id adopted mid-restore" in App.test.tsx,
-  // verified failing under that exact mutation.
-  //
-  // A THIRD thing, added later and not a restatement of either: the effect's
-  // cleanup closes the race by CANCELLING the outgoing project's pending
-  // write, and nobody asked whether that write ever happened at all. It did
-  // not — the outgoing project's last <=600 ms of edits were discarded on
-  // every switch. `flushAutoSave` below is what makes it happen, and it
-  // carries the same id-paired-with-document shape for the same reason.
-  //
-  // THE PENDING WRITE, held as ONE record: the timer, and a THUNK that closes
-  // over the id and the document it was armed for.
-  //
-  // PROHIBITION: do not split the pair into separate refs, and do not read
-  // `activeId` back off state inside the flush. Holding them together is what
-  // makes spec §3's crossing race structurally impossible rather than
-  // timing-dependent — every flush path writes a MATCHED pair, whichever
-  // record it happens to read. Two refs can be updated one render apart, and
-  // the failure is A's document landing in B's slot, silently.
-  //
-  // The THUNK is what upgrades that prohibition from asked-for to enforced
-  // (follow-up 158). The record used to carry `{ id, doc, timer }`, and the
-  // forbidden line — `storage.autoSave(activeId, p.doc)`, the state id paired
-  // with the captured document — compiled and passed all 51 tests in this
-  // file. There is now no `p.doc` to pair anything with: the only scope where
-  // both halves exist is the effect below, where they ARE each other's
-  // counterpart by construction, and the flush has nothing to mismatch. That
-  // is a `tsc` failure rather than a review comment.
-  const pending = useRef<{ write: () => Promise<void>; timer: ReturnType<typeof setTimeout> } | null>(null);
+  // THE PENDING WRITE, held as ONE record: the timer, and a THUNK that closes over the id and the document it was
+  // armed for. PROHIBITION: do not split the pair into separate refs, and do not read `activeId` back off state
+  // inside the flush. Every flush path writes a MATCHED pair, whichever record it reads; two refs can be updated one
+  // render apart, and the failure is A's document landing in B's slot, silently (follow-up 158: with no `doc` on the
+  // record, the mismatched line does not compile).
+  const pending = useRef<{ write: () => Promise<boolean>; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   /**
-   * Write the pending autosave NOW, if there is one. Called by the debounce
-   * timer itself and — this is the point — by every handler that is about to
-   * switch which project is open.
+   * Write the pending autosave NOW, if there is one, and resolve whether storage now holds the open project (true
+   * when nothing was pending). Called by the debounce timer, by `pagehide`, and by every handler about to switch the
+   * open project — the effect's cleanup would otherwise cancel the outgoing project's last <=600 ms of edits.
    *
-   * Without it the switch handlers' `setActiveId` + `replaceDocument` re-run
-   * the effect below, whose cleanup `clearTimeout`s the outgoing project's
-   * pending write and re-arms for the INCOMING one: the outgoing project's
-   * last <=600 ms of edits are simply discarded, and switching back shows a
-   * stale document. Edit a dimension, open the caret, pick another project is
-   * the central gesture of this feature; it must not lose the edit.
+   * A FAILED write is kept and retried (review L2, D2): the record stays, with a retry timer, and the caller is told,
+   * so a switch can stay on the project rather than discard its edits under "Saved locally".
+   *
+   * `p.write()` is called BEFORE any await: on this adapter the write is then synchronous, which is what lets a
+   * `pagehide` flush land before the page goes (review X1).
    */
-  const flushAutoSave = useCallback(async () => {
+  const flushAutoSave = useCallback(async (): Promise<boolean> => {
     const p = pending.current;
-    if (!p) return;
+    if (!p) return true;
     clearTimeout(p.timer);
-    pending.current = null;
-    await p.write();
+    const ok = await p.write();
     setAvailable(storage.available);
-    setSaving(false);
+    // Replaced (a newer edit) or dropped (the project went) while the write was out: that record reports itself.
+    if (pending.current !== p) return ok;
+    if (ok) {
+      pending.current = null;
+      setSaving(false);
+    } else {
+      pending.current = { write: p.write, timer: setTimeout(() => void flushAutoSave(), AUTOSAVE_RETRY_MS) };
+    }
+    setWriteFailed(!ok);
+    return ok;
   }, []);
 
   useEffect(() => {
-    if (!restored.current || !activeId) return;
+    if (!restored.current || !activeId || changedElsewhere) return;
+    const c = committed.current;
+    if (c && c.id === activeId && c.doc === doc) {
+      // Storage already holds what is on screen (D1): a load, or an undo back to the last write. Nothing to write,
+      // and any older pending write is moot.
+      if (pending.current) clearTimeout(pending.current.timer);
+      pending.current = null;
+      setSaving(false);
+      setWriteFailed(false);
+      return;
+    }
     setSaving(true);
     const timer = setTimeout(() => {
       void flushAutoSave();
     }, 600);
-    // THE CAPTURE POINT. This closure is the one scope in the app holding a
-    // matched (id, document) pair, and it holds it because the effect reran
-    // for exactly these two values — no argument to pass, so none to swap.
-    const write = () => storage.autoSave(activeId, doc);
-    // Recorded AFTER the timer exists so the record is never half-built. A
-    // rerun overwrites it, which is correct: for an edit to the same project
-    // the newer document supersedes, and for a SWITCH the handler has already
-    // awaited `flushAutoSave` before calling `setActiveId`, so the outgoing
-    // pair was written before this line can replace it.
+    // THE CAPTURE POINT: the one scope holding a matched (id, document) pair, because the effect reran for exactly
+    // these two values. On success the pair becomes what storage holds.
+    const write = async () => {
+      const ok = await storage.autoSave(activeId, doc);
+      if (ok) committed.current = { id: activeId, doc };
+      return ok;
+    };
+    // A rerun supersedes the record: the newer document for the same project, or — on a switch — a record whose
+    // outgoing pair the handler already flushed. A kept failure's retry timer goes with the record it belonged to.
+    if (pending.current) clearTimeout(pending.current.timer);
     pending.current = { write, timer };
     return () => clearTimeout(timer);
-  }, [doc, activeId, flushAutoSave]);
+  }, [doc, activeId, flushAutoSave, changedElsewhere]);
+
+  /** Drop the pending write without writing it: its project changed in another tab. */
+  const discardPending = useCallback(() => {
+    if (pending.current) clearTimeout(pending.current.timer);
+    pending.current = null;
+    setSaving(false);
+  }, []);
+
+  // X1: closing the tab, or the page going to the background (where a mobile browser may kill it unannounced), writes
+  // the pending edit at once. Not a shortcut, so inv 27's modal flag does not apply.
+  useEffect(() => {
+    const flush = () => { void flushAutoSave(); };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [flushAutoSave]);
+
+  // X2: another tab wrote or removed the open project. Stop saving it from here; no merge.
+  useEffect(() => {
+    if (!activeId) return;
+    return storage.watchProject(activeId, () => {
+      discardPending();
+      setChangedElsewhere(true);
+    });
+  }, [activeId, discardPending]);
+
+  /** Make `id` the open project with `doc` as what storage holds for it. Every adopting handler goes through here. */
+  const adoptProject = useCallback((id: string, doc: SloydDocument) => {
+    committed.current = { id, doc };
+    setWriteFailed(false);
+    setChangedElsewhere(false);
+    setActiveId(id);
+    replaceDocument(doc);
+  }, [replaceDocument]);
 
   // Switching IS a replaceDocument call (invariant 24, spec §3.1): a fresh
   // action would have to re-derive every held-point clearing rule, and a
   // wholesale rewrite of doc.boards is exactly what that invariant names.
   //
   // Every switch handler FLUSHES first: the pending write is for the project
-  // being left, and the effect's cleanup would otherwise throw it away.
+  // being left, and the effect's cleanup would otherwise throw it away. A flush
+  // that FAILS blocks the switch (review L2, D2): the user stays on the project,
+  // its edits kept and retried, the banner up. The token is bumped BEFORE the
+  // flush, so a blocked switch never declines a later click — that one flushes
+  // again, and wins if the write now lands (invariant 32).
   //
   // ONE SHARED IN-FLIGHT TOKEN for every handler that adopts a new active
   // project, and the rule it enforces is one sentence: THE LAST HANDLER TO
@@ -421,8 +448,9 @@ export default function App() {
   // Resolves null when the project opened (or the click was superseded or a no-op), else why it cannot be opened (fu 35).
   const openProject = useCallback(async (id: string): Promise<string | null> => {
     const token = ++switchToken.current;
-    if (id === activeId) return null;
-    await flushAutoSave();
+    // The open row is a no-op — unless another tab changed it (X2), when opening it again loads that version.
+    if (id === activeId && !changedElsewhere) return null;
+    if (!(await flushAutoSave())) return token === switchToken.current ? NOT_SWITCHED : null;
     const next = await storage.loadProject(id);
     if (token !== switchToken.current) return null;
     if (!next) {
@@ -430,7 +458,6 @@ export default function App() {
       const r = await storage.readProject(id);
       return 'error' in r ? r.error : null;
     }
-    setActiveId(id);
     // Opening a project is what "not yet opened" ends, by whatever route —
     // the dialog's Open, or the project menu's row. Here rather than in the
     // dialog's handler so the menu route clears it too. Returns the SAME set
@@ -442,7 +469,7 @@ export default function App() {
       n.delete(id);
       return n;
     });
-    replaceDocument(next);
+    adoptProject(id, next);
     await storage.setActiveProject(id);
     // BELOW the token check, unlike the other three handlers, and for the
     // reason 158's limit states rather than by drift: `loadProject` moves no
@@ -452,7 +479,7 @@ export default function App() {
     // above the check would report nothing.
     setAvailable(storage.available);
     return null;
-  }, [activeId, replaceDocument, flushAutoSave]);
+  }, [activeId, changedElsewhere, adoptProject, flushAutoSave]);
 
   // Creates a fresh project, makes it the active one, and swaps the document
   // in — the same replaceDocument-based shape as openProject and for the same
@@ -506,14 +533,14 @@ export default function App() {
   const onNewProject = useCallback(async () => {
     const next = createDocument('Untitled');
     const token = ++switchToken.current;
-    await flushAutoSave();
+    // A failed flush leaves the user where they are; the banner already says why.
+    if (!(await flushAutoSave())) return;
     const id = await storage.createProject(next, { activate: false });
     setAvailable(storage.available);
     if (!id || token !== switchToken.current) return;
-    setActiveId(id);
-    replaceDocument(next);
+    adoptProject(id, next);
     await storage.setActiveProject(id);
-  }, [replaceDocument, flushAutoSave]);
+  }, [adoptProject, flushAutoSave]);
 
   // Duplicate does NOT switch: you asked for a copy, not to leave what you
   // were doing. The new row appears in the list on the menu's own refresh.
@@ -537,7 +564,8 @@ export default function App() {
   // checked, so that a later reader does not preserve an ordering that means
   // nothing while feeling protected by it.
   const onDuplicateProject = useCallback(async (id: string): Promise<DuplicateFailure | null> => {
-    await flushAutoSave();
+    // A copy taken from storage would be missing the open project's unsaved edits.
+    if (!(await flushAutoSave())) return 'write-failed';
     const copyId = await storage.duplicateProject(id);
     setAvailable(storage.available);
     if (copyId) return null;
@@ -557,6 +585,12 @@ export default function App() {
   // document, and its pending write must not be cancelled by the rerender the
   // delete causes. Deleting the open project flushes into a key that is about
   // to be removed, which is harmless.
+  //
+  // Unlike the other three, a FAILED flush does not block a delete (review
+  // D2): at quota, deleting a project is how the user frees room. A background
+  // delete then retries the kept write at once. Deleting the open project
+  // adopts its replacement, whose committed document drops the kept write in
+  // the autosave effect, so no stale retry reaches the deleted id.
   //
   // `null` also covers a third case nobody enumerated at first — the open
   // project was destroyed and its replacement could not be written — where
@@ -590,10 +624,11 @@ export default function App() {
     const next = await storage.deleteProject(id);
     setAvailable(storage.available);
     if (next && token === switchToken.current) {
-      setActiveId(next.activeId);
-      replaceDocument(next.doc);
+      adoptProject(next.activeId, next.doc);
+      return;
     }
-  }, [replaceDocument, flushAutoSave]);
+    if (pending.current) await flushAutoSave();
+  }, [adoptProject, flushAutoSave]);
 
   // The trigger for Import now lives in ProjectMenu; the flow itself and its
   // error surface stay owned by FileMenu (see fileMenuRef below). This is
@@ -609,7 +644,9 @@ export default function App() {
   // token.
   const importIntoLibrary = useCallback(async (doc: SloydDocument) => {
     const token = ++switchToken.current;
-    await flushAutoSave();
+    if (!(await flushAutoSave())) {
+      throw new DocumentError("Couldn't import — your open project's latest changes couldn't be saved.");
+    }
     const id = await storage.createProject(doc, { activate: false });
     // Before the throw below, not after it: the banner must not lag behind
     // the error the user is already reading.
@@ -625,10 +662,9 @@ export default function App() {
       throw new DocumentError('Could not save the imported project.');
     }
     if (token !== switchToken.current) return;
-    setActiveId(id);
-    replaceDocument(doc);
+    adoptProject(id, doc);
     await storage.setActiveProject(id);
-  }, [replaceDocument, flushAutoSave]);
+  }, [adoptProject, flushAutoSave]);
 
   const fileMenuRef = useRef<FileMenuHandle>(null);
   const onImportProject = useCallback(() => {
@@ -1003,10 +1039,11 @@ export default function App() {
           generating={generations.live > 0 ? { live: generations.live, total: batchSize } : null}
           newIds={newIds}
         >
-          <SaveIndicator saving={saving} available={available} />
+          <SaveIndicator saving={saving} available={available && !writeFailed && !changedElsewhere} />
           <FileMenu ref={fileMenuRef} onImported={importIntoLibrary} />
         </Toolbar>
-        <StorageBanner available={available} />
+        <StorageBanner available={available && !writeFailed} />
+        {changedElsewhere && <ChangedElsewhereBanner />}
         <main className="workspace">
           {/*
             The viewport and anything drawn OVER it share one positioned

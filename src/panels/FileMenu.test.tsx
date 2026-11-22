@@ -14,7 +14,7 @@ vi.mock('../storage', () => ({
     available: true,
     capabilities: { recentFiles: false, realPaths: false },
     loadAutoSaved: () => Promise.resolve(null),
-    autoSave: () => Promise.resolve(undefined),
+    autoSave: () => Promise.resolve(true),
     exportProject: (...args: unknown[]) => exportProject(...args),
     importProject: (...args: unknown[]) => importProject(...args),
     listRecent: () => Promise.resolve([]),

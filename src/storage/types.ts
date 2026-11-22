@@ -57,7 +57,9 @@ export interface StorageAdapter {
   readonly capabilities: StorageCapabilities;
 
   /**
-   * Persist one project. Callers debounce; this must never throw (inv 7).
+   * Persist one project. Callers debounce; this must never throw (inv 7). Resolves true when the document and its
+   * index row are both committed, false otherwise — THIS write's verdict, which `available` (the last write of any
+   * kind) cannot give: a later small write sets `available` true again over a project that was never saved (L2).
    *
    * The id is an EXPLICIT ARGUMENT, not adapter state, and that is what
    * closes the switch race: a debounce armed while project A was open would
@@ -65,7 +67,7 @@ export interface StorageAdapter {
    * silent data loss, invisible in any screenshot. Do not "simplify" this
    * back to a remembered active id.
    */
-  autoSave(id: string, doc: SloydDocument): Promise<void>;
+  autoSave(id: string, doc: SloydDocument): Promise<boolean>;
   /** Boot: read the library, adopting the legacy autosave slot on first run. */
   openLibrary(): Promise<{ activeId: string; doc: SloydDocument; libraryAvailable: boolean }>;
   /** One project's document, or null if its key is missing or unusable. */
@@ -98,6 +100,11 @@ export interface StorageAdapter {
    * adopted (switch to it); null must not trigger a `replaceDocument` call.
    */
   deleteProject(id: string): Promise<{ activeId: string; doc: SloydDocument } | null>;
+  /**
+   * Call `onChange` when ANOTHER tab writes or removes this project (X2); a tab's own writes never call it. Returns
+   * the unsubscribe. Never throws.
+   */
+  watchProject(id: string, onChange: () => void): () => void;
   /** Record which project is open, so the next boot returns to it. */
   setActiveProject(id: string): Promise<void>;
   /** "Save as" — writes the project out. May prompt the user. */
