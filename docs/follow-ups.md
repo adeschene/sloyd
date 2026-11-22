@@ -10847,8 +10847,10 @@ check: `docs/browser-verification-noop-r3.md` (old code A/B: every case wrote; f
 **Status:** closed. MERGED `916b131c` and DEPLOYED 2026-11-22 as `index--yQ39Bo3.js`; browser check PASS.
 **874. Store against loader (code review 2026-11-22, R4: S2, L8, L9, L10; S9 recorded; M8 to R5).** Built 2026-11-22 on branch
 `store-loader-r4`, no schema change. Method: the review's store fuzz extended with 35 feature actions over 14 real fixtures
-(stools, tables, carcasses, frames, a drawer, a bookcase), each seed opened by its fixture's own planner at known-good settings;
-after every step: reload is identity, undo then redo is identity, no empty undo entry, every number finite, nothing throws
+(stools, tables, carcasses, frames, a drawer, a bookcase), most seeds opened by one of their fixture's planners at known-good
+settings (written: spline, butt biscuits, dovetail, key, leg sockets, stretcher, dowel, biscuit again, both aprons; NOT exercised,
+whatever the fuzz tried: cam joint, box joint, biscuit the miters at the opening, `mortiseToFit` (1 write), `fitApron`, `fitStretcher` —
+left to R5, R10 and R11); after every step: reload is identity, undo then redo is identity, no empty undo entry, every number finite, nothing throws
 (280 seeds × 80 steps; the fuzz is kept, renamed so vitest skips it, at `tmp/code-review-r4-fuzz/`). Then non-finite input fed to
 every raw-number action. **S2:** `unlinkBoards` prunes a Shape left with no user. **L9 (new):** 400 typed or pasted digits parsed to
 `Infinity` and reached the store from any length or price field; the next load refused the project. `parseLength` reads non-finite
@@ -10865,5 +10867,14 @@ tenon reports `end` and builds nothing (faulted kept); recorded: a round tenon d
 one that builds; (7) a profile `run` that is an array drops the profile (it refused the project). Found and recorded: **S9** (latent store
 inputs the UI never sends) and **M8** (Biscuit again on butt joints throws out of the click handler; for R5). Tests:
 `store.loader.test.ts`, `loaderRules.test.ts`, `finite.test.ts`, the parse and price tests; every one red before its fix; five
-existing tests that pinned the old clamp or the `/` re-mint rewritten to the rulings.
+existing tests that pinned the old clamp rewritten to the ruling (four in `document.test.ts`, one in `linksToShapes.test.ts`); the
+`/` fix was narrowed to keep the specs' duplicate re-mint, so those tests stand unchanged. Stale statements fixed with L10: the
+Properties note under a cut that removes nothing ("It will be dropped when the project is reopened" now reads "It comes back if the board
+grows back to fit it": **copy for the user to review**), and comments in `cuts.ts` and `Properties.tsx`. Checked: a kept cut's row stays
+editable (each field's max follows the others: an offset past the end is typed back first, then width, depth and stops); a `/` in a type
+id is never split (every `/` split reads occurrence paths); a cut past the end inside a MIRRORED assembly reads negative in the world view,
+and an edit there lowers back to the stored positive offset (tested). Residue, record-only: (a) a cut that removes ALL the stock after a
+thickness shrink is kept in the session and dropped on load (the loader's deliberate drop: a board coming back whole is unmistakable);
+(b) a first load and a second load can differ in KEY ORDER only (a dissolved one-user shape; a file without the built-in band), which the
+fuzz cannot see (it compares canonical JSON) and nothing reads since R1 (a load is not a save).
 **Status:** built; browser check pending.

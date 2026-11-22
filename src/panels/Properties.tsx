@@ -83,11 +83,11 @@ function CutRow({ board, cut, units, solids }: { board: Board; cut: Cut; units: 
   const faceDim = board[cut.face];
   const acrossDim = board[cut.across];
 
-  // Computed from the POST-patch cut, not the loader's clamped values —
-  // nothing here has been clamped, so a cut can reach an out-of-range state
-  // in-session (e.g. shrinking `face` after adding the cut). `>=`/`<=`
-  // therefore refuses everything the loader's `===` would later drop, not
-  // just the exact edge it checks.
+  // Computed from the POST-patch cut. Nothing clamps a cut (the loader keeps
+  // one a shrink left out of range, code review R4 (C)), so a cut can be out of
+  // range (e.g. shrinking `face` after adding the cut). `>=`/`<=` therefore
+  // refuses everything the loader's own removes-all-stock test would drop, on
+  // the clipped box, not just the exact edge.
   const wouldRemoveAll = (patch: Partial<Cut>) => {
     const next = { ...cut, ...patch };
     const p = positionAxisOf(next.face, next.across);
@@ -161,10 +161,10 @@ function CutRow({ board, cut, units, solids }: { board: Board; cut: Cut; units: 
    *
    * So: clamp only when a value is no longer legal, and prefer a clamp over
    * a reset — a clamped number is closer to the user's intent than a
-   * recomputed default. Clamp order mirrors validateCuts' documented order
-   * (offset into [0, newPosDim] first, then width into [0, newPosDim -
-   * offset]): clamping width first would let an already-out-of-range offset
-   * eat into it twice.
+   * recomputed default. Clamp order: offset into [0, newPosDim] first, then
+   * width into [0, newPosDim - offset]; clamping width first would let an
+   * already-out-of-range offset eat into it twice. (This is the panel's own
+   * clamp, on an axis change; the loader clamps nothing since R4 (C).)
    *
    * The one case that is NOT a clamp: if offset was clamped all the way to
    * newPosDim (the old offset was at or past the new axis's full length),
@@ -223,12 +223,12 @@ function CutRow({ board, cut, units, solids }: { board: Board; cut: Cut; units: 
       </div>
 
       {/* Kept rather than dropped, so growing the board back restores the
-          joint; the cut list leaves it out meanwhile. The loader drops such a
-          cut on the next open, and the note says so (follow-up 178). */}
+          joint; the cut list leaves it out meanwhile (follow-up 178). The loader
+          keeps it too (code review R4 (C)), so the note says it stays. */}
       {cutRemovesNothing(board, cut) && (
         <p className="field-note" role="status">
-          This cut no longer fits the board and removes nothing. It will be dropped when the
-          project is reopened.
+          This cut no longer fits the board and removes nothing. It comes back if the board grows
+          back to fit it.
         </p>
       )}
 

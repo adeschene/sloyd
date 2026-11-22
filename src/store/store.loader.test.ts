@@ -100,3 +100,34 @@ describe('a non-finite number never reaches the document (R4)', () => {
     expect(s().doc).toBe(doc);
   });
 });
+
+/**
+ * R4 (C): a cut a shrink leaves past the end is kept as stored. Through a MIRRORED assembly the world view reflects it to a
+ * negative offset; an edit made through that view (a depth change) must lower back to the stored, positive offset, or the
+ * loader's `max(0, offset)` would change it on reload.
+ */
+describe('a cut left past the end, inside a mirrored assembly (R4 (C))', () => {
+  for (const mirrored of [false, true]) {
+    it(mirrored ? 'mirrored' : 'plain', () => {
+      s().replaceDocument(createDocument('Mirror'));
+      s().addBoard();
+      const id = s().doc.boards[0]!.id;
+      s().addCut(id);
+      s().selectAll();
+      s().groupSelected();
+      const inst = s().doc.instances[0]!.id;
+      if (mirrored) s().mirrorAssembly(inst, true);
+      const occ = worldParts(s().doc)[0]!;
+      const cut = occ.cuts[0]!;
+      s().updateBoards([occ.id], { length: cut.offset - 1 });          // the cut now lies wholly past the end
+      expect(reloaded(s().doc)).toBe(asStored(s().doc));
+      const world = worldParts(s().doc)[0]!.cuts[0]!;
+      expect(s().updateCut(occ.id, world.id, { depth: world.depth / 2 })).toBeNull();
+      const stored = (s().doc.definitions[0]!.boards[0] as { cuts: { offset: number }[] }).cuts[0]!;
+      expect(stored.offset).toBeGreaterThanOrEqual(0);
+      expect(reloaded(s().doc)).toBe(asStored(s().doc));
+      s().updateBoards([occ.id], { length: 24 });                       // grown back: the cut is where it was
+      expect(worldParts(s().doc)[0]!.cuts[0]!.offset).toBe(cut.offset);
+    });
+  }
+});

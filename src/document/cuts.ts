@@ -141,7 +141,8 @@ export function clippedRegion(board: Board, cut: Cut): Region {
  *
  * Such a cut is kept in the document (shrinking a board and growing it back
  * must not lose the joint), but the cut list does not print it and Properties
- * says so. The loader drops it on the next open, as it always has.
+ * says so. The loader keeps it too (code review R4 (C), the user's ruling; it
+ * used to clamp or drop it on the next open).
  */
 export function cutRemovesNothing(board: Board, cut: Cut): boolean {
   const region = cutRegion(board, cut);
@@ -515,13 +516,11 @@ export function pointToLocalXYZ(board: Board, point: Point): [number, number, nu
  * Far below anything meaningful at the bench (1/16in display precision) and
  * well above float ULP drift.
  *
- * `validateCuts` in document.ts clamps a cut's width with
- * `posDim - offset` — its own docstring notes that a board shrunk below an
- * existing cut is a real, reachable case, not a corrupt file. That
- * subtraction means `offset + width` is a round-trip through floating point,
- * not the exact `posDim` it started from, so a genuine rabbet produced by
- * that clamp can miss an exact `===` comparison by a couple of ULP. Do not
- * simplify this back to `===`.
+ * `offset + width` is a round trip through floating point, not an exact
+ * `posDim`: a rabbet typed as an offset and a width (and, before code review
+ * R4 (C), one produced by `validateCuts`' old width clamp `posDim - offset`,
+ * still in projects saved then) can miss an exact `===` comparison by a couple
+ * of ULP. Do not simplify this back to `===`.
  */
 export const FLUSH_EPSILON = 1e-9;
 
