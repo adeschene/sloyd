@@ -721,8 +721,22 @@ describe('project CRUD', () => {
   it('autoSave never throws when storage is full', async () => {
     const { store, adapter, activeId } = await boot();
     store.full = true;
-    await expect(adapter.autoSave(activeId, createDocument())).resolves.toBeUndefined();
+    await expect(adapter.autoSave(activeId, createDocument())).resolves.toBe(false);
     expect(adapter.available).toBe(false);
+  });
+
+  it('autoSave resolves true when the document and its row are committed', async () => {
+    const { adapter, activeId } = await boot();
+    await expect(adapter.autoSave(activeId, docWithBoard())).resolves.toBe(true);
+  });
+
+  it('autoSave resolves false for an id with no row, and for a failed index commit', async () => {
+    const { adapter } = await boot();
+    await expect(adapter.autoSave('ghost', docWithBoard())).resolves.toBe(false);
+    const store = new FailingIndexWriteStorage();
+    seedIndex(store, 'p1');
+    store.failIndex = true;
+    await expect(new BrowserStorageAdapter(store).autoSave('p1', docWithBoard())).resolves.toBe(false);
   });
 
   it('autoSave does not report available when the index write fails, even though the project write persisted (Finding 1)', async () => {

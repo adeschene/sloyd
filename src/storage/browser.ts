@@ -39,10 +39,10 @@ export class BrowserStorageAdapter implements StorageAdapter {
     return { recentFiles: false, realPaths: false };
   }
 
-  async autoSave(id: string, doc: SloydDocument): Promise<void> {
+  async autoSave(id: string, doc: SloydDocument): Promise<boolean> {
     if (!this.store || !id) {
       this._available = false;
-      return;
+      return false;
     }
     // Refuse rather than commit an empty index over one that is present but
     // unusable — matches openLibrary's own refuse-don't-clobber rule
@@ -52,7 +52,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
     const index = this.readIndexForWrite();
     if (!index) {
       this._available = false;
-      return;
+      return false;
     }
     // REFUSE an id the index does not name. `touchEntry` only ever updates a
     // row that already exists, so writing here would produce a project key no
@@ -71,7 +71,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
     // `available === false` is precisely the report it asks for.
     if (!index.projects.some((p) => p.id === id)) {
       this._available = false;
-      return;
+      return false;
     }
     try {
       this.store.setItem(PROJECT_PREFIX + id, JSON.stringify(doc));
@@ -79,10 +79,11 @@ export class BrowserStorageAdapter implements StorageAdapter {
       // Quota exceeded, or private browsing. Never throw from an autosave —
       // the UI surfaces `available === false` as a banner instead.
       this._available = false;
-      return;
+      return false;
     }
     const ok = this.writeIndex(touchEntry(index, id, doc.name, this.now()));
     if (ok) this._available = true;
+    return ok;
   }
 
   async loadAutoSaved(): Promise<SloydDocument | null> {

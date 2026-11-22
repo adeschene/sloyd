@@ -240,8 +240,9 @@ const setActiveProject = vi.fn((...args: [string]) => fake.setActiveProject(...a
 const defaultAutoSave = async (id: string, doc: SloydDocument) => {
   mockAvailable = Boolean(id);
   fake.autoSave(id, doc);
+  return Boolean(id);
 };
-const autoSave = vi.fn<(id: string, doc: SloydDocument) => Promise<void>>(defaultAutoSave);
+const autoSave = vi.fn<(id: string, doc: SloydDocument) => Promise<boolean>>(defaultAutoSave);
 let llmSettings: import('./storage/types').LlmSettings | null = null;
 const getLlmSettings = vi.fn(async () => llmSettings);
 const setLlmSettings = vi.fn(async (s: import('./storage/types').LlmSettings) => { llmSettings = s; return true; });
@@ -447,6 +448,7 @@ describe('App restore-on-mount', () => {
     const writes: Array<{ id: string; name: string }> = [];
     autoSave.mockImplementation(async (id: string, doc: SloydDocument) => {
       writes.push({ id, name: doc.name });
+      return true;
     });
 
     try {
@@ -598,6 +600,7 @@ describe('App project switching', () => {
     // `beforeEach` already resets is the shape that goes stale first.
     autoSave.mockImplementation(async (id: string, doc: SloydDocument) => {
       writes.push({ id, name: doc.name });
+      return true;
     });
 
     try {
@@ -648,6 +651,7 @@ describe('App project switching', () => {
     const writes: Array<{ id: string; name: string }> = [];
     autoSave.mockImplementation(async (id: string, doc: SloydDocument) => {
       writes.push({ id, name: doc.name });
+      return true;
     });
 
     try {

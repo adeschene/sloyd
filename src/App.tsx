@@ -346,7 +346,7 @@ export default function App() {
   // both halves exist is the effect below, where they ARE each other's
   // counterpart by construction, and the flush has nothing to mismatch. That
   // is a `tsc` failure rather than a review comment.
-  const pending = useRef<{ write: () => Promise<void>; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const pending = useRef<{ write: () => Promise<boolean>; timer: ReturnType<typeof setTimeout> } | null>(null);
 
   /**
    * Write the pending autosave NOW, if there is one. Called by the debounce
