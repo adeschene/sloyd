@@ -32,9 +32,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 ## Status
 
 - **Production: `622d94c1` (merge `2c926b46` of `slot-joint-callouts`), bundle `index-DpPY3v-B.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (slot joint callouts fu 778, 807, 837, 853, 865, deployed 2026-11-13; detail: `docs/rounds.md`).
-- **Rollback:** to `91ba6f74` (`index-CBJ2xIJR.js`), `eb78d1f9` or `366547dd` is free (no schema change); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
+- **Rollback:** to `91ba6f74` (`index-CBJ2xIJR.js`), `eb78d1f9` or `366547dd` is free (no schema change); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first. Until the persistence round (review R1) is deployed, **opening** a project also saved it at the current schema (review L3), so "saved at 44" means every project opened on a 44 build.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-13):** nothing built and undeployed (slot joint callouts DEPLOYED 2026-11-13). The FF lens size by eye PASSED (the user, 2026-11-13). Now: the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
+- **NEXT (2026-11-22):** the persistence round (code review R1, fu 871) is MERGED, NOT deployed: owed the browser check (fu 871 (a)), then the deploy. Next review row: R2 (`docs/code-review-2026-11-22.md` §5). Slot joint callouts DEPLOYED 2026-11-13. The FF lens size by eye PASSED (the user, 2026-11-13). Now: the Plans session (fu 654's half), tenons by eye, and the feature-sized list (ask first).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -255,7 +255,11 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     clear), and typed capture APPENDS. The displayed text and the next keystroke's effect
     must not disagree.
 29. **`autoSave(id, doc)` takes the id as an argument, never adapter state.** The
-    `activeId` dep entry is load-bearing (the edit-wins restore path); do not remove it.
+    `activeId` dep entry is load-bearing (the edit-wins restore path, which makes a NEW project); do not remove it.
+    **A load is not a save:** autosave arms only when the screen differs from `committed` (last loaded or last
+    WRITTEN); a failed write is kept, retried, and blocks Open/New/Import/Duplicate (not Delete), tracked as
+    `writeFailed`, never read off `available`; `pagehide`/hidden flush synchronously; another tab's write stops
+    this tab saving (`watchProject`). Full text: `docs/invariants.md`.
     Every switch FLUSHES the pending write first. The pending record is `{ write, timer }`
     with `write` a thunk capturing the matched pair. **PROHIBITION: do not split it into
     refs, read `activeId` back in the flush, or put the id or doc back on the record.**
@@ -266,12 +270,13 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 31. **Write the project key, verify it reads back, THEN commit the index — in one
     primitive, `writeVerifiedProject`.** `autoSave` refuses an id with no index row. Every
     mutation reads through `readIndexForWrite` and refuses on an unusable index;
-    `deleteProject` refuses before touching the project key.
+    `deleteProject` refuses before touching the project key, and hands back the first survivor that LOADS (read
+    synchronously), never a blank stand-in; a key whose row failed to commit is removed.
 32. **Every adopting handler bumps ONE `switchToken`; the last to start owns the
     outcome.** Never decline a second click. The token check sits on the same side as the
     persisted-id write (hence `createProject(…, { activate: false })` then
     `setActiveProject`). `onDeleteProject` is the documented exception; `deleteProject`'s
-    index writes stay synchronous with its read.
+    index writes stay synchronous with its read. A switch blocked by a failed flush is not a decline (token first).
 33. **Duplicate ids are repaired on LOAD by `takeId`; the FIRST keeps its id**, the later
     is re-minted (never all of them), and `seen.add` lives inside `takeId`. Scopes per id kind:
     `docs/invariants.md`. `/` in an id is re-minted. A guide with no id is dropped; a construction line (axis or oblique) shares `guides`' scope. Face biscuit slots share ONE scope per part with `miterSlots` (inv 70).
@@ -543,7 +548,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15166 tests (2 todo) across 458 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15189 tests (2 todo) across 459 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -552,7 +557,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–870). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–871). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
