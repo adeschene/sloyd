@@ -25,7 +25,7 @@ import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
 import { PROFILE_KINDS, profileOf, profileAsymmetric, canonicalRun } from './profiles';
 import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, halfCircleSlack, segmentsCross, twiceArea } from './curves';
-import { clamp, mirrorCutAlong } from './mirrorCut';
+import { mirrorCutAlong } from './mirrorCut';
 import { dropUnresolved, repairTree } from './treeRepair';
 import { positionAxisOf, horizontalOf } from './geometry';
 import { seamFree, withinBound } from './lean';
@@ -512,22 +512,18 @@ const VALID_DIMENSIONS: Dimension[] = ['length', 'width', 'thickness'];
 const VALID_FROMS: CutFrom[] = ['min', 'max'];
 
 /**
- * Cuts that fit the board, with unique ids.
+ * The well-formed rectangular cuts, with unique ids.
  *
- * Clamps rather than rejects, because a saved document must always open and a
- * board whose length was later shrunk below an existing cut is a real case,
- * not a corrupt file. The panel is the half that refuses bad entry (see
- * Properties.tsx); this half brings an existing cut back inside the board.
+ * A cut a shrink has left past the board (an offset past its end, a width over it, a depth deeper than the face, stops that
+ * now cross or outrun the across dimension) is KEPT exactly as stored, as every other feature's later fault is (code review
+ * R4 (C), the user's ruling 2026-11-22; fu 178: shrinking a part and growing it back is ordinary sizing, and dropping the cut
+ * would lose the joint). `cutRemovesNothing` is how every reader treats one. This loader used to clamp them, so a reload
+ * deleted or narrowed what the session still had.
  *
- * The clamp ORDER is load-bearing: offset into [0, dim] first, then width into
- * [0, dim - offset]. The other order gives different results for a cut that
- * starts past the end.
- *
- * Three things are dropped rather than clamped: a cut with nothing left after
- * clamping, a cut whose `across` is its own `face` (unrepresentable through
- * the panel, reachable in a hand-edited file), and a cut that would remove ALL
- * the stock — there is no nearest legal cut for that one, and a board coming
- * back whole is unmistakable where a board coming back invisible is not.
+ * Dropped: a malformed cut (an unknown dimension or side, a non-finite offset, width or depth), a width or depth that is not
+ * positive, a cut whose `across` is its own `face` (unrepresentable through the panel), and a cut that would remove ALL the
+ * stock, judged on its box clipped to the board — there is no nearest legal cut for that one, and a board coming back whole
+ * is unmistakable where a board coming back invisible is not. A negative offset reads as 0 (the panel's own minimum).
  */
 function validateCuts(raw: unknown, board: Pick<Board, Dimension>): Cut[] {
   if (!Array.isArray(raw)) return [];
@@ -550,9 +546,9 @@ function validateCuts(raw: unknown, board: Pick<Board, Dimension>): Cut[] {
     const posDim = board[positionAxisOf(face, across)];
     const faceDim = board[face];
 
-    const offset = clamp(c.offset as number, 0, posDim);
-    const width = clamp(c.width as number, 0, posDim - offset);
-    const depth = clamp(c.depth as number, 0, faceDim);
+    const offset = Math.max(0, c.offset as number);
+    const width = c.width as number;
+    const depth = c.depth as number;
     if (width <= 0 || depth <= 0) continue;
 
     // Defaulted, not refused, like stock.kerf: a missing or bogus stop is "no
@@ -560,16 +556,16 @@ function validateCuts(raw: unknown, board: Pick<Board, Dimension>): Cut[] {
     // is dropped like a zero-width cut — never clamped toward each other,
     // because no nearest legal value keeps both numbers and guessing which stop
     // to shorten moves the mortise.
-    const acrossDim = board[across];
+    // A stop pair that now leaves no length is KEPT, as an offset past the end is: the cut removes nothing until the part
+    // grows back (R4 (C)).
     const stopOf = (v: unknown) =>
-      typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(v, acrossDim) : 0;
+      typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
     const stopMin = stopOf(c.stopMin);
     const stopMax = stopOf(c.stopMax);
-    if (stopMin + stopMax >= acrossDim) continue;
 
-    // The cut's box is the whole board: full depth, the full position axis,
-    // and — only when neither end is stopped — the full across axis.
-    if (depth === faceDim && offset === 0 && width === posDim &&
+    // The cut's box, clipped to the board, is the whole board: full depth, the full position axis, and — only when neither
+    // end is stopped — the full across axis.
+    if (depth >= faceDim && offset === 0 && width >= posDim &&
         stopMin === 0 && stopMax === 0) continue;
 
     // Scoped to THIS board's `seen`, not the document's: `Properties.tsx` keys

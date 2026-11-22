@@ -54,3 +54,32 @@ describe('a malformed profile run drops the profile, never refuses the project (
     expect(part(withPart({ profiles: [{ ...ro, run: { loop: true } }] })).profiles).toHaveLength(1);
   });
 });
+
+/**
+ * Code review R4 (C), the user's ruling 2026-11-22: a cut a shrink has left past the part's end is KEPT on load exactly as stored,
+ * as every other feature is (a fault a later edit causes is kept; fu 178: growing the part back restores the joint). The loader
+ * used to clamp it, so a reload deleted or narrowed what the session still had.
+ */
+describe('a rectangular cut a shrink left out of range is kept as stored (R4)', () => {
+  const cut = (o: object) => ({ id: 'c', face: 'thickness', from: 'max', across: 'width', offset: 4, width: 1, depth: 0.25, stopMin: 0, stopMax: 0, ...o });
+  const cutsOf = (o: object, b: object = {}) => part(withPart({ length: 10, ...b, cuts: [cut(o)] })).cuts;
+  it.each<[string, object, object]>([
+    ['wholly past the end', { offset: 25 }, {}],
+    ['straddling the end', { offset: 9.5, width: 1 }, {}],
+    ['deeper than the part is thick', { depth: 1 }, { thickness: 0.75 }],
+    ['stops that now cross', { stopMin: 3, stopMax: 3 }, { width: 5 }],
+    ['a stop longer than the part is wide', { stopMin: 6 }, { width: 5 }],
+  ])('%s', (_label, o, b) => {
+    expect(cutsOf(o, b)).toEqual([cut(o)]);
+  });
+  it('still drops a malformed cut', () => {
+    expect(cutsOf({ width: 0 })).toEqual([]);
+    expect(cutsOf({ depth: -1 })).toEqual([]);
+    expect(cutsOf({ offset: 'x' })).toEqual([]);
+    expect(cutsOf({ across: 'thickness' })).toEqual([]);
+  });
+  it('still drops a cut that removes ALL the stock (a board coming back whole is unmistakable)', () => {
+    expect(cutsOf({ offset: 0, width: 10, depth: 0.75 }, { thickness: 0.75 })).toEqual([]);
+    expect(cutsOf({ offset: -1, width: 12, depth: 2 }, { thickness: 0.75 })).toEqual([]);
+  });
+});
