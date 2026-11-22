@@ -173,7 +173,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
    so they have their own store actions; a LEANING part's resize or turn keeps its pivot instead (inv 57). A future tool that moves *and* turns in one gesture must carry its own `position`
    in the same patch.
 3. **The `dragging` ref guard in `Gizmo.tsx`**: never sync the document into the proxy
-   mid-drag (jitter/drift).
+   mid-drag (jitter/drift); the pre-drag capture-phase resync keeps it.
 4. **Gesture snapshots are lazy** — taken on the first `edit()` in a gesture, never in
    `beginGesture()`, or undo gets no-op entries.
 5. **A field with a local draft (`DimensionField`, `NameField`) skips adopting external
@@ -241,7 +241,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     - Guide ownership is `ownedByGuide`, never `owner.id` alone; `moveGuideLine` and `removeGuide` drop through ONE helper, `dropHeldOwnedBy`.
 25. **Exact moves are never rounded to the drag grid (`SNAP_INCHES`, or 1 mm in a metric project — `snapToGrid`)**: snap move, click-placed guide, a crossing of two AXIS lines, a typed line edit and an axis line's hit on a square face (the plane's own constant),
     ray-typed guide, axis-placed guide, copy in a row (k·step from the original), align and space evenly (from the first, never a running position), stretch (`δ` once, inv 64). Round what a free drag produced, nothing else; a free drag of a LEANING part
-    rounds the DELTA, never a corner (`dragTarget`, inv 57).
+    rounds the DELTA, never a corner (`dragTarget`, inv 57). **A drag rounds only the axes it MOVED; an unmoved axis stays exact, and a still press writes nothing** (D5).
 26. **`grabbed` is a `BoardSnapPoint`**, so a guide-owned grab cannot be constructed. Do
     not add a runtime owner-type guard to `commitSnapMove`; the self-snap guard's
     `target.owner.type === 'board'` check is real and stays. `tapeAnchor`/`tapeHover` are
@@ -326,7 +326,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     path.** Do not unify them; do not round inside `translateBoards`. `selectionPatch` is
     the ONE writer of a user's selection change. A selection change mid-drag ends the
     gizmo's gesture and commits nothing. With `guideSelectionPatch` it is a PAIR, the ONE writer: parts OR guides
-    (the rest: the full text). A group with a LEANING part rounds the delta instead (inv 57).
+    (the rest: the full text). A group with a LEANING part rounds the delta instead (inv 57). `moveGroupTo`'s `moved` mask: an unmoved axis moves 0 (D5).
 43. **Hidden-ness is view state with one gate, and a hide moves nothing.** The user's hide
     actions (parts and guides) go through `applyHidden` (one entry per run, the SAME `doc`, no autosave); `goToView` too, its own undo entry. `selectionPatch`
     drops hidden ids — do not move that to callers. A hide is refused while `gesturing`. **PROHIBITION: no hide or show may clear `tapeAnchor` or

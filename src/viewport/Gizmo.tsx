@@ -149,8 +149,15 @@ export function Gizmo({ hidden = false }: { hidden?: boolean } = {}) {
     const controls = controlsRef.current;
     if (!mounted || !controls) return;
     return () => {
-      if ((controls as unknown as { dragging: boolean }).dragging && orbit.current) orbit.current.enabled = true;
-      controls.dispose();
+      // Deferred, and only for an instance that is no longer the live one: StrictMode (on in dev, and carried into
+      // the Canvas by R3F 9) runs this cleanup on a simulated remount that keeps the SAME instance, and disposing it
+      // would strip its pointer listeners for good — a dead gizmo on the dev server only. A real unmount or a camera
+      // swap leaves the ref null or on a new instance by then.
+      queueMicrotask(() => {
+        if (controlsRef.current === controls) return;
+        if ((controls as unknown as { dragging: boolean }).dragging && orbit.current) orbit.current.enabled = true;
+        controls.dispose();
+      });
     };
   }, [camera, eventTarget, mounted]);
 
