@@ -659,6 +659,36 @@ class FailingIndexWriteStorage extends FakeStorage {
   }
 }
 
+// Review 2026-11-22, L6: `adopt` and `addUntitledProject` wrote the project key, then failed the index write and left
+// the key behind. Adoption retries on every boot (the index is still absent), so each boot minted another copy of the
+// legacy document and tightened the quota that caused the failure. MUTATE: drop the `removeItem` in either catch.
+describe('a failed index commit leaves no project key behind (L6)', () => {
+  const projectKeys = (store: Storage) =>
+    Array.from({ length: store.length }, (_, i) => store.key(i)!).filter((k) => k.startsWith(PROJECT_PREFIX));
+
+  it('adoption: three failed boots leave no project key, and the legacy slot untouched', async () => {
+    const store = new FailingIndexWriteStorage();
+    const legacy = JSON.stringify(docWithBoard());
+    store.setItem(AUTOSAVE_KEY, legacy);
+    store.failIndex = true;
+    for (let boot = 0; boot < 3; boot++) {
+      const r = await new BrowserStorageAdapter(store, () => 1000).openLibrary();
+      expect(r.libraryAvailable).toBe(false);
+    }
+    expect(projectKeys(store)).toEqual([]);
+    expect(store.getItem(AUTOSAVE_KEY)).toBe(legacy);
+  });
+
+  it('a fresh Untitled over an empty index: no project key left when the index write fails', async () => {
+    const store = new FailingIndexWriteStorage();
+    store.setItem(LIBRARY_KEY, JSON.stringify({ layout: LAYOUT_VERSION, activeId: '', projects: [] }));
+    store.failIndex = true;
+    const r = await new BrowserStorageAdapter(store, () => 1000).openLibrary();
+    expect(r.libraryAvailable).toBe(false);
+    expect(projectKeys(store)).toEqual([]);
+  });
+});
+
 describe('project CRUD', () => {
   const boot = async (now = () => 1000) => {
     const store = new FakeStorage();
@@ -941,6 +971,72 @@ describe('project CRUD', () => {
     expect(next).not.toBeNull();
     expect(next!.activeId).toBe(mostRecent);
     expect(next!.doc.name).toBe('MostRecentlySaved');
+  });
+
+  // Review 2026-11-22, L1: the next project was picked without checking it loads, and an unreadable one came back as
+  // `createDocument(next.name)` — which App adopted and autosaved over the unreadable key (a newer build's project
+  // became an empty schema-44 document). `openLibrary` already walks to the first loadable project; delete now does too.
+  // MUTATE: restore the `?? createDocument(next.name)` fallback — the first test goes red.
+  describe('deleting the open project never hands back a blank stand-in for an unreadable one (L1)', () => {
+    const newerBuild = () => JSON.stringify({ ...docWithBoard(), name: 'Kitchen (newer)', version: 999 });
+
+    it('skips an unreadable most-recent survivor and opens the next loadable one, leaving the unreadable key alone', async () => {
+      let clock = 1000;
+      const { store, adapter, activeId } = await boot(() => clock);
+      clock = 2000;
+      const loadable = await adapter.createProject({ ...docWithBoard(), name: 'Older but readable' });
+      clock = 3000;
+      const unreadable = await adapter.createProject(createDocument('Kitchen (newer)'));
+      store.setItem(PROJECT_PREFIX + unreadable!, newerBuild());
+      const raw = store.getItem(PROJECT_PREFIX + unreadable!);
+      await adapter.setActiveProject(activeId);
+
+      const next = await adapter.deleteProject(activeId);
+
+      expect(next).not.toBeNull();
+      expect(next!.activeId).toBe(loadable);
+      expect(next!.doc.name).toBe('Older but readable');
+      expect(JSON.parse(store.getItem(LIBRARY_KEY)!).activeId).toBe(loadable);
+      expect(store.getItem(PROJECT_PREFIX + unreadable!)).toBe(raw);
+      expect((await adapter.listProjects()).map((p) => p.id)).toContain(unreadable);
+    });
+
+    it('when no survivor loads, adds a fresh Untitled and keeps every unreadable row and key', async () => {
+      let clock = 1000;
+      const { store, adapter, activeId } = await boot(() => clock);
+      clock = 2000;
+      const unreadable = await adapter.createProject(createDocument('Kitchen (newer)'));
+      store.setItem(PROJECT_PREFIX + unreadable!, newerBuild());
+      const raw = store.getItem(PROJECT_PREFIX + unreadable!);
+      await adapter.setActiveProject(activeId);
+
+      const next = await adapter.deleteProject(activeId);
+
+      expect(next).not.toBeNull();
+      expect(next!.activeId).not.toBe(unreadable);
+      expect(next!.doc.name).toBe('Untitled');
+      expect(store.getItem(PROJECT_PREFIX + unreadable!)).toBe(raw);
+      const ids = (await adapter.listProjects()).map((p) => p.id);
+      expect(ids).toHaveLength(2);
+      expect(ids).toContain(unreadable);
+      expect(JSON.parse(store.getItem(LIBRARY_KEY)!).activeId).toBe(next!.activeId);
+    });
+
+    it('commits the move to the loadable survivor before the promise settles (follow-up 160 holds on the walk)', async () => {
+      let clock = 1000;
+      const { store, adapter, activeId } = await boot(() => clock);
+      clock = 2000;
+      const loadable = await adapter.createProject(createDocument('Readable'));
+      clock = 3000;
+      const unreadable = await adapter.createProject(createDocument('Kitchen (newer)'));
+      store.setItem(PROJECT_PREFIX + unreadable!, newerBuild());
+      await adapter.setActiveProject(activeId);
+
+      const promise = adapter.deleteProject(activeId);
+
+      expect(JSON.parse(store.getItem(LIBRARY_KEY)!).activeId).toBe(loadable);
+      await promise;
+    });
   });
 
   it('deleting the last project leaves a fresh Untitled active', async () => {

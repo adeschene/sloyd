@@ -195,6 +195,15 @@ export class BrowserStorageAdapter implements StorageAdapter {
     if (!this.store!.getItem(PROJECT_PREFIX + id)) throw new Error('project did not persist');
   }
 
+  /** Best-effort removal of a project key whose index row was never committed. Never throws. */
+  private removeProjectKey(id: string): void {
+    try {
+      this.store?.removeItem(PROJECT_PREFIX + id);
+    } catch {
+      // Nothing more to do: the caller already reports the failure through `available`.
+    }
+  }
+
   /**
    * Write new, verify, THEN commit the index. Never overwrite in place, and
    * NEVER delete AUTOSAVE_KEY — it costs a few KB and it is the entire
@@ -216,7 +225,10 @@ export class BrowserStorageAdapter implements StorageAdapter {
     } catch {
       this._available = false;
       // Adoption is retried on the next boot: the absent index is the only
-      // thing that triggers it, so nothing has to remember this failed.
+      // thing that triggers it, so nothing has to remember this failed. The
+      // project key goes with it (L6): left behind, every failed boot would
+      // mint another copy and tighten the quota that failed this one.
+      this.removeProjectKey(id);
       return { activeId: '', doc, libraryAvailable: false };
     }
   }
@@ -248,6 +260,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
       return { activeId: id, doc, libraryAvailable: true };
     } catch {
       this._available = false;
+      this.removeProjectKey(id); // as `adopt` (L6)
       return { activeId: '', doc, libraryAvailable: false };
     }
   }
@@ -361,11 +374,7 @@ export class BrowserStorageAdapter implements StorageAdapter {
       // could add one. Left alone, that key is a permanent, invisible
       // orphan (Finding 1). Best-effort clean it up rather than return an
       // id that looks real but names nothing `listProjects` will ever show.
-      try {
-        this.store.removeItem(PROJECT_PREFIX + id);
-      } catch {
-        // Nothing more to do — `available` below already reports failure.
-      }
+      this.removeProjectKey(id);
       return null;
     }
     this._available = true;
@@ -469,9 +478,23 @@ export class BrowserStorageAdapter implements StorageAdapter {
       return null;
     }
 
-    const next = sortEntries(remaining.projects)[0];
-    this.writeIndex({ ...remaining, activeId: next.id });
-    return { activeId: next.id, doc: (await this.loadProject(next.id)) ?? createDocument(next.name) };
+    // The first survivor that LOADS, most recently saved first, as `openLibrary` walks (L1). Read synchronously, so
+    // the index write below stays in the same run as its read (the prohibition above). An unreadable project (a newer
+    // build's, a damaged one) is skipped and left exactly as stored — never handed back as a blank stand-in, which the
+    // caller would adopt and autosave over its key.
+    for (const entry of sortEntries(remaining.projects)) {
+      const r = this.readProjectNow(entry.id);
+      if ('doc' in r) {
+        this.writeIndex({ ...remaining, activeId: entry.id });
+        return { activeId: entry.id, doc: r.doc };
+      }
+    }
+    // None of them loads: a fresh Untitled joins the unreadable rows, as `openLibrary`'s own "none loadable" branch.
+    this.writeIndex(remaining);
+    const doc = createDocument();
+    const newId = await this.createProject(doc);
+    if (!newId) return null;
+    return { activeId: newId, doc };
   }
 
   async setActiveProject(id: string): Promise<void> {
@@ -490,6 +513,12 @@ export class BrowserStorageAdapter implements StorageAdapter {
   }
 
   async readProject(id: string): Promise<{ doc: SloydDocument } | { error: string }> {
+    return this.readProjectNow(id);
+  }
+
+  /** `readProject`'s synchronous body: `deleteProject` walks survivors with it without suspending between its index
+   *  read and its index write. */
+  private readProjectNow(id: string): { doc: SloydDocument } | { error: string } {
     if (!this.store || !id) return { error: UNREADABLE_PROJECT };
     const raw = readJSON(this.store, PROJECT_PREFIX + id);
     if (raw === null) return { error: UNREADABLE_PROJECT };
