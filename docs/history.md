@@ -8362,7 +8362,7 @@ records. Inv 67 is new.
 - Deployed 2026-11-13 (curl only): `200` on `/` and a deep route in-network and at the edge; `index-DpPY3v-B.js` at both, sha256 = `dist/`
   (8d65e500…); the old `index-CBJ2xIJR.js` 404s in-network; CSP at the edge; the edge bundle carries the joint words and `` each``.
 
-### Code review 2026-11-22, R1: persistence failure paths (fu 871; DEPLOYED 2026-11-22 as `5433d84c`, copy `a7ca99a4`)
+## Code review 2026-11-22, R1: persistence failure paths (fu 871; DEPLOYED 2026-11-22 as `5433d84c`, copy `a7ca99a4`)
 
 - A whole-codebase review (`docs/code-review-2026-11-22.md`) found six ways to lose work; four were here. The user chose one
   review row per session. A load is no longer a save (App's `committed`: write only when the screen differs from what storage
@@ -8374,7 +8374,7 @@ records. Inv 67 is new.
   a latent gap on an async adapter (the restore's flag set after an await), fixed and pinned. Browser check 4/4; the extension
   cannot hide a tab, so the user did the visibility case by hand with a recorder in the page (73 ms). Copy A–E approved.
 
-### Code review 2026-11-22, R2: gesture ownership and focus (fu 872; built on `gesture-r2`)
+## Code review 2026-11-22, R2: gesture ownership and focus (fu 872; built on `gesture-r2`)
 
 - The gizmo used to commit from a proxy positioned for the document BEFORE a field's blur committed (three-stdlib copies its start
   on pointerdown; the browser blurs on the later mousedown). A capture-phase pointerdown on the viewport now blurs first, the gizmo
