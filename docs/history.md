@@ -8374,7 +8374,7 @@ records. Inv 67 is new.
   a latent gap on an async adapter (the restore's flag set after an await), fixed and pinned. Browser check 4/4; the extension
   cannot hide a tab, so the user did the visibility case by hand with a recorder in the page (73 ms). Copy A–E approved.
 
-## Code review 2026-11-22, R2: gesture ownership and focus (fu 872; built on `gesture-r2`)
+## Code review 2026-11-22, R2: gesture ownership and focus (fu 872; DEPLOYED 2026-11-22 as `f54b5d80`, `index-DkQuApUN.js`)
 
 - The gizmo used to commit from a proxy positioned for the document BEFORE a field's blur committed (three-stdlib copies its start
   on pointerdown; the browser blurs on the later mousedown). A capture-phase pointerdown on the viewport now blurs first, the gizmo

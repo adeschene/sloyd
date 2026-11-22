@@ -31,10 +31,10 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `a7ca99a4`, bundle `index-6JfBE-iv.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (persistence failure paths, code review R1, fu 871, merge `5433d84c`, and its copy review, deployed 2026-11-22; detail: `docs/rounds.md`).
-- **Rollback:** to `5433d84c` (`index-COBHZhDK.js`), `622d94c1` (`index-DpPY3v-B.js`), `91ba6f74`, `eb78d1f9` or `366547dd` is free (no schema change) — but a build before `5433d84c` re-saves every project it opens (L3: `docs/rounds.md`); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
+- **Production: `f54b5d80` (merge of `gesture-r2`), bundle `index-DkQuApUN.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (gesture ownership and focus, code review R2, fu 872, deployed 2026-11-22; detail: `docs/rounds.md`).
+- **Rollback:** to `a7ca99a4` (`index-6JfBE-iv.js`), `5433d84c`, `622d94c1` (`index-DpPY3v-B.js`), `91ba6f74`, `eb78d1f9` or `366547dd` is free (no schema change) — but a build before `5433d84c` re-saves every project it opens (L3: `docs/rounds.md`); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-22):** code review R2 (fu 872) built on `gesture-r2`, NOT merged; browser check 13/13; owed: merge, deploy. Then R3 (`docs/code-review-2026-11-22.md` §5). Other work: `docs/rounds.md`.
+- **NEXT (2026-11-22):** nothing built and undeployed (code review R2, fu 872, DEPLOYED 2026-11-22). Next: R3 (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
