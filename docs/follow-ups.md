@@ -10877,4 +10877,5 @@ and an edit there lowers back to the stored positive offset (tested). Residue, r
 thickness shrink is kept in the session and dropped on load (the loader's deliberate drop: a board coming back whole is unmistakable);
 (b) a first load and a second load can differ in KEY ORDER only (a dissolved one-user shape; a file without the built-in band), which the
 fuzz cannot see (it compares canonical JSON) and nothing reads since R1 (a load is not a save).
-**Status:** built; browser check pending.
+**Status:** built; browser check 8/8 PASS (`docs/browser-verification-store-loader-r4.md`); merge and deploy await the user; the note's new
+wording awaits the user's copy review.

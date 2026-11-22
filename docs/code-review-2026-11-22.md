@@ -10,7 +10,7 @@ repo was changed by this review except this file. Line numbers below are at `38c
 | R1 | DEPLOYED 2026-11-22 (`5433d84c`, copy `a7ca99a4`) | L1, L2, L3, L5, L6, X1, X2 (D1, D2 built) | fu 871, `docs/browser-verification-persistence-r1.md` |
 | R2 | DEPLOYED 2026-11-22 (`f54b5d80`) | V1, V2, V3, V4, V5, V6, S5, S8 (D4, D5 built; invs 3, 25, 42) | fu 872, `docs/browser-verification-gesture-r2.md` |
 | R3 | DEPLOYED 2026-11-22 (`916b131c`) | S1, S4, S6 | fu 873, `docs/browser-verification-noop-r3.md` |
-| R4 | built 2026-11-22 (branch `store-loader-r4`) | S2, L8 (settled), L9, L10 found and fixed; S9 recorded; M8 handed to R5 | fu 874 |
+| R4 | built 2026-11-22 (branch `store-loader-r4`), browser 8/8 PASS | S2, L8 (settled), L9, L10 found and fixed; S9 recorded; M8 handed to R5 | fu 874, `docs/browser-verification-store-loader-r4.md` |
 
 Every other finding is still a report. Findings fixed out of their row: none. Section 4.4's `CLAUDE.md` rollback-line item
 is closed (R1). Items this file names that have moved: `CLAUDE.md`'s inv 29 condensed text now points to the full text;
