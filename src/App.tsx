@@ -8,7 +8,7 @@ import { Properties } from './panels/Properties';
 import { GuidesFooter } from './panels/GuidesFooter';
 import { ViewsFooter } from './panels/ViewsFooter';
 import { DimensionsFooter } from './panels/DimensionsFooter';
-import { ChangedElsewhereBanner, FileMenu, SaveFailedBanner, SaveIndicator, StorageBanner } from './panels/FileMenu';
+import { CapRefusedBanner, ChangedElsewhereBanner, FileMenu, SaveFailedBanner, SaveIndicator, StorageBanner } from './panels/FileMenu';
 import { importRefused, switchRefused } from './panels/saveText';
 import type { FileMenuHandle } from './panels/FileMenu';
 import { CutList } from './panels/CutList';
@@ -55,6 +55,8 @@ export default function App() {
   const doc = useStore((s) => s.doc);
   const exploded = useStore((s) => s.explode > 0);
   const replaceDocument = useStore((s) => s.replaceDocument);
+  const capRefused = useStore((s) => s.capRefused);
+  const dismissCapRefused = useStore((s) => s.dismissCapRefused);
   const deleteBoards = useStore((s) => s.deleteBoards);
   const [saving, setSaving] = useState(false);
   const [available, setAvailable] = useState(true);
@@ -1043,6 +1045,7 @@ export default function App() {
         {/* A kept, retrying write names itself (fu 871 D); the general banner is for storage that does not work at all. */}
         {writeFailed ? <SaveFailedBanner /> : <StorageBanner available={available} />}
         {changedElsewhere && <ChangedElsewhereBanner />}
+        {capRefused !== null && <CapRefusedBanner text={capRefused} onDismiss={dismissCapRefused} />}
         <main className="workspace">
           {/*
             The viewport and anything drawn OVER it share one positioned

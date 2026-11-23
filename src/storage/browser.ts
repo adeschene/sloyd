@@ -1,6 +1,7 @@
 import { DocumentError, createDocument, migrateDocument, nextId } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { derivedName } from '../document/names';
+import { capFault } from '../document/caps';
 import { defaultShop, validateShop, type ShopSettings } from '../document/purchase';
 import { validateCustomMaterials } from '../document/materials';
 import type { CustomMaterial } from '../document/types';
@@ -356,6 +357,10 @@ export class BrowserStorageAdapter implements StorageAdapter {
     // id — that shape leaves the trap armed for the NEXT caller (fix round
     // 1, Finding 1).
     const activate = options?.activate ?? true;
+    // A project past a size limit (code review R7, `caps.ts`) is never written: the loader would refuse to open it. Storage
+    // itself is fine, so `available` is left as it is. The store refuses such an edit first; this is the backstop for every
+    // other way a project is made (Generate, Refine, duplicate).
+    if (capFault(doc)) return null;
     const id = nextId();
     const at = this.now();
     try {
@@ -566,6 +571,19 @@ export class BrowserStorageAdapter implements StorageAdapter {
   async exportProject(doc: SloydDocument): Promise<void> {
     const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
     download(blob, `${sanitizeFilename(doc.name)}.sloyd`);
+  }
+
+  activeProjectId(): string {
+    return this.readIndex().activeId;
+  }
+
+  async exportRawProject(id: string): Promise<boolean> {
+    if (!this.store || !id) return false;
+    const raw = readRaw(this.store, PROJECT_PREFIX + id);
+    if (raw === null) return false;
+    const name = this.readIndex().projects.find((p) => p.id === id)?.name ?? 'sloyd-project';
+    download(new Blob([raw], { type: 'application/json' }), `${sanitizeFilename(name)}.sloyd`);
+    return true;
   }
 
   async exportImage(name: string, png: Blob): Promise<void> {

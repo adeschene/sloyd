@@ -669,15 +669,18 @@ function conformedTriangles(f: BodyFace, holes: readonly Hole[], candidates: Can
  * The TEST-ONLY reference route (`twins: false`) is memoised separately (`referenceParts`), never mixed with the default.
  * Chunk c2: the seams come from faceCover (document/seams.ts), an exact twin pair dropped without subtraction.
  */
-interface CurvedPart { holes: readonly Hole[]; bandTypes?: readonly BandType[]; faces: Map<Body, BodyFace[]>; points: Candidates; merged: Map<Body, MergedPlane[]> }
+interface CurvedPart { holes: readonly Hole[]; bandTypes?: readonly BandType[]; clean: string; faces: Map<Body, BodyFace[]>; points: Candidates; merged: Map<Body, MergedPlane[]> }
 const curvedParts = new WeakMap<readonly Body[], CurvedPart>();
 const referenceParts = new WeakMap<readonly Body[], CurvedPart>();
 function curvedPart(board: Board, bodies: readonly Body[], holes: readonly Hole[], opts?: MeshOpts, mortises: readonly MortiseShape[] = NO_MORTISES): CurvedPart {
   // The TEST-ONLY reference route (`twins: false`) has its own memo, so it is built once per part, never mixed with the default.
   const memo = opts?.twins === false ? referenceParts : curvedParts;
   const hit = memo?.get(bodies);
-  // A mortised part's merged planes read which mouths are clean, which reads the band types (mortiseInStock).
-  if (hit && hit.holes === holes && (mortises.length === 0 || hit.bandTypes === opts?.bandTypes)) return hit;
+  // A mortised part's merged planes read which mouths are CLEAN (`mortiseInStock`), which reads the band types and the PART:
+  // its bands, its faulted tenons and dovetails, none of them in `geometryKey`, so twins sharing these bodies can differ
+  // (code review R7). The decision itself is part of the key.
+  const clean = mortises.map((m) => (mortiseInStock(board, m.id, opts?.bandTypes) ? '1' : '0')).join('');
+  if (hit && hit.holes === holes && hit.clean === clean && (mortises.length === 0 || hit.bandTypes === opts?.bandTypes)) return hit;
   // Chunk c2 (stage 2): each face's remainder from faceCover — an exact twin draws nothing without minusCover.
   const cover = faceCover(bodies, opts);
   const { points, canon } = welder();
@@ -691,7 +694,7 @@ function curvedPart(board: Board, bodies: readonly Body[], holes: readonly Hole[
   const cands = sortedCandidates(points);
   const merged = holes.length > 0 || mortises.length > 0
     ? mergeHoledPlanes(board, bodies, holes, faces, cands, canon, mortises, opts?.bandTypes) : new Map<Body, MergedPlane[]>();
-  const part = { holes, ...(mortises.length > 0 ? { bandTypes: opts?.bandTypes } : {}), faces, points: cands, merged };
+  const part = { holes, ...(mortises.length > 0 ? { bandTypes: opts?.bandTypes } : {}), clean, faces, points: cands, merged };
   if (memo && Object.isFrozen(bodies)) memo.set(bodies, part);
   return part;
 }

@@ -692,6 +692,8 @@ src/
 │   ├── checkTolerances.ts TOUCH and REST_AREA, in a LEAF module (imports nothing): legSockets.ts, tenonJoints.ts and dowelJoints.ts read them, and
 │   │                     designCheck.ts (which re-exports both, so every old import site stays valid) imports tenonJoints, so taking them
 │   │                     from designCheck would cycle (designCheck → tenonJoints → legSockets → designCheck; ruling T7d)
+│   ├── caps.ts           THE size limits (code review R7, D3; `docs/versioning.md`): `capFault` on the RAW document (each definition once, stopping at the
+│                     first limit), asked by `migrateDocument` before `repairTree`, by the store's `edit()` and by `createProject`; the sentences.
 │   ├── camBolt.ts        THE cam-and-bolt recogniser (cam-and-bolt chunk 1, inv 50; no schema change; a leaf over holes.ts, which must never
 │   │                     import it): camPartners (spec §3.1's seven clauses on Hole instances, conservative; one to one), camRole,
 │   │                     camPairRows (WHOLE pairs of rows), camRowIds (rows with any paired hole; memo keyed on the holes array AND the
@@ -1253,7 +1255,7 @@ src/
 │   ├── selectionGesture.ts  selectByClick, clearOnMiss (shared by viewport and parts list)
 │   └── visibility.ts     visibleBoards, the ONE part visibility filter, and visibleGuides, the ONE guide filter every guide
 │                         drawing/snapping reader uses (inv 43; fu 591)
-├── storage/          index.ts (THE import site: the chosen adapter, fu 8), types.ts (StorageAdapter: `autoSave` resolves its own verdict; `watchProject` for another tab's writes), browser.ts, libraryIndex.ts (invs 7, 29–31); get/setShopSettings
+├── storage/          index.ts (THE import site: the chosen adapter, fu 8), types.ts (StorageAdapter: `autoSave` resolves its own verdict; `watchProject` for another tab's writes; `activeProjectId` and `exportRawProject`, the error screen's, R7; `createProject` writes nothing past a size limit), browser.ts, libraryIndex.ts (invs 7, 29–31); get/setShopSettings
 │                     (`sloyd.shop.v1`: reading never writes, so a newer build's value survives a rollback; a write
 │                     folds `extra` into `materials`); get/setMaterialLibrary (`sloyd.materials.v1`, layout 1; an
 │                     unusable or newer value reads empty with `readFailed`, and the dialog never saves over it);
@@ -1317,7 +1319,8 @@ src/
 │                     stop frames only (`stopRunoutNormals`), any other run-out face from `sweptRunouts` only; a vertex ON a stop plane takes the
 │                     band's normal (`stopJunctions`); stopNormals.test.ts
 ├── panels/           DimensionField/NameField (invs 5, 9; optional `label` (aria-label, default `Part name`) and `focusOnMount` (focus and select once on mount) for the Views rows; `className`, `disabled`, `title` for the toolbar's project name, which is a NameField since review R2 (V2, S5): commits once, never owns `gesturing`), Properties (the Mirrored checkbox on a linked part), CopyInRow,
-│                     FileMenu.tsx (Export/Import's error surface; `SaveIndicator`; banners: `StorageBanner` (storage does not work), `SaveFailedBanner` (the open project's save failed and is retried, fu 871 D), `ChangedElsewhereBanner` (another tab wrote it, fu 871 E)), saveText.ts (the ONE home of the unsaved-project refusals: switch, import, duplicate; fu 871 A–C),
+│                     RootErrorBoundary.tsx (R7, D3: wraps App in main.tsx; a render that throws shows the project's stored file, another project, or a blank one, then reloads),
+│                     FileMenu.tsx (Export/Import's error surface; `SaveIndicator`; banners: `CapRefusedBanner` (an edit refused past a size limit, the store's `capRefused`, R7), `StorageBanner` (storage does not work), `SaveFailedBanner` (the open project's save failed and is retried, fu 871 D), `ChangedElsewhereBanner` (another tab wrote it, fu 871 E)), saveText.ts (the ONE home of the unsaved-project refusals: switch, import, duplicate; fu 871 A–C),
 │                     PartsList (a mirrored part's ⇋ badge, `role="img"` "Mirrored"),
 │                     Toolbar, TapeReadout (invs 27, 28), GuidesList, ProjectMenu (its per-file rule below, in full: a row click closes the
 │                     menu at once; `onOpen` resolves null or why the project cannot be opened (`storage.readProject`, asked only

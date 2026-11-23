@@ -68,6 +68,7 @@ export { jointRefusal, taperJointRefusal } from './angledRefusal';
 export type { AngleConflict, TaperConflict } from './angledRefusal';
 export { cleanName, uniqueName, dedupeNames } from './names';
 import { cleanName, dedupeNames, uniqueName } from './names';
+import { capFault, capLoadSentence } from './caps';
 export type { Named } from './names';
 export { pocketEdges, pocketCells, CUT_GEOMETRY_FIELDS, CUT_GEOMETRY_KEYS, cutLabel, cutRegion, clippedRegion, cutShape, storedAsShape, cutRemovesNothing, cutsThatRemoveStock, pointToLocalXYZ, solidWorldBox, wholeBoard } from './cuts';
 export type { CutKind, CutShape, Point, Segment } from './cuts';
@@ -1691,6 +1692,11 @@ export function migrateDocument(raw: unknown): SloydDocument {
   if (!Array.isArray(d.boards)) {
     throw new DocumentError('This project has no boards list and cannot be opened.');
   }
+
+  // The size limits (code review R7, D3; `caps.ts`), on the RAW file before anything grows it: a project past one hung the
+  // app on every reload. Refused whole, in plain words; the project's key is never overwritten (inv 31).
+  const capped = capFault(d);
+  if (capped) throw new DocumentError(capLoadSentence(capped));
 
   // Upgrade steps run one version at a time, on raw data, before validation.
   let rawBoards = d.boards;

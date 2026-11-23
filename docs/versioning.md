@@ -9,6 +9,26 @@ Every load path (open, import, autosave-restore) runs `migrateDocument` before t
 document is trusted. `CURRENT_VERSION` is **44** (face-frame biscuits: the `'H9'` and `'FF'` biscuit sizes; 43 was butt biscuits: a part's `biscuitSlots`, face biscuit slots; 42 was biscuits: a miter slot's `biscuit` and a hardware type's `biscuit` marker; 41 was keyed miters: a part's `miterKeys`; 40 was through splines: a miter slot's `through` and `material`; 39 was splined miters: a part's `miterSlots`; 38 was through mortises, wedge kerfs and haunches: a mortise's `through`, `haunchSide`, `haunchLong`, `haunchDepth`, a rect tenon's `wedges`, `wedgeDepth`, `wedgeKerf`, `haunchFrom`, `haunchInset`, `haunchLength`; 37 was apron tenons: a part's `rectTenons` and `mortises`; 36 was hardware from holes: `HardwareUse.row`; 35 was uneven corners: a dovetail's `plainMin` and `plainMax`; 34 was lipped fronts, a dovetail's `lip` and `lipEdges`; 33 was placed dimensions, `dimensions`; 32 was oblique lines, a guide's `to`; 31 was construction lines, a guide's `axis`; 30 was counterbores, a hole row's `head`; 29 was saved views, `views`; 28 was weight, a custom material's `density`; 27 was half-blind dovetails, merged `33de29a`, deployed 2026-10-28). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 
+## Size limits (code review R7, D3; no schema change)
+
+Before any step, `migrateDocument` asks `capFault` (`src/document/caps.ts`) of the RAW file and refuses it whole, in plain words
+(`capLoadSentence`), past any of these. A content-keyed refusal needs no bump: no honest project is near them. Measured 2026-11-23:
+the largest real project (99 dev-profile projects, the fixtures, the perf fixtures) has 22 parts, 42 holes on a part, 65 in all,
+sizes and positions to 120", nesting 2; each limit's cost at the limit is under about 1 s of geometry (holes in all: about 4.5 s).
+
+| Limit | Value | Why (what it stopped) |
+|---|---|---|
+| Any part or Shape size; any part or placement position | 10,000 in (`MAX_MAGNITUDE`) | the welder's and `bodyEdges`' integer cell loops never end past about 9e9 (a curved part 1e12 wide hung every reload) |
+| Parts, every copy counted | 2,500 | 17 definitions each placing the next twice made 65,537 parts from 4 KB; `dedupeNames` is quadratic |
+| Holes on one part (sum of kept rows' `count`) | 1,000 | `camPartners` is all-pairs: 40 rows of 500 took 85 s |
+| Holes in all, every copy counted | 10,000 | each copy builds its own mesh, about 0.45 ms a hole |
+| Assembly nesting | 32 | `repairTree`'s recursion copies a Set per level and throws `RangeError` past about 3,500 |
+
+Counted once per definition (memoised), stopping at the first limit crossed, so the count cannot grow either. The store refuses
+an edit that would cross a limit (`capRefused`, the banner), and `createProject` writes nothing past one, so Sloyd never saves
+what it would refuse to open. **Not limited (recorded, fu 878):** cuts per part (a crossed-dado grid of 256 took 9.5 s) and curve
+chords per part (128 notches 583 ms): each needs its planner guarded first.
+
 | Step | Adds | Shape | Harm a build one version back would do |
 |---|---|---|---|
 | 1→2 `foldRotationToV2` | rotation fold | per-board, raw | — |

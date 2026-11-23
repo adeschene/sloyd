@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `92394a7c` (merge `32afba1c` of `joinery-readback-r6b`), bundle `index-CINV3nOR.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (a back rabbeted into its sides alone reads flush, code review R6b, fu 877 F4, deployed 2026-11-23; detail: `docs/rounds.md`).
 - **Rollback:** to `ec84cd9b` or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-23):** code review R7 (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-23):** R7 BUILT on branch `geometry-r7` (fu 878); then R7b (fu 878 G-a), R8; fu 877 F1, F3 and fu 872 (d) ask first (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -101,6 +101,7 @@ update it with every bump.
   refusal (an unknown kind or segment type) needs no bump.
 - **v8's and v12's steps are NOT idempotent** (they mirror): the `d.version < 8` and `d.version < 12` guards stop a re-mirror on every load.
 - **v10→v11 runs after validation**, guarded by `d.version < 11`, before `repairTree` (`docs/versioning.md`); `link` is read only below v11. `validateShapes`' drops and `repairTree` run on every load (inv 46).
+- **Size limits** (R7, D3): `caps.ts` `capFault` refuses a file past them before `repairTree`; the store refuses an edit that would cross one and `createProject` a project past one (never save what cannot open). Values: `docs/versioning.md`.
 - A malformed entry is DROPPED; a faulted but well-formed one is KEPT (holes, curves, profiles,
   bands, and rectangular cuts since R4 (C), alike).
 

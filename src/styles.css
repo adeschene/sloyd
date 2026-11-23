@@ -627,6 +627,14 @@ button[aria-pressed='true'] {
 }
 
 .banner strong { color: var(--accent-bright); }
+.banner-dismiss { margin-left: 8px; font-size: 12px; }
+
+/* The root error screen (RootErrorBoundary): plain, readable, never the workspace. */
+.rescue { max-width: 40rem; margin: 4rem auto; padding: 0 1.5rem; color: var(--ink); }
+.rescue h1 { font-size: 20px; margin-bottom: 12px; }
+.rescue p { margin: 10px 0; }
+.rescue-list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.rescue pre { white-space: pre-wrap; font-size: 12px; }
 
 /* ---------------------------------------------------------------- sidebar */
 

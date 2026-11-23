@@ -777,6 +777,15 @@ describe('project CRUD', () => {
     expect((await adapter.listProjects()).map((p) => p.name)).toContain('Fresh');
   });
 
+  it('createProject writes nothing for a project past a size limit, and storage stays available (code review R7)', async () => {
+    const { adapter } = await boot();
+    const before = (await adapter.listProjects()).length;
+    const huge = { ...createDocument('Huge'), boards: [createBoard({ name: 'Slab', length: 1e6, width: 10, thickness: 1 })] };
+    expect(await adapter.createProject(huge)).toBeNull();
+    expect((await adapter.listProjects()).length).toBe(before);
+    expect(adapter.available).toBe(true);
+  });
+
   it('does not commit the index when createProject writes a project that silently fails to persist', async () => {
     // Extends the write-verify-then-commit pin to the third caller of the
     // shared primitive (R10) — adopt and addUntitledProject already have
