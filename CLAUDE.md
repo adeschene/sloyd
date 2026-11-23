@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `92394a7c` (merge `32afba1c` of `joinery-readback-r6b`), bundle `index-CINV3nOR.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (a back rabbeted into its sides alone reads flush, code review R6b, fu 877 F4, deployed 2026-11-23; detail: `docs/rounds.md`).
-- **Rollback:** to `ec84cd9b` or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-23):** R7 MERGED `bcb35989`, NOT deployed (fu 878; deploy awaits the user); then R7b (fu 878 G-a), R8; fu 877 F1, F3 and fu 872 (d) ask first (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **Production: `552ed1d2` (merge `bcb35989` of `geometry-r7`), bundle `index-DNwOj0y5.js`, CSS `index-BtubPYXD.css`, SCHEMA 44** (size limits, the root error screen, code review R7, fu 878, deployed 2026-11-23; detail: `docs/rounds.md`).
+- **Rollback:** to `92394a7c` or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT (2026-11-23):** R7b (fu 878 G-a), R8; fu 877 F1, F3 and fu 872 (d) ask first (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
