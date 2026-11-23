@@ -122,6 +122,11 @@ id (minting each new `solid <m>` once), and returns the full type list. That lis
   would discard a minted type;
 - Generate's created project.
 
+*Amended 2026-11-23 (code review R6, K1; Claude's call under the review's delegated decisions):* minting still walks every
+part before any converts, but the DOCUMENT carries the project's own types plus only the minted types a converted part uses:
+a part `convertPart` rejects, or an assembly whose placement never lands, no longer leaves an orphan type in the project's list
+(`designToDocument`; `generated.test.ts`).
+
 ### 3.2 Design → stored
 
 **Profiles** (`profilesFor(board, entries, exact?)`):
