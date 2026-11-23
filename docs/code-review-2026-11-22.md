@@ -11,7 +11,7 @@ repo was changed by this review except this file. Line numbers below are at `38c
 | R2 | DEPLOYED 2026-11-22 (`f54b5d80`) | V1, V2, V3, V4, V5, V6, S5, S8 (D4, D5 built; invs 3, 25, 42) | fu 872, `docs/browser-verification-gesture-r2.md` |
 | R3 | DEPLOYED 2026-11-22 (`916b131c`) | S1, S4, S6 | fu 873, `docs/browser-verification-noop-r3.md` |
 | R4 | DEPLOYED 2026-11-22 (`c48b192e`) | S2, L8 (settled), L9, L10 found and fixed; S9 recorded; M8 handed to R5 | fu 874, `docs/browser-verification-store-loader-r4.md` |
-| R5a | built 2026-11-22 (branch `planners-r5`), browser check PASS 2026-11-23 | M1, M2, M3, M4 (D8 narrowed), M6, M8; M9 found | fu 875 |
+| R5a | DEPLOYED 2026-11-23 (`8faa1b31`) | M1, M2, M3, M4 (D8 narrowed), M6, M8; M9 found | fu 875, `docs/browser-verification-planners-r5.md` |
 | R5b | next | the never-throws matrix over the other planners | — |
 
 Every other finding is still a report. Findings fixed out of their row: none. Section 4.4's `CLAUDE.md` rollback-line item
@@ -341,7 +341,7 @@ From `knip` (default and production mode), each surprising name checked against 
 ## 5. Plan: targeted reviews
 
 Ordered by what they protect. Each is sized for one session. "Browser" means the user's Chrome over
-the tunnel to the dev server, per the deployment rule. R1 is deployed (fu 871); R2 is deployed (fu 872); R3 is deployed (fu 873); R4 is deployed (fu 874); R5a is built (fu 875); R5b and the rest are not started.
+the tunnel to the dev server, per the deployment rule. R1 is deployed (fu 871); R2 is deployed (fu 872); R3 is deployed (fu 873); R4 is deployed (fu 874); R5a is deployed (fu 875); R5b and the rest are not started.
 
 | # | Review | Scope | Why here | Method |
 |---|---|---|---|---|

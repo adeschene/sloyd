@@ -31,10 +31,10 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `c48b192e` (merge of `store-loader-r4`), bundle `index-CzTfCq-U.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (store against loader, code review R4, fu 874, deployed 2026-11-22; detail: `docs/rounds.md`).
-- **Rollback:** to `916b131c` (`index--yQ39Bo3.js`) or any build back to `366547dd` is free (no schema change; list: `docs/rounds.md`) — but a build before `5433d84c` re-saves every project it opens (L3: `docs/rounds.md`); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
+- **Production: `8faa1b31` (merge of `planners-r5`), bundle `index-B4kuC5os.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (miter planners over linked parts, code review R5a, fu 875, deployed 2026-11-23; detail: `docs/rounds.md`).
+- **Rollback:** to `c48b192e` (`index-CzTfCq-U.js`) or any build back to `366547dd` is free (no schema change; list: `docs/rounds.md`) — but a build before `5433d84c` re-saves every project it opens (L3: `docs/rounds.md`); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-22):** code review R5a (fu 875) BUILT on branch `planners-r5`, no schema change; browser check 4/4 PASS; merge and deploy pending. Then R5b (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-23):** code review R5b (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -133,8 +133,8 @@ or its role changes; where a file's own doc comment is its single source of trut
 | miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
 | dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
 | miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
-| biscuits | `biscuitModel.ts` (the size table: per-size blade radius and kerf; `AUTO_BISCUIT_SIZES`; `isBiscuitSlot`), `splines.ts` `allowanceFor` (the stop allowance per size), `miterSlots.ts` `biscuitLens` / `slotVoid`; joint `splines.ts` `biscuitJoints`; planner `biscuits.ts`; text `biscuitText.ts`; count `hardware.ts`; again `biscuits.ts` `biscuitAgainPlan`; remove `removeBiscuitsPlan`; `biscuitRows.ts` (the two-row numbers: `rowDistance`, `webBound`, `twoRowNeed`, `rowsKept`); Plans key's joint lookup `slotJointKeys.ts` `planSlotJoints`; `panels/BiscuitMiters.tsx` (invs 55, 68) |
-| butt biscuits | `biscuitSlots.ts` (`stockFace`, `faceSlotPlace`, `faceSlotsAtEnd`), decider `biscuitSlotFaults.ts`; lens core `miterSlots.ts` `lensOn`; `meets` `miterSlotFaults.ts` `slotMeets`; joint `biscuitJoints`; planner `biscuits.ts` `buttBiscuitPlan`; again `buttAgainPlan`; remove `removeBiscuitsPlan`; `panels/BiscuitJoints.tsx` (inv 70) |
+| biscuits |  size table `biscuitModel.ts`; stop allowance `splines.ts` `allowanceFor`; lens `miterSlots.ts` `biscuitLens`; joint `splines.ts` `biscuitJoints`; planner, again, remove `biscuits.ts`; text `biscuitText.ts`; count `hardware.ts`; two rows `biscuitRows.ts`; Plans key `slotJointKeys.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68; helpers: `docs/module-map.md`) |
+| butt biscuits | `biscuitSlots.ts` (`stockFace`), decider `biscuitSlotFaults.ts`; lens core `miterSlots.ts` `lensOn`; `meets` `miterSlotFaults.ts` `slotMeets`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |

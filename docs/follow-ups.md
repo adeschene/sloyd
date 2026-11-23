@@ -10906,4 +10906,4 @@ Found, record-only: **M9**, two UNLINKED copies of a frame, one MIRRORED, still 
 a dowel on the 45° face has irrational stations, and the mirror round trip leaves them a few ulps apart; predates R5. **R5b** (not started):
 the never-throws matrix over box joints, dovetails, corner plans, stretchers, aprons, cam joints and stretch (R4's fuzz ran most of them
 without a throw; cam joint, box joint, `mortiseToFit`, `fitApron` and `fitStretcher` barely ran).
-**Status:** built; browser check 4/4 PASS 2026-11-23 (`docs/browser-verification-planners-r5.md`); merge and deploy pending. Open for the copy review of the `biscuitAgainShared` sentence.
+**Status:** MERGED `8faa1b31` and DEPLOYED 2026-11-23 as `index-B4kuC5os.js`; browser check 4/4 PASS (`docs/browser-verification-planners-r5.md`). Open only for the copy review of the `biscuitAgainShared` sentence; M9 and R5b remain (above).
