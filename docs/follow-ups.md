@@ -10936,4 +10936,4 @@ makes; two copies, the second turned 90/180/270, joinery added from either: Fit 
 in `frames.test.ts`, and `aprons.test.ts`' end-for-end case (was: refused) now fitted to the unturned apron's wood. Every piece
 mutation-checked (no twin: 13 fail; no turn-back: 3; no tie: 2; no Z flip: 10; no normal form: 1), and the matrix's harness too (a throwing action, a
 refusing one, an extra undo entry).
-**Status:** built; browser check, merge and deploy pending.
+**Status:** built; browser check 7/7 PASS 2026-11-23 (`docs/browser-verification-planners-r5b.md`); merge and deploy pending.
