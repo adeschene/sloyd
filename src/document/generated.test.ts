@@ -982,3 +982,18 @@ describe('DESIGN_SCHEMA and splined miters (spec §9)', () => {
     expect(JSON.stringify(DESIGN_SCHEMA)).not.toMatch(/miterSlot|spline/i);
   });
 });
+
+describe('edging types minted for parts that never convert (code review R6, K1)', () => {
+  const part = (name: string, at: number[], size: number[], bands: GeneratedPart['bands'] = []): GeneratedPart =>
+    ({ name, role: '', material: 'pine', at: { x: at[0]!, y: at[1]!, z: at[2]! }, size: { x: size[0]!, y: size[1]!, z: size[2]! }, bands });
+  it('a rejected part, or a placement that never lands, leaves no edging type behind; a used one and the project\'s own stay', () => {
+    const r = designToDocument({ name: 'C', parts: [
+      part('Top', [0, 0, 0], [40, 0.75, 20], [{ edge: '+x', edging: 'solid oak' }]),
+      part('Bad', [0, 0, 0], [0, 0.75, 20], [{ edge: '+x', edging: 'solid walnut' }])],
+    assemblies: [{ name: 'A', parts: [part('P', [0, 0, 0], [10, 1, 1], [{ edge: '+x', edging: 'solid cherry' }])], placements: [{ name: 'A1', at: { x: NaN, y: 0, z: 0 } }] }] }, { centre: false });
+    expect(r.rejected.map((x) => x.name).sort()).toEqual(['A', 'A1 (placement of A)', 'Bad']);
+    const used = new Set(r.doc.boards.flatMap((b) => ('bands' in b ? b.bands.map((x) => x.type) : [])));
+    expect(r.doc.bandTypes.map((t) => t.name)).toEqual([BUILT_IN_BAND.name, 'Oak edging']);
+    expect(r.doc.bandTypes.filter((t) => t.id !== BUILT_IN_BAND.id).every((t) => used.has(t.id))).toBe(true);
+  });
+});

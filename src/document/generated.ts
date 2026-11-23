@@ -812,11 +812,15 @@ export function designToDocument(design: GeneratedDesign, opts: { centre?: boole
   // no role, so linkByRole never judges them (their Shapes survive with their ids). A kept assembly's definition and
   // placements likewise go first (box-joints spec §7, Amended, R1).
   const kept = opts.kept;
+  // Minting walked every part before any converted (spec §3.1); a type minted HERE for a part, assembly or placement that
+  // never landed would be an orphan in the project's list (code review R6, K1). The project's own types all stay.
+  const given = new Set((opts.bandTypes ?? [BUILT_IN_BAND]).map((t) => t.id));
+  const usedTypes = new Set([...loose, ...definitions.flatMap((d) => d.boards)].flatMap((b) => ('bands' in b ? b.bands.map((x) => x.type) : [])));
   const doc = linkByRole(migrateDocument({
     ...createDocument(name), boards: [...(kept?.boards ?? []), ...loose], instances: [...(kept?.instances ?? []), ...instances],
     definitions: [...(kept?.definitions ?? []), ...definitions], materials: [...(opts.materials ?? [])],
     ...(kept && kept.shapes.length > 0 ? { shapes: kept.shapes } : {}),
-    bandTypes: minted.types.map((t) => ({ ...t })),
+    bandTypes: minted.types.filter((t) => given.has(t.id) || usedTypes.has(t.id)).map((t) => ({ ...t })),
     ...(opts.hardwareTypes ? { hardwareTypes: opts.hardwareTypes.map((t) => ({ ...t })) } : {}),
   }), roles);
   return { doc, rejected, authored: authoredIndex(doc, labelOf, carries), replaced };
