@@ -80,9 +80,11 @@ const sameSpan = (a: WorldBox, b: WorldBox, i: number) => near(a.min[i], b.min[i
  * between two joined parts is assumed closed. They matter only when a refine
  * then changes those parts; untouched parts re-join exactly (`gateUnjoin`
  * guarantees it). A panel's rabbet at its END is a dado at the receiver's edge
- * (spec §3.1, amended in code review R6): the grow reading comes first, and is
- * read again as a rabbet only when the panel's own rabbet unit moves it out on
- * that same face (`readJoints`' loop). A receiver a panel trimmed before a grow
+ * (spec §3.1, amended in code review R6): `readJoints` takes the grow reading
+ * first and reads it again as a rabbet only when the panel's own rabbet unit
+ * moves it out on that same face; `gateUnjoin` then offers each such panel face
+ * to the rabbet pass and keeps it where the gate proves it (R6b: "assumed
+ * flush"). A receiver a panel trimmed before a grow
  * joint was cut (fu 201) is read through `trimmedBack`.
  *
  * `readJoints` is this body: it returns the cuts no joint explains (`unexplained`)
@@ -91,15 +93,23 @@ const sameSpan = (a: WorldBox, b: WorldBox, i: number) => near(a.min[i], b.min[i
  */
 export function readJoints(flat: FlatDocument):
   { plain: Board[]; joints: RecordedJoint[]; unexplained: Unexplained[] } | { refused: string } {
-  // A panel the rabbet pass moves out on one face cannot also have GROWN into a pocket flush with that same face: moved
-  // out, it no longer meets that receiver, so the mixture never re-joins (code review R6, G1). Such a grow reading is
-  // read again as a member of the panel's rabbet unit. Each round excludes at least one more pair, so it ends.
-  const exclude = new Set<string>();
+  const r = readWith(flat, new Set());
+  return 'refused' in r ? r : { plain: r.plain, joints: r.joints, unexplained: r.unexplained };
+}
+
+/**
+ * `readJoints` with the grow pass told to leave the pairs in `prefer` (`e->r`) to the rabbet pass. A panel the rabbet pass
+ * moves out on one face cannot also have GROWN into a pocket flush with that same face: moved out, it no longer meets that
+ * receiver, so the mixture never re-joins (code review R6, G1). Such a grow reading is read again as a member of the panel's
+ * rabbet unit. Each round excludes at least one more pair, so it ends.
+ */
+function readWith(flat: FlatDocument, prefer: ReadonlySet<string>): Read | { refused: string } {
+  const exclude = new Set(prefer);
   for (;;) {
     const r = readOnce(flat, exclude);
     if ('refused' in r) return r;
     const clash = r.grown.filter((g) => g.flush && r.units.some((u) => u.e === g.e && u.k === g.flush!.k && u.side === g.flush!.side));
-    if (clash.length === 0) return { plain: r.plain, joints: r.joints, unexplained: r.unexplained };
+    if (clash.length === 0) return r;
     for (const g of clash) exclude.add(`${g.e}->${g.r}`);
   }
 }
@@ -417,8 +427,27 @@ export function sameJoined(a: FlatDocument, b: FlatDocument): boolean {
  * model call (refine-joined spec §3.2).
  */
 export function gateUnjoin(flat: FlatDocument): { plain: Board[]; joints: RecordedJoint[] } | { refused: string } {
-  const u = unjoin(flat);
-  if ('refused' in u) return { refused: GATE_REFUSAL };
-  const again = rejoin({ ...flat, boards: u.plain }, u.joints);
-  return again && sameJoined(again, flat) ? u : { refused: GATE_REFUSAL };
+  const proved = (r: Read | { refused: string }): r is Read => {
+    if ('refused' in r || r.unexplained.length > 0) return false;
+    const again = rejoin({ ...flat, boards: r.plain }, r.joints);
+    return again !== null && sameJoined(again, flat);
+  };
+  let best = readWith(flat, new Set());
+  if (!proved(best)) return { refused: GATE_REFUSAL };
+  // Spec §3.1 assumes a rabbeted panel FLUSH (code review R6b, fu 877 F4): a panel's rabbet at its END is a dado at the
+  // receiver's edge, so the grow reading takes a back rabbeted into its sides alone as SET IN, and the parts it trimmed stay
+  // short in the plain. Each panel face read that way is offered to the rabbet pass, ONE face at a time in a fixed order,
+  // and kept only when the gate still proves it; a drawer side's dado into the back, which no rabbet reading re-joins, stays.
+  const prefer = new Set<string>();
+  const tried = new Set<string>();
+  for (;;) {
+    const face = best.grown.find((g) => g.flush && !tried.has(`${g.e}|${g.flush.k}|${g.flush.side}`));
+    if (!face) break;
+    const key = `${face.e}|${face.flush!.k}|${face.flush!.side}`;
+    tried.add(key);
+    const pairs = best.grown.filter((g) => g.flush && `${g.e}|${g.flush.k}|${g.flush.side}` === key).map((g) => `${g.e}->${g.r}`);
+    const trial = readWith(flat, new Set([...prefer, ...pairs]));
+    if (proved(trial)) { for (const x of pairs) prefer.add(x); best = trial; }
+  }
+  return { plain: best.plain, joints: best.joints };
 }
