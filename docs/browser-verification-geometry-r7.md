@@ -10,3 +10,10 @@ it ran the branch's modules (taken through the URLs the app loaded). No paid cal
 | 3 | A scratch project made active, then a part with no position put in the store, so drawing throws | the error screen names the project, offers its stored file, every other project and a blank one; picking `R6b back rabbeted into its sides alone` opens it after a reload | **PASS** |
 
 The scratch project `R7 rescue check (scratch)` is left in the dev profile (it may hold the broken part).
+
+## R7b (fu 878 G-a), 2026-11-23 — 1/1 PASS
+
+A scratch project `R7b neck check (scratch)`, made through the storage seam and opened by reload: two 30 × 3 × 3/4 parts under an arch
+with a 1/4" roundover all round (1/16" fillet), necks 0.4" and 0.75". Selected in turn, Properties reads for the 0.4" neck
+`… — check: it is too tight for the curve` and `Too tight for the curve at this size.` (the profile builds nothing; the part's wood is
+the arch's alone), and nothing for the 0.75" neck. **PASS.** The scratch project is left in the dev profile.
