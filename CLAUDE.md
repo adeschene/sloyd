@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `552ed1d2` (merge `bcb35989` of `geometry-r7`), bundle `index-DNwOj0y5.js`, CSS `index-BtubPYXD.css`, SCHEMA 44** (size limits, the root error screen, code review R7, fu 878, deployed 2026-11-23; detail: `docs/rounds.md`).
 - **Rollback:** to `92394a7c` or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-23):** R7b (fu 878 G-a), R8; fu 877 F1, F3 and fu 872 (d) ask first (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-23):** R7b (fu 878 G-a) MERGED `9673c57e`, NOT deployed (deploy awaits the user); then R8 (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
