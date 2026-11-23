@@ -423,6 +423,22 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     one-level conditions), and the piece must not tip.** **PROHIBITION: do not drop (c),
     the coverage threshold, or either half of the top-face clause.** One fault, one report.
     `groundedSet` is the ONE grounding walk. Known limits: follow-up 176.
+    **HELD WITHOUT ME (decision D6, code review R8, fu 879): what holds a part must be held without it.** In the OUTER test of
+    `isHeld` (the one `hangsMessage` asks, `allowTop`): **(a)** a part UNDER it counts only when that part reaches the floor
+    without it (`groundedWithout(i)`, the walk's seed asked first) — no more, because a load on a hanging part is that part's
+    fault (a crate on a hanging shelf is not blamed; a shelf resting on a strip that hangs from a post leaves the STRIP blamed);
+    **(c)** a contact on a SIDE broad face counts only under the top-face clause's own guard (the part lapped is on the floor,
+    or reaches it without this part AND meets (a), (b) or (c) one level down with this part removed) — a lap is symmetric, so
+    it cannot tell which part carries which, and two panels lapped to each other hold neither (this closes fu 176's mutual lap).
+    The INNER one-level test (`allowTop` false) keeps (a) and (c) unguarded, exactly as the top-face clause's inner test always
+    ran: that is what bounds the recursion (two strips under a hanging shelf blame only the shelf). (b), (d), the coverage
+    threshold and both halves of the top-face clause are unchanged; D6 strengthens (a) and (c) and drops nothing, so the
+    PROHIBITION stands as written. A part that fails with something under it or lapped to it SAYS so (`hangsMessage`:
+    `<parts>, under it, reach(es) the floor only through it`; `<parts>, on its broad face, is/are not held without it.`); a part
+    that failed before D6 had neither, so its sentence is byte for byte as before. **Rejected (D6's hypothesis):** a centre-
+    over-the-rests rule for a sliver rest. As stated it cannot bite a flat part (its underside is its broad face, so (c) holds
+    it); extended to (c)'s underside it flagged 20 checks, three on joinery inputs the tests call sound, and a glued lap does
+    carry an overhang. A sliver rest (fu 176, N1's diving board) stays a known limit.
     **A leaning part takes part in support only by RESTING (splayed legs §7.2, inv 57)** — or, since round tenons, by a seated
     tenon's joint (clause (d) below): through its level faces it touches the floor
     (`floor[i]`: a level down face at |y| ≤ TOUCH; the hangs skip and the tip floor read it), rests on a part below and holds a part
@@ -435,7 +451,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `shown`) adds `; it leans, and its foot is not level: Level the ends`. The tip footprint of a leaning part is its floor polygons
     THEMSELVES (`feet(i)`: one zero-size box per polygon vertex, so the hull is exactly the feet's; never their bounding boxes, which
     passed a three-leg stance that tips — final review I1, fu 444). For every UNLEANED pair clause (c), the coverage
-    threshold and both halves of the top-face clause run untouched, so the PROHIBITION above stands as written.
+    threshold and both halves of the top-face clause run untouched (as amended by D6 above for (a) and (c)), so the PROHIBITION above stands as written.
     **(d) JOINED (round tenons spec §5.2, inv 58): a seated tenon holds a part, only toward the floor.** A seated tenon (`tenonJoints`)
     joins its part and its socket's part (`partners`, either way round), and either is held by the other — but only when that
     partner reaches the floor WITHOUT the part being judged (`groundedWithout(i).has(o)`, the top-face clause's own guard; ruling

@@ -212,6 +212,44 @@ describe('hangs — parts standing on a hanging shelf', () => {
   });
 });
 
+describe('hangs — held WITHOUT me (code review N1, decision D6)', () => {
+  const who = (d: FlatDocument) => hangs(d).map((x) => x.parts[0]);
+  // A post on the floor; a panel butted to its +X face by its end (edge contact: not held).
+  const post = () => span('Post', [0, 0, 0], [2, 30, 2]);
+  it('the bare cantilevered panel hangs', () => {
+    expect(who(docOf(post(), span('Panel', [2, 20, 0], [22, 26, 0.75])))).toEqual(['Panel']);
+  });
+  it('(c) a block lapped ONLY to the hanging panel does not hold it up', () => {
+    expect(who(docOf(post(), span('Panel', [2, 20, 0], [22, 26, 0.75]), span('Block', [8, 20, 0.75], [18, 26, 1.5])))).toEqual(['Panel', 'Block']);
+  });
+  it('(c) two panels glued face to face, each butted to the post, do not hold each other (fu 176 mutual lap)', () => {
+    expect(who(docOf(post(), span('A', [2, 20, 0], [22, 26, 0.75]), span('B', [2, 20, 0.75], [22, 26, 1.5])))).toEqual(['A', 'B']);
+  });
+  it('(a) a strip touching only the hanging shelf, under it, does not hold it up', () => {
+    expect(who(docOf(post(), span('Shelf', [2, 20, 0], [22, 20.75, 2]), span('Strip', [10, 19.25, 0], [12, 20, 2])))).toEqual(['Shelf', 'Strip']);
+  });
+  it('(a) a shelf resting on a strip that itself hangs from the post: the strip is the fault (a load on a hanging part is that part\'s)', () => {
+    expect(who(docOf(post(), span('Shelf', [2, 20, 0], [22, 20.75, 2]), span('Strip', [2, 19.25, 0], [12, 20, 2])))).toEqual(['Strip']);
+  });
+  it('(c) a facing glued to a backrest that the posts hold is held', () => {
+    expect(hangs(docOf(
+      span('Post A', [0, 0, 0], [2, 30, 3]),
+      span('Post B', [20, 0, 0], [22, 30, 3]),
+      span('Backrest', [0, 20, 3], [22, 26, 3.75]),
+      span('Facing', [4, 21, 3.75], [18, 25, 4.25]),
+    ))).toEqual([]);
+  });
+  it('the inner (one-level) test stays unguarded: two strips under a hanging shelf blame only the shelf', () => {
+    expect(who(docOf(post(),
+      span('Shelf', [2, 20, 0], [22, 20.75, 2]),
+      span('Strip', [10, 19.25, 0], [12, 20, 2]),
+      span('Cleat', [14, 19.25, 0], [16, 20, 2])))).toEqual(['Shelf']);
+  });
+  it('(a) the held-without-me test is one level deep: a five-high stack passes', () => {
+    expect(hangs(docOf(...[0, 1, 2, 3, 4].map((k) => span(`L${k}`, [0, k, 0], [10, k + 1, 10]))))).toEqual([]);
+  });
+});
+
 describe('hangs — the three ways to be held', () => {
   it('(a) resting: a square post standing on a plinth, held by nothing else', () => {
     expect(hangs(docOf(
@@ -845,5 +883,26 @@ describe('a four-legged table with haunched apron tenons in stepped mortises (ha
     const doc = table(true, false);
     expect(mortiseJoints(doc)).toEqual([]);
     expect(checkDesign(doc, NO_LIMITS).map((v) => v.kind)).toContain('overlap');
+  });
+});
+
+describe('hangs — the sentence says why a part under it or lapped to it does not count (D6)', () => {
+  const post = () => span('Post', [0, 0, 0], [2, 30, 2]);
+  const said = (d: FlatDocument) => hangs(d).map((x) => x.message);
+  it('a part resting on a strip held only through it names the strip', () => {
+    expect(said(docOf(post(), span('Shelf', [2, 20, 0], [22, 20.75, 2]), span('Strip', [10, 19.25, 0], [12, 20, 2])))[0])
+      .toBe('Shelf is not held: Strip, under it, reaches the floor only through it, and its X sides are covered 100% and 0% (by Post); each needs 50%. Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.');
+  });
+  it('a mutual lap names the part on its broad face', () => {
+    expect(said(docOf(post(), span('A', [2, 20, 0], [22, 26, 0.75]), span('B', [2, 20, 0.75], [22, 26, 1.5])))[0])
+      .toBe('A is not held: nothing is under it, and its X sides are covered 100% and 0% (by Post); each needs 50%. B, on its broad face, is not held without it. Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.');
+  });
+});
+
+describe('hangs — the sentence agrees in number (D6)', () => {
+  it('two strips under a shelf that hangs from the post only through them', () => {
+    const v = hangs(docOf(span('Post', [0, 0, 0], [2, 30, 2]), span('Shelf', [2, 20, 0], [22, 20.75, 2]),
+      span('S1', [6, 19.25, 0], [8, 20, 2]), span('S2', [14, 19.25, 0], [16, 20, 2])));
+    expect(v[0]!.message.startsWith('Shelf is not held: S1, S2, under it, reach the floor only through it, and')).toBe(true);
   });
 });

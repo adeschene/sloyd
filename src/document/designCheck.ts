@@ -316,7 +316,10 @@ function coverage(b: Box, cs: Contact[], axis: number, side: -1 | 1): number {
 /**
  * HELD (fu 165, inv 39): (a) something under it, (b) both faces of the X or Z
  * pair covered >= HELD_COVERAGE, or (c) a contact on a broad face (normal to its
- * smallest extent; ties all count). On the TOP (+Y) broad face a contact counts
+ * smallest extent; ties all count). HELD WITHOUT ME (D6, code review R8): in the
+ * outer test, (a)'s part below counts only when it reaches the floor without this
+ * part, and (c)'s SIDE lap only under the top-face clause's own guard below; the
+ * inner one-level test keeps both unguarded. On the TOP (+Y) broad face a contact counts
  * only when the part above is held WITHOUT this part: it is on the floor, or it
  * meets (a), (b) or (c) using its own contacts with this part removed, one level
  * only (in that inner test a +Y contact never counts, so there is no recursion).
@@ -340,7 +343,12 @@ function coverage(b: Box, cs: Contact[], axis: number, side: -1 | 1): number {
 function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number | null, allowTop: boolean, groundedWithout: (skip: number) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null): boolean {
   const b = boxes[i];
   const all = without === null ? contacts[i] : contacts[i].filter((c) => c.other !== without);
-  if (all.some((c) => c.axis === 1 && c.side === -1)) return true;
+  // D6 (code review N1, R8): held WITHOUT me. In the OUTER test (`allowTop`) a part under it counts only when it reaches the
+  // floor without this part — the walk's seed first, so a part on the floor never builds a walk. A load on a hanging part is
+  // that part's fault, so (a) asks no more than this (the crate on the hanging shelf is not blamed). The inner, one-level
+  // test keeps (a) and (c) unguarded, as the top-face clause's inner test always has: that is what bounds the recursion.
+  const seed = (o: number) => (lean ? lean.floor[o]! : stands ? stands[o]! : boxes[o].min[1] <= TOUCH);
+  if (all.some((c) => c.axis === 1 && c.side === -1 && (!allowTop || seed(c.other) || groundedWithout(i).has(c.other)))) return true;
   // (d), above the leaning rule: a leaning part is held by a joint too. Only by a partner still grounded WITHOUT this part
   // (ruling T7g, the top-face clause's guard): a peg seated in a hanging shelf holds nothing up.
   if (partners && partners[i]!.some((o) => o !== without && groundedWithout(i).has(o))) return true;
@@ -351,14 +359,17 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
   if ([0, 2].some((axis) => coverage(b, cs, axis, -1) >= HELD_COVERAGE && coverage(b, cs, axis, 1) >= HELD_COVERAGE)) return true;
   const ext = [0, 1, 2].map((k) => b.max[k] - b.min[k]);
   const thin = Math.min(...ext);
+  // `o` never leans here (a leaning part's contacts are rests, filtered out above), so its box is its floor test — its
+  // trimmed wood when it has a built tenon or a curve (`stands`, ruling T7f and the curved-part floor test).
+  const heldWithoutMe = (o: number) => (stands ? stands[o]! : boxes[o].min[1] <= TOUCH) || (groundedWithout(i).has(o) && isHeld(o, boxes, contacts, i, false, groundedWithout, lean, partners, stands));
   return cs.some((c) => {
     if (ext[c.axis] - thin > 1e-9) return false;
-    if (!(c.axis === 1 && c.side === 1)) return true;
+    // D6: a SIDE lap counts, in the outer test, only when the part lapped is held without this one — the top-face clause's
+    // own guard. A lap is symmetric (each broad face touches the other), so unlike a rest it cannot say which part carries
+    // which: two panels lapped to each other hold neither up (fu 176's mutual lap).
+    if (!(c.axis === 1 && c.side === 1)) return !allowTop || heldWithoutMe(c.other);
     if (!allowTop) return false;
-    const o = c.other;
-    // `o` never leans here (a leaning part's contacts are rests, filtered out above), so its box is its floor test — its
-    // trimmed wood when it has a built tenon or a curve (`stands`, ruling T7f and the curved-part floor test).
-    return (stands ? stands[o]! : boxes[o].min[1] <= TOUCH) || (groundedWithout(i).has(o) && isHeld(o, boxes, contacts, i, false, groundedWithout, lean, partners, stands));
+    return heldWithoutMe(c.other);
   });
 }
 
@@ -373,7 +384,16 @@ function hangsMessage(i: number, boxes: Box[], contacts: Contact[][], groundedWi
   const who = [...new Set(cs.filter((c) => c.axis === best.axis).map((c) => c.other))].sort((x, y) => x - y);
   const by = who.length ? ` (by ${who.map((k) => boxes[k].name).join(', ')})` : '';
   const pct = (v: number) => Math.floor(100 * v + 1e-9);
-  return `${b.name} is not held: nothing is under it, and its ${AXES[best.axis]} sides are covered ${pct(best.lo)}% and ${pct(best.hi)}%${by}; each needs ${pct(HELD_COVERAGE)}%. Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.`;
+  // D6: a part can now fail with something under it, or lapped to its broad face, when that part is held only through it.
+  // Say so; a part that failed before D6 had neither, so its sentence is as before.
+  const names = (ks: number[]) => [...new Set(ks)].sort((x, y) => x - y).map((k) => boxes[k].name).join(', ');
+  const under = cs.filter((c) => c.axis === 1 && c.side === -1).map((c) => c.other);
+  const ext = [0, 1, 2].map((k) => b.max[k] - b.min[k]);
+  const thin = Math.min(...ext);
+  const lapped = [...new Set(cs.filter((c) => !c.rest && c.axis !== 1 && ext[c.axis] - thin <= 1e-9).map((c) => c.other))];
+  const below = under.length ? `${names(under)}, under it, ${new Set(under).size > 1 ? 'reach' : 'reaches'} the floor only through it` : 'nothing is under it';
+  const lap = lapped.length ? ` ${names(lapped)}, on its broad face, ${lapped.length > 1 ? 'are' : 'is'} not held without it.` : '';
+  return `${b.name} is not held: ${below}, and its ${AXES[best.axis]} sides are covered ${pct(best.lo)}% and ${pct(best.hi)}%${by}; each needs ${pct(HELD_COVERAGE)}%.${lap} Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.`;
 }
 
 const boxesOf = (doc: FlatDocument): Box[] => doc.boards.map((b) => {
