@@ -19,7 +19,13 @@ is closed (R1). Items this file names that have moved: `CLAUDE.md`'s inv 29 cond
 `dimDraw.ts`' `COMMON` is gone (R2, `DimLine.tsx`). Process notes for the next row: the dev server's page exposes the app's
 own store and R3F root through Vite module URLs (`performance.getEntriesByType('resource')`), and a synthetic pointer
 move must carry `button: -1` for three-stdlib to treat it as a drag; gate the build with `npm run build >log || fail`,
-never a grep that matches "error".
+never a grep that matches "error". From R5: the tunnel drops between sessions (ask the user to reconnect; the VPS's own
+`curl 127.0.0.1:5199` answering does not prove the user's Chrome can reach it), and a resumed session must restart the dev
+server (`npm run dev -- --port 5199 --strictPort`, in the background) if the old one died with its session; the page's first
+load after a restart can take a few seconds, so wait for `[aria-label="Open project menu"]` before driving it. The R5b matrix
+(`src/store/store.plannerMatrix.test.ts`, ~5 s) is the harness to extend for a planner R6 or later touches; a refusal found
+there is a finding only when it matches no written rule. `console.log` is silenced in vitest here: probes write to
+`process.stderr`.
 
 **For a session picking this up:** work one row of section 5 per session, in order. Section 6 holds
 the decisions the plan depends on; the owner delegated them to Claude's judgement on 2026-11-22, so

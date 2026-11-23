@@ -37,6 +37,9 @@ src/
 │   ├── finite.ts         allFinite, the whole-document finite walk store.ts' edit() refuses on (code review R4; 0.33 ms at 700
 │   │                     parts); finite.test.ts. The store's no-op and loader contracts: store.noop.test.ts (R3), store.loader.test.ts (R4),
 │   │                     loaderRules.test.ts (L8 and R4 (C): what the loader keeps, drops or refuses), treeEdit.noop.test.ts (R3)
+│   │                     The planners over links, copies and placements: miterPlanners.links.test.ts and slotOrder.test.ts (R5a);
+│   │                     store.plannerMatrix.test.ts (R5b, the never-throws matrix: every non-miter planner's store action over
+│   │                     fourteen fixtures placed nine ways) and store.apronTurned.test.ts (R5b, Fit the apron in either direction)
 │   ├── names.ts          uniqueName / dedupeNames among siblings (inv 8); derivedName,
 │   │                     the derived-PROJECT name ("— refined 2", fu 237)
 │   ├── geometry.ts       axisFrame, the ONE turn table, and its crossings (inv 44);
