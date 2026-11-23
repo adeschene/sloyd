@@ -303,7 +303,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     both faces of X or Z) or lapped (a broad face; a top contact only under the stated
     one-level conditions), and the piece must not tip.** **PROHIBITION: do not drop (c),
     the coverage threshold, or either half of the top-face clause.** One fault, one report.
-    `groundedSet` is the ONE grounding walk. A LEANING part is supported only by RESTING on
+    `groundedSet` is the ONE grounding walk. **Held WITHOUT me (D6):** in the outer test, (a)'s part below counts only if it reaches the floor
+    without the part, and (c)'s SIDE lap only under the top-face guard; the inner one-level test stays unguarded. A LEANING part is supported only by RESTING on
     its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED (inv 58): a seated tenon (or a dowel, mortise, spline, key or biscuit joint, miter or face, invs 66–70) holds either of its two
     parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold.
 40. **Anything deciding "same cut" derives from a field table checked by `satisfies`** —
@@ -555,7 +556,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–878). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–879). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

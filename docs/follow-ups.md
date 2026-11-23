@@ -35,6 +35,8 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 - **Code review copy (2026-11-22/23), owed:** fu 874's note under a cut a shrink left past the part (`This cut no longer fits the
   board and removes nothing. It comes back if the board grows back to fit it.`), and fu 875's `biscuitAgainShared` (`<A> and <B> both
   meet the same biscuit slot in <part> — they overlap there. Move one of them, then biscuit again.`). Both deployed as written.
+  fu 879's two `hangs` clauses (`<parts>, under it, reach(es) the floor only through it`; `<parts>, on its broad face, is/are not held
+  without it.`).
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bump 265 (253 shipped as placed dimensions, schema 33, closed 2026-10-31); hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
 
@@ -4378,7 +4380,8 @@ the case is unseen or by design:
 
 - **Mutual lapping.** Two panels glued face to face, each touching the posts by a sliver, are
   each "held" by the other through (c). Nothing in either is anchored. The generator has not
-  produced it.
+  produced it. **CLOSED by D6 (fu 879, code review R8): a side lap now counts only when the part lapped is held without it.**
+  A sliver REST (a plank 1/16" on a table's edge) stays open: the centre rule D6 tried was rejected (fu 879).
 - **Coverage is summed, not unioned.** Two contact rectangles that overlap on one face count
   twice toward 50%. It is capped at 100%, and it is reachable only when the touching parts
   themselves overlap, which is already its own violation.
@@ -11047,3 +11050,24 @@ nothing (inv 53's kept fault), its weight right. Test: `skeleton.neck.test.ts` (
 1" to 0.4": too tight below twice the reach, and every fault-free part loses wood as the neck narrows; mutation: no check fails 4 of
 5). Browser check 1/1 PASS. MERGED `9673c57e` and DEPLOYED 2026-11-23 as `ceb1ba78` (`index-C1YwEzX0.js`); suite 15831 + 2 todo across 476 files.
 **Status:** MERGED `bcb35989` and DEPLOYED 2026-11-23 as `552ed1d2` (`index-DNwOj0y5.js`); browser check 3/3 PASS; merged tree: build clean, suite 15826 + 2 todo across 475 files (the curvesPerf timing guard failed once under load, 34/34 alone). R7b (G-a) MERGED `9673c57e` and DEPLOYED 2026-11-23 as `ceb1ba78` (`index-C1YwEzX0.js`), browser check 1/1 PASS. Open: the cut and chord limits, G-b, G-c, G-d; the two minors record-only.
+
+**879. Support: held without me (code review 2026-11-22, R8: N1 fixed by decision D6; D6's sliver hypothesis rejected).** Built
+2026-11-23 on branch `support-r8`, no schema change. N1 reproduced on HEAD (the archived `numbers/check.test.ts`). **Built (inv 39,
+full text):** in `isHeld`'s outer test, (a)'s part below counts only when it reaches the floor without the part, and (c)'s side lap only
+under the top-face clause's own guard; the inner one-level test unguarded. Why (a) asks no more: a load on a hanging part is that part's
+fault — the pinned crate, uprights and box on the hanging workbench shelf are still not blamed. Why (c) asks the full guard: a lap is
+symmetric. `hangsMessage` names a part under it or lapped to it that does not count; unchanged where a part failed before. **The check
+D6 required (every check result before and after):** a temporary recorder logged every `checkDesign` call in the suite by test, name
+and ordinal (3,008 calls), and a probe ran every stored design (the workbench, the six joinery fixtures plain and damaged, R4's and R6's
+saved projects, the hall table; 18 in all). The guard changed ONE result: `runJoinery.test.ts`' cleated corner, where `Rail X` is
+end-butted to a leg and rests on a cleat touching only it — now `Rail X` hangs as well as the cleat (unsound; the test asserts only the
+joinery listing). No stored design changed. **Rejected:** "a resting part's centre must lie over what it rests on". As stated it changed
+one result (a tipping rail reported twice) and does not catch N1's diving board: the plank's underside is its broad face, so (c) holds it.
+Extended to (c)'s underside it changed 20 results, three in `recipes.test.ts` whose inputs the tests call sound, and a 12 × 12 load on a
+stool seat with a 4" glued lap — which does carry that overhang. A sliver rest stays a known limit (fu 176); a fix would need a new
+rule (a lap's area against its overhang), which is the owner's to ask for. Records: `tmp/code-review-r8/` (the three diffs and the
+stored-design probe, `.txt`). Tests: `designCheck.test.ts` "held WITHOUT me" (8), "the sentence says why" (2), "agrees in number" (1);
+mutation: dropping the (a) guard fails 1, the (c) guard 3, guarding the inner test too fails the one-level pin. Not changed: the prompt's
+support line (it states the clauses; the cases closed are degenerate and the generator has not produced them). Copy owed (index).
+Suite 15842 + 2 todo across 476 files (the sweepEdges bead timing guard failed once under load, 415/415 alone); build clean.
+**Status:** built on `support-r8`, not merged; browser check owed (one paid Add joinery: the dialog's already-present problems).
