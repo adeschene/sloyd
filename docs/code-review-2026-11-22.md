@@ -16,7 +16,7 @@ repo was changed by this review except this file. Line numbers below are at `38c
 | R6 | DEPLOYED 2026-11-23 (`ec84cd9b`) | G1 (wider: 13 of 18 fixture families), K1 found and fixed; F1–F4 found and recorded (F4, pre-existing, next as R6b) | fu 877, `docs/browser-verification-joinery-readback-r6.md` |
 | R6b | DEPLOYED 2026-11-23 (`92394a7c`) | F4 (pre-existing: a back rabbeted into its sides alone read as set in) | fu 877 |
 | R7 | DEPLOYED 2026-11-23 (`552ed1d2`) | L4 (limits for size, parts, holes, nesting; cuts and chords open), D3 built (limits and error screen), the curvedPart cache lead (fixed); G-a to G-d found and recorded | fu 878, `docs/browser-verification-geometry-r7.md` |
-| R7b | MERGED 2026-11-23 (`9673c57e`), browser 1/1 PASS, not deployed | G-a (a loop profile under a narrow neck double-counted wood) | fu 878 |
+| R7b | DEPLOYED 2026-11-23 (`ceb1ba78`) | G-a (a loop profile under a narrow neck double-counted wood) | fu 878 |
 
 Every other finding is still a report. Findings fixed out of their row: none. Section 4.4's `CLAUDE.md` rollback-line item
 is closed (R1). Items this file names that have moved: `CLAUDE.md`'s inv 29 condensed text now points to the full text;

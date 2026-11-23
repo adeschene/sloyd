@@ -11045,5 +11045,5 @@ left out, since a run stopped just short of a corner on both sides crosses there
 decision for `profileFaults` and the build, so a stored project with such a profile now loads with it flagged too tight and building
 nothing (inv 53's kept fault), its weight right. Test: `skeleton.neck.test.ts` (roundover and cove, with and without fillet, necks
 1" to 0.4": too tight below twice the reach, and every fault-free part loses wood as the neck narrows; mutation: no check fails 4 of
-5). Browser check 1/1 PASS. MERGED `9673c57e`, not deployed; suite 15831 + 2 todo across 476 files.
+5). Browser check 1/1 PASS. MERGED `9673c57e` and DEPLOYED 2026-11-23 as `ceb1ba78` (`index-C1YwEzX0.js`); suite 15831 + 2 todo across 476 files.
 **Status:** MERGED `bcb35989` and DEPLOYED 2026-11-23 as `552ed1d2` (`index-DNwOj0y5.js`); browser check 3/3 PASS; merged tree: build clean, suite 15826 + 2 todo across 475 files (the curvesPerf timing guard failed once under load, 34/34 alone).
