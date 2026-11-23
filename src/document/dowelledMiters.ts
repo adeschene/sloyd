@@ -10,7 +10,7 @@ import { faceSlotJointRefusal } from './biscuitSlotFaults';
 import { mirrorHoleRow } from './holes';
 import { formatLength } from '../units/length';
 import {
-  clampRange, cornerCandidates, linkSplit, oneTargetPerGroup, outsideDefinition, writePlanned, type CornerSide, type CornerWords,
+  clampRange, cornerCandidates, linkSplit, oneTargetPerGroup, outsideDefinition, symmetricRound, writePlanned, type CornerSide, type CornerWords,
 } from './splines';
 import { fromWorld, toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
@@ -107,7 +107,7 @@ interface Plane { m: V3; c: number }
 /** Where positions along one face axis are MEASURED and ROUNDED from (Task 5 fix round 1, the controller's ruling): `fromStart`
  *  the coordinate's low end (`start`), else its high end (`end`), so equal corners write equal rows whichever way `slotFace`'s
  *  axis happens to run. */
-interface AxisRef { fromStart: boolean; start: number; end: number }
+interface AxisRef { fromStart: boolean; start: number; end: number; /** `fromStart` read off the WORLD (a lower end or face), not geometry */ world?: true }
 
 /** The world axis `w` is most nearly parallel to, and whether `w` runs up it (+): the low end along it is the coordinate's start. */
 const runsUp = (w: V3) => w[[0, 1, 2].reduce((m, i) => (Math.abs(w[i]!) > Math.abs(w[m]!) ? i : m), 0)]! > 0;
@@ -210,7 +210,13 @@ function solveV(
     .map((g) => (vRef.fromStart ? g : vRef.end - g))
     .filter((v) => v >= lo - EPS && v <= hi + EPS)
     .sort((x, y) => Math.abs(x - best) - Math.abs(y - best));
-  const v = grid[0];
+  // A row solved at the exact CENTRE of a face measured from a WORLD reference (`vRef.world`: a frame miter's lower face) keeps
+  // the centre: on a thickness off the grid (23/32") the nearest grid point from one face is not the one from the other, so two
+  // placements of one part, one turned, disagreed (D8, code review M4); the centre is the one place both read alike. A geometric
+  // reference (a case miter's long point) rounds as before.
+  // `end / 2` exactly, never the solver's `best` (a few ulps off): equal corners write BITWISE-equal rows (inv 40).
+  const centred = vRef.world === true && Math.abs(best - vRef.end / 2) <= EPS;
+  const v = centred ? vRef.end / 2 : grid[0];
   if (v === undefined) return null;
   return { v, limit: Math.min(...sides.flatMap((s) => us.map((u) => depthLimit(s, { u, v }, d, rules.skin)))) };
 }
@@ -260,7 +266,7 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
   const longMin = miterLongSide(ma, A) === 'min';
   const frameA = ma.along === 'width';
   const uRef: AxisRef = { fromStart: frameA ? longMin : runsUp(wu!), start: c.run[0], end: c.run[1] };
-  const vRef: AxisRef = { fromStart: frameA ? runsUp(wv!) : longMin, start: 0, end: fa.V };
+  const vRef: AxisRef = { fromStart: frameA ? runsUp(wv!) : longMin, start: 0, end: fa.V, ...(frameA ? { world: true as const } : {}) };
   /** A distance from uRef's first end ↔ a's u. */
   const uAt = (x: number) => (uRef.fromStart ? uRef.start + x : uRef.end - x);
   const xAt = (u: number) => (uRef.fromStart ? u - uRef.start : uRef.end - u);
@@ -271,7 +277,11 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
   const N = f.count ?? Math.min(AUTO_COUNT_MAX, Math.max(COUNT_MIN, Math.floor(L / rules.unit + 1e-9)));
   const tooThin = dowelTooThin(A.name, B.name, formatLength(d, units));
 
-  const even = Array.from({ length: N }, (_, i) => uAt(roundTo((L * (2 * i + 1)) / (2 * N)))).sort((x, y) => x - y);
+  // A frame miter's centres are rounded from its LONG POINT (geometry); a case miter's run has no long point, and rounding from
+  // its lower WORLD end planned two placements of one part differently on a half step (D8, code review M4): there each centre's
+  // distance from its NEARER run end is rounded (`symmetricRound`), a lone middle dowel exactly centred.
+  const exactU = Array.from({ length: N }, (_, i) => (L * (2 * i + 1)) / (2 * N));
+  const even = (frameA ? exactU.map(roundTo) : symmetricRound(L, exactU, 0, roundTo)).map(uAt).sort((x, y) => x - y);
   const margins = [even[0]! - d / 2 - r0, r1 - even[N - 1]! - d / 2, ...even.slice(1).map((u, i) => u - even[i]! - d)];
   if (margins.some((m) => m < d - EPS)) return dowelTooMany(A.name, B.name);
 
@@ -396,6 +406,8 @@ const SNAP = 1e-11;
 function snapFace(x: number, extent: number, per: number): number {
   const g = Math.round(x * per) / per;
   if (Math.abs(g - x) <= SNAP) return g;
+  // The face's exact CENTRE (a centred row on a thickness off the grid, D8): snapped too, so side b writes it bitwise (inv 40).
+  if (Math.abs(x - extent / 2) <= SNAP) return extent / 2;
   const h = Math.round((extent - x) * per) / per;
   return Math.abs(h - (extent - x)) <= SNAP ? extent - h : x;
 }
@@ -511,6 +523,14 @@ export function dowelPlan(doc: SloydDocument, ids: readonly string[], f: DowelFi
   if (disagree) return disagree;
   const rename = new Map<string, Map<string, string>>();
   for (const [id, rs] of fresh) rename.set(id, new Map(minted.get(id)!.map((x, i) => [x, rs[i]!.id])));
+  // The written parts carry each group's REWRITTEN rows (the representative's, code review M1), as `finishSlotPlan` builds
+  // its parts after `oneTargetPerGroup`: built before it, two members of one Shape wrote different rows, so the output
+  // assertion threw or the link split. The trial parts above judged the planned rows; a member's rewritten rows are the
+  // representative's, which agree with its own to 1e-9 (`rowsAgree`).
+  for (const [id, added] of fresh) {
+    const b = byId.get(id)!;
+    parts.set(id, { ...b, holes: [...b.holes, ...added] });
+  }
   const planned = new Set(fresh.keys());
   const outside = outsideDefinition(doc, world0, found.map((c) => [boardOf(c.a), boardOf(c.b)] as const), planned, dowelOutsideDefinition);
   if (outside) return outside;

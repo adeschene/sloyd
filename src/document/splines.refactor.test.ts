@@ -37,6 +37,8 @@ const CASES: [string, () => SloydDocument, readonly string[] | null, SplineField
   ['frame metric count 2', () => docOf(frameParts(), METRIC), FRAME, { ...AUTO, count: 2 }],
   ['box 3/4', () => docOf(boxParts(0.75)), BOX, AUTO],
   ['box 1/2', () => docOf(boxParts(0.5)), BOX, AUTO],
+  // Re-recorded for D8 (code review R5, the user's ruling 2026-11-22): a case corner with both stops Auto splits the snap's
+  // 3/8" remainder between its ends (stations 5/16" + 3k·13/16", were 1/8" + …, the remainder all at the stops[1] end).
   ['box 3/4 12 tall count 4', () => docOf(boxParts(0.75, 12)), BOX, { ...AUTO, count: 4 }],
   ['scarf 1', () => docOf(scarf(1)), ['A', 'B'], AUTO],
   ['scarf 30', () => docOf(scarf(Math.tan(Math.PI / 6))), ['A', 'B'], AUTO],

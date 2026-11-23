@@ -15,7 +15,7 @@ import {
   type BiscuitFields, type BiscuitPlan, type ButtPlan,
 } from './biscuits';
 import {
-  BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_MIXED, BISCUIT_AGAIN_NOTHING, biscuitAgainLinked, biscuitAlreadySplined, buttAlreadyJoined,
+  BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_MIXED, BISCUIT_AGAIN_NOTHING, biscuitAgainLinked, biscuitAgainShared, biscuitAlreadySplined, buttAlreadyJoined,
   buttBiscuitedNote,
 } from './biscuitText';
 
@@ -368,5 +368,35 @@ describe('biscuitAgainPlan (spec §4, miters)', () => {
     const doc = migrateDocument(linksToShapes(raw, new Map([[raw.boards[2]!, 'K'], [raw.boards[4]!, 'K']])));
     expect(doc.shapes).toHaveLength(1);
     expect(refusal(doc, () => biscuitAgainPlan(doc, FRAME, AUTO))).toBe(biscuitAgainLinked('Top', 'Spare'));
+  });
+});
+
+/**
+ * Code review M8 (found in R4, fixed in R5): two joints that share ONE old slot (two parts overlapping where they meet a third) made
+ * Biscuit again strip the shared slot for the joint it re-planned while keeping the other, and the planner's output assertion THREW
+ * out of the click handler. Refused whole, before any planning, naming the parts.
+ */
+describe('Biscuit again on butt joints that share a slot (M8)', () => {
+  const leg = createBoard({ id: 'leg', name: 'Leg', posture: 'upright', length: 28, width: 1.75, thickness: 1.75, position: [0, 0, 0] });
+  const ap = createBoard({ id: 'ap', name: 'Apron', posture: 'on-edge', length: 20, width: 4, thickness: 0.75, position: [1.75, 20, 0.5] });
+  const biscuited = () => {
+    const one = migrateDocument(JSON.parse(JSON.stringify({ ...createDocument('M8'), boards: [leg, ap] })));
+    const p = buttBiscuitPlan(one, ['leg', 'ap'], { size: null, count: null });
+    if (typeof p === 'string') throw new Error(p);
+    return applyButtBiscuits(one, p);
+  };
+  for (const [label, keepSlot] of [['the copy carries the apron\'s slot', true], ['the copy has no slot', false]] as const) {
+    it(`a coincident copy of the apron (${label}): refused, naming both aprons and the leg; nothing thrown`, () => {
+      const done = biscuited();
+      const apNow = done.boards.find((b) => b.id === 'ap') as Board;
+      const copy = keepSlot ? { ...apNow, id: 'dup', name: 'Apron (1)' } : { ...withBiscuitSlots(apNow, []), id: 'dup', name: 'Apron (1)' };
+      const doc = migrateDocument(JSON.parse(JSON.stringify({ ...done, boards: [...done.boards, copy] })));
+      expect(buttAgainPlan(doc, ['leg', 'ap', 'dup'], { size: null, count: null })).toBe(biscuitAgainShared('Apron', 'Apron (1)', 'Leg'));
+    });
+  }
+  it('one apron alone still biscuits again', () => {
+    const done = biscuited();
+    const r = buttAgainPlan(done, ['leg', 'ap'], { size: null, count: null });
+    expect(typeof r === 'string' ? r : r.joints).toBe(1);
   });
 });

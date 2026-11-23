@@ -2,7 +2,7 @@ import type { BiscuitSize, BiscuitSlot, CutFrom, Dimension, FlatDocument, Hardwa
 import type { V3 } from './angleCuts';
 import {
   allowanceFor, AUTO_IMPERIAL, AUTO_METRIC, autoStopNeed, biscuitJoints, ceilToGrid, confirmSlots, COUNT_MAX, cutStops, depthLimit, findCorners, finishSlotPlan,
-  linkSplit, oneTargetPerGroup, outsideDefinition, runBox, sharedOn, sideOf, slotMouthCentres, writePlanned, type FoundCorner, type PlannedEnd, type Side,
+  linkSplit, oneTargetPerGroup, outsideDefinition, runBox, sharedOn, sideOf, slotMouthCentres, symmetricRound, writePlanned, type FoundCorner, type PlannedEnd, type Side,
   type SideSlot, type SlotCornerWords, type SlotPlanWords, type SlotPoint,
 } from './splines';
 import { faceContacts } from './designCheck';
@@ -18,7 +18,8 @@ import { HOLE_EPS } from './holes';
 import { leans } from './lean';
 import { TOUCH } from './checkTolerances';
 import { worldParts } from './tree';
-import { biscuitLens, miterSlotsOf, slotFace, withMiterSlots } from './miterSlots';
+import { biscuitLens, miterSlotsOf, slotFace, slotMiter, withMiterSlots } from './miterSlots';
+import { miterLongSide } from './angleCuts';
 import { miterKeysOf } from './miterKeys';
 import { hasEnteringBore, stockChecks } from './holeFaults';
 import { AUTO_BISCUIT_SIZES, BISCUIT_SIZES, biscuitSpec, isBiscuitSlot } from './biscuitModel';
@@ -33,7 +34,7 @@ import {
   BISCUIT_COUNT, BISCUIT_NO_CORNER, biscuitAlready, biscuitAlreadyDowelled, biscuitAlreadyKeyed, biscuitAlreadySplined, biscuitCompound,
   biscuitCutInTheWay, biscuitDifferentWays, biscuitFault, biscuitLeaning, biscuitLinkedDisagree, biscuitLinkSplit, biscuitOffset,
   biscuitOutsideDefinition, biscuitRatios, biscuitTooShort, biscuitTooSmall, biscuitTwoParts, biscuitTypeName, BISCUIT_AGAIN_MIXED,
-  BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, BISCUIT_REMOVE_NOTHING, biscuitAgainLinked, biscuitNoRoomRows, buttTooThinRows,
+  BISCUIT_AGAIN_KEPT, BISCUIT_AGAIN_NOTHING, BISCUIT_REMOVE_NOTHING, biscuitAgainLinked, biscuitAgainShared, biscuitNoRoomRows, buttTooThinRows,
 } from './biscuitText';
 import { storageKey } from './treeEdit';
 import { acrossPlace, rowConsts, rowDistance, rowsKept, twoRowNeed, webBound, type RowsField } from './biscuitRows';
@@ -345,14 +346,17 @@ export function biscuitPlan(doc: SloydDocument, ids: readonly string[], f: Biscu
     perCorner = perCorner === undefined || perCorner === N ? N : null;
     const R = l.y0.length as 1 | 2;
     rowsOf = rowsOf === undefined || rowsOf === R ? R : null;
-    // Each slot's start along the run from run[0] (`from`), its station rounded ONCE in a's stored frame (side 0's dir is +1).
-    const flipW = sideAt(doc, A.b.id) && mirrorDim(A.b) === 'width';
-    const froms = Array.from({ length: N }, (_, j) => {
-      const i = c.first === 0 ? j : N - 1 - j;   // slot j counted from the stops[0] end
-      const x0 = A.r[0] + l.stops[0] + (l.avail * (2 * i + 1)) / (2 * N) - sp.long / 2;
-      const st = roundTo(flipW ? A.f.U - x0 - sp.long : x0);
-      return (flipW ? A.f.U - st - sp.long : st) - A.r[0];
-    });
+    // Each slot's start along the run from run[0] (`from`), rounded ONCE from a reference both sides share (D8, narrowed; code
+    // review M2: it was rounded in a's stored frame, so a part's grid station depended on whether it was side `a` at that corner,
+    // equal corners read different numbers and mirror-linked stiles refused). A FRAME corner rounds each slot's distance from the
+    // LONG POINT (geometry, as Dowel and Spline the miters do; the bench text reads from it); a CASE corner, which has no long point
+    // along its run, rounds each inset from its NEARER run end (`symmetricRound`), a lone middle slot exact.
+    const ma = slotMiter(A.b, A.end)!;
+    const L = A.r[1] - A.r[0];
+    const exact = Array.from({ length: N }, (_, i) => l.stops[0] + (l.avail * (2 * i + 1)) / (2 * N) - sp.long / 2);   // from run[0]
+    const at = ma.along !== 'width' ? symmetricRound(L, exact, sp.long, roundTo)
+      : miterLongSide(ma, A.b) === 'min' ? exact.map(roundTo) : exact.map((x) => L - roundTo(L - x - sp.long) - sp.long);
+    const froms = Array.from({ length: N }, (_, j) => at[c.first === 0 ? j : N - 1 - j]!);   // slot j counted from the stops[0] end
     // Every row at every station (row 0, then 1), in the same order on both sides, so slot m is ONE world place on both (C9).
     c.sides.forEach((s, w) => {
       const slots = froms.flatMap((from) => l.y0.map((y0): SideSlot => ({
@@ -981,6 +985,19 @@ export function buttAgainPlan(doc: SloydDocument, ids: readonly string[], f: Bis
     jobs.push({ k, key: jointKey([j.a, j.b]), old, size: largestSize(sizes), rows: places.length > 0 ? rowsKept(places) : 1 });
   });
   if (jobs.length === 0) return BISCUIT_AGAIN_NOTHING;
+  // Code review M8: one old slot in two joints (two parts overlapping where they meet a third) refuses whole, before planning. Planned
+  // in rounds, a kept joint's half of the shared slot was stripped for the other, and the output assertion threw.
+  const owner = new Map<string, Job>();
+  for (const j of jobs) for (const o of j.old) for (const x of o.slots) {
+    const key = `${o.id}|${x.id}`;
+    const first = owner.get(key);
+    if (first && first !== j) {
+      const other = (job: Job) => all[job.k]!.sides.find((s) => s.b.id !== o.id)!.b.name;
+      const holder = all[j.k]!.sides.find((s) => s.b.id === o.id)!.b.name;
+      return biscuitAgainShared(other(first), other(j), holder);
+    }
+    owner.set(key, j);
+  }
   // C9 covers every biscuited joint's parts: a superset of those finally written (a kept joint drops out), so every refusal stays before planning.
   const linked = linkedOutside(doc, jobs.flatMap((j) => j.old.map((o) => o.id)), ids);
   if (linked) return linked;

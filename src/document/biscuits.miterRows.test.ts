@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { biscuitPlace } from './miterSlots';
 import { buildCutList, createDocument, migrateDocument } from './document';
 import type { Board, Definition, MiterSlot, SloydDocument } from './types';
 import { boxParts, BOX, rail, stile } from './splineFixtures';
@@ -91,8 +92,9 @@ describe('two rows across a thick miter (spec §3)', () => {
       // One station, shared by both rows.
       expect(new Set(b.miterSlots!.filter((s) => s.end === end).map((s) => s.station)).size).toBe(1);
     }
-    // Part `a`'s station (rounded in its stored frame): the measured 2 1/2" frame's single station, 1/2".
-    for (const c of cornersOf(doc, FR)) for (const s of p.parts.get(c.a)!.miterSlots!.filter((x) => x.end === c.endA)) expect(s.station).toBe(0.5);
+    // Every slot's start from the LONG POINT (D8: a frame rounds from it, whichever part is side `a`): the measured 2 1/2" frame's
+    // single station, 1/2", on every end of every part.
+    for (const b of p.parts.values()) for (const s of b.miterSlots!) expect(biscuitPlace(b, s)!.along.d - s.long! / 2).toBeCloseTo(0.5, 12);
     const after = joinedFaultFree(doc, FR, p, '20', 2);
     // 2N biscuits per corner (N = 1), 4 corners: 8.
     expect(hardwareTotals(after).find((x) => x.type.biscuit === '20')!.total).toBe(8);
@@ -193,7 +195,7 @@ describe('two rows across a thick miter (spec §3)', () => {
       expect(b.miterSlots).toHaveLength(2);
       for (const s of b.miterSlots!) expect(s.inset).toBeCloseTo((T - SHORT) / 2, 12);
     }
-    for (const c of cornersOf(doc, FR)) for (const s of p.parts.get(c.a)!.miterSlots!.filter((x) => x.end === c.endA)) expect(s.station).toBe(0.5);
+    for (const b of p.parts.values()) for (const s of b.miterSlots!) expect(biscuitPlace(b, s)!.along.d - s.long! / 2).toBeCloseTo(0.5, 12);
     joinedFaultFree(doc, FR, p, '20', 1);
     // On a thin frame (not thick), Rows omitted, null and 1 write the same document.
     const thin = docOf(frame(2.5, 0.75));

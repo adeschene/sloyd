@@ -3134,8 +3134,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       planned row's fault by `holeFaults` (`camPairs: false`), one storage target per group, the link post-condition. **The planned pairs
       are ASSERTED**: `dowelJoints` on the planned document must return exactly the planned pairs for each corner, or the plan throws
       (a planner bug never ships a joint the checks do not see). ONE undo entry (`applyDowels`); exploded, a silent no-op; links and copies
-      through `writeBackParts` (keepWorld). Positions are measured and rounded from the run's PHYSICAL first end (the splines' `first` rule),
-      so equal corners write equal rows; each stored row's `station` and `inset` are chosen ≥ 0 (inv 50); a typed depth is judged by
+      through `writeBackParts` (keepWorld). Positions are measured and rounded from a reference every placement shares (D8, narrowed, the user's
+      ruling 2026-11-22, code review M4): along a FRAME miter's run from its LONG POINT (geometry); along a CASE miter's run, which has no long
+      point, each centre's distance from its NEARER run end (`splines.ts` `symmetricRound`, a lone middle dowel exactly centred; it was the
+      lower WORLD end, so two placements of one part, one turned over, planned differently); across a frame miter's thickness (measured from
+      the lower world face) a row solved at the exact centre keeps it (`end / 2`, snapped bitwise on side b too, `snapFace`), and a case
+      miter's across from its long point as before; the PACKED row keeps its slide direction. So equal corners write equal rows; each stored row's `station` and `inset` are chosen ≥ 0 (inv 50); a typed depth is judged by
       faults only. Spline the miters and Key the miters refuse an end that is dowelled, and Dowel the miters one that is splined or keyed
       (the both-ways rule). Words: `dowelText.ts`.
 67. **A rectangular tenon and a mortise are STORED features of a part (schema 37: `Board.rectTenons?`, `Board.mortises?`);
@@ -3525,7 +3529,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       halves judged by the decider, a diagnosis, not a search) names the stop to raise (`splineMeetsAt`: `raise the stop at the long
       point` / `at the other end`); else the plain fault sentence; then `long = (run − stop0 − stop1) / (2N − 1)` **SNAPPED DOWN to the lattice** (so equal corners write
       bitwise-equal slots and give ONE Splines row; inv 18 forbids fuzzy grouping), slot k placed from the `stops[0]` end at its stop
-      plus `2k·long` (never a running sum, inv 25), the remainder joining `stops[1]`; centred across the shared face's v. Write-back
+      plus `2k·long` (never a running sum, inv 25), the remainder joining `stops[1]` — on a FRAME corner (the long point) or with a TYPED stop;
+      on a CASE corner with both stops Auto the remainder is split between the two ends, each slot's inset from its nearer stop rounded DOWN
+      (`symmetricRound`; D8, narrowed, code review M4: a case corner's `stops[0]` end is the lower one in the WORLD, so two placements of one
+      part, one turned over, laid the slots from opposite ends); centred across the shared face's v. Write-back
       through `writeBackParts` with `keepWorld` (inv 46), so every Definition copy and Shape user follows. The success note:
       `Splined N corners, M slots each`, from the counts the store's `splineMiters` returns (the panel never plans twice). **Properties' Miter slots list is read-only with Remove** (`removeMiterSlot`, C6: editing one
       side would break the pair silently; one undo entry, never refused, nothing while exploded or gesturing; the last removed drops the
@@ -3647,8 +3654,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       that fits EVERY corner (BI-R10); across, the slot is centred or SLIDES toward the side that loosens the binding wall, rounded as a DISTANCE
       FROM THE EDGE IT SLIDES TOWARD to the nearest grid step that keeps BOTH the wall and the mouth a wall inside the face's edge, else the
       step the other way, else that size does not fit (BI-R9, R13, R14: one fence setting per corner, mirror-stable); the count is
-      `round(run / 4")`, 1 to 8, reduced until the PLANNED gap `run/N − long` is at least 1/4" (6 mm) (BI-R11); stations rounded once in part
-      `a`'s stored frame (KM-R6). The plan adds the hardware type `#<size> biscuits` (pack 100, no price, marked) in the SAME `edit()` when no
+      `round(run / 4")`, 1 to 8, reduced until the PLANNED gap `run/N − long` is at least 1/4" (6 mm) (BI-R11); each slot rounded once from a
+      reference both sides share (D8, narrowed, the user's ruling 2026-11-22, replacing "in part `a`'s stored frame", which made a part's grid
+      station depend on whether it was side `a`, code review M2): on a FRAME corner its distance from the LONG POINT (as Spline and Dowel the
+      miters; the bench text reads from it), on a CASE corner each inset from its NEARER run end (`symmetricRound`), a lone middle slot exactly
+      centred. Key the miters keeps KM-R6 (part `a`'s stored frame): measured, it never disagreed. The plan adds the hardware type `#<size> biscuits` (pack 100, no price, marked) in the SAME `edit()` when no
       type is marked with the size (inv 55). Refusals both ways: an end with slots, kerfs, an entering bore or biscuit slots is refused by
       Biscuit the miters, and Spline, Key and Dowel the miters refuse an end with biscuit slots with the biscuit words (`biscuitText.ts`, the
       ONE home of the words, inv 19). Every other reader sees a biscuit slot as it sees a slot: joinery, Repair and a joined Refine refuse (with

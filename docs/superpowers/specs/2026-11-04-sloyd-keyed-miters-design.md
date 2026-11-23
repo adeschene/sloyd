@@ -368,3 +368,8 @@ line (fu 811). Residue: follow-ups 801–813 (`docs/follow-ups.md`).
   (`<at> from the thickness min side`, the house's `the width max side` form); the rabbet refusal drops `or type a depth`; the edge-mismatch
   refusal is one sentence true of a scarf and of mismatched corners (`… don't share an outside corner edge, so there's nowhere to saw a
   key.`); the Plans note `Not keyed (no room)` reads `Not lettered (no room)` (fu 816); every other string kept as drafted. Strings only.
+
+## Amended (code review R5, 2026-11-22; D8 narrowed, the user's ruling)
+
+The other three miter planners' station rounding was replaced where its reference was not shared by every placement (code review M2,
+M4). Measured: Key the miters never disagreed between placements, so KM-R6 (rounded in part `a`'s stored frame) stands unchanged. Full text: `docs/invariants.md` inv 69; fu 875.

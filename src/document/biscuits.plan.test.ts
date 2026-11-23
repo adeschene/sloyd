@@ -7,7 +7,7 @@ import { miterCut } from './angleCuts';
 import { endFacing } from './geometry';
 import { flatDocument, worldParts } from './tree';
 import { mirrorDim } from './frames';
-import { slotFace } from './miterSlots';
+import { biscuitPlace, slotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { biscuitJoints, applySplines, miterCorners, splinePlan, type MiterCorner, type SplineFields } from './splines';
 import { applyKeys, keyPlan } from './keyedMiters';
@@ -61,15 +61,21 @@ function joinedFaultFree(doc: SloydDocument, ids: readonly string[], p: BiscuitP
  *  one fence setting); for a centred one, either edge. */
 const edgeDist = (b: Board, s: MiterSlot) => Math.min(s.inset, slotFace(b, s.end)!.V - s.inset - s.short);
 
-/** The measured table (Task 7 Step 1, re-measured per corner under rulings R9–R11): Auto size, count, `a`'s stations (stored,
- *  ascending) and EVERY slot's distance from its nearer face edge (one fence setting per action, R9). */
-const MEASURED: { name: string; doc: () => SloydDocument; ids: string[]; size: BiscuitSize; n: number; stations: number[]; edge: number }[] = [
-  { name: '2" frame', doc: () => docOf(frame(2)), ids: FR, size: '10', n: 1, stations: [0.25], edge: (0.75 - 4 / 25.4) / 2 },
-  { name: '2 1/2" frame', doc: () => docOf(frame(2.5)), ids: FR, size: '20', n: 1, stations: [0.5], edge: (0.75 - 4 / 25.4) / 2 },
-  { name: '1/2" box, 4" tall', doc: () => docOf(boxParts(0.5, 4)), ids: BOX, size: '10', n: 1, stations: [0.8125], edge: 1 / 16 },
-  { name: '1/2" box, 12" tall', doc: () => docOf(boxParts(0.5, 12)), ids: BOX, size: '10', n: 3, stations: [0.875, 4.8125, 8.75], edge: 1 / 16 },
-  { name: '3/4" box, 4" tall', doc: () => docOf(boxParts(0.75, 4)), ids: BOX, size: '20', n: 1, stations: [0.6875], edge: 5 / 16 },
-  { name: '3/4" box, 12" tall', doc: () => docOf(boxParts(0.75, 12)), ids: BOX, size: '20', n: 3, stations: [0.8125, 4.6875, 8.625], edge: 5 / 16 },
+/** The measured table (Task 7 Step 1, re-measured per corner under rulings R9–R11, and under D8 narrowed, code review R5): Auto
+ *  size, count, the plate joiner's reading of each slot's CENTRE along the run (`biscuitPlace`: from the long point on a frame, from
+ *  the width side on a case; ascending), the SAME at every end of every part, and EVERY slot's distance from its nearer face edge
+ *  (one fence setting per action, R9). D8: a frame rounds each slot from the LONG POINT (its start there on the grid, the old
+ *  stations), a case corner each inset from its NEARER end, a lone slot exactly centred (it used to be rounded in part `a`'s
+ *  stored frame, so equal ends read different numbers, M2). */
+const L10 = biscuitSpec('10').long / 2;
+const L20 = biscuitSpec('20').long / 2;
+const MEASURED: { name: string; doc: () => SloydDocument; ids: string[]; size: BiscuitSize; n: number; centres: number[]; edge: number }[] = [
+  { name: '2" frame', doc: () => docOf(frame(2)), ids: FR, size: '10', n: 1, centres: [4 / 16 + L10], edge: (0.75 - 4 / 25.4) / 2 },
+  { name: '2 1/2" frame', doc: () => docOf(frame(2.5)), ids: FR, size: '20', n: 1, centres: [8 / 16 + L20], edge: (0.75 - 4 / 25.4) / 2 },
+  { name: '1/2" box, 4" tall', doc: () => docOf(boxParts(0.5, 4)), ids: BOX, size: '10', n: 1, centres: [2], edge: 1 / 16 },
+  { name: '1/2" box, 12" tall', doc: () => docOf(boxParts(0.5, 12)), ids: BOX, size: '10', n: 3, centres: [14 / 16 + L10, 6, 12 - 14 / 16 - L10], edge: 1 / 16 },
+  { name: '3/4" box, 4" tall', doc: () => docOf(boxParts(0.75, 4)), ids: BOX, size: '20', n: 1, centres: [2], edge: 5 / 16 },
+  { name: '3/4" box, 12" tall', doc: () => docOf(boxParts(0.75, 12)), ids: BOX, size: '20', n: 3, centres: [13 / 16 + L20, 6, 12 - 13 / 16 - L20], edge: 5 / 16 },
 ];
 
 describe('the measured Auto values (spec §8.2; the plan\'s table)', () => {
@@ -81,9 +87,14 @@ describe('the measured Auto values (spec §8.2; the plan\'s table)', () => {
       expect(p.perCorner).toBe(m.n);
       expect(p.corners).toBe(4);
       const sp = biscuitSpec(m.size);
+      // Every end of every part (both sides of every corner) reads the same centres.
+      for (const b of p.parts.values()) for (const end of ['min', 'max'] as const) {
+        const at = b.miterSlots!.filter((s) => s.end === end).map((s) => biscuitPlace(b, s)!.along.d).sort((x, y) => x - y);
+        at.forEach((d, k) => expect(d, `${b.name} ${end}`).toBeCloseTo(m.centres[k]!, 12));
+        expect(at).toHaveLength(m.n);
+      }
       for (const c of cornersOf(doc, m.ids)) {
         const ss = aSlots(doc, p, c);
-        expect(ss.map((s) => s.station)).toEqual(m.stations);
         for (const s of ss) {
           expect([s.stationFrom, s.insetFrom, s.biscuit, s.long, s.short, s.depth]).toEqual(['min', 'min', m.size, sp.long, sp.short, sp.depth]);
           expect('material' in s || 'through' in s).toBe(false);
@@ -119,13 +130,16 @@ describe('the rules (spec §8.2)', () => {
     expect(autoBiscuitCount(150 / 25.4, 70 / 25.4, METRIC.units)).toBe(1);   // 75 − 70 = 5 mm < 6
   });
 
-  it('even spacing: biscuit i of N centred at stop0 + run·(2i+1)/(2N), its station rounded to the NEAREST 1/16" (the 12" box)', () => {
-    // By hand: run 12, stops 1/8 + 1/8, avail 11.75; #20 long 65.7 mm. Centres 0.125 + 11.75·(1, 3, 5)/6.
+  it('even spacing: biscuit i of N centred at stop0 + run·(2i+1)/(2N); on a case corner each inset from its NEARER end rounded to the NEAREST 1/16", the middle exact (the 12" box; D8)', () => {
+    // By hand: run 12, stops 1/8 + 1/8, avail 11.75; #20 long 65.7 mm. Centres 0.125 + 11.75·(1, 3, 5)/6. The first slot's start
+    // rounded from the near end, the last slot's far end from the far end, the lone middle one exactly centred (code review D8).
     const long = biscuitSpec('20').long;
-    const want = [1, 3, 5].map((k) => Math.round((0.125 + (11.75 * k) / 6 - long / 2) * 16) / 16);
+    const r16 = (x: number) => Math.round(x * 16) / 16;
+    const exact = [1, 3, 5].map((k) => 0.125 + (11.75 * k) / 6 - long / 2);
+    const want = [r16(exact[0]!), exact[1]!, 12 - r16(12 - exact[2]! - long) - long];
     const doc = docOf(boxParts(0.75, 12));
     const c = cornersOf(doc, BOX)[0]!;
-    expect(aSlots(doc, planOf(doc, BOX), c).map((s) => s.station)).toEqual(want);
+    aSlots(doc, planOf(doc, BOX), c).map((s) => s.station).forEach((x, k) => expect(x).toBeCloseTo(want[k]!, 12));
   });
 
   it('R9/R13: the slide\'s distance from the edge it slides toward is the NEAREST 1/16" to the least slide that KEEPS the 1/16" wall, else the step the other way (5/16 for #20 and 3/8 for #10 on a 3/4" box); one wall inside the edge (1/16 on a 1/2" box)', () => {
@@ -200,9 +214,11 @@ describe('the rules (spec §8.2)', () => {
     expect(planOf(doc, [...FR, ...wide.map((b) => b.id)]).size).toBe('10');
   });
 
-  it('Review Focus 5, metric: the same long, depth and short as imperial; a\'s station and the slide (from its edge) on whole mm', () => {
-    const imp = planOf(docOf(boxParts(0.75, 4)), BOX);
-    const doc = docOf(boxParts(0.75, 4), METRIC);
+  // D8: the 12" box, since a lone slot (the 4" box's) now sits exactly centred, which is off the mm grid by design; its first slot is
+  // rounded from its near end, so on whole mm.
+  it('Review Focus 5, metric: the same long, depth and short as imperial; a\'s first station and the slide (from its edge) on whole mm', () => {
+    const imp = planOf(docOf(boxParts(0.75, 12)), BOX);
+    const doc = docOf(boxParts(0.75, 12), METRIC);
     const met = planOf(doc, BOX);
     expect(met.size).toBe(imp.size);
     const c = cornersOf(doc, BOX)[0]!;
@@ -240,8 +256,10 @@ describe('the rules (spec §8.2)', () => {
   });
 });
 
-describe('fu 844(2): a width-mirrored UPRIGHT part rounds its station once, on the grid (flipW)', () => {
-  it('the 2" frame through a MIRRORED instance: every corner\'s part `a` stores its stations on the 1/16" grid, equal to the unmirrored plan\'s', () => {
+// fu 844(2), its mechanism replaced by D8 (code review R5): `flipW` (rounding in part `a`'s stored frame) is gone; a frame corner rounds
+// from the LONG POINT, which a mirror carries with the geometry, so the purpose holds with no mirror logic at all.
+describe('fu 844(2): a width-mirrored UPRIGHT part plans the unmirrored stations, each on the grid from the long point', () => {
+  it('the 2" frame through a MIRRORED instance: every corner\'s part `a` stores the unmirrored plan\'s stations, on the 1/16" grid from the long point', () => {
     const d: Definition = { id: 'd', boards: frame(2), instances: [], hardware: [] };
     const placed = (mirrored: boolean) => docOf([], { definitions: [d],
       instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [3, 0, 2], rotation: 0, ...(mirrored ? { mirrored: true as const } : {}) }] });
@@ -261,11 +279,14 @@ describe('fu 844(2): a width-mirrored UPRIGHT part rounds its station once, on t
     // The 2" frame's face is U = 2√2 and a #10 is 2.362 long: U − long is off the 1/16" grid, so a station rounded in the
     // mirrored frame lands off it.
     expect(Math.abs(((2 * Math.SQRT2 - biscuitSpec('10').long) * 16) % 1)).toBeGreaterThan(0.1);
+    const def = placed(true).definitions[0]!.boards as Board[];
     for (const { key } of flipped) {
       const x = mirrored.stations.get(key)!;
       expect(x.stationFrom, key).toBe('min');
-      expect(Number.isInteger(x.station! * 16), `${key} at ${x.station}`).toBe(true);
       expect(x.station, key).toBe(plain.stations.get(key)!.station);
+      // On the grid as the long point reads it (the bench text's reading, less half the slot): the stored part's own face.
+      const b = { ...def.find((p) => p.id === key.split('.')[0])!, miterSlots: [x] };
+      expect(Number.isInteger(Math.round((biscuitPlace(b, x)!.along.d - x.long! / 2) * 16 * 1e6) / 1e6), `${key}`).toBe(true);
     }
   });
 });

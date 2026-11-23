@@ -815,14 +815,23 @@ export function splinePlan(doc: SloydDocument, ids: readonly string[], f: Spline
     const stop = (which: 0 | 1) => f.stops[which === c.first ? 0 : 1] ?? ceilTo(autoStopNeed(c, which, cutStop, pts) + rules.allowance);
     const [s0, s1] = [stop(0), stop(1)];
     // The slot length SNAPPED DOWN to the lattice (1/16", or 1 mm in a metric project; round 1's ruling), so equal corners write
-    // bitwise-equal slots and one Splines row. The slots are laid from the `stops[0]` end (`c.first`), slot k at its stop plus
-    // `2k·long` (never a running sum, inv 25); the snap's remainder joins the `stops[1]` end.
+    // bitwise-equal slots and one Splines row. On a FRAME corner the slots are laid from the `stops[0]` end (`c.first`, the long
+    // point: geometry), slot k at its stop plus `2k·long` (never a running sum, inv 25), the snap's remainder joining the
+    // `stops[1]` end. A CASE corner's `stops[0]` end is the lower one in the WORLD, so two placements of one part, one turned
+    // over, laid them from opposite ends (D8, code review M4): there, with BOTH stops Auto, the remainder is split between the
+    // two ends, each slot's inset from its nearer stop rounded DOWN (never past the stop; `symmetricRound` over the span between
+    // the stops). A TYPED stop is a number the user chose: the slots start at it, as before.
     const long = floorTo((runLen - s0 - s1) / (2 * N - 1));
     if (!(long > 0)) return cutPart !== null ? splineCutInTheWay(cutPart) : splineTooShort(A.b.name, B.b.name);
+    const fromFirst = slotMiter(A.b, A.end)!.along === 'width' || f.stops[0] !== null || f.stops[1] !== null;
+    const span = runLen - s0 - s1;
+    const rem = span - (2 * N - 1) * long;
+    const caseStarts = fromFirst ? [] : symmetricRound(span, Array.from({ length: N }, (_, k) => rem / 2 + 2 * k * long), long, floorTo).map((x) => s0 + x);
     for (const s of c.sides) {
       const slots = Array.from({ length: N }, (_, k): SideSlot => {
-        // `from`: the slot's start along the run, from run[0].
-        const from = c.first === 0 ? s0 + 2 * k * long : runLen - s1 - (2 * k + 1) * long;
+        // `from`: the slot's start along the run, from run[0]; slot k counted from the `stops[0]` end.
+        const from = !fromFirst ? caseStarts[c.first === 0 ? k : N - 1 - k]!
+          : c.first === 0 ? s0 + 2 * k * long : runLen - s1 - (2 * k + 1) * long;
         const x0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - long;
         return { x0, long, y0: y0(s), short: kerf, depth };
       });
@@ -998,6 +1007,19 @@ export function finishSlotPlan(
  * inv 61's rule). Every member must plan the same features in stored form, else `refuse(names)`; every member after the first
  * is then written the FIRST's (ids too), raised into its own flags, in `fresh` (mutated). Null when every group agrees.
  */
+/**
+ * D8, narrowed (code review R5): items `w` long laid along a run `[0, L]` at their EXACT starts (from the run's start,
+ * ascending), each rounded as an INSET from its NEARER run end: the first half's starts from 0, the second half's far ends
+ * from `L`, a lone middle item kept exact (the only place symmetric about the middle). For a run with NO geometric reference
+ * end (a case miter's run, whose "first" end was the lower one in the WORLD): read from either end the layout is the same, so
+ * two placements of one part, one turned or mirrored, plan the same numbers (M2, M4). A frame miter's run keeps its long
+ * point (geometry; the bench text reads from it). `round` is the planner's own rounding.
+ */
+export function symmetricRound(L: number, starts: readonly number[], w: number, round: (x: number) => number): number[] {
+  const N = starts.length;
+  return starts.map((x, i) => (i < N - 1 - i ? round(x) : i > N - 1 - i ? L - round(L - x - w) - w : x));
+}
+
 export function oneTargetPerGroup<K extends object>(
   doc: SloydDocument, byId: ReadonlyMap<string, Board>, fresh: Map<string, K[]>, stored: (b: Board, ks: K[]) => K[],
   same: (x: readonly K[], y: readonly K[]) => boolean, nameOf: (id: string) => string, refuse: (names: readonly string[]) => string,

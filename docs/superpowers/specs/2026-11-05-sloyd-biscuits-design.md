@@ -440,3 +440,9 @@ refusals add sentences beyond §8.3's drafts (R12); a centred metric slot's inse
 mm rule is for the slid stop and the stations); `b`'s stored station is off-grid when its run opposes `a`'s (as KM-R6: rounded in `a`'s
 frame once); `agree`'s biscuit comparison cannot be mutation-tested, because one plan writes every linked part. Task 2's `section.ts`
 switch to the DRAWN lens is the `slotVoid` helper (§3.1). Residue: follow-ups 831–846 (`docs/follow-ups.md`), the copy review fu 831.
+
+## Amended (code review R5, 2026-11-22; D8 narrowed, the user's ruling)
+
+Station rounding was replaced where its reference was not shared by every placement (code review M2, M4: two placements of one
+part, one turned or mirrored, or either part as side `a`, planned different numbers and the action refused "linked, but their corners
+would give …"). §8.2's "its `station` … rounded to the NEAREST grid step in part `a`'s stored frame (KM-R6)" now reads: on a FRAME corner each slot's distance from the LONG POINT is rounded (as Spline and Dowel the miters; the bench text reads from it); on a CASE corner each inset from its NEARER run end (`symmetricRound`), a lone middle slot exactly centred. BI-R9 (the slide across) is unchanged. Full text: `docs/invariants.md` inv 68; fu 875.
