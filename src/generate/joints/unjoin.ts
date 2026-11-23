@@ -79,7 +79,11 @@ const sameSpan = (a: WorldBox, b: WorldBox, i: number) => near(a.min[i], b.min[i
  * short of it by up to the back's trim is assumed butting; a gap ≤ `TOUCH`
  * between two joined parts is assumed closed. They matter only when a refine
  * then changes those parts; untouched parts re-join exactly (`gateUnjoin`
- * guarantees it).
+ * guarantees it). A panel's rabbet at its END is a dado at the receiver's edge
+ * (spec §3.1, amended in code review R6): the grow reading comes first, and is
+ * read again as a rabbet only when the panel's own rabbet unit moves it out on
+ * that same face (`readJoints`' loop). A receiver a panel trimmed before a grow
+ * joint was cut (fu 201) is read through `trimmedBack`.
  *
  * `readJoints` is this body: it returns the cuts no joint explains (`unexplained`)
  * instead of refusing. `unjoin` refuses on any; its reason is internal (it names
@@ -87,6 +91,23 @@ const sameSpan = (a: WorldBox, b: WorldBox, i: number) => near(a.min[i], b.min[i
  */
 export function readJoints(flat: FlatDocument):
   { plain: Board[]; joints: RecordedJoint[]; unexplained: Unexplained[] } | { refused: string } {
+  // A panel the rabbet pass moves out on one face cannot also have GROWN into a pocket flush with that same face: moved
+  // out, it no longer meets that receiver, so the mixture never re-joins (code review R6, G1). Such a grow reading is
+  // read again as a member of the panel's rabbet unit. Each round excludes at least one more pair, so it ends.
+  const exclude = new Set<string>();
+  for (;;) {
+    const r = readOnce(flat, exclude);
+    if ('refused' in r) return r;
+    const clash = r.grown.filter((g) => g.flush && r.units.some((u) => u.e === g.e && u.k === g.flush!.k && u.side === g.flush!.side));
+    if (clash.length === 0) return { plain: r.plain, joints: r.joints, unexplained: r.unexplained };
+    for (const g of clash) exclude.add(`${g.e}->${g.r}`);
+  }
+}
+
+type Grown = { e: number; r: number; flush: { k: number; side: -1 | 1 } | null };
+type Read = { plain: Board[]; joints: RecordedJoint[]; unexplained: Unexplained[]; grown: Grown[]; units: { e: number; k: number; side: -1 | 1 }[] };
+
+function readOnce(flat: FlatDocument, exclude: ReadonlySet<string>): Read | { refused: string } {
   // Per board, as in applyJoints: a whole-array clone keeps aliasing, and flat twins of one
   // definition share one `cuts` array (positions are computed per placement).
   const boards: Board[] = flat.boards.map((b) => structuredClone(b));
@@ -108,24 +129,53 @@ export function readJoints(flat: FlatDocument):
     rebaseProfiles(boards[i], d, endFacing(boards[i], k, side), amount);
   };
 
+  /**
+   * E's section reaches past R on axis i only where a rabbeted panel's move trimmed R back (fu 201), before the grow joint
+   * was cut: the receiver had covered the entering end (`findSites` rule 2), and the panel's moved face is R's trimmed face.
+   * So each end of i where E overhangs R must face another part (that panel) whose far face is on R's face, sharing area
+   * with the overlap. The gate proves the reading; this keeps the grow pass from claiming a pocket nothing trimmed (each
+   * clause here is needed by `unjoin.property.test.ts`; the panel's thinness and axis never were, and are not asked).
+   */
+  const trimmedBack = (E: WorldBox, R: WorldBox, O: WorldBox, e: number, r: number, i: number) => {
+    const panelAt = (end: -1 | 1) => boards.some((_, j) => {
+      if (j === e || j === r) return false;
+      const P = box(j);
+      const holds = end === -1 ? near(P.max[i], R.min[i]) : near(P.min[i], R.max[i]);
+      return holds && [0, 1, 2].filter((x) => x !== i).every((x) => Math.min(P.max[x], O.max[x]) - Math.max(P.min[x], O.min[x]) > EPS);
+    });
+    return (E.min[i] >= R.min[i] - EPS || panelAt(-1)) && (E.max[i] <= R.max[i] + EPS || panelAt(1));
+  };
+  /** The rabbet pass's own test, asked of a grow candidate: E a thin panel flush with R's edge on its thickness axis, the
+   *  pocket at R's inner or outer face on R's thickness axis. Returns that face of E, else null. */
+  const rabbetFace = (e: number, r: number, E: WorldBox, R: WorldBox, P: WorldBox): Grown['flush'] => {
+    if (boards[e].thickness > THIN_PANEL + EPS) return null;
+    const kt = axisDimensions(boards[e]).indexOf('thickness');
+    const nAx = axisDimensions(boards[r]).indexOf('thickness');
+    if (nAx === kt || !(near(P.max[nAx], R.max[nAx]) || near(P.min[nAx], R.min[nAx]))) return null;
+    return near(E.max[kt], R.max[kt]) ? { k: kt, side: -1 } : near(E.min[kt], R.min[kt]) ? { k: kt, side: 1 } : null;
+  };
+  const grown: Grown[] = [];
+
   // 1. Grow joints (mortise-tenon, dado, stopped dado), applied LAST forward, undone first.
   for (let guard = 0; guard < 500; guard++) {
     let found = false;
     for (let e = 0; e < boards.length && !found; e++) {
       const k = axisDimensions(boards[e]).indexOf('length');
       for (let r = 0; r < boards.length && !found; r++) {
-        if (r === e) continue;
+        if (r === e || exclude.has(`${e}->${r}`)) continue;
         const E = box(e); const R = box(r);
         const O = inter(E, R);
         if (!solid(O)) continue;
-        if (![0, 1, 2].filter((i) => i !== k).every((i) => sameSpan(O, E, i))) continue;
+        if (![0, 1, 2].filter((i) => i !== k).every((i) => sameSpan(O, E, i) || trimmedBack(E, R, O, e, r, i))) continue;
         let side: -1 | 1;
         if (near(O.max[k], E.max[k]) && near(O.min[k], R.min[k]) && E.min[k] < R.min[k] - EPS) side = 1;
         else if (near(O.min[k], E.min[k]) && near(O.max[k], R.max[k]) && E.max[k] > R.max[k] + EPS) side = -1;
         else continue;
-        // The end slab of E: E's cross-section, from the end inward far enough to hold any waste cut.
+        // The end slab of E: E's cross-section, from the end inward far enough to hold any waste cut. A waste must reach
+        // into the slab, NOT into R: a stopped dado's notch at a stop end where a panel trimmed R back lies wholly outside R.
+        const slab: WorldBox = { min: E.min.map((v, i) => (i === k ? O.min[k] : v)) as V3, max: E.max.map((v, i) => (i === k ? O.max[k] : v)) as V3 };
         const waste = cuts[e].filter((c) => !c.used && inside(c.box, E) && [0, 1, 2].filter((i) => i !== k).every((i) => c.box.min[i] >= E.min[i] - EPS && c.box.max[i] <= E.max[i] + EPS) &&
-          (side === 1 ? near(c.box.max[k], E.max[k]) && c.box.min[k] >= O.min[k] - TOUCH : near(c.box.min[k], E.min[k]) && c.box.max[k] <= O.max[k] + TOUCH) && solid(inter(c.box, O)));
+          (side === 1 ? near(c.box.max[k], E.max[k]) && c.box.min[k] >= O.min[k] - TOUCH : near(c.box.min[k], E.min[k]) && c.box.max[k] <= O.max[k] + TOUCH) && solid(inter(c.box, slab)));
         const pockets = cuts[r].filter((c) => !c.used && inside(c.box, O));
         if (pockets.length !== 1) continue;
         let choice: Omit<JointChoice, 'site'>; let L: number;
@@ -144,6 +194,7 @@ export function readJoints(flat: FlatDocument):
         }
         for (const w of waste) w.used = true;
         pockets[0].used = true;
+        grown.push({ e, r, flush: rabbetFace(e, r, E, R, pockets[0].box) });
         joints.push({ enter: boards[e].name, receive: boards[r].name, axis: k as 0 | 1 | 2, side, choice });
         resizeAt(e, k, side, -L);
         found = true;
@@ -246,7 +297,7 @@ export function readJoints(flat: FlatDocument):
 
   const unexplained: Unexplained[] = cuts.flatMap((cs, part) => cs.flatMap((c, cut) => (c.used ? [] : [{ part, cut }])));
   for (const b of boards) b.cuts = [];
-  return { plain: boards, joints, unexplained };
+  return { plain: boards, joints, unexplained, grown, units: units.map(({ e, k, side }) => ({ e, k, side })) };
 }
 
 /** `readJoints`, refusing when any cut is unexplained. The reason names the cuts (internal; callers go through `gateUnjoin`). */

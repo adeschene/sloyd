@@ -93,6 +93,22 @@ Two different originals can join to the identical document; `unjoin` picks one:
 They matter only when the refine then changes those parts (the model sees the assumed size).
 Untouched parts re-join exactly (the gate guarantees it).
 
+*Amended 2026-11-23 (code review R6, G1; Claude's call under the review's D10, which the owner delegated):*
+the read-back refused Add joinery's own output for most real arrangements (a back wider than tall or
+square, the top and bottom over the sides, any panel rabbeted into some receivers but not others; 83 of
+150 random choice sets on the bookcase). Two inversions were wrong, and one ambiguity is now settled:
+- **A receiver trimmed by a panel (fu 201) before a grow joint was cut.** The grow joint's groove covers
+  only the trimmed receiver, so the entering part's end reaches past it on that axis. It is read as a grow
+  joint when every such overhang faces a part whose far face is on the receiver's trimmed face, sharing
+  area with the overlap (the panel); a stopped dado's notch is a waste when it reaches into the entering
+  part's end slab, inside the receiver or not.
+- **A panel's rabbet at its END is a dado at the receiver's edge** (the geometry is identical there). The
+  grow reading is kept first, as before, but a panel the rabbet pass moves out on one face cannot also
+  have grown into a pocket flush with that same face — moved out, it no longer meets that receiver, so the
+  mixture never re-joins. Such a grow reading is read again as a member of the panel's rabbet unit.
+Measured over 18 fixture families × 250 choice sets (`unjoin.property.test.ts` and the session's probe):
+every joined result now reads back, and no reading that passed before changed.
+
 ### 3.2 The gate
 
 `gateUnjoin(flat)`: `unjoin`, then map each recorded joint to `findSites(plainFlat)` by (enter name,
