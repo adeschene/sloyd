@@ -221,7 +221,36 @@ export function pathSkeleton(chords: readonly { a: P2; b: P2 }[], loop: boolean,
     wave.push(p);
     if (!loop && k === active.length - 1) wave.push(q);
   }
+  // Edge events only: two NON-adjacent stretches of the front (an arch's crown and the edge under it) pass through each other
+  // unnoticed, and their faces overlap — wood counted twice (code review R7b, fu 878 G-a). The front crossing itself is too
+  // tight, decided here once for the fault decider and the build alike. Fronts that only touch still fit.
+  if (waveCrosses(wave, loop)) return null;
   // Each face: [a_i, ...right chain up from b_i..., ...left chain down to a_i...], tidied.
   const faces = done.map((f, i) => tidy([pts[i]!, ...f!]));
   return { faces, wave, events };
+}
+
+/**
+ * Whether two non-adjacent segments of the front cross PROPERLY (each strictly on both sides of the other's line). An open
+ * chain's first and last segments ride its end rays and are left out: a run stopped just short of a corner on both sides
+ * crosses itself there by design (the corner gap, whose two passes' overlap is the union of their waste, sweepEdges.test.ts).
+ */
+function waveCrosses(wave: readonly P2[], loop: boolean): boolean {
+  const m = wave.length;
+  const first = loop ? 0 : 1;
+  const segs = loop ? m : m - 2;
+  if (segs - first < 3) return false;
+  let scale = 1;
+  for (const p of wave) scale = Math.max(scale, Math.abs(p[0]), Math.abs(p[1]));
+  const eps = 1e-12 * scale * scale;
+  const side = (a: P2, b: P2, c: P2) => { const v = cr(sub(b, a), sub(c, a)); return v > eps ? 1 : v < -eps ? -1 : 0; };
+  for (let i = first; i < segs; i += 1) {
+    const a = wave[i]!, b = wave[(i + 1) % m]!;
+    for (let j = i + 2; j < segs; j += 1) {
+      if (loop && i === 0 && j === segs - 1) continue;   // the loop's last segment meets its first
+      const c = wave[j]!, d = wave[(j + 1) % m]!;
+      if (side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true;
+    }
+  }
+  return false;
 }
