@@ -546,7 +546,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15729 tests (2 todo) across 470 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15773 tests (2 todo) across 470 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

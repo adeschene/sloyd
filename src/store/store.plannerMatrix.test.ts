@@ -29,10 +29,25 @@ const METRIC = { display: 'metric-mm', precision: 1 } as const;
 const D: ApronOptions = { top: 16, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 5 / 16, apronDepth: 1 };
 const load = (d: object): SloydDocument => migrateDocument(JSON.parse(JSON.stringify(d)));
 
-function drawerBox(): SloydDocument {
-  const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: 12, width: 6, thickness: 0.75, position: [0.5, 0, z] });
-  const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: 17.5, width: 6, thickness: 0.5, position: [x, 0, 0] });
-  return load({ ...createDocument('Drawer'), boards: [fb('f', 'Front', 0), fb('b', 'Back', 16.75), side('l', 'Side left', 0), side('r', 'Side right', 12.5)] });
+/** A butt-cornered drawer box: fronts `w` wide, `tf` thick, between sides `ts` thick (off-grid sizes for the layout planners). */
+function drawerBox(w = 6, tf = 0.75, ts = 0.5): SloydDocument {
+  const L = 12, D = 17.5;
+  const fb = (id: string, name: string, z: number) => createBoard({ id, name, posture: 'on-edge', rotation: 0, length: L, width: w, thickness: tf, position: [ts, 0, z] });
+  const side = (id: string, name: string, x: number) => createBoard({ id, name, posture: 'on-edge', rotation: 90, length: D, width: w, thickness: ts, position: [x, 0, 0] });
+  return load({ ...createDocument('Drawer'), boards: [fb('f', 'Front', 0), fb('b', 'Back', D - tf), side('l', 'Side left', 0), side('r', 'Side right', L + ts)] });
+}
+/** `doc` with the parts `ids` turned 180° in place (the same box; the drawer's parts are featureless). */
+const turnedHalf = (doc: SloydDocument, ids: string[]): SloydDocument =>
+  load({ ...doc, boards: doc.boards.map((b) => (ids.includes(b.id) ? { ...b, rotation: (((b as Board).rotation + 180) % 360) as Board['rotation'] } : b)) });
+/** `doc` with each pair of `pairs` Shape-linked through the store (the first wins), the second of each mirrored when `mirror`. */
+function linked(doc: SloydDocument, pairs: [string, string][], mirror: boolean): SloydDocument {
+  reset(doc);
+  for (const pr of pairs) {
+    s().linkBoards(pr);
+    if (mirror) s().mirrorLinkedPart(pr[1], true);
+  }
+  expect(s().doc.shapes.length).toBe(pairs.length);
+  return s().doc;
 }
 
 type Arr = (d: SloydDocument) => SloydDocument;
@@ -104,6 +119,21 @@ const CASES: Case[] = [
     log('dovetailCorners', act(() => s().dovetailCorners(ids, 8, null, false)));
     log('stretch X', act(() => stretchBy(0, 4, 6)));
   }],
+  ...([
+    ['drawer box 4.1 x 23/32', () => drawerBox(4.1, 23 / 32, 23 / 32)],
+    // Linked the way the parts face: the back and the right side turned 180° to match the front and the left (linked as they
+    // are placed, the front's and back's pins face opposite outsides, and the dovetails refuse the split link: its own test).
+    ['drawer box linked', () => linked(turnedHalf(drawerBox(), ['b', 'r']), [['f', 'b'], ['l', 'r']], false)],
+    ['drawer box mirror-linked', () => linked(turnedHalf(drawerBox(), ['b', 'r']), [['f', 'b'], ['l', 'r']], true)],
+  ] as const).map(([n, make]): Case => [n, make, (log) => {
+    const ids = worldParts(s().doc).map((b) => b.id);
+    log('boxJointPlan', pure(() => boxJointPlan(s().doc, ids, { width: 0.5, swap: false } as never)));
+    log('dovetailPlan', pure(() => dovetailPlan(s().doc, ids, { slope: 8, count: null, swap: false })));
+    const d0 = s().doc;
+    log('boxJointCorners', act(() => s().boxJointCorners(ids, 0.5, false)));
+    reset(d0);
+    log('dovetailCorners', act(() => s().dovetailCorners(ids, 8, null, false)));
+  }]),
   ['dovetailed drawer', dovetailedDrawer, (log) => {
     log('stretch Z', act(() => stretchBy(2, 4, 8)));
     log('dovetail again', act(() => s().dovetailCorners(worldParts(s().doc).map((b) => b.id), 6, null, false)));
@@ -117,6 +147,13 @@ const CASES: Case[] = [
     const [shelf] = named('Shelf'); const [left] = named('Left side');
     log('cam L', act(() => s().addCamJoint([shelf!, left!], null, null)));
   }],
+  ...([true]).map((mirror): Case => ['carcass mirror-linked', () => linked(carcass().doc, [['left', 'right']], mirror), (log) => {
+    const [shelf] = named('Shelf'); const [left] = named('Left side'); const [right] = named('Right side');
+    const d0 = s().doc;
+    log('cam L', act(() => s().addCamJoint([shelf!, left!], null, null)));
+    reset(d0);
+    log('cam R', act(() => s().addCamJoint([shelf!, right!], null, null)));
+  }]),
   ...(['stool', 'square stool'] as const).map((k): Case => [k, k === 'stool' ? stoolDocument : squareStoolDocument, (log) => {
     const d0 = s().doc;
     const id = (n: string, i = 0) => named(n)[i]!;
@@ -197,6 +234,17 @@ describe('every planner over every arrangement (R5b)', () => {
   }
   it('box joints and dovetails find the same corners: one verdict per arrangement', () => {
     for (const row of rows.filter((r) => r.name === 'drawer box')) expect(verdict(row.got.get('boxJointPlan')!), row.arr).toBe(verdict(row.got.get('dovetailPlan')!));
+  });
+  it('documented refusals: dovetails on a front and back linked as placed (a split link); a cam joint through a plain link', () => {
+    reset(linked(drawerBox(), [['f', 'b'], ['l', 'r']], false));
+    const ids = worldParts(s().doc).map((b) => b.id);
+    expect(typeof boxJointPlan(s().doc, ids, { width: 0.5, swap: false } as never)).toBe('object');
+    expect(dovetailPlan(s().doc, ids, { slope: 8, count: null, swap: false })).toBe('These linked parts would need different dovetails: Front, Back.');
+    reset(linked(carcass().doc, [['left', 'right']], false));
+    const d0 = s().doc;
+    expect(s().addCamJoint(['shelf', 'left'], null, null))
+      .toBe('Right side would get a bore through its link that opens onto a bare face — make the link a mirrored pair, or unlink Right side, first.');
+    expect(s().doc).toBe(d0);
   });
   it('the plain stool (legs not square-set) refuses every leg planner with its own sentence', () => {
     for (const [k, v] of plainOf('stool').got) expect(v, k).toMatch(/square to the sides first/);

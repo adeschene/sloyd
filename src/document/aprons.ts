@@ -1671,8 +1671,13 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
     }
     const holes = apron.holes.map((r) => swap.get(r.id) ?? r);
     // A twin's patch turned back to the apron's own turn (R5b): the flips are exact, so a value kept above is kept here.
+    // A row it re-planned is written in the bore core's own tie (`tieNormal`: a centred bore `min`), as the apron's canonical
+    // placement would write it, so two copies fitted from either side group as one cut-list row (inv 40); a kept row is the
+    // stored one.
     const back = real.get(apron.id) === apron ? null : halfTurnInPlace({ ...apron, length, position, angleCuts, holes });
-    patchOf.set(p, back ? { length: back.length, position: back.position, angleCuts: back.angleCuts, holes: back.holes }
+    const replaced = new Set([...swap].filter(([id, r]) => r !== apron.holes.find((x) => x.id === id)).map(([id]) => id));
+    patchOf.set(p, back ? { length: back.length, position: back.position, angleCuts: back.angleCuts,
+      holes: back.holes.map((r) => (replaced.has(r.id) ? { ...tieNormal(back, r), id: r.id } : r)) }
       : { length, position, angleCuts, holes });
   }
   // A shared row or mortise planned in two places. Two LINKED aprons (one Shape) whose shared values truly differ say so —

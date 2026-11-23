@@ -92,6 +92,25 @@ describe('Fit the apron in a turned assembly (R5b)', () => {
   }
 });
 
+describe('a re-planned centred bore is written as Add writes it (R5b, inv 40)', () => {
+  it('assembly turned 180, legs splayed: every re-fitted centred apron row is stored acrossFrom min, as the unturned Fit stores it', () => {
+    addJoinery();
+    splay();
+    const rowsOf = (doc: SloydDocument) => {
+      reset(doc);
+      for (const n of ['Apron', 'Apron (1)']) expect(s().fitApron(aprons().find((b) => b.name === n)!.id)).toBeNull();
+      return s().doc.definitions[0]!.boards.filter((b) => b.name.startsWith('Apron')).flatMap((b) => (b as Board).holes
+        .filter((r) => Math.abs(2 * r.inset - (b as Board).thickness) <= 1e-9).map((r) => `${b.name} ${r.id} ${r.acrossFrom}`)).sort();
+    };
+    const unturned = placed(0);
+    const turned = placed(180);
+    const want = rowsOf(unturned);
+    expect(want.length).toBeGreaterThan(0);
+    expect(want.every((x) => x.endsWith(' min'))).toBe(true);
+    expect(rowsOf(turned)).toEqual(want);
+  });
+});
+
 describe('Fit the apron from either copy of a definition (R5b)', () => {
   for (const second of [180, 270, 90] as const) {
     for (const at of [0, 1]) {
@@ -117,4 +136,30 @@ describe('Fit the apron from either copy of a definition (R5b)', () => {
       });
     }
   }
+});
+
+describe('two Shape-linked aprons, one turned end for end to match the other (R5b)', () => {
+  const linkedPair = (turnBack: boolean) => {
+    const id = (n: string) => named(n)[0]!;
+    expect(s().addApron([id('Front right'), id('Front left')], D)).toBeNull();
+    expect(s().addApron([id('Back left'), id('Back right')], D)).toBeNull();
+    s().linkBoards(aprons().map((b) => b.id));
+    if (turnBack) {
+      const back = aprons().find((b) => b.name === 'Apron (1)')!;
+      s().updateBoard(back.id, { rotation: ((back.rotation + 180) % 360) as Rotation });
+    }
+    splay();
+    return aprons().find((b) => b.name === 'Apron')!.id;
+  };
+  it('turned to match: Fit plans, one write, the Shape kept (it refused "would now run the other way")', () => {
+    const a = linkedPair(true);
+    const n = s().past.length;
+    expect(s().fitApron(a)).toBeNull();
+    expect(s().past.length).toBe(n + 1);
+    expect(new Set(aprons().map((b) => b.shape)).size).toBe(1);
+  });
+  it('linked as placed (their outsides face opposite ways): the linked-disagree refusal, unchanged', () => {
+    const a = linkedPair(false);
+    expect(s().fitApron(a)).toBe('These linked aprons need different lengths or end cuts: Apron, Apron (1) — unlink them, then fit again.');
+  });
 });

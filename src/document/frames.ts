@@ -127,8 +127,9 @@ function mirrorFeaturesAlong(b: Board, d: Dimension, lean: { lean?: Board['lean'
 /**
  * The SAME wood written at the turn half a turn on (code review R5b): R(r) = R(r + 180) R(180), and R(180) is the reflection
  * of the turn-0 frame's X dimension times that of its Z dimension, so every feature is flipped along both (inv 44: flag flips,
- * each its own inverse) and the turn moved on by 180; posture, sizes, box and `position` (inv 2) unchanged. Its own inverse,
- * exactly. `apronRefitPlan` plans an apron that runs the other way along its run through it. A leaning part is refused: a
+ * each its own inverse) and the turn moved on by 180; posture, sizes, box and `position` (inv 2) unchanged. Its own inverse
+ * exactly for every flag-flip list; a rectangular cut's flip is `size − offset − width` (`mirrorCut`), exact only for dyadic
+ * numbers (the apron patch carries none). `apronRefitPlan` plans an apron that runs the other way along its run through it. A leaning part is refused: a
  * lean's flip is defined only for the X reflection (`leanFlip`), and no caller has one.
  */
 export function halfTurnInPlace(b: Board): Board {
