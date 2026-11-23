@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `ec84cd9b` (merge `c743b570` of `joinery-readback-r6`), bundle `index-H9pJHpOh.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (Refine reads back every Add joinery output, code review R6, fu 877, deployed 2026-11-23; detail: `docs/rounds.md`).
 - **Rollback:** to `338c9ab1` or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-23):** R6b (fu 877 F4) BUILT on branch `joinery-readback-r6b`; then R7 (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-23):** R6b (fu 877 F4) MERGED `32afba1c`, NOT deployed (deploy awaits the user); then R7 (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -545,7 +545,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15807 tests (2 todo) across 471 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15809 tests (2 todo) across 471 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
