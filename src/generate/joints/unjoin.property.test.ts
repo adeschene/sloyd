@@ -157,3 +157,43 @@ describe('Refine reads back every Add joinery output (code review R6)', () => {
     });
   }
 });
+
+// The shrunk cases, one per mechanism (the property above found them; these pin them without a seed or a run count).
+describe('the smallest joined designs each mechanism refused (code review R6)', () => {
+  type Pick = Record<string, Omit<JointChoice, 'site'>>;
+  /** Join `doc` with only the named sites (`Enter->Receive`) non-butt, write back, read back as Refine does. */
+  function readBack(doc: SloydDocument, pick: Pick): string | null {
+    const flat = flatDocument(doc);
+    const { sites } = featureAllowed(flat, findSites(flat));
+    const name = (s: Site) => `${flat.boards[s.enter]!.name}->${flat.boards[s.receive]!.name}`;
+    for (const k of Object.keys(pick)) expect(sites.map(name)).toContain(k);
+    const choices = sites.map((s) => { const c = pick[name(s)]; const ch = c ? { site: s.id, ...c } : { site: s.id, joint: 'butt' as const }; expect(validChoice(ch, s, flat)).toBe(true); return ch; });
+    const old = new Set(checkDesign(flat, { width: null, depth: null, height: null, maxParts: flat.boards.length }).map(problemKey));
+    const r = trial(doc, flat, sites, choices, old);
+    expect(r.clean).toBe(true);
+    return r.refused;
+  }
+  const wide = () => loose('Cabinet', carcass({ w: 36, h: 30, d: 16, shelves: 1 }));
+  const tall = () => loose('Bookcase', carcass({ w: 31.5, h: 72, d: 11.25, shelves: 2 }));
+  const drawer = () => loose('Drawer', [
+    ['Bottom', [0, 0, 0], [18, 0.25, 14]], ['Front', [0, 0.25, 13.5], [18, 4, 0.5]], ['Back', [0, 0.25, 0], [18, 4, 0.5]],
+    ['Left', [0, 0.25, 0.5], [0.5, 4, 13]], ['Right', [17.5, 0.25, 0.5], [0.5, 4, 13]]]);
+  it('G1: a back rabbeted into one side and the top (the side\'s rabbet is a dado at its edge, and the panel moves out)', () => {
+    expect(readBack(wide(), { 'Back->Right side': { joint: 'rabbet', depth: 0.375 }, 'Back->Top': { joint: 'rabbet', depth: 0.375 } })).toBeNull();
+  });
+  it('a dado into a side the back trimmed (fu 201): the groove covers only the trimmed side', () => {
+    expect(readBack(tall(), { 'Top->Left side': { joint: 'dado', depth: 0.375 }, 'Back->Top': { joint: 'rabbet', depth: 0.375 } })).toBeNull();
+  });
+  it('the drawer: Left dadoed into a Back the bottom trimmed, so the dado is not taken for a rabbet', () => {
+    expect(readBack(drawer(), { 'Bottom->Left': { joint: 'rabbet', depth: 0.125 }, 'Left->Back': { joint: 'dado', depth: 0.25 } })).toBeNull();
+  });
+  const fixture = (n: string) => FIXTURES.find(([k]) => k === n)![1]();
+  it('a turned copy: the trimming panel must share area with the overlap, or a part of the other copy passes for it', () => {
+    expect(readBack(fixture('twin placements, the second turned 180°'), { 'Case 2 › Back->Case 2 › Right side': { joint: 'rabbet', depth: 0.125 } })).toBeNull();
+    expect(readBack(fixture('twin placements, the second turned 90°'), {
+      'Case 2 › Bottom->Case 2 › Left side': { joint: 'mortise-tenon', tenonLength: 0.5 }, 'Case 2 › Back->Case 2 › Bottom': { joint: 'rabbet', depth: 0.375 } })).toBeNull();
+  });
+  it('a stopped dado whose stop is at the trimmed face: its notch lies wholly outside the receiver', () => {
+    expect(readBack(wide(), { 'Top->Right side': { joint: 'stopped-dado', depth: 0.125, stopAt: { axis: 2, end: 'min' }, inset: 0.25 }, 'Back->Top': { joint: 'rabbet', depth: 0.375 } })).toBeNull();
+  });
+});
