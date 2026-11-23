@@ -1,3 +1,4 @@
+import { halfTurnInPlace } from './frames';
 import type { AngleCut, BandType, Board, CutFrom, Dimension, HoleRow, Mortise, RectTenon, Shape, SloydDocument } from './types';
 import type { Units } from '../units/length';
 import type { V3 } from './angleCuts';
@@ -9,6 +10,7 @@ import { nextId } from './ids';
 import { uniqueName } from './names';
 import { leanMap, leans } from './lean';
 import { mm } from './holes';
+import { isTilted } from './holeTilt';
 import { entryWoodDepth, holeFaults } from './holeFaults';
 import { socketFaultWords } from './holeText';
 import { fromWorld, toWorld } from './snapPoints';
@@ -1407,6 +1409,22 @@ interface ApronMember {
 const isEndCut = (c: AngleCut) => c.kind === 'miter' && c.face === 'length';
 
 /** Whether two end cuts agree: every flag exactly, every number to 1e-9. */
+/**
+ * A square single bore centred across its third dimension (or, the row's only bore, along `along`) is the SAME bore under
+ * either flag; written with `min`, the bore core's own tie (`legSockets.ts`), so that a twin's plan turned back agrees with the
+ * stored row it re-plans (R5b: the twin's frame resolves the tie the other way).
+ */
+function tieNormal(b: Board, r: Omit<HoleRow, 'id'>): Omit<HoleRow, 'id'> {
+  if (isTilted(r)) return r;
+  const across = (['length', 'width', 'thickness'] as const).find((d) => d !== r.face && d !== r.along)!;
+  let x = r;
+  if (x.acrossFrom === 'max' && Math.abs(2 * x.inset - b[across]) <= EPS) x = { ...x, acrossFrom: 'min', inset: b[across] - x.inset };
+  if (x.count === 1 && x.alongFrom === 'max' && Math.abs(2 * x.station - b[x.along]) <= EPS) x = { ...x, alongFrom: 'min', station: b[x.along] - x.station };
+  return x;
+}
+/** `rowsAgree`, a centred bore's tie aside (`tieNormal`). */
+const boresAgree = (b: Board, x: Omit<HoleRow, 'id'>, y: Omit<HoleRow, 'id'>) => rowsAgree(x, y) || rowsAgree(tieNormal(b, x), tieNormal(b, y));
+
 function cutsAgree(a: AngleCut, b: AngleCut): boolean {
   const flags = (c: AngleCut) => JSON.stringify([c.kind, c.face, c.from, c.along, c.alongFrom, c.across?.from ?? null, c.points.length]);
   if (flags(a) !== flags(b)) return false;
@@ -1465,7 +1483,13 @@ function mortisesAgree(a: Omit<Mortise, 'id'>, b: Omit<Mortise, 'id'>): boolean 
  * member's tenons (`apronTenonFaulted`).
  */
 export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitPlan | string {
-  const world = worldParts(doc);
+  // R5b (the user's ruling 2026-11-23): an apron that runs the other way along its run — turn 180 along X, 270 along Z, as a
+  // turned assembly or a turned copy of its definition places it — is planned as its TWIN at the run's own turn
+  // (`halfTurnInPlace`: the same wood, so every geometric test answers alike), and its patch is turned back before it is
+  // written. Only a run swung to the other world axis refuses (`apronTurned`, spec §6.4).
+  const real = new Map(worldParts(doc).map((b) => [b.id, b]));
+  const reversed = (b: Board) => b.posture === 'on-edge' && !b.lean && (b.rotation === 180 || b.rotation === 270);
+  const world = [...real.values()].map((b) => (reversed(b) ? halfTurnInPlace(b) : b));
   const names = displayNames(doc);
   const nameOf = (b: Board) => names.get(b.id) ?? b.name;
   const bt = doc.bandTypes;
@@ -1580,8 +1604,8 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
     if (legsRefuse) return legsRefuse;
     const line = rungLine(legs[0], legs[1], f.top - boardExtents(apron)[1] / 2, [nameOf(legs[0]), nameOf(legs[1])], APRON_NOT_SQUARE);
     if (typeof line === 'string') return line;
-    // The frame turns 0 along X, 90 along Z, its min end at the world min: any other stored turn now runs the other way
-    // (an axis swing, or the apron reversed along its run, stretchers' `endsFacing`).
+    // The frame turns 0 along X, 90 along Z, its min end at the world min (a reversed apron is its twin here, above): any
+    // other turn is a run swung to the other world axis.
     if ((line.axis === 0 ? 0 : 90) !== apron.rotation) return apronTurned(nameOf(apron));
     const e = boardExtents(apron);
     const thickness = e[line.axis === 0 ? 2 : 0];
@@ -1642,11 +1666,14 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
     for (const i of [0, 1] as const) {
       for (const [j, a] of newRows[i].entries()) {
         const was = p.m.rows[i][j];
-        if (was) swap.set(was.id, rowsAgree(was, a) ? was : { ...a, id: was.id });
+        if (was) swap.set(was.id, boresAgree(apron, was, a) ? was : { ...a, id: was.id });
       }
     }
     const holes = apron.holes.map((r) => swap.get(r.id) ?? r);
-    patchOf.set(p, { length, position, angleCuts, holes });
+    // A twin's patch turned back to the apron's own turn (R5b): the flips are exact, so a value kept above is kept here.
+    const back = real.get(apron.id) === apron ? null : halfTurnInPlace({ ...apron, length, position, angleCuts, holes });
+    patchOf.set(p, back ? { length: back.length, position: back.position, angleCuts: back.angleCuts, holes: back.holes }
+      : { length, position, angleCuts, holes });
   }
   // A shared row or mortise planned in two places. Two LINKED aprons (one Shape) whose shared values truly differ say so —
   // their lengths or end cuts (lowered into the Shape, `sharedPlansAgree`, AP-R18), or their one shared tenon offset toward

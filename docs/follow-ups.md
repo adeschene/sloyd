@@ -10907,3 +10907,25 @@ a dowel on the 45° face has irrational stations, and the mirror round trip leav
 the never-throws matrix over box joints, dovetails, corner plans, stretchers, aprons, cam joints and stretch (R4's fuzz ran most of them
 without a throw; cam joint, box joint, `mortiseToFit`, `fitApron` and `fitStretcher` barely ran).
 **Status:** MERGED `8faa1b31` and DEPLOYED 2026-11-23 as `index-B4kuC5os.js`; browser check 4/4 PASS (`docs/browser-verification-planners-r5.md`). Open only for the copy review of the `biscuitAgainShared` sentence; M9 and R5b remain (above).
+
+**876. The never-throws matrix over the other planners (code review 2026-11-22, R5b); Fit the apron in either direction.** Built
+2026-11-23 on branch `planners-r5b`, no schema change. `src/store/store.plannerMatrix.test.ts`: box joints, dovetails, the cam joint,
+stretchers (Add, Fit), aprons (Add dowelled and tenoned, Fit), Mortise to fit and stretch, each through the store action its button calls
+(and the corner planners' pure plans), over ten fixtures built so each action plans, placed nine ways (as built, part order reversed and
+rotated, an off-grid offset, metric, one placement of a definition, two with the second turned, mirrored or both). Nothing threw; every
+planned action left a finite document that reloads unchanged, one undo entry, undo and redo exact; every action plans on its plain fixture;
+box joints and dovetails answer alike; no verdict depends on part order, offset or units. Every refusal under copies and mirrors is a
+documented one (a stretch that would change copies differently, inv 64; a joint across a mirror; a leaning leg not square-set) — but one:
+**Fit the apron refused every apron reversed along its run** (`… would now run the other way — delete it and add a new one.`): turning an
+assembly 180° (or 90°/270°, for the aprons it reverses) refused Fit even on an untouched apron, and of two copies, the second turned, the
+one that had not added the apron always refused (delete-and-add only moved the refusal to the other copy). The aprons spec §6.4 refuses
+only a run swung to the other world axis; Fit the stretcher already took either direction. **The user's ruling 2026-11-23: either
+direction.** `apronRefitPlan` plans a reversed apron through its TWIN (`frames.ts` `halfTurnInPlace`, the same wood half a turn on by flag
+flips) and turns the patch back; a centred bore's flag is a tie (`tieNormal`), so an untouched apron is still a no-op. An apron the world
+shows canonically plans exactly as before. Inv 66 amended (full and condensed); the aprons spec §6.4 carries the amendment note.
+Tests: `store.apronTurned.test.ts` (an assembly turned 90/180/270: untouched Fit a no-op; splayed, the wood the unturned assembly's Fit
+makes; two copies, the second turned 90/180/270, joinery added from either: Fit from either copy makes the same wood), `halfTurnInPlace`
+in `frames.test.ts`, and `aprons.test.ts`' end-for-end case (was: refused) now fitted to the unturned apron's wood. Every piece
+mutation-checked (no twin: 13 fail; no turn-back: 3; no tie: 2; no Z flip: 10), and the matrix's harness too (a throwing action, a
+refusing one, an extra undo entry).
+**Status:** built; browser check, merge and deploy pending.

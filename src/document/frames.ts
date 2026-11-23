@@ -95,16 +95,21 @@ export function mirrorPart(b: Board): Board {
  * per slot, re-sorted, splined miters spec §3), one with no key kerfs no `miterKeys` key (`mirrorMiterKeys`, keyed miters spec §3), one with no face biscuit slots no `biscuitSlots` key (`mirrorBiscuitSlots`, butt biscuits spec §3.1). `resolveBoard` reads a mirrored user through it.
  */
 export function mirrorFeatures(b: Board): Board {
-  const d = mirrorDim(b);
+  return mirrorFeaturesAlong(b, mirrorDim(b), b.lean ? { lean: leanFlip(b.lean) } : {});
+}
+
+/** `mirrorFeatures`' flips along any dimension `d`; the lean is the caller's (only the X reflection has one, `leanFlip`). */
+function mirrorFeaturesAlong(b: Board, d: Dimension, lean: { lean?: Board['lean'] }): Board {
+  const { lean: _l, ...rest } = b;
   return {
-    ...b,
+    ...rest,
     cuts: b.cuts.map((c) => mirrorCut(c, d, b[d])),
     angleCuts: b.angleCuts.map((c) => mirrorAngleCut(c, d)),
     holes: b.holes.map((r) => mirrorHoleRow(r, d)),
     curves: b.curves.map((c) => mirrorCurveCut(c, d)),
     profiles: b.profiles.map((p) => mirrorProfile(p, d)),
     bands: mirrorBands(b.bands, d),
-    ...(b.lean ? { lean: leanFlip(b.lean) } : {}),
+    ...lean,
     ...(b.tenons ? { tenons: mirrorTenons(b.tenons, d) } : {}),
     ...(b.dovetails ? { dovetails: mirrorDovetails(b.dovetails, d) } : {}),
     ...(b.rectTenons ? { rectTenons: mirrorRectTenons(b.rectTenons, d) } : {}),
@@ -117,6 +122,19 @@ export function mirrorFeatures(b: Board): Board {
     // canonically.
     ...(b.biscuitSlots ? { biscuitSlots: mirrorBiscuitSlots(b.biscuitSlots, d) } : {}),
   };
+}
+
+/**
+ * The SAME wood written at the turn half a turn on (code review R5b): R(r) = R(r + 180) R(180), and R(180) is the reflection
+ * of the turn-0 frame's X dimension times that of its Z dimension, so every feature is flipped along both (inv 44: flag flips,
+ * each its own inverse) and the turn moved on by 180; posture, sizes, box and `position` (inv 2) unchanged. Its own inverse,
+ * exactly. `apronRefitPlan` plans an apron that runs the other way along its run through it. A leaning part is refused: a
+ * lean's flip is defined only for the X reflection (`leanFlip`), and no caller has one.
+ */
+export function halfTurnInPlace(b: Board): Board {
+  if (b.lean) throw new Error(`halfTurnInPlace: ${b.id} leans`);
+  const f = axisFrame({ ...b, rotation: 0 });
+  return { ...mirrorFeaturesAlong(mirrorFeaturesAlong(b, f[0]!.dim, {}), f[2]!.dim, {}), rotation: addTurns(b.rotation, 180) };
 }
 
 /**

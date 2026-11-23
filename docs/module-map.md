@@ -357,6 +357,7 @@ src/
 │   │                     (group move, Copy in a row, section heading/span, Gizmo, framing, explode, Plans dimensions, the
 │   │                     drawing's boardBox, the design checks' boxes, Refine's kept note) uses it
 │   ├── frames.ts         placeBoard / placeInstance, the ONE composition (inv 46); mirrorPart/withMirror/toLocal (mirrored frames);
+│   │                     halfTurnInPlace (R5b): the same wood at the turn half a turn on, flips along the turn-0 X and Z dims (Fit the apron's twin);
 │   │                     mirrorFeatures (mirrorPart's feature half: what a mirrored user resolves through, inv 44; tenons by mirrorTenons,
 │   │                     dovetails by mirrorDovetails, no key added for a part with none); mirrorInPlace
 │   │                     (features mirrored + turn negated, box kept; the checkbox's operation at chain turn 0, used by tests)
