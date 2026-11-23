@@ -108,9 +108,15 @@ square, the top and bottom over the sides, any panel rabbeted into some receiver
   mixture never re-joins. Such a grow reading is read again as a member of the panel's rabbet unit.
 Measured against the old reader (`unjoin.property.test.ts` and the session's probe, `tmp/code-review-r6/`): 17 fixture
 families × 251 choice sets at one seed, the mirrored-twin family × 201 at another, and all 18 × 201 at a third — every joined
-result now reads back, and no reading that passed before changed. *Open (fu 877 F4, pre-existing):* a panel rabbeted into its
-sides alone is still read as SET IN (the grow reading), though this section's first bullet assumes FLUSH; the parts it trimmed
-then stay short in the plain the model sees.
+result now reads back, and no reading that passed before changed. *Amended again 2026-11-23 (R6b, fu 877 F4; Claude's call, bringing
+the code to this section's first bullet):* a panel rabbeted into its sides alone was still read as SET IN (the grow reading), so the
+parts it trimmed stayed short in the plain the model saw and a recorded stopped dado on one could fall out of range (an echoed
+Refine re-opened one in 43 of 610 choice sets). `gateUnjoin` now reads the grow-first reading, then offers each panel face read that
+way to the rabbet pass, one face at a time, keeping it only where the gate proves it: a back reads FLUSH; a drawer side's dado into
+the back, which no rabbet reading re-joins, stays a dado. Measured: the plain the model sees equals the true original in every one
+of 101 choice sets for 17 of 18 fixture families (was 66–100%); the eighteenth, a back genuinely SET IN flush with the sides' rear
+edges and dadoed into them, now reads FLUSH in 8 of 101 — the ambiguity this section rules, and an echoed Refine of it still comes
+back exactly.
 
 ### 3.2 The gate
 

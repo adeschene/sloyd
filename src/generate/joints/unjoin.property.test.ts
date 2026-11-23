@@ -200,6 +200,19 @@ describe('the smallest joined designs each mechanism refused (code review R6)', 
     expect(readBack(fixture('twin placements, the second turned 90°'), {
       'Case 2 › Bottom->Case 2 › Left side': { joint: 'mortise-tenon', tenonLength: 0.5 }, 'Case 2 › Back->Case 2 › Bottom': { joint: 'rabbet', depth: 0.375 } })).toBeNull();
   });
+  it('R6b (fu 877 F4): a back rabbeted into its sides alone reads FLUSH (spec §3.1), so the plain is the original', () => {
+    const doc = wide();
+    const flat = flatDocument(doc);
+    const { sites } = featureAllowed(flat, findSites(flat));
+    const name = (s: Site) => `${flat.boards[s.enter]!.name}->${flat.boards[s.receive]!.name}`;
+    const pick: Pick = { 'Back->Left side': { joint: 'rabbet', depth: 0.375 }, 'Back->Right side': { joint: 'rabbet', depth: 0.375 } };
+    const joined = applyJoints(flat, sites, sites.map((s) => (pick[name(s)] ? { site: s.id, ...pick[name(s)]! } : { site: s.id, joint: 'butt' as const })));
+    const base = plainForRefine(migrateDocument(writeBackFlat(doc, flat.boards, worldParts(joined.doc))));
+    if ('refused' in base) throw new Error(base.refused.message);
+    expect(flatDocument(base.plain).boards.map((b) => [b.name, b.position, b.length, b.width, b.thickness]))
+      .toEqual(flat.boards.map((b) => [b.name, b.position, b.length, b.width, b.thickness]));
+    expect(base.joints!.map((j) => `${j.enter}->${j.receive} ${j.choice.joint}`).sort()).toEqual(['Back->Left side rabbet', 'Back->Right side rabbet']);
+  });
   it('a stopped dado whose stop is at the trimmed face: its notch lies wholly outside the receiver', () => {
     expect(readBack(wide(), { 'Top->Right side': { joint: 'stopped-dado', depth: 0.125, stopAt: { axis: 2, end: 'min' }, inset: 0.25 }, 'Back->Top': { joint: 'rabbet', depth: 0.375 } })).toBeNull();
   });
@@ -207,10 +220,8 @@ describe('the smallest joined designs each mechanism refused (code review R6)', 
 
 // The full Refine path over what the gate accepts: a model that echoes the design it is sent must get the joined design back
 // (`documentToDesign`, `designToDocument`, and `runJoinery` re-applying the recorded joints, refine-joined spec §4) whenever
-// every recorded joint is still valid on the read-back plain. One known exception (fu 877 F4, pre-existing): a panel rabbeted
-// into its sides alone is read as SET IN (a dado at each side's edge), so the parts it trimmed stay short in the plain and a
-// stopped dado's inset or stop end recorded on one can fall out of range; that joint is re-opened to the chooser, as §4 rules
-// for any joint no longer valid. Pinned here so a new class of re-opened joint fails.
+// every recorded joint is still valid on the read-back plain — and every one is (R6b, fu 877 F4: a panel rabbeted into its sides
+// alone is read FLUSH, so the parts it trimmed regain their size and a recorded stopped dado stays in range).
 describe('an echoed Refine of a joined design comes back as it was (code review R6)', () => {
   const echoClient = (design: GeneratedDesign): LlmClient => ({
     userTurn: (text) => ({ role: 'user', text }), estimateCostUsd: () => 0,
@@ -218,7 +229,7 @@ describe('an echoed Refine of a joined design comes back as it was (code review 
   });
   const byName = (d: SloydDocument) => { const f = flatDocument(d); return { ...f, boards: [...f.boards].sort((a, b) => a.name.localeCompare(b.name)) }; };
   const ECHOED = ['tall bookcase (31.5 × 72 back)', 'wide cabinet (36 × 30 back)', 'square cabinet (30 × 30 back)', 'wide, top and bottom over the sides',
-    'tall, back set in', 'metric wide cabinet', 'drawer box, bottom under the sides', 'shallow tray, bottom wider than deep', 'one placement of a wide cabinet', 'twin placements of a wide cabinet'];
+    'tall, back set in', 'wide, back set in', 'metric wide cabinet', 'drawer box, bottom under the sides', 'shallow tray, bottom wider than deep', 'one placement of a wide cabinet', 'twin placements of a wide cabinet'];
   for (const name of ECHOED) {
     it(name, async () => {
       const doc = FIXTURES.find(([k]) => k === name)![1]();
@@ -244,10 +255,10 @@ describe('an echoed Refine of a joined design comes back as it was (code review 
           const st = ps.find((x) => pf.boards[x.enter]!.name === j.enter && pf.boards[x.receive]!.name === j.receive && x.axis === j.axis && x.side === j.side);
           return !st || !validChoice({ site: st.id, ...j.choice }, st, pf);
         });
-        for (const j of stale) if (j.choice.joint !== 'stopped-dado') failures.push(`${i}: a ${j.choice.joint} ${j.enter}->${j.receive} is not valid on the plain`);
+        for (const j of stale) failures.push(`${i}: a ${j.choice.joint} ${j.enter}->${j.receive} is not valid on the plain`);
         const out = await runRefine(echoClient(design.design), tree, { instruction: 'keep it', width: null, depth: null, height: null, detail: 'moderate' }, new AbortController().signal, () => {});
         if ('refused' in out) { failures.push(`${i}: refine ${out.refused.message}`); continue; }
-        if (stale.length === 0 && !sameJoined(byName(out.doc), byName(tree))) failures.push(`${i}: came back different${out.joints?.notJoined ? ` (${out.joints.notJoined})` : ''}`);
+        if (!sameJoined(byName(out.doc), byName(tree))) failures.push(`${i}: came back different${out.joints?.notJoined ? ` (${out.joints.notJoined})` : ''}`);
       }
       expect(failures).toEqual([]);
     });
