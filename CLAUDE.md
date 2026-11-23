@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `338c9ab1` (merge of `planners-r5b`), bundle `index-DtO6vNox.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (planner matrix, Fit the apron either way, code review R5b, fu 876, deployed 2026-11-23; detail: `docs/rounds.md`).
 - **Rollback:** to `8faa1b31` or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-23):** code review R6 (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-23):** R6 MERGED `c743b570`, NOT deployed (fu 877: G1, K1; deploy awaits the user); then R6b (fu 877 F4), then R7 (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -545,7 +545,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15773 tests (2 todo) across 470 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15807 tests (2 todo) across 471 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -554,7 +554,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–876). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–877). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
