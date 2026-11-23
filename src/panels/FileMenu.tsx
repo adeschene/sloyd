@@ -107,3 +107,14 @@ export function SaveFailedBanner() {
     </div>
   );
 }
+
+/** An edit refused for crossing a size limit (code review R7, `caps.ts`): what was refused and why, until the next edit
+ *  applies or the person dismisses it. */
+export function CapRefusedBanner({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+  return (
+    <div role="alert" className="banner">
+      {text}{' '}
+      <button type="button" className="banner-dismiss" onClick={onDismiss}>Dismiss</button>
+    </div>
+  );
+}

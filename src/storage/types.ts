@@ -109,6 +109,11 @@ export interface StorageAdapter {
   setActiveProject(id: string): Promise<void>;
   /** "Save as" — writes the project out. May prompt the user. */
   exportProject(doc: SloydDocument): Promise<void>;
+  /** The open project's id as the library index records it, or '' (none, or no index). For the error screen (code review R7). */
+  activeProjectId(): string;
+  /** Offer a stored project's text for download EXACTLY as stored, never parsed — the way out for a project that will not
+   *  open or draw (code review R7, D3). False when there is nothing stored under `id`. */
+  exportRawProject(id: string): Promise<boolean>;
   /** Offer a PNG for download as `<name>.png`. Rejects if triggering the download throws. */
   exportImage(name: string, png: Blob): Promise<void>;
   /** "Open" — prompts and resolves with the chosen project. Rejects on cancel. */

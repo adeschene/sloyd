@@ -8,6 +8,7 @@ import {
   translateItems, insertItems, itemKey, sharesStorageWith, removeItems, shareInstance, makeUniqueItem, storageKey, siblingsOf, containerAt, containerLinear, definitionAt, mirroredAt, sideAt, postureRefusal, sameSideFirst, partAt, resolvedPartAt, resolveBoard, shapeMap, joinPath,
   toLocal, inverseTurn, addTurns, withoutFlag, groupItems, ungroupItem, turnInstance as turnInstanceOp, setMirrored, mirroredCopy, updateContainer, lastSegment,
 } from '../document/document';
+import { capEditSentence, capFault } from '../document/caps';
 import type { CutFrom, SavedView, SavedViewCamera, BandType, HardwareType, ProfileSide, RoundTenon, RectTenon, AngleCut, Board, Lean, HoleRow, Mortise, CurveCut, ProfileCut, CustomMaterial, BoardSnapPoint, Cut, Instance, Lift, Named, Rekey, Rotation, Section, Guide, NewLine, SloydDocument, SnapPoint, StoredBoard, TapeAxis } from '../document/document';
 import type { LengthDisplay } from '../units/length';
 import { snapToGrid } from '../document/geometry';
@@ -386,6 +387,10 @@ interface StoreState {
    */
   tapeNotice: { text: string; anchor: SnapPoint | null; hover: SnapPoint | null; axis: TapeAxis | null; typed: string } | null;
   setTapeNotice: (text: string | null) => void;
+  /** The last edit refused for crossing a size limit (code review R7, `caps.ts`), in the person's words; cleared by the next
+   *  edit that applies, by a new document, or by `dismissCapRefused`. App shows it as a banner. */
+  capRefused: string | null;
+  dismissCapRefused: () => void;
   /** The placed dimension under the pointer (spec §7): view state, never in the document, undo or autosave. */
   hoveredDimension: string | null;
   setHoveredDimension: (id: string | null) => void;
@@ -1203,6 +1208,13 @@ export const useStore = create<StoreState>((set, get) => {
       console.error('Sloyd: an edit produced a number that is not finite; it was not applied.');
       return;
     }
+    // A size limit (code review R7, D3, the user's ruling 2026-11-23): the loader refuses a project past one, so an edit that
+    // would cross one is refused whole, before any snapshot (inv 4), and says why — Sloyd never saves what it cannot open.
+    const capped = capFault(next);
+    if (capped) {
+      set({ capRefused: capEditSentence(capped) });
+      return;
+    }
 
     let nextPast = past;
     let nextFuture = future;
@@ -1246,6 +1258,7 @@ export const useStore = create<StoreState>((set, get) => {
       // from before, so its undo hides it again (inv 43's reconcile, spec §3.4).
       hiddenGuideIds: keptGuides(get().hiddenGuideIds, next),
       ...(selection ? selectionPatch(selection(next)) : {}),
+      ...(get().capRefused !== null ? { capRefused: null } : {}),
     });
   };
 
@@ -1777,6 +1790,8 @@ export const useStore = create<StoreState>((set, get) => {
     tapeHover: null,
     tapeTyped: '',
     tapeAxis: null,
+    capRefused: null,
+    dismissCapRefused: () => { if (get().capRefused !== null) set({ capRefused: null }); },
     tapeNotice: null,
     hoveredDimension: null,
 
@@ -2491,6 +2506,7 @@ export const useStore = create<StoreState>((set, get) => {
         tapeAnchor: null,
         tapeHover: null,
         tapeAxis: null,
+        capRefused: null,
         tapeNotice: null,
         hoveredDimension: null,
         explode: 0,
