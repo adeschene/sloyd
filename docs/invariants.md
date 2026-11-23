@@ -3043,7 +3043,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       kept by end) and dowel rows (moved in place, ids kept by end and station), and moves each used leg row IN PLACE (index and id
       kept); a dowel with no row gets the planned one. Refusals, all before any write: an ambiguous dowel, a used row a round tenon is
       seated in (`apronClosureDisagrees`, the apron and the tenoned part named); per member its legs' checks, the run, a run now along the
-      other world axis or reversed (`apronTurned`), then `apronPlan`'s refusals; a shared row two members plan differently (1e-9,
+      other world axis (`apronTurned`), then `apronPlan`'s refusals; a shared row two members plan differently (1e-9,
       `apronClosureDisagrees`); two LINKED aprons (one Shape, inv 45) whose patches, each lowered alone into the Shape, write
       different `length`, `angleCuts` or `holes` (1e-9, ids not compared; `apronLinkedDisagree`: `These linked aprons need different
       lengths or end cuts: <names> — unlink them, then fit again.`) — agreeing ones write the Shape ONCE: the later keeps its FULL
@@ -3417,6 +3417,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.** Rollback: a 37 build refuses a 38
       file (the gate; `docs/versioning.md`); a build without haunches would drop the haunch fields silently and the joint would still seat
       (both lost alike), which is why chunks 1 and 2 ship as ONE schema 38. Residue: fu 758–765.
+      **Either direction (code review R5b, the user's ruling 2026-11-23; aprons spec §6.4 as written):** an apron that runs the other
+      way along its run — turn 180 along X, 270 along Z, as a turned assembly or a turned copy of its definition places it, or one turned
+      end for end in place — is re-fitted in ITS OWN direction: `apronRefitPlan` plans its TWIN (`frames.ts` `halfTurnInPlace`: the same
+      wood at the turn half a turn on, every feature flipped along the turn-0 X and Z dimensions, inv 44; its own inverse, exactly) and
+      turns the patch back before it is written; a centred square bore is the same bore under either `acrossFrom` (or, a single bore,
+      `alongFrom`) flag, so the kept-row test is tie-aware (`tieNormal`, `boresAgree`). Only a run swung to the other world axis refuses.
+      It used to refuse `… would now run the other way` on every reversed apron, even an untouched one, so turning an assembly 180°, or
+      Fit from the copy that had not added the apron, refused (delete-and-add only moved the refusal to the other copy). An apron the
+      world shows canonically (turn 0 along X, 90 along Z) plans exactly as before.
 
 68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`; `through` and `material`, schema 40); `miterSlots.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the face frame and the prism), `miterSlotFaults.ts` `miterSlotFaults` its ONE fault

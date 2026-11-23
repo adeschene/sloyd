@@ -34,7 +34,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 - **Production: `8faa1b31` (merge of `planners-r5`), bundle `index-B4kuC5os.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (miter planners over linked parts, code review R5a, fu 875, deployed 2026-11-23; detail: `docs/rounds.md`).
 - **Rollback:** to `c48b192e` (`index-CzTfCq-U.js`) or any build back to `366547dd` is free (no schema change; list: `docs/rounds.md`) — but a build before `5433d84c` re-saves every project it opens (L3: `docs/rounds.md`); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
   Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-23):** code review R5b (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-23):** code review R5b (fu 876) BUILT on branch `planners-r5b`, no schema change; browser check 7/7 PASS; merge and deploy pending. Then R6 (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -494,7 +494,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     `cutEntry` the ONE recogniser of a bore entering through an end cut's face** (inv 50); **`dowelledMiters.ts` `dowelPlan` is
     the ONE planner of Dowel the miters** (pairs ASSERTED against `dowelJoints`). Dowel-free is byte for byte as before, but for
     inv 50's entering bore. Every refusal before `edit()`; ONE undo entry, none for a fitted apron's Fit; Fit re-fits the
-    CLOSURE, which holds ONE joint kind.
+    CLOSURE, which holds ONE joint kind, an apron reversed along its run in its OWN direction (its twin, `halfTurnInPlace`; R5b): only an axis swing refuses.
 
 67. **A rect tenon and a mortise are STORED features; `rectTenons.ts` and `mortises.ts` are each one's ONE home and ONE
     fault decider; `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser.** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
@@ -546,7 +546,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15612 tests (2 todo) across 468 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15773 tests (2 todo) across 470 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -555,7 +555,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–875). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–876). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

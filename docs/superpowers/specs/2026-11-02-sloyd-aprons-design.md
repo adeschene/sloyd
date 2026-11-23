@@ -280,6 +280,10 @@ rule meant to keep). Only when the recovered stagger would now fault does Fit ag
 refuses. An apron whose run swung to the other world axis refuses
 (stretchers' `would now run the other way` sentence, reworded). Held points are re-judged (inv 24). Nothing else changes.
 
+> **Amended (code review R5b, the user's ruling 2026-11-23):** the build had also refused an apron reversed ALONG its run (turn 180
+> along X, 270 along Z), so turning an assembly, or Fit from a turned copy, refused even an untouched apron. As written above, only
+> the axis swing refuses; a reversed apron is re-fitted in its own direction (inv 66, "Either direction").
+
 ## 7. AI paths, joinery and Refine
 
 Unchanged. The apron carries end miters (compound on a raked leg) and hole rows; Refine keeps a compound-cut part and a leaning

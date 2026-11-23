@@ -1,4 +1,4 @@
-import { addTurns, inverseTurn, mirrorDim, mirrorFeatures, mirrorInPlace, mirrorPart, placeBoard, placeInstance, rotateVec } from './frames';
+import { addTurns, halfTurnInPlace, inverseTurn, mirrorDim, mirrorFeatures, mirrorInPlace, mirrorPart, placeBoard, placeInstance, rotateVec } from './frames';
 import { chiralAll } from './sweepFixtures';
 import { boardExtents } from './geometry';
 import { boardHoles } from './holes';
@@ -66,6 +66,41 @@ describe('placeInstance', () => {
     const once = placeBoard(placeInstance(outer, inner), b);
     expect(once.rotation).toBe(twice.rotation);
     once.position.forEach((v, i) => expect(v).toBeCloseTo(twice.position[i]!, 9));
+  });
+});
+
+/**
+ * Code review R5b (the user's ruling 2026-11-23, Fit the apron in either direction): the SAME wood written at the turn half a
+ * turn on, by flag flips along the turn-0 X and Z dimensions (inv 44) — the twin `apronRefitPlan` plans a reversed apron through.
+ */
+describe('halfTurnInPlace (R5b)', () => {
+  const boxes = (b: Board) => worldSolids(b).map((s) => [...s.min, ...s.max]);
+  const holeCentres = (b: Board) => boardHoles(b).map((h) => toWorld(b, { length: h.centre[0], width: h.centre[1], thickness: h.centre[2] }));
+  const mt: Mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.5, long: 2, short: 0.25, depth: 1, twist: 0.25 };
+  const rt: RectTenon = { id: 'r1', end: 'min', length: 1, width: 2, widthFrom: 'min', widthInset: 0.25, thickness: 0.25, thicknessFrom: 'max', thicknessInset: 0.5 };
+  it('the same world solids and hole centres, the box and position kept, the turn + 180: every posture x turn', () => {
+    for (const posture of POSTURES) for (const r of TURNS) {
+      const b = { ...chiralAll(posture), rotation: r, position: [0.4, 0.6, -1.2] as [number, number, number] };
+      const h = halfTurnInPlace(b);
+      expect(h.rotation, `${posture} ${r}`).toBe(addTurns(r, 180));
+      expect(h.position).toEqual(b.position);
+      expect(boardExtents(h), `${posture} ${r}`).toEqual(boardExtents(b));
+      expect(sameSet(boxes(h), boxes(b)), `${posture} ${r} solids`).toBe(true);
+      expect(sameSet(holeCentres(h), holeCentres(b)), `${posture} ${r} holes`).toBe(true);
+      // Chiral: the turn alone (features as stored) is NOT the same wood, so the flips are doing the work.
+      expect(sameSet(holeCentres({ ...b, rotation: addTurns(r, 180) }), holeCentres(b)), `${posture} ${r} chiral`).toBe(false);
+    }
+  });
+  it('is its own inverse, exactly (mortises and rect tenons included)', () => {
+    for (const posture of POSTURES) for (const r of TURNS) {
+      const b: Board = { ...chiralAll(posture), rotation: r, mortises: [mt], rectTenons: [rt] };
+      expect(halfTurnInPlace(halfTurnInPlace(b)), `${posture} ${r}`).toEqual(b);
+      expect(halfTurnInPlace(b).rectTenons).not.toEqual([rt]);
+    }
+  });
+  it('refuses a leaning part (its lean has no half-turn flip here)', () => {
+    const b: Board = { ...chiralAll('upright'), lean: { x: 0.1, z: 0, face: 'width' } as Lean };
+    expect(() => halfTurnInPlace(b)).toThrow(/lean/);
   });
 });
 

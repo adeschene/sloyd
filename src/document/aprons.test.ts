@@ -10,6 +10,8 @@ import { mirrorPart } from './frames';
 import { linkByRole } from './roleLinks';
 import { partAxis, rungEntryOf } from './legSockets';
 import { partGeometry } from './bodies';
+import { worldSolids } from './designCheck';
+import { boardHoles } from './holes';
 import { worldBodies } from './drawing';
 import { fromWorld, toWorld } from './snapPoints';
 import { depthAtCross, mirrorAngleCut } from './angleCuts';
@@ -1011,14 +1013,30 @@ describe('apronRefitPlan: Fit the apron again (spec §6.3, §6.4)', () => {
     expect(typeof apronRefitPlan(clean, apron.id)).toBe('object');
   });
 
-  it('an apron turned end for end (rotation 180, the same box): would now run the other way', () => {
-    const d0 = postsWithApron();
-    const apron = apronNamed(d0, 'Apron');
-    const d = mapWorld(d0, (w) => w.map((b) => (b.id === apron.id ? { ...b, rotation: 180 as const } : b)));
+  // Code review R5b, the user's ruling 2026-11-23 (was: refused, `apronTurned`): Fit refuses only a run swung to the other world
+  // axis (spec §6.4); one that runs the other way along it is fitted in its own direction, through its twin (`halfTurnInPlace`).
+  it('an apron turned end for end (rotation 180, the same box): fitted in its own direction — the turn kept, the wood the unturned one\'s', () => {
+    // Post B moved 1/2" closer, so the fit has work to do; then the apron as built, and the same apron turned end for end.
+    const moved = mapWorld(postsWithApron(), (w) => w.map((b) => (b.name === 'Post B' ? { ...b, position: [b.position[0] - 0.5, b.position[1], b.position[2]] as V3 } : b)));
+    const apron = apronNamed(moved, 'Apron');
+    const d = mapWorld(moved, (w) => w.map((b) => (b.id === apron.id ? { ...b, rotation: 180 as const } : b)));
     const t = apronNamed(d, 'Apron');
     expect(boardExtents(t)).toEqual(boardExtents(apron));
     expect(found(d, t)).not.toBeNull();
-    expect(apronRefitPlan(d, t.id)).toBe(apronTurned('Apron'));
+    const fit = (doc: SloydDocument, a: Board) => {
+      const p = apronRefitPlan(doc, a.id);
+      if (typeof p === 'string') throw new Error(p);
+      return { ...a, ...p.aprons.find((x) => x.id === a.id)!.patch };
+    };
+    const r = (v: number) => Math.round(v * 1e7) / 1e7 + 0;
+    const wood = (b: Board) => [worldSolids(b).map((x) => [...x.min, ...x.max].map(r).join(',')).sort(),
+      boardHoles(b).flatMap((h) => [h.centre, h.centre.map((c, i) => c + h.bit[i]! * h.depth) as V3])
+        .map((q) => toWorld(b, { length: q[0]!, width: q[1]!, thickness: q[2]! }).map(r).join(',')).sort()];
+    const turned = fit(d, t);
+    expect(turned.rotation).toBe(180);
+    expect(wood(turned)).toEqual(wood(fit(moved, apron)));
+    // Not vacuous: the fit changed the wood.
+    expect(wood(turned)).not.toEqual(wood(t));
   });
 });
 
