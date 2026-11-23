@@ -29,7 +29,16 @@ server (`npm run dev -- --port 5199 --strictPort`, in the background) if the old
 load after a restart can take a few seconds, so wait for `[aria-label="Open project menu"]` before driving it. The R5b matrix
 (`src/store/store.plannerMatrix.test.ts`, ~5 s) is the harness to extend for a planner R6 or later touches; a refusal found
 there is a finding only when it matches no written rule. `console.log` is silenced in vitest here: probes write to
-`process.stderr`.
+`process.stderr`. From R6–R7b: a page loaded before an edit keeps its OLD modules (Vite's `?t=` URLs), so reload before reading a result, and
+import the app's own modules by the exact URLs `performance.getEntriesByType('resource')` lists (a bare `/src/…` import makes a
+second, empty store). A file import is driven by answering the detached file input's `click()` in-page with a `File`
+(`DataTransfer`), never the native picker. The user's Chrome is a Windows machine whose production storage holds one empty project:
+real projects are not there to measure. Never mutate source while a full `npm test` runs in the background (it tests the mutant);
+probes kept under `tmp/` are renamed `.txt` so `npm test` does not collect them. The `curvesPerf` timing guard fails under load
+now and then; re-run it alone. Reviewers' findings stood every time they were re-run, but their proposed REMEDIES were wrong twice
+(F1's `known`, and a first `waveCrosses` that took open chains' end rays): measure a remedy before adopting it. **For R8:**
+`designCheck.ts`, `leanContacts.ts` and the joint recognisers; decision D6 (§6) is the rule change, with its check (run every
+`designCheck` fixture and stored Generate result before and after).
 
 **For a session picking this up:** work one row of section 5 per session, in order. Section 6 holds
 the decisions the plan depends on; the owner delegated them to Claude's judgement on 2026-11-22, so

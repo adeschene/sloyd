@@ -829,7 +829,8 @@ src/
 │   │                     `presence`, `keep`, `without`), neighbourTakes (Q18's widened B1a; never against a fallen-back stop); isSwept (Q9)
 │   │                     also a two-side run, or a one-side station run whose fault path is not one curve-free chord
 │   ├── skeleton.ts       planChain, pathSkeleton (the path's truncated straight skeleton: a swallowed chord collapses, its neighbours
-│   │                     rejoin), station clips (b2: a `stop` clip — the plane across the stop's model chord, its ray N, `end` lo/hi); a leaf
+│   │                     rejoin; null, too tight, when its front crosses itself, `waveCrosses`, R7b — edge events only, so a narrow neck
+│   │                     is caught there; an open chain's end-ray segments are left out), station clips (b2: a `stop` clip — the plane across the stop's model chord, its ray N, `end` lo/hi); a leaf
 │   │                     below profiles/sweep so the fault decider can ask for it without a cycle
 │   ├── jointClear.ts     THE clear-of-the-joint predicate (joints on featured parts spec §3.1–§3.2): notClear (angle cuts by touchedRegion,
 │   │                     curves and profile view curves by featureMeetsBox (open), EVERY stored swept profile by sweptWasteMeetsBox (closed;
