@@ -13,7 +13,7 @@ repo was changed by this review except this file. Line numbers below are at `38c
 | R4 | DEPLOYED 2026-11-22 (`c48b192e`) | S2, L8 (settled), L9, L10 found and fixed; S9 recorded; M8 handed to R5 | fu 874, `docs/browser-verification-store-loader-r4.md` |
 | R5a | DEPLOYED 2026-11-23 (`8faa1b31`) | M1, M2, M3, M4 (D8 narrowed), M6, M8; M9 found | fu 875, `docs/browser-verification-planners-r5.md` |
 | R5b | DEPLOYED 2026-11-23 (`338c9ab1`) | the never-throws matrix: no throw; Fit the apron in either direction (the user's ruling) | fu 876, `docs/browser-verification-planners-r5b.md` |
-| R6 | BUILT 2026-11-23 (branch `joinery-readback-r6`), browser check owed | G1 (wider: 13 of 18 fixture families), K1 found and fixed; F1, F2, F3 found and recorded | fu 877, `docs/browser-verification-joinery-readback-r6.md` |
+| R6 | BUILT 2026-11-23 (branch `joinery-readback-r6`), browser check owed | G1 (wider: 13 of 18 fixture families), K1 found and fixed; F1–F4 found and recorded (F4, pre-existing, next as R6b) | fu 877, `docs/browser-verification-joinery-readback-r6.md` |
 
 Every other finding is still a report. Findings fixed out of their row: none. Section 4.4's `CLAUDE.md` rollback-line item
 is closed (R1). Items this file names that have moved: `CLAUDE.md`'s inv 29 condensed text now points to the full text;

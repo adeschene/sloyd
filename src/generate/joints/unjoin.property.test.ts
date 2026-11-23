@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { designToDocument } from '../../document/generated';
 import type { GeneratedPart } from '../../document/generated';
 import { flatDocument, migrateDocument, worldParts, writeBackFlat } from '../../document/document';
@@ -12,6 +12,13 @@ import { findSites, rangesOf } from './sites';
 import type { Site } from './sites';
 import { defaultChoice, validChoice } from './choose';
 import { featureAllowed } from './featureZones';
+import { sameJoined } from './unjoin';
+import { runRefine } from '../run';
+import { REFINE_MAX } from '../refine';
+import { documentToDesign } from '../../document/refineDesign';
+import { toWireDesign } from '../../document/generated';
+import type { GeneratedDesign } from '../../document/generated';
+import type { LlmClient, LlmResult } from '../../llm/types';
 
 // Code review R6 (2026-11-22, §5): ANY Add joinery output over a valid choice set must pass Refine's read-back
 // (`plainForRefine`, whose core is `gateUnjoin`). G1: the read-back took a wide back's rabbets for dadoes, so Refine refused
@@ -196,4 +203,53 @@ describe('the smallest joined designs each mechanism refused (code review R6)', 
   it('a stopped dado whose stop is at the trimmed face: its notch lies wholly outside the receiver', () => {
     expect(readBack(wide(), { 'Top->Right side': { joint: 'stopped-dado', depth: 0.125, stopAt: { axis: 2, end: 'min' }, inset: 0.25 }, 'Back->Top': { joint: 'rabbet', depth: 0.375 } })).toBeNull();
   });
+});
+
+// The full Refine path over what the gate accepts: a model that echoes the design it is sent must get the joined design back
+// (`documentToDesign`, `designToDocument`, and `runJoinery` re-applying the recorded joints, refine-joined spec §4) whenever
+// every recorded joint is still valid on the read-back plain. One known exception (fu 877 F4, pre-existing): a panel rabbeted
+// into its sides alone is read as SET IN (a dado at each side's edge), so the parts it trimmed stay short in the plain and a
+// stopped dado's inset or stop end recorded on one can fall out of range; that joint is re-opened to the chooser, as §4 rules
+// for any joint no longer valid. Pinned here so a new class of re-opened joint fails.
+describe('an echoed Refine of a joined design comes back as it was (code review R6)', () => {
+  const echoClient = (design: GeneratedDesign): LlmClient => ({
+    userTurn: (text) => ({ role: 'user', text }), estimateCostUsd: () => 0,
+    complete: vi.fn(async (): Promise<LlmResult> => ({ json: toWireDesign(design), assistantTurn: Object.freeze({ role: 'assistant' }), usage: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0 } })),
+  });
+  const byName = (d: SloydDocument) => { const f = flatDocument(d); return { ...f, boards: [...f.boards].sort((a, b) => a.name.localeCompare(b.name)) }; };
+  const ECHOED = ['tall bookcase (31.5 × 72 back)', 'wide cabinet (36 × 30 back)', 'square cabinet (30 × 30 back)', 'wide, top and bottom over the sides',
+    'tall, back set in', 'metric wide cabinet', 'drawer box, bottom under the sides', 'shallow tray, bottom wider than deep', 'one placement of a wide cabinet', 'twin placements of a wide cabinet'];
+  for (const name of ECHOED) {
+    it(name, async () => {
+      const doc = FIXTURES.find(([k]) => k === name)![1]();
+      const flat = flatDocument(doc);
+      const { sites } = featureAllowed(flat, findSites(flat));
+      const old = new Set(checkDesign(flat, { width: null, depth: null, height: null, maxParts: flat.boards.length }).map(problemKey));
+      const sets: JointChoice[][] = [sites.map((s) => defaultChoice(s, flat, sites))];
+      for (let n = 0; n < 8; n++) sets.push(sites.map((s) => { const c = randomChoice(s, flat); return validChoice(c, s, flat) ? c : { site: s.id, joint: 'butt' as const }; }));
+      const failures: string[] = [];
+      for (const [i, choices] of sets.entries()) {
+        const joined = applyJoints(flat, sites, choices);
+        const limits = { width: null, depth: null, height: null, maxParts: flat.boards.length };
+        if (!checkDesign(flatDocument(joined.doc), limits).every((v) => old.has(problemKey(v)))) continue;
+        const tree = migrateDocument(writeBackFlat(doc, flat.boards, worldParts(joined.doc)));
+        const base = plainForRefine(tree);
+        if ('refused' in base) { failures.push(`${i}: gate ${base.refused.message}`); continue; }
+        const design = documentToDesign(base.plain, REFINE_MAX);
+        if ('refused' in design) { failures.push(`${i}: design ${design.refused.message}`); continue; }
+        // The recorded joints no longer valid on the read-back plain: only F4's class.
+        const pf = flatDocument(base.plain);
+        const ps = findSites(pf);
+        const stale = base.joints!.filter((j) => {
+          const st = ps.find((x) => pf.boards[x.enter]!.name === j.enter && pf.boards[x.receive]!.name === j.receive && x.axis === j.axis && x.side === j.side);
+          return !st || !validChoice({ site: st.id, ...j.choice }, st, pf);
+        });
+        for (const j of stale) if (j.choice.joint !== 'stopped-dado') failures.push(`${i}: a ${j.choice.joint} ${j.enter}->${j.receive} is not valid on the plain`);
+        const out = await runRefine(echoClient(design.design), tree, { instruction: 'keep it', width: null, depth: null, height: null, detail: 'moderate' }, new AbortController().signal, () => {});
+        if ('refused' in out) { failures.push(`${i}: refine ${out.refused.message}`); continue; }
+        if (stale.length === 0 && !sameJoined(byName(out.doc), byName(tree))) failures.push(`${i}: came back different${out.joints?.notJoined ? ` (${out.joints.notJoined})` : ''}`);
+      }
+      expect(failures).toEqual([]);
+    });
+  }
 });

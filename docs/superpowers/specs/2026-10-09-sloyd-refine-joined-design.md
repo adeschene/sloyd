@@ -106,8 +106,11 @@ square, the top and bottom over the sides, any panel rabbeted into some receiver
   grow reading is kept first, as before, but a panel the rabbet pass moves out on one face cannot also
   have grown into a pocket flush with that same face — moved out, it no longer meets that receiver, so the
   mixture never re-joins. Such a grow reading is read again as a member of the panel's rabbet unit.
-Measured over 18 fixture families × 250 choice sets (`unjoin.property.test.ts` and the session's probe):
-every joined result now reads back, and no reading that passed before changed.
+Measured against the old reader (`unjoin.property.test.ts` and the session's probe, `tmp/code-review-r6/`): 17 fixture
+families × 251 choice sets at one seed, the mirrored-twin family × 201 at another, and all 18 × 201 at a third — every joined
+result now reads back, and no reading that passed before changed. *Open (fu 877 F4, pre-existing):* a panel rabbeted into its
+sides alone is still read as SET IN (the grow reading), though this section's first bullet assumes FLUSH; the parts it trimmed
+then stay short in the plain the model sees.
 
 ### 3.2 The gate
 
