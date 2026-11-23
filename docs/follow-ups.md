@@ -11051,7 +11051,7 @@ nothing (inv 53's kept fault), its weight right. Test: `skeleton.neck.test.ts` (
 5). Browser check 1/1 PASS. MERGED `9673c57e` and DEPLOYED 2026-11-23 as `ceb1ba78` (`index-C1YwEzX0.js`); suite 15831 + 2 todo across 476 files.
 **Status:** MERGED `bcb35989` and DEPLOYED 2026-11-23 as `552ed1d2` (`index-DNwOj0y5.js`); browser check 3/3 PASS; merged tree: build clean, suite 15826 + 2 todo across 475 files (the curvesPerf timing guard failed once under load, 34/34 alone). R7b (G-a) MERGED `9673c57e` and DEPLOYED 2026-11-23 as `ceb1ba78` (`index-C1YwEzX0.js`), browser check 1/1 PASS. Open: the cut and chord limits, G-b, G-c, G-d; the two minors record-only.
 
-**879. Support: held without me (code review 2026-11-22, R8: N1 fixed by decision D6; D6's sliver hypothesis rejected).** Built
+**879. Support: held without me (code review 2026-11-22, R8a: N1's mutual lap and misattribution fixed by decision D6; D6's sliver hypothesis rejected, so N1's sliver rest stays open; N1-d found).** Built
 2026-11-23 on branch `support-r8`, no schema change. N1 reproduced on HEAD (the archived `numbers/check.test.ts`). **Built (inv 39,
 full text):** in `isHeld`'s outer test, (a)'s part below counts only when it reaches the floor without the part, and (c)'s side lap only
 under the top-face clause's own guard; the inner one-level test unguarded. Why (a) asks no more: a load on a hanging part is that part's
@@ -11070,4 +11070,9 @@ stored-design probe, `.txt`). Tests: `designCheck.test.ts` "held WITHOUT me" (8)
 mutation: dropping the (a) guard fails 1, the (c) guard 3, guarding the inner test too fails the one-level pin. Not changed: the prompt's
 support line (it states the clauses; the cases closed are degenerate and the generator has not produced them). Copy owed (index).
 Suite 15842 + 2 todo across 476 files (the sweepEdges bead timing guard failed once under load, 415/415 alone); build clean.
-**Status:** built on `support-r8`, not merged; browser check owed (one paid Add joinery: the dialog's already-present problems).
+**Found, recorded — N1-d (ASK FIRST: it touches ruling T7g):** clause (d) asks only that the partner reach the floor without the part
+(`groundedWithout`), so two panels dowelled to each other, each only end-butted to a post (edge contact, which holds nothing), hold
+each other up and NOTHING is reported (the panel alone hangs). T7g's own words are "two parts never hold each other up off the ground";
+the guard is the one D6 replaced for (c). Probe: `tmp/code-review-r8/d-mutual.probe-ts.txt`. Not fixed: D6 does not name (d).
+**Not done (R8b):** adversarial fixtures for (b), (d) and the leaning rests; `leanContacts.ts` not read.
+**Status:** built on `support-r8`, not merged; browser check owed (one paid Add joinery on `tmp/code-review-r8/r8-mutual-lap.sloyd`: the dialog's "Already in the original" lines). Open: N1's sliver rest, N1-d (ask first), R8b.
