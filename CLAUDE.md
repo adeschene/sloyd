@@ -31,10 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `8faa1b31` (merge of `planners-r5`), bundle `index-B4kuC5os.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (miter planners over linked parts, code review R5a, fu 875, deployed 2026-11-23; detail: `docs/rounds.md`).
-- **Rollback:** to `c48b192e` (`index-CzTfCq-U.js`) or any build back to `366547dd` is free (no schema change; list: `docs/rounds.md`) — but a build before `5433d84c` re-saves every project it opens (L3: `docs/rounds.md`); the nearest refusing boundary is `9f20152f` (`index-DuXjTVaW.js`, schema 43) — it refuses every project saved at 44 (a 43 build would drop FF/H9 slots silently); export first.
-  Older boundaries: `docs/rounds.md`'s table; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-23):** code review R5b (fu 876) BUILT on branch `planners-r5b`, no schema change; browser check 7/7 PASS; merge and deploy pending. Then R6 (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **Production: `338c9ab1` (merge of `planners-r5b`), bundle `index-DtO6vNox.js`, CSS `index-CHdJmVk3.css`, SCHEMA 44** (planner matrix, Fit the apron either way, code review R5b, fu 876, deployed 2026-11-23; detail: `docs/rounds.md`).
+- **Rollback:** to `8faa1b31` or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT (2026-11-23):** code review R6 (`docs/code-review-2026-11-22.md` §5); fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
