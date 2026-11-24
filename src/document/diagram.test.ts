@@ -418,7 +418,7 @@ describe('a compound miter in the part diagrams (square-set legs §4)', () => {
 
 describe('holes in the part diagrams (holes spec §4.3, amended)', () => {
   const pins = { id: 'h1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 0.375, along: 'length' as const, alongFrom: 'min' as const, station: 2, count: 3, pitch: 1.25, acrossFrom: 'min' as const, inset: 1.5 };
-  const side = (over: Record<string, unknown> = {}) => createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75, holes: [pins], ...over });
+  const side = (over: Partial<Board> = {}) => createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75, holes: [pins], ...over });
 
   it('a part without holes draws exactly what it drew before', () => {
     const plain = createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75 });

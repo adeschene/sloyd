@@ -183,12 +183,12 @@ describe('sectionCaps: holes', () => {
 });
 
 describe('sectionCaps: headed bores (counterbores spec §6.2)', () => {
-  const row = (over: Record<string, unknown>) => ({ id: 'c1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25,
+  const row = (over: Partial<HoleRow>) => ({ id: 'c1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25,
     depth: 'through' as const, along: 'length' as const, alongFrom: 'min' as const, station: 6, count: 1, pitch: 0,
     acrossFrom: 'min' as const, inset: 3, ...over });
   const T = 0.75, R = 0.375, r = 0.125;
   const stock = 20 * T;
-  const removed = (over: Record<string, unknown>) => {
+  const removed = (over: Partial<HoleRow>) => {
     const part = createBoard({ id: 'h', length: 20, width: 6, thickness: T, position: [0, 0, 0], holes: [row(over) as HoleRow] });
     return stock - totalArea(sectionCaps(part, { axis: 'front', at: 3, flip: false })!.pieces as P3[][]);
   };
@@ -483,7 +483,7 @@ describe('sectionCaps: tilted bores (angled holes spec §6.2)', () => {
   const DEG = Math.PI / 180;
   /** The 48-gon's area over the circle's: the prism's facets join ring vertices on the true circle. */
   const GON = (48 / (2 * Math.PI)) * Math.sin((2 * Math.PI) / 48);
-  const tiltedPin = (over: Record<string, unknown> = {}) => ({ id: 't1', face: 'thickness' as const, from: 'max' as const,
+  const tiltedPin = (over: Partial<HoleRow> = {}) => ({ id: 't1', face: 'thickness' as const, from: 'max' as const,
     diameter: 0.5, depth: 'through' as const, along: 'length' as const, alongFrom: 'min' as const, station: 6, count: 1,
     pitch: 0, acrossFrom: 'min' as const, inset: 3, tiltAlong: Math.tan(20 * DEG), tiltAcross: Math.tan(10 * DEG), ...over });
   it('a tilted bore is subtracted from an unleaned part\'s cap', () => {

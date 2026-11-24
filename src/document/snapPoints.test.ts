@@ -1,4 +1,5 @@
 // No `import ... from 'vitest'` — this repo runs with `globals: true`
+import type { HoleRow } from './types';
 // (vite.config.ts), so describe/it/expect are already in scope and every
 // other test file in the repo omits the import.
 import { createBoard } from './document';
@@ -927,7 +928,7 @@ describe('hole centres (holes spec §3.5)', () => {
 describe('a counterbore\'s floor centre (counterbores spec §6.2)', () => {
   const row = { id: 'h1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 'through' as const, along: 'length' as const,
     alongFrom: 'min' as const, station: 12, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 2.75 };
-  const mk = (over: Record<string, unknown>) => createBoard({ id: 'p', length: 24, width: 5.5, thickness: 0.75, holes: [{ ...row, ...over } as never] });
+  const mk = (over: Partial<HoleRow>) => createBoard({ id: 'p', length: 24, width: 5.5, thickness: 0.75, holes: [{ ...row, ...over } as HoleRow] });
   const near = (pts: ReturnType<typeof boardSnapPoints>, at: number[]) => pts.filter((p) => p.at.every((v, i) => Math.abs(v - at[i]!) < 1e-9));
   it('adds the floor centre headDepth below the mouth centre, hole-owned like the others', () => {
     const plain = boardSnapPoints(mk({}));

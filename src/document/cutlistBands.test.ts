@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { Board } from './types';
+import type { Units } from '../units/length';
 import { buildCutList } from './cutlist';
 import { createBoard, createDocument } from './document';
 import { BAND_SIDES, BUILT_IN_BAND } from './banding';
@@ -6,9 +8,9 @@ import type { Band, BandType, FlatDocument } from './types';
 
 const maple: BandType = { id: 'm', name: 'Maple edging 1/4"', kind: 'solid', thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
 const W0 = BAND_SIDES[0]!, W1 = BAND_SIDES[1]!, L1 = BAND_SIDES[3]!;
-const shelf = (id: string, bands: Band[], over: object = {}) =>
+const shelf = (id: string, bands: Band[], over: Partial<Board> = {}) =>
   ({ ...createBoard({ id, name: id, length: 30, width: 12, thickness: 0.75, material: 'plywood' }), bands, ...over });
-const flat = (boards: object[], bandTypes: BandType[] = [BUILT_IN_BAND, maple], units?: object): FlatDocument =>
+const flat = (boards: Board[], bandTypes: BandType[] = [BUILT_IN_BAND, maple], units?: Units): FlatDocument =>
   ({ ...createDocument('T'), boards, bandTypes, ...(units ? { units } : {}) } as FlatDocument);
 const rowsOf = (d: FlatDocument) => buildCutList(d).groups.flatMap((g) => g.rows.map((r) => ({ g: g.label, ...r })));
 // The groups sort by label, so a maple strip group comes BEFORE the plywood parts: find the part row by its group.

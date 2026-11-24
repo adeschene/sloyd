@@ -1,4 +1,5 @@
 import { IMPERIAL } from '../units/length';
+import type { Board } from '../document/types';
 import { cleanup, render, screen } from '@testing-library/react';
 import { buildDiagrams, createBoard } from '../document/document';
 import { stripDiagrams } from '../document/diagram';
@@ -897,7 +898,7 @@ describe('PartDiagram angle cuts', () => {
 
 describe('PartDiagram holes (holes spec §4.3, amended)', () => {
   const pins = { id: 'h1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 0.375, along: 'length' as const, alongFrom: 'min' as const, station: 2, count: 3, pitch: 1.25, acrossFrom: 'min' as const, inset: 1.5 };
-  const holedView = (over: Record<string, unknown> = {}) =>
+  const holedView = (over: Partial<Board> = {}) =>
     buildDiagrams(createBoard({ length: 30, width: 11.25, thickness: 0.75, holes: [pins], ...over }), IMPERIAL)[0]!;
 
   it('draws one ellipse and one centre mark per hole, scaled like the outline', () => {
@@ -1075,7 +1076,7 @@ describe('PartDiagram holes (holes spec §4.3, amended)', () => {
 describe('PartDiagram headed holes (counterbores spec §8)', () => {
   const row = { id: 'h1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 0.5, along: 'length' as const, alongFrom: 'min' as const, station: 2, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 1.5 };
   const rabbet = { id: 'c1', face: 'width' as const, from: 'min' as const, across: 'length' as const, offset: 0, width: 0.25, depth: 0.25, stopMin: 0, stopMax: 0 };
-  const draw = (extra: object) => {
+  const draw = (extra: Partial<HoleRow>) => {
     const views = buildDiagrams(createBoard({ length: 30, width: 11.25, thickness: 0.75, cuts: [rabbet], holes: [{ ...row, ...extra }] }), IMPERIAL);
     return { top: render(<PartDiagram view={views.find((v) => v.key === 'thickness|max')!} />), side: render(<PartDiagram view={views.find((v) => v.key === 'width|min')!} />) };
   };

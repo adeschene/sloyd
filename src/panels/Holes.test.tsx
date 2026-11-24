@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { Cut } from '../document/types';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
@@ -153,7 +154,7 @@ describe('the Holes section', () => {
     expect(screen.getByText('15 mm cam and 8 mm bolt bore, 24 mm in from the min end')).toBeInTheDocument();
     expect(screen.getByText('5 mm bore, 12 mm deep, centred on the broad face')).toBeInTheDocument();
   });
-  const dado = (over: Record<string, unknown>) => ({
+  const dado = (over: Partial<Cut>) => ({
     id: 'd', face: 'thickness', across: 'width', stopMin: 0, stopMax: 0, ...over,
   }) as Board['cuts'][number];
   it('withholds the min-end Cam lock when only its bolt row would fault (a dado the bolt runs through)', async () => {

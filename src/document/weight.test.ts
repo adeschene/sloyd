@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Cut } from './types';
 import { createBoard, createDocument, flatDocument } from './document';
 import { clipConvex, partGeometry, type Body, type BodyFace } from './bodies';
 import { bodyVolume } from './bodies';
@@ -35,7 +36,7 @@ function worstOverlap(b: Board): number {
   return worst;
 }
 
-const cut = (o: object) => ({ id: 'k1', face: 'thickness', from: 'max', across: 'width', offset: 4, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0, ...o });
+const cut = (o: Partial<Cut>): Cut => ({ id: 'k1', face: 'thickness', from: 'max', across: 'width', offset: 4, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0, ...o });
 
 describe('woodVolume: the wood the model keeps (weight spec §4.1)', () => {
   it('a plain oak 3/4 × 6 × 24 board weighs 0.75·6·24/1728·44', () => {
