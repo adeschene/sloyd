@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { isTextEntry } from '../textEntry';
 import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
 import { isMetric } from '../units/length';
@@ -6,6 +7,7 @@ import { PartDiagram } from './PartDiagram';
 import { DovetailBench } from './DovetailBench';
 import { SheetLayout } from './SheetLayout';
 import { DimensionField } from './DimensionField';
+import { EditLock } from './EditLock';
 import { hardwareTotals, hardwareUseText } from '../document/hardware';
 import { buildPurchase, defaultShop, glueStripPart, type ShopSettings } from '../document/purchase';
 import { SPLINES_HEADING } from '../document/splineText';
@@ -88,7 +90,8 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !suspended) onClose();
+      // Escape in a field is the field's own (it abandons the draft); it does not also close the sheet (R13, P7).
+      if (e.key === 'Escape' && !suspended && !isTextEntry(e.target as HTMLElement)) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -119,10 +122,13 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
             </label>
             {/* Fu 98: the project's saw kerf, read by the sheet and board packers. Max 1/2" — no saw cuts wider, and the
                 store refuses anything the loader would not keep (< 1"). */}
-            <div className="cutlist-kerf">
-              <DimensionField label="Saw kerf" units={doc.units} value={doc.stock.kerf} min={0} max={0.5}
-                onCommit={(v) => setKerf(v)} />
-            </div>
+            {/* Inv 47: the one document-writing field on the sheet, locked while exploded like every other (code review R13, P3). */}
+            <EditLock>
+              <div className="cutlist-kerf">
+                <DimensionField label="Saw kerf" units={doc.units} value={doc.stock.kerf} min={0} max={0.5}
+                  onCommit={(v) => setKerf(v)} />
+              </div>
+            </EditLock>
             <label className="checkbox cutlist-layout-mode">
               <input
                 type="checkbox"
@@ -142,7 +148,7 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
           <p className="cutlist-empty">No parts yet.</p>
         ) : (
           list.groups.map((group) => (
-            <section className="cutlist-group" key={group.label}>
+            <section className="cutlist-group" key={`${group.material}|${group.label}`}>
               <h3>
                 {group.label}
                 {group.nesting && (

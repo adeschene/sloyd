@@ -67,16 +67,11 @@ function CutRow({ board, cut, units, solids }: { board: Board; cut: Cut; units: 
     ? storedAsShape(board, cut, solids)
     : cut;
   const sideways = restored !== cut;
-  // Bumped whenever a patch is refused. The three DimensionFields below are
-  // keyed on it, so a refusal remounts them: each field's own `commit()` has
-  // already optimistically set its local text to the (rejected) typed value
-  // before `set()` below ever sees the patch, and nothing in DimensionField
-  // itself would otherwise resync that text — its adopt-external-change
-  // effect only fires when the STORED value changes, and a refused patch, by
-  // definition, never reaches the store. Remounting re-initialises each
-  // field's local state straight from the still-true stored `cut`, which is
-  // this row's analogue of invariant 5's blur resync.
-  const [attempt, setAttempt] = useState(0);
+  // Ruling R7, applied to the cut rows (code review R13, P10 (g); the user's ruling 2026-11-24): a TYPED field owns its
+  // refusal — `field()` returns the sentence to DimensionField, which shows it as the field's own error and keeps the typed
+  // text and focus, until that field's next successful commit, an external change of its value, or Escape; no sibling's
+  // success clears it. A select or button shows its refusal on the row (`set()`; the control stays on the stored value).
+  // The fields were once keyed on a refusal counter and remounted, discarding the typed text.
 
   const pos = positionAxisOf(cut.face, cut.across);
   const posDim = board[pos];
@@ -123,29 +118,23 @@ function CutRow({ board, cut, units, solids }: { board: Board; cut: Cut; units: 
 
   const acrossRef = useRef<HTMLSelectElement>(null);
 
-  const set = (patch: Partial<Cut>) => {
-    if (wouldRemoveAll(patch)) {
-      setError('That would remove the whole board.');
-      setAttempt((n) => n + 1);
-      return;
-    }
+  /** The patch's refusal, or null once it is stored. */
+  const attempt = (patch: Partial<Cut>): string | null => {
+    if (wouldRemoveAll(patch)) return 'That would remove the whole board.';
     // Only a transition INTO the no-cut state is refused. A board shrink can
     // leave a cut with no length already; refusing every edit then would lock
     // the row, since even stopMax -> 0 still leaves the pair crossing.
-    if (wouldLeaveNoCut(patch) && !wouldLeaveNoCut({})) {
-      setError('That would leave no cut.');
-      setAttempt((n) => n + 1);
-      return;
-    }
-    // The store's own refusal (dovetails spec §3.6: a cut reaching a dovetailed end), shown as this row's error and the
-    // fields remounted from the stored cut, as the two refusals above.
-    const refused = updateCut(board.id, cut.id, patch);
-    if (refused) {
-      setError(refused);
-      setAttempt((n) => n + 1);
-      return;
-    }
-    setError(null);
+    if (wouldLeaveNoCut(patch) && !wouldLeaveNoCut({})) return 'That would leave no cut.';
+    // The store's own refusal (dovetails spec §3.6: a cut reaching a dovetailed end), as the two refusals above.
+    return updateCut(board.id, cut.id, patch);
+  };
+  /** A select or button: its refusal is the row's (the control stays on the stored value); an accepted patch clears it. */
+  const set = (patch: Partial<Cut>) => setError(attempt(patch));
+  /** A typed field: its refusal is the FIELD's own (R7); an accepted patch clears the row's. */
+  const field = (patch: Partial<Cut>): string | undefined => {
+    const refused = attempt(patch);
+    if (refused === null) setError(null);
+    return refused ?? undefined;
   };
 
   /**
@@ -276,21 +265,21 @@ function CutRow({ board, cut, units, solids }: { board: Board; cut: Cut; units: 
         </select>
       </div>
 
-      <DimensionField key={`stopMin-${attempt}`} label="Stop short — near end" units={units}
+      <DimensionField label="Stop short — near end" units={units}
         value={cut.stopMin} min={0} max={Math.max(0, acrossDim - cut.stopMax)}
-        onCommit={(v) => set({ stopMin: v })} />
-      <DimensionField key={`stopMax-${attempt}`} label="Stop short — far end" units={units}
+        onCommit={(v) => field({ stopMin: v })} />
+      <DimensionField label="Stop short — far end" units={units}
         value={cut.stopMax} min={0} max={Math.max(0, acrossDim - cut.stopMin)}
-        onCommit={(v) => set({ stopMax: v })} />
+        onCommit={(v) => field({ stopMax: v })} />
 
       {/* offset + width <= posDim, refused from either field (fu 53): an offset past `posDim - width` would leave the
           width field's max at 0, refusing every value until the offset came back. */}
-      <DimensionField key={`offset-${attempt}`} label="From the end" units={units} value={cut.offset}
-        min={0} max={Math.max(0, posDim - cut.width)} onCommit={(v) => set({ offset: v })} />
-      <DimensionField key={`width-${attempt}`} label="Cut width" units={units} value={cut.width}
-        max={Math.max(0, posDim - cut.offset)} onCommit={(v) => set({ width: v })} />
-      <DimensionField key={`depth-${attempt}`} label="Depth" units={units} value={cut.depth}
-        max={faceDim} onCommit={(v) => set({ depth: v })} />
+      <DimensionField label="From the end" units={units} value={cut.offset}
+        min={0} max={Math.max(0, posDim - cut.width)} onCommit={(v) => field({ offset: v })} />
+      <DimensionField label="Cut width" units={units} value={cut.width}
+        max={Math.max(0, posDim - cut.offset)} onCommit={(v) => field({ width: v })} />
+      <DimensionField label="Depth" units={units} value={cut.depth}
+        max={faceDim} onCommit={(v) => field({ depth: v })} />
       </div>
 
       {error && <p className="field-error" role="alert">{error}</p>}

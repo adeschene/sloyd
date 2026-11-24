@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument } from '../document/tree';
@@ -29,7 +29,12 @@ export function AutoField({ label, value, show, parse, error: errorText, onCommi
   const [error, setError] = useState<string | null>(null);
   const dirty = useRef(false);
   const settled = useRef(false);
+  const editing = useRef(false);
   const fail = (m: string | null) => { setError(m); onErrorChange(m !== null); };
+  // Adopt a change of the SHOWN value (a units switch: `show` is the caller's formatter) unless mid-edit, as DimensionField
+  // (inv 5; code review R13, P10). Keyed on the text itself: `show` is a new function every render.
+  const display = shown(value);
+  useEffect(() => { if (!editing.current) { setText(display); dirty.current = false; } }, [display]); // eslint-disable-line react-hooks/exhaustive-deps
   const commit = (): boolean => {
     const t = text.trim();
     const n = t === '' ? null : parse(t);
@@ -45,8 +50,10 @@ export function AutoField({ label, value, show, parse, error: errorText, onCommi
       <label htmlFor={id}>{label}</label>
       <input id={id} className={error ? 'input invalid' : 'input'} value={text} placeholder={SPLINE_PLACEHOLDER}
         aria-invalid={error ? 'true' : 'false'}
+        onFocus={() => { editing.current = true; }}
         onChange={(e) => { dirty.current = true; setText(e.target.value); }}
         onBlur={() => {
+          editing.current = false;
           if (settled.current) { settled.current = false; return; }
           if (!dirty.current) { setText(shown(value)); fail(null); return; }
           commit();

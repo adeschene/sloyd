@@ -51,10 +51,12 @@ describe('DimensionField', () => {
     expect(input).not.toHaveFocus();
   });
 
-  // The blur must not resync from the render's stale `value` (1.5 here,
-  // since this harness never stores): the field shows what was committed.
+  // The blur must not resync from the render's stale `value` (the render before the commit's store update): the field shows
+  // what was committed. Code review R13 (P3): this once used a harness that NEVER stores and expected the typed `2"` — the
+  // "a void return means accepted" defect itself; a settled field shows the STORED value (inv 5), so the harness stores.
   it('shows the committed value, not the stale one, after the Enter blur', async () => {
-    const { input } = setup();
+    render(<Harness initial={1.5} />);
+    const input = screen.getByLabelText('X') as HTMLInputElement;
     await userEvent.clear(input);
     await userEvent.type(input, '2{Enter}');
     expect(input.value).toBe('2"');

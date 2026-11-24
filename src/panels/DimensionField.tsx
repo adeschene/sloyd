@@ -83,6 +83,16 @@ export const DimensionField = forwardRef<HTMLInputElement, Props>(function Dimen
   // committing (and pushing an undo entry) when a field is merely focused
   // and blurred without being edited — see Task 8 review finding 1.
   const dirty = useRef(false);
+  // Set by a commit the caller took (void). Once the edit is settled, the field shows the STORED value (inv 5): a store
+  // action that declines silently (a size limit, R7; the explode gate) returns void like success, and its `value` never
+  // changes, so the adopt effect never runs; without this the field would keep the typed number the document does not
+  // hold (code review R13, P3). A caller that stored it gets the same text back.
+  // A counter, not a ref: the commit's own `setText` is skipped when the typed text is already its formatted form (`200`),
+  // and the field must still render once to look at `value`.
+  const [settled, setSettled] = useState(0);
+  useEffect(() => {
+    if (settled > 0 && !editing.current) setText(display(value));
+  }, [settled]);
 
   // Adopt external changes (gizmo drags, undo) unless the user is mid-edit.
   useEffect(() => {
@@ -152,6 +162,7 @@ export const DimensionField = forwardRef<HTMLInputElement, Props>(function Dimen
     setError(null);
     setText(fmt(parsed));
     dirty.current = false;
+    setSettled((n) => n + 1);
     return true;
   };
 

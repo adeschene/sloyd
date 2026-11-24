@@ -91,6 +91,10 @@ function LengthField({ label, parseError, value, units, disabled, onCommit, onEr
   const dirty = useRef(false);
   const settled = useRef(false);
   useEffect(() => { onErrorChange(error !== null); }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
+  const editing = useRef(false);
+  // Adopt a change of the SHOWN value (a units switch) unless mid-edit, as DimensionField (inv 5; code review R13, P10).
+  const display = show(value);
+  useEffect(() => { if (!editing.current) { setText(display); dirty.current = false; } }, [display]); // eslint-disable-line react-hooks/exhaustive-deps
   const commit = (): boolean => {
     const t = text.trim();
     const n = t === '' ? null : parseLength(t, units);
@@ -107,8 +111,10 @@ function LengthField({ label, parseError, value, units, disabled, onCommit, onEr
       <label htmlFor={id}>{label}</label>
       <input id={id} className={error ? 'input invalid' : 'input'} value={text} placeholder={DOVETAIL_TAILS_PLACEHOLDER}
         disabled={disabled} aria-invalid={error ? 'true' : 'false'}
+        onFocus={() => { editing.current = true; }}
         onChange={(e) => { dirty.current = true; setText(e.target.value); }}
         onBlur={() => {
+          editing.current = false;
           if (settled.current) { settled.current = false; return; }
           if (!dirty.current) { setText(show(value)); setError(null); return; }
           commit();

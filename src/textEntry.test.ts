@@ -1,14 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { blurBeforeCanvasPress, isTextEntry } from './textEntry';
+import { blurBeforeCanvasPress, isTextEntry, keepsKey } from './textEntry';
 
 describe('isTextEntry (fu 9: the one guard App and the viewport share)', () => {
-  it.each(['input', 'select', 'textarea'])('a %s is text entry', (tag) => {
+  it.each(['input', 'textarea'])('a %s is text entry', (tag) => {
     expect(isTextEntry(document.createElement(tag))).toBe(true);
+  });
+  // Code review R13 (P4, D13): a select or a non-typing input keeps focus after a change and must not swallow shortcuts.
+  it.each(['text', 'number', 'search'])('an input of type %s is text entry', (type) => {
+    const el = document.createElement('input'); el.type = type;
+    expect(isTextEntry(el)).toBe(true);
+  });
+  it.each(['checkbox', 'radio', 'range', 'button', 'color'])('an input of type %s is not', (type) => {
+    const el = document.createElement('input'); el.type = type;
+    expect(isTextEntry(el)).toBe(false);
+  });
+  it('a select is not text entry', () => {
+    expect(isTextEntry(document.createElement('select'))).toBe(false);
   });
   it('a button, a canvas and nothing are not', () => {
     expect(isTextEntry(document.createElement('button'))).toBe(false);
     expect(isTextEntry(document.createElement('canvas'))).toBe(false);
     expect(isTextEntry(null)).toBe(false);
+  });
+});
+
+describe('keepsKey (R13, P4, D13)', () => {
+  const k = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, ...mods });
+  it('text entry keeps every key', () => {
+    const el = document.createElement('input');
+    for (const e of [k('h'), k('z', { ctrlKey: true }), k('Escape'), k('Delete')]) expect(keepsKey(el, e)).toBe(true);
+  });
+  it('a select keeps unmodified printable keys and arrows only', () => {
+    const el = document.createElement('select');
+    expect([k('h'), k('3'), k('ArrowDown'), k('ArrowLeft')].map((e) => keepsKey(el, e))).toEqual([true, true, true, true]);
+    expect([k('z', { ctrlKey: true }), k('h', { altKey: true }), k('Escape'), k('Delete'), k('Backspace'), k('Enter')].map((e) => keepsKey(el, e)))
+      .toEqual([false, false, false, false, false, false]);
+  });
+  it('a checkbox keeps nothing', () => {
+    const el = document.createElement('input'); el.type = 'checkbox';
+    expect([k('h'), k('ArrowDown'), k('Escape')].map((e) => keepsKey(el, e))).toEqual([false, false, false]);
   });
 });
 

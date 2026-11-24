@@ -1318,6 +1318,66 @@ describe('App select all, and Delete on the whole selection', () => {
     input.remove();
   });
 
+  // Code review R13 (P4, decision D13): only text-like inputs, textareas and editable content are text entry. A select,
+  // checkbox or slider keeps focus after a change, and once swallowed Ctrl+Z, Delete and Escape until a click elsewhere.
+  // A focused SELECT still keeps unmodified printable keys and arrows (its own type-ahead). MUTATE: count SELECT or every
+  // INPUT as text entry again — red.
+  const focusBare = (el: HTMLElement) => { document.body.appendChild(el); act(() => el.focus()); return () => { act(() => el.blur()); el.remove(); }; };
+  const control = (tag: 'select' | 'input', type?: string) => {
+    const el = document.createElement(tag);
+    if (type) (el as HTMLInputElement).type = type;
+    if (tag === 'select') el.appendChild(document.createElement('option'));
+    return el;
+  };
+  it.each([['a select', () => control('select')], ['a checkbox', () => control('input', 'checkbox')], ['a slider', () => control('input', 'range')]])(
+    'Ctrl+Z undoes with %s focused', async (_n, make) => {
+      await mountWithThreeBoards();
+      const before = worldParts(useStore.getState().doc).length;
+      const el = make();
+      const done = focusBare(el);
+      fireEvent.keyDown(el, { key: 'z', code: 'KeyZ', ctrlKey: true });
+      expect(worldParts(useStore.getState().doc).length).toBe(before - 1);
+      done();
+    });
+  it('Delete removes the selection with a checkbox focused', async () => {
+    const { user, ids } = await mountWithThreeBoards();
+    await user.keyboard('{Control>}a{/Control}');
+    const el = control('input', 'checkbox');
+    const done = focusBare(el);
+    fireEvent.keyDown(el, { key: 'Delete' });
+    expect(worldParts(useStore.getState().doc).filter((b) => ids.includes(b.id))).toEqual([]);
+    done();
+  });
+  it('a focused select keeps a printable key (H hides nothing) but not Ctrl+Z', async () => {
+    await mountWithThreeBoards();
+    const el = control('select');
+    const done = focusBare(el);
+    fireEvent.keyDown(el, { key: 'h', code: 'KeyH' });
+    expect(useStore.getState().hiddenIds).toEqual([]);
+    done();
+  });
+  it('a focused checkbox does not keep H', async () => {
+    const { ids } = await mountWithThreeBoards();
+    const el = control('input', 'checkbox');
+    const done = focusBare(el);
+    fireEvent.keyDown(el, { key: 'h', code: 'KeyH' });
+    expect(useStore.getState().hiddenIds).toEqual([ids[0]]);
+    done();
+  });
+
+  // Code review R13 (P9): the three Properties routes into Materials & prices (New material…, New solid edging…, New
+  // hardware type…) did not record the opener, so Cancel left focus on <body>. MUTATE: drop the opener write — red.
+  it('New material… then Cancel puts focus back on the Material select', async () => {
+    const { user } = await mountWithThreeBoards();
+    const sel = document.getElementById('material') as HTMLSelectElement;
+    act(() => sel.focus());
+    fireEvent.change(sel, { target: { value: '__new__' } });
+    expect(screen.getByRole('dialog', { name: 'Materials and prices' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Materials and prices' })).toBeNull());
+    expect(document.activeElement?.id).toBe('material');
+  });
+
   it('H does nothing while the cut list is open', async () => {
     const { user } = await mountWithThreeBoards();
     await user.click(screen.getByRole('button', { name: 'Cut list' }));

@@ -9,11 +9,26 @@
 export function isTextEntry(el: HTMLElement | null): boolean {
   if (!el) return false;
   return (
-    el.tagName === 'INPUT' ||
-    el.tagName === 'SELECT' ||
+    (el.tagName === 'INPUT' && TEXT_TYPES.has((el as HTMLInputElement).type)) ||
     el.tagName === 'TEXTAREA' ||
     el.isContentEditable === true
   );
+}
+
+/** The input types a person TYPES into (code review R13, P4, decision D13). A checkbox, radio, slider, button or colour
+ *  well keeps focus after a change, and counting it as text entry swallowed Ctrl+Z, Delete and Escape until a click
+ *  elsewhere. */
+const TEXT_TYPES: ReadonlySet<string> = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number']);
+
+/**
+ * True when a window shortcut must leave this key to the focused element: text entry keeps every key; a focused SELECT
+ * keeps unmodified printable keys and arrows (its own type-ahead and stepping), nothing else (D13, P4). App's and the
+ * viewport's ONE guard.
+ */
+export function keepsKey(el: HTMLElement | null, e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>): boolean {
+  if (isTextEntry(el)) return true;
+  if (el?.tagName !== 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return false;
+  return e.key.length === 1 || e.key.startsWith('Arrow');
 }
 
 /**

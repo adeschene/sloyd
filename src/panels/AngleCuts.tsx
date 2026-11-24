@@ -229,11 +229,13 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
             <option value="max">Length max end</option>
           </select>
         </div>
+        {/* A start or removal a resize pushed past its dimension may be reduced, never pushed further (fu 296, as the
+            chamfer legs; code review R13, P6): the max is the larger of the dimension and the stored value. */}
         <DimensionField label="Starts" units={units}
-          value={Number.isFinite(f.start) ? f.start : null} max={board.length}
+          value={Number.isFinite(f.start) ? f.start : null} max={Number.isFinite(f.start) ? Math.max(board.length, f.start) : board.length}
           onCommit={(v) => set({ start: v })} />
         <DimensionField label="Removes at that end" units={units}
-          value={Number.isFinite(f.amount) ? f.amount : null} max={board[f.face]}
+          value={Number.isFinite(f.amount) ? f.amount : null} max={Number.isFinite(f.amount) ? Math.max(board[f.face], f.amount) : board[f.face]}
           onCommit={(v) => set({ amount: v })} />
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}

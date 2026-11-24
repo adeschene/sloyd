@@ -36,7 +36,11 @@ function FittingsField({ value, onCommit }: { value: number; onCommit: (n: numbe
       <input id="cam-joint-fittings" className="input" type="number" min={1} max={12} step={1} value={text ?? String(value)}
         onChange={(e) => { dirty.current = true; setText(e.target.value); }}
         onBlur={commit}
-        onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} />
+        onKeyDown={(e) => {
+          // Enter commits and leaves the field (fu 212); Escape abandons the draft, so the blur commits nothing (R13, P10).
+          if (e.key === 'Enter') { commit(); (e.target as HTMLInputElement).blur(); }
+          else if (e.key === 'Escape') { dirty.current = false; setText(null); (e.target as HTMLInputElement).blur(); }
+        }} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { cleanName } from '../document/names';
 import { nextId } from '../document/ids';
 import { PACK_SIZE_MAX, sameHardwareType } from '../document/hardwareModel';
 import type { HardwareType } from '../document/types';
+import { keptPrice, priceText } from './priceDraft';
 
 /**
  * The Materials dialog's Hardware section (hardware spec §5.2): pure rows, parsing and refusals, as `bandTypesDraft.ts`
@@ -13,8 +14,6 @@ export interface HardwareRow { id: string; original: HardwareType | null; draft:
 /** `usedBy` counts the placed holders using a type, read off the STORED document (`hardwareUsedBy`). */
 export interface HardwareCtx { usedBy: (typeId: string) => number }
 
-const priceText = (v: number | null) => (v === null ? '' : String(v));
-const PRICE_RE = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
 const WHOLE_RE = /^\d+$/;
 
 const rowOf = (t: HardwareType): HardwareRow => ({
@@ -39,17 +38,13 @@ function packOf(text: string): number | undefined {
   const v = Number(s);
   return v >= 1 && v <= PACK_SIZE_MAX ? v : undefined;
 }
-function priceOf(text: string): number | null | undefined {
-  const s = text.trim();
-  if (s === '') return null;
-  // Finite too (code review R4): 400 digits match the pattern and read as Infinity.
-  return PRICE_RE.test(s) && Number.isFinite(Number(s)) ? Number(s) : undefined;
-}
+/** A pack's price: untouched keeps the stored one exactly (`keptPrice`, R13). */
+const priceOf = (r: HardwareRow): number | null | undefined => keptPrice(r.draft.pricePerPack, r.original?.pricePerPack);
 
 /** The type a row's draft describes, or null while any field is refused. */
 function fromDraft(r: HardwareRow): HardwareType | null {
   const name = cleanName(r.draft.name.trim());
-  const packSize = packOf(r.draft.packSize), pricePerPack = priceOf(r.draft.pricePerPack);
+  const packSize = packOf(r.draft.packSize), pricePerPack = priceOf(r);
   if (!name || packSize === undefined || pricePerPack === undefined) return null;
   // The biscuit marker is never shown or edited (biscuits spec §7): a kept row carries its original's, or Save would strip it.
   return { id: r.id, name, packSize, pricePerPack, ...(r.original?.biscuit !== undefined ? { biscuit: r.original.biscuit } : {}) };
@@ -73,7 +68,7 @@ export function hardwareRowRefusal(r: HardwareRow, rows: readonly HardwareRow[],
   const other = live(rows).find((o) => o.id !== r.id && nameKey(o) === key);
   if (other && (nameTyped(r) || nameTyped(other))) return `Another hardware type is called "${other.draft.name.trim()}".`;
   if (packOf(r.draft.packSize) === undefined) return `Pack size must be a whole number from 1 to ${PACK_SIZE_MAX}.`;
-  if (priceOf(r.draft.pricePerPack) === undefined) return 'Price must be dollars or empty.';
+  if (priceOf(r) === undefined) return 'Price must be dollars or empty.';
   return null;
 }
 
@@ -92,7 +87,7 @@ export function planHardwareTypes(rows: readonly HardwareRow[], original: readon
 /** Whether one field's draft parses (the field's `aria-invalid`); the rule-level refusals are `hardwareRowRefusal`'s. */
 export function hardwareFieldValid(r: HardwareRow, key: HardwareField): boolean {
   if (key === 'name') return r.draft.name.trim() !== '';
-  return key === 'packSize' ? packOf(r.draft.packSize) !== undefined : priceOf(r.draft.pricePerPack) !== undefined;
+  return key === 'packSize' ? packOf(r.draft.packSize) !== undefined : priceOf(r) !== undefined;
 }
 
 /** After a Save that reported a failed browser write (see `rebaseBandRows`): each row takes the stored type with its id
