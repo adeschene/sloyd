@@ -1,3 +1,4 @@
+import { stockLengthText } from './nominal';
 import { parseLength, formatLength, canBeginLength, formatLengthBare, formatMm, formatSize, mmBracket, tradeLength, tradeSize, floorToTick, ceilToTick, IMPERIAL, imperialAt, type Units } from './length';
 
 describe('parseLength', () => {
@@ -200,7 +201,9 @@ describe('formatLength — metric', () => {
 describe('formatLength — imperial is unchanged', () => {
   // Literal strings, not old-vs-new: Task 6 removes the number overload, and a self-comparison could not fail.
   it.each([[0.75, 16, '3/4"'], [1.5, 16, '1-1/2"'], [-2.0625, 16, '-2-1/16"'], [23.47, 64, '23-15/32"'], [0, 16, '0"'],
-    [-0.001, 16, '-0"'], [NaN, 16, '—']] as const)('%s @%s → %s', (v, p, s) => {
+    // Code review R15 (N6, decision D13: a second ruled change to inv 52's "byte for byte"): a value that rounds to zero
+    // prints `0"`, never `-0"`, as metric's `0 mm` does. This test once pinned `-0"`.
+    [-0.001, 16, '0"'], [-1 / 64, 16, '0"'], [-1 / 32, 16, '-1/16"'], [-1 / 33, 16, '0"'], [NaN, 16, '—']] as const)('%s @%s → %s', (v, p, s) => {
     expect(formatLength(v, imperialAt(p))).toBe(s);
   });
   it('IMPERIAL is 1/16', () => expect(formatLength(0.6, IMPERIAL)).toBe('5/8"'));
@@ -295,3 +298,15 @@ describe('parseLength — never a non-finite number (R4)', () => {
     expect(parseLength(`1/${huge}`, IMPERIAL)).toBe(0);
   });
 });
+
+// Code review R15 (N7, decision D13): the parser read `″` as inches but not `′` as feet, which `stockLengthText` prints (`8′`).
+describe('the prime reads as feet (R15, N7)', () => {
+  it.each([["8′", 96], ["2′6″", 30], ["2′ 6\"", 30], ["-1′", -12], ["8'", 96]] as const)('%s → %s', (t, v) => {
+    expect(parseLength(t, IMPERIAL)).toBe(v);
+    expect(parseLength(t, { display: 'metric-mm', precision: 16 })).toBe(v);
+  });
+  it('round trip: stockLengthText of whole feet parses back', () => {
+    expect(parseLength(stockLengthText(96, 16), IMPERIAL)).toBe(96);
+  });
+});
+
