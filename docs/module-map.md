@@ -1669,5 +1669,8 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
   (fu 591). With a guide selection, Delete/Backspace is `removeGuides` (after the `grabbed`/`tapeAnchor` early return) and H /
   Shift+H are `hideSelectedGuides` / `hideOtherGuides`; with a part selection every key is as before; Alt+H is `showAll` (both).
 
+Lint (decision D11, R14): `eslint.config.js` — the React hooks rules ONLY: `rules-of-hooks` an error in `npm run build`,
+`exhaustive-deps` off (a report, `npm run lint:deps`: 56 deliberate partial lists, triaged in fu 885). Babel's parser reads
+TypeScript (`parserOpts.plugins`; TypeScript 7 has no JavaScript API for `@typescript-eslint/parser`).
 Deployment scaffolding: `Dockerfile`, `docker-compose.yml`, `nginx.conf`,
 `security-headers.conf`.
