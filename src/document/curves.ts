@@ -649,6 +649,26 @@ export function wasteBounds(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id
 }
 
 /**
+ * Every edge of the face an outline passes, in the order u min, u max, v min, v max (P4): `curveFaults`' runs-off test,
+ * its ONE home. `curveFaults` reports the FIRST; the panels' refusal compares them ALL, so an edit that runs off a NEW edge
+ * is refused while one that stays on the stored curve's edges is not (code review R14, the user's ruling 2026-11-24).
+ */
+export function runsOffEdges(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id'>): { dim: Dimension; side: CutFrom }[] {
+  const [u, v] = uvDims(c.through);
+  const U = board[u];
+  const V = board[v];
+  const segs = localSegments(board, c);
+  const pts = segs.flatMap((s) => (s.kind === 'arc' ? [s.a, s.b, ...arcExtremes(s)] : [s.a, s.b]));
+  const passes: [boolean, { dim: Dimension; side: CutFrom }][] = [
+    [pts.some((p) => p[0] < -CURVE_EPS), { dim: u, side: 'min' }],
+    [pts.some((p) => p[0] > U + CURVE_EPS), { dim: u, side: 'max' }],
+    [pts.some((p) => p[1] < -CURVE_EPS), { dim: v, side: 'min' }],
+    [pts.some((p) => p[1] > V + CURVE_EPS), { dim: v, side: 'max' }],
+  ];
+  return passes.filter(([hit]) => hit).map(([, e]) => e);
+}
+
+/**
  * THE fault decider (spec §2.5), exact against the true arcs:
  * - `runs-off`: a point of the outline outside the face rectangle (on it is allowed); the edge is the first side passed,
  *   in the order u min, u max, v min, v max (P4);
@@ -661,15 +681,8 @@ export function curveFaults(board: Pick<Board, Dimension>, c: Omit<CurveCut, 'id
   const V = board[v];
   const segs = localSegments(board, c);
   const out: CurveFault[] = [];
-  const pts = segs.flatMap((s) => (s.kind === 'arc' ? [s.a, s.b, ...arcExtremes(s)] : [s.a, s.b]));
-  const passes: [boolean, { dim: Dimension; side: CutFrom }][] = [
-    [pts.some((p) => p[0] < -CURVE_EPS), { dim: u, side: 'min' }],
-    [pts.some((p) => p[0] > U + CURVE_EPS), { dim: u, side: 'max' }],
-    [pts.some((p) => p[1] < -CURVE_EPS), { dim: v, side: 'min' }],
-    [pts.some((p) => p[1] > V + CURVE_EPS), { dim: v, side: 'max' }],
-  ];
-  const first = passes.find(([hit]) => hit);
-  if (first) out.push({ kind: 'runs-off', edge: first[1] });
+  const first = runsOffEdges(board, c)[0];
+  if (first) out.push({ kind: 'runs-off', edge: first });
   // The boundary loop, parametrised from (0, 0) anticlockwise: the four sides as segments.
   const loop: [P2, P2][] = [[[0, 0], [U, 0]], [[U, 0], [U, V]], [[U, V], [0, V]], [[0, V], [0, 0]]];
   const samples: P2[] = [];
