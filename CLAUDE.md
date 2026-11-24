@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `e303f2da` (merge of `corners-r11`), bundle `index-BTnGpKAB.js`, CSS `index-QzqspeGu.css`, SCHEMA 44** (code review R11, corner joints, fu 882, deployed 2026-11-24; detail: `docs/rounds.md`).
+- **Production: `dd505e36` (merge of `grain-r12`), bundle `index-Cp-Nz6aZ.js`, CSS `index-QzqspeGu.css`, SCHEMA 44** (code review R12, grain through the numbers, fu 883, deployed 2026-11-24; detail: `docs/rounds.md`).
 - **Rollback:** to any build back to `366547dd` is free (no schema change; what each brings back: `docs/rounds.md`) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-24):** R12 (`docs/code-review-2026-11-22.md` §5); owed: fu 882 B-1 (ask first) and the `dovetailLipsFacing` copy review; fu 879's sliver rest and one-level cycles (ask first), the hangs clauses' copy review; fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-24):** R13 (`docs/code-review-2026-11-22.md` §5); owed: fu 882 B-1 (ask first) and the `dovetailLipsFacing` copy review; fu 879's sliver rest and one-level cycles (ask first), the hangs clauses' copy review; fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
