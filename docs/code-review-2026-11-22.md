@@ -48,6 +48,18 @@ one file per pid; diff kinds and parts separately from message text, and record 
 **For R8b (the rest of R8):** ALL DONE (part 2, 2026-11-24: fixtures pinned, cycle through (b) recorded). N1-d DONE (part 1, fu 879: the guard is "not held only through me", one level; a ring of three is a
 known limit), adversarial fixtures for (b), (d) and the leaning rests
 (`leanContacts.ts` not yet read), real pieces (the stool, the hall table).
+**From R9–R10 (for R11 on):** a big row went fastest as THREE parallel readers (general-purpose subagents), each with a narrow
+file scope, told to read every line, PROVE each finding with a throwaway probe (`src/…/r<row>probe<X>.test.ts`, deleted after) and
+never to use `git stash` or `git checkout`; every finding was re-run by Claude with a failing test before any fix. Independent
+oracles found what reading did not: a ray-cast hidden-line oracle (R9, clean) and a sampled-true-volume fuzz of the fault deciders
+(R10, ~30,000 cases; it found the rect-tenon zone slip in `slotMeets`). Not yet fuzzed: bands, heads, curves, profiles, DOVETAILS and
+BOX JOINTS — R11's deciders. Two pitfalls: (1) readers' probe files sit in the shared tree, so stage EXPLICIT paths while one runs —
+a `git add -A` committed one (rebuilt out of the unmerged branch); (2) never `git stash` here: `stash@{0}` is an old WIP on
+`section-cut`, and a `stash pop` after a stash that saved nothing applies IT (it conflicted in `section.ts`; restored with
+`git checkout HEAD -- <file>`). The build DOES typecheck tests, but helpers typed `over: object` hide wrong fields (10 test files;
+an R15 lead, fu 880). A browser check reuses `window.__r9import(name)` (defined in-page each session: it answers Import's file
+input with a file fetched from `/tmp/code-review-r8/`); a React `<select>` is set through the prototype's `value` setter plus a
+`change` event.
 
 **For a session picking this up:** work one row of section 5 per session, in order. Section 6 holds
 the decisions the plan depends on; the owner delegated them to Claude's judgement on 2026-11-22, so
