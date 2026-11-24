@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { isTextEntry } from '../textEntry';
 import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
 import { LABEL_STOCKS, cellBox, defaultStock, labelsOf, pagesOf, stockCells, type LabelStock, type PartLabel } from '../document/labels';
@@ -25,7 +26,8 @@ export function LabelsSheet({ onClose }: { onClose: () => void }) {
 
   useEffect(() => { sheet.current?.focus(); }, []);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    // Escape in a field is the field's own (it abandons the draft); it does not also close the sheet (R13, P7's twin).
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !isTextEntry(e.target as HTMLElement)) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);

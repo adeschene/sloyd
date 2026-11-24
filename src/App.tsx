@@ -37,7 +37,7 @@ import type { LlmSettings } from './storage/types';
 import type { DuplicateFailure } from './panels/ProjectMenu';
 import { canBeginLength } from './units/length';
 import { tapeAxisFromKey, tapeLineFor, createDocument, DocumentError, flatDocument } from './document/document';
-import { blurBeforeCanvasPress, isTextEntry } from './textEntry';
+import { blurBeforeCanvasPress, keepsKey } from './textEntry';
 import type { SloydDocument } from './document/document';
 import { MATERIALS, isSheetGood, type CustomMaterial, type MaterialKind } from './document/types';
 import { worldParts } from './document/tree';
@@ -691,7 +691,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Never steal keys from a field the user is typing in.
-      if (isTextEntry(e.target as HTMLElement)) return;
+      if (keepsKey(e.target as HTMLElement, e)) return;
 
       // The cut list or a dialog covers the app, so board shortcuts must not
       // fire behind it — Delete/Backspace especially, which would silently

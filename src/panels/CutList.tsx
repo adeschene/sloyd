@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { isTextEntry } from '../textEntry';
 import { useStore } from '../store/store';
 import { buildCutList, flatDocument } from '../document/document';
 import { isMetric } from '../units/length';
@@ -89,7 +90,8 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !suspended) onClose();
+      // Escape in a field is the field's own (it abandons the draft); it does not also close the sheet (R13, P7).
+      if (e.key === 'Escape' && !suspended && !isTextEntry(e.target as HTMLElement)) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

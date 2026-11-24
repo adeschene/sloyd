@@ -34,7 +34,7 @@ import { watchClickPairs } from './pointer';
 import { orthoDistance, orthoZoom, perspectiveDistance, subsetBounds, viewDirection } from './framing';
 import type { StandardView } from './framing';
 import type { Vec3 } from '../document/frames';
-import { isTextEntry } from '../textEntry';
+import { keepsKey } from '../textEntry';
 import type { SavedViewCamera } from '../document/types';
 import { orthoHeight, orthoZoomFor, pendingPoseReady } from './viewCamera';
 
@@ -148,7 +148,7 @@ function CameraKeys({ suspended, viewRef, pendingPose, cameraRef }: {
     if (suspended) return;
     const onKey = (e: KeyboardEvent) => {
       // Never steal keys from a field the user is typing in (App's own test, fu 9).
-      if (isTextEntry(e.target as HTMLElement)) return;
+      if (keepsKey(e.target as HTMLElement, e)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       let subset: readonly Board[];
