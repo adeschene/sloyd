@@ -559,7 +559,8 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
     act(() => useStore.getState().setSection({ axis: 'front', at: 5, flip: false }));
     const { container } = render(<PlansSheet onClose={() => {}} />);
     // The piece's scale, read off the paper: its front overall dimension spans the 30" length.
-    const overall = views(pieceFigure(container))[1]!.querySelector('.plan-dim > line')!;
+    // (Placed dimensions draw first since code review R9, so the overall is the first `.plan-dim` outside a placed one.)
+    const overall = [...views(pieceFigure(container))[1]!.querySelectorAll('.plan-dim')].find((g) => !g.closest('.plan-dim-placed'))!.querySelector('line')!;
     const pieceScale = (Number(overall.getAttribute('x2')) - Number(overall.getAttribute('x1'))) / 30;
     const svg = container.querySelector('[aria-label^="Section A–A"]')!;
     const sectionWidth = Number(svg.getAttribute('viewBox')!.split(' ')[2]);

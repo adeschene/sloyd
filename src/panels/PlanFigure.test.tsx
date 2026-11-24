@@ -1,7 +1,7 @@
 import { IMPERIAL } from '../units/length';
 import { render, screen } from '@testing-library/react';
 import { createBoard, createDocument, defaultShelfPinRow } from '../document/document';
-import type { HoleRow } from '../document/types';
+import type { HoleRow, PlacedDimension } from '../document/types';
 import { chooseFace, slopeOf } from '../document/lean';
 import { PlanTrio, ExplodedFigure, pathOf, SectionBlock, trioScale } from './PlanFigure';
 
@@ -217,5 +217,37 @@ describe('section views (fu 256)', () => {
     render(<SectionBlock parts={parts} section={{ axis: 'front', at: 5, flip: false }} units={IMPERIAL} scale={scale} exploded={false} />);
     // 30" wide plus a 16-unit margin each side.
     expect(screen.getByRole('img').getAttribute('viewBox')).toBe(`0 0 ${30 * scale + 32} ${0.75 * scale + 32}`);
+  });
+});
+
+describe('PlanTrio: a placed extension line never strikes through a label (code review R9, the user\'s ruling 2026-11-24)', () => {
+  // A 48" top on a leg; `a` spans the top's first half (an anchor at its middle, where the front overall's label is centred)
+  // and `b` is a 1" span inside it, packed in the row beyond `a`'s. Each extension line must be drawn BEFORE every label it
+  // passes, so the label's halo masks it.
+  const top = createBoard({ id: 't', name: 'Top', length: 48, width: 20, thickness: 1, posture: 'flat', rotation: 0, position: [0, 30, 0] });
+  const leg = createBoard({ id: 'l', name: 'Leg', length: 30, width: 2, thickness: 2, posture: 'upright', rotation: 0, position: [0, 0, 0] });
+  const F = { length: 0, width: 0, thickness: 0 };
+  const placed: PlacedDimension[] = [
+    { id: 'a', axis: 'x', a: { part: 't', frac: F }, b: { part: 't', frac: { ...F, length: 0.5 } } },
+    { id: 'b', axis: 'x', a: { at: [12, 30, 0] }, b: { at: [13, 30, 0] } },
+  ];
+  it('every label an extension line crosses comes after that line in the markup', () => {
+    const { container } = render(<PlanTrio parts={[top, leg]} units={IMPERIAL} label="T" placed={placed} />);
+    const front = container.querySelectorAll('svg.plans-figure')[0]!;
+    const all = [...front.querySelectorAll('*')];
+    const exts = [...front.querySelectorAll('.plan-dim-placed > line.plan-ext')];
+    const labels = [...front.querySelectorAll('text.plan-dim-label')];
+    // The fixture says what it claims: an extension line passes through the overall's label and through `a`'s.
+    const through = (l: Element, t: Element) => {
+      const x = Number(l.getAttribute('x1'));
+      const [y1, y2] = [Number(l.getAttribute('y1')), Number(l.getAttribute('y2'))].sort((p, q) => p - q);
+      const tx = Number(t.getAttribute('x'));
+      const ty = Number(t.getAttribute('y'));
+      const half = (t.textContent!.length * 12) / 2;
+      return Math.abs(x - tx) <= half && ty > y1! && ty - 14 < y2!;
+    };
+    const crossings = exts.flatMap((l) => labels.filter((t) => through(l, t)).map((t) => [l, t] as const));
+    expect(crossings.map(([, t]) => t.textContent)).toEqual(expect.arrayContaining(['48"', '24"']));
+    for (const [l, t] of crossings) expect(all.indexOf(t), `${t.textContent} after its crossing line`).toBeGreaterThan(all.indexOf(l));
   });
 });
