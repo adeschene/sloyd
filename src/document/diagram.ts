@@ -541,6 +541,12 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   // A tenoned part with no side view opens the thickness view (the band precedent), so it always shows its shoulder —
   // after every feature has opened its views and before the holes and curves are drawn into them.
   if (tenons.length > 0 && ![...views.values()].some((v) => v.face !== 'length')) ensure('thickness', 'min');
+  // A banded part's marks ride on every thickness view, so one is opened when there is none (edge banding 2, Q1) — here, with
+  // the tenon's, so the holes and curves below are drawn into it like any other view (code review R9: opened after them, it
+  // carried the band marks but not a hole's depth box or note). Nothing between here and the band marks opens a view, so the
+  // view order is as before.
+  const banded = bandTypes.length > 0 && stored.bands.length > 0 && bandLine(stored, bandTypes, units) !== null;
+  if (banded && ![...views.values()].some((v) => v.face === 'thickness')) ensure('thickness', 'min');
   for (const r of board.holes) for (const h of holeInstances(board, r)) {
     const entry = views.get(`${r.face}|${r.from}`);
     const exit = h.through ? views.get(`${r.face}|${r.from === 'min' ? 'max' : 'min'}`) : undefined;
@@ -692,10 +698,9 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
     for (const e of curveEntries) if (e.ids.some((id) => drawn.has(id))) view.curveNotes.push({ key: e.ids[0]!, text: e.text });
   }
 
-  // A banded part's marks (edge banding 2, Q1): every thickness view carries them, a thickness view opened when there is
-  // none. The part is drawn at its FINISHED size, so the marks are the finished outline's side stretches (model points,
+  // A banded part's marks (edge banding 2, Q1): every thickness view carries them (one was opened above when there was
+  // none). The part is drawn at its FINISHED size, so the marks are the finished outline's side stretches (model points,
   // judged on the STORED part as banding.ts does). A faulted band is not marked; it still shows in the band line.
-  const banded = bandTypes.length > 0 && stored.bands.length > 0 && bandLine(stored, bandTypes, units) !== null;
   if (banded) {
     const faults = bandFaults(stored, bandTypes);
     const outline = faceOutline(stored);
@@ -714,7 +719,6 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
       }
       marks.push({ side: b.side, points });
     }
-    if (![...views.values()].some((v) => v.face === 'thickness')) ensure('thickness', 'min');
     if (marks.length > 0) {
       for (const v of views.values()) if (v.face === 'thickness') v.bands = marks.map((m) => ({ side: m.side, points: m.points.map((p) => [p[0], p[1]] as [number, number]) }));
     }

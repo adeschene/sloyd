@@ -48,12 +48,21 @@ describe('part diagrams of banded parts (edge banding 2, Q1)', () => {
   });
 
   it('a part with a hole elsewhere still gets a thickness view', () => {
-    const p = top([{ side: W0!, type: 'm' }], { holes: [{ id: 'h', face: 'width', from: 'min', diameter: 0.25, depth: 0.25, count: 1, pitch: 0, along: 'length', alongFrom: 'min', alongOffset: 5, acrossFrom: 'min', acrossOffset: 0.375 }] });
+    // A real HoleRow (station / inset; code review R9: the fixture once used fields HoleRow does not have, so its hole had no place).
+    const p = top([{ side: W0!, type: 'm' }], { holes: [{ id: 'h', face: 'width', from: 'min', diameter: 0.25, depth: 0.5, count: 1, pitch: 0, along: 'length', alongFrom: 'min', station: 5, acrossFrom: 'min', inset: 0.375 }] });
     const views = buildDiagrams(p, IMPERIAL, types);
     expect(views.some((v) => v.face === 'width')).toBe(true);
     const t = views.find((v) => v.key === 'thickness|min')!;
     expect(t.bands).toHaveLength(1);
     expect(t.bandNotes).toBeDefined();
+    // The thickness view the band opened draws the hole as any thickness view does (code review R9): its depth box and its
+    // note, the same as when a dado had opened that view.
+    const dado = { id: 'c', face: 'thickness' as const, from: 'min' as const, across: 'width' as const, offset: 30, width: 0.5, depth: 0.25, stopMin: 0, stopMax: 0 };
+    const opened = buildDiagrams({ ...p, cuts: [dado] }, IMPERIAL, types).find((v) => v.key === 'thickness|min')!;
+    expect(opened.holeSides.length).toBeGreaterThan(0);
+    expect(t.holeSides).toEqual(opened.holeSides);
+    expect(t.holeNotes).toEqual(opened.holeNotes);
+    expect(t.holeNotes[0]!.text).toContain('5" from the length min end');
     expect(views.filter((v) => v.face !== 'thickness').every((v) => v.bands === undefined && v.bandNotes === undefined)).toBe(true);
   });
 
