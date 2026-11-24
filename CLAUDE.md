@@ -437,7 +437,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     `Board.tenons?` (at most one per end; a typed tenon never changes `length`). **A tenon-free part has NO `tenons` key — never `[]`, never
     `undefined` — and is byte for byte as before.** **`tenonFaults` is the ONE fault decider** (CONSERVATIVE): an add refuses any
     fault, an edit only an ADDED one, a later one is KEPT and noted; **a faulted tenon builds nothing** (`builtTenons`). A tenoned end is square or carries ONE end miter, the tip. **The joint**
-    is `tenonJoints.ts` `seatedIn` (every condition: `docs/invariants.md`; a HEADED or cam-pair bore seats nothing). **Support is never granted by proximity.** A stretcher is held by inv 39 (d) (inv 60).
+    is `tenonJoints.ts` `seatedIn` (every condition: `docs/invariants.md`; a HEADED, cam-pair or FAULTED bore seats nothing). **Support is never granted by proximity.** A stretcher is held by inv 39 (d) (inv 60).
 
 59. **A lean may be SQUARE-SET (`square: true`): `leanMap` is `m = T`, never twisted**. A first
     lean is square-set; a Set change on a holed part is refused when τ ≠ 0. **A two-slope square-set leg's level ends are COMPOUND

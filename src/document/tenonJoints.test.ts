@@ -8,6 +8,7 @@ import { boardExtents } from './geometry';
 import { leanMap, leans } from './lean';
 import { fromWorld, toWorld } from './snapPoints';
 import { holeInstances } from './holes';
+import { holeFaults } from './holeFaults';
 import { builtTenons, shoulderAt, tenonFaults } from './roundTenons';
 import { boreAlongAxis, isSocketOf, partAxis, socketPlan } from './legSockets';
 import { worldBodyFaces } from './leanContacts';
@@ -365,6 +366,16 @@ describe('an unleaned rung', () => {
     expect(onAxis(w, shoulderAt(w, w.tenons![1]!))[0]).toBeCloseTo(10 - GAP, 12);
     expect(tenonJoints(doc)).toEqual([{ a: 2, b: 0, tenon: 't0', row: 'sa' }, { a: 2, b: 1, tenon: 't1', row: 'sb' }]);
     expect(checkDesign(doc, NO_LIMITS)).toEqual([]);
+  });
+
+  it('a FAULTED socket seats nothing (code review R10, the user\'s ruling 2026-11-24: as a faulted mortise holds nothing)', () => {
+    // A cross bore through Post A that meets its socket: a fault the socket KEEPS (inv 50) after a later edit.
+    const cross: HoleRow = { id: 'x', face: 'thickness', from: 'min', diameter: 0.25, depth: 'through', along: 'length', alongFrom: 'min', station: 8.375, count: 1, pitch: 0, acrossFrom: 'min', inset: 1.2 };
+    const [a, b] = posts();
+    const r = rung('Rung', -0.5, 10.5, 8, [tenonOf('t0', 'min'), tenonOf('t1', 'max')]);
+    const doc = flatOf({ ...a!, holes: [...a!.holes, cross] }, b!, r);
+    expect(holeFaults(doc.boards[0]!, doc.boards[0]!.holes[0]!).map((f) => f.kind)).toContain('meets-hole');
+    expect(tenonJoints(doc)).toEqual([{ a: 2, b: 1, tenon: 't1', row: 'sb' }]);
   });
 
   it('without its sockets the same rung overlaps both posts (the tenons are real wood)', () => {

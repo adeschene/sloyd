@@ -1,4 +1,5 @@
 import type { Board, FlatDocument, HoleRow, RoundTenon } from './types';
+import { holeFaults } from './holeFaults';
 import type { V3 } from './angleCuts';
 import { depthAt } from './angleCuts';
 import { clipConvex, type BodyFace } from './bodies';
@@ -86,7 +87,10 @@ export function tipFarthest(b: Board, t: RoundTenon): number {
  *    point (`tipFarthest`: the centre advanced by r·tan φ on a mitered tip, by r·hypot(k, rise) of depth on a compound
  *    one), never the centre alone. A through bore takes
  *    any tenon. A blind bore that opens AWAY from the tenon never passes 5 and 6 together (its bottom is the bore's near
- *    end: entering by more than TOUCH puts the tip that far past it), so no separate direction test is needed.
+ *    end: entering by more than TOUCH puts the tip that far past it), so no separate direction test is needed;
+ * 7. the bore is FAULT-FREE (`holeFaults`, code review R10, the user's ruling 2026-11-24): a socket whose fault was kept after a
+ *    later edit (inv 50) holds nothing, as a faulted mortise holds nothing (`seatedInMortise`). Asked LAST, so it runs only
+ *    for a bore every geometric condition already seats.
  */
 export function seatedIn(a: Board, t: RoundTenon, b: Board, row: HoleRow): boolean {
   if (a === b || a.id === b.id || row.count !== 1 || row.head !== undefined) return false; // a headed bore is not a tenon's seat
@@ -100,7 +104,8 @@ export function seatedIn(a: Board, t: RoundTenon, b: Board, row: HoleRow): boole
   const tip = along(onAxis(a, tipFarthest(a, t)));
   const [mouth, far] = boreEnds(b, row).map(along) as [number, number];
   if (Math.min(tip, Math.max(mouth, far)) - Math.max(0, Math.min(mouth, far)) <= TOUCH) return false;
-  return row.depth === 'through' || tip <= far + TOUCH;
+  if (row.depth !== 'through' && tip > far + TOUCH) return false;
+  return holeFaults(b, row).length === 0;
 }
 
 /**

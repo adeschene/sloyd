@@ -1,3 +1,4 @@
+import { holeFaults } from './holeFaults';
 import { describe, expect, it } from 'vitest';
 import type { AngleCut, Board, HoleRow, Mortise, Shape, SloydDocument, StoredBoard } from './types';
 import { mortiseFrame } from './mortises';
@@ -993,15 +994,17 @@ describe('one bore core (stretchers spec §3.4)', () => {
     const D = right[0] - left[0];
     const L = Math.floor(D * 16) / 16;
     const x0 = (left[0] + right[0]) / 2 - L / 2;
-    const tenon = { id: 't-max', end: 'max' as const, diameter: 5 / 8, length: 1.25 };
+    const tenon = { id: 't-max', end: 'max' as const, diameter: 3 / 8, length: 1.25 };
     const rung = createBoard({ name: 'Rung', posture: 'flat', length: L, width: 1, thickness: 1, position: [x0, 5.5, line.p[2] - 0.5],
-      tenons: [{ id: 't-min', end: 'min', diameter: 5 / 8, length: 1.25 }, tenon] });
+      tenons: [{ id: 't-min', end: 'min', diameter: 3 / 8, length: 1.25 }, tenon] });
     expect(builtTenons(rung)).toHaveLength(2);
     expect(len(cross(sub(partAxis(rung).p, line.p), line.u))).toBeLessThanOrEqual(1e-9);
     const tip: V3 = [x0 + L, 6, line.p[2]];
-    const r = rungSocketRow(leg, line, [-1, 0, 0], 5 / 8, tip, TENON_STEP.imperial);
+    const r = rungSocketRow(leg, line, [-1, 0, 0], 3 / 8, tip, TENON_STEP.imperial);
     if (typeof r === 'string') throw new Error(r);
     const row: HoleRow = { ...r, id: 'h1' };
+    // A SOUND socket (a 5/8" bore here breaks out of the leg's face: since code review R10 a faulted socket seats nothing).
+    expect(holeFaults(leg, row)).toEqual([]);
     expect(boreAlongAxis(leg, row, line)).toBe(true);
     expect(seatedIn(rung, tenon, leg, row)).toBe(true);
     // The depth runs along the bit from the mouth to the tip, rounded UP to the step.
