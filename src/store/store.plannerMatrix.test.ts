@@ -10,7 +10,7 @@ import { apronTable, linkedApronTable, bookcase, dovetailedDrawer } from '../doc
 import { boxJointPlan } from '../document/boxJoints';
 import { dovetailPlan } from '../document/dovetails';
 import type { ApronOptions } from '../document/aprons';
-import type { Board, SloydDocument } from '../document/types';
+import type { Board, Instance, SloydDocument } from '../document/types';
 
 /**
  * Code review R5b: the never-throws matrix over the planners R5a did not cover — box joints, dovetails, the cam joint,
@@ -52,8 +52,17 @@ function linked(doc: SloydDocument, pairs: [string, string][], mirror: boolean):
 
 type Arr = (d: SloydDocument) => SloydDocument;
 const shift = (b: Board, o: number[]): Board => ({ ...b, position: [b.position[0] + o[0]!, b.position[1] + o[1]!, b.position[2] + o[2]!] });
-const wrap = (second: object | null): Arr => (d) => load({ ...d, boards: [], definitions: [...d.definitions, { id: 'dd', boards: d.boards, instances: [], hardware: [] }],
-  instances: [...d.instances, { id: 'i', name: 'A', definition: 'dd', position: [0, 0, 0], rotation: 0 }, ...(second ? [{ id: 'j', name: 'B', definition: 'dd', position: [90, 0, 40], rotation: 0, ...second }] : [])] });
+/** The design moved into a definition placed once (`i`), and a second time (`j`) with `second`'s fields. Code review R15 (blind
+ *  spot 7): `second` was typed `object` and the loader drops a bad field silently, so a misspelt `mirrored` would have run
+ *  "copy mirrored" as "placed" with every assertion green; it is typed now, and the premise is asserted after the load. */
+const wrap = (second: Partial<Instance> | null): Arr => (d) => {
+  const out = load({ ...d, boards: [], definitions: [...d.definitions, { id: 'dd', boards: d.boards, instances: [], hardware: [] }],
+    instances: [...d.instances, { id: 'i', name: 'A', definition: 'dd', position: [0, 0, 0], rotation: 0 }, ...(second ? [{ id: 'j', name: 'B', definition: 'dd', position: [90, 0, 40], rotation: 0, ...second }] : [])] });
+  const j = out.instances.find((x) => x.id === 'j');
+  expect(j === undefined).toBe(second === null);
+  for (const [k, v] of Object.entries(second ?? {})) expect((j as unknown as Record<string, unknown>)[k], `instance j.${k}`).toEqual(v);
+  return out;
+};
 const ARR: [string, Arr][] = [
   ['plain', (d) => d],
   ['reversed', (d) => ({ ...d, boards: [...d.boards].reverse() })],
