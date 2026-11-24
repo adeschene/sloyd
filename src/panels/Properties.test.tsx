@@ -637,8 +637,12 @@ describe('cuts', () => {
     expect(cut.width).toBe(0.25);
   });
 
-  it('clears the whole-board error once a sibling edit resolves it, with no stale display', async () => {
-    const id = renderWithBoard();
+  // Ruling R7 applied to the cut rows (code review R13, P10 (g); the user's ruling 2026-11-24). These two tests once pinned the
+  // row-level error that a sibling edit or an undo cleared, with the refused field REMOUNTED from the stored cut (the typed
+  // text discarded). Now the refused field owns its sentence and keeps its text, as holes, tenons and angles do: only its own
+  // next commit, an external change of its value, or Escape clears it. MUTATE: key the fields on a refusal counter again —
+  // red (the text and the field's alert are gone).
+  const removeAll = async () => {
     await userEvent.click(screen.getByRole('button', { name: /add cut/i }));
     await userEvent.clear(screen.getByLabelText(/from the end/i));
     await userEvent.type(screen.getByLabelText(/from the end/i), '0');
@@ -649,40 +653,45 @@ describe('cuts', () => {
     await userEvent.clear(screen.getByLabelText('Depth'));
     await userEvent.type(screen.getByLabelText('Depth'), '3/4');
     await userEvent.tab();
+  };
+  it('a refused Depth keeps its text and its own error past a sibling edit; Escape reverts it; the same entry then commits', async () => {
+    const id = renderWithBoard();
+    await removeAll();
+    const depth = screen.getByLabelText('Depth') as HTMLInputElement;
+    expect(depth.value).toBe('3/4');
+    expect(depth).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText(/would remove the whole board/i)).toBeInTheDocument();
+    const before = worldParts(useStore.getState().doc).find((b) => b.id === id)!.cuts[0].depth;
+    expect(before).not.toBe(0.75);
 
-    // A sibling edit that narrows the cut back below full width.
+    // A sibling edit that narrows the cut: no sibling's success clears the Depth field's refusal (R7).
     await userEvent.clear(screen.getByLabelText(/cut width/i));
     await userEvent.type(screen.getByLabelText(/cut width/i), '1');
     await userEvent.tab();
-
-    expect(screen.queryByText(/would remove the whole board/i)).not.toBeInTheDocument();
-    // The rejected depth commit must never have landed, and the depth field
-    // must display that real stored value, not the rejected "3/4" text.
-    const stored = worldParts(useStore.getState().doc).find((b) => b.id === id)!.cuts[0].depth;
-    expect(stored).not.toBe(0.75);
-    expect((screen.getByLabelText('Depth') as HTMLInputElement).value)
-      .toBe(formatLength(stored, IMPERIAL));
-  });
-
-  it('clears the whole-board error after an undo restores a legal cut', async () => {
-    renderWithBoard();
-    await userEvent.click(screen.getByRole('button', { name: /add cut/i }));
-    await userEvent.clear(screen.getByLabelText(/from the end/i));
-    await userEvent.type(screen.getByLabelText(/from the end/i), '0');
-    await userEvent.tab();
-    await userEvent.clear(screen.getByLabelText(/cut width/i));
-    await userEvent.type(screen.getByLabelText(/cut width/i), '24');
-    await userEvent.tab();
-    await userEvent.clear(screen.getByLabelText('Depth'));
-    await userEvent.type(screen.getByLabelText('Depth'), '3/4');
-    await userEvent.tab();
+    expect(screen.getByLabelText('Depth')).toBe(depth);
+    expect(depth.value).toBe('3/4');
     expect(screen.getByText(/would remove the whole board/i)).toBeInTheDocument();
 
-    // Undoes the width=24 commit (the depth commit was refused, so it never
-    // reached the undo stack) — the cut's width no longer spans the board.
-    act(() => { useStore.getState().undo(); });
+    // Escape reverts to the stored depth and clears it.
+    await userEvent.click(depth);
+    await userEvent.keyboard('{Escape}');
+    expect(depth.value).toBe(formatLength(before, IMPERIAL));
+    expect(screen.queryByText(/would remove the whole board/i)).not.toBeInTheDocument();
 
+    // Now legal: the same entry is stored.
+    await userEvent.clear(depth);
+    await userEvent.type(depth, '3/4');
+    await userEvent.tab();
+    expect(worldParts(useStore.getState().doc).find((b) => b.id === id)!.cuts[0].depth).toBe(0.75);
+  });
+
+  it('an undo does not clear a refused field\'s own error; Escape does', async () => {
+    renderWithBoard();
+    await removeAll();
+    act(() => { useStore.getState().undo(); });
+    expect(screen.getByText(/would remove the whole board/i)).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText('Depth'));
+    await userEvent.keyboard('{Escape}');
     expect(screen.queryByText(/would remove the whole board/i)).not.toBeInTheDocument();
   });
 
@@ -722,16 +731,20 @@ describe('cuts', () => {
     expect(stored(id).stopMax).toBe(0);
   });
 
-  it('clears the leave-no-cut error after an undo resolves it', async () => {
+  it('a refused stop keeps its typed text and its own error past an undo; Escape clears it (R7)', async () => {
     renderWithBoard();
     await userEvent.click(screen.getByRole('button', { name: /add cut/i }));
     await typeInto(/stop short — near end/i, '3');
     await typeInto(/stop short — far end/i, '2.5');
-    expect(screen.getByText(/would leave no cut/i)).toBeInTheDocument();
-    // Undoes stopMin = 3 (the refused stopMax never reached the stack). With
-    // stopMin back at 0 nothing is wrong, so the error must not outlive it.
+    const far = screen.getByLabelText(/stop short — far end/i) as HTMLInputElement;
+    expect(far.value).toBe('2.5');
+    expect(far).toHaveAttribute('aria-invalid', 'true');
     act(() => { useStore.getState().undo(); });
+    expect(screen.getByText(/would leave no cut/i)).toBeInTheDocument();
+    await userEvent.click(far);
+    await userEvent.keyboard('{Escape}');
     expect(screen.queryByText(/would leave no cut/i)).not.toBeInTheDocument();
+    expect(far.value).toBe('0"');
   });
 
   it('resets both stops when Runs across changes', async () => {
