@@ -2489,7 +2489,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       strips, appended after the per-entry zones, the Lipped clause below) refuses on add or edit (`<part> has dovetails at that end
       — keep other features clear of the joint.`, `dovetailMoveClear`, widened from `… keep cuts and holes clear of the joint.` by joints
       on featured parts): `addCut`/`updateCut` (`dovetailCutRefusal`), `addHoleRows`/`updateHoleRow`, Add stretcher and
-      Bore leg sockets (`holeTouchesBox`). **A cut running straight THROUGH that end along the dovetail's run is exempt**
+      Bore leg sockets (`holeTouchesBox`). A part that ALSO carries a finger set (hand-cut) is judged against both kinds, dovetails
+      first: holes against every `jointZones` zone, cuts by `dovetailCutRefusal` then `fingerCutInZone` (code review R11, F2: the
+      store returned after the dovetail check). **A cut running straight THROUGH that end along the dovetail's run is exempt**
       (`cutRunsThrough`, the corner planner's ONE predicate: a drawer bottom's groove). Half-blind changes neither: the zone is
       `depth` back, whole section, so a pins part's zone includes its lap, and the through-groove exemption holds on a half-blind
       pins part too (a build ruling: a groove deeper than `tP − lap` would breach the lap unrefused). Cuts and holes keep these
@@ -2572,8 +2574,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         through `benchHeight`).
       - **Faults:** `depth` is judged on `depth + lip` (above). **`lip`** (after `lap`, before `depth`; kept and noted, builds
         nothing; `FAULT_REASONS.lip`): a lipped PINS entry whose part's other lipped pins entry (found by `(dim, end)`)
-        differs in `lip`, `lap` or `lipEdges`, OR whose span is ≤ 1e-9; and **the alien clause**: an entry carrying J lips faults when
-        any other entry on the part is not a pins entry on the SAME `dim` sharing its `lip`, `lap` and `lipEdges` (a tails, through,
+        differs in `lip`, `lap`, `lipEdges` or its `outside` face (code review R11, F3, the user's ruling 2026-11-24: a Z-shaped front's
+        corners lap OPPOSITE faces; `outside` absent reads `'min'`), OR whose span is ≤ 1e-9; and **the alien clause**: an entry carrying J lips faults when
+        any other entry on the part is not a pins entry on the SAME `dim` sharing its `lip`, `lap`, `lipEdges` and `outside` (a tails, through,
         half-blind or other-`dim` entry; only the J-lipped entry faults, the alien builds on its whole J). The planner never produces
         `lip`; hand-edited files reach it. So the order is `count`, `slope`, `lap`, `lip`, `depth`, `narrow` (since schema 35 `count`, `slope`,
         `lap`, `lip`, `plain`, `depth`, `narrow`: the Uneven clause).
@@ -2586,7 +2589,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         the whole run and thickness) AFTER the per-entry zones (index-by-entry callers, `dovetailCutRefusal` and `stretchPart`, are
         unaffected), and **a cut or hole meeting a J strip refuses with NO run-through exemption** (a groove along it would breach the
         lip). The J-strip ZONES come from the part's first STORED J-lipped pins entry, the J rabbets from the first BUILT one; the
-        `lip` fault makes them agree on every document that builds, and a faulted part refuses more, not less. Readers follow: the store's cut and hole refusals, joinery's pocket skip (`recipes.ts`, through `dovetailCutRefusal`),
+        `lip` fault makes them agree on every document that builds, and a faulted part refuses more, not less: the J strips take NO
+        slab unless every J-lipped entry shares one `lap` and `outside` (R11, F3; so no stored order, which a mirror re-sorts, picks a
+        face). A faulted part whose J-lipped entries disagree on `lip`, `lipEdges` or `dim` still takes the strips' REGIONS from the first
+        stored one (recorded, fu 882: order-dependent only on a faulted, hand-edited file). Readers follow: the store's cut and hole refusals, joinery's pocket skip (`recipes.ts`, through `dovetailCutRefusal`),
         `stretchPart`'s `dovetailsAcross`, and the drawing's callout tagging (`drawing.ts` `jointZones`: each J strip under the J-rabbet
         source's tag).
       - **The planner** (`cornerPlan.ts`; box joints implement none of these, so their plans are byte for byte as before): the
@@ -2619,7 +2625,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         `keep` keeps the stored pins entry's, `lipped` reads `lipEdges` (`'ends'` none, `'all'` both, `'ends-top'` P's face at world +Y
         through `endFacing`, never a branch on `rotation`, refusing with the top sentence (`dovetailTopNotUp`) when J is not world Y). **The planner reads an absent `lipEdges` as `'ends'`** (`ABSENT_LIP_EDGES`); the
         `'ends-top'` default lives in the store and the select (a build ruling). `agree` (`lipsAgree`, over each part's final
-        entries: the planned ones plus stored ones at ends outside the action) refuses the disagree sentence (`dovetailLipsDisagree`) when its lipped pins entries differ in `lip`, `lap` or `lipEdges`, then **mixing**: a part that
+        entries: the planned ones plus stored ones at ends outside the action) refuses the disagree sentence (`dovetailLipsDisagree`) when its lipped pins entries differ in `lip`, `lap` or `lipEdges`, then the facing sentence (`dovetailLipsFacing`, R11 F3) when they lap different faces (a planned end's face is `pinsOutside`, a kept entry's its stored `outside`), then **mixing**: a part that
         would carry J lips may carry ONLY lipped pins dovetails on that `dim` (the mixing sentence, `dovetailLipMixing`; the planner twin of the alien clause). A front lipped at one end and plain or half-blind at the other
         with no J lips is allowed. Auto's `H` is P's J extent less its stored J lips; the pins `narrow` trial of a J-moving part is
         judged at its planned J size. `addAt` writes `lip` after `lap` on both entries and `lipEdges` (Shape-local, flipped under
@@ -2740,7 +2746,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         zone. Words `CLEAR_WORDS` (`cornerText.ts`, re-exported).
       - **Zones and the show-face slab:** `dovetailJointZones(b)`, one `JointZone { region, slab, dim, end }` per `dovetailZones` region in
         order (a J strip takes the first `carriesJLips` entry's `dim`, `end` and slab). **The slab** exists only on a PINS entry with
-        `lap` (half-blind, lipped): `slabOn(T, lap, outside)` = `[T − lap, T]` for `outside: 'max'`, else `[0, lap]`, THE range;
+        `lap` (half-blind, lipped) strictly inside `T` (`lapInside`, the `lap` fault's ONE test: a FAULTED lap has no slab, the whole zone
+        judged, code review R11 F1): `slabOn(T, lap, outside)` = `[T − lap, T]` for `outside: 'max'`, else `[0, lap]`, THE range;
         `effectiveZone` removes it from the zone's thickness (null when nothing is left). Never on a tails part, a through entry or a box
         joint, and a band is never inside it. Each zone takes its own entry's slab (JF-SD6). On an uneven corner the zone stays whole J
         and the slab includes the plain margins (a feature in a margin outside the slab refuses, fu 657).
@@ -2748,7 +2755,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         move (`resizeEnd` keeps every feature's world place) and after its cut and hole tests, judges the four kinds against
         `cornerRegion` with the slab of the PLAN (the optional `JointKind.slab`: the pins side of a lapped corner, `{ lap, outside:
         pinsOutside(c, tails) }` read from `dovetailCornerStyle`; `dovetails.ts` `pinsOutside` is THE outside-face derivation the dovetail kind's `planCorner` stores);
-        step 4b's J strips likewise, with the slab, `dim` and `end` of the corner end whose `jLips` gave the move. The first not clear
+        step 4b's J strips likewise, with the slab, `dim` and `end` of the corner end whose `jLips` gave the move. **After every move
+        of a part (its run ends and the J move), and again on a Shape's own board after its replay, a hole row or mortise the move left
+        unstorable** (`storableRow`, `storableMortise`: a negative `station` or `inset`, which the loader DROPS) **refuses with
+        `holeInTheWay`** (code review R11, A-1: a hole in the wood a half-blind inset or a TOUCH overrun trimmed off was stored at a
+        negative station and vanished on the next load; `tenonGrow`'s and Level the ends' rule). A face slot is left to the kind's
+        trial-part check (`faceSlotJointRefusal`, fu 857), which words it as a slot. An angle cut or curve wholly in the trimmed wood is
+        kept (a curve with its `runs-off` fault, inv 53; an angle cut off the part with none: fu 882, recorded). The first not clear
         refuses with the kind's required `CornerCopy.featureInTheWay`: `dovetailFeatureInTheWay` (`<part> has <an angle cut | a curve |
         an edge profile | edge banding> where the dovetails go — move or remove it first.`). A turned front (90, 270) and a mirrored
         linked front take the slab on their real show face (pinned). **Order independence:** feature-then-joint and joint-then-feature give

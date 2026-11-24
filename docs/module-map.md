@@ -39,7 +39,9 @@ src/
 │   │                     loaderRules.test.ts (L8 and R4 (C): what the loader keeps, drops or refuses), treeEdit.noop.test.ts (R3)
 │   │                     The planners over links, copies and placements: miterPlanners.links.test.ts and slotOrder.test.ts (R5a);
 │   │                     store.plannerMatrix.test.ts (R5b, the never-throws matrix: every non-miter planner's store action over
-│   │                     fourteen fixtures placed nine ways) and store.apronTurned.test.ts (R5b, Fit the apron in either direction)
+│   │                     fourteen fixtures placed nine ways), store.apronTurned.test.ts (R5b, Fit the apron in either direction) and
+│   │                     store.cornerMatrix.test.ts (R11: box joints and dovetails, every variant, 11 fixtures × 11 arrangements, the live
+│   │                     no-`[]`/no-`undefined` key rule and "again gives the same wood")
 │   ├── names.ts          uniqueName / dedupeNames among siblings (inv 8); derivedName,
 │   │                     the derived-PROJECT name ("— refined 2", fu 237)
 │   ├── geometry.ts       axisFrame, the ONE turn table, and its crossings (inv 44);
@@ -215,7 +217,9 @@ src/
 │   │                     BUTT BISCUITS (inv 70, C10, BB-R23): JointKind.endRefusal?(b, d, end, name), optional — what END `end` of dimension `d` may not carry;
 │   │                     step 4 asks it per end on the original part (after featureOf, before removeAt and the move), step 4b for every J face moveJ moves
 │   │                     (as an end of the J dimension: lipped fronts). Dovetails and box joints pass biscuitText's faceSlotEndRefusal(joint); a kind without
-│   │                     it is planned exactly as before
+│   │                     it is planned exactly as before. Code review R11 (A-1): after every move of a part, and on a Shape's own board after its
+│   │                     replay, `storable` (holeRebase.ts' storableRow / storableMortise) refuses with holeInTheWay a row the move left with a
+│   │                     negative station or inset (the loader would drop it)
 │   ├── cornerText.ts     the corner planner's SHARED words (→ units: it produces strings), moved verbatim from boxJointText.ts: NO_CORNER,
 │   │                     cornerIgnored, cornerHeights, cornerTwoCorners, cornerContainers, cornerLinkedMate, cornerLengthLine,
 │   │                     cornerHeightLine (lipped fronts: the J move's note, `taller`/`shorter` when the joint line is upright, else
