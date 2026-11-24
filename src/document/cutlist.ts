@@ -18,7 +18,7 @@ import { findTenons } from './tenons';
 import type { Tenon } from './tenons';
 import { buildDiagrams, stripDiagrams } from './diagram';
 import type { DiagramView } from './diagram';
-import { buildNesting } from './nesting';
+import { buildNesting, grainFootprint } from './nesting';
 import type { Nesting } from './nesting';
 import { ceilToTick, formatLength, formatSize, type Units } from '../units/length';
 import { nominalName } from '../units/nominal';
@@ -475,6 +475,15 @@ function faceSlotRowSignature(board: Board): string {
  * from one running along its length, so collapsing those would produce a row
  * you cannot cut as a batch.
  */
+/**
+ * A cut's nominal section name, taken from the footprint Buying uses (`grainFootprint`; decision D13, code review R12 N2), so
+ * the tag and Buying cannot disagree: the thickness × the extent ACROSS the grain (the width, or the LENGTH when the grain
+ * runs across). End grain has no such section (Buying refuses to price it): null.
+ */
+function sectionName(cut: Board, units: Units): string | null {
+  return cut.grain === 'thickness' ? null : nominalName(cut.thickness, grainFootprint(cut).h, units);
+}
+
 /** A board's GROUP: material and displayed thickness. The row key BEGINS with these, so a group can never hold a board its
  *  row does not (fu 54: two hand-written lists could drift into an empty group heading). */
 function groupFields(board: Board, units: Units): string[] {
@@ -605,14 +614,14 @@ export function buildCutList(doc: FlatDocument): CutList {
         // precision the sheet is printed to, the representative's word is the
         // more useful one at the bench. Follow-up 55.
         ...make(),
-        nominal: catalog.get(board.material)?.nominal ? nominalName(cut.thickness, cut.width, units) : null,
+        nominal: catalog.get(board.material)?.nominal ? sectionName(cut, units) : null,
         stockInches: 0,
         stock: '',
       };
       rows.set(key, row);
       group.rows.push(row);
     }
-    if (row.qty > 0 && row.nominal !== null && nominalName(cut.thickness, cut.width, units) !== row.nominal) row.nominal = null;
+    if (row.qty > 0 && row.nominal !== null && sectionName(cut, units) !== row.nominal) row.nominal = null;
     row.qty += 1;
     row.names.push(board.name);
     // A strip row draws no part (edge banding spec §4.2): its ids are strip ids, never board ids.

@@ -372,7 +372,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     sheet size and density come only from a `MaterialCatalog` (`catalogOf(doc)`) — no global registry. **A
     document carries exactly the custom materials its parts, shapes and band types use**
     (`pruneMaterials` on load and in `edit()`); every path that makes a project from another carries them.
-    Generate's schema stays byte-identical. Nominal names only on an EXACT section match (metric: the same whole mm); drawings keep
+    Generate's schema stays byte-identical. Nominal names only on an EXACT section match across the grain, off Buying's footprint (none for end grain; metric: the same whole mm); drawings keep
     actual dimensions.
 50. **`holes.ts` is the ONE place holes become geometry; `boardBodies` stays hole-free and
     convex. `holeFaults` is the ONE strict-rule decider.** An add is refused on any fault, an edit only
@@ -545,7 +545,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16028 tests (2 todo) across 483 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16033 tests (2 todo) across 484 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -554,7 +554,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–882). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–883). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

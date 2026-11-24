@@ -1058,7 +1058,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (keyed miters, schema 41, inv 69: a part's own kerfs, a definition's boards' and a shape's), so a key-only material is carried and
     bought.
     **Nominal names** (chunk 2) show only for a material whose catalog entry is `nominal` (pine; a custom solid with the
-    switch), only on an EXACT section match (in a METRIC project: both sides read the same whole mm, fu 354 — a 38 × 89 mm part is a
+    switch), only on an EXACT section match, the section being the thickness and the extent ACROSS the grain, read off the footprint Buying uses (`grainFootprint`: the width, or the LENGTH when the grain runs across; end grain, which Buying does not price, has none; code review R12, decision D13) (in a METRIC project: both sides read the same whole mm, fu 354 — a 38 × 89 mm part is a
     2×4; Buying and sheet nesting likewise fit a metric part when it READS no more than the stock at whole mm — `fitsStock`, one
     rounding with the fields (`mmTicks`); shelves stay exact, inv 23), and on a cut-list row only when EVERY board on it is that section; drawings
     keep actual dimensions. The switch never touches a stored material's prices.
