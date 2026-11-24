@@ -35,8 +35,8 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 - **Code review copy (2026-11-22/23), owed:** fu 874's note under a cut a shrink left past the part (`This cut no longer fits the
   board and removes nothing. It comes back if the board grows back to fit it.`), and fu 875's `biscuitAgainShared` (`<A> and <B> both
   meet the same biscuit slot in <part> — they overlap there. Move one of them, then biscuit again.`). Both deployed as written.
-  fu 879's two `hangs` clauses (`<parts>, under it, reach(es) the floor only through it`; `<parts>, on its broad face, is/are not held
-  without it.`).
+  fu 879's three `hangs` clauses (`<parts>, under it, reach(es) the floor only through it`; `<parts>, on its broad face, is/are not held
+  without it.`; R8b's `<parts>, joined to it, is/are not held without it.`).
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bump 265 (253 shipped as placed dimensions, schema 33, closed 2026-10-31); hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
 
@@ -11078,3 +11078,43 @@ the guard is the one D6 replaced for (c). Probe: `tmp/code-review-r8/d-mutual.pr
 **Status:** built on `support-r8`, not merged; browser check owed (one paid Add joinery on `tmp/code-review-r8/r8-mutual-lap.sloyd`: the dialog's "Already in the original" lines). Open: N1's sliver rest, N1-d (ask first), R8b.
 
 **Status:** R8a MERGED `648732bf` and DEPLOYED 2026-11-24 as `d3219460` (`index-Bcu0HK3g.js`); browser check 2/2 PASS (`docs/browser-verification-support-r8.md`). Open: N1's sliver rest, N1-d (ask first), R8b; the copy review of the two new hangs clauses.
+
+**R8b, part 1 — N1-d FIXED (the user asked for it, 2026-11-24, amending ruling T7g; branch `support-r8b`).** In `isHeld`'s OUTER test a
+joint partner that reaches the floor without the part no longer holds it when the partner is held ONLY THROUGH it: held with it
+but not without it, each by the inner one-level test; a partner on the floor (the walk's seed, lean-aware) always holds. A first
+version (the partner must be held without the part, D6's (c) guard as is) also blamed the peg seated in a hanging shelf — T7g's own
+pin (`tenonJoints.test.ts`), a load on a hanging part. The user's ruling (2026-11-24): keep the peg unblamed. So a partner that hangs
+WITH the part too still holds it (one fault, one report). Known limit, as D6: one level, so a ring of three or more parts joined to
+each other and to nothing that holds them is not caught. Sentence: a newly flagged part names each such partner,
+`<parts>, joined to it, is/are not held without it.`, leaving out one the lap clause already names (the dowelled panels read as
+R8a's mutual lap). Check (D6's): every `checkDesign` call in the suite recorded before (R8a's final tree) and after: 3,018 shared
+calls, NONE changed, messages byte-identical; 18 stored designs unchanged (two new: the R8b browser files). Tests:
+`dowelJoints.test.ts` "a joint holds only a part its partner holds WITHOUT it" (6, the dowelled cleat added later). Mutation: dropping the held-without term fails
+3; dropping the floor seed 43 (every rail between floor legs); dropping the hangs-anyway term 2 (the peg pins); guarding the inner
+test too 3; no guard at all 3. Browser files: `tmp/code-review-r8/r8b-dowelled-panels.sloyd`, `r8b-hung-post.sloyd`.
+**Still open in R8b:** adversarial fixtures for (b) and the leaning rests; `leanContacts.ts` not read; real pieces.
+**Status:** R8b part 1 (N1-d) built on `support-r8b`, not merged; browser check owed. Open: N1's sliver rest, the rest of R8b, copy review (index).
+
+**R8b, part 1 continued — THE CLEAT UNDER A TOP (found before merge; the user chose option 1, 2026-11-24).** An advisor read found
+the inner one-level test never counts a TOP contact, so a partner held only by its top face (a cleat screwed up under a table
+top) looks "not held". Probe (`tmp/code-review-r8/cleat.probe-ts.txt`), against `ceb1ba78` and now: a strip glued to the cleat's
+side passed before D6 and is FLAGGED on production (`d3219460`, D6's side-lap guard) — a sound design D6 newly flagged, missed
+because no suite fixture or stored design has the shape; a block dowelled up into the cleat was flagged by N1-d's first version.
+The owner's options were: fix both (chosen), roll back first, or leave production. **Built, narrowed from the remedy as offered
+(Claude's call, recorded):** the offered remedy (the inner test counts a top contact when the part above reaches the floor
+without both parts) broke the PINNED "a crate wedged under a held cap still does not hold the shelf under it" — a screwed cleat
+and a wedged crate are the same geometry. So the wider inner test is asked ONLY by the clauses D6 and N1-d guarded (`innerTop`:
+(c)'s side lap and (d)'s joint), never by the top-face clause's own inner test, which runs exactly as before. Also narrowed: the
+part above must be HELD without the partner (the inner test with no top contact), not only reach the floor, so a strip on a cleat
+under a HANGING shelf is still blamed (D6's lapped-block rule) — bounded, two levels at most. `groundedSet` takes a second
+skipped part (`skip2`); `groundedWithout(skip, also)` is memoised per pair. Check (D6's): 3,018 recorded `checkDesign` calls and
+18 stored designs — NONE changed, messages byte-identical. Tests: `designCheck.test.ts` (the glued strip; the top resting only on
+the strip lends it nothing; the hanging-shelf guard), `dowelJoints.test.ts` (the dowelled block). Mutation: side lap without
+`innerTop` fails 1, the joint without it 1, grounded-only (not held) 1, held-only (no two-part walk) 1 (after the pin was added:
+it survived first), `innerTop` on the top-face clause too 1 (the crate). `innerTop` on (d)'s hangs-anyway test (`heldWith(o, null)`)
+alone SURVIVED, so it was dropped there (Claude's call: the plain inner test can only exempt more, never flag more). **Known limit,
+recorded (the one-level family, with the three-part ring):** a strip butted to a post, a cleat glued to its face and a panel standing
+on the cleat, lapped onto the strip and butted to a second post, hold each other up and nothing is reported — the panel's rest on the
+cleat is unguarded in the inner test (as since D6), and the cleat's top contact now counts too. Probe:
+`tmp/code-review-r8/cycle.probe-ts.txt`. Suite 15851 + 2 todo across 476 files; build clean.
+**Status:** R8b part 1 (N1-d and the cleat under a top) built on `support-r8b`, not merged; browser check owed. Open: N1's sliver rest, the rest of R8b, copy review (index).

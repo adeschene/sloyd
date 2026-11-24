@@ -431,7 +431,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     or reaches it without this part AND meets (a), (b) or (c) one level down with this part removed) — a lap is symmetric, so
     it cannot tell which part carries which, and two panels lapped to each other hold neither (this closes fu 176's mutual lap).
     The INNER one-level test (`allowTop` false) keeps (a) and (c) unguarded, exactly as the top-face clause's inner test always
-    ran: that is what bounds the recursion (two strips under a hanging shelf blame only the shelf). (b), (d), the coverage
+    ran: that is what bounds the recursion (two strips under a hanging shelf blame only the shelf). **THE CLEAT UNDER A TOP (R8b,
+    the user's option 1, 2026-11-24):** the inner test never counted a TOP contact, so D6's side-lap guard flagged a strip glued
+    to the side of a cleat screwed up under a table top (the cleat is held only by its top face) — a sound design D6 newly flagged,
+    deployed in `d3219460` and caught in R8b by a fixture no suite or stored design had. Now, when D6's side lap or N1-d's joint
+    asks the inner test (`innerTop`), a top contact on the partner's broad face counts when the part above reaches the floor
+    without BOTH parts (`groundedWithout(i, without)`, the walk with two parts skipped) AND is held without the partner by the
+    inner test with no top contact — bounded, two levels at most. The top-face clause's OWN inner test (`innerTop` false) is
+    exactly as before, so a crate wedged under a held cap still holds no shelf under it (one level only, its pinned test): a
+    screwed cleat and a wedged crate are the same geometry, and only the clauses D6 and N1-d guarded take the wider test. (b), (d), the coverage
     threshold and both halves of the top-face clause are unchanged; D6 strengthens (a) and (c) and drops nothing, so the
     PROHIBITION stands as written. A part that fails with something under it or lapped to it SAYS so (`hangsMessage`:
     `<parts>, under it, reach(es) the floor only through it`; `<parts>, on its broad face, is/are not held without it.`); a part
@@ -455,7 +463,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **(d) JOINED (round tenons spec §5.2, inv 58): a seated tenon holds a part, only toward the floor.** A seated tenon (`tenonJoints`)
     joins its part and its socket's part (`partners`, either way round), and either is held by the other — but only when that
     partner reaches the floor WITHOUT the part being judged (`groundedWithout(i).has(o)`, the top-face clause's own guard; ruling
-    T7g), so two parts never hold each other up off the ground and a peg in a hanging shelf holds nothing. **A dowel joint (inv 66) is
+    T7g), so two parts never hold each other up off the ground and a peg in a hanging shelf holds nothing. **HELD WITHOUT ME THROUGH A
+    JOINT (code review R8b, N1-d, fu 879; ruling T7g amended by the user, 2026-11-24):** in the OUTER test a partner that reaches the
+    floor without the part still does not hold it when the partner is held ONLY THROUGH it — held WITH the part but not WITHOUT it,
+    each by the inner one-level test (`isHeld(o, …, without, allowTop = false)`), a partner on the floor (the walk's seed, lean-aware)
+    always holding. Why: a joint, like a lap (D6), has no direction, and `groundedWithout` alone let two panels dowelled face to face,
+    each only end-butted to a post, hold each other up with nothing reported. A partner that hangs WITH the part too is its own fault
+    and still holds it (one fault, one report: the peg seated in a hanging shelf is not blamed, as (a)'s load on a hanging part is
+    not; the user's ruling, 2026-11-24, keeps the peg unblamed). The inner test keeps (d) unguarded, which bounds the recursion; so,
+    as for D6, a ring of three or more parts joined to each other and to nothing that holds them is not caught (one level). A newly
+    flagged part's sentence names each such partner: `<names>, joined to it, is|are not held without it.`, after the lap's clause and
+    leaving out a partner the lap already names. The inner test it asks takes the cleat-under-a-top rule above (`innerTop`): a
+    block dowelled up into a cleat screwed under a held top is held. **A dowel joint (inv 66) is
     the second kind of `partners` entry**, pushed both ways as a tenon joint is, with exactly the same rule (only toward the floor, any
     part, no coverage threshold); **a mortise joint (inv 67: a rect tenon seated by `seatedInMortise`; one seated tenon is a joint)
     is the THIRD kind**, pushed both ways with the same rule; **a spline joint (inv 68: matched fault-free miter slots on two parts'

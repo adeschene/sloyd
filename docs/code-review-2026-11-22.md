@@ -18,6 +18,7 @@ repo was changed by this review except this file. Line numbers below are at `38c
 | R7 | DEPLOYED 2026-11-23 (`552ed1d2`) | L4 (limits for size, parts, holes, nesting; cuts and chords open), D3 built (limits and error screen), the curvedPart cache lead (fixed); G-a to G-d found and recorded | fu 878, `docs/browser-verification-geometry-r7.md` |
 | R7b | DEPLOYED 2026-11-23 (`ceb1ba78`) | G-a (a loop profile under a narrow neck double-counted wood) | fu 878 |
 | R8a | MERGED `648732bf`, DEPLOYED 2026-11-24 as `d3219460` (`index-Bcu0HK3g.js`); browser check 2/2 PASS | N1's mutual lap and misattribution (D6 built: held without me in (a) and (c)); D6's sliver hypothesis measured and rejected, so N1's sliver rest stays OPEN; N1-d found (clause (d) has the same mutual hole), recorded for the owner | fu 879 |
+| R8b (part 1) | built on `support-r8b`, not merged | N1-d FIXED (user, 2026-11-24, T7g amended): a joint partner held only THROUGH the part does not hold it; a partner that hangs anyway still does (the peg stays unblamed, user's ruling). THE CLEAT UNDER A TOP fixed (user's option 1): D6's side-lap guard flagged a strip glued to a cleat under a top, on production; the inner test now counts the cleat's top contact for (c)'s side lap and (d) only. No recorded check result changed | fu 879 |
 
 Every other finding is still a report. Findings fixed out of their row: none. Section 4.4's `CLAUDE.md` rollback-line item
 is closed (R1). Items this file names that have moved: `CLAUDE.md`'s inv 29 condensed text now points to the full text;
@@ -41,8 +42,8 @@ now and then; re-run it alone. Reviewers' findings stood every time they were re
 each call keyed by `__vitest_worker__`'s `filepath`, `current.name` and a per-test ordinal (random ids make document hashes useless),
 one file per pid; diff kinds and parts separately from message text, and record the FINAL tree too, not only the logic change. Kept in
 `tmp/code-review-r8/` (the diffs and a stored-design probe). `pkill -f <pattern>` inside a Bash call matches its own shell and kills it.
-**For R8b (the rest of R8):** N1-d (clause (d)'s mutual hole: two parts joined to each other, each grounded through its own edge
-contact, hold each other; touches ruling T7g, so ASK FIRST), adversarial fixtures for (b), (d) and the leaning rests
+**For R8b (the rest of R8):** N1-d DONE (part 1, fu 879: the guard is "not held only through me", one level; a ring of three is a
+known limit), adversarial fixtures for (b), (d) and the leaning rests
 (`leanContacts.ts` not yet read), real pieces (the stool, the hall table).
 
 **For a session picking this up:** work one row of section 5 per session, in order. Section 6 holds

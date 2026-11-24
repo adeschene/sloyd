@@ -393,6 +393,10 @@ new, invariants 2, 38, 39, 40, 41, 44, 45, 48, 50, 56 and 57 extended (`docs/inv
 - **Ruling T7g — clause (d) holds only toward the floor (§5.2's "held to each other").** A joint holds a part only when its partner
   reaches the floor WITHOUT that part (`groundedWithout(i)`, the top-face clause's own guard): §5.2 assumed an anchored partner, and
   two parts holding each other up with nothing grounded was a false clean. Cost: none found (every existing case passes).
+  **Amended 2026-11-24 by the user (code review R8b, N1-d, fu 879):** reaching the floor was not enough — two panels dowelled to
+  each other, each grounded only through its own edge contact, still held each other. In the outer test a partner held ONLY
+  THROUGH the part (held with it, not without it) no longer holds it; a partner that hangs anyway still does, so the peg in a
+  hanging shelf stays unblamed (the user's ruling). Full text: `docs/invariants.md` inv 39.
 - **Ruling T7h — "real bodies" means a BUILT tenon (§5.2: "a part with a tenon").** `realBodied` is `isAngled(b) ||
   builtTenons(b).length > 0`: a part whose tenons are all faulted builds none and checks exactly as its tenon-free twin. Cost: none.
 - **Ruling T8a — the panel's end words (§4).** `Top` / `Bottom` on an upright part, `Length min end` / `Length max end` otherwise; row

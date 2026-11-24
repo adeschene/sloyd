@@ -248,6 +248,27 @@ describe('hangs — held WITHOUT me (code review N1, decision D6)', () => {
   it('(a) the held-without-me test is one level deep: a five-high stack passes', () => {
     expect(hangs(docOf(...[0, 1, 2, 3, 4].map((k) => span(`L${k}`, [0, k, 0], [10, k + 1, 10]))))).toEqual([]);
   });
+  // R8b (the user's option 1, 2026-11-24): the inner test now counts a TOP contact when the part above reaches the floor
+  // without both parts, so a cleat screwed up under a table top holds what is fastened to it.
+  const table = () => [span('Leg 1', [0, 0, 0], [2, 29, 2]), span('Leg 2', [28, 0, 0], [30, 29, 2]), span('Leg 3', [0, 0, 18], [2, 29, 20]),
+    span('Leg 4', [28, 0, 18], [30, 29, 20]), span('Top', [0, 29, 0], [30, 30, 20])];
+  const cleat = () => span('Cleat', [10, 28.25, 5], [20, 29, 7]);
+  it('(c) a strip glued to the side of a cleat screwed under a table top is held', () => {
+    expect(hangs(docOf(...table(), cleat(), span('Strip', [10, 26, 7], [20, 28.75, 7.5])))).toEqual([]);
+  });
+  it('the part above must reach the floor WITHOUT both: a top resting only on the strip lends the strip nothing', () => {
+    // A strip butted to Post 1; a cleat glued to its face, butted to Post 2; a top resting on the strip's edge, over the cleat.
+    // The top is held (inner test) by resting on the strip — the part being judged — and reaches the floor only through it.
+    expect(who(docOf(span('Post 1', [0, 0, 0], [2, 30, 2]), span('Post 2', [18, 0, 0.75], [20, 30, 3]),
+      span('Strip', [2, 20, 0], [16, 26, 0.75]), span('Cleat', [8, 25.25, 0.75], [18, 26, 3]), span('Top', [3, 26, 0], [16, 27, 6]))))
+      .toEqual(['Strip']); // one fault, one report: the strip, held by nothing but what rests on it
+  });
+  it('the inner top contact counts only when the part above reaches the floor WITHOUT both: a strip on a cleat under a hanging shelf hangs', () => {
+    const post = span('Post', [0, 0, 0], [2, 30, 2]);
+    const shelf = span('Shelf', [2, 20, 0], [22, 20.75, 6]);
+    const c = span('Cleat', [10, 19.25, 1], [20, 20, 3]);
+    expect(who(docOf(post, shelf, c, span('Strip', [10, 17, 3], [20, 19.75, 3.5])))).toEqual(['Shelf', 'Cleat', 'Strip']);
+  });
 });
 
 describe('hangs — the three ways to be held', () => {
