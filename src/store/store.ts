@@ -35,7 +35,7 @@ import { copyCurve, sameCurve } from '../document/curves';
 import { copyProfile, sameProfile } from '../document/profiles';
 import { copyBand, sameBands, withBands, withBandTypes } from '../document/bandModel';
 import { canonicalHardware, copyHardwareUse, HARDWARE_COUNT_MAX, pruneHardwareLinks, sameHardware, withHardwareLink, withHardwareTypes, withHardwareUse } from '../document/hardwareModel';
-import { addedRectTenonFaults, copyRectTenon, hasRectTenons, rectTenonAt, rectTenonFaults, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
+import { addedRectTenonFaults, copyRectTenon, faultOfKey, hasRectTenons, rectTenonAt, rectTenonsOf, sameRectTenon, tenonOffset, tenonPlace, withRectTenons } from '../document/rectTenons';
 import { growForTenon } from '../document/tenonGrow';
 import { MORTISE_FIELDS, addedMortiseFaults, copyMortise, mortiseFaults, mortisesOf, sameMortise, withMortises } from '../document/mortises';
 import { copyMiterSlot, hasMiterSlots, miterSlotsOf, withMiterSlots } from '../document/miterSlots';
@@ -972,13 +972,14 @@ function jointClearRefusal(doc: SloydDocument, before: Board, after: Board): str
 
 /** A round tenon added or changed (`before` → `after`, world parts) that ADDS a fault to one of the part's rectangular tenons
  *  (apron tenons spec §6: the reverse of `rectTenonFaults`' `end` and `clear`, judged by that ONE decider): its sentence;
- *  else null. A fault the rectangular tenon already had is kept, not blamed on the round one. */
+ *  else null. A fault the rectangular tenon already had is kept, not blamed on the round one. Faults are compared BY HIT
+ *  (`addedRectTenonFaults`' keys: `clear|<what it meets>`), never by kind (code review S3): a tenon already faulted by one
+ *  feature must still refuse a new collision with another. */
 function rectTenonHit(before: Board, after: Board, meets: string = TENON_MEETS_RECT): string | null {
   for (const t of rectTenonsOf(after)) {
-    const was = rectTenonFaults(before, t);
-    const now = rectTenonFaults(after, t);
-    if (now.includes('end') && !was.includes('end')) return TENON_END_RECT;
-    if (now.includes('clear') && !was.includes('clear')) return meets;
+    const added = addedRectTenonFaults(before, after, t.end).map(faultOfKey);
+    if (added.includes('end')) return TENON_END_RECT;
+    if (added.includes('clear')) return meets;
   }
   return null;
 }
