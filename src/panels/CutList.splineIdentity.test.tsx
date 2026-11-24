@@ -39,5 +39,5 @@ it('identity: a slot-free sheet renders byte for byte as before (the one render 
   useStore.getState().replaceDocument(slotFree());
   const { container } = render(<CutList onClose={() => {}} />);
   expect(container.querySelector('.cutlist-buying')).not.toBeNull();
-  expect(sha(container.innerHTML)).toBe('8ab47bd7961f516535038f0a71e8e97fa3fa5d3876c6c223a351fd6b3ac493c5');
+  expect(sha(container.innerHTML)).toBe('6337dbcc73c23ba6b74e057ca73b19593eddde9df33d867602edd19aebc67346'); // R13 (P3): the kerf field's EditLock fieldset; the markup without it hashes to the old 8ab47bd7…
 });

@@ -6,6 +6,7 @@ import { PartDiagram } from './PartDiagram';
 import { DovetailBench } from './DovetailBench';
 import { SheetLayout } from './SheetLayout';
 import { DimensionField } from './DimensionField';
+import { EditLock } from './EditLock';
 import { hardwareTotals, hardwareUseText } from '../document/hardware';
 import { buildPurchase, defaultShop, glueStripPart, type ShopSettings } from '../document/purchase';
 import { SPLINES_HEADING } from '../document/splineText';
@@ -119,10 +120,13 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
             </label>
             {/* Fu 98: the project's saw kerf, read by the sheet and board packers. Max 1/2" — no saw cuts wider, and the
                 store refuses anything the loader would not keep (< 1"). */}
-            <div className="cutlist-kerf">
-              <DimensionField label="Saw kerf" units={doc.units} value={doc.stock.kerf} min={0} max={0.5}
-                onCommit={(v) => setKerf(v)} />
-            </div>
+            {/* Inv 47: the one document-writing field on the sheet, locked while exploded like every other (code review R13, P3). */}
+            <EditLock>
+              <div className="cutlist-kerf">
+                <DimensionField label="Saw kerf" units={doc.units} value={doc.stock.kerf} min={0} max={0.5}
+                  onCommit={(v) => setKerf(v)} />
+              </div>
+            </EditLock>
             <label className="checkbox cutlist-layout-mode">
               <input
                 type="checkbox"
