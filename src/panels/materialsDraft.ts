@@ -23,6 +23,9 @@ export interface Row {
    * library version (final review I2). An untouched field writes THIS back, never its rounded display (inv 5).
    */
   densityFrom?: number;
+  /** The exact stored sheet the sheet drafts were made from: the row's original, or the library's after Use library version
+   *  (code review R13: keyed on the project copy, the library's metric sheet was rounded and written back to the library). */
+  sheetFrom?: { length: number; width: number };
 }
 /** What `planSave` decides: the material rows' share of a Save. */
 export interface MaterialsPlan { project: CustomMaterial[]; library: CustomMaterial[] | null; assign: { ids: string[]; material: string } | null }
@@ -38,7 +41,7 @@ const toDraft = (m: CustomMaterial, units: Units): DefDraft => ({
   density: m.density !== undefined ? densityText(m.density, units) : '',
 });
 const row = (m: CustomMaterial, source: RowSource, units: Units): Row =>
-  ({ id: m.id, kind: m.kind, source, original: m, draft: toDraft(m, units), addToLibrary: false, deleted: false, units, densityFrom: m.density });
+  ({ id: m.id, kind: m.kind, source, original: m, draft: toDraft(m, units), addToLibrary: false, deleted: false, units, densityFrom: m.density, sheetFrom: m.sheet });
 
 export function initialRows(project: readonly CustomMaterial[], library: readonly CustomMaterial[], units: Units = IMPERIAL): Row[] {
   const ids = new Set(project.map((m) => m.id));
@@ -67,7 +70,7 @@ export const labelTyped = (r: Row) => r.original === null || labelKey(r.draft.la
 
 export function useLibraryVersion(r: Row, library: readonly CustomMaterial[]): Row {
   const lib = library.find((m) => m.id === r.id);
-  return lib ? { ...r, draft: toDraft(lib, r.units), densityFrom: lib.density } : r;
+  return lib ? { ...r, draft: toDraft(lib, r.units), densityFrom: lib.density, sheetFrom: lib.sheet } : r;
 }
 
 // Ruling P1: a sheet size is typed as inches, as `lengthText` shows it.
@@ -86,15 +89,20 @@ function draftDensity(r: Row): number | null | undefined {
   return v !== null && v <= DENSITY_MAX ? v : undefined;
 }
 
-/** The material a row's draft describes, or undefined while any field is refused. */
-export function fromDraft(r: Row): CustomMaterial | undefined {
-  // An untouched field keeps its stored value exactly (display rounds; stored is exact, inv 5).
+/** A sheet row's sizes: an untouched field keeps its stored value exactly (display rounds; stored is exact, inv 5) — a
+ *  0.005" sheet shows `0"` and is still 0.005 — else the typed text; undefined while either is refused. */
+function draftSheet(r: Row): { length: number; width: number } | undefined {
   const keep = (text: string, stored: number | undefined) =>
     stored !== undefined && text === lengthText(stored) ? stored : positiveLength(text);
-  const o = r.original?.sheet;
-  const sheet = r.kind === 'solid' ? undefined
-    : { length: keep(r.draft.sheetLength, o?.length), width: keep(r.draft.sheetWidth, o?.width) };
-  if (sheet && (sheet.length === undefined || sheet.width === undefined)) return undefined;
+  const o = r.sheetFrom;
+  const length = keep(r.draft.sheetLength, o?.length), width = keep(r.draft.sheetWidth, o?.width);
+  return length === undefined || width === undefined ? undefined : { length, width };
+}
+
+/** The material a row's draft describes, or undefined while any field is refused. */
+export function fromDraft(r: Row): CustomMaterial | undefined {
+  const sheet = r.kind === 'solid' ? undefined : draftSheet(r);
+  if (r.kind !== 'solid' && sheet === undefined) return undefined;
   const density = draftDensity(r);
   if (density === undefined) return undefined;
   return validateCustomMaterial({
@@ -111,7 +119,7 @@ const live = (rows: readonly Row[]) => rows.filter((r) => !r.deleted);
 export function rowRefusal(r: Row, rows: readonly Row[]): string | null {
   const key = labelKey(r.draft.label);
   if (!key) return 'Give the material a name.';
-  if (r.kind !== 'solid' && (positiveLength(r.draft.sheetLength) === undefined || positiveLength(r.draft.sheetWidth) === undefined)) {
+  if (r.kind !== 'solid' && draftSheet(r) === undefined) {
     return 'Sheet sizes must be positive lengths.';
   }
   if (draftDensity(r) === undefined) {

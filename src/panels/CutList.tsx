@@ -148,7 +148,7 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
           <p className="cutlist-empty">No parts yet.</p>
         ) : (
           list.groups.map((group) => (
-            <section className="cutlist-group" key={group.label}>
+            <section className="cutlist-group" key={`${group.material}|${group.label}`}>
               <h3>
                 {group.label}
                 {group.nesting && (

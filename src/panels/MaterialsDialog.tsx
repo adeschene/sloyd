@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { keptPrice, priceText } from './priceDraft';
 import { MATERIALS, isSheetGood, type BandType, type Board, type CustomMaterial, type HardwareType, type MaterialKind } from '../document/types';
 import { BISCUIT_TYPE_NOTE } from '../document/biscuitText';
 import { HARDWARE_PRESETS } from '../document/hardwareModel';
 import { BUILT_IN_BAND, BUILT_IN_BAND_ID } from '../document/banding';
 import {
   defaultBuying, DEFAULT_WASTE_FACTOR, WASTE_FACTOR_MAX, WASTE_FACTOR_MIN,
-  type MaterialBuying, type ShopSettings,
+  type MaterialBuying, type ShopSettings, type StockBoard,
 } from '../document/purchase';
 import { IMPERIAL, formatLength, imperialAt, parseLength, type Units } from '../units/length';
 import { formatDensity } from '../units/quantity';
@@ -72,35 +73,30 @@ const OTHER_PRESET = HARDWARE_PRESETS.find((p) => p.name === 'Other')!;
 const LIBRARY_UNREADABLE_TITLE = 'Your saved materials could not be read';
 
 /** Text drafts: a field may hold text that does not parse yet; Save stays off until every field does. */
-type DraftSize = { id: string; thickness: string; width: string; length: string; price: string };
+/** `from` is the exact stored entry a draft's text was made from: an untouched field writes THAT back, never its 1/64"
+ *  display or its re-parsed price (inv 5; code review R13, P5). Absent on a row the person added. */
+type DraftSize = { id: string; thickness: string; width: string; length: string; price: string; from?: StockBoard };
 type Draft =
-  | { mode: 'board-foot'; price: string; waste: string }
+  | { mode: 'board-foot'; price: string; waste: string; priceFrom?: number | null }
   | { mode: 'piece'; stock: DraftSize[] }
-  | { mode: 'sheet'; price: string };
-
-const PRICE_RE = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
-const priceText = (v: number | null) => (v === null ? '' : String(v));
+  | { mode: 'sheet'; price: string; priceFrom?: number | null };
 // Ruling P1 (metric display): stock and sheet sizes in the Materials dialog stay imperial.
 const lengthText = (v: number) => formatLength(v, imperialAt(64));
 
 function toDraft(b: MaterialBuying): Draft {
-  if (b.mode === 'board-foot') return { mode: 'board-foot', price: priceText(b.pricePerBoardFoot), waste: String(b.wasteFactor) };
-  if (b.mode === 'sheet') return { mode: 'sheet', price: priceText(b.pricePerSheet) };
-  return { mode: 'piece', stock: b.stock.map((s) => ({ id: s.id, thickness: lengthText(s.thickness), width: lengthText(s.width), length: lengthText(s.length), price: priceText(s.price) })) };
+  if (b.mode === 'board-foot') return { mode: 'board-foot', price: priceText(b.pricePerBoardFoot), waste: String(b.wasteFactor), priceFrom: b.pricePerBoardFoot };
+  if (b.mode === 'sheet') return { mode: 'sheet', price: priceText(b.pricePerSheet), priceFrom: b.pricePerSheet };
+  return { mode: 'piece', stock: b.stock.map((s) => ({ id: s.id, thickness: lengthText(s.thickness), width: lengthText(s.width), length: lengthText(s.length), price: priceText(s.price), from: s })) };
 }
 
-/** A price: empty means "no price"; anything else must be a non-negative decimal. Refused, never clamped. */
-function parsePrice(t: string): number | null | undefined {
-  const s = t.trim();
-  if (s === '') return null;
-  // Finite too (code review R4): 400 digits match the pattern and read as Infinity.
-  return PRICE_RE.test(s) && Number.isFinite(Number(s)) ? Number(s) : undefined;
-}
 function parseDim(t: string): number | undefined {
   // Ruling P1: typed as inches, as `lengthText` shows them, whatever the project's units.
   const v = parseLength(t, IMPERIAL);
   return v !== null && v > 0 ? v : undefined;
 }
+/** A size field's value: untouched keeps the stored size exactly (a metric or sub-1/64" size), else the typed text parsed. */
+const keptDim = (t: string, stored: number | undefined) => (stored !== undefined && t === lengthText(stored) ? stored : parseDim(t));
+const sizeField = (s: DraftSize, f: 'thickness' | 'width' | 'length') => keptDim(s[f], s.from?.[f]);
 function parseWaste(t: string): number | undefined {
   const v = Number(t.trim());
   return t.trim() !== '' && Number.isFinite(v) && v >= WASTE_FACTOR_MIN && v <= WASTE_FACTOR_MAX ? v : undefined;
@@ -109,15 +105,15 @@ function parseWaste(t: string): number | undefined {
 /** The parsed entry, or undefined when any field is refused. */
 function fromDraft(d: Draft): MaterialBuying | undefined {
   if (d.mode === 'board-foot') {
-    const price = parsePrice(d.price);
+    const price = keptPrice(d.price, d.priceFrom);
     const waste = parseWaste(d.waste);
     return price === undefined || waste === undefined ? undefined : { mode: 'board-foot', pricePerBoardFoot: price, wasteFactor: waste };
   }
   if (d.mode === 'sheet') {
-    const price = parsePrice(d.price);
+    const price = keptPrice(d.price, d.priceFrom);
     return price === undefined ? undefined : { mode: 'sheet', pricePerSheet: price };
   }
-  const stock = d.stock.map((s) => ({ id: s.id, thickness: parseDim(s.thickness), width: parseDim(s.width), length: parseDim(s.length), price: parsePrice(s.price) }));
+  const stock = d.stock.map((s) => ({ id: s.id, thickness: sizeField(s, 'thickness'), width: sizeField(s, 'width'), length: sizeField(s, 'length'), price: keptPrice(s.price, s.from?.price) }));
   if (stock.some((s) => s.thickness === undefined || s.width === undefined || s.length === undefined || s.price === undefined)) return undefined;
   return { mode: 'piece', stock: stock as { id: string; thickness: number; width: number; length: number; price: number | null }[] };
 }
@@ -313,7 +309,7 @@ export function MaterialsDialog({
           <>
             <label>Price per bd ft ($)
               <input className="input" aria-label={`${label}: price per board foot`} value={d.price}
-                aria-invalid={bad(parsePrice(d.price) !== undefined)} onChange={(e) => set(m, { ...d, price: e.target.value })} />
+                aria-invalid={bad(keptPrice(d.price, d.priceFrom) !== undefined)} onChange={(e) => set(m, { ...d, price: e.target.value })} />
             </label>
             <label>Waste factor
               <input className="input" aria-label={`${label}: waste factor`} value={d.waste}
@@ -324,7 +320,7 @@ export function MaterialsDialog({
         {d.mode === 'sheet' && (
           <label>Price per sheet ($)
             <input className="input" aria-label={`${label}: price per sheet`} value={d.price}
-              aria-invalid={bad(parsePrice(d.price) !== undefined)} onChange={(e) => set(m, { ...d, price: e.target.value })} />
+              aria-invalid={bad(keptPrice(d.price, d.priceFrom) !== undefined)} onChange={(e) => set(m, { ...d, price: e.target.value })} />
           </label>
         )}
         {d.mode === 'piece' && (
@@ -333,10 +329,10 @@ export function MaterialsDialog({
               <li key={s.id}>
                 {(['thickness', 'width', 'length'] as const).map((f) => (
                   <input key={f} className="input" aria-label={`${label} size ${i + 1}: ${f}`} value={s[f]}
-                    aria-invalid={bad(parseDim(s[f]) !== undefined)} onChange={(e) => setSize(m, i, f, e.target.value)} />
+                    aria-invalid={bad(sizeField(s, f) !== undefined)} onChange={(e) => setSize(m, i, f, e.target.value)} />
                 ))}
                 <input className="input" aria-label={`${label} size ${i + 1}: price`} value={s.price}
-                  aria-invalid={bad(parsePrice(s.price) !== undefined)} onChange={(e) => setSize(m, i, 'price', e.target.value)} />
+                  aria-invalid={bad(keptPrice(s.price, s.from?.price) !== undefined)} onChange={(e) => setSize(m, i, 'price', e.target.value)} />
                 <button aria-label={`Remove ${label} size ${i + 1}`}
                   onClick={() => set(m, { ...d, stock: d.stock.filter((_, j) => j !== i) })}>✕</button>
               </li>

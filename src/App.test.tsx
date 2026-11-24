@@ -1365,6 +1365,19 @@ describe('App select all, and Delete on the whole selection', () => {
     done();
   });
 
+  // Code review R13 (P9): the three Properties routes into Materials & prices (New material…, New solid edging…, New
+  // hardware type…) did not record the opener, so Cancel left focus on <body>. MUTATE: drop the opener write — red.
+  it('New material… then Cancel puts focus back on the Material select', async () => {
+    const { user } = await mountWithThreeBoards();
+    const sel = document.getElementById('material') as HTMLSelectElement;
+    act(() => sel.focus());
+    fireEvent.change(sel, { target: { value: '__new__' } });
+    expect(screen.getByRole('dialog', { name: 'Materials and prices' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Materials and prices' })).toBeNull());
+    expect(document.activeElement?.id).toBe('material');
+  });
+
   it('H does nothing while the cut list is open', async () => {
     const { user } = await mountWithThreeBoards();
     await user.click(screen.getByRole('button', { name: 'Cut list' }));

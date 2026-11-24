@@ -2,6 +2,7 @@ import { bandFaultText, bandFaults, newBandType, sameBandType, BUILT_IN_BAND_ID 
 import { cleanName } from '../document/names';
 import type { BandType, Board } from '../document/types';
 import { formatLength, imperialAt, parseLength } from '../units/length';
+import { keptPrice, priceText } from './priceDraft';
 
 /**
  * The Materials dialog's Edge banding section (edge banding spec §5.2): pure rows, parsing and refusals, as
@@ -14,8 +15,6 @@ export interface BandCtx { parts: readonly Board[]; solids: ReadonlySet<string> 
 // Ruling P1 (metric display): the dialog's sizes stay imperial, shown and typed as inches.
 const UNITS = imperialAt(64);
 const lengthText = (v: number) => formatLength(v, UNITS);
-const priceText = (v: number | null) => (v === null ? '' : String(v));
-const PRICE_RE = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
 
 function toDraft(t: BandType): Record<string, string> {
   const base = { name: t.name, thickness: lengthText(t.thickness), lengthAllowance: lengthText(t.lengthAllowance) };
@@ -44,12 +43,9 @@ function lengthOf(text: string | undefined, stored: number | undefined): number 
   const v = parseLength(s, UNITS);
   return v !== null && Number.isFinite(v) && v >= 0 ? v : undefined;
 }
-function priceOf(text: string | undefined): number | null | undefined {
-  const s = (text ?? '').trim();
-  if (s === '') return null;
-  // Finite too (code review R4): 400 digits match the pattern and read as Infinity.
-  return PRICE_RE.test(s) && Number.isFinite(Number(s)) ? Number(s) : undefined;
-}
+/** A tape's price: untouched keeps the stored one exactly (`keptPrice`, R13). */
+const priceOf = (r: BandRow): number | null | undefined =>
+  keptPrice(r.draft.price ?? '', r.original?.kind === 'tape' ? r.original.pricePerFoot : undefined);
 
 type Field = { key: string; label: string };
 const BASE_FIELDS: Field[] = [{ key: 'thickness', label: 'Thickness' }, { key: 'lengthAllowance', label: 'Length allowance' }];
@@ -69,7 +65,7 @@ export function fromDraft(r: BandRow): BandType | null {
   const thickness = num('thickness'), lengthAllowance = num('lengthAllowance');
   if (!name || thickness === undefined || lengthAllowance === undefined) return null;
   if (r.kind === 'tape') {
-    const tapeWidth = num('tapeWidth'), pricePerFoot = priceOf(r.draft.price);
+    const tapeWidth = num('tapeWidth'), pricePerFoot = priceOf(r);
     if (tapeWidth === undefined || tapeWidth <= 0 || pricePerFoot === undefined) return null;
     return { id: r.id, name, kind: 'tape', thickness, lengthAllowance, tapeWidth, pricePerFoot };
   }
@@ -86,8 +82,11 @@ function listed(rows: readonly BandRow[], swap?: { id: string; type: BandType | 
   });
 }
 
-const nameKey = (r: BandRow) => (r.draft.name ?? '').trim().toLowerCase();
-const nameTyped = (r: BandRow) => r.original === null || nameKey(r) !== r.original.name.trim().toLowerCase();
+/** Keyed AFTER `cleanName`, as hardware (`keyOf`): the name stored is `cleanName(name)`, so `A›B` and `A>B` are ONE name
+ *  (code review R13, P8: keyed on raw text, the two saved as two band types with one name). */
+const keyOf = (name: string) => cleanName(name.trim()).toLowerCase();
+const nameKey = (r: BandRow) => keyOf(r.draft.name ?? '');
+const nameTyped = (r: BandRow) => r.original === null || nameKey(r) !== keyOf(r.original.name);
 
 /** Why this row cannot be saved, or null. Order (spec §5.2): the name, each number, a solid's thickness and material, a
  *  deletion in use, then the fault rule — an edit that ADDS a (side, kind) fault to a part using the type. */
@@ -107,7 +106,7 @@ export function bandRowRefusal(r: BandRow, rows: readonly BandRow[], ctx: BandCt
     const v = lengthOf(r.draft[f.key], storedNumber(r, f.key));
     if (v === undefined || (f.key === 'tapeWidth' && v <= 0)) return `${f.label} must be a length.`;
   }
-  if (r.kind === 'tape' && priceOf(r.draft.price) === undefined) return 'Price must be dollars or empty.';
+  if (r.kind === 'tape' && priceOf(r) === undefined) return 'Price must be dollars or empty.';
   if (r.kind === 'solid') {
     if (lengthOf(r.draft.thickness, storedNumber(r, 'thickness')) === 0) return 'Solid edging needs a thickness.';
     if (!ctx.solids.has(r.draft.material ?? '')) return 'Edging comes from solid wood.';
@@ -142,7 +141,7 @@ export function planBandTypes(rows: readonly BandRow[], original: readonly BandT
 
 /** Whether one field's draft parses (the field's `aria-invalid`); the rule-level refusals are `bandRowRefusal`'s. */
 export function bandFieldValid(r: BandRow, key: string): boolean {
-  if (key === 'price') return priceOf(r.draft.price) !== undefined;
+  if (key === 'price') return priceOf(r) !== undefined;
   const v = lengthOf(r.draft[key], storedNumber(r, key));
   if (v === undefined) return false;
   if (key === 'tapeWidth') return v > 0;

@@ -1113,9 +1113,10 @@ export default function App() {
             <section className="panel panel-props">
               <h2>Properties</h2>
               {/* Properties locks its own editing regions while exploded (EditLock, fu 262), so its view actions stay live. */}
-              <Properties library={library.materials} onNewMaterial={(ids, kind) => { setNewMaterialFor({ ids, kind }); setDialog('prices'); }}
-                onNewBandType={() => { setNewBandFor('solid'); setDialog('prices'); }}
-                onNewHardwareType={() => { setNewHardware(true); setDialog('prices'); }} />
+              {/* Each route records its opener, as the toolbar's do, so Cancel puts focus back (code review R13, P9). */}
+              <Properties library={library.materials} onNewMaterial={(ids, kind) => { opener.current = document.activeElement as HTMLElement | null; setNewMaterialFor({ ids, kind }); setDialog('prices'); }}
+                onNewBandType={() => { opener.current = document.activeElement as HTMLElement | null; setNewBandFor('solid'); setDialog('prices'); }}
+                onNewHardwareType={() => { opener.current = document.activeElement as HTMLElement | null; setNewHardware(true); setDialog('prices'); }} />
             </section>
             {/*
               Keyed per project (ui-polish spec §4.5): the footer opens itself
