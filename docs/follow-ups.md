@@ -11122,3 +11122,22 @@ cleat is unguarded in the inner test (as since D6), and the cleat's top contact 
 **Status:** R8b part 1 MERGED `9a73b670`; browser check 3/3 PASS (`docs/browser-verification-support-r8.md`); not deployed. Open: N1's sliver rest, the rest of R8b, copy review (index).
 
 **Status:** R8b part 1 DEPLOYED 2026-11-24 as `8735984d` (`index-B6CEU0yp.js`; the narrowed option 1 reported to the user before the deploy). Open: N1's sliver rest, the rest of R8b, copy review (index).
+
+**R8b, part 2 — adversarial fixtures for (b), (d) and the leaning rests; `leanContacts.ts` read; real pieces (2026-11-24, tests and
+docs only, no rule change).** `leanContacts.ts` read whole: the body crossing, `LEVEL_EPS` (1e-9, floating error only), `levelFaces`
+and `overlapArea` (Sutherland–Hodgman, convex clipper: every level face is a face of a convex body or a solid's rectangle, so the
+precondition holds). No defect. Probes (`tmp/code-review-r8/r8b-probe.test.ts.txt`, output `probe.txt`), each read against the
+rule: (b) a block wedged between two posts, two blocks in a row between them (a chain in compression), the 51%/49% threshold, a
+block between a post and a stub that hangs on it (the stub blamed, one report), a ring of four rails touching a post at one end
+(the long rails blamed, the short ones between them); the leaning rests: the stool upside down on a base (levelled feet resting on an
+unleaned top), a cushion on the seat, a seat 1/16" above the tips (unsupported); (d) with leaning parts was already pinned
+(`tenonJoints.test.ts`: a leg held off the floor by its tenon, T7f tips, T7g); a real piece, the hall table (curved aprons between
+legs, a curved top) is clean, as are the stool and the 18 stored designs (part 1). Pinned: `designCheck.test.ts` "R8b adversarial
+fixtures" (8). Mutation: dropping (b) fails 6; the threshold at 48% fails 1; no side-lap guard fails 2; a leaning part never
+resting fails 1. **Found, recorded, NOT fixed (the one-level family, with the three-part ring and the lap cycle):** a cycle through
+(b) passes silently — N wedged between a post P and E, E resting on M, M glued face to face to N (`B9` in the probe): E's rest is
+guarded only by grounding, M's lap asks the inner test, where N's (b) is unguarded. A naive "both covers held without me" guard on
+(b) is WRONG: it flags the two sound blocks in a row (each cover needs the other). Closing the family needs a global rule (a
+least fixed point of "held", with a (b) chain counted as one span held when both its ends are) — a new rule, the owner's to ask for.
+N1's sliver rest unchanged (open; `REST_AREA` 1e-9 is the leaning rests' form of it). Suite 15859 + 2 todo across 476 files.
+**Status:** R8b part 2 done (tests and docs, nothing to deploy). R8 complete but for: N1's sliver rest and the one-level cycle family (both need a new rule: ask first), the hangs clauses' copy review (index).

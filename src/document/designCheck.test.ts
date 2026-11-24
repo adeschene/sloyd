@@ -19,6 +19,7 @@ import { mapWorld } from './treeEdit';
 import { rectTenonFaults } from './rectTenons';
 import { socketPlan } from './legSockets';
 import { stoolDocument, stoolLegs, stoolSeat } from './stoolFixture';
+import { hallTable } from './hallTableFixture';
 import { addTenonApron, linkedTableDocument } from './apronTenonsFixture';
 import { mortiseJoints } from './mortiseJoints';
 import { mortiseFaults, mortiseFrame, stepCentre } from './mortises';
@@ -925,5 +926,44 @@ describe('hangs — the sentence agrees in number (D6)', () => {
     const v = hangs(docOf(span('Post', [0, 0, 0], [2, 30, 2]), span('Shelf', [2, 20, 0], [22, 20.75, 2]),
       span('S1', [6, 19.25, 0], [8, 20, 2]), span('S2', [14, 19.25, 0], [16, 20, 2])));
     expect(v[0]!.message.startsWith('Shelf is not held: S1, S2, under it, reach the floor only through it, and')).toBe(true);
+  });
+});
+
+describe('R8b adversarial fixtures: between, leaning rests and real pieces (code review R8b, fu 879)', () => {
+  // Each pins what the rule says today. Sound pieces report nothing; an unsound one names the part at fault.
+  const held = (doc: FlatDocument) => checkDesign(doc, NO_LIMITS).filter((v) => v.kind !== 'tips').map((v) => `${v.kind}:${v.parts.join(',')}`);
+  const post1 = () => box('Post1', [0, 0, 0], [2, 20, 2]);
+  const post2 = () => box('Post2', [12, 0, 0], [2, 20, 2]);
+  const raised = (b: Board, dy: number): Board => ({ ...b, position: [b.position[0], b.position[1] + dy, b.position[2]] });
+
+  it('(b) a block wedged between two posts is held', () => {
+    expect(held(docOf(post1(), post2(), box('Block', [2, 10, 0], [10, 2, 2])))).toEqual([]);
+  });
+  it('(b) two blocks in a row between two posts are held: a chain in compression, each between a post and the other', () => {
+    expect(held(docOf(post1(), post2(), box('A', [2, 10, 0], [5, 2, 2]), box('B', [7, 10, 0], [5, 2, 2])))).toEqual([]);
+  });
+  it('(b) the threshold: both faces covered 51% hold, 49% do not', () => {
+    expect(held(docOf(post1(), post2(), box('Block', [2, 10, 0], [10, 2, 2 / 0.51])))).toEqual([]);
+    expect(held(docOf(post1(), post2(), box('Block', [2, 10, 0], [10, 2, 2 / 0.49])))).toEqual(['hangs:Block']);
+  });
+  it('(b) a block between a post and a stub that hangs on it: the stub is at fault, not the block (one fault, one report)', () => {
+    expect(held(docOf(post1(), box('Block', [2, 10, 0], [5, 2, 2]), box('Stub', [7, 9, 0], [0.75, 4, 2])))).toEqual(['hangs:Stub']);
+  });
+  it('a ring of four rails touching a post only at one end: the long rails are not held, the short ones sit between them', () => {
+    expect(held(docOf(
+      box('Post', [-2, 0, 0], [2, 20, 0.75]),
+      box('Front', [0, 10, 0], [20, 0.75, 0.75]), box('Back', [0, 10, 9.25], [20, 0.75, 0.75]),
+      box('SideL', [0, 10, 0.75], [0.75, 0.75, 8.5]), box('SideR', [19.25, 10, 0.75], [0.75, 0.75, 8.5]),
+    ))).toEqual(['hangs:Front', 'hangs:Back']);
+  });
+  it('leaning rests: the stool upside down, its levelled feet resting on a base on the floor, is held', () => {
+    expect(held(docOf(...stoolLegs().map((l) => raised(l, 1.5)), box('Base', [-12, 0, -12], [24, 1.5, 24])))).toEqual([]);
+  });
+  it('leaning rests: a cushion on the stool seat is held; a seat 1/16" above the leg tops is not connected', () => {
+    expect(held(docOf(...stoolLegs(), stoolSeat(), box('Cushion', [-3, 17.5, -3], [6, 2, 6])))).toEqual([]);
+    expect(held(docOf(...stoolLegs(), stoolSeat(16 + 1 / 16)))).toEqual(['unsupported:Seat']);
+  });
+  it('a real piece: the hall table (legs, aprons between them, curved aprons and top) is clean', () => {
+    expect(checkDesign(hallTable(), NO_LIMITS)).toEqual([]);
   });
 });

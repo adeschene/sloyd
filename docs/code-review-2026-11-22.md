@@ -19,6 +19,7 @@ repo was changed by this review except this file. Line numbers below are at `38c
 | R7b | DEPLOYED 2026-11-23 (`ceb1ba78`) | G-a (a loop profile under a narrow neck double-counted wood) | fu 878 |
 | R8a | MERGED `648732bf`, DEPLOYED 2026-11-24 as `d3219460` (`index-Bcu0HK3g.js`); browser check 2/2 PASS | N1's mutual lap and misattribution (D6 built: held without me in (a) and (c)); D6's sliver hypothesis measured and rejected, so N1's sliver rest stays OPEN; N1-d found (clause (d) has the same mutual hole), recorded for the owner | fu 879 |
 | R8b (part 1) | MERGED `9a73b670`, DEPLOYED 2026-11-24 as `8735984d` (`index-B6CEU0yp.js`); browser check 3/3 PASS | N1-d FIXED (user, 2026-11-24, T7g amended): a joint partner held only THROUGH the part does not hold it; a partner that hangs anyway still does (the peg stays unblamed, user's ruling). THE CLEAT UNDER A TOP fixed (user's option 1): D6's side-lap guard flagged a strip glued to a cleat under a top, on production; the inner test now counts the cleat's top contact for (c)'s side lap and (d) only. No recorded check result changed | fu 879 |
+| R8b (part 2) | DONE 2026-11-24 (tests and docs only) | Adversarial fixtures for (b), the leaning rests and the hall table pinned (8, each mutation-checked); `leanContacts.ts` read, no defect. FOUND: a three-part cycle through (b) passes silently (the one-level family); a naive (b) guard flags sound compression chains, so a fix needs a new global rule, ask first | fu 879 |
 
 Every other finding is still a report. Findings fixed out of their row: none. Section 4.4's `CLAUDE.md` rollback-line item
 is closed (R1). Items this file names that have moved: `CLAUDE.md`'s inv 29 condensed text now points to the full text;
@@ -42,7 +43,7 @@ now and then; re-run it alone. Reviewers' findings stood every time they were re
 each call keyed by `__vitest_worker__`'s `filepath`, `current.name` and a per-test ordinal (random ids make document hashes useless),
 one file per pid; diff kinds and parts separately from message text, and record the FINAL tree too, not only the logic change. Kept in
 `tmp/code-review-r8/` (the diffs and a stored-design probe). `pkill -f <pattern>` inside a Bash call matches its own shell and kills it.
-**For R8b (the rest of R8):** N1-d DONE (part 1, fu 879: the guard is "not held only through me", one level; a ring of three is a
+**For R8b (the rest of R8):** ALL DONE (part 2, 2026-11-24: fixtures pinned, cycle through (b) recorded). N1-d DONE (part 1, fu 879: the guard is "not held only through me", one level; a ring of three is a
 known limit), adversarial fixtures for (b), (d) and the leaning rests
 (`leanContacts.ts` not yet read), real pieces (the stool, the hall table).
 

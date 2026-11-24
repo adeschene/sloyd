@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `8735984d` (merge `9a73b670` of `support-r8b`), bundle `index-B6CEU0yp.js`, CSS `index-BtubPYXD.css`, SCHEMA 44** (code review R8b part 1: N1-d, T7g amended, and the cleat under a top, fu 879, deployed 2026-11-24; detail: `docs/rounds.md`).
 - **Rollback:** to `d3219460` (brings back the cleat-strip false flag), `ceb1ba78` (the mutual lap) or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-24):** the rest of R8b (`docs/code-review-2026-11-22.md` §5: (b) and leaning rests, `leanContacts.ts`; fu 879 N1's sliver rest open; the hangs clauses' copy review owed); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-24):** R9 (`docs/code-review-2026-11-22.md` §5; R8 done but fu 879's sliver rest and one-level cycles, ask first, and the hangs clauses' copy review); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -547,7 +547,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15851 tests (2 todo) across 476 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15859 tests (2 todo) across 476 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
