@@ -11205,4 +11205,4 @@ the cam pair; no defect).
 - Over-reports measured: `rectTenonFaults` about 2.2% (`clear`, the axis-aligned slab), `tenonFaults` 111 of 6,000, `mortiseFaults`
   16, `holeFaults` 25 — allowed (CONSERVATIVE). Not fuzzed: bands, heads, curves, profiles, dovetails, box joints; `legSockets`' row
   derivation was read, not fuzzed.
-**Status:** built on `tenons-r10`, not merged. Suite 15876 + 2 todo across 479 files.
+**Status:** built on `tenons-r10`, not merged. Suite 15876 + 2 todo across 478 files.
