@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import { useStore } from '../store/store';
 import { createBoard, createDocument } from '../document/document';
-import type { Board, Definition, HardwareType, HardwareUse, Instance, SloydDocument } from '../document/document';
+import type { Board, Definition, HardwareType, HardwareUse, HoleRow, Instance, SloydDocument } from '../document/document';
 import { Properties } from './Properties';
 import { holeLine } from '../document/holeText';
 import { worldParts } from '../document/tree';
@@ -185,13 +185,17 @@ describe('the Hardware section on a shaped part (inv 43)', () => {
 });
 
 describe('link lines (hardware-from-holes spec §4.3)', () => {
-  const row = { id: 'r1', face: 'thickness', along: 'length', acrossFrom: 'min', alongFrom: 'min', across: 3, station: 2, count: 4, pitch: 2, diameter: 0.25, depth: 'through' };
-  const linked = () => plain({ holes: [row as never], hardware: [{ type: 'h2', count: 2, row: 'r1' }, { type: 'h1', count: 1 }] });
+  // Code review R15 (fixture inventory): this row once had `across: 3` (a field HoleRow lacks) and no `from` or `inset`, cast
+  // `as never`, so the line's "(row: …)" text was built from a row the loader drops. Typed now; the row text is asserted.
+  const row: HoleRow = { id: 'r1', face: 'thickness', from: 'min', along: 'length', acrossFrom: 'min', alongFrom: 'min', inset: 3, station: 2, count: 4, pitch: 2, diameter: 0.25, depth: 'through' };
+  const linked = () => plain({ holes: [row], hardware: [{ type: 'h2', count: 2, row: 'r1' }, { type: 'h1', count: 1 }] });
   it('a link is a read-only line with no count field; typed entries stay editable', () => {
     open({ boards: [linked()] });
     expect(screen.getByLabelText('Hinge')).toBeInTheDocument();
     expect(screen.queryByLabelText('Pull')).toBeNull();
     expect(screen.getByText(/^Pull — 2 per hole × 4 holes = 8 \(row: /)).toBeInTheDocument();
+    const part = useStore.getState().doc.boards[0] as Board;
+    expect(screen.getByText(`Pull — 2 per hole × 4 holes = 8 (row: ${holeLine(part, part.holes[0]!, useStore.getState().doc.units)})`)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(1);
   });
   it('a type with only a link is still offered in Add hardware', async () => {
