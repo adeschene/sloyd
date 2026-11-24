@@ -8,7 +8,7 @@ import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
 import { dovetailZones } from './dovetails';
 import { fingerJointZones } from './boxJoints';
 import { tenonsOf, tenonZone } from './roundTenons';
-import { rectTenonsOf } from './rectTenons';
+import { clearZone, rectTenonsOf } from './rectTenons';
 import { mortiseHulls } from './mortises';
 import { biscuitLens, isThroughSlot, miterSlotsOf, slotFace, slotHull, slotMiter, slotPrism, stoppedRun, type MiterSlotFault } from './miterSlots';
 import { biscuitSpec, isBiscuitSlot } from './biscuitModel';
@@ -154,7 +154,7 @@ export function slotMeets(b: Board, hull: Hull, box: Region, o: {
   const { view, features } = shapedFeatures(b);
   const zones = [
     ...o.regions, ...dovetailZones(b), ...fingerJointZones(b).map((z) => z.region),
-    ...tenonsOf(b).map((t) => tenonZone(b, t)), ...rectTenonsOf(b).map((t) => tenonZone(b, t)),
+    ...tenonsOf(b).map((t) => tenonZone(b, t)), ...rectTenonsOf(b).map((t) => clearZone(b, t)),   // a rect tenon by inv 67's ONE zone
   ];
   return hulls.some((h) => hullsMeet(hull, h))
     || zones.some((r) => boxTouches(box, r))
