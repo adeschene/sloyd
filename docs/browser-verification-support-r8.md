@@ -13,3 +13,19 @@ The model chose three mortise and tenon joints; the joined result reported no ne
 inv 39 (d)). Before D6 the two panels held each other up and the original passed silently.
 
 The projects `R8 mutual lap` and `R8 mutual lap — joined` are left in the dev profile.
+
+## R8b part 1 (N1-d and the cleat under a top, fu 879), 2026-11-24 — 3/3 PASS
+
+Dev server, `master` at merge `9a73b670`, the user's Chrome over the tunnel, Claude driving. Each file imported through the app's
+Import (fetched from the dev server, handed to the file input in-page), then one paid Add joinery: three runs, about $0.04 in all
+(four for R8). Each file was first dry-run through `runJoinery` with a stub client (no API call) to confirm the dialog reaches its
+check: the hung-post rail's end miters made joinery refuse, so the file's rail has square ends; the cleat file's legs stand
+upright so there are sites.
+
+| # | File (`tmp/code-review-r8/`) | Expected | Result |
+|---|---|---|---|
+| 1 | `r8b-dowelled-panels.sloyd`: Panel A and Panel B dowelled face to face (two 3/8" pairs), each only end-butted to the post | both panels under `Already in the original`, each naming the other (the lap clause; the joint is not named twice). Production passes this design silently | **PASS** |
+| 2 | `r8b-hung-post.sloyd`: a rail dowelled into Post A, which hangs from a beam by its top end; the rail's edge against a floor stop | Rail's line ends `Post A, joined to it, is not held without it.`; Post A's names the rail | **PASS** (the model left Rail → Post A butt: its holes are in the way) |
+| 3 | `r8b-cleat-strip.sloyd`: a table, a cleat under its top, a strip glued to the cleat's side | NO `Already in the original` line (production flags the strip). An absence check: the main evidence is the recorder diff (fu 879) | **PASS** |
+
+The six projects (`…` and `… — joined`) are left in the dev profile.

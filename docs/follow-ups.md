@@ -11118,3 +11118,5 @@ on the cleat, lapped onto the strip and butted to a second post, hold each other
 cleat is unguarded in the inner test (as since D6), and the cleat's top contact now counts too. Probe:
 `tmp/code-review-r8/cycle.probe-ts.txt`. Suite 15851 + 2 todo across 476 files; build clean.
 **Status:** R8b part 1 (N1-d and the cleat under a top) built on `support-r8b`, not merged; browser check owed. Open: N1's sliver rest, the rest of R8b, copy review (index).
+
+**Status:** R8b part 1 MERGED `9a73b670`; browser check 3/3 PASS (`docs/browser-verification-support-r8.md`); not deployed. Open: N1's sliver rest, the rest of R8b, copy review (index).
