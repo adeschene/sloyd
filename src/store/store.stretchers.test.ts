@@ -208,6 +208,24 @@ describe('addStretcher (stretchers spec §6.1)', () => {
   });
 });
 
+describe('Fit never puts a rung in another rung\'s sockets (code review R10; Add\'s ruling TFa)', () => {
+  it('a copy of a rung, longer and seated in nothing, is refused as Add refuses it, naming the rung there', () => {
+    expect(s().addStretcher(legs('Front right', 'Front left'), 6, O.size, O.diameter)).toBeNull();
+    const r1 = rungs()[0]!;
+    expect(r1.length).toBeGreaterThan(0);
+    // R2: R1 one inch longer, centred on it, each tenon half an inch longer — seated in nothing.
+    const r2: Board = { ...r1, id: 'r2', name: 'Stretcher copy', length: r1.length + 1, position: [r1.position[0] - 0.5, r1.position[1], r1.position[2]],
+      tenons: r1.tenons!.map((t, k) => ({ ...t, id: `t${k}`, length: t.length + 0.5 })) };
+    setup({ ...s().doc, boards: [...s().doc.boards, r2] });
+    const flat = flatDocument(s().doc);
+    expect(rungJoints(s().doc).filter((j) => flat.boards[j.a]!.name === 'Stretcher copy')).toEqual([]);
+    const before = structuredClone(s().doc);
+    expect(s().fitStretcher('r2')).toBe(stretcherTaken(r1.name));
+    expect(s().past).toHaveLength(0);
+    expect(s().doc).toEqual(before);
+  });
+});
+
 describe('fitStretcher (stretchers spec §6.3, §6.4)', () => {
   const twoRungs = () => {
     expect(s().addStretcher(legs('Front right', 'Front left'), 6, O.size, O.diameter)).toBeNull();
