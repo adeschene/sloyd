@@ -68,6 +68,10 @@ export const dovetailTooThin = (part: string, lap: number, units: Units) => `${p
  *  2026-11-01): refused before any change, naming the part (its other lipped corner may be outside the selection). */
 export const dovetailLipsDisagree = (part: string) =>
   `${part}'s lipped corners must have the same lip, lap and lip edges; select both of its corners and run them together.`;
+/** A part whose lipped corners would lap OPPOSITE faces of it (code review R11, F3; the user's ruling 2026-11-24): a Z-shaped
+ *  front, one part behind it and one in front. Refused before any change, naming the part (copy review owed). */
+export const dovetailLipsFacing = (part: string) =>
+  `${part}'s lipped corners must both lap the same face of it; here one joins its front face and one its back.`;
 /** Swap on a lipped corner (lipped fronts spec §4; copy review 2026-11-01): the part with the stored lip would take the
  *  tails. */
 export const dovetailSwapLip = (part: string) =>

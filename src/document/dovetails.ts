@@ -24,7 +24,7 @@ import {
   DOVETAIL_COUNT_WHOLE, DOVETAIL_NO_CORNER, DOVETAIL_SLOPE_RANGE, dovetailContainers, dovetailCutInTheWay, dovetailedLines,
   dovetailFeatureInTheWay, dovetailHeights, dovetailHoleInTheWay, dovetailIgnored, dovetailLengthLine, dovetailHeightLine, dovetailLinkedDisagree, dovetailLinkedMate,
   dovetailLinkSplit, dovetailMirrored, dovetailMoveClear, dovetailPlainStock, dovetailTailsOn, dovetailThreeWay, dovetailTooNarrow,
-  DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, dovetailLipMixing, dovetailLipsDisagree, dovetailSwapLip, dovetailTooShort, dovetailTooThin,
+  DOVETAIL_LAP_PARSE, DOVETAIL_LIP_PARSE, dovetailLipMixing, dovetailLipsDisagree, dovetailLipsFacing, dovetailSwapLip, dovetailTooShort, dovetailTooThin,
   dovetailLipsOnTaller, dovetailStoredLipsUneven, dovetailTailsTaller, dovetailTailsTallerLipped,
   dovetailTopNotUp, dovetailTwoCorners, lipWhere, dovetailStaggered, dovetailPlainLine, type DovetailFeature,
 } from './dovetailText';
@@ -108,6 +108,8 @@ export const dovetailRun = (d: Dovetail): number => d.depth + lipOf(d);
 /** A pins entry's `lap` strictly inside a part `thickness` thick (to 1e-9; NaN fails): the `lap` fault's ONE test, also the
  *  zones' (`dovetailJointZones`: a faulted lap has no slab). */
 const lapInside = (lap: number, thickness: number): boolean => lap > EPS && lap < thickness - EPS;
+/** A pins entry's outside face, as every reader takes it (`'min'` when absent). */
+const faceOf = (d: Dovetail): CutFrom => d.outside ?? 'min';
 
 export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
   const out: DovetailFault[] = [];
@@ -118,11 +120,11 @@ export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
   if (d.role === 'pins' && d.lip !== undefined) {
     // The OTHER entries by `(dim, end)`, as `other` below: `d` may be a trial copy judged against the part's stored entries.
     const disagree = dovetailsOf(b).some((x) => !(x.dim === d.dim && x.end === d.end) && x.role === 'pins' && x.lip !== undefined
-      && (x.lip !== d.lip || x.lap !== d.lap || x.lipEdges !== d.lipEdges));
+      && (x.lip !== d.lip || x.lap !== d.lap || x.lipEdges !== d.lipEdges || faceOf(x) !== faceOf(d)));
     // A J-lipped entry (inv 62, correct or refuses; the controller's ruling): every other dovetail on the part must be a pins
     // entry on its dim sharing its lip, lap and lipEdges — else that entry would lay out on the shrunk span unasked.
     const alien = carriesJLips(d) && dovetailsOf(b).some((x) => !(x.dim === d.dim && x.end === d.end)
-      && !(x.role === 'pins' && x.dim === d.dim && x.lip === d.lip && x.lap === d.lap && x.lipEdges === d.lipEdges));
+      && !(x.role === 'pins' && x.dim === d.dim && x.lip === d.lip && x.lap === d.lap && x.lipEdges === d.lipEdges && faceOf(x) === faceOf(d)));
     if (disagree || alien || span[1] - span[0] <= EPS) out.push('lip');
   }
   if (d.plainMin !== undefined || d.plainMax !== undefined) {
@@ -212,9 +214,12 @@ export function dovetailJointZones(b: Board): JointZone[] {
   const slab = (d: Dovetail): [number, number] | null => (d.role !== 'pins' || d.lap === undefined || !lapInside(d.lap, b.thickness)
     ? null
     : slabOn(b.thickness, d.lap, d.outside ?? 'min'));
+  // The J strips' slab is the lipped entries' ONE lap face; entries that disagree on it (a kept `lip` fault) give the strips
+  // none, conservatively, so no stored order (a mirror re-sorts the entries) picks a face (code review R11, F3).
+  const one = lipped !== undefined && list.filter(carriesJLips).every((x) => x.lap === lipped.lap && faceOf(x) === faceOf(lipped));
   return dovetailZones(b).map((region, i) => {
     const d = i < list.length ? list[i]! : lipped!;
-    return { region, slab: slab(d), dim: d.dim, end: d.end };
+    return { region, slab: i < list.length || one ? slab(d) : null, dim: d.dim, end: d.end };
   });
 }
 
@@ -693,7 +698,7 @@ function jMoveOf(c: Corner, style: CornerStyle): { side: 0 | 1; below: number; a
  * A styling refusal is not this function's: `inset` returned it first.
  */
 function lipsAgree(corners: readonly Corner[], doc: SloydDocument, opts: DovetailOptions, nameOf: (b: Board) => string): string | null {
-  interface Entry { dim: Dovetail['dim']; pins: boolean; lip: number | null; lap: number | null; edges: LipEdges | null; planned: boolean }
+  interface Entry { dim: Dovetail['dim']; pins: boolean; lip: number | null; lap: number | null; edges: LipEdges | null; face: CutFrom | null; planned: boolean }
   const parts = new Map<string, { part: Board; ends: Set<string>; entries: Entry[] }>();
   const at = (b: Board) => {
     let r = parts.get(b.id);
@@ -708,19 +713,21 @@ function lipsAgree(corners: readonly Corner[], doc: SloydDocument, opts: Dovetai
       const r = at(e.part);
       r.ends.add(`${dim}:${endFacing(e.part, e.k, e.side)}`);
       const pins = side !== style.tails;
-      r.entries.push({ dim, pins, lip: style.lip, lap: style.lap, edges: pins ? style.lipEdges : null, planned: true });
+      r.entries.push({ dim, pins, lip: style.lip, lap: style.lap, edges: pins ? style.lipEdges : null, face: pins ? pinsOutside(c, style.tails) : null, planned: true });
     });
   }
   for (const { part, ends, entries } of parts.values()) {
     const kept: Entry[] = dovetailsOf(part).filter((d) => !ends.has(`${d.dim}:${d.end}`)).map((d) => {
       const lipped = lipOf(d) > 0;
-      return { dim: d.dim, pins: d.role === 'pins', lip: lipped ? d.lip! : null, lap: d.lap ?? null, edges: lipped ? d.lipEdges ?? null : null, planned: false };
+      return { dim: d.dim, pins: d.role === 'pins', lip: lipped ? d.lip! : null, lap: d.lap ?? null, edges: lipped ? d.lipEdges ?? null : null, face: d.role === 'pins' ? faceOf(d) : null, planned: false };
     });
     const all = [...entries, ...kept];
     const lipped = all.filter((x) => x.pins && x.lip !== null);
     if (lipped.some((x) => x.planned)) {
       const [f] = lipped;
       if (lipped.some((x) => x.lip !== f!.lip || x.lap !== f!.lap || x.edges !== f!.edges)) return dovetailLipsDisagree(nameOf(part));
+      // ... and lap ONE face of it (code review R11, F3): a Z-shaped front's corners lap opposite faces.
+      if (lipped.some((x) => x.face !== f!.face)) return dovetailLipsFacing(nameOf(part));
     }
     const jl = lipped.find((x) => x.edges !== null);
     if (jl && all.some((x) => !(x.pins && x.lip !== null && x.dim === jl.dim))) return dovetailLipMixing(nameOf(part));
