@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { NO_NOTES, useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import { worldParts } from '../document/document';
 import type { Board } from '../document/document';
@@ -23,8 +24,8 @@ export function BoxJointsSection({ ids }: { ids: string[] }) {
   const boxJointCorners = useStore((s) => s.boxJointCorners);
   const [typed, setTyped] = useState<number | null>(null);
   const [swap, setSwap] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notes, setNotes] = useState<string[]>([]);
+  const [error, setError] = useDocBound<string | null>(null);
+  const [notes, setNotes] = useDocBound<readonly string[]>(NO_NOTES);
   const [refused, setRefused] = useState(false);
   const width = typed ?? defaultFingerWidth(thinnest, units);
   const clear = () => { setError(null); setNotes([]); };

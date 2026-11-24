@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
@@ -39,7 +40,7 @@ export function ApronSection({ legIds, onAdded }: { legIds: [string, string]; on
     legDepth?: number; apronDepth?: number; tenon?: number; offset?: number; tenonLength?: number }>({});
   const [haunched, setHaunched] = useState(false);
   const [joint, setJoint] = useState<keyof typeof APRON_JOINTS>('dowels');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useDocBound<string | null>(null);
   const [refused, setRefused] = useState<Record<string, boolean>>({});
   const [a, b] = legIds;
   const width = typed.width ?? apronWidth(units);

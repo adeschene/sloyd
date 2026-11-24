@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { Board, SloydDocument } from '../document/document';
@@ -43,7 +44,7 @@ export function StretcherSection({ legIds, onAdded }: { legIds: [string, string]
   const [typedHeight, setTypedHeight] = useState<number | null>(null);
   const [typedSize, setTypedSize] = useState<number | null>(null);
   const [typedDiameter, setTypedDiameter] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useDocBound<string | null>(null);
   // One flag per field: while any field shows a refusal, Add does not act on the value behind it (fu 218's precedent).
   const [refused, setRefused] = useState({ height: false, size: false, diameter: false });
   const size = typedSize ?? rungSize(units);

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { NO_NOTES, useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import { displayNames, worldParts } from '../document/document';
 import type { CutFrom } from '../document/document';
@@ -55,10 +56,14 @@ export function CamJointSection({ ids }: { ids: [string, string] }) {
   const addCamJoint = useStore((s) => s.addCamJoint);
   const [count, setCount] = useState<number | null>(null);
   const [camFrom, setCamFrom] = useState<CutFrom | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notes, setNotes] = useState<string[]>([]);
+  const [error, setError] = useDocBound<string | null>(null);
+  const [notes, setNotes] = useDocBound<readonly string[]>(NO_NOTES);
   const [a, b] = ids;
   const signature = useStore((s) => pairSignature(worldParts(s.doc), a, b));
+  // The joint line prints PATH names (an assembly's name is not in the pair's signature): they key the memo too, so a rename
+  // or its undo re-reads them (code review R14). `displayNames` runs on a document change only, never per store change.
+  const doc = useStore((s) => s.doc);
+  const pathNames = useMemo(() => { const n = displayNames(doc); return `${n.get(a) ?? ''}\u0000${n.get(b) ?? ''}`; }, [doc, a, b]);
   const view = useMemo(() => {
     try {
       const doc = useStore.getState().doc;
@@ -81,7 +86,7 @@ export function CamJointSection({ ids }: { ids: [string, string] }) {
       return null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, units, a, b, count, camFrom]);
+  }, [signature, pathNames, units, a, b, count, camFrom]);
   if (!view) return null;
   const clear = () => { setError(null); setNotes([]); };
   const add = () => {
