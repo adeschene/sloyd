@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { NO_NOTES, useDocBound } from './docBound';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { dovetailFaults, dovetailPlan } from '../document/dovetails';
@@ -162,8 +163,8 @@ export function DovetailsSection({ ids }: { ids: string[] }) {
   const [lipEdges, setLipEdges] = useState<LipEdgesChoice>('ends-top');
   const lipEdgesId = useId();
   const [lipBad, setLipBad] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notes, setNotes] = useState<string[]>([]);
+  const [error, setError] = useDocBound<string | null>(null);
+  const [notes, setNotes] = useDocBound<readonly string[]>(NO_NOTES);
   const [slopeBad, setSlopeBad] = useState(false);
   const [tailsBad, setTailsBad] = useState(false);
   const clear = () => { setError(null); setNotes([]); };

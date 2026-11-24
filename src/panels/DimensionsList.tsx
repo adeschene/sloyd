@@ -40,7 +40,7 @@ export function DimensionsList() {
             {r.text} <span className="dimension-span">{r.span}</span>
             {r.state && <span className="dimension-state"> {r.state}</span>}
           </span>
-          <button className="guide-remove" aria-label="Delete dimension" onClick={() => removeDimension(r.id)}>✕</button>
+          <button className="guide-remove" aria-label={`Delete dimension ${r.text} ${r.span}`} onClick={() => removeDimension(r.id)}>✕</button>
         </li>
       ))}
     </ul>

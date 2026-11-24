@@ -106,7 +106,14 @@ export function CopyInRow({ open, onOpenChange }: { open: boolean; onOpenChange:
       <p className={layout.ok ? 'copy-row-summary' : 'copy-row-summary invalid'} role="status">{summary}</p>
       <div className="row">
         <button disabled={!layout.ok || fieldRefused}
-          onClick={() => { if (layout.ok && !fieldRefused) { copyInRow(selectedIds, count, axis, sign, layout.step); onOpenChange(false); } }}>
+          onClick={() => {
+            if (!layout.ok || fieldRefused) return;
+            // Closes only when the row was made: past a size limit the store declines (its banner says why, R7) and the
+            // count, direction and gap stay for the person to change (code review R14).
+            const before = useStore.getState().doc;
+            copyInRow(selectedIds, count, axis, sign, layout.step);
+            if (useStore.getState().doc !== before) onOpenChange(false);
+          }}>
           Apply
         </button>
         <button onClick={() => onOpenChange(false)}>Cancel</button>

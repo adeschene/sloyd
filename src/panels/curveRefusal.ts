@@ -2,6 +2,7 @@ import {
   bowFields, archFields, cornerFields, curveFaults, holeFaults, uvDims, deriveCurveKind, CURVE_EPS, profileFields,
 } from '../document/document';
 import type { Board, CurveCut, Dimension } from '../document/document';
+import { runsOffEdges } from '../document/curves';
 import { bandFaults, bandFaultText, bandOn, sideIndex } from '../document/banding';
 import type { BandType } from '../document/types';
 import { profileFaults } from '../document/profiles';
@@ -78,7 +79,15 @@ export function pastHalfCircle(next: Draft): boolean {
 export function refusalFor(board: Board, curve: CurveCut | null, next: Draft, control: Control | null, after?: Board): string | null {
   if (pastHalfCircle(next)) return HALF_CIRCLE;
   const had = new Set(curve ? curveFaults(board, curve).map((f) => f.kind) : []);
-  const added = curveFaults(board, next).find((f) => !had.has(f.kind));
+  // Runs-off is compared EDGE by edge (code review R14, the user's ruling): an edit onto an edge the stored curve does not
+  // pass is refused, naming it; staying on the stored curve's edges is allowed. `curveFaults` names only the first edge.
+  const edgeKey = (e: { dim: string; side: string }) => `${e.dim}|${e.side}`;
+  const hadEdges = new Set(curve ? runsOffEdges(board, curve).map(edgeKey) : []);
+  const newEdge = runsOffEdges(board, next).find((e) => !hadEdges.has(edgeKey(e)));
+  // In the decider's order (runs-off before cuts-through), so the sentence chosen is as before.
+  const added = curveFaults(board, next)
+    .map((f) => (f.kind === 'runs-off' ? (newEdge ? { kind: 'runs-off' as const, edge: newEdge } : undefined) : had.has(f.kind) ? undefined : f))
+    .find((f) => f !== undefined);
   if (added?.kind === 'cuts-through') return `Removes more than the ${cutDim(board, next)} — reduce the ${control ?? 'Rise'} first.`;
   if (added) {
     // A select change (no control) names the field that sizes this kind: a Bow has no Span (its Rise), a corner its
@@ -106,12 +115,15 @@ export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
 /** Each stored profile's fault kinds as JUDGED (`profileFaults`, swept where swept-shaped — never the view's straight
  *  faults, or a profile that runs straight would lose its too-tight), by id: what `profileRefusal` compares against.
  *  Computed once by a caller trying several edits of one part (Curves' presets; final review M1). */
-export type ProfileFaultsBefore = ReadonlyMap<string, ReadonlySet<ProfileFault['kind']>>;
+export type ProfileFaultsBefore = ReadonlyMap<string, ReadonlySet<string>>;
+/** A profile fault's identity, THE one home: an overlap is WHICH profile it overlaps, every other fault its kind (code review
+ *  R14, the user's ruling 2026-11-24: an edit that moves an overlap onto another profile adds a fault). */
+export const profileFaultKey = (f: ProfileFault) => (f.kind === 'overlap' ? `overlap|${f.other}` : f.kind);
 export function profileFaultsBefore(board: Board): ProfileFaultsBefore {
-  return new Map(board.profiles.map((p) => [p.id, new Set(profileFaults(board, p).map((f) => f.kind))]));
+  return new Map(board.profiles.map((p) => [p.id, new Set(profileFaults(board, p).map(profileFaultKey))]));
 }
 
-/** The first profile fault `after` ADDS (by kind, per profile, matched by id) that `board` lacks, as its refusal; or null.
+/** The first profile fault `after` ADDS (by `profileFaultKey`, per profile, matched by id) that `board` lacks, as its refusal; or null.
  *  Both are STORED parts (curves included): Curves' edits change the curves under the profiles, so every profile is judged
  *  before and after (Review Focus 2) — a fault a resize already caused is kept, never a reason to refuse an unrelated edit. */
 export function profileRefusal(board: Board, after: Board, before: ProfileFaultsBefore = profileFaultsBefore(board)): string | null {
@@ -119,7 +131,7 @@ export function profileRefusal(board: Board, after: Board, before: ProfileFaults
     const q = after.profiles.find((x) => x.id === p.id);
     if (!q) continue;
     const had = before.get(p.id)!;
-    const added = profileFaults(after, q).find((f) => !had.has(f.kind));
+    const added = profileFaults(after, q).find((f) => !had.has(profileFaultKey(f)));
     if (added) return curveEditRefusal(added, q);
   }
   return null;

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && eslint src && vite build",
+    "lint": "eslint src",
+    "lint:deps": "eslint src --rule '{\"react-hooks/exhaustive-deps\":\"warn\"}'",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -21,6 +23,9 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@babel/core": "8.0.7",
+    "@babel/eslint-parser": "8.0.7",
+    "@babel/preset-typescript": "8.0.7",
     "@testing-library/jest-dom": "^7.0.0",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
@@ -29,6 +34,8 @@
     "@types/react-dom": "^19.2.3",
     "@types/three": "^0.185.1",
     "@vitejs/plugin-react": "^6.0.4",
+    "eslint": "10.13.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "jsdom": "^30.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.1.5",

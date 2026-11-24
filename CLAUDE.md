@@ -547,8 +547,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16078 tests (2 todo) across 488 files (timing guards: re-run quiet)
-npm run build      # tsc -b && vite build — this is the typecheck gate
+npm test           # Vitest, currently 16102 tests (2 todo) across 494 files (timing guards: re-run quiet)
+npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
 
@@ -556,7 +556,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–884). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–885). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

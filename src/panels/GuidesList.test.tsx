@@ -160,7 +160,8 @@ describe('GuidesList editing (construction-lines-2 spec §5)', () => {
       useStore.getState().addGuideLine({ at: [0, 14, 3.5], axis: 'z' });
       return useStore.getState().doc.guides.map((g) => g.id);
     };
-    const selectBtn = (text: string) => screen.getByRole('button', { name: text });
+    // R14: the select button's name is the guide in full ("Line along X at Y …"); matched by its visible row text as a prefix.
+    const selectBtn = (text: string) => screen.getByRole('button', { name: new RegExp(`^${text}( at |$)`) });
 
     it('the row text is a toggle button that selects its guide', async () => {
       const [a] = two();
@@ -197,13 +198,13 @@ describe('GuidesList editing (construction-lines-2 spec §5)', () => {
       const [a] = two();
       render(<GuidesList />);
       await userEvent.click(selectBtn('Line along X'));
-      await userEvent.click(screen.getByRole('button', { name: 'Hide Line along X' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Hide Line along X/ }));
       expect(useStore.getState().hiddenGuideIds).toEqual([a]);
       expect(useStore.getState().selectedGuideIds).toEqual([]);
       const btn = selectBtn('Line along X');
       expect(btn).toBeDisabled();
       expect(btn.closest('li')).toHaveClass('hidden');
-      await userEvent.click(screen.getByRole('button', { name: 'Show Line along X' }));
+      await userEvent.click(screen.getByRole('button', { name: /^Show Line along X/ }));
       expect(useStore.getState().hiddenGuideIds).toEqual([]);
     });
   });

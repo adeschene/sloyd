@@ -5,14 +5,14 @@ import {
   profileOf, profileToFields, uvDims, DEFAULT_PROFILE_EDGE, PROFILE_EDGES, PROFILE_KINDS,
 } from '../document/document';
 import type { Board, CutFrom, Dimension, ProfileCut, ProfileEdge, ProfileEnd, ProfileFields, ProfileKind, ProfileSide } from '../document/document';
-import { PROFILE_KIND_LABEL, canonicalRun, endPos, endToEnd, fallbackCause, oneSide, profileFaults, runDim, runsStraight, travelSign, viewProfileFaults } from '../document/profiles';
+import { PROFILE_KIND_LABEL, canonicalRun, endPos, endToEnd, fallbackCause, oneSide, profileFaults, runDim, runsStraight, travelSign, viewProfileFaults, type ProfileFault } from '../document/profiles';
 import { isSwept, throughConsistent } from '../document/profilePath';
 import { curveFaultText, curveLine, profileFaultNote, runsStraightNote, sweptLine } from '../document/curveText';
 import { endWord } from '../document/holeText';
 import { formatLength } from '../units/length';
 import { DimensionField } from './DimensionField';
 import { Popover } from './Popover';
-import { curveEditRefusal, holeRefusal, mortiseRefusal, optionReason, refusalFor, PROFILE_REFUSAL } from './curveRefusal';
+import { curveEditRefusal, holeRefusal, mortiseRefusal, optionReason, profileFaultKey, refusalFor, PROFILE_REFUSAL } from './curveRefusal';
 import { clearPlacement, jointZones } from '../document/jointOverlap';
 import type { Control, Draft } from './curveRefusal';
 
@@ -66,6 +66,24 @@ function useReasons<K extends string>(curve: object, board: Board, keys: readonl
   }, [focused, curve, board, judged]); // eslint-disable-line react-hooks/exhaustive-deps -- keys, current and judge derive from curve and board (and the stored part, which board is a memoised function of)
   const reasons: Partial<Record<K, string>> = focused && judged && judged.curve === curve && judged.board === board ? judged.reasons : {};
   return { reasons, focus: { onFocus: () => setFocused(true), onBlur: () => { setFocused(false); setJudged(null); } } };
+}
+
+const faultKey = profileFaultKey;
+const faultKeys = (b: Board, q: ProfileCut) => new Set(profileFaults(b, q).map(faultKey));
+/**
+ * The first fault `after` ADDS to a profile stored on `before` (`skip` excepted: the row's own, judged by its caller), with
+ * that profile, or null (inv 53: an edit that adds a fault to ANY profile is refused). Read by a row's edit and by + Add
+ * profile (R14: Add judged only the preset's own faults, so a stop that followed a bow fell back to straight unrefused).
+ */
+export function addedToStored(before: Board, after: Board, skip?: string): { hit: ProfileFault; q: ProfileCut } | null {
+  for (const q of before.profiles) {
+    if (q.id === skip) continue;
+    const was = faultKeys(before, q);
+    const now = after.profiles.find((x) => x.id === q.id);
+    const hit = now && profileFaults(after, now).find((f) => !was.has(faultKey(f)));
+    if (hit) return { hit, q };
+  }
+  return null;
 }
 
 function ProfileRow({ board: stored_, profile }: { board: Board; profile: ProfileCut }) {
@@ -123,20 +141,21 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
    *  other profile's on the part, named as Curves names it (`curveEditRefusal`; Task 3's ledger 3: a two-side run never
    *  falls back, so it could fault a neighbour) — then, for a straight next, chunk 1's curve and hole refusals, or, for a
    *  swept next, the hole refusal alone (a swept profile has no chunk-1 curve). Every profile is judged before and after,
-   *  by kind, as Curves' `profileRefusal` does. */
+   *  by fault (an overlap by which profile it overlaps, R14). */
   const refuse = (next: Next, control: Control | null): string | null => {
     const mine: ProfileCut = { ...next, id: profile.id };
     const after: Board = { ...stored_, profiles: stored_.profiles.map((x) => (x.id === profile.id ? mine : x)) };
-    const kinds = (b: Board, q: ProfileCut) => new Set(profileFaults(b, q).map((f) => f.kind));
-    const had = kinds(stored_, profile);
-    const added = profileFaults(after, mine).find((f) => !had.has(f.kind));
+    // In the order the sentences were chosen before R14: a new fault KIND of its own, then another profile's (named), and only
+    // then an overlap moved onto a profile it did not overlap (R14, the user's ruling), so no earlier refusal changes words.
+    const mineNow = profileFaults(after, mine);
+    const hadKinds = new Set(profileFaults(stored_, profile).map((f) => f.kind));
+    const added = mineNow.find((f) => !hadKinds.has(f.kind));
     if (added) return PROFILE_REFUSAL[added.kind];
-    for (const [i, q] of stored_.profiles.entries()) {
-      if (q.id === profile.id) continue;
-      const was = kinds(stored_, q);
-      const hit = profileFaults(after, after.profiles[i]!).find((f) => !was.has(f.kind));
-      if (hit) return curveEditRefusal(hit, q);
-    }
+    const other = addedToStored(stored_, after, profile.id);
+    if (other) return curveEditRefusal(other.hit, other.q);
+    const had = faultKeys(stored_, profile);
+    const moved = mineNow.find((f) => !had.has(faultKey(f)));
+    if (moved) return PROFILE_REFUSAL[moved.kind];
     const nextView = geometryBoard(after);
     if (nextView.profiles.some((x) => x.id === profile.id)) return holeRefusal(board, after) ?? mortiseRefusal(stored_, after, bandTypes);
     const nextCurve = nextView.curves.find((c) => c.id === profile.id)!;
@@ -410,8 +429,9 @@ export function Profiles({ board: stored }: { board: Board }) {
     const preset: ProfileCut = { ...profileOf(c)!, id: '__preset0' };
     if (!isSwept(stored, preset) && curveFaults(board, c).length > 0) return false;
     const after: Board = { ...stored, profiles: [...stored.profiles, preset] };
-    // Nor one that would overlap a profile already on its edge (P12).
+    // Nor one that would overlap a profile already on its edge (P12), nor ADD a fault to any stored profile (inv 53; R14).
     if (profileFaults(after, preset).length > 0) return false;
+    if (addedToStored(stored, after) !== null) return false;
     return holeRefusal(board, after) === null && mortiseRefusal(stored, after, bandTypes) === null;
   };
   const rows = stored.profiles;

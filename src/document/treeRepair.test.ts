@@ -2,7 +2,6 @@ import { migrateDocument } from './document';
 import { worldParts, partAt, childrenOf, instanceAt } from './tree';
 import { assemblyDoc } from './treeFixtures';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
 const raw = (patch: Record<string, unknown> = {}): Any => ({ ...JSON.parse(JSON.stringify(assemblyDoc())), ...patch });
 const defs = (): Any => JSON.parse(JSON.stringify(assemblyDoc().definitions));
