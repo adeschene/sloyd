@@ -437,7 +437,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     `Board.tenons?` (at most one per end; a typed tenon never changes `length`). **A tenon-free part has NO `tenons` key — never `[]`, never
     `undefined` — and is byte for byte as before.** **`tenonFaults` is the ONE fault decider** (CONSERVATIVE): an add refuses any
     fault, an edit only an ADDED one, a later one is KEPT and noted; **a faulted tenon builds nothing** (`builtTenons`). A tenoned end is square or carries ONE end miter, the tip. **The joint**
-    is `tenonJoints.ts` `seatedIn` (every condition: `docs/invariants.md`; a HEADED or cam-pair bore seats nothing). **Support is never granted by proximity.** A stretcher is held by inv 39 (d) (inv 60).
+    is `tenonJoints.ts` `seatedIn` (every condition: `docs/invariants.md`; a HEADED, cam-pair or FAULTED bore seats nothing). **Support is never granted by proximity.** A stretcher is held by inv 39 (d) (inv 60).
 
 59. **A lean may be SQUARE-SET (`square: true`): `leanMap` is `m = T`, never twisted**. A first
     lean is square-set; a Set change on a holed part is refused when τ ≠ 0. **A two-slope square-set leg's level ends are COMPOUND
@@ -547,7 +547,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15868 tests (2 todo) across 476 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15877 tests (2 todo) across 478 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -556,7 +556,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–880). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–881). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

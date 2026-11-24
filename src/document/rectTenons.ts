@@ -364,8 +364,9 @@ export function kerfBottomPlane(b: Pick<Board, Dimension | 'angleCuts'>, t: Rect
   return tip && { n: tip.n, d: tip.d - Math.abs(tip.n[0]) * t.wedgeDepth };
 }
 
-/** The ONE `clear` zone (spec §3.4): the slab from the shoulder's deepest corner to the end, over the full section. */
-function clearZone(b: Board, t: RectTenon): Region {
+/** The ONE `clear` zone (spec §3.4): the slab from the shoulder's deepest corner to the end, over the full section. Exported for
+ *  the slot deciders' `slotMeets` (code review R10: it judged a rect tenon by the round tenon's shorter zone). */
+export function clearZone(b: Board, t: RectTenon): Region {
   const finite = shoulderXs(b, t).filter(Number.isFinite);
   return {
     length: t.end === 'max' ? [Math.max(0, Math.min(b.length, ...finite)), b.length] : [0, Math.min(b.length, Math.max(0, ...finite))],

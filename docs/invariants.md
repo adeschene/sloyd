@@ -1940,6 +1940,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     one — conservative, it can only report a part as unsupported, never grant support. Stretchers inherit both.
     **A cam-pair bore seats nothing (cam-and-bolt, no schema change):** `seatedIn` refuses a row with ANY paired hole (`camRowIds`, inv 50),
     and stretchers' `usedRow` skips one — conservative, as the headed bore; `staleTenonOf`, `holderOf` and the stretchers inherit it.
+    **A FAULTED bore seats nothing (code review R10, the user's ruling 2026-11-24):** `seatedIn`'s seventh condition is a fault-free
+    row (`holeFaults`, asked last), as `seatedInMortise` requires a fault-free mortise: a socket whose fault was KEPT after a later edit
+    (inv 50) no longer joins, holds (inv 39 (d)) or lifts the overlap check; `staleTenonOf`, `holderOf` and the stretchers inherit it.
 
 59. **A lean may be SQUARE-SET, and a square-set leg's level ends are COMPOUND miters** (splayed legs chunk 2c, schema 25; spec
     `2026-10-25-sloyd-square-set-legs-design.md` and its *Amended (build)* block). A square-set leg is tilted onto its slopes and

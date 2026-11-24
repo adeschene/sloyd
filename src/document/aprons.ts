@@ -433,7 +433,9 @@ function planAt(doc: SloydDocument, world: readonly Board[], legs: readonly [Boa
   const written = new Set<string>();
   for (const e of ends) {
     for (const [j, a] of e.apronRows.entries()) {
-      const leg = e.leg;
+      // The leg as the TRIAL has it (code review R10; Add stretcher's rule): a leg whose storage the first leg shares (a Shape,
+      // a definition's part) already carries the first leg's new rows, in its own frame — reused below, never met.
+      const leg = trial === doc ? e.leg : worldParts(trial).find((b) => b.id === e.leg.id)!;
       const pair = leg.holes.find((r) => isDowelPair(apron, a, leg, r));
       if (pair) {
         // Reused unless another part's dowel is already in it (stretchers ruling TFa): a second apron on the first.
@@ -944,7 +946,9 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
   const placed: { legId: string; id: string }[] = [];
   const written = new Set<string>();
   for (const i of [0, 1] as const) {
-    const leg = legs[f.legOf[i]]!;
+    // The leg as the TRIAL has it (code review R10), as the dowel branch reads it: a shared storage target's first mortise is
+    // already in the second leg, reused below, never met.
+    const leg = trial === doc ? legs[f.legOf[i]]! : worldParts(trial).find((b) => b.id === legs[f.legOf[i]]!.id)!;
     const tenon = apron.rectTenons!.find((t) => t.end === (i === 0 ? 'min' : 'max'))!;
     const kept_ = keep?.depths?.[i];
     const through = kept_ === 'through';

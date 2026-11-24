@@ -57,6 +57,19 @@ describe('addMortise (spec §4)', () => {
     expect(rectTenonFaults(part(), t)).toEqual([]);
   });
 
+  it('a tenon that already has a kept clear fault still refuses a NEW collision (code review S3: faults compared by hit)', () => {
+    const t: RectTenon = { id: 't', end: 'max', length: 1, width: 1, widthFrom: 'min', widthInset: 0.25, thickness: 0.5, thicknessFrom: 'min', thicknessInset: 0.5 };
+    // A bore from the far face into the tenon's zone: a fault the tenon KEEPS (it was there first).
+    const far: HoleRow = { ...bore, id: 'k', from: 'max', station: 27.75, depth: 0.5 };
+    setup(docOf(post({ rectTenons: [t], holes: [far] })));
+    expect(rectTenonFaults(part(), t)).toContain('clear');
+    // A mortise from the near face into the same zone, clear of the bore: on a clean tenon it is refused, so here too.
+    const near = { ...M, station: 27.2, long: 0.5, depth: 0.5 };
+    expect(s().addMortise('p', near)).toBe(MORTISE_MEETS_RECT);
+    expect(s().past.length).toBe(0);
+    expect(mortisesOf(part())).toEqual([]);
+  });
+
   it('a stale id does nothing; refused while exploded and while gesturing', () => {
     expect(s().addMortise('gone', M)).toBeNull();
     useStore.setState({ explode: 1 });

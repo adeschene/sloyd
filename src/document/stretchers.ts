@@ -764,6 +764,7 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
   // The rows, written on a trial document through `mapWorld` (lowered to each storage target in its own frame); a row two
   // rungs plan is compared in the second rung's leg, after the first's write.
   let trial = doc;
+  const closure = new Set(planned.map((p) => p.m.rung.id));
   const writer = new Map<string, Planned>();
   const firstLeg = new Map<string, string>();
   const placed: { p: Planned; i: number; legId: string; rowId: string }[] = [];
@@ -775,6 +776,10 @@ export function refitPlan(doc: SloydDocument, rungId: string): RefitPlan | strin
       // (Add's reuse, spec §6.1: the shared row of a linked leg), else bore a new one.
       const reused = old ? undefined : leg.holes.find((r) => seatedIn(p.rung, tenonPair(p.rung)![i]!, leg, r));
       if (reused) {
+        // Only a row of the closure's own: one another rung already sits in is a second rung on the first, refused as Add
+        // refuses it (ruling TFa; code review R10 — Fit put a copy of a rung into the rung's own sockets).
+        const holder = world.find((a) => !closure.has(a.id) && a.id !== leg.id && builtTenons(a).some((x) => seatedIn(a, x, leg, reused)));
+        if (holder) return stretcherTaken(nameOf(holder));
         placed.push({ p, i, legId: leg.id, rowId: reused.id });
         continue;
       }
