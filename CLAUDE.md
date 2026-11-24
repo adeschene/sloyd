@@ -358,7 +358,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     the one exception); actions with side effects outside `edit()` refuse at entry (`readOnly()`); `setTool` refuses all but
     Select; `setExplode` is the one writer. The UI lock is `EditLock`'s disabled `<fieldset>` around EDITING regions only; the
     explode offset is a render-time translation, never written back. **Drawings:** `drawView` takes lines from `boardEdges`
-    and `holeDrawingSegments`, occluders from the HOLE-FREE `worldBodies`; ONE facing test (`EDGE_ON`). Non-curved drawings
+    and `holeDrawingSegments`, occluders from the HOLE-FREE `worldBodies` (ONE exception: a head's inner ring seen into the head along its axis is not hidden by its own part, R9); ONE facing test (`EDGE_ON`). Non-curved drawings
     are byte-for-byte unchanged (`drawingIdentity`).
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles, round tenons, dovetails and rect tenons become geometry, and bodies
     stay CONVEX; `pocketCells` is stock minus RECTANGULAR cuts only.** Anything that draws, edges,
@@ -547,7 +547,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15859 tests (2 todo) across 476 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15868 tests (2 todo) across 476 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -556,7 +556,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–879). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–880). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

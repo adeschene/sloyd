@@ -5,7 +5,8 @@ import { partGeometry } from './bodies';
 import { camLoop } from './holes';
 import { fromWorld, toWorld } from './snapPoints';
 import { camPart } from './camBoltFixtures';
-import { FRONT, ISO, TOP } from './drawing';
+import { drawView, FRONT, ISO, TOP } from './drawing';
+import { sectionViewOf } from './sectionView';
 import { chiralHoled, sameSet } from './turnFixtures';
 import { mirrorPart } from './frames';
 import type { HoleRow } from './types';
@@ -389,3 +390,53 @@ describe('mortiseDrawingSegments: a stepped mortise (haunched tenons spec §7.2)
   });
 });
 
+
+describe('a head\'s inner ring is seen through its own open head (code review R9, the user\'s ruling 2026-11-24)', () => {
+  // `pin` deepened, under a 1/2" counterbore 1/4" deep (the step at y = 1/2) or a 90° countersink (its foot at y = 5/8).
+  // Looking INTO the mouth along the axis, the line of sight from the inner ring runs up the head's own void, so the part's
+  // own wood hides nothing of it: drafting draws it solid. Another part over the mouth still hides it.
+  const cbore: HoleRow = { ...pin, depth: 0.5, head: 'counterbore', headDiameter: 0.5, headDepth: 0.25 };
+  const csink: HoleRow = { ...pin, depth: 0.5, head: 'countersink', headDiameter: 0.5, headAngle: 90 };
+  // Screen segments on the ring of radius `r` about the hole's centre (TOP: right = x, up = -z; the centre is (5, -2)).
+  const onRing = (segs: { a: number[]; b: number[] }[], r: number) =>
+    segs.filter(({ a, b }) => [a, b].every((p) => Math.abs(Math.hypot(p[0]! - 5, p[1]! + 2) - r) < 1e-6));
+  const inner = 0.125;
+  it('a counterbore in Plan: the step\'s inner ring is visible, a full ring', () => {
+    const d = drawView([side([cbore])], TOP);
+    expect(onRing(d.visible, inner)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+  });
+  it('a countersink in Plan: the bore\'s mouth at the cone\'s foot is visible too (the same convention, Claude\'s call)', () => {
+    const d = drawView([side([csink])], TOP);
+    expect(onRing(d.visible, inner)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+  });
+  it('with no hidden lines (the sheet\'s section and exploded views) the ring is kept in Plan', () => {
+    expect(onRing(drawView([side([cbore])], TOP, undefined, { hiddenLines: false }).visible, inner)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+  });
+  it('a section through the head, seen from above, shows the step\'s inner ring', () => {
+    const section = { axis: 'top' as const, at: 0.6, flip: false };
+    const view = sectionViewOf(section);
+    expect(view.toward).toEqual(TOP.toward);
+    const d = drawView([side([cbore])], view, undefined, { hiddenLines: false, section });
+    const r = (p: number[]) => Math.hypot(p[0]! - 5, p[1]! - dotUp(view));
+    expect(d.visible.filter(({ a, b }) => Math.abs(r(a) - inner) < 1e-6 && Math.abs(r(b) - inner) < 1e-6)).toHaveLength(DRAWING_HOLE_SEGMENTS);
+  });
+  it('another part lying over the mouth still hides the ring', () => {
+    const lid = createBoard({ id: 'lid', length: 30, width: 11.25, thickness: 0.75, position: [0, 0.75, 0] });
+    const d = drawView([side([cbore]), lid], TOP);
+    expect(onRing(d.visible.filter((s) => s.part === 's'), inner)).toHaveLength(0);
+  });
+  it('from below (looking at the bore\'s far end, not into the head) nothing changes: the step stays hidden', () => {
+    const BOTTOM = { ...TOP, toward: [0, -1, 0] as [number, number, number], up: [0, 0, 1] as [number, number, number] };
+    const d = drawView([side([cbore])], BOTTOM);
+    const r = (p: number[]) => Math.hypot(p[0]! - 5, p[1]! - 2);
+    const R = 0.25;
+    // The far rim r is visible from below (the bore's own mouth there is its exit: a blind bore has none, so it is hidden).
+    expect(d.visible.filter(({ a, b }) => Math.abs(r(a) - R) < 1e-6 && Math.abs(r(b) - R) < 1e-6)).toHaveLength(0);
+  });
+  it('from the side the head\'s rings are as before (hidden)', () => {
+    const d = drawView([side([cbore])], FRONT);
+    expect(d.visible.filter((s) => Math.abs(s.a[1]! - 0.5) < 1e-9 && Math.abs(s.b[1]! - 0.5) < 1e-9 && Math.abs(s.a[0]! - s.b[0]!) < 0.3 && Math.abs(s.a[0]! - 5) < 0.3)).toHaveLength(0);
+  });
+});
+// The screen `up` coordinate of the hole's centre (5, y, 2) in a view.
+const dotUp = (v: { up: readonly number[] }) => 5 * v.up[0]! + 2 * v.up[2]!;

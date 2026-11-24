@@ -211,6 +211,9 @@ function ConstructionLines({ lines, view, d, map }: { lines: readonly AnyLine[];
   return <path className="plan-construction" d={segs.map((s) => `M${map(s.a).map((n) => n.toFixed(2)).join(' ')}L${map(s.b).map((n) => n.toFixed(2)).join(' ')}`).join('')} />;
 }
 
+/** Packed placed dimensions, outermost row first, stored order kept within a row (a stable sort). */
+const byRowOutermostFirst = (ps: Packed): PackedLine[] => [...ps].sort((p, q) => q.row - p.row);
+
 /** One elevation with its dimensions: chain above/left, overall below/right (spec §5.4); placed dimensions in rows beyond
  *  the overall one, each extension line from its anchor (placed-dimensions spec §6.2). */
 function Elevation({ d, at, scale, h, v, view, lines, placedH, placedV }: {
@@ -263,12 +266,16 @@ function Elevation({ d, at, scale, h, v, view, lines, placedH, placedV }: {
     <g>
       <Lines d={d} map={map} hidden />
       {lines && <ConstructionLines lines={lines} view={view} d={d} map={map} />}
+      {/* Placed dimensions first, the OUTERMOST row first (code review R9, the user's ruling 2026-11-24): a placed
+          extension line runs from its anchor out through the overall dimension's band and every nearer row, so each label
+          it passes is drawn after it and its halo (`.plan-dim-label`, styles.css) masks the line. No placed dimension: the
+          markup is exactly as before (inv 65). */}
+      {placedH && byRowOutermostFirst(placedH).map(hPlaced)}
+      {placedV && byRowOutermostFirst(placedV).map(vPlaced)}
       {h.overall && hDim(h.overall, bottom + DIM_BAND / 2, bottom)}
       {h.chain.map((c) => hDim(c, top - DIM_BAND / 2, top))}
       {v.overall && vDim(v.overall, right + DIM_BAND / 2, right)}
       {v.chain.map((c) => vDim(c, left - DIM_BAND / 2, left))}
-      {placedH && placedH.map(hPlaced)}
-      {placedV && placedV.map(vPlaced)}
     </g>
   );
 }

@@ -41,7 +41,7 @@ export function holeDrawingSegments(b: Board, toward: readonly number[], visible
 }
 
 /** `holeDrawingSegments` with each segment's ROW id, so the Plans sheet can key a row's lines (feature callouts spec §4.1). */
-export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOnly = false): { A: Vec3; E: Vec3; row: string }[] {
+export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOnly = false): Line[] {
   const holes = partGeometry(b).holes;
   if (holes.length === 0) return [];
   const checks = visibleOnly ? stockChecks(b) : null;
@@ -57,7 +57,11 @@ export function holeDrawingTagged(b: Board, toward: readonly number[], visibleOn
   return [...lines.flatMap((l) => l.rims), ...lines.flatMap((l) => l.walls)];
 }
 
-type Line = { A: Vec3; E: Vec3; row: string };
+/** `into` (code review R9, the user's ruling 2026-11-24): on a headed hole's INNER ring only (the mouth of every piece past
+ *  the head: a counterbore's step ring r, a countersink's cone foot r), the unit axis from the mouth into the stock. Looking
+ *  into the mouth along it, the sight line from that ring runs up the head's own open void, so drawView does not let the
+ *  part's own wood hide it. Absent on every other line. */
+type Line = { A: Vec3; E: Vec3; row: string; into?: Vec3 };
 type ToWorld = (p: readonly number[]) => Vec3;
 
 /** A square hole's lines, as they always were (drawingIdentity): its world frame from mapped points only — centre C,
@@ -68,24 +72,33 @@ function squareLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
   const walls: Line[] = [];
   const f = frameLines(h, P, toward);
   const { C, A, r, edgeOn } = f;
+  // A headed bore's mouth is the head's inner ring (`!mouth`): seen INTO the head along the axis it is visible (code review R9).
+  const len = Math.hypot(A[0]!, A[1]!, A[2]!);
+  const into: Vec3 | null = !mouth && len > 0 ? [A[0]! / len, A[1]! / len, A[2]! / len] : null;
+  const intoView = into !== null && into[0] * toward[0]! + into[1] * toward[1]! + into[2] * toward[2]! <= -(1 - 1e-9);
+  const tag = (l: Line): Line => (into ? { ...l, into } : l);
   for (const t of [0, h.depth]) {
     if (clean && !h.through && t === h.depth) continue;   // visibleOnly: a clean blind bottom is always hidden
-    if (clean && !mouth && t === 0) continue;             // visibleOnly: a headed bore's mouth is the step, inside the stock
+    if (clean && !mouth && t === 0 && !intoView) continue;   // visibleOnly: a head's inner ring is inside the stock, unless seen into the head
     if (cut && t === 0) { rims.push(...cutMouthLines(h, cut, P, toward)); continue; }   // the mouth is the ring ON the cut plane
     if (edgeOn && r) {
       // Edge-on, the rim projects to exactly the diameter across r (ruling R2): ONE segment, not 96 chords folded back
       // along one line, so a hidden rim reads dashed on the sheet.
       const k = t / h.depth;
       const c = [C[0] + k * A[0]!, C[1] + k * A[1]!, C[2] + k * A[2]!];
-      rims.push({
+      const l: Line = {
         A: [c[0]! - r[0]!, c[1]! - r[1]!, c[2]! - r[2]!],
         E: [c[0]! + r[0]!, c[1]! + r[1]!, c[2]! + r[2]!],
         row: h.row,
-      });
+      };
+      rims.push(t === 0 ? tag(l) : l);
       continue;
     }
     const ring = holeRing(h, t, DRAWING_HOLE_SEGMENTS).map(P);
-    for (let i = 0; i < ring.length; i += 1) rims.push({ A: ring[i]!, E: ring[(i + 1) % ring.length]!, row: h.row });
+    for (let i = 0; i < ring.length; i += 1) {
+      const l: Line = { A: ring[i]!, E: ring[(i + 1) % ring.length]!, row: h.row };
+      rims.push(t === 0 ? tag(l) : l);
+    }
   }
   if (r && !clean && cut) {
     // Each silhouette generator runs from where it meets the cut plane to the bottom (the stock end's run is air).

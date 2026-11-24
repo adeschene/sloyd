@@ -39,6 +39,14 @@ describe('PlansSheet', () => {
     render(<PlansSheet onClose={() => {}} />);
     expect(screen.getByText('Nothing to draw yet.')).toBeInTheDocument();
   });
+  it('an empty sheet still says how many placed dimensions it cannot draw (inv 65: nothing disappears silently; code review R9)', () => {
+    const doc = { ...createDocument('Gone'), dimensions: [{ id: 'd', axis: 'x' as const, a: { part: 'gone', frac: { length: 0 as const, width: 0 as const, thickness: 0 as const } }, b: { at: [1, 0, 0] as [number, number, number] } }] };
+    act(() => useStore.getState().replaceDocument(doc));
+    expect(useStore.getState().doc.dimensions).toHaveLength(1);
+    render(<PlansSheet onClose={() => {}} />);
+    expect(screen.getByText('Nothing to draw yet.')).toBeInTheDocument();
+    expect(screen.getByText('1 placed dimension not drawn — its part was deleted')).toBeInTheDocument();
+  });
 
   it('a metric Plans sheet carries the sheet note; an imperial one does not', () => {
     act(() => useStore.getState().replaceDocument(cabinetsDoc()));
@@ -559,7 +567,8 @@ describe('PlansSheet placed dimensions (placed-dimensions spec §6)', () => {
     act(() => useStore.getState().setSection({ axis: 'front', at: 5, flip: false }));
     const { container } = render(<PlansSheet onClose={() => {}} />);
     // The piece's scale, read off the paper: its front overall dimension spans the 30" length.
-    const overall = views(pieceFigure(container))[1]!.querySelector('.plan-dim > line')!;
+    // (Placed dimensions draw first since code review R9, so the overall is the first `.plan-dim` outside a placed one.)
+    const overall = [...views(pieceFigure(container))[1]!.querySelectorAll('.plan-dim')].find((g) => !g.closest('.plan-dim-placed'))!.querySelector('line')!;
     const pieceScale = (Number(overall.getAttribute('x2')) - Number(overall.getAttribute('x1'))) / 30;
     const svg = container.querySelector('[aria-label^="Section A–A"]')!;
     const sectionWidth = Number(svg.getAttribute('viewBox')!.split(' ')[2]);
