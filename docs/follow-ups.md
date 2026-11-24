@@ -11177,3 +11177,5 @@ equivariance: no defect. Overall dimensions match the drawing bounds on every fi
 **Owed to the user:** by eye on dev and a real print — the label halo (screen and print), the counterbore's solid step ring in Plan
 and in a section through its head.
 **Status:** built on `prints-r9`, not merged; browser pass owed.
+
+**Status:** MERGED and DEPLOYED 2026-11-24 as `eaf1de18` (`index-DeYCPixf.js`, CSS `index-QzqspeGu.css`); browser pass PASS by the user's eye (`docs/browser-verification-prints-r9.md`). Open: record-only items above; R15 lead (untyped test overrides).

@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `8735984d` (merge `9a73b670` of `support-r8b`), bundle `index-B6CEU0yp.js`, CSS `index-BtubPYXD.css`, SCHEMA 44** (code review R8b part 1: N1-d, T7g amended, and the cleat under a top, fu 879, deployed 2026-11-24; detail: `docs/rounds.md`).
-- **Rollback:** to `d3219460` (brings back the cleat-strip false flag), `ceb1ba78` (the mutual lap) or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-24):** R9 (`docs/code-review-2026-11-22.md` §5; R8 done but fu 879's sliver rest and one-level cycles, ask first, and the hangs clauses' copy review); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **Production: `eaf1de18` (merge of `prints-r9`), bundle `index-DeYCPixf.js`, CSS `index-QzqspeGu.css`, SCHEMA 44** (code review R9, what is printed, fu 880, deployed 2026-11-24; detail: `docs/rounds.md`).
+- **Rollback:** to `8735984d` (brings back R9's print defects), `d3219460` (the cleat-strip false flag), `ceb1ba78` (the mutual lap) or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT (2026-11-24):** R10 (`docs/code-review-2026-11-22.md` §5); owed: fu 879's sliver rest and one-level cycles (ask first), the hangs clauses' copy review; fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
