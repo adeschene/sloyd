@@ -191,8 +191,11 @@ export function TapeReadout() {
       store.setTapeAnchor({ kind: 'offset', at, owner: root.owner, base: root });
       return;
     }
+    // The anchor goes only when the guide was placed, as the line branch above (code review R14: `addGuide` returns void
+    // and the store may decline it).
+    const before = store.doc;
     store.addGuide(at);
-    store.clearTapeAnchor();
+    if (useStore.getState().doc !== before) store.clearTapeAnchor();
   };
 
   return (

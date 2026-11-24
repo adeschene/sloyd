@@ -769,7 +769,10 @@ export function offsetPoint(
   const length = Math.hypot(dx, dy, dz);
   if (length === 0) return null;
   const k = distance / length;
-  return [anchor[0] + dx * k, anchor[1] + dy * k, anchor[2] + dz * k];
+  const at: [number, number, number] = [anchor[0] + dx * k, anchor[1] + dy * k, anchor[2] + dz * k];
+  // A finite distance can still overflow over a short direction (a 309-digit entry reads as 1e308): a point that is not
+  // finite cannot be placed, so it is refused here too, never handed to a guide or the anchor (code review R14).
+  return at.every(Number.isFinite) ? at : null;
 }
 
 export type { TapeAxis };
