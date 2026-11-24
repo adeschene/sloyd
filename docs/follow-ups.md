@@ -11208,3 +11208,5 @@ the cam pair; no defect).
   breaks out of the leg's face; its fixture now uses a sound 3/8" bore.
 - Browser check 2/2 PASS (`docs/browser-verification-tenons-r10.md`): Add apron, dowelled and tenoned, on Shape-linked twins.
 **Status:** built on `tenons-r10`, not merged. Suite 15877 + 2 todo across 478 files.
+
+**Status:** MERGED and DEPLOYED 2026-11-24 as `23c8dc4e` (`index-D_TFajmo.js`); browser check 2/2 PASS. Open: the record-only items above.
