@@ -238,7 +238,7 @@ function tipsMessage(boxes: Box[], grounded: Set<number>, onFloor: (i: number) =
  * part's floor test on its tenon-trimmed wood (a built tenon is never a contact) or, for a curved part, its flat wood (AI-curves
  * spec B3), replacing the box's.
  */
-function groundedSet(boxes: Box[], touching: Box[][], tapered: boolean[], skip: number | null = null, lean: LeanView | null = null, joint: ((i: number, j: number) => boolean) | null = null, stands: readonly boolean[] | null = null): Set<number> {
+function groundedSet(boxes: Box[], touching: Box[][], tapered: boolean[], skip: number | null = null, lean: LeanView | null = null, joint: ((i: number, j: number) => boolean) | null = null, stands: readonly boolean[] | null = null, skip2: number | null = null): Set<number> {
   const plain = (i: number, j: number) => (tapered[i] || tapered[j]
     ? touching[i].some((a) => touching[j].some((b) => connected(a, b)))
     : connected(boxes[i], boxes[j]));
@@ -249,12 +249,12 @@ function groundedSet(boxes: Box[], touching: Box[][], tapered: boolean[], skip: 
   // by its joint too. No tenon in the document: `joint` is null and the walk is exactly as before.
   const joined = joint ? (i: number, j: number) => joint(i, j) || touches(i, j) : touches;
   const grounded = new Set<number>();
-  const queue = boxes.flatMap((b, i) => (i !== skip && (lean ? lean.floor[i] : stands ? stands[i] : b.min[1] <= TOUCH) ? [i] : []));
+  const queue = boxes.flatMap((b, i) => (i !== skip && i !== skip2 && (lean ? lean.floor[i] : stands ? stands[i] : b.min[1] <= TOUCH) ? [i] : []));
   queue.forEach((i) => grounded.add(i));
   while (queue.length) {
     const i = queue.shift()!;
     boxes.forEach((_, j) => {
-      if (j !== skip && !grounded.has(j) && joined(i, j)) {
+      if (j !== skip && j !== skip2 && !grounded.has(j) && joined(i, j)) {
         grounded.add(j);
         queue.push(j);
       }
@@ -338,11 +338,12 @@ function coverage(b: Box, cs: Contact[], axis: number, side: -1 | 1): number {
  * floor without `i` (`groundedWithout(i)`, the top-face clause's own guard), so two parts never hold each other up off
  * the ground. HELD WITHOUT ME THROUGH A JOINT (N1-d, code review R8b, T7g amended): in the outer test, not by a partner held
  * ONLY through this part (held with it, not without it, one level); a partner that hangs anyway still holds (the peg in a
- * hanging shelf is not blamed). A full alternative to (a)–(c), for any part,
+ * hanging shelf is not blamed). When D6's side lap or (d) asks the inner test (`innerTop`), a top contact counts if the part
+ * above reaches the floor without both parts and is held without the partner (R8b: the cleat under a top). A full alternative to (a)–(c), for any part,
  * leaning or not, with no coverage threshold (that belongs to the contact clauses). It is ADDED: (a), (b), (c), the
  * coverage threshold and both halves of the top-face clause run exactly as before (inv 39's PROHIBITION).
  */
-function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number | null, allowTop: boolean, groundedWithout: (skip: number) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null): boolean {
+function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number | null, allowTop: boolean, groundedWithout: (skip: number, also?: number | null) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null, innerTop = false): boolean {
   const b = boxes[i];
   const all = without === null ? contacts[i] : contacts[i].filter((c) => c.other !== without);
   // D6 (code review N1, R8): held WITHOUT me. In the OUTER test (`allowTop`) a part under it counts only when it reaches the
@@ -358,7 +359,7 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
   // them, hold neither up. A partner that hangs WITH this part too is its own fault and still counts (one fault, one
   // report: the peg in the hanging shelf is not blamed, as (a)'s load is not). The partner may lean: its floor test is
   // the walk's seed. The inner test keeps (d) as it was, which bounds the recursion.
-  const heldWith = (o: number, w: number | null) => isHeld(o, boxes, contacts, w, false, groundedWithout, lean, partners, stands);
+  const heldWith = (o: number, w: number | null) => isHeld(o, boxes, contacts, w, false, groundedWithout, lean, partners, stands, true);
   if (partners && partners[i]!.some((o) => o !== without && groundedWithout(i).has(o)
     && (!allowTop || seed(o) || heldWith(o, i) || !heldWith(o, null)))) return true;
   // Splayed legs §7.2: a leaning part is held only by resting (a); "between" and "lapped" never apply to it, and a pair
@@ -370,19 +371,24 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
   const thin = Math.min(...ext);
   // `o` never leans here (a leaning part's contacts are rests, filtered out above), so its box is its floor test — its
   // trimmed wood when it has a built tenon or a curve (`stands`, ruling T7f and the curved-part floor test).
-  const heldWithoutMe = (o: number) => (stands ? stands[o]! : boxes[o].min[1] <= TOUCH) || (groundedWithout(i).has(o) && isHeld(o, boxes, contacts, i, false, groundedWithout, lean, partners, stands));
+  const heldWithoutMe = (o: number, top = false) => (stands ? stands[o]! : boxes[o].min[1] <= TOUCH) || (groundedWithout(i).has(o) && isHeld(o, boxes, contacts, i, false, groundedWithout, lean, partners, stands, top));
   return cs.some((c) => {
     if (ext[c.axis] - thin > 1e-9) return false;
     // D6: a SIDE lap counts, in the outer test, only when the part lapped is held without this one — the top-face clause's
     // own guard. A lap is symmetric (each broad face touches the other), so unlike a rest it cannot say which part carries
     // which: two panels lapped to each other hold neither up (fu 176's mutual lap).
-    if (!(c.axis === 1 && c.side === 1)) return !allowTop || heldWithoutMe(c.other);
-    if (!allowTop) return false;
+    if (!(c.axis === 1 && c.side === 1)) return !allowTop || heldWithoutMe(c.other, true);
+    // The inner test, when D6's side lap or N1-d's joint asks it (`innerTop`; R8b, the user's option 1, 2026-11-24): a TOP
+    // contact counts when the part above reaches the floor without BOTH this part and the outer one and is itself held
+    // without this part by the inner test with no top contact — bounded, two levels at most. A cleat screwed up under a
+    // held table top so holds a strip glued to its side or a block dowelled up into it. The top-face clause's own inner
+    // test (`innerTop` false) is exactly as before: a crate wedged under a held cap still holds no shelf (one level only).
+    if (!allowTop) return innerTop && (seed(c.other) || (groundedWithout(i, without).has(c.other) && isHeld(c.other, boxes, contacts, i, false, groundedWithout, lean, partners, stands)));
     return heldWithoutMe(c.other);
   });
 }
 
-function hangsMessage(i: number, boxes: Box[], contacts: Contact[][], groundedWithout: (skip: number) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null): string | null {
+function hangsMessage(i: number, boxes: Box[], contacts: Contact[][], groundedWithout: (skip: number, also?: number | null) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null): string | null {
   if (isHeld(i, boxes, contacts, null, true, groundedWithout, lean, partners, stands)) return null;
   const b = boxes[i];
   const cs = contacts[i];
@@ -1015,11 +1021,13 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   const contacts = solidContactsOf(touching);
   if (lean) addRests(contacts, lean);
   const onFloor = (i: number) => (lean ? lean.floor[i]! : stands ? stands[i]! : boxes[i].min[1] <= TOUCH);
-  const memo = new Map<number, Set<number>>();
-  const groundedWithout = (skip: number) => {
-    if (!memo.has(skip)) memo.set(skip, groundedSet(boxes, touching, tapered, skip, lean, joint, stands));
-    return memo.get(skip)!;
+  const memo = new Map<string, Set<number>>();
+  const groundedWithout = (skip: number, also: number | null = null) => {
+    const key = also === null || also === skip ? `${skip}` : `${Math.min(skip, also)},${Math.max(skip, also)}`;
+    if (!memo.has(key)) memo.set(key, groundedSet(boxes, touching, tapered, skip, lean, joint, stands, also === skip ? null : also));
+    return memo.get(key)!;
   };
+
   boxes.forEach((_, i) => {
     if (onFloor(i) || !grounded.has(i) || overlapping.has(i)) return;
     const message = hangsMessage(i, boxes, contacts, groundedWithout, lean, partners, stands);

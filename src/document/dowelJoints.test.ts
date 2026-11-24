@@ -188,6 +188,19 @@ describe('a joint holds only a part its partner holds WITHOUT it (inv 39 (d), N1
     expect(hangs(doc)[1]!.message).toContain(' Post A, joined to it, is not held without it. Rest');
   });
 
+  it('a block dowelled up into a cleat screwed under a table top is held (the cleat is held by the top without the block)', () => {
+    const leg = (name: string, x: number, z: number) => createBoard({ name, posture: 'flat', length: 2, thickness: 29, width: 2, position: [x, 0, z] });
+    const flat = (name: string, mn: [number, number, number], mx: [number, number, number], holes: HoleRow[] = []): Board =>
+      ({ ...createBoard({ name, posture: 'flat', length: mx[0] - mn[0], thickness: mx[1] - mn[1], width: mx[2] - mn[2], position: mn }), holes });
+    const bore = (id: string, from: 'min' | 'max', station: number): HoleRow =>
+      ({ id, face: 'thickness', from, diameter: D, depth: 0.5, along: 'length', alongFrom: 'min', station, count: 1, pitch: 0, acrossFrom: 'min', inset: 1 });
+    const doc = flatOf(leg('Leg 1', 0, 0), leg('Leg 2', 28, 0), leg('Leg 3', 0, 18), leg('Leg 4', 28, 18), flat('Top', [0, 29, 0], [30, 30, 20]),
+      flat('Cleat', [10, 28.25, 5], [20, 29, 7], [bore('c1', 'min', 2), bore('c2', 'min', 8)]),
+      flat('Block', [10, 25.25, 5], [20, 28.25, 7], [bore('k1', 'max', 2), bore('k2', 'max', 8)]));
+    expect(dowelJoints(doc).map((j) => [j.a, j.b])).toEqual([[5, 6]]);
+    expect(who(doc)).toEqual([]);
+  });
+
   it('a partner off the floor that is held WITHOUT the part still holds it: a rail dowelled between two posts on a base', () => {
     const plinth = createBoard({ name: 'Plinth', posture: 'flat', length: 16, thickness: 1, width: 4, position: [-2.5, 0, -1] });
     const lift = (b: Board): Board => ({ ...b, position: [b.position[0], 1, b.position[2]] });

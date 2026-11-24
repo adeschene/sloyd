@@ -304,7 +304,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     one-level conditions), and the piece must not tip.** **PROHIBITION: do not drop (c),
     the coverage threshold, or either half of the top-face clause.** One fault, one report.
     `groundedSet` is the ONE grounding walk. **Held WITHOUT me (D6):** in the outer test, (a)'s part below counts only if it reaches the floor
-    without the part, and (c)'s SIDE lap only under the top-face guard; the inner one-level test stays unguarded. A LEANING part is supported only by RESTING on
+    without the part, and (c)'s SIDE lap only under the top-face guard; the inner one-level test stays unguarded, and when (c)'s side lap or (d) asks it, a top contact counts if the part above reaches the floor without both parts and is held without the partner (`innerTop`, R8b: the cleat under a top); the top-face clause's own inner test is as before. A LEANING part is supported only by RESTING on
     its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED (inv 58): a seated tenon (or a dowel, mortise, spline, key or biscuit joint, miter or face, invs 66–70) holds either of its two
     parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold; in the outer test NOT by a partner held only THROUGH the part (held with it, not without it, one level: N1-d, T7g amended; a partner that hangs anyway still holds, so the peg in a hanging shelf is not blamed).
 40. **Anything deciding "same cut" derives from a field table checked by `satisfies`** —

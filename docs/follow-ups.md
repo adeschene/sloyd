@@ -11094,3 +11094,22 @@ calls, NONE changed, messages byte-identical; 18 stored designs unchanged (two n
 test too 3; no guard at all 3. Browser files: `tmp/code-review-r8/r8b-dowelled-panels.sloyd`, `r8b-hung-post.sloyd`.
 **Still open in R8b:** adversarial fixtures for (b) and the leaning rests; `leanContacts.ts` not read; real pieces.
 **Status:** R8b part 1 (N1-d) built on `support-r8b`, not merged; browser check owed. Open: N1's sliver rest, the rest of R8b, copy review (index).
+
+**R8b, part 1 continued — THE CLEAT UNDER A TOP (found before merge; the user chose option 1, 2026-11-24).** An advisor read found
+the inner one-level test never counts a TOP contact, so a partner held only by its top face (a cleat screwed up under a table
+top) looks "not held". Probe (`tmp/code-review-r8/cleat.probe-ts.txt`), against `ceb1ba78` and now: a strip glued to the cleat's
+side passed before D6 and is FLAGGED on production (`d3219460`, D6's side-lap guard) — a sound design D6 newly flagged, missed
+because no suite fixture or stored design has the shape; a block dowelled up into the cleat was flagged by N1-d's first version.
+The owner's options were: fix both (chosen), roll back first, or leave production. **Built, narrowed from the remedy as offered
+(Claude's call, recorded):** the offered remedy (the inner test counts a top contact when the part above reaches the floor
+without both parts) broke the PINNED "a crate wedged under a held cap still does not hold the shelf under it" — a screwed cleat
+and a wedged crate are the same geometry. So the wider inner test is asked ONLY by the clauses D6 and N1-d guarded (`innerTop`:
+(c)'s side lap and (d)'s joint), never by the top-face clause's own inner test, which runs exactly as before. Also narrowed: the
+part above must be HELD without the partner (the inner test with no top contact), not only reach the floor, so a strip on a cleat
+under a HANGING shelf is still blamed (D6's lapped-block rule) — bounded, two levels at most. `groundedSet` takes a second
+skipped part (`skip2`); `groundedWithout(skip, also)` is memoised per pair. Check (D6's): 3,018 recorded `checkDesign` calls and
+18 stored designs — NONE changed, messages byte-identical. Tests: `designCheck.test.ts` (the glued strip; the top resting only on
+the strip lends it nothing; the hanging-shelf guard), `dowelJoints.test.ts` (the dowelled block). Mutation: side lap without
+`innerTop` fails 1, the joint without it 1, grounded-only (not held) 1, held-only (no two-part walk) 1 (after the pin was added:
+it survived first), `innerTop` on the top-face clause too 1 (the crate). Suite 15851 + 2 todo across 476 files; build clean.
+**Status:** R8b part 1 (N1-d and the cleat under a top) built on `support-r8b`, not merged; browser check owed. Open: N1's sliver rest, the rest of R8b, copy review (index).
