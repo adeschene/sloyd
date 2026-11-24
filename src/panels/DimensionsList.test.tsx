@@ -35,7 +35,7 @@ describe('DimensionsList (placed-dimensions spec §5)', () => {
     st().replaceDocument(docWith([{ ...toTop, b: { part: 'gone', frac: F0 } }]));
     render(<DimensionsList />);
     expect(screen.getByRole('listitem')).toHaveTextContent('Y a point to a deleted part (part deleted)');
-    await userEvent.click(screen.getByRole('button', { name: 'Delete dimension' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Delete dimension/ }));
     expect(st().doc.dimensions).toHaveLength(0);
   });
 
@@ -57,7 +57,7 @@ describe('DimensionsList (placed-dimensions spec §5)', () => {
 
   it('delete removes the dimension in one undo entry', async () => {
     render(<DimensionsList />);
-    await userEvent.click(within(screen.getByRole('listitem')).getByRole('button', { name: 'Delete dimension' }));
+    await userEvent.click(within(screen.getByRole('listitem')).getByRole('button', { name: /^Delete dimension/ }));
     expect(st().doc.dimensions).toHaveLength(0);
     act(() => st().undo());
     expect(st().doc.dimensions).toHaveLength(1);

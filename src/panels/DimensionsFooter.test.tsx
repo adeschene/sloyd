@@ -25,7 +25,7 @@ describe('DimensionsFooter (placed-dimensions spec §5)', () => {
     act(() => { st().addDimension(a, b, 'x'); });
     expect(toggle()).toHaveAccessibleName('Dimensions · 1');
     expect(toggle()).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Delete dimension' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Delete dimension/ })).toBeEnabled();
     act(() => toggle().click());                          // user closes it
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');
     act(() => { st().addDimension(a, b, 'x'); });
@@ -44,6 +44,6 @@ describe('DimensionsFooter (placed-dimensions spec §5)', () => {
     render(<DimensionsFooter />);
     act(() => st().setExplode(1));
     act(() => toggle().click());
-    expect(screen.getByRole('button', { name: 'Delete dimension' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /^Delete dimension/ })).toBeDisabled();
   });
 });

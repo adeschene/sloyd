@@ -79,13 +79,16 @@ export function GuidesList() {
           const text = describe(g, units);
           const selected = selectedGuideIds.includes(g.id);
           const hidden = hiddenGuideIds.includes(g.id);
+          // Every button names its guide in full, as the Remove button does: two lines along X once shared "Hide Line
+          // along X" and "Line along X" (code review R14).
+          const full = text.remove.replace(/^Remove (\w)/, (_m, c: string) => c.toUpperCase());
           return (
             <li key={g.id} data-guide-id={g.id} className={hidden ? 'guide-row hidden' : selected ? 'guide-row selected' : 'guide-row'}>
-              <button className="guide-eye" aria-label={`${hidden ? 'Show' : 'Hide'} ${text.row}`}
+              <button className="guide-eye" aria-label={`${hidden ? 'Show' : 'Hide'} ${full}`}
                 onClick={() => setGuideHidden(g.id, !hidden)}>
                 <EyeIcon hidden={hidden} />
               </button>
-              <button className="guide-coords" aria-pressed={selected} disabled={hidden}
+              <button className="guide-coords" aria-label={full} aria-pressed={selected} disabled={hidden}
                 onClick={(e) => selectGuide(g.id, isToggleModifier(e))}>
                 {text.row}
               </button>
