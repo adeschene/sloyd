@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `ceb1ba78` (merge `9673c57e` of `neck-r7b`), bundle `index-C1YwEzX0.js`, CSS `index-BtubPYXD.css`, SCHEMA 44** (a loop profile under a narrow neck is too tight, code review R7b, fu 878 G-a, deployed 2026-11-23; detail: `docs/rounds.md`).
-- **Rollback:** to `552ed1d2` or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-23):** R8 (`docs/code-review-2026-11-22.md` §5); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **Production: `d3219460` (merge `648732bf` of `support-r8`), bundle `index-Bcu0HK3g.js`, CSS `index-BtubPYXD.css`, SCHEMA 44** (support is held without me, code review R8a, fu 879, decision D6, deployed 2026-11-24; detail: `docs/rounds.md`).
+- **Rollback:** to `ceb1ba78` or any build back to `366547dd` is free (no schema change) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT (2026-11-24):** R8b (`docs/code-review-2026-11-22.md` §5; fu 879 N1-d ask first); fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -547,7 +547,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 15831 tests (2 todo) across 476 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 15842 tests (2 todo) across 476 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

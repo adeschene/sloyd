@@ -11076,3 +11076,5 @@ each other up and NOTHING is reported (the panel alone hangs). T7g's own words a
 the guard is the one D6 replaced for (c). Probe: `tmp/code-review-r8/d-mutual.probe-ts.txt`. Not fixed: D6 does not name (d).
 **Not done (R8b):** adversarial fixtures for (b), (d) and the leaning rests; `leanContacts.ts` not read.
 **Status:** built on `support-r8`, not merged; browser check owed (one paid Add joinery on `tmp/code-review-r8/r8-mutual-lap.sloyd`: the dialog's "Already in the original" lines). Open: N1's sliver rest, N1-d (ask first), R8b.
+
+**Status:** R8a MERGED `648732bf` and DEPLOYED 2026-11-24 as `d3219460` (`index-Bcu0HK3g.js`); browser check 2/2 PASS (`docs/browser-verification-support-r8.md`). Open: N1's sliver rest, N1-d (ask first), R8b; the copy review of the two new hangs clauses.
