@@ -38,6 +38,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
    changes while focused, so blur must resync from the stored value and must not commit
    when untouched.** Stored values are exact; display rounds. A MIXED field (`value: null`)
    must write nothing on an untouched blur; its test asserts the error state too.
+   **A SETTLED field shows the STORED value (code review R13, P3):** a store action that declines silently (a size limit,
+   R7; the explode gate) returns void like success and never changes `value`, so the adopt effect never runs; DimensionField
+   therefore re-reads `value` once after every commit the caller took (a commit counter, not a ref: the commit's own
+   `setText` is skipped when the typed text is already its formatted form). Every draft field adopts a change of its SHOWN
+   value (a units switch) unless mid-edit — `AutoField` and Dovetails' `LengthField` key the effect on the shown text, since
+   their formatter is a new function each render. A typed field owns its refusal (ruling R7): the sentence is the field's
+   error, the typed text kept, until its own next commit, an external change of its value, or Escape; the cut rows too
+   (R13, the user's ruling 2026-11-24). Escape in a field is the field's: a sheet's window Escape listener skips text entry.
 6. **`add_header` does not merge across nginx levels** — `security-headers.conf` is
    `include`d in every block.
 7. **`autoSave` must never throw**; it reports via `storage.available`.
@@ -206,6 +214,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     a window listener. `Viewport` gets it as `shortcutsSuspended`. The modifier test is
     part of the condition, not an early return, or Ctrl+Z is swallowed. `TapeReadout`'s own
     X/Y/Z branch is forced, not redundant.
+    **Text entry is only what a person TYPES into (code review R13, P4, decision D13):** text-like inputs (text, search,
+    email, url, tel, password, number), textareas and editable content (`isTextEntry`). The window guard is `keepsKey`: text
+    entry keeps every key; a focused SELECT keeps unmodified printable keys and arrows only; a checkbox, radio or slider keeps
+    nothing (they keep focus after a change, and once swallowed Ctrl+Z, Delete and Escape).
 28. **`TapeReadout` stays unconditionally mounted** (it owns `tapeTyped`'s anchor-loss
     clear), and typed capture APPENDS. The displayed text and the next keystroke's effect
     must not disagree.

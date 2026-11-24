@@ -179,7 +179,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 5. **A field with a local draft (`DimensionField`, `NameField`) skips adopting external
    changes while focused, so blur must resync from the stored value and must not commit
    when untouched.** Stored values are exact; display rounds. A MIXED field (`value: null`)
-   must write nothing on an untouched blur; its test asserts the error state too.
+   must write nothing on an untouched blur; its test asserts the error state too. **A settled field shows the STORED value**
+   (a silent store refusal returns void like success; R13); a typed field owns its refusal (R7, cut rows included).
 6. **`add_header` does not merge across nginx levels** — `security-headers.conf` is
    `include`d in every block.
 7. **`autoSave` must never throw**; it reports via `storage.available`.
@@ -250,7 +251,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     listener takes the modal flag (`modalOpen`) explicitly**, because `inert` cannot reach
     a window listener. `Viewport` gets it as `shortcutsSuspended`. The modifier test is
     part of the condition, not an early return, or Ctrl+Z is swallowed. `TapeReadout`'s own
-    X/Y/Z branch is forced, not redundant.
+    X/Y/Z branch is forced, not redundant. Text entry is only what is TYPED into (`isTextEntry`); the guard is `keepsKey` (a
+    focused select keeps unmodified printable keys and arrows only; R13, D13).
 28. **`TapeReadout` stays unconditionally mounted** (it owns `tapeTyped`'s anchor-loss
     clear), and typed capture APPENDS. The displayed text and the next keystroke's effect
     must not disagree.
@@ -545,7 +547,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16033 tests (2 todo) across 484 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16078 tests (2 todo) across 488 files (timing guards: re-run quiet)
 npm run build      # tsc -b && vite build — this is the typecheck gate
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -554,7 +556,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–883). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–884). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

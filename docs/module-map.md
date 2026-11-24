@@ -1363,7 +1363,9 @@ src/
 │                     ellipse as a `<path>` of TILT_ELLIPSE_POINTS points in user units and its slanted band (`quad`);
 │                     MaterialsDialog ("Materials & prices": built-in prices, custom definitions + prices, library rows;
 │                     one Save = one project edit + library + prices; refuses, never clamps) on materialsDraft.ts (THE
-│                     pure rows/refusals/planSave/rebaseRows) and MaterialDefinition; its Edge banding section on bandTypesDraft.ts
+│                     pure rows/refusals/planSave/rebaseRows) and MaterialDefinition; priceDraft.ts (THE price text, parse and keep
+│                     rule for all three sections: an untouched field keeps its stored price exactly, R13; every size field keeps its
+│                     stored size the same way: `keptDim`, `draftSheet` from `sheetFrom`, `lengthOf`); its Edge banding section on bandTypesDraft.ts
 │                     (THE pure band rows: newBandRow, fromDraft, bandRowRefusal — an ADDED fault judged against the STORED band
 │                     types, a name clash refused only when typed —, planBandTypes, rebaseBandRows; kind from `+ Add band type ▾`,
 │                     never a select, P3; delete refused while used, `Used by N parts` in world parts); its Hardware section on hardwareTypesDraft.ts (THE pure
@@ -1496,7 +1498,7 @@ src/
 │                     (the dovetail bench pair: no font-size on its text, inv 19; blackened and kept together in print;
 │                     `.cutlist-bench-lap`, half-blind's lap plane: a dashed line as the baseline, the lap unshaded wood — fu 520)
 ├── App.persistence.test.tsx  App over the REAL storage adapter and jsdom localStorage (fu 871): load-is-not-a-save, kept/retried writes, delete, pagehide, another tab; re-imports the module graph per test (`fresh()`) because the adapter singleton keeps `available`
-├── textEntry.ts      `isTextEntry` (the ONE text-entry test for shortcuts, fu 9); `blurBeforeCanvasPress` (review V1: App's capture-phase pointerdown on `.viewport-stack` blurs a focused field before any tool or the gizmo reads the document; a canvas target only)
+├── textEntry.ts      `isTextEntry` (the ONE text-entry test, fu 9: typed-into inputs, textareas, editable content; R13 P4); `keepsKey` (THE window-shortcut guard: text entry keeps every key, a focused select unmodified printable keys and arrows, D13); `blurBeforeCanvasPress` (review V1: App's capture-phase pointerdown on `.viewport-stack` blurs a focused field before any tool or the gizmo reads the document; a canvas target only)
 └── App.tsx           layout, autosave/restore, the ONE keydown effect (inv 27), `pending`, `committed`, `writeFailed`,
                       the pagehide/visibility flush and `watchProject` (inv 29), switchToken and `adoptProject` (inv 32), `.app-shell` inert behind any modal; `FEATURE_CHECK_FAILED` (the joinery
                       dialog REFUSED when checking features against joints throws, fu 244, P8)
