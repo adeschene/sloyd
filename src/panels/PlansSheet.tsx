@@ -8,6 +8,7 @@ import { planSlotJoints } from '../document/slotJointKeys';
 import { hardwareTotals, hardwareUseText } from '../document/hardware';
 import { isAnyLine } from '../document/types';
 import { EXPLODE_SPREAD } from '../document/explode';
+import { detachedNote, placedDimLines } from '../document/placedDims';
 import { ExplodedFigure, PlanTrio, SectionBlock, trioScale } from './PlanFigure';
 
 /** The sheet's own explode amount (spec §5.2): local view state, separate from the viewport's. */
@@ -27,6 +28,8 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
   const section = useStore((s) => s.section);
   const exploded = useStore((s) => s.explode > 0);
   const parts = worldParts(doc);
+  // Only an empty sheet reads this (a drawn sheet counts detached dimensions in its figure).
+  const emptyDetached = parts.length === 0 && doc.dimensions.length > 0 ? placedDimLines(parts, doc.dimensions, doc.units).detached : 0;
   const hardware = hardwareTotals(doc); // memoised per document object by hardwareTotals itself, as CutList reads it
   const assemblies = useMemo(() => planAssemblies(doc), [doc]);
   // Stable across the slider's ticks, so PlanTrio's memo holds (fu 263).
@@ -78,7 +81,11 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
         </header>
 
         {parts.length === 0 ? (
-          <p className="cutlist-empty">Nothing to draw yet.</p>
+          <>
+            <p className="cutlist-empty">Nothing to draw yet.</p>
+            {/* No figure to carry the note: a placed dimension whose part is gone is still SAID (inv 65; code review R9). */}
+            {emptyDetached > 0 && <p className="plans-notes">{detachedNote(emptyDetached)}</p>}
+          </>
         ) : (
           <>
             <section className="plans-section">
