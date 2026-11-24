@@ -12,6 +12,7 @@ import { resolveBoard } from './shapes';
 import { displayNames, instancesOn, parentPath, partAt, worldParts } from './tree';
 import { storageKey, writeBackParts } from './treeEdit';
 import { notClear, slabOn, type ClearKind, type JointZone } from './jointClear';
+import { storableMortise, storableRow } from './holeRebase';
 
 /**
  * The corner planner (box-joints spec §3, §6; dovetails spec §3.1, §6): the ONE home of corner finding, the exact run-out
@@ -271,6 +272,13 @@ function moveEnd<P, F extends string>(kind: JointKind<P, F>, b: Board, op: EndOp
   if (exact && side === -1) b.position[op.k] = op.far;
   return true;
 }
+
+/** Whether the loader keeps every hole row's (and mortise's) re-anchored numbers after the moves (`tenonGrow`'s and Level
+ *  the ends' rule): one failing it sat in wood a move trimmed off, and storing it would drop it silently on the next load (code
+ *  review R11, A-1). Refused with `holeInTheWay`, before any mutation (inv 41). A mortise is refused earlier anyway
+ *  (`featureOf`); a FACE SLOT is not judged here: the kind's planner confirms every face slot on the trial parts
+ *  (`faceSlotJointRefusal`, fu 857), which refuses a trimmed-off slot in the slot's own words. */
+const storable = (b: Board): boolean => b.holes.every(storableRow) && (b.mortises ?? []).every(storableMortise);
 
 /** `resizeEnd`, false on its one refusal (rebaseCuts): a cut stored into the moving end that cannot be re-faced. */
 function tryResize(b: Board, k: number, side: -1 | 1, amount: number): boolean {
@@ -625,6 +633,9 @@ export function planCorners<P, F extends string>(
       if (hit) return copy.featureInTheWay(nameOf(b), hit.kind);
       jSteps.set(b.id, steps);
     }
+    // After EVERY move (the run ends and the J move): a hole row in the wood a move trimmed off comes out of
+    // `resizeEnd`'s rebase with a negative station or inset, which the loader DROPS (code review R11, A-1).
+    if (!storable(clone)) return copy.holeInTheWay(nameOf(b));
     planned.set(b.id, clone);
   }
 
@@ -717,6 +728,7 @@ export function planCorners<P, F extends string>(
       const jd = axisDimensions(own)[steps[0]!.J]!;
       own[jd] = planned.get(rep.id)![jd];
     }
+    if (!storable(own)) return copy.holeInTheWay(nameOf(rep));
     for (const e of repEnds) {
       const op = ops.get(e)!;
       const { plan, side } = placed.get(e)!;

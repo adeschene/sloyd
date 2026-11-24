@@ -105,11 +105,15 @@ export const dovetailRun = (d: Dovetail): number => d.depth + lipOf(d);
  * trial copy) carries J lips (`carriesJLips`): one part's J is never shrunk by two sources. `H` is that span's length (`b[J]`
  * exactly on a part without J lips or margins).
  */
+/** A pins entry's `lap` strictly inside a part `thickness` thick (to 1e-9; NaN fails): the `lap` fault's ONE test, also the
+ *  zones' (`dovetailJointZones`: a faulted lap has no slab). */
+const lapInside = (lap: number, thickness: number): boolean => lap > EPS && lap < thickness - EPS;
+
 export function dovetailFaults(b: Board, d: Dovetail): DovetailFault[] {
   const out: DovetailFault[] = [];
   if (!(Number.isInteger(d.count) && d.count >= 1)) out.push('count');
   if (!(d.slope >= 4 && d.slope <= 12)) out.push('slope');
-  if (d.role === 'pins' && d.lap !== undefined && !(d.lap > EPS && d.lap < b.thickness - EPS)) out.push('lap');
+  if (d.role === 'pins' && d.lap !== undefined && !lapInside(d.lap, b.thickness)) out.push('lap');
   const span = dovetailSpan(b, d);
   if (d.role === 'pins' && d.lip !== undefined) {
     // The OTHER entries by `(dim, end)`, as `other` below: `d` may be a trial copy judged against the part's stored entries.
@@ -199,11 +203,13 @@ export function dovetailZones(b: Board): Region[] {
  *  paired with entries BY INDEX, on `dovetailZones`' contract (one region per entry, in `dovetailsOf` order — "callers index it
  *  by the entry" — then the J strips). The SLAB (the
  *  show-face wood the joint leaves solid) is a lapped pins entry's (half-blind or lipped): `slabOn` its `lap` and `outside`
- *  face, on thickness; every other entry has none (a tails entry's `lap` is a record). */
+ *  face, on thickness; every other entry has none (a tails entry's `lap` is a record; a FAULTED lap, `lapInside`, has none either). */
 export function dovetailJointZones(b: Board): JointZone[] {
   const list = dovetailsOf(b);
   const lipped = list.find(carriesJLips);
-  const slab = (d: Dovetail): [number, number] | null => (d.role !== 'pins' || d.lap === undefined
+  // A FAULTED lap (not strictly inside the thickness: a later thickness edit, kept) has no slab: the whole zone, conservatively
+  // (code review R11, F1; its slab would cover the whole thickness and leave no zone to judge).
+  const slab = (d: Dovetail): [number, number] | null => (d.role !== 'pins' || d.lap === undefined || !lapInside(d.lap, b.thickness)
     ? null
     : slabOn(b.thickness, d.lap, d.outside ?? 'min'));
   return dovetailZones(b).map((region, i) => {

@@ -21,10 +21,10 @@ import { camJointPlan } from '../document/camJoint';
 import { refitPlan, stretcherOf, stretcherPlan } from '../document/stretchers';
 import { apronOf, apronPlan, apronRefitPlan, type ApronOptions, type TenonApronOptions } from '../document/aprons';
 import { STRETCHER_NOT_A_STRETCHER } from '../document/stretcherText';
-import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerJointZones, fingerSets } from '../document/boxJoints';
+import { applyBoxJoints, boxJointPlan, fingerCutInZone, fingerSets } from '../document/boxJoints';
 import { boxMoveClear, boxRemoveFirst } from '../document/boxJointText';
-import { applyDovetails, dovetailCutRefusal, dovetailPlan, dovetailZones } from '../document/dovetails';
-import { addedJointHit, mortiseZoneHit } from '../document/jointOverlap';
+import { applyDovetails, dovetailCutRefusal, dovetailPlan } from '../document/dovetails';
+import { addedJointHit, jointZones, mortiseZoneHit } from '../document/jointOverlap';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
 import { displayNames } from '../document/tree';
@@ -935,10 +935,10 @@ function slotRefusal(doc: SloydDocument, before: Board, after: Board): string | 
 }
 
 /** A cut (after the edit) reaching a dovetailed end's zone, a groove running straight through exempt
- *  (`dovetailCutRefusal`): the zone sentence; else null. */
+ *  (`dovetailCutRefusal`), or a finger set's (`fingerCutInZone`): the zone sentence, dovetails first; else null. Both kinds
+ *  are judged: a part can carry a dovetail and a hand-cut finger set (code review R11, F2). */
 function cutZoneRefusal(doc: SloydDocument, b: Board, cut: Cut): string | null {
-  if (hasDovetails(b)) return dovetailCutRefusal(b, cut, nameOf(doc, b));
-  return fingerCutInZone(b, cut) ? boxMoveClear(nameOf(doc, b)) : null;
+  return dovetailCutRefusal(b, cut, nameOf(doc, b)) ?? (fingerCutInZone(b, cut) ? boxMoveClear(nameOf(doc, b)) : null);
 }
 
 /** A hole of `rows` (new or edited, on world part `b`) touching a dovetailed end's zone (`holeTouchesBox`) or a finger set's,
@@ -948,15 +948,12 @@ function holesZoneRefusal(doc: SloydDocument, b: Board, rows: readonly HoleRow[]
   const m = mortiseZoneHit(b, mortises);
   if (m !== null) return m === 'box' ? boxMoveClear(nameOf(doc, b)) : dovetailMoveClear(nameOf(doc, b));
   if (rows.length === 0) return null;
-  if (hasDovetails(b)) {
-    const zones = dovetailZones(b);
-    const touches = boardHoles({ ...b, holes: [...rows] }).some((h) => zones.some((z) => holeTouchesBox(h, z)));
-    return touches ? dovetailMoveClear(nameOf(doc, b)) : null;
-  }
-  const fz = fingerJointZones(b);
-  if (fz.length === 0) return null;
-  const touches = boardHoles({ ...b, holes: [...rows] }).some((h) => fz.some((z) => holeTouchesBox(h, z.region)));
-  return touches ? boxMoveClear(nameOf(doc, b)) : null;
+  // Every joint zone of either kind (`jointZones`, dovetails first, as `mortiseZoneHit`): code review R11, F2.
+  const zones = jointZones(b);
+  if (zones.length === 0) return null;
+  const holes = boardHoles({ ...b, holes: [...rows] });
+  const hit = zones.find(({ z }) => holes.some((h) => holeTouchesBox(h, z.region)));
+  return hit === undefined ? null : hit.box ? boxMoveClear(nameOf(doc, b)) : dovetailMoveClear(nameOf(doc, b));
 }
 
 /** Joints on featured parts (spec §4.2): `after` (world part `before` with an angle cut, curve, profile or band added or
