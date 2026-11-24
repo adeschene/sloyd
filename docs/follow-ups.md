@@ -11141,3 +11141,39 @@ guarded only by grounding, M's lap asks the inner test, where N's (b) is unguard
 least fixed point of "held", with a (b) chain counted as one span held when both its ends are) — a new rule, the owner's to ask for.
 N1's sliver rest unchanged (open; `REST_AREA` 1e-9 is the leaning rests' form of it). Suite 15859 + 2 todo across 476 files.
 **Status:** R8b part 2 done (tests and docs, nothing to deploy). R8 complete but for: N1's sliver rest and the one-level cycle family (both need a new rule: ask first), the hangs clauses' copy review (index).
+
+**880. What is printed (code review 2026-11-22, R9; branch `prints-r9`, no schema change).** Read whole by three parallel readers,
+each finding re-run by Claude before it was acted on: `diagram.ts`, `PartDiagram.tsx`, `diagramLabels.ts`, `labels.ts`,
+`LabelsSheet.tsx`; `drawing.ts`, `section.ts`, `sectionView.ts`, `curveDrawing.ts`, `holeDrawing.ts`; `plans.ts`, `planLines.ts`,
+`placedDims.ts`, `panels/planDims.ts`, `PlanFigure.tsx`, `PlansSheet.tsx`, `SheetLayout.tsx`. Inv 19 (measured = drawn, `LABEL_SIZE`,
+no CSS font-size) and inv 52 (a metric scan of 11 fixtures through the cut list; bare mm on the sheet) hold. The drawings were checked
+by an independent hidden-line oracle (about 105,000 samples over the stool, square stool, hall table and 36 chiral parts in every
+view and section; every disagreement an exact coincident-projection graze), section caps against the kept-side limit, and mirror
+equivariance: no defect. Overall dimensions match the drawing bounds on every fixture; no NaN on degenerate input.
+- **FIXED (`658c823b`): a banded part's thickness view drew no holes or curves when the bands alone opened it** (the band fallback
+  ran after the hole and curve passes). Opened beside the tenon fallback. The test that claimed this case built its hole with
+  `alongOffset`/`acrossOffset`, fields `HoleRow` does not have, through a helper typed `over: object` — so the build's typecheck
+  (which does cover tests) could not see it, the hole had no place, and the test never asserted the hole. Fixed and asserted. The
+  other `over: object` helpers in the band tests were retyped as `Partial<Board>` once: no other wrong field (for R15: ten test files
+  take untyped overrides).
+- **FIXED (`bbb561f4`), the user's ruling 2026-11-24 (halo, not a repack): a placed dimension's extension line struck through
+  labels** — the overall's label when an anchor sits at a part's middle, and a nearer row's label (the packing is the spec's, by
+  `lo`). Placed dimensions now draw first, the outermost row first, and every `.plan-dim-label` wears a halo of the sheet's ground
+  (white in print) that masks a line drawn before it. A sheet with no placed dimension has the same markup as before (inv 65).
+- **FIXED (`10396899`), the user's ruling 2026-11-24: a counterbore's step ring was drawn dashed in Plan, and a
+  section through the head drew no hole line.** Inv 47's one exception (full text there): seen into the head along its axis, a
+  head's inner ring is not hidden by its own part. A countersink's cone foot takes the same rule (Claude's call: the same drafting
+  convention). Other parts still hide it; oblique views unchanged (the void's silhouette is not computed).
+- **FIXED (`1ae7ff5a`): an empty sheet whose placed dimensions' parts are all gone said only "Nothing to draw yet."** It now carries the
+  detached note too (inv 65).
+- **Kept by the user's ruling 2026-11-24:** chain labels are each exact to the tick and may not sum to the overall (three 18 mm
+  panels read 11/16" ×3 under 2-1/8"; spec §5.3). Spline and key pieces get no sticker on the labels sheet.
+- **Claude's calls, recorded:** a placed dimension whose anchors come level draws and reads `0"` (honest; nothing silent). The
+  detached note's "its part was deleted" is right: an anchor names a WORLD part, so a part no instance places has no anchor to lose.
+- **Record-only:** a countersink's walls on an OBLIQUE view join the rims' major-axis ends, not the true tangents (fu 574; it holds
+  "exact in the entry and side views" only for unleaned parts: a leaning part's Front is oblique, about 0.008" off at a 14° splay).
+  Crossing notes deduped by exact float (`diagram.ts` ~745) could repeat on float noise; no input found that reaches it. The small
+  stickers' `nowrap` size line fits Avery 5160 at 7pt by arithmetic; a real print settles it.
+**Owed to the user:** by eye on dev and a real print — the label halo (screen and print), the counterbore's solid step ring in Plan
+and in a section through its head.
+**Status:** built on `prints-r9`, not merged; browser pass owed.
