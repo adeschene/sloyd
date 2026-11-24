@@ -11179,3 +11179,30 @@ and in a section through its head.
 **Status:** built on `prints-r9`, not merged; browser pass owed.
 
 **Status:** MERGED and DEPLOYED 2026-11-24 as `eaf1de18` (`index-DeYCPixf.js`, CSS `index-QzqspeGu.css`); browser pass PASS by the user's eye (`docs/browser-verification-prints-r9.md`). Open: record-only items above; R15 lead (untyped test overrides).
+
+**881. Tenons, mortises, legs, aprons, stretchers (code review 2026-11-22, R10, and S3; branch `tenons-r10`, no schema change).**
+Three parallel readers, every finding re-run by Claude before it was acted on: aprons against stretchers side by side (Add and
+Fit), the fault deciders fuzzed against sampled true volume (about 30,000 cases over `rectTenonFaults`, `mortiseFaults`,
+`tenonFaults`, `holeFaults`; zero under-reports in the four; the inv 67 haunch exemption no wider than stated), and the
+recognisers and fitting helpers (288 Mortise to fit cases, mirrors and turns, the haunch PROHIBITION both halves, `tenonGrow`,
+the cam pair; no defect).
+- **FIXED (`f2d8f444`), S3:** `rectTenonHit` compared fault KINDS, so a rect tenon already keeping a `clear` fault accepted a new
+  collision (Add mortise into its zone wrote). It reads `addedRectTenonFaults`' keys (by hit). One helper, five actions.
+- **FIXED (`820988a8`): Add apron on two legs sharing one Shape, one turned 180° (the stool twins' link), refused** — it judged
+  the second leg as it was before the first leg's rows reached it through the Shape, met its own copies (dowels and tenons both).
+  It re-reads each leg from the trial document, as Add stretcher does, and reuses them.
+- **FIXED (`5d5eeb8c`): Fit the stretcher put a rung in another rung's sockets** — a tenon with no row of its own reused any row it
+  seated in; a copy of a rung, longer and seated in nothing, was fitted into the rung's own. Refused now with Add's sentence
+  (ruling TFa), the closure's own rows still reused (pinned).
+- **FIXED (`841ea145`): a slot in a mitered rect tenon's shoulder waste was reported by neither side** — `slotMeets` judged a rect
+  tenon by the round tenon's `tenonZone`; it reads inv 67's ONE `clearZone` (exported). Miter slots, keys and face slots share it.
+- **For the owner (asked 2026-11-24):** a round tenon seats in a bore with a KEPT fault (inv 58's conditions do not ask for a
+  fault-free bore), while a rect tenon never seats in a faulted mortise — so a later edit that faults a socket still grants support.
+- **Recorded, not defects:** a copy of a rung nudged along its axis, still seated at one end in the rung's socket, is fitted onto it
+  by Fit (the grouping rule T3e as written; the start state is already "taken"). On a 45° tip a rect tenon's `clear` slab refuses a
+  hole behind the real shoulder on the shallow side (over-report, inv 67 documents the slab). Greedy first-match recognisers depend
+  on part order only when receivers overlap (fu 461). `throughRelations` reads flush/proud from the depths alone (within 2·TOUCH).
+- Over-reports measured: `rectTenonFaults` about 2.2% (`clear`, the axis-aligned slab), `tenonFaults` 111 of 6,000, `mortiseFaults`
+  16, `holeFaults` 25 — allowed (CONSERVATIVE). Not fuzzed: bands, heads, curves, profiles, dovetails, box joints; `legSockets`' row
+  derivation was read, not fuzzed.
+**Status:** built on `tenons-r10`, not merged. Suite 15876 + 2 todo across 479 files.
