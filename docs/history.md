@@ -8384,3 +8384,25 @@ records. Inv 67 is new.
   40 shader programs (drei's `<Line>` disposes its material on new points), 0 after `DimLine`. The advisor caught that StrictMode
   (carried into the Canvas by R3F 9) would have disposed the LIVE controls on the dev server; the dispose is deferred and skipped
   while the instance is current. A build-gate slip (a grep that matched "error" let a commit through) was fixed in the next commit.
+
+## Code review 2026-11-22, R8–R10: support, what is printed, tenons and aprons (fu 879–881; 2026-11-24)
+
+- **R8a/R8b, support held without me (fu 879).** D6 put the top-face clause's own guard on (a) and on (c)'s side lap, so two parts
+  lapped to each other no longer hold each other up. Its first build missed a sound shape no fixture had: a strip glued to a cleat
+  under a table top, flagged on production for a day. The owner chose "fix both"; the remedy as offered broke the pinned crate under a
+  held cap (a screwed cleat and a wedged crate are the same geometry), so it was narrowed to the two new guards (`innerTop`) and
+  reported BEFORE the deploy. N1-d did for joints what D6 did for laps; the owner kept the peg in a hanging shelf unblamed. Every
+  `checkDesign` call in the suite (3,018) and 18 stored designs were recorded before and after each change: nothing that existed
+  changed. Part 2 pinned adversarial fixtures and found a three-part cycle through (b) that only a global rule can close — a naive
+  guard on (b) flags two blocks wedged in a row.
+- **R9, what is printed (fu 880).** Three readers in parallel; the drawings reader built an independent ray-cast oracle (about
+  105,000 samples) and found nothing. Found: a banded part's thickness view dropped its holes (and the test that claimed the case
+  built its hole from fields `HoleRow` does not have, through an `over: object` helper); placed extension lines struck through labels
+  (the owner chose a halo over a repack); a counterbore's step drawn dashed in Plan (the owner chose drafting's convention: inv 47's
+  one exception). All three judged by the owner's eye on dev before the deploy.
+- **R10, tenons and aprons (fu 881), with S3.** The side-by-side read found Add apron missing Add stretcher's trial re-read (Shape-linked
+  twins refused) and Fit the stretcher missing Add's "taken" check. The sampled-volume fuzz (about 30,000 cases) found no
+  under-report in the four deciders but caught `slotMeets` judging a rect tenon by the round tenon's zone. The owner ruled that a
+  faulted socket seats no round tenon, which exposed a bore-core test that had seated a socket breaking out of its leg.
+- **Process.** A reviewer's probe file was swept into a commit by `git add -A` (the unmerged commits were rebuilt without it), and a
+  `git stash pop` after an empty stash applied an unrelated old stash (restored at once). Both are now warnings in the review's notes.

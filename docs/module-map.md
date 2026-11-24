@@ -453,7 +453,7 @@ src/
 │   │                     panels/curveRefusal.ts' `mortiseRefusal`); mortises.test.ts, store.mortises.test.ts (store: links, removal, lean, level, round-tenon gates)
 │   ├── tenonJoints.ts    THE tenon joint (round tenons §5, invs 38, 39; the FIRST exception to "holes are ignored", dowelJoints.ts the second): seatedIn (builds, single bore, same diameter, boreAlongAxis,
 │   │                     enters by > TOUCH, a blind bottom not passed by the tip's FURTHEST point, tipFarthest — exported; a compound tip's
-│   │                     max(0, centre − r·hypot(k, rise)), inv 59), tenonJoints (every seated
+│   │                     max(0, centre − r·hypot(k, rise)), inv 59; LAST, a fault-free bore, holeFaults: code review R10), tenonJoints (every seated
 │   │                     tenon in a flat document, world order, the FIRST match wins), staleTenonOf (a found leg's top tenon seated in
 │   │                     none of the seat's bores: the Holes section's note), withoutTenon (world bodies clipped to the shoulder's kept
 │   │                     half-space: the overlap waiver and checkedLevelFaces), tenonMeetsBore (the overlap's mismatch hint)
@@ -501,7 +501,7 @@ src/
 │   │                     every judged vertex, chord ends included, as a FLOOR vertex (BI-R5); `meets` takes the judged hull and box; a slot without `biscuit` is judged byte for byte as before
 │   │                     BUTT BISCUITS (inv 70): slotMeets(b, hull, box, { regions, own, bandTypes, exceptSlot?, exceptKey?, exceptFaceSlot? }) — THE ONE
 │   │                     composition of what a slot meets (bores, mortise pieces, miter slots, kerfs gated on hasMiterKeys, face slots gated on hasBiscuitSlots;
-│   │                     regions plus dovetail, finger and tenon zones; curves and profiles; bandsMeetSide), called by miterSlotFaults, miterKeyFaults and
+│   │                     regions plus dovetail, finger and tenon zones — a round tenon's tenonZone, a RECT tenon's rectTenons' exported clearZone (inv 67's one zone; code review R10); curves and profiles; bandsMeetSide), called by miterSlotFaults, miterKeyFaults and
 │   │                     biscuitSlotFaults (the through waiver stays at its caller: regions `[]`); bandsMeetSide(b, own | null, box, bandTypes) (bandsMeet
 │   │                     is gone: the miter and kerf `own` is {across: 'length', from: end}, a face slot's its own end or edge, null on a broad face);
 │   │                     floorBreaksBox(b, p, through, entry?) — `entry` passed ONLY by the face decider: the face slot's MOUTH PLANE, where only the far face
@@ -765,6 +765,7 @@ src/
 │   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
 │   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
 │   ├── holeDrawing.ts    miterSlotDrawingSegments (inv 68: per slot its mouth outline, wall edges and floor, tagged by slot id; a clean slot visibleOnly its mouth,
+│   │                     headedLines/squareLines tag a head's inner ring (each piece's mouth past the head) with `into`, and keep it under visibleOnly when seen into the head (R9)
 │   │                     BISCUIT slots (biscuits spec §5): after the mouth, the two DRAWN arcs (`miterSlotLines`' walls) through `arcOutline` (a chain whose plane is edge-on to the view is ONE
 │   │                     segment; a faulted biscuit draws its edge-on segments as other faulted lines do); drawing.ts tags the segments `biscuit`
 │   │                     a faulted one clipped to the stock; drawView's only source of slot lines: holeDrawingSegments stays the holes' alone); miterKeyDrawingSegments (inv 69: per kerf its miterKeyLineSet, tagged by kerf id; visibleOnly the edges on the outside face; drawView keys them `featureTag(id, 'key', …)`); mortiseDrawingSegments (inv 50, 67: mouth, walls, bottom through mortiseLines; an edge-on clean outline ONE segment;
@@ -978,6 +979,7 @@ src/
 │   │                     kept faults, every centre printed (BB-R21); the row key appends `biscuitSlots:` (exact multiset, ids ignored)
 │   ├── depthField.ts     buildDepthField (inv 20)
 │   ├── diagram.ts        buildDiagrams, one view per (face, from); per view `holes` (circles down the axis), `holeSides`
+│   │                     the band fallback opens its thickness view beside the tenon fallback, BEFORE the hole and curve passes (R9)
 │   │                     an entering bore's side band starts on the cut plane (a quad; aprons inv 50)
 │   │                     DiagramHole.headR / DiagramHoleSide.head: a concentric head circle and a stepped or tapered side band (headless diagrams unchanged)
 │   │                     DiagramHoleSide.gap: a cam pair's bolt band ends on the cam's circle and the cam's wall breaks over it (mates from
@@ -1117,6 +1119,7 @@ src/
 │   │                     frame's centre — a placement's own parts, else the piece; centred → left/right/front/back, +z the
 │   │                     front), endWord (absolute), facesText, centreOf (shop-words spec)
 │   ├── designCheck.ts    checkDesign; worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
+│   │                     isHeld: HELD WITHOUT ME (D6, R8a) in (a) and (c)'s side lap, N1-d's joint guard in (d) (R8b, T7g amended), `innerTop` (the cleat under a top); groundedSet takes a second skip; inv 39
 │   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND keyJoints (inv 39 (d); built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
 │   │                     for angled parts (fu 302/303); jointViolations (the model-facing `angle-joint` fault);
 │   │                     contactRegions / contactSolids / isAngled: the checks' flat-wood-only reader (invs 38, 48); leaning parts
@@ -1155,6 +1158,7 @@ src/
 │   │                     head `Lipped half-blind dovetails, …, <lap> lap, <lip> lip`
 │   │                     a FACE biscuit slot keys `'biscuit'` too (`Biscuit slot #<size>`: ONE Plans key row per size across kinds), trueNormal its face normal
 │   ├── drawing.ts        drawView: exact hidden-line vector drawing; every segment TAGGED with its feature (`Seg2.feature`); edges from boardEdges (inv 16) plus hole lines from
+│   │                     seenIntoHead: a headed hole's inner ring (`into`) seen into its head along the axis is not hidden by its own part (inv 47's one exception, R9)
 │   │                     holeDrawingSegments, occluders from worldBodies (the bodies, angle cuts included, holes not), via partGeometry;
 │   │                     a curved part's edges come through `curveDrawEdges`, plus `silhouetteLines`; `opts.section` clips lines and occluders to
 │   │                     the kept side and returns `caps` (from sectionCaps; absent without a section); a leaning part never
@@ -1348,6 +1352,7 @@ src/
 │                     trash), GuidesFooter (opens itself when the guide count goes up or a guide becomes selected, fu 591; never closes itself), EyeIcon (the eye shared by PartsList and GuidesList), DimensionsFooter / DimensionsList (placed dimensions spec §5, inv 65: `Dimensions · N`, the GuidesFooter pattern, shown only when N > 0, opens itself when the count rises; one row per dimension `X 23 1/2"  <part> to <part>`, `(part deleted)` / `(hidden)`, an end without a name `a deleted part`, hover sets `hoveredDimension`, ✕ is `removeDimension`; the list sits inside EditLock), ViewsFooter / ViewsList (saved views spec §6: `Views · N`, Save view, one row per view with go-to, a `NameField` rename, Update, ×; NOT inside EditLock, inv 47 carve-out; Save view focuses the new row's name once), AlignSection (the multi-selection panel's Align: nine buttons, Space evenly with 3+, the anchor named), StretchSection (inv 64: Overall size in the assembly and multi-selection panels, inside EditLock: three extent fields, typing arms one axis (nothing on blur), Stretch at from the min face with Middle, the stretchPlan preview or its refusal as a field-error, Stretch / Cancel; sets the stretch guide), LabelsSheet (part labels: true-size
 │                     sticker pages, Stock, Start at; opened from the cut list in its place), PlansSheet / PlanFigure /
 │                     planLayout / planDims (the Plans sheet: figures, one-scale third-angle layout, dimension fitting; placed dimensions, inv 65: `planDims.ts` `packPlaced` packs a view's placed lines into rows by occupied span (`PlacedLabel` centre / past / before, chosen by ROOM), `noRoomNote` and `offDrawingNote` say what is not drawn; `planLayout.ts` `PLACED_ROWS_MAX` (6 rows per band) and `TrioRows` (`layoutTrio`'s rows and `overGap` / `overRight` / `overTop` reserves), `trioScale(parts, bandTypes, placed?, units?)`; PlanFigure's `fitPlaced` re-packs at each new scale until the row counts hold;
+│                     PlanFigure's Elevation draws placed dimensions first, outermost row first, under `.plan-dim-label`'s halo (R9); PlansSheet's empty sheet names detached dimensions (inv 65).
 │                     PlanFigure's `pathOf` chains a segment into the previous subpath only when its start meets the previous
 │                     end AND it is the same part, so a hidden rim dashes continuously); PartDiagram draws hole ellipses
 │                     (rx = r·sx, ry = r·sy), centre crosses, dashed sides and the hole notes (keyed by row); a tilted bore's
