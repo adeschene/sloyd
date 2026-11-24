@@ -137,6 +137,66 @@ describe('a rail dowelled between two posts (aprons §5.1)', () => {
   });
 });
 
+// ---- Held WITHOUT me through a joint (code review R8b, N1-d; T7g amended) -------------------------------------------
+
+describe('a joint holds only a part its partner holds WITHOUT it (inv 39 (d), N1-d)', () => {
+  const hangs = (doc: FlatDocument) => checkDesign(doc, NO_LIMITS).filter((v) => v.kind === 'hangs');
+  const who = (doc: FlatDocument) => hangs(doc).map((v) => v.parts[0]);
+  const base = () => createBoard({ name: 'Base', posture: 'flat', length: 34, thickness: 1, width: 22, position: [-4, 0, -10] });
+  // An upright 2 x 2 post standing on the base (X = width, Y = length, Z = thickness at turn 0).
+  const column = () => createBoard({ name: 'Post', posture: 'upright', length: 30, width: 2, thickness: 2, position: [0, 1, 0] });
+  // A flat panel (X = length, Y = thickness, Z = width): 20 x 6 x 3/4 off the post's +X face, its END on it (edge contact).
+  const panel = (name: string, z0: number, holes: HoleRow[] = []): Board =>
+    ({ ...createBoard({ name, posture: 'flat', length: 20, thickness: 6, width: 0.75, position: [2, 21, z0] }), holes });
+  const faceBore = (id: string, from: 'min' | 'max', station: number): HoleRow =>
+    ({ id, face: 'width', from, diameter: D, depth: 0.5, along: 'length', alongFrom: 'min', station, count: 1, pitch: 0, acrossFrom: 'min', inset: 3 });
+  const mutual = (dowelled: boolean) => flatOf(base(), column(),
+    panel('Panel A', 0, dowelled ? [faceBore('a1', 'max', 5), faceBore('a2', 'max', 15)] : []),
+    panel('Panel B', 0.75, dowelled ? [faceBore('b1', 'min', 5), faceBore('b2', 'min', 15)] : []));
+
+  it('two panels dowelled face to face, each only end-butted to the post, hold neither up', () => {
+    const doc = mutual(true);
+    expect(dowelJoints(doc).map((j) => [j.a, j.b])).toEqual([[2, 3]]); // what it claims: the joint is recognised
+    expect(who(doc)).toEqual(['Panel A', 'Panel B']);
+    expect(who(mutual(false))).toEqual(['Panel A', 'Panel B']); // undowelled: the lap alone (D6), the same
+  });
+
+  it('the sentence is the lap\'s: a joined partner that also laps is named once', () => {
+    expect(hangs(mutual(true)).map((v) => v.message)).toEqual(hangs(mutual(false)).map((v) => v.message));
+  });
+
+  // A rail dowelled at one end into an upright post that hangs from a beam by its top end (an END contact: nothing holds
+  // it). The rail's mitered ends touch nothing; `edge` adds a floor column against the rail's -Z EDGE (holds nothing either).
+  const hungPost = (edge: boolean) => {
+    const column1 = createBoard({ name: 'Column', posture: 'flat', length: 1.5, thickness: 31, width: 1.5, position: [-6, 0, 0] });
+    const beam = createBoard({ name: 'Beam', posture: 'flat', length: 9, thickness: 1.5, width: 1.5, position: [-6, 31, 0] });
+    const pa = { ...postA(), position: [-1.5, 1, 0] as [number, number, number] };
+    const rail = { ...railOf(RAIL_ROWS.slice(0, 2)), position: [0, 9, 0] as [number, number, number] };
+    const stop = createBoard({ name: 'Stop', posture: 'flat', length: 2, thickness: 12, width: 1.5, position: [4, 0, -1.5] });
+    return flatOf(column1, beam, pa, rail, ...(edge ? [stop] : []));
+  };
+  it('a rail dowelled into a post that hangs anyway is not blamed: the post is the fault (one fault, one report)', () => {
+    const doc = hungPost(false);
+    expect(dowelJoints(doc).map((j) => [j.a, j.b])).toEqual([[2, 3]]);
+    expect(who(doc)).toEqual(['Post A']);
+  });
+  it('a rail and a post each held only through the other, by an end joint: both named, the joint in the sentence', () => {
+    const doc = hungPost(true);
+    expect(dowelJoints(doc).map((j) => [j.a, j.b])).toEqual([[2, 3]]);
+    expect(who(doc)).toEqual(['Post A', 'Rail']);
+    expect(hangs(doc)[0]!.message).toContain(' Rail, joined to it, is not held without it. Rest');
+    expect(hangs(doc)[1]!.message).toContain(' Post A, joined to it, is not held without it. Rest');
+  });
+
+  it('a partner off the floor that is held WITHOUT the part still holds it: a rail dowelled between two posts on a base', () => {
+    const plinth = createBoard({ name: 'Plinth', posture: 'flat', length: 16, thickness: 1, width: 4, position: [-2.5, 0, -1] });
+    const lift = (b: Board): Board => ({ ...b, position: [b.position[0], 1, b.position[2]] });
+    const doc = flatOf(plinth, lift(postA()), lift(postB()), { ...railOf(RAIL_ROWS), position: [0, 9, 0] });
+    expect(dowelJoints(doc)).toHaveLength(2);
+    expect(checks(doc)).toEqual([]);
+  });
+});
+
 // ---- The recogniser's own conditions ---------------------------------------------------------------------------------
 
 describe('isDowelPair', () => {

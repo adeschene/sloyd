@@ -336,7 +336,9 @@ function coverage(b: Box, cs: Contact[], axis: number, side: -1 | 1): number {
  * a dowel joint, aprons spec §5.1, joins its two parts the same way),
  * and either is held by the other (`without` excluded, as for every clause) — but only when that partner reaches the
  * floor without `i` (`groundedWithout(i)`, the top-face clause's own guard), so two parts never hold each other up off
- * the ground. A full alternative to (a)–(c), for any part,
+ * the ground. HELD WITHOUT ME THROUGH A JOINT (N1-d, code review R8b, T7g amended): in the outer test, not by a partner held
+ * ONLY through this part (held with it, not without it, one level); a partner that hangs anyway still holds (the peg in a
+ * hanging shelf is not blamed). A full alternative to (a)–(c), for any part,
  * leaning or not, with no coverage threshold (that belongs to the contact clauses). It is ADDED: (a), (b), (c), the
  * coverage threshold and both halves of the top-face clause run exactly as before (inv 39's PROHIBITION).
  */
@@ -350,8 +352,15 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
   const seed = (o: number) => (lean ? lean.floor[o]! : stands ? stands[o]! : boxes[o].min[1] <= TOUCH);
   if (all.some((c) => c.axis === 1 && c.side === -1 && (!allowTop || seed(c.other) || groundedWithout(i).has(c.other)))) return true;
   // (d), above the leaning rule: a leaning part is held by a joint too. Only by a partner still grounded WITHOUT this part
-  // (ruling T7g, the top-face clause's guard): a peg seated in a hanging shelf holds nothing up.
-  if (partners && partners[i]!.some((o) => o !== without && groundedWithout(i).has(o))) return true;
+  // (ruling T7g, the top-face clause's guard): a peg seated in a hanging shelf holds nothing up. N1-d (code review R8b, T7g
+  // amended): in the OUTER test a partner does not hold this part when the partner is held ONLY THROUGH it — held with it
+  // but not without it, each one level (the inner test) — so two parts joined to each other, and to nothing that holds
+  // them, hold neither up. A partner that hangs WITH this part too is its own fault and still counts (one fault, one
+  // report: the peg in the hanging shelf is not blamed, as (a)'s load is not). The partner may lean: its floor test is
+  // the walk's seed. The inner test keeps (d) as it was, which bounds the recursion.
+  const heldWith = (o: number, w: number | null) => isHeld(o, boxes, contacts, w, false, groundedWithout, lean, partners, stands);
+  if (partners && partners[i]!.some((o) => o !== without && groundedWithout(i).has(o)
+    && (!allowTop || seed(o) || heldWith(o, i) || !heldWith(o, null)))) return true;
   // Splayed legs §7.2: a leaning part is held only by resting (a); "between" and "lapped" never apply to it, and a pair
   // with a leaning part touches only by resting, so its contacts never feed (b) or (c) of an unleaned part.
   if (lean?.leaning[i]) return false;
@@ -393,7 +402,11 @@ function hangsMessage(i: number, boxes: Box[], contacts: Contact[][], groundedWi
   const lapped = [...new Set(cs.filter((c) => !c.rest && c.axis !== 1 && ext[c.axis] - thin <= 1e-9).map((c) => c.other))];
   const below = under.length ? `${names(under)}, under it, ${new Set(under).size > 1 ? 'reach' : 'reaches'} the floor only through it` : 'nothing is under it';
   const lap = lapped.length ? ` ${names(lapped)}, on its broad face, ${lapped.length > 1 ? 'are' : 'is'} not held without it.` : '';
-  return `${b.name} is not held: ${below}, and its ${AXES[best.axis]} sides are covered ${pct(best.lo)}% and ${pct(best.hi)}%${by}; each needs ${pct(HELD_COVERAGE)}%.${lap} Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.`;
+  // N1-d: a part can now fail with a joint partner that reaches the floor without it; name it, unless the lap already does.
+  // A part that failed before had no such partner (it was held by it), so its sentence is as before.
+  const joined = partners ? [...new Set(partners[i]!.filter((o) => groundedWithout(i).has(o) && !lapped.includes(o)))] : [];
+  const join = joined.length ? ` ${names(joined)}, joined to it, ${joined.length > 1 ? 'are' : 'is'} not held without it.` : '';
+  return `${b.name} is not held: ${below}, and its ${AXES[best.axis]} sides are covered ${pct(best.lo)}% and ${pct(best.hi)}%${by}; each needs ${pct(HELD_COVERAGE)}%.${lap}${join} Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.`;
 }
 
 const boxesOf = (doc: FlatDocument): Box[] => doc.boards.map((b) => {

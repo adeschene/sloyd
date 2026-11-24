@@ -35,8 +35,8 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 - **Code review copy (2026-11-22/23), owed:** fu 874's note under a cut a shrink left past the part (`This cut no longer fits the
   board and removes nothing. It comes back if the board grows back to fit it.`), and fu 875's `biscuitAgainShared` (`<A> and <B> both
   meet the same biscuit slot in <part> — they overlap there. Move one of them, then biscuit again.`). Both deployed as written.
-  fu 879's two `hangs` clauses (`<parts>, under it, reach(es) the floor only through it`; `<parts>, on its broad face, is/are not held
-  without it.`).
+  fu 879's three `hangs` clauses (`<parts>, under it, reach(es) the floor only through it`; `<parts>, on its broad face, is/are not held
+  without it.`; R8b's `<parts>, joined to it, is/are not held without it.`).
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bump 265 (253 shipped as placed dimensions, schema 33, closed 2026-10-31); hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
 
@@ -11078,3 +11078,19 @@ the guard is the one D6 replaced for (c). Probe: `tmp/code-review-r8/d-mutual.pr
 **Status:** built on `support-r8`, not merged; browser check owed (one paid Add joinery on `tmp/code-review-r8/r8-mutual-lap.sloyd`: the dialog's "Already in the original" lines). Open: N1's sliver rest, N1-d (ask first), R8b.
 
 **Status:** R8a MERGED `648732bf` and DEPLOYED 2026-11-24 as `d3219460` (`index-Bcu0HK3g.js`); browser check 2/2 PASS (`docs/browser-verification-support-r8.md`). Open: N1's sliver rest, N1-d (ask first), R8b; the copy review of the two new hangs clauses.
+
+**R8b, part 1 — N1-d FIXED (the user asked for it, 2026-11-24, amending ruling T7g; branch `support-r8b`).** In `isHeld`'s OUTER test a
+joint partner that reaches the floor without the part no longer holds it when the partner is held ONLY THROUGH it: held with it
+but not without it, each by the inner one-level test; a partner on the floor (the walk's seed, lean-aware) always holds. A first
+version (the partner must be held without the part, D6's (c) guard as is) also blamed the peg seated in a hanging shelf — T7g's own
+pin (`tenonJoints.test.ts`), a load on a hanging part. The user's ruling (2026-11-24): keep the peg unblamed. So a partner that hangs
+WITH the part too still holds it (one fault, one report). Known limit, as D6: one level, so a ring of three or more parts joined to
+each other and to nothing that holds them is not caught. Sentence: a newly flagged part names each such partner,
+`<parts>, joined to it, is/are not held without it.`, leaving out one the lap clause already names (the dowelled panels read as
+R8a's mutual lap). Check (D6's): every `checkDesign` call in the suite recorded before (R8a's final tree) and after: 3,018 shared
+calls, NONE changed, messages byte-identical; 18 stored designs unchanged (two new: the R8b browser files). Tests:
+`dowelJoints.test.ts` "a joint holds only a part its partner holds WITHOUT it" (5). Mutation: dropping the held-without term fails
+3; dropping the floor seed 43 (every rail between floor legs); dropping the hangs-anyway term 2 (the peg pins); guarding the inner
+test too 3; no guard at all 3. Browser files: `tmp/code-review-r8/r8b-dowelled-panels.sloyd`, `r8b-hung-post.sloyd`.
+**Still open in R8b:** adversarial fixtures for (b) and the leaning rests; `leanContacts.ts` not read; real pieces.
+**Status:** R8b part 1 (N1-d) built on `support-r8b`, not merged; browser check owed. Open: N1's sliver rest, the rest of R8b, copy review (index).

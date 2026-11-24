@@ -455,7 +455,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **(d) JOINED (round tenons spec §5.2, inv 58): a seated tenon holds a part, only toward the floor.** A seated tenon (`tenonJoints`)
     joins its part and its socket's part (`partners`, either way round), and either is held by the other — but only when that
     partner reaches the floor WITHOUT the part being judged (`groundedWithout(i).has(o)`, the top-face clause's own guard; ruling
-    T7g), so two parts never hold each other up off the ground and a peg in a hanging shelf holds nothing. **A dowel joint (inv 66) is
+    T7g), so two parts never hold each other up off the ground and a peg in a hanging shelf holds nothing. **HELD WITHOUT ME THROUGH A
+    JOINT (code review R8b, N1-d, fu 879; ruling T7g amended by the user, 2026-11-24):** in the OUTER test a partner that reaches the
+    floor without the part still does not hold it when the partner is held ONLY THROUGH it — held WITH the part but not WITHOUT it,
+    each by the inner one-level test (`isHeld(o, …, without, allowTop = false)`), a partner on the floor (the walk's seed, lean-aware)
+    always holding. Why: a joint, like a lap (D6), has no direction, and `groundedWithout` alone let two panels dowelled face to face,
+    each only end-butted to a post, hold each other up with nothing reported. A partner that hangs WITH the part too is its own fault
+    and still holds it (one fault, one report: the peg seated in a hanging shelf is not blamed, as (a)'s load on a hanging part is
+    not; the user's ruling, 2026-11-24, keeps the peg unblamed). The inner test keeps (d) unguarded, which bounds the recursion; so,
+    as for D6, a ring of three or more parts joined to each other and to nothing that holds them is not caught (one level). A newly
+    flagged part's sentence names each such partner: `<names>, joined to it, is|are not held without it.`, after the lap's clause and
+    leaving out a partner the lap already names. **A dowel joint (inv 66) is
     the second kind of `partners` entry**, pushed both ways as a tenon joint is, with exactly the same rule (only toward the floor, any
     part, no coverage threshold); **a mortise joint (inv 67: a rect tenon seated by `seatedInMortise`; one seated tenon is a joint)
     is the THIRD kind**, pushed both ways with the same rule; **a spline joint (inv 68: matched fault-free miter slots on two parts'
