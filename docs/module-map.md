@@ -1327,7 +1327,9 @@ src/
 │                     tangent point); `runoutFor` falls back to `runoutOf` for every view-curve id; b2: a `stop` face takes its cutter from the
 │                     stop frames only (`stopRunoutNormals`), any other run-out face from `sweptRunouts` only; a vertex ON a stop plane takes the
 │                     band's normal (`stopJunctions`); stopNormals.test.ts
-├── panels/           DimensionField/NameField (invs 5, 9; optional `label` (aria-label, default `Part name`) and `focusOnMount` (focus and select once on mount) for the Views rows; `className`, `disabled`, `title` for the toolbar's project name, which is a NameField since review R2 (V2, S5): commits once, never owns `gesturing`), Properties (the Mirrored checkbox on a linked part), CopyInRow,
+├── panels/           docBound.ts (`useDocBound`: an action section's message bound to the document it was about, shown only while
+│                     that document is current — box joints, dovetails, Cam-and-bolt, the Stretcher and Apron add sections; R14);
+│                     DimensionField/NameField (invs 5, 9; optional `label` (aria-label, default `Part name`) and `focusOnMount` (focus and select once on mount) for the Views rows; `className`, `disabled`, `title` for the toolbar's project name, which is a NameField since review R2 (V2, S5): commits once, never owns `gesturing`), Properties (the Mirrored checkbox on a linked part), CopyInRow,
 │                     RootErrorBoundary.tsx (R7, D3: wraps App in main.tsx; a render that throws shows the project's stored file, another project, or a blank one, then reloads),
 │                     FileMenu.tsx (Export/Import's error surface; `SaveIndicator`; banners: `CapRefusedBanner` (an edit refused past a size limit, the store's `capRefused`, R7), `StorageBanner` (storage does not work), `SaveFailedBanner` (the open project's save failed and is retried, fu 871 D), `ChangedElsewhereBanner` (another tab wrote it, fu 871 E)), saveText.ts (the ONE home of the unsaved-project refusals: switch, import, duplicate; fu 871 A–C),
 │                     PartsList (a mirrored part's ⇋ badge, `role="img"` "Mirrored"),
@@ -1472,7 +1474,8 @@ src/
 │                     table (`Hardware | Count | Used by`, from `hardwareTotals`; no packs or prices; absent when the project has no hardware; `.plans-hardware` shares `.cutlist-hardware`'s table rules in styles.css, plus its header row);
 │                     Curves (the Curves section: "+ Add curve ▾" — Arch, Half-round notch, Bow, Rounded
 │                     corner, Rounded corners —; rows by derived kind; a Kind select (`curveAs`) whose options are judged ONLY while it has focus — never per render, every edit frame is one; refusalFor: half circle first, then an ADDED curve fault,
-│                     then a hole into the waste) — on curveRefusal.ts (Draft, Control, HALF_CIRCLE, pastHalfCircle, holeRefusal, mortiseRefusal (fu 735: a curve or profile edit that ADDS a mortise fault is refused, judged by `mortiseFaults`; wired at every
+│                     then a hole into the waste) — on curveRefusal.ts (`profileFaultKey`, THE profile fault identity: an overlap by its
+│                     `other`, R14; Draft, Control, HALF_CIRCLE, pastHalfCircle, holeRefusal, mortiseRefusal (fu 735: a curve or profile edit that ADDS a mortise fault is refused, judged by `mortiseFaults`; wired at every
 │                     Curves and Profiles site, mortiseRefusal.test.tsx),
 │                     refusalFor, optionReason: shared with Profiles; b1: profileRefusal / profileFaultsBefore / curveEditRefusal — a curve edit
 │                     that ADDS a profile fault is refused naming the profile, `Too tight for the roundover — reduce the roundover first.`;

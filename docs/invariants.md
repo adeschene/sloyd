@@ -1391,7 +1391,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     stored kind: Arch/Notch/Bow/Corner are derived structurally (`deriveCurveKind`); a curve no row can represent renders,
     prints, and shows its line and Remove. Faults: `runs-off` (leaves the face rectangle; a too-deep curve reads this) and
     `cuts-through` (the kept face falls apart or empties), exact against the true arcs. Authoring refuses a fault an edit
-    ADDS (or a hole it puts into the waste), decided before any mutation; a fault a later resize causes is KEPT and noted
+    ADDS (or a hole it puts into the waste), decided before any mutation; **ADDS is per fault, not per kind (code review R14,
+    the user's ruling 2026-11-24):** a runs-off is compared edge by edge (`runsOffEdges`, every edge passed; `curveFaults`
+    itself still reports the first), so an edit onto an edge the stored curve does not pass is refused, naming it, while one
+    that stays on the stored curve's edges is allowed; a profile's overlap is compared by WHICH profile it overlaps
+    (`profileFaultKey`), every other profile fault by kind. + Add profile judges every STORED profile before and after, as a
+    row edit does (`addedToStored`), never the preset's own faults alone; a fault a later resize causes is KEPT and noted
     (`… at this size.`, `— check: …`), never clamped. **Every edit, typed or selected, is refused when an arc would pass a
     half circle** (`pastHalfCircle`, exact), because the loader DROPS such an arc — silent loss. The loader alone holds an
     arc within 4 ulps of its coordinates past the bound TO the bound (a metric Half-round notch stored before 2026-10-22, whose
