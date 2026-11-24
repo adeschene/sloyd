@@ -226,9 +226,9 @@ describe('PlanTrio: a placed extension line never strikes through a label (code 
   // passes, so the label's halo masks it.
   const top = createBoard({ id: 't', name: 'Top', length: 48, width: 20, thickness: 1, posture: 'flat', rotation: 0, position: [0, 30, 0] });
   const leg = createBoard({ id: 'l', name: 'Leg', length: 30, width: 2, thickness: 2, posture: 'upright', rotation: 0, position: [0, 0, 0] });
-  const F = { length: 0, width: 0, thickness: 0 };
+  const F = { length: 0, width: 0, thickness: 0 } as const;
   const placed: PlacedDimension[] = [
-    { id: 'a', axis: 'x', a: { part: 't', frac: F }, b: { part: 't', frac: { ...F, length: 0.5 } } },
+    { id: 'a', axis: 'x', a: { part: 't', frac: F }, b: { part: 't', frac: { ...F, length: 0.5 as const } } },
     { id: 'b', axis: 'x', a: { at: [12, 30, 0] }, b: { at: [13, 30, 0] } },
   ];
   it('every label an extension line crosses comes after that line in the markup', () => {

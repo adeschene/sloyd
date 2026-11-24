@@ -889,6 +889,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     solids is inside. The exploded set is
     lifted so its lowest part never goes below the assembled lowest point. Occluders are the HOLE-FREE bodies: you
     cannot see through a hole (a rule, not an accident; a through-bore's far rim seen down its axis is hidden, pinned).
+    **ONE exception, a head's inner ring (code review R9, the user's ruling 2026-11-24):** the mouth of every piece past a
+    headed hole's head — a counterbore's step ring r, a countersink's cone foot r — carries the bore's unit axis (`into`,
+    `holeDrawing.ts`), and seen INTO the head along that axis (`seenIntoHead`: into · toward <= -(1 - 1e-9)) its OWN part's
+    bodies hide none of it: the sight line runs up the head's open void, so it is drawn solid as drafting draws it; every
+    other part still hides it, and `visibleOnly` keeps it in that view only. Every other line, every other view and every
+    headless part are byte for byte as before. Not to be widened to a bore's far rim or to an oblique view (the void's
+    silhouette is not computed).
     **A curved part's drawing edges come through `curveDrawEdges`** (inv 53): each model chord drawn as a
     fine path on the true arc, but **visibility is judged on the MODEL chord** (the path only changes what is drawn; the
     visible/hidden split is chunk 1's), and a view whose direction lies in the outline's plane (**edge-on**) keeps the model

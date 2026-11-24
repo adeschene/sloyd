@@ -358,7 +358,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     the one exception); actions with side effects outside `edit()` refuse at entry (`readOnly()`); `setTool` refuses all but
     Select; `setExplode` is the one writer. The UI lock is `EditLock`'s disabled `<fieldset>` around EDITING regions only; the
     explode offset is a render-time translation, never written back. **Drawings:** `drawView` takes lines from `boardEdges`
-    and `holeDrawingSegments`, occluders from the HOLE-FREE `worldBodies`; ONE facing test (`EDGE_ON`). Non-curved drawings
+    and `holeDrawingSegments`, occluders from the HOLE-FREE `worldBodies` (ONE exception: a head's inner ring seen into the head along its axis is not hidden by its own part, R9); ONE facing test (`EDGE_ON`). Non-curved drawings
     are byte-for-byte unchanged (`drawingIdentity`).
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles, round tenons, dovetails and rect tenons become geometry, and bodies
     stay CONVEX; `pocketCells` is stock minus RECTANGULAR cuts only.** Anything that draws, edges,

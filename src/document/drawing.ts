@@ -182,7 +182,10 @@ const corners = (bx: { min: readonly number[]; max: readonly number[] }): Vec3[]
 
 /** One line to draw, world space, no explode offset: a chord and, on a curved part, the fine path along it (curves spec
  *  §5.1, ruling Q2: visibility is decided on the chord A→E; the path only changes what is drawn). */
-interface Seg3 { A: Vec3; E: Vec3; path?: { pts: Vec3[]; at: number[] }; lift?: Vec3; feature?: string }
+interface Seg3 { A: Vec3; E: Vec3; path?: { pts: Vec3[]; at: number[] }; lift?: Vec3; feature?: string; into?: Vec3 }
+/** A headed hole's inner ring (`into`, holeDrawing.ts) seen INTO its head along the axis: its own part's wood hides none of it
+ *  (code review R9, the user's ruling 2026-11-24) — the sight line runs up the head's open void. Every other part still hides it. */
+const seenIntoHead = (seg: Seg3, toward: readonly number[]) => seg.into !== undefined && dot(seg.into, toward) <= -(1 - 1e-9);
 
 /** The angle cut whose plane holds both board-local ends (feature callouts spec §4.1): the first in stored order. Edges
  *  are NOT built from faces here, so `bodyEdges` stays byte-for-byte; plane membership is the whole test. */
@@ -459,7 +462,7 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
       const pts = bx ? corners(bx) : w.verts.map((p) => plus(p, off));
       const sp = pts.map(proj);
       return [{
-        bx, planes,
+        part: b.id, bx, planes,
         rmin: [Math.min(...sp.map((p) => p[0])), Math.min(...sp.map((p) => p[1]))],
         rmax: [Math.max(...sp.map((p) => p[0])), Math.max(...sp.map((p) => p[1]))],
         depthMax: Math.max(...pts.map((p) => dot(p, view.toward))),
@@ -478,7 +481,7 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
     const biscuits = new Set(miterSlotsOf(b).filter(isBiscuitSlot).map((sl) => sl.id));
     const segments: Seg3[] = [
       ...partSegments(b, view.toward, bandTypes),
-      ...holeDrawingTagged(b, view.toward, visibleOnly).map(({ A, E, row }) => ({ A, E, feature: featureTag(b.id, 'hole', row) })),
+      ...holeDrawingTagged(b, view.toward, visibleOnly).map(({ A, E, row, into }) => ({ A, E, feature: featureTag(b.id, 'hole', row), ...(into ? { into } : {}) })),
       // Mortises (apron tenons spec §5.2): a hole-like pass, the same occluders (the mortise-free bodies).
       ...mortiseDrawingSegments(b, view.toward, visibleOnly, bandTypes).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'mortise', id) })),
       // Miter slots (splined miters spec §5): hole-like, the same pass and occluders (the slot-free bodies); none on a slot-free part.
@@ -517,7 +520,9 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
       const pA = seg.lift ? plus(A, seg.lift) : A; // the hidden test's probe (silhouettes only)
       const pE = seg.lift ? plus(E, seg.lift) : E;
       const spans: [number, number][] = [];
+      const ownClear = seenIntoHead(seg, view.toward);
       for (const s of solids) {
+        if (ownClear && s.part === b.id) continue;
         // Pure prefilter: a solid entirely behind the edge, or off to the side on screen, hides none of it.
         if (s.depthMax < depthMin) continue;
         if (s.rmax[0]! < segMin[0]! - DRAW_EPS || s.rmin[0]! > segMax[0]! + DRAW_EPS) continue;

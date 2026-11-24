@@ -226,6 +226,9 @@ ONE home.
   (`r`), each visible or hidden by the one hidden-line pass; side views draw the stepped (or tapered) silhouette — head
   lines over the head's span, bore lines past it, the step as a line across. The edge-on single-segment rule applies to
   each rim's plane. Feature tags stay on their segments (inv 16, 47).
+  *Amended 2026-11-24 by the user (code review R9):* seen INTO the head along its axis, the head's inner ring (the counterbore's
+  step ring r; the countersink's cone foot r, Claude's call on the same convention) is not hidden by its own part, so the Plan of a
+  counterbore on a top face draws it solid, and a section through the head shows it (inv 47's one exception).
 - **Part diagrams** (`diagram.ts`, `PartDiagram.tsx`): a concentric head circle in the entry view; the side band is
   stepped or tapered. `DiagramHole` gains what that needs; headless diagrams are byte for byte unchanged.
 
