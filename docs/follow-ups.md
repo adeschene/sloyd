@@ -11196,8 +11196,6 @@ the cam pair; no defect).
   (ruling TFa), the closure's own rows still reused (pinned).
 - **FIXED (`841ea145`): a slot in a mitered rect tenon's shoulder waste was reported by neither side** — `slotMeets` judged a rect
   tenon by the round tenon's `tenonZone`; it reads inv 67's ONE `clearZone` (exported). Miter slots, keys and face slots share it.
-- **For the owner (asked 2026-11-24):** a round tenon seats in a bore with a KEPT fault (inv 58's conditions do not ask for a
-  fault-free bore), while a rect tenon never seats in a faulted mortise — so a later edit that faults a socket still grants support.
 - **Recorded, not defects:** a copy of a rung nudged along its axis, still seated at one end in the rung's socket, is fitted onto it
   by Fit (the grouping rule T3e as written; the start state is already "taken"). On a 45° tip a rect tenon's `clear` slab refuses a
   hole behind the real shoulder on the shallow side (over-report, inv 67 documents the slab). Greedy first-match recognisers depend
@@ -11205,4 +11203,8 @@ the cam pair; no defect).
 - Over-reports measured: `rectTenonFaults` about 2.2% (`clear`, the axis-aligned slab), `tenonFaults` 111 of 6,000, `mortiseFaults`
   16, `holeFaults` 25 — allowed (CONSERVATIVE). Not fuzzed: bands, heads, curves, profiles, dovetails, box joints; `legSockets`' row
   derivation was read, not fuzzed.
-**Status:** built on `tenons-r10`, not merged. Suite 15876 + 2 todo across 478 files.
+- **FIXED (`cd423c48`), the user's ruling 2026-11-24: a FAULTED socket seats no round tenon** (`seatedIn`'s seventh condition,
+  `holeFaults` asked last; inv 58 in full and condensed). `legSockets.test.ts`' bore-core test had seated a 5/8" socket that
+  breaks out of the leg's face; its fixture now uses a sound 3/8" bore.
+- Browser check 2/2 PASS (`docs/browser-verification-tenons-r10.md`): Add apron, dowelled and tenoned, on Shape-linked twins.
+**Status:** built on `tenons-r10`, not merged. Suite 15877 + 2 todo across 478 files.
