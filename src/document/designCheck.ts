@@ -359,7 +359,9 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
   // them, hold neither up. A partner that hangs WITH this part too is its own fault and still counts (one fault, one
   // report: the peg in the hanging shelf is not blamed, as (a)'s load is not). The partner may lean: its floor test is
   // the walk's seed. The inner test keeps (d) as it was, which bounds the recursion.
-  const heldWith = (o: number, w: number | null) => isHeld(o, boxes, contacts, w, false, groundedWithout, lean, partners, stands, true);
+  // `innerTop` (R8b, the cleat under a top) only on the held-WITHOUT test: the hangs-anyway test keeps the plain inner test,
+  // which can only exempt more, never flag more.
+  const heldWith = (o: number, w: number | null) => isHeld(o, boxes, contacts, w, false, groundedWithout, lean, partners, stands, w !== null);
   if (partners && partners[i]!.some((o) => o !== without && groundedWithout(i).has(o)
     && (!allowTop || seed(o) || heldWith(o, i) || !heldWith(o, null)))) return true;
   // Splayed legs §7.2: a leaning part is held only by resting (a); "between" and "lapped" never apply to it, and a pair

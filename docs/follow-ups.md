@@ -11089,7 +11089,7 @@ each other and to nothing that holds them is not caught. Sentence: a newly flagg
 `<parts>, joined to it, is/are not held without it.`, leaving out one the lap clause already names (the dowelled panels read as
 R8a's mutual lap). Check (D6's): every `checkDesign` call in the suite recorded before (R8a's final tree) and after: 3,018 shared
 calls, NONE changed, messages byte-identical; 18 stored designs unchanged (two new: the R8b browser files). Tests:
-`dowelJoints.test.ts` "a joint holds only a part its partner holds WITHOUT it" (5). Mutation: dropping the held-without term fails
+`dowelJoints.test.ts` "a joint holds only a part its partner holds WITHOUT it" (6, the dowelled cleat added later). Mutation: dropping the held-without term fails
 3; dropping the floor seed 43 (every rail between floor legs); dropping the hangs-anyway term 2 (the peg pins); guarding the inner
 test too 3; no guard at all 3. Browser files: `tmp/code-review-r8/r8b-dowelled-panels.sloyd`, `r8b-hung-post.sloyd`.
 **Still open in R8b:** adversarial fixtures for (b) and the leaning rests; `leanContacts.ts` not read; real pieces.
@@ -11111,5 +11111,10 @@ skipped part (`skip2`); `groundedWithout(skip, also)` is memoised per pair. Chec
 18 stored designs — NONE changed, messages byte-identical. Tests: `designCheck.test.ts` (the glued strip; the top resting only on
 the strip lends it nothing; the hanging-shelf guard), `dowelJoints.test.ts` (the dowelled block). Mutation: side lap without
 `innerTop` fails 1, the joint without it 1, grounded-only (not held) 1, held-only (no two-part walk) 1 (after the pin was added:
-it survived first), `innerTop` on the top-face clause too 1 (the crate). Suite 15851 + 2 todo across 476 files; build clean.
+it survived first), `innerTop` on the top-face clause too 1 (the crate). `innerTop` on (d)'s hangs-anyway test (`heldWith(o, null)`)
+alone SURVIVED, so it was dropped there (Claude's call: the plain inner test can only exempt more, never flag more). **Known limit,
+recorded (the one-level family, with the three-part ring):** a strip butted to a post, a cleat glued to its face and a panel standing
+on the cleat, lapped onto the strip and butted to a second post, hold each other up and nothing is reported — the panel's rest on the
+cleat is unguarded in the inner test (as since D6), and the cleat's top contact now counts too. Probe:
+`tmp/code-review-r8/cycle.probe-ts.txt`. Suite 15851 + 2 todo across 476 files; build clean.
 **Status:** R8b part 1 (N1-d and the cleat under a top) built on `support-r8b`, not merged; browser check owed. Open: N1's sliver rest, the rest of R8b, copy review (index).
