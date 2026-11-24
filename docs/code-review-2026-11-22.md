@@ -54,9 +54,9 @@ never to use `git stash` or `git checkout`; every finding was re-run by Claude w
 oracles found what reading did not: a ray-cast hidden-line oracle (R9, clean) and a sampled-true-volume fuzz of the fault deciders
 (R10, ~30,000 cases; it found the rect-tenon zone slip in `slotMeets`). Not yet fuzzed: bands, heads, curves, profiles, DOVETAILS and
 BOX JOINTS — R11's deciders. Two pitfalls: (1) readers' probe files sit in the shared tree, so stage EXPLICIT paths while one runs —
-a `git add -A` committed one (rebuilt out of the unmerged branch); (2) never `git stash` here: `stash@{0}` is an old WIP on
-`section-cut`, and a `stash pop` after a stash that saved nothing applies IT (it conflicted in `section.ts`; restored with
-`git checkout HEAD -- <file>`). The build DOES typecheck tests, but helpers typed `over: object` hide wrong fields (10 test files;
+a `git add -A` committed one (rebuilt out of the unmerged branch); (2) never `git stash` here: a `stash pop` after a stash that saved
+nothing applies whatever older entry exists (an old `section-cut` WIP did, conflicting in `section.ts`; restored with
+`git checkout HEAD -- <file>`; that entry was dropped 2026-11-24). The build DOES typecheck tests, but helpers typed `over: object` hide wrong fields (10 test files;
 an R15 lead, fu 880). A browser check reuses `window.__r9import(name)` (defined in-page each session: it answers Import's file
 input with a file fetched from `/tmp/code-review-r8/`); a React `<select>` is set through the prototype's `value` setter plus a
 `change` event.
