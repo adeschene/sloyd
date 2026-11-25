@@ -371,6 +371,26 @@ describe('Turn and Rename an assembly', () => {
     expect(resolvedPartAt(s().doc, 'i1/b1')!.name).toBe('Front (1)');
     expect(s().renameItem('i1/b1', 'Front (1)')).toBe('Front (1)');
   });
+  it('R15 (M1 S6): undo keeps the last 50 edits, and redo the 50 undone', () => {
+    for (let k = 1; k <= 60; k++) s().renameItem('i1', `Case ${k}`);
+    expect(s().past).toHaveLength(50);
+    for (let k = 0; k < 60; k++) s().undo();
+    expect(instanceAt(s().doc, 'i1')!.name).toBe('Case 10');
+    expect(s().future).toHaveLength(50);
+  });
+  it('R15 (M1 S16): renaming an assembly or a part to its own name writes nothing: no undo entry, redo kept (inv 4, 9)', () => {
+    s().renameItem('i1', 'Case');
+    s().undo();
+    const { past, future, doc } = s();
+    expect(future).toHaveLength(1);
+    for (const path of ['i1', 'i1/b1']) {
+      const name = (instanceAt(s().doc, path) ?? resolvedPartAt(s().doc, path))!.name;
+      expect(s().renameItem(path, name)).toBe(name);
+      expect(s().doc).toBe(doc);
+      expect(s().past).toBe(past);
+      expect(s().future).toBe(future);
+    }
+  });
   it('renameItem stores and returns the name with › replaced by > (fu 227)', () => {
     expect(s().renameItem('i1', 'Case › left')).toBe('Case > left');
     expect(instanceAt(s().doc, 'i1')!.name).toBe('Case > left');

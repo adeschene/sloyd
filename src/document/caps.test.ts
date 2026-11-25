@@ -68,6 +68,33 @@ describe('capFault (code review R7, D3)', () => {
     expect(capFault({ boards: 'no' })).toBeNull();
   });
 
+  it('R15 (M1 C2, C3): a duplicate id is judged by the entry the loader KEEPS, never by the first object with that id', () => {
+    const parts = Array.from({ length: CAPS.parts + 100 }, (_, i) => board({ id: `b${i}`, name: `P${i}` }));
+    const place = [{ id: 'i1', name: 'A', definition: 'D', position: [0, 0, 0], rotation: 0 }];
+    // A definition with no boards list claims no id; neither does one named ROOT. The loader keeps the later one.
+    expect(capFault(doc({ instances: place, definitions: [{ id: 'D', name: 'D' }, { id: 'D', boards: parts, instances: [] }] }))).toEqual({ kind: 'parts' });
+    expect(capFault(doc({ instances: [{ ...place[0], definition: 'ROOT' }], definitions: [{ id: 'ROOT', boards: parts, instances: [] }] }))).toBeNull();
+    expect(capFault(doc({ instances: [{ ...place[0], definition: '' }], definitions: [{ id: '', boards: parts, instances: [] }] }))).toBeNull();
+    // A shape with a bad size claims no id either: the later shape's holes are what both users carry.
+    const users = [{ id: 'u1', name: 'U', shape: 'S', position: [0, 0, 0] }, { id: 'u2', name: 'U2', shape: 'S', position: [1, 0, 0] }];
+    for (const badSize of [{ length: -1 }, { width: 0 }, { thickness: Number.NaN }, { length: '10' }]) {
+      const shapes = [{ ...board(), id: 'S', ...badSize }, { ...board({ holes: rows(CAPS.holesPerPart + 500) }), id: 'S' }];
+      expect(capFault(doc({ shapes, boards: users }))).toEqual({ kind: 'holes-part', name: 'U' });
+    }
+    // The first good entry still wins, as the loader keeps it: a later huge duplicate is dropped, so it counts nothing.
+    expect(capFault(doc({ shapes: [{ ...board(), id: 'S' }, { ...board({ holes: rows(CAPS.holesPerPart + 500) }), id: 'S' }], boards: users }))).toBeNull();
+    expect(capFault(doc({ instances: place, definitions: [{ id: 'D', boards: [board()], instances: [] }, { id: 'D', boards: parts, instances: [] }] }))).toBeNull();
+    // And the loader agrees: what capFault passes it opens, what capFault refuses it refuses.
+    expect(() => migrateDocument(doc({ instances: place, definitions: [{ id: 'D', name: 'D' }, { id: 'D', boards: parts, instances: [] }] }))).toThrow(capLoadSentence({ kind: 'parts' }));
+  });
+
+  it('R15 (M1 C8): the parts limit is named the moment a placement crosses it, before a later placement\'s fault', () => {
+    const parts = Array.from({ length: CAPS.parts + 1 }, (_, i) => board({ id: `b${i}`, name: `P${i}` }));
+    const raw = doc({ definitions: [{ id: 'D', boards: parts, instances: [] }],
+      instances: [{ id: 'i1', name: 'A', definition: 'D', position: [0, 0, 0], rotation: 0 }, { id: 'i2', name: 'B', definition: 'D', position: [CAPS.magnitude * 2, 0, 0], rotation: 0 }] });
+    expect(capFault(raw)).toEqual({ kind: 'parts' });
+  });
+
   it('the loader refuses past a limit with a plain sentence, before the tree is repaired', () => {
     const raw = doc({ boards: [board({ holes: rows(20_000) })] });
     expect(() => migrateDocument(raw)).toThrow(DocumentError);
