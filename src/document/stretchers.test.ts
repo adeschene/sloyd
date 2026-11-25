@@ -1056,7 +1056,7 @@ describe('stretchers: a socket is judged WITHOUT the cam-pair exemption (R15, M2
     const cam: HoleRow = { id: 'cam', face: cross, from: 'min', diameter: 1.1, depth: 1.25, along: bolt.face, alongFrom: 'min',
       station: post[bolt.face] / 2, count: 1, pitch: 0, acrossFrom: 'min', inset: h.centre[0] };
     // The same socket and that cam ARE a recognised pair (so only `camPairs: false` makes them meet).
-    expect(camPartners([...holeInstances(post, bolt), ...holeInstances({ ...post, holes: [cam] }, cam)]).size).toBe(2);
+    expect(camPartners([...holeInstances(post, bolt), ...holeInstances(post, cam)]).size).toBe(2);
     // Bare posts with the cam already bored in Post A: Add stretcher refuses, naming the meeting.
     const withCam = mapWorld(doc, (w) => w.map((b) => (b.name === 'Post A' ? { ...b, holes: [cam] } : b)));
     const p = stretcherPlan(withCam, ids(withCam, 'Post A', 'Post B'), { height: 10, ...O });

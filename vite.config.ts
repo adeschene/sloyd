@@ -8,6 +8,6 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     // Agent worktrees (.claude/worktrees/*) hold whole copies of the repo, mid-mutation during a review (R15): never collect them.
-    exclude: [...configDefaults.exclude, '.claude/**'],
+    exclude: [...configDefaults.exclude, '.claude/**', 'tmp/**'],
   },
 });
