@@ -1616,3 +1616,13 @@ describe('uneven: the planner (uneven-corners spec §4.1, §4.2)', () => {
     expectDrawer(twice, 0.75, false);
   });
 });
+
+describe('segment: no odd finger, one formula (R15, M2 BX11)', () => {
+  it('with every finger full width, both ends give the same bytes (3 mm fingers, 5 to 40 of them)', () => {
+    const w = 3 / 25.4;
+    for (let N = 5; N <= 40; N++) {
+      const l = { count: N, width: w, odd: w, length: N * w };
+      for (let k = 1; k <= N; k++) expect(segment(l, k, 'min'), `N ${N}, k ${k}`).toEqual(segment(l, k, 'max'));
+    }
+  });
+});
