@@ -247,6 +247,18 @@ describe('rectTenonFaults (apron tenons spec §3.4)', () => {
     expect(rectTenonFaults({ ...bar(), mortises: [{ ...mortise, station: 2 }] }, centred('max'))).toEqual([]);
   });
 
+  it('R15 (M3 B9; inv 48): a body wholly on the stock side of the shoulder keeps its box, exactly the plain part\'s', () => {
+    // A dado near the min end splits the stock into cells; the tenon is at the max end, so the cells short of it are untouched.
+    const dado = { id: 'd', face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 2, width: 0.25, depth: 0.125, stopMin: 0, stopMax: 0 };
+    const plain = bar({ cuts: [dado] });
+    const b = withRectTenons(plain, [centred('max')]);
+    expect(builtRectTenons(b)).toHaveLength(1);
+    const kept = boardBodies(b).filter((x) => x.box !== null);
+    expect(kept.length).toBeGreaterThan(0);
+    const plainBoxed = boardBodies(plain).filter((x) => x.box !== null);
+    for (const k of kept) expect(plainBoxed).toContainEqual(k);
+  });
+
   it('a faulted tenon builds nothing: the part\'s bodies are the plain part\'s', () => {
     const plain = bar({ holes: [hole] });
     const b = withRectTenons(plain, [centred('max')]);
