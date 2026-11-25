@@ -462,6 +462,24 @@ describe('readJoints (repair-joints spec §2 step 3)', () => {
   });
 });
 
+describe('readJoints — a grow joint needs exactly ONE pocket (R15, M3 U1/U2)', () => {
+  it('a receiver with its pocket cut twice reads no joint there, and both copies are unexplained', () => {
+    const joined = joinAllDefaults(bookcaseFixture());
+    const clean = readJoints(joined); if ('refused' in clean) throw new Error('read');
+    const j = clean.joints.find((x) => x.choice.joint === 'dado')!;
+    expect(j).toBeDefined();
+    const flat = structuredClone(joined);
+    const r = flat.boards.findIndex((b) => b.name === j.receive);
+    const before = flat.boards[r]!.cuts.length;
+    // A second copy of every pocket in the receiver: each overlap now holds two.
+    flat.boards[r]!.cuts.push(...flat.boards[r]!.cuts.map((c, i) => ({ ...c, id: `dup${i}` })));
+    const read = readJoints(flat); if ('refused' in read) throw new Error('read');
+    expect(read.joints.some((x) => x.enter === j.enter && x.receive === j.receive)).toBe(false);
+    const mine = read.unexplained.filter((u) => u.part === r).map((u) => u.cut);
+    expect(mine.length).toBe(2 * before);
+  });
+});
+
 describe('rejoin', () => {
   const joinedWithJoints = () => joinAllDefaults(bookcaseFixture());
   it('reproduces a joined design from its read-back', () => {
