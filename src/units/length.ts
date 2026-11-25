@@ -9,7 +9,8 @@ export const imperialAt = (precision: number): Units => ({ display: 'imperial-fr
 export const isMetric = (u: Units) => u.display === 'metric-mm';
 
 const MM_RE = /^(-?(?:\d+\.?\d*|\.\d+))\s*mm$/;
-const FEET_RE = /^((?:\d+\.?\d*|\.\d+))\s*(?:'|ft)\s*/;
+// Feet: `'`, `ft`, or the prime `′` that `stockLengthText` prints (`8′`; code review R15, N7, decision D13).
+const FEET_RE = /^((?:\d+\.?\d*|\.\d+))\s*(?:'|′|ft)\s*/;
 // Whole and fraction separated by spaces, or by ONE hyphen with optional spaces around it (fu 6: `1  1/2`, `1 - 1/2`).
 const MIXED_RE = /^(\d+)(?:\s+|\s*-\s*)(\d+)\/(\d+)$/;
 const FRACTION_RE = /^(\d+)\/(\d+)$/;
@@ -124,11 +125,12 @@ export function canBeginLength(key: string): boolean {
 function formatFraction(inches: number, precision: number): string {
   if (!Number.isFinite(inches)) return '—';
 
-  const sign = inches < 0 ? '-' : '';
   const abs = Math.abs(inches);
 
   // Nudge by a relative epsilon so 0.7499999999 reads as 3/4 rather than 11/16.
   const ticks = Math.round(abs * precision * (1 + Number.EPSILON) + Number.EPSILON);
+  // A value that rounds to zero has no sign: `0"`, never `-0"`, as metric's `0 mm` (code review R15, N6, decision D13).
+  const sign = inches < 0 && ticks > 0 ? '-' : '';
 
   const whole = Math.floor(ticks / precision);
   let num = ticks % precision;
@@ -165,7 +167,8 @@ export function formatMm(inches: number, decimals: 0 | 1): string {
 }
 
 /**
- * THE length formatter (inv 52). Imperial: shop fractions reduced at `units.precision` — byte-for-byte today's output.
+ * THE length formatter (inv 52). Imperial: shop fractions reduced at `units.precision` — byte-for-byte today's output, but for
+ * inv 52's ruled changes (a zero result prints `0"`, never `-0"`: R15, N6).
  * Metric: whole millimetres.
  */
 export function formatLength(inches: number, units: Units): string {

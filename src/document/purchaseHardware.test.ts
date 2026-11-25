@@ -45,11 +45,13 @@ describe('Buying: the Hardware block (hardware spec §4.2)', () => {
     expect(tail(3)).toContain('(3 hardware items have no price)');
   });
   it('materials, band types and hardware list with commas and "and"', () => {
-    const tape: TapeBand = { kind: 'tape', id: 'tb', name: 'Oak tape', tapeWidth: 1, pricePerFoot: null } as TapeBand;
+    // Code review R15 (fixture inventory): the tape lacked `thickness` and `lengthAllowance` (cast `as TapeBand`), and the band's
+    // `side` was the string 'left' (a Band's side is `{ across, from }`), the whole part cast `as never`. Typed now.
+    const tape: TapeBand = { kind: 'tape', id: 'tb', name: 'Oak tape', thickness: 0.02, lengthAllowance: 1, tapeWidth: 1, pricePerFoot: null };
     const doc = flatDocument({
       ...createDocument('T'),
       bandTypes: [tape],
-      boards: [createBoard({ id: 'a', name: 'A', material: 'oak', length: 20, width: 4, thickness: 0.75, bands: [{ side: 'left', type: 'tb' }] } as never), createBoard({ id: 'b', name: 'B', material: 'pine', length: 20, width: 4, thickness: 0.75 })],
+      boards: [createBoard({ id: 'a', name: 'A', material: 'oak', length: 20, width: 4, thickness: 0.75, bands: [{ side: { across: 'width', from: 'min' }, type: 'tb' }] }), createBoard({ id: 'b', name: 'B', material: 'pine', length: 20, width: 4, thickness: 0.75 })],
     });
     const hw = [total(type('H1', 1, null), 1), total(type('H2', 1, null), 1), total(type('H3', 1, null), 1)];
     const p = buildPurchase(doc, buildCutList(doc), shop, hw);

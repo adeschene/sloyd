@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Board } from './types';
 import {
   BAND_SIDES, BUILT_IN_BAND, BUILT_IN_BAND_ID, bandOn, canonicalBands, copyBand, mirrorBands, newBandType, sameBands,
   sameBandType, withBands,
@@ -78,7 +79,7 @@ describe('the arithmetic (edge banding spec §3)', () => {
   const maple = (t = 0.25): BandType => ({ id: 'm', name: 'Maple edging', kind: 'solid', thickness: t, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 });
   const walnut = (t = 0.5): BandType => ({ id: 'w', name: 'Walnut edging', kind: 'solid', thickness: t, lengthAllowance: 0.5, material: 'walnut', widthAllowance: 0.0625 });
   const types = (...extra: BandType[]): BandType[] => [BUILT_IN_BAND, ...extra];
-  const shelf = (bands: Band[], cornerRule: 'long' | 'ends' | 'mitre' = 'long', over: object = {}) =>
+  const shelf = (bands: Band[], cornerRule: 'long' | 'ends' | 'mitre' = 'long', over: Partial<Board> = {}) =>
     ({ ...createBoard({ id: 'p', name: 'Shelf', length: 30, width: 12, thickness: 0.75, material: 'plywood' }), bands, cornerRule, ...over });
   const all = (type: string) => BAND_SIDES.map((side) => ({ side, type }));
 
@@ -205,7 +206,7 @@ describe('glueLines (edge banding chunk 2, Q4/Q5)', () => {
   const maple: BandType = { id: 'maple', name: 'Maple edging', kind: 'solid', thickness: 0.25, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
   const tape16: BandType = { id: 'tape16', name: 'Tape 1/16', kind: 'tape', thickness: 1 / 16, lengthAllowance: 0.5, tapeWidth: 0.875, pricePerFoot: null };
   const types: BandType[] = [BUILT_IN_BAND, maple, tape16];
-  const part = (bands: Band[], cornerRule: 'long' | 'ends' | 'mitre' = 'long', over: object = {}) =>
+  const part = (bands: Band[], cornerRule: 'long' | 'ends' | 'mitre' = 'long', over: Partial<Board> = {}) =>
     ({ ...createBoard({ id: 'p', name: 'Panel', length: 36, width: 20, thickness: 0.75, material: 'plywood' }), bands, cornerRule, ...over });
   const solid = (...sides: ProfileSide[]): Band[] => sides.map((side) => ({ side, type: 'maple' }));
   const four = solid(...BAND_SIDES);

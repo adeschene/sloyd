@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import {
@@ -592,7 +592,7 @@ describe('the row note (final fix F5)', () => {
     const at = (x: number) => ({ side: { ...side }, from: 'min' as const, at: x });
     open({ ...b, length: 20, profiles: [{ id: 'p1', ...base, run: canonicalRun(b, 'max', { start: at(3), end: at(27) }) }] });
     expect(screen.getByRole('status')).toHaveTextContent(/^A stop runs off the part at this size\.$/);
-    document.body.innerHTML = '';
+    cleanup(); // R15: unmounts the earlier tree (clearing innerHTML left it mounted, and its store updates ran outside act())
     open(top({ thickness: 0.125, profiles: [{ id: 'c1', ...profileOf(defaultProfile(top(), 'roundover'))! }] }));
     expect(screen.getByRole('status')).toHaveTextContent(/^Runs past .* at this size\.$/);
   });
@@ -727,7 +727,7 @@ describe('presets take the first edge that fits (final fix F2)', () => {
       await user.click(screen.getByRole('button', { name: ITEMS[n]! }));
       const p = profiles()[0]!;
       expect(p).toEqual({ id: p.id, ...profileOf(defaultProfile(b, kind))! });
-      document.body.innerHTML = '';
+      cleanup(); // R15: unmounts the earlier tree (clearing innerHTML left it mounted, and its store updates ran outside act())
     }
   });
 
@@ -818,7 +818,7 @@ describe('swept profiles in the row (profile runs b1)', () => {
     for (const b of [frontOnly, apronArch, topCorners(2)]) {
       open(named(b));
       expect(within(profileRow()).getByText(expectedLine(b))).toBeInTheDocument();
-      document.body.innerHTML = '';
+      cleanup(); // R15: unmounts the earlier tree (clearing innerHTML left it mounted, and its store updates ran outside act())
     }
     expect(expectedLine(frontOnly)).toMatch(/, round the corners$/);
     expect(expectedLine(topCorners(2))).toBe('Roundover 1/4" all round the thickness face (max side)');
@@ -930,7 +930,7 @@ describe('swept profiles in the row (profile runs b1)', () => {
     await user.clear(radius); await user.type(radius, '5/16{Enter}');
     expect(profiles()[0]!.size).toBe(5 / 16);
     expect(within(profileRow()).getByRole('status')).toHaveTextContent('Runs straight: too tight to follow the curve.');
-    document.body.innerHTML = '';
+    cleanup(); // R15: unmounts the earlier tree (clearing innerHTML left it mounted, and its store updates ran outside act())
     // a fitting End to end on 1/2" corners: 5/8" would ADD too-tight as swept — refused, though its straight form is clean
     open(named(topCorners(0.5, endToEndP('p1', W_MIN))));
     const r2 = within(profileRow()).getByLabelText('Radius');
@@ -1092,7 +1092,7 @@ describe('the b2 row: stops on a turned path and two-side runs (profile runs b2)
     const stop = (id: string, s: typeof W_MIN, lo: number, hi: number, size = 0.25) => ({ ...stoppedRun(id, s, lo, hi), size });
     open(loadedPart(createBoard({ length: 36, width: 20, thickness: 0.75, curves: corners(0.25), profiles: [stop('s', W_MIN, 0.1, 30, 0.375)] })));
     expect(within(profileRow()).getByRole('status')).toHaveTextContent(/^Runs straight: too tight to follow the curve\.$/);
-    document.body.innerHTML = '';
+    cleanup(); // R15: unmounts the earlier tree (clearing innerHTML left it mounted, and its store updates ran outside act())
     open(loadedPart(createBoard({ length: 36, width: 20, thickness: 0.75, curves: corners(2),
       profiles: [stop('a', W_MIN, 1, 30), endToEndP('b', L_MIN)] })));
     expect(within(profileRow(0)).getByRole('status')).toHaveTextContent(/^Runs straight: it would overlap another profile if it followed the curve\.$/);

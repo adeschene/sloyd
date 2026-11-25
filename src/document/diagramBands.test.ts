@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Board } from './types';
 import { buildDiagrams, stripDiagrams } from './diagram';
 import { bandLine } from './bandText';
 import { createBoard } from './document';
@@ -10,7 +11,7 @@ const maple: BandType = { id: 'm', name: 'Maple edging 1/4"', kind: 'solid', thi
 const types: BandType[] = [BUILT_IN_BAND, maple];
 const [W0, W1, L0, L1] = BAND_SIDES;
 const all = (type: string): Band[] => BAND_SIDES.map((side) => ({ side, type }));
-const top = (bands: Band[], over: object = {}) =>
+const top = (bands: Band[], over: Partial<Board> = {}) =>
   ({ ...createBoard({ id: 'top', name: 'Top', length: 36, width: 20, thickness: 0.75, material: 'maple' }), bands, cornerRule: 'mitre' as const, ...over });
 const thick = (board: ReturnType<typeof top>, bt = types) => buildDiagrams(board, IMPERIAL, bt).filter((v) => v.face === 'thickness');
 

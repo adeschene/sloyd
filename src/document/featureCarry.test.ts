@@ -4,7 +4,7 @@ import { flatDocument } from './tree';
 import { designToDocument, parseDesign } from './generated';
 import type { GeneratedDesign, GeneratedPart } from './generated';
 import { SHAKER_TABLE_JSON } from './shakerTableFixture';
-import { createBoard } from './document';
+import { axisDimensions, boardExtents, createBoard } from './document';
 import { linksToShapes } from './linksToShapes';
 import { ARCH, CARRIED_ARCH } from './curveFixtures';
 import { deriveCurveKind } from './curves';
@@ -286,6 +286,15 @@ describe('featureTurned', () => {
     expect(featureTurned(flat([30, 2, 2]), leg)).toEqual([]);
     // turned so its smallest extent moved to the length axis
     expect(featureTurned(flat([1, 30, 30]), leg)).toHaveLength(1);
+  });
+  it('R15 (M3 F1; fixture blind spot 3): an original whose thickness is NOT its smallest extent is not judged, however it comes back', () => {
+    // A stick thicker than it is wide: 20 long, 0.5 wide, 2 thick. Its smallest extent is its width, not its thickness.
+    const base = designToDocument({ name: 'G', parts: [part('Side', [0, 0, 0], [20, 4, 1])] }).doc;
+    const stick = flatDocument(withFeatures(base, base.boards[0]!.id, { width: 0.5, thickness: 2, curves: [CARRIED_ARCH] }));
+    const e = boardExtents(stick.boards[0]!);
+    expect(axisDimensions(stick.boards[0]!).indexOf('thickness')).not.toBe(e.indexOf(Math.min(...e)));
+    // Returned with its smallest extent on each world axis in turn: never a feature-turned fault.
+    for (const size of [[1, 20, 4], [20, 1, 4], [20, 4, 1]] as [number, number, number][]) expect(featureTurned(flat(size), stick)).toEqual([]);
   });
   it('a flat 20 x 1 x 6 board returned on edge still faults', () => {
     expect(featureTurned(flat([20, 1, 6]), flat([20, 6, 1], { holes: [HOLE], curves: [CARRIED_ARCH] }))).toHaveLength(1);

@@ -47,6 +47,12 @@ describe('buildDiagrams', () => {
     ]);
   });
 
+  it('R15 (M3 G3): a code-built cut naming one dimension twice opens no view and does not throw', () => {
+    // validateCuts drops it on load; a Board built in code still reaches buildDiagrams.
+    const views = buildDiagrams(board(dado({ face: 'width', across: 'width' })), IMPERIAL);
+    expect(views.map((v) => [v.face, v.from, v.cuts.length])).toEqual([['thickness', 'min', 0]]);
+  });
+
   it('draws a cut as a band spanning the full height', () => {
     const views = buildDiagrams(board(dado()), IMPERIAL);
     expect(views[0].cuts[0].h).toEqual([6, 6.75]);
@@ -418,7 +424,7 @@ describe('a compound miter in the part diagrams (square-set legs §4)', () => {
 
 describe('holes in the part diagrams (holes spec §4.3, amended)', () => {
   const pins = { id: 'h1', face: 'thickness' as const, from: 'max' as const, diameter: 0.25, depth: 0.375, along: 'length' as const, alongFrom: 'min' as const, station: 2, count: 3, pitch: 1.25, acrossFrom: 'min' as const, inset: 1.5 };
-  const side = (over: Record<string, unknown> = {}) => createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75, holes: [pins], ...over });
+  const side = (over: Partial<Board> = {}) => createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75, holes: [pins], ...over });
 
   it('a part without holes draws exactly what it drew before', () => {
     const plain = createBoard({ id: 's', length: 30, width: 11.25, thickness: 0.75 });

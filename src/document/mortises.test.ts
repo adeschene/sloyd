@@ -690,6 +690,11 @@ describe('the mortise\'s step: faults per piece, and the ONE exemption (spec §7
     const twoCuts = post({ angleCuts: [...mitred.angleCuts, ...other.angleCuts] });
     expect(mortiseFaults(twoCuts, st({ haunchLong: 3 }))).toContain('breaks-out');
   });
+  it('R15 (M2 MO1; inv 67 PROHIBITION): a step past its end AND out of a side face still faults: the exemption is the end plane only', () => {
+    // Twisted, the step runs out through the end (exempt) and drifts across, past a side face (never exempt).
+    expect(mortiseFaults(post(), st({ haunchLong: 3 }))).toEqual([]);
+    expect(mortiseFaults(post(), st({ haunchLong: 3, twist: 0.2 }))).toEqual(['off-flat', 'breaks-out']);
+  });
   it('the MAIN piece leaving through that same end breaks out (no exemption for it)', () => {
     expect(mortiseFaults(post(), st({ station: 27.5, haunchLong: 0.5 }))).toEqual(['off-flat', 'breaks-out']);
     expect(mortiseFaults(post(), { ...sq, station: 27.5 })).toEqual(['off-flat', 'breaks-out']);

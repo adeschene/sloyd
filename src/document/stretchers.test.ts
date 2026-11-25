@@ -1044,6 +1044,26 @@ describe('stretchers: a paired bolt bore is no socket (cam-and-bolt §6.4)', () 
   });
 });
 
+describe('stretchers: a socket is judged WITHOUT the cam-pair exemption (R15, M2 ST7; inv 60)', () => {
+  it('a socket that would pair with a cam already in the leg is refused as meeting it, never exempted as a pair', () => {
+    // Where the socket goes: plan it once on bare posts.
+    const doc = postsDocument();
+    const fitted = apply(doc, planOf(doc, ids(doc, 'Post A', 'Post B'), { height: 10, ...O }));
+    const post = part(fitted, 'Post A');
+    const bolt = post.holes.at(-1)!;
+    const h = holeInstances(post, bolt)[0]!;
+    const cross = (['width', 'thickness'] as const).find((d) => d !== bolt.face)!;
+    const cam: HoleRow = { id: 'cam', face: cross, from: 'min', diameter: 1.1, depth: 1.25, along: bolt.face, alongFrom: 'min',
+      station: post[bolt.face] / 2, count: 1, pitch: 0, acrossFrom: 'min', inset: h.centre[0] };
+    // The same socket and that cam ARE a recognised pair (so only `camPairs: false` makes them meet).
+    expect(camPartners([...holeInstances(post, bolt), ...holeInstances(post, cam)]).size).toBe(2);
+    // Bare posts with the cam already bored in Post A: Add stretcher refuses, naming the meeting.
+    const withCam = mapWorld(doc, (w) => w.map((b) => (b.name === 'Post A' ? { ...b, holes: [cam] } : b)));
+    const p = stretcherPlan(withCam, ids(withCam, 'Post A', 'Post B'), { height: 10, ...O });
+    expect(p).toBe(stretcherSocketFaulted('Post A', 'meet another hole'));
+  });
+});
+
 describe('stretchers: Fit again, linked rungs on one Shape (aprons final fix wave)', () => {
   const post = (name: string, x: number, z: number) =>
     createBoard({ name, posture: 'upright', length: 30, width: 1.5, thickness: 1.5, position: [x - 0.75, 0, z - 0.75] });
