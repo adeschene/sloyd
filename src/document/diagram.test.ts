@@ -47,6 +47,12 @@ describe('buildDiagrams', () => {
     ]);
   });
 
+  it('R15 (M3 G3): a code-built cut naming one dimension twice opens no view and does not throw', () => {
+    // validateCuts drops it on load; a Board built in code still reaches buildDiagrams.
+    const views = buildDiagrams(board(dado({ face: 'width', across: 'width' })), IMPERIAL);
+    expect(views.map((v) => [v.face, v.from, v.cuts.length])).toEqual([['thickness', 'min', 0]]);
+  });
+
   it('draws a cut as a band spanning the full height', () => {
     const views = buildDiagrams(board(dado()), IMPERIAL);
     expect(views[0].cuts[0].h).toEqual([6, 6.75]);
