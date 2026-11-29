@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `53d7ec8e` (merge of `runtime-deps`), bundle `index-CAnNcfab.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (React 19.3, r3f 9.8, three 0.187, Vitest 5; fu 890, 2026-11-29; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-29):** CLAUDE.md is past ~60 KB (fu 889); the Plans session (fu 654). Owed and ask-first items (copy reviews 887, 882, 879; 886 G9, 882 B-1, 879's new rules, 877 F1/F3, 872 (d)): `docs/follow-ups.md`, "Open, per round (index)".
+- **NEXT (2026-11-29):** the Plans session (fu 654). Owed and ask-first items (copy reviews 887, 882, 879; 886 G9, 882 B-1, 879's new rules, 877 F1/F3, 872 (d)): `docs/follow-ups.md`, "Open, per round (index)".
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -110,51 +110,9 @@ update it with every bump.
 ## Where things live
 
 The annotated tree, file by file, is `docs/module-map.md` — keep it current when a file is added
-or its role changes; where a file's own doc comment is its single source of truth, **read it there.** The ONE homes:
-
-| Concern | Home |
-|---|---|
-| lengths ↔ text | `units/length.ts` (inv 52); nominal names `units/nominal.ts` |
-| schema, load, migrate, ids | `document/types.ts`, `document.ts` (inv 11, 33), `ids.ts` |
-| turns, extents | `document/geometry.ts` `axisFrame` (inv 44, 2) |
-| composition, walk, write-back | `frames.ts`, `tree.ts`, `treeEdit.ts` (inv 46) |
-| shapes / links | `shapes.ts`, `links.ts`, `linksToShapes.ts` (inv 45) |
-| rectangular cuts | `cuts.ts` (inv 40) |
-| angle cuts | `angleCuts.ts`; AI `angleWorld.ts` / `taperWorld.ts` (inv 48, 59) |
-| holes | `holes.ts`, `holeFaults.ts`, tilt `holeTilt.ts`, `holeRebase.ts`, `legSockets.ts`, stretchers `stretchers.ts`; cam `camBolt.ts` `camPartners`, `camJoint.ts`; AI `holeWorld.ts` (inv 50, 60) |
-| curves | `curves.ts`; AI `curveWorld.ts`, `curveDesignFaults.ts` (inv 53) |
-| edge profiles | `profiles.ts`, `profilePath.ts`, `sweep.ts` and kin; AI `profileWorld.ts` (inv 48, 53) |
-| hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
-| edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
-| box joints | `boxJoints.ts`, `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts` (inv 61) |
-| corner joints (shared) | `cornerPlan.ts`; keep predicate `leanKeep.ts` `cornerJointed`; `jointClear.ts`, `jointOverlap.ts` (inv 61, 62) |
-| dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
-| lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
-| aprons, dowel joints | `aprons.ts` (both joints), `apronText.ts`; `dowelJoints.ts`; entering bore `holeFaults.ts` `cutEntry` (inv 66) |
-| rect tenons, mortises | `rectTenons.ts`, `mortises.ts`; the joint `mortiseJoints.ts`; hand grow `tenonGrow.ts`, fit `mortiseFit.ts`; text `rectTenonText.ts` (inv 67) |
-| miter slots, splines | `miterSlots.ts`, `miterSlotFaults.ts` (`throughSlotPieces`); joint, planner, halves `splines.ts`; text `splineText.ts`; `hulls.ts`; `panels/SplineMiters.tsx` (inv 68) |
-| dowelled miters | `dowelledMiters.ts`, `dowelText.ts`; `panels/DowelMiters.tsx` (inv 50, 66) |
-| miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
-| biscuits | sizes `biscuitModel.ts`; joint `splines.ts` `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68; lens, allowance, rows, text, keys: `docs/module-map.md`) |
-| butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
-| round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
-| bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
-| refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
-| cut list, nesting, Buying | `cutlist.ts`, `nesting.ts`, `purchase.ts` (glue-ups `gluePlan`), `materials.ts` (inv 18, 19, 22, 23, 49) |
-| align / space evenly | `align.ts`, `alignText.ts`; store `alignItems`, `distributeItems`; `panels/AlignSection.tsx` (inv 25) |
-| stretch (parametric resize) | `stretch.ts` `stretchPlan`, `stretchPart.ts`, `cuts.ts` `stretchCut`, `stretchText.ts`; `panels/StretchSection.tsx` (inv 64) |
-| part labels | `labels.ts` (strings, sticker geometry), `panels/LabelsSheet.tsx` |
-| construction lines | `lineModel.ts`, `snapPoints.ts`, `lineFaces.ts`, `visibleGuides`, store `moveGuideLine` (invs 24, 25) |
-| placed dimensions | `placedDims.ts`, `planDims.ts` `packPlaced` (inv 65); live sizes `viewport/liveDims.ts` (fu 258) |
-| saved views | `document/views.ts`, `viewCamera.ts`, `ViewsFooter.tsx` (invs 43, 47) |
-| weight | `weight.ts`; text `units/quantity.ts` (inv 63) |
-| drawings | `drawing.ts` `drawView` (inv 47), `plans.ts`, `section.ts` (inv 51) |
-| X-ray view | store `xray`/`setXray` (view state), `viewport/xray.ts` `fadedFor`, `ViewportControls.tsx` |
-| design checks / AI | `designCheck.ts` (inv 38, 39), `generated.ts`, `generate/` (inv 41) |
-| state | `store/store.ts` (inv 4, 24, 34, 42–47), `visibility.ts` (inv 43) |
-| persistence | `storage/` only, through `storage/index.ts` (invs 7, 29–31) |
-| viewport | `viewport/` — NO unit tests by design except the pure helpers and perf/watertight guards |
-| panels | `panels/` — one section per feature, each over a pure refusal module |
+or its role changes; where a file's own doc comment is its single source of truth, **read it there.** **The ONE homes,
+concern by concern, are the table at the top of `docs/module-map.md`** (moved there 2026-11-29 to keep this file under
+~60 KB; most are also stated in their invariants below). Read it before adding code to a concern.
 
 **Test-only modules** (never import one — it re-registers its suite): the `*Fixtures.ts` and `*Fixture.ts` files, `meshCases.ts`, `holesSquareCases.ts`; list in `docs/module-map.md`.
 
