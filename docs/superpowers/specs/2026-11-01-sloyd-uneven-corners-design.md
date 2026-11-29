@@ -487,7 +487,7 @@ built and what it costs if the call is wrong.
   committing (an idle `claude` process had its cwd there; the lipped round's LF-R4). *Cost if wrong:* a stray file in a commit, caught
   by the status check.
 
-## Amended 2026-11-29 — every printing reader follows the panel (the Plans round, fu 869) — DRAFT, awaiting the user's approval
+## Amended 2026-11-29 — every printing reader follows the panel (the Plans round, fu 869) — APPROVED by the user 2026-11-29 ("Approve all three, 1a and 2a")
 
 **The ruling.** The user, 2026-11-13, on `Uneven Plans check` drawer D (the brief's drawer: front 1/2" above 5-1/4" sides, 3/4"
 fingers): "make D follow the panel". Scope ruled the same day: ALL readers that print words or tags — the Plans key, the drawing's tag
@@ -527,7 +527,7 @@ says. Nothing else in this spec changes.
   | Cut list setup line (`cutlist.ts` `setupLines`) and part diagram notes (`diagram.ts`) | `fingerSetLine(printed)`: the existing span form, `… over the width from 0" to 5-1/4" (plain wood beyond)` (§5.1, UC-R14); no new copy |
   Presence-only callers keep `fingerSets` unchanged: `cornerJointed`, `fingerClaim`, `recipes.ts`, Refine, Repair, `camJoint.ts`,
   dovetails' `featureOf`, `stretchPart`, `jointOverlap.ts`, the store's refusals.
-- **PR-4 Copies and cut-list rows — DECISION 1 for the user.** A STORED part prints the paired reading only when every world copy pairs to
+- **PR-4 Copies and cut-list rows — DECISION 1: (a), the user 2026-11-29.** A STORED part prints the paired reading only when every world copy pairs to
   the same reading, compared part-locally (`slotJointKeys.ts`' `storedGroup` rule); else today's reading. Cut-list rows group boards by
   identical stored cuts (inv 40), so a paired front and a twin with the same cuts but no partner can share a row and want different lines.
   **(a) Recommended:** such a mixed row prints today's line (true of every board in it: §4.3, pass 1 reads the same cuts) and the row key

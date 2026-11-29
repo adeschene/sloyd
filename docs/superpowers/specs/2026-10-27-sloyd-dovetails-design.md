@@ -457,7 +457,7 @@ The user approved nine wording changes across box joints and dovetails ("Apply a
 built wording, superseded where fu 512 lists the new text. Refine's done view now names each kept part's own reasons
 (`Kept exactly as is: Drawer (dovetails)`).
 
-## Amended 2026-11-29 — snap points at every drawn dovetail corner (the Plans round, fu 870) — DRAFT, awaiting the user's approval
+## Amended 2026-11-29 — snap points at every drawn dovetail corner (the Plans round, fu 870) — APPROVED by the user 2026-11-29 ("Approve all three, 1a and 2a")
 
 **The finding.** The user, 2026-11-14, on `Lipped check` (the Plans session): Tape does not snap to the corners on the side boards where
 the pins' shoulders sit. The cause, measured in the page: `dovetailCorners` offers a TAILS part only its tails' corners on the END face.

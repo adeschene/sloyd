@@ -328,7 +328,7 @@ The user asked Claude to review the copy and labels and make any needed updates 
 for the part`; figure B leaves the lap unshaded and draws the lap plane dashed, as figure A's baseline (§5.2's "solid band" is now
 "unshaded wood behind a dashed line"). Everything else as built.
 
-## Amended 2026-11-29 — snap points (fu 870) — DRAFT
+## Amended 2026-11-29 — snap points (fu 870) — APPROVED 2026-11-29
 
 The snap-point rule this spec states for `dovetailCorners` is widened by the dovetails spec's *Amended 2026-11-29* (DC-1, DC-2): every
 drawn socket corner, the inside face included, on wood; the rabbets' air corners still never. That block governs.

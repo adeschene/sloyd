@@ -428,7 +428,7 @@ Kept as built: the Joint option `Lipped`, the `Lip` field (placeholder `Auto`), 
 `Ends only`, the parse error, the success notes and their `<where>` words (including `on the ends and one edge`), the pins and tails
 cut-list lines, and the Plans callout head.
 
-## Amended 2026-11-29 — snap points (fu 870) — DRAFT
+## Amended 2026-11-29 — snap points (fu 870) — APPROVED 2026-11-29
 
 The snap-point rule this spec states for `dovetailCorners` is widened by the dovetails spec's *Amended 2026-11-29* (DC-1, DC-2): every
 drawn socket corner, the inside face included, on wood; the rabbets' air corners still never. That block governs.

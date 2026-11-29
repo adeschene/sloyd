@@ -9014,6 +9014,7 @@ drawer corner shows two `A` tags close together (Plan's corners nearly touch). A
 clutter is the user's call — a remedy would merge same-letter tags of one CORNER, not by distance.
 **Status:** open (by eye, the user's).
 **Status:** RULED 2026-11-13 by the user in the Plans session (seen on `Uneven Plans check`, drawer B's side view): "One tag per corner" — merge the same-letter tags of ONE box-joint corner (by the corner, never by distance). Built with fu 869 (the same corner pairing) in the Plans round, after the walk.
+**Status:** AMENDMENT APPROVED 2026-11-29 (joint callouts spec, Amended 2026-11-29, JC-1–JC-5; decision 2 (a): the key counts corners, `(4×)` for a drawer). To build in the Plans round, after 869.
 
 ## From the lipped drawer fronts round (fu 516) — 2026-11-01
 
@@ -10782,6 +10783,7 @@ the Plans key prints the front `Box joint, 8 fingers 3/4" wide (one odd finger 1
 even count and its odd finger at a wood edge has the same cuts), so only the mating part can decide. The spec accepted it (§4.3, §9
 item 2, UC-R16); the user RULED 2026-11-13, by eye on the Plans sheet: "make D follow the panel".
 **Status:** open (ruled; scope ruled 2026-11-13: ALL readers that print words or tags — the Plans key, the drawing's tag zone, the cut list's setup line and the part diagrams — read the panel's set over the shared span with the plain wood named; presence-only callers unchanged. Built with fu 638 in one Plans round after the walk: an amendment to the uneven-corners spec (§4.3, §9 item 2, UC-R16) for approval first.)
+**Status:** AMENDMENT APPROVED 2026-11-29 (uneven-corners spec, Amended 2026-11-29, PR-1–PR-7; decision 1 (a): a mixed cut-list row prints today's line). To build in the Plans round.
 
 **870. Dovetails: no snap points at the socket floors (the tails part's shoulders; the pins part's inside face).** Found by the user
 2026-11-14 on `Lipped check` (the Plans session): Tape does not snap to the corners on the side boards where the pins' shoulders
@@ -10793,6 +10795,7 @@ the dovetails spec §3.5, Claude's own call, never the user's) leaves a PINS par
 (`a + w`, `c − w` at the end and the baseline; half-blind and lipped likewise). The fix: every drawn corner of a built dovetail,
 both faces, each on wood (inv 16), read off the same bounds the view curves use; an amendment to the dovetails spec §3.5 first.
 **Status:** open (diagnosed). RULED 2026-11-14: folded into the Plans round with fu 869 and 638 (after the walk; the dovetails spec §3.5 amendment joins that round's amendment).
+**Status:** AMENDMENT APPROVED 2026-11-29 (dovetails spec, Amended 2026-11-29, DC-1–DC-3; half-blind and lipped specs point to it). To build in the Plans round.
 
 **871. Persistence failure paths (code review 2026-11-22, R1: L1, L2, L3, L5, L6, X1, X2).** Built 2026-11-22 on branch
 `persistence-r1` to the review's decisions D1 and D2 (`docs/code-review-2026-11-22.md` §3.1, §6). L1: deleting the open project

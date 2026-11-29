@@ -179,7 +179,7 @@ One chunk: key lines (§4), then tagging (§5), then the view directions (§6), 
   tenon's round surface, tagged) and the leg's own square edge across its full width (on no tenon surface, untagged).
 - **A3 A part with no stored cuts skips the finger-set recogniser** in both the drawing and the keys, so a plain part costs what it did.
 
-## Amended 2026-11-29 — one tag per box-joint corner (the Plans round, fu 638) — DRAFT, awaiting the user's approval
+## Amended 2026-11-29 — one tag per box-joint corner (the Plans round, fu 638) — APPROVED by the user 2026-11-29 ("Approve all three, 1a and 2a")
 
 **The ruling.** The user, 2026-11-13, on `Uneven Plans check` drawer B's side view: "One tag per corner" — merge the same-letter tags of
 ONE box-joint corner, by the corner, never by distance. **Superseded by reference:** §3's last paragraph ("A corner reads as one tag where
@@ -195,7 +195,7 @@ corner's two parts must print one string before they can share a tag.
   in Front, where today its two features may land in two views.
 - **JC-3 Its anchor.** The drawn endpoint of either part's set, in that view, farthest from the centre of the two parts' combined
   projected box. The leader runs out from that centre, so the tag sits outside the corner.
-- **JC-4 The count — DECISION 2 for the user.** `(N×)` counts instances, so a four-corner box-jointed drawer that reads `(8×)` today:
+- **JC-4 The count — DECISION 2: (a), the user 2026-11-29.** `(N×)` counts instances, so a four-corner box-jointed drawer that reads `(8×)` today:
   **(a) recommended:** reads `(4×)`, one per corner, the count matching the tags you see; **(b)** stays `(8×)`, one per part end.
 - **JC-5 Byte for byte.** Every sheet with no paired box corner is unchanged: no box joints, dovetails, tenons, slot joints.
 - **Tests owed:**
