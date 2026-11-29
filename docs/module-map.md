@@ -1559,6 +1559,10 @@ src/
 │                     (the dovetail bench pair: no font-size on its text, inv 19; blackened and kept together in print;
 │                     `.cutlist-bench-lap`, half-blind's lap plane: a dashed line as the baseline, the lap unshaded wood — fu 520)
 ├── App.persistence.test.tsx  App over the REAL storage adapter and jsdom localStorage (fu 871): load-is-not-a-save, kept/retried writes, delete, pagehide, another tab; re-imports the module graph per test (`fresh()`) because the adapter singleton keeps `available`
+├── layers.test.ts    CLAUDE.md's layer order over every production module's runtime imports (cleanup round, fu 889)
+├── exports.test.ts   no new export without a production importer; today's set is `exports.allow.json`, which only
+│                     shrinks (`UPDATE_EXPORTS_ALLOW=1` regenerates it, on purpose only)
+├── vitest-jest-dom.d.ts  jest-dom's matchers on Vitest 5's `Matchers<R, T>` (fu 890); goes when jest-dom 8 is two weeks old
 ├── textEntry.ts      `isTextEntry` (the ONE text-entry test, fu 9: typed-into inputs, textareas, editable content; R13 P4); `keepsKey` (THE window-shortcut guard: text entry keeps every key, a focused select unmodified printable keys and arrows, D13); `blurBeforeCanvasPress` (review V1: App's capture-phase pointerdown on `.viewport-stack` blurs a focused field before any tool or the gizmo reads the document; a canvas target only)
 └── App.tsx           layout, autosave/restore, the ONE keydown effect (inv 27), `pending`, `committed`, `writeFailed`,
                       the pagehide/visibility flush and `watchProject` (inv 29), switchToken and `adoptProject` (inv 32), `.app-shell` inert behind any modal; `FEATURE_CHECK_FAILED` (the joinery
@@ -1730,5 +1734,5 @@ annotated tree above); `CLAUDE.md` lists the files. Each is a rule (the invarian
 Lint (decision D11, R14): `eslint.config.js` — the React hooks rules ONLY: `rules-of-hooks` an error in `npm run build`,
 `exhaustive-deps` off (a report, `npm run lint:deps`: 56 deliberate partial lists, triaged in fu 885). Babel's parser reads
 TypeScript (`parserOpts.plugins`; TypeScript 7 has no JavaScript API for `@typescript-eslint/parser`).
-Deployment scaffolding: `Dockerfile`, `docker-compose.yml`, `nginx.conf`,
-`security-headers.conf`.
+Deployment scaffolding: `Dockerfile` (base images pinned by tag and digest, R17; refresh steps in its comment),
+`docker-compose.yml`, `nginx.conf`, `security-headers.conf`.

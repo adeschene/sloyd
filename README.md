@@ -138,15 +138,15 @@ what keeps undo, save, load and export simple.
 
 Every load path runs the document through a versioned migration chain. Older files open
 unchanged and are upgraded in place, and a file from a newer build is refused rather than
-guessed at. The current schema is **30**.
+guessed at. The current schema is **44** (the history of each bump: `docs/versioning.md`).
 
 ## Development
 
 ```bash
 npm install
 npm run dev      # start the Vite dev server
-npm test         # run the Vitest suite (9406 tests)
-npm run build    # tsc -b && vite build: type-checks and produces dist/
+npm test         # run the Vitest suite (about 16,000 tests)
+npm run build    # tsc -b && eslint src && vite build: type-checks, checks hook rules, produces dist/
 ```
 
 `npm test` does not typecheck; `npm run build` is the type gate.

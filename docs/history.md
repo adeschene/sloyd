@@ -8406,3 +8406,35 @@ records. Inv 67 is new.
   faulted socket seats no round tenon, which exposed a bore-core test that had seated a socket breaking out of its leg.
 - **Process.** A reviewer's probe file was swept into a commit by `git add -A` (the unmerged commits were rebuilt without it), and a
   `git stash pop` after an empty stash applied an unrelated old stash (restored at once). Both are now warnings in the review's notes.
+
+## Code review 2026-11-22, R15–R17, the cleanup round and the runtime updates (fu 886–890; 2026-11-25/29)
+
+Every row of the review's §5 plan is now deployed. The details are in each follow-up; this records what the work taught.
+
+- **R15 (the test suite).** A first full run at load ~9 failed 5 tests in 2 files; the quiet re-run passed whole. A full-suite
+  failure under load is not evidence until it is re-run alone, and the timing guards (`curvesPerf` above all) fail the same way
+  on `master` at the same load. The deploy's code changes (the size limits' duplicate-id claim, imperial `0"`) were small; the
+  rest was mutation sampling.
+- **R16 (the Claude client).** The live docs and the SDK source found three billing defects the code could not show: Sonnet
+  5.5's cache reads at $0.10, not $0.20; a fallback's cost read only off the top-level usage (which covers the attempt that
+  answered, at the requested model's rates); a refusal's billed usage thrown away. The one paid live check settled what no test
+  could: a PLAIN call carries `usage.iterations` too, with `model: null`, so the null-is-the-requested-model rule prices every
+  ordinary run. A temporary `console.debug` never reached the extension's console reader; `console.warn` did.
+- **R17 (deploy and dependencies).** All eight `npm audit` advisories were build and test tooling; the Vite ones reached the
+  dev server the user's browser loads. `npm install --before <date>` is how a two-week age rule is actually enforced: caret
+  ranges otherwise resolve to the newest release (SDK 1.14.0, five days old). nginx moved past the rule (1.31.8 to 1.31.10)
+  for eleven security fixes, a recorded exception. The long-running dev server kept serving the OLD SDK from its pre-bundled
+  dependencies after `npm install`: restart it with `--force` and check what it serves before any paid check.
+- **The cleanup round.** knip through `npx` was refused by the session's permission check (it downloads and runs a package); a
+  short script over the imports did the same job. The review's week-old lists were leads, not a deletion list: `BAND_FIELDS`
+  was half of inv 40 (fixed, not deleted), and three invariants named functions no production code calls (the text was
+  corrected). The vector move went in only where the private copy was the same expression, so the same bits; even so, five of
+  six `-0` and `len` mutants of the shared module survived every byte-for-byte suite, so the module got its own pin. The
+  `TOUCH` "twins" were equal in value only and stayed apart.
+- **The runtime updates.** React 19.3, react-three-fiber 9.8, drei 10.7.9, zustand 5.1 and three 0.187 changed nothing this
+  app uses, per their notes, and the user passed the viewport by eye. Vitest 5 stopped reading `jest.Matchers` (jest-dom's
+  matchers declared on `Matchers<R, T>` until jest-dom 8 is old enough); jsdom 31 serialises CSS numbers to six significant
+  figures as Chrome does, which two width tests had been reading at full precision.
+- **Process.** A merge-and-deploy step was refused by the permission check when the user's last message approved only a commit;
+  ask, rather than reword the command. CLAUDE.md went under 60 KB by moving the ONE-homes index (not a rule) to
+  `docs/module-map.md`.
