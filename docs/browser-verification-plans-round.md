@@ -1,7 +1,7 @@
 # Browser verification — the Plans round (fu 869, 638, 870)
 
 **Status: TO RUN in the user's Chrome.** Not yet run; the Result column is empty. The round is built on branch `plans-round`
-(`8ec6d95c..FIXWAVE`: the records commit `daa6c465`, the final review's fix wave `FIXWAVE`), not merged or deployed. Gates at the records commit: `npm run build` exit 0; `npm test` 503 files, 16249 tests passed, 2 todo (all green). At the fix wave: `npm run build` exit 0; `npm test` 503 files, 16342 passed, 2 todo (all green).
+(`8ec6d95c..20e25610`: the records commit `daa6c465`, the final review's fix wave `20e25610`), not merged or deployed. Gates at the records commit: `npm run build` exit 0; `npm test` 503 files, 16249 tests passed, 2 todo (all green). At the fix wave: `npm run build` exit 0; `npm test` 503 files, 16342 passed, 2 todo (all green).
 
 Dev server (`vite --port 5199 --strictPort`, origin `http://localhost:5199`) serving branch `plans-round`, in **the user's own
 Chrome** over the MobaXterm tunnel, Claude driving through claude-in-chrome. No paid call; production is not touched.
