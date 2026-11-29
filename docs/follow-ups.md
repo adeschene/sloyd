@@ -11444,4 +11444,10 @@ rethrows a body-read failure unwrapped; `client.js` retries only on a failed res
   the model chosen in Settings — choose another.`, `The connection to the Claude API dropped mid-reply — try again.`,
   Settings' `The model saved before (…) is no longer offered. Nothing runs until you save a model here.`, the button
   `Choose a model in Settings`).
+- **Browser check (2026-11-29, the user's Chrome on the dev server, two paid Generates, logged with a temporary line since
+  removed):** a plain call DOES carry `usage.iterations`, one `message` entry with `model: null` (so the null-is-requested
+  rule is what prices every ordinary run; its mutant M3 is killed); `max_tokens` 64,000 accepted (`end_turn`); 71 in, 6,490
+  cache reads, 1,126 out (459 thinking) hand-priced at $0.0241, shown `≈ $0.02`. PASS. Record-only: the cached prefix read
+  6,490 tokens, not the 3,679 `estimate.ts` was measured on (reads are cheap at 0.05x; the estimate's first-call write is low
+  by that much).
 **Status:** built on `client-r16`, not merged. Suite 16147 + 2 todo across 495 files; `npm run build` passes. One timing guard (curvesPerf) failed at load ~25 (host ffmpeg jobs) and fails worse on `master` at the same load: load, not R16. Every fix mutation-checked: 25 mutants, all killed in the end (R5, a failure billed only on a fallback model, survived until its own test was added).
