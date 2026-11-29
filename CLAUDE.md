@@ -31,7 +31,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `d09648c9` (merge of `cleanup`), bundle `index-DoEl1evg.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (the cleanup round, fu 889, 2026-11-29; detail: `docs/rounds.md`).
+- **Production: `53d7ec8e` (merge of `runtime-deps`), bundle `index-CAnNcfab.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (React 19.3, r3f 9.8, three 0.187, Vitest 5; fu 890, 2026-11-29; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT (2026-11-29):** CLAUDE.md is past ~60 KB (fu 889); the Plans session (fu 654). Owed and ask-first items (copy reviews 887, 882, 879; 886 G9, 882 B-1, 879's new rules, 877 F1/F3, 872 (d)): `docs/follow-ups.md`, "Open, per round (index)".
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
