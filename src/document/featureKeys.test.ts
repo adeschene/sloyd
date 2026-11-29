@@ -16,6 +16,8 @@ import { toWorld } from './snapPoints';
 import { dovetailsOf } from './dovetailModel';
 import { dovetailFaults } from './dovetails';
 import { fingerSets } from './boxJoints';
+import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
+import { planFingerSets } from './fingerCornerKeys';
 import { tenonFaults } from './roundTenons';
 import { mortiseFaults } from './mortises';
 import type { SloydDocument } from './types';
@@ -876,4 +878,30 @@ describe('slot joint callouts', () => {
     expect(w.map((x) => x.key)).toEqual(wo.map((x) => x.key).filter((k) => !later.has(k)));
     expect(w.map((x) => x.key.split(':')[1])).toEqual(['hole', 'angle', 'angle', 'biscuit', 'biscuit']);
   });
+});
+
+// Uneven corners PR-3: the Plans key prints the corner's reading when the printed-set lookup is passed.
+describe('partFeatures: the box joint key follows the printed-set lookup (fu 869, PR-3)', () => {
+  const boxTexts = (doc: SloydDocument, withLookup: boolean) => {
+    const get = planFingerSets(doc, null);
+    return worldParts(doc).map((b) => [b.id, partFeatures(b, IMPERIAL, [], undefined, undefined, withLookup ? (set) => get(b, set) : undefined)
+      .filter((f) => f.tags.some((t) => t.includes(':box:'))).map((f) => [f.tags.join(','), f.text])] as const);
+  };
+  it('drawer D: f, l, r and b all print "Box joint, 7 fingers 3/4" wide"', () => {
+    const rows = boxTexts(unevenBoxDrawer({ below: 0, above: 0.5 }), true);
+    for (const id of ['f', 'l', 'r', 'b']) {
+      const row = rows.find(([i]) => i === id)![1];
+      expect(row.length, id).toBe(2);
+      for (const [, text] of row) expect(text, id).toBe('Box joint, 7 fingers 3/4" wide');
+    }
+  });
+  it('without the lookup the front still prints its own reading (the lookup is what changes it)', () => {
+    const front = boxTexts(unevenBoxDrawer({ below: 0, above: 0.5 }), false).find(([i]) => i === 'f')![1];
+    expect(front.some(([, t]) => t !== 'Box joint, 7 fingers 3/4" wide')).toBe(true);
+  });
+  it.each([['the even drawer', () => unevenBoxDrawer({ below: 0, above: 0 })], ['drawer B', () => unevenBoxDrawer()]])(
+    '%s: the same features with and without the lookup', (_n, make) => {
+      const doc = make();
+      expect(boxTexts(doc, true)).toEqual(boxTexts(doc, false));
+    });
 });

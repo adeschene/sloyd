@@ -4,6 +4,7 @@ import type { SlotFamily, SlotJoint } from '../document/slotJointKeys';
 import type { AnyLine, BandType, Board, PlacedDimension, SloydDocument } from '../document/types';
 import { worldParts } from '../document/tree';
 import { drawView, FRONT, ISO, SIDE, TOP, type Drawing, type P2, type Seg2, type View } from '../document/drawing';
+import type { FingerSetOf } from '../document/fingerCornerKeys';
 import { planLines } from '../document/planLines';
 import { dimensionView, type DimLine } from '../document/dimensions';
 import type { Units } from '../units/length';
@@ -288,12 +289,20 @@ const NO_BAND_TYPES: readonly BandType[] = Object.freeze([]);
  *  amended). Two levels (edge banding chunk 2): a band type edit keeps `doc.boards` — and so a parts-only key — while it
  *  moves every glue line. */
 const trioCache = new WeakMap<readonly BandType[], WeakMap<readonly Board[], readonly [Drawing, Drawing, Drawing]>>();
-export function trioDrawings(parts: readonly Board[], bandTypes: readonly BandType[]): readonly [Drawing, Drawing, Drawing] {
-  let byParts = trioCache.get(bandTypes);
-  if (!byParts) { byParts = new WeakMap(); trioCache.set(bandTypes, byParts); }
+/** The same, a third level keyed on the printed-set lookup (`planFingerSets`, stable per document); no lookup is the cache above exactly. */
+const trioCacheFingers = new WeakMap<FingerSetOf, typeof trioCache>();
+export function trioDrawings(parts: readonly Board[], bandTypes: readonly BandType[], fingerSetOf?: FingerSetOf): readonly [Drawing, Drawing, Drawing] {
+  let cache = trioCache;
+  if (fingerSetOf) {
+    let c = trioCacheFingers.get(fingerSetOf);
+    if (!c) { c = new WeakMap(); trioCacheFingers.set(fingerSetOf, c); }
+    cache = c;
+  }
+  let byParts = cache.get(bandTypes);
+  if (!byParts) { byParts = new WeakMap(); cache.set(bandTypes, byParts); }
   const hit = byParts.get(parts);
   if (hit) return hit;
-  const opts = { bandTypes };
+  const opts = fingerSetOf ? { bandTypes, fingerSetOf } : { bandTypes };
   const out = [drawView(parts, FRONT, undefined, opts), drawView(parts, SIDE, undefined, opts), drawView(parts, TOP, undefined, opts)] as const;
   byParts.set(parts, out);
   return out;
@@ -310,12 +319,14 @@ export function trioScale(parts: readonly Board[], bandTypes: readonly BandType[
 /** Front, side and plan of `parts`, third-angle, one scale, dimensioned (spec §5.2), and, when `keyed`, the features of
  *  those parts as lettered tags with a key list (feature callouts spec §4). Memoised on its props (fu 263): a tick of the
  *  sheet's Explode slider re-renders the sheet, never these — so `keyed` must be a stable set. */
-export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, section, bandTypes = NO_BAND_TYPES, lines, placed, relationOf, slotJointOf }: {
+export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, section, bandTypes = NO_BAND_TYPES, lines, placed, relationOf, slotJointOf, fingerSetOf }: {
   parts: readonly Board[]; units: Units; label: string; keyed?: ReadonlySet<string>; section?: Section | null;
   /** The key's through-tenon relation lookup (`planRelations`; stable per document), absent: no relation words. */
   relationOf?: (partId: string, tenonId: string) => ThroughRelation | undefined;
   /** The key's slot joint lookup (`planSlotJoints`; stable per document), absent: every slot keyed alone (slot joint callouts spec §3). */
   slotJointOf?: (partId: string, slotId: string, family: SlotFamily) => SlotJoint | undefined;
+  /** The printed box-joint set lookup (`planFingerSets`; stable per document), absent: every set prints its own reading (uneven corners PR-3). */
+  fingerSetOf?: FingerSetOf;
   /** The project's band types (`doc.bandTypes`): glue lines and band keys (edge banding chunk 2). */
   bandTypes?: readonly BandType[];
   /** The project's construction lines, when the sheet's box is ticked; absent or empty draws exactly as before. Keep it a stable array (the memo). */
@@ -325,12 +336,12 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
   placed?: readonly PlacedDimension[];
 }) {
   const views = useMemo(() => {
-    const ds = trioDrawings(parts, bandTypes);
+    const ds = trioDrawings(parts, bandTypes, fingerSetOf);
     return [FRONT, SIDE, TOP].map((view: View, i) => ({ view, d: ds[i]!, dims: dimensionView(parts, view, units) }));
-  }, [parts, units, bandTypes]);
+  }, [parts, units, bandTypes, fingerSetOf]);
   const [front, side, top] = views as [typeof views[0], typeof views[0], typeof views[0]];
   const placedLines = useMemo(() => (placed && placed.length > 0 ? placedDimLines(parts, placed, units) : null), [parts, placed, units]);
-  const fit = useMemo(() => fitPlaced(trioDrawings(parts, bandTypes), placedLines), [parts, bandTypes, placedLines]);
+  const fit = useMemo(() => fitPlaced(trioDrawings(parts, bandTypes, fingerSetOf), placedLines), [parts, bandTypes, placedLines, fingerSetOf]);
   const lay = fit.lay;
   const notes: string[] = [];
   const draw = (x: typeof front, at: Placement, placedH?: Packed, placedV?: Packed) => {
@@ -346,7 +357,7 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
   const marked = section ? (markedView(section) === 'top' ? { x: top, at: lay.top } : { x: front, at: lay.front }) : null;
   const line = section && marked ? cuttingLine(section, marked.x.view, marked.x.d) : null;
   const features = useMemo(() => (keyed ? parts.filter((b) => keyed.has(b.id)).flatMap((b) => partFeatures(b, units, bandTypes,
-    relationOf && ((id) => relationOf(b.id, id)), slotJointOf && ((id, fam) => slotJointOf(b.id, id, fam)))) : []), [parts, units, keyed, bandTypes, relationOf, slotJointOf]);
+    relationOf && ((id) => relationOf(b.id, id)), slotJointOf && ((id, fam) => slotJointOf(b.id, id, fam)), fingerSetOf && ((set) => fingerSetOf(b, set)))) : []), [parts, units, keyed, bandTypes, relationOf, slotJointOf, fingerSetOf]);
   // `lay` is a pure function of `views` and `fit`.
   const keys = useMemo(() => planKeys(features,
     [{ view: TOP, d: top.d, at: lay.top }, { view: FRONT, d: front.d, at: lay.front }, { view: SIDE, d: side.d, at: lay.side }],

@@ -19,6 +19,7 @@ import { builtTenons, endCutOf, hasTenons, onTenonSurface, tenonHolding, tenonOf
 import { builtRectTenons, onRectTenonSurface } from './rectTenons';
 import { builtDovetails, dovetailJRabbetSource, dovetailJStrips, dovetailTagZone, jointLineOf } from './dovetails';
 import { fingerSets, fingerSetZone } from './boxJoints';
+import type { FingerSetOf } from './fingerCornerKeys';
 import type { Region } from './types';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { partBounds } from './worldBounds';
@@ -241,7 +242,7 @@ function bandTag(planes: readonly BandPlane[], p: readonly number[], q: readonly
  *  never the joint's (final review #1). Read off the STORED part (`builtDovetails`, `fingerSets` judge it); a part with no
  *  stored cuts has no finger set, so it skips the recogniser. Dovetails first, then finger sets, in their own orders. */
 interface JointZone { zone: Region; tag: string; others: Region[] }
-function jointZones(b: Board): JointZone[] {
+function jointZones(b: Board, fingerSetOf?: FingerSetOf): JointZone[] {
   const built = builtDovetails(b);
   if (built.length === 0 && b.cuts.length === 0) return [];
   const cuts = cutsThatRemoveStock(b);
@@ -262,7 +263,7 @@ function jointZones(b: Board): JointZone[] {
   })() : [];
   if (b.cuts.length > 0) {
     for (const set of fingerSets(b)) {
-      out.push({ zone: fingerSetZone(b, set), tag: featureTag(b.id, 'box', `${set.dim}-${set.end}`), others: othersThan(new Set(set.cutIds)) });
+      out.push({ zone: fingerSetZone(b, fingerSetOf?.(b, set) ?? set), tag: featureTag(b.id, 'box', `${set.dim}-${set.end}`), others: othersThan(new Set(set.cutIds)) });
     }
   }
   return out;
@@ -341,9 +342,9 @@ function rectTenonTagger(b: Board): ((p: readonly number[], q: readonly number[]
   };
 }
 
-function partSegments(b: Board, toward: readonly number[], bandTypes?: readonly BandType[]): Seg3[] {
+function partSegments(b: Board, toward: readonly number[], bandTypes?: readonly BandType[], fingerSetOf?: FingerSetOf): Seg3[] {
   const planes = bandPlanes(b, bandTypes);
-  const zones = jointZones(b);
+  const zones = jointZones(b, fingerSetOf);
   b = geometryBoard(b);
   const leanLift = leanLifts(b, toward);
   const rectTag = rectTenonTagger(b);
@@ -425,7 +426,7 @@ function keptRange(A: Vec3, E: Vec3, s: Section): [number, number] | null {
  * each solid band's glue lines join the pass and the untagged outline edges on a banded side's plane carry its band tag;
  * without it nothing band-related is drawn or tagged.
  */
-export function drawView(parts: readonly Board[], view: View, offsets?: ReadonlyMap<string, Vec3>, opts: { hiddenLines?: boolean; section?: Section; bandTypes?: readonly BandType[] } = {}): Drawing {
+export function drawView(parts: readonly Board[], view: View, offsets?: ReadonlyMap<string, Vec3>, opts: { hiddenLines?: boolean; section?: Section; bandTypes?: readonly BandType[]; fingerSetOf?: FingerSetOf } = {}): Drawing {
   const section = opts.section;
   const bandTypes = opts.bandTypes;
   // A view drawn without hidden lines (the exploded isometric, fu 344) skips the hole lines that can only be hidden.
@@ -480,7 +481,7 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
     // The part's BISCUIT slots' ids (biscuits spec §5): their segments are tagged `'biscuit'`; empty on a biscuit-free part.
     const biscuits = new Set(miterSlotsOf(b).filter(isBiscuitSlot).map((sl) => sl.id));
     const segments: Seg3[] = [
-      ...partSegments(b, view.toward, bandTypes),
+      ...partSegments(b, view.toward, bandTypes, opts.fingerSetOf),
       ...holeDrawingTagged(b, view.toward, visibleOnly).map(({ A, E, row, into }) => ({ A, E, feature: featureTag(b.id, 'hole', row), ...(into ? { into } : {}) })),
       // Mortises (apron tenons spec §5.2): a hole-like pass, the same occluders (the mortise-free bodies).
       ...mortiseDrawingSegments(b, view.toward, visibleOnly, bandTypes).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'mortise', id) })),

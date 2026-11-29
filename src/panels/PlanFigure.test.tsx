@@ -3,6 +3,9 @@ import { render, screen } from '@testing-library/react';
 import { createBoard, createDocument, defaultShelfPinRow } from '../document/document';
 import type { HoleRow, PlacedDimension } from '../document/types';
 import { chooseFace, slopeOf } from '../document/lean';
+import { unevenBoxDrawer } from '../document/boxJointsUnevenFixtures';
+import { planFingerSets } from '../document/fingerCornerKeys';
+import { worldParts } from '../document/tree';
 import { PlanTrio, ExplodedFigure, pathOf, SectionBlock, trioScale } from './PlanFigure';
 
 // 2in shelves: the trio's scale is 752 / (30 + 12) ≈ 17.9 per inch (Task 7), so a 2in spacing is
@@ -250,5 +253,17 @@ describe('PlanTrio: a placed extension line never strikes through a label (code 
     const crossings = exts.flatMap((l) => labels.filter((t) => through(l, t)).map((t) => [l, t] as const));
     expect(crossings.map(([, t]) => t.textContent)).toEqual(expect.arrayContaining(['48"', '24"']));
     for (const [l, t] of crossings) expect(all.indexOf(t), `${t.textContent} after its crossing line`).toBeGreaterThan(all.indexOf(l));
+  });
+});
+
+describe('PlanTrio: the box joint key follows the printed-set lookup (fu 869, PR-3)', () => {
+  it('drawer D: ONE key line, the corner\'s reading', () => {
+    const doc = unevenBoxDrawer({ below: 0, above: 0.5 });
+    const parts = worldParts(doc);
+    const { container } = render(<PlanTrio parts={parts} units={IMPERIAL} label="Drawer" keyed={new Set(parts.map((b) => b.id))} fingerSetOf={planFingerSets(doc, null)} />);
+    const items = [...container.querySelectorAll('.plans-key li')].map((li) => li.textContent);
+    // ONE line (the count suffix is today's; Task 6 changes what it counts).
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatch(/^A Box joint, 7 fingers 3\/4" wide\b/);
   });
 });

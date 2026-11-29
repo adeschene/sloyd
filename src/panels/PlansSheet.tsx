@@ -5,6 +5,7 @@ import { worldParts } from '../document/tree';
 import { pieceKeyed, planAssemblies } from '../document/plans';
 import { planRelations } from '../document/mortiseJoints';
 import { planSlotJoints } from '../document/slotJointKeys';
+import { planFingerSets } from '../document/fingerCornerKeys';
 import { hardwareTotals, hardwareUseText } from '../document/hardware';
 import { isAnyLine } from '../document/types';
 import { EXPLODE_SPREAD } from '../document/explode';
@@ -36,6 +37,8 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
   const pieceRelations = useMemo(() => planRelations(doc, null), [doc]);
   const assemblyRelations = useMemo(() => new Map(assemblies.map((a) => [a.definition, planRelations(doc, doc.definitions.find((d) => d.id === a.definition)!)] as const)), [doc, assemblies]);
   const pieceSlotJoints = useMemo(() => planSlotJoints(doc, null), [doc]);
+  const pieceFingerSets = useMemo(() => planFingerSets(doc, null), [doc]);
+  const assemblyFingerSets = useMemo(() => new Map(assemblies.map((a) => [a.definition, planFingerSets(doc, doc.definitions.find((d) => d.id === a.definition)!)] as const)), [doc, assemblies]);
   const assemblySlotJoints = useMemo(() => new Map(assemblies.map((a) => [a.definition, planSlotJoints(doc, doc.definitions.find((d) => d.id === a.definition)!)] as const)), [doc, assemblies]);
   const pieceKeys = useMemo(() => pieceKeyed(doc, assemblies), [doc, assemblies]);
   const [showLines, setShowLines] = useState(false);
@@ -94,13 +97,13 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
             </section>
             <section className="plans-section">
               <h3>{doc.name}</h3>
-              <PlanTrio parts={parts} units={doc.units} label={doc.name} keyed={pieceKeys} section={section} bandTypes={doc.bandTypes} lines={pieceLines} placed={doc.dimensions} relationOf={pieceRelations} slotJointOf={pieceSlotJoints} />
+              <PlanTrio parts={parts} units={doc.units} label={doc.name} keyed={pieceKeys} section={section} bandTypes={doc.bandTypes} lines={pieceLines} placed={doc.dimensions} relationOf={pieceRelations} slotJointOf={pieceSlotJoints} fingerSetOf={pieceFingerSets} />
             </section>
             {section && <SectionBlock parts={parts} section={section} units={doc.units} scale={pieceScale} exploded={exploded} bandTypes={doc.bandTypes} />}
             {assemblies.map((a) => (
               <section className="plans-section" key={a.definition}>
                 <h3>{a.title}{a.copies > 1 ? ` × ${a.copies}` : ''}{mirroredNote(a.mirroredCopies)}</h3>
-                <PlanTrio parts={a.parts} units={doc.units} label={a.title} keyed={a.keyed} bandTypes={doc.bandTypes} relationOf={assemblyRelations.get(a.definition)} slotJointOf={assemblySlotJoints.get(a.definition)} />
+                <PlanTrio parts={a.parts} units={doc.units} label={a.title} keyed={a.keyed} bandTypes={doc.bandTypes} relationOf={assemblyRelations.get(a.definition)} slotJointOf={assemblySlotJoints.get(a.definition)} fingerSetOf={assemblyFingerSets.get(a.definition)} />
               </section>
             ))}
             {hardware.length > 0 && (

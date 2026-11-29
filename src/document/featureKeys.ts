@@ -23,7 +23,7 @@ import type { ThroughRelation } from './mortiseJoints';
 import { dovetailFaults } from './dovetails';
 import { dovetailsOf } from './dovetailModel';
 import { slopeText, tailWord } from './dovetailText';
-import { fingerSets } from './boxJoints';
+import { fingerSets, type FingerSet } from './boxJoints';
 import { miterSlotsOf, slotFace } from './miterSlots';
 import { miterSlotFaults } from './miterSlotFaults';
 import { miterSlotKeyText, splinedMiterKeyText } from './splineText';
@@ -192,7 +192,8 @@ const jointFeature = (b: Board, kind: FeatureKind, id: string, text: string, fau
  * the odd finger only when the set has one — `oddEnd`, never a comparison of recognised numbers (inv 61); true face-on). No
  * role or position words, so a corner's two parts print one string and share a letter.
  */
-function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) => ThroughRelation | null | undefined): PartFeature[] {
+function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) => ThroughRelation | null | undefined,
+  fingerSetOf?: (set: FingerSet) => FingerSet | undefined): PartFeature[] {
   const f = (n: number) => formatLength(n, units);
   const out: PartFeature[] = [];
   for (const t of b.tenons ?? []) {
@@ -212,8 +213,10 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
   }
   if (b.cuts.length > 0) {
     for (const set of fingerSets(b)) {
-      const { count, width, odd } = set.layout;
-      const text = `Box joint, ${count} fingers ${f(width)} wide${set.oddEnd === null ? '' : ` (one odd finger ${f(odd)})`}`;
+      // The corner's reading (uneven corners PR-3): the lookup answers in this board's own frame; the key's id stays the stored set's.
+      const printed = fingerSetOf?.(set) ?? set;
+      const { count, width, odd } = printed.layout;
+      const text = `Box joint, ${count} fingers ${f(width)} wide${printed.oddEnd === null ? '' : ` (one odd finger ${f(odd)})`}`;
       out.push(jointFeature(b, 'box', `${set.dim}-${set.end}`, text, false, axisOf(b, 'thickness'), null));
     }
   }
@@ -222,9 +225,10 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
 
 export function partFeatures(b: Board, units: Units, bandTypes: readonly BandType[] = [],
   relationOf?: (tenonId: string) => ThroughRelation | null | undefined,
-  slotJointOf?: (slotId: string, family: SlotFamily) => SlotJoint | undefined): PartFeature[] {
+  slotJointOf?: (slotId: string, family: SlotFamily) => SlotJoint | undefined,
+  fingerSetOf?: (set: FingerSet) => FingerSet | undefined): PartFeature[] {
   const bands = bandFeatures(b, units, bandTypes);
-  const joints = jointFeatures(b, units, relationOf);
+  const joints = jointFeatures(b, units, relationOf, fingerSetOf);
   /*
    * Miter slots, face biscuit slots and key kerfs, read off the STORED part (the one each decider judges), in today's walk order:
    * miter slots, then face slots, then kerfs. An UNJOINED or faulted slot keeps its own key, byte for byte as before:
