@@ -388,7 +388,7 @@ From `knip` (default and production mode), each surprising name checked against 
 ## 5. Plan: targeted reviews
 
 Ordered by what they protect. Each is sized for one session. "Browser" means the user's Chrome over
-the tunnel to the dev server, per the deployment rule. R1 is deployed (fu 871); R2 is deployed (fu 872); R3 is deployed (fu 873); R4 is deployed (fu 874); R5a is deployed (fu 875); R5b is deployed (fu 876); R6 is deployed (fu 877); R7–R14 are deployed (fu 878–885); R15 is deployed (fu 886); R16 is deployed (fu 887); R17 is deployed (fu 888); the cleanup round is not started.
+the tunnel to the dev server, per the deployment rule. R1 is deployed (fu 871); R2 is deployed (fu 872); R3 is deployed (fu 873); R4 is deployed (fu 874); R5a is deployed (fu 875); R5b is deployed (fu 876); R6 is deployed (fu 877); R7–R14 are deployed (fu 878–885); R15 is deployed (fu 886); R16 is deployed (fu 887); R17 is deployed (fu 888); the cleanup round is deployed (fu 889, `d09648c9`).
 
 | # | Review | Scope | Why here | Method |
 |---|---|---|---|---|
