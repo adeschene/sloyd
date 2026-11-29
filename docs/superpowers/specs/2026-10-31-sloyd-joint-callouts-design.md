@@ -193,6 +193,12 @@ corner's two parts must print one string before they can share a tag.
 - **JC-2 Its view.** Chosen as for one feature whose drawn segments are both parts' set segments and which is true wherever EITHER part's
   is (the front is face-on in Front, the side in Side). The tie order is unchanged: Front, then Side, then Plan. So a drawer corner lands
   in Front, where today its two features may land in two views.
+  **Correction 2026-11-29 (build, by evidence; for the user's confirmation):** "So a drawer corner lands in Front" is FALSE and is
+  struck. Measured on a box-jointed drawer with the rule as written: the two NEAR corners land in Front (true and visible), the two FAR
+  corners land in Side or Plan, because `FRONT` looks from +Z, a far corner is hidden there, and the feature callouts' order puts
+  "visible anywhere" before "true but hidden". The RULE stands as approved (one view per corner, `chooseView`'s steps over both
+  parts); only the consequence sentence was wrong. The other choice, ranking "true but hidden" above "visible elsewhere" for a
+  corner, would change the established view rule and is the user's to make.
 - **JC-3 Its anchor.** The drawn endpoint of either part's set, in that view, farthest from the centre of the two parts' combined
   projected box. The leader runs out from that centre, so the tag sits outside the corner.
 - **JC-4 The count — DECISION 2: (a), the user 2026-11-29.** `(N×)` counts instances, so a four-corner box-jointed drawer that reads `(8×)` today:
