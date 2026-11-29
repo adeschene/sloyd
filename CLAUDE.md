@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `597b3e88` (merge of `tests-r15`), bundle `index-DuxjgB-F.js`, CSS `index-QzqspeGu.css`, SCHEMA 44** (code review R15, the test suite, fu 886, deployed 2026-11-29; detail: `docs/rounds.md`).
+- **Production: `1cc989db` (merge of `client-r16`), bundle `index-XJTDQ3WG.js`, CSS `index-QzqspeGu.css`, SCHEMA 44** (code review R16, the Claude client, fu 887, deployed 2026-11-29; detail: `docs/rounds.md`).
 - **Rollback:** to any build back to `366547dd` is free (no schema change; what each brings back: `docs/rounds.md`) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-29):** R16 built on `client-r16` (fu 887: merge and deploy; its copy review owed), then R17 (`docs/code-review-2026-11-22.md` §5); owed: fu 886 G9 (ask first), fu 882 B-1 (ask first) and the `dovetailLipsFacing` copy review; fu 879's sliver rest and one-level cycles (ask first), the hangs clauses' copy review; fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **NEXT (2026-11-29):** R17 (fu 887's copy review owed) (`docs/code-review-2026-11-22.md` §5); owed: fu 886 G9 (ask first), fu 882 B-1 (ask first) and the `dovetailLipsFacing` copy review; fu 879's sliver rest and one-level cycles (ask first), the hangs clauses' copy review; fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -547,7 +547,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16147 tests (2 todo) across 495 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16152 tests (2 todo) across 495 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
