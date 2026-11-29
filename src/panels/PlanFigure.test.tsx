@@ -6,8 +6,7 @@ import { chooseFace, slopeOf } from '../document/lean';
 import { unevenBoxDrawer } from '../document/boxJointsUnevenFixtures';
 import { planFingerSets } from '../document/fingerCornerKeys';
 import { worldParts } from '../document/tree';
-import { trioDrawings } from './PlanFigure';
-import { PlanTrio, ExplodedFigure, pathOf, SectionBlock, trioScale } from './PlanFigure';
+import { PlanTrio, ExplodedFigure, pathOf, SectionBlock, trioDrawings, trioScale } from './PlanFigure';
 
 // 2in shelves: the trio's scale is 752 / (30 + 12) ≈ 17.9 per inch (Task 7), so a 2in spacing is
 // ≈ 35.8 drawn, room for a 2-char label (24.8 + 8 = 32.8). 1in spacings (17.9) would be dropped.
