@@ -435,6 +435,29 @@ describe('one tag per box-joint corner (fu 638; joint callouts spec, Amended 202
     expect(plan.lines.find((l) => l.text.startsWith('Through dovetails'))!.count).toBe(8);
   });
 
+  it('R12 guard: a corner whose pushes run out beside a drawn tag of its OWN letter merges into it, never listed as not keyed', () => {
+    // Seven corners of one key line drawn at one point (stacked drawers at a small scale): the pushes place five tags along the
+    // leader (each 2r on), then run out; the last two lie within 2r of the first tag, unpushed, so they merge into it.
+    const text = 'Box joint, 8 fingers 1/2" wide';
+    const corner = (n: number): PartFeature[] => ['p', 'q'].map((part) => ({
+      key: `${part}:box:${n}`, tags: [`${part}:box:${n}`], part, text, trueAxis: [0, 1, 0], trueNormal: null, corner: `c${n}`,
+    }));
+    const plan = drawing([...box('p'), ...box('q'), ...[0, 1, 2, 3, 4, 5, 6].flatMap((n) => [
+      seg([10, 10], [10, 10.0001], 'p', `p:box:${n}`), seg([10, 10], [10, 10.0001], 'q', `q:box:${n}`)])]);
+    const vs = views(plan, empty, empty).map((v, i) => (i === 0 ? { ...v, at: { x: 100, y: 100 } } : v));
+    const fs = [0, 1, 2, 3, 4, 5, 6].flatMap(corner);
+    const k = planKeys(fs, vs, 1, { width: 2000, height: 2000 });
+    expect(k.lines.map((l) => l.shown)).toEqual([`${text} (7×)`]);
+    expect(k.tags.length).toBeLessThan(7);
+    expect(k.tags.every((t) => t.letter === 'A')).toBe(true);
+    expect(k.unkeyed).toEqual([]);
+    // The control: a DIFFERENT letter at the same point, with no room, is still listed (the fallback is letter-scoped).
+    const other: PartFeature = { key: 'p:hole:x', tags: ['p:hole:x'], part: 'p', text: 'Hole 1/4" dia × 3/8" deep', trueAxis: [0, 1, 0], trueNormal: null };
+    const crowded = drawing([...plan.visible, seg([10, 10], [10, 10.0001], 'p', 'p:hole:x')]);
+    const k2 = planKeys([...fs, other], views(crowded, empty, empty), 1, { width: 30, height: 30 });
+    expect(k2.unkeyed).toEqual(['B']);
+  });
+
   it('JC-5: an unpaired box end (its partner not keyed here) and corner-free sheets key byte for byte as before', () => {
     const kv = trio(drawer);
     const onlyFront = featuresOf(drawer).filter((f) => f.part === 'f');

@@ -189,7 +189,8 @@ corner's two parts must print one string before they can share a tag.
 
 - **JC-1 Merge by corner, never by distance.** A box feature from a PAIRED end carries `fingerCorners`' corner key. `planKeys` keys the
   two features of one corner as ONE instance, and only when the letter (the same key line) AND the corner key both match. An unpaired
-  end keys alone, as today. The distance merge (feature callouts spec §4.4) is unchanged for everything else.
+  end keys alone, as today. A paired end whose partner is not keyed in this trio keys alone (it may distance-merge), so a box line can
+  count corners plus lone ends. The distance merge (feature callouts spec §4.4) is unchanged for everything else.
 - **JC-2 Its view.** Chosen as for one feature whose drawn segments are both parts' set segments and which is true wherever EITHER part's
   is (the front is face-on in Front, the side in Side). The tie order is unchanged: Front, then Side, then Plan. So a drawer corner lands
   in Front, where today its two features may land in two views.

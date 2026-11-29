@@ -264,8 +264,12 @@ export interface FingerCorner { ends: [FingerCornerSide, FingerCornerSide]; key:
  */
 export function fingerCorners(boards: readonly Board[]): FingerCorner[] {
   const found: FingerCorner[] = [];
-  for (let i = 0; i < boards.length; i += 1) {
-    for (let j = i + 1; j < boards.length; j += 1) {
+  // A part with no rectangular cuts holds no finger set (pass 1 reads none, so it never pairs or confirms twice): skipped
+  // before the pair loop, the corners keeping ORIGINAL indices (`printedFingerSets` runs this on every cut list render).
+  const cut = boards.flatMap((b, k) => (b.cuts.length > 0 ? [k] : []));
+  for (let x = 0; x < cut.length; x += 1) {
+    for (let y = x + 1; y < cut.length; y += 1) {
+      const [i, j] = [cut[x]!, cut[y]!];
       // Inv 57: a LEANING part's pre-lean box is never presented as its extent, and `cornerCandidate` reads that box; the
       // planner refuses a leaning candidate at the same step (`planCorners`), so the pairing skips one (`leans`, its predicate).
       if (leans(boards[i]!) || leans(boards[j]!)) continue;

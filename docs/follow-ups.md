@@ -11592,11 +11592,22 @@ recorded as Claude's calls (rulings in `.superpowers/sdd/2026-11-29-sloyd-plans-
 - **R13, the uneven tails' margin corners (fu 870, DC-1).** An uneven Hi tails part's end-face corners where a half-pin socket meets
   the plain margin (two per margin) are drawn socket corners and now offer a snap point. Cost if wrong: two extra snap points per margin.
 - **Deferred minors (record-only).** (a) `fingerCornerKeys.test.ts:38` recomputes `printedFingerSets` inside `map` and filters loosely
-  (Task 3). (b) A J-reversed span IS buildable (an upright part's `mirrorDim` is width, `frames.ts:64-69`) and has no test; harmless
-  (the span LENGTH is compared, the answer re-read on the asking board) (Task 3). (c) `sameReading` is an unreachable defensive guard
+  (Task 3). (b) A J-reversed span IS buildable (an upright part's `mirrorDim` is width, `frames.ts:64-69`) and has no test. Harmless on the
+  Plans side (the span LENGTH is compared, the answer re-read on the asking board); the cut list's row agreement compares the raw
+  `span`, `fingerAtMin` and `oddEnd`, so J-mirrored copies in one row fall back to today's line (safe under PR-7) (Task 3; corrected by
+  the final review). (c) `sameReading` is an unreachable defensive guard
   (copies of one `storedGroup` share every geometry field) (Task 3). (d) The lookup-keyed cache misses on any document change that
   keeps `doc.boards` (the lookup is per document): perf only; key the memo on boards and definitions or note it (Task 4). (e) A
   cornered feature whose partner is not keyed in the same trio keys alone and can distance-merge, and a box line may count corners plus
-  lone ends (Task 6; one spec sentence owed). (f) No explicit test that a corner whose marks already land within a diameter is still
+  lone ends (Task 6; the spec sentence added under JC-1 by the final review's fix wave). Touching drawers (below) make it reachable more
+  often. (f) No explicit test that a corner whose marks already land within a diameter is still
   one tag (true by construction) (Task 6). (g) `chooseCornerView` is a pure alias of `chooseOver` (Task 6).
-**Status:** open: R11, R12, R13 ask first (the user's confirmation, with the browser check's 6 and 7); (a)–(g) record-only.
+- **Touching drawers (ASK FIRST; the final review).** Two identical box-jointed drawers touching side by side or back to back lose the
+  corners at the shared plane (an end within TOUCH of the neighbour's near slab confirms as a second partner, so both pair nothing); for
+  an uneven drawer the fix then fails at that end. Proposed: require the end flush with the partner's FAR face (`CornerEnd.far`) in
+  `fingerCorners` — a narrowing of PR-2's test, the user's to rule; `planCorners` has the same blind spot (predates the round). Browser
+  check 8.
+- **The final review's fix wave** (`docs/browser-verification-plans-round.md` gives the range): PR-6's family through `fingerCorners`
+  (`boxJoints.corners.test.ts`), the R12 push guard (a corner whose pushes run out merges into a drawn tag of its own letter within 2r,
+  never listed as not keyed; `planKeys.ts`), uncut parts skipped before `fingerCorners`' pair loop (original indices kept). Gates: `npm run build` exit 0; `npm test` 503 files, 16342 passed, 2 todo.
+**Status:** open: R11, R12, R13 and the touching drawers ask first (the user's confirmation, with the browser check's 6, 7 and 8); (a)–(g) record-only.

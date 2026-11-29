@@ -164,11 +164,19 @@ export function planKeys(features: readonly PartFeature[], views: readonly KeyVi
     const letter = lineOf.get(i.text)!.letter;
     let centre = at(i, 0);
     // Merge (§4.4), never for a box-joint corner: it is merged by corner, never by distance (JC-1), so two corners of one
-    // letter drawn at one point (a stacked drawer's far and near corners in Front) keep a tag each, pushed clear below.
+    // letter drawn at one point (a stacked drawer's far and near corners in Front) keep a tag each, pushed clear below (the
+    // R12 guard merges one only once its pushes run out).
     if (!i.corner && tags.some((t) => t.letter === letter && dist(t.centre, centre) < 2 * r)) continue;
     let k = 0;
     while (tags.some((t) => dist(t.centre, centre) < 2 * r - 1e-9) && k < KEY_PUSHES) centre = at(i, ++k);
-    if (tags.some((t) => dist(t.centre, centre) < 2 * r - 1e-9)) { if (!unkeyed.includes(letter)) unkeyed.push(letter); continue; }
+    if (tags.some((t) => dist(t.centre, centre) < 2 * r - 1e-9)) {
+      // R12 guard: a corner whose pushes ran out merges into a drawn tag of its OWN letter within 2r of its unpushed place
+      // (draws nothing more), so a letter that has a tag there is never also listed as not keyed. Only after the pushes fail.
+      const home = at(i, 0);
+      if (i.corner && tags.some((t) => t.letter === letter && dist(t.centre, home) < 2 * r)) continue;
+      if (!unkeyed.includes(letter)) unkeyed.push(letter);
+      continue;
+    }
     tags.push({ letter, anchor: i.anchor, centre });
   }
   return { radius: lines.length > 0 ? r : 0, tags, lines, notShown, unkeyed };

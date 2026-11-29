@@ -260,6 +260,20 @@ describe('fingerCorners: no pairing', () => {
     expect(fingerCorners(leaned).map((c) => idsOf(leaned, c))).toEqual(['r+t']);
   });
 
+  it('uncut parts between the paired ones are skipped, and every corner keeps the ORIGINAL part indices (final review #3)', () => {
+    const drawer = boardsOf(evenDrawer());
+    const plain = (n: number) => createBoard({ id: `p${n}`, name: `Plain ${n}`, length: 3, width: 3, thickness: 0.5, position: [40 + 5 * n, 0, 0] });
+    const mixed = [plain(0), drawer[0]!, plain(1), plain(2), drawer[1]!, drawer[2]!, plain(3), drawer[3]!];
+    expect(mixed.filter((b) => b.cuts.length === 0)).toHaveLength(4);
+    const corners = fingerCorners(mixed);
+    expect(corners).toHaveLength(4);
+    for (const c of corners) for (const e of c.ends) expect(mixed[e.part]!.cuts.length).toBeGreaterThan(0);
+    expect(new Set(corners.flatMap((c) => c.ends.map((e) => e.part)))).toEqual(new Set([1, 4, 5, 7]));
+    // The same pairing as the drawer alone, ends re-indexed into `mixed`.
+    const at = [1, 4, 5, 7];
+    expect(corners.map((c) => c.key)).toEqual(fingerCorners(drawer).map((c) => c.ends.map((e) => `${at[e.part]}:${e.dim}-${e.end}`).join('|')));
+  });
+
   it('an end confirming with two partners (Side left duplicated in place): no corner at either of its ends', () => {
     const boards = boardsOf(evenDrawer());
     const l = boards.find((b) => b.id === 'l')!;
@@ -267,5 +281,89 @@ describe('fingerCorners: no pairing', () => {
     const corners = fingerCorners(withTwin);
     // Front and Back each confirm twice at their left ends; only the right side's two corners are left.
     expect(corners.map((c) => idsOf(withTwin, c)).sort()).toEqual(['b+r', 'f+r']);
+  });
+});
+
+/*
+ * PR-6 (uneven-corners spec, Amended 2026-11-29): §4.3's family, run through the ONE pairing. §4.3's 128 cases vary the
+ * odd finger's end and the jointed end of a hand-built Hi; through the planner fixture neither can be reached: the planner
+ * puts the odd finger at J's world MIN (`planCorner`'s start edge, J's world max) and `unevenBoxDrawer` joints both of the
+ * Front's length ends, so the family here is the layouts × the margin pairs, each planned, each corner read by `fingerCorners`.
+ * The oracle is the INPUTS (`fingerLayout(H, w)`, the margins, `branchOf` over the planned widths with the odd one at 'min'),
+ * never a recognised set. The `peeled` rule is NARROWED from "pass 1 reads the whole J": with no margins pass 1 reads the
+ * whole J and confirms as it is, so peeled is "pass 1 reads the whole J of a Front TALLER than the joint".
+ */
+describe('fingerCorners: §4.3\'s family, planned (PR-6)', () => {
+  const mm = (v: number) => v / 25.4;
+  const LAYOUTS: { H: number; w: number; units?: Units }[] = [
+    ...[5.25, 4.5, 5.5].flatMap((H) => [3 / 4, 1 / 2, 5 / 8].map((w) => ({ H, w }))),
+    { H: mm(140), w: mm(13), units: METRIC },
+  ];
+  // boxJoints.uneven.test.ts' margin pairs (copied: a test file is never imported), and none at all.
+  const marginsFor = (w: number): [number, number][] => [
+    [0, 0], [0, 1 / 2], [1 / 2, 0], [1 / 2, 1], [0, w], [w, 0], [w, w], [0, 0.1], [2, 0.3],
+  ];
+  const FAMILY = LAYOUTS.flatMap((l) => marginsFor(l.w).map(([below, above]) => ({ ...l, below, above })));
+  type Case = (typeof FAMILY)[number];
+  const plannedOf = (c: Case) => {
+    const l = fingerLayout(c.H, c.w)!;
+    return { l, branch: branchOf(plannedWidths(l.count, l.width, l.odd, 'min'), c.w, c.below, c.above).branch };
+  };
+  /** Pinned so the family cannot silently shrink: the planner's refusals, and planned cases by (branch, uneven). */
+  // 16 refused: 4 1/2" and 5 1/2" at 3/4" (6 and 8 fingers) with any margin. Planned: 24 finger-shaped uneven (the Front
+  // printed peeled), 40 not (pass 1 already reads the span), 10 even drawers (no margins, pass 1 over the whole J).
+  const SKIPPED = 16;
+  const SPLIT = [24, 40, 10, 0];
+  const uneven = (c: Case) => c.below > EPS || c.above > EPS;
+  const drawerOf = (c: Case): SloydDocument | null => {
+    try {
+      return unevenBoxDrawer({ h: c.H, w: c.w, below: c.below, above: c.above, ...(c.units ? { units: c.units } : {}) });
+    } catch (err) {
+      // The ONE expected refusal: an uneven corner over an even count (§4.2).
+      expect(String(err)).toMatch(/refused/);
+      expect(uneven(c) && plannedOf(c).l.count % 2 === 0).toBe(true);
+      return null;
+    }
+  };
+
+  it('the family\'s size, its planner refusals (an even count, uneven) and its split, pinned', () => {
+    const planned = FAMILY.filter((c) => drawerOf(c) !== null);
+    expect(FAMILY).toHaveLength(90);
+    expect(FAMILY.length - planned.length).toBe(SKIPPED);
+    const split = (b: string, peeled: boolean) => planned.filter((c) => plannedOf(c).branch === b && uneven(c) === peeled).length;
+    expect([split('pass 1', true), split('pass 2', true), split('pass 1', false), split('pass 2', false)]).toEqual(SPLIT);
+  });
+
+  it.each(FAMILY)('$H at $w, plain $below below and $above above', (c) => {
+    const doc = drawerOf(c);
+    if (!doc) return;
+    const { l, branch } = plannedOf(c);
+    const boards = boardsOf(doc);
+    const corners = fingerCorners(boards);
+    expect(corners.map((x) => idsOf(boards, x)).sort()).toEqual([...DRAWER_PAIRS].sort());
+    const f = boards.find((b) => b.id === 'f')!;
+    for (const side of ['l', 'r']) {
+      const e = endOf(boards, corners, 'f', side)!;
+      // The planned layout, whichever reading prints it.
+      expect(e.set.layout.count).toBe(l.count);
+      expect(close(e.set.layout.width, l.width)).toBe(true);
+      expect(close(e.set.layout.odd, l.odd)).toBe(true);
+      // The span in the Front's own J terms (its J min is the world min: rotation 0, on edge), or none with no margins.
+      if (uneven(c)) {
+        expect(e.set.span).toBeDefined();
+        expect(close(e.set.span![0], c.below)).toBe(true);
+        expect(close(e.set.span![1], c.below + c.H)).toBe(true);
+      } else expect(e.set.span).toBeUndefined();
+      const p1 = fingerSetAt(f, e.dim, e.end)!;
+      expect(e.peeled).toBe(p1.span === undefined && uneven(c));
+      // The input oracle agrees: pass 1 reads the whole J exactly where the full sequence is finger-shaped (or no margins).
+      expect(p1.span === undefined).toBe(branch === 'pass 1' || !uneven(c));
+      expect(e.set.cutIds).toEqual(p1.cutIds);
+      // The side at that corner prints pass 1, the planned layout.
+      const s = endOf(boards, corners, side, 'f')!;
+      expect(s.peeled).toBe(false);
+      expect(s.set).toEqual(fingerSetAt(boards[s.part]!, s.dim, s.end));
+      expect(s.set.layout.count).toBe(l.count);
+    }
   });
 });
