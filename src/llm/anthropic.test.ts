@@ -287,12 +287,22 @@ describe('R16: what a call was billed (G8)', () => {
       }),
       ev('message_stop', {}),
     ].join('');
+    let sent: Headers | null = null;
     const sdk = new Anthropic({
       apiKey: 'k', dangerouslyAllowBrowser: true, maxRetries: 0,
-      fetch: async () => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+      fetch: async (_url, init) => {
+        sent = new Headers(init?.headers);
+        return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+      },
     });
     const c = new AnthropicClient('k', 'claude-opus-5-5', sdk);
     const r = await c.complete(req, live);
+    // R17: SDK 1.x sends API version 2026-10-21 and the key as a bearer token; the browser opt-in header still goes.
+    const h = sent as Headers | null;
+    expect(h?.get('anthropic-version')).toBe('2026-10-21');
+    expect(h?.get('authorization')).toBe('Bearer k');
+    expect(h?.get('anthropic-dangerous-direct-browser-access')).toBe('true');
+    expect(h?.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01');
     expect(r.json).toEqual({ name: 'x', parts: [] });
     expect(r.usage.inputTokens).toBe(535);
     expect(r.usage.elsewhere).toEqual([{ model: 'claude-opus-4-8', tokens: { inputTokens: 412, outputTokens: 264, cacheReadTokens: 0, cacheWriteTokens: 0 } }]);

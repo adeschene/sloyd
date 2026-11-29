@@ -11452,3 +11452,35 @@ rethrows a body-read failure unwrapped; `client.js` retries only on a failed res
   by that much).
 **Status:** built on `client-r16`, not merged. Suite 16147 + 2 todo across 495 files; `npm run build` passes. One timing guard (curvesPerf) failed at load ~25 (host ffmpeg jobs) and fails worse on `master` at the same load: load, not R16. Every fix mutation-checked: 25 mutants, all killed in the end (R5, a failure billed only on a fallback model, survived until its own test was added).
 **Status:** MERGED `1cc989db` and DEPLOYED 2026-11-29 (`index-XJTDQ3WG.js`, CSS unchanged). Verified (curl only): `200` on `/` and a deep route in-network and at the edge; `index-XJTDQ3WG.js` (CSS unchanged) at both, sha256 matching `dist/` (89a0663a1e300f64…); the old JS 404s in-network; CSP at the edge; `Choose a model in Settings` in the edge bundle. Open: the copy review of the four sentences; effort retune (ask first).
+
+**888. Deploy and dependencies (code review 2026-11-22, R17; branch `deps-r17`, no schema change).**
+- **`npm audit`: 8 advisories (4 high), every one in build and test tooling, none in what ships** (`npm audit --omit=dev`:
+  0): Vite 8.1.5 (cross-origin script execution through the dev server's middleware, `server.fs.allow` bypass,
+  launch-editor), Vitest 4.1.10 (`@vitest/mocker` path traversal and code injection), ESLint 10.13.0 (minimatch),
+  jsdom's undici 8.9.0 (TLS validation bypass and denial of service), postcss' nanoid and source-map-js. The Vite ones
+  reach the dev server the user's Chrome loads over the tunnel. FIXED, every version resolved `--before 2026-11-15`
+  (at least two weeks old, D18): Vite 8.3.8, Vitest 4.1.12, ESLint 10.15.0 (exact pin kept), jsdom 30.1.3 (undici
+  8.12.4), nanoid 3.3.20, source-map-js 1.2.2. `npm audit`: 0.
+- **SDK 0.131.0 to 1.8.0 (API version 2026-10-21; D19)**, through the claude-api skill's API-version guide: changes 1-4
+  (sampling parameters, documents in assistant turns, citations in user turns, Admin API fields) touch nothing here; of
+  change 5 (the SDK's own), only two reach this code: the key now goes as `Authorization: Bearer` (no proxy; the API
+  accepts either header) and the license is Apache-2.0 (was MIT). The `MessageParam` union, one credential per client and
+  `betas` off the non-beta Models methods need no edit. Pinned by test: the real-stream test asserts `anthropic-version:
+  2026-10-21`, `Authorization: Bearer`, the browser opt-in header and the fallback beta. The bundle carries two tiny lazy
+  stubs (`node.browser-*.js`, Node-only SDK features this app never calls; same origin, so CSP unchanged) and grew ~100 KB.
+- **Base images pinned by exact tag AND digest (D20):** `node:24.22.3-alpine3.24@sha256:116b800c…` (what built every
+  bundle since 2026-11-11) and `nginx:1.31.10-alpine3.24@sha256:7fc0fb4a…`. Production ran nginx 1.31.8; 1.31.9 and 1.31.10
+  carry eleven Security items (nginx.org/en/CHANGES, read 2026-11-29; one in `try_files` with `alias`; this config uses
+  `try_files` without `alias`), so nginx moves to 1.31.10 though six days old: Docker's official image, and the security
+  fixes outweigh the age rule. Refresh steps are in the Dockerfile's comment.
+- **CSP checked against the bundle:** the only origin the code calls is `https://api.anthropic.com`; every other absolute
+  URL is in error text or comments; no worker, WebSocket or wasm. The CSP is unchanged. The pinned image serves every
+  security header on `/`, a deep route and the bundle.
+- **Browser check (2026-11-29):** the dev server had been serving SDK 0.131 from its dependency cache since 2026-11-24
+  (restarted with `--force`); one paid Generate on SDK 1.8 from the user's Chrome: `Ready, ≈ $0.06`, no console error
+  (bearer key and 2026-10-21 accepted, CORS included). PASS.
+- **Record-only:** `npm outdated` beyond the fixes (React 19.3, react-three-fiber 9.8, drei, zustand 5.1, three 0.187,
+  jsdom 31, Vitest 5, SDK past 1.8) is left for its own round: the viewport has no unit tests and needs a browser pass
+  (D18). `/assets/` sends `Cache-Control` twice (`expires` plus `add_header`), harmless, pre-existing.
+**Status:** built on `deps-r17`, not merged. Suite 16150 + 2 todo across 495 files, all passed; `npm run build` passes; the pinned image builds and serves every header.
+
