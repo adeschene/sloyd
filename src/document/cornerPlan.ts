@@ -231,11 +231,11 @@ function heightOn<P, F extends string>(b: Board, J: number, kind: JointKind<P, F
 /** `p`'s end along `k` (the other part's thickness axis) facing `q`, when it lies in `q`'s thickness slab to `TOUCH`
  *  (spec §3.1). The facing side and `q`'s far face are judged by the parts' centres on `k`. An end with a STORED lip
  *  (`kind.storedLip`, lipped fronts spec §3.1) is judged `lip` back from its face, where the joint is. */
-function reach<P, F extends string>(p: Board, q: Board, k: number, kind: JointKind<P, F>): CornerEnd | null {
+function reach<P, F extends string>(p: Board, q: Board, k: number, kind?: JointKind<P, F>): CornerEnd | null {
   const [p0, p1] = spanOn(p, k);
   const [q0, q1] = spanOn(q, k);
   const side: -1 | 1 = (p0 + p1) / 2 < (q0 + q1) / 2 ? 1 : -1;
-  const lip = kind.storedLip?.(p, k, side) ?? 0;
+  const lip = kind?.storedLip?.(p, k, side) ?? 0;
   const end = (side === 1 ? p1 : p0) - (lip > 0 ? side * lip : 0);
   if (end < q0 - TOUCH || end > q1 + TOUCH) return null;
   return { part: p, k, side, far: side === 1 ? q1 : q0, depth: q.thickness };
@@ -246,8 +246,10 @@ function reach<P, F extends string>(p: Board, q: Board, k: number, kind: JointKi
  * Also (my reading of "make a corner", box joints Task 3 report): the two spans along `J` must OVERLAP (beyond 1e-9).
  * Without it a part far along the joint line (a shelf beside a drawer, a drawer stacked above another) whose ends happen
  * to line up would be a candidate and refuse the whole selection with the heights sentence.
+ * Shared with the box-joint corner pairing (`boxJoints.ts` `fingerCorners`, uneven-corners spec, Amended 2026-11-29, PR-2),
+ * which passes no `kind`: no stored lips (a box joint has none), so the test is the planner's own, never re-derived.
  */
-function candidate<P, F extends string>(a: Board, b: Board, kind: JointKind<P, F>): Corner | null {
+export function cornerCandidate<P, F extends string>(a: Board, b: Board, kind?: JointKind<P, F>): Corner | null {
   const ta = thicknessAxis(a);
   const tb = thicknessAxis(b);
   if (ta === tb) return null;
@@ -460,7 +462,7 @@ export function planCorners<P, F extends string>(
   const corners: Corner[] = [];
   for (let i = 0; i < sel.length; i += 1) {
     for (let j = i + 1; j < sel.length; j += 1) {
-      const c = candidate(sel[i]!, sel[j]!, kind);
+      const c = cornerCandidate(sel[i]!, sel[j]!, kind);
       if (c) corners.push(c);
     }
   }
