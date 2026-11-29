@@ -25,6 +25,7 @@ import {
   boxPlainStock, boxStaggered, boxSwapKept, boxThreeWay, boxTooShort, boxTwoCorners, type BoxFeature,
 } from './boxJointText';
 import { EPS } from './tolerance';
+import { TOUCH } from './checkTolerances';
 
 /**
  * Box joints (box-joints spec): the ONE home of the finger layout (§3.3), the notch cuts it writes (§3.4), the
@@ -255,7 +256,8 @@ export interface FingerCorner { ends: [FingerCornerSide, FingerCornerSide]; key:
 /**
  * The ONE box-joint corner pairing (uneven-corners spec, Amended 2026-11-29, PR-2), over world parts (a `FlatDocument`'s
  * `boards`). Two part ends pair when (a) the corner planner's own test holds (`cornerCandidate`: perpendicular thickness
- * axes, each end in the other's slab to `TOUCH`, the J spans overlapping) and (b) a choice of the two parts' readings at
+ * axes, each end in the other's slab to `TOUCH`, the J spans overlapping), each end FLUSH with the other's outside face
+ * (`flushWithFar`, fu 891) and (b) a choice of the two parts' readings at
  * those ends CONFIRMS (`confirms`). The choice: pass 1 (`fingerSetAt`) on both when that confirms; else the ONE choice with
  * exactly one part peeled (`peeledSetAt`, offered only where `fingerSetAt` read no `span`) that confirms; two such choices,
  * or none, pair nothing. Never both peeled (a peeled set has a notch at both ends, so two of them are the same phase and
@@ -274,7 +276,7 @@ export function fingerCorners(boards: readonly Board[]): FingerCorner[] {
       // planner refuses a leaning candidate at the same step (`planCorners`), so the pairing skips one (`leans`, its predicate).
       if (leans(boards[i]!) || leans(boards[j]!)) continue;
       const c = cornerCandidate(boards[i]!, boards[j]!);
-      if (!c) continue;
+      if (!c || !c.ends.every(flushWithFar)) continue;
       const [a, b] = [readingsAt(c.ends[0]), readingsAt(c.ends[1])];
       if (!a.pass1 || !b.pass1) continue;
       type Pick = [FingerSet, FingerSet, boolean, boolean];
@@ -299,6 +301,16 @@ export function fingerCorners(boards: readonly Board[]): FingerCorner[] {
   const uses = new Map<string, number>();
   for (const k of found.flatMap((c) => c.ends.map(endKey))) uses.set(k, (uses.get(k) ?? 0) + 1);
   return found.filter((c) => c.ends.every((e) => uses.get(endKey(e)) === 1));
+}
+
+/** A box joint's end is flush with its partner's OUTSIDE face (fu 891, the user's ruling 2026-11-29): `cornerCandidate` takes
+ *  any end in the partner's slab to `TOUCH`, so a part's end at the shared plane of two drawers set flush side by side or back
+ *  to back (on the NEIGHBOUR's near face) would confirm a second partner and its corners pair nothing. Within `TOUCH` of `far`,
+ *  read off the unleaned box (a leaning part never reaches here, inv 57). */
+function flushWithFar(e: CornerEnd): boolean {
+  const lo = e.part.position[e.k]!;
+  const end = e.side === 1 ? lo + boardExtents(e.part)[e.k]! : lo;
+  return Math.abs(end - e.far) <= TOUCH;
 }
 
 const endKey = (e: Pick<FingerCornerSide, 'part' | 'dim' | 'end'>): string => `${e.part}:${e.dim}-${e.end}`;

@@ -1,4 +1,5 @@
 import { createBoard, createDocument, flatDocument } from './document';
+import { boardsBounds } from './geometry';
 import { applyBoxJoints, boxJointPlan, fingerCorners, fingerLayout, fingerSetAt, fingerSets, notchCuts, type FingerCorner } from './boxJoints';
 import { branchOf, plannedWidths, unevenBoxDrawer } from './boxJointsUnevenFixtures';
 import type { Units } from '../units/length';
@@ -281,6 +282,46 @@ describe('fingerCorners: no pairing', () => {
     const corners = fingerCorners(withTwin);
     // Front and Back each confirm twice at their left ends; only the right side's two corners are left.
     expect(corners.map((c) => idsOf(withTwin, c)).sort()).toEqual(['b+r', 'f+r']);
+  });
+});
+
+/*
+ * Touching drawers (fu 891, the user's ruling 2026-11-29: build the far-face fix). Two identical drawers set flush side by
+ * side or back to back: a part's end at the shared plane lies in the NEIGHBOUR's slab too (its NEAR face), so without the
+ * far-face test it confirms a second partner and both corners at that end pair nothing. A box joint's end is flush with its
+ * partner's OUTSIDE (far) face; the neighbour's near face is not a corner.
+ */
+describe('fingerCorners: two drawers touching (fu 891)', () => {
+  const along = (boards: readonly Board[], k: 0 | 2, by: number, tag: string): Board[] => boards.map((b) => {
+    const p: [number, number, number] = [...b.position];
+    p[k] += by;
+    return { ...b, id: `${b.id}${tag}`, position: p };
+  });
+  it.each([
+    ['even drawer, side by side', () => boardsOf(evenDrawer()), 0 as const],
+    ['even drawer, back to back', () => boardsOf(evenDrawer()), 2 as const],
+    ['drawer D, side by side', () => boardsOf(unevenBoxDrawer({ below: 0, above: 0.5 })), 0 as const],
+    ['drawer D, back to back', () => boardsOf(unevenBoxDrawer({ below: 0, above: 0.5 })), 2 as const],
+  ])('%s: eight corners, none across drawers, each the drawer\'s own', (_, make, k) => {
+    const one = make();
+    const box = boardsBounds(one)!;
+    const boards = [...one, ...along(one, k, box.max[k] - box.min[k], '2')];
+    const corners = fingerCorners(boards);
+    expect(corners).toHaveLength(8);
+    for (const c of corners) expect(c.ends[0].part < one.length).toBe(c.ends[1].part < one.length);
+    // The second drawer pairs exactly as the first does, its ends at the same dims, ends and readings.
+    const alone = fingerCorners(one);
+    const shift = (c: FingerCorner) => c.ends.map((e) => `${e.part % one.length}:${e.dim}-${e.end}:${e.peeled}:${e.set.layout.count}`).join('|');
+    const [first, second] = [corners.filter((c) => c.ends[0].part < one.length), corners.filter((c) => c.ends[0].part >= one.length)];
+    expect(first.map(shift).sort()).toEqual(alone.map(shift).sort());
+    expect(second.map(shift).sort()).toEqual(alone.map(shift).sort());
+  });
+
+  it('the control: 1/16" apart, both drawers already pair all eight (the shared plane is what the fix is about)', () => {
+    const one = boardsOf(evenDrawer());
+    const box = boardsBounds(one)!;
+    const boards = [...one, ...along(one, 0, box.max[0] - box.min[0] + 1 / 16, '2')];
+    expect(fingerCorners(boards)).toHaveLength(8);
   });
 });
 

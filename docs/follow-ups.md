@@ -11602,12 +11602,14 @@ recorded as Claude's calls (rulings in `.superpowers/sdd/2026-11-29-sloyd-plans-
   lone ends (Task 6; the spec sentence added under JC-1 by the final review's fix wave). Touching drawers (below) make it reachable more
   often. (f) No explicit test that a corner whose marks already land within a diameter is still
   one tag (true by construction) (Task 6). (g) `chooseCornerView` is a pure alias of `chooseOver` (Task 6).
-- **Touching drawers (ASK FIRST; the final review).** Two identical box-jointed drawers touching side by side or back to back lose the
-  corners at the shared plane (an end within TOUCH of the neighbour's near slab confirms as a second partner, so both pair nothing); for
-  an uneven drawer the fix then fails at that end. Proposed: require the end flush with the partner's FAR face (`CornerEnd.far`) in
-  `fingerCorners` — a narrowing of PR-2's test, the user's to rule; `planCorners` has the same blind spot (predates the round). Browser
-  check 8.
+- **Touching drawers (the final review; BUILT by the user's ruling 2026-11-29).** Two identical box-jointed drawers touching side by
+  side or back to back lost the corners at the shared plane (an end within TOUCH of the neighbour's near slab confirmed as a second
+  partner, so both paired nothing). Fixed: `fingerCorners` requires each end flush with the partner's FAR face to `TOUCH`
+  (`flushWithFar`, `CornerEnd.far`; spec PR-2 (a) amended); `boxJoints.corners.test.ts` "two drawers touching" (even drawer and
+  drawer D, each way, eight corners, each drawer pairing as it does alone; both one-end mutations red). Open (ask first):
+  `planCorners` keeps the same slab-only test, so planning box joints over two touching drawers at once may still see the
+  neighbour (predates the round). Browser check 8.
 - **The final review's fix wave** (`docs/browser-verification-plans-round.md` gives the range): PR-6's family through `fingerCorners`
   (`boxJoints.corners.test.ts`), the R12 push guard (a corner whose pushes run out merges into a drawn tag of its own letter within 2r,
   never listed as not keyed; `planKeys.ts`), uncut parts skipped before `fingerCorners`' pair loop (original indices kept). Gates: `npm run build` exit 0; `npm test` 503 files, 16342 passed, 2 todo.
-**Status:** open: R11, R12, R13 and the touching drawers ask first (the user's confirmation, with the browser check's 6, 7 and 8); (a)–(g) record-only.
+**Status:** open: R11, R12, R13 (the user's confirmation, with the browser check's 6, 7 and 8); touching drawers BUILT 2026-11-29 (the planner's half ask first); (a)–(g) record-only.
