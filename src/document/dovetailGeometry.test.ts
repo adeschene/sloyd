@@ -992,7 +992,7 @@ describe('lipped: edges and snap points (the rabbet\'s three drawn edges; nothin
       ...sockets.flatMap(([a, c]) => [a + w, c - w]).flatMap((j) => [pt(LIP, j, vi), pt(LIP + d.depth, j, vi)]),
       ...[0, H].flatMap((j) => [pt(0, j, vl), pt(LIP, j, vi), pt(LIP, j, vl)]),
     ];
-    const key = (c: Record<Dimension, number>) => DIMS3.map((k) => c[k].toFixed(9)).join(',');
+    const key = (c: Record<Dimension, number>) => DIMS3.map((k) => c[k]).join(',');
     expect(corners.map(key).sort()).toEqual(expected.map(key).sort());
     for (const c of corners) expect(pts.some((q) => DIMS3.every((k) => near(q[k], c[k])))).toBe(true);
     // Never the air corner.
@@ -1626,8 +1626,10 @@ describe('uneven: edges and snap points (inv 16: nothing inside the plain wood; 
           expect(segs.filter(([p0, p1]) => near(p0[J], j) && near(p1[J], j))).toEqual([]);
         }
       }
-      // The sockets' corners are the even corner's, offset on J by plainMin EXACTLY (the run and thickness untouched); a
-      // lipped part's end-rabbet corners sit at its own J faces, 0 and b[J].
+      // The sockets' corners are the even corner's, offset on J by plainMin (the run and thickness untouched); a lipped
+      // part's end-rabbet corners sit at its own J faces, 0 and b[J]. The first `4N` (the outside-plane corners: a tail's end
+      // corners, a pin's wide ones) are `bound + pm`, EXACTLY. fu 870's floor and inside-face corners after them are
+      // `(bound + pm) ∓ w`, against the reference `(bound ∓ w) + pm`: equivalent, but summed in another order, so to 1e-12.
       const de = e.dovetails![0]!;
       const ce = dovetailCorners(e, de), all = dovetailCorners(b, d);
       // fu 870 (DC-1): a tails Hi's half-pin socket wall meets its plain margin on the END face, a drawn wood corner (an edge
@@ -1650,9 +1652,8 @@ describe('uneven: edges and snap points (inv 16: nothing inside the plain wood; 
       for (let i = 0; i < ce.length; i += 1) {
         expect(cu[i]![d.dim]).toBe(ce[i]![d.dim]);
         expect(cu[i]!.thickness).toBe(ce[i]!.thickness);
-        // fu 870: the floor and inside-face corners are `bound ∓ w`, so `(bound + pm) ∓ w` and `(bound ∓ w) + pm` may round
-        // apart in the last place; the outside-plane ones stay exact.
-        if (i < sockets) expect(Math.abs(cu[i]![J] - (ce[i]![J] + pm))).toBeLessThanOrEqual(1e-12);
+        if (i < 4 * de.count) expect(cu[i]![J]).toBe(ce[i]![J] + pm);
+        else if (i < sockets) expect(Math.abs(cu[i]![J] - (ce[i]![J] + pm))).toBeLessThanOrEqual(1e-12);
         else expect(cu[i]![J]).toBe(ce[i]![J] === 0 ? 0 : b[J]);
       }
       // Every corner is a snap point (the margin corners included).
