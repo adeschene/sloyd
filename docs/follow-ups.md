@@ -11543,3 +11543,26 @@ their own file; 329 in their own file and tests; of `document.ts`' 508 barrel re
 **Status:** steps 1–7 on `cleanup`, not merged. Suite 16160 + 2 todo across 498 files, all passed; `npm run build` passes.
 - **Browser check (the user's Chrome, dev server, a new project `Cleanup round check`, no paid run): the page loads with no console error; a real gizmo drag on Y moved 0" to 13-1/16" with X and Z unchanged (three-stdlib's TransformControls); with a three-piece mitered frame selected, Spline, Key, Dowel and Biscuit the miters show, Key's count refuses 9 and takes 8, Dowel's refuses 1 and takes 8 (the planners' exported limits). PASS.**
 **Status:** MERGED `d09648c9` and DEPLOYED 2026-11-29 (`index-DoEl1evg.js`, CSS `index-Bb-31Elj.css`). Verified (curl only): `200` on `/` and a deep route in-network and at the edge; `index-DoEl1evg.js` and `index-Bb-31Elj.css` at both, sha256 matching `dist/` (d6653cca891ec2a5…, 257c20ffdae02287…); the old JS and CSS 404 in-network; CSP at the edge. Open: CLAUDE.md past ~60 KB (condensed invariant text; its own job).
+
+**890. Runtime dependency updates (fu 888's held-back set; branch `runtime-deps`, no schema change).** Every version resolved
+`--before 2026-11-15` (D18), each changed lockfile entry's publish date checked; `npm audit` 0 after each commit.
+- **A:** React and react-dom 19.3.1, @react-three/fiber 9.8.2, @react-three/drei 10.7.9, zustand 5.1.0; @types/react(-dom)
+  19.3.0, @vitejs/plugin-react 6.3.0, @testing-library/react 16.3.3, user-event 14.6.10, jest-dom 7.0.1, @types/node 26.6.6.
+  Release notes read against the app: zustand's changes are middleware this app does not use; drei's are shadow helpers
+  and a material; r3f's are React 19.3 support, root lifecycle, `dpr` and pointer capture. `stats-gl`'s own three 0.170
+  and `tunnel-rat`'s zustand 4 were already in the lockfile (unused / internal): kept.
+- **B:** three and @types/three 0.185 to 0.187. The r186/r187 migration notes name nothing this app uses (no Object3D
+  subclass, render target, PMREM or environment map); one three in the bundle. Bundle 2,718 to 2,785 KB.
+- **C:** Vitest 4.1.12 to 5.1.0, jsdom 30.1.3 to 31.0.1 (test only; the production bundle hash is unchanged by C). No test
+  hits Vitest 5's breaking patterns (non-top-level `vi.mock`, `toThrow('')`, unawaited `resolves`/`rejects`, `bench`);
+  `clearMocks` is now on by default and nothing relied on history between tests (the suite stays green). jest-dom 7's
+  matchers reach Vitest 5's `Matchers<R, T>` through `src/vitest-jest-dom.d.ts` (Vitest 5 no longer reads `jest.Matchers`;
+  jest-dom 8 ships this, replace the file when it is two weeks old). jsdom 31 serialises CSS numbers to 6 significant
+  figures, as Chrome does: two width tests (PlanFigure, DovetailBench) now compare at that precision, each still failing on
+  a 0.01% width error. The suite collects the same 16162 tests in 498 files.
+- **Browser check (2026-11-29, the user's Chrome, dev server restarted `--force` and serving three r187 and React 19.3.1;
+  no paid run):** parts with grain (plywood, oak, walnut, an end-grain block), shadows, click-select with the gizmo and live
+  sizes, the section cut, X-ray, orthographic Top with the grid, the Plans sheet (exploded view, elevations, the arch, the
+  hole row) and a saved view's return all worked with no console error. The user's verdict by eye: "looks right". Save
+  image (a download) was left to the user.
+**Status:** built on `runtime-deps` (A `938a8c20`, B `35ae57fb`, C); suite 16162 tests across 498 files collected, all passed but the curvesPerf timing guard once in the full run at load ~4 (34/34 alone, twice, at load ~6); `npm run build` passes.
