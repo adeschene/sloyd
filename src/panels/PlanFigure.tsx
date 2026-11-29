@@ -310,10 +310,10 @@ export function trioDrawings(parts: readonly Board[], bandTypes: readonly BandTy
 /** The trio's scale, as `PlanTrio` draws it: with `placed` (and the document's `units`, which size their labels) the
  *  rows they need are fitted too (`fitPlaced`); none, or `[]`, is exactly the scale without them. */
 export function trioScale(parts: readonly Board[], bandTypes?: readonly BandType[]): number;
-export function trioScale(parts: readonly Board[], bandTypes: readonly BandType[], placed: readonly PlacedDimension[], units: Units): number;
-export function trioScale(parts: readonly Board[], bandTypes: readonly BandType[] = NO_BAND_TYPES, placed?: readonly PlacedDimension[], units?: Units): number {
+export function trioScale(parts: readonly Board[], bandTypes: readonly BandType[], placed: readonly PlacedDimension[], units: Units, fingerSetOf?: FingerSetOf): number;
+export function trioScale(parts: readonly Board[], bandTypes: readonly BandType[] = NO_BAND_TYPES, placed?: readonly PlacedDimension[], units?: Units, fingerSetOf?: FingerSetOf): number {
   const lines = placed && placed.length > 0 && units ? placedDimLines(parts, placed, units) : null;
-  return fitPlaced(trioDrawings(parts, bandTypes), lines).lay.scale;
+  return fitPlaced(trioDrawings(parts, bandTypes, fingerSetOf), lines).lay.scale;
 }
 
 /** Front, side and plan of `parts`, third-angle, one scale, dimensioned (spec §5.2), and, when `keyed`, the features of

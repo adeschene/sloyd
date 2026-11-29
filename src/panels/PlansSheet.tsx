@@ -45,7 +45,7 @@ export function PlansSheet({ onClose }: { onClose: () => void }) {
   const allLines = useMemo(() => doc.guides.filter(isAnyLine), [doc.guides]);
   const pieceLines = showLines && allLines.length > 0 ? allLines : undefined;
   // The section keeps the piece trio's scale, placed rows included; memoised, as the slider re-renders the sheet (fu 263).
-  const pieceScale = useMemo(() => trioScale(parts, doc.bandTypes, doc.dimensions, doc.units), [parts, doc.bandTypes, doc.dimensions, doc.units]);
+  const pieceScale = useMemo(() => trioScale(parts, doc.bandTypes, doc.dimensions, doc.units, pieceFingerSets), [parts, doc.bandTypes, doc.dimensions, doc.units, pieceFingerSets]);
   const [amount, setAmount] = useState(SHEET_EXPLODE);
   // The figure follows the slider at low priority (fu 263): an isometric of a furniture piece takes 100 ms and more to
   // draw, so the thumb moves at once and the figure catches up with the latest value, skipping the ones in between.

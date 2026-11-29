@@ -6,6 +6,7 @@ import { chooseFace, slopeOf } from '../document/lean';
 import { unevenBoxDrawer } from '../document/boxJointsUnevenFixtures';
 import { planFingerSets } from '../document/fingerCornerKeys';
 import { worldParts } from '../document/tree';
+import { trioDrawings } from './PlanFigure';
 import { PlanTrio, ExplodedFigure, pathOf, SectionBlock, trioScale } from './PlanFigure';
 
 // 2in shelves: the trio's scale is 752 / (30 + 12) ≈ 17.9 per inch (Task 7), so a 2in spacing is
@@ -264,6 +265,21 @@ describe('PlanTrio: the box joint key follows the printed-set lookup (fu 869, PR
     const items = [...container.querySelectorAll('.plans-key li')].map((li) => li.textContent);
     // ONE line (the count suffix is today's; Task 6 changes what it counts).
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatch(/^A Box joint, 7 fingers 3\/4" wide\b/);
+    expect(items[0]).toMatch(/^A Box joint, 7 fingers 3\/4" wide \(\d+×\)$/);
+  });
+});
+
+describe('trioScale and the piece trio share ONE drawing (fu 869 task review)', () => {
+  it('with a lookup, trioScale draws into the entry trioDrawings returns for the same lookup, so drawView runs once per view', async () => {
+    const doc = unevenBoxDrawer({ below: 0, above: 0.5 });
+    const parts = worldParts(doc);
+    const f = planFingerSets(doc, null);
+    const bt: never[] = [];
+    const scale = trioScale(parts, bt, [], IMPERIAL, f);
+    const first = trioDrawings(parts, bt, f);
+    expect(trioDrawings(parts, bt, f)).toBe(first);
+    expect(scale).toBe(trioScale(parts, bt, [], IMPERIAL, f));
+    // The lookup-free level is a different entry, and was never filled by the call above.
+    expect(trioDrawings(parts, bt)).not.toBe(first);
   });
 });

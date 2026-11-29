@@ -182,6 +182,17 @@ describe('drawView: the tag zones follow the printed-set lookup (fu 869, PR-3)',
     for (const s of above) expect(s.feature ?? '', `${s.a} → ${s.b}`).not.toMatch(/:box:/);
     expect(segs.filter((s) => Math.max(s.a[1], s.b[1]) <= 5.25 + 1e-9).some(tagged)).toBe(true);
   });
+  it('drawer D\'s sides: their box tags are identical with and without the lookup (pass-1 reading)', () => {
+    const doc = D();
+    const parts = worldParts(doc);
+    const get = planFingerSets(doc, null);
+    for (const view of VIEWS) {
+      const tags = (d: ReturnType<typeof drawView>) => all(d).filter((s) => s.part === 'l' || s.part === 'r').map((s) => [s.part, s.feature ?? '']);
+      const withLookup = tags(drawView(parts, view, undefined, { fingerSetOf: get }));
+      expect(withLookup.some(([, t]) => /:box:/.test(t!))).toBe(true);
+      expect(withLookup).toEqual(tags(drawView(parts, view)));
+    }
+  });
   it.each([['the even drawer', () => unevenBoxDrawer({ below: 0, above: 0 })], ['drawer B', () => unevenBoxDrawer()]])(
     '%s: drawView is the same with and without the lookup', (_n, make) => {
       const doc = make();
