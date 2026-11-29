@@ -11580,7 +11580,7 @@ their own file; 329 in their own file and tests; of `document.ts`' 508 barrel re
 ## From the Plans round — 2026-11-29
 
 **891. The Plans round's residue (fu 869, 638, 870; branch `plans-round`, built 2026-11-29, not merged).** Gates at the records commit:
-`npm run build` exit 0 (chunk-size warning only); `npm test` 503 files, 16249 tests passed, 2 todo (all green). Three items await the user's confirmation, all
+`npm run build` exit 0 (chunk-size warning only); `npm test` 503 files, 16249 tests passed, 2 todo (all green). Three items awaited the user's confirmation (all three CONFIRMED by the user 2026-11-29), all
 recorded as Claude's calls (rulings in `.superpowers/sdd/2026-11-29-sloyd-plans-round/progress.md`):
 - **R11, far-corner views (fu 638, JC-2).** The approved sentence "so a drawer corner lands in Front" is false on real geometry and is
   struck (spec corrected in place, `1d937e6e`). The rule stands (one view per corner, `chooseView`'s steps over both parts, Front then
@@ -11608,8 +11608,11 @@ recorded as Claude's calls (rulings in `.superpowers/sdd/2026-11-29-sloyd-plans-
   (`flushWithFar`, `CornerEnd.far`; spec PR-2 (a) amended); `boxJoints.corners.test.ts` "two drawers touching" (even drawer and
   drawer D, each way, eight corners, each drawer pairing as it does alone; both one-end mutations red). Open (ask first):
   `planCorners` keeps the same slab-only test, so planning box joints over two touching drawers at once may still see the
-  neighbour (predates the round). Browser check 8.
+  neighbour (predates the round). Browser check 8. The scoped review (clean, two minors) both taken: the end is `reach`'s own
+  (`CornerEnd.at`, never re-derived), and the tolerance is pinned (Side left nudged OUTWARD 1/16" drops its two corners, 1/64" keeps
+  them; the 0.4" and 1e-12 mutations red). A narrowing to note: a side nudged after planning (end inside the partner's slab, short of
+  its far face by more than `TOUCH`) now keys as two lone ends, no longer a corner: it is no longer an assembled joint.
 - **The final review's fix wave** (`docs/browser-verification-plans-round.md` gives the range): PR-6's family through `fingerCorners`
   (`boxJoints.corners.test.ts`), the R12 push guard (a corner whose pushes run out merges into a drawn tag of its own letter within 2r,
   never listed as not keyed; `planKeys.ts`), uncut parts skipped before `fingerCorners`' pair loop (original indices kept). Gates: `npm run build` exit 0; `npm test` 503 files, 16342 passed, 2 todo.
-**Status:** open: R11, R12, R13 (the user's confirmation, with the browser check's 6, 7 and 8); touching drawers BUILT 2026-11-29 (the planner's half ask first); (a)–(g) record-only.
+**Status:** R11, R12, R13 CONFIRMED by the user 2026-11-29; touching drawers BUILT 2026-11-29 (the planner's half ask first); browser check run 2026-11-29 (`docs/browser-verification-plans-round.md`); (a)–(g) record-only.

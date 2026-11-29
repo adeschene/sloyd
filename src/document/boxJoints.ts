@@ -305,12 +305,11 @@ export function fingerCorners(boards: readonly Board[]): FingerCorner[] {
 
 /** A box joint's end is flush with its partner's OUTSIDE face (fu 891, the user's ruling 2026-11-29): `cornerCandidate` takes
  *  any end in the partner's slab to `TOUCH`, so a part's end at the shared plane of two drawers set flush side by side or back
- *  to back (on the NEIGHBOUR's near face) would confirm a second partner and its corners pair nothing. Within `TOUCH` of `far`,
- *  read off the unleaned box (a leaning part never reaches here, inv 57). */
+ *  to back (on the NEIGHBOUR's near face) would confirm a second partner and its corners pair nothing. The end is
+ *  `reach`'s own (`CornerEnd.at`, never re-derived); within `TOUCH` of `far`. An end pushed further into the partner (a
+ *  side nudged after planning) is no longer an assembled corner and pairs nothing. */
 function flushWithFar(e: CornerEnd): boolean {
-  const lo = e.part.position[e.k]!;
-  const end = e.side === 1 ? lo + boardExtents(e.part)[e.k]! : lo;
-  return Math.abs(end - e.far) <= TOUCH;
+  return Math.abs(e.at - e.far) <= TOUCH;
 }
 
 const endKey = (e: Pick<FingerCornerSide, 'part' | 'dim' | 'end'>): string => `${e.part}:${e.dim}-${e.end}`;

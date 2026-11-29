@@ -27,9 +27,10 @@ import { EPS } from './tolerance';
  */
 
 
-/** One part end in one corner: the world axis `k` it runs along into the corner, the world side its end faces, the
- *  other part's OUTSIDE face on `k` (`far`) and the other part's thickness (the joint's depth). */
-export interface CornerEnd { part: Board; k: number; side: -1 | 1; far: number; depth: number }
+/** One part end in one corner: the world axis `k` it runs along into the corner, the world side its end faces, where
+ *  that end is judged on `k` (`at`: its face, a stored lip backed off, `reach`), the other part's OUTSIDE face on `k`
+ *  (`far`) and the other part's thickness (the joint's depth). */
+export interface CornerEnd { part: Board; k: number; side: -1 | 1; at: number; far: number; depth: number }
 /** A corner: its two ends (in selection order) and the joint line `J`, the third world axis. `uneven` (uneven corners
  *  spec §3.1): present only on an uneven corner of a kind with `unevenCorners`, set by step 3 before any hook runs. */
 export interface Corner { ends: [CornerEnd, CornerEnd]; J: number; uneven?: Uneven }
@@ -238,7 +239,7 @@ function reach<P, F extends string>(p: Board, q: Board, k: number, kind?: JointK
   const lip = kind?.storedLip?.(p, k, side) ?? 0;
   const end = (side === 1 ? p1 : p0) - (lip > 0 ? side * lip : 0);
   if (end < q0 - TOUCH || end > q1 + TOUCH) return null;
-  return { part: p, k, side, far: side === 1 ? q1 : q0, depth: q.thickness };
+  return { part: p, k, side, at: end, far: side === 1 ? q1 : q0, depth: q.thickness };
 }
 
 /**

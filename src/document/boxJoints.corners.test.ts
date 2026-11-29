@@ -317,6 +317,16 @@ describe('fingerCorners: two drawers touching (fu 891)', () => {
     expect(second.map(shift).sort()).toEqual(alone.map(shift).sort());
   });
 
+  it('the tolerance: Side left nudged OUTWARD (Front and Back ends still in its slab, short of its far face): 1/16" drops its corners, 1/64" keeps them', () => {
+    const one = boardsOf(evenDrawer());
+    const nudge = (dx: number) => one.map((b) => (b.id === 'l' ? { ...b, position: [b.position[0] + dx, b.position[1], b.position[2]] as [number, number, number] } : b));
+    // 1/16" (> TOUCH, < the side's 1/2"): `cornerCandidate` still holds (the ends are in the slab); only the far face refuses.
+    const out = nudge(-1 / 16);
+    expect(fingerCorners(out).map((c) => idsOf(out, c)).sort()).toEqual(['b+r', 'f+r']);
+    // 1/64" (inside TOUCH) still pairs all four.
+    expect(fingerCorners(nudge(-1 / 64))).toHaveLength(4);
+  });
+
   it('the control: 1/16" apart, both drawers already pair all eight (the shared plane is what the fix is about)', () => {
     const one = boardsOf(evenDrawer());
     const box = boardsBounds(one)!;
