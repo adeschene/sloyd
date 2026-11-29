@@ -20,6 +20,6 @@ No console errors (tracking started at check 3).
 ## By eye, the user's call
 
 - **Plans table print.** A print preview of the Plans sheet (still owed from hardware links as well); the box-joints test project's
-  sheet has the table.
+  sheet has the table. PASS 2026-11-29 (the Plans walk): covered by hardware links' print of the same table CSS (`Hardware links check`, "Table prints fine, legible").
 - **The Side left hole's own fault note** (`check: hole 1 sits where a cut has removed the wood`), shown after the box-joint resize,
   is correct (the hole now sits in a finger notch; KEPT, inv 50) and pre-existing behaviour.

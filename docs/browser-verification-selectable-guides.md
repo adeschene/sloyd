@@ -34,7 +34,7 @@ Spec: `docs/superpowers/specs/2026-10-30-sloyd-selectable-guides-design.md` §10
 | 13 | Shift+H with a guide selection hides every other guide, parts untouched; Escape with a guide selection (and nothing else to back out of) clears it | PASS: Shift+H hid the 6 other guides, no part hidden; Escape cleared the guide selection |
 | 14 | Section on: a line behind a part's REMOVED half is pickable; behind the cap, not | PASS: section Top at 1" (the Z line in the removed half) -> the line; at 3" (behind the cap) -> the part |
 | 15 | Hover cursor: a pointer over a pickable guide in Select, the default elsewhere and in Tape/Move; no visible lag on a large or curved project (if it lags, hover is dropped per the plan and recorded here) | PASS: pointer over a line in Select, default over empty space, default in Tape. No lag on this small project |
-| 16 | Save image with a guide selected: no selected emphasis in the captured image (`emphasise` false in the clean frame) | OWED to the user (Save image downloads a file) |
+| 16 | Save image with a guide selected: no selected emphasis in the captured image (`emphasise` false in the clean frame) | PASS 2026-11-29 (the Plans walk, the user's Chrome; Claude driving): an X line and a point selected, the user saved the image: "saved image has no emphasis" |
 | 17 | Properties with a guide selected: the empty state plus the guide line (count, keys) | PASS: `1 guide selected — Delete removes it, H hides it.` |
 | 18 | A Gizmo handle overlapping a line: a still click on the handle within 12 px of the line selects the LINE (the Gizmo is not an occluder; fu 595 (2)) — judge whether that is acceptable | Not reproduced: a still click on the Gizmo's centre handle beside the face line kept the part (the line was cut away by the section there). Left to the user's judgement (fu 595 (2)) |
 | 19 | Console | PASS: no console errors or warnings |
@@ -43,7 +43,7 @@ Spec: `docs/superpowers/specs/2026-10-30-sloyd-selectable-guides-design.md` §10
 
 | # | Item | Result |
 |---|---|---|
-| A | The selected line's look: `SELECTED_OPACITY` 1, `SELECTED_WIDTH` 2.4, dashed | |
-| B | The selected point's look: a full-size `SnapMarker` over its resting marker | |
-| C | The Guides list row: selected style, the eye, a hidden row's dimming | |
-| D | The Properties guide line's wording | |
+| A | The selected line's look: `SELECTED_OPACITY` 1, `SELECTED_WIDTH` 2.4, dashed | PASS 2026-11-29 (the Plans walk, the user's Chrome; Claude driving) ("A–D all read fine") |
+| B | The selected point's look: a full-size `SnapMarker` over its resting marker | PASS 2026-11-29 (the Plans walk, the user's Chrome; Claude driving) ("A–D all read fine") |
+| C | The Guides list row: selected style, the eye, a hidden row's dimming | PASS 2026-11-29 (the Plans walk, the user's Chrome; Claude driving) ("A–D all read fine") |
+| D | The Properties guide line's wording | PASS 2026-11-29 (the Plans walk, the user's Chrome; Claude driving) ("A–D all read fine") |

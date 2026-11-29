@@ -23,4 +23,4 @@ Each check shows the right joint line, one letter per corner, the marks on the s
   PASS — top rail's slots deleted: `B Biscuit slot #20 (2×)` for the two stile slots left unpaired, `C Biscuited miter, 1 #20 biscuit (4×)` for the two corners still joined.
 - [x] 9. Print preview of one of them: the key list prints with the joint lines.
   PASS (the user, 2026-11-13: "print looks fine").
-- [ ] By eye (the user): whether the marks of a 3-biscuit corner crowd the view (they did before this round too; the round does not change mark placement).
+- [x] By eye (the user): whether the marks of a 3-biscuit corner crowd the view (they did before this round too; the round does not change mark placement). RULED 2026-11-29 (the Plans walk, the user's Chrome; Claude driving) on `SJC 3-biscuit corner`: "Reads fine, leave the biscuit corners as they are" (fu 638's one-tag rule stays box joints only).

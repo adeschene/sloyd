@@ -24,4 +24,4 @@ No console errors. Console tracking started at check 6. Checks 1–5 were read o
   `Remove` button, and the block follows the Depth readout. Re-checked live: PASS.
 - **Link line length.** The Hardware link line embeds the row's full description, which runs to five lines for a
   countersunk row. It is correct per spec §4.3 (`(row: <holeLine>)`), but long.
-- **Plans table print.** Owed: a print preview.
+- **Plans table print.** PASS 2026-11-29 (the Plans walk, the user's Chrome; Claude driving): `Hardware links check`, the user: "Table prints fine, legible". This print covers `docs/browser-verification-latent-fixes.md` (the shared CSS).

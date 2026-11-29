@@ -31,4 +31,4 @@ nothing above changes.
   rarely land within a tag's diameter and do not merge. Every drawer corner therefore shows two `A` tags close together. In
   Plan's top-left corner they nearly touch (screenshots 4–6). The spec accepts this (§3: "two tags with the same letter where
   they do not"). Whether it reads as clutter is your call.
-- **A real print**, as with fu 254 and 357: a print preview was not taken in this pass.
+- **A real print**, as with fu 254 and 357: a print preview was not taken in this pass. PASS 2026-11-29 (the Plans walk, the user's Chrome; Claude driving) on `Callouts — through dovetails`: "Prints fine, tags and tails legible". Box-joint corner tags change with fu 638 (the Plans round); print those after it.
