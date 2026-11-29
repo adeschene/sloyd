@@ -1,5 +1,6 @@
 import { IMPERIAL, imperialAt } from '../units/length';
-import { buildDiagrams, createBoard } from './document';
+import { createBoard } from './document';
+import { buildDiagrams } from './diagram';
 import type { AngleCut, Board, Cut, DiagramView } from './document';
 import { depthAtCross, throughOf } from './angleCuts';
 import { squareStoolLegs } from './stoolFixture';

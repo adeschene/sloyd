@@ -28,7 +28,8 @@ import { builtTenons, shoulderAt, tenonFaults } from '../document/roundTenons';
 import { staleTenonOf, tenonJoints } from '../document/tenonJoints';
 import { tenonLine } from '../document/tenonText';
 import { migrateDocument } from '../document/document';
-import { createBoard, createDocument, boardCenter, boardExtents, boardSnapPoints, cutSnapPoints, sameSnapPoint } from '../document/document';
+import { createBoard, createDocument, boardCenter, boardExtents, sameSnapPoint } from '../document/document';
+import { boardSnapPoints, cutSnapPoints } from '../document/snapPoints';
 import { CAM, BOLT, camPart } from '../document/camBoltFixtures';
 import type { HoleRow } from '../document/types';
 

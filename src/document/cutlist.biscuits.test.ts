@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildCutList, createDocument, weightOf } from './document';
+import { buildCutList, createDocument } from './document';
+import { weightOf } from './weight';
 import type { Board, HardwareType, SloydDocument } from './document';
 import { biscuitFrame, centredBiscuitSlot } from './biscuitFixtures';
 import { hardwareTotals, hardwareUseText } from './hardware';

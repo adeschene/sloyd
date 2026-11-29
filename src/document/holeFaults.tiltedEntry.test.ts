@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createBoard, createDocument, cutEntry, migrateDocument } from './document';
+import { createBoard, createDocument, migrateDocument } from './document';
+import { cutEntry } from './holeFaults';
 import { HOLE_EPS, holeInstances, type Hole } from './holes';
 import { angleCutRemovesNothing, keptHalfSpace, mirrorAngleCut, type V3 } from './angleCuts';
 import { mirrorHoleRow } from './holes';

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import type { Nesting, PlacedPart, SheetStock } from '../document/document';
+import type { Nesting, SheetStock } from '../document/document';
+import type { PlacedPart } from '../document/nesting';
 import { SheetLayout, PAD } from './SheetLayout';
 import { DRAW_WIDTH } from './diagramScale';
 import { labelWidth, labelHeight } from './diagramLabels';

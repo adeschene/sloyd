@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createBoard, cutEntry, cutHoleRims, cutMouthT, holeFaults, holeInStock } from './document';
+import { createBoard, cutHoleRims, holeFaults, holeInStock } from './document';
+import { cutEntry, cutMouthT } from './holeFaults';
 import { holeDrawingSegments } from './holeDrawing';
 import { boardSnapPoints, fromWorld } from './snapPoints';
 import { partFeatures } from './featureKeys';

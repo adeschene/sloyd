@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
-import { boardSnapPoints, createDocument, worldParts, offsetPoint } from '../document/document';
+import { createDocument, worldParts, offsetPoint } from '../document/document';
+import { boardSnapPoints } from '../document/snapPoints';
 import { TapeReadout } from './TapeReadout';
 
 /**

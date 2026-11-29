@@ -1,5 +1,6 @@
 import { appendFileSync } from 'node:fs';
-import { createBoard, defaultProfile, PROFILE_EDGES, partGeometry, archCurve, cornerCurve, curvePlan, defaultHingeCup, defaultShelfPinRow, holeInStock, stockChecks } from '../document/document';
+import { createBoard, defaultProfile, PROFILE_EDGES, partGeometry, archCurve, cornerCurve, defaultHingeCup, defaultShelfPinRow, holeInStock, stockChecks } from '../document/document';
+import { curvePlan } from '../document/curves';
 import type { Board, CurveCut, HoleRow } from '../document/document';
 import type { ProfileCut, ProfileEnd } from '../document/types';
 import { canonicalRun, geometryBoard } from '../document/profiles';

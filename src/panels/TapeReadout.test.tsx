@@ -1,7 +1,8 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { keepTapeDimension, shownTapeNotice, useStore } from '../store/store';
-import { boardSnapPoints, createDocument, sameSnapPoint, worldParts } from '../document/document';
+import { createDocument, sameSnapPoint, worldParts } from '../document/document';
+import { boardSnapPoints } from '../document/snapPoints';
 import { TapeReadout } from './TapeReadout';
 
 // The readout parses the typed distance in the PROJECT's units (metric-display spec): a bare number is mm in a metric

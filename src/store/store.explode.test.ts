@@ -1,5 +1,6 @@
 import { useStore } from './store';
-import { boardSnapPoints, createDocument, worldParts } from '../document/document';
+import { createDocument, worldParts } from '../document/document';
+import { boardSnapPoints } from '../document/snapPoints';
 
 const s = () => useStore.getState();
 beforeEach(() => s().replaceDocument(createDocument('Test')));

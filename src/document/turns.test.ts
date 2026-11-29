@@ -1,4 +1,6 @@
-import { boardCenter, boardEdges, boardSnapPoints, cutSnapPoints, solidWorldBox, pocketCells, pointToLocalXYZ } from './document';
+import { boardCenter, solidWorldBox, pocketCells, pointToLocalXYZ } from './document';
+import { boardEdges } from './bodies';
+import { boardSnapPoints, cutSnapPoints } from './snapPoints';
 import type { Posture, Rotation } from './document';
 import { worldSolids } from './designCheck';
 import { chiralPart, rotateQuarter, sameSet, turnedAbout } from './turnFixtures';

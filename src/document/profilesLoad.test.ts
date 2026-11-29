@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CURRENT_VERSION, createBoard, createDocument, migrateDocument, partGeometry, bodyVolume, profileCurve, profileFromFields, archCurve, geometryBoard } from './document';
+import { CURRENT_VERSION, createBoard, createDocument, migrateDocument, partGeometry, profileFromFields, archCurve, geometryBoard } from './document';
+import { bodyVolume } from './bodies';
+import { profileCurve } from './profiles';
 import { profileFaults, travelSign } from './profiles';
 import { frontAndEnds, twoSide } from './sweepFixtures';
 import type { Board, ProfileCut } from './types';

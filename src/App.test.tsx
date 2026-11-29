@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import App from './App';
 import { useStore } from './store/store';
-import { createDocument, createBoard, boardSnapPoints } from './document/document';
+import { createDocument, createBoard } from './document/document';
+import { boardSnapPoints } from './document/snapPoints';
 import type { SloydDocument } from './document/document';
 import type { ProjectEntry } from './storage/types';
 import { storage } from './storage';

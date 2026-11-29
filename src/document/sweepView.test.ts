@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createBoard, createDocument, partGeometry, boardEdges, boardBodies, geometryKey } from './document';
+import { createBoard, createDocument, partGeometry } from './document';
+import { boardEdges, boardBodies, geometryKey } from './bodies';
 import { curvedEdges } from './bodies';
 import { fallbackCause, geometryBoard, profileAsCurve, profileFaults, runsStraight, shapedPart, stopFallsBack, sweptProfiles, viewProfileFaults } from './profiles';
 import { builtSwept, sweptPieces } from './sweep';

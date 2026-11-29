@@ -40,7 +40,8 @@ describe('schema 31: construction lines (construction-lines spec §2)', () => {
   });
 });
 
-import { lineCrossings, guideCandidates, sameSnapPoint, tapeLineFor, ownedByGuide } from './document';
+import { guideCandidates, sameSnapPoint, tapeLineFor, ownedByGuide } from './document';
+import { lineCrossings } from './snapPoints';
 import type { Guide } from './document';
 
 const L = (id: string, at: [number, number, number], axis: 'x' | 'y' | 'z'): Guide => ({ id, at, axis });

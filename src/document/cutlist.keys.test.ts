@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildCutList, createDocument, selectionWeight, weightOf } from './document';
+import { buildCutList, createDocument, selectionWeight } from './document';
+import { weightOf } from './weight';
 import type { Board, MiterKey, SloydDocument } from './document';
 import { BOX, boxParts, FRAME, frameParts } from './splineFixtures';
 import { applyKeys, keyFills, keyJoints, keyOf, keyPlan, type KeyFields } from './keyedMiters';

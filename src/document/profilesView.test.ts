@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createBoard, createDocument, migrateDocument, partGeometry, boardEdges, boardBodies, bodyVolume, geometryKey, profileCurve, archCurve, PROFILE_EDGES, PROFILE_KINDS,
-} from './document';
+import { createBoard, createDocument, migrateDocument, partGeometry, archCurve, PROFILE_EDGES, PROFILE_KINDS } from './document';
+import { boardEdges, boardBodies, bodyVolume, geometryKey } from './bodies';
+import { profileCurve } from './profiles';
 import { curveDrawEdges, curveEdgeLifts, curveSilhouettes, silhouetteLines } from './curveDrawing';
 import { curveLineEntries } from './curveText';
 import { boardSnapPoints } from './snapPoints';
