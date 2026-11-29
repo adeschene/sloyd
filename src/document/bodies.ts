@@ -1344,7 +1344,8 @@ export function smoothJoins(board: Board): readonly SmoothJoin[] {
 /**
  * A part's edge lines (invariant 16): `pocketEdges`' exact grid rule for a part
  * without angle cuts or curves, `curvedEdges` for a curved part, `bodyEdges`
- * otherwise. The ONE name every edge drawer (BoardMesh, the drawings) reads.
+ * otherwise. Uncached, for tests: every edge drawer (BoardMesh, the drawings) reads the same `edgesOf`
+ * through `partGeometry(b).edges` (cleanup round, fu 889).
  */
 export function boardEdges(board: Board): Segment[] {
   board = geometryBoard(board);

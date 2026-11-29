@@ -383,7 +383,8 @@ function StretchGuide() {
  * masking the aliasing, it dissolved the grid into nothing, and because drei
  * fades by distance from the *camera* it behaved completely differently in
  * orthographic (whose framing parks the camera 100+ units back by
- * construction). fadeStrength={0} turns it off; nothing here fades.
+ * construction). Nothing here fades: the fade is pushed out of range (see the
+ * comment at the Grid below), never set with fadeStrength={0}, which is the NaN bug.
  *
  * A metric project uses the 10 mm / 100 mm / 1 m ladder instead (gridDensity.ts).
  */

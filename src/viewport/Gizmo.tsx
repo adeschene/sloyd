@@ -64,7 +64,7 @@ export function gizmoTarget(doc: SloydDocument, selectedIds: readonly string[]):
 
 export function Gizmo({ hidden = false }: { hidden?: boolean } = {}) {
   // Bare fields, derived below — a selector returning a fresh array would
-  // re-render on every set() (invariant 34's selector rule).
+  // re-render on every set() (invariant 43's selector rule).
   const selectedIds = useStore((s) => s.selectedIds);
   const doc = useStore((s) => s.doc);
   const step = snapStep(doc.units);

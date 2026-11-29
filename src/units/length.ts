@@ -127,7 +127,8 @@ function formatFraction(inches: number, precision: number): string {
 
   const abs = Math.abs(inches);
 
-  // Nudge by a relative epsilon so 0.7499999999 reads as 3/4 rather than 11/16.
+  // Nudge by a relative epsilon: a value whose exact tick count is a half (it rounds up) can come out of the float
+  // product a hair under it (2.4999999999 ticks), which would round down; the nudge restores the exact value's rounding.
   const ticks = Math.round(abs * precision * (1 + Number.EPSILON) + Number.EPSILON);
   // A value that rounds to zero has no sign: `0"`, never `-0"`, as metric's `0 mm` (code review R15, N6, decision D13).
   const sign = inches < 0 && ticks > 0 ? '-' : '';
