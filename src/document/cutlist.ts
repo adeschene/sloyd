@@ -12,7 +12,8 @@ import { camPairRows } from './camBolt';
 import { holeRowValues } from './holes';
 import { curveLines } from './curveText';
 import { curveValues } from './curves';
-import { fingerSets } from './boxJoints';
+import { fingerSets, type FingerSet } from './boxJoints';
+import { printedFingerSets } from './fingerCornerKeys';
 import { fingerSetLine } from './boxJointText';
 import { findTenons } from './tenons';
 import type { Tenon } from './tenons';
@@ -329,7 +330,7 @@ const endsKey = (s: Strip) => s.ends.map((e) => (e.mitre === null ? 'sq' : Strin
  *  order: after the finger sets, before the square tenons — a corner joint's lines together, the controller's call); one per
  *  tenon (where its first cut stood), the rest one per cut, unchanged; then one per ROUND tenon (round tenons spec §8, every
  *  stored one), before the angle-cut lines; the band line last. */
-function setupLines(board: Board, units: Units, types: readonly BandType[], vertical = true): string[] {
+function setupLines(board: Board, units: Units, types: readonly BandType[], vertical = true, printed: FingerSet[] | null = null): string[] {
   // Box joints (spec §5.2): finger sets are claimed FIRST, so no notch of one reaches the tenon finder or the per-cut loop;
   // one line per set, before the tenon lines. A board with none is untouched (`fingerSets` is empty, `board` the same object).
   const sets = fingerSets(board);
@@ -338,7 +339,8 @@ function setupLines(board: Board, units: Units, types: readonly BandType[], vert
   const tenons = findTenons(rest);
   const owner = new Map(tenons.flatMap((t) => t.cutIds.map((id) => [id, t] as const)));
   const done = new Set<Tenon>();
-  const lines: string[] = sets.map((s) => fingerSetLine(s, units));
+  // The words come from the printed (paired) sets when the row agrees (PR-3); the claim above stays on `fingerSets`' cutIds.
+  const lines: string[] = (printed ?? sets).map((s) => fingerSetLine(s, units));
   // Dovetails: a dovetail-free board adds nothing (`dovetailsOf` is empty).
   for (const d of dovetailsOf(board)) lines.push(dovetailLine(board, d, units));
   const solids = pocketCells(board);
@@ -662,15 +664,25 @@ export function buildCutList(doc: FlatDocument): CutList {
     if (!seenWords.has(k)) seenWords.set(k, new Set());
     seenWords.get(k)!.add(verticalWordsOf(b));
   });
+  // The corner's reading (uneven-corners spec, Amended 2026-11-29, PR-3 / PR-4 decision 1 (a)): a row prints the paired finger
+  // sets only when EVERY board in it has the same non-null printed value; a mixed row keeps today's line. Words only.
+  const printed = printedFingerSets(doc.boards);
+  const seenPrinted = new Map<string, Set<string>>();
+  doc.boards.forEach((_b, i) => {
+    const k = keyOf[i]!;
+    if (!seenPrinted.has(k)) seenPrinted.set(k, new Set());
+    seenPrinted.get(k)!.add(JSON.stringify(printed[i]));
+  });
   doc.boards.forEach((board, i) => {
     const vertical = seenWords.get(keyOf[i]!)!.size === 1;
+    const rowPrinted = seenPrinted.get(keyOf[i]!)!.size === 1 ? printed[i]! : null;
     visit(board, cutParts[i]!, keyOf[i]!,
       () => {
         // The bench drawings (dovetails spec §5.2): on the TAIL part's row only, the key absent otherwise.
         const benches = dovetailBenches(board, units);
         return {
-          setup: setupLines(board, units, doc.bandTypes, vertical),
-          diagrams: buildDiagrams(board, units, doc.bandTypes),
+          setup: setupLines(board, units, doc.bandTypes, vertical, rowPrinted),
+          diagrams: buildDiagrams(board, units, doc.bandTypes, rowPrinted),
           ...(benches.length > 0 ? { benches } : {}),
         };
       }, null);
