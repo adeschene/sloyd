@@ -456,3 +456,36 @@ this record follows in its own commit; records in inv 62 and fu 497–515).
 The user approved nine wording changes across box joints and dovetails ("Apply all of them"); the sentences quoted above are the
 built wording, superseded where fu 512 lists the new text. Refine's done view now names each kept part's own reasons
 (`Kept exactly as is: Drawer (dovetails)`).
+
+## Amended 2026-11-29 — snap points at every drawn dovetail corner (the Plans round, fu 870) — DRAFT, awaiting the user's approval
+
+**The finding.** The user, 2026-11-14, on `Lipped check` (the Plans session): Tape does not snap to the corners on the side boards where
+the pins' shoulders sit. The cause, measured in the page: `dovetailCorners` offers a TAILS part only its tails' corners on the END face.
+The socket floors and a PINS part's inside face offer nothing, and the stock lattice offers nothing there either. **Superseded by
+reference:** §3.5's "my call: tail and pin corners at the outside plane are snap points, nothing in air". That was Claude's own call,
+never the user's. The same widening governs half-blind §3.4 ("Snap points") and lipped fronts §3.4's `dovetailCorners` row; each of those
+specs gets a one-line pointer here.
+
+- **DC-1 The rule.** Every corner of every socket outline a BUILT dovetail draws is a snap point: on both thickness faces for tails, at
+  both run stations for pins. Each is a vertex of a drawn edge on wood (inv 16). Each is read off the ONE layout's bounds over
+  `dovetailSpan`, the same `a1`/`c1` and `a + w`/`c − w` that `dovetailViewCurves` draws, through one shared helper so the two cannot
+  drift. Nothing is offered in air, and each point is deduped against the lattice, as today.
+- **DC-2 Added per kind** (today's points all kept; `w` as `dovetailViewCurves`):
+  - **Tails, through or half-blind:** each socket's FLOOR corners at `r`: `a − depth/slope` and `c + depth/slope`, or the socket's
+    own edge station at `k = 0` and `k = N`, at thickness 0 and `T`. These are the tails' shoulders.
+  - **Pins, through:** on the INSIDE face, each socket's narrow corners `a + w` and `c − w` (`w = T/slope`), at the end and at the
+    baseline.
+  - **Pins, half-blind:** the same on the inside face, with `w = (T − lap)/slope`.
+  - **Pins, lipped:** the same on the inside face, at the shoulder and the baseline (the sockets' run span). The end-rabbet and J-rabbet
+    corner rules are unchanged, and the rabbet's air corner (end, inside face) is still never offered.
+- **DC-3 Tests owed:**
+  - Every point `dovetailCorners` returns is an endpoint of a segment in `partGeometry(b).edges`, to 1e-9, for each kind (through
+    tails and pins, half-blind, lipped, lips on the edges). This is judged against the edges, never against `dovetailViewCurves`,
+    which the new code reads.
+  - No point lies in air (the bodies contain it, closed).
+  - The counts per kind are pinned.
+  - Every dovetail-free snap set is byte for byte as before.
+  - Mutations, each red: dropping the inside-face points (the `Lipped check` side's shoulder-corner probe); offsetting a floor corner
+    by `w` (the edges test).
+  - The browser check: Tape snaps at the pins' shoulders on `Lipped check`'s sides, by your eye.
+- **Cost if wrong.** Snap points only. Nothing is stored, no schema change, rollback free.

@@ -486,3 +486,71 @@ built and what it costs if the call is wrong.
 - **UC-R17 — the round ran on branch `uneven` in the main checkout, not a worktree**, each implementer checking `git status` before
   committing (an idle `claude` process had its cwd there; the lipped round's LF-R4). *Cost if wrong:* a stray file in a commit, caught
   by the status check.
+
+## Amended 2026-11-29 — every printing reader follows the panel (the Plans round, fu 869) — DRAFT, awaiting the user's approval
+
+**The ruling.** The user, 2026-11-13, on `Uneven Plans check` drawer D (the brief's drawer: front 1/2" above 5-1/4" sides, 3/4"
+fingers): "make D follow the panel". Scope ruled the same day: ALL readers that print words or tags — the Plans key, the drawing's tag
+zone, the cut list's setup line and the part diagrams — read the panel's set over the shared span with the plain wood named;
+presence-only callers unchanged. **Superseded by reference** (the approved text above stays as written): §4.3's paragraph "Where planned
+and read can still differ, and why that is accepted" as it applies to printing readers; §9 item 2; UC-R16. §4.4's table changes as PR-3
+says. Nothing else in this spec changes.
+
+- **PR-1 A part has two readings of its own cuts; neither takes a number from the partner.** `fingerSetAt` is unchanged (pass 1, then
+  pass 2 only when pass 1 reads nothing), so every presence-only caller sees exactly what it sees today. A sibling, `peeledSetAt(board,
+  dim, end)` (`boxJoints.ts`), returns pass 2's reading even where pass 1 reads: peel every wood end segment, a set only with a notch
+  at both ends of what is left (odd `N`), its part-local `span` recorded; null when nothing is peeled or the rest is no set. Every
+  number comes from the part's own notches, so inv 61's "reads SHAPE" stays literally true, nothing is stored, there is no world→part
+  span arithmetic (inv 44), and identical drawers at different heights read identical numbers (UC-SD4's lesson).
+  *Measured 2026-11-29 on the dev profile's `Uneven Plans check` (read-only):* D Front pass 1 `8 × 3/4"` (odd 1/2"), peeled `7 × 3/4"`
+  over `[0, 5-1/4]` — the panel's set; D's sides pass 1 `7 × 3/4"`, peeled `5 × 3/4"` over `[3/4, 4-1/2]` (a misreading the partner
+  must reject); B (front 1" taller) already reads by pass 2 and is unchanged.
+- **PR-2 The ONE box-joint corner pairing, `fingerCorners(flat)` (`boxJoints.ts`; joins the ONE-homes table at build).** Over a
+  `FlatDocument`'s world parts, two part ends pair at one corner when BOTH hold:
+  (a) **the planner's corner test** — `cornerPlan.ts`' `candidate`/`reach`, factored out and shared, never re-derived: perpendicular
+  thickness axes, each end inside the other's thickness slab to `TOUCH`, the J spans overlapping; and
+  (b) **a choice of readings CONFIRMS** — each part's set at the end (a) names, as its pass-1 reading or its peeled reading: the same
+  count, width and odd finger (1e-9); each set's depth equal to the OTHER part's thickness (1e-9); the two sets' world J spans the same
+  (1e-9); and opposite phase, segment for segment (a finger on one where the other has a notch), each part's segments read from its
+  own J terms through `endFacing`, never by subtracting world positions.
+  **The choice:** pass 1 on both when that confirms (every even corner, and every corner that pairs today: unchanged); else the ONE
+  choice with exactly one part peeled that confirms; more than one such choice, or an end confirming with more than one partner, pairs
+  NOTHING there (today's readings). Proximity alone never pairs: two touching parts with hand-cut notches that do not complement stay
+  unpaired. Output, per world part index and `(dim, end)`: the PRINTED set (one of that part's own two readings) and a corner key (the
+  two world indices, lower first, with both ends), the key fu 638 merges by (joint callouts spec, Amended 2026-11-29).
+- **PR-3 Who prints it (§4.4, the rows that change).** Each takes an optional lookup, as `partFeatures` takes `relationOf` and
+  `slotJointOf` today; with no lookup, or an unpaired end, today's reading exactly.
+  | Reader | Prints |
+  |---|---|
+  | Plans key (`featureKeys.ts` `jointFeatures`) | the printed set's `Box joint, <N> fingers <w> wide` words, so D's three parts print ONE string (one letter) |
+  | Drawing tag zone (`drawing.ts` `jointZones`) | `fingerSetZone(b, printed)`: Hi's zone narrows to the peeled span, so the plain wood is never tagged |
+  | Cut list setup line (`cutlist.ts` `setupLines`) and part diagram notes (`diagram.ts`) | `fingerSetLine(printed)`: the existing span form, `… over the width from 0" to 5-1/4" (plain wood beyond)` (§5.1, UC-R14); no new copy |
+  Presence-only callers keep `fingerSets` unchanged: `cornerJointed`, `fingerClaim`, `recipes.ts`, Refine, Repair, `camJoint.ts`,
+  dovetails' `featureOf`, `stretchPart`, `jointOverlap.ts`, the store's refusals.
+- **PR-4 Copies and cut-list rows — DECISION 1 for the user.** A STORED part prints the paired reading only when every world copy pairs to
+  the same reading, compared part-locally (`slotJointKeys.ts`' `storedGroup` rule); else today's reading. Cut-list rows group boards by
+  identical stored cuts (inv 40), so a paired front and a twin with the same cuts but no partner can share a row and want different lines.
+  **(a) Recommended:** such a mixed row prints today's line (true of every board in it: §4.3, pass 1 reads the same cuts) and the row key
+  stays the cuts, so inv 40 and every row split are untouched. **(b)** The printed reading joins the row key and splits the row: two rows
+  for boards machined identically.
+- **PR-5 Inv 61, restated — the wording for approval** (no new PROHIBITION).
+  *Full text (`docs/invariants.md`, "The inverse property, restated"):* the clause "only Hi's printed count and the plain-wood words
+  differ" becomes: "and no PRINTING reader shows that reading on a paired corner: the Plans key, the drawing's tag zone, the cut list's
+  setup line and the part diagrams print `fingerCorners`' set, the partner choosing between the part's own pass-1 and peeled readings
+  (fu 869); every presence-only reader keeps `fingerSets`."
+  *Condensed (CLAUDE.md inv 61), appended:* "**Printing readers read the CORNER: `fingerCorners` is the ONE pairing; the partner picks
+  between a part's own two readings and never supplies a number. Presence-only readers keep `fingerSets`.**"
+- **PR-6 Tests owed** (beyond the usual):
+  - D's three parts print `Box joint, 7 fingers 3/4" wide` on the Plans key (one line) and in the cut list. The front's line carries
+    `(plain wood beyond)`, and its tag zone ends at 5-1/4".
+  - B is byte for byte as before. Every even-corner fixture (Plans, cut list, diagrams, drawings) is byte for byte as before.
+  - Identical drawers at two heights print identical lines and still group.
+  - A lone hand-notched part prints today's reading. PR-4's copy rule is tested both ways.
+  - §4.3's 128-case family: every finger-shaped case, paired, now prints the planned layout and span.
+  - **Mutations, each red:**
+    - always peel (drop the pass-1-first choice): D's sides print 5 fingers;
+    - drop the partner check: a lone even-`N` part with a finger at its edge misprints;
+    - drop the depth or phase test: a hand-notched non-complementary pair pairs;
+    - drop PR-4's copy rule: the mixed-copy fixture prints a reading one copy does not have.
+- **PR-7 Cost if wrong.** Printing only: nothing stored, no schema change, rollback free. The worst case is a corner that prints today's
+  reading.

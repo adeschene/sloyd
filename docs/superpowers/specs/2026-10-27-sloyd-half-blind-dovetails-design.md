@@ -327,3 +327,8 @@ The user asked Claude to review the copy and labels and make any needed updates 
 `this part has the pins, their narrow ends behind a <lap> lap on its thickness <face> face.`; the fault reason reads `the lap is too thick
 for the part`; figure B leaves the lap unshaded and draws the lap plane dashed, as figure A's baseline (§5.2's "solid band" is now
 "unshaded wood behind a dashed line"). Everything else as built.
+
+## Amended 2026-11-29 — snap points (fu 870) — DRAFT
+
+The snap-point rule this spec states for `dovetailCorners` is widened by the dovetails spec's *Amended 2026-11-29* (DC-1, DC-2): every
+drawn socket corner, the inside face included, on wood; the rabbets' air corners still never. That block governs.

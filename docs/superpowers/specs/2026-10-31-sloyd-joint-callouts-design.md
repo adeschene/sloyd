@@ -178,3 +178,30 @@ One chunk: key lines (§4), then tagging (§5), then the view directions (§6), 
 - **A2 The leg's square shoulder edge is not the tenon's (§5).** Seen side-on, the shoulder line is two things: the ring (on the
   tenon's round surface, tagged) and the leg's own square edge across its full width (on no tenon surface, untagged).
 - **A3 A part with no stored cuts skips the finger-set recogniser** in both the drawing and the keys, so a plain part costs what it did.
+
+## Amended 2026-11-29 — one tag per box-joint corner (the Plans round, fu 638) — DRAFT, awaiting the user's approval
+
+**The ruling.** The user, 2026-11-13, on `Uneven Plans check` drawer B's side view: "One tag per corner" — merge the same-letter tags of
+ONE box-joint corner, by the corner, never by distance. **Superseded by reference:** §3's last paragraph ("A corner reads as one tag where
+the two marks land within a diameter, two tags with the same letter where they do not"), for BOX JOINTS ONLY. Dovetail corners keep two
+tags (the ruling names box joints; record-only). It depends on the uneven-corners spec's Amended 2026-11-29 (PR-2, `fingerCorners`): a
+corner's two parts must print one string before they can share a tag.
+
+- **JC-1 Merge by corner, never by distance.** A box feature from a PAIRED end carries `fingerCorners`' corner key. `planKeys` keys the
+  two features of one corner as ONE instance, and only when the letter (the same key line) AND the corner key both match. An unpaired
+  end keys alone, as today. The distance merge (feature callouts spec §4.4) is unchanged for everything else.
+- **JC-2 Its view.** Chosen as for one feature whose drawn segments are both parts' set segments and which is true wherever EITHER part's
+  is (the front is face-on in Front, the side in Side). The tie order is unchanged: Front, then Side, then Plan. So a drawer corner lands
+  in Front, where today its two features may land in two views.
+- **JC-3 Its anchor.** The drawn endpoint of either part's set, in that view, farthest from the centre of the two parts' combined
+  projected box. The leader runs out from that centre, so the tag sits outside the corner.
+- **JC-4 The count — DECISION 2 for the user.** `(N×)` counts instances, so a four-corner box-jointed drawer that reads `(8×)` today:
+  **(a) recommended:** reads `(4×)`, one per corner, the count matching the tags you see; **(b)** stays `(8×)`, one per part end.
+- **JC-5 Byte for byte.** Every sheet with no paired box corner is unchanged: no box joints, dovetails, tenons, slot joints.
+- **Tests owed:**
+  - A drawer's four box corners give four tags, one per corner, each in one view, with JC-4's count.
+  - Drawer D merges once fu 869 makes its text match.
+  - Two drawers' near corners never merge: the same letter, a different corner key.
+  - A corner whose two marks already land within a diameter is still one tag.
+  - Mutations, each red: merging by letter without the corner key (two drawers' near corners merge); dropping the merge (eight tags).
+- **Cost if wrong.** Tag placement and one count only. Printing only: no schema change, rollback free.
