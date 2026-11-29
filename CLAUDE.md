@@ -78,7 +78,9 @@ Each layer depends only on the ones before it:
    the app.
 5. **`generate`** — prompt and run loop; imports only `document` and `llm`.
 6. **`viewport`** (react-three-fiber) and **`panels`** (React) — read/write through the
-   store, import `document` directly; `panels` also imports the `storage` singleton.
+   store, import `document` directly; `panels` also imports the `storage` singleton, and `generate`/`llm` for the AI
+   dialogs. `src/layers.test.ts` guards the order (runtime imports); `src/exports.test.ts` fails a new export no
+   production module imports (today's set: `src/exports.allow.json`, which only shrinks).
 
 **The `→ units` edge rule: a module imports `units` when it produces a string a person
 reads off the page, and not otherwise.** Which files take it: `docs/module-map.md` ("The `→ units` edge, file by file"); do not generalise to "everything under
@@ -547,7 +549,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16152 tests (2 todo) across 495 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16162 tests (2 todo) across 498 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

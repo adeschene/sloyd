@@ -33,6 +33,11 @@ src/
 │   │                     finite and > 0 drops the entry, a valid one copied on either role, no key when absent; document.v27.test.ts; v35 (uneven
 │   │                     corners): a present `plainMin`/`plainMax` not finite and > 1e-9 drops the ENTRY, a valid one copied after
 │   │                     `lipEdges`, no key when absent; document.v35.test.ts)
+│   ├── vec.ts            THE 3-vector helpers (dot, sub, add, cross, scale, len; cleanup round): the private copies' exact
+│   │                     expressions, `-0` kept (vec.test.ts pins it); hulls.ts' `unit`/`at` normalise `-0` and stay there
+│   ├── tolerance.ts      THE shared `EPS` (1e-9) of the modules that declared it with no reasoning of their own; a module
+│   │                     whose tolerance has its own reason keeps its constant; units/ keeps its own (imports nothing)
+│   ├── textCase.ts       `cap`, the one first-letter capitaliser ('' stays '')
 │   ├── ids.ts            nextId, the one id minter
 │   ├── finite.ts         allFinite, the whole-document finite walk store.ts' edit() refuses on (code review R4; 0.33 ms at 700
 │   │                     parts); finite.test.ts. The store's no-op and loader contracts: store.noop.test.ts (R3), store.loader.test.ts (R4),

@@ -11523,9 +11523,22 @@ their own file; 329 in their own file and tests; of `document.ts`' 508 barrel re
   block compacted (61.3 to 61.1 KB: still over ~60 KB; what is left is condensed invariants, so a further cut is its own
   job, moving detail out of invariant text without touching a PROHIBITION). The review's L3 note on the rollback line is
   already true since `5433d84c` (a load writes nothing): kept.
-- **Still to do (§5's list):** the vector helpers, `EPS`/`TOUCH` twins and `cap` into one leaf module each, one family at a time under a pin that
-  fails on `-0` (the inline literals stay); the planners' count limits exported to their panels; the two guard tests (layer
-  order, with `panels → generate/llm` written into the layer order; no new export without a production importer, today's
-  set as the allow-list).
-**Status:** commit 1 on `cleanup`, not merged.
+- **DONE, step 5 (one family at a time):** `src/document/vec.ts` (dot, sub, add, cross, scale, len): 23 files whose private
+  copy was the SAME expression, operation order included (so the same bits, `-0` too) import it; 2D copies (`skeleton.ts`)
+  and every `unit` (`hulls.ts`' adds `+ 0`) stay. A pin, `vec.test.ts`, fails on any `-0` normalisation, a reordered sum
+  or `len` off `Math.hypot` (six mutants, all killed; before it, five of the six survived the byte-for-byte suites, so the
+  move needed its own guard). `src/document/tolerance.ts`: the 20 private `EPS = 1e-9` with no reasoning of their own; a
+  commented one (a spec's "judged at 1e-9", the flush rule) keeps its constant, `units/nominal.ts` too (that layer
+  imports nothing). The `TOUCH` "twins" are NOT twins: `PLANE_TOLERANCE` and `THROUGH_TOLERANCE` are the AI converters'
+  snap tolerances from their specs, equal to `TOUCH` (inv 38's contact) in value only; kept apart. `src/document/textCase.ts`:
+  the nine `cap` copies (seven threw on `''`, which no caller passes; the one kept returns `''`).
+- **DONE, step 6:** the planners' count limits exported (`KEY_COUNT_MAX`, `DOWEL_COUNT_MIN`/`MAX`, `BUTT_COUNT_MAX`; the
+  splines' `COUNT_MAX` already was) and read by the Key, Dowel, Spline, Biscuit-miter and Biscuit-joints panels in place of
+  literals. The Apron panel's 8 dowels has no planner limit behind it (the planner takes any count from 1): left a panel
+  rule, recorded.
+- **DONE, step 7:** `src/layers.test.ts` (CLAUDE.md's layer order over runtime imports, `panels → generate/llm` written
+  in; a forbidden `document → store` import fails it) and `src/exports.test.ts` (no new export without a production
+  importer; today's 546 in `src/exports.allow.json`, which may only shrink: a new unused export fails the first test, an
+  allow-listed name that gains an importer fails the second; both mutants killed).
+**Status:** steps 1–7 on `cleanup`, not merged. Suite 16160 + 2 todo across 498 files, all passed; `npm run build` passes.
 
