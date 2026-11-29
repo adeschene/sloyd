@@ -5,6 +5,7 @@ import type { AnyLine, BandType, Board, PlacedDimension, SloydDocument } from '.
 import { worldParts } from '../document/tree';
 import { drawView, FRONT, ISO, SIDE, TOP, type Drawing, type P2, type Seg2, type View } from '../document/drawing';
 import type { FingerSetOf } from '../document/fingerCornerKeys';
+import { fingerCorners } from '../document/boxJoints';
 import { planLines } from '../document/planLines';
 import { dimensionView, type DimLine } from '../document/dimensions';
 import type { Units } from '../units/length';
@@ -356,8 +357,16 @@ export const PlanTrio = memo(function PlanTrio({ parts, units, label, keyed, sec
   const drawn = [draw(top, lay.top), draw(front, lay.front, fit.frontH, fit.frontV), draw(side, lay.side, fit.sideH)];
   const marked = section ? (markedView(section) === 'top' ? { x: top, at: lay.top } : { x: front, at: lay.front }) : null;
   const line = section && marked ? cuttingLine(section, marked.x.view, marked.x.d) : null;
+  // Each paired box-joint end's corner (joint callouts spec, Amended 2026-11-29, JC-1), off the TRIO'S OWN parts, so a definition
+  // placed twice never shares a key (its two copies are different indices). Keyed by the world part's id and its own set's end.
+  const corners = useMemo(() => {
+    const out = new Map<string, string>();
+    if (keyed) for (const c of fingerCorners(parts)) for (const e of c.ends) out.set(`${parts[e.part]!.id}|${e.dim}-${e.end}`, c.key);
+    return out;
+  }, [parts, keyed]);
   const features = useMemo(() => (keyed ? parts.filter((b) => keyed.has(b.id)).flatMap((b) => partFeatures(b, units, bandTypes,
-    relationOf && ((id) => relationOf(b.id, id)), slotJointOf && ((id, fam) => slotJointOf(b.id, id, fam)), fingerSetOf && ((set) => fingerSetOf(b, set)))) : []), [parts, units, keyed, bandTypes, relationOf, slotJointOf, fingerSetOf]);
+    relationOf && ((id) => relationOf(b.id, id)), slotJointOf && ((id, fam) => slotJointOf(b.id, id, fam)), fingerSetOf && ((set) => fingerSetOf(b, set)),
+    (dim, end) => corners.get(`${b.id}|${dim}-${end}`))) : []), [parts, units, keyed, bandTypes, relationOf, slotJointOf, fingerSetOf, corners]);
   // `lay` is a pure function of `views` and `fit`.
   const keys = useMemo(() => planKeys(features,
     [{ view: TOP, d: top.d, at: lay.top }, { view: FRONT, d: front.d, at: lay.front }, { view: SIDE, d: side.d, at: lay.side }],

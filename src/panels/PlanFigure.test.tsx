@@ -6,6 +6,10 @@ import { chooseFace, slopeOf } from '../document/lean';
 import { unevenBoxDrawer } from '../document/boxJointsUnevenFixtures';
 import { planFingerSets } from '../document/fingerCornerKeys';
 import { worldParts } from '../document/tree';
+import { boxJointedDrawer, dovetailedDrawer } from '../document/jointCalloutFixtures';
+import { flatDocument } from '../document/document';
+import { planAssemblies } from '../document/plans';
+import type { Definition, Instance } from '../document/types';
 import { PlanTrio, ExplodedFigure, pathOf, SectionBlock, trioDrawings, trioScale } from './PlanFigure';
 
 // 2in shelves: the trio's scale is 752 / (30 + 12) ≈ 17.9 per inch (Task 7), so a 2in spacing is
@@ -265,6 +269,49 @@ describe('PlanTrio: the box joint key follows the printed-set lookup (fu 869, PR
     // ONE line (the count suffix is today's; Task 6 changes what it counts).
     expect(items).toHaveLength(1);
     expect(items[0]).toMatch(/^A Box joint, 7 fingers 3\/4" wide \(\d+×\)$/);
+  });
+});
+
+describe('PlanTrio: one tag per box-joint corner (fu 638, JC-1–JC-5; decision 2 (a))', () => {
+  const marks = (c: HTMLElement) => [...c.querySelectorAll('.plans-key-mark')].map((m) => m.getAttribute('data-letter'));
+  const items = (c: HTMLElement) => [...c.querySelectorAll('.plans-key li')].map((li) => li.textContent);
+  const all = (parts: readonly { id: string }[]) => new Set(parts.map((b) => b.id));
+
+  it('an even box-jointed drawer: four `A` tags, the key counting corners', () => {
+    const parts = worldParts(boxJointedDrawer());
+    const { container } = render(<PlanTrio parts={parts} units={IMPERIAL} label="Drawer" keyed={all(parts)} />);
+    expect(marks(container)).toEqual(['A', 'A', 'A', 'A']);
+    expect(items(container)).toEqual(['A Box joint, 8 fingers 1/2" wide (4×)']);
+  });
+
+  it('drawer D, with the printed-set lookup: four tags, one line', () => {
+    const doc = unevenBoxDrawer({ below: 0, above: 0.5 });
+    const parts = worldParts(doc);
+    const { container } = render(<PlanTrio parts={parts} units={IMPERIAL} label="Drawer" keyed={all(parts)} fingerSetOf={planFingerSets(doc, null)} />);
+    expect(marks(container)).toHaveLength(4);
+    expect(items(container)).toEqual(['A Box joint, 7 fingers 3/4" wide (4×)']);
+  });
+
+  it('two drawers placed from one definition, stacked and touching: eight tags in the piece trio, four in the assembly trio', () => {
+    const boards = flatDocument(boxJointedDrawer()).boards;
+    const inst = (id: string, y: number): Instance => ({ id, name: id, definition: 'd', position: [0, y, 0], rotation: 0 });
+    const def: Definition = { id: 'd', boards, instances: [], hardware: [] };
+    const doc = { ...createDocument('Two drawers'), definitions: [def], instances: [inst('i1', 0), inst('i2', 4)] };
+    const parts = worldParts(doc);
+    const piece = render(<PlanTrio parts={parts} units={IMPERIAL} label="Two" keyed={all(parts)} fingerSetOf={planFingerSets(doc, null)} />);
+    expect(marks(piece.container)).toHaveLength(8);
+    expect(items(piece.container)).toEqual(['A Box joint, 8 fingers 1/2" wide (8×)']);
+    piece.unmount();
+    const [a] = planAssemblies(doc);
+    const own = render(<PlanTrio parts={a!.parts} units={IMPERIAL} label="Drawer" keyed={a!.keyed} fingerSetOf={planFingerSets(doc, def)} />);
+    expect(marks(own.container)).toHaveLength(4);
+    expect(items(own.container)).toEqual(['A Box joint, 8 fingers 1/2" wide (4×)']);
+  });
+
+  it('a dovetailed drawer keys as before: box joints only', () => {
+    const parts = worldParts(dovetailedDrawer());
+    const { container } = render(<PlanTrio parts={parts} units={IMPERIAL} label="Drawer" keyed={all(parts)} />);
+    expect(items(container)).toContain('A Through dovetails, 3 tails, 1:8 (8×)');
   });
 });
 

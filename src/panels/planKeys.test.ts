@@ -4,10 +4,15 @@ import { partFeatures, type PartFeature } from '../document/featureKeys';
 import { topCorners } from '../document/sweepFixtures';
 import { IMPERIAL } from '../units/length';
 import { trioDrawings } from './PlanFigure';
-import { createBoard, createDocument } from '../document/document';
+import { createBoard, createDocument, flatDocument } from '../document/document';
 import { FRAME, frameParts } from '../document/splineFixtures';
 import { applyKeys, keyPlan } from '../document/keyedMiters';
-import type { BandType, Board } from '../document/types';
+import type { BandType, Board, Definition, Instance, SloydDocument } from '../document/types';
+import { fingerCorners } from '../document/boxJoints';
+import { unevenBoxDrawer } from '../document/boxJointsUnevenFixtures';
+import { planFingerSets, type FingerSetOf } from '../document/fingerCornerKeys';
+import { planAssemblies } from '../document/plans';
+import { toSvg } from './planLayout';
 import { KEY_LEADER, chooseView, letterOf, planKeys, type KeyView } from './planKeys';
 import { boxJointedDrawer, dovetailedDrawer, tenonedLeg } from '../document/jointCalloutFixtures';
 import { worldParts } from '../document/tree';
@@ -304,3 +309,150 @@ describe('the Plans key\'s Biscuit slot row (butt biscuits spec §5)', () => {
     expect(rows(keyed([createBoard({ id: 'top', name: 'Top', length: 30, width: 11.25, thickness: 0.75, position: [0, 0, 0] })]))).toEqual([]);
   });
 });
+
+describe('one tag per box-joint corner (fu 638; joint callouts spec, Amended 2026-11-29, JC-1–JC-5)', () => {
+  // Placed clear of the sheet's edges, so no tag is clamped back onto its drawing (the clamp is not under test here).
+  const trio = (parts: readonly Board[]): KeyView[] => {
+    const [front, side, plan] = trioDrawings(parts, []);
+    return [{ view: TOP, d: plan, at: { x: 100, y: 100 } }, { view: FRONT, d: front, at: { x: 100, y: 400 } }, { view: SIDE, d: side, at: { x: 400, y: 400 } }];
+  };
+  /** `PlanTrio`'s binding, in the test: each paired end's corner key off the trio's OWN parts. */
+  const cornerKeys = (parts: readonly Board[]) => {
+    const m = new Map<string, string>();
+    for (const c of fingerCorners(parts)) for (const e of c.ends) m.set(`${parts[e.part]!.id}|${e.dim}-${e.end}`, c.key);
+    return m;
+  };
+  const featuresOf = (parts: readonly Board[], corners = true, fingerSetOf?: FingerSetOf) => {
+    const m = cornerKeys(parts);
+    return parts.flatMap((b) => partFeatures(b, IMPERIAL, [], undefined, undefined, fingerSetOf && ((set) => fingerSetOf(b, set)),
+      corners ? (dim, end) => m.get(`${b.id}|${dim}-${end}`) : undefined));
+  };
+  const SIZE = { width: 2000, height: 2000 };
+  const drawer = worldParts(boxJointedDrawer());
+
+  it('the even drawer: four corners, four `A` tags, the key counting corners (decision 2 (a))', () => {
+    const plan = planKeys(featuresOf(drawer), trio(drawer), 10, SIZE);
+    expect(plan.lines.map((l) => l.shown)).toEqual(['Box joint, 8 fingers 1/2" wide (4×)']);
+    expect(plan.tags.map((t) => t.letter)).toEqual(['A', 'A', 'A', 'A']);
+    // Without corner keys (today's path) the same drawer reads eight part ends.
+    expect(planKeys(featuresOf(drawer, false), trio(drawer), 10, SIZE).lines[0]!.count).toBe(8);
+  });
+
+  it('a box feature carries its corner only from a PAIRED end, and never carries an `undefined` corner key', () => {
+    const fs = featuresOf(drawer);
+    expect(fs.filter((f) => f.key.includes(':box:')).every((f) => typeof f.corner === 'string')).toBe(true);
+    for (const f of fs.filter((x) => !x.key.includes(':box:'))) expect('corner' in f).toBe(false);
+    expect(new Set(fs.map((f) => f.corner)).size).toBe(4);
+  });
+
+  /*
+   * JC-2, the rule (R11): `chooseView`'s four steps over both parts' features. FRONT looks from +Z, so the two corners at the
+   * fixture's `f` (z 0) are the FAR corners: hidden in Front, and step 2 ("drawn visible anywhere") outranks step 3 ("true but
+   * hidden"). f–r lands in Side (the side face-on and visible: step 1), f–l in Plan (visible only there: step 2). The near two,
+   * at `b`, land in Front. Derived once from the rule on this fixture, pinned as literals.
+   */
+  const EXPECTED_VIEW: Record<string, number> = {
+    'b:length-min+l:length-min': 1, 'b:length-max+r:length-min': 1, 'f:length-max+r:length-max': 2, 'f:length-min+l:length-max': 0,
+  };
+  // Both part orders: reversed, each corner's FIRST feature is the other part's, whose own view and centre differ (b–r: `r`
+  // alone keys in Side; `l` alone anchors from its own thin centre), so neither may stand in for the corner's.
+  const ORDERS = [drawer, [...drawer].reverse()];
+  const cornerCases = (parts: readonly Board[]) => fingerCorners(parts).map((c) => {
+    const name = [...c.ends].sort((x, y) => parts[x.part]!.id.localeCompare(parts[y.part]!.id))
+      .map((e) => `${parts[e.part]!.id}:${e.dim}-${e.end}`).join('+');
+    const fs = featuresOf(parts).filter((f) => f.corner === c.key);
+    return { name, fs, parts: c.ends.map((e) => parts[e.part]!.id) };
+  });
+
+  it('each corner keys in ONE view, the one the rule gives (near corners Front, far ones where JC-2 puts them)', () => {
+    const kv = trio(drawer);
+    for (const parts of ORDERS) for (const c of cornerCases(parts)) {
+      expect(c.fs).toHaveLength(2);
+      const plan = planKeys(c.fs, kv, 10, SIZE);
+      expect(plan.tags, c.name).toHaveLength(1);
+      const anchor = plan.tags[0]!.anchor;
+      // The view whose owned endpoints, mapped, include the anchor.
+      const hit = kv.map((v, i) => {
+        const map = toSvg(v.d, v.at, 10);
+        const own = [...v.d.visible, ...v.d.hidden].filter((s) => s.feature !== undefined && c.fs.some((f) => f.tags.includes(s.feature!)));
+        return own.some((s) => [s.a, s.b].some((p) => Math.hypot(map(p)[0] - anchor[0], map(p)[1] - anchor[1]) < 1e-9)) ? i : -1;
+      }).filter((i) => i >= 0);
+      expect(hit, c.name).toEqual([EXPECTED_VIEW[c.name]]);
+    }
+    expect(cornerCases(drawer).map((c) => c.name).sort()).toEqual(Object.keys(EXPECTED_VIEW).sort());
+  });
+
+  it('each tag centre lies outside the two parts\' combined projected box (JC-3)', () => {
+    const kv = trio(drawer);
+    for (const parts of ORDERS) for (const c of cornerCases(parts)) {
+      const v = kv[EXPECTED_VIEW[c.name]!]!;
+      const map = toSvg(v.d, v.at, 10);
+      const pts = [...v.d.visible, ...v.d.hidden].filter((s) => c.parts.includes(s.part)).flatMap((s) => [map(s.a), map(s.b)]);
+      const [x0, x1] = [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0]))];
+      const [y0, y1] = [Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))];
+      const tag = planKeys(c.fs, kv, 10, SIZE).tags[0]!;
+      const t = tag.centre;
+      expect(t[0] < x0 || t[0] > x1 || t[1] < y0 || t[1] > y1, c.name).toBe(true);
+      // The anchor is the owned endpoint farthest from the COMBINED box's centre, and the leader runs out from that centre.
+      const C = [(x0 + x1) / 2, (y0 + y1) / 2];
+      const d = (p: readonly number[]) => Math.hypot(p[0]! - C[0]!, p[1]! - C[1]!);
+      const owned = [...v.d.visible, ...v.d.hidden].filter((s) => s.feature !== undefined && c.fs.some((f) => f.tags.includes(s.feature!)))
+        .flatMap((s) => [map(s.a), map(s.b)]);
+      expect(d(tag.anchor), c.name).toBeCloseTo(Math.max(...owned.map(d)), 9);
+      const cross = (tag.anchor[0] - C[0]!) * (t[1] - tag.anchor[1]) - (tag.anchor[1] - C[1]!) * (t[0] - tag.anchor[0]);
+      expect(Math.abs(cross), c.name).toBeLessThan(1e-6);
+    }
+  });
+
+  it('drawer D: four tags and one line, once the printed sets agree (fu 869)', () => {
+    const doc = unevenBoxDrawer({ below: 0, above: 0.5 });
+    const parts = worldParts(doc);
+    const plan = planKeys(featuresOf(parts, true, planFingerSets(doc, null)), trio(parts), 10, SIZE);
+    expect(plan.lines.map((l) => l.shown)).toEqual(['Box joint, 7 fingers 3/4" wide (4×)']);
+    expect(plan.tags).toHaveLength(4);
+  });
+
+  it('two corners with the same letter and a different corner key never merge: two drawers placed from one definition, stacked', () => {
+    const doc = twoDrawers();
+    const parts = worldParts(doc);
+    const plan = planKeys(featuresOf(parts), trio(parts), 10, SIZE);
+    expect(plan.lines.map((l) => l.shown)).toEqual(['Box joint, 8 fingers 1/2" wide (8×)']);
+    expect(plan.tags).toHaveLength(8);
+    // Eight corners, four per drawer: the trio-local keys tell the two copies' corners apart.
+    const corners = new Set(featuresOf(parts).map((f) => f.corner).filter((k) => k !== undefined));
+    expect(corners.size).toBe(8);
+    const [a] = planAssemblies(doc);
+    const own = planKeys(featuresOf(a!.parts), trio(a!.parts), 10, SIZE);
+    expect(own.tags).toHaveLength(4);
+    expect(own.lines.map((l) => l.shown)).toEqual(['Box joint, 8 fingers 1/2" wide (4×)']);
+  });
+
+  it('a dovetailed drawer: today\'s tags and count exactly (box joints only)', () => {
+    const parts = worldParts(dovetailedDrawer());
+    expect(featuresOf(parts)).toStrictEqual(featuresOf(parts, false));
+    const plan = planKeys(featuresOf(parts), trio(parts), 10, SIZE);
+    expect(plan).toEqual(planKeys(featuresOf(parts, false), trio(parts), 10, SIZE));
+    expect(plan.lines.find((l) => l.text.startsWith('Through dovetails'))!.count).toBe(8);
+  });
+
+  it('JC-5: an unpaired box end (its partner not keyed here) and corner-free sheets key byte for byte as before', () => {
+    const kv = trio(drawer);
+    const onlyFront = featuresOf(drawer).filter((f) => f.part === 'f');
+    const plain = featuresOf(drawer, false).filter((f) => f.part === 'f');
+    expect(planKeys(onlyFront, kv, 10, SIZE)).toStrictEqual(planKeys(plain, kv, 10, SIZE));
+    // A corner whose two ends print different strings keys each end alone (drawer D without the printed-set lookup): the
+    // Front's two ends (8 fingers) and the sides' front ends stay part ends; only the two back corners merge, one each.
+    const d = worldParts(unevenBoxDrawer({ below: 0, above: 0.5 }));
+    expect(planKeys(featuresOf(d), trio(d), 10, SIZE).lines.map((l) => l.shown)).toEqual(expect.arrayContaining([
+      'Box joint, 8 fingers 3/4" wide (one odd finger 1/2") (2×)', 'Box joint, 7 fingers 3/4" wide (4×)']));
+    const leg = [tenonedLeg({ mitered: true })];
+    expect(featuresOf(leg)).toStrictEqual(featuresOf(leg, false));
+  });
+});
+
+function twoDrawers(): SloydDocument {
+  const boards = flatDocument(boxJointedDrawer()).boards;
+  const inst = (id: string, y: number): Instance => ({ id, name: id, definition: 'd', position: [0, y, 0], rotation: 0 });
+  return { ...createDocument('Two drawers'), definitions: [{ id: 'd', boards, instances: [], hardware: [] } satisfies Definition],
+    instances: [inst('i1', 0), inst('i2', 4)] };
+}

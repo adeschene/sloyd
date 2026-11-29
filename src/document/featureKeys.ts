@@ -1,4 +1,4 @@
-import type { AngleCut, BandType, BiscuitSlot, Board, CurveCut, Dimension, HoleRow, MiterKey, MiterSlot, ProfileCut } from './types';
+import type { AngleCut, BandType, BiscuitSlot, Board, CurveCut, CutFrom, Dimension, HoleRow, MiterKey, MiterSlot, ProfileCut } from './types';
 import type { Vec3 } from './frames';
 import { formatLength, type Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
@@ -54,6 +54,9 @@ export interface PartFeature {
   text: string;
   trueAxis: Vec3 | null;
   trueNormal: Vec3 | null;
+  /** A box feature from a PAIRED end only (joint callouts spec, Amended 2026-11-29, JC-1): its corner's trio-local
+   *  `FingerCorner.key`, so `planKeys` keys a corner's two features as ONE instance. Absent everywhere else (never `undefined`). */
+  corner?: string;
 }
 
 const ORIGIN = { length: 0, width: 0, thickness: 0 };
@@ -193,7 +196,8 @@ const jointFeature = (b: Board, kind: FeatureKind, id: string, text: string, fau
  * role or position words, so a corner's two parts print one string and share a letter.
  */
 function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) => ThroughRelation | null | undefined,
-  fingerSetOf?: (set: FingerSet) => FingerSet | undefined): PartFeature[] {
+  fingerSetOf?: (set: FingerSet) => FingerSet | undefined,
+  cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined): PartFeature[] {
   const f = (n: number) => formatLength(n, units);
   const out: PartFeature[] = [];
   for (const t of b.tenons ?? []) {
@@ -217,7 +221,10 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
       const printed = fingerSetOf?.(set) ?? set;
       const { count, width, odd } = printed.layout;
       const text = `Box joint, ${count} fingers ${f(width)} wide${printed.oddEnd === null ? '' : ` (one odd finger ${f(odd)})`}`;
-      out.push(jointFeature(b, 'box', `${set.dim}-${set.end}`, text, false, axisOf(b, 'thickness'), null));
+      const feature = jointFeature(b, 'box', `${set.dim}-${set.end}`, text, false, axisOf(b, 'thickness'), null);
+      // The corner it belongs to (JC-1), asked in this board's own frame; an unpaired end carries none.
+      const corner = cornerOf?.(set.dim, set.end);
+      out.push(corner === undefined ? feature : { ...feature, corner });
     }
   }
   return out;
@@ -226,9 +233,10 @@ function jointFeatures(b: Board, units: Units, relationOf?: (tenonId: string) =>
 export function partFeatures(b: Board, units: Units, bandTypes: readonly BandType[] = [],
   relationOf?: (tenonId: string) => ThroughRelation | null | undefined,
   slotJointOf?: (slotId: string, family: SlotFamily) => SlotJoint | undefined,
-  fingerSetOf?: (set: FingerSet) => FingerSet | undefined): PartFeature[] {
+  fingerSetOf?: (set: FingerSet) => FingerSet | undefined,
+  cornerOf?: (dim: Dimension, end: CutFrom) => string | undefined): PartFeature[] {
   const bands = bandFeatures(b, units, bandTypes);
-  const joints = jointFeatures(b, units, relationOf, fingerSetOf);
+  const joints = jointFeatures(b, units, relationOf, fingerSetOf, cornerOf);
   /*
    * Miter slots, face biscuit slots and key kerfs, read off the STORED part (the one each decider judges), in today's walk order:
    * miter slots, then face slots, then kerfs. An UNJOINED or faulted slot keeps its own key, byte for byte as before:

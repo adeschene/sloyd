@@ -7,7 +7,8 @@ import { dot } from '../document/vec';
 /**
  * The trio's feature keys (feature callouts spec §4): per feature one view (§2.3), letters by identical key line in
  * reading order (§4.2), one tag per instance on a drawn line (§4.3; inv 16), merged and pushed clear (§4.4). Pure; SVG
- * units throughout, so collisions are judged as drawn.
+ * units throughout, so collisions are judged as drawn. A box-joint corner's two part ends are ONE instance (joint callouts spec,
+ * Amended 2026-11-29, JC-1–JC-5: `instancesOf`), so the count `(N×)` counts corners there (decision 2 (a)).
  */
 export const KEY_LEADER = 14;
 export const KEY_PAD = 3;
@@ -31,8 +32,16 @@ function isTrue(f: PartFeature, toward: readonly number[]): boolean {
 const owns = (f: PartFeature) => (s: Seg2) => s.feature !== undefined && f.tags.includes(s.feature);
 
 export function chooseView(f: PartFeature, views: readonly KeyView[]): { i: number; hidden: boolean } | null {
-  const has = (i: number, hidden: boolean) => (hidden ? views[i]!.d.hidden : views[i]!.d.visible).some(owns(f));
-  const tru = (i: number) => isTrue(f, views[i]!.view.toward);
+  return chooseOver([f], views);
+}
+
+/** A box-joint corner's view (joint callouts spec, Amended 2026-11-29, JC-2): `chooseView`'s steps for one feature whose drawn
+ *  segments are both parts' and which is true wherever EITHER part's is. */
+const chooseCornerView = (fs: readonly PartFeature[], views: readonly KeyView[]) => chooseOver(fs, views);
+
+function chooseOver(fs: readonly PartFeature[], views: readonly KeyView[]): { i: number; hidden: boolean } | null {
+  const has = (i: number, hidden: boolean) => fs.some((f) => (hidden ? views[i]!.d.hidden : views[i]!.d.visible).some(owns(f)));
+  const tru = (i: number) => fs.some((f) => isTrue(f, views[i]!.view.toward));
   const steps: [(i: number) => boolean, boolean][] = [
     [(i) => tru(i) && has(i, false), false],
     [(i) => has(i, false), false],
@@ -48,14 +57,17 @@ export function chooseView(f: PartFeature, views: readonly KeyView[]): { i: numb
 
 const dist = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
+type Box = [number, number, number, number];
+const boxMemo = new WeakMap<Drawing, Map<string, Box>>();
 const centreMemo = new WeakMap<Drawing, Map<string, P2>>();
-/** Each part's projected bounding-box centre in one view: one loop over the segments, memoised per drawing (final review
- *  #1: spreading a densely drilled part's endpoints into Math.min/max overflowed the stack at ~130k arguments, and re-scanning
- *  every segment per feature cost ~120 ms a trio). */
-function centresOf(d: Drawing): Map<string, P2> {
-  const hit = centreMemo.get(d);
+const centreOfBox = (b: Box): P2 => [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2];
+/** Each part's projected bounding box (`[minX, minY, maxX, maxY]`) in one view: one loop over the segments, memoised per
+ *  drawing (final review #1: spreading a densely drilled part's endpoints into Math.min/max overflowed the stack at ~130k
+ *  arguments, and re-scanning every segment per feature cost ~120 ms a trio). */
+function boxesOf(d: Drawing): Map<string, Box> {
+  const hit = boxMemo.get(d);
   if (hit) return hit;
-  const box = new Map<string, [number, number, number, number]>();
+  const box = new Map<string, Box>();
   for (const s of [d.visible, d.hidden]) for (const g of s) {
     const b = box.get(g.part) ?? [Infinity, Infinity, -Infinity, -Infinity];
     for (const p of [g.a, g.b]) {
@@ -66,28 +78,70 @@ function centresOf(d: Drawing): Map<string, P2> {
     }
     box.set(g.part, b);
   }
-  const out = new Map<string, P2>([...box].map(([part, b]) => [part, [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] as P2]));
+  boxMemo.set(d, box);
+  return box;
+}
+/** Each part's projected bounding-box centre in one view, derived from `boxesOf`. */
+function centresOf(d: Drawing): Map<string, P2> {
+  const hit = centreMemo.get(d);
+  if (hit) return hit;
+  const out = new Map<string, P2>([...boxesOf(d)].map(([part, b]) => [part, centreOfBox(b)]));
   centreMemo.set(d, out);
   return out;
 }
 
+/**
+ * The trio's features as INSTANCES (joint callouts spec, Amended 2026-11-29, JC-1): a box feature carrying a corner key keys
+ * with every other feature of the SAME corner AND the same key line as ONE instance (a corner's two part ends, one tag);
+ * every other feature, and a cornered one left alone, is an instance by itself. First-seen order, so a sheet with no paired
+ * corner keys exactly as before (JC-5).
+ */
+function instancesOf(features: readonly PartFeature[]): PartFeature[][] {
+  const out: PartFeature[][] = [];
+  const byCorner = new Map<string, PartFeature[]>();
+  for (const f of features) {
+    if (f.corner === undefined) { out.push([f]); continue; }
+    const at = `${f.corner}|${f.text}`;
+    const hit = byCorner.get(at);
+    if (hit) { hit.push(f); continue; }
+    const g = [f];
+    byCorner.set(at, g);
+    out.push(g);
+  }
+  return out;
+}
+
+function unionCentre(d: Drawing, fs: readonly PartFeature[]): P2 {
+  const boxes = boxesOf(d);
+  const u: Box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const f of fs) {
+    const b = boxes.get(f.part);
+    if (!b) continue;
+    u[0] = Math.min(u[0], b[0]); u[1] = Math.min(u[1], b[1]); u[2] = Math.max(u[2], b[2]); u[3] = Math.max(u[3], b[3]);
+  }
+  return centreOfBox(u);
+}
+
 export function planKeys(features: readonly PartFeature[], views: readonly KeyView[], scale: number, size: { width: number; height: number }): KeyPlan {
-  interface Inst { text: string; vi: number; anchor: P2; dir: P2 }
+  interface Inst { text: string; vi: number; anchor: P2; dir: P2; corner: boolean }
   const insts: Inst[] = [];
   const notShown: string[] = [];
-  for (const f of features) {
-    const c = chooseView(f, views);
+  for (const fs of instancesOf(features)) {
+    const f = fs[0]!;
+    const c = fs.length === 1 ? chooseView(f, views) : chooseCornerView(fs, views);
     if (!c) { if (!notShown.includes(f.text)) notShown.push(f.text); continue; }
     const v = views[c.i]!;
     const map = toSvg(v.d, v.at, scale);
-    const own = (c.hidden ? v.d.hidden : v.d.visible).filter(owns(f));
-    const centre = centresOf(v.d).get(f.part)!;
+    const drawn = c.hidden ? v.d.hidden : v.d.visible;
+    const own = fs.length === 1 ? drawn.filter(owns(f)) : drawn.filter((s) => fs.some((x) => owns(x)(s)));
+    // A corner (JC-3): from the centre of the two parts' COMBINED projected box, so the tag sits outside the corner.
+    const centre = fs.length === 1 ? centresOf(v.d).get(f.part)! : unionCentre(v.d, fs);
     let best = own[0]!.a;
     for (const s of own) for (const p of [s.a, s.b]) if (dist(p, centre) > dist(best, centre) + 1e-12) best = p;
     const A = map(best);
     const C = map(centre);
     const l = dist(A, C);
-    insts.push({ text: f.text, vi: c.i, anchor: A, dir: l > 1e-9 ? [(A[0] - C[0]) / l, (A[1] - C[1]) / l] : [0, -1] });
+    insts.push({ text: f.text, vi: c.i, anchor: A, dir: l > 1e-9 ? [(A[0] - C[0]) / l, (A[1] - C[1]) / l] : [0, -1], corner: fs.length > 1 });
   }
   insts.sort((x, y) => x.vi - y.vi || x.anchor[1] - y.anchor[1] || x.anchor[0] - y.anchor[0]);
 
@@ -109,7 +163,9 @@ export function planKeys(features: readonly PartFeature[], views: readonly KeyVi
   for (const i of ordered) {
     const letter = lineOf.get(i.text)!.letter;
     let centre = at(i, 0);
-    if (tags.some((t) => t.letter === letter && dist(t.centre, centre) < 2 * r)) continue;   // merge (§4.4)
+    // Merge (§4.4), never for a box-joint corner: it is merged by corner, never by distance (JC-1), so two corners of one
+    // letter drawn at one point (a stacked drawer's far and near corners in Front) keep a tag each, pushed clear below.
+    if (!i.corner && tags.some((t) => t.letter === letter && dist(t.centre, centre) < 2 * r)) continue;
     let k = 0;
     while (tags.some((t) => dist(t.centre, centre) < 2 * r - 1e-9) && k < KEY_PUSHES) centre = at(i, ++k);
     if (tags.some((t) => dist(t.centre, centre) < 2 * r - 1e-9)) { if (!unkeyed.includes(letter)) unkeyed.push(letter); continue; }
