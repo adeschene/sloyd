@@ -37,6 +37,7 @@ import { profileEdgeOf, sectionEdgeNamer } from './sectionEdges';
 import { leftNormal, pathSkeleton, planChain, tidy, type PlanChain, type Skeleton, type StationClip } from './skeleton';
 import type { Board, Dimension, ProfileCut, ProfileSide, Region } from './types';
 import { DIMENSION_ORDER } from './geometry';
+import { EPS } from './tolerance';
 
 export { pathSkeleton } from './skeleton';
 
@@ -54,7 +55,6 @@ export interface SweptPiece {
   group?: number; prefix?: number;
 }
 
-const EPS = 1e-9;
 
 /** The profile on one straight side (width min, End to end): the curve whose section is the profile's (s, t) section. */
 export function oneSideCurve(p: ProfileCut, side: ProfileSide = { across: 'width', from: 'min' }): ViewCurve {

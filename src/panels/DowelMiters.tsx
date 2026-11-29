@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
-import { dowelCorners } from '../document/dowelledMiters';
+import { DOWEL_COUNT_MAX, DOWEL_COUNT_MIN, dowelCorners } from '../document/dowelledMiters';
 import {
   DOWEL_BUTTON, DOWEL_COUNT, DOWEL_FIELD_COUNT, DOWEL_FIELD_DEPTH, DOWEL_FIELD_DIAMETER, DOWEL_HEADING, DOWEL_SIZE_POSITIVE,
   dowelCornersLine, dowelDone,
@@ -35,7 +35,7 @@ export function DowelMiters({ ids }: { ids: string[] }) {
   if (hidden) return null;
   const refusal = typeof corners === 'string' ? corners : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
-  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 2 && Number(t) <= 8 ? Number(t) : null);
+  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= DOWEL_COUNT_MIN && Number(t) <= DOWEL_COUNT_MAX ? Number(t) : null);
   const run = () => {
     const r = dowelMiters(ids, { count, diameter, depth });
     setError(typeof r === 'string' ? r : null);

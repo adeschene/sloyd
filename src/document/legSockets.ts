@@ -20,6 +20,7 @@ import { nextId } from './ids';
 import { isLevelled, levelPlan, roundUp, sameLevelLine } from './levelEnds';
 import { shoulderAt, tenonAt, tenonFaults, tenonsOf, tenonStep } from './roundTenons';
 import { legTenonFaulted } from './tenonText';
+import { dot, sub } from './vec';
 
 /**
  * Bore leg sockets (angled holes spec §5): the ONE decider. A seat's sockets copy each leaning leg's AXIS — the line
@@ -45,7 +46,6 @@ export const socketTooSteep = (leg: string) => `${leg}'s socket would tilt past 
 export const socketTooWide = (leg: string) => `The socket must be narrower than ${leg}.`;
 
 const idx = (d: Dimension) => DIMENSION_ORDER.indexOf(d);
-const sub = (a: readonly number[], b: readonly number[]): V3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
 const cross = (a: readonly number[], b: readonly number[]): V3 =>
   [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
 const norm = (a: readonly number[]) => Math.hypot(a[0]!, a[1]!, a[2]!);
@@ -200,7 +200,6 @@ export function socketRow(seat: Board, leg: Board, diameter: number): Omit<HoleR
   return boreRow(seat, face, from, at, [0 - ax.u[0], 0 - ax.u[1], 0 - ax.u[2]], diameter, 'through');
 }
 
-const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 
 /** A rung socket's entry (stretchers spec §3.4): of `leg`'s four LONG faces (normal square to its length), the one whose
  *  world outward normal (leaned, `leanMap`) is nearest `towardOther` (the largest dot product), the first in `axisFrame`

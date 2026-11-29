@@ -1,11 +1,11 @@
 import { nextId, storedAsShape } from '../../document/document';
 import type { Board, Cut, Dimension } from '../../document/document';
 import { DIMENSION_ORDER, axisFrame, boardExtents, spanFromWorldOffset } from '../../document/geometry';
+import { EPS } from '../../document/tolerance';
 
 export type V3 = [number, number, number];
 export interface WorldBox { min: V3; max: V3 }
 
-const EPS = 1e-9;
 
 /**
  * A stored number within EPS of a 1/64" or a 0.1 mm grid point, as that point's exact float (fu 216); anything else as

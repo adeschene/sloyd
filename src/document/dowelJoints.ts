@@ -7,6 +7,8 @@ import { toWorld } from './snapPoints';
 import { partBounds } from './worldBounds';
 import { TOUCH } from './checkTolerances';
 import { camRowIds } from './camBolt';
+import { dot, sub } from './vec';
+import { EPS } from './tolerance';
 
 /**
  * The DOWEL JOINT (aprons spec §5.1; invs 38, 39): THE recogniser, in the WORLD (`worldParts` entries, so the two parts may
@@ -29,9 +31,6 @@ export interface DowelJoint {
   pairs: { rowA: string; rowB: string }[];
 }
 
-const EPS = 1e-9;
-const dot = (p: readonly number[], q: readonly number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
-const sub = (p: readonly number[], q: readonly number[]): V3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
 const unit = (p: readonly number[]): V3 => { const n = Math.hypot(p[0]!, p[1]!, p[2]!); return [p[0]! / n, p[1]! / n, p[2]! / n]; };
 
 /** A row that may take part in a dowel pair at all, read off the stored row alone: a single blind headless bore that is

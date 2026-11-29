@@ -22,6 +22,8 @@ import {
   KEY_COUNT, KEY_MATERIAL_UNKNOWN, KEY_NO_CORNER, KEY_SIZE_POSITIVE, keyAlready, keyAlreadyDowelled, keyAlreadySplined, keyCompound, keyCutInTheWay, keyFault,
   keyLeaning, keyLinkedDisagree, keyLinkSplit, keyOffset, keyOutsideDefinition, keyRatios, keyScarf, keyTooShort, keyTwoParts,
 } from './keyText';
+import { add, dot, scale, sub } from './vec';
+import { EPS } from './tolerance';
 
 /**
  * The KEY JOINT (keyed miters spec §6; invs 38, 39 (d)): THE recogniser, in the WORLD (`worldParts` entries, so the two parts
@@ -45,9 +47,6 @@ export interface KeyJoint {
   pairs: { ka: string; kb: string }[];
 }
 
-const EPS = 1e-9;
-const sub = (p: readonly number[], q: readonly number[]): V3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
-const dot = (p: readonly number[], q: readonly number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
 const world = (b: Board, p: readonly number[]): V3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
 
 /** A kerf in the world: its four MITER-FACE vertices (P and Q = P + depth·e, at the run's near and far faces), a point on its
@@ -246,8 +245,6 @@ export function keyHalves(flat: FlatDocument): Map<string, { pieces: ConvexPiece
  *  never `MiterCorner.run` (which is along the face's u). */
 export interface KeyCorner { a: string; b: string; endA: CutFrom; endB: CutFrom; run: [number, number] }
 
-const add = (p: readonly number[], q: readonly number[]): V3 => [p[0]! + q[0]!, p[1]! + q[1]!, p[2]! + q[2]!];
-const scale = (p: readonly number[], k: number): V3 => [p[0]! * k, p[1]! * k, p[2]! * k];
 
 /** One side of a keyed corner: the world part, its end, its corner edge (`keyEdge`, part-local), and the edge in the world: `P`
  *  (the point at line coordinate 0) and `l` (the world image of +line, a unit vector: the turn is a rotation). */
@@ -305,7 +302,8 @@ export interface KeyPlan { parts: Map<string, Board>; corners: number; perCorner
 interface KeyRules { per: number; unit: number; kerf: number; margin: number; cap: number }
 const KEY_IMPERIAL: KeyRules = { per: 16, unit: 1.5, kerf: 1 / 8, margin: 1 / 8, cap: 3 / 4 };
 const KEY_METRIC: KeyRules = { per: 25.4, unit: 38 / 25.4, kerf: 3 / 25.4, margin: 3 / 25.4, cap: 19 / 25.4 };
-const COUNT_MAX = 8;
+/** Key the miters' count limit, read by its panel (cleanup round). */
+export const KEY_COUNT_MAX = 8;
 
 /**
  * The deepest kerf (before rounding) at near face `a0` (part-local line coordinate) on side `s` whose BOX stays clear of
@@ -387,7 +385,7 @@ const positiveOrAuto = (x: number | null) => x === null || (Number.isFinite(x) &
  *    `keyJoints` joint with one pair per key, or the planner throws.
  */
 export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields): KeyPlan | string {
-  if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= COUNT_MAX)) return KEY_COUNT;
+  if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= KEY_COUNT_MAX)) return KEY_COUNT;
   if (![f.kerf, f.depth].every(positiveOrAuto)) return KEY_SIZE_POSITIVE;
   if (f.material !== null && catalogOf(doc).get(f.material) === undefined) return KEY_MATERIAL_UNKNOWN;
   const flat = flatDocument(doc);
@@ -414,7 +412,7 @@ export function keyPlan(doc: SloydDocument, ids: readonly string[], f: KeyFields
   for (const { sides, run } of found) {
     const [A, B] = sides;
     const L = run[1] - run[0];
-    const N = f.count ?? Math.min(COUNT_MAX, Math.max(1, Math.floor(L / rules.unit + 1e-9)));
+    const N = f.count ?? Math.min(KEY_COUNT_MAX, Math.max(1, Math.floor(L / rules.unit + 1e-9)));
     if (L + EPS < 2 * N * kerf) return keyTooShort(A.b.name, B.b.name);
     perCorner = perCorner === undefined || perCorner === N ? N : null;
     // The near faces along `a`'s line, rounded ONCE in the corner's frame (C5): `a`'s STORED line, from its min side, so a

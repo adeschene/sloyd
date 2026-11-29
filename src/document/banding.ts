@@ -11,6 +11,7 @@ import { BAND_SIDES, bandValues, sideIndex } from './bandModel';
 import { clippedRegion, type Point } from './cuts';
 import { faceOutline, sideStretch, type OutlineChord } from './profilePath';
 import type { BandType, Board, FlatDocument, ProfileSide, Region, SolidBand, TapeBand } from './types';
+import { EPS } from './tolerance';
 
 export type BandFaultKind = 'needs-straight' | 'no-side' | 'too-thick' | 'tape-narrow';
 export interface BandFault { side: ProfileSide; kind: BandFaultKind }
@@ -28,7 +29,6 @@ export interface Strip {
 }
 export interface TapeRun { side: ProfileSide; type: TapeBand; length: number }
 
-const EPS = 1e-9;
 /** `holeText`'s `endWord`, inlined: importing it would pull `units` in (inv 52). */
 const endWord = (d: ProfileSide['across']) => (d === 'length' ? 'end' : 'side');
 

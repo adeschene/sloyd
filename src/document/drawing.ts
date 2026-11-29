@@ -22,6 +22,7 @@ import { fingerSets, fingerSetZone } from './boxJoints';
 import type { Region } from './types';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
 import { partBounds } from './worldBounds';
+import { dot } from './vec';
 
 /**
  * An orthographic view (plans-sheet spec §2.2). `toward` points from the model TO the viewer;
@@ -60,7 +61,6 @@ export interface Drawing { visible: Seg2[]; hidden: Seg2[]; bounds: { min: P2; m
  */
 export const DRAW_EPS = 1e-6;
 
-const dot = (p: readonly number[], v: readonly number[]) => p[0]! * v[0]! + p[1]! * v[1]! + p[2]! * v[2]!;
 const plus = (p: readonly number[], o: readonly number[] | undefined): Vec3 =>
   [p[0]! + (o?.[0] ?? 0), p[1]! + (o?.[1] ?? 0), p[2]! + (o?.[2] ?? 0)];
 

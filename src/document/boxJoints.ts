@@ -23,6 +23,7 @@ import {
   boxLengthLine, boxLinkedDisagree, boxLinkedMate, boxLinkSplit, boxMirrored, boxOddCount, boxOddCountAny, boxPlainLine,
   boxPlainStock, boxStaggered, boxSwapKept, boxThreeWay, boxTooShort, boxTwoCorners, type BoxFeature,
 } from './boxJointText';
+import { EPS } from './tolerance';
 
 /**
  * Box joints (box-joints spec): the ONE home of the finger layout (§3.3), the notch cuts it writes (§3.4), the
@@ -31,7 +32,6 @@ import {
  * every sentence lives in `boxJointText.ts` (the shared ones in `cornerText.ts`).
  */
 
-const EPS = 1e-9;
 
 /** One corner's fingers along the shared span (spec, Amended 2026-10-27: equal fingers): `count` (≥ 5, odd or even)
  *  segments over `length` (`H`), every one exactly `width` except at most ONE, the odd finger, `odd` wide; `odd === width`

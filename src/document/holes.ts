@@ -2,6 +2,7 @@ import type { Board, CutFrom, Dimension, HoleRow, Region } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER, MAX_MAGNITUDE } from './geometry';
 import { acrossOf, bitVector, isTilted } from './holeTilt';
+import { dot } from './vec';
 
 export { acrossOf };
 
@@ -250,7 +251,6 @@ export const HOLE_EPS = 1e-9;
 export const PRISM_EPS = 1e-7;
 
 const idx = (d: Dimension) => DIMENSION_ORDER.indexOf(d);
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** The axis index and the two in-plane indices, in DIMENSION_ORDER. */
 function frameOf(h: Pick<Hole, 'axis'>): { a: number; u: number; v: number } {

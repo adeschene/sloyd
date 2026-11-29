@@ -8,6 +8,8 @@ import { boreAlongAxis, boreEnds, partAxis } from './legSockets';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 import { camRowIds } from './camBolt';
+import { dot, sub } from './vec';
+import { EPS } from './tolerance';
 
 /**
  * The tenon JOINT (round tenons spec §5, invs 38, 39): which round tenons sit in which bores, structurally, in the WORLD
@@ -33,9 +35,6 @@ export interface TenonJoint {
   row: string;
 }
 
-const EPS = 1e-9;
-const dot = (p: readonly number[], q: readonly number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
-const sub = (p: readonly number[], q: readonly number[]): V3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
 const neg = (p: readonly number[]): V3 => [0 - p[0]!, 0 - p[1]!, 0 - p[2]!];
 
 /** The world point on `b`'s axis (the section's centre) at local length `l`. */

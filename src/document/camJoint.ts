@@ -26,6 +26,7 @@ import {
   CAM_JOINT_THIN, CAM_JOINT_TWO_FITS, CAM_JOINT_TWO_LOCKS,
   camFaceWord, camJointFaulted, camJointLinkNote, camJointMovedNote, type CamEndFeature,
 } from './camJointText';
+import { EPS } from './tolerance';
 
 /**
  * The cam-and-bolt joint (fu 568 chunk 2; cam-and-bolt joint spec §3): the ONE two-part cam-and-bolt planner. Two selected
@@ -186,7 +187,6 @@ export interface CamJointPlan {
   notes: string[];
 }
 
-const EPS = 1e-9;
 const point = (v: readonly number[]) => ({ length: v[0]!, width: v[1]!, thickness: v[2]! });
 const same = (p: readonly number[], q: readonly number[]) => [0, 1, 2].every((i) => Math.abs(p[i]! - q[i]!) <= EPS);
 

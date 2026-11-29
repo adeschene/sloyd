@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument } from '../document/tree';
-import { keyCorners } from '../document/keyedMiters';
+import { KEY_COUNT_MAX, keyCorners } from '../document/keyedMiters';
 import { miterKeysOf } from '../document/miterKeys';
 import {
   KEY_BUTTON, KEY_COUNT, KEY_FIELD_COUNT, KEY_FIELD_DEPTH, KEY_FIELD_KERF, KEY_FIELD_MATERIAL, KEY_HEADING, KEY_MATERIAL_SAME,
@@ -43,7 +43,7 @@ export function KeyMiters({ ids }: { ids: string[] }) {
   if (hidden) return null;
   const refusal = typeof corners === 'string' ? corners : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
-  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 8 ? Number(t) : null);
+  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= KEY_COUNT_MAX ? Number(t) : null);
   const showLen = (v: number) => formatLength(v, units);
   const run = () => {
     const r = keyMiters(ids, { count, kerf, depth, material });

@@ -6,6 +6,7 @@ import { checked } from './rectTenonText';
 import { ceilToTick, formatLength, type Units } from '../units/length';
 import { isBiscuitSlot } from './biscuitModel';
 import { BISCUIT_FAULT_PHRASE, biscuitSlotCutLine, biscuitSlotFaultSentence, biscuitSlotNote, biscuitSlotNoun } from './biscuitText';
+import { cap } from './textCase';
 
 /**
  * The words for splined miters (splined miters spec §4, §7): THE one home (invariant 19) of the slot's fault copy and, later,
@@ -111,7 +112,8 @@ export const SPLINE_SIZE_POSITIVE = 'Kerf, depth and stops need to be more than 
 
 /** `the miter at <Part>'s length <end> end` (lower-case; a sentence-initial use capitalises it with `cap`). */
 export const endMiter = (name: string, end: 'min' | 'max') => `the miter at ${name}'s length ${end} ${endWord('length')}`;
-export const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** Re-exported for the text modules that read it from here (`dowelText.ts`, `keyText.ts`). */
+export { cap };
 
 /** An end whose miter plane meets two other parts' (spec §7.1). */
 export const splineTwoParts = (name: string, end: 'min' | 'max') => `${cap(endMiter(name, end))} meets two parts — select only the pair to spline.`;

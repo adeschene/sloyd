@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument, worldParts } from '../document/tree';
-import { buttJoints, removableBiscuitCount, type ButtJoint } from '../document/biscuits';
+import { BUTT_COUNT_MAX, buttJoints, removableBiscuitCount, type ButtJoint } from '../document/biscuits';
 import { BISCUIT_SIZES } from '../document/biscuitModel';
 import { biscuitSlotsOf, faceSlotPlace } from '../document/biscuitSlots';
 import { biscuitSlotFaults } from '../document/biscuitSlotFaults';
@@ -47,7 +47,7 @@ export function BiscuitJoints({ ids }: { ids: string[] }) {
   if (hidden && bad) setBad(false);
   if (hidden && held === 0 && !error && !note) return null;
   const refusal = typeof joints === 'string' ? joints : null;
-  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 24 ? Number(t) : null);
+  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= BUTT_COUNT_MAX ? Number(t) : null);
   const run = () => {
     const r = biscuitButts(ids, { size, count, rows });
     setError(typeof r === 'string' ? r : null);

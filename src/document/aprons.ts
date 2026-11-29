@@ -35,6 +35,7 @@ import {
   apronLinkedOutsides,
   apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle,
 } from './apronText';
+import { dot } from './vec';
 
 /**
  * Aprons (fu 480; aprons spec §3): a plumb, on-edge apron between two upright legs, leaning or not, each end cut on its leg's
@@ -69,7 +70,6 @@ export interface ApronFrame {
   legOf: [0 | 1, 0 | 1];
 }
 
-const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 
 /** The world PRE-lean direction in which dimension `d`'s local coordinate grows (`axisFrame`, inv 44: a reversed axis runs
  *  along the world axis's negative). */

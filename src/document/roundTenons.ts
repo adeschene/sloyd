@@ -7,6 +7,7 @@ import { boardHoles, holeRegion, mm } from './holes';
 import { featureMeetsBox, shapedFeatures } from './featureRegions';
 import { mortiseRegion, mortisesOf } from './mortises';
 import type { Units } from '../units/length';
+import { EPS } from './tolerance';
 
 /**
  * Every field of `RoundTenon` that decides "same tenon": all but `id` (round tenons spec §3.1). A TABLE CHECKED AGAINST THE
@@ -94,7 +95,6 @@ export const tenonStep = (units: Units): number => (units.display === 'metric-mm
 
 // ---- The zone and the faults (round tenons spec §3.2, §3.3) ------------------------------------------------------
 
-const EPS = 1e-9;
 
 /** The end's own cut: moved to `angleCuts.ts` (a leaf, so `miterSlots.ts` reads it without an import cycle); re-exported. */
 export { endCutOf } from './angleCuts';

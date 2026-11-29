@@ -4,13 +4,13 @@ import { boardExtents } from './geometry';
 import { leanMap } from './lean';
 import { partBounds } from './worldBounds';
 import { formatLengthBare, type Units } from '../units/length';
+import { dot } from './vec';
 
 /** One dimension, in screen inches along its axis; `label` is THE string drawn and measured (invariant 19). */
 export interface DimLine { from: number; to: number; label: string }
 export interface DimAxis { name: string; overall: DimLine | null; chain: DimLine[] }
 export interface DimensionSet { horizontal: DimAxis; vertical: DimAxis }
 
-const dot = (p: readonly number[], v: readonly number[]) => p[0]! * v[0]! + p[1]! * v[1]! + p[2]! * v[2]!;
 
 /** A part's BOARD box (not its solids) along an axis direction: exact for ± a world axis. A leaning part's is its real
  *  bounds (`partBounds`, splayed legs spec §6.1 R2): its leaned bodies, never the pre-lean box. */

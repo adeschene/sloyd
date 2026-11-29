@@ -1,8 +1,8 @@
 import type { AnyLine } from './types';
 import type { P2, View } from './drawing';
 import { lineDir } from './snapPoints';
+import { dot } from './vec';
 
-const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 
 /**
  * Each construction line as a segment in `view`'s drawing plane, clipped to `bounds` (construction-lines-2 spec §6): the

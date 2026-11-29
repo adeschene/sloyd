@@ -16,12 +16,12 @@ import {
 } from '../document/rectTenonText';
 import { isMetric, type Units } from '../units/length';
 import { DimensionField } from './DimensionField';
+import { cap } from '../document/textCase';
 
 type End = RectTenon['end'];
 const ENDS: readonly End[] = ['min', 'max'];
 const DIMS: readonly Dimension[] = ['length', 'width', 'thickness'];
 const SIDES: readonly CutFrom[] = ['min', 'max'];
-const cap = (d: string) => d[0]!.toUpperCase() + d.slice(1);
 
 /** The tenon fields as the store takes them (`RectTenonInput`): sizes and two SIGNED offsets, positive toward the max face. */
 interface TenonDraft {

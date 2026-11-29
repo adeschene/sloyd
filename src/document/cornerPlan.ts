@@ -13,6 +13,7 @@ import { displayNames, instancesOn, parentPath, partAt, worldParts } from './tre
 import { storageKey, writeBackParts } from './treeEdit';
 import { notClear, slabOn, type ClearKind, type JointZone } from './jointClear';
 import { storableMortise, storableRow } from './holeRebase';
+import { EPS } from './tolerance';
 
 /**
  * The corner planner (box-joints spec §3, §6; dovetails spec §3.1, §6): the ONE home of corner finding, the exact run-out
@@ -25,7 +26,6 @@ import { storableMortise, storableRow } from './holeRebase';
  * kind's `CornerCopy` (shared wording in `cornerText.ts`).
  */
 
-const EPS = 1e-9;
 
 /** One part end in one corner: the world axis `k` it runs along into the corner, the world side its end faces, the
  *  other part's OUTSIDE face on `k` (`far`) and the other part's thickness (the joint's depth). */

@@ -5,6 +5,7 @@ import { partsBounds } from './worldBounds';
 import { itemKey, storageKey, translateItems, writeBackParts } from './treeEdit';
 import { stretchPart } from './stretchPart';
 import { STRETCH_LINE_INSIDE, STRETCH_SIZE_POSITIVE, copiesDiffer, inRemovedBand, linkDiffers } from './stretchText';
+import { EPS } from './tolerance';
 
 /**
  * A stretch's full result (parametric-resize spec §4): the after-document, and the node paths it grows, moves whole and
@@ -27,7 +28,6 @@ export interface StretchPlan {
   stays: string[];
 }
 
-const EPS = 1e-9;
 
 /**
  * Deep equality over plain values for the copies post-condition (parametric-resize spec §6): numbers within `eps`,
