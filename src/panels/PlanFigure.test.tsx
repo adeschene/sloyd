@@ -78,7 +78,8 @@ describe('figure width on the page (fu 254)', () => {
     ];
     const { container } = render(<PlanTrio parts={parts} units={IMPERIAL} label="Bookcase" />);
     const width = parseFloat((container.querySelector('svg') as SVGSVGElement).style.width);
-    expect(width).toBeCloseTo(((248 + (48 * 1002) / 84) / 1000) * 100, 6);
+    // CSS serialises a number to 6 significant figures (Chrome does; jsdom 31 too), so the width reads back rounded so.
+    expect(width).toBe(Number((((248 + (48 * 1002) / 84) / 1000) * 100).toPrecision(6)));
   });
   it('draws a full-width trio at 100%', () => {
     const { container } = render(<PlanTrio parts={[slab(0)]} units={IMPERIAL} label="Slab" />);

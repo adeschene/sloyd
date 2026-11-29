@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `d09648c9` (merge of `cleanup`), bundle `index-DoEl1evg.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (the cleanup round, fu 889, 2026-11-29; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-29):** the runtime dependency updates (fu 888, a round with a browser pass). Owed and ask-first items (copy reviews 887, 882, 879; 886 G9, 882 B-1, 879's new rules, 877 F1/F3, 872 (d)): `docs/follow-ups.md`, "Open, per round (index)".
+- **NEXT (2026-11-29):** CLAUDE.md is past ~60 KB (fu 889); the Plans session (fu 654). Owed and ask-first items (copy reviews 887, 882, 879; 886 G9, 882 B-1, 879's new rules, 877 F1/F3, 872 (d)): `docs/follow-ups.md`, "Open, per round (index)".
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -558,7 +558,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–889). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–890). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

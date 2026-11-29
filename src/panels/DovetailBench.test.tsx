@@ -69,7 +69,8 @@ describe('DovetailBench (spec §5.2)', () => {
     for (const f of figs) {
       const share = parseFloat(f.style.width) / 100;
       const w = Number(f.querySelector('svg')!.getAttribute('viewBox')!.split(' ')[2]);
-      expect((share * VIEW_W) / w).toBeCloseTo(1, 12);
+      // The share reads back through CSS, which keeps 6 significant figures (Chrome does; jsdom 31 too): equal to that.
+      expect((share * VIEW_W) / w).toBeCloseTo(1, 5);
       // The label size's one home is the <svg> attribute (inv 19).
       expect(f.querySelector('svg')!.getAttribute('font-size')).toBe(String(LABEL_SIZE));
       total += share;
