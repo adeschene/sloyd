@@ -11484,3 +11484,39 @@ rethrows a body-read failure unwrapped; `client.js` retries only on a failed res
   (D18). `/assets/` sends `Cache-Control` twice (`expires` plus `add_header`), harmless, pre-existing.
 **Status:** built on `deps-r17`, not merged. Suite 16150 + 2 todo across 495 files, all passed; `npm run build` passes; the pinned image builds and serves every header.
 **Status:** MERGED `15830b3d` and DEPLOYED 2026-11-29 (`index-h3ylsp8q.js`, CSS unchanged). Verified (curl only): `200` on `/`, a deep route and a `node.browser` chunk at the edge, `/` and the deep route in-network; `index-h3ylsp8q.js` (CSS unchanged) at both, sha256 matching `dist/` (f7fa596e9d72f022…); the old JS 404s in-network; nginx 1.31.10 in the container; CSP and the security headers on the bundle at the edge. Open: the runtime updates `npm outdated` lists (their own round, with a browser pass; D18).
+
+**889. The cleanup round (code review 2026-11-22 §5's last row; branch `cleanup`, no schema change).**
+Re-inventoried 2026-11-29 before any edit, since R1–R17 moved code after the review's lists were made. knip through `npx`
+was refused by the session's permission check (it downloads and runs a package), so the inventory is a script over every
+`export`/`import` under `src/` (relative specifiers resolved, named and `export *` re-exports followed; tests are the
+`*.test.ts(x)` files and the test-only modules): 2,859 exported names; 2 referenced nowhere; 32 only by tests; 185 only in
+their own file; 329 in their own file and tests; of `document.ts`' 508 barrel re-exports, 233 have no production importer
+(the review counted 118 by another rule: re-check before trimming).
+- **(a) Safe, DONE in commit 1:** `KEY_PLACEHOLDER` (equal to `SPLINE_PLACEHOLDER`, which the Key panel's shared field
+  shows: no copy bug); `--walnut-600`; the tracked `sloyd-live.png`; `tmp/` added to `.dockerignore`.
+- **(b) Code that disagrees with a rule:**
+  - `BAND_FIELDS` (inv 40's table, read by nothing; `sameBands` was a hand-written list): FIXED in commit 1, `bandValues`
+    is derived from the table, its string unchanged (`across:from:type`), pinned and mutation-checked (key order).
+  - `boardEdges`, `holeDrawingSegments`, `weightOf`: invs 16, 47 and 63 name them as the production path; production
+    reads `partGeometry(b).edges` (the same `edgesOf` on the same geometry board, cached), `holeDrawingTagged` (the same
+    lines with row ids) and `selectionWeight`/`summarise`. Behaviour agrees; the TEXT is wrong. OPEN: correct the rule text
+    in `docs/invariants.md` and `CLAUDE.md` (no PROHIBITION is touched), or route production through the named functions.
+  - The `apron*` aliases (`APRON_CONTAINERS`, `apronTurnedLeg`) are the stretcher refusals under the apron's name, read by
+    the apron tests (AP13 kept by R15): KEPT. The storage seam's `capabilities`, `listRecent`, `RecentEntry`,
+    `StorageCapabilities` are the `StorageAdapter` interface a second (desktop) implementation would fill: KEPT.
+- **(c) Exports only tests call (32, from the script):** `App` (main.tsx imports the default), `faceSlotPlanes`,
+  `boardBodiesForTest`, `splitBodiesForTest`, `bodyVerts`, `curveSilhouettes`, `runoutSilhouettes`, `cutLabel`,
+  `dovetailZoneRefusal`, `mirrorInPlace`, `jointOverlapNotes`, `legTenonPlan`, `throughRelation`, `insideMortise`,
+  `judgedPath`, `profileWasteContains`, `localCapPieces`, `boardSnapPoints`, `cutSnapPoints`, `lineCrossings`,
+  `throughSplineSpan`, `sweptWasteStations`, `unjoin`, `PRICED_MODELS`, `layoutSingle`, `progressPatch`, `gizmoWorldSize`,
+  plus the (b) names. Each is a test seam over production code: deleting one deletes its coverage, so they go on the
+  guard test's allow-list unless a test can read the production function instead.
+- **DONE in commit 1 also:** `three-stdlib` added as an exact direct dependency at the version drei resolves (2.36.1),
+  so nothing changes and a drei upgrade cannot move it silently (Gizmo's TransformControls and the dimension lines read it).
+- **Still to do (§5's list):** trim the barrel; §4.4's stale comments (CLAUDE.md is past its ~60 KB: move detail out, not
+  rules); the vector helpers, `EPS`/`TOUCH` twins and `cap` into one leaf module each, one family at a time under a pin that
+  fails on `-0` (the inline literals stay); the planners' count limits exported to their panels; the two guard tests (layer
+  order, with `panels → generate/llm` written into the layer order; no new export without a production importer, today's
+  set as the allow-list).
+**Status:** commit 1 on `cleanup`, not merged.
+
