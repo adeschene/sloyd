@@ -671,7 +671,8 @@ export function buildCutList(doc: FlatDocument): CutList {
   doc.boards.forEach((_b, i) => {
     const k = keyOf[i]!;
     if (!seenPrinted.has(k)) seenPrinted.set(k, new Set());
-    seenPrinted.get(k)!.add(JSON.stringify(printed[i]));
+    // Id-free: cut ids are minted per joint, so two identical drawers differ in them yet read the same (inv 40 ignores ids).
+    seenPrinted.get(k)!.add(JSON.stringify(printed[i]?.map(({ cutIds: _ids, ...rest }) => rest) ?? null));
   });
   doc.boards.forEach((board, i) => {
     const vertical = seenWords.get(keyOf[i]!)!.size === 1;

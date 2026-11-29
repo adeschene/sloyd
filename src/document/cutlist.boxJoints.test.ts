@@ -46,6 +46,17 @@ describe('cut list: the corner reading (fu 869, PR-3)', () => {
     for (const l of boxLines(fronts[0]!)) expect(l).toContain(SPAN);
   });
 
+  it('two drawers jointed separately (distinct cut ids): ONE row of qty 2, every Box joint line the exact span string', () => {
+    const a = D();
+    const b = D();
+    const moved = flatDocument(b).boards.map((x): Board => ({ ...x, id: `${x.id}2`, name: `${x.name} 2`, position: [x.position[0] + 100, x.position[1], x.position[2]] }));
+    const rows = rowsOf({ ...a, boards: [...a.boards, ...moved] }).filter(hasId('f'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.qty).toBe(2);
+    const own = (end: string) => `Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length ${end} end, ${SPAN}; this part has a notch at the width max edge of the span.`;
+    expect(boxLines(rows[0]!)).toEqual([own('min'), own('max')]);
+  });
+
   it('decision 1 (a): a D front and an unpartnered twin share ONE row, which prints today\'s line', () => {
     const all = flatDocument(D()).boards;
     const f = all.find((b) => b.id === 'f')!;
@@ -54,10 +65,9 @@ describe('cut list: the corner reading (fu 869, PR-3)', () => {
     const rows = rowsOf(doc).filter((r) => hasId('f')(r));
     expect(rows).toHaveLength(1);
     expect(rows[0]!.qty).toBe(2);
-    const lines = boxLines(rows[0]!);
-    expect(lines.length).toBeGreaterThan(0);
-    for (const l of lines) { expect(l).toContain('8 fingers'); expect(l).not.toContain('plain wood beyond'); }
-    expect(notes(rows[0]!).every((t) => !t.includes('plain wood beyond'))).toBe(true);
+    const today = (end: string) => `Box joint — 8 fingers 3/4" wide (one odd finger 1/2" at the width max edge), 1/2" deep, at the length ${end} end; this part has a notch at the width min edge.`;
+    expect(boxLines(rows[0]!)).toEqual([today('min'), today('max')]);
+    expect(notes(rows[0]!).sort()).toEqual([today('min'), today('max')].sort());
   });
 });
 
