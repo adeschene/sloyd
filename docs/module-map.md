@@ -1269,7 +1269,7 @@ src/
 │                     folds `extra` into `materials`); get/setMaterialLibrary (`sloyd.materials.v1`, layout 1; an
 │                     unusable or newer value reads empty with `readFailed`, and the dialog never saves over it);
 │                     exportProject/exportImage share ONE anchor download helper
-├── llm/              types.ts (LlmClient, opaque LlmMessage, inv 37), anthropic.ts
+├── llm/              types.ts (LlmClient, opaque LlmMessage, inv 37; LlmUsage `elsewhere` for tokens a fallback billed on another model, R16), anthropic.ts (the ONE price table, `usageOf` over `usage.iterations`, `isOfferedModel`, App's one model gate)
 ├── generate/         prompt.ts (limitLines; SYSTEM_PROMPT teaches the wire `angles` item and the `profiles` array, AI-profiles, and the `arch`/`bow`/`corner` curves, AI-curves), concepts.ts (batch planning), estimate.ts (cost ranges: measured
 │                     chars/token, cached prefix, every repair round high; fu 236), refine.ts (refineMessage — names the project's band types
 │                     (`Edging types in this design`), KEEP_LINE names curves, edging and edge profiles, the design sent through toWireDesign —, detailFor), run.ts (runRepairLoop, evaluateDesign — THE design evaluation

@@ -3,7 +3,7 @@ import { FALLBACK_CONCEPTS, planConcepts } from './generate/concepts';
 import { runGeneration, spentOnFailure } from './generate/run';
 import type { RunProgress } from './generate/run';
 import type { Concept, GenerateSettings } from './generate/prompt';
-import { LlmError } from './llm/types';
+import { LlmError, isSettingsError } from './llm/types';
 import type { LlmClient } from './llm/types';
 import { storage } from './storage';
 
@@ -122,7 +122,7 @@ export function useGenerations(opts: { onCreated: (projectId: string) => void; o
           optsRef.current.onCreated(id);
           patch(key, { status: 'ready', projectId: id, projectName: name, issues: out.violations.length, costUsd });
         } catch (e) {
-          if (e instanceof LlmError && e.kind === 'auth') {
+          if (e instanceof LlmError && isSettingsError(e)) {
             // Every sibling would fail identically — stop them, and say why on each.
             authError = e.message;
             ctl.abort();
@@ -146,7 +146,7 @@ export function useGenerations(opts: { onCreated: (projectId: string) => void; o
         try {
           out = await planConcepts(client, settings, count, ctl.signal);
         } catch (e) {
-          if (e instanceof LlmError && e.kind === 'auth') {
+          if (e instanceof LlmError && isSettingsError(e)) {
             setPlan({ status: 'failed', costUsd: null, error: e.message });
             endAll({ status: 'failed', error: e.message });
             return;
@@ -156,9 +156,9 @@ export function useGenerations(opts: { onCreated: (projectId: string) => void; o
             endAll({ status: 'cancelled' });
             return;
           }
-          // Anything else: the fallback IS the retry (variety spec §4).
+          // Anything else: the fallback IS the retry (variety spec §4). A refusal can still have been billed (R16).
           concepts = FALLBACK_CONCEPTS.slice(0, count);
-          setPlan({ status: 'fallback', costUsd: null });
+          setPlan({ status: 'fallback', costUsd: e instanceof LlmError && e.usage ? costOf(e.usage) : null });
         }
         if (out) {
           concepts = out.concepts ?? FALLBACK_CONCEPTS.slice(0, count);

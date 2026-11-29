@@ -9,6 +9,8 @@ import type { PlanLine, RunRow } from '../useGenerations';
 
 interface Props {
   hasKey: boolean;
+  /** The setup button's words when there is no usable key and model (default: set up the key). */
+  setupLabel?: string;
   libraryAvailable: boolean;
   rows: RunRow[];
   live: number;
@@ -170,7 +172,7 @@ export function GenerateDialog(p: Props) {
           <button onClick={p.onClose}>Close</button>
           {p.hasKey
             ? <button className="btn-primary" disabled={!canGenerate} onClick={generate}>Generate</button>
-            : <button className="btn-primary" onClick={p.onOpenSettings}>Set up your API key</button>}
+            : <button className="btn-primary" onClick={p.onOpenSettings}>{p.setupLabel ?? 'Set up your API key'}</button>}
         </div>
       </div>
     </div>

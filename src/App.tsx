@@ -32,7 +32,7 @@ import type { RepairCheck } from './generate/joints/repair';
 import { RepairNotice } from './panels/RepairNotice';
 import { RefineDialog } from './panels/RefineDialog';
 import { findSites, siteLabel } from './generate/joints/sites';
-import { AnthropicClient, checkAnthropicKey } from './llm/anthropic';
+import { AnthropicClient, checkAnthropicKey, isOfferedModel } from './llm/anthropic';
 import type { LlmSettings } from './storage/types';
 import type { DuplicateFailure } from './panels/ProjectMenu';
 import { canBeginLength } from './units/length';
@@ -135,11 +135,15 @@ export default function App() {
   // left reading only the old flag.
   const modalOpen = cutListOpen || plansOpen || labelsOpen || dialog !== null;
   const [llmSettings, setLlmSettingsState] = useState<LlmSettings | null>(null);
+  // THE ONE gate on a stored model (G4, R16): one Settings no longer offers is never sent — no run starts and no estimate is
+  // shown until a model is chosen there. Settings itself still reads `llmSettings`, to say what was saved.
+  const llmReady = llmSettings && isOfferedModel(llmSettings.model) ? llmSettings : null;
+  const llmSetupLabel = llmSettings && !llmReady ? 'Choose a model in Settings' : undefined;
   // Over the NARROWED sites, so only the sites still sent to Claude are counted; null when every one is left butt.
   const joineryEstimate = useMemo(
-    () => (llmSettings && joineryFlat && !joineryRefusal
-      ? joineryEstimateUsd(new AnthropicClient(llmSettings.apiKey, llmSettings.model), doc, joineryFlat.sites) : null),
-    [llmSettings, joineryFlat, joineryRefusal, doc],
+    () => (llmReady && joineryFlat && !joineryRefusal
+      ? joineryEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, joineryFlat.sites) : null),
+    [llmReady, joineryFlat, joineryRefusal, doc],
   );
   // The browser-level lumber and price settings (lumber yield and cost spec §2): read once, replaced on a
   // successful save. Not document state — never on the undo stack, never exported with a project.
@@ -1219,15 +1223,16 @@ export default function App() {
       )}
       {dialog === 'generate' && (
         <GenerateDialog
-          hasKey={llmSettings !== null}
+          hasKey={llmReady !== null}
+          setupLabel={llmSetupLabel}
           libraryAvailable={libraryAvailable}
           rows={generations.rows}
           live={generations.live}
           plan={generations.plan}
           onGenerate={(s, n) => {
-            if (!llmSettings) return;
+            if (!llmReady) return;
             setBatchSize(n);
-            generations.start(new AnthropicClient(llmSettings.apiKey, llmSettings.model), s, n);
+            generations.start(new AnthropicClient(llmReady.apiKey, llmReady.model), s, n);
           }}
           onCancel={generations.cancel}
           // The ONE adopting path generation uses (spec §3.3): the existing
@@ -1242,19 +1247,20 @@ export default function App() {
       )}
       {dialog === 'joinery' && (
         <JoineryDialog
-          hasKey={llmSettings !== null}
+          hasKey={llmReady !== null}
+          setupLabel={llmSetupLabel}
           libraryAvailable={libraryAvailable}
           projectName={doc.name}
           sites={joinerySites}
-          model={llmSettings?.model ?? null}
+          model={llmReady?.model ?? null}
           refusal={joineryRefusal}
           estimate={joineryEstimate}
           run={joinery.run}
           repairNotice={repairNotice(joineryRepair, 'joinery')}
           live={joinery.live}
           onRun={() => {
-            if (!llmSettings) return;
-            joinery.start(new AnthropicClient(llmSettings.apiKey, llmSettings.model), useStore.getState().doc);
+            if (!llmReady) return;
+            joinery.start(new AnthropicClient(llmReady.apiKey, llmReady.model), useStore.getState().doc);
           }}
           onCancel={joinery.cancel}
           // The ONE adopting path (invariant 36): the existing openProject.
@@ -1265,20 +1271,21 @@ export default function App() {
       )}
       {dialog === 'refine' && refineInfo && (
         <RefineDialog
-          hasKey={llmSettings !== null}
+          hasKey={llmReady !== null}
+          setupLabel={llmSetupLabel}
           libraryAvailable={libraryAvailable}
           projectName={doc.name}
           refusal={refineInfo.refusal}
           repairNotice={repairNotice(refineInfo.repair, 'refine')}
           joined={refineInfo.joined}
           initialDetail={refineInfo.detail}
-          model={llmSettings?.model ?? null}
-          estimate={(s) => (llmSettings ? refineEstimateUsd(new AnthropicClient(llmSettings.apiKey, llmSettings.model), doc, s, refineInfo.base) : null)}
+          model={llmReady?.model ?? null}
+          estimate={(s) => (llmReady ? refineEstimateUsd(new AnthropicClient(llmReady.apiKey, llmReady.model), doc, s, refineInfo.base) : null)}
           run={refine.run}
           live={refine.live}
           onRun={(s) => {
-            if (!llmSettings) return;
-            refine.start(new AnthropicClient(llmSettings.apiKey, llmSettings.model), useStore.getState().doc, s);
+            if (!llmReady) return;
+            refine.start(new AnthropicClient(llmReady.apiKey, llmReady.model), useStore.getState().doc, s);
           }}
           onCancel={refine.cancel}
           // The ONE adopting path (invariant 36): the existing openProject.

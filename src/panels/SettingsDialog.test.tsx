@@ -32,6 +32,13 @@ describe('SettingsDialog', () => {
     unmount();
     render(<SettingsDialog checkKey={valid} settings={{ ...saved, model: 'gone' }} onSave={vi.fn()} onForget={vi.fn()} onClose={vi.fn()} />);
     expect((screen.getByLabelText('Model') as HTMLSelectElement).value).toBe('claude-opus-5-5');
+    // G4 (R16): and says the saved one is not used, rather than show the default as if it were saved.
+    expect(screen.getByRole('status')).toHaveTextContent('The model saved before (gone) is no longer offered. Nothing runs until you save a model here.');
+  });
+
+  it('says nothing about the model when the saved one is offered', () => {
+    render(<SettingsDialog checkKey={valid} settings={saved} onSave={vi.fn()} onForget={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.queryByText(/no longer offered/)).toBeNull();
   });
 
   it('will not save a blank key', async () => {

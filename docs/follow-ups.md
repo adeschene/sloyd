@@ -11410,3 +11410,37 @@ host's low-memory reaper; M2 139; M3 103); 217 killed outright.
   shipped; changing it changes model-facing text).
 **Status:** built on `tests-r15`, not merged. Suite 16122 + 2 todo across 494 files (`npm test`; one timing guard, curvesPerf's cove at 48 ms, flaked under load and passes on its own; App.test flaked once and passed on the re-run); `npm run build` passes.
 **Status:** MERGED `597b3e88` and DEPLOYED 2026-11-29 (`index-DuxjgB-F.js`, CSS unchanged). Verified (curl only): `200` on `/` and a deep route in-network and at the edge; `index-DuxjgB-F.js` (CSS unchanged) at both, sha256 matching `dist/` (bb2a804b94a8ed5c…); the old JS 404s in-network; CSP at the edge. Open: G9 (ask first); M1's unrun third and the full `related` confirmations (record-only).
+
+**887. The Claude client (code review 2026-11-22, R16; branch `client-r16`, no schema change).**
+Read against the live docs (platform.claude.com, read 2026-11-29: pricing, refusals and fallback, stop reasons) and the SDK's
+own source (`@anthropic-ai/sdk` 0.131.0: `BetaMessageStream`'s `message_delta` keeps `usage.iterations`; `core/streaming.js`
+rethrows a body-read failure unwrapped; `client.js` retries only on a failed response or connection, before any body).
+- **FIXED, a defect (pricing page):** Sonnet 5.5's cache reads are $0.10 per million (0.05x input, like Opus 5.5), not $0.20.
+- **FIXED (G8):** with `fallbacks: 'default'`, the top-level usage is only the attempt that answered. `usageOf` reads
+  `usage.iterations` instead, every attempt on its own `model` (null: the requested one); tokens on another model are
+  `LlmUsage.elsewhere` and priced at THAT model's rates. Opus 5, Opus 4.8 and Sonnet 5 (the default routes' targets) are
+  priced, never offered. Every iteration is counted, billed category or not (D15).
+- **FIXED (G8):** a refusal reads its usage before it throws; `LlmError.usage` joins the loop's spend on every path (kept
+  attempt, failure report, the planner's fallback). Refine's own spend now rides on a joinery error that surfaces
+  (pre-existing: only joinery's was reported).
+- **FIXED (G8):** `model_context_window_exceeded` is truncated; any stop but `end_turn` is never parsed as an answer
+  (no tools, no stop sequences are sent). A connection dropped mid-reply (the browser's TypeError from the body read) is
+  `network`, not `other` with the browser's text.
+- **FIXED (G4, D14):** a 404 / `not_found_error` is a new kind, `model`, a settings error like `auth`: nothing falls back on
+  it (Add joinery no longer quietly uses built-in rules), Generate stops its siblings. A stored model Settings no longer
+  offers is never sent: `isOfferedModel`, ONE gate in App (`llmReady`); the dialogs' button reads `Choose a model in
+  Settings`, no estimate shows, and Settings says the saved id is not used.
+- **CHANGED (D16):** `MAX_TOKENS` 32,000 to 64,000 (Refine at its cap can pass 32,000 output tokens; streaming, so unused
+  ceiling costs nothing).
+- **Checked, no change:** model ids (Opus 5.5, Sonnet 5.5 current), Opus 5.5's prices, `thinking: adaptive`, effort inside
+  `output_config` (`medium` is Opus 5.5's default, set explicitly for Sonnet 5.5's `high`), the fallback beta header and the
+  `'default'` form, the cached prefix (~3,700 tokens, over the 5.5 models' 512 minimum), the SDK's `maxRetries: 2` (retries
+  happen before a body and are not billed twice; kept, D17), `anthropic-version` 2023-06-01 (the SDK's; the upgrade is R17).
+- **Record-only:** the docs' table says to drop thinking blocks before a `fallback` block when echoing a turn, and also that
+  a verbatim echo with the block in place is validated; inv 37 echoes verbatim and stays. The `elsewhere` dearest-rate
+  fallback is reachable only if Anthropic routes to a model the table lacks.
+- **Ask first:** retuning effort (paid runs); the copy review of the four new sentences (`The Claude API does not offer
+  the model chosen in Settings — choose another.`, `The connection to the Claude API dropped mid-reply — try again.`,
+  Settings' `The model saved before (…) is no longer offered. Nothing runs until you save a model here.`, the button
+  `Choose a model in Settings`).
+**Status:** built on `client-r16`, not merged. Suite 16147 + 2 todo across 495 files; `npm run build` passes. One timing guard (curvesPerf) failed at load ~25 (host ffmpeg jobs) and fails worse on `master` at the same load: load, not R16. Every fix mutation-checked (24 mutants, all killed).

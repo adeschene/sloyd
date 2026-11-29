@@ -99,6 +99,10 @@ export function SettingsDialog({ settings, onSave, onForget, onClose, checkKey, 
             {CLAUDE_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
         </div>
+        {settings && !known && (
+          // G4 (R16): the saved id is never sent; say so rather than show the default as if it were saved.
+          <p className="modal-note" role="status">{`The model saved before (${settings.model}) is no longer offered. Nothing runs until you save a model here.`}</p>
+        )}
         <p className="modal-note">Stored in this browser only. Anyone with access to this browser profile can read it.</p>
         {error && <p className="field-error" role="status">{error}</p>}
         {note && <p className="modal-note" role="status">{note}</p>}
