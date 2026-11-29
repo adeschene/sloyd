@@ -1,87 +1,145 @@
 import { describe, expect, it } from 'vitest';
 import { createDocument, flatDocument } from './document';
 import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
+import { fingerSets, notchCuts, peeledSetAt } from './boxJoints';
 import type { Board, Definition, Instance, SloydDocument } from './types';
 import { planFingerSets, printedFingerSets } from './fingerCornerKeys';
 
 /** Uneven-corners spec, Amended 2026-11-29, PR-4: the printed-set lookup, a stored part's end printing the paired set only when
  *  every world copy of it is paired there to the same reading. */
 
-const close = (a: number, b: number) => Math.abs(a - b) <= 1e-9;
 const D = () => unevenBoxDrawer({ below: 0, above: 0.5 });
 const inst = (id: string, def: string, x: number, mirrored = false): Instance => ({
   id, name: id, definition: def, position: [x, 0, 0], rotation: 0, ...(mirrored ? { mirrored: true as const } : {}),
 });
 const docWith = (over: Partial<SloydDocument>): SloydDocument => ({ ...createDocument('Placed'), ...over });
-/** The front's end that pairs in drawer D (its world dim and end), from the flat boards. */
-const frontEnds = (boards: readonly Board[]) => printedFingerSets(boards)[boards.findIndex((b) => b.id.endsWith('f'))]!.filter((s) => s.span);
 
-describe('planFingerSets (fu 869, PR-4)', () => {
-  it('drawer D: the front prints the paired set, 7 fingers over its span', () => {
+const sorted = (ids: readonly string[]) => [...ids].sort();
+const frontOf = (boards: readonly Board[], suffix = 'f') => boards.filter((b) => b.id === suffix || b.id.endsWith(`/${suffix}`));
+
+/** Every entry of `b`'s own `fingerSets` is answered in `b`'s own frame: same dim, end and cut ids, and the span `b` itself reads. */
+function expectOwnFrame(get: ReturnType<typeof planFingerSets>, b: Board) {
+  const own = fingerSets(b);
+  expect(own).toHaveLength(2);
+  for (const asked of own) {
+    const got = get(b, asked)!;
+    expect(got).toBeDefined();
+    expect([got.dim, got.end]).toEqual([asked.dim, asked.end]);
+    expect(sorted(got.cutIds)).toEqual(sorted(asked.cutIds));
+    expect(got).toEqual(peeledSetAt(b, asked.dim, asked.end));
+    expect(got.layout.count).toBe(7);
+    expect(got.span).toEqual(peeledSetAt(b, asked.dim, asked.end)!.span);
+  }
+}
+
+describe('planFingerSets (fu 869, PR-4, R8)', () => {
+  it('drawer D: the front prints the peeled set (7 over its span), the sides print their own reading (undefined)', () => {
     const doc = D();
-    const f = flatDocument(doc).boards.find((b) => b.id === 'f')!;
-    const peeled = printedFingerSets(flatDocument(doc).boards)[flatDocument(doc).boards.indexOf(f)]!.filter((s) => s.span);
-    expect(peeled).toHaveLength(2);
-    const s = planFingerSets(doc, null)('f', peeled[0]!.dim, peeled[0]!.end)!;
-    expect(s.layout.count).toBe(7);
-    expect(s.span).toBeDefined();
+    const boards = flatDocument(doc).boards;
+    const get = planFingerSets(doc, null);
+    expectOwnFrame(get, boards.find((b) => b.id === 'f')!);
+    for (const id of ['l', 'r', 'b']) for (const s of fingerSets(boards.find((b) => b.id === id)!)) {
+      expect(get(boards.find((b) => b.id === id)!, s)).toBeUndefined();
+    }
   });
 
-  it('an even drawer: paired everywhere to its own reading, so nothing differs from fingerSets', () => {
+  it('an even drawer: nothing is peeled, so the lookup is undefined everywhere', () => {
     const doc = unevenBoxDrawer({ below: 0, above: 0 });
     const boards = flatDocument(doc).boards;
+    const get = planFingerSets(doc, null);
+    for (const b of boards) for (const s of fingerSets(b)) expect(get(b, s)).toBeUndefined();
     expect(printedFingerSets(boards).every((x) => x === null)).toBe(true);
   });
 
-  it('Review Focus 1: drawer D placed twice, one mirrored: the front prints the paired set at both copies', () => {
-    const def: Definition = { id: 'd', boards: flatDocument(D()).boards, instances: [], hardware: [] };
-    const doc = docWith({ definitions: [def], instances: [inst('i1', 'd', 0), inst('i2', 'd', 60, true)] });
+  const def = (): Definition => ({ id: 'd', boards: flatDocument(D()).boards, instances: [], hardware: [] });
+
+  it('Review Focus 1: drawer D placed twice, one mirrored: each piece-trio front copy is answered in its own frame', () => {
+    const d = def();
+    const doc = docWith({ definitions: [d], instances: [inst('i1', 'd', 0), inst('i2', 'd', 60, true)] });
     const boards = flatDocument(doc).boards;
-    // Both copies' fronts print peeled sets, compared part-locally.
-    const ends = boards.map((_, k) => printedFingerSets(boards)[k]).filter((x, k) => x && boards[k]!.id.endsWith('f'));
-    expect(ends).toHaveLength(2);
-    const container = { ...def, id: 'd' };
-    const got = planFingerSets(doc, container);
-    const sets = ends[0]!.filter((s) => s.span);
-    expect(sets.length).toBeGreaterThan(0);
-    // The stored part's lookup at each end the unmirrored copy prints peeled, and at the other's.
-    const hits = (['length', 'width'] as const).flatMap((dim) => (['min', 'max'] as const).map((end) => got('f', dim, end))).filter(Boolean);
-    expect(hits).toHaveLength(2); // both ends: the mirrored copy reads them at the opposite world ends, and still agrees
-    expect(hits.every((h) => h!.layout.count === 7 && close(h!.layout.length, 5.25))).toBe(true);
+    const fronts = frontOf(boards);
+    expect(fronts).toHaveLength(2);
+    // The mirror swaps the world ends the same cuts sit at (the reason the answer is re-read on the asking board).
+    expect(sorted(fingerSets(fronts[0]!)[0]!.cutIds)).toEqual(sorted(fingerSets(fronts[1]!)[1]!.cutIds));
+    const get = planFingerSets(doc, null);
+    for (const f of fronts) expectOwnFrame(get, f);
   });
 
-  /** The front stored once in a definition, placed twice; the sides and back are root parts at the first copy only. */
-  function frontTwice(withSecondSides: boolean): { doc: SloydDocument; get: ReturnType<typeof planFingerSets> } {
+  it('a single mirrored copy answers in its own frame too', () => {
+    const doc = docWith({ definitions: [def()], instances: [inst('i1', 'd', 0, true)] });
+    const f = frontOf(flatDocument(doc).boards)[0]!;
+    expectOwnFrame(planFingerSets(doc, null), f);
+  });
+
+  it('an assembly trio whose FIRST flat copy is mirrored: the stored front is answered in the stored frame', () => {
+    const d = def();
+    const doc = docWith({ definitions: [d], instances: [inst('i1', 'd', 0, true), inst('i2', 'd', 60)] });
+    const stored = d.boards.find((b) => b.id === 'f') as Board;
+    expectOwnFrame(planFingerSets(doc, { ...d, id: 'd' }), stored);
+  });
+
+  /** The front stored once in a definition and placed twice. Copy 1 sits at drawer D's sides (peeled); copy 2's sides are `second`:
+   *  none (unpaired), or sides rewritten for the front's own 8-finger pass-1 reading, so copy 2 pairs to a DIFFERENT reading. */
+  function frontTwice(second: 'none' | 'peeled' | 'pass1'): { doc: SloydDocument; get: ReturnType<typeof planFingerSets>; front: Board } {
     const all = flatDocument(D()).boards;
     const front = all.find((b) => b.id === 'f')!;
     const others = all.filter((b) => b.id !== 'f');
-    const def: Definition = { id: 'fd', boards: [front], instances: [], hardware: [] };
-    const second = withSecondSides ? others.map((b) => ({ ...b, id: `${b.id}2`, position: [b.position[0] + 100, b.position[1], b.position[2]] as [number, number, number] })) : [];
-    const doc = docWith({ boards: [...others, ...second], definitions: [def], instances: [inst('i1', 'fd', 0), inst('i2', 'fd', 100)] });
-    return { doc, get: planFingerSets(doc, { ...def, id: 'fd' }) };
+    const shift = (b: Board, over: Partial<Board> = {}): Board => ({
+      ...b, ...over, id: `${b.id}2`, position: [b.position[0] + 100, b.position[1], b.position[2]],
+    });
+    let extra: Board[] = [];
+    if (second === 'peeled') extra = others.map((b) => shift(b));
+    if (second === 'pass1') {
+      // Drawer-height-5 3/4" sides, re-notched in the phase the Front's own 8 × reading (odd end max) complements.
+      const even = flatDocument(unevenBoxDrawer({ h: 5.75, below: 0, above: 0 })).boards.filter((b) => b.id !== 'f');
+      extra = even.map((b) => {
+        let cuts = b.cuts;
+        for (const set of fingerSets(b)) {
+          const ids = Array.from({ length: set.layout.count }, (_, k) => `${b.id}-${set.end}-${k}`);
+          cuts = [...cuts.filter((c) => !set.cutIds.includes(c.id)),
+            ...notchCuts(set.layout, true, 'max', set.dim, set.end, set.dim === 'length' ? 'width' : 'length', set.depth, ids)];
+        }
+        return shift(b, { cuts });
+      });
+    }
+    const d: Definition = { id: 'fd', boards: [front], instances: [], hardware: [] };
+    const doc = docWith({ boards: [...others, ...extra], definitions: [d], instances: [inst('i1', 'fd', 0), inst('i2', 'fd', 100)] });
+    return { doc, get: planFingerSets(doc, { ...d, id: 'fd' }), front };
   }
-  const anyEnd = (get: ReturnType<typeof planFingerSets>) => (['length', 'width'] as const)
-    .flatMap((dim) => (['min', 'max'] as const).map((end) => get('f', dim, end))).filter(Boolean);
+  const answers = (x: ReturnType<typeof frontTwice>) => fingerSets(x.front).map((s) => x.get(x.front, s));
 
-  it('control: the same front placed twice, each with its sides: the front prints the paired set', () => {
-    const { get } = frontTwice(true);
-    const hits = anyEnd(get);
-    expect(hits.length).toBeGreaterThan(0);
-    expect(hits.every((h) => h!.layout.count === 7)).toBe(true);
+  it('control: the same front placed twice, each with its sides: both copies peeled, the front prints the paired set', () => {
+    const x = frontTwice('peeled');
+    expect(answers(x).every((a) => a?.layout.count === 7)).toBe(true);
   });
 
   it('the copy rule: the second copy has no sides, so it is unpaired and the lookup is undefined', () => {
-    const { get } = frontTwice(false);
-    expect(anyEnd(get)).toEqual([]);
+    expect(answers(frontTwice('none')).every((a) => a === undefined)).toBe(true);
   });
 
-  it('printedFingerSets on drawer D: the front has the peeled 7, the sides null (their pass 1 already prints)', () => {
+  it('two copies paired to DIFFERENT readings (one peeled, one pass 1): undefined', () => {
+    const x = frontTwice('pass1');
+    // The fixture really pairs copy 2 at pass 1 (not peeled), so the disagreement is the one under test.
+    const boards = flatDocument(x.doc).boards;
+    expect(printedFingerSets(boards)[boards.findIndex((b) => b.id === 'i1/f')]).not.toBeNull();
+    expect(printedFingerSets(boards)[boards.findIndex((b) => b.id === 'i2/f')]).toBeNull();
+    expect(answers(x).every((a) => a === undefined)).toBe(true);
+  });
+
+  it('printedFingerSets on drawer D: the front has the peeled 7 at both ends, the sides null; a mirrored copy keeps its own frame', () => {
     const boards = flatDocument(D()).boards;
     const out = printedFingerSets(boards);
     const f = out[boards.findIndex((b) => b.id === 'f')]!;
     expect(f.filter((s) => s.layout.count === 7 && s.span)).toHaveLength(2);
     expect(out[boards.findIndex((b) => b.id === 'l')]).toBeNull();
     expect(out[boards.findIndex((b) => b.id === 'r')]).toBeNull();
-    expect(frontEnds(boards)).toHaveLength(2);
+    const doc = docWith({ definitions: [{ id: 'd', boards, instances: [], hardware: [] }], instances: [inst('i1', 'd', 0), inst('i2', 'd', 60, true)] });
+    const world = flatDocument(doc).boards;
+    const printed = printedFingerSets(world);
+    world.forEach((b, k) => {
+      if (!b.id.endsWith('/f')) return;
+      expect(printed[k]!.map((s) => [s.dim, s.end])).toEqual(fingerSets(b).map((s) => [s.dim, s.end]));
+      printed[k]!.forEach((s, i) => expect(sorted(s.cutIds)).toEqual(sorted(fingerSets(b)[i]!.cutIds)));
+    });
   });
 });

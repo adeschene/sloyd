@@ -219,9 +219,9 @@ function peeled(dim: Dimension, end: CutFrom, { segs, depth, cutIds }: { segs: [
 /**
  * A part's SECOND reading of its own cuts at one end (uneven-corners spec, Amended 2026-11-29, PR-1): pass 2's peel even
  * where pass 1 reads. Every number comes from the part's own notches; nothing is stored. Null when nothing is peeled or the
- * rest is no set. Module-private: `fingerCorners` is its one reader (the partner chooses between the two readings).
+ * rest is no set. `fingerCorners` chooses between the two readings by the partner; `planFingerSets` re-reads it on the asking board.
  */
-function peeledSetAt(board: Board, dim: Dimension, end: CutFrom): FingerSet | null {
+export function peeledSetAt(board: Board, dim: Dimension, end: CutFrom): FingerSet | null {
   const at = segmentsAt(board, dim, end);
   return at && peeled(dim, end, at);
 }
