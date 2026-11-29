@@ -2011,6 +2011,17 @@ describe('Generate', () => {
     expect(viewportProps.current?.shortcutsSuspended).toBe(false);
   });
 
+  // G4 (R16): a saved model Settings no longer offers is never sent. MUTATE: gate on `llmSettings` instead of `llmReady` — red.
+  it('a saved model that is no longer offered starts no run: the dialog asks for a model instead', async () => {
+    llmSettings = { provider: 'anthropic', apiKey: 'k', model: 'claude-opus-4-1' };
+    await mountWithOneBoard();
+    const user = userEvent.setup();
+    await claudeItem(user, 'Generate…');
+    expect(screen.queryByRole('button', { name: 'Generate' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Choose a model in Settings' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Set up your API key' })).toBeNull();
+  });
+
   it('a finished generation lands in the library without switching or touching the document', async () => {
     llmSettings = { provider: 'anthropic', apiKey: 'k', model: 'claude-opus-5-5' };
     await mountWithOneBoard();

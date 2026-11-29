@@ -12,7 +12,7 @@ import { bandDesignFaults } from '../document/bandDesignFaults';
 import { profileDesignFaults } from '../document/profileDesignFaults';
 import { curveDesignFaults } from '../document/curveDesignFaults';
 import type { Violation } from '../document/designCheck';
-import { LlmError, ZERO_USAGE, addUsage } from '../llm/types';
+import { LlmError, ZERO_USAGE, addUsage, isSettingsError, spentAny } from '../llm/types';
 import type { LlmClient, LlmMessage, LlmResult, LlmUsage } from '../llm/types';
 import { JOINERY_PROMPT, JOINT_SCHEMA, defaultChoice, jointsRepairMessage, jointsUnusableMessage, parseChoices, siteMessage, validChoice } from './joints/choose';
 import { applyJoints } from './joints/recipes';
@@ -81,7 +81,7 @@ export const spentBefore = (e: unknown): LlmUsage => (typeof e === 'object' && e
  * loop rethrew; null when nothing was spent (the first call failed). */
 export function spentOnFailure(e: unknown): LlmUsage | null {
   const u = e instanceof RunFailed ? e.usage : spentBefore(e);
-  return u.inputTokens + u.outputTokens + u.cacheReadTokens + u.cacheWriteTokens > 0 ? u : null;
+  return spentAny(u) ? u : null;
 }
 
 export interface LoopAdapter<T extends { doc: SloydDocument; violations: Violation[] }> {
@@ -130,7 +130,9 @@ export async function runRepairLoop<T extends { doc: SloydDocument; violations: 
     try {
       res = await client.complete({ system: adapter.system, messages: [...messages], schema: adapter.schema }, signal);
     } catch (e) {
-      if (opts.keepBestOnError && best && e instanceof LlmError && e.kind !== 'auth' && e.kind !== 'cancelled') break;
+      // A failed call can still have been billed (a refusal, R16): it joins the spend either way.
+      if (e instanceof LlmError && e.usage) usage = addUsage(usage, e.usage);
+      if (opts.keepBestOnError && best && e instanceof LlmError && !isSettingsError(e) && e.kind !== 'cancelled') break;
       if (typeof e === 'object' && e !== null) spent.set(e, usage);
       throw e;
     }
@@ -381,6 +383,9 @@ export async function runRefine(
     } catch (e) {
       // The feature trials are the one unguarded step before joinery's call (fu 244; App guards the same call). A model
       // failure or a cancel is not that: it surfaces as before. Anything else returns the refined design unjoined.
+      // The refine loop's own spend rides on the error too, not only joinery's (R16). (runJoinery turns its own
+      // RunFailed into a fallback, so only an LlmError reaches here from the model.)
+      if (e instanceof LlmError) spent.set(e, addUsage(usage, spentBefore(e)));
       if (e instanceof RunFailed || e instanceof LlmError) throw e;
       console.error('Sloyd: checking features against joints threw', e);
       jo = { refused: FEATURE_CHECK_FAILED };
@@ -540,7 +545,7 @@ export async function runJoinery(
     }, signal, onProgress, { keepBestOnError: true });
   } catch (e) {
     // Only the model call failing falls back. Anything else is OUR bug and must surface.
-    const modelFailed = e instanceof RunFailed || (e instanceof LlmError && e.kind !== 'auth' && e.kind !== 'cancelled');
+    const modelFailed = e instanceof RunFailed || (e instanceof LlmError && !isSettingsError(e) && e.kind !== 'cancelled');
     if (!modelFailed) throw e;
     const reason = e instanceof RunFailed ? 'no usable answer' : (e as Error).message;
     return { ...build(merge(open.map((s) => defaultChoice(s, flat, sites))), []), usage: e instanceof RunFailed ? e.usage : spentBefore(e), fallback: reason };

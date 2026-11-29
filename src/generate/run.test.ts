@@ -6,7 +6,7 @@ import { profileDesignFaults } from '../document/profileDesignFaults';
 import { archCurve, curveFaults } from '../document/curves';
 import { worldParts } from '../document/tree';
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_REPAIRS, RunFailed, problemKey, refineEstimateUsd, runGeneration, runJoinery, runRefine, runRepairLoop } from './run';
+import { MAX_REPAIRS, RunFailed, problemKey, refineEstimateUsd, runGeneration, runJoinery, runRefine, runRepairLoop, spentOnFailure } from './run';
 import type { RefineProgress } from './run';
 import { SYSTEM_PROMPT } from './prompt';
 import type { GenerateSettings } from './prompt';
@@ -274,7 +274,7 @@ describe('runRepairLoop keepBestOnError', () => {
     expect(out.usage.inputTokens).toBe(10);
   });
 
-  it.each(['cancelled', 'auth'] as const)('still rejects on %s', async (kind) => {
+  it.each(['cancelled', 'auth', 'model'] as const)('still rejects on %s', async (kind) => {
     const { client } = fakeClient([ONE_ISSUE, new LlmError(kind, 'x')]);
     await expect(runRepairLoop(client, adapter, new AbortController().signal, () => {}, { keepBestOnError: true }))
       .rejects.toMatchObject({ kind });
@@ -282,6 +282,31 @@ describe('runRepairLoop keepBestOnError', () => {
 
   it('throws without the option', async () => {
     await expect(go()).rejects.toMatchObject({ kind: 'overloaded' });
+  });
+
+  // R16 (G8): a refusal can be billed, and it says what; that joins the run's spend whichever way the loop ends.
+  const billed = { inputTokens: 7, outputTokens: 3, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  it('a billed refusal after a usable attempt joins the kept attempt\'s usage', async () => {
+    const { client } = fakeClient([ONE_ISSUE, new LlmError('refused', 'no', billed)]);
+    const out = await runRepairLoop(client, adapter, new AbortController().signal, () => {}, { keepBestOnError: true });
+    expect(out.usage).toMatchObject({ inputTokens: 17, outputTokens: 8 });
+  });
+  it('a billed refusal that ends the run is in what the failure reports as spent', async () => {
+    const { client } = fakeClient([ONE_ISSUE, new LlmError('refused', 'no', billed)]);
+    const err = await runRepairLoop(client, adapter, new AbortController().signal, () => {}).catch((e) => e);
+    expect(err).toMatchObject({ kind: 'refused' });
+    expect(spentOnFailure(err)).toMatchObject({ inputTokens: 17, outputTokens: 8 });
+  });
+  it('a first-call refusal billed only on a fallback model (sticky routing) is still reported as spent', async () => {
+    const onlyElsewhere = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, elsewhere: [{ model: 'claude-opus-4-8', tokens: billed }] };
+    const { client } = fakeClient([new LlmError('refused', 'no', onlyElsewhere)]);
+    const err = await runRepairLoop(client, adapter, new AbortController().signal, () => {}).catch((e) => e);
+    expect(spentOnFailure(err)).toEqual(onlyElsewhere);
+  });
+  it('a refusal on the FIRST call is still reported as spent', async () => {
+    const { client } = fakeClient([new LlmError('refused', 'no', billed)]);
+    const err = await runRepairLoop(client, adapter, new AbortController().signal, () => {}).catch((e) => e);
+    expect(spentOnFailure(err)).toMatchObject({ inputTokens: 7 });
   });
 });
 
@@ -807,6 +832,16 @@ describe('runRefine — joined designs', () => {
     const withShelf = { ...echo, parts: [...echo.parts, { ...echo.parts.find((p) => p.name === 'Shelf 1')!, name: 'Shelf 3', at: { ...echo.parts.find((p) => p.name === 'Shelf 1')!.at, y: 60 } }] };
     const { client } = fakeClient([withShelf, new LlmError('auth', 'bad key')]);
     await expect(go(client, joined)).rejects.toBeInstanceOf(LlmError);
+  });
+
+  it.each(['auth', 'model'] as const)('a %s failure inside joinery reports the Refine call\'s spend too, not only joinery\'s (R16)', async (kind) => {
+    const echo = plainEcho(joined);
+    const withShelf = { ...echo, parts: [...echo.parts, { ...echo.parts.find((p) => p.name === 'Shelf 1')!, name: 'Shelf 3', at: { ...echo.parts.find((p) => p.name === 'Shelf 1')!.at, y: 60 } }] };
+    const { client } = fakeClient([withShelf, new LlmError(kind, 'x')]);
+    const err = await go(client, joined).catch((e) => e);
+    expect(err).toMatchObject({ kind });
+    // The refine call's 10 in, 5 out: joinery's own call failed before it was billed.
+    expect(spentOnFailure(err)).toEqual(usage);
   });
 
   /** A shelf added where a hole in the Left side sits: joinery rules the dado out there, and says so in `notes` (the dialog shows them). */

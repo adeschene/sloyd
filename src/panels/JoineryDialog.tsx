@@ -11,6 +11,8 @@ import type { CostRange } from '../generate/estimate';
 
 interface Props {
   hasKey: boolean; libraryAvailable: boolean;
+  /** The setup button's words when there is no usable key and model (default: set up the key). */
+  setupLabel?: string;
   projectName: string; sites: string[]; model: string | null;
   /** Before-you-run range (fu 236): one call low, every repair round high. */
   estimate: CostRange | null;
@@ -139,7 +141,7 @@ export function JoineryDialog(p: Props) {
           )}
           {p.hasKey
             ? <button className="btn-primary" disabled={!canRun} onClick={p.onRun}>Add joinery</button>
-            : <button className="btn-primary" onClick={p.onOpenSettings}>Set up your API key</button>}
+            : <button className="btn-primary" onClick={p.onOpenSettings}>{p.setupLabel ?? 'Set up your API key'}</button>}
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { LlmError } from './types';
-import type { LlmClient, LlmMessage, LlmRequest, LlmResult, LlmUsage } from './types';
+import { LlmError, addTokens } from './types';
+import type { LlmClient, LlmMessage, LlmRequest, LlmResult, LlmTokens, LlmUsage } from './types';
 
 export const CLAUDE_MODELS: { id: string; label: string }[] = [
   { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
@@ -8,19 +8,74 @@ export const CLAUDE_MODELS: { id: string; label: string }[] = [
 ];
 export const DEFAULT_MODEL = CLAUDE_MODELS[0].id;
 
-/**
- * $ per million tokens. THE one place to update when prices change; the UI
- * labels the result an estimate. Cache writes at 1.25x input.
- */
-const PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
-  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
-  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
-};
+/** Whether Settings still offers this model id (G4, R16). A stored id that is not offered is never sent. */
+export const isOfferedModel = (id: string): boolean => CLAUDE_MODELS.some((m) => m.id === id);
 
-/** Starting value — confirmed or retuned in the browser pass (plan Task 11). */
+type Price = { input: number; output: number; cacheRead: number; cacheWrite: number };
+/**
+ * $ per million tokens, from the pricing page (platform.claude.com/docs/en/about-claude/pricing, read 2026-11-29).
+ * THE one place to update when prices change; the UI labels the result an estimate. Cache writes are the 5-minute
+ * kind (1.25x input); cache reads are 0.05x input on the two 5.5 models and 0.1x on the rest.
+ * Every offered model has a row (a test holds it); so do the models `fallbacks: 'default'` routes a refusal to
+ * (Opus 5 and Opus 4.8 from Opus 5.5, Sonnet 5 from Sonnet 5.5), which are priced here and never offered.
+ */
+const PRICES: Record<string, Price> = {
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  'claude-opus-5': { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  'claude-opus-4-8': { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
+  'claude-sonnet-5': { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5 },
+};
+/** Test-only view of the table. */
+export const PRICED_MODELS = Object.keys(PRICES);
+/** Each rate at its highest in the table: what tokens on a model the table does not know are charged (R16, D15). */
+const DEAREST: Price = Object.values(PRICES).reduce((a, p) => ({
+  input: Math.max(a.input, p.input), output: Math.max(a.output, p.output),
+  cacheRead: Math.max(a.cacheRead, p.cacheRead), cacheWrite: Math.max(a.cacheWrite, p.cacheWrite),
+}));
+
+const priced = (t: LlmTokens, p: Price) =>
+  (t.inputTokens * p.input + t.outputTokens * p.output + t.cacheReadTokens * p.cacheRead + t.cacheWriteTokens * p.cacheWrite) / 1_000_000;
+
+/** Opus 5.5's own default, set explicitly so Sonnet 5.5 (default `high`) runs at the same level. Retuning needs paid runs. */
 const EFFORT = 'medium';
-/** Streaming, so a large ceiling costs nothing unless used. */
-const MAX_TOKENS = 32000;
+/**
+ * Streaming, so a large ceiling costs nothing unless used. 64,000 (R16, D16): Refine's output measured ~0.9 tokens per
+ * character of the design, and a design at Refine's cap of 60 distinct parts measured (2026-11-29) 8,920 characters
+ * plain, 16,360 with a hole row on each part, 24,297 with a profile on each; holes and profiles together pass 32,000,
+ * which would truncate on every one of the loop's paid attempts.
+ */
+const MAX_TOKENS = 64000;
+
+type ApiTokens = { input_tokens?: number | null; output_tokens?: number | null; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
+const tokensOf = (u: ApiTokens): LlmTokens => ({
+  inputTokens: u.input_tokens ?? 0,
+  outputTokens: u.output_tokens ?? 0,
+  cacheReadTokens: u.cache_read_input_tokens ?? 0,
+  cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+});
+
+/**
+ * What one reply was billed (G8, R16). With `fallbacks`, the top-level counts are ONLY the attempt that produced the
+ * message; `usage.iterations` is the per-attempt record (a declined attempt as `message`, the one that served as
+ * `fallback_message`), each on its own `model` (null: the requested one). When iterations are present they are read
+ * instead of the top level, never added to it. A refusal before any output is billed only in some categories, and
+ * which may change; every iteration is counted, so the estimate never undercounts (D15).
+ */
+export function usageOf(usage: ApiTokens & { iterations?: unknown }, own: string): LlmUsage {
+  const its = Array.isArray(usage.iterations) ? usage.iterations as (ApiTokens & { model?: string | null })[] : [];
+  if (its.length === 0) return tokensOf(usage);
+  let mine = tokensOf({});
+  const elsewhere = new Map<string, LlmTokens>();
+  for (const it of its) {
+    const t = tokensOf(it);
+    const m = it.model ?? own;
+    if (m === own) mine = addTokens(mine, t);
+    else elsewhere.set(m, elsewhere.has(m) ? addTokens(elsewhere.get(m)!, t) : t);
+  }
+  return elsewhere.size > 0 ? { ...mine, elsewhere: [...elsewhere].map(([model, tokens]) => ({ model, tokens })) } : mine;
+}
+
 
 /** The slice of the SDK this client uses — what lets tests pass a fake. */
 type SdkLike = Pick<Anthropic, 'beta'>;
@@ -47,6 +102,11 @@ export function toLlmError(e: unknown, signal: AbortSignal): LlmError {
       // cannot tell a mistyped key from a revoked one.
       const reason = apiReason(e);
       return new LlmError('auth', `API key was rejected — check Settings.${reason ? ` (${reason})` : ''}`);
+    }
+    if (status === 404 || type === 'not_found_error') {
+      // The model id is not served to this key (retired, or not yet granted): a setting, like a rejected key (G4, R16).
+      const reason = apiReason(e);
+      return new LlmError('model', `The Claude API does not offer the model chosen in Settings — choose another.${reason ? ` (${reason})` : ''}`);
     }
     if (status === 429 || type === 'rate_limit_error') {
       return new LlmError('rate-limit', 'Rate limited by the Claude API — try again shortly.');
@@ -81,11 +141,12 @@ export class AnthropicClient implements LlmClient {
     return { role: 'user', content: text };
   }
 
+  /** Null only when the client's OWN model has no price (it is not offered); tokens a fallback spent on a model the
+   *  table does not know are charged at its dearest rates, never left out (D15). */
   estimateCostUsd(u: LlmUsage): number | null {
     const p = PRICES[this.model];
     if (!p) return null;
-    return (u.inputTokens * p.input + u.outputTokens * p.output +
-      u.cacheReadTokens * p.cacheRead + u.cacheWriteTokens * p.cacheWrite) / 1_000_000;
+    return priced(u, p) + (u.elsewhere ?? []).reduce((sum, e) => sum + priced(e.tokens, PRICES[e.model] ?? DEAREST), 0);
   }
 
   async complete(req: LlmRequest, signal: AbortSignal): Promise<LlmResult> {
@@ -106,19 +167,23 @@ export class AnthropicClient implements LlmClient {
       );
       message = await stream.finalMessage();
     } catch (e) {
+      // A connection that drops mid-response surfaces from the body read as the browser's own TypeError, unwrapped by the
+      // SDK (G8, R16). Consequence: a real bug that throws a TypeError in this span also reads as a dropped connection, and
+      // Add joinery falls back on it. What a dropped call was billed cannot be known.
+      if (e instanceof TypeError && !signal.aborted) throw new LlmError('network', 'The connection to the Claude API dropped mid-reply — try again.');
       throw toLlmError(e, signal);
     }
 
-    if (message.stop_reason === 'refusal') throw new LlmError('refused', 'The model declined this request.');
-    const usage: LlmUsage = {
-      inputTokens: message.usage.input_tokens ?? 0,
-      outputTokens: message.usage.output_tokens ?? 0,
-      cacheReadTokens: message.usage.cache_read_input_tokens ?? 0,
-      cacheWriteTokens: message.usage.cache_creation_input_tokens ?? 0,
-    };
+    // Read before the refusal check: a refusal can be billed (mid-stream, or a billed category), G8.
+    const usage = usageOf(message.usage, this.model);
+    if (message.stop_reason === 'refusal') throw new LlmError('refused', 'The model declined this request.', usage);
     // Verbatim: the whole content, thinking blocks included (spec §4.5).
     const assistantTurn = { role: 'assistant', content: message.content };
-    if (message.stop_reason === 'max_tokens') return { json: null, unusable: 'truncated', assistantTurn, usage };
+    if (message.stop_reason === 'max_tokens' || message.stop_reason === 'model_context_window_exceeded') {
+      return { json: null, unusable: 'truncated', assistantTurn, usage };
+    }
+    // No tools and no stop sequences are sent, so nothing but `end_turn` is a finished answer (R16).
+    if (message.stop_reason !== 'end_turn') return { json: null, unusable: 'unparseable', assistantTurn, usage };
     // Only the answering model's text: with `fallbacks`, a declining model's
     // partial output stays in `content` AHEAD of a `fallback` block, and joining
     // it with the rescued answer would make that answer unparseable. The turn

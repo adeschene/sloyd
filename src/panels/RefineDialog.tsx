@@ -12,6 +12,8 @@ import { parseLimit } from './GenerateDialog';
 
 interface Props {
   hasKey: boolean; libraryAvailable: boolean; projectName: string;
+  /** The setup button's words when there is no usable key and model (default: set up the key). */
+  setupLabel?: string;
   /** Why the open design cannot be refined, or null (decided before any call). */
   refusal: string | null;
   /** Replaces the refusal text when the refusal is repairable (repair-joints). */
@@ -163,7 +165,7 @@ export function RefineDialog(p: Props) {
           )}
           {p.hasKey
             ? <button className="btn-primary" disabled={!canRun} onClick={() => settings && p.onRun(settings)}>Refine</button>
-            : <button className="btn-primary" onClick={p.onOpenSettings}>Set up your API key</button>}
+            : <button className="btn-primary" onClick={p.onOpenSettings}>{p.setupLabel ?? 'Set up your API key'}</button>}
         </div>
       </div>
     </div>

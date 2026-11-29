@@ -11,22 +11,48 @@
  */
 export type LlmMessage = unknown;
 
-export interface LlmUsage {
+export interface LlmTokens {
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
 }
 
+/**
+ * What calls spent. The four counts are on the client's OWN model; `elsewhere` holds tokens billed on another model
+ * (a server-side fallback, R16), each priced at that model's rates. Absent when there are none, so a call no fallback
+ * touched reads exactly as before.
+ */
+export interface LlmUsage extends LlmTokens {
+  elsewhere?: { model: string; tokens: LlmTokens }[];
+}
+
 export const ZERO_USAGE: LlmUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
 
-export function addUsage(a: LlmUsage, b: LlmUsage): LlmUsage {
+export function addTokens(a: LlmTokens, b: LlmTokens): LlmTokens {
   return {
     inputTokens: a.inputTokens + b.inputTokens,
     outputTokens: a.outputTokens + b.outputTokens,
     cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
     cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
   };
+}
+
+export function addUsage(a: LlmUsage, b: LlmUsage): LlmUsage {
+  const out: LlmUsage = addTokens(a, b);
+  const by = new Map<string, LlmTokens>();
+  for (const e of [...(a.elsewhere ?? []), ...(b.elsewhere ?? [])]) {
+    const had = by.get(e.model);
+    by.set(e.model, had ? addTokens(had, e.tokens) : e.tokens);
+  }
+  if (by.size > 0) out.elsewhere = [...by].map(([model, tokens]) => ({ model, tokens }));
+  return out;
+}
+
+/** True when any token was spent, on any model. */
+export function spentAny(u: LlmUsage): boolean {
+  const any = (t: LlmTokens) => t.inputTokens + t.outputTokens + t.cacheReadTokens + t.cacheWriteTokens > 0;
+  return any(u) || (u.elsewhere ?? []).some((e) => any(e.tokens));
 }
 
 export interface LlmRequest {
@@ -50,16 +76,22 @@ export interface LlmResult {
  * and `unparseable` are deliberately NOT here: they are unusable ATTEMPTS
  * inside the repair loop, not failures of the call.
  */
-export type LlmErrorKind = 'auth' | 'rate-limit' | 'overloaded' | 'refused' | 'network' | 'cancelled' | 'other';
+export type LlmErrorKind = 'auth' | 'model' | 'rate-limit' | 'overloaded' | 'refused' | 'network' | 'cancelled' | 'other';
 
 export class LlmError extends Error {
   readonly kind: LlmErrorKind;
-  constructor(kind: LlmErrorKind, message: string) {
+  /** What the failed call itself was billed, when the reply said (a refusal, R16); the loop adds it to the run's spend. */
+  readonly usage?: LlmUsage;
+  constructor(kind: LlmErrorKind, message: string, usage?: LlmUsage) {
     super(message);
     this.name = 'LlmError';
     this.kind = kind;
+    if (usage) this.usage = usage;
   }
 }
+
+/** A setting the user must change (the key, the model): every later call fails the same way, so nothing falls back. */
+export const isSettingsError = (e: unknown): boolean => e instanceof LlmError && (e.kind === 'auth' || e.kind === 'model');
 
 export interface LlmClient {
   /** One call. Streams internally; resolves with the final result; rejects with LlmError. */

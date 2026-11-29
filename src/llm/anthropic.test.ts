@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import Anthropic from '@anthropic-ai/sdk';
-import { AnthropicClient, CLAUDE_MODELS, DEFAULT_MODEL, checkAnthropicKey, toLlmError } from './anthropic';
+import { AnthropicClient, CLAUDE_MODELS, DEFAULT_MODEL, PRICED_MODELS, checkAnthropicKey, isOfferedModel, toLlmError, usageOf } from './anthropic';
+import { isSettingsError } from './types';
 
 // Error instances built from the SDK's OWN classes without depending on
 // their constructor signatures.
@@ -177,5 +178,125 @@ describe('checkAnthropicKey (fu 174)', () => {
     ['anything else', new TypeError('boom')],
   ])('cannot check when %s — the caller saves anyway', async (_n, err) => {
     expect(await checkAnthropicKey('k', sdkWith(() => Promise.reject(err)) as never)).toEqual({ status: 'unchecked' });
+  });
+});
+
+describe('R16: what a call was billed (G8)', () => {
+  const tokens = (i: number, o: number, r = 0, w = 0) => ({ input_tokens: i, output_tokens: o, cache_read_input_tokens: r, cache_creation_input_tokens: w });
+  const M = 1_000_000;
+
+  it('prices the 5.5 cache reads at 0.05x input (pricing page, read 2026-11-29): Sonnet 5.5 is $0.10, not $0.20', () => {
+    const u = { inputTokens: 0, outputTokens: 0, cacheReadTokens: M, cacheWriteTokens: 0 };
+    expect(new AnthropicClient('k', 'claude-sonnet-5-5', {} as never).estimateCostUsd(u)).toBeCloseTo(0.1);
+    expect(new AnthropicClient('k', 'claude-opus-5-5', {} as never).estimateCostUsd(u)).toBeCloseTo(0.2);
+  });
+
+  it('prices every offered model, and the models the default fallback routes to', () => {
+    for (const m of CLAUDE_MODELS) expect(PRICED_MODELS).toContain(m.id);
+    for (const m of ['claude-opus-5', 'claude-opus-4-8', 'claude-sonnet-5']) expect(PRICED_MODELS).toContain(m);
+    // A fallback target is priced, never offered.
+    expect(CLAUDE_MODELS.map((m) => m.id)).not.toContain('claude-opus-5');
+  });
+
+  it('reads the top level when no iteration is reported', () => {
+    expect(usageOf(tokens(100, 50, 20, 10), 'claude-opus-5-5'))
+      .toEqual({ inputTokens: 100, outputTokens: 50, cacheReadTokens: 20, cacheWriteTokens: 10 });
+  });
+
+  it('reads iterations INSTEAD of the top level: the declined attempt counts, on its own model, the top level is not added', () => {
+    const u = usageOf({
+      ...tokens(412, 264),
+      iterations: [
+        { type: 'message', model: 'claude-opus-5-5', ...tokens(535, 40) },
+        { type: 'fallback_message', model: 'claude-opus-4-8', ...tokens(412, 264) },
+      ],
+    }, 'claude-opus-5-5');
+    expect(u).toEqual({
+      inputTokens: 535, outputTokens: 40, cacheReadTokens: 0, cacheWriteTokens: 0,
+      elsewhere: [{ model: 'claude-opus-4-8', tokens: { inputTokens: 412, outputTokens: 264, cacheReadTokens: 0, cacheWriteTokens: 0 } }],
+    });
+  });
+
+  it('a null iteration model is the requested one', () => {
+    const u = usageOf({ ...tokens(1, 1), iterations: [{ type: 'message', model: null, ...tokens(7, 3) }] }, 'claude-sonnet-5-5');
+    expect(u).toEqual({ inputTokens: 7, outputTokens: 3, cacheReadTokens: 0, cacheWriteTokens: 0 });
+  });
+
+  it('prices tokens elsewhere at that model\'s rates, and an unknown model at the dearest rates — never left out', () => {
+    const c = new AnthropicClient('k', 'claude-opus-5-5', {} as never);
+    const none = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+    const out = { ...none, outputTokens: M };
+    // Opus 4.8 output is $25, not Opus 5.5's $20.
+    expect(c.estimateCostUsd({ ...none, elsewhere: [{ model: 'claude-opus-4-8', tokens: out }] })).toBeCloseTo(25);
+    // An unknown model: the dearest output rate in the table ($25), plus the own part.
+    expect(c.estimateCostUsd({ ...out, elsewhere: [{ model: 'claude-mystery-9', tokens: out }] })).toBeCloseTo(20 + 25);
+  });
+
+  it('a refusal carries what it was billed', async () => {
+    const { sdk } = fakeSdk(msg({ stop_reason: 'refusal', content: [], usage: tokens(900, 30) }));
+    await expect(new AnthropicClient('k', DEFAULT_MODEL, sdk as never).complete(req, live))
+      .rejects.toMatchObject({ kind: 'refused', usage: { inputTokens: 900, outputTokens: 30 } });
+  });
+
+  it('a full context window is truncated; any stop but end_turn is never parsed as an answer', async () => {
+    const run = async (stop_reason: string) =>
+      new AnthropicClient('k', DEFAULT_MODEL, fakeSdk(msg({ stop_reason })).sdk as never).complete(req, live);
+    expect(await run('model_context_window_exceeded')).toMatchObject({ json: null, unusable: 'truncated' });
+    for (const r of ['pause_turn', 'tool_use', 'stop_sequence']) expect(await run(r)).toMatchObject({ json: null, unusable: 'unparseable' });
+    expect((await run('end_turn')).json).toEqual({ name: 'x', parts: [] });
+  });
+
+  it('a connection dropped mid-reply (the browser\'s TypeError from the body read) is a network error; after an abort it is a cancel', async () => {
+    const failing = { beta: { messages: { stream: () => ({ finalMessage: async () => { throw new TypeError('network error'); } }) } } };
+    await expect(new AnthropicClient('k', DEFAULT_MODEL, failing as never).complete(req, live)).rejects.toMatchObject({ kind: 'network' });
+    const c = new AbortController();
+    c.abort();
+    await expect(new AnthropicClient('k', DEFAULT_MODEL, failing as never).complete(req, c.signal)).rejects.toMatchObject({ kind: 'cancelled' });
+  });
+
+  it.each([
+    [sdkError(Anthropic.APIError, { status: 404 })],
+    [sdkError(Anthropic.APIError, { status: undefined, type: 'not_found_error' })],
+  ])('a model the API does not serve is a settings error, with the API\'s reason (G4)', (e) => {
+    const got = toLlmError(e, live);
+    expect(got.kind).toBe('model');
+    expect(got.message).toMatch(/choose another/);
+    expect(isSettingsError(got)).toBe(true);
+  });
+
+  it('only offered ids pass the gate', () => {
+    expect(isOfferedModel('claude-opus-5-5')).toBe(true);
+    expect(isOfferedModel('claude-opus-4-8')).toBe(false);
+  });
+
+  it('through the SDK\'s REAL stream: the final message_delta\'s iterations reach the usage (a fallback before any output)', async () => {
+    const ev = (type: string, data: Record<string, unknown>) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+    const body = [
+      ev('message_start', { message: { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-4-8', content: [], stop_reason: null, stop_sequence: null, usage: tokens(412, 1) } }),
+      ev('content_block_start', { index: 0, content_block: { type: 'fallback', from: { model: 'claude-opus-5-5' }, to: { model: 'claude-opus-4-8' }, trigger: { type: 'refusal', category: 'cyber' } } }),
+      ev('content_block_stop', { index: 0 }),
+      ev('content_block_start', { index: 1, content_block: { type: 'text', text: '' } }),
+      ev('content_block_delta', { index: 1, delta: { type: 'text_delta', text: '{"name":"x","parts":[]}' } }),
+      ev('content_block_stop', { index: 1 }),
+      ev('message_delta', {
+        delta: { stop_reason: 'end_turn', stop_sequence: null },
+        usage: { ...tokens(412, 264), iterations: [
+          { type: 'message', model: 'claude-opus-5-5', ...tokens(535, 0) },
+          { type: 'fallback_message', model: 'claude-opus-4-8', ...tokens(412, 264) },
+        ] },
+      }),
+      ev('message_stop', {}),
+    ].join('');
+    const sdk = new Anthropic({
+      apiKey: 'k', dangerouslyAllowBrowser: true, maxRetries: 0,
+      fetch: async () => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+    });
+    const c = new AnthropicClient('k', 'claude-opus-5-5', sdk);
+    const r = await c.complete(req, live);
+    expect(r.json).toEqual({ name: 'x', parts: [] });
+    expect(r.usage.inputTokens).toBe(535);
+    expect(r.usage.elsewhere).toEqual([{ model: 'claude-opus-4-8', tokens: { inputTokens: 412, outputTokens: 264, cacheReadTokens: 0, cacheWriteTokens: 0 } }]);
+    // $4 x 535 on Opus 5.5 + Opus 4.8's $5 x 412 in and $25 x 264 out.
+    expect(c.estimateCostUsd(r.usage)).toBeCloseTo((535 * 4 + 412 * 5 + 264 * 25) / M, 10);
   });
 });
