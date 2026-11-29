@@ -1,8 +1,9 @@
 import { createBoard, createDocument, flatDocument } from './document';
-import { applyBoxJoints, boxJointPlan, fingerCorners, fingerLayout, fingerSetAt, notchCuts, type FingerCorner } from './boxJoints';
+import { applyBoxJoints, boxJointPlan, fingerCorners, fingerLayout, fingerSetAt, fingerSets, notchCuts, type FingerCorner } from './boxJoints';
 import { branchOf, plannedWidths, unevenBoxDrawer } from './boxJointsUnevenFixtures';
 import type { Units } from '../units/length';
-import type { Board, SloydDocument } from './types';
+import type { Board, Lean, SloydDocument } from './types';
+import { leans } from './lean';
 
 /**
  * Uneven-corners spec, Amended 2026-11-29 (the Plans round, fu 869): PR-1, a part's second reading (the peeled set, read
@@ -229,6 +230,34 @@ describe('fingerCorners: no pairing', () => {
     const boards = boardsOf(unevenBoxDrawer({ below: 0, above: 0.5 }));
     expect(fingerCorners([boards.find((b) => b.id === 'f')!])).toEqual([]);
     expect(fingerCorners([boards.find((b) => b.id === 'l')!])).toEqual([]);
+  });
+
+  it('a lone notched part whose pass 1 reads a set: no corner; a plain board: no corner (Task 1\'s null readings, R1)', () => {
+    const f = boardsOf(evenDrawer()).find((b) => b.id === 'f')!;
+    expect(fingerSets(f).length).toBeGreaterThan(0);
+    expect(fingerCorners([f])).toEqual([]);
+    const plain = createBoard({ id: 'p', name: 'Plain', posture: 'on-edge', rotation: 90, length: 17, width: 4, thickness: 0.5, position: [0, 0, 0] });
+    expect(fingerCorners([plain])).toEqual([]);
+    // Beside the notched Front, at its corner (Side left's place): touching, but no notches of its own, so no pairing.
+    expect(fingerCorners([f, plain])).toEqual([]);
+  });
+
+  it('a LEANING part (inv 57: its pre-lean box is never its extent): nothing pairs at its corners; the others still do', () => {
+    // Drawer D's sides are on-edge, where a lean is not a lean (`leans` is upright-only), so this is the planner's upright
+    // carcass (boxJoints.test.ts): two upright sides and a top, 15 x 3/4" over 11", then Side left leaned.
+    const side = (id: string, name: string, x: number) => createBoard({
+      id, name, posture: 'upright', rotation: 90, length: 30, width: 11, thickness: 0.75, position: [x, 0, 0],
+    });
+    const top = createBoard({ id: 't', name: 'Top', posture: 'flat', rotation: 0, length: 24, width: 11, thickness: 0.75, position: [0.75, 29.25, 0] });
+    const doc: SloydDocument = { ...createDocument('Carcass'), boards: [side('l', 'Side left', 0), side('r', 'Side right', 24.75), top] };
+    const plan = boxJointPlan(doc, ['l', 'r', 't'], { width: 0.75, swap: false });
+    if (typeof plan === 'string') throw new Error(`refused: ${plan}`);
+    const jointed = boardsOf(applyBoxJoints(doc, plan));
+    expect(fingerCorners(jointed).map((c) => idsOf(jointed, c)).sort()).toEqual(['l+t', 'r+t']);
+    const lean: Lean = { x: 0.05, z: 0, face: 'thickness' };
+    const leaned = jointed.map((b) => (b.id === 'l' ? { ...b, lean } : b));
+    expect(leans(leaned.find((b) => b.id === 'l')!)).toBe(true);
+    expect(fingerCorners(leaned).map((c) => idsOf(leaned, c))).toEqual(['r+t']);
   });
 
   it('an end confirming with two partners (Side left duplicated in place): no corner at either of its ends', () => {

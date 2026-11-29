@@ -266,6 +266,9 @@ export function fingerCorners(boards: readonly Board[]): FingerCorner[] {
   const found: FingerCorner[] = [];
   for (let i = 0; i < boards.length; i += 1) {
     for (let j = i + 1; j < boards.length; j += 1) {
+      // Inv 57: a LEANING part's pre-lean box is never presented as its extent, and `cornerCandidate` reads that box; the
+      // planner refuses a leaning candidate at the same step (`planCorners`), so the pairing skips one (`leans`, its predicate).
+      if (leans(boards[i]!) || leans(boards[j]!)) continue;
       const c = cornerCandidate(boards[i]!, boards[j]!);
       if (!c) continue;
       const [a, b] = [readingsAt(c.ends[0]), readingsAt(c.ends[1])];
@@ -277,6 +280,8 @@ export function fingerCorners(boards: readonly Board[]): FingerCorner[] {
         const one: Pick[] = [];
         if (a.peeled && confirms(c, a.peeled, b.pass1)) one.push([a.peeled, b.pass1, true, false]);
         if (b.peeled && confirms(c, a.pass1, b.peeled)) one.push([a.pass1, b.peeled, false, true]);
+        // The two cannot both confirm (a peeled set has fewer segments than its own pass 1, so equal counts both ways would
+        // give peeled A < pass-1 A = peeled B < pass-1 B = peeled A); the guard is the spec's rule, kept for safety.
         if (one.length === 1) pick = one[0];
       }
       if (!pick) continue;
