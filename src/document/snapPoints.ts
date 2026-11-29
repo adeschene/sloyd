@@ -397,9 +397,11 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
       if (!lattice.some((x) => close(x.at, at))) lattice.push({ kind: 'face-center', at, owner });
     }
   }
-  // A dovetail's corners at the outside plane (a half-blind pin's sit on the lap plane; dovetails spec §3.5), 'corner': each tail's end corners (tails) and each pin's
-  // narrow corners (pins), on wood by construction (`dovetailCorners`); the sockets are air to `stockProbe`, so the lattice
-  // above offers nothing in one. Only a dovetail that builds. Deduped against the lattice.
+  // A dovetail's drawn socket corners (dovetails spec, Amended 2026-11-29, DC-1; fu 870), 'corner': every corner of every socket
+  // outline it draws — a tails part's end-face and floor corners on both faces, a pins part's at both run stations on the
+  // outside face (half-blind: the lap plane) and the inside face — on wood by construction (`dovetailCorners`, read off the
+  // view curves' own outlines); the sockets are air to `stockProbe`, so the lattice above offers nothing in one. Only a
+  // dovetail that builds. Deduped against the lattice.
   for (const d of builtDovetails(stored)) {
     for (const p of dovetailCorners(board, d)) {
       const at = placed(board, p);

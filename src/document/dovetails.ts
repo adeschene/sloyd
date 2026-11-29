@@ -308,6 +308,47 @@ export function lowerDovetails(stored: Dovetail[] | undefined, draft: Pick<Board
 // ---- Geometry: a dovetail's waste as view curves (dovetails spec §3.5; Spec difference 1: round tenons' route) -----
 
 /**
+ * Every socket outline a BUILT dovetail draws (dovetails spec §3.5; Amended 2026-11-29, DC-1): the ONE source of the socket
+ * points `dovetailViewCurves` draws and `dovetailCorners` offers, so the two cannot drift. Each socket is four points in its
+ * role's own plane, read off the ONE layout's bounds over the ONE J span (`dovetailSpan`):
+ * - TAILS, `(run, J)`, one per PIN socket `k = 0..N`: `[end, a]`, `[end, c]`, `[r, c1]`, `[r, a1]` — the end face's bounds,
+ *   then the floor at `r = e ∓ depth`, each side `w = depth / s` further out (`a1 = a`, `c1 = c` at a half pin's J face);
+ * - PINS, `(J, thickness)`, one per TAIL socket `k = 0..N−1`: `[a, v0]`, `[c, v0]`, `[c − w, vi]`, `[a + w, vi]` — the tail's
+ *   bounds on the outside face (`v0`; HALF-BLIND, the lap plane), narrowing `w = T / s` (half-blind `(T − lap) / s`) to the
+ *   inside face `vi`.
+ * `v0` and `vi` are the pins' (meaningless for tails).
+ */
+function socketOutlines(b: Board, d: Dovetail): { sockets: [number, number][][]; v0: number; vi: number } {
+  // The ONE J span (lipped fronts spec §3.5): the layout over its length, every bound `+ j0` (exact `+ 0` without J lips).
+  const [j0, j1] = dovetailSpan(b, d);
+  const bounds = dovetailLayout(j1 - j0, d.count, d.slope, d.pin).bounds.map((x) => x + j0);
+  const N = d.count;
+  const sockets: [number, number][][] = [];
+  if (d.role === 'tails') {
+    const e = d.end === 'max' ? b[d.dim] : 0;
+    const r = d.end === 'max' ? e - d.depth : d.depth;
+    const w = d.depth / d.slope;
+    for (let k = 0; k <= N; k += 1) {
+      const a = bounds[2 * k]!, c = bounds[2 * k + 1]!;
+      const a1 = k === 0 ? a : a - w, c1 = k === N ? c : c + w;
+      sockets.push([[e, a], [e, c], [r, c1], [r, a1]]);
+    }
+    return { sockets, v0: 0, vi: 0 };
+  }
+  // (J, thickness) = `uvDims(dim)` for either run dimension.
+  const T = b.thickness;
+  const [vo, vi] = d.outside === 'max' ? [T, 0] : [0, T];
+  // Half-blind (half-blind spec §3.4): the socket starts at the LAP PLANE `vl`, `lap` in from the outside face, and narrows
+  // over `T − lap` to the inside face; the lap slab in front of it is uncut wood. Through: from the outside face, over `T`.
+  const [v0, w] = d.lap === undefined ? [vo, T / d.slope] : [vo + (vi > vo ? d.lap : -d.lap), (T - d.lap) / d.slope];
+  for (let k = 0; k < N; k += 1) {
+    const a = bounds[2 * k + 1]!, c = bounds[2 * k + 2]!;
+    sockets.push([[a, v0], [c, v0], [c - w, vi], [a + w, vi]]);
+  }
+  return { sockets, v0, vi };
+}
+
+/**
  * A BUILT dovetail's waste as SQUARE-span view curves (`CurveSpan.square`, `squareSpan`), so `boardBodies` stays the ONE place
  * it becomes geometry and bodies stay convex (inv 48): `geometryBoard` appends them after the round tenons' for each
  * fault-free dovetail. VIEW-ONLY: never stored, never validated. Every boundary is `dovetailLayout(...).bounds` (the ruling:
@@ -340,34 +381,21 @@ export function lowerDovetails(stored: Dovetail[] | undefined, draft: Pick<Board
  */
 export function dovetailViewCurves(b: Board, d: Dovetail): ViewCurve[] {
   const J = jointLineOf(d.dim);
-  // The ONE J span (lipped fronts spec §3.5): the layout over its length, every bound `+ j0` (exact `+ 0` without J lips).
-  const [j0, j1] = dovetailSpan(b, d);
-  const bounds = dovetailLayout(j1 - j0, d.count, d.slope, d.pin).bounds.map((x) => x + j0);
   const N = d.count;
+  const { sockets, v0, vi } = socketOutlines(b, d);
   const line = (to: [number, number]): CurveSegment => ({ type: 'line', to });
   const base = { uFrom: 'min' as const, vFrom: 'min' as const };
   const out: ViewCurve[] = [];
   if (d.role === 'tails') {
     // (dim, J) → (u, v) of `uvDims('thickness')` = (length, width).
-    const at = (r: number, j: number): [number, number] => (d.dim === 'length' ? [r, j] : [j, r]);
-    const e = d.end === 'max' ? b[d.dim] : 0;
-    const r = d.end === 'max' ? e - d.depth : d.depth;
-    const w = d.depth / d.slope;
+    const at = ([r, j]: [number, number]): [number, number] => (d.dim === 'length' ? [r, j] : [j, r]);
     const span: CurveSpan = { lo: 0, hi: b.thickness, stopLo: false, stopHi: false, square: true };
     for (let k = 0; k <= N; k += 1) {
-      const a = bounds[2 * k]!, c = bounds[2 * k + 1]!;
-      const a1 = k === 0 ? a : a - w, c1 = k === N ? c : c + w;
-      const pts: [number, number][] = [at(e, a), at(e, c), at(r, c1), at(r, a1)];
+      const pts = sockets[k]!.map(at);
       out.push({ ...base, id: `dovetail/${d.id}/${k}`, through: 'thickness', span, start: pts[0]!, segments: [...pts.slice(1), pts[0]!].map(line) });
     }
     return out;
   }
-  // (J, thickness) = `uvDims(dim)` for either run dimension.
-  const T = b.thickness;
-  const [vo, vi] = d.outside === 'max' ? [T, 0] : [0, T];
-  // Half-blind (half-blind spec §3.4): the socket starts at the LAP PLANE `vl`, `lap` in from the outside face, and narrows
-  // over `T − lap` to the inside face; the lap slab in front of it is uncut wood. Through: from the outside face, over `T`.
-  const [v0, w] = d.lap === undefined ? [vo, T / d.slope] : [vo + (vi > vo ? d.lap : -d.lap), (T - d.lap) / d.slope];
   // Lipped (lipped fronts spec §3.2): the shoulder `E ∓ L` and the baseline `E ∓ (L + depth)`, each computed ONCE here and
   // read by the sockets and the rabbet alike (`dovetailRun` is `depth + L`, the zone's span).
   const L = lipOf(d);
@@ -380,8 +408,7 @@ export function dovetailViewCurves(b: Board, d: Dovetail): ViewCurve[] {
       ? { lo: b[d.dim] - d.depth, hi: b[d.dim], stopLo: true, stopHi: false, square: true }
       : { lo: 0, hi: d.depth, stopLo: false, stopHi: true, square: true };
   for (let k = 0; k < N; k += 1) {
-    const a = bounds[2 * k + 1]!, c = bounds[2 * k + 2]!;
-    const pts: [number, number][] = [[a, v0], [c, v0], [c - w, vi], [a + w, vi]];
+    const pts = sockets[k]!;
     out.push({ ...base, id: `dovetail/${d.id}/${k}`, through: d.dim, span, start: pts[0]!, segments: [...pts.slice(1), pts[0]!].map(line) });
   }
   if (L > 0) {
@@ -430,12 +457,16 @@ export function dovetailJStrips(b: Pick<Board, Dimension | 'dovetails'>, dim: Do
 }
 
 /**
- * A BUILT dovetail's corners at the OUTSIDE plane (dovetails spec §3.5, my call there: "tail and pin corners at the outside
- * plane are snap points, nothing in air"), board-local, from the ONE layout's bounds — every tail–pin boundary `bounds[1..2N]`:
- * - tails: on the END face (the outside plane), at both thickness faces — each tail's four end corners;
- * - pins: on the `outside` thickness face (the outside plane), at the end and at the baseline — each pin's narrow corners;
- *   HALF-BLIND, on the LAP PLANE instead (the sockets' narrow edges; the outside face is unbroken lap wood).
- *   LIPPED (lipped fronts spec §3.4): on the lap plane at the SHOULDER and the baseline (the sockets' run span), and, at
+ * A BUILT dovetail's drawn corners (dovetails spec, Amended 2026-11-29, DC-1–DC-2, superseding §3.5's "at the outside plane";
+ * fu 870): every corner of every socket outline it draws, on wood, board-local, read off `socketOutlines` — the ONE source
+ * `dovetailViewCurves` draws from, so the two cannot drift:
+ * - tails: at both thickness faces, each socket's END-face vertices (the tail–pin boundaries `bounds[1..2N]`; a half pin's
+ *   outer vertex there is air when it lies on the part's J face, its stock corner cut away, and is not offered; on an uneven
+ *   corner's Hi part it sits on the plain margin's wood and is) and its FLOOR vertices at `r = e ∓ depth` (`a1`, `c1`: the
+ *   tails' shoulders, a half pin's on its J face) — `4N + 4(N + 1)`, plus 2 per plain margin;
+ * - pins: every socket vertex at the end and at the baseline — its wide corners on the `outside` face (HALF-BLIND, on the LAP
+ *   PLANE instead: the outside face is unbroken lap wood) and its narrow corners `a + w`, `c − w` on the INSIDE face — `8N`.
+ *   LIPPED (lipped fronts spec §3.4): those vertices at the SHOULDER and the baseline (the sockets' run span), and, at
  *   `J = 0` and `J = b[J]`, the end rabbet's three drawn corners — (end, lap plane), (shoulder, inside face), (shoulder, lap
  *   plane) — never its air corner (end, inside face).
  *   LIPS ON THE EDGES (spec §3.5; inv 16, drawn wood edges only): at a lipped J face `F`, whose J rabbet spans `[F ∓ L, F]`,
@@ -443,26 +474,38 @@ export function dovetailJStrips(b: Pick<Board, Dimension | 'dovetails'>, dim: Do
  *   end rabbet — for (shoulder, inside face) and (shoulder, lap plane). The J rabbets' source entry (`dovetailJRabbetSource`) adds
  *   each J rabbet's drawn corners at a run end with no end rabbet: (end, `F`, lap plane), (end, `F ∓ L`, inside face), (end,
  *   `F ∓ L`, lap plane). Never a corner of any rabbet's removed box that lies in air.
- * Each lies on wood (the edge of a tail's or a pin's outside-plane face), never in a socket. Every J station is read off the
- * ONE span (`dovetailSpan`): the layout's bounds `+ span[0]`.
+ * Each lies on wood (a vertex of a drawn edge, inv 16), never in a socket. Every J station is read off the ONE span
+ * (`dovetailSpan`): the layout's bounds `+ span[0]`.
  */
 export function dovetailCorners(b: Board, d: Dovetail): Record<Dimension, number>[] {
   const J = jointLineOf(d.dim);
-  const [j0, j1] = dovetailSpan(b, d);
-  const edges = dovetailLayout(j1 - j0, d.count, d.slope, d.pin).bounds.slice(1, -1).map((x) => x + j0);
+  const N = d.count;
+  const { sockets, v0: v, vi } = socketOutlines(b, d);
   const e = d.end === 'max' ? b[d.dim] : 0;
   const r = d.end === 'max' ? e - d.depth : d.depth;
   const pt = (run: number, j: number, t: number) => ({ [d.dim]: run, [J]: j, thickness: t }) as Record<Dimension, number>;
-  if (d.role === 'tails') return edges.flatMap((j) => [pt(e, j, 0), pt(e, j, b.thickness)]);
-  const vo = d.outside === 'max' ? b.thickness : 0;
-  // Half-blind (half-blind spec §3.4): on the LAP PLANE, never the outside face (unbroken lap wood, nothing drawn there).
-  const v = d.lap === undefined ? vo : vo + (d.outside === 'max' ? -d.lap : d.lap);
+  if (d.role === 'tails') {
+    // (run, J) vertices: the end face's, less a half pin's outer one where it lies on the part's J face (air: the stock
+    // corner is cut away; on an uneven corner's Hi part it sits on the plain margin's wood and is kept), then every floor
+    // vertex; at both faces.
+    const onJFace = ([, j]: [number, number]) => Math.abs(j) <= 1e-9 || Math.abs(j - b[J]) <= 1e-9;
+    const ends = sockets.flatMap((q, k) => [...(k === 0 && onJFace(q[0]!) ? [] : [q[0]!]), ...(k === N && onJFace(q[1]!) ? [] : [q[1]!])]);
+    const floors = sockets.flatMap((q) => [q[3]!, q[2]!]);
+    return [...ends, ...floors].flatMap(([run, j]) => [pt(run, j, 0), pt(run, j, b.thickness)]);
+  }
+  // (J, thickness) vertices at both run stations: the wide corners on the outside face (half-blind: the LAP PLANE `v`, never
+  // the outside face — unbroken lap wood, nothing drawn there), then the narrow corners on the inside face `vi`.
+  const wide = sockets.flatMap((q) => [q[0]!, q[1]!]);
+  const narrow = sockets.flatMap((q) => [q[3]!, q[2]!]);
+  const at = (s0: number, s1: number) => [
+    ...wide.flatMap(([j, t]) => [pt(s0, j, t), pt(s1, j, t)]),
+    ...narrow.flatMap(([j, t]) => [pt(s0, j, t), pt(s1, j, t)]),
+  ];
   // Lipped: the sockets' span is the view curves' — shoulder `e ∓ L`, baseline `e ∓ (L + depth)` (`L = 0`: `e` and `r`).
   const L = lipOf(d);
-  if (L === 0) return edges.flatMap((j) => [pt(e, j, v), pt(r, j, v)]);
+  if (L === 0) return at(e, r);
   const shoulder = d.end === 'max' ? e - L : L;
   const baseline = d.end === 'max' ? e - dovetailRun(d) : dovetailRun(d);
-  const vi = d.outside === 'max' ? 0 : b.thickness;
   // Each J face: its own station (the face) and, when lipped, the J rabbet's cheek `L` inside it.
   const strips = dovetailJStrips(b, d.dim);
   const faces: [number, number][] = (['min', 'max'] as const).map((f) => {
@@ -471,7 +514,7 @@ export function dovetailCorners(b: Board, d: Dovetail): Record<Dimension, number
     return [face, s === undefined ? face : f === 'min' ? s[2] : s[1]];
   });
   const out = [
-    ...edges.flatMap((j) => [pt(shoulder, j, v), pt(baseline, j, v)]),
+    ...at(shoulder, baseline),
     ...faces.flatMap(([face, cheek]) => [pt(e, face, v), pt(shoulder, cheek, vi), pt(shoulder, cheek, v)]),
   ];
   if (isJRabbetSource(b, d)) {

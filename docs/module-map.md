@@ -308,8 +308,9 @@ src/
 │   │                     44: flag flips), dovetailViewCurves (the waste as square-span view curves, ids `dovetail/<id>/<k>`; appended by
 │   │                     profiles.ts' geometryBoard; a half-blind pins outline runs from the LAP PLANE to the inside face; a lipped pins entry's sockets
 │   │                     behind the SHOULDER plane, `dovetail/<id>/rabbet` its end rabbet, `dovetail/<id>/rabbet-<min|max>` its J rabbets),
-│   │                     dovetailCorners (snap corners at the outside plane; a half-blind pin's on the lap plane; a lipped pin's at the
-│   │                     shoulder and the baseline, plus the rabbets' drawn corners, none in air), dovetailZones (over dovetailZone, one entry's zone, `dovetailRun`
+│   │                     dovetailCorners (every drawn socket corner, both faces, over the private socketOutlines the view curves share
+│   │                     (fu 870, DC-1); a half-blind pin's wide ones on the lap plane; a lipped pin's at the shoulder and the baseline,
+│   │                     plus the rabbets' drawn corners, none in air), dovetailZones (over dovetailZone, one entry's zone, `dovetailRun`
 │   │                     back; a J-lipped part's J strips appended after; the drawing tags a BUILT dovetail's edges by it, joint callouts) / dovetailZoneRefusal
 │   │                     / dovetailCutRefusal (spec §3.6: a cut or hole reaching a dovetailed end; a through groove exempt by
 │   │                     cutRunsThrough), and the dovetail KIND of cornerPlan.ts: dovetailPlan (every refusal in order; Auto, re-plan G3,
@@ -1112,8 +1113,9 @@ src/
 │   │                     hole centres ('face-center', entry
 │   │                     and through exit); stockProbe treats a hole's mouth as air (inv 16's exception); b2: each swept stop offers its
 │   │                     section's two junction points on the stop plane as `'corner'`s (Q25, from `sweptStops`); a BUILT dovetail offers its
-│   │                     outside-plane corners as `'corner'`s (dovetailCorners, deduped against the lattice; the sockets are air to stockProbe; a
-│   │                     half-blind pin's corners on its LAP PLANE, nothing on its unbroken outside face)
+│   │                     drawn socket corners as `'corner'`s (dovetailCorners, fu 870: floor and inside-face corners too; deduped against the
+│   │                     lattice; the sockets are air to stockProbe; a half-blind pin's wide corners on its LAP PLANE, nothing on its unbroken
+│   │                     outside face)
 │   │                     BUTT BISCUITS: a face slot's mouth corners and centre (`face-center`), a faulted one's clipped mouth ends, never floor or arc points;
 │   │                     preLeanSnapPoints' early return also requires !hasBiscuitSlots (BB-R10)
 │   ├── lineModel.ts      construction lines, round 2 (schema 32) — the LEAF both `document.ts` (`validateGuides`) and `snapPoints.ts` import: Vec3, `NewLine` (`{ at; axis }` | `{ at; to }`),
