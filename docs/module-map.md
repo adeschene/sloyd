@@ -24,7 +24,7 @@
 | edge profiles | `profiles.ts`, `profilePath.ts`, `sweep.ts` and kin; AI `profileWorld.ts` (inv 48, 53) |
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
-| box joints | `boxJoints.ts`, `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts` (inv 61) |
+| box joints | `boxJoints.ts` (`fingerCorners`, the ONE corner pairing), `fingerCornerKeys.ts` (the printed-set lookup), `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts` (inv 61) |
 | corner joints (shared) | `cornerPlan.ts`; keep predicate `leanKeep.ts` `cornerJointed`; `jointClear.ts`, `jointOverlap.ts` (inv 61, 62) |
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
@@ -232,6 +232,10 @@ src/
 │   │                     dovetails.faceBiscuits.test.ts covers both planners
 │   ├── boxJointsUnevenFixtures.ts TEST-ONLY (never import it from a module): the uneven-corners box-joint oracle (plannedWidths,
 │   │                     plannedNotches, branchOf, rebuilt; built from the inputs), shared by boxJoints.uneven.test.ts and boxJoints.test.ts
+│   ├── fingerCornerKeys.ts The Plans sheet's and cut list's PRINTED box-joint set (uneven corners PR-4, fu 869; inv 61): planFingerSets (the lookup
+│   │                     FingerSetOf: a stored part's paired end prints `fingerCorners`' set only when every world copy pairs there to the same
+│   │                     reading, frame-free; answered on the ASKING board, R8) and printedFingerSets (the cut list's and diagrams'; null where
+│   │                     the end prints its own reading); a reader of the pairing, never a second one; fingerCornerKeys.test.ts
 │   ├── fingerParity.ts   Box joints' even-N parity (fingerAtMaxOf), a leaf importing nothing, read by boxJoints.ts and boxJointText.ts
 │   ├── boxJointText.ts   THE box joints words (→ units: it produces strings), verbatim: the refusals (boxCutInTheWay … boxLinkSplit; uneven corners: boxOddCount, boxOddCountAny), the
 │   │                     success lines (boxJointedLines, boxLengthLine; uneven corners: boxSwapKept, boxPlainLine), fingerSetLine (the cut list's and the diagram's; a set with a `span` reads over it, "(plain wood beyond)", its edges "of the span"), the joinery

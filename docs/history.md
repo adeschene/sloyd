@@ -8438,3 +8438,26 @@ Every row of the review's §5 plan is now deployed. The details are in each foll
 - **Process.** A merge-and-deploy step was refused by the permission check when the user's last message approved only a commit;
   ask, rather than reword the command. CLAUDE.md went under 60 KB by moving the ONE-homes index (not a rule) to
   `docs/module-map.md`.
+
+## The Plans round (fu 869, 638, 870; BUILT 2026-11-29 on branch `plans-round`, not merged)
+
+Three follow-ups from the 2026-11-13 Plans session, built after the walk, from three spec amendments the user approved on 2026-11-29
+("Approve all three, 1a and 2a"). Fu 869: one box-joint corner pairing, `fingerCorners`, so the Plans key, the tag zones, the cut
+list and the diagrams print one reading for both parts of a corner (the brief's drawer D, a front 1/2" above its sides). Fu 638: one
+tag per box-joint corner, by corner never by distance, the key counting corners. Fu 870: a snap point at every drawn dovetail socket
+corner. Nothing stored; no schema change.
+
+Rulings (ledger `.superpowers/sdd/2026-11-29-sloyd-plans-round/progress.md`): R1 `peeledSetAt` private (superseded by R8); R2
+`FingerCornerEnd` not exported; R3 `chooseCornerView` private (all three: the exports guard); R4 two briefed mutations unreachable, a
+substitute used; R5 the same-world-end odd-finger check kept; R6 no test-file import for a fixture; R7 `printedFingerSets` is null
+unless a paired end prints a different set; R8 the lookup answers in the ASKING board's frame (`FingerSetOf = (b, set) => set`); R9
+the cut-list test pinning the superseded 1/2"-taller reading updated; R10 `(8×)` tests updated to the per-corner count; R11 JC-2's
+sentence struck, far corners tag where the rule puts them (for the user's confirmation); R12 corners never distance-merge; R13 the
+uneven tails' margin corners are snap points (for the user's confirmation).
+
+What the reviews caught: a MIRRORED copy handed the other end's set because the lookup was keyed by world end (fixed by R8's frame
+contract); the piece trio drawn twice (the lookup missed `trioScale`'s cache; a guard test added); the cut-list row agreement keyed on
+JSON including cut ids, so duplicated or separately jointed drawers printed the old line (now id-free); and JC-2's approved
+sentence "a drawer corner lands in Front", which measured false on real geometry (far corners are hidden in Front). Three
+unreachable or loosened tests were tightened. Suite at the records commit: 503 files, 16249 tests passed, 2 todo (all green).
+

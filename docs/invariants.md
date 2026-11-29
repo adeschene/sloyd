@@ -2170,6 +2170,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **On paper (joint callouts spec, 2026-10-31):** every edge of a recognised set's zone (`fingerSetZone`) that no angle cut or band
       tags, and that lies on no OTHER stock-removing cut's region (the set's own notches are its `cutIds`), carries `<part>:box:<dim>-<end>`, and the set is keyed (`Box joint, <N> fingers <w> wide`, the odd finger only when
       `oddEnd !== null` — a recognised set's numbers are printed, never compared). A part with no stored cuts skips the recogniser.
+    - **The corner pairing (uneven-corners spec, Amended 2026-11-29, PR-1–PR-5, fu 869):** `fingerCorners(boards)` (`boxJoints.ts`) is the ONE
+      box-joint corner pairing, over world parts: leaning parts never pair (inv 57); pass 1 (`fingerSetAt`) on both parts first, else the
+      ONE choice with exactly one part peeled (`peeledSetAt`, only where pass 1 read no `span`) that confirms; two such choices, or none,
+      pair nothing, and an end confirming at more than one corner pairs nothing there. The partner chooses between a part's own two readings
+      and never supplies a number. `fingerCornerKeys.ts` is its ONE reader for the sheet: `planFingerSets` (the printed set of a STORED
+      part's end only when EVERY world copy pairs there to the same reading, compared frame-free, and the answer re-read on the ASKING
+      board in its own frame, never transported across frames, inv 44; R8) and `printedFingerSets` (the cut list's and diagrams' set; a
+      cut-list row mixing paired and unpaired boards keeps today's line, decision 1 (a), and row agreement is id-free, inv 40).
+    - **On paper, one tag per corner (joint callouts spec, Amended 2026-11-29, JC-1–JC-5, fu 638):** a box feature from a PAIRED end carries
+      `fingerCorners`' corner key, and `planKeys` keys the two features of one corner as ONE instance only when the key line AND the corner
+      key both match, by the corner, never by distance (two different corners with the same letter never merge); the key's `(N×)` counts
+      corners, so a four-corner drawer reads `(4×)`. An unpaired end keys alone; dovetail corners keep two tags.
     - **The recogniser reads SHAPE, never stored fields** (`fingerSets(board)`, `fingerSetAt`): per length/width end, the
       stock-removing cuts open at that end and spanning the thickness, all the same depth, sorted along `P` with no overlap or gap,
       `N ≥ 5` alternating segments, every one the same width `w` (1e-9) except at most ONE END segment, any width in `(0, 1.25w)`
@@ -2265,7 +2277,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         rule — every interior segment exactly `w`, at most one end segment differing, in `(0, 1.25w)` — which includes the odd segment
         at Hi's flush board edge with the other margin exactly `w`: the Amended (build) block's UC-SD5.) That reading puts nothing in the
         wrong place: the claim, `removeAt`, `cornerJointed` and every keep site read the same set, and a re-plan re-derives the layout
-        from the geometry, never from a reading; only Hi's printed count and the plain-wood words differ. Proved over a family of
+        from the geometry, never from a reading, and no PRINTING reader shows that reading on a paired corner: the Plans key, the drawing's tag zone, the cut list's
+        setup line and the part diagrams print `fingerCorners`' set, the partner choosing between the part's own pass-1 and peeled readings
+        (fu 869); every presence-only reader keeps `fingerSets`. Proved over a family of
         128 cases from the inputs (`boxJoints.uneven.test.ts`, the test-only oracle `boxJointsUnevenFixtures.ts`; 56 read by pass 1, 72 by
         pass 2), and through the planner over turns, a J mirror and every selection order (`boxJoints.test.ts`); mutated (no pass 2,
         peeling one end, accepting a wood end, Hi fingered at its flush edge).
