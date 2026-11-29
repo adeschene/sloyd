@@ -10,6 +10,7 @@ import {
 } from './curves';
 import type { Board, CutFrom, Dimension, ProfileCut, ProfileEnd, ProfileSide } from './types';
 import { canonicalRun, endPos, endToEnd, isGeometryView, oneSide, reachDepth, stopFallsBack } from './profiles';
+import { EPS } from './tolerance';
 
 type PathBoard = Pick<Board, Dimension | 'curves'> & { profiles?: readonly ProfileCut[] };
 
@@ -51,7 +52,6 @@ export type PathEnd = { kind: 'through'; ray: P2 } | { kind: 'station'; at: P2; 
  *  chord's `a` at 0 and `b` at 1). */
 export interface StationPoint { chord: number; t: number; at: P2 }
 
-const EPS = 1e-9;
 const PRESENCE: Opts = Object.freeze({ presence: true });
 
 // The rectangle's edges in CCW order: 0 the width-min side (v = 0), 1 length max (u = L), 2 width max (v = W),

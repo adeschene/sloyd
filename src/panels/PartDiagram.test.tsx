@@ -1,7 +1,8 @@
 import { IMPERIAL } from '../units/length';
 import type { Board } from '../document/types';
 import { cleanup, render, screen } from '@testing-library/react';
-import { buildDiagrams, createBoard } from '../document/document';
+import { createBoard } from '../document/document';
+import { buildDiagrams } from '../document/diagram';
 import { stripDiagrams } from '../document/diagram';
 import { BAND_SIDES, BUILT_IN_BAND, strips } from '../document/banding';
 import type { Cut } from '../document/document';

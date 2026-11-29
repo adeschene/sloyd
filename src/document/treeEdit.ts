@@ -25,6 +25,7 @@ import { copyMiterKey, hasMiterKeys, lowerMiterKeys, miterKeyValues } from './mi
 import { biscuitSlotValues, copyBiscuitSlot, hasBiscuitSlots, lowerBiscuitSlots } from './biscuitSlots';
 import type { Container } from './tree';
 import { PATH_SEPARATOR, containerLinear, definitionAt, instanceAt, instancesOn, isCovered, itemPaths, lastSegment, parentPath, partAt, sideAt, worldParts } from './tree';
+import { sub } from './vec';
 
 /** Replace one container's contents: the root's, or a definition's. */
 export function updateContainer(doc: SloydDocument, path: string | null, fn: (c: Container) => Container): SloydDocument {
@@ -41,7 +42,6 @@ export function updateContainer(doc: SloydDocument, path: string | null, fn: (c:
 export interface WorldEdit { before: Board; after: Board }
 
 const samePosition = (a: readonly number[], b: readonly number[]) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
-const sub = (a: readonly number[], b: readonly number[]) => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
 
 /** One level down, as a DELTA (spec §5.2): the lowered turn, a draft carrying
  *  the after-state's fields at the before position, and the local position change. */

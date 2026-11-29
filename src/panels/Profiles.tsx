@@ -15,8 +15,8 @@ import { Popover } from './Popover';
 import { curveEditRefusal, holeRefusal, mortiseRefusal, optionReason, profileFaultKey, refusalFor, PROFILE_REFUSAL } from './curveRefusal';
 import { clearPlacement, jointZones } from '../document/jointOverlap';
 import type { Control, Draft } from './curveRefusal';
+import { cap } from '../document/textCase';
 
-const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 const sideText = (d: Dimension, side: CutFrom) => `${d} ${side} ${endWord(d)}`;
 const KIND_LABEL = PROFILE_KIND_LABEL;
 const SIZE_LABEL: Record<ProfileKind, Control> = { roundover: 'Radius', cove: 'Radius', ogee: 'Size', bead: 'Radius', thumbnail: 'Reach' };

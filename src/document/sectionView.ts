@@ -4,6 +4,7 @@ import { partsBounds } from './worldBounds';
 import { DRAW_EPS, FRONT, SIDE, TOP, type CapDrawing, type Drawing, type P2, type Seg2, type View } from './drawing';
 import { sectionAxisIndex, type Section, type SectionAxis } from './section';
 import { formatLength, type Units } from '../units/length';
+import { dot } from './vec';
 
 /** Section views on the Plans sheet (section views spec §2.3–2.4): the view, title, cutting line and hatches. Pure. */
 
@@ -40,7 +41,6 @@ export function sectionTitle(s: Section, parts: readonly Board[], units: Units):
 }
 
 export interface CuttingLine { a: P2; b: P2; sight: P2 }
-const dot = (p: readonly number[], v: readonly number[]) => p[0]! * v[0]! + p[1]! * v[1]! + p[2]! * v[2]!;
 
 /** The cutting line across `view`'s drawing `d` (drawing coordinates, before the panel's overrun) and the unit direction
  *  of sight in that view (−toward of the section's view), or null when `view` does not see the plane edge-on or the plane

@@ -15,6 +15,8 @@ import {
   MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
   mortiseFitHaunchAcross, mortiseFitMirrored, mortiseFitTooSteep, rectTenonFaultWords,
 } from './rectTenonText';
+import { cross, dot, sub } from './vec';
+import { EPS } from './tolerance';
 
 /**
  * Mortise to fit (hand-placed tenons spec §5): the ONE fitting planner for a hand-placed rect tenon. Pure; reads the WORLD
@@ -29,15 +31,11 @@ import {
  *  the receiver has Shape mates (the mortise is shared, inv 45). */
 export interface FitPlan { receiverId: string; mortise: Omit<Mortise, 'id'>; tilted: boolean; copies: number; linked: boolean }
 
-const EPS = 1e-9;
 /** The trial mortise's id: a `/` is never in a stored id (inv 33), so it cannot be another mortise's. The store mints the real
  *  one (`nextId`); the planner mints none, so a readout memo burns no ids. */
 const TRIAL = 'mortise-to-fit/trial';
 
 type P = readonly number[];
-const sub = (a: P, b: P): V3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
-const dot = (a: P, b: P) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
-const cross = (a: P, b: P): V3 => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
 const unit = (a: P): V3 => { const l = Math.hypot(a[0]!, a[1]!, a[2]!); return [a[0]! / l, a[1]! / l, a[2]! / l]; };
 const neg = (a: P): V3 => [0 - a[0]!, 0 - a[1]!, 0 - a[2]!];
 const mean = (ps: readonly P[]): V3 => [0, 1, 2].map((i) => ps.reduce((acc, p) => acc + p[i]!, 0) / ps.length) as V3;

@@ -26,6 +26,7 @@ import {
   stretcherDifferentSocket, stretcherLinkedDisagree, stretcherLinkNote, stretcherMirrored, stretcherOutOfReach, stretcherSocketFaulted, stretcherTaken,
   stretcherTurned, stretcherTurnedLeg,
 } from './stretcherText';
+import { dot, sub } from './vec';
 
 /**
  * Stretchers (splayed legs chunk 3, fu 438; stretchers spec §3, §6.1): a level rung between two upright legs at a typed
@@ -53,8 +54,6 @@ export function floorToGrid(v: number, units: Units): number {
   return metric(units) ? Math.floor(v * 25.4 + EPS) / 25.4 : Math.floor(v / snapStep(units) + EPS) * snapStep(units);
 }
 
-const sub = (a: readonly number[], b: readonly number[]): V3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
-const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 const along = (p: readonly number[], w: readonly number[], s: number): V3 => [p[0]! + s * w[0]!, p[1]! + s * w[1]!, p[2]! + s * w[2]!];
 
 /** The world points where `leg`'s axis meets its length's two end faces (at the centre: square or mitered, `shoulderAt`

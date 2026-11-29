@@ -23,6 +23,8 @@ import {
   dowelLinkedDisagree, dowelLinkSplit, dowelOutsideDefinition, dowelTooMany, dowelTooThin,
   dowelCompound, dowelLeaning, dowelOffset, dowelRatios, dowelScarf, dowelSteep, dowelTwoParts,
 } from './dowelText';
+import { add, dot, scale, sub } from './vec';
+import { EPS } from './tolerance';
 
 /**
  * Dowel the miters (dowelled miters spec §7; fu 680): the corner finder, the layout and the planner.
@@ -32,11 +34,6 @@ import {
  *  `run`, the SHARED RUN along `a`'s miter-face u axis (`CornerSide.r`, spec §7.2's `[r0, r1]`). */
 export interface DowelCorner { a: string; b: string; endA: CutFrom; endB: CutFrom; run: [number, number] }
 
-const EPS = 1e-9;
-const sub = (p: readonly number[], q: readonly number[]): V3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
-const add = (p: readonly number[], q: readonly number[]): V3 => [p[0]! + q[0]!, p[1]! + q[1]!, p[2]! + q[2]!];
-const scale = (p: readonly number[], k: number): V3 => [p[0]! * k, p[1]! * k, p[2]! * k];
-const dot = (p: readonly number[], q: readonly number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
 const world = (b: Board, p: readonly number[]): V3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
 
 const DOWEL_WORDS: CornerWords = { leaning: dowelLeaning, compound: dowelCompound, offset: dowelOffset, ratios: dowelRatios, twoParts: dowelTwoParts };
@@ -89,14 +86,15 @@ interface DowelRules { per: number; unit: number; sizes: readonly number[]; skin
 const MM = 1 / 25.4;
 const DOWEL_IMPERIAL: DowelRules = { per: 16, unit: 2, sizes: [1 / 4, 5 / 16, 3 / 8, 1 / 2], skin: 1 / 8, cap: 1 };
 const DOWEL_METRIC: DowelRules = { per: 25.4, unit: 50 * MM, sizes: [6 * MM, 8 * MM, 10 * MM, 12 * MM], skin: 3 * MM, cap: 25 * MM };
-const COUNT_MIN = 2;
-const COUNT_MAX = 8;
+/** Dowel the miters' count limits, read by its panel (cleanup round). */
+export const DOWEL_COUNT_MIN = 2;
+export const DOWEL_COUNT_MAX = 8;
 const AUTO_COUNT_MAX = 6;
 
 /** The typed fields' refusal (spec §7.3), or null: a Count a whole number 2..8 (`DOWEL_COUNT`), a diameter or depth finite
  *  and more than zero (`DOWEL_SIZE_POSITIVE`). The layout and the plan (first, before the finder) both read it. */
 function fieldRefusal(f: DowelFields): string | null {
-  if (f.count !== null && !(Number.isInteger(f.count) && f.count >= COUNT_MIN && f.count <= COUNT_MAX)) return DOWEL_COUNT;
+  if (f.count !== null && !(Number.isInteger(f.count) && f.count >= DOWEL_COUNT_MIN && f.count <= DOWEL_COUNT_MAX)) return DOWEL_COUNT;
   if (![f.diameter, f.depth].every((x) => x === null || (Number.isFinite(x) && x > 0))) return DOWEL_SIZE_POSITIVE;
   return null;
 }
@@ -274,7 +272,7 @@ export function dowelLayout(flat: FlatDocument, c: DowelCorner, f: DowelFields, 
   const d = f.diameter ?? [...rules.sizes].reverse().find((s) => s <= thinner / 3 + EPS) ?? rules.sizes[0]!;
   const [r0, r1] = c.run;
   const L = r1 - r0;
-  const N = f.count ?? Math.min(AUTO_COUNT_MAX, Math.max(COUNT_MIN, Math.floor(L / rules.unit + 1e-9)));
+  const N = f.count ?? Math.min(AUTO_COUNT_MAX, Math.max(DOWEL_COUNT_MIN, Math.floor(L / rules.unit + 1e-9)));
   const tooThin = dowelTooThin(A.name, B.name, formatLength(d, units));
 
   // A frame miter's centres are rounded from its LONG POINT (geometry); a case miter's run has no long point, and rounding from

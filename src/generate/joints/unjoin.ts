@@ -15,6 +15,7 @@ import { rebaseHoles } from '../../document/holeRebase';
 import type { JointChoice } from './recipes';
 import { boxOf } from './pocket';
 import type { V3, WorldBox } from './pocket';
+import { EPS } from '../../document/tolerance';
 
 export interface RecordedJoint {
   /** Flat display name of the entering part. */
@@ -31,7 +32,6 @@ export interface Unexplained { part: number; cut: number }
 
 type Unjoined = { plain: Board[]; joints: RecordedJoint[] } | { refused: string };
 
-const EPS = 1e-9;
 const near = (a: number, b: number) => Math.abs(a - b) <= EPS;
 
 export const cutBox = (b: Board, c: Cut): WorldBox => {

@@ -28,11 +28,16 @@ src/
 │   │                     mirrorCutAlong (inv 44); validateGuides, validateShapes; the curve validator holds an arc within 4 ulps
 │   │                     of its coordinates past the half-circle bound TO the bound (fu 416), drops one further past;
 │   │                     schema 21 keeps `mirrored` on a SHAPED part only when literally true (mirrorFreeIdentity.test.ts pins a
-│   │                     flag-free document byte for byte); CURRENT_VERSION 27 and validateDovetails (dovetails, inv 62: a malformed entry
+│   │                     flag-free document byte for byte); CURRENT_VERSION (44; the step table is docs/versioning.md) and validateDovetails (dovetails, inv 62: a malformed entry
 │   │                     dropped, the part kept; a faulted one kept; ids per board; document.v26.test.ts; v27: a present `lap` not
 │   │                     finite and > 0 drops the entry, a valid one copied on either role, no key when absent; document.v27.test.ts; v35 (uneven
-│   │                     corners): CURRENT_VERSION 35, a present `plainMin`/`plainMax` not finite and > 1e-9 drops the ENTRY, a valid one copied after
+│   │                     corners): a present `plainMin`/`plainMax` not finite and > 1e-9 drops the ENTRY, a valid one copied after
 │   │                     `lipEdges`, no key when absent; document.v35.test.ts)
+│   ├── vec.ts            THE 3-vector helpers (dot, sub, add, cross, scale, len; cleanup round): the private copies' exact
+│   │                     expressions, `-0` kept (vec.test.ts pins it); hulls.ts' `unit`/`at` normalise `-0` and stay there
+│   ├── tolerance.ts      THE shared `EPS` (1e-9) of the modules that declared it with no reasoning of their own; a module
+│   │                     whose tolerance has its own reason keeps its constant; units/ keeps its own (imports nothing)
+│   ├── textCase.ts       `cap`, the one first-letter capitaliser ('' stays '')
 │   ├── ids.ts            nextId, the one id minter
 │   ├── finite.ts         allFinite, the whole-document finite walk store.ts' edit() refuses on (code review R4; 0.33 ms at 700
 │   │                     parts); finite.test.ts. The store's no-op and loader contracts: store.noop.test.ts (R3), store.loader.test.ts (R4),
@@ -1297,7 +1302,11 @@ src/
 │                     viewCamera.ts (pure, TESTED: `orthoHeight` / `orthoZoomFor`, an ortho zoom stored as a visible HEIGHT so a window resize keeps the extent;
 │                     `pendingPoseReady`, the condition a saved-view pose waits on), framing.ts (pure, TESTED: STANDARD_VIEWS = the Plans sheet's views, viewDirection, subsetBounds
 │                     with explode offsets, zoom/distance); Viewport's `ViewportHandle` (showView, capture — the clean
-│                     frame hides Gizmo/MoveTool/TapeTool by a `hidden` prop, NEVER by unmounting them)
+│                     frame hides Gizmo/MoveTool/TapeTool by a `hidden` prop, NEVER by unmounting them); grain:
+│                     grainLog.ts (the log a board was cut from: rings about the pith), grainFaces.ts (which cut each face
+│                     shows, by material kind), grainTexture.ts (the cached greyscale masks tinted by the material's colour,
+│                     inv 12; `woodCut` states inv 14); gizmoScale.ts (`gizmoWorldSize`, the gizmo's size cap against its board,
+│                     inv 10's floor `GIZMO_MIN_CAP_INCHES`)
 │                     (invs 12, 14, 15, 17, 35), pointer.ts, gridDensity, screenScale, extent;
 │                     grainTiling.ts' hole path (inv 50): bodyMesh (holed faces; seam faces subtracted only in holed
 │                     bodies), faceTriangles (rings as holes, clip-split fallback), holeMesh (one hole's wall + bottom;
@@ -1327,7 +1336,7 @@ src/
 │                     tangent point); `runoutFor` falls back to `runoutOf` for every view-curve id; b2: a `stop` face takes its cutter from the
 │                     stop frames only (`stopRunoutNormals`), any other run-out face from `sweptRunouts` only; a vertex ON a stop plane takes the
 │                     band's normal (`stopJunctions`); stopNormals.test.ts
-├── panels/           docBound.ts (`useDocBound`: an action section's message bound to the document it was about, shown only while
+├── panels/           UnitsSwitch.tsx (the project's in/mm switch: a document edit, undoable, locked while exploded); docBound.ts (`useDocBound`: an action section's message bound to the document it was about, shown only while
 │                     that document is current — box joints, dovetails, Cam-and-bolt, the Stretcher and Apron add sections; R14);
 │                     DimensionField/NameField (invs 5, 9; optional `label` (aria-label, default `Part name`) and `focusOnMount` (focus and select once on mount) for the Views rows; `className`, `disabled`, `title` for the toolbar's project name, which is a NameField since review R2 (V2, S5): commits once, never owns `gesturing`), Properties (the Mirrored checkbox on a linked part), CopyInRow,
 │                     RootErrorBoundary.tsx (R7, D3: wraps App in main.tsx; a render that throws shows the project's stored file, another project, or a blank one, then reloads),

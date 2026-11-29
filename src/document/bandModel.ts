@@ -14,12 +14,15 @@ export const BAND_SIDES: readonly ProfileSide[] = Object.freeze([
   { across: 'width', from: 'min' }, { across: 'width', from: 'max' }, { across: 'length', from: 'min' }, { across: 'length', from: 'max' },
 ] as ProfileSide[]);
 
-/** Invariant 40's table for bands: every field, exact. */
+/** Invariant 40's table for bands: every field, exact. `bandValues` (so `sameBands`) is derived from it. */
 export const BAND_FIELDS = { side: true, type: true } as const satisfies Record<keyof Band, true>;
+const BAND_KEYS = Object.keys(BAND_FIELDS) as (keyof typeof BAND_FIELDS)[];
 
 export const sideIndex = (s: ProfileSide) => (s.across === 'width' ? 0 : 2) + (s.from === 'min' ? 0 : 1);
 export const sameSide = (a: ProfileSide, b: ProfileSide) => a.across === b.across && a.from === b.from;
-export const bandValues = (b: Band) => `${b.side.across}:${b.side.from}:${b.type}`;
+/** One band's comparable value, exact, in BAND_FIELDS order (cleanup round: was a hand-written field list); the string is
+ *  `across:from:type`, unchanged, since signatures and grouping read it. */
+export const bandValues = (b: Band) => BAND_KEYS.map((k) => (k === 'side' ? `${b.side.across}:${b.side.from}` : b[k])).join(':');
 export const copyBand = (b: Band): Band => ({ side: { across: b.side.across, from: b.side.from }, type: b.type });
 export const bandOn = (bands: readonly Band[], side: ProfileSide) => bands.find((b) => sameSide(b.side, side));
 

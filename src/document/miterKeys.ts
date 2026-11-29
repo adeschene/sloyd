@@ -3,6 +3,7 @@ import { miterLongSide, type V3 } from './angleCuts';
 import { at, clipSegment, cross, dot, unit, type Hull } from './hulls';
 import { PRISM_EPS, type Plane } from './holes';
 import { slotFace, slotMiter, slotStockPlanes } from './miterSlots';
+import { sub } from './vec';
 
 /**
  * Every field of `MiterKey` that decides "same kerf": all but `id` (keyed miters spec §3, invariant 40). A TABLE CHECKED
@@ -171,7 +172,6 @@ export function keyPrism(b: Part, k: MiterKey): KeyPrism | null {
   return { near: tri(a0), far: tri(a0 + k.kerf) };
 }
 
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 /** The kerf's prism as a hull for the separating-axis test (`hulls.ts`): its six vertices and its four edge directions, `l`
  *  (along the run), `Q − P` (e), `S − P` (w) and the bottom's `S − Q`. Built directly, never through `hullOf` (which takes quads

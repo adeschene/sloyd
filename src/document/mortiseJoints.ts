@@ -6,6 +6,8 @@ import { builtRectTenons, hasHaunch, rectTenonCorners, sameRectTenon, sectionOf,
 import { hasStep, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, stepCentre } from './mortises';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
+import { add, cross, dot, sub } from './vec';
+import { EPS } from './tolerance';
 
 /**
  * The MORTISE-AND-TENON joint (apron tenons spec §5.1, invs 38, 39): which rectangular tenons sit in which mortises,
@@ -33,12 +35,7 @@ export interface MortiseJoint {
   mortise: string;
 }
 
-const EPS = 1e-9;
 type P = readonly number[];
-const sub = (a: P, b: P): V3 => [a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!];
-const add = (a: P, b: P): V3 => [a[0]! + b[0]!, a[1]! + b[1]!, a[2]! + b[2]!];
-const dot = (a: P, b: P) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
-const cross = (a: P, b: P): V3 => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
 const norm = (a: P) => Math.hypot(a[0]!, a[1]!, a[2]!);
 const unit = (a: P): V3 => { const l = norm(a); return [a[0]! / l, a[1]! / l, a[2]! / l]; };
 /** Unit vectors parallel (either sense), to 1e-9. */

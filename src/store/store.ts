@@ -2603,10 +2603,10 @@ export const useStore = create<StoreState>((set, get) => {
     // moves nothing — so a reorient on a cut change would be a no-op pivot.
     //
     // Guarded before edit(), same as updateBoard/deleteBoard/duplicateBoard:
-    // an unmatched board or cut id must be a true no-op, not just non-throwing
-    // — edit() unconditionally pushes an undo snapshot and clears the redo
-    // stack, so calling it on a no-op patch would leave a no-op undo entry
-    // (invariant 4) and silently wipe redo.
+    // an unmatched board or cut id must be a true no-op, not just non-throwing.
+    // edit() pushes nothing only when its function returns the SAME document;
+    // a fresh object for an unmatched id would leave a no-op undo entry
+    // (invariant 4) and wipe redo.
     updateCut: (boardId, cutId, patch) => {
       if (readOnly()) return null; // exploded: refuse at entry, before any side effect (spec §4.2)
       const world = worldParts(get().doc);
@@ -3829,9 +3829,9 @@ export const useStore = create<StoreState>((set, get) => {
     removeGuides: (ids) => {
       if (readOnly() || get().gesturing) return; // exploded (inv 47) or mid-gesture (review S8): refused at entry
       // Guarded before the edit, the same rule updateCut, removeCut and
-      // commitSnapMove follow: edit() unconditionally pushes an undo snapshot
-      // and clears redo, so a no-op would leave a no-op undo entry
-      // (invariant 4) and silently wipe the redo stack.
+      // commitSnapMove follow: edit() skips only an unchanged (SAME) document,
+      // so a no-op that builds a fresh one would leave a no-op undo entry
+      // (invariant 4) and wipe the redo stack.
       const doomed = new Set(ids.filter((id) => get().doc.guides.some((g) => g.id === id)));
       if (doomed.size === 0) return;
       for (const id of doomed) dropHeldOwnedBy(id);

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store/store';
 import type { Board } from '../document/document';
 import { flatDocument } from '../document/tree';
-import { miterCorners } from '../document/splines';
+import { COUNT_MAX, miterCorners } from '../document/splines';
 import { biscuitPlace, miterSlotsOf } from '../document/miterSlots';
 import { miterSlotFaults } from '../document/miterSlotFaults';
 import { biscuitSlotRow } from '../document/biscuitText';
@@ -113,7 +113,7 @@ export function SplineMiters({ ids }: { ids: string[] }) {
   if (hidden) return null;
   const refusal = typeof corners === 'string' ? corners : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
-  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 8 ? Number(t) : null);
+  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= COUNT_MAX ? Number(t) : null);
   const showLen = (v: number) => formatLength(v, units);
   const run = () => {
     const r = splineMiters(ids, { count: count ?? 1, kerf, depth, stops, through, material });

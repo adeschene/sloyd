@@ -13,13 +13,13 @@ import { biscuitSlotsOf, faceBiscuitLens, faceSlotLines, faceSlotPrism, hasBiscu
 import { biscuitSlotInStock } from './biscuitSlotFaults';
 import { hasMiterKeys, miterKeyLineSet, miterKeysOf } from './miterKeys';
 import { miterKeyInStock } from './miterKeyFaults';
+import { cross, dot } from './vec';
 
 type Vec3 = [number, number, number];
 
 /** The polygon a hole's rim is DRAWN as on the sheet (print scale; spec §3.4). The viewport keeps HOLE_SEGMENTS (48). */
 export const DRAWING_HOLE_SEGMENTS = 96;
 
-const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 
 /**
  * One part's hole lines for a view looking along `toward` (from the model to the viewer), in world space, no explode
@@ -351,7 +351,6 @@ function tiltedLines(h: Hole, P: ToWorld, toward: readonly number[], clean: bool
   return { rims, walls };
 }
 
-const cross = (p: readonly number[], q: readonly number[]): Vec3 => [p[1]! * q[2]! - p[2]! * q[1]!, p[2]! * q[0]! - p[0]! * q[2]!, p[0]! * q[1]! - p[1]! * q[0]!];
 
 
 /**

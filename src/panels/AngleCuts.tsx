@@ -12,6 +12,7 @@ import { DimensionField } from './DimensionField';
 import { AngleField } from './AngleField';
 import { Popover } from './Popover';
 import { formatLength } from '../units/length';
+import { cap } from '../document/textCase';
 
 const FACES: { value: string; label: string; face: 'width' | 'thickness'; from: CutFrom }[] = [
   { value: 'width|min', label: 'Width face — min side', face: 'width', from: 'min' },
@@ -153,7 +154,6 @@ function AngleRow({ board, cut }: { board: Board; cut: AngleCut }) {
     };
     const cExcess = Math.max(chamfer.legFace - board[chamfer.face], chamfer.legAlong - board[chamfer.along]);
     const edgeIndex = CHAMFER_EDGES.findIndex((x) => x.face === chamfer.face && x.from === chamfer.from && x.along === chamfer.along && x.alongFrom === chamfer.alongFrom);
-    const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
     // fu 300: the bench vocabulary, short enough not to clip (fu 299) — a length side is an end; the through dimension is implied.
     const sideText = (d: Dimension, side: CutFrom) => `${d} ${side} ${d === 'length' ? 'end' : 'side'}`;
     const edgeText = (x: (typeof CHAMFER_EDGES)[number]) => cap(`${sideText(x.face, x.from)} · ${sideText(x.along, x.alongFrom)}`);

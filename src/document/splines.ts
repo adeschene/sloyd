@@ -29,6 +29,8 @@ import {
   splineCutInTheWay, splineLeaning, splineLinkedDisagree, splineLinkSplit, splineMeetsAt, splineOffset, splineOutsideDefinition,
   splineRatios, splineThroughLengths, splineThroughMeets, splineTooShort, splineTwoParts, type ThroughMeetsKind,
 } from './splineText';
+import { add, dot, scale, sub } from './vec';
+import { EPS } from './tolerance';
 
 /**
  * The SPLINE JOINT (splined miters spec §6; invs 38, 39 (d)): THE recogniser, in the WORLD (`worldParts` entries, so the two
@@ -51,9 +53,6 @@ export interface SplineJoint {
   pairs: { sa: string; sb: string }[];
 }
 
-const EPS = 1e-9;
-const sub = (p: readonly number[], q: readonly number[]): V3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
-const dot = (p: readonly number[], q: readonly number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
 const world = (b: Board, p: readonly number[]): V3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! });
 
 /** A slot in the world: its mouth's four corners, a point on its face's plane, its kept normal (into the wood) and whether it is
@@ -336,8 +335,6 @@ export interface Side { b: Board; end: CutFrom; f: SlotFace; o: V3; u: V3; v: V3
 /** A corner's two sides and `first`, the end of the run (`run[0]` or `run[1]` on side 0's u) where `stops[0]` sits. */
 export interface FoundCorner { sides: [Side, Side]; first: 0 | 1 }
 
-const add = (p: readonly number[], q: readonly number[]): V3 => [p[0]! + q[0]!, p[1]! + q[1]!, p[2]! + q[2]!];
-const scale = (p: readonly number[], k: number): V3 => [p[0]! * k, p[1]! * k, p[2]! * k];
 /** The world image of part-local direction `d` at part-local point `p` (the difference of two `toWorld` images: inv 44). */
 const worldDir = (b: Board, p: V3, d: V3): V3 => sub(world(b, add(p, d)), world(b, p));
 

@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import workbenchRaw from '../../document/fixtures/simple-workbench.sloyd?raw';
 import { designToDocument } from '../../document/generated';
-import { BUILT_IN_BAND_ID, canonicalBands, clippedRegion, flatDocument, groupItems, migrateDocument } from '../../document/document';
+import { clippedRegion, flatDocument, groupItems, migrateDocument } from '../../document/document';
+import { BUILT_IN_BAND_ID, canonicalBands } from '../../document/bandModel';
 import type { Band, BandType, Board, CornerRule, Dimension, FlatDocument, ProfileSide, Region, SloydDocument } from '../../document/document';
 import { worldBox } from '../../document/designCheck';
 import { visibleRun } from '../../document/banding';

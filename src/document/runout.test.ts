@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createBoard, createDocument, defaultProfile, PROFILE_EDGES, PROFILE_KINDS, profileCurve } from './document';
+import { createBoard, createDocument, defaultProfile, PROFILE_EDGES, PROFILE_KINDS } from './document';
+import { profileCurve } from './profiles';
 import { boardBodies, boardEdges, bodyVerts, bodyVolume, BODY_EPS, type Body } from './bodies';
 import { arcChords, arcPoint, curveOutline, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, inPolygonClosed, localSegments, twiceArea, uvDims, distToSegment, type LocalArc, type P2, type ViewCurve } from './curves';
 import { canonicalRun, geometryBoard, profileOf } from './profiles';

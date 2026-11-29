@@ -80,8 +80,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Rectangular tenons and mortises (inv 67): the signature appends an `rt:` term for a BUILT rect tenon only (a faulted one is the
     plain part's) and an `mt:` term for every stored mortise (faulted ones are drawn too), each only when present, so a part with
     neither keeps its signature byte for byte.
-16. **Edge lines come from `boardEdges` (the cell grid's `pocketEdges`, or `bodyEdges` once a part has angle
-    cuts, or `curvedEdges` for a curved part; `edgesOf` is the three-way choice), not from the solids.** General
+16. **Edge lines come from `edgesOf`'s three-way choice (the cell grid's `pocketEdges`, or `bodyEdges` once a part has angle
+    cuts, or `curvedEdges` for a curved part), read through `partGeometry(b).edges`, not from the solids.** (Cleanup round,
+    fu 889: every drawer reads the cached `partGeometry(b).edges`; `boardEdges` is the same `edgesOf` on the same geometry
+    board, uncached, and only tests call it.) General
     rule: a marker or line must sit on a feature that is actually drawn. A hole draws its rim on its entry face (and exit
     face when through) and, when blind, its bottom rim (a crease); its wall draws no facet lines. The exception: a hole's
     centre snap point sits in air (the mouth is air to `stockProbe`) — it is the centre of a drawn rim.
@@ -896,8 +898,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     drawn for (`Seg2.feature`, absent otherwise); the tag changes nothing else. A band (edge banding chunk 2) tags its glue lines
     and every untagged outline edge lying on its side's plane `<part>:band:<band type id>` (a corner edge on two planes: the first
     side in `BAND_SIDES` order; a curve or angle tag always wins); drawn only when `drawView` gets `opts.bandTypes`, and PlanFigure's
-    trio cache is keyed on band types THEN parts. Drawings take lines from `boardEdges` and hole
-    lines from `holeDrawingSegments` (one list, one hidden-line pass), and occluders from `worldBodies` (each body CLOSED: a box, or its faces as half-spaces): a ray along a seam between
+    trio cache is keyed on band types THEN parts. Drawings take lines from `partGeometry(b).edges` and hole
+    lines from `holeDrawingTagged` (`holeDrawingSegments` is its untagged form, read only by tests; one list, one hidden-line pass), and occluders from `worldBodies` (each body CLOSED: a box, or its faces as half-spaces): a ray along a seam between
     solids is inside. The exploded set is
     lifted so its lowest part never goes below the assembled lowest point. Occluders are the HOLE-FREE bodies: you
     cannot see through a hole (a rule, not an accident; a through-bore's far rim seen down its axis is hidden, pinned).
@@ -3706,8 +3708,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       ONE angular sampling (`BISCUIT_ARC_STEP`, the `curves.ts` chord rule at the blade's radius; the count rounded up to even so a sample
       falls on the middle). The **JUDGED** lens is circumscribed (the chord plus the intersections of the samples' tangents): it CONTAINS the true
       lens, so every test on it is CONSERVATIVE. Every fault test reads it, this slot's own (`miterSlotFaults`) and every other decider's
-      `meets`: `slotHull` and `slotPlanes` return the judged lens's hull and planes for a biscuit slot, so holes, kerfs, other slots and tenons
-      see the lens through the readers they already call; the planner's stops are computed on its vertices. The **DRAWN** lens is inscribed
+      `meets`: `slotHull` returns the judged lens's hull for a biscuit slot, so holes, kerfs, other slots and tenons
+      see the lens through the reader they already call (`slotPlanes` has a judged-lens branch too, but no production caller
+      reaches it with a biscuit slot: review M5, cleanup round fu 889); the planner's stops are computed on its vertices. The **DRAWN** lens is inscribed
       (vertices ON the arc): everything drawn or cut away reads it: `miterSlotLines` (the mouth, and the arc on each v-wall; no lines across the
       floor, inv 16), `holeDrawingSegments` (an arc whose plane is edge-on to the view is ONE segment, `arcOutline`), the section caps
       (`slotVoid`, inv 51), the part diagram's figure. Neither: weight and the bodies. **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.**

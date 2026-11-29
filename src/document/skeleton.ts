@@ -11,8 +11,8 @@
 import { type P2 } from './curves';
 import { faceOutline, type OutlineChord, type PathEnd, type ProfilePath } from './profilePath';
 import type { Board, CutFrom, Dimension, ProfileSide } from './types';
+import { EPS } from './tolerance';
 
-const EPS = 1e-9;
 const sub = (a: P2, b: P2): P2 => [a[0] - b[0], a[1] - b[1]];
 const add = (a: P2, b: P2): P2 => [a[0] + b[0], a[1] + b[1]];
 const mul = (a: P2, k: number): P2 => [a[0] * k, a[1] * k];

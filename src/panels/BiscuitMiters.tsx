@@ -3,6 +3,7 @@ import { useStore } from '../store/store';
 import { flatDocument, worldParts } from '../document/tree';
 import { miterSlotsOf } from '../document/miterSlots';
 import { biscuitCorners, removableBiscuitCount } from '../document/biscuits';
+import { COUNT_MAX } from '../document/splines';
 import { BISCUIT_SIZES, isBiscuitSlot } from '../document/biscuitModel';
 import type { BiscuitSize } from '../document/types';
 import {
@@ -43,7 +44,7 @@ export function BiscuitMiters({ ids }: { ids: string[] }) {
   if (hidden && bad) setBad(false);
   if (hidden && held === 0 && !error && !note) return null;
   const refusal = typeof corners === 'string' ? corners : null;
-  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 8 ? Number(t) : null);
+  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= COUNT_MAX ? Number(t) : null);
   const run = () => {
     const r = biscuitMiters(ids, { size, count, rows });
     setError(typeof r === 'string' ? r : null);

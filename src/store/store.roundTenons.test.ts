@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
-import { boardSnapPoints, createBoard, createDocument, worldParts } from '../document/document';
+import { createBoard, createDocument, worldParts } from '../document/document';
+import { boardSnapPoints } from '../document/snapPoints';
 import { sharedOf } from '../document/links';
 import { toWorld } from '../document/snapPoints';
 import { builtTenons, tenonFaults } from '../document/roundTenons';

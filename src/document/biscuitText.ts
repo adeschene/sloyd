@@ -6,6 +6,7 @@ import { faceSlotsAtEnd } from './biscuitSlots';
 import { checked, endWord } from './checkedText';
 import type { ButtKind } from './biscuits';
 import { ceilToTick, floorToTick, formatLength, type Units } from '../units/length';
+import { cap } from './textCase';
 
 /**
  * The words for biscuits (biscuits spec §3.3, §8.3, §9): THE one home (invariant 19) of every biscuit sentence. Copy draft, copy
@@ -157,7 +158,6 @@ export const BISCUIT_TYPE_NOTE = 'Counted from the biscuit joints';
 /** `the miter at <Part>'s length <end> end`: `splineText.ts`' `endMiter`, written out (that module imports this one; a test
  *  pins the two equal). */
 const endMiter = (name: string, end: CutFrom) => `the miter at ${name}'s length ${end} end`;
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 /** `a`, `a and b`, `a, b and c`. */
 const listed = (xs: readonly string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 

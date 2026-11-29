@@ -1,10 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
-import {
-  cornerCurve, createBoard, createDocument, curveFaults, holeFaults, defaultProfile, profileCurve, profileFields, profileOf, profileFromFields, profileToFields, profileAsCurve, geometryBoard,
-  migrateDocument, PROFILE_EDGES, PROFILE_KINDS,
-} from '../document/document';
+import { cornerCurve, createBoard, createDocument, curveFaults, holeFaults, defaultProfile, profileFields, profileOf, profileFromFields, profileToFields, geometryBoard, migrateDocument, PROFILE_EDGES, PROFILE_KINDS } from '../document/document';
+import { profileCurve, profileAsCurve } from '../document/profiles';
 import type { Board, CurveCut, HoleRow } from '../document/document';
 import { Properties } from './Properties';
 import { canonicalRun, endPos, profileFaults, travelSign } from '../document/profiles';

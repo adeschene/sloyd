@@ -7,6 +7,7 @@ import {
 import { endPos, endToEnd, geometryBoard, oneSide, profileAsymmetric, profileFields, profileToFields, runDim, viewProfileFaults, type ProfileFault, type ProfileFields } from './profiles';
 import { faceOutline, sideStretch } from './profilePath';
 import { faceName } from './angleText';
+import { cap } from './textCase';
 
 /** A fault in words (spec §2.5, P4): THE one home (invariant 19), read by the bench line and the Properties note.
  *  Lower-case, no full stop. */
@@ -57,7 +58,6 @@ export function runsStraightNote(kind: ProfileFault['kind']): string {
  * on load by P12) — so it reads without the clause.
  */
 export function profileFaultNote(f: ProfileFault): string {
-  const cap = (t: string) => `${t[0]!.toUpperCase()}${t.slice(1)}`;
   const t = profileFaultText(f);
   switch (f.kind) {
     case 'overlap': return `${cap(t.replace(/^it /, ''))}.`;

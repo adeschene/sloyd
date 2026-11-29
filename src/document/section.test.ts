@@ -1,4 +1,5 @@
-import { createBoard, mirrorPart, pocketCells, keptHalfSpace, partGeometry, taperCut, miterCut, bevelCut, miterRatio, type Board, type Posture, type Rotation } from './document';
+import { createBoard, mirrorPart, pocketCells, partGeometry, taperCut, miterCut, bevelCut, miterRatio, type Board, type Posture, type Rotation } from './document';
+import { keptHalfSpace } from './angleCuts';
 import { arcChords, arcOf, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE } from './curves';
 import { toWorld as toWorldOf } from './snapPoints';
 import type { HoleRow, RoundTenon } from './types';

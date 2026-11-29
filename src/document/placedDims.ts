@@ -8,6 +8,7 @@ import type { Board, DimAnchor, DimFrac, Dimension, PlacedDimension, SloydDocume
 import type { Vec3 } from './lineModel';
 import { FRONT, SIDE, type P2, type View } from './drawing';
 import { formatLengthBare, type Units } from '../units/length';
+import { dot } from './vec';
 
 /**
  * Placed dimensions: anchors, the D decider and re-key (placed-dimensions spec §2, §2.1, §2.2, §3).
@@ -146,7 +147,6 @@ export function rekeyDimensions(doc: SloydDocument, rekey: Rekey): SloydDocument
  *  view direction, `a` and `b` the anchors projected into the view, the label built here (inv 19). */
 export interface PlacedLine { id: string; from: number; to: number; a: P2; b: P2; label: string }
 
-const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 
 /**
  * The sheet's placed dimensions (spec §6.1): X in Front along the paper, Y in Front up it, Z in Side along it (Side's right

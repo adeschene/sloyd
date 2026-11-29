@@ -1,5 +1,6 @@
 import { useStore } from './store';
-import { boardSnapPoints, createBoard, createDocument, worldParts } from '../document/document';
+import { createBoard, createDocument, worldParts } from '../document/document';
+import { boardSnapPoints } from '../document/snapPoints';
 import type { SloydDocument, SnapPoint } from '../document/document';
 
 // Selectable guides spec §3.2–§3.3, §7 (fu 591): guide selection is view state beside the part selection, written

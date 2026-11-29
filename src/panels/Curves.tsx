@@ -15,9 +15,9 @@ import { DimensionField } from './DimensionField';
 import { Popover } from './Popover';
 import { bandCurveRefusal, holeRefusal, mortiseRefusal, profileFaultsBefore, profileRefusal, refusalFor, optionReason } from './curveRefusal';
 import type { Control, Draft } from './curveRefusal';
+import { cap } from '../document/textCase';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
-const cap = (d: string) => d[0]!.toUpperCase() + d.slice(1);
 
 /** The in-face dimension of `through` that is not `d`. */
 const otherDim = (through: Dimension, d: Dimension): Dimension => uvDims(through).find((x) => x !== d)!;

@@ -39,61 +39,49 @@ export * from './frames';
 export * from './tree';
 export * from './treeEdit';
 export * from './treeOps';
-export {
-  boardExtents, boardCenter, reorientedPosition, axisDimensions, DIMENSION_ORDER, positionAxisOf,
-  horizontalOf, axisFrame, toWorldOffset, fromWorldOffset, spanToWorldOffset, spanFromWorldOffset, endFacing,
-} from './geometry';
-export type { Bounds, AxisMap } from './geometry';
-export { mirrorCut } from './mirrorCut';
-export { CHAMFER_EDGES, bevelAcross, bevelCut, bevelFields, chamferCut, chamferFields, defaultBevel, defaultChamfer, defaultRaisedPanel, ANGLE_CUT_FIELDS, ANGLE_CUT_KEYS, angleCutRemovesNothing, angleCutValues, angleCutsThatRemoveStock, copyAngleCut, defaultMiter, defaultMiterPair, defaultTaper, defaultTaperFaces, TAPER_FOUR, TAPER_TWO, depthAt, keptHalfSpace, miterCut, miterDegrees, miterFields, miterRatio, sameAngleCut, splitRegion, taperCut, taperFields, throughOf, touchedRegion, zeroStation } from './angleCuts';
-export type { BevelFields, ChamferEdge, ChamferFields, MiterFields, TaperFace, TaperFields, V3 } from './angleCuts';
-export {
-  HEAD_ANGLES, HOLE_COUNT_MAX, HOLE_EPS, HOLE_FIELDS, HOLE_KEYS, hasHead, headProblem, headReach, HOLE_SEGMENTS, PRISM_EPS, acrossOf, axialOffset, boardHoles, bodyPlanes,
-  clipPolygon, clipPlan, copyHoleRow, holeBottom, holeEnvelope, holeInstances, holePieces, holePrism, holeRims, holeRing, holeRowValues, holeTouches, holeTouchesBox,
-  insideHole, minusCover, minusPrism, mirrorHoleRow, ringInside, sameHoleRow, tiltedHole, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore,
-} from './holes';
+export { boardExtents, boardCenter, reorientedPosition, axisDimensions, DIMENSION_ORDER, positionAxisOf, axisFrame, toWorldOffset, fromWorldOffset, spanToWorldOffset } from './geometry';
+
+export { CHAMFER_EDGES, bevelAcross, bevelCut, bevelFields, chamferCut, chamferFields, defaultBevel, defaultChamfer, defaultRaisedPanel, angleCutRemovesNothing, angleCutValues, defaultMiter, defaultMiterPair, defaultTaper, defaultTaperFaces, TAPER_FOUR, TAPER_TWO, miterCut, miterDegrees, miterFields, miterRatio, taperCut, taperFields } from './angleCuts';
+export type { BevelFields, ChamferFields, MiterFields, V3 } from './angleCuts';
+export { HOLE_COUNT_MAX, HOLE_EPS, headReach, acrossOf, axialOffset, bodyPlanes, clipPolygon, clipPlan, holeBottom, holePieces, holePrism, holeRing, holeRowValues, holeTouches, holeTouchesBox, minusPrism, ringInside, tiltedHole, mm, defaultHole, defaultShelfPinRow, defaultHingeCup, defaultCountersunkScrew, defaultCounterboredScrew, defaultCamLock, defaultCamBoltBore } from './holes';
 export type { Hole, HeadKind, Plane } from './holes';
-export { bitVector, isTilted, retilt, tiltDegrees, tiltResultantDeg, tiltSightlineDeg, withinTiltBound } from './holeTilt';
-export { levelEndHoles, rebaseHoles } from './holeRebase';
-export { isSocketOf, legsUnder, legTenonPlan, socketPlan, socketRow, staleSocketOf, socketStale, socketsDisagree, socketFaulted, socketTooSteep, socketTooWide } from './legSockets';
-export { CURVE_EPS, CURVE_FIELDS, CURVE_KEYS, CURVE_SEGMENTS_MAX, CURVE_SEGMENTS_STORED_MAX, CURVE_TOLERANCE, copyCurve, curveValues, sameCurve, uvDims, arcOf, bowsInto, curveOutline, localSegments, arcChords, boundaryDistance, wasteContains, isAir, circleMeetsWaste, rectMeetsWaste, curveFaults, archCurve, archFields, bowCurve, bowFields, cornerCurve, cornerFields, deriveCurveKind, curveKindWord, curveAs, curveKindChoice, curvePlacement, defaultArch, defaultNotch, defaultBow, defaultCorner, defaultCorners, mirrorCurveCut, convexPieces, curvePlan, splitPieces, smoothLines } from './curves';
-export type { P2, LocalArc, LocalLine, LocalSeg, Outline, CurveFaultKind, CurveFault, ArchFields, BowFields, CornerFields, CurveKind, CurveKindChoice, CurvePlacement } from './curves';
-export { DEFAULT_PROFILE_EDGE, PROFILE_EDGES, PROFILE_KINDS, defaultProfile, profileAsymmetric, profileCurve, profileFields, profileAsCurve, profileOf, profileFromFields, profileToFields, mirrorProfile, sameProfile, copyProfile, geometryBoard, endToEnd, PROFILE_FIELDS, profileValues } from './profiles';
-export { BUILT_IN_BAND, BUILT_IN_BAND_ID, BAND_SIDES, withBands, bandOn, sameBands, copyBand, mirrorBands, canonicalBands, newBandType, sameBandType } from './bandModel';
+export { isTilted, retilt, tiltDegrees, withinTiltBound } from './holeTilt';
+
+export { legsUnder, staleSocketOf, socketStale } from './legSockets';
+export { CURVE_EPS, CURVE_SEGMENTS_MAX, CURVE_TOLERANCE, curveValues, uvDims, curveOutline, localSegments, arcChords, curveFaults, archCurve, archFields, bowCurve, bowFields, cornerCurve, cornerFields, deriveCurveKind, curveAs, curveKindChoice, defaultArch, defaultNotch, defaultBow, defaultCorner, defaultCorners } from './curves';
+export type { P2, LocalArc, CurveKindChoice } from './curves';
+export { DEFAULT_PROFILE_EDGE, PROFILE_EDGES, PROFILE_KINDS, defaultProfile, profileAsymmetric, profileFields, profileOf, profileFromFields, profileToFields, geometryBoard } from './profiles';
+
 export type { ProfileEdge, ProfileFields, ProfileKind } from './profiles';
-export { DRAWING_HOLE_SEGMENTS, holeDrawingSegments } from './holeDrawing';
-export { cutEntry, cutHoleRims, cutMouthT, entryWoodDepth, slideToCut, holeFaults, holeInStock, stockChecks } from './holeFaults';
-export type { CutEntry, HoleFault, HoleFaultKind, StockChecks, StockPlane } from './holeFaults';
-export { jointRefusal, taperJointRefusal } from './angledRefusal';
+
+export { cutHoleRims, holeFaults, holeInStock, stockChecks } from './holeFaults';
+export type { HoleFault, StockChecks } from './holeFaults';
+export { jointRefusal } from './angledRefusal';
 export type { AngleConflict, TaperConflict } from './angledRefusal';
-export { cleanName, uniqueName, dedupeNames } from './names';
+export { cleanName, uniqueName } from './names';
 import { cleanName, dedupeNames, uniqueName } from './names';
 import { capFault, capLoadSentence } from './caps';
 export type { Named } from './names';
-export { pocketEdges, pocketCells, CUT_GEOMETRY_FIELDS, CUT_GEOMETRY_KEYS, cutLabel, cutRegion, clippedRegion, cutShape, storedAsShape, cutRemovesNothing, cutsThatRemoveStock, pointToLocalXYZ, solidWorldBox, wholeBoard } from './cuts';
-export type { CutKind, CutShape, Point, Segment } from './cuts';
-export { BODY_EPS, SMOOTH_EPS, boardBodies, boardEdges, bodyEdges, bodyVerts, bodyVolume, geometryKey, partGeometry, PART_GEOMETRY_LIMIT } from './bodies';
-export type { PartGeometry } from './bodies';
+export { pocketCells, CUT_GEOMETRY_KEYS, clippedRegion, cutShape, storedAsShape, cutRemovesNothing, pointToLocalXYZ, solidWorldBox, wholeBoard } from './cuts';
+
+export { SMOOTH_EPS, partGeometry } from './bodies';
+
 export type { Body, BodyFace } from './bodies';
 export { buildCutList } from './cutlist';
-export { selectionWeight, weightOf, type WeightSummary } from './weight';
+export { selectionWeight } from './weight';
 export { findTenons } from './tenons';
-export type { Tenon } from './tenons';
-export type { CutList, CutListGroup, CutListRow } from './cutlist';
-export { buildDiagrams } from './diagram';
-export type { DiagramCut, DiagramHole, DiagramHoleSide, DiagramTenon, DiagramView } from './diagram';
-export { buildDepthField } from './depthField';
-export type { FaceCell } from './depthField';
-export { buildNesting, footprintsOf } from './nesting';
-export type { Nesting, NestedSheet, PlacedPart, UnplaceablePart, Footprint } from './nesting';
-export { CROSS_TOLERANCE, boardSnapPoints, canonicalLine, cutSnapPoints, guideCandidates, guideSnapPoints, heldBoard, heldRoot, lineCrossings, lineDir, lineSpan, lineThrough, newLineOf, ownedByGuide, sameLine, sameNewLine, tapeLineFor, offsetPoint, sameSnapPoint, snapPointsFor, tapeAxisFromKey, towardFor } from './snapPoints';
-export type { BoardSnapPoint, NewLine, SnapKind, SnapOwner, SnapPoint, Vec3 } from './snapPoints';
-export { FACE_PROBE, keepsCandidate, lineFaceCandidates, lineFaceHits } from './lineFaces';
+
+export type { DiagramCut, DiagramView } from './diagram';
+
+export type { Nesting, NestedSheet } from './nesting';
+export { canonicalLine, guideCandidates, guideSnapPoints, heldBoard, heldRoot, lineDir, lineSpan, lineThrough, newLineOf, ownedByGuide, sameNewLine, tapeLineFor, offsetPoint, sameSnapPoint, snapPointsFor, tapeAxisFromKey, towardFor } from './snapPoints';
+export type { BoardSnapPoint, NewLine, SnapKind, SnapPoint } from './snapPoints';
+export { keepsCandidate, lineFaceCandidates } from './lineFaces';
 export { partBounds, partsBounds } from './worldBounds';
 export { leanMap } from './lean';
-export { keptBySection, sectionAxisIndex, sectionPlaneOf, sectionSpan, sectionCaps, unionOutline, SECTION_EPS } from './section';
+export { keptBySection, sectionPlaneOf, sectionSpan, sectionCaps } from './section';
 export { unionLoops } from './outline';
-export type { Section, SectionAxis, SectionCap } from './section';
+export type { Section, SectionAxis } from './section';
 
 /**
  * v5 added `stock.kerf`.
@@ -857,7 +845,7 @@ function validateMiterSlots(raw: unknown, known: ReadonlySet<string> = BUILT_IN_
     // Schema 40: `through` is `true` or absent, and a through slot carries none of the stopped-only keys.
     if (s.through !== undefined && s.through !== true) continue;
     const stopped = s.through === undefined;
-    // Schema 42: `biscuit` is one of the three sizes, on a STOPPED slot; anything else drops the SLOT (never a guessed size).
+    // `biscuit` is one of `BISCUIT_SIZES` (five since schema 44), on a STOPPED slot; anything else drops the SLOT (never a guessed size).
     if (s.biscuit !== undefined && (!stopped || !(typeof s.biscuit === 'string' && BISCUIT_SIZES.includes(s.biscuit as BiscuitSize)))) continue;
     if (stopped ? !side(s.stationFrom) || !nonNeg(s.station) || !positive(s.long) : s.stationFrom !== undefined || s.station !== undefined || s.long !== undefined) continue;
     // An unknown material id drops the KEY (the slot is kept), as a part's unknown material falls back (validateSharedFields).
@@ -878,7 +866,7 @@ function validateMiterSlots(raw: unknown, known: ReadonlySet<string> = BUILT_IN_
  * A part's FACE biscuit slots (butt biscuits spec §3, §3.1, schema 43), or undefined (no key). Dropped, never clamped: not an
  * object; a `face` or `along` that is not a dimension, or `along === face`; a `from`, `alongFrom` or `acrossFrom` that is not
  * min | max; a non-finite or negative `station` or `inset` (0 is KEPT); a non-finite or non-positive `long`, `short` or `depth`;
- * a `biscuit` missing or not one of the three sizes; an extra `through` or `material` (a face slot has neither). A well-formed
+ * a `biscuit` missing or not one of `BISCUIT_SIZES`; an extra `through` or `material` (a face slot has neither). A well-formed
  * slot whose numbers do not take its biscuit is KEPT (faulted later, `size`). Ids share ONE scope with the part's miter slots
  * (`seen`, invariant 33): the first keeps its id, a later one is re-minted. Stored in canonical order (size-independent).
  */
@@ -1169,7 +1157,7 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
     if (typeof t.packSize !== 'number' || !Number.isInteger(t.packSize) || t.packSize < 1 || t.packSize > PACK_SIZE_MAX) continue;
     const price = t.pricePerPack === undefined ? null : t.pricePerPack;
     if (price !== null && !(typeof price === 'number' && Number.isFinite(price) && price >= 0)) continue;
-    // Schema 42: the biscuit marker is one of the three sizes, once per size (the FIRST type keeps it; a later one is kept without it).
+    // The biscuit marker is one of `BISCUIT_SIZES` (five since schema 44), once per size (the FIRST type keeps it; a later one is kept without it).
     const marker = typeof t.biscuit === 'string' && BISCUIT_SIZES.includes(t.biscuit as BiscuitSize) && !marked.has(t.biscuit) ? (t.biscuit as BiscuitSize) : undefined;
     if (marker !== undefined) marked.add(marker);
     out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}) });
@@ -1178,7 +1166,8 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
 }
 
 /** A holder's hardware (hardware spec §2.2; links, schema 36): an entry whose count is not an integer in [1, HARDWARE_COUNT_MAX], or whose
- *  type names no hardware type, is dropped; one per type (the first wins), canonical order. */
+ *  type names no hardware type, is dropped; one typed entry per type and one link per (type, row), the first wins
+ *  (`canonicalHardware`), canonical order. */
 function validateHardware(raw: unknown, typeIds: ReadonlySet<string>, rowIds?: ReadonlySet<string>): HardwareUse[] {
   if (!Array.isArray(raw)) return [];
   const out: HardwareUse[] = [];

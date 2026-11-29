@@ -1,3 +1,4 @@
+import { BAND_FIELDS, bandValues } from './bandModel';
 import { describe, expect, it } from 'vitest';
 import type { Board } from './types';
 import {
@@ -281,5 +282,14 @@ describe('glueLines (edge banding chunk 2, Q4/Q5)', () => {
     expect(glueLines(banded, types)).toBe(glueLines(banded, types));
     expect(Object.isFrozen(glueLines(banded, types))).toBe(true);
     expect(Object.isFrozen(glueLines(banded, types)[0]!.a)).toBe(true);
+  });
+});
+
+describe('bandValues reads inv 40\'s table (cleanup round)', () => {
+  it('is BAND_FIELDS in order, and the string is unchanged (`across:from:type`), since signatures read it', () => {
+    expect(Object.keys(BAND_FIELDS)).toEqual(['side', 'type']);
+    expect(bandValues({ side: { across: 'width', from: 'max' }, type: 'bt-1' })).toBe('width:max:bt-1');
+    expect(sameBands([{ side: { across: 'length', from: 'min' }, type: 'a' }], [{ side: { across: 'length', from: 'min' }, type: 'b' }])).toBe(false);
+    expect(sameBands([{ side: { across: 'length', from: 'min' }, type: 'a' }], [{ side: { across: 'length', from: 'max' }, type: 'a' }])).toBe(false);
   });
 });

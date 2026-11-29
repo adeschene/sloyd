@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `15830b3d` (merge of `deps-r17`), bundle `index-h3ylsp8q.js`, CSS `index-QzqspeGu.css`, SCHEMA 44** (code review R17, deploy and dependencies, fu 888, deployed 2026-11-29; nginx 1.31.10, SDK 1.8; detail: `docs/rounds.md`).
-- **Rollback:** to any build back to `366547dd` is free (no schema change; what each brings back: `docs/rounds.md`) — but one before `5433d84c` re-saves every project it opens (L3); the nearest refusing boundary is `9f20152f` (schema 43): export first. Bundles, reasons, older boundaries: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-29):** the cleanup round (`docs/code-review-2026-11-22.md` §5; fu 887's copy review owed) (`docs/code-review-2026-11-22.md` §5); owed: fu 886 G9 (ask first), fu 882 B-1 (ask first) and the `dovetailLipsFacing` copy review; fu 879's sliver rest and one-level cycles (ask first), the hangs clauses' copy review; fu 877 F1, F3 and fu 872 (d) ask first. Other work: `docs/rounds.md`.
+- **Production: `15830b3d` (merge of `deps-r17`), bundle `index-h3ylsp8q.js`, CSS `index-QzqspeGu.css`, SCHEMA 44** (R17, fu 888, 2026-11-29; detail: `docs/rounds.md`).
+- **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT (2026-11-29):** the cleanup round on `cleanup` (fu 889), then the runtime dependency updates (fu 888, a round with a browser pass). Owed and ask-first items (copy reviews 887, 882, 879; 886 G9, 882 B-1, 879's new rules, 877 F1/F3, 872 (d)): `docs/follow-ups.md`, "Open, per round (index)".
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -78,7 +78,9 @@ Each layer depends only on the ones before it:
    the app.
 5. **`generate`** — prompt and run loop; imports only `document` and `llm`.
 6. **`viewport`** (react-three-fiber) and **`panels`** (React) — read/write through the
-   store, import `document` directly; `panels` also imports the `storage` singleton.
+   store, import `document` directly; `panels` also imports the `storage` singleton, and `generate`/`llm` for the AI
+   dialogs. `src/layers.test.ts` guards the order (runtime imports); `src/exports.test.ts` fails a new export no
+   production module imports (today's set: `src/exports.allow.json`, which only shrinks).
 
 **The `→ units` edge rule: a module imports `units` when it produces a string a person
 reads off the page, and not otherwise.** Which files take it: `docs/module-map.md` ("The `→ units` edge, file by file"); do not generalise to "everything under
@@ -207,7 +209,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     don't cache per solid on it alone. A dep entry over a value nothing subscribes to is
     the same failure. It includes every hole row and curve. Bands are NOT in it: BoardMesh's memos add
     `bandViewSignature`, because a band type edit keeps the board object.
-16. **Edge lines come from `boardEdges` (`edgesOf`'s three-way choice), not from the solids. A marker or line must sit on a feature that is actually drawn.** No facet lines: a
+16. **Edge lines come from `edgesOf`'s three-way choice (read as `partGeometry(b).edges`; `boardEdges` is its uncached test seam), not from the solids. A marker or line must sit on a feature that is actually drawn.** No facet lines: a
     hole draws rims, never wall facets; a curve its outline, a through line only at a SHARP vertex; a stopped profile's run-out, a swept profile and
     a round tenon's round side draw none. **A run-out joins only faces of its own path end**. **The fast swept edge path skips
     edges but never faces**.
@@ -359,8 +361,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 47. **Exploded is read-only.** `explode > 0`: `edit()`, `undo` and `redo` are the gate (a saved-view write via `editViews`
     the one exception); actions with side effects outside `edit()` refuse at entry (`readOnly()`); `setTool` refuses all but
     Select; `setExplode` is the one writer. The UI lock is `EditLock`'s disabled `<fieldset>` around EDITING regions only; the
-    explode offset is a render-time translation, never written back. **Drawings:** `drawView` takes lines from `boardEdges`
-    and `holeDrawingSegments`, occluders from the HOLE-FREE `worldBodies` (ONE exception: a head's inner ring seen into the head along its axis is not hidden by its own part, R9); ONE facing test (`EDGE_ON`). Non-curved drawings
+    explode offset is a render-time translation, never written back. **Drawings:** `drawView` takes lines from `partGeometry(b).edges`
+    and `holeDrawingTagged`, occluders from the HOLE-FREE `worldBodies` (ONE exception: a head's inner ring seen into the head along its axis is not hidden by its own part, R9); ONE facing test (`EDGE_ON`). Non-curved drawings
     are byte-for-byte unchanged (`drawingIdentity`).
 48. **`boardBodies` is the ONE place angle cuts, curves, profiles, round tenons, dovetails and rect tenons become geometry, and bodies
     stay CONVEX; `pocketCells` is stock minus RECTANGULAR cuts only.** Anything that draws, edges,
@@ -518,7 +520,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **Rounding (D8, R5):** a planner rounds from a reference every placement shares: a FRAME run from its LONG POINT, a CASE run each inset from its NEARER end (`symmetricRound`, a lone middle item exact); Key keeps KM-R6.
     **BISCUIT slot (`biscuit?: '0'|'10'|'20'|'H9'|'FF'`, schema 42; H9 and FF schema 44, face frames):** a STOPPED slot (never through, no `material`) whose floor is a MINOR circular arc; `isBiscuitSlot` the ONE
     predicate, `biscuitLens` the ONE reader of its curved shape (a miter entry point over the ONE lens core `lensOn`, shared with face slots, inv 70): the JUDGED (circumscribed) lens read by every fault test, its own and every other decider's
-    (CONSERVATIVE, through `slotHull`/`slotPlanes`) and by the planner's stops, the DRAWN (inscribed) lens by everything drawn or cut away (lines, `arcOutline`,
+    (CONSERVATIVE, through `slotHull`) and by the planner's stops, the DRAWN (inscribed) lens by everything drawn or cut away (lines, `arcOutline`,
     `slotVoid` caps, the diagram). **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.** `size` adds the biscuit's fit and the minor arc; every judged vertex is a FLOOR vertex (R5). **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
     It pairs only with a slot of its own size; `splineJoints` never returns it, `biscuitJoints` is THE recogniser (holds toward the floor, inv 39 (d); inv 38). **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.**
     `biscuitPlan` (`biscuits.ts`) the ONE planner (the spline planner's steps factored): one size per action, the slide rounded from its edge, the count by the PLANNED
@@ -547,7 +549,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16152 tests (2 todo) across 495 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16162 tests (2 todo) across 498 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -556,7 +558,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–888). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–889). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

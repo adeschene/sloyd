@@ -1,4 +1,6 @@
-import { clipPolygon, createBoard, defaultProfile, PROFILE_EDGES, profileCurve, curvePlan, holePrism, holeRing, defaultArch, defaultBow, defaultHingeCup, defaultNotch, defaultShelfPinRow, holeFaults, holeInStock, holePieces, holeTouches, partGeometry, sectionCaps, stockChecks } from '../document/document';
+import { clipPolygon, createBoard, defaultProfile, PROFILE_EDGES, holePrism, holeRing, defaultArch, defaultBow, defaultHingeCup, defaultNotch, defaultShelfPinRow, holeFaults, holeInStock, holePieces, holeTouches, partGeometry, sectionCaps, stockChecks } from '../document/document';
+import { curvePlan } from '../document/curves';
+import { profileCurve } from '../document/profiles';
 import type { Board, CurveCut, Hole, HoleRow, V3 } from '../document/document';
 import type { ProfileCut, ProfileEnd, ProfileKind } from '../document/types';
 import { canonicalRun, geometryBoard, profileFaults, shapedPart } from '../document/profiles';

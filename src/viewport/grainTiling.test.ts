@@ -1,14 +1,13 @@
 import * as THREE from 'three';
-import {
-  axisDimensions, axisFrame, boardExtents, DIMENSION_ORDER, fromWorldOffset, holeInStock, pocketCells, createBoard, solidWorldBox, wholeBoard,
-} from '../document/document';
+import { axisDimensions, axisFrame, boardExtents, DIMENSION_ORDER, fromWorldOffset, holeInStock, pocketCells, createBoard, solidWorldBox, wholeBoard } from '../document/document';
 import type { Region } from '../document/document';
 import { chiralAngled, chiralPart, turnedAbout } from '../document/turnFixtures';
 import { mirrorPart } from '../document/frames';
 import { ARCH } from '../document/curveFixtures';
-import { boardBodies } from '../document/document';
+import { boardBodies } from '../document/bodies';
 import { boardUVOffset, boardUVs, boardUVSignature, bodyMesh, drawsAsBox, facePlans, faceTriangles, holeMesh, holesMesh } from './grainTiling';
-import { boardHoles, holePrism, holeRing, holeTouchesBox, HOLE_SEGMENTS, minusPrism, partGeometry, stockChecks } from '../document/document';
+import { holePrism, holeRing, holeTouchesBox, minusPrism, partGeometry, stockChecks } from '../document/document';
+import { boardHoles, HOLE_SEGMENTS } from '../document/holes';
 import { curveOutline, localSegments } from '../document/document';
 import type { Body, LocalArc, V3 } from '../document/document';
 import { cornerCurve } from '../document/document';

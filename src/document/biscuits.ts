@@ -38,6 +38,8 @@ import {
 } from './biscuitText';
 import { storageKey } from './treeEdit';
 import { acrossPlace, rowConsts, rowDistance, rowsKept, twoRowNeed, webBound, type RowsField } from './biscuitRows';
+import { dot, sub } from './vec';
+import { EPS } from './tolerance';
 
 /*
  * Biscuit the miters (biscuits spec §8): the plan and its write. Pure and numbers-only (its sentences are `biscuitText.ts`'; no
@@ -72,9 +74,6 @@ export interface PlanScope {
   rowsFor?: (sides: readonly string[]) => 1 | 2 | null;
 }
 
-const EPS = 1e-9;
-const sub = (p: readonly number[], q: readonly number[]): V3 => [p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!];
-const dot = (p: readonly number[], q: readonly number[]) => p[0]! * q[0]! + p[1]! * q[1]! + p[2]! * q[2]!;
 
 /** The Count rules (spec §8.2, C4), inches: one biscuit about every 4" (100 mm), gaps 1/4" (6 mm). */
 const COUNT_IMPERIAL = { unit: 4, gap: 1 / 4 };
@@ -411,7 +410,8 @@ export interface ButtPlan {
 }
 
 /** The Count's cap and spacings (spec §8.2, C5), inches: end joints about 6" (150 mm), edge joints about 8" (200 mm). */
-const BUTT_COUNT_MAX = 24;
+/** Biscuit the joints' count limit, read by its panel (cleanup round). */
+export const BUTT_COUNT_MAX = 24;
 const SPACING_IMPERIAL = { end: 6, edge: 8 };
 const SPACING_METRIC = { end: 150 / 25.4, edge: 200 / 25.4 };
 

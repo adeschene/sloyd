@@ -6,6 +6,7 @@ import { dovetailJointZones } from './dovetails';
 import { fingerJointZones } from './boxJoints';
 import type { JointZone } from './jointClear';
 import { profileView } from './profiles';
+import { EPS } from './tolerance';
 
 /**
  * Every field of `RectTenon` that decides "same tenon": all but `id` (apron tenons spec §3.1). A TABLE CHECKED AGAINST THE
@@ -99,7 +100,6 @@ export function lowerRectTenons(stored: RectTenon[] | undefined, draft: Pick<Boa
 
 // ---- The shape and the faults (apron tenons spec §3.2, §3.4) --------------------------------------------------------------
 
-const EPS = 1e-9;
 type Plane = { n: V3; d: number };
 const other = (e: RectTenon['end']): RectTenon['end'] => (e === 'min' ? 'max' : 'min');
 

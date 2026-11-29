@@ -16,6 +16,7 @@ import { faceCover, twinFaces } from './seams';
 import { sweptSmoothPair } from './sweptEdges';
 import { builtRectTenons, haunchHalfSpaces, kerfBottomPlane, kerfSlabs, rectTenonValues, shoulderPlane, tenonHalfSpaces } from './rectTenons';
 import { hasStep, mortiseShapes, mortiseValues, stepLeavesStock, stepPrism, type MortiseShape } from './mortises';
+import { add, cross, dot, len, scale, sub } from './vec';
 
 /** Inches. Below any bench precision, above float drift on part-sized numbers. */
 export const BODY_EPS = 1e-9;
@@ -58,9 +59,6 @@ export interface BodyFace {
  */
 export interface Body { box: Region | null; faces: BodyFace[] }
 
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; };
 
 function boxFaces(r: Region): BodyFace[] {
@@ -526,9 +524,6 @@ export function bodyVolume(body: Body): number {
   return v / 3;
 }
 
-const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const scale = (a: V3, s: number): V3 => [a[0] * s, a[1] * s, a[2] * s];
-const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
 
 /**
  * Inches. A polygon edge this short is a sliver, not a feature: `clip` keeps
@@ -1344,7 +1339,8 @@ export function smoothJoins(board: Board): readonly SmoothJoin[] {
 /**
  * A part's edge lines (invariant 16): `pocketEdges`' exact grid rule for a part
  * without angle cuts or curves, `curvedEdges` for a curved part, `bodyEdges`
- * otherwise. The ONE name every edge drawer (BoardMesh, the drawings) reads.
+ * otherwise. Uncached, for tests: every edge drawer (BoardMesh, the drawings) reads the same `edgesOf`
+ * through `partGeometry(b).edges` (cleanup round, fu 889).
  */
 export function boardEdges(board: Board): Segment[] {
   board = geometryBoard(board);

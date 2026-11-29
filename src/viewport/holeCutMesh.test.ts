@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { boardBodies, boardCenter, createBoard, cutEntry, holeInstances } from '../document/document';
+import { boardCenter, createBoard } from '../document/document';
+import { boardBodies } from '../document/bodies';
+import { cutEntry } from '../document/holeFaults';
+import { holeInstances } from '../document/holes';
 import { fromWorld } from '../document/snapPoints';
 import { holeMesh } from './grainTiling';
 import type { AngleCut, HoleRow } from '../document/types';

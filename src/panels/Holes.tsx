@@ -14,9 +14,9 @@ import { Popover } from './Popover';
 import { HARDWARE_COUNT_MAX } from '../document/hardwareModel';
 import { linkedCount, takesText } from '../document/hardware';
 import { AngleField } from './AngleField';
+import { cap } from '../document/textCase';
 
 const DIMS: Dimension[] = ['length', 'width', 'thickness'];
-const cap = (d: string) => d[0]!.toUpperCase() + d.slice(1);
 
 /** The refusal for an edit that ADDS a fault (spec §7, amended), worded per kind. */
 function refusal(f: HoleFault, r: Omit<HoleRow, 'id'>, rowId: string): string {

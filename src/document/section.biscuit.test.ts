@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createBoard, miterCut, keptHalfSpace, type Board } from './document';
+import { createBoard, miterCut, type Board } from './document';
+import { keptHalfSpace } from './angleCuts';
 import { biscuitLens, slotFace } from './miterSlots';
 import { biscuitArcRadius, biscuitSpec } from './biscuitModel';
 import { miterSlotFaults } from './miterSlotFaults';

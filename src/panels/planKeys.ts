@@ -2,6 +2,7 @@ import type { Drawing, P2, Seg2, View } from '../document/drawing';
 import type { PartFeature } from '../document/featureKeys';
 import { labelHeight, labelWidth } from './diagramLabels';
 import { toSvg, type Placement } from './planLayout';
+import { dot } from '../document/vec';
 
 /**
  * The trio's feature keys (feature callouts spec §4): per feature one view (§2.3), letters by identical key line in
@@ -19,7 +20,6 @@ export interface KeyPlan { radius: number; tags: KeyTag[]; lines: KeyLine[]; not
 
 export const letterOf = (i: number): string => (i < 26 ? String.fromCharCode(65 + i) : letterOf(Math.floor(i / 26) - 1) + letterOf(i % 26));
 
-const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
 /** Ties go Front, then Side, then Plan (§2.3); `views` arrive Plan, Front, Side. */
 const TIE = [1, 2, 0];
 

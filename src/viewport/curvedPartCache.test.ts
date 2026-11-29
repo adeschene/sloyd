@@ -11,6 +11,7 @@ async function fresh() {
   return {
     gt: await import('./grainTiling'),
     doc: await import('../document/document'),
+    bodies: await import('../document/bodies'),
     banding: await import('../document/banding'),
   };
 }
@@ -55,7 +56,7 @@ describe('curvedPart: twins that differ only in what makes a mortise clean (code
     const expected = draw(alone, t0[second], t0.types);
     const m = await fresh();
     const t = twins(m);
-    expect(m.doc.geometryKey(t.A)).toBe(m.doc.geometryKey(t.B)); // the premise: one cache entry for both
+    expect(m.bodies.geometryKey(t.A)).toBe(m.bodies.geometryKey(t.B)); // the premise: one cache entry for both
     draw(m, t[first], t.types);
     const got = draw(m, t[second], t.types);
     expect(got.cracks).toBe(expected.cracks);

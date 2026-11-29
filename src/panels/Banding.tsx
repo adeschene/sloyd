@@ -6,9 +6,9 @@ import { endWord } from '../document/holeText';
 import { Popover } from './Popover';
 import type { PopoverItem } from './Popover';
 import { bandEditRefusal, bandsShownCorner } from './bandingRefusal';
+import { cap } from '../document/textCase';
 
 const MIXED = '__mixed';
-const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** Profiles' side words: `width min side`, `length max end`. */
 const sideText = (s: ProfileSide) => `${s.across} ${s.from} ${endWord(s.across)}`;
 const CORNER_LABEL: Record<CornerRule, string> = { long: 'Long edges run through', ends: 'Ends run through', mitre: 'Mitred' };

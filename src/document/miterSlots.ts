@@ -5,6 +5,7 @@ import { DIMENSION_ORDER } from './geometry';
 import { HOLE_EPS, PRISM_EPS, type Plane } from './holes';
 import { CURVE_TOLERANCE } from './curves';
 import { BLADE_RADIUS, biscuitArcRadius, biscuitSizeRank, isBiscuitSlot } from './biscuitModel';
+import { sub } from './vec';
 
 /**
  * Every field of `MiterSlot` that decides "same slot": all but `id` (splined miters spec §3, invariant 40). A TABLE CHECKED
@@ -161,7 +162,6 @@ export function slotMiter(b: Part, end: CutFrom): AngleCut | null {
 export interface SlotFace { o: V3; u: V3; v: V3; n: V3; U: number; V: number }
 
 const E_T: V3 = [0, 0, 1];
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 /**
  * The face frame (spec §3) of the end's usable miter, null when it has none (`slotMiter`).
