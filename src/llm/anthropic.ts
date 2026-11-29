@@ -40,9 +40,10 @@ const priced = (t: LlmTokens, p: Price) =>
 /** Opus 5.5's own default, set explicitly so Sonnet 5.5 (default `high`) runs at the same level. Retuning needs paid runs. */
 const EFFORT = 'medium';
 /**
- * Streaming, so a large ceiling costs nothing unless used. 64,000 (R16): Refine's output measured ~0.9 tokens per
- * character of the design, and a design at Refine's cap (60 distinct parts with features) reaches ~30,000 characters,
- * so 32,000 could truncate it on every one of the loop's paid attempts.
+ * Streaming, so a large ceiling costs nothing unless used. 64,000 (R16, D16): Refine's output measured ~0.9 tokens per
+ * character of the design, and a design at Refine's cap of 60 distinct parts measured (2026-11-29) 8,920 characters
+ * plain, 16,360 with a hole row on each part, 24,297 with a profile on each; holes and profiles together pass 32,000,
+ * which would truncate on every one of the loop's paid attempts.
  */
 const MAX_TOKENS = 64000;
 
@@ -167,7 +168,8 @@ export class AnthropicClient implements LlmClient {
       message = await stream.finalMessage();
     } catch (e) {
       // A connection that drops mid-response surfaces from the body read as the browser's own TypeError, unwrapped by the
-      // SDK (G8, R16); inside this span nothing else throws one. What that call was billed cannot be known.
+      // SDK (G8, R16). Consequence: a real bug that throws a TypeError in this span also reads as a dropped connection, and
+      // Add joinery falls back on it. What a dropped call was billed cannot be known.
       if (e instanceof TypeError && !signal.aborted) throw new LlmError('network', 'The connection to the Claude API dropped mid-reply — try again.');
       throw toLlmError(e, signal);
     }

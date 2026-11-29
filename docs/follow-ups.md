@@ -11430,17 +11430,18 @@ rethrows a body-read failure unwrapped; `client.js` retries only on a failed res
   it (Add joinery no longer quietly uses built-in rules), Generate stops its siblings. A stored model Settings no longer
   offers is never sent: `isOfferedModel`, ONE gate in App (`llmReady`); the dialogs' button reads `Choose a model in
   Settings`, no estimate shows, and Settings says the saved id is not used.
-- **CHANGED (D16):** `MAX_TOKENS` 32,000 to 64,000 (Refine at its cap can pass 32,000 output tokens; streaming, so unused
-  ceiling costs nothing).
+- **CHANGED (D16):** `MAX_TOKENS` 32,000 to 64,000. Measured: a design at Refine's cap of 60 distinct parts is 8,920
+  characters plain, 16,360 holed, 24,297 profiled; holes and profiles together pass 32,000 output tokens at ~0.9 a character.
 - **Checked, no change:** model ids (Opus 5.5, Sonnet 5.5 current), Opus 5.5's prices, `thinking: adaptive`, effort inside
   `output_config` (`medium` is Opus 5.5's default, set explicitly for Sonnet 5.5's `high`), the fallback beta header and the
   `'default'` form, the cached prefix (~3,700 tokens, over the 5.5 models' 512 minimum), the SDK's `maxRetries: 2` (retries
   happen before a body and are not billed twice; kept, D17), `anthropic-version` 2023-06-01 (the SDK's; the upgrade is R17).
 - **Record-only:** the docs' table says to drop thinking blocks before a `fallback` block when echoing a turn, and also that
   a verbatim echo with the block in place is validated; inv 37 echoes verbatim and stays. The `elsewhere` dearest-rate
-  fallback is reachable only if Anthropic routes to a model the table lacks.
+  case is reachable only if Anthropic routes to a model the table lacks, and is not announced (D15). A TypeError from a real
+  bug inside `complete`'s call now reads as a dropped connection.
 - **Ask first:** retuning effort (paid runs); the copy review of the four new sentences (`The Claude API does not offer
   the model chosen in Settings — choose another.`, `The connection to the Claude API dropped mid-reply — try again.`,
   Settings' `The model saved before (…) is no longer offered. Nothing runs until you save a model here.`, the button
   `Choose a model in Settings`).
-**Status:** built on `client-r16`, not merged. Suite 16147 + 2 todo across 495 files; `npm run build` passes. One timing guard (curvesPerf) failed at load ~25 (host ffmpeg jobs) and fails worse on `master` at the same load: load, not R16. Every fix mutation-checked (24 mutants, all killed).
+**Status:** built on `client-r16`, not merged. Suite 16147 + 2 todo across 495 files; `npm run build` passes. One timing guard (curvesPerf) failed at load ~25 (host ffmpeg jobs) and fails worse on `master` at the same load: load, not R16. Every fix mutation-checked: 25 mutants, all killed in the end (R5, a failure billed only on a fallback model, survived until its own test was added).

@@ -144,10 +144,14 @@ describe('useGenerations', () => {
     expect(result.current.rows[0].status).toBe('ready');
   });
 
-  it('an auth failure stops every run and says why on each row', async () => {
+  // R16 (G4): a model the API does not serve is a setting too — every sibling would fail the same way.
+  it.each([
+    ['an auth failure', 'auth', 'API key was rejected — check Settings.'],
+    ['a model failure', 'model', 'The Claude API does not offer the model chosen in Settings — choose another.'],
+  ] as const)('%s stops every run and says why on each row', async (_n, kind, message) => {
     let n = 0;
     const c = planned(planOk(), (_req, signal) => {
-      if (++n === 1) return Promise.reject(new LlmError('auth', 'API key was rejected — check Settings.'));
+      if (++n === 1) return Promise.reject(new LlmError(kind, message));
       return new Promise((_, reject) => {
         signal.addEventListener('abort', () => reject(new LlmError('cancelled', 'Cancelled.')));
       });
@@ -155,7 +159,7 @@ describe('useGenerations', () => {
     const { result } = setup();
     act(() => result.current.start(c, settings, 3));
     await waitFor(() => expect(result.current.live).toBe(0));
-    expect(result.current.rows.every((r) => r.status === 'failed' && r.error?.includes('API key'))).toBe(true);
+    expect(result.current.rows.every((r) => r.status === 'failed' && r.error === message)).toBe(true);
     expect(createProject).not.toHaveBeenCalled();
   });
 
@@ -262,6 +266,9 @@ describe('useGenerations — batch planning (fu 164)', () => {
     ['a rate limit', () => Promise.reject(new LlmError('rate-limit', 'Rate limited.')), null],
     ['a network failure', () => Promise.reject(new LlmError('network', 'Could not reach the Claude API.')), null],
     ['another API error', () => Promise.reject(new LlmError('other', 'The Claude API returned an error: 400')), null],
+    // R16 (G8): a refusal can be billed; what it says it cost is shown, not dropped.
+    ['a billed refusal', () => Promise.reject(new LlmError('refused', 'The model declined this request.', usage)), 0.01],
+    ['an unbilled refusal', () => Promise.reject(new LlmError('refused', 'The model declined this request.')), null],
   ] as const)('falls back to the built-in roles on %s, and the runs still go', async (_n, plan, cost) => {
     const c = planned(plan);
     const { result } = setup();
