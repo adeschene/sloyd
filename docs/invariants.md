@@ -512,6 +512,29 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     piece: a joint does not stop a piece tipping. A document with no built tenon and no dowel pair passes `partners` and `joint` as
     null (and with no built tenon or curve, `stands`) and takes every walk as before. Known limits: first match wins (fu 461); a leaning leg standing only on a foot tenon gets the
     `Level the ends` hint, which would not help (fu 462).
+    **The sliver rest (fu 879 S1, 2026-11-30; spec `docs/superpowers/specs/2026-11-30-sloyd-support-sliver-cycles-design.md`):** ADDED
+    after the per-part test, which runs exactly as before (`isHeld`'s clauses are factored into `heldClauses`, read by `isHeld` and by
+    `holdingContacts`: ONE decision). A part the test passes, NOT leaning, and NOT held by (b) or (d), is judged on the contacts the
+    OUTER test's (a) and (c) accept (`holdingContacts`) — none of them a VERTICAL lap (a side contact on X or Z: never a sliver, the
+    user's ruling after the final review; a stile glued up a panel's edge) — on each horizontal axis (X, Z; the vertical never) the footprint is the hull of
+    those contacts that lie ALONG it (`c.axis !== axis`; an axis none lies along is not judged), `s` its length, `o` the larger overhang
+    past it. It is reported `'hangs'` when, on some axis, the CENTRE of the part and everything it ALONE carries (`carriedCentre`, box
+    volume as weight) lies outside the footprint AND `o > SLIVER_RATIO · s` (`SLIVER_RATIO = 3`). No sliver report when the whole piece
+    is reported `'tips'` (one fault, one report). A holding contact with no rectangle (a leaning part's rest) is never judged. Why the
+    centre and the carried load (the user's rulings during the build): the ratio alone flagged a balanced top on a 3/4" spine (every
+    pedestal table) and a rail balanced by a part lying across its far end; the centre alone was rejected in R8a (the glued stool seat:
+    8" past a 4" lap passes the ratio).
+    **The loops (fu 879 C1, 2026-11-30, the same spec):** ADDED after the per-part test and the sliver rule. `heldFromFloor` grows a
+    held set from a seed — the parts on the floor and EVERY part already reported or skipped (`'hangs'`, overlapping, outside the
+    grounding walk: one fault, one report) — adding a part held through parts already in it: (a) or (c) by `holdingContacts`
+    restricted to them; (d) a joint partner in it; (b) both faces of an X or Z pair covered `HELD_COVERAGE` by parts in it, where a ROW
+    of parts butted end to end on that axis (facing faces covered each way) whose two outer faces are so covered joins whole (two
+    blocks in a row between posts). Among the parts it never reaches, `loopsOf` finds the strongly connected components (two parts or
+    more) of the HOLDS graph `j → i` (a rest, a side contact on X or Z, a broad-face lap that is not `i`'s top — a part above never
+    holds the one below — or a joint). A loop is reported (`'hangs'`, naming its parts, one per loop) unless ANOTHER loop explains it
+    (the pass, with that loop counted as held, reaches all of it: loads lapped to each other on a loop's panel, a hanger under it); two
+    that explain each other report the lower-indexed. Rulings made in the build (recorded in fu 879): the sliver rule is NOT re-run
+    inside the pass, and "root loops only" was tried and replaced (a hanger under a loop hid it).
 40. **Anything deciding "same cut" derives from `CUT_GEOMETRY_FIELDS` (`cuts.ts`), checked
     against `Cut` by `satisfies`.** Do not replace the table with a list in a function body
     or add an exclusion without a written reason. `cutsThatRemoveStock` decides which cuts

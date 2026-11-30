@@ -4376,7 +4376,8 @@ the case is unseen or by design:
 - **Mutual lapping.** Two panels glued face to face, each touching the posts by a sliver, are
   each "held" by the other through (c). Nothing in either is anchored. The generator has not
   produced it. **CLOSED by D6 (fu 879, code review R8): a side lap now counts only when the part lapped is held without it.**
-  A sliver REST (a plank 1/16" on a table's edge) stays open: the centre rule D6 tried was rejected (fu 879).
+  A sliver REST (a plank 1/16" on a table's edge) stays open: the centre rule D6 tried was rejected (fu 879). **Built 2026-11-30
+  (fu 879 S1): the centre of the part and its carried load past its footprint AND an overhang over 3 × the support.**
 - **Coverage is summed, not unioned.** Two contact rectangles that overlap on one face count
   twice toward 50%. It is capped at 100%, and it is reachable only when the touching parts
   themselves overlap, which is already its own violation.
@@ -11292,6 +11293,46 @@ least fixed point of "held", with a (b) chain counted as one span held when both
 N1's sliver rest unchanged (open; `REST_AREA` 1e-9 is the leaning rests' form of it). Suite 15859 + 2 todo across 476 files.
 **Status:** R8b part 2 done (tests and docs, nothing to deploy). R8 complete but for: N1's sliver rest and the one-level cycle family (both need a new rule: ask first), the hangs clauses' copy review (index).
 **Status:** the hangs clauses' copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): each names the part instead of `it` (`… only through Shelf`, `… not held without Shelf.`). Open: N1's sliver rest and the one-level cycle family (ask first).
+**N1's sliver rest, built 2026-11-30 (S1; the user's "go ahead with the 879 brainstorm", approaches S1 then C1; spec and plan
+`docs/superpowers/{specs,plans}/2026-11-30-sloyd-support-sliver-cycles*`), branch `support-sliver-cycles`, no schema change.** The
+rule as inv 39 states it now (horizontal footprint of the holding contacts; centre of the part and what it alone carries outside it
+AND overhang > 3 × support; not when the piece tips; leaning and (b)/(d)-held parts untouched). **Amended twice in the build by the
+user's rulings** (each a stop the spec required): the ratio alone flagged side table C's balanced top on a 3/4" spine and gave a
+tipping rail a second report — so the centre test and the tip suppression; the centre alone flagged `recipes.test.ts`' sound
+three-layer stack (rail B balanced by C across its far end) — so the carried load. Measured: every support suite (27 files, 1,277
+tests) unchanged; the stored-designs probe (32 designs, `tmp/fu-879/`) changes ONE, `6-nested.json`'s joined state, whose rails rest
+1.188" in a housing and run 18" past it — a true catch (its plain state already reports them hanging; Claude's ruling, recorded); the
+dev profile (142 projects) gains no report. Tests: `designCheck.test.ts` "hangs — the sliver rest (fu 879 S1)" (12). Mutated, each
+red: K 4 and 2, every contact on an axis, no (b)/(d) guard, no tip suppression, Y judged, the largest contact's footprint only, no
+centre test, the part's own centre. Copy owed: the sentence `<Part> is not held: it rests on only <s> of <Other> and runs <o> past it;
+an overhang can be at most 3 times the support under it. Rest it on more, fit it between two parts, or join it.`
+**Status:** S1 built on `support-sliver-cycles`, not merged; C1 (the one-level cycle family) next; copy review owed.
+**The one-level cycle family, built 2026-11-30 (C1), the same branch, no schema change.** As inv 39 states it now (`heldFromFloor`,
+`loopsOf`, explained loops are loads). Caught: the strip–cleat–panel lap cycle and B9 (a cycle through (b)), one report each naming
+the loop. Unchanged: two blocks in a row (the span), a crate on a loop's panel, two crates lapped to each other on it, a hanger under
+it, a sliver part with a tag lapped to it (reported once), and the post–rail–post dowelled chain (`dowelJoints.test.ts`: still one
+report, the rail — the three-part joined ring as constructible is already caught by N1-d). **Rulings in the build (each in the
+plan's ledger):** the plan's "a top contact never adds the part below" applies to the holds graph only (the spec governs: a held top
+holds a cleat under it in the pass); the sliver rule is not re-run inside the pass (no test could fail it); "root loops only" was
+replaced by "a loop another loop explains is a load" after a hanger under a loop's panel hid the loop; "two parts or more" and the
+pass's (d) clause are kept though no test fails without them (definition; a jointed part must count as held). Measured: every
+support suite (27 files) unchanged; the stored-designs probe (32 designs) unchanged by C1; the dev profile (142 projects) gains no
+report (24 `'hangs'` before and after); `checkDesign` on a 261-part bookcase wall 43 → 49 ms median, the workbench 0.4 → 0.6 ms,
+the hall table 2.2 → 2.3 ms. Tests: `designCheck.test.ts` "hangs — loops (fu 879 C1)" (8), `dowelJoints.test.ts` (1). Mutated, red:
+seed without reported parts, no span, a top contact holding the part below, no explained filter, explained without re-running the
+pass. Copy owed: `<A>, <B> and <C> hold each other up, and nothing holds them: none of them rests on, fits between or is joined to a
+part that is held. Rest one of them on a part below, or join it to one that is.`
+**Status:** S1 and C1 built on `support-sliver-cycles`, not merged; final review, browser check, copy review and the deploy owed.
+**Final review (a fresh reviewer, 2026-11-30): no Critical; ready with decisions.** The user's rulings ("use your recommendation"): a
+part held by any VERTICAL glue lap is never a sliver (a stile glued 20" up a 3/4" panel edge was flagged; cost accepted: an apron
+screwed to one leg's face running far past it is no longer caught) — test "a part held by a vertical glue lap is never a sliver"
+RED→GREEN, mutated red; `sliverFault`'s along-axis filter then removed (every contact reaching it is horizontal); the 6-nested.json
+change stands as a true catch. Fixed: the condensed inv 39 in CLAUDE.md (spliced into the (d) sentence). Recorded (reviewer): the
+reviewer's 2,500-part-scale probes, +3–5% over an existing O(n³) hangs cost. Deferred minors: the sentence can cite the overhang
+opposite the centre (carried load); "of <Other>" names the largest contact overall; `holdingContacts` computed when the piece tips;
+a stacked doc comment above `carriedCentre`; `neighbour()` follows the first qualifying contact. Browser check 3/3 PASS
+(`docs/browser-verification-fu-879-support.md`, one paid Refine). Gates: `npm run build` exit 0; `npm test` 504 files, 16432
+passed, 2 todo (the `curvesPerf` timing guard failed once under load, 34/34 alone).
 
 **880. What is printed (code review 2026-11-22, R9; branch `prints-r9`, no schema change).** Read whole by three parallel readers,
 each finding re-run by Claude before it was acted on: `diagram.ts`, `PartDiagram.tsx`, `diagramLabels.ts`, `labels.ts`,
