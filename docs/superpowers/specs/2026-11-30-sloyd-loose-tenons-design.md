@@ -32,8 +32,11 @@ butt joint, so this round does it the way Biscuit the joints did.
 - (G3) **Loose tenon the joints**: on the multi-selection panel, beside Biscuit the joints. One action finds every square butt
   contact between selected parts (BB §8.1's `buttJoints`, unchanged), cuts N matching mortise pairs across each, and makes ONE
   undo entry. Whole-action refusals before `edit()`; per-joint conditions SKIP the joint and name it (BB's ruled pattern).
-- (G4) **fu 674's case for free**: a plumb apron's end against a square leg's face is an end ↔ broad-face (or end ↔ edge) contact,
-  so a plumb table is loose-tenoned by selecting legs and aprons. No change to `aprons.ts`.
+- (G4) **fu 674's plumb case for free, for PLAIN aprons**: a plain part's end against a square leg's face is an end ↔ broad-face
+  (or end ↔ edge) contact, so a plumb table drawn with plain aprons is loose-tenoned by selecting legs and aprons, the two
+  mortises in each leg cleared by §7.2's corner rule. No change to `aprons.ts`. *[Builder check Q1: Add apron's own aprons are
+  never offered: a dowelled apron's end bores mark the contact joined, and a tenoned apron's box runs into the leg so `faceContacts`
+  never lists it. fu 674 stays open for the Apron section's `Loose tenon` joint.]*
 - (G5) **Identity**: a project with no recognised loose-tenon pair is byte for byte as before in every reader. Nothing is stored
   that a mortise does not already store.
 
@@ -82,8 +85,11 @@ For a recognised pair (§6) with mortises `ma` (on part A) and `mb` (part B):
 - **length** `L = ma.depth + mb.depth − 2c`, `c = mortiseClearance(units)` (1/16", 2 mm; `aprons.ts`, the one clearance), the
   blank rounded UP to the grid (`keyOf`'s rule: never short). §6 requires each depth `> c`, so `L > 0` always.
 - **material**: part A's (A = the joint's first part in recogniser order, §6) (C6). **grain** along `L`.
-- **Weight** (inv 63): as a spline, through `jointFills`: each joined mortise's prism volume comes off its part and the tenon
-  `T × W × L` (unrounded) is weighed at A's density. A material with no density makes the total partial and names it (inv 63).
+- **Weight** (inv 63): an EQUAL-VOLUME swap, as `splineFills` and `fillDelta` do (builder check Q2, C10): for each joined
+  mortise, the engaged volume `T × W × h` (its depth less the clearance; the clearance void is ignored, as holes are) of its part's
+  wood is swapped for the tenon's material, in that part's own cut-list group (so the total stays the sum of the groups). Side A
+  swaps like for like (zero change); side B changes only when B's material differs from A's. So a same-material project weighs
+  byte for byte as before. A material with no density makes the total partial and names it (inv 63).
 - **Cut list**: a `Loose tenons` block after `Keys`, present only when the flat document has a loose pair, absent — never `[]`
   — otherwise. One row per exact (material, L, W, T), `N × L × W × T, <material>` (draft), pieces as plain `Board`s for Buying to
   pack, numbered on in the one series. Hidden parts and every Definition copy count (inv 43).
@@ -121,7 +127,8 @@ not copied**: the contact finder and the per-joint "shaped" and "already joined"
 `buttContacts.ts` (or stay and are imported; the builder's call, recorded), so the two planners read ONE finder.
 
 - **Whole-action refusals** (before `edit()`): a leaning part (`buttLeaning`), and the link, definition and mirror rules
-  (`finishSlotPlan`, `oneTargetPerGroup`, `outsideDefinition`, `linkSplit`), unchanged.
+  (`oneTargetPerGroup`, `outsideDefinition`, `linkSplit`, as `buttBiscuitPlan` calls them; `finishSlotPlan` is miter-only and is
+  not used: builder check Q6), unchanged.
 - **Per-joint, SKIPPED and named** (BB's ruled pattern): a shaped contact (an angle cut, curve or profile meeting the contact
   rectangle); a contact already joined (BB's list, which already names mortises, now also an existing loose pair: draft `already
   loose-tenoned; remove its mortises first`); a face biscuit slot in the contact; no size fits (§7.2); a planned mortise that
@@ -134,7 +141,8 @@ Per joint: the contact rectangle's RUN (long side) and ACROSS (short side); each
 (how deep it can take a mortise).
 
 - **Thickness** `T`: Auto (default) is the largest of `1/4", 5/16", 3/8", 1/2"` (metric `5, 6, 8, 10` mm) not more than a THIRD
-  of the across (C1). Typed: any length. Centred EXACTLY across (BB C4: flat parallel faces, no fence setting). Skip when
+  of the across (C1); when none is, the SMALLEST of the list while its walls still fit (builder check Q4: a 1/2" divider takes
+  1/4" with 1/8" walls). Typed: any length. Centred EXACTLY across (BB C4: flat parallel faces, no fence setting). Skip when
   `across − T < 2 × 1/8"` (3 mm walls) (draft `too thin for a loose tenon`).
 - **Half-depths** `hA`, `hB` (the tenon's engagement each side): Auto `h = min(1", extent − wall − c)` (25 mm metric), `wall` 1/8"
   (3 mm), rounded DOWN to the grid, per side (so a rail's end takes the full 1" and a 3/4" panel's broad face takes 9/16"). Typed:
@@ -145,16 +153,28 @@ Per joint: the contact rectangle's RUN (long side) and ACROSS (short side); each
   band stops (`cutStops`, band strips) generalised from the lens to the mortise's rectangle. Auto `W = min(2", (usable − (N−1)·g)/N)`
   (50 mm metric), `g` = 1/4" (6 mm) between tenons, rounded DOWN to the grid (C2). Typed: any length. Skip when `W < 2T` (draft
   `too short for a loose tenon`) or a typed `W` does not fit.
-- **Spacing**: even. Tenon `i` of `N` is centred at `stop0 + usable·(2i + 1)/(2N)`; A's station is rounded to the nearest grid step
-  in A's stored frame and B's mortise is written from the SAME world mouth (`worldSlot0`'s rule), so the mouths coincide bit for
-  bit.
+- **Spacing**: even. Tenon `i` of `N` is centred at `stop0 + usable·(2i + 1)/(2N)`, rounded by **inv 68's rule (D8, R5)**: each
+  placement from its NEARER run end (`symmetricRound`, a lone middle tenon exact), as the biscuit planners do (builder check Q5).
+  B's mortise is written from the SAME world mouth as A's, so the mouths coincide bit for bit. A mortise's `station` and `inset` are
+  its CENTRE (inv 67), so the writer is a mortise version modelled on `buttBiscuitPlan`'s side writer, not `worldSlot0` itself
+  (builder check Q6).
+- **Corners (two joints into one part)** (builder check Q1, C9): after the per-joint numbers, the planned mortises on each part
+  are confirmed TOGETHER. Where two of them would meet (a leg taking two aprons at one height), each of those two mortises' half-
+  depth on THAT part is cut to the largest grid value whose prism clears the other's by `TOUCH` (closed form: the other prism's
+  near side along this mortise's axis, less the clearance and `TOUCH`, rounded DOWN); the partner side keeps its own depth, so the
+  tenon is shorter on the leg side only. A half-depth that falls under 3/8" (9 mm), or a meet the closed form does not clear (not a
+  square corner), SKIPS the later joint in world order and names it (draft `would meet <other joint>'s mortise`).
+- **Existing features** (builder check Q3, C11): `mortiseFaults` sees other mortises and bores but not slots, kerfs or rect
+  tenons. So every existing miter slot, key kerf, face biscuit slot, rect and round tenon on each TRIAL part is re-confirmed by its
+  own decider (the fu 857/858 pattern, inv 70); a joint whose mortise ADDS a fault to any of them is SKIPPED and named. `mortiseFaults`
+  is not widened.
 
 Before the plan is written the builder MEASURES, through the real code, what Auto gives on §14's fixtures and records it in the
 plan; §14's expectations follow the measurement, not this section's arithmetic.
 
 ### 7.3 The plan (`looseTenonPlan(doc, ids, fields)`, pure, in `looseTenons.ts`) and the action
 
-BB §8.3's steps, factored: the stored form per side; every mortise confirmed by `mortiseFaults` (a planned fault SKIPS its joint,
+BB §8.3's steps, factored (mortise versions of the side writer and the post-condition, modelled on `buttBiscuitPlan`): the stored form per side, mirrors through `mirrorMortise`; every mortise confirmed by `mortiseFaults` (a planned fault SKIPS its joint,
 named); one storage target per group, the definition rule and the link post-condition; **the recogniser ASSERTION**: every planned
 joint's pairs appear in `looseTenonJoints` on the result, one per mortise, or the planner throws; ONE undo entry; exploded is a
 silent no-op (inv 47). Success note `Loose-tenoned N joints` (draft) plus the skipped joints. All strings in a new
@@ -223,12 +243,21 @@ an off-centre row; joint callouts; Generate and joinery authoring; the copy revi
 - **C6, the tenon's material is part A's.** Nothing stores a choice (no bump); the parts usually share a wood. *Cost if wrong:* a
   walnut rail into an oak leg lists a walnut tenon; a picked material is a follow-up.
 - **C7, no schema change** (§4): derived, recognised by shape, as face biscuit pairs. *Cost if wrong:* none to data.
-- **C8, the planner, not the Apron section** (G4). Fewer surfaces; plumb aprons come free. *Cost if wrong:* the apron flow wants
-  its own option (a follow-up).
+- **C8, the planner, not the Apron section** (G4). Fewer surfaces; plumb PLAIN aprons come free. *Cost if wrong:* a table made by
+  Add apron needs its aprons drawn plain, or the Apron section's option (fu 674 stays open for it).
+- **C9, two mortises in one part shorten on that part's side** (§7.2 Corners). The shop answer is a shorter or mitered tenon tip
+  (fu 707); shortening is closed form and keeps both joints. *Cost if wrong:* a leg-side engagement shallower than the user would
+  cut; they type a Depth.
+- **C10, weight swaps equal volumes** (§5): a same-material project weighs as before, and the clearance void is a hole (ignored).
+  *Cost if wrong:* a few grams of glue-line air unaccounted.
+- **C11, existing slots, kerfs and tenons are re-confirmed on the trial parts** (§7.2), skip-and-name, without widening
+  `mortiseFaults`. *Cost if wrong:* a stricter skip than needed; the note says why.
 
 ## 13. Questions for the user
 
-(None yet; filled after the builder check.)
+None. The builder check (2026-11-30) asked six; all six are settled above as my calls (Q1 → G4, C8, C9; Q2 → C10; Q3 → C11;
+Q4 → §7.2's thickness fallback; Q5 → inv 68's rounding; Q6 → mortise versions of the writer and post-condition), under the user's
+"use your best judgement".
 
 ## 14. Verification
 
@@ -236,7 +265,7 @@ an off-centre row; joint callouts; Generate and joinery authoring; the copy revi
   by 1e-6 refused; mouths off by more than `TOUCH` refused; a mortise seating a cut tenon never paired; a faulted or through or
   stepped mortise never paired; mirrored instances and across assemblies; gated identity. Support: a rail held by two loose
   tenons; held without me. `looseTenonPlan`, §7.2 MEASURED first: a rail-and-stile door frame (2 1/2" rails, 3/4" stock); a
-  carcase (3/4" side to top, a 1/2" divider); a 30" glued-up top of three boards; a plumb four-leg table (G4); each skip named;
+  carcase (3/4" side to top, a 1/2" divider taking 1/4"); a 30" glued-up top of three boards; a plumb four-leg table with plain aprons, flush and centred (G4, the corner rule), and an Add apron table (not offered); each skip named;
   each whole-action refusal before `edit()`; one undo entry; the assertion; the link post-condition. Cut list rows exact, weight
   sums, the identity across every reader (G5). Mutate every test that guards an ordering, a refusal or a pairing.
 - **Browser** (the user's Chrome on the dev server, `localhost:5199`): a door frame and a table loose-tenoned Auto; X-ray and a
