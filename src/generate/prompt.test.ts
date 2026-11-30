@@ -175,6 +175,6 @@ describe('prompt', () => {
 
 describe('keyed miters (spec §9): Generate is unchanged', () => {
   it('DESIGN_SCHEMA is byte-identical to its pre-keys pin (fu 322: no key in the design format)', () => {
-    expect(createHash('sha256').update(JSON.stringify(DESIGN_SCHEMA)).digest('hex')).toBe('de90c315ae5985fde3c51fc796271db0e045511b9d107b926fd162af8b8893ef');
+    expect(createHash('sha256').update(JSON.stringify(DESIGN_SCHEMA)).digest('hex')).toBe('dd59c709fa7e903eee209177fc0af2b097ef70f214b7d7576f4035b48cb05335');
   });
 });

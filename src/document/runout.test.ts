@@ -30,9 +30,9 @@ interface Spec {
   /** A station's distance from the run dimension's MAX end, or null: out through the max end. */
   hi: number | null;
 }
-const SIZES: Record<'roundover' | 'cove' | 'ogee' | 'bead' | 'thumbnail', Pick<Spec, 'size' | 'fillet' | 'depth'>> = {
+const SIZES: Record<ProfileKind, Pick<Spec, 'size' | 'fillet' | 'depth'>> = {
   roundover: { size: 0.25, fillet: 0 }, cove: { size: 0.375, fillet: 0 }, ogee: { size: 0.5, fillet: 0 },
-  bead: { size: 0.25, fillet: 0.0625 }, thumbnail: { size: 0.75, depth: 0.25 },
+  bead: { size: 0.25, fillet: 0.0625 }, thumbnail: { size: 0.75, depth: 0.25 }, chamfer: { size: 0.25 },
 };
 const spec = (kind: ProfileKind, over: Partial<Spec> = {}): Spec => ({ kind, ...SIZES[kind], lo: 3, hi: 3, ...over });
 
@@ -666,6 +666,7 @@ describe('a stopped profile\'s edges (inv 16; profile runs a2, Task 6)', () => {
       roundover: [28, '959dc9f3'], cove: [36, 'ae6c1732'], ogee: [40, '4c4eddc7'], bead: [36, 'abcc12fe'], thumbnail: [28, 'c043a5dc'],
     };
     for (const kind of PROFILE_KINDS) {
+      if (kind === 'chamfer') continue;   // pinned at 3a0c3fa, before the chamfer kind existed
       const sz = kind === 'thumbnail' ? { size: 0.75, depth: 0.25 } : kind === 'bead' ? { size: 0.25, fillet: 0.0625 } : { size: 0.375, fillet: 0 };
       const b = createBoard({ id: 'b1', name: 'Top', length: 36, width: 20, thickness: 0.75, curves: (['length', 'width'] as const).flatMap((through) =>
         (['min', 'max'] as const).map((uFrom) => ({ id: `${through}${uFrom}`, ...profileCurve({ through, uFrom, vFrom: 'max', facing: 'v', kind, ...sz }) }))) });

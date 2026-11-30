@@ -24,6 +24,7 @@ const END_FEATURE_WORDS: Record<CamEndFeature, string> = {
   'round tenon': 'a round tenon', tenon: 'a tenon', dovetails: 'dovetails', 'box joints': 'box joints', 'angle cut': 'an angle cut',
   curve: 'a curve', 'roundover profile': 'a roundover profile', 'cove profile': 'a cove profile',
   'Roman ogee profile': 'a Roman ogee profile', 'bead profile': 'a bead profile', 'thumbnail profile': 'a thumbnail profile',
+  'chamfer profile': 'a chamfer profile',
 };
 /** A's joined end is not square stock (check 6). */
 export const CAM_JOINT_END_FEATURE = (part: string, feature: CamEndFeature) =>

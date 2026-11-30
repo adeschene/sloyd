@@ -19,7 +19,7 @@ import { cap } from '../document/textCase';
 
 const sideText = (d: Dimension, side: CutFrom) => `${d} ${side} ${endWord(d)}`;
 const KIND_LABEL = PROFILE_KIND_LABEL;
-const SIZE_LABEL: Record<ProfileKind, Control> = { roundover: 'Radius', cove: 'Radius', ogee: 'Size', bead: 'Radius', thumbnail: 'Reach' };
+const SIZE_LABEL: Record<ProfileKind, Control> = { roundover: 'Radius', cove: 'Radius', ogee: 'Size', bead: 'Radius', thumbnail: 'Reach', chamfer: 'Size' };
 /** The four sides a profile can run along, in the Chamfer row's words (`Width min side`, `Length max end`). */
 const SIDES: readonly ProfileSide[] = [
   { across: 'width', from: 'min' }, { across: 'width', from: 'max' }, { across: 'length', from: 'min' }, { across: 'length', from: 'max' },
@@ -449,7 +449,7 @@ export function Profiles({ board: stored }: { board: Board }) {
       const c = defaultProfile(board, kind, edge);
       const d = profileFields(c);
       if (!d || !fits(c)) continue;
-      const size = kind === 'ogee' ? f(d.size)
+      const size = kind === 'ogee' || kind === 'chamfer' ? f(d.size)
         : kind === 'thumbnail' ? `${f(d.size)} × ${f(d.depth!)}`
         : kind === 'bead' ? `${f(d.size)} radius, ${f(d.fillet!)} quirk`
         : `${f(d.size)} radius`;

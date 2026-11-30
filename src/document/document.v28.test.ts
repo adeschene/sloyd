@@ -39,7 +39,7 @@ describe('schema 28: CustomMaterial.density (weight spec §3)', () => {
 
   it("Generate's design schema and the material keys and labels are byte-identical (inv 49)", () => {
     expect(createHash('sha256').update(JSON.stringify(DESIGN_SCHEMA)).digest('hex'))
-      .toBe('de90c315ae5985fde3c51fc796271db0e045511b9d107b926fd162af8b8893ef');
+      .toBe('dd59c709fa7e903eee209177fc0af2b097ef70f214b7d7576f4035b48cb05335');
     expect(Object.entries(MATERIALS).map(([k, m]) => [k, m.label])).toEqual(
       [['pine', 'Pine'], ['oak', 'Oak'], ['maple', 'Maple'], ['walnut', 'Walnut'], ['cherry', 'Cherry'], ['plywood', 'Plywood'], ['mdf', 'MDF']]);
   });

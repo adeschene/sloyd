@@ -102,7 +102,7 @@ describe('loading schema 18 (profile runs spec §3.2, chunk a1)', () => {
     const raw = { ...v17([part({ profiles: [{ ...p1(), run: { start: { side, from: 'min' }, end: through('max') } }] })]), version: 18 };
     expect(board0(load(raw)).profiles).toEqual([]);
   });
-  it('a refusal outranks a drop: unknown kind with a bad size', () => refuses('kind "chamfer"', { kind: 'chamfer', size: -1 }));
+  it('a refusal outranks a drop: unknown kind with a bad size', () => refuses('kind "bevel"', { kind: 'bevel', size: -1 }));
   it('a refusal outranks a drop: a through-and-at end with size -1', () =>
     refuses('stopped', { size: -1 }, { start: { side, through: 'min', at: 3 }, end: through('max') }));
   it('a run that is a string, or an end missing its side, still drops', () => {
@@ -110,8 +110,8 @@ describe('loading schema 18 (profile runs spec §3.2, chunk a1)', () => {
     expect(board0(load(raw)).profiles.map((p) => p.id)).toEqual(['c']);
   });
   it('an unknown profile kind string refuses the document', () => {
-    const raw = { ...v17([part({ profiles: [{ ...p1(), kind: 'chamfer' }] })]), version: 18 };
-    expect(() => load(raw)).toThrow('This project has an edge profile this version of Sloyd can\'t build (kind "chamfer") — it was saved by a newer version of Sloyd.');
+    const raw = { ...v17([part({ profiles: [{ ...p1(), kind: 'bevel' }] })]), version: 18 };
+    expect(() => load(raw)).toThrow('This project has an edge profile this version of Sloyd can\'t build (kind "bevel") — it was saved by a newer version of Sloyd.');
   });
   it('a one-side station run loads, ordered along travel (a2, P10/P11)', () => {
     const side = { across: 'width', from: 'max' } as const;

@@ -285,7 +285,7 @@ describe('profilesFor: shape faults (the loader\'s drop rules, R6.5 and the edge
     expect(faultOf(b, [W({ edge: ['+y', 'up' as Dir] })])).toBe('has a profile on +y/up, which is not a pair of directions');
   });
   it('an unknown kind or facing (direct callers; the schema enums stop the model)', () => {
-    expect(faultOf(b, [W({ kind: 'chamfer' as WorldProfile['kind'] })])).toMatch(/of kind chamfer, which is not a profile kind$/);
+    expect(faultOf(b, [W({ kind: 'bevel' as WorldProfile['kind'] })])).toMatch(/of kind bevel, which is not a profile kind$/);
     expect(faultOf(b, [W({ facing: 'side' as WorldProfile['facing'] })])).toMatch(/facing side, which is neither face nor edge$/);
   });
   it('a size not above 0, after the grid', () => {

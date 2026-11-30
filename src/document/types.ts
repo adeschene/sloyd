@@ -189,7 +189,7 @@ export interface CurveCut {
 export type Region = Record<Dimension, Span>;
 
 /** A routed edge profile's kind (edge profiles spec §2; profile runs spec §3.1). */
-export type ProfileKind = 'roundover' | 'cove' | 'ogee' | 'bead' | 'thumbnail';
+export type ProfileKind = 'roundover' | 'cove' | 'ogee' | 'bead' | 'thumbnail' | 'chamfer';
 /** One side of a broad (thickness) face: the edge at `across`'s `from` end, running along the face's other dimension. */
 export interface ProfileSide { across: 'length' | 'width'; from: CutFrom }
 /** Where two banded sides with thickness meet (edge banding spec §3.2; Amended (planning) P1: always present). */
@@ -209,11 +209,11 @@ export interface ProfileCut {
   id: string;
   face: CutFrom;
   kind: ProfileKind;
-  /** roundover/cove/bead: radius; ogee: size; thumbnail: reach */
+  /** roundover/cove/bead: radius; ogee: size; thumbnail: reach; chamfer: the leg of the 45° cut */
   size: number;
   /** thumbnail only (0 < depth < size) */
   depth?: number;
-  /** roundover/cove/ogee: fillet (0 = none); bead: quirk (> 0); absent on a thumbnail */
+  /** roundover/cove/ogee: fillet (0 = none); bead: quirk (> 0); absent on a thumbnail and on a chamfer */
   fillet?: number;
   /** asymmetric kinds: the profile's top on the broad face or on the side face; symmetric kinds: always 'face' */
   facing: 'face' | 'edge';

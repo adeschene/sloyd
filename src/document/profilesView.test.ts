@@ -27,12 +27,12 @@ function fixtures(): { name: string; board: Board }[] {
   const out: { name: string; board: Board }[] = [];
   const top = (curves: CurveCut[], holes: HoleRow[] = []) => createBoard({ id: 'b1', name: 'Top', length: 36, width: 20, thickness: 0.75, curves, holes });
   for (const e of PROFILE_EDGES) for (const kind of PROFILE_KINDS) for (const facing of ['v', 'u'] as const) {
-    const s = kind === 'thumbnail' ? { size: 0.75, depth: 0.25 } : kind === 'bead' ? { size: 0.25, fillet: 0.0625 } : { size: 0.375, fillet: facing === 'u' ? 0.0625 : 0 };
+    const s = kind === 'thumbnail' ? { size: 0.75, depth: 0.25 } : kind === 'chamfer' ? { size: 0.375 } : kind === 'bead' ? { size: 0.25, fillet: 0.0625 } : { size: 0.375, fillet: facing === 'u' ? 0.0625 : 0 };
     if (facing === 'u' && kind !== 'ogee' && kind !== 'bead' && kind !== 'thumbnail' && !(s.fillet! > 0)) continue;
     out.push({ name: `${kind} ${JSON.stringify(e)} ${facing}`, board: top([{ id: 'p', ...profileCurve(fields({ ...e, kind, facing, ...s })) }]) });
   }
   for (const kind of PROFILE_KINDS) {
-    const s = kind === 'thumbnail' ? { size: 0.75, depth: 0.25 } : kind === 'bead' ? { size: 0.25, fillet: 0.0625 } : { size: 0.375, fillet: 0 };
+    const s = kind === 'thumbnail' ? { size: 0.75, depth: 0.25 } : kind === 'chamfer' ? { size: 0.375 } : kind === 'bead' ? { size: 0.25, fillet: 0.0625 } : { size: 0.375, fillet: 0 };
     out.push({ name: `four-edge ${kind}`, board: top((['length', 'width'] as const).flatMap((through) => (['min', 'max'] as const).map((uFrom) =>
       ({ id: `${through}${uFrom}`, ...profileCurve(fields({ through, uFrom, kind, ...s })) })))) });
   }

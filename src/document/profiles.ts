@@ -16,9 +16,9 @@ import { bandReach, keptSection } from './sweep';
  * Runtime imports: none beyond types (the reader adds `curves` for `sameCurve`).
  */
 export type { ProfileKind } from './types';
-export const PROFILE_KINDS: readonly ProfileKind[] = ['roundover', 'cove', 'ogee', 'bead', 'thumbnail'];
+export const PROFILE_KINDS: readonly ProfileKind[] = ['roundover', 'cove', 'ogee', 'bead', 'thumbnail', 'chamfer'];
 /** The bench word of each kind, as it reads mid-sentence (Refine's change list): the ONE home of the words; a proper noun keeps its capital. */
-export const PROFILE_KIND_WORD: Record<ProfileKind, string> = { roundover: 'roundover', cove: 'cove', ogee: 'Roman ogee', bead: 'bead', thumbnail: 'thumbnail' };
+export const PROFILE_KIND_WORD: Record<ProfileKind, string> = { roundover: 'roundover', cove: 'cove', ogee: 'Roman ogee', bead: 'bead', thumbnail: 'thumbnail', chamfer: 'chamfer' };
 /** The same words as the Profiles panel's labels: the first letter capitalised. */
 export const PROFILE_KIND_LABEL: Record<ProfileKind, string> = Object.fromEntries(
   PROFILE_KINDS.map((k) => [k, PROFILE_KIND_WORD[k].charAt(0).toUpperCase() + PROFILE_KIND_WORD[k].slice(1)])) as Record<ProfileKind, string>;
@@ -63,6 +63,10 @@ function canonical(f: ProfileFields): Seg[] {
       const d = f.depth!;
       return [line(a, 0), arc(0, d, 'left', (a * a + d * d) / (2 * d)), line(0, 0)];
     }
+    case 'chamfer': {
+      const s = f.size;
+      return [line(s, 0), line(0, s), line(0, 0)];
+    }
   }
 }
 
@@ -77,10 +81,10 @@ export function profileCurve(f: ProfileFields): Omit<CurveCut, 'id'> {
 
 /** A profile whose two faces are not interchangeable: its row shows Facing. */
 export function profileAsymmetric(f: Pick<ProfileFields, 'kind' | 'fillet'>): boolean {
-  return f.kind === 'ogee' || f.kind === 'bead' || f.kind === 'thumbnail' || (f.fillet ?? 0) > 0;
+  return f.kind === 'ogee' || f.kind === 'bead' || f.kind === 'thumbnail' || (f.kind !== 'chamfer' && (f.fillet ?? 0) > 0);
 }
 
-const ORDER: ProfileKind[] = ['roundover', 'cove', 'ogee', 'bead', 'thumbnail'];
+const ORDER: ProfileKind[] = ['roundover', 'cove', 'ogee', 'bead', 'thumbnail', 'chamfer'];
 
 /** Candidate fields lifted from canonical points (`to` of each segment) and the arcs' radii, or null. Lifting decides
  *  nothing: the caller rewrites and compares exactly. */
@@ -93,6 +97,7 @@ function lift(kind: ProfileKind, to: [number, number][], segs: CurveSegment[]): 
     case 'ogee': { const h = radius(1); return h === null ? null : { size: 2 * h, fillet: segs.length === 5 ? at(2, 0) ?? 0 : 0 }; }
     case 'bead': { const r = radius(3); const k = at(1, 1); return r === null || k === null ? null : { size: r, fillet: k }; }
     case 'thumbnail': { const a = at(0, 0); const d = at(1, 1); return segs.length === 3 && radius(1) !== null && a !== null && d !== null ? { size: a, depth: d } : null; }
+    case 'chamfer': { const s = at(0, 0); return segs.length === 3 && segs.every((g) => g.type === 'line') && s !== null ? { size: s } : null; }
   }
 }
 
@@ -113,7 +118,7 @@ export function profileFields(c: Omit<CurveCut, 'id'>): ProfileFields | null {
       if (!p || !(p.size > 0) || (p.depth !== undefined && !(p.depth > 0 && p.depth < p.size)) || (p.fillet ?? 0) < 0) continue;
       if (kind === 'bead' && !((p.fillet ?? 0) > 0)) continue;
       const f: ProfileFields = { through, uFrom: c.uFrom, vFrom: c.vFrom, kind, facing, size: p.size,
-        ...(p.depth !== undefined ? { depth: p.depth } : {}), ...(kind === 'thumbnail' ? {} : { fillet: p.fillet ?? 0 }) };
+        ...(p.depth !== undefined ? { depth: p.depth } : {}), ...(kind === 'thumbnail' || kind === 'chamfer' ? {} : { fillet: p.fillet ?? 0 }) };
       if (sameCurve(profileCurve(f), bare)) return f;
     }
   }
@@ -123,12 +128,13 @@ export function profileFields(c: Omit<CurveCut, 'id'>): ProfileFields | null {
 export const DEFAULT_PROFILE_EDGE: ProfileEdge = { through: 'length', uFrom: 'max', vFrom: 'max' };
 const BASE: Record<ProfileKind, Pick<ProfileFields, 'size' | 'depth' | 'fillet'>> = {
   roundover: { size: 0.25, fillet: 0 }, cove: { size: 0.375, fillet: 0 }, ogee: { size: 0.5, fillet: 0 },
-  bead: { size: 0.25, fillet: 0.0625 }, thumbnail: { size: 0.75, depth: 0.25 },
+  bead: { size: 0.25, fillet: 0.0625 }, thumbnail: { size: 0.75, depth: 0.25 }, chamfer: { size: 0.25 },
 };
 /** The profile's extents along the canonical a (top face) and b (edge face) axes. */
 function extents(kind: ProfileKind, p: Pick<ProfileFields, 'size' | 'depth' | 'fillet'>): [number, number] {
   const fl = p.fillet ?? 0;
   if (kind === 'thumbnail') return [p.size, p.depth!];
+  if (kind === 'chamfer') return [p.size, p.size];
   return [p.size + fl, p.size + (kind === 'bead' ? fl : 0)];
 }
 /**
@@ -233,7 +239,7 @@ export function profileFromFields(f: ProfileFields): Omit<ProfileCut, 'id'> {
   const side: ProfileSide = { across: u, from: f.uFrom };
   return {
     face: f.vFrom, kind: f.kind, size: f.size,
-    ...(f.depth !== undefined ? { depth: f.depth } : {}), ...(f.kind === 'thumbnail' ? {} : { fillet: f.fillet ?? 0 }),
+    ...(f.depth !== undefined ? { depth: f.depth } : {}), ...(f.kind === 'thumbnail' || f.kind === 'chamfer' ? {} : { fillet: f.fillet ?? 0 }),
     facing: profileAsymmetric(f) && f.facing === 'u' ? 'edge' : 'face',
     run: { start: { side, through: 'min' }, end: { side: { ...side }, through: 'max' } },
   };

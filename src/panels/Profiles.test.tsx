@@ -36,7 +36,7 @@ const bore = (inset: number): HoleRow => ({
   count: 1, pitch: 0, acrossFrom: 'max', inset,
 });
 const selected = (label: string) => (screen.getByLabelText(label) as HTMLSelectElement).selectedOptions[0]!.textContent;
-const ITEMS = ['Roundover', 'Cove', 'Roman ogee', 'Bead', 'Thumbnail'];
+const ITEMS = ['Roundover', 'Cove', 'Roman ogee', 'Bead', 'Thumbnail', 'Chamfer'];
 
 describe('the Profiles section (edge profiles spec §3)', () => {
   it('adds a Roundover on the top long edge in one undo entry, with its bench line', async () => {
