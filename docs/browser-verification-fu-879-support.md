@@ -1,6 +1,6 @@
 # Browser verification — the sliver rest and the loops (fu 879 S1, C1), 2026-11-30
 
-**Status: RUN 2026-11-30 in the user's Chrome: 3/3 PASS.** On branch `support-sliver-cycles` (`37212968`). Gates: `npm run build`
+**Status: RUN 2026-11-30 in the user's Chrome: 3/3 PASS.** On branch `support-sliver-cycles`; MERGED `1b416cfc` and DEPLOYED 2026-11-30 (`index-Cb9hfCeq.js`). Gates: `npm run build`
 exit 0; `npm test` 504 files, 16431 passed, 2 todo.
 
 Dev server (`localhost:5199`) serving the branch, the user's own Chrome, Claude driving through claude-in-chrome. **One paid Refine**
