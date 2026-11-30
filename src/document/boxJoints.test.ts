@@ -9,6 +9,7 @@ import { TOUCH } from './checkTolerances';
 import { axisDimensions, boardExtents, endFacing, spanToWorldOffset } from './geometry';
 import { clippedRegion } from './cuts';
 import { worldParts } from './tree';
+import { cornerJointed } from './leanKeep';
 import { sharedOf } from './links';
 import { mirrorDim } from './frames';
 import { buildCutList } from './cutlist';
@@ -1704,5 +1705,53 @@ describe('segment: no odd finger, one formula (R15, M2 BX11)', () => {
       const l = { count: N, width: w, odd: w, length: N * w };
       for (let k = 1; k <= N; k++) expect(segment(l, k, 'min'), `N ${N}, k ${k}`).toEqual(segment(l, k, 'max'));
     }
+  });
+});
+
+describe('a part jointed at two neighbouring ends reads both sets (fu 882 B-1, inv 61)', () => {
+  // A 10 × 6 × 1/2 flat part, 1" fingers, a notch at each end of each run, both 1/2" deep: its length end jointed across the
+  // width and its width end along the length, the corner square in both. Files from before 2026-11-02 can carry one.
+  const notchAt = (dim: 'length' | 'width', end: CutFrom, at: number, id: string, depth = 0.5): Cut =>
+    ({ id, face: dim, from: end, across: 'thickness', offset: at, width: 1, depth, stopMin: 0, stopMax: 0 });
+  const part = (lEnd: CutFrom, wEnd: CutFrom, o: { cornerDepth?: number } = {}): Board => {
+    const b = createBoard({ id: 'p', name: 'P', length: 10, width: 6, thickness: 0.5 });
+    const across = [0, 2, 4].map((x, i) => notchAt('length', lEnd, x, `L${i}`));
+    const along = [0, 2, 4, 6, 8].map((x, i) => notchAt('width', wEnd, x, `W${i}`, i === 0 ? (o.cornerDepth ?? 0.5) : 0.5));
+    return { ...b, cuts: [...across, ...along] };
+  };
+  const read = (b: Board) => fingerSets(b).map((s) => [s.dim, s.end, s.layout.count, s.depth, [...s.cutIds].sort()]);
+
+  it.each([['min', 'min'], ['min', 'max'], ['max', 'min'], ['max', 'max']] as const)('length %s and width %s: both sets, each with its own notches only', (l, w) => {
+    const b = part(l, w);
+    expect(read(b)).toEqual([
+      ['length', l, 6, 0.5, ['L0', 'L1', 'L2']],
+      ['width', w, 10, 0.5, ['W0', 'W1', 'W2', 'W3', 'W4']],
+    ]);
+    // Every cut claimed by a set: the cut list prints two finger lines, not a line per notch; Refine keeps the part whole.
+    expect(fingerSets(b).flatMap((s) => s.cutIds).sort()).toEqual(b.cuts.map((c) => c.id).sort());
+    expect(cornerJointed(b)).toBe(true);
+  });
+
+  it('each end alone reads exactly as before', () => {
+    const b = part('min', 'min');
+    expect(read({ ...b, cuts: b.cuts.filter((c) => c.id.startsWith('L')) })).toEqual([['length', 'min', 6, 0.5, ['L0', 'L1', 'L2']]]);
+    expect(read({ ...b, cuts: b.cuts.filter((c) => c.id.startsWith('W')) })).toEqual([['width', 'min', 10, 0.5, ['W0', 'W1', 'W2', 'W3', 'W4']]]);
+  });
+
+  it('a corner notch of THIS end stays this end\'s, even when its depth into the neighbour matches the neighbour\'s', () => {
+    // 1/2" fingers, 1/2" deep: the length end starts with a notch (its corner square `L0` is 1/2" into the width too, the width
+    // end's depth), the width end starts with a finger (its first notch at 1/2"). `L0` is the length end's by its own depth.
+    const half = (dim: 'length' | 'width', at: number, id: string): Cut => ({ id, face: dim, from: 'min', across: 'thickness', offset: at, width: 0.5, depth: 0.5, stopMin: 0, stopMax: 0 });
+    const b: Board = { ...createBoard({ id: 'p', name: 'P', length: 10, width: 6, thickness: 0.5 }),
+      cuts: [...Array.from({ length: 6 }, (_, i) => half('length', i, `L${i}`)), ...Array.from({ length: 10 }, (_, i) => half('width', i + 0.5, `W${i}`))] };
+    // `L0` cuts away the width end's first finger, so along the length that end is notched [0, 1]: a run with no finger
+    // between, no set (as before the change); the length end reads whole, `L0` among its notches.
+    expect(read(b)).toEqual([['length', 'min', 12, 0.5, ['L0', 'L1', 'L2', 'L3', 'L4', 'L5']]]);
+  });
+
+  it('a corner cut is set aside only when its depth into the neighbouring end is that end\'s: otherwise no set, as ever', () => {
+    // The width end's corner notch (`W0`) 3/4" deep, not the 1/2" its other notches share: the length end cannot give it away.
+    const b = part('min', 'min', { cornerDepth: 0.75 });
+    expect(read(b).filter((s) => s[0] === 'length')).toEqual([]);
   });
 });

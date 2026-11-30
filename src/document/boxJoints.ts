@@ -176,15 +176,21 @@ export function fingerSetAt(board: Board, dim: Dimension, end: CutFrom): FingerS
 function segmentsAt(board: Board, dim: Dimension, end: CutFrom): { segs: [number, number, boolean][]; depth: number; cutIds: string[]; H: number } | null {
   if (dim === 'thickness') return null;
   const P = positionAxisOf(dim, 'thickness');
-  const D = board[dim];
-  const T = board.thickness;
-  const notches: { id: string; lo: number; hi: number; depth: number }[] = [];
-  for (const cut of cutsThatRemoveStock(board)) {
-    const r = clippedRegion(board, cut);
-    const open = end === 'min' ? r[dim][0] <= EPS : r[dim][1] >= D - EPS;
-    if (!open || r.thickness[0] > EPS || r.thickness[1] < T - EPS) continue;
-    notches.push({ id: cut.id, lo: r[P][0], hi: r[P][1], depth: end === 'min' ? r[dim][1] : D - r[dim][0] });
-  }
+  const H0 = board[P];
+  // A CORNER cut (fu 882 B-1, inv 61) also opens on an edge of `J` (P's min or max): on a part jointed at two neighbouring
+  // ends, the other end's corner notch is open at this end too, at its own depth, and read as one of this end's it broke
+  // both readings (no set at either end). It is set aside here when it plainly belongs to that neighbouring end: its depth
+  // here is not the one this end's other notches share, and its depth into the neighbour IS the one the neighbour's other
+  // notches share. Any other corner cut is read as ever.
+  const here = notchesAt(board, dim, end);
+  const own = sharedDepth(here.filter((n) => !n.corner));
+  const notches = here.filter((n) => {
+    if (!n.corner || own === null || Math.abs(n.depth - own) <= EPS) return true;
+    const side: CutFrom = n.lo <= EPS ? 'min' : 'max';
+    const theirs = sharedDepth(notchesAt(board, P, side).filter((m) => !m.corner));
+    const into = side === 'min' ? n.hi : H0 - n.lo;
+    return theirs === null || Math.abs(into - theirs) > EPS;
+  });
   if (notches.length < 2) return null;
   const depth = notches[0].depth;
   if (notches.some((n) => Math.abs(n.depth - depth) > EPS)) return null;
@@ -204,6 +210,30 @@ function segmentsAt(board: Board, dim: Dimension, end: CutFrom): { segs: [number
   if (at < H - EPS) segs.push([at, H, false]);
   else if (at > H + EPS) return null;
   return { segs, depth, cutIds: notches.map((n) => n.id), H };
+}
+
+/** The stock-removing cuts open at one end of `dim` and through the whole thickness, as `[lo, hi]` on the other face
+ *  dimension (`J`), their depth into `dim`, and whether they also open on an edge of `J` (a corner cut). */
+function notchesAt(board: Board, dim: Dimension, end: CutFrom): { id: string; lo: number; hi: number; depth: number; corner: boolean }[] {
+  if (dim === 'thickness') return [];
+  const P = positionAxisOf(dim, 'thickness');
+  const D = board[dim];
+  const T = board.thickness;
+  const H = board[P];
+  const out: { id: string; lo: number; hi: number; depth: number; corner: boolean }[] = [];
+  for (const cut of cutsThatRemoveStock(board)) {
+    const r = clippedRegion(board, cut);
+    const open = end === 'min' ? r[dim][0] <= EPS : r[dim][1] >= D - EPS;
+    if (!open || r.thickness[0] > EPS || r.thickness[1] < T - EPS) continue;
+    out.push({ id: cut.id, lo: r[P][0], hi: r[P][1], depth: end === 'min' ? r[dim][1] : D - r[dim][0], corner: r[P][0] <= EPS || r[P][1] >= H - EPS });
+  }
+  return out;
+}
+
+/** The one depth every given notch reaches (within EPS), or null when there is none or they differ. */
+function sharedDepth(ns: readonly { depth: number }[]): number | null {
+  if (ns.length === 0) return null;
+  return ns.every((n) => Math.abs(n.depth - ns[0]!.depth) <= EPS) ? ns[0]!.depth : null;
 }
 
 /** Pass 2 on one end's segments: peel every wood end segment; a set only with a notch at BOTH ends of what is left, and

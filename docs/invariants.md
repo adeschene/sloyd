@@ -2210,6 +2210,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the planned value (exact for the usual cases, 1e-9 in general: Task 2's ruling), so nothing compares recognised numbers
       across boards exactly; the planner compares PLANNED parameters. A partial-thickness cut over the fingers does not stop
       recognition (the planner refuses to make that case, §3.5).
+      **A corner cut belonging to the neighbouring end (fu 882 B-1, 2026-11-30):** a cut that also opens on an edge of `J` (a CORNER
+      cut) is set aside at this end when its depth here is not the depth this end's NON-corner notches share AND its depth into that
+      neighbouring end IS the depth the neighbour's non-corner notches share — on a part jointed at two neighbouring ends (files
+      before 2026-11-02; the planner refuses it since fu 509) the other end's corner notch read as one of this end's broke both
+      readings. Any other corner cut is read as ever; a part jointed at one end only reads exactly as before.
     - **The planner** (`boxJointPlan(doc, ids, { width, swap })`, `applyBoxJoints`, the store's `boxJointCorners`): finds every
       corner the selection makes in pairs (two parts meet when their end boxes interpenetrate along the run axis AND their `J` spans
       overlap beyond 1e-9), refuses before any mutation (`boxJointText.ts`, the ONE home of the words), runs both parts of a corner out

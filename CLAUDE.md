@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `fd659083` (master; fu 878 G-b, G-c, G-d), bundle `index-C0605N6U.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (2026-11-30; before it fu 878's limits, `39990ab4`; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-30):** nothing built and undeployed; by eye owed for fu 878 G-c/G-d (the user's). Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`), fu 877 F1 (`4959e247`), fu 877 F2 (`85451160`), fu 878's limits (`39990ab4`), fu 878 G-b/c/d (`fd659083`). Open, ask first: 882 B-1, 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **NEXT (2026-11-30):** fu 882 B-1 built on master, NOT deployed (no schema change); by eye owed for fu 878 G-c/G-d (the user's). Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`), fu 877 F1 (`4959e247`), fu 877 F2 (`85451160`), fu 878's limits (`39990ab4`), fu 878 G-b/c/d (`fd659083`). Open, ask first: 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -414,7 +414,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     entry, none for a fitted rung's Fit. Fit re-fits the CLOSURE.
 
 61. **A box joint is ORDINARY rectangular cuts; `boxJoints.ts` is the ONE layout, the ONE recogniser and the ONE planner, and they
-    are each other's inverse** (no schema change; box-joint-free is byte for byte as before). The recogniser reads SHAPE.
+    are each other's inverse** (no schema change; box-joint-free is byte for byte as before). The recogniser reads SHAPE (a corner cut of the NEIGHBOURING end's set, by both ends' depths, is set aside: fu 882 B-1).
     **One layout per corner, exact complements to 1e-9**; compare PLANNED parameters, never recognised ones. **The write-back
     is `writeBackParts` (`keepWorld`), never `mapWorld`; its link post-condition refuses a split link.** Every refusal before
     `edit()`; ONE undo entry. **Joinery leaves the size and place of any box-jointed part alone; Refine keeps box-jointed parts
@@ -508,7 +508,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16403 tests (2 todo) across 504 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16410 tests (2 todo) across 504 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
