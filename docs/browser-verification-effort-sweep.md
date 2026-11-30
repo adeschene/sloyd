@@ -2,7 +2,7 @@
 
 **Status: RUN 2026-11-30 in the user's Chrome. Decision (the user's, by eye): Opus 5.5 stays at `medium`, Sonnet 5.5 moves to
 `high`.** Effort is now per model (`EFFORT_BY_MODEL` in `src/llm/anthropic.ts`, spec §5.2's "effort fixed per model"). The first
-record of this check (`007d0398`) said "keep `medium` on both"; the user's look at the designs overturned it. Run 8 confirms the change.
+record of this check (`007d0398`) said "keep `medium` on both"; the user's look at the designs overturned it. Run 8 confirms the change. DEPLOYED 2026-11-30 as `f256f906` (`index-CqVjbCD8.js`).
 
 Setup: the dev server (`localhost:5199`) serving `master`, in the user's own Chrome. Claude drove it through claude-in-chrome, using
 the user's own key. `EFFORT` was switched by editing the constant (Vite hot reload). A temporary `[sweep]` console line in `complete()`
