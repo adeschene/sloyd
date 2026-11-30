@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `f256f906` (master; fu 887 effort per model, Sonnet 5.5 at `high`), bundle `index-CqVjbCD8.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (2026-11-30; before it fu 879's sentences, `403e7ee3`; detail: `docs/rounds.md`).
-- **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-30, end of session):** nothing built and undeployed. Shipped 2026-11-30: fifteen rounds, each in `docs/rounds.md` (from the Plans round `93cc1d7b` to fu 887's effort per model `f256f906`; fu 887 closed). Open, ask first: jest-dom 8 (fu 890) from 2026-12-03; by eye, the user's: fu 878 G-c/G-d; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **Production: `454c5667` (master; merge of `stopped-chamfers`, fu 275: a chamfer as an edge-profile kind, stoppable), bundle `index-DKWamxCn.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (2026-11-30; before it fu 887's effort per model, `f256f906`; detail: `docs/rounds.md`).
+- **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `454c5667` REFUSES a project holding a chamfer profile (an unknown kind; export first), and one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT (2026-11-30, end of session):** nothing built and undeployed. Shipped 2026-11-30: sixteen rounds, each in `docs/rounds.md` (from the Plans round `93cc1d7b` to stopped chamfers `454c5667`; fu 275 closed). Open, ask first: the stopped-chamfers copy review with I-1/I-2 (fu 897); jest-dom 8 (fu 890) from 2026-12-03; by eye, the user's: the chamfer run-out and the arch-following chamfer up close, fu 878 G-c/G-d; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
