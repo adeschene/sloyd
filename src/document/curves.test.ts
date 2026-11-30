@@ -187,17 +187,17 @@ describe('writers and readers (spec §2.2 canonical forms)', () => {
   });
   it('bow and corner round-trip; the spec\'s corner is cornerCurve', () => {
     const b = { through: 'width' as const, along: 'length' as const, side: 'max' as const, span: 18, rise: 0.5 };
-    expect(bowFields(bowCurve(b))).toEqual(b);
+    expect(bowFields(bowCurve(b), apron)).toEqual(b);
     const c = { through: 'thickness' as const, uFrom: 'max' as const, vFrom: 'min' as const, radius: 2 };
     const { id: _id, ...corner } = CORNER;
     expect(cornerCurve(c)).toEqual(corner);
     expect(cornerFields(cornerCurve(c))).toEqual(c);
   });
   it('deriveCurveKind; a form no row represents is null', () => {
-    expect(deriveCurveKind(ARCH)).toBe('arch');
-    expect(deriveCurveKind(CORNER)).toBe('corner');
-    expect(deriveCurveKind(bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 30, rise: 0.5 }))).toBe('bow');
-    expect(deriveCurveKind({ ...ARCH, segments: [{ type: 'arc', to: [27, 0], side: 'left', radius: 50 }, { type: 'line', to: [3, 0] }] })).toBeNull();
+    expect(deriveCurveKind(ARCH, apron)).toBe('arch');
+    expect(deriveCurveKind(CORNER, top)).toBe('corner');
+    expect(deriveCurveKind(bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 30, rise: 0.5 }), apron)).toBe('bow');
+    expect(deriveCurveKind({ ...ARCH, segments: [{ type: 'arc', to: [27, 0], side: 'left', radius: 50 }, { type: 'line', to: [3, 0] }] }, apron)).toBeNull();
   });
 });
 
@@ -302,17 +302,49 @@ describe('presets (spec §8)', () => {
   });
 });
 
+describe('a mirrored Bow is still a Bow when it spans the whole edge (fu 877 F3)', () => {
+  // along the u dimension (through thickness: u = length) and along v (through thickness: v = width)
+  const cases = [
+    { name: 'along u', b: { through: 'thickness' as const, along: 'length' as const, side: 'min' as const, span: 30, rise: 0.5 }, part: apron },
+    { name: 'along v', b: { through: 'thickness' as const, along: 'width' as const, side: 'max' as const, span: 20, rise: 0.75 }, part: top },
+  ];
+  it.each(cases)('$name: the mirror reads as a Bow from max, every reader agrees, and its rebuild is the stored curve byte for byte', ({ b, part }) => {
+    const stored = { id: 'w', ...bowCurve(b) };
+    const mirrored = mirrorCurveCut(stored, b.along);
+    expect(mirrored).not.toEqual(stored);                                         // premise: the mirror flipped a flag
+    const read = bowFields(mirrored, part);
+    expect(read).toEqual({ ...b, from: 'max' });
+    expect(deriveCurveKind(mirrored, part)).toBe('bow');
+    expect(curveKindChoice(mirrored, part)).toBe('bow');
+    expect(curvePlacement(mirrored, part)).toMatchObject({ along: b.along, side: b.side, from: 'max' });
+    const { id: _id, ...rest } = mirrored;
+    expect(bowCurve(read!)).toEqual(rest);                                        // an edit keeps the stored flag
+    expect(bowFields(stored, part)).toEqual(b);                                   // the unmirrored one: as ever, no `from`
+  });
+  it.each(cases)('$name: a mirrored Bow SHORT of the whole edge is a different place, so it stays a plain curve', ({ b, part }) => {
+    const short = mirrorCurveCut({ id: 'w', ...bowCurve({ ...b, span: b.span - 1 }) }, b.along);
+    expect(bowFields(short, part)).toBeNull();
+    expect(deriveCurveKind(short, part)).toBeNull();
+    expect(bowFields(bowCurve({ ...b, span: b.span - 1 }), part)).toMatchObject({ span: b.span - 1 });  // from min: any span
+  });
+  it('the whole edge is EXACT: an ulp short of the part is not it', () => {
+    const b = { through: 'thickness' as const, along: 'length' as const, side: 'min' as const, span: 30, rise: 0.5 };
+    const mirrored = mirrorCurveCut({ id: 'w', ...bowCurve(b) }, 'length');
+    expect(bowFields(mirrored, { ...apron, length: 30 + 30 * Number.EPSILON })).toBeNull();
+  });
+});
+
 describe('curveAs: a kind change keeps placement, takes preset sizes (fu 367)', () => {
   const arch = archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 3, span: 24, rise: 1.25 });
   const notch = archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: 14, span: 2, rise: 1 });
   const bow = bowCurve({ through: 'thickness', along: 'length', side: 'max', span: 30, rise: 0.5 });
   const corner = cornerCurve({ through: 'thickness', uFrom: 'max', vFrom: 'min', radius: 1 });
   it('reads the kind, a notch being an arch at rise = span / 2', () => {
-    expect([arch, notch, bow, corner].map(curveKindChoice)).toEqual(['arch', 'notch', 'bow', 'corner']);
+    expect([arch, notch, bow, corner].map((c) => curveKindChoice(c, apron))).toEqual(['arch', 'notch', 'bow', 'corner']);
   });
   it('reads placement; a corner maps u to along, its v flag to side, its u flag to from', () => {
-    expect(curvePlacement(bow)).toEqual({ through: 'thickness', along: 'length', side: 'max', from: 'min' });
-    expect(curvePlacement(corner)).toEqual({ through: 'thickness', along: 'length', side: 'min', from: 'max' });
+    expect(curvePlacement(bow, apron)).toEqual({ through: 'thickness', along: 'length', side: 'max', from: 'min' });
+    expect(curvePlacement(corner, apron)).toEqual({ through: 'thickness', along: 'length', side: 'min', from: 'max' });
   });
   it('arch → bow / corner; arch → notch keeps start and span', () => {
     expect(curveAs('bow', arch, apron)).toEqual(bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 30, rise: 0.5 }));
@@ -428,8 +460,9 @@ describe('a Half-round notch is stored at the half-circle bound of its STORED ch
 
   it('the Half-round notch preset keeps rise === chord / 2 and reads as a notch', () => {
     const bad = lengths.filter((L) => {
-      const c = defaultNotch(createBoard({ length: L, width: 4, thickness: 0.75 }))!;
-      return rise(c) !== chordOf(c) / 2 || curveKindChoice(c) !== 'notch';
+      const part = createBoard({ length: L, width: 4, thickness: 0.75 });
+      const c = defaultNotch(part)!;
+      return rise(c) !== chordOf(c) / 2 || curveKindChoice(c, part) !== 'notch';
     });
     expect(bad).toEqual([]);
   });
@@ -439,7 +472,7 @@ describe('a Half-round notch is stored at the half-circle bound of its STORED ch
       const b = createBoard({ length: L, width: 4, thickness: 0.75 });
       const arch = archCurve({ through: 'thickness', along: 'length', side: 'min', from: 'min', start: L / 3, span: 2, rise: 0.5 });
       const c = curveAs('notch', arch, b)!;
-      return rise(c) !== chordOf(c) / 2 || curveKindChoice(c) !== 'notch';
+      return rise(c) !== chordOf(c) / 2 || curveKindChoice(c, b) !== 'notch';
     });
     expect(bad).toEqual([]);
   });

@@ -332,12 +332,12 @@ describe('an arc at the half-circle bound survives a re-anchor (final review C1)
     const { end } = railAndLeg('flat', 0, [], [], 1, L);
     const input = railAndLeg('flat', 0, [notch(L, end)], [], 1, L).doc;
     const before = railOf(input);
-    expect(curveKindChoice(before.curves[0])).toBe('notch');
+    expect(curveKindChoice(before.curves[0], before)).toBe('notch');
     expect(arcOf(before.curves[0]).rise).toBe(1); // notchAt's own numbers at 305 mm: the reviewer's repro exactly
     const out = tenon(input, 1);
     const after = railOf(reload(out.doc));
     expect(after.curves).toHaveLength(1);
-    expect(curveKindChoice(after.curves[0])).toBe('notch');
+    expect(curveKindChoice(after.curves[0], after)).toBe('notch');
     expect(arcOf(after.curves[0]).rise).toBe(chordOf(after.curves[0]) / 2);
     const want = curvePoints(before); const got = curvePoints(after);
     expect([...got.keys()]).toEqual([...want.keys()]);
@@ -355,7 +355,7 @@ describe('an arc at the half-circle bound survives a re-anchor (final review C1)
     if ('refused' in back) throw new Error(back.refused);
     const plain = railOf(reload({ ...out.doc, boards: back.plain }));
     expect(plain.curves).toHaveLength(1);
-    expect(curveKindChoice(plain.curves[0])).toBe('notch');
+    expect(curveKindChoice(plain.curves[0], plain)).toBe('notch');
     expectClose(plain.curves, railOf(input).curves, 'curves');
     const gate = gateUnjoin(out.doc);
     expect('refused' in gate).toBe(false);
@@ -453,20 +453,20 @@ describe('an arc at the half-circle bound survives a re-anchor (final review C1)
       const e = endFacing(shelf, 2, 1);
       const through = d === 'thickness' ? 'width' : 'thickness';
       shelf.curves = [{ id: 'n', ...archCurve({ through, along: d, side: 'min', from: e, start: mm / MM, span: 2, rise: half(mm / MM) }) }];
-      if (curveKindChoice(shelf.curves[0]) !== 'notch') { failed.push(`${mm} mm, back ${thin}: the input is not a notch`); continue; }
+      if (curveKindChoice(shelf.curves[0], shelf) !== 'notch') { failed.push(`${mm} mm, back ${thin}: the input is not a notch`); continue; }
       const sites = findSites(doc);
       const out = applyJoints(doc, sites, sites.filter((s) => s.kind === 'face-against-edge').map((s): JointChoice => ({ site: s.id, joint: 'rabbet', depth: 0.375 })));
       if (!out.trimmed.includes('Shelf')) { failed.push(`${mm} mm, back ${thin}: not trimmed`); continue; }
       const after = reload(out.doc).boards.find((b) => b.name === 'Shelf')!;
       if (after.curves.length !== 1) { failed.push(`${mm} mm, back ${thin}: dropped`); continue; }
-      if (curveKindChoice(after.curves[0]) !== 'notch') failed.push(`${mm} mm, back ${thin}: ${curveKindChoice(after.curves[0])}`);
+      if (curveKindChoice(after.curves[0], after) !== 'notch') failed.push(`${mm} mm, back ${thin}: ${curveKindChoice(after.curves[0], after)}`);
       const want = curvePoints(shelf); const got = curvePoints(after);
       for (const [key, p] of want) p.forEach((v, i) => { if (Math.abs(got.get(key)![i] - v) > 1e-9) failed.push(`${mm} mm, back ${thin}: ${key} moved`); });
       if ('refused' in gateUnjoin(out.doc)) failed.push(`${mm} mm, back ${thin}: gate refused`);
       const back = readJoints(out.doc);
       if ('refused' in back) { failed.push(`${mm} mm, back ${thin}: ${back.refused}`); continue; }
       const plain = reload({ ...out.doc, boards: back.plain }).boards.find((b) => b.name === 'Shelf')!;
-      if (plain.curves.length !== 1 || curveKindChoice(plain.curves[0]) !== 'notch') failed.push(`${mm} mm, back ${thin}: plain lost the notch`);
+      if (plain.curves.length !== 1 || curveKindChoice(plain.curves[0], plain) !== 'notch') failed.push(`${mm} mm, back ${thin}: plain lost the notch`);
     }
     expect(failed).toEqual([]);
   });

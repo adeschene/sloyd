@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, CurveCut, Posture, Rotation } from './document';
 import { createBoard, createDocument, migrateDocument } from './document';
-import { archCurve, archFields, bowCurve, bowFields, cornerCurve, curveFaults, curveKindChoice, curveValues, sameCurve, uvDims } from './curves';
+import { archCurve, archFields, bowCurve, bowFields, cornerCurve, curveFaults, curveKindChoice, curveValues, mirrorCurveCut, sameCurve, uvDims } from './curves';
 import type { ArchFields } from './curves';
 import { chiralCurved } from './turnFixtures';
 import { DIRS } from './taperWorld';
@@ -120,11 +120,11 @@ describe('worldCurves / curvesFor round trip (AI-curves spec §4.1–4.2), every
 
   it('the metric notch is a notch, and stays one through the round trip (Review Focus 5)', () => {
     const notch = arch({ start: 38 / 25.4, span: 2, rise: 1 });
-    expect(curveKindChoice(notch)).toBe('notch');
+    expect(curveKindChoice(notch, apron())).toBe('notch');
     for (const p of POSTURES) for (const r of TURNS) {
       const t = posed(variant(p, [notch]), r);
       const [back] = store(t, worldCurves(t)!, exactOf(t), knownOf(t));
-      expect(curveKindChoice(back!), `${p} ${r}`).toBe('notch');
+      expect(curveKindChoice(back!, t), `${p} ${r}`).toBe('notch');
       expect(sameCurve(back!, notch)).toBe(true);
     }
   });
@@ -174,20 +174,20 @@ describe('curvesFor: the spec\'s words', () => {
   it('a metric notch written as decimals (rise half its span as written) stores a NOTCH, though its ends snap to two grids', () => {
     // 1.496 → 38 mm, 3.496 → 3.5 in: the stored span is 3.5 − 38/25.4, and the rise is held to half its chord.
     const [c] = store(apron(), [ARCH([1.496, 3.496, 1])]);
-    expect(curveKindChoice(c!)).toBe('notch');
+    expect(curveKindChoice(c!, apron())).toBe('notch');
     expect(archFields(c!)).toMatchObject({ start: 38 / 25.4, span: 3.5 - 38 / 25.4 });
     expect(loaded(apron(), [c!])).toEqual([c]);
   });
 
   it('a rise near but not within 1e-9 of half the written span stays an arch', () => {
-    expect(curveKindChoice(store(apron(), [ARCH([3, 9, 3 - 1e-6])], new Set([3 - 1e-6]))[0]!)).toBe('arch');
+    expect(curveKindChoice(store(apron(), [ARCH([3, 9, 3 - 1e-6])], new Set([3 - 1e-6]))[0]!, apron())).toBe('arch');
   });
 
   it('the bow follows the length: its world form has no span, and it stores at the new part\'s length', () => {
     const bow = bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 30, rise: 0.5 });
     const ws = worldCurves({ ...apron(), curves: withIds([bow]) })!;
     expect(ws).toEqual([{ kind: 'bow', dirs: ['-y', '+z'], values: [0.5] }]);
-    expect(bowFields(store(apron({ length: 34 }), ws)[0]!)).toMatchObject({ span: 34, rise: 0.5 });
+    expect(bowFields(store(apron({ length: 34 }), ws)[0]!, apron({ length: 34 }))).toMatchObject({ span: 34, rise: 0.5 });
   });
 
   it('a corner\'s faces are written in DIRS order, and either order reads the same', () => {
@@ -278,10 +278,10 @@ describe('curvesFor: shape faults (spec §4.1), each the loader\'s drop rule or 
     expect(archFields(c!)).toMatchObject({ start: 3, span: 6, rise: 3 });
     expect(loaded(b, [c!])).toEqual([c]);
     const bowOver = 15 + 4 * Number.EPSILON;
-    expect(bowFields(store(b, [{ kind: 'bow', dirs: ['-y', '+z'], values: [bowOver] }], new Set([bowOver]))[0]!)).toMatchObject({ span: 30, rise: 15 });
+    expect(bowFields(store(b, [{ kind: 'bow', dirs: ['-y', '+z'], values: [bowOver] }], new Set([bowOver]))[0]!, b)).toMatchObject({ span: 30, rise: 15 });
   });
   it('a rise of exactly half the span is a notch, not a fault', () => {
-    expect(curveKindChoice(store(b, [ARCH([3, 9, 3])])[0]!)).toBe('notch');
+    expect(curveKindChoice(store(b, [ARCH([3, 9, 3])])[0]!, b)).toBe('notch');
   });
   it('radius ≤ 0', () => {
     expect(faultOf(b, [{ kind: 'corner', dirs: ['-x', '-y'], values: [0] }])).toBe('has a corner whose radius 0 is not above 0');
@@ -328,6 +328,18 @@ describe('curvesFor: a strict fault is not a shape fault', () => {
   });
 });
 
+describe('a mirrored whole-edge Bow has its design form (fu 877 F3)', () => {
+  it('worldCurves reads the mirrored Bow as the same bow, in every posture and turn', () => {
+    const bow = { id: 'w', ...bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 30, rise: 0.5 }) };
+    for (const p of POSTURES) for (const r of TURNS) {
+      const plain = posed({ ...apron({ posture: p }), curves: [bow] }, r);
+      const mirrored = { ...plain, curves: [mirrorCurveCut(bow, 'length')] };
+      expect(bowFields(mirrored.curves[0]!, mirrored), `${p} ${r}`).toMatchObject({ from: 'max', span: 30, rise: 0.5 });
+      expect(worldCurves(mirrored), `${p} ${r}`).toEqual(worldCurves(plain));
+    }
+  });
+});
+
 describe('sameWorldCurve', () => {
   const b = { ...chiralCurved('flat'), rotation: 90 as Rotation };
   it('an arch measured from either end is the same curve in world words', () => {
@@ -349,8 +361,8 @@ describe('sameWorldCurve', () => {
     const a = mm / 25.4;
     const fromMin = arch({ start: a, span: 2, rise: 1 });
     const fromMax = arch({ from: 'max', start: 20 - (a + 2), span: 2, rise: 1 });
-    expect(curveKindChoice(fromMin)).toBe('notch');
-    expect(curveKindChoice(fromMax)).toBe('notch');
+    expect(curveKindChoice(fromMin, apron({ length: 20 }))).toBe('notch');
+    expect(curveKindChoice(fromMax, apron({ length: 20 }))).toBe('notch');
     const riseOf = (c: Curve) => (c.segments[0] as { rise: number }).rise;
     expect(riseOf(fromMin)).not.toBe(riseOf(fromMax));
     for (const p of POSTURES) for (const r of TURNS) expect(sameWorldCurve(fromMin, fromMax, posed(chiralCurved(p), r)), `${p} ${r}`).toBe(true);

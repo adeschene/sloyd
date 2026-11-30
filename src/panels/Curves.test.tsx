@@ -21,6 +21,7 @@ const add = async (user: ReturnType<typeof userEvent.setup>, item: string) => {
   await user.click(screen.getByRole('button', { name: item }));
 };
 const curves = () => (useStore.getState().doc.boards[0] as Board).curves;
+const part0 = () => useStore.getState().doc.boards[0] as Board;
 const typeInto = async (user: ReturnType<typeof userEvent.setup>, label: string, text: string) => {
   const el = screen.getByLabelText(label);
   await user.clear(el); await user.type(el, `${text}{Enter}`);
@@ -77,7 +78,7 @@ describe('the Curves section', () => {
     open(apron({ length: 10, width: 30 }));
     await add(user, 'Bow');
     await typeInto(user, 'Rise', '6');                              // a 10" edge: at most 5
-    expect(bowFields(curves()[0]!)!.rise).toBe(0.5);
+    expect(bowFields(curves()[0]!, part0())!.rise).toBe(0.5);
     expect(screen.getByRole('alert')).toHaveTextContent('An arc is at most a half circle — reduce the Rise first.');
   });
 
@@ -233,10 +234,10 @@ describe('the Curves section', () => {
     open(apron());
     await add(user, 'Bow');
     act(() => useStore.getState().updateBoard('apron', { length: 36 }));
-    expect(bowFields(curves()[0]!)!.span).toBe(30);                 // a resize does not stretch it
+    expect(bowFields(curves()[0]!, part0())!.span).toBe(30);                 // a resize does not stretch it
     expect(screen.getByText('Spans 30" of this 36" length — change the Rise to refit it.')).toBeInTheDocument();
     await typeInto(user, 'Rise', '3/4');
-    expect(bowFields(curves()[0]!)).toMatchObject({ span: 36, rise: 0.75 });
+    expect(bowFields(curves()[0]!, part0())).toMatchObject({ span: 36, rise: 0.75 });
     expect(screen.queryByText(/change the Rise to refit it\.$/)).toBeNull();
   });
 });
@@ -257,7 +258,7 @@ describe('the Kind select (fu 367)', () => {
     const before = useStore.getState().past.length;
     await user.selectOptions(kind(), 'Bow');
     expect(curves()[0]!.id).toBe(stored.id);
-    expect(bowFields(curves()[0]!)).toEqual({ through: 'thickness', along: 'length', side: 'min', span: 30, rise: 0.5 });
+    expect(bowFields(curves()[0]!, part0())).toEqual({ through: 'thickness', along: 'length', side: 'min', span: 30, rise: 0.5 });
     expect(useStore.getState().past.length).toBe(before + 1);
     expect(kind().value).toBe('bow');
     act(() => useStore.getState().undo());

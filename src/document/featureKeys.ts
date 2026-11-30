@@ -113,7 +113,7 @@ function curveText(c: CurveCut, b: Board, units: Units, collapsed: boolean): str
     if (arch.rise === arch.span / 2) return `Half-round notch, ${f(arch.span)} wide`;
     return `Arch, ${f(arch.span)} span, ${f(arch.rise)} rise (radius ${f(radiusOf(arch.span, arch.rise))})`;
   }
-  const bow = bowFields(c);
+  const bow = bowFields(c, b);
   if (bow) return `Bow ${f(bow.rise)} over ${f(bow.span)} (radius ${f(radiusOf(bow.span, bow.rise))})`;
   const corner = cornerFields(c);
   if (corner) return `${collapsed ? 'Four rounded corners' : 'Rounded corner'}, ${f(corner.radius)} radius`;

@@ -468,7 +468,7 @@ function pieceIntoCurve(board: Board, h: Hole, woodBox?: Region): FaultCurve | n
       const [a, z] = box ? box[c.through] : h.axis === c.through ? span(h) : [h.centre[k]! - h.radius, h.centre[k]! + h.radius];
       hit = z >= sp.lo - (sp.stopLo ? reach : 0) - HOLE_EPS && a <= sp.hi + (sp.stopHi ? reach : 0) + HOLE_EPS;
     }
-    if (hit) { const p = profileFields(c); return { id: c.id, kind: deriveCurveKind(c), ...(p ? { profile: p.kind } : {}) }; }
+    if (hit) { const p = profileFields(c); return { id: c.id, kind: deriveCurveKind(c, board), ...(p ? { profile: p.kind } : {}) }; }
   }
   // A swept profile (profile runs b1, §4.1, P14): only those boardBodies builds; keyed by its id through `curve` (P7). A
   // tilted bore takes the box footprint test on its true box (spec §6.3, conservative; sweptWasteMeetsBox is closed).

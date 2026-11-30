@@ -1640,7 +1640,7 @@ describe('schema 17: curves (curves spec §2.3, §2.4, §6.1)', () => {
     const notch = { id: 'n1', through: 'thickness', uFrom: 'min', vFrom: 'min', start: [start, 0], segments: [{ type: 'arc', to: [to, 0], side: 'left', rise: 1 }, { type: 'line', to: [start, 0] }] };
     const [kept] = curvesOf(migrateDocument(at17([notch])));
     expect(kept!.segments[0]).toEqual({ type: 'arc', to: [to, 0], side: 'left', rise: (to - start) / 2 });
-    expect(curveKindChoice(kept!)).toBe('notch');
+    expect(curveKindChoice(kept!, apron)).toBe('notch');
     const radiusForm = { ...notch, id: 'n2', segments: [{ type: 'arc', to: [to, 0], side: 'left', radius: (to - start) / 2 - 1e-16 }, notch.segments[1]] };
     expect(curvesOf(migrateDocument(at17([radiusForm])))[0]!.segments[0]).toMatchObject({ radius: (to - start) / 2 });
   });
@@ -1658,7 +1658,7 @@ describe('schema 17: curves (curves spec §2.3, §2.4, §6.1)', () => {
         // Past the bound (the case the loader used to drop): kept, at the bound, a notch. A chord that rounded the other
         // way was never dropped (a valid arch a hair short of a half circle) and loads as it always did.
         if (kept.length !== 1) dropped.push(`${mm} mm span ${span}: dropped`);
-        else if (span / 2 > (to - start) / 2 && curveKindChoice(kept[0]!) !== 'notch') dropped.push(`${mm} mm span ${span}: not a notch`);
+        else if (span / 2 > (to - start) / 2 && curveKindChoice(kept[0]!, board) !== 'notch') dropped.push(`${mm} mm span ${span}: not a notch`);
       }
     }
     expect(dropped).toEqual([]);

@@ -859,7 +859,7 @@ src/
 │   │                     circleMeetsWaste/rectMeetsWaste, rectOverlapsWaste (joinery's open test, P4: a side counts only where
 │   │                     wasteOnSegment finds a stretch of it inside) / wasteOnSegment (P6's end-line length), curveFaults (THE decider: runs-off, cuts-through), convexPieces (ear
 │   │                     clip), curvePlan (CLIP or SPLIT; the strengthened P6), splitPieces; writers/readers archCurve (a notch's rise is half its STORED chord, fu 416)/archFields,
-│   │                     bowCurve/bowFields, cornerCurve/cornerFields, deriveCurveKind, curveKindWord, presets defaultArch/
+│   │                     bowCurve/bowFields (bowFields(c, part): a MAX-end Bow, a mirror's, only at the part's whole edge, `from: 'max'`, which bowCurve writes back; fu 877 F3), cornerCurve/cornerFields, deriveCurveKind/curveKindChoice/curvePlacement (each takes the part), curveKindWord, presets defaultArch/
 │   │                     Notch/Bow/Corner/Corners; CurveSpan / ViewCurve / spanOf (a stopped profile's VIEW-ONLY `span: {lo, hi, stopLo, stopHi}`,
 │   │                     never stored; `curveValues` appends it only when present, P18); halfCircleSlack (THE loader's half-circle slack, shared with
 │   │                     curveWorld); wasteBounds (a curve's waste bounding box in stored (u, v) over the TRUE arcs, clipped to the face: the

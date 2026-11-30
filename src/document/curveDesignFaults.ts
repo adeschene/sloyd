@@ -18,7 +18,7 @@ import { NONE_CARRIED, type CarriedFeatures } from './featureCarry';
 function placeOf(b: Board, c: CurveCut): { kind: string; world: string; bench: string } {
   const w = worldCurves({ ...b, curves: [c] })?.[0];
   const n = (x: number) => +x.toFixed(3);
-  const arch = archFields(c) ?? bowFields(c);
+  const arch = archFields(c) ?? bowFields(c, b);
   if (w && w.kind !== 'corner' && arch) {
     const side = uvDims(c.through).find((d) => d !== arch.along)!;
     const values = w.kind === 'arch' ? ` from ${n(w.values[0]!)} to ${n(w.values[1]!)}` : ` rising ${n(w.values[0]!)}`;

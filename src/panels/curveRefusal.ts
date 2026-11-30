@@ -19,7 +19,7 @@ export type Control = 'Rise' | 'Span' | 'Radius' | 'Start' | 'Size' | 'Reach' | 
 /** The dimension a cut-through crosses, for the refusal's words: an Arch's or Bow's depth dimension (the in-face one
  *  that is not `along`); otherwise the smaller of u and v. */
 export function cutDim(board: Board, next: Draft): Dimension {
-  const along = archFields(next)?.along ?? bowFields(next)?.along;
+  const along = archFields(next)?.along ?? bowFields(next, board)?.along;
   const [u, v] = uvDims(next.through);
   if (along) return along === u ? v : u;
   return board[u] <= board[v] ? u : v;
@@ -41,7 +41,7 @@ function editedCurveWord(board: Board, after: Board): string {
   const same = (a: object, b: object | undefined) => b !== undefined && JSON.stringify(a) === JSON.stringify(b);
   const c = after.curves.find((x) => !same(x, board.curves.find((y) => y.id === x.id)));
   const p = after.profiles.find((x) => !same(x, board.profiles.find((y) => y.id === x.id)));
-  return curveWord(c ? { kind: deriveCurveKind(c), ...(profileFields(c) ? { profile: profileFields(c)!.kind } : {}) } : p ? { kind: null, profile: p.kind } : { kind: null });
+  return curveWord(c ? { kind: deriveCurveKind(c, after), ...(profileFields(c) ? { profile: profileFields(c)!.kind } : {}) } : p ? { kind: null, profile: p.kind } : { kind: null });
 }
 
 /** The first mortise fault `after` ADDS that `board` lacks, in words (fu 735; the twin of `holeRefusal`, inv 67's edit rule:
@@ -94,7 +94,7 @@ export function refusalFor(board: Board, curve: CurveCut | null, next: Draft, co
     // Radius (finding 3).
     const prof = profileFields(next) ?? (curve && profileFields(curve));
     const sizer: Control = control ?? (prof ? (prof.kind === 'ogee' ? 'Size' : prof.kind === 'thumbnail' ? 'Reach' : 'Radius')
-      : bowFields(next) || (curve && bowFields(curve)) ? 'Rise' : cornerFields(next) || (curve && cornerFields(curve)) ? 'Radius' : 'Span');
+      : bowFields(next, board) || (curve && bowFields(curve, board)) ? 'Rise' : cornerFields(next) || (curve && cornerFields(curve)) ? 'Radius' : 'Span');
     return sizer === 'Radius'
       ? `A radius can't run past ${edgeName(added.edge!)} — reduce it first.`
       : `Runs past ${edgeName(added.edge!)} — reduce the ${sizer} first.`;

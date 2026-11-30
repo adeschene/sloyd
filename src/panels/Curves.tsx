@@ -58,15 +58,15 @@ function CurveRowView({ board, curve }: { board: Board; curve: CurveCut }) {
   const set = (next: Draft) => { const r = attempt(next, null); if (r) setError(r); };
 
   const arch = archFields(curve);
-  const bow = arch ? null : bowFields(curve);
+  const bow = arch ? null : bowFields(curve, board);
   const corner = arch || bow ? null : cornerFields(curve);
-  const kind = deriveCurveKind(curve);
+  const kind = deriveCurveKind(curve, board);
   // fu 367: a kind change keeps the curve's placement and id and takes the new kind's preset sizes (`curveAs`). An option
   // whose result would be refused is disabled and its label says why (presets minors 2: the refusal's own words, up to its
   // dash); the change still goes through `set`, so a stale list refuses in the row's own words and the select stays on the
   // stored kind. Presets minors 1: the options are judged only while the select has FOCUS — never on a plain render, which
   // every edit frame (a resize drag included) is — and re-judged when the curve or part changes under the focused select.
-  const choice = curveKindChoice(curve);
+  const choice = curveKindChoice(curve, board);
   // A Rounded corner is a corner row only through the thickness; through the length or width it is a Roundover (Profiles).
   const kindOptions = KIND_OPTIONS.filter((o) => o.value !== 'corner' || curve.through === 'thickness');
   const [kindFocused, setKindFocused] = useState(false);

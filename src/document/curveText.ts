@@ -123,7 +123,7 @@ function curveLineBase(board: Board, c: CurveCut, units: Units): string {
     }
     return `Arch on ${edge}, from ${f(arch.start)} to ${f(arch.start + arch.span)} from the ${arch.along} ${arch.from} ${end}: ${f(arch.rise)} rise (radius ${r})${through}`;
   }
-  const bow = bowFields(c);
+  const bow = bowFields(c, board);
   if (bow) {
     const edge = edgeName({ dim: other(c.through, bow.along), side: bow.side });
     const over = Math.abs(bow.span - board[bow.along]) <= 1e-9 ? '' : ` over ${f(bow.span)} from the ${bow.along} min ${endWord(bow.along)}`;

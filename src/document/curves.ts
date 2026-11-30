@@ -743,33 +743,45 @@ export function archFields(c: Omit<CurveCut, 'id'>): ArchFields | null {
   return null;
 }
 
-export interface BowFields { through: Dimension; along: Dimension; side: CutFrom; span: number; rise: number }
+/** A Bow's fields. `from` (fu 877 F3) is present only on a Bow read off a curve measured from the `along` dimension's MAX end,
+ *  which a mirror makes of one measured from MIN (`mirrorCurveCut` flips the flag): it is the same wood only when the Bow spans
+ *  the whole edge, so only such a one is read as a Bow (`bowFields`), and `bowCurve` writes the flag back so an edit keeps the
+ *  stored flag. Never on a design form, never a control: a Bow is always placed from MIN. */
+export interface BowFields { through: Dimension; along: Dimension; side: CutFrom; span: number; rise: number; from?: 'max' }
 
-/** A Bow of the `side` edge along `along`, over `span` from that dimension's MIN end (P2: written at the edge length),
- *  bowing `rise` into the waste: the edge's middle stays, its ends come in by `rise`. */
+/** A Bow of the `side` edge along `along`, over `span` from that dimension's MIN end (P2: written at the edge length), or its
+ *  MAX end when `from` says so, bowing `rise` into the waste: the edge's middle stays, its ends come in by `rise`. */
 export function bowCurve(f: BowFields): Omit<CurveCut, 'id'> {
   const [u] = uvDims(f.through);
   const { span: s, rise: h } = f;
+  const end: CutFrom = f.from ?? 'min';
   if (f.along === u) {
-    return { through: f.through, uFrom: 'min', vFrom: f.side, start: [0, 0],
+    return { through: f.through, uFrom: end, vFrom: f.side, start: [0, 0],
       segments: [{ type: 'line', to: [0, h] }, { type: 'arc', to: [s, h], side: 'right', rise: h }, { type: 'line', to: [s, 0] }, { type: 'line', to: [0, 0] }] };
   }
-  return { through: f.through, uFrom: f.side, vFrom: 'min', start: [0, 0],
+  return { through: f.through, uFrom: f.side, vFrom: end, start: [0, 0],
     segments: [{ type: 'line', to: [h, 0] }, { type: 'arc', to: [h, s], side: 'left', rise: h }, { type: 'line', to: [0, s] }, { type: 'line', to: [0, 0] }] };
 }
 
-export function bowFields(c: Omit<CurveCut, 'id'>): BowFields | null {
+/** The Bow `c` is on part `b`, or null. Measured from the `along` dimension's MIN end, any span (as ever); from its MAX end
+ *  (a mirrored Bow, fu 877 F3) only when the span is the part's whole `along` EXACTLY, where the outline is symmetric and
+ *  so the same wood (`from: 'max'`); a part span short of it is a different place and stays a plain curve. */
+export function bowFields(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): BowFields | null {
   if (c.segments.length !== 4 || c.start[0] !== 0 || c.start[1] !== 0) return null;
   const [l1, a, l2, l3] = c.segments as [CurveSegment, CurveSegment, CurveSegment, CurveSegment];
   if (l1.type !== 'line' || a.type !== 'arc' || a.rise === undefined || l2.type !== 'line' || l3.type !== 'line') return null;
   if (l3.to[0] !== 0 || l3.to[1] !== 0) return null;
   const [u, v] = uvDims(c.through);
   const h = a.rise;
-  if (c.uFrom === 'min' && a.side === 'right' && l1.to[0] === 0 && l1.to[1] === h && a.to[1] === h && l2.to[0] === a.to[0] && l2.to[1] === 0 && a.to[0] > 0) {
-    return { through: c.through, along: u, side: c.vFrom, span: a.to[0], rise: h };
+  const fromOf = (flag: CutFrom, along: Dimension, span: number): { from?: 'max' } | null =>
+    flag === 'min' ? {} : span === b[along] ? { from: 'max' } : null;
+  if (a.side === 'right' && l1.to[0] === 0 && l1.to[1] === h && a.to[1] === h && l2.to[0] === a.to[0] && l2.to[1] === 0 && a.to[0] > 0) {
+    const from = fromOf(c.uFrom, u, a.to[0]);
+    if (from) return { through: c.through, along: u, side: c.vFrom, span: a.to[0], rise: h, ...from };
   }
-  if (c.vFrom === 'min' && a.side === 'left' && l1.to[1] === 0 && l1.to[0] === h && a.to[0] === h && l2.to[1] === a.to[1] && l2.to[0] === 0 && a.to[1] > 0) {
-    return { through: c.through, along: v, side: c.uFrom, span: a.to[1], rise: h };
+  if (a.side === 'left' && l1.to[1] === 0 && l1.to[0] === h && a.to[0] === h && l2.to[1] === a.to[1] && l2.to[0] === 0 && a.to[1] > 0) {
+    const from = fromOf(c.vFrom, v, a.to[1]);
+    if (from) return { through: c.through, along: v, side: c.uFrom, span: a.to[1], rise: h, ...from };
   }
   return null;
 }
@@ -841,25 +853,26 @@ export function defaultCorners(b: Pick<Board, Dimension>): Omit<CurveCut, 'id'>[
 }
 
 export type CurveKind = 'arch' | 'bow' | 'corner';
-export function deriveCurveKind(c: Omit<CurveCut, 'id'>): CurveKind | null {
-  return archFields(c) ? 'arch' : bowFields(c) ? 'bow' : cornerFields(c) ? 'corner' : null;
+export function deriveCurveKind(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): CurveKind | null {
+  return archFields(c) ? 'arch' : bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : null;
 }
 
 /** The kinds a curve row's Kind select offers (fu 367); a notch is an Arch at rise = span / 2 exactly (the row's label rule). */
 export type CurveKindChoice = 'arch' | 'notch' | 'bow' | 'corner';
-export function curveKindChoice(c: Omit<CurveCut, 'id'>): CurveKindChoice | null {
+export function curveKindChoice(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): CurveKindChoice | null {
   const a = archFields(c);
   if (a) return a.rise === a.span / 2 ? 'notch' : 'arch';
-  return bowFields(c) ? 'bow' : cornerFields(c) ? 'corner' : null;
+  return bowFields(c, b) ? 'bow' : cornerFields(c) ? 'corner' : null;
 }
 
-/** A representable curve's placement (presets-batch spec §4): an Arch's own; a Bow's from the min end; a corner's u as
- *  `along`, its v flag as `side`, its u flag as `from`. Read off STORED flags, never re-derived (inv 44). */
-export function curvePlacement(c: Omit<CurveCut, 'id'>): CurvePlacement | null {
+/** A representable curve's placement (presets-batch spec §4): an Arch's own; a Bow's from its stored end (the min end, or
+ *  a mirrored whole-edge Bow's max, fu 877 F3); a corner's u as `along`, its v flag as `side`, its u flag as `from`. Read off
+ *  STORED flags, never re-derived (inv 44). */
+export function curvePlacement(c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): CurvePlacement | null {
   const a = archFields(c);
   if (a) return { through: a.through, along: a.along, side: a.side, from: a.from };
-  const w = bowFields(c);
-  if (w) return { through: w.through, along: w.along, side: w.side, from: 'min' };
+  const w = bowFields(c, b);
+  if (w) return { through: w.through, along: w.along, side: w.side, from: w.from ?? 'min' };
   const k = cornerFields(c);
   if (k) return { through: k.through, along: uvDims(k.through)[0], side: k.vFrom, from: k.uFrom };
   return null;
@@ -869,9 +882,9 @@ export function curvePlacement(c: Omit<CurveCut, 'id'>): CurvePlacement | null {
  *  Arch ↔ Half-round notch, which keeps start and span (notch rise = span / 2, arch rise = span / 4). The same kind is `c`
  *  itself. Null when `c` is unrepresentable or the target cannot be built here. Decides no fault: the row judges it. */
 export function curveAs(kind: CurveKindChoice, c: Omit<CurveCut, 'id'>, b: Pick<Board, Dimension>): Omit<CurveCut, 'id'> | null {
-  const p = curvePlacement(c);
+  const p = curvePlacement(c, b);
   if (!p) return null;
-  if (curveKindChoice(c) === kind) return c;
+  if (curveKindChoice(c, b) === kind) return c;
   const a = archFields(c);
   if (kind === 'arch') return a ? archCurve({ ...a, rise: a.span / 4 }) : archAt(b, p);
   if (kind === 'notch') return a ? archCurve({ ...a, rise: a.span / 2 }) : notchAt(b, p);

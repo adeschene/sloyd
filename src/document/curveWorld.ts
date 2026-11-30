@@ -176,7 +176,7 @@ const plusDir = (b: Board, d: Dimension): Dir => `+${AXES[axisDimensions(b).inde
 
 /** One stored curve in design form on `b`, or null when it has none (no preset reads it, or a bow not at full length). */
 function worldOf(b: Board, c: Curve): WorldCurve | null {
-  const kind = deriveCurveKind(c);
+  const kind = deriveCurveKind(c, b);
   if (kind === 'arch') {
     const f = archFields(c)!;
     const sideDim = uvDims(f.through).find((d) => d !== f.along)!;
@@ -191,7 +191,7 @@ function worldOf(b: Board, c: Curve): WorldCurve | null {
     return { kind, dirs: [localToDir(b, sideDim, f.side), plusDir(b, f.through)], values: [Math.min(x, y), Math.max(x, y), f.rise] };
   }
   if (kind === 'bow') {
-    const f = bowFields(c)!;
+    const f = bowFields(c, b)!;
     if (f.span !== b[f.along]) return null;
     const sideDim = uvDims(f.through).find((d) => d !== f.along)!;
     return { kind, dirs: [localToDir(b, sideDim, f.side), plusDir(b, f.through)], values: [f.rise] };

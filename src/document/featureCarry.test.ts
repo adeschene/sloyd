@@ -194,9 +194,9 @@ describe('carryFromOriginal', () => {
 describe('carried curves, and the carried decision for result readers (AI-curves spec §4.2, §5.1, B1, B10)', () => {
   it('the fixtures are what they claim: ARCH has a design form, CARRIED_ARCH (the same waste) has none', () => {
     const b = createBoard({ name: 'B', length: 30, width: 5, thickness: 1 });
-    expect(deriveCurveKind(ARCH)).toBe('arch');
+    expect(deriveCurveKind(ARCH, b)).toBe('arch');
     expect(worldCurves({ ...b, curves: [ARCH] })).not.toBeNull();
-    expect(deriveCurveKind(CARRIED_ARCH)).toBeNull();
+    expect(deriveCurveKind(CARRIED_ARCH, b)).toBeNull();
     expect(worldCurves({ ...b, curves: [CARRIED_ARCH] })).toBeNull();
   });
 

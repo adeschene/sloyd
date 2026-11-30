@@ -1393,7 +1393,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `CurveCut` is a closed WASTE outline (`start`, then `line`/`arc` segments, the last ending EXACTLY at `start`, P1) in a
     face's stored (u, v) from named ends, cut clean through `through`; an arc is a MINOR arc fixed by `rise` OR `radius`
     (whichever was typed; the other derived, never written back), bowing toward `side` of its chord in STORED numbers. No
-    stored kind: Arch/Notch/Bow/Corner are derived structurally (`deriveCurveKind`); a curve no row can represent renders,
+    stored kind: Arch/Notch/Bow/Corner are derived structurally (`deriveCurveKind`, which takes the part: a Bow measured from the
+    MAX end, as a mirror leaves one, is a Bow only when it spans the part's whole `along` exactly, `bowFields`, fu 877 F3); a curve no row can represent renders,
     prints, and shows its line and Remove. Faults: `runs-off` (leaves the face rectangle; a too-deep curve reads this) and
     `cuts-through` (the kept face falls apart or empties), exact against the true arcs. Authoring refuses a fault an edit
     ADDS (or a hole it puts into the waste), decided before any mutation; **ADDS is per fault, not per kind (code review R14,

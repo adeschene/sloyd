@@ -950,7 +950,7 @@ describe('curves through Refine conversion (AI-curves spec §4.3, §5.1)', () =>
     const r = byName(out.doc).get('Apron')!;
     expect(r.length).toBe(34);
     expect(r.curves).toHaveLength(1);
-    expect(bowFields(r.curves[0]!)).toEqual({ through: 'thickness', along: 'length', side: 'min', span: 34, rise: 0.5 });
+    expect(bowFields(r.curves[0]!, r)).toEqual({ through: 'thickness', along: 'length', side: 'min', span: 34, rise: 0.5 });
   });
 
   /** A 36 × 20 top's four 2in corners, stored NOT in canonical order. */

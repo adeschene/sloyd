@@ -672,7 +672,7 @@ function restoreCurves(board: Board, made: readonly Omit<CurveCut, 'id'>[], orig
   const used = new Set<number>();
   const out = made.map((r): CurveCut => {
     const i = originals.findIndex((o, k) => !used.has(k) && (sameWorldCurve(o, r, board) ||
-      (original !== undefined && deriveCurveKind(o) !== 'bow' && sameWorldCurve(o, r, board, original))));
+      (original !== undefined && deriveCurveKind(o, original) !== 'bow' && sameWorldCurve(o, r, board, original))));
     if (i < 0) return { id: nextId(), ...r };
     used.add(i);
     return copyCurve(originals[i]!);
