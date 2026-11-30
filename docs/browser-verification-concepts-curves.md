@@ -1,6 +1,6 @@
 # Paid check — the batch planner may propose curves (fu 886 G9), 2026-11-30
 
-**Status: RUN 2026-11-30 in the user's Chrome: 2/2 PASS.** On `master`, NOT deployed. Gates: `npm run build` exit 0; `npm test` 503
+**Status: RUN 2026-11-30 in the user's Chrome: 2/2 PASS.** On `master`; DEPLOYED 2026-11-30 as `db134200` (`index-qtJ69ezn.js`). Gates: `npm run build` exit 0; `npm test` 503
 files, 16367 passed, 2 todo (one timing guard failed under load and passed alone).
 
 Dev server (`vite --port 5199 --strictPort`) serving `master`, in the user's own Chrome, Claude driving through claude-in-chrome, the
