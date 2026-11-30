@@ -523,6 +523,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     centre and the carried load (the user's rulings during the build): the ratio alone flagged a balanced top on a 3/4" spine (every
     pedestal table) and a rail balanced by a part lying across its far end; the centre alone was rejected in R8a (the glued stool seat:
     8" past a 4" lap passes the ratio).
+    **The loops (fu 879 C1, 2026-11-30, the same spec):** ADDED after the per-part test and the sliver rule. `heldFromFloor` grows a
+    held set from a seed — the parts on the floor and EVERY part already reported or skipped (`'hangs'`, overlapping, outside the
+    grounding walk: one fault, one report) — adding a part held through parts already in it: (a) or (c) by `holdingContacts`
+    restricted to them; (d) a joint partner in it; (b) both faces of an X or Z pair covered `HELD_COVERAGE` by parts in it, where a ROW
+    of parts butted end to end on that axis (facing faces covered each way) whose two outer faces are so covered joins whole (two
+    blocks in a row between posts). Among the parts it never reaches, `loopsOf` finds the strongly connected components (two parts or
+    more) of the HOLDS graph `j → i` (a rest, a side contact on X or Z, a broad-face lap that is not `i`'s top — a part above never
+    holds the one below — or a joint). A loop is reported (`'hangs'`, naming its parts, one per loop) unless ANOTHER loop explains it
+    (the pass, with that loop counted as held, reaches all of it: loads lapped to each other on a loop's panel, a hanger under it); two
+    that explain each other report the lower-indexed. Rulings made in the build (recorded in fu 879): the sliver rule is NOT re-run
+    inside the pass, and "root loops only" was tried and replaced (a hanger under a loop hid it).
 40. **Anything deciding "same cut" derives from `CUT_GEOMETRY_FIELDS` (`cuts.ts`), checked
     against `Cut` by `satisfies`.** Do not replace the table with a list in a function body
     or add an exclusion without a written reason. `cutsThatRemoveStock` decides which cuts

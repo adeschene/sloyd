@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `3005b9b5` (master; fu 878's refusal copy), bundle `index-DChlKOpa.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (2026-11-30; before it fu 882 B-1, `5f35608c`; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-30):** fu 879 S1 (the sliver rest) built on branch `support-sliver-cycles`, C1 (the cycles) in progress; by eye owed for fu 878 G-c/G-d (the user's). Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`), fu 877 F1 (`4959e247`), fu 877 F2 (`85451160`), fu 878's limits (`39990ab4`), fu 878 G-b/c/d (`fd659083`), fu 882 B-1 (`5f35608c`), the cap copy (`3005b9b5`). Open, ask first: 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **NEXT (2026-11-30):** fu 879 S1 (the sliver rest) and C1 (the loops) built on branch `support-sliver-cycles`, not merged; by eye owed for fu 878 G-c/G-d (the user's). Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`), fu 877 F1 (`4959e247`), fu 877 F2 (`85451160`), fu 878's limits (`39990ab4`), fu 878 G-b/c/d (`fd659083`), fu 882 B-1 (`5f35608c`), the cap copy (`3005b9b5`). Open, ask first: 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -270,7 +270,9 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED (inv 58): a seated tenon (or a dowel, mortise, spline, key or biscuit joint, miter or face, invs 66–70) holds either of its two
     parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold; **SLIVER (fu 879 S1, ADDED):** a part held
     only by (a)/(c) contacts hangs when the centre of it and what it alone carries lies past its horizontal footprint AND it runs more than
-    `SLIVER_RATIO` (3) × the footprint past it; not when the piece tips; never a leaning part; in the outer test NOT by a partner held only THROUGH the part (held with it, not without it, one level: N1-d, T7g amended; a partner that hangs anyway still holds, so the peg in a hanging shelf is not blamed).
+    `SLIVER_RATIO` (3) × the footprint past it; not when the piece tips; never a leaning part; **LOOPS (fu 879 C1, ADDED):** a fixed point
+    of held from the floor (seeded with every part already reported or skipped; a butted row between held parts held whole); unreached
+    parts that hold each other up (SCCs of the holds graph) are one report per loop, unless another loop explains them (its loads); in the outer test NOT by a partner held only THROUGH the part (held with it, not without it, one level: N1-d, T7g amended; a partner that hangs anyway still holds, so the peg in a hanging shelf is not blamed).
 40. **Anything deciding "same cut" derives from a field table checked by `satisfies`** —
     `CUT_GEOMETRY_FIELDS`, `ANGLE_CUT_FIELDS`, `HOLE_FIELDS`, `CURVE_FIELDS`, `PROFILE_FIELDS`, `BAND_FIELDS`, `TENON_FIELDS`, `DOVETAIL_FIELDS`, `RECT_TENON_FIELDS`, `MORTISE_FIELDS`, `MITER_SLOT_FIELDS`, `MITER_KEY_FIELDS`, `BISCUIT_SLOT_FIELDS` —
     every field but `id`, exact. Do not replace a table with a list in a function body or add an exclusion without
@@ -510,7 +512,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16423 tests (2 todo) across 504 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16431 tests (2 todo) across 504 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

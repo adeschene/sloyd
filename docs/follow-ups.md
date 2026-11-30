@@ -11307,6 +11307,22 @@ red: K 4 and 2, every contact on an axis, no (b)/(d) guard, no tip suppression, 
 centre test, the part's own centre. Copy owed: the sentence `<Part> is not held: it rests on only <s> of <Other> and runs <o> past it;
 an overhang can be at most 3 times the support under it. Rest it on more, fit it between two parts, or join it.`
 **Status:** S1 built on `support-sliver-cycles`, not merged; C1 (the one-level cycle family) next; copy review owed.
+**The one-level cycle family, built 2026-11-30 (C1), the same branch, no schema change.** As inv 39 states it now (`heldFromFloor`,
+`loopsOf`, explained loops are loads). Caught: the strip–cleat–panel lap cycle and B9 (a cycle through (b)), one report each naming
+the loop. Unchanged: two blocks in a row (the span), a crate on a loop's panel, two crates lapped to each other on it, a hanger under
+it, a sliver part with a tag lapped to it (reported once), and the post–rail–post dowelled chain (`dowelJoints.test.ts`: still one
+report, the rail — the three-part joined ring as constructible is already caught by N1-d). **Rulings in the build (each in the
+plan's ledger):** the plan's "a top contact never adds the part below" applies to the holds graph only (the spec governs: a held top
+holds a cleat under it in the pass); the sliver rule is not re-run inside the pass (no test could fail it); "root loops only" was
+replaced by "a loop another loop explains is a load" after a hanger under a loop's panel hid the loop; "two parts or more" and the
+pass's (d) clause are kept though no test fails without them (definition; a jointed part must count as held). Measured: every
+support suite (27 files) unchanged; the stored-designs probe (32 designs) unchanged by C1; the dev profile (142 projects) gains no
+report (24 `'hangs'` before and after); `checkDesign` on a 261-part bookcase wall 43 → 49 ms median, the workbench 0.4 → 0.6 ms,
+the hall table 2.2 → 2.3 ms. Tests: `designCheck.test.ts` "hangs — loops (fu 879 C1)" (8), `dowelJoints.test.ts` (1). Mutated, red:
+seed without reported parts, no span, a top contact holding the part below, no explained filter, explained without re-running the
+pass. Copy owed: `<A>, <B> and <C> hold each other up, and nothing holds them: none of them rests on, fits between or is joined to a
+part that is held. Rest one of them on a part below, or join it to one that is.`
+**Status:** S1 and C1 built on `support-sliver-cycles`, not merged; final review, browser check, copy review and the deploy owed.
 
 **880. What is printed (code review 2026-11-22, R9; branch `prints-r9`, no schema change).** Read whole by three parallel readers,
 each finding re-run by Claude before it was acted on: `diagram.ts`, `PartDiagram.tsx`, `diagramLabels.ts`, `labels.ts`,
