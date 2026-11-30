@@ -368,7 +368,8 @@ export function convexPieces(pts: P2[], arcEdge: boolean[]): { pts: P2[]; onArc:
       const i2 = idx[(k2 + 1) % idx.length]!;
       return Math.abs(cross(P[i0]!, P[i1]!, P[i2]!)) <= CURVE_EPS;
     });
-    if (k < 0) break; // not a simple polygon: what is left is not triangulated (never for a validated curve)
+    if (k < 0) break; // not a simple polygon: what is left is not triangulated (a loaded curve never CROSSES itself as drawn,
+                      // fu 878 G-b; an outline that only TOUCHES itself, as a Bow's crown does its edge, can still reach here)
     idx.splice(k, 1);
   }
   if (idx.length === 3) tris.push([idx[0]!, idx[1]!, idx[2]!]);

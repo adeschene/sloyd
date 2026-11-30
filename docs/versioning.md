@@ -99,6 +99,10 @@ in all. No planner adds more than an edit can (box-joint notches cost little, ab
   `repairTree(doc, { copyShared: version < 11 })` runs on every load (inv 46).
 - A malformed entry is DROPPED; a faulted but well-formed one is KEPT (holes, curves, profiles,
   bands, and rectangular cuts since R4 (C), alike).
+- **No bump for fu 878 G-b (2026-11-30; schema stays 44).** The loader judges a curve's crossing on the outline as DRAWN
+  (`curveOutline`'s chords; a touch is not a crossing, a Bow's crown touches its edge), not on each arc's chord and crown, so a
+  curve whose arcs cross is now dropped as malformed. Such a curve built nearly nothing of its part (R7: 113 in³ → 0.05 in³); no real curve is affected (46
+  in the dev profile, all kept). An older build keeps it: harmless, it was already wrong.
 - **No bump for code review R4's loader changes (2026-11-22; schema stays 44).** (1) A rectangular cut a shrink left past the
   part (offset past the end, width over it, depth past the face, stops that cross or outrun the across dimension) is KEPT as
   stored; `validateCuts` used to clamp it, so a reload deleted or narrowed a cut the session still had (the user's ruling; fu 178).

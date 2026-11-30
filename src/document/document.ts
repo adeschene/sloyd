@@ -24,7 +24,7 @@ import { withBiscuitSlots } from './biscuitSlots';
 import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
 import { withinTiltBound } from './holeTilt';
 import { PROFILE_KINDS, profileOf, profileAsymmetric, canonicalRun } from './profiles';
-import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, halfCircleSlack, segmentsCross, twiceArea } from './curves';
+import { CURVE_EPS, CURVE_SEGMENTS_STORED_MAX, curveOutline, halfCircleSlack, segmentsCross, twiceArea } from './curves';
 import { mirrorCutAlong } from './mirrorCut';
 import { dropUnresolved, repairTree } from './treeRepair';
 import { positionAxisOf, horizontalOf } from './geometry';
@@ -930,7 +930,8 @@ function refuseUnknownSegment(type: string): never {
  * finite numbers; no segments or more than CURVE_SEGMENTS_STORED_MAX; a segment with no string `type`, a `to` that is not
  * two finite numbers; an arc with an unknown `side`, both or neither of `rise`/`radius`, a non-positive one, a
  * zero-length chord, a rise over half its chord or a radius under half; an outline whose last `to` is not exactly `start`
- * (P1), that crosses itself, or that encloses no area. A STRING `type` other than line/arc REFUSES THE DOCUMENT (spec
+ * (P1), that crosses itself or encloses no area as DRAWN (its arcs as `curveOutline`'s chords; fu 878 G-b). A touch is not a
+ * crossing: a Bow's crown touches its edge by design. A STRING `type` other than line/arc REFUSES THE DOCUMENT (spec
  * §2.4). A faulted but well-formed curve (curveFaults) is KEPT. Ids scoped to this board, or this shape (invariant 33).
  */
 function validateCurveCuts(raw: unknown, seen: Set<string> = new Set()): CurveCut[] {
@@ -988,22 +989,11 @@ function validateCurveCuts(raw: unknown, seen: Set<string> = new Set()): CurveCu
     }
     if (!ok) continue;
     if (at[0] !== c.start[0] || at[1] !== c.start[1]) continue;           // P1: closes exactly
-    // Crossing and area are judged on the stored points with each arc as its chord and crown — enough to catch a
-    // hand-edited figure eight; the true arcs are the model's business (curves.ts).
-    const pts: [number, number][] = [[c.start[0], c.start[1]]];
-    let prev: [number, number] = [c.start[0], c.start[1]];
-    for (const s of segments) {
-      if (s.type === 'arc') {
-        const dx = s.to[0] - prev[0], dy = s.to[1] - prev[1];
-        const ch = Math.hypot(dx, dy);
-        const h = s.rise !== undefined ? s.rise : s.radius! - Math.sqrt(Math.max(0, s.radius! ** 2 - ch * ch / 4));
-        const sg = s.side === 'left' ? 1 : -1;
-        pts.push([(prev[0] + s.to[0]) / 2 - sg * h * dy / ch, (prev[1] + s.to[1]) / 2 + sg * h * dx / ch]);
-      }
-      pts.push([s.to[0], s.to[1]]);
-      prev = s.to;
-    }
-    pts.pop();                                                             // the closing point repeats start
+    // Crossing and area are judged on the outline the model BUILDS (`curveOutline`: every arc as the chords its bodies and
+    // triangulation use; fu 878 G-b): judged on each arc's chord and crown alone, two arcs bowing into each other passed,
+    // and the triangulator, handed a crossing outline, removed nearly the whole part. Measured from the min corner (a flip
+    // never makes or unmakes a crossing), so the part's own size is not needed.
+    const pts = curveOutline({ length: 0, width: 0, thickness: 0 }, { through: c.through as Dimension, uFrom: 'min', vFrom: 'min', start: [c.start[0], c.start[1]], segments }).pts;
     if (Math.abs(twiceArea(pts)) <= CURVE_EPS) continue;
     let crosses = false;
     for (let i = 0; i < pts.length && !crosses; i += 1) {

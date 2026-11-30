@@ -10,7 +10,7 @@ import type { Cut } from './document';
 import { pocketCells, FLUSH_EPSILON, cutRegion } from './cuts';
 import { worldSolids } from './designCheck';
 import { chiralPart, sameSet } from './turnFixtures';
-import { curveKindChoice } from './curves';
+import { bowCurve, curveKindChoice } from './curves';
 
 describe('axisDimensions', () => {
   const b = (posture: Posture, rotation: Rotation) =>
@@ -1631,6 +1631,17 @@ describe('schema 17: curves (curves spec §2.3, §2.4, §6.1)', () => {
       'nonsense',
     ];
     expect(curvesOf(migrateDocument(at17([...bad, arch]))).map((c) => c.id)).toEqual(['c1']);
+  });
+  it('drops a curve that crosses itself AS DRAWN, which its chords and crowns alone did not show (fu 878 G-b); a touch is kept', () => {
+    // R7's reproduction: two arcs bowing into each other. Judged on chord and crown it passed; built, it removed 113 of 113 in³.
+    const crossing = { id: 'x1', through: 'thickness', uFrom: 'max', vFrom: 'min', start: [1.6875, 0], segments: [
+      { type: 'arc', to: [2.5625, 2.375], side: 'right', rise: 0.4375 }, { type: 'arc', to: [3.4375, 0], side: 'right', rise: 0.3125 }, { type: 'line', to: [1.6875, 0] }] };
+    // The same at a gentler first rise: the drawn arcs no longer cross, and it is kept (the boundary R7 measured, 0.2 vs 0.25).
+    const clear = { ...crossing, id: 'x2', segments: [{ ...crossing.segments[0], rise: 0.2 }, crossing.segments[1], crossing.segments[2]] };
+    // A Bow: its crown touches its own edge line by design (`segmentsCross`: a touch is not a crossing).
+    const bow = { id: 'x3', ...bowCurve({ through: 'thickness', along: 'length', side: 'min', span: 16, rise: 1 }) };
+    const part = (curves: unknown[]) => ({ ...createDocument('T'), version: 17, boards: [{ ...createBoard({ id: 'p', name: 'P', length: 16, width: 9.4375, thickness: 0.75 }), curves }] });
+    expect(curvesOf(migrateDocument(JSON.parse(JSON.stringify(part([crossing, clear, bow]))))).map((c) => c.id)).toEqual(['x2', 'x3']);
   });
   it('holds a half circle stored a few ulps past its chord to the bound (a metric Half-round notch before 2026-10-22)', () => {
     // 370 mm part: the old preset stored start L/2 − 1, to start + 2, rise 1, against a chord just under 2.
