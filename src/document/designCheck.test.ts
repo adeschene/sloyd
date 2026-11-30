@@ -1020,3 +1020,41 @@ describe('hangs — the sliver rest (fu 879 S1)', () => {
     expect(hangs(flatDocument(stoolDocument()))).toEqual([]);
   });
 });
+
+describe('hangs — loops (fu 879 C1)', () => {
+  // The strip–cleat–panel cycle (tmp/code-review-r8/cycle.probe-ts.txt): a strip butted to Post 1, a cleat glued to its face,
+  // a panel standing on the cleat, lapped onto the strip and butted to Post 2. Nothing holds any of them.
+  const cycle = (...more: Board[]) => docOf(
+    span('Post 1', [0, 0, 0], [2, 40, 2]), span('Post 2', [16, 0, 0.75], [18, 40, 3]),
+    span('Strip', [2, 20, 0], [14, 32, 0.75]), span('Cleat', [4, 25.25, 0.75], [12, 26, 3]), span('Panel', [4, 26, 0.75], [16, 31, 1.5]),
+    ...more);
+  // B9 (tmp/code-review-r8/r8b-probe.test.ts.txt): N wedged between post P and E, E resting on M, M lapped face to face to N.
+  const b9 = docOf(span('P', [0, 0, 0], [2, 20, 2]), span('N', [2, 10, 0], [6, 12, 2]), span('E', [6, 11, 0], [10, 13, 2.75]),
+    createBoard({ name: 'M', position: [2, 8, 2], length: 8, width: 3, thickness: 0.75, posture: 'on-edge', rotation: 0 }));
+
+  it('the strip–cleat–panel cycle: one report naming the loop', () => {
+    expect(hangs(cycle()).map((v) => v.parts)).toEqual([['Strip', 'Cleat', 'Panel']]);
+    expect(hangs(cycle())[0]!.message).toBe('Strip, Cleat and Panel hold each other up, and nothing holds them: none of them rests on, fits between or is joined to a part that is held. Rest one of them on a part below, or join it to one that is.');
+  });
+  it('B9, a cycle through (b): one report naming N, E and M', () => {
+    expect(hangs(b9).map((v) => [...v.parts].sort())).toEqual([['E', 'M', 'N']]);
+  });
+  it('two blocks in a row between posts stay held (the span)', () => {
+    expect(hangs(docOf(span('Post 1', [0, 0, 0], [2, 20, 2]), span('Post 2', [10, 0, 0], [12, 20, 2]),
+      span('Block 1', [2, 10, 0], [6, 12, 2]), span('Block 2', [6, 10, 0], [10, 12, 2])))).toEqual([]);
+  });
+  it('a load on a loop is not named: the crate on the cycle\'s panel (clear of the strip\'s face)', () => {
+    expect(hangs(cycle(span('Crate', [6, 31, 1], [10, 33, 1.5]))).map((v) => v.parts)).toEqual([['Strip', 'Cleat', 'Panel']]);
+  });
+  it('loads that lap each other on a loop are loads, not a second loop: still one report', () => {
+    expect(hangs(cycle(span('Crate 1', [6, 31, 1], [8, 33, 1.5]), span('Crate 2', [8, 31, 1], [10, 33, 1.5]))).map((v) => v.parts)).toEqual([['Strip', 'Cleat', 'Panel']]);
+  });
+  it('a part hung under a loop\'s panel by a top contact alone (clear of the strip and the cleat) is a load, not a loop of one', () => {
+    expect(hangs(cycle(span('Hanger', [13, 25.5, 1], [15, 26, 2.5]))).map((v) => v.parts)).toEqual([['Strip', 'Cleat', 'Panel']]);
+  });
+  it('a sliver part is reported once, never again as a loop with what laps it', () => {
+    const d = docOf(span('Table', [-20, 0, -10], [2, 20, 12]), span('Plank', [1.9375, 20, 0], [31.9375, 20.75, 2]),
+      span('Tag', [20, 18, 2], [24, 22, 2.75]));
+    expect(hangs(d).map((v) => v.parts)).toEqual([['Plank']]);
+  });
+});

@@ -175,6 +175,13 @@ describe('a joint holds only a part its partner holds WITHOUT it (inv 39 (d), N1
     const stop = createBoard({ name: 'Stop', posture: 'flat', length: 2, thickness: 12, width: 1.5, position: [4, 0, -1.5] });
     return flatOf(column1, beam, pa, rail, ...(edge ? [stop] : []));
   };
+  it('fu 879 C1: a post–rail–post chain hung by the posts\' ends, joined only to each other, is ONE report (the loop pass adds none)', () => {
+    const column = createBoard({ name: 'Column', posture: 'flat', length: 1.5, thickness: 31, width: 1.5, position: [-6, 0, 0] });
+    const beam = createBoard({ name: 'Beam', posture: 'flat', length: 19.5, thickness: 1.5, width: 1.5, position: [-6, 31, 0] });
+    const doc = flatOf(column, beam, { ...postA(), position: [-1.5, 1, 0] }, { ...railOf(RAIL_ROWS), position: [0, 9, 0] }, { ...postB(), position: [10, 1, 0] });
+    expect(dowelJoints(doc).map((j) => [j.a, j.b])).toEqual([[2, 3], [3, 4]]);
+    expect(who(doc)).toEqual(['Rail']);
+  });
   it('a rail dowelled into a post that hangs anyway is not blamed: the post is the fault (one fault, one report)', () => {
     const doc = hungPost(false);
     expect(dowelJoints(doc).map((j) => [j.a, j.b])).toEqual([[2, 3]]);

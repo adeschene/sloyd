@@ -933,6 +933,96 @@ function addRests(contacts: Contact[][], lean: LeanView): void {
   }
 }
 
+/**
+ * The whole-piece pass (fu 879 C1): grow `seed` (the parts on the floor and every part already reported or skipped) until nothing
+ * changes, adding a part held through parts already in it — (a) or (c) through `holdingContacts` restricted to them; (d) a joint
+ * partner in it; or (b) both faces of an X or Z pair covered `HELD_COVERAGE` by
+ * parts in it, where a ROW of parts butted end to end on that axis (facing faces covered `HELD_COVERAGE` each way) whose two
+ * outer faces are so covered joins whole (two blocks in a row between posts).
+ */
+function heldFromFloor(seed: Set<number>, boxes: Box[], contacts: Contact[][], groundedWithout: (skip: number, also?: number | null) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null): Set<number> {
+  const H = new Set(seed);
+  const inH = (o: number) => H.has(o);
+  const covered = (k: number, axis: number, side: -1 | 1, by: (o: number) => boolean) => coverage(boxes[k]!, contacts[k]!.filter((c) => by(c.other) && !c.rest), axis, side) >= HELD_COVERAGE;
+  // The neighbour butted to `k` on `axis`/`side`, facing faces covered each way, not yet held; null when there is none.
+  const neighbour = (k: number, axis: number, side: -1 | 1): number | null => {
+    for (const c of contacts[k]!) {
+      if (c.axis !== axis || c.side !== side || H.has(c.other) || lean?.leaning[c.other]) continue;
+      const j = c.other;
+      if (covered(k, axis, side, (o) => o === j) && covered(j, axis, side === 1 ? -1 : 1, (o) => o === k)) return j;
+    }
+    return null;
+  };
+  const row = (i: number, axis: number): number[] | null => {
+    const out = [i];
+    for (const side of [-1, 1] as const) {
+      for (let k = i, j = neighbour(k, axis, side); j !== null && !out.includes(j); k = j, j = neighbour(k, axis, side)) out.push(j);
+    }
+    const ends = [-1, 1].map((side) => out.some((k) => covered(k, axis, side as -1 | 1, inH) && (side === -1 ? neighbour(k, axis, -1) === null : neighbour(k, axis, 1) === null)));
+    return ends.every(Boolean) ? out : null;
+  };
+  for (let grew = true; grew;) {
+    grew = false;
+    for (let i = 0; i < boxes.length; i += 1) {
+      if (H.has(i)) continue;
+      let add: number[] = [];
+      if (partners && partners[i]!.some(inH)) add = [i];
+      else {
+        const holding = holdingContacts(i, boxes, contacts, groundedWithout, lean, partners, stands, inH);
+        if (holding.contacts.length > 0) add = [i];
+        else if (!lean?.leaning[i]) {
+          for (const axis of [0, 2]) {
+            if (covered(i, axis, -1, inH) && covered(i, axis, 1, inH)) { add = [i]; break; }
+            const r = row(i, axis);
+            if (r && r.length > 1) { add = r; break; }
+          }
+        }
+      }
+      if (add.length > 0) { for (const k of add) H.add(k); grew = true; }
+    }
+  }
+  return H;
+}
+
+/**
+ * The loops among `outside` (fu 879 C1): the strongly connected components, of two parts or more, of the HOLDS graph `j → i`
+ * (j could hold i, were j held): `i` rests on `j` (a); a side contact on X or Z (b); a broad-face lap that is not `i`'s top
+ * (c — a part above never holds the one below); a joint (d). Each sorted by index, two parts or more; which are REPORTED is the
+ * caller's (`checkDesign`: a loop another loop explains is a load).
+ */
+function loopsOf(outside: number[], boxes: Box[], contacts: Contact[][], partners: readonly number[][] | null): number[][] {
+  const inside = new Set(outside);
+  const holders = (i: number): number[] => {
+    const ext = [0, 1, 2].map((k) => boxes[i]!.max[k] - boxes[i]!.min[k]);
+    const thin = Math.min(...ext);
+    const by = contacts[i]!.filter((c) => inside.has(c.other) && (
+      (c.axis === 1 && c.side === -1) || c.axis === 0 || c.axis === 2 || (ext[c.axis]! - thin <= 1e-9 && !(c.axis === 1 && c.side === 1))
+    )).map((c) => c.other);
+    return [...new Set([...by, ...(partners ? partners[i]!.filter((o) => inside.has(o)) : [])])];
+  };
+  // Tarjan's strongly connected components over the reversed edges (i's holders), which gives the same components.
+  const index = new Map<number, number>();
+  const low = new Map<number, number>();
+  const stack: number[] = [];
+  const onStack = new Set<number>();
+  const out: number[][] = [];
+  let n = 0;
+  const visit = (v: number) => {
+    index.set(v, n); low.set(v, n); n += 1; stack.push(v); onStack.add(v);
+    for (const w of holders(v)) {
+      if (!index.has(w)) { visit(w); low.set(v, Math.min(low.get(v)!, low.get(w)!)); }
+      else if (onStack.has(w)) low.set(v, Math.min(low.get(v)!, index.get(w)!));
+    }
+    if (low.get(v) === index.get(v)) {
+      const comp: number[] = [];
+      for (let w = stack.pop()!; ; w = stack.pop()!) { onStack.delete(w); comp.push(w); if (w === v) break; }
+      out.push(comp.sort((a, b) => a - b));
+    }
+  };
+  for (const v of outside) if (!index.has(v)) visit(v);
+  return out.filter((comp) => comp.length > 1).sort((a, b) => a[0]! - b[0]!);
+}
+
 /** `display`: the units the person reads (default the document's; Refine passes the original project's). */
 export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Units = doc.units): Violation[] {
   // Splayed legs §7: which parts lean, once per part. None: `lean` stays null and every check below is today's code.
@@ -1115,10 +1205,11 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   const tip = tipsMessage(boxes, grounded, onFloor,
     (i) => (lean?.leaning[i] ? lean.feet(i) : tapered[i] ? touching[i].filter((s) => s.min[1] <= TOUCH) : [boxes[i]]),
     (i) => (tapered[i] || leanAt(i) ? partMass(doc.boards[i]!) : null));
+  const hung = new Set<number>();
   boxes.forEach((_, i) => {
     if (onFloor(i) || !grounded.has(i) || overlapping.has(i)) return;
     const message = hangsMessage(i, boxes, contacts, groundedWithout, lean, partners, stands);
-    if (message) { out.push({ kind: 'hangs', message, parts: [boxes[i].name] }); return; }
+    if (message) { out.push({ kind: 'hangs', message, parts: [boxes[i].name] }); hung.add(i); return; }
     // The sliver rest (fu 879 S1, ADDED after today's test): held only by contacts whose support is a sliver against its
     // overhang. A leaning part, or one held between or by a joint, is never judged.
     if (lean?.leaning[i]) return;
@@ -1126,10 +1217,28 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
     const sliver = holding.other || tip ? null : sliverFault(boxes[i], holding.contacts, carriedCentre(i, boxes, contacts));
     if (sliver) {
       const b = boxes[i];
+      hung.add(i);
       out.push({ kind: 'hangs', ...worded(display, (len) => `${b.name} is not held: it rests on only ${len(sliver.s)} of ${boxes[sliver.other].name} and runs ${len(sliver.o)} past it; an overhang can be at most ${SLIVER_RATIO} times the support under it. Rest it on more, fit it between two parts, or join it.`), parts: [b.name] });
     }
   });
 
+  // The loops (fu 879 C1, ADDED after the per-part test and the sliver rule): a fixed point of "held" from the floor, seeded with
+  // every part already reported or skipped (one fault, one report); a part today's test passes and the pass never reaches is in a
+  // loop when the HOLDS graph among such parts cycles through it. One report per loop.
+  const seed = new Set<number>(boxes.map((_, i) => i).filter((i) => onFloor(i) || !grounded.has(i) || overlapping.has(i) || hung.has(i)));
+  const held = heldFromFloor(seed, boxes, contacts, groundedWithout, lean, partners, stands);
+  const outside = boxes.map((_, i) => i).filter((i) => !held.has(i));
+  // A loop another loop EXPLAINS (the pass, with that loop counted as held, reaches all of it) is its load — crates lapped to each
+  // other on a loop's panel, a hanger under it; two that explain each other report the lower-indexed (a ruling in the build).
+  const loops = loopsOf(outside, boxes, contacts, partners);
+  const explains = loops.map((c) => heldFromFloor(new Set([...held, ...c]), boxes, contacts, groundedWithout, lean, partners, stands));
+  const explained = (d: number, c: number) => loops[d]!.every((v) => explains[c]!.has(v));
+  const reported = loops.filter((_, d) => !loops.some((__, c) => c !== d && explained(d, c) && !(explained(c, d) && c > d)));
+  for (const loop of reported) {
+    const names = loop.map((k) => boxes[k].name);
+    const list = names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    out.push({ kind: 'hangs', message: `${list} hold each other up, and nothing holds them: none of them rests on, fits between or is joined to a part that is held. Rest one of them on a part below, or join it to one that is.`, parts: names });
+  }
   if (tip) out.push({ kind: 'tips', ...worded(display, tip), parts: [] });
   // Splined miters §9: a faulted slot is KEPT (inv 50's rule, as a hole row) and listed, one `slot-fault` per slot and fault
   // kind in the decider's order (one fault, one report); it builds no joint (`splineJoints`' condition 1).
