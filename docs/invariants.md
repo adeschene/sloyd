@@ -512,6 +512,17 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     piece: a joint does not stop a piece tipping. A document with no built tenon and no dowel pair passes `partners` and `joint` as
     null (and with no built tenon or curve, `stands`) and takes every walk as before. Known limits: first match wins (fu 461); a leaning leg standing only on a foot tenon gets the
     `Level the ends` hint, which would not help (fu 462).
+    **The sliver rest (fu 879 S1, 2026-11-30; spec `docs/superpowers/specs/2026-11-30-sloyd-support-sliver-cycles-design.md`):** ADDED
+    after the per-part test, which runs exactly as before (`isHeld`'s clauses are factored into `heldClauses`, read by `isHeld` and by
+    `holdingContacts`: ONE decision). A part the test passes, NOT leaning, and NOT held by (b) or (d), is judged on the contacts the
+    OUTER test's (a) and (c) accept (`holdingContacts`): on each horizontal axis (X, Z; the vertical never) the footprint is the hull of
+    those contacts that lie ALONG it (`c.axis !== axis`; an axis none lies along is not judged), `s` its length, `o` the larger overhang
+    past it. It is reported `'hangs'` when, on some axis, the CENTRE of the part and everything it ALONE carries (`carriedCentre`, box
+    volume as weight) lies outside the footprint AND `o > SLIVER_RATIO · s` (`SLIVER_RATIO = 3`). No sliver report when the whole piece
+    is reported `'tips'` (one fault, one report). A holding contact with no rectangle (a leaning part's rest) is never judged. Why the
+    centre and the carried load (the user's rulings during the build): the ratio alone flagged a balanced top on a 3/4" spine (every
+    pedestal table) and a rail balanced by a part lying across its far end; the centre alone was rejected in R8a (the glued stool seat:
+    8" past a 4" lap passes the ratio).
 40. **Anything deciding "same cut" derives from `CUT_GEOMETRY_FIELDS` (`cuts.ts`), checked
     against `Cut` by `satisfies`.** Do not replace the table with a list in a function body
     or add an exclusion without a written reason. `cutsThatRemoveStock` decides which cuts

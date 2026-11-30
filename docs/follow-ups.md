@@ -4376,7 +4376,8 @@ the case is unseen or by design:
 - **Mutual lapping.** Two panels glued face to face, each touching the posts by a sliver, are
   each "held" by the other through (c). Nothing in either is anchored. The generator has not
   produced it. **CLOSED by D6 (fu 879, code review R8): a side lap now counts only when the part lapped is held without it.**
-  A sliver REST (a plank 1/16" on a table's edge) stays open: the centre rule D6 tried was rejected (fu 879).
+  A sliver REST (a plank 1/16" on a table's edge) stays open: the centre rule D6 tried was rejected (fu 879). **Built 2026-11-30
+  (fu 879 S1): the centre of the part and its carried load past its footprint AND an overhang over 3 × the support.**
 - **Coverage is summed, not unioned.** Two contact rectangles that overlap on one face count
   twice toward 50%. It is capped at 100%, and it is reachable only when the touching parts
   themselves overlap, which is already its own violation.
@@ -11292,6 +11293,20 @@ least fixed point of "held", with a (b) chain counted as one span held when both
 N1's sliver rest unchanged (open; `REST_AREA` 1e-9 is the leaning rests' form of it). Suite 15859 + 2 todo across 476 files.
 **Status:** R8b part 2 done (tests and docs, nothing to deploy). R8 complete but for: N1's sliver rest and the one-level cycle family (both need a new rule: ask first), the hangs clauses' copy review (index).
 **Status:** the hangs clauses' copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): each names the part instead of `it` (`… only through Shelf`, `… not held without Shelf.`). Open: N1's sliver rest and the one-level cycle family (ask first).
+**N1's sliver rest, built 2026-11-30 (S1; the user's "go ahead with the 879 brainstorm", approaches S1 then C1; spec and plan
+`docs/superpowers/{specs,plans}/2026-11-30-sloyd-support-sliver-cycles*`), branch `support-sliver-cycles`, no schema change.** The
+rule as inv 39 states it now (horizontal footprint of the holding contacts; centre of the part and what it alone carries outside it
+AND overhang > 3 × support; not when the piece tips; leaning and (b)/(d)-held parts untouched). **Amended twice in the build by the
+user's rulings** (each a stop the spec required): the ratio alone flagged side table C's balanced top on a 3/4" spine and gave a
+tipping rail a second report — so the centre test and the tip suppression; the centre alone flagged `recipes.test.ts`' sound
+three-layer stack (rail B balanced by C across its far end) — so the carried load. Measured: every support suite (27 files, 1,277
+tests) unchanged; the stored-designs probe (32 designs, `tmp/fu-879/`) changes ONE, `6-nested.json`'s joined state, whose rails rest
+1.188" in a housing and run 18" past it — a true catch (its plain state already reports them hanging; Claude's ruling, recorded); the
+dev profile (142 projects) gains no report. Tests: `designCheck.test.ts` "hangs — the sliver rest (fu 879 S1)" (12). Mutated, each
+red: K 4 and 2, every contact on an axis, no (b)/(d) guard, no tip suppression, Y judged, the largest contact's footprint only, no
+centre test, the part's own centre. Copy owed: the sentence `<Part> is not held: it rests on only <s> of <Other> and runs <o> past it;
+an overhang can be at most 3 times the support under it. Rest it on more, fit it between two parts, or join it.`
+**Status:** S1 built on `support-sliver-cycles`, not merged; C1 (the one-level cycle family) next; copy review owed.
 
 **880. What is printed (code review 2026-11-22, R9; branch `prints-r9`, no schema change).** Read whole by three parallel readers,
 each finding re-run by Claude before it was acted on: `diagram.ts`, `PartDiagram.tsx`, `diagramLabels.ts`, `labels.ts`,

@@ -410,7 +410,7 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
 
 /** The sliver rule's ratio (fu 879 S1): a part held only by contacts may run at most this many times its support's length past
  *  it, on each horizontal axis. */
-export const SLIVER_RATIO = 3;
+const SLIVER_RATIO = 3;
 
 /**
  * The contacts the OUTER test's (a) and (c) accept for part `i` (fu 879 S1; the same predicates as `isHeld`, `heldClauses`), only
