@@ -127,5 +127,8 @@ describe('profileDesignFaults (AI-profiles spec R6.1)', () => {
     const v = profileDesignFaults(flat, flat.units);
     expect(v).toHaveLength(1);
     expect(v[0]!.message).toBe(`Top's chamfer on +y/+z runs the whole length of a straight edge; a chamfer like that belongs in "angles", or stop it short of an end.`);
+    // The person reads the bench note's words, never the model's field name (copy review fu 897, D).
+    expect(v[0]!.shown).toMatch(/^Top's chamfer 1\/4" on the edge between .+ runs the whole length of a straight edge, the same cut as an Angles chamfer\.$/);
+    expect(v[0]!.shown).not.toMatch(/"angles"/);
   });
 });

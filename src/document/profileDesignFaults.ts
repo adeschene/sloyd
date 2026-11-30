@@ -10,6 +10,7 @@ import { boardExtents } from './geometry';
 import { isSwept } from './profilePath';
 import { localToDir } from './taperWorld';
 import { NONE_CARRIED, twoSideRun, type CarriedFeatures } from './featureCarry';
+import { profileFaultText } from './curveText';
 
 /** The kinds a design profile can fault with: `profileFaults`' and a straight run's prism faults (`curveFaults`). */
 type Kind = 'overlap' | 'runs-off' | 'stop-off' | 'too-tight' | 'chamfer-full' | 'cuts-through';
@@ -77,7 +78,8 @@ export function profileDesignFaults(flat: FlatDocument, display: Units, carried:
         seen.add(message);
         out.push({
           kind: 'profile-fault', parts: [b.name], message,
-          shown: `${b.name}'s ${name} ${on}${bench}${shownSpan} ${PHRASE[kind]}.`,
+          // The model's phrase names its `"angles"` array; the person reads the bench note's words (copy review fu 897, D).
+          shown: `${b.name}'s ${name} ${on}${bench}${shownSpan} ${kind === 'chamfer-full' ? profileFaultText({ kind }) : PHRASE[kind]}.`,
         });
       }
     }

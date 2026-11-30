@@ -460,7 +460,8 @@ export function Profiles({ board: stored }: { board: Board }) {
       const c = defaultProfile(board, kind, edge);
       const d = profileFields(c);
       if (!d || !fits(c)) continue;
-      const size = kind === 'ogee' || kind === 'chamfer' ? f(d.size)
+      // The chamfer preset is STOPPED (C4), and says so (copy review fu 897, G).
+      const size = kind === 'chamfer' ? `${f(d.size)}, stopped` : kind === 'ogee' ? f(d.size)
         : kind === 'thumbnail' ? `${f(d.size)} × ${f(d.depth!)}`
         : kind === 'bead' ? `${f(d.size)} radius, ${f(d.fillet!)} quirk`
         : `${f(d.size)} radius`;

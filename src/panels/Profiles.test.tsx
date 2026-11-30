@@ -7,7 +7,7 @@ import { Properties } from './Properties';
 import { canonicalRun, endPos, endToEnd, oneSide, profileAsCurve, profileCurve, profileFaults, runDim, travelSign } from '../document/profiles';
 import { holeRefusal, pastHalfCircle, profileRefusal, refusalFor } from './curveRefusal';
 // Mirrors CHAMFER_FULL_REFUSAL in curveRefusal.ts (a literal, so a wording change there fails here).
-const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is an Angles chamfer: add it under Angles, or stop it short of an end.';
+const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is an Angles chamfer — stop it short of an end, or add it under Angles.';
 import { apronArch, endToEnd as endToEndP, frontAndEnds, frontOnly, loop as loopP, stopOnCorner, stopped as stoppedRun, topCorners, twoSide, twoSideSharp } from '../document/sweepFixtures';
 import { sweptLine } from '../document/curveText';
 import { formatLength } from '../units/length';
@@ -1379,7 +1379,7 @@ describe('the Chamfer preset is stopped (spec C4)', () => {
     const b = createBoard({ id: 'top', name: 'Rail', length: 30, width: 3, thickness: 0.75 });
     open(b);
     await user.click(screen.getByRole('button', { name: '+ Add profile' }));
-    expect(screen.getByRole('button', { name: 'Chamfer' })).toHaveTextContent(/^Chamfer1\/4", Top · Width max side$/);
+    expect(screen.getByRole('button', { name: 'Chamfer' })).toHaveTextContent(/^Chamfer1\/4", stopped, Top · Width max side$/);
     await user.click(screen.getByRole('button', { name: 'Chamfer' }));
     const p = profiles()[0]!;
     expect(Object.keys(p).sort()).toEqual(['face', 'facing', 'id', 'kind', 'run', 'size']);
@@ -1408,7 +1408,8 @@ describe('the Chamfer preset is stopped (spec C4)', () => {
 describe('a chamfer row in the panel (spec C3, C4)', () => {
   const shelf = () => createBoard({ id: 'top', name: 'Top', length: 30, width: 10, thickness: 0.75 });
   /** The option reason: the refusal's first clause, lower-cased, no full stop (curveRefusal's own rule). */
-  const REASON = CHAMFER_FULL_REFUSAL.replace(/^./, (c) => c.toLowerCase()).replace(/\.$/, '');
+  // The greyed option's reason is the refusal up to its dash (`optionReason`; copy review fu 897 (c)).
+  const REASON = 'a chamfer the whole length of a straight edge is an Angles chamfer';
   const chamferP = (a: number | null): ProfileCut => {
     const b = shelf();
     const base = profileFromFields({ through: 'length', uFrom: 'max', vFrom: 'max', kind: 'roundover', facing: 'v', size: 0.25, fillet: 0 });
