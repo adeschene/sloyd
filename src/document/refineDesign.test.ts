@@ -332,7 +332,7 @@ describe('documentToDesign — miters, bevels and chamfers (AI-angles spec §6)'
     const back = designToDocument(rounded, { centre: false, exact: designValues(rounded), exactAngles: angleRatiosOf([b]) }).doc.boards[0] as Board;
     expect(back.angleCuts.find((c) => c.kind === 'miter')!.points).toEqual(b.angleCuts.find((c) => c.kind === 'miter')!.points);
   });
-  it('an untouched second part at the same angle over another run echoes to the bit, and its twin still links (fu 877 F2)', () => {
+  it('an untouched second part at the same angle over another run echoes to the bit (fu 877 F2)', () => {
     const rail = (name: string, width: number, x: number): Board => {
       const b = createBoard({ id: name, name, length: 24, width, thickness: 0.75, position: [x, 0, 0] });
       return { ...b, angleCuts: [{ id: `${name}-m`, ...miterCut({ end: 'min', across: 'width', longSide: 'min', ratio: miterRatio(12) }, b) }] };
@@ -345,7 +345,7 @@ describe('documentToDesign — miters, bevels and chamfers (AI-angles spec §6)'
     const back = designToDocument(roles, { centre: false, exact: designValues(roles), exactAngles: angleRatiosOf(boards) }).doc;
     const flat = flatDocument(back).boards;
     for (const b of boards) expect(flat.find((x) => x.name === b.name)!.angleCuts.map(({ id: _i, ...c }) => c)).toEqual(b.angleCuts.map(({ id: _i, ...c }) => c));
-    expect(back.shapes).toHaveLength(1);   // the two narrow rails link (sameShared compares the cuts exactly)
+    expect(back.shapes).toHaveLength(1);   // a sanity check only: the two narrow rails drift alike, so they linked before F2 too
   });
   it('an assembly part keeps its chamfer in the definition frame (Review Focus 2)', () => {
     const part = { ...createBoard({ id: 'p', name: 'Slat', length: 20, width: 3, thickness: 0.75, position: [0, 0, 0] }), angleCuts: [

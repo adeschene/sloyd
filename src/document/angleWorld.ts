@@ -24,9 +24,9 @@ const tenth = (deg: number) => Math.round(deg * 10) / 10;
 
 /**
  * The exact-angle map (`angleRatiosOf`): degree value → stored slope, and, keyed by `depthKey(degree value, run)`, the stored
- * DEPTH of each original miter or bevel (fu 877 F2). A slope keeps the first of two printing one degree value, and
- * `run × (depth ÷ run)` need not give `depth` back, so an untouched cut re-stored through the slope alone can move by an ulp;
- * its own depth, looked up by its degree value AND its run, cannot. A plain map (no `depths`) is the slope half alone.
+ * DEPTH of each original miter or bevel (fu 877 F2). A slope keeps the first of two printing one degree value, so a second
+ * cut at that angle over another run, re-stored through the first's slope, can move by an ulp; its own depth, looked up by
+ * its degree value AND its run, cannot. A plain map (no `depths`) is the slope half alone.
  */
 export type ExactAngles = ReadonlyMap<number, number> & { readonly depths?: ReadonlyMap<string, number> };
 const depthKey = (degrees: number, run: number) => `${degrees}|${run}`;

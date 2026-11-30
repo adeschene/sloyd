@@ -11060,8 +11060,9 @@ unproved trial fails the drawer and the tray. Repair is unchanged (it reads thro
 - **F2 FIXED 2026-11-30 (the user's "go ahead with F2").** Measured first (`tmp/fu-877-f2/f2probe.probe-ts.txt`: 2–5 non-square parts
   with miters and bevels at one shared angle over different runs, echoed through `documentToDesign` → `designToDocument` with the
   exact set and `angleRatiosOf` of every part): 28 and 33 untouched cuts came back with their depth an ulp off at seeds 777 and 4242
-  (~9,700 cuts each), every one the same cut, nothing else changed. Two causes, both in the slope map: it keeps the FIRST slope of a
-  degree value, and `run × (depth ÷ run)` need not give `depth` back. **The remedy the record named (carry the original's angle cuts
+  (~9,700 cuts each), every one the same cut, nothing else changed. The cause, measured: the slope map keeps the FIRST slope of a
+  degree value, so a second cut at that angle over another run (on another part, or on the same part) is re-stored an ulp off; one
+  angled cut per project drifts never (0 of ~13,500 at both seeds), so `run × (depth ÷ run)` alone is not a cause seen. **The remedy the record named (carry the original's angle cuts
   and restore an unchanged one, as `restoreHoles`) was not taken:** a mitered plain part carries nothing today, so it would widen the
   carry gate (and with it `cornerRule`, the hardware filter and the carried-features note) for a numbers problem. Instead the exact-angle
   map keeps each cut's own stored DEPTH by its degree value and run (`ExactAngles.depths`, `angleWorld.ts`); `angleCutsFor` stores that
@@ -11069,9 +11070,14 @@ unproved trial fails the drawer and the tray. Repair is unchanged (it reads thro
   angle takes the slope, never another cut's depth. After: 0 changed cuts at both seeds. Known limit: two cuts sharing both degree value
   and run (depths then at most an ulp apart) keep one. Tests: `angleWorld.test.ts` "each cut keeps its own depth (fu 877 F2)" (4: a
   miter and a bevel at 12° over 2.75" and 1.5", each asserting the slope map alone reproduces the drift; a resized run; a changed angle),
-  `refineDesign.test.ts` (the echo of three rails, cuts to the bit). Mutated: no depth lookup (3 red), keyed by degree only (5), a bevel
-  without its depth (1); "first wins" on a tie could not fail any test and was removed. Gates: `npm run build` exit 0; `npm test` 503
-  files, 16388 passed, 2 todo.
+  `refineDesign.test.ts` (the echo of three rails, cuts to the bit), `src/generate/anglesRefine.test.ts` (the PRODUCTION path: `runRefine`
+  with an echoing client; red if `run.ts` copies the map, which drops `depths`, and red without the lookup). Mutated: no depth lookup
+  (3 red), keyed by degree only (5), a bevel without its depth (1), the map copied in `run.ts` (1); "first wins" on a tie could not fail
+  any test and was removed. **Also changes (Claude's call, recorded):** `turnCandidates` and Refine's refusal gate (`refineDesign.ts`)
+  read the same map, so a turned angled twin can now match its representative exactly where an ulp kept it apart, and link. **The
+  record's named remedy was not taken (Claude's call):** see above; the depth map fixes the measured cause without widening the carry.
+  Gates: `npm run build` exit 0; `npm test` 504 files, 16389 passed, 2 todo (the `curvesPerf` timing guard failed once under load, 34/34
+  alone).
 **Status:** F1 DEPLOYED; F2 FIXED 2026-11-30 on master, not deployed (no schema change). Fu 877 has nothing open.
 
 **878. Geometry core: bounds and correctness (code review 2026-11-22, R7: L4's caps and D3's error screen built; a stale mesh cache fixed;
