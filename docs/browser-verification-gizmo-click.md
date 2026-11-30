@@ -1,6 +1,6 @@
 # Browser verification — a still click on a gizmo handle (fu 872 (d)), 2026-11-30
 
-**Status: RUN 2026-11-30 in the user's Chrome: 9/9 PASS.** On `master`, NOT deployed. Gates: `npm run build` exit 0; `npm test` 503
+**Status: RUN 2026-11-30 in the user's Chrome: 9/9 PASS.** On `master`; DEPLOYED 2026-11-30 as `dd16373d` (`index-BpIESLKx.js`). Gates: `npm run build` exit 0; `npm test` 503
 files, 16361 passed, 2 todo. The viewport has no unit tests by design; this is the check.
 
 Dev server (`vite --port 5199 --strictPort`) serving `master`, in the user's own Chrome, Claude driving through claude-in-chrome. No
