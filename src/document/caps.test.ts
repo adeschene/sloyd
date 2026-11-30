@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import workbenchRaw from './fixtures/simple-workbench.sloyd?raw';
-import { CAPS, capFault, capLoadSentence } from './caps';
+import { CAPS, capEditSentence, capFault, capLoadSentence } from './caps';
+import type { CapFault } from './caps';
 import { createBoard, createDocument, migrateDocument, DocumentError } from './document';
 import { designToDocument } from './generated';
 import { SHAKER_TABLE_JSON } from './shakerTableFixture';
@@ -200,7 +201,18 @@ describe('cut and curve limits (fu 878)', () => {
   });
 
   it('the sentences name what is too much', () => {
-    expect(capLoadSentence({ kind: 'cuts-part', name: 'Side' })).toBe('This project is too large for Sloyd to open: it has “Side” with more cuts, or cuts crossing more finely, than Sloyd can draw.');
-    expect(capLoadSentence({ kind: 'curves-part', name: 'Top' })).toBe('This project is too large for Sloyd to open: it has “Top” with more curve detail than Sloyd can draw.');
+    expect(capLoadSentence({ kind: 'cuts-part', name: 'Side' })).toBe('This project is too large for Sloyd to open: it has “Side” with too many cuts, or cuts crossing too finely.');
+    expect(capLoadSentence({ kind: 'curves-part', name: 'Top' })).toBe('This project is too large for Sloyd to open: it has “Top” with too much curve detail.');
+  });
+
+  it('every edit refusal reads as one sentence, "Sloyd" once (the copy fix, 2026-11-30)', () => {
+    const all: CapFault[] = [{ kind: 'magnitude' }, { kind: 'parts' }, { kind: 'holes-part', name: 'Side' }, { kind: 'holes-document' }, { kind: 'depth' },
+      { kind: 'cuts-part', name: 'Side' }, { kind: 'cuts-document' }, { kind: 'curves-part', name: 'Top' }, { kind: 'curves-document' }];
+    for (const f of all) {
+      expect(capEditSentence(f).match(/Sloyd/g)).toHaveLength(1);
+      expect(capLoadSentence(f).match(/Sloyd/g)).toHaveLength(1);
+    }
+    expect(capEditSentence({ kind: 'parts' })).toBe('That change wasn’t made: the project would have more than 2,500 parts, counting every copy, and Sloyd couldn’t open it again.');
+    expect(capEditSentence({ kind: 'cuts-part', name: 'Side' })).toBe('That change wasn’t made: the project would have “Side” with too many cuts, or cuts crossing too finely, and Sloyd couldn’t open it again.');
   });
 });

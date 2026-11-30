@@ -184,14 +184,14 @@ const what = (f: CapFault): string => {
     case 'holes-part': return `“${f.name}” with more than ${n(CAPS.holesPerPart)} holes`;
     case 'holes-document': return `more than ${n(CAPS.holesPerDocument)} holes in all`;
     case 'depth': return `assemblies nested more than ${CAPS.depth} deep`;
-    case 'cuts-part': return `“${f.name}” with more cuts, or cuts crossing more finely, than Sloyd can draw`;
-    case 'cuts-document': return 'more cut detail in all than Sloyd can draw';
-    case 'curves-part': return `“${f.name}” with more curve detail than Sloyd can draw`;
-    case 'curves-document': return 'more curve detail in all than Sloyd can draw';
+    case 'cuts-part': return `“${f.name}” with too many cuts, or cuts crossing too finely`;
+    case 'cuts-document': return 'too many cuts in all';
+    case 'curves-part': return `“${f.name}” with too much curve detail`;
+    case 'curves-document': return 'too much curve detail in all';
   }
 };
 
 /** The loader's refusal (a `DocumentError` message, shown on open and import). */
 export const capLoadSentence = (f: CapFault) => `This project is too large for Sloyd to open: it has ${what(f)}.`;
 /** The store's refusal of an edit that would cross a limit. */
-export const capEditSentence = (f: CapFault) => `That change wasn’t made: the project would have ${what(f)}, more than Sloyd can open.`;
+export const capEditSentence = (f: CapFault) => `That change wasn’t made: the project would have ${what(f)}, and Sloyd couldn’t open it again.`;

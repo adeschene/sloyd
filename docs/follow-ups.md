@@ -11193,6 +11193,12 @@ all record-only.
 **Status:** browser check 3/3 PASS (`docs/browser-verification-fu-878-g.md`); the close look at the two meshes owed to the user.
 **Status:** G-b, G-c and G-d DEPLOYED 2026-11-30 as `fd659083` (`index-C0605N6U.js`, no schema change). Fu 878 has nothing open but
 record-only residue (G-b′, G-c′, the two minors) and the by-eye look (the user's).
+**The refusal copy, tidied 2026-11-30 (the user's "go ahead with the wording fix"), on master, not deployed:** the edit banner read
+"…than Sloyd can draw, more than Sloyd can open" (the new phrases met R7's tail; the older ones doubled "more than"). The four cut and
+curve phrases no longer name Sloyd (`“Side” with too many cuts, or cuts crossing too finely`, `too many cuts in all`, `“Top” with
+too much curve detail`, `too much curve detail in all`) and the edit tail is `, and Sloyd couldn’t open it again.` for every limit;
+the load sentence is unchanged. Test: `caps.test.ts` "every edit refusal reads as one sentence, "Sloyd" once" (every kind, both
+sentences; two pinned whole). Gates: `npm run build` exit 0; `npm test` 504 files, 16411 passed, 2 todo.
 
 **879. Support: held without me (code review 2026-11-22, R8a: N1's mutual lap and misattribution fixed by decision D6; D6's sliver hypothesis rejected, so N1's sliver rest stays open; N1-d found).** Built
 2026-11-23 on branch `support-r8`, no schema change. N1 reproduced on HEAD (the archived `numbers/check.test.ts`). **Built (inv 39,
