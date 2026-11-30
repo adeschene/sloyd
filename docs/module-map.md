@@ -232,7 +232,7 @@ src/
 │   │                     dovetails.faceBiscuits.test.ts covers both planners
 │   │                     PLANS ROUND (inv 61, fu 869, 891): peeledSetAt (a part's second reading, PR-1) and fingerCorners (THE corner pairing over
 │   │                     world parts, PR-2: FingerCorner / FingerCorner.key; leaning parts never pair; each end flush with the partner's FAR face,
-│   │                     the private flushWithFar over cornerPlan.ts' CornerEnd.at/far); boxJoints.corners.test.ts (the pairing, touching drawers)
+│   │                     flushWithFar, now cornerPlan.ts', over CornerEnd.at/far); boxJoints.corners.test.ts (the pairing, touching drawers)
 │   ├── boxJointsUnevenFixtures.ts TEST-ONLY (never import it from a module): the uneven-corners box-joint oracle (plannedWidths,
 │   │                     plannedNotches, branchOf, rebuilt; built from the inputs), shared by boxJoints.uneven.test.ts and boxJoints.test.ts
 │   ├── fingerCornerKeys.ts The Plans sheet's and cut list's PRINTED box-joint set (uneven corners PR-4, fu 869; inv 61): planFingerSets (the lookup
@@ -268,7 +268,8 @@ src/
 │   │                     Y: who takes the leading role), planCorners' STEP 3a (every corner's insets, side 0 then 1, before any end moves;
 │   │                     a string refuses) and step 4's inset EndOp (`far` moved `L` back into the other part, the size from that `far`,
 │   │                     `depth − L`; an end with no inset takes the original expressions),
-│   │                     corner finding (touching ends AND overlapping J spans), the exact run-out (resizeEnd), the corner region,
+│   │                     corner finding (touching ends AND overlapping J spans; touchingNeighbours, fu 891: an end in two candidates keeps the
+│   │                     ONE it is flush in (flushWithFar, THE predicate, exported to boxJoints.ts), one left in none refuses as twoCorners), the exact run-out (resizeEnd), the corner region,
 │   │                     cutRunsThrough (THE "runs straight through the corner" predicate, also read by dovetails' zone check), linked-Shape
 │   │                     planning (Shape-local signatures, sizes at 1e-9), planCorners and writeCorners (writeBackParts, keepWorld, the link
 │   │                     post-condition); uneven corners (inv 62's Uneven clause): the optional `unevenCorners` capability, `Uneven` / `Corner.uneven`

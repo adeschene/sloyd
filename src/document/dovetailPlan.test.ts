@@ -394,6 +394,38 @@ describe('dovetailPlan: linked parts (spec §6)', () => {
   });
 });
 
+describe('dovetailPlan: two drawers touching (fu 891, the shared planner\'s tie-break)', () => {
+  type V = [number, number, number];
+  const moved = (parts: readonly Board[], by: V, tag: string): Board[] => parts.map((b) => ({
+    ...b, id: `${b.id}${tag}`, name: `${b.name}${tag}`, position: b.position.map((v, k) => v + by[k]!) as V,
+  }));
+  const [W, D] = [12 + 2 * 0.5, 16 + 2 * 0.75];
+  const idsOf = (tag: string) => DRAWER_IDS.map((id) => `${id}${tag}`);
+  const shapeOf = (b: Board) => ({
+    position: b.position, length: b.length, width: b.width, cuts: b.cuts.map(({ id: _id, ...c }) => c), dovetails: noIds(b),
+  });
+  const expectEachAsAlone = (doc: SloydDocument) => {
+    const together = ok(dovetailPlan(doc, [...idsOf(''), ...idsOf('2')], DEFAULTS));
+    expect(together.corners).toHaveLength(8);
+    for (const tag of ['', '2']) {
+      const alone = ok(dovetailPlan(doc, idsOf(tag), DEFAULTS));
+      for (const id of idsOf(tag)) expect(shapeOf(together.parts.get(id)!)).toEqual(shapeOf(alone.parts.get(id)!));
+    }
+  };
+  it('back to back, unplanned: each drawer as alone', () => {
+    expectEachAsAlone(docOf([...drawerParts(), ...moved(drawerParts(), [0, 0, D], '2')]));
+  });
+  it.each([
+    ['side by side', [W, 0, 0] as V],
+    ['back to back', [0, 0, D] as V],
+  ])('%s, both already dovetailed: the re-plan takes each as alone', (_, by) => {
+    let doc = docOf([...drawerParts(), ...moved(drawerParts(), by, '2')]);
+    for (const tag of ['', '2']) doc = applyDovetails(doc, ok(dovetailPlan(doc, idsOf(tag), DEFAULTS)));
+    allBuild(doc);
+    expectEachAsAlone(doc);
+  });
+});
+
 describe('dovetailPlan: refusals (each leaves the document unchanged)', () => {
   const refuses = expectRefusal;
   const drawer = () => docOf(drawerParts());

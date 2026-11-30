@@ -2174,7 +2174,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       box-joint corner pairing, over world parts: leaning parts never pair (inv 57); each end must sit FLUSH (to `TOUCH`) with the
       other part's OUTSIDE face (`flushWithFar`, read off `reach`'s own `CornerEnd.at`/`far`, never re-derived; fu 891, the user's ruling
       2026-11-29), so a part touching a neighbour's NEAR face is not a second partner (two drawers touching) and a side nudged more
-      than `TOUCH` after planning keys as two lone ends; `planCorners` keeps its slab-only test (ask first, fu 891); pass 1 (`fingerSetAt`) on both parts first, else the
+      than `TOUCH` after planning keys as two lone ends. `flushWithFar` lives in `cornerPlan.ts` (the ONE predicate); the planner
+      (`planCorners`, box joints and dovetails alike) keeps the slab test for finding corners, because before planning a butt end sits on
+      its partner's NEAR face by design, and reads the predicate only to break a tie (`touchingNeighbours`, fu 891, Claude's call
+      2026-11-30): an end in two or more candidates, exactly ONE holding it flush with its partner's outside face, keeps only that one, run
+      right after the lean refusal and before the per-candidate tests (two drawers in two assemblies are not refused as `containers`); an
+      end so left in no candidate refuses as two corners, never silently dropped. A selection with no end in two candidates is byte for
+      byte as before (such an end always refused). Pass 1 (`fingerSetAt`) on both parts first, else the
       ONE choice with exactly one part peeled (`peeledSetAt`, only where pass 1 read no `span`) that confirms; two such choices, or none,
       pair nothing, and an end confirming at more than one corner pairs nothing there. The partner chooses between a part's own two readings
       and never supplies a number. `fingerCornerKeys.ts` is its ONE reader for the sheet: `planFingerSets` (the printed set of a STORED
@@ -2465,7 +2471,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `lipEdges` (`|plainMin=<v>`, then `|plainMax=<v>`, each only when present), so every even corner's row key is byte for byte as before.
     - **The planner is the dovetail kind of the shared corner planner** (`dovetailPlan`, `applyDovetails`, the store's
       `dovetailCorners`; `cornerPlan.ts` holds box joints' corner finding, run-out, corner-region refusals, linked-Shape planning and
-      `writeCorners`, factored out unchanged, inv 61; the kind supplies `featureOf`, `removeAt`, `planCorner`, `addAt`, `signature`).
+      `writeCorners`, factored out unchanged, inv 61, with its touching-neighbours tie-break, fu 891; the kind supplies `featureOf`, `removeAt`, `planCorner`, `addAt`, `signature`).
       Every refusal before any mutation, in order (`dovetailPlan`'s doc comment): the slope, then a typed count; then the shared
       planner's (a part in a mirrored copy; the corners and their refusals; then, step 3a, before any end moves, per corner a
       half-blind lap not strictly inside the pin part — `DOVETAIL_LAP_PARSE` or `dovetailTooThin`, below; per part end the plain-stock

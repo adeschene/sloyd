@@ -242,6 +242,45 @@ function reach<P, F extends string>(p: Board, q: Board, k: number, kind?: JointK
   return { part: p, k, side, at: end, far: side === 1 ? q1 : q0, depth: q.thickness };
 }
 
+/** A corner end is FLUSH with its partner's OUTSIDE face (fu 891, the user's ruling 2026-11-29): `at` (`reach`'s own, never
+ *  re-derived) within `TOUCH` of `far`. The ONE predicate: the box-joint corner pairing (`boxJoints.ts` `fingerCorners`)
+ *  requires it of both ends; the planner (`planCorners`, `touchingNeighbours`) uses it only to choose between the corners
+ *  ONE end is in, because before planning a butt end sits on its partner's NEAR face by design. */
+export function flushWithFar(e: CornerEnd): boolean {
+  return Math.abs(e.at - e.far) <= TOUCH;
+}
+
+/** A part end's identity across corners (the step-3 "one end in two corners" key, with the part). */
+const endIdentity = (e: CornerEnd): string => `${e.part.id}:${e.k}:${e.side}`;
+
+/**
+ * Touching neighbours (fu 891, Claude's call 2026-11-30): two assemblies set flush side by side or back to back put a
+ * part's end at the shared plane, on its own partner's FAR face and the neighbour's NEAR face at once, so `cornerCandidate`
+ * finds it in two corners and the selection refused (`copy.twoCorners`), planned or not. For every end in TWO OR MORE
+ * candidates: when exactly ONE of them holds it flush with its partner's outside face (`flushWithFar`), every other candidate
+ * holding that end is dropped (an end flush with one part's outside face is that part's corner; it only touches the other).
+ * No other end and no other candidate is judged, so a selection that did not refuse before is byte for byte unchanged
+ * (an end in two candidates always refused at step 3). Returns the end left in NO candidate (both ways dropped through its
+ * partners' ends): the caller refuses it as two corners, never silently losing that corner.
+ */
+function touchingNeighbours(corners: readonly Corner[]): Corner[] | CornerEnd {
+  const holding = new Map<string, { at: number; e: CornerEnd }[]>();
+  corners.forEach((c, at) => {
+    for (const e of c.ends) holding.set(endIdentity(e), [...(holding.get(endIdentity(e)) ?? []), { at, e }]);
+  });
+  const dropped = new Set<number>();
+  for (const held of holding.values()) {
+    if (held.length < 2) continue;
+    const flush = held.filter(({ e }) => flushWithFar(e));
+    if (flush.length !== 1) continue;
+    for (const { at, e } of held) if (!flushWithFar(e)) dropped.add(at);
+  }
+  for (const held of holding.values()) {
+    if (held.length >= 2 && held.every(({ at }) => dropped.has(at))) return held[0]!.e;
+  }
+  return corners.filter((_, at) => !dropped.has(at));
+}
+
 /**
  * A candidate corner (spec §3.1's first and third tests): perpendicular thickness axes, each end in the other's slab.
  * Also (my reading of "make a corner", box joints Task 3 report): the two spans along `J` must OVERLAP (beyond 1e-9).
@@ -410,7 +449,9 @@ function shapeFields(s: Shape): Omit<Shape, 'id'> {
  * decided here, before any mutation (on clones), in this order (a kind's own input refusals come before the call):
  * 2. A part reached through a mirrored instance.
  * 3. The candidate corners (spec §3.1: thickness axes perpendicular and each end in the other's slab, to `TOUCH`); none
- *    refuses. A leaning candidate refuses with the plain-stock lean sentence. Per candidate: its parts in different
+ *    refuses. A leaning candidate refuses with the plain-stock lean sentence. Then touching neighbours (fu 891,
+ *    `touchingNeighbours`): an end in two or more candidates, exactly one holding it flush with its partner's outside face,
+ *    keeps only that one; an end so left in none refuses as two corners. Per candidate: its parts in different
  *    containers, then a different span along `J` (1e-9; each part's span less its STORED J lips, `kind.storedJLips`,
  *    lipped fronts spec §3.5: nothing else, so a flush part taller than the other still refuses). For a kind with
  *    `unevenCorners` (uneven corners spec §3.1) a span CONTAINING the other (each end inside to 1e-9) is no refusal: the
@@ -474,6 +515,11 @@ export function planCorners<P, F extends string>(
     const leaning = ends.find((e) => leans(e.part));
     if (leaning) return copy.plainStock(nameOf(leaning.part), 'lean');
   }
+  // Touching neighbours (fu 891): an end at the shared plane of two flush assemblies keeps only the corner it is flush
+  // in, BEFORE the per-candidate tests (two drawers in two assemblies would otherwise refuse as `containers`).
+  const kept = touchingNeighbours(corners);
+  if (!Array.isArray(kept)) return copy.twoCorners(nameOf(kept.part));
+  corners.splice(0, corners.length, ...kept);
   for (const c of corners) {
     const { ends: [ea, eb], J } = c;
     if (parentPath(ea.part.id) !== parentPath(eb.part.id)) return copy.containers(nameOf(ea.part), nameOf(eb.part));

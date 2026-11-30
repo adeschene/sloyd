@@ -604,6 +604,86 @@ describe('boxJointPlan: what is a corner', () => {
   });
 });
 
+describe('boxJointPlan: two drawers touching (fu 891, the planner half)', () => {
+  type V = [number, number, number];
+  /** `parts` moved by `by` and re-id'd with `tag` (names too, so every refusal sentence is unambiguous). */
+  const moved = (parts: readonly Board[], by: V, tag: string): Board[] => parts.map((b) => ({
+    ...b, id: `${b.id}${tag}`, name: `${b.name}${tag}`, position: b.position.map((v, k) => v + by[k]!) as V,
+  }));
+  const W = 12 + 2 * T;
+  const D = 16 + 2 * T;
+  const idsOf = (tag: string) => DRAWER_IDS.map((id) => `${id}${tag}`);
+  /** A part's planned after-state, ids stripped (minted ids differ between two plans). */
+  const shapeOf = (b: Board) => ({ position: b.position, length: b.length, width: b.width, cuts: b.cuts.map(({ id: _id, ...c }) => c) });
+  /** Each drawer planned together equals that drawer planned ALONE (same document, its own four ids). */
+  const expectEachAsAlone = (doc: SloydDocument, tags: readonly string[]) => {
+    const together = ok(boxJointPlan(doc, tags.flatMap(idsOf), { width: 0.5, swap: false }));
+    expect(together.corners).toHaveLength(4 * tags.length);
+    for (const tag of tags) {
+      const alone = ok(boxJointPlan(doc, idsOf(tag), { width: 0.5, swap: false }));
+      for (const id of idsOf(tag)) expect(shapeOf(together.parts.get(id)!)).toEqual(shapeOf(alone.parts.get(id)!));
+    }
+    return together;
+  };
+  const planned = (tag: string, doc: SloydDocument) => applyBoxJoints(doc, ok(boxJointPlan(doc, idsOf(tag), { width: 0.5, swap: false })));
+
+  it('back to back, unplanned: each drawer plans as it does alone (was "Back meets two parts at one end")', () => {
+    const doc = docOf([...moved(drawerParts('butt'), [0, 0, 0], ''), ...moved(drawerParts('butt'), [0, 0, D], '2')]);
+    expectEachAsAlone(doc, ['', '2']);
+  });
+
+  it('side by side, unplanned: each as alone (a control: nothing was ambiguous before planning)', () => {
+    const doc = docOf([...moved(drawerParts('butt'), [0, 0, 0], ''), ...moved(drawerParts('butt'), [W, 0, 0], '2')]);
+    expectEachAsAlone(doc, ['', '2']);
+  });
+
+  it.each([
+    ['side by side', [W, 0, 0] as V],
+    ['back to back', [0, 0, D] as V],
+  ])('%s, both already jointed: the re-plan takes each as alone (was "Front meets two parts at one end")', (_, by) => {
+    const first = drawerParts('butt');
+    const second = moved(drawerParts('butt'), by, '2');
+    let doc = docOf([...first, ...second]);
+    doc = planned('', doc);
+    doc = planned('2', doc);
+    expectEachAsAlone(doc, ['', '2']);
+  });
+
+  it('each drawer in its OWN assembly, back to back: plans (the tie-break runs before the containers test)', () => {
+    const doc: SloydDocument = {
+      ...createDocument('Two'), boards: [],
+      instances: [
+        { id: 'i1', name: 'Box', definition: 'd1', position: [0, 0, 0], rotation: 0 },
+        { id: 'i2', name: 'Box 2', definition: 'd1', position: [0, 0, D], rotation: 0 },
+      ],
+      definitions: [{ id: 'd1', boards: drawerParts('butt'), instances: [], hardware: [] }],
+    };
+    const ids = ['i1', 'i2'].flatMap((i) => DRAWER_IDS.map((id) => `${i}/${id}`));
+    expect(ok(boxJointPlan(doc, ids, { width: 0.5, swap: false })).corners).toHaveLength(8);
+  });
+
+  it('the control: 1/16" apart, both drawers already planned together (the shared plane is what the tie-break is about)', () => {
+    const doc = docOf([...moved(drawerParts('butt'), [0, 0, 0], ''), ...moved(drawerParts('butt'), [W + 1 / 16, 0, 0], '2')]);
+    expectEachAsAlone(doc, ['', '2']);
+  });
+
+  it('an end the tie-break would leave in NO corner refuses as two corners, never silently losing it', () => {
+    // Drawer A's Side Q (x [0, T]) and Front R (z [0, T], flush with Q's outside face at x 0); behind it, Back P (z [-T, 0])
+    // starting at x 0 and Side S (x [-T, 0]) ending at z 0. P's x-min end: flush in (P, Q), not in (P, S): (P, S) goes. Q's
+    // z-min end: flush in (R, Q), not in (P, Q): (P, Q) goes. So P's end is in none: refused, not planned without it.
+    const on = (id: string, name: string, rotation: 0 | 90, length: number, position: V) => createBoard({
+      id, name, posture: 'on-edge', rotation, length, width: 4, thickness: T, position,
+    });
+    const doc = docOf([
+      on('q', 'Side Q', 90, 16, [0, 0, 0]),
+      on('r', 'Front R', 0, 12, [0, 0, 0]),
+      on('p', 'Back P', 0, 12, [0, 0, -T]),
+      on('s', 'Side S', 90, 16, [-T, 0, -16]),
+    ]);
+    expectRefusal(doc, ['q', 'r', 'p', 's'], 'Back P meets two parts at one end.');
+  });
+});
+
 describe('boxJointPlan: a carcass (spec §5.3)', () => {
   it('two upright sides and a top between them: the checks stay clean', () => {
     const side = (id: string, name: string, x: number) => createBoard({

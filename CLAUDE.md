@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `93cc1d7b` (merge of `plans-round`), bundle `index-CT2udVlk.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (the Plans round, fu 869, 638, 870, 891; 2026-11-30; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-30):** the Plans round shipped; fu 891's ask-first half (`planCorners`' far-face test) and (a)–(g) record-only. Owed and ask-first items (copy reviews 887, 882, 879; 886 G9, 882 B-1, 879's new rules, 877 F1/F3, 872 (d)): `docs/follow-ups.md`, "Open, per round (index)".
+- **NEXT (2026-11-30):** the Plans round shipped; fu 891's planner half (touching neighbours in `planCorners`) BUILT 2026-11-30, not deployed; (a)–(g) record-only. Owed and ask-first items (copy reviews 887, 882, 879; 886 G9, 882 B-1, 879's new rules, 877 F1/F3, 872 (d)): `docs/follow-ups.md`, "Open, per round (index)".
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -420,7 +420,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     and ASSEMBLIES whole; finger sets are claimed BEFORE the gate** (`fingerClaim.ts`; Repair too); a joined Refine fixes every
     NEW site touching a kept part as BUTT and **(c)** returns the design UNJOINED when the
     re-join would change a kept part. **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a
-    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing (each end flush with the partner's FAR face, fu 891); the partner picks between a part's own two readings and never supplies a number. Presence-only readers keep `fingerSets`.**
+    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing (each end flush with the partner's FAR face, `flushWithFar` in `cornerPlan.ts`, fu 891; `planCorners` reads it only to break a tie, `touchingNeighbours`: an end in two candidates keeps the ONE it is flush in, none refuses); the partner picks between a part's own two readings and never supplies a number. Presence-only readers keep `fingerSets`.**
 
 62. **A dovetail is a STORED parametric feature of a part's end; `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner (via `cornerPlan.ts`); the ONE layout is `dovetailLayout` (`dovetailModel.ts`),

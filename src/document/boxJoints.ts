@@ -16,7 +16,7 @@ import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cornerCandidate, cutRunsThrough, meetsRegion, planCorners, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
+  RUN_RANK, cornerCandidate, cutRunsThrough, flushWithFar, meetsRegion, planCorners, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
   type JointKind,
 } from './cornerPlan';
 import {
@@ -25,7 +25,6 @@ import {
   boxPlainStock, boxStaggered, boxSwapKept, boxThreeWay, boxTooShort, boxTwoCorners, type BoxFeature,
 } from './boxJointText';
 import { EPS } from './tolerance';
-import { TOUCH } from './checkTolerances';
 
 /**
  * Box joints (box-joints spec): the ONE home of the finger layout (§3.3), the notch cuts it writes (§3.4), the
@@ -301,15 +300,6 @@ export function fingerCorners(boards: readonly Board[]): FingerCorner[] {
   const uses = new Map<string, number>();
   for (const k of found.flatMap((c) => c.ends.map(endKey))) uses.set(k, (uses.get(k) ?? 0) + 1);
   return found.filter((c) => c.ends.every((e) => uses.get(endKey(e)) === 1));
-}
-
-/** A box joint's end is flush with its partner's OUTSIDE face (fu 891, the user's ruling 2026-11-29): `cornerCandidate` takes
- *  any end in the partner's slab to `TOUCH`, so a part's end at the shared plane of two drawers set flush side by side or back
- *  to back (on the NEIGHBOUR's near face) would confirm a second partner and its corners pair nothing. The end is
- *  `reach`'s own (`CornerEnd.at`, never re-derived); within `TOUCH` of `far`. An end pushed further into the partner (a
- *  side nudged after planning) is no longer an assembled corner and pairs nothing. */
-function flushWithFar(e: CornerEnd): boolean {
-  return Math.abs(e.at - e.far) <= TOUCH;
 }
 
 const endKey = (e: Pick<FingerCornerSide, 'part' | 'dim' | 'end'>): string => `${e.part}:${e.dim}-${e.end}`;
