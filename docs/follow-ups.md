@@ -9266,7 +9266,7 @@ reads fewer sets, or route an own-cut edit through Box joint the corners again. 
   near; its own fault note in Profiles says it is faulted.
 - The note names the end in part-local words (`the length max end`), as the dovetail line does; the refusals name no end.
 **Status:** open (copy review owed).
-**Status:** CLOSED 2026-11-30 by the copy review (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): the words approved; (a) one count line per kind per end (`Two curves reach …`, `Edge banding on two edges reaches …`, `jointOverlap.ts` `lines`, `cornerText.ts` `overlapSubject`); (b) part-local end words kept. Not deployed.
+**Status:** CLOSED 2026-11-30 by the copy review (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): the words approved; (a) one count line per kind per end (`Two curves reach …`, `Edge banding on two edges reaches …`, `jointOverlap.ts` `lines`, `cornerText.ts` `overlapSubject`); (b) part-local end words kept.
 
 **660. A re-plan over a kept overlap refuses (Amended JF-SD3).** Spec §4.2 listed "a re-plan of the joint" among the later edits whose
 overlap is KEPT; the build refuses it through the planner (the one decider) with the feature-in-the-way sentence, so a user with a kept
@@ -10891,7 +10891,7 @@ thickness shrink is kept in the session and dropped on load (the loader's delibe
 (b) a first load and a second load can differ in KEY ORDER only (a dissolved one-user shape; a file without the built-in band), which the
 fuzz cannot see (it compares canonical JSON) and nothing reads since R1 (a load is not a save).
 **Status:** MERGED `c48b192e` and DEPLOYED 2026-11-22 as `index-CzTfCq-U.js`; browser check 8/8 PASS. Open only for the copy review of the note under a cut
-**Status:** the kept-cut note's copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): `part`, not `board`, twice. Not deployed. S9 record-only.
+**Status:** the kept-cut note's copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): `part`, not `board`, twice. S9 record-only.
 that removes nothing ("It comes back if the board grows back to fit it.").
 
 **875. Linked and copied parts through the miter planners (code review 2026-11-22, R5a: M1, M2, M3, M4, M6, M8; M9 found).** Built
@@ -11255,7 +11255,7 @@ built bodies on 5,000 parts, an oracle shown to fail under two mutations: NO und
 **Status:** built on `corners-r11`, not merged. Suite 16028 + 2 todo across 483 files.
 
 **Status:** MERGED `e303f2da` and DEPLOYED 2026-11-24 (`index-BTnGpKAB.js`, CSS unchanged, no schema change; rollback to `23c8dc4e` free). Browser check 2/2 PASS. Verified (curl only): `200` on `/` and a deep route in-network and at the edge; `index-BTnGpKAB.js` at both, sha256 matching `dist/` (fc8b036ebedab774…); the old JS 404s in-network; CSP at the edge. Open: B-1 (ask first), the `dovetailLipsFacing` copy review; record-only as above.
-**Status:** the `dovetailLipsFacing` copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): `here one corner laps its front face and the other its back.` Not deployed. Open: B-1 (ask first).
+**Status:** the `dovetailLipsFacing` copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): `here one corner laps its front face and the other its back.` Open: B-1 (ask first).
 
 **883. Grain through the numbers (code review 2026-11-22, R12; branch `grain-r12`, no schema change).**
 - **N2, FIXED (decision D13):** the cut list's nominal tag (`CutListRow.nominal`, and so the label's `(1×4)` and the Cut list panel's tag) read
