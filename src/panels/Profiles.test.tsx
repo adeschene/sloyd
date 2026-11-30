@@ -2,10 +2,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { cornerCurve, createBoard, createDocument, curveFaults, holeFaults, defaultProfile, profileFields, profileOf, profileFromFields, profileToFields, geometryBoard, migrateDocument, PROFILE_EDGES, PROFILE_KINDS } from '../document/document';
-import { profileCurve, profileAsCurve } from '../document/profiles';
 import type { Board, CurveCut, HoleRow, ProfileCut, ProfileEnd } from '../document/document';
 import { Properties } from './Properties';
-import { canonicalRun, endPos, endToEnd, oneSide, profileFaults, runDim, travelSign } from '../document/profiles';
+import { canonicalRun, endPos, endToEnd, oneSide, profileAsCurve, profileCurve, profileFaults, runDim, travelSign } from '../document/profiles';
 import { holeRefusal, pastHalfCircle, profileRefusal, refusalFor } from './curveRefusal';
 // Mirrors CHAMFER_FULL_REFUSAL in curveRefusal.ts (a literal, so a wording change there fails here).
 const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is an Angles chamfer: add it under Angles, or stop it short of an end.';
@@ -310,6 +309,16 @@ describe('holeRefusal names a profile by its own word (Task 7 fix round 1; R3)',
 
 // Carried from the Task 6 review: the select-change sizer (control null) of refusalFor.
 describe('refusalFor with no control (a select change)', () => {
+  // fu 897 (a): the chamfer `Size` sizer branch is reachable (a Side change onto an edge the size does not fit).
+  it('a chamfer Side change onto a narrow edge names its Size', () => {
+    const b = createBoard({ id: 'a', name: 'Rail', length: 30, width: 0.5, thickness: 0.75 });
+    const endEdge = { through: 'width', uFrom: 'max', vFrom: 'max' } as const;
+    const stored = { id: 'p1', ...profileFromFields({ ...endEdge, kind: 'roundover', facing: 'v', size: 0.25, fillet: 0 }), kind: 'chamfer', facing: 'face', size: 0.6 } as unknown as ProfileCut;
+    const curve = profileAsCurve(stored);
+    const next = profileCurve({ through: 'length', uFrom: 'max', vFrom: 'max', kind: 'chamfer', facing: 'face', size: 0.6 } as never);
+    const view = geometryBoard({ ...b, profiles: [stored] });
+    expect(refusalFor(view, curve, next, null)).toBe('Runs past the width min side — reduce the Size first.');
+  });
   it('a thickness corner names its Radius (the cornerFields fallback)', () => {
     const b = createBoard({ id: 'a', name: 'Apron', length: 30, width: 5, thickness: 0.75 });
     const curve: CurveCut = { id: 'c1', ...cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 1 }) };

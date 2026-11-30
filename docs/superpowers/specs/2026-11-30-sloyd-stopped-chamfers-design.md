@@ -30,7 +30,7 @@ be made. Fu 275 also names a two-stage taper.
   one bench feature"). That wood is exactly an Angles chamfer; two forms of it would split cut-list rows (inv 40) and
   refuse to link (`sameShared`, inv 45). The refusal is a profile FAULT decided in `profileFaults` (inv 53's ONE decider),
   kind `chamfer-full`: authoring refuses it as an ADDED fault; one a later edit causes (a stretch or resize cannot turn a
-  station into `through`, so in practice only a hand-edited file) is KEPT and noted. **`chamfer-full` is an AUTHORING
+  station into `through`, so in practice only a hand-edited file) is KEPT and noted. *Amended (final review)*: a curve edit that straightens a side under a following End to end chamfer (e.g. deleting an arch) also reaches it, and is REFUSED as an added fault (inv 53); the refusal words in that context are owed to the copy review with the user (fu 897(d)). **`chamfer-full` is an AUTHORING
   fault only: it never changes what builds** — a stored one builds exactly as an End to end straight profile would (the
   same wood as an Angles chamfer), unlike `stop-off`/`runs-off`/`too-tight`, which fall back or build nothing. Because
   the Add menu withholds a kind whose preset faults, **the chamfer preset is a STOPPED run**, seeded as Run → Stopped
