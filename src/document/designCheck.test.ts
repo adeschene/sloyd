@@ -967,3 +967,56 @@ describe('R8b adversarial fixtures: between, leaning rests and real pieces (code
     expect(checkDesign(hallTable(), NO_LIMITS)).toEqual([]);
   });
 });
+
+describe('hangs — the sliver rest (fu 879 S1)', () => {
+  // The diving board: a plank resting 1/16" on a heavy table's top edge, running 30" past it (the table keeps the piece from
+  // tipping, so the sliver is the plank's own fault).
+  const diving = docOf(span('Table', [-20, 0, -10], [2, 20, 12]), span('Plank', [1.9375, 20, 0], [31.9375, 20.75, 2]));
+  const lap = (x: number) => docOf(span('Post', [0, 0, 0], [2, 20, 2]), span('Shelf', [0, 20, 0], [2 + x, 20.75, 2]));
+
+  it('a plank resting on a sliver of a post and running far past it hangs, and the sentence says why', () => {
+    expect(hangs(diving).map((v) => v.parts)).toEqual([['Plank']]);
+    expect(hangs(diving)[0]!.message).toBe('Plank is not held: it rests on only 0.063in of Table and runs 29.938in past it; an overhang can be at most 3 times the support under it. Rest it on more, fit it between two parts, or join it.');
+  });
+  it('the stool seat: a 12 × 12 seat on a 4 × 4 post, 8" past it each way, is held', () => {
+    expect(hangs(docOf(span('Post', [0, 0, 0], [4, 18, 4]), span('Seat', [0, 18, 0], [12, 19, 12])))).toEqual([]);
+  });
+  it('the ratio is exactly 3: 2" of support carries 6" past it, not 6.01"', () => {
+    expect(hangs(lap(6))).toEqual([]);
+    expect(hangs(lap(6.01)).map((v) => v.parts)).toEqual([['Shelf']]);
+  });
+  it('a plank on two posts at its ends', () => {
+    expect(hangs(docOf(span('Post 1', [0, 0, 0], [2, 20, 2]), span('Post 2', [28, 0, 0], [30, 20, 2]), span('Plank', [0, 20, 0], [30, 20.75, 2])))).toEqual([]);
+  });
+  it('an upright on its end is never a sliver', () => {
+    expect(hangs(docOf(span('Block', [0, 0, 0], [2, 2, 2]), span('Upright', [0, 2, 0], [2, 32, 2])))).toEqual([]);
+  });
+  it('the vertical is never judged: a backrest lapped 4" up a post\'s face, running 16" above the lap', () => {
+    expect(hangs(docOf(span('Post', [0, 0, 0], [2, 14, 2]), span('Backrest', [0, 10, 2], [2, 30, 2.75])))).toEqual([]);
+  });
+  it('a part held between, or joined, is never judged a sliver', () => {
+    // Both X faces covered by posts ((b)), and a 1/16" rest on a thin block under one end.
+    expect(hangs(docOf(span('Post 1', [0, 0, 0], [2, 20, 2]), span('Post 2', [12, 0, 0], [14, 20, 2]),
+      span('Block', [2, 0, 0], [2.0625, 10, 2]), span('Shelf', [2, 10, 0], [12, 10.75, 2])))).toEqual([]);
+  });
+  it('a balanced top centred on a narrow spine is not a sliver (its centre is over its support; the tip check judges balance)', () => {
+    expect(hangs(docOf(span('Plinth', [-8, 0, -6], [8, 1.5, 6]), span('Spine', [-0.375, 1.5, -6], [0.375, 24.5, 6]),
+      span('Top', [-15, 24.5, -8], [15, 26, 8])))).toEqual([]);
+  });
+  it('when the whole piece tips, the sliver is that fault: one report, the tip', () => {
+    // A plank lapped 1/2" onto a post's top, running 20" past it: its centre is past the post, and the piece tips over.
+    const d = docOf(span('Post', [0, 0, 0], [2, 20, 2]), span('Plank', [1.5, 20, 0], [22, 20.75, 2]));
+    expect(checkDesign(d, NO_LIMITS).map((v) => v.kind)).toEqual(['tips']);
+  });
+  it('a rail balanced by what it alone carries is held (the combined centre is over its support)', () => {
+    // B lies across A, its own centre 4" past A; C lies across B's far end and balances it.
+    expect(hangs(docOf(span('A', [0, 0, 9], [20, 0.75, 12]), span('B', [9, 0.75, -10], [12, 1.5, 20]), span('C', [0, 1.5, 16], [20, 2.25, 19])))).toEqual([]);
+  });
+  it('a load on the overhanging end only makes a sliver worse', () => {
+    const d = docOf(span('Table', [-20, 0, -10], [2, 20, 12]), span('Plank', [1.9375, 20, 0], [31.9375, 20.75, 2]), span('Weight', [28, 20.75, 0], [31, 23.75, 2]));
+    expect(hangs(d).map((v) => v.parts)).toEqual([['Plank']]);
+  });
+  it('a leaning part is untouched: the splayed stool is clean', () => {
+    expect(hangs(flatDocument(stoolDocument()))).toEqual([]);
+  });
+});

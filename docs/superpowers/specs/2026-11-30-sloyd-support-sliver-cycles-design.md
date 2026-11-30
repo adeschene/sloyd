@@ -87,8 +87,17 @@ contact's own normal axis is never one of its in-plane axes; an axis no holding 
 self-review, Claude's call). The VERTICAL axis is never judged (Claude's call: the
 cantilever reasoning is gravity's; a backrest lapped to a post's face is judged only across its width).
 
-**The rule.** On each horizontal axis, with `s` the footprint's length and `o` the larger of the part's two overhangs past it
-(`footprint.lo − part.lo`, `part.hi − footprint.hi`): the part is held only if `o ≤ K · s` on both axes. Otherwise it is
+**The rule (amended 2026-11-30 during the build, the user's ruling "use your recommendation").** On each horizontal axis, with
+`s` the footprint's length and `o` the larger of the part's two overhangs past it (`footprint.lo − part.lo`, `part.hi −
+footprint.hi`): the part fails on that axis only when its CENTRE lies outside the footprint there AND `o > K · s`. Why: the
+ratio alone flagged a balanced top centred on a 3/4" spine (side table C) — and so every pedestal table — which does not fall
+(the tip check judges balance); the diving board's failure is its weight past its support. The centre test alone was rejected
+in R8a (the glued stool seat); together with the ratio the seat passes (8 ≤ 3 × 4). **One fault, one report:** when the whole
+piece is reported `'tips'`, no sliver report is made (a rail on one 1/2" block tips off it: the tip report is that fault).
+**Second amendment (the user's ruling, same day):** the centre judged is the combined centre of the part AND everything it alone
+carries — parts resting on it with no contact except with it, with what it already carries, or with parts resting on them —
+weighted by box volume. Why: `recipes.test.ts`' sound three-layer stack has a rail B whose own centre is past its support on A,
+balanced by C lying across its far end. Otherwise it is
 reported `'hangs'` with the sliver sentence below. **`K = 3` (Claude's call):** a shop rule of thumb carries a cantilever no
 farther than about three times what is supported; it passes the stool seat (12" seat on a 4" lap: overhang 8 = 2 × 4), fails
 the diving board (a 1/16" lap: any overhang over 3/16"), and leaves margin on both. **The builder MEASURES K against the

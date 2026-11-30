@@ -265,7 +265,9 @@ function groundedSet(boxes: Box[], touching: Box[][], tapered: boolean[], skip: 
 
 /** One face contact ON a box: which face (axis, side), who touches it, over what area. `rest`: a RESTING contact of a pair
  *  with a leaning part (splayed legs §7.2; always axis 1), which only clause (a) of `isHeld` reads. */
-interface Contact { other: number; axis: number; side: -1 | 1; area: number; rest?: true }
+/** A face contact. `lo`/`hi`: the shared rectangle's extents on all three axes (on `axis` both are the face plane) — absent on a
+ *  leaning part's rest (`addRests`, an area only), which the sliver rule never judges (fu 879 S1). */
+interface Contact { other: number; axis: number; side: -1 | 1; area: number; rest?: true; lo?: number[]; hi?: number[] }
 
 /**
  * Face contacts per box: face planes coincide within TOUCH on one axis, and
@@ -296,8 +298,13 @@ function solidContactsOf(solids: Box[][]): Contact[][] {
           const sp = shared(a, b, p);
           const sq = shared(a, b, q);
           if (sp <= TOUCH || sq <= TOUCH) continue;
-          if (Math.abs(a.min[axis] - b.max[axis]) <= TOUCH) out[i].push({ other: j, axis, side: -1, area: sp * sq });
-          else if (Math.abs(a.max[axis] - b.min[axis]) <= TOUCH) out[i].push({ other: j, axis, side: 1, area: sp * sq });
+          const rect = (plane: number) => {
+            const lo = [0, 1, 2].map((k) => (k === axis ? plane : Math.max(a.min[k], b.min[k])));
+            const hi = [0, 1, 2].map((k) => (k === axis ? plane : Math.min(a.max[k], b.max[k])));
+            return { lo, hi };
+          };
+          if (Math.abs(a.min[axis] - b.max[axis]) <= TOUCH) out[i].push({ other: j, axis, side: -1, area: sp * sq, ...rect(a.min[axis]) });
+          else if (Math.abs(a.max[axis] - b.min[axis]) <= TOUCH) out[i].push({ other: j, axis, side: 1, area: sp * sq, ...rect(a.max[axis]) });
         }
       }
     });
@@ -343,7 +350,8 @@ function coverage(b: Box, cs: Contact[], axis: number, side: -1 | 1): number {
  * leaning or not, with no coverage threshold (that belongs to the contact clauses). It is ADDED: (a), (b), (c), the
  * coverage threshold and both halves of the top-face clause run exactly as before (inv 39's PROHIBITION).
  */
-function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number | null, allowTop: boolean, groundedWithout: (skip: number, also?: number | null) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null, innerTop = false): boolean {
+/** `isHeld`'s clauses for part `i`, as predicates (fu 879: ONE decision, read by `isHeld` and by `holdingContacts`). */
+function heldClauses(i: number, boxes: Box[], contacts: Contact[][], without: number | null, allowTop: boolean, groundedWithout: (skip: number, also?: number | null) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null, innerTop: boolean) {
   const b = boxes[i];
   const all = without === null ? contacts[i] : contacts[i].filter((c) => c.other !== without);
   // D6 (code review N1, R8): held WITHOUT me. In the OUTER test (`allowTop`) a part under it counts only when it reaches the
@@ -351,7 +359,7 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
   // that part's fault, so (a) asks no more than this (the crate on the hanging shelf is not blamed). The inner, one-level
   // test keeps (a) and (c) unguarded, as the top-face clause's inner test always has: that is what bounds the recursion.
   const seed = (o: number) => (lean ? lean.floor[o]! : stands ? stands[o]! : boxes[o].min[1] <= TOUCH);
-  if (all.some((c) => c.axis === 1 && c.side === -1 && (!allowTop || seed(c.other) || groundedWithout(i).has(c.other)))) return true;
+  const rest = (c: Contact) => c.axis === 1 && c.side === -1 && (!allowTop || seed(c.other) || groundedWithout(i).has(c.other));
   // (d), above the leaning rule: a leaning part is held by a joint too. Only by a partner still grounded WITHOUT this part
   // (ruling T7g, the top-face clause's guard): a peg seated in a hanging shelf holds nothing up. N1-d (code review R8b, T7g
   // amended): in the OUTER test a partner does not hold this part when the partner is held ONLY THROUGH it — held with it
@@ -362,19 +370,19 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
   // `innerTop` (R8b, the cleat under a top) only on the held-WITHOUT test: the hangs-anyway test keeps the plain inner test,
   // which can only exempt more, never flag more.
   const heldWith = (o: number, w: number | null) => isHeld(o, boxes, contacts, w, false, groundedWithout, lean, partners, stands, w !== null);
-  if (partners && partners[i]!.some((o) => o !== without && groundedWithout(i).has(o)
-    && (!allowTop || seed(o) || heldWith(o, i) || !heldWith(o, null)))) return true;
+  const joined = () => !!partners && partners[i]!.some((o) => o !== without && groundedWithout(i).has(o)
+    && (!allowTop || seed(o) || heldWith(o, i) || !heldWith(o, null)));
   // Splayed legs §7.2: a leaning part is held only by resting (a); "between" and "lapped" never apply to it, and a pair
   // with a leaning part touches only by resting, so its contacts never feed (b) or (c) of an unleaned part.
-  if (lean?.leaning[i]) return false;
+  const leaning = !!lean?.leaning[i];
   const cs = lean ? all.filter((c) => !c.rest) : all;
-  if ([0, 2].some((axis) => coverage(b, cs, axis, -1) >= HELD_COVERAGE && coverage(b, cs, axis, 1) >= HELD_COVERAGE)) return true;
+  const between = () => [0, 2].some((axis) => coverage(b, cs, axis, -1) >= HELD_COVERAGE && coverage(b, cs, axis, 1) >= HELD_COVERAGE);
   const ext = [0, 1, 2].map((k) => b.max[k] - b.min[k]);
   const thin = Math.min(...ext);
   // `o` never leans here (a leaning part's contacts are rests, filtered out above), so its box is its floor test — its
   // trimmed wood when it has a built tenon or a curve (`stands`, ruling T7f and the curved-part floor test).
   const heldWithoutMe = (o: number, top = false) => (stands ? stands[o]! : boxes[o].min[1] <= TOUCH) || (groundedWithout(i).has(o) && isHeld(o, boxes, contacts, i, false, groundedWithout, lean, partners, stands, top));
-  return cs.some((c) => {
+  const lap = (c: Contact): boolean => {
     if (ext[c.axis] - thin > 1e-9) return false;
     // D6: a SIDE lap counts, in the outer test, only when the part lapped is held without this one — the top-face clause's
     // own guard. A lap is symmetric (each broad face touches the other), so unlike a rest it cannot say which part carries
@@ -387,7 +395,79 @@ function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number 
     // test (`innerTop` false) is exactly as before: a crate wedged under a held cap still holds no shelf (one level only).
     if (!allowTop) return innerTop && (seed(c.other) || (groundedWithout(i, without).has(c.other) && isHeld(c.other, boxes, contacts, i, false, groundedWithout, lean, partners, stands)));
     return heldWithoutMe(c.other);
-  });
+  };
+  return { all, cs, rest, joined, leaning, between, lap };
+}
+
+function isHeld(i: number, boxes: Box[], contacts: Contact[][], without: number | null, allowTop: boolean, groundedWithout: (skip: number, also?: number | null) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null, innerTop = false): boolean {
+  const k = heldClauses(i, boxes, contacts, without, allowTop, groundedWithout, lean, partners, stands, innerTop);
+  if (k.all.some(k.rest)) return true;
+  if (k.joined()) return true;
+  if (k.leaning) return false;
+  if (k.between()) return true;
+  return k.cs.some(k.lap);
+}
+
+/** The sliver rule's ratio (fu 879 S1): a part held only by contacts may run at most this many times its support's length past
+ *  it, on each horizontal axis. */
+export const SLIVER_RATIO = 3;
+
+/**
+ * The contacts the OUTER test's (a) and (c) accept for part `i` (fu 879 S1; the same predicates as `isHeld`, `heldClauses`), only
+ * those with a part `within` accepts when given; `other` is true when (b) or (d) holds `i` (then the sliver rule never applies).
+ */
+function holdingContacts(i: number, boxes: Box[], contacts: Contact[][], groundedWithout: (skip: number, also?: number | null) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null, within: ((o: number) => boolean) | null): { contacts: Contact[]; other: boolean } {
+  const k = heldClauses(i, boxes, contacts, null, true, groundedWithout, lean, partners, stands, false);
+  const ok = (c: Contact) => within === null || within(c.other);
+  const held = [...k.all.filter((c) => ok(c) && k.rest(c)), ...(k.leaning ? [] : k.cs.filter((c) => ok(c) && !k.rest(c) && k.lap(c)))];
+  return { contacts: held, other: k.joined() || (!k.leaning && k.between()) };
+}
+
+/**
+ * The sliver rule (fu 879 S1): on each horizontal axis (X, then Z) the footprint is the hull of the holding contacts that LIE
+ * ALONG it (`c.axis !== axis`); the part fails when its larger overhang past the footprint is more than `SLIVER_RATIO` times the
+ * footprint's length AND its centre lies outside the footprint there (amended). An axis no holding contact lies along is not judged;
+ * the vertical never is. Null when it passes, or when a
+ * holding contact has no rectangle (a leaning part's rest: never judged). `other`: the holding contact of largest area.
+ */
+/**
+ * The centre the sliver rule judges (fu 879 S1, second amendment): part `i` with everything it ALONE carries — a part resting on
+ * it whose every contact is with `i`, with a part already carried, or with a part resting on it — weighted by box volume.
+ */
+function carriedCentre(i: number, boxes: Box[], contacts: Contact[][]): number[] {
+  const carried = new Set<number>([i]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const k of carried) {
+      for (const c of contacts[k]!) {
+        const j = c.other;
+        if (carried.has(j) || !(c.axis === 1 && c.side === 1)) continue;   // j rests on k
+        const above = (d: Contact) => d.axis === 1 && d.side === 1;
+        if (contacts[j]!.every((d) => carried.has(d.other) || above(d))) { carried.add(j); grew = true; }
+      }
+    }
+  }
+  const vol = (b: Box) => (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]) * (b.max[2] - b.min[2]);
+  const total = [...carried].reduce((s, k) => s + vol(boxes[k]!), 0);
+  return [0, 1, 2].map((a) => [...carried].reduce((s, k) => s + vol(boxes[k]!) * (boxes[k]!.min[a] + boxes[k]!.max[a]) / 2, 0) / total);
+}
+
+function sliverFault(b: Box, holding: Contact[], centreOf: number[]): { axis: 0 | 2; s: number; o: number; other: number } | null {
+  if (holding.length === 0 || holding.some((c) => !c.lo || !c.hi)) return null;
+  const biggest = holding.reduce((x, y) => (y.area > x.area ? y : x));
+  for (const axis of [0, 2] as const) {
+    const along = holding.filter((c) => c.axis !== axis);
+    if (along.length === 0) continue;
+    const lo = Math.min(...along.map((c) => c.lo![axis]!));
+    const hi = Math.max(...along.map((c) => c.hi![axis]!));
+    const s = hi - lo;
+    const o = Math.max(lo - b.min[axis], b.max[axis] - hi);
+    // Amended (the user's ruling, 2026-11-30): only a part whose centre lies past its support there — a balanced top on a
+    // narrow spine does not fall (the tip check judges balance).
+    const centre = centreOf[axis]!;
+    if ((centre < lo || centre > hi) && o > SLIVER_RATIO * s) return { axis, s, o, other: biggest.other };
+  }
+  return null;
 }
 
 function hangsMessage(i: number, boxes: Box[], contacts: Contact[][], groundedWithout: (skip: number, also?: number | null) => Set<number>, lean: LeanView | null, partners: readonly number[][] | null, stands: readonly boolean[] | null): string | null {
@@ -1030,16 +1110,26 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
     return memo.get(key)!;
   };
 
-  boxes.forEach((_, i) => {
-    if (onFloor(i) || !grounded.has(i) || overlapping.has(i)) return;
-    const message = hangsMessage(i, boxes, contacts, groundedWithout, lean, partners, stands);
-    if (message) out.push({ kind: 'hangs', message, parts: [boxes[i].name] });
-  });
-
-  // A leaning part stands on its level feet and weighs its leaned bodies (§7.1, §7.2).
+  // A leaning part stands on its level feet and weighs its leaned bodies (§7.1, §7.2). Computed before the hangs loop (fu 879
+  // S1): when the whole piece tips, a sliver is that fault, not reported again; pushed after it, as ever.
   const tip = tipsMessage(boxes, grounded, onFloor,
     (i) => (lean?.leaning[i] ? lean.feet(i) : tapered[i] ? touching[i].filter((s) => s.min[1] <= TOUCH) : [boxes[i]]),
     (i) => (tapered[i] || leanAt(i) ? partMass(doc.boards[i]!) : null));
+  boxes.forEach((_, i) => {
+    if (onFloor(i) || !grounded.has(i) || overlapping.has(i)) return;
+    const message = hangsMessage(i, boxes, contacts, groundedWithout, lean, partners, stands);
+    if (message) { out.push({ kind: 'hangs', message, parts: [boxes[i].name] }); return; }
+    // The sliver rest (fu 879 S1, ADDED after today's test): held only by contacts whose support is a sliver against its
+    // overhang. A leaning part, or one held between or by a joint, is never judged.
+    if (lean?.leaning[i]) return;
+    const holding = holdingContacts(i, boxes, contacts, groundedWithout, lean, partners, stands, null);
+    const sliver = holding.other || tip ? null : sliverFault(boxes[i], holding.contacts, carriedCentre(i, boxes, contacts));
+    if (sliver) {
+      const b = boxes[i];
+      out.push({ kind: 'hangs', ...worded(display, (len) => `${b.name} is not held: it rests on only ${len(sliver.s)} of ${boxes[sliver.other].name} and runs ${len(sliver.o)} past it; an overhang can be at most ${SLIVER_RATIO} times the support under it. Rest it on more, fit it between two parts, or join it.`), parts: [b.name] });
+    }
+  });
+
   if (tip) out.push({ kind: 'tips', ...worded(display, tip), parts: [] });
   // Splined miters §9: a faulted slot is KEPT (inv 50's rule, as a hole row) and listed, one `slot-fault` per slot and fault
   // kind in the decider's order (one fault, one report); it builds no joint (`splineJoints`' condition 1).

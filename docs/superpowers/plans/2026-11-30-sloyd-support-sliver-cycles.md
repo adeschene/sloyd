@@ -14,6 +14,7 @@
 
 - Inv 39's PROHIBITION, verbatim: "do not drop (c), the coverage threshold, or either half of the top-face clause." Both rules are ADDED; every existing `designCheck`, `tenonJoints`, `dowelJoints`, `recipes`, `runJoinery` test passes unchanged, messages byte for byte.
 - One fault, one report: no part is reported twice; a load on a faulted part is not reported (T7g).
+- AMENDED (the user's ruling): an axis fails only when the part's centre is OUTSIDE the footprint on it AND the overhang exceeds the ratio; no sliver report when the piece is reported `'tips'`.
 - `K = 3` exactly (`SLIVER_RATIO`): a part is held only if, on each horizontal world axis (X = 0, Z = 2), its larger overhang past the support footprint is `≤ 3 ×` the footprint's length. The vertical axis (Y = 1) is never judged. An axis is judged only through the holding contacts that LIE ALONG it (`c.axis !== k`; a side lap's own normal is never one of its in-plane axes); an axis no holding contact lies along is not judged.
 - Leaning parts (`lean.leaning[i]`) are untouched by both rules.
 - No schema change; nothing stored.
