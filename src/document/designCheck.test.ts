@@ -1016,6 +1016,10 @@ describe('hangs — the sliver rest (fu 879 S1)', () => {
     const d = docOf(span('Table', [-20, 0, -10], [2, 20, 12]), span('Plank', [1.9375, 20, 0], [31.9375, 20.75, 2]), span('Weight', [28, 20.75, 0], [31, 23.75, 2]));
     expect(hangs(d).map((v) => v.parts)).toEqual([['Plank']]);
   });
+  it('a part held by a vertical glue lap is never a sliver: a stile glued to a panel\'s narrow edge (the user\'s ruling)', () => {
+    expect(hangs(docOf(span('Base', [-10, 0, -10], [10, 1, 20]), span('Side', [0, 1, 0], [0.75, 30, 12]),
+      span('Stile', [0, 10, -0.75], [3.5, 30, 0])))).toEqual([]);
+  });
   it('a leaning part is untouched: the splayed stool is clean', () => {
     expect(hangs(flatDocument(stoolDocument()))).toEqual([]);
   });

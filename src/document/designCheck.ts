@@ -456,8 +456,7 @@ function sliverFault(b: Box, holding: Contact[], centreOf: number[]): { axis: 0 
   if (holding.length === 0 || holding.some((c) => !c.lo || !c.hi)) return null;
   const biggest = holding.reduce((x, y) => (y.area > x.area ? y : x));
   for (const axis of [0, 2] as const) {
-    const along = holding.filter((c) => c.axis !== axis);
-    if (along.length === 0) continue;
+    const along = holding;   // every holding contact is horizontal here (a vertical lap is never judged): each lies along X and Z
     const lo = Math.min(...along.map((c) => c.lo![axis]!));
     const hi = Math.max(...along.map((c) => c.hi![axis]!));
     const s = hi - lo;
@@ -1214,7 +1213,10 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
     // overhang. A leaning part, or one held between or by a joint, is never judged.
     if (lean?.leaning[i]) return;
     const holding = holdingContacts(i, boxes, contacts, groundedWithout, lean, partners, stands, null);
-    const sliver = holding.other || tip ? null : sliverFault(boxes[i], holding.contacts, carriedCentre(i, boxes, contacts));
+    // A part held by a VERTICAL glue lap (a side contact, X or Z) is never a sliver (the user's ruling after the final review): the lap's
+    // height carries it in shear, and a stile glued to a panel's narrow edge is sound. The sliver is weight on a thin horizontal rest.
+    const vertical = holding.contacts.some((c) => c.axis !== 1);
+    const sliver = holding.other || tip || vertical ? null : sliverFault(boxes[i], holding.contacts, carriedCentre(i, boxes, contacts));
     if (sliver) {
       const b = boxes[i];
       hung.add(i);

@@ -11323,6 +11323,16 @@ seed without reported parts, no span, a top contact holding the part below, no e
 pass. Copy owed: `<A>, <B> and <C> hold each other up, and nothing holds them: none of them rests on, fits between or is joined to a
 part that is held. Rest one of them on a part below, or join it to one that is.`
 **Status:** S1 and C1 built on `support-sliver-cycles`, not merged; final review, browser check, copy review and the deploy owed.
+**Final review (a fresh reviewer, 2026-11-30): no Critical; ready with decisions.** The user's rulings ("use your recommendation"): a
+part held by any VERTICAL glue lap is never a sliver (a stile glued 20" up a 3/4" panel edge was flagged; cost accepted: an apron
+screwed to one leg's face running far past it is no longer caught) — test "a part held by a vertical glue lap is never a sliver"
+RED→GREEN, mutated red; `sliverFault`'s along-axis filter then removed (every contact reaching it is horizontal); the 6-nested.json
+change stands as a true catch. Fixed: the condensed inv 39 in CLAUDE.md (spliced into the (d) sentence). Recorded (reviewer): the
+reviewer's 2,500-part-scale probes, +3–5% over an existing O(n³) hangs cost. Deferred minors: the sentence can cite the overhang
+opposite the centre (carried load); "of <Other>" names the largest contact overall; `holdingContacts` computed when the piece tips;
+a stacked doc comment above `carriedCentre`; `neighbour()` follows the first qualifying contact. Browser check 3/3 PASS
+(`docs/browser-verification-fu-879-support.md`, one paid Refine). Gates: `npm run build` exit 0; `npm test` 504 files, 16432
+passed, 2 todo (the `curvesPerf` timing guard failed once under load, 34/34 alone).
 
 **880. What is printed (code review 2026-11-22, R9; branch `prints-r9`, no schema change).** Read whole by three parallel readers,
 each finding re-run by Claude before it was acted on: `diagram.ts`, `PartDiagram.tsx`, `diagramLabels.ts`, `labels.ts`,

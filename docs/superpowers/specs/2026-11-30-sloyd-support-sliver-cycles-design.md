@@ -94,6 +94,9 @@ ratio alone flagged a balanced top centred on a 3/4" spine (side table C) — an
 (the tip check judges balance); the diving board's failure is its weight past its support. The centre test alone was rejected
 in R8a (the glued stool seat); together with the ratio the seat passes (8 ≤ 3 × 4). **One fault, one report:** when the whole
 piece is reported `'tips'`, no sliver report is made (a rail on one 1/2" block tips off it: the tip report is that fault).
+**Third amendment (the user's ruling after the final review):** a part held by ANY vertical glue lap (a side contact on X or Z) is
+never a sliver — the lap's height carries it in shear (a stile glued 20" up a 3/4" panel edge is sound); only horizontal rests and
+laps are judged. Cost, accepted: an apron screwed to one leg's face running far past it is no longer caught.
 **Second amendment (the user's ruling, same day):** the centre judged is the combined centre of the part AND everything it alone
 carries — parts resting on it with no contact except with it, with what it already carries, or with parts resting on them —
 weighted by box volume. Why: `recipes.test.ts`' sound three-layer stack has a rail B whose own centre is past its support on A,

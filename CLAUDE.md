@@ -268,11 +268,12 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     `groundedSet` is the ONE grounding walk. **Held WITHOUT me (D6):** in the outer test, (a)'s part below counts only if it reaches the floor
     without the part, and (c)'s SIDE lap only under the top-face guard; the inner one-level test stays unguarded, but for (c)'s side lap and (d) it counts a top contact whose part above reaches the floor without both parts and is held without the partner (`innerTop`, R8b); the top-face clause's own inner test is as before. A LEANING part is supported only by RESTING on
     its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED (inv 58): a seated tenon (or a dowel, mortise, spline, key or biscuit joint, miter or face, invs 66–70) holds either of its two
-    parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold; **SLIVER (fu 879 S1, ADDED):** a part held
-    only by (a)/(c) contacts hangs when the centre of it and what it alone carries lies past its horizontal footprint AND it runs more than
-    `SLIVER_RATIO` (3) × the footprint past it; not when the piece tips; never a leaning part; **LOOPS (fu 879 C1, ADDED):** a fixed point
-    of held from the floor (seeded with every part already reported or skipped; a butted row between held parts held whole); unreached
-    parts that hold each other up (SCCs of the holds graph) are one report per loop, unless another loop explains them (its loads); in the outer test NOT by a partner held only THROUGH the part (held with it, not without it, one level: N1-d, T7g amended; a partner that hangs anyway still holds, so the peg in a hanging shelf is not blamed).
+    parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold; in the outer test NOT by a partner held only THROUGH the part (held with it, not without it, one level: N1-d, T7g amended; a partner that hangs anyway still holds, so the peg in a hanging shelf is not blamed).
+    **SLIVER (fu 879 S1, ADDED):** a part held only by HORIZONTAL (a)/(c) contacts (a vertical lap is never a sliver) hangs when the centre of it and what it alone carries lies past
+    its horizontal footprint AND it runs more than `SLIVER_RATIO` (3) × the footprint past it; not when the piece tips; never a leaning
+    part. **LOOPS (fu 879 C1, ADDED):** a fixed point of held from the floor (seeded with every part already reported or skipped; a butted
+    row between held parts held whole); unreached parts that hold each other up (SCCs of the holds graph) are one report per loop, unless
+    another loop explains them (its loads).
 40. **Anything deciding "same cut" derives from a field table checked by `satisfies`** —
     `CUT_GEOMETRY_FIELDS`, `ANGLE_CUT_FIELDS`, `HOLE_FIELDS`, `CURVE_FIELDS`, `PROFILE_FIELDS`, `BAND_FIELDS`, `TENON_FIELDS`, `DOVETAIL_FIELDS`, `RECT_TENON_FIELDS`, `MORTISE_FIELDS`, `MITER_SLOT_FIELDS`, `MITER_KEY_FIELDS`, `BISCUIT_SLOT_FIELDS` —
     every field but `id`, exact. Do not replace a table with a list in a function body or add an exclusion without
@@ -512,7 +513,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16431 tests (2 todo) across 504 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16432 tests (2 todo) across 504 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

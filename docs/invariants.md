@@ -515,7 +515,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     **The sliver rest (fu 879 S1, 2026-11-30; spec `docs/superpowers/specs/2026-11-30-sloyd-support-sliver-cycles-design.md`):** ADDED
     after the per-part test, which runs exactly as before (`isHeld`'s clauses are factored into `heldClauses`, read by `isHeld` and by
     `holdingContacts`: ONE decision). A part the test passes, NOT leaning, and NOT held by (b) or (d), is judged on the contacts the
-    OUTER test's (a) and (c) accept (`holdingContacts`): on each horizontal axis (X, Z; the vertical never) the footprint is the hull of
+    OUTER test's (a) and (c) accept (`holdingContacts`) — none of them a VERTICAL lap (a side contact on X or Z: never a sliver, the
+    user's ruling after the final review; a stile glued up a panel's edge) — on each horizontal axis (X, Z; the vertical never) the footprint is the hull of
     those contacts that lie ALONG it (`c.axis !== axis`; an axis none lies along is not judged), `s` its length, `o` the larger overhang
     past it. It is reported `'hangs'` when, on some axis, the CENTRE of the part and everything it ALONE carries (`carriedCentre`, box
     volume as weight) lies outside the footprint AND `o > SLIVER_RATIO · s` (`SLIVER_RATIO = 3`). No sliver report when the whole piece
