@@ -88,6 +88,27 @@ describe('AnthropicClient', () => {
     expect(opts.signal).toBe(live);
   });
 
+  it.each([
+    // fu 887 (2026-11-30, the user's eye over 7 paid runs): Sonnet 5.5 at medium drew a bad table, at high a good one.
+    ['claude-opus-5-5', 'medium'],
+    ['claude-sonnet-5-5', 'high'],
+  ])('sends %s its own effort, %s (fu 887)', async (model, effort) => {
+    const { sdk, stream } = fakeSdk(msg({}));
+    await new AnthropicClient('k', model, sdk as never).complete(req, live);
+    const [params] = stream.mock.calls[0] as unknown as [Record<string, any>];
+    expect(params.output_config.effort).toBe(effort);
+  });
+
+  it('sends every offered model a tuned effort, none falling through to the default', async () => {
+    const tuned = new Set<string>();
+    for (const { id } of CLAUDE_MODELS) {
+      const { sdk, stream } = fakeSdk(msg({}));
+      await new AnthropicClient('k', id, sdk as never).complete(req, live);
+      tuned.add(`${id}:${(stream.mock.calls[0] as unknown as [Record<string, any>])[0].output_config.effort}`);
+    }
+    expect([...tuned].sort()).toEqual(['claude-opus-5-5:medium', 'claude-sonnet-5-5:high']);
+  });
+
   it('parses JSON and returns the assistant turn verbatim', async () => {
     const m = msg({});
     const { sdk } = fakeSdk(m);

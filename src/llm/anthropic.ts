@@ -38,12 +38,17 @@ const priced = (t: LlmTokens, p: Price) =>
   (t.inputTokens * p.input + t.outputTokens * p.output + t.cacheReadTokens * p.cacheRead + t.cacheWriteTokens * p.cacheWrite) / 1_000_000;
 
 /**
- * Opus 5.5's own default, set explicitly so Sonnet 5.5 (default `high`) runs at the same level. Measured 2026-11-30 (fu 887,
- * 7 paid Generates of one side table, `docs/browser-verification-effort-sweep.md`): on Opus, `medium` was clean 2 of 2
- * (~38 s, ~4,400 out); `low` saved ~25% when clean but needed a repair round 1 of 2, costing more than `medium`; `high`
- * was clean but ~30% dearer and ~10 s slower. On Sonnet, `high` still needed a repair and took twice the tokens. Kept.
+ * Effort per model (spec §5.2, "effort fixed per model"), set explicitly: the API defaults differ (Opus 5.5 `medium`, Sonnet 5.5
+ * `high`). Tuned 2026-11-30 (fu 887, 7 paid Generates of one side table, judged by the user's eye;
+ * `docs/browser-verification-effort-sweep.md`): Opus `medium` was good 2 of 2; Opus `low` and `high` each drew a bad table or
+ * none, with no gain over `medium`. Sonnet `medium` skipped thinking, needed a repair and drew a bad table; Sonnet `high` drew a
+ * good one, at about twice Sonnet `medium`'s tokens (still about Opus `medium`'s cost). Retuning needs paid runs.
+ * Only offered models are ever sent (`isOfferedModel`); a test holds that each has an entry.
  */
-const EFFORT = 'medium';
+const EFFORT_BY_MODEL: Record<string, 'medium' | 'high'> = {
+  'claude-opus-5-5': 'medium',
+  'claude-sonnet-5-5': 'high',
+};
 /**
  * Streaming, so a large ceiling costs nothing unless used. 64,000 (R16, D16): Refine's output measured ~0.9 tokens per
  * character of the design, and a design at Refine's cap of 60 distinct parts measured (2026-11-29) 8,920 characters
@@ -164,7 +169,7 @@ export class AnthropicClient implements LlmClient {
           betas: ['server-side-fallback-2026-07-01'],
           fallbacks: 'default',
           thinking: { type: 'adaptive' },
-          output_config: { effort: EFFORT, format: { type: 'json_schema', schema: req.schema } },
+          output_config: { effort: EFFORT_BY_MODEL[this.model] ?? 'medium', format: { type: 'json_schema', schema: req.schema } },
           system: [{ type: 'text', text: req.system, cache_control: { type: 'ephemeral' } }],
           messages: req.messages as Anthropic.Beta.BetaMessageParam[],
         },
