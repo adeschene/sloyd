@@ -1,6 +1,6 @@
 # Browser verification — a mirrored whole-edge Bow (fu 877 F3), 2026-11-30
 
-**Status: RUN 2026-11-30 in the user's Chrome: 4/4 PASS.** On `master`, NOT deployed. Gates: `npm run build` exit 0; `npm test` 503
+**Status: RUN 2026-11-30 in the user's Chrome: 4/4 PASS.** On `master`; DEPLOYED 2026-11-30 as `e734bb8b` (`index-DihJDzW3.js`). Gates: `npm run build` exit 0; `npm test` 503
 files, 16367 passed, 2 todo.
 
 Dev server (`vite --port 5199 --strictPort`) serving `master`, in the user's own Chrome, Claude driving through claude-in-chrome. No
