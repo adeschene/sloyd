@@ -8496,3 +8496,32 @@ and edge profiles and proposes curves on the designer's own condition. Paid chec
 corners got both in two designs; a Shaker bookcase got none.
 
 Suite at the end: 503 files, 16367 tests passed, 2 todo (the `curvesPerf` bead guard fails under the full run's load and passes alone).
+
+## Follow-ups on master, 2026-11-30, the afternoon (fu 877 F1, F2; fu 878's limits, G-b/c/d and copy; fu 882 B-1; fu 879 S1 + C1; eight deploys, no schema change)
+
+**Turned twins an ulp apart (fu 877 F1, `4959e247`).** A Refine echo re-stores an off-grid hole station `L − u` in each part's own
+frame, an ulp apart; `linkByRole` now settles a candidate onto the representative's rows (station and inset within EPS, all else
+equal, paired by nearness) only when nothing matches exactly. One paid Refine proved it in the browser.
+
+**Untouched angle cuts to the bit (fu 877 F2, `85451160`).** The exact-angle map kept one slope per degree value; a second cut at that
+angle over another run came back an ulp off. It now also keeps each cut's own depth by degree and run. The record's remedy (carry the
+cuts like holes) was not taken: it would have widened the carry for a numbers problem.
+
+**Cut-grid and chord limits (fu 878, `39990ab4`; copy `3005b9b5`).** Measured, not counted: a part's cuts cost by the grid they carve
+(32 stopped dados at their own depths, 139k cells, 3.1 s), so the limits are cells, cells × cuts and cuts per part, and curve chords;
+the planners needed no guard of their own. The edit banner was reworded so "Sloyd" appears once.
+
+**G-b, G-c, G-d (fu 878, `fd659083`).** The loader judges a curve's crossing on the outline as drawn (a touch stays legal: a Bow's
+crown touches its edge); `touchesPrism` is exact (a clip confirms when no plane separates), which closed the open edges beside a bore
+near a miter and, through the same test, around a faulted mortise.
+
+**Box joints at two neighbouring ends (fu 882 B-1, `5f35608c`).** Inv 61's recogniser sets aside a corner cut that belongs to the
+neighbouring end, by both ends' shared depths; older files with such a part read both sets again.
+
+**The sliver rest and the loops (fu 879, `1b416cfc`; copy `403e7ee3`).** Brainstormed, specified, planned and built natively with a
+fresh final review. The sliver rule was amended three times by the user's rulings as the measurements came in: the centre of the part
+and what it carries must lie past its support (a balanced pedestal top is sound), no report when the piece tips, and a vertical glue
+lap is never a sliver (a face-frame stile). The loop pass is a fixed point of "held" from the floor; loops another loop explains are
+its loads. Citing the overhang on the centre's side was tried in the copy pass and reverted: it changed which parts are flagged.
+
+Suite at the end: 504 files, 16432 tests passed, 2 todo (the `curvesPerf` guards fail under the full run's load and pass alone).

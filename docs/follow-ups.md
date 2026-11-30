@@ -4377,7 +4377,8 @@ the case is unseen or by design:
   each "held" by the other through (c). Nothing in either is anchored. The generator has not
   produced it. **CLOSED by D6 (fu 879, code review R8): a side lap now counts only when the part lapped is held without it.**
   A sliver REST (a plank 1/16" on a table's edge) stays open: the centre rule D6 tried was rejected (fu 879). **Built 2026-11-30
-  (fu 879 S1): the centre of the part and its carried load past its footprint AND an overhang over 3 × the support.**
+  (fu 879 S1): the centre of the part and its carried load past its footprint AND an overhang over 3 × the support; never on a
+  vertical glue lap, nor when the piece tips. DEPLOYED `1b416cfc`.**
 - **Coverage is summed, not unioned.** Two contact rectangles that overlap on one face count
   twice toward 50%. It is capped at 100%, and it is reachable only when the touching parts
   themselves overlap, which is already its own violation.
