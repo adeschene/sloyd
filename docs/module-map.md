@@ -1016,7 +1016,8 @@ src/
 │   │                     curvedEdges' boundary of coplanar convex pieces
 │   ├── angleWorld.ts     WorldMiter/WorldBevel/WorldChamfer: design miters, bevels, chamfers in world words; angleCutsFor (design →
 │   │                     stored via the Properties writers), worldAngles (structural standard forms; null for a part with any `across` cut,
-│   │                     ruling T6b), angleRatiosOf (the exact-angle map; skips a compound miter), ratioFor, sortAngleCuts (the one stored
+│   │                     ruling T6b), angleRatiosOf (the exact-angle map, `ExactAngles`: slopes by degree value plus each cut's
+│   │                     own depth by degree value and run, fu 877 F2; skips a compound miter), ratioFor, sortAngleCuts (the one stored
 │   │                     order; the shorter values list first, antisymmetric)
 │   ├── taperWorld.ts     Dir/WorldTaper: design tapers in world words; dirToLocal/localToDir (inv 44), worldTapers
 │   │                     (stored → design form, structural standard form), taperCutsFor (design → taperCuts, §2.2 rules)

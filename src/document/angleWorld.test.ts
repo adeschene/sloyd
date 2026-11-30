@@ -76,6 +76,45 @@ describe('angleCutsFor / worldAngles (AI-angles spec §5.2, §5.3)', () => {
     const deg = worldAngles(s)!.miters[0]!.angle;
     expect(m.get(deg)).toBe(s.angleCuts[0]!.points[1][1] / s.angleCuts[0]!.points[1][0]);
   });
+  describe('each cut keeps its own depth (fu 877 F2)', () => {
+    // 12° over two runs: the slope map keeps the FIRST part's slope, and 1.5 × (2.75's slope) is an ulp past 1.5's own depth.
+    const rail = (width: number, id: string): Board => {
+      const b = { ...createBoard({ length: 24, width, thickness: 0.75, posture: 'flat' }), id };
+      return { ...b, angleCuts: [{ id: 'm', ...miterCut({ end: 'min', across: 'width', longSide: 'min', ratio: miterRatio(12) }, b) }] };
+    };
+    const wide = rail(2.75, 'a');
+    const narrow = rail(1.5, 'b');
+    const depth = (b: Board) => b.angleCuts[0]!.points[1][1];
+    it('a second cut at the same degree value over another run is re-stored to the bit', () => {
+      const map = angleRatiosOf([wide, narrow]);
+      const slopeOnly = new Map(map);   // the slope half alone (before fu 877 F2)
+      expect(depth(stored(narrow, worldAngles(narrow)!, slopeOnly))).not.toBe(depth(narrow));   // the fixture reproduces
+      expect(depth(stored(narrow, worldAngles(narrow)!, map))).toBe(depth(narrow));
+      expect(depth(stored(wide, worldAngles(wide)!, map))).toBe(depth(wide));
+    });
+    it('a bevel keeps its own depth the same way', () => {
+      const bev = (width: number, id: string): Board => {
+        const b = { ...createBoard({ length: 24, width: 0.75, thickness: width, posture: 'flat' }), id };
+        return { ...b, angleCuts: [{ id: 'v', ...bevelCut({ face: 'width', from: 'max', longSide: 'min', ratio: miterRatio(12) }, b) }] };
+      };
+      const [x, y] = [bev(2.75, 'x'), bev(1.5, 'y')];
+      expect(y.angleCuts[0]!.points[1][0]).toBe(1.5);
+      const map = angleRatiosOf([x, y]);
+      expect(depth(stored(y, worldAngles(y)!, new Map(map)))).not.toBe(depth(y));
+      expect(depth(stored(y, worldAngles(y)!, map))).toBe(depth(y));
+    });
+    it('a run that changed (the part resized) is re-stored through the slope, never another run\'s depth', () => {
+      const map = angleRatiosOf([wide, narrow]);
+      const grown = { ...narrow, width: 2 };
+      expect(depth(stored(grown, worldAngles(grown)!, map))).toBe(2 * map.get(worldAngles(narrow)!.miters[0]!.angle)!);
+    });
+    it('a changed angle at the same run takes the slope, never the old depth', () => {
+      const map = angleRatiosOf([narrow]);
+      const a = worldAngles(narrow)!;
+      const turned = { ...a, miters: [{ ...a.miters[0]!, angle: 15 }] };
+      expect(depth(stored(narrow, turned, map))).toBe(1.5 * miterRatio(15));
+    });
+  });
   it('worldAngles is null for a cut no row can describe (an offset miter; a kind whose shape does not match)', () => {
     const b = poses()[0]!;
     const m = { id: 'm', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 1 }, b) };

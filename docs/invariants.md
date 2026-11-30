@@ -971,7 +971,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     WORLD words — `tapers` (`taperWorld.ts`, through `taperCut`) and `miters`/`bevels`/`chamfers` (`angleWorld.ts`, through
     `miterCut`/`bevelCut`/`chamferCut`) — recognised STRUCTURALLY (`isStandardTaper`, `worldAngles`); Refine refuses, before
     any call, a cut it cannot describe or the converter would reject on the re-encoded part (`'taper-form'`, `'angle-form'`),
-    and keeps untouched angles exactly through the exact-angle map (`angleRatiosOf`). **The design schema defines the part,
+    and keeps untouched angles exactly through the exact-angle map (`angleRatiosOf`: degree value → slope, and each cut's own
+    stored depth by degree value AND run, fu 877 F2, so a second cut at one angle over another run is not re-stored an ulp off). **The design schema defines the part,
     the direction and `vec3` ONCE in `$defs`; the four angle kinds share ONE item shape (`angles`); curves (`arch`, `bow`, `corner`) are kinds of the `angles`
     item. A new design-form feature joins an existing item shape where it can — each new SHAPE costs grammar (fu 322).** (`vec3` since AI-bands: the inline form
     with the `bands` item was refused; the hole, band and profile items added no other `$def`.) The API refuses a schema whose

@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `4959e247` (master; fu 877 F1, a twin re-stored an ulp off still links), bundle `index-CAtvt5Ue.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (2026-11-30; before it fu 886 G9, `db134200`; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-30):** nothing built and undeployed. Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`), fu 877 F1 (`4959e247`). Open, ask first: 882 B-1, 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **NEXT (2026-11-30):** fu 877 F2 built on master, NOT deployed (no schema change). Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`), fu 877 F1 (`4959e247`). Open, ask first: 882 B-1, 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -508,7 +508,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16385 tests (2 todo) across 503 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16390 tests (2 todo) across 503 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

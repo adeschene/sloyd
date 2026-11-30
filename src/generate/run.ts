@@ -23,6 +23,7 @@ import type { RuledOut } from './joints/featureZones';
 import { ruledOutLine } from '../document/ruledOutText';
 import { joineryRefusal, jointFaults } from './joints/tapers';
 import { angleRatiosOf } from '../document/angleWorld';
+import type { ExactAngles } from '../document/angleWorld';
 import type { Site } from './joints/sites';
 import { DETAIL_CAPS, SYSTEM_PROMPT, limitsOf, repairMessage, unusableMessage, userMessage } from './prompt';
 import type { Concept, GenerateSettings, LimitSettings } from './prompt';
@@ -173,7 +174,7 @@ interface EvaluateOpts {
   /** Values the converter keeps unsnapped (Refine: the original's own numbers). */
   exact?: ReadonlySet<number>;
   /** Refine: degree text it wrote → the stored slope, so an untouched angle is re-stored exactly (AI-angles spec §6.2). */
-  exactAngles?: ReadonlyMap<number, number>;
+  exactAngles?: ExactAngles;
   /** Refine: the project's custom materials — a part may name one (parseDesign's catalog), and the converter's load
    *  gate keeps it instead of falling it back to pine (custom materials spec §6). Generate: none, built-ins only. */
   materials?: readonly CustomMaterial[];

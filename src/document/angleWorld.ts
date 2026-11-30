@@ -23,10 +23,21 @@ const rank = (d: Dir) => DIRS.indexOf(d);
 const tenth = (deg: number) => Math.round(deg * 10) / 10;
 
 /**
+ * The exact-angle map (`angleRatiosOf`): degree value → stored slope, and, keyed by `depthKey(degree value, run)`, the stored
+ * DEPTH of each original miter or bevel (fu 877 F2). A slope keeps the first of two printing one degree value, and
+ * `run × (depth ÷ run)` need not give `depth` back, so an untouched cut re-stored through the slope alone can move by an ulp;
+ * its own depth, looked up by its degree value AND its run, cannot. A plain map (no `depths`) is the slope half alone.
+ */
+export type ExactAngles = ReadonlyMap<number, number> & { readonly depths?: ReadonlyMap<string, number> };
+const depthKey = (degrees: number, run: number) => `${degrees}|${run}`;
+/** The stored depth for a cut at `degrees` over `run`, else `run × ratio` (exact when the ratio is 1). */
+const depthFor = (degrees: number, run: number, ratio: number, exact?: ExactAngles) => exact?.depths?.get(depthKey(degrees, run)) ?? run * ratio;
+
+/**
  * Degrees → the stored slope: a degree value Refine wrote (`exact`, from `angleRatiosOf`) maps back to the stored ratio,
  * exactly; any other is rounded to 0.1° (the angle field's resolution) and written through `miterRatio` (45° → 1).
  */
-export function ratioFor(degrees: number, exact?: ReadonlyMap<number, number>): number {
+export function ratioFor(degrees: number, exact?: ExactAngles): number {
   const hit = exact?.get(degrees);
   return hit !== undefined ? hit : miterRatio(tenth(degrees));
 }
@@ -54,7 +65,7 @@ export function sortAngleCuts<T extends Omit<AngleCut, 'id'>>(cuts: T[]): T[] {
  * Design angles → stored cuts on `b` (oriented; legs already snapped), in the canonical order (§5.2), or the first rule
  * broken, as a phrase the caller prefixes with the part's name: "has a miter at +x, …".
  */
-export function angleCutsFor(b: Board, a: WorldAngles, exact?: ReadonlyMap<number, number>): { cuts: Omit<AngleCut, 'id'>[] } | { fault: string; code: AngleFaultCode } {
+export function angleCutsFor(b: Board, a: WorldAngles, exact?: ExactAngles): { cuts: Omit<AngleCut, 'id'>[] } | { fault: string; code: AngleFaultCode } {
   const L = AXES[axisDimensions(b).indexOf('length')]!.toUpperCase();
   const angleOk = (deg: number) => exact?.has(deg) === true || (tenth(deg) > 0 && tenth(deg) < 90);
   const cuts: Omit<AngleCut, 'id'>[] = [];
@@ -69,7 +80,9 @@ export function angleCutsFor(b: Board, a: WorldAngles, exact?: ReadonlyMap<numbe
     if (!angleOk(m.angle)) return { fault: `has a miter at its ${m.end} end whose angle (${m.angle}) is not between 0 and 90 degrees`, code: 'angle' };
     const ratio = ratioFor(m.angle, exact);
     if (b[lp.dim] * ratio > b.length) return { fault: `has a miter at its ${m.end} end that cuts deeper than the part is long`, code: 'no-wood' };
-    cuts.push(miterCut({ end: e.from, across: lp.dim as 'width' | 'thickness', longSide: lp.from, ratio }, b));
+    const cut = miterCut({ end: e.from, across: lp.dim as 'width' | 'thickness', longSide: lp.from, ratio }, b);
+    const [, [run]] = cut.points;
+    cuts.push({ ...cut, points: [[0, 0], [run, depthFor(m.angle, run, ratio, exact)]] });
   }
   // No pair check (final review M1): a miter removes nothing along its long-point side, so at the corner where both long
   // points lie two miters, each shallower than the length, remove nothing — they always leave wood. The converter's
@@ -85,7 +98,9 @@ export function angleCutsFor(b: Board, a: WorldAngles, exact?: ReadonlyMap<numbe
     if (!angleOk(v.angle)) return { fault: `has a bevel on ${v.face} whose angle (${v.angle}) is not between 0 and 90 degrees`, code: 'angle' };
     const ratio = ratioFor(v.angle, exact);
     if (b[across] * ratio > b[f.dim]) return { fault: `has a bevel on ${v.face} that cuts deeper than the part is thick there`, code: 'no-wood' };
-    cuts.push(bevelCut({ face: f.dim as 'width' | 'thickness', from: f.from, longSide: lp.from, ratio }, b));
+    const cut = bevelCut({ face: f.dim as 'width' | 'thickness', from: f.from, longSide: lp.from, ratio }, b);
+    const [, [run]] = cut.points;
+    cuts.push({ ...cut, points: [[0, 0], [run, depthFor(v.angle, run, ratio, exact)]] });
   }
   for (const c of a.chamfers) {
     const [p, q] = c.edge.map((d) => dirToLocal(b, d)) as [{ dim: Dimension; from: CutFrom }, { dim: Dimension; from: CutFrom }];
@@ -149,11 +164,14 @@ export function worldAngles(b: Board): WorldAngles | null {
 /**
  * The exact-angle map (§6.2): each degree value `worldAngles` writes for a miter or bevel on these parts → its stored
  * slope (depth ÷ run, read off the points). `ratioFor` uses it so an untouched angle is re-stored exactly. Two slopes
- * printing the same degree value keep the first (they differ by float noise only). A compound miter contributes nothing
- * (ruling T6b): `worldAngles` writes no degree value for one.
+ * printing the same degree value keep the first (they differ by float noise only). `depths` holds each cut's own stored
+ * depth by its degree value and run (fu 877 F2), so an untouched cut comes back to the bit; two cuts sharing both (their
+ * depths then at most an ulp apart) keep one, a known limit.
+ * A compound miter contributes nothing (ruling T6b): `worldAngles` writes no degree value for one.
  */
-export function angleRatiosOf(boards: readonly Board[]): Map<number, number> {
-  const out = new Map<number, number>();
+export function angleRatiosOf(boards: readonly Board[]): Map<number, number> & { depths: Map<string, number> } {
+  const depths = new Map<string, number>();
+  const out = Object.assign(new Map<number, number>(), { depths });
   for (const b of boards) {
     for (const c of b.angleCuts) {
       if (c.kind !== 'miter' && c.kind !== 'bevel') continue;
@@ -163,6 +181,7 @@ export function angleRatiosOf(boards: readonly Board[]): Map<number, number> {
       if (!(s1 > 0 && q1 > 0)) continue;
       const deg = miterDegrees(q1 / s1);
       if (!out.has(deg)) out.set(deg, q1 / s1);
+      depths.set(depthKey(deg, s1), q1);
     }
   }
   return out;

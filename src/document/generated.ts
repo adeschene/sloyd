@@ -8,7 +8,7 @@ import { NAME_SEPARATOR } from './tree';
 import { DIRS, taperCutsFor } from './taperWorld';
 import type { Dir, WorldTaper } from './taperWorld';
 import { angleCutsFor, sortAngleCuts } from './angleWorld';
-import type { WorldBevel, WorldChamfer, WorldMiter } from './angleWorld';
+import type { ExactAngles, WorldBevel, WorldChamfer, WorldMiter } from './angleWorld';
 import { boardBodies } from './bodies';
 import { builtInCatalog, catalogOf } from './materials';
 import type { MaterialCatalog } from './materials';
@@ -459,7 +459,7 @@ const isGrain = (g: unknown): g is Grain => (DIMENSION_ORDER as readonly unknown
  * Snap, check, encode one part; null (and a rejection) when unusable. A value in
  * `exact` (Refine: the original's own numbers) is kept as it is (refine spec §4).
  */
-function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], idOf: (key: string) => string, exact?: ReadonlySet<number>, exactAngles?: ReadonlyMap<number, number>): Omit<Board, 'id'> | null {
+function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], idOf: (key: string) => string, exact?: ReadonlySet<number>, exactAngles?: ExactAngles): Omit<Board, 'id'> | null {
   // Checked AFTER the snap: a finite value near Number.MAX_VALUE overflows
   // to Infinity on the division by SNAP_INCHES. Covers NaN/±Infinity too,
   // and anything beyond MAX_MAGNITUDE.
@@ -702,7 +702,7 @@ function restoreCurves(board: Board, made: readonly Omit<CurveCut, 'id'>[], orig
  * Every id is minted here with nextId so `roles` (stored part id → role) and
  * the definition → assembly label map survive the load gate.
  */
-export function designToDocument(design: GeneratedDesign, opts: { centre?: boolean; exact?: ReadonlySet<number>; exactAngles?: ReadonlyMap<number, number>; materials?: readonly CustomMaterial[]; bandTypes?: readonly BandType[]; hardwareTypes?: readonly HardwareType[]; kept?: KeptParts } = {}): {
+export function designToDocument(design: GeneratedDesign, opts: { centre?: boolean; exact?: ReadonlySet<number>; exactAngles?: ExactAngles; materials?: readonly CustomMaterial[]; bandTypes?: readonly BandType[]; hardwareTypes?: readonly HardwareType[]; kept?: KeptParts } = {}): {
   doc: SloydDocument; rejected: RejectedPart[]; authored: Authored; replaced: string[];
 } {
   const rejected: RejectedPart[] = [];
