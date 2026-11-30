@@ -82,7 +82,9 @@ real joinery; the sliver is a contact-only failure).
 that part, on ANY face (the same filters as today, guards included; (a) on a non-broad bottom face, an upright on its end, counts).
 Each contact is a rectangle on its face (today a contact stores only its area: the builder adds its extents). On each HORIZONTAL
 world axis (X and Z) the footprint is the hull of those rectangles' extents projected onto the axis (a plank on two posts at its
-ends: nearly its whole length; a part held on two faces: both together). The VERTICAL axis is never judged (Claude's call: the
+ends: nearly its whole length; a part held on two faces: both together), counting only the contacts that LIE ALONG that axis (a
+contact's own normal axis is never one of its in-plane axes; an axis no holding contact lies along is not judged — plan
+self-review, Claude's call). The VERTICAL axis is never judged (Claude's call: the
 cantilever reasoning is gravity's; a backrest lapped to a post's face is judged only across its width).
 
 **The rule.** On each horizontal axis, with `s` the footprint's length and `o` the larger of the part's two overhangs past it
