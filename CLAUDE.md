@@ -420,7 +420,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     and ASSEMBLIES whole; finger sets are claimed BEFORE the gate** (`fingerClaim.ts`; Repair too); a joined Refine fixes every
     NEW site touching a kept part as BUTT and **(c)** returns the design UNJOINED when the
     re-join would change a kept part. **PROHIBITION: do not claim finger sets after the gate, do not force a recorded joint into a
-    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`.
+    kept part butt, and do not drop the (c) guard.** Every keep/leave-alone site reads `cornerJointed`. **Printing readers read the CORNER: `fingerCorners` is the ONE pairing; the partner picks between a part's own two readings and never supplies a number. Presence-only readers keep `fingerSets`.**
 
 62. **A dovetail is a STORED parametric feature of a part's end; `dovetails.ts` is the ONE fault decider (`dovetailFaults`),
     the ONE view-curve source and the ONE planner (via `cornerPlan.ts`); the ONE layout is `dovetailLayout` (`dovetailModel.ts`),

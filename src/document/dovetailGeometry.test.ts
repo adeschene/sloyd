@@ -625,7 +625,7 @@ describe('half-blind: edges and snap points (the lap is unbroken; corners on the
     const through = withDovetails(hbFront, hbFront.dovetails!.map(({ lap: _l, ...x }) => x));
     expect(boardEdges(through).filter(([a, b]) => near(a.thickness, vo) && near(b.thickness, vo) && !onOutline([a, b])).length).toBeGreaterThan(0);
   });
-  it('no snap point on the outside face inside the joint zone (off the outline); each pins corner is on the lap plane', () => {
+  it('no snap point on the outside face inside the joint zone (off the outline); each pins corner on the lap plane or the inside face', () => {
     const pts = boardSnapPoints(hbFront).map((q) => local(hbFront, q.at));
     const onFace = pts.filter((q) => near(q.thickness, vo) && inZone(q));
     for (const q of onFace) {
@@ -634,8 +634,11 @@ describe('half-blind: edges and snap points (the lap is unbroken; corners on the
       expect(interior).toBe(false);
     }
     const corners = dovetailCorners(hbFront, d);
-    expect(corners).toHaveLength(2 * (2 * N));
-    for (const c of corners) expect(c.thickness).toBe(vl);
+    // fu 870 (dovetails spec, Amended 2026-11-29, DC-2): the wide corners on the lap plane, and the narrow ones on the inside
+    // face, each at both run stations.
+    expect(corners).toHaveLength(4 * (2 * N));
+    expect(corners.filter((c) => c.thickness === vl)).toHaveLength(2 * (2 * N));
+    expect(corners.filter((c) => c.thickness === (d.outside === 'max' ? 0 : T))).toHaveLength(2 * (2 * N));
     // Each one is offered.
     for (const c of corners) expect(pts.some((q) => DIMS3.every((k) => near(q[k], c[k])))).toBe(true);
   });
@@ -980,10 +983,13 @@ describe('lipped: edges and snap points (the rabbet\'s three drawn edges; nothin
       expect(air || airEdge).toBe(false);
     }
     const corners = dovetailCorners(ldFront, d);
-    expect(corners).toHaveLength(2 * (2 * N) + 6);
+    expect(corners).toHaveLength(4 * (2 * N) + 6);
     const pt = (length: number, width: number, thickness: number) => ({ length, width, thickness });
+    // fu 870 (dovetails spec, Amended 2026-11-29, DC-2): each socket's narrow corners on the inside face too, at the shoulder
+    // and the baseline.
     const expected = [
       ...bounds.slice(1, -1).flatMap((j) => [pt(LIP, j, vl), pt(LIP + d.depth, j, vl)]),
+      ...sockets.flatMap(([a, c]) => [a + w, c - w]).flatMap((j) => [pt(LIP, j, vi), pt(LIP + d.depth, j, vi)]),
       ...[0, H].flatMap((j) => [pt(0, j, vl), pt(LIP, j, vi), pt(LIP, j, vl)]),
     ];
     const key = (c: Record<Dimension, number>) => DIMS3.map((k) => c[k]).join(',');
@@ -1027,51 +1033,52 @@ describe('lips on the edges: every through, half-blind and end-lipped output is 
     ['lipped carcase', [lippedCarcase(6, 4, 8, 0.25, 3 / 16, 5 / 16).tails, lippedCarcase(6, 4, 8, 0.25, 3 / 16, 5 / 16).pins]],
     ['lipped width corner', [lippedWidthCorner(4, 3, 6, 0.25, 0.25, 0.25, true).tails, lippedWidthCorner(4, 3, 6, 0.25, 0.25, 0.25, true).pins]],
   ];
-  // Captured at f6c2752c, before the J span existed.
+  // Captured at f6c2752c, before the J span existed; re-captured for fu 870 (dovetails spec, Amended 2026-11-29: the corners and
+  // snap points widened), after checking every other reader's digest, the corners and snaps left out, unchanged against 3b2f063e.
   const digests: Record<string, string[]> = {
     'through drawer': [
-      '5240ca2b56b43bdf62b53ffc41526b79d496a22ca74a3344350101b6bb1a1bdf',
-      'd836d89f2bc5684228f10ebc91ad93bda31db1ef428470b0ec7e655437174990',
-      '1c11da8983d27dd2993a5fb50ce1325d568d894842fca4ea02495ede54ab85b9',
-      'd8a71d0d64de907e0374f725b16e7e7731104e14cf6a7da02e102ed770b8991d',
+      'b1406d0eac3ea0e7a766dd3dea1ca0440625138c74e45558a16492249168330a',
+      '1f9a63a6fedbeba23cfe440af83fdf37ee8b6154929809058511dfd50a65e0b2',
+      '7674dcb1903a0b725d5056376e75450e2dc7e07609dba1e11cef921317f06827',
+      '26dda82ee93ee85f9d6c3a2a4401bd6b7e3f8d662b19cfd5703ca8f3fc9e7d5a',
     ],
     'through drawer, swapped': [
-      '2731e731d38270b98161e00e151c8d12564c36997490528c57445a1fb751c9a5',
-      '0f675553deae521b95616c8858152fdaf3056221cdc7445df6cea277c6e52f61',
-      '3bbe9ca42043709f03c43fcf8bd228e27b3df91028bf140295094812e603fdb2',
-      'cab7247f3ab659e8bb0c90d2077e6990324516e2a05889ada7d6007b411ce21c',
+      '940f273cd695bf6aeffefd6d6832de273e3b3d1bdbc9ac2ee0ade35c5f518ce6',
+      '173aabe6fdb3e9616f6f5f33dd4aabccd44ecdcd6518c60672160022d9879ea3',
+      'f410fdea9703b651ac5200f64b3ba49dd676c14fd2439039bcb4ec0bfb3a39ae',
+      '36864918bfa926c5615c04991430ec59c8a6caa8272d9994497e7ca1ff40283e',
     ],
     'half-blind drawer': [
-      '3415aa527a694747a75d5ed411e3186623dcbba2c800492376011cf82908039f',
-      'e5d6c881e03ca96ff38f13400606c920120f2262f07f34e25588f4da4575f14a',
-      'b97ef4a02a94493d86d4e421796b6707a2fc95b5804b9bd240c0fda2e2d1eb3f',
-      '7eeabb946c808c33ebc8f3470184855ddb2f60db57fdfb894fbd880f1a3a4d63',
+      'a2ade60290136de45e5e5641fd369b0be734a7c951055ca514773b224b789142',
+      '2f88f73e771aefaacc62ea01baad40c1e2d10818800050361f2ad47060d8a34c',
+      '3d5f32f2bc6f2e8b2995a8e8589bbf8c7db89cf2a3209c5b1c8f83cb8835551e',
+      'b28ca8f61c0d12a7e40c1ea48b5f73f717c4e0bcad45a48648c1bfbd4aa40ae1',
     ],
     'half-blind drawer, swapped': [
-      'd29d958f06d3129de944cc9e31c432f538d41f4da33e3c8f9fb6a43b492e5887',
-      'fc6f02051478286b8cc38b582922ca10fcc719f036a762cdbdfe94172396d7d0',
-      '78b15e966416d9ffb9e32690e8429b054314c6e82e075f6db66671898e4a5855',
-      '753035b1fc20a55e29e99e4bd67cdeecc53a20944e22fee01722c28f90a3a141',
+      '227026e5128acc1dd9e0ee4e8f15818f43a26139a8c5ad1b9710bef695d9cfdf',
+      '7fe6bb0131808ae497aea9d3e0935693760e6e0ed50acdf2abf690211c3c56cb',
+      '2c8f3e3d0a285af49c7b186f324eb4bddb816372a98b5c02301c57b245058a19',
+      '2bef40eac39cd49a0ac7600913bf0ee497f00fc143d54a7d9c68b19ab74ca72d',
     ],
     'lipped drawer': [
-      'e3a32a2776faf21f81921da23a10b859a6b44ecb51a194aa5aa1280fc594279a',
-      '9230a613e5a2a05b1d0c5fbcd3a26297126df9f3105549570c8e40fe3190fcc0',
-      'f43d67772384cc38c0e5b266455c501f706c788e31385325f55eda544e211a20',
-      '50bace664a1bf7e569910c98989e538353e15f2924a781aaa9614045308c6bdd',
+      'e4d076def0163643143830ec25a26ab8516e26704baf77140309b01ed25ecd8e',
+      'ab4f553e160da29407ada0d050d02dbac1698dce0bf9a5a4366f0275b85b5ec0',
+      'dc4d658ff177d8e276d45d91e86c476c493275f63c72de1eb223f475e46e2522',
+      '36f32c2fb591db679d56362de7925f5c55963391507352421c611b3f5a2e9c15',
     ],
     'lipped drawer, swapped': [
-      '84c4844b97aefb26df378a600aa9f64a56239b48f0d3d2027815cc5f8b5ca6df',
-      '2e0603d2411816715c518fc83016f57f04ae5b5d18fafc42150a5327079e1070',
-      '1894ae51c749c2f0835e028a60fd85df4c64ef7d8e7006faa9466d279e757d7c',
-      '99f75352ae52de81162de0a49923534a36475945c982e885a967434b04a8ea9c',
+      'fffd6ebb7bc1071821d8263b57d927df8da1ea799c0df5d4820e4245cd000994',
+      '2369e119e0ae5eedcb97d20287116797fb819424bcfd8de78832d07846e134ae',
+      'd036b4992712c55c33addab5c3fee47b36bebe89b17e551abba219eccf0a8585',
+      'da63cd1cd8410fc1e7e8e48dade30cb9cce20556eee3a98d8c83dac637aee120',
     ],
     'lipped carcase': [
-      '1fa801d74d4d8a4e5765ece3eb6b386c6e12a3872e0b5a6b3515f7270ac5d66c',
-      'ddedce5b3e6998c424236397e71a6e28e4c20e9ca3bc24e61eb17b126c7d148c',
+      '94669241846d84e3f0c30b00f0c8f67ea66d8e0344529bce3ca1d490af5f51aa',
+      'e6df43a2415fb25beee2236ec787b97d1e6ff4d90e2ddb1f7cf609b576083e5d',
     ],
     'lipped width corner': [
-      'd3939139f3ceeb37c0cbe9191f337e08572b717f630b5f815a0dbaa9d8599b55',
-      'a7e3e9d8d16d44e78649819f226a9ec42348dc39111c033a31b69976e7bde809',
+      'ec37cd59478dd11a71e675d3b6f6bbec7db7b4d8aa604bfb8c452069e12d862d',
+      '57d25926c64012b54c568fe75c9805831fd3c44b74557006fe19b0be158c864f',
     ],
   };
   for (const [name, parts] of cases) {
@@ -1242,15 +1249,19 @@ describe('lips on the edges: snap points and edges (inv 16: drawn wood edges onl
       const { bounds } = dovetailLayout(H, N, S, P);
       const pt = (length: number, width: number, thickness: number) => ({ length, width, thickness });
       const cheek = (face: number) => (face === 0 ? (e === 'max' ? 0 : LIP) : (e === 'min' ? W : W - LIP));
+      // fu 870 (dovetails spec, Amended 2026-11-29, DC-2): each socket's narrow corners on the inside face too.
+      const w = (T - LAP) / S;
       const expected = [
         ...bounds.slice(1, -1).flatMap((j) => [pt(LIP, j + lo, vl), pt(LIP + d.depth, j + lo, vl)]),
+        ...Array.from({ length: N }, (_, k) => [bounds[2 * k + 1]! + lo + w, bounds[2 * k + 2]! + lo - w])
+          .flat().flatMap((j) => [pt(LIP, j, vi), pt(LIP + d.depth, j, vi)]),
         ...[0, W].flatMap((face) => [pt(0, face, vl), pt(LIP, cheek(face), vi), pt(LIP, cheek(face), vl)]),
       ];
       const key = (c: Record<Dimension, number>) => DIMS3.map((k) => c[k].toFixed(9)).join(',');
       expect(dovetailCorners(f, d).map(key).sort()).toEqual(expected.map(key).sort());
       // Both ends carry an end rabbet: the J rabbets add no run-end corners.
       const other = f.dovetails!.find((x) => x.end === 'max')!;
-      expect(dovetailCorners(f, other)).toHaveLength(2 * 2 * N + 6);
+      expect(dovetailCorners(f, other)).toHaveLength(4 * 2 * N + 6);
     });
     it(`${e}: every dovetail corner and every snap point is on wood, none in any rabbet's air`, () => {
       const wood = onWood(f);
@@ -1615,21 +1626,38 @@ describe('uneven: edges and snap points (inv 16: nothing inside the plain wood; 
           expect(segs.filter(([p0, p1]) => near(p0[J], j) && near(p1[J], j))).toEqual([]);
         }
       }
-      // The sockets' corners are the even corner's, offset on J by plainMin EXACTLY (the run and thickness untouched); a
-      // lipped part's end-rabbet corners sit at its own J faces, 0 and b[J].
+      // The sockets' corners are the even corner's, offset on J by plainMin (the run and thickness untouched); a lipped
+      // part's end-rabbet corners sit at its own J faces, 0 and b[J]. The first `4N` (the outside-plane corners: a tail's end
+      // corners, a pin's wide ones) are `bound + pm`, EXACTLY. fu 870's floor and inside-face corners after them are
+      // `(bound + pm) ∓ w`, against the reference `(bound ∓ w) + pm`: equivalent, but summed in another order, so to 1e-12.
       const de = e.dovetails![0]!;
-      const ce = dovetailCorners(e, de), cu = dovetailCorners(b, d);
+      const ce = dovetailCorners(e, de), all = dovetailCorners(b, d);
+      // fu 870 (DC-1): a tails Hi's half-pin socket wall meets its plain margin on the END face, a drawn wood corner (an edge
+      // endpoint, `stockProbe` wood) that the even part's J face does not have: offered at each margin, at both faces.
+      const end = d.end === 'max' ? b[d.dim] : 0;
+      const margin = (q: Record<Dimension, number>) => u.hi === 'tails' && near(q[d.dim], end)
+        && ((j0 > 1e-9 && near(q[J], j0)) || (j1 < b[J] - 1e-9 && near(q[J], j1)));
+      const extra = all.filter(margin);
+      expect(extra).toHaveLength(u.hi === 'tails' ? 2 * ((j0 > 1e-9 ? 1 : 0) + (j1 < b[J] - 1e-9 ? 1 : 0)) : 0);
+      const ends = partGeometry(b).edges.flatMap(([p, q]) => [p, q]);
+      const wood = stockProbe(b);
+      for (const q of extra) {
+        expect(ends.some((p) => DIMS3.every((k) => near(p[k], q[k])))).toBe(true);
+        expect(wood(q)).toBe(true);
+      }
+      const cu = all.filter((q) => !margin(q));
       expect(cu).toHaveLength(ce.length);
       const sockets = u.kind === 'lipped' ? ce.length - 6 : ce.length;
       const pm = d.plainMin ?? 0;
       for (let i = 0; i < ce.length; i += 1) {
         expect(cu[i]![d.dim]).toBe(ce[i]![d.dim]);
         expect(cu[i]!.thickness).toBe(ce[i]!.thickness);
-        if (i < sockets) expect(cu[i]![J]).toBe(ce[i]![J] + pm);
+        if (i < 4 * de.count) expect(cu[i]![J]).toBe(ce[i]![J] + pm);
+        else if (i < sockets) expect(Math.abs(cu[i]![J] - (ce[i]![J] + pm))).toBeLessThanOrEqual(1e-12);
         else expect(cu[i]![J]).toBe(ce[i]![J] === 0 ? 0 : b[J]);
       }
-      // Every corner is a snap point.
-      for (const q of cu) {
+      // Every corner is a snap point (the margin corners included).
+      for (const q of all) {
         const w = toWorld(b, q);
         expect(pts.some((p) => p.at.every((v, i) => Math.abs(v - w[i]!) <= 1e-9))).toBe(true);
       }

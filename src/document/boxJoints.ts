@@ -4,7 +4,7 @@ import { faceSlotJointRefusal } from './biscuitSlotFaults';
 import type { Units } from '../units/length';
 import type { JointZone } from './jointClear';
 import { clippedRegion, cutsThatRemoveStock } from './cuts';
-import { boardExtents, endFacing, positionAxisOf, snapStep } from './geometry';
+import { axisDimensions, boardExtents, endFacing, positionAxisOf, snapStep, spanToWorldOffset } from './geometry';
 import { leans } from './lean';
 import { hasTenons } from './roundTenons';
 import { hasRectTenons } from './rectTenons';
@@ -16,7 +16,8 @@ import { nextId } from './ids';
 import { fingerAtMaxOf } from './fingerParity';
 import { displayNames, worldParts } from './tree';
 import {
-  RUN_RANK, cutRunsThrough, meetsRegion, planCorners, unevenMargins, writeCorners, type CornerCopy, type CornerEnd, type EndFlips, type JointKind,
+  RUN_RANK, cornerCandidate, cutRunsThrough, meetsRegion, planCorners, unevenMargins, writeCorners, type Corner, type CornerCopy, type CornerEnd, type EndFlips,
+  type JointKind,
 } from './cornerPlan';
 import {
   BOX_NO_CORNER, BOX_WIDTH_POSITIVE, boxContainers, boxCutInTheWay, boxFeatureInTheWay, boxHeights, boxHoleInTheWay, boxIgnored, boxJointedLines,
@@ -24,6 +25,7 @@ import {
   boxPlainStock, boxStaggered, boxSwapKept, boxThreeWay, boxTooShort, boxTwoCorners, type BoxFeature,
 } from './boxJointText';
 import { EPS } from './tolerance';
+import { TOUCH } from './checkTolerances';
 
 /**
  * Box joints (box-joints spec): the ONE home of the finger layout (§3.3), the notch cuts it writes (§3.4), the
@@ -160,6 +162,19 @@ export function fingerSets(board: Board): FingerSet[] {
  * so a peeled segment is always its plain wood. Pass 1 runs first, so every set that reads today reads exactly the same.
  */
 export function fingerSetAt(board: Board, dim: Dimension, end: CutFrom): FingerSet | null {
+  const at = segmentsAt(board, dim, end);
+  if (!at) return null;
+  const { segs, depth, cutIds, H } = at;
+  // Pass 1: today's reading over the whole of `J`, unchanged (no `span` key).
+  const whole = readSegments(segs, H);
+  if (whole) return { dim, end, layout: whole.layout, depth, fingerAtMin: whole.fingerAtMin, oddEnd: whole.oddEnd, cutIds };
+  return peeled(dim, end, at);
+}
+
+/** One end's notches as a run of segments (`fingerSetAt`'s first half): `segs` `[lo, hi, isNotch]` in order over the whole
+ *  of `J` (`H` long), the one notch `depth`, the cut ids in segment order. Null when the notches are no run (fewer than
+ *  two, differing depths, overlapping or touching). */
+function segmentsAt(board: Board, dim: Dimension, end: CutFrom): { segs: [number, number, boolean][]; depth: number; cutIds: string[]; H: number } | null {
   if (dim === 'thickness') return null;
   const P = positionAxisOf(dim, 'thickness');
   const D = board[dim];
@@ -189,18 +204,27 @@ export function fingerSetAt(board: Board, dim: Dimension, end: CutFrom): FingerS
   const H = board[P];
   if (at < H - EPS) segs.push([at, H, false]);
   else if (at > H + EPS) return null;
+  return { segs, depth, cutIds: notches.map((n) => n.id), H };
+}
 
-  const cutIds = notches.map((n) => n.id);
-  // Pass 1: today's reading over the whole of `J`, unchanged (no `span` key).
-  const whole = readSegments(segs, H);
-  if (whole) return { dim, end, layout: whole.layout, depth, fingerAtMin: whole.fingerAtMin, oddEnd: whole.oddEnd, cutIds };
-  // Pass 2: peel every wood end segment; a set only with a notch at BOTH ends of what is left, and only when
-  // something was peeled (with nothing peeled it is pass 1's reading, already no set).
+/** Pass 2 on one end's segments: peel every wood end segment; a set only with a notch at BOTH ends of what is left, and
+ *  only when something was peeled (with nothing peeled it is pass 1's reading). Its part-local `span` recorded. */
+function peeled(dim: Dimension, end: CutFrom, { segs, depth, cutIds }: { segs: [number, number, boolean][]; depth: number; cutIds: string[] }): FingerSet | null {
   const rest = segs.slice(segs[0][2] ? 0 : 1, segs[segs.length - 1][2] ? segs.length : segs.length - 1);
   if (rest.length === segs.length || rest.length === 0 || !rest[0][2] || !rest[rest.length - 1][2]) return null;
   const span: [number, number] = [rest[0][0], rest[rest.length - 1][1]];
   const read = readSegments(rest, span[1] - span[0]);
   return read && { dim, end, layout: read.layout, depth, fingerAtMin: read.fingerAtMin, oddEnd: read.oddEnd, cutIds, span };
+}
+
+/**
+ * A part's SECOND reading of its own cuts at one end (uneven-corners spec, Amended 2026-11-29, PR-1): pass 2's peel even
+ * where pass 1 reads. Every number comes from the part's own notches; nothing is stored. Null when nothing is peeled or the
+ * rest is no set. `fingerCorners` chooses between the two readings by the partner; `planFingerSets` re-reads it on the asking board.
+ */
+export function peeledSetAt(board: Board, dim: Dimension, end: CutFrom): FingerSet | null {
+  const at = segmentsAt(board, dim, end);
+  return at && peeled(dim, end, at);
 }
 
 /** Today's rule over one run of segments (`[lo, hi, isNotch]`, in order, `length` long): `N ≥ 5`, every inner segment the
@@ -221,6 +245,117 @@ function readSegments(
   if (odd >= 1.25 * width - EPS) return null;
   return { layout: { count: N, width, odd, length }, fingerAtMin: !segs[0][2], oddEnd };
 }
+
+/** One part end of a paired box-joint corner: its index in the boards `fingerCorners` was given, the end, the PRINTED
+ *  set (one of the part's own two readings) and whether that is the peeled one. */
+interface FingerCornerSide { part: number; dim: Dimension; end: CutFrom; set: FingerSet; peeled: boolean }
+/** A paired box-joint corner (uneven-corners spec, Amended 2026-11-29, PR-2): `ends[0].part < ends[1].part`; `key` names
+ *  both ends, the lower index first (`i:dim-end|j:dim-end`), the key the joint callouts merge by (fu 638). */
+export interface FingerCorner { ends: [FingerCornerSide, FingerCornerSide]; key: string }
+
+/**
+ * The ONE box-joint corner pairing (uneven-corners spec, Amended 2026-11-29, PR-2), over world parts (a `FlatDocument`'s
+ * `boards`). Two part ends pair when (a) the corner planner's own test holds (`cornerCandidate`: perpendicular thickness
+ * axes, each end in the other's slab to `TOUCH`, the J spans overlapping), each end FLUSH with the other's outside face
+ * (`flushWithFar`, fu 891) and (b) a choice of the two parts' readings at
+ * those ends CONFIRMS (`confirms`). The choice: pass 1 (`fingerSetAt`) on both when that confirms; else the ONE choice with
+ * exactly one part peeled (`peeledSetAt`, offered only where `fingerSetAt` read no `span`) that confirms; two such choices,
+ * or none, pair nothing. Never both peeled (a peeled set has a notch at both ends, so two of them are the same phase and
+ * could never confirm). An end confirming at more than one corner pairs NOTHING there: every corner holding it is
+ * dropped. Proximity alone never pairs; the partner only chooses between a part's own readings, never supplies a number.
+ */
+export function fingerCorners(boards: readonly Board[]): FingerCorner[] {
+  const found: FingerCorner[] = [];
+  // A part with no rectangular cuts holds no finger set (pass 1 reads none, so it never pairs or confirms twice): skipped
+  // before the pair loop, the corners keeping ORIGINAL indices (`printedFingerSets` runs this on every cut list render).
+  const cut = boards.flatMap((b, k) => (b.cuts.length > 0 ? [k] : []));
+  for (let x = 0; x < cut.length; x += 1) {
+    for (let y = x + 1; y < cut.length; y += 1) {
+      const [i, j] = [cut[x]!, cut[y]!];
+      // Inv 57: a LEANING part's pre-lean box is never presented as its extent, and `cornerCandidate` reads that box; the
+      // planner refuses a leaning candidate at the same step (`planCorners`), so the pairing skips one (`leans`, its predicate).
+      if (leans(boards[i]!) || leans(boards[j]!)) continue;
+      const c = cornerCandidate(boards[i]!, boards[j]!);
+      if (!c || !c.ends.every(flushWithFar)) continue;
+      const [a, b] = [readingsAt(c.ends[0]), readingsAt(c.ends[1])];
+      if (!a.pass1 || !b.pass1) continue;
+      type Pick = [FingerSet, FingerSet, boolean, boolean];
+      let pick: Pick | undefined;
+      if (confirms(c, a.pass1, b.pass1)) pick = [a.pass1, b.pass1, false, false];
+      else {
+        const one: Pick[] = [];
+        if (a.peeled && confirms(c, a.peeled, b.pass1)) one.push([a.peeled, b.pass1, true, false]);
+        if (b.peeled && confirms(c, a.pass1, b.peeled)) one.push([a.pass1, b.peeled, false, true]);
+        // The two cannot both confirm (a peeled set has fewer segments than its own pass 1, so equal counts both ways would
+        // give peeled A < pass-1 A = peeled B < pass-1 B = peeled A); the guard is the spec's rule, kept for safety.
+        if (one.length === 1) pick = one[0];
+      }
+      if (!pick) continue;
+      const sides: [FingerCornerSide, FingerCornerSide] = [
+        { part: i, dim: a.dim, end: a.end, set: pick[0], peeled: pick[2] },
+        { part: j, dim: b.dim, end: b.end, set: pick[1], peeled: pick[3] },
+      ];
+      found.push({ ends: sides, key: sides.map(endKey).join('|') });
+    }
+  }
+  const uses = new Map<string, number>();
+  for (const k of found.flatMap((c) => c.ends.map(endKey))) uses.set(k, (uses.get(k) ?? 0) + 1);
+  return found.filter((c) => c.ends.every((e) => uses.get(endKey(e)) === 1));
+}
+
+/** A box joint's end is flush with its partner's OUTSIDE face (fu 891, the user's ruling 2026-11-29): `cornerCandidate` takes
+ *  any end in the partner's slab to `TOUCH`, so a part's end at the shared plane of two drawers set flush side by side or back
+ *  to back (on the NEIGHBOUR's near face) would confirm a second partner and its corners pair nothing. The end is
+ *  `reach`'s own (`CornerEnd.at`, never re-derived); within `TOUCH` of `far`. An end pushed further into the partner (a
+ *  side nudged after planning) is no longer an assembled corner and pairs nothing. */
+function flushWithFar(e: CornerEnd): boolean {
+  return Math.abs(e.at - e.far) <= TOUCH;
+}
+
+const endKey = (e: Pick<FingerCornerSide, 'part' | 'dim' | 'end'>): string => `${e.part}:${e.dim}-${e.end}`;
+
+/** A corner end's part dimension and end (the world axis it runs along into the corner, the world side it faces, read
+ *  through `endFacing`), and the part's two readings there: pass 1 (`fingerSetAt`) and, only where that read no `span`,
+ *  the peeled one. */
+function readingsAt(e: CornerEnd): { dim: Dimension; end: CutFrom; pass1: FingerSet | null; peeled: FingerSet | null } {
+  const dim = axisDimensions(e.part)[e.k]!;
+  const end = endFacing(e.part, e.k, e.side);
+  const pass1 = fingerSetAt(e.part, dim, end);
+  return { dim, end, pass1, peeled: pass1 && !pass1.span ? peeledSetAt(e.part, dim, end) : null };
+}
+
+/**
+ * Two readings CONFIRM a corner (PR-2 (b)): the same count, width and odd finger (1e-9); each set's depth the OTHER part's
+ * thickness (1e-9); the same world J span (each set's `span`, or the whole J, crossed to the world by `spanToWorldOffset`,
+ * inv 44); and opposite phase segment for segment: at the shared span's world min one part has a finger and the other a
+ * notch, and the odd finger (when there is one) sits at the same world end of the span, each read in the part's OWN J
+ * terms through `endFacing`, never by comparing world positions segment by segment.
+ */
+function confirms(c: Corner, sa: FingerSet, sb: FingerSet): boolean {
+  const [ea, eb] = c.ends;
+  const { J } = c;
+  const [la, lb] = [sa.layout, sb.layout];
+  if (la.count !== lb.count || Math.abs(la.width - lb.width) > EPS || Math.abs(la.odd - lb.odd) > EPS) return false;
+  if (Math.abs(sa.depth - ea.depth) > EPS || Math.abs(sb.depth - eb.depth) > EPS) return false;
+  const [wa, wb] = [worldJSpan(ea.part, J, sa), worldJSpan(eb.part, J, sb)];
+  if (Math.abs(wa[0] - wb[0]) > EPS || Math.abs(wa[1] - wb[1]) > EPS) return false;
+  if (fingerAtWorldMin(ea.part, J, sa) === fingerAtWorldMin(eb.part, J, sb)) return false;
+  return oddAtWorld(ea.part, J, sa) === oddAtWorld(eb.part, J, sb);
+}
+
+/** A set's J extent in the world: its `span`, or the part's whole J, through the part's position on `J`. */
+function worldJSpan(b: Board, J: number, set: FingerSet): [number, number] {
+  const [lo, hi] = spanToWorldOffset(b, J, set.span ?? [0, b[axisDimensions(b)[J]!]]);
+  return [b.position[J]! + lo, b.position[J]! + hi];
+}
+
+/** Whether a set's segment at the world J min of its span is a finger (the part's J min faces world min, or its J max does). */
+const fingerAtWorldMin = (b: Board, J: number, set: FingerSet): boolean =>
+  endFacing(b, J, -1) === 'min' ? set.fingerAtMin : fingerAtMaxOf(set.layout.count, set.fingerAtMin);
+
+/** The world side (-1 min, +1 max) of J the set's odd finger sits at, or null with none. */
+const oddAtWorld = (b: Board, J: number, set: FingerSet): -1 | 1 | null =>
+  set.oddEnd === null ? null : set.oddEnd === endFacing(b, J, -1) ? -1 : 1;
 
 /**
  * Spec §3.3: the thinner part's thickness rounded DOWN to the drag grid (`snapStep`; metric, whole mm, stored as

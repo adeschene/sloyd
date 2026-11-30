@@ -6,6 +6,7 @@ import { applyDovetails, dovetailPlan, dovetailTagZone, dovetailZone, type Dovet
 import { worldParts } from './tree';
 import { dovetailsOf } from './dovetailModel';
 import { fingerSets } from './boxJoints';
+import { planFingerSets } from './fingerCornerKeys';
 import { unevenBoxDrawer } from './boxJointsUnevenFixtures';
 import { toWorld } from './snapPoints';
 import type { Board } from './types';
@@ -166,4 +167,38 @@ describe('drawView: an uneven Front\'s plain bands carry no box tag (uneven corn
     expect(inBand.length).toBeGreaterThan(0);
     for (const s of inBand) expect(s.feature ?? '', `${s.a} → ${s.b}`).not.toMatch(/:box:/);
   });
+});
+
+// Uneven corners PR-3: the tag zones follow the printed-set lookup (the front's whole joint is the sides' 5 1/4").
+describe('drawView: the tag zones follow the printed-set lookup (fu 869, PR-3)', () => {
+  const D = () => unevenBoxDrawer({ below: 0, above: 0.5 });
+  it('drawer D\'s front: no edge above y 5.25 carries a box tag, the edges below do', () => {
+    const doc = D();
+    const parts = worldParts(doc);
+    const segs = all(drawView(parts, FRONT, undefined, { fingerSetOf: planFingerSets(doc, null) })).filter((s) => s.part === 'f');
+    const tagged = (s: Seg2) => (s.feature ?? '').startsWith('f:box:');
+    const above = segs.filter((s) => Math.min(s.a[1], s.b[1]) >= 5.25 - 1e-9 && Math.max(s.a[1], s.b[1]) > 5.25 + 1e-9);
+    expect(above.length).toBeGreaterThan(0);
+    for (const s of above) expect(s.feature ?? '', `${s.a} → ${s.b}`).not.toMatch(/:box:/);
+    expect(segs.filter((s) => Math.max(s.a[1], s.b[1]) <= 5.25 + 1e-9).some(tagged)).toBe(true);
+  });
+  it('drawer D\'s sides: their box tags are identical with and without the lookup (pass-1 reading)', () => {
+    const doc = D();
+    const parts = worldParts(doc);
+    const get = planFingerSets(doc, null);
+    for (const view of VIEWS) {
+      const tags = (d: ReturnType<typeof drawView>) => all(d).filter((s) => s.part === 'l' || s.part === 'r').map((s) => [s.part, s.feature ?? '']);
+      const withLookup = tags(drawView(parts, view, undefined, { fingerSetOf: get }));
+      expect(withLookup.some(([, t]) => /:box:/.test(t!))).toBe(true);
+      expect(withLookup).toEqual(tags(drawView(parts, view)));
+    }
+  });
+  it.each([['the even drawer', () => unevenBoxDrawer({ below: 0, above: 0 })], ['drawer B', () => unevenBoxDrawer()]])(
+    '%s: drawView is the same with and without the lookup', (_n, make) => {
+      const doc = make();
+      const parts = worldParts(doc);
+      for (const view of VIEWS) {
+        expect(drawView(parts, view, undefined, { fingerSetOf: planFingerSets(doc, null) })).toEqual(drawView(parts, view));
+      }
+    });
 });

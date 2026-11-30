@@ -24,7 +24,7 @@
 | edge profiles | `profiles.ts`, `profilePath.ts`, `sweep.ts` and kin; AI `profileWorld.ts` (inv 48, 53) |
 | hardware | `hardwareModel.ts`, `hardware.ts` (inv 55) |
 | edge banding | `bandModel.ts`, `banding.ts`; AI `bandWorld.ts` (inv 54) |
-| box joints | `boxJoints.ts`, `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts` (inv 61) |
+| box joints | `boxJoints.ts` (`fingerCorners`, the ONE corner pairing), `fingerCornerKeys.ts` (the printed-set lookup), `boxJointText.ts`, `resizeEnd.ts`; write-back `treeEdit.ts` `writeBackParts`; Refine/Repair `fingerClaim.ts` (inv 61) |
 | corner joints (shared) | `cornerPlan.ts`; keep predicate `leanKeep.ts` `cornerJointed`; `jointClear.ts`, `jointOverlap.ts` (inv 61, 62) |
 | dovetails | `dovetails.ts`, layout and J span `dovetailModel.ts` (`dovetailSpan`), `cornerPlan.ts` (inv 62) |
 | lean | `lean.ts`, `levelEnds.ts`, `worldBounds.ts` (inv 57, 59) |
@@ -232,6 +232,10 @@ src/
 │   │                     dovetails.faceBiscuits.test.ts covers both planners
 │   ├── boxJointsUnevenFixtures.ts TEST-ONLY (never import it from a module): the uneven-corners box-joint oracle (plannedWidths,
 │   │                     plannedNotches, branchOf, rebuilt; built from the inputs), shared by boxJoints.uneven.test.ts and boxJoints.test.ts
+│   ├── fingerCornerKeys.ts The Plans sheet's and cut list's PRINTED box-joint set (uneven corners PR-4, fu 869; inv 61): planFingerSets (the lookup
+│   │                     FingerSetOf: a stored part's paired end prints `fingerCorners`' set only when every world copy pairs there to the same
+│   │                     reading, frame-free; answered on the ASKING board, R8) and printedFingerSets (the cut list's and diagrams'; null where
+│   │                     the end prints its own reading); a reader of the pairing, never a second one; fingerCornerKeys.test.ts
 │   ├── fingerParity.ts   Box joints' even-N parity (fingerAtMaxOf), a leaf importing nothing, read by boxJoints.ts and boxJointText.ts
 │   ├── boxJointText.ts   THE box joints words (→ units: it produces strings), verbatim: the refusals (boxCutInTheWay … boxLinkSplit; uneven corners: boxOddCount, boxOddCountAny), the
 │   │                     success lines (boxJointedLines, boxLengthLine; uneven corners: boxSwapKept, boxPlainLine), fingerSetLine (the cut list's and the diagram's; a set with a `span` reads over it, "(plain wood beyond)", its edges "of the span"), the joinery
@@ -308,8 +312,9 @@ src/
 │   │                     44: flag flips), dovetailViewCurves (the waste as square-span view curves, ids `dovetail/<id>/<k>`; appended by
 │   │                     profiles.ts' geometryBoard; a half-blind pins outline runs from the LAP PLANE to the inside face; a lipped pins entry's sockets
 │   │                     behind the SHOULDER plane, `dovetail/<id>/rabbet` its end rabbet, `dovetail/<id>/rabbet-<min|max>` its J rabbets),
-│   │                     dovetailCorners (snap corners at the outside plane; a half-blind pin's on the lap plane; a lipped pin's at the
-│   │                     shoulder and the baseline, plus the rabbets' drawn corners, none in air), dovetailZones (over dovetailZone, one entry's zone, `dovetailRun`
+│   │                     dovetailCorners (every drawn socket corner, both faces, over the private socketOutlines the view curves share
+│   │                     (fu 870, DC-1); a half-blind pin's wide ones on the lap plane; a lipped pin's at the shoulder and the baseline,
+│   │                     plus the rabbets' drawn corners, none in air), dovetailZones (over dovetailZone, one entry's zone, `dovetailRun`
 │   │                     back; a J-lipped part's J strips appended after; the drawing tags a BUILT dovetail's edges by it, joint callouts) / dovetailZoneRefusal
 │   │                     / dovetailCutRefusal (spec §3.6: a cut or hole reaching a dovetailed end; a through groove exempt by
 │   │                     cutRunsThrough), and the dovetail KIND of cornerPlan.ts: dovetailPlan (every refusal in order; Auto, re-plan G3,
@@ -1112,8 +1117,9 @@ src/
 │   │                     hole centres ('face-center', entry
 │   │                     and through exit); stockProbe treats a hole's mouth as air (inv 16's exception); b2: each swept stop offers its
 │   │                     section's two junction points on the stop plane as `'corner'`s (Q25, from `sweptStops`); a BUILT dovetail offers its
-│   │                     outside-plane corners as `'corner'`s (dovetailCorners, deduped against the lattice; the sockets are air to stockProbe; a
-│   │                     half-blind pin's corners on its LAP PLANE, nothing on its unbroken outside face)
+│   │                     drawn socket corners as `'corner'`s (dovetailCorners, fu 870: floor and inside-face corners too; deduped against the
+│   │                     lattice; the sockets are air to stockProbe; a half-blind pin's wide corners on its LAP PLANE, nothing on its unbroken
+│   │                     outside face)
 │   │                     BUTT BISCUITS: a face slot's mouth corners and centre (`face-center`), a faulted one's clipped mouth ends, never floor or arc points;
 │   │                     preLeanSnapPoints' early return also requires !hasBiscuitSlots (BB-R10)
 │   ├── lineModel.ts      construction lines, round 2 (schema 32) — the LEAF both `document.ts` (`validateGuides`) and `snapPoints.ts` import: Vec3, `NewLine` (`{ at; axis }` | `{ at; to }`),

@@ -117,9 +117,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     line on its round side (its two view curves meet only at smooth outline vertices, inv 48). Its shoulder ring's centre is a snap
     point though it sits in the tenon's WOOD (not put to `touchesStock`): the hole-centre exception, for the centre of a drawn ring.
     A DOVETAIL (inv 62) draws its sockets' straight outlines (every vertex sharp, so each is a real edge, no facet line); its snap
-    points are only its corners at the OUTSIDE plane (`dovetailCorners`: a tail's end corners, a pin's narrow corners; a half-blind
-    pin's on the LAP plane, and a lipped pin's at its shoulder and baseline plus its rabbets' drawn corners, inv 62), each on
-    wood; the sockets are air to `stockProbe`, so no lattice point is offered in one. No exception to "on a drawn feature".
+    points are every corner of every socket outline it draws (`dovetailCorners`, read off the view curves' own outlines,
+    `socketOutlines`; dovetails spec, Amended 2026-11-29, DC-1, fu 870): a tails part's end-face and FLOOR corners on both
+    thickness faces, a pins part's wide corners on the outside face (a half-blind pin's on the LAP plane) and narrow corners on
+    the INSIDE face at both run stations (a lipped pin's at its shoulder and baseline, plus its rabbets' drawn corners, inv 62),
+    each on wood (never a half pin's cut-away J-face corner, never a rabbet's air corner); the sockets are air to `stockProbe`, so no lattice point is offered in one. No exception to "on a drawn feature".
     A RECTANGULAR TENON (inv 67) draws its bodies' edges (`edgesOf` routes a part with a built one to the bodies path); its snap
     points are its section's four corners at the shoulder and four at the tip plus the shoulder face's four outer corners
     (`rectTenonCorners`, all body vertices; ruling: they lie on drawn edges, where a woodworker measures a shoulder from), and its
@@ -2168,6 +2170,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **On paper (joint callouts spec, 2026-10-31):** every edge of a recognised set's zone (`fingerSetZone`) that no angle cut or band
       tags, and that lies on no OTHER stock-removing cut's region (the set's own notches are its `cutIds`), carries `<part>:box:<dim>-<end>`, and the set is keyed (`Box joint, <N> fingers <w> wide`, the odd finger only when
       `oddEnd !== null` — a recognised set's numbers are printed, never compared). A part with no stored cuts skips the recogniser.
+    - **The corner pairing (uneven-corners spec, Amended 2026-11-29, PR-1–PR-5, fu 869):** `fingerCorners(boards)` (`boxJoints.ts`) is the ONE
+      box-joint corner pairing, over world parts: leaning parts never pair (inv 57); pass 1 (`fingerSetAt`) on both parts first, else the
+      ONE choice with exactly one part peeled (`peeledSetAt`, only where pass 1 read no `span`) that confirms; two such choices, or none,
+      pair nothing, and an end confirming at more than one corner pairs nothing there. The partner chooses between a part's own two readings
+      and never supplies a number. `fingerCornerKeys.ts` is its ONE reader for the sheet: `planFingerSets` (the printed set of a STORED
+      part's end only when EVERY world copy pairs there to the same reading, compared frame-free, and the answer re-read on the ASKING
+      board in its own frame, never transported across frames, inv 44; R8) and `printedFingerSets` (the cut list's and diagrams' set; a
+      cut-list row mixing paired and unpaired boards keeps today's line, decision 1 (a), and row agreement is id-free, inv 40).
+    - **On paper, one tag per corner (joint callouts spec, Amended 2026-11-29, JC-1–JC-5, fu 638):** a box feature from a PAIRED end carries
+      `fingerCorners`' corner key, and `planKeys` keys the two features of one corner as ONE instance only when the key line AND the corner
+      key both match, by the corner, never by distance (two different corners with the same letter never merge); the key's `(N×)` counts
+      corners, so a four-corner drawer reads `(4×)`. An unpaired end keys alone; dovetail corners keep two tags.
     - **The recogniser reads SHAPE, never stored fields** (`fingerSets(board)`, `fingerSetAt`): per length/width end, the
       stock-removing cuts open at that end and spanning the thickness, all the same depth, sorted along `P` with no overlap or gap,
       `N ≥ 5` alternating segments, every one the same width `w` (1e-9) except at most ONE END segment, any width in `(0, 1.25w)`
@@ -2263,7 +2277,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
         rule — every interior segment exactly `w`, at most one end segment differing, in `(0, 1.25w)` — which includes the odd segment
         at Hi's flush board edge with the other margin exactly `w`: the Amended (build) block's UC-SD5.) That reading puts nothing in the
         wrong place: the claim, `removeAt`, `cornerJointed` and every keep site read the same set, and a re-plan re-derives the layout
-        from the geometry, never from a reading; only Hi's printed count and the plain-wood words differ. Proved over a family of
+        from the geometry, never from a reading, and no PRINTING reader shows that reading on a paired corner: the Plans key, the drawing's tag zone, the cut list's
+        setup line and the part diagrams print `fingerCorners`' set, the partner choosing between the part's own pass-1 and peeled readings
+        (fu 869); every presence-only reader keeps `fingerSets`. Proved over a family of
         128 cases from the inputs (`boxJoints.uneven.test.ts`, the test-only oracle `boxJointsUnevenFixtures.ts`; 56 read by pass 1, 72 by
         pass 2), and through the planner over turns, a J mirror and every selection order (`boxJoints.test.ts`); mutated (no pass 2,
         peeling one end, accepting a wood end, Hi fingered at its flush edge).
@@ -2411,11 +2427,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       across H, N, s, metric and imperial `p`, turned parts, swapped roles and both run dimensions, mutated; half-blind across laps
       too, with the lap slab the pin part's alone, `expectLapSlab`; the planner's tests through
       the test-only `dovetailFixtures.ts` `expectPartition`).
-    - **Snap points** (inv 16): a built dovetail offers its corners at the OUTSIDE plane only (`dovetailCorners`): a tail's end
-      corners on the end face at both thickness faces, a pin's narrow corners on its `outside` face at the end and at the baseline —
-      on wood by construction; the sockets are air to `stockProbe`, so nothing is offered in one. **A half-blind pin's corners sit on
-      the LAP PLANE** (at the end face and at the baseline), never on the outside face, which is unbroken lap wood (its own outline
-      corners stay offered: they are real wood; Task 1 ruling).
+    - **Snap points** (inv 16; dovetails spec, Amended 2026-11-29, DC-1–DC-2, fu 870, superseding "at the OUTSIDE plane only"):
+      a built dovetail offers every corner of every socket outline it draws (`dovetailCorners`, over the ONE `socketOutlines` that
+      `dovetailViewCurves` also draws from, so the two cannot drift): a tails part's end-face corners (`bounds[1..2N]`; a half
+      pin's outer corner only where it is not on the part's J face — air there; an uneven Hi part's plain margin keeps it) and
+      FLOOR corners (`a1`, `c1`, the tails' shoulders), at both thickness faces; a pins part's wide corners on its `outside` face
+      and narrow corners (`a + w`, `c − w`) on its INSIDE face, at the end and at the baseline — on wood by construction; the
+      sockets are air to `stockProbe`, so nothing is offered in one. **A half-blind pin's wide corners sit on the LAP PLANE** (at
+      the end face and at the baseline), never on the outside face, which is unbroken lap wood (its own outline corners stay
+      offered: they are real wood; Task 1 ruling).
     - **Load** (v26, `docs/versioning.md`): `validateDovetails` DROPS a malformed entry, never the part (not an object, `dim` not
       length | width, `end` not min | max, `role` not tails | pins, `count` not an integer from 1 to `DOVETAIL_COUNT_MAX` (100), a non-finite or non-positive
       `slope`, `pin` or `depth`, a pins entry without `outside` min | max, a second one for a `(dim, end)`: the first in RAW order

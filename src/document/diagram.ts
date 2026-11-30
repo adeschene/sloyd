@@ -14,7 +14,7 @@ import { curveOutline, spanOf, squareSpan, twiceArea, uvDims } from './curves';
 import { builtTenons, endCutOf, shoulderAt } from './roundTenons';
 import { curveLineEntries } from './curveText';
 import { DRAWING_CURVE_TOLERANCE, DRAWING_CURVE_SEGMENTS_MAX } from './curveDrawing';
-import { fingerSets } from './boxJoints';
+import { fingerSets, type FingerSet } from './boxJoints';
 import { fingerSetLine } from './boxJointText';
 import { geometryBoard } from './profiles';
 import { builtSwept, sweptInnerLine } from './sweep';
@@ -392,7 +392,7 @@ function compoundWedges(board: Board, c: AngleCut, h: { n: readonly number[]; d:
  * this module does not recompute what counts as a crossing (see
  * `depthField.ts`'s own doc comment for that rule).
  */
-export function buildDiagrams(board: Board, units: Units, bandTypes: readonly BandType[] = []): DiagramView[] {
+export function buildDiagrams(board: Board, units: Units, bandTypes: readonly BandType[] = [], printed: FingerSet[] | null = null): DiagramView[] {
   const stored = board;
   board = geometryBoard(board);
   const u = units;
@@ -439,7 +439,8 @@ export function buildDiagrams(board: Board, units: Units, bandTypes: readonly Ba
   // is never a `view.cuts` entry, so it has no leaders and no labels; the set is one note, the cut list's own line.
   const fingers = fingerSets(stored);
   const fingerCut = new Set(fingers.flatMap((s) => s.cutIds));
-  for (const set of fingers) (ensure(set.dim, set.end).fingerNotes ??= []).push({ key: set.cutIds[0]!, text: fingerSetLine(set, u) });
+  // The note is the cut list's own line, so it reads the same printed sets (`printed`, null = today's).
+  for (const set of printed ?? fingers) (ensure(set.dim, set.end).fingerNotes ??= []).push({ key: set.cutIds[0]!, text: fingerSetLine(set, u) });
   for (const cut of board.cuts) {
     // A cut a board edit has left removing nothing is not drawn: there is no
     // stock for it to remove, and the 3D view already shows none (fu 178).

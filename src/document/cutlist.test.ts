@@ -1156,12 +1156,10 @@ describe('box joints on the sheet: a finger set with a span (uneven corners)', (
     expect(boxLines(doc, 'Side left')[0]).toBe('Box joint — 7 fingers 20 mm wide, 18 mm deep, at the length min end; this part has a finger at the width max edge.');
   });
 
-  it('a Front only 1/2" taller reads whole (pass 1, no span): its line is today\'s, with no "plain wood"', () => {
+  it('a Front 1/2" taller above now prints the corner\'s reading: 7 fingers over the width from 0" to 5-1/4" (fu 869, PR-3)', () => {
     const doc = unevenBoxDrawer({ below: 0, above: 0.5 });
-    const lines = boxLines(doc, 'Front');
-    expect(lines).toHaveLength(2);
-    for (const l of lines) expect(l).not.toContain('plain wood');
-    expect(lines[0]).toMatch(/at the length min end; this part has a (finger|notch) at the width (min|max) edge\.$/);
+    const own = (end: string) => `Box joint — 7 fingers 3/4" wide, 1/2" deep, at the length ${end} end, over the width from 0" to 5-1/4" (plain wood beyond); this part has a notch at the width max edge of the span.`;
+    expect(boxLines(doc, 'Front')).toEqual([own('min'), own('max')]);
   });
 });
 

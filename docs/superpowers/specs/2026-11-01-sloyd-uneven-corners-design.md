@@ -508,7 +508,10 @@ says. Nothing else in this spec changes.
 - **PR-2 The ONE box-joint corner pairing, `fingerCorners(flat)` (`boxJoints.ts`; joins the ONE-homes table at build).** Over a
   `FlatDocument`'s world parts, two part ends pair at one corner when BOTH hold:
   (a) **the planner's corner test** — `cornerPlan.ts`' `candidate`/`reach`, factored out and shared, never re-derived: perpendicular
-  thickness axes, each end inside the other's thickness slab to `TOUCH`, the J spans overlapping; and
+  thickness axes, each end inside the other's thickness slab to `TOUCH`, the J spans overlapping; **each end FLUSH with the other
+  part's OUTSIDE face to `TOUCH`** (`CornerEnd.far`; added at build by the user's ruling 2026-11-29, fu 891: without it, two
+  drawers set flush side by side or back to back put a part's end on the NEIGHBOUR's near face, a second partner, so both corners
+  at that end paired nothing; `planCorners` keeps the slab-only test, a narrowing of the pairing only); and
   (b) **a choice of readings CONFIRMS** — each part's set at the end (a) names, as its pass-1 reading or its peeled reading: the same
   count, width and odd finger (1e-9); each set's depth equal to the OTHER part's thickness (1e-9); the two sets' world J spans the same
   (1e-9); and opposite phase, segment for segment (a finger on one where the other has a notch), each part's segments read from its
