@@ -11190,6 +11190,7 @@ mortise faulted `off-flat` by a solid edging drew 16 unmatched edges on `6cf0cdf
 Gates: `npm run build` exit 0; `npm test` 504 files, 16403 passed, 2 todo. Owed: by eye on the dev server, with G-c.
 **Status:** G-b, G-c and G-d FIXED 2026-11-30 on master, not deployed; by eye owed (G-c, G-d). Open: G-b′, G-c′ and the two minors,
 all record-only.
+**Status:** browser check 3/3 PASS (`docs/browser-verification-fu-878-g.md`); the close look at the two meshes owed to the user.
 
 **879. Support: held without me (code review 2026-11-22, R8a: N1's mutual lap and misattribution fixed by decision D6; D6's sliver hypothesis rejected, so N1's sliver rest stays open; N1-d found).** Built
 2026-11-23 on branch `support-r8`, no schema change. N1 reproduced on HEAD (the archived `numbers/check.test.ts`). **Built (inv 39,
