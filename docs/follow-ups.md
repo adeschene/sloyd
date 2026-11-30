@@ -11636,3 +11636,5 @@ recorded as Claude's calls (rulings in `.superpowers/sdd/2026-11-29-sloyd-plans-
   flushness on the original candidate set.
 **Status:** the planner half BUILT 2026-11-30 on `master`, NOT deployed (no schema change; nothing on screen changes but two refusals
 that become plans; browser check: plan two touching drawers in the dev server); (a)–(g) record-only.
+**Status:** the planner half BUILT 2026-11-30 on `master` (`396f812b`), NOT deployed; browser check 5/5 PASS 2026-11-30
+(`docs/browser-verification-planner-touching.md`: box joints, re-plan, dovetails, re-plan, reload); deploy awaits the user; (a)–(g) record-only.
