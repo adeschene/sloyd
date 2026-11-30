@@ -23,7 +23,21 @@ export type OverlapKind = ClearKind | 'hole' | 'cut' | 'mortise';
 const OVERLAP_WORDS: Record<OverlapKind, string> = { ...CLEAR_WORDS, hole: 'a hole', cut: 'a cut', mortise: 'a mortise' };
 /** The same words opening a sentence (the kept-overlap notes): `An angle cut`, `A curve`, `An edge profile`, `Edge banding`,
  *  `A hole`, `A cut`, `A mortise`. */
-export const clearWordCapital = (f: OverlapKind) => OVERLAP_WORDS[f].charAt(0).toUpperCase() + OVERLAP_WORDS[f].slice(1);
+const clearWordCapital = (f: OverlapKind) => OVERLAP_WORDS[f].charAt(0).toUpperCase() + OVERLAP_WORDS[f].slice(1);
+/** A kept-overlap note's subject and verb for `n` features of one kind at one end (copy review 2026-11-30, fu 659 (a): one
+ *  count line, never `n` identical lines): `A curve reaches`, `Two curves reach`, `Edge banding on two edges reaches`,
+ *  `Two hole rows reach` (a hole note names a ROW). Counts to ten in words, then digits. */
+const OVERLAP_PLURALS: Record<OverlapKind, string> = {
+  'angle cut': 'angle cuts', curve: 'curves', 'edge profile': 'edge profiles', 'edge banding': 'edges', hole: 'hole rows', cut: 'cuts',
+  mortise: 'mortises',
+};
+const COUNT_WORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+export function overlapSubject(f: OverlapKind, n: number): string {
+  if (n <= 1) return `${clearWordCapital(f)} reaches`;
+  const count = COUNT_WORDS[n] ?? String(n);
+  if (f === 'edge banding') return `Edge banding on ${count} ${OVERLAP_PLURALS[f]} reaches`;
+  return `${count.charAt(0).toUpperCase()}${count.slice(1)} ${OVERLAP_PLURALS[f]} reach`;
+}
 
 /** No selected pair is a corner. */
 export const NO_CORNER = "These parts don't meet at a corner.";

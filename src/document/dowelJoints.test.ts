@@ -184,8 +184,8 @@ describe('a joint holds only a part its partner holds WITHOUT it (inv 39 (d), N1
     const doc = hungPost(true);
     expect(dowelJoints(doc).map((j) => [j.a, j.b])).toEqual([[2, 3]]);
     expect(who(doc)).toEqual(['Post A', 'Rail']);
-    expect(hangs(doc)[0]!.message).toContain(' Rail, joined to it, is not held without it. Rest');
-    expect(hangs(doc)[1]!.message).toContain(' Post A, joined to it, is not held without it. Rest');
+    expect(hangs(doc)[0]!.message).toContain(' Rail, joined to it, is not held without Post A. Rest');
+    expect(hangs(doc)[1]!.message).toContain(' Post A, joined to it, is not held without Rail. Rest');
   });
 
   it('a block dowelled up into a cleat screwed under a table top is held (the cleat is held by the top without the block)', () => {

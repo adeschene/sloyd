@@ -216,7 +216,7 @@ function CutRow({ board, cut, units, solids }: { board: Board; cut: Cut; units: 
           keeps it too (code review R4 (C)), so the note says it stays. */}
       {cutRemovesNothing(board, cut) && (
         <p className="field-note" role="status">
-          This cut no longer fits the board and removes nothing. It comes back if the board grows
+          This cut no longer fits the part and removes nothing. It comes back if the part grows
           back to fit it.
         </p>
       )}

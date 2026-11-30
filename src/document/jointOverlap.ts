@@ -62,20 +62,25 @@ export function mortiseZoneHit(b: Board, ms: readonly Mortise[]): 'box' | 'dovet
   return hit === undefined ? null : hit.box ? 'box' : 'dovetail';
 }
 
-/** One kind's lines: each zone of `zones` judged alone (`notClear`, then its hole rows and cuts), deduped on kind | id | dim | end. */
-function lines(b: Board, zones: readonly NotedZone[], bandTypes: readonly BandType[], say: (f: OverlapKind, dim: Dimension, end: CutFrom) => string): string[] {
+/** One kind's lines: each zone of `zones` judged alone (`notClear`, then its hole rows and cuts), deduped on kind | id | dim | end,
+ *  then ONE line per kind | dim | end carrying how many distinct features it holds (copy review 2026-11-30, fu 659 (a): two
+ *  curves at one end read `Two curves reach …`, never two identical lines), in first-seen order. */
+function lines(b: Board, zones: readonly NotedZone[], bandTypes: readonly BandType[], say: (f: OverlapKind, dim: Dimension, end: CutFrom, n: number) => string): string[] {
   const seen = new Set<string>();
-  const out: string[] = [];
+  const groups = new Map<string, { kind: OverlapKind; dim: Dimension; end: CutFrom; n: number }>();
   for (const n of zones) {
     const { z } = n;
     for (const f of [...notClear(b, [z], bandTypes), ...holesAndCuts(b, n)]) {
       const key = `${f.kind}|${f.id}|${z.dim}|${z.end}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push(say(f.kind, z.dim, z.end));
+      const at = `${f.kind}|${z.dim}|${z.end}`;
+      const g = groups.get(at);
+      if (g) g.n += 1;
+      else groups.set(at, { kind: f.kind, dim: z.dim, end: z.end, n: 1 });
     }
   }
-  return out;
+  return [...groups.values()].map((g) => say(g.kind, g.dim, g.end, g.n));
 }
 
 /** `b`'s dovetail notes (part-local), for its Dovetails section; empty when clear. Only the dovetail zones are judged

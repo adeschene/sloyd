@@ -913,11 +913,11 @@ describe('hangs — the sentence says why a part under it or lapped to it does n
   const said = (d: FlatDocument) => hangs(d).map((x) => x.message);
   it('a part resting on a strip held only through it names the strip', () => {
     expect(said(docOf(post(), span('Shelf', [2, 20, 0], [22, 20.75, 2]), span('Strip', [10, 19.25, 0], [12, 20, 2])))[0])
-      .toBe('Shelf is not held: Strip, under it, reaches the floor only through it, and its X sides are covered 100% and 0% (by Post); each needs 50%. Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.');
+      .toBe('Shelf is not held: Strip, under it, reaches the floor only through Shelf, and its X sides are covered 100% and 0% (by Post); each needs 50%. Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.');
   });
   it('a mutual lap names the part on its broad face', () => {
     expect(said(docOf(post(), span('A', [2, 20, 0], [22, 26, 0.75]), span('B', [2, 20, 0.75], [22, 26, 1.5])))[0])
-      .toBe('A is not held: nothing is under it, and its X sides are covered 100% and 0% (by Post); each needs 50%. B, on its broad face, is not held without it. Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.');
+      .toBe('A is not held: nothing is under it, and its X sides are covered 100% and 0% (by Post); each needs 50%. B, on its broad face, is not held without A. Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.');
   });
 });
 
@@ -925,7 +925,7 @@ describe('hangs — the sentence agrees in number (D6)', () => {
   it('two strips under a shelf that hangs from the post only through them', () => {
     const v = hangs(docOf(span('Post', [0, 0, 0], [2, 30, 2]), span('Shelf', [2, 20, 0], [22, 20.75, 2]),
       span('S1', [6, 19.25, 0], [8, 20, 2]), span('S2', [14, 19.25, 0], [16, 20, 2])));
-    expect(v[0]!.message.startsWith('Shelf is not held: S1, S2, under it, reach the floor only through it, and')).toBe(true);
+    expect(v[0]!.message.startsWith('Shelf is not held: S1, S2, under it, reach the floor only through Shelf, and')).toBe(true);
   });
 });
 

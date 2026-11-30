@@ -408,12 +408,12 @@ function hangsMessage(i: number, boxes: Box[], contacts: Contact[][], groundedWi
   const ext = [0, 1, 2].map((k) => b.max[k] - b.min[k]);
   const thin = Math.min(...ext);
   const lapped = [...new Set(cs.filter((c) => !c.rest && c.axis !== 1 && ext[c.axis] - thin <= 1e-9).map((c) => c.other))];
-  const below = under.length ? `${names(under)}, under it, ${new Set(under).size > 1 ? 'reach' : 'reaches'} the floor only through it` : 'nothing is under it';
-  const lap = lapped.length ? ` ${names(lapped)}, on its broad face, ${lapped.length > 1 ? 'are' : 'is'} not held without it.` : '';
+  const below = under.length ? `${names(under)}, under it, ${new Set(under).size > 1 ? 'reach' : 'reaches'} the floor only through ${b.name}` : 'nothing is under it';
+  const lap = lapped.length ? ` ${names(lapped)}, on its broad face, ${lapped.length > 1 ? 'are' : 'is'} not held without ${b.name}.` : '';
   // N1-d: a part can now fail with a joint partner that reaches the floor without it; name it, unless the lap already does.
   // A part that failed before had no such partner (it was held by it), so its sentence is as before.
   const joined = partners ? [...new Set(partners[i]!.filter((o) => groundedWithout(i).has(o) && !lapped.includes(o)))] : [];
-  const join = joined.length ? ` ${names(joined)}, joined to it, ${joined.length > 1 ? 'are' : 'is'} not held without it.` : '';
+  const join = joined.length ? ` ${names(joined)}, joined to it, ${joined.length > 1 ? 'are' : 'is'} not held without ${b.name}.` : '';
   return `${b.name} is not held: ${below}, and its ${AXES[best.axis]} sides are covered ${pct(best.lo)}% and ${pct(best.hi)}%${by}; each needs ${pct(HELD_COVERAGE)}%.${lap}${join} Rest it on a part below, fit it between two parts that cover its sides, or fasten its broad face to another part.`;
 }
 

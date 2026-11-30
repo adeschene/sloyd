@@ -31,6 +31,9 @@ describe('lipped corners share their outside face (R11 F3)', () => {
       expect(dovetailPlan(zFront(), ['f', 'l', 'r'], { slope: 8, count: null, swap: false, joint: 'lipped', lipEdges })).toBe(dovetailLipsFacing('Front'));
     }
   });
+  it('the sentence (copy review 2026-11-30, fu 882)', () => {
+    expect(dovetailLipsFacing('Front')).toBe("Front's lipped corners must both lap the same face of it; here one corner laps its front face and the other its back.");
+  });
   it('control: the Z-shaped front plans half-blind (no lips) and through', () => {
     for (const joint of ['half-blind', 'through'] as const) expect(typeof dovetailPlan(zFront(), ['f', 'l', 'r'], { slope: 8, count: null, swap: false, joint })).toBe('object');
   });

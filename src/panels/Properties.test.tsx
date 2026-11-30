@@ -486,18 +486,18 @@ describe('cuts', () => {
     await userEvent.click(screen.getByRole('button', { name: /add cut/i }));
     // The default cut sits 6" along a 24" board; at 5" it lies past the end.
     act(() => { useStore.getState().updateBoard(id, { length: 5 }); });
-    expect(screen.getByText(/no longer fits the board and removes nothing/i)).toBeInTheDocument();
+    expect(screen.getByText(/no longer fits the part and removes nothing/i)).toBeInTheDocument();
     // Kept, not dropped: its fields are still there to edit.
     expect(worldParts(useStore.getState().doc).find((b) => b.id === id)!.cuts).toHaveLength(1);
     expect(screen.getByLabelText(/from the end/i)).toBeInTheDocument();
     act(() => { useStore.getState().updateBoard(id, { length: 24 }); });
-    expect(screen.queryByText(/no longer fits the board/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no longer fits the part/i)).not.toBeInTheDocument();
   });
 
   it('shows no note on an ordinary cut', async () => {
     renderWithBoard();
     await userEvent.click(screen.getByRole('button', { name: /add cut/i }));
-    expect(screen.queryByText(/no longer fits the board/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no longer fits the part/i)).not.toBeInTheDocument();
   });
 
   it('adds a cut and shows its controls', async () => {
@@ -942,7 +942,7 @@ describe('cuts', () => {
       // is true and only the removes-nothing guard hides the note (mutation 2 of the task; a cut
       // moved out of the board runs the same way as it is stored, and does NOT exercise the guard).
       act(() => { useStore.getState().updateCut(id, housingId, { depth: 0 }); });
-      expect(screen.getByText(/no longer fits the board/)).toBeInTheDocument();
+      expect(screen.getByText(/no longer fits the part/)).toBeInTheDocument();
       expect(screen.queryByText(/The cut list reads this cut/)).not.toBeInTheDocument();
     });
   });

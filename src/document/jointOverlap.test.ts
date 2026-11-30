@@ -97,6 +97,22 @@ describe('the words: each kind, capitalised', () => {
   });
 });
 
+describe('one count line per kind per end (copy review 2026-11-30, fu 659 (a)): never two identical lines', () => {
+  it('two arches brought into the dovetails by one resize: `Two curves reach …`, one line', () => {
+    setup([{ ...archSide(), curves: [ARCH, { ...ARCH, id: `${ARCH.id}-2` }] }]);
+    expect(jointOverlapNotes(part('l'), [])).toEqual(NONE);
+    s().updateBoard('l', { length: 27.5 });
+    expect(part('l').curves).toHaveLength(2);
+    expect(jointOverlapNotes(part('l'), [])).toEqual({ dovetails: ['Two curves reach the dovetails at the length max end.'], box: [] });
+  });
+  it('edge banding on both long edges at a jointed end: `Edge banding on two edges reaches …`, one line', () => {
+    const b: Board = { ...archSide(), curves: [], bands: [
+      { side: { across: 'width', from: 'max' }, type: SOLID.id }, { side: { across: 'width', from: 'min' }, type: SOLID.id },
+    ] };
+    expect(jointOverlapNotes(b, [SOLID]).dovetails).toEqual(['Edge banding on two edges reaches the dovetails at the length max end.']);
+  });
+});
+
 describe('judged zone by zone: a feature reaching two jointed ends gets a line at each', () => {
   it('a crossed swept run (no path: it counts as meeting every zone) on a top with tails at both ends', () => {
     const top = withDovetails(topCorners(2, twoSide('p1', { across: 'length', from: 'max' }, 0.5, { across: 'width', from: 'min' }, 35.5)), [tails('d0', 'min'), tails('d1', 'max')]);

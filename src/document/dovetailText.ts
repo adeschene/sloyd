@@ -3,7 +3,7 @@ import type { Board, CutFrom, Dimension, Dovetail } from './types';
 import { DOVETAIL_COUNT_MAX, carriesJLips, dovetailJLips, dovetailSpan, dovetailTailWidth, jointLineOf } from './dovetailModel';
 import { formatLength, type Units } from '../units/length';
 import type { ClearKind } from './jointClear';
-import { CLEAR_WORDS, clearWordCapital, type OverlapKind } from './cornerText';
+import { CLEAR_WORDS, overlapSubject, type OverlapKind } from './cornerText';
 
 /**
  * The through dovetails' copy (dovetails spec §3, §4, §6, §7; plan Global Constraints, verbatim): the ONE home of every
@@ -69,9 +69,9 @@ export const dovetailTooThin = (part: string, lap: number, units: Units) => `${p
 export const dovetailLipsDisagree = (part: string) =>
   `${part}'s lipped corners must have the same lip, lap and lip edges; select both of its corners and run them together.`;
 /** A part whose lipped corners would lap OPPOSITE faces of it (code review R11, F3; the user's ruling 2026-11-24): a Z-shaped
- *  front, one part behind it and one in front. Refused before any change, naming the part (copy review owed). */
+ *  front, one part behind it and one in front. Refused before any change, naming the part (copy review 2026-11-30, fu 882). */
 export const dovetailLipsFacing = (part: string) =>
-  `${part}'s lipped corners must both lap the same face of it; here one joins its front face and one its back.`;
+  `${part}'s lipped corners must both lap the same face of it; here one corner laps its front face and the other its back.`;
 /** Swap on a lipped corner (lipped fronts spec §4; copy review 2026-11-01): the part with the stored lip would take the
  *  tails. */
 export const dovetailSwapLip = (part: string) =>
@@ -168,9 +168,9 @@ export const dovetailRemoveFirst = (part: string) => `${part} has dovetails — 
 /** A cut, hole, angle cut, curve, edge profile or band reaching a dovetailed end. */
 export const dovetailMoveClear = (part: string) => `${part} has dovetails at that end — keep other features clear of the joint.`;
 /** A feature a LATER edit (a resize, a stretch) brought into a dovetailed end's zone: KEPT, and noted in the part's Dovetails
- *  section (joints on featured parts spec §4.2; `jointOverlap.ts`; copy draft, copy review owed). A J strip's is its lipped
+ *  section (joints on featured parts spec §4.2; `jointOverlap.ts`; copy review 2026-11-30, fu 659: `n` of one kind is one count line). A J strip's is its lipped
  *  entry's `dim` and `end`. */
-export const dovetailOverlapNote = (f: OverlapKind, dim: Dimension, end: CutFrom) => `${clearWordCapital(f)} reaches the dovetails at the ${dim} ${end} end.`;
+export const dovetailOverlapNote = (f: OverlapKind, dim: Dimension, end: CutFrom, n = 1) => `${overlapSubject(f, n)} the dovetails at the ${dim} ${end} end.`;
 /** Add joinery's skip (or refusal) reason for a site that would resize, trim or move a dovetailed part (spec §7). */
 export const dovetailedLeftAlone = (part: string) => `${part} has dovetails, so joinery leaves its size and place alone`;
 /** Refine's refusal when a kept assembly with dovetails (and no box joints) has a part linked outside it (spec §7; the

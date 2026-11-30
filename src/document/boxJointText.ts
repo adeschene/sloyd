@@ -4,7 +4,7 @@ import { positionAxisOf } from './geometry';
 import { fingerAtMaxOf } from './fingerParity';
 import type { CutFrom, Dimension } from './types';
 import type { ClearKind } from './jointClear';
-import { CLEAR_WORDS, clearWordCapital, type OverlapKind } from './cornerText';
+import { CLEAR_WORDS, overlapSubject, type OverlapKind } from './cornerText';
 
 /**
  * The box joints' copy (box-joints spec §3, §4, §5.2, §6; plan Global Constraints, verbatim): the ONE home of every
@@ -50,8 +50,8 @@ export const boxMoveClear = (part: string) => `${part} has box joints at that en
 /** A lean or round tenon on a box-jointed part (the store; copy review owed). */
 export const boxRemoveFirst = (part: string) => `${part} has box joints — remove them first.`;
 /** A feature a LATER edit (a resize, a stretch) brought into a fingered end's zone: KEPT, and noted in the part's Cuts section
- *  (joints on featured parts spec §4.2, §6; `jointOverlap.ts`; copy draft, copy review owed). */
-export const boxOverlapNote = (f: OverlapKind, dim: Dimension, end: CutFrom) => `${clearWordCapital(f)} reaches the box joints at the ${dim} ${end} end.`;
+ *  (joints on featured parts spec §4.2, §6; `jointOverlap.ts`; copy review 2026-11-30, fu 659: `n` of one kind is one count line). */
+export const boxOverlapNote = (f: OverlapKind, dim: Dimension, end: CutFrom, n = 1) => `${overlapSubject(f, n)} the box joints at the ${dim} ${end} end.`;
 /** An angle cut, curve, edge profile or band not clear of a fingered end's corner region (joints on featured parts spec
  *  §4.1; `jointClear.ts` `notClear`; copy draft, copy review owed). */
 export const boxFeatureInTheWay = (part: string, f: ClearKind) => `${part} has ${CLEAR_WORDS[f]} where the fingers go — move or remove it first.`;
