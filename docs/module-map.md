@@ -230,12 +230,20 @@ src/
 │   │                     BUTT BISCUITS (inv 70): the kind's endRefusal (faceSlotEndRefusal('box joints')); boxJointPlan confirms every face slot on the TRIAL
 │   │                     parts right after planCorners (biscuitSlotFaults' faceSlotJointRefusal, an ADDED fault refuses before edit(), BB-R24);
 │   │                     dovetails.faceBiscuits.test.ts covers both planners
+│   │                     PLANS ROUND (inv 61, fu 869, 891): peeledSetAt (a part's second reading, PR-1) and fingerCorners (THE corner pairing over
+│   │                     world parts, PR-2: FingerCorner / FingerCorner.key; leaning parts never pair; each end flush with the partner's FAR face,
+│   │                     the private flushWithFar over cornerPlan.ts' CornerEnd.at/far); boxJoints.corners.test.ts (the pairing, touching drawers)
 │   ├── boxJointsUnevenFixtures.ts TEST-ONLY (never import it from a module): the uneven-corners box-joint oracle (plannedWidths,
 │   │                     plannedNotches, branchOf, rebuilt; built from the inputs), shared by boxJoints.uneven.test.ts and boxJoints.test.ts
 │   ├── fingerCornerKeys.ts The Plans sheet's and cut list's PRINTED box-joint set (uneven corners PR-4, fu 869; inv 61): planFingerSets (the lookup
 │   │                     FingerSetOf: a stored part's paired end prints `fingerCorners`' set only when every world copy pairs there to the same
 │   │                     reading, frame-free; answered on the ASKING board, R8) and printedFingerSets (the cut list's and diagrams'; null where
 │   │                     the end prints its own reading); a reader of the pairing, never a second one; fingerCornerKeys.test.ts
+│   │                     Its readers: cutlist.ts setupLines and diagram.ts buildDiagrams (`printed`, a mixed row keeps today's line;
+│   │                     cutlist.boxJoints.test.ts), drawing.ts' tag zones (`fingerSetOf`), featureKeys.ts (a paired end's `corner` key, JC-1),
+│   │                     panels/planKeys.ts (`instancesOf`: one tag per corner, `(N×)` counts corners, by the corner never by distance, R12;
+│   │                     the far corners' view, R11), panels/PlanFigure.tsx and PlansSheet.tsx (planFingerSets per piece and per definition;
+│   │                     the trio drawn once, PlansSheetSingleDraw.test.tsx). Dovetail socket snaps (fu 870): dovetails.snaps.test.ts
 │   ├── fingerParity.ts   Box joints' even-N parity (fingerAtMaxOf), a leaf importing nothing, read by boxJoints.ts and boxJointText.ts
 │   ├── boxJointText.ts   THE box joints words (→ units: it produces strings), verbatim: the refusals (boxCutInTheWay … boxLinkSplit; uneven corners: boxOddCount, boxOddCountAny), the
 │   │                     success lines (boxJointedLines, boxLengthLine; uneven corners: boxSwapKept, boxPlainLine), fingerSetLine (the cut list's and the diagram's; a set with a `span` reads over it, "(plain wood beyond)", its edges "of the span"), the joinery
@@ -245,7 +253,7 @@ src/
 │   │                     joints on featured parts: boxFeatureInTheWay (CLEAR_WORDS from cornerText.ts), BoxFeature narrowed to lean, round
 │   │                     tenon, dovetails; the store's boxMoveClear and boxRemoveFirst; the kept-overlap note boxOverlapNote
 │   ├── cornerPlan.ts     THE corner planner (dovetails chunk 2, factored out of boxJoints.ts unchanged; invs 61, 62), pure, a TYPE-only `Units`
-│   │                     (no → units edge: every sentence comes through the kind's CornerCopy): CornerEnd / Corner / EndOp, EndFlips
+│   │                     (no → units edge: every sentence comes through the kind's CornerCopy): CornerEnd (`at`: where the end is judged on `k`, a stored lip backed off; `far`: the other part's outside face; fu 891) / Corner / EndOp, EndFlips
 │   │                     (`dim`, `j`, `thickness`; flipsOf — `thickness` unreachable, no posture's mirrorDim is the thickness), CornerCopy,
 │   │                     JointKind (featureOf, jointedDims — the dims of the kind's STORED joints, step 3's stored three-way refusal, fu 509 —,
 │   │                     removeAt, planCorner, addAt, signature, and the optional hooks, none implemented by box joints:

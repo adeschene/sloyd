@@ -2171,7 +2171,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       tags, and that lies on no OTHER stock-removing cut's region (the set's own notches are its `cutIds`), carries `<part>:box:<dim>-<end>`, and the set is keyed (`Box joint, <N> fingers <w> wide`, the odd finger only when
       `oddEnd !== null` — a recognised set's numbers are printed, never compared). A part with no stored cuts skips the recogniser.
     - **The corner pairing (uneven-corners spec, Amended 2026-11-29, PR-1–PR-5, fu 869):** `fingerCorners(boards)` (`boxJoints.ts`) is the ONE
-      box-joint corner pairing, over world parts: leaning parts never pair (inv 57); pass 1 (`fingerSetAt`) on both parts first, else the
+      box-joint corner pairing, over world parts: leaning parts never pair (inv 57); each end must sit FLUSH (to `TOUCH`) with the
+      other part's OUTSIDE face (`flushWithFar`, read off `reach`'s own `CornerEnd.at`/`far`, never re-derived; fu 891, the user's ruling
+      2026-11-29), so a part touching a neighbour's NEAR face is not a second partner (two drawers touching) and a side nudged more
+      than `TOUCH` after planning keys as two lone ends; `planCorners` keeps its slab-only test (ask first, fu 891); pass 1 (`fingerSetAt`) on both parts first, else the
       ONE choice with exactly one part peeled (`peeledSetAt`, only where pass 1 read no `span`) that confirms; two such choices, or none,
       pair nothing, and an end confirming at more than one corner pairs nothing there. The partner chooses between a part's own two readings
       and never supplies a number. `fingerCornerKeys.ts` is its ONE reader for the sheet: `planFingerSets` (the printed set of a STORED

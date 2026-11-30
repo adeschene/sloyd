@@ -1,7 +1,7 @@
 # Browser verification — the Plans round (fu 869, 638, 870)
 
-**Status: RUN 2026-11-29/30 in the user's Chrome: 8/8 PASS** (4 and 7 judged by the user's eye). The round is built on branch `plans-round`
-(`8ec6d95c..20e25610`: the records commit `daa6c465`, the final review's fix wave `20e25610`), not merged or deployed. Gates at the records commit: `npm run build` exit 0; `npm test` 503 files, 16249 tests passed, 2 todo (all green). At the fix wave: `npm run build` exit 0; `npm test` 503 files, 16342 passed, 2 todo (all green). The touching-drawers fix (fu 891, after `7a69fe36`): `npm run build` exit 0; `npm test` 503 files, 16347 passed, 2 todo; at `7b3d95a4`: build exit 0, 503 files, 16348 passed, 2 todo.
+**Status: RUN 2026-11-29/30 in the user's Chrome: 8/8 PASS** (4 and 7 judged by the user's eye). MERGED and DEPLOYED 2026-11-30 as `93cc1d7b` (`index-CT2udVlk.js`).
+Built on branch `plans-round` (`8ec6d95c..20e25610`: the records commit `daa6c465`, the final review's fix wave `20e25610`; then fu 891 `481d422a`, `7b3d95a4`). Gates at the records commit: `npm run build` exit 0; `npm test` 503 files, 16249 tests passed, 2 todo (all green). At the fix wave: `npm run build` exit 0; `npm test` 503 files, 16342 passed, 2 todo (all green). The touching-drawers fix (fu 891, after `7a69fe36`): `npm run build` exit 0; `npm test` 503 files, 16347 passed, 2 todo; at `7b3d95a4`: build exit 0, 503 files, 16348 passed, 2 todo.
 
 Dev server (`vite --port 5199 --strictPort`, origin `http://localhost:5199`) serving branch `plans-round`, in **the user's own
 Chrome** over the MobaXterm tunnel, Claude driving through claude-in-chrome. No paid call; production is not touched.
