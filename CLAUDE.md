@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `007fadf7` (master; the stopped-chamfers copy review, fu 897), bundle `index-DxB7vfyX.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (2026-11-30; before it stopped chamfers, `454c5667`; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `454c5667` REFUSES a project holding a chamfer profile (an unknown kind; export first), and one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-30, end of session):** nothing built and undeployed. Shipped 2026-11-30: sixteen rounds, each in `docs/rounds.md` (from the Plans round `93cc1d7b` to the stopped-chamfers copy review `007fadf7`; fu 275 closed). Open, ask first: jest-dom 8 (fu 890) from 2026-12-03; by eye, the user's: the chamfer run-out and the arch-following chamfer up close, fu 878 G-c/G-d; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **NEXT (2026-11-30, end of session):** nothing built and undeployed. Shipped 2026-11-30: seventeen rounds, each in `docs/rounds.md` (from the Plans round `93cc1d7b` to stopped chamfers `454c5667` and its copy review `007fadf7`; fu 275 closed, the chamfer by eye PASSED). Open, ask first: jest-dom 8 (fu 890) from 2026-12-03; by eye, the user's: fu 878 G-c/G-d; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -514,7 +514,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16435 tests (2 todo) across 504 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16479 tests (2 todo) across 506 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

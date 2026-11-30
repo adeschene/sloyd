@@ -8525,3 +8525,29 @@ lap is never a sliver (a face-frame stile). The loop pass is a fixed point of "h
 its loads. Citing the overhang on the centre's side was tried in the copy pass and reverted: it changed which parts are flagged.
 
 Suite at the end: 504 files, 16432 tests passed, 2 todo (the `curvesPerf` guards fail under the full run's load and pass alone).
+
+## The evening, 2026-11-30 (fu 887's effort per model; stopped chamfers, fu 275, and its copy review; three deploys, no schema change)
+
+**Effort per model (fu 887, `f256f906`).** An 8-run paid sweep said keep `medium` on both models; the user's eye found Sonnet 5.5's
+`medium` table bad and its `high` good, so `EFFORT_BY_MODEL` is Opus 5.5 `medium`, Sonnet 5.5 `high`. The numbers alone would have
+shipped the worse design (memory: design quality needs the user's eye).
+
+**Stopped chamfers (fu 275, `454c5667`).** The user picked fu 275 from the feature-sized set, then said "just dive in", so the spec's
+rulings are Claude's calls, listed at handoff. The angle-cuts round made a chamfer one unbounded plane; teaching every angle-cut
+reader about stops (convex bodies, inv 48) would have touched far more than the profile machinery, which already had stops, the
+router run-out, following, All round, faults, Plans and AI authoring. So a chamfer became an edge-PROFILE kind (45°, one `size`, no
+fillet or depth), with no schema bump: every build back to the rollback floor REFUSES an unknown profile kind (which also means
+rolling back past `454c5667` refuses a chamfer project; recorded). One form per wood: `chamfer-full` refuses a chamfer End to end on
+a straight side (the Angles chamfer's wood) as an AUTHORING fault decided on the side's shape, never on the straight/swept
+judgement, so it can never change what builds. Three things the plan got wrong were caught by the build: the chunk-1 recogniser has
+to know the chamfer (straight profiles reach drawings and words as view curves), the Add menu would hide a kind whose End to end
+preset faults (the preset is stopped), and the Generate converter dropped a model's chamfer by writing `fillet: 0`. The two-stage
+taper half needed no code: two tapers on one face already build gentle-then-steep; steep-then-gentle is concave (fu 896).
+Five subagent tasks, each reviewed, one whole-branch review (no code defects), one doc fix wave; browser check 9/9 in the user's
+Chrome with one paid Refine ($0.05) that also proved the schema with `chamfer` compiles (fu 322); by eye PASSED.
+
+**The copy review (fu 897, `007fadf7`).** The refusal gained a dash so the greyed option's reason is short; deleting an arch under
+a following chamfer now names the chamfer's own remedy instead of "add it under Angles"; Generate and Refine no longer show the
+model's `"angles"` field name to the person; the menu's preset says `stopped`.
+
+Suite at the end: 506 files, 16479 tests passed, 2 todo (the `curvesPerf` and `keysPerf` guards fail under load and pass alone).

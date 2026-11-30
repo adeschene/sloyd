@@ -3,7 +3,10 @@
 Date: 2026-11-30. Follow-up 275 (stopped angle cuts: a stopped chamfer, a two-stage taper). Status: the user chose fu 275
 from the open feature-sized set, then said "just dive in" (no brainstorm questions): **every ruling below marked
 *Claude's call* is Claude's, recorded with its reason for the user's review** (memory: delegates decisions; record them).
-No schema change.
+No schema change. **Shipped:** plan `docs/superpowers/plans/2026-11-30-sloyd-stopped-chamfers.md`; MERGED and DEPLOYED 2026-11-30 as
+`454c5667` on the user's "merge and deploy", after the calls were listed at handoff; the copy review (fu 897, A–G, the user's "use
+your suggestions") DEPLOYED as `007fadf7`; browser check 9/9 and the by-eye check PASSED (`docs/browser-verification-stopped-chamfers.md`).
+C7's words were superseded by that review (fu 897).
 
 ## 1. Purpose
 

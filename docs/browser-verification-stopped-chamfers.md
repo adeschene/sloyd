@@ -26,5 +26,5 @@ Arch (3" in, 24" span, 1" rise) on its width-min side and a 3/16" chamfer End to
 | 8 | Paid Refine ("Make the Top 2 inches wider…"): the design schema with `chamfer` in its profile enum COMPILED (fu 322's live compile); `0 new issues`; change list `Top: 24" × 16" × 3/4" → 26" × 16" × 3/4"`; all three chamfers came back EXACTLY (stopped stations, loop, following run) | PASS ($0.05, 1 of 10) |
 | 9 | Console | PASS (no errors) |
 
-**No defects found.** Owed to the user's eye: the run-out and the chamfer following the arch, up close (the apron's arched
-side faces away from the default camera).
+**No defects found.** By the user's eye (2026-11-30): the run-out and the chamfer following the arch, up close — PASS ("Chamfer
+check passes, everything looks great").
