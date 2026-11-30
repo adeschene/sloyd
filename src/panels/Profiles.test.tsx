@@ -7,6 +7,7 @@ import type { Board, CurveCut, HoleRow, ProfileCut, ProfileEnd } from '../docume
 import { Properties } from './Properties';
 import { canonicalRun, endPos, endToEnd, oneSide, profileFaults, runDim, travelSign } from '../document/profiles';
 import { holeRefusal, pastHalfCircle, profileRefusal, refusalFor } from './curveRefusal';
+// Mirrors CHAMFER_FULL_REFUSAL in curveRefusal.ts (a literal, so a wording change there fails here).
 const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is an Angles chamfer: add it under Angles, or stop it short of an end.';
 import { apronArch, endToEnd as endToEndP, frontAndEnds, frontOnly, loop as loopP, stopOnCorner, stopped as stoppedRun, topCorners, twoSide, twoSideSharp } from '../document/sweepFixtures';
 import { sweptLine } from '../document/curveText';

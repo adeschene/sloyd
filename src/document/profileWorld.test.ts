@@ -395,7 +395,7 @@ describe('profilesFor: chamfer (stopped chamfers C4, fu 275)', () => {
     const [p] = store(top(), [CH({ start: 0, end: 36 })]);
     expect(p!.kind).toBe('chamfer');
   });
-  it('round trip: toWireDesign form -> converter gives the same ProfileCut exactly', () => {
+  it('round trip: worldProfiles -> converter gives the same ProfileCut exactly', () => {
     const b = top();
     const [p] = store(b, [CH()]);
     const withP = { ...b, profiles: [{ id: 'x', ...p! }] };

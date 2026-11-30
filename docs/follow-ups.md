@@ -29,6 +29,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 - **Biscuit again and Remove biscuits (fu 836 + 852, no schema change):** MERGED `c0914066`, DEPLOYED 2026-11-10 as `eb78d1f9` (`index-BfWuEYWb.js`); browser check 12/12 PASS (`docs/browser-verification-biscuit-again.md`); BA-R1–R5 APPROVED; its copy, folded into fu 861, approved with the doubled-biscuits spec; residue fu 862 (record-only).
 - **Slot joint callouts (fu 778, 807, 837, 853, 865, no schema change):** MERGED 2026-11-13 as `2c926b46`, DEPLOYED 2026-11-13 as `622d94c1` (`index-DpPY3v-B.js`); the Plans key names a paired spline, key or biscuit slot by its joint (`Biscuited miter, 2 rows of 3 #20 biscuits each`); browser check 9/9 PASS (`docs/browser-verification-slot-joint-callouts.md`); `each` the user's ruling; owed: the by-eye crowding item; residue none.
 - **Doubled biscuits and the biscuit copy review (fu 833 + 851 + 861, no schema change):** MERGED and DEPLOYED 2026-11-11 as `91ba6f74` (`index-CBJ2xIJR.js`); browser check 10/10 PASS (`docs/browser-verification-doubled-biscuits.md`, check 9 by the user's eye); DB-R1–R10 APPROVED; nothing owed; residue fu 863–868.
+- **Stopped chamfers (fu 275, branch `stopped-chamfers`, 2026-11-30, BUILT not merged):** residue fu 892 (angled bit / unequal legs), 893 (hand-cut stops), 894 ("Stop it": convert an Angles chamfer in place), 895 (All round on a plain rectangle duplicates four Angles chamfers), 896 (the concave steep-then-gentle two-stage taper), 897 (record-only (a)–(e): unreachable sizer branch, untested ORDER, greyed-reason sentence, arch deletion refused, copy review owed).
 - **Owed to the user, not code:** by eye — butt biscuits (fu 832, MERGED `8aa7f2b8`, schema 43, DEPLOYED 2026-11-06 as `index-B1jFzz3W.js`: `docs/browser-verification-butt-biscuits.md` 13 PASS, check 6 and three by-eye items owed; BB-R1–R29 APPROVED 2026-11-06; copy review fu 847 DEPLOYED `ae82779b`); biscuits (fu 769, DEPLOYED 2026-11-05 as `13a4f3fd`, schema 42: `docs/browser-verification-biscuits.md` 12/12 PASS, the by-eye items approved by the user; BI-R1–R17 in the spec's *Amended (build)* block APPROVED 2026-11-05; copy review fu 831 closed and DEPLOYED 2026-11-05 as `e955dd19`, `index-Ce8Hk-5Q.js`); dowelled miters (fu 680, DEPLOYED 2026-11-05 with copy review fu 824 as `8cc50b87`: `docs/browser-verification-dowelled-miters.md` 13 PASS + by eye "fine for now"; DM-R1–R9 approved; nothing owed but fu 830, the X-ray hole lines); keyed miters (fu 768, DEPLOYED 2026-11-04 as `44d2b28a`: `docs/browser-verification-keyed-miters.md` 8 PASS, the user approved KM-R1–R12); splined miters (`docs/browser-verification-splined-miters.md`'s by-eye list — the selected-line colour on every wood, cherry; its copy review fu 777 closed 2026-11-04, with 786 still open (778 closed 2026-11-13); the spec's *Amended (build)* block SM-R1–SM-R17 awaits approval; DEPLOYED 2026-11-04, `11f12c95`); through splines (`docs/browser-verification-through-splines.md`; the by-eye items approved 2026-11-04; its copy review fu 789 closed 2026-11-04); through, wedged and haunched tenons (the by-eye lists of `docs/browser-verification-through-tenons.md` and `docs/browser-verification-haunched-tenons.md`; deployed 2026-11-03, `a2871fb1`; copy review fu 756 done); hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list; the browser run passed 9/9 and 737 closed, 2026-11-03); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); paid runs 172, 177. (The Plans walk, 2026-11-29 (the Plans walk), cleared: 357 in Brave, 402(2), joint callouts' print, apron tenons' by-eye list, hardware links' Plans table print (latent fixes too), placed dimensions 8 and 18, cam-and-bolt 3 and 8, selectable guides 16 and A–D, butt biscuits 6 and its by-eye items, slot joint callouts' crowding (left as is by ruling); 654 closed 2026-11-13. Box-joint corner tags (638) DEPLOYED 2026-11-30 in the Plans round (`93cc1d7b`), with 869 and 870; residue fu 891.) 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
 - **Code review copy (2026-11-22/23):** CLOSED 2026-11-30 by the copy review (fu 874, 875, 879, with 882, 887 and 659; the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS; DEPLOYED 2026-11-30 as `852e5327`, `index-Chgpn75y.js`).
@@ -5632,6 +5633,7 @@ length x width must fit the stock's thickness x width. **Status:** open.
 
 **275. Stopped angle cuts** (a stopped chamfer, a two-stage taper). Spec §11. **Status:** open.
 **Status:** open (feature; needs a spec). (triaged 2026-10-16)
+**Status:** the chamfer half BUILT 2026-11-30 on branch `stopped-chamfers` (not merged, not deployed; spec `docs/superpowers/specs/2026-11-30-sloyd-stopped-chamfers-design.md`): a stopped chamfer is an edge-profile kind, with the `chamfer-full` authoring fault. The two-stage taper half CLOSED as expressible (C8): two ordinary tapers on one face build gentle-then-steep, pinned by `taperChecks.test.ts` "two tapers on one face build gentle-then-steep" (no code change). Concave residue (a steep-then-gentle two-stage taper): fu 896; the rest of the spec's §5: fu 892–895; record-only items: fu 897.
 
 **276. Angle-aware joinery** (splined and biscuited miters). Add joinery, Refine and Repair joints refuse angled
 documents (spec §6). **Status:** open for the joint kinds (splined, biscuited, keyed miters). Accepting angled documents
@@ -11864,3 +11866,27 @@ that become plans; browser check: plan two touching drawers in the dev server); 
 **Status:** the planner half BUILT 2026-11-30 on `master` (`396f812b`), NOT deployed; browser check 5/5 PASS 2026-11-30
 (`docs/browser-verification-planner-touching.md`: box joints, re-plan, dovetails, re-plan, reload); deploy awaits the user; (a)–(g) record-only.
 **Status:** the planner half DEPLOYED 2026-11-30 as `8288971d` (`index-wM7Gznvj.js`, no schema change; rollback to `93cc1d7b` free); (a)–(g) record-only.
+
+## From the stopped chamfers round — 2026-11-30
+
+**892. Chamfer with an angled bit or unequal legs.** Today's chamfer is 45° with equal legs (one `depth`); a 30°/60° bit or a
+chamfer with two leg sizes is the Angles chamfer's territory. Needs a spec (a second number per profile, schema). **Status:** open (feature; ask first).
+
+**893. A hand-cut stop for a stopped chamfer (a ramp, a lamb's tongue).** A stopped chamfer ends square at its stop (the router
+bit's end); a hand-cut ramp or lamb's tongue run-out is a different shape (swept, curved). **Status:** open (feature; needs a spec).
+
+**894. "Stop it": convert an Angles chamfer to a stopped chamfer profile in place.** An existing Angles chamfer along a whole edge
+could be offered as a stopped chamfer profile with stops. **Status:** open (feature; ask first).
+
+**895. All round on a plain rectangle duplicates four Angles chamfers.** A chamfer profile All round on an unfeatured rectangle
+gives the wood four Angles chamfers give; nothing stops a user doing both. Record-only unless a user reports confusion. **Status:** open (record-only).
+
+**896. The concave steep-then-gentle two-stage taper.** C8 closes gentle-then-steep (two tapers, the deeper wins, a convex
+section); a steep-then-gentle profile is concave and cannot be two half-space tapers. **Status:** open (feature; needs a spec).
+
+**897. The stopped chamfers round's record-only residue (Claude's calls, 2026-11-30).** (a) `curveRefusal.ts`' chamfer `Size`
+sizer branch is unreachable and untested. (b) The recogniser's `ORDER` places chamfer last; untested, because no other kind's lift
+overlaps it today. (c) A greyed option's reason shows the whole C4 sentence (no " — " to cut at): for the copy review. (d) Deleting
+an arch (or any curve edit that straightens a side) under a following End to end chamfer is refused by inv 53's added-fault rule
+(`chamfer-full`): may surprise; ask first before changing. (e) The round's new copy (the C4 refusal, the note `Runs the whole length of a straight edge, the same cut as an Angles chamfer.`, the Generate phrase,
+the prompt line, the menu detail) awaits a copy review. **Status:** open (record-only; (c) and (e) for the copy review, (d) ask first).
