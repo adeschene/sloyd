@@ -1,0 +1,135 @@
+import type { Board, FlatDocument, Mortise } from './types';
+import type { V3 } from './angleCuts';
+import { hasStep, isThrough, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { mortiseJoints } from './mortiseJoints';
+import { builtRectTenons } from './rectTenons';
+import { mortiseClearance } from './aprons';
+import { toWorld } from './snapPoints';
+import { TOUCH } from './checkTolerances';
+import { add, cross, dot, sub } from './vec';
+import { EPS } from './tolerance';
+
+/**
+ * LOOSE TENONS (fu 674, loose tenons spec §5, §6): a loose tenon is two facing blind mortises on two parts; nothing about the
+ * tenon is stored. This module is THE recogniser (`looseTenonJoints`) and the derived tenon (`looseTenonOf`).
+ *
+ * Every world point and direction comes from `toWorld` (points, and differences of points for directions), as
+ * `seatedInMortise` reads them (`mortiseJoints.ts`): `toWorld` composes the turn, the lean and a mirrored instance's flags, so a
+ * flat document's parts are judged exactly where they stand. Directions and sizes compare at 1e-9 (`EPS`), mouths at `TOUCH`.
+ */
+
+/** A recognised loose-tenon joint: parts `a < b` (board indices into `flat.boards`), each pair's mortise ids on `a` and `b`. */
+export interface LooseJoint { a: number; b: number; pairs: { ma: string; mb: string }[] }
+
+/** The derived tenon of one pair (spec §5), UNROUNDED: `thickness = ma.short`, `width = ma.long`,
+ *  `length = ma.depth + mb.depth − 2c` (`c = mortiseClearance`), part A's material (C6). */
+export interface LooseTenon { thickness: number; width: number; length: number; material: string }
+
+type P = readonly number[];
+const norm = (a: P) => Math.hypot(a[0]!, a[1]!, a[2]!);
+const unit = (a: P): V3 => { const l = norm(a); return [a[0]! / l, a[1]! / l, a[2]! / l]; };
+/** Unit vectors parallel (either sense), to 1e-9. */
+const parallel = (a: P, b: P) => norm(cross(a, b)) <= EPS;
+const same = (x: number, y: number) => Math.abs(x - y) <= EPS;
+/** A board-local point `[length, width, thickness]` in the world. */
+const world = (b: Board, p: P): V3 => toWorld(b, { length: p[0]!, width: p[1]!, thickness: p[2]! }) as V3;
+/** A board-local direction `v` at local point `p`, in the world, unit. */
+const worldDir = (b: Board, p: P, v: P): V3 => unit(sub(world(b, add(p, v)), world(b, p)));
+/** Every corner of `p` within `TOUCH` of some corner of `q` (`splines.ts`' `covered`, the face biscuit pairs' rule). */
+const covered = (p: readonly V3[], q: readonly V3[]) => p.every((x) => q.some((y) => norm(sub(x, y)) <= TOUCH));
+
+/** A blind, step-free mortise: the only kind that can be a loose half (the gate's cheap test; faults come later). */
+const blindPlain = (m: Mortise) => !isThrough(m) && !hasStep(m);
+
+/** The gate (G5): two DIFFERENT parts each carry a blind, step-free mortise. Reads no fault and no geometry. */
+export function hasLooseCandidates(flat: FlatDocument): boolean {
+  let first = -1;
+  for (let i = 0; i < flat.boards.length; i += 1) {
+    if (!mortisesOf(flat.boards[i]!).some(blindPlain)) continue;
+    if (first >= 0) return true;
+    first = i;
+  }
+  return false;
+}
+
+/** A candidate half in the world: its id, depth, section sizes, and the world axis, section edges and mouth corners. */
+interface WorldHalf { id: string; depth: number; long: number; short: number; axis: V3; el: V3; es: V3; mouth: V3[] }
+
+function worldHalf(b: Board, m: Mortise): WorldHalf {
+  const fr = mortiseFrame(b, m);
+  return {
+    id: m.id, depth: m.depth as number, long: m.long, short: m.short,
+    axis: worldDir(b, fr.centre, fr.axis), el: worldDir(b, fr.centre, fr.long), es: worldDir(b, fr.centre, fr.short),
+    mouth: fr.mouth.map((p) => world(b, p)),
+  };
+}
+
+/**
+ * Whether candidate halves `x` and `y` (on two different parts) are a loose pair (spec §6), in this order:
+ * 1. the axes ANTIPARALLEL (1e-9): each runs into its own part, away from the other;
+ * 2. the section edges parallel and the sizes equal (1e-9), in either pairing (long ↔ long, or the turned pairing), as
+ *    `seatedInMortise`'s condition 3;
+ * 3. the mouths' four world corners coincide both ways within `TOUCH` (the reverse cover is load-bearing, as for slots);
+ * 4. each `depth > c`, so the tenon's length `da + db − 2c` is positive.
+ */
+function isLoosePair(x: WorldHalf, y: WorldHalf, c: number): boolean {
+  if (!parallel(x.axis, y.axis) || dot(x.axis, y.axis) >= 0) return false;
+  const straight = parallel(x.el, y.el) && parallel(x.es, y.es) && same(x.long, y.long) && same(x.short, y.short);
+  if (!straight && !(parallel(x.el, y.es) && parallel(x.es, y.el) && same(x.long, y.short) && same(x.short, y.long))) return false;
+  if (!covered(x.mouth, y.mouth) || !covered(y.mouth, x.mouth)) return false;
+  return x.depth > c && y.depth > c;
+}
+
+/**
+ * Every loose-tenon joint of `flat` (spec §6), THE recogniser. Gated (G5): unless two different parts carry a blind, step-free
+ * mortise, nothing is scanned and the result is `[]`. Candidates are blind, step-free, fault-free mortises (`mortiseFaults` with
+ * the document's band types) not taken by a seated cut tenon (`mortiseJoints` claims first, C4; it runs only when some part has a
+ * built rect tenon, as the design check gates it). Parts in world order (`a < b`), `a`'s mortises in stored order, each against
+ * `b`'s in stored order; the first match wins and each mortise is used once (keyed by part AND id: ids repeat across copies).
+ */
+export function looseTenonJoints(flat: FlatDocument): LooseJoint[] {
+  if (!hasLooseCandidates(flat)) return [];
+  const boards = flat.boards;
+  const key = (i: number, id: string) => `${i}\u0000${id}`;
+  const taken = new Set<string>();
+  if (boards.some((b) => builtRectTenons(b).length > 0)) {
+    for (const j of mortiseJoints(flat)) taken.add(key(j.mortisePart, j.mortise));
+  }
+  const halves: (WorldHalf[] | null)[] = boards.map((b, i) => {
+    const hs = mortisesOf(b)
+      .filter((m) => blindPlain(m) && !taken.has(key(i, m.id)) && mortiseFaults(b, m, flat.bandTypes).length === 0)
+      .map((m) => worldHalf(b, m));
+    return hs.length > 0 ? hs : null;
+  });
+  const c = mortiseClearance(flat.units);
+  const used = new Set<string>();
+  const out: LooseJoint[] = [];
+  for (let i = 0; i < boards.length; i += 1) {
+    if (!halves[i]) continue;
+    for (let j = i + 1; j < boards.length; j += 1) {
+      if (!halves[j]) continue;
+      const pairs: LooseJoint['pairs'] = [];
+      for (const x of halves[i]!) {
+        if (used.has(key(i, x.id))) continue;
+        const y = halves[j]!.find((w) => !used.has(key(j, w.id)) && isLoosePair(x, w, c));
+        if (!y) continue;
+        used.add(key(i, x.id));
+        used.add(key(j, y.id));
+        pairs.push({ ma: x.id, mb: y.id });
+      }
+      if (pairs.length > 0) out.push({ a: i, b: j, pairs });
+    }
+  }
+  return out;
+}
+
+/** The derived tenon of pair `k` of joint `j` (spec §5), UNROUNDED (the cut list rounds the blank UP): `T = ma.short`,
+ *  `W = ma.long`, `L = ma.depth + mb.depth − 2c`, the material of part A (`flat.boards[j.a]`, C6). */
+export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): LooseTenon {
+  const pair = j.pairs[k]!;
+  const a = flat.boards[j.a]!;
+  const ma = mortisesOf(a).find((m) => m.id === pair.ma)!;
+  const mb = mortisesOf(flat.boards[j.b]!).find((m) => m.id === pair.mb)!;
+  const c = mortiseClearance(flat.units);
+  return { thickness: ma.short, width: ma.long, length: (ma.depth as number) + (mb.depth as number) - 2 * c, material: a.material };
+}
