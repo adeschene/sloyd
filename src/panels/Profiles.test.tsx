@@ -5,8 +5,8 @@ import { cornerCurve, createBoard, createDocument, curveFaults, holeFaults, defa
 import { profileCurve, profileAsCurve } from '../document/profiles';
 import type { Board, CurveCut, HoleRow, ProfileCut, ProfileEnd } from '../document/document';
 import { Properties } from './Properties';
-import { canonicalRun, endPos, profileFaults, travelSign } from '../document/profiles';
-import { holeRefusal, pastHalfCircle, profileRefusal, refusalFor } from './curveRefusal';
+import { canonicalRun, endPos, endToEnd, oneSide, profileFaults, runDim, travelSign } from '../document/profiles';
+import { CHAMFER_FULL_REFUSAL, holeRefusal, pastHalfCircle, profileRefusal, refusalFor } from './curveRefusal';
 import { apronArch, endToEnd as endToEndP, frontAndEnds, frontOnly, loop as loopP, stopOnCorner, stopped as stoppedRun, topCorners, twoSide, twoSideSharp } from '../document/sweepFixtures';
 import { sweptLine } from '../document/curveText';
 import { formatLength } from '../units/length';
@@ -14,7 +14,6 @@ import { isSwept } from '../document/profilePath';
 import { withDovetails } from '../document/dovetailModel';
 import { fingerLayout, notchCuts } from '../document/boxJoints';
 import { jointZones } from '../document/jointOverlap';
-import { endToEnd, oneSide, runDim } from '../document/profiles';
 import { dovetailMoveClear } from '../document/dovetailText';
 
 const top = (over: Partial<Board> = {}) => createBoard({ id: 'top', name: 'Top', length: 36, width: 20, thickness: 0.75, ...over });
@@ -1391,5 +1390,65 @@ describe('the Chamfer preset is stopped (spec C4)', () => {
     // judged End to end it would hit the fingers and move to an end.
     expect((p.run as { start: ProfileEnd }).start.side.across).toBe('width');
     expect([endPos(b, (p.run as { start: ProfileEnd }).start), endPos(b, (p.run as { end: ProfileEnd }).end)].sort((x, y) => x - y)).toEqual([3, 15]);
+  });
+});
+
+// Stopped chamfers (fu 275, spec C3/C4/C7): a chamfer row's controls and its End to end refusals.
+describe('a chamfer row in the panel (spec C3, C4)', () => {
+  const shelf = () => createBoard({ id: 'top', name: 'Top', length: 30, width: 10, thickness: 0.75 });
+  /** The option reason: the refusal's first clause, lower-cased, no full stop (curveRefusal's own rule). */
+  const REASON = CHAMFER_FULL_REFUSAL.replace(/^./, (c) => c.toLowerCase()).replace(/\.$/, '');
+  const chamferP = (a: number | null): ProfileCut => {
+    const b = shelf();
+    const base = profileFromFields({ through: 'length', uFrom: 'max', vFrom: 'max', kind: 'roundover', facing: 'v', size: 0.25, fillet: 0 });
+    const side = (base.run as { start: { side: { across: 'width' | 'length'; from: 'min' | 'max' } } }).start.side;
+    const at = (x: number) => ({ side: { ...side }, from: 'min' as const, at: x });
+    const { fillet: _f, ...rest } = base as typeof base & { fillet?: number };
+    return { id: 'p1', ...rest, kind: 'chamfer', facing: 'face', size: 0.25,
+      run: a === null ? base.run : canonicalRun(b, base.face, { start: at(a), end: at(30 - a) }) } as ProfileCut;
+  };
+  it('shows Size only: no Facing, Fillet, Quirk or Depth', () => {
+    open({ ...shelf(), profiles: [chamferP(3)] });
+    expect(screen.getByLabelText('Size')).toBeInTheDocument();
+    for (const l of ['Facing', 'Fillet', 'Quirk', 'Depth', 'Radius', 'Reach']) expect(screen.queryByLabelText(l)).toBeNull();
+  });
+  it('Run -> End to end on a stopped chamfer is greyed with the C4 words, and refused if forced', async () => {
+    const user = userEvent.setup();
+    const b = { ...shelf(), profiles: [chamferP(3)] };
+    open(b);
+    const run = screen.getByLabelText('Run') as HTMLSelectElement;
+    act(() => run.focus());
+    expect(within(run).getByRole('option', { name: `End to end — ${REASON}` })).toBeDisabled();
+    act(() => run.blur());
+    fireEvent.change(run, { target: { value: 'through' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(CHAMFER_FULL_REFUSAL);
+    expect(profiles()[0]).toEqual(b.profiles[0]);
+    void user;
+  });
+  it('Kind -> Chamfer on an End to end straight row is greyed with the C4 words, and the row is unchanged', () => {
+    const base = profileFromFields({ through: 'length', uFrom: 'max', vFrom: 'max', kind: 'roundover', facing: 'v', size: 0.25, fillet: 0 });
+    const b = { ...shelf(), profiles: [{ id: 'p1', ...base }] };
+    open(b);
+    const kind = screen.getByLabelText('Profile') as HTMLSelectElement;
+    act(() => kind.focus());
+    expect(within(kind).getByRole('option', { name: `Chamfer — ${REASON}` })).toBeDisabled();
+    act(() => kind.blur());
+    fireEvent.change(kind, { target: { value: 'chamfer' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(CHAMFER_FULL_REFUSAL);
+    expect(profiles()[0]).toEqual(b.profiles[0]);
+  });
+  it('Kind -> Chamfer on a stopped row succeeds and stores no fillet or depth', async () => {
+    const user = userEvent.setup();
+    const b = shelf();
+    const base = profileFromFields({ through: 'length', uFrom: 'max', vFrom: 'max', kind: 'roundover', facing: 'v', size: 0.25, fillet: 0 });
+    const side = (base.run as { start: { side: { across: 'width' | 'length'; from: 'min' | 'max' } } }).start.side;
+    const at = (x: number) => ({ side: { ...side }, from: 'min' as const, at: x });
+    open({ ...b, profiles: [{ id: 'p1', ...base, run: canonicalRun(b, base.face, { start: at(3), end: at(27) }) }] });
+    await user.selectOptions(screen.getByLabelText('Profile'), 'chamfer');
+    const p = profiles()[0]!;
+    expect(p.kind).toBe('chamfer');
+    expect(p).not.toHaveProperty('fillet');
+    expect(p).not.toHaveProperty('depth');
+    expect(screen.getByLabelText('Size')).toBeInTheDocument();
   });
 });
