@@ -781,7 +781,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     (`mirrorCandidates`: the part and each turn candidate with `mirrorFeatures` applied, turn KEPT, flagged — so the candidate
     resolves to the part's own world; none when its rectangular cuts do not survive two mirrors exactly), each put in the
     representative's list order first (`inOrderOf`, only on an exact one-to-one match) and judged by `alignedTo`. Unmirrored
-    always first, so a symmetric part is never stored mirrored. `linksToShapes` keeps the flag on the shaped record it writes;
+    always first, so a symmetric part is never stored mirrored. **Only when none of them matches EXACTLY**, the same candidates in the
+    same order (the part and its turns, then its mirrors) are SETTLED onto the representative's hole rows (`settledOnto`, fu 877 F1:
+    two parts converted separately from one world part can store `L − u` an ulp apart): rows paired one to one by nearness (a mirror
+    keeps its list's order; a mirror candidate goes through `inOrderOf` first, for its other lists), `station` and `inset` within `EPS`
+    (`SETTLED_HOLE_KEYS`: the only distances a re-store computes in the part's own frame) and every other field EQUAL, each row taking
+    its partner's numbers with its own id (a hardware link follows its ROW, inv 55), so each hole centre moves by at most √2·`EPS`;
+    `alignedTo` and `sameShared` then judge it, unloosened. An exact match always wins, so an exactly-linking design is unchanged.
+    Holes only: a thickness-through arch and a stopped roundover were probed and do not drift. `linksToShapes` keeps the flag on the shaped record it writes;
     a mirror candidate left in no SHARED Shape is restored to the ORIGINAL part, so no plain part carries reflected features or
     the flag. `sameShared` is unchanged — the candidate is already in the representative's hand. `linkPlan` treats a user of
     the source's own Shape with the OTHER flag as unchanged (`mirrorMate`: its mirror image by design). Link writes the Shape

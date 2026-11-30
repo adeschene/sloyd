@@ -10,7 +10,8 @@ import { nextId } from './ids';
 import { taperCutsFor, worldTapers } from './taperWorld';
 import { angleCutsFor, angleRatiosOf, worldAngles } from './angleWorld';
 import { holeRowsFor, sortHoleRows, worldHoles } from './holeWorld';
-import { sameHoleRow } from './holes';
+import { HOLE_KEYS, sameHoleRow } from './holes';
+import { EPS } from './tolerance';
 import type { HardwareUse, HoleRow } from './types';
 import { hasTenons, sameTenon } from './roundTenons';
 import { hasDovetails, sameDovetail } from './dovetailModel';
@@ -171,6 +172,39 @@ function inOrderOf(rep: Board, c: Board): Board {
     curves: permutedLike(rep.curves, c.curves, sameCurve), profiles: permutedLike(rep.profiles, c.profiles, sameProfile) };
 }
 
+/** The two stored hole distances a re-store computes in the part's own frame (`L − u`, `ext − w`), so the only ones that can
+ *  drift between two parts converted from one world part (fu 877 F1); every other hole number is snapped or kept exact. */
+const SETTLED_HOLE_KEYS: ReadonlySet<string> = new Set(['station', 'inset']);
+
+/**
+ * `c` with its hole rows re-stored onto the representative's numbers, or null (fu 877 F1). Two parts converted separately
+ * from one world part (a Refine echo of a turned twin) can store a distance an ulp apart (`L − u` computed in each part's own
+ * frame), so `alignedTo`'s exact comparison would leave them unlinked. A candidate settles only when its rows pair one to one
+ * with the representative's, `station` and `inset` within `EPS` and every other field EQUAL (a single bore's pitch aside, fu
+ * 338); pairing is by that nearness, not by index, because a mirror keeps a list's order (`inOrderOf` reorders only on an EXACT
+ * match). Each row then takes its partner's numbers with its own id, in the representative's order, so each hole centre moves
+ * by at most √2·`EPS`; `alignedTo` and `sameShared` still judge the result, unloosened. Probed and not drifting: a
+ * thickness-through arch and a stopped roundover (`tmp/fu-877-f1/`); angle cuts are fu 877 F2.
+ */
+function settledOnto(rep: Board, c: Board): Board | null {
+  if (c.holes.length === 0 || c.holes.length !== rep.holes.length) return null;
+  const near = (r: HoleRow, q: HoleRow) => HOLE_KEYS.every((k) => {
+    const x = r[k];
+    const y = q[k];
+    if (x === y || (k === 'pitch' && r.count === 1 && q.count === 1)) return true;
+    return SETTLED_HOLE_KEYS.has(k) && typeof x === 'number' && typeof y === 'number' && Math.abs(x - y) <= EPS;
+  });
+  const used = new Set<number>();
+  const holes: HoleRow[] = [];
+  for (const q of rep.holes) {
+    const j = c.holes.findIndex((r, i) => !used.has(i) && near(r, q));
+    if (j < 0) return null;
+    used.add(j);
+    holes.push({ ...q, id: c.holes[j]!.id });
+  }
+  return { ...c, holes };
+}
+
 /**
  * `b` judged against a class representative (spec §2.3, amended; AI-holes spec §5): ids are not geometry, so a part whose
  * angle cuts (sameAngleCut), hole rows (sameHoleRow, HOLE_FIELDS without `id`), profiles, curves (sameCurve, CURVE_FIELDS;
@@ -237,11 +271,21 @@ export function linkByRole(doc: SloydDocument, roles: ReadonlyMap<string, string
     classes.set(role, reps);
     let k = -1;
     let use: Board = b;
+    // Neither depends on the representative: built once per part, on its first miss.
+    let turns: Board[] | undefined;
+    let mirrors: Board[] | undefined;
+    const turnsOf = () => (turns ??= turnCandidates(b));
+    const mirrorsOf = () => (mirrors ??= mirrorCandidates(b));
     for (let i = 0; i < reps.length && k < 0; i += 1) {
       // The part itself first, then each candidate in 0/90/180/270 order (spec §2.3), then its mirror candidates
       // (mirrored-links spec §5.1): unmirrored always first, so a symmetric part is never stored mirrored.
-      const hit = alignedTo(reps[i]!, b) ?? turnCandidates(b).map((c) => alignedTo(reps[i]!, c)).find((x) => x !== null)
-        ?? mirrorCandidates(b).map((c) => alignedTo(reps[i]!, inOrderOf(reps[i]!, c))).find((x) => x !== null) ?? null;
+      const rep = reps[i]!;
+      const hit = alignedTo(rep, b) ?? turnsOf().map((c) => alignedTo(rep, c)).find((x) => x !== null)
+        ?? mirrorsOf().map((c) => alignedTo(rep, inOrderOf(rep, c))).find((x) => x !== null)
+        // Only when nothing matches exactly: the same candidates, in the same order, settled onto the representative's hole
+        // rows (fu 877 F1), so an exact match always wins and an exactly-linking design is unchanged.
+        ?? [b, ...turnsOf()].map((c) => settledOnto(rep, c)).map((c) => c && alignedTo(rep, c)).find((x) => x)
+        ?? mirrorsOf().map((c) => settledOnto(rep, inOrderOf(rep, c))).map((c) => c && alignedTo(rep, c)).find((x) => x) ?? null;
       if (hit) { k = i; use = hit; }
     }
     if (k < 0) { k = reps.length; reps.push(b); }

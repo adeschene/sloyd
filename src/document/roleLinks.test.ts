@@ -23,6 +23,7 @@ import { archCurve } from './curves';
 import type { WorldCurve } from './generated';
 import { BUILT_IN_BAND_ID } from './bandModel';
 import { worldProfiles } from './profileWorld';
+import { designValues, documentToDesign } from './refineDesign';
 
 const v = (x: number, y: number, z: number) => ({ x, y, z });
 const part = (name: string, role: string, at: [number, number, number], size: [number, number, number]): GeneratedPart =>
@@ -869,5 +870,157 @@ describe('hardware links in linkByRole (hardware-from-holes spec §6, Amended A5
     expect(doc.boards.filter(isShaped)).toHaveLength(2);
     expect(doc.boards.some((b) => b.mirrored === true)).toBe(true);
     expect(linkWorld(doc)).toEqual(linkWorld(before));
+  });
+});
+
+describe('a twin re-stored an ulp off still links (fu 877 F1)', () => {
+  const MM = (n: number) => n / 25.4;
+  // A turned on-edge rail with a metric dowel row (the probe's reproduction): stored from the far end in one part and the
+  // near end in its twin, so each re-store computes `L − u` in its own frame.
+  const rail = (station = 4.1732283464566935, inset = 0.375, alongFrom: 'min' | 'max' = 'max'): Board => ({ ...createBoard({ length: 16, width: 12, thickness: 0.75, posture: 'on-edge' }), id: 'a', name: 'A',
+    holes: [{ id: 'h0', face: 'width', from: 'min', diameter: MM(10), depth: MM(10), along: 'length', alongFrom,
+      station, count: 2, pitch: MM(32), acrossFrom: 'min', inset }] });
+  // Off every hole grid, so no re-store snaps it back (a whole-mm station within 1e-9 of the grid is snapped by holeRowsFor),
+  // and stored canonically (from the min end), as every converted part is.
+  const offGrid = () => rail(16 - MM(106) - MM(32), 0.25, 'min');
+  const linkedPair = (): SloydDocument => {
+    const rep = rail();
+    const twin = { ...turnCandidates(rep).find((c) => c.rotation === 180)!, id: 'b', name: 'B', position: [40, 0, 0] as [number, number, number] };
+    const doc = linkByRole({ ...createDocument(), boards: [rep, twin] }, new Map([['a', 'x'], ['b', 'x']]));
+    expect(doc.boards.every(isShaped)).toBe(true);
+    return doc;
+  };
+  const roles = new Map([['a', 'x'], ['b', 'x']]);
+  const ulp = (v: number) => v + Math.abs(v) * Number.EPSILON;
+
+  it('a Refine echo of a linked turned metric pair comes back ONE Shape, each world part within 1e-9', () => {
+    const before = linkedPair();
+    const r = documentToDesign(before, { distinct: 1000, placed: 1000 });
+    if ('refused' in r) throw new Error(r.refused.message);
+    const { doc } = designToDocument(r.design, { centre: false, exact: designValues(r.design) });
+    expect(doc.shapes).toHaveLength(1);
+    expect(doc.boards.every(isShaped)).toBe(true);
+    const centres = (d: SloydDocument) => flatDocument(d).boards.sort((p, q) => p.name.localeCompare(q.name)).map(worldHoleCentres);
+    const got = centres(doc).flat(2);
+    const want = centres(before).flat(2);
+    expect(got).toHaveLength(want.length);
+    got.forEach((x, i) => expect(Math.abs(x - want[i]!)).toBeLessThanOrEqual(1e-9));
+  });
+
+  it('a part whose station is one ulp off the representative\'s takes the representative\'s numbers and links', () => {
+    const rep = offGrid();
+    const off: Board = { ...rep, id: 'b', name: 'B', position: [40, 0, 0], holes: rep.holes.map((h) => ({ ...h, id: 'hb', station: ulp(h.station) })) };
+    expect(alignedTo(rep, off)).toBeNull();   // exact comparison says no
+    const doc = linkByRole({ ...createDocument(), boards: [rep, off] }, roles);
+    expect(doc.shapes).toHaveLength(1);
+    expect(doc.boards.every(isShaped)).toBe(true);
+    expect(doc.shapes[0]!.holes.map((h) => h.station)).toEqual([rep.holes[0]!.station]);
+    expect(doc.shapes[0]!.holes.map((h) => h.id)).toEqual(['h0']);
+  });
+
+  it.each([['station', 2e-9], ['inset', 2e-9], ['diameter', 1e-6]] as const)('a part whose %s is %s off does not link', (field, by) => {
+    const rep = offGrid();
+    const off: Board = { ...rep, id: 'b', name: 'B', position: [40, 0, 0], holes: rep.holes.map((h) => ({ ...h, [field]: h[field] + by })) };
+    const doc = linkByRole({ ...createDocument(), boards: [rep, off] }, roles);
+    expect(doc.shapes).toHaveLength(0);
+    expect(doc.boards).toEqual([rep, off]);
+  });
+
+  it('a mirror twin an ulp off links as a MIRRORED user (a chiral pin layout no turn reaches)', () => {
+    const one = offGrid();
+    const row = one.holes[0]!;
+    // Two rows on one face, one near each long edge at different stations: chiral, so only the mirror candidate reaches it.
+    const rep: Board = { ...one, holes: [row, { ...row, id: 'h1', station: row.station - 3.0123, acrossFrom: 'max', inset: 0.25, count: 1, pitch: 0 }] };
+    const m = mirrorCandidates(rep)[0]!;
+    const { mirrored: _flag, ...unflagged } = m;
+    const plain: Board = { ...unflagged, id: 'b', name: 'B', position: [40, 0, 0] };
+    const exact = linkByRole({ ...createDocument(), boards: [rep, plain] }, roles);
+    expect(exact.boards.filter((b) => b.mirrored === true)).toHaveLength(1);   // the exact mirror links: the fixture is sound
+    expect([plain, ...turnCandidates(plain)].some((c) => alignedTo(rep, c) !== null)).toBe(false);   // and no turn reaches it
+    const twin: Board = { ...plain, holes: plain.holes.map((h) => ({ ...h, station: ulp(h.station) })) };
+    const doc = linkByRole({ ...createDocument(), boards: [rep, twin] }, roles);
+    expect(doc.boards.every(isShaped)).toBe(true);
+    expect(doc.boards.filter((b) => b.mirrored === true)).toHaveLength(1);
+    expect(doc.shapes[0]!.holes).toEqual(rep.holes);
+    // With two end miters the twin lists the other way round, the mirror candidate's angle cuts are put in the representative's
+    // order first (`inOrderOf`, exact), its holes then paired by nearness.
+    const ends = (b: Board): Board => ({ ...b, angleCuts: [{ id: 'm0', ...miterCut({ end: 'min', across: 'width', longSide: 'min', ratio: 0.2 }, b) },
+      { id: 'm1', ...miterCut({ end: 'max', across: 'width', longSide: 'min', ratio: 0.3 }, b) }] });
+    const mRep = ends(rep);
+    const mPlain = (() => { const { mirrored: _f, ...u } = mirrorCandidates(mRep)[0]!; return { ...u, id: 'b', name: 'B', position: [40, 0, 0] as [number, number, number] }; })();
+    const mTwin: Board = { ...mPlain, angleCuts: [...mPlain.angleCuts].reverse(), holes: mPlain.holes.map((h) => ({ ...h, station: ulp(h.station) })) };
+    expect(linkByRole({ ...createDocument(), boards: [mRep, { ...mTwin, holes: mPlain.holes }] }, roles).boards.every(isShaped)).toBe(true);   // exact: sound
+    const mDoc = linkByRole({ ...createDocument(), boards: [mRep, mTwin] }, roles);
+    expect(mDoc.boards.every(isShaped)).toBe(true);
+    expect(mDoc.boards.filter((b) => b.mirrored === true)).toHaveLength(1);
+    // The same twin with its rows listed the other way round (a mirror keeps a list's order): paired by nearness, not index.
+    const reversed = linkByRole({ ...createDocument(), boards: [rep, { ...twin, holes: [...twin.holes].reverse() }] }, roles);
+    expect(reversed.boards.every(isShaped)).toBe(true);
+    expect(reversed.shapes[0]!.holes).toEqual(rep.holes);
+  });
+
+  it('each of the twin\'s rows pairs once: one row near two of the representative\'s never stands in for both', () => {
+    const one = offGrid();
+    const row = one.holes[0]!;
+    const rep: Board = { ...one, holes: [row, { ...row, id: 'h1' }] };   // the same row twice (as stored, not as drilled)
+    const off: Board = { ...rep, id: 'b', name: 'B', position: [40, 0, 0], holes: [{ ...row, id: 'x0', station: ulp(row.station) }, { ...row, id: 'x1', station: row.station - 2 }] };
+    expect(linkByRole({ ...createDocument(), boards: [rep, off] }, roles).shapes).toHaveLength(0);
+  });
+
+  it.each([['diameter', 1e-10], ['depth', 1e-10], ['pitch', 1e-10]] as const)('only station and inset settle: a %s %s off never links', (field, by) => {
+    const rep = offGrid();
+    const off: Board = { ...rep, id: 'b', name: 'B', position: [40, 0, 0], holes: rep.holes.map((h) => ({ ...h, [field]: (h[field] as number) + by, station: ulp(h.station) })) };
+    expect(linkByRole({ ...createDocument(), boards: [rep, off] }, roles).shapes).toHaveLength(0);
+  });
+
+  it('an inset an ulp off settles too', () => {
+    const rep = offGrid();
+    const off: Board = { ...rep, id: 'b', name: 'B', position: [40, 0, 0], holes: rep.holes.map((h) => ({ ...h, inset: ulp(h.inset) })) };
+    const doc = linkByRole({ ...createDocument(), boards: [rep, off] }, roles);
+    expect(doc.boards.every(isShaped)).toBe(true);
+    expect(doc.shapes[0]!.holes).toEqual(rep.holes);
+  });
+
+  it('a hardware link follows its ROW through the nearness pairing (inv 55)', () => {
+    const one = offGrid();
+    const row = one.holes[0]!;
+    const rep: Board = { ...one, holes: [row, { ...row, id: 'h1', station: row.station - 3.0123, count: 1, pitch: 0 }],
+      hardware: [{ type: 'S', count: 1, row: 'h0' }, { type: 'W', count: 2, row: 'h1' }] };
+    const drifted = rep.holes.map((h) => ({ ...h, station: ulp(h.station) }));
+    // The twin lists its rows the other way round, under its own ids.
+    const twin: Board = { ...rep, id: 'b', name: 'B', position: [40, 0, 0], holes: [{ ...drifted[1]!, id: 'x1' }, { ...drifted[0]!, id: 'x0' }],
+      hardware: [{ type: 'S', count: 1, row: 'x0' }, { type: 'W', count: 2, row: 'x1' }] };
+    const doc = linkByRole({ ...createDocument(), boards: [rep, twin] }, roles);
+    expect(doc.boards.every(isShaped)).toBe(true);
+    expect(doc.shapes[0]!.hardware).toEqual(rep.hardware);
+    // The same twin with its links on the OTHER rows is another part: never linked.
+    const crossed: Board = { ...twin, hardware: [{ type: 'S', count: 1, row: 'x1' }, { type: 'W', count: 2, row: 'x0' }] };
+    expect(linkByRole({ ...createDocument(), boards: [rep, crossed] }, roles).shapes).toHaveLength(0);
+  });
+
+  it('a single bore settles whatever its pitch says (a single bore\'s pitch is not geometry, fu 338)', () => {
+    const one = offGrid();
+    const rep: Board = { ...one, holes: one.holes.map((h) => ({ ...h, count: 1, pitch: 0 })) };
+    const off: Board = { ...rep, id: 'b', name: 'B', position: [40, 0, 0], holes: rep.holes.map((h) => ({ ...h, pitch: 1.25, station: ulp(h.station) })) };
+    const doc = linkByRole({ ...createDocument(), boards: [rep, off] }, roles);
+    expect(doc.shapes).toHaveLength(1);
+    expect(doc.boards.every(isShaped)).toBe(true);
+  });
+
+  it.each([['depth', 'through'], ['count', 3]] as const)('a row whose %s differs is never settled, however close the other numbers', (field, value) => {
+    const rep = offGrid();
+    const off: Board = { ...rep, id: 'b', name: 'B', position: [40, 0, 0], holes: rep.holes.map((h) => ({ ...h, [field]: value, station: ulp(h.station) })) };
+    expect(linkByRole({ ...createDocument(), boards: [rep, off] }, roles).shapes).toHaveLength(0);
+  });
+
+  it('a turned twin an ulp off links through its turn candidate', () => {
+    const rep = offGrid();
+    const t = turnCandidates(rep).find((c) => c.rotation === 180)!;
+    const twin: Board = { ...t, id: 'b', name: 'B', position: [40, 0, 0], holes: t.holes.map((h) => ({ ...h, station: ulp(h.station) })) };
+    expect([twin, ...turnCandidates(twin)].some((c) => alignedTo(rep, c) !== null)).toBe(false);
+    const doc = linkByRole({ ...createDocument(), boards: [rep, twin] }, roles);
+    expect(doc.shapes).toHaveLength(1);
+    expect(doc.boards.every(isShaped)).toBe(true);
+    expect(doc.shapes[0]!.holes).toEqual(rep.holes);
   });
 });

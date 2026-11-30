@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `db134200` (master; fu 886 G9, the batch planner may propose curves), bundle `index-qtJ69ezn.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (2026-11-30; before it fu 877 F3, `e734bb8b`; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-30, end of session):** nothing built and undeployed. Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`). Open, ask first: 877 F1, 882 B-1, 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **NEXT (2026-11-30):** fu 877 F1 built on master, NOT deployed (no schema change; browser check owed: a paid Refine). Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`). Open, ask first: 882 B-1, 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -303,7 +303,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     is the same flips along `mirrorDim`.
 45. **A link is a SHAPE its users point to; shared fields are stored once.** `LINK_FIELDS` is the ONE shared/own
     table; `resolveBoard` the ONE place a shape is read into a part; `linksToShapes` the ONE label→shape builder, judging
-    equality by `sameShared` only — never loosen it; `linkPlan` the ONE Link decider. Shared-field edits are written to the
+    equality by `sameShared` only — never loosen it; `linkPlan` the ONE Link decider. Only when no candidate matches exactly, a twin's hole rows whose `station` and
+    `inset` are within `EPS` of the representative's (all else equal) are SETTLED onto them first (`settledOnto`, fu 877 F1; `sameShared` still judges). Shared-field edits are written to the
     Shape. A one-user shape dissolves. **`Board.link`, `repairLinks`, `dissolveSingletons` and `mates` propagation must not
     come back.** `mirrored` is OWN; `lean`, `tenons`, `dovetails`, `rectTenons`, `mortises`, `miterSlots`, `miterKeys` and `biscuitSlots` are SHARED (an empty list is a removal, never stored),
     and a shape-mate's patch never carries any of them.
@@ -507,7 +508,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16367 tests (2 todo) across 503 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16385 tests (2 todo) across 503 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

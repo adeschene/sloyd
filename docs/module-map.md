@@ -1160,7 +1160,9 @@ src/
 │   │                     bow, B6); PartCarry.originalCurves / hadCurves
 │   ├── roleLinks.ts      linkByRole: role + sameShared classes → linksToShapes (inv 45); tries the part, its turns, then
 │   │                     mirrorCandidates (the part and each turn candidate through mirrorFeatures, turn kept, flagged; none when
-│   │                     rect cuts do not survive two mirrors exactly), each put in the representative's order (inOrderOf); a mirror
+│   │                     rect cuts do not survive two mirrors exactly), each put in the representative's order (inOrderOf); only when
+│   │                     none matches exactly, the same candidates settled onto the representative's hole rows (`settledOnto`,
+│   │                     fu 877 F1: station and inset within EPS, all else equal; paired by nearness, the rep's numbers, own ids); a mirror
 │   │                     candidate left in no shared Shape is restored to the original part;
 │   │                     a hardware link's `row` is re-pointed with its row (`relinked`; a turned candidate's rows re-stored one by
 │   │                     one, `followRows`, so a link follows its ROW, never its id; inv 45; a linked row not found refuses the turn
