@@ -89,6 +89,9 @@ export function Gizmo({ hidden = false }: { hidden?: boolean } = {}) {
   // True from a mid-drag selection change until the mouse comes up. See the
   // effect that sets it.
   const abandoned = useRef(false);
+  // fu 872 (d): true from a press three-stdlib took as a handle press (its `mouseDown` fires only with an axis under the
+  // pointer, any pointer type) until the next press. Read by the click guard below.
+  const pressedOnHandle = useRef(false);
   // Typed as the real drei ref target so it satisfies <TransformControls ref>;
   // narrowed to ControlsInternals only at the point stabilizeTranslateGizmo
   // touches it, since that's the only internal surface this file relies on.
@@ -129,12 +132,32 @@ export function Gizmo({ hidden = false }: { hidden?: boolean } = {}) {
     const el = eventTarget as HTMLElement;
     const onDown = () => {
       if (dragging.current) return;
+      pressedOnHandle.current = false;   // fu 872 (d): every new press starts off the handles; `onMouseDown` sets it
       const { doc: now, selectedIds: ids } = useStore.getState();
       const t = gizmoTarget(now, ids);
       if (t) proxy.current.position.set(...t.center);
     };
     el.addEventListener('pointerdown', onDown, { capture: true });
     return () => el.removeEventListener('pointerdown', onDown, { capture: true });
+  }, [eventTarget]);
+
+  // fu 872 (d): a press on a handle is the gizmo's, never a pick. The handles are not R3F hit targets (three-stdlib listens
+  // on the element itself), so a STILL press's click reached R3F's ray: over the floor it was a miss and deselected the
+  // part (`onPointerMissed`), over another part it selected that part, and a double-click could open an assembly behind
+  // the handle. R3F connects its handlers to this same element in the BUBBLE phase (`GuidePicker` and `watchClickPairs`
+  // listen on the canvas inside it), so this CAPTURE-phase listener runs before all of them and `stopPropagation` keeps
+  // the click (and its dblclick) from every one: the one way the viewport keeps a click it does not own from R3F, as
+  // GuidePicker does for a guide. A drag's click goes the same way (R3F ignores a travelled click anyway). Writes nothing
+  // (a still press already writes nothing, D5).
+  useEffect(() => {
+    const el = eventTarget as HTMLElement;
+    const swallow = (e: MouseEvent) => { if (pressedOnHandle.current) e.stopPropagation(); };
+    el.addEventListener('click', swallow, { capture: true });
+    el.addEventListener('dblclick', swallow, { capture: true });
+    return () => {
+      el.removeEventListener('click', swallow, { capture: true });
+      el.removeEventListener('dblclick', swallow, { capture: true });
+    };
   }, [eventTarget]);
 
   // Review V3: drei never calls the controls' `dispose()`, so every instance it drops (the selection emptying, the
@@ -275,7 +298,7 @@ export function Gizmo({ hidden = false }: { hidden?: boolean } = {}) {
         mode="translate"
         translationSnap={step}
         onMouseDown={() => {
-          abandoned.current = false; dragging.current = true;
+          abandoned.current = false; dragging.current = true; pressedOnHandle.current = true;
           const q = proxy.current.position;
           const { doc: now, selectedIds: ids } = useStore.getState();
           const t = gizmoTarget(now, ids);
