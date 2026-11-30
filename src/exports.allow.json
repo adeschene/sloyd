@@ -77,7 +77,6 @@
  "document/camJoint.ts:CAM_JOINT_MAX",
  "document/camJoint.ts:CamJoint",
  "document/camJoint.ts:CamJointPlan",
- "document/caps.ts:CAPS",
  "document/caps.ts:CapFault",
  "document/carryText.ts:CarriedKinds",
  "document/cornerPlan.ts:CornerPlan",

@@ -102,3 +102,105 @@ describe('capFault (code review R7, D3)', () => {
     expect(capLoadSentence({ kind: 'holes-part', name: 'Side' })).toBe('This project is too large for Sloyd to open: it has “Side” with more than 1,000 holes.');
   });
 });
+
+describe('cut and curve limits (fu 878)', () => {
+  const L = 30, W = 12, T = 0.75;
+  /**
+   * Cuts carving EXACTLY `a × b × c` grid cells on a 30 × 12 × 3/4 part, by construction (never read back off `cutGrid`):
+   * `a − 1` planes along the length (each cut's two faces; an odd one out starts at 0), `b − 1` across the width (stops,
+   * low ones below the middle, high ones above), `c − 1` through the thickness (distinct depths, the rest sharing the
+   * first; with `c` 1, every cut through the whole thickness). `n` pads with copies of the first cut (no new plane). Every cut is a dado on the top face across the width.
+   */
+  const gridCuts = (a: number, b: number, c: number, n = 0) => {
+    const lp = Array.from({ length: a - 1 }, (_, i) => ((i + 1) * L) / a);
+    const wLo = Array.from({ length: Math.ceil((b - 1) / 2) }, (_, i) => ((i + 1) * (W / 2)) / (Math.ceil((b - 1) / 2) + 1));
+    const wHi = Array.from({ length: Math.floor((b - 1) / 2) }, (_, i) => W / 2 + ((i + 1) * (W / 2)) / (Math.floor((b - 1) / 2) + 1));
+    const depths = Array.from({ length: c - 1 }, (_, i) => ((i + 1) * T) / c);
+    const spans: [number, number][] = [];
+    for (let i = 0; i + 1 < lp.length; i += 2) spans.push([lp[i]!, lp[i + 1]!]);
+    if (lp.length % 2 === 1) spans.push([0, lp[lp.length - 1]!]);
+    const count = Math.max(spans.length, wLo.length, wHi.length, depths.length, n, 1);
+    return Array.from({ length: count }, (_, k) => {
+      const [x0, x1] = spans[k] ?? spans[0] ?? [1, 2];
+      return { id: `c${k}`, face: 'thickness', from: 'max', across: 'width', offset: x0, width: x1 - x0,
+        depth: depths[k] ?? depths[0] ?? T, stopMin: wLo[k] ?? 0, stopMax: wHi[k] !== undefined ? W - wHi[k]! : 0 };
+    });
+  };
+  const cut = (o: Record<string, unknown>) => ({ id: 'x', face: 'thickness', from: 'max', across: 'width', offset: 1, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0, ...o });
+  const part = (cuts: unknown[], o: Record<string, unknown> = {}) => board({ length: L, width: W, thickness: T, cuts, ...o });
+  /** One curve of `arcs` arcs and `lines` lines (the raw shape `capFault` reads; geometry is not judged here). */
+  const curve = (arcs: number, lines = 0, id = 'k') => ({ id, through: 'thickness', uFrom: 'min', vFrom: 'min', start: [0, 0],
+    segments: [...Array.from({ length: arcs }, (_, i) => ({ type: 'arc', to: [i + 1, 0], side: 'left', rise: 0.1 })), ...Array.from({ length: lines }, () => ({ type: 'line', to: [0, 0] }))] });
+
+  it('cells: exactly the limit opens; just past refuses, naming the part', () => {
+    expect(CAPS.cellsPerPart).toBe(50_000);
+    expect(capFault(doc({ boards: [part([cut({})])] }))).toBeNull();
+    expect(capFault(doc({ boards: [part(gridCuts(50, 40, 25))] }))).toBeNull();
+    expect(capFault(doc({ boards: [part(gridCuts(75, 29, 23))] }))).toEqual({ kind: 'cuts-part', name: 'Side' });   // 50,025
+  });
+
+  it('cells × cuts: exactly 8,000,000 opens; 8,004,000 refuses', () => {
+    expect(capFault(doc({ boards: [part(gridCuts(2000, 4, 1))] }))).toBeNull();   // 8,000 cells × 1,000 cuts
+    expect(capFault(doc({ boards: [part(gridCuts(2001, 4, 1))] }))).toEqual({ kind: 'cuts-part', name: 'Side' });   // 8,004 × 1,000
+  });
+
+  it('cuts: 1,000 on a part opens; 1,001 refuses, however few cells they carve', () => {
+    expect(capFault(doc({ boards: [part(gridCuts(3, 1, 2, 1_000))] }))).toBeNull();
+    expect(capFault(doc({ boards: [part(gridCuts(3, 1, 2, 1_001))] }))).toEqual({ kind: 'cuts-part', name: 'Side' });
+  });
+
+  it('chords: 32 arcs (768) on a part opens; one more line refuses; a curve the loader drops counts nothing', () => {
+    expect(capFault(doc({ boards: [board({ curves: [curve(32)] })] }))).toBeNull();
+    expect(capFault(doc({ boards: [board({ curves: [curve(16), curve(16, 1, 'k2')] })] }))).toEqual({ kind: 'curves-part', name: 'Side' });
+    expect(capFault(doc({ boards: [board({ curves: [curve(32), curve(60, 5, 'k2')] })] }))).toBeNull();   // 65 segments: dropped
+  });
+
+  it('project totals: at the total opens, one part more refuses; each Shape and each definition counts once', () => {
+    const big = (id: string) => part(gridCuts(50, 40, 25), { id, name: id });
+    expect(capFault(doc({ boards: [big('A'), big('B')] }))).toBeNull();   // 100,000 cells
+    expect(capFault(doc({ boards: [big('A'), big('B'), part([cut({})], { id: 'C', name: 'C' })] }))).toEqual({ kind: 'cuts-document' });
+    const work = (id: string) => part(gridCuts(2000, 4, 1), { id, name: id });
+    expect(capFault(doc({ boards: [work('A'), work('B')] }))).toBeNull();   // 16,000,000
+    expect(capFault(doc({ boards: [work('A'), work('B'), part([cut({})], { id: 'C', name: 'C' })] }))).toEqual({ kind: 'cuts-document' });
+    const curvy = (id: string) => board({ id, name: id, curves: [curve(32)] });
+    expect(capFault(doc({ boards: ['A', 'B', 'C', 'D'].map(curvy) }))).toBeNull();   // 3,072
+    expect(capFault(doc({ boards: [...['A', 'B', 'C', 'D'].map(curvy), board({ id: 'E', name: 'E', curves: [curve(0, 1)] })] }))).toEqual({ kind: 'curves-document' });
+    // Three users of one Shape, and one definition placed three times: each counted once.
+    const shape = { id: 's', length: L, width: W, thickness: T, cuts: gridCuts(50, 40, 25), curves: [] };
+    const users = ['A', 'B', 'C'].map((id) => ({ id, name: id, position: [0, 0, 0], rotation: 0, shape: 's' }));
+    expect(capFault(doc({ shapes: [shape], boards: users }))).toBeNull();
+    const def = { id: 'd', boards: [big('P')], instances: [] };
+    const places = [0, 1, 2].map((k) => ({ id: `i${k}`, name: `I${k}`, definition: 'd', position: [k * 40, 0, 0], rotation: 0 }));
+    expect(capFault(doc({ definitions: [def], instances: places, boards: [big('Q')] }))).toBeNull();
+    expect(capFault(doc({ definitions: [def], instances: places, boards: [big('Q'), big('R')] }))).toEqual({ kind: 'cuts-document' });
+  });
+
+  it('a shaped part is judged by its Shape\'s cuts and sizes, never its own stale keys', () => {
+    const shape = { id: 's', length: L, width: W, thickness: T, cuts: gridCuts(3, 1, 2, 1_001), curves: [] };
+    expect(capFault(doc({ shapes: [shape], boards: [{ id: 'a', name: 'Side', position: [0, 0, 0], rotation: 0, shape: 's', cuts: [] }] }))).toEqual({ kind: 'cuts-part', name: 'Side' });
+  });
+
+  it('the worst real layout measured (32 stopped dados at their own depths, 139k cells) is refused, at once', () => {
+    const stopped = Array.from({ length: 32 }, (_, i) => cut({ id: `c${i}`, offset: 1 + (i * 28) / 32, width: 0.4, depth: 0.05 + (i * 0.6) / 32, stopMin: 0.5 + (i * 4) / 32, stopMax: 0.5 + ((32 - i) * 4) / 32 }));
+    const t = performance.now();
+    expect(capFault(doc({ boards: [part(stopped)] }))).toEqual({ kind: 'cuts-part', name: 'Side' });
+    expect(performance.now() - t).toBeLessThan(50);
+  });
+
+  it('Generate and Refine reject a model part past the curve limit while converting it, and say why (before any body)', () => {
+    // An arch is one arc and its closing line (25 chords): 30 fit in 768, 31 do not.
+    const arches = (n: number) => Array.from({ length: n }, (_, i) => ({ kind: 'arch' as const, dirs: ['+x', '+y'] as never, values: [1 + 3 * i, 3 + 3 * i, 0.5] }));
+    const apron = (n: number) => ({ name: 'T', assemblies: [], parts: [{ name: 'Apron', role: '', material: 'oak' as const, at: { x: 0, y: 0, z: 0 }, size: { x: 96, y: 4, z: 0.75 }, curves: arches(n) }] });
+    const ok = designToDocument(apron(30));
+    expect(ok.rejected).toEqual([]);
+    expect((ok.doc.boards[0] as { curves: unknown[] }).curves).toHaveLength(30);
+    const over = designToDocument(apron(31));
+    expect(over.doc.boards).toHaveLength(0);
+    expect(over.rejected).toEqual([{ name: 'Apron', reason: 'curve', detail: `Apron has more curve detail than Sloyd can draw: each arc counts 24 and each line 1, and a part's curves may count 768 in all.` }]);
+  });
+
+  it('the sentences name what is too much', () => {
+    expect(capLoadSentence({ kind: 'cuts-part', name: 'Side' })).toBe('This project is too large for Sloyd to open: it has “Side” with more cuts, or cuts crossing more finely, than Sloyd can draw.');
+    expect(capLoadSentence({ kind: 'curves-part', name: 'Top' })).toBe('This project is too large for Sloyd to open: it has “Top” with more curve detail than Sloyd can draw.');
+  });
+});

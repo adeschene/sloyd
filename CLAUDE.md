@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `85451160` (master; fu 877 F2, an untouched angle cut echoes through Refine to the bit), bundle `index-XqPO41AH.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (2026-11-30; before it fu 877 F1, `4959e247`; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-30):** nothing built and undeployed. Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`), fu 877 F1 (`4959e247`), fu 877 F2 (`85451160`). Open, ask first: 882 B-1, 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **NEXT (2026-11-30):** fu 878's cut and chord limits built on master, NOT deployed (no schema change; copy review of the four refusal phrases owed). Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`), fu 877 F1 (`4959e247`), fu 877 F2 (`85451160`). Open, ask first: 882 B-1, 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -103,7 +103,7 @@ update it with every bump.
   refusal (an unknown kind or segment type) needs no bump.
 - **v8's and v12's steps are NOT idempotent** (they mirror): the `d.version < 8` and `d.version < 12` guards stop a re-mirror on every load.
 - **v10→v11 runs after validation**, guarded by `d.version < 11`, before `repairTree` (`docs/versioning.md`); `link` is read only below v11. `validateShapes`' drops and `repairTree` run on every load (inv 46).
-- **Size limits** (R7, D3): `caps.ts` `capFault` refuses a file past them before `repairTree`; the store refuses an edit that would cross one and `createProject` a project past one (never save what cannot open). Values: `docs/versioning.md`.
+- **Size limits** (R7, D3; cuts and curves since fu 878): `caps.ts` `capFault` refuses a file past them before `repairTree`; the store refuses an edit that would cross one and `createProject` a project past one (never save what cannot open). Values: `docs/versioning.md`.
 - A malformed entry is DROPPED; a faulted but well-formed one is KEPT (holes, curves, profiles,
   bands, and rectangular cuts since R4 (C), alike).
 
@@ -508,7 +508,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16389 tests (2 todo) across 504 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16399 tests (2 todo) across 504 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

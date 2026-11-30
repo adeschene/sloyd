@@ -35,6 +35,17 @@ describe('an edit past a size limit is refused (code review R7)', () => {
     expect(() => migrateDocument(JSON.parse(JSON.stringify(s().doc)))).not.toThrow();
   });
 
+  it('fu 878: Add cut on a part at the cut limit is refused whole, and the banner names the part', () => {
+    const cuts = Array.from({ length: CAPS.cutsPerPart }, (_, i) => ({ id: `c${i}`, face: 'thickness' as const, from: 'max' as const, across: 'width' as const, offset: 2, width: 0.75, depth: 0.25, stopMin: 0, stopMax: 0 }));
+    s().replaceDocument({ ...createDocument('Caps'), boards: [{ ...createBoard({ id: 'a', name: 'Side', length: 30, width: 12, thickness: 0.75 }), cuts }] });
+    const before = s().doc;
+    const past = s().past.length;
+    s().addCut('a');
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(past);
+    expect(s().capRefused).toBe(capEditSentence({ kind: 'cuts-part', name: 'Side' }));
+  });
+
   it('dismissing clears the banner, and a new document clears it too', () => {
     s().updateBoard('a', { width: 1e6 });
     expect(s().capRefused).not.toBeNull();

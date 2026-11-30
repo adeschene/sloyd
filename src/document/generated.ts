@@ -13,7 +13,8 @@ import { boardBodies } from './bodies';
 import { builtInCatalog, catalogOf } from './materials';
 import type { MaterialCatalog } from './materials';
 import { holeRowsFor, sameHoles, sortHoleRows } from './holeWorld';
-import { copyCurve, deriveCurveKind } from './curves';
+import { CURVE_SEGMENTS_MAX, copyCurve, deriveCurveKind } from './curves';
+import { CAPS, curveChords } from './caps';
 import { archStations, curvesFor, sameWorldCurve, sortCurves } from './curveWorld';
 import { PROFILE_KINDS, copyProfile } from './profiles';
 import { profilesFor, sameWorldProfile, sortProfiles } from './profileWorld';
@@ -539,6 +540,12 @@ function convertPart(p: GeneratedPart, label: string, rejected: RejectedPart[], 
       return null;
     }
     curves = restoreCurves({ ...board, angleCuts }, made.curves, frame ? c!.originalCurves : [], original);
+  }
+  // The curve limit (fu 878, `caps.ts`), before any body is built from them: a model part past it is rejected and fed back,
+  // never drawn (the project would be refused at `createProject` anyway, after its checks had built every curve).
+  if (curveChords(curves) > CAPS.chordsPerPart) {
+    rejected.push({ name: label, reason: 'curve', detail: `${label} has more curve detail than Sloyd can draw: each arc counts ${CURVE_SEGMENTS_MAX} and each line 1, and a part's curves may count ${CAPS.chordsPerPart} in all.` });
+    return null;
   }
   // Bands (AI-bands spec §3.2; AI-curves spec B1): from the model's world words on the part as encoded, unless the ORIGINAL
   // had curves — then its carried bands stand and the model's are ignored (its design showed none). A SHAPE fault rejects

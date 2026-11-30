@@ -1,6 +1,9 @@
-import { MAX_MAGNITUDE } from './geometry';
+import { DIMENSION_ORDER, MAX_MAGNITUDE } from './geometry';
 import { HOLE_COUNT_MAX } from './holes';
 import { ROOT_STORAGE_ID } from './treeEdit';
+import { cutRegion } from './cuts';
+import { CURVE_SEGMENTS_MAX, CURVE_SEGMENTS_STORED_MAX } from './curves';
+import type { Board, Cut } from './types';
 
 /**
  * The size limits of a project (code review R7, D3; the user's ruling 2026-11-23 that edits enforce them too). A file past
@@ -12,16 +15,62 @@ import { ROOT_STORAGE_ID } from './treeEdit';
  * `capFault` reads the RAW document, so the loader asks it before `repairTree` (whose copies and name passes are what
  * grow); it counts each definition ONCE (memoised) and stops at the first limit crossed, so the count cannot grow either.
  * The store asks it of every edit's result, and `createProject` of every new project, so Sloyd never writes a project
- * it would then refuse to open. Not capped here (R7, recorded): cuts per part and curve chords per part.
+ * it would then refuse to open.
+ *
+ * Cuts and curves (fu 878, measured 2026-11-30; `tmp/fu-878-limits/`): a part's rectangular cuts cost by the GRID they
+ * carve (`pocketCells`' cells, the product over the three axes of the distinct cut planes, through `cutRegion`, the ONE
+ * home) — about 0.018 ms a cell to build plus about 0.13 µs a cell per cut to fill — so 32 stopped dados at different
+ * depths (139k cells) took 3.1 s and 64 took 28 s, while 1,536 box-joint notches (4.6k cells) took 0.9 s. A part's curves
+ * cost by their chords; `curveChords` counts an arc as `CURVE_SEGMENTS_MAX` (the most it is drawn with) and a line as one:
+ * a 63-arc curve (1,513) took 0.95 s, 32 arcs with two loop profiles swept round them 3.3 s. Each limit below is about 1 s
+ * at the cap (curves with two loop profiles: about 3.3 s, the bound); the largest real project (139 in the dev profile)
+ * has 14 cuts and 112 cells on a part, 300 cells in all, 104 chords on a part, 179 in all. Project totals count each
+ * STORED part once (a definition's parts once, however often placed; a Shape once, however many users): copies share one
+ * cached geometry.
  */
-export const CAPS = { parts: 2_500, holesPerPart: 1_000, holesPerDocument: 10_000, depth: 32, magnitude: MAX_MAGNITUDE } as const;
+export const CAPS = {
+  parts: 2_500, holesPerPart: 1_000, holesPerDocument: 10_000, depth: 32, magnitude: MAX_MAGNITUDE,
+  cutsPerPart: 1_000, cellsPerPart: 50_000, cellWorkPerPart: 8_000_000, chordsPerPart: 768,
+  cellsPerDocument: 100_000, cellWorkPerDocument: 16_000_000, chordsPerDocument: 3_072,
+} as const;
 
 export type CapFault =
   | { kind: 'magnitude' }
   | { kind: 'parts' }
   | { kind: 'holes-part'; name: string }
   | { kind: 'holes-document' }
-  | { kind: 'depth' };
+  | { kind: 'depth' }
+  | { kind: 'cuts-part'; name: string }
+  | { kind: 'cuts-document' }
+  | { kind: 'curves-part'; name: string }
+  | { kind: 'curves-document' };
+
+/** The grid a part's rectangular cuts carve (`pocketCells`' cells; 0 with no cut) and its fill work (cells × cuts). */
+function cutGrid(b: Pick<Board, 'length' | 'width' | 'thickness'>, cuts: readonly Cut[]): { cells: number; work: number } {
+  if (cuts.length === 0) return { cells: 0, work: 0 };
+  const regions = cuts.map((c) => cutRegion(b as Board, c));
+  let cells = 1;
+  for (const d of DIMENSION_ORDER) {
+    const planes = new Set<number>([0, b[d]]);
+    for (const r of regions) for (const v of r[d]) if (v > 0 && v < b[d]) planes.add(v);
+    cells *= planes.size - 1;
+  }
+  return { cells, work: cells * cuts.length };
+}
+
+/** A part's curve chords, at most: an arc as `CURVE_SEGMENTS_MAX`, any other segment as one. Reads raw curves; Generate
+ *  and Refine ask it of a converted part's curves before any body is built (`convertPart`). */
+export function curveChords(curves: readonly unknown[]): number {
+  let n = 0;
+  for (const c of curves) {
+    const segs = obj(c) && Array.isArray(c.segments) ? c.segments : [];
+    // The loader drops a curve with no segments or more than it stores, so it costs nothing (`validateCurves`).
+    if (segs.length === 0 || segs.length > CURVE_SEGMENTS_STORED_MAX) continue;
+    for (const s of segs) n += obj(s) && s.type === 'arc' ? CURVE_SEGMENTS_MAX : 1;
+  }
+  return n;
+}
+
 
 type Raw = Record<string, unknown>;
 const obj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -45,6 +94,36 @@ export function capFault(raw: unknown): CapFault | null {
   for (const d of list(raw.definitions)) {
     if (obj(d) && typeof d.id === 'string' && d.id && d.id !== ROOT_STORAGE_ID && !defs.has(d.id) && Array.isArray(d.boards)) defs.set(d.id, d);
   }
+
+  // The cut and curve totals (fu 878): each STORED part once, before anything expands. A part's cuts, curves and sizes are
+  // its Shape's when it has one (they are shared fields, inv 45); a part whose sizes the loader would drop counts nothing.
+  const cutTotals = { cells: 0, work: 0, chords: 0 };
+  const counted = new Set<Raw>();   // a Shape's users share one geometry: its totals count once
+  const geometryOf = (boards: unknown[]): CapFault | null => {
+    for (const b of boards) {
+      if (!obj(b)) continue;
+      const shape = typeof b.shape === 'string' ? shapes.get(b.shape) : undefined;
+      const src = shape ?? b;
+      if (!sized(src)) continue;
+      const name = typeof b.name === 'string' && b.name.trim() ? b.name.trim() : 'A part';
+      const chords = curveChords(list(src.curves));
+      if (chords > CAPS.chordsPerPart) return { kind: 'curves-part', name };
+      const cuts = list(src.cuts).filter((c): c is Cut => obj(c) && (DIMENSION_ORDER as readonly unknown[]).includes(c.face) && (DIMENSION_ORDER as readonly unknown[]).includes(c.across));
+      if (cuts.length > CAPS.cutsPerPart) return { kind: 'cuts-part', name };
+      const g = cutGrid(src as unknown as Board, cuts);
+      if (g.cells > CAPS.cellsPerPart || g.work > CAPS.cellWorkPerPart) return { kind: 'cuts-part', name };
+      if (counted.has(src)) continue;
+      counted.add(src);
+      cutTotals.cells += g.cells;
+      cutTotals.work += g.work;
+      cutTotals.chords += chords;
+      if (cutTotals.cells > CAPS.cellsPerDocument || cutTotals.work > CAPS.cellWorkPerDocument) return { kind: 'cuts-document' };
+      if (cutTotals.chords > CAPS.chordsPerDocument) return { kind: 'curves-document' };
+    }
+    return null;
+  };
+  const geometry = geometryOf(list(raw.boards)) ?? [...defs.values()].reduce<CapFault | null>((f, d) => f ?? geometryOf(list(d.boards)), null);
+  if (geometry) return geometry;
 
   /** One container's own parts: a magnitude past the limit, or its part and hole totals (and a part past the hole cap). */
   const own = (boards: unknown[]): CapFault | { parts: number; holes: number } => {
@@ -105,6 +184,10 @@ const what = (f: CapFault): string => {
     case 'holes-part': return `“${f.name}” with more than ${n(CAPS.holesPerPart)} holes`;
     case 'holes-document': return `more than ${n(CAPS.holesPerDocument)} holes in all`;
     case 'depth': return `assemblies nested more than ${CAPS.depth} deep`;
+    case 'cuts-part': return `“${f.name}” with more cuts, or cuts crossing more finely, than Sloyd can draw`;
+    case 'cuts-document': return 'more cut detail in all than Sloyd can draw';
+    case 'curves-part': return `“${f.name}” with more curve detail than Sloyd can draw`;
+    case 'curves-document': return 'more curve detail in all than Sloyd can draw';
   }
 };
 

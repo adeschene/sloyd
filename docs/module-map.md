@@ -766,6 +766,9 @@ src/
 │   │                     from designCheck would cycle (designCheck → tenonJoints → legSockets → designCheck; ruling T7d)
 │   ├── caps.ts           THE size limits (code review R7, D3; `docs/versioning.md`): `capFault` on the RAW document (each definition once, stopping at the
 │                     first limit), asked by `migrateDocument` before `repairTree`, by the store's `edit()` and by `createProject`; the sentences.
+│                     Since fu 878 also a part's cuts, its cut grid's cells and cells × cuts (`cutGrid` over `cutRegion`, the ONE grid home) and
+│                     its curve chords (`curveChords`, an arc as 24; Generate's `convertPart` asks it before any body), on a part and in all
+│                     (each stored part, Shape and definition once).
 │   ├── camBolt.ts        THE cam-and-bolt recogniser (cam-and-bolt chunk 1, inv 50; no schema change; a leaf over holes.ts, which must never
 │   │                     import it): camPartners (spec §3.1's seven clauses on Hole instances, conservative; one to one), camRole,
 │   │                     camPairRows (WHOLE pairs of rows), camRowIds (rows with any paired hole; memo keyed on the holes array AND the

@@ -23,11 +23,21 @@ sizes and positions to 120", nesting 2; each limit's cost at the limit is under 
 | Holes on one part (sum of kept rows' `count`) | 1,000 | `camPartners` is all-pairs: 40 rows of 500 took 85 s |
 | Holes in all, every copy counted | 10,000 | each copy builds its own mesh, about 0.45 ms a hole |
 | Assembly nesting | 32 | `repairTree`'s recursion copies a Set per level and throws `RangeError` past about 3,500 |
+| Rectangular cuts on one part (fu 878) | 1,000 | bounds the passes that loop over a part's cuts; 1,536 box-joint notches built in 0.9 s |
+| Cut grid cells on one part (`pocketCells`' grid, through `cutRegion`) | 50,000 | about 0.018 ms a cell: 32 stopped dados at their own depths carve 139k cells (3.1 s), 64 carve 1.1M (28 s) |
+| Cut grid cells × cuts on one part | 8,000,000 | the grid fill tests every cut in every cell, about 0.13 µs each: 512 dados across 2 crossing ones, 7.9M, 1.2 s |
+| Curve chords on one part (an arc counts 24, its most; a line 1) | 768 | a 63-arc curve (1,513) 0.95 s; 32 arcs with two loop profiles 3.3 s (the bound) |
+| Cut grid cells in all (each stored part, Shape and definition once) | 100,000 | copies share one cached geometry |
+| Cut grid cells × cuts in all (likewise) | 16,000,000 | as above |
+| Curve chords in all (likewise) | 3,072 | as above |
 
 Counted once per definition (memoised), stopping at the first limit crossed, so the count cannot grow either. The store refuses
 an edit that would cross a limit (`capRefused`, the banner), and `createProject` writes nothing past one, so Sloyd never saves
-what it would refuse to open. **Not limited (recorded, fu 878):** cuts per part (a crossed-dado grid of 256 took 9.5 s) and curve
-chords per part (128 notches 583 ms): each needs its planner guarded first.
+what it would refuse to open. **Cuts and curves (fu 878, 2026-11-30):** measured over every layout (`tmp/fu-878-limits/`); the
+largest real project (139 in the dev profile) has 14 cuts and 112 cells on a part, 300 cells in all, 104 chords on a part and 179
+in all. No planner adds more than an edit can (box-joint notches cost little, about 0.3 ms each; every planner writes through
+`edit()`), so the store's refusal guards them; Generate and Refine reject a model part past the curve limit while converting it
+(`convertPart`, `curveChords`), before any body is built, and feed the reason back.
 
 | Step | Adds | Shape | Harm a build one version back would do |
 |---|---|---|---|
