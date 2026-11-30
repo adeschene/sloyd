@@ -120,4 +120,12 @@ describe('profileDesignFaults (AI-profiles spec R6.1)', () => {
       "Top's roundover 1\" on the edge between the thickness face (max side) and the width face (max side) from 14\" to 20\" is bigger than the edge.",
     ]);
   });
+
+  it('a chamfer the whole length of a straight edge is fed back in words naming "angles" (stopped chamfers C4)', () => {
+    const chamfer: ProfileCut = { id: 'c1', face: 'max', kind: 'chamfer', size: 0.25, facing: 'face', run: { start: { side, through: 'min' }, end: { side: { ...side }, through: 'max' } } };
+    const flat = flatDocument(project([top([chamfer])]));
+    const v = profileDesignFaults(flat, flat.units);
+    expect(v).toHaveLength(1);
+    expect(v[0]!.message).toBe(`Top's chamfer on +y/+z runs the whole length of a straight edge; a chamfer like that belongs in "angles", or stop it short of an end.`);
+  });
 });

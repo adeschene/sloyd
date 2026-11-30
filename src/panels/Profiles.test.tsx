@@ -6,7 +6,8 @@ import { profileCurve, profileAsCurve } from '../document/profiles';
 import type { Board, CurveCut, HoleRow, ProfileCut, ProfileEnd } from '../document/document';
 import { Properties } from './Properties';
 import { canonicalRun, endPos, endToEnd, oneSide, profileFaults, runDim, travelSign } from '../document/profiles';
-import { CHAMFER_FULL_REFUSAL, holeRefusal, pastHalfCircle, profileRefusal, refusalFor } from './curveRefusal';
+import { holeRefusal, pastHalfCircle, profileRefusal, refusalFor } from './curveRefusal';
+const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is an Angles chamfer: add it under Angles, or stop it short of an end.';
 import { apronArch, endToEnd as endToEndP, frontAndEnds, frontOnly, loop as loopP, stopOnCorner, stopped as stoppedRun, topCorners, twoSide, twoSideSharp } from '../document/sweepFixtures';
 import { sweptLine } from '../document/curveText';
 import { formatLength } from '../units/length';
@@ -1412,8 +1413,7 @@ describe('a chamfer row in the panel (spec C3, C4)', () => {
     expect(screen.getByLabelText('Size')).toBeInTheDocument();
     for (const l of ['Facing', 'Fillet', 'Quirk', 'Depth', 'Radius', 'Reach']) expect(screen.queryByLabelText(l)).toBeNull();
   });
-  it('Run -> End to end on a stopped chamfer is greyed with the C4 words, and refused if forced', async () => {
-    const user = userEvent.setup();
+  it('Run -> End to end on a stopped chamfer is greyed with the C4 words, and refused if forced', () => {
     const b = { ...shelf(), profiles: [chamferP(3)] };
     open(b);
     const run = screen.getByLabelText('Run') as HTMLSelectElement;
@@ -1423,7 +1423,6 @@ describe('a chamfer row in the panel (spec C3, C4)', () => {
     fireEvent.change(run, { target: { value: 'through' } });
     expect(screen.getByRole('alert')).toHaveTextContent(CHAMFER_FULL_REFUSAL);
     expect(profiles()[0]).toEqual(b.profiles[0]);
-    void user;
   });
   it('Kind -> Chamfer on an End to end straight row is greyed with the C4 words, and the row is unchanged', () => {
     const base = profileFromFields({ through: 'length', uFrom: 'max', vFrom: 'max', kind: 'roundover', facing: 'v', size: 0.25, fillet: 0 });

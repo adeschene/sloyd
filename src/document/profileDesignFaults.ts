@@ -20,8 +20,8 @@ const PHRASE: Record<Kind, string> = {
   'runs-off': 'is bigger than the edge',
   'stop-off': 'stops off its edge',
   'too-tight': 'is too big for a curve on its path',
-  // Stopped chamfers C4 (fu 275; Task 4 owns the final words): the whole length of a straight edge is an "angles" chamfer.
-  'chamfer-full': 'runs the whole length of a straight edge: write it in "angles" as a chamfer, or stop it short of an end',
+  // Stopped chamfers C4 (fu 275): the whole length of a straight edge is an "angles" chamfer.
+  'chamfer-full': 'runs the whole length of a straight edge; a chamfer like that belongs in "angles", or stop it short of an end',
   'cuts-through': 'cuts right through the part',
 };
 

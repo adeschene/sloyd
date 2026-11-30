@@ -80,6 +80,7 @@ describe('prompt', () => {
     for (const s of [
       '"profiles": a shaped edge routed along a side of a part\'s broad face. "edge" names the broad face and the side, like a chamfer\'s dirs; "start" and "end" are where it runs along that side, measured from the part\'s "at" (0 and the full length for the whole edge); "allRound": true runs it all round the broad face.',
       'Add a profile only when asked, or a small roundover (1/8 to 1/4in) on the exposed top edges of a solid-wood tabletop where the style calls for it. Keep profiles off edges that meet other parts.',
+      '"chamfer" is a 45° chamfer "size" wide on each face; use it only for a chamfer that stops short of an end or runs all round; a chamfer the whole length of a straight edge goes in "angles".',
       '"profiles": [] for every part without them.',
     ]) expect(SYSTEM_PROMPT).toContain(s);
   });

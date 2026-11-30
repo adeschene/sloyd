@@ -76,17 +76,19 @@ export function profilesFor(b: Board, entries: readonly WorldProfile[], exact?: 
     if (!PROFILE_KINDS.includes(e.kind)) return { fault: `${on} of kind ${String(e.kind)}, which is not a profile kind` };
     if (e.facing !== 'face' && e.facing !== 'edge') return { fault: `${on} facing ${String(e.facing)}, which is neither face nor edge` };
     const thumb = e.kind === 'thumbnail';
-    const raw = [e.size, thumb ? e.depth : e.fillet, ...(e.allRound ? [] : [e.start, e.end])];
+    // A chamfer takes `size` only (stopped chamfers C4): its wire `fillet` and `depth` are ignored, not judged, not stored.
+    const chamfer = e.kind === 'chamfer';
+    const raw = [e.size, ...(chamfer ? [] : [thumb ? e.depth : e.fillet]), ...(e.allRound ? [] : [e.start, e.end])];
     if (!raw.every((v) => typeof v === 'number' && Number.isFinite(v))) return { fault: `${on} with a number that is not finite` };
     const size = snap(e.size);
-    const detail = snap(thumb ? e.depth : e.fillet);
+    const detail = chamfer ? 0 : snap(thumb ? e.depth : e.fillet);
     // After the grid (as holeRowsFor): a huge finite input snaps to Infinity, which the loader would drop without a word.
     if (!Number.isFinite(size) || !Number.isFinite(detail)) return { fault: `${on} with a number too large to store` };
     if (!(size > 0)) return { fault: `${on} whose size (${size}) is not above 0` };
     if (thumb && !(detail > 0 && detail < size)) return { fault: `${on} whose depth (${detail}) is not above 0 and below its size (${size})` };
     if (!thumb && !(detail >= 0)) return { fault: `${on} whose fillet (${detail}) is negative` };
     if (e.kind === 'bead' && !(detail > 0)) return { fault: `${on} whose fillet (${detail}) is not above 0; a bead's quirk must be` };
-    const fields = { kind: e.kind, size, ...(thumb ? { depth: detail } : { fillet: detail }) };
+    const fields = { kind: e.kind, size, ...(chamfer ? {} : thumb ? { depth: detail } : { fillet: detail }) };
     const facing = profileAsymmetric(fields) ? e.facing : 'face';
     const sideDir = dirs.find((d) => d !== broad[0])!;
     const faceLocal = dirToLocal(b, broad[0]!);

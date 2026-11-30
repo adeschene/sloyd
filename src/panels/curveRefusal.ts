@@ -104,7 +104,7 @@ export function refusalFor(board: Board, curve: CurveCut | null, next: Draft, co
 }
 
 /** Stopped chamfers spec C4: an End to end chamfer on a straight side is an Angles chamfer. */
-export const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is an Angles chamfer: add it under Angles, or stop it short of an end.';
+const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is an Angles chamfer: add it under Angles, or stop it short of an end.';
 /** The refusal for a profile fault an edit would ADD (P12; b1's Q6): THE one home, read by the Profiles row and by Curves
  *  (an edit of the curve under a profile, Review Focus 2). */
 export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
