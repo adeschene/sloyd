@@ -37,7 +37,12 @@ const DEAREST: Price = Object.values(PRICES).reduce((a, p) => ({
 const priced = (t: LlmTokens, p: Price) =>
   (t.inputTokens * p.input + t.outputTokens * p.output + t.cacheReadTokens * p.cacheRead + t.cacheWriteTokens * p.cacheWrite) / 1_000_000;
 
-/** Opus 5.5's own default, set explicitly so Sonnet 5.5 (default `high`) runs at the same level. Retuning needs paid runs. */
+/**
+ * Opus 5.5's own default, set explicitly so Sonnet 5.5 (default `high`) runs at the same level. Measured 2026-11-30 (fu 887,
+ * 7 paid Generates of one side table, `docs/browser-verification-effort-sweep.md`): on Opus, `medium` was clean 2 of 2
+ * (~38 s, ~4,400 out); `low` saved ~25% when clean but needed a repair round 1 of 2, costing more than `medium`; `high`
+ * was clean but ~30% dearer and ~10 s slower. On Sonnet, `high` still needed a repair and took twice the tokens. Kept.
+ */
 const EFFORT = 'medium';
 /**
  * Streaming, so a large ceiling costs nothing unless used. 64,000 (R16, D16): Refine's output measured ~0.9 tokens per
