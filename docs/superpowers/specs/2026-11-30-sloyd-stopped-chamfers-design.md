@@ -30,18 +30,24 @@ be made. Fu 275 also names a two-stage taper.
   one bench feature"). That wood is exactly an Angles chamfer; two forms of it would split cut-list rows (inv 40) and
   refuse to link (`sameShared`, inv 45). The refusal is a profile FAULT decided in `profileFaults` (inv 53's ONE decider),
   kind `chamfer-full`: authoring refuses it as an ADDED fault; one a later edit causes (a stretch or resize cannot turn a
-  station into `through`, so in practice only a hand-edited file) is KEPT and noted. **Allowed:** stopped runs (either
+  station into `through`, so in practice only a hand-edited file) is KEPT and noted. **`chamfer-full` is an AUTHORING
+  fault only: it never changes what builds** — a stored one builds exactly as an End to end straight profile would (the
+  same wood as an Angles chamfer), unlike `stop-off`/`runs-off`/`too-tight`, which fall back or build nothing. Because
+  the Add menu withholds a kind whose preset faults, **the chamfer preset is a STOPPED run**, seeded as Run → Stopped
+  seeds today (`min(3, L/4)` in from each end). **Allowed:** stopped runs (either
   end), All round, and an End to end run that FOLLOWS a shaped side (`isSwept`) — each is wood Angles cannot make.
   **Accepted residue (recorded, fu below):** All round on a plain rectangle is the same wood as four Angles chamfers
   meeting at their corners; it is allowed (refusing it would refuse the common "chamfer all round a top" request through
   the one control that does it in one row).
   - **For the user's review at handoff:** the alternative (b) is to accept both forms and live with the split rows.
-- **C5 — Chamfer is never recognised from a stored CURVE** (*Claude's call*; byte-for-byte rule). `profileFields` (chunk
-  1's structural recogniser, read on view curves and legacy curves by `featureRegions`, `holeFaults`, `featureKeys`,
-  `curveText`, `curveRefusal`, and by the v17→v18 migration) keeps its five kinds; a triangle curve at a corner (an AI
-  curve, a pre-18 file) reads exactly as before. Any panel path that today builds a kind's fields through
-  `profileFields(defaultProfile(…))` gets a chamfer path that does not go through the recogniser. A test pins that a
-  triangle `CurveCut` is NOT read as a chamfer profile.
+- **C5 — Chamfer joins chunk 1's structural recogniser (`profileFields`), LAST in its order** (*Claude's call*, amended
+  in planning: the first draft kept it out, but a straight one-side profile reaches the drawings, feature words and
+  regions as a chunk-1 VIEW curve read back through `profileFields`, so a chamfer outside the recogniser would draw and
+  print as an anonymous curve, and the Profiles panel builds every kind through it). The byte-for-byte risk is a STORED
+  `CurveCut` that is exactly the corner triangle: no writer in any build makes one (the Curves presets and `curveAs` write
+  Arch, notch, Bow and Rounded corner; Generate's curve kinds are `arch`, `bow`, `corner`; chunk 1's profiles never had a
+  chamfer), so only a hand-edited file can hold one. A test runs every curve writer's output through `profileFields` and
+  pins that none reads as a chamfer.
 - **C6 — Generate and Refine may author it** (*Claude's call*): `PROFILE_KINDS` feeds the design schema's `kind` enum
   (`generated.ts`), so the kind joins the enum deliberately; one enum value, no new shape (fu 322). The wire form's
   `fillet` and `depth` are written 0 and ignored for a chamfer (the prompt's existing "Write 0 for a field the kind
@@ -61,7 +67,7 @@ be made. Fu 275 also names a two-stage taper.
 
 - `types.ts`: `ProfileKind` gains `'chamfer'`.
 - `profiles.ts`: `PROFILE_KINDS`, the words, `canonical` (a triangle: `line(s, 0), line(0, s), line(0, 0)`), `BASE`
-  (1/4"), `extents` (`[s, s]`), `profileAsymmetric` (false). NOT the recogniser's `ORDER` (C5). `profileFaults`: the
+  (1/4"), `extents` (`[s, s]`), `profileAsymmetric` (false). the recogniser's `ORDER`, last (C5). `profileFaults`: the
   `chamfer-full` fault (C4).
 - Every ternary chain that defaults on kind (`kind === 'thumbnail' ? … : …`, `kind === 'bead' ? …`) names chamfer
   explicitly: the loader (`document.ts`, which today would demand a finite `fillet`), `profileWorld.ts`,
@@ -72,8 +78,8 @@ be made. Fu 275 also names a two-stage taper.
 
 ## 4. Verification
 
-- Unit: the loader keeps a chamfer profile and refuses nothing new; a triangle curve is not a chamfer (C5, mutated: put
-  chamfer in `ORDER` and the test fails); `chamfer-full` fires End to end on a straight side and not stopped, All round or
+- Unit: the loader keeps a chamfer profile and refuses nothing new; no curve writer's output reads as a chamfer, and a chamfer's
+  view curve does (C5); `chamfer-full` fires End to end on a straight side and not stopped, All round or
   swept (mutated both ways); words; Generate's converter accepts a stopped chamfer, faults a straight full-length one;
   the two-tapers-on-one-face test (C8); the perf guards unchanged (inv 50: lowered only).
 - Browser (the user's Chrome, dev server): a stopped chamfer on a leg's corner between two stations, the conical run-out
