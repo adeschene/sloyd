@@ -1,5 +1,6 @@
 import { createBoard, defaultArch, defaultShelfPinRow, holeInStock, holeTouches, partGeometry, stockChecks } from '../document/document';
-import type { Board, HoleRow, Mortise } from '../document/types';
+import type { BandType, Board, HoleRow, Mortise } from '../document/types';
+import { BUILT_IN_BAND } from '../document/bandModel';
 import type { V3 } from '../document/angleCuts';
 import { geometryBoard, shapedPart } from '../document/profiles';
 import { mortiseFaults, mortiseTouches, stepRoles } from '../document/mortises';
@@ -255,5 +256,30 @@ describe('a stepped mortise\'s mesh is watertight (the step a second piece; the 
     expect(boardUVSignature(a)).not.toBe(boardUVSignature(post));
     expect(boardUVSignature({ ...post, mortises: [step(square, 'min', 0.75)] })).not.toBe(boardUVSignature(a));
     expect(geometryKey({ ...post, mortises: [step(square, 'max', 0.5)] })).not.toBe(geometryKey(a));
+  });
+});
+
+describe('a FAULTED mortise draws watertight too (fu 878 G-d; inv 50 makes no exception)', () => {
+  it('an arched apron\'s broad-face mortise, faulted `off-flat` by a solid edging, closes with no open edge', () => {
+    const apron = { length: 30, width: 5, thickness: 0.75 };
+    const mt: Mortise = { id: 'm', face: 'thickness', from: 'max', along: 'length', alongFrom: 'min', station: 9, acrossFrom: 'max', inset: 0.5, long: 2, short: 0.25, depth: 0.375 };
+    const solid: BandType = { id: 'mp', name: 'Maple edging', kind: 'solid', thickness: 0.5, lengthAllowance: 0.5, material: 'maple', widthAllowance: 0.0625 };
+    const types: BandType[] = [BUILT_IN_BAND, solid];
+    const b: Board = { ...createBoard({ id: 'B', ...apron, curves: [{ id: 'a', ...defaultArch(apron)! }], mortises: [mt] }), bands: [{ side: { across: 'width', from: 'max' }, type: 'mp' }] };
+    expect(mortiseFaults(b, mt, types)).toEqual(['off-flat']);
+    const { bodies, holes, mortises } = partGeometry(b);
+    const meshes = [partMesh(b, bodies, holes, { bandTypes: types }).positions];
+    const m = mortisesMesh(b, mortises, bodies, types);
+    if (m) meshes.push(m.positions);
+    const count = new Map<string, number>();
+    for (const p of meshes) {
+      const key = (i: number) => `${p[3 * i]},${p[3 * i + 1]},${p[3 * i + 2]}`;
+      for (let t = 0; t < p.length / 9; t += 1) for (let e = 0; e < 3; e += 1) {
+        const edge = `${key(3 * t + e)}|${key(3 * t + ((e + 1) % 3))}`;
+        count.set(edge, (count.get(edge) ?? 0) + 1);
+      }
+    }
+    const open = [...count].filter(([edge, n]) => { const [x, y] = edge.split('|'); return (count.get(`${y}|${x}`) ?? 0) !== n; });
+    expect(open).toHaveLength(0);
   });
 });
