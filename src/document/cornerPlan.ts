@@ -245,7 +245,8 @@ function reach<P, F extends string>(p: Board, q: Board, k: number, kind?: JointK
 /** A corner end is FLUSH with its partner's OUTSIDE face (fu 891, the user's ruling 2026-11-29): `at` (`reach`'s own, never
  *  re-derived) within `TOUCH` of `far`. The ONE predicate: the box-joint corner pairing (`boxJoints.ts` `fingerCorners`)
  *  requires it of both ends; the planner (`planCorners`, `touchingNeighbours`) uses it only to choose between the corners
- *  ONE end is in, because before planning a butt end sits on its partner's NEAR face by design. */
+ *  ONE end is in, because before planning a butt end sits on its partner's NEAR face by design. An end pushed further
+ *  into the partner than `TOUCH` (a side nudged after planning) is no longer an assembled corner and pairs nothing. */
 export function flushWithFar(e: CornerEnd): boolean {
   return Math.abs(e.at - e.far) <= TOUCH;
 }
