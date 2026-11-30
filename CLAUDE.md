@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `39990ab4` (master; fu 878, the cut and chord limits), bundle `index-CyERsA7j.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (2026-11-30; before it fu 877 F2, `85451160`; detail: `docs/rounds.md`).
+- **Production: `fd659083` (master; fu 878 G-b, G-c, G-d), bundle `index-C0605N6U.js`, CSS `index-Bb-31Elj.css`, SCHEMA 44** (2026-11-30; before it fu 878's limits, `39990ab4`; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change) — but one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-11-30):** fu 878 G-b, G-c and G-d built on master, NOT deployed (no schema change; by eye owed for G-c/G-d). Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`), fu 877 F1 (`4959e247`), fu 877 F2 (`85451160`), fu 878's limits (`39990ab4`). Open, ask first: 882 B-1, 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **NEXT (2026-11-30):** nothing built and undeployed; by eye owed for fu 878 G-c/G-d (the user's). Shipped 2026-11-30 (each `docs/rounds.md`): the Plans round (`93cc1d7b`), fu 891's planner half (`8288971d`), the owed copy review (`852e5327`), fu 872 (d) (`dd16373d`), fu 877 F3 (`e734bb8b`), fu 886 G9 (`db134200`), fu 877 F1 (`4959e247`), fu 877 F2 (`85451160`), fu 878's limits (`39990ab4`), fu 878 G-b/c/d (`fd659083`). Open, ask first: 882 B-1, 879's new rules (N1's sliver rest, the one-level cycles); jest-dom 8 (fu 890) from 2026-12-03; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 

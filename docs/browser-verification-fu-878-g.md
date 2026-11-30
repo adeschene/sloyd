@@ -1,6 +1,6 @@
 # Browser verification — fu 878 G-b, G-c and G-d, 2026-11-30
 
-**Status: RUN 2026-11-30 in the user's Chrome: 3/3 PASS; the close look at the mesh owed to the user.** On `master` (`51e6b8ed`).
+**Status: RUN 2026-11-30 in the user's Chrome: 3/3 PASS; the close look at the mesh owed to the user.** On `master`; DEPLOYED 2026-11-30 as `fd659083` (`index-C0605N6U.js`).
 Gates: `npm run build` exit 0; `npm test` 504 files, 16403 passed, 2 todo.
 
 Dev server (`localhost:5199`) serving `master`, in the user's own Chrome, Claude driving through claude-in-chrome. No paid call;
