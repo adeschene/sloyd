@@ -31,7 +31,7 @@ Moved verbatim from `CLAUDE.md` 2026-11-01 (to keep it under ~60KB; its "Open fo
 - **Doubled biscuits and the biscuit copy review (fu 833 + 851 + 861, no schema change):** MERGED and DEPLOYED 2026-11-11 as `91ba6f74` (`index-CBJ2xIJR.js`); browser check 10/10 PASS (`docs/browser-verification-doubled-biscuits.md`, check 9 by the user's eye); DB-R1–R10 APPROVED; nothing owed; residue fu 863–868.
 - **Owed to the user, not code:** by eye — butt biscuits (fu 832, MERGED `8aa7f2b8`, schema 43, DEPLOYED 2026-11-06 as `index-B1jFzz3W.js`: `docs/browser-verification-butt-biscuits.md` 13 PASS, check 6 and three by-eye items owed; BB-R1–R29 APPROVED 2026-11-06; copy review fu 847 DEPLOYED `ae82779b`); biscuits (fu 769, DEPLOYED 2026-11-05 as `13a4f3fd`, schema 42: `docs/browser-verification-biscuits.md` 12/12 PASS, the by-eye items approved by the user; BI-R1–R17 in the spec's *Amended (build)* block APPROVED 2026-11-05; copy review fu 831 closed and DEPLOYED 2026-11-05 as `e955dd19`, `index-Ce8Hk-5Q.js`); dowelled miters (fu 680, DEPLOYED 2026-11-05 with copy review fu 824 as `8cc50b87`: `docs/browser-verification-dowelled-miters.md` 13 PASS + by eye "fine for now"; DM-R1–R9 approved; nothing owed but fu 830, the X-ray hole lines); keyed miters (fu 768, DEPLOYED 2026-11-04 as `44d2b28a`: `docs/browser-verification-keyed-miters.md` 8 PASS, the user approved KM-R1–R12); splined miters (`docs/browser-verification-splined-miters.md`'s by-eye list — the selected-line colour on every wood, cherry; its copy review fu 777 closed 2026-11-04, with 786 still open (778 closed 2026-11-13); the spec's *Amended (build)* block SM-R1–SM-R17 awaits approval; DEPLOYED 2026-11-04, `11f12c95`); through splines (`docs/browser-verification-through-splines.md`; the by-eye items approved 2026-11-04; its copy review fu 789 closed 2026-11-04); through, wedged and haunched tenons (the by-eye lists of `docs/browser-verification-through-tenons.md` and `docs/browser-verification-haunched-tenons.md`; deployed 2026-11-03, `a2871fb1`; copy review fu 756 done); hand-placed tenons (`docs/browser-verification-hand-tenons.md`'s by-eye list; the browser run passed 9/9 and 737 closed, 2026-11-03); counterbores (its spec's *Amended (build)*), 142, 272 (a phone),
   384(2), 393, 394 (`docs/rounds.md`); 465(2)–(4) (round tenons); 106 (touch/pen); 153 (a browser at quota); paid runs 172, 177. (The Plans walk, 2026-11-29 (the Plans walk), cleared: 357 in Brave, 402(2), joint callouts' print, apron tenons' by-eye list, hardware links' Plans table print (latent fixes too), placed dimensions 8 and 18, cam-and-bolt 3 and 8, selectable guides 16 and A–D, butt biscuits 6 and its by-eye items, slot joint callouts' crowding (left as is by ruling); 654 closed 2026-11-13. Box-joint corner tags (638) DEPLOYED 2026-11-30 in the Plans round (`93cc1d7b`), with 869 and 870; residue fu 891.) 336 (grain seam) waits for a shader session. By-eye checks per round: `docs/follow-ups.md`, "Open, per round (index)".
-- **Code review copy (2026-11-22/23):** CLOSED 2026-11-30 by the copy review (fu 874, 875, 879, with 882, 887 and 659; the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS; not deployed).
+- **Code review copy (2026-11-22/23):** CLOSED 2026-11-30 by the copy review (fu 874, 875, 879, with 882, 887 and 659; the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS; DEPLOYED 2026-11-30 as `852e5327`, `index-Chgpn75y.js`).
 - **Open, cosmetic and not small:** 33 (one drawn ring centre for every board's end grain).
 - **The feature-sized summary CLAUDE.md carried until 2026-11-01:** schema bump 265 (253 shipped as placed dimensions, schema 33, closed 2026-10-31); hardware 404–407; curves 364–366; every feature round's residue, from angle cuts to uneven corners (the set below).
 
@@ -9266,7 +9266,7 @@ reads fewer sets, or route an own-cut edit through Box joint the corners again. 
   near; its own fault note in Profiles says it is faulted.
 - The note names the end in part-local words (`the length max end`), as the dovetail line does; the refusals name no end.
 **Status:** open (copy review owed).
-**Status:** CLOSED 2026-11-30 by the copy review (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`)): the words approved; (a) one count line per kind per end (`Two curves reach …`, `Edge banding on two edges reaches …`, `jointOverlap.ts` `lines`, `cornerText.ts` `overlapSubject`); (b) part-local end words kept. Not deployed.
+**Status:** CLOSED 2026-11-30 by the copy review (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): the words approved; (a) one count line per kind per end (`Two curves reach …`, `Edge banding on two edges reaches …`, `jointOverlap.ts` `lines`, `cornerText.ts` `overlapSubject`); (b) part-local end words kept. Not deployed.
 
 **660. A re-plan over a kept overlap refuses (Amended JF-SD3).** Spec §4.2 listed "a re-plan of the joint" among the later edits whose
 overlap is KEPT; the build refuses it through the planner (the one decider) with the feature-in-the-way sentence, so a user with a kept
@@ -10891,7 +10891,7 @@ thickness shrink is kept in the session and dropped on load (the loader's delibe
 (b) a first load and a second load can differ in KEY ORDER only (a dissolved one-user shape; a file without the built-in band), which the
 fuzz cannot see (it compares canonical JSON) and nothing reads since R1 (a load is not a save).
 **Status:** MERGED `c48b192e` and DEPLOYED 2026-11-22 as `index-CzTfCq-U.js`; browser check 8/8 PASS. Open only for the copy review of the note under a cut
-**Status:** the kept-cut note's copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`)): `part`, not `board`, twice. Not deployed. S9 record-only.
+**Status:** the kept-cut note's copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): `part`, not `board`, twice. Not deployed. S9 record-only.
 that removes nothing ("It comes back if the board grows back to fit it.").
 
 **875. Linked and copied parts through the miter planners (code review 2026-11-22, R5a: M1, M2, M3, M4, M6, M8; M9 found).** Built
@@ -10921,7 +10921,7 @@ a dowel on the 45° face has irrational stations, and the mirror round trip leav
 the never-throws matrix over box joints, dovetails, corner plans, stretchers, aprons, cam joints and stretch (R4's fuzz ran most of them
 without a throw; cam joint, box joint, `mortiseToFit`, `fitApron` and `fitStretcher` barely ran).
 **Status:** MERGED `8faa1b31` and DEPLOYED 2026-11-23 as `index-B4kuC5os.js`; browser check 4/4 PASS (`docs/browser-verification-planners-r5.md`). Open only for the copy review of the `biscuitAgainShared` sentence; M9 and R5b remain (above).
-**Status:** `biscuitAgainShared` APPROVED as written 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`)). M9 and R5b remain (above).
+**Status:** `biscuitAgainShared` APPROVED as written 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`). M9 and R5b remain (above).
 
 **876. The never-throws matrix over the other planners (code review 2026-11-22, R5b); Fit the apron in either direction.** Built
 2026-11-23 on branch `planners-r5b`, no schema change. `src/store/store.plannerMatrix.test.ts`: box joints, dovetails, the cam joint,
@@ -11150,7 +11150,7 @@ guarded only by grounding, M's lap asks the inner test, where N's (b) is unguard
 least fixed point of "held", with a (b) chain counted as one span held when both its ends are) — a new rule, the owner's to ask for.
 N1's sliver rest unchanged (open; `REST_AREA` 1e-9 is the leaning rests' form of it). Suite 15859 + 2 todo across 476 files.
 **Status:** R8b part 2 done (tests and docs, nothing to deploy). R8 complete but for: N1's sliver rest and the one-level cycle family (both need a new rule: ask first), the hangs clauses' copy review (index).
-**Status:** the hangs clauses' copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`)): each names the part instead of `it` (`… only through Shelf`, `… not held without Shelf.`). Not deployed. Open: N1's sliver rest and the one-level cycle family (ask first).
+**Status:** the hangs clauses' copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): each names the part instead of `it` (`… only through Shelf`, `… not held without Shelf.`). Open: N1's sliver rest and the one-level cycle family (ask first).
 
 **880. What is printed (code review 2026-11-22, R9; branch `prints-r9`, no schema change).** Read whole by three parallel readers,
 each finding re-run by Claude before it was acted on: `diagram.ts`, `PartDiagram.tsx`, `diagramLabels.ts`, `labels.ts`,
@@ -11255,7 +11255,7 @@ built bodies on 5,000 parts, an oracle shown to fail under two mutations: NO und
 **Status:** built on `corners-r11`, not merged. Suite 16028 + 2 todo across 483 files.
 
 **Status:** MERGED `e303f2da` and DEPLOYED 2026-11-24 (`index-BTnGpKAB.js`, CSS unchanged, no schema change; rollback to `23c8dc4e` free). Browser check 2/2 PASS. Verified (curl only): `200` on `/` and a deep route in-network and at the edge; `index-BTnGpKAB.js` at both, sha256 matching `dist/` (fc8b036ebedab774…); the old JS 404s in-network; CSP at the edge. Open: B-1 (ask first), the `dovetailLipsFacing` copy review; record-only as above.
-**Status:** the `dovetailLipsFacing` copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`)): `here one corner laps its front face and the other its back.` Not deployed. Open: B-1 (ask first).
+**Status:** the `dovetailLipsFacing` copy CLOSED 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`): `here one corner laps its front face and the other its back.` Not deployed. Open: B-1 (ask first).
 
 **883. Grain through the numbers (code review 2026-11-22, R12; branch `grain-r12`, no schema change).**
 - **N2, FIXED (decision D13):** the cut list's nominal tag (`CutListRow.nominal`, and so the label's `(1×4)` and the Cut list panel's tag) read
@@ -11463,7 +11463,7 @@ rethrows a body-read failure unwrapped; `client.js` retries only on a failed res
   by that much).
 **Status:** built on `client-r16`, not merged. Suite 16147 + 2 todo across 495 files; `npm run build` passes. One timing guard (curvesPerf) failed at load ~25 (host ffmpeg jobs) and fails worse on `master` at the same load: load, not R16. Every fix mutation-checked: 25 mutants, all killed in the end (R5, a failure billed only on a fallback model, survived until its own test was added).
 **Status:** MERGED `1cc989db` and DEPLOYED 2026-11-29 (`index-XJTDQ3WG.js`, CSS unchanged). Verified (curl only): `200` on `/` and a deep route in-network and at the edge; `index-XJTDQ3WG.js` (CSS unchanged) at both, sha256 matching `dist/` (89a0663a1e300f64…); the old JS 404s in-network; CSP at the edge; `Choose a model in Settings` in the edge bundle. Open: the copy review of the four sentences; effort retune (ask first).
-**Status:** the four sentences APPROVED as written 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`)). Open: effort retune (ask first).
+**Status:** the four sentences APPROVED as written 2026-11-30 (the user's "use your suggestions"; `c5f459b7`, browser check 3/3 PASS (`docs/browser-verification-copy-review-2026-11-30.md`), DEPLOYED 2026-11-30 as `852e5327`). Open: effort retune (ask first).
 
 **888. Deploy and dependencies (code review 2026-11-22, R17; branch `deps-r17`, no schema change).**
 - **`npm audit`: 8 advisories (4 high), every one in build and test tooling, none in what ships** (`npm audit --omit=dev`:
