@@ -8462,3 +8462,37 @@ sentence "a drawer corner lands in Front", which measured false on real geometry
 unreachable or loosened tests were tightened. Suite at the records commit: 503 files, 16249 tests passed, 2 todo (all green).
 
 After the records: the user ruled the touching-drawers case be built before merge (fu 891). Two drawers touching side by side or back to back had paired nothing at the shared plane, because an end on the neighbour's NEAR face counted as a second partner; `fingerCorners` now requires each end flush (to `TOUCH`) with the partner's FAR face, read off `reach`'s own `CornerEnd.at`/`far` (`481d422a`, `7b3d95a4`). The narrowing it costs: a side nudged more than 1/32" after planning keys as two lone ends; `planCorners` keeps the slab-only test (ask first). The user confirmed R11, R12 and R13, and the browser check ran 8/8 PASS in the user's Chrome, 4 and 7 by eye (`e0667c7e`). Merged `--no-ff` as `93cc1d7b` (build exit 0; 503 files, 16348 passed, 2 todo) and deployed 2026-11-30: Verified (curl only): `200` on `/` and a deep route in-network and at the edge; `index-CT2udVlk.js` (CSS `index-Bb-31Elj.css` unchanged) at both, sha256 matching `dist/` (a2e8f98443227a64…); the old JS 404s in-network; CSP at the edge.
+
+## Follow-ups on master, 2026-11-30 (fu 891's planner half, the copy review, fu 872 (d), 877 F3, 886 G9; five deploys, no schema change)
+
+A run of small rounds straight on `master`, each reproduced before it was fixed, browser-checked in the user's Chrome on the dev
+server, and deployed on its own "merge and deploy".
+
+**Touching neighbours in the corner planner (fu 891, `396f812b`, deployed `8288971d`).** Reproduced: two butt drawers set flush back
+to back refused box joints (`Back meets two parts at one end.`), and side by side the re-plan refused; dovetails share the planner and
+the bug. The pairing's far-face rule could not simply be reused, as first proposed: before planning a butt end sits on its partner's
+NEAR face by design. `touchingNeighbours` breaks the tie instead (an end in two or more candidates keeps the ONE it is flush in; an end
+left in none refuses rather than silently losing a corner), placed before the containers test so two drawers in two assemblies plan.
+`flushWithFar` moved to `cornerPlan.ts`. Browser 5/5 (box joints, re-plan, dovetails, re-plan, reload).
+
+**The owed copy review (fu 887, 882, 879, 874, 875, 659; `c5f459b7`, deployed `852e5327`).** The user's "use your suggestions": the
+support check's hangs clauses name the part instead of `it`; the kept-cut note says `part`; the lipped-corners refusal reads `one corner
+laps its front face and the other its back`; the kept-overlap notes print one count line per kind per end (`Two curves reach …`,
+`Edge banding on two edges reaches …`); 887 and 875 approved as written. Browser 3/3; the hangs sentence reaches only Generate's
+feedback, so its tests are its check.
+
+**A still click on a gizmo handle (fu 872 (d), deployed `dd16373d`).** Reproduced two ways, not one: over the floor the click
+deselected the part, and over another part it selected that part (R3F's ray passed through the handles, which are not R3F targets).
+Older than R2. The gizmo now marks a press the controls took as a handle press and a capture-phase click/dblclick listener on R3F's
+connected element stops it, the GuidePicker pattern. Browser 9/9, the guard's removal red after a reload; touch owed with fu 106.
+
+**A mirrored whole-edge Bow (fu 877 F3, deployed `e734bb8b`).** Option A by the user's choice: `bowFields(c, part)` reads a MAX-end Bow
+(what a mirror leaves) as a Bow only at the part's whole edge exactly, where it is the same wood, and keeps `from: 'max'` so an edit
+keeps the stored flag; no schema, control or design-form change. Browser 4/4 (Properties, an edit, a short mirrored Bow stays a curve,
+the Plans key).
+
+**The batch planner may propose curves (fu 886 G9, deployed `db134200`).** `CONCEPTS_SYSTEM` still said `no curves`; it now names curves
+and edge profiles and proposes curves on the designer's own condition. Paid check, 6 calls: a hall table asked for an arch and rounded
+corners got both in two designs; a Shaker bookcase got none.
+
+Suite at the end: 503 files, 16367 tests passed, 2 todo (the `curvesPerf` bead guard fails under the full run's load and passes alone).
