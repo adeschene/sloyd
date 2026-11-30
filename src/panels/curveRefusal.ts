@@ -103,6 +103,8 @@ export function refusalFor(board: Board, curve: CurveCut | null, next: Draft, co
   return holeRefusal(board, post);
 }
 
+/** Stopped chamfers spec C4: an End to end chamfer on a straight side is an Angles chamfer. */
+const CHAMFER_FULL_REFUSAL = 'A chamfer the whole length of a straight edge is an Angles chamfer: add it under Angles, or stop it short of an end.';
 /** The refusal for a profile fault an edit would ADD (P12; b1's Q6): THE one home, read by the Profiles row and by Curves
  *  (an edit of the curve under a profile, Review Focus 2). */
 export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
@@ -110,6 +112,7 @@ export const PROFILE_REFUSAL: Record<ProfileFault['kind'], string> = {
   overlap: 'Overlaps another profile on this edge — move it first.',
   'runs-off': 'Runs off the part — reduce the size first.',
   'too-tight': 'Too tight for the curve — reduce the size first.',
+  'chamfer-full': CHAMFER_FULL_REFUSAL,
 };
 
 /** Each stored profile's fault kinds as JUDGED (`profileFaults`, swept where swept-shaped — never the view's straight
@@ -152,6 +155,8 @@ export function curveEditRefusal(f: ProfileFault, p: ProfileCut): string {
     case 'runs-off': return `${said(profileFaultText(f))} — reduce ${w} first.`;
     case 'overlap': return `${said(profileFaultText(f))} — move ${w} first.`;
     case 'stop-off': return `A stop on ${w} runs off the part — move it first.`;
+    // A curve edit that straightens the side under a following End to end chamfer (C4): the same words as the row's.
+    case 'chamfer-full': return CHAMFER_FULL_REFUSAL;
   }
 }
 

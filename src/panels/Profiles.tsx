@@ -41,6 +41,14 @@ const PRESET_EDGES: readonly ProfileEdge[] = [...PROFILE_EDGES].sort((a, b) => {
 type RunKind = 'through' | 'stopped' | 'loop';
 const RUN_LABEL: Record<RunKind, string> = { through: 'End to end', stopped: 'Stopped', loop: 'All round' };
 type StationRun = { start: ProfileEnd; end: ProfileEnd };
+/** Run → Stopped's seed, THE one home (also the Chamfer preset's run, stopped chamfers spec C4): 3" in from each end of
+ *  `side` (or a quarter of the run, if shorter), in canonical order for `face`. */
+function stoppedSeed(board: Pick<Board, Dimension>, face: CutFrom, side: ProfileSide): StationRun {
+  const L = board[runDim(side)];
+  const start = Math.min(3, L / 4);
+  const at = (a: number): ProfileEnd => ({ side: { ...side }, from: 'min', at: a });
+  return canonicalRun(board, face, { start: at(start), end: at(L - start) });
+}
 /** The End to end run on `side` (the form `isSwept` judges a side by). */
 const throughRun = (side: ProfileSide): StationRun => ({ start: { side: { ...side }, through: 'min' }, end: { side: { ...side }, through: 'max' } });
 type Next = Omit<ProfileCut, 'id'>;
@@ -254,19 +262,13 @@ function ProfileRow({ board: stored_, profile }: { board: Board; profile: Profil
   };
   /** The Side select: on a one-side run both ends move (a2, the stations kept); on two sides, Start alone (Q26). */
   const onSide = (s: ProfileSide): Next => (twoSides ? moveEnd('start', s) : build(withSide(s)));
-  /** Run → Stopped seeds 3" in from each end (or a quarter of the run, if shorter). */
-  const stoppedRun = (): Next['run'] => {
-    const start = Math.min(3, L / 4);
-    const at = (a: number): ProfileEnd => ({ side: { ...side }, from: 'min', at: a });
-    return { start: at(start), end: at(L - start) };
-  };
   /** A Run change keeps the fields; from All round, End to end and Stopped take the default edge's side (the side the
    *  loop's fields read as). */
   const withRun = (k: RunKind): Next => {
     const next = profileFromFields(normal(p));
     if (k === 'through') return next;
     if (k === 'loop') return { ...next, run: { loop: true } };
-    return { ...next, run: canonicalRun(stored_, next.face, stoppedRun() as StationRun) };
+    return { ...next, run: stoppedSeed(stored_, next.face, side) };   // Run → Stopped: 3" in from each end (or L/4)
   };
   const kindR = useReasons(key, board, PROFILE_KINDS, p.kind, (k) => refuse(build(asKind(k)), null));
   const faceR = useReasons(key, board, ['max', 'min'] as const, p.vFrom, (f) => refuse(build(withFace(f)), null));
@@ -425,8 +427,17 @@ export function Profiles({ board: stored }: { board: Board }) {
   // not added and refused (the Curves precedent).
   // A SWEPT preset (an edge whose side follows a curve or corner, profile runs b1) is judged by its own faults alone — its
   // chunk-1 curve is not what gets built.
+  // C4: the Chamfer preset is a STOPPED run (Run → Stopped's seed), since one End to end on a straight side is an Angles
+  // chamfer (`chamfer-full`); every other kind's preset is its chunk-1 curve's End to end run, as before.
+  const presetOf = (c: Draft): Omit<ProfileCut, 'id'> => {
+    const base = profileOf(c)!;
+    if (base.kind !== 'chamfer') return base;
+    return { ...base, run: stoppedSeed(stored, base.face, (base.run as StationRun).start.side) };
+  };
+  // The curve check reads the chunk-1 curve (its cross-section faults are the stopped run's too); the profile checks judge
+  // the preset ProfileCut itself.
   const fits = (c: Draft): boolean => {
-    const preset: ProfileCut = { ...profileOf(c)!, id: '__preset0' };
+    const preset: ProfileCut = { ...presetOf(c), id: '__preset0' };
     if (!isSwept(stored, preset) && curveFaults(board, c).length > 0) return false;
     const after: Board = { ...stored, profiles: [...stored.profiles, preset] };
     // Nor one that would overlap a profile already on its edge (P12), nor ADD a fault to any stored profile (inv 53; R14).
@@ -443,7 +454,7 @@ export function Profiles({ board: stored }: { board: Board }) {
   const items = useMemo(() => PROFILE_KINDS.flatMap((kind) => {
     const edges = jointed
       ? [clearPlacement(stored, bandTypes, PRESET_EDGES.filter((e) => { const c = defaultProfile(board, kind, e); return !!profileFields(c) && fits(c); }),
-        (b, e) => ({ ...b, profiles: [...b.profiles, { ...profileOf(defaultProfile(board, kind, e))!, id: '__preset0' }] }))].filter((e) => e !== undefined)
+        (b, e) => ({ ...b, profiles: [...b.profiles, { ...presetOf(defaultProfile(board, kind, e)), id: '__preset0' }] }))].filter((e) => e !== undefined)
       : PRESET_EDGES;
     for (const edge of edges) {
       const c = defaultProfile(board, kind, edge);
@@ -454,7 +465,7 @@ export function Profiles({ board: stored }: { board: Board }) {
         : kind === 'bead' ? `${f(d.size)} radius, ${f(d.fillet!)} quirk`
         : `${f(d.size)} radius`;
       const where = `${FACE_LABEL[edge.vFrom]} · ${sideLabel(sideOfEdge(edge))}`;
-      return [{ label: KIND_LABEL[kind], detail: `${size}, ${where}`, run: () => setError(addProfiles(stored.id, [profileOf(c)!])) }];
+      return [{ label: KIND_LABEL[kind], detail: `${size}, ${where}`, run: () => setError(addProfiles(stored.id, [presetOf(c)])) }];
     }
     return [];
   }), [stored, units, addProfiles, bandTypes]); // eslint-disable-line react-hooks/exhaustive-deps -- board, f, fits and jointed derive from stored and units

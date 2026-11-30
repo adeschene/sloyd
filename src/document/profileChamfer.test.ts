@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CURRENT_VERSION, createBoard, createDocument, migrateDocument } from './document';
-import { curveLines } from './curveText';
+import { CURRENT_VERSION, chamferCut, createBoard, createDocument, defaultChamfer, migrateDocument, partGeometry } from './document';
+import { bodyVolume } from './bodies';
+import { curveLines, profileFaultNote } from './curveText';
 import { defaultArch, defaultBow, defaultCorner, defaultNotch, curveAs, type CurveKindChoice } from './curves';
-import { DEFAULT_PROFILE_EDGE, PROFILE_KINDS, defaultProfile, mirrorProfile, profileAsymmetric, profileCurve, profileFields, profileFromFields, type ProfileFields } from './profiles';
+import { DEFAULT_PROFILE_EDGE, PROFILE_KINDS, defaultProfile, geometryBoard, mirrorProfile, profileAsymmetric, profileCurve, profileFaults, profileFields, profileFromFields, runsStraight, viewProfileFaults, type ProfileFields } from './profiles';
+import { isSwept } from './profilePath';
+import { apronArch, topCorners } from './sweepFixtures';
 import { sameShared } from './links';
 import { IMPERIAL } from '../units/length';
 import type { Board, ProfileCut } from './types';
@@ -75,5 +78,75 @@ describe('chamfer profile kind (fu 275, task 1)', () => {
   it('profileFromFields writes no fillet or depth for a chamfer', () => {
     const p = profileFromFields({ through: 'length', uFrom: 'max', vFrom: 'max', kind: 'chamfer', facing: 'v', size: 0.25 });
     expect(Object.keys(p).sort()).toEqual(['face', 'facing', 'kind', 'run', 'size']);
+  });
+});
+
+// ── Task 2: chamfer-full (spec C4): an AUTHORING fault only, never a change to what builds ──
+describe('chamfer-full (fu 275, task 2; spec C4)', () => {
+  const TOP_LONG = { across: 'width', from: 'max' } as const;
+  const FRONT = { across: 'width', from: 'min' } as const;
+  const full = (side: { across: 'length' | 'width'; from: 'min' | 'max' } = TOP_LONG, size = 0.25): ProfileCut =>
+    ({ id: 'p1', face: 'max', kind: 'chamfer', size, facing: 'face', run: { start: { side, through: 'min' }, end: { side: { ...side }, through: 'max' } } });
+  const plain = (p: ProfileCut): Board => createBoard({ length: 30, width: 3, thickness: 0.75, profiles: [p] });
+  const kinds = (b: Board) => profileFaults(b, b.profiles[0]!).map((f) => f.kind);
+  const volume = (b: Board) => partGeometry(b).bodies.reduce((v, x) => v + bodyVolume(x), 0);
+
+  it('fires End to end on a straight side', () => {
+    const b = plain(full());
+    expect(isSwept(b, b.profiles[0]!)).toBe(false);
+    expect(kinds(b)).toEqual(['chamfer-full']);
+    // whatever opts.straight is
+    expect(profileFaults(b, b.profiles[0]!, { straight: true }).map((f) => f.kind)).toEqual(['chamfer-full']);
+  });
+  it('not when stopped (either end a station)', () => {
+    const p = full();
+    const run = p.run as { start: object; end: object };
+    const atStart: ProfileCut = { ...p, run: { ...run, start: { side: TOP_LONG, from: 'min', at: 3 } } as ProfileCut['run'] };
+    const atEnd: ProfileCut = { ...p, run: { ...run, end: { side: TOP_LONG, from: 'max', at: 3 } } as ProfileCut['run'] };
+    expect(kinds(plain(atStart))).toEqual([]);
+    expect(kinds(plain(atEnd))).toEqual([]);
+  });
+  it('not All round', () => {
+    expect(kinds(plain({ ...full(), run: { loop: true } }))).toEqual([]);
+  });
+  it('another kind End to end on a straight side does not fire', () => {
+    expect(kinds(plain({ ...full(), kind: 'roundover', fillet: 0 }))).toEqual([]);
+  });
+  it('not when it follows: End to end round an Arch, and round corners', () => {
+    const arch: Board = { ...apronArch, profiles: [full(FRONT)] };
+    expect(isSwept(arch, arch.profiles[0]!)).toBe(true);
+    expect(kinds(arch)).toEqual([]);
+    // the same run round 1/4" corners at 1/2": its sweep faults too-tight, and only that
+    const tight = topCorners(0.25, full(FRONT, 0.5));
+    expect(isSwept(tight, tight.profiles[0]!)).toBe(true);
+    expect(kinds(tight)).toEqual(['too-tight']);
+  });
+  it('a too-tight swept chamfer still falls back to straight, its straight form fault-free (chamfer-full never blocks a fallback)', () => {
+    const tight = topCorners(0.25, full(FRONT, 0.5));
+    const view = geometryBoard(tight);
+    const curve = view.curves.find((c) => c.id === 'p1')!;
+    expect(curve).toBeDefined();
+    expect(runsStraight(curve)).toBe(true);
+    expect(viewProfileFaults(curve)).toEqual([]);
+  });
+  it('builds its wood: the same wood as the Angles chamfer on that edge', () => {
+    const base = createBoard({ length: 30, width: 3, thickness: 0.75 });
+    const leg = defaultChamfer(base).points[0]![1];   // 1/8" on this part
+    // The Angles default is on the width-max / thickness-max edge: the profile's face max, side width max.
+    const angles = { ...base, angleCuts: [{ id: 'a1', ...defaultChamfer(base) }] };
+    expect(defaultChamfer(base)).toEqual(chamferCut({ face: 'width', from: 'max', along: 'thickness', alongFrom: 'max', legFace: leg, legAlong: leg }, base));
+    const prof = { ...base, profiles: [full(TOP_LONG, leg)] };
+    expect(kinds(prof)).toEqual(['chamfer-full']);
+    const plainV = 30 * 3 * 0.75;
+    expect(Math.abs(volume(angles) - (plainV - 0.5 * leg * leg * 30))).toBeLessThan(1e-9);
+    expect(Math.abs(volume(prof) - volume(angles))).toBeLessThan(1e-9);
+  });
+  it('noted, not refused, on load: kept, and the note reads the C4 words', () => {
+    const b = load([{ ...full(), run: { start: { side: { across: 'width', from: 'max' }, through: 'min' }, end: { side: { across: 'width', from: 'max' }, through: 'max' } } }]);
+    expect(b.profiles).toHaveLength(1);
+    const curve = geometryBoard(b).curves.find((c) => c.id === 'p1')!;
+    expect(viewProfileFaults(curve)).toEqual([{ kind: 'chamfer-full' }]);
+    expect(viewProfileFaults(curve).map(profileFaultNote)).toEqual(['Runs the whole length of a straight edge, the same cut as an Angles chamfer.']);
+    expect(curveLines(b, IMPERIAL)[0]).toMatch(/ — check: runs the whole length of a straight edge, the same cut as an Angles chamfer$/);
   });
 });

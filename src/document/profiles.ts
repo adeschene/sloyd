@@ -291,7 +291,11 @@ export function profileSpan(board: Pick<Board, Dimension>, p: ProfileCut): Curve
   return { lo: Math.min(a, b), hi: Math.max(a, b), stopLo: !('through' in lo), stopHi: !('through' in hi) };
 }
 
-export type ProfileFault = { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' };
+/** `chamfer-full` (stopped chamfers spec C4) is an AUTHORING fault only: a chamfer End to end on a STRAIGHT side is an
+ *  Angles chamfer's wood, so authoring refuses it (an ADDED fault) and a stored one is noted; it never changes a build — it
+ *  is decided on the SHAPE (`isSwept`), so a swept-shaped run never has it and no fallback (`fallsBack`, `stopFallsBack`)
+ *  or swept build (`builtSwept`) ever reads it, and a view curve builds whatever its faults. */
+export type ProfileFault = { kind: 'stop-off' } | { kind: 'overlap'; other: string } | { kind: 'runs-off' } | { kind: 'too-tight' } | { kind: 'chamfer-full' };
 /** A one-side run's extent along its side, End to end included ([0, L]); null for a run chunk a2 does not build. */
 function extentOf(board: Pick<Board, Dimension>, p: ProfileCut): [number, number] | null {
   if (!oneSide(p.run)) return null;
@@ -502,6 +506,9 @@ function judge(board: FaultBoard, p: ProfileCut, straight: boolean, phase1 = fal
     if (arcTight || vanishes || (!runsOff && !!chain && (!skeletonFits(board, chain, reach) || !builds()))) out.push({ kind: 'too-tight' });
   }
   if (stopOff) out.push({ kind: 'stop-off' });
+  // C4: decided on the SHAPE, never on `swept` (false on every straight judgement), so it is the same whatever `straight`
+  // is — a swept-shaped run never has it, and `fallsBack`'s straight judgement cannot gain it.
+  if (p.kind === 'chamfer' && endToEnd(p.run) && !isSwept(stored, p)) out.push({ kind: 'chamfer-full' });
   let outline: FaceOutline | null | undefined;
   let mine: Map<number, [number, number]> | null | undefined;
   for (const q of board.profiles) {

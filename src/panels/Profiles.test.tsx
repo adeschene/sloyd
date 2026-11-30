@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
 import { cornerCurve, createBoard, createDocument, curveFaults, holeFaults, defaultProfile, profileFields, profileOf, profileFromFields, profileToFields, geometryBoard, migrateDocument, PROFILE_EDGES, PROFILE_KINDS } from '../document/document';
 import { profileCurve, profileAsCurve } from '../document/profiles';
-import type { Board, CurveCut, HoleRow } from '../document/document';
+import type { Board, CurveCut, HoleRow, ProfileCut, ProfileEnd } from '../document/document';
 import { Properties } from './Properties';
 import { canonicalRun, endPos, profileFaults, travelSign } from '../document/profiles';
 import { holeRefusal, pastHalfCircle, profileRefusal, refusalFor } from './curveRefusal';
@@ -12,6 +12,9 @@ import { sweptLine } from '../document/curveText';
 import { formatLength } from '../units/length';
 import { isSwept } from '../document/profilePath';
 import { withDovetails } from '../document/dovetailModel';
+import { fingerLayout, notchCuts } from '../document/boxJoints';
+import { jointZones } from '../document/jointOverlap';
+import { endToEnd, oneSide, runDim } from '../document/profiles';
 import { dovetailMoveClear } from '../document/dovetailText';
 
 const top = (over: Partial<Board> = {}) => createBoard({ id: 'top', name: 'Top', length: 36, width: 20, thickness: 0.75, ...over });
@@ -724,7 +727,11 @@ describe('presets take the first edge that fits (final fix F2)', () => {
       expect(menu.map((x) => ITEMS.find((label) => x.textContent!.startsWith(label)))).toEqual(ITEMS);
       await user.click(screen.getByRole('button', { name: ITEMS[n]! }));
       const p = profiles()[0]!;
-      expect(p).toEqual({ id: p.id, ...profileOf(defaultProfile(b, kind))! });
+      const a1 = profileOf(defaultProfile(b, kind))!;
+      // Stopped chamfers C4: the Chamfer preset (no a1 precedent) is Run → Stopped's seed on the same edge, 3" in from each end.
+      const side = { across: 'width', from: 'max' } as const;
+      const want = kind === 'chamfer' ? { ...a1, run: canonicalRun(b, a1.face, { start: { side, from: 'min', at: 3 }, end: { side: { ...side }, from: 'min', at: 33 } }) } : a1;
+      expect(p).toEqual({ id: p.id, ...want });
       cleanup(); // R15: unmounts the earlier tree (clearing innerHTML left it mounted, and its store updates ran outside act())
     }
   });
@@ -1343,5 +1350,46 @@ describe('a refused update on a dovetailed part (joints on featured parts, spec 
     expect((screen.getByLabelText(/^Start \(from the/) as HTMLInputElement).value).toBe(shown);
     expect(profiles()[0]).toEqual(p);
     expect(useStore.getState().past.length).toBe(0);
+  });
+});
+
+// Stopped chamfers (fu 275, spec C4): the Chamfer preset is a STOPPED run, Run → Stopped's seed (min(3, L/4) in from each end).
+describe('the Chamfer preset is stopped (spec C4)', () => {
+  const seededStops = (b: Board, p: ProfileCut) => {
+    expect(p.kind).toBe('chamfer');
+    expect(oneSide(p.run) && !endToEnd(p.run)).toBe(true);
+    const run = p.run as { start: ProfileEnd; end: ProfileEnd };
+    const L = b[runDim(run.start.side)];
+    const seed = Math.min(3, L / 4);
+    expect([endPos(b, run.start), endPos(b, run.end)].sort((x, y) => x - y)).toEqual([seed, L - seed]);
+    expect(profileFaults(b, p)).toEqual([]);
+  };
+  it('on a plain 30 x 3 x 3/4 part: offered, and stored 3" in from each end', async () => {
+    const user = userEvent.setup();
+    const b = createBoard({ id: 'top', name: 'Rail', length: 30, width: 3, thickness: 0.75 });
+    open(b);
+    await user.click(screen.getByRole('button', { name: '+ Add profile' }));
+    expect(screen.getByRole('button', { name: 'Chamfer' })).toHaveTextContent(/^Chamfer1\/4", Top · Width max side$/);
+    await user.click(screen.getByRole('button', { name: 'Chamfer' }));
+    const p = profiles()[0]!;
+    expect(Object.keys(p).sort()).toEqual(['face', 'facing', 'id', 'kind', 'run', 'size']);
+    seededStops(b, p);
+    expect([endPos(b, (p.run as { start: ProfileEnd }).start), endPos(b, (p.run as { end: ProfileEnd }).end)].sort((x, y) => x - y)).toEqual([3, 27]);
+  });
+  it('on a box-jointed part (the jointed branch): offered, and stored min(3, L/4) in from each end', async () => {
+    const user = userEvent.setup();
+    const l = fingerLayout(4.5, 0.5)!;
+    const b = createBoard({ id: 'top', name: 'Side', length: 18, width: 4.5, thickness: 0.5, cuts: notchCuts(l, true, 'max', 'length', 'min', 'width', 0.5, ['n0', 'n1', 'n2', 'n3']) });
+    expect(jointZones(b).length).toBeGreaterThan(0);
+    open(b);
+    await user.click(screen.getByRole('button', { name: '+ Add profile' }));
+    await user.click(screen.getByRole('button', { name: 'Chamfer' }));
+    expect(profiles()).toHaveLength(1);
+    const p = profiles()[0]!;
+    seededStops(b, p);
+    // The STOPPED preset clears the finger zone (length 0..1/2) on the long edge, so the jointed branch keeps the first edge;
+    // judged End to end it would hit the fingers and move to an end.
+    expect((p.run as { start: ProfileEnd }).start.side.across).toBe('width');
+    expect([endPos(b, (p.run as { start: ProfileEnd }).start), endPos(b, (p.run as { end: ProfileEnd }).end)].sort((x, y) => x - y)).toEqual([3, 15]);
   });
 });

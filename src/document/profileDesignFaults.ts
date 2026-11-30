@@ -12,7 +12,7 @@ import { localToDir } from './taperWorld';
 import { NONE_CARRIED, twoSideRun, type CarriedFeatures } from './featureCarry';
 
 /** The kinds a design profile can fault with: `profileFaults`' and a straight run's prism faults (`curveFaults`). */
-type Kind = 'overlap' | 'runs-off' | 'stop-off' | 'too-tight' | 'cuts-through';
+type Kind = 'overlap' | 'runs-off' | 'stop-off' | 'too-tight' | 'chamfer-full' | 'cuts-through';
 
 /** Each fault in the design's words (AI-profiles spec R6.1); the edge is named before it. */
 const PHRASE: Record<Kind, string> = {
@@ -20,6 +20,8 @@ const PHRASE: Record<Kind, string> = {
   'runs-off': 'is bigger than the edge',
   'stop-off': 'stops off its edge',
   'too-tight': 'is too big for a curve on its path',
+  // Stopped chamfers C4 (fu 275; Task 4 owns the final words): the whole length of a straight edge is an "angles" chamfer.
+  'chamfer-full': 'runs the whole length of a straight edge: write it in "angles" as a chamfer, or stop it short of an end',
   'cuts-through': 'cuts right through the part',
 };
 

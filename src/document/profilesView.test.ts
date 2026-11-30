@@ -8,7 +8,7 @@ import { boardSnapPoints } from './snapPoints';
 import { stockProbe } from './cuts';
 import { buildDiagrams } from './diagram';
 import { drawView, FRONT, SIDE, TOP, ISO } from './drawing';
-import { partFeatures } from './featureKeys';
+import { FAULT_SUFFIX, partFeatures } from './featureKeys';
 import { holeFaults, holeInStock, intoCurve } from './holeFaults';
 import { buildCutList } from './cutlist';
 import { bodyMesh, boardUVSignature, drawsAsBox } from '../viewport/grainTiling';
@@ -50,6 +50,25 @@ function fixtures(): { name: string; board: Board }[] {
     cuts: [groove], curves: [{ id: 'p', ...profileCurve(fields({ kind: 'roundover', size: 0.25, fillet: 0 })) }] }) });
   return out;
 }
+/**
+ * Stopped chamfers C4 (the controller's ruling): a chunk-1 curve that reads as a chamfer migrates to an End to end chamfer
+ * on a straight side, KEPT and NOTED (`chamfer-full`). Its words are chunk 1's PLUS the note: each bench line gains the
+ * check suffix, each feature callout the fault suffix; every other kind's words are unchanged.
+ */
+const CHECK = ' — check: runs the whole length of a straight edge, the same cut as an Angles chamfer';
+const isPlain = (x: object) => Array.isArray(x) || Object.getPrototypeOf(x) === Object.prototype;
+function noted<T>(x: T): T {
+  if (typeof x === 'string') return (x.startsWith('Chamfer ') ? (x.includes(' on ') ? x + CHECK : x + FAULT_SUFFIX) : x) as T;
+  if (x === null || typeof x !== 'object' || !isPlain(x)) return x;
+  if (Array.isArray(x)) return x.map(noted) as T;
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, noted(v)])) as T;
+}
+/** Every string anywhere in `x`, for the four-edge chamfer: a noted set never collapses (a faulted line keeps its own). */
+function strings(x: unknown): string[] {
+  if (typeof x === 'string') return [x];
+  if (x === null || typeof x !== 'object' || !isPlain(x)) return [];
+  return Object.values(x).flatMap(strings);
+}
 const migrate = (b: Board): Board => {
   const raw = JSON.parse(JSON.stringify({ ...createDocument('T'), version: 17, boards: [b] }));
   return migrateDocument(raw).boards[0] as Board;
@@ -82,9 +101,19 @@ describe('every reader sees a migrated profile exactly as chunk 1 did (profile r
         const p = { length: (i * 7.31) % 36, width: (i * 3.77) % 20, thickness: (i * 0.0193) % 0.75 };
         expect(probe1(p)).toBe(probe0(p));
       }
-      expect(buildDiagrams(m, UNITS)).toEqual(buildDiagrams(board, UNITS));
-      expect(curveLineEntries(m, UNITS)).toEqual(curveLineEntries(board, UNITS));
-      expect(partFeatures(m, UNITS)).toEqual(partFeatures(board, UNITS));
+      const chamfer = name.includes('chamfer');
+      const doc = (b: Board) => ({ ...createDocument('T'), boards: [b] });
+      if (name === 'four-edge chamfer') {
+        // Each edge's own chunk-1 line plus the note (no four-edge collapse for faulted lines), and nothing un-noted anywhere.
+        expect(curveLineEntries(m, UNITS)).toEqual(board.curves.map((c) => ({ ids: [c.id], text: curveLineEntries({ ...board, curves: [c] }, UNITS)[0]!.text + CHECK })));
+        expect(partFeatures(m, UNITS).map((f) => f.text)).toEqual(board.curves.map(() => `Chamfer 3/8"${FAULT_SUFFIX}`));
+        for (const t of [...strings(buildDiagrams(m, UNITS)), ...strings(buildCutList(doc(m)))]) if (t.startsWith('Chamfer ')) expect(t.endsWith(CHECK)).toBe(true);
+      } else {
+        const words = chamfer ? noted : <T,>(x: T) => x;
+        expect(buildDiagrams(m, UNITS)).toEqual(words(buildDiagrams(board, UNITS)));
+        expect(curveLineEntries(m, UNITS)).toEqual(words(curveLineEntries(board, UNITS)));
+        expect(partFeatures(m, UNITS)).toEqual(words(partFeatures(board, UNITS)));
+      }
       for (const r of board.holes) expect(holeFaults(m, r)).toEqual(holeFaults(board, r));
       // intoCurve and holeInStock are called directly by the hole drawing and the viewport's hole mesh (not only via holeFaults).
       boardHoles(board).forEach((h, i) => {
@@ -100,8 +129,7 @@ describe('every reader sees a migrated profile exactly as chunk 1 did (profile r
         expect(drawsAsBox(m, g1.bodies[i]!, holes1)).toBe(drawsAsBox(board, body, holes0));
         expect(bodyMesh(m, g1.bodies[i]!, holes1, g1.bodies)).toEqual(bodyMesh(board, body, holes0, g0.bodies));
       });
-      const doc = (b: Board) => ({ ...createDocument('T'), boards: [b] });
-      expect(buildCutList(doc(m))).toEqual(buildCutList(doc(board)));
+      if (name !== 'four-edge chamfer') expect(buildCutList(doc(m))).toEqual(chamfer ? noted(buildCutList(doc(board))) : buildCutList(doc(board)));
     });
   }
   it('partGeometry of a migrated part computed FIRST (no cache hit from the original) gives the original\'s edges', () => {
