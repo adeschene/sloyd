@@ -791,3 +791,19 @@ describe('cam-and-bolt presets (spec §4)', () => {
     expect(defaultCamBoltBore(b)).toEqual({ ...defaultHole(b), diameter: mm(5), depth: mm(12) });
   });
 });
+
+describe('holeTouches is exact (fu 878 G-c)', () => {
+  // R7's part: a 45° miter across the end, a bore 1/4" across, its axis 0.1768" from the miter face (0.0518" clear).
+  const b: Board = { ...createBoard({ length: 32, width: 12.1875, thickness: 1.25 }),
+    angleCuts: [{ id: 'm1', kind: 'miter', face: 'length', from: 'min', along: 'width', alongFrom: 'max', points: [[0, 0], [12.1875, 12.1875]] }],
+    holes: [{ id: 'h1', face: 'thickness', from: 'max', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'min', station: 7.9375, count: 1, pitch: 0, acrossFrom: 'min', inset: 4.5 }] };
+  const h = holeInstances(b, b.holes[0]!)[0]!;
+  // The miter face: the plane length + width = 12.1875 across the whole thickness, inside the part.
+  const face = (shift: number): V3[] => [[12.1875 + shift, 0, 0], [12.1875 + shift, 0, 1.25], [shift, 12.1875, 1.25], [shift, 12.1875, 0]];
+  it('a face clear of the bore at an angle to every facet does not touch it (no single facet plane separates them)', () => {
+    expect(holeTouches(h, face(0))).toBe(false);
+  });
+  it('the same face moved onto the bore touches it', () => {
+    expect(holeTouches(h, face(0.2))).toBe(true);    // the plane now passes 0.0318" from the axis, inside the radius
+  });
+});

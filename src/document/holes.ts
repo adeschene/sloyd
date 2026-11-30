@@ -725,6 +725,11 @@ function touchesPrism(prism: Plane[], poly: V3[]): boolean {
   }
   if (best >= 0 && separates(prism[best]!, poly)) return false;
   for (let i = 0; i < m - 2; i += 1) if (i !== best && separates(prism[i]!, poly)) return false;
+  // Exact (fu 878 G-c): no single plane of the prism separates, yet a convex polygon can still miss it (a miter face 0.05"
+  // beside a bore, at an angle to every facet). Its part inside every plane is then empty. Over-reported, such a face took
+  // the hole path (split, or fanned) and left its neighbours' edges unmatched: 52 open edges on R7's mitered part.
+  let rest = poly;
+  for (const q of prism) { rest = clipPolygon(rest, q); if (!rest.length) return false; }
   return true;
 }
 function separates(q: Plane, poly: V3[]): boolean {
