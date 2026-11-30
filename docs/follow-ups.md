@@ -11615,4 +11615,4 @@ recorded as Claude's calls (rulings in `.superpowers/sdd/2026-11-29-sloyd-plans-
 - **The final review's fix wave** (`docs/browser-verification-plans-round.md` gives the range): PR-6's family through `fingerCorners`
   (`boxJoints.corners.test.ts`), the R12 push guard (a corner whose pushes run out merges into a drawn tag of its own letter within 2r,
   never listed as not keyed; `planKeys.ts`), uncut parts skipped before `fingerCorners`' pair loop (original indices kept). Gates: `npm run build` exit 0; `npm test` 503 files, 16342 passed, 2 todo.
-**Status:** R11, R12, R13 CONFIRMED by the user 2026-11-29; touching drawers BUILT 2026-11-29 (the planner's half ask first); browser check run 2026-11-29 (`docs/browser-verification-plans-round.md`); (a)–(g) record-only.
+**Status:** R11, R12, R13 CONFIRMED by the user 2026-11-29; touching drawers BUILT 2026-11-29 (the planner's half ask first); browser check 8/8 PASS 2026-11-30 (`docs/browser-verification-plans-round.md`; 4 and 7 by the user's eye); (a)–(g) record-only.
