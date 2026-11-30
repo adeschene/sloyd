@@ -545,6 +545,7 @@ describe('the design schema per catalog (custom materials spec §6)', () => {
     // `corner` added to `angles`' kind enum (AI-curves spec §3.1, §3.3): Refine's form (the same customs; 2,822 chars)
     // compiled, req_011CgasZizY9hCFmnzx9bw7d; the upper bound (6 custom materials, 4 band types; 2,963 chars) compiled,
     // req_011Cgasacn1amWZzWvekwpy5.
+    // 2026-11-30 (fu 275): `chamfer` appended to profiles' kind enum (one enum value, nothing else); its live compile is OWED (Task 4).
     // Change it only after a new live compile.
     expect(JSON.stringify(DESIGN_SCHEMA)).toBe(builtinSchemaRaw.trim());
     expect(JSON.stringify(designSchema(builtInCatalog()))).toBe(builtinSchemaRaw.trim());
@@ -776,7 +777,7 @@ describe('the merged angles form and profiles (AI-profiles spec R2, R6.4)', () =
     const p = raw.properties.profiles.items;
     expect(p).toEqual({
       type: 'object',
-      properties: { edge: { type: 'array', items: { $ref: '#/$defs/dir' } }, kind: { type: 'string', enum: ['roundover', 'cove', 'ogee', 'bead', 'thumbnail'] },
+      properties: { edge: { type: 'array', items: { $ref: '#/$defs/dir' } }, kind: { type: 'string', enum: ['roundover', 'cove', 'ogee', 'bead', 'thumbnail', 'chamfer'] },
         size: { type: 'number' }, fillet: { type: 'number' }, depth: { type: 'number' }, facing: { type: 'string', enum: ['face', 'edge'] },
         allRound: { type: 'boolean' }, start: { type: 'number' }, end: { type: 'number' } },
       required: ['edge', 'kind', 'size', 'fillet', 'depth', 'facing', 'allRound', 'start', 'end'],
@@ -805,7 +806,7 @@ describe('the merged angles form and profiles (AI-profiles spec R2, R6.4)', () =
     for (const bad of [{ ...MITER, kind: 'dado' }, { ...MITER, dirs: ['up'] }, { ...MITER, toward: undefined }, { ...MITER, values: ['45'] }, { ...MITER, dirs: '+y' }]) {
       expect(parseDesign(wire(part0({ angles: [bad] })))).toBeNull();
     }
-    for (const bad of [{ ...PROFILE, kind: 'chamfer' }, { ...PROFILE, facing: 'side' }, { ...PROFILE, allRound: 'no' }, { ...PROFILE, edge: ['+y', 'up'] },
+    for (const bad of [{ ...PROFILE, kind: 'bevel' }, { ...PROFILE, facing: 'side' }, { ...PROFILE, allRound: 'no' }, { ...PROFILE, edge: ['+y', 'up'] },
       { ...PROFILE, size: '1/4' }, { ...PROFILE, end: undefined }]) {
       expect(parseDesign(wire(part0({ profiles: [bad] })))).toBeNull();
     }

@@ -19,7 +19,7 @@ export const edgeName = (e: { dim: Dimension; side: CutFrom }) => `the ${e.dim} 
 export const faceOptionText = (d: Dimension, side: CutFrom) =>
   (d === 'length' ? `Length — ${side} end` : `${d[0]!.toUpperCase()}${d.slice(1)} face — ${side} side`);
 
-const PROFILE_WORD: Record<ProfileKind, string> = { roundover: 'the roundover', cove: 'the cove', ogee: 'the Roman ogee', bead: 'the bead', thumbnail: 'the thumbnail' };
+const PROFILE_WORD: Record<ProfileKind, string> = { roundover: 'the roundover', cove: 'the cove', ogee: 'the Roman ogee', bead: 'the bead', thumbnail: 'the thumbnail', chamfer: 'the chamfer' };
 /** A curve a hole runs into, in words: THE one home, read by the fault text and the Properties hole-into-waste refusal.
  *  An edge profile by its own name (R3); any other curve by `curveKindWord`, unchanged. */
 export const curveWord = (c: Pick<FaultCurve, 'kind' | 'profile'>) => (c.profile ? PROFILE_WORD[c.profile] : curveKindWord(c.kind));

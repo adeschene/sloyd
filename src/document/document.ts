@@ -1069,10 +1069,10 @@ function validateProfiles(raw: unknown, seen: Set<string>, dims: Pick<Board, Dim
     if (!VALID_FROMS.includes(p.face as CutFrom) || (p.facing !== 'face' && p.facing !== 'edge')) continue;
     if (!finite(p.size) || p.size <= 0) continue;
     if (kind === 'thumbnail' ? !(finite(p.depth) && p.depth > 0 && p.depth < p.size) : p.depth !== undefined) continue;
-    if (kind === 'thumbnail' ? p.fillet !== undefined : !(finite(p.fillet) && p.fillet >= 0)) continue;
+    if (kind === 'thumbnail' || kind === 'chamfer' ? p.fillet !== undefined : !(finite(p.fillet) && p.fillet >= 0)) continue;
     if (kind === 'bead' && !((p.fillet as number) > 0)) continue;
     if (typeof r !== 'object' || r === null) continue;
-    const fields = { kind, size: p.size, ...(kind === 'thumbnail' ? { depth: p.depth as number } : { fillet: p.fillet as number }) };
+    const fields = { kind, size: p.size, ...(kind === 'thumbnail' ? { depth: p.depth as number } : kind === 'chamfer' ? {} : { fillet: p.fillet as number }) };
     const sym = !profileAsymmetric(fields);
     const facing = sym ? 'face' : (p.facing as 'face' | 'edge');
     // All round (b1): a loop has no ends to read or order, so it is pushed here, never through endOf (which would drop it).

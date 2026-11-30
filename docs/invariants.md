@@ -1573,6 +1573,9 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     line is drawn only in the view of a face the vertex lies on, never along the outline's own edges; notes are
     `curveLineEntries` (`{ ids, text }`; a view lists the entries any of whose ids it draws, a curve run wholly off its face
     still in the view it opened); a part with no curves keeps its diagrams byte-for-byte.
+    **`chamfer-full` (stopped chamfers, fu 275):** a chamfer End to end on a straight side is the same wood as an Angles chamfer;
+    `profileFaults` decides it as an AUTHORING fault (an add is refused, an edit only when it ADDS one, a later one is KEPT and noted),
+    and it never changes what builds: the chamfer still builds as stored.
 
 54. **`banding.ts` is the ONE place band numbers are computed** (core size, strips, tape runs, faults; edge banding spec §3).
     The cut list, nesting, Buying, Properties' and the Materials dialog's refusals, and Curves' band refusal all read it;

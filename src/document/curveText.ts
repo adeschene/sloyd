@@ -37,6 +37,7 @@ export function profileFaultText(f: ProfileFault): string {
     case 'overlap': return 'it overlaps another profile on this edge';
     case 'runs-off': return 'it runs off the part';
     case 'too-tight': return 'it is too tight for the curve';
+    case 'chamfer-full': return 'runs the whole length of a straight edge, the same cut as an Angles chamfer';
   }
 }
 
@@ -49,6 +50,8 @@ export function runsStraightNote(kind: ProfileFault['kind']): string {
     case 'too-tight': return RUNS_STRAIGHT_NOTE;
     case 'overlap': return 'Runs straight: it would overlap another profile if it followed the curve.';
     case 'runs-off': case 'stop-off': return 'Runs straight: it would run off the part if it followed the curve.';
+    // Never a cause: chamfer-full is decided on the shape, so a swept-shaped run (the only kind that falls back) never has it.
+    case 'chamfer-full': return RUNS_STRAIGHT_NOTE;
   }
 }
 /**
@@ -64,6 +67,8 @@ export function profileFaultNote(f: ProfileFault): string {
     case 'too-tight': return `${cap(t.replace(/^it is /, ''))} at this size.`;
     case 'stop-off':
     case 'runs-off': return `${cap(t)} at this size.`;
+    // C4: not a size's doing (a station never becomes through), so no clause.
+    case 'chamfer-full': return `${cap(t)}.`;
   }
 }
 
@@ -94,6 +99,7 @@ export function profileName(p: ProfileWords, units: Units): string {
     case 'ogee': return `Roman ogee ${f(p.size)}`;
     case 'bead': return `Bead ${f(p.size)} with a ${f(p.fillet!)} quirk`;
     case 'thumbnail': return `Thumbnail ${f(p.size)} × ${f(p.depth!)}`;
+    case 'chamfer': return `Chamfer ${f(p.size)}`;
   }
 }
 const topFace = (p: ProfileFields) => { const [u, v] = uvDims(p.through); return p.facing === 'v' ? faceName(v, p.vFrom) : faceName(u, p.uFrom); };

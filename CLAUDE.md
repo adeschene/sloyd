@@ -375,6 +375,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     the ONE path home; an edit that ADDS a fault to ANY profile is refused. **Generate and Refine AUTHOR curves and profiles
     through `curveWorld.ts` and `profileWorld.ts`, the ONE converters** (untouched ones return EXACTLY; a strict fault is
     KEPT and fed back); what Refine carries is decided once on the ORIGINAL (`carriedFeatures`).
+    **`chamfer-full`** (a chamfer End to end on a straight side, the Angles chamfer's wood) is an AUTHORING fault of `profileFaults`; it never changes what builds.
 54. **`banding.ts` is the ONE place band numbers are computed**, numbers-only.
     **The model is the FINISHED size; the cut list prints the CORE**; bodies are untouched. **A faulted band
     adds nothing.** Authoring refuses an ADDED fault; a later one is KEPT. **Generate and Refine AUTHOR bands
@@ -522,7 +523,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–891). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–897). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

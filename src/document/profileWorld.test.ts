@@ -285,7 +285,7 @@ describe('profilesFor: shape faults (the loader\'s drop rules, R6.5 and the edge
     expect(faultOf(b, [W({ edge: ['+y', 'up' as Dir] })])).toBe('has a profile on +y/up, which is not a pair of directions');
   });
   it('an unknown kind or facing (direct callers; the schema enums stop the model)', () => {
-    expect(faultOf(b, [W({ kind: 'chamfer' as WorldProfile['kind'] })])).toMatch(/of kind chamfer, which is not a profile kind$/);
+    expect(faultOf(b, [W({ kind: 'bevel' as WorldProfile['kind'] })])).toMatch(/of kind bevel, which is not a profile kind$/);
     expect(faultOf(b, [W({ facing: 'side' as WorldProfile['facing'] })])).toMatch(/facing side, which is neither face nor edge$/);
   });
   it('a size not above 0, after the grid', () => {
@@ -373,5 +373,38 @@ describe('profilesFor: known stored distances keep exact stations (re-review)', 
     const r = profilesFor(b, ws, exactOf(ws), known);
     if ('fault' in r) throw new Error(r.fault);
     expect(JSON.stringify(r.profiles[0]!.run)).toContain(String(AT));
+  });
+});
+
+describe('profilesFor: chamfer (stopped chamfers C4, fu 275)', () => {
+  const CH = (over: Partial<WorldProfile> = {}) => W({ kind: 'chamfer', size: 0.25, start: 3, end: 33, ...over });
+  const top = () => createBoard({ length: 36, width: 24, thickness: 0.75 });
+  it('a stopped chamfer converts: no fillet or depth key, stations 3 from each end', () => {
+    const [p] = store(top(), [CH()]);
+    expect(p).toMatchObject({ face: 'max', kind: 'chamfer', size: 0.25, facing: 'face' });
+    expect('fillet' in p!).toBe(false);
+    expect('depth' in p!).toBe(false);
+    expect(JSON.stringify(p!.run)).toContain('"at":3');
+    expect(JSON.stringify(p!.run).match(/"at":3/g)).toHaveLength(2);
+  });
+  it('ignores a chamfer\'s wire fillet, depth and facing (not judged, not stored)', () => {
+    const [p] = store(top(), [CH({ fillet: 0.5, depth: -2, facing: 'edge' })]);
+    expect(p).toEqual(store(top(), [CH()])[0]);
+  });
+  it('a full-length straight chamfer passes the converter (the design check reports it)', () => {
+    const [p] = store(top(), [CH({ start: 0, end: 36 })]);
+    expect(p!.kind).toBe('chamfer');
+  });
+  it('round trip: worldProfiles -> converter gives the same ProfileCut exactly', () => {
+    const b = top();
+    const [p] = store(b, [CH()]);
+    const withP = { ...b, profiles: [{ id: 'x', ...p! }] };
+    const ws = worldProfiles(withP)!;
+    expect(ws[0]).toMatchObject({ kind: 'chamfer', fillet: 0, depth: 0, facing: 'face', start: 3, end: 33 });
+    expect(store(withP, ws, exactOf(ws))).toEqual([p]);
+  });
+  it('a loop chamfer converts', () => {
+    const [p] = store(top(), [CH({ allRound: true, start: 0, end: 0 })]);
+    expect(p).toMatchObject({ kind: 'chamfer', run: { loop: true } });
   });
 });

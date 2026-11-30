@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { checkDesign, partMass, worldBodyFaces, worldBox } from './designCheck';
 import { partGeometry } from './bodies';
 import { createBoard, createDocument } from './document';
-import type { Board, MiterKey, MiterSlot, Posture, Rotation } from './document';
+import type { Board, FlatDocument, MiterKey, MiterSlot, Posture, Rotation } from './document';
 import { slotFace } from './miterSlots';
 import { chamferCut, miterCut, taperCut } from './angleCuts';
 import { axisFrame, endFacing } from './geometry';
 import { pocketCells } from './cuts';
 import { designToDocument } from './generated';
 import { flatDocument } from './tree';
+import { boardBodies, bodyVerts } from './bodies';
+import { buildCutList } from './cutlist';
 
 // fu 302 / 303: overlap and the centre of mass read a TAPERED part's real solids; untapered parts keep their boxes.
 type V = [number, number, number];
@@ -191,5 +193,39 @@ describe('the checks on mitered and chamfered parts (AI-angles spec §2)', () =>
       { ...rail, miterKeys: [key('min'), key('max')] },
     ]);
     expect(out).toEqual([]);
+  });
+});
+
+// fu 275 (C8): the two-stage taper is two ordinary tapers on one face; no code, pinned here.
+describe('two tapers on one face build gentle-then-steep (fu 275, C8)', () => {
+  // Stations are read from the min end; a taper is stored from its thin end's distance to the max end.
+  // A: 0 at station 5, 0.25 at 29 (start 24). B: 0 at station 20, 0.5 at 29 (start 9).
+  const a = { id: 'a', ...taperCut({ face: 'width', from: 'min', end: 'max', start: 24, amount: 0.25 }) };
+  const b2 = { id: 'b', ...taperCut({ face: 'width', from: 'min', end: 'max', start: 9, amount: 0.5 }) };
+  const leg: Board = { ...createBoard({ id: 'l', name: 'Leg', length: 29, width: 1.75, thickness: 1.75, material: 'oak' }), angleCuts: [a, b2] };
+  // The kept section's depth at a station: the part runs along x and the tapered width face is y = 0, so the kept wood's lower edge
+  // (the z = 0 vertices, sorted by station) is a polyline whose y at a station is the depth; interpolate along it.
+  const depthAt = (st: number): number => {
+    const edge = boardBodies(leg).flatMap(bodyVerts).filter((p) => Math.abs(p[2]) < 1e-9 && p[1] < 1.75 - 1e-9)
+      .map((p) => [p[0], p[1]] as const).sort((p, q) => p[0] - q[0]);
+    for (let i = 1; i < edge.length; i++) {
+      const [x0, y0] = edge[i - 1]!; const [x1, y1] = edge[i]!;
+      if (st >= x0 - 1e-9 && st <= x1 + 1e-9) return x1 === x0 ? y1 : y0 + ((y1 - y0) * (st - x0)) / (x1 - x0);
+    }
+    throw new Error(`no edge at ${st}`);
+  };
+  it('the kept depth is max(A, B) at stations 10, 20 and 29, and B overtakes A near 23.46', () => {
+    const A = (st: number) => Math.max(0, (0.25 * (st - 5)) / 24);
+    const B = (st: number) => Math.max(0, (0.5 * (st - 20)) / 9);
+    for (const [st, want] of [[10, 0.0521], [20, 0.1563], [29, 0.5]] as const) {
+      expect(depthAt(st)).toBeCloseTo(want, 4);
+      expect(depthAt(st)).toBeCloseTo(Math.max(A(st), B(st)), 9);
+    }
+    expect(depthAt(23.4615)).toBeCloseTo(0.1923, 4);
+  });
+  it('the cut list prints both tapers', () => {
+    const doc = { ...createDocument('T'), boards: [leg] };
+    const setup = buildCutList(doc as FlatDocument).groups[0]!.rows[0]!.setup;
+    expect(setup.filter((l) => l.startsWith('Taper '))).toHaveLength(2);
   });
 });

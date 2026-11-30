@@ -78,6 +78,7 @@ describe('profileCurve (edge profiles spec §2.2, canonical frame = stored frame
 describe('profileFields: read by rewriting (spec §2.3)', () => {
   const variants = (kind: (typeof PROFILE_KINDS)[number]): Partial<ProfileFields>[] =>
     kind === 'thumbnail' ? [{ size: 0.75, depth: 0.25 }]
+      : kind === 'chamfer' ? [{ size: 0.375 }]
       : kind === 'bead' ? [{ size: 0.25, fillet: 0.0625 }]
         : [{ size: 0.375, fillet: 0 }, { size: 0.375, fillet: 0.0625 }];
   it('round-trips every kind × 8 edges × both facings × fillet', () => {
@@ -110,8 +111,13 @@ describe('profileFields: read by rewriting (spec §2.3)', () => {
     expect(profileFields(cornerCurve({ through: 'thickness', uFrom: 'min', vFrom: 'min', radius: 1 }))).toBeNull();
     expect(profileFields(archCurve({ through: 'length', along: 'width', side: 'min', from: 'min', start: 1, span: 4, rise: 1 }))).toBeNull();
     expect(profileFields(bowCurve({ through: 'length', along: 'width', side: 'min', span: 10, rise: 0.5 }))).toBeNull();
+    // Three lines (s,0), (0,s), (0,0) are the chamfer's own outline (fu 275): recognised structurally, as a roundover is.
     expect(profileFields({ through: 'length', uFrom: 'min', vFrom: 'min', start: [0, 0],
-      segments: [{ type: 'line', to: [1, 0] }, { type: 'line', to: [0, 1] }, { type: 'line', to: [0, 0] }] })).toBeNull();
+      segments: [{ type: 'line', to: [1, 0] }, { type: 'line', to: [0, 1] }, { type: 'line', to: [0, 0] }] }))
+      .toEqual({ through: 'length', uFrom: 'min', vFrom: 'min', kind: 'chamfer', facing: 'v', size: 1 });
+    // An unequal-legged triangle is no chamfer (C3: 45° only): null, never a chamfer of either leg.
+    expect(profileFields({ through: 'length', uFrom: 'min', vFrom: 'min', start: [0, 0],
+      segments: [{ type: 'line', to: [1, 0] }, { type: 'line', to: [0, 2] }, { type: 'line', to: [0, 0] }] })).toBeNull();
     // An arc stored by rise rather than radius is not a profile's (writers store radius).
     expect(profileFields({ through: 'length', uFrom: 'max', vFrom: 'max', start: [0, 0],
       segments: [{ type: 'line', to: [0.375, 0] }, { type: 'arc', to: [0, 0.375], side: 'right', rise: 0.375 - Math.sqrt(0.375 * 0.375 / 2) }, { type: 'line', to: [0, 0] }] })).toBeNull();
@@ -214,6 +220,7 @@ describe('sharp lines along `through` (inv 16: a line only at a SHARP outline ve
  *  without a fillet where the kind takes one. */
 const corpus = (): ProfileFields[] => PROFILE_EDGES.flatMap((e) => PROFILE_KINDS.flatMap((kind) => {
   const sizes: Pick<ProfileFields, 'size' | 'depth' | 'fillet'>[] = kind === 'thumbnail' ? [{ size: 0.75, depth: 0.25 }]
+    : kind === 'chamfer' ? [{ size: 0.375 }]
     : kind === 'bead' ? [{ size: 0.25, fillet: 0.0625 }] : [{ size: 0.375, fillet: 0 }, { size: 0.375, fillet: 0.0625 }];
   return sizes.flatMap((s) => (['v', 'u'] as const).map((facing) => ({ ...e, kind, ...s, facing })))
     .filter((f) => profileAsymmetric(f) || f.facing === 'v');
