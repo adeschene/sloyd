@@ -8439,7 +8439,7 @@ Every row of the review's §5 plan is now deployed. The details are in each foll
   ask, rather than reword the command. CLAUDE.md went under 60 KB by moving the ONE-homes index (not a rule) to
   `docs/module-map.md`.
 
-## The Plans round (fu 869, 638, 870; BUILT 2026-11-29 on branch `plans-round`, not merged)
+## The Plans round (fu 869, 638, 870; BUILT 2026-11-29 on branch `plans-round`; MERGED and DEPLOYED 2026-11-30 as `93cc1d7b`)
 
 Three follow-ups from the 2026-11-13 Plans session, built after the walk, from three spec amendments the user approved on 2026-11-29
 ("Approve all three, 1a and 2a"). Fu 869: one box-joint corner pairing, `fingerCorners`, so the Plans key, the tag zones, the cut
@@ -8461,3 +8461,4 @@ JSON including cut ids, so duplicated or separately jointed drawers printed the 
 sentence "a drawer corner lands in Front", which measured false on real geometry (far corners are hidden in Front). Three
 unreachable or loosened tests were tightened. Suite at the records commit: 503 files, 16249 tests passed, 2 todo (all green).
 
+After the records: the user ruled the touching-drawers case be built before merge (fu 891). Two drawers touching side by side or back to back had paired nothing at the shared plane, because an end on the neighbour's NEAR face counted as a second partner; `fingerCorners` now requires each end flush (to `TOUCH`) with the partner's FAR face, read off `reach`'s own `CornerEnd.at`/`far` (`481d422a`, `7b3d95a4`). The narrowing it costs: a side nudged more than 1/32" after planning keys as two lone ends; `planCorners` keeps the slab-only test (ask first). The user confirmed R11, R12 and R13, and the browser check ran 8/8 PASS in the user's Chrome, 4 and 7 by eye (`e0667c7e`). Merged `--no-ff` as `93cc1d7b` (build exit 0; 503 files, 16348 passed, 2 todo) and deployed 2026-11-30: Verified (curl only): `200` on `/` and a deep route in-network and at the edge; `index-CT2udVlk.js` (CSS `index-Bb-31Elj.css` unchanged) at both, sha256 matching `dist/` (a2e8f98443227a64…); the old JS 404s in-network; CSP at the edge.
