@@ -3,7 +3,7 @@ import {
   BRIEF_MAX, CONCEPTS_SCHEMA, CONCEPTS_SYSTEM, FALLBACK_CONCEPTS, TITLE_MAX,
   conceptsMessage, parseConcepts, planConcepts,
 } from './concepts';
-import { userMessage } from './prompt';
+import { SYSTEM_PROMPT, userMessage } from './prompt';
 import type { GenerateSettings } from './prompt';
 import { LlmError } from '../llm/types';
 import type { LlmClient, LlmRequest, LlmResult } from '../llm/types';
@@ -42,12 +42,19 @@ describe('concepts', () => {
 
   // Fu 234: the planner reads userMessage's assembly lines ("an assembly's parts count once") but was never told what an
   // assembly is; and it still forbade tapered parts after the designer learned tapers and angle cuts (AI tapers/angles).
-  it('tells the planner what the designer can build: assemblies, and tapers and angle cuts', () => {
+  it('tells the planner what the designer can build: assemblies, tapers and angle cuts, curves and edge profiles', () => {
     expect(CONCEPTS_SYSTEM).toMatch(/assembl/i);
     expect(CONCEPTS_SYSTEM).toMatch(/count once/i);
     expect(CONCEPTS_SYSTEM).not.toMatch(/no turned or tapered/i);
     for (const word of ['taper', 'miter', 'bevel', 'chamfer']) expect(CONCEPTS_SYSTEM).toMatch(new RegExp(word, 'i'));
-    expect(CONCEPTS_SYSTEM).toMatch(/no curves/i);
+    // fu 886 G9: the designer authors curves (fu 363) and edge profiles, so the planner no longer rules them out; it
+    // proposes curves on the designer's own condition (SYSTEM_PROMPT: only when asked or the style plainly has them).
+    expect(CONCEPTS_SYSTEM).not.toMatch(/no curves/i);
+    for (const kind of ['arch', 'bow', 'rounded corner', 'notch', 'edge profile']) expect(CONCEPTS_SYSTEM).toMatch(new RegExp(kind, 'i'));
+    expect(CONCEPTS_SYSTEM).toMatch(/curves only when the description asks for them or its style plainly has them/i);
+    expect(SYSTEM_PROMPT).toMatch(/only when the request asks for curves .* or the named style plainly has them/i);
+    expect(CONCEPTS_SYSTEM).toMatch(/no joinery/i);
+    expect(CONCEPTS_SYSTEM).toMatch(/no turned parts/i);
   });
 
   it('passes the caller\'s abort signal to the call itself (fu 175)', async () => {
