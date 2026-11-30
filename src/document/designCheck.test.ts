@@ -976,7 +976,7 @@ describe('hangs — the sliver rest (fu 879 S1)', () => {
 
   it('a plank resting on a sliver of a post and running far past it hangs, and the sentence says why', () => {
     expect(hangs(diving).map((v) => v.parts)).toEqual([['Plank']]);
-    expect(hangs(diving)[0]!.message).toBe('Plank is not held: it rests on only 0.063in of Table and runs 29.938in past it; an overhang can be at most 3 times the support under it. Rest it on more, fit it between two parts, or join it.');
+    expect(hangs(diving)[0]!.message).toBe('Plank rests on only 0.063in of Table and runs 29.938in past it — more than 3 times its support, so it would tip off. Rest more of it on Table, fit it between two parts, or join it.');
   });
   it('the stool seat: a 12 × 12 seat on a 4 × 4 post, 8" past it each way, is held', () => {
     expect(hangs(docOf(span('Post', [0, 0, 0], [4, 18, 4]), span('Seat', [0, 18, 0], [12, 19, 12])))).toEqual([]);
@@ -1038,7 +1038,7 @@ describe('hangs — loops (fu 879 C1)', () => {
 
   it('the strip–cleat–panel cycle: one report naming the loop', () => {
     expect(hangs(cycle()).map((v) => v.parts)).toEqual([['Strip', 'Cleat', 'Panel']]);
-    expect(hangs(cycle())[0]!.message).toBe('Strip, Cleat and Panel hold each other up, and nothing holds them: none of them rests on, fits between or is joined to a part that is held. Rest one of them on a part below, or join it to one that is.');
+    expect(hangs(cycle())[0]!.message).toBe('Strip, Cleat and Panel hold only each other up: none of them rests on, fits between or is joined to a part that is itself held. Rest one of them on a held part, fit it between two, or join it to one.');
   });
   it('B9, a cycle through (b): one report naming N, E and M', () => {
     expect(hangs(b9).map((v) => [...v.parts].sort())).toEqual([['E', 'M', 'N']]);

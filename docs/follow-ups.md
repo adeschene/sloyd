@@ -11335,6 +11335,15 @@ a stacked doc comment above `carriedCentre`; `neighbour()` follows the first qua
 passed, 2 todo (the `curvesPerf` timing guard failed once under load, 34/34 alone).
 **Status:** MERGED `1b416cfc` and DEPLOYED 2026-11-30 (`index-Cb9hfCeq.js`, no schema change). Fu 879 closed but for the copy review
 of its two sentences and the deferred minors (record-only).
+**The copy review, 2026-11-30 (the user's "use your suggestions"):** the sliver sentence is now `<Part> rests on only <s> of <Other> and
+runs <o> past it — more than 3 times its support, so it would tip off. Rest more of it on <Other>, fit it between two parts, or join
+it.`; the loop sentence `<A>, <B> and <C> hold only each other up: none of them rests on, fits between or is joined to a part that is
+itself held. Rest one of them on a held part, fit it between two, or join it to one.` **Tried and reverted (measured), deferred
+minor 1 stays open:** citing the overhang on the centre's side, measured to the far end of what the part carries, newly flagged a
+sound leg standing fully on a base plate and carrying two 18" rails tenoned into it (`run.test.ts`' joined corner fixture) — it
+changes which parts are flagged, so it needs its own measured round, not a copy pass; the sentence still cites the part's larger
+own overhang. Gates: `npm run build` exit 0; `npm test` 504 files, 16432 passed, 2 todo (the `curvesPerf` timing guard failed once
+under load, passing alone).
 
 **880. What is printed (code review 2026-11-22, R9; branch `prints-r9`, no schema change).** Read whole by three parallel readers,
 each finding re-run by Claude before it was acted on: `diagram.ts`, `PartDiagram.tsx`, `diagramLabels.ts`, `labels.ts`,

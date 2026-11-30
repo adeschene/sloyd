@@ -434,7 +434,7 @@ function holdingContacts(i: number, boxes: Box[], contacts: Contact[][], grounde
  * The centre the sliver rule judges (fu 879 S1, second amendment): part `i` with everything it ALONE carries — a part resting on
  * it whose every contact is with `i`, with a part already carried, or with a part resting on it — weighted by box volume.
  */
-function carriedCentre(i: number, boxes: Box[], contacts: Contact[][]): number[] {
+function carriedCentre(i: number, boxes: Box[], contacts: Contact[][]): { centre: number[] } {
   const carried = new Set<number>([i]);
   for (let grew = true; grew;) {
     grew = false;
@@ -449,10 +449,10 @@ function carriedCentre(i: number, boxes: Box[], contacts: Contact[][]): number[]
   }
   const vol = (b: Box) => (b.max[0] - b.min[0]) * (b.max[1] - b.min[1]) * (b.max[2] - b.min[2]);
   const total = [...carried].reduce((s, k) => s + vol(boxes[k]!), 0);
-  return [0, 1, 2].map((a) => [...carried].reduce((s, k) => s + vol(boxes[k]!) * (boxes[k]!.min[a] + boxes[k]!.max[a]) / 2, 0) / total);
+  return { centre: [0, 1, 2].map((a) => [...carried].reduce((s, k) => s + vol(boxes[k]!) * (boxes[k]!.min[a] + boxes[k]!.max[a]) / 2, 0) / total) };
 }
 
-function sliverFault(b: Box, holding: Contact[], centreOf: number[]): { axis: 0 | 2; s: number; o: number; other: number } | null {
+function sliverFault(b: Box, holding: Contact[], carried: { centre: number[] }): { axis: 0 | 2; s: number; o: number; other: number } | null {
   if (holding.length === 0 || holding.some((c) => !c.lo || !c.hi)) return null;
   const biggest = holding.reduce((x, y) => (y.area > x.area ? y : x));
   for (const axis of [0, 2] as const) {
@@ -463,7 +463,7 @@ function sliverFault(b: Box, holding: Contact[], centreOf: number[]): { axis: 0 
     const o = Math.max(lo - b.min[axis], b.max[axis] - hi);
     // Amended (the user's ruling, 2026-11-30): only a part whose centre lies past its support there — a balanced top on a
     // narrow spine does not fall (the tip check judges balance).
-    const centre = centreOf[axis]!;
+    const centre = carried.centre[axis]!;
     if ((centre < lo || centre > hi) && o > SLIVER_RATIO * s) return { axis, s, o, other: biggest.other };
   }
   return null;
@@ -1220,7 +1220,7 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
     if (sliver) {
       const b = boxes[i];
       hung.add(i);
-      out.push({ kind: 'hangs', ...worded(display, (len) => `${b.name} is not held: it rests on only ${len(sliver.s)} of ${boxes[sliver.other].name} and runs ${len(sliver.o)} past it; an overhang can be at most ${SLIVER_RATIO} times the support under it. Rest it on more, fit it between two parts, or join it.`), parts: [b.name] });
+      out.push({ kind: 'hangs', ...worded(display, (len) => `${b.name} rests on only ${len(sliver.s)} of ${boxes[sliver.other].name} and runs ${len(sliver.o)} past it — more than ${SLIVER_RATIO} times its support, so it would tip off. Rest more of it on ${boxes[sliver.other].name}, fit it between two parts, or join it.`), parts: [b.name] });
     }
   });
 
@@ -1239,7 +1239,7 @@ export function checkDesign(doc: FlatDocument, limits: DesignLimits, display: Un
   for (const loop of reported) {
     const names = loop.map((k) => boxes[k].name);
     const list = names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    out.push({ kind: 'hangs', message: `${list} hold each other up, and nothing holds them: none of them rests on, fits between or is joined to a part that is held. Rest one of them on a part below, or join it to one that is.`, parts: names });
+    out.push({ kind: 'hangs', message: `${list} hold only each other up: none of them rests on, fits between or is joined to a part that is itself held. Rest one of them on a held part, fit it between two, or join it to one.`, parts: names });
   }
   if (tip) out.push({ kind: 'tips', ...worded(display, tip), parts: [] });
   // Splined miters §9: a faulted slot is KEPT (inv 50's rule, as a hole row) and listed, one `slot-fault` per slot and fault
