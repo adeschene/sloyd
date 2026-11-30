@@ -11199,6 +11199,7 @@ curve phrases no longer name Sloyd (`“Side” with too many cuts, or cuts cros
 too much curve detail`, `too much curve detail in all`) and the edit tail is `, and Sloyd couldn’t open it again.` for every limit;
 the load sentence is unchanged. Test: `caps.test.ts` "every edit refusal reads as one sentence, "Sloyd" once" (every kind, both
 sentences; two pinned whole). Gates: `npm run build` exit 0; `npm test` 504 files, 16411 passed, 2 todo.
+**Status:** the refusal copy DEPLOYED 2026-11-30 as `3005b9b5` (`index-DChlKOpa.js`), browser check 2/2 PASS (`docs/browser-verification-cap-copy.md`).
 
 **879. Support: held without me (code review 2026-11-22, R8a: N1's mutual lap and misattribution fixed by decision D6; D6's sliver hypothesis rejected, so N1's sliver rest stays open; N1-d found).** Built
 2026-11-23 on branch `support-r8`, no schema change. N1 reproduced on HEAD (the archived `numbers/check.test.ts`). **Built (inv 39,
