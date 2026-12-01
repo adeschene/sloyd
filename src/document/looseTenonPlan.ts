@@ -29,7 +29,7 @@ import { EPS } from './tolerance';
 import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, looseWouldMeet,
-  dominoTooThin, dominoTypeName, dominoWouldMeet,
+  dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino,
 } from './looseTenonText';
 
 /*
@@ -183,7 +183,8 @@ function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument
  * (`undefined`, or no `dominoFor`) the field's. With a size, steps 2–5 read the table: `T`, `W` and `h = l/2` EXACT (never floored
  * to the grid; a typed Thickness, Width or Depth and `thicknessFor` are ignored, Count is honoured); step 3's check is the Domino's
  * own (C11): either part's extent along its mortise axis under `l/2 + c + wall` skips the joint, `dominoTooThin`. Step 7 never
- * shortens a Domino (C12): where it would, the later joint is skipped, `dominoWouldMeet`. Every planned mortise carries `domino`,
+ * shortens a Domino (C12): where it would, the later joint is skipped, `dominoWouldMeet` (`looseMeetsDomino` when the later joint is
+ * shop-made and meets the earlier one's Dominos). Every planned mortise carries `domino`,
  * and `newTypes` lists the marked hardware type for each size used that no type is marked with yet (`applyLooseTenons` appends them
  * in the same document).
  */
@@ -294,8 +295,9 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
 
   /** Step 7 (spec §7.2 Corners, C9), from the unshortened depths: one pass; the later joint of the first pair it cannot clear, or
    *  null when every corner is cleared (the shortened depths are then set on the entries). A Domino is never shortened (Dominos
-   *  spec C12): a corner that would shorten one returns with `part`, the part they meet in, and nothing is set. */
-  const corners = (): { later: number; earlier: number; part?: string } | null => {
+   *  spec C12): a corner that would shorten one returns with `part`, the part they meet in, and nothing is set; `shopMade` when the
+   *  skipped LATER joint has no Dominos of its own (the earlier joint's Domino is the one that cannot clear). */
+  const corners = (): { later: number; earlier: number; part?: string; shopMade?: boolean } | null => {
     for (const e of entries) e.h = e.h0;
     const short = new Map<Entry, number>();
     const pairs: [Entry, Entry][] = [];
@@ -317,7 +319,7 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
             // C12: a Domino is bought at its length, never shortened; one that does not clear this corner at its own depth (judged
             // exactly, no grid) skips the later joint, nothing set.
             if (x.domino !== undefined) {
-              if (near - c - TOUCH < x.h0 - EPS) return { later, earlier, part: b.name };
+              if (near - c - TOUCH < x.h0 - EPS) return { later, earlier, part: b.name, shopMade: (p.joint === later ? p : q).domino === undefined };
               continue;
             }
             short.set(x, Math.min(short.get(x) ?? Infinity, floorGrid(near - c - TOUCH)));
@@ -339,7 +341,11 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   // its full depth).
   for (;;) {
     const bad = corners();
-    if (bad) { skipTaken(bad.later, bad.part !== undefined ? dominoWouldMeet(nameOfJoint(bad.earlier), bad.part) : looseWouldMeet(nameOfJoint(bad.earlier))); continue; }
+    if (bad) {
+      const other = nameOfJoint(bad.earlier);
+      skipTaken(bad.later, bad.part === undefined ? looseWouldMeet(other) : bad.shopMade ? looseMeetsDomino(other, bad.part) : dominoWouldMeet(other, bad.part));
+      continue;
+    }
     let fault: { joint: number; reason: string } | null = null;
     for (const [id, es] of onPart()) {
       const b = byId.get(id)!;

@@ -8,7 +8,7 @@ import { dominoDims } from './dominos';
 import { uniqueName } from './names';
 import { flatDocument, worldParts } from './tree';
 import { plumbTable } from './looseTenonFixtures';
-import { dominoTooThin, dominoTypeName, dominoWouldMeet, looseWouldMeet } from './looseTenonText';
+import { dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseWouldMeet } from './looseTenonText';
 import { TOUCH } from './checkTolerances';
 
 /*
@@ -186,7 +186,7 @@ describe('a corner (C12): the corner rule never shortens a Domino', () => {
     expect(p.newTypes.map((t) => t.domino)).toEqual(['5x30']);
   });
 
-  it('a MIXED corner (10x50 and a shop-made tenon meeting in the leg): the Domino is not shortened; the later joint skipped, dominoWouldMeet', () => {
+  it('a MIXED corner (10x50 and a shop-made tenon meeting in the leg): the Domino is not shortened; the later joint skipped (its sentence: the next test)', () => {
     // 10x50 reaches 25 mm + c past the face; the shop-made (Auto 1" + c, 1/4" thick) reaches past the Domino's near wall too.
     const doc = corner();
     expect(deep('10x50')).toBeGreaterThan(LEG - (LEG / 2 + 1 / 8) + TOUCH);
@@ -195,9 +195,35 @@ describe('a corner (C12): the corner rule never shortens a Domino', () => {
     if (typeof p === 'string') throw new Error(p);
     expect(p.joints).toBe(1);
     expect(p.skipped).toHaveLength(1);
-    expect(p.skipped[0]!.reason).toMatch(/^its Dominos would meet the .* joint's inside Front left leg — pick a shorter size$/);
+    expect(p.skipped[0]!.reason).toMatch(/^(its Dominos would meet the .* joint's inside Front left leg — pick a shorter size|would meet the .* joint's Dominos inside Front left leg)$/);
     // Whichever joint is kept keeps its full depth: a 10x50 at l/2 + c, a shop-made one at Auto 1" + c.
     for (const m of fresh(doc, p, 'FL')) expect(m.depth).toBe(m.domino === '10x50' ? 25 / 25.4 + C : 1 + C);
+  });
+
+  it('final review #4: the skipped LATER joint\'s sentence follows its own kind, either way round', () => {
+    // The same mixed corner, the shop-made joint chosen once as each apron's: whichever is later is skipped, and a shop-made later
+    // joint (no Dominos of its own) reads `looseMeetsDomino`, a Domino later joint `dominoWouldMeet`.
+    const doc = corner();
+    const reasons = new Map<string, string>();
+    for (const shop of ['AL', 'AF']) {
+      const p = looseTenonPlan(doc, ALL(doc), { ...AUTO, domino: '10x50' }, { dominoFor: (j) => ([j.a, j.b].includes(shop) ? null : undefined) });
+      if (typeof p === 'string') throw new Error(p);
+      expect(p.joints).toBe(1);
+      expect(p.skipped).toHaveLength(1);
+      const s = p.skipped[0]!;
+      const skippedShop = [s.a, s.b].some((n) => n === (shop === 'AL' ? 'Left apron' : 'Front apron'));
+      // The EARLIER joint is the one planned: the apron that was not skipped.
+      const other = [[s.a, s.b].includes('Left apron') ? 'Front apron' : 'Left apron', 'Front left leg'];
+      const names = [`${other[0]} – ${other[1]}`, `${other[1]} – ${other[0]}`];
+      const want = names.flatMap((n) => [skippedShop ? looseMeetsDomino(n, 'Front left leg') : dominoWouldMeet(n, 'Front left leg')]);
+      expect(want).toContain(s.reason);
+      reasons.set(skippedShop ? 'shop' : 'domino', s.reason);
+    }
+    // Both kinds of later joint occur across the two runs (the test reaches both branches).
+    expect([...reasons.keys()].sort()).toEqual(['domino', 'shop']);
+    expect(reasons.get('shop')).not.toMatch(/its Dominos|pick a shorter size/);
+    expect(looseMeetsDomino('Front apron – Front left leg', 'Front left leg'))
+      .toBe('would meet the Front apron – Front left leg joint\'s Dominos inside Front left leg');
   });
 
   it('control: shop-made Auto on the same corner is shortened, not skipped (the corner rule still runs for a cut tenon)', () => {

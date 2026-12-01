@@ -76,6 +76,10 @@ export const dominoTooThin = (name: string, size: DominoSize, need: number, unit
  *  `A – B`; `part` the part they meet in. */
 export const dominoWouldMeet = (other: string, part: string) =>
   `its Dominos would meet the ${other} joint's inside ${part} — pick a shorter size`;
+/** A SHOP-MADE joint whose mortises would meet the EARLIER joint's Dominos inside one part (C12, DA-R3: the later joint is skipped,
+ *  never the Domino shortened); it has no Dominos of its own, so `dominoWouldMeet`'s "its Dominos … pick a shorter size" would be
+ *  wrong. `other` is the earlier joint, `A – B`. Copy draft, copy review owed (fu 915). */
+export const looseMeetsDomino = (other: string, part: string) => `would meet the ${other} joint's Dominos inside ${part}`;
 
 /** A rectangular cut or an edging no stop clears. */
 export const looseInTheWay = (name: string) => `a cut or edging on ${name} is in the way`;
@@ -206,6 +210,10 @@ export const looseRemovedNote = (mortises: number, joints: number) =>
 
 /** The Hardware list's derived holder for a marked Domino type's count (inv 55, as `BISCUIT_JOINTS_HOLDER`). */
 export const DOMINO_JOINTS_HOLDER = 'Domino joints';
+
+/** The Materials dialog's note under a marked Domino type (Dominos spec §7, as `BISCUIT_TYPE_NOTE`): its count is read from the
+ *  joints, never typed. Copy draft, copy review owed (fu 915). */
+export const DOMINO_TYPE_NOTE = 'Counted from the Domino joints';
 
 /** The Plans key's line for ONE part's side of a Domino joint (spec §7), `looseTenonKeyText`'s grammar with the size named in place
  *  of the section: `Domino 5 × 30, <n> mortise(s), <depth> deep`. The size and `depth` (THIS part's) from the first member: the
