@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDocument, migrateDocument } from './document';
+import { useStore } from '../store/store';
+import { visibleBoards } from '../store/visibility';
 import type { Board, Definition, HardwareType, Mortise, SloydDocument } from './types';
 import { dominoDoorFrame, doorFrame } from './looseTenonFixtures';
 import { hardwareTotals, hardwareUsedBy, hardwareUseText } from './hardware';
@@ -57,6 +59,20 @@ describe('Dominos counted from the joints (spec §7; inv 55)', () => {
     expect(totals[0]!.uses).toEqual([{ holder: 'Domino joints', each: 8, times: 1, fromHoles: 0 }]);
   });
 
+  it('a Definition placed once plain and once MIRRORED: 8, and every pair of both copies is a 5x30 by dominoOf', () => {
+    const d: Definition = { id: 'd', boards: frame(), instances: [], hardware: [] };
+    const doc = migrateDocument({ ...createDocument('Mirror'), hardwareTypes: [D530], definitions: [d], instances: [
+      { id: 'i0', name: 'Plain', definition: 'd', position: [0, 0, 0], rotation: 0 },
+      { id: 'i1', name: 'Mirrored', definition: 'd', position: [40, 0, 0], rotation: 0, mirrored: true },
+    ] } as unknown as SloydDocument);
+    const flat = flatDocument(doc);
+    const joints = looseTenons.looseTenonJoints(flat);
+    const sizes = joints.flatMap((j) => j.pairs.map((_, k) => [flat.boards[j.a]!.id.split('/')[0], looseTenons.dominoOf(flat, j, k)]));
+    expect(sizes.filter(([c]) => c === 'i0').map(([, z]) => z)).toEqual(['5x30', '5x30', '5x30', '5x30']);
+    expect(sizes.filter(([c]) => c === 'i1').map(([, z]) => z)).toEqual(['5x30', '5x30', '5x30', '5x30']);
+    expect(hardwareTotals(doc)[0]!.total).toBe(8);
+  });
+
   it('Review Focus 3: a Definition holding THREE Domino pairs (one shop-made), placed twice: 6', () => {
     const marked = ['sl-b', 'rb-0', 'sr-b', 'rb-1', 'sr-t', 'rt-1'];
     const d: Definition = { id: 'd', boards: frame(marked), instances: [], hardware: [] };
@@ -65,10 +81,15 @@ describe('Dominos counted from the joints (spec §7; inv 55)', () => {
     expect(hardwareTotals(doc)[0]!.total).toBe(6);
   });
 
-  it('hidden parts count: hiding a rail leaves the total unchanged', () => {
-    const doc = docOf(frame());
-    const hidden = { ...doc, views: [{ id: 'v', name: 'v', hidden: ['rail-b'] }] } as unknown as SloydDocument;
-    expect(hardwareTotals(hidden)[0]!.total).toBe(4);
+  it('hidden parts count (inv 43): a rail hidden through the store leaves the total unchanged', () => {
+    // Hidden-ness is store view state (inv 43), never in the document: hide through the ONE writer, then read the store's document.
+    useStore.setState({ hiddenIds: [] });
+    useStore.getState().replaceDocument(docOf(frame()));
+    useStore.getState().setHidden('rail-b', true);
+    const s = useStore.getState();
+    expect(s.hiddenIds).toEqual(['rail-b']);
+    expect(visibleBoards(s.doc.boards, s.hiddenIds).map((b) => b.id)).not.toContain('rail-b');   // really hidden from the viewport
+    expect(hardwareTotals(s.doc)[0]!.total).toBe(4);
   });
 
   it('Review Focus 4: removing ONE half drops that Domino; with every pair broken the line is gone but the type is still used', () => {
@@ -116,6 +137,7 @@ describe('Dominos counted from the joints (spec §7; inv 55)', () => {
     expect(flat).not.toHaveBeenCalled();
     expect(joints).not.toHaveBeenCalled();
     hardwareTotals(docOf(frame()));   // control: the spies are live, a marked type does call them
+    expect(flat).toHaveBeenCalled();
     expect(joints).toHaveBeenCalled();
     flat.mockRestore(); joints.mockRestore();
   });

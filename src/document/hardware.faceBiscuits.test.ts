@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBoard, createDocument, migrateDocument } from './document';
+import { useStore } from '../store/store';
+import { visibleBoards } from '../store/visibility';
 import type { BiscuitSlot, Board, Definition, HardwareType, SloydDocument } from './types';
 import { biscuitSpec } from './biscuitModel';
 import { biscuitFrame } from './biscuitFixtures';
@@ -53,9 +55,15 @@ describe('face biscuits counted (spec §7; inv 55)', () => {
     expect([totalOf(d, 'b20'), totalOf(d, 'b10')]).toEqual([2, 4]);
   });
 
-  it('hidden parts count: hiding the top leaves the total at 2', () => {
-    const hidden = { ...docOf(carcase()), views: [{ id: 'v', name: 'v', hidden: ['T'] }] } as unknown as SloydDocument;
-    expect(totalOf(hidden, 'b20')).toBe(2);
+  it('hidden parts count (inv 43): the top hidden through the store leaves the total at 2', () => {
+    // Hidden-ness is store view state (inv 43), never in the document: hide through the ONE writer, then read the store's document.
+    useStore.setState({ hiddenIds: [] });
+    useStore.getState().replaceDocument(docOf(carcase()));
+    useStore.getState().setHidden('T', true);
+    const s = useStore.getState();
+    expect(s.hiddenIds).toEqual(['T']);
+    expect(visibleBoards(s.doc.boards, s.hiddenIds).map((b) => b.id)).not.toContain('T');   // really hidden from the viewport
+    expect(totalOf(s.doc, 'b20')).toBe(2);
   });
 
   it('Review Focus 1: the carcase as a definition placed plain and MIRRORED: 2 per copy, 4', () => {

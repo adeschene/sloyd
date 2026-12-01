@@ -10,7 +10,7 @@ describe('schema 39: Board.miterSlots (splined miters spec §3)', () => {
     migrateDocument({ ...createDocument('T'), version, boards: [{ ...base, ...(miterSlots === undefined ? {} : { miterSlots }) }, ...extra] });
   const slotsOf = (doc: { boards: unknown[] }, i = 0) => (doc.boards[i] as Board).miterSlots;
 
-  it('this build writes 43 (schemas 40 to 43 are document.v40.test.ts to document.v43.test.ts)', () => expect(CURRENT_VERSION).toBe(45));
+  it('this build writes 45 (schemas 40 to 44 are document.v40.test.ts to document.v44.test.ts; 45 is dominoLoad.test.ts)', () => expect(CURRENT_VERSION).toBe(45));
 
   it('round-trips a slot', () => {
     expect(slotsOf(at(39, [slot]))).toEqual([slot]);
