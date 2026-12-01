@@ -13,7 +13,7 @@ import { flatDocument, worldParts } from './tree';
 import { gluedTop, looseCarcase, plainDoorFrame, plumbTable } from './looseTenonFixtures';
 import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit, looseOutsideDefinition, looseTenonedNote,
-  looseTooShallow, looseTooShort, looseTooThin, looseWouldMeet,
+  looseWouldMeet,
 } from './looseTenonText';
 import { mm } from './holes';
 
@@ -85,13 +85,13 @@ describe('typed fields (spec §7.2)', () => {
     const thin = plan(doc, { thickness: 9 / 16 });
     expect(thin.joints).toBe(0);
     expect(thin.parts.size).toBe(0);
-    expect(thin.skipped.map((s) => s.reason)).toEqual(Array(4).fill(looseTooThin));
+    expect(thin.skipped.map((s) => s.reason)).toEqual(Array(4).fill('the joint is too thin for a 9/16" loose tenon (needs 13/16")'));
   });
 
   it('Auto too thin: two 1/4" boards edge to edge (T 1/4" leaves no walls)', () => {
     const g = (id: string, z: number) => createBoard({ id, name: `Board ${id}`, length: 20, width: 6, thickness: 0.25, position: [0, 0, z] });
     const p = plan(docOf([g('1', 0), g('2', 6)]));
-    expect(skips(p)).toEqual([`Board 1 – Board 2: ${looseTooThin}`]);
+    expect(skips(p)).toEqual(['Board 1 – Board 2: the joint is too thin for a 1/4" loose tenon (needs 1/2")']);
   });
 
   it('a typed Depth is h on both sides (stored h + 1/16")', () => {
@@ -105,9 +105,9 @@ describe('typed fields (spec §7.2)', () => {
     const doc = docOf(plumbTable(false));
     const six = plan(doc, { count: 6 });
     expect(six.joints).toBe(0);
-    expect(six.skipped.map((s) => s.reason)).toEqual(Array(8).fill(looseTooShort));
+    expect(six.skipped.map((s) => s.reason)).toEqual(Array(8).fill('too short for 6 loose tenons'));
     expect(plan(doc, { count: 5 }).joints).toBe(8);   // control: W = (3.5 − 1)/5 = 1/2" = 2T fits
-    expect(plan(doc, { width: 4 }).skipped.map((s) => s.reason)).toEqual(Array(8).fill(looseTooShort));
+    expect(plan(doc, { width: 4 }).skipped.map((s) => s.reason)).toEqual(Array(8).fill('the joint is 4" long, and a loose tenon needs 4-1/2"'));
   });
 });
 
@@ -116,7 +116,9 @@ describe('per-joint skips, each named', () => {
     const shelf = createBoard({ id: 'S', name: 'Shelf', length: 18 - 0.25 - T, width: 11.25, thickness: T, position: [T, 15, 0] });
     const doc = docOf([...looseCarcase({ divider: true }), shelf]);
     const p = plan(doc);
-    expect(skips(p)).toEqual([`Shelf – Divider: ${looseTooShallow}`]);
+    expect(skips(p)).toEqual(['Shelf – Divider: Divider is too thin to take a loose tenon (needs 9/16")']);
+    // A typed Depth under 3/8" names the number, not a part (fu 906 B).
+    expect(plan(docOf(looseCarcase()), { depth: 1 / 4 }).skipped.map((s) => s.reason)[0]).toBe('a 1/4" deep loose tenon is too shallow (needs 3/8")');
     expect(fresh(doc, p, 'S').map((m) => [m.from, m.depth])).toEqual([['min', 17 / 16], ['min', 17 / 16]]);
     sound(doc, p);
   });

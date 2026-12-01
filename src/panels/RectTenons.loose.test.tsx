@@ -52,8 +52,10 @@ describe('a mortise paired only through shared storage (final fixes item 1)', ()
     render(<Properties />);
     const rows = screen.getAllByRole('group', { name: /^Mortise \d/ });
     expect(rows.length).toBe(2);
+    // fu 906 E: the row says whose loose tenon it is (the linked copy's), never that this rail has one of its own.
+    expect(rows.map((row) => within(row).getByText(/loose tenon into/).textContent).sort()).toEqual([
+      "for Bottom rail's loose tenon into Left stile (a linked copy)", "for Bottom rail's loose tenon into Right stile (a linked copy)"]);
     for (const row of rows) {
-      expect(within(row).getByText(/^for a loose tenon into /)).toBeTruthy();
       expect(within(row).queryAllByRole('textbox').length).toBe(0);
       expect(within(row).getByRole('button', { name: 'Remove' })).toBeTruthy();
     }

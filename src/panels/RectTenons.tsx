@@ -247,7 +247,7 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
 
 /** One stored mortise: Station, Inset and the sizes editable (`updateMortise`, refused only for what the edit ADDS), its frame,
  *  tilt and twist read-only in the bench line (`mortiseLine`, the cut list's own string), a kept fault noted, Remove. */
-function StoredMortise({ board, mortise, index, partner, onRefused }: { board: Board; mortise: Mortise; index: number; partner: string | null; onRefused: (r: string | null) => void }) {
+function StoredMortise({ board, mortise, index, partner, onRefused }: { board: Board; mortise: Mortise; index: number; partner: { partner: string; via?: string } | null; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
   const bandTypes = useStore((s) => s.doc.bandTypes);
   const updateMortise = useStore((s) => s.updateMortise);
@@ -267,7 +267,7 @@ function StoredMortise({ board, mortise, index, partner, onRefused }: { board: B
   if (partner !== null) {
     return (
       <div className="cut" role="group" aria-label={`Mortise ${index + 1}`}>
-        <p className="field-note">{looseMortiseRow(partner)}</p>
+        <p className="field-note">{looseMortiseRow(partner.partner, partner.via)}</p>
         <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
         <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
       </div>
@@ -407,7 +407,7 @@ export function RectTenons({ board }: { board: Board }) {
   // Which mortises are half of a loose tenon (spec §8), on this part or any part sharing its storage (inv 71): the store gate's
   // own reader, so a row is read-only exactly when an edit would be refused. ONE scan per document here, never per row (a part
   // with no mortise scans nothing).
-  const partners = useMemo(() => (mortises.length === 0 ? new Map<string, string>() : looseLockedMortises(doc, board.id)), [doc, board.id, mortises.length]);
+  const partners = useMemo(() => (mortises.length === 0 ? new Map<string, { partner: string; via?: string }>() : looseLockedMortises(doc, board.id)), [doc, board.id, mortises.length]);
   return (
     <>
       <h3>Tenons{tenons.length > 0 && <span className="h3-count"> · {tenons.length}</span>}</h3>

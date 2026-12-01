@@ -26,7 +26,7 @@ import { dot } from './vec';
 import { EPS } from './tolerance';
 import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
-  looseOutsideDefinition, looseTooShallow, type LooseFeature, looseTooShort, looseTooThin, looseWouldMeet,
+  looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, looseWouldMeet,
 } from './looseTenonText';
 
 /*
@@ -190,10 +190,15 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     // 2. Thickness, centred exactly across (BB C4).
     const across = A.q[1] - A.q[0];
     const T = f.thickness ?? autoThickness(across, r);
-    if (across - T < 2 * r.wall - EPS) { skipJoint(j, looseTooThin); continue; }
+    if (across - T < 2 * r.wall - EPS) { skipJoint(j, looseTooThin(T, T + 2 * r.wall, doc.units)); continue; }
     // 3. Half-depths, per side.
     const hs = j.sides.map((s) => f.depth ?? floorGrid(Math.min(r.hMax, s.b[s.face] - r.wall - c))) as [number, number];
-    if (hs.some((h) => h < r.hMin - EPS)) { skipJoint(j, looseTooShallow); continue; }
+    const shallow = hs.findIndex((h) => h < r.hMin - EPS);
+    if (shallow >= 0) {
+      // Typed Depth: the number is the cause; Auto: the part's own extent is (fu 906 B).
+      skipJoint(j, f.depth !== null ? looseTypedTooShallow(f.depth, r.hMin, doc.units) : looseTooShallow(j.sides[shallow]!.b.name, r.hMin + r.wall + c, doc.units));
+      continue;
+    }
     // 4. Stops.
     const y0 = (s: Side) => { const k = j.sides.indexOf(s as FaceSide); if (k < 0) throw new Error('looseTenonPlan: a side that is not the joint\'s'); return [(A.q[0] + A.q[1]) / 2, (B.q[0] + B.q[1]) / 2][k]! - T / 2; };
     const depthOf = (s: Side) => hs[j.sides.indexOf(s as FaceSide)]! + c;
@@ -208,7 +213,12 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     // 5. Count and width.
     const N = f.count ?? Math.min(LOOSE_COUNT_MAX, Math.max(1, Math.round(run / (j.kind.startsWith('end') ? r.spacing.end : r.spacing.edge))));
     const W = f.width ?? floorGrid(Math.min(r.wMax, (usable - (N - 1) * r.gap) / N));
-    if (W < 2 * T - EPS || N * W + (N - 1) * r.gap > usable + EPS) { skipJoint(j, looseTooShort); continue; }
+    if (W < 2 * T - EPS || N * W + (N - 1) * r.gap > usable + EPS) {
+      // A typed Count names the count (as `buttTooShortFor`); otherwise the run against one tenon's need: the stops plus the
+      // least width (twice the thickness, or a typed Width) (fu 906 C).
+      skipJoint(j, f.count !== null ? looseTooShortFor(N) : looseTooShort(run, stops[0] + stops[1] + Math.max(2 * T, f.width ?? 0), doc.units));
+      continue;
+    }
     // 6. Starts from the usable run's start, rounded in A's STORED frame (a mirrored A along the run reads it from the other end).
     const joint = taken.push(j) - 1;
     const flip = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.along;

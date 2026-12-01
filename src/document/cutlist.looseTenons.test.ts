@@ -151,7 +151,7 @@ describe('Buying buys the loose tenons (spec §5)', () => {
     expect(placedIds(p)).toEqual(expect.arrayContaining([...pieces, 'stile-l', 'stile-r', 'rail-b', 'rail-t']));
     expect(placedIds(p)).toHaveLength(8);
     const n = list.looseTenons!.rows[0]!.number;
-    expect(p.entries[0]!.notes.filter((s) => s.includes('Loose tenons'))).toEqual([`Loose tenons, row ${n}: plane 3/4" stock to 1/4"`]);
+    expect(p.entries[0]!.notes.filter((s) => s.includes('Loose tenons'))).toEqual([`Loose tenons, row ${n}: resaw or plane 3/4" stock to 1/4", grain along the tenon`]);
   });
 
   it('by the board foot (oak): a loose tenons line at their own thickness, after the parts\' line, net × waste, priced', () => {

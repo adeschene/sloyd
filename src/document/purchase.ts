@@ -7,7 +7,7 @@ import { isKeyPiece, isLooseTenonPiece, isSplinePiece, type CutList } from './cu
 import { buildNesting, fitsStock, packOnto, grainFootprint, type Nesting, type PlacedPart } from './nesting';
 import { splinePlaneNote, splineStockLabel } from './splineText';
 import { keyPlaneNote, keyStockLabel } from './keyText';
-import { looseTenonStockLabel } from './looseTenonText';
+import { looseTenonPlaneNote, looseTenonStockLabel } from './looseTenonText';
 import { formatLength, formatLengthBare, formatSize, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
 import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT } from '../units/quantity';
@@ -247,7 +247,7 @@ const thinPiece = (id: string) => isSplinePiece(id) || isKeyPiece(id) || isLoose
 function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], kerf: number, units: Units, nominal: boolean, edging: ReadonlySet<string>): PurchaseEntry {
   const notes: string[] = [];
   // A spline, key or loose tenon piece's note is its ROW's (every piece of a row shares its name, `splinePieceName`,
-  // `keyPieceName`, `looseTenonPieceName`; a loose tenon is long grain, so it takes the parts' plain planing note), so it is
+  // `keyPieceName`, `looseTenonPieceName`; a loose tenon has its own, `looseTenonPlaneNote`, fu 906 F), so it is
   // said once; every other note is pushed as before (no two other parts share a name, inv 8, so nothing else is ever merged).
   const note = (text: string, part?: Board) => { if (!(part && thinPiece(part.id) && notes.includes(text))) notes.push(text); };
   let unplaceable = 0;
@@ -261,6 +261,7 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       const stockText = tradeLength(t, units), to = formatLength(part.thickness, units);
       note(isSplinePiece(part.id) ? splinePlaneNote(part.name, stockText, to)
         : isKeyPiece(part.id) ? keyPlaneNote(part.name, stockText, to)
+        : isLooseTenonPiece(part.id) ? looseTenonPlaneNote(part.name, stockText, to)
         : `${part.name}: plane ${stockText} stock to ${to}`, part);
     }
   };

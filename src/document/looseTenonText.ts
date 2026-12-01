@@ -1,10 +1,10 @@
 import type { LooseTenon } from './looseTenons';
-import { ceilToTick, formatLength, type Units } from '../units/length';
+import { ceilToTick, floorToTick, formatLength, type Units } from '../units/length';
 
 /**
  * The words for loose tenons (fu 674, loose tenons spec §5, §7): THE one home (invariant 19) of the cut list's Loose tenons block
  * and Buying's loose-tenon strings, and (Task 5) the planner's sentences. Lengths go through `units/length.ts` with the
- * document's units (inv 52). Copy draft, copy review owed.
+ * document's units (inv 52). Copy reviewed 2026-12-01 (fu 906).
  */
 
 /** The cut list's Loose tenons block heading (spec §5). */
@@ -27,7 +27,7 @@ export const looseTenonStockLabel = (material: string, thickness: number, units:
 
 /*
  * ---- Loose tenon the joints (spec §7; Task 5's planner, `looseTenonPlan.ts`) ----
- * Drafts; the copy review follows the build. A whole-action refusal is a sentence; a skip reason is a clause (`looseSkipped`).
+ * Copy reviewed 2026-12-01 (fu 906). A whole-action refusal is a sentence; a skip reason is a clause (`looseSkipped`).
  */
 
 /** No offered joint among the selected parts (spec §7.1). */
@@ -35,14 +35,25 @@ export const LOOSE_NO_JOINT = 'Select two or more parts that meet square: an end
 /** A typed Count that is not a whole number in 1..24 (spec §7.2). */
 export const LOOSE_COUNT = 'Count is a whole number from 1 to 24.';
 
-/** The contact's across cannot hold the thickness and a 1/8" (3 mm) wall each side. */
-export const looseTooThin = 'too thin for a loose tenon';
-/** A side's half-depth under 3/8" (9 mm). */
-export const looseTooShallow = 'too shallow for a loose tenon';
-/** The width under twice the thickness, or the count and width do not fit the run between the stops. */
-export const looseTooShort = 'too short for a loose tenon';
-/** A recognised loose pair already at the contact. */
-export const looseAlreadyJoined = 'already loose-tenoned; remove its mortises first';
+/** The contact's across cannot hold the thickness `t` and a 1/8" (3 mm) wall each side (copy review fu 906 A: the need stated, as
+ *  `buttTooThin`): `the joint is too thin for a 1/4" loose tenon (needs 1/2")`. */
+export const looseTooThin = (t: number, need: number, units: Units) =>
+  `the joint is too thin for a ${formatLength(t, units)} loose tenon (needs ${formatLength(ceilToTick(need, units), units)})`;
+/** Auto depth: a part too thin along its own normal to take the least half-depth (fu 906 B, names the part, as `buttPartTooThin`):
+ *  `Top is too thin to take a loose tenon (needs 9/16")`. */
+export const looseTooShallow = (name: string, need: number, units: Units) =>
+  `${name} is too thin to take a loose tenon (needs ${formatLength(ceilToTick(need, units), units)})`;
+/** A typed Depth under the least half-depth: `a 1/4" deep loose tenon is too shallow (needs 3/8")`. */
+export const looseTypedTooShallow = (depth: number, need: number, units: Units) =>
+  `a ${formatLength(depth, units)} deep loose tenon is too shallow (needs ${formatLength(ceilToTick(need, units), units)})`;
+/** The run between the stops cannot hold the tenon (fu 906 C, as `buttTooNarrow`): `the joint is 1-1/4" long, and a loose tenon
+ *  needs 1-1/2"`. */
+export const looseTooShort = (run: number, need: number, units: Units) =>
+  `the joint is ${formatLength(floorToTick(run, units), units)} long, and a loose tenon needs ${formatLength(ceilToTick(need, units), units)}`;
+/** A typed Count that does not fit the run (fu 906 C, as `buttTooShortFor`): `too short for 6 loose tenons`. */
+export const looseTooShortFor = (n: number) => `too short for ${n} loose ${n === 1 ? 'tenon' : 'tenons'}`;
+/** A recognised loose pair already at the contact (fu 906 D, as `buttAlreadyBiscuited`). */
+export const looseAlreadyJoined = 'already loose-tenoned (remove the mortises there first)';
 /** Two joints' mortises in one part that would meet and that the corner rule cannot clear (spec §7.2 Corners): `other` is the
  *  EARLIER joint, `A – B`. */
 export const looseWouldMeet = (other: string) => `would meet the ${other} joint's mortise`;
@@ -105,7 +116,7 @@ export function looseTenonedNote(joints: number, skipped: readonly { a: string; 
 }
 
 /*
- * ---- The Loose tenons section and a paired mortise (spec §7.2, §8; Task 7). Drafts; the copy review follows the build. ----
+ * ---- The Loose tenons section and a paired mortise (spec §7.2, §8; Task 7). Copy reviewed (fu 906). ----
  */
 
 export const LOOSE_HEADING = 'Loose tenons';
@@ -115,11 +126,19 @@ export const LOOSE_FIELD_WIDTH = 'Width';
 export const LOOSE_FIELD_DEPTH = 'Depth';
 export const LOOSE_FIELD_COUNT = 'Count';
 /** A typed Thickness, Width or Depth that is not a positive length. */
-export const LOOSE_PARSE_LENGTH = 'Enter a positive measurement, e.g. 3/8 or 10';
+export const LOOSE_PARSE_LENGTH = 'Enter a length more than zero.';
 /** The section's count of offered joints. */
 export const looseJointsCount = (n: number) => `${n} butt ${n === 1 ? 'joint' : 'joints'}`;
 
-/** A paired mortise's row in Properties (read-only; Remove only). */
-export const looseMortiseRow = (partner: string) => `for a loose tenon into ${partner}`;
-/** The store's refusal of an edit to a paired mortise. */
-export const LOOSE_MORTISE_LOCKED = 'This mortise is half of a loose tenon; remove it and loose tenon the joint again.';
+/** A paired mortise's row in Properties (read-only; Remove only): `for a loose tenon into Left stile`; on a part whose mortise is
+ *  paired only through a linked copy sharing its storage (`via`, fu 906 E): `for Bottom rail's loose tenon into Left stile (a linked
+ *  copy)`. */
+export const looseMortiseRow = (partner: string, via?: string) =>
+  (via === undefined ? `for a loose tenon into ${partner}` : `for ${via}'s loose tenon into ${partner} (a linked copy)`);
+/** The store's refusal of an edit to a paired mortise (fu 906 H). */
+export const LOOSE_MORTISE_LOCKED = 'This mortise is half of a loose tenon. To change it, remove it and loose-tenon the joint again.';
+
+/** Buying's planing note for a loose tenon piece (fu 906 F, as `keyPlaneNote`): `Loose tenons, row 4: resaw or plane 3/4" stock
+ *  to 1/4", grain along the tenon`. */
+export const looseTenonPlaneNote = (name: string, stock: string, thickness: string) =>
+  `${name}: resaw or plane ${stock} stock to ${thickness}, grain along the tenon`;
