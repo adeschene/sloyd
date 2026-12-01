@@ -4197,8 +4197,19 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (an unpaired user's row names its group-mate's partner). After a run the multi-selection section STAYS: `buttJoints` never
       filters joined contacts, so it offers the same joints, and a second press skips every one as `already loose-tenoned` (its note
       says so; LT-R10, Ruling 13).
+    - **Named on Plans and drawn as wood** (fu 904, 909; spec `2026-12-01-sloyd-loose-tenon-callouts-design.md`). The Plans key and the
+      viewport read pairs ONLY from `looseTenonJoints`, never a second recogniser. The key: `slotJointKeys.ts` reads the pairs as kind
+      `loose-tenon`, family `mortise` (mortise ids their own scope, inv 33), each part's mortises grouped by `face:from`, joined only when
+      every world copy agrees; `partFeatures` keys a joined mortise as `Loose tenon, <n> mortise(s) <W> × <T>, <depth> deep` (THIS
+      part's depth; `looseTenonKeyText`, draft), a faulted one never takes joint words, an unjoined one keeps its line byte for byte.
+      The viewport: `looseTenonHalves` (each joined mortise's prism from the mouth to `depth − c`, ONE exact convex piece, part A's
+      material on both halves) merges into Viewport's `splineHalves` map, drawn as a key half is (inside the part's group: explode,
+      hide, X-ray and the section plane follow; a section shows a VOID, the through splines C12 ruling; no cap fill). A document with
+      no blind, step-free mortise adds nothing. `looseTenonJoints` first runs an EXACT geometric pre-check (`someLoosePair`: no two
+      blind, step-free mortises on two parts pass `isLoosePair` → `[]`, before any claim or fault), so a tenoned-apron table pays no
+      `mortiseJoints` run per drag frame (`viewport/looseHalvesPerf.test.ts`).
     - **Every other reader** reads the two mortises as any mortise today (spec §8): drawings, section caps, X-ray, snaps, explode and
-      Plans draw them as mortises (no new line, no callout); joinery, Repair and a joined Refine refuse a mortised part
+      Plans DRAWINGS draw them as mortises (no new line); joinery, Repair and a joined Refine refuse a mortised part
       (`joineryRefusal`); Refine keeps it whole (`keptWhole`); Stretch, Level the ends, box joints, dovetails and resizes treat it as a
       mortised part (a resize that separates a pair leaves two ordinary mortises; the check reports what then hangs). Generate is
       unchanged and its schema byte-identical (fu 322). A rolled-back build keeps both mortises and loses only what is derived.

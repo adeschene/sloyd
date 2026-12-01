@@ -1,6 +1,7 @@
 import type { Board, FlatDocument, Mortise, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
-import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortiseShapes, mortisesOf } from './mortises';
+import { convexPiece, prismPlanes, type ConvexPiece } from './hulls';
 import { mortiseJoints } from './mortiseJoints';
 import { builtRectTenons } from './rectTenons';
 import { toWorld } from './snapPoints';
@@ -43,6 +44,9 @@ const covered = (p: readonly V3[], q: readonly V3[]) => p.every((x) => q.some((y
 /** A blind, step-free mortise: the only kind that can be a loose half (the gate's cheap test; faults come later). */
 const blindPlain = (m: Mortise) => !isThrough(m) && !hasStep(m);
 
+/** Whether `b` carries a blind, step-free mortise: the gate's per-part test, for a caller holding world parts (Viewport's memo). */
+export const hasBlindMortise = (b: Board): boolean => mortisesOf(b).some(blindPlain);
+
 /** The gate (G5): two DIFFERENT parts each carry a blind, step-free mortise. Reads no fault and no geometry. */
 export function hasLooseCandidates(flat: FlatDocument): boolean {
   let first = -1;
@@ -82,15 +86,30 @@ function isLoosePair(x: WorldHalf, y: WorldHalf, c: number): boolean {
   return x.depth > c && y.depth > c;
 }
 
+/** Whether any two blind, step-free mortises on two different parts pass `isLoosePair`, faults and claims unread. */
+function someLoosePair(flat: FlatDocument): boolean {
+  const c = mortiseClearance(flat.units);
+  const all = flat.boards.map((b) => mortisesOf(b).filter(blindPlain).map((m) => worldHalf(b, m)));
+  for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) {
+    for (const x of all[i]!) if (all[j]!.some((y) => isLoosePair(x, y, c))) return true;
+  }
+  return false;
+}
+
 /**
  * Every loose-tenon joint of `flat` (spec §6), THE recogniser. Gated (G5): unless two different parts carry a blind, step-free
  * mortise, nothing is scanned and the result is `[]`. Candidates are blind, step-free, fault-free mortises (`mortiseFaults` with
  * the document's band types) not taken by a seated cut tenon (`mortiseJoints` claims first, C4; it runs only when some part has a
  * built rect tenon, as the design check gates it). Parts in world order (`a < b`), `a`'s mortises in stored order, each against
  * `b`'s in stored order; the first match wins and each mortise is used once (keyed by part AND id: ids repeat across copies).
+ *
+ * A geometric pre-check comes first (fu 909, 910; loose tenon callouts spec §5.3): unless SOME two blind, step-free mortises on
+ * two different parts already pass `isLoosePair` (faults and claims not yet read), the result is `[]` without running
+ * `mortiseJoints` or any `mortiseFaults`. Exact, never a second rule: the real candidates are a subset of those mortises, so a
+ * document the pre-check clears has no pair. It keeps a tenoned-apron table's drag frames cheap (viewport/looseHalvesPerf.test.ts).
  */
 export function looseTenonJoints(flat: FlatDocument): LooseJoint[] {
-  if (!hasLooseCandidates(flat)) return [];
+  if (!hasLooseCandidates(flat) || !someLoosePair(flat)) return [];
   const boards = flat.boards;
   const key = (i: number, id: string) => `${i}\u0000${id}`;
   const taken = new Set<string>();
@@ -194,5 +213,40 @@ export function looseLockedMortises(doc: SloydDocument, partId: string): Map<str
     }
   }
   for (const [id, v] of mates) if (!out.has(id)) out.set(id, v);
+  return out;
+}
+
+/**
+ * Every part's LOOSE TENON HALVES (fu 909, loose tenon callouts spec §5.1), by flat board id, `keyHalves`' shape: for each joined
+ * mortise, the tenon's engaged wood, the mortise's prism from its mouth to `h = depth − c` (`c = mortiseClearance`; the same `h`
+ * `looseFills` weighs), board-local, as ONE exact convex piece (`prismPlanes(…, 0)` → `convexPiece`). Both halves of a pair take the
+ * tenon's material (`looseTenonOf`: part A's, inv 71). Drawn by BoardMesh inside the part's group, as a key half is, so explode,
+ * hide, X-ray and the section plane follow. Empty WITHOUT a scan unless `hasLooseCandidates`. A missing or degenerate shape gives
+ * that half no piece, never a throw.
+ */
+export function looseTenonHalves(flat: FlatDocument): Map<string, { pieces: ConvexPiece[]; material: string }[]> {
+  const out = new Map<string, { pieces: ConvexPiece[]; material: string }[]>();
+  if (!hasLooseCandidates(flat)) return out;
+  const c = mortiseClearance(flat.units);
+  const piece = (b: Board, id: string): ConvexPiece[] => {
+    const s = mortiseShapes(b).find((x) => x.id === id);
+    const m = mortisesOf(b).find((x) => x.id === id);
+    if (!s || !m || typeof m.depth !== 'number' || !(m.depth > c)) return [];
+    const t = (m.depth - c) / m.depth;
+    const inner = s.mouth.map((p, i) => add(p, s.bottom[i]!.map((q, k) => (q - p[k]!) * t))) as typeof s.mouth;
+    const p = convexPiece(prismPlanes(s.mouth, inner, 0));
+    return p ? [p] : [];
+  };
+  for (const j of looseTenonJoints(flat)) {
+    const a = flat.boards[j.a]!, b = flat.boards[j.b]!;
+    for (let k = 0; k < j.pairs.length; k += 1) {
+      const { material } = looseTenonOf(flat, j, k);
+      for (const [part, id] of [[a, j.pairs[k]!.ma], [b, j.pairs[k]!.mb]] as const) {
+        const v = { pieces: piece(part, id), material };
+        const l = out.get(part.id);
+        if (l) l.push(v); else out.set(part.id, [v]);
+      }
+    }
+  }
   return out;
 }

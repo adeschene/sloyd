@@ -15,6 +15,7 @@ import type { HoleRow, PlacedDimension } from '../document/types';
 import { boardsBounds } from '../document/geometry';
 import { worldParts } from '../document/tree';
 import { dovetailedDrawer } from '../document/jointCalloutFixtures';
+import { doorFrame } from '../document/looseTenonFixtures';
 import type { Board, Definition, Mortise, RectTenon } from '../document/types';
 import { createBoard as mkBoard } from '../document/document';
 import { planRelations } from '../document/mortiseJoints';
@@ -193,6 +194,14 @@ describe('PlansSheet: joint callouts (joint callouts spec §3, §4)', () => {
     const drawer = sections(container).find(([h]) => h === 'Drawer')!;
     expect((drawer[1] as string[]).filter((l) => / Through dovetails, 3 tails, 1:8/.test(l))).toHaveLength(1);
     expect(container.querySelector('[aria-label="Exploded view"] .plans-key-mark')).toBeNull();
+  });
+
+  it('a loose-tenoned door frame keys each mortise as its joint (fu 904)', () => {
+    const flat = doorFrame();
+    act(() => useStore.getState().replaceDocument({ ...createDocument('Door frame'), boards: flat.boards as Board[] }));
+    const { container } = render(<PlansSheet onClose={() => {}} />);
+    // The key collapses one line on eight tags to one entry with its count.
+    expect(sections(container)).toEqual([['Exploded view', []], ['Door frame', ['A Loose tenon, 1 mortise 2" × 1/4", 1-1/16" deep (8×)']]]);
   });
 });
 

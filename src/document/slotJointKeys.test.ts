@@ -15,6 +15,8 @@ import { linkByRole } from './roleLinks';
 import { isShaped } from './shapes';
 import { worldParts } from './tree';
 import { planSlotJoints, type SlotJoint } from './slotJointKeys';
+import { doorFrame, withMortisePatch } from './looseTenonFixtures';
+import { tenonStoolDocument } from './apronTenonsFixture';
 
 // The memo test counts the recogniser runs: an ESM namespace cannot be spied on, so `biscuitJoints` is wrapped in a counting
 // passthrough here (never a test hook in production code).
@@ -273,5 +275,87 @@ describe('planSlotJoints: once per document (the WeakMap memo)', () => {
       planSlotJoints({ ...doc }, null);
       expect(counted.biscuitJoints).toBe(2);
     }
+  });
+});
+
+/*
+ * Loose tenon callouts Task 1 (fu 904; spec §4.1): the lookup reads `looseTenonJoints`' pairs as kind `loose-tenon`, family
+ * `mortise`, each part's mortises grouped by `face:from`. Fixtures: `looseTenonFixtures.ts`' door frame (four pairs, each stile's
+ * two mortises in two joints) and the tenoned stool (blind mortises seated by CUT tenons: never loose).
+ */
+describe('planSlotJoints: loose tenons (fu 904)', () => {
+  const frameDoc = (flat = doorFrame()) => docOf(flat.boards as Board[], { units: flat.units });
+  const MORTISES: [string, string][] = [['stile-l', 'sl-b'], ['stile-l', 'sl-t'], ['stile-r', 'sr-b'], ['stile-r', 'sr-t'],
+    ['rail-b', 'rb-0'], ['rail-b', 'rb-1'], ['rail-t', 'rt-0'], ['rail-t', 'rt-1']];
+
+  it('every mortise of the door frame keys its own joint, kind loose-tenon', () => {
+    const look = planSlotJoints(frameDoc(), null);
+    for (const [part, id] of MORTISES) expect(look(part, id, 'mortise')).toEqual({ kind: 'loose-tenon', slots: [id] });
+  });
+
+  it('a mortise id asked in the slot or key family is not a joint', () => {
+    const look = planSlotJoints(frameDoc(), null);
+    for (const [part, id] of MORTISES) {
+      expect(look(part, id, 'slot')).toBeUndefined();
+      expect(look(part, id, 'key')).toBeUndefined();
+    }
+  });
+
+  it('one pair broken (the rail mortise moved 0.1" along): both its halves undefined, the other six unchanged', () => {
+    const flat = doorFrame();
+    const rb0 = (flat.boards[2] as Board).mortises!.find((m) => m.id === 'rb-0')!;
+    const look = planSlotJoints(frameDoc(withMortisePatch(flat, 2, 'rb-0', { station: rb0.station + 0.1 })), null);
+    for (const [part, id] of MORTISES) {
+      if (id === 'rb-0' || id === 'sl-b') expect(look(part, id, 'mortise')).toBeUndefined();
+      else expect(look(part, id, 'mortise')).toEqual({ kind: 'loose-tenon', slots: [id] });
+    }
+  });
+
+  it('mortises seated by cut tenons (the tenoned stool) are never loose', () => {
+    const doc = tenonStoolDocument();
+    const look = planSlotJoints(doc, null);
+    const legs = worldParts(doc).filter((b) => (b.mortises ?? []).length > 0);
+    expect(legs.length).toBeGreaterThan(0);
+    for (const b of legs) for (const m of b.mortises!) expect(look(b.id, m.id, 'mortise')).toBeUndefined();
+  });
+
+  it('a definition of the rails placed twice: joined where both copies meet stiles; one copy\'s stiles gone gives undefined', () => {
+    const [L, R, B, T] = doorFrame().boards as Board[];
+    const shifted = (b: Board, id: string) => ({ ...b, id, name: `${b.name} 2`, position: [b.position[0] + 40, b.position[1], b.position[2]] as Board['position'] });
+    const d: Definition = { id: 'd', boards: [B!, T!], instances: [], hardware: [] };
+    const at = (x: number, id: string) => ({ id, name: `Rails ${id}`, definition: 'd', position: [x, 0, 0] as [number, number, number], rotation: 0 as const });
+    const doc = docOf([L!, R!, shifted(L!, 'qL'), shifted(R!, 'qR')], { definitions: [d], instances: [at(0, 'i1'), at(40, 'i2')] });
+    const both = planSlotJoints(doc, { ...d, id: 'd' });
+    for (const [part, id] of MORTISES.filter(([p]) => p.startsWith('rail'))) expect(both(part, id, 'mortise')).toEqual({ kind: 'loose-tenon', slots: [id] });
+    const lone: SloydDocument = { ...doc, boards: doc.boards.filter((b) => b.id !== 'qL' && b.id !== 'qR') };
+    const one = planSlotJoints(lone, { ...d, id: 'd' });
+    for (const [part, id] of MORTISES.filter(([p]) => p.startsWith('rail'))) expect(one(part, id, 'mortise')).toBeUndefined();
+    const top = planSlotJoints(lone, null);
+    expect(top('stile-l', 'sl-b', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['sl-b'] });
+  });
+
+  it('the frame as a definition placed mirrored keys the same joints as unmirrored', () => {
+    const d: Definition = { id: 'd', boards: doorFrame().boards as Board[], instances: [], hardware: [] };
+    for (const mirrored of [false, true]) {
+      const doc = docOf([], { definitions: [d],
+        instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [3, 0, 2], rotation: 0, ...(mirrored ? { mirrored: true as const } : {}) }] });
+      const look = planSlotJoints(doc, { ...d, id: 'd' });
+      for (const [part, id] of MORTISES) expect(look(part, id, 'mortise')).toEqual({ kind: 'loose-tenon', slots: [id] });
+    }
+  });
+
+  it('two mortises on one face in one joint form ONE joint (grouped by face:from)', () => {
+    const flat = doorFrame();
+    // A second pair on the bottom-left joint, 0.25" up the stile and across the rail's width (both copies of the section moved
+    // the same world distance, so the mouths still coincide).
+    const sl = (flat.boards[0] as Board).mortises!.find((m) => m.id === 'sl-b')!;
+    const rb = (flat.boards[2] as Board).mortises!.find((m) => m.id === 'rb-0')!;
+    const boards = (flat.boards as Board[]).map((b, i) => (i === 0 ? { ...b, mortises: [...b.mortises!, { ...sl, id: 'sl-b2', long: 0.75, station: sl.station - 0.5 }].map((m) => (m.id === 'sl-b' ? { ...m, long: 0.75, station: sl.station + 0.5 } : m)) }
+      : i === 2 ? { ...b, mortises: [...b.mortises!, { ...rb, id: 'rb-02', long: 0.75, station: rb.station - 0.5 }].map((m) => (m.id === 'rb-0' ? { ...m, long: 0.75, station: rb.station + 0.5 } : m)) } : b));
+    const look = planSlotJoints(docOf(boards, { units: flat.units }), null);
+    expect(look('stile-l', 'sl-b', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['sl-b', 'sl-b2'] });
+    expect(look('stile-l', 'sl-b2', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['sl-b', 'sl-b2'] });
+    expect(look('rail-b', 'rb-02', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['rb-0', 'rb-02'] });
+    expect(look('stile-l', 'sl-t', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['sl-t'] });
   });
 });

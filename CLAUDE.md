@@ -517,6 +517,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     key, never `[]` or `undefined`). A pair: blind, step-free, fault-free, unclaimed; axes antiparallel, sections equal (1e-9, either
     pairing), mouths within `TOUCH`. Cut-list rows by the ROUNDED blank. Planner: refusals before `edit()`, per-joint skips named, ONE
     undo entry, output ASSERTED. A paired mortise is read-only; the store refuses its edit, paired on ANY part sharing its storage (Shape users, Definition placements: `looseLockedMortises`).
+    The Plans key (`slotJointKeys.ts`, kind `loose-tenon`, family `mortise`) and the viewport (`looseTenonHalves`, part A's material, depth less `c`) read pairs ONLY from `looseTenonJoints` (fu 904, 909).
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
 
 ## Commands
@@ -533,7 +534,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–911). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–912). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
