@@ -638,12 +638,13 @@ src/
 │   │                     counts differ, KM-R8), applyKeys (splines.ts writePlanned: writeBackParts, keepWorld); keys.joints / .plan / .halves / .cache tests,
 │   │                     cutlist.keys.test.ts, store.keys.test.ts, store.miterKeys.test.ts
 │   ├── slotJointKeys.ts  THE Plans sheet's slot joint lookup (slot joint callouts spec §3), numbers only (no → units edge): planSlotJoints(doc, container)
-│   │                     → (partId, slotId, family: 'slot' | 'key') => SlotJoint | undefined (`{ kind: spline | miter-biscuit | face-biscuit | key, slots }`:
+│   │                     → (partId, slotId, family: 'slot' | 'key' | 'mortise') => SlotJoint | undefined (`{ kind: spline | miter-biscuit | face-biscuit | key | loose-tenon, slots }`:
 │   │                     one part's STORED slot ids of one joint, in the first world copy's order: read as a set). Reads the ONE recognisers (splineJoints, biscuitJoints, keyJoints) on
 │   │                     flatDocument, never pairs anything itself; a joint is ONE recogniser entry's slots on one side split by the slot's PLACE (`end`;
 │   │                     a face slot's `face:from`), never by partner (a shape-linked rail meets one Shape at both ends: two joints); mapped back through
 │   │                     tree.ts storedGroup, joined only when EVERY world copy agrees (kind and slot SET, compared order-insensitively: a mirrored copy re-sorts its face slots), else undefined (planRelations' rule); the
-│   │                     family keeps kerf ids (their own scope, inv 33) apart from slot ids; memoised per document (WeakMap); slotJointKeys.test.ts
+│   │                     family keeps kerf ids (their own scope, inv 33) apart from slot ids; loose-tenon mortises (fu 904) from looseTenonJoints, family
+│   │                     `mortise`, place `face:from`; memoised per document (WeakMap); slotJointKeys.test.ts
 │   ├── keyText.ts        THE keyed-miter words (→ units; inv 19; copy draft, fu 801): keyFaultSentence (the edit refusal), keyFaultNote (the
 │   │                     checks' `key-fault`, `key kerf k of n`), miterKeyLine (the bench line: Properties and the part diagram's note; a kept fault ` — check:`),
 │   │                     miterKeyKeyText (the Plans key, `Miter key <kerf>, <depth> deep`), keyedMiterKeyText (a JOINED corner's key, `Keyed miter, 3 keys …`, slot joint callouts), the planner's refusals (keyAlready, aliased as splineAlreadyKeyed,
@@ -661,7 +662,10 @@ src/
 │   │                     part A's material), looseFills (weight's equal-volume swap: side B only, only when its material differs from A's; for weight.ts
 │   │                     jointFills; empty without a scan when every part is one material; the cut list passes its joints), looseLockedMortises (part →
 │   │                     the mortise ids paired on it OR on any part sharing its storage, Shape users or Definition placements → the partner's display
-│   │                     name, the part's own first; ONE scan; the store gate's and RectTenons' ONE reader); looseTenons.joints / .measure tests
+│   │                     name, the part's own first; ONE scan; the store gate's and RectTenons' ONE reader), hasBlindMortise (the gate's per-part test,
+│   │                     Viewport's memo), looseTenonHalves (fu 909: each joined mortise's engaged wood, mouth to depth − c, ONE exact convex piece,
+│   │                     part A's material on both; keyHalves' shape), someLoosePair (the recogniser's exact geometric pre-check before any claim or
+│   │                     fault); looseTenons.joints / .measure / .halves tests, viewport/looseHalvesPerf.test.ts
 │   ├── looseTenonPlan.ts Loose tenon the joints (loose tenons §7, inv 71; its OWN module, LT-R3, Ruling 6, so looseTenons.ts stays a leaf), numbers
 │   │                     only (its sentences looseTenonText.ts'): LooseFields (null = Auto), LOOSE_COUNT_MAX (24, read by the panel), looseTenonPlan (THE
 │   │                     planner, pure: LOOSE_COUNT / LOOSE_NO_JOINT; biscuits.ts buttJoints unchanged, its lean refusal re-said as looseLeaning and any
@@ -683,7 +687,8 @@ src/
 │   │                     looseTooShort, looseAlreadyJoined, looseWouldMeet, looseInTheWay, looseFaultReason by kind, looseFeatureFaultReason by
 │   │                     LooseFeature and kind) and success note (looseTenonedNote); the panel's heading, button, field labels, LOOSE_PARSE_LENGTH and
 │   │                     looseJointsCount; Properties' paired row (looseMortiseRow, `for a loose tenon into <partner>`) and the store's
-│   │                     LOOSE_MORTISE_LOCKED
+│   │                     LOOSE_MORTISE_LOCKED; the Plans key's joint line (looseTenonKeyText, `Loose tenon, <n> mortise(s) <W> × <T>, <depth> deep`,
+│   │                     fu 904, copy draft fu 912)
 │   ├── looseTenonFixtures.ts TEST-ONLY (never import it from a module): doorFrame / plainDoorFrame (the loose-tenoned and the plain door
 │   │                     frame), rawPair, withMortisePatch / withBoardPatch, looseCarcase (with or without the 1/2" divider), gluedTop, plumbTable
 │   │                     (plain aprons, flush or centred)
