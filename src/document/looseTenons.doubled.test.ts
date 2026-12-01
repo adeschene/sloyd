@@ -280,3 +280,50 @@ describe('mirrored copies store one list (C11)', () => {
     expect(p.joints).toBe(2);
   });
 });
+
+describe('the corner rule keeps one depth per doubled side (C9)', () => {
+  it('two 1 1/2" aprons into adjacent faces of a 3" leg: each joint\'s leg mortises share one depth, 15/16"', () => {
+    // On the leg, the front apron's rows run −x from x = 3 (z 1"..1 3/8" and 1 5/8"..2"), the left apron's −z from z = 3 (x the same
+    // two bands). Only the two OUTER rows meet (both in x, z ∈ [1 15/16, 2]). Each is shortened to clear the other's prism: its
+    // nearest corner is 1" in, so h = floor16(1 − 1/16 − TOUCH) = 7/8, depth 15/16; C9 gives the INNER row of the same side that
+    // depth too. 15/16" clears (x ≥ 2 1/16 against the other row's x ≤ 2).
+    const doc = docOf(thickRail({ t: 1.5, withLeft: true }));
+    const p = looseTenonPlan(doc, ['FL', 'AF', 'AL'], AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.joints).toBe(2);
+    expect(p.doubled).toBe(2);
+    const leg = fresh(doc, p, 'FL');
+    // Count Auto: round(4" / 6") = 1 per row, two rows, two joints.
+    expect(leg).toHaveLength(4);
+    for (const m of leg) expect(m.depth).toBe(15 / 16);
+    sound(doc, p);
+  });
+});
+
+/** A 0.15" bore 5" down from the leg's top, at x 2.4", z 1.1": inside the front apron's row 0 mortise (z 1"..1 3/8", x 1 15/16"..3")
+ *  but clear of the centred single row (z 1 1/4"..1 3/4") and of the contact probe (1/8" deep from x = 3). */
+function bored(): SloydDocument {
+  const bore = { id: 'h', face: 'length' as const, from: 'max' as const, diameter: 0.15, depth: 5, along: 'width' as const, alongFrom: 'min' as const, station: 2.4, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 1.1 };
+  return docOf(thickRail({ t: 1.5 }).map((b) => (b.id === 'FL' ? { ...b, holes: [bore] } : b)));
+}
+
+describe('Auto falls back to one row after the decider (C10, the re-run)', () => {
+  it('a step-8 fault on row 0 only: Auto plans one centred row, no skip', () => {
+    const doc = bored();
+    const p = plan(doc);
+    expect(p.skipped).toEqual([]);
+    expect(p.joints).toBe(1);
+    expect(p.doubled).toBe(0);
+    expect(places(doc, p, 'AF')).toEqual([0.75]);
+    sound(doc, p);
+  });
+
+  it('typed Rows 2 there skips, the decider\'s reason', () => {
+    const p = plan(bored(), { rows: 2 });
+    expect(p.joints).toBe(0);
+    expect(p.skipped).toHaveLength(1);
+    expect(p.skipped[0]!.reason).toMatch(/would meet/);
+  });
+  // The corner rule's own skip of a doubled Auto joint needs a leg too small to shorten into (h under 3/8"): a 3" leg never reaches
+  // it with these aprons, so the re-run is tested through step 8 only (the same loop serves both).
+});

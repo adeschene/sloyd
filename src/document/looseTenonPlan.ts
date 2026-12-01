@@ -206,9 +206,27 @@ function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument
  * and `newTypes` lists the marked hardware type for each size used that no type is marked with yet (`applyLooseTenons` appends them
  * in the same document).
  */
-export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields,
-  opts?: { only?: (j: ButtJoint) => boolean; thicknessFor?: (j: ButtJoint) => number | null; dominoFor?: (j: ButtJoint) => DominoSize | null | undefined;
-    materialFor?: (j: ButtJoint) => string | null | undefined; rowsFor?: (j: ButtJoint) => 1 | 2 | null }): LoosePlan | string {
+export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts?: LooseOpts): LoosePlan | string {
+  // C10 (fu 902): an AUTO-doubled joint that steps 7–8 skip is planned again as one row, the whole plan re-run (each pass forces at
+  // least one more joint single, so this ends).
+  const single = new Set<string>();
+  for (;;) {
+    const retry: string[] = [];
+    const p = planOnce(doc, ids, f, opts, single, retry);
+    if (typeof p === 'string' || retry.length === 0) return p;
+    for (const k of retry) single.add(k);
+  }
+}
+
+/** The planner's options (see `looseTenonPlan`). */
+type LooseOpts = {
+  only?: (j: ButtJoint) => boolean; thicknessFor?: (j: ButtJoint) => number | null; dominoFor?: (j: ButtJoint) => DominoSize | null | undefined;
+  materialFor?: (j: ButtJoint) => string | null | undefined; rowsFor?: (j: ButtJoint) => 1 | 2 | null;
+};
+
+/** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
+ *  key pushed on `retry` (C10). */
+function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, opts: LooseOpts | undefined, single: ReadonlySet<string>, retry: string[]): LoosePlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= LOOSE_COUNT_MAX)) return LOOSE_COUNT;
   const flat = flatDocument(doc);
   const found = buttJoints(flat, ids);
@@ -232,6 +250,8 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   const skippedIds: [string, string][] = [];
   const taken: ButtJoint[] = [];
   const entries: Entry[] = [];
+  /** The `taken` joints planned with two rows on Auto (C10). */
+  const autoDoubled = new Set<number>();
   const skipJoint = (j: ButtJoint, reason: string) => { skipped.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason }); skippedIds.push([j.a, j.b]); };
   for (const j of joints) {
     const [A, B] = j.sides;
@@ -316,6 +336,7 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     const typed = opts?.rowsFor?.(j) ?? f.rows ?? null;
     let lay: Layout | { why: string };
     if (typed !== null) lay = layout(typed);
+    else if (single.has(pairKey(j.a, j.b))) lay = layout(1);
     else {
       const T2 = dims ? dims.thickness : f.thickness ?? opts?.thicknessFor?.(j) ?? twoRowThickness(across, r);
       const two = across >= rowConsts(doc.units).thick - EPS && T2 <= (2 * across) / 7 + EPS ? layout(2) : null;
@@ -325,6 +346,7 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     const { T, centres, hs, stops, usable, N, W } = lay;
     // 6. Starts from the usable run's start, rounded in A's STORED frame (a mirrored A along the run reads it from the other end).
     const joint = taken.push(j) - 1;
+    if (typed === null && centres.length === 2) autoDoubled.add(joint);
     const flip = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.along;
     const exact = Array.from({ length: N }, (_, i) => (usable * (2 * i + 1)) / (2 * N) - W / 2);
     const rounded = symmetricRound(usable, exact, W, roundGrid);
@@ -345,7 +367,10 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   const byId = new Map(world0.map((b) => [b.id, b]));
   const live = new Set(taken.map((_, k) => k));
   const nameOfJoint = (k: number) => `${taken[k]!.sides[0].b.name} – ${taken[k]!.sides[1].b.name}`;
-  const skipTaken = (k: number, reason: string) => { live.delete(k); skipJoint(taken[k]!, reason); };
+  const skipTaken = (k: number, reason: string) => {
+    if (autoDoubled.has(k)) retry.push(pairKey(taken[k]!.a, taken[k]!.b));
+    live.delete(k); skipJoint(taken[k]!, reason);
+  };
   const onPart = () => {
     const m = new Map<string, Entry[]>();
     for (const e of entries) if (live.has(e.joint)) m.set(e.s.b.id, [...(m.get(e.s.b.id) ?? []), e]);
@@ -390,6 +415,13 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       }
     }
     for (const [e, h] of short) e.h = h;
+    // C9 (fu 902): a DOUBLED joint's side keeps ONE depth, the least either row was shortened to (a single row is per mortise, as
+    // before). The checks below read it.
+    const least = new Map<string, number>();
+    const sideKey = (e: Entry) => `${e.joint}|${e.w}`;
+    const doubledJoints = new Set(entries.filter((e) => e.row === 1).map((e) => e.joint));
+    for (const [e, h] of short) if (doubledJoints.has(e.joint)) least.set(sideKey(e), Math.min(least.get(sideKey(e)) ?? Infinity, h));
+    for (const e of entries) { const h = least.get(sideKey(e)); if (h !== undefined && live.has(e.joint)) e.h = Math.min(e.h, h); }
     for (const [p, q] of pairs) {
       const later = Math.max(p.joint, q.joint);
       const earlier = Math.min(p.joint, q.joint);
