@@ -140,12 +140,16 @@ export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): Loos
  * Every part's LOOSE TENON FILLS (spec §5, inv 63, C10), by flat board id, `splineFills`' shape: an EQUAL-VOLUME swap. Each
  * joined mortise's engaged wood `T × W × h` (`h` its depth less the clearance `c`; the clearance void is a hole, ignored) is
  * weighed as the tenon's material, part A's. Side A swaps like for like, so it adds nothing; side B adds its fill ONLY when its
- * material differs from A's, so a same-material project weighs byte for byte as before (G5). Empty with no loose joint.
+ * material differs from A's, so a same-material project weighs byte for byte as before (G5). Empty with no loose joint, and
+ * empty WITHOUT a scan when every part is of one material (no fill can be non-zero). `joints` is the document's loose joints when
+ * the caller has them already (the cut list's one recogniser run); omitted, they are recognised here.
  */
-export function looseFills(flat: FlatDocument): Map<string, { volume: number; material: string }[]> {
+export function looseFills(flat: FlatDocument, joints?: readonly LooseJoint[]): Map<string, { volume: number; material: string }[]> {
   const out = new Map<string, { volume: number; material: string }[]>();
+  const first = flat.boards[0]?.material;
+  if (flat.boards.every((b) => b.material === first)) return out;
   const c = mortiseClearance(flat.units);
-  for (const j of looseTenonJoints(flat)) {
+  for (const j of joints ?? looseTenonJoints(flat)) {
     const a = flat.boards[j.a]!, b = flat.boards[j.b]!;
     if (b.material === a.material) continue;
     for (let k = 0; k < j.pairs.length; k += 1) {

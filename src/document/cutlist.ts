@@ -45,7 +45,7 @@ import { miterSlotCutLines, splinePieceName, splineRowLine } from './splineText'
 import { hasMiterKeys, miterKeysOf, miterKeyValues } from './miterKeys';
 import { keyJoints, keyOf as keyBlankOf, type Key } from './keyedMiters';
 import { keyPieceName, keyRowLine, miterKeyCutLines } from './keyText';
-import { hasLooseCandidates, looseTenonJoints, looseTenonOf, type LooseTenon } from './looseTenons';
+import { hasLooseCandidates, looseTenonJoints, looseTenonOf, type LooseJoint, type LooseTenon } from './looseTenons';
 import { looseTenonPieceName, looseTenonRowLine } from './looseTenonText';
 import { biscuitSlotsOf, biscuitSlotValues, faceSlotPlace, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
@@ -587,8 +587,10 @@ export function buildCutList(doc: FlatDocument): CutList {
   const catalog = catalogOf(doc);
   const groups = new Map<string, CutListGroup>();
   // The spline and key fills, recognised ONCE for the whole build (the joints are found once, never per part): `jointFills`,
-  // the ONE source `weightOf` and `selectionWeight` read too.
-  const fills = jointFills(doc);
+  // the ONE source `weightOf` and `selectionWeight` read too. The loose joints likewise: recognised once here and handed to both
+  // the fills and the Loose tenons block (gated: a document with no candidate scans nothing, G5).
+  const loose = hasLooseCandidates(doc) ? looseTenonJoints(doc) : null;
+  const fills = jointFills(doc, loose ?? []);
   const splineUnweighed = new Set<string>();
   const rows = new Map<string, CutListRow>();
   // Boards per group, kept beside the groups rather than on them: nesting
@@ -776,7 +778,7 @@ export function buildCutList(doc: FlatDocument): CutList {
   // The Keys block (keyed miters spec §6): after the Splines block, numbered after its rows (one series); absent with no key joint.
   const keys = doc.boards.some(hasMiterKeys) ? keysOf(doc, n + (splines?.rows.length ?? 0)) : null;
   // The Loose tenons block (loose tenons spec §5): after the Keys block, numbered after its rows; absent with no loose joint.
-  const looseTenons = hasLooseCandidates(doc) ? looseTenonsOf(doc, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0)) : null;
+  const looseTenons = loose ? looseTenonsOf(doc, loose, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0)) : null;
   return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), notes, pounds, weight };
 }
 
@@ -859,10 +861,10 @@ function keysOf(doc: FlatDocument, last: number): CutListKeys | null {
  *  rows numbered from `last + 1`, sorted by material label, then size descending; null
  *  when there is none. A row's `length` is the blank, rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule); a piece's length
  *  is rounded UP again to the display tick (`ceilToTick`, as `looseTenonRowLine` prints it) so Buying never reads it short. */
-function looseTenonsOf(doc: FlatDocument, last: number): CutListLooseTenons | null {
+function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: number): CutListLooseTenons | null {
   const catalog = catalogOf(doc);
   const byKey = new Map<string, { t: LooseTenon; pieces: Board[] }>();
-  for (const j of looseTenonJoints(doc)) {
+  for (const j of joints) {
     for (let i = 0; i < j.pairs.length; i += 1) {
       const exact = looseTenonOf(doc, j, i);
       const blank = ceilToGrid(exact.length, doc.units);
