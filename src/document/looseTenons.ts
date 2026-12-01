@@ -1,4 +1,5 @@
-import type { Board, FlatDocument, Mortise, SloydDocument } from './types';
+import type { Board, DominoSize, FlatDocument, Mortise, SloydDocument } from './types';
+import { dominoDims } from './dominos';
 import type { V3 } from './angleCuts';
 import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortiseShapes, mortisesOf } from './mortises';
 import { convexPiece, prismPlanes, type ConvexPiece } from './hulls';
@@ -146,6 +147,29 @@ export function looseTenonJoints(flat: FlatDocument): LooseJoint[] {
   return out;
 }
 
+/** The size both halves declare, confirmed by the catalogue's section (T and W, either pairing, 1e-9) and a depth of at least `l / 2`
+ *  on each (Dominos spec §5, C10); `null` for anything else. Reads the two mortises only, so it needs no units (the clearance is not read). */
+function dominoMark(ma: Mortise, mb: Mortise): DominoSize | null {
+  const size = ma.domino;
+  if (size === undefined || mb.domino !== size) return null;
+  const d = dominoDims(size);
+  const fits = (m: Mortise) => (same(m.long, d.width) && same(m.short, d.thickness)) || (same(m.long, d.thickness) && same(m.short, d.width));
+  if (!fits(ma) || !fits(mb)) return null;
+  const half = d.length / 2 - EPS;
+  if (typeof ma.depth !== 'number' || typeof mb.depth !== 'number' || ma.depth < half || mb.depth < half) return null;
+  return size;
+}
+
+/** Which size a recognised pair `k` of joint `j` is, when it is a bought Domino (Dominos spec §5, C4, C10): the ONE decision.
+ *  Both mortises carry the same `domino`, the section matches the table (either pairing, 1e-9) and each depth is at least `l / 2`;
+ *  otherwise `null` and the pair stays an ordinary, cut loose tenon. The mark is a declaration the shape only confirms. */
+export function dominoOf(flat: FlatDocument, j: LooseJoint, k: number): DominoSize | null {
+  const pair = j.pairs[k]!;
+  const ma = mortisesOf(flat.boards[j.a]!).find((m) => m.id === pair.ma)!;
+  const mb = mortisesOf(flat.boards[j.b]!).find((m) => m.id === pair.mb)!;
+  return dominoMark(ma, mb);
+}
+
 /** The derived tenon of pair `k` of joint `j` (spec §5, Ruling 4), UNROUNDED (the cut list rounds the blank UP):
  *  `T = min(ma.long, ma.short)`, `W = max(…)` (either pairing stores the same rectangle), `L = ma.depth + mb.depth − 2c`, the material of part A (`flat.boards[j.a]`, C6). */
 export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): LooseTenon {
@@ -153,6 +177,8 @@ export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): Loos
   const a = flat.boards[j.a]!;
   const ma = mortisesOf(a).find((m) => m.id === pair.ma)!;
   const mb = mortisesOf(flat.boards[j.b]!).find((m) => m.id === pair.mb)!;
+  const size = dominoMark(ma, mb);
+  if (size) return { ...dominoDims(size), material: a.material };
   const c = mortiseClearance(flat.units);
   return { thickness: Math.min(ma.long, ma.short), width: Math.max(ma.long, ma.short), length: (ma.depth as number) + (mb.depth as number) - 2 * c, material: a.material };
 }
