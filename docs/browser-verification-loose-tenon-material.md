@@ -7,7 +7,8 @@ store); LEFT in place (the dev profile is the user's).
 
 Run 2026-12-01 on branch `loose-tenon-material`: **8 PASS; the halves' colour by eye PASSED by the user 2026-12-01** ("colour looks right",
 in the normal view; X-ray fades them too far to judge). Check 5's row wording was changed afterward by the copy review (fu 921):
-it now reads `for a loose tenon into Left stile, in Maple`.
+it now reads `for a loose tenon into Left stile, in Maple`. Re-checked 2026-12-01 after the reword (`1fdfc6d0`): Bottom rail
+alone in Properties reads `for a loose tenon into Left stile, in Cherry` and `for a loose tenon into Right stile, in Cherry`: PASS.
 
 | # | Check | Expected | Result |
 |---|---|---|---|
