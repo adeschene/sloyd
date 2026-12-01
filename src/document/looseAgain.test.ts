@@ -3,12 +3,13 @@ import type { Board, Mortise, SloydDocument } from './types';
 import { createBoard, createDocument, flatDocument } from './document';
 import { looseCarcase, plainDoorFrame } from './looseTenonFixtures';
 import { applyLooseTenons, looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
-import { looseTenonJoints } from './looseTenons';
-import { looseAgainPlan } from './looseAgain';
-import { mortisesOf } from './mortises';
+import { looseLockedMortises, looseTenonJoints } from './looseTenons';
+import { applyRemoveLoose, looseAgainPlan, looseJointsInSelection, removeLoosePlan } from './looseAgain';
+import { buttJoints } from './biscuits';
+import { mortisesOf, withMortises } from './mortises';
 import { linkByRole } from './roleLinks';
 import { worldParts } from './tree';
-import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, looseAgainLinked, looseAgainShared } from './looseTenonText';
+import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared } from './looseTenonText';
 
 /*
  * Loose tenon again Task 3 (fu 901; spec §4): re-plan the selection's loose-tenoned joints. Thickness Auto KEEPS the old; Width,
@@ -113,5 +114,76 @@ describe('looseAgainPlan (fu 901, spec §4)', () => {
     expect(after.shapes).toHaveLength(1);
     expect(mortisesOf(after.shapes[0] as unknown as Board)).toHaveLength(2);
     expect(pairs(after)).toBe(4);
+  });
+});
+
+/*
+ * Loose tenon again Task 4 (fu 901; spec §5): Remove loose tenons. The recognised pairs touching the selection (both halves) and,
+ * when the finder does not refuse, the contact candidates on the selected parts; a joint counted once.
+ */
+describe('removeLoosePlan and looseJointsInSelection (fu 901, spec §5)', () => {
+  const remove = (doc: SloydDocument, ids = ALL(doc)) => ok(removeLoosePlan(doc, ids));
+  const idOf = (doc: SloydDocument, name: string) => byName(doc, name).id;
+
+  it('the whole door frame: 8 mortises from 4 joints; no part keeps a `mortises` key; one count for the panel', () => {
+    const doc = tenon(plainDoorFrame());
+    const p = remove(doc);
+    expect([p.mortises, p.joints]).toEqual([8, 4]);
+    const after = applyRemoveLoose(doc, p);
+    for (const b of worldParts(after)) expect('mortises' in b).toBe(false);
+    expect(looseJointsInSelection(doc, ALL(doc))).toBe(4);
+  });
+
+  it('one rail selected: its two pairs go, the stiles\' halves too', () => {
+    const doc = tenon(plainDoorFrame());
+    const ids = [idOf(doc, 'Bottom rail')];
+    const p = remove(doc, ids);
+    expect([p.mortises, p.joints]).toEqual([4, 2]);
+    const after = applyRemoveLoose(doc, p);
+    expect(mortisesOf(byName(after, 'Bottom rail'))).toEqual([]);
+    expect(mortisesOf(byName(after, 'Left stile'))).toHaveLength(1);
+    expect(pairs(after)).toBe(2);
+    expect(looseJointsInSelection(doc, ids)).toBe(2);
+  });
+
+  it('a leaning stile in the selection (the finder refuses): the recognised pairs are still removed', () => {
+    const doc0 = tenon(plainDoorFrame());
+    const doc: SloydDocument = { ...doc0, boards: (doc0.boards as Board[]).map((b) => (b.name === 'Left stile' ? { ...b, lean: { x: 0.05, z: 0, face: 'width' as const } } : b)) };
+    expect(typeof buttJoints(flatDocument(doc), ALL(doc))).toBe('string');
+    const after = applyRemoveLoose(doc, remove(doc));
+    expect(mortisesOf(byName(after, 'Right stile'))).toEqual([]);
+    expect(mortisesOf(byName(after, 'Top rail')).length).toBeLessThan(2);
+  });
+
+  it('a lone half (its partner removed by hand) in a contact is removed', () => {
+    const doc0 = tenon(plainDoorFrame());
+    const doc: SloydDocument = { ...doc0, boards: (doc0.boards as Board[]).map((b) => (b.name === 'Bottom rail' ? withMortises(b, []) : b)) };
+    const p = remove(doc);
+    expect(p.mortises).toBe(6);
+    const after = applyRemoveLoose(doc, p);
+    for (const b of worldParts(after)) expect(mortisesOf(b)).toEqual([]);
+  });
+
+  it('the accepted limit (C7): a rail moved 3" along its stiles takes its own halves; the stiles\' stranded halves stay, unlocked', () => {
+    const doc0 = tenon(plainDoorFrame());
+    const doc: SloydDocument = { ...doc0, boards: (doc0.boards as Board[]).map((b) => (b.name === 'Bottom rail' ? { ...b, position: [b.position[0], b.position[1] + 3, b.position[2]] as Board['position'] } : b)) };
+    const after = applyRemoveLoose(doc, remove(doc));
+    expect(mortisesOf(byName(after, 'Bottom rail'))).toEqual([]);
+    expect(mortisesOf(byName(after, 'Left stile'))).toHaveLength(1);
+    expect(looseLockedMortises(after, idOf(after, 'Left stile')).size).toBe(0);
+  });
+
+  it('nothing loose: LOOSE_REMOVE_NOTHING and a zero count; a far part with its own mortise is untouched', () => {
+    expect(removeLoosePlan(plainDoorFrame(), ALL(plainDoorFrame()))).toBe(LOOSE_REMOVE_NOTHING);
+    expect(looseJointsInSelection(plainDoorFrame(), ALL(plainDoorFrame()))).toBe(0);
+  });
+
+  it('a Shape user outside the selection refuses; the panel count still shows the joints', () => {
+    const doc0 = tenon(plainDoorFrame());
+    const doc = linkByRole(doc0, new Map((doc0.boards as Board[]).filter((b) => b.name.includes('stile')).map((b) => [b.id, 'stile'])));
+    const stiles = worldParts(doc).filter((b) => b.name.includes('stile'));
+    const some = ALL(doc).filter((id) => id !== stiles[1]!.id);
+    expect(removeLoosePlan(doc, some)).toBe(looseAgainLinked(stiles[0]!.name, stiles[1]!.name));
+    expect(looseJointsInSelection(doc, some)).toBeGreaterThan(0);
   });
 });

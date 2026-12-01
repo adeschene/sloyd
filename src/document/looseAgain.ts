@@ -2,11 +2,12 @@ import type { Board, Mortise, SloydDocument } from './types';
 import { flatDocument } from './tree';
 import { assertCovers, buttJoints, jointKey, sharedOutsideSelection, stripPerGroup, type ButtJoint } from './biscuits';
 import { withMortises, mortisesOf } from './mortises';
-import { claimedMortises, looseOldMortises } from './looseTenons';
+import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
 import { looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
 import { leans } from './lean';
 import { buttLeaning } from './biscuitText';
-import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, looseAgainLinked, looseAgainShared, looseLeaning } from './looseTenonText';
+import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared, looseLeaning } from './looseTenonText';
+import { writePlanned } from './splines';
 
 /*
  * LOOSE TENON THE JOINTS AGAIN, and REMOVE LOOSE TENONS (fu 901, loose tenon again spec `2026-12-01-sloyd-loose-tenon-again-design.md`).
@@ -97,4 +98,66 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       kept.push({ ...s, reason: s.reason + LOOSE_AGAIN_KEPT, k: job.k, ids: plan.skippedIds[i]! });
     }
   }
+}
+
+/*
+ * ---- Remove loose tenons (spec §5, C5, C7): NO refusing finder (Remove biscuits' rule: a lean, a part no longer offered, or two
+ *      parts no longer touching would otherwise leave one-at-a-time removal as the only way). ---- */
+
+/** Remove's plan: every written world part with its new list; the mortises taken; the joints they came from. */
+export interface LooseRemovePlan { parts: Map<string, Board>; mortises: number; joints: number }
+
+/**
+ * The ONE walk under `removeLoosePlan` and `looseJointsInSelection`: (a) every RECOGNISED loose pair (`looseTenonJoints`) with
+ * either part in `ids`, both halves; (b) when `buttJoints` does not refuse, every selected contact's old loose mortises
+ * (`looseOldMortises`: by contact, a lone half too). A joint (part pair) counts once. `linked` is the shared-storage refusal (C9),
+ * or null; nothing is written here.
+ */
+function removeDrop(doc: SloydDocument, ids: readonly string[]): { drop: Map<string, Set<string>>; joints: number; linked: string | null } {
+  const flat = flatDocument(doc);
+  const picked = new Set(ids);
+  const drop = new Map<string, Set<string>>();
+  const joints = new Set<string>();
+  const take = (part: string, m: string) => drop.set(part, (drop.get(part) ?? new Set()).add(m));
+  for (const lj of looseTenonJoints(flat)) {
+    const [a, b] = [flat.boards[lj.a]!.id, flat.boards[lj.b]!.id];
+    if (!picked.has(a) && !picked.has(b)) continue;
+    for (const p of lj.pairs) { take(a, p.ma); take(b, p.mb); }
+    joints.add(jointKey([a, b]));
+  }
+  const found = buttJoints(flat, ids);
+  if (typeof found !== 'string') {
+    const claimed = claimedMortises(flat);
+    for (const j of found) {
+      const sides = looseOldMortises(j, claimed);
+      if (sides[0].length + sides[1].length === 0) continue;
+      j.sides.forEach((s, w) => { for (const m of sides[w]!) take(s.b.id, m.id); });
+      joints.add(jointKey([j.a, j.b]));
+    }
+  }
+  return { drop, joints: joints.size, linked: drop.size === 0 ? null : linkedOutside(doc, drop.keys(), ids) };
+}
+
+/**
+ * Remove loose tenons among world parts `ids` (spec §5): the plan, or a refusal sentence (before any mutation): nothing found,
+ * `LOOSE_REMOVE_NOTHING`; a written part sharing its mortises with an unselected part, `looseAgainLinked` (C9). The lists are written
+ * per storage group (`stripPerGroup`), so a Shape's users and every placement of a stored part stay in agreement.
+ */
+export function removeLoosePlan(doc: SloydDocument, ids: readonly string[]): LooseRemovePlan | string {
+  const { drop, joints, linked } = removeDrop(doc, ids);
+  if (drop.size === 0) return LOOSE_REMOVE_NOTHING;
+  if (linked) return linked;
+  const { parts } = withoutMortises(doc, drop);
+  return { parts, mortises: [...drop.values()].reduce((n, x) => n + x.size, 0), joints };
+}
+
+/** Write a Remove plan: the stripped parts through `writePlanned` (keepWorld, inv 46), in ONE document (one `edit()`). */
+export function applyRemoveLoose(doc: SloydDocument, plan: LooseRemovePlan): SloydDocument {
+  return plan.parts.size === 0 ? doc : writePlanned(doc, plan.parts);
+}
+
+/** How many loose-tenoned joints Remove sees among `ids` (the panel shows Again and Remove when it is above 0). The SAME walk, no
+ *  list written; a shared-storage refusal does not hide the buttons (pressing one says why). */
+export function looseJointsInSelection(doc: SloydDocument, ids: readonly string[]): number {
+  return removeDrop(doc, ids).joints;
 }
