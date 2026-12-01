@@ -35,6 +35,7 @@
 | miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
 | biscuits | sizes `biscuitModel.ts`; joint `splines.ts` `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68; lens, allowance, rows, text, keys: `docs/module-map.md`) |
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
+| loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the clearance `mortises.ts` `mortiseClearance` (inv 71) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
 | refusals of joinery/Repair; Refine's carry | `featureCarry.ts` (inv 56), `joints/tapers.ts` `joineryRefusal` |
@@ -522,7 +523,7 @@ src/
 │   │                     the mesh/drawing/probe side: MortiseShape, mortiseShapes, mortisePrism (holePrism's form, caps pushed out by PRISM_EPS),
 │   │                     mortiseTouches, inMortiseAir (the mouth is air), mortiseInStock, shapeRegion, mortiseLines (a faulted one clipped to the
 │   │                     stock; `.step` the step's own edges, its inner edge undrawn), `mortiseDrawState` (`clean` / `runsOut`, the faults computed ONCE), `stepRoles` (the step's corners by ROLE per short side), `mouthRing` (the whole opening on the entry face as ONE quad, memoised), `stepPrism` (the step piece's half-spaces; `withoutRunOutSlots` clips by it), onStock; hand authoring (spec §4): addedMortiseFaults(before, after, id) (the differential rule behind updateMortise and
-│   │                     panels/curveRefusal.ts' `mortiseRefusal`); mortises.test.ts, store.mortises.test.ts (store: links, removal, lean, level, round-tenon gates)
+│   │                     panels/curveRefusal.ts' `mortiseRefusal`); mortises.test.ts, store.mortises.test.ts (store: links, removal, lean, level, round-tenon gates), mortises.endFace.test.ts (a mortise in END grain, `face: 'length'`: the frame, each fault clause, lines, caps, snaps, mirrors and an end miter; fu 674's new ground)
 │   ├── tenonJoints.ts    THE tenon joint (round tenons §5, invs 38, 39; the FIRST exception to "holes are ignored", dowelJoints.ts the second): seatedIn (builds, single bore, same diameter, boreAlongAxis,
 │   │                     enters by > TOUCH, a blind bottom not passed by the tip's FURTHEST point, tipFarthest — exported; a compound tip's
 │   │                     max(0, centre − r·hypot(k, rise)), inv 59; LAST, a fault-free bore, holeFaults: code review R10), tenonJoints (every seated
@@ -650,10 +651,41 @@ src/
 │   │                     miterKeyCutLines (the cut list's `N keys …` lines, no part name, KM-R10), the Keys block's heading and row (keyRowLine, `cut to a
 │   │                     triangle, trim flush`), Buying's keyPieceName / keyPlaneNote / keyStockLabel, KEY_REFUSAL (joinery, Repair, a joined Refine),
 │   │                     keyedAcross (Stretch)
-│   ├── looseTenonText.ts THE loose-tenon words (→ units; inv 19; copy draft, fu 674): the cut list's Loose tenons block heading
+│   ├── looseTenons.ts    THE loose-tenon joint (loose tenons §5–§6, invs 38, 39 (d), 63, 71; the SEVENTH exception to "holes are ignored"), numbers
+│   │                     only (no → units edge), a LIGHT LEAF (mortises, mortiseJoints, rectTenons, snapPoints; never a planner: LT-R3): hasLooseCandidates
+│   │                     (THE gate, G5: two different parts each with a blind, step-free mortise; no fault, no geometry), looseTenonJoints (THE recogniser,
+│   │                     WORLD through toWorld: candidates blind, step-free, fault-free with the band types and not claimed by mortiseJoints — run only
+│   │                     when some part has a built rect tenon, C4 —; antiparallel axes, section edges parallel and sizes equal in either pairing at 1e-9,
+│   │                     mouth corners covered both ways within TOUCH, each depth > c; world order, first match, each mortise once keyed by part index AND
+│   │                     id; `[]` gated), looseTenonOf (THE derived tenon, unrounded: T = min, W = max of ma's section (LT-R1, Ruling 4), L = da + db − 2c,
+│   │                     part A's material), looseFills (weight's equal-volume swap: side B only, only when its material differs from A's; for weight.ts
+│   │                     jointFills), loosePartnersOf (part → its paired mortise ids → the partner's display name; ONE scan) / loosePartnerOf (the store
+│   │                     gate's reader); looseTenons.joints / .measure tests
+│   ├── looseTenonPlan.ts Loose tenon the joints (loose tenons §7, inv 71; its OWN module, LT-R3, Ruling 6, so looseTenons.ts stays a leaf), numbers
+│   │                     only (its sentences looseTenonText.ts'): LooseFields (null = Auto), LOOSE_COUNT_MAX (24, read by the panel), looseTenonPlan (THE
+│   │                     planner, pure: LOOSE_COUNT / LOOSE_NO_JOINT; biscuits.ts buttJoints unchanged, its lean refusal re-said as looseLeaning and any
+│   │                     other refusal THROWN (fu 908); per joint already loose-tenoned (before faceBlocked, imported from biscuits.ts), faceBlocked, too
+│   │                     thin (Auto T the largest of the list ≤ across/3, else the smallest whose walls fit), too shallow (h per side), the stops (cutStops,
+│   │                     autoStopNeed over the mortise prism, band strips, the margin; looseInTheWay), too short (N, W); stations symmetricRound'd in
+│   │                     A's STORED frame, B from the same world distance (worldMortise0: canonical flags under a mirror, storedMortiseForm); then the
+│   │                     corner rule (two planned mortises meeting only each other, square: each shortened to clear the other's original prism by
+│   │                     TOUCH, else the later joint skips, re-run from the unshortened depths after a skip, LT-R15) and every planned mortise
+│   │                     confirmed by mortiseFaults plus each existing slot, kerf, face slot, rect and round tenon by its own decider (an ADDED fault
+│   │                     named by feature and kind, LT-R7), until none faults; oneTargetPerGroup / outsideDefinition / writePlanned / linkSplit from
+│   │                     splines.ts; the looseTenonJoints ASSERTION by both world mouth centres within TOUCH), applyLooseTenons (writePlanned: ONE
+│   │                     document); looseTenons.plan / looseTenonPlan.assert tests, store.looseTenons.test.ts
+│   ├── looseTenonText.ts THE loose-tenon words (→ units; inv 19; copy draft, fu 674, review fu 906): the cut list's Loose tenons block heading
 │   │                     (LOOSE_TENONS_HEADING) and row (looseTenonRowLine, `N × <length> × <width> × <thickness>, <material>, loose tenons`,
 │   │                     the length printed UP at the display tick), Buying's looseTenonPieceName / looseTenonStockLabel (a loose tenon is long
-│   │                     grain, so its planing note is the parts' plain one); Task 5 adds the planner's sentences
+│   │                     grain, so its planing note is the parts' plain one); the planner's whole-action refusals (LOOSE_NO_JOINT, LOOSE_COUNT,
+│   │                     looseLeaning, looseOutsideDefinition, looseLinkedDisagree, looseLinkSplit), its skip reasons (looseTooThin, looseTooShallow,
+│   │                     looseTooShort, looseAlreadyJoined, looseWouldMeet, looseInTheWay, looseFaultReason by kind, looseFeatureFaultReason by
+│   │                     LooseFeature and kind) and success note (looseTenonedNote); the panel's heading, button, field labels, LOOSE_PARSE_LENGTH and
+│   │                     looseJointsCount; Properties' paired row (looseMortiseRow, `for a loose tenon into <partner>`) and the store's
+│   │                     LOOSE_MORTISE_LOCKED
+│   ├── looseTenonFixtures.ts TEST-ONLY (never import it from a module): doorFrame / plainDoorFrame (the loose-tenoned and the plain door
+│   │                     frame), rawPair, withMortisePatch / withBoardPatch, looseCarcase (with or without the 1/2" divider), gluedTop, plumbTable
+│   │                     (plain aprons, flush or centred)
 │   ├── dowelledMiters.ts Dowel the miters (dowelled miters §7, invs 50, 66; fu 680): dowelCorners (THE corner finder: splines.ts cornerCandidates with
 │   │                     Key the miters' two changes, the u axes need not be parallel, a collinear scarf refused (dowelScarf); a leaning part, a compound or offset
 │   │                     miter, differing ratios, a miter past 45° refused), DowelFields, dowelLayout (the Auto Count / Diameter / Depth rules, EVEN spacing or
@@ -697,7 +729,8 @@ src/
 │   │                     the grid, the need `long` + the two stops USED (or `depth + wall`, `short + 2 × wall`) through splines.ts' ceilToGrid), Auto size per joint (C3), centred across exactly, Auto count over the
 │   │                     span between the stops (BB-R18), oneTargetPerGroup / outsideDefinition / linkSplit / writePlanned reused, the assertion against
 │   │                     biscuitJoints face pairs by id set, each planned slot's partner by world mouth centre (C9), the marked types through uniqueName (BB-R14)), applyButtBiscuits (one document, one undo);
-│   │                     biscuits.butt.test.ts, store.buttBiscuits.test.ts
+│   │                     biscuits.butt.test.ts, store.buttBiscuits.test.ts. buttJoints and faceBlocked (the contact's one-wall probe, EXPORTED for
+│   │                     looseTenonPlan.ts, fu 674, LT-R5) are Loose tenon the joints' finder too, unchanged
 │   │                     BISCUIT AGAIN'S SEAMS (fu 836/852, Task 1): PlanScope ({ only, sizeFor? } over the joint's two world ids in the finder's
 │   │                     order), the optional last argument of BOTH planners, applied right after the finder and BEFORE the "already" checks; sizeFor
 │   │                     wins over the typed Size (null falls back), the miter planner's kept corners must agree (BISCUIT_AGAIN_MIXED); no scope is byte
@@ -1057,6 +1090,11 @@ src/
 │   │                     `#key:<row>.<k>`, isKeyPiece), present only with a key joint; weight's fills from weight.ts `jointFills`
 │   │                     faceSlotCutLines (inv 70, gated on hasBiscuitSlots): one part line per group of every BISCUIT_SLOT_FIELDS field but `station` plus the
 │   │                     kept faults, every centre printed (BB-R21); the row key appends `biscuitSlots:` (exact multiset, ids ignored)
+│   │                     loose tenons (inv 71, gated on hasLooseCandidates): `looseTenons` (rows: one per (material, BLANK length, width, thickness),
+│   │                     the blank ceilToGrid'd UP, width and thickness exact — grouped by the ROUNDED blank as keysOf does, LT-R4, Ruling 7 —, numbered
+│   │                     after the Keys rows; pieces: plain Boards, grain `length`, each ceilToTick'd, ids `#loose:<row>.<k>`, isLooseTenonPiece), from
+│   │                     looseTenonJoints/looseTenonOf, present only with a loose joint (never `[]`); never weighed here (weight.ts jointFills); the rows'
+│   │                     and pieces' types module-private; cutlist.looseTenons.test.ts
 │   ├── depthField.ts     buildDepthField (inv 20)
 │   ├── diagram.ts        buildDiagrams, one view per (face, from); per view `holes` (circles down the axis), `holeSides`
 │   │                     the band fallback opens its thickness view beside the tenon fallback, BEFORE the hole and curve passes (R9)
@@ -1117,7 +1155,7 @@ src/
 │   ├── labels.ts         THE part-label home (part labels): LABEL_STOCKS (Avery 5160/5163, L7160/L7163, exact geometry), defaultStock,
 │   │                     stockCells, cellBox, labelsOf (one PartLabel per piece, from buildCutList), pagesOf (startAt) (→ units)
 │   ├── weight.ts         THE weight home (inv 63): woodVolume (boardBodies volumes, memoised on PartGeometry), stripVolume, coreWeight,
-│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; no density: off at the part's density, the material named in `missing`; inv 63), jointFills (THE fills source for the cut list, weightOf and selectionWeight: splineFills then keyedMiters' keyFills, JOINED per part, each gated on its feature), weightOf / selectionWeight (WeightSummary); numbers only (no → units)
+│   │                     stripWeight, fillDelta (a JOINED slot's spline-material delta per part from `splineFills`: `vol·(ρ_spline − ρ_part)`; no density: off at the part's density, the material named in `missing`; inv 63), jointFills (THE fills source for the cut list, weightOf and selectionWeight: splineFills, then keyedMiters' keyFills, then looseTenons' looseFills (gated on hasLooseCandidates; inv 71's equal-volume swap), JOINED per part, each gated on its feature), weightOf / selectionWeight (WeightSummary); numbers only (no → units)
 │   ├── purchase.ts       (by the piece: the cheapest of a plan per preferred opener when priced, fu 269) ShopSettings + defaultShop/validateShop (browser-level prices; built-in AND custom-shaped ids
 │   │                     validated by kind; a top-level `extra` folded back on read); buildPurchase: the cut
 │                         list's Buying section (bd ft × waste, packed boards swapped down to the cheapest size
@@ -1128,6 +1166,9 @@ src/
 │                         note said once); board-foot and sheet buy them on their own line per thickness (`<material> — <t> splines`, its own nesting)
 │                         keys (keyed miters §6): `list.keys.pieces` the same way, after the splines (`<material> — <t> keys`, layout key `keys|<t>`);
 │                         a key-only material gets its own entry; a spline or key piece (`thinPiece`) is never glued up
+│                         loose tenons (inv 71): `list.looseTenons.pieces` the same way, after the keys (`looseTenonStockLabel`, layout kind `loose`;
+│                         always a group's material, part A's); a loose piece is a `thinPiece` (never glued up, its row's note said once) and takes the
+│                         parts' plain planing note (copy review fu 906)
 │   ├── snapPoints.ts     board/cut/guide snap points (and sameSnapPoint, here because the store needs it), towardFor, offsetPoint (inv 26); toWorld (then the lean) and its
 │   │                     a counterbore adds its floor centre (inv 50)
 │   │                     inverse fromWorld (exact for an unleaned part; ~1e-15 through a lean); a leaning part's lattice is built and stockProbe-filtered pre-lean, then mapped;
@@ -1203,7 +1244,7 @@ src/
 │   │                     front), endWord (absolute), facesText, centreOf (shop-words spec)
 │   ├── designCheck.ts    checkDesign; worldSolids, the ONE world-solid mapping (invs 38, 39); partMass and the body overlap
 │   │                     isHeld: HELD WITHOUT ME (D6, R8a) in (a) and (c)'s side lap, N1-d's joint guard in (d) (R8b, T7g amended), `innerTop` (the cleat under a top); groundedSet takes a second skip; inv 39
-│   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND keyJoints (inv 39 (d); built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
+│   │                     `partners`/`joint` from tenonJoints AND dowelJoints AND mortiseJoints AND splineJoints AND biscuitJoints AND keyJoints AND looseTenonJoints (inv 39 (d), the seventh kind `loose` gated on hasLooseCandidates, inv 71; built when any of them; tenon-only paths gated on anyTenon; a slot's kept faults as `slot-fault`, one per slot and kind, after every other check, inv 68; a kerf's as `key-fault`, after the slot faults, inv 69, gated on anyKey)
 │   │                     for angled parts (fu 302/303); jointViolations (the model-facing `angle-joint` fault);
 │   │                     contactRegions / contactSolids / isAngled: the checks' flat-wood-only reader (invs 38, 48); leaning parts
 │   │                     (inv 39, 57): LeanView (floor / rests / unlevelled / feet), the `Level the ends` hint; TOUCH and REST_AREA
@@ -1311,6 +1352,9 @@ src/
 │   │                     copyBoard re-mints tenon ids; cam-and-bolt joint (inv 50): addCamJoint (camJointPlan re-run at click time, in a
 │   │                     try/catch for the caller-bug throws, R14; holesZoneRefusal on each write; ONE mapWorld edit; null when exploded,
 │   │                     gesturing, a stale id or a planner bug; store.camJoint.test.ts); box joints (inv 61): boxJointCorners (guards, boxJointPlan, ONE edit(applyBoxJoints), judgeHeld on the written
+│   │                     loose tenons (inv 71): looseTenonButts(ids, f) (biscuitButts' gates and return over looseTenonPlan; every joint skipped: its note,
+│   │                     no edit(), no undo entry; else ONE edit(applyLooseTenons), then judgeHeld); updateMortise refuses an edit of a mortise half of a
+│   │                     loose pair (loosePartnerOf → LOOSE_MORTISE_LOCKED, before any mutation, LT-R11); store.looseTenons.test.ts
 │   │                     butt biscuits (inv 70): biscuitButts(ids, f) (biscuitMiters' gates; a plan that biscuits nothing returns its note without edit();
 │   │                     else ONE edit writes the slots and the created types, then judgeHeld), removeBiscuitSlot (one undo entry; the last removed drops the
 │   │                     key); slotRefusal also refuses an ADDED face slot fault (addedBiscuitSlotFaults, gated on hasBiscuitSlots(after), after the miter
@@ -1475,7 +1519,7 @@ src/
 │                     Width, Length, two SIGNED offsets toward the max faces, `tenonOffset`/`tenonPlace`), the shoulders, a kept-fault
 │                     note, Mortise to fit (readout and disabled state from `mortiseToFitCheck`, the click's ONE decision, in a memo on
 │                     `doc`), Remove, titled by its end; Add tenon while an end is free (defaults `defaultTenon`, W − 1/2" and min(1", L/3) floored to the
-│                     grid; its grow note and disabled state from `addRectTenonCheck`, fu 749). `Mortises · N`: per mortise its bench line, Mortise station/inset/length/width/depth, a kept-fault note, Remove; Add
+│                     grid; its grow note and disabled state from `addRectTenonCheck`, fu 749). `Mortises · N`: per mortise its bench line, Mortise station/inset/length/width/depth, a kept-fault note, Remove (a mortise half of a loose pair, inv 71: `for a loose tenon into <partner>` and its bench line, READ-ONLY, Remove only; the partner map from `loosePartnersOf` computed ONCE in RectTenons and passed down, LT-R9, Ruling 12; RectTenons.loose.test.tsx); Add
 │                     mortise (Face/Along/From/Side, centred until typed, 1" × 1/4" × 1-1/16"). Every decision the store's; every word
 │                     rectTenonText.ts'; through-tenons chunk 1: the tenon form's Wedges select, starting at None, and a stored tenon's Wedges / kerf depth / kerf width fields; a mortise's Through checkbox, which restores the stored blind depth when turned off, with its refusals SHOWN in the field; haunched tenons chunk 2: the Haunch select (starts at `None`, TT-R16; `defaultHaunchSide` reads the WORLD part's frame, `withHaunchDefaults` keeps the group all-or-none) with Haunch length and stops-short fields, the group carried by a stored tenon's draft; the relation word on a seated tenon's line); RectTenons.test.tsx; Stretcher (stretchers §4, inv 60): StretcherSection (in the
 │                     multi-selection panel for exactly two upright parts, inside its EditLock: Height — defaultHeight memoised on
@@ -1542,6 +1586,11 @@ src/
                      joint named, a reason given twice or more as one sentence listing its joints); FaceSlotsPart (Properties' `Biscuit slots` list after the Miter slots list: one read-only row per face slot,
                      faceBiscuitNote over faceSlotPlace (BB-R20), with Remove: the store's `removeBiscuitSlot`, one undo entry);
                      BiscuitJoints.test.tsx, Properties.biscuitSlots.test.tsx
+                     LooseTenons.tsx (loose tenons §7.4, inv 71): LooseTenons (in the multi-selection panel after BiscuitJoints, two or more parts,
+                     inside the same EditLock; renders nothing when buttJoints offers no joint, but keeps showing a pending note or refusal (LT-R10,
+                     Ruling 13); a finder refusal shows its sentence with the button disabled): `N butt joints`, Thickness, Width, Depth and Count
+                     (AutoField from SplineMiters, blank for Auto, Count 1 to 24); the store's `looseTenonButts` refusal verbatim as the alert, its
+                     note on success; any field change clears the notes; LooseTenons.test.tsx
 │                     CountField (DimensionField, whole numbers; also the hardware counts, `Enter a whole number, 1 to 999`; optional onErrorChange, aprons);
 │                     Apron (aprons §4, inv 66): ApronSection (in the multi-selection panel beside Stretcher, the same gate, inside its EditLock: Top,
 │                     Width, Thickness, Dowels — CountField, 1 to 8 —, Dowel diameter, Depth in leg, Depth in apron, `Add apron` disabled while a
@@ -1603,8 +1652,8 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   `viewport/TapeTool.tsx` (`parseLength`, for the live preview), `viewport/PlacedDims.tsx` and `viewport/LiveDims.tsx` (`formatLength`, their labels), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
   fu 355; its model `message` stays decimal inches), `sectionView.ts` (the section's heading), `dovetailBench.ts` (the bench
   drawings' strings, `formatLengthBare`), and the copy homes `bandText.ts`, `tenonText.ts`, `rectTenonText.ts`, `stretcherText.ts`, `apronText.ts`, `boxJointText.ts`,
-  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts`, `splineText.ts` (splined miters: every slot and spline string), `looseTenonText.ts` (loose tenons, fu 674: the cut-list row and Buying's labels) and `biscuitText.ts` (a biscuit slot's place on its miter face, copy review fu 831; a face slot's centres; Biscuit the joints' too narrow and too thin lengths, fu 847), and `labels.ts` (part labels' strings) (`banding.ts` and
-  `roundTenons.ts`, `rectTenons.ts`, `mortises.ts`, `miterSlots.ts`, `miterSlotFaults.ts`, `biscuitSlots.ts`, `biscuitSlotFaults.ts` and `splines.ts` stay numbers-only).
+  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts`, `splineText.ts` (splined miters: every slot and spline string), `looseTenonText.ts` (loose tenons, fu 674: every loose-tenon string — the cut-list row, Buying's labels, the planner's sentences, the panel's and Properties' words) and `biscuitText.ts` (a biscuit slot's place on its miter face, copy review fu 831; a face slot's centres; Biscuit the joints' too narrow and too thin lengths, fu 847), and `labels.ts` (part labels' strings) (`banding.ts` and
+  `roundTenons.ts`, `rectTenons.ts`, `mortises.ts`, `looseTenons.ts`, `looseTenonPlan.ts`, `miterSlots.ts`, `miterSlotFaults.ts`, `biscuitSlots.ts`, `biscuitSlotFaults.ts` and `splines.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
   `quantity.ts`'), and `jointClear.ts` and `jointOverlap.ts` (`jointClear.ts`' `CLEAR_WORDS` and `jointOverlap.ts`' notes name a
   feature and an end, never a length).
