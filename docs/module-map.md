@@ -35,6 +35,7 @@
 | miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
 | biscuits | sizes `biscuitModel.ts`; joint `splines.ts` `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68; lens, allowance, rows, text, keys: `docs/module-map.md`) |
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
+| Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
 | loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the clearance `mortises.ts` `mortiseClearance` (inv 71) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
@@ -666,6 +667,7 @@ src/
 │   │                     Viewport's memo), looseTenonHalves (fu 909: each joined mortise's engaged wood, mouth to depth − c, ONE exact convex piece,
 │   │                     part A's material on both; keyHalves' shape), someLoosePair (the recogniser's exact geometric pre-check before any claim or
 │   │                     fault); looseTenons.joints / .measure / .halves tests, viewport/looseHalvesPerf.test.ts
+│   ├── dominos.ts        THE Domino catalogue (fu 899, schema 45, inv 71; no → units edge beyond the mm conversion): DOMINOS (the six DF 500 sizes in mm, thickness × width × length, private), DOMINO_SIZES (the loader's gate), dominoDims (inches); `looseTenons.ts` dominoOf is THE decision which pairs are Dominos; dominos.test, dominoLoad.test
 │   ├── looseAgain.ts     Loose tenon the joints again + Remove loose tenons (fu 901, inv 71; its own module so looseTenons.ts stays a leaf), numbers
 │   │                     only: looseAgainPlan (biscuits' fixed point over looseTenonPlan's only/thicknessFor; refusals before planning:
 │   │                     nothing, one mortise in two joints, shared storage), removeLoosePlan / applyRemoveLoose (recognised pairs touching the

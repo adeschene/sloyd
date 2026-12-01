@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `e9cef8ff` (master; the Again/Remove copy review, fu 913), bundle `index-COWiMo8a.js`, CSS `index-BhmzVexx.css`, SCHEMA 44** (2026-12-01; before it Loose tenon again + Remove, `e901cfe5`; detail: `docs/rounds.md`).
 - **Rollback:** free to any build back to `366547dd` (no schema change; an older build loses only what loose tenons derive, nothing dropped: per build, `docs/rounds.md`) — but one before `454c5667` REFUSES a project holding a chamfer profile (an unknown kind; export first), and one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-12-01):** nothing built and undeployed (shipped today: fu 674, 906, 904 + 909, 912, 901, 913; `docs/rounds.md`). Open, ask first: jest-dom 8 (fu 890) from 2026-12-03; by eye, the user's: fu 878 G-c/G-d; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **NEXT (2026-12-01):** branch `dominos` (fu 899, schema 45, inv 55/71) is BUILT, not merged or deployed. Browser check pending (`docs/browser-verification-dominos.md`). Open, ask first: jest-dom 8 (fu 890) from 2026-12-03; by eye: fu 878 G-c/G-d.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -93,7 +93,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **44** (deployed 2026-11-10; FF and H9 biscuit sizes; each step and its harm one version back: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **45** (branch `dominos`; Dominos: `domino` on a mortise and a hardware type; each step and its harm one version back: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.
@@ -265,15 +265,10 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     both faces of X or Z) or lapped (a broad face; a top contact only under the stated
     one-level conditions), and the piece must not tip.** **PROHIBITION: do not drop (c),
     the coverage threshold, or either half of the top-face clause.** One fault, one report.
-    `groundedSet` is the ONE grounding walk. **Held WITHOUT me (D6):** in the outer test, (a)'s part below counts only if it reaches the floor
-    without the part, and (c)'s SIDE lap only under the top-face guard; the inner one-level test stays unguarded, but for (c)'s side lap and (d) it counts a top contact whose part above reaches the floor without both parts and is held without the partner (`innerTop`, R8b); the top-face clause's own inner test is as before. A LEANING part is supported only by RESTING on
-    its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED (inv 58): a seated tenon (or a dowel, mortise, spline, key or biscuit joint, miter or face, or a loose tenon, invs 66–71) holds either of its two
-    parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold; in the outer test NOT by a partner held only THROUGH the part (held with it, not without it, one level: N1-d, T7g amended; a partner that hangs anyway still holds, so the peg in a hanging shelf is not blamed).
-    **SLIVER (fu 879 S1, ADDED):** a part held only by HORIZONTAL (a)/(c) contacts (a vertical lap is never a sliver) hangs when the centre of it and what it alone carries lies past
-    its horizontal footprint AND it runs more than `SLIVER_RATIO` (3) × the footprint past it; not when the piece tips; never a leaning
-    part. **LOOPS (fu 879 C1, ADDED):** a fixed point of held from the floor (seeded with every part already reported or skipped; a butted
-    row between held parts held whole); unreached parts that hold each other up (SCCs of the holds graph) are one report per loop, unless
-    another loop explains them (its loads).
+    `groundedSet` is the ONE grounding walk. **Held WITHOUT me (D6, R8b `innerTop`):** the outer test counts a support only if it holds without the part itself (its two guards and the inner one-level test: `docs/invariants.md`). A LEANING part is supported only by RESTING on
+    its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED (inv 58): a seated tenon (or any joint of invs 66–71) holds either of its two
+    parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold; in the outer test NOT by a partner held only THROUGH the part (N1-d, T7g amended).
+    **SLIVER (fu 879 S1) and LOOPS (fu 879 C1)** extend it: thresholds and exceptions in `docs/invariants.md`.
 40. **Anything deciding "same cut" derives from a field table checked by `satisfies`** —
     `CUT_GEOMETRY_FIELDS`, `ANGLE_CUT_FIELDS`, `HOLE_FIELDS`, `CURVE_FIELDS`, `PROFILE_FIELDS`, `BAND_FIELDS`, `TENON_FIELDS`, `DOVETAIL_FIELDS`, `RECT_TENON_FIELDS`, `MORTISE_FIELDS`, `MITER_SLOT_FIELDS`, `MITER_KEY_FIELDS`, `BISCUIT_SLOT_FIELDS` —
     every field but `id`, exact. Do not replace a table with a list in a function body or add an exclusion without
@@ -390,6 +385,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     gone; links exist only on parts. **A BISCUIT type (`HardwareType.biscuit`, ONE marked per size) is counted, not linked:** `hardwareTotals` adds one
     derived `Biscuit joints` line, the PAIRS of its size in `biscuitJoints`, miter and face (every copy, hidden parts too), read now in `hardware.ts`; `hardwareUsedBy` counts
     a use while any slot of its size is stored, either kind, joined or not (BI-R17), so the dialog's delete refusal protects it; no marked type, no matcher run; the dialog carries the marker. **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**
+    **A DOMINO type (`HardwareType.domino`, ONE per size, schema 45, fu 899) is counted likewise:** a derived `Domino joints` line, the pairs `dominoOf` calls Dominos of its size; `hardwareUsedBy` counts any stored Domino mortise of the size. **PROHIBITION: never store a Domino count; it is computed only in `hardware.ts`, and its size is declared on the mortises, never recognised from their shape.**
+
 56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame` (the prohibition below).** The carry (`featureCarry.ts`, by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
     A leaning, tilted-row, round-tenoned or compound-cut part is KEPT exactly (`keepsExactly`); one in an assembly refuses
     Refine, as does a joined Refine. A box-jointed, dovetailed, headed, rect-tenoned, mortised, slotted, keyed or face-biscuited part is kept
@@ -490,7 +487,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     `slotVoid` caps, the diagram). **PROHIBITION: do not read a biscuit slot's floor as flat where anything is drawn or cut away, and do not judge it on the drawn lens: the judged (circumscribed) lens is read by every fault test, the drawn (inscribed) lens by everything drawn or cut away, and `biscuitLens` is the ONE reader of both.** `size` adds the biscuit's fit and the minor arc; every judged vertex is a FLOOR vertex (R5). **PROHIBITION: do not widen any existing fault rule (an exemption, a zero-skin clause, a waiver) to let a biscuit slot pass, and do not exempt any judged vertex from the floor test: every vertex of the judged lens, the chord ends included, is a FLOOR vertex (R5).**
     It pairs only with a slot of its own size; `splineJoints` never returns it, `biscuitJoints` is THE recogniser (holds toward the floor, inv 39 (d); inv 38). **PROHIBITION: never pair a biscuit slot with a spline slot or with a biscuit slot of another size, and never let `splineJoints` return a biscuit pair.**
     `biscuitPlan` (`biscuits.ts`) the ONE planner (the spline planner's steps factored): one size per action, the slide rounded from its edge, the count by the PLANNED
-    gap (BI-R9–R13); the marked type is made in the SAME `edit()` (inv 55); refusals both ways; weight unchanged. **FACE-FRAME SIZES (`'FF'`, `'H9'`, schema 44, fu 848):** the three standard rows are bit for bit as before. **Auto walks `AUTO_BISCUIT_SIZES` (`#20, #10, #0`) and NEVER picks FF or H9; a picked one plans as a picked #0 does**. `allowanceFor(rules, size)` (`splines.ts`) is the ONE stop-allowance rule: `rules.small` (the wall; metric 1 mm) for FF and H9, `rules.allowance` for the rest. **Again and Remove (fu 836/852):** `biscuitAgainPlan` (miters) and `removeBiscuitsPlan(…, 'miter')` are the ONE homes of Biscuit again / Remove biscuits for miter biscuit slots; a slot list shared with an UNSELECTED world part refuses the whole action (C9). **DOUBLED ROWS (fu 833, no schema change; `biscuitRows.ts`):** a thick miter (1 1/2", 38 mm, both sides) takes TWO rows, Rows Auto/1/2; **doubled rows are symmetric (one fence setting `c` from each across edge, on the grid), share one run, one set of stations and one size, keep a web of at least `WEB` between them, and are confirmed slot by slot by the ONE decider; the single row is byte for byte as before.** Rows 2 that cannot fit refuses the whole action; each slot is asserted against ITS partner by WORLD MOUTH CENTRE.
+    gap (BI-R9–R13); the marked type is made in the SAME `edit()` (inv 55); refusals both ways; weight unchanged. **FACE-FRAME SIZES (`'FF'`, `'H9'`, schema 44, fu 848):** **Auto walks `AUTO_BISCUIT_SIZES` (`#20, #10, #0`) and NEVER picks FF or H9; a picked one plans as a picked #0 does**; `allowanceFor(rules, size)` (`splines.ts`) is the ONE stop-allowance rule. **Again and Remove (fu 836/852):** `biscuitAgainPlan` and `removeBiscuitsPlan(…, 'miter')` are the ONE homes; a slot list shared with an UNSELECTED world part refuses the whole action (C9). **DOUBLED ROWS (fu 833; `biscuitRows.ts`):** a thick miter takes TWO rows (Rows Auto/1/2); **doubled rows are symmetric (one fence setting `c` from each across edge, on the grid), share one run, one set of stations and one size, keep a web of at least `WEB` between them, and are confirmed slot by slot by the ONE decider; the single row is byte for byte as before.** Full text: `docs/invariants.md`.
 
 69. **A miter key kerf is a STORED feature of a part's mitered end; `miterKeys.ts` its ONE home (`keyPrism` the ONE geometry
     reader), `miterKeyFaults` its ONE decider (CONSERVATIVE, plain containment, NO zero-skin rule), `keyedMiters.ts` `keyJoints`
@@ -520,13 +517,14 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     The Plans key (`slotJointKeys.ts`) and the drawn halves (`looseTenonHalves`) read pairs ONLY from `looseTenonJoints`. Again/Remove
     (`looseAgain.ts`) find old mortises by CONTACT; a stored rect tenon on the end is never touched (C6); a skipped joint keeps its old.
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
+    **A Domino is a loose tenon you BUY (fu 899, schema 45):** `Mortise.domino` on BOTH halves; `dominos.ts` the ONE table; `dominoOf` (`looseTenons.ts`) the ONE decision: both marked alike, section matches the table, each depth ≥ l/2, else ordinary cut stock (C10); its length is the table's. Its pairs leave the cut list and Buying, counted by inv 55. A Domino mortise is read-only in Properties, paired or not (C5). The planner never shortens a Domino: it skips the later joint (C12).
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16649 tests (2 todo) across 523 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16735 tests (2 todo) across 530 files
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -535,7 +533,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–914). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–918). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
