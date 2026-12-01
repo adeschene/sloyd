@@ -2,6 +2,8 @@
 
 Date: 2026-11-30. Production `007fadf7`, schema 44. **No schema change** (§4).
 
+Status: APPROVED 2026-11-30; built on branch `loose-tenons`, MERGED (`38d81fc2`) and DEPLOYED 2026-12-01 (`index-iISfl2LR.js`); browser check 24 PASS (`docs/browser-verification-loose-tenons.md`). The *Amended (build)* block (LT-R1–R16) is recorded below; its approval is the user's.
+
 Read first: the apron tenons spec (`2026-11-02-sloyd-apron-tenons-design.md`, "AT"; its §3.3 stored `Mortise` and `mortiseFaults`,
 §5.1 the seated recogniser) and the butt biscuits spec (`2026-11-06-sloyd-butt-biscuits-design.md`, "BB"; its §8 Biscuit the
 joints, whose contact finder, skip rules and planner steps this round reuses). Inv 67 governs the mortise; inv 70 is the pattern
