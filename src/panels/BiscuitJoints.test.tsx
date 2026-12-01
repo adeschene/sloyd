@@ -33,7 +33,8 @@ describe('the Biscuit the joints section', () => {
     expect(screen.getByText('4 joints')).toBeTruthy();
     const sels = screen.getAllByLabelText('Size') as HTMLSelectElement[];
     expect(Array.from(sels.at(-1)!.options).map((o) => o.text)).toEqual(['Auto', 'FF', 'H9', '#0', '#10', '#20']);
-    expect((screen.getAllByLabelText('Count').at(-1) as HTMLInputElement).placeholder).toBe('Auto');
+    // Biscuit the joints' Count is second to last: the Loose tenons section (Task 7) follows it.
+    expect((screen.getAllByLabelText('Count').at(-2) as HTMLInputElement).placeholder).toBe('Auto');
     expect(button().disabled).toBe(false);
   });
 
@@ -60,7 +61,7 @@ describe('the Biscuit the joints section', () => {
   it('a Count outside 1..24 shows the error and disables the button', async () => {
     const user = userEvent.setup();
     open(docOf(carcase()), ALL);
-    await user.type(screen.getAllByLabelText('Count').at(-1)!, '25');
+    await user.type(screen.getAllByLabelText('Count').at(-2)!, '25');
     await user.tab();
     expect(screen.getByText(BUTT_COUNT)).toBeTruthy();
     expect(button().disabled).toBe(true);
@@ -84,7 +85,7 @@ describe('the Biscuit the joints section', () => {
     const fn = vi.fn(() => ({ joints: 3, skipped: 1, note: 'Biscuited 3 joints. Skipped Top – Left: too narrow for a #20 biscuit.' }));
     act(() => useStore.setState({ biscuitButts: fn }));
     await user.selectOptions(screen.getAllByLabelText('Size').at(-1)!, '#10');
-    await user.type(screen.getAllByLabelText('Count').at(-1)!, '2');
+    await user.type(screen.getAllByLabelText('Count').at(-2)!, '2');
     await user.tab();
     await user.click(button());
     expect(fn).toHaveBeenCalledWith(ALL, { size: '10', count: 2, rows: null });

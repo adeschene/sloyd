@@ -3,6 +3,7 @@ import { useStore } from './store';
 import type { Board, SloydDocument } from '../document/document';
 import type { LooseFields } from '../document/looseTenonPlan';
 import { plainDoorFrame } from '../document/looseTenonFixtures';
+import { LOOSE_MORTISE_LOCKED } from '../document/looseTenonText';
 
 /*
  * Loose tenons Task 6: the store action `looseTenonButts` (`biscuitButts`' gates): ONE `edit` (one undo entry); a plan that
@@ -63,5 +64,27 @@ describe('looseTenonButts', () => {
     expect(s().looseTenonButts([...ALL, 'gone'], AUTO)).toBeNull();
     expect(s().doc).toBe(before);
     expect(s().past.length).toBe(0);
+  });
+});
+
+describe('updateMortise on a paired mortise', () => {
+  it('is refused with LOOSE_MORTISE_LOCKED and changes nothing; an unpaired mortise edits as before', () => {
+    s().looseTenonButts(ALL, AUTO);
+    const rail = (s().doc.boards as Board[]).find((b) => b.id === 'rail-b')!;
+    const m = rail.mortises![0]!;
+    const before = s().doc;
+    const past = s().past.length;
+    const r = s().updateMortise('rail-b', m.id, { station: m.station + 0.25, inset: m.inset, long: m.long, short: m.short, depth: m.depth });
+    expect(r).toBe(LOOSE_MORTISE_LOCKED);
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(past);
+    // Removing the partner's mortise unpairs it.
+    const stile = (s().doc.boards as Board[]).find((b) => b.id === 'stile-l')!;
+    s().removeMortise('stile-l', stile.mortises![0]!.id);
+    const rail2 = (s().doc.boards as Board[]).find((b) => b.id === 'rail-b')!;
+    const m2 = rail2.mortises![0]!;
+    const ok = s().updateMortise('rail-b', m2.id, { station: m2.station + 0.0625, inset: m2.inset, long: m2.long, short: m2.short, depth: m2.depth });
+    expect(ok === null || typeof ok === 'string').toBe(true);
+    expect(ok).not.toBe(LOOSE_MORTISE_LOCKED);
   });
 });

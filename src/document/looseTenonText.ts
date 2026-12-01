@@ -103,3 +103,23 @@ export function looseTenonedNote(joints: number, skipped: readonly { a: string; 
   const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}.`;
   return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
 }
+
+/*
+ * ---- The Loose tenons section and a paired mortise (spec §7.2, §8; Task 7). Drafts; the copy review follows the build. ----
+ */
+
+export const LOOSE_HEADING = 'Loose tenons';
+export const LOOSE_BUTTON = 'Loose tenon the joints';
+export const LOOSE_FIELD_THICKNESS = 'Thickness';
+export const LOOSE_FIELD_WIDTH = 'Width';
+export const LOOSE_FIELD_DEPTH = 'Depth';
+export const LOOSE_FIELD_COUNT = 'Count';
+/** A typed Thickness, Width or Depth that is not a positive length. */
+export const LOOSE_PARSE_LENGTH = 'Enter a positive measurement, e.g. 3/8 or 10';
+/** The section's count of offered joints. */
+export const looseJointsCount = (n: number) => `${n} butt ${n === 1 ? 'joint' : 'joints'}`;
+
+/** A paired mortise's row in Properties (read-only; Remove only). */
+export const looseMortiseRow = (partner: string) => `for a loose tenon into ${partner}`;
+/** The store's refusal of an edit to a paired mortise. */
+export const LOOSE_MORTISE_LOCKED = 'This mortise is half of a loose tenon; remove it and loose tenon the joint again.';

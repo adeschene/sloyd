@@ -27,7 +27,7 @@ import { applyDovetails, dovetailCutRefusal, dovetailPlan } from '../document/do
 import { addedJointHit, jointZones, mortiseZoneHit } from '../document/jointOverlap';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
-import { displayNames } from '../document/tree';
+import { displayNames, flatDocument } from '../document/tree';
 import { copyAngleCut, sameAngleCut } from '../document/angleCuts';
 import { CUT_GEOMETRY_KEYS } from '../document/cuts';
 import { allFinite } from '../document/finite';
@@ -50,7 +50,8 @@ import {
   applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
 } from '../document/biscuits';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from '../document/looseTenonPlan';
-import { looseTenonedNote } from '../document/looseTenonText';
+import { LOOSE_MORTISE_LOCKED, looseTenonedNote } from '../document/looseTenonText';
+import { loosePartnerOf } from '../document/looseTenons';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
 import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
@@ -2950,6 +2951,8 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(doc0).find((b) => b.id === boardId);
       const cur = board && mortisesOf(board).find((x) => x.id === mortiseId);
       if (!board || !cur) return null;
+      // Half of a loose tenon (spec §8): decided before any mutation; the partner's mortise is never edited from here.
+      if (loosePartnerOf(flatDocument(doc0), boardId, mortiseId) !== null) return LOOSE_MORTISE_LOCKED;
       const { depth: _d, through: _t, ...rest } = cur;
       const merged: Mortise = { ...rest, station: p.station, inset: p.inset, long: p.long, short: p.short,
         ...(p.through ? { through: true as const } : p.depth !== undefined ? { depth: p.depth } : {}) };

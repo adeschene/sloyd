@@ -5,6 +5,8 @@ import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
 import { relationKey, throughRelations, type ThroughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
+import { loosePartnerOf } from '../document/looseTenons';
+import { looseMortiseRow } from '../document/looseTenonText';
 import { mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon } from '../document/aprons';
 import { floorToGrid } from '../document/stretchers';
@@ -251,6 +253,9 @@ function StoredMortise({ board, mortise, index, onRefused }: { board: Board; mor
   const updateMortise = useStore((s) => s.updateMortise);
   const removeMortise = useStore((s) => s.removeMortise);
   const kept = useMemo(() => mortiseFaults(board, mortise, bandTypes), [board, mortise, bandTypes]);
+  const doc = useStore((s) => s.doc);
+  // Half of a loose tenon (spec §8): read-only, Remove only. Gated: a document with fewer than two mortised parts scans nothing.
+  const partner = useMemo(() => loosePartnerOf(flatDocument(doc), board.id, mortise.id), [doc, board.id, mortise.id]);
   const { station, inset, long, short, depth, through } = mortise;
   // The blind depth Through OFF restores (spec §6.1): the stored one, else the last typed, else the size defaults'. Never stored on a through mortise.
   // The mortise's own blind depth is remembered while it is through (the stored one is gone then), and a typed one replaces it
@@ -262,6 +267,15 @@ function StoredMortise({ board, mortise, index, onRefused }: { board: Board; mor
     const { through: asThrough = through === true, depth: asDepth = blindDepth, ...rest } = patch;
     return updateMortise(board.id, mortise.id, { station, inset, long, short, ...rest, ...(asThrough ? { through: true as const } : { depth: asDepth }) }) ?? undefined;
   };
+  if (partner !== null) {
+    return (
+      <div className="cut" role="group" aria-label={`Mortise ${index + 1}`}>
+        <p className="field-note">{looseMortiseRow(partner)}</p>
+        <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
+        <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
+      </div>
+    );
+  }
   return (
     <div className="cut" role="group" aria-label={`Mortise ${index + 1}`}>
       <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>

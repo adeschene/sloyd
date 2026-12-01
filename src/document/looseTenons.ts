@@ -156,3 +156,15 @@ export function looseFills(flat: FlatDocument): Map<string, { volume: number; ma
   }
   return out;
 }
+
+/** The display name of the part across the loose joint that holds mortise `mortiseId` of part `partId`, or null when that
+ *  mortise is not half of a recognised loose pair (spec §8). */
+export function loosePartnerOf(flat: FlatDocument, partId: string, mortiseId: string): string | null {
+  const i = flat.boards.findIndex((b) => b.id === partId);
+  if (i < 0 || !mortisesOf(flat.boards[i]!).some((m) => m.id === mortiseId)) return null;
+  for (const j of looseTenonJoints(flat)) {
+    if (j.a === i && j.pairs.some((p) => p.ma === mortiseId)) return flat.boards[j.b]!.name;
+    if (j.b === i && j.pairs.some((p) => p.mb === mortiseId)) return flat.boards[j.a]!.name;
+  }
+  return null;
+}
