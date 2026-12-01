@@ -4231,7 +4231,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       ONE `edit()`. Accepted limit (C7): a half whose pair is broken and whose mouth left every contact is found by neither (it is then
       an ordinary, unlocked mortise).
     - **A Domino is a loose tenon you BUY** (fu 899, schema 45; spec `2026-12-01-sloyd-dominos-design.md` and its *Amended (build)* block).
-      `Mortise.domino?: DominoSize` (`'4x20' '5x30' '6x40' '8x40' '8x50' '10x50'`, the DF 500 range) is stored on BOTH halves of a pair the
+      `Mortise.domino?: DominoSize` (the DF 500 range `'4x20' '5x30' '6x40' '8x40' '8x50' '10x50'` and, since schema 46 (fu 916), the DF 700 range `'8x80' '8x100' '10x80' '10x100' '12x100' '12x140' '14x100' '14x140'`) is stored on BOTH halves of a pair the
       planner made for one; `dominos.ts` is the ONE table (`DOMINOS`, mm, private; `DOMINO_SIZES`; `dominoDims` in inches). **`dominoOf(flat, j, k)`
       (`looseTenons.ts`) is the ONE decision of which recognised pairs are Dominos: BOTH mortises carry the same size, the section matches the
       table exactly (T and W, either pairing, 1e-9), and each depth is at least `l / 2`; anything else (one half marked, two sizes, a hand-edited
