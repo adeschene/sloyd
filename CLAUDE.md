@@ -516,7 +516,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     clearances, part A's material); `looseTenonPlan.ts` `looseTenonPlan` the ONE planner.** Loose-free is byte for byte as before (no
     key, never `[]` or `undefined`). A pair: blind, step-free, fault-free, unclaimed; axes antiparallel, sections equal (1e-9, either
     pairing), mouths within `TOUCH`. Cut-list rows by the ROUNDED blank. Planner: refusals before `edit()`, per-joint skips named, ONE
-    undo entry, output ASSERTED. A paired mortise is read-only; the store refuses its edit.
+    undo entry, output ASSERTED. A paired mortise is read-only; the store refuses its edit, paired on ANY part sharing its storage (Shape users, Definition placements: `looseLockedMortises`).
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
 
 ## Commands
@@ -524,7 +524,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16598 tests (2 todo) across 517 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16601 tests (2 todo) across 517 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

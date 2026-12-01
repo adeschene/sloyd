@@ -4123,7 +4123,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
 71. **A loose tenon is two ordinary blind MORTISES (inv 67) on two parts, mouths coinciding across a contact; nothing about it is
     stored but them (no schema change: schema 44, no new field). `looseTenons.ts` is its ONE home of recognition and derivation —
     `looseTenonJoints` THE recogniser (after `mortiseJoints`; one joint per mortise), `hasLooseCandidates` THE gate, `looseTenonOf` THE
-    derived tenon, `looseFills` its weight fills, `loosePartnersOf` / `loosePartnerOf` the paired-mortise lookup — and
+    derived tenon, `looseFills` its weight fills, `looseLockedMortises` the paired-mortise lock — and
     `looseTenonPlan.ts` `looseTenonPlan` the ONE planner of Loose tenon the joints** (fu 674; spec
     `2026-11-30-sloyd-loose-tenons-design.md` and its *Amended (build)* block LT-R1–LT-R16). The planner has its own module (LT-R3,
     Ruling 6) so the recogniser stays a light leaf that `designCheck.ts`, `cutlist.ts` and `weight.ts` import without the planners'
@@ -4162,7 +4162,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `looseTenonJoints`.** The joints are `biscuits.ts` `buttJoints`, unchanged, and its contact test `faceBlocked` is imported, not
       copied (LT-R5). Whole-action refusals: a Count outside 1..24 (`LOOSE_COUNT`), no offered joint (`LOOSE_NO_JOINT`), a leaning part
       in a loose-tenon sentence (`looseLeaning`, LT-R6, Ruling 9: `buttJoints`' only refusal, re-said; any OTHER refusal from it throws,
-      fu 908), and the link, definition and mirror rules (`oneTargetPerGroup`, `outsideDefinition`, `linkSplit`, in loose-tenon words).
+      fu 908), and the link and definition rules (`oneTargetPerGroup`, `outsideDefinition`, `linkSplit`, in loose-tenon words; there is
+      no mirror refusal: a mirrored part is written in its canonical stored form, `storedMortiseForm`).
       Per joint, in order: already loose-tenoned (judged BEFORE `faceBlocked`, which would call its mortises `already joined`);
       `faceBlocked` on either side; too thin; too shallow; a cut no stop clears (`looseInTheWay`); too short; then over every live joint
       together the corner rule (would meet), and every planned mortise confirmed by `mortiseFaults` with every live new mortise on its
@@ -4187,9 +4188,15 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       mouth centres within `TOUCH` (never a count alone), each recognised pair used once; else the planner throws.
     - **A paired mortise** (Properties, `RectTenons.tsx`): its row reads `for a loose tenon into <partner>` and its fields are
       READ-ONLY (C5); Remove stays and removes that mortise only (the partner becomes an ordinary, editable mortise). The partner map is
-      computed ONCE per mortise list in the parent (`loosePartnersOf`), never per row (LT-R9, Ruling 12). **The store refuses the edit
-      too** (`updateMortise` → `LOOSE_MORTISE_LOCKED`, before any mutation; LT-R11), so no caller can silently separate a joint. The
-      multi-selection section keeps showing its note or refusal after the joints it offered are gone (LT-R10, Ruling 13).
+      computed ONCE per mortise list in the parent (`looseLockedMortises`), never per row (LT-R9, Ruling 12). **The store refuses the
+      edit too** (`updateMortise` → `LOOSE_MORTISE_LOCKED`, before any mutation; LT-R11), so no caller can silently separate a joint.
+      **The lock covers the whole STORAGE GROUP:** a mortise is SHARED (inv 45), so the edit is written to the stored part and reaches
+      every Shape user and every Definition placement; a mortise is locked when it is paired on ANY world part sharing the edited
+      part's storage (the Shape's users, else `storageKey`), not only on the part itself. `looseLockedMortises(doc, partId)` is the
+      ONE reader, read by BOTH the store gate and the panel's partner map, so a row is read-only exactly when the store would refuse
+      (an unpaired user's row names its group-mate's partner). After a run the multi-selection section STAYS: `buttJoints` never
+      filters joined contacts, so it offers the same joints, and a second press skips every one as `already loose-tenoned` (its note
+      says so; LT-R10, Ruling 13).
     - **Every other reader** reads the two mortises as any mortise today (spec §8): drawings, section caps, X-ray, snaps, explode and
       Plans draw them as mortises (no new line, no callout); joinery, Repair and a joined Refine refuse a mortised part
       (`joineryRefusal`); Refine keeps it whole (`keptWhole`); Stretch, Level the ends, box joints, dovetails and resizes treat it as a

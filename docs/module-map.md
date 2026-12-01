@@ -659,8 +659,9 @@ src/
 │   │                     mouth corners covered both ways within TOUCH, each depth > c; world order, first match, each mortise once keyed by part index AND
 │   │                     id; `[]` gated), looseTenonOf (THE derived tenon, unrounded: T = min, W = max of ma's section (LT-R1, Ruling 4), L = da + db − 2c,
 │   │                     part A's material), looseFills (weight's equal-volume swap: side B only, only when its material differs from A's; for weight.ts
-│   │                     jointFills), loosePartnersOf (part → its paired mortise ids → the partner's display name; ONE scan) / loosePartnerOf (the store
-│   │                     gate's reader); looseTenons.joints / .measure tests
+│   │                     jointFills; empty without a scan when every part is one material; the cut list passes its joints), looseLockedMortises (part →
+│   │                     the mortise ids paired on it OR on any part sharing its storage, Shape users or Definition placements → the partner's display
+│   │                     name, the part's own first; ONE scan; the store gate's and RectTenons' ONE reader); looseTenons.joints / .measure tests
 │   ├── looseTenonPlan.ts Loose tenon the joints (loose tenons §7, inv 71; its OWN module, LT-R3, Ruling 6, so looseTenons.ts stays a leaf), numbers
 │   │                     only (its sentences looseTenonText.ts'): LooseFields (null = Auto), LOOSE_COUNT_MAX (24, read by the panel), looseTenonPlan (THE
 │   │                     planner, pure: LOOSE_COUNT / LOOSE_NO_JOINT; biscuits.ts buttJoints unchanged, its lean refusal re-said as looseLeaning and any
@@ -1351,15 +1352,15 @@ src/
 │   │                     ONE mapWorld edit; an unchanged part stays the same object, so a fitted apron pushes no entry); store.aprons.test.ts;
 │   │                     copyBoard re-mints tenon ids; cam-and-bolt joint (inv 50): addCamJoint (camJointPlan re-run at click time, in a
 │   │                     try/catch for the caller-bug throws, R14; holesZoneRefusal on each write; ONE mapWorld edit; null when exploded,
-│   │                     gesturing, a stale id or a planner bug; store.camJoint.test.ts); box joints (inv 61): boxJointCorners (guards, boxJointPlan, ONE edit(applyBoxJoints), judgeHeld on the written
+│   │                     gesturing, a stale id or a planner bug; store.camJoint.test.ts); box joints (inv 61): boxJointCorners (guards, boxJointPlan, ONE edit(applyBoxJoints), judgeHeld on the written document; store.boxJoints.test.ts);
 │   │                     loose tenons (inv 71): looseTenonButts(ids, f) (biscuitButts' gates and return over looseTenonPlan; every joint skipped: its note,
 │   │                     no edit(), no undo entry; else ONE edit(applyLooseTenons), then judgeHeld); updateMortise refuses an edit of a mortise half of a
-│   │                     loose pair (loosePartnerOf → LOOSE_MORTISE_LOCKED, before any mutation, LT-R11); store.looseTenons.test.ts
+│   │                     loose pair on ANY part sharing its storage (looseLockedMortises → LOOSE_MORTISE_LOCKED, before any mutation, LT-R11); store.looseTenons.test.ts;
 │   │                     butt biscuits (inv 70): biscuitButts(ids, f) (biscuitMiters' gates; a plan that biscuits nothing returns its note without edit();
 │   │                     else ONE edit writes the slots and the created types, then judgeHeld), removeBiscuitSlot (one undo entry; the last removed drops the
 │   │                     key); slotRefusal also refuses an ADDED face slot fault (addedBiscuitSlotFaults, gated on hasBiscuitSlots(after), after the miter
-│   │                     slots, before the kerfs) with the face words; Duplicate / Copy in a row re-mint face slot ids; a shape-mate's patch strips biscuitSlots
-│                     document; store.boxJoints.test.ts); dovetails (inv 62): dovetailCorners (as boxJointCorners: dovetailPlan, ONE
+│   │                     slots, before the kerfs) with the face words; Duplicate / Copy in a row re-mint face slot ids; a shape-mate's patch strips biscuitSlots;
+│                     dovetails (inv 62): dovetailCorners (as boxJointCorners: dovetailPlan, ONE
 │                     edit(applyDovetails), judgeHeld; `joint = 'keep'`, `lap = null` positional after swap, half-blind; then `lip = null`,
 │                     `lipEdges = 'ends-top'`, lipped fronts), removeDovetail (that end only, through mapWorld; the last leaves no key), copyBoard
 │                     re-mints dovetail ids; spec §3.6's refusals before edit(): addTenon / setLean (a lean) on a dovetailed part (dovetailRemoveFirst),
@@ -1519,7 +1520,7 @@ src/
 │                     Width, Length, two SIGNED offsets toward the max faces, `tenonOffset`/`tenonPlace`), the shoulders, a kept-fault
 │                     note, Mortise to fit (readout and disabled state from `mortiseToFitCheck`, the click's ONE decision, in a memo on
 │                     `doc`), Remove, titled by its end; Add tenon while an end is free (defaults `defaultTenon`, W − 1/2" and min(1", L/3) floored to the
-│                     grid; its grow note and disabled state from `addRectTenonCheck`, fu 749). `Mortises · N`: per mortise its bench line, Mortise station/inset/length/width/depth, a kept-fault note, Remove (a mortise half of a loose pair, inv 71: `for a loose tenon into <partner>` and its bench line, READ-ONLY, Remove only; the partner map from `loosePartnersOf` computed ONCE in RectTenons and passed down, LT-R9, Ruling 12; RectTenons.loose.test.tsx); Add
+│                     grid; its grow note and disabled state from `addRectTenonCheck`, fu 749). `Mortises · N`: per mortise its bench line, Mortise station/inset/length/width/depth, a kept-fault note, Remove (a mortise half of a loose pair, inv 71: `for a loose tenon into <partner>` and its bench line, READ-ONLY, Remove only; the partner map from `looseLockedMortises` (the whole storage group, the store gate's reader) computed ONCE in RectTenons and passed down, LT-R9, Ruling 12; RectTenons.loose.test.tsx); Add
 │                     mortise (Face/Along/From/Side, centred until typed, 1" × 1/4" × 1-1/16"). Every decision the store's; every word
 │                     rectTenonText.ts'; through-tenons chunk 1: the tenon form's Wedges select, starting at None, and a stored tenon's Wedges / kerf depth / kerf width fields; a mortise's Through checkbox, which restores the stored blind depth when turned off, with its refusals SHOWN in the field; haunched tenons chunk 2: the Haunch select (starts at `None`, TT-R16; `defaultHaunchSide` reads the WORLD part's frame, `withHaunchDefaults` keeps the group all-or-none) with Haunch length and stops-short fields, the group carried by a stored tenon's draft; the relation word on a seated tenon's line); RectTenons.test.tsx; Stretcher (stretchers §4, inv 60): StretcherSection (in the
 │                     multi-selection panel for exactly two upright parts, inside its EditLock: Height — defaultHeight memoised on

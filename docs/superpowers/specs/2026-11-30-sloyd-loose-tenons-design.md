@@ -126,7 +126,7 @@ edge ↔ edge; edge ↔ broad face unless either part is `THIN_PANEL` or thinner
 not copied**: the contact finder and the per-joint "shaped" and "already joined" tests move out of `biscuits.ts` to a shared
 `buttContacts.ts` (or stay and are imported; the builder's call, recorded), so the two planners read ONE finder.
 
-- **Whole-action refusals** (before `edit()`): a leaning part (`buttLeaning`), and the link, definition and mirror rules
+- **Whole-action refusals** (before `edit()`): a leaning part (`buttLeaning`), and the link and definition rules (no mirror rule: see inv 71)
   (`oneTargetPerGroup`, `outsideDefinition`, `linkSplit`, as `buttBiscuitPlan` calls them; `finishSlotPlan` is miter-only and is
   not used: builder check Q6), unchanged.
 - **Per-joint, SKIPPED and named** (BB's ruled pattern): a shaped contact (an angle cut, curve or profile meeting the contact
@@ -307,14 +307,17 @@ Each line says what was decided, why, and what it costs if wrong. Inv 71, and th
 - **LT-R8 (Ruling 10, §7.2 Corners): two mortises meeting HEAD-ON** from opposite faces of a thick post (antiparallel, not square) are
   not a corner: the later joint SKIPS (`would meet`), as §7.2's "a meet the closed form does not clear" reads. C9 covers perpendicular
   corners only. Shortening both is fu 907. *Cost if wrong:* a through-post table loses one joint, named in the note.
-- **LT-R9 (Ruling 12, §7.4): the partner map is computed ONCE per mortise list** (`RectTenons` calls `loosePartnersOf` in a memo and
+- **LT-R9 (Ruling 12, §7.4): the partner map is computed ONCE per mortise list** (`RectTenons` calls `looseLockedMortises` (final fixes; was `loosePartnersOf`) in a memo and
   passes each row its partner), never a `flatDocument` plus a full recogniser scan per row per document change. *Cost if wrong:* a prop.
-- **LT-R10 (Ruling 13, §7.4): the `Loose tenons` section keeps showing its note or refusal when it hides** (the joints it offered are
-  now joined, so `buttJoints` offers none), as `BiscuitJoints` does; a success never vanishes with the section. *Cost if wrong:* none.
+- **LT-R10 (Ruling 13, §7.4): the `Loose tenons` section keeps showing its note or refusal**, as `BiscuitJoints` does; a success never
+  vanishes. (Corrected in the final fixes: the section does NOT hide after a run. `buttJoints` never filters joined contacts, so it
+  offers the same joints again, and a second press skips every one as `already loose-tenoned`.) *Cost if wrong:* none.
 - **LT-R11 (beyond C5): the STORE refuses an edit of a paired mortise** (`updateMortise` → `LOOSE_MORTISE_LOCKED`, `This mortise is
   half of a loose tenon; remove it and loose tenon the joint again.`, before any mutation), not only the UI's read-only row: no caller
   can silently separate a joint. Told the user at the plan handoff. A no-op edit of a paired mortise also returns the refusal
-  (record-only, fu 911). *Cost if wrong:* a caller that meant to resize one half must Remove and re-plan.
+  (record-only, fu 911). **The lock covers the whole STORAGE GROUP** (final fixes): a mortise is SHARED (inv 45), so the edit reaches
+  every Shape user and Definition placement; it is refused when the mortise is paired on ANY of them (`looseLockedMortises`, the ONE
+  reader of the store gate and the panel). *Cost if wrong:* a caller that meant to resize one half must Remove and re-plan.
 - **LT-R12 (§6): the recogniser takes no `taken?` argument.** `looseTenonJoints(flat)` runs `mortiseJoints` itself, only when some
   part has a BUILT rect tenon (the design check's gate), and claims its mortises (C4). The gate `hasLooseCandidates` reads only
   blind, step-free mortises on two different parts, no faults and no geometry. Mortises are used once keyed by part index AND id (ids
