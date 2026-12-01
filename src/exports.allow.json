@@ -487,6 +487,7 @@
  "store/store.ts:RectTenonInput",
  "store/store.ts:TAPE_TYPED_PENDING",
  "store/store.ts:TILT_ON_HEAD",
+ "units/length.ts:MM_PER_INCH",
  "units/nominal.ts:NOMINAL_ACTUAL",
  "units/nominal.ts:NominalSection",
  "units/quantity.ts:INCHES_PER_SQUARE_FOOT",
