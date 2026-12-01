@@ -43,7 +43,7 @@ export interface LooseFields { thickness: number | null; width: number | null; d
 
 /** The plan: every mortised WORLD part with its full new world board; the joints loose-tenoned; each skipped joint with its reason
  *  (display names), and parallel to it each skipped joint's two world ids. */
-interface LoosePlan { parts: Map<string, Board>; joints: number; skipped: { a: string; b: string; reason: string }[]; skippedIds: [string, string][] }
+export interface LoosePlan { parts: Map<string, Board>; joints: number; skipped: { a: string; b: string; reason: string }[]; skippedIds: [string, string][] }
 
 /** Loose tenon the joints' Count limit, read by its panel. */
 export const LOOSE_COUNT_MAX = 24;
@@ -157,8 +157,13 @@ function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument
  * its part, and every existing slot, kerf and tenon on the trial part by its own decider (an ADDED fault skips that joint,
  * `looseFaultReason`), until none faults; 9. the document rules; 10. the recogniser ASSERTION. A plan that tenons nothing has no
  * parts.
+ *
+ * `opts` (Loose tenon again, fu 901, spec §6; absent: byte for byte as before): `only` drops every other joint right after the
+ * finder, before any skip (an unrelated joint in the selection is not looked at); `thicknessFor(j)` supplies `T` where the field is
+ * Auto (a null return is Auto; a typed Thickness wins).
  */
-export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields): LoosePlan | string {
+export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields,
+  opts?: { only?: (j: ButtJoint) => boolean; thicknessFor?: (j: ButtJoint) => number | null }): LoosePlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= LOOSE_COUNT_MAX)) return LOOSE_COUNT;
   const flat = flatDocument(doc);
   const found = buttJoints(flat, ids);
@@ -169,6 +174,7 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     return looseLeaning(lean.name);
   }
   if (found.length === 0) return LOOSE_NO_JOINT;
+  const joints = opts?.only ? found.filter(opts.only) : found;
   const r = rulesOf(doc);
   const c = mortiseClearance(doc.units);
   const floorGrid = (x: number) => Math.floor(x * r.per + 1e-9) / r.per;
@@ -182,14 +188,14 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   const taken: ButtJoint[] = [];
   const entries: Entry[] = [];
   const skipJoint = (j: ButtJoint, reason: string) => { skipped.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason }); skippedIds.push([j.a, j.b]); };
-  for (const j of found) {
+  for (const j of joints) {
     const [A, B] = j.sides;
     if (already.has(pairKey(j.a, j.b))) { skipJoint(j, looseAlreadyJoined); continue; }
     const blocked = faceBlocked(A, r.wall, doc.bandTypes) ?? faceBlocked(B, r.wall, doc.bandTypes);
     if (blocked) { skipJoint(j, blocked); continue; }
     // 2. Thickness, centred exactly across (BB C4).
     const across = A.q[1] - A.q[0];
-    const T = f.thickness ?? autoThickness(across, r);
+    const T = f.thickness ?? opts?.thicknessFor?.(j) ?? autoThickness(across, r);
     if (across - T < 2 * r.wall - EPS) { skipJoint(j, looseTooThin(T, T + 2 * r.wall, doc.units)); continue; }
     // 3. Half-depths, per side.
     const hs = j.sides.map((s) => f.depth ?? floorGrid(Math.min(r.hMax, s.b[s.face] - r.wall - c))) as [number, number];

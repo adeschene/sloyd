@@ -347,3 +347,33 @@ describe('a 30" glued-up top', () => {
     sound(doc, p);
   });
 });
+
+/* Loose tenon again Task 2 (fu 901; spec §6): the planner restricted to some joints (`only`) and a kept thickness (`thicknessFor`). */
+describe('looseTenonPlan opts (fu 901)', () => {
+  const door = () => plainDoorFrame();
+  const nameOf = (doc: SloydDocument, id: string) => worldParts(doc).find((b) => b.id === id)!.name;
+
+  it('only: keeping the two bottom-rail joints plans exactly those; the top rail is untouched', () => {
+    const doc = door();
+    const p = looseTenonPlan(doc, ALL(doc), AUTO, { only: (j) => j.sides.some((s) => s.b.name === 'Bottom rail') });
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.joints).toBe(2);
+    expect(p.skipped).toEqual([]);
+    expect([...p.parts.keys()].map((id) => nameOf(doc, id)).sort()).toEqual(['Bottom rail', 'Left stile', 'Right stile']);
+    sound(doc, p);
+  });
+
+  it('thicknessFor supplies T on Auto; a typed Thickness wins over it', () => {
+    const doc = door();
+    const kept = looseTenonPlan(doc, ALL(doc), AUTO, { thicknessFor: () => 5 / 16 });
+    if (typeof kept === 'string') throw new Error(kept);
+    for (const id of kept.parts.keys()) for (const m of fresh(doc, kept, id)) expect(Math.min(m.long, m.short)).toBe(5 / 16);
+    const typed = looseTenonPlan(doc, ALL(doc), { ...AUTO, thickness: 3 / 8 }, { thicknessFor: () => 5 / 16 });
+    if (typeof typed === 'string') throw new Error(typed);
+    for (const id of typed.parts.keys()) for (const m of fresh(doc, typed, id)) expect(Math.min(m.long, m.short)).toBe(3 / 8);
+    // A null from thicknessFor is Auto (1/4" on 3/4" stock).
+    const auto = looseTenonPlan(doc, ALL(doc), AUTO, { thicknessFor: () => null });
+    if (typeof auto === 'string') throw new Error(auto);
+    for (const id of auto.parts.keys()) for (const m of fresh(doc, auto, id)) expect(Math.min(m.long, m.short)).toBe(1 / 4);
+  });
+});
