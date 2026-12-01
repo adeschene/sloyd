@@ -8,7 +8,7 @@ import { dominoDims } from './dominos';
 import { uniqueName } from './names';
 import { flatDocument, worldParts } from './tree';
 import { plumbTable } from './looseTenonFixtures';
-import { dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseWouldMeet } from './looseTenonText';
+import { dominoAcrossTooThin, dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseWouldMeet } from './looseTenonText';
 import { TOUCH } from './checkTolerances';
 
 /*
@@ -311,7 +311,9 @@ describe('the DF 700 sizes (fu 916)', () => {
     const p = plan(doc, { domino: '14x100' });
     expect(p.joints).toBe(0);
     expect(p.skipped).toHaveLength(1);
-    expect(p.skipped[0]!.reason).toMatch(/too thin/);
+    // fu 919: the Domino is named, never its thickness as a fraction; the need is T + two walls, ceiled to the tick.
+    expect(p.skipped[0]!.reason).toBe(dominoAcrossTooThin('14x100', 14 / 25.4 + 2 * WALL, doc.units));
+    expect(dominoAcrossTooThin('14x100', 14 / 25.4 + 2 * WALL, doc.units)).toBe('the joint is too thin for a Domino 14 × 100 (needs 13/16")');
   });
   it('two 14x140s into one 4" leg at one height: the later joint skipped with dominoWouldMeet', () => {
     const doc = docOf(plumbTable(true, { leg: 4, apron: 1.75 }).filter((b) => ['FL', 'AF', 'AL'].includes(b.id)));

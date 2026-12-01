@@ -28,7 +28,7 @@ import { dot } from './vec';
 import { EPS } from './tolerance';
 import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
-  looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, looseWouldMeet,
+  looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, looseWouldMeet,
   dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino,
 } from './looseTenonText';
 
@@ -226,7 +226,10 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     // 2. Thickness, centred exactly across (BB C4). A Domino's is the table's, exact.
     const across = A.q[1] - A.q[0];
     const T = dims ? dims.thickness : f.thickness ?? opts?.thicknessFor?.(j) ?? autoThickness(across, r);
-    if (across - T < 2 * r.wall - EPS) { skipJoint(j, looseTooThin(T, T + 2 * r.wall, doc.units)); continue; }
+    if (across - T < 2 * r.wall - EPS) {
+      skipJoint(j, size ? dominoAcrossTooThin(size, T + 2 * r.wall, doc.units) : looseTooThin(T, T + 2 * r.wall, doc.units));
+      continue;
+    }
     // 3. Half-depths, per side. A Domino's is `l/2` on both, exact, and its own check (C11): either part's extent along its
     // mortise axis must hold `l/2 + c` and a wall.
     let hs: [number, number];
