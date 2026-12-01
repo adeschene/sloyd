@@ -687,8 +687,8 @@ src/
 │   │                     looseTooShort, looseAlreadyJoined, looseWouldMeet, looseInTheWay, looseFaultReason by kind, looseFeatureFaultReason by
 │   │                     LooseFeature and kind) and success note (looseTenonedNote); the panel's heading, button, field labels, LOOSE_PARSE_LENGTH and
 │   │                     looseJointsCount; Properties' paired row (looseMortiseRow, `for a loose tenon into <partner>`) and the store's
-│   │                     LOOSE_MORTISE_LOCKED; the Plans key's joint line (looseTenonKeyText, `Loose tenon, <n> mortise(s) <W> × <T>, <depth> deep`,
-│   │                     fu 904, copy draft fu 912)
+│   │                     LOOSE_MORTISE_LOCKED; the Plans key's joint line (looseTenonKeyText, `Loose tenon, <n> mortise(s) <T> × <W>, <depth> deep`,
+│   │                     fu 904, copy reviewed fu 912)
 │   ├── looseTenonFixtures.ts TEST-ONLY (never import it from a module): doorFrame / plainDoorFrame (the loose-tenoned and the plain door
 │   │                     frame), rawPair, withMortisePatch / withBoardPatch, looseCarcase (with or without the 1/2" divider), gluedTop, plumbTable
 │   │                     (plain aprons, flush or centred)

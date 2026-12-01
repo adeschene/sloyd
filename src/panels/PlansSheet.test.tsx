@@ -201,7 +201,7 @@ describe('PlansSheet: joint callouts (joint callouts spec §3, §4)', () => {
     act(() => useStore.getState().replaceDocument({ ...createDocument('Door frame'), boards: flat.boards as Board[] }));
     const { container } = render(<PlansSheet onClose={() => {}} />);
     // The key collapses one line on eight tags to one entry with its count.
-    expect(sections(container)).toEqual([['Exploded view', []], ['Door frame', ['A Loose tenon, 1 mortise 2" × 1/4", 1-1/16" deep (8×)']]]);
+    expect(sections(container)).toEqual([['Exploded view', []], ['Door frame', ['A Loose tenon, 1 mortise 1/4" × 2", 1-1/16" deep (8×)']]]);
   });
 });
 

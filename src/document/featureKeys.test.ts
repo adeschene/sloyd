@@ -922,15 +922,15 @@ describe('loose tenon callouts (fu 904)', () => {
   const frameDoc = (flat = doorFrame()) => ({ ...createDocument('Door frame'), units: flat.units, boards: flat.boards as Board[] }) as SloydDocument;
   const withLook = (doc: SloydDocument, b: Board, look = planSlotJoints(doc, null)) =>
     partFeatures(b, doc.units, doc.bandTypes, undefined, (id, fam) => look(b.id, id, fam));
-  const ONE = 'Loose tenon, 1 mortise 2" × 1/4", 1-1/16" deep';
+  const ONE = 'Loose tenon, 1 mortise 1/4" × 2", 1-1/16" deep';
 
   it('without a lookup every door frame part keys exactly as before', () => {
     for (const b of doorFrame().boards as Board[]) expect(partFeatures(b, IMPERIAL, [])).toEqual(BEFORE[b.id]);
   });
 
-  it('with the lookup, each mortise keys `Loose tenon, 1 mortise 2" × 1/4", 1-1/16" deep`, its tag and true axis kept', () => {
+  it('with the lookup, each mortise keys `Loose tenon, 1 mortise 1/4" × 2", 1-1/16" deep`, its tag and true axis kept', () => {
     const doc = frameDoc();
-    expect(`Loose tenon, 1 mortise ${f(2)} × ${f(0.25)}, ${f(1 + 1 / 16)} deep`).toBe(ONE);
+    expect(`Loose tenon, 1 mortise ${f(0.25)} × ${f(2)}, ${f(1 + 1 / 16)} deep`).toBe(ONE);
     for (const b of doc.boards as Board[]) expect(withLook(doc, b)).toEqual(BEFORE[b.id]!.map((x) => ({ ...x, text: ONE })));
   });
 
@@ -942,7 +942,7 @@ describe('loose tenon callouts (fu 904)', () => {
     const boards = (flat.boards as Board[]).map((b, i) => (i === 0 ? two(b, sl, 'sl-b2') : i === 2 ? two(b, rb, 'rb-02') : b));
     const doc = frameDoc({ ...flat, boards });
     expect(withLook(doc, boards[0]!).map((x) => [x.text, x.tags])).toEqual([
-      [`Loose tenon, 2 mortises ${f(0.75)} × ${f(0.25)}, ${f(1 + 1 / 16)} deep`, ['stile-l:mortise:sl-b', 'stile-l:mortise:sl-b2']],
+      [`Loose tenon, 2 mortises ${f(0.25)} × ${f(0.75)}, ${f(1 + 1 / 16)} deep`, ['stile-l:mortise:sl-b', 'stile-l:mortise:sl-b2']],
       [ONE, ['stile-l:mortise:sl-t']],
     ]);
   });
@@ -975,7 +975,7 @@ describe('loose tenon callouts (fu 904)', () => {
   it('metric: the joint line in millimetres', () => {
     const doc = frameDoc(doorFrame({ display: 'metric-mm', precision: 16 }));
     const u = doc.units;
-    const want = `Loose tenon, 1 mortise ${f(mm(50), u)} × ${f(mm(6), u)}, ${f(mm(27), u)} deep`;
+    const want = `Loose tenon, 1 mortise ${f(mm(6), u)} × ${f(mm(50), u)}, ${f(mm(27), u)} deep`;
     expect(want).not.toContain('"');
     for (const b of doc.boards as Board[]) for (const x of withLook(doc, b)) expect(x.text).toBe(want);
   });

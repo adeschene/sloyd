@@ -4200,7 +4200,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     - **Named on Plans and drawn as wood** (fu 904, 909; spec `2026-12-01-sloyd-loose-tenon-callouts-design.md`). The Plans key and the
       viewport read pairs ONLY from `looseTenonJoints`, never a second recogniser. The key: `slotJointKeys.ts` reads the pairs as kind
       `loose-tenon`, family `mortise` (mortise ids their own scope, inv 33), each part's mortises grouped by `face:from`, joined only when
-      every world copy agrees; `partFeatures` keys a joined mortise as `Loose tenon, <n> mortise(s) <W> × <T>, <depth> deep` (THIS
+      every world copy agrees; `partFeatures` keys a joined mortise as `Loose tenon, <n> mortise(s) <T> × <W>, <depth> deep` (THIS
       part's depth; `looseTenonKeyText`, draft), a faulted one never takes joint words, an unjoined one keeps its line byte for byte.
       The viewport: `looseTenonHalves` (each joined mortise's prism from the mouth to `depth − c`, ONE exact convex piece, part A's
       material on both halves) merges into Viewport's `splineHalves` map, drawn as a key half is (inside the part's group: explode,

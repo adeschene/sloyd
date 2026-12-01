@@ -11989,3 +11989,4 @@ parts (`A Loose tenon, 1 mortise 2" × 1/4", 1-1/16" deep (8×)` on a door frame
 lines. The final review adds (M1) the joint line names no face or place (the plain line did; key lines are otherwise "never where":
 the tag and the part diagram carry it) and (M4) it reads `W × T` where the plain mortise line on the same sheet reads `T × W`.
 **Status:** open (copy review, before or with the merge).
+**Status:** CLOSED 2026-12-01 (the user's "use your suggestions"): A the sizes thickness first, as every other mortise line (`Loose tenon, 1 mortise 1/4" × 2", 1-1/16" deep`); B `mortise(s)` kept (the line says what to cut in this part); C no place kept (the tag and the part diagram carry it; adding it would split a collapsed `(8×)` entry); D a line per distinct depth kept.
