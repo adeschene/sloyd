@@ -4269,6 +4269,6 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       C5) and `materialUses` (inv 49); copies must agree on it (`agreeMortises`, C9). **Again** keeps a joint's stored material when
       both sides hold old mortises all storing one material and the panel says `Same as the part` (`materialFor`, beside `dominoFor`);
       a panel pick replaces it; a kept (skipped) joint keeps its old mortises and their material. Properties names a STORED pick on a
-      paired row (`LooseLock.material`, the catalog label: `for a Maple loose tenon into …`, C10); Plans are unchanged (C6). The panel's
+      paired row (`LooseLock.material`, the catalog label after the partner, no article: `for a loose tenon into Left stile, in Maple`, C10, fu 921); Plans are unchanged (C6). The panel's
       `Tenon material` select lists `Same as the part` then the catalog, under a Domino too; a pick that leaves the catalog resets.
     - Residue: follow-ups 898–911; fu 674 stays open for the Apron section's `Loose tenon` joint and raked legs.

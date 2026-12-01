@@ -70,27 +70,30 @@ describe('a paired mortise names a picked tenon material (fu 900, C10)', () => {
     s().looseTenonButts(ALL, { ...AUTO, material: 'maple' });
     s().selectBoard('rail-b');
     render(<Properties />);
-    expect(rowText().getByText(/^for a Maple loose tenon into /)).toBeTruthy();
+    expect(rowText().getByText(/^for a loose tenon into .*, in Maple$/)).toBeTruthy();
   });
   it("a pick equal to part A's material still reads", () => {
     s().replaceDocument(plainDoorFrame());
     s().looseTenonButts(ALL, { ...AUTO, material: 'pine' });
     s().selectBoard('rail-b');
     render(<Properties />);
-    expect(rowText().getByText(/^for a Pine loose tenon into /)).toBeTruthy();
+    expect(rowText().getByText(/^for a loose tenon into .*, in Pine$/)).toBeTruthy();
   });
   it('a Domino with a pick names both', () => {
     s().replaceDocument(plainDoorFrame());
     s().looseTenonButts(ALL, { ...AUTO, domino: '5x30', material: 'maple' });
     s().selectBoard('rail-b');
     render(<Properties />);
-    expect(rowText().getByText(/^for a Maple Domino 5 × 30 into /)).toBeTruthy();
+    expect(rowText().getByText(/^for a Domino 5 × 30 into .*, in Maple$/)).toBeTruthy();
   });
   it('the row sentences, with and without a material', () => {
-    expect(looseMortiseRow('Left stile', undefined, 'Maple')).toBe('for a Maple loose tenon into Left stile');
-    expect(looseMortiseRow('Left stile', 'Bottom rail', 'Maple')).toBe("for Bottom rail's Maple loose tenon into Left stile (a linked copy)");
+    expect(looseMortiseRow('Left stile', undefined, 'Maple')).toBe('for a loose tenon into Left stile, in Maple');
+    // fu 921: no article before the label, so `Oak` and `MDF` never read `a Oak` or `a MDF`
+    expect(looseMortiseRow('Left stile', undefined, 'Oak')).toBe('for a loose tenon into Left stile, in Oak');
+    expect(looseMortiseRow('Left stile', 'Bottom rail', 'Maple')).toBe("for Bottom rail's loose tenon into Left stile, in Maple (a linked copy)");
     expect(looseMortiseRow('Left stile')).toBe('for a loose tenon into Left stile');
-    expect(dominoMortiseRow('5x30', 'Left stile', undefined, 'Maple')).toBe('for a Maple Domino 5 × 30 into Left stile');
+    expect(dominoMortiseRow('5x30', 'Left stile', undefined, 'Maple')).toBe('for a Domino 5 × 30 into Left stile, in Maple');
+    expect(dominoMortiseRow('5x30', 'Left stile', 'Bottom rail', 'MDF')).toBe("for Bottom rail's Domino 5 × 30 into Left stile, in MDF (a linked copy)");
     expect(dominoMortiseRow('5x30', 'Left stile')).toBe('for a Domino 5 × 30 into Left stile');
   });
 });

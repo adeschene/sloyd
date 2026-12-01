@@ -100,7 +100,9 @@ everywhere).
 - **Drawn halves** (`looseTenonHalves`): unchanged code; both halves already take `looseTenonOf`'s material.
 - **Properties:** a paired mortise's row names the picked material when `looseTenonOf` reads one from storage (not part A's fallback),
   e.g. `for a maple loose tenon into Left stile` / `for a maple Domino 5 × 30 into Left stile`; unpicked rows are unchanged. The exact
-  words go to the copy review. `LooseLock` gains `material?` (the catalog label is resolved in the panel, as a spline row's is).
+  words go to the copy review. *Amended (copy review, fu 921):* `for a loose tenon into Left stile, in Maple` / `for a Domino
+  5 × 30 into Left stile, in Maple` (no article before the label: `a Oak`, `a MDF`); the select's `Tenon material` and
+  `Same as the part` kept (the `Spline material` / `Key material` precedent). `LooseLock` gains `material?` (the catalog label is resolved in the panel, as a spline row's is).
 - **Plans:** unchanged (non-goal). Because `material` is in `mortiseValues`, two members of one part's joint with different materials
   print as two lines (`partFeatures`' split), which only a hand edit or a re-plan of some joints reaches (C6).
 
