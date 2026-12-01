@@ -11,6 +11,8 @@ import { createDocument } from '../document/document';
 import type { Board, HardwareType } from '../document/types';
 import { biscuitFrame } from '../document/biscuitFixtures';
 import { BISCUIT_TYPE_NOTE } from '../document/biscuitText';
+import { DOMINO_TYPE_NOTE } from '../document/looseTenonText';
+import { dominoDoorFrame } from '../document/looseTenonFixtures';
 import { hardwareTotals, hardwareUsedBy } from '../document/hardware';
 
 type SaveOut = { shop: ShopSettings; plan: SavePlan };
@@ -700,5 +702,30 @@ describe('MaterialsDialog — a marked biscuit type (biscuits spec §7; Review F
     fireEvent.click(section().getByRole('button', { name: 'Delete #10 biscuit' }));
     expect(screen.getByText('Used by 1 — remove it from them first.')).toBeInTheDocument();
     expect(saveBtn()).toBeDisabled();
+  });
+});
+
+describe('MaterialsDialog — a marked Domino type (Dominos spec §7, as the biscuit note; final review #3)', () => {
+  const marked: HardwareType = { id: 'd', name: 'Dominos 5 × 30', packSize: 100, pricePerPack: null, domino: '5x30' };
+  const hinge: HardwareType = { id: 'h', name: 'Hinge', packSize: 2, pricePerPack: 3.5 };
+  const section = () => within(screen.getByRole('group', { name: 'Hardware' }));
+  const open = () => {
+    useStore.getState().replaceDocument({ ...createDocument('Frame'), hardwareTypes: [hinge, marked], boards: dominoDoorFrame('5x30').boards as Board[] });
+    const doc = useStore.getState().doc;
+    render(<MaterialsDialog shop={defaultShop()} readFailed={false} {...fixed} hardwareTypes={doc.hardwareTypes}
+      hardwareUsedBy={(id) => hardwareUsedBy(useStore.getState().doc, id)} onSave={vi.fn(async (_: SaveOut) => null)} onClose={() => {}} />);
+  };
+
+  it('the marked row shows its note (not the biscuit one); an ordinary row does not', () => {
+    open();
+    expect(section().getAllByText(DOMINO_TYPE_NOTE)).toHaveLength(1);
+    expect(section().queryByText(BISCUIT_TYPE_NOTE)).toBeNull();
+  });
+  it('a deleted marked row hides its note', () => {
+    useStore.getState().replaceDocument({ ...createDocument('Empty'), hardwareTypes: [hinge, marked] });
+    render(<MaterialsDialog shop={defaultShop()} readFailed={false} {...fixed} hardwareTypes={[hinge, marked]}
+      hardwareUsedBy={(id) => hardwareUsedBy(useStore.getState().doc, id)} onSave={vi.fn(async (_: SaveOut) => null)} onClose={() => {}} />);
+    fireEvent.click(section().getByRole('button', { name: 'Delete Dominos 5 × 30' }));
+    expect(section().queryByText(DOMINO_TYPE_NOTE)).toBeNull();
   });
 });

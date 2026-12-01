@@ -1683,6 +1683,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       included), and `hardwareUsedBy` counts a use while any biscuit slot of the size is stored, a miter biscuit slot or a FACE slot
       (`biscuitSlots`), joined or not, on a project part, a definition's part or a Shape. The gate is unchanged: no marked type, no
       matcher run. The PROHIBITION above binds both kinds as written.
+    **A DOMINO type (`HardwareType.domino`, ONE marked per size, schema 45, fu 899) is counted, not linked, as a biscuit type:** `hardwareTotals`
+    adds one derived line, holder `Domino joints`, the recognised loose-tenon PAIRS `dominoOf` calls Dominos of that size (`dominoPairs`,
+    every copy, hidden parts too, memoised per document); `hardwareUsedBy` counts a use while any mortise of that size is stored, joined or
+    not (`hasDominoMortiseOf`: boards, definitions and Shapes), so the dialog's delete refusal protects it; no marked type, no `flatDocument`
+    and no recogniser run (gated). **PROHIBITION: never store a Domino count; it is computed only in `hardware.ts`, and its size is declared on the mortises, never recognised from their shape.**
 
 56. **A part Refine carries curves, carried profiles or carried bands onto keeps the original's posture and rotation (`frameFor`); a part whose only frame features are holes, authored curves and/or authored profiles and bands keeps it only while every world extent keeps its rank against the original's (ties allowed both ways) and its thickness's world axis is still a smallest extent (unless the original's thickness was not its smallest). Never `orient` either otherwise.**
     The carry (`featureCarry.ts` `carryFromOriginal`, by FLAT NAME, onto the returned part in the ORIGINAL part's frame; refine-features spec
@@ -4121,7 +4126,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       lies outside the contact is re-planned as one row; the stale faulted slot stays, see fu 866). Residue: follow-ups 863-867.
 
 71. **A loose tenon is two ordinary blind MORTISES (inv 67) on two parts, mouths coinciding across a contact; nothing about it is
-    stored but them (no schema change: schema 44, no new field). `looseTenons.ts` is its ONE home of recognition and derivation —
+    stored but them (no schema change at fu 674; the Domino clause below adds `Mortise.domino`, schema 45). `looseTenons.ts` is its ONE home of recognition and derivation —
     `looseTenonJoints` THE recogniser (after `mortiseJoints`; one joint per mortise), `hasLooseCandidates` THE gate, `looseTenonOf` THE
     derived tenon, `looseFills` its weight fills, `looseLockedMortises` the paired-mortise lock — and
     `looseTenonPlan.ts` `looseTenonPlan` the ONE planner of Loose tenon the joints** (fu 674; spec
@@ -4149,7 +4154,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the floor, no coverage threshold) and does nothing else; overlap, contact, the footprint and `partMass` are unchanged (mortises
       are hole-like; the tenon has no body).
     - **Weight** (inv 63): an EQUAL-VOLUME swap, `jointFills`' third term (`looseFills`): side A adds nothing; side B adds its
-      engaged volume `T × W × (depth − c)` at A's material ONLY when B's material differs. A same-material project weighs as before.
+      engaged volume `T × W × (depth − c)` (a Domino pair's `T × W × l/2`, the table's, whatever the units: Dominos DA-R9) at A's material ONLY when B's material differs. A same-material project weighs as before.
     - **The cut list and Buying** (inv 18): a `Loose tenons` block after `Keys`, present only with a recognised pair; rows grouped by
       (material, BLANK length, `W`, `T`) — the blank `L` rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule, never short), `W` and
       `T` exact — so two tenons with one blank are ONE row, never two identical lines (LT-R4, Ruling 7); numbered on in the one series
@@ -4202,7 +4207,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `loose-tenon`, family `mortise` (mortise ids their own scope, inv 33), each part's mortises grouped by `face:from`, joined only when
       every world copy agrees; `partFeatures` keys a joined mortise as `Loose tenon, <n> mortise(s) <T> × <W>, <depth> deep` (THIS
       part's depth; `looseTenonKeyText`, draft), a faulted one never takes joint words, an unjoined one keeps its line byte for byte.
-      The viewport: `looseTenonHalves` (each joined mortise's prism from the mouth to `depth − c`, ONE exact convex piece, part A's
+      The viewport: `looseTenonHalves` (each joined mortise's prism from the mouth to `depth − c`, a Domino pair's to `l / 2` (DA-R9), ONE exact convex piece, part A's
       material on both halves) merges into Viewport's `splineHalves` map, drawn as a key half is (inside the part's group: explode,
       hide, X-ray and the section plane follow; a section shows a VOID, the through splines C12 ruling; no cap fill). A document with
       no blind, step-free mortise adds nothing. `looseTenonJoints` first runs an EXACT geometric pre-check (`someLoosePair`: no two
@@ -4225,4 +4230,28 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       both halves, plus the contact candidates when `buttJoints` does not refuse. Both strip per STORAGE group (`stripPerGroup`) and are
       ONE `edit()`. Accepted limit (C7): a half whose pair is broken and whose mouth left every contact is found by neither (it is then
       an ordinary, unlocked mortise).
+    - **A Domino is a loose tenon you BUY** (fu 899, schema 45; spec `2026-12-01-sloyd-dominos-design.md` and its *Amended (build)* block).
+      `Mortise.domino?: DominoSize` (`'4x20' '5x30' '6x40' '8x40' '8x50' '10x50'`, the DF 500 range) is stored on BOTH halves of a pair the
+      planner made for one; `dominos.ts` is the ONE table (`DOMINOS`, mm, private; `DOMINO_SIZES`; `dominoDims` in inches). **`dominoOf(flat, j, k)`
+      (`looseTenons.ts`) is the ONE decision of which recognised pairs are Dominos: BOTH mortises carry the same size, the section matches the
+      table exactly (T and W, either pairing, 1e-9), and each depth is at least `l / 2`; anything else (one half marked, two sizes, a hand-edited
+      mismatch) is an ordinary loose tenon and stays cut stock (C10; a mismatch lists as cut stock silently, no fault note).** The mark is a
+      declaration, the shape only confirms it. **A Domino's length is the table's, never the depths'** (`looseTenonOf` returns `L = l`, T and W
+      from the table, part A's material), so a units switch (the clearance moves with the units) cannot un-Domino a joint. The planner
+      (`LooseFields.domino`, `null` = shop-made, byte for byte as before) writes T, W from the table and depth `l/2 + c` on both halves; Thickness,
+      Width and Depth are ignored. A joint is SKIPPED, before any decider, when either part is thinner along its mortise axis than
+      `l/2 + c + wall` (`dominoTooThin`, C11); **the corner rule never shortens a Domino: where it would, the LATER joint is skipped
+      (`dominoWouldMeet`, C12; a mixed Domino/shop-made corner skips the later joint too, never shortening the shop-made side)**. The
+      marked hardware type is made in the SAME `edit()` (`LoosePlan.newTypes`, `applyLooseTenons`; reused when one is marked with the size, else
+      `Dominos 5 × 30`, pack 100, no price). Domino pairs leave the cut list's `Loose tenons` block and Buying (the block is absent when every
+      pair is a Domino; `jointFills`' weight, inv 63, is untouched); the count is inv 55's. **A Domino mortise is read-only in Properties,
+      paired or not** (C5: `updateMortise` refuses with `DOMINO_MORTISE_LOCKED`, after `LOOSE_MORTISE_LOCKED`; Remove still works); C5 means
+      Properties edits: other write paths (Stretch, resize, write-back) keep a mortise's section and depth, and `dominoOf` re-checks both on
+      every read, so nothing counts a Domino that does not fit. Properties' row reads `for a Domino 5 × 30 into <partner>` (`dominoMortiseRow(size,
+      partner, via?)`, from `dominoOf`, never the mortise's own mark; an unpaired one `Cut for a Domino 5 × 30`). **Plans:** `slotJointKeys.ts`
+      kind `'domino'` (family `mortise`) chosen through `dominoOf`; the line `Domino 5 × 30, <n> mortise(s), <depth> deep` (`dominoKeyText`); a
+      Domino member never merges with a shop-made one. **Again** keeps a size only when BOTH sides hold old mortises, all marked alike (a lone
+      half or a mixed joint re-plans as the panel says). **Panel:** a `Tenon` select above the fields (`Shop-made`, then `dominoName` of each size);
+      a size hides Thickness, Width and Depth (their parse errors cleared, not blocking), Count stays. A Domino-free document is byte for byte
+      as before (no `domino` key anywhere). Not Dominos: DF 700 sizes (fu 915), round-ended mortises (fu 898), an Auto size, weighing at beech.
     - Residue: follow-ups 898–911; fu 674 stays open for the Apron section's `Loose tenon` joint and raked legs.

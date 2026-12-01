@@ -112,6 +112,23 @@ describe('the biscuit marker (biscuits spec §7, Q3)', () => {
   });
 });
 
+describe('the domino marker (fu 899)', () => {
+  const marked: HardwareType = { id: 'd', name: 'Domino 5 x 30', packSize: 100, pricePerPack: 20, domino: '5x30' };
+  it('sameHardwareType tells a marker change apart', () => {
+    expect(sameHardwareType(marked, { ...marked })).toBe(true);
+    const { domino: _d, ...stripped } = marked;
+    expect(sameHardwareType(marked, stripped)).toBe(false);
+    expect(sameHardwareType(marked, { ...marked, domino: '6x40' })).toBe(false);
+  });
+  it('Save after editing ANOTHER row returns the marked type with its marker', () => {
+    const orig = [hinge, marked];
+    const rows = initialHardwareRows(orig).map((r) => (r.id === 'h' ? { ...r, draft: { ...r.draft, pricePerPack: '4' } } : r));
+    const plan = planHardwareTypes(rows, orig, none) as HardwareType[];
+    expect(plan.find((t) => t.id === 'd')).toEqual(marked);
+    expect('domino' in plan.find((t) => t.id === 'h')!).toBe(false);
+  });
+});
+
 // Code review R4: 400 digits read as Infinity; a price must be a finite number of dollars.
 describe('a price too long to be a number is refused (R4)', () => {
   it('hardware', () => {

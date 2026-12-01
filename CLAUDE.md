@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `e9cef8ff` (master; the Again/Remove copy review, fu 913), bundle `index-COWiMo8a.js`, CSS `index-BhmzVexx.css`, SCHEMA 44** (2026-12-01; before it Loose tenon again + Remove, `e901cfe5`; detail: `docs/rounds.md`).
-- **Rollback:** free to any build back to `366547dd` (no schema change; an older build loses only what loose tenons derive, nothing dropped: per build, `docs/rounds.md`) — but one before `454c5667` REFUSES a project holding a chamfer profile (an unknown kind; export first), and one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-12-01):** nothing built and undeployed (shipped today: fu 674, 906, 904 + 909, 912, 901, 913; `docs/rounds.md`). Open, ask first: jest-dom 8 (fu 890) from 2026-12-03; by eye, the user's: fu 878 G-c/G-d; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **Production: `e9cef8ff` (master), bundle `index-COWiMo8a.js`, CSS `index-BhmzVexx.css`, SCHEMA 44** (2026-12-01; `docs/rounds.md`).
+- **Rollback:** free back to `366547dd` bar per-build exceptions (`docs/rounds.md`); the nearest refusing boundary is `9f20152f` (schema 43): export first. Runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** branch `dominos` (fu 899, schema 45) is built, not merged; browser check pending (`docs/browser-verification-dominos.md`). Ask first: jest-dom 8 (fu 890) from 2026-12-03.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -47,8 +47,8 @@ claude-in-chrome, the user watching on real hardware), and
 the deploy is confirmed by **bundle hash** at the edge and in-network, plus the edge's
 **CSP header** (`connect-src 'self' https://api.anthropic.com`), which the dev server does
 not send. On PRODUCTION, `localStorage` is confirmed cleared in the verifying browser afterward, checked
-rather than assumed. On the DEV server, test projects a check creates are LEFT in place (the user's ruling, 2026-10-17); never clear the dev profile wholesale either (it holds the user's API key and projects). Paid Generate/joinery runs for testing are approved up to 10 per feature
-without asking (the user's ruling, 2026-10-22); ask before an 11th. The key never goes into chat or a committed file.
+rather than assumed. On the DEV server, test projects a check creates are LEFT in place; never clear the dev profile wholesale either (it holds the user's API key and projects). Paid Generate/joinery runs for testing are approved up to 10 per feature
+without asking; ask before an 11th. The key never goes into chat or a committed file.
 
 **Rollback cost is a schema question.** Rolling back past a schema bump strands every project saved since;
 export first. A round with no schema change costs nothing to roll back.
@@ -70,7 +70,6 @@ min corner**, not its centre (inv 2).
 ### Layer order
 
 Each layer depends only on the ones before it:
-
 1. **`units`** — imports nothing. `length.ts` (fractional inches), `quantity.ts`.
 2. **`document`** — schema, geometry, tree, validation, versioned migration.
 3. **`store`** (Zustand + snapshot undo/redo) and **`storage`** (the `StorageAdapter` seam).
@@ -93,7 +92,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **44** (deployed 2026-11-10; FF and H9 biscuit sizes; each step and its harm one version back: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **45** (each step and its harm: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.
@@ -104,21 +103,17 @@ update it with every bump.
 - **v8's and v12's steps are NOT idempotent** (they mirror): the `d.version < 8` and `d.version < 12` guards stop a re-mirror on every load.
 - **v10→v11 runs after validation**, guarded by `d.version < 11`, before `repairTree` (`docs/versioning.md`); `link` is read only below v11. `validateShapes`' drops and `repairTree` run on every load (inv 46).
 - **Size limits** (R7, D3; cuts and curves since fu 878): `caps.ts` `capFault` refuses a file past them before `repairTree`; the store refuses an edit that would cross one and `createProject` a project past one (never save what cannot open). Values: `docs/versioning.md`.
-- A malformed entry is DROPPED; a faulted but well-formed one is KEPT (holes, curves, profiles,
-  bands, and rectangular cuts since R4 (C), alike).
+- A malformed entry is DROPPED; a faulted but well-formed one is KEPT (holes, curves, profiles, bands, rectangular cuts alike).
 
 ## Where things live
 
 The annotated tree, file by file, is `docs/module-map.md` — keep it current when a file is added
 or its role changes; where a file's own doc comment is its single source of truth, **read it there.** **The ONE homes,
-concern by concern, are the table at the top of `docs/module-map.md`** (moved there 2026-11-29 to keep this file under
-~60 KB; most are also stated in their invariants below). Read it before adding code to a concern.
+concern by concern, are the table at the top of `docs/module-map.md`**. Read it before adding code to a concern.
 
-**Test-only modules** (never import one — it re-registers its suite): the `*Fixtures.ts` and `*Fixture.ts` files, `meshCases.ts`, `holesSquareCases.ts`; list in `docs/module-map.md`.
+**Test-only modules** (never import one — it re-registers its suite): the `*Fixture(s).ts` files, `meshCases.ts`, `holesSquareCases.ts`; list in `docs/module-map.md`.
 
-### Per-file rules not covered by an invariant
-
-**Rules, kept in full in `docs/module-map.md` ("Per-file rules") — read a file's entry there before editing it** (the file list heads that section). A new one goes there.
+**Per-file rules** not covered by an invariant are kept in full in `docs/module-map.md` ("Per-file rules"): read a file's entry there before editing it; a new one goes there.
 
 ## Invariants — break these and things fail in confusing ways
 
@@ -390,6 +385,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     gone; links exist only on parts. **A BISCUIT type (`HardwareType.biscuit`, ONE marked per size) is counted, not linked:** `hardwareTotals` adds one
     derived `Biscuit joints` line, the PAIRS of its size in `biscuitJoints`, miter and face (every copy, hidden parts too), read now in `hardware.ts`; `hardwareUsedBy` counts
     a use while any slot of its size is stored, either kind, joined or not (BI-R17), so the dialog's delete refusal protects it; no marked type, no matcher run; the dialog carries the marker. **PROHIBITION: never store a biscuit count or any counted total; a biscuit type's count is computed only in `hardware.ts`, from `biscuitJoints`, and its size is declared on the slots, never recognised from their shape.**
+    **A DOMINO type (`HardwareType.domino`, fu 899):** a derived `Domino joints` line of the pairs `dominoOf` calls Dominos. **PROHIBITION: never store a Domino count; it is computed only in `hardware.ts`, and its size is declared on the mortises, never recognised from their shape.**
+
 56. **Refine keeps a featured part's posture and rotation by ONE decision, `keptFrame` (the prohibition below).** The carry (`featureCarry.ts`, by flat name, in the ORIGINAL frame) lands before `migrateDocument` and before `linkByRole`. **PROHIBITION: do not `orient` a part with carried curves, carried profiles or carried bands, nor a part whose only frame features are holes, authored curves and/or authored profiles and bands whose returned box keeps every world extent's rank against the original's (ties allowed both ways) AND still has a smallest extent on the original's thickness axis unless that thickness was not the original's smallest (the ONE decision is `keptFrame` in `convertPart`), and do not move the carry after `migrateDocument` or `linkByRole`.**
     A leaning, tilted-row, round-tenoned or compound-cut part is KEPT exactly (`keepsExactly`); one in an assembly refuses
     Refine, as does a joined Refine. A box-jointed, dovetailed, headed, rect-tenoned, mortised, slotted, keyed or face-biscuited part is kept
@@ -520,13 +517,14 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     The Plans key (`slotJointKeys.ts`) and the drawn halves (`looseTenonHalves`) read pairs ONLY from `looseTenonJoints`. Again/Remove
     (`looseAgain.ts`) find old mortises by CONTACT; a stored rect tenon on the end is never touched (C6); a skipped joint keeps its old.
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
+    **A Domino (fu 899)** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table; `dominoOf` the ONE decision: both marked alike, section matches the table, each depth ≥ l/2, else cut stock; length from the table. Counted by inv 55; read-only in Properties; never shortened (the later joint is skipped).
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16649 tests (2 todo) across 523 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16741 tests (2 todo) across 530 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -535,21 +533,19 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–914). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–918). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
-- **Feature-sized (need a spec; ask first where marked):** every round's residue: `docs/follow-ups.md`, "Feature-sized set (moved from CLAUDE.md)".
-- **Owed to the user, not code** (by eye, a real print, paid runs; 654: Plans session) and the cosmetic 33: `docs/follow-ups.md`, "Owed to the user (index)".
+- **Indexes in `docs/follow-ups.md`:** "Feature-sized set (moved from CLAUDE.md)" (every round's residue; ask first where marked); "Owed to the user (index)" (by eye, a real print, paid runs; cosmetic 33); "Open, per round (index)" (ask-first and by-eye marks).
 - **Open by decision:** ask first: 349, 389, 413, 417, 429, 433; do not re-open unasked: 163's residue, 431. Full set: `docs/follow-ups.md`, "Open by decision (index)".
-- **Open, per round** (with ask-first and by-eye marks): `docs/follow-ups.md`, "Open, per round (index)".
 - **Read before touching:** 26a before the viewport (software GL hides shader behaviour); invs 38, 41 and fu 180–206
   before `generate/joints/`; 322 before any `DESIGN_SCHEMA` change (one live compile); 76 (hatch vs cross-hatch: the
   legend carries it).
 
 ## Deployment
 
-Static files served by nginx from a multi-stage image (`docker compose up -d --build`), SPA fallback. Base images are pinned by tag and digest (D20, R17): a refresh is a deliberate edit (steps in the `Dockerfile`).
+Static files served by nginx from a multi-stage image (`docker compose up -d --build`). Base images are pinned by tag and digest (D20, R17): a refresh is a deliberate edit (steps in the `Dockerfile`).
 No bind mounts, volumes or `.env`. Scaffolding: `docs/module-map.md`.
 **Everything host-specific is in `DEPLOYMENT.local.md` (gitignored); read it
 before deploying.** Verify per the deployment rule above.

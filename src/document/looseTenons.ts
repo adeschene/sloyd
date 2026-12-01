@@ -1,4 +1,5 @@
-import type { Board, FlatDocument, Mortise, SloydDocument } from './types';
+import type { Board, DominoSize, FlatDocument, Mortise, SloydDocument } from './types';
+import { dominoDims } from './dominos';
 import type { V3 } from './angleCuts';
 import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortiseShapes, mortisesOf } from './mortises';
 import { convexPiece, prismPlanes, type ConvexPiece } from './hulls';
@@ -146,6 +147,29 @@ export function looseTenonJoints(flat: FlatDocument): LooseJoint[] {
   return out;
 }
 
+/** The size both halves declare, confirmed by the catalogue's section (T and W, either pairing, 1e-9) and a depth of at least `l / 2`
+ *  on each (Dominos spec §5, C10); `null` for anything else. Reads the two mortises only, so it needs no units (the clearance is not read). */
+function dominoMark(ma: Mortise, mb: Mortise): DominoSize | null {
+  const size = ma.domino;
+  if (size === undefined || mb.domino !== size) return null;
+  const d = dominoDims(size);
+  const fits = (m: Mortise) => (same(m.long, d.width) && same(m.short, d.thickness)) || (same(m.long, d.thickness) && same(m.short, d.width));
+  if (!fits(ma) || !fits(mb)) return null;
+  const half = d.length / 2 - EPS;
+  if (typeof ma.depth !== 'number' || typeof mb.depth !== 'number' || ma.depth < half || mb.depth < half) return null;
+  return size;
+}
+
+/** Which size a recognised pair `k` of joint `j` is, when it is a bought Domino (Dominos spec §5, C4, C10): the ONE decision.
+ *  Both mortises carry the same `domino`, the section matches the table (either pairing, 1e-9) and each depth is at least `l / 2`;
+ *  otherwise `null` and the pair stays an ordinary, cut loose tenon. The mark is a declaration the shape only confirms. */
+export function dominoOf(flat: FlatDocument, j: LooseJoint, k: number): DominoSize | null {
+  const pair = j.pairs[k]!;
+  const ma = mortisesOf(flat.boards[j.a]!).find((m) => m.id === pair.ma)!;
+  const mb = mortisesOf(flat.boards[j.b]!).find((m) => m.id === pair.mb)!;
+  return dominoMark(ma, mb);
+}
+
 /** The derived tenon of pair `k` of joint `j` (spec §5, Ruling 4), UNROUNDED (the cut list rounds the blank UP):
  *  `T = min(ma.long, ma.short)`, `W = max(…)` (either pairing stores the same rectangle), `L = ma.depth + mb.depth − 2c`, the material of part A (`flat.boards[j.a]`, C6). */
 export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): LooseTenon {
@@ -153,13 +177,16 @@ export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): Loos
   const a = flat.boards[j.a]!;
   const ma = mortisesOf(a).find((m) => m.id === pair.ma)!;
   const mb = mortisesOf(flat.boards[j.b]!).find((m) => m.id === pair.mb)!;
+  const size = dominoMark(ma, mb);
+  if (size) return { ...dominoDims(size), material: a.material };
   const c = mortiseClearance(flat.units);
   return { thickness: Math.min(ma.long, ma.short), width: Math.max(ma.long, ma.short), length: (ma.depth as number) + (mb.depth as number) - 2 * c, material: a.material };
 }
 
 /**
  * Every part's LOOSE TENON FILLS (spec §5, inv 63, C10), by flat board id, `splineFills`' shape: an EQUAL-VOLUME swap. Each
- * joined mortise's engaged wood `T × W × h` (`h` its depth less the clearance `c`; the clearance void is a hole, ignored) is
+ * joined mortise's engaged wood `T × W × h` (`h` its depth less the clearance `c`, a Domino pair's `l / 2`, Dominos spec §5; the
+ * clearance void is a hole, ignored) is
  * weighed as the tenon's material, part A's. Side A swaps like for like, so it adds nothing; side B adds its fill ONLY when its
  * material differs from A's, so a same-material project weighs byte for byte as before (G5). Empty with no loose joint, and
  * empty WITHOUT a scan when every part is of one material (no fill can be non-zero). `joints` is the document's loose joints when
@@ -176,7 +203,9 @@ export function looseFills(flat: FlatDocument, joints?: readonly LooseJoint[]): 
     for (let k = 0; k < j.pairs.length; k += 1) {
       const t = looseTenonOf(flat, j, k);
       const mb = mortisesOf(b).find((m) => m.id === j.pairs[k]!.mb)!;
-      const v = { volume: t.thickness * t.width * ((mb.depth as number) - c), material: t.material };
+      // A Domino's half is the table's l / 2, never depth − c (spec §5: a units switch moves the clearance, not the stored depth).
+      const h = dominoOf(flat, j, k) !== null ? t.length / 2 : (mb.depth as number) - c;
+      const v = { volume: t.thickness * t.width * h, material: t.material };
       const l = out.get(b.id);
       if (l) l.push(v); else out.set(b.id, [v]);
     }
@@ -184,16 +213,21 @@ export function looseFills(flat: FlatDocument, joints?: readonly LooseJoint[]): 
   return out;
 }
 
+/** A locked mortise's partner (and the group-mate it is paired through, `via`), and the pair's Domino size when `dominoOf` names one
+ *  (Dominos spec §7: the row reads `for a Domino 5 × 30 into …`); absent for a shop-made pair. */
+export interface LooseLock { partner: string; via?: string; domino?: DominoSize }
+
 /**
  * For part `partId`, each mortise id that is LOCKED as half of a recognised loose pair (spec §8, inv 71), mapped to the display
  * name of the part across the joint (`partner`), and, when the pair is a group-mate's, that mate's name (`via`, fu 906 E). A mortise is SHARED (inv 45): an edit is written to the STORED part and reaches every world
  * part sharing that storage — a Shape's users (`shape`), else every placement of one stored part (`storageKey`, as `levelEnds`
  * groups them). So a mortise is locked when it is paired on ANY member of the group, not only on `partId` itself; the part's OWN
- * partner names it first, a group-mate's otherwise. ONE recogniser scan; empty when the part is not in the document. The store's
+ * partner names it first, a group-mate's otherwise; `domino` is the pair's size by `dominoOf` (never the mortise's own mark).
+ * ONE recogniser scan; empty when the part is not in the document. The store's
  * gate (`updateMortise`) and the Mortises panel both read this, so a row is read-only exactly when the store would refuse it.
  */
-export function looseLockedMortises(doc: SloydDocument, partId: string): Map<string, { partner: string; via?: string }> {
-  const out = new Map<string, { partner: string; via?: string }>();
+export function looseLockedMortises(doc: SloydDocument, partId: string): Map<string, LooseLock> {
+  const out = new Map<string, LooseLock>();
   const flat = flatDocument(doc);
   const i = flat.boards.findIndex((b) => b.id === partId);
   if (i < 0) return out;
@@ -203,15 +237,19 @@ export function looseLockedMortises(doc: SloydDocument, partId: string): Map<str
   flat.boards.forEach((w, k) => {
     if (me.shape !== undefined ? w.shape === me.shape : (storageKey(doc, w.id) ?? w.id) === key) group.add(k);
   });
-  const mates = new Map<string, { partner: string; via?: string }>();
-  const put = (k: number, id: string, other: number) => {
-    if (k === i) out.set(id, { partner: flat.boards[other]!.name });
-    else if (!mates.has(id)) mates.set(id, { partner: flat.boards[other]!.name, via: flat.boards[k]!.name });
+  const mates = new Map<string, LooseLock>();
+  const put = (k: number, id: string, other: number, size: DominoSize | null) => {
+    const domino = size === null ? {} : { domino: size };
+    if (k === i) out.set(id, { partner: flat.boards[other]!.name, ...domino });
+    else if (!mates.has(id)) mates.set(id, { partner: flat.boards[other]!.name, via: flat.boards[k]!.name, ...domino });
   };
   for (const j of looseTenonJoints(flat)) {
-    for (const p of j.pairs) {
-      if (group.has(j.a)) put(j.a, p.ma, j.b);
-      if (group.has(j.b)) put(j.b, p.mb, j.a);
+    for (let k = 0; k < j.pairs.length; k += 1) {
+      const p = j.pairs[k]!;
+      if (!group.has(j.a) && !group.has(j.b)) continue;
+      const size = dominoOf(flat, j, k);
+      if (group.has(j.a)) put(j.a, p.ma, j.b, size);
+      if (group.has(j.b)) put(j.b, p.mb, j.a, size);
     }
   }
   for (const [id, v] of mates) if (!out.has(id)) out.set(id, v);
@@ -220,8 +258,8 @@ export function looseLockedMortises(doc: SloydDocument, partId: string): Map<str
 
 /**
  * Every part's LOOSE TENON HALVES (fu 909, loose tenon callouts spec §5.1), by flat board id, `keyHalves`' shape: for each joined
- * mortise, the tenon's engaged wood, the mortise's prism from its mouth to `h = depth − c` (`c = mortiseClearance`; the same `h`
- * `looseFills` weighs), board-local, as ONE exact convex piece (`prismPlanes(…, 0)` → `convexPiece`). Both halves of a pair take the
+ * mortise, the tenon's engaged wood, the mortise's prism from its mouth to `h = depth − c` (`c = mortiseClearance`; a Domino pair's
+ * `h = l / 2`, the table's, Dominos spec §5; the same `h` `looseFills` weighs), board-local, as ONE exact convex piece (`prismPlanes(…, 0)` → `convexPiece`). Both halves of a pair take the
  * tenon's material (`looseTenonOf`: part A's, inv 71). Drawn by BoardMesh inside the part's group, as a key half is, so explode,
  * hide, X-ray and the section plane follow. Empty WITHOUT a scan unless `hasLooseCandidates`. A missing or degenerate shape gives
  * that half no piece, never a throw.
@@ -230,11 +268,14 @@ export function looseTenonHalves(flat: FlatDocument): Map<string, { pieces: Conv
   const out = new Map<string, { pieces: ConvexPiece[]; material: string }[]>();
   if (!hasLooseCandidates(flat)) return out;
   const c = mortiseClearance(flat.units);
-  const piece = (b: Board, id: string): ConvexPiece[] => {
+  /** `half`: the engaged depth, a Domino's `l / 2` (spec §5) or, shop-made (`null`), `depth − c`. */
+  const piece = (b: Board, id: string, half: number | null): ConvexPiece[] => {
     const s = mortiseShapes(b).find((x) => x.id === id);
     const m = mortisesOf(b).find((x) => x.id === id);
-    if (!s || !m || typeof m.depth !== 'number' || !(m.depth > c)) return [];
-    const t = (m.depth - c) / m.depth;
+    if (!s || !m || typeof m.depth !== 'number') return [];
+    const h = half ?? m.depth - c;
+    if (!(h > 0)) return [];
+    const t = Math.min(h, m.depth) / m.depth;   // a Domino depth may sit EPS under l / 2 (`dominoMark`): never past the floor
     const inner = s.mouth.map((p, i) => add(p, s.bottom[i]!.map((q, k) => (q - p[k]!) * t))) as typeof s.mouth;
     const p = convexPiece(prismPlanes(s.mouth, inner, 0));
     return p ? [p] : [];
@@ -242,9 +283,10 @@ export function looseTenonHalves(flat: FlatDocument): Map<string, { pieces: Conv
   for (const j of looseTenonJoints(flat)) {
     const a = flat.boards[j.a]!, b = flat.boards[j.b]!;
     for (let k = 0; k < j.pairs.length; k += 1) {
-      const { material } = looseTenonOf(flat, j, k);
+      const { material, length } = looseTenonOf(flat, j, k);
+      const half = dominoOf(flat, j, k) !== null ? length / 2 : null;
       for (const [part, id] of [[a, j.pairs[k]!.ma], [b, j.pairs[k]!.mb]] as const) {
-        const v = { pieces: piece(part, id), material };
+        const v = { pieces: piece(part, id, half), material };
         const l = out.get(part.id);
         if (l) l.push(v); else out.set(part.id, [v]);
       }

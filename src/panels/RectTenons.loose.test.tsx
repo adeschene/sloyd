@@ -13,7 +13,7 @@ const ALL = ['stile-l', 'stile-r', 'rail-b', 'rail-t'];
 beforeEach(() => {
   useStore.setState({ selectedIds: [], hiddenIds: [], past: [], future: [], explode: 0, gesturing: false, gestureSnapshotTaken: false });
   s().replaceDocument(plainDoorFrame());
-  s().looseTenonButts(ALL, { thickness: null, width: null, depth: null, count: null });
+  s().looseTenonButts(ALL, { thickness: null, width: null, depth: null, count: null, domino: null });
   s().selectBoard('rail-b');
 });
 
@@ -45,7 +45,7 @@ describe('a mortise paired only through shared storage (final fixes item 1)', ()
     act(() => {
       s().replaceDocument({ ...one, boards: [...(one.boards as Board[]), ...two] } as SloydDocument);
       s().linkBoards(['rail-b', 'rail-b-2']);
-      s().looseTenonButts([...ALL, ...ALL.map((id) => `${id}-2`)], { thickness: null, width: null, depth: null, count: null });
+      s().looseTenonButts([...ALL, ...ALL.map((id) => `${id}-2`)], { thickness: null, width: null, depth: null, count: null, domino: null });
       s().deleteBoards(['stile-l-2', 'stile-r-2']);
       s().selectBoard('rail-b-2');
     });

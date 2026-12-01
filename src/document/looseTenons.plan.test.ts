@@ -22,7 +22,7 @@ import { mm } from './holes';
  * (`looseTenons.measure.test.ts`, the report's "Measured" table), never the planner's own output read back here.
  */
 
-const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null };
+const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null };
 const T = 0.75;
 const g16 = (n: number) => n / 16;
 const docOf = (boards: Board[], over: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('Plan'), boards, ...over });
@@ -66,7 +66,7 @@ describe('Loose tenon the joints: a door frame (the happy path)', () => {
 
   it('applyLooseTenons of a plan with no parts is the document itself', () => {
     const doc = plainDoorFrame();
-    expect(applyLooseTenons(doc, { parts: new Map(), joints: 0, skipped: [], skippedIds: [] })).toBe(doc);
+    expect(applyLooseTenons(doc, { parts: new Map(), joints: 0, skipped: [], skippedIds: [], newTypes: [] })).toBe(doc);
   });
 });
 

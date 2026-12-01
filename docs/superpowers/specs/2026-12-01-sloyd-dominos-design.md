@@ -155,3 +155,39 @@ its PROHIBITION (§7). Full text in `docs/invariants.md`, condensed in `CLAUDE.m
 
 File layout inside the homes named above; the exact strings (a copy review follows, as every round); test fixtures; whether `dominoOf`
 is memoised with the recogniser's run in the cut list (one recogniser run per cut list, as today).
+
+## Amended (build) — 2026-12-01
+
+The build and its reviews found places where this text disagrees with itself or with what was measured; the code follows these lines,
+which govern over the sections above:
+
+- **DA-R1 (C12, §9):** the cost line is corrected. Measured: on a 1-3/4" leg with centred 3/4" aprons, BOTH the 8 × 40 and the 8 × 50
+  meet; a 2-1/4" leg splits them. "An 8 × 40 instead of an 8 × 50 usually clears a 1-3/4" leg" does not hold; the skip sentence says
+  "pick a shorter size" and a shorter one may be needed, or a thicker leg.
+- **DA-R2 (§6, C9):** Again keeps a size only when BOTH sides hold old mortises and ALL of them are marked alike (the spec's own
+  sentence; an earlier build kept a lone half's size, withdrawn in review). A lone half or a mixed joint re-plans as the panel says.
+- **DA-R3 (§6, C12):** a mixed Domino / shop-made corner skips the LATER joint in the corner rule's order, rather than shortening the
+  shop-made side (conservative, as "never shorten a Domino").
+- **DA-R4 (§7):** `dominoMortiseRow(size, partner, via?)` (the size first: the printed `5 × 30` needs it; `via` names a linked copy's
+  holder), `dominoUnpairedRow(size)` for an unpaired mortise, and `dominoKeyText(mortises, units)` for the Plans line; the Plans group key
+  carries the size only once `dominoOf` has said Domino, so a hand-made mixed joint does not split its shop-made line.
+- **DA-R5 (§7):** `dominoName` is EXPORTED (the panel's `Tenon` select reads it for its options); it was private until a production
+  importer existed (the exports guard).
+- **DA-R6 (§7, C5):** "read-only" means PROPERTIES edits (`updateMortise` refuses, `DOMINO_MORTISE_LOCKED`, after the paired loose lock).
+  Other write paths (Stretch, resize, write-back) keep a mortise's section and depth, and `dominoOf` re-confirms both on every read, so
+  nothing counts a Domino that does not fit; a future feature that resized mortises would list the joint as cut stock (honest, never a
+  miscount).
+- **DA-R7 (§7):** the `Tenon` select clears the hidden Thickness, Width and Depth fields' parse errors when a size is picked (their values
+  stay in state and return on Shop-made); a hidden field never blocks the buttons.
+- **DA-R8 (§5):** the brief's "one half swapped to the other pairing" case is unreachable (it breaks the mouths' coincidence, so the
+  pair is not recognised); only the both-swapped case exists and is tested.
+- **DA-R9 (§5, final review):** the code now matches "a Domino's length is the table's": `looseTenonHalves` and `looseFills` read the
+  engaged depth `h = l / 2` for a pair `dominoOf` names (a shop-made pair keeps `depth − c`, byte for byte), so a units switch (1/16" vs
+  2 mm clearance) changes nothing drawn or weighed. The build had read `depth − c` for Dominos too.
+- **DA-R10 (§6 C12, DA-R3, final review):** where the skipped LATER joint is SHOP-MADE and it is the earlier joint's Dominos that cannot be
+  shortened, the reason is `looseMeetsDomino(other, part)` (`would meet the <other> joint's Dominos inside <part>`), not `dominoWouldMeet`
+  (whose "its Dominos … pick a shorter size" is wrong for a joint with none). A Domino later joint keeps `dominoWouldMeet`. Copy to fu 915.
+- **DA-R11 (§3, final review; CLAUDE.md's `→ units` edge rule):** `dominos.ts` prints nothing, so it does not import `units`: `dominoDims`
+  divides by a literal 25.4 (`holes.ts`' `mm` precedent, the same number as `parseLength`'s `n / MM_PER_INCH`). `DOMINO_SIZES` is derived
+  from the table's keys (table order), so a size added to the type and the table cannot miss the loader's gate. The Materials dialog notes a
+  marked type `Counted from the Domino joints` (`DOMINO_TYPE_NOTE`, as the biscuit note; copy to fu 915).

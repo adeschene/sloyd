@@ -35,6 +35,7 @@
 | miter keys | `miterKeys.ts` (`keyPrism`), `miterKeyFaults.ts`; joint, planner, halves `keyedMiters.ts`; text `keyText.ts`; `panels/KeyMiters.tsx` (inv 69) |
 | biscuits | sizes `biscuitModel.ts`; joint `splines.ts` `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitMiters.tsx` (invs 55, 68; lens, allowance, rows, text, keys: `docs/module-map.md`) |
 | butt biscuits | `biscuitSlots.ts`, decider `biscuitSlotFaults.ts`; joint `biscuitJoints`; planner, again, remove `biscuits.ts`; `panels/BiscuitJoints.tsx` (inv 70; helpers: `docs/module-map.md`) |
+| Dominos (bought loose tenons) | the table `dominos.ts`; THE decision `looseTenons.ts` `dominoOf`; count `hardware.ts` `dominoPairs`; text `looseTenonText.ts` (invs 55, 71) |
 | loose tenons | joint, gate, derived tenon, fills, partners `looseTenons.ts`; planner `looseTenonPlan.ts`; text `looseTenonText.ts`; `panels/LooseTenons.tsx`; the clearance `mortises.ts` `mortiseClearance` (inv 71) |
 | round tenons, the joint | `roundTenons.ts`, `tenonJoints.ts`, `tenonText.ts`; tolerances `checkTolerances.ts` (inv 58) |
 | bodies and edges | `bodies.ts`, `seams.ts`, `outline.ts` (inv 16, 48) |
@@ -663,9 +664,10 @@ src/
 │   │                     jointFills; empty without a scan when every part is one material; the cut list passes its joints), looseLockedMortises (part →
 │   │                     the mortise ids paired on it OR on any part sharing its storage, Shape users or Definition placements → the partner's display
 │   │                     name, the part's own first; ONE scan; the store gate's and RectTenons' ONE reader), claimedMortises / looseOldMortises (fu 901: a joint's old loose mortises by CONTACT; C6 a stored rect tenon on the end), hasBlindMortise (the gate's per-part test,
-│   │                     Viewport's memo), looseTenonHalves (fu 909: each joined mortise's engaged wood, mouth to depth − c, ONE exact convex piece,
+│   │                     Viewport's memo), looseTenonHalves (fu 909: each joined mortise's engaged wood, mouth to depth − c (a Domino pair's l / 2, DA-R9), ONE exact convex piece,
 │   │                     part A's material on both; keyHalves' shape), someLoosePair (the recogniser's exact geometric pre-check before any claim or
 │   │                     fault); looseTenons.joints / .measure / .halves tests, viewport/looseHalvesPerf.test.ts
+│   ├── dominos.ts        THE Domino catalogue (fu 899, schema 45, inv 71; NO → units edge: it prints nothing, and divides by a literal 25.4 as `holes.ts`' `mm` does): DOMINOS (the six DF 500 sizes in mm, thickness × width × length, private), DOMINO_SIZES (the loader's gate, DERIVED from DOMINOS' keys in table order, so a new size cannot miss it), dominoDims (inches); `looseTenons.ts` dominoOf is THE decision which pairs are Dominos; dominos.test, dominoLoad.test
 │   ├── looseAgain.ts     Loose tenon the joints again + Remove loose tenons (fu 901, inv 71; its own module so looseTenons.ts stays a leaf), numbers
 │   │                     only: looseAgainPlan (biscuits' fixed point over looseTenonPlan's only/thicknessFor; refusals before planning:
 │   │                     nothing, one mortise in two joints, shared storage), removeLoosePlan / applyRemoveLoose (recognised pairs touching the
@@ -1666,7 +1668,8 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   `roundTenons.ts`, `rectTenons.ts`, `mortises.ts`, `looseTenons.ts`, `looseTenonPlan.ts`, `miterSlots.ts`, `miterSlotFaults.ts`, `biscuitSlots.ts`, `biscuitSlotFaults.ts` and `splines.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
   `quantity.ts`'), and `jointClear.ts` and `jointOverlap.ts` (`jointClear.ts`' `CLEAR_WORDS` and `jointOverlap.ts`' notes name a
-  feature and an end, never a length).
+  feature and an end, never a length), and `dominos.ts` (the Domino catalogue prints nothing; it divides by a literal 25.4, `holes.ts`' `mm` precedent; the
+  names it reads, `Domino 5 × 30`, are `looseTenonText.ts`').
 - **A TYPE-only import of `Units` is not an edge:** `types.ts`, `geometry.ts`' `snapStep`, `roundTenons.ts`' `tenonStep`,
   `stretchers.ts`, `aprons.ts`, `boxJoints.ts`, `cornerPlan.ts`, `dovetails.ts`, `stretchPart.ts`; nor is `gridDensity.ts`' `isMetric` (the
   ground grid's ladder is a display choice of the project's units, not a string).

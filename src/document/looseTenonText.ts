@@ -1,5 +1,5 @@
 import type { LooseTenon } from './looseTenons';
-import type { Mortise } from './types';
+import type { DominoSize, Mortise } from './types';
 import { ceilToTick, floorToTick, formatLength, type Units } from '../units/length';
 
 /**
@@ -58,6 +58,29 @@ export const looseAlreadyJoined = 'already loose-tenoned (remove the mortises th
 /** Two joints' mortises in one part that would meet and that the corner rule cannot clear (spec §7.2 Corners): `other` is the
  *  EARLIER joint, `A – B`. */
 export const looseWouldMeet = (other: string) => `would meet the ${other} joint's mortise`;
+/*
+ * ---- Dominos (fu 899, Dominos spec §6, C8, C11, C12): a size prints in mm, `5 × 30` (thickness × length, as on the box),
+ *      in either units. ----
+ */
+
+const dominoMm = (size: DominoSize) => size.replace('x', ' × ');
+/** One Domino: `Domino 5 × 30` (every Domino sentence is built here; the panel's Tenon select reads it for its options). */
+export const dominoName = (size: DominoSize) => `Domino ${dominoMm(size)}`;
+/** The hardware type Loose tenon the joints makes for a size (inv 55's rule for biscuits): `Dominos 5 × 30`. */
+export const dominoTypeName = (size: DominoSize) => `Dominos ${dominoMm(size)}`;
+/** A part too thin along its mortise's axis for the Domino's half-length, its clearance and a wall (C11): `Leg is too thin for a
+ *  Domino 8 × 50 (needs 1-1/8")`. */
+export const dominoTooThin = (name: string, size: DominoSize, need: number, units: Units) =>
+  `${name} is too thin for a ${dominoName(size)} (needs ${formatLength(ceilToTick(need, units), units)})`;
+/** Two joints' Dominos meeting square inside one part, which the corner rule may not shorten (C12): `other` is the EARLIER joint,
+ *  `A – B`; `part` the part they meet in. */
+export const dominoWouldMeet = (other: string, part: string) =>
+  `its Dominos would meet the ${other} joint's inside ${part} — pick a shorter size`;
+/** A SHOP-MADE joint whose mortises would meet the EARLIER joint's Dominos inside one part (C12, DA-R3: the later joint is skipped,
+ *  never the Domino shortened); it has no Dominos of its own, so `dominoWouldMeet`'s "its Dominos … pick a shorter size" would be
+ *  wrong. `other` is the earlier joint, `A – B`. Copy draft, copy review owed (fu 915). */
+export const looseMeetsDomino = (other: string, part: string) => `would meet the ${other} joint's Dominos inside ${part}`;
+
 /** A rectangular cut or an edging no stop clears. */
 export const looseInTheWay = (name: string) => `a cut or edging on ${name} is in the way`;
 
@@ -122,6 +145,8 @@ export function looseTenonedNote(joints: number, skipped: readonly { a: string; 
 
 export const LOOSE_HEADING = 'Loose tenons';
 export const LOOSE_BUTTON = 'Loose tenon the joints';
+export const LOOSE_FIELD_TENON = 'Tenon';
+export const LOOSE_SHOP_MADE = 'Shop-made';
 export const LOOSE_FIELD_THICKNESS = 'Thickness';
 export const LOOSE_FIELD_WIDTH = 'Width';
 export const LOOSE_FIELD_DEPTH = 'Depth';
@@ -178,3 +203,33 @@ export function looseAgainNote(joints: number, skipped: readonly { a: string; b:
 }
 export const looseRemovedNote = (mortises: number, joints: number) =>
   `Removed ${mortises} loose-tenon ${mortises === 1 ? 'mortise' : 'mortises'} from ${joints} ${joints === 1 ? 'joint' : 'joints'}.`;
+
+/*
+ * ---- The readers' Domino words (fu 899, Dominos spec §7): the Hardware list, the Plans key, Properties. ----
+ */
+
+/** The Hardware list's derived holder for a marked Domino type's count (inv 55, as `BISCUIT_JOINTS_HOLDER`). */
+export const DOMINO_JOINTS_HOLDER = 'Domino joints';
+
+/** The Materials dialog's note under a marked Domino type (Dominos spec §7, as `BISCUIT_TYPE_NOTE`): its count is read from the
+ *  joints, never typed. Copy draft, copy review owed (fu 915). */
+export const DOMINO_TYPE_NOTE = 'Counted from the Domino joints';
+
+/** The Plans key's line for ONE part's side of a Domino joint (spec §7), `looseTenonKeyText`'s grammar with the size named in place
+ *  of the section: `Domino 5 × 30, <n> mortise(s), <depth> deep`. The size and `depth` (THIS part's) from the first member: the
+ *  joint's kind is decided by `dominoOf` (`slotJointKeys.ts`), which confirmed every member carries the size. */
+export function dominoKeyText(mortises: readonly Mortise[], units: Units): string {
+  const m = mortises[0]!;
+  const n = mortises.length;
+  return `${dominoName(m.domino!)}, ${n} ${n === 1 ? 'mortise' : 'mortises'}, ${formatLength(m.depth ?? 0, units)} deep`;
+}
+
+/** A paired Domino mortise's row in Properties (read-only; Remove only), `looseMortiseRow`'s shape: `for a Domino 5 × 30 into Left
+ *  stile`; paired only through a linked copy sharing its storage (`via`): `for Bottom rail's Domino 5 × 30 into Left stile (a linked
+ *  copy)`. */
+export const dominoMortiseRow = (size: DominoSize, partner: string, via?: string) =>
+  (via === undefined ? `for a ${dominoName(size)} into ${partner}` : `for ${via}'s ${dominoName(size)} into ${partner} (a linked copy)`);
+/** An unpaired Domino mortise's row (read-only, C5): `Cut for a Domino 5 × 30`. */
+export const dominoUnpairedRow = (size: DominoSize) => `Cut for a ${dominoName(size)}`;
+/** The store's refusal of an edit to a Domino mortise that is not paired (a paired one says `LOOSE_MORTISE_LOCKED`; C5). */
+export const DOMINO_MORTISE_LOCKED = 'This mortise is cut for a Domino. To change it, remove it and loose-tenon the joint again.';

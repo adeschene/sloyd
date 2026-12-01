@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
+import { useStore } from '../store/store';
+import { visibleBoards } from '../store/visibility';
 import { placementsOf, worldParts } from './tree';
 import { hardwareTotals, hardwareUsedBy, hardwareUseText, holderEach, holderHardware, holderPlacements, linkedCount, linkLineText, takesText } from './hardware';
 import { holeFaults } from './holeFaults';
@@ -211,8 +213,14 @@ describe('links count per hole (hardware-from-holes spec §4.1)', () => {
     expect(hardwareUsedBy(docWith({ boards: [side(8, [link(1)])] }), 'h3')).toBe(1);
   });
   it('a hidden part\'s links count (inv 43)', () => {
-    const doc = docWith({ boards: [side(8, [link(1)])], views: [{ id: 'v', name: 'V', hidden: ['side'] }] } as Partial<SloydDocument>);
-    expect(byId(doc, 'h3')!.total).toBe(8);
+    // Hidden-ness is store view state, never in the document: hide through the ONE writer, then read the store's document.
+    useStore.setState({ hiddenIds: [] });
+    useStore.getState().replaceDocument(docWith({ boards: [side(8, [link(1)])] }));
+    useStore.getState().setHidden('side', true);
+    const st = useStore.getState();
+    expect(st.hiddenIds).toEqual(['side']);
+    expect(visibleBoards(worldParts(st.doc), st.hiddenIds)).toEqual([]);
+    expect(byId(st.doc, 'h3')!.total).toBe(8);
   });
   it('a faulted row still counts its stored count', () => {
     const bad = row(4, { station: 99 });

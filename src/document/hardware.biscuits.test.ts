@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createDocument, migrateDocument } from './document';
+import { useStore } from '../store/store';
+import { visibleBoards } from '../store/visibility';
 import type { Board, Definition, HardwareType, SloydDocument } from './types';
 import { biscuitFrame } from './biscuitFixtures';
 import { hardwareTotals, hardwareUsedBy, hardwareUseText } from './hardware';
@@ -50,10 +52,15 @@ describe('biscuits counted from the joints (spec §7; inv 55)', () => {
     expect(p.hardware!.cost).toBe(12);
   });
 
-  it('hidden parts count: hiding a rail leaves the total unchanged', () => {
-    const doc = docOf(biscuitFrame('10'));
-    const hidden = { ...doc, views: [{ id: 'v', name: 'v', hidden: ['T'] }] } as unknown as SloydDocument;
-    expect(hardwareTotals(hidden)[0]!.total).toBe(4);
+  it('hidden parts count (inv 43): a rail hidden through the store leaves the total unchanged', () => {
+    // Hidden-ness is store view state (inv 43), never in the document: hide through the ONE writer, then read the store's document.
+    useStore.setState({ hiddenIds: [] });
+    useStore.getState().replaceDocument(docOf(biscuitFrame('10')));
+    useStore.getState().setHidden('T', true);
+    const s = useStore.getState();
+    expect(s.hiddenIds).toEqual(['T']);
+    expect(visibleBoards(tree.worldParts(s.doc), s.hiddenIds).map((b) => b.id)).not.toContain('T');   // really hidden from the viewport
+    expect(hardwareTotals(s.doc)[0]!.total).toBe(4);
   });
 
   it('the count is per PAIR, not per slot: a joint with two pairs of #10 counts two, the slots eight', () => {
