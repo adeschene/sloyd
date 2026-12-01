@@ -5,10 +5,12 @@ import { buttJoints } from '../document/biscuits';
 import { LOOSE_COUNT_MAX, type LooseFields } from '../document/looseTenonPlan';
 import { looseJointsInSelection } from '../document/looseAgain';
 import {
-  LOOSE_AGAIN_BUTTON, LOOSE_REMOVE_BUTTON, LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_THICKNESS, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
+  LOOSE_AGAIN_BUTTON, LOOSE_REMOVE_BUTTON, LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_TENON, LOOSE_FIELD_THICKNESS, LOOSE_SHOP_MADE, dominoName, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
   looseJointsCount,
 } from '../document/looseTenonText';
 import { formatLength, parseLength } from '../units/length';
+import { DOMINO_SIZES } from '../document/dominos';
+import type { DominoSize } from '../document/types';
 import { AutoField } from './SplineMiters';
 
 /**
@@ -26,7 +28,6 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   // Again and Remove (fu 901) show only while the selection holds loose-tenoned joints (Remove's own walk, no list written).
   const loose = useMemo(() => (ids.length < 1 ? 0 : looseJointsInSelection(doc, ids)), [doc, ids]);
   const joints = useMemo(() => (ids.length < 2 ? [] : buttJoints(flatDocument(doc), ids)), [doc, ids]);
-  // `domino` stays shop-made until Task 5's Tenon select (Dominos spec §7).
   const [f, setF] = useState<LooseFields>({ thickness: null, width: null, depth: null, count: null, domino: null });
   const [bad, setBad] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +39,8 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   if (hidden && bad.some(Boolean)) setBad([false, false, false, false]);
   // Hidden, a pending refusal or note still shows (BiscuitJoints' rule), so a success never vanishes with the section.
   if (hidden) return error || note ? <>{error && <p className="field-error" role="alert">{error}</p>}{note && <p className="link-note">{note}</p>}</> : null;
+  // With a Domino the three length fields are hidden (unmounted; their committed values stay in `f`), so their parse errors no longer block.
+  const blocked = f.domino !== null ? bad[3] : bad.some(Boolean);
   const refusal = typeof joints === 'string' ? joints : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= LOOSE_COUNT_MAX ? Number(t) : null);
@@ -53,15 +56,26 @@ export function LooseTenons({ ids }: { ids: string[] }) {
       <h3>{LOOSE_HEADING}</h3>
       {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{looseJointsCount((joints as unknown[]).length)}</p>}
       <div className="field-grid field-grid-2">
-        <AutoField label={LOOSE_FIELD_THICKNESS} value={f.thickness} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('thickness')} onErrorChange={flag(0)} />
-        <AutoField label={LOOSE_FIELD_WIDTH} value={f.width} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('width')} onErrorChange={flag(1)} />
-        <AutoField label={LOOSE_FIELD_DEPTH} value={f.depth} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('depth')} onErrorChange={flag(2)} />
+        <label>
+          {LOOSE_FIELD_TENON}
+          <select value={f.domino ?? ''} onChange={(e) => { setF((p) => ({ ...p, domino: (e.target.value || null) as DominoSize | null })); clear(); }}>
+            <option value="">{LOOSE_SHOP_MADE}</option>
+            {DOMINO_SIZES.map((d) => <option key={d} value={d}>{dominoName(d)}</option>)}
+          </select>
+        </label>
+        {f.domino === null && (
+          <>
+          <AutoField label={LOOSE_FIELD_THICKNESS} value={f.thickness} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('thickness')} onErrorChange={flag(0)} />
+          <AutoField label={LOOSE_FIELD_WIDTH} value={f.width} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('width')} onErrorChange={flag(1)} />
+          <AutoField label={LOOSE_FIELD_DEPTH} value={f.depth} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('depth')} onErrorChange={flag(2)} />
+          </>
+        )}
         <AutoField label={LOOSE_FIELD_COUNT} value={f.count} show={String} parse={parseCount} error={LOOSE_COUNT} onCommit={set('count')} onErrorChange={flag(3)} />
       </div>
-      <button className="add-cut" disabled={refusal !== null || bad.some(Boolean)} onClick={run}>{LOOSE_BUTTON}</button>
+      <button className="add-cut" disabled={refusal !== null || blocked} onClick={run}>{LOOSE_BUTTON}</button>
       {loose > 0 && (
         <>
-          <button className="add-cut" disabled={bad.some(Boolean)} onClick={() => show_(looseTenonAgain(ids, f))}>{LOOSE_AGAIN_BUTTON}</button>
+          <button className="add-cut" disabled={blocked} onClick={() => show_(looseTenonAgain(ids, f))}>{LOOSE_AGAIN_BUTTON}</button>
           <button className="add-cut" onClick={() => show_(removeLooseTenons(ids))}>{LOOSE_REMOVE_BUTTON}</button>
         </>
       )}

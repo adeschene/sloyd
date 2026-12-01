@@ -106,4 +106,23 @@ describe('the Loose tenons section', () => {
     expect(screen.getByText('Loose-tenoned 4 joints.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Loose tenons' })).toBeNull();
   });
+
+  it('the Tenon select lists Shop-made then the six Dominos; a size hides Thickness, Width and Depth, keeps Count, and passes the size', async () => {
+    const spy = vi.fn(() => null);
+    useStore.setState({ looseTenonButts: spy });
+    open(plainDoorFrame(), ALL);
+    const user = userEvent.setup();
+    const sel = screen.getByLabelText('Tenon') as HTMLSelectElement;
+    expect([...sel.options].map((o) => o.text)).toEqual(['Shop-made', 'Domino 4 × 20', 'Domino 5 × 30', 'Domino 6 × 40', 'Domino 8 × 40', 'Domino 8 × 50', 'Domino 10 × 50']);
+    await user.type(screen.getAllByLabelText('Width').at(-1)!, '2{Enter}');
+    const n = (l: string) => screen.queryAllByLabelText(l).length;
+    const [t0, w0, d0, c0] = ['Thickness', 'Width', 'Depth', 'Count'].map(n) as [number, number, number, number];
+    await user.selectOptions(sel, 'Domino 5 × 30');
+    expect([n('Thickness'), n('Width'), n('Depth'), n('Count')]).toEqual([t0 - 1, w0 - 1, d0 - 1, c0]);
+    expect(screen.getAllByLabelText('Count').length).toBeGreaterThan(0);
+    await user.click(button());
+    expect(spy).toHaveBeenCalledWith(ALL, expect.objectContaining({ domino: '5x30', width: 2 }));
+    await user.selectOptions(sel, 'Shop-made');
+    expect((screen.getAllByLabelText('Width').at(-1) as HTMLInputElement).value).toBe('2"');
+  });
 });

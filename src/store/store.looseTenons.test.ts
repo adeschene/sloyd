@@ -216,4 +216,16 @@ describe('updateMortise on a Domino mortise', () => {
     s().removeMortise('stile-l', railIsA ? joint.pairs[0]!.mb : joint.pairs[0]!.ma);
     expect(nudge('rail-b', railIsA ? joint.pairs[0]!.ma : joint.pairs[0]!.mb)).toBeNull();
   });
+
+  it('a Domino size writes the mortises AND the hardware type in ONE entry; one undo removes both', () => {
+    const before = s().doc;
+    const r = s().looseTenonButts(ALL, { ...AUTO, domino: '5x30' });
+    expect(r).toMatchObject({ joints: 4, skipped: 0 });
+    expect(s().past.length).toBe(1);
+    expect(s().doc.hardwareTypes.length).toBe(before.hardwareTypes.length + 1);
+    expect((s().doc.boards as Board[]).every((b) => (b.mortises?.length ?? 0) > 0)).toBe(true);
+    s().undo();
+    expect(s().doc.hardwareTypes).toEqual(before.hardwareTypes);
+    expect((s().doc.boards as Board[]).some((b) => (b.mortises?.length ?? 0) > 0)).toBe(false);
+  });
 });

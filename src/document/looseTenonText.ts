@@ -64,9 +64,8 @@ export const looseWouldMeet = (other: string) => `would meet the ${other} joint'
  */
 
 const dominoMm = (size: DominoSize) => size.replace('x', ' × ');
-/** One Domino: `Domino 5 × 30` (module-private: every Domino sentence is built here, so no other module reads it and the exports
- *  guard keeps it unexported). */
-const dominoName = (size: DominoSize) => `Domino ${dominoMm(size)}`;
+/** One Domino: `Domino 5 × 30` (every Domino sentence is built here; the panel's Tenon select reads it for its options). */
+export const dominoName = (size: DominoSize) => `Domino ${dominoMm(size)}`;
 /** The hardware type Loose tenon the joints makes for a size (inv 55's rule for biscuits): `Dominos 5 × 30`. */
 export const dominoTypeName = (size: DominoSize) => `Dominos ${dominoMm(size)}`;
 /** A part too thin along its mortise's axis for the Domino's half-length, its clearance and a wall (C11): `Leg is too thin for a
@@ -142,6 +141,8 @@ export function looseTenonedNote(joints: number, skipped: readonly { a: string; 
 
 export const LOOSE_HEADING = 'Loose tenons';
 export const LOOSE_BUTTON = 'Loose tenon the joints';
+export const LOOSE_FIELD_TENON = 'Tenon';
+export const LOOSE_SHOP_MADE = 'Shop-made';
 export const LOOSE_FIELD_THICKNESS = 'Thickness';
 export const LOOSE_FIELD_WIDTH = 'Width';
 export const LOOSE_FIELD_DEPTH = 'Depth';
