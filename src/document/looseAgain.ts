@@ -42,8 +42,8 @@ const withoutMortises = (doc: SloydDocument, drop: ReadonlyMap<string, ReadonlyS
  * the shared-storage refusal over every loose-tenoned joint's parts (C9); then the FIXED POINT (C3, `buttAgainPlan`'s): plan on the
  * trial without the old mortises of joint set J, restricted to J, Thickness Auto KEPT (the old `min(long, short)`, the largest when
  * mixed, C1); a skipped set K leaves J and keeps its old mortises; repeat until nothing more is skipped. Each kept joint is named, its
- * reason carrying `LOOSE_AGAIN_KEPT`, in the finder's order. Width, Count and Depth Auto re-derive (C2). A DOMINO joint (every old
- * mortise of the joint marked with one size, Dominos spec §6, C9) re-plans AT THAT SIZE, whatever the panel's pick; any other joint
+ * reason carrying `LOOSE_AGAIN_KEPT`, in the finder's order. Width, Count and Depth Auto re-derive (C2). A DOMINO joint (old
+ * mortises on BOTH sides, every one marked with one size, Dominos spec §6, C9) re-plans AT THAT SIZE, whatever the panel's pick; any other joint
  * re-plans as the panel says (`dominoFor`'s `undefined`).
  */
 export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields): LoosePlan | string {
@@ -56,8 +56,9 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     const sides = looseOldMortises(j, claimed);
     const ms = sides.flat();
     if (ms.length === 0) return;
+    // Spec §6: BOTH old halves present and every old mortise marked with one size (a lone half, or any unmarked one: the panel's).
     const marks = new Set(ms.map((m) => m.domino));
-    const domino = marks.size === 1 ? ms[0]!.domino : undefined;
+    const domino = sides.every((x) => x.length > 0) && marks.size === 1 ? ms[0]!.domino : undefined;
     jobs.push({ k, key: jointKey([j.a, j.b]), old: j.sides.map((s, w) => ({ id: s.b.id, mortises: sides[w]! })), thickness: Math.max(...ms.map((m) => Math.min(m.long, m.short))), domino });
   });
   if (jobs.length === 0) return LOOSE_AGAIN_NOTHING;

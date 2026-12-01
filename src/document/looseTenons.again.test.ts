@@ -6,7 +6,7 @@ import { looseAgainPlan } from './looseAgain';
 import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
 import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
 import { buttJoints, type ButtJoint } from './biscuits';
-import { mortisesOf } from './mortises';
+import { mortiseClearance, mortisesOf } from './mortises';
 import { rectTenonsOf } from './rectTenons';
 import { worldParts } from './tree';
 import { useStore } from '../store/store';
@@ -164,5 +164,33 @@ describe('Loose tenon again keeps a Domino joint\'s size (fu 899, Dominos spec Â
     expect(marks(after, 'FR')).toEqual(['6x40']);
     expect(marks(after, 'AF', 'max')).toEqual(['6x40']);
     expect(after.hardwareTypes.map((t) => t.domino)).toEqual(['5x30', '6x40']);
+    // Sections: the Domino joint keeps the 5x30's (never `thicknessFor`'s), the shop-made one takes the 6x40's.
+    const C = mortiseClearance(after.units);
+    const of = (id: string, from?: 'min' | 'max') => mortisesOf(after.boards.find((b) => b.id === id) as Board).filter((m) => from === undefined || m.from === from);
+    for (const m of [...of('FL'), ...of('AF', 'min')]) {
+      expect(m.short).toBe(5 / 25.4);
+      expect(m.long).toBe(19 / 25.4);
+      expect(m.depth).toBe(15 / 25.4 + C);
+    }
+    for (const m of [...of('FR'), ...of('AF', 'max')]) {
+      expect(m.short).toBe(6 / 25.4);
+      expect(m.long).toBe(20 / 25.4);
+    }
+  });
+
+  it('a LONE marked half (the leg\'s 5x30 half removed) is not a Domino joint: Again with the panel at 6x40 plans 6x40', () => {
+    const doc0 = mixed();
+    const doc: SloydDocument = { ...doc0, boards: doc0.boards.map((b) => (b.id === 'FL' ? (() => { const { mortises: _m, ...rest } = b as Board; return rest as Board; })() : b)) };
+    expect(marks(doc, 'FL')).toEqual([]);
+    expect(marks(doc, 'AF', 'min')).toEqual(['5x30']);
+    const p = looseAgainPlan(doc, ['FL', 'FR', 'AF'], { ...AUTO, domino: '6x40' });
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.skipped).toEqual([]);
+    expect(p.joints).toBe(2);
+    const after = applyLooseTenons(doc, p);
+    expect(marks(after, 'FL')).toEqual(['6x40']);
+    expect(marks(after, 'AF', 'min')).toEqual(['6x40']);
+    expect(marks(after, 'FR')).toEqual(['6x40']);
+    expect(marks(after, 'AF', 'max')).toEqual(['6x40']);
   });
 });
