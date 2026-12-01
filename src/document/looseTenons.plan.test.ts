@@ -156,14 +156,16 @@ describe('per-joint skips, each named', () => {
     sound(doc, p);
   });
 
-  it('would meet (not square, though shortening would clear it): shelves into both faces of a 2" post — the brief\'s rule skips the later', () => {
-    // h = 1" each side; 2 × (1 + 1/16) > 2", so they meet. Antiparallel, not square: the corner rule does not shorten them.
+  it('head-on (fu 907): shelves into both faces of a 2" post — both shortened evenly to 7/8"', () => {
+    // h0 = 1" each side; 2 × (1 + 1/16) > 2", so they meet head-on. The even split: (2 − 2/16 − 1/32) / 2 = 0.922 → 7/8, stored 15/16"
+    // each, 1/8" of post between them. (Before fu 907 the later joint was skipped.)
     const post = createBoard({ id: 'M', name: 'Post', length: 30, width: 11.25, thickness: 2, posture: 'upright', rotation: 90, position: [18, 0, 0] });
     const shelf = (id: string, name: string, x: number) => createBoard({ id, name, length: 12, width: 11.25, thickness: T, position: [x, 15, 0] });
     const doc = docOf([post, shelf('A', 'Left shelf', 6), shelf('B', 'Right shelf', 20)]);
     const p = plan(doc);
-    expect(skips(p)).toEqual([`Right shelf – Post: ${looseWouldMeet('Left shelf – Post')}`]);
-    expect(fresh(doc, p, 'M').map((m) => m.depth)).toEqual([17 / 16, 17 / 16]);
+    expect(skips(p)).toEqual([]);
+    expect(p.joints).toBe(2);
+    expect(new Set(fresh(doc, p, 'M').map((m) => m.depth))).toEqual(new Set([15 / 16]));
     sound(doc, p);
   });
 

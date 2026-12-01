@@ -187,8 +187,9 @@ function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument
  * 6. tenon i's start `usable·(2i+1)/(2N) − W/2` from the usable run's start, rounded by `symmetricRound` in A's STORED frame
  *    (the butt planner's `flip` rule), B's mortise from the same world distance; centred EXACTLY across.
  * Then over every live joint together: 7. the corner rule (two planned mortises in one part that meet only each other and are
- * square: each shortened on that part to clear the other's ORIGINAL prism by `TOUCH`; still meeting, under 3/8", or not square
- * SKIPS the later joint, `looseWouldMeet`); 8. every planned mortise confirmed by `mortiseFaults` with every live new mortise on
+ * square: each shortened on that part to clear the other's ORIGINAL prism by `TOUCH`; HEAD-ON (opposed axes, facing mouths, fu 907):
+ * both shortened evenly to floorGrid((D − 2c − TOUCH) / 2); still meeting, under 3/8", or neither square nor head-on SKIPS the later
+ * joint, `looseWouldMeet`); 8. every planned mortise confirmed by `mortiseFaults` with every live new mortise on
  * its part, and every existing slot, kerf and tenon on the trial part by its own decider (an ADDED fault skips that joint,
  * `looseFaultReason`), until none faults; 9. the document rules; 10. the recogniser ASSERTION. A plan that tenons nothing has no
  * parts.
@@ -397,6 +398,18 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           if (!meets(withNew(b, [p, q]), p) || meets(withNew(b, [p]), p) || meets(withNew(b, [q]), q)) continue;
           const [later, earlier] = p.joint > q.joint ? [p.joint, q.joint] : [q.joint, p.joint];
           const [fp, fq] = [mortiseFrame(b, mortiseOf(doc, p, c)), mortiseFrame(b, mortiseOf(doc, q, c))];
+          // HEAD-ON (fu 907, spec `2026-12-01-sloyd-head-on-mortises-design.md`): axes exactly opposed and the mouths facing, `D`
+          // apart. Both are in this part along one axis, so their `h0` are equal: each is shortened EVENLY, floorGrid((D − 2c −
+          // TOUCH) / 2), into the same `short` map and `pairs` (the checks below judge them as any corner's). A Domino is never
+          // shortened (C12): the later joint is skipped as the square rule's Domino branch says.
+          const D = dot([fq.centre[0] - fp.centre[0], fq.centre[1] - fp.centre[1], fq.centre[2] - fp.centre[2]], fp.axis);
+          if (dot(fp.axis, fq.axis) <= -1 + 1e-9 && D > 0) {
+            if (p.domino !== undefined || q.domino !== undefined) return { later, earlier, part: b.name, shopMade: (p.joint === later ? p : q).domino === undefined };
+            const h = floorGrid((D - 2 * c - TOUCH) / 2);
+            for (const x of [p, q]) short.set(x, Math.min(short.get(x) ?? Infinity, h));
+            pairs.push([p, q]);
+            continue;
+          }
           if (Math.abs(dot(fp.axis, fq.axis)) >= 1e-9) return { later, earlier };
           // Each shortened to clear the OTHER's original prism by TOUCH: `near` the least distance along its own axis from its
           // mouth to the other's corners.
