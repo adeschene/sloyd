@@ -41,7 +41,7 @@ describe('Loose tenons: Again and Remove', () => {
     await user.clear(count);
     await user.type(count, '2{Enter}');
     await user.click(btn(LOOSE_AGAIN_BUTTON)!);
-    expect(fn).toHaveBeenCalledWith(ALL, { thickness: null, width: null, depth: null, count: 2, domino: null });
+    expect(fn).toHaveBeenCalledWith(ALL, { thickness: null, width: null, depth: null, count: 2, domino: null, material: null });
     expect(screen.getByText('Again done.')).toBeTruthy();
   });
 

@@ -29,7 +29,7 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   // Again and Remove (fu 901) show only while the selection holds loose-tenoned joints (Remove's own walk, no list written).
   const loose = useMemo(() => (ids.length < 1 ? 0 : looseJointsInSelection(doc, ids)), [doc, ids]);
   const joints = useMemo(() => (ids.length < 2 ? [] : buttJoints(flatDocument(doc), ids)), [doc, ids]);
-  const [f, setF] = useState<LooseFields>({ thickness: null, width: null, depth: null, count: null, domino: null });
+  const [f, setF] = useState<LooseFields>({ thickness: null, width: null, depth: null, count: null, domino: null, material: null });
   const [bad, setBad] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);

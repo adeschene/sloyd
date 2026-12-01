@@ -22,7 +22,7 @@ import { mm } from './holes';
  * (`looseTenons.measure.test.ts`, the report's "Measured" table), never the planner's own output read back here.
  */
 
-const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null };
+const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null };
 const T = 0.75;
 const g16 = (n: number) => n / 16;
 const docOf = (boards: Board[], over: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('Plan'), boards, ...over });

@@ -43,8 +43,9 @@ import {
 
 /** The action's fields (spec §7.2): `null` is Auto. `depth` is the half-depth `h` on both sides (the stored depth is `h + c`).
  *  `domino` (fu 899, Dominos spec §6): a bought size, or `null` for shop-made (byte for byte as before); with a size, Thickness,
- *  Width and Depth are ignored and Count is honoured. */
-export interface LooseFields { thickness: number | null; width: number | null; depth: number | null; count: number | null; domino: DominoSize | null }
+ *  Width and Depth are ignored and Count is honoured. `material` (fu 900, loose tenon material spec §5): a picked tenon material id,
+ *  written on BOTH halves of every planned pair, or `null` for `Same as the part` (no key: byte for byte as before). */
+export interface LooseFields { thickness: number | null; width: number | null; depth: number | null; count: number | null; domino: DominoSize | null; material: string | null }
 
 /** The plan: every mortised WORLD part with its full new world board; the joints loose-tenoned; each skipped joint with its reason
  *  (display names), and parallel to it each skipped joint's two world ids. */
@@ -104,12 +105,12 @@ function worldMortise0(doc: SloydDocument, s: FaceSide, centre: { x: number; y: 
 const storedMortiseForm = (doc: SloydDocument, b: Board, ms: Mortise[]): Mortise[] =>
   (sideAt(doc, b.id) ? ms.map((m) => mirrorMortise(m, mirrorDim(b))) : ms);
 
-/** Two stored-form mortise lists equal to 1e-9 (planned values, inv 61's rule): the same flags and Domino mark, numbers within 1e-9. */
+/** Two stored-form mortise lists equal to 1e-9 (planned values, inv 61's rule): the same flags, Domino mark and tenon material (fu 900, C9), numbers within 1e-9. */
 function agreeMortises(x: readonly Mortise[], y: readonly Mortise[]): boolean {
   const NUM = ['station', 'inset', 'long', 'short', 'depth'] as const;
   return x.length === y.length && x.every((m, i) => {
     const n = y[i]!;
-    if (m.face !== n.face || m.from !== n.from || m.along !== n.along || m.alongFrom !== n.alongFrom || m.acrossFrom !== n.acrossFrom || m.domino !== n.domino) return false;
+    if (m.face !== n.face || m.from !== n.from || m.along !== n.along || m.alongFrom !== n.alongFrom || m.acrossFrom !== n.acrossFrom || m.domino !== n.domino || m.material !== n.material) return false;
     return NUM.every((k) => Math.abs((m[k] as number) - (n[k] as number)) <= EPS);
   });
 }
@@ -122,14 +123,14 @@ const worldCentre = (b: Board, m: Mortise): V3 => {
 
 /** One planned mortise: its joint (index into `taken`), its side (0 = A, 1 = B), its pair index `k`, the face side, its centre
  *  on the face, its UNSHORTENED half-depth `h0` and its current `h` (the corner rule's), and its id (minted once); `domino` its
- *  bought size (fu 899), absent for shop-made. */
-interface Entry { joint: number; w: 0 | 1; k: number; s: FaceSide; x: number; y: number; h0: number; h: number; id: string; long: number; short: number; domino?: DominoSize }
+ *  bought size (fu 899), absent for shop-made; `material` its picked tenon material (fu 900), absent for `Same as the part`. */
+interface Entry { joint: number; w: 0 | 1; k: number; s: FaceSide; x: number; y: number; h0: number; h: number; id: string; long: number; short: number; domino?: DominoSize; material?: string }
 
-/** An entry's world mortise at its current half-depth; a Domino entry's carries its mark (last, `Mortise`'s declared order), a
- *  shop-made one has NO `domino` key. */
+/** An entry's world mortise at its current half-depth; a Domino entry's carries its mark and a picked entry its material (in
+ *  `Mortise`'s declared order, the material last); a shop-made, unpicked one has NEITHER key (never `undefined`). */
 const mortiseOf = (doc: SloydDocument, e: Entry, c: number): Mortise => {
   const m = worldMortise0(doc, e.s, { x: e.x, y: e.y }, { long: e.long, short: e.short, depth: e.h + c }, e.id);
-  return e.domino ? { ...m, domino: e.domino } : m;
+  return { ...m, ...(e.domino ? { domino: e.domino } : {}), ...(e.material !== undefined ? { material: e.material } : {}) };
 };
 
 /** The first fault `after` ADDS to an existing miter slot, key kerf, face biscuit slot, rect tenon or round tenon of `before`
@@ -189,7 +190,8 @@ function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument
  * in the same document).
  */
 export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields,
-  opts?: { only?: (j: ButtJoint) => boolean; thicknessFor?: (j: ButtJoint) => number | null; dominoFor?: (j: ButtJoint) => DominoSize | null | undefined }): LoosePlan | string {
+  opts?: { only?: (j: ButtJoint) => boolean; thicknessFor?: (j: ButtJoint) => number | null; dominoFor?: (j: ButtJoint) => DominoSize | null | undefined;
+    materialFor?: (j: ButtJoint) => string | null | undefined }): LoosePlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= LOOSE_COUNT_MAX)) return LOOSE_COUNT;
   const flat = flatDocument(doc);
   const found = buttJoints(flat, ids);
@@ -223,6 +225,9 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     const asked = opts?.dominoFor?.(j);
     const size = asked === undefined ? f.domino : asked;
     const dims = size ? dominoDims(size) : null;
+    // The joint's tenon material (fu 900): `materialFor`'s answer unless it is `undefined`, then the field's; null writes none.
+    const askedM = opts?.materialFor?.(j);
+    const material = askedM === undefined ? f.material : askedM;
     // 2. Thickness, centred exactly across (BB C4). A Domino's is the table's, exact.
     const across = A.q[1] - A.q[0];
     const T = dims ? dims.thickness : f.thickness ?? opts?.thicknessFor?.(j) ?? autoThickness(across, r);
@@ -280,7 +285,7 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       j.sides.forEach((s, w) => {
         const sx0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - W;
         const e: Entry = { joint, w: w as 0 | 1, k, s, x: sx0 + W / 2, y: (s.q[0] + s.q[1]) / 2, h0: hs[w]!, h: hs[w]!, id: nextId(), long: W, short: T };
-        entries.push(size ? { ...e, domino: size } : e);
+        entries.push({ ...e, ...(size ? { domino: size } : {}), ...(material !== null ? { material } : {}) });
       });
     });
   }

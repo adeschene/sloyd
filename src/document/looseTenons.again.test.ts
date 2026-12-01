@@ -15,7 +15,7 @@ import { useStore } from '../store/store';
  * Loose tenon again Task 1 (fu 901; spec §3): a joint's OLD loose mortises, by contact. Never a mortise a cut tenon claims, never
  * one of a joint whose part carries a stored rect tenon on its contacting end (C6), never a through or stepped one.
  */
-const AUTO = { thickness: null, width: null, depth: null, count: null, domino: null };
+const AUTO = { thickness: null, width: null, depth: null, count: null, domino: null, material: null };
 const planned = (): SloydDocument => {
   const doc = plainDoorFrame();
   const p = looseTenonPlan(doc, doc.boards.map((b) => b.id), AUTO);
