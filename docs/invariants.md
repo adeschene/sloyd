@@ -1117,7 +1117,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     shape's (the slots are SHARED, inv 45), so a custom spline material is carried and never pruned while a slot names it, and a slot
     naming an unknown id drops the key on load (judged as a part's material is). **It counts a miter key's `material` the same way**
     (keyed miters, schema 41, inv 69: a part's own kerfs, a definition's boards' and a shape's), so a key-only material is carried and
-    bought.
+    bought. **It counts a mortise's picked loose-tenon `material` the same way** (fu 900, schema 47, inv 71: a part's own mortises, a
+    definition's boards' and a shape's), so a tenon-only material is carried, bought and never pruned while a mortise names it.
     **Nominal names** (chunk 2) show only for a material whose catalog entry is `nominal` (pine; a custom solid with the
     switch), only on an EXACT section match, the section being the thickness and the extent ACROSS the grain, read off the footprint Buying uses (`grainFootprint`: the width, or the LENGTH when the grain runs across; end grain, which Buying does not price, has none; code review R12, decision D13) (in a METRIC project: both sides read the same whole mm, fu 354 — a 38 × 89 mm part is a
     2×4; Buying and sheet nesting likewise fit a metric part when it READS no more than the stock at whole mm — `fitsStock`, one
@@ -2963,10 +2964,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
 
     **Loose tenons (inv 71, fu 674):** an EQUAL-VOLUME swap (spec §5, C10). For each recognised pair, each joined mortise's ENGAGED
     wood `T × W × h` (`h` its stored depth less the clearance `c`, `mortiseClearance`; the clearance void is ignored, as a mortise is
-    above) is weighed as the tenon's material, part A's (the joint's first part in world order, C6). Side A swaps like for like and
-    adds NOTHING; side B adds a fill (`looseFills`, `splineFills`' shape, on B's own part, so the total is still exactly the sum of
-    the groups through `fillDelta`) ONLY when B's material differs from A's. So a same-material project weighs byte for byte as before,
-    and a loose-free one computes nothing (`jointFills`' third term gated on `hasLooseCandidates`). A tenon material with no density
+    above) is weighed as the tenon's material: a pick both halves store alike, else part A's (the joint's first part in world order,
+    C6; fu 900, `looseTenonOf`). A side whose own material IS the tenon's swaps like for like and adds NOTHING; any other side adds a
+    fill (`looseFills`, `splineFills`' shape, on that side's own part, so the total is still exactly the sum of the groups through
+    `fillDelta`; loose tenon material spec C4). With no pick the tenon is A's, so side A adds nothing and side B adds a fill ONLY when
+    B's material differs from A's: a pick-free, same-material project weighs byte for byte as before (the early return skips the scan
+    only when every part is one material AND no mortise stores a `material`, C11), and a loose-free one computes nothing (`jointFills`' third term gated on `hasLooseCandidates`). A tenon material with no density
     comes off at the part's density and the total names it, partial, as a key's (never a silent undercount). The cut list's
     `Loose tenons` block is never weighed itself (its weight is these fills).
 64. **`stretch.ts` `stretchPlan` is the ONE stretch decider** (parametric resize, "stretch"; spec
@@ -4149,12 +4152,14 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       AND id (ids repeat across copies). A through, stepped, faulted or claimed mortise is never a loose half.
     - **The tenon is DERIVED, never stored** (`looseTenonOf`, UNROUNDED): thickness `T = min(ma.long, ma.short)` and width
       `W = max(…)` (LT-R1, Ruling 4: either pairing stores the same rectangle), length `L = ma.depth + mb.depth − 2c`, the material
-      part A's (the joint's lower world index, C6), grain along `L`. No hardware (C3).
+      a pick both halves store alike, else part A's (the joint's lower world index, C6; the picked-material clause below), grain along
+      `L`. No hardware (C3).
     - **The checks** (invs 38, 39 (d)): a recognised pair joins its two parts in `partners` (the SEVENTH kind, both ways, only toward
       the floor, no coverage threshold) and does nothing else; overlap, contact, the footprint and `partMass` are unchanged (mortises
       are hole-like; the tenon has no body).
     - **Weight** (inv 63): an EQUAL-VOLUME swap, `jointFills`' third term (`looseFills`): side A adds nothing; side B adds its
       engaged volume `T × W × (depth − c)` (a Domino pair's `T × W × l/2`, the table's, whatever the units: Dominos DA-R9) at A's material ONLY when B's material differs. A same-material project weighs as before.
+      With a picked tenon material (fu 900) each side fills when the tenon's material differs from its own (inv 63).
     - **The cut list and Buying** (inv 18): a `Loose tenons` block after `Keys`, present only with a recognised pair; rows grouped by
       (material, BLANK length, `W`, `T`) — the blank `L` rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule, never short), `W` and
       `T` exact — so two tenons with one blank are ONE row, never two identical lines (LT-R4, Ruling 7); numbered on in the one series
@@ -4207,8 +4212,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `loose-tenon`, family `mortise` (mortise ids their own scope, inv 33), each part's mortises grouped by `face:from`, joined only when
       every world copy agrees; `partFeatures` keys a joined mortise as `Loose tenon, <n> mortise(s) <T> × <W>, <depth> deep` (THIS
       part's depth; `looseTenonKeyText`, draft), a faulted one never takes joint words, an unjoined one keeps its line byte for byte.
-      The viewport: `looseTenonHalves` (each joined mortise's prism from the mouth to `depth − c`, a Domino pair's to `l / 2` (DA-R9), ONE exact convex piece, part A's
-      material on both halves) merges into Viewport's `splineHalves` map, drawn as a key half is (inside the part's group: explode,
+      The viewport: `looseTenonHalves` (each joined mortise's prism from the mouth to `depth − c`, a Domino pair's to `l / 2` (DA-R9), ONE exact convex piece, the
+      tenon's material on both halves, `looseTenonOf`'s, fu 900) merges into Viewport's `splineHalves` map, drawn as a key half is (inside the part's group: explode,
       hide, X-ray and the section plane follow; a section shows a VOID, the through splines C12 ruling; no cap fill). A document with
       no blind, step-free mortise adds nothing. `looseTenonJoints` first runs an EXACT geometric pre-check (`someLoosePair`: no two
       blind, step-free mortises on two parts pass `isLoosePair` → `[]`, before any claim or fault), so a tenoned-apron table pays no
@@ -4254,4 +4259,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       half or a mixed joint re-plans as the panel says). **Panel:** a `Tenon` select above the fields (`Shop-made`, then `dominoName` of each size);
       a size hides Thickness, Width and Depth (their parse errors cleared, not blocking), Count stays. A Domino-free document is byte for byte
       as before (no `domino` key anywhere). Not Dominos: DF 700 sizes (fu 915), round-ended mortises (fu 898), an Auto size, weighing at beech.
+    - **A picked tenon material** (fu 900, schema 47; spec `2026-12-01-sloyd-loose-tenon-material-design.md`). `Mortise.material?` (a
+      material id in the document's catalog; an unknown id or a non-string drops the KEY on load, the mortise kept) is stored on BOTH
+      halves of every pair Loose tenon the joints plans with a pick (`LooseFields.material`; `null` = `Same as the part`, no key,
+      byte for byte as before). **`looseTenonOf` is the ONE reader (`pairMaterial`): both halves store one material → that (`picked`);
+      otherwise part A's, never one side's pick (C2). The material is NEVER a joint condition** (`looseTenonJoints` unchanged) and
+      applies to Domino pairs too (weight and drawn colour; a Domino never reaches the cut list). It joins `MORTISE_FIELDS` and
+      `mortiseValues`' optional keys (inv 40: parts whose joints were planned with different materials are separate cut-list groups,
+      C5) and `materialUses` (inv 49); copies must agree on it (`agreeMortises`, C9). **Again** keeps a joint's stored material when
+      both sides hold old mortises all storing one material and the panel says `Same as the part` (`materialFor`, beside `dominoFor`);
+      a panel pick replaces it; a kept (skipped) joint keeps its old mortises and their material. Properties names a STORED pick on a
+      paired row (`LooseLock.material`, the catalog label: `for a Maple loose tenon into …`, C10); Plans are unchanged (C6). The panel's
+      `Tenon material` select lists `Same as the part` then the catalog, under a Domino too; a pick that leaves the catalog resets.
     - Residue: follow-ups 898–911; fu 674 stays open for the Apron section's `Loose tenon` joint and raked legs.

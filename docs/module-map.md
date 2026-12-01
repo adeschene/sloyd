@@ -660,12 +660,13 @@ src/
 │   │                     when some part has a built rect tenon, C4 —; antiparallel axes, section edges parallel and sizes equal in either pairing at 1e-9,
 │   │                     mouth corners covered both ways within TOUCH, each depth > c; world order, first match, each mortise once keyed by part index AND
 │   │                     id; `[]` gated), looseTenonOf (THE derived tenon, unrounded: T = min, W = max of ma's section (LT-R1, Ruling 4), L = da + db − 2c,
-│   │                     part A's material), looseFills (weight's equal-volume swap: side B only, only when its material differs from A's; for weight.ts
-│   │                     jointFills; empty without a scan when every part is one material; the cut list passes its joints), looseLockedMortises (part →
+│   │                     the material by pairMaterial (fu 900: a pick both halves store alike, `picked`, else part A's; THE reader of Mortise.material)),
+│   │                     looseFills (weight's equal-volume swap: each side whose material differs from the tenon's; for weight.ts jointFills; empty
+│   │                     without a scan when every part is one material and no mortise stores a material; the cut list passes its joints), looseLockedMortises (part →
 │   │                     the mortise ids paired on it OR on any part sharing its storage, Shape users or Definition placements → the partner's display
-│   │                     name, the part's own first; ONE scan; the store gate's and RectTenons' ONE reader), claimedMortises / looseOldMortises (fu 901: a joint's old loose mortises by CONTACT; C6 a stored rect tenon on the end), hasBlindMortise (the gate's per-part test,
+│   │                     name, the part's own first, with the pair's Domino size and PICKED material, fu 900; ONE scan; the store gate's and RectTenons' ONE reader), claimedMortises / looseOldMortises (fu 901: a joint's old loose mortises by CONTACT; C6 a stored rect tenon on the end), hasBlindMortise (the gate's per-part test,
 │   │                     Viewport's memo), looseTenonHalves (fu 909: each joined mortise's engaged wood, mouth to depth − c (a Domino pair's l / 2, DA-R9), ONE exact convex piece,
-│   │                     part A's material on both; keyHalves' shape), someLoosePair (the recogniser's exact geometric pre-check before any claim or
+│   │                     the tenon's material on both; keyHalves' shape), someLoosePair (the recogniser's exact geometric pre-check before any claim or
 │   │                     fault); looseTenons.joints / .measure / .halves tests, viewport/looseHalvesPerf.test.ts
 │   ├── dominos.ts        THE Domino catalogue (fu 899, schema 45; DF 700 rows fu 916, schema 46; inv 71; NO → units edge: it prints nothing, and divides by a literal 25.4 as `holes.ts`' `mm` does): DOMINOS (the fourteen sizes, DF 500 then DF 700, in mm, thickness × width × length, each with its `machine`, private), dominoMachine (the Tenon select's group), DOMINO_SIZES (the loader's gate, DERIVED from DOMINOS' keys in table order, so a new size cannot miss it), dominoDims (inches); `looseTenons.ts` dominoOf is THE decision which pairs are Dominos; dominos.test, dominoLoad.test
 │   ├── looseAgain.ts     Loose tenon the joints again + Remove loose tenons (fu 901, inv 71; its own module so looseTenons.ts stays a leaf), numbers
