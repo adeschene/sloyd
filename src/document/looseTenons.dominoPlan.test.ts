@@ -8,7 +8,7 @@ import { dominoDims } from './dominos';
 import { uniqueName } from './names';
 import { flatDocument, worldParts } from './tree';
 import { plumbTable } from './looseTenonFixtures';
-import { dominoAcrossTooThin, dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseWouldMeet } from './looseTenonText';
+import { dominoAcrossTooThin, dominoTooShortFor, dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseWouldMeet } from './looseTenonText';
 import { TOUCH } from './checkTolerances';
 
 /*
@@ -314,6 +314,24 @@ describe('the DF 700 sizes (fu 916)', () => {
     // fu 919: the Domino is named, never its thickness as a fraction; the need is T + two walls, ceiled to the tick.
     expect(p.skipped[0]!.reason).toBe(dominoAcrossTooThin('14x100', 14 / 25.4 + 2 * WALL, doc.units));
     expect(dominoAcrossTooThin('14x100', 14 / 25.4 + 2 * WALL, doc.units)).toBe('the joint is too thin for a Domino 14 × 100 (needs 13/16")');
+  });
+  it('a typed Count that does not fit names the Dominos (too short for 4 Dominos 14 × 100)', () => {
+    const doc = big();
+    const p = plan(doc, { domino: '14x100', count: 4 });
+    expect(p.joints).toBe(0);
+    expect(p.skipped.map((x) => x.reason)).toEqual([dominoTooShortFor(4, '14x100')]);
+    expect(dominoTooShortFor(4, '14x100')).toBe('too short for 4 Dominos 14 × 100');
+    expect(dominoTooShortFor(1, '5x30')).toBe('too short for 1 Domino 5 × 30');
+  });
+  it('a run too short for one Domino names it: the run, and the Domino\'s need (stops plus its width)', () => {
+    // A 1" × 1-1/2" rail end: the across (1") takes 14 mm and two walls; the run (1-1/2") is short of 28 mm plus the two stops.
+    const doc = docOf(plumbTable(true, { leg: 4, apron: 1 }).filter((b) => ['FL', 'AF'].includes(b.id))
+      .map((b) => (b.id === 'AF' ? { ...b, width: 1.5, position: [b.position[0], b.position[1] + 2.5, b.position[2]] as [number, number, number] } : b)));
+    const p = plan(doc, { domino: '14x100' });
+    expect(p.joints).toBe(0);
+    expect(p.skipped).toHaveLength(1);
+    expect(p.skipped[0]!.reason).toMatch(/^the joint is 1-1\/2" long, and a Domino 14 × 100 needs \d/);
+    expect(p.skipped[0]!.reason).not.toMatch(/loose tenon/);
   });
   it('two 14x140s into one 4" leg at one height: the later joint skipped with dominoWouldMeet', () => {
     const doc = docOf(plumbTable(true, { leg: 4, apron: 1.75 }).filter((b) => ['FL', 'AF', 'AL'].includes(b.id)));

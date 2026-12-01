@@ -76,6 +76,12 @@ export const dominoTooThin = (name: string, size: DominoSize, need: number, unit
  *  named, never its thickness as a fraction): `the joint is too thin for a Domino 14 × 100 (needs 13/16")`. */
 export const dominoAcrossTooThin = (size: DominoSize, need: number, units: Units) =>
   `the joint is too thin for a ${dominoName(size)} (needs ${formatLength(ceilToTick(need, units), units)})`;
+/** A Domino joint whose run cannot take one Domino between its stops (`looseTooShort`'s sentence with the Domino named): `the joint
+ *  is 1-1/2" long, and a Domino 14 × 100 needs 1-15/16"`. */
+export const dominoTooShort = (size: DominoSize, run: number, need: number, units: Units) =>
+  `the joint is ${formatLength(floorToTick(run, units), units)} long, and a ${dominoName(size)} needs ${formatLength(ceilToTick(need, units), units)}`;
+/** A typed Count of Dominos that does not fit the run (`looseTooShortFor`'s sentence): `too short for 4 Dominos 14 × 100`. */
+export const dominoTooShortFor = (n: number, size: DominoSize) => `too short for ${n} ${n === 1 ? 'Domino' : 'Dominos'} ${dominoMm(size)}`;
 /** Two joints' Dominos meeting square inside one part, which the corner rule may not shorten (C12): `other` is the EARLIER joint,
  *  `A – B`; `part` the part they meet in. Copy review fu 915 A: `try`, since a shorter size does not always clear (DA-R1). */
 export const dominoWouldMeet = (other: string, part: string) =>

@@ -28,7 +28,7 @@ import { dot } from './vec';
 import { EPS } from './tolerance';
 import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
-  looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, looseWouldMeet,
+  looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
   dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino,
 } from './looseTenonText';
 
@@ -264,7 +264,9 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     if (W < 2 * T - EPS || N * W + (N - 1) * r.gap > usable + EPS) {
       // A typed Count names the count (as `buttTooShortFor`); otherwise the run against one tenon's need: the stops plus the
       // least width (twice the thickness, or a typed Width; a Domino's own width) (fu 906 C).
-      skipJoint(j, f.count !== null ? looseTooShortFor(N) : looseTooShort(run, stops[0] + stops[1] + Math.max(2 * T, dims ? dims.width : f.width ?? 0), doc.units));
+      // A Domino is named (fu 919's rule): its need is the stops plus its own width.
+      if (size && dims) skipJoint(j, f.count !== null ? dominoTooShortFor(N, size) : dominoTooShort(size, run, stops[0] + stops[1] + dims.width, doc.units));
+      else skipJoint(j, f.count !== null ? looseTooShortFor(N) : looseTooShort(run, stops[0] + stops[1] + Math.max(2 * T, f.width ?? 0), doc.units));
       continue;
     }
     // 6. Starts from the usable run's start, rounded in A's STORED frame (a mirrored A along the run reads it from the other end).
