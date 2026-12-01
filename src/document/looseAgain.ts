@@ -64,7 +64,7 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     if (first && first !== j) {
       const other = (job: Job) => all[job.k]!.sides.find((s) => s.b.id !== o.id)!.b.name;
       const holder = all[j.k]!.sides.find((s) => s.b.id === o.id)!.b.name;
-      return looseAgainShared(holder, other(first), other(j));
+      return looseAgainShared(other(first), other(j), holder);
     }
     owner.set(key, j);
   }

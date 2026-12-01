@@ -12004,6 +12004,10 @@ Branch `loose-tenon-again` off master `a065b7df`; spec `2026-12-01-sloyd-loose-t
 again`, `Remove loose tenons`), `LOOSE_AGAIN_NOTHING`, `LOOSE_REMOVE_NOTHING` (it says "parts" where the Again one says "joints"),
 `LOOSE_AGAIN_KEPT` (` — its old loose tenons are kept`), `looseAgainShared`, `looseAgainLinked`, `looseAgainNote` (`Loose-tenoned N
 joints again.`) and `looseRemovedNote` (`Removed N loose-tenon mortises from M joints.`). Also (final review M3): an asymmetric skip on a linked group, with every user selected, refuses with the planner's `looseLinkSplit` ("select every one's joints or unlink first"), which reads wrong there. **Status:** open (copy review, before or with the merge).
+**Status:** CLOSED 2026-12-01 (the user's "use your suggestions"): A the Again button reads `Loose tenon again` (as `Biscuit again`); E the
+one-mortise-in-two-joints refusal on biscuits' reviewed pattern (`Bottom rail and Middle rail both meet the same mortise in Left stile.
+Remove it, then loose-tenon again.`; the old advice to go one joint at a time could not work); F the linked refusal in biscuits' words
+(`Left stile is linked to Right stile, which isn't selected — select it too.`); B, C, D, G kept; H (M3) left as is, recorded in fu 914.
 
 **914. The loose tenon again round's record-only residue (final review, 2026-12-01).** (a) M2: Again's shared-storage check runs only
 over sides holding old mortises (biscuits' runs over every side); a lone-half side with an unselected Shape sharer gets the planner's

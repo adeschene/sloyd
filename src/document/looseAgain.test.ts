@@ -103,7 +103,8 @@ describe('looseAgainPlan (fu 901, spec §4)', () => {
       ? { ...b, mortises: [{ id: 'span', face: 'width' as const, from: 'max' as const, along: 'length' as const, alongFrom: 'min' as const, station: seam, acrossFrom: 'min' as const, inset: 0.375, long: 2, short: 0.25, depth: 1 }] }
       : b)), above];
     const doc: SloydDocument = { ...plain, boards };
-    expect(looseAgainPlan(doc, ALL(doc), AUTO)).toBe(looseAgainShared('Left stile', 'Bottom rail', 'Middle rail'));
+    expect(looseAgainPlan(doc, ALL(doc), AUTO)).toBe(looseAgainShared('Bottom rail', 'Middle rail', 'Left stile'));
+    expect(looseAgainShared('Bottom rail', 'Middle rail', 'Left stile')).toBe('Bottom rail and Middle rail both meet the same mortise in Left stile. Remove it, then loose-tenon again.');
   });
 
   it('a Shape user outside the selection refuses; with every user selected the users stay in agreement', () => {
@@ -114,6 +115,7 @@ describe('looseAgainPlan (fu 901, spec §4)', () => {
     const some = ALL(doc).filter((id) => id !== stiles[1]!.id);
     const r = looseAgainPlan(doc, some, AUTO);
     expect(r).toBe(looseAgainLinked(stiles[0]!.name, stiles[1]!.name));
+    expect(r).toBe(`${stiles[0]!.name} is linked to ${stiles[1]!.name}, which isn't selected — select it too.`);
     const after = applyLooseTenons(doc, again(doc));
     // The stiles' mortises are stored ONCE, on their Shape (inv 45): two of them, both re-planned, every pair recognised.
     expect(after.shapes).toHaveLength(1);

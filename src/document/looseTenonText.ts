@@ -158,21 +158,20 @@ export function looseTenonKeyText(mortises: readonly Mortise[], units: Units): s
 }
 
 /*
- * ---- Loose tenon the joints again, and Remove loose tenons (fu 901, loose tenon again spec §4–§6). Copy draft (to a copy review). ----
+ * ---- Loose tenon the joints again, and Remove loose tenons (fu 901, loose tenon again spec §4–§6). Copy reviewed (fu 913). ----
  */
 
-export const LOOSE_AGAIN_BUTTON = 'Loose tenon the joints again';
+export const LOOSE_AGAIN_BUTTON = 'Loose tenon again';
 export const LOOSE_REMOVE_BUTTON = 'Remove loose tenons';
 export const LOOSE_AGAIN_NOTHING = 'Nothing to loose-tenon again: none of these joints has loose-tenon mortises.';
 export const LOOSE_REMOVE_NOTHING = 'Nothing to remove: none of these parts has loose-tenon mortises.';
 /** Appended to a kept joint's skip reason (spec §4 step 3, C3). */
 export const LOOSE_AGAIN_KEPT = ' — its old loose tenons are kept';
-/** One old mortise in two joints (spec §4 step 2a, C8). */
-export const looseAgainShared = (holder: string, a: string, b: string) =>
-  `${holder}'s mortise is in two joints (with ${a} and with ${b}) — loose-tenon them again one at a time.`;
+/** One old mortise in two joints (spec §4 step 2a, C8): parts `a` and `b` both meet one mortise in `part` (fu 913 E: biscuits' pattern). */
+export const looseAgainShared = (a: string, b: string, part: string) =>
+  `${a} and ${b} both meet the same mortise in ${part}. Remove it, then loose-tenon again.`;
 /** A written part sharing its mortises with an unselected part (spec §4 step 2, C9), both actions. */
-export const looseAgainLinked = (part: string, other: string) =>
-  `${part} shares its mortises with ${other}, which is not selected — select both to change them.`;
+export const looseAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
 export function looseAgainNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[]): string {
   const head = joints === 0 ? 'Nothing loose-tenoned again.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'} again.`;
   return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');

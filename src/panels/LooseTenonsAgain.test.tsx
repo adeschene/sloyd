@@ -28,6 +28,7 @@ describe('Loose tenons: Again and Remove', () => {
     await user.click(btn(LOOSE_BUTTON)!);
     expect(btn(LOOSE_AGAIN_BUTTON)).not.toBeNull();
     expect(btn(LOOSE_REMOVE_BUTTON)).not.toBeNull();
+    expect(btn('Loose tenon again')).not.toBeNull(); // copy review fu 913 A
   });
 
   it('Again calls the action with the panel\'s fields and shows its note', async () => {
