@@ -354,8 +354,13 @@ export type { Section, SectionAxis } from './section';
  * would do: it reads each mortise and type from known keys only, so it drops both keys on load with no warning; the next autosave
  * erases them for good, every Domino joint turns back into cut stock, and the marked type into an unmarked one. So a v45 file
  * must be refused by a v44 build.
+ *
+ * v46 (DF 700 sizes spec, fu 916): eight more `DOMINO_SIZES` (the DF 700 range: 8x80, 8x100, 10x80, 10x100, 12x100, 12x140,
+ * 14x100, 14x140) for the same two keys; document-level, no step. Harm a v45 build would do: its gate does not know them, so it
+ * DROPS every mortise naming one and a marker's size on load, and the next autosave erases them for good. So a v46 file must be
+ * refused by a v45 build.
  */
-export const CURRENT_VERSION = 45;
+export const CURRENT_VERSION = 46;
 
 export class DocumentError extends Error {
   /**

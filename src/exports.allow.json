@@ -138,6 +138,7 @@
  "document/document.ts:validateGuides",
  "document/document.ts:validateShapes",
  "document/document.ts:validateViews",
+ "document/dominos.ts:dominoMachine",
  "document/dovetailModel.ts:DOVETAIL_FIELDS",
  "document/dovetailModel.ts:DovetailLayout",
  "document/dovetailText.ts:DovetailedLayout",

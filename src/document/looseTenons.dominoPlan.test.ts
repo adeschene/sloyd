@@ -285,3 +285,39 @@ describe('a Domino pair\'s halves and fill are l / 2 whatever the units (spec §
     expect(fillVolumes(flat)).toEqual([t * w * ((mb.depth as number) - mortiseClearance(METRIC))]);
   });
 });
+
+/** The DF 700 sizes (fu 916): table-driven through the same planner; a big Domino on thin stock and in a corner skips as before. */
+describe('the DF 700 sizes (fu 916)', () => {
+  const big = () => docOf(plumbTable(true, { leg: 4, apron: 1.75 }).filter((b) => ['FL', 'AF'].includes(b.id)));
+  it('14x100 on 1-3/4" stock: marked, the table\'s section, l/2 + c deep, recognised as 14x100, its type made', () => {
+    const doc = big();
+    const p = plan(doc, { domino: '14x100' });
+    expect(p.skipped).toEqual([]);
+    const ms = allFresh(doc, p);
+    expect(ms.length).toBeGreaterThan(0);
+    for (const m of ms) {
+      expect(m.domino).toBe('14x100');
+      expect(m.short).toBe(14 / 25.4);
+      expect(m.long).toBe(28 / 25.4);
+      expect(m.depth).toBe(50 / 25.4 + C);
+    }
+    const flat = flatDocument(applyLooseTenons(doc, p));
+    const j = looseTenonJoints(flat);
+    expect(j.flatMap((x) => x.pairs.map((_, k) => dominoOf(flat, x, k)))).toEqual(ms.slice(0, ms.length / 2).map(() => '14x100'));
+    expect(p.newTypes.map((t) => t.name)).toEqual([dominoTypeName('14x100')]);
+  });
+  it('14x100 on a 3/4" apron: skipped too thin (the across), nothing planned', () => {
+    const doc = oneJoint();
+    const p = plan(doc, { domino: '14x100' });
+    expect(p.joints).toBe(0);
+    expect(p.skipped).toHaveLength(1);
+    expect(p.skipped[0]!.reason).toMatch(/too thin/);
+  });
+  it('two 14x140s into one 4" leg at one height: the later joint skipped with dominoWouldMeet', () => {
+    const doc = docOf(plumbTable(true, { leg: 4, apron: 1.75 }).filter((b) => ['FL', 'AF', 'AL'].includes(b.id)));
+    const p = plan(doc, { domino: '14x140' });
+    expect(p.joints).toBe(1);
+    expect(p.skipped).toHaveLength(1);
+    expect(p.skipped[0]!.reason).toMatch(/^its Dominos would meet the .* joint's Dominos inside Front left leg \(try a shorter size\)$/);
+  });
+});

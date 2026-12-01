@@ -113,7 +113,8 @@ describe('the Loose tenons section', () => {
     open(plainDoorFrame(), ALL);
     const user = userEvent.setup();
     const sel = screen.getByLabelText('Tenon') as HTMLSelectElement;
-    expect([...sel.options].map((o) => o.text)).toEqual(['Shop-made', 'Domino 4 × 20', 'Domino 5 × 30', 'Domino 6 × 40', 'Domino 8 × 40', 'Domino 8 × 50', 'Domino 10 × 50']);
+    expect([...sel.options].map((o) => o.text)).toEqual(['Shop-made', 'Domino 4 × 20', 'Domino 5 × 30', 'Domino 6 × 40', 'Domino 8 × 40', 'Domino 8 × 50', 'Domino 10 × 50',
+      'Domino 8 × 80', 'Domino 8 × 100', 'Domino 10 × 80', 'Domino 10 × 100', 'Domino 12 × 100', 'Domino 12 × 140', 'Domino 14 × 100', 'Domino 14 × 140']);
     await user.type(screen.getAllByLabelText('Thickness').at(-1)!, '1/2{Enter}');
     await user.type(screen.getAllByLabelText('Width').at(-1)!, '2{Enter}');
     await user.type(screen.getAllByLabelText('Depth').at(-1)!, '1{Enter}');
