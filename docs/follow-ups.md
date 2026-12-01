@@ -12054,3 +12054,5 @@ keys (derive it; DONE in the final review's fix wave); the hardware gate test la
 wave); `dominoKeyText` reads `depth ?? 0`. Beside it (final review, finding 5): at a mixed corner, a Domino that CLEARS (the corner rule's
 exact test, `near − c − TOUCH ≥ h0`) lets the shop-made side be shortened by the ordinary rule inside the `meets` tolerance band, where DA-R3
 would otherwise skip the later joint; effectively unreachable. **Status:** open (record-only).
+
+**919. A Domino too thin ACROSS names a fraction, not the Domino.** A Domino joint whose across cannot take the Domino's thickness and two walls is skipped with the shop-made `looseTooThin` (`the joint is too thin for a 9/16" loose tenon (needs 13/16")`, seen at 14 × 100 on a 3/4" apron in the DF 700 browser check). A Domino sentence would name it (`the joint is too thin for a Domino 14 × 100 (needs 13/16")`), as `dominoTooThin` does for the depth. **Status:** open (copy; small).
