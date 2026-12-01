@@ -11920,6 +11920,10 @@ picked material needs a stored field on the pair (a schema bump), as splines' an
 **901. Loose tenon the joints again, and Remove loose tenons.** v1 removes a pair mortise by mortise (each row's Remove). An Again
 (re-plan the loose-tenoned joints, as Biscuit again) and a Remove on a multi-selection (partners taken whole, as `removeBiscuitsPlan`).
 **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-01 on branch `loose-tenon-again` (spec `2026-12-01-sloyd-loose-tenon-again-design.md`, inv 71): `looseAgain.ts`
+`looseAgainPlan` and `removeLoosePlan`, two buttons in the Loose tenons panel; Thickness Auto kept, Width/Count/Depth re-derived; a skipped
+joint keeps its old mortises; a joint with a stored rect tenon on its end never touched (C6). Accepted limit (C7): a half whose pair is broken
+and whose mouth left every contact is found by neither (removable one at a time; no longer locked). Copy: fu 913.
 
 **902. Doubled rows of loose tenons across thick stock.** One centred row today; a thick butt (a 1 1/2" or wider contact) could take two
 rows, by inv 68's doubled-rows rule. **Status:** open (feature; ask first).
@@ -11990,3 +11994,12 @@ lines. The final review adds (M1) the joint line names no face or place (the pla
 the tag and the part diagram carry it) and (M4) it reads `W × T` where the plain mortise line on the same sheet reads `T × W`.
 **Status:** open (copy review, before or with the merge).
 **Status:** CLOSED 2026-12-01 (the user's "use your suggestions"): A the sizes thickness first, as every other mortise line (`Loose tenon, 1 mortise 1/4" × 2", 1-1/16" deep`); B `mortise(s)` kept (the line says what to cut in this part); C no place kept (the tag and the part diagram carry it; adding it would split a collapsed `(8×)` entry); D a line per distinct depth kept. DEPLOYED 2026-12-01 as `b80d4ba5` (`index-1EbEMFG0.js`).
+
+## From the loose tenon again round (fu 901) — 2026-12-01
+
+Branch `loose-tenon-again` off master `a065b7df`; spec `2026-12-01-sloyd-loose-tenon-again-design.md`; inv 71 amended.
+
+**913. The loose tenon again copy review.** Every new `looseTenonText.ts` string is a draft: the two buttons (`Loose tenon the joints
+again`, `Remove loose tenons`), `LOOSE_AGAIN_NOTHING`, `LOOSE_REMOVE_NOTHING` (it says "parts" where the Again one says "joints"),
+`LOOSE_AGAIN_KEPT` (` — its old loose tenons are kept`), `looseAgainShared`, `looseAgainLinked`, `looseAgainNote` (`Loose-tenoned N
+joints again.`) and `looseRemovedNote` (`Removed N loose-tenon mortises from M joints.`). **Status:** open (copy review, before or with the merge).
