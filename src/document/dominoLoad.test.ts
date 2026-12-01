@@ -10,7 +10,6 @@ const loadMortises = (list: object[], version = 45) => (migrateDocument(raw({ bo
 const type = (over: object = {}) => ({ id: 't1', name: 'Domino 5 x 30', packSize: 100, pricePerPack: null, ...over });
 
 describe('schema 45: Mortise.domino (fu 899)', () => {
-  it('this build writes 45', () => expect(CURRENT_VERSION).toBe(45));
   it('a blind mortise naming a size keeps it', () => {
     expect(loadMortises([mort({ domino: '8x50' })])![0]!.domino).toBe('8x50');
   });
@@ -30,12 +29,9 @@ describe('schema 45: Mortise.domino (fu 899)', () => {
   it('a v44 file with no Domino loads byte for byte but for version', () => {
     const over = { boards: [part({ mortises: [mort()] })], hardwareTypes: [type()] };
     const a = migrateDocument(raw(over, 44));
-    expect(a.version).toBe(45);
+    expect(a.version).toBe(CURRENT_VERSION);
     expect(JSON.stringify(a)).toBe(JSON.stringify(migrateDocument(raw(over, 45))));
     expect(JSON.stringify(a)).not.toContain('domino');
-  });
-  it('a v46 file is refused', () => {
-    expect(() => migrateDocument(raw({}, 46))).toThrow(DocumentError);
   });
 });
 
@@ -47,5 +43,27 @@ describe('schema 45: the HardwareType.domino marker (fu 899)', () => {
     expect('domino' in out[1]!).toBe(false);
     expect('domino' in out[2]!).toBe(false);
     expect(out).toHaveLength(3);
+  });
+});
+
+/** Schema 46 (DF 700 sizes spec, fu 916): eight more sizes of the same keys. No step. */
+describe('schema 46: the DF 700 sizes (fu 916)', () => {
+  const NEW = ['8x80', '8x100', '10x80', '10x100', '12x100', '12x140', '14x100', '14x140'] as const;
+  it('this build writes 46', () => expect(CURRENT_VERSION).toBe(46));
+  it.each(NEW)('%s: a mortise and a marker naming it are kept', (z) => {
+    const d = migrateDocument(raw({ boards: [part({ mortises: [mort({ domino: z })] })], hardwareTypes: [type({ domino: z })] }, 46));
+    expect((d.boards[0] as Board).mortises![0]!.domino).toBe(z);
+    expect(d.hardwareTypes[0]!.domino).toBe(z);
+  });
+  it('a v45 file with DF 500 Dominos loads with every mark and marker, unchanged but for version', () => {
+    const over = { boards: [part({ mortises: [mort({ domino: '5x30' })] })], hardwareTypes: [type({ domino: '5x30' })] };
+    const a = migrateDocument(raw(over, 45));
+    expect(a.version).toBe(46);
+    expect(JSON.stringify(a)).toBe(JSON.stringify(migrateDocument(raw(over, 46))));
+    expect((a.boards[0] as Board).mortises![0]!.domino).toBe('5x30');
+    expect(a.hardwareTypes[0]!.domino).toBe('5x30');
+  });
+  it('a v47 file is refused', () => {
+    expect(() => migrateDocument(raw({}, 47))).toThrow(DocumentError);
   });
 });

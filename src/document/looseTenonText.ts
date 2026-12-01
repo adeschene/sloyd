@@ -147,6 +147,9 @@ export const LOOSE_HEADING = 'Loose tenons';
 export const LOOSE_BUTTON = 'Loose tenon the joints';
 export const LOOSE_FIELD_TENON = 'Tenon';
 export const LOOSE_SHOP_MADE = 'Shop-made';
+/** The Tenon select's groups, one per joiner (fu 916): `dominoMachine`'s values, printed as the maker names the machines. */
+export const LOOSE_GROUP_DF500 = 'DF 500';
+export const LOOSE_GROUP_DF700 = 'DF 700';
 export const LOOSE_FIELD_THICKNESS = 'Thickness';
 export const LOOSE_FIELD_WIDTH = 'Width';
 export const LOOSE_FIELD_DEPTH = 'Depth';

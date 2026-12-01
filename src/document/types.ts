@@ -363,7 +363,8 @@ export interface MiterSlot {
 export type BiscuitSize = '0' | '10' | '20' | 'H9' | 'FF';
 
 /** A Domino's size, `<thickness mm>x<length mm>` (Dominos spec §3, schema 45): the DF 500 range, table in `dominos.ts`. */
-export type DominoSize = '4x20' | '5x30' | '6x40' | '8x40' | '8x50' | '10x50';
+export type DominoSize = '4x20' | '5x30' | '6x40' | '8x40' | '8x50' | '10x50'
+  | '8x80' | '8x100' | '10x80' | '10x100' | '12x100' | '12x140' | '14x100' | '14x140';
 
 /** A biscuit slot on one of a part's six stock faces (butt biscuits spec §3, schema 43): placed as a mortise is, its numbers as a
  *  stopped miter biscuit slot's. Hole-like (never in the bodies); its floor is the blade's minor circular arc. */

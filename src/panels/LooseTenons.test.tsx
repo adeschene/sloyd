@@ -107,13 +107,33 @@ describe('the Loose tenons section', () => {
     expect(screen.queryByRole('heading', { name: 'Loose tenons' })).toBeNull();
   });
 
+  it('the Tenon select: Shop-made, then a DF 500 group of six and a DF 700 group of eight, in table order (fu 916); 14 × 140 passes its size', async () => {
+    const spy = vi.fn(() => null);
+    useStore.setState({ looseTenonButts: spy });
+    open(plainDoorFrame(), ALL);
+    const user = userEvent.setup();
+    const sel = screen.getByLabelText('Tenon') as HTMLSelectElement;
+    const kids = [...sel.children].map((c) => (c.tagName === 'OPTGROUP'
+      ? [(c as HTMLOptGroupElement).label, [...c.children].map((o) => o.textContent)]
+      : c.textContent));
+    expect(kids).toEqual([
+      'Shop-made',
+      ['DF 500', ['Domino 4 × 20', 'Domino 5 × 30', 'Domino 6 × 40', 'Domino 8 × 40', 'Domino 8 × 50', 'Domino 10 × 50']],
+      ['DF 700', ['Domino 8 × 80', 'Domino 8 × 100', 'Domino 10 × 80', 'Domino 10 × 100', 'Domino 12 × 100', 'Domino 12 × 140', 'Domino 14 × 100', 'Domino 14 × 140']],
+    ]);
+    await user.selectOptions(sel, 'Domino 14 × 140');
+    await user.click(button());
+    expect(spy).toHaveBeenCalledWith(ALL, expect.objectContaining({ domino: '14x140' }));
+  });
+
   it('the Tenon select lists Shop-made then the six Dominos; a size hides Thickness, Width and Depth, keeps Count, and passes the size', async () => {
     const spy = vi.fn(() => null);
     useStore.setState({ looseTenonButts: spy });
     open(plainDoorFrame(), ALL);
     const user = userEvent.setup();
     const sel = screen.getByLabelText('Tenon') as HTMLSelectElement;
-    expect([...sel.options].map((o) => o.text)).toEqual(['Shop-made', 'Domino 4 × 20', 'Domino 5 × 30', 'Domino 6 × 40', 'Domino 8 × 40', 'Domino 8 × 50', 'Domino 10 × 50']);
+    expect([...sel.options].map((o) => o.text)).toEqual(['Shop-made', 'Domino 4 × 20', 'Domino 5 × 30', 'Domino 6 × 40', 'Domino 8 × 40', 'Domino 8 × 50', 'Domino 10 × 50',
+      'Domino 8 × 80', 'Domino 8 × 100', 'Domino 10 × 80', 'Domino 10 × 100', 'Domino 12 × 100', 'Domino 12 × 140', 'Domino 14 × 100', 'Domino 14 × 140']);
     await user.type(screen.getAllByLabelText('Thickness').at(-1)!, '1/2{Enter}');
     await user.type(screen.getAllByLabelText('Width').at(-1)!, '2{Enter}');
     await user.type(screen.getAllByLabelText('Depth').at(-1)!, '1{Enter}');

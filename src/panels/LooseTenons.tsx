@@ -5,11 +5,11 @@ import { buttJoints } from '../document/biscuits';
 import { LOOSE_COUNT_MAX, type LooseFields } from '../document/looseTenonPlan';
 import { looseJointsInSelection } from '../document/looseAgain';
 import {
-  LOOSE_AGAIN_BUTTON, LOOSE_REMOVE_BUTTON, LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_TENON, LOOSE_FIELD_THICKNESS, LOOSE_SHOP_MADE, dominoName, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
+  LOOSE_AGAIN_BUTTON, LOOSE_REMOVE_BUTTON, LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_TENON, LOOSE_FIELD_THICKNESS, LOOSE_SHOP_MADE, LOOSE_GROUP_DF500, LOOSE_GROUP_DF700, dominoName, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
   looseJointsCount,
 } from '../document/looseTenonText';
 import { formatLength, parseLength } from '../units/length';
-import { DOMINO_SIZES } from '../document/dominos';
+import { DOMINO_SIZES, dominoMachine } from '../document/dominos';
 import type { DominoSize } from '../document/types';
 import { AutoField } from './SplineMiters';
 
@@ -67,7 +67,11 @@ export function LooseTenons({ ids }: { ids: string[] }) {
             clear();
           }}>
             <option value="">{LOOSE_SHOP_MADE}</option>
-            {DOMINO_SIZES.map((d) => <option key={d} value={d}>{dominoName(d)}</option>)}
+            {([['DF 500', LOOSE_GROUP_DF500], ['DF 700', LOOSE_GROUP_DF700]] as const).map(([machine, label]) => (
+              <optgroup key={machine} label={label}>
+                {DOMINO_SIZES.filter((d) => dominoMachine(d) === machine).map((d) => <option key={d} value={d}>{dominoName(d)}</option>)}
+              </optgroup>
+            ))}
           </select>
         </div>
         {f.domino === null && (
