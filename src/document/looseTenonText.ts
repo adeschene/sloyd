@@ -149,10 +149,14 @@ export function looseFeatureFaultReason(name: string, face: 'length' | 'width' |
 /** One skipped joint: `Skipped Top rail – Left stile: too short for a loose tenon.` */
 const looseSkipped = (a: string, b: string, reason: string) => `Skipped ${a} – ${b}: ${reason}.`;
 
-/** The action's note (spec §7.3): `Loose-tenoned N joints.` (`Nothing loose-tenoned.` when every joint was skipped), then one
- *  `looseSkipped` sentence per skip, in plan order. */
-export function looseTenonedNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[]): string {
-  const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}.`;
+/** The doubled joints' tail (fu 902, spec §5.7, biscuits' words): ` in 2 rows` when every joint has two rows, `, N in 2 rows` when
+ *  some do, else nothing. */
+const rowsTail = (joints: number, doubled: number) => (doubled > 0 && doubled === joints ? ' in 2 rows' : doubled > 0 ? `, ${doubled} in 2 rows` : '');
+
+/** The action's note (spec §7.3): `Loose-tenoned N joints.` (`Nothing loose-tenoned.` when every joint was skipped), with
+ *  `rowsTail` for the `doubled` joints (fu 902), then one `looseSkipped` sentence per skip, in plan order. */
+export function looseTenonedNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0): string {
+  const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}${rowsTail(joints, doubled)}.`;
   return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
 }
 
@@ -223,8 +227,8 @@ export const looseAgainShared = (a: string, b: string, part: string) =>
   `${a} and ${b} both meet the same mortise in ${part}. Remove it, then loose-tenon again.`;
 /** A written part sharing its mortises with an unselected part (spec §4 step 2, C9), both actions. */
 export const looseAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
-export function looseAgainNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[]): string {
-  const head = joints === 0 ? 'Nothing loose-tenoned again.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'} again.`;
+export function looseAgainNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0): string {
+  const head = joints === 0 ? 'Nothing loose-tenoned again.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'} again${rowsTail(joints, doubled)}.`;
   return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
 }
 export const looseRemovedNote = (mortises: number, joints: number) =>
