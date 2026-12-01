@@ -359,8 +359,14 @@ export type { Section, SectionAxis } from './section';
  * 14x100, 14x140) for the same two keys; document-level, no step. Harm a v45 build would do: its gate does not know them, so it
  * DROPS every mortise naming one and a marker's size on load, and the next autosave erases them for good. So a v46 file must be
  * refused by a v45 build.
+ *
+ * v47 (loose tenon material spec §3, fu 900): a mortise's `material`, a picked loose-tenon material on BOTH halves of a pair;
+ * document-level, no step (absent means none, so a project without one is unchanged but for `version`). An unknown id or a
+ * non-string drops the key, the mortise kept. Harm a v46 build would do: it rebuilds each mortise from known keys only, so it drops
+ * `material` on load with no warning; the next autosave erases it, and every picked tenon turns back into part A's wood on the cut
+ * list, in Buying and in the weight. So a v47 file must be refused by a v46 build.
  */
-export const CURRENT_VERSION = 46;
+export const CURRENT_VERSION = 47;
 
 export class DocumentError extends Error {
   /**
@@ -802,7 +808,7 @@ function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | unde
  * `haunchLong` or `haunchDepth` not positive). A FAULTED but well-formed mortise (a tilt past 45 degrees,
  * a section too big for the face) is KEPT. Ids are scoped to this board (invariant 33). Stored order.
  */
-function validateMortises(raw: unknown): Mortise[] | undefined {
+function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MATERIAL_IDS): Mortise[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const seen = new Set<string>();
   const out: Mortise[] = [];
@@ -835,6 +841,8 @@ function validateMortises(raw: unknown): Mortise[] | undefined {
       ...(m.tiltAcross !== undefined ? { tiltAcross: m.tiltAcross as number } : {}),
       ...(m.twist !== undefined ? { twist: m.twist as number } : {}),
       ...(m.domino !== undefined ? { domino: m.domino as DominoSize } : {}),
+      // Schema 47 (fu 900): a picked tenon material; an unknown id or a non-string drops the KEY, the mortise kept (a key kerf's rule).
+      ...(typeof m.material === 'string' && known.has(m.material) ? { material: m.material } : {}),
     });
   }
   return out.length ? out : undefined;
@@ -1423,7 +1431,7 @@ function validateSharedFields(b: Record<string, unknown>, known: ReadonlySet<str
   const tenons = validateTenons(b.tenons, tenonIds);
   const dovetails = validateDovetails(b.dovetails);
   const rectTenons = validateRectTenons(b.rectTenons, tenonIds);
-  const mortises = validateMortises(b.mortises);
+  const mortises = validateMortises(b.mortises, known);
   // Miter and face biscuit slots share ONE id scope per board (inv 33; the deciders' self-exclusion by id never skips another
   // slot). The miter slots take their ids first.
   const slotIds = new Set<string>();
