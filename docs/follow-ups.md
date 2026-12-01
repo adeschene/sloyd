@@ -12028,16 +12028,26 @@ Branch `dominos` off master `ffb14cef`; spec `2026-12-01-sloyd-dominos-design.md
 would meet the <other> joint's inside <part> — pick a shorter size`), `DOMINO_JOINTS_HOLDER` (`Domino joints`), `dominoKeyText` (`Domino 5 × 30,
 1 mortise, 5/8" deep`), `dominoMortiseRow` (`for a Domino 5 × 30 into <partner>`, and the linked-copy form `for <part>'s Domino 5 × 30 into <partner>
 (a linked copy)`), `dominoUnpairedRow` (`Cut for a Domino 5 × 30`), `DOMINO_MORTISE_LOCKED` (`This mortise is cut for a Domino. To change it,
-remove it and loose-tenon the joint again.`), `LOOSE_FIELD_TENON` (`Tenon`) and `LOOSE_SHOP_MADE` (`Shop-made`). **Status:** open (copy review, before or with the merge).
+remove it and loose-tenon the joint again.`), `LOOSE_FIELD_TENON` (`Tenon`) and `LOOSE_SHOP_MADE` (`Shop-made`). Added by the final review's fix
+wave (2026-12-01): `DOMINO_TYPE_NOTE` (`Counted from the Domino joints`, the Materials dialog's note under a marked type, as `BISCUIT_TYPE_NOTE`)
+and `looseMeetsDomino` (`would meet the <other> joint's Dominos inside <part>`, a SHOP-MADE later joint skipped where the earlier joint's
+Dominos cannot be shortened; DA-R10). **Status:** open (copy review, before or with the merge).
 
 **916. DF 700 sizes.** The Domino table is the DF 500 range only (spec C2); the DF 700 widths (8 × 80 ... 14 × 140) are one more row each in
-`dominos.ts` plus the loader's gate (the six sizes are the schema-45 gate: a new size is a bump or a content-keyed refusal, argue the harm).
+`dominos.ts` (the loader's gate `DOMINO_SIZES` is derived from the table since the final review's fix wave; the six sizes are the schema-45
+gate: a new size is a bump or a content-keyed refusal, argue the harm).
 **Status:** open (feature; ask first).
 
 **917. A hand-edited mismatched Domino mark lists as cut stock silently (spec C10).** A mortise whose `domino` disagrees with its section or
 depth (or a pair whose halves are marked differently) is an ordinary loose tenon: it appears in the cut list's Loose tenons block with no
-fault note. Only a hand edit of a file reaches it. **Status:** open (record-only).
+fault note. Only a hand edit of a file reaches it. Beside it (final review, finding 6): Domino mortises whose size has NO marked hardware
+type are counted nowhere (not on the cut list, which skips a Domino pair, and not on the Hardware list, which counts only through a marked
+type). The planner makes the type in the same `edit()` and `hardwareUsedBy` refuses its delete while any mortise of the size is stored, so
+only a hand-edited file reaches it. **Status:** open (record-only).
 
 **918. Non-square Domino meets keep `looseWouldMeet` (final review, task 3).** Two Dominos meeting non-square (or head-on) inside one part skip
 the later joint with the shop-made `looseWouldMeet` sentence, not `dominoWouldMeet`'s remedy. Parked: `DOMINO_SIZES` duplicates the `DOMINOS`
-keys (derive it); the hardware gate test lacks a positive control on the `flatDocument` spy; `dominoKeyText` reads `depth ?? 0`. **Status:** open (record-only).
+keys (derive it; DONE in the final review's fix wave); the hardware gate test lacks a positive control on the `flatDocument` spy (DONE, same
+wave); `dominoKeyText` reads `depth ?? 0`. Beside it (final review, finding 5): at a mixed corner, a Domino that CLEARS (the corner rule's
+exact test, `near − c − TOUCH ≥ h0`) lets the shop-made side be shortened by the ordinary rule inside the `meets` tolerance band, where DA-R3
+would otherwise skip the later joint; effectively unreachable. **Status:** open (record-only).

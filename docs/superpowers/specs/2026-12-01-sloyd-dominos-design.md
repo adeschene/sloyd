@@ -181,3 +181,13 @@ which govern over the sections above:
   stay in state and return on Shop-made); a hidden field never blocks the buttons.
 - **DA-R8 (§5):** the brief's "one half swapped to the other pairing" case is unreachable (it breaks the mouths' coincidence, so the
   pair is not recognised); only the both-swapped case exists and is tested.
+- **DA-R9 (§5, final review):** the code now matches "a Domino's length is the table's": `looseTenonHalves` and `looseFills` read the
+  engaged depth `h = l / 2` for a pair `dominoOf` names (a shop-made pair keeps `depth − c`, byte for byte), so a units switch (1/16" vs
+  2 mm clearance) changes nothing drawn or weighed. The build had read `depth − c` for Dominos too.
+- **DA-R10 (§6 C12, DA-R3, final review):** where the skipped LATER joint is SHOP-MADE and it is the earlier joint's Dominos that cannot be
+  shortened, the reason is `looseMeetsDomino(other, part)` (`would meet the <other> joint's Dominos inside <part>`), not `dominoWouldMeet`
+  (whose "its Dominos … pick a shorter size" is wrong for a joint with none). A Domino later joint keeps `dominoWouldMeet`. Copy to fu 915.
+- **DA-R11 (§3, final review; CLAUDE.md's `→ units` edge rule):** `dominos.ts` prints nothing, so it does not import `units`: `dominoDims`
+  divides by a literal 25.4 (`holes.ts`' `mm` precedent, the same number as `parseLength`'s `n / MM_PER_INCH`). `DOMINO_SIZES` is derived
+  from the table's keys (table order), so a size added to the type and the table cannot miss the loader's gate. The Materials dialog notes a
+  marked type `Counted from the Domino joints` (`DOMINO_TYPE_NOTE`, as the biscuit note; copy to fu 915).
