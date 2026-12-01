@@ -57,7 +57,7 @@ describe('the Loose tenons block (spec §5)', () => {
     expect(list.looseTenons!.pieces[0]!.id).toBe(`#loose:${lastKey + 1}.1`);
   });
 
-  it('two sizes are two rows, EXACT, the larger first; numbered on in order', () => {
+  it('two sizes are two rows, the larger first; numbered on in order', () => {
     // The top joints' four mortises 3/4" + 1/16" deep: L = 1 1/2" (two pairs), the bottom pair stays L = 2".
     let flat = doorFrame();
     for (const [i, id] of [[0, 'sl-t'], [1, 'sr-t'], [3, 'rt-0'], [3, 'rt-1']] as const) flat = withMortisePatch(flat, i, id, { depth: 0.75 + 1 / 16 });
@@ -76,6 +76,18 @@ describe('the Loose tenons block (spec §5)', () => {
     const rows = buildCutList(flat).looseTenons!.rows;
     expect(rows.map((r) => [r.qty, r.length])).toEqual([[1, 2 + 1 / 16], [3, 2]]);
     expect(rows[0]!.line).toBe('1 × 2-1/16" × 2" × 1/4", Pine, loose tenons');
+  });
+
+  it('Ruling 7: two tenons whose exact lengths differ but share one blank are ONE row (grouped by the blank, as keys are)', () => {
+    // One joint's halves 1/64" deeper each (L = 2 1/32"), another's 1/128" (L = 2 1/64"): both blanks 2 1/16".
+    let flat = doorFrame();
+    flat = withMortisePatch(flat, 0, 'sl-b', { depth: 1 + 1 / 16 + 1 / 64 });
+    flat = withMortisePatch(flat, 2, 'rb-0', { depth: 1 + 1 / 16 + 1 / 64 });
+    flat = withMortisePatch(flat, 1, 'sr-b', { depth: 1 + 1 / 16 + 1 / 128 });
+    flat = withMortisePatch(flat, 2, 'rb-1', { depth: 1 + 1 / 16 + 1 / 128 });
+    const rows = buildCutList(flat).looseTenons!.rows;
+    expect(rows.map((r) => [r.qty, r.length])).toEqual([[2, 2 + 1 / 16], [2, 2]]);
+    expect(rows[0]!.line).toBe('2 × 2-1/16" × 2" × 1/4", Pine, loose tenons');
   });
 
   it('a metric frame prints whole mm: `4 × 50 mm × 50 mm × 6 mm, Pine, loose tenons`', () => {

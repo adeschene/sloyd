@@ -229,8 +229,9 @@ export interface KeyRow {
 export interface CutListKeys { rows: KeyRow[]; pieces: Board[] }
 
 /**
- * One row of the Loose tenons block (loose tenons spec §5, fu 674): every loose tenon of one EXACT (material, length, width,
- * thickness), the tenon's own sizes (inv 18). Not a part: derived from the loose joints (`looseTenonJoints`, `looseTenonOf`),
+ * One row of the Loose tenons block (loose tenons spec §5, fu 674): every loose tenon of one (material, BLANK length, width,
+ * thickness), the width and thickness EXACT (inv 18), the length the rounded blank (Ruling 7: grouped as `keysOf` groups keys,
+ * so two tenons with one blank are one row, never two identical lines). Not a part: derived from the loose joints (`looseTenonJoints`, `looseTenonOf`),
  * never stored. `length` is the BLANK, `hA + hB` rounded UP to the grid (`keyOf`'s rule: never short); `width` and `thickness`
  * are the mortise's section, exact. Numbered after the Keys block's rows (one series). Module-private (like
  * `CutListLooseTenons`): nothing outside reads the type by name (Ruling 1, `exports.test.ts`); readers go through `CutList`.
@@ -853,8 +854,9 @@ function keysOf(doc: FlatDocument, last: number): CutListKeys | null {
   return { rows, pieces };
 }
 
-/** Every loose tenon of `doc`'s loose joints (hidden parts and every Definition copy count, inv 43), collapsed EXACTLY by
- *  (material, length, width, thickness), rows numbered from `last + 1`, sorted by material label, then size descending; null
+/** Every loose tenon of `doc`'s loose joints (hidden parts and every Definition copy count, inv 43), collapsed by
+ *  (material, BLANK length, width, thickness) — the blank as `keysOf` keys a key's (Ruling 7), width and thickness exact —
+ *  rows numbered from `last + 1`, sorted by material label, then size descending; null
  *  when there is none. A row's `length` is the blank, rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule); a piece's length
  *  is rounded UP again to the display tick (`ceilToTick`, as `looseTenonRowLine` prints it) so Buying never reads it short. */
 function looseTenonsOf(doc: FlatDocument, last: number): CutListLooseTenons | null {
@@ -863,9 +865,10 @@ function looseTenonsOf(doc: FlatDocument, last: number): CutListLooseTenons | nu
   for (const j of looseTenonJoints(doc)) {
     for (let i = 0; i < j.pairs.length; i += 1) {
       const exact = looseTenonOf(doc, j, i);
-      const key = [exact.material, String(exact.length), String(exact.width), String(exact.thickness)].join('|');
+      const blank = ceilToGrid(exact.length, doc.units);
+      const key = [exact.material, String(blank), String(exact.width), String(exact.thickness)].join('|');
       let row = byKey.get(key);
-      if (!row) { row = { t: { ...exact, length: ceilToGrid(exact.length, doc.units) }, pieces: [] }; byKey.set(key, row); }
+      if (!row) { row = { t: { ...exact, length: blank }, pieces: [] }; byKey.set(key, row); }
       const t = row.t;
       row.pieces.push({
         id: '', name: '', length: ceilToTick(t.length, doc.units), width: t.width, thickness: t.thickness, position: [0, 0, 0], rotation: 0,
