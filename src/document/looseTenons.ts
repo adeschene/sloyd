@@ -10,6 +10,8 @@ import { add, cross, dot, sub } from './vec';
 import { EPS } from './tolerance';
 import { flatDocument } from './tree';
 import { storageKey } from './treeEdit';
+import type { ButtJoint } from './biscuits';
+import { rectTenonsOf } from './rectTenons';
 
 /**
  * LOOSE TENONS (fu 674, loose tenons spec §5, §6): a loose tenon is two facing blind mortises on two parts; nothing about the
@@ -249,4 +251,37 @@ export function looseTenonHalves(flat: FlatDocument): Map<string, { pieces: Conv
     }
   }
   return out;
+}
+
+/**
+ * Every mortise a seated CUT tenon claims (`mortiseJoints`), as `${partId}\u0000${mortiseId}` over `flat`'s world parts; run only
+ * when some part has a built rect tenon (as `looseTenonJoints` gates it). Loose tenon again and Remove never touch one (fu 901,
+ * spec §3; inv 71's prohibition read the other way).
+ */
+export function claimedMortises(flat: FlatDocument): Set<string> {
+  const out = new Set<string>();
+  if (!flat.boards.some((b) => builtRectTenons(b).length > 0)) return out;
+  for (const j of mortiseJoints(flat)) out.add(`${flat.boards[j.mortisePart]!.id}\u0000${j.mortise}`);
+  return out;
+}
+
+/**
+ * A butt joint's OLD loose mortises (fu 901, loose tenon again spec §3), per side: the mortises on that side's face (`face`,
+ * `from`), blind and step-free, not in `claimed`, whose mouth overlaps the contact rectangle (`s.r` × `s.q` in the face frame, by
+ * more than `EPS`: `faceSlotsInContact`'s test). By CONTACT, never by the recogniser: a resize may have broken the pairing, and a
+ * lone half counts. `[[], []]` when either side's part carries a STORED rect tenon on that side's end (C6: built, faulted or seated
+ * alike, a cut mortise and tenon is never a loose half).
+ */
+export function looseOldMortises(j: ButtJoint, claimed: ReadonlySet<string>): [Mortise[], Mortise[]] {
+  const tenoned = j.sides.some((s) => s.face === 'length' && rectTenonsOf(s.b).some((t) => t.end === s.from));
+  if (tenoned) return [[], []];
+  const inRect = (lo: number, hi: number, r: readonly [number, number]) => Math.min(hi, r[1]) - Math.max(lo, r[0]) > EPS;
+  const side = (s: ButtJoint['sides'][number]): Mortise[] => mortisesOf(s.b).filter((m) => {
+    if (m.face !== s.face || m.from !== s.from || !blindPlain(m) || claimed.has(`${s.b.id}\u0000${m.id}`)) return false;
+    const mouth = mortiseFrame(s.b, m).mouth;
+    const us = mouth.map((p) => dot(sub(p, s.f.o), s.f.u));
+    const vs = mouth.map((p) => dot(sub(p, s.f.o), s.f.v));
+    return inRect(Math.min(...us), Math.max(...us), s.r) && inRect(Math.min(...vs), Math.max(...vs), s.q);
+  });
+  return [side(j.sides[0]), side(j.sides[1])];
 }

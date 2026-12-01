@@ -1,0 +1,110 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Board, SloydDocument } from './types';
+import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
+import { plainDoorFrame, withMortisePatch } from './looseTenonFixtures';
+import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
+import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
+import { buttJoints, type ButtJoint } from './biscuits';
+import { mortisesOf } from './mortises';
+import { rectTenonsOf } from './rectTenons';
+import { worldParts } from './tree';
+import { useStore } from '../store/store';
+
+/*
+ * Loose tenon again Task 1 (fu 901; spec §3): a joint's OLD loose mortises, by contact. Never a mortise a cut tenon claims, never
+ * one of a joint whose part carries a stored rect tenon on its contacting end (C6), never a through or stepped one.
+ */
+const AUTO = { thickness: null, width: null, depth: null, count: null };
+const planned = (): SloydDocument => {
+  const doc = plainDoorFrame();
+  const p = looseTenonPlan(doc, doc.boards.map((b) => b.id), AUTO);
+  if (typeof p === 'string') throw new Error(p);
+  return applyLooseTenons(doc, p);
+};
+const jointsOf = (doc: SloydDocument): ButtJoint[] => {
+  const js = buttJoints(flatDocument(doc), worldParts(doc).map((b) => b.id));
+  if (typeof js === 'string') throw new Error(js);
+  return js;
+};
+const old = (doc: SloydDocument) => {
+  const flat = flatDocument(doc);
+  const claimed = claimedMortises(flat);
+  return jointsOf(doc).map((j) => looseOldMortises(j, claimed).map((ms) => ms.map((m) => m.id)));
+};
+
+/** Mortise-and-tenon door (mortiseFit.test.ts' own): two stiles, an on-edge rail grown by a 2 × 1/4 × 1 tenon at its max end,
+ *  the right stile's mortise cut by Mortise to fit (through the store, so the planners write it). */
+const s = () => useStore.getState();
+const handDoor = (): SloydDocument => {
+  const boards = [
+    createBoard({ id: 'L', name: 'Left stile', posture: 'upright', length: 30, width: 3, thickness: 0.75, position: [0, 0, 0] }),
+    createBoard({ id: 'R', name: 'Right stile', posture: 'upright', length: 30, width: 3, thickness: 0.75, position: [17, 0, 0] }),
+    createBoard({ id: 'r', name: 'Rail', posture: 'on-edge', length: 14, width: 3, thickness: 0.75, position: [3, 10, 0] }),
+  ];
+  useStore.setState({ doc: migrateDocument({ ...createDocument('Door'), boards }), selectedIds: [], hiddenIds: [], past: [], future: [], explode: 0, gesturing: false, gestureSnapshotTaken: false });
+  expect(s().addRectTenon('r', 'max', { length: 1, width: 2, thickness: 0.25, widthOffset: 0, thicknessOffset: 0 })).toBeNull();
+  const t = rectTenonsOf(s().doc.boards.find((b) => b.id === 'r') as Board)[0]!;
+  expect(s().mortiseToFit('r', t.id)).toBeNull();
+  return s().doc;
+};
+
+beforeEach(() => useStore.setState({ past: [], future: [] }));
+
+describe('looseOldMortises (fu 901, spec §3)', () => {
+  it('a planned door frame: each side of each joint holds exactly its one loose mortise (the recogniser\'s pairs)', () => {
+    const doc = planned();
+    const flat = flatDocument(doc);
+    const pairs = new Set(looseTenonJoints(flat).flatMap((lj) => lj.pairs.map((p) => [p.ma, p.mb].sort().join('|'))));
+    expect(pairs.size).toBe(4);
+    const got = old(doc);
+    expect(got).toHaveLength(4);
+    for (const [a, b] of got) {
+      expect([a.length, b.length]).toEqual([1, 1]);
+      expect(pairs.has([a[0]!, b[0]!].sort().join('|'))).toBe(true);
+    }
+  });
+
+  it('a pair broken by moving one half 0.1" along: still found on both sides (by contact, not by the recogniser)', () => {
+    const doc = planned();
+    const flat = flatDocument(doc);
+    const i = flat.boards.findIndex((b) => b.name === 'Bottom rail');
+    const m = mortisesOf(flat.boards[i]!)[0]!;
+    const moved = withMortisePatch(flat, i, m.id, { station: m.station + 0.1 });
+    const doc2: SloydDocument = { ...doc, boards: moved.boards as Board[] };
+    expect(looseTenonJoints(flatDocument(doc2))).toHaveLength(3);
+    expect(old(doc2).every(([a, b]) => a.length === 1 && b.length === 1)).toBe(true);
+  });
+
+  it('claimedMortises names a seated cut tenon\'s mortise; that joint is never a contact (Add tenon grows the rail into the stile)', () => {
+    const doc = handDoor();
+    expect(mortisesOf(doc.boards.find((b) => b.id === 'R') as Board)).toHaveLength(1);
+    expect(claimedMortises(flatDocument(doc)).size).toBe(1);
+    // Only the rail's plain end meets a stile as a contact; the tenoned end overlaps the right stile's box.
+    expect(jointsOf(doc).map((j) => [j.a, j.b])).toEqual([['r', 'L']]);
+  });
+
+  it('C6: a joint whose part carries a stored rect tenon on its contacting end lists nothing, built or faulted', () => {
+    const doc = planned();
+    const tenon = rectTenonsOf(handDoor().boards.find((b) => b.id === 'r') as Board)[0]!;
+    const withTenon = (t: typeof tenon): SloydDocument => ({ ...doc, boards: (doc.boards as Board[]).map((b) => (b.name === 'Bottom rail' ? { ...b, rectTenons: [{ ...t, end: 'min' as const }] } : b)) });
+    for (const d of [withTenon(tenon), withTenon({ ...tenon, length: 5 })]) {
+      const js = jointsOf(d);
+      const got = old(d);
+      const k = js.findIndex((j) => j.sides.some((x) => x.b.name === 'Bottom rail') && j.sides.some((x) => x.b.name === 'Left stile'));
+      expect(k).toBeGreaterThanOrEqual(0);
+      expect(got[k]).toEqual([[], []]);
+      expect(got.filter((_, i) => i !== k).every(([a, b2]) => a.length === 1 && b2.length === 1)).toBe(true);
+    }
+  });
+
+  it('a through or a stepped mortise in the contact is not listed', () => {
+    const doc = planned();
+    const flat = flatDocument(doc);
+    const i = flat.boards.findIndex((b) => b.name === 'Left stile');
+    const [m] = mortisesOf(flat.boards[i]!);
+    const through = withMortisePatch(flat, i, m!.id, { through: true, depth: undefined });
+    const d2: SloydDocument = { ...doc, boards: through.boards as Board[] };
+    const ids = old(d2).flat(2);
+    expect(ids).not.toContain(m!.id);
+  });
+});

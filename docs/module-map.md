@@ -662,10 +662,14 @@ src/
 │   │                     part A's material), looseFills (weight's equal-volume swap: side B only, only when its material differs from A's; for weight.ts
 │   │                     jointFills; empty without a scan when every part is one material; the cut list passes its joints), looseLockedMortises (part →
 │   │                     the mortise ids paired on it OR on any part sharing its storage, Shape users or Definition placements → the partner's display
-│   │                     name, the part's own first; ONE scan; the store gate's and RectTenons' ONE reader), hasBlindMortise (the gate's per-part test,
+│   │                     name, the part's own first; ONE scan; the store gate's and RectTenons' ONE reader), claimedMortises / looseOldMortises (fu 901: a joint's old loose mortises by CONTACT; C6 a stored rect tenon on the end), hasBlindMortise (the gate's per-part test,
 │   │                     Viewport's memo), looseTenonHalves (fu 909: each joined mortise's engaged wood, mouth to depth − c, ONE exact convex piece,
 │   │                     part A's material on both; keyHalves' shape), someLoosePair (the recogniser's exact geometric pre-check before any claim or
 │   │                     fault); looseTenons.joints / .measure / .halves tests, viewport/looseHalvesPerf.test.ts
+│   ├── looseAgain.ts     Loose tenon the joints again + Remove loose tenons (fu 901, inv 71; its own module so looseTenons.ts stays a leaf), numbers
+│   │                     only: looseAgainPlan (biscuits' fixed point over looseTenonPlan's only/thicknessFor; refusals before planning:
+│   │                     nothing, one mortise in two joints, shared storage), removeLoosePlan / applyRemoveLoose (recognised pairs touching the
+│   │                     selection + contact candidates; no refusing finder), looseJointsInSelection (the panel's visibility count); looseAgain tests
 │   ├── looseTenonPlan.ts Loose tenon the joints (loose tenons §7, inv 71; its OWN module, LT-R3, Ruling 6, so looseTenons.ts stays a leaf), numbers
 │   │                     only (its sentences looseTenonText.ts'): LooseFields (null = Auto), LOOSE_COUNT_MAX (24, read by the panel), looseTenonPlan (THE
 │   │                     planner, pure: LOOSE_COUNT / LOOSE_NO_JOINT; biscuits.ts buttJoints unchanged, its lean refusal re-said as looseLeaning and any

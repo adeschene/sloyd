@@ -873,7 +873,7 @@ export function sharedOutsideSelection(doc: SloydDocument, written: readonly str
 /** The largest of `sizes` (`BISCUIT_SIZES` is largest first: #20, #10, #0, H9, FF). */
 const largestSize = (sizes: readonly BiscuitSize[]): BiscuitSize => BISCUIT_SIZES.find((z) => sizes.includes(z))!;
 /** A joint's key from its two world part ids, SORTED so it never depends on the finder's side order. */
-const jointKey = (sides: readonly string[]) => [...sides].sort().join('\u0000');
+export const jointKey = (sides: readonly string[]) => [...sides].sort().join('\u0000');
 
 /**
  * `doc` with the slots `drop` names (world part id → slot ids, of one kind) taken off, through the kind's ONE writer and
@@ -882,6 +882,16 @@ const jointKey = (sides: readonly string[]) => [...sides].sort().join('\u0000');
  * taken off (ids are per part, never global: two parts may hold the same slot id). Returns the trial and the stripped world parts.
  */
 function withoutSlots(doc: SloydDocument, drop: ReadonlyMap<string, ReadonlySet<string>>, kind: 'miter' | 'face'): { trial: SloydDocument; parts: Map<string, Board> } {
+  return stripPerGroup(doc, drop, (b, off) => (kind === 'miter'
+    ? withMiterSlots(b, miterSlotsOf(b).filter((x) => !off.has(x.id)))
+    : withBiscuitSlots(b, biscuitSlotsOf(b).filter((x) => !off.has(x.id)))));
+}
+
+/** `withoutSlots`' per-STORAGE-GROUP strip for any feature list (Loose tenon again, fu 901, reuses it for mortises): the ids in
+ *  `drop` are unioned per group (a Shape's users; every placement of one stored part, `storageKey`) and `strip` takes that union off
+ *  each written world part, so `writeBackParts` writes every member the SAME list. Returns the trial and the stripped world parts. */
+export function stripPerGroup(doc: SloydDocument, drop: ReadonlyMap<string, ReadonlySet<string>>,
+  strip: (b: Board, off: ReadonlySet<string>) => Board): { trial: SloydDocument; parts: Map<string, Board> } {
   const world = new Map(worldParts(doc).map((b) => [b.id, b]));
   const groupOf = (id: string) => {
     const w = world.get(id)!;
@@ -894,18 +904,12 @@ function withoutSlots(doc: SloydDocument, drop: ReadonlyMap<string, ReadonlySet<
     byGroup.set(groupOf(id), g);
   }
   const parts = new Map<string, Board>();
-  for (const id of drop.keys()) {
-    const b = world.get(id)!;
-    const off = byGroup.get(groupOf(id))!;
-    parts.set(id, kind === 'miter'
-      ? withMiterSlots(b, miterSlotsOf(b).filter((x) => !off.has(x.id)))
-      : withBiscuitSlots(b, biscuitSlotsOf(b).filter((x) => !off.has(x.id))));
-  }
+  for (const id of drop.keys()) parts.set(id, strip(world.get(id)!, byGroup.get(groupOf(id))!));
   return { trial: writePlanned(doc, parts), parts };
 }
 
 /** Every part the trial stripped is written by the plan, or the planner throws (else the apply would leave the old slots on it). */
-function assertCovers(stripped: ReadonlyMap<string, Board>, planned: ReadonlyMap<string, Board>, who: string): void {
+export function assertCovers(stripped: ReadonlyMap<string, Board>, planned: ReadonlyMap<string, Board>, who: string): void {
   for (const id of stripped.keys()) if (!planned.has(id)) throw new Error(`${who}: ${id} lost its old slots but is not in the plan`);
 }
 

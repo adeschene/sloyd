@@ -1,0 +1,163 @@
+import type { Board, Mortise, SloydDocument } from './types';
+import { flatDocument } from './tree';
+import { assertCovers, buttJoints, jointKey, sharedOutsideSelection, stripPerGroup, type ButtJoint } from './biscuits';
+import { withMortises, mortisesOf } from './mortises';
+import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
+import { looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
+import { leans } from './lean';
+import { buttLeaning } from './biscuitText';
+import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared, looseLeaning } from './looseTenonText';
+import { writePlanned } from './splines';
+
+/*
+ * LOOSE TENON THE JOINTS AGAIN, and REMOVE LOOSE TENONS (fu 901, loose tenon again spec `2026-12-01-sloyd-loose-tenon-again-design.md`).
+ * Its own module (as `looseTenonPlan.ts`), so `looseTenons.ts` stays a leaf. Pure and numbers-only: every sentence is
+ * `looseTenonText.ts`'. Nothing new is stored: both actions write mortise lists through `withMortises`, per storage group.
+ */
+
+/** The finder over `ids` (`buttJoints`), its one refusal (a lean) re-said in loose-tenon words, as `looseTenonPlan` does. */
+function finder(doc: SloydDocument, ids: readonly string[]): ButtJoint[] | string {
+  const flat = flatDocument(doc);
+  const found = buttJoints(flat, ids);
+  if (typeof found !== 'string') return found;
+  const lean = flat.boards.find((b) => ids.includes(b.id) && leans(b) && buttLeaning(b.name) === found);
+  if (!lean) throw new Error(`looseAgain: buttJoints refused for a reason other than a lean: ${found}`);
+  return looseLeaning(lean.name);
+}
+
+/** The shared-storage refusal (spec §4 step 2, C9) over the parts written, or null. */
+function linkedOutside(doc: SloydDocument, written: Iterable<string>, ids: readonly string[]): string | null {
+  const x = sharedOutsideSelection(doc, [...new Set(written)], ids);
+  return x ? looseAgainLinked(x.part, x.other) : null;
+}
+
+/** `stripPerGroup` for mortise lists. */
+const withoutMortises = (doc: SloydDocument, drop: ReadonlyMap<string, ReadonlySet<string>>) =>
+  stripPerGroup(doc, drop, (b: Board, off) => withMortises(b, mortisesOf(b).filter((m) => !off.has(m.id))));
+
+/**
+ * Loose tenon the joints AGAIN (spec §4) among world parts `ids`: the plan (applied with `applyLooseTenons`), or a whole-action
+ * refusal sentence, every one before any planning. The joints (`buttJoints`; a lean refuses); the LOOSE-TENONED ones, by contact
+ * (`looseOldMortises`), else `LOOSE_AGAIN_NOTHING`; one old mortise in two joints refuses (`looseAgainShared`, C8, as biscuits' M8);
+ * the shared-storage refusal over every loose-tenoned joint's parts (C9); then the FIXED POINT (C3, `buttAgainPlan`'s): plan on the
+ * trial without the old mortises of joint set J, restricted to J, Thickness Auto KEPT (the old `min(long, short)`, the largest when
+ * mixed, C1); a skipped set K leaves J and keeps its old mortises; repeat until nothing more is skipped. Each kept joint is named, its
+ * reason carrying `LOOSE_AGAIN_KEPT`, in the finder's order. Width, Count and Depth Auto re-derive (C2).
+ */
+export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields): LoosePlan | string {
+  const all = finder(doc, ids);
+  if (typeof all === 'string') return all;
+  const claimed = claimedMortises(flatDocument(doc));
+  type Job = { k: number; key: string; old: { id: string; mortises: Mortise[] }[]; thickness: number };
+  const jobs: Job[] = [];
+  all.forEach((j, k) => {
+    const sides = looseOldMortises(j, claimed);
+    const ms = sides.flat();
+    if (ms.length === 0) return;
+    jobs.push({ k, key: jointKey([j.a, j.b]), old: j.sides.map((s, w) => ({ id: s.b.id, mortises: sides[w]! })), thickness: Math.max(...ms.map((m) => Math.min(m.long, m.short))) });
+  });
+  if (jobs.length === 0) return LOOSE_AGAIN_NOTHING;
+  const owner = new Map<string, Job>();
+  for (const j of jobs) for (const o of j.old) for (const m of o.mortises) {
+    const key = `${o.id}\u0000${m.id}`;
+    const first = owner.get(key);
+    if (first && first !== j) {
+      const other = (job: Job) => all[job.k]!.sides.find((s) => s.b.id !== o.id)!.b.name;
+      const holder = all[j.k]!.sides.find((s) => s.b.id === o.id)!.b.name;
+      return looseAgainShared(holder, other(first), other(j));
+    }
+    owner.set(key, j);
+  }
+  const linked = linkedOutside(doc, jobs.flatMap((j) => j.old.filter((o) => o.mortises.length > 0).map((o) => o.id)), ids);
+  if (linked) return linked;
+
+  const J = new Map(jobs.map((j) => [j.key, j]));
+  const kept: (LoosePlan['skipped'][number] & { k: number; ids: [string, string] })[] = [];
+  const named = () => {
+    const ks = [...kept].sort((x, y) => x.k - y.k);
+    return { skipped: ks.map(({ a, b, reason }) => ({ a, b, reason })), skippedIds: ks.map((x) => x.ids) };
+  };
+  for (;;) {
+    if (J.size === 0) return { parts: new Map(), joints: 0, ...named() };
+    const drop = new Map<string, Set<string>>();
+    for (const j of J.values()) for (const o of j.old) for (const m of o.mortises) drop.set(o.id, (drop.get(o.id) ?? new Set()).add(m.id));
+    const { trial, parts: stripped } = withoutMortises(doc, drop);
+    const plan = looseTenonPlan(trial, ids, f, {
+      only: (j) => J.has(jointKey([j.a, j.b])),
+      thicknessFor: (j) => J.get(jointKey([j.a, j.b]))?.thickness ?? null,
+    });
+    if (typeof plan === 'string') return plan;
+    if (plan.skipped.length === 0) {
+      assertCovers(stripped, plan.parts, 'looseAgainPlan');
+      return { ...plan, ...named() };
+    }
+    for (const [i, s] of plan.skipped.entries()) {
+      const job = J.get(jointKey(plan.skippedIds[i]!));
+      if (!job) throw new Error(`looseAgainPlan: skipped ${s.a} – ${s.b} is not a joint being loose-tenoned again`);
+      J.delete(job.key);
+      kept.push({ ...s, reason: s.reason + LOOSE_AGAIN_KEPT, k: job.k, ids: plan.skippedIds[i]! });
+    }
+  }
+}
+
+/*
+ * ---- Remove loose tenons (spec §5, C5, C7): NO refusing finder (Remove biscuits' rule: a lean, a part no longer offered, or two
+ *      parts no longer touching would otherwise leave one-at-a-time removal as the only way). ---- */
+
+/** Remove's plan: every written world part with its new list; the mortises taken; the joints they came from. */
+interface LooseRemovePlan { parts: Map<string, Board>; mortises: number; joints: number }
+
+/**
+ * The ONE walk under `removeLoosePlan` and `looseJointsInSelection`: (a) every RECOGNISED loose pair (`looseTenonJoints`) with
+ * either part in `ids`, both halves; (b) when `buttJoints` does not refuse, every selected contact's old loose mortises
+ * (`looseOldMortises`: by contact, a lone half too). A joint (part pair) counts once. `linked` is the shared-storage refusal (C9),
+ * or null; nothing is written here.
+ */
+function removeDrop(doc: SloydDocument, ids: readonly string[]): { drop: Map<string, Set<string>>; joints: number; linked: string | null } {
+  const flat = flatDocument(doc);
+  const picked = new Set(ids);
+  const drop = new Map<string, Set<string>>();
+  const joints = new Set<string>();
+  const take = (part: string, m: string) => drop.set(part, (drop.get(part) ?? new Set()).add(m));
+  for (const lj of looseTenonJoints(flat)) {
+    const [a, b] = [flat.boards[lj.a]!.id, flat.boards[lj.b]!.id];
+    if (!picked.has(a) && !picked.has(b)) continue;
+    for (const p of lj.pairs) { take(a, p.ma); take(b, p.mb); }
+    joints.add(jointKey([a, b]));
+  }
+  const found = buttJoints(flat, ids);
+  if (typeof found !== 'string') {
+    const claimed = claimedMortises(flat);
+    for (const j of found) {
+      const sides = looseOldMortises(j, claimed);
+      if (sides[0].length + sides[1].length === 0) continue;
+      j.sides.forEach((s, w) => { for (const m of sides[w]!) take(s.b.id, m.id); });
+      joints.add(jointKey([j.a, j.b]));
+    }
+  }
+  return { drop, joints: joints.size, linked: drop.size === 0 ? null : linkedOutside(doc, drop.keys(), ids) };
+}
+
+/**
+ * Remove loose tenons among world parts `ids` (spec §5): the plan, or a refusal sentence (before any mutation): nothing found,
+ * `LOOSE_REMOVE_NOTHING`; a written part sharing its mortises with an unselected part, `looseAgainLinked` (C9). The lists are written
+ * per storage group (`stripPerGroup`), so a Shape's users and every placement of a stored part stay in agreement.
+ */
+export function removeLoosePlan(doc: SloydDocument, ids: readonly string[]): LooseRemovePlan | string {
+  const { drop, joints, linked } = removeDrop(doc, ids);
+  if (drop.size === 0) return LOOSE_REMOVE_NOTHING;
+  if (linked) return linked;
+  const { parts } = withoutMortises(doc, drop);
+  return { parts, mortises: [...drop.values()].reduce((n, x) => n + x.size, 0), joints };
+}
+
+/** Write a Remove plan: the stripped parts through `writePlanned` (keepWorld, inv 46), in ONE document (one `edit()`). */
+export function applyRemoveLoose(doc: SloydDocument, plan: LooseRemovePlan): SloydDocument {
+  return plan.parts.size === 0 ? doc : writePlanned(doc, plan.parts);
+}
+
+/** How many loose-tenoned joints Remove sees among `ids` (the panel shows Again and Remove when it is above 0). The SAME walk, no
+ *  list written; a shared-storage refusal does not hide the buttons (pressing one says why). */
+export function looseJointsInSelection(doc: SloydDocument, ids: readonly string[]): number {
+  return removeDrop(doc, ids).joints;
+}

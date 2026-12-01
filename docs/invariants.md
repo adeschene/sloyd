@@ -4213,4 +4213,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`joineryRefusal`); Refine keeps it whole (`keptWhole`); Stretch, Level the ends, box joints, dovetails and resizes treat it as a
       mortised part (a resize that separates a pair leaves two ordinary mortises; the check reports what then hangs). Generate is
       unchanged and its schema byte-identical (fu 322). A rolled-back build keeps both mortises and loses only what is derived.
+    - **Loose tenon the joints again, and Remove loose tenons** (fu 901; spec `2026-12-01-sloyd-loose-tenon-again-design.md`; `looseAgain.ts`,
+      its own module). A joint's OLD loose mortises are found by CONTACT (`looseOldMortises`: on the side's face, blind, step-free,
+      mouth overlapping the contact rectangle, not claimed by a seated cut tenon, `claimedMortises`), never by the recogniser, since a
+      resize may have broken the pairing. **A joint either of whose parts carries a STORED rect tenon on its contacting end is never
+      touched, built, faulted or seated alike (C6).** Again (`looseAgainPlan`): every refusal before any planning (nothing loose; one old
+      mortise in two joints, `looseAgainShared`; shared storage outside the selection, `looseAgainLinked`); then biscuits' FIXED POINT:
+      `looseTenonPlan(trial, ids, f, { only, thicknessFor })` on the document without the old mortises of joint set J; a skipped joint
+      leaves J and KEEPS its old mortises (named, `LOOSE_AGAIN_KEPT`); Thickness Auto KEEPS the old, Width, Count and Depth Auto
+      re-derive. Remove (`removeLoosePlan`): no refusing finder (Remove biscuits' rule): the recognised pairs touching the selection,
+      both halves, plus the contact candidates when `buttJoints` does not refuse. Both strip per STORAGE group (`stripPerGroup`) and are
+      ONE `edit()`. Accepted limit (C7): a half whose pair is broken and whose mouth left every contact is found by neither (it is then
+      an ordinary, unlocked mortise).
     - Residue: follow-ups 898–911; fu 674 stays open for the Apron section's `Loose tenon` joint and raked legs.
