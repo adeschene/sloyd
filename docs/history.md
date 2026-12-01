@@ -8551,3 +8551,36 @@ a following chamfer now names the chamfer's own remedy instead of "add it under 
 model's `"angles"` field name to the person; the menu's preset says `stopped`.
 
 Suite at the end: 506 files, 16479 tests passed, 2 todo (the `curvesPerf` and `keysPerf` guards fail under load and pass alone).
+
+## 2026-12-01 (loose tenons, fu 674, and its copy review, fu 906; two deploys, no schema change)
+
+**Choosing it.** NEXT named nothing; the user picked loose tenons from four feature-sized candidates, then answered "use your best
+judgement" to every design question, so the spec's calls (C1–C11) and the build's rulings (LT-R1–R16) are Claude's, listed at each
+handoff. fu 674 asked for loose tenons on aprons; the biscuit rounds had shown one layout serves every square butt joint, so this
+round reused `buttJoints` and built **Loose tenon the joints** beside Biscuit the joints. Plumb PLAIN aprons came free (an end against
+a leg's face is a butt); Add apron's own aprons are never offered, so fu 674 stays open for the Apron section's joint and raked legs.
+
+**The shape of it.** Nothing new is stored: each half is an inv 67 mortise, and `looseTenonJoints` recognises two facing blind ones
+(after `mortiseJoints`, one joint per mortise), so an older build sees two plain mortises and loses only what is derived — no bump.
+The tenon is derived: a cut-list block grouped by the rounded blank, Buying pieces, and an equal-volume weight swap (a same-material
+project weighs exactly as before). The planner measured first: Auto T a third of the across, h ≤ 1", W ≤ 2", and the corner rule
+that shortens two mortises meeting inside one leg (centred aprons: 11/16" on the leg side). A mortise into end grain had never been
+tested; Task 1 pinned it before anything relied on it.
+
+**How it was built.** Subagent-driven, nine tasks, each reviewed. What the reviews caught: a turned-stored half swapping thickness
+and width (min/max), an import from `aprons.ts` that would have looped `designCheck` through the planner graph (the clearance moved
+to `mortises.ts`, the planner to its own module), cut-list rows split on exact lengths that print the same line, a leaning part
+refused in biscuit words, added feature faults all worded "meets", and a per-row recogniser scan on every drag frame. The final
+whole-branch review found the one real defect: the paired-mortise lock read only the part being edited, but mortises are SHARED
+(inv 45), so editing an unpaired linked copy silently broke the other copy's joint (reproduced); the lock now covers the whole
+storage group. The browser checklist itself needed two fix rounds (it claimed behaviour the code does not have).
+
+**Verification.** 24 checks PASS in the user's Chrome (projects built in the page from the fixtures, the real button pressed); 18,
+a mirrored instance, unit-tested only. Two checklist expectations were wrong, not the code: Buying packs the tenon blanks onto the
+parts' board (no separate line), and Plans carries no Loose tenons block (as Splines and Keys). By eye owed: 3, 13, 24 print.
+
+**The copy review (fu 906, `5c32002e`).** The user's "use your suggestions": skips state the need and name the part (as the biscuit
+copy review did), a linked copy's mortise row says whose tenon it is (`via`), Buying got its own planing note, and the parse and
+lock sentences match their reviewed siblings.
+
+Suite at the end: 517 files, 16599 tests passed, 2 todo.
