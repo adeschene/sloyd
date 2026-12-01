@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, Mortise, SloydDocument } from './types';
 import { createBoard, createDocument, flatDocument } from './document';
-import { looseCarcase, plainDoorFrame } from './looseTenonFixtures';
+import { plainDoorFrame, plumbTable } from './looseTenonFixtures';
 import { applyLooseTenons, looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
 import { looseLockedMortises, looseTenonJoints } from './looseTenons';
 import { applyRemoveLoose, looseAgainPlan, looseJointsInSelection, removeLoosePlan } from './looseAgain';
@@ -49,9 +49,14 @@ describe('looseAgainPlan (fu 901, spec §4)', () => {
     }
   });
 
-  it('a carcase whose corners the corner rule shortened: Again twice leaves the same depths', () => {
-    const doc = tenon({ ...createDocument('Case'), boards: looseCarcase({ divider: true }) });
+  it('a table whose leg corners the corner rule shortened: Again twice leaves the same depths', () => {
+    // `plumbTable(true)`: centred aprons, so each leg's two mortises meet square and the corner rule shortens them (final review M1:
+    // the carcase had no corner, so it could not test this).
+    const doc = tenon({ ...createDocument('Table'), boards: plumbTable(true) });
     const depths = (d: SloydDocument) => worldParts(d).map((b) => mortisesOf(b).map((m) => m.depth).sort());
+    const legs = worldParts(doc).filter((b) => b.posture === 'upright');
+    const fresh = Math.max(...worldParts(doc).filter((b) => b.posture !== 'upright').flatMap((b) => mortisesOf(b).map((m) => m.depth as number)));
+    expect(legs.flatMap((b) => mortisesOf(b)).some((m) => (m.depth as number) < fresh - 1e-9)).toBe(true);
     const once = applyLooseTenons(doc, again(doc));
     const twice = applyLooseTenons(once, again(once));
     expect(depths(once)).toEqual(depths(doc));

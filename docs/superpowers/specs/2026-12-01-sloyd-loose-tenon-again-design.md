@@ -136,3 +136,20 @@ and every placement of a stored part stay in agreement, as `removeBiscuitsPlan`)
 - **C8** One mortise in two joints refuses Again (as biscuits). Cost: the user selects one joint at a time, or removes and re-plans.
 - Builder check 2026-12-01: questions 1–5 settled as above (1 → Remove's walk; 2 → C8; 3 → Depth re-derives; 4 → C7; 5 → C6); the
   per-storage-group strip and the cover assertion copied from biscuits.
+
+## Amended (build) — 2026-12-01
+
+The build and its final review found places where this text disagrees with itself; the code follows the builder-check settlements,
+and these lines govern over the sections above:
+
+- **LA-R1 (C1, §6, §7):** only **Thickness** Auto is kept; **Depth** Auto re-derives (builder check 3). §8 C1's "Thickness and Depth"
+  and §7's "thickness and depths kept" are superseded. The planner option is `thicknessFor(j)`, not `fieldsFor` with depths.
+- **LA-R2 (§3):** the reader is `looseOldMortises(j, claimed)` with `claimedMortises(flat)` in `looseTenons.ts`, not
+  `mortisesInContact(flat, s)`. The claim exclusion is unreachable through `buttJoints` (Add tenon grows a rail INTO its stile, so a
+  cut-tenoned joint is a box overlap, never an offered contact); C6 is the rule that bites.
+- **LA-R3 (§4 step 2):** the shared-storage refusal is `looseAgainLinked(part, other)`; `looseAgainShared(holder, a, b)` is C8's
+  one-mortise-in-two-joints refusal (§4 step 2a).
+- **LA-R4 (§5):** Remove returns `{ parts, mortises, joints }` and is written by `applyRemoveLoose`; `looseJointsInSelection` counts
+  the joints even when the shared-storage refusal applies (the buttons stay; pressing one says why).
+- **LA-R5 (§7):** the corner-rule idempotency test runs on `plumbTable(true)` (centred aprons, the legs' mortises shortened to
+  11/16"), not the divided carcase, which has no corner (final review M1).
