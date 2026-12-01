@@ -685,7 +685,7 @@ src/
 │   │                     named by feature and kind, LT-R7), until none faults; oneTargetPerGroup / outsideDefinition / writePlanned / linkSplit from
 │   │                     splines.ts; the looseTenonJoints ASSERTION by both world mouth centres within TOUCH), applyLooseTenons (writePlanned: ONE
 │   │                     document); looseTenons.plan / looseTenonPlan.assert tests, store.looseTenons.test.ts
-│   ├── looseTenonText.ts THE loose-tenon words (→ units; inv 19; copy draft, fu 674, review fu 906): the cut list's Loose tenons block heading
+│   ├── looseTenonText.ts THE loose-tenon words (→ units; inv 19; copy draft, fu 674, review fu 906; the Domino words, fu 899, reviewed fu 915, 919, 920: dominoName, dominoTypeName, the skips dominoTooThin / dominoAcrossTooThin / dominoTooShort / dominoTooShortFor / dominoWouldMeet / looseMeetsDomino, the readers' DOMINO_JOINTS_HOLDER, DOMINO_TYPE_NOTE, dominoKeyText, the Properties rows, DOMINO_MORTISE_LOCKED, the Tenon select's labels and DF 500 / DF 700 groups): the cut list's Loose tenons block heading
 │   │                     (LOOSE_TENONS_HEADING) and row (looseTenonRowLine, `N × <length> × <width> × <thickness>, <material>, loose tenons`,
 │   │                     the length printed UP at the display tick), Buying's looseTenonPieceName / looseTenonStockLabel (a loose tenon is long
 │   │                     grain, so its planing note is the parts' plain one); the planner's whole-action refusals (LOOSE_NO_JOINT, LOOSE_COUNT,
@@ -886,7 +886,7 @@ src/
 │   │                     TENON_SIZE_POSITIVE (the store's non-fault refusals, ruling T8b), tenonStale, legTenonFaulted
 │   ├── rectTenonText.ts  THE rectangular tenon and mortise words (→ units): rectTenonLine / mortiseLine (the bench lines; a faulted one's
 │   │                     `— check:`; the mortise judged with the band types), rectTenonText / mortiseText (the Plans key lines), throughRelationText (the relation words: Properties tenon line and Plans key only), the fault copy (the `'haunch'` sentence), the haunch / step words in `rectTenonLine` (top / bottom edge from the world frame), `mortiseText`, `mortiseFitText` (ONE `stepWords`: the slot clause, top / bottom end from `stepDirection`; `mortiseFaultText`'s step-alone `size` sentence; `mortiseFitHaunchAcross`), `MORTISE_FIT_STEP_CHANGED`, the Haunch select's `HAUNCH_NONE` / `haunchOption`; `verticalWordsOf` (a cut-list row says top / bottom only when every member gives the same words, fu 756);
-│   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40).
+│   │                     the mortise's tilt words are holeText's `tiltText`. Cut list: `rectTenonSignature` / `mortiseSignature` (inv 40). A Domino mortise whose section matches its size is named by it (`Mortise for a Domino 5 × 30 in …`; fu 915 C), a disagreeing mark prints the numbers.
 │   │                     The Tenons/Mortises sections' labels, `rectTenonShoulders`, the grow and kept-fault notes, Mortise to fit's readout.
 │   ├── holeDrawing.ts    miterSlotDrawingSegments (inv 68: per slot its mouth outline, wall edges and floor, tagged by slot id; a clean slot visibleOnly its mouth,
 │   │                     headedLines/squareLines tag a head's inner ring (each piece's mouth past the head) with `into`, and keep it under visibleOnly when seen into the head (R9)

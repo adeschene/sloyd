@@ -192,3 +192,4 @@ which govern over the sections above:
   from the table's keys (table order), so a size added to the type and the table cannot miss the loader's gate. The Materials dialog notes a
   marked type `Counted from the Domino joints` (`DOMINO_TYPE_NOTE`, as the biscuit note; copy to fu 915).
 - **DA-R12 (copy review, fu 915, the user's "use your suggestions"):** the strings A–D of fu 915's status; in particular §7's Plans line is now `Domino 5 × 30, <n> mortises` (no depth), and a Domino mortise's bench line names the size in place of its section and depth when the section matches.
+- **DA-R13 (after the round):** C2 superseded by fu 916 (`2026-12-01-sloyd-domino-df700-design.md`, schema 46): the DF 700 range is in the table; and the two remaining skips name the Domino (fu 919: too thin across; fu 920: too short, run and count).

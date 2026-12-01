@@ -8610,3 +8610,32 @@ shortened the button to `Loose tenon again` and put the two refusals in biscuits
 covered by tests). Each final review: no Critical or Important; minors recorded (fu 910, 914).
 
 Suite at the end: 523 files, 16649 tests passed, 2 todo (`curvesPerf` fails under load and passes alone).
+
+## 2026-12-01, evening (Dominos as bought hardware, fu 899, and its copy review, fu 915; the DF 700 sizes, fu 916; the two Domino skips, fu 919, 920; six deploys, schemas 45 and 46)
+
+**Choosing it.** NEXT named nothing; the user picked fu 899 from the loose-tenon residue, said they own no Domino joiner but wanted it
+in place, and left every choice to Claude ("go ahead with whatever makes sense"). The Domino widths were checked against Festool's and
+retailers' listings before anything was written.
+
+**Dominos (fu 899, schema 45).** A Domino is a loose tenon you BUY, so it is DECLARED, never recognised from shape (inv 55's biscuit
+rule): `Mortise.domino` on both halves, one table (`dominos.ts`), one decision (`dominoOf`: both marked alike, the section matches the
+table, each depth at least half the length). Its pairs leave the cut list and Buying and are counted on the Hardware list through a
+marked type made in the same edit; Plans and Properties name it; its mortises are read-only. The builder check found four real gaps
+before planning: the corner rule SHORTENED a mortise (a Domino cannot be shortened: the later joint is now skipped), a units switch
+moved the clearance under a stored depth (the length is now the table's, never the depths'), the too-shallow check could not fire for a
+Domino (its own check), and the Plans key could not see the partner (a `'domino'` kind chosen where the recogniser runs). Built
+subagent-driven in six tasks; the task reviews caught Again keeping a size from a lone half (Claude had first ruled it acceptable and
+withdrew the ruling: the spec governs) and a parse error surviving a Domino round trip in the panel. The final review promoted a
+hand-kept size list to Important (a future size would have been dropped on load) and asked for the drawn halves and the fill to read
+the table's length too. Browser check 6 PASS. The copy review named a Domino mortise by its size on every mortise line instead of a
+fraction that only approximates a metric part.
+
+**DF 700 (fu 916, schema 46).** Eight rows; the deployed 45 build's gate would have dropped their mortises, so a bump, argued on its
+own harm. The Tenon select is grouped DF 500 / DF 700. Executed inline with one final review (clean, four minors recorded). The browser
+check found the too-thin-across skip printing the Domino's 14 mm as `9/16"`; fu 919 and fu 920 named the Domino in that skip and in the
+two too-short skips.
+
+**Verification.** Browser checks in the user's Chrome: Dominos 6 PASS, DF 700 4 PASS, the copy rounds checked live. Every deploy
+verified by curl only (bundle sha256 at the edge and in-network, the old bundle 404, CSP).
+
+Suite at the end: 530 files, 16769 tests passed, 2 todo (`curvesPerf` and other timing guards fail under load and pass alone).
