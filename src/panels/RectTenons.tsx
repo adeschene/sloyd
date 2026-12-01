@@ -5,7 +5,7 @@ import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
 import { relationKey, throughRelations, type ThroughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
-import { loosePartnerOf } from '../document/looseTenons';
+import { loosePartnersOf } from '../document/looseTenons';
 import { looseMortiseRow } from '../document/looseTenonText';
 import { mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon } from '../document/aprons';
@@ -247,15 +247,12 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
 
 /** One stored mortise: Station, Inset and the sizes editable (`updateMortise`, refused only for what the edit ADDS), its frame,
  *  tilt and twist read-only in the bench line (`mortiseLine`, the cut list's own string), a kept fault noted, Remove. */
-function StoredMortise({ board, mortise, index, onRefused }: { board: Board; mortise: Mortise; index: number; onRefused: (r: string | null) => void }) {
+function StoredMortise({ board, mortise, index, partner, onRefused }: { board: Board; mortise: Mortise; index: number; partner: string | null; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
   const bandTypes = useStore((s) => s.doc.bandTypes);
   const updateMortise = useStore((s) => s.updateMortise);
   const removeMortise = useStore((s) => s.removeMortise);
   const kept = useMemo(() => mortiseFaults(board, mortise, bandTypes), [board, mortise, bandTypes]);
-  const doc = useStore((s) => s.doc);
-  // Half of a loose tenon (spec §8): read-only, Remove only. Gated: a document with fewer than two mortised parts scans nothing.
-  const partner = useMemo(() => loosePartnerOf(flatDocument(doc), board.id, mortise.id), [doc, board.id, mortise.id]);
   const { station, inset, long, short, depth, through } = mortise;
   // The blind depth Through OFF restores (spec §6.1): the stored one, else the last typed, else the size defaults'. Never stored on a through mortise.
   // The mortise's own blind depth is remembered while it is through (the stored one is gone then), and a typed one replaces it
@@ -407,6 +404,8 @@ export function RectTenons({ board }: { board: Board }) {
   // list. Computed ONCE per document here (a part with no tenon computes nothing), not per StoredTenon.
   const doc = useStore((s) => s.doc);
   const relations = useMemo(() => (tenons.length === 0 ? null : throughRelations(flatDocument(doc).boards, doc.bandTypes)), [doc, tenons.length]);
+  // Which mortises are half of a loose tenon (spec §8): ONE scan per document here, never per row (a part with no mortise scans nothing).
+  const partners = useMemo(() => (mortises.length === 0 ? new Map<string, string>() : loosePartnersOf(flatDocument(doc), board.id)), [doc, board.id, mortises.length]);
   return (
     <>
       <h3>Tenons{tenons.length > 0 && <span className="h3-count"> · {tenons.length}</span>}</h3>
@@ -414,7 +413,7 @@ export function RectTenons({ board }: { board: Board }) {
       {free && <AddTenon board={board} onRefused={setTenonError} />}
       {tenonError && <p className="field-error" role="alert">{tenonError}</p>}
       <h3>Mortises{mortises.length > 0 && <span className="h3-count"> · {mortises.length}</span>}</h3>
-      {mortises.map((m, i) => <StoredMortise key={m.id} board={board} mortise={m} index={i} onRefused={setMortiseError} />)}
+      {mortises.map((m, i) => <StoredMortise key={m.id} board={board} mortise={m} index={i} partner={partners.get(m.id) ?? null} onRefused={setMortiseError} />)}
       <AddMortise board={board} onRefused={setMortiseError} />
       {mortiseError && <p className="field-error" role="alert">{mortiseError}</p>}
     </>

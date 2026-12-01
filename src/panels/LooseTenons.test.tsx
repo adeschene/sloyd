@@ -7,6 +7,7 @@ import { createBoard, createDocument } from '../document/document';
 import type { SloydDocument } from '../document/document';
 import { LOOSE_COUNT } from '../document/looseTenonText';
 import { Properties } from './Properties';
+import { LooseTenons } from './LooseTenons';
 
 /** Loose tenons Task 7: the Loose tenons section. */
 const s = () => useStore.getState();
@@ -94,5 +95,15 @@ describe('the Loose tenons section', () => {
     open(plainDoorFrame(), ALL);
     act(() => s().setExplode(1));
     expect(button().closest('fieldset')?.disabled).toBe(true);
+  });
+
+  it('a note stays shown when the section hides afterwards (the selection shrinks to one part)', async () => {
+    useStore.setState({ looseTenonButts: () => ({ joints: 4, skipped: 0, note: 'Loose-tenoned 4 joints.' }) });
+    s().replaceDocument(plainDoorFrame());
+    const { rerender } = render(<LooseTenons ids={ALL} />);
+    await userEvent.setup().click(button());
+    rerender(<LooseTenons ids={['stile-l']} />);
+    expect(screen.getByText('Loose-tenoned 4 joints.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Loose tenons' })).toBeNull();
   });
 });

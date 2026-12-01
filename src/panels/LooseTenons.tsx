@@ -30,7 +30,8 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   const hidden = ids.length < 2 || (Array.isArray(joints) && joints.length === 0);
   // Hidden, the fields unmount and their parse errors go too.
   if (hidden && bad.some(Boolean)) setBad([false, false, false, false]);
-  if (hidden) return null;
+  // Hidden, a pending refusal or note still shows (BiscuitJoints' rule), so a success never vanishes with the section.
+  if (hidden) return error || note ? <>{error && <p className="field-error" role="alert">{error}</p>}{note && <p className="link-note">{note}</p>}</> : null;
   const refusal = typeof joints === 'string' ? joints : null;
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= LOOSE_COUNT_MAX ? Number(t) : null);

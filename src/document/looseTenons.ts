@@ -157,14 +157,20 @@ export function looseFills(flat: FlatDocument): Map<string, { volume: number; ma
   return out;
 }
 
-/** The display name of the part across the loose joint that holds mortise `mortiseId` of part `partId`, or null when that
- *  mortise is not half of a recognised loose pair (spec §8). */
-export function loosePartnerOf(flat: FlatDocument, partId: string, mortiseId: string): string | null {
+/** For part `partId`, each mortise id that is half of a recognised loose pair, mapped to the display name of the part across the
+ *  joint (spec §8). ONE recogniser scan; empty when the part is not in `flat` or holds no paired mortise. */
+export function loosePartnersOf(flat: FlatDocument, partId: string): Map<string, string> {
+  const out = new Map<string, string>();
   const i = flat.boards.findIndex((b) => b.id === partId);
-  if (i < 0 || !mortisesOf(flat.boards[i]!).some((m) => m.id === mortiseId)) return null;
+  if (i < 0) return out;
   for (const j of looseTenonJoints(flat)) {
-    if (j.a === i && j.pairs.some((p) => p.ma === mortiseId)) return flat.boards[j.b]!.name;
-    if (j.b === i && j.pairs.some((p) => p.mb === mortiseId)) return flat.boards[j.a]!.name;
+    if (j.a === i) for (const p of j.pairs) out.set(p.ma, flat.boards[j.b]!.name);
+    if (j.b === i) for (const p of j.pairs) out.set(p.mb, flat.boards[j.a]!.name);
   }
-  return null;
+  return out;
+}
+
+/** The partner of one mortise (the store gate's reader), or null when it is not half of a recognised loose pair. */
+export function loosePartnerOf(flat: FlatDocument, partId: string, mortiseId: string): string | null {
+  return loosePartnersOf(flat, partId).get(mortiseId) ?? null;
 }

@@ -3,6 +3,8 @@ import { useStore } from './store';
 import type { Board, SloydDocument } from '../document/document';
 import type { LooseFields } from '../document/looseTenonPlan';
 import { plainDoorFrame } from '../document/looseTenonFixtures';
+import { flatDocument } from '../document/tree';
+import { looseTenonJoints } from '../document/looseTenons';
 import { LOOSE_MORTISE_LOCKED } from '../document/looseTenonText';
 
 /*
@@ -78,13 +80,19 @@ describe('updateMortise on a paired mortise', () => {
     expect(r).toBe(LOOSE_MORTISE_LOCKED);
     expect(s().doc).toBe(before);
     expect(s().past.length).toBe(past);
-    // Removing the partner's mortise unpairs it.
-    const stile = (s().doc.boards as Board[]).find((b) => b.id === 'stile-l')!;
-    s().removeMortise('stile-l', stile.mortises![0]!.id);
-    const rail2 = (s().doc.boards as Board[]).find((b) => b.id === 'rail-b')!;
-    const m2 = rail2.mortises![0]!;
-    const ok = s().updateMortise('rail-b', m2.id, { station: m2.station + 0.0625, inset: m2.inset, long: m2.long, short: m2.short, depth: m2.depth });
-    expect(ok === null || typeof ok === 'string').toBe(true);
-    expect(ok).not.toBe(LOOSE_MORTISE_LOCKED);
+    // Removing the partner's mortise (found through the joint's pair) unpairs it.
+    const flat = flatDocument(s().doc);
+    const joint = looseTenonJoints(flat).find((lj) => [lj.a, lj.b].every((k) => ['rail-b', 'stile-l'].includes(flat.boards[k]!.id)))!;
+    const pair = joint.pairs[0]!;
+    const railIsA = flat.boards[joint.a]!.id === 'rail-b';
+    const railM = railIsA ? pair.ma : pair.mb;
+    const stileM = railIsA ? pair.mb : pair.ma;
+    s().removeMortise('stile-l', stileM);
+    const m2 = (s().doc.boards as Board[]).find((b) => b.id === 'rail-b')!.mortises!.find((x) => x.id === railM)!;
+    const pastBefore = s().past.length;
+    const ok = s().updateMortise('rail-b', railM, { station: m2.station + 0.0625, inset: m2.inset, long: m2.long, short: m2.short, depth: m2.depth });
+    expect(ok).toBeNull();
+    expect((s().doc.boards as Board[]).find((b) => b.id === 'rail-b')!.mortises!.find((x) => x.id === railM)!.station).toBe(m2.station + 0.0625);
+    expect(s().past.length).toBe(pastBefore + 1);
   });
 });
