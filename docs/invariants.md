@@ -309,10 +309,11 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     contact (the user's ruling: a miter does not hold). `faceContacts` stays on boxes. Joinery refuses any angle cut running
     into a joint (`joineryRefusal`); Refine accepts every kind in standard form (`worldTapers`, `worldAngles`) and refuses the rest (`'taper-form'`, `'angle-form'`). Do not raise `TOUCH` to make joints
     pass; do not drop the check. **Holes are ignored** by overlap, held/hangs, tip, contact and grounding: a hole never
-    decides support — with SIX exceptions, each a JOINT: a seated round tenon (below, inv 58), a dowel joint (below, inv 66), a
+    decides support — with SEVEN exceptions, each a JOINT: a seated round tenon (below, inv 58), a dowel joint (below, inv 66), a
     seated rectangular tenon in a mortise (below, inv 67), a spline joint's matched miter slots (below, inv 68), a key joint's
-    matched key kerfs (below, inv 69) and a biscuit joint's matched biscuit slots (inv 68: `biscuitJoints`, the same size on both; a
-    FACE biscuit slot's pair on two opposed stock faces, inv 70, is the same exception).
+    matched key kerfs (below, inv 69), a biscuit joint's matched biscuit slots (inv 68: `biscuitJoints`, the same size on both; a
+    FACE biscuit slot's pair on two opposed stock faces, inv 70, is the same exception) and a loose-tenon joint's paired mortises
+    (below, inv 71).
     **A LEANING part (splayed legs §7, inv 57) is measured on its real, leaned bodies:** a pair with a leaning part always takes the
     real-bodies overlap path (`worldBodyFaces`, now in `leanContacts.ts` with the lean composed; gated on the leaning part's REAL
     bounds, never its pre-lean solids, and never falling back to boxes), even with no angle cut; `partMass` weighs leaned bodies (the
@@ -384,6 +385,16 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     Its KEPT faults are `slot-fault`s naming a biscuit slot, after the miter slot faults and before the kerf faults. The joint list is
     built when `anySlot || anyFaceSlot` (`designCheck.ts`; `anySlot` alone never reached a face-only carcase, and it still gates the
     spline readers alone), so a document with no slot of either kind passes `partners` and `joint` exactly as before.
+    **A LOOSE-TENON JOINT is THE SEVENTH EXCEPTION** (loose tenons spec §6, inv 71; `looseTenons.ts`, THE recogniser
+    `looseTenonJoints`), on the key joint's terms: a mortise is hole-like (bodies stay mortise-free, inv 50) and the loose tenon no
+    body and no part, so a mortise reaches the checks as a loose half only when it is half of a recognised pair (two fault-free,
+    blind, step-free mortises on two parts, not claimed by a seated cut tenon, axes antiparallel, sections equal in either pairing,
+    mouths coinciding within `TOUCH`), which joins its two parts in `partners` (inv 39 (d)) and does nothing else: overlap, contact,
+    the footprint and `partMass` do not change (nothing was ever measured on a mortise; the pair's two mortises are already exempt as
+    holes, and no tenon solid exists to overlap). A faulted mortise is never a loose half; whatever reported it before reports it as
+    today. One gate (`hasLooseCandidates`: two different parts each with a blind, step-free mortise; no
+    fault or geometry read): a document without one passes `partners` and `joint` exactly as before (`designCheck.loose.test.ts`;
+    the `leanFreeChecks.test.ts` shas unchanged).
     **A part with a BUILT DOVETAIL is measured on its real bodies too** (dovetails spec §5.3, the user's ruling 2026-10-27, inv 62):
     `realBodied` = `isAngled(b) || builtTenons(b).length > 0 || builtDovetails(b).length > 0`, so a dovetailed corner's two
     interpenetrating boxes never read as overlap (its bodies partition the corner). Its contacts (`contactRegions`' last step,
@@ -499,9 +510,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     kind**, pushed both ways with the same rule; **a biscuit joint (inv 68: matched fault-free biscuit slots of ONE size on two parts'
     coinciding miter faces, `biscuitJoints`, never a spline joint; one pair is a joint) is the SIXTH kind**, pushed both ways with the
     same rule, and so is a FACE biscuit pair (inv 70: two face slots of ONE size on two parts' opposed stock faces, mouths coinciding
-    within `TOUCH`, a separate `biscuitJoints` entry of `kind: 'face'`; never paired with a miter slot; one pair is a joint), only
+    within `TOUCH`, a separate `biscuitJoints` entry of `kind: 'face'`; never paired with a miter slot; one pair is a joint); **a
+    loose-tenon joint (inv 71: two fault-free blind mortises on two parts, not claimed by a seated cut tenon, axes antiparallel, mouths
+    coinciding within `TOUCH`, `looseTenonJoints`; one pair is a joint) is the SEVENTH kind**, pushed both ways with the same rule
+    (`designCheck.ts`' `loose`, gated on `hasLooseCandidates`), only
     toward the floor, any part, no coverage threshold; `partners` and `joint` are built when there is a built round tenon, a dowel pair, a mortise joint, a spline joint, a
-    biscuit joint or a key joint. `without` is excluded as
+    biscuit joint, a key joint or a loose-tenon joint. `without` is excluded as
     for every clause. (d) is a full alternative to (a)–(c), for ANY part, leaning or not, with no coverage threshold (that belongs to
     the contact clauses), and it is asked BEFORE the leaning rule in `isHeld`, so **a leaning part is held by a joint too** (its own
     tenon or one seated in it), not only by resting. `groundedSet` stays the ONE walk: its `joint` predicate connects a seated pair,
@@ -2938,8 +2952,18 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     `keyFills`, `splineFills`' shape); with NO stored material the term is skipped (the net change would be zero, but only skipping it
     keeps the bits); a no-density key material comes off at the part's density and the total names it, partial; an unjoined or
     faulted kerf is not subtracted (fu 809). **`jointFills` (`weight.ts`) is the ONE fills source** for the cut list, `weightOf` and
-    `selectionWeight`: `splineFills` then `keyFills`, JOINED per part (a part may carry slots at one end and kerfs at the other), each
-    gated on its feature, so the three agree and a key-free document computes exactly what it did.
+    `selectionWeight`: `splineFills`, then `keyFills`, then `looseFills` (below), JOINED per part (a part may carry slots at one end,
+    kerfs at the other and loose-tenon mortises on a face), each gated on its feature, so the three agree and a key-free, loose-free
+    document computes exactly what it did.
+
+    **Loose tenons (inv 71, fu 674):** an EQUAL-VOLUME swap (spec §5, C10). For each recognised pair, each joined mortise's ENGAGED
+    wood `T × W × h` (`h` its stored depth less the clearance `c`, `mortiseClearance`; the clearance void is ignored, as a mortise is
+    above) is weighed as the tenon's material, part A's (the joint's first part in world order, C6). Side A swaps like for like and
+    adds NOTHING; side B adds a fill (`looseFills`, `splineFills`' shape, on B's own part, so the total is still exactly the sum of
+    the groups through `fillDelta`) ONLY when B's material differs from A's. So a same-material project weighs byte for byte as before,
+    and a loose-free one computes nothing (`jointFills`' third term gated on `hasLooseCandidates`). A tenon material with no density
+    comes off at the part's density and the total names it, partial, as a key's (never a silent undercount). The cut list's
+    `Loose tenons` block is never weighed itself (its weight is these fills).
 64. **`stretch.ts` `stretchPlan` is the ONE stretch decider** (parametric resize, "stretch"; spec
     `2026-10-28-sloyd-parametric-resize-design.md`), for both the panel's live preview and the store action (`stretchItems`): the two
     call it on the SAME three numbers (axis, size, line), so they cannot disagree. **Nothing is stored and there is no schema
@@ -3225,7 +3249,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       does not). Each mortise (`mortiseFor`): the
       tenon's world prism taken into the leg's frame — flags, station, inset and tilts through `boreRow` (the ONE bore core; its
       diameter unused), the twist solved through `mortiseFrame`'s own `e0`/`e1`/`σ`, zero slopes and twist omitted, null past the tilt
-      bound; depth = tenon length + `MORTISE_CLEARANCE` (1/16", 2 mm). **Tenon length** (`defaultTenonLength`): the deepest grid step
+      bound; depth = tenon length + `mortiseClearance` (1/16", 2 mm; `mortises.ts` since fu 674). **Tenon length** (`defaultTenonLength`): the deepest grid step
       at most `APRON_TENON_LENGTH_CAP` (1-1/4", 32 mm) at which neither leg's planned mortise meets one planned the same way from the
       ADJACENT face at the same height, offset toward THAT apron's outside — **1/2" on the square stool at 1/8"** (3/8" centred;
       Amended (build) AT-SD1). Refusals, in order, all before `edit()`: sizes not finite and positive (`APRON_TENON_SIZE_POSITIVE`); no
@@ -3348,6 +3372,12 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       mortise, passing the document's band types, and returns `[]` at once when no part has a mortise. The checks (inv 38, 39 (d)): a
       seated tenon's wood is excluded from overlap against its mortise's part ONLY (`withoutRectTenon`); every BUILT tenon's wood,
       seated or not, is never a contact; support is never granted by proximity.
+      **One joint per mortise ACROSS KINDS (fu 674, inv 71):** a mortise is either the seat of a cut tenon or half of a loose tenon,
+      never both. `mortiseJoints` claims FIRST (C4): `looseTenonJoints` runs it whenever some part has a built rect tenon and never
+      pairs a mortise it returned. Nothing but Loose tenon the joints writes two facing mortises (Mortise to fit and Add apron write a
+      mortise facing a TENON), so no existing project changes reading. A mortise half of a loose pair is READ-ONLY in Properties and
+      `updateMortise` refuses its edit (`LOOSE_MORTISE_LOCKED`, before any mutation); Remove stays and removes that mortise only.
+      `mortiseFaults` is not widened for it (both of this invariant's prohibitions stand as written).
     - **Every reader** (spec §6): load (`validateRectTenons`, `validateMortises`: a malformed entry DROPPED, a faulted well-formed one
       KEPT, a second tenon on one end dropped, a slope or twist stored as 0 dropped; ids per inv 33: rect-tenon ids share the round
       tenons' scope); versioning (36→37, document-level, no step: a 36 build silently drops both keys); links SHARED, never on a
@@ -4089,3 +4119,87 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`buttPickSmall`: the FF/H9 tail names only the sizes that fit, and is never offered on a typed Rows 2). `buttBiscuitPlan`'s assertion
       checks each planned slot against ITS planned partner (C9), by world mouth centre within `TOUCH`, never by id. Biscuit again keeps a joint's rows (a doubled glue-up thinned until row 2
       lies outside the contact is re-planned as one row; the stale faulted slot stays, see fu 866). Residue: follow-ups 863-867.
+
+71. **A loose tenon is two ordinary blind MORTISES (inv 67) on two parts, mouths coinciding across a contact; nothing about it is
+    stored but them (no schema change: schema 44, no new field). `looseTenons.ts` is its ONE home of recognition and derivation —
+    `looseTenonJoints` THE recogniser (after `mortiseJoints`; one joint per mortise), `hasLooseCandidates` THE gate, `looseTenonOf` THE
+    derived tenon, `looseFills` its weight fills, `looseLockedMortises` the paired-mortise lock — and
+    `looseTenonPlan.ts` `looseTenonPlan` the ONE planner of Loose tenon the joints** (fu 674; spec
+    `2026-11-30-sloyd-loose-tenons-design.md` and its *Amended (build)* block LT-R1–LT-R16). The planner has its own module (LT-R3,
+    Ruling 6) so the recogniser stays a light leaf that `designCheck.ts`, `cutlist.ts` and `weight.ts` import without the planners'
+    graph; every string is `looseTenonText.ts`' (copy draft). **A loose-free project is byte for byte as before in every reader**
+    (checks, cut list, weight, Buying, drawings): every new path is gated on `hasLooseCandidates` (two DIFFERENT parts each carry a
+    blind, step-free mortise; it reads no fault and no geometry), and without a recognised pair nothing is added — no `looseTenons`
+    key on the cut list (never `[]`, never `undefined`), no fill, no `partners` entry. **Support is never granted by proximity.**
+    **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
+    - **The recogniser** (`looseTenonJoints(flat)`, in the WORLD, every point through `toWorld`, the lean and a mirrored instance
+      composed, directions as differences of mapped points). Candidates: mortises that are BLIND, step-free, fault-free
+      (`mortiseFaults(b, m, flat.bandTypes)` empty) and NOT taken by a seated cut tenon — `mortiseJoints` claims FIRST (C4), and runs
+      only when some part has a built rect tenon (as the design check gates it). Two candidates on two different parts pair when, in
+      order: (1) their axes are ANTIPARALLEL (1e-9: each runs into its own part, away from the other); (2) their section edges are
+      parallel and sizes equal (1e-9) in EITHER pairing (long ↔ long, or the turned pairing), as `seatedInMortise`'s condition 3;
+      (3) their mouths' four world corners coincide BOTH WAYS within `TOUCH` (the reverse cover is load-bearing, as for slots); (4) each
+      `depth > c` (`c = mortiseClearance(units)`, 1/16", 2 mm; its home is `mortises.ts` since this round, LT-R2). Parts in world order
+      (`a < b`), `a`'s mortises in stored order against `b`'s; the first match wins and each mortise is used once, keyed by part index
+      AND id (ids repeat across copies). A through, stepped, faulted or claimed mortise is never a loose half.
+    - **The tenon is DERIVED, never stored** (`looseTenonOf`, UNROUNDED): thickness `T = min(ma.long, ma.short)` and width
+      `W = max(…)` (LT-R1, Ruling 4: either pairing stores the same rectangle), length `L = ma.depth + mb.depth − 2c`, the material
+      part A's (the joint's lower world index, C6), grain along `L`. No hardware (C3).
+    - **The checks** (invs 38, 39 (d)): a recognised pair joins its two parts in `partners` (the SEVENTH kind, both ways, only toward
+      the floor, no coverage threshold) and does nothing else; overlap, contact, the footprint and `partMass` are unchanged (mortises
+      are hole-like; the tenon has no body).
+    - **Weight** (inv 63): an EQUAL-VOLUME swap, `jointFills`' third term (`looseFills`): side A adds nothing; side B adds its
+      engaged volume `T × W × (depth − c)` at A's material ONLY when B's material differs. A same-material project weighs as before.
+    - **The cut list and Buying** (inv 18): a `Loose tenons` block after `Keys`, present only with a recognised pair; rows grouped by
+      (material, BLANK length, `W`, `T`) — the blank `L` rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule, never short), `W` and
+      `T` exact — so two tenons with one blank are ONE row, never two identical lines (LT-R4, Ruling 7); numbered on in the one series
+      after the Keys rows; every Definition copy and hidden part counts (inv 43). Pieces are plain `Board`s (`#loose:<row>.<k>`,
+      `isLooseTenonPiece`, length rounded UP again to the display tick), packed by Buying as key pieces are (`thinPiece`: never glued
+      up, a row's note said once; board-foot and sheet materials list them on their own `looseTenonStockLabel` line after the keys').
+    - **Loose tenon the joints** (`looseTenonPlan(doc, ids, fields)`, pure; `applyLooseTenons`; the store's `looseTenonButts`;
+      `panels/LooseTenons.tsx` below Biscuit the joints, two or more parts, inside `EditLock`). **ONE planner, every whole-action
+      refusal before `edit()`, every per-joint condition SKIPPED and named, ONE undo entry, the output ASSERTED against
+      `looseTenonJoints`.** The joints are `biscuits.ts` `buttJoints`, unchanged, and its contact test `faceBlocked` is imported, not
+      copied (LT-R5). Whole-action refusals: a Count outside 1..24 (`LOOSE_COUNT`), no offered joint (`LOOSE_NO_JOINT`), a leaning part
+      in a loose-tenon sentence (`looseLeaning`, LT-R6, Ruling 9: `buttJoints`' only refusal, re-said; any OTHER refusal from it throws,
+      fu 908), and the link and definition rules (`oneTargetPerGroup`, `outsideDefinition`, `linkSplit`, in loose-tenon words; there is
+      no mirror refusal: a mirrored part is written in its canonical stored form, `storedMortiseForm`).
+      Per joint, in order: already loose-tenoned (judged BEFORE `faceBlocked`, which would call its mortises `already joined`);
+      `faceBlocked` on either side; too thin; too shallow; a cut no stop clears (`looseInTheWay`); too short; then over every live joint
+      together the corner rule (would meet), and every planned mortise confirmed by `mortiseFaults` with every live new mortise on its
+      part, plus every existing miter slot, key kerf, face biscuit slot, rect tenon and round tenon on the TRIAL part re-confirmed by
+      its OWN decider (C11) — an ADDED fault skips the joint, named by feature AND kind (LT-R7, Ruling 11), until none faults.
+      Exploded or gesturing: a silent no-op (inv 47); a stale id: null; every joint skipped: the note, no `edit()`, no undo entry.
+    - **The numbers are closed form, never a search over the decider** (spec §7.2; measured, plan Amended (build)): Thickness Auto the
+      largest of `1/4, 5/16, 3/8, 1/2"` (`5, 6, 8, 10` mm) not over a third of the across, else the smallest whose `1/8"` (3 mm) walls
+      fit; centred EXACTLY across. Half-depth `h = min(1", extent − wall − c)` (25 mm) per side, floored to the grid, skip under `3/8"`
+      (9 mm); stored `depth = h + c`. Count Auto `round(run / spacing)`, 1..24, `6"`/`150 mm` end joints, `8"`/`200 mm` edge joints.
+      Width Auto `min(2", (usable − (N−1)·g)/N)` (50 mm), `g` `1/4"` (6 mm), floored; usable = run less each end's stop (`cutStops`
+      and `autoStopNeed` over the mortise prism, band strips as BB's, plus a `1/4"` (6 mm) margin, ceiled); skip when `W < 2T` or the row
+      does not fit. Stations by **inv 68's rounding rule** (`symmetricRound`: each from its nearer run end, a lone middle exact) in A's
+      STORED frame; B's mortise is written from the SAME world distance, so the mouths coincide; a mirrored part stores canonical flags
+      (`worldMortise0`, `storedMortiseForm` through `mirrorMortise`, inv 44).
+    - **The corner rule** (C9): two planned mortises on one part that meet ONLY each other and are SQUARE (axes perpendicular) are
+      each shortened on that part to clear the other's ORIGINAL prism by `TOUCH` (floored to the grid; the partner side keeps its
+      depth); under `3/8"` (9 mm), still meeting, or not square — two mortises meeting HEAD-ON from opposite faces of a thick post
+      included (LT-R8, Ruling 10; fu 907) — SKIPS the later joint in world order (`looseWouldMeet`). After any skip the rule re-runs
+      from the UNSHORTENED depths, so a corner whose partner went keeps its full depth.
+    - **The assertion:** every live joint's planned pairs are recognised loose pairs between its two parts, each matched by BOTH world
+      mouth centres within `TOUCH` (never a count alone), each recognised pair used once; else the planner throws.
+    - **A paired mortise** (Properties, `RectTenons.tsx`): its row reads `for a loose tenon into <partner>` and its fields are
+      READ-ONLY (C5); Remove stays and removes that mortise only (the partner becomes an ordinary, editable mortise). The partner map is
+      computed ONCE per mortise list in the parent (`looseLockedMortises`), never per row (LT-R9, Ruling 12). **The store refuses the
+      edit too** (`updateMortise` → `LOOSE_MORTISE_LOCKED`, before any mutation; LT-R11), so no caller can silently separate a joint.
+      **The lock covers the whole STORAGE GROUP:** a mortise is SHARED (inv 45), so the edit is written to the stored part and reaches
+      every Shape user and every Definition placement; a mortise is locked when it is paired on ANY world part sharing the edited
+      part's storage (the Shape's users, else `storageKey`), not only on the part itself. `looseLockedMortises(doc, partId)` is the
+      ONE reader, read by BOTH the store gate and the panel's partner map, so a row is read-only exactly when the store would refuse
+      (an unpaired user's row names its group-mate's partner). After a run the multi-selection section STAYS: `buttJoints` never
+      filters joined contacts, so it offers the same joints, and a second press skips every one as `already loose-tenoned` (its note
+      says so; LT-R10, Ruling 13).
+    - **Every other reader** reads the two mortises as any mortise today (spec §8): drawings, section caps, X-ray, snaps, explode and
+      Plans draw them as mortises (no new line, no callout); joinery, Repair and a joined Refine refuse a mortised part
+      (`joineryRefusal`); Refine keeps it whole (`keptWhole`); Stretch, Level the ends, box joints, dovetails and resizes treat it as a
+      mortised part (a resize that separates a pair leaves two ordinary mortises; the check reports what then hangs). Generate is
+      unchanged and its schema byte-identical (fu 322). A rolled-back build keeps both mortises and loses only what is derived.
+    - Residue: follow-ups 898–911; fu 674 stays open for the Apron section's `Loose tenon` joint and raked legs.

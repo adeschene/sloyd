@@ -40,11 +40,13 @@ import { dovetailsOf, dovetailValues, hasDovetails } from './dovetailModel';
 import { dovetailBenches } from './dovetailBench';
 import type { DovetailBench } from './dovetailBench';
 import { hasMiterSlots, miterSlotsOf, miterSlotValues } from './miterSlots';
-import { splineJoints, splineOf } from './splines';
+import { ceilToGrid, splineJoints, splineOf } from './splines';
 import { miterSlotCutLines, splinePieceName, splineRowLine } from './splineText';
 import { hasMiterKeys, miterKeysOf, miterKeyValues } from './miterKeys';
 import { keyJoints, keyOf as keyBlankOf, type Key } from './keyedMiters';
 import { keyPieceName, keyRowLine, miterKeyCutLines } from './keyText';
+import { hasLooseCandidates, looseTenonJoints, looseTenonOf, type LooseJoint, type LooseTenon } from './looseTenons';
+import { looseTenonPieceName, looseTenonRowLine } from './looseTenonText';
 import { biscuitSlotsOf, biscuitSlotValues, faceSlotPlace, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { faceBiscuitCutLine } from './biscuitText';
@@ -226,6 +228,32 @@ export interface KeyRow {
 /** The Keys block: its rows, and every key blank as a plain solid PIECE (a `Board`, never a document part) for Buying to pack. */
 export interface CutListKeys { rows: KeyRow[]; pieces: Board[] }
 
+/**
+ * One row of the Loose tenons block (loose tenons spec §5, fu 674): every loose tenon of one (material, BLANK length, width,
+ * thickness), the width and thickness EXACT (inv 18), the length the rounded blank (Ruling 7: grouped as `keysOf` groups keys,
+ * so two tenons with one blank are one row, never two identical lines). Not a part: derived from the loose joints (`looseTenonJoints`, `looseTenonOf`),
+ * never stored. `length` is the BLANK, `hA + hB` rounded UP to the grid (`keyOf`'s rule: never short); `width` and `thickness`
+ * are the mortise's section, exact. Numbered after the Keys block's rows (one series). Module-private (like
+ * `CutListLooseTenons`): nothing outside reads the type by name (Ruling 1, `exports.test.ts`); readers go through `CutList`.
+ */
+interface LooseTenonRow {
+  key: string;
+  number: number;
+  qty: number;
+  length: number;
+  width: number;
+  thickness: number;
+  material: string;
+  /** `4 × 2" × 2" × 1/4", Pine, loose tenons` (`looseTenonRowLine`). */
+  line: string;
+  /** The row's pieces' ids (`CutListLooseTenons.pieces`), in joint order. */
+  pieceIds: string[];
+}
+
+/** The Loose tenons block: its rows, and every tenon as a plain solid PIECE (a `Board`, never a document part) for Buying to
+ *  pack, `length` × `width` × `thickness`, grain along its length. */
+interface CutListLooseTenons { rows: LooseTenonRow[]; pieces: Board[] }
+
 export interface CutList {
   groups: CutListGroup[];
   /**
@@ -237,6 +265,10 @@ export interface CutList {
   /** The Keys block (keyed miters spec §6): present ONLY when the document has a key joint, absent otherwise (G5); not weighed
    *  here (the key's weight is its kerfs' fills, `jointFills`) nor nested with the parts. */
   keys?: CutListKeys;
+  /** The Loose tenons block (loose tenons spec §5): present ONLY when the document has a loose tenon joint, absent — never `[]`
+   *  or `undefined` — otherwise (G5); not weighed here (the tenon's weight is its mortises' fills, `jointFills`) nor nested with
+   *  the parts. */
+  looseTenons?: CutListLooseTenons;
   /** The piece's weighed pounds: exactly the sum of the groups' non-null `pounds` (weight spec §4.3). */
   pounds: number;
   /** `Weight: about 47 lb`, partial or not known (weight spec §5.1); null when the document has no parts. */
@@ -555,8 +587,10 @@ export function buildCutList(doc: FlatDocument): CutList {
   const catalog = catalogOf(doc);
   const groups = new Map<string, CutListGroup>();
   // The spline and key fills, recognised ONCE for the whole build (the joints are found once, never per part): `jointFills`,
-  // the ONE source `weightOf` and `selectionWeight` read too.
-  const fills = jointFills(doc);
+  // the ONE source `weightOf` and `selectionWeight` read too. The loose joints likewise: recognised once here and handed to both
+  // the fills and the Loose tenons block (gated: a document with no candidate scans nothing, G5).
+  const loose = hasLooseCandidates(doc) ? looseTenonJoints(doc) : null;
+  const fills = jointFills(doc, loose ?? []);
   const splineUnweighed = new Set<string>();
   const rows = new Map<string, CutListRow>();
   // Boards per group, kept beside the groups rather than on them: nesting
@@ -743,7 +777,9 @@ export function buildCutList(doc: FlatDocument): CutList {
   const splines = doc.boards.some(hasMiterSlots) ? splinesOf(doc, n) : null;
   // The Keys block (keyed miters spec §6): after the Splines block, numbered after its rows (one series); absent with no key joint.
   const keys = doc.boards.some(hasMiterKeys) ? keysOf(doc, n + (splines?.rows.length ?? 0)) : null;
-  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), notes, pounds, weight };
+  // The Loose tenons block (loose tenons spec §5): after the Keys block, numbered after its rows; absent with no loose joint.
+  const looseTenons = loose ? looseTenonsOf(doc, loose, n + (splines?.rows.length ?? 0) + (keys?.rows.length ?? 0)) : null;
+  return { groups: out, ...(splines ? { splines } : {}), ...(keys ? { keys } : {}), ...(looseTenons ? { looseTenons } : {}), notes, pounds, weight };
 }
 
 /** Every spline of `doc`'s spline joints (hidden parts count, inv 43), collapsed EXACTLY by (material, long, width, short,
@@ -819,6 +855,48 @@ function keysOf(doc: FlatDocument, last: number): CutListKeys | null {
   }
   return { rows, pieces };
 }
+
+/** Every loose tenon of `doc`'s loose joints (hidden parts and every Definition copy count, inv 43), collapsed by
+ *  (material, BLANK length, width, thickness) — the blank as `keysOf` keys a key's (Ruling 7), width and thickness exact —
+ *  rows numbered from `last + 1`, sorted by material label, then size descending; null
+ *  when there is none. A row's `length` is the blank, rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule); a piece's length
+ *  is rounded UP again to the display tick (`ceilToTick`, as `looseTenonRowLine` prints it) so Buying never reads it short. */
+function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: number): CutListLooseTenons | null {
+  const catalog = catalogOf(doc);
+  const byKey = new Map<string, { t: LooseTenon; pieces: Board[] }>();
+  for (const j of joints) {
+    for (let i = 0; i < j.pairs.length; i += 1) {
+      const exact = looseTenonOf(doc, j, i);
+      const blank = ceilToGrid(exact.length, doc.units);
+      const key = [exact.material, String(blank), String(exact.width), String(exact.thickness)].join('|');
+      let row = byKey.get(key);
+      if (!row) { row = { t: { ...exact, length: blank }, pieces: [] }; byKey.set(key, row); }
+      const t = row.t;
+      row.pieces.push({
+        id: '', name: '', length: ceilToTick(t.length, doc.units), width: t.width, thickness: t.thickness, position: [0, 0, 0], rotation: 0,
+        posture: 'flat', grain: 'length', material: t.material, cuts: [], angleCuts: [], holes: [], curves: [], profiles: [], bands: [], cornerRule: 'long', hardware: [],
+      });
+    }
+  }
+  if (byKey.size === 0) return null;
+  const sorted = [...byKey].sort(([ka, a], [kb, b]) =>
+    catalog.label(a.t.material).localeCompare(catalog.label(b.t.material))
+    || b.t.length - a.t.length || b.t.width - a.t.width || b.t.thickness - a.t.thickness || ka.localeCompare(kb));
+  const rows: LooseTenonRow[] = [];
+  const pieces: Board[] = [];
+  for (const [key, { t, pieces: own }] of sorted) {
+    const number = last + rows.length + 1;
+    own.forEach((p, i) => { p.id = `${LOOSE_TAG}${number}.${i + 1}`; p.name = looseTenonPieceName(number); });
+    rows.push({ key, number, qty: own.length, length: t.length, width: t.width, thickness: t.thickness, material: t.material,
+      line: looseTenonRowLine(own.length, t, catalog.label(t.material), doc.units), pieceIds: own.map((p) => p.id) });
+    pieces.push(...own);
+  }
+  return { rows, pieces };
+}
+
+const LOOSE_TAG = '#loose:';
+/** Whether `id` is a loose tenon piece's (`CutListLooseTenons.pieces`). */
+export const isLooseTenonPiece = (id: string) => id.startsWith(LOOSE_TAG);
 
 const KEY_TAG = '#key:';
 /** Whether `id` is a key piece's (`CutListKeys.pieces`). */

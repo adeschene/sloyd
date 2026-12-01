@@ -1,0 +1,109 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useStore } from '../store/store';
+import { plainDoorFrame } from '../document/looseTenonFixtures';
+import { createBoard, createDocument } from '../document/document';
+import type { SloydDocument } from '../document/document';
+import { LOOSE_COUNT } from '../document/looseTenonText';
+import { Properties } from './Properties';
+import { LooseTenons } from './LooseTenons';
+
+/** Loose tenons Task 7: the Loose tenons section. */
+const s = () => useStore.getState();
+const ALL = ['stile-l', 'stile-r', 'rail-b', 'rail-t'];
+const open = (doc: SloydDocument, ids: string[]) => {
+  s().replaceDocument(doc);
+  s().selectBoard(ids[0]!);
+  for (const i of ids.slice(1)) s().toggleSelected(i);
+  render(<Properties />);
+};
+const button = () => screen.getByRole('button', { name: 'Loose tenon the joints' }) as HTMLButtonElement;
+const real = s().looseTenonButts;
+afterEach(() => { act(() => { s().setExplode(0); useStore.setState({ looseTenonButts: real }); }); });
+
+describe('the Loose tenons section', () => {
+  it('shows the heading, the joint count, four Auto fields and the button', () => {
+    open(plainDoorFrame(), ALL);
+    expect(screen.getByRole('heading', { name: 'Loose tenons' })).toBeTruthy();
+    expect(screen.getByText('4 butt joints')).toBeTruthy();
+    for (const l of ['Thickness', 'Width', 'Depth', 'Count']) {
+      expect((screen.getAllByLabelText(l).at(-1) as HTMLInputElement).placeholder).toBe('Auto');
+    }
+    expect(button().disabled).toBe(false);
+  });
+
+  it('is absent for one part and for two parts that meet nowhere', () => {
+    open(plainDoorFrame(), ['stile-l']);
+    expect(screen.queryByRole('heading', { name: 'Loose tenons' })).toBeNull();
+  });
+  it('is absent when no joint is offered', () => {
+    const a = createBoard({ id: 'a', name: 'A', length: 10, width: 3, thickness: 0.75, position: [0, 0, 0] });
+    const b = createBoard({ id: 'b', name: 'B', length: 10, width: 3, thickness: 0.75, position: [0, 20, 0] });
+    open({ ...createDocument('X'), boards: [a, b] }, ['a', 'b']);
+    expect(screen.queryByRole('heading', { name: 'Loose tenons' })).toBeNull();
+  });
+
+  it('a Count outside 1..24 shows the error and disables the button; Auto again re-enables it', async () => {
+    open(plainDoorFrame(), ALL);
+    const user = userEvent.setup();
+    const count = screen.getAllByLabelText('Count').at(-1)!;
+    await user.type(count, '25{Enter}');
+    expect(screen.getByText(LOOSE_COUNT)).toBeTruthy();
+    expect(button().disabled).toBe(true);
+    await user.clear(count);
+    await user.type(count, '{Enter}');
+    expect(button().disabled).toBe(false);
+  });
+
+  it('a bad length shows an error and disables the button', async () => {
+    open(plainDoorFrame(), ALL);
+    const user = userEvent.setup();
+    await user.type(screen.getAllByLabelText('Thickness').at(-1)!, 'xyz{Enter}');
+    expect(button().disabled).toBe(true);
+  });
+
+  it('passes the typed fields to the store and shows its note; a field change clears it', async () => {
+    const spy = vi.fn(() => ({ joints: 4, skipped: 0, note: 'Loose-tenoned 4 joints.' }));
+    useStore.setState({ looseTenonButts: spy });
+    open(plainDoorFrame(), ALL);
+    const user = userEvent.setup();
+    await user.type(screen.getAllByLabelText('Thickness').at(-1)!, '3/8{Enter}');
+    await user.type(screen.getAllByLabelText('Count').at(-1)!, '2{Enter}');
+    await user.click(button());
+    expect(spy).toHaveBeenCalledWith(expect.arrayContaining(ALL), { thickness: 0.375, width: null, depth: null, count: 2 });
+    expect(screen.getByText('Loose-tenoned 4 joints.')).toBeTruthy();
+    await user.type(screen.getAllByLabelText('Width').at(-1)!, '1{Enter}');
+    expect(screen.queryByText('Loose-tenoned 4 joints.')).toBeNull();
+  });
+
+  it('shows a store refusal verbatim', async () => {
+    useStore.setState({ looseTenonButts: () => 'No way.' });
+    open(plainDoorFrame(), ALL);
+    await userEvent.setup().click(button());
+    expect(screen.getByRole('alert').textContent).toBe('No way.');
+  });
+
+  it('really loose-tenons the frame', async () => {
+    open(plainDoorFrame(), ALL);
+    await userEvent.setup().click(button());
+    expect(screen.getByText(/Loose-tenoned 4 joints/)).toBeTruthy();
+    expect(s().past.length).toBeGreaterThan(0);
+  });
+
+  it('is disabled when exploded (inside EditLock)', () => {
+    open(plainDoorFrame(), ALL);
+    act(() => s().setExplode(1));
+    expect(button().closest('fieldset')?.disabled).toBe(true);
+  });
+
+  it('a note stays shown when the section hides afterwards (the selection shrinks to one part)', async () => {
+    useStore.setState({ looseTenonButts: () => ({ joints: 4, skipped: 0, note: 'Loose-tenoned 4 joints.' }) });
+    s().replaceDocument(plainDoorFrame());
+    const { rerender } = render(<LooseTenons ids={ALL} />);
+    await userEvent.setup().click(button());
+    rerender(<LooseTenons ids={['stile-l']} />);
+    expect(screen.getByText('Loose-tenoned 4 joints.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Loose tenons' })).toBeNull();
+  });
+});

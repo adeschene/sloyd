@@ -21,6 +21,7 @@ import { KeyMiters, MiterKeysPart } from './KeyMiters';
 import { DowelMiters } from './DowelMiters';
 import { BiscuitMiters } from './BiscuitMiters';
 import { BiscuitJoints, FaceSlotsPart } from './BiscuitJoints';
+import { LooseTenons } from './LooseTenons';
 import { CamJointReadout, CamJointSection } from './CamJoint';
 import { StretcherReadout, StretcherSection } from './Stretcher';
 import type { AddedStretcher } from './Stretcher';
@@ -560,6 +561,8 @@ function GroupProperties({ library, onNewMaterial, onNewBandType, onStretcherAdd
       {boards.length >= 1 && <BiscuitMiters ids={selectedIds} />}
       {/* Butt biscuits spec §8.1: below Biscuit the miters; renders nothing when no butt, edge or T joint is offered. */}
       {boards.length >= 1 && <BiscuitJoints ids={selectedIds} />}
+      {/* Loose tenons spec §7.2: below Biscuit the joints; renders nothing for one part or with no offered joint. */}
+      {boards.length >= 2 && <LooseTenons ids={selectedIds} />}
       {/* Cam-and-bolt joint spec §4: exactly two parts. */}
       {boards.length === 2 && <CamJointSection ids={[boards[0]!.id, boards[1]!.id]} />}
       <Banding boards={boards} onNewBandType={onNewBandType} />

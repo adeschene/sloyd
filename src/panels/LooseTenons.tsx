@@ -1,0 +1,60 @@
+import { useMemo, useState } from 'react';
+import { useStore } from '../store/store';
+import { flatDocument } from '../document/tree';
+import { buttJoints } from '../document/biscuits';
+import { LOOSE_COUNT_MAX } from '../document/looseTenonPlan';
+import {
+  LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_THICKNESS, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
+  looseJointsCount,
+} from '../document/looseTenonText';
+import { formatLength, parseLength } from '../units/length';
+import { AutoField } from './SplineMiters';
+
+/**
+ * The Loose tenons section (loose tenons spec §7.2), below Biscuit the joints in the multi-selection panel (the caller wraps it in
+ * `EditLock`, inv 47). Not rendered for one part or with no offered joint; a whole-action refusal of the finder shows its sentence
+ * with a disabled button. The store's refusal is shown verbatim, on success its note. Any field change clears notes. Every field
+ * is an `AutoField`, which keeps `DimensionField`'s draft contract (inv 5).
+ */
+export function LooseTenons({ ids }: { ids: string[] }) {
+  const doc = useStore((s) => s.doc);
+  const units = doc.units;
+  const looseTenonButts = useStore((s) => s.looseTenonButts);
+  const joints = useMemo(() => (ids.length < 2 ? [] : buttJoints(flatDocument(doc), ids)), [doc, ids]);
+  const [f, setF] = useState<{ thickness: number | null; width: number | null; depth: number | null; count: number | null }>({ thickness: null, width: null, depth: null, count: null });
+  const [bad, setBad] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const clear = () => { setError(null); setNote(null); };
+  const flag = (i: number) => (b: boolean) => setBad((p) => (p[i] === b ? p : (p.map((x, j) => (j === i ? b : x)) as typeof p)));
+  const hidden = ids.length < 2 || (Array.isArray(joints) && joints.length === 0);
+  // Hidden, the fields unmount and their parse errors go too.
+  if (hidden && bad.some(Boolean)) setBad([false, false, false, false]);
+  // Hidden, a pending refusal or note still shows (BiscuitJoints' rule), so a success never vanishes with the section.
+  if (hidden) return error || note ? <>{error && <p className="field-error" role="alert">{error}</p>}{note && <p className="link-note">{note}</p>}</> : null;
+  const refusal = typeof joints === 'string' ? joints : null;
+  const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
+  const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= LOOSE_COUNT_MAX ? Number(t) : null);
+  const show = (v: number) => formatLength(v, units);
+  const set = (k: keyof typeof f) => (n: number | null) => { setF((p) => ({ ...p, [k]: n })); clear(); };
+  const run = () => {
+    const r = looseTenonButts(ids, f);
+    setError(typeof r === 'string' ? r : null);
+    setNote(r !== null && typeof r === 'object' ? r.note : null);
+  };
+  return (
+    <>
+      <h3>{LOOSE_HEADING}</h3>
+      {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{looseJointsCount((joints as unknown[]).length)}</p>}
+      <div className="field-grid field-grid-2">
+        <AutoField label={LOOSE_FIELD_THICKNESS} value={f.thickness} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('thickness')} onErrorChange={flag(0)} />
+        <AutoField label={LOOSE_FIELD_WIDTH} value={f.width} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('width')} onErrorChange={flag(1)} />
+        <AutoField label={LOOSE_FIELD_DEPTH} value={f.depth} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('depth')} onErrorChange={flag(2)} />
+        <AutoField label={LOOSE_FIELD_COUNT} value={f.count} show={String} parse={parseCount} error={LOOSE_COUNT} onCommit={set('count')} onErrorChange={flag(3)} />
+      </div>
+      <button className="add-cut" disabled={refusal !== null || bad.some(Boolean)} onClick={run}>{LOOSE_BUTTON}</button>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      {note && <p className="link-note">{note}</p>}
+    </>
+  );
+}

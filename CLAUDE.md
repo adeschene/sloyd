@@ -259,7 +259,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     (pocket-cell BOXES), never `solidWorldBox`; an ANGLED, CURVED or built-dovetail part is measured on real bodies
     (flat wood only — a sloped face is never a contact). Untapered results are byte-for-byte unchanged. Do not raise
     `TOUCH` to make joints pass; do not drop the check. **Holes are ignored** by every check, except the bores, mortises,
-    slots (spline or biscuit, miter or face) and kerfs of a recognised joint (invs 58, 66–70). **A built tenon's wood, tip included, is never a contact.**
+    slots (spline or biscuit, miter or face), kerfs and loose-tenon mortises of a recognised joint (invs 58, 66–71). **A built tenon's wood, tip included, is never a contact.**
     A LEANING part's only contacts are its LEVEL faces (±Y within 1e-9).
 39. **Support means HELD: every part off the floor is resting, between (≥ 50% coverage of
     both faces of X or Z) or lapped (a broad face; a top contact only under the stated
@@ -267,7 +267,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     the coverage threshold, or either half of the top-face clause.** One fault, one report.
     `groundedSet` is the ONE grounding walk. **Held WITHOUT me (D6):** in the outer test, (a)'s part below counts only if it reaches the floor
     without the part, and (c)'s SIDE lap only under the top-face guard; the inner one-level test stays unguarded, but for (c)'s side lap and (d) it counts a top contact whose part above reaches the floor without both parts and is held without the partner (`innerTop`, R8b); the top-face clause's own inner test is as before. A LEANING part is supported only by RESTING on
-    its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED (inv 58): a seated tenon (or a dowel, mortise, spline, key or biscuit joint, miter or face, invs 66–70) holds either of its two
+    its level faces, or by a joint (d): nothing is held "between" or lapped onto one; an unlevelled one is not grounded. **(d) JOINED (inv 58): a seated tenon (or a dowel, mortise, spline, key or biscuit joint, miter or face, or a loose tenon, invs 66–71) holds either of its two
     parts, ONLY toward the floor** (`groundedWithout(i)`), any part, no coverage threshold; in the outer test NOT by a partner held only THROUGH the part (held with it, not without it, one level: N1-d, T7g amended; a partner that hangs anyway still holds, so the peg in a hanging shelf is not blamed).
     **SLIVER (fu 879 S1, ADDED):** a part held only by HORIZONTAL (a)/(c) contacts (a vertical lap is never a sliver) hangs when the centre of it and what it alone carries lies past
     its horizontal footprint AND it runs more than `SLIVER_RATIO` (3) × the footprint past it; not when the piece tips; never a leaning
@@ -442,7 +442,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     ignored, solid edging at its BAND's density. Every copy and hidden part counts; the cut list's total is exactly the sum
     of its groups. **A material with no density makes every total say it is partial and name it; nothing weighed reads
     `not known` — never a silent undercount.** `partMass` and every check never read density. **A JOINED slot's or kerf's
-    wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source).
+    wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); a
+    loose tenon swaps EQUAL volumes at part A's material (inv 71).
 
 64. **`stretch.ts` `stretchPlan` is the ONE stretch decider** (preview and action); nothing stored. The min side is fixed;
     everything past the line moves `+δ` exactly. A spanning part grows on `d`, never on its thickness. Features follow their
@@ -470,7 +471,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     fault decider; `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser.** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
     tenon is BUILT inside the stock and a faulted one builds NOTHING; the mortise is hole-like (NOT in the bodies), faults
     CONSERVATIVE; a through mortise stores NO `depth`. Every reader correct or refuses. `mortiseFit.ts` the ONE fitting planner,
-    `stepUsable` the ONE haunch-step test. **ONE exemption: the step piece may break out through the receiver's END and nowhere else.** **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.** **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
+    `stepUsable` the ONE haunch-step test. One joint per mortise across kinds: `mortiseJoints` claims before `looseTenonJoints` (inv 71). **ONE exemption: the step piece may break out through the receiver's END and nowhere else.** **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.** **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
 
 68. **A miter slot is a STORED feature of a part's mitered end; `miterSlots.ts` is its ONE home, `miterSlotFaults` its ONE fault
     decider (CONSERVATIVE), `splines.ts` `splineJoints` the ONE recogniser and `splinePlan` the ONE planner.** Slot-free is byte
@@ -509,12 +510,21 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     ONE undo entry, the output ASSERTED. Dovetails, box joints and Dowel the miters confirm every face slot on the TRIAL parts
     (fu 857, 858: the full text). **Again and Remove:** `buttAgainPlan` and `removeBiscuitsPlan(…, 'face')`, the same C9 refusal. **DOUBLED ROWS (fu 851):** inv 68's rule, each slot confirmed by `biscuitSlotFaults`; a joint where Rows 2 does not fit is SKIPPED and named.
 
+71. **A loose tenon is two ordinary blind MORTISES (inv 67) on two parts, mouths coinciding across a contact; nothing about it is stored
+    but them. `looseTenons.ts` is its ONE home (`looseTenonJoints` THE recogniser, after `mortiseJoints`: one joint per mortise;
+    `hasLooseCandidates` THE gate; the tenon DERIVED, `looseTenonOf`: T and W the section's min and max, L the two depths less two
+    clearances, part A's material); `looseTenonPlan.ts` `looseTenonPlan` the ONE planner.** Loose-free is byte for byte as before (no
+    key, never `[]` or `undefined`). A pair: blind, step-free, fault-free, unclaimed; axes antiparallel, sections equal (1e-9, either
+    pairing), mouths within `TOUCH`. Cut-list rows by the ROUNDED blank. Planner: refusals before `edit()`, per-joint skips named, ONE
+    undo entry, output ASSERTED. A paired mortise is read-only; the store refuses its edit, paired on ANY part sharing its storage (Shape users, Definition placements: `looseLockedMortises`).
+    **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
+
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16479 tests (2 todo) across 506 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16601 tests (2 todo) across 517 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -523,7 +533,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–897). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–911). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

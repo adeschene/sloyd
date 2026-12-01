@@ -1,0 +1,61 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useStore } from '../store/store';
+import { plainDoorFrame } from '../document/looseTenonFixtures';
+import { looseMortiseRow } from '../document/looseTenonText';
+import { Properties } from './Properties';
+import type { Board, SloydDocument } from '../document/types';
+
+/** Loose tenons Task 7: a paired mortise is read-only in Properties (Remove only). */
+const s = () => useStore.getState();
+const ALL = ['stile-l', 'stile-r', 'rail-b', 'rail-t'];
+beforeEach(() => {
+  useStore.setState({ selectedIds: [], hiddenIds: [], past: [], future: [], explode: 0, gesturing: false, gestureSnapshotTaken: false });
+  s().replaceDocument(plainDoorFrame());
+  s().looseTenonButts(ALL, { thickness: null, width: null, depth: null, count: null });
+  s().selectBoard('rail-b');
+});
+
+describe('a paired mortise in Properties', () => {
+  it('reads for a loose tenon into its partner, with no inputs, and keeps Remove', () => {
+    render(<Properties />);
+    const row = screen.getAllByRole('group', { name: /^Mortise \d/ })[0]!;
+    expect(within(row).getByText(/^for a loose tenon into /)).toBeTruthy();
+    expect(within(row).queryAllByRole('textbox').length).toBe(0);
+    expect(within(row).getByRole('button', { name: 'Remove' })).toBeTruthy();
+    expect(looseMortiseRow('Left stile')).toBe('for a loose tenon into Left stile');
+  });
+
+  it('removing it leaves the partner row editable', async () => {
+    render(<Properties />);
+    const row = screen.getAllByRole('group', { name: /^Mortise \d/ })[0]!;
+    await userEvent.setup().click(within(row).getByRole('button', { name: 'Remove' }));
+    act(() => s().selectBoard('stile-l'));
+    // the partner's mortise is no longer half of a recognised pair: its row has inputs
+    const rows = screen.getAllByRole('group', { name: /^Mortise \d/ });
+    expect(rows.some((r) => within(r).queryAllByRole('textbox').length > 0)).toBe(true);
+  });
+});
+
+describe('a mortise paired only through shared storage (final fixes item 1)', () => {
+  it('a linked rail with no partner of its own reads read-only while its Shape-mate\'s copy is paired', () => {
+    const one = plainDoorFrame();
+    const two = (one.boards as Board[]).map((b) => ({ ...b, id: `${b.id}-2`, name: `${b.name} 2`, position: [b.position[0], b.position[1], b.position[2] + 5] as [number, number, number] }));
+    act(() => {
+      s().replaceDocument({ ...one, boards: [...(one.boards as Board[]), ...two] } as SloydDocument);
+      s().linkBoards(['rail-b', 'rail-b-2']);
+      s().looseTenonButts([...ALL, ...ALL.map((id) => `${id}-2`)], { thickness: null, width: null, depth: null, count: null });
+      s().deleteBoards(['stile-l-2', 'stile-r-2']);
+      s().selectBoard('rail-b-2');
+    });
+    render(<Properties />);
+    const rows = screen.getAllByRole('group', { name: /^Mortise \d/ });
+    expect(rows.length).toBe(2);
+    for (const row of rows) {
+      expect(within(row).getByText(/^for a loose tenon into /)).toBeTruthy();
+      expect(within(row).queryAllByRole('textbox').length).toBe(0);
+      expect(within(row).getByRole('button', { name: 'Remove' })).toBeTruthy();
+    }
+  });
+});

@@ -126,7 +126,7 @@ edge ↔ edge; edge ↔ broad face unless either part is `THIN_PANEL` or thinner
 not copied**: the contact finder and the per-joint "shaped" and "already joined" tests move out of `biscuits.ts` to a shared
 `buttContacts.ts` (or stay and are imported; the builder's call, recorded), so the two planners read ONE finder.
 
-- **Whole-action refusals** (before `edit()`): a leaning part (`buttLeaning`), and the link, definition and mirror rules
+- **Whole-action refusals** (before `edit()`): a leaning part (`buttLeaning`), and the link and definition rules (no mirror rule: see inv 71)
   (`oneTargetPerGroup`, `outsideDefinition`, `linkSplit`, as `buttBiscuitPlan` calls them; `finishSlotPlan` is miter-only and is
   not used: builder check Q6), unchanged.
 - **Per-joint, SKIPPED and named** (BB's ruled pattern): a shaped contact (an angle cut, curve or profile meeting the contact
@@ -272,3 +272,75 @@ Q4 → §7.2's thickness fallback; Q5 → inv 68's rounding; Q6 → mortise vers
   section through a joint; the design check passing; the cut list's `Loose tenons` block; Buying; one undo removes every mortise;
   Properties' paired row. By-eye items go to the user.
 - **Build and suite**: `npm run build`, the full suite, perf guards quiet.
+
+## Amended (build)
+
+Rulings and differences from the build: 2026-11-30 to 2026-12-01, branch `loose-tenons` off master `e59ea976`, commits
+`e59ea976..1233fb79` (Tasks 1–7; Task 8 the records). Every code task was reviewed clean; Tasks 2, 4, 5 and 7 each took one fix round.
+The sources are the controller's ledger `.superpowers/sdd/2026-11-30-sloyd-loose-tenons/progress.md` and the plan's *Amended (build)*
+block (`docs/superpowers/plans/2026-11-30-sloyd-loose-tenons.md`, Task 5's measured table). **Status: awaits the user's approval.**
+Each line says what was decided, why, and what it costs if wrong. Inv 71, and the widened invs 38, 39 (d), 63 and 67
+(`docs/invariants.md`), state the build. Where this block and §1–§14 differ, this block governs.
+
+- **LT-R1 (Ruling 4, §5): the tenon's thickness is the SMALLER section side, its width the larger.** `looseTenonOf` takes
+  `T = min(ma.long, ma.short)`, `W = max(…)`, not §5's `T = ma.short`, `W = ma.long`: a half stored in the turned pairing has
+  `long < short`, and a tenon's thickness is its smaller side. *Cost if wrong:* a square-ish tenon's row orders its sizes by size,
+  not by storage.
+- **LT-R2 (Ruling 5, §5): the clearance moved.** `MORTISE_CLEARANCE` / `mortiseClearance` moved from `aprons.ts` to `mortises.ts`
+  (the constant module-private, the reader exported); `aprons.ts`, `mortiseFit.ts` and `RectTenons.tsx` import it from there. Reading
+  it from `aprons.ts` pulled the planners' import graph into the recogniser, a runtime cycle once `designCheck.ts` imports it.
+  *Cost if wrong:* a few import edits.
+- **LT-R3 (Ruling 6, §7.3): the planner's home is `looseTenonPlan.ts`, not `looseTenons.ts`.** One planner module still (the ONE-home
+  rule kept); the recogniser stays a light leaf for `designCheck.ts`, `cutlist.ts` and `weight.ts`. *Cost if wrong:* one more file.
+- **LT-R4 (Ruling 7, §5): the `Loose tenons` rows group by the ROUNDED blank**, (material, `L` rounded UP to the grid, `W`, `T`), as the
+  Keys block does, not by the exact `L`: two rows printing the same line are a defect, and inv 18 rounds what is bought. *Cost if
+  wrong:* two tenons an ulp apart in length share a row (correct for buying).
+- **LT-R5 (§7.1, the builder's call asked for): the contact finder stayed in `biscuits.ts`.** `buttJoints` is imported unchanged and
+  `faceBlocked` is now exported from `biscuits.ts` and imported (not copied); no `buttContacts.ts`. The other shared steps (`cutStops`,
+  `autoStopNeed`, `boxEnd`, `runBox`, `symmetricRound`, `oneTargetPerGroup`, `outsideDefinition`, `writePlanned`, `linkSplit`) are
+  `splines.ts`' exports. *Cost if wrong:* a later move of the finder, mechanical.
+- **LT-R6 (Ruling 9, §7.1): a leaning part refuses in a LOOSE-TENON sentence** (`looseLeaning`: `<name> leans — clear the lean before
+  loose-tenoning its joints.`), not `buttLeaning`'s biscuit sentence, which named the wrong action. `buttJoints`' only refusal is the
+  lean; the planner re-says it and THROWS on any other refusal string (fu 908). *Cost if wrong:* one string.
+- **LT-R7 (Ruling 11, §7.1/§7.2): an existing feature's ADDED fault is named by FEATURE and KIND** (`looseFeatureFaultReason`: slot,
+  kerf, biscuit slot, tenon; the fault word from that feature's own decider), not always `meets`. *Cost if wrong:* a kind-to-words map.
+- **LT-R8 (Ruling 10, §7.2 Corners): two mortises meeting HEAD-ON** from opposite faces of a thick post (antiparallel, not square) are
+  not a corner: the later joint SKIPS (`would meet`), as §7.2's "a meet the closed form does not clear" reads. C9 covers perpendicular
+  corners only. Shortening both is fu 907. *Cost if wrong:* a through-post table loses one joint, named in the note.
+- **LT-R9 (Ruling 12, §7.4): the partner map is computed ONCE per mortise list** (`RectTenons` calls `looseLockedMortises` (final fixes; was `loosePartnersOf`) in a memo and
+  passes each row its partner), never a `flatDocument` plus a full recogniser scan per row per document change. *Cost if wrong:* a prop.
+- **LT-R10 (Ruling 13, §7.4): the `Loose tenons` section keeps showing its note or refusal**, as `BiscuitJoints` does; a success never
+  vanishes. (Corrected in the final fixes: the section does NOT hide after a run. `buttJoints` never filters joined contacts, so it
+  offers the same joints again, and a second press skips every one as `already loose-tenoned`.) *Cost if wrong:* none.
+- **LT-R11 (beyond C5): the STORE refuses an edit of a paired mortise** (`updateMortise` → `LOOSE_MORTISE_LOCKED`, `This mortise is
+  half of a loose tenon; remove it and loose tenon the joint again.`, before any mutation), not only the UI's read-only row: no caller
+  can silently separate a joint. Told the user at the plan handoff. A no-op edit of a paired mortise also returns the refusal
+  (record-only, fu 911). **The lock covers the whole STORAGE GROUP** (final fixes): a mortise is SHARED (inv 45), so the edit reaches
+  every Shape user and Definition placement; it is refused when the mortise is paired on ANY of them (`looseLockedMortises`, the ONE
+  reader of the store gate and the panel). *Cost if wrong:* a caller that meant to resize one half must Remove and re-plan.
+- **LT-R12 (§6): the recogniser takes no `taken?` argument.** `looseTenonJoints(flat)` runs `mortiseJoints` itself, only when some
+  part has a BUILT rect tenon (the design check's gate), and claims its mortises (C4). The gate `hasLooseCandidates` reads only
+  blind, step-free mortises on two different parts, no faults and no geometry. Mortises are used once keyed by part index AND id (ids
+  repeat across copies). *Cost if wrong:* none reachable.
+- **LT-R13 (§7.1, §7.2): outcomes the spec did not list.** Whole-action refusals `LOOSE_COUNT` (a typed Count outside 1..24, before
+  anything) and `LOOSE_NO_JOINT` (no offered joint); a per-joint skip `looseInTheWay` (a cut or edging no stop clears, `cutStops`'
+  `blocked`). `already loose-tenoned` is judged BEFORE `faceBlocked` (whose one-wall probe would name the mortises `already joined`).
+  *Cost if wrong:* copy only.
+- **LT-R14 (§7.3): the assertion matches by BOTH world mouth centres within `TOUCH`**, each recognised pair used once, never a count
+  (stricter than §7.3's "appear in `looseTenonJoints`"): a recogniser pairing a mortise with its neighbour's partner fails it.
+- **LT-R15 (§7.2 Corners, Claude's call in Task 5): a corner is two planned mortises that meet ONLY each other** (neither meets anything
+  alone; any other meet is the decider's, step 8); after a skip the rule re-runs from the UNSHORTENED depths, so the earlier joint's
+  mortise returns to full depth. *Cost if wrong:* a deeper leg-side mortise than a one-pass rule would leave.
+- **LT-R16 (the plan's Task 5 Amended block, measured): Auto on the fixtures equals the hand arithmetic; no planner defect.** Door
+  frame (2 1/2" rails, 3/4" stock): T 1/4", h 1" / 1", N 1, W 2"; metric (63 × 19 mm): 6 mm, 25 / 25 mm, 1, 50 mm. Carcase sides into
+  bottom and top (3/4"): 1/4", 1" / 9/16", 2, 2"; a 1/2" divider: 1/4" (walls exactly 1/8"), same. A 30" top of three boards edge to
+  edge: 1/4", 1" / 1", 4, 2". Plumb table, plain 3/4" × 4" aprons: FLUSH 1/4", 1" / 1", 1, 2" (no corner meets); CENTRED the same but
+  the leg side 5/8" (the corner rule, both leg mortises). Substitutions: the plan's "typed 3/8" on 3/4" stock is too thin" is wrong
+  arithmetic (it fits; pinned as the control, the too-thin test types 9/16"); Ruling 2's typed Count 6 on a 4" apron is too short
+  (typed 5 fits: the control); the linked-disagree test links the two STILES (linked rails share every section number, and a rail
+  moved proud is no longer offered, so it is the `looseLinkSplit` test). Pinned in `looseTenons.measure.test.ts`.
+
+Also recorded, no ruling needed: the loose pieces take the parts' PLAIN planing note in Buying (a loose tenon is long grain; copy
+review fu 906); `isLooseTenonPiece` pieces are packed as key pieces (`thinPiece`, never glued up); `src/exports.allow.json` lost four
+entries (`aprons.ts:MORTISE_CLEARANCE`, `biscuits.ts:FaceSide`, `mortises.ts:mirrorMortise`, `splines.ts:boxEnd`, each now imported
+by production code), and never grew (Ruling 1).

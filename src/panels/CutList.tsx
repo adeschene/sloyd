@@ -12,6 +12,7 @@ import { hardwareTotals, hardwareUseText } from '../document/hardware';
 import { buildPurchase, defaultShop, glueStripPart, type ShopSettings } from '../document/purchase';
 import { SPLINES_HEADING } from '../document/splineText';
 import { KEYS_HEADING } from '../document/keyText';
+import { LOOSE_TENONS_HEADING } from '../document/looseTenonText';
 
 const DEFAULT_SHOP = defaultShop();
 
@@ -65,6 +66,8 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
   for (const r of list.splines?.rows ?? []) for (const id of r.pieceIds) boardNumbers.set(id, r.number);
   // A key piece (keyed miters spec §6) likewise, with its Keys row's number.
   for (const r of list.keys?.rows ?? []) for (const id of r.pieceIds) boardNumbers.set(id, r.number);
+  // A loose tenon piece (loose tenons spec §5) likewise, with its Loose tenons row's number.
+  for (const r of list.looseTenons?.rows ?? []) for (const id of r.pieceIds) boardNumbers.set(id, r.number);
   for (const e of purchase.entries) for (const l of e.layouts) for (const sheet of l.nesting.sheets) for (const p of sheet.parts) {
     const part = glueStripPart(p.boardId);
     const n = part === null ? undefined : boardNumbers.get(part);
@@ -260,6 +263,24 @@ export function CutList({ onClose, shop = DEFAULT_SHOP, onOpenPrices, onOpenLabe
                   <tr key={r.key}>
                     <td className="cutlist-num">{r.number}</td>
                     <td className="cutlist-keys-line">{r.line}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {/* The Loose tenons block (loose tenons spec §5), after Keys: absent with no loose joint, so a loose-free sheet renders
+            exactly as before. Numbered in the cut list's series (its tail), never balloons. */}
+        {list.looseTenons && (
+          <section className="cutlist-loose" aria-label={LOOSE_TENONS_HEADING}>
+            <h3>{LOOSE_TENONS_HEADING}</h3>
+            <table>
+              <tbody>
+                {list.looseTenons.rows.map((r) => (
+                  <tr key={r.key}>
+                    <td className="cutlist-num">{r.number}</td>
+                    <td className="cutlist-loose-line">{r.line}</td>
                   </tr>
                 ))}
               </tbody>

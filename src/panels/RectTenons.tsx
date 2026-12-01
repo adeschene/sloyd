@@ -5,8 +5,10 @@ import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
 import { relationKey, throughRelations, type ThroughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
-import { mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
-import { defaultTenon, mortiseClearance } from '../document/aprons';
+import { looseLockedMortises } from '../document/looseTenons';
+import { looseMortiseRow } from '../document/looseTenonText';
+import { mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
+import { defaultTenon } from '../document/aprons';
 import { floorToGrid } from '../document/stretchers';
 import { axisFrame, snapStep, snapToGrid } from '../document/geometry';
 import { endWord, faceOptionText } from '../document/holeText';
@@ -245,7 +247,7 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
 
 /** One stored mortise: Station, Inset and the sizes editable (`updateMortise`, refused only for what the edit ADDS), its frame,
  *  tilt and twist read-only in the bench line (`mortiseLine`, the cut list's own string), a kept fault noted, Remove. */
-function StoredMortise({ board, mortise, index, onRefused }: { board: Board; mortise: Mortise; index: number; onRefused: (r: string | null) => void }) {
+function StoredMortise({ board, mortise, index, partner, onRefused }: { board: Board; mortise: Mortise; index: number; partner: string | null; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
   const bandTypes = useStore((s) => s.doc.bandTypes);
   const updateMortise = useStore((s) => s.updateMortise);
@@ -262,6 +264,15 @@ function StoredMortise({ board, mortise, index, onRefused }: { board: Board; mor
     const { through: asThrough = through === true, depth: asDepth = blindDepth, ...rest } = patch;
     return updateMortise(board.id, mortise.id, { station, inset, long, short, ...rest, ...(asThrough ? { through: true as const } : { depth: asDepth }) }) ?? undefined;
   };
+  if (partner !== null) {
+    return (
+      <div className="cut" role="group" aria-label={`Mortise ${index + 1}`}>
+        <p className="field-note">{looseMortiseRow(partner)}</p>
+        <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
+        <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
+      </div>
+    );
+  }
   return (
     <div className="cut" role="group" aria-label={`Mortise ${index + 1}`}>
       <p className="field-note">{mortiseLine(board, mortise, units, bandTypes)}</p>
@@ -393,6 +404,10 @@ export function RectTenons({ board }: { board: Board }) {
   // list. Computed ONCE per document here (a part with no tenon computes nothing), not per StoredTenon.
   const doc = useStore((s) => s.doc);
   const relations = useMemo(() => (tenons.length === 0 ? null : throughRelations(flatDocument(doc).boards, doc.bandTypes)), [doc, tenons.length]);
+  // Which mortises are half of a loose tenon (spec §8), on this part or any part sharing its storage (inv 71): the store gate's
+  // own reader, so a row is read-only exactly when an edit would be refused. ONE scan per document here, never per row (a part
+  // with no mortise scans nothing).
+  const partners = useMemo(() => (mortises.length === 0 ? new Map<string, string>() : looseLockedMortises(doc, board.id)), [doc, board.id, mortises.length]);
   return (
     <>
       <h3>Tenons{tenons.length > 0 && <span className="h3-count"> · {tenons.length}</span>}</h3>
@@ -400,7 +415,7 @@ export function RectTenons({ board }: { board: Board }) {
       {free && <AddTenon board={board} onRefused={setTenonError} />}
       {tenonError && <p className="field-error" role="alert">{tenonError}</p>}
       <h3>Mortises{mortises.length > 0 && <span className="h3-count"> · {mortises.length}</span>}</h3>
-      {mortises.map((m, i) => <StoredMortise key={m.id} board={board} mortise={m} index={i} onRefused={setMortiseError} />)}
+      {mortises.map((m, i) => <StoredMortise key={m.id} board={board} mortise={m} index={i} partner={partners.get(m.id) ?? null} onRefused={setMortiseError} />)}
       <AddMortise board={board} onRefused={setMortiseError} />
       {mortiseError && <p className="field-error" role="alert">{mortiseError}</p>}
     </>

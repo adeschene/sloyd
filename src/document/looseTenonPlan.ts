@@ -1,0 +1,363 @@
+import type { Board, Mortise, SloydDocument } from './types';
+import type { V3 } from './angleCuts';
+import { buttJoints, faceBlocked, type ButtJoint, type FaceSide } from './biscuits';
+import { buttLeaning } from './biscuitText';
+import { leans } from './lean';
+import {
+  autoStopNeed, boxEnd, cutStops, linkSplit, oneTargetPerGroup, outsideDefinition, runBox, symmetricRound, writePlanned,
+  type FoundCorner, type Side,
+} from './splines';
+import { mirrorMortise, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { looseTenonJoints } from './looseTenons';
+import { addedMiterSlotFaults } from './miterSlotFaults';
+import { addedMiterKeyFaults } from './miterKeyFaults';
+import { addedBiscuitSlotFaults } from './biscuitSlotFaults';
+import { rectTenonFaults, rectTenonsOf } from './rectTenons';
+import { tenonFaults, tenonsOf } from './roundTenons';
+import { bandRegions } from './featureRegions';
+import { positionAxisOf } from './geometry';
+import { mirrorDim } from './frames';
+import { flatDocument, sideAt, worldParts } from './tree';
+import { toWorld } from './snapPoints';
+import { nextId } from './ids';
+import { mm } from './holes';
+import { TOUCH } from './checkTolerances';
+import { dot } from './vec';
+import { EPS } from './tolerance';
+import {
+  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
+  looseOutsideDefinition, looseTooShallow, type LooseFeature, looseTooShort, looseTooThin, looseWouldMeet,
+} from './looseTenonText';
+
+/*
+ * LOOSE TENON THE JOINTS (fu 674, loose tenons spec §7): THE planner (Ruling 6: its own module, so the recogniser in
+ * `looseTenons.ts` stays a light leaf). `buttBiscuitPlan`'s shape, generalised to mortise pairs: the joints are `buttJoints`
+ * (unchanged), the contact tests `faceBlocked` (imported, not copied), the stops `cutStops`/`autoStopNeed` over the mortise's
+ * prism corners, the rounding `symmetricRound` (inv 68's rule), the document rules `oneTargetPerGroup`, `outsideDefinition`,
+ * `writePlanned`, `linkSplit`, and the output ASSERTED against `looseTenonJoints`. Pure and numbers-only (its sentences are
+ * `looseTenonText.ts`'; no → units edge). Every number is closed form, never a search over the decider (spec §7.2).
+ */
+
+/** The action's fields (spec §7.2): `null` is Auto. `depth` is the half-depth `h` on both sides (the stored depth is `h + c`). */
+export interface LooseFields { thickness: number | null; width: number | null; depth: number | null; count: number | null }
+
+/** The plan: every mortised WORLD part with its full new world board; the joints loose-tenoned; each skipped joint with its reason
+ *  (display names), and parallel to it each skipped joint's two world ids. */
+interface LoosePlan { parts: Map<string, Board>; joints: number; skipped: { a: string; b: string; reason: string }[]; skippedIds: [string, string][] }
+
+/** Loose tenon the joints' Count limit, read by its panel. */
+export const LOOSE_COUNT_MAX = 24;
+
+/** The numbers (spec §7.2, Global Constraints): imperial inches, metric whole mm (the grid `per` steps an inch). */
+interface Rules {
+  per: number; wall: number; hMax: number; hMin: number; margin: number; gap: number; wMax: number;
+  spacing: { end: number; edge: number }; thicknesses: readonly number[];
+}
+const IMPERIAL_RULES: Rules = {
+  per: 16, wall: 1 / 8, hMax: 1, hMin: 3 / 8, margin: 1 / 4, gap: 1 / 4, wMax: 2, spacing: { end: 6, edge: 8 }, thicknesses: [1 / 4, 5 / 16, 3 / 8, 1 / 2],
+};
+const METRIC_RULES: Rules = {
+  per: 25.4, wall: mm(3), hMax: mm(25), hMin: mm(9), margin: mm(6), gap: mm(6), wMax: mm(50), spacing: { end: mm(150), edge: mm(200) },
+  thicknesses: [5, 6, 8, 10].map(mm),
+};
+const rulesOf = (doc: SloydDocument): Rules => (doc.units.display === 'metric-mm' ? METRIC_RULES : IMPERIAL_RULES);
+
+/** Auto thickness (spec §7.2, C1, builder check Q4): the largest of the list not more than a third of the across; else the
+ *  smallest whose walls still fit; else the smallest (the joint then skips as too thin). */
+function autoThickness(across: number, r: Rules): number {
+  const third = [...r.thicknesses].reverse().find((t) => t <= across / 3 + EPS);
+  return third ?? r.thicknesses.find((t) => across - t >= 2 * r.wall - EPS) ?? r.thicknesses[0]!;
+}
+
+/**
+ * A world part's mortise centred at face coordinates (`x` along u, `y` along v) on face side `s` (`worldFaceSlot0`'s mortise
+ * analogue: a mortise's `station` and `inset` are its CENTRE, inv 67), its flags chosen so the STORED mortise is canonical
+ * (`'min'`): a part seen across an odd number of mirrors (`sideAt`) along `along` stores `station = U − x` from `'max'`, along the
+ * third dimension `inset = V − y` from `'max'`, so the write-back's flag flip (`mirrorMortise`) lands on `'min'`. Along `face` the
+ * face itself flips, which needs nothing here. Fields in `Mortise`'s declared order; blind, no step, tilt or twist.
+ */
+function worldMortise0(doc: SloydDocument, s: FaceSide, centre: { x: number; y: number }, size: { long: number; short: number; depth: number }, id: string): Mortise {
+  const flipped = sideAt(doc, s.b.id) ? mirrorDim(s.b) : null;
+  const across = positionAxisOf(s.face, s.along);
+  return {
+    id, face: s.face, from: s.from, along: s.along, alongFrom: flipped === s.along ? 'max' : 'min',
+    station: flipped === s.along ? s.f.U - centre.x : centre.x,
+    acrossFrom: flipped === across ? 'max' : 'min', inset: flipped === across ? s.f.V - centre.y : centre.y,
+    long: size.long, short: size.short, depth: size.depth,
+  };
+}
+
+/** A world part's mortises in its storage target's own form (`storedFaceForm`'s analogue; its own inverse). */
+const storedMortiseForm = (doc: SloydDocument, b: Board, ms: Mortise[]): Mortise[] =>
+  (sideAt(doc, b.id) ? ms.map((m) => mirrorMortise(m, mirrorDim(b))) : ms);
+
+/** Two stored-form mortise lists equal to 1e-9 (planned values, inv 61's rule): the same flags, numbers within 1e-9. */
+function agreeMortises(x: readonly Mortise[], y: readonly Mortise[]): boolean {
+  const NUM = ['station', 'inset', 'long', 'short', 'depth'] as const;
+  return x.length === y.length && x.every((m, i) => {
+    const n = y[i]!;
+    if (m.face !== n.face || m.from !== n.from || m.along !== n.along || m.alongFrom !== n.alongFrom || m.acrossFrom !== n.acrossFrom) return false;
+    return NUM.every((k) => Math.abs((m[k] as number) - (n[k] as number)) <= EPS);
+  });
+}
+
+/** A mortise's mouth centre in the world (its frame's `centre`, on the entry face, through `toWorld`: inv 44). */
+const worldCentre = (b: Board, m: Mortise): V3 => {
+  const c = mortiseFrame(b, m).centre;
+  return toWorld(b, { length: c[0], width: c[1], thickness: c[2] }) as V3;
+};
+
+/** One planned mortise: its joint (index into `taken`), its side (0 = A, 1 = B), its pair index `k`, the face side, its centre
+ *  on the face, its UNSHORTENED half-depth `h0` and its current `h` (the corner rule's), and its id (minted once). */
+interface Entry { joint: number; w: 0 | 1; k: number; s: FaceSide; x: number; y: number; h0: number; h: number; id: string; long: number; short: number }
+
+/** An entry's world mortise at its current half-depth. */
+const mortiseOf = (doc: SloydDocument, e: Entry, c: number): Mortise =>
+  worldMortise0(doc, e.s, { x: e.x, y: e.y }, { long: e.long, short: e.short, depth: e.h + c }, e.id);
+
+/** The first fault `after` ADDS to an existing miter slot, key kerf, face biscuit slot, rect tenon or round tenon of `before`
+ *  (kind-level, `addedMortiseFaults`' rule; spec §7.2 C11: each by its own decider, `mortiseFaults` never widened), with the
+ *  feature it belongs to, or null. */
+function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument['bandTypes']): { feature: LooseFeature; fault: string } | null {
+  const slot = addedMiterSlotFaults(before, after, bandTypes);
+  if (slot) return { feature: 'slot', fault: slot.fault };
+  const kerf = addedMiterKeyFaults(before, after, bandTypes);
+  if (kerf) return { feature: 'kerf', fault: kerf.fault };
+  const face = addedBiscuitSlotFaults(before, after, bandTypes);
+  if (face) return { feature: 'biscuit slot', fault: face.fault };
+  for (const t of rectTenonsOf(before)) {
+    const had = rectTenonFaults(before, t);
+    const fault = rectTenonFaults(after, t).find((f) => !had.includes(f));
+    if (fault) return { feature: 'tenon', fault };
+  }
+  for (const t of tenonsOf(before)) {
+    const had = tenonFaults(before, t).map((x) => x.kind);
+    const fault = tenonFaults(after, t).find((x) => !had.includes(x.kind));
+    if (fault) return { feature: 'tenon', fault: fault.kind };
+  }
+  return null;
+}
+
+/**
+ * Loose tenon the joints (spec §7.3) among world parts `ids`: the plan, or a whole-action refusal sentence. Pure; every refusal is
+ * decided here, before any `edit()`. Per joint of `buttJoints` (a leaning part refuses, `buttLeaning`), in this order:
+ * 1. a recognised loose pair already between the two parts (`looseAlreadyJoined`, judged FIRST so it names the joint before
+ *    `faceBlocked`, which sees its mortises as `already joined`), then `faceBlocked` on either side (one 1/8" (3 mm) wall deep);
+ * 2. the across (the contact's short side), `T` typed or Auto (`autoThickness`), skipped `looseTooThin` when the walls do not fit;
+ * 3. per side `h` typed, else `min(1", extent − wall − c)` floored to the grid; skipped `looseTooShallow` under 3/8" (9 mm);
+ * 4. the stops: `cutStops` over each side's run box `h + c` deep (band strips as BB's), `autoStopNeed` over the prism's corners at
+ *    each run end, plus the end margin, ceiled to the grid (a region no stop clears: `looseInTheWay`); usable = run − stops;
+ * 5. `N` typed or `round(run / spacing)` in 1..24, `W` typed or `min(2", (usable − (N−1)·g)/N)` floored; skipped `looseTooShort`
+ *    when `W < 2T` or the row does not fit the usable run;
+ * 6. tenon i's start `usable·(2i+1)/(2N) − W/2` from the usable run's start, rounded by `symmetricRound` in A's STORED frame
+ *    (the butt planner's `flip` rule), B's mortise from the same world distance; centred EXACTLY across.
+ * Then over every live joint together: 7. the corner rule (two planned mortises in one part that meet only each other and are
+ * square: each shortened on that part to clear the other's ORIGINAL prism by `TOUCH`; still meeting, under 3/8", or not square
+ * SKIPS the later joint, `looseWouldMeet`); 8. every planned mortise confirmed by `mortiseFaults` with every live new mortise on
+ * its part, and every existing slot, kerf and tenon on the trial part by its own decider (an ADDED fault skips that joint,
+ * `looseFaultReason`), until none faults; 9. the document rules; 10. the recogniser ASSERTION. A plan that tenons nothing has no
+ * parts.
+ */
+export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields): LoosePlan | string {
+  if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= LOOSE_COUNT_MAX)) return LOOSE_COUNT;
+  const flat = flatDocument(doc);
+  const found = buttJoints(flat, ids);
+  // `buttJoints`' only refusal is a leaning part in an offered joint, in BISCUIT words: re-said in this action's own words.
+  if (typeof found === 'string') {
+    const lean = flat.boards.find((b) => ids.includes(b.id) && leans(b) && buttLeaning(b.name) === found);
+    if (!lean) throw new Error(`looseTenonPlan: buttJoints refused for a reason other than a lean: ${found}`);
+    return looseLeaning(lean.name);
+  }
+  if (found.length === 0) return LOOSE_NO_JOINT;
+  const r = rulesOf(doc);
+  const c = mortiseClearance(doc.units);
+  const floorGrid = (x: number) => Math.floor(x * r.per + 1e-9) / r.per;
+  const ceilGrid = (x: number) => Math.ceil(x * r.per - 1e-9) / r.per;
+  const roundGrid = (x: number) => Math.round(x * r.per) / r.per;
+  const pairKey = (x: string, y: string) => [x, y].sort().join('\u0000');
+  const already = new Set(looseTenonJoints(flat).map((lj) => pairKey(flat.boards[lj.a]!.id, flat.boards[lj.b]!.id)));
+
+  const skipped: LoosePlan['skipped'] = [];
+  const skippedIds: [string, string][] = [];
+  const taken: ButtJoint[] = [];
+  const entries: Entry[] = [];
+  const skipJoint = (j: ButtJoint, reason: string) => { skipped.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason }); skippedIds.push([j.a, j.b]); };
+  for (const j of found) {
+    const [A, B] = j.sides;
+    if (already.has(pairKey(j.a, j.b))) { skipJoint(j, looseAlreadyJoined); continue; }
+    const blocked = faceBlocked(A, r.wall, doc.bandTypes) ?? faceBlocked(B, r.wall, doc.bandTypes);
+    if (blocked) { skipJoint(j, blocked); continue; }
+    // 2. Thickness, centred exactly across (BB C4).
+    const across = A.q[1] - A.q[0];
+    const T = f.thickness ?? autoThickness(across, r);
+    if (across - T < 2 * r.wall - EPS) { skipJoint(j, looseTooThin); continue; }
+    // 3. Half-depths, per side.
+    const hs = j.sides.map((s) => f.depth ?? floorGrid(Math.min(r.hMax, s.b[s.face] - r.wall - c))) as [number, number];
+    if (hs.some((h) => h < r.hMin - EPS)) { skipJoint(j, looseTooShallow); continue; }
+    // 4. Stops.
+    const y0 = (s: Side) => { const k = j.sides.indexOf(s as FaceSide); if (k < 0) throw new Error('looseTenonPlan: a side that is not the joint\'s'); return [(A.q[0] + A.q[1]) / 2, (B.q[0] + B.q[1]) / 2][k]! - T / 2; };
+    const depthOf = (s: Side) => hs[j.sides.indexOf(s as FaceSide)]! + c;
+    const pts = (s: Side, _sigma: 1 | -1) => boxEnd(y0(s), T, depthOf(s));
+    const corner: FoundCorner = { sides: j.sides, first: 0 };
+    const strips = (s: Side) => bandRegions(s.b, doc.bandTypes).flatMap((x) => (x.region ? [x.region] : []));
+    const cuts = cutStops(corner, (s) => runBox(s, y0(s), T, depthOf(s)), pts, strips);
+    if ('blocked' in cuts) { skipJoint(j, looseInTheWay(cuts.blocked)); continue; }
+    const stops = ([0, 1] as const).map((w) => ceilGrid(autoStopNeed(corner, w, cuts.cutStop, pts) + r.margin)) as [number, number];
+    const run = A.r[1] - A.r[0];
+    const usable = run - stops[0] - stops[1];
+    // 5. Count and width.
+    const N = f.count ?? Math.min(LOOSE_COUNT_MAX, Math.max(1, Math.round(run / (j.kind.startsWith('end') ? r.spacing.end : r.spacing.edge))));
+    const W = f.width ?? floorGrid(Math.min(r.wMax, (usable - (N - 1) * r.gap) / N));
+    if (W < 2 * T - EPS || N * W + (N - 1) * r.gap > usable + EPS) { skipJoint(j, looseTooShort); continue; }
+    // 6. Starts from the usable run's start, rounded in A's STORED frame (a mirrored A along the run reads it from the other end).
+    const joint = taken.push(j) - 1;
+    const flip = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.along;
+    const exact = Array.from({ length: N }, (_, i) => (usable * (2 * i + 1)) / (2 * N) - W / 2);
+    const rounded = symmetricRound(usable, exact, W, roundGrid);
+    rounded.forEach((t, k) => {
+      const x0 = flip ? A.r[1] - stops[1] - t - W : A.r[0] + stops[0] + t;
+      const from = x0 - A.r[0];
+      j.sides.forEach((s, w) => {
+        const sx0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - W;
+        entries.push({ joint, w: w as 0 | 1, k, s, x: sx0 + W / 2, y: (s.q[0] + s.q[1]) / 2, h0: hs[w]!, h: hs[w]!, id: nextId(), long: W, short: T });
+      });
+    });
+  }
+
+  const world0 = worldParts(doc);
+  const byId = new Map(world0.map((b) => [b.id, b]));
+  const live = new Set(taken.map((_, k) => k));
+  const nameOfJoint = (k: number) => `${taken[k]!.sides[0].b.name} – ${taken[k]!.sides[1].b.name}`;
+  const skipTaken = (k: number, reason: string) => { live.delete(k); skipJoint(taken[k]!, reason); };
+  const onPart = () => {
+    const m = new Map<string, Entry[]>();
+    for (const e of entries) if (live.has(e.joint)) m.set(e.s.b.id, [...(m.get(e.s.b.id) ?? []), e]);
+    return m;
+  };
+  const withNew = (b: Board, es: readonly Entry[]) => withMortises(b, [...mortisesOf(b), ...es.map((e) => mortiseOf(doc, e, c))]);
+  const meets = (b: Board, e: Entry) => mortiseFaults(b, mortiseOf(doc, e, c), doc.bandTypes).includes('meets');
+
+  /** Step 7 (spec §7.2 Corners, C9), from the unshortened depths: one pass; the later joint of the first pair it cannot clear, or
+   *  null when every corner is cleared (the shortened depths are then set on the entries). */
+  const corners = (): { later: number; earlier: number } | null => {
+    for (const e of entries) e.h = e.h0;
+    const short = new Map<Entry, number>();
+    const pairs: [Entry, Entry][] = [];
+    for (const [id, es] of onPart()) {
+      const b = byId.get(id)!;
+      for (let i = 0; i < es.length; i += 1) {
+        for (let k = i + 1; k < es.length; k += 1) {
+          const [p, q] = [es[i]!, es[k]!];
+          if (p.joint === q.joint) continue;
+          // A corner: the two meet each other, and neither meets anything on the part alone (any other meet is step 8's).
+          if (!meets(withNew(b, [p, q]), p) || meets(withNew(b, [p]), p) || meets(withNew(b, [q]), q)) continue;
+          const [later, earlier] = p.joint > q.joint ? [p.joint, q.joint] : [q.joint, p.joint];
+          const [fp, fq] = [mortiseFrame(b, mortiseOf(doc, p, c)), mortiseFrame(b, mortiseOf(doc, q, c))];
+          if (Math.abs(dot(fp.axis, fq.axis)) >= 1e-9) return { later, earlier };
+          // Each shortened to clear the OTHER's original prism by TOUCH: `near` the least distance along its own axis from its
+          // mouth to the other's corners.
+          for (const [x, fx, fy] of [[p, fp, fq], [q, fq, fp]] as const) {
+            const near = Math.min(...[...fy.mouth, ...fy.bottom].map((pt) => dot([pt[0] - fx.centre[0], pt[1] - fx.centre[1], pt[2] - fx.centre[2]], fx.axis)));
+            short.set(x, Math.min(short.get(x) ?? Infinity, floorGrid(near - c - TOUCH)));
+          }
+          pairs.push([p, q]);
+        }
+      }
+    }
+    for (const [e, h] of short) e.h = h;
+    for (const [p, q] of pairs) {
+      const later = Math.max(p.joint, q.joint);
+      const earlier = Math.min(p.joint, q.joint);
+      if (p.h < r.hMin - EPS || q.h < r.hMin - EPS || meets(withNew(byId.get(p.s.b.id)!, [p, q]), p)) return { later, earlier };
+    }
+    return null;
+  };
+
+  // Steps 7 and 8, until settled: a skip re-runs the corner rule from the unshortened depths (a corner whose partner went keeps
+  // its full depth).
+  for (;;) {
+    const bad = corners();
+    if (bad) { skipTaken(bad.later, looseWouldMeet(nameOfJoint(bad.earlier))); continue; }
+    let fault: { joint: number; reason: string } | null = null;
+    for (const [id, es] of onPart()) {
+      const b = byId.get(id)!;
+      const after = withNew(b, es);
+      for (const e of es) {
+        const fs = mortiseFaults(after, mortiseOf(doc, e, c), doc.bandTypes);
+        if (fs.length > 0) { fault = { joint: e.joint, reason: looseFaultReason(e.s.b.name, e.s.face, e.s.from, fs[0]!) }; break; }
+      }
+      if (fault) break;
+      const added = addedFeatureFault(b, after, doc.bandTypes);
+      if (!added) continue;
+      // The joint whose own mortises add the fault (the first, in joint order), else the part's last joint.
+      const joints = [...new Set(es.map((e) => e.joint))];
+      const alone = joints.map((k) => ({ k, hit: addedFeatureFault(b, withNew(b, es.filter((e) => e.joint === k)), doc.bandTypes) })).find((x) => x.hit);
+      const culprit = alone?.k ?? joints[joints.length - 1]!;
+      const hit = alone?.hit ?? added;
+      const e = es.find((x) => x.joint === culprit)!;
+      fault = { joint: culprit, reason: looseFeatureFaultReason(e.s.b.name, e.s.face, e.s.from, hit.feature, hit.fault) };
+      break;
+    }
+    if (!fault) break;
+    skipTaken(fault.joint, fault.reason);
+  }
+  if (live.size === 0) return { parts: new Map(), joints: 0, skipped, skippedIds };
+
+  // Step 9: the document rules (`buttBiscuitPlan`'s, in loose-tenon words).
+  const kept = onPart();
+  const fresh = new Map([...kept].map(([id, es]) => [id, es.map((e) => mortiseOf(doc, e, c))]));
+  const nameOf = (id: string) => flat.boards.find((w) => w.id === id)?.name ?? byId.get(id)!.name;
+  const disagree = oneTargetPerGroup(doc, byId, fresh, (b, ms) => storedMortiseForm(doc, b, ms), agreeMortises, nameOf, looseLinkedDisagree);
+  if (disagree) return disagree;
+  const liveJoints = taken.filter((_, k) => live.has(k));
+  const outside = outsideDefinition(doc, world0, liveJoints.map(({ sides: [A, B] }) => [A.b, B.b] as const), kept, looseOutsideDefinition);
+  if (outside) return outside;
+  const parts = new Map<string, Board>();
+  for (const [id, added] of fresh) {
+    const b = byId.get(id)!;
+    parts.set(id, withMortises(b, [...mortisesOf(b), ...added]));
+  }
+  const after = writePlanned(doc, parts);
+  const split = linkSplit(doc, after, world0, nameOf, looseLinkSplit);
+  if (split) return split;
+
+  // Step 10: the recogniser ASSERTION. Every live joint's planned pairs are recognised loose pairs between its two parts, each
+  // matched by BOTH world mouth centres within TOUCH (never a count alone: a recogniser that pairs a mortise with its neighbour's
+  // partner fails it), each recognised pair used once.
+  const afterFlat = flatDocument(after);
+  const index = new Map(afterFlat.boards.map((b, i) => [b.id, i]));
+  const recognised = looseTenonJoints(afterFlat);
+  const near = (p: V3, q: V3) => [0, 1, 2].every((a) => Math.abs(p[a]! - q[a]!) <= TOUCH);
+  taken.forEach((j, joint) => {
+    if (!live.has(joint)) return;
+    const fail = () => new Error(`looseTenonPlan: ${j.a} and ${j.b} are not a loose-tenon joint`);
+    const [ia, ib] = [index.get(j.a), index.get(j.b)];
+    if (ia === undefined || ib === undefined) throw fail();
+    const [lo, hi] = ia < ib ? [ia, ib] : [ib, ia];
+    const lj = recognised.find((x) => x.a === lo && x.b === hi);
+    if (!lj) throw fail();
+    const [bl, bh] = [afterFlat.boards[lo]!, afterFlat.boards[hi]!];
+    const centres = lj.pairs.map((q) => {
+      const [ml, mh] = [mortisesOf(bl).find((m) => m.id === q.ma)!, mortisesOf(bh).find((m) => m.id === q.mb)!];
+      return [worldCentre(bl, ml), worldCentre(bh, mh)] as const;
+    });
+    const used = new Set<number>();
+    const mine = entries.filter((e) => e.joint === joint);
+    for (const ea of mine.filter((e) => e.w === 0)) {
+      const eb = mine.find((e) => e.w === 1 && e.k === ea.k)!;
+      const [ca, cb] = [worldCentre(byId.get(j.a)!, mortiseOf(doc, ea, c)), worldCentre(byId.get(j.b)!, mortiseOf(doc, eb, c))];
+      const [cl, ch] = ia < ib ? [ca, cb] : [cb, ca];
+      const hit = centres.findIndex(([x, y], n) => !used.has(n) && near(x, cl) && near(y, ch));
+      if (hit < 0) throw fail();
+      used.add(hit);
+    }
+  });
+  return { parts, joints: live.size, skipped, skippedIds };
+}
+
+/** Write a loose tenon plan (spec §7.3): the parts through `writePlanned` (`writeBackParts`, keepWorld, inv 46), ONE document (one
+ *  `edit()`, one undo entry). A plan with no parts returns `doc` itself. */
+export function applyLooseTenons(doc: SloydDocument, plan: LoosePlan): SloydDocument {
+  return plan.parts.size === 0 ? doc : writePlanned(doc, plan.parts);
+}
+

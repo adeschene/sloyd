@@ -49,6 +49,9 @@ import { applySplines, splinePlan, type SplineFields } from '../document/splines
 import {
   applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
 } from '../document/biscuits';
+import { applyLooseTenons, looseTenonPlan, type LooseFields } from '../document/looseTenonPlan';
+import { LOOSE_MORTISE_LOCKED, looseTenonedNote } from '../document/looseTenonText';
+import { looseLockedMortises } from '../document/looseTenons';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
 import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
@@ -848,6 +851,13 @@ interface StoreState {
    * (inv 47: a silent no-op) or gesturing, and for a stale id.
    */
   biscuitButts: (ids: string[], f: BiscuitFields) => { joints: number; skipped: number; note: string } | string | null;
+  /**
+   * Loose tenon the joints (fu 674, spec §7): `biscuitButts`' gates and return, decided by `looseTenonPlan` (every whole-action
+   * refusal before `edit()`, its sentence returned; per-joint skips named in the note); ONE `edit` writes the mortises
+   * (`applyLooseTenons`), so one undo removes them all; a plan with no joints writes nothing (no undo entry); null while exploded
+   * (inv 47), gesturing, or for a stale id.
+   */
+  looseTenonButts: (ids: string[], f: LooseFields) => { joints: number; skipped: number; note: string } | string | null;
   /**
    * Biscuit again, miters (Biscuit again spec §4, §6): `biscuitMiters`' gates and return, decided by `biscuitAgainPlan` (the old
    * slots of the selected biscuited corners replaced, Auto keeping each size) before `edit()`; ONE `edit`, ONE undo entry.
@@ -2941,6 +2951,9 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(doc0).find((b) => b.id === boardId);
       const cur = board && mortisesOf(board).find((x) => x.id === mortiseId);
       if (!board || !cur) return null;
+      // Half of a loose tenon (spec §8): decided before any mutation; the partner's mortise is never edited from here. The write
+      // reaches every part sharing this one's storage (inv 45), so a pair on ANY of them locks it (inv 71).
+      if (looseLockedMortises(doc0, boardId).has(mortiseId)) return LOOSE_MORTISE_LOCKED;
       const { depth: _d, through: _t, ...rest } = cur;
       const merged: Mortise = { ...rest, station: p.station, inset: p.inset, long: p.long, short: p.short,
         ...(p.through ? { through: true as const } : p.depth !== undefined ? { depth: p.depth } : {}) };
@@ -3522,6 +3535,21 @@ export const useStore = create<StoreState>((set, get) => {
       edit((doc) => applyButtBiscuits(doc, plan));
       // Inv 24: slots were cut in stock faces (their mouths are snap points); judged on the written document.
       judgeHeld();
+      return { joints: plan.joints, skipped: plan.skipped.length, note };
+    },
+
+    looseTenonButts: (ids, f) => {
+      if (readOnly() || get().gesturing) return null;
+      const doc0 = get().doc;
+      const world0 = worldParts(doc0);
+      if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
+      const plan = looseTenonPlan(doc0, ids, f);
+      if (typeof plan === 'string') return plan;
+      const note = looseTenonedNote(plan.joints, plan.skipped);
+      // Every joint skipped: nothing to write, so no undo entry (the note names them all).
+      if (plan.joints === 0) return { joints: 0, skipped: plan.skipped.length, note };
+      edit((doc) => applyLooseTenons(doc, plan));
+      judgeHeld(); // Inv 24: mortises were cut in faces (their mouths are snap points); judged on the written document.
       return { joints: plan.joints, skipped: plan.skipped.length, note };
     },
 

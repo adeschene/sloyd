@@ -305,3 +305,30 @@ aprons done via the planner, the Apron section's joint left; file spec §11's fo
 - [ ] **Step 4:** write `docs/browser-verification-loose-tenons.md` (spec §14's browser list, PENDING), for the run in the user's
   Chrome on `localhost:5199` after review.
 - [ ] **Step 5: Commit** `docs(fu 674): browser verification checklist`.
+
+## Amended (build)
+
+**Task 5, Step 1 — Measured Auto values** (`looseTenonPlan` on the fixtures; pinned in `src/document/looseTenons.measure.test.ts`).
+Every value equals the brief's hand arithmetic; no planner defect.
+
+| Fixture | T | h (A side / B side) | N | W | stations (centres) |
+|---|---|---|---|---|---|
+| Door frame, 2 1/2" rails, 3/4" stock | 1/4" | rail end 1" / stile edge 1" | 1 | 2" | rail 1 1/4"; stiles 4 1/4", 25 3/4" |
+| Door frame, metric (63 × 19 mm) | 6 mm | 25 / 25 mm | 1 | 50 mm | rail 31.5 mm, inset 9.5 mm |
+| Carcase sides into bottom and top (3/4") | 1/4" | side end 1" / broad face 9/16" | 2 | 2" | 47/16", 133/16" |
+| 1/2" divider into bottom and top | 1/4" (walls exactly 1/8") | 1" / 9/16" | 2 | 2" | 47/16", 133/16" |
+| 30" top, three boards edge to edge | 1/4" | 1" / 1" | 4 (round(30/8)) | 2" | 63/16", 181/16", 299/16", 417/16" |
+| Plumb table, plain 3/4" × 4" aprons, FLUSH | 1/4" | apron 1" / leg 1" (no corner meets) | 1 | 2" | apron 2", leg 26" |
+| Same, aprons CENTRED | 1/4" | apron 1" / leg 5/8" (corner rule, both leg mortises) | 1 | 2" | as above |
+
+**Task 5 substitutions and calls:**
+- The brief's "typed T = 3/8" on 3/4" stock skips as too thin" is wrong arithmetic (3/4 − 3/8 = 3/8 ≥ 2 × 1/8): measured, it fits
+  (pinned as the control); the too-thin typed test uses 9/16". Ruling 2: Count typed 6 on the 4" apron (typed 5 fits: the control).
+- "A linked pair of rails whose placements disagree" cannot be built from the door frame (linked rails share every section number,
+  and a rail moved proud is no longer offered, so it reaches the link post-condition instead): the disagree test links the two
+  STILES (mortises on opposite edges); the proud-rail case is kept as the `looseLinkSplit` test.
+- `looseAlreadyJoined` is judged BEFORE `faceBlocked` (whose probe would name the mortises `already joined`).
+- Corner rule: a corner is two planned mortises that meet only each other (neither meets anything alone); after a skip the rule
+  re-runs from the unshortened depths, so the earlier joint's mortise returns to full depth (Claude's call).
+- The planner module is `src/document/looseTenonPlan.ts` (Ruling 6); `stockBox` is not exported (unused; Ruling 1); a cut no stop
+  clears skips with a new draft, `looseInTheWay`.

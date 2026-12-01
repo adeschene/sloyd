@@ -5,6 +5,7 @@ import { catalogOf, type MaterialCatalog } from './materials';
 import { splineFills } from './splines';
 import { keyFills } from './keyedMiters';
 import { hasMiterKeys } from './miterKeys';
+import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
 
 /**
  * Weight (weight spec §4; invariant 63): the ONE place it is computed. The wood the MODEL keeps — every body
@@ -20,7 +21,9 @@ import { hasMiterKeys } from './miterKeys';
  * - `partMass` (the tip check) never reads density and is untouched: the checks are byte for byte as before.
  * - Joint fills (inv 63): a JOINED miter slot's spline and a JOINED key kerf's key, each only when its pair stores a `material`,
  *   take their wood off the part and are weighed at their own material (`fillDelta`). `jointFills` is the ONE fills source
- *   (`splineFills` then `keyedMiters.ts` `keyFills`, each gated on its feature), so a slot-free, key-free document is as before.
+ *   (`splineFills`, `keyedMiters.ts` `keyFills`, then `looseTenons.ts` `looseFills`, each gated on its feature), so a slot-free,
+ *   key-free, loose-free document is as before. A loose tenon is an EQUAL-VOLUME swap (its mortises' engaged wood weighed as
+ *   part A's material; nothing when the two parts' materials agree).
  */
 
 const CUBIC_INCHES_PER_FOOT = 1728;
@@ -122,15 +125,17 @@ const rank = (ids: readonly string[], id: string) => {
 };
 
 /**
- * Every part's fills, by flat board id: its spline fills (`splineFills`) then its key fills (`keyedMiters.ts` `keyFills`, keyed
- * miters spec §6), the lists JOINED per part (a part may carry slots at one end and kerfs at the other: never one replacing the
+ * Every part's fills, by flat board id: its spline fills (`splineFills`), then its key fills (`keyedMiters.ts` `keyFills`, keyed
+ * miters spec §6), then its loose tenon fills (`looseTenons.ts` `looseFills`, fu 674 spec §5), the lists JOINED per part (a part may carry slots at one end and kerfs at the other: never one replacing the
  * other). Each term is gated on its feature's presence, so a slot-free or key-free document computes exactly what it did. The ONE
- * fills source for the cut list, `weightOf` and `selectionWeight`, so the three agree.
+ * fills source for the cut list, `weightOf` and `selectionWeight`, so the three agree. `loose` is the document's loose joints when
+ * the caller has already recognised them (the cut list, which lists the tenons too: one recogniser run per build); omitted, they
+ * are recognised here behind the same gate.
  */
-export function jointFills(flat: FlatDocument): SplineFills {
+export function jointFills(flat: FlatDocument, loose?: readonly LooseJoint[]): SplineFills {
   const out = flat.boards.some((b) => b.miterSlots?.length) ? splineFills(flat) : new Map<string, SplineFill[]>();
-  if (!flat.boards.some(hasMiterKeys)) return out;
-  for (const [id, l] of keyFills(flat)) out.set(id, [...(out.get(id) ?? []), ...l]);
+  if (flat.boards.some(hasMiterKeys)) for (const [id, l] of keyFills(flat)) out.set(id, [...(out.get(id) ?? []), ...l]);
+  if (loose ? loose.length > 0 : hasLooseCandidates(flat)) for (const [id, l] of looseFills(flat, loose)) out.set(id, [...(out.get(id) ?? []), ...l]);
   return out;
 }
 

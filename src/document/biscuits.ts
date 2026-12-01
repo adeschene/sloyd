@@ -523,7 +523,7 @@ export function faceSlotsInContact(s: FaceSide): BiscuitSlot[] {
  * (`buttAlreadyJoined`); an edging ON the face (`buttInTheWay`: a strip there cannot be stopped past). The probe is the rectangle
  * one wall (`rules.wall`) deep: what is AT the face; anything nearer the planned slots is the decider's (the backstop).
  */
-function faceBlocked(s: FaceSide, wall: number, bandTypes: SloydDocument['bandTypes']): string | null {
+export function faceBlocked(s: FaceSide, wall: number, bandTypes: SloydDocument['bandTypes']): string | null {
   const b = s.b;
   if (faceSlotsInContact(s).length > 0) return buttAlreadyBiscuited;
   const mouth = rectAt(s, 0);
