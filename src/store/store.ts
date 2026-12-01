@@ -51,7 +51,7 @@ import {
 } from '../document/biscuits';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from '../document/looseTenonPlan';
 import { LOOSE_MORTISE_LOCKED, looseTenonedNote } from '../document/looseTenonText';
-import { loosePartnerOf } from '../document/looseTenons';
+import { looseLockedMortises } from '../document/looseTenons';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
 import { addedMiterKeyFaults } from '../document/miterKeyFaults';
 import { keyFaultSentence } from '../document/keyText';
@@ -2951,8 +2951,9 @@ export const useStore = create<StoreState>((set, get) => {
       const board = worldParts(doc0).find((b) => b.id === boardId);
       const cur = board && mortisesOf(board).find((x) => x.id === mortiseId);
       if (!board || !cur) return null;
-      // Half of a loose tenon (spec §8): decided before any mutation; the partner's mortise is never edited from here.
-      if (loosePartnerOf(flatDocument(doc0), boardId, mortiseId) !== null) return LOOSE_MORTISE_LOCKED;
+      // Half of a loose tenon (spec §8): decided before any mutation; the partner's mortise is never edited from here. The write
+      // reaches every part sharing this one's storage (inv 45), so a pair on ANY of them locks it (inv 71).
+      if (looseLockedMortises(doc0, boardId).has(mortiseId)) return LOOSE_MORTISE_LOCKED;
       const { depth: _d, through: _t, ...rest } = cur;
       const merged: Mortise = { ...rest, station: p.station, inset: p.inset, long: p.long, short: p.short,
         ...(p.through ? { through: true as const } : p.depth !== undefined ? { depth: p.depth } : {}) };

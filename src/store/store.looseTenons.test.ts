@@ -96,3 +96,70 @@ describe('updateMortise on a paired mortise', () => {
     expect(s().past.length).toBe(pastBefore + 1);
   });
 });
+
+/*
+ * Final fixes item 1: a mortise is SHARED (inv 45) — `updateMortise` writes it to the STORED part, so the lock covers every world
+ * part sharing that storage (a Shape's users, a Definition's placements), not only the part being edited.
+ */
+describe('updateMortise across shared storage', () => {
+  /** Two door frames, frame 2 five inches behind frame 1, its ids suffixed `-2`. */
+  const twoFrames = (): SloydDocument => {
+    const one = plainDoorFrame();
+    const two = (one.boards as Board[]).map((b) => ({ ...b, id: `${b.id}-2`, name: `${b.name} 2`, position: [b.position[0], b.position[1], b.position[2] + 5] as [number, number, number] }));
+    return { ...one, boards: [...(one.boards as Board[]), ...two] };
+  };
+  const jointsOf = (id: string) => {
+    const flat = flatDocument(s().doc);
+    return looseTenonJoints(flat).filter((j) => flat.boards[j.a]!.id === id || flat.boards[j.b]!.id === id).length;
+  };
+  const frameOneJoints = () => {
+    const flat = flatDocument(s().doc);
+    const one = new Set(ALL);
+    return looseTenonJoints(flat).filter((j) => one.has(flat.boards[j.a]!.id) && one.has(flat.boards[j.b]!.id)).length;
+  };
+
+  it('a linked rail whose own mortise is unpaired is refused while its Shape-mate\'s copy is paired', () => {
+    setup(twoFrames());
+    s().linkBoards(['rail-b', 'rail-b-2']);
+    expect(s().doc.shapes.length).toBe(1);
+    const r0 = s().looseTenonButts([...ALL, ...ALL.map((id) => `${id}-2`)], AUTO);
+    expect(r0).toMatchObject({ joints: 8, skipped: 0 });
+    expect(frameOneJoints()).toBe(4);
+    s().deleteBoards(['stile-l-2', 'stile-r-2']);
+    expect(jointsOf('rail-b-2')).toBe(0); // frame 2's rail is paired with nothing of its own
+    const flat = flatDocument(s().doc);
+    const rail2 = flat.boards.find((b) => b.id === 'rail-b-2')!;
+    const m = rail2.mortises![0]!;
+    const before = s().doc;
+    const past = s().past;
+    const r = s().updateMortise('rail-b-2', m.id, { station: m.station + 0.0625, inset: m.inset, long: m.long, short: m.short, depth: m.depth });
+    expect(r).toBe(LOOSE_MORTISE_LOCKED);
+    expect(s().doc).toBe(before);
+    expect(s().past).toBe(past);
+    expect(frameOneJoints()).toBe(4);
+  });
+
+  it('a Definition placement with no partner is refused while another placement\'s copy is paired', () => {
+    // Frame 1's stiles at the top level; its bottom rail stored ONCE in a Definition placed twice: in the frame, and 5" behind.
+    setup(plainDoorFrame());
+    s().looseTenonButts(ALL, AUTO);
+    const doc = s().doc;
+    const rail = (doc.boards as Board[]).find((b) => b.id === 'rail-b')!;
+    const placed = (id: string, z: number) => ({ id, name: id, definition: 'def-rail', position: [rail.position[0], rail.position[1], z] as [number, number, number], rotation: 0 as const });
+    setup({
+      ...doc,
+      boards: (doc.boards as Board[]).filter((b) => b.id !== 'rail-b'),
+      definitions: [{ id: 'def-rail', boards: [{ ...rail, position: [0, 0, 0] }], instances: [], hardware: [] }],
+      instances: [placed('inst-1', rail.position[2]), placed('inst-2', rail.position[2] + 5)],
+    });
+    expect(jointsOf('inst-1/rail-b')).toBe(2);
+    expect(jointsOf('inst-2/rail-b')).toBe(0);
+    const m = flatDocument(s().doc).boards.find((b) => b.id === 'inst-2/rail-b')!.mortises![0]!;
+    const before = s().doc;
+    const r = s().updateMortise('inst-2/rail-b', m.id, { station: m.station + 0.0625, inset: m.inset, long: m.long, short: m.short, depth: m.depth });
+    expect(r).toBe(LOOSE_MORTISE_LOCKED);
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(0);
+    expect(jointsOf('inst-1/rail-b')).toBe(2);
+  });
+});

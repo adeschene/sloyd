@@ -5,7 +5,7 @@ import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
 import { relationKey, throughRelations, type ThroughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
-import { loosePartnersOf } from '../document/looseTenons';
+import { looseLockedMortises } from '../document/looseTenons';
 import { looseMortiseRow } from '../document/looseTenonText';
 import { mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon } from '../document/aprons';
@@ -404,8 +404,10 @@ export function RectTenons({ board }: { board: Board }) {
   // list. Computed ONCE per document here (a part with no tenon computes nothing), not per StoredTenon.
   const doc = useStore((s) => s.doc);
   const relations = useMemo(() => (tenons.length === 0 ? null : throughRelations(flatDocument(doc).boards, doc.bandTypes)), [doc, tenons.length]);
-  // Which mortises are half of a loose tenon (spec §8): ONE scan per document here, never per row (a part with no mortise scans nothing).
-  const partners = useMemo(() => (mortises.length === 0 ? new Map<string, string>() : loosePartnersOf(flatDocument(doc), board.id)), [doc, board.id, mortises.length]);
+  // Which mortises are half of a loose tenon (spec §8), on this part or any part sharing its storage (inv 71): the store gate's
+  // own reader, so a row is read-only exactly when an edit would be refused. ONE scan per document here, never per row (a part
+  // with no mortise scans nothing).
+  const partners = useMemo(() => (mortises.length === 0 ? new Map<string, string>() : looseLockedMortises(doc, board.id)), [doc, board.id, mortises.length]);
   return (
     <>
       <h3>Tenons{tenons.length > 0 && <span className="h3-count"> · {tenons.length}</span>}</h3>

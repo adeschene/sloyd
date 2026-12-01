@@ -1,4 +1,4 @@
-import type { Board, FlatDocument, Mortise } from './types';
+import type { Board, FlatDocument, Mortise, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { mortiseJoints } from './mortiseJoints';
@@ -7,6 +7,8 @@ import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 import { add, cross, dot, sub } from './vec';
 import { EPS } from './tolerance';
+import { flatDocument } from './tree';
+import { storageKey } from './treeEdit';
 
 /**
  * LOOSE TENONS (fu 674, loose tenons spec §5, §6): a loose tenon is two facing blind mortises on two parts; nothing about the
@@ -157,20 +159,32 @@ export function looseFills(flat: FlatDocument): Map<string, { volume: number; ma
   return out;
 }
 
-/** For part `partId`, each mortise id that is half of a recognised loose pair, mapped to the display name of the part across the
- *  joint (spec §8). ONE recogniser scan; empty when the part is not in `flat` or holds no paired mortise. */
-export function loosePartnersOf(flat: FlatDocument, partId: string): Map<string, string> {
+/**
+ * For part `partId`, each mortise id that is LOCKED as half of a recognised loose pair (spec §8, inv 71), mapped to the display
+ * name of the part across the joint. A mortise is SHARED (inv 45): an edit is written to the STORED part and reaches every world
+ * part sharing that storage — a Shape's users (`shape`), else every placement of one stored part (`storageKey`, as `levelEnds`
+ * groups them). So a mortise is locked when it is paired on ANY member of the group, not only on `partId` itself; the part's OWN
+ * partner names it first, a group-mate's otherwise. ONE recogniser scan; empty when the part is not in the document. The store's
+ * gate (`updateMortise`) and the Mortises panel both read this, so a row is read-only exactly when the store would refuse it.
+ */
+export function looseLockedMortises(doc: SloydDocument, partId: string): Map<string, string> {
   const out = new Map<string, string>();
+  const flat = flatDocument(doc);
   const i = flat.boards.findIndex((b) => b.id === partId);
   if (i < 0) return out;
+  const me = flat.boards[i]!;
+  const key = storageKey(doc, partId) ?? partId;
+  const group = new Set<number>();
+  flat.boards.forEach((w, k) => {
+    if (me.shape !== undefined ? w.shape === me.shape : (storageKey(doc, w.id) ?? w.id) === key) group.add(k);
+  });
+  const mates = new Map<string, string>();
   for (const j of looseTenonJoints(flat)) {
-    if (j.a === i) for (const p of j.pairs) out.set(p.ma, flat.boards[j.b]!.name);
-    if (j.b === i) for (const p of j.pairs) out.set(p.mb, flat.boards[j.a]!.name);
+    for (const p of j.pairs) {
+      if (group.has(j.a)) (j.a === i ? out : mates).set(p.ma, flat.boards[j.b]!.name);
+      if (group.has(j.b)) (j.b === i ? out : mates).set(p.mb, flat.boards[j.a]!.name);
+    }
   }
+  for (const [id, name] of mates) if (!out.has(id)) out.set(id, name);
   return out;
-}
-
-/** The partner of one mortise (the store gate's reader), or null when it is not half of a recognised loose pair. */
-export function loosePartnerOf(flat: FlatDocument, partId: string, mortiseId: string): string | null {
-  return loosePartnersOf(flat, partId).get(mortiseId) ?? null;
 }
