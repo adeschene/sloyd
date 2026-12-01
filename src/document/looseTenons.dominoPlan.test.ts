@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument } from './document';
 import type { DominoSize, HardwareType, Mortise, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
-import { dominoOf, looseTenonJoints } from './looseTenons';
+import { dominoOf, looseFills, looseTenonHalves, looseTenonJoints } from './looseTenons';
 import { mortiseClearance, mortiseFaults, mortisesOf } from './mortises';
 import { dominoDims } from './dominos';
 import { uniqueName } from './names';
@@ -219,5 +219,43 @@ describe('shop-made is byte for byte as before (domino null)', () => {
     for (const m of ms) expect('domino' in m).toBe(false);
     expect(p.newTypes).toEqual([]);
     expect(applyLooseTenons(doc, p).hardwareTypes).toBe(doc.hardwareTypes);
+  });
+});
+
+/*
+ * Final review #2 (Dominos spec §5: "a Domino's length is the table's, never the depths'"): the drawn halves and the fill read the
+ * half-length l / 2 for a pair `dominoOf` names, so a units switch (1/16" vs 2 mm clearance, inv 52: no stored number moves)
+ * changes nothing drawn or weighed. A shop-made pair keeps `depth − c`.
+ */
+describe('a Domino pair\'s halves and fill are l / 2 whatever the units (spec §5)', () => {
+  const METRIC: SloydDocument['units'] = { display: 'metric-mm', precision: 16 };
+  /** One joint planned in IMPERIAL (depths l/2 + 1/16"), the apron another material (so B carries a fill), then `units`. */
+  const planned = (units: SloydDocument['units'] | null, domino: DominoSize | null = '5x30') => {
+    const doc = oneJoint();
+    const after = applyLooseTenons(doc, plan(doc, { domino }));
+    const swapped: SloydDocument = { ...after, boards: after.boards.map((b) => (b.id === 'AF' ? { ...b, material: 'walnut' } : b)) };
+    return flatDocument(units ? { ...swapped, units } : swapped);
+  };
+  const halfVolumes = (flat: ReturnType<typeof flatDocument>) => [...looseTenonHalves(flat).values()].flat().map((h) => h.pieces[0]!.volume);
+  const fillVolumes = (flat: ReturnType<typeof flatDocument>) => [...looseFills(flat).values()].flat().map((f) => f.volume);
+
+  it('planned in imperial, switched to metric: each half and the fill are T × W × l/2', () => {
+    const d = dominoDims('5x30');
+    const want = d.thickness * d.width * (d.length / 2);
+    for (const units of [null, METRIC]) {
+      const flat = planned(units);
+      const hs = halfVolumes(flat);
+      expect(hs).toHaveLength(2);
+      for (const v of hs) expect(v).toBeCloseTo(want, 12);
+      expect(fillVolumes(flat)).toEqual([want]);
+    }
+  });
+
+  it('a shop-made pair keeps depth − c of the CURRENT units (byte for byte as before)', () => {
+    const flat = planned(METRIC, null);
+    const j = looseTenonJoints(flat)[0]!;
+    const mb = mortisesOf(flat.boards[j.b]!).find((m) => m.id === j.pairs[0]!.mb)!;
+    const t = Math.min(mb.long, mb.short), w = Math.max(mb.long, mb.short);
+    expect(fillVolumes(flat)).toEqual([t * w * ((mb.depth as number) - mortiseClearance(METRIC))]);
   });
 });

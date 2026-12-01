@@ -185,7 +185,8 @@ export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): Loos
 
 /**
  * Every part's LOOSE TENON FILLS (spec §5, inv 63, C10), by flat board id, `splineFills`' shape: an EQUAL-VOLUME swap. Each
- * joined mortise's engaged wood `T × W × h` (`h` its depth less the clearance `c`; the clearance void is a hole, ignored) is
+ * joined mortise's engaged wood `T × W × h` (`h` its depth less the clearance `c`, a Domino pair's `l / 2`, Dominos spec §5; the
+ * clearance void is a hole, ignored) is
  * weighed as the tenon's material, part A's. Side A swaps like for like, so it adds nothing; side B adds its fill ONLY when its
  * material differs from A's, so a same-material project weighs byte for byte as before (G5). Empty with no loose joint, and
  * empty WITHOUT a scan when every part is of one material (no fill can be non-zero). `joints` is the document's loose joints when
@@ -202,7 +203,9 @@ export function looseFills(flat: FlatDocument, joints?: readonly LooseJoint[]): 
     for (let k = 0; k < j.pairs.length; k += 1) {
       const t = looseTenonOf(flat, j, k);
       const mb = mortisesOf(b).find((m) => m.id === j.pairs[k]!.mb)!;
-      const v = { volume: t.thickness * t.width * ((mb.depth as number) - c), material: t.material };
+      // A Domino's half is the table's l / 2, never depth − c (spec §5: a units switch moves the clearance, not the stored depth).
+      const h = dominoOf(flat, j, k) !== null ? t.length / 2 : (mb.depth as number) - c;
+      const v = { volume: t.thickness * t.width * h, material: t.material };
       const l = out.get(b.id);
       if (l) l.push(v); else out.set(b.id, [v]);
     }
@@ -255,8 +258,8 @@ export function looseLockedMortises(doc: SloydDocument, partId: string): Map<str
 
 /**
  * Every part's LOOSE TENON HALVES (fu 909, loose tenon callouts spec §5.1), by flat board id, `keyHalves`' shape: for each joined
- * mortise, the tenon's engaged wood, the mortise's prism from its mouth to `h = depth − c` (`c = mortiseClearance`; the same `h`
- * `looseFills` weighs), board-local, as ONE exact convex piece (`prismPlanes(…, 0)` → `convexPiece`). Both halves of a pair take the
+ * mortise, the tenon's engaged wood, the mortise's prism from its mouth to `h = depth − c` (`c = mortiseClearance`; a Domino pair's
+ * `h = l / 2`, the table's, Dominos spec §5; the same `h` `looseFills` weighs), board-local, as ONE exact convex piece (`prismPlanes(…, 0)` → `convexPiece`). Both halves of a pair take the
  * tenon's material (`looseTenonOf`: part A's, inv 71). Drawn by BoardMesh inside the part's group, as a key half is, so explode,
  * hide, X-ray and the section plane follow. Empty WITHOUT a scan unless `hasLooseCandidates`. A missing or degenerate shape gives
  * that half no piece, never a throw.
@@ -265,11 +268,14 @@ export function looseTenonHalves(flat: FlatDocument): Map<string, { pieces: Conv
   const out = new Map<string, { pieces: ConvexPiece[]; material: string }[]>();
   if (!hasLooseCandidates(flat)) return out;
   const c = mortiseClearance(flat.units);
-  const piece = (b: Board, id: string): ConvexPiece[] => {
+  /** `half`: the engaged depth, a Domino's `l / 2` (spec §5) or, shop-made (`null`), `depth − c`. */
+  const piece = (b: Board, id: string, half: number | null): ConvexPiece[] => {
     const s = mortiseShapes(b).find((x) => x.id === id);
     const m = mortisesOf(b).find((x) => x.id === id);
-    if (!s || !m || typeof m.depth !== 'number' || !(m.depth > c)) return [];
-    const t = (m.depth - c) / m.depth;
+    if (!s || !m || typeof m.depth !== 'number') return [];
+    const h = half ?? m.depth - c;
+    if (!(h > 0)) return [];
+    const t = Math.min(h, m.depth) / m.depth;   // a Domino depth may sit EPS under l / 2 (`dominoMark`): never past the floor
     const inner = s.mouth.map((p, i) => add(p, s.bottom[i]!.map((q, k) => (q - p[k]!) * t))) as typeof s.mouth;
     const p = convexPiece(prismPlanes(s.mouth, inner, 0));
     return p ? [p] : [];
@@ -277,9 +283,10 @@ export function looseTenonHalves(flat: FlatDocument): Map<string, { pieces: Conv
   for (const j of looseTenonJoints(flat)) {
     const a = flat.boards[j.a]!, b = flat.boards[j.b]!;
     for (let k = 0; k < j.pairs.length; k += 1) {
-      const { material } = looseTenonOf(flat, j, k);
+      const { material, length } = looseTenonOf(flat, j, k);
+      const half = dominoOf(flat, j, k) !== null ? length / 2 : null;
       for (const [part, id] of [[a, j.pairs[k]!.ma], [b, j.pairs[k]!.mb]] as const) {
-        const v = { pieces: piece(part, id), material };
+        const v = { pieces: piece(part, id, half), material };
         const l = out.get(part.id);
         if (l) l.push(v); else out.set(part.id, [v]);
       }
