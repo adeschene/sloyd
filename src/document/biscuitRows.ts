@@ -16,11 +16,11 @@ export function rowConsts(units: SloydDocument['units']): { web: number; thick: 
 }
 
 /**
- * The row distance `c` for a part of width `w`: the grid step `m/per` inside `[lo, hi]` (both ends widened by 1e-9) nearest `w/3`,
- * the LOWER of two equally near; `null` when no step lies in the interval.
+ * The row distance `c` for a part of width `w`: the grid step `m/per` inside `[lo, hi]` (both ends widened by 1e-9) nearest
+ * `target`, the LOWER of two equally near; `null` when no step lies in the interval. `target` defaults to `w/3` (doubled biscuits);
+ * doubled loose tenons (fu 902) pass `w/3 − T/6`, equal wall and web.
  */
-export function rowDistance(lo: number, hi: number, w: number, per: number): number | null {
-  const target = w / 3;
+export function rowDistance(lo: number, hi: number, w: number, per: number, target: number = w / 3): number | null {
   let best: number | null = null;
   for (let m = Math.ceil((lo - TOL) * per); m / per <= hi + TOL; m++) {
     const c = m / per;

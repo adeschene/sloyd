@@ -11934,6 +11934,7 @@ and whose mouth left every contact is found by neither (removable one at a time;
 
 **902. Doubled rows of loose tenons across thick stock.** One centred row today; a thick butt (a 1 1/2" or wider contact) could take two
 rows, by inv 68's doubled-rows rule. **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-01 on branch `doubled-loose-tenons` (the user picked it from four candidates, then "use your best judgement"; spec `2026-12-01-sloyd-doubled-loose-tenons-design.md`, plan beside it; no schema change; inv 71's doubled-rows clause): a `Rows` field (Auto, 1, 2); symmetric rows nearest equal wall and web; Auto doubles THICK joints whose two-row thickness is SOUND and falls back to one row, never skipping for doubling; one depth per doubled side at a corner; Again keeps rows; the Plans key and the notes say `2 rows`. Not merged, not deployed.
 
 **903. An off-centre row (a reveal).** The row is centred EXACTLY across (BB C4); a set-back rail with a reveal wants a typed across
 offset. **Status:** open (feature; ask first).

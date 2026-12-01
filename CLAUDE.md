@@ -497,13 +497,14 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
     **A Domino** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table, `dominoOf` the ONE decision; read-only in Properties; never shortened (the later joint is skipped). **A picked tenon material**
     is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader (both alike, else part A's); never a joint condition.
+    **Doubled rows** (fu 902): symmetric about the contact (one `c` from each across edge, on the grid, nearest equal wall and web), one run, one set of stations, one size and depth per side; Auto doubles only THICK joints where two SOUND rows fit, and never skips for doubling (falls back to one row); the single row is byte for byte as before.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16814 tests (2 todo) across 533 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16853 tests (2 todo) across 535 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

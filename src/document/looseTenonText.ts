@@ -42,6 +42,13 @@ export const looseTooThin = (t: number, need: number, units: Units) =>
   `the joint is too thin for a ${formatLength(t, units)} loose tenon (needs ${formatLength(ceilToTick(need, units), units)})`;
 /** Auto depth: a part too thin along its own normal to take the least half-depth (fu 906 B, names the part, as `buttPartTooThin`):
  *  `Top is too thin to take a loose tenon (needs 9/16")`. */
+/** Two rows do not fit the contact's short side (fu 902, doubled loose tenons spec §4; biscuits' `buttTooThinRows`): `need` the
+ *  least width that takes two rows (`twoRowNeed`, ceiled to the planner's grid), then the display tick. */
+export const looseTooThinRows = (t: number, need: number, units: Units) =>
+  `the joint is too thin for 2 rows of ${formatLength(t, units)} loose tenons (needs ${formatLength(ceilToTick(need, units), units)})`;
+/** As `looseTooThinRows`, for a Domino: `the joint is too thin for 2 rows of Domino 8 × 40 (needs 1-1/16")`. */
+export const dominoTooThinRows = (size: DominoSize, need: number, units: Units) =>
+  `the joint is too thin for 2 rows of ${dominoName(size)} (needs ${formatLength(ceilToTick(need, units), units)})`;
 export const looseTooShallow = (name: string, need: number, units: Units) =>
   `${name} is too thin to take a loose tenon (needs ${formatLength(ceilToTick(need, units), units)})`;
 /** A typed Depth under the least half-depth: `a 1/4" deep loose tenon is too shallow (needs 3/8")`. */
@@ -142,10 +149,14 @@ export function looseFeatureFaultReason(name: string, face: 'length' | 'width' |
 /** One skipped joint: `Skipped Top rail – Left stile: too short for a loose tenon.` */
 const looseSkipped = (a: string, b: string, reason: string) => `Skipped ${a} – ${b}: ${reason}.`;
 
-/** The action's note (spec §7.3): `Loose-tenoned N joints.` (`Nothing loose-tenoned.` when every joint was skipped), then one
- *  `looseSkipped` sentence per skip, in plan order. */
-export function looseTenonedNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[]): string {
-  const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}.`;
+/** The doubled joints' tail (fu 902, spec §5.7, biscuits' words): ` in 2 rows` when every joint has two rows, `, N in 2 rows` when
+ *  some do, else nothing. */
+const rowsTail = (joints: number, doubled: number) => (doubled > 0 && doubled === joints ? ' in 2 rows' : doubled > 0 ? `, ${doubled} in 2 rows` : '');
+
+/** The action's note (spec §7.3): `Loose-tenoned N joints.` (`Nothing loose-tenoned.` when every joint was skipped), with
+ *  `rowsTail` for the `doubled` joints (fu 902), then one `looseSkipped` sentence per skip, in plan order. */
+export function looseTenonedNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0): string {
+  const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}${rowsTail(joints, doubled)}.`;
   return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
 }
 
@@ -164,6 +175,8 @@ export const LOOSE_FIELD_THICKNESS = 'Thickness';
 export const LOOSE_FIELD_WIDTH = 'Width';
 export const LOOSE_FIELD_DEPTH = 'Depth';
 export const LOOSE_FIELD_COUNT = 'Count';
+/** The Rows select (fu 902): biscuits' label and option words, one home (`biscuitText.ts`). */
+export { BISCUIT_FIELD_ROWS as LOOSE_FIELD_ROWS, BISCUIT_ROWS_LABEL as LOOSE_ROWS_LABEL } from './biscuitText';
 /** A typed Thickness, Width or Depth that is not a positive length. */
 export const LOOSE_PARSE_LENGTH = 'Enter a length more than zero.';
 /** The section's count of offered joints. */
@@ -194,12 +207,18 @@ export const looseTenonPlaneNote = (name: string, stock: string, thickness: stri
  * thickness first as every other mortise line reads (fu 912 A). `T` and `W` are the smaller and larger section sizes and `depth`
  * THIS part's mortise depth, all from the first member (a joint's members share one line, `partFeatures` splits any that differ).
  */
-export function looseTenonKeyText(mortises: readonly Mortise[], units: Units): string {
+export function looseTenonKeyText(mortises: readonly Mortise[], units: Units, rows: 1 | 2 = 1): string {
   const f = (n: number) => formatLength(n, units);
   const m = mortises[0]!;
-  const n = mortises.length;
-  return `Loose tenon, ${n} ${n === 1 ? 'mortise' : 'mortises'} ${f(Math.min(m.long, m.short))} × ${f(Math.max(m.long, m.short))}, ${f(m.depth ?? 0)} deep`;
+  return `Loose tenon, ${mortiseCount(mortises.length, rows)} ${f(Math.min(m.long, m.short))} × ${f(Math.max(m.long, m.short))}, ${f(m.depth ?? 0)} deep`;
 }
+
+/** `N mortise(s)`, or with two rows (fu 902, spec §5.6, biscuits' grammar) `2 rows of <N/2> mortise(s)`. */
+const mortiseCount = (n: number, rows: 1 | 2) => {
+  const per = rows === 2 ? n / 2 : n;
+  const words = `${per} ${per === 1 ? 'mortise' : 'mortises'}`;
+  return rows === 2 ? `2 rows of ${words}` : words;
+};
 
 /*
  * ---- Loose tenon the joints again, and Remove loose tenons (fu 901, loose tenon again spec §4–§6). Copy reviewed (fu 913). ----
@@ -216,8 +235,8 @@ export const looseAgainShared = (a: string, b: string, part: string) =>
   `${a} and ${b} both meet the same mortise in ${part}. Remove it, then loose-tenon again.`;
 /** A written part sharing its mortises with an unselected part (spec §4 step 2, C9), both actions. */
 export const looseAgainLinked = (part: string, other: string) => `${part} is linked to ${other}, which isn't selected — select it too.`;
-export function looseAgainNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[]): string {
-  const head = joints === 0 ? 'Nothing loose-tenoned again.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'} again.`;
+export function looseAgainNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0): string {
+  const head = joints === 0 ? 'Nothing loose-tenoned again.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'} again${rowsTail(joints, doubled)}.`;
   return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
 }
 export const looseRemovedNote = (mortises: number, joints: number) =>
@@ -238,9 +257,8 @@ export const DOMINO_TYPE_NOTE = 'Counted from the Domino joints';
  *  of the section and the depth (copy review fu 915 C: the size sets the cutter and the plunge): `Domino 5 × 30, <n> mortise(s)`.
  *  The size from the first member: the joint's kind is decided by `dominoOf` (`slotJointKeys.ts`), which confirmed every member
  *  carries it. */
-export function dominoKeyText(mortises: readonly Mortise[]): string {
-  const n = mortises.length;
-  return `${dominoName(mortises[0]!.domino!)}, ${n} ${n === 1 ? 'mortise' : 'mortises'}`;
+export function dominoKeyText(mortises: readonly Mortise[], rows: 1 | 2 = 1): string {
+  return `${dominoName(mortises[0]!.domino!)}, ${mortiseCount(mortises.length, rows)}`;
 }
 
 /** A paired Domino mortise's row in Properties (read-only; Remove only), `looseMortiseRow`'s shape: `for a Domino 5 × 30 into Left

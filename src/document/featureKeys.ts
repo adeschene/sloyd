@@ -18,7 +18,7 @@ import { degreesOf, leanMap, resultantDeg, sightlineDeg, worldSlopes } from './l
 import { holeLengthText } from './holeText';
 import { tenonFaults } from './roundTenons';
 import { rectTenonFaults } from './rectTenons';
-import { mortiseFaults } from './mortises';
+import { mortiseAcrossPlace, mortiseFaults } from './mortises';
 import { rectTenonText, mortiseText, throughRelationText } from './rectTenonText';
 import type { ThroughRelation } from './mortiseJoints';
 import { dovetailFaults } from './dovetails';
@@ -282,8 +282,9 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
         printedRows(m.map(({ miter: s }) => acrossPlace(s!.inset, s!.insetFrom, s!.short, slotFace(b, s!.end)!.V))));
       case 'face-biscuit': return biscuitJointKeyText('face', m[0]!.face!.biscuit, m.length,
         printedRows(m.map(({ face: s }) => acrossPlace(s!.inset, s!.acrossFrom, s!.short, b[acrossDim(s!)]))));
-      case 'loose-tenon': return looseTenonKeyText(m.map((x) => x.mortise!), units);
-      case 'domino': return dominoKeyText(m.map((x) => x.mortise!));
+      // Two rows (fu 902, spec §5.6) only when `printedRows` allows, over the mortises' across centres.
+      case 'loose-tenon': return looseTenonKeyText(m.map((x) => x.mortise!), units, printedRows(m.map((x) => mortiseAcrossPlace(b, x.mortise!))));
+      case 'domino': return dominoKeyText(m.map((x) => x.mortise!), printedRows(m.map((x) => mortiseAcrossPlace(b, x.mortise!))));
     }
   };
   const settle = (entries: Entry[]) => entries.map((e) => (e.joint ? { ...e.feature, text: jointText(e) } : e.feature));

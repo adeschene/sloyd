@@ -66,7 +66,7 @@ describe('Loose tenon the joints: a door frame (the happy path)', () => {
 
   it('applyLooseTenons of a plan with no parts is the document itself', () => {
     const doc = plainDoorFrame();
-    expect(applyLooseTenons(doc, { parts: new Map(), joints: 0, skipped: [], skippedIds: [], newTypes: [] })).toBe(doc);
+    expect(applyLooseTenons(doc, { parts: new Map(), joints: 0, skipped: [], skippedIds: [], newTypes: [], doubled: 0 })).toBe(doc);
   });
 });
 

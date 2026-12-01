@@ -76,3 +76,14 @@ describe('printedRows', () => {
   it('groups at TOL', () => expect(printedRows([0.3, 0.3 + 1e-12, 0.9, 0.9])).toBe(2));
   it('empty is one', () => expect(printedRows([])).toBe(1));
 });
+
+describe('rowDistance target (fu 902)', () => {
+  it('honours a target, and defaults to w/3', () => {
+    // equal wall and web on 1 1/2" with 3/8": c* = 0.5 - 0.0625 = 0.4375 = 7/16, inside [5/16, 1/2]
+    expect(rowDistance(5 / 16, 1 / 2, 1.5, 16, 1.5 / 3 - 0.375 / 6)).toBe(7 / 16);
+    // default target w/3 = 0.5: the step 8/16
+    expect(rowDistance(5 / 16, 1 / 2, 1.5, 16)).toBe(1 / 2);
+    // an empty interval: none, whatever the target
+    expect(rowDistance(0.25, 0.1875, 0.75, 16, 0.2)).toBeNull();
+  });
+});

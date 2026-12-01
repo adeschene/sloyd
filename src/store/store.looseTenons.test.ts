@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from './store';
 import type { Board, SloydDocument } from '../document/document';
 import type { LooseFields } from '../document/looseTenonPlan';
-import { plainDoorFrame } from '../document/looseTenonFixtures';
+import { plainDoorFrame, thickRail } from '../document/looseTenonFixtures';
+import { createDocument } from '../document/document';
 import { flatDocument } from '../document/tree';
 import { looseTenonJoints } from '../document/looseTenons';
 import { DOMINO_MORTISE_LOCKED, LOOSE_MORTISE_LOCKED } from '../document/looseTenonText';
@@ -227,5 +228,18 @@ describe('updateMortise on a Domino mortise', () => {
     s().undo();
     expect(s().doc.hardwareTypes).toEqual(before.hardwareTypes);
     expect((s().doc.boards as Board[]).some((b) => (b.mortises?.length ?? 0) > 0)).toBe(false);
+  });
+});
+
+describe('looseTenonButts on a thick joint (fu 902)', () => {
+  it('doubles it: the note says 2 rows, ONE undo entry, and undo restores the parts exactly', () => {
+    const doc = { ...createDocument('Doubled'), boards: thickRail({ t: 1.5 }) };
+    setup(doc);
+    const before = s().doc;
+    const r = s().looseTenonButts(['FL', 'AF'], AUTO);
+    expect(r).toMatchObject({ joints: 1, skipped: 0, note: 'Loose-tenoned 1 joint in 2 rows.' });
+    expect(s().past.length).toBe(1);
+    s().undo();
+    expect(s().doc).toEqual(before);
   });
 });
