@@ -11961,6 +11961,7 @@ sentences), the cut-list heading and row, Buying's piece name and stock label, P
 **907. Head-on mortises through a thick post: shorten both instead of skipping.** Two loose-tenon mortises meeting head-on from
 opposite faces of a post (antiparallel) skip the later joint (LT-R8, Ruling 10); the shop answer shortens both to clear. A closed form
 like the square corner's, along the shared axis. **Status:** open (feature; ask first).
+**Status:** BUILT 2026-12-01 on branch `head-on-mortises` (the user picked it, approved the sketch; spec `2026-12-01-sloyd-head-on-mortises-design.md`, plan beside it; no schema change; inv 71's corner rule): both shortened evenly to `floorGrid((D − 2c − TOUCH) / 2)`; a Domino never shortened (the later joint skipped, unchanged). Not merged, not deployed.
 
 **908. A loose-tenon sentence for any future `buttJoints` refusal.** `looseTenonPlan` re-says `buttJoints`' one refusal (a lean) in its
 own words and THROWS on any other string (LT-R6). A second refusal added to `buttJoints` must get a loose-tenon sentence in the same
