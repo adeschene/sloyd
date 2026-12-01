@@ -8584,3 +8584,29 @@ copy review did), a linked copy's mortise row says whose tenon it is (`via`), Bu
 lock sentences match their reviewed siblings.
 
 Suite at the end: 517 files, 16599 tests passed, 2 todo.
+
+## 2026-12-01, afternoon (loose tenons named on Plans and drawn as wood, fu 904 + 909; Again and Remove, fu 901; their copy reviews, fu 912 and 913; four deploys, no schema change)
+
+**Choosing them.** NEXT named nothing twice; the user picked from the loose-tenon residue each time (callouts + drawn as wood, then
+Again + Remove) and answered "use your best judgement" to the design questions, so every call is Claude's, listed at each handoff.
+
+**Named and drawn (fu 904 + 909).** The Plans key reads a loose pair through the slot-callouts lookup (`slotJointKeys.ts`, kind
+`loose-tenon`, family `mortise`): `Loose tenon, 1 mortise 1/4" × 2", 1-1/16" deep`, this part's own depth, as `Splined miter, 3 slots …`
+names slots. The viewport draws each joined mortise's engaged wood (`looseTenonHalves`) inside its part, as keys are drawn, so explode,
+X-ray and the section follow; each half fills its own mortise flush (a one-wood joint then reads as plain end grain in explode, which
+the user approved by eye), and a section shows a void (the through-splines C12 ruling). Measuring found the real cost: a tenoned-apron
+stool with no loose tenon paid about 2 ms a drag frame, nearly all `mortiseJoints`; an EXACT geometric pre-check in `looseTenonJoints`
+(`someLoosePair`) took it to 0.27 ms, guarded. The copy review put the sizes thickness first, as every other mortise line.
+
+**Again and Remove (fu 901).** Biscuit again's twin: joints found by CONTACT (a resize may have broken the pairing), Thickness Auto
+kept, Width, Count and Depth re-derived (keeping the depth would re-shorten a corner on every press), a skipped joint keeps its old
+mortises (the fixed point), and Remove walks the recognised pairs as well as the contacts so a lean cannot block it. A cut mortise and
+tenon is never touched (C6); the claim check turned out unreachable, since Add tenon grows a rail INTO its stile and that joint is never
+a contact. The builder check settled five questions before planning; the final review found the corner test ran on a carcase with no
+corners, so it moved to a table whose legs the corner rule shortens, and fails under the "keep depth" mutation. The copy review
+shortened the button to `Loose tenon again` and put the two refusals in biscuits' reviewed words.
+
+**Verification.** Browser checks in the user's Chrome: callouts 7 PASS; Again and Remove 4 PASS (the hand mortise-and-tenon check
+covered by tests). Each final review: no Critical or Important; minors recorded (fu 910, 914).
+
+Suite at the end: 523 files, 16649 tests passed, 2 todo (`curvesPerf` fails under load and passes alone).

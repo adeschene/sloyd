@@ -32,8 +32,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 ## Status
 
 - **Production: `e9cef8ff` (master; the Again/Remove copy review, fu 913), bundle `index-COWiMo8a.js`, CSS `index-BhmzVexx.css`, SCHEMA 44** (2026-12-01; before it Loose tenon again + Remove, `e901cfe5`; detail: `docs/rounds.md`).
-- **Rollback:** free to any build back to `366547dd` (no schema change; one before `5e7ecf1f` loses Again and Remove only; one before `1966e43e` keys a loose tenon's mortises as plain ones on Plans and draws them empty; one before `38d81fc2` shows a loose tenon's two mortises as plain ones, joint, cut-list block and weight lost, nothing dropped) — but one before `454c5667` REFUSES a project holding a chamfer profile (an unknown kind; export first), and one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT (2026-12-01):** nothing built and undeployed. Shipped 2026-12-01: loose tenons (fu 674), its copy review (fu 906), loose tenons named on Plans and drawn as wood (fu 904 + 909), that round's copy review (fu 912), Loose tenon again + Remove loose tenons (fu 901) and its copy review (fu 913, `e9cef8ff`). Open, ask first: jest-dom 8 (fu 890) from 2026-12-03; by eye, the user's: fu 878 G-c/G-d; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
+- **Rollback:** free to any build back to `366547dd` (no schema change; an older build loses only what loose tenons derive, nothing dropped: per build, `docs/rounds.md`) — but one before `454c5667` REFUSES a project holding a chamfer profile (an unknown kind; export first), and one before `5433d84c` re-saves every project it opens (L3), and one before `15830b3d` floats its base images on a rebuild; the nearest refusing boundary is `9f20152f` (schema 43): export first. Detail: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT (2026-12-01):** nothing built and undeployed (shipped today: fu 674, 906, 904 + 909, 912, 901, 913; `docs/rounds.md`). Open, ask first: jest-dom 8 (fu 890) from 2026-12-03; by eye, the user's: fu 878 G-c/G-d; the rest record-only (`docs/follow-ups.md`, "Open, per round (index)").
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -517,8 +517,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     key, never `[]` or `undefined`). A pair: blind, step-free, fault-free, unclaimed; axes antiparallel, sections equal (1e-9, either
     pairing), mouths within `TOUCH`. Cut-list rows by the ROUNDED blank. Planner: refusals before `edit()`, per-joint skips named, ONE
     undo entry, output ASSERTED. A paired mortise is read-only; the store refuses its edit, paired on ANY part sharing its storage (Shape users, Definition placements: `looseLockedMortises`).
-    The Plans key (`slotJointKeys.ts`, kind `loose-tenon`, family `mortise`) and the viewport (`looseTenonHalves`, part A's material, depth less `c`) read pairs ONLY from `looseTenonJoints` (fu 904, 909).
-    Again and Remove (fu 901, `looseAgain.ts`) find a joint's old mortises by CONTACT (`looseOldMortises`); a joint with a stored rect tenon on its contacting end is never touched (C6); Again keeps a skipped joint's old mortises (fixed point), Remove takes both halves.
+    The Plans key (`slotJointKeys.ts`) and the drawn halves (`looseTenonHalves`) read pairs ONLY from `looseTenonJoints`. Again/Remove
+    (`looseAgain.ts`) find old mortises by CONTACT; a stored rect tenon on the end is never touched (C6); a skipped joint keeps its old.
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
 
 ## Commands
