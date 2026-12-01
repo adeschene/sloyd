@@ -86,15 +86,30 @@ function isLoosePair(x: WorldHalf, y: WorldHalf, c: number): boolean {
   return x.depth > c && y.depth > c;
 }
 
+/** Whether any two blind, step-free mortises on two different parts pass `isLoosePair`, faults and claims unread. */
+function someLoosePair(flat: FlatDocument): boolean {
+  const c = mortiseClearance(flat.units);
+  const all = flat.boards.map((b) => mortisesOf(b).filter(blindPlain).map((m) => worldHalf(b, m)));
+  for (let i = 0; i < all.length; i += 1) for (let j = i + 1; j < all.length; j += 1) {
+    for (const x of all[i]!) if (all[j]!.some((y) => isLoosePair(x, y, c))) return true;
+  }
+  return false;
+}
+
 /**
  * Every loose-tenon joint of `flat` (spec §6), THE recogniser. Gated (G5): unless two different parts carry a blind, step-free
  * mortise, nothing is scanned and the result is `[]`. Candidates are blind, step-free, fault-free mortises (`mortiseFaults` with
  * the document's band types) not taken by a seated cut tenon (`mortiseJoints` claims first, C4; it runs only when some part has a
  * built rect tenon, as the design check gates it). Parts in world order (`a < b`), `a`'s mortises in stored order, each against
  * `b`'s in stored order; the first match wins and each mortise is used once (keyed by part AND id: ids repeat across copies).
+ *
+ * A geometric pre-check comes first (fu 909, 910; loose tenon callouts spec §5.3): unless SOME two blind, step-free mortises on
+ * two different parts already pass `isLoosePair` (faults and claims not yet read), the result is `[]` without running
+ * `mortiseJoints` or any `mortiseFaults`. Exact, never a second rule: the real candidates are a subset of those mortises, so a
+ * document the pre-check clears has no pair. It keeps a tenoned-apron table's drag frames cheap (viewport/looseHalvesPerf.test.ts).
  */
 export function looseTenonJoints(flat: FlatDocument): LooseJoint[] {
-  if (!hasLooseCandidates(flat)) return [];
+  if (!hasLooseCandidates(flat) || !someLoosePair(flat)) return [];
   const boards = flat.boards;
   const key = (i: number, id: string) => `${i}\u0000${id}`;
   const taken = new Set<string>();
