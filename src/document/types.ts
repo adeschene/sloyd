@@ -426,6 +426,9 @@ export interface Mortise {
   twist?: number;
   /** Present only on a mortise the Domino planner made (schema 45), on BOTH halves of the pair: the size of the Domino it takes. A Domino mortise is blind and step-free. */
   domino?: DominoSize;
+  /** Present only on a mortise the loose tenon planner wrote with a picked tenon material (schema 47, fu 900), on BOTH halves of the
+   *  pair: a material id in the document's catalog. `looseTenonOf` is its ONE reader (both alike, else part A's); never a joint condition. */
+  material?: string;
 }
 
 /**

@@ -3,7 +3,7 @@ import { buildCutList, selectionWeight } from './document';
 import type { CustomMaterial, FlatDocument } from './types';
 import { coreWeight, jointFills, weightOf } from './weight';
 import { catalogOf } from './materials';
-import { doorFrame } from './looseTenonFixtures';
+import { doorFrame, dominoDoorFrame } from './looseTenonFixtures';
 import { looseFills, looseTenonJoints } from './looseTenons';
 
 // Loose tenons (fu 674, spec §5, inv 63, C10): weight is an EQUAL-VOLUME swap. Each joined mortise's engaged wood `T × W × h`
@@ -78,5 +78,37 @@ describe('loose tenon weight (spec §5, inv 63)', () => {
     expect(w.pounds).toBe(0 + coreWeight(stile, [], catalog)! + (0 - lb(V, ro) - lb(V, ro)));
     expect(weightOf(flat).unweighed).toEqual([nd.id]);
     expect(buildCutList(flat).weight).toContain('not counting NoDens');
+  });
+});
+
+// A picked tenon material (fu 900, spec §6, C4, C11): each side fills when the TENON's material differs from its own.
+const picked = (f: FlatDocument, material: string): FlatDocument =>
+  ({ ...f, boards: f.boards.map((b) => ({ ...b, mortises: b.mortises?.map((m) => ({ ...m, material })) })) });
+
+describe('a picked loose-tenon material weighs (fu 900)', () => {
+  it('three woods: oak rails (A), walnut stiles (B), maple tenons → both sides fill in maple', () => {
+    const fills = looseFills(picked(railsFirst('oak', 'walnut'), 'maple'));
+    expect([...fills.keys()].sort()).toEqual(['rail-b', 'rail-t', 'stile-l', 'stile-r']);
+    for (const id of fills.keys()) expect(fills.get(id)).toEqual([{ volume: V, material: 'maple' }, { volume: V, material: 'maple' }]);
+  });
+  it("a pick equal to part A's material fills only side B, exactly as unpicked", () => {
+    expect(looseFills(picked(railsFirst('oak', 'walnut'), 'oak'))).toEqual(looseFills(railsFirst('oak', 'walnut')));
+  });
+  it('a one-material project with a maple pick still fills both sides (the early return must not swallow it)', () => {
+    const fills = looseFills(picked(doorFrame(), 'maple'));
+    expect([...fills.keys()].sort()).toEqual(['rail-b', 'rail-t', 'stile-l', 'stile-r']);
+    expect(fills.get('stile-l')).toEqual([{ volume: V, material: 'maple' }, { volume: V, material: 'maple' }]);
+  });
+  it('a one-material project with no pick has no fills', () => {
+    expect(looseFills(doorFrame()).size).toBe(0);
+  });
+  it('a Domino pair with a maple pick fills both sides in maple at h = l / 2 (Review Focus 4)', () => {
+    const fills = looseFills(picked(dominoDoorFrame('5x30'), 'maple'));
+    const half = (5 / 25.4) * (30 / 25.4) / 2 * (19 / 25.4);
+    expect([...fills.keys()].sort()).toEqual(['rail-b', 'rail-t', 'stile-l', 'stile-r']);
+    for (const v of fills.get('stile-l')!) {
+      expect(v.material).toBe('maple');
+      expect(v.volume).toBeCloseTo(half, 12);
+    }
   });
 });

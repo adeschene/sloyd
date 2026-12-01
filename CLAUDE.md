@@ -92,7 +92,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **46** (each step and its harm: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **47** (each step and its harm: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.
@@ -333,7 +333,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 49. **A custom material's KIND is in its id** (`m-s-…`, `m-v-…`, `m-p-…`); a stored `kind` that
     disagrees drops the entry, and nothing may change a stored material's kind. Label, colour,
     sheet size and density come only from a `MaterialCatalog` (`catalogOf(doc)`) — no global registry. **A
-    document carries exactly the custom materials its parts, shapes and band types use**
+    document carries exactly the custom materials its parts, shapes, band types and slot, kerf and mortise picks use**
     (`pruneMaterials` on load and in `edit()`); every path that makes a project from another carries them.
     Generate's schema stays byte-identical. Nominal names only on an EXACT section match across the grain, off Buying's footprint (none for end grain; metric: the same whole mm); drawings keep
     actual dimensions.
@@ -440,7 +440,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     of its groups. **A material with no density makes every total say it is partial and name it; nothing weighed reads
     `not known` — never a silent undercount.** `partMass` and every check never read density. **A JOINED slot's or kerf's
     wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); a
-    loose tenon swaps EQUAL volumes at part A's material (inv 71).
+    loose tenon swaps EQUAL volumes at the tenon's material (inv 71).
 
 64. **`stretch.ts` `stretchPlan` is the ONE stretch decider** (preview and action); nothing stored. The min side is fixed;
     everything past the line moves `+δ` exactly. A spanning part grows on `d`, never on its thickness. Features follow their
@@ -518,13 +518,14 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     (`looseAgain.ts`) find old mortises by CONTACT; a stored rect tenon on the end is never touched (C6); a skipped joint keeps its old.
     **PROHIBITION: never pair a mortise that seats a cut tenon, never pair by proximity, and never widen `mortiseFaults` to let a planned mortise pass.**
     **A Domino (fu 899)** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table; `dominoOf` the ONE decision: both marked alike, section matches the table, each depth ≥ l/2, else cut stock; length from the table. Counted by inv 55; read-only in Properties; never shortened (the later joint is skipped).
+    **A picked tenon material (fu 900, schema 47)** is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader (both alike, else part A's); never a joint condition.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16769 tests (2 todo) across 530 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16814 tests (2 todo) across 533 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```

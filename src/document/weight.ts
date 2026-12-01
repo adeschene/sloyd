@@ -23,7 +23,7 @@ import { hasLooseCandidates, looseFills, type LooseJoint } from './looseTenons';
  *   take their wood off the part and are weighed at their own material (`fillDelta`). `jointFills` is the ONE fills source
  *   (`splineFills`, `keyedMiters.ts` `keyFills`, then `looseTenons.ts` `looseFills`, each gated on its feature), so a slot-free,
  *   key-free, loose-free document is as before. A loose tenon is an EQUAL-VOLUME swap (its mortises' engaged wood weighed as
- *   part A's material; nothing when the two parts' materials agree).
+ *   the tenon's material: a pick both halves store alike, else part A's (fu 900); nothing on a side whose material is the tenon's).
  */
 
 const CUBIC_INCHES_PER_FOOT = 1728;

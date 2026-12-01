@@ -11,7 +11,7 @@ import type { Board } from '../document/types';
 /** Dominos Task 4 (fu 899, Dominos spec §7, C5): a Domino mortise is read-only in Properties, paired or not (Remove only). */
 const s = () => useStore.getState();
 const ALL = ['stile-l', 'stile-r', 'rail-b', 'rail-t'];
-const DOMINO = { thickness: null, width: null, depth: null, count: null, domino: '5x30' as const };
+const DOMINO = { thickness: null, width: null, depth: null, count: null, domino: '5x30' as const, material: null };
 beforeEach(() => {
   useStore.setState({ selectedIds: [], hiddenIds: [], past: [], future: [], explode: 0, gesturing: false, gestureSnapshotTaken: false });
   s().replaceDocument(plainDoorFrame());
@@ -53,7 +53,7 @@ describe('a Domino mortise in Properties', () => {
   });
 
   it('a shop-made pair still reads as a loose tenon (control)', () => {
-    s().looseTenonButts(ALL, { ...DOMINO, domino: null });
+    s().looseTenonButts(ALL, { ...DOMINO, domino: null, material: null });
     s().selectBoard('rail-b');
     render(<Properties />);
     for (const row of rows()) expect(within(row).getByText(/^for a loose tenon into /)).toBeTruthy();

@@ -17,12 +17,12 @@ import { endCutOf, tenonsOf, tenonZone } from './roundTenons';
  */
 export const MORTISE_FIELDS = {
   face: true, from: true, along: true, alongFrom: true, station: true, acrossFrom: true, inset: true,
-  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true,
+  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, material: true,
 } as const satisfies Record<Exclude<keyof Mortise, 'id'>, true>;
 
 const KEYS = Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[];
 /** Schema 37's positional form; `through`, the haunch group and `domino` (schema 45) are appended BY NAME only when present (inv 40, the head precedent). */
-const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino'] as const;
+const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'material'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One mortise's comparable values as a string, exact: `String()` round-trips a double, `-0` is told apart from 0, and an

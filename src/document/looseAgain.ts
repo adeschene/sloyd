@@ -50,7 +50,7 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   const all = finder(doc, ids);
   if (typeof all === 'string') return all;
   const claimed = claimedMortises(flatDocument(doc));
-  type Job = { k: number; key: string; old: { id: string; mortises: Mortise[] }[]; thickness: number; domino: DominoSize | undefined };
+  type Job = { k: number; key: string; old: { id: string; mortises: Mortise[] }[]; thickness: number; domino: DominoSize | undefined; material: string | null };
   const jobs: Job[] = [];
   all.forEach((j, k) => {
     const sides = looseOldMortises(j, claimed);
@@ -59,7 +59,10 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     // Spec §6: BOTH old halves present and every old mortise marked with one size (a lone half, or any unmarked one: the panel's).
     const marks = new Set(ms.map((m) => m.domino));
     const domino = sides.every((x) => x.length > 0) && marks.size === 1 ? ms[0]!.domino : undefined;
-    jobs.push({ k, key: jointKey([j.a, j.b]), old: j.sides.map((s, w) => ({ id: s.b.id, mortises: sides[w]! })), thickness: Math.max(...ms.map((m) => Math.min(m.long, m.short))), domino });
+    // Loose tenon material spec §5 (fu 900): BOTH old halves present and every old mortise storing one material keeps it; else none.
+    const mats = new Set(ms.map((m) => m.material));
+    const material = sides.every((x) => x.length > 0) && mats.size === 1 ? ms[0]!.material ?? null : null;
+    jobs.push({ k, key: jointKey([j.a, j.b]), old: j.sides.map((s, w) => ({ id: s.b.id, mortises: sides[w]! })), thickness: Math.max(...ms.map((m) => Math.min(m.long, m.short))), domino, material });
   });
   if (jobs.length === 0) return LOOSE_AGAIN_NOTHING;
   const owner = new Map<string, Job>();
@@ -91,6 +94,8 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       only: (j) => J.has(jointKey([j.a, j.b])),
       thicknessFor: (j) => J.get(jointKey([j.a, j.b]))?.thickness ?? null,
       dominoFor: (j) => J.get(jointKey([j.a, j.b]))?.domino,
+      // A panel pick re-marks every joint (`undefined`: the field's); `Same as the part` keeps each joint's stored material (C7).
+      materialFor: (j) => (f.material !== null ? undefined : J.get(jointKey([j.a, j.b]))?.material ?? null),
     });
     if (typeof plan === 'string') return plan;
     if (plan.skipped.length === 0) {

@@ -15,7 +15,7 @@ import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgain
  * Loose tenon again Task 3 (fu 901; spec §4): re-plan the selection's loose-tenoned joints. Thickness Auto KEEPS the old; Width,
  * Count and Depth Auto re-derive; a skipped joint keeps its old mortises (the fixed point); refusals before any planning.
  */
-const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null };
+const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null };
 const ALL = (doc: SloydDocument) => worldParts(doc).map((b) => b.id);
 const ok = <T,>(p: T | string): T => { if (typeof p === 'string') throw new Error(`refused: ${p}`); return p; };
 const tenon = (doc: SloydDocument, f: Partial<LooseFields> = {}) => applyLooseTenons(doc, ok(looseTenonPlan(doc, ALL(doc), { ...AUTO, ...f })));

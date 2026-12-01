@@ -171,9 +171,15 @@ export const looseJointsCount = (n: number) => `${n} butt ${n === 1 ? 'joint' : 
 
 /** A paired mortise's row in Properties (read-only; Remove only): `for a loose tenon into Left stile`; on a part whose mortise is
  *  paired only through a linked copy sharing its storage (`via`, fu 906 E): `for Bottom rail's loose tenon into Left stile (a linked
- *  copy)`. */
-export const looseMortiseRow = (partner: string, via?: string) =>
-  (via === undefined ? `for a loose tenon into ${partner}` : `for ${via}'s loose tenon into ${partner} (a linked copy)`);
+ *  copy)`. A picked tenon material (fu 900, C10) names its catalog label after the partner, with no article
+ *  before it (fu 921: a label's sound is unknowable, `Oak`, `MDF`): `for a loose tenon into Left stile, in Maple`. */
+export const looseMortiseRow = (partner: string, via?: string, material?: string) => {
+  const into = material === undefined ? partner : `${partner}, in ${material}`;
+  return via === undefined ? `for a loose tenon into ${into}` : `for ${via}'s loose tenon into ${into} (a linked copy)`;
+};
+/** The Loose tenons section's material select (fu 900, loose tenon material spec §5) and its first option. */
+export const LOOSE_FIELD_MATERIAL = 'Tenon material';
+export const LOOSE_MATERIAL_SAME = 'Same as the part';
 /** The store's refusal of an edit to a paired mortise (fu 906 H). */
 export const LOOSE_MORTISE_LOCKED = 'This mortise is half of a loose tenon. To change it, remove it and loose-tenon the joint again.';
 
@@ -239,9 +245,11 @@ export function dominoKeyText(mortises: readonly Mortise[]): string {
 
 /** A paired Domino mortise's row in Properties (read-only; Remove only), `looseMortiseRow`'s shape: `for a Domino 5 × 30 into Left
  *  stile`; paired only through a linked copy sharing its storage (`via`): `for Bottom rail's Domino 5 × 30 into Left stile (a linked
- *  copy)`. */
-export const dominoMortiseRow = (size: DominoSize, partner: string, via?: string) =>
-  (via === undefined ? `for a ${dominoName(size)} into ${partner}` : `for ${via}'s ${dominoName(size)} into ${partner} (a linked copy)`);
+ *  copy)`. A picked material (fu 900) names it as `looseMortiseRow` does (fu 921): `for a Domino 5 × 30 into Left stile, in Maple`. */
+export const dominoMortiseRow = (size: DominoSize, partner: string, via?: string, material?: string) => {
+  const into = material === undefined ? partner : `${partner}, in ${material}`;
+  return via === undefined ? `for a ${dominoName(size)} into ${into}` : `for ${via}'s ${dominoName(size)} into ${into} (a linked copy)`;
+};
 /** An unpaired Domino mortise's row (read-only, C5; copy review fu 915 D, `dominoMortiseRow`'s shape): `for a Domino 5 × 30 (its
  *  other half is gone)`. */
 export const dominoUnpairedRow = (size: DominoSize) => `for a ${dominoName(size)} (its other half is gone)`;

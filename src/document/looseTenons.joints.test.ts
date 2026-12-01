@@ -245,7 +245,7 @@ describe('looseTenonOf: the derived tenon (spec §5), unrounded', () => {
     const f = rawPair();
     expect(f.boards[0]!.material).toBe('oak');
     expect(f.boards[1]!.material).not.toBe('oak');
-    expect(looseTenonOf(f, looseTenonJoints(f)[0]!, 0)).toEqual({ thickness: 0.25, width: 2, length: 2, material: 'oak' });
+    expect(looseTenonOf(f, looseTenonJoints(f)[0]!, 0)).toEqual({ thickness: 0.25, width: 2, length: 2, material: 'oak', picked: false });
   });
 
   it('part A\'s mortise stored TURNED (long ↔ short): thickness is still the smaller size, width the larger (Ruling 4)', () => {
@@ -255,7 +255,7 @@ describe('looseTenonOf: the derived tenon (spec §5), unrounded', () => {
     const j = looseTenonJoints(f)[0]!;
     expect(j).toEqual({ a: 0, b: 2, pairs: [{ ma: 'sl-b', mb: 'rb-0' }] });
     expect(mortiseOf(f, 0, 'sl-b').long).toBe(0.25);
-    expect(looseTenonOf(f, j, 0)).toEqual({ thickness: 0.25, width: 2, length: 2, material: 'pine' });
+    expect(looseTenonOf(f, j, 0)).toEqual({ thickness: 0.25, width: 2, length: 2, material: 'pine', picked: false });
   });
 
   it('unequal depths: L = da + db − 2c, unrounded', () => {

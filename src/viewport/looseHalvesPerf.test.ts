@@ -32,7 +32,7 @@ const CARCASE_BOUND = 7;
 
 function carcase(): SloydDocument {
   const doc: SloydDocument = { ...createDocument('Carcase'), boards: looseCarcase({ divider: true }) };
-  const p = looseTenonPlan(doc, doc.boards.map((b) => b.id), { thickness: null, width: null, depth: null, count: null, domino: null });
+  const p = looseTenonPlan(doc, doc.boards.map((b) => b.id), { thickness: null, width: null, depth: null, count: null, domino: null, material: null });
   if (typeof p === 'string') throw new Error(p);
   return applyLooseTenons(doc, p);
 }

@@ -5,13 +5,14 @@ import { buttJoints } from '../document/biscuits';
 import { LOOSE_COUNT_MAX, type LooseFields } from '../document/looseTenonPlan';
 import { looseJointsInSelection } from '../document/looseAgain';
 import {
-  LOOSE_AGAIN_BUTTON, LOOSE_REMOVE_BUTTON, LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_TENON, LOOSE_FIELD_THICKNESS, LOOSE_SHOP_MADE, LOOSE_GROUP_DF500, LOOSE_GROUP_DF700, dominoName, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
+  LOOSE_FIELD_MATERIAL, LOOSE_MATERIAL_SAME, LOOSE_AGAIN_BUTTON, LOOSE_REMOVE_BUTTON, LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_TENON, LOOSE_FIELD_THICKNESS, LOOSE_SHOP_MADE, LOOSE_GROUP_DF500, LOOSE_GROUP_DF700, dominoName, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
   looseJointsCount,
 } from '../document/looseTenonText';
 import { formatLength, parseLength } from '../units/length';
 import { DOMINO_SIZES, dominoMachine } from '../document/dominos';
 import type { DominoSize } from '../document/types';
 import { AutoField } from './SplineMiters';
+import { catalogOf } from '../document/materials';
 
 /**
  * The Loose tenons section (loose tenons spec §7.2), below Biscuit the joints in the multi-selection panel (the caller wraps it in
@@ -22,6 +23,7 @@ import { AutoField } from './SplineMiters';
 export function LooseTenons({ ids }: { ids: string[] }) {
   const doc = useStore((s) => s.doc);
   const tenonId = useId();
+  const materialId = useId();
   const units = doc.units;
   const looseTenonButts = useStore((s) => s.looseTenonButts);
   const looseTenonAgain = useStore((s) => s.looseTenonAgain);
@@ -29,7 +31,11 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   // Again and Remove (fu 901) show only while the selection holds loose-tenoned joints (Remove's own walk, no list written).
   const loose = useMemo(() => (ids.length < 1 ? 0 : looseJointsInSelection(doc, ids)), [doc, ids]);
   const joints = useMemo(() => (ids.length < 2 ? [] : buttJoints(flatDocument(doc), ids)), [doc, ids]);
-  const [f, setF] = useState<LooseFields>({ thickness: null, width: null, depth: null, count: null, domino: null });
+  const [f, setF] = useState<LooseFields>({ thickness: null, width: null, depth: null, count: null, domino: null, material: null });
+  const catalog = catalogOf(doc);
+  // A picked material that has left the catalog (pruned with its last user, inv 49) resets to Same as the part, during render, so no
+  // render submits or shows the stale id (SplineMiters' rule, fu 900).
+  if (f.material !== null && !catalog.ids.includes(f.material)) setF((p) => ({ ...p, material: null }));
   const [bad, setBad] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -46,7 +52,7 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= LOOSE_COUNT_MAX ? Number(t) : null);
   const show = (v: number) => formatLength(v, units);
-  const set = (k: Exclude<keyof LooseFields, 'domino'>) => (n: number | null) => { setF((p) => ({ ...p, [k]: n })); clear(); };
+  const set = (k: Exclude<keyof LooseFields, 'domino' | 'material'>) => (n: number | null) => { setF((p) => ({ ...p, [k]: n })); clear(); };
   const show_ = (r: { note: string } | string | null) => {
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? r.note : null);
@@ -72,6 +78,13 @@ export function LooseTenons({ ids }: { ids: string[] }) {
                 {DOMINO_SIZES.filter((d) => dominoMachine(d) === machine).map((d) => <option key={d} value={d}>{dominoName(d)}</option>)}
               </optgroup>
             ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor={materialId}>{LOOSE_FIELD_MATERIAL}</label>
+          <select id={materialId} className="input" value={f.material ?? ''} onChange={(e) => { const material = e.target.value || null; setF((p) => ({ ...p, material })); clear(); }}>
+            <option value="">{LOOSE_MATERIAL_SAME}</option>
+            {catalog.ids.map((m) => <option key={m} value={m}>{catalog.label(m)}</option>)}
           </select>
         </div>
         {f.domino === null && (

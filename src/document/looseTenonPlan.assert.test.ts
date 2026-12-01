@@ -25,7 +25,7 @@ vi.mock('./looseTenons', async (importOriginal) => {
 });
 
 const { looseTenonPlan } = await import('./looseTenonPlan');
-const AUTO = { thickness: null, width: null, depth: null, count: null, domino: null };
+const AUTO = { thickness: null, width: null, depth: null, count: null, domino: null, material: null };
 const docOf = (boards: Board[]): SloydDocument => ({ ...createDocument('Assert'), boards });
 
 describe('the recogniser assertion (step 10)', () => {

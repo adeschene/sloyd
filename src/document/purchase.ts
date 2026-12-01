@@ -449,7 +449,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
   // Groups' materials first, then a spline-only one (a picked spline material, through splines spec §6a), then a key-only one
   // (a picked key material, keyed miters spec §6), in piece order.
   const keyPieces = list.keys?.pieces ?? [];
-  // Loose tenons (loose tenons spec §5): part A's material, so always a group's; listed for completeness, packed as keys are.
+  // Loose tenons (loose tenons spec §5): part A's material, or a picked one (fu 900) that may be no group's; packed as keys are.
   const loosePieces = list.looseTenons?.pieces ?? [];
   const materials = [...new Set([...list.groups.map((g) => g.material), ...(list.splines?.pieces ?? []).map((b) => b.material),
     ...keyPieces.map((b) => b.material), ...loosePieces.map((b) => b.material)])];

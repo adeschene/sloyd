@@ -14,7 +14,7 @@ import { mm } from './holes';
  * the 1/2" divider T 1/4"; the centred table's legs h 5/8" both sides (the corner rule), the flush table's 1" (no corner meets).
  */
 
-const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null };
+const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null };
 const docOf = (boards: Board[]): SloydDocument => ({ ...createDocument('Measure'), boards });
 const s16 = (x: number) => Math.round(x * 16 * 1e6) / 1e6;
 const smm = (x: number) => Math.round(x * 25.4 * 1e6) / 1e6;

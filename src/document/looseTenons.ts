@@ -28,8 +28,9 @@ export interface LooseJoint { a: number; b: number; pairs: { ma: string; mb: str
 
 /** The derived tenon of one pair (spec §5, Ruling 4), UNROUNDED: `thickness` the smaller of `ma`'s section sizes and `width` the
  *  larger (a mortise stored in the turned pairing has `long < short`),
- *  `length = ma.depth + mb.depth − 2c` (`c = mortiseClearance`), part A's material (C6). */
-export interface LooseTenon { thickness: number; width: number; length: number; material: string }
+ *  `length = ma.depth + mb.depth − 2c` (`c = mortiseClearance`), and its material: the pick both halves store alike, else part
+ *  A's (fu 900, `pairMaterial`); `picked` says which (Properties names only a stored pick, loose tenon material spec C10). */
+export interface LooseTenon { thickness: number; width: number; length: number; material: string; picked: boolean }
 
 type P = readonly number[];
 const norm = (a: P) => Math.hypot(a[0]!, a[1]!, a[2]!);
@@ -160,6 +161,12 @@ function dominoMark(ma: Mortise, mb: Mortise): DominoSize | null {
   return size;
 }
 
+/** A pair's tenon material (loose tenon material spec §4, fu 900): the `material` BOTH halves store, when they are equal (`picked`);
+ *  otherwise part A's (`a`), today's rule (C2: a half-marked or disagreeing pair is never one side's pick). Read only by `looseTenonOf`. */
+function pairMaterial(ma: Mortise, mb: Mortise, a: Board): { material: string; picked: boolean } {
+  return ma.material !== undefined && ma.material === mb.material ? { material: ma.material, picked: true } : { material: a.material, picked: false };
+}
+
 /** Which size a recognised pair `k` of joint `j` is, when it is a bought Domino (Dominos spec §5, C4, C10): the ONE decision.
  *  Both mortises carry the same `domino`, the section matches the table (either pairing, 1e-9) and each depth is at least `l / 2`;
  *  otherwise `null` and the pair stays an ordinary, cut loose tenon. The mark is a declaration the shape only confirms. */
@@ -171,51 +178,58 @@ export function dominoOf(flat: FlatDocument, j: LooseJoint, k: number): DominoSi
 }
 
 /** The derived tenon of pair `k` of joint `j` (spec §5, Ruling 4), UNROUNDED (the cut list rounds the blank UP):
- *  `T = min(ma.long, ma.short)`, `W = max(…)` (either pairing stores the same rectangle), `L = ma.depth + mb.depth − 2c`, the material of part A (`flat.boards[j.a]`, C6). */
+ *  `T = min(ma.long, ma.short)`, `W = max(…)` (either pairing stores the same rectangle), `L = ma.depth + mb.depth − 2c`, the material
+ *  `pairMaterial` decides (a pick stored alike on both halves, else part A's, `flat.boards[j.a]`; fu 900). The ONE reader of a mortise's `material`. */
 export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): LooseTenon {
   const pair = j.pairs[k]!;
   const a = flat.boards[j.a]!;
   const ma = mortisesOf(a).find((m) => m.id === pair.ma)!;
   const mb = mortisesOf(flat.boards[j.b]!).find((m) => m.id === pair.mb)!;
   const size = dominoMark(ma, mb);
-  if (size) return { ...dominoDims(size), material: a.material };
+  const m = pairMaterial(ma, mb, a);
+  if (size) return { ...dominoDims(size), ...m };
   const c = mortiseClearance(flat.units);
-  return { thickness: Math.min(ma.long, ma.short), width: Math.max(ma.long, ma.short), length: (ma.depth as number) + (mb.depth as number) - 2 * c, material: a.material };
+  return { thickness: Math.min(ma.long, ma.short), width: Math.max(ma.long, ma.short), length: (ma.depth as number) + (mb.depth as number) - 2 * c, ...m };
 }
 
 /**
  * Every part's LOOSE TENON FILLS (spec §5, inv 63, C10), by flat board id, `splineFills`' shape: an EQUAL-VOLUME swap. Each
  * joined mortise's engaged wood `T × W × h` (`h` its depth less the clearance `c`, a Domino pair's `l / 2`, Dominos spec §5; the
- * clearance void is a hole, ignored) is
- * weighed as the tenon's material, part A's. Side A swaps like for like, so it adds nothing; side B adds its fill ONLY when its
- * material differs from A's, so a same-material project weighs byte for byte as before (G5). Empty with no loose joint, and
- * empty WITHOUT a scan when every part is of one material (no fill can be non-zero). `joints` is the document's loose joints when
- * the caller has them already (the cut list's one recogniser run); omitted, they are recognised here.
+ * clearance void is a hole, ignored) is weighed as the tenon's material (`looseTenonOf`: a pick both halves store alike, else part
+ * A's; fu 900). A side whose own material IS the tenon's swaps like for like and adds nothing; any other side adds its fill (loose
+ * tenon material spec C4). With no pick the tenon is part A's, so side A adds nothing and side B only when its material differs: a
+ * pick-free project weighs byte for byte as before (G5). Empty with no loose joint, and empty WITHOUT a scan when every part is of
+ * one material and no mortise stores a `material` (no fill can be non-zero, C11). `joints` is the document's loose joints when the
+ * caller has them already (the cut list's one recogniser run); omitted, they are recognised here.
  */
 export function looseFills(flat: FlatDocument, joints?: readonly LooseJoint[]): Map<string, { volume: number; material: string }[]> {
   const out = new Map<string, { volume: number; material: string }[]>();
   const first = flat.boards[0]?.material;
-  if (flat.boards.every((b) => b.material === first)) return out;
+  if (flat.boards.every((b) => b.material === first && !(b.mortises ?? []).some((m) => m.material !== undefined))) return out;
   const c = mortiseClearance(flat.units);
   for (const j of joints ?? looseTenonJoints(flat)) {
     const a = flat.boards[j.a]!, b = flat.boards[j.b]!;
-    if (b.material === a.material) continue;
     for (let k = 0; k < j.pairs.length; k += 1) {
       const t = looseTenonOf(flat, j, k);
-      const mb = mortisesOf(b).find((m) => m.id === j.pairs[k]!.mb)!;
       // A Domino's half is the table's l / 2, never depth − c (spec §5: a units switch moves the clearance, not the stored depth).
-      const h = dominoOf(flat, j, k) !== null ? t.length / 2 : (mb.depth as number) - c;
-      const v = { volume: t.thickness * t.width * h, material: t.material };
-      const l = out.get(b.id);
-      if (l) l.push(v); else out.set(b.id, [v]);
+      const domino = dominoOf(flat, j, k) !== null;
+      for (const [part, id] of [[a, j.pairs[k]!.ma], [b, j.pairs[k]!.mb]] as const) {
+        if (part.material === t.material) continue;
+        const m = mortisesOf(part).find((x) => x.id === id)!;
+        const h = domino ? t.length / 2 : (m.depth as number) - c;
+        const v = { volume: t.thickness * t.width * h, material: t.material };
+        const l = out.get(part.id);
+        if (l) l.push(v); else out.set(part.id, [v]);
+      }
     }
   }
   return out;
 }
 
 /** A locked mortise's partner (and the group-mate it is paired through, `via`), and the pair's Domino size when `dominoOf` names one
- *  (Dominos spec §7: the row reads `for a Domino 5 × 30 into …`); absent for a shop-made pair. */
-export interface LooseLock { partner: string; via?: string; domino?: DominoSize }
+ *  (Dominos spec §7: the row reads `for a Domino 5 × 30 into …`); absent for a shop-made pair; `material` the pair's PICKED tenon
+ *  material id (fu 900, C10: `looseTenonOf`'s `picked`), absent when it falls back to part A's. */
+export interface LooseLock { partner: string; via?: string; domino?: DominoSize; material?: string }
 
 /**
  * For part `partId`, each mortise id that is LOCKED as half of a recognised loose pair (spec §8, inv 71), mapped to the display
@@ -238,18 +252,20 @@ export function looseLockedMortises(doc: SloydDocument, partId: string): Map<str
     if (me.shape !== undefined ? w.shape === me.shape : (storageKey(doc, w.id) ?? w.id) === key) group.add(k);
   });
   const mates = new Map<string, LooseLock>();
-  const put = (k: number, id: string, other: number, size: DominoSize | null) => {
-    const domino = size === null ? {} : { domino: size };
-    if (k === i) out.set(id, { partner: flat.boards[other]!.name, ...domino });
-    else if (!mates.has(id)) mates.set(id, { partner: flat.boards[other]!.name, via: flat.boards[k]!.name, ...domino });
+  const put = (k: number, id: string, other: number, size: DominoSize | null, picked: string | null) => {
+    const extra = { ...(size === null ? {} : { domino: size }), ...(picked === null ? {} : { material: picked }) };
+    if (k === i) out.set(id, { partner: flat.boards[other]!.name, ...extra });
+    else if (!mates.has(id)) mates.set(id, { partner: flat.boards[other]!.name, via: flat.boards[k]!.name, ...extra });
   };
   for (const j of looseTenonJoints(flat)) {
     for (let k = 0; k < j.pairs.length; k += 1) {
       const p = j.pairs[k]!;
       if (!group.has(j.a) && !group.has(j.b)) continue;
       const size = dominoOf(flat, j, k);
-      if (group.has(j.a)) put(j.a, p.ma, j.b, size);
-      if (group.has(j.b)) put(j.b, p.mb, j.a, size);
+      const t = looseTenonOf(flat, j, k);
+      const picked = t.picked ? t.material : null;
+      if (group.has(j.a)) put(j.a, p.ma, j.b, size, picked);
+      if (group.has(j.b)) put(j.b, p.mb, j.a, size, picked);
     }
   }
   for (const [id, v] of mates) if (!out.has(id)) out.set(id, v);
@@ -260,7 +276,7 @@ export function looseLockedMortises(doc: SloydDocument, partId: string): Map<str
  * Every part's LOOSE TENON HALVES (fu 909, loose tenon callouts spec §5.1), by flat board id, `keyHalves`' shape: for each joined
  * mortise, the tenon's engaged wood, the mortise's prism from its mouth to `h = depth − c` (`c = mortiseClearance`; a Domino pair's
  * `h = l / 2`, the table's, Dominos spec §5; the same `h` `looseFills` weighs), board-local, as ONE exact convex piece (`prismPlanes(…, 0)` → `convexPiece`). Both halves of a pair take the
- * tenon's material (`looseTenonOf`: part A's, inv 71). Drawn by BoardMesh inside the part's group, as a key half is, so explode,
+ * tenon's material (`looseTenonOf`: a pick both halves store alike, else part A's; inv 71, fu 900). Drawn by BoardMesh inside the part's group, as a key half is, so explode,
  * hide, X-ray and the section plane follow. Empty WITHOUT a scan unless `hasLooseCandidates`. A missing or degenerate shape gives
  * that half no piece, never a throw.
  */

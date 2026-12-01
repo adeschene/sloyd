@@ -16,7 +16,7 @@ import { TOUCH } from './checkTolerances';
  * (mm / 25.4) and the clearance, never the planner's output read back.
  */
 
-const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null };
+const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null };
 const docOf = (boards: SloydDocument['boards'], over: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('Dominos'), boards, ...over });
 const ALL = (doc: SloydDocument) => worldParts(doc).map((b) => b.id);
 type Plan = Exclude<ReturnType<typeof looseTenonPlan>, string>;
