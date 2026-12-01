@@ -27,7 +27,7 @@ import { applyDovetails, dovetailCutRefusal, dovetailPlan } from '../document/do
 import { addedJointHit, jointZones, mortiseZoneHit } from '../document/jointOverlap';
 import { dovetailsOf, hasDovetails, withDovetails } from '../document/dovetailModel';
 import { dovetailMoveClear, dovetailRemoveFirst } from '../document/dovetailText';
-import { displayNames, flatDocument } from '../document/tree';
+import { displayNames } from '../document/tree';
 import { copyAngleCut, sameAngleCut } from '../document/angleCuts';
 import { CUT_GEOMETRY_KEYS } from '../document/cuts';
 import { allFinite } from '../document/finite';
