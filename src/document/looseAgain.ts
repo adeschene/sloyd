@@ -1,4 +1,4 @@
-import type { Board, Mortise, SloydDocument } from './types';
+import type { Board, DominoSize, Mortise, SloydDocument } from './types';
 import { flatDocument } from './tree';
 import { assertCovers, buttJoints, jointKey, sharedOutsideSelection, stripPerGroup, type ButtJoint } from './biscuits';
 import { withMortises, mortisesOf } from './mortises';
@@ -42,19 +42,23 @@ const withoutMortises = (doc: SloydDocument, drop: ReadonlyMap<string, ReadonlyS
  * the shared-storage refusal over every loose-tenoned joint's parts (C9); then the FIXED POINT (C3, `buttAgainPlan`'s): plan on the
  * trial without the old mortises of joint set J, restricted to J, Thickness Auto KEPT (the old `min(long, short)`, the largest when
  * mixed, C1); a skipped set K leaves J and keeps its old mortises; repeat until nothing more is skipped. Each kept joint is named, its
- * reason carrying `LOOSE_AGAIN_KEPT`, in the finder's order. Width, Count and Depth Auto re-derive (C2).
+ * reason carrying `LOOSE_AGAIN_KEPT`, in the finder's order. Width, Count and Depth Auto re-derive (C2). A DOMINO joint (every old
+ * mortise of the joint marked with one size, Dominos spec §6, C9) re-plans AT THAT SIZE, whatever the panel's pick; any other joint
+ * re-plans as the panel says (`dominoFor`'s `undefined`).
  */
 export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields): LoosePlan | string {
   const all = finder(doc, ids);
   if (typeof all === 'string') return all;
   const claimed = claimedMortises(flatDocument(doc));
-  type Job = { k: number; key: string; old: { id: string; mortises: Mortise[] }[]; thickness: number };
+  type Job = { k: number; key: string; old: { id: string; mortises: Mortise[] }[]; thickness: number; domino: DominoSize | undefined };
   const jobs: Job[] = [];
   all.forEach((j, k) => {
     const sides = looseOldMortises(j, claimed);
     const ms = sides.flat();
     if (ms.length === 0) return;
-    jobs.push({ k, key: jointKey([j.a, j.b]), old: j.sides.map((s, w) => ({ id: s.b.id, mortises: sides[w]! })), thickness: Math.max(...ms.map((m) => Math.min(m.long, m.short))) });
+    const marks = new Set(ms.map((m) => m.domino));
+    const domino = marks.size === 1 ? ms[0]!.domino : undefined;
+    jobs.push({ k, key: jointKey([j.a, j.b]), old: j.sides.map((s, w) => ({ id: s.b.id, mortises: sides[w]! })), thickness: Math.max(...ms.map((m) => Math.min(m.long, m.short))), domino });
   });
   if (jobs.length === 0) return LOOSE_AGAIN_NOTHING;
   const owner = new Map<string, Job>();
@@ -78,13 +82,14 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     return { skipped: ks.map(({ a, b, reason }) => ({ a, b, reason })), skippedIds: ks.map((x) => x.ids) };
   };
   for (;;) {
-    if (J.size === 0) return { parts: new Map(), joints: 0, ...named() };
+    if (J.size === 0) return { parts: new Map(), joints: 0, ...named(), newTypes: [] };
     const drop = new Map<string, Set<string>>();
     for (const j of J.values()) for (const o of j.old) for (const m of o.mortises) drop.set(o.id, (drop.get(o.id) ?? new Set()).add(m.id));
     const { trial, parts: stripped } = withoutMortises(doc, drop);
     const plan = looseTenonPlan(trial, ids, f, {
       only: (j) => J.has(jointKey([j.a, j.b])),
       thicknessFor: (j) => J.get(jointKey([j.a, j.b]))?.thickness ?? null,
+      dominoFor: (j) => J.get(jointKey([j.a, j.b]))?.domino,
     });
     if (typeof plan === 'string') return plan;
     if (plan.skipped.length === 0) {

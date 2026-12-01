@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Board, SloydDocument } from './types';
 import { createBoard, createDocument, flatDocument, migrateDocument } from './document';
-import { plainDoorFrame, withMortisePatch } from './looseTenonFixtures';
+import { plainDoorFrame, plumbTable, withMortisePatch } from './looseTenonFixtures';
+import { looseAgainPlan } from './looseAgain';
 import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
 import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
 import { buttJoints, type ButtJoint } from './biscuits';
@@ -14,7 +15,7 @@ import { useStore } from '../store/store';
  * Loose tenon again Task 1 (fu 901; spec §3): a joint's OLD loose mortises, by contact. Never a mortise a cut tenon claims, never
  * one of a joint whose part carries a stored rect tenon on its contacting end (C6), never a through or stepped one.
  */
-const AUTO = { thickness: null, width: null, depth: null, count: null };
+const AUTO = { thickness: null, width: null, depth: null, count: null, domino: null };
 const planned = (): SloydDocument => {
   const doc = plainDoorFrame();
   const p = looseTenonPlan(doc, doc.boards.map((b) => b.id), AUTO);
@@ -106,5 +107,62 @@ describe('looseOldMortises (fu 901, spec §3)', () => {
     const d2: SloydDocument = { ...doc, boards: through.boards as Board[] };
     const ids = old(d2).flat(2);
     expect(ids).not.toContain(m!.id);
+  });
+});
+
+describe('Loose tenon again keeps a Domino joint\'s size (fu 899, Dominos spec §6, C9; Review Focus 5)', () => {
+  // A front apron between two legs: Front left leg – Front apron loose-tenoned with 5x30 Dominos, Front apron – Front right leg
+  // shop-made. The apron's min end meets the left leg, its max end the right.
+  const mixed = (): SloydDocument => {
+    const doc0: SloydDocument = { ...createDocument('Mixed'), boards: plumbTable(true).filter((b) => ['FL', 'FR', 'AF'].includes(b.id)) };
+    const p1 = looseTenonPlan(doc0, ['FL', 'AF'], { ...AUTO, domino: '5x30' });
+    if (typeof p1 === 'string') throw new Error(p1);
+    const doc1 = applyLooseTenons(doc0, p1);
+    const p2 = looseTenonPlan(doc1, ['AF', 'FR'], AUTO);
+    if (typeof p2 === 'string') throw new Error(p2);
+    return applyLooseTenons(doc1, p2);
+  };
+  const marks = (doc: SloydDocument, id: string, from?: 'min' | 'max') =>
+    mortisesOf(doc.boards.find((b) => b.id === id) as Board).filter((m) => from === undefined || m.from === from).map((m) => ('domino' in m ? m.domino : 'none'));
+  const ids = (doc: SloydDocument) => new Set(doc.boards.flatMap((b) => mortisesOf(b as Board).map((m) => m.id)));
+
+  it('the fixture: one 5x30 joint, one shop-made, and one marked type', () => {
+    const doc = mixed();
+    expect(marks(doc, 'FL')).toEqual(['5x30']);
+    expect(marks(doc, 'FR')).toEqual(['none']);
+    expect(marks(doc, 'AF', 'min')).toEqual(['5x30']);
+    expect(marks(doc, 'AF', 'max')).toEqual(['none']);
+    expect(doc.hardwareTypes.map((t) => t.domino)).toEqual(['5x30']);
+  });
+
+  it('panel shop-made: the Domino joint re-plans at 5x30, the shop-made one stays shop-made (no domino key); no new type', () => {
+    const doc = mixed();
+    const p = looseAgainPlan(doc, ['FL', 'FR', 'AF'], AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.joints).toBe(2);
+    expect(p.skipped).toEqual([]);
+    expect(p.newTypes).toEqual([]);
+    const after = applyLooseTenons(doc, p);
+    const old = ids(doc);
+    for (const b of after.boards) for (const m of mortisesOf(b as Board)) expect(old.has(m.id)).toBe(false);
+    expect(marks(after, 'FL')).toEqual(['5x30']);
+    expect(marks(after, 'AF', 'min')).toEqual(['5x30']);
+    expect(marks(after, 'FR')).toEqual(['none']);
+    expect(marks(after, 'AF', 'max')).toEqual(['none']);
+  });
+
+  it('panel 6x40: the Domino joint STAYS 5x30, the shop-made one becomes 6x40 (and its type is made)', () => {
+    const doc = mixed();
+    const p = looseAgainPlan(doc, ['FL', 'FR', 'AF'], { ...AUTO, domino: '6x40' });
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.joints).toBe(2);
+    expect(p.skipped).toEqual([]);
+    expect(p.newTypes.map((t) => [t.name, t.domino])).toEqual([['Dominos 6 × 40', '6x40']]);
+    const after = applyLooseTenons(doc, p);
+    expect(marks(after, 'FL')).toEqual(['5x30']);
+    expect(marks(after, 'AF', 'min')).toEqual(['5x30']);
+    expect(marks(after, 'FR')).toEqual(['6x40']);
+    expect(marks(after, 'AF', 'max')).toEqual(['6x40']);
+    expect(after.hardwareTypes.map((t) => t.domino)).toEqual(['5x30', '6x40']);
   });
 });

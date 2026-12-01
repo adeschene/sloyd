@@ -1,5 +1,5 @@
 import type { LooseTenon } from './looseTenons';
-import type { Mortise } from './types';
+import type { DominoSize, Mortise } from './types';
 import { ceilToTick, floorToTick, formatLength, type Units } from '../units/length';
 
 /**
@@ -58,6 +58,25 @@ export const looseAlreadyJoined = 'already loose-tenoned (remove the mortises th
 /** Two joints' mortises in one part that would meet and that the corner rule cannot clear (spec §7.2 Corners): `other` is the
  *  EARLIER joint, `A – B`. */
 export const looseWouldMeet = (other: string) => `would meet the ${other} joint's mortise`;
+/*
+ * ---- Dominos (fu 899, Dominos spec §6, C8, C11, C12): a size prints in mm, `5 × 30` (thickness × length, as on the box),
+ *      in either units. ----
+ */
+
+const dominoMm = (size: DominoSize) => size.replace('x', ' × ');
+/** One Domino: `Domino 5 × 30` (module-private until a second reader needs it: the allow-list only shrinks). */
+const dominoName = (size: DominoSize) => `Domino ${dominoMm(size)}`;
+/** The hardware type Loose tenon the joints makes for a size (inv 55's rule for biscuits): `Dominos 5 × 30`. */
+export const dominoTypeName = (size: DominoSize) => `Dominos ${dominoMm(size)}`;
+/** A part too thin along its mortise's axis for the Domino's half-length, its clearance and a wall (C11): `Leg is too thin for a
+ *  Domino 8 × 50 (needs 1-1/8")`. */
+export const dominoTooThin = (name: string, size: DominoSize, need: number, units: Units) =>
+  `${name} is too thin for a ${dominoName(size)} (needs ${formatLength(ceilToTick(need, units), units)})`;
+/** Two joints' Dominos meeting square inside one part, which the corner rule may not shorten (C12): `other` is the EARLIER joint,
+ *  `A – B`; `part` the part they meet in. */
+export const dominoWouldMeet = (other: string, part: string) =>
+  `its Dominos would meet the ${other} joint's inside ${part} — pick a shorter size`;
+
 /** A rectangular cut or an edging no stop clears. */
 export const looseInTheWay = (name: string) => `a cut or edging on ${name} is in the way`;
 

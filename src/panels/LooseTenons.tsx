@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
 import { buttJoints } from '../document/biscuits';
-import { LOOSE_COUNT_MAX } from '../document/looseTenonPlan';
+import { LOOSE_COUNT_MAX, type LooseFields } from '../document/looseTenonPlan';
 import { looseJointsInSelection } from '../document/looseAgain';
 import {
   LOOSE_AGAIN_BUTTON, LOOSE_REMOVE_BUTTON, LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_THICKNESS, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
@@ -26,7 +26,8 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   // Again and Remove (fu 901) show only while the selection holds loose-tenoned joints (Remove's own walk, no list written).
   const loose = useMemo(() => (ids.length < 1 ? 0 : looseJointsInSelection(doc, ids)), [doc, ids]);
   const joints = useMemo(() => (ids.length < 2 ? [] : buttJoints(flatDocument(doc), ids)), [doc, ids]);
-  const [f, setF] = useState<{ thickness: number | null; width: number | null; depth: number | null; count: number | null }>({ thickness: null, width: null, depth: null, count: null });
+  // `domino` stays shop-made until Task 5's Tenon select (Dominos spec §7).
+  const [f, setF] = useState<LooseFields>({ thickness: null, width: null, depth: null, count: null, domino: null });
   const [bad, setBad] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -41,7 +42,7 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   const parseLen = (t: string) => { const n = parseLength(t, units); return n !== null && n > 0 ? n : null; };
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= LOOSE_COUNT_MAX ? Number(t) : null);
   const show = (v: number) => formatLength(v, units);
-  const set = (k: keyof typeof f) => (n: number | null) => { setF((p) => ({ ...p, [k]: n })); clear(); };
+  const set = (k: Exclude<keyof LooseFields, 'domino'>) => (n: number | null) => { setF((p) => ({ ...p, [k]: n })); clear(); };
   const show_ = (r: { note: string } | string | null) => {
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? r.note : null);

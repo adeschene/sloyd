@@ -11,7 +11,7 @@ const s = () => useStore.getState();
 const setup = (doc: SloydDocument) => {
   useStore.setState({ doc, selectedIds: [], openPath: null, hiddenIds: [], past: [], future: [], tool: 'select', grabbed: null, tapeAnchor: null, tapeHover: null, tapeAxis: null, explode: 0, gesturing: false, gestureSnapshotTaken: false });
 };
-const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null };
+const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null };
 const ALL = ['stile-l', 'stile-r', 'rail-b', 'rail-t'];
 const mortises = () => (s().doc.boards as Board[]).reduce((n, b) => n + (b.mortises?.length ?? 0), 0);
 

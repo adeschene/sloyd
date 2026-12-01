@@ -71,7 +71,7 @@ describe('the Loose tenons section', () => {
     await user.type(screen.getAllByLabelText('Thickness').at(-1)!, '3/8{Enter}');
     await user.type(screen.getAllByLabelText('Count').at(-1)!, '2{Enter}');
     await user.click(button());
-    expect(spy).toHaveBeenCalledWith(expect.arrayContaining(ALL), { thickness: 0.375, width: null, depth: null, count: 2 });
+    expect(spy).toHaveBeenCalledWith(expect.arrayContaining(ALL), { thickness: 0.375, width: null, depth: null, count: 2, domino: null });
     expect(screen.getByText('Loose-tenoned 4 joints.')).toBeTruthy();
     await user.type(screen.getAllByLabelText('Width').at(-1)!, '1{Enter}');
     expect(screen.queryByText('Loose-tenoned 4 joints.')).toBeNull();
