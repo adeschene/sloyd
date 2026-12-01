@@ -4271,4 +4271,21 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       a panel pick replaces it; a kept (skipped) joint keeps its old mortises and their material. Properties names a STORED pick on a
       paired row (`LooseLock.material`, the catalog label after the partner, no article: `for a loose tenon into Left stile, in Maple`, C10, fu 921); Plans are unchanged (C6). The panel's
       `Tenon material` select lists `Same as the part` then the catalog, under a Domino too; a pick that leaves the catalog resets.
+    - **Doubled rows** (fu 902, no schema change; spec `2026-12-01-sloyd-doubled-loose-tenons-design.md`, inv 68's rule). **Doubled
+      rows are symmetric about the contact (one `c` from each across edge of the shared span, on the grid, the step nearest EQUAL wall
+      and web, `w/3 − T/6`, through `rowDistance`'s `target`), share one run (each row's stops, the LARGER at each end), one set of
+      stations, one size and one depth per side; Auto doubles only THICK joints (`w ≥ 1 1/2"`, 38 mm) where two SOUND rows fit
+      (`T ≤ 2w/7`: wall and web each at least half the tenon); the single row is byte for byte as before.** `LooseFields.rows?`
+      (`RowsField`: absent/`null` Auto, `1`, `2`) and `opts.rowsFor` (Again's kept rows; a 1 or 2 from it is TYPED). Auto's two-row
+      thickness is the largest of the list that is sound, else the smallest; a Domino's thickness wins as always. **Auto never skips a
+      joint because it doubled** (C10): a failure in steps 2–5 plans the single row inline; an Auto-doubled joint the corner rule or the
+      decider skips is forced single and the whole plan re-run (`planOnce`, each pass forcing at least one more joint). A typed `2` skips
+      (`looseTooThinRows`, `dominoTooThinRows`: the need `twoRowNeed` ceiled to the grid). Rows are labelled in part A's frame and B's by
+      world direction (`buttLayout`'s rule); the recogniser assertion pairs by station AND row. **The corner rule keeps ONE depth per
+      side of a DOUBLED joint** (the least either row was shortened to, C9; a single row is per mortise, as before). Mirrored copies need
+      no reordering (C11, probed: the stored lists agree). `LoosePlan.doubled` feeds the notes' `in 2 rows` tail (biscuits' words).
+      **Again** keeps rows on Rows Auto (`rowsKept` over side A's old mortises' `mortiseAcrossPlace`); a kept 2 that no longer fits keeps
+      the old mortises. **Plans:** a loose or Domino joint whose part-side mortises pass `printedRows` keys `Loose tenon, 2 rows of <n>
+      mortise(s) …` / `Domino 8 × 40, 2 rows of <n> mortise(s)`. The panel's `Rows` select (biscuits' words) sits after Count, under a
+      Domino too.
     - Residue: follow-ups 898–911; fu 674 stays open for the Apron section's `Loose tenon` joint and raked legs.
