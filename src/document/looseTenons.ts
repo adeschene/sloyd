@@ -210,16 +210,21 @@ export function looseFills(flat: FlatDocument, joints?: readonly LooseJoint[]): 
   return out;
 }
 
+/** A locked mortise's partner (and the group-mate it is paired through, `via`), and the pair's Domino size when `dominoOf` names one
+ *  (Dominos spec §7: the row reads `for a Domino 5 × 30 into …`); absent for a shop-made pair. */
+export interface LooseLock { partner: string; via?: string; domino?: DominoSize }
+
 /**
  * For part `partId`, each mortise id that is LOCKED as half of a recognised loose pair (spec §8, inv 71), mapped to the display
  * name of the part across the joint (`partner`), and, when the pair is a group-mate's, that mate's name (`via`, fu 906 E). A mortise is SHARED (inv 45): an edit is written to the STORED part and reaches every world
  * part sharing that storage — a Shape's users (`shape`), else every placement of one stored part (`storageKey`, as `levelEnds`
  * groups them). So a mortise is locked when it is paired on ANY member of the group, not only on `partId` itself; the part's OWN
- * partner names it first, a group-mate's otherwise. ONE recogniser scan; empty when the part is not in the document. The store's
+ * partner names it first, a group-mate's otherwise; `domino` is the pair's size by `dominoOf` (never the mortise's own mark).
+ * ONE recogniser scan; empty when the part is not in the document. The store's
  * gate (`updateMortise`) and the Mortises panel both read this, so a row is read-only exactly when the store would refuse it.
  */
-export function looseLockedMortises(doc: SloydDocument, partId: string): Map<string, { partner: string; via?: string }> {
-  const out = new Map<string, { partner: string; via?: string }>();
+export function looseLockedMortises(doc: SloydDocument, partId: string): Map<string, LooseLock> {
+  const out = new Map<string, LooseLock>();
   const flat = flatDocument(doc);
   const i = flat.boards.findIndex((b) => b.id === partId);
   if (i < 0) return out;
@@ -229,15 +234,19 @@ export function looseLockedMortises(doc: SloydDocument, partId: string): Map<str
   flat.boards.forEach((w, k) => {
     if (me.shape !== undefined ? w.shape === me.shape : (storageKey(doc, w.id) ?? w.id) === key) group.add(k);
   });
-  const mates = new Map<string, { partner: string; via?: string }>();
-  const put = (k: number, id: string, other: number) => {
-    if (k === i) out.set(id, { partner: flat.boards[other]!.name });
-    else if (!mates.has(id)) mates.set(id, { partner: flat.boards[other]!.name, via: flat.boards[k]!.name });
+  const mates = new Map<string, LooseLock>();
+  const put = (k: number, id: string, other: number, size: DominoSize | null) => {
+    const domino = size === null ? {} : { domino: size };
+    if (k === i) out.set(id, { partner: flat.boards[other]!.name, ...domino });
+    else if (!mates.has(id)) mates.set(id, { partner: flat.boards[other]!.name, via: flat.boards[k]!.name, ...domino });
   };
   for (const j of looseTenonJoints(flat)) {
-    for (const p of j.pairs) {
-      if (group.has(j.a)) put(j.a, p.ma, j.b);
-      if (group.has(j.b)) put(j.b, p.mb, j.a);
+    for (let k = 0; k < j.pairs.length; k += 1) {
+      const p = j.pairs[k]!;
+      if (!group.has(j.a) && !group.has(j.b)) continue;
+      const size = dominoOf(flat, j, k);
+      if (group.has(j.a)) put(j.a, p.ma, j.b, size);
+      if (group.has(j.b)) put(j.b, p.mb, j.a, size);
     }
   }
   for (const [id, v] of mates) if (!out.has(id)) out.set(id, v);

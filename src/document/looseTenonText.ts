@@ -64,7 +64,8 @@ export const looseWouldMeet = (other: string) => `would meet the ${other} joint'
  */
 
 const dominoMm = (size: DominoSize) => size.replace('x', ' × ');
-/** One Domino: `Domino 5 × 30` (module-private until a second reader needs it: the allow-list only shrinks). */
+/** One Domino: `Domino 5 × 30` (module-private: every Domino sentence is built here, so no other module reads it and the exports
+ *  guard keeps it unexported). */
 const dominoName = (size: DominoSize) => `Domino ${dominoMm(size)}`;
 /** The hardware type Loose tenon the joints makes for a size (inv 55's rule for biscuits): `Dominos 5 × 30`. */
 export const dominoTypeName = (size: DominoSize) => `Dominos ${dominoMm(size)}`;
@@ -197,3 +198,29 @@ export function looseAgainNote(joints: number, skipped: readonly { a: string; b:
 }
 export const looseRemovedNote = (mortises: number, joints: number) =>
   `Removed ${mortises} loose-tenon ${mortises === 1 ? 'mortise' : 'mortises'} from ${joints} ${joints === 1 ? 'joint' : 'joints'}.`;
+
+/*
+ * ---- The readers' Domino words (fu 899, Dominos spec §7): the Hardware list, the Plans key, Properties. ----
+ */
+
+/** The Hardware list's derived holder for a marked Domino type's count (inv 55, as `BISCUIT_JOINTS_HOLDER`). */
+export const DOMINO_JOINTS_HOLDER = 'Domino joints';
+
+/** The Plans key's line for ONE part's side of a Domino joint (spec §7), `looseTenonKeyText`'s grammar with the size named in place
+ *  of the section: `Domino 5 × 30, <n> mortise(s), <depth> deep`. The size and `depth` (THIS part's) from the first member: the
+ *  joint's kind is decided by `dominoOf` (`slotJointKeys.ts`), which confirmed every member carries the size. */
+export function dominoKeyText(mortises: readonly Mortise[], units: Units): string {
+  const m = mortises[0]!;
+  const n = mortises.length;
+  return `${dominoName(m.domino!)}, ${n} ${n === 1 ? 'mortise' : 'mortises'}, ${formatLength(m.depth ?? 0, units)} deep`;
+}
+
+/** A paired Domino mortise's row in Properties (read-only; Remove only), `looseMortiseRow`'s shape: `for a Domino 5 × 30 into Left
+ *  stile`; paired only through a linked copy sharing its storage (`via`): `for Bottom rail's Domino 5 × 30 into Left stile (a linked
+ *  copy)`. */
+export const dominoMortiseRow = (size: DominoSize, partner: string, via?: string) =>
+  (via === undefined ? `for a ${dominoName(size)} into ${partner}` : `for ${via}'s ${dominoName(size)} into ${partner} (a linked copy)`);
+/** An unpaired Domino mortise's row (read-only, C5): `Cut for a Domino 5 × 30`. */
+export const dominoUnpairedRow = (size: DominoSize) => `Cut for a ${dominoName(size)}`;
+/** The store's refusal of an edit to a Domino mortise that is not paired (a paired one says `LOOSE_MORTISE_LOCKED`; C5). */
+export const DOMINO_MORTISE_LOCKED = 'This mortise is cut for a Domino. To change it, remove it and loose-tenon the joint again.';

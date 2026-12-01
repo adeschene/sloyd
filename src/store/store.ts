@@ -50,7 +50,7 @@ import {
   applyBiscuits, applyButtBiscuits, applyRemoveBiscuits, biscuitAgainPlan, biscuitPlan, buttAgainPlan, buttBiscuitPlan, removeBiscuitsPlan, type BiscuitFields,
 } from '../document/biscuits';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from '../document/looseTenonPlan';
-import { LOOSE_MORTISE_LOCKED, looseAgainNote, looseRemovedNote, looseTenonedNote } from '../document/looseTenonText';
+import { DOMINO_MORTISE_LOCKED, LOOSE_MORTISE_LOCKED, looseAgainNote, looseRemovedNote, looseTenonedNote } from '../document/looseTenonText';
 import { applyRemoveLoose, looseAgainPlan, removeLoosePlan } from '../document/looseAgain';
 import { looseLockedMortises } from '../document/looseTenons';
 import { addedMiterSlotFaults } from '../document/miterSlotFaults';
@@ -696,7 +696,8 @@ interface StoreState {
   addMortise: (boardId: string, m: MortiseInput) => string | null;
   /** As addMortise for a stored mortise's station, inset and size; every other stored key (slopes, twist, face, frames) is kept.
    *  Refused only for what the edit ADDS: `addedMortiseFaults`, a rectangular tenon it newly runs into, and a dovetail or finger zone it newly meets (a mortise already in a zone may be edited there); a no-op
-   *  returns null and pushes no entry (inv 4); a stale id is null. */
+   *  returns null and pushes no entry (inv 4); a stale id is null. Half of a loose pair is refused first (`LOOSE_MORTISE_LOCKED`), then
+   *  any other Domino mortise (`DOMINO_MORTISE_LOCKED`, Dominos spec §7, C5), both before any mutation. */
   updateMortise: (boardId: string, mortiseId: string, p: MortiseEdit) => string | null;
   /**
    * Mortise to fit (hand-placed tenons spec §5) for rect tenon `tenonId` of the WORLD part `boardId`: `mortiseToFitPlan`'s
@@ -2964,6 +2965,9 @@ export const useStore = create<StoreState>((set, get) => {
       // Half of a loose tenon (spec §8): decided before any mutation; the partner's mortise is never edited from here. The write
       // reaches every part sharing this one's storage (inv 45), so a pair on ANY of them locks it (inv 71).
       if (looseLockedMortises(doc0, boardId).has(mortiseId)) return LOOSE_MORTISE_LOCKED;
+      // A Domino mortise is read-only even unpaired (Dominos spec §7, C5): its numbers always match its declared size. Paired wins
+      // (the sentence above); only an unpaired one reaches here.
+      if (cur.domino !== undefined) return DOMINO_MORTISE_LOCKED;
       const { depth: _d, through: _t, ...rest } = cur;
       const merged: Mortise = { ...rest, station: p.station, inset: p.inset, long: p.long, short: p.short,
         ...(p.through ? { through: true as const } : p.depth !== undefined ? { depth: p.depth } : {}) };

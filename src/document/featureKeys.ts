@@ -1,5 +1,5 @@
 import type { AngleCut, BandType, BiscuitSlot, Board, CurveCut, CutFrom, Dimension, HoleRow, MiterKey, MiterSlot, Mortise, ProfileCut } from './types';
-import { looseTenonKeyText } from './looseTenonText';
+import { dominoKeyText, looseTenonKeyText } from './looseTenonText';
 import type { Vec3 } from './frames';
 import { formatLength, type Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
@@ -252,7 +252,10 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
    * the lookup's slot list; a biscuit joint prints rows only when `printedRows` allows (§4.3). A faulted slot never takes joint
    * words (§4.4), whatever the lookup says. Without `slotJointOf`, today's keys exactly.
    * Mortises take the same path (loose tenon callouts spec §4.2, fu 904): a mortise the lookup joins (family `mortise`, kind
-   * `loose-tenon`) keys its joint; its group key is its JOINT line (`same`), since its own line names its position.
+   * `loose-tenon`) keys its joint; its group key is its JOINT line (`same`), since its own line names its position. A Domino
+   * joint (kind `domino`, decided by the lookup through `dominoOf`, never by this part's own mark; Dominos spec §7) prints
+   * `dominoKeyText`; its group key also carries each member's size, so two sizes never share a line (the kind already keeps a
+   * Domino apart from a shop-made joint).
    */
   type Member = { miter?: MiterSlot; face?: BiscuitSlot; kerf?: MiterKey; mortise?: Mortise };
   type Entry = { feature: PartFeature; joint?: SlotJoint; members: Member[] };
@@ -261,7 +264,9 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
     const joint = faulted ? undefined : slotJointOf?.(id, family);
     const feature = jointFeature(b, kind, id, text, faulted, trueAxis, trueNormal);
     if (!joint) { entries.push({ feature, members: [] }); return; }
-    const at = `${joint.kind}|${[...joint.slots].sort().join(',')}|${same}`;
+    // A Domino joint's members group by their size too (Dominos spec §7): read only once the lookup has called the joint a Domino.
+    const size = joint.kind === 'domino' ? `|${member.mortise?.domino}` : '';
+    const at = `${joint.kind}|${[...joint.slots].sort().join(',')}|${same}${size}`;
     const hit = groups.get(at);
     if (hit) { hit.feature.tags.push(feature.key); hit.members.push(member); return; }
     const entry: Entry = { feature, joint, members: [member] };
@@ -278,6 +283,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
       case 'face-biscuit': return biscuitJointKeyText('face', m[0]!.face!.biscuit, m.length,
         printedRows(m.map(({ face: s }) => acrossPlace(s!.inset, s!.acrossFrom, s!.short, b[acrossDim(s!)]))));
       case 'loose-tenon': return looseTenonKeyText(m.map((x) => x.mortise!), units);
+      case 'domino': return dominoKeyText(m.map((x) => x.mortise!), units);
     }
   };
   const settle = (entries: Entry[]) => entries.map((e) => (e.joint ? { ...e.feature, text: jointText(e) } : e.feature));

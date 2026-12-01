@@ -45,7 +45,7 @@ import { miterSlotCutLines, splinePieceName, splineRowLine } from './splineText'
 import { hasMiterKeys, miterKeysOf, miterKeyValues } from './miterKeys';
 import { keyJoints, keyOf as keyBlankOf, type Key } from './keyedMiters';
 import { keyPieceName, keyRowLine, miterKeyCutLines } from './keyText';
-import { hasLooseCandidates, looseTenonJoints, looseTenonOf, type LooseJoint, type LooseTenon } from './looseTenons';
+import { dominoOf, hasLooseCandidates, looseTenonJoints, looseTenonOf, type LooseJoint, type LooseTenon } from './looseTenons';
 import { looseTenonPieceName, looseTenonRowLine } from './looseTenonText';
 import { biscuitSlotsOf, biscuitSlotValues, faceSlotPlace, hasBiscuitSlots } from './biscuitSlots';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
@@ -856,7 +856,8 @@ function keysOf(doc: FlatDocument, last: number): CutListKeys | null {
   return { rows, pieces };
 }
 
-/** Every loose tenon of `doc`'s loose joints (hidden parts and every Definition copy count, inv 43), collapsed by
+/** Every SHOP-MADE loose tenon of `doc`'s loose joints (a Domino pair, `dominoOf`, is skipped: Dominos spec §7; hidden parts and
+ *  every Definition copy count, inv 43), collapsed by
  *  (material, BLANK length, width, thickness) — the blank as `keysOf` keys a key's (Ruling 7), width and thickness exact —
  *  rows numbered from `last + 1`, sorted by material label, then size descending; null
  *  when there is none. A row's `length` is the blank, rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule); a piece's length
@@ -866,6 +867,8 @@ function looseTenonsOf(doc: FlatDocument, joints: readonly LooseJoint[], last: n
   const byKey = new Map<string, { t: LooseTenon; pieces: Board[] }>();
   for (const j of joints) {
     for (let i = 0; i < j.pairs.length; i += 1) {
+      // A Domino pair is bought, not cut (Dominos spec §7, G3): counted on the Hardware list instead, never a row or a piece.
+      if (dominoOf(doc, j, i) !== null) continue;
       const exact = looseTenonOf(doc, j, i);
       const blank = ceilToGrid(exact.length, doc.units);
       const key = [exact.material, String(blank), String(exact.width), String(exact.thickness)].join('|');

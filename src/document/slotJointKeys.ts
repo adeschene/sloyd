@@ -6,7 +6,7 @@ import { miterSlotsOf } from './miterSlots';
 import { biscuitSlotsOf } from './biscuitSlots';
 import { miterKeysOf } from './miterKeys';
 import { mortisesOf } from './mortises';
-import { hasLooseCandidates, looseTenonJoints } from './looseTenons';
+import { dominoOf, hasLooseCandidates, looseTenonJoints } from './looseTenons';
 
 /*
  * The Plans sheet's SLOT JOINT lookup (slot joint callouts spec §3): which STORED miter slots, face biscuit slots and key kerfs the
@@ -20,14 +20,18 @@ import { hasLooseCandidates, looseTenonJoints } from './looseTenons';
  * Loose tenons (fu 904, loose tenon callouts spec §4.1): a pair of mortises `looseTenonJoints` (inv 71, THE recogniser) returns is
  * read the same way, kind `loose-tenon`, family `mortise` (mortise ids are their own per-board scope, inv 33), each part's
  * mortises grouped by `face:from`. Still a reader: nothing here pairs a mortise.
+ *
+ * Dominos (fu 899, Dominos spec §7): a loose joint's pairs are split by `dominoOf` (THE decision, both halves marked alike and
+ * confirmed): its Domino pairs are kind `domino` (family `mortise`), the rest `loose-tenon`, so a Domino-free document sends the
+ * same ids to the same one call as before. A part's key never reads its own mortise's mark to decide the kind.
  */
 
-export type SlotJointKind = 'spline' | 'miter-biscuit' | 'face-biscuit' | 'key' | 'loose-tenon';
+export type SlotJointKind = 'spline' | 'miter-biscuit' | 'face-biscuit' | 'key' | 'loose-tenon' | 'domino';
 /** One part's side of one joint: the STORED slot ids (this part's) that pair together at one place, in the FIRST world copy's
  *  order (`flatDocument`'s); a mirrored copy may list face slots in another order than stored, so read it as a set. */
 export interface SlotJoint { kind: SlotJointKind; slots: readonly string[] }
 /** Which id scope a slot id is in: `slot` for miter slots and face biscuit slots (ONE scope per part, inv 33), `key` for kerfs,
- *  `mortise` for a loose tenon's mortises. */
+ *  `mortise` for a loose tenon's (or a Domino's) mortises. */
 export type SlotFamily = 'slot' | 'key' | 'mortise';
 
 const familyKey = (at: string, family: SlotFamily, id: string) => `${at}|${family}:${id}`;
@@ -43,9 +47,10 @@ function copyJoints(flat: FlatDocument): Map<string, SlotJoint> {
   const side = (k: number, ids: readonly string[], kind: SlotJointKind) => {
     const b = flat.boards[k]!;
     const want = new Set(ids);
-    const family: SlotFamily = kind === 'key' ? 'key' : kind === 'loose-tenon' ? 'mortise' : 'slot';
+    const mortise = kind === 'loose-tenon' || kind === 'domino';
+    const family: SlotFamily = kind === 'key' ? 'key' : mortise ? 'mortise' : 'slot';
     const placed: { id: string; place: string }[] = kind === 'key' ? miterKeysOf(b).map((x) => ({ id: x.id, place: x.end }))
-      : kind === 'loose-tenon' ? mortisesOf(b).map((x) => ({ id: x.id, place: `${x.face}:${x.from}` }))
+      : mortise ? mortisesOf(b).map((x) => ({ id: x.id, place: `${x.face}:${x.from}` }))
       : kind === 'face-biscuit' ? biscuitSlotsOf(b).map((x) => ({ id: x.id, place: `${x.face}:${x.from}` }))
         : miterSlotsOf(b).map((x) => ({ id: x.id, place: x.end }));
     const groups = new Map<string, string[]>();
@@ -72,8 +77,17 @@ function copyJoints(flat: FlatDocument): Map<string, SlotJoint> {
   }
   if (hasLooseCandidates(flat)) {
     for (const j of looseTenonJoints(flat)) {
-      side(j.a, j.pairs.map((p) => p.ma), 'loose-tenon');
-      side(j.b, j.pairs.map((p) => p.mb), 'loose-tenon');
+      const sizes = j.pairs.map((_, k) => dominoOf(flat, j, k));
+      const shop = j.pairs.filter((_, k) => sizes[k] === null);
+      const dominos = j.pairs.filter((_, k) => sizes[k] !== null);
+      if (shop.length > 0) {
+        side(j.a, shop.map((p) => p.ma), 'loose-tenon');
+        side(j.b, shop.map((p) => p.mb), 'loose-tenon');
+      }
+      if (dominos.length > 0) {
+        side(j.a, dominos.map((p) => p.ma), 'domino');
+        side(j.b, dominos.map((p) => p.mb), 'domino');
+      }
     }
   }
   return out;

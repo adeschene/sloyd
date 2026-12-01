@@ -15,7 +15,7 @@ import { linkByRole } from './roleLinks';
 import { isShaped } from './shapes';
 import { worldParts } from './tree';
 import { planSlotJoints, type SlotJoint } from './slotJointKeys';
-import { doorFrame, withMortisePatch } from './looseTenonFixtures';
+import { doorFrame, dominoDoorFrame, withMortisePatch } from './looseTenonFixtures';
 import { tenonStoolDocument } from './apronTenonsFixture';
 
 // The memo test counts the recogniser runs: an ESM namespace cannot be spied on, so `biscuitJoints` is wrapped in a counting
@@ -357,5 +357,44 @@ describe('planSlotJoints: loose tenons (fu 904)', () => {
     expect(look('stile-l', 'sl-b2', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['sl-b', 'sl-b2'] });
     expect(look('rail-b', 'rb-02', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['rb-0', 'rb-02'] });
     expect(look('stile-l', 'sl-t', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['sl-t'] });
+  });
+});
+
+/*
+ * Dominos Task 4 (fu 899, Dominos spec §7): a loose joint's pairs split by `dominoOf` (THE decision): a Domino pair keys kind
+ * `domino`, family `mortise`; anything else (a half-marked pair included) stays `loose-tenon`.
+ */
+describe('planSlotJoints: Dominos (fu 899)', () => {
+  const frameDoc = (flat = dominoDoorFrame()) => docOf(flat.boards as Board[], { units: flat.units });
+  const MORTISES: [string, string][] = [['stile-l', 'sl-b'], ['stile-l', 'sl-t'], ['stile-r', 'sr-b'], ['stile-r', 'sr-t'],
+    ['rail-b', 'rb-0'], ['rail-b', 'rb-1'], ['rail-t', 'rt-0'], ['rail-t', 'rt-1']];
+
+  it('every mortise of the Domino frame keys its own joint, kind domino, family mortise', () => {
+    const look = planSlotJoints(frameDoc(), null);
+    for (const [part, id] of MORTISES) {
+      expect(look(part, id, 'mortise')).toEqual({ kind: 'domino', slots: [id] });
+      expect(look(part, id, 'slot')).toBeUndefined();
+    }
+  });
+
+  it('a half-marked pair (only the stile\'s half) is a loose tenon on BOTH sides; the others stay domino', () => {
+    const look = planSlotJoints(frameDoc(dominoDoorFrame('5x30', MORTISES.map(([, id]) => id).filter((id) => id !== 'rb-0'))), null);
+    expect(look('stile-l', 'sl-b', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['sl-b'] });
+    expect(look('rail-b', 'rb-0', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['rb-0'] });
+    expect(look('rail-b', 'rb-1', 'mortise')).toEqual({ kind: 'domino', slots: ['rb-1'] });
+  });
+
+  it('one Domino pair and one shop-made pair on one face: two joints, never one', () => {
+    const flat = dominoDoorFrame('5x30', ['sl-b', 'rb-0', 'sl-t', 'rt-0', 'sr-b', 'rb-1', 'sr-t', 'rt-1']);
+    const sl = (flat.boards[0] as Board).mortises!.find((m) => m.id === 'sl-b')!;
+    const rb = (flat.boards[2] as Board).mortises!.find((m) => m.id === 'rb-0')!;
+    const plain = (m: typeof sl, id: string, dz: number) => { const { domino: _d, ...r } = m; return { ...r, id, station: m.station + dz }; };
+    const two = (b: Board, m: typeof sl, id: string): Board => ({ ...b, mortises: [...b.mortises!.map((x) => (x.id === m.id ? { ...x, station: m.station - 0.5 } : x)), plain(m, id, 0.5)] });
+    const boards = (flat.boards as Board[]).map((b, i) => (i === 0 ? two(b, sl, 'sl-b2') : i === 2 ? two(b, rb, 'rb-02') : b));
+    const look = planSlotJoints(frameDoc({ ...flat, boards }), null);
+    expect(look('stile-l', 'sl-b', 'mortise')).toEqual({ kind: 'domino', slots: ['sl-b'] });
+    expect(look('stile-l', 'sl-b2', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['sl-b2'] });
+    expect(look('rail-b', 'rb-0', 'mortise')).toEqual({ kind: 'domino', slots: ['rb-0'] });
+    expect(look('rail-b', 'rb-02', 'mortise')).toEqual({ kind: 'loose-tenon', slots: ['rb-02'] });
   });
 });

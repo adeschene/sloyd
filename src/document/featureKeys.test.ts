@@ -41,7 +41,7 @@ import { miterKeysOf } from './miterKeys';
 import { linkByRole } from './roleLinks';
 import { flatDocument } from './tree';
 import { planSlotJoints } from './slotJointKeys';
-import { doorFrame, withMortisePatch } from './looseTenonFixtures';
+import { doorFrame, dominoDoorFrame, withMortisePatch } from './looseTenonFixtures';
 import { tenonStoolDocument } from './apronTenonsFixture';
 import { mm } from './holes';
 import type { Mortise } from './types';
@@ -983,5 +983,73 @@ describe('loose tenon callouts (fu 904)', () => {
   it('the tenoned stool (cut tenons, no loose pair): with and without the lookup alike', () => {
     const doc = tenonStoolDocument();
     for (const b of worldParts(doc)) expect(withLook(doc, b)).toEqual(partFeatures(b, doc.units, doc.bandTypes));
+  });
+});
+
+/*
+ * Dominos Task 4 (fu 899, Dominos spec §7): a Domino joint's key line names the size (`dominoKeyText`); the KIND comes from the
+ * lookup (`dominoOf`), never from the part's own mark, so a half-marked pair prints as a loose tenon; a Domino and a shop-made
+ * joint on one face never merge.
+ */
+describe('Domino callouts (fu 899)', () => {
+  const f = (n: number) => formatLength(n, IMPERIAL);
+  const frameDoc = (flat = dominoDoorFrame()) => ({ ...createDocument('Door frame'), units: flat.units, boards: flat.boards as Board[] }) as SloydDocument;
+  const withLook = (doc: SloydDocument, b: Board) => {
+    const look = planSlotJoints(doc, null);
+    return partFeatures(b, doc.units, doc.bandTypes, undefined, (id, fam) => look(b.id, id, fam));
+  };
+  const DEPTH = 15 / 25.4 + 1 / 16;
+  const DOMINO = `Domino 5 × 30, 1 mortise, ${f(DEPTH)} deep`;
+
+  it('every mortise of the Domino frame keys `Domino 5 × 30, 1 mortise, <depth> deep`, tags kept', () => {
+    const doc = frameDoc();
+    for (const b of doc.boards as Board[]) {
+      const got = withLook(doc, b);
+      expect(got.map((x) => x.text)).toEqual([DOMINO, DOMINO]);
+      expect(got.map((x) => x.tags)).toEqual(b.mortises!.map((m) => [`${b.id}:mortise:${m.id}`]));
+    }
+  });
+
+  it('a half-marked pair prints `Loose tenon, …` on both parts (the cut list agrees: it is cut stock)', () => {
+    const doc = frameDoc(dominoDoorFrame('5x30', ['sl-b']));
+    const loose = `Loose tenon, 1 mortise ${f(5 / 25.4)} × ${f(19 / 25.4)}, ${f(DEPTH)} deep`;
+    expect(withLook(doc, doc.boards[0] as Board)[0]!.text).toBe(loose);
+    expect(withLook(doc, doc.boards[2] as Board)[0]!.text).toBe(loose);
+  });
+
+  it('a Domino and a shop-made joint of one section on one face: two lines, never `2 mortises`', () => {
+    const flat = dominoDoorFrame();
+    const sl = (flat.boards[0] as Board).mortises!.find((m) => m.id === 'sl-b')!;
+    const rb = (flat.boards[2] as Board).mortises!.find((m) => m.id === 'rb-0')!;
+    const plain = (m: Mortise, id: string) => { const { domino: _d, ...r } = m; return { ...r, id, station: m.station + 0.5 }; };
+    const two = (b: Board, m: Mortise, id: string): Board => ({ ...b, mortises: [...b.mortises!.map((x) => (x.id === m.id ? { ...x, station: m.station - 0.5 } : x)), plain(m, id)] });
+    const boards = (flat.boards as Board[]).map((b, i) => (i === 0 ? two(b, sl, 'sl-b2') : i === 2 ? two(b, rb, 'rb-02') : b));
+    const doc = frameDoc({ ...flat, boards });
+    expect(withLook(doc, boards[0]!).map((x) => [x.text, x.tags])).toEqual([
+      [DOMINO, ['stile-l:mortise:sl-b']],
+      [DOMINO, ['stile-l:mortise:sl-t']],
+      [`Loose tenon, 1 mortise ${f(5 / 25.4)} × ${f(19 / 25.4)}, ${f(DEPTH)} deep`, ['stile-l:mortise:sl-b2']],
+    ]);
+  });
+
+  it('two Domino sizes of one section and depth at one place (a hand edit): two lines, each naming its own size', () => {
+    // 8 × 50 and 8 × 40 share the 8 × 22 mm section; both 25 mm + c deep, which both confirm (each depth at least l / 2).
+    const flat = dominoDoorFrame('8x50');
+    const sl = (flat.boards[0] as Board).mortises!.find((m) => m.id === 'sl-b')!;
+    const rb = (flat.boards[2] as Board).mortises!.find((m) => m.id === 'rb-0')!;
+    const two = (b: Board, m: Mortise, id: string): Board => ({ ...b, mortises: [...b.mortises!.map((x) => (x.id === m.id ? { ...x, station: m.station - 0.5 } : x)), { ...m, id, station: m.station + 0.5, domino: '8x40' }] });
+    const boards = (flat.boards as Board[]).map((b, i) => (i === 0 ? two(b, sl, 'sl-b2') : i === 2 ? two(b, rb, 'rb-02') : b));
+    const doc = frameDoc({ ...flat, boards });
+    const d = f(25 / 25.4 + 1 / 16);
+    expect(withLook(doc, boards[0]!).map((x) => [x.text, x.tags])).toEqual([
+      [`Domino 8 × 50, 1 mortise, ${d} deep`, ['stile-l:mortise:sl-b']],
+      [`Domino 8 × 50, 1 mortise, ${d} deep`, ['stile-l:mortise:sl-t']],
+      [`Domino 8 × 40, 1 mortise, ${d} deep`, ['stile-l:mortise:sl-b2']],
+    ]);
+  });
+
+  it('without a lookup a Domino mortise keys its own line (unjoined), as any mortise', () => {
+    const b = dominoDoorFrame().boards[0] as Board;
+    for (const x of partFeatures(b, IMPERIAL, [])) expect(x.text.startsWith('Mortise ')).toBe(true);
   });
 });

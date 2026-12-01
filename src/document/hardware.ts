@@ -4,7 +4,9 @@ import { resolveBoard, shapeMap } from './shapes';
 import { flatDocument } from './tree';
 import { biscuitJoints } from './splines';
 import { BISCUIT_JOINTS_HOLDER } from './biscuitText';
-import type { BiscuitSize } from './types';
+import type { BiscuitSize, DominoSize } from './types';
+import { dominoOf, looseTenonJoints } from './looseTenons';
+import { DOMINO_JOINTS_HOLDER } from './looseTenonText';
 
 /** What a hardware entry list is read from (hardware spec §3): a part by occurrence path, an assembly by instance path, or the project. */
 export type HardwareTarget = { kind: 'part'; id: string } | { kind: 'assembly'; path: string } | { kind: 'project' };
@@ -94,6 +96,29 @@ function biscuitPairs(doc: SloydDocument): ReadonlyMap<BiscuitSize, number> {
   return out;
 }
 
+const dominoCache = new WeakMap<SloydDocument, ReadonlyMap<DominoSize, number>>();
+
+/** The Domino joints' pairs per size (Dominos spec §7; inv 55 widened): ONE Domino per recognised loose pair `dominoOf` names (THE
+ *  decision: both halves marked alike and confirmed), read now off the flat document (every copy, hidden parts included), never
+ *  stored. THE gate: with no marked type this returns the empty map WITHOUT building the flat document or calling
+ *  `looseTenonJoints`. Memoised per document object. */
+function dominoPairs(doc: SloydDocument): ReadonlyMap<DominoSize, number> {
+  const hit = dominoCache.get(doc);
+  if (hit) return hit;
+  const out = new Map<DominoSize, number>();
+  if (doc.hardwareTypes.some((t) => t.domino !== undefined)) {
+    const flat = flatDocument(doc);
+    for (const j of looseTenonJoints(flat)) {
+      for (let k = 0; k < j.pairs.length; k += 1) {
+        const size = dominoOf(flat, j, k);
+        if (size !== null) out.set(size, (out.get(size) ?? 0) + 1);
+      }
+    }
+  }
+  dominoCache.set(doc, out);
+  return out;
+}
+
 /** THE hardware counter (spec §3): per type, the total over placed parts, assemblies (once per placement) and the
  *  project, with one where-used line per stored holder. Memoised per document object, deep-frozen; types with no use
  *  are omitted, `doc.hardwareTypes` order. */
@@ -121,6 +146,9 @@ export function hardwareTotals(doc: SloydDocument): readonly HardwareTotal[] {
     // A marked type's derived line, after its stored-holder lines (biscuits spec §7): one biscuit per joint pair.
     const biscuits = type.biscuit !== undefined ? biscuitPairs(doc).get(type.biscuit) ?? 0 : 0;
     if (biscuits > 0) uses.push({ holder: BISCUIT_JOINTS_HOLDER, each: biscuits, times: 1, fromHoles: 0 });
+    // A marked Domino type's derived line (Dominos spec §7): one Domino per Domino pair.
+    const dominos = type.domino !== undefined ? dominoPairs(doc).get(type.domino) ?? 0 : 0;
+    if (dominos > 0) uses.push({ holder: DOMINO_JOINTS_HOLDER, each: dominos, times: 1, fromHoles: 0 });
     const total = uses.reduce((s, l) => s + l.each * l.times, 0);
     if (total > 0) out.push({ type, total, uses });
   }
@@ -138,13 +166,23 @@ function hasBiscuitSlotOf(doc: SloydDocument, size: BiscuitSize): boolean {
   return doc.boards.some(has) || doc.definitions.some((d) => d.boards.some(has)) || doc.shapes.some(has);
 }
 
+/** Whether any STORED mortise of Domino `size` exists, paired or not (Dominos spec §7): on a part of the project or of any
+ *  definition (placed or not), or on a Shape (mortises are SHARED, inv 45: a shaped part stores none). Reads the mark only. */
+function hasDominoMortiseOf(doc: SloydDocument, size: DominoSize): boolean {
+  const has = (x: object) => 'mortises' in x && ((x as Pick<Board, 'mortises'>).mortises ?? []).some((m) => m.domino === size);
+  return doc.boards.some(has) || doc.definitions.some((d) => d.boards.some(has)) || doc.shapes.some(has);
+}
+
 /** The number of PLACED holders using a type (a part placed twice counts twice; the project once), plus one for a marked biscuit
  *  type while ANY biscuit slot of its size is stored, joined or not (ruling R17: the delete refusal's gate is the slots, so a pair
- *  moved apart keeps its type and moving it back counts again; `hardwareTotals` still counts only the joined pairs). */
+ *  moved apart keeps its type and moving it back counts again; `hardwareTotals` still counts only the joined pairs), and likewise
+ *  one for a marked Domino type while ANY mortise of its size is stored (Dominos spec §7). */
 export function hardwareUsedBy(doc: SloydDocument, typeId: string): number {
   const stored = holdersOf(doc).reduce((s, h) => s + (h.hardware.some((u) => u.type === typeId) ? h.times : 0), 0);
-  const size = doc.hardwareTypes.find((t) => t.id === typeId)?.biscuit;
-  return stored + (size !== undefined && hasBiscuitSlotOf(doc, size) ? 1 : 0);
+  const type = doc.hardwareTypes.find((t) => t.id === typeId);
+  const biscuit = type?.biscuit !== undefined && hasBiscuitSlotOf(doc, type.biscuit) ? 1 : 0;
+  const domino = type?.domino !== undefined && hasDominoMortiseOf(doc, type.domino) ? 1 : 0;
+  return stored + biscuit + domino;
 }
 
 /** How many times a target is placed: 1 for the project; a part's container's placements, an assembly's definition's. */

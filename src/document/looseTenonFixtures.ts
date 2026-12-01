@@ -3,7 +3,8 @@
 // planner writes them (spec §7.2 at Auto: T = across / 3 → 1/4" (6 mm), W = min(2", usable) → 2" (50 mm), h = 1" (25 mm),
 // depth h + c, the section centred on the rail's width and the stock's thickness). Shared by the recogniser's tests and the
 // later tasks' (checks, cut list, weight, planner), so they cannot drift.
-import type { Board, FlatDocument, Mortise, SloydDocument } from './types';
+import type { Board, DominoSize, FlatDocument, Mortise, SloydDocument } from './types';
+import { dominoDims } from './dominos';
 import { IMPERIAL, type Units } from '../units/length';
 import { createBoard, createDocument } from './document';
 import { mm } from './holes';
@@ -141,4 +142,27 @@ export function plumbTable(centred: boolean, o: { leg?: number; apron?: number }
     leg('FL', 'Front left leg', 0, 0), leg('FR', 'Front right leg', X - legW, 0), leg('BL', 'Back left leg', 0, Z - legW), leg('BR', 'Back right leg', X - legW, Z - legW),
     alongX('AF', 'Front apron', inset), alongX('AB', 'Back apron', Z - inset - t), alongZ('AL', 'Left apron', inset), alongZ('AR', 'Right apron', X - inset - t),
   ];
+}
+
+/*
+ * ---- Dominos (fu 899, Dominos spec §5, §7): the door frame cut for Dominos, as the planner writes them. ----
+ */
+
+/** The door frame with every mortise a Domino's (the table's section, the half-length plus the clearance deep), centred as before
+ *  (station and inset are the mouth's centre, so the pairs still coincide). `marked`: the mortise ids carrying `domino: size`
+ *  (default every one); the rest keep the Domino's numbers with no mark. Flat, four pairs, all pine. */
+export function dominoDoorFrame(size: DominoSize = '5x30', marked?: readonly string[]): FlatDocument {
+  const flat = doorFrame();
+  const d = dominoDims(size);
+  const c = 1 / 16;   // mortiseClearance(IMPERIAL)
+  return {
+    ...flat,
+    boards: flat.boards.map((b) => ({
+      ...b,
+      mortises: b.mortises!.map((m) => {
+        const out: Mortise = { ...m, long: d.width, short: d.thickness, depth: d.length / 2 + c };
+        return marked === undefined || marked.includes(m.id) ? { ...out, domino: size } : out;
+      }),
+    })),
+  };
 }

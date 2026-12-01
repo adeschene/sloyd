@@ -213,7 +213,6 @@
  "document/legSockets.ts:socketFaulted",
  "document/legSockets.ts:socketRow",
  "document/legSockets.ts:socketTooWide",
- "document/looseTenons.ts:dominoOf",
  "document/legSockets.ts:socketsDisagree",
  "document/levelEnds.ts:LEVEL_BELOW_FLOOR",
  "document/levelEnds.ts:LEVEL_CUTS_HOLE",

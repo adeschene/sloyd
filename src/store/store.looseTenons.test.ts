@@ -5,7 +5,7 @@ import type { LooseFields } from '../document/looseTenonPlan';
 import { plainDoorFrame } from '../document/looseTenonFixtures';
 import { flatDocument } from '../document/tree';
 import { looseTenonJoints } from '../document/looseTenons';
-import { LOOSE_MORTISE_LOCKED } from '../document/looseTenonText';
+import { DOMINO_MORTISE_LOCKED, LOOSE_MORTISE_LOCKED } from '../document/looseTenonText';
 
 /*
  * Loose tenons Task 6: the store action `looseTenonButts` (`biscuitButts`' gates): ONE `edit` (one undo entry); a plan that
@@ -161,5 +161,59 @@ describe('updateMortise across shared storage', () => {
     expect(s().doc).toBe(before);
     expect(s().past.length).toBe(0);
     expect(jointsOf('inst-1/rail-b')).toBe(2);
+  });
+});
+
+/*
+ * Dominos Task 4 (fu 899, Dominos spec §7, C5): a Domino mortise is read-only even unpaired; a paired one keeps the loose lock's
+ * sentence (paired wins). Remove works on both.
+ */
+describe('updateMortise on a Domino mortise', () => {
+  const DOMINO: LooseFields = { ...AUTO, domino: '5x30' };
+  const railMortises = () => (s().doc.boards as Board[]).find((b) => b.id === 'rail-b')!.mortises!;
+  const nudge = (id: string, mid: string) => {
+    const m = (s().doc.boards as Board[]).find((b) => b.id === id)!.mortises!.find((x) => x.id === mid)!;
+    return s().updateMortise(id, mid, { station: m.station + 0.0625, inset: m.inset, long: m.long, short: m.short, depth: m.depth });
+  };
+
+  it('paired: LOOSE_MORTISE_LOCKED (paired wins), nothing changes', () => {
+    s().looseTenonButts(ALL, DOMINO);
+    const m = railMortises()[0]!;
+    expect(m.domino).toBe('5x30');
+    const before = s().doc, past = s().past.length;
+    expect(nudge('rail-b', m.id)).toBe(LOOSE_MORTISE_LOCKED);
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(past);
+  });
+
+  it('unpaired (its partner removed): DOMINO_MORTISE_LOCKED, no undo entry; Remove still works on both halves', () => {
+    s().looseTenonButts(ALL, DOMINO);
+    const flat = flatDocument(s().doc);
+    const joint = looseTenonJoints(flat).find((lj) => [lj.a, lj.b].every((k) => ['rail-b', 'stile-l'].includes(flat.boards[k]!.id)))!;
+    const railIsA = flat.boards[joint.a]!.id === 'rail-b';
+    const railM = railIsA ? joint.pairs[0]!.ma : joint.pairs[0]!.mb;
+    const stileM = railIsA ? joint.pairs[0]!.mb : joint.pairs[0]!.ma;
+    const count = (id: string) => (s().doc.boards as Board[]).find((b) => b.id === id)!.mortises!.length;
+    const stileBefore = count('stile-l');
+    s().removeMortise('stile-l', stileM);   // Remove on a paired Domino mortise
+    expect(count('stile-l')).toBe(stileBefore - 1);
+    const before = s().doc, past = s().past.length;
+    expect(nudge('rail-b', railM)).toBe(DOMINO_MORTISE_LOCKED);
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(past);
+    expect(DOMINO_MORTISE_LOCKED).toBe('This mortise is cut for a Domino. To change it, remove it and loose-tenon the joint again.');
+    const railBefore = count('rail-b');
+    s().removeMortise('rail-b', railM);   // Remove on an unpaired one
+    expect(count('rail-b')).toBe(railBefore - 1);
+    expect(s().past.length).toBe(past + 1);
+  });
+
+  it('a shop-made unpaired mortise still edits (control)', () => {
+    s().looseTenonButts(ALL, AUTO);
+    const flat = flatDocument(s().doc);
+    const joint = looseTenonJoints(flat).find((lj) => [lj.a, lj.b].every((k) => ['rail-b', 'stile-l'].includes(flat.boards[k]!.id)))!;
+    const railIsA = flat.boards[joint.a]!.id === 'rail-b';
+    s().removeMortise('stile-l', railIsA ? joint.pairs[0]!.mb : joint.pairs[0]!.ma);
+    expect(nudge('rail-b', railIsA ? joint.pairs[0]!.ma : joint.pairs[0]!.mb)).toBeNull();
   });
 });
