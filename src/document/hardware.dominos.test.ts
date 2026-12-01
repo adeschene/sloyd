@@ -88,7 +88,7 @@ describe('Dominos counted from the joints (spec §7; inv 55)', () => {
     useStore.getState().setHidden('rail-b', true);
     const s = useStore.getState();
     expect(s.hiddenIds).toEqual(['rail-b']);
-    expect(visibleBoards(s.doc.boards, s.hiddenIds).map((b) => b.id)).not.toContain('rail-b');   // really hidden from the viewport
+    expect(visibleBoards(tree.worldParts(s.doc), s.hiddenIds).map((b) => b.id)).not.toContain('rail-b');   // really hidden from the viewport
     expect(hardwareTotals(s.doc)[0]!.total).toBe(4);
   });
 

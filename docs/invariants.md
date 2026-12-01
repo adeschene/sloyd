@@ -4154,7 +4154,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the floor, no coverage threshold) and does nothing else; overlap, contact, the footprint and `partMass` are unchanged (mortises
       are hole-like; the tenon has no body).
     - **Weight** (inv 63): an EQUAL-VOLUME swap, `jointFills`' third term (`looseFills`): side A adds nothing; side B adds its
-      engaged volume `T × W × (depth − c)` at A's material ONLY when B's material differs. A same-material project weighs as before.
+      engaged volume `T × W × (depth − c)` (a Domino pair's `T × W × l/2`, the table's, whatever the units: Dominos DA-R9) at A's material ONLY when B's material differs. A same-material project weighs as before.
     - **The cut list and Buying** (inv 18): a `Loose tenons` block after `Keys`, present only with a recognised pair; rows grouped by
       (material, BLANK length, `W`, `T`) — the blank `L` rounded UP to the grid (`ceilToGrid`, `keyOf`'s rule, never short), `W` and
       `T` exact — so two tenons with one blank are ONE row, never two identical lines (LT-R4, Ruling 7); numbered on in the one series
@@ -4207,7 +4207,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `loose-tenon`, family `mortise` (mortise ids their own scope, inv 33), each part's mortises grouped by `face:from`, joined only when
       every world copy agrees; `partFeatures` keys a joined mortise as `Loose tenon, <n> mortise(s) <T> × <W>, <depth> deep` (THIS
       part's depth; `looseTenonKeyText`, draft), a faulted one never takes joint words, an unjoined one keeps its line byte for byte.
-      The viewport: `looseTenonHalves` (each joined mortise's prism from the mouth to `depth − c`, ONE exact convex piece, part A's
+      The viewport: `looseTenonHalves` (each joined mortise's prism from the mouth to `depth − c`, a Domino pair's to `l / 2` (DA-R9), ONE exact convex piece, part A's
       material on both halves) merges into Viewport's `splineHalves` map, drawn as a key half is (inside the part's group: explode,
       hide, X-ray and the section plane follow; a section shows a VOID, the through splines C12 ruling; no cap fill). A document with
       no blind, step-free mortise adds nothing. `looseTenonJoints` first runs an EXACT geometric pre-check (`someLoosePair`: no two

@@ -219,7 +219,7 @@ describe('links count per hole (hardware-from-holes spec §4.1)', () => {
     useStore.getState().setHidden('side', true);
     const st = useStore.getState();
     expect(st.hiddenIds).toEqual(['side']);
-    expect(visibleBoards(st.doc.boards, st.hiddenIds)).toEqual([]);
+    expect(visibleBoards(worldParts(st.doc), st.hiddenIds)).toEqual([]);
     expect(byId(st.doc, 'h3')!.total).toBe(8);
   });
   it('a faulted row still counts its stored count', () => {

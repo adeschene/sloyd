@@ -664,7 +664,7 @@ src/
 │   │                     jointFills; empty without a scan when every part is one material; the cut list passes its joints), looseLockedMortises (part →
 │   │                     the mortise ids paired on it OR on any part sharing its storage, Shape users or Definition placements → the partner's display
 │   │                     name, the part's own first; ONE scan; the store gate's and RectTenons' ONE reader), claimedMortises / looseOldMortises (fu 901: a joint's old loose mortises by CONTACT; C6 a stored rect tenon on the end), hasBlindMortise (the gate's per-part test,
-│   │                     Viewport's memo), looseTenonHalves (fu 909: each joined mortise's engaged wood, mouth to depth − c, ONE exact convex piece,
+│   │                     Viewport's memo), looseTenonHalves (fu 909: each joined mortise's engaged wood, mouth to depth − c (a Domino pair's l / 2, DA-R9), ONE exact convex piece,
 │   │                     part A's material on both; keyHalves' shape), someLoosePair (the recogniser's exact geometric pre-check before any claim or
 │   │                     fault); looseTenons.joints / .measure / .halves tests, viewport/looseHalvesPerf.test.ts
 │   ├── dominos.ts        THE Domino catalogue (fu 899, schema 45, inv 71; NO → units edge: it prints nothing, and divides by a literal 25.4 as `holes.ts`' `mm` does): DOMINOS (the six DF 500 sizes in mm, thickness × width × length, private), DOMINO_SIZES (the loader's gate, DERIVED from DOMINOS' keys in table order, so a new size cannot miss it), dominoDims (inches); `looseTenons.ts` dominoOf is THE decision which pairs are Dominos; dominos.test, dominoLoad.test
