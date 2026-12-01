@@ -86,7 +86,7 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     return { skipped: ks.map(({ a, b, reason }) => ({ a, b, reason })), skippedIds: ks.map((x) => x.ids) };
   };
   for (;;) {
-    if (J.size === 0) return { parts: new Map(), joints: 0, ...named(), newTypes: [] };
+    if (J.size === 0) return { parts: new Map(), joints: 0, ...named(), newTypes: [], doubled: 0 };
     const drop = new Map<string, Set<string>>();
     for (const j of J.values()) for (const o of j.old) for (const m of o.mortises) drop.set(o.id, (drop.get(o.id) ?? new Set()).add(m.id));
     const { trial, parts: stripped } = withoutMortises(doc, drop);

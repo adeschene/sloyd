@@ -166,3 +166,15 @@ export function dominoDoorFrame(size: DominoSize = '5x30', marked?: readonly str
     })),
   };
 }
+
+/*
+ * ---- Doubled loose tenons (fu 902): a thick apron into a 3" leg. ----
+ */
+
+/** `plumbTable(true, { leg: 3, apron: t })`'s front left leg and front apron, `[FL, AF]`: a 4"-wide apron `t` thick centred on the
+ *  leg's inner face, its min end butted to it (one end ↔ face joint, contact `t` × 4", across `t`). `withLeft` adds the left apron
+ *  `AL` into the leg's adjacent face at the same height (the corner). Lengths in inches; metric callers pass `mm(…)`. */
+export function thickRail(o: { t: number; withLeft?: boolean }): Board[] {
+  const parts = plumbTable(true, { leg: 3, apron: o.t });
+  return parts.filter((b) => b.id === 'FL' || b.id === 'AF' || (o.withLeft === true && b.id === 'AL'));
+}

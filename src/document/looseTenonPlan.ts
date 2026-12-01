@@ -26,10 +26,11 @@ import { mm } from './holes';
 import { TOUCH } from './checkTolerances';
 import { dot } from './vec';
 import { EPS } from './tolerance';
+import { rowConsts, rowDistance, twoRowNeed, webBound, type RowsField } from './biscuitRows';
 import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
-  dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino,
+  dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows,
 } from './looseTenonText';
 
 /*
@@ -45,7 +46,11 @@ import {
  *  `domino` (fu 899, Dominos spec §6): a bought size, or `null` for shop-made (byte for byte as before); with a size, Thickness,
  *  Width and Depth are ignored and Count is honoured. `material` (fu 900, loose tenon material spec §5): a picked tenon material id,
  *  written on BOTH halves of every planned pair, or `null` for `Same as the part` (no key: byte for byte as before). */
-export interface LooseFields { thickness: number | null; width: number | null; depth: number | null; count: number | null; domino: DominoSize | null; material: string | null }
+export interface LooseFields {
+  thickness: number | null; width: number | null; depth: number | null; count: number | null; domino: DominoSize | null; material: string | null;
+  /** Rows (fu 902, doubled loose tenons spec §4): 1, 2, or absent / `null` for Auto (two sound rows on a thick joint, else one). */
+  rows?: RowsField;
+}
 
 /** The plan: every mortised WORLD part with its full new world board; the joints loose-tenoned; each skipped joint with its reason
  *  (display names), and parallel to it each skipped joint's two world ids. */
@@ -54,6 +59,8 @@ export interface LoosePlan {
   /** The marked Domino hardware types to add in the SAME `edit()` (Dominos spec §6, inv 55): one per size the plan uses that no type
    *  is marked with yet, in first-use order; `[]` for a shop-made plan. */
   newTypes: HardwareType[];
+  /** The live joints planned with TWO rows (fu 902, spec §5.7); 0 when none. */
+  doubled: number;
 }
 
 /** A new Domino type's pack (C6: the biscuit precedent, `biscuits.ts`' `PACK`). */
@@ -75,6 +82,16 @@ const METRIC_RULES: Rules = {
   thicknesses: [5, 6, 8, 10].map(mm),
 };
 const rulesOf = (doc: SloydDocument): Rules => (doc.units.display === 'metric-mm' ? METRIC_RULES : IMPERIAL_RULES);
+
+/** Auto thickness for TWO rows (fu 902, spec §4, C3): the largest of the list that is SOUND (`T ≤ 2w/7`: the equal wall and web
+ *  each at least half the tenon); else the smallest. */
+function twoRowThickness(across: number, r: Rules): number {
+  return [...r.thicknesses].reverse().find((t) => t <= (2 * across) / 7 + EPS) ?? r.thicknesses[0]!;
+}
+
+/** One joint's steps 2–5 (fu 902): the thickness, each row's centre across per side (`[row][side]`, one row or two), the half-depths,
+ *  the shared stops, the usable run, the count per row and the width. */
+interface Layout { T: number; centres: [number, number][]; hs: [number, number]; stops: [number, number]; usable: number; N: number; W: number }
 
 /** Auto thickness (spec §7.2, C1, builder check Q4): the largest of the list not more than a third of the across; else the
  *  smallest whose walls still fit; else the smallest (the joint then skips as too thin). */
@@ -124,7 +141,7 @@ const worldCentre = (b: Board, m: Mortise): V3 => {
 /** One planned mortise: its joint (index into `taken`), its side (0 = A, 1 = B), its pair index `k`, the face side, its centre
  *  on the face, its UNSHORTENED half-depth `h0` and its current `h` (the corner rule's), and its id (minted once); `domino` its
  *  bought size (fu 899), absent for shop-made; `material` its picked tenon material (fu 900), absent for `Same as the part`. */
-interface Entry { joint: number; w: 0 | 1; k: number; s: FaceSide; x: number; y: number; h0: number; h: number; id: string; long: number; short: number; domino?: DominoSize; material?: string }
+interface Entry { joint: number; w: 0 | 1; k: number; row: 0 | 1; s: FaceSide; x: number; y: number; h0: number; h: number; id: string; long: number; short: number; domino?: DominoSize; material?: string }
 
 /** An entry's world mortise at its current half-depth; a Domino entry's carries its mark and a picked entry its material (in
  *  `Mortise`'s declared order, the material last); a shop-made, unpicked one has NEITHER key (never `undefined`). */
@@ -191,7 +208,7 @@ function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument
  */
 export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: LooseFields,
   opts?: { only?: (j: ButtJoint) => boolean; thicknessFor?: (j: ButtJoint) => number | null; dominoFor?: (j: ButtJoint) => DominoSize | null | undefined;
-    materialFor?: (j: ButtJoint) => string | null | undefined }): LoosePlan | string {
+    materialFor?: (j: ButtJoint) => string | null | undefined; rowsFor?: (j: ButtJoint) => 1 | 2 | null }): LoosePlan | string {
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= LOOSE_COUNT_MAX)) return LOOSE_COUNT;
   const flat = flatDocument(doc);
   const found = buttJoints(flat, ids);
@@ -228,52 +245,84 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     // The joint's tenon material (fu 900): `materialFor`'s answer unless it is `undefined`, then the field's; null writes none.
     const askedM = opts?.materialFor?.(j);
     const material = askedM === undefined ? f.material : askedM;
-    // 2. Thickness, centred exactly across (BB C4). A Domino's is the table's, exact.
+    // Steps 2–5 for one or two rows (fu 902, doubled loose tenons spec §3–§4): the layout, or why not.
     const across = A.q[1] - A.q[0];
-    const T = dims ? dims.thickness : f.thickness ?? opts?.thicknessFor?.(j) ?? autoThickness(across, r);
-    if (across - T < 2 * r.wall - EPS) {
-      skipJoint(j, size ? dominoAcrossTooThin(size, T + 2 * r.wall, doc.units) : looseTooThin(T, T + 2 * r.wall, doc.units));
-      continue;
-    }
-    // 3. Half-depths, per side. A Domino's is `l/2` on both, exact, and its own check (C11): either part's extent along its
-    // mortise axis must hold `l/2 + c` and a wall.
-    let hs: [number, number];
-    if (size && dims) {
-      const h = dims.length / 2;
-      const thin = j.sides.find((s) => s.b[s.face] < h + c + r.wall - EPS);
-      if (thin) { skipJoint(j, dominoTooThin(thin.b.name, size, h + c + r.wall, doc.units)); continue; }
-      hs = [h, h];
-    } else {
-      hs = j.sides.map((s) => f.depth ?? floorGrid(Math.min(r.hMax, s.b[s.face] - r.wall - c))) as [number, number];
-      const shallow = hs.findIndex((h) => h < r.hMin - EPS);
-      if (shallow >= 0) {
-        // Typed Depth: the number is the cause; Auto: the part's own extent is (fu 906 B).
-        skipJoint(j, f.depth !== null ? looseTypedTooShallow(f.depth, r.hMin, doc.units) : looseTooShallow(j.sides[shallow]!.b.name, r.hMin + r.wall + c, doc.units));
-        continue;
+    const layout = (rows: 1 | 2): Layout | { why: string } => {
+      // 2. Thickness. One row: centred exactly across (BB C4). Two rows (§3): symmetric, `c` from each across edge of the shared
+      // span, on the grid, nearest equal wall and web. A Domino's thickness is the table's, exact, and wins.
+      const T = dims ? dims.thickness : f.thickness ?? opts?.thicknessFor?.(j) ?? (rows === 1 ? autoThickness(across, r) : twoRowThickness(across, r));
+      let centres: [number, number][];
+      if (rows === 1) {
+        if (across - T < 2 * r.wall - EPS) {
+          return { why: size ? dominoAcrossTooThin(size, T + 2 * r.wall, doc.units) : looseTooThin(T, T + 2 * r.wall, doc.units) };
+        }
+        centres = [[(A.q[0] + A.q[1]) / 2, (B.q[0] + B.q[1]) / 2]];
+      } else {
+        const { web } = rowConsts(doc.units);
+        const c2 = rowDistance(T / 2 + r.wall, webBound(across, T, web), across, r.per, across / 3 - T / 6);
+        if (c2 === null) {
+          const need = ceilGrid(twoRowNeed(T, r.wall, web, r.per));
+          return { why: size ? dominoTooThinRows(size, need, doc.units) : looseTooThinRows(T, need, doc.units) };
+        }
+        // Rows labelled by WORLD place (`buttLayout`'s rule): row 0 sits `c` from side A's q0 edge; a side whose v runs against
+        // A's finds that place `c` from its own q1 edge.
+        const at = (s: FaceSide, row: 0 | 1) => ((row === 0) === (dot(s.v, A.v) >= 0) ? s.q[0] + c2 : s.q[1] - c2);
+        centres = ([0, 1] as const).map((row) => [at(A, row), at(B, row)] as [number, number]);
       }
+      // 3. Half-depths, per side. A Domino's is `l/2` on both, exact, and its own check (C11): either part's extent along its
+      // mortise axis must hold `l/2 + c` and a wall.
+      let hs: [number, number];
+      if (size && dims) {
+        const h = dims.length / 2;
+        const thin = j.sides.find((s) => s.b[s.face] < h + c + r.wall - EPS);
+        if (thin) return { why: dominoTooThin(thin.b.name, size, h + c + r.wall, doc.units) };
+        hs = [h, h];
+      } else {
+        hs = j.sides.map((s) => f.depth ?? floorGrid(Math.min(r.hMax, s.b[s.face] - r.wall - c))) as [number, number];
+        const shallow = hs.findIndex((h) => h < r.hMin - EPS);
+        if (shallow >= 0) {
+          // Typed Depth: the number is the cause; Auto: the part's own extent is (fu 906 B).
+          return { why: f.depth !== null ? looseTypedTooShallow(f.depth, r.hMin, doc.units) : looseTooShallow(j.sides[shallow]!.b.name, r.hMin + r.wall + c, doc.units) };
+        }
+      }
+      // 4. Stops, per row; with two, the LARGER at each end, so both rows share one run (§3).
+      const depthOf = (s: Side) => hs[j.sides.indexOf(s as FaceSide)]! + c;
+      const corner: FoundCorner = { sides: j.sides, first: 0 };
+      const strips = (s: Side) => bandRegions(s.b, doc.bandTypes).flatMap((x) => (x.region ? [x.region] : []));
+      const stops: [number, number] = [0, 0];
+      for (const row of centres) {
+        const y0 = (s: Side) => { const k = j.sides.indexOf(s as FaceSide); if (k < 0) throw new Error('looseTenonPlan: a side that is not the joint\'s'); return row[k]! - T / 2; };
+        const pts = (s: Side, _sigma: 1 | -1) => boxEnd(y0(s), T, depthOf(s));
+        const cuts = cutStops(corner, (s) => runBox(s, y0(s), T, depthOf(s)), pts, strips);
+        if ('blocked' in cuts) return { why: looseInTheWay(cuts.blocked) };
+        for (const w of [0, 1] as const) stops[w] = Math.max(stops[w], ceilGrid(autoStopNeed(corner, w, cuts.cutStop, pts) + r.margin));
+      }
+      const run = A.r[1] - A.r[0];
+      const usable = run - stops[0] - stops[1];
+      // 5. Count and width (per row).
+      const N = f.count ?? Math.min(LOOSE_COUNT_MAX, Math.max(1, Math.round(run / (j.kind.startsWith('end') ? r.spacing.end : r.spacing.edge))));
+      const W = dims ? dims.width : f.width ?? floorGrid(Math.min(r.wMax, (usable - (N - 1) * r.gap) / N));
+      if (W < 2 * T - EPS || N * W + (N - 1) * r.gap > usable + EPS) {
+        // A typed Count names the count (as `buttTooShortFor`); otherwise the run against one tenon's need: the stops plus the
+        // least width (twice the thickness, or a typed Width; a Domino's own width) (fu 906 C).
+        // A Domino is named (fu 919's rule): its need is the stops plus its own width.
+        if (size && dims) return { why: f.count !== null ? dominoTooShortFor(N, size) : dominoTooShort(size, run, stops[0] + stops[1] + dims.width, doc.units) };
+        return { why: f.count !== null ? looseTooShortFor(N) : looseTooShort(run, stops[0] + stops[1] + Math.max(2 * T, f.width ?? 0), doc.units) };
+      }
+      return { T, centres, hs, stops, usable, N, W };
+    };
+    // The rows: `rowsFor`'s or the field's, typed (never a fallback, C7); Auto (§4) tries two on a THICK joint whose two-row
+    // thickness is SOUND, and on any failure plans the single row today's planner would (C10).
+    const typed = opts?.rowsFor?.(j) ?? f.rows ?? null;
+    let lay: Layout | { why: string };
+    if (typed !== null) lay = layout(typed);
+    else {
+      const T2 = dims ? dims.thickness : f.thickness ?? opts?.thicknessFor?.(j) ?? twoRowThickness(across, r);
+      const two = across >= rowConsts(doc.units).thick - EPS && T2 <= (2 * across) / 7 + EPS ? layout(2) : null;
+      lay = two !== null && !('why' in two) ? two : layout(1);
     }
-    // 4. Stops.
-    const y0 = (s: Side) => { const k = j.sides.indexOf(s as FaceSide); if (k < 0) throw new Error('looseTenonPlan: a side that is not the joint\'s'); return [(A.q[0] + A.q[1]) / 2, (B.q[0] + B.q[1]) / 2][k]! - T / 2; };
-    const depthOf = (s: Side) => hs[j.sides.indexOf(s as FaceSide)]! + c;
-    const pts = (s: Side, _sigma: 1 | -1) => boxEnd(y0(s), T, depthOf(s));
-    const corner: FoundCorner = { sides: j.sides, first: 0 };
-    const strips = (s: Side) => bandRegions(s.b, doc.bandTypes).flatMap((x) => (x.region ? [x.region] : []));
-    const cuts = cutStops(corner, (s) => runBox(s, y0(s), T, depthOf(s)), pts, strips);
-    if ('blocked' in cuts) { skipJoint(j, looseInTheWay(cuts.blocked)); continue; }
-    const stops = ([0, 1] as const).map((w) => ceilGrid(autoStopNeed(corner, w, cuts.cutStop, pts) + r.margin)) as [number, number];
-    const run = A.r[1] - A.r[0];
-    const usable = run - stops[0] - stops[1];
-    // 5. Count and width.
-    const N = f.count ?? Math.min(LOOSE_COUNT_MAX, Math.max(1, Math.round(run / (j.kind.startsWith('end') ? r.spacing.end : r.spacing.edge))));
-    const W = dims ? dims.width : f.width ?? floorGrid(Math.min(r.wMax, (usable - (N - 1) * r.gap) / N));
-    if (W < 2 * T - EPS || N * W + (N - 1) * r.gap > usable + EPS) {
-      // A typed Count names the count (as `buttTooShortFor`); otherwise the run against one tenon's need: the stops plus the
-      // least width (twice the thickness, or a typed Width; a Domino's own width) (fu 906 C).
-      // A Domino is named (fu 919's rule): its need is the stops plus its own width.
-      if (size && dims) skipJoint(j, f.count !== null ? dominoTooShortFor(N, size) : dominoTooShort(size, run, stops[0] + stops[1] + dims.width, doc.units));
-      else skipJoint(j, f.count !== null ? looseTooShortFor(N) : looseTooShort(run, stops[0] + stops[1] + Math.max(2 * T, f.width ?? 0), doc.units));
-      continue;
-    }
+    if ('why' in lay) { skipJoint(j, lay.why); continue; }
+    const { T, centres, hs, stops, usable, N, W } = lay;
     // 6. Starts from the usable run's start, rounded in A's STORED frame (a mirrored A along the run reads it from the other end).
     const joint = taken.push(j) - 1;
     const flip = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.along;
@@ -282,10 +331,12 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     rounded.forEach((t, k) => {
       const x0 = flip ? A.r[1] - stops[1] - t - W : A.r[0] + stops[0] + t;
       const from = x0 - A.r[0];
-      j.sides.forEach((s, w) => {
-        const sx0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - W;
-        const e: Entry = { joint, w: w as 0 | 1, k, s, x: sx0 + W / 2, y: (s.q[0] + s.q[1]) / 2, h0: hs[w]!, h: hs[w]!, id: nextId(), long: W, short: T };
-        entries.push({ ...e, ...(size ? { domino: size } : {}), ...(material !== null ? { material } : {}) });
+      centres.forEach((row, ri) => {
+        j.sides.forEach((s, w) => {
+          const sx0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - W;
+          const e: Entry = { joint, w: w as 0 | 1, k, row: ri as 0 | 1, s, x: sx0 + W / 2, y: row[w]!, h0: hs[w]!, h: hs[w]!, id: nextId(), long: W, short: T };
+          entries.push({ ...e, ...(size ? { domino: size } : {}), ...(material !== null ? { material } : {}) });
+        });
       });
     });
   }
@@ -379,7 +430,7 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     if (!fault) break;
     skipTaken(fault.joint, fault.reason);
   }
-  if (live.size === 0) return { parts: new Map(), joints: 0, skipped, skippedIds, newTypes: [] };
+  if (live.size === 0) return { parts: new Map(), joints: 0, skipped, skippedIds, newTypes: [], doubled: 0 };
 
   // Step 9: the document rules (`buttBiscuitPlan`'s, in loose-tenon words).
   const kept = onPart();
@@ -422,7 +473,7 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     const used = new Set<number>();
     const mine = entries.filter((e) => e.joint === joint);
     for (const ea of mine.filter((e) => e.w === 0)) {
-      const eb = mine.find((e) => e.w === 1 && e.k === ea.k)!;
+      const eb = mine.find((e) => e.w === 1 && e.k === ea.k && e.row === ea.row)!;
       const [ca, cb] = [worldCentre(byId.get(j.a)!, mortiseOf(doc, ea, c)), worldCentre(byId.get(j.b)!, mortiseOf(doc, eb, c))];
       const [cl, ch] = ia < ib ? [ca, cb] : [cb, ca];
       const hit = centres.findIndex(([x, y], n) => !used.has(n) && near(x, cl) && near(y, ch));
@@ -438,7 +489,8 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     if (z === undefined || !live.has(e.joint) || doc.hardwareTypes.some((t) => t.domino === z) || newTypes.some((t) => t.domino === z)) continue;
     newTypes.push({ id: nextId(), name: uniqueName(dominoTypeName(z), [...doc.hardwareTypes, ...newTypes]), packSize: DOMINO_PACK, pricePerPack: null, domino: z });
   }
-  return { parts, joints: live.size, skipped, skippedIds, newTypes };
+  const doubled = new Set(entries.filter((e) => e.row === 1 && live.has(e.joint)).map((e) => e.joint)).size;
+  return { parts, joints: live.size, skipped, skippedIds, newTypes, doubled };
 }
 
 /** Write a loose tenon plan (spec §7.3): the parts through `writePlanned` (`writeBackParts`, keepWorld, inv 46) and `newTypes`
