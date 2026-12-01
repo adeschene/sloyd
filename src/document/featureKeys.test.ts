@@ -41,6 +41,11 @@ import { miterKeysOf } from './miterKeys';
 import { linkByRole } from './roleLinks';
 import { flatDocument } from './tree';
 import { planSlotJoints } from './slotJointKeys';
+import { doorFrame, withMortisePatch } from './looseTenonFixtures';
+import { tenonStoolDocument } from './apronTenonsFixture';
+import { mm } from './holes';
+import type { Mortise } from './types';
+import type { Units } from '../units/length';
 import { acrossPlace, rowsKept } from './biscuitRows';
 import { drawView, FRONT, SIDE, TOP } from './drawing';
 
@@ -904,4 +909,79 @@ describe('partFeatures: the box joint key follows the printed-set lookup (fu 869
       const doc = make();
       expect(boxTexts(doc, true)).toEqual(boxTexts(doc, false));
     });
+});
+
+/*
+ * Loose tenon callouts Task 2 (fu 904; spec §4.2–§4.5): a JOINED loose-tenon mortise keys its joint in the slot callouts'
+ * grammar; an unjoined or faulted one keeps its line byte for byte (BEFORE is the door frame's key captured from the code before
+ * this change, with no lookup).
+ */
+describe('loose tenon callouts (fu 904)', () => {
+  const BEFORE = {"stile-l": [{"key": "stile-l:mortise:sl-b", "tags": ["stile-l:mortise:sl-b"], "part": "stile-l", "text": "Mortise 1/4\" × 2\" × 1-1/16\" deep in the width face (max side), centred 4-1/4\" from the length min end and 3/8\" in from the thickness min side", "trueAxis": [1, 0, 0], "trueNormal": null}, {"key": "stile-l:mortise:sl-t", "tags": ["stile-l:mortise:sl-t"], "part": "stile-l", "text": "Mortise 1/4\" × 2\" × 1-1/16\" deep in the width face (max side), centred 25-3/4\" from the length min end and 3/8\" in from the thickness min side", "trueAxis": [1, 0, 0], "trueNormal": null}], "stile-r": [{"key": "stile-r:mortise:sr-b", "tags": ["stile-r:mortise:sr-b"], "part": "stile-r", "text": "Mortise 1/4\" × 2\" × 1-1/16\" deep in the width face (min side), centred 4-1/4\" from the length min end and 3/8\" in from the thickness min side", "trueAxis": [1, 0, 0], "trueNormal": null}, {"key": "stile-r:mortise:sr-t", "tags": ["stile-r:mortise:sr-t"], "part": "stile-r", "text": "Mortise 1/4\" × 2\" × 1-1/16\" deep in the width face (min side), centred 25-3/4\" from the length min end and 3/8\" in from the thickness min side", "trueAxis": [1, 0, 0], "trueNormal": null}], "rail-b": [{"key": "rail-b:mortise:rb-0", "tags": ["rail-b:mortise:rb-0"], "part": "rail-b", "text": "Mortise 1/4\" × 2\" × 1-1/16\" deep in the length min end, centred 1-1/4\" from the width min side and 3/8\" in from the thickness min side", "trueAxis": [1, 0, 0], "trueNormal": null}, {"key": "rail-b:mortise:rb-1", "tags": ["rail-b:mortise:rb-1"], "part": "rail-b", "text": "Mortise 1/4\" × 2\" × 1-1/16\" deep in the length max end, centred 1-1/4\" from the width min side and 3/8\" in from the thickness min side", "trueAxis": [1, 0, 0], "trueNormal": null}], "rail-t": [{"key": "rail-t:mortise:rt-0", "tags": ["rail-t:mortise:rt-0"], "part": "rail-t", "text": "Mortise 1/4\" × 2\" × 1-1/16\" deep in the length min end, centred 1-1/4\" from the width min side and 3/8\" in from the thickness min side", "trueAxis": [1, 0, 0], "trueNormal": null}, {"key": "rail-t:mortise:rt-1", "tags": ["rail-t:mortise:rt-1"], "part": "rail-t", "text": "Mortise 1/4\" × 2\" × 1-1/16\" deep in the length max end, centred 1-1/4\" from the width min side and 3/8\" in from the thickness min side", "trueAxis": [1, 0, 0], "trueNormal": null}]} as unknown as Record<string, PartFeature[]>;
+  const f = (n: number, u: Units = IMPERIAL) => formatLength(n, u);
+  const frameDoc = (flat = doorFrame()) => ({ ...createDocument('Door frame'), units: flat.units, boards: flat.boards as Board[] }) as SloydDocument;
+  const withLook = (doc: SloydDocument, b: Board, look = planSlotJoints(doc, null)) =>
+    partFeatures(b, doc.units, doc.bandTypes, undefined, (id, fam) => look(b.id, id, fam));
+  const ONE = 'Loose tenon, 1 mortise 2" × 1/4", 1-1/16" deep';
+
+  it('without a lookup every door frame part keys exactly as before', () => {
+    for (const b of doorFrame().boards as Board[]) expect(partFeatures(b, IMPERIAL, [])).toEqual(BEFORE[b.id]);
+  });
+
+  it('with the lookup, each mortise keys `Loose tenon, 1 mortise 2" × 1/4", 1-1/16" deep`, its tag and true axis kept', () => {
+    const doc = frameDoc();
+    expect(`Loose tenon, 1 mortise ${f(2)} × ${f(0.25)}, ${f(1 + 1 / 16)} deep`).toBe(ONE);
+    for (const b of doc.boards as Board[]) expect(withLook(doc, b)).toEqual(BEFORE[b.id]!.map((x) => ({ ...x, text: ONE })));
+  });
+
+  it('two mortises on one face in one joint: ONE feature `2 mortises`, both tags, at the first one\'s place', () => {
+    const flat = doorFrame();
+    const sl = (flat.boards[0] as Board).mortises!.find((m) => m.id === 'sl-b')!;
+    const rb = (flat.boards[2] as Board).mortises!.find((m) => m.id === 'rb-0')!;
+    const two = (b: Board, m: Mortise, id: string): Board => ({ ...b, mortises: [...b.mortises!.map((x) => (x.id === m.id ? { ...x, long: 0.75, station: m.station + 0.5 } : x)), { ...m, id, long: 0.75, station: m.station - 0.5 }] });
+    const boards = (flat.boards as Board[]).map((b, i) => (i === 0 ? two(b, sl, 'sl-b2') : i === 2 ? two(b, rb, 'rb-02') : b));
+    const doc = frameDoc({ ...flat, boards });
+    expect(withLook(doc, boards[0]!).map((x) => [x.text, x.tags])).toEqual([
+      [`Loose tenon, 2 mortises ${f(0.75)} × ${f(0.25)}, ${f(1 + 1 / 16)} deep`, ['stile-l:mortise:sl-b', 'stile-l:mortise:sl-b2']],
+      [ONE, ['stile-l:mortise:sl-t']],
+    ]);
+  });
+
+  it('a faulted mortise never takes joint words, even from a stale lookup that still joins it', () => {
+    const doc = frameDoc();
+    const stale = planSlotJoints(doc, null);
+    const R = doc.boards[2] as Board;
+    const bad: Board = { ...R, mortises: R.mortises!.map((m) => (m.id === 'rb-0' ? { ...m, inset: 0.05 } : m)) };
+    expect(mortiseFaults(bad, bad.mortises![0]!, []).length).toBeGreaterThan(0);
+    expect(mortiseFaults(bad, bad.mortises![1]!, [])).toEqual([]);
+    expect(stale('rail-b', 'rb-0', 'mortise')?.kind).toBe('loose-tenon');
+    const got = withLook(doc, bad, stale);
+    expect(got[0]!.text.endsWith(FAULT_SUFFIX)).toBe(true);
+    expect(got[0]).toEqual(partFeatures(bad, IMPERIAL, [])[0]);
+    expect(got[1]!.text).toBe(ONE);
+  });
+
+  it('a mixed part (one pair broken): the unjoined line is byte for byte, the joined one takes joint words, order kept', () => {
+    const flat = doorFrame();
+    const rb0 = (flat.boards[2] as Board).mortises!.find((m) => m.id === 'rb-0')!;
+    const doc = frameDoc(withMortisePatch(flat, 2, 'rb-0', { station: rb0.station + 0.1 }));
+    const R = doc.boards[2] as Board;
+    const got = withLook(doc, R);
+    expect(got[0]).toEqual(partFeatures(R, IMPERIAL, [])[0]);
+    expect(got[0]!.text.startsWith('Mortise ')).toBe(true);
+    expect(got[1]!.text).toBe(ONE);
+  });
+
+  it('metric: the joint line in millimetres', () => {
+    const doc = frameDoc(doorFrame({ display: 'metric-mm', precision: 16 }));
+    const u = doc.units;
+    const want = `Loose tenon, 1 mortise ${f(mm(50), u)} × ${f(mm(6), u)}, ${f(mm(27), u)} deep`;
+    expect(want).not.toContain('"');
+    for (const b of doc.boards as Board[]) for (const x of withLook(doc, b)) expect(x.text).toBe(want);
+  });
+
+  it('the tenoned stool (cut tenons, no loose pair): with and without the lookup alike', () => {
+    const doc = tenonStoolDocument();
+    for (const b of worldParts(doc)) expect(withLook(doc, b)).toEqual(partFeatures(b, doc.units, doc.bandTypes));
+  });
 });

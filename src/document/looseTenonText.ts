@@ -1,4 +1,5 @@
 import type { LooseTenon } from './looseTenons';
+import type { Mortise } from './types';
 import { ceilToTick, floorToTick, formatLength, type Units } from '../units/length';
 
 /**
@@ -142,3 +143,16 @@ export const LOOSE_MORTISE_LOCKED = 'This mortise is half of a loose tenon. To c
  *  to 1/4", grain along the tenon`. */
 export const looseTenonPlaneNote = (name: string, stock: string, thickness: string) =>
   `${name}: resaw or plane ${stock} stock to ${thickness}, grain along the tenon`;
+
+/**
+ * The Plans key's line for ONE part's side of a loose-tenon joint (fu 904, loose tenon callouts spec §4.3; draft, to the copy
+ * review): `Loose tenon, <n> mortise(s) <W> × <T>, <depth> deep`, the grammar of `Splined miter, 3 slots …`. `W` and `T` are the
+ * larger and smaller section sizes and `depth` THIS part's mortise depth, all from the first member (a joint's members share one
+ * line, `partFeatures` splits any that differ).
+ */
+export function looseTenonKeyText(mortises: readonly Mortise[], units: Units): string {
+  const f = (n: number) => formatLength(n, units);
+  const m = mortises[0]!;
+  const n = mortises.length;
+  return `Loose tenon, ${n} ${n === 1 ? 'mortise' : 'mortises'} ${f(Math.max(m.long, m.short))} × ${f(Math.min(m.long, m.short))}, ${f(m.depth ?? 0)} deep`;
+}

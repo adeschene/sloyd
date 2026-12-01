@@ -1,4 +1,5 @@
-import type { AngleCut, BandType, BiscuitSlot, Board, CurveCut, CutFrom, Dimension, HoleRow, MiterKey, MiterSlot, ProfileCut } from './types';
+import type { AngleCut, BandType, BiscuitSlot, Board, CurveCut, CutFrom, Dimension, HoleRow, MiterKey, MiterSlot, Mortise, ProfileCut } from './types';
+import { looseTenonKeyText } from './looseTenonText';
 import type { Vec3 } from './frames';
 import { formatLength, type Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
@@ -250,15 +251,17 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
    * Its words are the joint's (`splinedMiterKeyText`, `biscuitJointKeyText`, `keyedMiterKeyText`), from its MEMBERS, never from
    * the lookup's slot list; a biscuit joint prints rows only when `printedRows` allows (§4.3). A faulted slot never takes joint
    * words (§4.4), whatever the lookup says. Without `slotJointOf`, today's keys exactly.
+   * Mortises take the same path (loose tenon callouts spec §4.2, fu 904): a mortise the lookup joins (family `mortise`, kind
+   * `loose-tenon`) keys its joint; its group key is its JOINT line (`same`), since its own line names its position.
    */
-  type Member = { miter?: MiterSlot; face?: BiscuitSlot; kerf?: MiterKey };
+  type Member = { miter?: MiterSlot; face?: BiscuitSlot; kerf?: MiterKey; mortise?: Mortise };
   type Entry = { feature: PartFeature; joint?: SlotJoint; members: Member[] };
   const walk = (entries: Entry[], groups: Map<string, Entry>, family: SlotFamily, id: string, kind: FeatureKind, text: string,
-    faulted: boolean, trueNormal: Vec3 | null, member: Member) => {
+    faulted: boolean, trueNormal: Vec3 | null, member: Member, trueAxis: Vec3 | null = null, same = text) => {
     const joint = faulted ? undefined : slotJointOf?.(id, family);
-    const feature = jointFeature(b, kind, id, text, faulted, null, trueNormal);
+    const feature = jointFeature(b, kind, id, text, faulted, trueAxis, trueNormal);
     if (!joint) { entries.push({ feature, members: [] }); return; }
-    const at = `${joint.kind}|${[...joint.slots].sort().join(',')}|${text}`;
+    const at = `${joint.kind}|${[...joint.slots].sort().join(',')}|${same}`;
     const hit = groups.get(at);
     if (hit) { hit.feature.tags.push(feature.key); hit.members.push(member); return; }
     const entry: Entry = { feature, joint, members: [member] };
@@ -274,6 +277,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
         printedRows(m.map(({ miter: s }) => acrossPlace(s!.inset, s!.insetFrom, s!.short, slotFace(b, s!.end)!.V))));
       case 'face-biscuit': return biscuitJointKeyText('face', m[0]!.face!.biscuit, m.length,
         printedRows(m.map(({ face: s }) => acrossPlace(s!.inset, s!.acrossFrom, s!.short, b[acrossDim(s!)]))));
+      case 'loose-tenon': return looseTenonKeyText(m.map((x) => x.mortise!), units);
     }
   };
   const settle = (entries: Entry[]) => entries.map((e) => (e.joint ? { ...e.feature, text: jointText(e) } : e.feature));
@@ -323,7 +327,14 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
     push('curve', e.ids, curveText(cs[0]!, b, units, e.ids.length === 4), cs.some((c) => curveFaulted(b, c)), axisOf(b, cs[0]!.through), null);
   }
   // Mortises (apron tenons spec §5.3): a hole-like feature, true looking down its face when square; judged with the band types.
-  for (const m of b.mortises ?? []) push('mortise', [m.id], mortiseText(m, units, b), mortiseFaults(b, m, bandTypes).length > 0, m.tiltAlong || m.tiltAcross || m.twist ? null : axisOf(b, m.face), null);
+  // A loose tenon's mortise keys its joint (fu 904), through `walk` as slots do, at the mortise's own place in the key.
+  const mortiseEntries: Entry[] = [];
+  const mortiseGroups = new Map<string, Entry>();
+  for (const m of b.mortises ?? []) {
+    walk(mortiseEntries, mortiseGroups, 'mortise', m.id, 'mortise', mortiseText(m, units, b), mortiseFaults(b, m, bandTypes).length > 0, null,
+      { mortise: m }, m.tiltAlong || m.tiltAcross || m.twist ? null : axisOf(b, m.face), looseTenonKeyText([m], units));
+  }
+  out.push(...settle(mortiseEntries));
   out.push(...joints, ...slots, ...keys, ...bands);
   return out;
 }
