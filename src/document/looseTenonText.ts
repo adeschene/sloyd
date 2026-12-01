@@ -156,3 +156,26 @@ export function looseTenonKeyText(mortises: readonly Mortise[], units: Units): s
   const n = mortises.length;
   return `Loose tenon, ${n} ${n === 1 ? 'mortise' : 'mortises'} ${f(Math.min(m.long, m.short))} × ${f(Math.max(m.long, m.short))}, ${f(m.depth ?? 0)} deep`;
 }
+
+/*
+ * ---- Loose tenon the joints again, and Remove loose tenons (fu 901, loose tenon again spec §4–§6). Copy draft (to a copy review). ----
+ */
+
+export const LOOSE_AGAIN_BUTTON = 'Loose tenon the joints again';
+export const LOOSE_REMOVE_BUTTON = 'Remove loose tenons';
+export const LOOSE_AGAIN_NOTHING = 'Nothing to loose-tenon again: none of these joints has loose-tenon mortises.';
+export const LOOSE_REMOVE_NOTHING = 'Nothing to remove: none of these parts has loose-tenon mortises.';
+/** Appended to a kept joint's skip reason (spec §4 step 3, C3). */
+export const LOOSE_AGAIN_KEPT = ' — its old loose tenons are kept';
+/** One old mortise in two joints (spec §4 step 2a, C8). */
+export const looseAgainShared = (holder: string, a: string, b: string) =>
+  `${holder}'s mortise is in two joints (with ${a} and with ${b}) — loose-tenon them again one at a time.`;
+/** A written part sharing its mortises with an unselected part (spec §4 step 2, C9), both actions. */
+export const looseAgainLinked = (part: string, other: string) =>
+  `${part} shares its mortises with ${other}, which is not selected — select both to change them.`;
+export function looseAgainNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[]): string {
+  const head = joints === 0 ? 'Nothing loose-tenoned again.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'} again.`;
+  return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
+}
+export const looseRemovedNote = (mortises: number, joints: number) =>
+  `Removed ${mortises} loose-tenon ${mortises === 1 ? 'mortise' : 'mortises'} from ${joints} ${joints === 1 ? 'joint' : 'joints'}.`;
