@@ -362,6 +362,9 @@ export interface MiterSlot {
 /** A biscuit's size number (biscuits spec §1, schema 42): #0, #10, #20. */
 export type BiscuitSize = '0' | '10' | '20' | 'H9' | 'FF';
 
+/** A Domino's size, `<thickness mm>x<length mm>` (Dominos spec §3, schema 45): the DF 500 range, table in `dominos.ts`. */
+export type DominoSize = '4x20' | '5x30' | '6x40' | '8x40' | '8x50' | '10x50';
+
 /** A biscuit slot on one of a part's six stock faces (butt biscuits spec §3, schema 43): placed as a mortise is, its numbers as a
  *  stopped miter biscuit slot's. Hole-like (never in the bodies); its floor is the blade's minor circular arc. */
 export interface BiscuitSlot {
@@ -420,6 +423,8 @@ export interface Mortise {
   tiltAlong?: number;
   tiltAcross?: number;
   twist?: number;
+  /** Present only on a mortise the Domino planner made (schema 45), on BOTH halves of the pair: the size of the Domino it takes. A Domino mortise is blind and step-free. */
+  domino?: DominoSize;
 }
 
 /**
@@ -622,6 +627,8 @@ export interface HardwareType {
   pricePerPack: number | null;
   /** Present only on a project's BISCUIT type (schema 42): this type counts the biscuits of that size from the biscuit joints. */
   biscuit?: BiscuitSize;
+  /** Present only on a project's DOMINO type (schema 45): this type counts the Dominos of that size from the Domino joints. One marked type per size. */
+  domino?: DominoSize;
 }
 
 /** `count` of hardware type `type` carried by a part, an assembly or the project. With `row`, a LINK: `count` per hole of that

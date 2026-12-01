@@ -1,7 +1,7 @@
 import { validateCustomMaterials, pruneMaterials, BUILT_IN_MATERIAL_IDS } from './materials';
 import { DEFAULT_MATERIAL, DEFAULT_KERF, isSheetGood } from './types';
 import type {
-  Board, BiscuitSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, BiscuitSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
+  Board, BiscuitSize, DominoSize, Instance, Definition, Cut, AngleCut, RoundTenon, RectTenon, Mortise, MiterSlot, MiterKey, BiscuitSlot, Dovetail, AngleKind, HoleRow, CurveCut, CurveSegment, CutFrom, Dimension, Rotation, Posture, Grain, SloydDocument, FlatDocument, Guide, GuidePoint, SavedView, SavedViewCamera, DimAnchor, DimFrac, PlacedDimension,
   Shape, StoredBoard, ProfileCut, ProfileEnd, ProfileKind, ProfileSide, BandType, Band, CornerRule, HardwareType, HardwareUse, Lean,
 } from './types';
 import type { SharedField } from './links';
@@ -19,6 +19,7 @@ import { withTenons } from './roundTenons';
 import { withRectTenons } from './rectTenons';
 import { withMiterSlots } from './miterSlots';
 import { BISCUIT_SIZES } from './biscuitModel';
+import { DOMINO_SIZES } from './dominos';
 import { withMiterKeys } from './miterKeys';
 import { withBiscuitSlots } from './biscuitSlots';
 import { DOVETAIL_COUNT_MAX, withDovetails } from './dovetailModel';
@@ -346,8 +347,15 @@ export type { Section, SectionAxis } from './section';
  * `version`). Harm a v43 build would do: its size gate (`BISCUIT_SIZES`) does not know them, so it would DROP every slot naming one
  * on load (and a marker's size), the next autosave erases them for good, and the joint they cut silently reads unsupported again.
  * So a v44 file must be refused by a v43 build.
+ *
+ * v45 (Dominos spec §3, §4, fu 899): a mortise's `domino` (one of the six `DOMINO_SIZES`) and a hardware type's `domino` marker;
+ * document-level, no step (absent means none, so a project with neither is unchanged but for `version`). A Domino mortise is blind
+ * and step-free: one naming a size that is through or stepped is DROPPED, as is one naming any other string. Harm a v44 build
+ * would do: it reads each mortise and type from known keys only, so it drops both keys on load with no warning; the next autosave
+ * erases them for good, every Domino joint turns back into cut stock, and the marked type into an unmarked one. So a v45 file
+ * must be refused by a v44 build.
  */
-export const CURRENT_VERSION = 44;
+export const CURRENT_VERSION = 45;
 
 export class DocumentError extends Error {
   /**
@@ -810,6 +818,8 @@ function validateMortises(raw: unknown): Mortise[] | undefined {
     // Step (schema 38): all three or none.
     const stepKeys = [m.haunchSide, m.haunchLong, m.haunchDepth].filter((v) => v !== undefined).length;
     if (stepKeys !== 0 && (stepKeys !== 3 || !side(m.haunchSide) || !positive(m.haunchLong) || !positive(m.haunchDepth))) continue;
+    // Schema 45: `domino` is one of `DOMINO_SIZES`, on a BLIND, step-free mortise; anything else drops the mortise (never a guessed size).
+    if (m.domino !== undefined && (!(typeof m.domino === 'string' && DOMINO_SIZES.includes(m.domino as DominoSize)) || m.through !== undefined || stepKeys !== 0)) continue;
     if ((m.tiltAlong !== undefined && !slope(m.tiltAlong)) || (m.tiltAcross !== undefined && !slope(m.tiltAcross)) || (m.twist !== undefined && !slope(m.twist))) continue;
     out.push({
       id: takeId(m.id, seen), face, from: m.from, along, alongFrom: m.alongFrom, station: m.station, acrossFrom: m.acrossFrom,
@@ -819,6 +829,7 @@ function validateMortises(raw: unknown): Mortise[] | undefined {
       ...(m.tiltAlong !== undefined ? { tiltAlong: m.tiltAlong as number } : {}),
       ...(m.tiltAcross !== undefined ? { tiltAcross: m.tiltAcross as number } : {}),
       ...(m.twist !== undefined ? { twist: m.twist as number } : {}),
+      ...(m.domino !== undefined ? { domino: m.domino as DominoSize } : {}),
     });
   }
   return out.length ? out : undefined;
@@ -1139,6 +1150,7 @@ function validateBandTypes(raw: unknown, known: ReadonlySet<string>): BandType[]
 function validateHardwareTypes(raw: unknown): HardwareType[] {
   const out: HardwareType[] = [];
   const marked = new Set<string>();
+  const markedDominos = new Set<string>();
   const seen = new Set<string>();
   for (const item of Array.isArray(raw) ? raw : []) {
     if (typeof item !== 'object' || item === null) continue;
@@ -1150,7 +1162,10 @@ function validateHardwareTypes(raw: unknown): HardwareType[] {
     // The biscuit marker is one of `BISCUIT_SIZES` (five since schema 44), once per size (the FIRST type keeps it; a later one is kept without it).
     const marker = typeof t.biscuit === 'string' && BISCUIT_SIZES.includes(t.biscuit as BiscuitSize) && !marked.has(t.biscuit) ? (t.biscuit as BiscuitSize) : undefined;
     if (marker !== undefined) marked.add(marker);
-    out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}) });
+    // The Domino marker (schema 45): one of `DOMINO_SIZES`, once per size, the first type keeps it.
+    const dominoMarker = typeof t.domino === 'string' && DOMINO_SIZES.includes(t.domino as DominoSize) && !markedDominos.has(t.domino) ? (t.domino as DominoSize) : undefined;
+    if (dominoMarker !== undefined) markedDominos.add(dominoMarker);
+    out.push({ id: takeRefId(t.id, seen), name: cleanName(t.name.trim()), packSize: t.packSize, pricePerPack: price, ...(marker !== undefined ? { biscuit: marker } : {}), ...(dominoMarker !== undefined ? { domino: dominoMarker } : {}) });
   }
   return dedupeNames(out);
 }

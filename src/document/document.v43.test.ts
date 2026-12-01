@@ -103,8 +103,8 @@ describe('schema 43: Board.biscuitSlots (butt biscuits spec §3)', () => {
     expect(JSON.stringify(d)).not.toContain('biscuitSlots');
   });
 
-  it('refuses a document at 45', () => {
-    expect(() => at(45)).toThrow(DocumentError);
+  it('refuses a document at 46', () => {
+    expect(() => at(46)).toThrow(DocumentError);
   });
 
   // Review Focus 5: a project saved at 43 with face slots; nothing in a reader writes it. Load → serialise is byte for byte,
