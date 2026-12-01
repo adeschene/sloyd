@@ -12031,7 +12031,7 @@ would meet the <other> joint's inside <part> — pick a shorter size`), `DOMINO_
 remove it and loose-tenon the joint again.`), `LOOSE_FIELD_TENON` (`Tenon`) and `LOOSE_SHOP_MADE` (`Shop-made`). Added by the final review's fix
 wave (2026-12-01): `DOMINO_TYPE_NOTE` (`Counted from the Domino joints`, the Materials dialog's note under a marked type, as `BISCUIT_TYPE_NOTE`)
 and `looseMeetsDomino` (`would meet the <other> joint's Dominos inside <part>`, a SHOP-MADE later joint skipped where the earlier joint's
-Dominos cannot be shortened; DA-R10). **Status:** open (copy review, before or with the merge).
+Dominos cannot be shortened; DA-R10). Also from the browser check (2026-12-01): an imperial cut list prints a Domino mortise's section in fractions (`Mortise 3/16" × 3/4" × 5/8" deep`), an approximation of a metric catalogue item; it could name the Domino or print mm. **Status:** open (copy review, before or with the merge).
 
 **916. DF 700 sizes.** The Domino table is the DF 500 range only (spec C2); the DF 700 widths (8 × 80 ... 14 × 140) are one more row each in
 `dominos.ts` (the loader's gate `DOMINO_SIZES` is derived from the table since the final review's fix wave; the six sizes are the schema-45
