@@ -205,12 +205,18 @@ export const looseTenonPlaneNote = (name: string, stock: string, thickness: stri
  * thickness first as every other mortise line reads (fu 912 A). `T` and `W` are the smaller and larger section sizes and `depth`
  * THIS part's mortise depth, all from the first member (a joint's members share one line, `partFeatures` splits any that differ).
  */
-export function looseTenonKeyText(mortises: readonly Mortise[], units: Units): string {
+export function looseTenonKeyText(mortises: readonly Mortise[], units: Units, rows: 1 | 2 = 1): string {
   const f = (n: number) => formatLength(n, units);
   const m = mortises[0]!;
-  const n = mortises.length;
-  return `Loose tenon, ${n} ${n === 1 ? 'mortise' : 'mortises'} ${f(Math.min(m.long, m.short))} × ${f(Math.max(m.long, m.short))}, ${f(m.depth ?? 0)} deep`;
+  return `Loose tenon, ${mortiseCount(mortises.length, rows)} ${f(Math.min(m.long, m.short))} × ${f(Math.max(m.long, m.short))}, ${f(m.depth ?? 0)} deep`;
 }
+
+/** `N mortise(s)`, or with two rows (fu 902, spec §5.6, biscuits' grammar) `2 rows of <N/2> mortise(s)`. */
+const mortiseCount = (n: number, rows: 1 | 2) => {
+  const per = rows === 2 ? n / 2 : n;
+  const words = `${per} ${per === 1 ? 'mortise' : 'mortises'}`;
+  return rows === 2 ? `2 rows of ${words}` : words;
+};
 
 /*
  * ---- Loose tenon the joints again, and Remove loose tenons (fu 901, loose tenon again spec §4–§6). Copy reviewed (fu 913). ----
@@ -249,9 +255,8 @@ export const DOMINO_TYPE_NOTE = 'Counted from the Domino joints';
  *  of the section and the depth (copy review fu 915 C: the size sets the cutter and the plunge): `Domino 5 × 30, <n> mortise(s)`.
  *  The size from the first member: the joint's kind is decided by `dominoOf` (`slotJointKeys.ts`), which confirmed every member
  *  carries it. */
-export function dominoKeyText(mortises: readonly Mortise[]): string {
-  const n = mortises.length;
-  return `${dominoName(mortises[0]!.domino!)}, ${n} ${n === 1 ? 'mortise' : 'mortises'}`;
+export function dominoKeyText(mortises: readonly Mortise[], rows: 1 | 2 = 1): string {
+  return `${dominoName(mortises[0]!.domino!)}, ${mortiseCount(mortises.length, rows)}`;
 }
 
 /** A paired Domino mortise's row in Properties (read-only; Remove only), `looseMortiseRow`'s shape: `for a Domino 5 × 30 into Left

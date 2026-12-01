@@ -41,7 +41,8 @@ import { miterKeysOf } from './miterKeys';
 import { linkByRole } from './roleLinks';
 import { flatDocument } from './tree';
 import { planSlotJoints } from './slotJointKeys';
-import { doorFrame, dominoDoorFrame, withMortisePatch } from './looseTenonFixtures';
+import { doorFrame, dominoDoorFrame, thickRail, withMortisePatch } from './looseTenonFixtures';
+import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
 import { tenonStoolDocument } from './apronTenonsFixture';
 import { mm } from './holes';
 import type { Mortise } from './types';
@@ -1050,5 +1051,50 @@ describe('Domino callouts (fu 899)', () => {
   it('without a lookup a Domino mortise keys its own line (unjoined), as any mortise', () => {
     const b = dominoDoorFrame().boards[0] as Board;
     for (const x of partFeatures(b, IMPERIAL, [])) expect(x.text.startsWith('Mortise ')).toBe(true);
+  });
+});
+
+/*
+ * Doubled loose tenons (fu 902, spec §5.6): a joint whose part-side mortises stand at exactly two across places, equally many at
+ * each, keys `2 rows of <n per row>` in biscuits' grammar; a single row keys as before.
+ */
+describe('doubled loose tenon callouts (fu 902)', () => {
+  const f = (n: number) => formatLength(n, IMPERIAL);
+  const AUTO2: LooseFields = { thickness: null, width: null, depth: null, count: 2, domino: null, material: null };
+  const doubled = (o: Partial<LooseFields> = {}) => {
+    const doc = { ...createDocument('Doubled'), boards: thickRail({ t: 1.5 }) } as SloydDocument;
+    const p = looseTenonPlan(doc, ['FL', 'AF'], { ...AUTO2, ...o });
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.doubled).toBe(1);
+    return applyLooseTenons(doc, p);
+  };
+  const keyOf = (doc: SloydDocument, id: string) => {
+    const look = planSlotJoints(doc, null);
+    const b = worldParts(doc).find((x) => x.id === id)!;
+    return { b, got: partFeatures(b, doc.units, doc.bandTypes, undefined, (mid, fam) => look(b.id, mid, fam)) };
+  };
+
+  it('shop-made: `Loose tenon, 2 rows of 2 mortises 3/8" × W, d deep`, one feature with four tags', () => {
+    const doc = doubled();
+    for (const id of ['AF', 'FL']) {
+      const { b, got } = keyOf(doc, id);
+      const m = b.mortises![0]!;
+      expect(got.map((x) => x.text)).toEqual([`Loose tenon, 2 rows of 2 mortises ${f(3 / 8)} × ${f(m.long)}, ${f(m.depth!)} deep`]);
+      expect(got[0]!.tags).toHaveLength(4);
+    }
+  });
+
+  it('a Domino 8x40: `Domino 8 × 40, 2 rows of 2 mortises`', () => {
+    const doc = doubled({ domino: '8x40' });
+    expect(keyOf(doc, 'AF').got.map((x) => x.text)).toEqual(['Domino 8 × 40, 2 rows of 2 mortises']);
+  });
+
+  it('one row on the same rail keys as before', () => {
+    const doc = { ...createDocument('Single'), boards: thickRail({ t: 1.5 }) } as SloydDocument;
+    const p = looseTenonPlan(doc, ['FL', 'AF'], { ...AUTO2, rows: 1 });
+    if (typeof p === 'string') throw new Error(p);
+    const { b, got } = keyOf(applyLooseTenons(doc, p), 'AF');
+    const m = b.mortises![0]!;
+    expect(got.map((x) => x.text)).toEqual([`Loose tenon, 2 mortises ${f(1 / 2)} × ${f(m.long)}, ${f(m.depth!)} deep`]);
   });
 });
