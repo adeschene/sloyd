@@ -24,3 +24,60 @@ export const looseTenonPieceName = (n: number) => `Loose tenons, row ${n}`;
 /** Buying's label for one material's loose tenons at one thickness (board-foot and sheet lines): `Oak — 1/4" loose tenons`. */
 export const looseTenonStockLabel = (material: string, thickness: number, units: Units) =>
   `${material} — ${formatLength(thickness, units)} loose tenons`;
+
+/*
+ * ---- Loose tenon the joints (spec §7; Task 5's planner, `looseTenonPlan.ts`) ----
+ * Drafts; the copy review follows the build. A whole-action refusal is a sentence; a skip reason is a clause (`looseSkipped`).
+ */
+
+/** No offered joint among the selected parts (spec §7.1). */
+export const LOOSE_NO_JOINT = 'Select two or more parts that meet square: an end or an edge against a face or an edge.';
+/** A typed Count that is not a whole number in 1..24 (spec §7.2). */
+export const LOOSE_COUNT = 'Count is a whole number from 1 to 24.';
+
+/** The contact's across cannot hold the thickness and a 1/8" (3 mm) wall each side. */
+export const looseTooThin = 'too thin for a loose tenon';
+/** A side's half-depth under 3/8" (9 mm). */
+export const looseTooShallow = 'too shallow for a loose tenon';
+/** The width under twice the thickness, or the count and width do not fit the run between the stops. */
+export const looseTooShort = 'too short for a loose tenon';
+/** A recognised loose pair already at the contact. */
+export const looseAlreadyJoined = 'already loose-tenoned; remove its mortises first';
+/** Two joints' mortises in one part that would meet and that the corner rule cannot clear (spec §7.2 Corners): `other` is the
+ *  EARLIER joint, `A – B`. */
+export const looseWouldMeet = (other: string) => `would meet the ${other} joint's mortise`;
+/** A rectangular cut or an edging no stop clears. */
+export const looseInTheWay = (name: string) => `a cut or edging on ${name} is in the way`;
+
+const FACE_NOUN = { length: 'end', width: 'edge', thickness: 'face' } as const;
+
+/** A planned mortise the decider faults, or one that ADDS a fault to an existing slot, kerf or tenon (spec §7.2, C11): named by
+ *  the first fault, `its mortise in Top's thickness min face would meet another mortise, slot, hole or tenon in Top`. */
+export function looseFaultReason(name: string, face: 'length' | 'width' | 'thickness', from: 'min' | 'max', f: 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets'): string {
+  const at = `its mortise in ${name}'s ${face} ${from} ${FACE_NOUN[face]}`;
+  switch (f) {
+    case 'size': return `${at} would be the wrong size`;
+    case 'tilt': return `${at} would tilt too far`;
+    case 'off-flat': return `${at} would run off the flat or into a cut or edging`;
+    case 'breaks-out': return `${at} would break out of the part`;
+    case 'meets': return `${at} would meet another mortise, slot, hole or tenon in ${name}`;
+  }
+}
+
+/** The document rules (spec §7.1: `buttBiscuitPlan`'s, in loose-tenon words). */
+export const looseOutsideDefinition = (name: string, definition: string) =>
+  `${name}'s partner is outside ${definition}, so ${definition}'s other copies would get a mortise with no tenon — loose tenon the copies together or make this one unique.`;
+export const looseLinkedDisagree = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, but their joints would give them different mortises — unlink them first.`;
+export const looseLinkSplit = (names: readonly string[]) =>
+  `${names.join(', ')} are linked, and not all of them would get the same mortises — select every one's joints or unlink first.`;
+
+/** One skipped joint: `Skipped Top rail – Left stile: too short for a loose tenon.` */
+const looseSkipped = (a: string, b: string, reason: string) => `Skipped ${a} – ${b}: ${reason}.`;
+
+/** The action's note (spec §7.3): `Loose-tenoned N joints.` (`Nothing loose-tenoned.` when every joint was skipped), then one
+ *  `looseSkipped` sentence per skip, in plan order. */
+export function looseTenonedNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[]): string {
+  const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}.`;
+  return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
+}

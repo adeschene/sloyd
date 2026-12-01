@@ -1,0 +1,323 @@
+import { describe, expect, it } from 'vitest';
+import { createBoard, createDocument, migrateDocument } from './document';
+import type { BiscuitSlot, Board, Definition, Mortise, SloydDocument } from './types';
+import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
+import { looseTenonJoints } from './looseTenons';
+import { mortiseFaults, mortisesOf } from './mortises';
+import { biscuitSpec } from './biscuitModel';
+import { biscuitSlotFaults } from './biscuitSlotFaults';
+import { buttAlreadyJoined, buttLeaning } from './biscuitText';
+import { linksToShapes } from './linksToShapes';
+import { flatDocument, worldParts } from './tree';
+import { gluedTop, looseCarcase, plainDoorFrame, plumbTable } from './looseTenonFixtures';
+import {
+  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseInTheWay, looseLinkedDisagree, looseLinkSplit, looseOutsideDefinition, looseTenonedNote,
+  looseTooShallow, looseTooShort, looseTooThin, looseWouldMeet,
+} from './looseTenonText';
+import { mm } from './holes';
+
+/*
+ * Loose tenons Task 5 (spec §7): Loose tenon the joints' planner. Expected numbers are the MEASURED record
+ * (`looseTenons.measure.test.ts`, the report's "Measured" table), never the planner's own output read back here.
+ */
+
+const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null };
+const T = 0.75;
+const g16 = (n: number) => n / 16;
+const docOf = (boards: Board[], over: Partial<SloydDocument> = {}): SloydDocument => ({ ...createDocument('Plan'), boards, ...over });
+const ALL = (doc: SloydDocument) => worldParts(doc).map((b) => b.id);
+type Plan = Exclude<ReturnType<typeof looseTenonPlan>, string>;
+
+function plan(doc: SloydDocument, f: Partial<LooseFields> = {}, ids = ALL(doc)): Plan {
+  const p = looseTenonPlan(doc, ids, { ...AUTO, ...f });
+  if (typeof p === 'string') throw new Error(`refused: ${p}`);
+  return p;
+}
+/** The NEW mortises the plan writes on world part `id`. */
+function fresh(doc: SloydDocument, p: Plan, id: string): readonly Mortise[] {
+  const before = new Set(mortisesOf(worldParts(doc).find((b) => b.id === id)!).map((m) => m.id));
+  return mortisesOf(p.parts.get(id) ?? {}).filter((m) => !before.has(m.id));
+}
+/** Written: every mortise fault-free, and every planned mortise half of a recognised loose pair. */
+function sound(doc: SloydDocument, p: Plan): SloydDocument {
+  const after = applyLooseTenons(doc, p);
+  const flat = flatDocument(after);
+  for (const b of flat.boards) for (const m of mortisesOf(b)) expect(mortiseFaults(b, m, after.bandTypes)).toEqual([]);
+  const paired = new Set(looseTenonJoints(flat).flatMap((j) => j.pairs.flatMap((x) => [`${flat.boards[j.a]!.id}/${x.ma}`, `${flat.boards[j.b]!.id}/${x.mb}`])));
+  const planned = [...p.parts.keys()].flatMap((id) => fresh(doc, p, id).map((m) => `${id}/${m.id}`));
+  expect(planned.length).toBeGreaterThan(0);
+  for (const k of planned) expect(paired.has(k)).toBe(true);
+  return after;
+}
+const skips = (p: Plan) => p.skipped.map((s) => `${s.a} – ${s.b}: ${s.reason}`);
+
+describe('Loose tenon the joints: a door frame (the happy path)', () => {
+  it('four joints, each ONE pair (T 1/4", W 2", h 1" each side), recognised; the note', () => {
+    const doc = plainDoorFrame();
+    const p = plan(doc);
+    expect(p.joints).toBe(4);
+    expect(p.skipped).toEqual([]);
+    expect(p.skippedIds).toEqual([]);
+    const after = sound(doc, p);
+    expect(looseTenonJoints(flatDocument(after)).map((j) => j.pairs.length)).toEqual([1, 1, 1, 1]);
+    expect(looseTenonedNote(p.joints, p.skipped)).toBe('Loose-tenoned 4 joints.');
+  });
+
+  it('applyLooseTenons of a plan with no parts is the document itself', () => {
+    const doc = plainDoorFrame();
+    expect(applyLooseTenons(doc, { parts: new Map(), joints: 0, skipped: [], skippedIds: [] })).toBe(doc);
+  });
+});
+
+describe('typed fields (spec §7.2)', () => {
+  it('a typed Count outside 1..24 refuses', () => {
+    const doc = plainDoorFrame();
+    for (const count of [0, 25, 1.5]) expect(looseTenonPlan(doc, ALL(doc), { ...AUTO, count })).toBe(LOOSE_COUNT);
+  });
+
+  it('typed T 3/8" on 3/4" stock FITS (3/8" of walls ≥ 2 × 1/8": the brief\'s "skips" was wrong arithmetic, measured); 9/16" skips as too thin', () => {
+    const doc = plainDoorFrame();
+    const ok = plan(doc, { thickness: 3 / 8 });
+    expect(ok.joints).toBe(4);
+    for (const m of fresh(doc, ok, 'rail-b')) expect([m.short, m.inset]).toEqual([3 / 8, T / 2]);
+    sound(doc, ok);
+    const thin = plan(doc, { thickness: 9 / 16 });
+    expect(thin.joints).toBe(0);
+    expect(thin.parts.size).toBe(0);
+    expect(thin.skipped.map((s) => s.reason)).toEqual(Array(4).fill(looseTooThin));
+  });
+
+  it('Auto too thin: two 1/4" boards edge to edge (T 1/4" leaves no walls)', () => {
+    const g = (id: string, z: number) => createBoard({ id, name: `Board ${id}`, length: 20, width: 6, thickness: 0.25, position: [0, 0, z] });
+    const p = plan(docOf([g('1', 0), g('2', 6)]));
+    expect(skips(p)).toEqual([`Board 1 – Board 2: ${looseTooThin}`]);
+  });
+
+  it('a typed Depth is h on both sides (stored h + 1/16")', () => {
+    const doc = plainDoorFrame();
+    const p = plan(doc, { depth: 3 / 4 });
+    for (const id of ['rail-b', 'stile-l']) for (const m of fresh(doc, p, id)) expect(m.depth).toBe(3 / 4 + 1 / 16);
+    sound(doc, p);
+  });
+
+  it('Ruling 2: Count typed 6 on a 4" apron skips as too short (W = (3 1/2 − 5 × 1/4)/6 = 3/8" < 2T); a typed W 4" too', () => {
+    const doc = docOf(plumbTable(false));
+    const six = plan(doc, { count: 6 });
+    expect(six.joints).toBe(0);
+    expect(six.skipped.map((s) => s.reason)).toEqual(Array(8).fill(looseTooShort));
+    expect(plan(doc, { count: 5 }).joints).toBe(8);   // control: W = (3.5 − 1)/5 = 1/2" = 2T fits
+    expect(plan(doc, { width: 4 }).skipped.map((s) => s.reason)).toEqual(Array(8).fill(looseTooShort));
+  });
+});
+
+describe('per-joint skips, each named', () => {
+  it('too shallow: a shelf between the Left side and a 1/2" divider (h = 1/2 − 1/8 − 1/16 = 5/16" < 3/8" on the divider\'s face)', () => {
+    const shelf = createBoard({ id: 'S', name: 'Shelf', length: 18 - 0.25 - T, width: 11.25, thickness: T, position: [T, 15, 0] });
+    const doc = docOf([...looseCarcase({ divider: true }), shelf]);
+    const p = plan(doc);
+    expect(skips(p)).toEqual([`Shelf – Divider: ${looseTooShallow}`]);
+    expect(fresh(doc, p, 'S').map((m) => [m.from, m.depth])).toEqual([['min', 17 / 16], ['min', 17 / 16]]);
+    sound(doc, p);
+  });
+
+  it('already loose-tenoned: a second run skips every joint with ITS sentence (before faceBlocked\'s "already joined") and writes nothing', () => {
+    const doc = plainDoorFrame();
+    const once = applyLooseTenons(doc, plan(doc));
+    const again = plan(once);
+    expect(again.joints).toBe(0);
+    expect(again.parts.size).toBe(0);
+    expect(again.skipped.map((s) => s.reason)).toEqual(Array(4).fill(looseAlreadyJoined));
+    expect(again.skippedIds).toEqual([['rail-b', 'stile-l'], ['rail-t', 'stile-l'], ['rail-b', 'stile-r'], ['rail-t', 'stile-r']]);
+    expect(applyLooseTenons(once, again)).toBe(once);
+    expect(looseTenonedNote(again.joints, again.skipped.slice(0, 1))).toBe(`Nothing loose-tenoned. Skipped Bottom rail – Left stile: ${looseAlreadyJoined}.`);
+  });
+
+  it('already joined (not loose): one hand mortise in the stile at the bottom rail keeps faceBlocked\'s sentence', () => {
+    const base = plainDoorFrame();
+    const m: Mortise = { id: 'hand', face: 'width', from: 'max', along: 'length', alongFrom: 'min', station: 4.25, acrossFrom: 'min', inset: T / 2, long: 2, short: 0.25, depth: 1 };
+    const doc = { ...base, boards: base.boards.map((b) => (b.id === 'stile-l' ? { ...b, mortises: [m] } : b)) };
+    const p = plan(doc);
+    expect(skips(p)).toEqual([`Bottom rail – Left stile: ${buttAlreadyJoined('Left stile', 'width', 'max')}`]);
+    expect(p.joints).toBe(3);
+  });
+
+  it('would meet (not square): shelves into both faces of a 3/4" side at one height — the later joint skipped and named', () => {
+    const side = createBoard({ id: 'M', name: 'Middle', length: 30, width: 11.25, thickness: T, posture: 'upright', rotation: 90, position: [18, 0, 0] });
+    const shelf = (id: string, name: string, x: number) => createBoard({ id, name, length: 12, width: 11.25, thickness: T, position: [x, 15, 0] });
+    const doc = docOf([side, shelf('A', 'Left shelf', 6), shelf('B', 'Right shelf', 18 + T)]);
+    const p = plan(doc);
+    expect(p.joints).toBe(1);
+    expect(skips(p)).toEqual([`Right shelf – Middle: ${looseWouldMeet('Left shelf – Middle')}`]);
+    // The earlier joint keeps its full depth on the side (9/16" + 1/16").
+    expect(fresh(doc, p, 'M').map((m) => m.depth)).toEqual([10 / 16, 10 / 16]);
+    sound(doc, p);
+  });
+
+  it('would meet (not square, though shortening would clear it): shelves into both faces of a 2" post — the brief\'s rule skips the later', () => {
+    // h = 1" each side; 2 × (1 + 1/16) > 2", so they meet. Antiparallel, not square: the corner rule does not shorten them.
+    const post = createBoard({ id: 'M', name: 'Post', length: 30, width: 11.25, thickness: 2, posture: 'upright', rotation: 90, position: [18, 0, 0] });
+    const shelf = (id: string, name: string, x: number) => createBoard({ id, name, length: 12, width: 11.25, thickness: T, position: [x, 15, 0] });
+    const doc = docOf([post, shelf('A', 'Left shelf', 6), shelf('B', 'Right shelf', 20)]);
+    const p = plan(doc);
+    expect(skips(p)).toEqual([`Right shelf – Post: ${looseWouldMeet('Left shelf – Post')}`]);
+    expect(fresh(doc, p, 'M').map((m) => m.depth)).toEqual([17 / 16, 17 / 16]);
+    sound(doc, p);
+  });
+
+  it('would meet (square, too shallow once cleared): 1" legs, centred 1/2" aprons — h falls to 1/4"; each leg\'s later joint skipped', () => {
+    const doc = docOf(plumbTable(true, { leg: 1, apron: 0.5 }));
+    const p = plan(doc);
+    expect(p.joints).toBe(4);
+    expect(p.skipped).toHaveLength(4);
+    for (const s of p.skipped) expect(s.reason).toMatch(/^would meet the .* joint's mortise$/);
+    // Every leg keeps ONE mortise at its full depth (13/16" + 1/16"): the corner's partner went, so nothing was shortened.
+    for (const leg of ['FL', 'FR', 'BL', 'BR']) expect(fresh(doc, p, leg).map((m) => m.depth)).toEqual([14 / 16]);
+    sound(doc, p);
+  });
+
+  it('an ADDED fault on an existing feature (C11): a face biscuit slot in the rail\'s broad face, clear of the end, inside the mortise\'s reach', () => {
+    const base = plainDoorFrame();
+    const sp = biscuitSpec('0');
+    // Across the rail's width (2 1/2"), centred; 0.6" in from its min end, so the contact probe (1/8" deep) never sees it; its
+    // floor reaches 0.31" into the 3/4" thickness, past the planned mortise's 1/4" near wall (1/4"..1/2" of the thickness).
+    const slot: BiscuitSlot = { id: 'fs', face: 'thickness', from: 'min', along: 'width', alongFrom: 'min', station: (2.5 - sp.long) / 2, long: sp.long, acrossFrom: 'min', inset: 0.6, short: sp.short, depth: sp.depth, biscuit: '0' };
+    const doc = { ...base, boards: base.boards.map((b) => (b.id === 'rail-b' ? { ...b, biscuitSlots: [slot] } : b)) };
+    const rail = worldParts(doc).find((b) => b.id === 'rail-b')!;
+    expect(biscuitSlotFaults(rail, slot, doc.bandTypes)).toEqual([]);
+    const p = plan(doc);
+    expect(skips(p)).toEqual([`Bottom rail – Left stile: ${looseFaultReason('Bottom rail', 'length', 'min', 'meets')}`]);
+    expect(p.joints).toBe(3);
+    expect(fresh(doc, p, 'rail-b').map((m) => m.from)).toEqual(['max']);
+    sound(doc, p);
+  });
+});
+
+describe('the decider is the backstop (step 8)', () => {
+  it('a blind bore from the top\'s upper face, clear of the contact probe, where the Right side\'s second mortise goes: that joint skipped', () => {
+    // 1/2" bore 0.6" deep from the top face (its bottom 0.15" above the underside: the 1/8" probe never sees it), over the Right
+    // side's centre at the second mortise's station (133/16"); the planned top mortise (9/16" + 1/16" deep) meets it.
+    const bore = { id: 'h', face: 'thickness' as const, from: 'max' as const, diameter: 0.5, depth: 0.6, along: 'width' as const, alongFrom: 'min' as const, station: 133 / 16, count: 1, pitch: 0, acrossFrom: 'min' as const, inset: 36 - T / 2 };
+    const doc = docOf(looseCarcase({ T: { holes: [bore] } }));
+    const p = plan(doc);
+    expect(skips(p)).toEqual([`Right – Top: ${looseFaultReason('Top', 'thickness', 'min', 'meets')}`]);
+    expect(p.joints).toBe(3);
+    sound(doc, p);
+  });
+});
+
+describe('a cut no stop clears (spec §7.2: BB\'s cut stops)', () => {
+  it('a panel groove the whole length of the left stile\'s inner edge, under both mortises: those two joints skipped, in the way', () => {
+    const base = plainDoorFrame();
+    const groove = { id: 'g', face: 'width' as const, from: 'max' as const, across: 'length' as const, offset: 0.3, width: 0.15, depth: 0.5, stopMin: 0, stopMax: 0 };
+    const doc = { ...base, boards: base.boards.map((b) => (b.id === 'stile-l' ? { ...b, cuts: [groove] } : b)) };
+    const p = plan(doc);
+    expect(skips(p)).toEqual(['Bottom rail', 'Top rail'].map((r) => `${r} – Left stile: ${looseInTheWay('Left stile')}`));
+    expect(p.joints).toBe(2);
+    sound(doc, p);
+  });
+});
+
+describe('whole-action refusals (before any edit)', () => {
+  it('no offered joint', () => {
+    const doc = plainDoorFrame();
+    expect(looseTenonPlan(doc, ['stile-l', 'stile-r'], AUTO)).toBe(LOOSE_NO_JOINT);
+  });
+
+  it('a leaning part in an offered joint (buttJoints\' refusal, unchanged)', () => {
+    const doc = docOf(looseCarcase({ L: { lean: { x: 0.05, z: 0, face: 'thickness' } } }));
+    const before = structuredClone(doc);
+    expect(looseTenonPlan(doc, ALL(doc), AUTO)).toBe(buttLeaning('Left'));
+    expect(doc).toEqual(before);
+  });
+
+  it('a joint across a definition boundary whose other copy is not planned', () => {
+    const top = createBoard({ id: 'T', name: 'Top', length: 36, width: 11.25, thickness: T, position: [0, 0, 0] });
+    const d: Definition = { id: 'd', boards: [top], instances: [], hardware: [] };
+    const inst = (id: string, x: number) => ({ id, name: `Top ${id}`, definition: 'd', position: [x, 30 + T, 0] as [number, number, number], rotation: 0 as const });
+    const side = looseCarcase()[1]!;
+    const doc = docOf([side], { definitions: [d], instances: [inst('i1', 0), inst('i2', 100)] });
+    const before = structuredClone(doc);
+    const name = flatDocument(doc).boards.find((b) => b.id === 'i1/T')!.name;
+    expect(looseTenonPlan(doc, ['L', 'i1/T'], AUTO)).toBe(looseOutsideDefinition(name, 'Top i1'));
+    expect(doc).toEqual(before);
+  });
+});
+
+/** The door frame with two of its parts linked as one Shape (inv 45: mortises SHARED): `ids` by board index; `offset` moves the
+ *  top rail back (z) that far first. */
+function linked(ids: [number, number], offset = 0): SloydDocument {
+  const base = plainDoorFrame();
+  const raw = { ...base, boards: base.boards.map((b) => (b.id === 'rail-t' ? { ...b, position: [b.position[0], b.position[1], offset] as [number, number, number] } : b)) };
+  const doc = migrateDocument(linksToShapes(raw, new Map([[raw.boards[ids[0]]!, 'X'], [raw.boards[ids[1]]!, 'X']])));
+  expect(doc.shapes).toHaveLength(1);
+  return doc;
+}
+
+describe('linked rails (inv 45)', () => {
+  it('two linked rails that agree: ONE target (the Shape holds the two end mortises), every joint recognised', () => {
+    const doc = linked([2, 3]);
+    const p = plan(doc);
+    expect(p.joints).toBe(4);
+    const after = sound(doc, p);
+    expect(after.shapes).toHaveLength(1);
+    expect(mortisesOf(after.shapes[0]!)).toHaveLength(2);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
+  });
+
+  it('two linked STILES (their mortises on opposite edges: the placements disagree) refuse', () => {
+    const doc = linked([0, 1]);
+    const before = structuredClone(doc);
+    expect(looseTenonPlan(doc, ALL(doc), AUTO)).toBe(looseLinkedDisagree(['Left stile', 'Right stile']));
+    expect(doc).toEqual(before);
+  });
+
+  it('the link post-condition: linked rails, the top one 1/4" proud of the stiles (its end not wholly in the contact: no joint) refuse', () => {
+    const doc = linked([2, 3], 0.25);
+    const before = structuredClone(doc);
+    expect(looseTenonPlan(doc, ALL(doc), AUTO)).toBe(looseLinkSplit(['Bottom rail', 'Top rail']));
+    expect(doc).toEqual(before);
+  });
+});
+
+describe('metric (spec §7.2)', () => {
+  it('the metric door frame: T 6 mm, W 50 mm, depth 27 mm, recognised', () => {
+    const doc = plainDoorFrame({ display: 'metric-mm', precision: 16 } as SloydDocument['units']);
+    const p = plan(doc);
+    expect(p.joints).toBe(4);
+    for (const m of fresh(doc, p, 'rail-b')) {
+      expect(m.short).toBeCloseTo(mm(6), 12);
+      expect(m.long).toBeCloseTo(mm(50), 12);
+      expect(m.depth).toBeCloseTo(mm(27), 12);
+    }
+    sound(doc, p);
+  });
+});
+
+describe('a MIRRORED instance (Review Focus 1: flags, not arithmetic)', () => {
+  it('a carcase placed mirrored and plain from one definition: every joint pairs; the stored starts on the grid, flags min', () => {
+    const d: Definition = { id: 'd', boards: looseCarcase(), instances: [], hardware: [] };
+    const inst = (id: string, x: number, mirrored: boolean) => ({ id, name: `Case ${id}`, definition: 'd', position: [x, 0, 0] as [number, number, number], rotation: 0 as const, ...(mirrored ? { mirrored: true as const } : {}) });
+    const doc = docOf([], { definitions: [d], instances: [inst('i1', 100, true), inst('i2', 0, false)] });
+    const p = plan(doc);
+    expect(p.joints).toBe(8);
+    const after = sound(doc, p);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+    for (const b of after.definitions[0]!.boards as Board[]) {
+      for (const m of mortisesOf(b)) {
+        expect(Number.isInteger((m.station - m.long / 2) * 16)).toBe(true);
+        expect([m.alongFrom, m.acrossFrom]).toEqual(['min', 'min']);
+      }
+    }
+    // The sides' stored mortises: the measured carcase's (47/16, 133/16 at each end).
+    expect(mortisesOf((after.definitions[0]!.boards as Board[]).find((b) => b.id === 'L')!).map((m) => m.station)).toEqual([47, 133, 47, 133].map(g16));
+  });
+});
+
+describe('a 30" glued-up top', () => {
+  it('two edge joints, four tenons each, recognised', () => {
+    const doc = docOf(gluedTop());
+    const p = plan(doc);
+    expect(p.joints).toBe(2);
+    sound(doc, p);
+  });
+});

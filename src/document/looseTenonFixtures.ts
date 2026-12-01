@@ -3,7 +3,7 @@
 // planner writes them (spec §7.2 at Auto: T = across / 3 → 1/4" (6 mm), W = min(2", usable) → 2" (50 mm), h = 1" (25 mm),
 // depth h + c, the section centred on the rail's width and the stock's thickness). Shared by the recogniser's tests and the
 // later tasks' (checks, cut list, weight, planner), so they cannot drift.
-import type { Board, FlatDocument, Mortise } from './types';
+import type { Board, FlatDocument, Mortise, SloydDocument } from './types';
 import { IMPERIAL, type Units } from '../units/length';
 import { createBoard, createDocument } from './document';
 import { mm } from './holes';
@@ -86,4 +86,59 @@ export function withMortisePatch(flat: FlatDocument, i: number, id: string, patc
 /** `flat` with board `i` patched. */
 export function withBoardPatch(flat: FlatDocument, i: number, patch: Partial<Board>): FlatDocument {
   return { ...flat, boards: flat.boards.map((b, k) => (k === i ? { ...b, ...patch } : b)) };
+}
+
+/*
+ * ---- The planner's fixtures (Task 5, spec §7, §14): plain parts with NO mortises, for `looseTenonPlan` to lay out. ----
+ */
+
+/** The door frame's four parts with every mortise removed: what Loose tenon the joints starts from. */
+export function plainDoorFrame(units: Units = IMPERIAL): SloydDocument {
+  const flat = doorFrame(units);
+  return { ...createDocument('Door frame'), units: flat.units, boards: flat.boards.map((b) => { const { mortises: _m, ...rest } = b; return rest as Board; }) };
+}
+
+const T34 = 0.75;
+/** An upright carcase side turned 90 (thickness along X, width along Z): the butt biscuits tests' carcase. */
+const carcaseSide = (id: string, name: string, x: number, o: Partial<Board> = {}) =>
+  createBoard({ id, name, length: 30, width: 11.25, thickness: T34, posture: 'upright', rotation: 90, position: [x, T34, 0], ...o });
+const carcaseFlat = (id: string, name: string, y: number, o: Partial<Board> = {}) =>
+  createBoard({ id, name, length: 36, width: 11.25, thickness: T34, position: [0, y, 0], ...o });
+
+/** A 3/4" carcase (Bottom, Left, Right, Top: 36" wide, 11 1/4" deep, 30" sides between the bottom and the top), the sides'
+ *  ends on the bottom's and the top's broad faces (four end ↔ face joints); with `divider`, a 1/2" upright divider in the middle
+ *  (its two ends on the bottom and the top). */
+export function looseCarcase(o: { divider?: boolean; L?: Partial<Board>; T?: Partial<Board> } = {}): Board[] {
+  const parts = [carcaseFlat('B', 'Bottom', 0), carcaseSide('L', 'Left', 0, o.L), carcaseSide('R', 'Right', 36 - T34), carcaseFlat('T', 'Top', 30 + T34, o.T)];
+  return o.divider ? [...parts, carcaseSide('D', 'Divider', 18 - 0.25, { thickness: 0.5 })] : parts;
+}
+
+/** A 30" top glued up of three 30" × 6" × 3/4" boards edge to edge (two edge ↔ edge joints, each 30" long). */
+export function gluedTop(): Board[] {
+  const g = (id: string, z: number) => createBoard({ id, name: `Board ${id}`, length: 30, width: 6, thickness: T34, position: [0, 0, z] });
+  return [g('1', 0), g('2', 6), g('3', 12)];
+}
+
+/**
+ * A plumb table (fu 674's case, spec G4): four 1 3/4" square legs 28" tall at the corners of a 30" × 20" footprint, and four PLAIN
+ * 3/4" × 4" aprons between them, their tops flush with the legs' tops, each end on a leg's inner face (end ↔ face). `centred`:
+ * each apron centred on its legs' faces (1/2" in from the outside); else flush with the outside. Legs `FL`, `FR`, `BL`, `BR`
+ * (front at z = 0), aprons `AF`, `AB` (along X), `AL`, `AR` (along Z). `leg` and `apron` (thickness) resize the parts.
+ */
+export function plumbTable(centred: boolean, o: { leg?: number; apron?: number } = {}): Board[] {
+  const legW = o.leg ?? 1.75;
+  const t = o.apron ?? T34;
+  const [X, Z, H, A] = [30, 20, 28, 4];
+  const inset = centred ? (legW - t) / 2 : 0;
+  const leg = (id: string, name: string, x: number, z: number) =>
+    createBoard({ id, name, length: H, width: legW, thickness: legW, posture: 'upright', position: [x, 0, z] });
+  // On-edge: length → x, width → y, thickness → z. On-edge turned 90: thickness → x, width → y, length → z.
+  const alongX = (id: string, name: string, z: number) =>
+    createBoard({ id, name, length: X - 2 * legW, width: A, thickness: t, posture: 'on-edge', position: [legW, H - A, z] });
+  const alongZ = (id: string, name: string, x: number) =>
+    createBoard({ id, name, length: Z - 2 * legW, width: A, thickness: t, posture: 'on-edge', rotation: 90, position: [x, H - A, legW] });
+  return [
+    leg('FL', 'Front left leg', 0, 0), leg('FR', 'Front right leg', X - legW, 0), leg('BL', 'Back left leg', 0, Z - legW), leg('BR', 'Back right leg', X - legW, Z - legW),
+    alongX('AF', 'Front apron', inset), alongX('AB', 'Back apron', Z - inset - t), alongZ('AL', 'Left apron', inset), alongZ('AR', 'Right apron', X - inset - t),
+  ];
 }
