@@ -11932,6 +11932,7 @@ tenon, 2 tenons …`), as slot joint callouts do. **Status:** open (feature; ask
 **Status:** BUILT 2026-12-01 on branch `loose-tenon-callouts` (spec `2026-12-01-sloyd-loose-tenon-callouts-design.md`, inv 71): a joined
 mortise keys `Loose tenon, <n> mortise(s) <W> × <T>, <depth> deep` through `slotJointKeys.ts` (kind `loose-tenon`, family `mortise`);
 the key names the part's MORTISES, as `Splined miter, 3 slots …` names slots (not "2 tenons"); its copy goes to fu 912.
+**Status:** MERGED 2026-12-01 (`1966e43e`), not deployed; browser check 7 PASS (`docs/browser-verification-loose-tenon-callouts.md`).
 
 **905. Generate and joinery authoring loose tenons.** Neither writes a loose pair; joinery, Repair and a joined Refine refuse a mortised
 part (inv 41). Generate's schema is byte-identical (fu 322 governs any change). **Status:** open (feature-sized; ask first).
@@ -11956,6 +11957,7 @@ change, or Loose tenon the joints throws. **Status:** open (record-only; a trap 
 (`keyHalves`, a `ConvexPiece` per joined half). The same for a loose tenon: each half's engaged prism. **Status:** open (feature; ask first).
 **Status:** BUILT 2026-12-01 on branch `loose-tenon-callouts` (inv 71): `looseTenonHalves`, merged into Viewport's `splineHalves`; a
 section shows a void (C12, no cap fill: with fu 796/805); exploded, each part carries its own half.
+**Status:** MERGED 2026-12-01 (`1966e43e`), not deployed. Each half fills its own mortise flush; in a one-wood joint the filled mouth reads as plain end grain in explode: approved by the user's eye 2026-12-01 ("flush is fine").
 
 **910. `looseTenonJoints` memoisation.** The recogniser runs uncached from the cut list, `jointFills` (weight) and Buying on each render,
 and from `RectTenons` per document change. Measure first (a large loose-tenoned carcase); if it shows, a `WeakMap` per flat document,
