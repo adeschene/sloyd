@@ -227,8 +227,9 @@ export function looseFills(flat: FlatDocument, joints?: readonly LooseJoint[]): 
 }
 
 /** A locked mortise's partner (and the group-mate it is paired through, `via`), and the pair's Domino size when `dominoOf` names one
- *  (Dominos spec §7: the row reads `for a Domino 5 × 30 into …`); absent for a shop-made pair. */
-export interface LooseLock { partner: string; via?: string; domino?: DominoSize }
+ *  (Dominos spec §7: the row reads `for a Domino 5 × 30 into …`); absent for a shop-made pair; `material` the pair's PICKED tenon
+ *  material id (fu 900, C10: `looseTenonOf`'s `picked`), absent when it falls back to part A's. */
+export interface LooseLock { partner: string; via?: string; domino?: DominoSize; material?: string }
 
 /**
  * For part `partId`, each mortise id that is LOCKED as half of a recognised loose pair (spec §8, inv 71), mapped to the display
@@ -251,18 +252,20 @@ export function looseLockedMortises(doc: SloydDocument, partId: string): Map<str
     if (me.shape !== undefined ? w.shape === me.shape : (storageKey(doc, w.id) ?? w.id) === key) group.add(k);
   });
   const mates = new Map<string, LooseLock>();
-  const put = (k: number, id: string, other: number, size: DominoSize | null) => {
-    const domino = size === null ? {} : { domino: size };
-    if (k === i) out.set(id, { partner: flat.boards[other]!.name, ...domino });
-    else if (!mates.has(id)) mates.set(id, { partner: flat.boards[other]!.name, via: flat.boards[k]!.name, ...domino });
+  const put = (k: number, id: string, other: number, size: DominoSize | null, picked: string | null) => {
+    const extra = { ...(size === null ? {} : { domino: size }), ...(picked === null ? {} : { material: picked }) };
+    if (k === i) out.set(id, { partner: flat.boards[other]!.name, ...extra });
+    else if (!mates.has(id)) mates.set(id, { partner: flat.boards[other]!.name, via: flat.boards[k]!.name, ...extra });
   };
   for (const j of looseTenonJoints(flat)) {
     for (let k = 0; k < j.pairs.length; k += 1) {
       const p = j.pairs[k]!;
       if (!group.has(j.a) && !group.has(j.b)) continue;
       const size = dominoOf(flat, j, k);
-      if (group.has(j.a)) put(j.a, p.ma, j.b, size);
-      if (group.has(j.b)) put(j.b, p.mb, j.a, size);
+      const t = looseTenonOf(flat, j, k);
+      const picked = t.picked ? t.material : null;
+      if (group.has(j.a)) put(j.a, p.ma, j.b, size, picked);
+      if (group.has(j.b)) put(j.b, p.mb, j.a, size, picked);
     }
   }
   for (const [id, v] of mates) if (!out.has(id)) out.set(id, v);

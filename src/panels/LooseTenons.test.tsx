@@ -161,3 +161,49 @@ describe('the Loose tenons section', () => {
     expect(button().disabled).toBe(false);
   });
 });
+
+describe('the Tenon material select (fu 900)', () => {
+  const select = () => screen.getByLabelText('Tenon material') as HTMLSelectElement;
+  it('lists Same as the part, then the catalog by label, and Same as the part is the default', () => {
+    open(plainDoorFrame(), ALL);
+    const opts = [...select().options].map((o) => o.text);
+    expect(opts[0]).toBe('Same as the part');
+    expect(opts).toContain('Maple');
+    expect(select().value).toBe('');
+  });
+  it('picking Maple and Loose tenon the joints stores maple on both halves of every pair', async () => {
+    const user = userEvent.setup();
+    open(plainDoorFrame(), ALL);
+    await user.selectOptions(select(), 'Maple');
+    await user.click(button());
+    const ms = s().doc.boards.flatMap((b) => ('mortises' in b ? b.mortises ?? [] : []));
+    expect(ms).toHaveLength(8);
+    expect(ms.every((m) => m.material === 'maple')).toBe(true);
+  });
+  it('shows under a Domino too, and passes both', async () => {
+    const user = userEvent.setup();
+    open(plainDoorFrame(), ALL);
+    const fn = vi.fn(() => null);
+    act(() => { useStore.setState({ looseTenonButts: fn }); });
+    await user.selectOptions(screen.getByLabelText('Tenon') as HTMLSelectElement, '5x30');
+    await user.selectOptions(select(), 'Maple');
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(ALL, expect.objectContaining({ domino: '5x30', material: 'maple' }));
+  });
+  it('a picked custom material that leaves the catalog resets to Same as the part', async () => {
+    const user = userEvent.setup();
+    const ash = { id: 'm-s-ash1', label: 'Ash', color: '#d8c8a8', kind: 'solid' as const };
+    const base = plainDoorFrame();
+    const doc: SloydDocument = { ...base, materials: [ash], boards: [...base.boards, createBoard({ id: 'X', name: 'Spare', length: 10, width: 4, thickness: 0.75, position: [60, 0, 0], material: ash.id })] };
+    open(doc, ALL);
+    const fn = vi.fn(() => null);
+    act(() => { useStore.setState({ looseTenonButts: fn }); });
+    await user.selectOptions(select(), 'Ash');
+    expect(select().value).toBe(ash.id);
+    act(() => { s().updateBoard('X', { material: 'pine' }); });
+    expect(s().doc.materials).toEqual([]);
+    expect(select().value).toBe('');
+    await user.click(button());
+    expect(fn).toHaveBeenCalledWith(ALL, expect.objectContaining({ material: null }));
+  });
+});

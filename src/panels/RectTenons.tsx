@@ -6,6 +6,7 @@ import { flatDocument } from '../document/tree';
 import { relationKey, throughRelations, type ThroughRelation } from '../document/mortiseJoints';
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
 import { looseLockedMortises, type LooseLock } from '../document/looseTenons';
+import { catalogOf } from '../document/materials';
 import { dominoMortiseRow, dominoUnpairedRow, looseMortiseRow } from '../document/looseTenonText';
 import { mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon } from '../document/aprons';
@@ -252,6 +253,7 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
 function StoredMortise({ board, mortise, index, partner, onRefused }: { board: Board; mortise: Mortise; index: number; partner: LooseLock | null; onRefused: (r: string | null) => void }) {
   const units = useStore((s) => s.doc.units);
   const bandTypes = useStore((s) => s.doc.bandTypes);
+  const materials = useStore((s) => s.doc.materials);
   const updateMortise = useStore((s) => s.updateMortise);
   const removeMortise = useStore((s) => s.removeMortise);
   const kept = useMemo(() => mortiseFaults(board, mortise, bandTypes), [board, mortise, bandTypes]);
@@ -266,9 +268,12 @@ function StoredMortise({ board, mortise, index, partner, onRefused }: { board: B
     const { through: asThrough = through === true, depth: asDepth = blindDepth, ...rest } = patch;
     return updateMortise(board.id, mortise.id, { station, inset, long, short, ...rest, ...(asThrough ? { through: true as const } : { depth: asDepth }) }) ?? undefined;
   };
+  // A pair's PICKED tenon material (fu 900, C10) by its catalog label (a spline row's rule); none when it is part A's fallback.
+  const pickedLabel = (p: LooseLock) => (p.material === undefined ? undefined : catalogOf({ materials }).label(p.material));
   if (partner !== null || mortise.domino !== undefined) {
     const row = partner === null ? dominoUnpairedRow(mortise.domino!)
-      : partner.domino !== undefined ? dominoMortiseRow(partner.domino, partner.partner, partner.via) : looseMortiseRow(partner.partner, partner.via);
+      : partner.domino !== undefined ? dominoMortiseRow(partner.domino, partner.partner, partner.via, pickedLabel(partner))
+        : looseMortiseRow(partner.partner, partner.via, pickedLabel(partner));
     return (
       <div className="cut" role="group" aria-label={`Mortise ${index + 1}`}>
         <p className="field-note">{row}</p>
