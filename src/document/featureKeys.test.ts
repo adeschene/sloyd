@@ -999,9 +999,9 @@ describe('Domino callouts (fu 899)', () => {
     return partFeatures(b, doc.units, doc.bandTypes, undefined, (id, fam) => look(b.id, id, fam));
   };
   const DEPTH = 15 / 25.4 + 1 / 16;
-  const DOMINO = `Domino 5 × 30, 1 mortise, ${f(DEPTH)} deep`;
+  const DOMINO = 'Domino 5 × 30, 1 mortise';
 
-  it('every mortise of the Domino frame keys `Domino 5 × 30, 1 mortise, <depth> deep`, tags kept', () => {
+  it('every mortise of the Domino frame keys `Domino 5 × 30, 1 mortise`, tags kept', () => {
     const doc = frameDoc();
     for (const b of doc.boards as Board[]) {
       const got = withLook(doc, b);
@@ -1040,11 +1040,10 @@ describe('Domino callouts (fu 899)', () => {
     const two = (b: Board, m: Mortise, id: string): Board => ({ ...b, mortises: [...b.mortises!.map((x) => (x.id === m.id ? { ...x, station: m.station - 0.5 } : x)), { ...m, id, station: m.station + 0.5, domino: '8x40' }] });
     const boards = (flat.boards as Board[]).map((b, i) => (i === 0 ? two(b, sl, 'sl-b2') : i === 2 ? two(b, rb, 'rb-02') : b));
     const doc = frameDoc({ ...flat, boards });
-    const d = f(25 / 25.4 + 1 / 16);
     expect(withLook(doc, boards[0]!).map((x) => [x.text, x.tags])).toEqual([
-      [`Domino 8 × 50, 1 mortise, ${d} deep`, ['stile-l:mortise:sl-b']],
-      [`Domino 8 × 50, 1 mortise, ${d} deep`, ['stile-l:mortise:sl-t']],
-      [`Domino 8 × 40, 1 mortise, ${d} deep`, ['stile-l:mortise:sl-b2']],
+      ['Domino 8 × 50, 1 mortise', ['stile-l:mortise:sl-b']],
+      ['Domino 8 × 50, 1 mortise', ['stile-l:mortise:sl-t']],
+      ['Domino 8 × 40, 1 mortise', ['stile-l:mortise:sl-b2']],
     ]);
   });
 

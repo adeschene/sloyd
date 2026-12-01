@@ -202,3 +202,22 @@ describe('the cut list says top / bottom only when every member of the row agree
     }
   });
 });
+
+describe('a Domino mortise names its size (Dominos copy review, fu 915 C)', () => {
+  const domino: Mortise = { ...mortise, short: 5 / 25.4, long: 19 / 25.4, depth: 15 / 25.4 + 1 / 16, domino: '5x30' };
+  const tail = ' in the width face (min side), centred 1-3/8" from the length max end and 3/4" in from the thickness min side';
+  it('imperial and metric alike: the size in place of the section and the depth', () => {
+    expect(mortiseText(domino, IMPERIAL)).toBe(`Mortise for a Domino 5 × 30${tail}`);
+    expect(mortiseText(domino, METRIC)).toMatch(/^Mortise for a Domino 5 × 30 in the width face/);
+  });
+  it('either pairing of the section names it', () => {
+    expect(mortiseText({ ...domino, short: 19 / 25.4, long: 5 / 25.4 }, IMPERIAL)).toBe(`Mortise for a Domino 5 × 30${tail}`);
+  });
+  it('a mark whose section disagrees (a hand edit) prints the numbers, never a false name', () => {
+    expect(mortiseText({ ...domino, domino: '6x40' }, IMPERIAL)).toMatch(/^Mortise 3\/16" × 3\/4" × /);
+  });
+  it('a shop-made mortise of the same section prints its numbers as before', () => {
+    const { domino: _d, ...plain } = domino;
+    expect(mortiseText(plain, IMPERIAL)).toMatch(/^Mortise 3\/16" × 3\/4" × 5\/8" deep in the width face/);
+  });
+});

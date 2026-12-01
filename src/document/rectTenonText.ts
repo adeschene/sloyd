@@ -9,6 +9,9 @@ import type { ThroughRelation } from './mortiseJoints';
 import { checked } from './checkedText';
 import { edgeName, endWord, holeFaceText, tiltText } from './holeText';
 import { formatLength, type Units } from '../units/length';
+import { dominoDims } from './dominos';
+import { dominoName } from './looseTenonText';
+import { EPS } from './tolerance';
 
 /**
  * The words for rectangular tenons and mortises (apron tenons spec §5.3): THE one home (invariant 19) of the bench lines,
@@ -145,13 +148,25 @@ export function rectTenonLine(b: Board, t: RectTenon, units: Units, vertical = t
   return checked(rectTenonText(b, t, units, vertical), rectTenonFaultWords(b, t));
 }
 
+/** Whether a mortise's declared Domino size matches its stored section (either pairing, to EPS): only then does its line name the
+ *  Domino instead of its numbers (copy review fu 915 C). A hand-edited mark that disagrees prints the numbers, never a false name. */
+function dominoSized(m: Mortise): boolean {
+  if (m.domino === undefined || m.through) return false;
+  const d = dominoDims(m.domino);
+  const near = (a: number, x: number) => Math.abs(a - x) <= EPS;
+  return (near(m.short, d.thickness) && near(m.long, d.width)) || (near(m.short, d.width) && near(m.long, d.thickness));
+}
+
 /** A mortise without its fault words: size, depth, where its centre crosses the face (a hole row's station and inset words),
- *  the chopping angles (a hole row's tilt words), the turn in degrees when the section is twisted. */
+ *  the chopping angles (a hole row's tilt words), the turn in degrees when the section is twisted. A Domino mortise whose section
+ *  matches its size is named by it instead (`Mortise for a Domino 5 × 30 in …`; copy review fu 915 C: the size sets the cutter and
+ *  the plunge, and a fraction would only approximate the metric part). */
 export function mortiseText(m: Mortise, units: Units, b?: Board, vertical = true): string {
   const f = (n: number) => formatLength(n, units);
   const across = acrossOf(m);
   const turn = m.twist ? `, turned ${(Math.atan(m.twist) * 180 / Math.PI).toFixed(1)}°` : '';
-  const size = m.through ? `${f(m.short)} × ${f(m.long)}, through,` : `${f(m.short)} × ${f(m.long)} × ${f(m.depth ?? 0)} deep`;
+  const size = dominoSized(m) ? `for a ${dominoName(m.domino!)}`
+    : m.through ? `${f(m.short)} × ${f(m.long)}, through,` : `${f(m.short)} × ${f(m.long)} × ${f(m.depth ?? 0)} deep`;
   const words = stepWords(m, units, b, vertical);
   const step = words ? `, ${words}` : '';
   return `Mortise ${size} in ${holeFaceText(m)}, centred ${f(m.station)} from the ${m.along} ${m.alongFrom} ${endWord(m.along)} and ${f(m.inset)} in from the ${across} ${m.acrossFrom} ${endWord(across)}${tiltText({ ...m, depth: m.through ? 'through' : m.depth ?? 0 }, 'chopped')}${turn}${step}`;

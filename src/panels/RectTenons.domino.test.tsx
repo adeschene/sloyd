@@ -34,7 +34,7 @@ describe('a Domino mortise in Properties', () => {
     expect(dominoMortiseRow('5x30', 'Left stile', 'Bottom rail')).toBe("for Bottom rail's Domino 5 × 30 into Left stile (a linked copy)");
   });
 
-  it('unpaired (its partner removed): reads `Cut for a Domino 5 × 30`, no inputs, Remove', () => {
+  it('unpaired (its partner removed): reads `for a Domino 5 × 30 (its other half is gone)`, no inputs, Remove', () => {
     s().looseTenonButts(ALL, DOMINO);
     const flat = flatDocument(s().doc);
     // Remove every stile mortise: every rail mortise is then unpaired.
@@ -49,7 +49,7 @@ describe('a Domino mortise in Properties', () => {
       expect(within(row).queryAllByRole('checkbox').length).toBe(0);
       expect(within(row).getByRole('button', { name: 'Remove' })).toBeTruthy();
     }
-    expect(dominoUnpairedRow('5x30')).toBe('Cut for a Domino 5 × 30');
+    expect(dominoUnpairedRow('5x30')).toBe('for a Domino 5 × 30 (its other half is gone)');
   });
 
   it('a shop-made pair still reads as a loose tenon (control)', () => {

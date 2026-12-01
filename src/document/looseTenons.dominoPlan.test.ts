@@ -121,7 +121,7 @@ describe('too thin for the Domino (C11): its own check, before any decider', () 
     expect(p.newTypes).toEqual([]);
     const need = 25 / 25.4 + C + WALL;
     expect(skips(p)).toEqual([`Shelf – Panel: ${dominoTooThin('Panel', '8x50', need, doc.units)}`]);
-    expect(dominoTooThin('Panel', '8x50', need, doc.units)).toBe('Panel is too thin for a Domino 8 × 50 (needs 1-3/16")');
+    expect(dominoTooThin('Panel', '8x50', need, doc.units)).toBe('Panel is too thin to take a Domino 8 × 50 (needs 1-3/16")');
   });
 });
 
@@ -155,7 +155,7 @@ describe('a corner (C12): the corner rule never shortens a Domino', () => {
       expect(m.depth!).toBeGreaterThanOrEqual(25 / 25.4 + C);
     }
     expect(dominoWouldMeet('Front apron – Front left leg', 'Front left leg'))
-      .toBe('its Dominos would meet the Front apron – Front left leg joint\'s inside Front left leg — pick a shorter size');
+      .toBe('its Dominos would meet the Front apron – Front left leg joint\'s Dominos inside Front left leg (try a shorter size)');
   });
 
   it('8x40: both joints planned at full depth, nothing skipped', () => {
@@ -195,7 +195,7 @@ describe('a corner (C12): the corner rule never shortens a Domino', () => {
     if (typeof p === 'string') throw new Error(p);
     expect(p.joints).toBe(1);
     expect(p.skipped).toHaveLength(1);
-    expect(p.skipped[0]!.reason).toMatch(/^(its Dominos would meet the .* joint's inside Front left leg — pick a shorter size|would meet the .* joint's Dominos inside Front left leg)$/);
+    expect(p.skipped[0]!.reason).toMatch(/^(its Dominos would meet the .* joint's Dominos inside Front left leg \(try a shorter size\)|would meet the .* joint's Dominos inside Front left leg)$/);
     // Whichever joint is kept keeps its full depth: a 10x50 at l/2 + c, a shop-made one at Auto 1" + c.
     for (const m of fresh(doc, p, 'FL')) expect(m.depth).toBe(m.domino === '10x50' ? 25 / 25.4 + C : 1 + C);
   });
@@ -221,7 +221,7 @@ describe('a corner (C12): the corner rule never shortens a Domino', () => {
     }
     // Both kinds of later joint occur across the two runs (the test reaches both branches).
     expect([...reasons.keys()].sort()).toEqual(['domino', 'shop']);
-    expect(reasons.get('shop')).not.toMatch(/its Dominos|pick a shorter size/);
+    expect(reasons.get('shop')).not.toMatch(/its Dominos|try a shorter size/);
     expect(looseMeetsDomino('Front apron – Front left leg', 'Front left leg'))
       .toBe('would meet the Front apron – Front left leg joint\'s Dominos inside Front left leg');
   });

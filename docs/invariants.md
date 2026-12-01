@@ -4248,8 +4248,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       paired or not** (C5: `updateMortise` refuses with `DOMINO_MORTISE_LOCKED`, after `LOOSE_MORTISE_LOCKED`; Remove still works); C5 means
       Properties edits: other write paths (Stretch, resize, write-back) keep a mortise's section and depth, and `dominoOf` re-checks both on
       every read, so nothing counts a Domino that does not fit. Properties' row reads `for a Domino 5 × 30 into <partner>` (`dominoMortiseRow(size,
-      partner, via?)`, from `dominoOf`, never the mortise's own mark; an unpaired one `Cut for a Domino 5 × 30`). **Plans:** `slotJointKeys.ts`
-      kind `'domino'` (family `mortise`) chosen through `dominoOf`; the line `Domino 5 × 30, <n> mortise(s), <depth> deep` (`dominoKeyText`); a
+      partner, via?)`, from `dominoOf`, never the mortise's own mark; an unpaired one `for a Domino 5 × 30 (its other half is gone)`). **Plans:** `slotJointKeys.ts`
+      kind `'domino'` (family `mortise`) chosen through `dominoOf`; the line `Domino 5 × 30, <n> mortise(s)` (the size sets the cutter and the plunge; fu 915 C), and every mortise line (`mortiseText`) of a Domino mortise whose section matches its size reads `Mortise for a Domino 5 × 30 in …` (`dominoKeyText`); a
       Domino member never merges with a shop-made one. **Again** keeps a size only when BOTH sides hold old mortises, all marked alike (a lone
       half or a mixed joint re-plans as the panel says). **Panel:** a `Tenon` select above the fields (`Shop-made`, then `dominoName` of each size);
       a size hides Thickness, Width and Depth (their parse errors cleared, not blocking), Count stays. A Domino-free document is byte for byte

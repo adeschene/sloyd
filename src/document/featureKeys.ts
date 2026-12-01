@@ -283,7 +283,7 @@ export function partFeatures(b: Board, units: Units, bandTypes: readonly BandTyp
       case 'face-biscuit': return biscuitJointKeyText('face', m[0]!.face!.biscuit, m.length,
         printedRows(m.map(({ face: s }) => acrossPlace(s!.inset, s!.acrossFrom, s!.short, b[acrossDim(s!)]))));
       case 'loose-tenon': return looseTenonKeyText(m.map((x) => x.mortise!), units);
-      case 'domino': return dominoKeyText(m.map((x) => x.mortise!), units);
+      case 'domino': return dominoKeyText(m.map((x) => x.mortise!));
     }
   };
   const settle = (entries: Entry[]) => entries.map((e) => (e.joint ? { ...e.feature, text: jointText(e) } : e.feature));
