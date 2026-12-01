@@ -72,6 +72,28 @@ export const looseLinkedDisagree = (names: readonly string[]) =>
 export const looseLinkSplit = (names: readonly string[]) =>
   `${names.join(', ')} are linked, and not all of them would get the same mortises — select every one's joints or unlink first.`;
 
+/** A leaning part in an offered joint (spec §7.1, a whole-action refusal; Ruling 9: this action's own words). */
+export const looseLeaning = (name: string) => `${name} leans — clear the lean before loose-tenoning its joints.`;
+
+/** The existing feature a planned mortise would fault (spec §7.2, C11). */
+export type LooseFeature = 'slot' | 'kerf' | 'biscuit slot' | 'tenon';
+
+/** A planned mortise that ADDS a fault to an existing slot, kerf or tenon of its part (spec §7.2, C11; Ruling 11: named by the
+ *  feature and the fault's kind, the feature decider's own word: a slot's `MiterSlotFault`, a face slot's, a rect tenon's
+ *  `RectTenonFault`, a round tenon's `TenonFault` kind): `its mortise in Block's length min end would cut into the wood around a
+ *  tenon in Block`. */
+export function looseFeatureFaultReason(name: string, face: 'length' | 'width' | 'thickness', from: 'min' | 'max', feature: LooseFeature, fault: string): string {
+  const at = `its mortise in ${name}'s ${face} ${from} ${FACE_NOUN[face]}`;
+  const it = `a ${feature} in ${name}`;
+  switch (fault) {
+    case 'meets': return `${at} would meet ${it}`;
+    case 'off-face': return `${at} would put ${it} off its face`;
+    case 'breaks-out': return `${at} would make ${it} break out of the part`;
+    case 'clear': case 'meets-feature': return `${at} would cut into the wood around ${it}`;
+    default: return `${at} would leave ${it} faulted`;
+  }
+}
+
 /** One skipped joint: `Skipped Top rail – Left stile: too short for a loose tenon.` */
 const looseSkipped = (a: string, b: string, reason: string) => `Skipped ${a} – ${b}: ${reason}.`;
 

@@ -5,13 +5,14 @@ import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenon
 import { looseTenonJoints } from './looseTenons';
 import { mortiseFaults, mortisesOf } from './mortises';
 import { biscuitSpec } from './biscuitModel';
+import { rectTenonFaults } from './rectTenons';
 import { biscuitSlotFaults } from './biscuitSlotFaults';
 import { buttAlreadyJoined, buttLeaning } from './biscuitText';
 import { linksToShapes } from './linksToShapes';
 import { flatDocument, worldParts } from './tree';
 import { gluedTop, looseCarcase, plainDoorFrame, plumbTable } from './looseTenonFixtures';
 import {
-  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseInTheWay, looseLinkedDisagree, looseLinkSplit, looseOutsideDefinition, looseTenonedNote,
+  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit, looseOutsideDefinition, looseTenonedNote,
   looseTooShallow, looseTooShort, looseTooThin, looseWouldMeet,
 } from './looseTenonText';
 import { mm } from './holes';
@@ -185,7 +186,8 @@ describe('per-joint skips, each named', () => {
     const rail = worldParts(doc).find((b) => b.id === 'rail-b')!;
     expect(biscuitSlotFaults(rail, slot, doc.bandTypes)).toEqual([]);
     const p = plan(doc);
-    expect(skips(p)).toEqual([`Bottom rail – Left stile: ${looseFaultReason('Bottom rail', 'length', 'min', 'meets')}`]);
+    expect(skips(p)).toEqual([`Bottom rail – Left stile: ${looseFeatureFaultReason('Bottom rail', 'length', 'min', 'biscuit slot', 'meets')}`]);
+    expect(looseFeatureFaultReason('Bottom rail', 'length', 'min', 'biscuit slot', 'meets')).toBe('its mortise in Bottom rail\'s length min end would meet a biscuit slot in Bottom rail');
     expect(p.joints).toBe(3);
     expect(fresh(doc, p, 'rail-b').map((m) => m.from)).toEqual(['max']);
     sound(doc, p);
@@ -217,16 +219,38 @@ describe('a cut no stop clears (spec §7.2: BB\'s cut stops)', () => {
   });
 });
 
+describe('an added fault that is NOT a meet (Ruling 11: named by the feature and its kind)', () => {
+  it('a 2" block with a rect tenon on its far end, its near end on a stile: the block\'s 1 1/16" mortise reaches the tenon\'s clear zone', () => {
+    // On-edge block: length → x (2"), width → y (2 1/2"), thickness → z (3/4"); its min end on the stile's max-width edge. The rect
+    // tenon on its max end, 1" long, so its clear zone is length 1..2; the block's planned mortise runs 0..1 1/16" (h 1" + 1/16").
+    // mortiseFaults never reads a rect tenon (only round tenon zones), so only the tenon's own decider sees it: `clear`.
+    const stile = createBoard({ id: 'S', name: 'Stile', posture: 'upright', length: 30, width: 2.5, thickness: T, position: [0, 0, 0] });
+    const tenon = { id: 't', end: 'max' as const, length: 1, width: 2, widthFrom: 'min' as const, widthInset: 0.25, thickness: 0.25, thicknessFrom: 'min' as const, thicknessInset: 0.25 };
+    const block = createBoard({ id: 'K', name: 'Block', posture: 'on-edge', length: 2, width: 2.5, thickness: T, position: [2.5, 10, 0], rectTenons: [tenon] });
+    const doc = docOf([stile, block]);
+    expect(rectTenonFaults(worldParts(doc).find((b) => b.id === 'K')!, tenon)).toEqual([]);
+    const p = plan(doc);
+    expect(p.joints).toBe(0);
+    expect(skips(p)).toEqual([`Block – Stile: ${looseFeatureFaultReason('Block', 'length', 'min', 'tenon', 'clear')}`]);
+    expect(looseFeatureFaultReason('Block', 'length', 'min', 'tenon', 'clear')).toBe('its mortise in Block\'s length min end would cut into the wood around a tenon in Block');
+    // Control: typed Depth 3/4" (mortise 0..13/16", short of the zone) is cut and recognised.
+    sound(doc, plan(doc, { depth: 3 / 4 }));
+  });
+});
+
 describe('whole-action refusals (before any edit)', () => {
   it('no offered joint', () => {
     const doc = plainDoorFrame();
     expect(looseTenonPlan(doc, ['stile-l', 'stile-r'], AUTO)).toBe(LOOSE_NO_JOINT);
   });
 
-  it('a leaning part in an offered joint (buttJoints\' refusal, unchanged)', () => {
+  it('a leaning part in an offered joint: refused in THIS action\'s words (Ruling 9), never buttJoints\' biscuit sentence', () => {
     const doc = docOf(looseCarcase({ L: { lean: { x: 0.05, z: 0, face: 'thickness' } } }));
     const before = structuredClone(doc);
-    expect(looseTenonPlan(doc, ALL(doc), AUTO)).toBe(buttLeaning('Left'));
+    const r = looseTenonPlan(doc, ALL(doc), AUTO);
+    expect(r).toBe(looseLeaning('Left'));
+    expect(r).toBe('Left leans — clear the lean before loose-tenoning its joints.');
+    expect(r).not.toBe(buttLeaning('Left'));
     expect(doc).toEqual(before);
   });
 

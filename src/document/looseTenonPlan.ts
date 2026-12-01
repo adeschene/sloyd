@@ -1,11 +1,13 @@
 import type { Board, Mortise, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { buttJoints, faceBlocked, type ButtJoint, type FaceSide } from './biscuits';
+import { buttLeaning } from './biscuitText';
+import { leans } from './lean';
 import {
   autoStopNeed, boxEnd, cutStops, linkSplit, oneTargetPerGroup, outsideDefinition, runBox, symmetricRound, writePlanned,
   type FoundCorner, type Side,
 } from './splines';
-import { mirrorMortise, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf, withMortises, type MortiseFault } from './mortises';
+import { mirrorMortise, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
 import { looseTenonJoints } from './looseTenons';
 import { addedMiterSlotFaults } from './miterSlotFaults';
 import { addedMiterKeyFaults } from './miterKeyFaults';
@@ -23,8 +25,8 @@ import { TOUCH } from './checkTolerances';
 import { dot } from './vec';
 import { EPS } from './tolerance';
 import {
-  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseInTheWay, looseLinkedDisagree, looseLinkSplit,
-  looseOutsideDefinition, looseTooShallow, looseTooShort, looseTooThin, looseWouldMeet,
+  LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
+  looseOutsideDefinition, looseTooShallow, type LooseFeature, looseTooShort, looseTooThin, looseWouldMeet,
 } from './looseTenonText';
 
 /*
@@ -113,13 +115,27 @@ interface Entry { joint: number; w: 0 | 1; k: number; s: FaceSide; x: number; y:
 const mortiseOf = (doc: SloydDocument, e: Entry, c: number): Mortise =>
   worldMortise0(doc, e.s, { x: e.x, y: e.y }, { long: e.long, short: e.short, depth: e.h + c }, e.id);
 
-/** The fault kinds of an existing miter slot, key kerf, face biscuit slot, rect tenon or round tenon of `before` that `after`
- *  ADDS (kind-level, `addedMortiseFaults`' rule; spec §7.2 C11: each by its own decider, `mortiseFaults` never widened). */
-function addsFeatureFault(before: Board, after: Board, bandTypes: SloydDocument['bandTypes']): boolean {
-  if (addedMiterSlotFaults(before, after, bandTypes) || addedMiterKeyFaults(before, after, bandTypes) || addedBiscuitSlotFaults(before, after, bandTypes)) return true;
-  const rect = rectTenonsOf(before);
-  if (rect.some((t) => { const had = rectTenonFaults(before, t); return rectTenonFaults(after, t).some((f) => !had.includes(f)); })) return true;
-  return tenonsOf(before).some((t) => { const had = tenonFaults(before, t); return tenonFaults(after, t).some((f) => !had.includes(f)); });
+/** The first fault `after` ADDS to an existing miter slot, key kerf, face biscuit slot, rect tenon or round tenon of `before`
+ *  (kind-level, `addedMortiseFaults`' rule; spec §7.2 C11: each by its own decider, `mortiseFaults` never widened), with the
+ *  feature it belongs to, or null. */
+function addedFeatureFault(before: Board, after: Board, bandTypes: SloydDocument['bandTypes']): { feature: LooseFeature; fault: string } | null {
+  const slot = addedMiterSlotFaults(before, after, bandTypes);
+  if (slot) return { feature: 'slot', fault: slot.fault };
+  const kerf = addedMiterKeyFaults(before, after, bandTypes);
+  if (kerf) return { feature: 'kerf', fault: kerf.fault };
+  const face = addedBiscuitSlotFaults(before, after, bandTypes);
+  if (face) return { feature: 'biscuit slot', fault: face.fault };
+  for (const t of rectTenonsOf(before)) {
+    const had = rectTenonFaults(before, t);
+    const fault = rectTenonFaults(after, t).find((f) => !had.includes(f));
+    if (fault) return { feature: 'tenon', fault };
+  }
+  for (const t of tenonsOf(before)) {
+    const had = tenonFaults(before, t).map((x) => x.kind);
+    const fault = tenonFaults(after, t).find((x) => !had.includes(x.kind));
+    if (fault) return { feature: 'tenon', fault: fault.kind };
+  }
+  return null;
 }
 
 /**
@@ -146,7 +162,12 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   if (f.count !== null && !(Number.isInteger(f.count) && f.count >= 1 && f.count <= LOOSE_COUNT_MAX)) return LOOSE_COUNT;
   const flat = flatDocument(doc);
   const found = buttJoints(flat, ids);
-  if (typeof found === 'string') return found;
+  // `buttJoints`' only refusal is a leaning part in an offered joint, in BISCUIT words: re-said in this action's own words.
+  if (typeof found === 'string') {
+    const lean = flat.boards.find((b) => ids.includes(b.id) && leans(b) && buttLeaning(b.name) === found);
+    if (!lean) throw new Error(`looseTenonPlan: buttJoints refused for a reason other than a lean: ${found}`);
+    return looseLeaning(lean.name);
+  }
   if (found.length === 0) return LOOSE_NO_JOINT;
   const r = rulesOf(doc);
   const c = mortiseClearance(doc.units);
@@ -266,12 +287,15 @@ export function looseTenonPlan(doc: SloydDocument, ids: readonly string[], f: Lo
         if (fs.length > 0) { fault = { joint: e.joint, reason: looseFaultReason(e.s.b.name, e.s.face, e.s.from, fs[0]!) }; break; }
       }
       if (fault) break;
-      if (!addsFeatureFault(b, after, doc.bandTypes)) continue;
+      const added = addedFeatureFault(b, after, doc.bandTypes);
+      if (!added) continue;
       // The joint whose own mortises add the fault (the first, in joint order), else the part's last joint.
       const joints = [...new Set(es.map((e) => e.joint))];
-      const culprit = joints.find((k) => addsFeatureFault(b, withNew(b, es.filter((e) => e.joint === k)), doc.bandTypes)) ?? joints[joints.length - 1]!;
+      const alone = joints.map((k) => ({ k, hit: addedFeatureFault(b, withNew(b, es.filter((e) => e.joint === k)), doc.bandTypes) })).find((x) => x.hit);
+      const culprit = alone?.k ?? joints[joints.length - 1]!;
+      const hit = alone?.hit ?? added;
       const e = es.find((x) => x.joint === culprit)!;
-      fault = { joint: culprit, reason: looseFaultReason(e.s.b.name, e.s.face, e.s.from, 'meets' satisfies MortiseFault) };
+      fault = { joint: culprit, reason: looseFeatureFaultReason(e.s.b.name, e.s.face, e.s.from, hit.feature, hit.fault) };
       break;
     }
     if (!fault) break;
