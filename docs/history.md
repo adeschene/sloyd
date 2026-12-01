@@ -8577,7 +8577,7 @@ storage group. The browser checklist itself needed two fix rounds (it claimed be
 
 **Verification.** 24 checks PASS in the user's Chrome (projects built in the page from the fixtures, the real button pressed); 18,
 a mirrored instance, unit-tested only. Two checklist expectations were wrong, not the code: Buying packs the tenon blanks onto the
-parts' board (no separate line), and Plans carries no Loose tenons block (as Splines and Keys). By eye owed: 3, 13, 24 print.
+parts' board (no separate line), and Plans carries no Loose tenons block (as Splines and Keys). By eye 3, 13 and 24 (print) PASSED by the user the same day.
 
 **The copy review (fu 906, `5c32002e`).** The user's "use your suggestions": skips state the need and name the part (as the biscuit
 copy review did), a linked copy's mortise row says whose tenon it is (`via`), Buying got its own planing note, and the parse and
