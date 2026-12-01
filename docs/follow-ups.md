@@ -11964,7 +11964,8 @@ as `slotJointKeys.ts`, or `keyJoints`' clean-kerf cache. **Status:** open (perf;
 tenoned-apron stool with no loose pair paid 1.98 ms per drag frame (1.59 of it `mortiseJoints` claiming the cut tenons' mortises);
 `looseTenonJoints` now runs an exact geometric pre-check (`someLoosePair`) first, 0.27 ms; a loose-tenoned carcase with a divider 2.15 ms
 (the pre-check adds about 0.35 ms there: it builds each candidate's world half twice; sharing them is the obvious next step). No cache
-added. Open (perf; measure first): the cut list, `jointFills`, Buying and `RectTenons` readers, uncached.
+added. Open (perf; measure first): the cut list, `jointFills`, Buying and `RectTenons` readers, uncached; and `looseTenonHalves`
+rebuilds `mortiseShapes` per pair side (O(pairs × mortises) per part; final review M3).
 
 **911. The loose tenons round's record-only residue (review minors, 2026-11-30/12-01).** (a) `looseTenons.ts` copies `norm`, `unit`,
 `world`, `worldDir` and `covered` from `mortiseJoints.ts` / `splines.ts` (a shared vector home would serve both). (b) No turned
@@ -11983,4 +11984,6 @@ Branch `loose-tenon-callouts` off master `b6f4c0a2`; spec `2026-12-01-sloyd-loos
 **912. The loose tenon callouts copy review.** `looseTenonKeyText` is a draft: `Loose tenon, <n> mortise(s) <W> × <T>, <depth> deep`
 (the part's own mortises and depth, in the slot callouts' grammar; fu 904 had drafted `2 tenons`). The key collapses equal lines across
 parts (`A Loose tenon, 1 mortise 2" × 1/4", 1-1/16" deep (8×)` on a door frame), so a rail and a stile with different depths print two
-lines. **Status:** open (copy review, before or with the merge).
+lines. The final review adds (M1) the joint line names no face or place (the plain line did; key lines are otherwise "never where":
+the tag and the part diagram carry it) and (M4) it reads `W × T` where the plain mortise line on the same sheet reads `T × W`.
+**Status:** open (copy review, before or with the merge).
