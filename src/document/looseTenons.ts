@@ -133,3 +133,26 @@ export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): Loos
   const c = mortiseClearance(flat.units);
   return { thickness: Math.min(ma.long, ma.short), width: Math.max(ma.long, ma.short), length: (ma.depth as number) + (mb.depth as number) - 2 * c, material: a.material };
 }
+
+/**
+ * Every part's LOOSE TENON FILLS (spec §5, inv 63, C10), by flat board id, `splineFills`' shape: an EQUAL-VOLUME swap. Each
+ * joined mortise's engaged wood `T × W × h` (`h` its depth less the clearance `c`; the clearance void is a hole, ignored) is
+ * weighed as the tenon's material, part A's. Side A swaps like for like, so it adds nothing; side B adds its fill ONLY when its
+ * material differs from A's, so a same-material project weighs byte for byte as before (G5). Empty with no loose joint.
+ */
+export function looseFills(flat: FlatDocument): Map<string, { volume: number; material: string }[]> {
+  const out = new Map<string, { volume: number; material: string }[]>();
+  const c = mortiseClearance(flat.units);
+  for (const j of looseTenonJoints(flat)) {
+    const a = flat.boards[j.a]!, b = flat.boards[j.b]!;
+    if (b.material === a.material) continue;
+    for (let k = 0; k < j.pairs.length; k += 1) {
+      const t = looseTenonOf(flat, j, k);
+      const mb = mortisesOf(b).find((m) => m.id === j.pairs[k]!.mb)!;
+      const v = { volume: t.thickness * t.width * ((mb.depth as number) - c), material: t.material };
+      const l = out.get(b.id);
+      if (l) l.push(v); else out.set(b.id, [v]);
+    }
+  }
+  return out;
+}

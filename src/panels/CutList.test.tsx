@@ -12,6 +12,7 @@ import { defaultShop, type ShopSettings } from '../document/purchase';
 import { FRAME, frameParts } from '../document/splineFixtures';
 import { applySplines, splinePlan } from '../document/splines';
 import { applyKeys, keyPlan } from '../document/keyedMiters';
+import { doorFrame } from '../document/looseTenonFixtures';
 import { formatLength, IMPERIAL } from '../units/length';
 
 const load = (...boards: Partial<Board>[]) =>
@@ -568,5 +569,43 @@ describe('Keys (keyed miters spec §6)', () => {
     useStore.getState().replaceDocument({ ...createDocument('Frame'), boards: frameParts() });
     render(<CutList onClose={() => {}} />);
     expect(screen.queryByRole('region', { name: 'Keys' })).toBeNull();
+  });
+});
+
+describe('Loose tenons (loose tenons spec §5)', () => {
+  const LINE = '4 × 2" × 2" × 1/4", Pine, loose tenons';
+
+  it('a Loose tenons block before Buying: one numbered row, the series\' tail', () => {
+    useStore.getState().replaceDocument(doorFrame());
+    render(<CutList onClose={() => {}} />);
+    const section = screen.getByRole('region', { name: 'Loose tenons' });
+    expect(within(section).getByRole('heading', { name: 'Loose tenons' })).toBeInTheDocument();
+    const row = within(section).getByText(LINE).closest('tr')!;
+    const last = Math.max(...[...document.querySelectorAll('.cutlist-group .cutlist-num')].map((e) => Number(e.textContent)));
+    expect(within(row).getByText(String(last + 1))).toBeInTheDocument();
+    expect(section.nextElementSibling?.classList.contains('cutlist-buying')).toBe(true);
+  });
+
+  it('hidden parts count (inv 43): every part hidden, the block is unchanged', () => {
+    useStore.getState().replaceDocument(doorFrame());
+    useStore.setState({ hiddenIds: ['stile-l', 'stile-r', 'rail-b', 'rail-t'] });
+    render(<CutList onClose={() => {}} />);
+    expect(within(screen.getByRole('region', { name: 'Loose tenons' })).getByText(LINE)).toBeInTheDocument();
+  });
+
+  it('Buying\'s board layout labels each tenon piece with its Loose tenons row number', () => {
+    useStore.getState().replaceDocument(doorFrame());
+    render(<CutList onClose={() => {}} />);
+    const n = within(screen.getByRole('region', { name: 'Loose tenons' })).getByText(LINE).closest('tr')!.querySelector('.cutlist-num')!.textContent;
+    const pieces = within(screen.getByRole('region', { name: 'Buying' })).getAllByText(/^\d+\. Loose tenons, row/, { selector: 'li' }).map((li) => li.textContent!);
+    expect(pieces).toHaveLength(4);
+    for (const k of pieces) expect(k.startsWith(`${n}. Loose tenons, row ${n} — `)).toBe(true);
+  });
+
+  it('absent with no loose joint', () => {
+    const f = doorFrame();
+    useStore.getState().replaceDocument({ ...f, boards: f.boards.map((b) => ({ ...b, mortises: undefined })) });
+    render(<CutList onClose={() => {}} />);
+    expect(screen.queryByRole('region', { name: 'Loose tenons' })).toBeNull();
   });
 });

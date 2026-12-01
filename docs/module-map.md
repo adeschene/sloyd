@@ -650,6 +650,10 @@ src/
 │   │                     miterKeyCutLines (the cut list's `N keys …` lines, no part name, KM-R10), the Keys block's heading and row (keyRowLine, `cut to a
 │   │                     triangle, trim flush`), Buying's keyPieceName / keyPlaneNote / keyStockLabel, KEY_REFUSAL (joinery, Repair, a joined Refine),
 │   │                     keyedAcross (Stretch)
+│   ├── looseTenonText.ts THE loose-tenon words (→ units; inv 19; copy draft, fu 674): the cut list's Loose tenons block heading
+│   │                     (LOOSE_TENONS_HEADING) and row (looseTenonRowLine, `N × <length> × <width> × <thickness>, <material>, loose tenons`,
+│   │                     the length printed UP at the display tick), Buying's looseTenonPieceName / looseTenonStockLabel (a loose tenon is long
+│   │                     grain, so its planing note is the parts' plain one); Task 5 adds the planner's sentences
 │   ├── dowelledMiters.ts Dowel the miters (dowelled miters §7, invs 50, 66; fu 680): dowelCorners (THE corner finder: splines.ts cornerCandidates with
 │   │                     Key the miters' two changes, the u axes need not be parallel, a collinear scarf refused (dowelScarf); a leaning part, a compound or offset
 │   │                     miter, differing ratios, a miter past 45° refused), DowelFields, dowelLayout (the Auto Count / Diameter / Depth rules, EVEN spacing or
@@ -1599,7 +1603,7 @@ this list moved from there on 2026-10-29, its content unchanged (regrouped into 
   `viewport/TapeTool.tsx` (`parseLength`, for the live preview), `viewport/PlacedDims.tsx` and `viewport/LiveDims.tsx` (`formatLength`, their labels), and `placedDims.ts` (`placedDimLines`' sheet labels, `formatLengthBare`; inv 65), and so do `designCheck.ts` (a metric violation's `shown` copy,
   fu 355; its model `message` stays decimal inches), `sectionView.ts` (the section's heading), `dovetailBench.ts` (the bench
   drawings' strings, `formatLengthBare`), and the copy homes `bandText.ts`, `tenonText.ts`, `rectTenonText.ts`, `stretcherText.ts`, `apronText.ts`, `boxJointText.ts`,
-  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts`, `splineText.ts` (splined miters: every slot and spline string) and `biscuitText.ts` (a biscuit slot's place on its miter face, copy review fu 831; a face slot's centres; Biscuit the joints' too narrow and too thin lengths, fu 847), and `labels.ts` (part labels' strings) (`banding.ts` and
+  `cornerText.ts`, `dovetailText.ts`, `stretchText.ts`, `splineText.ts` (splined miters: every slot and spline string), `looseTenonText.ts` (loose tenons, fu 674: the cut-list row and Buying's labels) and `biscuitText.ts` (a biscuit slot's place on its miter face, copy review fu 831; a face slot's centres; Biscuit the joints' too narrow and too thin lengths, fu 847), and `labels.ts` (part labels' strings) (`banding.ts` and
   `roundTenons.ts`, `rectTenons.ts`, `mortises.ts`, `miterSlots.ts`, `miterSlotFaults.ts`, `biscuitSlots.ts`, `biscuitSlotFaults.ts` and `splines.ts` stay numbers-only).
 - **Deliberately do not:** `viewport/liveDims.ts` (numbers only; `LiveDims.tsx` formats), `snapPoints.ts`, `row.ts` and `weight.ts` (numbers only; its strings are `cutlist.ts`' and
   `quantity.ts`'), and `jointClear.ts` and `jointOverlap.ts` (`jointClear.ts`' `CLEAR_WORDS` and `jointOverlap.ts`' notes name a
