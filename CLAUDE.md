@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `e9cef8ff` (master), bundle `index-COWiMo8a.js`, CSS `index-BhmzVexx.css`, SCHEMA 44** (2026-12-01; `docs/rounds.md`).
-- **Rollback:** free back to `366547dd` bar per-build exceptions (`docs/rounds.md`); the nearest refusing boundary is `9f20152f` (schema 43): export first. Runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** branch `dominos` (fu 899, schema 45) is built, not merged; browser check pending (`docs/browser-verification-dominos.md`). Ask first: jest-dom 8 (fu 890) from 2026-12-03.
+- **Production: `57b4bf54` (master; Dominos, fu 899), bundle `index-sAqnKnys.js`, CSS `index-BhmzVexx.css`, SCHEMA 45** (2026-12-01; `docs/rounds.md`).
+- **Rollback:** SCHEMA 45: any build before `57b4bf54` (nearest `e9cef8ff`, schema 44) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** nothing undeployed. Owed: the Dominos copy review (fu 915). Ask first: jest-dom 8 (fu 890) from 2026-12-03.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
