@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
 import { buttJoints } from '../document/biscuits';
@@ -21,6 +21,7 @@ import { AutoField } from './SplineMiters';
  */
 export function LooseTenons({ ids }: { ids: string[] }) {
   const doc = useStore((s) => s.doc);
+  const tenonId = useId();
   const units = doc.units;
   const looseTenonButts = useStore((s) => s.looseTenonButts);
   const looseTenonAgain = useStore((s) => s.looseTenonAgain);
@@ -56,13 +57,19 @@ export function LooseTenons({ ids }: { ids: string[] }) {
       <h3>{LOOSE_HEADING}</h3>
       {refusal ? <p className="field-error" role="alert">{refusal}</p> : <p className="field-note">{looseJointsCount((joints as unknown[]).length)}</p>}
       <div className="field-grid field-grid-2">
-        <label>
-          {LOOSE_FIELD_TENON}
-          <select value={f.domino ?? ''} onChange={(e) => { setF((p) => ({ ...p, domino: (e.target.value || null) as DominoSize | null })); clear(); }}>
+        <div className="field">
+          <label htmlFor={tenonId}>{LOOSE_FIELD_TENON}</label>
+          <select id={tenonId} className="input" value={f.domino ?? ''} onChange={(e) => {
+            const domino = (e.target.value || null) as DominoSize | null;
+            setF((p) => ({ ...p, domino }));
+            // The three length fields unmount under a Domino and remount clean, so their stale parse-error flags go now.
+            if (domino !== null) setBad((p) => [false, false, false, p[3]]);
+            clear();
+          }}>
             <option value="">{LOOSE_SHOP_MADE}</option>
             {DOMINO_SIZES.map((d) => <option key={d} value={d}>{dominoName(d)}</option>)}
           </select>
-        </label>
+        </div>
         {f.domino === null && (
           <>
           <AutoField label={LOOSE_FIELD_THICKNESS} value={f.thickness} show={show} parse={parseLen} error={LOOSE_PARSE_LENGTH} onCommit={set('thickness')} onErrorChange={flag(0)} />

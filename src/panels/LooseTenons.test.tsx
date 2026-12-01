@@ -114,7 +114,9 @@ describe('the Loose tenons section', () => {
     const user = userEvent.setup();
     const sel = screen.getByLabelText('Tenon') as HTMLSelectElement;
     expect([...sel.options].map((o) => o.text)).toEqual(['Shop-made', 'Domino 4 × 20', 'Domino 5 × 30', 'Domino 6 × 40', 'Domino 8 × 40', 'Domino 8 × 50', 'Domino 10 × 50']);
+    await user.type(screen.getAllByLabelText('Thickness').at(-1)!, '1/2{Enter}');
     await user.type(screen.getAllByLabelText('Width').at(-1)!, '2{Enter}');
+    await user.type(screen.getAllByLabelText('Depth').at(-1)!, '1{Enter}');
     const n = (l: string) => screen.queryAllByLabelText(l).length;
     const [t0, w0, d0, c0] = ['Thickness', 'Width', 'Depth', 'Count'].map(n) as [number, number, number, number];
     await user.selectOptions(sel, 'Domino 5 × 30');
@@ -123,6 +125,19 @@ describe('the Loose tenons section', () => {
     await user.click(button());
     expect(spy).toHaveBeenCalledWith(ALL, expect.objectContaining({ domino: '5x30', width: 2 }));
     await user.selectOptions(sel, 'Shop-made');
-    expect((screen.getAllByLabelText('Width').at(-1) as HTMLInputElement).value).toBe('2"');
+    const v = (l: string) => (screen.getAllByLabelText(l).at(-1) as HTMLInputElement).value;
+    expect([v('Thickness'), v('Width'), v('Depth')]).toEqual(['1/2"', '2"', '1"']);
+  });
+
+  it('a bad length left behind by a Domino round trip does not disable the button', async () => {
+    open(plainDoorFrame(), ALL);
+    const user = userEvent.setup();
+    await user.type(screen.getAllByLabelText('Width').at(-1)!, 'abc{Enter}');
+    expect(button().disabled).toBe(true);
+    const sel = screen.getByLabelText('Tenon');
+    await user.selectOptions(sel, 'Domino 5 × 30');
+    expect(button().disabled).toBe(false);
+    await user.selectOptions(sel, 'Shop-made');
+    expect(button().disabled).toBe(false);
   });
 });
