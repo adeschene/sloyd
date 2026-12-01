@@ -3,8 +3,9 @@ import { useStore } from '../store/store';
 import { flatDocument } from '../document/tree';
 import { buttJoints } from '../document/biscuits';
 import { LOOSE_COUNT_MAX } from '../document/looseTenonPlan';
+import { looseJointsInSelection } from '../document/looseAgain';
 import {
-  LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_THICKNESS, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
+  LOOSE_AGAIN_BUTTON, LOOSE_REMOVE_BUTTON, LOOSE_BUTTON, LOOSE_COUNT, LOOSE_FIELD_COUNT, LOOSE_FIELD_DEPTH, LOOSE_FIELD_THICKNESS, LOOSE_FIELD_WIDTH, LOOSE_HEADING, LOOSE_PARSE_LENGTH,
   looseJointsCount,
 } from '../document/looseTenonText';
 import { formatLength, parseLength } from '../units/length';
@@ -20,6 +21,10 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   const doc = useStore((s) => s.doc);
   const units = doc.units;
   const looseTenonButts = useStore((s) => s.looseTenonButts);
+  const looseTenonAgain = useStore((s) => s.looseTenonAgain);
+  const removeLooseTenons = useStore((s) => s.removeLooseTenons);
+  // Again and Remove (fu 901) show only while the selection holds loose-tenoned joints (Remove's own walk, no list written).
+  const loose = useMemo(() => (ids.length < 1 ? 0 : looseJointsInSelection(doc, ids)), [doc, ids]);
   const joints = useMemo(() => (ids.length < 2 ? [] : buttJoints(flatDocument(doc), ids)), [doc, ids]);
   const [f, setF] = useState<{ thickness: number | null; width: number | null; depth: number | null; count: number | null }>({ thickness: null, width: null, depth: null, count: null });
   const [bad, setBad] = useState<[boolean, boolean, boolean, boolean]>([false, false, false, false]);
@@ -37,11 +42,11 @@ export function LooseTenons({ ids }: { ids: string[] }) {
   const parseCount = (t: string) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= LOOSE_COUNT_MAX ? Number(t) : null);
   const show = (v: number) => formatLength(v, units);
   const set = (k: keyof typeof f) => (n: number | null) => { setF((p) => ({ ...p, [k]: n })); clear(); };
-  const run = () => {
-    const r = looseTenonButts(ids, f);
+  const show_ = (r: { note: string } | string | null) => {
     setError(typeof r === 'string' ? r : null);
     setNote(r !== null && typeof r === 'object' ? r.note : null);
   };
+  const run = () => show_(looseTenonButts(ids, f));
   return (
     <>
       <h3>{LOOSE_HEADING}</h3>
@@ -53,6 +58,12 @@ export function LooseTenons({ ids }: { ids: string[] }) {
         <AutoField label={LOOSE_FIELD_COUNT} value={f.count} show={String} parse={parseCount} error={LOOSE_COUNT} onCommit={set('count')} onErrorChange={flag(3)} />
       </div>
       <button className="add-cut" disabled={refusal !== null || bad.some(Boolean)} onClick={run}>{LOOSE_BUTTON}</button>
+      {loose > 0 && (
+        <>
+          <button className="add-cut" disabled={bad.some(Boolean)} onClick={() => show_(looseTenonAgain(ids, f))}>{LOOSE_AGAIN_BUTTON}</button>
+          <button className="add-cut" onClick={() => show_(removeLooseTenons(ids))}>{LOOSE_REMOVE_BUTTON}</button>
+        </>
+      )}
       {error && <p className="field-error" role="alert">{error}</p>}
       {note && <p className="link-note">{note}</p>}
     </>

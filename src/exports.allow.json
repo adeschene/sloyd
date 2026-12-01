@@ -53,7 +53,6 @@
  "document/biscuits.ts:RemovePlan",
  "document/biscuits.ts:autoBiscuitCount",
  "document/biscuits.ts:faceSlotsInContact",
- "document/biscuits.ts:sharedOutsideSelection",
  "document/biscuits.ts:worldFaceSlot0",
  "document/bodies.ts:PART_GEOMETRY_LIMIT",
  "document/bodies.ts:SmoothJoin",

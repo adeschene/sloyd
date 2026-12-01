@@ -105,7 +105,7 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
  *      parts no longer touching would otherwise leave one-at-a-time removal as the only way). ---- */
 
 /** Remove's plan: every written world part with its new list; the mortises taken; the joints they came from. */
-export interface LooseRemovePlan { parts: Map<string, Board>; mortises: number; joints: number }
+interface LooseRemovePlan { parts: Map<string, Board>; mortises: number; joints: number }
 
 /**
  * The ONE walk under `removeLoosePlan` and `looseJointsInSelection`: (a) every RECOGNISED loose pair (`looseTenonJoints`) with
