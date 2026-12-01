@@ -54,6 +54,14 @@ export function mortisesOf(b: Pick<Board, 'mortises'>): readonly Mortise[] {
   return b.mortises ?? NONE;
 }
 
+/** A mortise centre's across place (fu 902): its distance from the min side of its across dimension (the one neither its entry
+ *  face nor its `along`), `inset` from `'min'`, the part's extent less `inset` from `'max'`. Read by the doubled rows' readers
+ *  (Loose tenon again's kept rows, the Plans key). */
+export function mortiseAcrossPlace(b: Pick<Board, Dimension>, m: Mortise): number {
+  const dim = DIMENSION_ORDER.find((d) => d !== m.face && d !== m.along)!;
+  return m.acrossFrom === 'max' ? b[dim] - m.inset : m.inset;
+}
+
 export function hasMortises(b: Pick<Board, 'mortises'>): boolean {
   return (b.mortises?.length ?? 0) > 0;
 }

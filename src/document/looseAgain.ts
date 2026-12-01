@@ -1,7 +1,8 @@
 import type { Board, DominoSize, Mortise, SloydDocument } from './types';
 import { flatDocument } from './tree';
 import { assertCovers, buttJoints, jointKey, sharedOutsideSelection, stripPerGroup, type ButtJoint } from './biscuits';
-import { withMortises, mortisesOf } from './mortises';
+import { mortiseAcrossPlace, withMortises, mortisesOf } from './mortises';
+import { rowsKept } from './biscuitRows';
 import { claimedMortises, looseOldMortises, looseTenonJoints } from './looseTenons';
 import { looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
 import { leans } from './lean';
@@ -50,7 +51,7 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
   const all = finder(doc, ids);
   if (typeof all === 'string') return all;
   const claimed = claimedMortises(flatDocument(doc));
-  type Job = { k: number; key: string; old: { id: string; mortises: Mortise[] }[]; thickness: number; domino: DominoSize | undefined; material: string | null };
+  type Job = { k: number; key: string; old: { id: string; mortises: Mortise[] }[]; thickness: number; domino: DominoSize | undefined; material: string | null; rows: 1 | 2 };
   const jobs: Job[] = [];
   all.forEach((j, k) => {
     const sides = looseOldMortises(j, claimed);
@@ -62,7 +63,10 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
     // Loose tenon material spec §5 (fu 900): BOTH old halves present and every old mortise storing one material keeps it; else none.
     const mats = new Set(ms.map((m) => m.material));
     const material = sides.every((x) => x.length > 0) && mats.size === 1 ? ms[0]!.material ?? null : null;
-    jobs.push({ k, key: jointKey([j.a, j.b]), old: j.sides.map((s, w) => ({ id: s.b.id, mortises: sides[w]! })), thickness: Math.max(...ms.map((m) => Math.min(m.long, m.short))), domino, material });
+    // Doubled loose tenons spec §4 (fu 902, C4): the rows KEPT, `rowsKept` over side A's old mortises' across centres (1 when none).
+    const placesA = sides[0]!.map((m) => mortiseAcrossPlace(j.sides[0].b, m));
+    const rows = placesA.length > 0 ? rowsKept(placesA) : 1;
+    jobs.push({ k, key: jointKey([j.a, j.b]), old: j.sides.map((s, w) => ({ id: s.b.id, mortises: sides[w]! })), thickness: Math.max(...ms.map((m) => Math.min(m.long, m.short))), domino, material, rows });
   });
   if (jobs.length === 0) return LOOSE_AGAIN_NOTHING;
   const owner = new Map<string, Job>();
@@ -96,6 +100,8 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       dominoFor: (j) => J.get(jointKey([j.a, j.b]))?.domino,
       // A panel pick re-marks every joint (`undefined`: the field's); `Same as the part` keeps each joint's stored material (C7).
       materialFor: (j) => (f.material !== null ? undefined : J.get(jointKey([j.a, j.b]))?.material ?? null),
+      // Rows Auto keeps each joint's rows (C4); a typed Rows goes through the field (BA-R1's precedence).
+      ...(f.rows == null ? { rowsFor: (j: ButtJoint) => J.get(jointKey([j.a, j.b]))?.rows ?? null } : {}),
     });
     if (typeof plan === 'string') return plan;
     if (plan.skipped.length === 0) {

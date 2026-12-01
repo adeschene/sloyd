@@ -3,8 +3,7 @@ import { createDocument } from './document';
 import type { Board, Mortise, SloydDocument } from './types';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
 import { looseTenonJoints } from './looseTenons';
-import { mortiseFaults, mortisesOf } from './mortises';
-import { DIMENSION_ORDER } from './geometry';
+import { mortiseAcrossPlace, mortiseFaults, mortisesOf } from './mortises';
 import { flatDocument, worldParts } from './tree';
 import { thickRail } from './looseTenonFixtures';
 import { looseInTheWay, looseTooThinRows } from './looseTenonText';
@@ -21,11 +20,6 @@ import { mm } from './holes';
 const AUTO: LooseFields = { thickness: null, width: null, depth: null, count: null, domino: null, material: null };
 const METRIC: Units = { display: 'metric-mm', precision: 16 };
 const IDS = ['FL', 'AF'];
-/** A mortise centre's across place from its across dimension's min side (Task 6 moves this into `mortises.ts`). */
-const mortiseAcrossPlace = (b: Board, m: Mortise) => {
-  const dim = DIMENSION_ORDER.find((d) => d !== m.face && d !== m.along)!;
-  return m.acrossFrom === 'max' ? b[dim] - m.inset : m.inset;
-};
 type Plan = Exclude<ReturnType<typeof looseTenonPlan>, string>;
 const docOf = (boards: Board[], units: Units = IMPERIAL): SloydDocument => ({ ...createDocument('Doubled'), units, boards });
 

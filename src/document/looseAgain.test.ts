@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Board, Mortise, SloydDocument } from './types';
 import { createBoard, createDocument, flatDocument } from './document';
-import { plainDoorFrame, plumbTable } from './looseTenonFixtures';
+import { plainDoorFrame, plumbTable, thickRail } from './looseTenonFixtures';
+import { IMPERIAL } from '../units/length';
 import { applyLooseTenons, looseTenonPlan, type LooseFields, type LoosePlan } from './looseTenonPlan';
 import { looseLockedMortises, looseTenonJoints } from './looseTenons';
 import { applyRemoveLoose, looseAgainPlan, looseJointsInSelection, removeLoosePlan } from './looseAgain';
 import { buttJoints } from './biscuits';
-import { mortisesOf, withMortises } from './mortises';
+import { mortiseAcrossPlace, mortisesOf, withMortises } from './mortises';
 import { linkByRole } from './roleLinks';
 import { worldParts } from './tree';
-import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared } from './looseTenonText';
+import { LOOSE_AGAIN_KEPT, LOOSE_AGAIN_NOTHING, LOOSE_REMOVE_NOTHING, looseAgainLinked, looseAgainShared, looseTooThinRows } from './looseTenonText';
 
 /*
  * Loose tenon again Task 3 (fu 901; spec §4): re-plan the selection's loose-tenoned joints. Thickness Auto KEEPS the old; Width,
@@ -192,5 +193,43 @@ describe('removeLoosePlan and looseJointsInSelection (fu 901, spec §5)', () => 
     const some = ALL(doc).filter((id) => id !== stiles[1]!.id);
     expect(removeLoosePlan(doc, some)).toBe(looseAgainLinked(stiles[0]!.name, stiles[1]!.name));
     expect(looseJointsInSelection(doc, some)).toBeGreaterThan(0);
+  });
+});
+
+describe('Loose tenon again keeps a joint\'s rows (fu 902, spec §4 C4)', () => {
+  const rail = (t: number) => ({ ...createDocument('Doubled'), boards: thickRail({ t }) });
+  const placesOn = (p: LoosePlan, id: string) => {
+    const b = p.parts.get(id)!;
+    return [...new Set(mortisesOf(b).map((m) => mortiseAcrossPlace(b, m)))].sort((x, y) => x - y);
+  };
+
+  it('a doubled joint, Rows Auto: two rows again, 3/8" kept, at 7/16"', () => {
+    const doc = tenon(rail(1.5));
+    const p = again(doc);
+    expect(p.doubled).toBe(1);
+    expect(placesOn(p, 'AF')).toEqual([7 / 16, 17 / 16]);
+  });
+
+  it('typed Rows 1: one centred row, the kept 3/8"', () => {
+    const doc = tenon(rail(1.5));
+    const p = again(doc, { rows: 1 });
+    expect(p.doubled).toBe(0);
+    expect(placesOn(p, 'AF')).toEqual([0.75]);
+    for (const m of mortisesOf(p.parts.get('AF')!)) expect(m.short).toBe(3 / 8);
+  });
+
+  it('a single row on thick stock stays single on Rows Auto (kept, not re-decided)', () => {
+    const doc = tenon(rail(1.5), { rows: 1 });
+    const p = again(doc);
+    expect(p.doubled).toBe(0);
+    expect(placesOn(p, 'AF')).toEqual([0.75]);
+  });
+
+  it('a kept 2 that no longer fits (a typed 9/16" on 1 1/2") skips and keeps the old mortises', () => {
+    // c in [9/32 + 1/8, (1 1/2 − 9/16 − 1/8)/2] = [13/32, 13/32]: no 1/16" step. need: c = ceil(6.5)/16 = 7/16, 7/8 + 9/16 + 1/8 = 1 9/16.
+    const doc = tenon(rail(1.5));
+    const p = again(doc, { thickness: 9 / 16 });
+    expect(p.joints).toBe(0);
+    expect(p.skipped.map((s) => s.reason)).toEqual([looseTooThinRows(9 / 16, 25 / 16, IMPERIAL) + LOOSE_AGAIN_KEPT]);
   });
 });
