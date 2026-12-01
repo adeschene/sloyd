@@ -178,7 +178,7 @@ src/
 │   │                     tenon would be SEATED in (seatedInMortise, inv 67 — never exact equality, Amended (build) AT-SD3) unless another part's tenon
 │   │                     is seated in it — apronTaken —, one meeting a same-face mortise refused as a different mortise (metMortise: taken,
 │   │                     or apronLinkedOutsides, when a tenon is seated in it through any user of its Shape; AT-SD10), mortiseFaults on a
-│   │                     trial document, then rectTenonFaults; the APRON_TOP/BOTTOM_SHOULDER, MORTISE_CLEARANCE, APRON_TENON_OFFSET and
+│   │                     trial document, then rectTenonFaults; the APRON_TOP/BOTTOM_SHOULDER, APRON_TENON_OFFSET (mortiseClearance now in mortises.ts) and
 │   │                     APRON_TENON_LENGTH_CAP constants, defaultTenon, defaultTenonLength (the same-length trial from an adjacent face, that
 │   │                     apron's offset toward ITS outside: 1/2" on the stool at 1/8"), defaultTenonOffset (0 when linkedOutsideClash, THE
 │   │                     linked-outsides decider, fires; Add's typed offset above 0 then refuses apronLinkedOutsides; AT-SD10); TenonKeep (Fit: the found offset, the STORED tenons, each
@@ -512,7 +512,7 @@ src/
 │   │                     (shoulder on the old end, exact; the end's miter kept, so it moves out as the tip), every Shape user grown at its
 │   │                     own end with the list mirrored through sideAt/mirrorDim, writeBackParts (keepWorld), the link post-condition;
 │   │                     refuses a leaning part, an unre-faceable end cut, a shrink losing a hole row or mortise; tenonGrow.test.ts
-│   ├── mortises.ts       THE mortise (schema 37, through 38, inv 67; hole-like, NOT in the bodies, inv 50), no → units edge: `sizeFaultIsStep` (a `size` fault caused by the step alone, for its sentence), `stepLeavesStock` (the edge clip's test: a usable step not in the stock); isThrough / mortiseDepth (THE depth reader: stored for a blind mortise, the axis length between the entry and opposite face planes for a through one, which stores NO depth; the exit mouth is the section slid onto the opposite face, `mortiseLines().exit`, `MortiseShape.through`), MORTISE_FIELDS (inv 40) /
+│   ├── mortises.ts       THE mortise (schema 37, through 38, inv 67; hole-like, NOT in the bodies, inv 50), no → units edge: mortiseClearance (THE clearance past a tenon's tip, 1/16" / 2 mm; moved here from aprons.ts, fu 674, so looseTenons.ts reads it without the planners' import graph), `sizeFaultIsStep` (a `size` fault caused by the step alone, for its sentence), `stepLeavesStock` (the edge clip's test: a usable step not in the stock); isThrough / mortiseDepth (THE depth reader: stored for a blind mortise, the axis length between the entry and opposite face planes for a through one, which stores NO depth; the exit mouth is the section slid onto the opposite face, `mortiseLines().exit`, `MortiseShape.through`), MORTISE_FIELDS (inv 40) /
 │   │                     mortiseValues / sameMortise / copyMortise, mortisesOf, hasMortises, withMortises, mirrorMortise(s) / lowerMortises (flag
 │   │                     flips), mortiseAxis (bitVector normalised), mortiseFrame (THE frame: centre, axis, long, short, mouth, bottom; the
 │   │                     flag-relative σ and the stored twist), insideMortise, mortiseRegion, mortiseFaults (THE decider: size, tilt, off-flat —

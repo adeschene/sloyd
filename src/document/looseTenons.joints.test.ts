@@ -248,6 +248,16 @@ describe('looseTenonOf: the derived tenon (spec §5), unrounded', () => {
     expect(looseTenonOf(f, looseTenonJoints(f)[0]!, 0)).toEqual({ thickness: 0.25, width: 2, length: 2, material: 'oak' });
   });
 
+  it('part A\'s mortise stored TURNED (long ↔ short): thickness is still the smaller size, width the larger (Ruling 4)', () => {
+    const m = mortiseOf(doorFrame(), 0, 'sl-b');
+    const f = withMortisePatch(doorFrame(), 0, 'sl-b', { along: 'thickness', station: m.inset, inset: m.station, long: m.short, short: m.long });
+    expect(allSound(f)).toBe(true);
+    const j = looseTenonJoints(f)[0]!;
+    expect(j).toEqual({ a: 0, b: 2, pairs: [{ ma: 'sl-b', mb: 'rb-0' }] });
+    expect(mortiseOf(f, 0, 'sl-b').long).toBe(0.25);
+    expect(looseTenonOf(f, j, 0)).toEqual({ thickness: 0.25, width: 2, length: 2, material: 'pine' });
+  });
+
   it('unequal depths: L = da + db − 2c, unrounded', () => {
     const f = withMortisePatch(rawPair(), 1, 'sl-b', { depth: 1.1 });
     const t = looseTenonOf(f, looseTenonJoints(f)[0]!, 0);

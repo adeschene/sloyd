@@ -1,9 +1,9 @@
 import type { Board, CutFrom, Dimension, Mortise, RectTenon, SloydDocument } from './types';
 import type { V3 } from './angleCuts';
 import { DIMENSION_ORDER, snapStep } from './geometry';
-import { mortiseClearance, mortiseFor, type WorldTenon } from './aprons';
+import { mortiseFor, type WorldTenon } from './aprons';
 import { seatedInMortise } from './mortiseJoints';
-import { hasStep, mortiseDepth, mortiseFaults, mortisesOf, withMortises } from './mortises';
+import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf, withMortises } from './mortises';
 import { hasHaunch, rectTenonCorners, rectTenonsOf, sectionOf } from './rectTenons';
 import { legRefusal } from './stretchers';
 import { fromWorld, toWorld } from './snapPoints';

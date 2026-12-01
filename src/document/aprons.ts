@@ -21,7 +21,7 @@ import { builtTenons } from './roundTenons';
 import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
-import { MORTISE_FIELDS, isThrough, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { MORTISE_FIELDS, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
 import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sectionOf, withRectTenons } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
@@ -551,14 +551,11 @@ export function defaultLegDepth(doc: SloydDocument, legIds: [string, string],
 /** Defaults and constants (Global Constraints, spec §4.1, §4.2), per the units. */
 export const APRON_TOP_SHOULDER = { imperial: 1 / 2, metric: mm(12) } as const;
 export const APRON_BOTTOM_SHOULDER = { imperial: 1 / 4, metric: mm(6) } as const;
-/** The mortise's depth past the tenon's tip (a glue pocket; the tip never bottoms out). */
-export const MORTISE_CLEARANCE = { imperial: 1 / 16, metric: mm(2) } as const;
 export const APRON_TENON_OFFSET = { imperial: 1 / 8, metric: mm(3) } as const;
 /** The cap of `defaultTenonLength` (1-1/4", 32 mm). */
 export const APRON_TENON_LENGTH_CAP = { imperial: 1.25, metric: mm(32) } as const;
 export const apronTopShoulder = (u: Units) => pick(APRON_TOP_SHOULDER, u);
 export const apronBottomShoulder = (u: Units) => pick(APRON_BOTTOM_SHOULDER, u);
-export const mortiseClearance = (u: Units) => pick(MORTISE_CLEARANCE, u);
 export const apronTenonOffset = (u: Units) => pick(APRON_TENON_OFFSET, u);
 
 /** Add apron's typed values on the tenon branch (spec §4.2). `offset` is the TENON's, toward the apron's outside face from
@@ -859,7 +856,7 @@ function metMortise(doc: SloydDocument, world: readonly Board[], leg: Board, met
  * 4a. Add only, a typed offset above 0: a leg linked to a mate whose apron's outside lies the other way
  *    (`linkedOutsideClash`, THE decider `defaultTenonOffset` uses too): `apronLinkedOutsides`, naming the leg and the mate
  *    (Amended (build) AT-SD10);
- * 5. per end (the apron's `min` end first): the mortise (`mortiseFor`, depth `tenonLength + MORTISE_CLEARANCE`) past the tilt
+ * 5. per end (the apron's `min` end first): the mortise (`mortiseFor`, depth `tenonLength + mortiseClearance`) past the tilt
  *    bound (`apronMortiseTooSteep`); an existing mortise of its leg in which the planned tenon would be SEATED
  *    (`seatedInMortise`, THE recogniser, Task 5 — never a looser test; controller ruling, fix round 1: exact equality missed
  *    a linked leg's mortise by ulps off the fixture's coordinates) is REUSED, stored unchanged, unless another world part's
@@ -879,7 +876,7 @@ function metMortise(doc: SloydDocument, world: readonly Board[], leg: Board, met
  * `keep` (Fit again, spec §4.3): `offset` the apron's own (above); `tenons` the apron's STORED tenons (`min` end first), used
  * as they are — ids, sizes, flags and insets — in place of fresh ones, the stock growing by each one's own length and each
  * planned mortise taking its tenon's section where the stored tenon puts it (`keptCentre`); `depths` each end's mortise depth
- * (the `min` end's first) in place of `tenonLength + MORTISE_CLEARANCE`, so the clearance is kept as found.
+ * (the `min` end's first) in place of `tenonLength + mortiseClearance`, so the clearance is kept as found.
  */
 function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOptions, keep?: TenonKeep, except?: ReadonlySet<string>):
   ApronPlan | string {
@@ -1006,7 +1003,7 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
 /**
  * The panel's default Tenon length (spec §4.2), as `defaultLegDepth` for dowels (AP-SD3's rule, mortise for bore): the
  * deepest grid step (`snapStep`; metric `k / 25.4`) at most 1-1/4" (32 mm) at which, on each of the two legs, Add's planned
- * mortise (`mortiseFor`, depth the length plus `MORTISE_CLEARANCE`, at the typed tenon and offset) and one planned THE SAME
+ * mortise (`mortiseFor`, depth the length plus `mortiseClearance`, at the typed tenon and offset) and one planned THE SAME
  * WAY from an ADJACENT long face at the same height — the same tenon, length and offset, its centre line along the other
  * horizontal world axis through the leg's own axis point at the apron's mid-height, moved the offset toward THAT apron's
  * outside (away from the middle of the piece, `pieceMiddle`; the tie rule of `outsideSign`) — are both fault-free by

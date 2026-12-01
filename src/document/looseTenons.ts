@@ -1,9 +1,8 @@
 import type { Board, FlatDocument, Mortise } from './types';
 import type { V3 } from './angleCuts';
-import { hasStep, isThrough, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { hasStep, isThrough, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
 import { mortiseJoints } from './mortiseJoints';
 import { builtRectTenons } from './rectTenons';
-import { mortiseClearance } from './aprons';
 import { toWorld } from './snapPoints';
 import { TOUCH } from './checkTolerances';
 import { add, cross, dot, sub } from './vec';
@@ -21,7 +20,8 @@ import { EPS } from './tolerance';
 /** A recognised loose-tenon joint: parts `a < b` (board indices into `flat.boards`), each pair's mortise ids on `a` and `b`. */
 export interface LooseJoint { a: number; b: number; pairs: { ma: string; mb: string }[] }
 
-/** The derived tenon of one pair (spec §5), UNROUNDED: `thickness = ma.short`, `width = ma.long`,
+/** The derived tenon of one pair (spec §5, Ruling 4), UNROUNDED: `thickness` the smaller of `ma`'s section sizes and `width` the
+ *  larger (a mortise stored in the turned pairing has `long < short`),
  *  `length = ma.depth + mb.depth − 2c` (`c = mortiseClearance`), part A's material (C6). */
 export interface LooseTenon { thickness: number; width: number; length: number; material: string }
 
@@ -123,13 +123,13 @@ export function looseTenonJoints(flat: FlatDocument): LooseJoint[] {
   return out;
 }
 
-/** The derived tenon of pair `k` of joint `j` (spec §5), UNROUNDED (the cut list rounds the blank UP): `T = ma.short`,
- *  `W = ma.long`, `L = ma.depth + mb.depth − 2c`, the material of part A (`flat.boards[j.a]`, C6). */
+/** The derived tenon of pair `k` of joint `j` (spec §5, Ruling 4), UNROUNDED (the cut list rounds the blank UP):
+ *  `T = min(ma.long, ma.short)`, `W = max(…)` (either pairing stores the same rectangle), `L = ma.depth + mb.depth − 2c`, the material of part A (`flat.boards[j.a]`, C6). */
 export function looseTenonOf(flat: FlatDocument, j: LooseJoint, k: number): LooseTenon {
   const pair = j.pairs[k]!;
   const a = flat.boards[j.a]!;
   const ma = mortisesOf(a).find((m) => m.id === pair.ma)!;
   const mb = mortisesOf(flat.boards[j.b]!).find((m) => m.id === pair.mb)!;
   const c = mortiseClearance(flat.units);
-  return { thickness: ma.short, width: ma.long, length: (ma.depth as number) + (mb.depth as number) - 2 * c, material: a.material };
+  return { thickness: Math.min(ma.long, ma.short), width: Math.max(ma.long, ma.short), length: (ma.depth as number) + (mb.depth as number) - 2 * c, material: a.material };
 }

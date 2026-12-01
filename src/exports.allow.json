@@ -25,7 +25,6 @@
  "document/aprons.ts:FoundApron",
  "document/aprons.ts:FoundDowelApron",
  "document/aprons.ts:FoundTenonApron",
- "document/aprons.ts:MORTISE_CLEARANCE",
  "document/aprons.ts:TenonKeep",
  "document/aprons.ts:apronBottomShoulder",
  "document/aprons.ts:apronFrame",

@@ -1,8 +1,9 @@
 import type { BandType, Board, CutFrom, Dimension, Mortise, Region } from './types';
 import type { V3 } from './angleCuts';
+import type { Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
 import { acrossOf, bitVector, withinTiltBound } from './holeTilt';
-import { boardHoles, holeEnvelope, HOLE_EPS, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
+import { boardHoles, holeEnvelope, HOLE_EPS, mm, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
 import { at, boreHull, clipSegment, cross, dot, hullOf, hullsMeet, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
 import { stockChecks } from './holeFaults';
 import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
@@ -114,6 +115,12 @@ export function lowerMortises(stored: Mortise[] | undefined, draft: Pick<Board, 
 const EPS = HOLE_EPS;
 const sgn = (f: CutFrom): 1 | -1 => (f === 'min' ? 1 : -1);
 const ix = (d: Dimension) => DIMENSION_ORDER.indexOf(d);
+
+/** The mortise's depth past the tenon's tip (a glue pocket; the tip never bottoms out): 1/16", 2 mm. Its home is here (moved from
+ *  `aprons.ts`, fu 674) so a reader of mortises (`looseTenons.ts`) takes it without the planners' import graph. */
+const MORTISE_CLEARANCE = { imperial: 1 / 16, metric: mm(2) } as const;
+/** THE clearance of a blind mortise past its tenon's tip, per the units. */
+export const mortiseClearance = (u: Units) => (u.display === 'metric-mm' ? MORTISE_CLEARANCE.metric : MORTISE_CLEARANCE.imperial);
 
 /** Whether the mortise runs through to the opposite face (schema 38). */
 export function isThrough(m: Pick<Mortise, 'through'>): boolean {
