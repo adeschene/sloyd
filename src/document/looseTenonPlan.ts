@@ -7,7 +7,7 @@ import {
   autoStopNeed, boxEnd, cutStops, linkSplit, oneTargetPerGroup, outsideDefinition, runBox, symmetricRound, writePlanned,
   type FoundCorner, type Side,
 } from './splines';
-import { mirrorMortise, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
+import { mirrorMortise, mortiseAcrossPlace, mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
 import { looseTenonJoints } from './looseTenons';
 import { addedMiterSlotFaults } from './miterSlotFaults';
 import { addedMiterKeyFaults } from './miterKeyFaults';
@@ -436,16 +436,19 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const bad = corners();
     if (bad) {
       const other = nameOfJoint(bad.earlier);
+      // C10 (final review): the EARLIER joint's second row may be what the later one meets; an Auto-doubled earlier joint is retried
+      // single too, so Auto never loses a joint one row would cut.
+      if (autoDoubled.has(bad.earlier)) retry.push(pairKey(taken[bad.earlier]!.a, taken[bad.earlier]!.b));
       skipTaken(bad.later, bad.part === undefined ? looseWouldMeet(other) : bad.shopMade ? looseMeetsDomino(other, bad.part) : dominoWouldMeet(other, bad.part));
       continue;
     }
-    let fault: { joint: number; reason: string } | null = null;
+    let fault: { joint: number; part: string; reason: string } | null = null;
     for (const [id, es] of onPart()) {
       const b = byId.get(id)!;
       const after = withNew(b, es);
       for (const e of es) {
         const fs = mortiseFaults(after, mortiseOf(doc, e, c), doc.bandTypes);
-        if (fs.length > 0) { fault = { joint: e.joint, reason: looseFaultReason(e.s.b.name, e.s.face, e.s.from, fs[0]!) }; break; }
+        if (fs.length > 0) { fault = { joint: e.joint, part: id, reason: looseFaultReason(e.s.b.name, e.s.face, e.s.from, fs[0]!) }; break; }
       }
       if (fault) break;
       const added = addedFeatureFault(b, after, doc.bandTypes);
@@ -456,17 +459,32 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       const culprit = alone?.k ?? joints[joints.length - 1]!;
       const hit = alone?.hit ?? added;
       const e = es.find((x) => x.joint === culprit)!;
-      fault = { joint: culprit, reason: looseFeatureFaultReason(e.s.b.name, e.s.face, e.s.from, hit.feature, hit.fault) };
+      fault = { joint: culprit, part: id, reason: looseFeatureFaultReason(e.s.b.name, e.s.face, e.s.from, hit.feature, hit.fault) };
       break;
     }
     if (!fault) break;
+    // C10 (final review): any OTHER Auto-doubled joint on the faulted part may be the cause; it is retried single too.
+    for (const e of onPart().get(fault.part) ?? []) {
+      if (e.joint !== fault.joint && autoDoubled.has(e.joint)) retry.push(pairKey(taken[e.joint]!.a, taken[e.joint]!.b));
+    }
     skipTaken(fault.joint, fault.reason);
   }
   if (live.size === 0) return { parts: new Map(), joints: 0, skipped, skippedIds, newTypes: [], doubled: 0 };
 
   // Step 9: the document rules (`buttBiscuitPlan`'s, in loose-tenon words).
   const kept = onPart();
-  const fresh = new Map([...kept].map(([id, es]) => [id, es.map((e) => mortiseOf(doc, e, c))]));
+  // C11 (fu 902): each part's list orders a station's two mortises by ITS OWN stored frame's across place, min side first, so mirrored
+  // copies of one storage target store one list (`agreeMortises` compares position by position). A single row has one mortise per
+  // station: its order is unchanged.
+  const fresh = new Map([...kept].map(([id, es]) => {
+    const b = byId.get(id)!;
+    const keyed = es.map((e) => {
+      const m = mortiseOf(doc, e, c);
+      return { e, m, at: mortiseAcrossPlace(b, storedMortiseForm(doc, b, [m])[0]!) };
+    });
+    keyed.sort((x, y) => x.e.joint - y.e.joint || x.e.k - y.e.k || x.at - y.at);
+    return [id, keyed.map((x) => x.m)];
+  }));
   const nameOf = (id: string) => flat.boards.find((w) => w.id === id)?.name ?? byId.get(id)!.name;
   const disagree = oneTargetPerGroup(doc, byId, fresh, (b, ms) => storedMortiseForm(doc, b, ms), agreeMortises, nameOf, looseLinkedDisagree);
   if (disagree) return disagree;

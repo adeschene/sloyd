@@ -5,7 +5,7 @@ import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenon
 import { looseTenonJoints } from './looseTenons';
 import { mortiseAcrossPlace, mortiseFaults, mortisesOf } from './mortises';
 import { flatDocument, worldParts } from './tree';
-import { thickRail } from './looseTenonFixtures';
+import { plumbTable, thickRail } from './looseTenonFixtures';
 import { looseInTheWay, looseTooThinRows } from './looseTenonText';
 import { IMPERIAL, type Units } from '../units/length';
 import { mm } from './holes';
@@ -320,4 +320,70 @@ describe('Auto falls back to one row after the decider (C10, the re-run)', () =>
   });
   // The corner rule's own skip of a doubled Auto joint needs a leg too small to shorten into (h under 3/8"): a 3" leg never reaches
   // it with these aprons, so the re-run is tested through step 8 only (the same loop serves both).
+});
+
+describe('final review fixes (fu 902)', () => {
+  it('Important 1 (C11): a leg definition placed plain and mirrored, a plain 1 1/2" apron into each: Auto plans both, doubled', () => {
+    // The leg (3" × 3" × 28") is the definition; the second copy is mirrored across its local X, which is the joint's across axis
+    // (the left-apron arrangement: thickness along X). Each apron is a plain world part.
+    const [leg, , al] = thickRail({ t: 1.5, withLeft: true }).sort((a, b) => a.id.localeCompare(b.id)).reduce((acc, b) => {
+      if (b.id === 'FL') acc[0] = b; else if (b.id === 'AF') acc[1] = b; else acc[2] = b;
+      return acc;
+    }, [] as Board[]);
+    const X = 40;
+    const d = { id: 'd', boards: [leg!], instances: [], hardware: [] };
+    const inst = (id: string, x: number, mirrored: boolean) => ({ id, name: `Leg ${id}`, definition: 'd', position: [x, 0, 0] as [number, number, number], rotation: 0 as const, ...(mirrored ? { mirrored: true as const } : {}) });
+    const legs: SloydDocument = { ...createDocument('Legs'), definitions: [d], instances: [inst('i1', 0, false), inst('i2', X, true)] };
+    // The mirrored copy's world min corner, read back (never assumed): the right apron sits on it as the left one sits on the first.
+    const leg2 = worldParts(legs).find((b) => b.id.startsWith('i2'))!;
+    const right = { ...al!, id: 'AR', name: 'Right apron', position: [leg2.position[0] + (al!.position[0] as number), al!.position[1], al!.position[2]] as [number, number, number] };
+    const doc: SloydDocument = { ...legs, boards: [{ ...al!, name: 'Left apron' }, right] };
+    const ids = worldParts(doc).map((b) => b.id);
+    const rows1 = looseTenonPlan(doc, ids, { ...AUTO, rows: 1 });
+    if (typeof rows1 === 'string') throw new Error(`rows 1 refused: ${rows1}`);
+    expect(rows1.joints).toBe(2);
+    const p = looseTenonPlan(doc, ids, AUTO);
+    if (typeof p === 'string') throw new Error(`refused: ${p}`);
+    expect(p.joints).toBe(2);
+    expect(p.doubled).toBe(2);
+    sound(doc, p);
+  });
+
+  it('C11: each part stores a station\'s two mortises min side first in its own frame', () => {
+    const doc = docOf(thickRail({ t: 1.5 }));
+    const p = plan(doc);
+    for (const id of ['FL', 'AF']) {
+      const b = p.parts.get(id)!;
+      const at = fresh(doc, p, id).map((m) => mortiseAcrossPlace(b, m));
+      expect(at).toEqual([...at].sort((x, y) => x - y));
+    }
+  });
+
+  it('Important 2 (C10): a 1 3/4" leg with two 1 1/2" aprons (1/8" in): Auto loses no joint Rows 1 cuts', () => {
+    const doc = docOf(plumbTable(true, { leg: 1.75, apron: 1.5 }).filter((b) => ['FL', 'AF', 'AL'].includes(b.id)));
+    const ids = ['FL', 'AF', 'AL'];
+    const one = looseTenonPlan(doc, ids, { ...AUTO, rows: 1 });
+    if (typeof one === 'string') throw new Error(one);
+    expect(one.joints).toBe(2);
+    const p = looseTenonPlan(doc, ids, AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.skipped).toEqual([]);
+    expect(p.joints).toBe(2);
+    sound(doc, p);
+  });
+
+  it('Important 2 (C10): a 1 3/4" leg, a 1 1/2" apron and a 3/4" apron: Auto loses no joint Rows 1 cuts', () => {
+    // The 3/4" apron is centred on its face (1/2" in); the 1 1/2" one 1/8" in.
+    const thick = plumbTable(true, { leg: 1.75, apron: 1.5 }).filter((b) => ['FL', 'AF'].includes(b.id));
+    const thin = plumbTable(true, { leg: 1.75, apron: 0.75 }).filter((b) => b.id === 'AL');
+    const doc = docOf([...thick, ...thin]);
+    const ids = ['FL', 'AF', 'AL'];
+    const one = looseTenonPlan(doc, ids, { ...AUTO, rows: 1 });
+    if (typeof one === 'string') throw new Error(one);
+    const p = looseTenonPlan(doc, ids, AUTO);
+    if (typeof p === 'string') throw new Error(p);
+    expect(p.joints).toBe(one.joints);
+    expect(p.skipped).toEqual([]);
+    sound(doc, p);
+  });
 });
