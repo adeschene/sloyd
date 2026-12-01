@@ -175,6 +175,8 @@ export const LOOSE_FIELD_THICKNESS = 'Thickness';
 export const LOOSE_FIELD_WIDTH = 'Width';
 export const LOOSE_FIELD_DEPTH = 'Depth';
 export const LOOSE_FIELD_COUNT = 'Count';
+/** The Rows select (fu 902): biscuits' label and option words, one home (`biscuitText.ts`). */
+export { BISCUIT_FIELD_ROWS as LOOSE_FIELD_ROWS, BISCUIT_ROWS_LABEL as LOOSE_ROWS_LABEL } from './biscuitText';
 /** A typed Thickness, Width or Depth that is not a positive length. */
 export const LOOSE_PARSE_LENGTH = 'Enter a length more than zero.';
 /** The section's count of offered joints. */

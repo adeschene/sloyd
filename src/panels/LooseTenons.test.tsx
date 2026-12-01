@@ -71,7 +71,7 @@ describe('the Loose tenons section', () => {
     await user.type(screen.getAllByLabelText('Thickness').at(-1)!, '3/8{Enter}');
     await user.type(screen.getAllByLabelText('Count').at(-1)!, '2{Enter}');
     await user.click(button());
-    expect(spy).toHaveBeenCalledWith(expect.arrayContaining(ALL), { thickness: 0.375, width: null, depth: null, count: 2, domino: null, material: null });
+    expect(spy).toHaveBeenCalledWith(expect.arrayContaining(ALL), { thickness: 0.375, width: null, depth: null, count: 2, domino: null, material: null, rows: null });
     expect(screen.getByText('Loose-tenoned 4 joints.')).toBeTruthy();
     await user.type(screen.getAllByLabelText('Width').at(-1)!, '1{Enter}');
     expect(screen.queryByText('Loose-tenoned 4 joints.')).toBeNull();
@@ -205,5 +205,40 @@ describe('the Tenon material select (fu 900)', () => {
     expect(select().value).toBe('');
     await user.click(button());
     expect(fn).toHaveBeenCalledWith(ALL, expect.objectContaining({ material: null }));
+  });
+});
+
+describe('the Rows select (fu 902)', () => {
+  // Biscuit the joints has its own Rows select above this section: the Loose tenons one is the last.
+  const rows = () => {
+    const heading = screen.getByRole('heading', { name: 'Loose tenons' });
+    const after = screen.queryAllByLabelText('Rows').filter((x) => heading.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after).toHaveLength(1);
+    return after[0] as HTMLSelectElement;
+  };
+
+  it('sits after Count with Auto, 1, 2 (Auto by default); Rows 2 is passed to the store; a change clears the note', async () => {
+    const spy = vi.fn(() => ({ joints: 4, skipped: 0, note: 'Loose-tenoned 4 joints.' }));
+    useStore.setState({ looseTenonButts: spy });
+    open(plainDoorFrame(), ALL);
+    const user = userEvent.setup();
+    const sel = rows();
+    expect([...sel.options].map((o) => o.text)).toEqual(['Auto', '1', '2']);
+    expect(sel.value).toBe('auto');
+    const count = screen.getAllByLabelText('Count').at(-1)!;
+    expect(count.compareDocumentPosition(sel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.selectOptions(sel, '2');
+    await user.click(button());
+    expect(spy).toHaveBeenCalledWith(expect.arrayContaining(ALL), expect.objectContaining({ rows: 2 }));
+    expect(screen.getByText('Loose-tenoned 4 joints.')).toBeTruthy();
+    await user.selectOptions(sel, 'auto');
+    expect(screen.queryByText('Loose-tenoned 4 joints.')).toBeNull();
+  });
+
+  it('shows with a Domino picked too', async () => {
+    open(plainDoorFrame(), ALL);
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText('Tenon'), 'Domino 5 × 30');
+    expect([...rows().options].map((o) => o.text)).toEqual(['Auto', '1', '2']);
   });
 });

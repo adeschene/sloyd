@@ -70,7 +70,9 @@ describe('the Biscuit the joints section', () => {
   it('a Rows select (Auto, 1, 2); choosing 2 passes rows: 2', async () => {
     const user = userEvent.setup();
     open(docOf(carcase()), ALL);
-    const sel = screen.getAllByLabelText('Rows').at(-1) as HTMLSelectElement;
+    // The last Rows select ABOVE the Loose tenons section (fu 902 added its own below).
+    const loose = screen.queryByRole('heading', { name: 'Loose tenons' });
+    const sel = screen.getAllByLabelText('Rows').filter((x) => !loose || (loose.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_PRECEDING)).at(-1) as HTMLSelectElement;
     expect(Array.from(sel.options).map((o) => o.text)).toEqual(['Auto', '1', '2']);
     const fn = vi.fn(() => ({ joints: 3, skipped: 0, note: 'ok' }));
     act(() => useStore.setState({ biscuitButts: fn }));
