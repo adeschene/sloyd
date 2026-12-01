@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `6322bce1` (master; fu 920), bundle `index-DwXWVK65.js`, CSS `index-BhmzVexx.css`, SCHEMA 46** (2026-12-01; `docs/rounds.md`).
-- **Rollback:** SCHEMA 46: any build before `0d813918` (nearest `e41155ab`, schema 45) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **Production: `3f893d93` (master; fu 900 + 921), bundle `index-CQKAuVjT.js`, CSS `index-BhmzVexx.css`, SCHEMA 47** (2026-12-01; `docs/rounds.md`).
+- **Rollback:** SCHEMA 47: any build before `3f893d93` (nearest `6322bce1`, schema 46) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT:** nothing undeployed. Ask first: jest-dom 8 (fu 890) from 2026-12-03.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
