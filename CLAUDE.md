@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `deae598c` (master; fu 922 + 923), bundle `index-Dtnf0sRA.js`, CSS `index-BhmzVexx.css`, SCHEMA 47** (2026-12-02; `docs/rounds.md`).
-- **Rollback:** free to `918d20d4`, `d4818ff7` and `3f893d93` (fu 922/923, 907, 902: no schema change). SCHEMA 47: any build before `3f893d93` (nearest `6322bce1`, schema 46) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** nothing undeployed. Ask first: jest-dom 8 (fu 890) from 2026-12-03; loose-tenon residue 898, 905 (903 closed 2026-12-02 by measurement).
+- **Production: `af5cca2a` (master; fu 898 + 924, round-ended mortises), bundle `index-DBuaMSMK.js`, CSS `index-BhmzVexx.css`, SCHEMA 48** (2026-12-02; `docs/rounds.md`).
+- **Rollback:** SCHEMA 48: any build before it (nearest `deae598c`, schema 47) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** nothing undeployed. Owed to the user: fu 898's smoothness by eye (screen and print). Ask first: jest-dom 8 (fu 890) from 2026-12-03; loose-tenon residue 905, 926 (903 closed 2026-12-02 by measurement).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
