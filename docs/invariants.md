@@ -3626,7 +3626,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       `ends: 'round'` (shop-made, written only by the loose tenon planner on BOTH halves, never `'square'`, never `undefined`) or ANY
       Domino (round by its size: a Domino NEVER stores `ends`, the loader drops the key on one, C9). **`roundEnded` (`mortises.ts`) is the
       ONE predicate; a tilted or twisted mortise is never round-ended** (C10; the loader drops a mortise storing `ends` with a tilt, a
-      twist or a step). **`stadiumRings` is the stadium's ONE home**: the LONGER section side's ends are half circles of radius
+      twist or a step). **`stadiumRings` is the stadium's ONE home** (in `hulls.ts` since fu 926, beside `prismPlanes`): the LONGER section side's ends are half circles of radius
       `min(long, short) / 2`, chords with every vertex ON the arc (inscribed), `HOLE_SEGMENTS / 2` per end for the shape
       (`MortiseShape.round`) and `DRAWING_HOLE_SEGMENTS / 2` for drawings. **Every fault, pair, overlap, region and meets test JUDGES
       the RECTANGLE** (`MortiseShape.mouth`/`bottom`, `mortiseFaults`, `mortiseHulls`, `mortiseRegion`, the recognisers, the corner
