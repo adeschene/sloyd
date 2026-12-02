@@ -12129,7 +12129,7 @@ rounded cut tenon (its edges or its cheeks) to pair with. **Status:** open (feat
 `2026-12-02-sloyd-round-cut-tenons-design.md`, plan beside it; SCHEMA 49; invs 16, 40, 67): `RectTenon.ends: 'round'` (a stadium section,
 the round mortise's chords); seating both or neither (a Domino mortise seats none); `Tenon ends` and `Mortise ends` in Properties;
 Mortise to fit and apron Fit carry ends; `round-haunch` and `round-shape` faults; no facet lines, silhouettes from the stadium, apex and
-centre snaps. Copy: fu 928. Not merged, not deployed; browser check `docs/browser-verification-round-cut-tenons.md` pending.
+centre snaps. Copy: fu 928. Not merged, not deployed; browser check `docs/browser-verification-round-cut-tenons.md` run 2026-12-02: 11 PASS, row 12 (by eye) owed.
 
 **927. The round-ended mortises final review's minors (fu 898).** (M1) a FAULTED round mortise that breaks out of the stock (run past an
 end, or out a side) leaks 114–168 open mesh edges against a square one's 24 (the square leak is on master; only the off-flat-by-edging
@@ -12144,7 +12144,8 @@ unreachable from the UI). The review's I1 (a square-section round mortise's ring
 the planners' `be round-ended and tilted` / `would be round-ended and tilted`, `be round with a haunch`); Mortise to fit's
 `MORTISE_FIT_ROUND_TILTED` (also apron Fit's, where "fitted" may read oddly) and `MORTISE_FIT_ENDS_CHANGED`; the disabled-select titles
 `ENDS_HAUNCHED`, `HAUNCH_ROUND`, `MORTISE_ENDS_LOCKED`. Also: whether Buying should say to round a cut tenon (it lists the stock, not the
-tenon). **Status:** open (copy review, before or with the merge).
+tenon); and Mortise to fit's readout for a round tenon (`Cuts a 1/4" × 2-1/2", 1-1/16" deep mortise in …`) does not say the mortise is
+round-ended (found in the browser check). **Status:** open (copy review, before or with the merge).
 
 **929. The round-edged cut tenons final review's minors (fu 926).** (M2) a round tenon's SHOULDER section-centre snap point sits inside the
 wood (spec §7 asked for it; the tip centre is on the tip face): inv 16's "a marker sits on a drawn feature" — keep or drop, ask the owner;
