@@ -11,7 +11,7 @@ import { looseLeaning } from './looseTenonText';
 import { apronOf, apronPlan, apronRefitPlan, type ApronPlan, type ApronRefitPlan, type FoundApron } from './aprons';
 import { mapWorld } from './treeEdit';
 import { withMortises } from './mortises';
-import { APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseLinked, apronReadout } from './apronText';
+import { APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseLinked, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
 import { formatLength } from '../units/length';
 import { dominoName } from './looseTenonText';
 import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
@@ -219,7 +219,7 @@ describe('the loose readout (apron loose tenon spec §6.2)', () => {
   });
   it('round-ended shop-made', () => {
     const d = addLooseApron(table(), 'Front left', 'Front right', { ends: 'round' });
-    expect(read(d)).toBe(`Between Front left and Front right, top at 28" · round-ended loose tenons 1/4" × 2" × ${lengthOf(d)} at each end`);
+    expect(read(d)).toBe(`Between Front left and Front right, top at 28" · round-edged loose tenons 1/4" × 2" × ${lengthOf(d)} at each end`);
   });
   it('a count of two', () => {
     const d = addLooseApron(table(), 'Front left', 'Front right', { width: 9 });
@@ -401,5 +401,15 @@ describe('pins from the final review', () => {
     expect(ms[0]).toEqual(front);
     expect(ms[1]!.depth).toBe(1 / 2 + 1 / 16);
     expect(jointsOf(d)).toHaveLength(4);
+  });
+});
+
+describe('copy review (fu 930): the apron loose tenon sentences, verbatim', () => {
+  it('reads each sentence as reviewed', () => {
+    expect(apronLooseNoJoint('Front left')).toBe('The apron\'s end wouldn\'t sit flat against Front left, so it can\'t take a loose tenon there.');
+    expect(apronLooseLinked('Front left')).toBe('Front left shares its mortises with another part (a link or a copy), so a loose-tenoned apron would cut the same mortise in each — unlink it or make it unique first.');
+    expect(apronLooseSkipped('Apron', 'Front left', 'the joint is too thin')).toBe('Can\'t loose-tenon Apron – Front left: the joint is too thin.');
+    expect(apronLooseUnpaired('Apron', 'Front right')).toBe('Apron\'s loose tenon would no longer meet its mortise in Front right — move Front right back, then fit the apron again.');
+    expect(APRON_JOINTS.loose).toBe('Loose tenon');
   });
 });

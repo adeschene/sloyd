@@ -58,10 +58,11 @@ export type ApronReadoutFields = { top: number } & (
   | { joint: 'loose'; looseEnds: readonly [LooseReadout, LooseReadout] });
 /** One loose end as the readout says it (apron loose tenon spec §6.2). */
 type LooseReadout = ReadoutTenon & { count: number; domino: DominoSize | null; round: boolean };
-/** One loose end's words: `2 Dominos 5 × 30`, `Domino 5 × 30`, or `[2 ][round-ended ]loose tenons <t> × <w> × <L>`. Draft copy. */
+/** One loose end's words: `2 Dominos 5 × 30`, `Domino 5 × 30`, or `[2 ][round-edged ]loose tenons <t> × <w> × <L>` (copy reviewed, fu 930:
+ *  the tenon is round-EDGED, its mortise round-ended, fu 928's terms). */
 const looseEndText = (e: LooseReadout, units: Units) => (e.domino !== null
   ? (e.count > 1 ? `${e.count} ${dominoName(e.domino).replace(/^Domino/, 'Dominos')}` : dominoName(e.domino))
-  : `${e.count > 1 ? `${e.count} ` : ''}${e.round ? 'round-ended ' : ''}loose tenons ${tenonSize(e, units)}`);
+  : `${e.count > 1 ? `${e.count} ` : ''}${e.round ? 'round-edged ' : ''}loose tenons ${tenonSize(e, units)}`);
 const sameLoose = (a: LooseReadout, b: LooseReadout) => sameSize(a, b) && a.count === b.count && a.domino === b.domino && a.round === b.round;
 type ReadoutTenon = { thickness: number; width: number; length: number };
 
@@ -158,16 +159,16 @@ export const apronHaunchAngle = (leg: string) =>
   `${leg}'s mortise can't take this apron's haunch at this angle — clear the haunch or re-make the joint.`;
 /** One line per part that received a mortise through its link (a Shape's other user, a definition's other placement). */
 /** Add apron, Loose tenon (apron loose tenon spec §5.2): a leg whose face the apron's end does not sit square against, so the
- *  loose planner finds no joint there. New copy, copy review. */
-export const apronLooseNoJoint = (leg: string) => `${leg} has no face the apron's end sits square against — it can't take a loose tenon.`;
+ *  loose planner finds no joint there. Copy reviewed (fu 930). */
+export const apronLooseNoJoint = (leg: string) => `The apron's end wouldn't sit flat against ${leg}, so it can't take a loose tenon there.`;
 /** Add apron, Loose tenon: a leg linked to (or a copy of) another part, Ruling T1-b. New copy, copy review. */
 export const apronLooseLinked = (leg: string) =>
-  `${leg} is linked to another part, and a loose-tenoned apron would need the same mortise in each — unlink it first.`;
+  `${leg} shares its mortises with another part (a link or a copy), so a loose-tenoned apron would cut the same mortise in each — unlink it or make it unique first.`;
 /** Add apron, Loose tenon: one of the two joints the loose planner skips (its reason a clause, `looseSkipped`'s shape). New copy, copy review. */
 export const apronLooseSkipped = (a: string, b: string, reason: string) => `Can't loose-tenon ${a} – ${b}: ${reason}.`;
 /** Fit again, a loose apron (apron loose tenon spec §7.3): a moved leg mortise that would not pair with the apron's. New copy, copy review. */
 export const apronLooseUnpaired = (apron: string, leg: string) =>
-  `${apron}'s loose tenon wouldn't meet its mortise in ${leg} — move ${leg} back, or remove the loose tenons and join it again.`;
+  `${apron}'s loose tenon would no longer meet its mortise in ${leg} — move ${leg} back, then fit the apron again.`;
 export const apronMortiseLinkNote = (part: string) => `${part} got this mortise too, through its link.`;
 
 /** The `<words>` of a mortise fault. `meets` is told apart: another mortise, or a hole (`hole`). */

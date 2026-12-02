@@ -346,8 +346,8 @@ describe('the Apron section, Loose tenon (apron loose tenon spec §5.4)', () => 
     open(linkedTableDocument(true), 'Front left', 'Front right');
     await userEvent.selectOptions(joint(), 'loose');
     await userEvent.click(addButton());
-    expect(screen.getByRole('alert')).toHaveTextContent('unlink it first');
+    expect(screen.getByRole('alert')).toHaveTextContent('unlink it or make it unique first');
     await userEvent.selectOptions(joint(), 'dowels');
-    expect(screen.queryByText(/unlink it first/)).toBeNull();
+    expect(screen.queryByText(/unlink it or make it unique first/)).toBeNull();
   });
 });

@@ -397,7 +397,7 @@ describe('Add apron, Loose tenon (apron loose tenon spec §5.3)', () => {
   it('a refusal writes nothing', () => {
     setup(linkedTableDocument(true));
     const before = s().doc;
-    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toMatch(/unlink it first/);
+    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toMatch(/unlink it or make it unique first/);
     expect(s().doc).toBe(before);
   });
   it('the new apron is selected', () => {
