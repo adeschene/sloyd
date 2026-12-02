@@ -31,8 +31,8 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `918d20d4` (master; fu 907), bundle `index-reU5tOro.js`, CSS `index-BhmzVexx.css`, SCHEMA 47** (2026-12-02; `docs/rounds.md`).
-- **Rollback:** free to `d4818ff7` and `3f893d93` (fu 907, 902: no schema change). SCHEMA 47: any build before `3f893d93` (nearest `6322bce1`, schema 46) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **Production: `deae598c` (master; fu 922 + 923), bundle `index-Dtnf0sRA.js`, CSS `index-BhmzVexx.css`, SCHEMA 47** (2026-12-02; `docs/rounds.md`).
+- **Rollback:** free to `918d20d4`, `d4818ff7` and `3f893d93` (fu 922/923, 907, 902: no schema change). SCHEMA 47: any build before `3f893d93` (nearest `6322bce1`, schema 46) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
 - **NEXT:** nothing undeployed. Ask first: jest-dom 8 (fu 890) from 2026-12-03.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
@@ -513,7 +513,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–920). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–923). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 
