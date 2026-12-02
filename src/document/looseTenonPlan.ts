@@ -30,7 +30,7 @@ import { rowConsts, rowDistance, twoRowNeed, webBound, type RowsField } from './
 import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
-  dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows, dominoNoRoomToStagger, dominoLinkedMeet, dominoNoRoomPastStored, dominoLinkedMeetStored,
+  dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows, dominoNoRoomToStagger, dominoLinkedMeet, dominoNoRoomPastStored, dominoLinkedMeetStored, dominoLinkedNoRoom,
 } from './looseTenonText';
 import { storageKey } from './treeEdit';
 
@@ -233,6 +233,10 @@ type LooseOpts = {
    *  standing alone (`plainOf`) but whose mortises every link-mate shares. A part whose storage another WORLD part shares is never
    *  staggered on either; this names the ones the planner cannot see as shared. */
   noStagger?: ReadonlySet<string>;
+  /** World part ids on which the FACE RULE applies (fu 936, Domino linked faces spec): a planned Domino entering one of the part's
+   *  `thickness` faces is always offset along its run by `ceilGrid(W + TOUCH)` (a FIXED shift, set before step 7 and kept through
+   *  every skip), so every link-mate's faces agree whatever the order. Add apron passes its Shape-user legs; nothing else does. */
+  offsetFaces?: ReadonlySet<string>;
 };
 
 /** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
@@ -268,6 +272,8 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   /** The STAGGER per taken joint (fu 932 M3, Domino corner stagger spec): a later Domino joint's shift along A's run, on the grid;
    *  absent = 0. Cleared by every skip (the rule re-runs from unshifted stations, as from unshortened depths). */
   const shift = new Map<number, number>();
+  /** The FACE RULE's shifts (fu 936): per joint, set once before step 7, never cleared by a skip (they depend on no other joint). */
+  const fixedShift = new Map<number, number>();
   /** The taken joints planned with two rows on Auto (C10). */
   const autoDoubled = new Set<number>();
   const skipJoint = (j: ButtJoint, reason: string) => { skipped.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason }); skippedIds.push([j.a, j.b]); };
@@ -429,6 +435,19 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    * grid; the least `|s|` allowed wins, a tie going UP the world when the run has a vertical component, else toward A's run start.
    * `mortiseFaults` (step 8) still confirms.
    */
+  /** Entry `e`'s run on part `b` (in `b`'s frame): `i` the axis it runs along, `sign` its direction per unit of `s`, and `prefer` the
+   *  tie's sign of `s` — up the world when the run climbs or falls, else toward A's run start IN ITS STORED FRAME (a negative `s`; a
+   *  positive one when A is mirrored along the run, step 6's `flip`; fu 932 M3 final review M5). Null off `b`'s axes. */
+  const runOn = (e: Entry, b: Board): { i: number; sign: number; prefer: number } | null => {
+    const c0 = mortiseFrame(b, mortiseOf(doc, e, c)).centre;
+    const c1 = mortiseFrame(b, mortiseOf(doc, { ...e, x: e.x + e.s.dir }, c)).centre;
+    const u = [c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2]];
+    const i = [0, 1, 2].reduce((a, k) => (Math.abs(u[k]!) > Math.abs(u[a]!) ? k : a), 0);
+    if (Math.abs(Math.abs(u[i]!) - 1) > 1e-9) return null;
+    const up = toWorld(b, { length: c0[0] + u[0]!, width: c0[1] + u[1]!, thickness: c0[2] + u[2]! })[1]! - toWorld(b, { length: c0[0], width: c0[1], thickness: c0[2] })[1]!;
+    const prefer = Math.abs(up) > 1e-9 ? Math.sign(up) : runBounds.get(e.joint)!.flip ? 1 : -1;
+    return { i, sign: Math.sign(u[i]!), prefer };
+  };
   const staggerOf = (L: number, b: Board): number | null => {
     const mine = (onPart().get(b.id) ?? []).filter((e) => e.joint === L);
     if (mine.length === 0) return null;
@@ -437,14 +456,9 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       ...(onPart().get(b.id) ?? []).filter((e) => e.joint !== L).map((e) => ({ m: mortiseOf(doc, e, c), tilted: false })),
     // Every PIECE `meets` judges (final review I1): a stepped mortise's step piece blocks too.
     ].flatMap(({ m, tilted }) => mortisePieceCorners(b, m).map((pts) => ({ box: boxOfPoints(pts), tilted })));
-    // The run direction on `b`, in `b`'s frame: an entry's centre moved by one unit of `s` (its side's `dir`).
-    const e0 = mine[0]!;
-    const c0 = mortiseFrame(b, mortiseOf(doc, e0, c)).centre;
-    const c1 = mortiseFrame(b, mortiseOf(doc, { ...e0, x: e0.x + e0.s.dir }, c)).centre;
-    const u = [c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2]];
-    const i = [0, 1, 2].reduce((a, k) => (Math.abs(u[k]!) > Math.abs(u[a]!) ? k : a), 0);
-    if (Math.abs(Math.abs(u[i]!) - 1) > 1e-9) return null;
-    const sign = Math.sign(u[i]!);
+    const run = runOn(mine[0]!, b);
+    if (!run) return null;
+    const { i, sign, prefer } = run;
     const forbidden: [number, number][] = [];
     for (const e of mine) {
       const eb = boxOf(b, mortiseOf(doc, e, c));
@@ -459,14 +473,10 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
         forbidden.push([Math.min(lo, hi), Math.max(lo, hi)]);
       }
     }
-    const { lo, hi, flip } = runBounds.get(L)!;
+    const { lo, hi } = runBounds.get(L)!;
     const allowed = (x: number) => x >= lo - 1e-9 && x <= hi + 1e-9 && forbidden.every(([a, z]) => !(x > a + 1e-9 && x < z - 1e-9));
     const cands = [0, ...forbidden.flatMap(([a, z]) => [floorGrid(a), ceilGrid(z)])].filter(allowed);
     if (cands.length === 0) return null;
-    // The tie: up the world when the run climbs or falls, else toward A's run start IN ITS STORED FRAME (a negative `s`; a positive
-    // one when A is mirrored along the run, step 6's `flip`; final review M5).
-    const up = toWorld(b, { length: c0[0] + u[0]!, width: c0[1] + u[1]!, thickness: c0[2] + u[2]! })[1]! - toWorld(b, { length: c0[0], width: c0[1], thickness: c0[2] })[1]!;
-    const prefer = Math.abs(up) > 1e-9 ? Math.sign(up) : flip ? 1 : -1;
     const rank = (x: number) => (Math.sign(x) === prefer ? 0 : 1);
     cands.sort((x, y) => (Math.abs(Math.abs(x) - Math.abs(y)) > 1e-9 ? Math.abs(x) - Math.abs(y) : rank(x) - rank(y)));
     return cands[0]!;
@@ -484,8 +494,11 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *  storage (`'restart'`: the shift is set and the pass re-runs), else the skip, flagged `noRoom` (no stagger fits) or `linked`. */
   const dominoSkip = (later: number, earlier: number, b: Board, shopMade: boolean, other?: string): Corner => {
     const o = other === undefined ? {} : { other };
-    if (shopMade || shift.has(later)) return { later, earlier, part: b.name, shopMade, ...o };
+    if (shopMade) return { later, earlier, part: b.name, shopMade, ...o };
+    // A shared part is never staggered, and says so (fu 936: tested BEFORE "already shifted", so a face-offset joint that still meets
+    // something there reads `dominoLinkedMeet`).
     if (unstaggered(b)) return { later, earlier, part: b.name, shopMade, linked: true, ...o };
+    if (shift.has(later) || fixedShift.has(later)) return { later, earlier, part: b.name, shopMade, ...o };
     const s = staggerOf(later, b);
     if (s === null || Math.abs(s) <= 1e-9) return { later, earlier, part: b.name, shopMade, noRoom: true, ...o };
     shift.set(later, s);
@@ -500,7 +513,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *  names what it meets when that is no planned joint (a stored mortise, clause (b)). */
   type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean; other?: string } | 'restart' | null;
   const corners = (): Corner => {
-    for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? 0) * e.s.dir; }
+    for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? fixedShift.get(e.joint) ?? 0) * e.s.dir; }
     const short = new Map<Entry, number>();
     const pairs: [Entry, Entry][] = [];
     // fu 922 (spec `2026-12-02-sloyd-head-on-existing-domino-design.md`): an EXISTING mortise is fixed. A planned shop-made entry that
@@ -602,6 +615,19 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     }
     return null;
   };
+
+  // The FACE RULE (fu 936, Domino linked faces spec): on an `offsetFaces` part, a Domino entering a `thickness` face is offset along
+  // its run by ceilGrid(W + TOUCH), toward the tie's side; the whole joint moves (both sides, every station and row). Off the usable
+  // run: skipped, `dominoLinkedNoRoom`. Set once; kept through every skip.
+  for (const e of entries) {
+    if (e.domino === undefined || !live.has(e.joint) || fixedShift.has(e.joint) || !(opts?.offsetFaces?.has(e.s.b.id) ?? false) || e.s.face !== 'thickness') continue;
+    const b = byId.get(e.s.b.id)!;
+    const run = runOn(e, b);
+    const { lo, hi } = runBounds.get(e.joint)!;
+    const s0 = run ? run.prefer * ceilGrid(e.long + TOUCH) : NaN;
+    if (!(s0 >= lo - 1e-9 && s0 <= hi + 1e-9)) { skipTaken(e.joint, dominoLinkedNoRoom(b.name)); continue; }
+    fixedShift.set(e.joint, s0);
+  }
 
   // Steps 7 and 8, until settled: a skip re-runs the corner rule from the unshortened depths (a corner whose partner went keeps
   // its full depth).

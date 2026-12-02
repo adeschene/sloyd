@@ -591,12 +591,14 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   const trialLegIds = new Map(legs.map((l) => [l.id, new Set(mortisesOf(worldParts(trial).find((b) => b.id === l.id)!).map((m) => m.id))]));
   const before = new Map(world.map((b) => [b.id, b]));
 
+  const sharedLegs: ReadonlySet<string> = new Set(legs.filter((l) => l.shape !== undefined).map((l) => l.id));
   type Attempt = ApronPlan | { refusal: string } | { fault: 'different' | 'meet'; part: string; inUse?: string };
   const attempt = (depth: number | null): Attempt => {
     const plan = looseTenonPlan(trial, ids,
       { thickness: null, width: null, depth, count: null, rows: null, domino: o.domino, material: o.material, ends: o.ends },
-      // Fu 932 M3: a Shape-user leg stands alone here, but its mortises are every link-mate's: never STAGGER a Domino on it.
-      { only: ours, noStagger: new Set(legs.filter((l) => l.shape !== undefined).map((l) => l.id)) });
+      // Fu 932 M3: a Shape-user leg stands alone here, but its mortises are every link-mate's: never STAGGER a Domino on it; fu 936:
+      // the FACE RULE instead (a Domino into its thickness faces always offset, so every corner agrees in any order).
+      { only: ours, noStagger: sharedLegs, offsetFaces: sharedLegs });
     if (typeof plan === 'string') return { refusal: plan };
     if (plan.skipped.length > 0) return { refusal: apronLooseSkipped(plan.skipped[0]!.a, plan.skipped[0]!.b, plan.skipped[0]!.reason) };
     if (plan.joints !== 2) throw new Error(`apronPlan: the loose planner joined ${plan.joints} of the apron's two contacts`);

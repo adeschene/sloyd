@@ -236,4 +236,18 @@ describe('a later Domino joint is staggered at a corner (fu 932 M3)', () => {
       expect(t).toMatch(/\(.*try a shorter size\)$/);
     }
   });
+
+  it('fu 936: a FACE-RULE offset survives another joint\'s skip (the left apron enters the leg\'s thickness face)', () => {
+    // `offsetFaces` names the leg: the left joint (thickness face) is offset up 15/16" from the start. A bore in the front apron's end
+    // makes step 8 skip the front joint; the left one must KEEP its offset (a face offset depends on no other joint).
+    const base = corner();
+    const bore: HoleRow = { id: 'bore', face: 'width', from: 'max', diameter: 1 / 4, depth: 3, along: 'length', alongFrom: 'min', station: 1 / 2, count: 1, pitch: 0, acrossFrom: 'min', inset: 3 / 8 };
+    const doc = { ...base, boards: base.boards.map((b) => (b.id === 'AF' ? { ...b, holes: [bore] } : b)) };
+    const p = plan(doc, { domino: '8x50' }, ALL(doc), { offsetFaces: new Set(['FL']) });
+    expect(p.joints).toBe(1);
+    expect(p.skipped.map((s) => [s.a, s.b].sort().join(' + '))).toEqual(['Front apron + Front left leg']);
+    const leg = part(applyLooseTenons(doc, p), 'FL');
+    expect(mortisesOf(leg).map((m) => [m.face, at(leg, m)[1]])).toEqual([['thickness', expect.closeTo(26 + 15 / 16, 9)]]);
+  });
 });
+
