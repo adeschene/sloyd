@@ -238,6 +238,9 @@ type LooseOpts = {
    *  step 7 and kept through every skip; else centred), so every link-mate's faces agree whatever the order. Add apron passes its
    *  Shape-user legs; nothing else does. */
   offsetFaces?: ReadonlySet<string>;
+  /** Fu 938: true keeps today's step 9 on parts linked as a Shape (a group planning different lists refuses, `looseLinkedDisagree`)
+   *  instead of the UNION. Loose tenon again passes it (it strips old mortises by contact only, so a union mortise would survive). */
+  noUnion?: true;
 };
 
 /** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
@@ -405,11 +408,33 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   };
   const onPart = () => {
     const m = new Map<string, Entry[]>();
-    for (const e of entries) if (live.has(e.joint)) m.set(e.s.b.id, [...(m.get(e.s.b.id) ?? []), e]);
+    for (const e of entries) if (live.has(e.joint)) { const t = targetOf(e.s.b.id); m.set(t, [...(m.get(t) ?? []), e]); }
     return m;
   };
-  const withNew = (b: Board, es: readonly Entry[]) => withMortises(b, [...mortisesOf(b), ...es.map((e) => mortiseOf(doc, e, c))]);
-  const meets = (b: Board, e: Entry) => mortiseFaults(b, mortiseOf(doc, e, c), doc.bandTypes).includes('meets');
+  // Fu 938 (spec `2026-12-02-sloyd-loose-linked-legs-design.md`): the planned entries are judged per STORAGE TARGET. A world part
+  // linked as a SHAPE (unless `noUnion`) is one target with every other user of its Shape, judged on ONE representative (the Shape's
+  // first world user): every geometric field of a linked part is shared (inv 45), so what holds on the representative holds on every
+  // user. Each entry's mortise is carried into the representative's frame through the stored form (`mOn`); exact twins (one stored
+  // mortise planned by two joints) count once. Any other part is its own target, as before.
+  const unionShape = (b: Board): string | undefined => (opts?.noUnion ? undefined : b.shape);
+  const targetOf = (id: string): string => { const sh = unionShape(byId.get(id)!); return sh === undefined ? id : `shape:${sh}`; };
+  const targetBoard = (key: string): Board => byId.get(key) ?? world0.find((w) => `shape:${w.shape}` === key)!;
+  const shared = (b: Board) => unionShape(b) !== undefined;
+  /** Entry `e`'s mortise on board `b` (its own part, or its Shape's representative: through the stored form, its own inverse). */
+  const mOn = (b: Board, e: Entry): Mortise => {
+    const m = mortiseOf(doc, e, c);
+    return b.id === e.s.b.id ? m : storedMortiseForm(doc, b, storedMortiseForm(doc, e.s.b, [m]))[0]!;
+  };
+  const twins = (x: Mortise, y: Mortise) => agreeMortises([{ ...x, id: '' }], [{ ...y, id: '' }]);
+  /** `es` on target board `b`, an exact twin of an earlier entry dropped (a Shape target only; elsewhere every entry). */
+  const uniq = (b: Board, es: readonly Entry[]): Entry[] => {
+    if (!shared(b)) return [...es];
+    const out: Entry[] = [];
+    for (const e of es) if (!out.some((x) => twins(mOn(b, x), mOn(b, e)))) out.push(e);
+    return out;
+  };
+  const withNew = (b: Board, es: readonly Entry[]) => withMortises(b, [...mortisesOf(b), ...uniq(b, es).map((e) => mOn(b, e))]);
+  const meets = (b: Board, e: Entry) => mortiseFaults(b, mOn(b, e), doc.bandTypes).includes('meets');
 
   // The parts no stagger is tried on (the spec's linked-legs ruling): any world part whose storage another world part shares (a
   // Shape's users, a definition's copies), and `opts.noStagger`'s.
@@ -493,15 +518,15 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   };
   /** A Domino skip of joint `later` meeting inside `b`: a STAGGER when `later` is a Domino joint not yet staggered and `b` is its own
    *  storage (`'restart'`: the shift is set and the pass re-runs), else the skip, flagged `noRoom` (no stagger fits) or `linked`. */
-  const dominoSkip = (later: number, earlier: number, b: Board, shopMade: boolean, other?: string): Corner => {
+  const dominoSkip = (later: number, earlier: number, b: Board, shopMade: boolean, other?: string, part = b.name): Corner => {
     const o = other === undefined ? {} : { other };
-    if (shopMade) return { later, earlier, part: b.name, shopMade, ...o };
+    if (shopMade) return { later, earlier, part, shopMade, ...o };
     // A shared part is never staggered, and says so (fu 936: tested BEFORE "already shifted", so a face-offset joint that still meets
     // something there reads `dominoLinkedMeet`).
-    if (unstaggered(b)) return { later, earlier, part: b.name, shopMade, linked: true, ...o };
-    if (shift.has(later) || fixedShift.has(later)) return { later, earlier, part: b.name, shopMade, ...o };
+    if (unstaggered(b)) return { later, earlier, part, shopMade, linked: true, ...o };
+    if (shift.has(later) || fixedShift.has(later)) return { later, earlier, part, shopMade, ...o };
     const s = staggerOf(later, b);
-    if (s === null || Math.abs(s) <= 1e-9) return { later, earlier, part: b.name, shopMade, noRoom: true, ...o };
+    if (s === null || Math.abs(s) <= 1e-9) return { later, earlier, part, shopMade, noRoom: true, ...o };
     shift.set(later, s);
     return 'restart';
   };
@@ -524,7 +549,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     // second apron at a corner leg), cleared as a planned square corner is, from the existing prism's corners (`near`). The existing
     // mortise is never changed.
     for (const [id, es] of onPart()) {
-      const b = byId.get(id)!;
+      const b = targetBoard(id);
       const olds = mortisesOf(b);
       for (const e of es) {
         // Clause (b) of the Domino corner stagger (fu 932 M3): a planned DOMINO that meets the part's STORED mortises (and nothing
@@ -534,14 +559,14 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           if (olds.length === 0 || !meets(withNew(b, [e]), e) || meets(withNew(withMortises(b, []), [e]), e)) continue;
           const hit = olds.filter((m) => meets(withNew(withMortises(b, [m]), [e]), e));
           if (hit.some((m) => m.depth === undefined || isThrough(m) || (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0)) continue;
-          return dominoSkip(e.joint, -1, b, false, storedJointName(b, hit[0]));
+          return dominoSkip(e.joint, -1, b, false, storedJointName(b, hit[0]), e.s.b.name);
         }
         if (olds.length === 0 || !meets(withNew(b, [e]), e)) continue;
         const cause = olds.filter((m) => !meets(withNew(withMortises(b, olds.filter((x) => x !== m)), [e]), e));
         if (cause.length !== 1) continue;
         const m = cause[0]!;
         if (m.depth === undefined || isThrough(m) || (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0) continue;
-        const [fe, fm] = [mortiseFrame(b, mortiseOf(doc, e, c)), mortiseFrame(b, m)];
+        const [fe, fm] = [mortiseFrame(b, mOn(b, e)), mortiseFrame(b, m)];
         const D = dot([fm.centre[0] - fe.centre[0], fm.centre[1] - fe.centre[1], fm.centre[2] - fe.centre[2]], fe.axis);
         const headOn = dot(fe.axis, fm.axis) <= -1 + 1e-9 && D > 0;
         if (!headOn && Math.abs(dot(fe.axis, fm.axis)) >= 1e-9) continue;
@@ -554,7 +579,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
       }
     }
     for (const [id, es] of onPart()) {
-      const b = byId.get(id)!;
+      const b = targetBoard(id);
       for (let i = 0; i < es.length; i += 1) {
         for (let k = i + 1; k < es.length; k += 1) {
           const [p, q] = [es[i]!, es[k]!];
@@ -562,19 +587,20 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           // A corner: the two meet each other, and neither meets anything on the part alone (any other meet is step 8's).
           if (!meets(withNew(b, [p, q]), p) || meets(withNew(b, [p]), p) || meets(withNew(b, [q]), q)) continue;
           const [later, earlier] = p.joint > q.joint ? [p.joint, q.joint] : [q.joint, p.joint];
-          const [fp, fq] = [mortiseFrame(b, mortiseOf(doc, p, c)), mortiseFrame(b, mortiseOf(doc, q, c))];
+          const [fp, fq] = [mortiseFrame(b, mOn(b, p)), mortiseFrame(b, mOn(b, q))];
+          const laterName = (p.joint > q.joint ? p : q).s.b.name;
           // HEAD-ON (fu 907, spec `2026-12-01-sloyd-head-on-mortises-design.md`): axes exactly opposed and the mouths facing, `D`
           // apart. Both are in this part along one axis, so their `h0` are equal: each is shortened EVENLY, floorGrid((D − 2c −
           // TOUCH) / 2), into the same `short` map and `pairs` (the checks below judge them as any corner's). A Domino is never
           // shortened (C12): the later joint is skipped as the square rule's Domino branch says.
           const D = dot([fq.centre[0] - fp.centre[0], fq.centre[1] - fp.centre[1], fq.centre[2] - fp.centre[2]], fp.axis);
           if (dot(fp.axis, fq.axis) <= -1 + 1e-9 && D > 0) {
-            if (p.domino !== undefined && q.domino !== undefined) return dominoSkip(later, earlier, b, false);
+            if (p.domino !== undefined && q.domino !== undefined) return dominoSkip(later, earlier, b, false, undefined, laterName);
             // fu 923: ONE Domino keeps its depth; the shop-made side takes the rest, or the later joint is skipped in Domino words.
             if (p.domino !== undefined || q.domino !== undefined) {
               const [dom, shop] = p.domino !== undefined ? [p, q] : [q, p];
               const hs = Math.min(shop.h0, floorGrid(D - 2 * c - TOUCH - dom.h0));
-              if (hs < r.hMin - EPS) return dominoSkip(later, earlier, b, (p.joint === later ? p : q).domino === undefined);
+              if (hs < r.hMin - EPS) return dominoSkip(later, earlier, b, (p.joint === later ? p : q).domino === undefined, undefined, laterName);
               short.set(shop, Math.min(short.get(shop) ?? Infinity, hs));
               pairs.push([p, q]);
               continue;
@@ -592,7 +618,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
             // C12: a Domino is bought at its length, never shortened; one that does not clear this corner at its own depth (judged
             // exactly, no grid) skips the later joint, nothing set.
             if (x.domino !== undefined) {
-              if (near - c - TOUCH < x.h0 - EPS) return dominoSkip(later, earlier, b, (p.joint === later ? p : q).domino === undefined);
+              if (near - c - TOUCH < x.h0 - EPS) return dominoSkip(later, earlier, b, (p.joint === later ? p : q).domino === undefined, undefined, laterName);
               continue;
             }
             short.set(x, Math.min(short.get(x) ?? Infinity, floorGrid(near - c - TOUCH)));
@@ -612,7 +638,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     for (const [p, q] of pairs) {
       const later = Math.max(p.joint, q.joint);
       const earlier = Math.min(p.joint, q.joint);
-      if (p.h < r.hMin - EPS || q.h < r.hMin - EPS || meets(withNew(byId.get(p.s.b.id)!, [p, q]), p)) return { later, earlier };
+      if (p.h < r.hMin - EPS || q.h < r.hMin - EPS || meets(withNew(targetBoard(targetOf(p.s.b.id)), [p, q]), p)) return { later, earlier };
     }
     return null;
   };
@@ -622,7 +648,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   // run it stays CENTRED (final review I1: never worse than before the rule; step 7 then refuses only what really meets, in
   // `dominoLinkedMeet` words). Set once; kept through every skip.
   for (const e of entries) {
-    if (e.domino === undefined || !live.has(e.joint) || fixedShift.has(e.joint) || !(opts?.offsetFaces?.has(e.s.b.id) ?? false) || e.s.face !== 'thickness') continue;
+    if (e.domino === undefined || !live.has(e.joint) || fixedShift.has(e.joint) || !((opts?.offsetFaces?.has(e.s.b.id) ?? false) || shared(e.s.b)) || e.s.face !== 'thickness') continue;
     const b = byId.get(e.s.b.id)!;
     const run = runOn(e, b);
     const { lo, hi } = runBounds.get(e.joint)!;
@@ -656,10 +682,10 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     }
     let fault: { joint: number; part: string; reason: string } | null = null;
     for (const [id, es] of onPart()) {
-      const b = byId.get(id)!;
+      const b = targetBoard(id);
       const after = withNew(b, es);
-      for (const e of es) {
-        const fs = mortiseFaults(after, mortiseOf(doc, e, c), doc.bandTypes);
+      for (const e of uniq(b, es)) {
+        const fs = mortiseFaults(after, mOn(b, e), doc.bandTypes);
         if (fs.length > 0) { fault = { joint: e.joint, part: id, reason: looseFaultReason(e.s.b.name, e.s.face, e.s.from, fs[0]!) }; break; }
       }
       if (fault) break;
@@ -688,20 +714,27 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   // C11 (fu 902): each part's list orders a station's two mortises by ITS OWN stored frame's across place, min side first, so mirrored
   // copies of one storage target store one list (`agreeMortises` compares position by position). A single row has one mortise per
   // station: its order is unchanged.
-  const fresh = new Map([...kept].map(([id, es]) => {
-    const b = byId.get(id)!;
-    const keyed = es.map((e) => {
-      const m = mortiseOf(doc, e, c);
+  // Fu 938: a Shape target's list is built once on its representative, its exact twins once, and written to EVERY world user of the
+  // Shape raised into that user's own flags (the stored form, its own inverse), so `oneTargetPerGroup` sees one list and the link
+  // post-condition holds.
+  const fresh = new Map([...kept].flatMap(([key, es]) => {
+    const b = targetBoard(key);
+    const keyed = uniq(b, es).map((e) => {
+      const m = mOn(b, e);
       return { e, m, at: mortiseAcrossPlace(b, storedMortiseForm(doc, b, [m])[0]!) };
     });
     keyed.sort((x, y) => x.e.joint - y.e.joint || x.e.k - y.e.k || x.at - y.at);
-    return [id, keyed.map((x) => x.m)];
+    const list = keyed.map((x) => x.m);
+    if (!shared(b)) return [[b.id, list] as const];
+    const stored = storedMortiseForm(doc, b, list);
+    return world0.filter((u) => u.shape === b.shape).map((u) => [u.id, storedMortiseForm(doc, u, stored.map((m) => ({ ...m })))] as const);
   }));
   const nameOf = (id: string) => flat.boards.find((w) => w.id === id)?.name ?? byId.get(id)!.name;
   const disagree = oneTargetPerGroup(doc, byId, fresh, (b, ms) => storedMortiseForm(doc, b, ms), agreeMortises, nameOf, looseLinkedDisagree);
   if (disagree) return disagree;
   const liveJoints = taken.filter((_, k) => live.has(k));
-  const outside = outsideDefinition(doc, world0, liveJoints.map(({ sides: [A, B] }) => [A.b, B.b] as const), kept, looseOutsideDefinition);
+  const outside = outsideDefinition(doc, world0, liveJoints.map(({ sides: [A, B] }) => [A.b, B.b] as const),
+    new Set(entries.filter((e) => live.has(e.joint)).map((e) => e.s.b.id)), looseOutsideDefinition);
   if (outside) return outside;
   const parts = new Map<string, Board>();
   for (const [id, added] of fresh) {

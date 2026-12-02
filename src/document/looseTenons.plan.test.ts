@@ -52,6 +52,14 @@ function sound(doc: SloydDocument, p: Plan): SloydDocument {
   for (const k of planned) expect(paired.has(k)).toBe(true);
   return after;
 }
+/** Fu 938: a union's plan, written: fault-free everywhere (a union mortise on a link-mate with no joint there pairs nothing, so
+ *  `sound`'s every-planned-mortise-paired check does not apply). */
+function unionSound(doc: SloydDocument, p: Plan): SloydDocument {
+  const after = applyLooseTenons(doc, p);
+  const flat = flatDocument(after);
+  for (const b of flat.boards) for (const m of mortisesOf(b)) expect(mortiseFaults(b, m, after.bandTypes)).toEqual([]);
+  return after;
+}
 const skips = (p: Plan) => p.skipped.map((s) => `${s.a} – ${s.b}: ${s.reason}`);
 
 describe('Loose tenon the joints: a door frame (the happy path)', () => {
@@ -294,18 +302,38 @@ describe('linked rails (inv 45)', () => {
     expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
   });
 
-  it('two linked STILES (their mortises on opposite edges: the placements disagree) refuse', () => {
+  it('two linked STILES (their mortises on opposite edges; fu 938, was a refusal): the UNION, both edges on each, every joint recognised', () => {
     const doc = linked([0, 1]);
     const before = structuredClone(doc);
-    expect(looseTenonPlan(doc, ALL(doc), AUTO)).toBe(looseLinkedDisagree(['Left stile', 'Right stile']));
+    const p = plan(doc);
+    expect(p.skipped).toEqual([]);
+    expect(p.joints).toBe(4);
+    const after = unionSound(doc, p);
+    expect(after.shapes).toHaveLength(1);
+    // Each stile's two own mortises and its mate's two, on the opposite edge.
+    expect(mortisesOf(after.shapes[0]!)).toHaveLength(4);
+    expect(new Set(mortisesOf(after.shapes[0]!).map((m) => `${m.face}/${m.from}`)).size).toBe(2);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
     expect(doc).toEqual(before);
   });
 
-  it('the link post-condition: linked rails, the top one 1/4" proud of the stiles (its end not wholly in the contact: no joint) refuse', () => {
+  it('linked rails, the top one 1/4" proud of the stiles (no joint; fu 938, was the link post-condition): the unplanned mate takes the union', () => {
     const doc = linked([2, 3], 0.25);
-    const before = structuredClone(doc);
-    expect(looseTenonPlan(doc, ALL(doc), AUTO)).toBe(looseLinkSplit(['Bottom rail', 'Top rail']));
-    expect(doc).toEqual(before);
+    const p = plan(doc);
+    expect(p.joints).toBe(2);
+    const after = unionSound(doc, p);
+    expect(after.shapes).toHaveLength(1);
+    expect(mortisesOf(after.shapes[0]!)).toHaveLength(2);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(2);
+  });
+
+  it('noUnion (Loose tenon again\'s): today\'s step 9 — two linked STILES refuse, a proud linked rail splits the link', () => {
+    for (const [ids, offset, want] of [[[0, 1], 0, looseLinkedDisagree(['Left stile', 'Right stile'])], [[2, 3], 0.25, looseLinkSplit(['Bottom rail', 'Top rail'])]] as const) {
+      const doc = linked([...ids] as [number, number], offset);
+      const before = structuredClone(doc);
+      expect(looseTenonPlan(doc, ALL(doc), AUTO, { noUnion: true })).toBe(want);
+      expect(doc).toEqual(before);
+    }
   });
 });
 

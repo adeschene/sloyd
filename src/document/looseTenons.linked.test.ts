@@ -1,0 +1,219 @@
+// Loose tenon the joints over LINKED legs (fu 938, spec `2026-12-02-sloyd-loose-linked-legs-design.md`): the planner judges the UNION
+// of every link-mate's planned mortises on one representative and writes it once into the Shape.
+import { describe, expect, it } from 'vitest';
+import type { Board, SloydDocument } from './types';
+import { flatDocument, worldParts } from './tree';
+import { insertItems } from './treeOps';
+import { mortiseClearance, mortiseFaults, mortiseFrame, mortisesOf } from './mortises';
+import { toWorld } from './snapPoints';
+import { TOUCH } from './checkTolerances';
+import { looseTenonJoints } from './looseTenons';
+import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
+import { looseAgainPlan } from './looseAgain';
+import { apronPlan } from './aprons';
+import { linkByRole } from './roleLinks';
+import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
+import { addLooseApron, LOOSE_TABLE, placedTwiceTableDocument, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
+import type { DominoSize } from './dominos';
+
+type Pair = readonly [string, string];
+const PAIRS: readonly Pair[] = [['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']];
+const LEGS = ['Front left', 'Front right', 'Back left', 'Back right'];
+const FIELDS = (domino: DominoSize | null): LooseFields =>
+  ({ thickness: null, width: null, depth: null, count: null, domino, material: null, rows: null, ends: null });
+
+/** `doc` with a plain rail where Add apron would put each pair's apron (planned on the UNLINKED table, its mortises dropped). */
+function withRails(doc: SloydDocument, pairs: readonly Pair[] = PAIRS): SloydDocument {
+  const base = linkedTableDocument(false);
+  const rails: Board[] = pairs.map(([a, b], i) => {
+    const p = apronPlan(base, pairNamed(base, a, b), LOOSE_TABLE);
+    if (typeof p === 'string') throw new Error(p);
+    const x: Board = { ...p.apron, name: `Rail ${i}` };
+    delete (x as Partial<Board>).mortises;
+    return x;
+  });
+  return insertItems(doc, null, { boards: rails });
+}
+const named = (d: SloydDocument, name: string) => worldParts(d).find((b) => b.name === name)!;
+const plan = (d: SloydDocument, domino: DominoSize | null, ids = worldParts(d).map((b) => b.id)) => looseTenonPlan(d, ids, FIELDS(domino));
+function applied(d: SloydDocument, domino: DominoSize | null, ids?: string[]) {
+  const lp = plan(d, domino, ids);
+  if (typeof lp === 'string') throw new Error(lp);
+  return { lp, after: applyLooseTenons(d, lp) };
+}
+/** Every leg mortise's world mouth centre (1e-6), depth and Domino, sorted: ids and order aside. */
+const legSig = (d: SloydDocument) => worldParts(d).filter((b) => LEGS.includes(b.name)).flatMap((b) => mortisesOf(b).map((m) => {
+  const c = mortiseFrame(b, m).centre;
+  const w = toWorld(b, { length: c[0], width: c[1], thickness: c[2] });
+  return `${b.name} ${w.map((x) => x.toFixed(6)).join(',')} ${m.depth!.toFixed(6)} ${m.domino}`;
+})).sort();
+/** A leg's mortises in its own frame, ids aside, sorted: what the Shape stores (no fixture here mirrors). */
+const localSig = (b: Board) => mortisesOf(b).map((m) => `${m.face}/${m.from} ${m.station.toFixed(6)} ${m.inset.toFixed(6)} ${m.depth!.toFixed(6)} ${m.long} ${m.domino}`).sort();
+const legY = (b: Board, face: string) => {
+  const m = mortisesOf(b).find((x) => x.face === face)!;
+  const c = mortiseFrame(b, m).centre;
+  return toWorld(b, { length: c[0], width: c[1], thickness: c[2] })[1];
+};
+const faultFree = (d: SloydDocument) => worldParts(d).every((b) => mortisesOf(b).every((m) => mortiseFaults(b, m, d.bandTypes).length === 0));
+
+const ARRANGEMENTS = [
+  ['turn 0', () => linkedTableDocument(true), 4],
+  ['right pair turned 180', turnedLinkedTableDocument, 3],
+  ['quarter-turned', quarterTurnedLinkedTableDocument, 2],
+] as const;
+
+describe('Loose tenon the joints over linked legs (fu 938)', () => {
+  for (const [name, make, perLeg] of ARRANGEMENTS) {
+    for (const domino of [null, '5x30'] as const) {
+      it(`${name}, ${domino ?? 'shop-made'}: 8 joints, ${perLeg} mortises a leg, every leg alike, fault-free`, () => {
+        const { lp, after } = applied(withRails(make()), domino);
+        expect(lp.skipped).toEqual([]);
+        expect(lp.joints).toBe(8);
+        expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+        const legs = LEGS.map((n) => named(after, n));
+        for (const l of legs) expect(mortisesOf(l)).toHaveLength(perLeg);
+        for (const l of legs) expect(localSig(l)).toEqual(localSig(legs[0]!));
+        expect(faultFree(after)).toBe(true);
+      });
+    }
+    it(`${name}, shop-made: every leg mortise as deep as the UNLINKED all-at-once plan's`, () => {
+      const { after } = applied(withRails(make()), null);
+      const unlinked = applied(withRails(linkedTableDocument(false)), null).after;
+      const depths = new Set(worldParts(unlinked).filter((b) => LEGS.includes(b.name)).flatMap((b) => mortisesOf(b).map((m) => m.depth)));
+      expect(depths.size).toBe(1);
+      for (const n of LEGS) for (const m of mortisesOf(named(after, n))) expect(m.depth).toBe([...depths][0]);
+    });
+    it(`${name}, 5x30: the same leg mortises as four Add aprons`, () => {
+      let d = make();
+      for (const [a, b] of PAIRS) d = addLooseApron(d, a, b, { domino: '5x30' });
+      expect(legSig(applied(withRails(make()), '5x30').after)).toEqual(legSig(d));
+    });
+    it(`${name}: order-free (ids reversed, shuffled)`, () => {
+      for (const domino of [null, '5x30'] as const) {
+        const doc = withRails(make());
+        const ids = worldParts(doc).map((b) => b.id);
+        const want = legSig(applied(doc, domino, ids).after);
+        expect(legSig(applied(doc, domino, [...ids].reverse()).after)).toEqual(want);
+        const shuffled = [ids[3]!, ids[6]!, ids[0]!, ids[7]!, ids[2]!, ids[5]!, ids[1]!, ids[4]!];
+        expect(legSig(applied(doc, domino, shuffled).after)).toEqual(want);
+      }
+    });
+  }
+
+  it('quarter-turned 5x30: every width-face Domino centred (y 26.5), every thickness-face one up 13/16" (y 27.3125)', () => {
+    const { after } = applied(withRails(quarterTurnedLinkedTableDocument()), '5x30');
+    for (const n of LEGS) {
+      expect(legY(named(after, n), 'width')).toBeCloseTo(26.5, 9);
+      expect(legY(named(after, n), 'thickness')).toBeCloseTo(27.3125, 9);
+    }
+  });
+
+  it('turn 0, TWO parallel rails: the union meets head-on, both shortened evenly by the head-on rule, fault-free', () => {
+    const { lp, after } = applied(withRails(linkedTableDocument(true), [PAIRS[0]!, PAIRS[1]!]), null);
+    expect(lp.skipped).toEqual([]);
+    expect(lp.joints).toBe(4);
+    const c = mortiseClearance(after.units);
+    const h = Math.floor(((1.5 - 2 * c - TOUCH) / 2) * 16 + 1e-9) / 16;
+    for (const n of LEGS) {
+      const ms = mortisesOf(named(after, n));
+      expect(ms.map((m) => `${m.face}/${m.from}`).sort()).toEqual(['width/max', 'width/min']);
+      for (const m of ms) expect(m.depth).toBeCloseTo(h + c, 9);
+    }
+    expect(faultFree(after)).toBe(true);
+  });
+
+  it('turn 0, THREE rails (front, back, left; twins with different corner partners): every joint, fault-free, every leg alike', () => {
+    for (const domino of [null, '5x30'] as const) {
+      const { lp, after } = applied(withRails(linkedTableDocument(true), [PAIRS[0]!, PAIRS[1]!, PAIRS[2]!]), domino);
+      expect(lp.skipped).toEqual([]);
+      expect(lp.joints).toBe(6);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(6);
+      const legs = LEGS.map((n) => named(after, n));
+      for (const l of legs) expect(localSig(l)).toEqual(localSig(legs[0]!));
+      expect(faultFree(after)).toBe(true);
+    }
+  });
+
+  it('an unselected link-mate receives the union (one Shape, one list)', () => {
+    const doc = withRails(linkedTableDocument(true), [PAIRS[0]!]);
+    const ids = ['Rail 0', 'Front left', 'Front right'].map((n) => named(doc, n).id);
+    const { lp, after } = applied(doc, null, ids);
+    expect(lp.joints).toBe(2);
+    for (const n of ['Back left', 'Back right']) expect(mortisesOf(named(after, n))).toHaveLength(2);
+  });
+
+  it('a skip names the entry\'s own part, never an unselected link-mate', () => {
+    // 2" legs would not hold 5x30 head-on; here the 1-1/2" turn-0 legs with TWO parallel 5x30 rails: the union's opposite Dominos
+    // (2 × 15 mm + clearance) clear a 1-1/2" leg, so nothing is skipped; any skip that did occur must name a SELECTED part.
+    const doc = withRails(linkedTableDocument(true), [PAIRS[0]!, PAIRS[1]!]);
+    const lp = plan(doc, '5x30');
+    if (typeof lp === 'string') throw new Error(lp);
+    const selected = new Set(worldParts(doc).map((b) => b.name));
+    for (const s of lp.skipped) { expect(selected.has(s.a)).toBe(true); expect(selected.has(s.b)).toBe(true); }
+  });
+
+  it('a mirrored link-mate: the same joints as unlinked, the union fault-free', () => {
+    const d0 = linkedTableDocument(false);
+    const mirrored = { ...d0, boards: d0.boards.map((b) => (b.name.endsWith('right') ? { ...b, mirrored: true } : b)) };
+    const linked = linkByRole(mirrored, new Map(mirrored.boards.map((b) => [b.id, 'leg'])));
+    expect(linked.shapes).toHaveLength(1);
+    const { lp, after } = applied(withRails(linked), null);
+    expect(lp.skipped).toEqual([]);
+    expect(lp.joints).toBe(8);
+    expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+    expect(faultFree(after)).toBe(true);
+    // The corner rule judged the mirrored mates' entries in the representative's frame: every leg as deep as unlinked.
+    const unlinked = applied(withRails(linkedTableDocument(false)), null).after;
+    const depth = mortisesOf(named(unlinked, 'Front left'))[0]!.depth;
+    for (const n of LEGS) for (const m of mortisesOf(named(after, n))) expect(m.depth).toBe(depth);
+    // And the world mortises are where the unlinked plan cuts them (plus the mates' on the other faces).
+    const want = new Set(legSig(unlinked));
+    expect(legSig(after).filter((x) => want.has(x))).toHaveLength(want.size);
+  });
+
+  it('MIXED mirrored link-mates (some faces only a mirrored mate needs): the corner rule judges them in the representative\'s frame', () => {
+    for (const set of [['Back left'], ['Front right'], ['Back left', 'Back right'], ['Front right', 'Back left']]) {
+      const d0 = linkedTableDocument(false);
+      const m = { ...d0, boards: d0.boards.map((b) => (set.includes(b.name) ? { ...b, mirrored: true } : b)) };
+      const linked = linkByRole(m, new Map(m.boards.map((b) => [b.id, 'leg'])));
+      expect(linked.shapes).toHaveLength(1);
+      const { lp, after } = applied(withRails(linked), null);
+      expect(lp.skipped).toEqual([]);
+      expect(lp.joints).toBe(8);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(8);
+      for (const n of LEGS) expect(mortisesOf(named(after, n))).toHaveLength(4);
+      expect(faultFree(after)).toBe(true);
+    }
+  });
+
+  it('STORED aprons on the Shape (Add apron, front): the side rails meet BOTH stored width-face mortises, so each is skipped, named, nothing faulted written', () => {
+    // Fu 922 shortens a new mortise against exactly ONE stored mortise; on turn-0 linked legs Add apron's union leaves both width
+    // faces on every leg, so a side mortise meets two (a known limit, fu 940).
+    for (const set of [[], ['Back left']]) {
+      const d0 = linkedTableDocument(false);
+      const m = { ...d0, boards: d0.boards.map((b) => (set.includes(b.name) ? { ...b, mirrored: true } : b)) };
+      let d = linkByRole(m, new Map(m.boards.map((b) => [b.id, 'leg'])));
+      d = addLooseApron(d, 'Front left', 'Front right');
+      const doc = withRails(d, [PAIRS[2]!, PAIRS[3]!]);
+      const ids = ['Rail 0', 'Rail 1', ...LEGS].map((n) => named(doc, n).id);
+      const { lp, after } = applied(doc, null, ids);
+      expect(lp.joints).toBe(0);
+      expect(lp.skipped.map((x) => `${x.a}/${x.b}`).sort()).toEqual(['Rail 0/Back left', 'Rail 0/Front left', 'Rail 1/Back right', 'Rail 1/Front right']);
+      for (const x of lp.skipped) expect(x.reason).toMatch(new RegExp(`^its mortise in ${x.b}'s thickness (min|max) face would meet`));
+      expect(after).toBe(doc);
+    }
+  });
+
+  it('unchanged: a definition placed twice still refuses as today', () => {
+    const doc = placedTwiceTableDocument();
+    const lp = plan(withRails(doc), null);
+    expect(lp).toMatchInlineSnapshot(`"Legs › Front left's partner is outside Legs, so Legs's other copies would get a mortise with no tenon — loose tenon the copies together or make this one unique."`);
+  });
+
+  it('unchanged: Loose tenon again on a linked table behaves as today (noUnion)', () => {
+    let d = quarterTurnedLinkedTableDocument();
+    for (const [a, b] of PAIRS) d = addLooseApron(d, a, b);
+    const r = looseAgainPlan(d, worldParts(d).map((b) => b.id), FIELDS(null));
+    expect(typeof r === 'string' ? r : { joints: r.joints, skipped: r.skipped }).toMatchInlineSnapshot(`"Front left, Front right, Back left, Back right are linked, but their joints would give them different mortises — unlink them first."`);
+  });
+});

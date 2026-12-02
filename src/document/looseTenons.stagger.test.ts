@@ -188,7 +188,7 @@ describe('a later Domino joint is staggered at a corner (fu 932 M3)', () => {
       .toBe('its Dominos would meet a mortise already in Front left leg, and the joint isn\'t long enough to offset them clear (try a shorter size)');
   });
 
-  it('LINKED legs (one Shape), all four rails at once: never staggered; the four later joints skipped with the unlink words', () => {
+  it('LINKED legs (one Shape), all four rails at once, noUnion (Again\'s): never staggered; the four later joints skipped with the unlink words', () => {
     const t = turnedLinkedTableDocument();
     const rails: Board[] = ([['Front left', 'Front right'], ['Back left', 'Back right'], ['Front left', 'Back left'], ['Front right', 'Back right']] as const)
       .map(([a, b], i) => {
@@ -199,7 +199,11 @@ describe('a later Domino joint is staggered at a corner (fu 932 M3)', () => {
         return x;
       });
     const doc = insertItems(t, null, { boards: rails });
-    const p = plan(doc, { domino: '5x30' });
+    // Fu 938: the union (the face rule on every Shape user) joins all eight (`looseTenons.linked.test.ts`); `noUnion` keeps this.
+    const u = plan(doc, { domino: '5x30' });
+    expect(u.joints).toBe(8);
+    expect(u.skipped).toEqual([]);
+    const p = plan(doc, { domino: '5x30' }, ALL(doc), { noUnion: true });
     expect(p.joints).toBe(4);
     expect(p.skipped.map((s) => s.reason)).toEqual([
       dominoLinkedMeet('Rail 0 – Front left', 'Front left'), dominoLinkedMeet('Rail 0 – Front right', 'Front right'),
