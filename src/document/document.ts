@@ -370,8 +370,13 @@ export type { Section, SectionAxis } from './section';
  * mortise; on a Domino the KEY is dropped (a Domino is round by its size). Harm a v47 build would do: it drops `ends` on load and the
  * next autosave erases it, so every round-ended tenon turns square in the drawings, the weight, the cut list and Plans, silently.
  * So a v48 file must be refused by a v47 build.
+ * v49 (round-edged cut tenons spec §3, fu 926): a rect tenon's `ends: 'round'` (its section a stadium); document-level, no step
+ * (absent means square). Another value, or `ends` on a haunched tenon, drops the tenon. Harm a v48 build would do: it rebuilds each
+ * tenon field by field and drops `ends`, so the tenon turns square while its round mortise stays round, the tenon is no longer
+ * seated and the joint reads as unheld (a support fault on a frame that was fine); the next autosave erases it. So a v49 file must
+ * be refused by a v48 build.
  */
-export const CURRENT_VERSION = 48;
+export const CURRENT_VERSION = 49;
 
 export class DocumentError extends Error {
   /**
@@ -793,6 +798,8 @@ function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | unde
     // Haunch (schema 38): all three or none; `haunchInset` 0 is a REAL value (to the edge), never dropped.
     const haunchKeys = [t.haunchFrom, t.haunchInset, t.haunchLength].filter((v) => v !== undefined).length;
     if (haunchKeys !== 0 && (haunchKeys !== 3 || !side(t.haunchFrom) || !inset(t.haunchInset) || !positive(t.haunchLength))) continue;
+    // Round ends (schema 49, fu 926): exactly 'round', and never with a haunch (a round mortise is never stepped).
+    if (t.ends !== undefined && (t.ends !== 'round' || haunchKeys !== 0)) continue;
     if (ends.has(t.end)) continue;
     ends.add(t.end);
     out.push({
@@ -800,6 +807,7 @@ function validateRectTenons(raw: unknown, seen: Set<string>): RectTenon[] | unde
       thickness: t.thickness, thicknessFrom: t.thicknessFrom, thicknessInset: t.thicknessInset,
       ...(wedgeKeys === 3 ? { wedges: t.wedges as 1 | 2 | 3, wedgeDepth: t.wedgeDepth as number, wedgeKerf: t.wedgeKerf as number } : {}),
       ...(haunchKeys === 3 ? { haunchFrom: t.haunchFrom as CutFrom, haunchInset: t.haunchInset as number, haunchLength: t.haunchLength as number } : {}),
+      ...(t.ends === 'round' ? { ends: 'round' as const } : {}),
     });
   }
   return out.length ? withRectTenons({} as Pick<Board, 'rectTenons'>, out).rectTenons : undefined;

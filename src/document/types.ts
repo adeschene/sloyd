@@ -332,6 +332,10 @@ export interface RectTenon {
   haunchFrom?: CutFrom;
   haunchInset?: number;
   haunchLength?: number;
+  /** Round ends (round-edged cut tenons spec §3, schema 49, fu 926): the section is a STADIUM, the rectangle's two ends along its
+   *  LONGER side rounded to half circles (a square section is a circle). Present only when round; never `undefined`, never
+   *  `'square'`; never with a haunch (a round mortise is never stepped). Seats only in a round-ended mortise (`seatedInMortise`). */
+  ends?: 'round';
 }
 
 /**
@@ -426,8 +430,8 @@ export interface Mortise {
   twist?: number;
   /** Present only on a mortise the Domino planner made (schema 45), on BOTH halves of the pair: the size of the Domino it takes. A Domino mortise is blind and step-free. */
   domino?: DominoSize;
-  /** Present (and `'round'`) only on a SHOP-MADE mortise the loose tenon planner wrote with round ends (schema 48, fu 898), on BOTH
-   *  halves of the pair; never on a Domino (always round by its size, C9), never on a stepped, tilted or twisted mortise. Read only
+  /** Present (and `'round'`) only on a SHOP-MADE round-ended mortise (schema 48, fu 898): written by the loose tenon planner on BOTH
+   *  halves of a pair, and (fu 926) by Properties, Mortise to fit and an apron's Fit for a round cut tenon; never on a Domino (always round by its size, C9), never on a stepped, tilted or twisted mortise. Read only
    *  through `roundEnded`. Never `undefined`, never `'square'`. */
   ends?: 'round';
   /** Present only on a mortise the loose tenon planner wrote with a picked tenon material (schema 47, fu 900), on BOTH halves of the
