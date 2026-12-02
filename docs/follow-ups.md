@@ -12281,7 +12281,7 @@ best judgement"; spec `2026-12-02-sloyd-domino-linked-faces-design.md`, plan bes
 Domino into a `thickness` face is always offset up `ceilGrid(W + TOUCH)`, `width` faces centred; all 24 add orders on turn-0 and
 quarter-turned linked legs give 8 joints and one result (the quarter-turned FIRST apron used to refuse). Scope (Claude's calls,
 builder check): Add apron only (fu 938), no other shared part. Final review: I1 (a narrow apron newly refused) fixed, an offset that
-does not fit stays centred; the rest fu 939; browser check 2 PASS, row 3 by eye owed.
+does not fit stays centred; the rest fu 939; browser check 2 PASS, row 3 by eye owed. Full suite 17079 green (the curvesPerf timing guard re-run quiet), build clean. NOT merged (awaits the user's "merge and deploy").
 
 **937. The Domino corner stagger final review's minors (fu 932 M3).** (M4) holes, bands and other features are not stagger blockers
 (the spec scopes them to mortises): a stagger into a leg bore is caught by step 8 in that fault's words, and the other direction, which
