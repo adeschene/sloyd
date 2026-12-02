@@ -31,9 +31,9 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 ## Status
 
-- **Production: `142b8c1a` (master; fu 674 residue, the Apron section's Loose tenon joint, with the copy review fu 930), bundle `index-CNLtstJ3.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-02; `docs/rounds.md`).
-- **Rollback:** to `d74275f2` (`index-Cz5UmD0-.js`) or `918f45a9` (`index-DjEQBk7s.js`, schema 49) free (an older build reads a loose apron as a plain part). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** loose aprons on LINKED legs (fu 931, no schema) BUILT on branch `apron-loose-linked`, not merged (final review fixed, browser 4 PASS): merge and deploy on the user's word. Owed to the user: by eye (fu 674 row 7, fu 931 row 5); copy review fu 933. Owed to the user: fu 898's and fu 926's look by eye (screen and print); fu 929 M2 (the shoulder-centre snap, ask first). Ask first: jest-dom 8 (fu 890) from 2026-12-03; loose-tenon residue 905 (903 closed 2026-12-02 by measurement).
+- **Production: `73fa454d` (master; fu 931, loose aprons on linked legs), bundle `index-D6uZN3og.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-02; `docs/rounds.md`).
+- **Rollback:** to `142b8c1a` (`index-CNLtstJ3.js`), `d74275f2` or `918f45a9` (schema 49) free (older builds refuse an Add on linked legs; nothing stored differs) (an older build reads a loose apron as a plain part). SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
+- **NEXT:** nothing undeployed. Owed to the user: by eye (fu 674 row 7, fu 931 row 5); copy review fu 933; the dowel Fit's one-end drop (fu 934, worth a fix). Owed to the user: fu 898's and fu 926's look by eye (screen and print); fu 929 M2 (the shoulder-centre snap, ask first). Ask first: jest-dom 8 (fu 890) from 2026-12-03; loose-tenon residue 905 (903 closed 2026-12-02 by measurement).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 

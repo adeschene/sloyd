@@ -12202,6 +12202,7 @@ quarter-turned linked legs use every mortise. Fit refuses one apron needing one 
 (still refuse; ask first).
 **Status:** final review: no Critical; I1 (a mirrored link-mate's mortise not reused) and I2 ("remove it first" at a locked mortise) fixed;
 minors fu 934; browser check 4 PASS, row 5 by eye owed (`docs/browser-verification-apron-loose-linked-legs.md`). Not merged.
+**Status:** MERGED `73fa454d` and DEPLOYED 2026-12-02 as `index-D6uZN3og.js` (no schema; rollback to `142b8c1a` free). Open (ask first): definition copies.
 
 **932. The apron loose tenon round's record-only residue (fu 674).** (a) A stale loose end is found only within the leg's deepest
 mortise (`tenonLegAtEnd`'s reach, as for every apron kind): a leg moved more than about 1" leaves the apron a plain part. (b) Fit's
