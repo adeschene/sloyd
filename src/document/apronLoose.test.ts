@@ -645,7 +645,7 @@ describe('Domino corners: the later apron is staggered (fu 932 M3)', () => {
     d = addLooseApron(d, 'Back left', 'Back right', DOM);
     const p = plan(d, 'Front left', 'Back left', DOM);
     expect(typeof p).toBe('string');
-    expect(p as string).toMatch(/^Can't loose-tenon .*: its Dominos would meet the .* joint's mortises inside Front left \(unlink Front left to stagger them, or try a shorter size\)\.$/);
+    expect(p as string).toMatch(/^Can't loose-tenon .*: its Dominos would meet the .* joint's mortises inside Front left, and they can't be offset there because Front left shares its mortises with other parts \(unlink it or make it unique first, or try a shorter size\)\.$/);
   });
 
   it('Fit after a leg move keeps the stagger', () => {

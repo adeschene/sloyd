@@ -12,7 +12,7 @@ import { dominoDims } from './dominos';
 import { flatDocument, worldParts } from './tree';
 import { toWorld } from './snapPoints';
 import { plumbTable } from './looseTenonFixtures';
-import { dominoLinkedMeet, dominoNoRoomPastStored, dominoNoRoomToStagger, looseMeetsDomino } from './looseTenonText';
+import { dominoLinkedMeet, dominoLinkedMeetStored, dominoNoRoomPastStored, dominoNoRoomToStagger, looseMeetsDomino } from './looseTenonText';
 import { TOUCH } from './checkTolerances';
 
 /*
@@ -90,7 +90,7 @@ describe('a later Domino joint is staggered at a corner (fu 932 M3)', () => {
     expect([dominoNoRoomToStagger(`${earlier} – Front left leg`, 'Front left leg'), dominoNoRoomToStagger(`Front left leg – ${earlier}`, 'Front left leg')])
       .toContain(s.reason);
     expect(dominoNoRoomToStagger('Front apron – Front left leg', 'Front left leg'))
-      .toBe('its Dominos would meet the Front apron – Front left leg joint\'s mortises inside Front left leg, and there isn\'t room along the joint to set them past (try a shorter size)');
+      .toBe('its Dominos would meet the Front apron – Front left leg joint\'s mortises inside Front left leg, and the joint isn\'t long enough to offset them clear (try a shorter size)');
   });
 
   it('a mixed 10x50 corner: a shop-made LATER joint keeps today\'s skip; a Domino later joint is staggered or skipped for room', () => {
@@ -185,7 +185,7 @@ describe('a later Domino joint is staggered at a corner (fu 932 M3)', () => {
     expect(p.joints).toBe(0);
     expect(p.skipped[0]!.reason).toBe(dominoNoRoomPastStored('Front left leg'));
     expect(dominoNoRoomPastStored('Front left leg'))
-      .toBe('its Dominos would meet a mortise already in Front left leg, and there isn\'t room along the joint to set them past (try a shorter size)');
+      .toBe('its Dominos would meet a mortise already in Front left leg, and the joint isn\'t long enough to offset them clear (try a shorter size)');
   });
 
   it('LINKED legs (one Shape), all four rails at once: never staggered; the four later joints skipped with the unlink words', () => {
@@ -206,7 +206,7 @@ describe('a later Domino joint is staggered at a corner (fu 932 M3)', () => {
       dominoLinkedMeet('Rail 1 – Back left', 'Back left'), dominoLinkedMeet('Rail 1 – Back right', 'Back right'),
     ]);
     expect(dominoLinkedMeet('Rail 0 – Front left', 'Front left'))
-      .toBe('its Dominos would meet the Rail 0 – Front left joint\'s mortises inside Front left (unlink Front left to stagger them, or try a shorter size)');
+      .toBe('its Dominos would meet the Rail 0 – Front left joint\'s mortises inside Front left, and they can\'t be offset there because Front left shares its mortises with other parts (unlink it or make it unique first, or try a shorter size)');
   });
 
   it('final review I1: a stored mortise\'s STEP piece blocks too, so the stagger goes the other way instead of refusing', () => {
@@ -227,5 +227,13 @@ describe('a later Domino joint is staggered at a corner (fu 932 M3)', () => {
     expect(at(leg, mortisesOf(leg)[1]!)[1]).toBeCloseTo(24.75, 9);
     for (const m of mortisesOf(leg)) expect(mortiseFaults(leg, m, after.bandTypes)).toEqual([]);
   });
-});
 
+  it('copy review (fu 935): the four sentences, verbatim', () => {
+    expect(dominoLinkedMeetStored('Front left'))
+      .toBe('its Dominos would meet a mortise already in Front left, and they can\'t be offset there because Front left shares its mortises with other parts (unlink it or make it unique first, or try a shorter size)');
+    for (const t of [dominoNoRoomToStagger('A – B', 'Leg'), dominoNoRoomPastStored('Leg'), dominoLinkedMeet('A – B', 'Leg'), dominoLinkedMeetStored('Leg')]) {
+      expect(t).not.toMatch(/stagger|set them past/);
+      expect(t).toMatch(/\(.*try a shorter size\)$/);
+    }
+  });
+});

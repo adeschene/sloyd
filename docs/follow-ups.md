@@ -12263,6 +12263,13 @@ joint's mortises inside <part>, and there isn't room along the joint to set them
 (`… a mortise already in <part>, …`), `dominoLinkedMeet` (`… inside <part> (unlink <part> to stagger them, or try a shorter size)`) and
 `dominoLinkedMeetStored`. Says "mortises", not "Dominos", for what is met (the earlier joint may be shop-made). Claude's call during
 planning: the shorter-size hint KEPT (a shorter Domino can clear by depth; the spec had dropped it). **Status:** open (copy review; ask first).
+**Status:** CLOSED 2026-12-02 (the user's "go ahead with the copy review"; Claude's calls): "stagger" is the code's word, not the
+shop's, so the sentences say OFFSET; the no-room tail names the cause as the joint's length, `…, and the joint isn't long enough to
+offset them clear (try a shorter size)` (was `there isn't room along the joint to set them past`); the linked tail says WHY nothing is
+offset and gives both remedies, `…, and they can't be offset there because <part> shares its mortises with other parts (unlink it or
+make it unique first, or try a shorter size)` (was `(unlink <part> to stagger them, …)`, wrong for a definition's copies, which are
+made unique, not unlinked: fu 933's pair). KEPT: "mortises" for what is met, the `A – B joint's` shape (as `dominoWouldMeet`), the
+shorter-size hint. Pinned verbatim in `looseTenons.stagger.test.ts` and `apronLoose.test.ts`.
 
 **936. Staggered Domino corners on LINKED legs (fu 932 M3, the user's ruling 2026-12-02).** A Shape's (or a definition's copies')
 mortises are one set per leg face, so every corner of a four-corner loop must stagger the SAME local face; "later only" cannot give that

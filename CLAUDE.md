@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `7beebc2d` (master; fu 932 M3, Domino corners staggered), bundle `index-VtqSW7WY.js`, CSS `index-BhmzVexx.css`, SCHEMA 49** (2026-12-02; `docs/rounds.md`).
 - **Rollback:** free to any schema-49 build back to `918f45a9` (nearest `4f4f9bf9`, `index-DVRyp-CD.js`); nothing stored differs, but a build before `7beebc2d` refuses the second Domino apron at a corner leg, one before `73fa454d` refuses a loose apron on linked legs and one before `d74275f2` reads a loose apron as a plain part. SCHEMA 49: any build before `918f45a9` (nearest `af5cca2a`, schema 48) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** nothing undeployed. Owed to the user, by eye: loose aprons (fu 674 row 7), loose aprons on linked legs (fu 931 row 5), round-ended mortises (fu 898) and round-edged cut tenons (fu 926), screen and print; staggered Domino corners (fu 932 M3 row 3). Ask first: jest-dom 8 (fu 890) from 2026-12-03; Generate and joinery authoring loose tenons (905); the shoulder-centre snap (929 M2); loose aprons in an assembly placed twice (931); the stagger copy review (935); staggered corners on linked legs (936). Record-only: 927, 929, 932, 934, 937.
+- **NEXT:** nothing undeployed. Owed to the user, by eye: loose aprons (fu 674 row 7), loose aprons on linked legs (fu 931 row 5), round-ended mortises (fu 898) and round-edged cut tenons (fu 926), screen and print; staggered Domino corners (fu 932 M3 row 3). Ask first: jest-dom 8 (fu 890) from 2026-12-03; Generate and joinery authoring loose tenons (905); the shoulder-centre snap (929 M2); loose aprons in an assembly placed twice (931); staggered corners on linked legs (936). Record-only: 927, 929, 932, 934, 937.
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -514,7 +514,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 17070 tests (2 todo) across 546 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 17071 tests (2 todo) across 546 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
