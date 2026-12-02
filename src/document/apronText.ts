@@ -144,6 +144,14 @@ export const apronHaunchUnkept = (leg: string) =>
 export const apronHaunchAngle = (leg: string) =>
   `${leg}'s mortise can't take this apron's haunch at this angle — clear the haunch or re-make the joint.`;
 /** One line per part that received a mortise through its link (a Shape's other user, a definition's other placement). */
+/** Add apron, Loose tenon (apron loose tenon spec §5.2): a leg whose face the apron's end does not sit square against, so the
+ *  loose planner finds no joint there. New copy, copy review. */
+export const apronLooseNoJoint = (leg: string) => `${leg} has no face the apron's end sits square against — it can't take a loose tenon.`;
+/** Add apron, Loose tenon: a leg linked to (or a copy of) another part, Ruling T1-b. New copy, copy review. */
+export const apronLooseLinked = (leg: string) =>
+  `${leg} is linked to another part, and a loose-tenoned apron would need the same mortise in each — unlink it first.`;
+/** Add apron, Loose tenon: one of the two joints the loose planner skips (its reason a clause, `looseSkipped`'s shape). New copy, copy review. */
+export const apronLooseSkipped = (a: string, b: string, reason: string) => `Can't loose-tenon ${a} – ${b}: ${reason}.`;
 export const apronMortiseLinkNote = (part: string) => `${part} got this mortise too, through its link.`;
 
 /** The `<words>` of a mortise fault. `meets` is told apart: another mortise, or a hole (`hole`). */

@@ -1,5 +1,5 @@
 import { halfTurnInPlace } from './frames';
-import type { AngleCut, BandType, Board, CutFrom, Dimension, HoleRow, Mortise, RectTenon, Shape, SloydDocument } from './types';
+import type { AngleCut, BandType, Board, CutFrom, Dimension, DominoSize, HardwareType, HoleRow, Mortise, RectTenon, Shape, SloydDocument } from './types';
 import type { Units } from '../units/length';
 import type { V3 } from './angleCuts';
 import { DEFAULT_MATERIAL } from './types';
@@ -25,7 +25,11 @@ import { MORTISE_FIELDS, isThrough, mortiseClearance, mortiseDepth, mortiseFault
 import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sectionOf, withRectTenons } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
-import { containerAt, displayNames, parentPath, worldParts } from './tree';
+import { containerAt, displayNames, flatDocument, joinPath, parentPath, worldParts } from './tree';
+import { insertItems } from './treeOps';
+import { buttJoints } from './biscuits';
+import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
+import { looseLeaning } from './looseTenonText';
 import { mapWorld, storageKey } from './treeEdit';
 import {
   APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronEndTooSteep,
@@ -33,7 +37,7 @@ import {
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
-  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle,
+  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseLinked, apronLooseSkipped,
 } from './apronText';
 import { MORTISE_FIT_ROUND_TILTED } from './rectTenonText';
 import { dot } from './vec';
@@ -267,6 +271,24 @@ export interface ApronPlan {
   notes: string[];
   /** The stations' shift from the centred bands (world Y, up positive): Add's search result, or the kept one. */
   stagger: number;
+  /** The loose branch only (apron loose tenon spec §5.3, inv 55): the marked Domino hardware types the plan needs that no type is
+   *  marked with yet, appended in the SAME `edit()`; absent when none. */
+  newTypes?: HardwareType[];
+}
+
+/** Add apron's loose-tenon joint (apron loose tenon spec §5.1): the section, and the loose planner's three picks; Thickness,
+ *  Width, Depth, Count and Rows are Auto (Loose tenon again takes typed ones afterwards). */
+export interface LooseApronOptions {
+  joint: 'loose';
+  top: number;
+  width: number;
+  thickness: number;
+  /** A bought Domino size, or null for shop-made. */
+  domino: DominoSize | null;
+  /** A picked tenon material id, or null for Same as the part. */
+  material: string | null;
+  /** `'round'` for round-ended shop-made mortises; null square (a Domino is round by its size). */
+  ends: 'round' | null;
 }
 
 /** The planned bores at one end (the apron's `min` end first): the leg, the dowels' world lines, the leg rows and the
@@ -375,9 +397,10 @@ function shifts(o: ApronOptions, units: Units, keep?: number): number[] {
  * The apron is `on-edge`, unleaned, its frame's end cuts and one single-hole row per dowel per end (`from` that end); its
  * material the legs' when they share one, else the project default; its grain along its length (spec §3.2).
  */
-export function apronPlan(doc: SloydDocument, legIds: [string, string], o: ApronOptions | TenonApronOptions,
+export function apronPlan(doc: SloydDocument, legIds: [string, string], o: ApronOptions | TenonApronOptions | LooseApronOptions,
   keep?: { offset: number; stagger: number; name?: string } | TenonKeep, except?: ReadonlySet<string>): ApronPlan | string {
   if (o.joint === 'tenons') return tenonPlan(doc, legIds, o, keep, except);
+  if (o.joint === 'loose') return loosePlan(doc, legIds, o);
   const sizes = [o.top, o.width, o.thickness, o.diameter, o.legDepth, o.apronDepth];
   if (!sizes.every((v) => Number.isFinite(v) && v > 0) || !Number.isInteger(o.dowels) || o.dowels < 1) return APRON_SIZE_POSITIVE;
   const world = worldParts(doc);
@@ -470,6 +493,80 @@ function planAt(doc: SloydDocument, world: readonly Board[], legs: readonly [Boa
   }
 
   return { apron, legs: legsByTarget(doc, legs, written, after), after };
+}
+
+/**
+ * Add apron's LOOSE branch (apron loose tenon spec §5.2, §5.3): the apron framed as the dowel branch frames it (offset 0, no
+ * holes), then BOTH its contacts loose-tenoned through THE planner (`looseTenonPlan`, inv 71) on a trial document holding it —
+ * never a second layout. Every refusal before anything is written, in this order: a size not finite and more than zero
+ * (`APRON_SIZE_POSITIVE`); the legs' checks (`legRefusal`); a leaning leg (`looseLeaning`, the planner's own words, before the
+ * frame would place a mitered apron); the frame (`apronFrame`); a leg whose contact `buttJoints` does not find
+ * (`apronLooseNoJoint`); the planner's whole-action refusal; then ALL OR NOTHING: either joint skipped refuses with its reason (an
+ * apron joined at one end reads as a plain part). The plan's `legs` carry each leg storage target's FULL new mortise list, so the
+ * store's own pre-edit checks and write run unchanged; `newTypes` carries a new Domino type.
+ */
+function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOptions): ApronPlan | string {
+  if (![o.top, o.width, o.thickness].every((v) => Number.isFinite(v) && v > 0)) return APRON_SIZE_POSITIVE;
+  const world = worldParts(doc);
+  const legs = legIds.map((id) => {
+    const w = world.find((b) => b.id === id);
+    if (!w) throw new Error(`apronPlan: no part ${id}`);
+    return w;
+  }) as [Board, Board];
+  const names = displayNames(doc);
+  const nameOf = (b: Board) => names.get(b.id) ?? b.name;
+  const legsRefuse = legRefusal(doc, legs, nameOf, apronMirrored);
+  if (legsRefuse) return legsRefuse;
+  const leaning = legs.find((l) => leans(l));
+  if (leaning) return looseLeaning(nameOf(leaning));
+  // Ruling T1-b: a leg whose storage another part shares (a link, a definition's copies) would need the same mortise on every
+  // sharer, which one apron at a time cannot give (THE planner's step 9 refuses); said in the apron's words, before the frame.
+  const shared = legs.find((l) => world.some((b) => !legIds.includes(b.id) && holesKey(doc, b) === holesKey(doc, l)));
+  if (shared) return apronLooseLinked(nameOf(shared));
+  const container = parentPath(legs[0].id);
+  const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 },
+    doc.units, [nameOf(legs[0]), nameOf(legs[1])]);
+  if (typeof f === 'string') return f;
+
+  const home = containerAt(doc, container)!;
+  const base = createBoard({
+    name: uniqueName('Apron', [...home.boards, ...home.instances]),
+    posture: 'on-edge', rotation: f.rotation, length: f.length, width: o.width, thickness: o.thickness, position: f.position,
+    grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
+    angleCuts: f.angleCuts,
+  });
+  const trial = insertItems(doc, container, { boards: [base] });
+  const at = joinPath(container, base.id);
+  const ids = [at, legIds[0], legIds[1]];
+  const ours = (j: { a: string; b: string }) => {
+    const pair = [j.a, j.b];
+    return pair.includes(at) && (pair.includes(legIds[0]) || pair.includes(legIds[1]));
+  };
+  // Each leg's contact must be found before the planner is asked: a leg the apron does not sit square against is named.
+  const found = buttJoints(flatDocument(trial), ids);
+  if (typeof found !== 'string') {
+    const missing = legs.find((l) => !found.some((j) => ours(j) && (j.a === l.id || j.b === l.id)));
+    if (missing) return apronLooseNoJoint(nameOf(missing));
+  }
+  const plan = looseTenonPlan(trial, ids,
+    { thickness: null, width: null, depth: null, count: null, rows: null, domino: o.domino, material: o.material, ends: o.ends },
+    { only: ours });
+  if (typeof plan === 'string') return plan;
+  if (plan.skipped.length > 0) return apronLooseSkipped(plan.skipped[0]!.a, plan.skipped[0]!.b, plan.skipped[0]!.reason);
+  if (plan.joints !== 2) throw new Error(`apronPlan: the loose planner joined ${plan.joints} of the apron's two contacts`);
+
+  const done = applyLooseTenons(trial, plan);
+  const after = worldParts(done);
+  const apron = { ...after.find((b) => b.id === at)!, id: base.id };
+  const written = new Set(legs.map((l) => holesKey(doc, l)));
+  const before = new Map(world.map((b) => [b.id, b]));
+  const notes = after.filter((b) => b.id !== at && !legIds.includes(b.id)
+    && JSON.stringify(mortisesOf(b)) !== JSON.stringify(mortisesOf(before.get(b.id)!)))
+    .map((b) => apronMortiseLinkNote(nameOf(b)));
+  return {
+    apron, container, legs: legsByTarget(doc, legs, new Set(), after, written), notes, stagger: 0,
+    ...(plan.newTypes.length > 0 ? { newTypes: plan.newTypes } : {}),
+  };
 }
 
 /** The panel's default Top (Global Constraints, spec §4): the lower of the two legs' highest world Y (`partBounds`, the
