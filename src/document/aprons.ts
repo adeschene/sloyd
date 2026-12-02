@@ -2225,9 +2225,11 @@ export function apronRefitPlan(doc: SloydDocument, apronId: string): ApronRefitP
           const now = old ? leg.holes.find((r) => r.id === old.id) : undefined;
           const row: HoleRow = now && rowsAgree(now, planRow) ? now : { ...planRow, id: old?.id ?? planRow.id };
           const by = claim(keyOf(leg, row), p, leg);
-          if (by && by !== p) {
+          // By another member or by THIS one at its other end (fu 934: one stored row serving both ends of one dowelled apron): the
+          // two plans must agree, else the closure refuses — never a silent one-end write.
+          if (by) {
             if (!rowsAgree(leg.holes.find((r) => r.id === row.id)!, planRow)) return disagree(by, p);
-          } else if (!by) {
+          } else {
             trial = mapWorld(trial, (ws) => ws.map((b) => (b.id !== leg.id ? b
               : { ...b, holes: old ? b.holes.map((r) => (r.id === old.id ? row : r)) : [...b.holes, row] })));
           }

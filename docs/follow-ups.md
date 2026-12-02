@@ -12243,3 +12243,8 @@ first leg with a candidate; (M5) linked Add costs ~140–170 ms for four aprons 
 diagonal two-Shape linking (Front left with Back right) refuses the back apron with the planner's raw words (greedy per-apron depth);
 the DOWEL branch of Fit keeps `by && by !== p`, the same silent one-end drop fu 931 fixed for mortises (one shared row at both ends of a
 dowelled apron). **Status:** open (record-only; the dowel case worth a fix).
+**Status:** the DOWEL case FIXED 2026-12-02 (the user picked it; diagnosed, no spec): a dowelled member that claims a stored row it already
+holds (one row serving both ends, two legs linked and turned to face each other) must agree with itself (`rowsAgree`), else
+`apronClosureDisagrees` naming the apron. Pinned in `apronLoose.test.ts` (fu 934): a leg raised 1" (rows clear of each other, so the
+Add plan's bore check passes) refuses; without the fix Fit returned a plan that moved one end only. M1–M5 and the diagonal case stay
+open (record-only).

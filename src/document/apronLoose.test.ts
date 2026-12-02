@@ -566,3 +566,22 @@ describe('copy review (fu 933): the linked-legs sentences, verbatim', () => {
     expect(apronLooseInUse('Front left', 'Apron')).toBe('Front left already has a different mortise there through its link, used by Apron — give the two aprons the same size and height, or unlink Front left.');
   });
 });
+
+describe('fu 934: a DOWELLED apron whose two ends share one stored leg row (Fit)', () => {
+  it('a leg raised 1" refuses apronClosureDisagrees, never a silent one-end write', () => {
+    const t = linkedTableDocument(false);
+    const turned = { ...t, boards: t.boards.map((b) => (b.name === 'Front right' ? { ...b, rotation: 180 as const } : b)) };
+    const d0 = linkByRole(turned, new Map(turned.boards.filter((b) => b.name.startsWith('Front')).map((b) => [b.id, 'leg'])));
+    const p = apronPlan(d0, pairNamed(d0, 'Front left', 'Front right'),
+      { top: 28, width: 3, thickness: 0.75, dowels: 2, diameter: 3 / 8, legDepth: 1, apronDepth: 1 });
+    if (typeof p === 'string') throw new Error(p);
+    const d1 = applyApronPlan(d0, p);
+    // The two legs' rows are the SAME stored rows (the second end reused the first's through the link).
+    expect(named(d1, 'Front left').holes.map((r) => r.id)).toEqual(named(d1, 'Front right').holes.map((r) => r.id));
+    expect(named(d1, 'Front left').holes).toHaveLength(2);
+    // Front right raised 1": its end's rows plan 1" lower in the shared storage, clear of Front left's (3/8" dowels 1-1/2" apart, so
+    // the Add plan's own bore check passes); the one stored row is then planned in two places.
+    const d = { ...d1, boards: d1.boards.map((b) => (b.name === 'Front right' ? { ...b, position: [b.position[0], 1, b.position[2]] as Board['position'] } : b)) };
+    expect(fit(d, 'Apron')).toBe(apronClosureDisagrees(['Apron']));
+  });
+});
