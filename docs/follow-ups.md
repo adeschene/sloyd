@@ -12224,6 +12224,9 @@ also refuse when the two legs share one storage key), and `apronLooseLinked` say
 linked legs out of scope, then "use your best judgement"; spec `2026-12-02-sloyd-domino-corner-stagger-design.md`, plan beside it; no
 schema): a later Domino joint that would meet is moved along its run by the least grid step that clears (up on a tie), so a
 four-apron Domino table builds one apron at a time or all at once (8 of 8, the same mortises either way). Linked legs: fu 936.
+**Status:** (M3) final review: no Critical; I1 (a stored mortise's step piece not a blocker) fixed and pinned, M5 fixed, M2 kept
+(Claude's call), the rest fu 937; browser check 2 PASS, row 3 by eye owed (`docs/browser-verification-domino-corner-stagger.md`);
+full suite 17070 green, build clean. NOT merged (awaits the user's "merge and deploy").
 
 **933. The loose aprons on linked legs copy review (fu 931).** Drafts: `apronLooseLinked` reworded for copies only (`<Leg> is a copy that
 shares its mortises with the other copies, so a loose-tenoned apron would cut the same mortise in each — make it unique first.`),
