@@ -11921,7 +11921,8 @@ mortise reader (faults, lines, caps, weight). **Status:** open (feature-sized; a
 `2026-12-02-sloyd-round-ended-mortises-design.md`, plan beside it; SCHEMA 48; inv 67's round-ends clause, invs 63 and 71): `ends: 'round'`
 on both halves of shop-made pairs, every Domino round by its size; judged as the rectangle, drawn, cut, weighed and listed as the stadium;
 a round mortise seats no cut tenon; the panel's `Ends` select; Again keeps ends. Copy: fu 924. Residue: fu 925–927. Not merged, not
-deployed; browser check `docs/browser-verification-round-ended-mortises.md` pending.
+deployed; browser check `docs/browser-verification-round-ended-mortises.md` run 2026-12-02: 11 PASS, row 12 (smoothness by eye, on screen
+and on a printed sheet) owed to the user.
 
 **899. Dominos as bought hardware.** A Domino is bought, not cut: count it as hardware like biscuits (inv 55, a marked type per size)
 instead of a `Loose tenons` cut-list row (C3). **Status:** open (feature-sized; ask first).
