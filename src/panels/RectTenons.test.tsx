@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useStore } from '../store/store';
@@ -616,5 +616,58 @@ describe('copy review fu 756: the panel passes the world to the words', () => {
   it('a kept stepped-mortise fault is noted with the step sentence', () => {
     open(part({ mortises: [{ ...mortise, haunchSide: 'min', haunchLong: 0.75, haunchDepth: 0.75 }] }));
     expect(within(group('Mortise 1')).getByRole('status')).toHaveTextContent('The haunch slot must be shallower than the mortise.');
+  });
+});
+
+describe('Tenon ends and Mortise ends (round-edged cut tenons fu 926, spec §8)', () => {
+  const opts = (select: HTMLElement) => Array.from((select as HTMLSelectElement).options).map((o) => o.textContent);
+  afterEach(() => cleanup());
+  it('Add tenon: a Tenon ends select, Square / Round; Round adds a round tenon; Haunch disabled under Round', async () => {
+    const user = userEvent.setup();
+    open(rail());
+    const form = group('Add tenon');
+    const ends = within(form).getByLabelText('Tenon ends') as HTMLSelectElement;
+    expect(opts(ends)).toEqual(['Square', 'Round']);
+    expect(ends.value).toBe('square');
+    await user.selectOptions(ends, 'round');
+    expect(within(form).getByLabelText('Tenon haunch')).toBeDisabled();
+    await user.click(within(form).getByRole('button', { name: 'Add tenon' }));
+    expect(rectTenonsOf(stored())[0]!.ends).toBe('round');
+  });
+  it('a stored tenon: Round and back to Square through updateRectTenon; Ends disabled while a haunch is set', async () => {
+    const user = userEvent.setup();
+    open({ ...rail(), rectTenons: [{ ...tenon }] });
+    const g = group('Tenon at the length min end');
+    await user.selectOptions(within(g).getByLabelText('Tenon ends'), 'round');
+    expect(rectTenonsOf(stored())[0]!.ends).toBe('round');
+    expect(screen.getByText(/^Round-edged tenon /)).toBeTruthy();
+    await user.selectOptions(within(group('Tenon at the length min end')).getByLabelText('Tenon ends'), 'square');
+    expect('ends' in rectTenonsOf(stored())[0]!).toBe(false);
+    cleanup();
+    open({ ...rail(), rectTenons: [{ ...tenon, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.25 }] });
+    expect(within(group('Tenon at the length min end')).getByLabelText('Tenon ends')).toBeDisabled();
+  });
+  it('a length edit keeps ends (Review Focus 5)', () => {
+    open({ ...rail(), rectTenons: [{ ...tenon, ends: 'round' }] });
+    const t = rectTenonsOf(stored())[0]!;
+    expect(useStore.getState().updateRectTenon('p', t.id, { length: 0.75, width: 2, thickness: 0.25, widthOffset: 0, thicknessOffset: 0, ends: 'round' })).toBeNull();
+    expect(rectTenonsOf(stored())[0]!.ends).toBe('round');
+    expect(rectTenonsOf(stored())[0]!.length).toBe(0.75);
+  });
+  it('a stored mortise: a Mortise ends select writes ends; Add mortise takes Round', async () => {
+    const user = userEvent.setup();
+    open(part({ mortises: [mortise] }));
+    const g = group('Mortise 1');
+    expect(opts(within(g).getByLabelText('Mortise ends'))).toEqual(['Square', 'Round']);
+    await user.selectOptions(within(g).getByLabelText('Mortise ends'), 'round');
+    expect(mortisesOf(stored())[0]!.ends).toBe('round');
+    const add = group('Add mortise');
+    await user.selectOptions(within(add).getByLabelText('Mortise ends'), 'round');
+    await user.click(within(add).getByRole('button', { name: 'Add mortise' }));
+    expect(mortisesOf(stored())[1]!.ends).toBe('round');
+  });
+  it('a stepped stored mortise: Mortise ends disabled', () => {
+    open(part({ mortises: [{ ...mortise, haunchSide: 'max', haunchLong: 0.25, haunchDepth: 0.25 }] }));
+    expect(within(group('Mortise 1')).getByLabelText('Mortise ends')).toBeDisabled();
   });
 });

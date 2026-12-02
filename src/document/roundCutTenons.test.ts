@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, CURRENT_VERSION, DocumentError, migrateDocument } from './document';
 import type { Board, Mortise, RectTenon, SloydDocument } from './types';
 import { mortiseFaults } from './mortises';
-import { mortiseFaultText } from './rectTenonText';
+import { MORTISE_FIELDS_TEXT, mortiseFaultText, rectTenonText, TENON_FIELDS } from './rectTenonText';
+import { IMPERIAL } from '../units/length';
 import { builtRectTenons, haunchHalfSpaces, rectTenonFaults, sameRectTenon, tenonHalfSpaces, tenonSectionRing } from './rectTenons';
 import { HOLE_SEGMENTS } from './holes';
 import { bodyVolume } from './bodies';
@@ -141,5 +142,14 @@ describe('round-shape: a round-ended mortise is never stepped or tilted (fu 926,
   });
   it('the words', () => {
     expect(mortiseFaultText('round-shape')).toBe("A round-ended mortise can't be stepped or tilted: make its ends square first.");
+  });
+});
+
+describe('the words (fu 926, spec §8)', () => {
+  it('a round tenon reads Round-edged tenon; a square one as before', () => {
+    expect(rectTenonText(rail(R), R, IMPERIAL)).toBe('Round-edged tenon 1/4" × 2", 1" long — length includes it');
+    expect(rectTenonText(rail(T), T, IMPERIAL)).toBe('Tenon 1/4" × 2", 1" long — length includes it');
+    expect(TENON_FIELDS.ends).toBe('Tenon ends');
+    expect(MORTISE_FIELDS_TEXT.ends).toBe('Mortise ends');
   });
 });

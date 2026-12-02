@@ -1011,6 +1011,8 @@ export interface RectTenonInput {
   /** The haunch (haunched tenons spec §4.3): all three or none, like the wedges; ABSENT means none, so an edit that omits them removes
    *  the haunch (the panel's draft carries a stored one). `haunchInset: 0` is a real value (to the edge). */
   haunchFrom?: RectTenon['haunchFrom']; haunchInset?: number; haunchLength?: number;
+  /** Round ends (fu 926): ABSENT means square, like the wedges and the haunch (the panel's draft carries a stored one). */
+  ends?: 'round';
 }
 
 /** Add tenon's decision (fu 749: `addRectTenon` and `addRectTenonCheck` both run it, so the readout is the click's) on `doc`
@@ -1045,6 +1047,7 @@ function rectTenonOf(b: Board, id: string, end: RectTenon['end'], t: RectTenonIn
     ...(t.haunchFrom !== undefined ? { haunchFrom: t.haunchFrom } : {}),
     ...(t.haunchInset !== undefined ? { haunchInset: t.haunchInset } : {}),
     ...(t.haunchLength !== undefined ? { haunchLength: t.haunchLength } : {}),
+    ...(t.ends === 'round' ? { ends: 'round' as const } : {}),
   };
 }
 
