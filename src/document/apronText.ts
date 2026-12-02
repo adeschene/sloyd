@@ -2,6 +2,7 @@ import { formatLength, type Units } from '../units/length';
 import { STRETCHER_CONTAINERS, stretcherOutOfReach, stretcherTurnedLeg } from './stretcherText';
 import { holeLengthText } from './holeText';
 import type { RectTenonFault } from './rectTenons';
+import type { MortiseFault } from './mortises';
 
 /**
  * The aprons' copy (aprons spec §3, §4, §6; Global Constraints, verbatim): the ONE home of every new sentence. Lengths
@@ -146,13 +147,14 @@ export const apronHaunchAngle = (leg: string) =>
 export const apronMortiseLinkNote = (part: string) => `${part} got this mortise too, through its link.`;
 
 /** The `<words>` of a mortise fault. `meets` is told apart: another mortise, or a hole (`hole`). */
-export function apronMortiseWords(f: 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets', hole = false): string {
+export function apronMortiseWords(f: MortiseFault, hole = false): string {
   switch (f) {
     case 'size': return 'have no size';
     case 'tilt': return 'tilt past 45°';
     case 'off-flat': return 'run off the leg\'s face or into another feature';
     case 'breaks-out': return 'break out of the leg';
     case 'meets': return hole ? 'meet a hole' : 'meet another mortise';
+    case 'round-shape': return 'be round-ended and tilted';
   }
 }
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, CURRENT_VERSION, DocumentError, migrateDocument } from './document';
-import type { Board, RectTenon, SloydDocument } from './types';
+import type { Board, Mortise, RectTenon, SloydDocument } from './types';
+import { mortiseFaults } from './mortises';
+import { mortiseFaultText } from './rectTenonText';
 import { builtRectTenons, haunchHalfSpaces, rectTenonFaults, sameRectTenon, tenonHalfSpaces, tenonSectionRing } from './rectTenons';
 import { HOLE_SEGMENTS } from './holes';
 import { bodyVolume } from './bodies';
@@ -116,5 +118,28 @@ describe('snaps on a round tenon (fu 926, spec §7)', () => {
   it('a square tenon keeps its corners', () => {
     const b = rail(T);
     expect(at(b)).toContain(w(b, 10, 0.25, 0.25));
+  });
+});
+
+describe('round-shape: a round-ended mortise is never stepped or tilted (fu 926, spec §5)', () => {
+  const M: Mortise = { id: 'm1', face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.75, long: 2, short: 0.25, depth: 1 };
+  const leg = createBoard({ id: 'a', name: 'Leg', length: 28, width: 1.5, thickness: 1.5, posture: 'upright' });
+  const step = { haunchSide: 'max' as const, haunchLong: 0.5, haunchDepth: 0.25 };
+  it('round + step: round-shape, first', () => {
+    expect(mortiseFaults(leg, { ...M, ends: 'round', ...step })[0]).toBe('round-shape');
+    const deep = mortiseFaults(leg, { ...M, ends: 'round', ...step, haunchDepth: 2 });   // a step deeper than the mortise: `size` too
+    expect(deep).toContain('size');
+    expect(deep[0]).toBe('round-shape');
+  });
+  it('round + a tilt or a twist: round-shape', () => {
+    expect(mortiseFaults(leg, { ...M, ends: 'round', tiltAlong: 0.1 })).toContain('round-shape');
+    expect(mortiseFaults(leg, { ...M, ends: 'round', twist: 0.1 })).toContain('round-shape');
+  });
+  it('round alone: no round-shape; an ends-free stepped mortise as before', () => {
+    expect(mortiseFaults(leg, { ...M, ends: 'round' })).toEqual([]);
+    expect(mortiseFaults(leg, { ...M, ...step })).not.toContain('round-shape');
+  });
+  it('the words', () => {
+    expect(mortiseFaultText('round-shape')).toBe("A round-ended mortise can't be stepped or tilted: make its ends square first.");
   });
 });

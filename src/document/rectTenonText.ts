@@ -114,6 +114,7 @@ export function mortiseFaultText(f: MortiseFault, b?: Board, m?: Mortise): strin
     case 'off-flat': return 'The mortise would run off its face or into another feature — move it or make it smaller.';
     case 'breaks-out': return 'The mortise would break out of the part — move it or make it smaller.';
     case 'meets': return 'The mortise would meet another mortise or a hole — move it or remove it first.';
+    case 'round-shape': return "A round-ended mortise can't be stepped or tilted: make its ends square first.";
   }
 }
 

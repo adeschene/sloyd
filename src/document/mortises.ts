@@ -412,7 +412,7 @@ export function mortiseRegion(b: Pick<Board, Dimension>, m: Mortise): Region {
  * ---- Faults (apron tenons spec §3.4) ----
  */
 
-export type MortiseFault = 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets';
+export type MortiseFault = 'round-shape' | 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets';
 
 function mortiseHull(fr: MortiseFrame): Hull {
   return hullOf(fr.mouth, fr.bottom, fr.axis);
@@ -490,6 +490,9 @@ export function mortiseHulls(b: Board): Hull[] {
  */
 export function mortiseFaults(b: Board, m: Mortise, bandTypes?: readonly BandType[]): MortiseFault[] {
   const out: MortiseFault[] = [];
+  // Round ends (round-edged cut tenons spec §5, fu 926): never on a stepped, tilted or twisted mortise (the loader would drop it,
+  // schema 48's gate), decided FIRST so its words win; a mortise without `ends` is judged byte for byte as before.
+  if (m.ends === 'round' && (hasStep(m) || (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0)) out.push('round-shape');
   const positive = (x: number) => Number.isFinite(x) && x > 0;
   // A non-finite placement (station, inset, twist or a slope) has no prism to judge: `size`, never a silent `[]` (a NaN slope
   // also fails the tilt bound).
