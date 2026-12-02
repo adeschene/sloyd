@@ -163,16 +163,16 @@ export const apronHaunchAngle = (leg: string) =>
 export const apronLooseNoJoint = (leg: string) => `The apron's end wouldn't sit flat against ${leg}, so it can't take a loose tenon there.`;
 /** Add apron, Loose tenon: a leg linked to (or a copy of) another part, Ruling T1-b. New copy, copy review. */
 export const apronLooseLinked = (leg: string) =>
-  `${leg} is a copy that shares its mortises with the other copies, so a loose-tenoned apron would cut the same mortise in each — make it unique first.`;
-/** Add apron, Loose tenon on LINKED legs (fu 931 §4): an unpaired mortise in the way that is not an exact match. Draft, copy review. */
+  `${leg} is in an assembly placed more than once, so every copy of it would get the same mortises — make that copy unique first.`;
+/** Add apron, Loose tenon on LINKED legs (fu 931 §4): an unpaired mortise in the way that is not an exact match. Copy reviewed (fu 933). */
 export const apronLooseDifferentMortise = (leg: string) => `${leg} already has a different mortise there — remove it first.`;
 /** Add apron, Loose tenon on LINKED legs (fu 931, final review I2): the different mortise in the way is one ANOTHER apron uses through a
- *  link-mate (so it is locked, `looseLockedMortises`): name that apron and the real remedies. Draft, copy review. */
+ *  link-mate (so it is locked, `looseLockedMortises`): name that apron and the real remedies. Copy reviewed (fu 933). */
 export const apronLooseInUse = (leg: string, apron: string) =>
-  `${leg}'s linked copies already have a different mortise there, for ${apron} — give the two aprons the same size and height, or unlink ${leg}.`;
-/** Add apron, Loose tenon on LINKED legs (fu 931 §4): the union meets inside a leg even at the shallowest depth. Draft, copy review. */
+  `${leg} already has a different mortise there through its link, used by ${apron} — give the two aprons the same size and height, or unlink ${leg}.`;
+/** Add apron, Loose tenon on LINKED legs (fu 931 §4): the union meets inside a leg even at the shallowest depth. Copy reviewed (fu 933; "copies" is kept for an assembly's placements, and a Domino is never made shallower). */
 export const apronLooseLinkedMeet = (leg: string) =>
-  `${leg}'s linked copies would get mortises that meet inside it, even at the shallowest loose tenon — turn the copies so their inside faces match, or unlink it.`;
+  `${leg} would get mortises through its link that meet inside it — turn the linked legs so their inside faces match, or unlink ${leg}.`;
 /** Add apron, Loose tenon: one of the two joints the loose planner skips (its reason a clause, `looseSkipped`'s shape). New copy, copy review. */
 export const apronLooseSkipped = (a: string, b: string, reason: string) => `Can't loose-tenon ${a} – ${b}: ${reason}.`;
 /** Fit again, a loose apron (apron loose tenon spec §7.3): a moved leg mortise that would not pair with the apron's. New copy, copy review. */

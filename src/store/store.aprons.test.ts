@@ -397,7 +397,7 @@ describe('Add apron, Loose tenon (apron loose tenon spec §5.3)', () => {
   it('a refusal writes nothing (a leg placed twice through a definition)', () => {
     setup(placedTwiceTableDocument());
     const before = s().doc;
-    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toMatch(/make it unique first/);
+    expect(s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE)).toMatch(/make that copy unique first/);
     expect(s().doc).toBe(before);
   });
   it('linked legs (fu 931): one undo entry; the union lands in the Shape', () => {
