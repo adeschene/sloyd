@@ -12145,3 +12145,11 @@ the planners' `be round-ended and tilted` / `would be round-ended and tilted`, `
 `MORTISE_FIT_ROUND_TILTED` (also apron Fit's, where "fitted" may read oddly) and `MORTISE_FIT_ENDS_CHANGED`; the disabled-select titles
 `ENDS_HAUNCHED`, `HAUNCH_ROUND`, `MORTISE_ENDS_LOCKED`. Also: whether Buying should say to round a cut tenon (it lists the stock, not the
 tenon). **Status:** open (copy review, before or with the merge).
+
+**929. The round-edged cut tenons final review's minors (fu 926).** (M2) a round tenon's SHOULDER section-centre snap point sits inside the
+wood (spec §7 asked for it; the tip centre is on the tip face): inv 16's "a marker sits on a drawn feature" — keep or drop, ask the owner;
+(M3) Mortise to fit can need two refusals: the `samePlace` twins (shallow, now-through, step) run before the ends check, so a round
+tenon lengthened after a square fit says SHALLOW first, then ENDS_CHANGED once deepened; (M4) round-tenon meshes are not pinned
+watertight by a test (the reviewer measured 0 unmatched edges for square, round, circle, turned, wedged and wedged circle); (M5) the perf
+guard (10 ms) catches only gross slowdowns. The review's C1 (silhouettes drawn hidden, no probe lift) was fixed before the merge.
+**Status:** open (record-only; M2 ask first).

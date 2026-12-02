@@ -503,7 +503,7 @@ export function drawView(parts: readonly Board[], view: View, offsets?: Readonly
       // profile's surface (none on any other part).
       ...profileSilhouettes(b, view.toward).map(({ curve, ...s }) => ({ ...s, feature: featureTag(b.id, 'curve', curve) })),
       // A round rect tenon's side (fu 926, spec §7): its silhouette generators from its own stadium, tagged as the tenon.
-      ...rectTenonSilhouettes(b, view.toward).map(({ A, E, id }) => ({ A, E, feature: featureTag(b.id, 'tenon', id) })),
+      ...rectTenonSilhouettes(b, view.toward).map(({ A, E, lift, id }) => ({ A, E, lift, feature: featureTag(b.id, 'tenon', id) })),
       // Edge banding chunk 2 (Q4/Q5): a solid band's glue lines, board-local through `toWorld` (inv 44), in this one pass.
       ...(bandTypes ? glueLines(b, bandTypes).map(({ a, b: e, type }) => ({ A: toWorld(b, a), E: toWorld(b, e), feature: featureTag(b.id, 'band', type) })) : []),
     ];

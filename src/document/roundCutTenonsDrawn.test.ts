@@ -90,6 +90,21 @@ describe('Plans silhouettes from the stadium (fu 926, spec §7)', () => {
       expect([l.A[1] - l.E[1], l.A[2] - l.E[2]].map((v) => Math.abs(v) < 1e-9)).toEqual([true, true]);
     }
   });
+  it('the generators are VISIBLE in Front, Top and Iso, stadium and circle (final review C1: unlifted, they grazed hidden)', () => {
+    const near = (p: readonly number[], q: readonly number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!) < 1e-6;
+    for (const t of [R, { ...R, width: 0.25, thickness: 0.25 }]) {
+      const rb = rail(t);
+      for (const v of [FRONT, TOP, ISO]) {
+        const pr = (p: readonly number[]) => [p[0]! * v.right[0] + p[1]! * v.right[1] + p[2]! * v.right[2], p[0]! * v.up[0] + p[1]! * v.up[1] + p[2]! * v.up[2]];
+        const vis = drawView([rb], v).visible.filter((l) => l.feature === 'r:tenon:t1');
+        const gens = rectTenonSilhouettes(rb, v.toward);
+        expect(gens.length).toBeGreaterThan(0);
+        // At least one generator per view is a drawn VISIBLE line (the near outline side; the far one may be behind the tenon).
+        const shown = gens.filter((g) => vis.some((l) => (near(l.a, pr(g.A)) && near(l.b, pr(g.E))) || (near(l.b, pr(g.A)) && near(l.a, pr(g.E)))));
+        expect(shown.length, `${v.title} ${t.width}`).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
   it('drawView carries them, tagged as the tenon', () => {
     const d = drawView([b], ISO);
     const tagged = [...d.visible, ...d.hidden].filter((l) => l.feature === 'r:tenon:t1');
