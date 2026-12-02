@@ -4193,8 +4193,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       each shortened on that part to clear the other's ORIGINAL prism by `TOUCH` (floored to the grid; the partner side keeps its
       depth). **HEAD-ON** (fu 907, spec `2026-12-01-sloyd-head-on-mortises-design.md`): two meeting from opposite faces of a post
       (axes exactly opposed, mouths facing, `D` apart) are BOTH shortened evenly to `floorGrid((D − 2c − TOUCH) / 2)` (their `h0` are
-      equal: one part, one axis), through the same `short` map and checks; a Domino in the pair is never shortened (the later joint
-      skipped, as below). Under `3/8"` (9 mm), still meeting, or neither square nor head-on (oblique, or parallel) SKIPS the later
+      equal: one part, one axis), through the same `short` map and checks. **A Domino is never shortened:** with ONE Domino in a head-on
+      pair the shop-made side takes the rest, `floorGrid(D − 2c − TOUCH − h_Domino)` (fu 923), and under `3/8"` the later joint is
+      skipped in Domino words; two Dominos skip the later joint. **An EXISTING mortise is fixed** (fu 922, spec
+      `2026-12-02-sloyd-head-on-existing-domino-design.md`): a planned shop-made mortise that meets exactly one existing, blind,
+      untilted mortise head-on and nothing else is shortened alone to `min(h0, floorGrid(D − existing depth − c − TOUCH))`, only when
+      that leaves `3/8"` (else step 8 judges it); the existing mortise never changes (Loose tenon again on one joint of a pair, or the
+      second joint added later). Under `3/8"` (9 mm), still meeting, or neither square nor head-on (oblique, or parallel) SKIPS the later
       joint in world order (`looseWouldMeet`). After any skip the rule re-runs
       from the UNSHORTENED depths, so a corner whose partner went keeps its full depth.
     - **The assertion:** every live joint's planned pairs are recognised loose pairs between its two parts, each matched by BOTH world

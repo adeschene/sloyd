@@ -12075,8 +12075,10 @@ mortise, so the corner rule sees no head-on pair; the re-planned full-depth mort
 `… would meet another mortise … — its old loose tenons are kept`. Safe (nothing changes), but the message blames a meet the plan avoided,
 and the user must select both joints. Square corners re-plan one joint fine (each clears the other's original prism). Remedy to weigh:
 clear a head-on partner's EXISTING loose mortise at its stored depth (`D − partner depth − TOUCH`). **Status:** open (ask first).
+**Status:** BUILT 2026-12-02 on branch `head-on-existing` (the user picked 922 + 923, approved the sketch; spec `2026-12-02-sloyd-head-on-existing-domino-design.md`; no schema change; inv 71's corner rule). Not merged, not deployed.
 
 **923. A head-on Domino skips even when only the shop-made side need shorten (fu 907 final review, Minor 2).** A 1 3/4" post, a Domino
 8x40 on one face (0.85" stored), shop-made on the other: shortening only the shop-made mortise gives 3/4" (over 3/8"), yet the later joint
 is skipped. The square rule keeps a Domino that clears and shortens the shop-made partner; head-on is stricter by the spec's choice.
 **Status:** open (ask first).
+**Status:** BUILT 2026-12-02 on branch `head-on-existing` (the user picked 922 + 923, approved the sketch; spec `2026-12-02-sloyd-head-on-existing-domino-design.md`; no schema change; inv 71's corner rule). Not merged, not deployed.
