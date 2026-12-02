@@ -7,7 +7,7 @@ import { isKeyPiece, isLooseTenonPiece, isSplinePiece, type CutList } from './cu
 import { buildNesting, fitsStock, packOnto, grainFootprint, type Nesting, type PlacedPart } from './nesting';
 import { splinePlaneNote, splineStockLabel } from './splineText';
 import { keyPlaneNote, keyStockLabel } from './keyText';
-import { looseTenonPlaneNote, looseTenonStockLabel } from './looseTenonText';
+import { looseTenonPlaneNote, looseTenonRoundNote, looseTenonStockLabel } from './looseTenonText';
 import { formatLength, formatLengthBare, formatSize, isMetric, mmBracket, mmTicks, tradeLength, tradeSize, type Units } from '../units/length';
 import { NOMINAL_SECTIONS, nominalName, stockLengthText } from '../units/nominal';
 import { formatBoardFeet, formatMoney, INCHES_PER_BOARD_FOOT } from '../units/quantity';
@@ -244,7 +244,7 @@ export function glueStripPart(id: string): string | null {
  *  once per row, never glued up. */
 const thinPiece = (id: string) => isSplinePiece(id) || isKeyPiece(id) || isLooseTenonPiece(id);
 
-function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], kerf: number, units: Units, nominal: boolean, edging: ReadonlySet<string>): PurchaseEntry {
+function byThePiece(material: string, label: string, parts: Board[], stock: StockBoard[], kerf: number, units: Units, nominal: boolean, edging: ReadonlySet<string>, rounded: ReadonlySet<string> = new Set()): PurchaseEntry {
   const notes: string[] = [];
   // A spline, key or loose tenon piece's note is its ROW's (every piece of a row shares its name, `splinePieceName`,
   // `keyPieceName`, `looseTenonPieceName`; a loose tenon has its own, `looseTenonPlaneNote`, fu 906 F), so it is
@@ -261,8 +261,11 @@ function byThePiece(material: string, label: string, parts: Board[], stock: Stoc
       const stockText = tradeLength(t, units), to = formatLength(part.thickness, units);
       note(isSplinePiece(part.id) ? splinePlaneNote(part.name, stockText, to)
         : isKeyPiece(part.id) ? keyPlaneNote(part.name, stockText, to)
-        : isLooseTenonPiece(part.id) ? looseTenonPlaneNote(part.name, stockText, to)
+        : isLooseTenonPiece(part.id) ? looseTenonPlaneNote(part.name, stockText, to, rounded.has(part.id))
         : `${part.name}: plane ${stockText} stock to ${to}`, part);
+    } else if (rounded.has(part.id)) {
+      // A ROUND loose tenon from stock its thickness already (fu 898): its rounding is still to do.
+      note(looseTenonRoundNote(part.name), part);
     }
   };
   for (const part of parts) {
@@ -451,6 +454,8 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
   const keyPieces = list.keys?.pieces ?? [];
   // Loose tenons (loose tenons spec §5): part A's material, or a picked one (fu 900) that may be no group's; packed as keys are.
   const loosePieces = list.looseTenons?.pieces ?? [];
+  // The ROUND tenons' pieces (fu 898): their notes say to round the edges over.
+  const rounded = new Set((list.looseTenons?.rows ?? []).filter((r) => r.round).flatMap((r) => r.pieceIds));
   const materials = [...new Set([...list.groups.map((g) => g.material), ...(list.splines?.pieces ?? []).map((b) => b.material),
     ...keyPieces.map((b) => b.material), ...loosePieces.map((b) => b.material)])];
   // The splines (splined miters spec §6): each a piece of its material (its picked material, else part a's, C4: a spline-only material has no group), packed
@@ -477,7 +482,7 @@ export function buildPurchase(doc: FlatDocument, list: CutList, shop: ShopSettin
     if (buying.mode === 'piece' && !isSheetGood(m)) {
       const parts = [...stock.filter((b) => b.material === m), ...splinePieces.filter((b) => b.material === m), ...keyPieces.filter((b) => b.material === m),
         ...loosePieces.filter((b) => b.material === m)];
-      return byThePiece(m, label, parts, buying.stock, doc.stock.kerf, doc.units, nominal, edging);
+      return byThePiece(m, label, parts, buying.stock, doc.stock.kerf, doc.units, nominal, edging, rounded);
     }
     if (buying.mode === 'board-foot' && !isSheetGood(m)) {
       const price = buying.pricePerBoardFoot;

@@ -16,7 +16,8 @@ export const LOOSE_TENONS_HEADING = 'Loose tenons';
  *  cut list; a coarser display precision rounds it UP again (`ceilToTick`: a blank never reads short, `keyRowLine`'s rule). */
 export function looseTenonRowLine(qty: number, t: LooseTenon, materialLabel: string, units: Units): string {
   const f = (n: number) => formatLength(n, units);
-  return `${qty} × ${f(ceilToTick(t.length, units))} × ${f(t.width)} × ${f(t.thickness)}, ${materialLabel}, loose tenons`;
+  // A ROUND tenon (fu 898; a draft for the copy review): the blank's numbers, and its edges to round over.
+  return `${qty} × ${f(ceilToTick(t.length, units))} × ${f(t.width)} × ${f(t.thickness)}, ${materialLabel}, loose tenons${t.round ? ', edges rounded' : ''}`;
 }
 
 /** A loose tenon piece's name in Buying (its planing note, a board layout's key), shared by every piece of row `n`. */
@@ -203,8 +204,12 @@ export const LOOSE_MORTISE_LOCKED = 'This mortise is half of a loose tenon. To c
 
 /** Buying's planing note for a loose tenon piece (fu 906 F, as `keyPlaneNote`): `Loose tenons, row 4: resaw or plane 3/4" stock
  *  to 1/4", grain along the tenon`. */
-export const looseTenonPlaneNote = (name: string, stock: string, thickness: string) =>
-  `${name}: resaw or plane ${stock} stock to ${thickness}, grain along the tenon`;
+export const looseTenonPlaneNote = (name: string, stock: string, thickness: string, round = false) =>
+  `${name}: resaw or plane ${stock} stock to ${thickness}, grain along the tenon${round ? LOOSE_ROUND_TAIL : ''}`;
+/** A ROUND tenon's own Buying note (fu 898; a draft for the copy review): appended to the planing note, or, when the stock is the
+ *  tenon's thickness already, said alone (`looseTenonRoundNote`). */
+const LOOSE_ROUND_TAIL = '; round both edges over full';
+export const looseTenonRoundNote = (name: string) => `${name}: round both edges over full`;
 
 /**
  * The Plans key's line for ONE part's side of a loose-tenon joint (fu 904, loose tenon callouts spec §4.3; copy reviewed
@@ -215,13 +220,14 @@ export const looseTenonPlaneNote = (name: string, stock: string, thickness: stri
 export function looseTenonKeyText(mortises: readonly Mortise[], units: Units, rows: 1 | 2 = 1): string {
   const f = (n: number) => formatLength(n, units);
   const m = mortises[0]!;
-  return `Loose tenon, ${mortiseCount(mortises.length, rows)} ${f(Math.min(m.long, m.short))} × ${f(Math.max(m.long, m.short))}, ${f(m.depth ?? 0)} deep`;
+  return `Loose tenon, ${mortiseCount(mortises.length, rows, m.ends === 'round')} ${f(Math.min(m.long, m.short))} × ${f(Math.max(m.long, m.short))}, ${f(m.depth ?? 0)} deep`;
 }
 
 /** `N mortise(s)`, or with two rows (fu 902, spec §5.6, biscuits' grammar) `2 rows of <N/2> mortise(s)`. */
-const mortiseCount = (n: number, rows: 1 | 2) => {
+const mortiseCount = (n: number, rows: 1 | 2, round = false) => {
   const per = rows === 2 ? n / 2 : n;
-  const words = `${per} ${per === 1 ? 'mortise' : 'mortises'}`;
+  // Round ends (fu 898; a draft for the copy review): `round-ended mortise(s)`.
+  const words = `${per} ${round ? 'round-ended ' : ''}${per === 1 ? 'mortise' : 'mortises'}`;
   return rows === 2 ? `2 rows of ${words}` : words;
 };
 
