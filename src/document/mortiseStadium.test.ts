@@ -108,3 +108,18 @@ describe('lines (mortiseLines)', () => {
     for (const [A, E] of [...l.mouth, ...l.bottom]) { expect(onStock(b, A)).toBe(true); expect(onStock(b, E)).toBe(true); }
   });
 });
+
+describe('a square-section round mortise on a real board (final review I1)', () => {
+  // The corners are computed, so `long == short` can come out a ULP apart either way: the circle must be decided with a tolerance,
+  // in either orientation, never as a stadium with zero-length straight sides (a NaN or noise side plane).
+  const post = (m: Partial<Mortise>) => withMortises(createBoard({ id: 'P', name: 'Post', length: 16, width: 1.5, thickness: 1.5, posture: 'upright' }),
+    [{ id: 'q', face: 'width', from: 'min', along: 'length', alongFrom: 'min', station: 2.5, acrossFrom: 'min', inset: 0.75, long: 0.3, short: 0.3, depth: 0.5, ends: 'round', ...m }]);
+  it.each([[0.3, 2.5], [0.7, 0.8], [0.55, 2.5], [0.8, 2.5]])('long = short = %d at station %d: a circle of 2N vertices, finite planes, centre air', (d, station) => {
+    const s = shapeOf(post({ long: d, short: d, station }));
+    expect(s.round!.mouth).toHaveLength(2 * N);
+    const planes = mortisePrism(s);
+    for (const q of planes) expect([...q.n, q.d].every(Number.isFinite)).toBe(true);
+    const c = [0, 1, 2].map((k) => (s.mouth[0]![k]! + s.bottom[2]![k]!) / 2);
+    expect(inMortiseAir(s, c)).toBe(true);
+  });
+});

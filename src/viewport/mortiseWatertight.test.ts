@@ -323,6 +323,12 @@ describe('a round-ended mortise\'s mesh (fu 898)', () => {
     expect(mortiseTriangles).toBe(nRound * (2 * RING + RING - 2) + 10 * (board.mortises!.length - nRound));
     expect(unmatched).toBe(0);
   });
+  it.each([[0.3, 2.5], [0.7, 0.8], [0.55, 2.5], [0.8, 2.5]])('a square-section round mortise (%d at %d) is watertight (final review I1)', (d, station) => {
+    const m: Mortise = { id: 'q', face: 'width', from: 'min', along: 'length', alongFrom: 'min', station, acrossFrom: 'min', inset: 0.75, long: d, short: d, depth: 0.5, ends: 'round' };
+    const board = { ...post, mortises: [m] };
+    expect(mortiseFaults(board, m)).toEqual([]);
+    expect(unmatchedEdges(board).unmatched).toBe(0);
+  });
   it.each([
     ['a post (per-face path)', { ...post, mortises: [thr(round(square))] }],
     ['a split arch (the merged-plane path, through exitShape)', { ...archedAlone, mortises: [thr(round(archMortise))] }],

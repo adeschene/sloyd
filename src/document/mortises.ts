@@ -610,7 +610,8 @@ export interface MortiseShape {
  * the LONGER section side are half circles of radius `min(L, S) / 2` (`L` = edge 0→1, `S` = edge 0→3), each `perEnd` chords with every
  * vertex ON the arc (inscribed: the drawn air is never larger than the real air). The ring winds as the rectangle does (0 → 1 → 2 → 3)
  * and vertex i of `bottom` is the same section point on the bottom rectangle, so `prismPlanes(mouth, bottom)` is the stadium prism.
- * A square section (L == S within 1e-12) is a circle of `2 · perEnd` vertices (the arcs' shared ends emitted once); otherwise each
+ * A square section (L == S within 1e-9 of the larger, decided before the orientation) is a circle of `2 · perEnd` vertices (the
+ * arcs' shared ends emitted once); otherwise each
  * ring has `2 · (perEnd + 1)` vertices. Reads only the corners, so the rectangle must be a rectangle (a tilted mortise is never
  * round-ended, C10).
  */
@@ -625,11 +626,17 @@ export function stadiumRings(mouth: readonly V3[], bottom: readonly V3[], perEnd
       pts.push([ca + r * Math.cos(t), cb + r * Math.sin(t)]);
     }
   };
-  const circle = Math.abs(L - S) <= 1e-12;
-  if (L >= S) {
+  // A square section is a CIRCLE, decided ONCE with a relative tolerance and before the orientation: the corners are computed, so
+  // a stored `long == short` can come out a ULP apart either way, and a stadium with ~0-length straight sides would make a noise or
+  // NaN side plane (final review I1: open mesh edges, the centre not air).
+  if (Math.abs(L - S) <= 1e-9 * Math.max(L, S)) {
+    const r = Math.min(L, S) / 2;
+    arc(r, r, r, -Math.PI / 2, false);
+    arc(r, r, r, Math.PI / 2, true);
+  } else if (L > S) {
     const r = S / 2;
     arc(L - r, r, r, -Math.PI / 2, false);
-    arc(r, r, r, Math.PI / 2, circle);
+    arc(r, r, r, Math.PI / 2, false);
   } else {
     const r = L / 2;
     arc(r, S - r, r, 0, false);
