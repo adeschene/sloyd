@@ -74,8 +74,10 @@ const planeNormal = (b: Board, p0: P, p1: P, p3: P): V3 => {
  */
 export function seatedInMortise(a: Board, t: RectTenon, b: Board, m: Mortise, bandTypes?: readonly BandType[]): boolean {
   if (a === b || a.id === b.id) return false;
-  // A ROUND-ENDED mortise (fu 898, inv 67; a Domino's too) seats no cut tenon: a square-edged tenon does not go into half-circle ends.
-  if (roundEnded(m)) return false;
+  // A Domino mortise seats no cut tenon (it is a loose tenon's, inv 71). Round ends, both or neither (fu 926, inv 67): a round
+  // tenon seats only in a round-ended mortise and a square one only in a square one.
+  if (m.domino !== undefined) return false;
+  if ((t.ends === 'round') !== roundEnded(m)) return false;
   if (!builtRectTenons(a).some((x) => x === t || (x.id === t.id && sameRectTenon(x, t)))) return false;
   if (!isThrough(m) && t.length > mortiseDepth(b, m) + TOUCH) return false;
   if (mortiseFaults(b, m, bandTypes).length > 0) return false;

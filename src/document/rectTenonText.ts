@@ -228,6 +228,11 @@ export const MORTISE_FIT_NOW_THROUGH = (part: string, receiver: string) =>
 export const MORTISE_FIT_STEP_CHANGED = (part: string, receiver: string) =>
   `${part}'s mortise in ${receiver} no longer fits its tenon — remove it, then Mortise to fit.`;
 
+/** Round-edged cut tenons (fu 926, spec §6; drafts for the copy review fu 928): a round tenon whose mortise would tilt (a raked
+ *  leg; a round mortise is never tilted), and a mortise at the planned place whose ends no longer match the tenon's. */
+export const MORTISE_FIT_ROUND_TILTED = "A round tenon can't be fitted on a raked leg: its mortise would be tilted. Make the tenon square to fit it.";
+export const MORTISE_FIT_ENDS_CHANGED = "This tenon's mortise is already cut with other ends: change the mortise's Ends to match, or remove it and fit again.";
+
 /** The tenoned part and the part its shoulder meets sit in different assemblies (`legRefusal`'s container check, in Mortise
  *  to fit's words: copy review fu 737, the stretcher's `Select two legs …` read wrong here). */
 export const mortiseFitContainers = (part: string, receiver: string) =>
