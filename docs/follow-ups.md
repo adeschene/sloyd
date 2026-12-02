@@ -12308,6 +12308,7 @@ are unchanged (equivalent on every fixture tried). The spec's "an unselected mat
 replaced by "an unselected mate receives the union".
 **Status:** final review: no Critical; I1 (Rows Auto on a linked table lost half its joints to a wrong C10 retry) FIXED and pinned;
 I2 and the minors fu 942; browser check 2 PASS, row 3 by eye owed (`docs/browser-verification-loose-linked-legs.md`). Not merged.
+**Status:** MERGED `9c3f6699` and DEPLOYED 2026-12-02 as `index-DTjbLXVr.js` (no schema; rollback to `05977e99` free). Closed; row 3 by eye owed.
 
 **939. The face rule's residue (fu 936).** Record-only: shelves Domino'd into OPPOSITE thickness faces of a linked post both move the same
 way and still meet head-on (skipped, `dominoLinkedMeet`); a linked leg taking one apron only on a thickness side carries an off-centre
