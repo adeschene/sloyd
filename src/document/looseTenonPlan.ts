@@ -30,8 +30,9 @@ import { rowConsts, rowDistance, twoRowNeed, webBound, type RowsField } from './
 import {
   LOOSE_COUNT, LOOSE_NO_JOINT, looseAlreadyJoined, looseFaultReason, looseFeatureFaultReason, looseInTheWay, looseLeaning, looseLinkedDisagree, looseLinkSplit,
   looseOutsideDefinition, looseTooShallow, looseTypedTooShallow, type LooseFeature, looseTooShort, looseTooShortFor, looseTooThin, dominoAcrossTooThin, dominoTooShort, dominoTooShortFor, looseWouldMeet,
-  dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows,
+  dominoTooThin, dominoTypeName, dominoWouldMeet, looseMeetsDomino, looseTooThinRows, dominoTooThinRows, dominoNoRoomToStagger, dominoLinkedMeet,
 } from './looseTenonText';
+import { storageKey } from './treeEdit';
 
 /*
  * LOOSE TENON THE JOINTS (fu 674, loose tenons spec §7): THE planner (Ruling 6: its own module, so the recogniser in
@@ -144,7 +145,7 @@ const worldCentre = (b: Board, m: Mortise): V3 => {
 /** One planned mortise: its joint (index into `taken`), its side (0 = A, 1 = B), its pair index `k`, the face side, its centre
  *  on the face, its UNSHORTENED half-depth `h0` and its current `h` (the corner rule's), and its id (minted once); `domino` its
  *  bought size (fu 899), absent for shop-made; `material` its picked tenon material (fu 900), absent for `Same as the part`. */
-interface Entry { joint: number; w: 0 | 1; k: number; row: 0 | 1; s: FaceSide; x: number; y: number; h0: number; h: number; id: string; long: number; short: number; domino?: DominoSize; ends?: 'round'; material?: string }
+interface Entry { joint: number; w: 0 | 1; k: number; row: 0 | 1; s: FaceSide; x: number; x0: number; y: number; h0: number; h: number; id: string; long: number; short: number; domino?: DominoSize; ends?: 'round'; material?: string }
 
 /** An entry's world mortise at its current half-depth; a Domino entry's carries its mark and a picked entry its material (in
  *  `Mortise`'s declared order, the material last); a shop-made, unpicked one has NEITHER key (never `undefined`). */
@@ -228,6 +229,10 @@ type LooseOpts = {
   materialFor?: (j: ButtJoint) => string | null | undefined; rowsFor?: (j: ButtJoint) => 1 | 2 | null;
   /** Again's per-joint ends (fu 898, C5): `'round'` or `null` (square); `undefined` the field's. */
   endsFor?: (j: ButtJoint) => 'round' | null | undefined;
+  /** World part ids on which a later Domino joint is never STAGGERED (fu 932 M3): Add apron's Shape-user legs, which it plans
+   *  standing alone (`plainOf`) but whose mortises every link-mate shares. A part whose storage another WORLD part shares is never
+   *  staggered on either; this names the ones the planner cannot see as shared. */
+  noStagger?: ReadonlySet<string>;
 };
 
 /** One pass of `looseTenonPlan`: joints keyed in `single` plan ONE row on Auto; an Auto-doubled joint skipped at step 7 or 8 has its
@@ -256,7 +261,13 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   const skippedIds: [string, string][] = [];
   const taken: ButtJoint[] = [];
   const entries: Entry[] = [];
-  /** The `taken` joints planned with two rows on Auto (C10). */
+  /** Per taken joint, the stagger's bounds (fu 932 M3): the least and greatest shift along A's run (the step-6 `from` measure) that
+   *  keeps every station inside the usable run, its stops kept. */
+  const runBounds = new Map<number, { lo: number; hi: number }>();
+  /** The STAGGER per taken joint (fu 932 M3, Domino corner stagger spec): a later Domino joint's shift along A's run, on the grid;
+   *  absent = 0. Cleared by every skip (the rule re-runs from unshifted stations, as from unshortened depths). */
+  const shift = new Map<number, number>();
+  /** The taken joints planned with two rows on Auto (C10). */
   const autoDoubled = new Set<number>();
   const skipJoint = (j: ButtJoint, reason: string) => { skipped.push({ a: j.sides[0].b.name, b: j.sides[1].b.name, reason }); skippedIds.push([j.a, j.b]); };
   for (const j of joints) {
@@ -359,13 +370,16 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     const flip = sideAt(doc, A.b.id) && mirrorDim(A.b) === A.along;
     const exact = Array.from({ length: N }, (_, i) => (usable * (2 * i + 1)) / (2 * N) - W / 2);
     const rounded = symmetricRound(usable, exact, W, roundGrid);
+    // The stagger's bounds (fu 932 M3): every station's `from` stays in [stops0, run − stops1 − W] (the usable run, as step 6 placed it).
+    const froms = rounded.map((t) => (flip ? A.r[1] - stops[1] - t - W : A.r[0] + stops[0] + t) - A.r[0]);
+    runBounds.set(joint, { lo: stops[0] - Math.min(...froms), hi: A.r[1] - A.r[0] - stops[1] - W - Math.max(...froms) });
     rounded.forEach((t, k) => {
       const x0 = flip ? A.r[1] - stops[1] - t - W : A.r[0] + stops[0] + t;
       const from = x0 - A.r[0];
       centres.forEach((row, ri) => {
         j.sides.forEach((s, w) => {
           const sx0 = s.dir === 1 ? s.r[0] + from : s.r[1] - from - W;
-          const e: Entry = { joint, w: w as 0 | 1, k, row: ri as 0 | 1, s, x: sx0 + W / 2, y: row[w]!, h0: hs[w]!, h: hs[w]!, id: nextId(), long: W, short: T };
+          const e: Entry = { joint, w: w as 0 | 1, k, row: ri as 0 | 1, s, x: sx0 + W / 2, x0: sx0 + W / 2, y: row[w]!, h0: hs[w]!, h: hs[w]!, id: nextId(), long: W, short: T };
           entries.push({ ...e, ...(size ? { domino: size } : {}), ...(round ? { ends: 'round' as const } : {}), ...(material !== null ? { material } : {}) });
         });
       });
@@ -379,6 +393,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   const skipTaken = (k: number, reason: string) => {
     if (autoDoubled.has(k)) retry.push(pairKey(taken[k]!.a, taken[k]!.b));
     live.delete(k); skipJoint(taken[k]!, reason);
+    shift.clear();
   };
   const onPart = () => {
     const m = new Map<string, Entry[]>();
@@ -392,8 +407,86 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
    *  null when every corner is cleared (the shortened depths are then set on the entries). A Domino is never shortened (Dominos
    *  spec C12): a corner that would shorten one returns with `part`, the part they meet in, and nothing is set; `shopMade` when the
    *  skipped LATER joint has no Dominos of its own (the earlier joint's Domino is the one that cannot clear). */
-  const corners = (): { later: number; earlier: number; part?: string; shopMade?: boolean } | null => {
-    for (const e of entries) e.h = e.h0;
+  // The parts no stagger is tried on (the spec's linked-legs ruling): any world part whose storage another world part shares (a
+  // Shape's users, a definition's copies), and `opts.noStagger`'s.
+  const sharedKey = (b: Board) => (b.shape !== undefined ? `shape:${b.shape}` : `key:${storageKey(doc, b.id) ?? b.id}`);
+  const keyCount = new Map<string, number>();
+  for (const b of world0) keyCount.set(sharedKey(b), (keyCount.get(sharedKey(b)) ?? 0) + 1);
+  const unstaggered = (b: Board) => (keyCount.get(sharedKey(b)) ?? 0) > 1 || (opts?.noStagger?.has(b.id) ?? false);
+
+  /** An axis-aligned box (the part's own frame) of a mortise's mouth and bottom corners. */
+  type Box = { min: V3; max: V3 };
+  const boxOf = (b: Board, m: Mortise): Box => {
+    const f = mortiseFrame(b, m);
+    const pts = [...f.mouth, ...f.bottom];
+    return {
+      min: [0, 1, 2].map((i) => Math.min(...pts.map((pt) => pt[i]!))) as V3,
+      max: [0, 1, 2].map((i) => Math.max(...pts.map((pt) => pt[i]!))) as V3,
+    };
+  };
+  /**
+   * The STAGGER (fu 932 M3, Domino corner stagger spec "The shift"): the least shift `s` along later joint `L`'s run (step 6's `from`
+   * measure, on the grid) that moves every one of `L`'s mortises on part `b` clear of every OTHER mortise there — `b`'s stored ones and
+   * the other live joints' planned ones at their current depth — by TOUCH, with every station inside the usable run; null when none
+   * does, or when a blocker is tilted or the run is not along one of `b`'s axes. CLOSED FORM: each blocker whose section across the
+   * run overlaps an entry's forbids an open interval of `s`; the candidates are 0 and each interval's ends rounded outward to the
+   * grid; the least `|s|` allowed wins, a tie going UP the world when the run has a vertical component, else toward A's run start.
+   * `mortiseFaults` (step 8) still confirms.
+   */
+  const staggerOf = (L: number, b: Board): number | null => {
+    const mine = (onPart().get(b.id) ?? []).filter((e) => e.joint === L);
+    if (mine.length === 0) return null;
+    const others = [
+      ...mortisesOf(b).map((m) => ({ m, tilted: (m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 })),
+      ...(onPart().get(b.id) ?? []).filter((e) => e.joint !== L).map((e) => ({ m: mortiseOf(doc, e, c), tilted: false })),
+    ].map(({ m, tilted }) => ({ box: boxOf(b, m), tilted }));
+    // The run direction on `b`, in `b`'s frame: an entry's centre moved by one unit of `s` (its side's `dir`).
+    const e0 = mine[0]!;
+    const c0 = mortiseFrame(b, mortiseOf(doc, e0, c)).centre;
+    const c1 = mortiseFrame(b, mortiseOf(doc, { ...e0, x: e0.x + e0.s.dir }, c)).centre;
+    const u = [c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2]];
+    const i = [0, 1, 2].reduce((a, k) => (Math.abs(u[k]!) > Math.abs(u[a]!) ? k : a), 0);
+    if (Math.abs(Math.abs(u[i]!) - 1) > 1e-9) return null;
+    const sign = Math.sign(u[i]!);
+    const forbidden: [number, number][] = [];
+    for (const e of mine) {
+      const eb = boxOf(b, mortiseOf(doc, e, c));
+      const half = (eb.max[i]! - eb.min[i]!) / 2;
+      const centre = (eb.max[i]! + eb.min[i]!) / 2;
+      for (const o of others) {
+        const across = [0, 1, 2].filter((k) => k !== i).every((k) => eb.max[k]! > o.box.min[k]! - TOUCH + 1e-9 && eb.min[k]! < o.box.max[k]! + TOUCH - 1e-9);
+        if (!across) continue;
+        if (o.tilted) return null;
+        const lo = (o.box.min[i]! - TOUCH - half - centre) * sign;
+        const hi = (o.box.max[i]! + TOUCH + half - centre) * sign;
+        forbidden.push([Math.min(lo, hi), Math.max(lo, hi)]);
+      }
+    }
+    const { lo, hi } = runBounds.get(L)!;
+    const allowed = (x: number) => x >= lo - 1e-9 && x <= hi + 1e-9 && forbidden.every(([a, z]) => !(x > a + 1e-9 && x < z - 1e-9));
+    const cands = [0, ...forbidden.flatMap(([a, z]) => [floorGrid(a), ceilGrid(z)])].filter(allowed);
+    if (cands.length === 0) return null;
+    // The tie: up the world when the run climbs or falls, else toward A's run start (a negative `s`).
+    const up = toWorld(b, { length: c0[0] + u[0]!, width: c0[1] + u[1]!, thickness: c0[2] + u[2]! })[1]! - toWorld(b, { length: c0[0], width: c0[1], thickness: c0[2] })[1]!;
+    const prefer = Math.abs(up) > 1e-9 ? Math.sign(up) : -1;
+    const rank = (x: number) => (Math.sign(x) === prefer ? 0 : 1);
+    cands.sort((x, y) => (Math.abs(Math.abs(x) - Math.abs(y)) > 1e-9 ? Math.abs(x) - Math.abs(y) : rank(x) - rank(y)));
+    return cands[0]!;
+  };
+  /** A Domino skip of joint `later` meeting inside `b`: a STAGGER when `later` is a Domino joint not yet staggered and `b` is its own
+   *  storage (`'restart'`: the shift is set and the pass re-runs), else the skip, flagged `noRoom` (no stagger fits) or `linked`. */
+  const dominoSkip = (later: number, earlier: number, b: Board, shopMade: boolean): Corner => {
+    if (shopMade || shift.has(later)) return { later, earlier, part: b.name, shopMade };
+    if (unstaggered(b)) return { later, earlier, part: b.name, shopMade, linked: true };
+    const s = staggerOf(later, b);
+    if (s === null || Math.abs(s) <= 1e-9) return { later, earlier, part: b.name, shopMade, noRoom: true };
+    shift.set(later, s);
+    return 'restart';
+  };
+
+  type Corner = { later: number; earlier: number; part?: string; shopMade?: boolean; noRoom?: boolean; linked?: boolean } | 'restart' | null;
+  const corners = (): Corner => {
+    for (const e of entries) { e.h = e.h0; e.x = e.x0 + (shift.get(e.joint) ?? 0) * e.s.dir; }
     const short = new Map<Entry, number>();
     const pairs: [Entry, Entry][] = [];
     // fu 922 (spec `2026-12-02-sloyd-head-on-existing-domino-design.md`): an EXISTING mortise is fixed. A planned shop-made entry that
@@ -439,12 +532,12 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
           // shortened (C12): the later joint is skipped as the square rule's Domino branch says.
           const D = dot([fq.centre[0] - fp.centre[0], fq.centre[1] - fp.centre[1], fq.centre[2] - fp.centre[2]], fp.axis);
           if (dot(fp.axis, fq.axis) <= -1 + 1e-9 && D > 0) {
-            if (p.domino !== undefined && q.domino !== undefined) return { later, earlier, part: b.name, shopMade: false };
+            if (p.domino !== undefined && q.domino !== undefined) return dominoSkip(later, earlier, b, false);
             // fu 923: ONE Domino keeps its depth; the shop-made side takes the rest, or the later joint is skipped in Domino words.
             if (p.domino !== undefined || q.domino !== undefined) {
               const [dom, shop] = p.domino !== undefined ? [p, q] : [q, p];
               const hs = Math.min(shop.h0, floorGrid(D - 2 * c - TOUCH - dom.h0));
-              if (hs < r.hMin - EPS) return { later, earlier, part: b.name, shopMade: (p.joint === later ? p : q).domino === undefined };
+              if (hs < r.hMin - EPS) return dominoSkip(later, earlier, b, (p.joint === later ? p : q).domino === undefined);
               short.set(shop, Math.min(short.get(shop) ?? Infinity, hs));
               pairs.push([p, q]);
               continue;
@@ -462,7 +555,7 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
             // C12: a Domino is bought at its length, never shortened; one that does not clear this corner at its own depth (judged
             // exactly, no grid) skips the later joint, nothing set.
             if (x.domino !== undefined) {
-              if (near - c - TOUCH < x.h0 - EPS) return { later, earlier, part: b.name, shopMade: (p.joint === later ? p : q).domino === undefined };
+              if (near - c - TOUCH < x.h0 - EPS) return dominoSkip(later, earlier, b, (p.joint === later ? p : q).domino === undefined);
               continue;
             }
             short.set(x, Math.min(short.get(x) ?? Infinity, floorGrid(near - c - TOUCH)));
@@ -491,12 +584,14 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
   // its full depth).
   for (;;) {
     const bad = corners();
+    if (bad === 'restart') continue;
     if (bad) {
       const other = nameOfJoint(bad.earlier);
       // C10 (final review): the EARLIER joint's second row may be what the later one meets; an Auto-doubled earlier joint is retried
       // single too, so Auto never loses a joint one row would cut.
       if (autoDoubled.has(bad.earlier)) retry.push(pairKey(taken[bad.earlier]!.a, taken[bad.earlier]!.b));
-      skipTaken(bad.later, bad.part === undefined ? looseWouldMeet(other) : bad.shopMade ? looseMeetsDomino(other, bad.part) : dominoWouldMeet(other, bad.part));
+      skipTaken(bad.later, bad.part === undefined ? looseWouldMeet(other) : bad.shopMade ? looseMeetsDomino(other, bad.part)
+        : bad.linked ? dominoLinkedMeet(other, bad.part) : bad.noRoom ? dominoNoRoomToStagger(other, bad.part) : dominoWouldMeet(other, bad.part));
       continue;
     }
     let fault: { joint: number; part: string; reason: string } | null = null;
