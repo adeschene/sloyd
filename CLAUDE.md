@@ -92,7 +92,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **47** (each step and its harm: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **48** (each step and its harm: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.
@@ -433,7 +433,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     of its groups. **A material with no density makes every total say it is partial and name it; nothing weighed reads
     `not known` — never a silent undercount.** `partMass` and every check never read density. **A JOINED slot's or kerf's
     wood comes off its part and its spline or key is weighed at its own `material`'s density** (`jointFills`, the ONE fills source); a
-    loose tenon swaps EQUAL volumes at the tenon's material (inv 71).
+    loose tenon swaps EQUAL volumes at the tenon's material (inv 71), a round one its stadium section, exact.
 
 64. **`stretch.ts` `stretchPlan` is the ONE stretch decider** (preview and action); nothing stored. The min side is fixed;
     everything past the line moves `+δ` exactly. A spanning part grows on `d`, never on its thickness. Features follow their
@@ -461,6 +461,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     fault decider; `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser.** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
     tenon is BUILT inside the stock and a faulted one builds NOTHING; the mortise is hole-like (NOT in the bodies), faults
     CONSERVATIVE; a through mortise stores NO `depth`. `mortiseFit.ts` the ONE fitting planner, `stepUsable` the ONE haunch-step test. One joint per mortise across kinds. **ONE exemption: the step piece may break out through the receiver's END and nowhere else.** **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.** **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
+    **ROUND ENDS** (fu 898, schema 48): `ends: 'round'` (shop-made only) or any Domino; `roundEnded` the ONE predicate (never tilted), `stadiumRings` the ONE stadium home. Faults, pairs and overlaps JUDGE the rectangle; everything drawn or cut away reads the stadium (`mortisePrism` is the DRAWN prism); a round-ended mortise seats no cut tenon. **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
 
 68. **A miter slot is a STORED feature of a part's mitered end; `miterSlots.ts` is its ONE home, `miterSlotFaults` its ONE fault
     decider (CONSERVATIVE), `splines.ts` `splineJoints` the ONE recogniser and `splinePlan` the ONE planner.** Slot-free is byte
@@ -498,13 +499,14 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     **A Domino** is `Mortise.domino` on BOTH halves, `dominos.ts` the ONE table, `dominoOf` the ONE decision; read-only in Properties; never shortened (the later joint is skipped). **A picked tenon material**
     is `Mortise.material` on BOTH halves; `looseTenonOf` the ONE reader (both alike, else part A's); never a joint condition.
     **Doubled rows** (fu 902): symmetric about the contact (one `c` from each across edge, on the grid, nearest equal wall and web), one run, one set of stations, one size and depth per side; Auto doubles only THICK joints where two SOUND rows fit, and never skips for doubling (falls back to one row); the single row is byte for byte as before.
+    **Round ends** (fu 898): `LooseFields.ends` writes `ends: 'round'` on both halves of SHOP-MADE joints (never a Domino); a pair's tenon is round when EITHER half is (`looseTenonOf.round`), drawn, weighed and listed rounded; Again keeps each joint's ends.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16869 tests (2 todo) across 536 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16936 tests (2 todo) across 541 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -513,7 +515,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–923). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–926). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

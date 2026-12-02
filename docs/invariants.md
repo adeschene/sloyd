@@ -2967,7 +2967,8 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
     above) is weighed as the tenon's material: a pick both halves store alike, else part A's (the joint's first part in world order,
     C6; fu 900, `looseTenonOf`). A side whose own material IS the tenon's swaps like for like and adds NOTHING; any other side adds a
     fill (`looseFills`, `splineFills`' shape, on that side's own part, so the total is still exactly the sum of the groups through
-    `fillDelta`; loose tenon material spec C4). With no pick the tenon is A's, so side A adds nothing and side B adds a fill ONLY when
+    `fillDelta`; loose tenon material spec C4). A ROUND tenon (fu 898, `LooseTenon.round`: either half round-ended, a Domino
+    always) swaps its STADIUM section, exactly `(W − T)·T + π·T²/4`, times `h` (a one-material project still adds nothing). With no pick the tenon is A's, so side A adds nothing and side B adds a fill ONLY when
     B's material differs from A's: a pick-free, same-material project weighs byte for byte as before (the early return skips the scan
     only when every part is one material AND no mortise stores a `material`, C11), and a loose-free one computes nothing (`jointFills`' third term gated on `hasLooseCandidates`). A tenon material with no density
     comes off at the part's density and the total names it, partial, as a key's (never a silent undercount). The cut list's
@@ -3612,6 +3613,22 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       It used to refuse `… would now run the other way` on every reversed apron, even an untouched one, so turning an assembly 180°, or
       Fit from the copy that had not added the apron, refused (delete-and-add only moved the refusal to the other copy). An apron the
       world shows canonically (turn 0 along X, 90 along Z) plans exactly as before.
+    - **Round ends (fu 898, schema 48; spec `2026-12-02-sloyd-round-ended-mortises-design.md`).** A mortise may be ROUND-ENDED: a stored
+      `ends: 'round'` (shop-made, written only by the loose tenon planner on BOTH halves, never `'square'`, never `undefined`) or ANY
+      Domino (round by its size: a Domino NEVER stores `ends`, the loader drops the key on one, C9). **`roundEnded` (`mortises.ts`) is the
+      ONE predicate; a tilted or twisted mortise is never round-ended** (C10; the loader drops a mortise storing `ends` with a tilt, a
+      twist or a step). **`stadiumRings` is the stadium's ONE home**: the LONGER section side's ends are half circles of radius
+      `min(long, short) / 2`, chords with every vertex ON the arc (inscribed), `HOLE_SEGMENTS / 2` per end for the shape
+      (`MortiseShape.round`) and `DRAWING_HOLE_SEGMENTS / 2` for drawings. **Every fault, pair, overlap, region and meets test JUDGES
+      the RECTANGLE** (`MortiseShape.mouth`/`bottom`, `mortiseFaults`, `mortiseHulls`, `mortiseRegion`, the recognisers, the corner
+      rule: the stadium lies inside it, so a fault is only ever over-reported, at the corner slivers, C1); **everything drawn or cut
+      away reads the stadium** (`mortisePrism`, the DRAWN prism — the round rings or the MAIN rectangle, never `drawnMouth`, which is a
+      stepped one's whole opening — so section caps, the mesh's mouths, walls and floor, `exitShape`, `inMortiseAir`'s probes, rim lines
+      with NO wall lines, drawings with silhouette generators, the diagram, the snaps' two end apexes, and the drawn loose tenon).
+      `prismPlanes` takes any convex ring (N sides, then the two caps); a rectangle's numbers are byte for byte as before. **A
+      round-ended mortise seats no cut tenon** (`seatedInMortise`). Properties names a shop-made one `Round-ended mortise`; ends are never
+      edited there (C7). **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended
+      mortise as its rectangle.**
 
 68. **A miter slot is a STORED feature of a part's mitered end (schema 39: `Board.miterSlots?`; `through` and `material`, schema 40); `miterSlots.ts` is its ONE home (the
     field table, the canonical order, the mirrors, the face frame and the prism), `miterSlotFaults.ts` `miterSlotFaults` its ONE fault
@@ -4298,4 +4315,13 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       the old mortises. **Plans:** a loose or Domino joint whose part-side mortises pass `printedRows` keys `Loose tenon, 2 rows of <n>
       mortise(s) …` / `Domino 8 × 40, 2 rows of <n> mortise(s)`. The panel's `Rows` select (biscuits' words) sits after Count, under a
       Domino too.
+    - **Round ends** (fu 898, schema 48; inv 67's round-ends clause). `LooseFields.ends` (`'round'` or absent/`null` square, byte for
+      byte as before) writes `ends: 'round'` on both halves of every SHOP-MADE joint planned (a Domino never stores it: round by its
+      size); `agreeMortises` compares it, so linked copies left with different ends refuse (`looseLinkedDisagree`). **A pair's tenon is
+      round when EITHER half is round-ended** (`looseTenonOf.round`, C6: a round tenon fits a square mortise; never a joint condition):
+      drawn as the stadium built from each side's OWN rectangle (`looseTenonHalves`, flush in a round side's drawn air), weighed as the
+      stadium (inv 63), listed as its rectangular blank with `, edges rounded` (round and square tenons of one size are two rows; Buying
+      says `round both edges over full`, after the planing note or alone). **Again keeps each joint's ends** (both old halves all round →
+      round; else square), whatever the panel says (`endsFor`, C5). The Plans key names `round-ended mortise(s)`. The panel's `Ends`
+      select (`Square`, `Round`) shows Round, disabled, under a Domino.
     - Residue: follow-ups 898–911; fu 674 stays open for the Apron section's `Loose tenon` joint and raked legs.
