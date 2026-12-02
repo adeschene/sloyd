@@ -12187,7 +12187,8 @@ clauses (`loose tenons <t> × <w> × <L> at each end`, `2 loose tenons …`, `ro
 wouldn't sit flat against <leg>, so it can't take a loose tenon there.` (the cause in shop terms); `apronLooseLinked` to `<leg> shares its
 mortises with another part (a link or a copy), so a loose-tenoned apron would cut the same mortise in each — unlink it or make it unique
 first.` (covers a definition's copies, final review M4); `apronLooseUnpaired` to `<apron>'s loose tenon would no longer meet its mortise in
-<leg> — move <leg> back, then fit the apron again.` (the old remedy named no action). Pinned verbatim in `apronLoose.test.ts`.
+<leg> — move <leg> back, then fit the apron again.` (the old remedy named no action). Pinned verbatim in `apronLoose.test.ts`. MERGED
+`142b8c1a` and DEPLOYED 2026-12-02 as `index-CNLtstJ3.js` (copy only; rollback to `d74275f2` free).
 
 **931. Loose aprons between LINKED legs (fu 674, Ruling T1-b).** Add refuses a leg whose storage another part shares
 (`apronLooseLinked`, "unlink it first"): THE planner's step 9 needs every sharer to get the same mortise, and one apron at a time cannot
