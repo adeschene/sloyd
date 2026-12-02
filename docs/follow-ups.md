@@ -9404,6 +9404,7 @@ Residue: fu 898–911.
 existing-mortise rule): the Apron section's `Loose tenon` joint is done (Add through THE planner, all or nothing; `apronOf` finds a
 loose apron, hand-made ones included; Fit keeps the apron's mortises and moves the leg's in place). Open (feature-sized; ask first):
 raked or leaning legs. Residue: fu 930–932.
+**Status:** browser check 2026-12-02: 6 PASS, row 7 (by eye) owed to the user (`docs/browser-verification-apron-loose-tenon.md`); final review: no Critical, I1 fixed, M1/M2 pinned, M3–M5 on fu 932. Not merged.
 
 **675. Canted aprons (spec §2, §11).** An apron whose faces lean with the leg's rake, so the reveal does not grow toward the bottom
 (3" × tan 8° ≈ 0.42" on the stool). A lean is for upright parts only (inv 57), so this needs a new posture.
