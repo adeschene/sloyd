@@ -12,7 +12,7 @@ import { TOUCH } from './checkTolerances';
 import { displayNames, worldParts } from './tree';
 import { storageKey } from './treeEdit';
 import {
-  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
+  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_ENDS_CHANGED, MORTISE_FIT_ROUND_TILTED, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, mortiseFaultText, mortiseFitContainers,
   mortiseFitHaunchAcross, mortiseFitMirrored, mortiseFitTooSteep, rectTenonFaultWords,
 } from './rectTenonText';
 import { cross, dot, sub } from './vec';
@@ -221,13 +221,19 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   if (!isThru && t.wedges !== undefined) return MORTISE_FIT_WEDGED_BLIND(nameOf(part), D - L, doc.units);
   if (!isThru && !(L + c < D)) return MORTISE_FIT_BETWEEN(nameOf(part), nameOf(receiver), D - L, L + c - D + snapStep(doc.units), doc.units);
   // Blind: planned again at the tenon's own depth `L + c` (`pairing.depth`), so the keys stay in `MORTISE_FIELDS` order.
-  const m: Omit<Mortise, 'id'> = isThru ? thru : mortiseFor(receiver, entry, pairing)!;
+  const planned: Omit<Mortise, 'id'> = isThru ? thru : mortiseFor(receiver, entry, pairing)!;
+  // Round ends (fu 926, spec §6): the mortise takes the tenon's; a round mortise can never tilt (inv 67), so a round tenon whose
+  // mortise would tilt or twist (a raked leg) is refused.
+  if (t.ends === 'round' && ((planned.tiltAlong ?? 0) !== 0 || (planned.tiltAcross ?? 0) !== 0 || (planned.twist ?? 0) !== 0)) return MORTISE_FIT_ROUND_TILTED;
+  const m: Omit<Mortise, 'id'> = t.ends === 'round' ? { ...planned, ends: 'round' } : planned;
   // The tenon's own mortise, too shallow (a Length edit after the fit): every stored key the planned one's but a smaller depth.
   if (mortisesOf(receiver).some((x) => shallowerTwin(x, m))) return MORTISE_FIT_SHALLOW(nameOf(part), nameOf(receiver));
   // The tenon's own blind mortise, now that the tenon runs through (a Length edit into the through band after a blind fit).
   if (mortisesOf(receiver).some((x) => blindTwin(x, m))) return MORTISE_FIT_NOW_THROUGH(nameOf(part), nameOf(receiver));
   // A mortise at the planned place that differs only in its step (the tenon's haunch added or removed after the fit).
   if (mortisesOf(receiver).some((x) => stepTwin(x, m))) return MORTISE_FIT_STEP_CHANGED(nameOf(part), nameOf(receiver));
+  // A mortise at the planned place whose ends differ (the tenon rounded or squared after the fit; fu 926).
+  if (mortisesOf(receiver).some((x) => samePlace(x, m) && (x.ends === 'round') !== (m.ends === 'round'))) return MORTISE_FIT_ENDS_CHANGED(nameOf(part), nameOf(receiver), t.ends === 'round');
   const row: Mortise = { ...m, id: TRIAL };
   const trial = withMortises(receiver, [...mortisesOf(receiver), row]);
   const faults = mortiseFaults(trial, row, doc.bandTypes);

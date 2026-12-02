@@ -1011,6 +1011,8 @@ export interface RectTenonInput {
   /** The haunch (haunched tenons spec §4.3): all three or none, like the wedges; ABSENT means none, so an edit that omits them removes
    *  the haunch (the panel's draft carries a stored one). `haunchInset: 0` is a real value (to the edge). */
   haunchFrom?: RectTenon['haunchFrom']; haunchInset?: number; haunchLength?: number;
+  /** Round ends (fu 926): ABSENT means square, like the wedges and the haunch (the panel's draft carries a stored one). */
+  ends?: 'round';
 }
 
 /** Add tenon's decision (fu 749: `addRectTenon` and `addRectTenonCheck` both run it, so the readout is the click's) on `doc`
@@ -1045,6 +1047,7 @@ function rectTenonOf(b: Board, id: string, end: RectTenon['end'], t: RectTenonIn
     ...(t.haunchFrom !== undefined ? { haunchFrom: t.haunchFrom } : {}),
     ...(t.haunchInset !== undefined ? { haunchInset: t.haunchInset } : {}),
     ...(t.haunchLength !== undefined ? { haunchLength: t.haunchLength } : {}),
+    ...(t.ends === 'round' ? { ends: 'round' as const } : {}),
   };
 }
 
@@ -1065,10 +1068,16 @@ function keepUnchangedPlacement(b: Board, cur: RectTenon, t: RectTenonInput, pla
 }
 
 /** The fields Add mortise takes (hand-placed tenons spec §4): the frame and the placement; slopes and twist are never written. */
-export type MortiseInput = Pick<Mortise, 'face' | 'from' | 'along' | 'alongFrom' | 'station' | 'acrossFrom' | 'inset' | 'long' | 'short' | 'depth' | 'through'>;
+export type MortiseInput = Pick<Mortise, 'face' | 'from' | 'along' | 'alongFrom' | 'station' | 'acrossFrom' | 'inset' | 'long' | 'short' | 'depth' | 'through'> & {
+  /** Round ends (fu 926): `'round'` writes `ends: 'round'`; absent or `null` a square mortise. */
+  ends?: 'round' | null;
+};
 /** The fields a mortise edit takes; every other stored key is copied from the stored mortise. `through: true` makes it a
  *  through mortise (its `depth` dropped); absent makes it blind, taking `depth` (through-tenons spec §6.1). */
-export type MortiseEdit = Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'depth' | 'through'>;
+export type MortiseEdit = Pick<Mortise, 'station' | 'inset' | 'long' | 'short' | 'depth' | 'through'> & {
+  /** Round ends (fu 926): `'round'` sets them, `null` removes them, absent keeps the stored value. */
+  ends?: 'round' | null;
+};
 
 /** The rows of `after` that are not in `before` as they were (by id, values exact): a planner's new or moved rows. */
 const newRows = (before: readonly HoleRow[], after: readonly HoleRow[]): HoleRow[] =>
@@ -2917,7 +2926,8 @@ export const useStore = create<StoreState>((set, get) => {
       const added: Mortise = { id: nextId(), face: m.face, from: m.from, along: m.along, alongFrom: m.alongFrom, station: m.station,
         acrossFrom: m.acrossFrom, inset: m.inset, long: m.long, short: m.short,
         // A through mortise stores no depth; a blind one its depth (never `undefined`, never `through: false`).
-        ...(m.through ? { through: true as const } : m.depth !== undefined ? { depth: m.depth } : {}) };
+        ...(m.through ? { through: true as const } : m.depth !== undefined ? { depth: m.depth } : {}),
+        ...(m.ends === 'round' ? { ends: 'round' as const } : {}) };
       const trial = withMortises(board, [...mortisesOf(board), added]);
       const fault = mortiseFaults(trial, added, doc0.bandTypes)[0];
       if (fault) return mortiseFaultText(fault, trial, added);
@@ -2968,9 +2978,11 @@ export const useStore = create<StoreState>((set, get) => {
       // A Domino mortise is read-only even unpaired (Dominos spec §7, C5): its numbers always match its declared size. Paired wins
       // (the sentence above); only an unpaired one reaches here.
       if (cur.domino !== undefined) return DOMINO_MORTISE_LOCKED;
-      const { depth: _d, through: _t, ...rest } = cur;
+      const { depth: _d, through: _t, ends: _e, ...rest } = cur;
+      const ends = p.ends === undefined ? cur.ends : p.ends === 'round' ? 'round' as const : undefined;
       const merged: Mortise = { ...rest, station: p.station, inset: p.inset, long: p.long, short: p.short,
-        ...(p.through ? { through: true as const } : p.depth !== undefined ? { depth: p.depth } : {}) };
+        ...(p.through ? { through: true as const } : p.depth !== undefined ? { depth: p.depth } : {}),
+        ...(ends === 'round' ? { ends } : {}) };
       // Rebuilt in the canonical key order (`id`, then MORTISE_FIELDS', the loader's), so an edited tilted mortise's JSON
       // matches a freshly loaded one's (final review item 6). Absent keys stay absent.
       const next = Object.fromEntries((['id', ...Object.keys(MORTISE_FIELDS)] as (keyof Mortise)[])

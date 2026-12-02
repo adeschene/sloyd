@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBoard } from './document';
-import { drawnBottom, drawnMouth, inMortiseAir, mortiseLines, mortisePrism, mortiseShapes, onStock, stadiumRings, withMortises } from './mortises';
+import { drawnBottom, drawnMouth, inMortiseAir, mortiseLines, mortisePrism, mortiseShapes, onStock, withMortises } from './mortises';
+import { stadiumRings } from './hulls';
 import { HOLE_SEGMENTS } from './holes';
 import type { V3 } from './angleCuts';
 import type { Board, Mortise } from './types';

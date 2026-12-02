@@ -6,7 +6,9 @@ import { mapWorld } from './treeEdit';
 import { linkByRole } from './roleLinks';
 import { checkDesign, type DesignLimits } from './designCheck';
 import { isThrough, mortiseDepth, mortiseFrame, mortisesOf, stepCentre, withMortises } from './mortises';
-import { rectTenonFaults, rectTenonsOf } from './rectTenons';
+import { rectTenonFaults, rectTenonsOf, tenonSectionRing } from './rectTenons';
+import { plumbTable } from './looseTenonFixtures';
+import { partGeometry } from './document';
 import { seatedInMortise } from './mortiseJoints';
 import { squareStoolDocument } from './stoolFixture';
 import { addTenonApron } from './apronTenonsFixture';
@@ -15,7 +17,7 @@ import { STRETCHER_CONTAINERS, stretcherTurnedLeg } from './stretcherText';
 import { chooseFace, slopeOf } from './lean';
 import { toWorld } from './snapPoints';
 import {
-  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText, mortiseFitHaunchAcross,
+  MORTISE_FIT_BETWEEN, MORTISE_FIT_DONE, MORTISE_FIT_ENDS_CHANGED, MORTISE_FIT_ROUND_TILTED, MORTISE_FIT_INTERNAL, MORTISE_FIT_NO_FACE, MORTISE_FIT_NOW_THROUGH, MORTISE_FIT_SHALLOW, MORTISE_FIT_STEP_CHANGED, MORTISE_FIT_TWO, MORTISE_FIT_WEDGED_BLIND, MORTISE_MEETS_RECT, mortiseFitContainers, mortiseFitMirrored, mortiseFitText, mortiseFitHaunchAcross,
   rectTenonFaultText,
 } from './rectTenonText';
 import { useStore } from '../store/store';
@@ -619,5 +621,103 @@ describe('copy review fu 756 E: the fit planner names a too-deep step', () => {
     const doc = haunched(s().doc, 'r', tenonAt('r', 'max').id, 1.4);
     const plan = mortiseToFitPlan(doc, 'r', tenonAt('r', 'max').id);
     expect(plan).toBe('The haunch slot must be shallower than the mortise.');
+  });
+});
+
+/* Round-edged cut tenons (fu 926, spec §6): a round tenon seats only in a round-ended mortise, both or neither; Mortise to fit and
+ * an apron's Fit carry the tenon's ends. */
+const roundTenon = (doc: SloydDocument, id: string, tenonId: string, round = true): SloydDocument => mapWorld(doc, (w) => w.map((b) => (b.id !== id ? b
+  : { ...b, rectTenons: b.rectTenons!.map((x) => { if (x.id !== tenonId) return x; const { ends: _e, ...sq } = x; return round ? { ...sq, ends: 'round' as const } : sq; }) })));
+describe('round-edged cut tenons: seating and fitting (fu 926)', () => {
+  const frame = () => door([stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()]);
+  it('four combinations', () => {
+    const d0 = frame();
+    const t = tenonAt('r', 'max');
+    const p = planOf(d0, 'r', t.id);
+    const r = worldParts(d0).find((b) => b.id === 'r')!, R = worldParts(d0).find((b) => b.id === 'R')!;
+    const m: Mortise = { ...p.mortise, id: 'm' };
+    const tr: RectTenon = { ...t, ends: 'round' };
+    const mr: Mortise = { ...m, ends: 'round' };
+    const seat = (tt: RectTenon, mm: Mortise) => seatedInMortise({ ...r, rectTenons: [tt] }, tt, withMortises(R, [mm]), mm);
+    expect([seat(t, m), seat(tr, mr), seat(tr, m), seat(t, mr)]).toEqual([true, true, false, false]);
+  });
+  it('a Domino mortise seats no cut tenon', () => {
+    const d0 = frame();
+    const t = tenonAt('r', 'max');
+    const m: Mortise = { ...planOf(d0, 'r', t.id).mortise, id: 'm', domino: '5x30' };
+    const r = worldParts(d0).find((b) => b.id === 'r')!, R = worldParts(d0).find((b) => b.id === 'R')!;
+    for (const tt of [t, { ...t, ends: 'round' as const }]) expect(seatedInMortise({ ...r, rectTenons: [tt] }, tt, withMortises(R, [m]), m)).toBe(false);
+  });
+  it('Mortise to fit copies ends, seats, and the pair is flush', () => {
+    setup(roundTenon(frame(), 'r', tenonAt('r', 'max').id));
+    const t = tenonAt('r', 'max');
+    expect(planOf(s().doc, 'r', t.id).mortise.ends).toBe('round');
+    expect(s().mortiseToFit('r', t.id)).toBeNull();
+    const R = part('R'), m = mortisesOf(R)[0]!;
+    expect(m.ends).toBe('round');
+    expect(seatedInMortise(part('r'), t, R, m)).toBe(true);
+    // Flush: the tenon's section ring at its shoulder and the mortise's drawn mouth are one point set in the world.
+    const key = (p: readonly number[]) => p.map((v) => (Math.abs(v) < 5e-10 ? 0 : v).toFixed(9)).join(',');
+    const sh = 3 + 14;   // the rail's max end: its shoulder on the stile's face
+    const tenonPts = tenonSectionRing(part('r'), t).map(([y, z]) => key(toWorld(part('r'), { length: sh - 3, width: y, thickness: z })));
+    const mouth = partGeometry(R).mortises[0]!.round!.mouth.map((p) => key(toWorld(R, { length: p[0]!, width: p[1]!, thickness: p[2]! })));
+    expect(new Set(tenonPts)).toEqual(new Set(mouth));
+  });
+  it('round on a raked leg refuses; square plans as before', () => {
+    let d = addTenonApron(squareStoolDocument(), 'Front right', 'Front left');
+    const apron = worldParts(d).find((b) => b.name === 'Apron')!;
+    const t = rectTenonsOf(apron).find((x) => x.end === 'min')!;
+    const leg = worldParts(d).find((b) => mortisesOf(b).some((m) => seatedInMortise(apron, t, b, m, d.bandTypes)))!;
+    const gone = mortisesOf(leg).find((m) => seatedInMortise(apron, t, leg, m, d.bandTypes))!;
+    d = mapWorld(d, (w) => w.map((b) => (b.id === leg.id ? withMortises(b, mortisesOf(b).filter((m) => m.id !== gone.id)) : b)));
+    expect(typeof mortiseToFitPlan(d, apron.id, t.id)).toBe('object');
+    expect(mortiseToFitPlan(roundTenon(d, apron.id, t.id), apron.id, t.id)).toBe(MORTISE_FIT_ROUND_TILTED);
+  });
+  it('ends twin refuses: fitted square, then rounded', () => {
+    const d0 = frame();
+    const t = tenonAt('r', 'max');
+    expect(s().mortiseToFit('r', t.id)).toBeNull();
+    const d = roundTenon(s().doc, 'r', t.id);
+    expect(mortiseToFitPlan(d, 'r', t.id)).toBe(MORTISE_FIT_ENDS_CHANGED('Rail', 'Right stile', true));
+    expect(d0).toBeDefined();
+  });
+  it('turned pairing: a tenon rounded across its thickness (Review Focus 4)', () => {
+    setup(docOf(stile('L', 'Left stile', 0, { thickness: 1.5 }), stile('R', 'Right stile', 17, { thickness: 1.5 }), rail({ thickness: 1.5 })));
+    expect(s().addRectTenon('r', 'max', { length: 1, width: 0.5, thickness: 1, widthOffset: 0, thicknessOffset: 0 })).toBeNull();
+    const t0 = tenonAt('r', 'max');
+    setup(roundTenon(s().doc, 'r', t0.id));
+    const t = tenonAt('r', 'max');
+    expect(s().mortiseToFit('r', t.id)).toBeNull();
+    const m = mortisesOf(part('R'))[0]!;
+    expect(m.ends).toBe('round');
+    expect(seatedInMortise(part('r'), t, part('R'), m)).toBe(true);
+  });
+  it('mirrored copy seats (Review Focus 2)', () => {
+    const d: Definition = { id: 'd', boards: [stile('L', 'Left stile', 0), stile('R', 'Right stile', 17), rail()], instances: [], hardware: [] };
+    setup(migrateDocument({ ...createDocument('Door'), definitions: [d], instances: [{ id: 'i', name: 'Frame', definition: 'd', position: [0, 0, 0], rotation: 0 }] }));
+    expect(s().addRectTenon('i/r', 'max', F)).toBeNull();
+    setup(roundTenon(s().doc, 'i/r', tenonAt('i/r', 'max').id));
+    expect(s().mortiseToFit('i/r', tenonAt('i/r', 'max').id)).toBeNull();
+    const mir = { ...s().doc, instances: s().doc.instances.map((x) => ({ ...x, mirrored: true as const })) };
+    const w = worldParts(mir);
+    const r = w.find((b) => b.id === 'i/r')!, R = w.find((b) => b.id === 'i/R')!;
+    expect(rectTenonsOf(r)[0]!.ends).toBe('round');
+    expect(seatedInMortise(r, rectTenonsOf(r)[0]!, R, mortisesOf(R)[0]!)).toBe(true);
+  });
+  it('apron Fit re-cuts its leg mortises round', () => {
+    const legs = plumbTable(true).filter((b) => b.name.endsWith('leg'));
+    let d = addTenonApron(migrateDocument({ ...createDocument('Table'), boards: legs }), 'Front left leg', 'Front right leg',
+      { joint: 'tenons', top: 28, width: 4, thickness: 0.75, tenon: 1 / 4, tenonLength: 1 / 2, offset: 0 });
+    const apron = worldParts(d).find((b) => b.name === 'Apron')!;
+    for (const t of rectTenonsOf(apron)) d = roundTenon(d, apron.id, t.id);
+    setup(d);
+    expect(s().fitApron(apron.id)).toBeNull();
+    expect(s().past).toHaveLength(1);
+    const a = part(apron.id);
+    for (const t of rectTenonsOf(a)) {
+      const held = worldParts(s().doc).flatMap((b) => mortisesOf(b).filter((m) => seatedInMortise(a, t, b, m)));
+      expect(held).toHaveLength(1);
+      expect(held[0]!.ends).toBe('round');
+    }
   });
 });

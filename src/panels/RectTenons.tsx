@@ -7,14 +7,14 @@ import { relationKey, throughRelations, type ThroughRelation } from '../document
 import { rectTenonAt, rectTenonsOf, tenonOffset, tenonPlace } from '../document/rectTenons';
 import { looseLockedMortises, type LooseLock } from '../document/looseTenons';
 import { catalogOf } from '../document/materials';
-import { dominoMortiseRow, dominoUnpairedRow, looseMortiseRow } from '../document/looseTenonText';
-import { mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
+import { dominoMortiseRow, dominoUnpairedRow, LOOSE_ENDS_ROUND, LOOSE_ENDS_SQUARE, looseMortiseRow } from '../document/looseTenonText';
+import { hasStep, mortiseClearance, mortiseDepth, mortiseFaults, mortisesOf } from '../document/mortises';
 import { defaultTenon } from '../document/aprons';
 import { floorToGrid } from '../document/stretchers';
 import { axisFrame, snapStep, snapToGrid } from '../document/geometry';
 import { endWord, faceOptionText } from '../document/holeText';
 import {
-  ADD_MORTISE, ADD_TENON, HAUNCH_NONE, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseKept, mortiseLine,
+  ADD_MORTISE, ADD_TENON, ENDS_HAUNCHED, HAUNCH_NONE, HAUNCH_ROUND, MORTISE_ENDS_LOCKED, MORTISE_FIELDS_TEXT as MF, MORTISE_TO_FIT, TENON_FIELDS as TF, WEDGES_NONE, mortiseFitText, mortiseKept, mortiseLine,
   rectTenonFaultWords, rectTenonGrows, rectTenonKept, rectTenonLine, haunchOption, rectTenonShoulders, throughRelationText, tenonEndOption, tenonOffsetLabel,
 } from '../document/rectTenonText';
 import { isMetric, type Units } from '../units/length';
@@ -31,6 +31,8 @@ interface TenonDraft {
   length: number; width: number; thickness: number; widthOffset: number; thicknessOffset: number;
   wedges?: RectTenon['wedges']; wedgeDepth?: number; wedgeKerf?: number;
   haunchFrom?: CutFrom; haunchInset?: number; haunchLength?: number;
+  /** Round ends (fu 926): absent means square. */
+  ends?: 'round';
 }
 
 /** The wedge defaults (through-tenons spec §6.1): kerf width 1/16" (2 mm), kerf depth 3/4 of the tenon's length rounded DOWN to the grid. */
@@ -100,6 +102,7 @@ const draftOf = (b: Board, t: RectTenon): TenonDraft => ({
   length: t.length, width: t.width, thickness: t.thickness,
   ...(t.wedges !== undefined ? { wedges: t.wedges, wedgeDepth: t.wedgeDepth, wedgeKerf: t.wedgeKerf } : {}),
   ...(t.haunchFrom !== undefined ? { haunchFrom: t.haunchFrom, haunchInset: t.haunchInset, haunchLength: t.haunchLength } : {}),
+  ...(t.ends === 'round' ? { ends: 'round' as const } : {}),
   widthOffset: tenonOffset(t.width, t.widthFrom, t.widthInset, b.width),
   thicknessOffset: tenonOffset(t.thickness, t.thicknessFrom, t.thicknessInset, b.thickness),
 });
@@ -120,13 +123,16 @@ function TenonFields({ board, draft, units, commitUnchanged, onCommit, onErrorCh
   onRefused?: (r: string | null) => void;
   onCommit: (patch: Partial<TenonDraft>) => string | undefined; onErrorChange?: (k: keyof TenonDraft) => (r: boolean) => void;
 }) {
-  const field = (k: Exclude<keyof TenonDraft, 'wedges' | 'haunchFrom'>, label: string, signed = false) => (
+  const field = (k: Exclude<keyof TenonDraft, 'wedges' | 'haunchFrom' | 'ends'>, label: string, signed = false) => (
     <DimensionField label={label} value={draft[k] ?? null} units={units} commitUnchanged={commitUnchanged} allowNegative={signed} min={k === 'haunchInset' ? 0 : undefined}
       onCommit={(v) => onCommit({ [k]: v })} onErrorChange={onErrorChange?.(k)} />
   );
   const wedgesId = useId();
   const haunchId = useId();
+  const endsId = useId();
   const first = defaultHaunchSide(board, draft);
+  const haunched = draft.haunchFrom !== undefined;
+  const round = draft.ends === 'round';
   return (
     <div className="field-grid field-grid-2">
       {field('thickness', TF.thickness)}
@@ -146,7 +152,7 @@ function TenonFields({ board, draft, units, commitUnchanged, onCommit, onErrorCh
       {draft.wedges !== undefined && field('wedgeKerf', TF.wedgeKerf)}
       <div className="field">
         <label htmlFor={haunchId}>{TF.haunch}</label>
-        <select id={haunchId} className="input" value={draft.haunchFrom ?? ''}
+        <select id={haunchId} className="input" value={draft.haunchFrom ?? ''} disabled={round} title={round ? HAUNCH_ROUND : undefined}
           onChange={(e) => {
             const v = e.target.value as CutFrom | '';
             const r = onCommit(v === '' ? { haunchFrom: undefined, haunchInset: undefined, haunchLength: undefined } : { haunchFrom: v });
@@ -158,6 +164,14 @@ function TenonFields({ board, draft, units, commitUnchanged, onCommit, onErrorCh
       </div>
       {draft.haunchFrom !== undefined && field('haunchLength', TF.haunchLength)}
       {draft.haunchFrom !== undefined && field('haunchInset', TF.haunchInset)}
+      <div className="field">
+        <label htmlFor={endsId}>{TF.ends}</label>
+        <select id={endsId} className="input" value={round ? 'round' : 'square'} disabled={haunched} title={haunched ? ENDS_HAUNCHED : undefined}
+          onChange={(e) => { const r = onCommit(e.target.value === 'round' ? { ends: 'round' } : { ends: undefined }); onRefused?.(r ?? null); }}>
+          <option value="square">{LOOSE_ENDS_SQUARE}</option>
+          <option value="round">{LOOSE_ENDS_ROUND}</option>
+        </select>
+      </div>
     </div>
   );
 }
@@ -223,10 +237,10 @@ function AddTenon({ board, onRefused }: { board: Board; onRefused: (r: string | 
   useEffect(() => { setTyped({}); setRefused({}); }, [board.id]);
   const at = free.includes(end) ? end : free[0]!;
   const draft = withHaunchDefaults(withWedgeDefaults({ ...tenonDefaults(board, units), ...typed }, units), units);
-  const { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength } = draft;
+  const { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength, ends } = draft;
   // Recomputed per document and per draft value (never a selector returning a fresh object, inv 43's rule).
-  const check = useMemo(() => addRectTenonCheck(board.id, at, { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength }),
-    [doc, board.id, at, length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength, addRectTenonCheck]);
+  const check = useMemo(() => addRectTenonCheck(board.id, at, { length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength, ends }),
+    [doc, board.id, at, length, width, thickness, widthOffset, thicknessOffset, wedges, wedgeDepth, wedgeKerf, haunchFrom, haunchInset, haunchLength, ends, addRectTenonCheck]);
   const flag = (k: keyof TenonDraft) => (r: boolean) => setRefused((f) => (!!f[k] === r ? f : { ...f, [k]: r }));
   return (
     <div className="cut" role="group" aria-label={ADD_TENON}>
@@ -258,6 +272,8 @@ function StoredMortise({ board, mortise, index, partner, onRefused }: { board: B
   const removeMortise = useStore((s) => s.removeMortise);
   const kept = useMemo(() => mortiseFaults(board, mortise, bandTypes), [board, mortise, bandTypes]);
   const { station, inset, long, short, depth, through } = mortise;
+  // A stepped, tilted or twisted mortise can't be round-ended (fu 926, the `round-shape` fault): its Ends select is disabled.
+  const endsLocked = hasStep(mortise) || (mortise.tiltAlong ?? 0) !== 0 || (mortise.tiltAcross ?? 0) !== 0 || (mortise.twist ?? 0) !== 0;
   // The blind depth Through OFF restores (spec §6.1): the stored one, else the last typed, else the size defaults'. Never stored on a through mortise.
   // The mortise's own blind depth is remembered while it is through (the stored one is gone then), and a typed one replaces it
   // only once the store took it.
@@ -299,6 +315,16 @@ function StoredMortise({ board, mortise, index, partner, onRefused }: { board: B
           <input id={`mortise-through-${mortise.id}`} type="checkbox" checked={through === true}
             onChange={(e) => onRefused(attempt({ through: e.target.checked }) ?? null)} />
         </div>
+        <div className="field">
+          <label htmlFor={`mortise-ends-${mortise.id}`}>{MF.ends}</label>
+          <select id={`mortise-ends-${mortise.id}`} className="input" value={mortise.ends === 'round' ? 'round' : 'square'} disabled={endsLocked}
+            title={endsLocked ? MORTISE_ENDS_LOCKED : undefined}
+            onChange={(e) => onRefused(updateMortise(board.id, mortise.id, { station, inset, long, short, ...(through ? { through: true as const } : { depth: depth ?? blindDepth }),
+              ends: e.target.value === 'round' ? 'round' : null }) ?? null)}>
+            <option value="square">{LOOSE_ENDS_SQUARE}</option>
+            <option value="round">{LOOSE_ENDS_ROUND}</option>
+          </select>
+        </div>
       </div>
       <div className="row"><button onClick={() => removeMortise(board.id, mortise.id)}>Remove</button></div>
     </div>
@@ -320,8 +346,9 @@ function AddMortise({ board, onRefused }: { board: Board; onRefused: (r: string 
   const [typed, setTyped] = useState<Partial<MortiseDraft>>({});
   const [refused, setRefused] = useState<Partial<Record<keyof MortiseDraft, boolean>>>({});
   const [through, setThrough] = useState(false);
+  const [roundEnds, setRoundEnds] = useState(false);
   // Every draft, the frame included, belongs to the part it was chosen for: another part retires it.
-  useEffect(() => { setFrame(FRAME0); setTyped({}); setRefused({}); setThrough(false); }, [board.id]);
+  useEffect(() => { setFrame(FRAME0); setTyped({}); setRefused({}); setThrough(false); setRoundEnds(false); }, [board.id]);
   const across = acrossOf(frame);
   const draft: MortiseDraft = { station: board[frame.along] / 2, inset: board[across] / 2, ...mortiseSizeDefaults(units), ...typed };
   const set = (patch: Partial<Frame>) => {
@@ -382,12 +409,19 @@ function AddMortise({ board, onRefused }: { board: Board; onRefused: (r: string 
           <label htmlFor={id('through')}>{MF.through}</label>
           <input id={id('through')} type="checkbox" checked={through} onChange={(e) => { setThrough(e.target.checked); onRefused(null); }} />
         </div>
+        <div className="field">
+          <label htmlFor={id('ends')}>{MF.ends}</label>
+          <select id={id('ends')} className="input" value={roundEnds ? 'round' : 'square'} onChange={(e) => { setRoundEnds(e.target.value === 'round'); onRefused(null); }}>
+            <option value="square">{LOOSE_ENDS_SQUARE}</option>
+            <option value="round">{LOOSE_ENDS_ROUND}</option>
+          </select>
+        </div>
       </div>
       <button className="add-cut" disabled={Object.entries(refused).some(([k, r]) => r && !(through && k === 'depth'))}
         onClick={() => {
           const { depth, ...rest } = draft;
-          const r = addMortise(board.id, { ...frame, ...rest, ...(through ? { through: true as const } : { depth }) });
-          onRefused(r); if (r === null) { setTyped({}); setThrough(false); }
+          const r = addMortise(board.id, { ...frame, ...rest, ...(through ? { through: true as const } : { depth }), ...(roundEnds ? { ends: 'round' as const } : {}) });
+          onRefused(r); if (r === null) { setTyped({}); setThrough(false); setRoundEnds(false); }
         }}>{ADD_MORTISE}</button>
     </div>
   );

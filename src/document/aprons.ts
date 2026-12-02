@@ -35,6 +35,7 @@ import {
   apronLinkedOutsides,
   apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle,
 } from './apronText';
+import { MORTISE_FIT_ROUND_TILTED } from './rectTenonText';
 import { dot } from './vec';
 
 /**
@@ -960,6 +961,9 @@ function tenonPlan(doc: SloydDocument, legIds: [string, string], o: TenonApronOp
       const plainTry = strip ? mortiseFor(leg, f.entries[i], worldTenonAt(f, i, at.y, at.cross, { width: tenon.width, tenon: tenon.thickness }, depth)) : null;
       return plainTry !== null ? apronHaunchAngle(nameOf(leg)) : apronMortiseTooSteep(nameOf(leg));
     }
+    // Round ends (fu 926, spec §6): the leg mortise takes its tenon's; a round mortise never tilts (a raked leg refuses).
+    if (tenon.ends === 'round' && ((m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0)) return MORTISE_FIT_ROUND_TILTED;
+    if (tenon.ends === 'round') m.ends = 'round';
     const same = mortisesOf(leg).find((x) => seatedInMortise(apron, tenon, leg, x, doc.bandTypes));
     if (same) {
       // Fit again keeps each end's mortise KIND (inv 67; final review item 3): a seated mortise of the other kind is not reused

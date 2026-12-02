@@ -1,4 +1,4 @@
-import { keptHalfSpace } from './angleCuts';
+import { keptHalfSpace, type V3 } from './angleCuts';
 import { partGeometry } from './bodies';
 import { localSegments, spanOf, squareSpan, uvDims } from './curves';
 import { builtTenons, onTenonSurface, shoulderAt } from './roundTenons';
@@ -7,7 +7,7 @@ import type { P2 } from './curves';
 import { clippedRegion, cutRemovesNothing, stockProbe } from './cuts';
 import type { Point } from './cuts';
 import { DIMENSION_ORDER, axisFrame, boardExtents, fromWorldOffset, positionAxisOf, toWorldOffset } from './geometry';
-import type { Board, Cut, Guide, TapeAxis } from './types';
+import type { Board, Cut, Guide, RectTenon, TapeAxis } from './types';
 import { isAnyLine, isGuidePoint } from './types';
 import type { AnyLine, GuideLine } from './types';
 import { canonicalLine, lineThrough, newLineOf, sameLine, sameNewLine } from './lineModel';
@@ -20,7 +20,7 @@ import { builtSwept, keptSection, oneSideCurve, sweptStops } from './sweep';
 import { sectionFrame } from './runout';
 import { leanMap } from './lean';
 import { tiltedHole } from './holes';
-import { builtRectTenons, rectTenonCorners } from './rectTenons';
+import { builtRectTenons, rectTenonCorners, sectionOf, shoulderPlane, tenonSectionRing } from './rectTenons';
 import { hasMortises, mortiseInStock, mortiseLines, onStock } from './mortises';
 import { cutEntry, cutMouthT, stockChecks } from './holeFaults';
 import { grownRegion, inRegionClosed, isThroughSlot, miterSlotLines, miterSlotsOf, slotPrism } from './miterSlots';
@@ -333,7 +333,7 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
   // A rect tenon's corners (controller ruling, Task 4 fix 1): its section's on the shoulder and the tip, and the shoulder face's
   // outer corners, all body vertices ('corner'). The end face's lattice points in its waste are already withheld (stockProbe).
   for (const t of builtRectTenons(board)) {
-    for (const p of rectTenonCorners(board, t)) {
+    for (const p of t.ends === 'round' ? roundTenonSnaps(board, t) : rectTenonCorners(board, t)) {
       const at = placed(board, { length: p[0], width: p[1], thickness: p[2] });
       if (!lattice.some((q) => close(q.at, at))) lattice.push({ kind: 'corner', at, owner });
     }
@@ -842,4 +842,28 @@ export function towardFor(
 export function tapeAxisFromKey(key: string): TapeAxis | null {
   const lower = key.toLowerCase();
   return lower === 'x' || lower === 'y' || lower === 'z' ? lower : null;
+}
+
+/**
+ * A ROUND rect tenon's snap points (round-edged cut tenons spec §7, fu 926): its section's rectangle corners are in AIR on a stadium,
+ * so in their place the two APEXES (each rounded end's farthest point along the longer side) and the section CENTRE, on the shoulder
+ * and on the tip, then the shoulder face's four outer corners as `rectTenonCorners` gives them (indices 8–11).
+ */
+function roundTenonSnaps(b: Board, t: RectTenon): V3[] {
+  const sh = shoulderPlane(b, t);
+  if (!sh) return [];
+  const x = (y: number, z: number) => -(sh.n[1] * y + sh.n[2] * z + sh.d) / sh.n[0];
+  const ring = tenonSectionRing(b, t);
+  const s = sectionOf(b, t);
+  const alongWidth = s.width[1] - s.width[0] >= s.thickness[1] - s.thickness[0];
+  const key = (p: readonly [number, number]) => (alongWidth ? p[0] : p[1]);
+  const lo = ring.reduce((m, p) => (key(p) < key(m) ? p : m)), hi = ring.reduce((m, p) => (key(p) > key(m) ? p : m));
+  const centre: [number, number] = [(s.width[0] + s.width[1]) / 2, (s.thickness[0] + s.thickness[1]) / 2];
+  const k = t.end === 'max' ? t.length : -t.length;
+  const sec = [lo, hi, centre];
+  return [
+    ...sec.map(([y, z]): V3 => [x(y, z), y, z]),
+    ...sec.map(([y, z]): V3 => [x(y, z) + k, y, z]),
+    ...rectTenonCorners(b, t).slice(8),
+  ];
 }

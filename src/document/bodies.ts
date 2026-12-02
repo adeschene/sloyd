@@ -1,7 +1,7 @@
 import type { Board, Region } from './types';
 import { CUT_GEOMETRY_KEYS, pocketCells, pocketEdges, type Point, type Segment } from './cuts';
 import { withMates } from './camBolt';
-import { boardHoles, holeRowValues, type Hole } from './holes';
+import { boardHoles, holeRowValues, HOLE_SEGMENTS, type Hole } from './holes';
 import { angleCutValues, keptHalfSpace, type V3 } from './angleCuts';
 import { curveOutline, curvePlan, curveValues, smoothLines, spanOf, splitPieces, uvDims, type ViewCurve } from './curves';
 import { profileSection, runoutPieces, stopRunoutPieces } from './runout';
@@ -1021,7 +1021,10 @@ export function curvedEdges(board: Board, bodies: readonly Body[], joins?: Smoot
     }
     : undefined;
   const sweptPair = sweptSmoothPair(board, swept);
-  const smoothPair = a2Pair && sweptPair ? (a: BodyFace, b: BodyFace) => a2Pair(a, b) || sweptPair(a, b) : a2Pair ?? sweptPair;
+  const profilePair = a2Pair && sweptPair ? (a: BodyFace, b: BodyFace) => a2Pair(a, b) || sweptPair(a, b) : a2Pair ?? sweptPair;
+  // A round rect tenon's arc (fu 926, inv 16), the same rule as the plain path's.
+  const tenonPair = rectTenonSmoothPair(board);
+  const smoothPair = profilePair && tenonPair ? (a: BodyFace, b: BodyFace) => profilePair(a, b) || tenonPair(a, b) : profilePair ?? tenonPair;
   // The fast path's section seams (above), decided by the swept rule alone: two section faces of one profile.
   const loops = new Map(swept.map((p) => [p.id, loopLength(board, swept, p.id)]));
   const seams = fast && sweptPair ? sectionSeams(bodies, sweptPair, (id) => loops.get(id) ?? null) : null;
@@ -1282,9 +1285,16 @@ function bodyEdgesOf(board: Board, bodies: () => readonly Body[]): Segment[] {
   // A built rectangular tenon (apron tenons spec §3.2) takes the bodies path: pocketEdges' grid knows only rectangular cuts.
   if (board.angleCuts.length === 0 && !shapedPart(board) && builtRectTenons(board).length === 0) return pocketEdges(board);
   const b = bodies();
-  if (!shapedPart(board)) return bodyEdges(b).map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
-  const joins: SmoothJoin[] = [];
-  const edges = curvedEdges(board, b, joins).map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
+  if (!shapedPart(board)) {
+    // A ROUND rect tenon's arc facets (fu 926, inv 16): no line between two of them, nor where a flat meets the first chord.
+    const pair = rectTenonSmoothPair(board);
+    return (pair ? bodyEdges(b, undefined, undefined, pair) : bodyEdges(b)).map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
+  }
+  const all: SmoothJoin[] = [];
+  const edges = curvedEdges(board, b, all).map(([p, q]) => [toPoint(p), toPoint(q)] as Segment);
+  // A round rect tenon's suppressed facets are not a profile's joins (their one reader, `profileSilhouettes`, assumes a profile):
+  // its silhouettes come from its own stadium (`rectTenonDrawing.ts`).
+  const joins = all.some((j) => j.f1.rtenon !== undefined || j.f2.rtenon !== undefined) ? all.filter((j) => j.f1.rtenon === undefined && j.f2.rtenon === undefined) : all;
   if (joins.length > 0) joinsOf.set(b, deepFreeze(joins));
   return edges;
 }
@@ -1457,4 +1467,20 @@ export function partGeometry(board: Board): PartGeometry {
   cache.set(key, entry);
   if (cache.size > PART_GEOMETRY_LIMIT) cache.delete(cache.keys().next().value!);
   return entry;
+}
+
+/** The largest turn between two faces of a ROUND rect tenon's side that draws no line: one chord of its arcs (`HOLE_SEGMENTS / 2`
+ *  chords per half circle turn `2π / HOLE_SEGMENTS` each; a flat meets the first chord at half that). */
+const ROUND_TENON_TURN = Math.cos((2 * Math.PI) / HOLE_SEGMENTS + 1e-9);
+
+/**
+ * THE edge rule for a ROUND rect tenon's side (round-edged cut tenons spec §7, fu 926, inv 16), for both edge paths: two faces of
+ * one tenon (the same `rtenon` tag), BOTH parallel to the length axis (normals ⟂ it, 1e-9), turning by at most one chord, meet
+ * without a line. A square tenon's sides turn by 90° and never qualify; the shoulder and tip faces are not parallel to the axis.
+ * Undefined for a part with no built round tenon, so its edges are byte for byte as before.
+ */
+function rectTenonSmoothPair(board: Board): ((a: BodyFace, b: BodyFace) => boolean) | undefined {
+  if (!board.rectTenons || !builtRectTenons(board).some((t) => t.ends === 'round')) return undefined;
+  return (a, b) => a.rtenon !== undefined && a.rtenon === b.rtenon && Math.abs(a.n[0]) <= 1e-9 && Math.abs(b.n[0]) <= 1e-9
+    && a.n[0] * b.n[0] + a.n[1] * b.n[1] + a.n[2] * b.n[2] >= ROUND_TENON_TURN;
 }

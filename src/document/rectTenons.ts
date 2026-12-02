@@ -7,6 +7,8 @@ import { fingerJointZones } from './boxJoints';
 import type { JointZone } from './jointClear';
 import { profileView } from './profiles';
 import { EPS } from './tolerance';
+import { stadiumRings } from './hulls';
+import { HOLE_SEGMENTS } from './holes';
 
 /**
  * Every field of `RectTenon` that decides "same tenon": all but `id` (apron tenons spec §3.1). A TABLE CHECKED AGAINST THE
@@ -14,13 +16,13 @@ import { EPS } from './tolerance';
  */
 export const RECT_TENON_FIELDS = {
   end: true, length: true, width: true, widthFrom: true, widthInset: true, thickness: true, thicknessFrom: true, thicknessInset: true,
-  wedges: true, wedgeDepth: true, wedgeKerf: true, haunchFrom: true, haunchInset: true, haunchLength: true,
+  wedges: true, wedgeDepth: true, wedgeKerf: true, haunchFrom: true, haunchInset: true, haunchLength: true, ends: true,
 } as const satisfies Record<Exclude<keyof RectTenon, 'id'>, true>;
 
 const KEYS = Object.keys(RECT_TENON_FIELDS) as (keyof typeof RECT_TENON_FIELDS)[];
 /** The fields every tenon has, in the positional form of schema 37; a later field is appended BY NAME and only when present
  *  (the `HOLE_FIELDS` head precedent, inv 40), so an entry without them keeps its old string. */
-const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength'] as const;
+const OPTIONAL_KEYS = ['wedges', 'wedgeDepth', 'wedgeKerf', 'haunchFrom', 'haunchInset', 'haunchLength', 'ends'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One tenon's comparable values as a string, exact: `String()` round-trips a double, and `-0` is told apart from 0. */
@@ -135,13 +137,45 @@ export function sectionOf(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): 
   };
 }
 
-/** The tenon's four section sides as half-spaces, `n·x + d ≥ 0` inside: width min, width max, thickness min, thickness max. */
-export function tenonHalfSpaces(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): Plane[] {
+/** The section RECTANGLE's four sides as half-spaces, `n·x + d ≥ 0` inside: width min, width max, thickness min, thickness max.
+ *  The haunch reads it whatever the ends (a round tenon has no haunch: the `round-haunch` fault). */
+function rectSectionPlanes(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): Plane[] {
   const s = sectionOf(b, t);
   return [
     { n: [0, 1, 0], d: -s.width[0] }, { n: [0, -1, 0], d: s.width[1] },
     { n: [0, 0, 1], d: -s.thickness[0] }, { n: [0, 0, -1], d: s.thickness[1] },
   ];
+}
+
+/**
+ * The tenon's section OUTLINE (round-edged cut tenons spec §4, fu 926), as `[width, thickness]` points winding counter-clockwise:
+ * the rectangle's four corners for a square tenon; for a ROUND one (`ends: 'round'`) the stadium `stadiumRings` builds on that
+ * rectangle at `HOLE_SEGMENTS / 2` chords per half circle (the LONGER side's ends rounded; a square section a circle), so a round
+ * tenon is exactly as faceted as the round mortise it seats in (the same rectangle, the same vertex angles: flush).
+ */
+export function tenonSectionRing(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): [number, number][] {
+  const s = sectionOf(b, t);
+  const [w0, w1] = s.width, [t0, t1] = s.thickness;
+  if (t.ends !== 'round') return [[w0, t0], [w1, t0], [w1, t1], [w0, t1]];
+  const quad = (x: number): V3[] => [[x, w0, t0], [x, w1, t0], [x, w1, t1], [x, w0, t1]];
+  const ring = stadiumRings(quad(0), quad(1), HOLE_SEGMENTS / 2).mouth.map((p) => [p[1], p[2]] as [number, number]);
+  const signed = ring.reduce((a, p, i) => { const q = ring[(i + 1) % ring.length]!; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
+  return signed < 0 ? ring.reverse() : ring;
+}
+
+/** The tenon's section sides as half-spaces, `n·x + d ≥ 0` inside, THE section the bodies, the waste and the surface test read:
+ *  `rectSectionPlanes` for a square tenon (byte for byte as before); for a round one, one plane per `tenonSectionRing` edge
+ *  (each parallel to the length axis). */
+export function tenonHalfSpaces(b: Pick<Board, 'width' | 'thickness'>, t: RectTenon): Plane[] {
+  if (t.ends !== 'round') return rectSectionPlanes(b, t);
+  const ring = tenonSectionRing(b, t);
+  return ring.map((p, i) => {
+    const q = ring[(i + 1) % ring.length]!;
+    const ey = q[0] - p[0], ez = q[1] - p[1];
+    const l = Math.hypot(ey, ez);
+    const n: V3 = [0, -ez / l, ey / l];   // the left of a counter-clockwise edge: inward
+    return { n, d: -(n[1] * p[0] + n[2] * p[1]) };
+  });
 }
 
 /**
@@ -233,7 +267,7 @@ function shoulderXs(b: Pick<Board, Dimension | 'angleCuts'>, t: Pick<RectTenon, 
 /** The two boxes overlap with positive extent on every dimension (round tenons' `meets`). */
 const meets = (a: Region, z: Region) => DIMENSION_ORDER.every((d) => Math.min(a[d][1], z[d][1]) - Math.max(a[d][0], z[d][0]) > EPS);
 
-export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'haunch' | 'clear';
+export type RectTenonFault = 'size' | 'end' | 'length' | 'wedges' | 'haunch' | 'round-haunch' | 'clear';
 
 /**
  * THE rectangular tenon fault decider (apron tenons spec §3.4), CONSERVATIVE, in order:
@@ -278,6 +312,9 @@ export function rectTenonFaults(b: Board, t: RectTenon): RectTenonFault[] {
   if (wedgesFault(b, t)) out.push('wedges');
 
   if (haunchFault(b, t)) out.push('haunch');
+
+  // Round ends (fu 926, spec §5): never with a haunch (its mortise step can't be round, inv 67).
+  if (t.ends === 'round' && (t.haunchFrom !== undefined || t.haunchInset !== undefined || t.haunchLength !== undefined)) out.push('round-haunch');
 
   if (clearHits(b, t).length > 0) out.push('clear');
   return out;
@@ -330,7 +367,7 @@ export function haunchHalfSpaces(b: Pick<Board, Dimension | 'angleCuts'>, t: Rec
   const side: Plane[] = t.haunchFrom === 'min'
     ? [{ n: [0, -1, 0], d: w0 }, { n: [0, 1, 0], d: -t.haunchInset }]
     : [{ n: [0, 1, 0], d: -w1 }, { n: [0, -1, 0], d: b.width - t.haunchInset }];
-  const th = tenonHalfSpaces(b, t);
+  const th = rectSectionPlanes(b, t);
   return [
     { n: [-sh.n[0], -sh.n[1], -sh.n[2]], d: -sh.d },
     { n: sh.n, d: sh.d + Math.abs(sh.n[0]) * t.haunchLength },

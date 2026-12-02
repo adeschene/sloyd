@@ -33,7 +33,7 @@ inches) are the point. The name: `README.md`. What it does today: `docs/rounds.m
 
 - **Production: `af5cca2a` (master; fu 898 + 924, round-ended mortises), bundle `index-DBuaMSMK.js`, CSS `index-BhmzVexx.css`, SCHEMA 48** (2026-12-02; `docs/rounds.md`).
 - **Rollback:** SCHEMA 48: any build before it (nearest `deae598c`, schema 47) REFUSES every project saved since: export first. Per-build exceptions further back: `docs/rounds.md`; runbook: `DEPLOYMENT.local.md`.
-- **NEXT:** nothing undeployed. Owed to the user: fu 898's smoothness by eye (screen and print). Ask first: jest-dom 8 (fu 890) from 2026-12-03; loose-tenon residue 905, 926 (903 closed 2026-12-02 by measurement).
+- **NEXT:** fu 926 (round-edged cut tenons, SCHEMA 49) BUILT on branch `round-cut-tenons`, not merged; browser check and copy review fu 928 owed. Owed to the user: fu 898's smoothness by eye (screen and print). Ask first: jest-dom 8 (fu 890) from 2026-12-03; loose-tenon residue 905 (903 closed 2026-12-02 by measurement).
 - **The deployed commit trails `HEAD`** (docs-only commits are not unreleased work): check what a later commit touches before reading `git log` as pending.
 - **Do not re-propose** two declined items: CSV/clipboard export and name run-collapsing (`Leg 1..4`).
 
@@ -92,7 +92,7 @@ reads off the page, and not otherwise.** Which files take it: `docs/module-map.m
 ### Versioning
 
 Every load path (open, import, autosave-restore) runs `migrateDocument` before the
-document is trusted. `CURRENT_VERSION` is **48** (each step and its harm: `docs/versioning.md`). Steps run one version at a time, in
+document is trusted. `CURRENT_VERSION` is **49** (each step and its harm: `docs/versioning.md`). Steps run one version at a time, in
 order, on RAW data before `validateBoard` (inv 11) — except v10→v11 and v11→v12, which run after.
 The step table (what each step adds, validates, drops, refuses; the harm one version back) is `docs/versioning.md`;
 update it with every bump.
@@ -163,8 +163,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     the same failure. It includes every hole row and curve. Bands are NOT in it: BoardMesh's memos add
     `bandViewSignature`, because a band type edit keeps the board object.
 16. **Edge lines come from `edgesOf`'s three-way choice (read as `partGeometry(b).edges`; `boardEdges` is its uncached test seam), not from the solids. A marker or line must sit on a feature that is actually drawn.** No facet lines: a
-    hole draws rims, never wall facets; a curve its outline, a through line only at a SHARP vertex; a stopped profile's run-out, a swept profile and
-    a round tenon's round side draw none. **A run-out joins only faces of its own path end**. **The fast swept edge path skips
+    hole draws rims, never wall facets; a curve its outline, a through line only at a SHARP vertex; a stopped profile's run-out, a swept profile,
+    a round tenon's round side and a ROUND rect tenon's arc (`rectTenonSmoothPair`, both paths; silhouettes from its stadium) draw none. **A run-out joins only faces of its own path end**. **The fast swept edge path skips
     edges but never faces**.
 17. **UVs are parent-relative and `FIT` resolves against the board, not the solid**, so
     figure runs continuously across a cut.
@@ -461,7 +461,8 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
     fault decider; `mortiseJoints.ts` `seatedInMortise` is the ONE recogniser.** A project with neither is byte for byte as before (no key, never `[]` or `undefined`). A
     tenon is BUILT inside the stock and a faulted one builds NOTHING; the mortise is hole-like (NOT in the bodies), faults
     CONSERVATIVE; a through mortise stores NO `depth`. `mortiseFit.ts` the ONE fitting planner, `stepUsable` the ONE haunch-step test. One joint per mortise across kinds. **ONE exemption: the step piece may break out through the receiver's END and nowhere else.** **PROHIBITION: do not widen the exemption to a second face or to the main piece, and do not drop it from `off-flat`'s mouth tests.** **PROHIBITION: a haunched tenon seats ONLY in a stepped mortise on the `width ↔ long` pairing, and a stepped mortise seats ONLY a haunched tenon; never relax either half, and never plan a plain mortise for a haunched tenon.**
-    **ROUND ENDS** (fu 898, schema 48): `ends: 'round'` (shop-made only) or any Domino; `roundEnded` the ONE predicate (never tilted), `stadiumRings` the ONE stadium home. Faults, pairs and overlaps JUDGE the rectangle; everything drawn or cut away reads the stadium (`mortisePrism` is the DRAWN prism); a round-ended mortise seats no cut tenon. **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
+    **ROUND ENDS** (fu 898, schema 48): `ends: 'round'` (shop-made only) or any Domino; `roundEnded` the ONE predicate (never tilted), `stadiumRings` the ONE stadium home. Faults, pairs and overlaps JUDGE the rectangle; everything drawn or cut away reads the stadium (`mortisePrism` is the DRAWN prism); **PROHIBITION: never judge a fault, a pair or an overlap on the stadium, and never draw or cut a round-ended mortise as its rectangle.**
+    **ROUND CUT TENONS** (fu 926, schema 49): `RectTenon.ends: 'round'`; `tenonHalfSpaces` the ONE section home (the stadium at the round mortise's chords; the haunch reads the rectangle); tenon faults judge the rectangle, `round-haunch` a fault. Seating: a Domino mortise seats no cut tenon, else ends both or neither. A round mortise that is stepped, tilted or twisted is the `round-shape` fault; Properties, Mortise to fit and apron Fit write `Mortise.ends`. **PROHIBITION: never let a round tenon seat in a square mortise or a square tenon in a round one, and never judge a tenon fault on the stadium.**
 
 68. **A miter slot is a STORED feature of a part's mitered end; `miterSlots.ts` is its ONE home, `miterSlotFaults` its ONE fault
     decider (CONSERVATIVE), `splines.ts` `splineJoints` the ONE recogniser and `splinePlan` the ONE planner.** Slot-free is byte
@@ -506,7 +507,7 @@ Each cost real debugging. **Do not renumber them** (cited from code, specs and `
 ```bash
 npm install
 npm run dev        # Vite dev server; use --port <n> to avoid collisions
-npm test           # Vitest, currently 16944 tests (2 todo) across 541 files (timing guards: re-run quiet)
+npm test           # Vitest, currently 16995 tests (2 todo) across 544 files (timing guards: re-run quiet)
 npm run build      # tsc -b && eslint src && vite build — the typecheck and hooks gate (D11; `npm run lint:deps` reports only)
 docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 ```
@@ -515,7 +516,7 @@ docker compose up -d --build    # deploy (see DEPLOYMENT.local.md first)
 
 ## Open follow-ups
 
-**`docs/follow-ups.md` is authoritative** (1–927). Every entry's LAST `**Status:**` line governs
+**`docs/follow-ups.md` is authoritative** (1–929). Every entry's LAST `**Status:**` line governs
 (numbers 24, 25, 97, 131, 157, 158 each name two entries, never renumber).
 When an entry's status changes, change it here too; read an entry whole.
 

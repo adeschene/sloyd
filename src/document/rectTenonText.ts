@@ -64,6 +64,7 @@ export function rectTenonFaultText(f: RectTenonFault, hit?: string): string {
     case 'length': return 'The tenons would meet — shorten one.';
     case 'wedges': return "The wedge kerfs don't fit: use 1 to 3, each shallower than the tenon, with wood between them and at both edges.";
     case 'haunch': return "The haunch doesn't fit: it must be shorter than the tenon, have some width beside it, and stay inside the part.";
+    case 'round-haunch': return "A round-edged tenon can't have a haunch: its mortise can't be stepped. Square the tenon's edges, or remove the haunch.";
     case 'clear': {
       const noun = hit === undefined ? undefined : CLEAR_NOUN[hit];
       return noun === undefined
@@ -113,6 +114,7 @@ export function mortiseFaultText(f: MortiseFault, b?: Board, m?: Mortise): strin
     case 'off-flat': return 'The mortise would run off its face or into another feature — move it or make it smaller.';
     case 'breaks-out': return 'The mortise would break out of the part — move it or make it smaller.';
     case 'meets': return 'The mortise would meet another mortise or a hole — move it or remove it first.';
+    case 'round-shape': return "A round-ended mortise can't be stepped or tilted: make its ends square first.";
   }
 }
 
@@ -140,7 +142,8 @@ export function rectTenonText(b: Board, t: RectTenon, units: Units, vertical = t
   const edge = haunchEdge(vertical ? b : undefined, t.haunchFrom ?? 'min');
   const haunch = t.haunchFrom === undefined || t.haunchLength === undefined ? ''
     : `, with a ${f(t.haunchLength)} haunch${(t.haunchInset ?? 0) > 0 ? ` stopping ${f(t.haunchInset!)} short of ${edge}` : ` to ${edge}`}`;
-  return `Tenon ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${haunch}${mitred ? '; shoulders at the end-cut angle' : ''}`;
+  // Round-edged cut tenons (fu 926, spec §8; a draft for the copy review fu 928): a round tenon says so first.
+  return `${t.ends === 'round' ? 'Round-edged tenon' : 'Tenon'} ${f(t.thickness)} × ${f(t.width)}, ${f(t.length)} long — length includes it${kerfs}${haunch}${mitred ? '; shoulders at the end-cut angle' : ''}`;
 }
 
 /** One rectangular tenon as a bench line; a faulted (kept, not built) one ends with its first fault and how many more. */
@@ -226,6 +229,13 @@ export const MORTISE_FIT_NOW_THROUGH = (part: string, receiver: string) =>
 export const MORTISE_FIT_STEP_CHANGED = (part: string, receiver: string) =>
   `${part}'s mortise in ${receiver} no longer fits its tenon — remove it, then Mortise to fit.`;
 
+/** Round-edged cut tenons (fu 926, spec §6; drafts for the copy review fu 928): a round tenon whose mortise would tilt (a raked
+ *  leg; a round mortise is never tilted), and a mortise at the planned place whose ends no longer match the tenon's. */
+export const MORTISE_FIT_ROUND_TILTED = "A round-edged tenon can't go into a raked leg: its mortise would be tilted, and a round-ended one can't be. Square the tenon's edges to fit it.";
+/** Copy review fu 928: names the parts and the mismatch, as `MORTISE_FIT_STEP_CHANGED` does. `round`: the TENON is round-edged. */
+export const MORTISE_FIT_ENDS_CHANGED = (part: string, receiver: string, round: boolean) =>
+  `${part}'s mortise in ${receiver} has ${round ? 'square' : 'round'} ends but its tenon is ${round ? 'round-edged' : 'square-edged'} — set the mortise's Ends to match, or remove it, then Mortise to fit.`;
+
 /** The tenoned part and the part its shoulder meets sit in different assemblies (`legRefusal`'s container check, in Mortise
  *  to fit's words: copy review fu 737, the stretcher's `Select two legs …` read wrong here). */
 export const mortiseFitContainers = (part: string, receiver: string) =>
@@ -265,7 +275,9 @@ export function mortiseFitText(p: { mortise: Omit<Mortise, 'id'>; tilted: boolea
   const f = (n: number) => formatLength(n, units);
   const where = p.copies > 1 ? `in all ${p.copies} copies of ${receiver}` : `in ${receiver}`;
   const size = `${f(p.mortise.short)} × ${f(p.mortise.long)}`;
-  const kind = p.mortise.through ? `${size} through mortise` : `${size}, ${f(p.mortise.depth ?? 0)} deep mortise`;
+  // Copy review fu 928: a round-ended mortise (a round-edged tenon's) says so.
+  const noun = p.mortise.ends === 'round' ? 'round-ended mortise' : 'mortise';
+  const kind = p.mortise.through ? `${size} through ${noun}` : `${size}, ${f(p.mortise.depth ?? 0)} deep ${noun}`;
   // A stepped mortise (haunched tenons spec §6.2; copy review fu 756 B): the slot clause (`stepWords`), BEFORE `, tilted`.
   const words = stepWords(p.mortise as Mortise, units, receiverBoard);
   return `Cuts a ${kind} ${where}${p.linked ? ' and its linked parts' : ''}${words ? `, ${words}` : ''}${p.tilted ? ', tilted' : ''}`;
@@ -285,6 +297,9 @@ export const TENON_FIELDS = {
   wedges: 'Tenon wedges', wedgeDepth: 'Tenon kerf depth', wedgeKerf: 'Tenon kerf width',
   // Haunched tenons spec §6.1 (copy-review candidates, fu 756): the select, the haunch's length and how far short of the edge it stops (0 = to the edge).
   haunch: 'Tenon haunch', haunchLength: 'Tenon haunch length', haunchInset: 'Tenon haunch stops short by',
+  // Round-edged cut tenons (fu 926, spec §8; copy review fu 928): Square or Round.
+  // Copy review fu 928: `Tenon edges`, not `Tenon ends` (beside `Tenon end`, a near-duplicate; a tenon's rounded parts are its edges).
+  ends: 'Tenon edges',
 } as const;
 /** The Wedges select's None option (through-tenons spec §6.1); the others print as the count. */
 export const WEDGES_NONE = 'None';
@@ -302,7 +317,13 @@ export const tenonEndOption = (end: RectTenon['end']) => `Length ${end} ${endWor
 export const MORTISE_FIELDS_TEXT = {
   face: 'Mortise face', along: 'Mortise along', alongFrom: 'Mortise from', acrossFrom: 'Mortise side', station: 'Mortise station',
   inset: 'Mortise inset', long: 'Mortise length', short: 'Mortise width', depth: 'Mortise depth', through: 'Mortise through',
+  ends: 'Mortise ends',
 } as const;
+
+/** Why an Ends or Haunch select is disabled (round-edged cut tenons spec §5, fu 926; drafts for the copy review fu 928). */
+export const ENDS_HAUNCHED = "A haunched tenon can't have round edges: remove the haunch first.";
+export const HAUNCH_ROUND = "A round-edged tenon can't have a haunch: square its edges first.";
+export const MORTISE_ENDS_LOCKED = "A stepped or tilted mortise can't have round ends.";
 
 /** The four shoulders a tenon leaves (spec §3.1), each side by its stored flag and inset: the `min` side's shoulder is the inset
  *  when the flag is `min`, else what the section and the inset leave of the dimension. */

@@ -103,3 +103,29 @@ describe('the store\'s other readers refuse or keep a tenon or mortise (apron te
     expect(s().updateTenon('ap', 'rd', { end: 'max', diameter: 0.5, length: 2 })).toBeNull();
   });
 });
+
+describe('Mortise ends through the store (fu 926, spec §3, §5)', () => {
+  const step = { haunchSide: 'max' as const, haunchLong: 0.5, haunchDepth: 0.25 };
+  const edit = (over: Partial<Mortise> = {}) => ({ station: m.station, inset: m.inset, long: m.long, short: m.short, depth: m.depth, ...over });
+  it('addMortise writes round ends', () => {
+    setup({ ...createDocument('T'), boards: [leg()] });
+    expect(s().addMortise('a', { face: 'width', from: 'min', along: 'length', alongFrom: 'max', station: 3, acrossFrom: 'min', inset: 0.75, long: 2, short: 0.25, depth: 1, ends: 'round' })).toBeNull();
+    expect(worldParts(s().doc)[0]!.mortises![0]!.ends).toBe('round');
+  });
+  it('updateMortise sets and removes ends; an absent ends keeps it', () => {
+    setup({ ...createDocument('T'), boards: [leg({ mortises: [m] })] });
+    expect(s().updateMortise('a', 'm1', { ...edit(), ends: 'round' })).toBeNull();
+    expect(worldParts(s().doc)[0]!.mortises![0]!.ends).toBe('round');
+    expect(s().updateMortise('a', 'm1', edit({ station: 4 }))).toBeNull();
+    expect(worldParts(s().doc)[0]!.mortises![0]!.ends).toBe('round');
+    expect(s().updateMortise('a', 'm1', { ...edit({ station: 4 }), ends: null })).toBeNull();
+    expect('ends' in worldParts(s().doc)[0]!.mortises![0]!).toBe(false);
+  });
+  it('Round on a stepped mortise is refused, nothing changes', () => {
+    setup({ ...createDocument('T'), boards: [leg({ mortises: [{ ...m, ...step }] })] });
+    const before = s().doc;
+    expect(s().updateMortise('a', 'm1', { ...edit(), ends: 'round' })).toBe("A round-ended mortise can't be stepped or tilted: make its ends square first.");
+    expect(s().doc).toBe(before);
+    expect(s().past).toHaveLength(0);
+  });
+});

@@ -213,3 +213,48 @@ export function piecesMinusBox(pieces: readonly ConvexPiece[], r: Region): Conve
     return q ? [q] : [];
   }));
 }
+
+/**
+ * The stadium inside a rectangular mortise's mouth and bottom (round-ended mortises spec §4, fu 898; a round cut tenon's section too, fu 926): the ONE builder. Lives here, beside `prismPlanes`, so `rectTenons.ts` can read it without an import cycle through `mortises.ts`. The ends of
+ * the LONGER section side are half circles of radius `min(L, S) / 2` (`L` = edge 0→1, `S` = edge 0→3), each `perEnd` chords with every
+ * vertex ON the arc (inscribed: the drawn air is never larger than the real air). The ring winds as the rectangle does (0 → 1 → 2 → 3)
+ * and vertex i of `bottom` is the same section point on the bottom rectangle, so `prismPlanes(mouth, bottom)` is the stadium prism.
+ * A square section (L == S within 1e-9 of the larger, decided before the orientation) is a circle of `2 · perEnd` vertices (the
+ * arcs' shared ends emitted once); otherwise each
+ * ring has `2 · (perEnd + 1)` vertices. Reads only the corners, so the rectangle must be a rectangle (a tilted mortise is never
+ * round-ended, C10).
+ */
+export function stadiumRings(mouth: readonly V3[], bottom: readonly V3[], perEnd: number): { mouth: V3[]; bottom: V3[] } {
+  const L = len(sub3(mouth[1]!, mouth[0]!));
+  const S = len(sub3(mouth[3]!, mouth[0]!));
+  // Section points as fractions (a along 0→1, b along 0→3) of a rectangle, so the bottom ring reuses them on its own corners.
+  const pts: [number, number][] = [];
+  const arc = (ca: number, cb: number, r: number, from: number, skipEnds: boolean) => {
+    for (let k = skipEnds ? 1 : 0; k <= (skipEnds ? perEnd - 1 : perEnd); k += 1) {
+      const t = from + (k * Math.PI) / perEnd;
+      pts.push([ca + r * Math.cos(t), cb + r * Math.sin(t)]);
+    }
+  };
+  // A square section is a CIRCLE, decided ONCE with a relative tolerance and before the orientation: the corners are computed, so
+  // a stored `long == short` can come out a ULP apart either way, and a stadium with ~0-length straight sides would make a noise or
+  // NaN side plane (final review I1: open mesh edges, the centre not air).
+  if (Math.abs(L - S) <= 1e-9 * Math.max(L, S)) {
+    const r = Math.min(L, S) / 2;
+    arc(r, r, r, -Math.PI / 2, false);
+    arc(r, r, r, Math.PI / 2, true);
+  } else if (L > S) {
+    const r = S / 2;
+    arc(L - r, r, r, -Math.PI / 2, false);
+    arc(r, r, r, Math.PI / 2, false);
+  } else {
+    const r = L / 2;
+    arc(r, S - r, r, 0, false);
+    arc(r, r, r, Math.PI, false);
+  }
+  const on = (q: readonly V3[]) => {
+    const eA = sub3(q[1]!, q[0]!), eB = sub3(q[3]!, q[0]!);
+    return pts.map(([a, b]) => [0, 1, 2].map((i) => q[0]![i]! + (a / L) * eA[i]! + (b / S) * eB[i]!) as V3);
+  };
+  return { mouth: on(mouth), bottom: on(bottom) };
+}
+const sub3 = (p: V3, q: V3): V3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];

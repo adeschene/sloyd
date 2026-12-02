@@ -1,5 +1,6 @@
 import type { LooseTenon } from './looseTenons';
 import type { DominoSize, Mortise } from './types';
+import type { MortiseFault } from './mortises';
 import { ceilToTick, floorToTick, formatLength, type Units } from '../units/length';
 
 /**
@@ -106,7 +107,7 @@ const FACE_NOUN = { length: 'end', width: 'edge', thickness: 'face' } as const;
 
 /** A planned mortise the decider faults, or one that ADDS a fault to an existing slot, kerf or tenon (spec §7.2, C11): named by
  *  the first fault, `its mortise in Top's thickness min face would meet another mortise, slot, hole or tenon in Top`. */
-export function looseFaultReason(name: string, face: 'length' | 'width' | 'thickness', from: 'min' | 'max', f: 'size' | 'tilt' | 'off-flat' | 'breaks-out' | 'meets'): string {
+export function looseFaultReason(name: string, face: 'length' | 'width' | 'thickness', from: 'min' | 'max', f: MortiseFault): string {
   const at = `its mortise in ${name}'s ${face} ${from} ${FACE_NOUN[face]}`;
   switch (f) {
     case 'size': return `${at} would be the wrong size`;
@@ -114,6 +115,7 @@ export function looseFaultReason(name: string, face: 'length' | 'width' | 'thick
     case 'off-flat': return `${at} would run off the flat or into a cut or edging`;
     case 'breaks-out': return `${at} would break out of the part`;
     case 'meets': return `${at} would meet another mortise, slot, hole or tenon in ${name}`;
+    case 'round-shape': return `${at} would be round-ended and stepped or tilted`;
   }
 }
 
