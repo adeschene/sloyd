@@ -22,23 +22,24 @@ import { seatedIn } from './tenonJoints';
 import { partBounds } from './worldBounds';
 import { withinTiltBound } from './holeTilt';
 import { MORTISE_FIELDS, hasStep, isThrough, mortiseClearance, mortiseDepth, mortiseFaults, mortiseFrame, mortisesOf, withMortises } from './mortises';
-import { claimedMortises, dominoOf, looseTenonJoints, looseTenonOf } from './looseTenons';
+import { claimedMortises, dominoOf, looseOldMortises, looseTenonJoints, looseTenonOf } from './looseTenons';
 import { builtRectTenons, hasHaunch, hasRectTenons, rectTenonCorners, rectTenonFaults, rectTenonsOf, sectionOf, withRectTenons } from './rectTenons';
 import { seatedInMortise } from './mortiseJoints';
 import { TOUCH } from './checkTolerances';
-import { containerAt, displayNames, flatDocument, joinPath, parentPath, worldParts } from './tree';
+import { containerAt, displayNames, flatDocument, joinPath, lastSegment, parentPath, resolvedPartAt, worldParts } from './tree';
+import { plainOf } from './shapes';
 import { insertItems } from './treeOps';
-import { buttJoints } from './biscuits';
+import { buttJoints, type ButtJoint } from './biscuits';
 import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
 import { looseLeaning } from './looseTenonText';
-import { mapWorld, storageKey } from './treeEdit';
+import { mapWorld, storageKey, updateContainer } from './treeEdit';
 import {
   APRON_NOT_SQUARE, APRON_SIZE_POSITIVE, APRON_TOO_FEW, apronAmbiguous, apronClosureDisagrees, apronDifferentHoles, apronEndTooSteep,
   apronBoreFaulted, apronLegBoreFaulted, apronLinkedDisagree, apronLinkNote, apronMirrored, apronOutOfReach, apronTaken, apronTooSteep, apronTurned,
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
-  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseLinked, apronLooseSkipped, apronLooseUnpaired,
+  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseLinked, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet,
 } from './apronText';
 import { MORTISE_FIT_ROUND_TILTED } from './rectTenonText';
 import { dot } from './vec';
@@ -520,10 +521,11 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   if (legsRefuse) return legsRefuse;
   const leaning = legs.find((l) => leans(l));
   if (leaning) return looseLeaning(nameOf(leaning));
-  // Ruling T1-b: a leg whose storage another part shares (a link, a definition's copies) would need the same mortise on every
-  // sharer, which one apron at a time cannot give (THE planner's step 9 refuses); said in the apron's words, before the frame.
-  const shared = legs.find((l) => world.some((b) => !legIds.includes(b.id) && holesKey(doc, b) === holesKey(doc, l)));
-  if (shared) return apronLooseLinked(nameOf(shared));
+  // Fu 931 §4 step 1: a leg PLACED more than once through a definition (its storage shared by placement) still refuses; a Shape
+  // user passes on to the union below.
+  const keyOf = (b: Board) => storageKey(doc, b.id) ?? b.id;
+  const copied = legs.find((l) => world.some((b) => b.id !== l.id && keyOf(b) === keyOf(l)));
+  if (copied) return apronLooseLinked(nameOf(copied));
   const container = parentPath(legs[0].id);
   const f = apronFrame(legs[0], legs[1], { top: o.top, width: o.width, thickness: o.thickness, offset: 0 },
     doc.units, [nameOf(legs[0]), nameOf(legs[1])]);
@@ -536,7 +538,7 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
     grain: 'length', material: legs[0].material === legs[1].material ? legs[0].material : DEFAULT_MATERIAL,
     angleCuts: f.angleCuts,
   });
-  const trial = insertItems(doc, container, { boards: [base] });
+  let trial = insertItems(doc, container, { boards: [base] });
   const at = joinPath(container, base.id);
   const ids = [at, legIds[0], legIds[1]];
   const ours = (j: { a: string; b: string }) => {
@@ -549,25 +551,121 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
     const missing = legs.find((l) => !found.some((j) => ours(j) && (j.a === l.id || j.b === l.id)));
     if (missing) return apronLooseNoJoint(nameOf(missing));
   }
-  const plan = looseTenonPlan(trial, ids,
-    { thickness: null, width: null, depth: null, count: null, rows: null, domino: o.domino, material: o.material, ends: o.ends },
-    { only: ours });
-  if (typeof plan === 'string') return plan;
-  if (plan.skipped.length > 0) return apronLooseSkipped(plan.skipped[0]!.a, plan.skipped[0]!.b, plan.skipped[0]!.reason);
-  if (plan.joints !== 2) throw new Error(`apronPlan: the loose planner joined ${plan.joints} of the apron's two contacts`);
 
-  const done = applyLooseTenons(trial, plan);
-  const after = worldParts(done);
-  const apron = { ...after.find((b) => b.id === at)!, id: base.id };
-  const written = new Set(legs.map((l) => holesKey(doc, l)));
+  // Fu 931 §4 step 2: a Shape-user leg stands ALONE in the trial (`plainOf`, placement unchanged), and its contact's unpaired,
+  // unclaimed mortises (the reuse candidates) leave it, so the planner neither refuses the link (step 9) nor meets a candidate.
+  const linked = legs.some((l) => l.shape !== undefined);
+  const candidates = new Map<string, Set<string>>();
+  if (linked) {
+    const setLeg = (d: SloydDocument, occ: string, next: (b: Board) => Board) => updateContainer(d, parentPath(occ), (c) => ({
+      ...c, boards: c.boards.map((b) => (b.id === lastSegment(occ) ? { ...next(resolvedPartAt(d, occ)!), id: b.id } : b)),
+    }));
+    const flat0 = flatDocument(trial);
+    const claimed = claimedMortises(flat0);
+    const paired = new Set<string>();
+    for (const j of looseTenonJoints(flat0)) for (const p of j.pairs) { paired.add(`${flat0.boards[j.a]!.id}\u0000${p.ma}`); paired.add(`${flat0.boards[j.b]!.id}\u0000${p.mb}`); }
+    for (const l of legs) {
+      const j = (found as ButtJoint[]).find((x) => ours(x) && (x.a === l.id || x.b === l.id))!;
+      const side = j.sides[0].b.id === l.id ? 0 : 1;
+      const cands = looseOldMortises(j, claimed)[side].filter((m) => !paired.has(`${l.id}\u0000${m.id}`));
+      candidates.set(l.id, new Set(cands.map((m) => m.id)));
+      if (l.shape !== undefined || cands.length > 0) {
+        trial = setLeg(trial, l.id, (b) => withMortises(plainOf(b), mortisesOf(b).filter((m) => !cands.some((x) => x.id === m.id))));
+      }
+    }
+  }
+  const trialLegIds = new Map(legs.map((l) => [l.id, new Set(mortisesOf(worldParts(trial).find((b) => b.id === l.id)!).map((m) => m.id))]));
   const before = new Map(world.map((b) => [b.id, b]));
-  const notes = after.filter((b) => b.id !== at && !legIds.includes(b.id)
-    && JSON.stringify(mortisesOf(b)) !== JSON.stringify(mortisesOf(before.get(b.id)!)))
-    .map((b) => apronMortiseLinkNote(nameOf(b)));
-  return {
-    apron, container, legs: legsByTarget(doc, legs, new Set(), after, written), notes, stagger: 0,
-    ...(plan.newTypes.length > 0 ? { newTypes: plan.newTypes } : {}),
+
+  type Attempt = ApronPlan | { refusal: string } | { fault: 'different' | 'meet'; part: string };
+  const attempt = (depth: number | null): Attempt => {
+    const plan = looseTenonPlan(trial, ids,
+      { thickness: null, width: null, depth, count: null, rows: null, domino: o.domino, material: o.material, ends: o.ends },
+      { only: ours });
+    if (typeof plan === 'string') return { refusal: plan };
+    if (plan.skipped.length > 0) return { refusal: apronLooseSkipped(plan.skipped[0]!.a, plan.skipped[0]!.b, plan.skipped[0]!.reason) };
+    if (plan.joints !== 2) throw new Error(`apronPlan: the loose planner joined ${plan.joints} of the apron's two contacts`);
+    const done = worldParts(applyLooseTenons(trial, plan));
+    const apron = { ...done.find((b) => b.id === at)!, id: base.id };
+    if (!linked) {
+      const written = new Set(legs.map((l) => holesKey(doc, l)));
+      const notes = done.filter((b) => b.id !== at && !legIds.includes(b.id)
+        && JSON.stringify(mortisesOf(b)) !== JSON.stringify(mortisesOf(before.get(b.id)!)))
+        .map((b) => apronMortiseLinkNote(nameOf(b)));
+      return {
+        apron, container, legs: legsByTarget(doc, legs, new Set(), done, written), notes, stagger: 0,
+        ...(plan.newTypes.length > 0 ? { newTypes: plan.newTypes } : {}),
+      };
+    }
+    // Fu 931 §4 steps 4–5: the UNION, leg by leg on the real document (the second leg read after the first's write); an exact match
+    // (`mortisesAgree`: flags, numbers to 1e-9, Domino, material, ends) is REUSED, anything else appended through `mapWorld`.
+    let real = insertItems(doc, container, { boards: [apron] });
+    const written = new Set<string>();
+    for (const l of legs) {
+      const planned = mortisesOf(done.find((b) => b.id === l.id)!).filter((m) => !trialLegIds.get(l.id)!.has(m.id));
+      const cur = worldParts(real).find((b) => b.id === l.id)!;
+      const add = planned.filter((m) => !mortisesOf(cur).some((x) => mortisesAgree(x, m)));
+      if (add.length === 0) continue;
+      written.add(holesKey(doc, l));
+      real = mapWorld(real, (ws) => ws.map((b) => (b.id === l.id ? withMortises(b, [...mortisesOf(b), ...add]) : b)));
+    }
+    const after = worldParts(real);
+    for (const b of after) {
+      if (b.id === at) continue;
+      const was = new Set(mortisesOf(before.get(b.id)!).map((m) => m.id));
+      for (const m of mortisesOf(b)) {
+        if (was.has(m.id) || mortiseFaults(b, m, doc.bandTypes).length === 0) continue;
+        // A candidate is a SHAPE mortise, so the clash with it can show on any link-mate: judged by its id, named by the apron's leg
+        // that offered it.
+        const holder = legs.find((l) => { const c = candidates.get(l.id); return !!c && mortisesOf(b).some((x) => c.has(x.id)); });
+        const cands = holder ? new Set([...candidates.values()].flatMap((c) => [...c])) : null;
+        const different = !!cands
+          && mortiseFaults(withMortises(b, mortisesOf(b).filter((x) => !cands.has(x.id))), m, doc.bandTypes).length === 0;
+        // Link-mates carry the same mortises, so the meeting is named on the apron's OWN leg of that Shape when it has one.
+        const own = legs.find((l) => l.id === b.id) ?? legs.find((l) => l.shape !== undefined && l.shape === b.shape) ?? b;
+        return different ? { fault: 'different', part: nameOf(holder!) } : { fault: 'meet', part: nameOf(own) };
+      }
+    }
+    // The recogniser ASSERTED (inv 71): both apron ends paired with their legs on the final document.
+    const flat = flatDocument(real);
+    const ai = flat.boards.findIndex((b) => b.id === at);
+    const partners = new Set(looseTenonJoints(flat).filter((j) => j.a === ai || j.b === ai).map((j) => flat.boards[j.a === ai ? j.b : j.a]!.id));
+    if (!legs.every((l) => partners.has(l.id))) return { fault: 'meet', part: nameOf(legs.find((l) => !partners.has(l.id))!) };
+    const notes = after.filter((b) => b.id !== at && !legIds.includes(b.id)
+      && JSON.stringify(mortisesOf(b)) !== JSON.stringify(mortisesOf(before.get(b.id)!)))
+      .map((b) => apronMortiseLinkNote(nameOf(b)));
+    return {
+      apron, container, legs: legsByTarget(doc, legs, new Set(), after, written), notes, stagger: 0,
+      ...(plan.newTypes.length > 0 ? { newTypes: plan.newTypes } : {}),
+    };
   };
+
+  const first = attempt(null);
+  if ('apron' in first) return first;
+  // Unlinked legs are byte for byte as fu 674: the planner's refusal stands. On linked legs (Ruling T1-a of fu 931) a planner skip
+  // at Auto is searched too: the union's other mortises can leave a joint meeting TWO existing ones, which only a shallower depth
+  // clears; with nothing clearing, the Auto refusal stands.
+  if ('refusal' in first && !linked) return first.refusal;
+  // Fu 931 §4 step 3: on linked legs a union that faults is searched SHALLOWER, over the planner's typed half-depth only, from the
+  // Auto one down by grid steps to `3/8"` (9 mm); a Domino is never shortened (C12).
+  const refuse = (a: Exclude<Attempt, ApronPlan>) =>
+    ('refusal' in a ? a.refusal : a.fault === 'different' ? apronLooseDifferentMortise(a.part) : apronLooseLinkedMeet(a.part));
+  if (o.domino !== null) return refuse(first);
+  const metric = doc.units.display === 'metric-mm';
+  const step = metric ? 1 / 25.4 : 1 / 16;
+  const hMin = metric ? 9 / 25.4 : 3 / 8;
+  // From the planner's own ceiling (`hMax`: 1", 25 mm) down: Auto's half-depth is at most it, and a typed one at or above Auto's
+  // plans what Auto did.
+  const hMax = metric ? 25 / 25.4 : 1;
+  let last: Exclude<Attempt, ApronPlan | { refusal: string }> | null = null;
+  for (let k = 1; hMax - k * step >= hMin - 1e-9; k += 1) {
+    const h = Math.round((hMax - k * step) / step) * step;
+    const a = attempt(h);
+    if ('apron' in a) return a;
+    if ('fault' in a) last = a;
+  }
+  // The SHALLOWEST fault names what no depth clears (a different mortise in the way, or a meeting); with none, the Auto refusal.
+  return refuse(last ?? first);
 }
 
 /** The panel's default Top (Global Constraints, spec §4): the lower of the two legs' highest world Y (`partBounds`, the

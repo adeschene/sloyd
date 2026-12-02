@@ -11,11 +11,11 @@ import { looseLeaning } from './looseTenonText';
 import { apronOf, apronPlan, apronRefitPlan, type ApronPlan, type ApronRefitPlan, type FoundApron } from './aprons';
 import { mapWorld } from './treeEdit';
 import { withMortises } from './mortises';
-import { APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseLinked, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
+import { apronLooseDifferentMortise, apronLooseLinkedMeet, apronMortiseLinkNote, APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseLinked, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
 import { formatLength } from '../units/length';
 import { dominoName } from './looseTenonText';
 import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
-import { addLooseApron, handLooseTableDocument, LOOSE_TABLE, turnedLinkedTableDocument } from './apronLooseFixture';
+import { addLooseApron, handLooseTableDocument, LOOSE_TABLE, pairLinkedTableDocument, placedTwiceTableDocument, quarterTurnedLinkedTableDocument, turnedLinkedTableDocument } from './apronLooseFixture';
 
 const table = () => linkedTableDocument(false);
 const named = (doc: SloydDocument, name: string) => worldParts(doc).find((b) => b.name === name)!;
@@ -128,9 +128,8 @@ describe('Add apron, Loose tenon (apron loose tenon spec §5)', () => {
     expect(jointsOf(d)).toHaveLength(8);
   });
 
-  it('linked legs refuse in the apron\'s words, turned or not (Ruling T1-b)', () => {
-    expect(plan(turnedLinkedTableDocument(), 'Front left', 'Front right')).toBe(apronLooseLinked('Front left'));
-    expect(plan(linkedTableDocument(true), 'Front left', 'Front right')).toBe(apronLooseLinked('Front left'));
+  it('a leg placed twice through a definition refuses in the apron\'s words (fu 931: Shape links now plan)', () => {
+    expect(plan(placedTwiceTableDocument(), 'Front left', 'Front right')).toBe(apronLooseLinked('Legs › Front left'));
   });
 
   describe('refusals, in order (spec §5.2)', () => {
@@ -407,9 +406,80 @@ describe('pins from the final review', () => {
 describe('copy review (fu 930): the apron loose tenon sentences, verbatim', () => {
   it('reads each sentence as reviewed', () => {
     expect(apronLooseNoJoint('Front left')).toBe('The apron\'s end wouldn\'t sit flat against Front left, so it can\'t take a loose tenon there.');
-    expect(apronLooseLinked('Front left')).toBe('Front left shares its mortises with another part (a link or a copy), so a loose-tenoned apron would cut the same mortise in each — unlink it or make it unique first.');
+    expect(apronLooseLinked('Front left')).toBe('Front left is a copy that shares its mortises with the other copies, so a loose-tenoned apron would cut the same mortise in each — make it unique first.');
     expect(apronLooseSkipped('Apron', 'Front left', 'the joint is too thin')).toBe('Can\'t loose-tenon Apron – Front left: the joint is too thin.');
     expect(apronLooseUnpaired('Apron', 'Front right')).toBe('Apron\'s loose tenon would no longer meet its mortise in Front right — move Front right back, then fit the apron again.');
     expect(APRON_JOINTS.loose).toBe('Loose tenon');
+  });
+});
+
+describe('Add apron, Loose tenon, on LINKED legs (fu 931)', () => {
+  const four = (d0: SloydDocument, o = {}) => {
+    let d = addLooseApron(d0, 'Front left', 'Front right', o);
+    d = addLooseApron(d, 'Back left', 'Back right', o);
+    d = addLooseApron(d, 'Front left', 'Back left', o);
+    return addLooseApron(d, 'Front right', 'Back right', o);
+  };
+  /** Every leg occurrence's mortises, split into paired and unpaired (`looseTenonJoints`). */
+  const legUse = (d: SloydDocument) => {
+    const flat = flatDocument(d);
+    const used = new Set<string>();
+    for (const j of looseTenonJoints(flat)) for (const p of j.pairs) { used.add(`${j.a}|${p.ma}`); used.add(`${j.b}|${p.mb}`); }
+    return flat.boards.map((b, i) => ({ name: b.name, all: mortisesOf(b).length, unpaired: mortisesOf(b).filter((m) => !used.has(`${i}|${m.id}`)).length }))
+      .filter((x) => !x.name.startsWith('Apron'));
+  };
+
+  it('quarter-turned linked legs: four aprons one at a time, every leg mortise used', () => {
+    const d1 = addLooseApron(quarterTurnedLinkedTableDocument(), 'Front left', 'Front right');
+    for (const m of mortisesOf(named(d1, 'Front left'))) expect(m.depth).toBe(1 / 2 + 1 / 16);
+    const d = four(quarterTurnedLinkedTableDocument());
+    expect(jointsOf(d)).toHaveLength(8);
+    for (const u of legUse(d)) expect(u.unpaired).toBe(0);
+  });
+
+  it('the link note names the link-mates', () => {
+    const p = planned(quarterTurnedLinkedTableDocument(), 'Front left', 'Front right');
+    expect(p.notes).toContain(apronMortiseLinkNote('Back left'));
+    expect(p.notes).toContain(apronMortiseLinkNote('Back right'));
+  });
+
+  it('unturned linked legs: four aprons; the unused mortises sit on outside faces', () => {
+    const d = four(linkedTableDocument(true));
+    expect(jointsOf(d)).toHaveLength(8);
+    for (const u of legUse(d)) { expect(u.all).toBe(4); expect(u.unpaired).toBe(2); }
+  });
+
+  it('half-turned linked legs: four aprons; each leg ends with 3 mortises, one unused', () => {
+    const d = four(turnedLinkedTableDocument());
+    expect(jointsOf(d)).toHaveLength(8);
+    for (const u of legUse(d)) { expect(u.all).toBe(3); expect(u.unpaired).toBe(1); }
+  });
+
+  it('two legs linked only to each other', () => {
+    const d = addLooseApron(pairLinkedTableDocument(), 'Front left', 'Front right');
+    expect(jointsOf(d)).toHaveLength(2);
+  });
+
+  it('a reuse candidate of another size in the way refuses, writing nothing', () => {
+    const d1 = addLooseApron(quarterTurnedLinkedTableDocument(), 'Front left', 'Front right');
+    const bl = named(d1, 'Back left');
+    // Back left's link-given mortise where the back apron's would go, made shorter: no longer an exact match.
+    const flat = flatDocument(d1);
+    const i = flat.boards.findIndex((b) => b.id === bl.id);
+    const used = new Set(looseTenonJoints(flat).flatMap((j) => j.pairs.map((p) => (j.a === i ? p.ma : j.b === i ? p.mb : ''))));
+    const spare = mortisesOf(bl).filter((m) => !used.has(m.id));
+    expect(spare.length).toBeGreaterThan(0);
+    const d2 = mapWorld(d1, (w) => w.map((b) => (b.id === bl.id
+      ? withMortises(b, mortisesOf(b).map((m) => (m.id === spare[0]!.id ? { ...m, long: 1.5 } : m))) : b)));
+    const r = plan(d2, 'Back left', 'Back right');
+    expect(r === apronLooseDifferentMortise('Back left') || r === apronLooseDifferentMortise('Back right')).toBe(true);
+  });
+
+  it('a Domino never reuses a shop-made mortise', () => {
+    const d1 = addLooseApron(quarterTurnedLinkedTableDocument(), 'Front left', 'Front right');
+    const r = plan(d1, 'Back left', 'Back right', { domino: '5x30' });
+    expect(typeof r).toBe('string');
+    expect([apronLooseDifferentMortise('Back left'), apronLooseDifferentMortise('Back right'),
+      apronLooseLinkedMeet('Back left'), apronLooseLinkedMeet('Back right')]).toContain(r);
   });
 });

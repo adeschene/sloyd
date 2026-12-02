@@ -343,11 +343,13 @@ describe('the Apron section, Loose tenon (apron loose tenon spec §5.4)', () => 
   });
 
   it('a refusal shows as the alert; switching the joint clears it', async () => {
-    open(linkedTableDocument(true), 'Front left', 'Front right');
+    // Legs on a diagonal: the frame's not-square refusal, through the loose branch.
+    open(linkedTableDocument(false), 'Front left', 'Back right');
     await userEvent.selectOptions(joint(), 'loose');
     await userEvent.click(addButton());
-    expect(screen.getByRole('alert')).toHaveTextContent('unlink it or make it unique first');
+    const said = screen.getByRole('alert').textContent!;
+    expect(said.length).toBeGreaterThan(0);
     await userEvent.selectOptions(joint(), 'dowels');
-    expect(screen.queryByText(/unlink it or make it unique first/)).toBeNull();
+    expect(screen.queryByText(said)).toBeNull();
   });
 });
