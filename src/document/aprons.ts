@@ -39,7 +39,7 @@ import {
   APRON_TENON_OFFSET_RANGE, APRON_TENON_SIZE_POSITIVE, apronDifferentMortise, apronMortiseFaulted, apronMortiseLinkNote, apronMortiseTooSteep,
   apronMortiseWords, apronTenonFaulted, apronTenonWords, apronAmbiguousMortise, apronLinkedTenons, apronSide, type ApronSide,
   apronLinkedOutsides,
-  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseLinked, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet,
+  apronLinkedSeated, apronHaunchUnkept, apronHaunchAngle, apronLooseNoJoint, apronLooseLinked, apronLooseSkipped, apronLooseUnpaired, apronLooseDifferentMortise, apronLooseLinkedMeet, apronLooseInUse,
 } from './apronText';
 import { MORTISE_FIT_ROUND_TILTED } from './rectTenonText';
 import { dot } from './vec';
@@ -507,6 +507,20 @@ function planAt(doc: SloydDocument, world: readonly Board[], legs: readonly [Boa
  * apron joined at one end reads as a plain part). The plan's `legs` carry each leg storage target's FULL new mortise list, so the
  * store's own pre-edit checks and write run unchanged; `newTypes` carries a new Domino type.
  */
+/** Two mortises of part `b` the SAME BOX (fu 931, final review I1): `mortisesAgree` once each is written from its `'min'` side along
+ *  and across (a mirror flips a flag and writes `extent − station`; the box is the same), so a mirrored link-mate's mortise reuses. */
+function sameBox(b: Board, x: Mortise, y: Mortise): boolean {
+  const canon = (m: Mortise): Mortise => {
+    const across = DIMS.find((d) => d !== m.face && d !== m.along)!;
+    return {
+      ...m,
+      ...(m.alongFrom === 'max' ? { alongFrom: 'min' as const, station: b[m.along] - m.station } : {}),
+      ...(m.acrossFrom === 'max' ? { acrossFrom: 'min' as const, inset: b[across] - m.inset } : {}),
+    };
+  };
+  return mortisesAgree(canon(x), canon(y));
+}
+
 function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOptions): ApronPlan | string {
   if (![o.top, o.width, o.thickness].every((v) => Number.isFinite(v) && v > 0)) return APRON_SIZE_POSITIVE;
   const world = worldParts(doc);
@@ -577,7 +591,7 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   const trialLegIds = new Map(legs.map((l) => [l.id, new Set(mortisesOf(worldParts(trial).find((b) => b.id === l.id)!).map((m) => m.id))]));
   const before = new Map(world.map((b) => [b.id, b]));
 
-  type Attempt = ApronPlan | { refusal: string } | { fault: 'different' | 'meet'; part: string };
+  type Attempt = ApronPlan | { refusal: string } | { fault: 'different' | 'meet'; part: string; inUse?: string };
   const attempt = (depth: number | null): Attempt => {
     const plan = looseTenonPlan(trial, ids,
       { thickness: null, width: null, depth, count: null, rows: null, domino: o.domino, material: o.material, ends: o.ends },
@@ -604,7 +618,7 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
     for (const l of legs) {
       const planned = mortisesOf(done.find((b) => b.id === l.id)!).filter((m) => !trialLegIds.get(l.id)!.has(m.id));
       const cur = worldParts(real).find((b) => b.id === l.id)!;
-      const add = planned.filter((m) => !mortisesOf(cur).some((x) => mortisesAgree(x, m)));
+      const add = planned.filter((m) => !mortisesOf(cur).some((x) => sameBox(cur, x, m)));
       if (add.length === 0) continue;
       written.add(holesKey(doc, l));
       real = mapWorld(real, (ws) => ws.map((b) => (b.id === l.id ? withMortises(b, [...mortisesOf(b), ...add]) : b)));
@@ -621,6 +635,12 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
         const cands = holder ? new Set([...candidates.values()].flatMap((c) => [...c])) : null;
         const different = !!cands
           && mortiseFaults(withMortises(b, mortisesOf(b).filter((x) => !cands.has(x.id))), m, doc.bandTypes).length === 0;
+        // Final review I2: a candidate in the way that ANOTHER apron uses through a link-mate is locked (`looseLockedMortises`), so
+        // "remove it first" would be a dead end: name the apron using it.
+        const blocking = different ? [...cands!].find((c) => mortisesOf(b).some((x) => x.id === c)
+          && mortiseFaults(withMortises(b, mortisesOf(b).filter((x) => x.id !== c)), m, doc.bandTypes).length === 0) : undefined;
+        const user = blocking ? inUseBy(blocking) : undefined;
+        if (different && user) return { fault: 'different', part: nameOf(holder!), inUse: user };
         // Link-mates carry the same mortises, so the meeting is named on the apron's OWN leg of that Shape when it has one.
         const own = legs.find((l) => l.id === b.id) ?? legs.find((l) => l.shape !== undefined && l.shape === b.shape) ?? b;
         return different ? { fault: 'different', part: nameOf(holder!) } : { fault: 'meet', part: nameOf(own) };
@@ -640,6 +660,22 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
     };
   };
 
+  // Which apron uses stored mortise `id` through any world occurrence (`looseTenonJoints` on the document as it is), by display name.
+  let inUseMemo: Map<string, string> | null = null;
+  const inUseBy = (id: string): string | undefined => {
+    if (!inUseMemo) {
+      inUseMemo = new Map();
+      const flat = flatDocument(doc);
+      for (const j of looseTenonJoints(flat)) {
+        for (const p of j.pairs) {
+          inUseMemo.set(p.ma, nameOf(flat.boards[j.b]!));
+          inUseMemo.set(p.mb, nameOf(flat.boards[j.a]!));
+        }
+      }
+    }
+    return inUseMemo.get(id);
+  };
+
   const first = attempt(null);
   if ('apron' in first) return first;
   // Unlinked legs are byte for byte as fu 674: the planner's refusal stands. On linked legs (Ruling T1-a of fu 931) a planner skip
@@ -649,13 +685,15 @@ function loosePlan(doc: SloydDocument, legIds: [string, string], o: LooseApronOp
   // Fu 931 §4 step 3: on linked legs a union that faults is searched SHALLOWER, over the planner's typed half-depth only, from the
   // Auto one down by grid steps to `3/8"` (9 mm); a Domino is never shortened (C12).
   const refuse = (a: Exclude<Attempt, ApronPlan>) =>
-    ('refusal' in a ? a.refusal : a.fault === 'different' ? apronLooseDifferentMortise(a.part) : apronLooseLinkedMeet(a.part));
+    ('refusal' in a ? a.refusal : a.fault === 'different'
+      ? (a.inUse ? apronLooseInUse(a.part, a.inUse) : apronLooseDifferentMortise(a.part)) : apronLooseLinkedMeet(a.part));
   if (o.domino !== null) return refuse(first);
   const metric = doc.units.display === 'metric-mm';
   const step = metric ? 1 / 25.4 : 1 / 16;
   const hMin = metric ? 9 / 25.4 : 3 / 8;
-  // From the planner's own ceiling (`hMax`: 1", 25 mm) down: Auto's half-depth is at most it, and a typed one at or above Auto's
-  // plans what Auto did.
+  // From the planner's own ceiling (`hMax`: 1", 25 mm) down. A typed half-depth applies to both sides WITHOUT Auto's per-side wall
+  // floor, so on a leg thinner than about 1-3/16" the first tries can be deeper than Auto's (final review M1: wasted planner runs, and
+  // in principle a thinner wall than Auto keeps; no reachable case found; fu 932).
   const hMax = metric ? 25 / 25.4 : 1;
   let last: Exclude<Attempt, ApronPlan | { refusal: string }> | null = null;
   for (let k = 1; hMax - k * step >= hMin - 1e-9; k += 1) {

@@ -3349,8 +3349,10 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       (`mortiseFaults`) and the recogniser asserted. A union that faults (or, on linked legs, a planner skip) is SEARCHED shallower over
       the planner's typed half-depth only, from `hMax` down by grid steps to `3/8"` (9 mm) — the layout is still THE planner's — the
       first clearing depth wins (a Domino is never searched); none clearing refuses with the SHALLOWEST fault: a reuse candidate in the
-      way that is not an exact match (`apronLooseDifferentMortise`, judged by the candidate's id on any link-mate, named on the leg that
-      offered it), else `apronLooseLinkedMeet` (named on the apron's own leg of that Shape). Unlinked legs are byte for byte as before.
+      way that is not an exact match — `apronLooseInUse` (naming the apron) when another apron uses it through a link-mate (it is locked,
+      `looseLockedMortises`), else `apronLooseDifferentMortise` (judged by the candidate's id on any link-mate, named on the leg that
+      offered it) — else `apronLooseLinkedMeet` (named on the apron's own leg of that Shape). "Exact" is the SAME BOX (`sameBox`:
+      `mortisesAgree` after writing both from their `'min'` sides), so a mirrored link-mate's flipped flags reuse. Unlinked legs are byte for byte as before.
       The link note names each link-mate. Loose tenon the joints keeps step 9's refusal.
       **Found** (`apronOf(world, apron, bandTypes, doc)`): an end's kind is a built rect tenon, else dowel rows, else blind step-free
       mortises on its `length` face from that end (`'loose'`); both ends one kind. Its pairs are read ONLY from `looseTenonJoints` (inv 71)

@@ -12,7 +12,7 @@ import { apronOf, apronPlan, apronRefitPlan, type ApronPlan, type ApronRefitPlan
 import { mapWorld } from './treeEdit';
 import { linkByRole } from './roleLinks';
 import { withMortises } from './mortises';
-import { apronClosureDisagrees, apronLooseDifferentMortise, apronLooseLinkedMeet, apronMortiseLinkNote, APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseLinked, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
+import { apronClosureDisagrees, apronLooseInUse, apronLooseDifferentMortise, apronLooseLinkedMeet, apronMortiseLinkNote, APRON_JOINTS, APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseLinked, apronLooseNoJoint, apronLooseSkipped, apronLooseUnpaired, apronReadout } from './apronText';
 import { formatLength } from '../units/length';
 import { dominoName } from './looseTenonText';
 import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
@@ -461,7 +461,7 @@ describe('Add apron, Loose tenon, on LINKED legs (fu 931)', () => {
     expect(jointsOf(d)).toHaveLength(2);
   });
 
-  it('a reuse candidate of another size in the way refuses, writing nothing', () => {
+  it('a reuse candidate of another size in the way, used by another apron, names that apron', () => {
     const d1 = addLooseApron(quarterTurnedLinkedTableDocument(), 'Front left', 'Front right');
     const bl = named(d1, 'Back left');
     // Back left's link-given mortise where the back apron's would go, made shorter: no longer an exact match.
@@ -472,7 +472,19 @@ describe('Add apron, Loose tenon, on LINKED legs (fu 931)', () => {
     expect(spare.length).toBeGreaterThan(0);
     const d2 = mapWorld(d1, (w) => w.map((b) => (b.id === bl.id
       ? withMortises(b, mortisesOf(b).map((m) => (m.id === spare[0]!.id ? { ...m, long: 1.5 } : m))) : b)));
+    // The mortise in the way is the front apron's (shared through the link): never "remove it first" (final review I2).
     const r = plan(d2, 'Back left', 'Back right');
+    expect(r === apronLooseInUse('Back left', 'Apron') || r === apronLooseInUse('Back right', 'Apron')).toBe(true);
+  });
+
+  it('an UNUSED stray mortise of another size in the way refuses "remove it first"', () => {
+    const q = quarterTurnedLinkedTableDocument();
+    // Where the back apron's Back left mortise would go, a stray 1-1/2" one (a new id), through the link on every leg.
+    const want = planned(q, 'Back left', 'Back right').legs.find((l) => l.id === named(q, 'Back left').id)!.mortises!;
+    const bl = named(q, 'Back left');
+    const stray = { ...want[want.length - 1]!, id: 'stray', long: 1.5 };
+    const d = mapWorld(q, (w) => w.map((b) => (b.id === bl.id ? withMortises(b, [...mortisesOf(b), stray]) : b)));
+    const r = plan(d, 'Back left', 'Back right');
     expect(r === apronLooseDifferentMortise('Back left') || r === apronLooseDifferentMortise('Back right')).toBe(true);
   });
 
@@ -526,5 +538,23 @@ describe('Fit the apron again on LINKED legs (fu 931 §6)', () => {
     // Front right raised 1/8": its end needs the one stored mortise 1/8" lower, Front left's end needs it where it is.
     const r = fit(nudge(d1, 'Front right', 0.125), 'Apron');
     expect(r).toBe(apronClosureDisagrees(['Apron']));
+  });
+});
+
+describe('final review fixes (fu 931)', () => {
+  it('I1: a MIRRORED link-mate\'s identical mortise is reused (the same box, flags normalised)', () => {
+    const q = quarterTurnedLinkedTableDocument();
+    const d0 = { ...q, boards: q.boards.map((b) => (b.name.endsWith('right') ? { ...b, mirrored: true as const } : b)) };
+    let d = addLooseApron(d0, 'Front left', 'Front right');
+    d = addLooseApron(d, 'Back left', 'Back right');
+    d = addLooseApron(d, 'Front left', 'Back left');
+    d = addLooseApron(d, 'Front right', 'Back right');
+    expect(jointsOf(d)).toHaveLength(8);
+  });
+
+  it('I2: a different mortise in the way that ANOTHER apron uses through a link-mate names that apron, never "remove it first"', () => {
+    const d1 = addLooseApron(quarterTurnedLinkedTableDocument(), 'Front left', 'Back left');
+    const r = plan(d1, 'Front left', 'Front right', { width: 2.5 });
+    expect(r).toBe(apronLooseInUse('Front left', 'Apron'));
   });
 });

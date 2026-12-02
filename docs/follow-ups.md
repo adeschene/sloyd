@@ -12220,4 +12220,15 @@ also refuse when the two legs share one storage key), and `apronLooseLinked` say
 shares its mortises with the other copies, so a loose-tenoned apron would cut the same mortise in each — make it unique first.`),
 `apronLooseDifferentMortise` (`<Leg> already has a different mortise there — remove it first.`), `apronLooseLinkedMeet` (`<Leg>'s linked
 copies would get mortises that meet inside it, even at the shallowest loose tenon — turn the copies so their inside faces match, or
-unlink it.`). **Status:** open (copy review; ask first).
+unlink it.`), and from the final review `apronLooseInUse` (`<Leg>'s linked copies already have a different mortise there, for <Apron> —
+give the two aprons the same size and height, or unlink <Leg>.`). **Status:** open (copy review; ask first).
+
+**934. The loose aprons on linked legs round's record-only residue (fu 931 final review).** (M1) the depth search starts at `hMax`, and a
+typed half-depth skips Auto's per-side wall floor, so on legs under about 1-3/16" the first tries are deeper than Auto (wasted runs; in
+principle a thinner wall; none reachable found): start at Auto's half-depth or cap at the leg side's; (M2) the recogniser assertion
+refuses `apronLooseLinkedMeet` (a searchable fault), not the spec's `apronLooseUnpaired` (Ruling L1-e); (M3) no check that earlier pairs
+survive (append-only and fault-judged make it unreachable today): assert the joint count rises by exactly 2; (M4) `holder` names the
+first leg with a candidate; (M5) linked Add costs ~140–170 ms for four aprons on a 6-part document (each attempt rebuilds the world);
+diagonal two-Shape linking (Front left with Back right) refuses the back apron with the planner's raw words (greedy per-apron depth);
+the DOWEL branch of Fit keeps `by && by !== p`, the same silent one-end drop fu 931 fixed for mortises (one shared row at both ends of a
+dowelled apron). **Status:** open (record-only; the dowel case worth a fix).
