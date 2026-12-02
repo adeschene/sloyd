@@ -365,8 +365,13 @@ export type { Section, SectionAxis } from './section';
  * non-string drops the key, the mortise kept. Harm a v46 build would do: it rebuilds each mortise from known keys only, so it drops
  * `material` on load with no warning; the next autosave erases it, and every picked tenon turns back into part A's wood on the cut
  * list, in Buying and in the weight. So a v47 file must be refused by a v46 build.
+ * v48 (round-ended mortises spec §3, fu 898): a mortise's `ends: 'round'`, round ends on BOTH halves of a shop-made loose tenon pair;
+ * document-level, no step (absent means square). Another value, or `ends` on a stepped, tilted or twisted mortise, drops the
+ * mortise; on a Domino the KEY is dropped (a Domino is round by its size). Harm a v47 build would do: it drops `ends` on load and the
+ * next autosave erases it, so every round-ended tenon turns square in the drawings, the weight, the cut list and Plans, silently.
+ * So a v48 file must be refused by a v47 build.
  */
-export const CURRENT_VERSION = 47;
+export const CURRENT_VERSION = 48;
 
 export class DocumentError extends Error {
   /**
@@ -832,6 +837,10 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
     // Schema 45: `domino` is one of `DOMINO_SIZES`, on a BLIND, step-free mortise; anything else drops the mortise (never a guessed size).
     if (m.domino !== undefined && (!(typeof m.domino === 'string' && DOMINO_SIZES.includes(m.domino as DominoSize)) || m.through !== undefined || stepKeys !== 0)) continue;
     if ((m.tiltAlong !== undefined && !slope(m.tiltAlong)) || (m.tiltAcross !== undefined && !slope(m.tiltAcross)) || (m.twist !== undefined && !slope(m.twist))) continue;
+    // Schema 48 (fu 898): `ends` is `'round'` on a step-free, untilted, untwisted mortise; anything else drops the mortise. On a Domino
+    // the KEY is dropped (C9: a Domino is round by its size, so its stored form stays one string before and after this round).
+    const tilted = [m.tiltAlong, m.tiltAcross, m.twist].some((v) => v !== undefined && v !== 0);
+    if (m.ends !== undefined && (m.ends !== 'round' || stepKeys !== 0 || tilted)) continue;
     out.push({
       id: takeId(m.id, seen), face, from: m.from, along, alongFrom: m.alongFrom, station: m.station, acrossFrom: m.acrossFrom,
       inset: m.inset, long: m.long, short: m.short,
@@ -841,6 +850,7 @@ function validateMortises(raw: unknown, known: ReadonlySet<string> = BUILT_IN_MA
       ...(m.tiltAcross !== undefined ? { tiltAcross: m.tiltAcross as number } : {}),
       ...(m.twist !== undefined ? { twist: m.twist as number } : {}),
       ...(m.domino !== undefined ? { domino: m.domino as DominoSize } : {}),
+      ...(m.ends === 'round' && m.domino === undefined ? { ends: 'round' as const } : {}),
       // Schema 47 (fu 900): a picked tenon material; an unknown id or a non-string drops the KEY, the mortise kept (a key kerf's rule).
       ...(typeof m.material === 'string' && known.has(m.material) ? { material: m.material } : {}),
     });

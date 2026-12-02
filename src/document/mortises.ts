@@ -17,12 +17,12 @@ import { endCutOf, tenonsOf, tenonZone } from './roundTenons';
  */
 export const MORTISE_FIELDS = {
   face: true, from: true, along: true, alongFrom: true, station: true, acrossFrom: true, inset: true,
-  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, material: true,
+  long: true, short: true, depth: true, through: true, haunchSide: true, haunchLong: true, haunchDepth: true, tiltAlong: true, tiltAcross: true, twist: true, domino: true, ends: true, material: true,
 } as const satisfies Record<Exclude<keyof Mortise, 'id'>, true>;
 
 const KEYS = Object.keys(MORTISE_FIELDS) as (keyof typeof MORTISE_FIELDS)[];
 /** Schema 37's positional form; `through`, the haunch group and `domino` (schema 45) are appended BY NAME only when present (inv 40, the head precedent). */
-const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'material'] as const;
+const OPTIONAL_KEYS = ['through', 'haunchSide', 'haunchLong', 'haunchDepth', 'domino', 'ends', 'material'] as const;
 const BASE_KEYS = KEYS.filter((k): k is Exclude<typeof k, (typeof OPTIONAL_KEYS)[number]> => !(OPTIONAL_KEYS as readonly string[]).includes(k));
 
 /** One mortise's comparable values as a string, exact: `String()` round-trips a double, `-0` is told apart from 0, and an
@@ -35,6 +35,14 @@ export function mortiseValues(m: Omit<Mortise, 'id'>): string {
 /** Exact equality on every MORTISE_FIELDS field (stored values, invariant 18). */
 export function sameMortise(a: Omit<Mortise, 'id'>, b: Omit<Mortise, 'id'>): boolean {
   return mortiseValues(a) === mortiseValues(b);
+}
+
+/** Whether a mortise is ROUND-ENDED (round-ended mortises spec §3, fu 898; inv 67): the ONE predicate. A stored `ends: 'round'`
+ *  (shop-made) or ANY Domino (C2: a Domino joiner cuts half-circle ends), and never a tilted or twisted mortise (C10). Everything
+ *  drawn or cut away reads its stadium; every fault, pair and overlap test judges its rectangle. */
+export function roundEnded(m: Pick<Mortise, 'ends' | 'domino' | 'tiltAlong' | 'tiltAcross' | 'twist'>): boolean {
+  if ((m.tiltAlong ?? 0) !== 0 || (m.tiltAcross ?? 0) !== 0 || (m.twist ?? 0) !== 0) return false;
+  return m.ends === 'round' || m.domino !== undefined;
 }
 
 /** Whether the mortise is stepped (schema 38; the group is all-or-none, so one key tells). */
