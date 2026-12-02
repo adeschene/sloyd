@@ -12225,6 +12225,13 @@ shares its mortises with the other copies, so a loose-tenoned apron would cut th
 copies would get mortises that meet inside it, even at the shallowest loose tenon — turn the copies so their inside faces match, or
 unlink it.`), and from the final review `apronLooseInUse` (`<Leg>'s linked copies already have a different mortise there, for <Apron> —
 give the two aprons the same size and height, or unlink <Leg>.`). **Status:** open (copy review; ask first).
+**Status:** CLOSED 2026-12-02 (the user's "go ahead with the copy review"; Claude's calls): `apronLooseLinked` → `<Leg> is in an assembly
+placed more than once, so every copy of it would get the same mortises — make that copy unique first.` (the action is the assembly's
+Make Unique; the other planners say "make this one unique"); `apronLooseLinkedMeet` → `<Leg> would get mortises through its link that
+meet inside it — turn the linked legs so their inside faces match, or unlink <Leg>.` ("copies" means an assembly's placements elsewhere;
+"even at the shallowest loose tenon" was false for a Domino, never made shallower); `apronLooseInUse` → `<Leg> already has a different
+mortise there through its link, used by <Apron> — give the two aprons the same size and height, or unlink <Leg>.`; KEPT
+`apronLooseDifferentMortise` (the dowels' "different holes" shape). Pinned verbatim in `apronLoose.test.ts`.
 
 **934. The loose aprons on linked legs round's record-only residue (fu 931 final review).** (M1) the depth search starts at `hMax`, and a
 typed half-depth skips Auto's per-side wall floor, so on legs under about 1-3/16" the first tries are deeper than Auto (wasted runs; in

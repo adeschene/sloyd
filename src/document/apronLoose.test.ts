@@ -407,8 +407,7 @@ describe('pins from the final review', () => {
 describe('copy review (fu 930): the apron loose tenon sentences, verbatim', () => {
   it('reads each sentence as reviewed', () => {
     expect(apronLooseNoJoint('Front left')).toBe('The apron\'s end wouldn\'t sit flat against Front left, so it can\'t take a loose tenon there.');
-    expect(apronLooseLinked('Front left')).toBe('Front left is a copy that shares its mortises with the other copies, so a loose-tenoned apron would cut the same mortise in each — make it unique first.');
-    expect(apronLooseSkipped('Apron', 'Front left', 'the joint is too thin')).toBe('Can\'t loose-tenon Apron – Front left: the joint is too thin.');
+        expect(apronLooseSkipped('Apron', 'Front left', 'the joint is too thin')).toBe('Can\'t loose-tenon Apron – Front left: the joint is too thin.');
     expect(apronLooseUnpaired('Apron', 'Front right')).toBe('Apron\'s loose tenon would no longer meet its mortise in Front right — move Front right back, then fit the apron again.');
     expect(APRON_JOINTS.loose).toBe('Loose tenon');
   });
@@ -556,5 +555,14 @@ describe('final review fixes (fu 931)', () => {
     const d1 = addLooseApron(quarterTurnedLinkedTableDocument(), 'Front left', 'Back left');
     const r = plan(d1, 'Front left', 'Front right', { width: 2.5 });
     expect(r).toBe(apronLooseInUse('Front left', 'Apron'));
+  });
+});
+
+describe('copy review (fu 933): the linked-legs sentences, verbatim', () => {
+  it('reads each sentence as reviewed', () => {
+    expect(apronLooseLinked('Front left')).toBe('Front left is in an assembly placed more than once, so every copy of it would get the same mortises — make that copy unique first.');
+    expect(apronLooseDifferentMortise('Back left')).toBe('Back left already has a different mortise there — remove it first.');
+    expect(apronLooseLinkedMeet('Back left')).toBe('Back left would get mortises through its link that meet inside it — turn the linked legs so their inside faces match, or unlink Back left.');
+    expect(apronLooseInUse('Front left', 'Apron')).toBe('Front left already has a different mortise there through its link, used by Apron — give the two aprons the same size and height, or unlink Front left.');
   });
 });
