@@ -131,6 +131,15 @@ export function heldBoard(p: SnapPoint): string | null {
   return owner.type === 'board' ? owner.id : owner.board ?? null;
 }
 
+/** A round-ended mortise's two end apexes on one of its rectangles (mouth or exit, fu 898): the midpoints of the two edges whose ends
+ *  are rounded, those across the LONGER side (`stadiumRings`' rule: edge 0→1 is `L`, edge 0→3 is `S`). */
+function roundApexes(q: readonly (readonly number[])[]): number[][] {
+  const mid = (a: number, b: number) => [0, 1, 2].map((k) => (q[a]![k]! + q[b]![k]!) / 2);
+  const L = Math.hypot(...[0, 1, 2].map((k) => q[1]![k]! - q[0]![k]!));
+  const S = Math.hypot(...[0, 1, 2].map((k) => q[3]![k]! - q[0]![k]!));
+  return L >= S ? [mid(1, 2), mid(3, 0)] : [mid(0, 1), mid(2, 3)];
+}
+
 /**
  * A board's 26 snap candidates: 8 corners, 12 edge midpoints, 6 face centres.
  *
@@ -259,7 +268,10 @@ function preLeanSnapPoints(board: Board): BoardSnapPoint[] {
     const outer = h ? (h.mouth[0] === m.mouth[1] ? [h.mouth[1], h.mouth[2]] : [h.mouth[0], h.mouth[3]]) : [];
     for (const ring of m.through ? [m.mouth, m.bottom] : [m.mouth]) {
       const c = [0, 1, 2].map((i) => (ring[0][i]! + ring[1][i]! + ring[2][i]! + ring[3][i]!) / 4);
-      const corners = clean ? (ring === m.mouth ? [...ring, ...outer] : ring) : (ring === m.mouth ? [...lines!.mouth, ...lines!.step] : lines!.exit).flat();
+      // A ROUND-ENDED mortise (fu 898, C4): its two end APEXES (the arcs' midpoints: the rectangle's end edges' midpoints) in place
+      // of the corners, which are not on the drawn rim; a faulted one's only where they lie on the stock.
+      const corners = m.round ? roundApexes(ring).filter((p) => clean || onStock(board, p))
+        : clean ? (ring === m.mouth ? [...ring, ...outer] : ring) : (ring === m.mouth ? [...lines!.mouth, ...lines!.step] : lines!.exit).flat();
       const marks = [...corners.map((q) => [q, 'corner'] as const), ...(clean || onStock(board, c) ? [[c, 'face-center'] as const] : [])];
       for (const [p, kind] of marks) {
         const at = placed(board, { length: p[0]!, width: p[1]!, thickness: p[2]! });
