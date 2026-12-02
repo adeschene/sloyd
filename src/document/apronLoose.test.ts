@@ -8,8 +8,10 @@ import { mortisesOf } from './mortises';
 import { looseTenonJoints, looseTenonOf } from './looseTenons';
 import { applyLooseTenons, looseTenonPlan } from './looseTenonPlan';
 import { looseLeaning } from './looseTenonText';
-import { apronOf, apronPlan, type ApronPlan, type FoundApron } from './aprons';
-import { APRON_SIZE_POSITIVE, apronLooseLinked, apronReadout } from './apronText';
+import { apronOf, apronPlan, apronRefitPlan, type ApronPlan, type ApronRefitPlan, type FoundApron } from './aprons';
+import { mapWorld } from './treeEdit';
+import { withMortises } from './mortises';
+import { APRON_SIZE_POSITIVE, apronAmbiguousMortise, apronLooseLinked, apronReadout } from './apronText';
 import { formatLength } from '../units/length';
 import { dominoName } from './looseTenonText';
 import { applyApronPlan, linkedTableDocument, pairNamed } from './apronTenonsFixture';
@@ -225,5 +227,140 @@ describe('the loose readout (apron loose tenon spec §6.2)', () => {
     if (f.joint !== 'loose') throw new Error('not loose');
     expect(f.looseEnds[0].count).toBe(2);
     expect(read(d)).toMatch(/ · 2 loose tenons 1\/4" × [^ ]+" × [^ ]+ at each end$/);
+  });
+});
+
+/** A refit plan applied as the store's `fitApron` writes it: each apron patch, then each leg's full mortise list. */
+function applyRefit(doc: SloydDocument, p: ApronRefitPlan): SloydDocument {
+  const patch = new Map(p.aprons.map((a) => [a.id, a.patch]));
+  const legs = new Map(p.legs.map((l) => [l.id, l]));
+  return mapWorld(doc, (w) => w.map((b) => {
+    const q = patch.get(b.id);
+    const l = legs.get(b.id);
+    let x = q ? { ...b, ...q } : b;
+    if (l) x = l.mortises ? withMortises({ ...x, holes: l.holes }, l.mortises) : { ...x, holes: l.holes };
+    return x;
+  }));
+}
+const fit = (doc: SloydDocument, name = 'Apron') => apronRefitPlan(doc, named(doc, name).id);
+const fitted = (doc: SloydDocument, name = 'Apron') => {
+  const p = fit(doc, name);
+  if (typeof p === 'string') throw new Error(p);
+  return applyRefit(doc, p);
+};
+
+describe('Fit the apron again: a loose apron (apron loose tenon spec §7)', () => {
+  it('a fitted apron writes nothing', () => {
+    const d = addLooseApron(table(), 'Front left', 'Front right');
+    const p = fit(d);
+    if (typeof p === 'string') throw new Error(p);
+    const a = named(d, 'Apron');
+    for (const q of p.aprons) {
+      expect(q.patch.length).toBe(a.length);
+      expect(q.patch.position).toEqual(a.position);
+    }
+    for (const l of p.legs) {
+      if (!l.mortises) continue;
+      const leg = worldParts(d).find((b) => b.id === l.id)!;
+      l.mortises.forEach((m, i) => expect(m).toBe(mortisesOf(leg)[i]));
+    }
+  });
+
+  it('legs moved apart: the apron mortises kept, the leg mortise moved in place, paired again', () => {
+    const d0 = addLooseApron(table(), 'Front left', 'Front right');
+    const d = moved(d0, 'Front right', 0.5);
+    expect(foundIn(d, 'Apron')!.seated).toBe(false);
+    const was = mortisesOf(named(d, 'Front right'))[0]!;
+    const own = mortisesOf(named(d, 'Apron'));
+    const keptLeft = mortisesOf(named(d, 'Front left'))[0]!;
+    const f = fitted(d);
+    expect(named(f, 'Apron').length).toBe(27.5);
+    mortisesOf(named(f, 'Apron')).forEach((m, i) => expect(m).toBe(own[i]));
+    const now = mortisesOf(named(f, 'Front right'))[0]!;
+    expect(now.id).toBe(was.id);
+    for (const k of ['face', 'from', 'along', 'alongFrom', 'acrossFrom', 'long', 'short', 'depth'] as const) expect(now[k]).toEqual(was[k]);
+    expect(mortisesOf(named(f, 'Front left'))[0]).toBe(keptLeft);
+    expect(foundIn(f, 'Apron')!.seated).toBe(true);
+  });
+
+  it('a Domino and a picked material survive Fit', () => {
+    const leg = named(table(), 'Front left');
+    const material = [...BUILT_IN_MATERIAL_IDS].find((m) => m !== leg.material)!;
+    const d = moved(addLooseApron(table(), 'Front left', 'Front right', { domino: '5x30', material }), 'Front right', 0.5);
+    const f = fitted(d);
+    const m = mortisesOf(named(f, 'Front right'))[0]!;
+    expect(m.domino).toBe('5x30');
+    expect(m.material).toBe(material);
+    expect(foundIn(f, 'Apron')!.seated).toBe(true);
+  });
+
+  it('a neighbour\'s pair is never taken: the side apron keeps its pair through the front apron\'s Fit', () => {
+    let d = addLooseApron(table(), 'Front left', 'Front right');
+    d = addLooseApron(d, 'Front left', 'Back left');
+    const sideLeg = mortisesOf(named(d, 'Front left'))[1]!;
+    d = moved(d, 'Front right', 0.5);
+    const f = fitted(d, 'Apron');
+    expect(mortisesOf(named(f, 'Front left'))[1]).toBe(sideLeg);
+    expect(foundIn(f, 'Apron')!.seated).toBe(true);
+    expect(foundIn(f, 'Apron (1)')!.seated).toBe(true);
+  });
+
+  it('a same-face neighbour still paired is never taken: a missing mortise is cut fresh beside it', () => {
+    // Two loose aprons into the same faces of Front left and Front right, one high (top 28) and one low (top 12).
+    let d = addLooseApron(table(), 'Front left', 'Front right');
+    d = addLooseApron(d, 'Front left', 'Front right', { top: 12 });
+    const fr = named(d, 'Front right');
+    const [high, low] = mortisesOf(fr);
+    d = mapWorld(d, (w) => w.map((b) => (b.id === fr.id ? withMortises(b, [low!]) : b)));
+    expect(foundIn(d, 'Apron')!.seated).toBe(false);
+    const f = fitted(d, 'Apron');
+    const ms = mortisesOf(named(f, 'Front right'));
+    expect(ms[0]).toBe(low);
+    expect(ms).toHaveLength(2);
+    expect(ms[1]!.station).toBe(high!.station);
+    expect(foundIn(f, 'Apron')!.seated).toBe(true);
+    expect(foundIn(f, 'Apron (1)')!.seated).toBe(true);
+  });
+
+  it('two equally near candidates refuse', () => {
+    const d0 = addLooseApron(table(), 'Front left', 'Front right');
+    const fr = named(d0, 'Front right');
+    const dup = { ...mortisesOf(fr)[0]!, id: 'dup' };
+    const d1 = mapWorld(d0, (w) => w.map((b) => (b.id === fr.id ? withMortises(b, [...mortisesOf(b), dup]) : b)));
+    expect(fit(moved(d1, 'Front right', 0.5))).toBe(apronAmbiguousMortise('Front right'));
+  });
+
+  it('a leg that can\'t take the moved mortise refuses and writes nothing', () => {
+    const d0 = addLooseApron(table(), 'Front left', 'Front right');
+    // Front right made 1" across the run (its inside face moved 1/2" out): the kept 1-1/16" mortise would break out of its far face.
+    const d = { ...d0, boards: d0.boards.map((b) => (b.name === 'Front right'
+      ? { ...b, width: 1, position: [b.position[0] + 0.5, b.position[1], b.position[2]] as Board['position'] } : b)) };
+    const r = fit(d);
+    expect(typeof r).toBe('string');
+    expect(r).toMatch(/^Front right/);
+  });
+
+  it('a hand-made loose apron fits', () => {
+    const d = moved(handLooseTableDocument(), 'Front right', 0.5);
+    const f = fitted(d, 'Rail');
+    expect(foundIn(f, 'Rail')!.seated).toBe(true);
+    expect(named(f, 'Rail').length).toBe(27.5);
+  });
+
+  it('a missing leg mortise is cut fresh at the apron mortise\'s depth, and pairs (a corner leg keeps the side apron\'s)', () => {
+    let d = addLooseApron(table(), 'Front left', 'Front right');
+    d = addLooseApron(d, 'Front left', 'Back left');
+    const fl = named(d, 'Front left');
+    const [front, side] = mortisesOf(fl);
+    d = mapWorld(d, (w) => w.map((b) => (b.id === fl.id ? withMortises(b, [side!]) : b)));
+    expect(foundIn(d, 'Apron')!.seated).toBe(false);
+    const f = fitted(d);
+    const ms = mortisesOf(named(f, 'Front left'));
+    expect(ms).toHaveLength(2);
+    expect(ms[0]).toBe(side);
+    expect(ms[1]!.depth).toBe(mortisesOf(named(f, 'Apron')).find((m) => m.from === 'min')!.depth);
+    for (const k of ['face', 'from', 'long', 'short', 'station', 'inset'] as const) expect(ms[1]![k]).toEqual(front![k]);
+    expect(foundIn(f, 'Apron')!.seated).toBe(true);
+    expect(foundIn(f, 'Apron (1)')!.seated).toBe(true);
   });
 });

@@ -165,6 +165,9 @@ export const apronLooseLinked = (leg: string) =>
   `${leg} is linked to another part, and a loose-tenoned apron would need the same mortise in each — unlink it first.`;
 /** Add apron, Loose tenon: one of the two joints the loose planner skips (its reason a clause, `looseSkipped`'s shape). New copy, copy review. */
 export const apronLooseSkipped = (a: string, b: string, reason: string) => `Can't loose-tenon ${a} – ${b}: ${reason}.`;
+/** Fit again, a loose apron (apron loose tenon spec §7.3): a moved leg mortise that would not pair with the apron's. New copy, copy review. */
+export const apronLooseUnpaired = (apron: string, leg: string) =>
+  `${apron}'s loose tenon wouldn't meet its mortise in ${leg} — move ${leg} back, or remove the loose tenons and join it again.`;
 export const apronMortiseLinkNote = (part: string) => `${part} got this mortise too, through its link.`;
 
 /** The `<words>` of a mortise fault. `meets` is told apart: another mortise, or a hole (`hole`). */

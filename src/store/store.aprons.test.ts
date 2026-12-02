@@ -407,3 +407,26 @@ describe('Add apron, Loose tenon (apron loose tenon spec §5.3)', () => {
     expect(mortisesOf(aprons()[0]!)).toHaveLength(2);
   });
 });
+
+describe('fitApron, a loose apron (apron loose tenon spec §7.4)', () => {
+  it('a fitted loose apron makes no undo entry', () => {
+    setup(linkedTableDocument(false));
+    s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE);
+    const before = s().doc;
+    const past = s().past.length;
+    expect(s().fitApron(aprons()[0]!.id)).toBeNull();
+    expect(s().doc).toBe(before);
+    expect(s().past.length).toBe(past);
+  });
+  it('a stale loose apron fits in one undo entry', () => {
+    setup(linkedTableDocument(false));
+    s().addApron(legs('Front left', 'Front right'), LOOSE_TABLE);
+    const d = s().doc;
+    useStore.setState({ doc: { ...d, boards: d.boards.map((b) => (b.name === 'Front right' ? { ...b, position: [b.position[0] + 0.5, b.position[1], b.position[2]] as Board['position'] } : b)) } });
+    const before = s().doc;
+    expect(s().fitApron(aprons()[0]!.id)).toBeNull();
+    expect(aprons()[0]!.length).toBe(27.5);
+    s().undo();
+    expect(s().doc).toBe(before);
+  });
+});
