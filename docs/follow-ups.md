@@ -12180,6 +12180,14 @@ guard (10 ms) catches only gross slowdowns. The review's C1 (silhouettes drawn h
 clauses (`loose tenons <t> × <w> × <L> at each end`, `2 loose tenons …`, `round-ended loose tenons …`, `Domino 5 × 30 at each end`,
 `2 Dominos 5 × 30 …`, `… at one end, … at the other`); `apronLooseNoJoint`, `apronLooseLinked`, `apronLooseSkipped`,
 `apronLooseUnpaired`. **Status:** open (copy review; ask first).
+**Status:** CLOSED 2026-12-02 (the user's "go ahead with the copy review"; Claude's calls): KEPT the Joint option `Loose tenon` (matches
+`Loose tenon the joints`), `loose tenons …`, `2 loose tenons …`, `Domino 5 × 30`, `2 Dominos 5 × 30` (the hardware line's plural) and
+`apronLooseSkipped` (`Can't loose-tenon A – B: <reason>.`, the planner's `Skipped A – B: …` shape); REWORDED the round readout to
+`round-edged loose tenons …` (the tenon is round-EDGED, its mortise round-ended: fu 928's terms); `apronLooseNoJoint` to `The apron's end
+wouldn't sit flat against <leg>, so it can't take a loose tenon there.` (the cause in shop terms); `apronLooseLinked` to `<leg> shares its
+mortises with another part (a link or a copy), so a loose-tenoned apron would cut the same mortise in each — unlink it or make it unique
+first.` (covers a definition's copies, final review M4); `apronLooseUnpaired` to `<apron>'s loose tenon would no longer meet its mortise in
+<leg> — move <leg> back, then fit the apron again.` (the old remedy named no action). Pinned verbatim in `apronLoose.test.ts`.
 
 **931. Loose aprons between LINKED legs (fu 674, Ruling T1-b).** Add refuses a leg whose storage another part shares
 (`apronLooseLinked`, "unlink it first"): THE planner's step 9 needs every sharer to get the same mortise, and one apron at a time cannot

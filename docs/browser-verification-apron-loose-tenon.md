@@ -9,6 +9,10 @@ linked legs` (four legs linked as one Shape, no apron).
 
 Run 2026-12-02 on branch `apron-loose-tenon` (`bdf5e1c2`): **6 PASS; row 7 owed to the user (by eye)**. No console errors.
 
+The copy review (fu 930) later reworded strings rows 3 and 6 quote: the round readout now says `round-edged loose tenons …`, and the
+linked-legs alert `Front left shares its mortises with another part (a link or a copy), so a loose-tenoned apron would cut the same
+mortise in each — unlink it or make it unique first.`
+
 | # | Check | Expected | Result |
 |---|---|---|---|
 | 1 | Front left + Front right, Joint `Loose tenon`, Add apron (shop-made) | The apron placed, one mortise in each end face and each leg, two loose joints, one undo entry, the readout | PASS: the Joint select offers `Loose tenon`; the grid shows Top 28", Width 3", Thickness 3/4", Tenon `Shop-made`, Tenon material `Same as the part`, Mortise ends `Square`. Add → `Apron`, 27", mortises 1/4 × 2 × 1-1/16 deep in both end faces and in each leg; `looseTenonJoints` 2; one undo entry; the readout `Between Front left and Front right, top at 28" · loose tenons 1/4" × 2" × 2" at each end` |
