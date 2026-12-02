@@ -11,7 +11,12 @@ its mortise added in the panel; three saved views for the camera), `Round cut te
 legs and a tenoned apron by the app's own apron planner, `addTenonApron`). Found for the copy review (fu 928): Mortise to fit's readout
 for a round tenon says `Cuts a 1/4" × 2-1/2", 1-1/16" deep mortise in Right stile` without naming the round ends.
 
-**Status: 11 PASS, 12 owed to the user.**
+**Status: 11 PASS, 12 owed to the user.** The copy review (fu 928) later reworded strings these rows quote: the tenon's `Tenon ends` is now `Tenon edges`, the
+ends-twin readout names the parts (`Rail's mortise in Right stile has square ends but its tenon is round-edged — …`), the two titles, and
+Mortise to fit's readout now says `round-ended mortise`. Re-checked 2026-12-02 after the reword: the label reads `Tenon edges` on
+both forms; the max-end tenon set Square reads `Rail's mortise in Right stile has round ends but its tenon is square-edged — set the
+mortise's Ends to match, or remove it, then Mortise to fit.` (set back to Round after); a round tenon added at the rail's free min end
+reads `Cuts a 1/4" × 2-1/2", 1-1/16" deep round-ended mortise in Left stile` (left unfitted on the test project): PASS.
 
 | # | Check | Expected | Result |
 |---|---|---|---|

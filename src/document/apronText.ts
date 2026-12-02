@@ -154,7 +154,7 @@ export function apronMortiseWords(f: MortiseFault, hole = false): string {
     case 'off-flat': return 'run off the leg\'s face or into another feature';
     case 'breaks-out': return 'break out of the leg';
     case 'meets': return hole ? 'meet a hole' : 'meet another mortise';
-    case 'round-shape': return 'be round-ended and tilted';
+    case 'round-shape': return 'be round-ended and stepped or tilted';
   }
 }
 
@@ -166,7 +166,7 @@ export function apronTenonWords(f: RectTenonFault): string {
     case 'length': return 'meet the other tenon';
     case 'wedges': return 'have wedge kerfs that do not fit';
     case 'haunch': return 'have a haunch that does not fit';
-    case 'round-haunch': return 'be round with a haunch';
+    case 'round-haunch': return 'be round-edged with a haunch';
     case 'clear': return 'run into another feature';
   }
 }

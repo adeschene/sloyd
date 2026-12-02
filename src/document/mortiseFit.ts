@@ -233,7 +233,7 @@ export function mortiseToFitPlan(doc: SloydDocument, boardId: string, tenonId: s
   // A mortise at the planned place that differs only in its step (the tenon's haunch added or removed after the fit).
   if (mortisesOf(receiver).some((x) => stepTwin(x, m))) return MORTISE_FIT_STEP_CHANGED(nameOf(part), nameOf(receiver));
   // A mortise at the planned place whose ends differ (the tenon rounded or squared after the fit; fu 926).
-  if (mortisesOf(receiver).some((x) => samePlace(x, m) && (x.ends === 'round') !== (m.ends === 'round'))) return MORTISE_FIT_ENDS_CHANGED;
+  if (mortisesOf(receiver).some((x) => samePlace(x, m) && (x.ends === 'round') !== (m.ends === 'round'))) return MORTISE_FIT_ENDS_CHANGED(nameOf(part), nameOf(receiver), t.ends === 'round');
   const row: Mortise = { ...m, id: TRIAL };
   const trial = withMortises(receiver, [...mortisesOf(receiver), row]);
   const faults = mortiseFaults(trial, row, doc.bandTypes);

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { createBoard, createDocument, CURRENT_VERSION, DocumentError, migrateDocument } from './document';
 import type { Board, Mortise, RectTenon, SloydDocument } from './types';
 import { mortiseFaults } from './mortises';
-import { MORTISE_FIELDS_TEXT, mortiseFaultText, rectTenonText, TENON_FIELDS } from './rectTenonText';
+import { ENDS_HAUNCHED, HAUNCH_ROUND, MORTISE_FIELDS_TEXT, MORTISE_FIT_ENDS_CHANGED, MORTISE_FIT_ROUND_TILTED, mortiseFaultText, mortiseFitText, rectTenonFaultText, rectTenonText, TENON_FIELDS } from './rectTenonText';
+import { apronMortiseWords, apronTenonWords } from './apronText';
+import { looseFaultReason } from './looseTenonText';
 import { IMPERIAL } from '../units/length';
 import { builtRectTenons, haunchHalfSpaces, rectTenonFaults, sameRectTenon, tenonHalfSpaces, tenonSectionRing } from './rectTenons';
 import { HOLE_SEGMENTS } from './holes';
@@ -149,7 +151,21 @@ describe('the words (fu 926, spec §8)', () => {
   it('a round tenon reads Round-edged tenon; a square one as before', () => {
     expect(rectTenonText(rail(R), R, IMPERIAL)).toBe('Round-edged tenon 1/4" × 2", 1" long — length includes it');
     expect(rectTenonText(rail(T), T, IMPERIAL)).toBe('Tenon 1/4" × 2", 1" long — length includes it');
-    expect(TENON_FIELDS.ends).toBe('Tenon ends');
+    expect(TENON_FIELDS.ends).toBe('Tenon edges');
+    expect(rectTenonFaultText('round-haunch')).toBe("A round-edged tenon can't have a haunch: its mortise can't be stepped. Square the tenon's edges, or remove the haunch.");
+    expect(ENDS_HAUNCHED).toBe("A haunched tenon can't have round edges: remove the haunch first.");
+    expect(HAUNCH_ROUND).toBe("A round-edged tenon can't have a haunch: square its edges first.");
+    expect(MORTISE_FIT_ROUND_TILTED).toBe("A round-edged tenon can't go into a raked leg: its mortise would be tilted, and a round-ended one can't be. Square the tenon's edges to fit it.");
+    expect(MORTISE_FIT_ENDS_CHANGED('Rail', 'Right stile', true)).toBe("Rail's mortise in Right stile has square ends but its tenon is round-edged — set the mortise's Ends to match, or remove it, then Mortise to fit.");
+    expect(MORTISE_FIT_ENDS_CHANGED('Rail', 'Right stile', false)).toBe("Rail's mortise in Right stile has round ends but its tenon is square-edged — set the mortise's Ends to match, or remove it, then Mortise to fit.");
+    expect(apronMortiseWords('round-shape')).toBe('be round-ended and stepped or tilted');
+    expect(apronTenonWords('round-haunch')).toBe('be round-edged with a haunch');
+    expect(looseFaultReason('Top', 'width', 'min', 'round-shape')).toMatch(/would be round-ended and stepped or tilted$/);
+  });
+  it("Mortise to fit's readout names a round-ended mortise", () => {
+    const m = { face: 'width' as const, from: 'min' as const, along: 'length' as const, alongFrom: 'min' as const, station: 4, acrossFrom: 'min' as const, inset: 0.375, long: 2.5, short: 0.25, depth: 1.0625 };
+    expect(mortiseFitText({ mortise: { ...m, ends: 'round' }, tilted: false, copies: 1, linked: false }, 'Right stile', IMPERIAL)).toBe('Cuts a 1/4" × 2-1/2", 1-1/16" deep round-ended mortise in Right stile');
+    expect(mortiseFitText({ mortise: m, tilted: false, copies: 1, linked: false }, 'Right stile', IMPERIAL)).toBe('Cuts a 1/4" × 2-1/2", 1-1/16" deep mortise in Right stile');
     expect(MORTISE_FIELDS_TEXT.ends).toBe('Mortise ends');
   });
 });

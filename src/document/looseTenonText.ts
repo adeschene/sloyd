@@ -115,7 +115,7 @@ export function looseFaultReason(name: string, face: 'length' | 'width' | 'thick
     case 'off-flat': return `${at} would run off the flat or into a cut or edging`;
     case 'breaks-out': return `${at} would break out of the part`;
     case 'meets': return `${at} would meet another mortise, slot, hole or tenon in ${name}`;
-    case 'round-shape': return `${at} would be round-ended and tilted`;
+    case 'round-shape': return `${at} would be round-ended and stepped or tilted`;
   }
 }
 

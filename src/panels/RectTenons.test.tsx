@@ -622,11 +622,11 @@ describe('copy review fu 756: the panel passes the world to the words', () => {
 describe('Tenon ends and Mortise ends (round-edged cut tenons fu 926, spec §8)', () => {
   const opts = (select: HTMLElement) => Array.from((select as HTMLSelectElement).options).map((o) => o.textContent);
   afterEach(() => cleanup());
-  it('Add tenon: a Tenon ends select, Square / Round; Round adds a round tenon; Haunch disabled under Round', async () => {
+  it('Add tenon: a Tenon edges select, Square / Round; Round adds a round tenon; Haunch disabled under Round', async () => {
     const user = userEvent.setup();
     open(rail());
     const form = group('Add tenon');
-    const ends = within(form).getByLabelText('Tenon ends') as HTMLSelectElement;
+    const ends = within(form).getByLabelText('Tenon edges') as HTMLSelectElement;
     expect(opts(ends)).toEqual(['Square', 'Round']);
     expect(ends.value).toBe('square');
     await user.selectOptions(ends, 'round');
@@ -638,14 +638,14 @@ describe('Tenon ends and Mortise ends (round-edged cut tenons fu 926, spec §8)'
     const user = userEvent.setup();
     open({ ...rail(), rectTenons: [{ ...tenon }] });
     const g = group('Tenon at the length min end');
-    await user.selectOptions(within(g).getByLabelText('Tenon ends'), 'round');
+    await user.selectOptions(within(g).getByLabelText('Tenon edges'), 'round');
     expect(rectTenonsOf(stored())[0]!.ends).toBe('round');
     expect(screen.getByText(/^Round-edged tenon /)).toBeTruthy();
-    await user.selectOptions(within(group('Tenon at the length min end')).getByLabelText('Tenon ends'), 'square');
+    await user.selectOptions(within(group('Tenon at the length min end')).getByLabelText('Tenon edges'), 'square');
     expect('ends' in rectTenonsOf(stored())[0]!).toBe(false);
     cleanup();
     open({ ...rail(), rectTenons: [{ ...tenon, haunchFrom: 'max', haunchInset: 0, haunchLength: 0.25 }] });
-    expect(within(group('Tenon at the length min end')).getByLabelText('Tenon ends')).toBeDisabled();
+    expect(within(group('Tenon at the length min end')).getByLabelText('Tenon edges')).toBeDisabled();
   });
   it('a length edit keeps ends (Review Focus 5)', () => {
     open({ ...rail(), rectTenons: [{ ...tenon, ends: 'round' }] });

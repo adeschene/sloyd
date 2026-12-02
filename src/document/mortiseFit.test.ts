@@ -678,7 +678,7 @@ describe('round-edged cut tenons: seating and fitting (fu 926)', () => {
     const t = tenonAt('r', 'max');
     expect(s().mortiseToFit('r', t.id)).toBeNull();
     const d = roundTenon(s().doc, 'r', t.id);
-    expect(mortiseToFitPlan(d, 'r', t.id)).toBe(MORTISE_FIT_ENDS_CHANGED);
+    expect(mortiseToFitPlan(d, 'r', t.id)).toBe(MORTISE_FIT_ENDS_CHANGED('Rail', 'Right stile', true));
     expect(d0).toBeDefined();
   });
   it('turned pairing: a tenon rounded across its thickness (Review Focus 4)', () => {
