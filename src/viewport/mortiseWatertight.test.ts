@@ -10,6 +10,7 @@ import { squareStoolLegs, stoolLegs } from '../document/stoolFixture';
 import { tenonFaults } from '../document/roundTenons';
 import { bodyMesh, boardUVSignature, drawsAsBox, faceTriangles, holesMesh, mortisesMesh, partMesh } from './grainTiling';
 import { geometryKey } from '../document/bodies';
+import { createHash } from 'node:crypto';
 
 /**
  * A mortised part's mesh is WATERTIGHT (apron tenons spec §5.2; curvesWatertight.test.ts's criterion, inv 50): every
@@ -281,5 +282,82 @@ describe('a FAULTED mortise draws watertight too (fu 878 G-d; inv 50 makes no ex
     }
     const open = [...count].filter(([edge, n]) => { const [x, y] = edge.split('|'); return (count.get(`${y}|${x}`) ?? 0) !== n; });
     expect(open).toHaveLength(0);
+  });
+});
+
+/*
+ * Round-ended mortises Task 3 (spec §6, fu 898): a round mortise's mouth is a stadium hole, its walls one quad per ring edge, its floor
+ * the stadium; a through one opens a stadium exit (exitShape carries the rings). Square meshes byte for byte (hashes captured on master).
+ */
+describe('a round-ended mortise\'s mesh (fu 898)', () => {
+  const RING = 2 * (24 + 1);
+  const round = (m: Mortise): Mortise => ({ ...m, ends: 'round' });
+  const thr = (m: Mortise): Mortise => { const { depth: _d, ...rest } = m; return { ...rest, through: true }; };
+  const hashOf = (b: Board) => {
+    const { bodies, holes, mortises } = partGeometry(b);
+    const h = createHash('sha256');
+    for (const body of bodies) h.update(Buffer.from(bodyMesh(b, body, holes, bodies).positions.buffer));
+    h.update(Buffer.from(mortisesMesh(b, mortises, bodies)!.positions.buffer));
+    return h.digest('hex');
+  };
+  it('byte for byte: square mortises mesh exactly as on master', () => {
+    expect(hashOf(post)).toBe('49701b3305228b98cf97225b2ae8a9cecfff508dd93ee83e754f6ac775cdf815');
+    expect(hashOf(busy)).toBe('974ee61dbfa56d90926cf629d182118943825e20f1ffd7fdf4d304d256a2fab8');
+  });
+  const beside: HoleRow = { id: 'q', face: 'width', from: 'min', diameter: 0.25, depth: 0.5, along: 'length', alongFrom: 'max', station: 4.25, count: 1, pitch: 0, acrossFrom: 'min', inset: 0.75 };
+  const roundCases: [string, Board, number][] = [
+    ['round blind mouth is watertight', { ...post, mortises: [round(square)] }, 1],
+    ['round mouth beside a hole is watertight', { ...post, mortises: [round(square)], holes: [beside] }, 1],
+    ['two round mortises on one face are watertight', { ...post, mortises: [round(square), round({ ...square, id: 'o', station: 7 })] }, 2],
+    ['round and square mortises and a pin row on one post are watertight', { ...busy, mortises: [round(square), second] }, 1],
+    ['a Domino mortise is round and watertight', { ...post, mortises: [{ ...square, domino: '8x40' }] }, 1],
+    ['a round mortise straddling a split arch\'s strips (the merged-plane path) is watertight', { ...archedAlone, mortises: [round(archMortise)] }, 1],
+    ['a round mortise and a seam-straddling bore on a split arch are watertight', { ...arched, mortises: [round(archMortise)] }, 1],
+  ];
+  it.each(roundCases)('%s', (_n, board, nRound) => {
+    for (const m of board.mortises!) expect(mortiseFaults(board, m), m.id).toEqual([]);
+    for (const h of partGeometry(board).holes) expect(holeInStock(board, h, stockChecks(board))).toBe(true);
+    const { triangles, unmatched, mortiseTriangles } = unmatchedEdges(board);
+    expect(triangles).toBeGreaterThan(0);
+    // A round blind mortise: one wall quad per ring edge (2 triangles each) and its floor fanned (RING − 2); a square one 10.
+    expect(mortiseTriangles).toBe(nRound * (2 * RING + RING - 2) + 10 * (board.mortises!.length - nRound));
+    expect(unmatched).toBe(0);
+  });
+  it.each([
+    ['a post (per-face path)', { ...post, mortises: [thr(round(square))] }],
+    ['a split arch (the merged-plane path, through exitShape)', { ...archedAlone, mortises: [thr(round(archMortise))] }],
+  ] as [string, Board][])('through round exit is a stadium on %s: watertight, the rectangle corners are wood, the centre open', (_n, board) => {
+    expect(mortiseFaults(board, board.mortises[0]!)).toEqual([]);
+    const { unmatched, mortiseTriangles } = unmatchedEdges(board);
+    expect(unmatched).toBe(0);
+    expect(mortiseTriangles).toBe(2 * RING);
+    const { bodies, holes, mortises } = partGeometry(board);
+    // Board-local → the meshes' (centred, world-axis) positions: the meshes' own mapping (axisFrame, toWorldOffset).
+    const frame = axisFrame(board);
+    const ext = boardExtents(board);
+    const W = (p: readonly number[]) => [0, 1, 2].map((j) => toWorldOffset(board, j, p[DIMENSION_ORDER.indexOf(frame[j]!.dim)]!, frame) - ext[j]! / 2);
+    const tris = bodies.flatMap((body) => { const p = bodyMesh(board, body, holes, bodies).positions; return Array.from({ length: p.length / 9 }, (_, t) => [0, 3, 6].map((o) => [p[9 * t + o]!, p[9 * t + o + 1]!, p[9 * t + o + 2]!])); });
+    const m = mortises[0]!;
+    for (const ring of [m.mouth, m.bottom]) {
+      const wr = ring.map(W);
+      const a = [0, 1, 2].find((k) => wr.every((p) => Math.abs(p[k]! - wr[0]![k]!) < 1e-9))!;
+      const [u, v] = [0, 1, 2].filter((k) => k !== a) as [number, number];
+      /** Whether a body triangle on the ring's plane contains the board-local point `q` (closed). */
+      const covered = (q: number[]) => {
+        const x = W(q);
+        return tris.some((t) => {
+          if (!t.every((p) => Math.abs(p[a]! - wr[0]![a]!) < 1e-6)) return false;
+          const s2 = (p1: number[], p2: number[]) => (p2[u]! - p1[u]!) * (x[v]! - p1[v]!) - (p2[v]! - p1[v]!) * (x[u]! - p1[u]!);
+          const d = [s2(t[0]!, t[1]!), s2(t[1]!, t[2]!), s2(t[2]!, t[0]!)];
+          return d.every((z) => z >= -1e-9) || d.every((z) => z <= 1e-9);
+        });
+      };
+      // A point just inside the rectangle's corner, outside the stadium: wood. The centre: open. Plain wood far along: wood.
+      const c = [0, 1, 2].map((k) => (ring[0]![k]! + ring[2]![k]!) / 2);
+      const nearCorner = [0, 1, 2].map((k) => ring[0]![k]! + 0.01 * (c[k]! - ring[0]![k]!));
+      expect(covered([3.3, c[1]!, c[2]!])).toBe(true);
+      expect(covered(nearCorner)).toBe(true);
+      expect(covered(c)).toBe(false);
+    }
   });
 });

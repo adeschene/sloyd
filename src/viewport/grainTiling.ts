@@ -19,7 +19,7 @@ import { oneSideCurve, sweptNormals, sweptRunouts, sweptStops } from '../documen
 import { spanOf } from '../document/curves';
 import { camLoop, mateHole } from '../document/holes';
 import { builtRectTenons, rectTenonValues } from '../document/rectTenons';
-import { mortiseDrawState, mortiseInStock, mortisePrism, mortiseTouches, mortiseValues, mouthRing, shapeRegion, stepPrism, stepRoles, type MortiseShape } from '../document/mortises';
+import { drawnBottom, drawnMouth, mortiseDrawState, mortiseInStock, mortisePrism, mortiseTouches, mortiseValues, shapeRegion, stepPrism, stepRoles, type MortiseShape } from '../document/mortises';
 import { partGeometry } from '../document/bodies';
 import { axisDimensions, faceGrainKinds, grainFamily } from './grainFaces';
 import type { Dimension, GrainFamily, GrainKind } from './grainFaces';
@@ -347,13 +347,22 @@ export function drawsAsBox(board: Board, body: Body, holes: readonly Hole[]): bo
     && (!board.mortises || !mortisesOf(board).some((m) => boxesMeet(shapeRegion(m), body.box!)));
 }
 
+/** A ring's centroid: the mean of its vertices (a quadrilateral's four, summed in order as before; a stadium's N). */
+function ringCentroid(q: readonly V3[]): V3 {
+  if (q.length === 4) return [0, 1, 2].map((k) => (q[0]![k]! + q[1]![k]! + q[2]![k]! + q[3]![k]!) / 4) as V3;
+  const c: V3 = [0, 0, 0];
+  for (const p of q) for (let k = 0; k < 3; k += 1) c[k] += p[k]!;
+  return [c[0] / q.length, c[1] / q.length, c[2] / q.length];
+}
+
 const NO_MORTISES: readonly MortiseShape[] = [];
 /** A through mortise seen from its exit: the same prism with mouth and bottom swapped, so the exit ring is read as a mouth.
  *  Memoised per shape (identity is compared). A step never reaches the exit (it is blind): the exit view carries none. */
 const EXIT_SHAPES = new WeakMap<MortiseShape, MortiseShape>();
 function exitShape(m: MortiseShape): MortiseShape {
   let e = EXIT_SHAPES.get(m);
-  if (!e) { e = { id: m.id, mouth: m.bottom, bottom: m.mouth, through: m.through }; EXIT_SHAPES.set(m, e); }
+  // A round-ended one's stadium rings swapped too (fu 898), or its exit would open as the rectangle.
+  if (!e) { e = { id: m.id, mouth: m.bottom, bottom: m.mouth, through: m.through, ...(m.round ? { round: { mouth: m.round.bottom, bottom: m.round.mouth } } : {}) }; EXIT_SHAPES.set(m, e); }
   return e;
 }
 /** The part's drawn mortises (`partGeometry`'s), or none without the key: a mortise-free part never reads the cache. */
@@ -769,10 +778,11 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
     const ts = pl.holes.map((h) => axialOffset(h, { n: members[0]!.f.n, verts: members[0]!.f.verts }));
     if (ts.some((t) => t === null)) continue;
     // A mouth's disc: its centroid and its farthest corner (holding the parallelogram).
-    // A stepped mortise's ring is its whole opening (`mouthRing`: main and step mouths as one quadrilateral).
+    // A stepped mortise's ring is its whole opening (`mouthRing`: main and step mouths as one quadrilateral); a round-ended one's
+    // its stadium (`drawnMouth`, fu 898).
     const discs = [...pl.holes.map((h, i) => ringDisc(h, ts[i]!)), ...pl.mouths.map((m): [V3, number] => {
-      const q = mouthRing(m);
-      const c: V3 = [0, 1, 2].map((k) => (q[0][k]! + q[1][k]! + q[2][k]! + q[3][k]!) / 4) as V3;
+      const q = drawnMouth(m);
+      const c = ringCentroid(q);
       return [c, Math.max(...q.map((p) => Math.hypot(p[u]! - c[u]!, p[v]! - c[v]!)))];
     })];
     const disjoint = discs.every(([hc, hr], i) => discs.slice(i + 1).every(([gc, gr]) =>
@@ -797,7 +807,7 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
       const hits = outer.filter((l) => inside(p, l));
       return hits.length === 1 ? hits[0]! : null;   // nested islands: left to the per-face path
     };
-    const rings: V3[][] = [...pl.holes.map((h, i) => holeRing(h, ts[i]!)), ...pl.mouths.map((m) => mouthRing(m) as V3[])];
+    const rings: V3[][] = [...pl.holes.map((h, i) => holeRing(h, ts[i]!)), ...pl.mouths.map((m) => drawnMouth(m) as V3[])];
     // A ring is clear of every loop when its centre is inside its outer loop, outside every inner one, and farther than
     // its radius (+ HOLE_EPS) from every loop edge: the ring's vertices lie on (a tilted bore's: within) that circle.
     const clear = (c: V3, r: number, loop: readonly V3[]) => loop.every((a, i) => {
@@ -811,16 +821,20 @@ function mergeHoledPlanes(board: Board, bodies: readonly Body[], holes: readonly
     // corners strictly inside one outer loop, outside every inner one, each more than HOLE_EPS from every loop edge, and no loop
     // vertex inside or on it. A straight loop edge cannot then cross it (it would leave a corner on the far side).
     const mouthHome = (m: MortiseShape) => {
-      const q = mouthRing(m) as readonly V3[];
+      const q = drawnMouth(m);
       const l = home(q[0]!);
       if (!l || q.some((p) => home(p) !== l || inner.some((i) => inside(p, i)))) return null;
       const far = (p: V3, loop: readonly V3[]) => clear(p, 0, loop);
       if (!q.every((p) => far(p, l) && inner.every((i) => far(p, i)))) return null;
+      // Inside or on the convex ring (a quadrilateral, or a round-ended mortise's stadium, fu 898): on the inner side of every edge,
+      // the inner side read from a vertex off that edge (the next-but-one; a stadium's straight run has collinear vertices, so the
+      // first vertex not on the edge's line).
       const inQuad = (p: V3) => q.every((a, i) => {
-        const b = q[(i + 1) % 4]!;
-        const o = q[(i + 2) % 4]!;
+        const b = q[(i + 1) % q.length]!;
         const side = (x: V3) => (b[u]! - a[u]!) * (x[v]! - a[v]!) - (b[v]! - a[v]!) * (x[u]! - a[u]!);
-        return side(p) * Math.sign(side(o)) >= -HOLE_EPS;
+        let o = 0;
+        for (let k = 2; k < q.length && o === 0; k += 1) { const s = side(q[(i + k) % q.length]!); if (Math.abs(s) > 1e-12) o = s; }
+        return side(p) * Math.sign(o) >= -HOLE_EPS;
       });
       return [l, ...inner].some((loop) => loop.some(inQuad)) ? null : l;
     };
@@ -1042,9 +1056,9 @@ function mortisedFace(f: BodyFace, reaching: readonly Hole[], mortises: readonly
   // A through mortise opens its EXIT plane too: the ring on this face is whichever of its mouth and exit lies on it; a step run
   // out through the end opens the end face with its trimmed outer corners.
   const mouths = mortises.map((m): V3[] | null => {
-    const q = mouthRing(m);
+    const q = drawnMouth(m) as V3[];
     if (q.every(onFace)) return q;
-    if (m.through && m.bottom.every(onFace)) return m.bottom;
+    if (m.through && drawnBottom(m).every(onFace)) return drawnBottom(m) as V3[];
     const e = m.haunch?.end;
     if (e) { const r = [e.mouth[0], e.mouth[1], e.bottom[1], e.bottom[0]]; if (r.every(onFace)) return r; }
     return null;
@@ -1052,8 +1066,8 @@ function mortisedFace(f: BodyFace, reaching: readonly Hole[], mortises: readonly
   const discs: [V3, number][] = [
     ...reaching.map((h, i) => ringDisc(h, ts[i] ?? 0)),
     ...mortises.map((m, i): [V3, number] => {
-      const q = mouths[i] ?? mouthRing(m);
-      const c: V3 = [0, 1, 2].map((k) => (q[0]![k]! + q[1]![k]! + q[2]![k]! + q[3]![k]!) / 4) as V3;
+      const q = mouths[i] ?? drawnMouth(m);
+      const c = ringCentroid(q);
       return [c, Math.max(...q.map((p) => Math.hypot(p[u] - c[u], p[v] - c[v])))];
     }),
   ];
@@ -1433,10 +1447,14 @@ export function mortisesMesh(board: Board, mortises: readonly MortiseShape[], bo
     const state = mortiseDrawState(board, m, bandTypes);
     const clean = state.clean || state.runsOut;
     if (!clean && !planes) planes = bodies.map((b) => bodyPlanes(b.faces));
+    // One wall per ring edge (four on a rectangle; a round-ended mortise's stadium its N, fu 898), each with its side plane's normal;
+    // the floor the bottom ring with the bottom cap's (the prism's last plane).
+    const [mouth, bottom] = m.haunch ? [m.mouth, m.bottom] : [drawnMouth(m), drawnBottom(m)];
+    const n = mouth.length;
     const polys: [V3[], V3][] = m.haunch ? steppedWalls(m, prism, clean)
-      : [0, 1, 2, 3].map((i) => [[m.mouth[i]!, m.mouth[(i + 1) % 4]!, m.bottom[(i + 1) % 4]!, m.bottom[i]!], prism[i]!.n]);
+      : mouth.map((_, i) => [[mouth[i]!, mouth[(i + 1) % n]!, bottom[(i + 1) % n]!, bottom[i]!], prism[i]!.n]);
     // A THROUGH mortise has no bottom: its exit is open (the prism opens the exit plane's face as it does the entry's).
-    if (!m.through) polys.push([[...m.bottom], prism[5]!.n]);
+    if (!m.through) polys.push([[...bottom], prism[prism.length - 1]!.n]);
     for (const [poly, n] of polys) {
       const fw = vecOf(n);
       if (clean) { emit(poly.map(offsetOf), fw); continue; }
