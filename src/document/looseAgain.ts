@@ -106,6 +106,9 @@ export function looseAgainPlan(doc: SloydDocument, ids: readonly string[], f: Lo
       ...(f.rows == null ? { rowsFor: (j: ButtJoint) => J.get(jointKey([j.a, j.b]))?.rows ?? null } : {}),
       // Ends are KEPT always (fu 898, C5): the panel's Ends never reaches a re-planned joint.
       endsFor: (j) => J.get(jointKey([j.a, j.b]))?.ends ?? null,
+      // Fu 938: Again strips old mortises by contact only, so a Shape's union mortise on a face with no joint would survive its
+      // re-plan: linked parts keep today's step 9 (they refuse when their lists differ).
+      noUnion: true,
     });
     if (typeof plan === 'string') return plan;
     if (plan.skipped.length === 0) {

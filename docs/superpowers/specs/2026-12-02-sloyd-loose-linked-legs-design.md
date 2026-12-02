@@ -103,3 +103,24 @@ Docs: inv 71 (full and condensed) gains the linked clause; fu 938 closes; module
 Where the union sits in `planOnce` (a pass beside step 8, so a fault is a per-joint skip and not a whole-action refusal); whether Add
 apron's union code is shared with it or kept separate (Add apron's behaviour must not change: its tests green untouched); per-joint
 how a mate's entry is carried into a user's step 7/8 (and back to its own joint when shortened or skipped).
+
+## Amended (build, Claude's call under "use your best judgement")
+
+- Every geometric field of a linked part is shared (inv 45; only id, name, position, rotation and `mirrored` are a user's own), so the
+  union is judged ONCE on a representative user, which holds for every user. The test "an unselected link-mate's own cut skips the
+  joint" was impossible (a cut is shared): replaced by "an unselected link-mate receives the union".
+- Writing the union to ONE user split the link (`linkSplit`): it is written to EVERY world user, raised into its own flags.
+- Measured limit (fu 940): after Add apron on turn-0 linked legs, a side rail's mortise meets BOTH stored width-face mortises, so fu 922's
+  one-mortise shortening does not apply and the joint is skipped, named.
+
+## Amended (final review, Claude's call under "use your best judgement")
+
+- I1 (FIXED): with Rows Auto, a linked table of thick rails joined 4 of 8 (unlinked: 8): the corner that tripped was shortened by a
+  THIRD, still-doubled joint on the union, and C10 retried the wrong one. Every Auto-doubled joint on a Shape target the later joint
+  touches is now retried single (pinned).
+- I2 (narrowed): with Rows TYPED 2, a linked table joins fewer than unlinked (2 vs 4 on the reviewer's rails): four faces of double rows
+  per leg in one union. The success claim holds for single rows and Auto; typed double rows are recorded (fu 942).
+- M5 (spec amended, not the code): a Shape user inside a definition placed twice is unioned too (every output sound, measured by the
+  reviewer); "storage shared by placement still refuses" holds for UNLINKED copies only.
+- M3/M4 (recorded, fu 942): an unselected mate's union mortises can complete a joint with an unselected rail's stored mortises (the plan
+  reports fewer joints than it makes), and unselected mates get empty mortises silently where master refused with a reason.
