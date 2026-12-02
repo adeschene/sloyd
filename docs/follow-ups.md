@@ -12200,6 +12200,8 @@ then "use your best judgement"; spec `2026-12-02-sloyd-apron-loose-linked-legs-d
 alone, a union into the Shape, exact matches reused, a faulting union searched shallower (1/2" a side on the 1-1/2" test legs);
 quarter-turned linked legs use every mortise. Fit refuses one apron needing one shared mortise in two places. Open: definition copies
 (still refuse; ask first).
+**Status:** final review: no Critical; I1 (a mirrored link-mate's mortise not reused) and I2 ("remove it first" at a locked mortise) fixed;
+minors fu 934; browser check 4 PASS, row 5 by eye owed (`docs/browser-verification-apron-loose-linked-legs.md`). Not merged.
 
 **932. The apron loose tenon round's record-only residue (fu 674).** (a) A stale loose end is found only within the leg's deepest
 mortise (`tenonLegAtEnd`'s reach, as for every apron kind): a leg moved more than about 1" leaves the apron a plain part. (b) Fit's
