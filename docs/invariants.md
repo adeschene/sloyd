@@ -4308,8 +4308,20 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       leg are one of each, so every corner pairs a centred Domino with an offset one, and every Shape face is consistent: any add order
       gives the same mortises (pinned: all 24 orders, turn-0 and quarter-turned linked legs). Off the usable run it stays CENTRED
       (final review I1: never worse than before the rule; step 7 refuses only what really meets). A face-offset joint is never also staggered; one that still meets on the shared leg reads `dominoLinkedMeet`
-      (the `linked` test precedes the "already shifted" one in `dominoSkip`). Loose tenon the joints over linked legs is unchanged (it
-      refuses at step 9 today, fu 938).
+      (the `linked` test precedes the "already shifted" one in `dominoSkip`). Every Shape user Loose tenon the joints plans takes the
+      face rule too (fu 938, below).
+      **LINKED parts: the UNION** (fu 938, spec `2026-12-02-sloyd-loose-linked-legs-design.md`): steps 7–9 group planned entries by
+      STORAGE TARGET. Every world user of one Shape is ONE target, judged on ONE representative (the Shape's first world user): every
+      geometric field of a linked part is shared (inv 45), so what holds there holds on every user. Each entry's mortise is carried into
+      the representative's frame through the stored form (`storedMortiseForm`, its own inverse); exact twins (one stored mortise planned
+      by two joints: flags, numbers to 1e-9, Domino, material, ends) count ONCE in steps 7, 8 and 9. The corner rule (square, head-on,
+      a Domino never shortened) and step 8 judge the target's whole union as one part's planned entries; a skip names the entry's OWN
+      part. Step 9 writes the deduped union to EVERY world user (planned or not, raised into its own flags), so `oneTargetPerGroup`
+      sees one list and the link post-condition holds; a definition-copy group is judged as before. A union mortise on a user with no
+      joint there pairs nothing (an empty mortise, as Add apron leaves on turn-0 legs). Loose tenon again passes `noUnion` (today's
+      step 9: it strips old mortises by contact only, so a union mortise would survive its re-plan; fu 941). Add apron is unchanged
+      (its trial `plainOf`s its legs). Pinned: turn-0, 180-turned, quarter-turned and mixed-mirrored linked tables, shop-made and
+      5x30, 8 joints in any selection order; Dominos equal four Add aprons'.
     - **The assertion:** every live joint's planned pairs are recognised loose pairs between its two parts, each matched by BOTH world
       mouth centres within `TOUCH` (never a count alone), each recognised pair used once; else the planner throws.
     - **A paired mortise** (Properties, `RectTenons.tsx`): its row reads `for a loose tenon into <partner>` and its fields are

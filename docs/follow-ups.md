@@ -12295,6 +12295,17 @@ blockers) fixed and pinned; M2 kept by Claude's call; M3's wording fixed in inv 
 faces (Add apron unions them into the Shape; the planner does not), and on quarter-turned legs the sets agree but each list is ordered
 by joint (`agreeMortises` compares by position). A union or an order-free compare in step 9 (`splines.ts`, shared by every planner) and
 the face rule passed there would make it work. **Status:** open (feature-sized; ask first).
+**Status:** BUILT 2026-12-02 on branch `loose-linked-legs` (the user picked approach 1, "Add apron's union, in the planner", then "use
+your best judgement"; spec `2026-12-02-sloyd-loose-linked-legs-design.md`, plan beside it; no schema): steps 7–9 judge a Shape's users
+as ONE target on one representative (inv 71). Claude's calls (measured): success is "joins what unlinked legs join", not "equals four
+Add aprons" (Add apron's shop-made depths depend on add order; Dominos do equal); the planner's own corner rule handles the union's
+meetings (two parallel rails on turn-0 legs meet head-on), no shallower search; no reuse of a stored mortise at a contact (fu 940);
+Again unchanged (fu 941). Flipped: linked stiles and a proud linked rail (`looseTenons.plan.test.ts`), the linked Domino table
+(`looseTenons.stagger.test.ts`), each with a `noUnion` pin of the old result. Mutation: twin dedupe, the face rule on Shape users, the
+carry into the representative, the corner frames (killed only by MIXED mirrored mates), Again's `noUnion` and writing every user all
+fail tests; the existing-mortise pass's frame (fu 922) survives: upright legs mirror along their length, so its horizontal distances
+are unchanged (equivalent on every fixture tried). The spec's "an unselected mate's own cut" test was impossible (cuts are shared):
+replaced by "an unselected mate receives the union".
 
 **939. The face rule's residue (fu 936).** Record-only: shelves Domino'd into OPPOSITE thickness faces of a linked post both move the same
 way and still meet head-on (skipped, `dominoLinkedMeet`); a linked leg taking one apron only on a thickness side carries an off-centre
@@ -12306,3 +12317,13 @@ clear; master refused too); (M4) a definition-shared later joint already stagger
 `dominoLinkedMeet` tail "they can't be offset there because <part> shares its mortises" is now only partly true on Add apron's linked
 legs (the face rule offsets them; what remains is no room or a real meet): worth a look in the next copy review.
 **Status:** open (record-only; the copy note ask first).
+
+**940. Mixing Add apron and Loose tenon the joints on one LINKED table (fu 938).** Loose tenon the joints never reuses a stored mortise:
+an unpaired one at a contact skips the joint (`faceBlocked`), and on turn-0 linked legs Add apron's union leaves BOTH width faces on every
+leg, so a later side rail's planned mortise meets two stored ones and fu 922's shortening (exactly one) does not apply: each side joint is
+skipped, named (pinned). Reuse (Add apron's `looseOldMortises` candidates) or a two-mortise shortening would make mixing work.
+**Status:** open (feature-sized; ask first).
+
+**941. Loose tenon again over LINKED parts (fu 938).** Again passes `noUnion`, so it refuses on a linked table as before: it strips old
+mortises by contact only (`stripPerGroup`), and a Shape's union mortise on a face with no joint would survive its re-plan. Stripping a
+Shape's whole union (or the orphans) would let Again take the union. **Status:** open (ask first).

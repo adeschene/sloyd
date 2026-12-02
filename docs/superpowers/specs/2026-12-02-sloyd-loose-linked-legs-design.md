@@ -103,3 +103,12 @@ Docs: inv 71 (full and condensed) gains the linked clause; fu 938 closes; module
 Where the union sits in `planOnce` (a pass beside step 8, so a fault is a per-joint skip and not a whole-action refusal); whether Add
 apron's union code is shared with it or kept separate (Add apron's behaviour must not change: its tests green untouched); per-joint
 how a mate's entry is carried into a user's step 7/8 (and back to its own joint when shortened or skipped).
+
+## Amended (build, Claude's call under "use your best judgement")
+
+- Every geometric field of a linked part is shared (inv 45; only id, name, position, rotation and `mirrored` are a user's own), so the
+  union is judged ONCE on a representative user, which holds for every user. The test "an unselected link-mate's own cut skips the
+  joint" was impossible (a cut is shared): replaced by "an unselected link-mate receives the union".
+- Writing the union to ONE user split the link (`linkSplit`): it is written to EVERY world user, raised into its own flags.
+- Measured limit (fu 940): after Add apron on turn-0 linked legs, a side rail's mortise meets BOTH stored width-face mortises, so fu 922's
+  one-mortise shortening does not apply and the joint is skipped, named.
