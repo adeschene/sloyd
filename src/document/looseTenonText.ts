@@ -173,9 +173,12 @@ const looseSkipped = (a: string, b: string, reason: string) => `Skipped ${a} –
 const rowsTail = (joints: number, doubled: number) => (doubled > 0 && doubled === joints ? ' in 2 rows' : doubled > 0 ? `, ${doubled} in 2 rows` : '');
 
 /** The action's note (spec §7.3): `Loose-tenoned N joints.` (`Nothing loose-tenoned.` when every joint was skipped), with
- *  `rowsTail` for the `doubled` joints (fu 902), then one `looseSkipped` sentence per skip, in plan order. */
-export function looseTenonedNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0): string {
-  const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}${rowsTail(joints, doubled)}.`;
+ *  `rowsTail` for the `doubled` joints (fu 902) and, for joints the plan completed through linked parts (`extra`, fu 942 M3; draft,
+ *  copy review owed), `, and N more through the linked legs: A – B, …`; then one `looseSkipped` sentence per skip, in plan order. */
+export function looseTenonedNote(joints: number, skipped: readonly { a: string; b: string; reason: string }[], doubled = 0,
+  extra: readonly (readonly [string, string])[] = []): string {
+  const more = extra.length > 0 ? `, and ${extra.length} more through the linked legs: ${extra.map(([a, b]) => `${a} – ${b}`).join(', ')}` : '';
+  const head = joints === 0 ? 'Nothing loose-tenoned.' : `Loose-tenoned ${joints} ${joints === 1 ? 'joint' : 'joints'}${rowsTail(joints, doubled)}${more}.`;
   return [head, ...skipped.map((s) => looseSkipped(s.a, s.b, s.reason))].join(' ');
 }
 

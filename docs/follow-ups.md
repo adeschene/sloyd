@@ -12341,3 +12341,10 @@ meet the Rail 0 – Front left joint's mortise" at Back right), true only throug
 Domino into a Shape user's thickness face where a plan before fu 938 centred it (intended). Fixed before the merge: I1 (Rows Auto lost
 half the joints: every Auto-doubled joint on the Shape target now retried single), M6's clause-(b) naming (from the entry's own part),
 M7's stale `offsetFaces` comment. **Status:** open (record-only; I2 and M3 ask first).
+**Status:** M3 BUILT 2026-12-02 on branch `loose-linked-extra` (the user picked option A, "count them and say so", then "use your best
+judgement"; design `2026-12-02-sloyd-loose-linked-extra-joints-design.md`): `LoosePlan.extra` and the note's `, and N more through the
+linked legs: …` (draft; copy review fu 943). I2 still open (ask first); the rest record-only.
+
+**943. Copy review: the extra-joints tail (fu 942 M3).** Draft: `Loose-tenoned 2 joints, and 2 more through the linked legs: Back left –
+Back rail, Back right – Back rail.` ("linked legs" even when the linked parts are not legs; the pair order is the recogniser's, part
+before rail). **Status:** open (copy review; ask first).

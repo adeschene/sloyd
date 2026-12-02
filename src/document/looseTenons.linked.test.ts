@@ -10,6 +10,7 @@ import { TOUCH } from './checkTolerances';
 import { looseTenonJoints } from './looseTenons';
 import { applyLooseTenons, looseTenonPlan, type LooseFields } from './looseTenonPlan';
 import { looseAgainPlan } from './looseAgain';
+import { looseTenonedNote } from './looseTenonText';
 import { apronPlan } from './aprons';
 import { linkByRole } from './roleLinks';
 import { linkedTableDocument, pairNamed } from './apronTenonsFixture';
@@ -159,6 +160,52 @@ describe('Loose tenon the joints over linked legs (fu 938)', () => {
       expect(lp.joints).toBe(8);
       expect(faultFree(applyLooseTenons(doc, lp))).toBe(true);
     }
+  });
+
+  describe('fu 942 M3: joints the union completes on unselected parts are REPORTED (`extra`)', () => {
+    /** The front rail (plain) and the back rail carrying its two Add-apron end mortises, UNPAIRED (the back legs have none). */
+    const halfDone = (make: () => SloydDocument) => {
+      const base = linkedTableDocument(false);
+      const [fr, bk] = [PAIRS[0]!, PAIRS[1]!].map(([a, b]) => { const p = apronPlan(base, pairNamed(base, a, b), LOOSE_TABLE); if (typeof p === 'string') throw new Error(p); return p.apron; });
+      const front: Board = { ...fr!, name: 'Front rail' };
+      delete (front as Partial<Board>).mortises;
+      return insertItems(make(), null, { boards: [front, { ...bk!, name: 'Back rail' }] });
+    };
+    const frontIds = (d: SloydDocument) => worldParts(d).filter((b) => ['Front rail', 'Front left', 'Front right'].includes(b.name)).map((b) => b.id);
+    for (const [name, make] of ARRANGEMENTS) {
+      it(`${name}: 2 planned, 2 more through the linked legs, named; the note says so`, () => {
+        const doc = halfDone(make);
+        const { lp, after } = applied(doc, null, frontIds(doc));
+        expect(lp.joints).toBe(2);
+        expect(lp.extra).toEqual([['Back left', 'Back rail'], ['Back right', 'Back rail']]);
+        expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
+        expect(looseTenonedNote(lp.joints, lp.skipped, lp.doubled, lp.extra))
+          .toBe('Loose-tenoned 2 joints, and 2 more through the linked legs: Back left – Back rail, Back right – Back rail.');
+      });
+    }
+    it('no extras: no `extra` key (every other plan as before)', () => {
+      const lp = plan(withRails(quarterTurnedLinkedTableDocument()), null);
+      if (typeof lp === 'string') throw new Error(lp);
+      expect('extra' in lp).toBe(false);
+      const un = plan(withRails(linkedTableDocument(false)), null);
+      if (typeof un === 'string') throw new Error(un);
+      expect('extra' in un).toBe(false);
+    });
+    it('a pair already joined before the action is never extra', () => {
+      // The front rail already loose-tenoned; then everything selected with a plain back rail: the front pair is recognised before
+      // and after (skipped, already joined), never reported as completed by this plan.
+      const d1 = applied(withRails(linkedTableDocument(false), [PAIRS[0]!]), null).after;
+      const doc = withRails(d1, [PAIRS[1]!]);
+      const { lp, after } = applied(doc, null);
+      expect(lp.joints).toBe(2);
+      expect(lp.skipped).toHaveLength(2);
+      expect('extra' in lp).toBe(false);
+      expect(looseTenonJoints(flatDocument(after))).toHaveLength(4);
+    });
+    it('the note: one extra, and none', () => {
+      expect(looseTenonedNote(1, [], 0, [['A', 'B']])).toBe('Loose-tenoned 1 joint, and 1 more through the linked legs: A – B.');
+      expect(looseTenonedNote(4, [], 0, [])).toBe('Loose-tenoned 4 joints.');
+    });
   });
 
   it('an unselected link-mate receives the union (one Shape, one list)', () => {

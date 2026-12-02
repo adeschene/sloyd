@@ -65,6 +65,9 @@ export interface LoosePlan {
   newTypes: HardwareType[];
   /** The live joints planned with TWO rows (fu 902, spec §5.7); 0 when none. */
   doubled: number;
+  /** Fu 942 M3: the joints the written plan COMPLETES that were neither planned nor recognised before (a Shape's union mortise landing
+   *  on an unselected part's unpaired mortise, fu 938), as their two parts' names in the recogniser's order. Absent when none. */
+  extra?: [string, string][];
 }
 
 /** A new Domino type's pack (C6: the biscuit precedent, `biscuits.ts`' `PACK`). */
@@ -795,7 +798,12 @@ function planOnce(doc: SloydDocument, ids: readonly string[], f: LooseFields, op
     newTypes.push({ id: nextId(), name: uniqueName(dominoTypeName(z), [...doc.hardwareTypes, ...newTypes]), packSize: DOMINO_PACK, pricePerPack: null, domino: z });
   }
   const doubled = new Set(entries.filter((e) => e.row === 1 && live.has(e.joint)).map((e) => e.joint)).size;
-  return { parts, joints: live.size, skipped, skippedIds, newTypes, doubled };
+  // Fu 942 M3: every pair recognised on the written document that is neither a live planned joint nor one recognised before.
+  const plannedKeys = new Set(taken.filter((_, k) => live.has(k)).map((j) => pairKey(j.a, j.b)));
+  const extra = recognised.map((lj) => [afterFlat.boards[lj.a]!, afterFlat.boards[lj.b]!] as const)
+    .filter(([x, y]) => !plannedKeys.has(pairKey(x.id, y.id)) && !already.has(pairKey(x.id, y.id)))
+    .map(([x, y]) => [x.name, y.name] as [string, string]);
+  return { parts, joints: live.size, skipped, skippedIds, newTypes, doubled, ...(extra.length > 0 ? { extra } : {}) };
 }
 
 /** Write a loose tenon plan (spec §7.3): the parts through `writePlanned` (`writeBackParts`, keepWorld, inv 46) and `newTypes`

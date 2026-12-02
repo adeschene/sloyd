@@ -7,8 +7,8 @@ land exactly on an UNSELECTED part's unpaired mortise and complete a joint nobod
 the front rail and front legs selected, the back rail carrying two unpaired end mortises → "Loose-tenoned 2 joints." while
 `looseTenonJoints` finds 4. The joints are sound; the note is wrong.
 
-**Goal.** The note says what happened: `Loose-tenoned 2 joints, and 2 more through the linked legs: Back rail – Back left, Back rail –
-Back right.` Non-goals: skipping or refusing them (options B, C, declined); any change to what is written. Anti-goal: a joint counted
+**Goal.** The note says what happened: `Loose-tenoned 2 joints, and 2 more through the linked legs: Back left – Back rail, Back right
+– Back rail.` (the recogniser's order, as built). Non-goals: skipping or refusing them (options B, C, declined); any change to what is written. Anti-goal: a joint counted
 twice, or one that existed before the action counted as new.
 
 **Approaches.** A (chosen): count and report. B: skip the planned joint whose union mortise completes another (blocks a sound joint).

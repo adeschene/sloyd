@@ -3575,7 +3575,7 @@ export const useStore = create<StoreState>((set, get) => {
       if (!ids.every((id) => world0.some((b) => b.id === id))) return null; // a stale id: as the hole actions
       const plan = looseTenonPlan(doc0, ids, f);
       if (typeof plan === 'string') return plan;
-      const note = looseTenonedNote(plan.joints, plan.skipped, plan.doubled);
+      const note = looseTenonedNote(plan.joints, plan.skipped, plan.doubled, plan.extra);
       // Every joint skipped: nothing to write, so no undo entry (the note names them all).
       if (plan.joints === 0) return { joints: 0, skipped: plan.skipped.length, note };
       edit((doc) => applyLooseTenons(doc, plan));
