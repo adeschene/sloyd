@@ -3,7 +3,7 @@ import type { V3 } from './angleCuts';
 import type { Units } from '../units/length';
 import { DIMENSION_ORDER } from './geometry';
 import { acrossOf, bitVector, withinTiltBound } from './holeTilt';
-import { boardHoles, holeEnvelope, HOLE_EPS, mm, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
+import { boardHoles, holeEnvelope, HOLE_EPS, HOLE_SEGMENTS, mm, PRISM_EPS, prismTouches, type Hole, type Plane } from './holes';
 import { at, boreHull, clipSegment, cross, dot, hullOf, hullsMeet, len, prismPlanes, SIGNS, unit, type Hull, type Quad } from './hulls';
 import { stockChecks } from './holeFaults';
 import { bandRegions, featureMeetsBox, shapedFeatures } from './featureRegions';
@@ -597,6 +597,59 @@ export interface MortiseShape {
    * bottom, −short then +short), the corners the drawing ends the step at.
    */
   haunch?: { mouth: [V3, V3, V3, V3]; bottom: [V3, V3, V3, V3]; end?: { mouth: [V3, V3]; bottom: [V3, V3] } };
+  /**
+   * A ROUND-ENDED mortise's DRAWN rings (round-ended mortises spec §4, fu 898; absent — no key — on a square one): `stadiumRings`
+   * of `mouth` and `bottom` at `HOLE_SEGMENTS / 2` chords per half circle. Everything drawn or cut away reads them (`drawnMouth`,
+   * `drawnBottom`, `mortisePrism`); every judged reader keeps `mouth` and `bottom`, the rectangle (inv 67).
+   */
+  round?: { mouth: V3[]; bottom: V3[] };
+}
+
+/**
+ * The stadium inside a rectangular mortise's mouth and bottom (round-ended mortises spec §4, fu 898): the ONE builder. The ends of
+ * the LONGER section side are half circles of radius `min(L, S) / 2` (`L` = edge 0→1, `S` = edge 0→3), each `perEnd` chords with every
+ * vertex ON the arc (inscribed: the drawn air is never larger than the real air). The ring winds as the rectangle does (0 → 1 → 2 → 3)
+ * and vertex i of `bottom` is the same section point on the bottom rectangle, so `prismPlanes(mouth, bottom)` is the stadium prism.
+ * A square section (L == S within 1e-12) is a circle of `2 · perEnd` vertices (the arcs' shared ends emitted once); otherwise each
+ * ring has `2 · (perEnd + 1)` vertices. Reads only the corners, so the rectangle must be a rectangle (a tilted mortise is never
+ * round-ended, C10).
+ */
+export function stadiumRings(mouth: readonly V3[], bottom: readonly V3[], perEnd: number): { mouth: V3[]; bottom: V3[] } {
+  const L = len(sub3(mouth[1]!, mouth[0]!));
+  const S = len(sub3(mouth[3]!, mouth[0]!));
+  // Section points as fractions (a along 0→1, b along 0→3) of a rectangle, so the bottom ring reuses them on its own corners.
+  const pts: [number, number][] = [];
+  const arc = (ca: number, cb: number, r: number, from: number, skipEnds: boolean) => {
+    for (let k = skipEnds ? 1 : 0; k <= (skipEnds ? perEnd - 1 : perEnd); k += 1) {
+      const t = from + (k * Math.PI) / perEnd;
+      pts.push([ca + r * Math.cos(t), cb + r * Math.sin(t)]);
+    }
+  };
+  const circle = Math.abs(L - S) <= 1e-12;
+  if (L >= S) {
+    const r = S / 2;
+    arc(L - r, r, r, -Math.PI / 2, false);
+    arc(r, r, r, Math.PI / 2, circle);
+  } else {
+    const r = L / 2;
+    arc(r, S - r, r, 0, false);
+    arc(r, r, r, Math.PI, false);
+  }
+  const on = (q: readonly V3[]) => {
+    const eA = sub3(q[1]!, q[0]!), eB = sub3(q[3]!, q[0]!);
+    return pts.map(([a, b]) => [0, 1, 2].map((i) => q[0]![i]! + (a / L) * eA[i]! + (b / S) * eB[i]!) as V3);
+  };
+  return { mouth: on(mouth), bottom: on(bottom) };
+}
+const sub3 = (p: V3, q: V3): V3 => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+
+/** The DRAWN mouth ring: a round-ended mortise's stadium, else `mouthRing` (a stepped one's whole opening; a plain one's mouth). */
+export function drawnMouth(s: MortiseShape): readonly V3[] {
+  return s.round?.mouth ?? mouthRing(s);
+}
+/** The DRAWN bottom ring (a through mortise's exit): a round-ended mortise's stadium, else the rectangle's `bottom`. */
+export function drawnBottom(s: MortiseShape): readonly V3[] {
+  return s.round?.bottom ?? s.bottom;
 }
 
 /** Every drawn mortise's shape, in stored order (`builtMortises`: a faulted one is still drawn). One whose prism has no
@@ -610,6 +663,7 @@ export function mortiseShapes(b: Board): MortiseShape[] {
     const { mouth, bottom } = fr;
     if (![...mouth, ...bottom].every((p) => p.every(Number.isFinite))) continue;
     const shape: MortiseShape = { id: m.id, mouth, bottom, through: isThrough(m) };
+    if (roundEnded(m) && !hasStep(m)) shape.round = stadiumRings(mouth, bottom, HOLE_SEGMENTS / 2);
     if (stepUsable(b, m)) {
       const piece = stepPiece(fr, m);
       if ([...piece.mouth, ...piece.bottom].every((p) => p.every(Number.isFinite))) {
@@ -669,15 +723,17 @@ export function mouthRing(s: MortiseShape): [V3, V3, V3, V3] {
 const prisms = new WeakMap<MortiseShape, Plane[]>();
 
 /**
- * The mortise's prism as half-spaces whose kept sides are its inside, in `holePrism`'s form (holes.ts): the four side planes
- * (side i through mouth corners i and i+1 and parallel to the axis, exact), then the mouth's cap, then the bottom's — each
+ * The mortise's DRAWN prism as half-spaces whose kept sides are its inside, in `holePrism`'s form (holes.ts): one side plane per
+ * ring edge (side i through ring vertices i and i+1 and parallel to the axis, exact; four on a rectangle, a ROUND-ENDED mortise's
+ * stadium its N, fu 898), then the mouth's cap, then the bottom's — each
  * cap pushed OUT by PRISM_EPS, so a face lying on the mouth's plane is inside it and `minusPrism` opens it. Memoised per shape.
  * A stepped mortise's MAIN piece; its step is `stepPrism`.
  */
 export function mortisePrism(s: MortiseShape): Plane[] {
   const hit = prisms.get(s);
   if (hit) return hit;
-  const out = prismPlanes(s.mouth, s.bottom);
+  // The MAIN piece's prism (a stepped mortise's step is `stepPrism`), so never `drawnMouth`, which is a stepped one's whole opening.
+  const out = s.round ? prismPlanes(s.round.mouth, s.round.bottom) : prismPlanes(s.mouth, s.bottom);
   prisms.set(s, out);
   return out;
 }
@@ -759,7 +815,9 @@ function reachPrism(s: MortiseShape): Plane[] {
 export function inMortiseAir(s: MortiseShape, p: readonly number[]): boolean {
   const air = (q: Plane[]) => {
     const at = (i: number) => q[i]!.n[0] * p[0]! + q[i]!.n[1] * p[1]! + q[i]!.n[2] * p[2]! + q[i]!.d;
-    return at(0) > EPS && at(1) > EPS && at(2) > EPS && at(3) > EPS && at(4) >= -EPS && at(5) >= -EPS;
+    // Every plane but the last two is a side (4 on a rectangle, a stadium's N); the last two are the caps.
+    for (let i = 0; i < q.length - 2; i += 1) if (!(at(i) > EPS)) return false;
+    return at(q.length - 2) >= -EPS && at(q.length - 1) >= -EPS;
   };
   return air(mortisePrism(s)) || (s.haunch !== undefined && air(upperPrism(s)));
 }
@@ -813,7 +871,11 @@ export function mortiseLines(b: Board, s: MortiseShape, clean: boolean): { mouth
   const loop = (q: readonly V3[]) => q.map((p, i) => [p, q[(i + 1) % q.length]!] as [V3, V3]);
   const r = stepRoles(s, true);
   // A through mortise has an EXIT outline instead of a bottom (the bottom list is then empty).
-  const raw = !r ? {
+  // A ROUND-ENDED mortise (fu 898, inv 16): its stadium rims only, as a hole's (the walls meet tangentially: no crease to draw).
+  const raw = s.round ? {
+    mouth: loop(s.round.mouth), walls: [] as [V3, V3][],
+    bottom: s.through ? [] : loop(s.round.bottom), exit: s.through ? loop(s.round.bottom) : [], step: [] as [V3, V3][],
+  } : !r ? {
     mouth: loop(s.mouth), walls: s.mouth.map((p, i) => [p, s.bottom[i]!] as [V3, V3]),
     bottom: s.through ? [] : loop(s.bottom), exit: s.through ? loop(s.bottom) : [], step: [] as [V3, V3][],
   } : (() => {
