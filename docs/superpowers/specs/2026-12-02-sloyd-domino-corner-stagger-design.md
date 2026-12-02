@@ -73,9 +73,11 @@ skip; it now also re-runs from unshifted stations). Step 8 (`mortiseFaults` on b
 step 10 assertion confirm as today; a stagger never bypasses them.
 
 **When the stagger fails.** The later joint is skipped in Domino words that say why (draft, copy review owed):
-`its Dominos would meet the <earlier> joint's Dominos inside <Leg>, and there isn't room along the joint to set them past`. (b)'s failure names the existing mortise's joint when it is a recognised
-pair, else `a mortise in <Leg>`. `dominoWouldMeet`'s `(try a shorter size)` is dropped from the stagger-failed case (a shorter
-size moves nothing along the run); it stays where today's other Domino skips use it.
+`its Dominos would meet the <earlier> joint's mortises inside <Leg>, and there isn't room along the joint to set them past (try a shorter size)`.
+*Amended (planning, Claude's call):* the shorter-size hint is KEPT — a shorter Domino can still clear by depth (the 8x40/8x50 fixture);
+"mortises", since the earlier joint may be shop-made. (b)'s failure names the existing mortise's joint when it is a recognised
+pair, else `a mortise already in <Leg>`. ~~`dominoWouldMeet`'s `(try a shorter size)` is dropped from the stagger-failed case~~
+(superseded by the amendment above).
 
 ## Readers this touches
 

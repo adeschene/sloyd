@@ -12220,6 +12220,10 @@ also refuse when the two legs share one storage key), and `apronLooseLinked` say
 930); (M5) Fit re-runs `looseTenonJoints` once per pool candidate (`apronOf` → `looseApronOf`), measured 343 ms for 40 loose aprons in
 80 parts: pass the pairs computed once in `apronRefitPlan` into `apronOf`. **Status:** open (record-only).
 **Status:** (M4) closed 2026-12-02 by fu 931 (two legs linked only to each other plan through the union).
+**Status:** (M3) BUILT 2026-12-02 on branch `domino-corner-stagger` (the user picked it and approach 1, "stagger, later only", then
+linked legs out of scope, then "use your best judgement"; spec `2026-12-02-sloyd-domino-corner-stagger-design.md`, plan beside it; no
+schema): a later Domino joint that would meet is moved along its run by the least grid step that clears (up on a tie), so a
+four-apron Domino table builds one apron at a time or all at once (8 of 8, the same mortises either way). Linked legs: fu 936.
 
 **933. The loose aprons on linked legs copy review (fu 931).** Drafts: `apronLooseLinked` reworded for copies only (`<Leg> is a copy that
 shares its mortises with the other copies, so a loose-tenoned apron would cut the same mortise in each — make it unique first.`),
@@ -12250,3 +12254,15 @@ holds (one row serving both ends, two legs linked and turned to face each other)
 `apronClosureDisagrees` naming the apron. Pinned in `apronLoose.test.ts` (fu 934): a leg raised 1" (rows clear of each other, so the
 Add plan's bore check passes) refuses; without the fix Fit returned a plan that moved one end only. M1–M5 and the diagonal case stay
 open (record-only). The dowel fix MERGED `4f4f9bf9` and DEPLOYED 2026-12-02 as `index-DVRyp-CD.js` (rollback to `41282373` free).
+
+**935. The Domino corner stagger copy review (fu 932 M3).** Drafts: `dominoNoRoomToStagger` (`its Dominos would meet the <A – B>
+joint's mortises inside <part>, and there isn't room along the joint to set them past (try a shorter size)`), `dominoNoRoomPastStored`
+(`… a mortise already in <part>, …`), `dominoLinkedMeet` (`… inside <part> (unlink <part> to stagger them, or try a shorter size)`) and
+`dominoLinkedMeetStored`. Says "mortises", not "Dominos", for what is met (the earlier joint may be shop-made). Claude's call during
+planning: the shorter-size hint KEPT (a shorter Domino can clear by depth; the spec had dropped it). **Status:** open (copy review; ask first).
+
+**936. Staggered Domino corners on LINKED legs (fu 932 M3, the user's ruling 2026-12-02).** A Shape's (or a definition's copies')
+mortises are one set per leg face, so every corner of a four-corner loop must stagger the SAME local face; "later only" cannot give that
+(adding front, right, back, left: one corner staggers Q, three stagger P, the Shape then carries an unshifted P and Q that cross).
+Today such a corner is skipped in `dominoLinkedMeet` words. A per-face rule (stagger one named leg face at every corner, moving an
+earlier apron's Dominos at one corner) is the likely shape. **Status:** open (feature-sized; ask first).
