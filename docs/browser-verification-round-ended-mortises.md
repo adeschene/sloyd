@@ -10,7 +10,10 @@ in the panel with `Ends: Round`; four saved views added for the camera), `Round 
 (an existing schema-45 project, opened for check 8: it now carries one saved view and was re-saved at schema 48).
 Camera placement used saved views written through the store and opened from the Views list (scroll zoom is too slow to reach a mouth).
 
-**Status: 11 PASS, 12 owed to the user.**
+**Status: 11 PASS, 12 owed to the user.** The copy review (fu 924) later reworded two strings these rows quote: the panel's `Ends` is now
+`Mortise ends`, and Buying's `; round both edges over full` is now `; round over both edges to a half-round`. Re-checked 2026-12-02
+after the reword: the panel's label reads `Mortise ends` on one line; Buying reads `Loose tenons, row 4: resaw or plane 3/4" stock to 1/4", grain
+along the tenon; round over both edges to a half-round`: PASS.
 
 | # | Check | Expected | Result |
 |---|---|---|---|

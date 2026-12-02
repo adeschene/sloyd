@@ -209,18 +209,18 @@ describe('round loose tenons on the cut list and in Buying (fu 898)', () => {
   it('metric round row: whole mm, edges rounded', () => {
     expect(buildCutList(round(doorFrame(METRIC))).looseTenons!.rows[0]!.line).toBe('4 × 50 mm × 50 mm × 6 mm, Pine, loose tenons, edges rounded');
   });
-  it('Buying: a round row\'s planing note says to round both edges over full; the square note is unchanged', () => {
+  it('Buying: a round row\'s planing note says to round over both edges to a half-round; the square note is unchanged', () => {
     const flat = round(doorFrame());
     const list = buildCutList(flat);
     const p = buildPurchase(flat, list, defaultShop());
     const n = list.looseTenons!.rows[0]!.number;
-    expect(p.entries[0]!.notes.filter((s) => s.includes('Loose tenons'))).toEqual([`Loose tenons, row ${n}: resaw or plane 3/4" stock to 1/4", grain along the tenon; round both edges over full`]);
+    expect(p.entries[0]!.notes.filter((s) => s.includes('Loose tenons'))).toEqual([`Loose tenons, row ${n}: resaw or plane 3/4" stock to 1/4", grain along the tenon; round over both edges to a half-round`]);
   });  it('Buying: a round tenon from stock its thickness already says only to round the edges', () => {
     const flat = round(doorFrame());
     const list = buildCutList(flat);
     const stock = [{ id: 'q', thickness: 0.25, width: 3.5, length: 48, price: null }, { id: 's', thickness: 0.75, width: 3.5, length: 96, price: null }];
     const p = buildPurchase(flat, list, shopWith({ pine: { mode: 'piece', stock } }));
     const n = list.looseTenons!.rows[0]!.number;
-    expect(p.entries[0]!.notes.filter((s) => s.includes('Loose tenons'))).toEqual([`Loose tenons, row ${n}: round both edges over full`]);
+    expect(p.entries[0]!.notes.filter((s) => s.includes('Loose tenons'))).toEqual([`Loose tenons, row ${n}: round over both edges to a half-round`]);
   });
 });

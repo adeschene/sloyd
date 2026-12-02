@@ -4321,7 +4321,7 @@ worked examples is in `docs/history.md` ("Removed from CLAUDE.md, 2026-10-07").
       round when EITHER half is round-ended** (`looseTenonOf.round`, C6: a round tenon fits a square mortise; never a joint condition):
       drawn as the stadium built from each side's OWN rectangle (`looseTenonHalves`, flush in a round side's drawn air), weighed as the
       stadium (inv 63), listed as its rectangular blank with `, edges rounded` (round and square tenons of one size are two rows; Buying
-      says `round both edges over full`, after the planing note or alone). **Again keeps each joint's ends** (both old halves all round →
-      round; else square), whatever the panel says (`endsFor`, C5). The Plans key names `round-ended mortise(s)`. The panel's `Ends`
+      says `round over both edges to a half-round`, after the planing note or alone). **Again keeps each joint's ends** (both old halves all round →
+      round; else square), whatever the panel says (`endsFor`, C5). The Plans key names `round-ended mortise(s)`. The panel's `Mortise ends`
       select (`Square`, `Round`) shows Round, disabled, under a Domino.
     - Residue: follow-ups 898–911; fu 674 stays open for the Apron section's `Loose tenon` joint and raked legs.

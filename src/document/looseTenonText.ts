@@ -193,9 +193,10 @@ export const looseMortiseRow = (partner: string, via?: string, material?: string
 };
 /** The Loose tenons section's material select (fu 900, loose tenon material spec §5) and its first option. */
 export const LOOSE_FIELD_MATERIAL = 'Tenon material';
-/** The Ends select (round-ended mortises spec §7, fu 898; a draft for the copy review): square, as before, or round (a router bit's or a
- *  Domino's half-circle ends). A Domino shows Round, disabled. */
-export const LOOSE_FIELD_ENDS = 'Ends';
+/** The Mortise ends select (round-ended mortises spec §7, fu 898): square, as before, or round (a router bit's or a Domino's
+ *  half-circle ends). A Domino shows Round, disabled. `Mortise ends`, not `Ends` (copy review fu 924): beside `Tenon` and `Tenon
+ *  material` a bare `Ends` reads as the tenon's. */
+export const LOOSE_FIELD_ENDS = 'Mortise ends';
 export const LOOSE_ENDS_SQUARE = 'Square';
 export const LOOSE_ENDS_ROUND = 'Round';
 export const LOOSE_MATERIAL_SAME = 'Same as the part';
@@ -206,10 +207,12 @@ export const LOOSE_MORTISE_LOCKED = 'This mortise is half of a loose tenon. To c
  *  to 1/4", grain along the tenon`. */
 export const looseTenonPlaneNote = (name: string, stock: string, thickness: string, round = false) =>
   `${name}: resaw or plane ${stock} stock to ${thickness}, grain along the tenon${round ? LOOSE_ROUND_TAIL : ''}`;
-/** A ROUND tenon's own Buying note (fu 898; a draft for the copy review): appended to the planing note, or, when the stock is the
- *  tenon's thickness already, said alone (`looseTenonRoundNote`). */
-const LOOSE_ROUND_TAIL = '; round both edges over full';
-export const looseTenonRoundNote = (name: string) => `${name}: round both edges over full`;
+/** A ROUND tenon's own Buying note (fu 898): appended to the planing note, or, when the stock is the tenon's thickness already, said
+ *  alone (`looseTenonRoundNote`). Copy review fu 924: `round over` is the router's verb, and `a half-round` says how far (a radius of
+ *  half the thickness, the mortise's half-circle ends) without printing a radius a fraction display could round. */
+const LOOSE_ROUND_WORDS = 'round over both edges to a half-round';
+const LOOSE_ROUND_TAIL = `; ${LOOSE_ROUND_WORDS}`;
+export const looseTenonRoundNote = (name: string) => `${name}: ${LOOSE_ROUND_WORDS}`;
 
 /**
  * The Plans key's line for ONE part's side of a loose-tenon joint (fu 904, loose tenon callouts spec §4.3; copy reviewed

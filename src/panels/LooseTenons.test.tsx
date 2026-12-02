@@ -244,8 +244,8 @@ describe('the Rows select (fu 902)', () => {
 });
 
 /* Round-ended mortises Task 6 (spec §7, fu 898): the Ends select. */
-describe('the Ends select (fu 898)', () => {
-  const ends = () => screen.getByLabelText('Ends') as HTMLSelectElement;
+describe('the Mortise ends select (fu 898, label by the copy review fu 924)', () => {
+  const ends = () => screen.getByLabelText('Mortise ends') as HTMLSelectElement;
   it('Square (the default) and Round; Round passes ends round', async () => {
     const spy = vi.fn(() => null);
     useStore.setState({ looseTenonButts: spy });

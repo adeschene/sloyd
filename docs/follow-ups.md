@@ -11920,7 +11920,7 @@ mortise reader (faults, lines, caps, weight). **Status:** open (feature-sized; a
 **Status:** BUILT 2026-12-02 on branch `round-ended-mortises` (the user picked it, then "use your best judgement"; spec
 `2026-12-02-sloyd-round-ended-mortises-design.md`, plan beside it; SCHEMA 48; inv 67's round-ends clause, invs 63 and 71): `ends: 'round'`
 on both halves of shop-made pairs, every Domino round by its size; judged as the rectangle, drawn, cut, weighed and listed as the stadium;
-a round mortise seats no cut tenon; the panel's `Ends` select; Again keeps ends. Copy: fu 924. Residue: fu 925–927. Not merged, not
+a round mortise seats no cut tenon; the panel's `Mortise ends` select; Again keeps ends. Copy: fu 924. Residue: fu 925–927. Not merged, not
 deployed; browser check `docs/browser-verification-round-ended-mortises.md` run 2026-12-02: 11 PASS, row 12 (smoothness by eye, on screen
 and on a printed sheet) owed to the user.
 
@@ -12107,6 +12107,12 @@ the cut-list row's `, edges rounded`, Buying's `; round both edges over full` an
 Plans key's `round-ended mortise(s)` (`2 rows of 2 round-ended mortises`), and Properties' `Round-ended mortise …`. Also: whether a
 Domino's Properties line and Plans key should say round (they say the size today), and whether `edges rounded` reads well for a bullnosed
 strip. **Status:** open (copy review, before or with the merge).
+**Status:** CLOSED 2026-12-02 (the user's "go ahead with the copy review"; Claude's calls): the label REWORDED `Ends` → `Mortise ends`
+(beside `Tenon` and `Tenon material` a bare `Ends` reads as the tenon's); Buying REWORDED to `; round over both edges to a half-round` and
+alone `<row>: round over both edges to a half-round` (`round over` is the router's verb; `a half-round` says how far without printing a
+radius a fraction display could round). KEPT: `Square` / `Round`; the row's `, edges rounded` (Buying carries the how; the row only marks
+the blank as different); `round-ended mortise(s)` and `Round-ended mortise …`; a Domino's lines name only its size (every Domino is round,
+so saying so is noise). Tests pin both rewordings (`LooseTenons.test.tsx`, `cutlist.looseTenons.test.ts`). On branch `round-ended-mortises`.
 
 **925. A FAULTED round mortise's face falls to the slow split (fu 898, Task 3, measured).** A mortise deeper than its stock (breaking out,
 faulted) leaves the face it reaches to `minusPrism`'s fallback: twelve round ones cost 22 ms a rebuild (16 ms the split) against about 6
